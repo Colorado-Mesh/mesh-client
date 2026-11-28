@@ -38,13 +38,15 @@ const PINS_FILE = path.join(MOBILE_ROOT, 'desktop-pins.json');
 
 /** Desktop files whose every change needs a mobile review (repo-relative). */
 export function pinnedFiles() {
-  return [
+  const files = new Set([
     ...Object.keys(RENDERER_OVERRIDES),
-    ...Object.keys(MOBILE_MODULE_OVERRIDES).map((rel) => `src/main/${rel}`),
+    // Host keys are relative to src/main and may climb out of it ('../shared/...').
+    ...Object.keys(MOBILE_MODULE_OVERRIDES).map((rel) => path.posix.join('src/main', rel)),
     // Mirrored by native/reticulum-lib/lib.rs and staged by scripts/build-sidecar.mjs.
     'reticulum-sidecar/src/main.rs',
     'reticulum-sidecar/Cargo.toml',
-  ].sort();
+  ]);
+  return [...files].sort();
 }
 
 /** Exact desktop text the mobile code depends on: [file, substring, why]. */

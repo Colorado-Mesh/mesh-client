@@ -26,6 +26,8 @@ export const RENDERER_OVERRIDES = {
   'src/renderer/lib/settingsSearchEntries/app.ts': 'settingsSearchApp.ts',
   'src/renderer/components/UpdateStatusIndicator.tsx': 'UpdateStatusIndicator.tsx',
   'src/renderer/components/MeshcoreMqttIataSelect.tsx': 'MeshcoreMqttIataSelect.tsx',
+  // Shared with the host worker (scripts/build-host.mjs MOBILE_MODULE_OVERRIDES): iOS's origin.
+  'src/shared/rendererStorageIntent.ts': 'rendererStorageIntent.ts',
 };
 
 const byAbsolute = new Map(

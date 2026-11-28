@@ -93,6 +93,9 @@ export const MOBILE_MODULE_OVERRIDES = {
   'gatt-sidecar-proxy.ts': 'mobile/src/host/overrides/gatt-mobile-proxy.ts',
   'translation/loadTranslationManifest.ts': 'mobile/src/host/overrides/loadTranslationManifest.ts',
   'gps.ts': 'mobile/src/host/overrides/gps.ts',
+  // Main imports it as '../shared/rendererStorageIntent'; the renderer gets the same copy through
+  // RENDERER_OVERRIDES (iOS serves the app from capacitor://localhost).
+  '../shared/rendererStorageIntent.ts': 'mobile/src/overrides/renderer/rendererStorageIntent.ts',
 };
 
 function mobileHostResolvePlugin() {
