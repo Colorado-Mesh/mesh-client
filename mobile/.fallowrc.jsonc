@@ -51,6 +51,9 @@
   "rules": {
     // Shims implement Node / Electron module surfaces for code they do not see.
     "unused-exports": "warn",
+    // fallow 3.50 reports exported types under their own rule (default error); before, they were
+    // part of unused-exports above. Same policy for both.
+    "unused-types": "warn",
     "unused-class-members": "warn",
   },
 }
