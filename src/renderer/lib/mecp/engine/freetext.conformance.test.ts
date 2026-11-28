@@ -17,6 +17,7 @@ import patterns from './freetext/patterns.json';
 import tests from './freetext/tests.json';
 import {
   extractFreetextConventions,
+  FREETEXT_EXTRACT_MAX_CHARS,
   matchMessageEnvelope,
   MESSAGE_ENVELOPE_RE,
 } from './freetextExtract';
@@ -142,5 +143,14 @@ describe('MECP 1.4.1 freetext conformance (upstream tests.json)', () => {
     expect(decode('MECP/1/T05 T05 damaged\r\n').valid).toBe(true);
     expect(decode('MECP/1/T05 foo\nbar').valid).toBe(false);
     expect(decode('MECP/1/T05 ').valid).toBe(false);
+  });
+
+  it('skips convention extraction for oversized freetext (inbound DoS bound)', () => {
+    const huge = `MECP/2/R03 ${'9'.repeat(FREETEXT_EXTRACT_MAX_CHARS + 1)}min`;
+    const parsed = decode(huge);
+    expect(parsed.valid).toBe(true);
+    expect(parsed.codes).toEqual(['R03']);
+    expect(parsed.extracted.duration).toBeNull();
+    expect(parsed.extracted.count).toBeNull();
   });
 });

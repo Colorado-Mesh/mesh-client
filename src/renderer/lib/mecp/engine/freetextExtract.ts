@@ -69,15 +69,28 @@ interface ConventionResult {
   hi: number;
 }
 
-function overlapsClaimed(lo: number, hi: number, claimed: ReadonlySet<number>): boolean {
-  for (let i = lo; i < hi; i++) {
-    if (claimed.has(i)) return true;
+/**
+ * Claimed token ranges as compact [lo, hi) intervals (not per-character Sets).
+ * At most one interval per decoded convention; keeps memory O(conventions) even when
+ * a hostile inbound message carries a multi-megabyte freetext token.
+ */
+type ClaimedRanges = { lo: number; hi: number }[];
+
+function overlapsClaimed(
+  lo: number,
+  hi: number,
+  claimed: readonly { lo: number; hi: number }[],
+): boolean {
+  if (lo >= hi) return false;
+  for (const range of claimed) {
+    if (lo < range.hi && hi > range.lo) return true;
   }
   return false;
 }
 
-function claimRange(claimed: Set<number>, lo: number, hi: number): void {
-  for (let i = lo; i < hi; i++) claimed.add(i);
+function claimRange(claimed: ClaimedRanges, lo: number, hi: number): void {
+  if (lo >= hi) return;
+  claimed.push({ lo, hi });
 }
 
 function tokenSpan(m: RegExpMatch, absIndex: number): [number, number] {
@@ -160,7 +173,7 @@ function firstValidMatch(
   pattern: string,
   freetext: string,
   validate: ((m: RegExpMatch, ctx: MatchValidateContext) => boolean) | null,
-  claimed: ReadonlySet<number>,
+  claimed: readonly { lo: number; hi: number }[],
 ): ClaimedMatch | null {
   // `d` gives capture indices so Additional Validation can inspect characters
   // before/after group 1 (e.g. R03 decimal-fraction rejection).
@@ -215,7 +228,7 @@ function looksLikeMinuteDigits(text: string): boolean {
 function decodeDuration(
   freetext: string,
   codes: readonly string[],
-  claimed: ReadonlySet<number>,
+  claimed: readonly { lo: number; hi: number }[],
 ): ConventionResult | null {
   const spec = PATTERNS.duration as PatternSpec;
   if (!scopeApplies(spec, codes)) return null;
@@ -278,7 +291,7 @@ function decodeConvention(
   name: ConventionName,
   freetext: string,
   codes: readonly string[],
-  claimed: ReadonlySet<number>,
+  claimed: readonly { lo: number; hi: number }[],
 ): ConventionResult | null {
   const spec = patternSpec(name);
   if (!scopeApplies(spec, codes)) return null;
@@ -354,14 +367,24 @@ const EMPTY_EXTRACTED: FreetextExtracted = {
   appDesignator: null,
 };
 
+/**
+ * Soft ceiling for freetext convention extraction. Protocol wire max is 200 bytes;
+ * this allows generous inbound slack without running regex/claim work on multi-MiB
+ * hostile LXMF bodies (composer/DB caps do not apply before decode).
+ */
+export const FREETEXT_EXTRACT_MAX_CHARS = 16 * 1024;
+
 /** Extract structured conventions from MECP freetext (codes needed for scoped Duration / U). */
 export function extractFreetextConventions(
   freetext: string,
   codes: readonly string[],
 ): FreetextExtracted {
   if (!freetext) return { ...EMPTY_EXTRACTED };
+  // Hostile inbound can be far larger than MAX_MESSAGE_BYTES; skip extraction rather
+  // than regex-scanning multi-megabyte blobs on the renderer thread.
+  if (freetext.length > FREETEXT_EXTRACT_MAX_CHARS) return { ...EMPTY_EXTRACTED };
   const out: FreetextExtracted = { ...EMPTY_EXTRACTED };
-  const claimed = new Set<number>();
+  const claimed: ClaimedRanges = [];
   for (const name of DECODE_ORDER) {
     const result = decodeConvention(name, freetext, codes, claimed);
     if (!result) continue;
