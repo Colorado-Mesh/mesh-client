@@ -2266,4 +2266,34 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     logDeviceConnection: (detail: string) => ipcRenderer.invoke('log:device-connection', detail),
   },
+
+  // ─── Hobbyist gaps pack (handlers filled by feature workstreams) ─
+  meshProfiles: {
+    list: () => ipcRenderer.invoke('meshProfile:list'),
+    create: (name: string, notes?: string) => ipcRenderer.invoke('meshProfile:create', name, notes),
+    rename: (id: string, name: string) => ipcRenderer.invoke('meshProfile:rename', id, name),
+    archive: (id: string) => ipcRenderer.invoke('meshProfile:archive', id),
+    setActive: (id: string | null) => ipcRenderer.invoke('meshProfile:setActive', id),
+  },
+  deviceBackup: {
+    exportDialog: () => ipcRenderer.invoke('deviceBackup:exportDialog'),
+    importDialog: () => ipcRenderer.invoke('deviceBackup:importDialog'),
+  },
+  localApi: {
+    getStatus: () => ipcRenderer.invoke('localApi:getStatus'),
+    setEnabled: (enabled: boolean) => ipcRenderer.invoke('localApi:setEnabled', enabled),
+    setAuthEnabled: (enabled: boolean) => ipcRenderer.invoke('localApi:setAuthEnabled', enabled),
+    setCredentials: (creds: { userId: string; password: string }) =>
+      ipcRenderer.invoke('localApi:setCredentials', creds),
+    forgetCredentials: () => ipcRenderer.invoke('localApi:forgetCredentials'),
+    getListenInfo: () => ipcRenderer.invoke('localApi:getListenInfo'),
+  },
+  wardrive: {
+    start: (opts?: { label?: string; identityId?: string }) =>
+      ipcRenderer.invoke('wardrive:start', opts),
+    stop: () => ipcRenderer.invoke('wardrive:stop'),
+    list: () => ipcRenderer.invoke('wardrive:list'),
+    export: (sessionId: string, format: 'gpx' | 'geojson' | 'csv' | 'zip') =>
+      ipcRenderer.invoke('wardrive:export', sessionId, format),
+  },
 } satisfies ElectronAPI);

@@ -181,6 +181,7 @@ import { registerFlasherHandlers } from './ipc/flasher-handlers';
 import { registerGattPairingIpcHandlers } from './ipc/gatt-pairing-handlers';
 import { registerGeoIpcHandlers } from './ipc/geo-handlers';
 import { registerGpsIpcHandlers } from './ipc/gps-handlers';
+import { registerHobbyistGapsStubHandlers } from './ipc/hobbyist-gaps-stub-handlers';
 import { registerIncidentIpcHandlers } from './ipc/incident-handlers';
 import { registerLinuxBluetoothIpcHandlers } from './ipc/linux-bluetooth-handlers';
 import { registerLiveMapWindows } from './ipc/live-map-handlers';
@@ -7283,6 +7284,8 @@ registerTakIpcHandlers({
   getTakServerManager: () => takServerManager,
   validateTakSettings,
 });
+
+registerHobbyistGapsStubHandlers(ipcMain);
 
 registerReticulumIpcHandlers({
   idleStatus: IDLE_RETICULUM_STATUS,

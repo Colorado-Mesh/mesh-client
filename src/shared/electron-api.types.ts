@@ -27,6 +27,14 @@ import type {
   GamesStatusResponse,
 } from './games-types';
 import type { GeoResolvedPlace, GeoResolvePlaceRequest } from './geoPlace';
+import type {
+  LocalApiCredentialsInput,
+  LocalApiListenInfo,
+  LocalApiStatus,
+  MeshProfileId,
+  MeshProfileRecord,
+  WardriveSessionSummary,
+} from './hobbyistGapsContracts';
 import type { IncidentSnapshot } from './incidentTypes';
 import type { LiveMapWindowApi } from './liveMapWindow';
 import type { MapOverlayImportResult } from './mapOverlays/types';
@@ -2034,5 +2042,35 @@ export interface ElectronAPI {
     onVerboseChanged: (cb: (enabled: boolean) => void) => () => void;
     /** Main-process log line: `[Connection] …` + runtime tag (sanitized in main). */
     logDeviceConnection: (detail: string) => Promise<void>;
+  };
+
+  // ─── Hobbyist gaps pack (stubs filled by feature workstreams) ───────────────
+  meshProfiles: {
+    list: () => Promise<MeshProfileRecord[]>;
+    create: (name: string, notes?: string) => Promise<MeshProfileRecord>;
+    rename: (id: MeshProfileId, name: string) => Promise<MeshProfileRecord>;
+    archive: (id: MeshProfileId) => Promise<void>;
+    setActive: (id: MeshProfileId | null) => Promise<void>;
+  };
+  deviceBackup: {
+    exportDialog: () => Promise<{ cancelled: boolean; path?: string }>;
+    importDialog: () => Promise<{ cancelled: boolean; path?: string; content?: string }>;
+  };
+  localApi: {
+    getStatus: () => Promise<LocalApiStatus>;
+    setEnabled: (enabled: boolean) => Promise<LocalApiStatus>;
+    setAuthEnabled: (enabled: boolean) => Promise<LocalApiStatus>;
+    setCredentials: (creds: LocalApiCredentialsInput) => Promise<LocalApiStatus>;
+    forgetCredentials: () => Promise<LocalApiStatus>;
+    getListenInfo: () => Promise<LocalApiListenInfo>;
+  };
+  wardrive: {
+    start: (opts?: { label?: string; identityId?: string }) => Promise<WardriveSessionSummary>;
+    stop: () => Promise<WardriveSessionSummary | null>;
+    list: () => Promise<WardriveSessionSummary[]>;
+    export: (
+      sessionId: string,
+      format: 'gpx' | 'geojson' | 'csv' | 'zip',
+    ) => Promise<{ cancelled: boolean; path?: string }>;
   };
 }

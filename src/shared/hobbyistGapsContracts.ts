@@ -1,0 +1,103 @@
+/**
+ * Shared IPC / setting / route constants for the hobbyist-gaps feature pack.
+ * Workstreams must import these literals — do not duplicate magic strings.
+ */
+
+export const MESH_PROFILE_IPC = {
+  list: 'meshProfile:list',
+  create: 'meshProfile:create',
+  rename: 'meshProfile:rename',
+  archive: 'meshProfile:archive',
+  setActive: 'meshProfile:setActive',
+} as const;
+
+/** Reserved for main-owned device backup file ops; renderer-only backup may leave unused. */
+export const DEVICE_BACKUP_IPC = {
+  exportDialog: 'deviceBackup:exportDialog',
+  importDialog: 'deviceBackup:importDialog',
+} as const;
+
+export const LOCAL_API_IPC = {
+  getStatus: 'localApi:getStatus',
+  setEnabled: 'localApi:setEnabled',
+  setAuthEnabled: 'localApi:setAuthEnabled',
+  setCredentials: 'localApi:setCredentials',
+  getListenInfo: 'localApi:getListenInfo',
+  forgetCredentials: 'localApi:forgetCredentials',
+} as const;
+
+export const WARDRIVE_IPC = {
+  start: 'wardrive:start',
+  stop: 'wardrive:stop',
+  list: 'wardrive:list',
+  export: 'wardrive:export',
+} as const;
+
+export type MeshProfileId = string;
+export type WardriveSessionId = string;
+
+/** Local API HTTP paths (server + docs/curl share these). */
+export const LOCAL_API_ROUTES = {
+  health: '/api/v1/health',
+  nodes: '/api/v1/nodes',
+  messages: '/api/v1/messages',
+  send: '/api/v1/messages/send',
+  events: '/api/v1/events',
+} as const;
+
+/** app_settings / preference keys used across hobbyist-gap workstreams. */
+export const HOBBYIST_SETTING_KEYS = {
+  activeMeshProfileId: 'meshProfiles.activeId',
+  localApiEnabled: 'localApi.enabled',
+  localApiPort: 'localApi.port',
+  localApiAuthEnabled: 'localApi.authEnabled',
+} as const;
+
+/** Default local API listen port when enabled. */
+export const LOCAL_API_DEFAULT_PORT = 18_765;
+
+export interface MeshProfileRecord {
+  id: MeshProfileId;
+  name: string;
+  createdAt: number;
+  notes?: string;
+  archived?: boolean;
+}
+
+export interface LocalApiStatus {
+  enabled: boolean;
+  authEnabled: boolean;
+  /** True when userid+password are stored (password never returned). */
+  credentialsConfigured: boolean;
+  listening: boolean;
+  host: string;
+  port: number;
+  /** User id when credentials exist; never includes password. */
+  userId: string | null;
+}
+
+export interface LocalApiListenInfo {
+  host: string;
+  port: number;
+  enabled: boolean;
+  authEnabled: boolean;
+  credentialsConfigured: boolean;
+  userId: string | null;
+}
+
+export interface LocalApiCredentialsInput {
+  userId: string;
+  password: string;
+}
+
+export interface WardriveSessionSummary {
+  id: WardriveSessionId;
+  identityId: string;
+  label: string;
+  startedAt: number;
+  endedAt: number | null;
+  packetCount: number;
+  nodeCount: number;
+  rfCount: number;
+  mqttCount: number;
+}
