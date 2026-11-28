@@ -224,6 +224,7 @@ import { useDiagnosticSeverityAlerts } from './hooks/useDiagnosticSeverityAlerts
 import { useFirstRunWizardLauncher } from './hooks/useFirstRunWizardLauncher';
 import { useHasLocalSendingMessage, useHasSendingMessage } from './hooks/useHasSendingMessage';
 import { useLiveChannelKeysSync } from './hooks/useLiveChannelKeysSync';
+import { useLocalApiBridge } from './hooks/useLocalApiBridge';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { MeshClientDeepLinkHost } from './hooks/useMeshClientDeepLink';
 import type { useMeshcomPanelActions } from './hooks/useMeshcomPanelActions';
@@ -1184,6 +1185,7 @@ function AppContent() {
     capabilities: activeProtocolCapabilities,
     connection: activeConnection,
   } = activeFacade;
+  useLocalApiBridge(focusedIdentityId);
   const meshtasticIdentityId = identityIdByProtocol.meshtastic;
   const meshcoreIdentityId = identityIdByProtocol.meshcore;
   const meshcomIdentityId = identityIdByProtocol.meshcom;

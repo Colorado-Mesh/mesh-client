@@ -685,7 +685,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
     },
     deviceBackup: {
       exportDialog: async () => ({ cancelled: true }),
-      importDialog: async () => ({ cancelled: true }),
+      importDialog: async () => ({ cancelled: true, content: undefined }),
     },
     localApi: {
       getStatus: async () => ({
@@ -741,6 +741,9 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
         credentialsConfigured: false,
         userId: null,
       }),
+      onSendRequest: () => () => {},
+      respondSend: noop,
+      pushEvent: noop,
     },
     wardrive: {
       start: async () => ({

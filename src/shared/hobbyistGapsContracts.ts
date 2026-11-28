@@ -56,6 +56,39 @@ export const HOBBYIST_SETTING_KEYS = {
 /** Default local API listen port when enabled. */
 export const LOCAL_API_DEFAULT_PORT = 18_765;
 
+/** Loopback bind address (not configurable). */
+export const LOCAL_API_BIND_HOST = '127.0.0.1';
+
+/** secure_secrets key storing JSON `{ userId, password }` for HTTP Basic auth. */
+export const LOCAL_API_SECRET_KEY = 'localApi:basicAuth';
+
+export const LOCAL_API_MAX_BODY_BYTES = 64 * 1024;
+export const LOCAL_API_MESSAGES_DEFAULT_LIMIT = 200;
+export const LOCAL_API_MESSAGES_MAX_LIMIT = 2000;
+/** Max HTTP requests per minute per server instance (localhost clients). */
+export const LOCAL_API_HTTP_RATE_LIMIT_PER_MIN = 240;
+
+export const LOCAL_API_BRIDGE_CHANNELS = {
+  sendRequest: 'localApi:bridgeSendRequest',
+  sendResponse: 'localApi:bridgeSendResponse',
+  pushEvent: 'localApi:bridgePushEvent',
+} as const;
+
+export interface LocalApiStoredCredentials {
+  userId: string;
+  password: string;
+}
+
+export interface LocalApiSendBody {
+  text: string;
+  channel?: number;
+  toNode?: number | null;
+}
+
+export type LocalApiSendResult =
+  | { ok: true; messageId?: string }
+  | { ok: false; error: 'disconnected' | 'invalid_body' | 'send_failed' | 'no_renderer' };
+
 export interface MeshProfileRecord {
   id: MeshProfileId;
   name: string;

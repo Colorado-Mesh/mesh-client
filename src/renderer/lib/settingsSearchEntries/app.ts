@@ -803,6 +803,41 @@ const appEntries: readonly SettingSearchEntry[] = [
     sectionKey: DANGER,
     keywords: ['reset', 'factory', 'wipe', 'delete everything'],
   },
+  {
+    id: 'app.localApi.enabled',
+    slot: 'App',
+    labelKey: 'localApi.enable',
+    sectionKey: 'localApi.sectionTitle',
+    keywords: ['localhost', 'http', 'api', 'automation', 'script', 'local api'],
+  },
+  {
+    id: 'app.localApi.port',
+    slot: 'App',
+    labelKey: 'localApi.portLabel',
+    sectionKey: 'localApi.sectionTitle',
+    keywords: ['port', 'tcp', 'localhost', 'apply'],
+  },
+  {
+    id: 'app.localApi.requireAuth',
+    slot: 'App',
+    labelKey: 'localApi.requireAuth',
+    sectionKey: 'localApi.sectionTitle',
+    keywords: ['authentication', 'basic', 'password', 'user'],
+  },
+  {
+    id: 'app.localApi.userId',
+    slot: 'App',
+    labelKey: 'localApi.userIdLabel',
+    sectionKey: 'localApi.sectionTitle',
+    keywords: ['credentials', 'user id', 'basic auth'],
+  },
+  {
+    id: 'app.localApi.password',
+    slot: 'App',
+    labelKey: 'localApi.passwordLabel',
+    sectionKey: 'localApi.sectionTitle',
+    keywords: ['credentials', 'password', 'basic auth'],
+  },
 ];
 
 export const appSurface: SettingsSearchSurface = {
@@ -812,6 +847,7 @@ export const appSurface: SettingsSearchSurface = {
     { path: 'src/renderer/components/AppSupportSection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/AppAiSection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/AppTranslationSection.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/LocalApiSettingsSection.tsx', sweepAllKeys: true },
   ],
   exempt: {
     'aiSummary.bundledEngine': 'AI setting help, option, status or child action; parent is indexed',
@@ -1075,5 +1111,15 @@ export const appSurface: SettingsSearchSurface = {
     'meshcom.licenseNoticeTitle': 'MeshCom license acknowledgment dialog title',
     'meshcom.licenseNoticeBody': 'MeshCom license acknowledgment dialog body',
     'meshcom.licenseNoticeAccept': 'MeshCom license acknowledgment confirm button',
+    'localApi.*Hint': 'help text under a control; the control is indexed',
+    'localApi.description': 'section prose for the indexed Local API card',
+    'localApi.listening': 'status line when the server is up; enable is indexed',
+    'localApi.saveFailed': 'error toast, not a control',
+    'localApi.credentialsRequired': 'inline validation for indexed credential save',
+    'localApi.forgetCredentials': 'paired action for indexed credential save',
+    'localApi.applyPort': 'button on the indexed port row',
+    'localApi.saveCredentials': 'button grouped under indexed credential fields',
+    'localApi.credentialsConfiguredHint': 'status under indexed credential controls',
+    'localApi.credentialsMissingHint': 'status under indexed credential controls',
   },
 };

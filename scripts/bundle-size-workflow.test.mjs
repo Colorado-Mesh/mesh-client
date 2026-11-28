@@ -229,6 +229,16 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          const localApiPad = 'x'.repeat(400);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/local-api-handlers.ts'),
+            [
+              'export function registerLocalApiIpcHandlers() {',
+              `  return () => '${localApiPad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
           const environmentTelemetryPad = 'x'.repeat(600);
           fs.writeFileSync(
             path.join(fixture, 'src/main/ipc/environment-telemetry-handlers.ts'),

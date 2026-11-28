@@ -27,20 +27,6 @@ export function registerHobbyistGapsStubHandlers(ipcMain: IpcMain): void {
   ipcMain.handle('deviceBackup:importDialog', (event) =>
     notImplemented(event, 'deviceBackup:importDialog'),
   );
-  ipcMain.handle('localApi:getStatus', (event) => notImplemented(event, 'localApi:getStatus'));
-  ipcMain.handle('localApi:setEnabled', (event) => notImplemented(event, 'localApi:setEnabled'));
-  ipcMain.handle('localApi:setAuthEnabled', (event) =>
-    notImplemented(event, 'localApi:setAuthEnabled'),
-  );
-  ipcMain.handle('localApi:setCredentials', (event) =>
-    notImplemented(event, 'localApi:setCredentials'),
-  );
-  ipcMain.handle('localApi:forgetCredentials', (event) =>
-    notImplemented(event, 'localApi:forgetCredentials'),
-  );
-  ipcMain.handle('localApi:getListenInfo', (event) =>
-    notImplemented(event, 'localApi:getListenInfo'),
-  );
   ipcMain.handle('wardrive:start', (event) => notImplemented(event, 'wardrive:start'));
   ipcMain.handle('wardrive:stop', (event) => notImplemented(event, 'wardrive:stop'));
   ipcMain.handle('wardrive:list', (event) => notImplemented(event, 'wardrive:list'));

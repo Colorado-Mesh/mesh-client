@@ -170,6 +170,7 @@ nav:
           - MeshCore companion CLI: development/meshcore-companion-cli.md
           - MeshCom: development/meshcom.md
           - Hobbyist gaps pack: development/hobbyist-gaps.md
+          - Local API: development/local-api.md
           - Adding a MeshProtocol: development/adding-a-protocol.md
           - EMCOMM: development/emcomm.md
           - MECP: development/mecp.md

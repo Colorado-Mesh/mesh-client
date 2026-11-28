@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   HOBBYIST_SETTING_KEYS,
+  LOCAL_API_BIND_HOST,
   LOCAL_API_DEFAULT_PORT,
   LOCAL_API_IPC,
   LOCAL_API_ROUTES,
@@ -21,5 +22,6 @@ describe('hobbyistGapsContracts', () => {
     expect(LOCAL_API_IPC.setCredentials).toBe('localApi:setCredentials');
     expect(WARDRIVE_IPC.export).toBe('wardrive:export');
     expect(LOCAL_API_ROUTES.health).toBe('/api/v1/health');
+    expect(LOCAL_API_BIND_HOST).toBe('127.0.0.1');
   });
 });
