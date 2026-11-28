@@ -10,7 +10,7 @@ Workstreams land on `feat/hobbyist-desktop-gaps` and ship as one PR. Fill this p
 
 | Area                   | Notes                                                                   |
 | ---------------------- | ----------------------------------------------------------------------- |
-| Identity DB (MT/MC)    | Schema v56: `identity_id` on MT/MC messages/contacts; hydrate + IPC     |
+| Identity DB (MT/MC)    | Schema v56 (+ wardrive tables in v57): MT/MC `identity_id`; hydrate+IPC |
 | Device backup (#548)   | Security → full backup; MeshCore JSON + MT channel pack                 |
 | Travel profiles (#810) | Named profiles + header switcher; history without `session:clearData`   |
 | Local API (#285)       | [local-api.md](local-api.md) — localhost HTTP + optional Basic auth     |

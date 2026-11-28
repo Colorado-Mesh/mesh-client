@@ -1200,6 +1200,7 @@ function OverviewMapPanel({
           shouldFitOnMount,
         }}
         hasAnyPositions={positions.length > 0 || !!ourPosition}
+        wardriveIdentityId={mapIdentityId}
         onLocateMe={onLocateMe}
         onForecastSenderClick={onForecastSenderClick}
         controlsBefore={

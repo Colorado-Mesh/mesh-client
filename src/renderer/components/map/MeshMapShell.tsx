@@ -29,6 +29,7 @@ import { SitePlannerControls } from './SitePlannerControls';
 import { TemperatureLayer } from './TemperatureLayer';
 import { TerrainProfileControl } from './TerrainProfileControl';
 import { TerrainProfileOverlay } from './TerrainProfileOverlay';
+import { WardriveMapControls } from './WardriveMapControls';
 import { WeatherForecastLayer } from './WeatherForecastLayer';
 import { WeatherLegend } from './WeatherLegend';
 import { WeatherOverlayBar } from './WeatherOverlayBar';
@@ -119,6 +120,8 @@ export interface MeshMapShellProps {
   children?: ReactNode;
   /** E2E-only `data-panel-anchor` marker for the tab slot this shell renders as its root. */
   panelAnchor?: string;
+  /** When set, enables the wardrive map tool for this identity. */
+  wardriveIdentityId?: string | null;
 }
 
 /**
@@ -143,6 +146,7 @@ export function MeshMapShell({
   onForecastSenderClick,
   children,
   panelAnchor,
+  wardriveIdentityId = null,
 }: MeshMapShellProps) {
   const basemapId = useMapLayerStore((s) => s.basemapId);
   const showIncidents = useMapLayerStore((s) => s.showIncidents);
@@ -194,6 +198,7 @@ export function MeshMapShell({
         <MeasureControl />
         <TerrainProfileControl />
         <SitePlannerControls />
+        {wardriveIdentityId ? <WardriveMapControls identityId={wardriveIdentityId} /> : null}
         {meshTilesAvailable() && (
           <TileLayer
             key={basemapId}

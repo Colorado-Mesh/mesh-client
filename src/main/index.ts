@@ -183,12 +183,10 @@ import { registerFlasherHandlers } from './ipc/flasher-handlers';
 import { registerGattPairingIpcHandlers } from './ipc/gatt-pairing-handlers';
 import { registerGeoIpcHandlers } from './ipc/geo-handlers';
 import { registerGpsIpcHandlers } from './ipc/gps-handlers';
-import { registerHobbyistGapsStubHandlers } from './ipc/hobbyist-gaps-stub-handlers';
 import { registerIncidentIpcHandlers } from './ipc/incident-handlers';
 import { registerLinuxBluetoothIpcHandlers } from './ipc/linux-bluetooth-handlers';
 import { registerLiveMapWindows } from './ipc/live-map-handlers';
 import { registerMapOverlayIpcHandlers } from './ipc/map-overlay-handlers';
-import { registerMeshProfileHandlers } from './ipc/mesh-profile-handlers';
 import {
   registerMtMcIdentityDbIpcHandlers,
   resolvePersistedMtMcIdentityId,
@@ -7340,15 +7338,6 @@ registerTakIpcHandlers({
 });
 
 registerDeviceBackupHandlers(ipcMain);
-registerMeshProfileHandlers({
-  ipcMain,
-  assertIpcSender: (event, channel) => {
-    assertIpcSender(event as Parameters<typeof assertIpcSender>[0], channel);
-  },
-  getDatabase,
-  finishDbIpcHandler,
-});
-registerHobbyistGapsStubHandlers(ipcMain);
 
 registerReticulumIpcHandlers({
   idleStatus: IDLE_RETICULUM_STATUS,
@@ -7489,6 +7478,77 @@ async function registerLocalApiIpcWithFallback(): Promise<void> {
   }
 }
 
+async function registerMeshProfileIpcWithFallback(): Promise<void> {
+  try {
+    const mod = (
+      process.env.VITEST
+        ? await import('./ipc/mesh-profile-handlers')
+        : await import(pathToFileURL(path.join(__dirname, 'mesh-profile-handlers.js')).href)
+    ) as {
+      registerMeshProfileHandlers: (deps: {
+        ipcMain: typeof ipcMain;
+        assertIpcSender: (event: unknown, channel: string) => void;
+        getDatabase: typeof getDatabase;
+        finishDbIpcHandler: typeof finishDbIpcHandler;
+      }) => void;
+    };
+    mod.registerMeshProfileHandlers({
+      ipcMain,
+      assertIpcSender: (event, channel) => {
+        assertIpcSender(event as Parameters<typeof assertIpcSender>[0], channel);
+      },
+      getDatabase,
+      finishDbIpcHandler,
+    });
+  } catch (err: unknown) {
+    console.error(
+      'mcL1532 [main] mesh-profile IPC registration failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+  }
+}
+
+async function registerWardriveIpcWithFallback(): Promise<void> {
+  try {
+    const mod = (
+      process.env.VITEST
+        ? await import('./ipc/wardrive-handlers')
+        : await import(pathToFileURL(path.join(__dirname, 'wardrive-handlers.js')).href)
+    ) as {
+      registerWardriveHandlers: (
+        ipc: typeof ipcMain,
+        deps: {
+          getDatabase: () => ReturnType<typeof getDatabase>;
+          getMainWindow: () => BrowserWindow | null;
+        },
+      ) => void;
+    };
+    mod.registerWardriveHandlers(ipcMain, {
+      getDatabase: () => {
+        const db = getDbForIpc('wardrive:start');
+        if (!db) throw new Error('Database not ready');
+        return db;
+      },
+      getMainWindow: () => mainWindow,
+    });
+  } catch (err: unknown) {
+    console.error(
+      'mcL1531 [main] wardrive IPC registration failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+    const fallbackMod = (
+      process.env.VITEST
+        ? await import('./ipc/wardrive-handlers-fallback')
+        : await import(pathToFileURL(path.join(__dirname, 'wardrive-handlers-fallback.js')).href)
+    ) as {
+      registerWardriveIpcFallbackHandlers: (deps: {
+        ipcMain: typeof ipcMain;
+        assertIpcSender: typeof assertIpcSender;
+      }) => void;
+    };
+    fallbackMod.registerWardriveIpcFallbackHandlers({ ipcMain, assertIpcSender });
+  }
+}
 async function registerTeamRosterIpcWithFallback(): Promise<void> {
   // Production ships `team-roster-handlers.js` beside index.js (out of measured budget).
   try {
@@ -7613,7 +7673,9 @@ void app
       initDatabase();
       loadVerboseLoggingSetting();
       await registerLocalApiIpcWithFallback();
+      await registerMeshProfileIpcWithFallback();
       await registerTeamRosterIpcWithFallback();
+      await registerWardriveIpcWithFallback();
       await registerEnvironmentTelemetryIpcWithFallback();
       await registerMeshcomDbIpcWithFallback();
       const coldStartUrl = registerLxmProtocolClient();

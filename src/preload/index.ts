@@ -2324,6 +2324,33 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('wardrive:start', opts),
     stop: () => ipcRenderer.invoke('wardrive:stop'),
     list: () => ipcRenderer.invoke('wardrive:list'),
+    getActive: () => ipcRenderer.invoke('wardrive:getActive'),
+    getTrack: (sessionId: string) => ipcRenderer.invoke('wardrive:getTrack', sessionId),
+    recordPoint: (input: {
+      sessionId: string;
+      point: {
+        recordedAt: number;
+        lat: number;
+        lon: number;
+        altM?: number | null;
+        accuracyM?: number | null;
+      };
+    }) => ipcRenderer.invoke('wardrive:recordPoint', input),
+    recordPacket: (input: {
+      sessionId: string;
+      recordedAt: number;
+      protocol: string;
+      source: 'rf' | 'mqtt';
+      lat?: number | null;
+      lon?: number | null;
+      portLabel?: string;
+      fromNodeId?: number | null;
+      snr?: number | null;
+      rssi?: number | null;
+      packetId?: number | null;
+      hopsAway?: number | null;
+      payloadPreview?: string;
+    }) => ipcRenderer.invoke('wardrive:recordPacket', input),
     export: (sessionId: string, format: 'gpx' | 'geojson' | 'csv' | 'zip') =>
       ipcRenderer.invoke('wardrive:export', sessionId, format),
   },

@@ -25,7 +25,7 @@ import { ensureMessageFtsTables } from './messageFts';
 import { backfillV56MtMcOfflineIdentityIds } from './mtMcIdentityDb';
 
 /** Bumped when ensureSchema behavior changes in a non-idempotent way (rare). */
-export const CURRENT_SCHEMA_VERSION = 56;
+export const CURRENT_SCHEMA_VERSION = 57;
 
 /** Thrown when on-disk `user_version` exceeds this build's {@link CURRENT_SCHEMA_VERSION}. */
 export class DatabaseSchemaTooNewError extends Error {
@@ -428,6 +428,45 @@ export const CANONICAL_TABLES_DDL = `
         dom_nodes INTEGER
       );
 
+      CREATE TABLE IF NOT EXISTS wardrive_sessions (
+        id TEXT PRIMARY KEY,
+        identity_id TEXT NOT NULL,
+        label TEXT NOT NULL,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER,
+        packet_count INTEGER NOT NULL DEFAULT 0,
+        node_count INTEGER NOT NULL DEFAULT 0,
+        rf_count INTEGER NOT NULL DEFAULT 0,
+        mqtt_count INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS wardrive_track_points (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id TEXT NOT NULL,
+        recorded_at INTEGER NOT NULL,
+        lat REAL NOT NULL,
+        lon REAL NOT NULL,
+        alt_m REAL,
+        accuracy_m REAL
+      );
+
+      CREATE TABLE IF NOT EXISTS wardrive_sniffer_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id TEXT NOT NULL,
+        recorded_at INTEGER NOT NULL,
+        lat REAL,
+        lon REAL,
+        protocol TEXT NOT NULL,
+        source TEXT NOT NULL CHECK(source IN ('rf','mqtt')),
+        port_label TEXT,
+        from_node_id INTEGER,
+        snr REAL,
+        rssi REAL,
+        packet_id INTEGER,
+        hops_away INTEGER,
+        payload_preview TEXT
+      );
+
     `;
 
 /**
@@ -437,6 +476,9 @@ export const CANONICAL_TABLES_DDL = `
  */
 export const INDEX_DDLS: readonly string[] = [
   'CREATE INDEX IF NOT EXISTS idx_renderer_memory_samples_captured_at ON renderer_memory_samples(captured_at)',
+  'CREATE INDEX IF NOT EXISTS idx_wardrive_sessions_identity ON wardrive_sessions(identity_id, started_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_wardrive_track_session ON wardrive_track_points(session_id, recorded_at)',
+  'CREATE INDEX IF NOT EXISTS idx_wardrive_sniffer_session ON wardrive_sniffer_events(session_id, recorded_at)',
   'CREATE INDEX IF NOT EXISTS idx_emergency_incidents_status_time ON emergency_incidents(status, last_seen_at)',
   'CREATE INDEX IF NOT EXISTS idx_messages_identity_ts ON messages(identity_id, timestamp DESC)',
   'CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp)',

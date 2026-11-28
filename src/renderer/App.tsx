@@ -261,6 +261,7 @@ import { useTakNodeReplicator } from './hooks/useTakNodeReplicator';
 import { useTakRemoteStatus } from './hooks/useTakRemoteRelay';
 import { useTakServer } from './hooks/useTakServer';
 import { useUnseenEmergencyAlerts } from './hooks/useUnseenEmergencyAlerts';
+import { useWardriveIngest } from './hooks/useWardriveIngest';
 import { useWeatherForecastIngest } from './hooks/useWeatherForecastIngest';
 import { ChatSurface, ConnectionPanel, LogPanel, NodeListPanel } from './lazyAppPanels';
 import { ContactGroupsModal, NodeDetailModal, ReticulumPeerDetailModal } from './lazyModals';
@@ -1749,6 +1750,11 @@ function AppContent() {
     activeRuntime.state.myNodeNum,
   );
   const activeOurPosition = asOurPosition(activeRuntime.ourPosition);
+  useWardriveIngest({
+    identityId: focusedIdentityId,
+    protocol,
+    ourPosition: activeOurPosition,
+  });
   const activeTelemetry = asTelemetryPoints(activeRuntime.telemetry);
   const activeSignalTelemetry = asTelemetryPoints(activeRuntime.signalTelemetry);
   const activeEnvironmentTelemetry = asEnvironmentTelemetryPoints(

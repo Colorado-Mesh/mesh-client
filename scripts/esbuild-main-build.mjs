@@ -151,6 +151,17 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
+  // Mesh profile IPC — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/mesh-profile-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'mesh-profile-handlers.js'),
+    minify,
+    logLevel: 'info',
+  });
   // Local API HTTP/IPC — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,
@@ -160,6 +171,27 @@ export async function buildMainProcess(opts = {}) {
     format: 'cjs',
     outfile: path.join(path.dirname(outfile), 'local-api-handlers.js'),
     external: ['electron', 'ws'],
+    minify,
+    logLevel: 'info',
+  });
+  // Wardrive IPC (+ JSZip export) — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/wardrive-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'wardrive-handlers.js'),
+    minify,
+    logLevel: 'info',
+  });
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/wardrive-handlers-fallback.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'wardrive-handlers-fallback.js'),
     minify,
     logLevel: 'info',
   });

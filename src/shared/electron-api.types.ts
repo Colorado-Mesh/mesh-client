@@ -2107,6 +2107,41 @@ export interface ElectronAPI {
     start: (opts?: { label?: string; identityId?: string }) => Promise<WardriveSessionSummary>;
     stop: () => Promise<WardriveSessionSummary | null>;
     list: () => Promise<WardriveSessionSummary[]>;
+    getActive: () => Promise<WardriveSessionSummary | null>;
+    getTrack: (sessionId: string) => Promise<{
+      points: {
+        recordedAt: number;
+        lat: number;
+        lon: number;
+        altM?: number | null;
+        accuracyM?: number | null;
+      }[];
+    }>;
+    recordPoint: (input: {
+      sessionId: string;
+      point: {
+        recordedAt: number;
+        lat: number;
+        lon: number;
+        altM?: number | null;
+        accuracyM?: number | null;
+      };
+    }) => Promise<{ ok: boolean }>;
+    recordPacket: (input: {
+      sessionId: string;
+      recordedAt: number;
+      protocol: MeshProtocol;
+      source: 'rf' | 'mqtt';
+      lat?: number | null;
+      lon?: number | null;
+      portLabel?: string;
+      fromNodeId?: number | null;
+      snr?: number | null;
+      rssi?: number | null;
+      packetId?: number | null;
+      hopsAway?: number | null;
+      payloadPreview?: string;
+    }) => Promise<{ ok: boolean }>;
     export: (
       sessionId: string,
       format: 'gpx' | 'geojson' | 'csv' | 'zip',

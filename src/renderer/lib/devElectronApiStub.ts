@@ -760,6 +760,10 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       }),
       stop: async () => null,
       list: async () => [],
+      getActive: async () => null,
+      getTrack: async () => ({ points: [] }),
+      recordPoint: async () => ({ ok: false }),
+      recordPacket: async () => ({ ok: false }),
       export: async () => ({ cancelled: true }),
     },
   } as unknown as typeof window.electronAPI;

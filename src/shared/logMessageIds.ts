@@ -1538,6 +1538,9 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1527: 'src/renderer/components/MeshProfilesSection.tsx:create',
   mcL1528: 'src/renderer/components/MeshProfilesSection.tsx:rename',
   mcL1529: 'src/renderer/components/MeshProfilesSection.tsx:archive',
+  mcL1530: 'src/main/ipc/wardrive-handlers.ts:export',
+  mcL1531: 'src/main/index.ts:registerWardriveIpcWithFallback',
+  mcL1532: 'src/main/index.ts:registerMeshProfileIpcWithFallback',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */
