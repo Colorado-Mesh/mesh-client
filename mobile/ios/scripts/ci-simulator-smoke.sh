@@ -131,16 +131,21 @@ select_device() {
         process.exit(0);
       };
       if (!runtimes.length) process.exit(1);
-      if (kind === "duo") {
+      // Newest runtime that has the kind: an image can carry a device-specific runtime (the
+      // xcode-27-arm64 image lists iOS-27-2-iPhone19-4, iPhone Duo only) beside the general one.
+      const first = (pick, prefix) => {
         for (const r of runtimes) {
-          const duo = types(r).filter((t) => /iPhone Duo/i.test(t.name)).pop();
-          if (duo) out("", r, duo);
+          const t = pick(r);
+          if (t) out(prefix, r, t);
         }
-        const fallback = phone(runtimes[0]);
-        if (fallback) out("fallback|", runtimes[0], fallback);
-      } else if (kind === "iphone" || kind === "ipad") {
-        const t = kind === "iphone" ? phone(runtimes[0]) : pad(runtimes[0]);
-        if (t) out("", runtimes[0], t);
+      };
+      if (kind === "duo") {
+        first((r) => types(r).filter((t) => /iPhone Duo/i.test(t.name)).pop(), "");
+        first(phone, "fallback|");
+      } else if (kind === "iphone") {
+        first(phone, "");
+      } else if (kind === "ipad") {
+        first(pad, "");
       }
       process.exit(1);
     });

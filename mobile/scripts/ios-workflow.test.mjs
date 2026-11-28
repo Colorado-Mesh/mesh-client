@@ -265,6 +265,42 @@ describe.skipIf(process.platform === 'win32')('simulator selection (stub xcrun)'
     );
   });
 
+  it('looks past a newest runtime that has no iPad or plain iPhone (the Duo-only runtime)', () => {
+    // The xcode-27-arm64 image lists `iOS-27-2-iPhone19-4`, a 27.2 runtime for the iPhone Duo
+    // alone, beside the general iOS 27.2 runtime; the iPad leg failed when it sorted first.
+    const duoOnly = {
+      identifier: 'rt.iOS-27-2-iPhone19-4',
+      version: '27.2',
+      name: 'iOS 27.2',
+      platform: 'iOS',
+      isAvailable: true,
+      supportedDeviceTypes: [type('dt.iPhone-Duo', 'iPhone Duo', 'iPhone')],
+    };
+    expect(select('ipad', [duoOnly, ios27]).out).toBe(
+      'rt.iOS-27-2|27.2|dt.iPad-Pro-13|iPad Pro 13-inch (M5)',
+    );
+    expect(select('iphone', [duoOnly, ios27]).out).toBe(
+      'rt.iOS-27-2|27.2|dt.iPhone-18-Pro|iPhone 18 Pro',
+    );
+    expect(select('duo', [duoOnly, ios27]).out).toBe(
+      'rt.iOS-27-2-iPhone19-4|27.2|dt.iPhone-Duo|iPhone Duo',
+    );
+  });
+
+  it('falls back to an older runtime with an iPhone when the newest has none', () => {
+    const noDuo = {
+      ...ios27,
+      supportedDeviceTypes: ios27.supportedDeviceTypes.filter((t) => !/Duo/.test(t.name)),
+    };
+    const ipadOnly = {
+      ...future,
+      supportedDeviceTypes: [type('dt.iPad-Pro-14', 'iPad Pro 14-inch (M6)', 'iPad')],
+    };
+    expect(select('duo', [ipadOnly, noDuo]).out).toBe(
+      'fallback|rt.iOS-27-2|27.2|dt.iPhone-18-Pro|iPhone 18 Pro',
+    );
+  });
+
   it('fails when nothing matches', () => {
     expect(select('ipad', [future]).status).toBe(1);
     expect(select('iphone', [watch]).status).toBe(1);
