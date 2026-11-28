@@ -16,6 +16,7 @@ import {
 import { useReachCheckStore } from '../lib/reachCheck/reachCheckStore';
 import { MS_PER_SECOND } from '../lib/timeConstants';
 import type { IdentityId } from '../lib/types';
+import { useMessageStore } from '../stores/messageStore';
 
 /** How long to wait for an added channel to show up in Chat before giving up. */
 export const REACH_CHECK_CHANNEL_WAIT_MS = 10 * MS_PER_SECOND;
@@ -356,7 +357,12 @@ export function useReachCheck(deps: UseReachCheckDeps): {
         console.debug('[useReachCheck] send failed', e instanceof Error ? e.message : e);
         messageId = undefined;
       }
-      if (!messageId) {
+      // The send can return after the radio already refused it (a saved flood scope is restored
+      // after the radio's answer), so a failed message gets no results line and no polling.
+      const sendFailed =
+        messageId != null &&
+        useMessageStore.getState().messages[identityId]?.[messageId]?.status === 'failed';
+      if (!messageId || sendFailed) {
         // No dialog for a check the user left, whether the send was refused or failed after it.
         const error = refusal.reason === 'changed' ? 'changed' : 'send-failed';
         finish(refusal.reason === 'hidden' || !shown() ? null : { kind: 'error', error });

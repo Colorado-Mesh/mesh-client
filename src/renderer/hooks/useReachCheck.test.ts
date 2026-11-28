@@ -14,6 +14,7 @@ import type * as MeshcoreUtilsModule from '../lib/meshcoreUtils';
 import { meshcoreDeriveChannelKeyHexFromName } from '../lib/meshcoreUtils';
 import { useReachCheckStore } from '../lib/reachCheck/reachCheckStore';
 import type { IdentityId } from '../lib/types';
+import { addMessage, updateMessageStatus, useMessageStore } from '../stores/messageStore';
 import {
   REACH_CHECK_CHANNEL_WAIT_MS,
   useReachCheck,
@@ -406,6 +407,39 @@ describe('useReachCheck', () => {
       expect(result.current.dialog).toEqual({ kind: 'error', error: 'send-failed' });
     });
     expect(result.current.busy).toBe(false);
+    expect(Object.keys(useReachCheckStore.getState().entries)).toEqual([]);
+    expect(deps.startPolling).not.toHaveBeenCalled();
+  });
+
+  it('leaves no results line when the message failed before the send returned', async () => {
+    // With a saved flood scope the send awaits the scope restore after the radio's answer, so a
+    // refused send can already be failed in the message store when its id comes back.
+    useMessageStore.setState({ messages: {} });
+    const failedId = 'out:1700000000000:refused';
+    const deps = makeDeps({
+      channels: [PUBLIC, await hashtagSource(1, '#cm-reach')],
+      channelIndexes: [0, 1],
+      sendOnChannel: vi.fn(() => {
+        addMessage(ID, {
+          id: failedId,
+          from: 7,
+          to: 0,
+          payload: 'MHC-1A2B3C',
+          channelIndex: 1,
+          timestamp: Date.now(),
+          status: 'sending',
+        });
+        updateMessageStatus(ID, failedId, 'failed', 'radio refused');
+        return Promise.resolve(failedId);
+      }),
+    });
+    const { result } = renderHook(() => useReachCheck(deps));
+    act(() => {
+      result.current.run();
+    });
+    await waitFor(() => {
+      expect(result.current.dialog).toEqual({ kind: 'error', error: 'send-failed' });
+    });
     expect(Object.keys(useReachCheckStore.getState().entries)).toEqual([]);
     expect(deps.startPolling).not.toHaveBeenCalled();
   });
