@@ -1530,6 +1530,8 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1519: 'src/main/meshcore-mqtt-adapter.ts:transientNetworkError',
   mcL1522: 'src/main/device-backup-file.ts:exportWrite',
   mcL1523: 'src/main/device-backup-file.ts:importRead',
+  mcL1524: 'src/main/ipc/wardrive-handlers.ts:export',
+  mcL1525: 'src/main/index.ts:registerWardriveIpcWithFallback',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

@@ -3381,9 +3381,13 @@ export default function AppPanel({
                       channelLabel: channelName,
                     },
                 action: async () => {
+                  const chatIdentityId = getIdentityIdForProtocol(
+                    protocol === 'meshcore' ? 'meshcore' : 'meshtastic',
+                  );
+                  if (!chatIdentityId) return;
                   if (protocol === 'meshcore') {
                     if (isAll) {
-                      await window.electronAPI.db.clearMeshcoreMessages();
+                      await window.electronAPI.db.clearMeshcoreMessages(chatIdentityId);
                     } else {
                       await window.electronAPI.db.clearMeshcoreMessagesByChannel(
                         clearChannelTarget,
@@ -3392,7 +3396,7 @@ export default function AppPanel({
                       );
                     }
                   } else if (isAll) {
-                    await window.electronAPI.db.clearMessages();
+                    await window.electronAPI.db.clearMessages(chatIdentityId);
                   } else {
                     await window.electronAPI.db.clearMessagesByChannel(
                       clearChannelTarget,
@@ -3480,11 +3484,15 @@ export default function AppPanel({
                   messagesMode: 'replace',
                 },
                 action: async () => {
+                  const chatIdentityId = getIdentityIdForProtocol(
+                    protocol === 'meshcore' ? 'meshcore' : 'meshtastic',
+                  );
+                  if (!chatIdentityId) return;
                   if (protocol === 'meshcore') {
-                    await window.electronAPI.db.clearMeshcoreMessages();
-                    await window.electronAPI.db.clearMeshcoreContacts();
+                    await window.electronAPI.db.clearMeshcoreMessages(chatIdentityId);
+                    await window.electronAPI.db.clearMeshcoreContacts(chatIdentityId);
                   } else {
-                    await window.electronAPI.db.clearMessages();
+                    await window.electronAPI.db.clearMessages(chatIdentityId);
                   }
                   await window.electronAPI.db.clearNodes();
                   // Disable the master switch first so the scheduler cannot fire mid-clear.

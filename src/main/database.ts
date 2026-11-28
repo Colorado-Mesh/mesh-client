@@ -13,6 +13,10 @@ import {
   MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT,
   MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT,
 } from '../shared/meshcorePathHistoryLimits';
+import {
+  OFFLINE_MESHCORE_IDENTITY_ID,
+  OFFLINE_MESHTASTIC_IDENTITY_ID,
+} from '../shared/offlineProtocolIdentityIds';
 import { escapeSqlLikePattern } from '../shared/sqlLikeEscape';
 import { MS_PER_DAY } from '../shared/timeConstants';
 import { NodeSqliteDB } from './db-compat';
@@ -32,6 +36,7 @@ import {
 import { sanitizeLogMessage } from './log-service';
 import { MESHCORE_MESSAGE_CHANNEL_SQL } from './meshcoreMessageChannel';
 import { buildFtsMatchQuery, isMessageFtsReady } from './messageFts';
+import { clampMtMcIdentityId, mtMcIdentityMatchSqlPositional } from './mtMcIdentityDb';
 import type { NodeUpsertParams } from './nodeUpsert';
 
 /** Cap for a single `nodes.path` JSON blob on `db:saveNode(s)`. */
@@ -352,17 +357,23 @@ export function deleteOrphanMeshcoreRoomMessages(): number {
  * Delete one MeshCore contact and its room BBS rows atomically (FTS stays in sync via triggers).
  * Returns SQLite `changes` for the contact row delete.
  */
-export function deleteMeshcoreContactOn(d: NodeSqliteDB, nodeId: number): { changes: number } {
+export function deleteMeshcoreContactOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+): { changes: number } {
   return d.transaction(() => {
     const row = d
-      .prepareOnce('SELECT contact_type FROM meshcore_contacts WHERE node_id=?')
-      .get(nodeId) as { contact_type: number } | undefined;
+      .prepareOnce('SELECT contact_type FROM meshcore_contacts WHERE identity_id = ? AND node_id=?')
+      .get(identityId, nodeId) as { contact_type: number } | undefined;
     deleteMeshcoreMessagesForRoomServerIds(
       d,
       [nodeId],
       row?.contact_type === MESHCORE_CONTACT_TYPE_ROOM,
     );
-    const result = d.prepareOnce('DELETE FROM meshcore_contacts WHERE node_id = ?').run(nodeId);
+    const result = d
+      .prepareOnce('DELETE FROM meshcore_contacts WHERE identity_id = ? AND node_id = ?')
+      .run(identityId, nodeId);
     deleteOrphanMeshcoreRoomMessagesOn(d);
     return { changes: Number(result.changes) };
   })();
@@ -543,6 +554,7 @@ export function pruneMeshcoreMessagesByCountOn(
 }
 
 export interface MeshcoreContactUpsertParams {
+  identity_id?: string;
   node_id: number;
   public_key: string;
   adv_name: string | null;
@@ -561,9 +573,9 @@ export interface MeshcoreContactUpsertParams {
 
 const MESHCORE_CONTACT_UPSERT_SQL =
   'INSERT INTO meshcore_contacts ' +
-  '(node_id, public_key, adv_name, contact_type, last_advert, adv_lat, adv_lon, last_snr, last_rssi, favorited, nickname, contact_flags, hops_away, on_radio, last_synced_from_radio) ' +
-  'VALUES (@node_id, @public_key, @adv_name, @contact_type, @last_advert, @adv_lat, @adv_lon, @last_snr, @last_rssi, 0, @nickname, @contact_flags, @hops_away, @on_radio, @last_synced_from_radio) ' +
-  'ON CONFLICT(node_id) DO UPDATE SET ' +
+  '(identity_id, node_id, public_key, adv_name, contact_type, last_advert, adv_lat, adv_lon, last_snr, last_rssi, favorited, nickname, contact_flags, hops_away, on_radio, last_synced_from_radio) ' +
+  'VALUES (@identity_id, @node_id, @public_key, @adv_name, @contact_type, @last_advert, @adv_lat, @adv_lon, @last_snr, @last_rssi, 0, @nickname, @contact_flags, @hops_away, @on_radio, @last_synced_from_radio) ' +
+  'ON CONFLICT(identity_id, node_id) DO UPDATE SET ' +
   "public_key = CASE WHEN excluded.public_key IS NOT NULL AND excluded.public_key != '' AND LENGTH(excluded.public_key) = 64 THEN excluded.public_key ELSE meshcore_contacts.public_key END, " +
   "adv_name = COALESCE(NULLIF(excluded.adv_name, ''), meshcore_contacts.adv_name), " +
   'contact_type = COALESCE(excluded.contact_type, meshcore_contacts.contact_type), ' +
@@ -579,6 +591,10 @@ const MESHCORE_CONTACT_UPSERT_SQL =
   'on_radio = excluded.on_radio, ' +
   'last_synced_from_radio = excluded.last_synced_from_radio';
 
+function resolveMeshcoreContactIdentityId(raw?: string): string {
+  return clampMtMcIdentityId(raw) || OFFLINE_MESHCORE_IDENTITY_ID;
+}
+
 /** Persist many MeshCore contacts in one SQLite transaction (radio sync hot path). */
 export function saveMeshcoreContactsBatch(
   contacts: MeshcoreContactUpsertParams[],
@@ -587,15 +603,28 @@ export function saveMeshcoreContactsBatch(
   if (contacts.length === 0 && !radioSnapshotBefore) return 0;
   const d = getDatabase();
   const stmt = d.prepareOnce(MESHCORE_CONTACT_UPSERT_SQL);
+  const identityForSnapshot =
+    contacts.length > 0
+      ? resolveMeshcoreContactIdentityId(contacts[0]?.identity_id)
+      : OFFLINE_MESHCORE_IDENTITY_ID;
+  const identityMatch = mtMcIdentityMatchSqlPositional();
   const run = d.transaction(() => {
     if (radioSnapshotBefore) {
       // Keep contact updates received after the snapshot began; rollback flags with upserts.
       d.prepareOnce(
-        "UPDATE meshcore_contacts SET on_radio=0 WHERE ifnull(last_synced_from_radio,'')<?",
-      ).run(radioSnapshotBefore);
+        `UPDATE meshcore_contacts SET on_radio=0 WHERE ${identityMatch} AND ifnull(last_synced_from_radio,'')<?`,
+      ).run(
+        identityForSnapshot,
+        identityForSnapshot,
+        OFFLINE_MESHCORE_IDENTITY_ID,
+        radioSnapshotBefore,
+      );
     }
     for (const c of contacts) {
-      stmt.run(c);
+      stmt.run({
+        ...c,
+        identity_id: resolveMeshcoreContactIdentityId(c.identity_id),
+      });
     }
   });
   run();
@@ -765,8 +794,10 @@ export function mergeDatabase(sourcePath: string) {
   }
 }
 
-export function searchMessages(query: string, limit = 50): unknown[] {
+export function searchMessages(identityId: string, query: string, limit = 50): unknown[] {
   const db = getDatabase();
+  const identityMatch = mtMcIdentityMatchSqlPositional('m.identity_id');
+  const identityBind = [identityId, identityId, OFFLINE_MESHTASTIC_IDENTITY_ID] as const;
   const ftsQuery = buildFtsMatchQuery(query);
   if (ftsQuery && isMessageFtsReady(db)) {
     return db
@@ -774,22 +805,25 @@ export function searchMessages(query: string, limit = 50): unknown[] {
         `SELECT m.id, m.sender_id, m.sender_name, m.payload, m.channel, m.timestamp, m.to_node, m.received_at
          FROM messages m
          INNER JOIN messages_fts ON messages_fts.rowid = m.id
-         WHERE messages_fts MATCH ?
+         WHERE ${identityMatch} AND messages_fts MATCH ?
          ORDER BY COALESCE(m.received_at, m.timestamp) DESC LIMIT ?`,
       )
-      .all(ftsQuery, limit);
+      .all(...identityBind, ftsQuery, limit);
   }
   const like = `%${escapeSqlLikePattern(query)}%`;
+  const identityOnly = mtMcIdentityMatchSqlPositional();
   return db
     .prepare(
       `SELECT id, sender_id, sender_name, payload, channel, timestamp, to_node, received_at
-       FROM messages WHERE payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
+       FROM messages WHERE ${identityOnly} AND payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
     )
-    .all(like, limit);
+    .all(...identityBind, like, limit);
 }
 
-export function searchMeshcoreMessages(query: string, limit = 50): unknown[] {
+export function searchMeshcoreMessages(identityId: string, query: string, limit = 50): unknown[] {
   const db = getDatabase();
+  const identityMatch = mtMcIdentityMatchSqlPositional('m.identity_id');
+  const identityBind = [identityId, identityId, OFFLINE_MESHCORE_IDENTITY_ID] as const;
   const ftsQuery = buildFtsMatchQuery(query);
   if (ftsQuery && isMessageFtsReady(db)) {
     return db
@@ -797,18 +831,19 @@ export function searchMeshcoreMessages(query: string, limit = 50): unknown[] {
         `SELECT m.id, m.sender_id, m.sender_name, m.payload, m.channel_idx, m.timestamp, m.to_node, m.received_at
          FROM meshcore_messages m
          INNER JOIN meshcore_messages_fts ON meshcore_messages_fts.rowid = m.id
-         WHERE meshcore_messages_fts MATCH ?
+         WHERE ${identityMatch} AND meshcore_messages_fts MATCH ?
          ORDER BY COALESCE(m.received_at, m.timestamp) DESC LIMIT ?`,
       )
-      .all(ftsQuery, limit);
+      .all(...identityBind, ftsQuery, limit);
   }
   const like = `%${escapeSqlLikePattern(query)}%`;
+  const identityOnly = mtMcIdentityMatchSqlPositional();
   return db
     .prepare(
       `SELECT id, sender_id, sender_name, payload, channel_idx, timestamp, to_node, received_at
-       FROM meshcore_messages WHERE payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
+       FROM meshcore_messages WHERE ${identityOnly} AND payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
     )
-    .all(like, limit);
+    .all(...identityBind, like, limit);
 }
 
 export function deleteNodesBySource(source: string): number {

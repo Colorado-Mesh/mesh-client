@@ -9612,5 +9612,27 @@
     "importConfirmTitle": "Применить резервную копию устройства?",
     "importConfirmBody": "Режим импорта: {{mode}}. Настройки радио и контакты могут измениться.",
     "importConfirmButton": "Применить резервную копию"
+  },
+  "wardrive": {
+    "button": "Wardrive",
+    "startToolAria": "Open wardrive session controls",
+    "stopToolAria": "Close wardrive session controls",
+    "panelAria": "Wardrive session list and controls",
+    "hint": "Start a session to record your GPS track and tag heard packets from the Sniffer.",
+    "sessionLabel": "Session name",
+    "sessionLabelAria": "Optional wardrive session label",
+    "start": "Start session",
+    "startAria": "Start wardrive session",
+    "stop": "Stop session",
+    "stopAria": "Stop wardrive session",
+    "recording": "Recording: {{label}}",
+    "showTrack": "Show GPS track",
+    "showTrackAria": "Toggle wardrive GPS track on the map",
+    "listAria": "Past wardrive sessions",
+    "empty": "No sessions yet.",
+    "previewAria": "Show track for session {{label}}",
+    "stats": "{{packets}} pkts · {{nodes}} nodes",
+    "export": "Export",
+    "exportAria": "Export session {{label}}"
   }
 }

@@ -92,6 +92,7 @@ export function createElectronAPIMock(): ElectronAPI {
     db: {
       // Existing install: renderer tests never see the first-run picker unless they opt in.
       wasCreatedThisLaunch: vi.fn().mockResolvedValue(false),
+      claimLegacyMtMcIdentity: vi.fn().mockResolvedValue({ messages: 0, contacts: 0 }),
       getIncidents: vi.fn().mockResolvedValue({ incidents: {}, resolvedTombstones: {} }),
       saveIncidents: vi.fn().mockResolvedValue(undefined),
       seedIncidents: vi.fn().mockResolvedValue({ incidents: {}, resolvedTombstones: {} }),
@@ -1061,6 +1062,10 @@ export function createElectronAPIMock(): ElectronAPI {
       }),
       stop: vi.fn().mockResolvedValue(null),
       list: vi.fn().mockResolvedValue([]),
+      getActive: vi.fn().mockResolvedValue(null),
+      getTrack: vi.fn().mockResolvedValue({ points: [] }),
+      recordPoint: vi.fn().mockResolvedValue({ ok: true }),
+      recordPacket: vi.fn().mockResolvedValue({ ok: true }),
       export: vi.fn().mockResolvedValue({ cancelled: true }),
     },
   } satisfies ElectronAPI;

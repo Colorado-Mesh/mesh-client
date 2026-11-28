@@ -171,6 +171,7 @@ nav:
           - MeshCom: development/meshcom.md
           - Hobbyist gaps pack: development/hobbyist-gaps.md
           - Site / coverage planner: development/site-planner.md
+          - Wardrive sessions: development/wardrive.md
           - Adding a MeshProtocol: development/adding-a-protocol.md
           - EMCOMM: development/emcomm.md
           - MECP: development/mecp.md

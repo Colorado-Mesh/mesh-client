@@ -20,6 +20,7 @@ describe('persistMeshtasticMessage', () => {
   }
 
   const row: MeshtasticMessageRowParams = {
+    identity_id: 'offline-meshtastic',
     sender_id: 0xaaaa,
     sender_name: 'Peer',
     payload: 'replayed',

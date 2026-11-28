@@ -22,9 +22,10 @@ import {
 } from './loadScheduledBroadcastsIntervalRebuild';
 import { sanitizeLogMessage } from './log-service';
 import { ensureMessageFtsTables } from './messageFts';
+import { backfillV56MtMcOfflineIdentityIds } from './mtMcIdentityDb';
 
 /** Bumped when ensureSchema behavior changes in a non-idempotent way (rare). */
-export const CURRENT_SCHEMA_VERSION = 55;
+export const CURRENT_SCHEMA_VERSION = 57;
 
 /** Thrown when on-disk `user_version` exceeds this build's {@link CURRENT_SCHEMA_VERSION}. */
 export class DatabaseSchemaTooNewError extends Error {
@@ -51,6 +52,7 @@ export function isDatabaseSchemaTooNewError(err: unknown): err is DatabaseSchema
 export const CANONICAL_TABLES_DDL = `
       CREATE TABLE IF NOT EXISTS messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        identity_id TEXT NOT NULL DEFAULT '',
         sender_id INTEGER,
         sender_name TEXT,
         payload TEXT NOT NULL,
@@ -102,7 +104,8 @@ export const CANONICAL_TABLES_DDL = `
       );
 
       CREATE TABLE IF NOT EXISTS meshcore_contacts (
-        node_id      INTEGER PRIMARY KEY,
+        identity_id  TEXT NOT NULL DEFAULT '',
+        node_id      INTEGER NOT NULL,
         public_key   TEXT NOT NULL,
         adv_name     TEXT,
         contact_type INTEGER DEFAULT 0,
@@ -118,11 +121,13 @@ export const CANONICAL_TABLES_DDL = `
         last_rf_transport_return   INTEGER,
         hops_away    INTEGER,
         on_radio     INTEGER DEFAULT 0,
-        last_synced_from_radio TEXT
+        last_synced_from_radio TEXT,
+        PRIMARY KEY (identity_id, node_id)
       );
 
       CREATE TABLE IF NOT EXISTS meshcore_messages (
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        identity_id TEXT NOT NULL DEFAULT '',
         sender_id   INTEGER,
         sender_name TEXT,
         payload     TEXT NOT NULL,
@@ -423,6 +428,45 @@ export const CANONICAL_TABLES_DDL = `
         dom_nodes INTEGER
       );
 
+      CREATE TABLE IF NOT EXISTS wardrive_sessions (
+        id TEXT PRIMARY KEY,
+        identity_id TEXT NOT NULL,
+        label TEXT NOT NULL,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER,
+        packet_count INTEGER NOT NULL DEFAULT 0,
+        node_count INTEGER NOT NULL DEFAULT 0,
+        rf_count INTEGER NOT NULL DEFAULT 0,
+        mqtt_count INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS wardrive_track_points (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id TEXT NOT NULL,
+        recorded_at INTEGER NOT NULL,
+        lat REAL NOT NULL,
+        lon REAL NOT NULL,
+        alt_m REAL,
+        accuracy_m REAL
+      );
+
+      CREATE TABLE IF NOT EXISTS wardrive_sniffer_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id TEXT NOT NULL,
+        recorded_at INTEGER NOT NULL,
+        lat REAL,
+        lon REAL,
+        protocol TEXT NOT NULL,
+        source TEXT NOT NULL CHECK(source IN ('rf','mqtt')),
+        port_label TEXT,
+        from_node_id INTEGER,
+        snr REAL,
+        rssi REAL,
+        packet_id INTEGER,
+        hops_away INTEGER,
+        payload_preview TEXT
+      );
+
     `;
 
 /**
@@ -432,7 +476,11 @@ export const CANONICAL_TABLES_DDL = `
  */
 export const INDEX_DDLS: readonly string[] = [
   'CREATE INDEX IF NOT EXISTS idx_renderer_memory_samples_captured_at ON renderer_memory_samples(captured_at)',
+  'CREATE INDEX IF NOT EXISTS idx_wardrive_sessions_identity ON wardrive_sessions(identity_id, started_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_wardrive_track_session ON wardrive_track_points(session_id, recorded_at)',
+  'CREATE INDEX IF NOT EXISTS idx_wardrive_sniffer_session ON wardrive_sniffer_events(session_id, recorded_at)',
   'CREATE INDEX IF NOT EXISTS idx_emergency_incidents_status_time ON emergency_incidents(status, last_seen_at)',
+  'CREATE INDEX IF NOT EXISTS idx_messages_identity_ts ON messages(identity_id, timestamp DESC)',
   'CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp)',
   'CREATE INDEX IF NOT EXISTS idx_messages_channel_ts ON messages(channel, timestamp DESC)',
   'CREATE INDEX IF NOT EXISTS idx_messages_packet_id ON messages(packet_id)',
@@ -451,6 +499,7 @@ export const INDEX_DDLS: readonly string[] = [
   'CREATE INDEX IF NOT EXISTS idx_reticulum_activity_dest ON reticulum_identity_activity(destination_hash)',
   'CREATE INDEX IF NOT EXISTS idx_reticulum_activity_identity ON reticulum_identity_activity(identity_hash)',
   'CREATE INDEX IF NOT EXISTS idx_reticulum_dest_last_heard ON reticulum_destinations(last_heard)',
+  'CREATE INDEX IF NOT EXISTS idx_mc_msgs_identity_ts ON meshcore_messages(identity_id, timestamp DESC)',
   'CREATE INDEX IF NOT EXISTS idx_mc_msgs_room_ts ON meshcore_messages(room_server_id, timestamp)',
   'CREATE INDEX IF NOT EXISTS idx_mc_msgs_ts ON meshcore_messages(timestamp)',
   'CREATE INDEX IF NOT EXISTS idx_mc_msgs_channel_id ON meshcore_messages(channel_idx, id DESC)',
@@ -474,6 +523,7 @@ export const INDEX_DDLS: readonly string[] = [
   'CREATE INDEX IF NOT EXISTS idx_node_env_telemetry_node_time ON node_environment_telemetry(protocol, identity_id, node_id, recorded_at)',
   'CREATE INDEX IF NOT EXISTS idx_node_env_telemetry_time ON node_environment_telemetry(recorded_at)',
   'CREATE INDEX IF NOT EXISTS idx_contact_groups_self ON contact_groups(self_node_id)',
+  'CREATE INDEX IF NOT EXISTS idx_meshcore_contacts_identity ON meshcore_contacts(identity_id, node_id)',
   'CREATE INDEX IF NOT EXISTS idx_meshcore_trace_history_node_id ON meshcore_trace_history(node_id)',
   'CREATE INDEX IF NOT EXISTS idx_meshcore_path_history_node ON meshcore_path_history(node_id)',
   'CREATE INDEX IF NOT EXISTS idx_chat_outbox_drain ON chat_outbox(protocol, status, next_retry_at)',
@@ -492,6 +542,7 @@ export const CANONICAL_CREATE_ALL_DDL = `${CANONICAL_TABLES_DDL}\n${INDEX_DDLS.m
  */
 export const DESIRED_COLUMNS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   messages: {
+    identity_id: "TEXT NOT NULL DEFAULT ''",
     sender_id: 'INTEGER',
     sender_name: 'TEXT',
     payload: 'TEXT NOT NULL',
@@ -541,6 +592,7 @@ export const DESIRED_COLUMNS: Readonly<Record<string, Readonly<Record<string, st
     public_key: 'TEXT',
   },
   meshcore_contacts: {
+    identity_id: "TEXT NOT NULL DEFAULT ''",
     public_key: 'TEXT NOT NULL',
     adv_name: 'TEXT',
     contact_type: 'INTEGER DEFAULT 0',
@@ -559,6 +611,7 @@ export const DESIRED_COLUMNS: Readonly<Record<string, Readonly<Record<string, st
     last_synced_from_radio: 'TEXT',
   },
   meshcore_messages: {
+    identity_id: "TEXT NOT NULL DEFAULT ''",
     local_order: 'INTEGER',
     sender_id: 'INTEGER',
     sender_name: 'TEXT',
@@ -769,6 +822,59 @@ function getColumnNames(db: NodeSqliteDB, table: string): Set<string> {
     name: string;
   }[];
   return new Set(rows.map((r) => r.name));
+}
+
+function meshcoreContactsNeedsIdentityPkRebuild(db: NodeSqliteDB): boolean {
+  if (!tableExists(db, 'meshcore_contacts')) return false;
+  const cols = db.prepareOnce(`PRAGMA table_info('meshcore_contacts')`).all() as {
+    name: string;
+    pk: number;
+  }[];
+  const identityCol = cols.find((c) => c.name === 'identity_id');
+  const nodeCol = cols.find((c) => c.name === 'node_id');
+  if (!identityCol || !nodeCol) return false;
+  return nodeCol.pk > 0 && identityCol.pk === 0;
+}
+
+/** v56: scope MeshCore contacts by identity (composite PK like MeshCom). */
+function rebuildMeshcoreContactsIdentityPk(db: NodeSqliteDB): void {
+  if (!meshcoreContactsNeedsIdentityPkRebuild(db)) return;
+  const existing = getColumnNames(db, 'meshcore_contacts');
+  const identityFrag = existing.has('identity_id') ? 'identity_id' : "'' AS identity_id";
+  db.execScript(
+    `CREATE TABLE meshcore_contacts_v56 (
+        identity_id TEXT NOT NULL DEFAULT '',
+        node_id INTEGER NOT NULL,
+        public_key TEXT NOT NULL,
+        adv_name TEXT,
+        contact_type INTEGER DEFAULT 0,
+        last_advert INTEGER,
+        adv_lat REAL,
+        adv_lon REAL,
+        last_snr REAL,
+        last_rssi REAL,
+        favorited INTEGER DEFAULT 0,
+        nickname TEXT,
+        contact_flags INTEGER DEFAULT 0,
+        last_rf_transport_scope INTEGER,
+        last_rf_transport_return INTEGER,
+        hops_away INTEGER,
+        on_radio INTEGER DEFAULT 0,
+        last_synced_from_radio TEXT,
+        PRIMARY KEY (identity_id, node_id)
+      );
+      INSERT INTO meshcore_contacts_v56 (
+        identity_id, node_id, public_key, adv_name, contact_type, last_advert, adv_lat, adv_lon,
+        last_snr, last_rssi, favorited, nickname, contact_flags, last_rf_transport_scope,
+        last_rf_transport_return, hops_away, on_radio, last_synced_from_radio
+      )
+      SELECT ${identityFrag}, node_id, public_key, adv_name, contact_type, last_advert, adv_lat, adv_lon,
+        last_snr, last_rssi, favorited, nickname, contact_flags, last_rf_transport_scope,
+        last_rf_transport_return, hops_away, on_radio, last_synced_from_radio
+      FROM meshcore_contacts;
+      DROP TABLE meshcore_contacts;
+      ALTER TABLE meshcore_contacts_v56 RENAME TO meshcore_contacts;`,
+  );
 }
 
 function ensureTablesOnly(db: NodeSqliteDB): void {
@@ -1375,6 +1481,10 @@ export function runSchemaUpgrade(db: NodeSqliteDB): void {
   try {
     ensureTablesOnly(db);
     ensureColumns(db);
+    rebuildMeshcoreContactsIdentityPk(db);
+    if (cur < 56) {
+      backfillV56MtMcOfflineIdentityIds(db);
+    }
     // Sibling chunk — strip legacy interval CHECK after columns exist for the table copy.
     rebuildScheduledBroadcastsIntervalCheckViaSibling(db, tableExists);
     // One-time: legacy last_heard-only rows were Contacts before the History split.

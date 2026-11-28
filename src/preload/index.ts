@@ -319,6 +319,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('db:removeTeamMemberLink', unitId, protocol, durableKey),
     clearTeamMembers: () => ipcRenderer.invoke('db:clearTeamMembers'),
     saveMessage: (message: {
+      identity_id?: string;
       sender_id: number;
       sender_name: string;
       payload: string;
@@ -327,10 +328,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
       to?: number;
     }) => ipcRenderer.invoke('db:saveMessage', message),
 
-    getMessages: (channel?: number, limit?: number) =>
-      ipcRenderer.invoke('db:getMessages', channel, limit),
-    getMeshtasticIdentityHydration: (messageLimit?: number) =>
-      ipcRenderer.invoke('db:getMeshtasticIdentityHydration', messageLimit),
+    getMessages: (identityId: string, channel?: number, limit?: number) =>
+      ipcRenderer.invoke('db:getMessages', identityId, channel, limit),
+    getMeshtasticIdentityHydration: (identityId: string, messageLimit?: number) =>
+      ipcRenderer.invoke('db:getMeshtasticIdentityHydration', identityId, messageLimit),
+    claimLegacyMtMcIdentity: (protocol: 'meshtastic' | 'meshcore', identityId: string) =>
+      ipcRenderer.invoke('db:claimLegacyMtMcIdentity', protocol, identityId),
     listMeshtasticDmPeers: (ownNodeId: number, limit?: number) =>
       ipcRenderer.invoke('db:listMeshtasticDmPeers', ownNodeId, limit),
 
@@ -342,7 +345,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     getNodes: () => ipcRenderer.invoke('db:getNodes'),
 
-    clearMessages: () => ipcRenderer.invoke('db:clearMessages'),
+    clearMessages: (identityId: string) => ipcRenderer.invoke('db:clearMessages', identityId),
     clearNodes: () => ipcRenderer.invoke('db:clearNodes'),
     deleteNode: (nodeId: number) => ipcRenderer.invoke('db:deleteNode', nodeId),
     migrateMeshtasticNodeNum: (oldNodeId: number, newNodeId: number, publicKeyHex: string) =>
@@ -445,25 +448,32 @@ contextBridge.exposeInMainWorld('electronAPI', {
     updateMessageReceivedVia: (packetId: number, rxHops?: number | null) =>
       ipcRenderer.invoke('db:updateMessageReceivedVia', packetId, rxHops),
 
-    getMeshcoreMessages: (channelIdx?: number, limit?: number) =>
-      ipcRenderer.invoke('db:getMeshcoreMessages', channelIdx, limit),
-    getMeshcoreMessagesForHydration: (limits?: {
-      globalLimit?: number;
-      perChannelLimit?: number;
-      roomLimit?: number;
-    }) => ipcRenderer.invoke('db:getMeshcoreMessagesForHydration', limits),
-    getMeshcoreIdentityHydration: (limits?: {
-      globalLimit?: number;
-      perChannelLimit?: number;
-      roomLimit?: number;
-    }) => ipcRenderer.invoke('db:getMeshcoreIdentityHydration', limits),
+    getMeshcoreMessages: (identityId: string, channelIdx?: number, limit?: number) =>
+      ipcRenderer.invoke('db:getMeshcoreMessages', identityId, channelIdx, limit),
+    getMeshcoreMessagesForHydration: (
+      identityId: string,
+      limits?: {
+        globalLimit?: number;
+        perChannelLimit?: number;
+        roomLimit?: number;
+      },
+    ) => ipcRenderer.invoke('db:getMeshcoreMessagesForHydration', identityId, limits),
+    getMeshcoreIdentityHydration: (
+      identityId: string,
+      limits?: {
+        globalLimit?: number;
+        perChannelLimit?: number;
+        roomLimit?: number;
+      },
+    ) => ipcRenderer.invoke('db:getMeshcoreIdentityHydration', identityId, limits),
     listMeshcoreDmPeers: (ownNodeId: number, limit?: number) =>
       ipcRenderer.invoke('db:listMeshcoreDmPeers', ownNodeId, limit),
-    searchMessages: (query: string, limit?: number) =>
-      ipcRenderer.invoke('db:searchMessages', query, limit),
-    searchMeshcoreMessages: (query: string, limit?: number) =>
-      ipcRenderer.invoke('db:searchMeshcoreMessages', query, limit),
-    getMeshcoreContacts: () => ipcRenderer.invoke('db:getMeshcoreContacts'),
+    searchMessages: (identityId: string, query: string, limit?: number) =>
+      ipcRenderer.invoke('db:searchMessages', identityId, query, limit),
+    searchMeshcoreMessages: (identityId: string, query: string, limit?: number) =>
+      ipcRenderer.invoke('db:searchMeshcoreMessages', identityId, query, limit),
+    getMeshcoreContacts: (identityId: string) =>
+      ipcRenderer.invoke('db:getMeshcoreContacts', identityId),
     getMeshcomMessages: (identityId?: string, channelIdx?: number, limit?: number) =>
       ipcRenderer.invoke('db:getMeshcomMessages', identityId, channelIdx, limit),
     saveMeshcomMessage: (message: {
@@ -723,9 +733,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
         payload,
         status,
       ),
-    deleteMeshcoreContact: (nodeId: number) =>
-      ipcRenderer.invoke('db:deleteMeshcoreContact', nodeId),
-    clearMeshcoreMessages: () => ipcRenderer.invoke('db:clearMeshcoreMessages'),
+    deleteMeshcoreContact: (identityId: string, nodeId: number) =>
+      ipcRenderer.invoke('db:deleteMeshcoreContact', identityId, nodeId),
+    clearMeshcoreMessages: (identityId: string) =>
+      ipcRenderer.invoke('db:clearMeshcoreMessages', identityId),
     getMeshcoreMessageChannels: () => ipcRenderer.invoke('db:getMeshcoreMessageChannels'),
     clearMeshcoreMessagesByChannel: (
       channelIdx: number,
@@ -733,7 +744,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       channelKey?: string,
     ) =>
       ipcRenderer.invoke('db:clearMeshcoreMessagesByChannel', channelIdx, radioNodeId, channelKey),
-    clearMeshcoreContacts: () => ipcRenderer.invoke('db:clearMeshcoreContacts'),
+    clearMeshcoreContacts: (identityId: string) =>
+      ipcRenderer.invoke('db:clearMeshcoreContacts', identityId),
     deleteMeshcoreContactsNeverAdvertised: () =>
       ipcRenderer.invoke('db:deleteMeshcoreContactsNeverAdvertised'),
     deleteMeshcoreContactsByAge: (days: number) =>
@@ -2293,6 +2305,33 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('wardrive:start', opts),
     stop: () => ipcRenderer.invoke('wardrive:stop'),
     list: () => ipcRenderer.invoke('wardrive:list'),
+    getActive: () => ipcRenderer.invoke('wardrive:getActive'),
+    getTrack: (sessionId: string) => ipcRenderer.invoke('wardrive:getTrack', sessionId),
+    recordPoint: (input: {
+      sessionId: string;
+      point: {
+        recordedAt: number;
+        lat: number;
+        lon: number;
+        altM?: number | null;
+        accuracyM?: number | null;
+      };
+    }) => ipcRenderer.invoke('wardrive:recordPoint', input),
+    recordPacket: (input: {
+      sessionId: string;
+      recordedAt: number;
+      protocol: string;
+      source: 'rf' | 'mqtt';
+      lat?: number | null;
+      lon?: number | null;
+      portLabel?: string;
+      fromNodeId?: number | null;
+      snr?: number | null;
+      rssi?: number | null;
+      packetId?: number | null;
+      hopsAway?: number | null;
+      payloadPreview?: string;
+    }) => ipcRenderer.invoke('wardrive:recordPacket', input),
     export: (sessionId: string, format: 'gpx' | 'geojson' | 'csv' | 'zip') =>
       ipcRenderer.invoke('wardrive:export', sessionId, format),
   },

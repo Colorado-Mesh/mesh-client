@@ -209,6 +209,20 @@ describe('always-on bundle workflow', () => {
             ].join('\n'),
           );
           fs.mkdirSync(path.join(fixture, 'src/main/ipc'), { recursive: true });
+          const wardrivePad = 'x'.repeat(600);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/wardrive-handlers.ts'),
+            [
+              'export function registerWardriveHandlers() {',
+              `  return '${wardrivePad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/wardrive-handlers-fallback.ts'),
+            ['export function registerWardriveIpcFallbackHandlers() {}', ''].join('\n'),
+          );
           const teamRosterPad = 'x'.repeat(600);
           fs.writeFileSync(
             path.join(fixture, 'src/main/ipc/team-roster-handlers.ts'),

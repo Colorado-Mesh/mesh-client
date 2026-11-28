@@ -187,6 +187,10 @@ import { registerIncidentIpcHandlers } from './ipc/incident-handlers';
 import { registerLinuxBluetoothIpcHandlers } from './ipc/linux-bluetooth-handlers';
 import { registerLiveMapWindows } from './ipc/live-map-handlers';
 import { registerMapOverlayIpcHandlers } from './ipc/map-overlay-handlers';
+import {
+  registerMtMcIdentityDbIpcHandlers,
+  resolvePersistedMtMcIdentityId,
+} from './ipc/mt-mc-identity-db-handlers';
 import { registerNotificationSoundHandlers } from './ipc/notification-sound-handlers';
 import { registerOfflineMapsIpcHandlers } from './ipc/offline-maps-handlers';
 import { registerReticulumDbIpcHandlers } from './ipc/reticulum-db-handlers';
@@ -1181,7 +1185,15 @@ function buildMeshtasticMessageMeta(
 function buildPersistableMeshtasticMessage(
   message: SaveMessageInput,
 ): Parameters<typeof persistMeshtasticMessage>[1] {
-  return { ...buildMeshtasticMessageCore(message), ...buildMeshtasticMessageMeta(message) };
+  const identity_id = resolvePersistedMtMcIdentityId(
+    message.identity_id ?? message.identityId,
+    'db:saveMessage',
+  );
+  return {
+    identity_id,
+    ...buildMeshtasticMessageCore(message),
+    ...buildMeshtasticMessageMeta(message),
+  };
 }
 
 function resolveMeshcoreReplyId(m: SaveMeshcoreMessageInput): number | null {
@@ -1282,7 +1294,12 @@ function buildMeshcoreMessageRowParams(
   m: SaveMeshcoreMessageInput,
 ): Parameters<typeof persistMeshcoreMessage>[1] {
   const replyId = resolveMeshcoreReplyId(m);
+  const identity_id = resolvePersistedMtMcIdentityId(
+    m.identity_id ?? m.identityId,
+    'db:saveMeshcoreMessage',
+  );
   return {
+    identity_id,
     ...buildMeshcoreMessageIdentity(m, replyId),
     ...buildMeshcoreMessageDelivery(m),
   };
@@ -4392,6 +4409,15 @@ ipcMain.handle('app:relaunch', async (event) => {
 });
 
 // ─── IPC: Database operations ──────────────────────────────────────
+registerMtMcIdentityDbIpcHandlers({
+  ipcMain,
+  assertIpcSender: (event, channel) => {
+    assertIpcSender(event as Parameters<typeof assertIpcSender>[0], channel);
+  },
+  getDbForIpc,
+  finishDbIpcHandler,
+});
+
 ipcMain.handle('db:saveMessage', (event, message) => {
   if (!validateIpcSender(event)) throw new Error('db:saveMessage: unauthorized sender');
   try {
@@ -4621,14 +4647,15 @@ ipcMain.handle('db:getNodes', (event) => {
   }
 });
 
-ipcMain.handle('db:clearMessages', (event) => {
+ipcMain.handle('db:clearMessages', (event, identityId: unknown) => {
   if (!validateIpcSender(event)) {
     throw new Error('IPC sender validation failed');
   }
   try {
     const db = getDbForIpc('db:clearMessages');
     if (!db) return { changes: 0 };
-    const result = db.prepareOnce('DELETE FROM messages').run();
+    const identity = resolvePersistedMtMcIdentityId(identityId, 'db:clearMessages');
+    const result = db.prepareOnce('DELETE FROM messages WHERE identity_id = ?').run(identity);
     console.debug(`[IPC] db:clearMessages: deleted ${result.changes} messages`);
     return result;
   } catch (err) {
@@ -5892,47 +5919,54 @@ function rowToOutboxEntry(row: Record<string, unknown>) {
 }
 
 // ─── IPC: MeshCore database operations ──────────────────────────────
-ipcMain.handle('db:getMeshcoreMessages', (event, channelIdx?: number, limit = 200) => {
-  try {
-    assertIpcSender(event, 'db:getMeshcoreMessages');
-    const safeLimit = clampQueryLimit(limit, { default: 200, max: 10000 });
-    const db = getDbForIpc('db:getMeshcoreMessages');
-    if (!db) return [];
-    const maxReceipt = maxQueryableChatReceiptMs();
-    const order = `ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC LIMIT @limit`;
-    if (channelIdx != null) {
-      const ch = typeof channelIdx === 'number' ? Math.trunc(channelIdx) : 0;
+ipcMain.handle(
+  'db:getMeshcoreMessages',
+  (event, identityId: unknown, channelIdx?: number, limit = 200) => {
+    try {
+      assertIpcSender(event, 'db:getMeshcoreMessages');
+      const safeLimit = clampQueryLimit(limit, { default: 200, max: 10000 });
+      const db = getDbForIpc('db:getMeshcoreMessages');
+      if (!db) return [];
+      const identity = resolvePersistedMtMcIdentityId(identityId, 'db:getMeshcoreMessages');
+      const maxReceipt = maxQueryableChatReceiptMs();
+      const order = `ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC LIMIT @limit`;
+      if (channelIdx != null) {
+        const ch = typeof channelIdx === 'number' ? Math.trunc(channelIdx) : 0;
+        const rows = db
+          .prepareOnce(
+            `SELECT * FROM meshcore_messages WHERE identity_id = @identity AND ${MESHCORE_MESSAGE_CHANNEL_SQL} = @channel ${order}`,
+          )
+          .all({
+            identity,
+            channel: ch,
+            limit: safeLimit,
+            max_receipt: maxReceipt,
+          }) as Record<string, unknown>[];
+        rows.reverse();
+        return rows.map((row) => ({
+          ...row,
+          timestamp: effectiveMessageTimestampMs(Number(row.timestamp)),
+        }));
+      }
       const rows = db
-        .prepareOnce(
-          `SELECT * FROM meshcore_messages WHERE ${MESHCORE_MESSAGE_CHANNEL_SQL} = @channel ${order}`,
-        )
-        .all({ channel: ch, limit: safeLimit, max_receipt: maxReceipt }) as Record<
-        string,
-        unknown
-      >[];
+        .prepareOnce(`SELECT * FROM meshcore_messages WHERE identity_id = @identity ${order}`)
+        .all({ identity, limit: safeLimit, max_receipt: maxReceipt }) as Record<string, unknown>[];
       rows.reverse();
       return rows.map((row) => ({
         ...row,
         timestamp: effectiveMessageTimestampMs(Number(row.timestamp)),
       }));
+    } catch (err) {
+      finishDbIpcHandler('db:getMeshcoreMessages', err);
     }
-    const rows = db
-      .prepareOnce(`SELECT * FROM meshcore_messages ${order}`)
-      .all({ limit: safeLimit, max_receipt: maxReceipt }) as Record<string, unknown>[];
-    rows.reverse();
-    return rows.map((row) => ({
-      ...row,
-      timestamp: effectiveMessageTimestampMs(Number(row.timestamp)),
-    }));
-  } catch (err) {
-    finishDbIpcHandler('db:getMeshcoreMessages', err);
-  }
-});
+  },
+);
 
 ipcMain.handle(
   'db:getMeshcoreMessagesForHydration',
   async (
     event,
+    identityId: unknown,
     limits?: {
       globalLimit?: number;
       perChannelLimit?: number;
@@ -5943,6 +5977,10 @@ ipcMain.handle(
       assertIpcSender(event, 'db:getMeshcoreMessagesForHydration');
       const db = getDbForIpc('db:getMeshcoreMessagesForHydration');
       if (!db) return [];
+      const identity = resolvePersistedMtMcIdentityId(
+        identityId,
+        'db:getMeshcoreMessagesForHydration',
+      );
       const mod: unknown = process.env.VITEST
         ? await import('./meshcoreHydrationSelect')
         : await import(pathToFileURL(path.join(__dirname, 'identity-hydration.js')).href);
@@ -5959,6 +5997,7 @@ ipcMain.handle(
       const { selectMeshcoreMessagesForHydration } = mod as {
         selectMeshcoreMessagesForHydration: (
           database: NonNullable<ReturnType<typeof getDbForIpc>>,
+          identityId: string,
           loadLimits?: {
             globalLimit?: number;
             perChannelLimit?: number;
@@ -5967,7 +6006,7 @@ ipcMain.handle(
         ) => Record<string, unknown>[];
       };
       // Defaults match src/shared/meshcoreMessageHydration.ts (500 / 100 / 200).
-      const rows = selectMeshcoreMessagesForHydration(db, {
+      const rows = selectMeshcoreMessagesForHydration(db, identity, {
         globalLimit: clampQueryLimit(limits?.globalLimit, { default: 500, max: 10000 }),
         perChannelLimit: clampQueryLimit(limits?.perChannelLimit, { default: 100, max: 10000 }),
         roomLimit: clampQueryLimit(limits?.roomLimit, { default: 200, max: 10000 }),
@@ -6011,34 +6050,40 @@ void (async () => {
   );
 });
 
-ipcMain.handle('db:searchMessages', (event, query: string, limit?: number) => {
+ipcMain.handle('db:searchMessages', (event, identityId: unknown, query: string, limit?: number) => {
   try {
     assertIpcSender(event, 'db:searchMessages');
     if (!getDbForIpc('db:searchMessages')) return [];
     if (typeof query !== 'string' || query.length > 500) return [];
-    return searchMessages(query, Math.min(limit ?? 50, 200));
+    const identity = resolvePersistedMtMcIdentityId(identityId, 'db:searchMessages');
+    return searchMessages(identity, query, Math.min(limit ?? 50, 200));
   } catch (err) {
     finishDbIpcHandler('db:searchMessages', err);
   }
 });
 
-ipcMain.handle('db:searchMeshcoreMessages', (event, query: string, limit?: number) => {
-  try {
-    assertIpcSender(event, 'db:searchMeshcoreMessages');
-    if (!getDbForIpc('db:searchMeshcoreMessages')) return [];
-    if (typeof query !== 'string' || query.length > 500) return [];
-    return searchMeshcoreMessages(query, Math.min(limit ?? 50, 200));
-  } catch (err) {
-    finishDbIpcHandler('db:searchMeshcoreMessages', err);
-  }
-});
+ipcMain.handle(
+  'db:searchMeshcoreMessages',
+  (event, identityId: unknown, query: string, limit?: number) => {
+    try {
+      assertIpcSender(event, 'db:searchMeshcoreMessages');
+      if (!getDbForIpc('db:searchMeshcoreMessages')) return [];
+      if (typeof query !== 'string' || query.length > 500) return [];
+      const identity = resolvePersistedMtMcIdentityId(identityId, 'db:searchMeshcoreMessages');
+      return searchMeshcoreMessages(identity, query, Math.min(limit ?? 50, 200));
+    } catch (err) {
+      finishDbIpcHandler('db:searchMeshcoreMessages', err);
+    }
+  },
+);
 
-ipcMain.handle('db:getMeshcoreContacts', (event) => {
+ipcMain.handle('db:getMeshcoreContacts', (event, identityId: unknown) => {
   try {
     assertIpcSender(event, 'db:getMeshcoreContacts');
     const db = getDbForIpc('db:getMeshcoreContacts');
     if (!db) return [];
-    return db.prepareOnce('SELECT * FROM meshcore_contacts').all();
+    const identity = resolvePersistedMtMcIdentityId(identityId, 'db:getMeshcoreContacts');
+    return db.prepareOnce('SELECT * FROM meshcore_contacts WHERE identity_id = ?').all(identity);
   } catch (err) {
     finishDbIpcHandler('db:getMeshcoreContacts', err);
   }
@@ -6360,26 +6405,28 @@ ipcMain.handle(
   },
 );
 
-ipcMain.handle('db:deleteMeshcoreContact', (event, nodeId: number) => {
+ipcMain.handle('db:deleteMeshcoreContact', (event, identityId: unknown, nodeId: number) => {
   if (!validateIpcSender(event)) throw new Error('db:deleteMeshcoreContact: unauthorized sender');
   try {
     const db = getDbForIpc('db:deleteMeshcoreContact');
     if (!db) return { changes: 0 };
+    const identity = resolvePersistedMtMcIdentityId(identityId, 'db:deleteMeshcoreContact');
     const id = safeNonNegativeInt(nodeId);
-    return deleteMeshcoreContactOn(db, id);
+    return deleteMeshcoreContactOn(db, identity, id);
   } catch (err) {
     finishDbIpcHandler('db:deleteMeshcoreContact', err);
   }
 });
 
-ipcMain.handle('db:clearMeshcoreMessages', (event) => {
+ipcMain.handle('db:clearMeshcoreMessages', (event, identityId: unknown) => {
   if (!validateIpcSender(event)) {
     throw new Error('IPC sender validation failed');
   }
   try {
     const db = getDbForIpc('db:clearMeshcoreMessages');
     if (!db) return { changes: 0 };
-    return db.prepareOnce('DELETE FROM meshcore_messages').run();
+    const identity = resolvePersistedMtMcIdentityId(identityId, 'db:clearMeshcoreMessages');
+    return db.prepareOnce('DELETE FROM meshcore_messages WHERE identity_id = ?').run(identity);
   } catch (err) {
     finishDbIpcHandler('db:clearMeshcoreMessages', err);
   }
@@ -6425,14 +6472,15 @@ ipcMain.handle(
   },
 );
 
-ipcMain.handle('db:clearMeshcoreContacts', (event) => {
+ipcMain.handle('db:clearMeshcoreContacts', (event, identityId: unknown) => {
   if (!validateIpcSender(event)) {
     throw new Error('IPC sender validation failed');
   }
   try {
     const db = getDbForIpc('db:clearMeshcoreContacts');
     if (!db) return { changes: 0 };
-    return db.prepareOnce('DELETE FROM meshcore_contacts').run();
+    const identity = resolvePersistedMtMcIdentityId(identityId, 'db:clearMeshcoreContacts');
+    return db.prepareOnce('DELETE FROM meshcore_contacts WHERE identity_id = ?').run(identity);
   } catch (err) {
     finishDbIpcHandler('db:clearMeshcoreContacts', err);
   }
@@ -7382,6 +7430,48 @@ async function registerMeshcomDbIpcWithFallback(): Promise<void> {
   }
 }
 
+async function registerWardriveIpcWithFallback(): Promise<void> {
+  try {
+    const mod = (
+      process.env.VITEST
+        ? await import('./ipc/wardrive-handlers')
+        : await import(pathToFileURL(path.join(__dirname, 'wardrive-handlers.js')).href)
+    ) as {
+      registerWardriveHandlers: (
+        ipc: typeof ipcMain,
+        deps: {
+          getDatabase: () => ReturnType<typeof getDatabase>;
+          getMainWindow: () => BrowserWindow | null;
+        },
+      ) => void;
+    };
+    mod.registerWardriveHandlers(ipcMain, {
+      getDatabase: () => {
+        const db = getDbForIpc('wardrive:start');
+        if (!db) throw new Error('Database not ready');
+        return db;
+      },
+      getMainWindow: () => mainWindow,
+    });
+  } catch (err: unknown) {
+    console.error(
+      'mcL1525 [main] wardrive IPC registration failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+    const fallbackMod = (
+      process.env.VITEST
+        ? await import('./ipc/wardrive-handlers-fallback')
+        : await import(pathToFileURL(path.join(__dirname, 'wardrive-handlers-fallback.js')).href)
+    ) as {
+      registerWardriveIpcFallbackHandlers: (deps: {
+        ipcMain: typeof ipcMain;
+        assertIpcSender: typeof assertIpcSender;
+      }) => void;
+    };
+    fallbackMod.registerWardriveIpcFallbackHandlers({ ipcMain, assertIpcSender });
+  }
+}
+
 async function registerTeamRosterIpcWithFallback(): Promise<void> {
   // Production ships `team-roster-handlers.js` beside index.js (out of measured budget).
   try {
@@ -7506,6 +7596,7 @@ void app
       initDatabase();
       loadVerboseLoggingSetting();
       await registerTeamRosterIpcWithFallback();
+      await registerWardriveIpcWithFallback();
       await registerEnvironmentTelemetryIpcWithFallback();
       await registerMeshcomDbIpcWithFallback();
       const coldStartUrl = registerLxmProtocolClient();

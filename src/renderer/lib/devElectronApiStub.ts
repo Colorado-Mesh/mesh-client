@@ -150,6 +150,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       clearTeamMembers: noopAsync,
       saveMessage: noopAsync,
       getMessages: async () => [],
+      claimLegacyMtMcIdentity: async () => ({ messages: 0, contacts: 0 }),
       getMeshtasticIdentityHydration: async () => ({
         nodes: [],
         meshcoreContacts: [],
@@ -756,6 +757,10 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       }),
       stop: async () => null,
       list: async () => [],
+      getActive: async () => null,
+      getTrack: async () => ({ points: [] }),
+      recordPoint: async () => ({ ok: false }),
+      recordPacket: async () => ({ ok: false }),
       export: async () => ({ cancelled: true }),
     },
   } as unknown as typeof window.electronAPI;

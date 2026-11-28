@@ -10,6 +10,7 @@ import { meshtasticHwModelName } from './hardwareModels';
 import { meshcoreHwModelIsContactTypeLabel } from './meshcoreUtils';
 import { getMeshtasticMessageLoadLimit } from './meshtasticMessageLoadLimit';
 import { normalizeLastHeardMs } from './nodeStatus';
+import { OFFLINE_MESHCORE_IDENTITY_ID } from './offlineProtocolIdentities';
 import type { ChatMessage, MeshNode } from './types';
 
 const LEGACY_ROLE_STRINGS: Record<string, number> = {
@@ -117,7 +118,7 @@ export function buildMeshtasticNodeMapFromDbRows(
 export async function loadMeshtasticNodeMapFromDb(): Promise<Map<number, MeshNode>> {
   const [savedNodes, meshcoreContacts] = await Promise.all([
     window.electronAPI.db.getNodes(),
-    window.electronAPI.db.getMeshcoreContacts(),
+    window.electronAPI.db.getMeshcoreContacts(OFFLINE_MESHCORE_IDENTITY_ID),
   ]);
   return buildMeshtasticNodeMapFromDbRows(savedNodes, meshcoreContacts as MeshcoreContactHopRow[]);
 }
@@ -220,8 +221,12 @@ export function savedMessageToChatMessage(m: SavedMessage): ChatMessage {
 }
 
 /** Sanitized Meshtastic messages from SQLite (newest-first, same order as legacy hydration). */
-export async function loadMeshtasticMessagesFromDb(): Promise<ChatMessage[]> {
-  const msgs = await window.electronAPI.db.getMessages(undefined, getMeshtasticMessageLoadLimit());
+export async function loadMeshtasticMessagesFromDb(identityId: string): Promise<ChatMessage[]> {
+  const msgs = await window.electronAPI.db.getMessages(
+    identityId,
+    undefined,
+    getMeshtasticMessageLoadLimit(),
+  );
   const sanitized = msgs.map(savedMessageToChatMessage);
   return dedupeMeshtasticHydrationOrphanSends(sanitized).reverse();
 }

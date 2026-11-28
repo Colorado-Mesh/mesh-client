@@ -492,6 +492,7 @@ export interface ElectronAPI {
     ) => Promise<TeamMember>;
     clearTeamMembers: () => Promise<void>;
     saveMessage: (message: {
+      identity_id?: string;
       sender_id: number;
       sender_name: string;
       payload: string;
@@ -513,12 +514,19 @@ export interface ElectronAPI {
       receivedAt?: number;
     }) => Promise<void>;
 
-    getMessages: (channel?: number, limit?: number) => Promise<SavedMessage[]>;
+    getMessages: (identityId: string, channel?: number, limit?: number) => Promise<SavedMessage[]>;
+    claimLegacyMtMcIdentity: (
+      protocol: 'meshtastic' | 'meshcore',
+      identityId: string,
+    ) => Promise<{ messages: number; contacts: number }>;
     /**
      * One-shot Meshtastic cold hydrate: nodes + MeshCore contact hops + messages.
      * Prefer over separate getNodes / getMeshcoreContacts / getMessages round-trips.
      */
-    getMeshtasticIdentityHydration: (messageLimit?: number) => Promise<{
+    getMeshtasticIdentityHydration: (
+      identityId: string,
+      messageLimit?: number,
+    ) => Promise<{
       nodes: SavedNode[];
       meshcoreContacts: unknown[];
       messages: SavedMessage[];
@@ -533,7 +541,7 @@ export interface ElectronAPI {
     saveNodePath: (nodeId: number, lastHeard: number, buffer: Buffer) => Promise<void>;
 
     getNodes: () => Promise<SavedNode[]>;
-    clearMessages: () => Promise<void>;
+    clearMessages: (identityId: string) => Promise<void>;
     clearNodes: () => Promise<void>;
     deleteNode: (nodeId: number) => Promise<void>;
     migrateMeshtasticNodeNum: (
@@ -686,25 +694,35 @@ export interface ElectronAPI {
       senderId?: number,
     ) => Promise<void>;
 
-    getMeshcoreMessages: (channelIdx?: number, limit?: number) => Promise<unknown[]>;
+    getMeshcoreMessages: (
+      identityId: string,
+      channelIdx?: number,
+      limit?: number,
+    ) => Promise<unknown[]>;
     /**
      * Fair MeshCore hydrate: newest global rows ∪ newest per logical channel
      * (quiet group slots are not crowded out by Public traffic).
      */
-    getMeshcoreMessagesForHydration: (limits?: {
-      globalLimit?: number;
-      perChannelLimit?: number;
-      roomLimit?: number;
-    }) => Promise<unknown[]>;
+    getMeshcoreMessagesForHydration: (
+      identityId: string,
+      limits?: {
+        globalLimit?: number;
+        perChannelLimit?: number;
+        roomLimit?: number;
+      },
+    ) => Promise<unknown[]>;
     /**
      * One-shot MeshCore cold hydrate: contacts + nodes + hop history + fair message window.
      * Prefer over separate getMeshcoreContacts / getNodes / hop / messages round-trips.
      */
-    getMeshcoreIdentityHydration: (limits?: {
-      globalLimit?: number;
-      perChannelLimit?: number;
-      roomLimit?: number;
-    }) => Promise<{
+    getMeshcoreIdentityHydration: (
+      identityId: string,
+      limits?: {
+        globalLimit?: number;
+        perChannelLimit?: number;
+        roomLimit?: number;
+      },
+    ) => Promise<{
       contacts: unknown[];
       nodes: SavedNode[];
       hopHistory: {
@@ -718,9 +736,13 @@ export interface ElectronAPI {
     }>;
     /** Distinct MeshCore DM peers (`channel_idx = -1`) for History. */
     listMeshcoreDmPeers: (ownNodeId: number, limit?: number) => Promise<DmPeerRow[]>;
-    searchMessages: (query: string, limit?: number) => Promise<SavedMessage[]>;
-    searchMeshcoreMessages: (query: string, limit?: number) => Promise<unknown[]>;
-    getMeshcoreContacts: () => Promise<unknown[]>;
+    searchMessages: (identityId: string, query: string, limit?: number) => Promise<SavedMessage[]>;
+    searchMeshcoreMessages: (
+      identityId: string,
+      query: string,
+      limit?: number,
+    ) => Promise<unknown[]>;
+    getMeshcoreContacts: (identityId: string) => Promise<unknown[]>;
     getMeshcomMessages: (
       identityId?: string,
       channelIdx?: number,
@@ -896,6 +918,7 @@ export interface ElectronAPI {
     ) => Promise<{ changes: number }>;
     deleteReticulumInboundPolicy: (identityHash: string) => Promise<{ changes: number }>;
     saveMeshcoreMessage: (message: {
+      identity_id?: string;
       sender_id?: number | null;
       sender_name?: string | null;
       payload: string;
@@ -993,15 +1016,15 @@ export interface ElectronAPI {
       payload: string,
       status: string,
     ) => Promise<{ changes: number }>;
-    deleteMeshcoreContact: (nodeId: number) => Promise<void>;
-    clearMeshcoreMessages: () => Promise<void>;
+    deleteMeshcoreContact: (identityId: string, nodeId: number) => Promise<void>;
+    clearMeshcoreMessages: (identityId: string) => Promise<void>;
     getMeshcoreMessageChannels: () => Promise<{ channel: number }[]>;
     clearMeshcoreMessagesByChannel: (
       channelIdx: number,
       radioNodeId: number,
       channelKey?: string,
     ) => Promise<void>;
-    clearMeshcoreContacts: () => Promise<void>;
+    clearMeshcoreContacts: (identityId: string) => Promise<void>;
     deleteMeshcoreContactsNeverAdvertised: () => Promise<void>;
     deleteMeshcoreContactsByAge: (days: number) => Promise<void>;
     pruneMeshcoreContactsByCount: (maxCount: number) => Promise<DbPruneResult>;
@@ -2073,6 +2096,41 @@ export interface ElectronAPI {
     start: (opts?: { label?: string; identityId?: string }) => Promise<WardriveSessionSummary>;
     stop: () => Promise<WardriveSessionSummary | null>;
     list: () => Promise<WardriveSessionSummary[]>;
+    getActive: () => Promise<WardriveSessionSummary | null>;
+    getTrack: (sessionId: string) => Promise<{
+      points: {
+        recordedAt: number;
+        lat: number;
+        lon: number;
+        altM?: number | null;
+        accuracyM?: number | null;
+      }[];
+    }>;
+    recordPoint: (input: {
+      sessionId: string;
+      point: {
+        recordedAt: number;
+        lat: number;
+        lon: number;
+        altM?: number | null;
+        accuracyM?: number | null;
+      };
+    }) => Promise<{ ok: boolean }>;
+    recordPacket: (input: {
+      sessionId: string;
+      recordedAt: number;
+      protocol: MeshProtocol;
+      source: 'rf' | 'mqtt';
+      lat?: number | null;
+      lon?: number | null;
+      portLabel?: string;
+      fromNodeId?: number | null;
+      snr?: number | null;
+      rssi?: number | null;
+      packetId?: number | null;
+      hopsAway?: number | null;
+      payloadPreview?: string;
+    }) => Promise<{ ok: boolean }>;
     export: (
       sessionId: string,
       format: 'gpx' | 'geojson' | 'csv' | 'zip',

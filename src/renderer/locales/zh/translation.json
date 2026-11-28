@@ -9468,5 +9468,27 @@
     "importConfirmTitle": "应用设备备份？",
     "importConfirmBody": "导入模式：{{mode}}。收音机设置和联系人可能会发生变化。",
     "importConfirmButton": "应用备份"
+  },
+  "wardrive": {
+    "button": "Wardrive",
+    "startToolAria": "Open wardrive session controls",
+    "stopToolAria": "Close wardrive session controls",
+    "panelAria": "Wardrive session list and controls",
+    "hint": "Start a session to record your GPS track and tag heard packets from the Sniffer.",
+    "sessionLabel": "Session name",
+    "sessionLabelAria": "Optional wardrive session label",
+    "start": "Start session",
+    "startAria": "Start wardrive session",
+    "stop": "Stop session",
+    "stopAria": "Stop wardrive session",
+    "recording": "Recording: {{label}}",
+    "showTrack": "Show GPS track",
+    "showTrackAria": "Toggle wardrive GPS track on the map",
+    "listAria": "Past wardrive sessions",
+    "empty": "No sessions yet.",
+    "previewAria": "Show track for session {{label}}",
+    "stats": "{{packets}} pkts · {{nodes}} nodes",
+    "export": "Export",
+    "exportAria": "Export session {{label}}"
   }
 }
