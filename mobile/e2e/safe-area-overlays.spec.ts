@@ -204,6 +204,37 @@ for (const d of DEVICES) {
       el.remove();
     });
 
+    // A card with no height cap of its own (TeamContactEditorDialog and its siblings) that is
+    // taller than the space left (the keyboard was up on the folded Duo): it stays inside the safe
+    // area and scrolls inside, so its buttons can be reached instead of spilling below its border.
+    await mountFixture(
+      page,
+      `<div id="fx-uncapped" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+         <div id="fx-uncapped-card" role="dialog" class="bg-deep-black border-ink-700 w-full max-w-md border p-4">
+           <div style="height:2000px">fields</div>
+           <button id="fx-uncapped-save" type="button">Save</button>
+         </div>
+       </div>`,
+    );
+    const uncapped = await rect(page, '#fx-uncapped-card');
+    expectInsideSafeArea(uncapped, d, 'uncapped card');
+    const scrolls = await page.locator('#fx-uncapped-card').evaluate((el) => ({
+      overflowY: getComputedStyle(el).overflowY,
+      scrollable: el.scrollHeight > el.clientHeight + 1,
+    }));
+    expect.soft(scrolls, 'uncapped card scrolls inside').toEqual({
+      overflowY: 'auto',
+      scrollable: true,
+    });
+    await page.locator('#fx-uncapped-save').scrollIntoViewIfNeeded();
+    const save = await rect(page, '#fx-uncapped-save');
+    expect
+      .soft(save.bottom, 'Save reachable inside the card')
+      .toBeLessThanOrEqual(uncapped.bottom + 0.5);
+    await page.locator('#fx-uncapped').evaluate((el) => {
+      el.remove();
+    });
+
     // ConfirmModal (51 callers): dim child, card with mx-4, no padding on the overlay.
     await mountFixture(
       page,

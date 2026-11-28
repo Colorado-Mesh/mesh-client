@@ -446,8 +446,11 @@ html[data-mesh-mobile]
 /* Desktop caps a card at a share of the viewport (vh). Each cap is kept and clamped to the space
    left inside the safe area; a card without a cap gets the space left as its cap. Every cap class
    an overlay card uses is listed here (pinned by safeAreaLayers.test.ts). */
+/* A card with no cap of its own scrolls inside once it reaches that space (the keyboard is up, or
+   a short folded screen), so its buttons stay reachable instead of spilling below its border. */
 html[data-mesh-mobile] .fixed.inset-0.flex > :not(.absolute):not([class*='max-h-']) {
   max-height: 100%;
+  overflow-y: auto;
 }
 
 html[data-mesh-mobile] .fixed.inset-0.flex > [class~='max-h-[90vh]'] {
