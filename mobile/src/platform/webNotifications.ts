@@ -52,7 +52,13 @@ export interface LocalNotificationsApi {
   checkPermissions(): Promise<{ display: string }>;
   requestPermissions(): Promise<{ display: string }>;
   schedule(o: { notifications: ScheduledNotification[] }): Promise<unknown>;
-  cancel(o: { notifications: { id: number }[] }): Promise<void>;
+  /**
+   * Removes shown notifications. The plugin's cancel() is not used: in 8.x it only drops pending
+   * (scheduled) ones and leaves a shown notification in the shade.
+   */
+  removeDeliveredNotifications(o: {
+    notifications: { id: number; title: string; body: string }[];
+  }): Promise<void>;
   createChannel?(c: ChannelSpec): Promise<void>;
   addListener(
     event: 'localNotificationActionPerformed',
@@ -152,12 +158,12 @@ export function createMobileNotifications(ln: LocalNotificationsApi): MobileNoti
 
     close(): void {
       live.delete(this.#id);
-      // After the post: a cancel that overtook it would leave the notification showing.
-      const id = this.#id;
+      // After the post: a removal that overtook it would leave the notification showing.
+      const shown = { id: this.#id, title: this.title, body: this.body };
       void this.#posted
-        .then(() => ln.cancel({ notifications: [{ id }] }))
+        .then(() => ln.removeDeliveredNotifications({ notifications: [shown] }))
         .catch((e: unknown) => {
-          console.debug('[mobile] notification cancel failed', e);
+          console.debug('[mobile] notification removal failed', e);
         });
     }
 
@@ -184,15 +190,38 @@ export function createMobileNotifications(ln: LocalNotificationsApi): MobileNoti
  * Provide `window.Notification` where the WebView has none (Android, iOS). The browser harness
  * runs in Chromium, which has the real API, so this does nothing there.
  */
-export async function installMobileNotifications(): Promise<void> {
-  if ('Notification' in window) return;
-  const ln = getPlugin('LocalNotifications') as unknown as LocalNotificationsApi;
+export function installMobileNotifications(
+  ln: LocalNotificationsApi = getPlugin('LocalNotifications') as unknown as LocalNotificationsApi,
+): Promise<void> {
+  if ('Notification' in window) return Promise.resolve();
   const kit = createMobileNotifications(ln);
   Object.defineProperty(window, 'Notification', {
     value: kit.Notification,
     configurable: true,
     writable: true,
   });
+  return finishNotificationSetup(ln, kit);
+}
+
+/**
+ * The plugin calls after the stand-in is in place. Boot does not wait for them (main.tsx): on the
+ * iOS 27.2 simulator in CI, boot stopped after the channel step and never reached the renderer.
+ * The tap listener goes first, so a permission check that never settles cannot leave taps without
+ * a handler.
+ */
+async function finishNotificationSetup(
+  ln: LocalNotificationsApi,
+  kit: ReturnType<typeof createMobileNotifications>,
+): Promise<void> {
+  await Promise.resolve()
+    .then(() =>
+      ln.addListener('localNotificationActionPerformed', (action) => {
+        kit.activate(action.notification.id);
+      }),
+    )
+    .catch((e: unknown) => {
+      console.debug('[mobile] notification tap listener unavailable', e);
+    });
   if (typeof ln.createChannel === 'function') {
     // Android only (iOS has no channels). Importance 2 = low (no sound), 4 = high.
     const channels: ChannelSpec[] = [
@@ -215,13 +244,6 @@ export async function installMobileNotifications(): Promise<void> {
   } catch (e: unknown) {
     console.debug('[mobile] notification permission check failed', e);
   }
-  await ln
-    .addListener('localNotificationActionPerformed', (action) => {
-      kit.activate(action.notification.id);
-    })
-    .catch((e: unknown) => {
-      console.debug('[mobile] notification tap listener unavailable', e);
-    });
 }
 
 /**

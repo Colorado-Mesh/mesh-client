@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ALERTS_CHANNEL,
   createMobileNotifications,
+  installMobileNotifications,
   type LocalNotificationsApi,
   MESSAGES_CHANNEL,
   notificationIdForTag,
@@ -17,7 +18,9 @@ function fakePlugin(display = 'granted') {
       Promise.resolve({ display }),
     ),
     schedule: vi.fn<LocalNotificationsApi['schedule']>(() => Promise.resolve({})),
-    cancel: vi.fn<LocalNotificationsApi['cancel']>(() => Promise.resolve()),
+    removeDeliveredNotifications: vi.fn<LocalNotificationsApi['removeDeliveredNotifications']>(() =>
+      Promise.resolve(),
+    ),
     addListener: vi.fn<LocalNotificationsApi['addListener']>(() => Promise.resolve({})),
   } satisfies LocalNotificationsApi;
   return ln;
@@ -25,6 +28,34 @@ function fakePlugin(display = 'granted') {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('installing the stand-in', () => {
+  it('installs at once and registers the tap listener even when the permission check never settles', async () => {
+    const had = Object.getOwnPropertyDescriptor(window, 'Notification');
+    Reflect.deleteProperty(window, 'Notification');
+    try {
+      const ln = fakePlugin();
+      ln.checkPermissions.mockImplementation(() => new Promise(() => {}));
+      const setup = installMobileNotifications(ln);
+      // Synchronous: the renderer may construct notifications before setup finishes.
+      expect('Notification' in window).toBe(true);
+      await vi.waitFor(() => {
+        expect(ln.addListener).toHaveBeenCalledWith(
+          'localNotificationActionPerformed',
+          expect.any(Function),
+        );
+      });
+      // Setup is still waiting on the permission check; nothing may depend on it finishing.
+      let settled = false;
+      void setup.then(() => (settled = true));
+      await Promise.resolve();
+      expect(settled).toBe(false);
+    } finally {
+      Reflect.deleteProperty(window, 'Notification');
+      if (had) Object.defineProperty(window, 'Notification', had);
+    }
+  });
 });
 
 describe('mobile Notification stand-in', () => {
@@ -88,7 +119,9 @@ describe('mobile Notification stand-in', () => {
     expect(onclick).toHaveBeenCalledTimes(1);
   });
 
-  it('close() cancels the notification after its post finishes, so it cannot overtake it', async () => {
+  // The plugin's cancel() only drops pending (scheduled) notifications; a shown one stays in the
+  // shade until removeDeliveredNotifications removes it (seen on the Android emulator).
+  it('close() removes the shown notification after its post finishes, so it cannot overtake it', async () => {
     const ln = fakePlugin();
     const order: string[] = [];
     let finishPost: () => void = () => {};
@@ -101,22 +134,28 @@ describe('mobile Notification stand-in', () => {
           };
         }),
     );
-    ln.cancel.mockImplementation(() => {
-      order.push('cancelled');
+    ln.removeDeliveredNotifications.mockImplementation(() => {
+      order.push('removed');
       return Promise.resolve();
     });
     const kit = createMobileNotifications(ln);
     kit.setPermission('granted');
-    const n = new kit.Notification('Message', { tag: 'rrc:hub:room', silent: true });
+    const n = new kit.Notification('Message', {
+      body: 'hello',
+      tag: 'rrc:hub:room',
+      silent: true,
+    });
     n.close();
     await Promise.resolve();
     expect(order).toEqual([]);
     finishPost();
     await vi.waitFor(() => {
-      expect(order).toEqual(['posted', 'cancelled']);
+      expect(order).toEqual(['posted', 'removed']);
     });
-    expect(ln.cancel).toHaveBeenCalledWith({
-      notifications: [{ id: notificationIdForTag('rrc:hub:room') }],
+    expect(ln.removeDeliveredNotifications).toHaveBeenCalledWith({
+      notifications: [
+        { id: notificationIdForTag('rrc:hub:room'), title: 'Message', body: 'hello' },
+      ],
     });
   });
 

@@ -151,8 +151,10 @@ async function boot(): Promise<void> {
   (window.electronAPI as unknown as { getPlatform: () => string }).getPlatform = () => nodePlatform;
   installMobileSerial(platform);
   installCustomSchemeImages();
-  // The renderer's OS notifications use the web Notification API, which the WebViews lack.
-  await installMobileNotifications().catch((e: unknown) => {
+  // The renderer's OS notifications use the web Notification API, which the WebViews lack. The
+  // stand-in is in place when this returns; its plugin setup finishes in the background, because a
+  // plugin call that never settles must not keep the app on the boot screen.
+  void installMobileNotifications().catch((e: unknown) => {
     console.debug('[mobile] notifications unavailable', e);
   });
   // Files the renderer builds (`<a download href="blob:">`) go to the share sheet; WebViews
