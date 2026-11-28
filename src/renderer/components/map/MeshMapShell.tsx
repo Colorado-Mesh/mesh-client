@@ -25,6 +25,7 @@ import {
 } from './leafletMapControls';
 import { MapLayerControl } from './MapLayerControl';
 import { RadarLayer } from './RadarLayer';
+import { SitePlannerControls } from './SitePlannerControls';
 import { TemperatureLayer } from './TemperatureLayer';
 import { TerrainProfileControl } from './TerrainProfileControl';
 import { TerrainProfileOverlay } from './TerrainProfileOverlay';
@@ -192,6 +193,7 @@ export function MeshMapShell({
         <LocateMeControl onLocateMe={onLocateMe} />
         <MeasureControl />
         <TerrainProfileControl />
+        <SitePlannerControls />
         {meshTilesAvailable() && (
           <TileLayer
             key={basemapId}

@@ -58,6 +58,7 @@ import { useMapTraceRouteStore } from '../stores/mapTraceRouteStore';
 import { useMapViewportStore } from '../stores/mapViewportStore';
 import { getWeightedPaths, usePathHistoryStore } from '../stores/pathHistoryStore';
 import { usePositionHistoryStore } from '../stores/positionHistoryStore';
+import { useSitePlannerStore } from '../stores/sitePlannerStore';
 import { EnvironmentSensorLayer } from './map/environmentSensorLayer';
 import { ensureLoRaMapPanelStyles } from './map/leafletMapControls';
 import { LiveTrafficWindowSlot } from './map/LiveTrafficWindowSlot';
@@ -375,6 +376,17 @@ const MapMarker = memo(
                     ? node.altitude
                     : undefined,
                 antennaHeightM: 2,
+              });
+              return;
+            }
+            if (tools.sitePlannerActive && node.latitude != null && node.longitude != null) {
+              useSitePlannerStore.getState().addSite({
+                lat: node.latitude,
+                lon: node.longitude,
+                groundElevationM:
+                  typeof node.altitude === 'number' && Number.isFinite(node.altitude)
+                    ? node.altitude
+                    : null,
               });
               return;
             }

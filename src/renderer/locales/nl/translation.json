@@ -9406,5 +9406,33 @@
     "tourLastHint": "Je kunt protocollen op elk moment wijzigen in App > Protocollen.",
     "next": "Volgende",
     "done": "Klaar"
+  },
+  "sitePlanner": {
+    "button": "Site plan",
+    "startAria": "Start site planner: click the map to place sites",
+    "stopAria": "Stop site planner",
+    "panelAria": "Site planner parameters and site list",
+    "hint": "Click the map to add a site. Rings use free-space link budget only.",
+    "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
+    "antennaHeight": "Antenna height (m)",
+    "antennaHeightAria": "Default antenna height above ground in meters",
+    "frequency": "MHz",
+    "frequencyAria": "LoRa frequency in megahertz",
+    "txPower": "TX (dBm)",
+    "txPowerAria": "Transmit power in dBm",
+    "spreadingFactor": "SF",
+    "spreadingFactorAria": "LoRa spreading factor",
+    "bandwidth": "BW (kHz)",
+    "bandwidthAria": "LoRa bandwidth in kilohertz",
+    "siteListAria": "Planned sites",
+    "selectSiteAria": "Select {{name}} for link planning",
+    "removeSiteAria": "Remove site {{name}}",
+    "siteRange": "{{km}} km",
+    "emptySites": "No sites yet.",
+    "planLink": "Plan link",
+    "planLinkAria": "Open terrain profile between the two selected sites",
+    "clearSelection": "Clear",
+    "clearSelectionAria": "Clear site selection for link planning",
+    "overlayName": "Site plan"
   }
 }

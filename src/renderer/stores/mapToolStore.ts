@@ -16,6 +16,8 @@ export interface MapProfileEndpoint {
 export interface MapToolState {
   measureActive: boolean;
   setMeasureActive: (active: boolean) => void;
+  sitePlannerActive: boolean;
+  setSitePlannerActive: (active: boolean) => void;
   profileActive: boolean;
   setProfileActive: (active: boolean) => void;
   /** 0–2 endpoints for the active terrain profile tool. */
@@ -31,12 +33,24 @@ export interface MapToolState {
 export const useMapToolStore = create<MapToolState>((set) => ({
   measureActive: false,
   setMeasureActive: (measureActive) => {
-    set({ measureActive });
+    if (measureActive) {
+      set({ measureActive, profileActive: false, sitePlannerActive: false });
+    } else {
+      set({ measureActive });
+    }
+  },
+  sitePlannerActive: false,
+  setSitePlannerActive: (sitePlannerActive) => {
+    if (sitePlannerActive) {
+      set({ sitePlannerActive, measureActive: false, profileActive: false, profileEndpoints: [] });
+    } else {
+      set({ sitePlannerActive });
+    }
   },
   profileActive: false,
   setProfileActive: (profileActive) => {
     if (profileActive) {
-      set({ profileActive, measureActive: false });
+      set({ profileActive, measureActive: false, sitePlannerActive: false });
     } else {
       set({ profileActive, profileEndpoints: [] });
     }
