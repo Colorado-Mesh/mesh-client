@@ -818,4 +818,112 @@ describe('useReachCheck while the send waits on the flood scope', () => {
       state: 'polling',
     });
   });
+
+  it('sends nothing when the panel is left and shown again during the wait', async () => {
+    const { deps, view, answers, release } = await runToWaitingSend();
+    view.rerender({ ...deps, active: false });
+    view.rerender({ ...deps, active: true });
+    await release();
+    await waitFor(() => {
+      expect(view.result.current.busy).toBe(false);
+    });
+    expect(answers).toEqual([false]);
+    expect(view.result.current.dialog).toBeNull();
+    expect(Object.keys(useReachCheckStore.getState().entries)).toEqual([]);
+  });
+});
+
+describe('useReachCheck when the panel is left and shown again mid-flow', () => {
+  async function leaveAndReturnDuringSession() {
+    const created = deferred<ReachCheckResult<ReachCheckSession>>();
+    const deps = makeDeps({
+      channels: [PUBLIC, await hashtagSource(1, '#cm-reach')],
+      channelIndexes: [0, 1],
+    });
+    vi.mocked(deps.api.createSession).mockReturnValue(created.promise);
+    const view = renderHook((props: UseReachCheckDeps) => useReachCheck(props), {
+      initialProps: deps,
+    });
+    act(() => {
+      view.result.current.run();
+    });
+    await waitFor(() => {
+      expect(deps.api.createSession).toHaveBeenCalled();
+    });
+    view.rerender({ ...deps, active: false });
+    view.rerender({ ...deps, active: true });
+    await act(async () => {
+      created.resolve({ ok: true, value: session() });
+      await created.promise;
+    });
+    await waitFor(() => {
+      expect(view.result.current.busy).toBe(false);
+    });
+    return { deps, view };
+  }
+
+  it('sends nothing when the panel comes back before the session answer', async () => {
+    const { deps, view } = await leaveAndReturnDuringSession();
+    expect(deps.sendOnChannel).not.toHaveBeenCalled();
+    expect(view.result.current.dialog).toBeNull();
+    expect(Object.keys(useReachCheckStore.getState().entries)).toEqual([]);
+  });
+
+  it('runs a new check normally after one was cancelled by leaving', async () => {
+    const { deps, view } = await leaveAndReturnDuringSession();
+    vi.mocked(deps.api.createSession).mockResolvedValue({ ok: true, value: session() });
+    act(() => {
+      view.result.current.run();
+    });
+    await waitFor(() => {
+      expect(deps.sendOnChannel).toHaveBeenCalledWith('MHC-1A2B3C', 1, expect.any(Function));
+    });
+  });
+
+  it('shows no message when the panel comes back before the server refuses', async () => {
+    const boot = deferred<ReachCheckResult<ReachCheckServerInfo>>();
+    const deps = makeDeps();
+    vi.mocked(deps.api.bootstrap).mockReturnValue(boot.promise);
+    const { result, rerender } = renderHook((props: UseReachCheckDeps) => useReachCheck(props), {
+      initialProps: deps,
+    });
+    act(() => {
+      result.current.run();
+    });
+    rerender({ ...deps, active: false });
+    rerender({ ...deps, active: true });
+    await act(async () => {
+      boot.resolve({ ok: false, error: 'network' });
+      await boot.promise;
+    });
+    await waitFor(() => {
+      expect(result.current.busy).toBe(false);
+    });
+    expect(result.current.dialog).toBeNull();
+  });
+
+  it('shows no message when the panel comes back before a request fails outright', async () => {
+    let fail: (error: Error) => void = () => undefined;
+    const pending = new Promise<ReachCheckResult<ReachCheckServerInfo>>((_resolve, reject) => {
+      fail = reject;
+    });
+    const deps = makeDeps();
+    vi.mocked(deps.api.bootstrap).mockReturnValue(pending);
+    const { result, rerender } = renderHook((props: UseReachCheckDeps) => useReachCheck(props), {
+      initialProps: deps,
+    });
+    act(() => {
+      result.current.run();
+    });
+    rerender({ ...deps, active: false });
+    rerender({ ...deps, active: true });
+    await act(async () => {
+      fail(new Error('ipc gone'));
+      await pending.catch(() => undefined);
+    });
+    await waitFor(() => {
+      expect(result.current.busy).toBe(false);
+    });
+    expect(result.current.dialog).toBeNull();
+  });
 });

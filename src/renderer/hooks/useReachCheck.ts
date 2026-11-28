@@ -79,8 +79,9 @@ function planIndex(plan: ReachCheckChannelPlan): number | null {
  * One-click MeshCore reach check: server address, bootstrap, test channel (match, add or paste
  * key), session, send, results entry. Nothing is transmitted before the session exists, and the
  * session is created only once the channel is ready. After every wait the flow checks that the
- * panel is still shown (else it ends quietly) and that the same radio still has the planned slot
- * (else it stops with "changed"), so a slot is never written or a code sent on another radio.
+ * panel is still shown and was not left since the check started (else it ends quietly) and that
+ * the same radio still has the planned slot (else it stops with "changed"), so a slot is never
+ * written or a code sent on another radio, and coming back to Chat does not revive a left check.
  */
 export function useReachCheck(deps: UseReachCheckDeps): {
   busy: boolean;
@@ -97,6 +98,8 @@ export function useReachCheck(deps: UseReachCheckDeps): {
     null,
   );
   const mountedRef = useRef(true);
+  /** The check in progress; leaving the panel marks it cancelled for good. */
+  const checkRef = useRef<{ cancelled: boolean } | null>(null);
 
   useEffect(() => {
     depsRef.current = deps;
@@ -109,9 +112,12 @@ export function useReachCheck(deps: UseReachCheckDeps): {
     };
   }, []);
 
-  // Leaving the panel answers an open step with Cancel, or closes a final message.
+  // Leaving the panel cancels the check in progress for good (App keeps the panel mounted, so a
+  // pending request may answer after the user is back), and answers an open step with Cancel, or
+  // closes a final message.
   useEffect(() => {
     if (deps.active) return;
+    if (checkRef.current) checkRef.current.cancelled = true;
     const resolve = answerRef.current;
     if (!resolve) return;
     answerRef.current = null;
@@ -165,187 +171,197 @@ export function useReachCheck(deps: UseReachCheckDeps): {
     });
   }, []);
 
-  const flow = useCallback(async (): Promise<void> => {
-    const identityId = depsRef.current.identityId;
-    if (!identityId) {
-      finish(null);
-      return;
-    }
-    /** False once the panel is hidden or unmounted: the flow then ends with no dialog. */
-    const shown = () => mountedRef.current && depsRef.current.active;
-    const sameRadio = () => depsRef.current.identityId === identityId;
-
-    let origin = depsRef.current.getServerOrigin();
-    if (!origin) {
-      let state: ReachCheckDialogState = { kind: 'setup' };
-      for (;;) {
-        const answer = await ask(state);
-        if (answer.kind !== 'save-server') {
-          finish(null);
-          return;
-        }
-        const read = readReachCheckServerInput(answer.url);
-        if (read.ok && read.origin) {
-          origin = read.origin;
-          depsRef.current.saveServerOrigin(origin);
-          setDialog(null);
-          break;
-        }
-        state = { kind: 'setup', error: read.ok ? 'invalid_url' : read.error };
-      }
-    }
-
-    const boot = await depsRef.current.api.bootstrap(origin);
-    if (!shown()) {
-      finish(null);
-      return;
-    }
-    if (!boot.ok) {
-      finish({ kind: 'error', error: boot.error });
-      return;
-    }
-    const server = boot.value;
-    const plan = await planReachCheckChannel(depsRef.current.channels, server);
-    /** The same radio still plans the same kind of step at the same slot. */
-    const stillPlanned = async (kind: ReachCheckChannelPlan['kind'], slot: number) => {
-      if (!sameRadio()) return false;
-      const again = await planReachCheckChannel(depsRef.current.channels, server);
-      return again.kind === kind && planIndex(again) === slot;
-    };
-
-    let index: number;
-    let added: { name: string; secret: Uint8Array } | null = null;
-    if (plan.kind === 'ready') {
-      index = plan.index;
-    } else if (plan.kind === 'key-mismatch') {
-      finish({ kind: 'error', error: 'key-mismatch', name: plan.name });
-      return;
-    } else if (plan.kind === 'slots-full') {
-      finish({ kind: 'error', error: 'slots-full' });
-      return;
-    } else if (plan.kind === 'add-hashtag') {
-      const answer = await ask({ kind: 'confirm-add', name: plan.name, index: plan.index });
-      if (answer.kind !== 'confirm') {
+  const flow = useCallback(
+    async (check: { cancelled: boolean }): Promise<void> => {
+      const identityId = depsRef.current.identityId;
+      if (!identityId) {
         finish(null);
         return;
       }
-      index = plan.index;
-      added = { name: plan.name, secret: plan.secret };
-    } else {
-      let state: ReachCheckDialogState = { kind: 'paste-key', name: plan.name };
-      for (;;) {
-        const answer = await ask(state);
-        if (answer.kind !== 'paste-key') {
+      /**
+       * False once the panel is hidden or unmounted, and for good once it was left during this
+       * check: the flow then ends with no dialog.
+       */
+      const shown = () => mountedRef.current && depsRef.current.active && !check.cancelled;
+      const sameRadio = () => depsRef.current.identityId === identityId;
+
+      let origin = depsRef.current.getServerOrigin();
+      if (!origin) {
+        let state: ReachCheckDialogState = { kind: 'setup' };
+        for (;;) {
+          const answer = await ask(state);
+          if (answer.kind !== 'save-server') {
+            finish(null);
+            return;
+          }
+          const read = readReachCheckServerInput(answer.url);
+          if (read.ok && read.origin) {
+            origin = read.origin;
+            depsRef.current.saveServerOrigin(origin);
+            setDialog(null);
+            break;
+          }
+          state = { kind: 'setup', error: read.ok ? 'invalid_url' : read.error };
+        }
+      }
+
+      const boot = await depsRef.current.api.bootstrap(origin);
+      if (!shown()) {
+        finish(null);
+        return;
+      }
+      if (!boot.ok) {
+        finish({ kind: 'error', error: boot.error });
+        return;
+      }
+      const server = boot.value;
+      const plan = await planReachCheckChannel(depsRef.current.channels, server);
+      /** The same radio still plans the same kind of step at the same slot. */
+      const stillPlanned = async (kind: ReachCheckChannelPlan['kind'], slot: number) => {
+        if (!sameRadio()) return false;
+        const again = await planReachCheckChannel(depsRef.current.channels, server);
+        return again.kind === kind && planIndex(again) === slot;
+      };
+
+      let index: number;
+      let added: { name: string; secret: Uint8Array } | null = null;
+      if (plan.kind === 'ready') {
+        index = plan.index;
+      } else if (plan.kind === 'key-mismatch') {
+        finish({ kind: 'error', error: 'key-mismatch', name: plan.name });
+        return;
+      } else if (plan.kind === 'slots-full') {
+        finish({ kind: 'error', error: 'slots-full' });
+        return;
+      } else if (plan.kind === 'add-hashtag') {
+        const answer = await ask({ kind: 'confirm-add', name: plan.name, index: plan.index });
+        if (answer.kind !== 'confirm') {
           finish(null);
           return;
         }
-        const checked = checkPastedReachCheckKey(answer.hex, server.channelHash);
-        if (checked.ok) {
-          added = { name: plan.name, secret: checked.secret };
-          break;
+        index = plan.index;
+        added = { name: plan.name, secret: plan.secret };
+      } else {
+        let state: ReachCheckDialogState = { kind: 'paste-key', name: plan.name };
+        for (;;) {
+          const answer = await ask(state);
+          if (answer.kind !== 'paste-key') {
+            finish(null);
+            return;
+          }
+          const checked = checkPastedReachCheckKey(answer.hex, server.channelHash);
+          if (checked.ok) {
+            added = { name: plan.name, secret: checked.secret };
+            break;
+          }
+          state = { kind: 'paste-key', name: plan.name, error: checked.reason };
         }
-        state = { kind: 'paste-key', name: plan.name, error: checked.reason };
+        index = plan.index;
       }
-      index = plan.index;
-    }
 
-    if (added) {
-      setDialog(null);
-      // The slot was chosen before the dialog; a reconnect or resync may have filled it since.
-      if (!(await stillPlanned(plan.kind, index))) {
+      if (added) {
+        setDialog(null);
+        // The slot was chosen before the dialog; a reconnect or resync may have filled it since.
+        if (!(await stillPlanned(plan.kind, index))) {
+          finish({ kind: 'error', error: 'changed' });
+          return;
+        }
+        try {
+          await depsRef.current.setChannel(index, added.name, added.secret);
+        } catch (e: unknown) {
+          console.debug('[useReachCheck] add channel failed', e instanceof Error ? e.message : e);
+          finish(shown() ? { kind: 'error', error: 'add-failed', name: added.name } : null);
+          return;
+        }
+        const appeared = await waitForChannel(index);
+        if (!shown()) {
+          finish(null);
+          return;
+        }
+        if (!appeared) {
+          finish({ kind: 'error', error: 'channel-timeout' });
+          return;
+        }
+      }
+      depsRef.current.selectChannel(index);
+
+      if (server.turnstileRequired) {
+        finish({ kind: 'turnstile', origin, host: new URL(origin).hostname });
+        return;
+      }
+
+      const created = await depsRef.current.api.createSession(origin);
+      // The send goes out on whichever radio and slot are current, so both must still be the plan.
+      const readyToSend = created.ok && (await stillPlanned('ready', index));
+      if (!shown()) {
+        finish(null);
+        return;
+      }
+      if (!created.ok) {
+        finish(
+          created.retryAfterSeconds === undefined
+            ? { kind: 'error', error: created.error }
+            : { kind: 'error', error: created.error, retryAfterSeconds: created.retryAfterSeconds },
+        );
+        return;
+      }
+      const session = created.value;
+      if (!readyToSend) {
         finish({ kind: 'error', error: 'changed' });
         return;
       }
+      // The send may wait for the flood scope (another scoped send, or this channel's saved scope),
+      // so the same checks run again after that wait, right before the code goes out.
+      const refusal: { reason: 'hidden' | 'changed' | null } = { reason: null };
+      const stillWanted = async () => {
+        if (!shown()) {
+          refusal.reason = 'hidden';
+          return false;
+        }
+        if (!(await stillPlanned('ready', index))) {
+          refusal.reason = 'changed';
+          return false;
+        }
+        return true;
+      };
+      let messageId: string | undefined;
       try {
-        await depsRef.current.setChannel(index, added.name, added.secret);
+        messageId = await depsRef.current.sendOnChannel(session.code, index, stillWanted);
       } catch (e: unknown) {
-        console.debug('[useReachCheck] add channel failed', e instanceof Error ? e.message : e);
-        finish(shown() ? { kind: 'error', error: 'add-failed', name: added.name } : null);
+        console.debug('[useReachCheck] send failed', e instanceof Error ? e.message : e);
+        messageId = undefined;
+      }
+      if (!messageId) {
+        const error = refusal.reason === 'changed' ? 'changed' : 'send-failed';
+        finish(refusal.reason === 'hidden' ? null : { kind: 'error', error });
         return;
       }
-      const appeared = await waitForChannel(index);
-      if (!shown()) {
-        finish(null);
-        return;
-      }
-      if (!appeared) {
-        finish({ kind: 'error', error: 'channel-timeout' });
-        return;
-      }
-    }
-    depsRef.current.selectChannel(index);
-
-    if (server.turnstileRequired) {
-      finish({ kind: 'turnstile', origin, host: new URL(origin).hostname });
-      return;
-    }
-
-    const created = await depsRef.current.api.createSession(origin);
-    // The send goes out on whichever radio and slot are current, so both must still be the plan.
-    const readyToSend = created.ok && (await stillPlanned('ready', index));
-    if (!shown()) {
+      useReachCheckStore.getState().start(identityId, messageId, {
+        origin,
+        sessionId: session.id,
+        code: session.code,
+        session,
+        state: 'polling',
+        startedAt: Date.now(),
+      });
+      (depsRef.current.startPolling ?? startReachCheckPolling)(session.id);
       finish(null);
-      return;
-    }
-    if (!created.ok) {
-      finish(
-        created.retryAfterSeconds === undefined
-          ? { kind: 'error', error: created.error }
-          : { kind: 'error', error: created.error, retryAfterSeconds: created.retryAfterSeconds },
-      );
-      return;
-    }
-    const session = created.value;
-    if (!readyToSend) {
-      finish({ kind: 'error', error: 'changed' });
-      return;
-    }
-    // The send may wait for the flood scope (another scoped send, or this channel's saved scope),
-    // so the same checks run again after that wait, right before the code goes out.
-    const refusal: { reason: 'hidden' | 'changed' | null } = { reason: null };
-    const stillWanted = async () => {
-      if (!shown()) {
-        refusal.reason = 'hidden';
-        return false;
-      }
-      if (!(await stillPlanned('ready', index))) {
-        refusal.reason = 'changed';
-        return false;
-      }
-      return true;
-    };
-    let messageId: string | undefined;
-    try {
-      messageId = await depsRef.current.sendOnChannel(session.code, index, stillWanted);
-    } catch (e: unknown) {
-      console.debug('[useReachCheck] send failed', e instanceof Error ? e.message : e);
-      messageId = undefined;
-    }
-    if (!messageId) {
-      const error = refusal.reason === 'changed' ? 'changed' : 'send-failed';
-      finish(refusal.reason === 'hidden' ? null : { kind: 'error', error });
-      return;
-    }
-    useReachCheckStore.getState().start(identityId, messageId, {
-      origin,
-      sessionId: session.id,
-      code: session.code,
-      session,
-      state: 'polling',
-      startedAt: Date.now(),
-    });
-    (depsRef.current.startPolling ?? startReachCheckPolling)(session.id);
-    finish(null);
-  }, [ask, finish, waitForChannel]);
+    },
+    [ask, finish, waitForChannel],
+  );
 
   const run = useCallback(() => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
-    void flow().catch((e: unknown) => {
+    const check = { cancelled: false };
+    checkRef.current = check;
+    void flow(check).catch((e: unknown) => {
       console.debug('[useReachCheck] flow failed', e instanceof Error ? e.message : e);
       finish(
-        mountedRef.current && depsRef.current.active ? { kind: 'error', error: 'network' } : null,
+        mountedRef.current && depsRef.current.active && !check.cancelled
+          ? { kind: 'error', error: 'network' }
+          : null,
       );
     });
   }, [finish, flow]);
