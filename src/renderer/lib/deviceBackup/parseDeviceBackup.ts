@@ -3,10 +3,9 @@ import {
   type DeviceBackupEnvelope,
   type DeviceBackupProtocol,
   type MeshcoreCompanionJson,
-  type MeshtasticDeviceBackupPayload,
 } from '@/shared/deviceBackupTypes';
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
@@ -81,13 +80,4 @@ export function parseDeviceBackupJson(raw: string): {
   }
 
   throw new Error('deviceBackup.unrecognizedFormat');
-}
-
-export function meshtasticPayloadFromParsed(
-  parsed: Record<string, unknown>,
-): MeshtasticDeviceBackupPayload {
-  if (parsed.kind !== 'meshtastic' || !Array.isArray(parsed.channels)) {
-    throw new Error('deviceBackup.parseFailed');
-  }
-  return parsed as unknown as MeshtasticDeviceBackupPayload;
 }

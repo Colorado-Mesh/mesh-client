@@ -2,6 +2,7 @@ import { BrowserWindow, dialog } from 'electron';
 import fs from 'fs';
 
 import {
+  DEVICE_BACKUP_FILE_EXTENSION,
   DEVICE_BACKUP_MAX_BYTES,
   type DeviceBackupExportDialogResult,
   type DeviceBackupImportDialogResult,
@@ -34,7 +35,12 @@ export async function showDeviceBackupExportDialog(
   const options = {
     title: 'Export device backup',
     defaultPath: defaultFileName ?? defaultExportName(),
-    filters: [{ name: 'Mesh device backup', extensions: ['json', 'mesh-backup'] }],
+    filters: [
+      {
+        name: 'Mesh device backup',
+        extensions: ['json', DEVICE_BACKUP_FILE_EXTENSION.replace(/\.json$/, '')],
+      },
+    ],
   };
   const result = parent
     ? await dialog.showSaveDialog(parent, options)
@@ -59,7 +65,10 @@ export async function showDeviceBackupImportDialog(): Promise<DeviceBackupImport
   const options = {
     title: 'Import device backup',
     filters: [
-      { name: 'Mesh device backup', extensions: ['json', 'mesh-backup'] },
+      {
+        name: 'Mesh device backup',
+        extensions: ['json', DEVICE_BACKUP_FILE_EXTENSION.replace(/\.json$/, '')],
+      },
       { name: 'JSON', extensions: ['json'] },
     ],
     properties: ['openFile' as const],
