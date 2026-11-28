@@ -6299,7 +6299,8 @@
     "backupLabelMeshcore": "MeshCore · {{detail}}",
     "noBackupFound": "Nebyla nalezena žádná záloha",
     "missingKeyMaterial": "Chybějící klíčový materiál",
-    "unknownError": "Neznámá chyba"
+    "unknownError": "Neznámá chyba",
+    "sectionDeviceBackup": "Zálohování celého zařízení"
   },
   "tabs": {
     "connection": "Spojení",
@@ -9519,5 +9520,38 @@
     "clearSelection": "Clear",
     "clearSelectionAria": "Clear site selection for link planning",
     "overlayName": "Site plan"
+  },
+  "deviceBackup": {
+    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
+    "meshtasticDescription": "Exportovat balíček kanálů plus uživatele, LoRa a konfigurační segmenty zařízení mimo adresu URL ChannelSet.",
+    "exportButton": "Exportovat zálohu zařízení…",
+    "exportAria": "Exportovat úplnou zálohu zařízení do souboru",
+    "exporting": "Export snímků",
+    "exportSuccess": "Záloha zařízení byla uložena.",
+    "exportFailed": "Export se nezdařil: {{message}}",
+    "exportError": {
+      "write_failed": "Záložní soubor se nepodařilo zapsat.",
+      "payload_too_large": "Záloha je příliš velká na uložení.",
+      "invalid_payload": "Záložní užitečná data byla neplatná."
+    },
+    "importButton": "Importovat zálohu zařízení…",
+    "importAria": "Importovat úplnou zálohu zařízení ze souboru",
+    "importing": "Importuji...",
+    "importSuccess": "Záloha zařízení byla použita.",
+    "importFailed": "Import se nezdařil: {{message}}",
+    "importError": {
+      "read_failed": "Nelze přečíst záložní soubor.",
+      "file_too_large": "Záložní soubor je příliš velký.",
+      "parse_failed": "Nelze analyzovat záložní soubor JSON."
+    },
+    "parseFailed": "Neplatný JSON zálohy zařízení.",
+    "unsupportedVersion": "Nepodporovaná verze formátu zálohy zařízení.",
+    "unrecognizedFormat": "Nerozpoznaný formát záložního souboru.",
+    "conflictLegend": "Při importu",
+    "conflictMerge": "Sloučit (ponechat stávající časy, přidat nebo aktualizovat)",
+    "conflictReplace": "Nahradit (přepsat seznamy)",
+    "importConfirmTitle": "Použít zálohu zařízení?",
+    "importConfirmBody": "Režim importu: {{mode}}. Nastavení rádia a kontakty se mohou změnit.",
+    "importConfirmButton": "Použít zálohu"
   }
 }

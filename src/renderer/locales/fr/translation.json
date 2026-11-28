@@ -6253,7 +6253,8 @@
     "backupLabelMeshcore": "MeshCore · {{detail}}",
     "noBackupFound": "Aucune sauvegarde trouvée",
     "missingKeyMaterial": "Matériel clé manquant",
-    "unknownError": "Erreur inconnue"
+    "unknownError": "Erreur inconnue",
+    "sectionDeviceBackup": "Sauvegarde complète de l’appareil"
   },
   "tabs": {
     "connection": "Connexion",
@@ -9434,5 +9435,38 @@
     "clearSelection": "Clear",
     "clearSelectionAria": "Clear site selection for link planning",
     "overlayName": "Site plan"
+  },
+  "deviceBackup": {
+    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
+    "meshtasticDescription": "Exporter le pack de canaux ainsi que les segments de configuration Utilisateur, LoRa et Appareil au-delà d’une URL ChannelSet.",
+    "exportButton": "Exporter la sauvegarde de l’appareil…",
+    "exportAria": "Exporter la sauvegarde complète de l’appareil vers un fichier",
+    "exporting": "Exportation…",
+    "exportSuccess": "Sauvegarde de l’appareil enregistrée.",
+    "exportFailed": "Échec de l’exportation : {{message}}",
+    "exportError": {
+      "write_failed": "Impossible d’écrire le fichier de sauvegarde.",
+      "payload_too_large": "La sauvegarde est trop volumineuse pour être enregistrée.",
+      "invalid_payload": "La charge utile de la sauvegarde n'était pas valide."
+    },
+    "importButton": "Importer la sauvegarde de l’appareil…",
+    "importAria": "Importer la sauvegarde complète de l’appareil à partir d’un fichier",
+    "importing": "Importation…",
+    "importSuccess": "Sauvegarde de l’appareil appliquée.",
+    "importFailed": "Échec de l'importation : {{message}}",
+    "importError": {
+      "read_failed": "Impossible de lire le fichier de sauvegarde.",
+      "file_too_large": "Le fichier de sauvegarde est trop volumineux.",
+      "parse_failed": "Impossible d'analyser le fichier JSON de sauvegarde."
+    },
+    "parseFailed": "Fichier JSON de sauvegarde de l'appareil non valide.",
+    "unsupportedVersion": "Version du format de sauvegarde de l’appareil non prise en charge.",
+    "unrecognizedFormat": "Format de fichier de sauvegarde non reconnu.",
+    "conflictLegend": "Lors de l’importation",
+    "conflictMerge": "Fusionner (conserver les créneaux existants, ajouter ou mettre à jour)",
+    "conflictReplace": "Remplacer (écraser les listes)",
+    "importConfirmTitle": "Appliquer la sauvegarde de l’appareil ?",
+    "importConfirmBody": "Mode d’importation : {{mode}}. Les réglages de la radio et les contacts peuvent changer.",
+    "importConfirmButton": "Appliquer la sauvegarde"
   }
 }

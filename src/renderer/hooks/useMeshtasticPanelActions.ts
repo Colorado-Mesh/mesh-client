@@ -47,6 +47,8 @@ export function useMeshtasticPanelActions(runtime: MeshtasticRuntime) {
       refreshNodesFromDb: runtime.refreshNodesFromDb,
       refreshMessagesFromDb: runtime.refreshMessagesFromDb,
       getFullNodeLabel: runtime.getFullNodeLabel,
+      exportDeviceBackup: runtime.exportDeviceBackup,
+      importDeviceBackup: runtime.importDeviceBackup,
     }),
     [runtime],
   );

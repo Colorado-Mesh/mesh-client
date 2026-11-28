@@ -13,6 +13,7 @@ import {
   loadFloodScopeOverridesInitial,
   saveFloodScopeOverride,
 } from '@/renderer/lib/chatPanelProtocolStorage';
+import { parseDeviceBackupJson } from '@/renderer/lib/deviceBackup/parseDeviceBackup';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { tryPersistMeshcoreIdentityFromRadioExport } from '@/renderer/lib/letsMeshJwt';
 import { applyMeshcoreContactAdd } from '@/renderer/lib/meshClientDeepLinkApply';
@@ -350,6 +351,8 @@ export interface Props {
   /** Remote admin: background fetch status for channels 1–7. */
   remoteChannelsTailStatus?: RemoteConfigChannelsTailStatus;
   onRetryRemoteChannelsTail?: () => void;
+  /** MeshCore: full companion / device-backup JSON (channels, contacts, radio). */
+  onImportMeshcoreDeviceBackup?: (raw: string, mode: 'merge' | 'replace') => Promise<void>;
 }
 
 const DISPLAY_MODES = [
@@ -989,6 +992,7 @@ export default function RadioPanel({
   remoteChannelFailedIndices,
   remoteChannelsTailStatus,
   onRetryRemoteChannelsTail,
+  onImportMeshcoreDeviceBackup,
 }: Props) {
   // ─── User / Identity settings ─────────────────────────────────
   const [longName, setLongName] = useState('');
@@ -1792,7 +1796,21 @@ export default function RadioPanel({
       if (!file) return;
       void (async () => {
         try {
-          const parsed: unknown = JSON.parse(await file.text());
+          const raw = await file.text();
+          const backupParsed = parseDeviceBackupJson(raw);
+          const hasCompanionLists =
+            backupParsed.companion != null &&
+            ((Array.isArray(backupParsed.companion.channels) &&
+              backupParsed.companion.channels.length > 0) ||
+              (Array.isArray(backupParsed.companion.contacts) &&
+                backupParsed.companion.contacts.length > 0));
+          if (hasCompanionLists && onImportMeshcoreDeviceBackup) {
+            await onImportMeshcoreDeviceBackup(raw, 'merge');
+            addToast(t('radioPanel.configImported'), 'success');
+            return;
+          }
+
+          const parsed: unknown = JSON.parse(raw);
           if (!isStringKeyedRecord(parsed)) throw new Error('Invalid config JSON');
           const cfg = parsed;
           console.debug('[RadioPanel] parsed config JSON:', cfg);
@@ -1960,6 +1978,7 @@ export default function RadioPanel({
     addToast,
     onSetOwner,
     onApplyLoraParams,
+    onImportMeshcoreDeviceBackup,
     shortName,
     isLicensed,
     bandwidth,

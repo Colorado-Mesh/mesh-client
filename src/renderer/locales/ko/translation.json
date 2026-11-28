@@ -6253,7 +6253,8 @@
     "backupLabelMeshcore": "MeshCore · {{detail}}",
     "noBackupFound": "백업을 찾을 수 없습니다",
     "missingKeyMaterial": "핵심 자료 누락",
-    "unknownError": "알 수 없는 오류"
+    "unknownError": "알 수 없는 오류",
+    "sectionDeviceBackup": "전체 기기 백업"
   },
   "tabs": {
     "connection": "연결",
@@ -9434,5 +9435,38 @@
     "clearSelection": "Clear",
     "clearSelectionAria": "Clear site selection for link planning",
     "overlayName": "Site plan"
+  },
+  "deviceBackup": {
+    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
+    "meshtasticDescription": "채널 세트 URL을 넘어 채널 팩 플러스 사용자, LoRa 및 장치 구성 슬라이스를 내보냅니다.",
+    "exportButton": "장치 백업 내보내기...",
+    "exportAria": "전체 장치 백업을 파일로 내보내기",
+    "exporting": "내보내는 중",
+    "exportSuccess": "기기 백업이 저장되었습니다.",
+    "exportFailed": "내보내기 실패: {{message}}",
+    "exportError": {
+      "write_failed": "백업 파일을 쓸 수 없습니다.",
+      "payload_too_large": "백업 파일이 너무 커서 저장할 수 없습니다.",
+      "invalid_payload": "백업 페이로드가 유효하지 않습니다."
+    },
+    "importButton": "기기 백업 가져오기…",
+    "importAria": "파일에서 전체 장치 백업 가져오기",
+    "importing": "들여오는 중",
+    "importSuccess": "기기 백업이 적용되었습니다.",
+    "importFailed": "가져오기 실패: {{message}}",
+    "importError": {
+      "read_failed": "백업 파일을 읽을 수 없습니다.",
+      "file_too_large": "백업 파일이 너무 큽니다.",
+      "parse_failed": "백업 JSON을 구문 분석할 수 없습니다."
+    },
+    "parseFailed": "유효하지 않은 장치 백업 JSON입니다.",
+    "unsupportedVersion": "지원되지 않는 장치 백업 형식 버전입니다.",
+    "unrecognizedFormat": "인식할 수 없는 백업 파일 형식입니다.",
+    "conflictLegend": "가져오기 시",
+    "conflictMerge": "병합(기존 슬롯 유지, 추가 또는 업데이트)",
+    "conflictReplace": "교체(목록 덮어쓰기)",
+    "importConfirmTitle": "기기 백업을 적용하시겠어요?",
+    "importConfirmBody": "가져오기 모드: {{mode}}. 라디오 설정 및 연락처가 변경될 수 있습니다.",
+    "importConfirmButton": "백업 적용"
   }
 }

@@ -6253,7 +6253,8 @@
     "backupLabelMeshcore": "MeshCore · {{detail}}",
     "noBackupFound": "未找到备份",
     "missingKeyMaterial": "缺少密钥材料",
-    "unknownError": "未知错误"
+    "unknownError": "未知错误",
+    "sectionDeviceBackup": "完整设备备份"
   },
   "tabs": {
     "connection": "与公司的关系",
@@ -9434,5 +9435,38 @@
     "clearSelection": "Clear",
     "clearSelectionAria": "Clear site selection for link planning",
     "overlayName": "Site plan"
+  },
+  "deviceBackup": {
+    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
+    "meshtasticDescription": "导出频道包以及超出 ChannelSet URL 的用户（LoRa）和设备配置切片。",
+    "exportButton": "导出设备备份……",
+    "exportAria": "将完整设备备份导出到文件",
+    "exporting": "正在导出…",
+    "exportSuccess": "设备备份已保存。",
+    "exportFailed": "导出失败：{{message}}",
+    "exportError": {
+      "write_failed": "无法写入备份文件。",
+      "payload_too_large": "备份文件过大，无法保存。",
+      "invalid_payload": "备份负载无效。"
+    },
+    "importButton": "导入设备备份……",
+    "importAria": "从文件导入完整设备备份",
+    "importing": "正在导入…",
+    "importSuccess": "已应用设备备份。",
+    "importFailed": "导入失败：{{message}}",
+    "importError": {
+      "read_failed": "无法读取备份文件。",
+      "file_too_large": "备份文件过大。",
+      "parse_failed": "无法解析备份 JSON。"
+    },
+    "parseFailed": "设备备份 JSON 无效。",
+    "unsupportedVersion": "不支持的设备备份格式版本。",
+    "unrecognizedFormat": "无法识别的备份文件格式。",
+    "conflictLegend": "导入时",
+    "conflictMerge": "合并（保留现有时段，添加或更新）",
+    "conflictReplace": "替换（覆盖列表）",
+    "importConfirmTitle": "应用设备备份？",
+    "importConfirmBody": "导入模式：{{mode}}。收音机设置和联系人可能会发生变化。",
+    "importConfirmButton": "应用备份"
   }
 }

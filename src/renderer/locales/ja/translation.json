@@ -6253,7 +6253,8 @@
     "backupLabelMeshcore": "MeshCore · {{detail}}",
     "noBackupFound": "バックアップが見つかりません",
     "missingKeyMaterial": "キー素材がありません",
-    "unknownError": "不明なエラー"
+    "unknownError": "不明なエラー",
+    "sectionDeviceBackup": "デバイス全体のバックアップ"
   },
   "tabs": {
     "connection": "繋がり",
@@ -9434,5 +9435,38 @@
     "clearSelection": "Clear",
     "clearSelectionAria": "Clear site selection for link planning",
     "overlayName": "Site plan"
+  },
+  "deviceBackup": {
+    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
+    "meshtasticDescription": "チャンネルパックプラスユーザー、LoRa、およびデバイス構成スライスをChannelSet URL以外にエクスポートします。",
+    "exportButton": "デバイスのバックアップをエクスポート…",
+    "exportAria": "デバイスのフルバックアップをファイルにエクスポート",
+    "exporting": "書き出し中…",
+    "exportSuccess": "デバイスのバックアップが保存されました。",
+    "exportFailed": "エクスポートに失敗しました：{{message}}",
+    "exportError": {
+      "write_failed": "バックアップファイルを書き込めませんでした。",
+      "payload_too_large": "バックアップが大きすぎて保存できません。",
+      "invalid_payload": "バックアップのペイロードが無効でした。"
+    },
+    "importButton": "デバイスのバックアップをインポート…",
+    "importAria": "ファイルから完全なデバイスバックアップをインポートする",
+    "importing": "読み込み中…",
+    "importSuccess": "デバイスのバックアップが適用されました。",
+    "importFailed": "インポートに失敗しました：{{message}}",
+    "importError": {
+      "read_failed": "バックアップファイルを読み込めませんでした。",
+      "file_too_large": "バックアップファイルが大きすぎます。",
+      "parse_failed": "バックアップJSONを解析できませんでした。"
+    },
+    "parseFailed": "デバイスのバックアップJSONが無効です。",
+    "unsupportedVersion": "サポートされていないデバイスバックアップ形式のバージョンです。",
+    "unrecognizedFormat": "認識されないバックアップファイル形式です。",
+    "conflictLegend": "インポート時",
+    "conflictMerge": "統合（既存のスロットを維持し、追加または更新）",
+    "conflictReplace": "置き換え（リストを上書き）",
+    "importConfirmTitle": "デバイスのバックアップを適用しますか？",
+    "importConfirmBody": "インポートモード：{{mode}}。ラジオ設定と連絡先が変更される可能性があります。",
+    "importConfirmButton": "バックアップを適用"
   }
 }

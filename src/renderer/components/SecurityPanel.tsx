@@ -17,6 +17,7 @@ import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 
 import { ConfigApplyNotice } from './ConfigApplyNotice';
 import { ConfirmModal } from './ConfirmModal';
+import { DeviceBackupSection } from './DeviceBackupSection';
 import { KeyBackupRestoreSection } from './KeyBackupRestoreSection';
 import { MeshtasticExtraConfigField } from './MeshtasticExtraConfigField';
 import { useToast } from './Toast';
@@ -49,6 +50,8 @@ export interface Props {
   localNodeLabel?: string;
   meshcorePublicKey?: Uint8Array | null;
   meshcoreNodeId?: number | null;
+  onExportDeviceBackup?: () => Promise<string | null>;
+  onImportDeviceBackup?: (raw: string, mode: 'replace' | 'merge') => Promise<void>;
 }
 
 const MAX_ADMIN_KEYS = 3;
@@ -161,6 +164,8 @@ export default function SecurityPanel({
   localNodeLabel,
   meshcorePublicKey,
   meshcoreNodeId,
+  onExportDeviceBackup,
+  onImportDeviceBackup,
 }: Props) {
   const { addToast } = useToast();
   const { t } = useTranslation();
@@ -730,6 +735,31 @@ export default function SecurityPanel({
             onMeshcoreBackup={onMeshcoreBackup}
             onMeshtasticRestore={onMeshtasticRestore}
             onMeshcoreRestore={onMeshcoreRestore}
+            addToast={addToast}
+          />
+        </SettingsSection>
+      )}
+
+      {!isRemoteTarget && onExportDeviceBackup && onImportDeviceBackup && (
+        <SettingsSection
+          anchorId="security.deviceBackup.full"
+          title={t('securityPanel.sectionDeviceBackup')}
+          bodyClassName="space-y-4"
+        >
+          <DeviceBackupSection
+            description={
+              isMeshcore
+                ? t('deviceBackup.meshcoreDescription')
+                : t('deviceBackup.meshtasticDescription')
+            }
+            defaultFileName={
+              isMeshcore
+                ? 'mesh-client-meshcore-device-backup.mesh-backup.json'
+                : 'mesh-client-meshtastic-device-backup.mesh-backup.json'
+            }
+            disabled={disabled}
+            onExport={onExportDeviceBackup}
+            onImport={onImportDeviceBackup}
             addToast={addToast}
           />
         </SettingsSection>

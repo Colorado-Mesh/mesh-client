@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  buildMeshcoreCompanionJson,
+  buildMeshcoreDeviceBackupEnvelope,
+  serializeDeviceBackupEnvelope,
+} from './buildDeviceBackup';
+import { planMeshcoreChannelImport, planMeshcoreContactImport } from './meshcoreConflict';
+import { parseDeviceBackupJson } from './parseDeviceBackup';
+
+const channelSecret = Uint8Array.from({ length: 16 }, (_, i) => i + 1);
+const pubA = Uint8Array.from({ length: 32 }, (_, i) => i);
+const pubB = Uint8Array.from({ length: 32 }, (_, i) => i + 32);
+
+describe('deviceBackup round-trip', () => {
+  it('serializes and parses meshcore envelope', () => {
+    const companion = buildMeshcoreCompanionJson({
+      name: 'TestNode',
+      radioSettings: { frequency: 915000, bandwidth: 62500, spreading_factor: 10, coding_rate: 5 },
+      channels: [{ index: 0, name: 'Public', secret: channelSecret }],
+      contacts: [
+        {
+          publicKey: pubA,
+          type: 1,
+          flags: 0,
+          outPathLen: 0,
+          outPath: new Uint8Array(0),
+          advName: 'Peer',
+          lastAdvert: 100,
+          advLat: 0,
+          advLon: 0,
+        },
+      ],
+      publicKey: pubB,
+    });
+    const envelope = buildMeshcoreDeviceBackupEnvelope(companion);
+    const raw = serializeDeviceBackupEnvelope(envelope);
+    const parsed = parseDeviceBackupJson(raw);
+    expect(parsed.protocol).toBe('meshcore');
+    expect(parsed.companion?.name).toBe('TestNode');
+    expect(parsed.companion?.private_key).toBeUndefined();
+  });
+});
+
+describe('meshcore conflict rules', () => {
+  const existingChannels = [
+    { index: 0, name: 'Public', secret: channelSecret },
+    { index: 1, name: 'Team', secret: Uint8Array.from({ length: 16 }, () => 9) },
+  ];
+
+  it('replace drops unstated secondary channels', () => {
+    const plan = planMeshcoreChannelImport(
+      existingChannels,
+      [{ index: 0, name: 'Public', secret: Array.from(channelSecret) }],
+      'replace',
+    );
+    expect(plan.toDelete).toEqual([1]);
+  });
+
+  it('merge fills only empty slots', () => {
+    const plan = planMeshcoreChannelImport(
+      existingChannels,
+      [
+        { index: 2, name: 'New', secret: Array.from(channelSecret) },
+        { index: 1, name: 'Other', secret: Array.from(channelSecret) },
+      ],
+      'merge',
+    );
+    expect(plan.toApply.map((c) => c.index)).toEqual([2]);
+  });
+
+  it('merge updates matching contacts', () => {
+    const existingContacts = [
+      {
+        publicKey: pubA,
+        type: 1,
+        flags: 0,
+        outPathLen: 0,
+        outPath: new Uint8Array(0),
+        advName: 'Old',
+        lastAdvert: 1,
+        advLat: 0,
+        advLon: 0,
+      },
+    ];
+    const plan = planMeshcoreContactImport(
+      existingContacts,
+      [{ public_key: Array.from(pubA), adv_name: 'Renamed' }],
+      'merge',
+    );
+    expect(plan.toApply[0]?.advName).toBe('Renamed');
+  });
+});

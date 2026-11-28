@@ -92,6 +92,36 @@ const securityEntries: readonly SettingSearchEntry[] = [
     keywords: ['backup', 'restore', 'keys', 'safe storage'],
   },
   {
+    id: 'security.deviceBackup.full',
+    slot: 'Security',
+    labelKey: 'securityPanel.sectionDeviceBackup',
+    keywords: [
+      'device backup',
+      'full backup',
+      'channels',
+      'contacts',
+      'config',
+      'export',
+      'import',
+      'meshcore',
+      'meshtastic',
+    ],
+  },
+  {
+    id: 'security.deviceBackup.export',
+    slot: 'Security',
+    labelKey: 'deviceBackup.exportButton',
+    sectionKey: 'securityPanel.sectionDeviceBackup',
+    keywords: ['export', 'download', 'json', 'backup file'],
+  },
+  {
+    id: 'security.deviceBackup.import',
+    slot: 'Security',
+    labelKey: 'deviceBackup.importButton',
+    sectionKey: 'securityPanel.sectionDeviceBackup',
+    keywords: ['import', 'restore', 'merge', 'replace', 'upload'],
+  },
+  {
     id: 'security.crypto.signData',
     slot: 'Security',
     labelKey: 'securityPanel.signDataLabel',
@@ -119,7 +149,10 @@ const securityEntries: readonly SettingSearchEntry[] = [
 
 export const securitySurface: SettingsSearchSurface = {
   entries: securityEntries,
-  files: [{ path: 'src/renderer/components/SecurityPanel.tsx', sweepAllKeys: true }],
+  files: [
+    { path: 'src/renderer/components/SecurityPanel.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/DeviceBackupSection.tsx', sweepAllKeys: true },
+  ],
   exempt: {
     'meshtasticExtraConfig.applyInvalid': 'validation toast, not a control',
     'securityPanel.*Desc': 'description text; its control is indexed',
@@ -150,5 +183,13 @@ export const securitySurface: SettingsSearchSurface = {
     'securityPanel.privateKeyImported': 'success toast, not a control',
     'securityPanel.publicKeyCopied': 'success toast, not a control',
     'configureNode.loading': 'remote config loading status',
+    'deviceBackup.meshcoreDescription': 'intro text for indexed MeshCore device backup section',
+    'deviceBackup.meshtasticDescription': 'intro text for indexed Meshtastic device backup section',
+    'deviceBackup.*Aria': 'aria-label of an indexed export/import button',
+    'deviceBackup.export*': 'busy label or toast for indexed export',
+    'deviceBackup.import*': 'busy label, dialog, or toast for indexed import',
+    'deviceBackup.conflict*': 'merge/replace options for indexed import',
+    'deviceBackup.*Failed': 'error toast, not a control',
+    'deviceBackup.*Success': 'success toast, not a control',
   },
 };

@@ -112,6 +112,8 @@ import {
 } from '../lib/bleReconnectExhaustLatch';
 import { verifyGattRfLink } from '../lib/bleReconnectHelper';
 import { cayenneWireEntriesToEnvironmentReading } from '../lib/cayenneToEnvironmentReading';
+import { createMeshcoreDeviceBackupBridge } from '../lib/deviceBackup/meshcoreDeviceBackupBridge';
+import { parseDeviceBackupJson } from '../lib/deviceBackup/parseDeviceBackup';
 import { setMeshcoreDiagnosticsNodes } from '../lib/diagnosticsNodesRef';
 import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import type { OurPosition } from '../lib/gpsSource';
@@ -10128,6 +10130,94 @@ export function useMeshcoreRuntime() {
     [runMeshcoreUserTxWithLiveTcp],
   );
 
+  const meshcoreDeviceBackupBridge = useMemo(
+    () =>
+      createMeshcoreDeviceBackupBridge({
+        channels,
+        contacts: meshcoreContactsForTelemetry,
+        selfName: selfInfo?.name,
+        selfPublicKey: selfInfo?.publicKey instanceof Uint8Array ? selfInfo.publicKey : undefined,
+        nodeId: myNodeNumRef.current || null,
+        setChannel: setMeshcoreChannel,
+        deleteChannel: deleteMeshcoreChannel,
+        getContactsFromRadio: async () => {
+          const liveConn = connRef.current;
+          if (!liveConn) throw new Error('Not connected to radio');
+          return runRadioChatOperation(liveConn, () => liveConn.getContacts());
+        },
+        getChannelsFromRadio: async () => {
+          const liveConn = connRef.current;
+          if (!liveConn) throw new Error('Not connected to radio');
+          const raw = await runRadioChatOperation(liveConn, () =>
+            readRadioChannels(liveConn, () => undefined),
+          );
+          return raw.map((c) => ({ index: c.channelIdx, name: c.name, secret: c.secret }));
+        },
+        addOrUpdateContact: async (contact) => {
+          const liveConn = connRef.current;
+          if (!liveConn) throw new Error('Not connected to radio');
+          await runRadioChatOperation(liveConn, () =>
+            liveConn.addOrUpdateContact(
+              contact.publicKey,
+              contact.type,
+              contact.flags,
+              contact.outPathLen,
+              contact.outPath,
+              contact.advName,
+              contact.lastAdvert,
+              contact.advLat,
+              contact.advLon,
+            ),
+          );
+        },
+        clearAllContacts: clearAllMeshcoreContacts,
+        applyRadioSettings: async (settings) => {
+          if (
+            typeof settings.frequency === 'number' &&
+            typeof settings.bandwidth === 'number' &&
+            typeof settings.spreading_factor === 'number' &&
+            typeof settings.coding_rate === 'number' &&
+            typeof settings.tx_power === 'number'
+          ) {
+            await setRadioParams({
+              freq: settings.frequency * 1000,
+              bw: settings.bandwidth,
+              sf: settings.spreading_factor,
+              cr: settings.coding_rate,
+              txPower: settings.tx_power,
+            });
+          }
+        },
+        setOwner: async (name) => {
+          await setOwner({ longName: name, shortName: '', isLicensed: false });
+        },
+      }),
+    [
+      channels,
+      meshcoreContactsForTelemetry,
+      selfInfo,
+      setMeshcoreChannel,
+      deleteMeshcoreChannel,
+      clearAllMeshcoreContacts,
+      setRadioParams,
+      setOwner,
+    ],
+  );
+
+  const exportDeviceBackup = useCallback(
+    () => meshcoreDeviceBackupBridge.exportToJson(),
+    [meshcoreDeviceBackupBridge],
+  );
+
+  const importDeviceBackup = useCallback(
+    async (raw: string, mode: 'replace' | 'merge') => {
+      const parsed = parseDeviceBackupJson(raw);
+      if (!parsed.companion) throw new Error('deviceBackup.parseFailed');
+      await meshcoreDeviceBackupBridge.applyImport(parsed.companion, mode);
+    },
+    [meshcoreDeviceBackupBridge],
+  );
+
   const importContacts = useCallback(async (): Promise<{
     imported: number;
     skipped: number;
@@ -11455,6 +11545,8 @@ export function useMeshcoreRuntime() {
       signData,
       exportPrivateKey,
       importPrivateKey,
+      exportDeviceBackup,
+      importDeviceBackup,
       ensureMeshcoreMqttIdentity,
       getWaitingMessages,
       syncWaitingMessages,
@@ -11586,6 +11678,8 @@ export function useMeshcoreRuntime() {
       signData,
       exportPrivateKey,
       importPrivateKey,
+      exportDeviceBackup,
+      importDeviceBackup,
       ensureMeshcoreMqttIdentity,
       getWaitingMessages,
       syncWaitingMessages,

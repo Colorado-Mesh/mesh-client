@@ -6253,7 +6253,8 @@
     "backupLabelMeshcore": "MeshCore · {{detail}}",
     "noBackupFound": "¡Ningún conjunto de copia de seguridad encontrado!",
     "missingKeyMaterial": "Falta material clave",
-    "unknownError": "Error desconocido"
+    "unknownError": "Error desconocido",
+    "sectionDeviceBackup": "Copia de seguridad completa del dispositivo"
   },
   "tabs": {
     "connection": "Conexión",
@@ -9434,5 +9435,38 @@
     "clearSelection": "Clear",
     "clearSelectionAria": "Clear site selection for link planning",
     "overlayName": "Site plan"
+  },
+  "deviceBackup": {
+    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
+    "meshtasticDescription": "Exporte el paquete de canales más las secciones de configuración de usuario, LoRa y dispositivo más allá de una URL de ChannelSet.",
+    "exportButton": "Exportar copia de seguridad del dispositivo...",
+    "exportAria": "Exportar la copia de seguridad completa del dispositivo a un archivo",
+    "exporting": "Exportando…",
+    "exportSuccess": "Copia de seguridad del dispositivo guardada.",
+    "exportFailed": "Error al exportar: {{message}}",
+    "exportError": {
+      "write_failed": "No se ha podido escribir el archivo de copia de seguridad.",
+      "payload_too_large": "La copia de seguridad es demasiado grande para guardarla.",
+      "invalid_payload": "La carga útil de la copia de seguridad no era válida."
+    },
+    "importButton": "Importar copia de seguridad del dispositivo…",
+    "importAria": "Importar copia de seguridad completa del dispositivo desde un archivo",
+    "importing": "Importando…",
+    "importSuccess": "Copia de seguridad del dispositivo aplicada.",
+    "importFailed": "Error al importar: {{message}}",
+    "importError": {
+      "read_failed": "No se ha podido leer el archivo de copia de seguridad.",
+      "file_too_large": "El archivo de copia de seguridad es demasiado grande.",
+      "parse_failed": "No se ha podido analizar el JSON de la copia de seguridad."
+    },
+    "parseFailed": "JSON de copia de seguridad del dispositivo no válido.",
+    "unsupportedVersion": "Versión del formato de copia de seguridad del dispositivo no compatible.",
+    "unrecognizedFormat": "Formato de archivo de copia de seguridad no reconocido.",
+    "conflictLegend": "Al importar",
+    "conflictMerge": "Combinar (conservar las franjas horarias existentes, añadir o actualizar)",
+    "conflictReplace": "Reemplazar (sobrescribir listas)",
+    "importConfirmTitle": "¿Aplicar la copia de seguridad del dispositivo?",
+    "importConfirmBody": "Modo de importación: {{mode}}. La configuración de la radio y los contactos pueden cambiar.",
+    "importConfirmButton": "Aplicar copia de seguridad"
   }
 }

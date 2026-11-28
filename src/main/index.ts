@@ -176,6 +176,7 @@ import { isValidHttpHostname } from './httpHostValidation';
 import { seedIncidentsOn } from './incident-database';
 import { registerAiHandlers } from './ipc/ai-handlers';
 import { registerBeaconIpcHandlers } from './ipc/beacon-handlers';
+import { registerDeviceBackupHandlers } from './ipc/device-backup-handlers';
 import { registerElevationIpcHandlers } from './ipc/elevation-handlers';
 import { registerFlasherHandlers } from './ipc/flasher-handlers';
 import { registerGattPairingIpcHandlers } from './ipc/gatt-pairing-handlers';
@@ -7285,6 +7286,7 @@ registerTakIpcHandlers({
   validateTakSettings,
 });
 
+registerDeviceBackupHandlers(ipcMain);
 registerHobbyistGapsStubHandlers(ipcMain);
 
 registerReticulumIpcHandlers({

@@ -6253,7 +6253,8 @@
     "backupLabelMeshcore": "MeshCore · {{detail}}",
     "noBackupFound": "Nenhum backup encontrado",
     "missingKeyMaterial": "Material-chave ausente",
-    "unknownError": "Erro desconhecido"
+    "unknownError": "Erro desconhecido",
+    "sectionDeviceBackup": "Backup completo do dispositivo"
   },
   "tabs": {
     "connection": "Conexão",
@@ -9434,5 +9435,38 @@
     "clearSelection": "Clear",
     "clearSelectionAria": "Clear site selection for link planning",
     "overlayName": "Site plan"
+  },
+  "deviceBackup": {
+    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
+    "meshtasticDescription": "Exportar o pacote de canais, além de segmentos de configuração de usuário (LoRa) e de dispositivo, para além de um URL de ChannelSet.",
+    "exportButton": "Exportar backup do dispositivo…",
+    "exportAria": "Exportar backup completo do dispositivo para um arquivo",
+    "exporting": "Exportação",
+    "exportSuccess": "Backup do dispositivo salvo.",
+    "exportFailed": "Falha na exportação: {{message}}",
+    "exportError": {
+      "write_failed": "Não foi possível gravar o arquivo de backup.",
+      "payload_too_large": "O backup é grande demais para ser salvo.",
+      "invalid_payload": "A carga útil do backup era inválida."
+    },
+    "importButton": "Importar backup do dispositivo…",
+    "importAria": "Importar backup completo do dispositivo a partir de um arquivo",
+    "importing": "Importando…",
+    "importSuccess": "Backup do dispositivo aplicado.",
+    "importFailed": "Falha na importação: {{message}}",
+    "importError": {
+      "read_failed": "Não foi possível ler o arquivo de backup.",
+      "file_too_large": "O arquivo de backup é muito grande.",
+      "parse_failed": "Não foi possível analisar o JSON de backup."
+    },
+    "parseFailed": "JSON de backup do dispositivo inválido.",
+    "unsupportedVersion": "Versão do formato de backup do dispositivo não compatível.",
+    "unrecognizedFormat": "Formato de arquivo de backup não reconhecido.",
+    "conflictLegend": "Ao importar",
+    "conflictMerge": "Unificar (manter os horários existentes, adicionar ou atualizar)",
+    "conflictReplace": "Substituir (substituir listas)",
+    "importConfirmTitle": "Aplicar backup do dispositivo?",
+    "importConfirmBody": "Modo de importação: {{mode}}. As configurações do rádio e os contatos podem mudar.",
+    "importConfirmButton": "Aplicar backup"
   }
 }

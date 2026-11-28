@@ -6337,7 +6337,8 @@
     "backupLabelMeshcore": "MeshCore · {{detail}}",
     "noBackupFound": "Nie znaleziono kopii zapasowej",
     "missingKeyMaterial": "Brakujący materiał klucza",
-    "unknownError": "Nieznany błąd"
+    "unknownError": "Nieznany błąd",
+    "sectionDeviceBackup": "Pełna kopia zapasowa urządzenia"
   },
   "tabs": {
     "connection": "Więzi",
@@ -9578,5 +9579,38 @@
     "clearSelection": "Clear",
     "clearSelectionAria": "Clear site selection for link planning",
     "overlayName": "Site plan"
+  },
+  "deviceBackup": {
+    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
+    "meshtasticDescription": "Eksportuj pakiet kanałów wraz z użytkownikiem (LoRa) i fragmentami konfiguracji urządzenia poza adresem URL zestawu kanałów.",
+    "exportButton": "Eksportuj kopię zapasową urządzenia…",
+    "exportAria": "Eksportuj pełną kopię zapasową urządzenia do pliku",
+    "exporting": "Eksportowanie",
+    "exportSuccess": "Zapisano kopię zapasową urządzenia.",
+    "exportFailed": "Eksportowanie nie powiodło się: {{message}}",
+    "exportError": {
+      "write_failed": "Nie można zapisać pliku kopii zapasowej.",
+      "payload_too_large": "Kopia zapasowa jest zbyt duża, aby ją zapisać.",
+      "invalid_payload": "Dane do przesłania kopii zapasowej były nieprawidłowe."
+    },
+    "importButton": "Importuj kopię zapasową urządzenia…",
+    "importAria": "Importuj pełną kopię zapasową urządzenia z pliku",
+    "importing": "Importowanie…",
+    "importSuccess": "Zastosowano kopię zapasową urządzenia.",
+    "importFailed": "Importowanie nie powiodło się: {{message}}",
+    "importError": {
+      "read_failed": "Nie można odczytać pliku kopii zapasowej.",
+      "file_too_large": "Plik kopii zapasowej jest za duży.",
+      "parse_failed": "Nie udało się przeanalizować pliku JSON kopii zapasowej."
+    },
+    "parseFailed": "Nieprawidłowy plik JSON kopii zapasowej urządzenia.",
+    "unsupportedVersion": "Nieobsługiwana wersja formatu kopii zapasowej urządzenia.",
+    "unrecognizedFormat": "Nierozpoznany format pliku kopii zapasowej.",
+    "conflictLegend": "Podczas importowania",
+    "conflictMerge": "Scal (zachowaj istniejące przedziały czasowe, dodaj lub zaktualizuj)",
+    "conflictReplace": "Zastąp (nadpisz listy)",
+    "importConfirmTitle": "Zastosować kopię zapasową urządzenia?",
+    "importConfirmBody": "Tryb importowania: {{mode}}. Ustawienia radia i kontakty mogą ulec zmianie.",
+    "importConfirmButton": "Zastosuj kopię zapasową"
   }
 }
