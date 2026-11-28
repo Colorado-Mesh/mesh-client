@@ -1,0 +1,61 @@
+import { useEffect } from 'react';
+
+import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { isReticulumSidecarRunning } from '@/renderer/lib/reticulum/reticulumSidecarReads';
+import { sendChatOnIdentity } from '@/renderer/lib/sendChatOnIdentity';
+import type { IdentityId } from '@/renderer/lib/types';
+import { LINK_UP_STATUSES, useConnectionStore } from '@/renderer/stores/connectionStore';
+import type { IdentityRecord } from '@/renderer/stores/identityStore';
+import { useIdentityStore } from '@/renderer/stores/identityStore';
+
+/**
+ * Handles local API send requests from the main-process HTTP server on the active identity.
+ */
+export function useLocalApiBridge(identityId: IdentityId | null): void {
+  useEffect(() => {
+    const unsub = window.electronAPI.localApi.onSendRequest(({ id, body }) => {
+      void (async () => {
+        if (!identityId) {
+          window.electronAPI.localApi.respondSend(id, { ok: false, error: 'disconnected' });
+          return;
+        }
+        const identity: IdentityRecord | undefined =
+          useIdentityStore.getState().identities[identityId];
+        if (!identity) {
+          window.electronAPI.localApi.respondSend(id, { ok: false, error: 'disconnected' });
+          return;
+        }
+        if (identity.protocol.type === 'reticulum') {
+          if (!(await isReticulumSidecarRunning())) {
+            window.electronAPI.localApi.respondSend(id, { ok: false, error: 'disconnected' });
+            return;
+          }
+        } else {
+          const conn = useConnectionStore.getState().connections[identityId];
+          const linkUp = conn != null && LINK_UP_STATUSES.has(conn.status);
+          const mqttUp = conn?.mqttStatus === 'connected';
+          if (!linkUp && !mqttUp) {
+            window.electronAPI.localApi.respondSend(id, { ok: false, error: 'disconnected' });
+            return;
+          }
+        }
+        try {
+          const messageId = sendChatOnIdentity(identityId, {
+            text: body.text,
+            channelIndex: body.channel ?? 0,
+            destination: body.toNode ?? undefined,
+          });
+          if (!messageId) {
+            window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
+            return;
+          }
+          window.electronAPI.localApi.respondSend(id, { ok: true, messageId });
+        } catch (e: unknown) {
+          console.debug('[useLocalApiBridge] send ' + errLikeToLogString(e));
+          window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
+        }
+      })();
+    });
+    return unsub;
+  }, [identityId]);
+}

@@ -1047,6 +1047,9 @@ export function createElectronAPIMock(): ElectronAPI {
         credentialsConfigured: false,
         userId: null,
       }),
+      onSendRequest: vi.fn(() => () => {}),
+      respondSend: vi.fn(),
+      pushEvent: vi.fn(),
     },
     wardrive: {
       start: vi.fn().mockResolvedValue({

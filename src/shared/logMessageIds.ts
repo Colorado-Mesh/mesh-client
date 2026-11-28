@@ -1528,8 +1528,11 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1517: 'src/renderer/runtime/useMeshcomRuntime.ts:importContacts open file',
   mcL1518: 'src/main/meshcore-mqtt-adapter.ts:keepaliveOrConnackTimeout',
   mcL1519: 'src/main/meshcore-mqtt-adapter.ts:transientNetworkError',
+  mcL1520: 'src/main/local-api-server.ts:requestHandler',
+  mcL1521: 'src/main/ipc/local-api-handlers.ts:autostart',
   mcL1522: 'src/main/device-backup-file.ts:exportWrite',
   mcL1523: 'src/main/device-backup-file.ts:importRead',
+  mcL1524: 'src/main/index.ts:localApiRegistration',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

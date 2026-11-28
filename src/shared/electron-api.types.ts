@@ -2091,6 +2091,17 @@ export interface ElectronAPI {
     setCredentials: (creds: LocalApiCredentialsInput) => Promise<LocalApiStatus>;
     forgetCredentials: () => Promise<LocalApiStatus>;
     getListenInfo: () => Promise<LocalApiListenInfo>;
+    onSendRequest: (
+      listener: (payload: {
+        id: string;
+        body: { text: string; channel?: number; toNode?: number | null };
+      }) => void,
+    ) => () => void;
+    respondSend: (
+      id: string,
+      result: { ok: true; messageId?: string } | { ok: false; error: string },
+    ) => void;
+    pushEvent: (payload: unknown) => void;
   };
   wardrive: {
     start: (opts?: { label?: string; identityId?: string }) => Promise<WardriveSessionSummary>;

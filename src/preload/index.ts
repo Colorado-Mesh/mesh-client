@@ -2299,6 +2299,25 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('localApi:setCredentials', creds),
     forgetCredentials: () => ipcRenderer.invoke('localApi:forgetCredentials'),
     getListenInfo: () => ipcRenderer.invoke('localApi:getListenInfo'),
+    onSendRequest: (listener) => {
+      const channel = 'localApi:bridgeSendRequest';
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        payload: { id: string; body: { text: string; channel?: number; toNode?: number | null } },
+      ) => {
+        listener(payload);
+      };
+      ipcRenderer.on(channel, handler);
+      return () => {
+        ipcRenderer.removeListener(channel, handler);
+      };
+    },
+    respondSend: (id, result) => {
+      ipcRenderer.send('localApi:bridgeSendResponse', id, result);
+    },
+    pushEvent: (payload) => {
+      ipcRenderer.send('localApi:bridgePushEvent', payload);
+    },
   },
   wardrive: {
     start: (opts?: { label?: string; identityId?: string }) =>

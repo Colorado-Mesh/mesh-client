@@ -151,6 +151,18 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
+  // Local API HTTP/IPC — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/local-api-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'local-api-handlers.js'),
+    external: ['electron', 'ws'],
+    minify,
+    logLevel: 'info',
+  });
   // Team roster IPC — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,

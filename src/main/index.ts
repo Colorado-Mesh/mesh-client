@@ -47,6 +47,7 @@ import {
 } from '../shared/closeToTray';
 import { parseConnectHostPort } from '../shared/connectHost';
 import { docsSitePageUrl } from '../shared/docsSite';
+import { HOBBYIST_SETTING_KEYS } from '../shared/hobbyistGapsContracts';
 import { NODES_LAST_HEARD_SEC_SQL, normalizeLastHeardToUnixSec } from '../shared/lastHeardUnits';
 import { findLxmUrlInArgv, isForwardableMeshClientOpenUrl } from '../shared/meshClientDeepLink';
 import {
@@ -4150,6 +4151,9 @@ const APP_SETTINGS_ALLOWED_KEYS: ReadonlySet<string> = new Set([
   'meshtasticRemoteAdminKeyByNode',
   'scheduledBroadcastsEnabled',
   'meshcomCallsignWatchlist',
+  HOBBYIST_SETTING_KEYS.localApiEnabled,
+  HOBBYIST_SETTING_KEYS.localApiAuthEnabled,
+  HOBBYIST_SETTING_KEYS.localApiPort,
   // Keep the string literal so index.contract.test allowlist scanning sees it.
   'verboseLogging',
 ]);
@@ -7430,6 +7434,52 @@ async function registerMeshcomDbIpcWithFallback(): Promise<void> {
   }
 }
 
+let disposeLocalApiIpc: (() => void) | null = null;
+
+app.on('before-quit', () => {
+  disposeLocalApiIpc?.();
+  disposeLocalApiIpc = null;
+});
+
+async function registerLocalApiIpcWithFallback(): Promise<void> {
+  try {
+    const mod = (
+      process.env.VITEST
+        ? await import('./ipc/local-api-handlers')
+        : await import(pathToFileURL(path.join(__dirname, 'local-api-handlers.js')).href)
+    ) as {
+      registerLocalApiIpcHandlers: (deps: {
+        ipcMain: typeof ipcMain;
+        assertIpcSender: typeof assertIpcSender;
+        validateIpcSender: typeof validateIpcSender;
+        getDatabase: typeof getDatabase;
+        secureSecrets: typeof secureSecretStore;
+        getMainWindow: () => BrowserWindow | null;
+        getAppVersion: () => string;
+        isRadioConnected: () => boolean;
+      }) => () => void;
+    };
+    disposeLocalApiIpc = mod.registerLocalApiIpcHandlers({
+      ipcMain,
+      assertIpcSender,
+      validateIpcSender,
+      getDatabase,
+      secureSecrets: secureSecretStore,
+      getMainWindow: () => mainWindow,
+      getAppVersion: () => app.getVersion(),
+      isRadioConnected: () => {
+        const retStatus = reticulumSidecarManager?.getStatus();
+        return meshtasticDeviceConnected || meshcoreDeviceConnected || Boolean(retStatus?.running);
+      },
+    });
+  } catch (err: unknown) {
+    console.error(
+      'mcL1524 [main] local-api IPC registration failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+  }
+}
+
 async function registerTeamRosterIpcWithFallback(): Promise<void> {
   // Production ships `team-roster-handlers.js` beside index.js (out of measured budget).
   try {
@@ -7553,6 +7603,7 @@ void app
 
       initDatabase();
       loadVerboseLoggingSetting();
+      await registerLocalApiIpcWithFallback();
       await registerTeamRosterIpcWithFallback();
       await registerEnvironmentTelemetryIpcWithFallback();
       await registerMeshcomDbIpcWithFallback();

@@ -742,6 +742,9 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
         credentialsConfigured: false,
         userId: null,
       }),
+      onSendRequest: () => () => {},
+      respondSend: noop,
+      pushEvent: noop,
     },
     wardrive: {
       start: async () => ({

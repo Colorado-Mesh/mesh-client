@@ -104,6 +104,7 @@ import { AppTranslationSection } from './AppTranslationSection';
 import { ChatNotificationPolicySettings } from './ChatNotificationPolicySettings';
 import { ConfirmModal } from './ConfirmModal';
 import { HelpTooltip } from './HelpTooltip';
+import LocalApiSettingsSection from './LocalApiSettingsSection';
 import { MeshComCallsignWatchlistSettings } from './MeshComCallsignWatchlistSettings';
 import NotificationSoundSettings from './NotificationSoundSettings';
 import SavedLocationsSection from './SavedLocationsSection';
@@ -2201,6 +2202,10 @@ export default function AppPanel({
           </select>
           <HelpTooltip text={t('appPanel.preventSleepHint')} />
         </div>
+      </SettingsCollapsible>
+
+      <SettingsCollapsible title={t('localApi.sectionTitle')}>
+        <LocalApiSettingsSection />
       </SettingsCollapsible>
 
       {/* Updates — auto-download of packaged update artifacts (install stays manual). */}
