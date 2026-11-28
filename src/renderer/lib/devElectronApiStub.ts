@@ -685,7 +685,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
     },
     deviceBackup: {
       exportDialog: async () => ({ cancelled: true }),
-      importDialog: async () => ({ cancelled: true }),
+      importDialog: async () => ({ cancelled: true, content: undefined }),
     },
     localApi: {
       getStatus: async () => ({

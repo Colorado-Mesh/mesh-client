@@ -6887,6 +6887,11 @@ function AppContent() {
                                         ? meshcorePanelActions.importContactFromQr
                                         : undefined
                                     }
+                                    onImportMeshcoreDeviceBackup={
+                                      capabilities.hasCompanionContactManagementConfig
+                                        ? meshcorePanelActions.importDeviceBackup
+                                        : undefined
+                                    }
                                     onApplyLoraParams={
                                       capabilities.hasCompanionContactManagementConfig
                                         ? meshcorePanelActions.setRadioParams
@@ -7443,6 +7448,16 @@ function AppContent() {
                                   capabilities.hasCryptoOperations
                                     ? meshcorePanelActions.importPrivateKey
                                     : undefined
+                                }
+                                onExportDeviceBackup={
+                                  protocol === 'meshcore'
+                                    ? meshcorePanelActions.exportDeviceBackup
+                                    : meshtasticPanelActions.exportDeviceBackup
+                                }
+                                onImportDeviceBackup={
+                                  protocol === 'meshcore'
+                                    ? meshcorePanelActions.importDeviceBackup
+                                    : meshtasticPanelActions.importDeviceBackup
                                 }
                               />
                             </Suspense>

@@ -6253,7 +6253,8 @@
     "backupLabelMeshcore": "MeshCore · {{detail}}",
     "noBackupFound": "Tidak ada cadangan yang ditemukan",
     "missingKeyMaterial": "Bahan utama tidak ada",
-    "unknownError": "Kesalahan tidak dikenal"
+    "unknownError": "Kesalahan tidak dikenal",
+    "sectionDeviceBackup": "Full device backup"
   },
   "tabs": {
     "connection": "Koneksi",
@@ -9406,5 +9407,34 @@
     "tourLastHint": "Anda dapat mengubah protokol kapan saja di Aplikasi > Protokol.",
     "next": "Berikutnya",
     "done": "Selesai"
+  },
+  "deviceBackup": {
+    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
+    "meshtasticDescription": "Export channel pack plus User, LoRa, and Device config slices beyond a ChannelSet URL.",
+    "exportButton": "Export device backup…",
+    "exportAria": "Export full device backup to file",
+    "exporting": "Exporting…",
+    "exportSuccess": "Device backup saved.",
+    "exportFailed": "Export failed: {{message}}",
+    "exportError.write_failed": "Could not write the backup file.",
+    "exportError.payload_too_large": "Backup is too large to save.",
+    "exportError.invalid_payload": "Backup payload was invalid.",
+    "importButton": "Import device backup…",
+    "importAria": "Import full device backup from file",
+    "importing": "Importing…",
+    "importSuccess": "Device backup applied.",
+    "importFailed": "Import failed: {{message}}",
+    "importError.read_failed": "Could not read the backup file.",
+    "importError.file_too_large": "Backup file is too large.",
+    "importError.parse_failed": "Could not parse backup JSON.",
+    "parseFailed": "Invalid device backup JSON.",
+    "unsupportedVersion": "Unsupported device backup format version.",
+    "unrecognizedFormat": "Unrecognized backup file format.",
+    "conflictLegend": "When importing",
+    "conflictMerge": "Merge (keep existing slots, add or update)",
+    "conflictReplace": "Replace (overwrite lists)",
+    "importConfirmTitle": "Apply device backup?",
+    "importConfirmBody": "Import mode: {{mode}}. Radio settings and contacts may change.",
+    "importConfirmButton": "Apply backup"
   }
 }

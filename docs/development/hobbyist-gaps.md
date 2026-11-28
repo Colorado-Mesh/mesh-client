@@ -8,14 +8,14 @@ Shared IPC and setting constants live in [`src/shared/hobbyistGapsContracts.ts`]
 
 Workstreams land on `feat/hobbyist-desktop-gaps` and ship as one PR. Fill this page as each area lands.
 
-| Area                   | Notes                                             |
-| ---------------------- | ------------------------------------------------- |
-| Identity DB (MT/MC)    | Prerequisite for travel profiles and wardrive     |
-| Device backup (#548)   | MeshCore companion JSON + Meshtastic config pack  |
-| Travel profiles (#810) | Named history buckets without `session:clearData` |
-| Local API (#285)       | Localhost only; auth opt-in (userid/password)     |
-| Wardrive (#405)        | Session track + export                            |
-| Site planner           | Elevation + link-budget coverage estimate         |
+| Area                   | Notes                                                   |
+| ---------------------- | ------------------------------------------------------- |
+| Identity DB (MT/MC)    | Prerequisite for travel profiles and wardrive           |
+| Device backup (#548)   | Security → full backup; MeshCore JSON + MT channel pack |
+| Travel profiles (#810) | Named history buckets without `session:clearData`       |
+| Local API (#285)       | Localhost only; auth opt-in (userid/password)           |
+| Wardrive (#405)        | Session track + export                                  |
+| Site planner           | Elevation + link-budget coverage estimate               |
 
 ## MeshCom MQTT
 

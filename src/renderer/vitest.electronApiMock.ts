@@ -990,7 +990,7 @@ export function createElectronAPIMock(): ElectronAPI {
     },
     deviceBackup: {
       exportDialog: vi.fn().mockResolvedValue({ cancelled: true }),
-      importDialog: vi.fn().mockResolvedValue({ cancelled: true }),
+      importDialog: vi.fn().mockResolvedValue({ cancelled: true, content: undefined }),
     },
     localApi: {
       getStatus: vi.fn().mockResolvedValue({

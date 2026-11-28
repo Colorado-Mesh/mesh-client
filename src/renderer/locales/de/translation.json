@@ -6253,7 +6253,8 @@
     "backupLabelMeshcore": "MeshCore · {{detail}}",
     "noBackupFound": "Kein Backup gefunden",
     "missingKeyMaterial": "Fehlendes Schlüsselmaterial",
-    "unknownError": "Unbekannter Fehler"
+    "unknownError": "Unbekannter Fehler",
+    "sectionDeviceBackup": "Vollständige Gerätesicherung"
   },
   "tabs": {
     "connection": "verbindung",
@@ -9406,5 +9407,38 @@
     "tourLastHint": "Sie können die Protokolle jederzeit unter App > Protokolle ändern.",
     "next": "Weiter",
     "done": "Erledigt"
+  },
+  "deviceBackup": {
+    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
+    "meshtasticDescription": "Exportieren Sie das Kanalpaket plus Benutzer-, LoRa- und Gerätekonfigurationsabschnitte über eine ChannelSet-URL hinaus.",
+    "exportButton": "Gerätesicherung exportieren …",
+    "exportAria": "Vollständige Gerätesicherung in eine Datei exportieren",
+    "exporting": "Exportieren …",
+    "exportSuccess": "Gerätesicherung gespeichert.",
+    "exportFailed": "Export fehlgeschlagen: {{message}}",
+    "exportError": {
+      "write_failed": "Die Sicherungsdatei konnte nicht geschrieben werden.",
+      "payload_too_large": "Das Backup ist zu groß, um gespeichert zu werden.",
+      "invalid_payload": "Die Backup-Nutzlast war ungültig."
+    },
+    "importButton": "Gerätesicherung importieren …",
+    "importAria": "Vollständige Gerätesicherung aus Datei importieren",
+    "importing": "Importieren …",
+    "importSuccess": "Gerätesicherung angewendet.",
+    "importFailed": "Import fehlgeschlagen: {{message}}",
+    "importError": {
+      "read_failed": "Die Sicherungsdatei konnte nicht gelesen werden.",
+      "file_too_large": "Die Sicherungsdatei ist zu groß.",
+      "parse_failed": "Das Backup-JSON konnte nicht geparst werden."
+    },
+    "parseFailed": "Ungültiges JSON für Gerätesicherung.",
+    "unsupportedVersion": "Nicht unterstützte Version des Gerätesicherungsformats.",
+    "unrecognizedFormat": "Nicht erkanntes Sicherungsdateiformat.",
+    "conflictLegend": "Wenn sie importiert werden",
+    "conflictMerge": "Zusammenführen (vorhandene Slots beibehalten, hinzufügen oder aktualisieren)",
+    "conflictReplace": "Ersetzen (Listen überschreiben)",
+    "importConfirmTitle": "Gerätesicherung anwenden?",
+    "importConfirmBody": "Importmodus: {{mode}}. Radioeinstellungen und Kontakte können sich ändern.",
+    "importConfirmButton": "Backup anwenden"
   }
 }

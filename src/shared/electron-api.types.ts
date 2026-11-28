@@ -3,6 +3,11 @@ import type { MeshNode, MQTTSettings, MQTTStatus } from '../renderer/lib/types';
 import type { AiAPI } from './ai-types';
 import type { BeaconFeedApi } from './beacon';
 import type {
+  DeviceBackupExportDialogResult,
+  DeviceBackupExportRequest,
+  DeviceBackupImportDialogResult,
+} from './deviceBackupTypes';
+import type {
   ElevationCacheStats,
   ElevationHgtEstimate,
   ElevationHgtEstimateRequest,
@@ -2053,8 +2058,8 @@ export interface ElectronAPI {
     setActive: (id: MeshProfileId | null) => Promise<void>;
   };
   deviceBackup: {
-    exportDialog: () => Promise<{ cancelled: boolean; path?: string }>;
-    importDialog: () => Promise<{ cancelled: boolean; path?: string; content?: string }>;
+    exportDialog: (payload: DeviceBackupExportRequest) => Promise<DeviceBackupExportDialogResult>;
+    importDialog: () => Promise<DeviceBackupImportDialogResult>;
   };
   localApi: {
     getStatus: () => Promise<LocalApiStatus>;

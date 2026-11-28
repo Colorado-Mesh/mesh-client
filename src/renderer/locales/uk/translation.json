@@ -6337,7 +6337,8 @@
     "backupLabelMeshcore": "MeshCore · {{detail}}",
     "noBackupFound": "Резервну копію не знайдено",
     "missingKeyMaterial": "Відсутній ключовий матеріал",
-    "unknownError": "Невідома помилка"
+    "unknownError": "Невідома помилка",
+    "sectionDeviceBackup": "Повне резервне копіювання даних пристрою"
   },
   "tabs": {
     "connection": "Підключення",
@@ -9550,5 +9551,38 @@
     "tourLastHint": "Ви можете будь-коли змінити протоколи в розділі «Додаток» > «Протоколи».",
     "next": "Наступний",
     "done": "Виконано"
+  },
+  "deviceBackup": {
+    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
+    "meshtasticDescription": "Експортувати пакет каналів разом із фрагментами конфігурації користувача (LoRa) і пристрою за межі URL-адреси набору каналів.",
+    "exportButton": "Експортувати резервну копію пристрою…",
+    "exportAria": "Експортувати повну резервну копію пристрою у файл",
+    "exporting": "Експорт…",
+    "exportSuccess": "Резервну копію пристрою збережено.",
+    "exportFailed": "Не вдалося виконати експорт: {{message}}",
+    "exportError": {
+      "write_failed": "Не вдалося записати файл резервної копії.",
+      "payload_too_large": "Резервна копія завелика для збереження.",
+      "invalid_payload": "Корисні дані резервної копії були недійсними."
+    },
+    "importButton": "Імпортувати резервну копію пристрою…",
+    "importAria": "Імпортувати повну резервну копію пристрою з файлу",
+    "importing": "Імпорт…",
+    "importSuccess": "Застосовано резервне копіювання даних пристрою.",
+    "importFailed": "Помилка імпорту: {{message}}",
+    "importError": {
+      "read_failed": "Не вдалося прочитати файл резервної копії.",
+      "file_too_large": "Файл резервної копії завеликий.",
+      "parse_failed": "Не вдалося проаналізувати резервну копію JSON."
+    },
+    "parseFailed": "Недійсний JSON резервної копії пристрою.",
+    "unsupportedVersion": "Непідтримувана версія формату резервного копіювання пристрою.",
+    "unrecognizedFormat": "Нерозпізнаний формат файлу резервної копії.",
+    "conflictLegend": "Під час імпорту",
+    "conflictMerge": "Об'єднати (зберегти наявні слоти, додати або оновити)",
+    "conflictReplace": "Замінити (перезаписати списки)",
+    "importConfirmTitle": "Застосувати резервне копіювання даних пристрою?",
+    "importConfirmBody": "Режим імпорту: {{mode}}. Налаштування радіо та контакти можуть змінитися.",
+    "importConfirmButton": "Застосувати резервну копію"
   }
 }

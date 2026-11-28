@@ -2276,7 +2276,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     setActive: (id: string | null) => ipcRenderer.invoke('meshProfile:setActive', id),
   },
   deviceBackup: {
-    exportDialog: () => ipcRenderer.invoke('deviceBackup:exportDialog'),
+    exportDialog: (payload) => ipcRenderer.invoke('deviceBackup:exportDialog', payload),
     importDialog: () => ipcRenderer.invoke('deviceBackup:importDialog'),
   },
   localApi: {

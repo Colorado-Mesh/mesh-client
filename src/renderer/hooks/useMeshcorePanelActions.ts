@@ -70,6 +70,8 @@ export function useMeshcorePanelActions(runtime: MeshcoreRuntime) {
       signData: runtime.signData,
       exportPrivateKey: runtime.exportPrivateKey,
       importPrivateKey: runtime.importPrivateKey,
+      exportDeviceBackup: runtime.exportDeviceBackup,
+      importDeviceBackup: runtime.importDeviceBackup,
     }),
     [runtime],
   );

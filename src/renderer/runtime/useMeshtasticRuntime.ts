@@ -129,6 +129,7 @@ import {
   safeDisconnect,
 } from '../lib/connection';
 import { validateCoords } from '../lib/coordUtils';
+import { createMeshtasticDeviceBackupBridge } from '../lib/deviceBackup/meshtasticDeviceBackupBridge';
 import {
   getMergedNodesForForeignLoraDiagnostics,
   getMeshcoreDiagnosticsSelfNodeId,
@@ -4275,6 +4276,41 @@ export function useMeshtasticRuntime() {
     [runRemoteAdminOp],
   );
 
+  const meshtasticDeviceBackupBridge = useMemo(
+    () =>
+      createMeshtasticDeviceBackupBridge({
+        channelConfigs: channelConfigsRef.current,
+        loraConfig,
+        deviceOwner,
+        nodeNum: state.myNodeNum > 0 ? state.myNodeNum : null,
+        publicKey: securityConfig?.publicKey,
+        applyChannelSet,
+        setOwner,
+        setConfig,
+      }),
+    [
+      loraConfig,
+      deviceOwner,
+      state.myNodeNum,
+      securityConfig,
+      applyChannelSet,
+      setOwner,
+      setConfig,
+    ],
+  );
+
+  const exportDeviceBackup = useCallback(
+    () => meshtasticDeviceBackupBridge.exportToJson(),
+    [meshtasticDeviceBackupBridge],
+  );
+
+  const importDeviceBackup = useCallback(
+    async (raw: string, mode: 'replace' | 'merge') => {
+      await meshtasticDeviceBackupBridge.applyImport(raw, mode);
+    },
+    [meshtasticDeviceBackupBridge],
+  );
+
   const reboot = useCallback(
     async (delay: number) => {
       const dest = configureTargetNodeNumRef.current;
@@ -5334,6 +5370,8 @@ export function useMeshtasticRuntime() {
       setDeviceChannel,
       clearChannel,
       applyChannelSet,
+      exportDeviceBackup,
+      importDeviceBackup,
       reboot,
       shutdown,
       factoryReset,
@@ -5445,6 +5483,8 @@ export function useMeshtasticRuntime() {
       setDeviceChannel,
       clearChannel,
       applyChannelSet,
+      exportDeviceBackup,
+      importDeviceBackup,
       reboot,
       shutdown,
       factoryReset,
