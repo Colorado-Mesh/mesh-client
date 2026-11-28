@@ -378,3 +378,27 @@ html[data-mesh-mobile] [class~='group/msg'] .mt-0\.5.flex.items-center.justify-e
   flex-wrap: wrap;
   row-gap: 0.125rem;
 }
+
+/*
+ * The protocol switcher in the More sheet is one row of full-name buttons that never shrink. With
+ * MeshCom enabled (four protocols) it is wider than a 361 px phone and the sheet clips both ends;
+ * on phones it wraps instead. Its wrapper does not shrink (shrink-0), so a percentage width would
+ * follow the unwrapped row; the cap is the screen less the sheet header's padding (px-4). Desktop
+ * markup pinned in scripts/audit.mjs.
+ */
+html[data-mesh-mobile] [role='radiogroup'][aria-orientation='horizontal'] {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100vw - 2rem);
+}
+
+/*
+ * The composer's markdown toolbar (Bold, Italic, Strike, Code, Link) has 24 px buttons; on touch
+ * screens they get 44 px targets like the message actions. Desktop hook pinned in scripts/audit.mjs.
+ */
+@media (hover: none) {
+  html[data-mesh-mobile] [data-testid='chat-markdown-toolbar'] > button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}

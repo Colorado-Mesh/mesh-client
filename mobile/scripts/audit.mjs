@@ -126,6 +126,16 @@ export const INVARIANTS = [
     'aria-label={sendLabel}',
     'the icon-only Send button on phones keeps its name from this label',
   ],
+  [
+    'src/renderer/components/ProtocolSwitcher.tsx',
+    'aria-orientation={orientation}',
+    'mobileShell.css wraps the horizontal protocol switcher (role radiogroup) on phones',
+  ],
+  [
+    'src/renderer/components/chat/ChatMarkdownToolbar.tsx',
+    'data-testid="chat-markdown-toolbar"',
+    'mobileShell.css gives the markdown toolbar buttons 44 px touch targets',
+  ],
 ];
 
 const OVERRIDES_EN = path.join(MOBILE_ROOT, 'src/locales/desktop-overrides/en.json');

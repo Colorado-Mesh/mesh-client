@@ -352,3 +352,49 @@ test('App settings leaves out the desktop-only options', async ({ browser }) => 
   expect(unexpectedErrors(boot.pageErrors)).toEqual([]);
   await context.close();
 });
+
+test('the More sheet shows all four protocol buttons on a 361 px screen', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 361, height: 800 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  const boot = await bootApp(page, h);
+  // A fourth protocol: enable MeshCom in this throwaway profile (App panel, amateur-radio notice).
+  await page.locator('[data-nav-section="more"]').click();
+  await page.getByRole('dialog').getByRole('button', { name: /^App/ }).first().click();
+  await page
+    .locator('summary', { hasText: /^Protocols/ })
+    .first()
+    .click();
+  await page.getByRole('checkbox', { name: 'Enable MeshCom' }).click();
+  await page.getByRole('button', { name: 'I understand' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Enable MeshCom' })).toBeChecked();
+
+  await page.locator('[data-nav-section="more"]').click();
+  const radios = page.getByRole('dialog').getByRole('radio');
+  await expect(radios).toHaveCount(4);
+  // Every button is inside the screen and is what a tap at its centre reaches (no clipping by the
+  // sheet, no overlap after wrapping).
+  const boxes = await radios.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return {
+        name: el.getAttribute('aria-label'),
+        left: r.left,
+        right: r.right,
+        hitSelf: !!hit && (hit === el || el.contains(hit)),
+      };
+    }),
+  );
+  for (const b of boxes) {
+    expect(b.left, b.name ?? '').toBeGreaterThanOrEqual(0);
+    expect(b.right, b.name ?? '').toBeLessThanOrEqual(361);
+    expect(b.hitSelf, b.name ?? '').toBe(true);
+  }
+  expect(unexpectedErrors(boot.pageErrors)).toEqual([]);
+  await context.close();
+});
