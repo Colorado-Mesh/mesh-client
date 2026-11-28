@@ -32,6 +32,16 @@ describe('ReachCheckDialog', () => {
     expect(onAnswer).toHaveBeenCalledTimes(2);
   });
 
+  it('does not answer on the Enter that commits typed input-method text', () => {
+    const { onAnswer } = renderDialog({ kind: 'setup' });
+    const input = screen.getByLabelText('Reach check server');
+    fireEvent.change(input, { target: { value: 'https://rangecheck.example.org' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(onAnswer).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+  });
+
   it('shows why a server address was refused', () => {
     renderDialog({ kind: 'setup', error: 'not_public' });
     expect(screen.getByRole('alert')).toHaveTextContent(

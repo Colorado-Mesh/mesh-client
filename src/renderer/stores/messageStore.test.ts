@@ -438,6 +438,30 @@ describe('messageStore rename / status guards for Reticulum Completes', () => {
     expect(bucket[hash]).toMatchObject({ id: hash, payload: 'going out', status: 'sending' });
   });
 
+  it('updateMessageStatus to failed ends the reach check of that message only', () => {
+    useReachCheckStore.setState({ entries: {} });
+    const failedId = 'out:1700000000000:fail';
+    const keptId = 'out:1700000000000:keep';
+    addMessage(ID_A, { ...sampleRecord(failedId), status: 'sending' });
+    addMessage(ID_A, { ...sampleRecord(keptId), status: 'sending' });
+    const entry = {
+      origin: 'https://rangecheck.example.org',
+      code: 'MHC-1A2B3C',
+      session: null,
+      state: 'polling' as const,
+      startedAt: 1,
+    };
+    useReachCheckStore.getState().start(ID_A, failedId, { ...entry, sessionId: 's-fail' });
+    useReachCheckStore.getState().start(ID_A, keptId, { ...entry, sessionId: 's-keep' });
+
+    // No chat row needs to be mounted: the send can fail after the user left the channel.
+    updateMessageStatus(ID_A, failedId, 'failed', 'radio refused');
+    updateMessageStatus(ID_A, keptId, 'acked');
+
+    expect(useReachCheckStore.getState().entryFor(ID_A, failedId)).toBeUndefined();
+    expect(useReachCheckStore.getState().entryFor(ID_A, keptId)?.sessionId).toBe('s-keep');
+  });
+
   it('updateMessageStatus refuses acked → sending', () => {
     const hash = 'dd'.repeat(32);
     addMessage(ID_A, { ...sampleRecord(hash), status: 'acked', payload: 'done' });

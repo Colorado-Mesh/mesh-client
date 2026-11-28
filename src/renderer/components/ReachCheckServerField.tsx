@@ -63,7 +63,8 @@ export default function ReachCheckServerField({ id, value, onCommit }: ReachChec
         }}
         onBlur={commit}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') {
+          // The Enter that commits input-method text belongs to the composition.
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
             e.preventDefault();
             commit();
           }

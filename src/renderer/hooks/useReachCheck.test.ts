@@ -10,6 +10,7 @@ import type {
 } from '@/shared/reachCheck';
 
 import type { MeshcoreChatChannelSource } from '../lib/meshcoreConfiguredChatChannels';
+import type * as MeshcoreUtilsModule from '../lib/meshcoreUtils';
 import { meshcoreDeriveChannelKeyHexFromName } from '../lib/meshcoreUtils';
 import { useReachCheckStore } from '../lib/reachCheck/reachCheckStore';
 import type { IdentityId } from '../lib/types';
@@ -18,6 +19,21 @@ import {
   useReachCheck,
   type UseReachCheckDeps,
 } from './useReachCheck';
+
+/** Lets a test hold the hashtag key derivation (the one wait inside channel planning). */
+const deriveGate = vi.hoisted(() => ({ hold: null as Promise<void> | null, calls: 0 }));
+
+vi.mock('../lib/meshcoreUtils', async (importOriginal) => {
+  const actual = await importOriginal<typeof MeshcoreUtilsModule>();
+  return {
+    ...actual,
+    meshcoreDeriveChannelKeyHexFromName: async (name: string) => {
+      deriveGate.calls += 1;
+      if (deriveGate.hold) await deriveGate.hold;
+      return actual.meshcoreDeriveChannelKeyHexFromName(name);
+    },
+  };
+});
 
 const ID = 'meshcore:aa' as IdentityId;
 const ORIGIN = 'https://rangecheck.example.org';
@@ -102,6 +118,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  deriveGate.hold = null;
 });
 
 describe('useReachCheck', () => {
@@ -925,5 +942,188 @@ describe('useReachCheck when the panel is left and shown again mid-flow', () => 
       expect(result.current.busy).toBe(false);
     });
     expect(result.current.dialog).toBeNull();
+  });
+});
+
+describe('useReachCheck checks right before it writes a slot or sends', () => {
+  async function runToConfirm(overrides: Partial<UseReachCheckDeps> = {}) {
+    const deps = makeDeps(overrides);
+    const view = renderHook((props: UseReachCheckDeps) => useReachCheck(props), {
+      initialProps: deps,
+    });
+    act(() => {
+      view.result.current.run();
+    });
+    await waitFor(() => {
+      expect(view.result.current.dialog).toEqual({
+        kind: 'confirm-add',
+        name: '#cm-reach',
+        index: 1,
+      });
+    });
+    return { deps, view };
+  }
+
+  it('writes the confirmed slot without waiting on another key derivation', async () => {
+    const { deps, view } = await runToConfirm();
+    deriveGate.hold = new Promise<void>(() => undefined);
+    act(() => {
+      view.result.current.answer({ kind: 'confirm' });
+    });
+    await waitFor(() => {
+      expect(deps.setChannel).toHaveBeenCalledWith(1, '#cm-reach', expect.any(Uint8Array));
+    });
+  });
+
+  it('writes nothing when the panel is left right after the add is confirmed', async () => {
+    const { deps, view } = await runToConfirm();
+    act(() => {
+      view.result.current.answer({ kind: 'confirm' });
+    });
+    view.rerender({ ...deps, active: false });
+    await waitFor(() => {
+      expect(view.result.current.busy).toBe(false);
+    });
+    expect(deps.setChannel).not.toHaveBeenCalled();
+    expect(view.result.current.dialog).toBeNull();
+  });
+
+  it('opens no prompt when the panel is left while the first plan is worked out', async () => {
+    let release: () => void = () => undefined;
+    deriveGate.hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const deps = makeDeps();
+    const callsBefore = deriveGate.calls;
+    const { result, rerender } = renderHook((props: UseReachCheckDeps) => useReachCheck(props), {
+      initialProps: deps,
+    });
+    act(() => {
+      result.current.run();
+    });
+    await waitFor(() => {
+      expect(deriveGate.calls).toBeGreaterThan(callsBefore);
+    });
+    rerender({ ...deps, active: false });
+    rerender({ ...deps, active: true });
+    await act(async () => {
+      release();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(result.current.busy).toBe(false);
+    });
+    expect(result.current.dialog).toBeNull();
+    expect(deps.setChannel).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['another radio connected', { identityId: 'meshcore:bb' }],
+    ['the slot appeared with another key', {}],
+  ])(
+    'neither selects nor creates a session when %s while the added channel was awaited',
+    async (_label, change) => {
+      const { deps, view } = await runToConfirm();
+      act(() => {
+        view.result.current.answer({ kind: 'confirm' });
+      });
+      await waitFor(() => {
+        expect(deps.setChannel).toHaveBeenCalled();
+      });
+      view.rerender({
+        ...deps,
+        ...change,
+        channels: [PUBLIC, { index: 1, name: '#cm-reach', secret: new Uint8Array(16).fill(7) }],
+        channelIndexes: [0, 1],
+      });
+      await waitFor(() => {
+        expect(view.result.current.dialog).toEqual({ kind: 'error', error: 'changed' });
+      });
+      expect(deps.selectChannel).not.toHaveBeenCalled();
+      expect(deps.api.createSession).not.toHaveBeenCalled();
+    },
+  );
+
+  it('shows no failed send when the panel is left before the send fails', async () => {
+    const failing = deferred<undefined>();
+    const deps = makeDeps({
+      channels: [PUBLIC, await hashtagSource(1, '#cm-reach')],
+      channelIndexes: [0, 1],
+      sendOnChannel: vi.fn(
+        async (_text: string, _index: number, stillWanted: () => Promise<boolean>) => {
+          if (!(await stillWanted())) return undefined;
+          return failing.promise;
+        },
+      ),
+    });
+    const { result, rerender } = renderHook((props: UseReachCheckDeps) => useReachCheck(props), {
+      initialProps: deps,
+    });
+    act(() => {
+      result.current.run();
+    });
+    await waitFor(() => {
+      expect(deps.sendOnChannel).toHaveBeenCalled();
+    });
+    rerender({ ...deps, active: false });
+    rerender({ ...deps, active: true });
+    await act(async () => {
+      failing.resolve(undefined);
+      await failing.promise;
+    });
+    await waitFor(() => {
+      expect(result.current.busy).toBe(false);
+    });
+    expect(result.current.dialog).toBeNull();
+  });
+
+  it('sends nothing when the session expired during the send wait', async () => {
+    const wait = deferred<undefined>();
+    const answers: boolean[] = [];
+    const deps = makeDeps({
+      channels: [PUBLIC, await hashtagSource(1, '#cm-reach')],
+      channelIndexes: [0, 1],
+      sendOnChannel: vi.fn(
+        async (_text: string, _index: number, stillWanted: () => Promise<boolean>) => {
+          await wait.promise;
+          const wanted = await stillWanted();
+          answers.push(wanted);
+          return wanted ? 'out:1700000000000:abc' : undefined;
+        },
+      ),
+    });
+    const { result } = renderHook(() => useReachCheck(deps));
+    act(() => {
+      result.current.run();
+    });
+    await waitFor(() => {
+      expect(deps.sendOnChannel).toHaveBeenCalled();
+    });
+    const later = Date.now() + 700_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      await act(async () => {
+        wait.resolve(undefined);
+        await wait.promise;
+      });
+      await waitFor(() => {
+        expect(result.current.dialog).toEqual({ kind: 'error', error: 'send-failed' });
+      });
+    } finally {
+      clock.mockRestore();
+    }
+    expect(answers).toEqual([false]);
+    expect(Object.keys(useReachCheckStore.getState().entries)).toEqual([]);
+  });
+
+  it('does not start while the panel is inactive', () => {
+    const deps = makeDeps({ active: false, getServerOrigin: () => '' });
+    const { result } = renderHook(() => useReachCheck(deps));
+    act(() => {
+      result.current.run();
+    });
+    expect(result.current.busy).toBe(false);
+    expect(result.current.dialog).toBeNull();
+    expect(deps.api.bootstrap).not.toHaveBeenCalled();
   });
 });

@@ -22,6 +22,17 @@ export type ReachCheckChannelPlan =
   | { kind: 'key-mismatch'; index: number; name: string }
   | { kind: 'slots-full' };
 
+/**
+ * The part of the plan that reads only the radio's channels, with no wait: the test channel's
+ * slot, a same-name channel with another key, the first free slot, or none. Checks made right
+ * before a slot write or a send use this, so nothing can change between the check and the action.
+ */
+export type ReachCheckSlotPlan =
+  | { kind: 'ready'; index: number }
+  | { kind: 'key-mismatch'; index: number; name: string }
+  | { kind: 'free'; index: number }
+  | { kind: 'slots-full' };
+
 export interface ReachCheckChannelTarget {
   channelName: string;
   channelHash: string;
@@ -36,10 +47,10 @@ function plainChannelName(name: string): string {
   return name.trim().replace(/^#/, '').toLowerCase();
 }
 
-export async function planReachCheckChannel(
+export function reachCheckSlotPlan(
   channels: readonly MeshcoreChatChannelSource[],
   server: ReachCheckChannelTarget,
-): Promise<ReachCheckChannelPlan> {
+): ReachCheckSlotPlan {
   const configured = meshcoreConfiguredChannelIndexSet(channels);
   const named = channels.filter(
     (ch): ch is MeshcoreChatChannelSource & { secret: Uint8Array } =>
@@ -61,7 +72,16 @@ export async function planReachCheckChannel(
   }
 
   const index = findFirstFreeMeshcoreChannelIndex(channels);
-  if (index == null) return { kind: 'slots-full' };
+  return index == null ? { kind: 'slots-full' } : { kind: 'free', index };
+}
+
+export async function planReachCheckChannel(
+  channels: readonly MeshcoreChatChannelSource[],
+  server: ReachCheckChannelTarget,
+): Promise<ReachCheckChannelPlan> {
+  const slot = reachCheckSlotPlan(channels, server);
+  if (slot.kind !== 'free') return slot;
+  const index = slot.index;
   const hashtagName = `#${server.channelName}`;
   const derived = hexToBytesExact(await meshcoreDeriveChannelKeyHexFromName(hashtagName), 16);
   if (derived && meshcoreChannelHashHex(derived) === server.channelHash) {

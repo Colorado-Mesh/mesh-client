@@ -5,6 +5,13 @@ import { isGlobalIpLiteral } from '../shared/ipLiteral';
 import { MS_PER_SECOND } from '../shared/timeConstants';
 
 const DEFAULT_DNS_TIMEOUT_MS = 3 * MS_PER_SECOND;
+/**
+ * `dns.lookup` runs `getaddrinfo` on libuv's shared thread pool (4 threads by default) and cannot
+ * be cancelled, so a lookup keeps its thread after the timeout above gives up on it. At most this
+ * many run at once; a request beyond that fails as a timeout without starting another.
+ */
+const MAX_PENDING_LOOKUPS = 2;
+let pendingLookups = 0;
 
 /** A DNS answer that was checked to be a global (public internet) address. */
 export interface PublicAddress {
@@ -24,10 +31,18 @@ export async function resolvePublicAddress(
   messages: PublicAddressMessages,
   timeoutMs: number = DEFAULT_DNS_TIMEOUT_MS,
 ): Promise<PublicAddress> {
+  if (pendingLookups >= MAX_PENDING_LOOKUPS) throw new Error(messages.timeout);
+  pendingLookups += 1;
+  const lookup = dns.lookup(hostname, { order: 'verbatim' });
+  const release = (): void => {
+    pendingLookups -= 1;
+  };
+  // Released when the OS lookup ends, not when the race below does.
+  void lookup.then(release, release);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const result = await Promise.race([
-      dns.lookup(hostname, { order: 'verbatim' }),
+      lookup,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           reject(new Error(messages.timeout));

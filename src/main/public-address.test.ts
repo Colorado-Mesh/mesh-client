@@ -36,11 +36,59 @@ describe('resolvePublicAddress', () => {
 
   it('rejects after timeoutMs with the timeout message', async () => {
     vi.useFakeTimers();
-    vi.mocked(dns.lookup).mockReturnValue(new Promise(() => undefined) as never);
+    let fail: (e: Error) => void = () => {};
+    vi.mocked(dns.lookup).mockReturnValue(
+      new Promise((_, reject) => {
+        fail = reject;
+      }) as never,
+    );
     const pending = resolvePublicAddress('slow.example.org', MESSAGES, 50);
     const assertion = expect(pending).rejects.toThrow('lookup timed out');
     await vi.advanceTimersByTimeAsync(60);
     await assertion;
+    // The OS lookup ends later with its own error; nothing else reports it.
+    fail(new Error('ENOTFOUND'));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
+  it('starts no more than two lookups while earlier ones are still running', async () => {
+    vi.useFakeTimers();
+    const settle: (() => void)[] = [];
+    vi.mocked(dns.lookup).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          settle.push(() => {
+            resolve({ address: '93.184.216.34', family: 4 });
+          });
+        }) as never,
+    );
+    const first = expect(resolvePublicAddress('slow.example.org', MESSAGES, 50)).rejects.toThrow(
+      'lookup timed out',
+    );
+    const second = expect(resolvePublicAddress('slow.example.org', MESSAGES, 50)).rejects.toThrow(
+      'lookup timed out',
+    );
+    await vi.advanceTimersByTimeAsync(60);
+    await first;
+    await second;
+
+    // Both OS lookups still hold resolver threads, so a third request starts none.
+    await expect(resolvePublicAddress('slow.example.org', MESSAGES, 50)).rejects.toThrow(
+      'lookup timed out',
+    );
+    expect(dns.lookup).toHaveBeenCalledTimes(2);
+
+    // Once one of them ends, a new request resolves again.
+    settle[0]();
+    await vi.advanceTimersByTimeAsync(0);
+    vi.mocked(dns.lookup).mockResolvedValueOnce({ address: '93.184.216.34', family: 4 });
+    await expect(resolvePublicAddress('example.org', MESSAGES, 50)).resolves.toEqual({
+      address: '93.184.216.34',
+      family: 4,
+    });
+    expect(dns.lookup).toHaveBeenCalledTimes(3);
+    settle[1]();
+    await vi.advanceTimersByTimeAsync(0);
   });
 });
 

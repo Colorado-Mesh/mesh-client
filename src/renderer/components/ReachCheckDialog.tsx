@@ -150,7 +150,8 @@ export function ReachCheckDialog({ state, onAnswer }: ReachCheckDialogProps) {
                   setDraft(e.target.value);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') submit(e);
+                  // The Enter that commits input-method text belongs to the composition.
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) submit(e);
                 }}
                 className={`${INPUT_CLASS} font-mono`}
               />

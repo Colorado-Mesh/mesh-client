@@ -21,6 +21,9 @@ export interface ReachCheckPollerDeps {
 /** Timers by session id. A poller looks its entry up by session id each tick, so a message id
  * rename keeps it going and a removed or cleared entry stops it. */
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** Bumped by {@link stopAllReachCheckPolling}: a poller whose request was in flight (and so had
+ * no timer to clear) checks it when the answer arrives and stops if it changed. */
+let pollGeneration = 0;
 
 function defaultDeps(): ReachCheckPollerDeps {
   return { api: window.electronAPI.reachCheck };
@@ -34,6 +37,7 @@ function stopReachCheckPolling(sessionId: string): void {
 
 /** Stops every poller (tests, teardown). */
 export function stopAllReachCheckPolling(): void {
+  pollGeneration += 1;
   for (const sessionId of [...timers.keys()]) stopReachCheckPolling(sessionId);
 }
 
@@ -56,6 +60,7 @@ export function startReachCheckPolling(
   deps: ReachCheckPollerDeps = defaultDeps(),
 ): void {
   if (timers.has(sessionId)) return;
+  const generation = pollGeneration;
   let failures = 0;
 
   const finish = (
@@ -77,6 +82,7 @@ export function startReachCheckPolling(
       return;
     }
     const result = await fetchSession(deps, entry.origin, sessionId);
+    if (generation !== pollGeneration) return;
     // The entry may have been cleared, removed or renamed while the request was in flight.
     const currentKey = useReachCheckStore.getState().keyForSession(sessionId);
     if (!currentKey) return;

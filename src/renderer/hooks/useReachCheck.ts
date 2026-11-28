@@ -6,7 +6,7 @@ import type { MeshcoreChatChannelSource } from '../lib/meshcoreConfiguredChatCha
 import {
   checkPastedReachCheckKey,
   planReachCheckChannel,
-  type ReachCheckChannelPlan,
+  reachCheckSlotPlan,
 } from '../lib/reachCheck/reachCheckChannel';
 import { startReachCheckPolling } from '../lib/reachCheck/reachCheckPoller';
 import {
@@ -69,10 +69,6 @@ export interface UseReachCheckDeps {
   getServerOrigin: () => string;
   saveServerOrigin: (origin: string) => void;
   startPolling?: (sessionId: string) => void;
-}
-
-function planIndex(plan: ReachCheckChannelPlan): number | null {
-  return plan.kind === 'slots-full' ? null : plan.index;
 }
 
 /**
@@ -216,11 +212,24 @@ export function useReachCheck(deps: UseReachCheckDeps): {
       }
       const server = boot.value;
       const plan = await planReachCheckChannel(depsRef.current.channels, server);
-      /** The same radio still plans the same kind of step at the same slot. */
-      const stillPlanned = async (kind: ReachCheckChannelPlan['kind'], slot: number) => {
-        if (!sameRadio()) return false;
-        const again = await planReachCheckChannel(depsRef.current.channels, server);
-        return again.kind === kind && planIndex(again) === slot;
+      // Planning may derive a hashtag key; the user may have left Chat meanwhile.
+      if (!shown()) {
+        finish(null);
+        return;
+      }
+      /**
+       * The same radio's channels as they are now, read with no wait, so a check made right
+       * before a slot write or a send cannot be outrun by a reconnect or resync.
+       */
+      const slotNow = () =>
+        sameRadio() ? reachCheckSlotPlan(depsRef.current.channels, server) : null;
+      const readyAt = (slot: number) => {
+        const now = slotNow();
+        return now?.kind === 'ready' && now.index === slot;
+      };
+      const freeAt = (slot: number) => {
+        const now = slotNow();
+        return now?.kind === 'free' && now.index === slot;
       };
 
       let index: number;
@@ -261,8 +270,13 @@ export function useReachCheck(deps: UseReachCheckDeps): {
 
       if (added) {
         setDialog(null);
-        // The slot was chosen before the dialog; a reconnect or resync may have filled it since.
-        if (!(await stillPlanned(plan.kind, index))) {
+        // Right before the write, with nothing awaited in between: the user may have left, and
+        // the slot was chosen before the dialog, so a reconnect or resync may have filled it.
+        if (!shown()) {
+          finish(null);
+          return;
+        }
+        if (!freeAt(index)) {
           finish({ kind: 'error', error: 'changed' });
           return;
         }
@@ -283,6 +297,12 @@ export function useReachCheck(deps: UseReachCheckDeps): {
           return;
         }
       }
+      // An index alone could be another radio's slot by now: the same radio must have the test
+      // channel there before it is selected, the browser step offered or a session created.
+      if (!readyAt(index)) {
+        finish({ kind: 'error', error: 'changed' });
+        return;
+      }
       depsRef.current.selectChannel(index);
 
       if (server.turnstileRequired) {
@@ -292,7 +312,7 @@ export function useReachCheck(deps: UseReachCheckDeps): {
 
       const created = await depsRef.current.api.createSession(origin);
       // The send goes out on whichever radio and slot are current, so both must still be the plan.
-      const readyToSend = created.ok && (await stillPlanned('ready', index));
+      const readyToSend = created.ok && readyAt(index);
       if (!shown()) {
         finish(null);
         return;
@@ -312,17 +332,22 @@ export function useReachCheck(deps: UseReachCheckDeps): {
       }
       // The send may wait for the flood scope (another scoped send, or this channel's saved scope),
       // so the same checks run again after that wait, right before the code goes out.
-      const refusal: { reason: 'hidden' | 'changed' | null } = { reason: null };
-      const stillWanted = async () => {
+      // The session must also still be open: the wait can outlast its deadline.
+      const refusal: { reason: 'hidden' | 'changed' | 'expired' | null } = { reason: null };
+      const stillWanted = () => {
         if (!shown()) {
           refusal.reason = 'hidden';
-          return false;
+          return Promise.resolve(false);
         }
-        if (!(await stillPlanned('ready', index))) {
+        if (!readyAt(index)) {
           refusal.reason = 'changed';
-          return false;
+          return Promise.resolve(false);
         }
-        return true;
+        if (Date.now() >= session.expiresAt) {
+          refusal.reason = 'expired';
+          return Promise.resolve(false);
+        }
+        return Promise.resolve(true);
       };
       let messageId: string | undefined;
       try {
@@ -332,8 +357,9 @@ export function useReachCheck(deps: UseReachCheckDeps): {
         messageId = undefined;
       }
       if (!messageId) {
+        // No dialog for a check the user left, whether the send was refused or failed after it.
         const error = refusal.reason === 'changed' ? 'changed' : 'send-failed';
-        finish(refusal.reason === 'hidden' ? null : { kind: 'error', error });
+        finish(refusal.reason === 'hidden' || !shown() ? null : { kind: 'error', error });
         return;
       }
       useReachCheckStore.getState().start(identityId, messageId, {
@@ -351,7 +377,8 @@ export function useReachCheck(deps: UseReachCheckDeps): {
   );
 
   const run = useCallback(() => {
-    if (busyRef.current) return;
+    // An inactive panel (hidden, or a protocol switch pending) starts nothing.
+    if (busyRef.current || !depsRef.current.active) return;
     busyRef.current = true;
     setBusy(true);
     const check = { cancelled: false };

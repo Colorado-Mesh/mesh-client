@@ -1746,6 +1746,30 @@ describe('AppPanel: reach check server address', () => {
     expect(storedServer()).toBe('https://healthcheck.example.net');
   });
 
+  it('does not save on the Enter that commits typed input-method text', () => {
+    renderPanel();
+    const input = screen.getByLabelText('Reach check server');
+    fireEvent.change(input, { target: { value: 'http://rangecheck.example.org' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(storedServer()).toBeUndefined();
+  });
+
+  it('shows a blank field for a saved value that is not text, and can save over it', () => {
+    localStorage.setItem(
+      APP_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ meshcoreReachCheckServerUrl: 42 }),
+    );
+    renderPanel();
+    const input = screen.getByLabelText('Reach check server');
+    expect(input).toHaveValue('');
+    fireEvent.blur(input);
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.change(input, { target: { value: 'https://healthcheck.example.net' } });
+    fireEvent.blur(input);
+    expect(storedServer()).toBe('https://healthcheck.example.net');
+  });
+
   it.each([
     ['http://rangecheck.example.org', 'Enter an https:// address.'],
     ['https://10.0.0.5', "Use the server's public internet address."],

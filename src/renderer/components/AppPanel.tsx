@@ -271,6 +271,8 @@ function loadSettings(): AppSettings {
     shareMyLocation: parsed.shareMyLocation === true,
     hiddenProtocols: sanitizeHiddenProtocols(parsed.hiddenProtocols),
     mecpStandingAlertEnabled: getOperationalAlertSettings().mecpStandingAlertEnabled,
+    // The field reads this as text, so a stored value of any other type shows as blank.
+    meshcoreReachCheckServerUrl: getMeshcoreReachCheckServerUrl(),
   };
 }
 

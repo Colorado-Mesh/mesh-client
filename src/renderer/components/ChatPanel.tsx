@@ -1834,11 +1834,15 @@ function ChatPanel({
     }
   }, [initialDmTarget, onDmTargetConsumed]);
 
+  /** True while a reach check dialog is open; set by a layout effect below the hook. */
+  const reachCheckDialogOpenRef = useRef(false);
+
   // Launcher (or another panel) asked for a specific channel.
   useEffect(() => {
     if (initialChannelTarget == null) return;
     setViewMode('channels');
-    selectChannel(initialChannelTarget);
+    // An open reach check dialog keeps the focus; the message box behind it must not take it.
+    selectChannel(initialChannelTarget, { focusComposer: !reachCheckDialogOpenRef.current });
     onChannelTargetConsumed?.();
   }, [initialChannelTarget, onChannelTargetConsumed, selectChannel]);
 
@@ -2426,6 +2430,9 @@ function ChatPanel({
         : Promise.reject(new Error('Channel management unavailable')),
     selectChannel: (index) => {
       setViewMode('channels');
+      // An old search would hide the code's row and its results line.
+      setShowSearch(false);
+      setSearchQuery('');
       selectChannel(index, { focusComposer: false });
     },
     sendOnChannel: (text, index, stillWanted) =>
@@ -2434,6 +2441,10 @@ function ChatPanel({
     getServerOrigin: getMeshcoreReachCheckServerUrl,
     saveServerOrigin: setMeshcoreReachCheckServerUrl,
   });
+  // Layout effects run before the passive channel-target effect above reads this.
+  useLayoutEffect(() => {
+    reachCheckDialogOpenRef.current = reachCheck.dialog != null;
+  }, [reachCheck.dialog]);
   const showReachCheckButton =
     reachCheckAvailable &&
     meshcoreChannelSources != null &&

@@ -12,6 +12,25 @@ import { useIdentityStore } from '../stores/identityStore';
 import ChatPanel from './ChatPanel';
 import { ToastProvider } from './Toast';
 
+// jsdom has no layout, so the message list renders every row (as in the other ChatPanel tests).
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: (opts: { count: number }) => ({
+    getVirtualItems: () =>
+      Array.from({ length: opts.count }, (_, index) => ({
+        index,
+        key: index,
+        start: index * 96,
+      })),
+    getTotalSize: () => opts.count * 96,
+    measureElement: () => {},
+    resizeItem: () => {},
+    isAtEnd: () => true,
+    scrollToEnd: () => {},
+    scrollToIndex: () => {},
+    scrollDirection: 'forward',
+  }),
+}));
+
 const IDENTITY = 'meshcore:aa';
 const SIGNATURE = 'meshcore:pk:' + 'a'.repeat(64);
 
@@ -163,12 +182,30 @@ describe('ChatPanel reach check', () => {
         sharePath: '/share/sess-1',
       },
     });
+    const sources = [
+      { index: 0, name: 'Public', secret: new Uint8Array(16).fill(1) },
+      { index: 2, name: '#cm-reach', secret: await cmReachSecret() },
+    ];
+    // The send's own row, in the store under the id the send returns. It is listed from the
+    // start so the panel only has to select its channel and keep it visible.
+    const codeRow = {
+      storeId: 'out:1700000000000:abc',
+      sender_id: 7,
+      sender_name: 'Me',
+      payload: 'MHC-1A2B3C',
+      channel: 2,
+      timestamp: Date.now(),
+      status: 'sending' as const,
+    };
     const { onSend } = renderPanel({
       reachCheckAvailable: true,
-      meshcoreChannelSources: [
-        { index: 0, name: 'Public', secret: new Uint8Array(16).fill(1) },
-        { index: 2, name: '#cm-reach', secret: await cmReachSecret() },
-      ],
+      meshcoreChannelSources: sources,
+      messages: [codeRow],
+    });
+    // An old search must not hide the code's row once the check opens its channel.
+    fireEvent.click(screen.getByLabelText('Search messages'));
+    fireEvent.change(screen.getByLabelText('Search messages...'), {
+      target: { value: 'road closure' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Reach check' }));
     await waitFor(() => {
@@ -181,6 +218,35 @@ describe('ChatPanel reach check', () => {
       useReachCheckStore.getState().entryFor(IDENTITY as never, 'out:1700000000000:abc'),
     ).toMatchObject({ sessionId: 'sess-1', state: 'polling' });
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByLabelText('Search messages...')).toBeNull();
+
+    // The results line renders inside the code's own row.
+    const row = (await screen.findByText('MHC-1A2B3C')).closest('[data-chat-message-key]');
+    expect(row).not.toBeNull();
+    await waitFor(() => {
+      expect(row).toHaveTextContent('Reach check: waiting for observers');
+    });
+  });
+
+  it('keeps focus in the reach check dialog when a notification picks a channel', async () => {
+    const { rerenderWith } = renderPanel({
+      reachCheckAvailable: true,
+      meshcoreChannelSources: [{ index: 0, name: 'Public', secret: new Uint8Array(16).fill(1) }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Reach check' }));
+    const field = await screen.findByLabelText('Reach check server');
+    expect(field).toHaveFocus();
+    rerenderWith({
+      reachCheckAvailable: true,
+      meshcoreChannelSources: [{ index: 0, name: 'Public', secret: new Uint8Array(16).fill(1) }],
+      initialChannelTarget: 2,
+      onChannelTargetConsumed: vi.fn(),
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('dialog', { name: 'Reach check' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Reach check server')).toHaveFocus();
   });
 
   it('sends nothing when Chat is left while the code waits on the flood scope', async () => {

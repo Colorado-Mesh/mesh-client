@@ -188,4 +188,27 @@ describe('startReachCheckPolling', () => {
     await tick();
     expect(api.getSession).toHaveBeenCalledTimes(1);
   });
+
+  it('stops a poller whose request is in flight when every poller is stopped', async () => {
+    let answer: (result: ReachCheckResult<ReachCheckSession>) => void = () => {};
+    const getSession = vi.fn<ReachCheckApi['getSession']>(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    startEntry(A, 'out:1');
+    startReachCheckPolling('s1', { api: { getSession } });
+    await tick();
+    expect(getSession).toHaveBeenCalledTimes(1);
+
+    stopAllReachCheckPolling();
+    answer({ ok: true, value: session() });
+    await tick();
+    await tick();
+
+    expect(getSession).toHaveBeenCalledTimes(1);
+    // The answer that arrived after the stop is not stored either.
+    expect(useReachCheckStore.getState().entryFor(A, 'out:1')?.session?.observedCount).toBe(0);
+  });
 });
