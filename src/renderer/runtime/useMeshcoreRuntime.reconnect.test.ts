@@ -702,6 +702,14 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     );
   });
 
+  it('routes Sync now through live-TCP helper so dead-bridge reopen can drain', () => {
+    const syncBody = extractUseCallbackBody(RUNTIME_SOURCE, 'syncWaitingMessages');
+    expect(syncBody).toContain('runMeshcoreUserTxWithLiveTcpRef');
+    expect(syncBody).toMatch(
+      /await runTx\(async \(\) => \{[\s\S]*?processWaitingMessagesRef\.current/,
+    );
+  });
+
   it('coalesces reconnect attempt schedules via scheduleOwner', () => {
     expect(RUNTIME_SOURCE).toContain('scheduleMeshcoreReconnectAttempt');
     expect(RUNTIME_SOURCE).toContain('meshcoreRfReconnectRef');

@@ -1263,10 +1263,14 @@ export default function ConnectionPanel({
     loadLastConnection(protocol),
   );
   /**
-   * Endpoint for the live RF session (Saved-devices Connected badge). Independent of MRU
-   * `lastConnection`, which delete/promote can rewrite while the radio stays up.
+   * Per-protocol endpoint for the live RF session (Saved-devices Connected badge).
+   * Independent of MRU `lastConnection`, which delete/promote can rewrite while the radio stays up.
+   * Keyed by protocol so switching tabs cannot reuse another protocol's live endpoint.
    */
-  const [liveSessionEndpoint, setLiveSessionEndpoint] = useState<LastConnection | null>(null);
+  const [liveSessionByProtocol, setLiveSessionByProtocol] = useState<
+    Partial<Record<MeshProtocol, LastConnection | null>>
+  >({});
+  const liveSessionEndpoint = liveSessionByProtocol[protocol] ?? null;
   /** In-flight BLE reconnect target — UI/RSSI only until configure promotes to MRU. */
   const [pendingBleReconnect, setPendingBleReconnect] = useState<LastConnection | null>(null);
   const [connectionHistory, setConnectionHistory] = useState<SavedConnection[]>(() =>
@@ -1602,7 +1606,7 @@ export default function ConnectionPanel({
         if (myNodeNameRef.current && conn.type !== 'ble') conn.deviceName = myNodeNameRef.current;
         saveLastConnection(protocol, conn);
         setLastConnection(conn);
-        setLiveSessionEndpoint(conn);
+        setLiveSessionByProtocol((prev) => ({ ...prev, [protocol]: conn }));
         // Auto-save into multi-device history (all transports); MRU stays in lastConnection.
         const replaceEntryId = pendingHistoryRowIdRef.current ?? undefined;
         pendingHistoryRowIdRef.current = null;
@@ -1624,7 +1628,7 @@ export default function ConnectionPanel({
         }
       }
     } else if (state.status === 'disconnected') {
-      setLiveSessionEndpoint(null);
+      setLiveSessionByProtocol((prev) => ({ ...prev, [protocol]: null }));
       const prevStatus = prevStoreStatusRef.current;
       const hadRfAttempt =
         prevStatus === 'connecting' ||
@@ -2756,13 +2760,16 @@ export default function ConnectionPanel({
     state.status === 'stale' ||
     state.status === 'reconnecting';
   // Sticky live-session endpoint: seed once when already configured (no configure transition).
-  // Do not re-read lastConnection after seed — delete promotes MRU while the radio stays up.
+  // Functional update preserves a same-commit configure write; do not re-read lastConnection
+  // after seed — delete promotes MRU while the radio stays up.
   useEffect(() => {
     if (!isConnected) return;
-    if (liveSessionEndpoint) return;
     if (!lastConnection) return;
-    setLiveSessionEndpoint(lastConnection);
-  }, [isConnected, liveSessionEndpoint, lastConnection]);
+    setLiveSessionByProtocol((prev) => {
+      if (prev[protocol]) return prev;
+      return { ...prev, [protocol]: lastConnection };
+    });
+  }, [isConnected, lastConnection, protocol]);
   const lastBleIdentity = resolveLastBleIdentity(lastConnection, protocol);
 
   // ─── Connecting Progress View ───────────────────────────────────

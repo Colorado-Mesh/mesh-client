@@ -10910,7 +10910,15 @@ export function useMeshcoreRuntime() {
   }, []);
 
   const syncWaitingMessages = useCallback(async (): Promise<void> => {
-    await processWaitingMessagesRef.current?.({ showSyncBanner: true });
+    // OpenHop / dead-bridge: reopen via live-TCP helper, then drain with the post-attach fn.
+    const runTx = runMeshcoreUserTxWithLiveTcpRef.current;
+    if (!runTx) {
+      await processWaitingMessagesRef.current?.({ showSyncBanner: true });
+      return;
+    }
+    await runTx(async () => {
+      await processWaitingMessagesRef.current?.({ showSyncBanner: true });
+    });
   }, []);
 
   const syncNextMessage = useCallback(async (): Promise<unknown> => {

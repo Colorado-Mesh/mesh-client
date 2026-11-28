@@ -372,7 +372,9 @@ async function drainWaitingMessagesSilent(
     );
     if (incrementalResult === 'transport-dead') {
       // Fail open to Sync now when TCP died before we knew a queue depth.
-      deps.setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+      if (deps.isDrainCurrent()) {
+        deps.setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+      }
       return 'transport-dead';
     }
     return incrementalResult === 'stopped' ? 'skipped' : 'ok';
@@ -423,7 +425,9 @@ async function drainWaitingMessagesSilent(
     if (isMeshcoreWaitingMessagesTransportDeadError(e)) {
       // Transport dead — reconnect owns link; do not fallback or disconnect here.
       logMeshcoreWaitingMessagesDrainError('silent bulk transport dead', e, false);
-      deps.setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+      if (deps.isDrainCurrent()) {
+        deps.setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+      }
       return 'transport-dead';
     }
     if (
@@ -455,7 +459,9 @@ async function drainWaitingMessagesSilent(
         syncNextTimeoutMs,
       );
       if (incrementalResult === 'transport-dead') {
-        deps.setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+        if (deps.isDrainCurrent()) {
+          deps.setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+        }
         return 'transport-dead';
       }
       return incrementalResult === 'stopped' ? 'skipped' : 'ok';
