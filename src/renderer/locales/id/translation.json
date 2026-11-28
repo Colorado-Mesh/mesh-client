@@ -9454,6 +9454,7 @@
     "errorSendFailed": "Kode tidak dapat dikirim. Periksa koneksi radio dan coba lagi.",
     "errorChannelTimeout": "Saluran telah ditambahkan, tetapi tidak muncul di Obrolan. Coba lagi.",
     "errorAddFailed": "{{name}} tidak dapat ditambahkan ke radio.",
-    "errorChanged": "Radio atau salurannya berubah selama pemeriksaan, jadi tidak ada yang dikirim. Coba lagi."
+    "errorChanged": "Radio atau salurannya berubah selama pemeriksaan, jadi tidak ada yang dikirim. Coba lagi.",
+    "serverSaveFailed": "Tidak dapat menyimpan alamat. Coba lagi."
   }
 }

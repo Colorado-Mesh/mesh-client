@@ -9454,6 +9454,7 @@
     "errorSendFailed": "Kod gönderilemedi. Radyo bağlantısını kontrol edin ve tekrar deneyin.",
     "errorChannelTimeout": "Kanal eklendi ancak Sohbet'te görünmedi. Tekrar deneyin.",
     "errorAddFailed": "{{name}} radyoya eklenemedi.",
-    "errorChanged": "Kontrol sırasında radyo veya kanalları değişti, bu nedenle hiçbir şey gönderilmedi. Tekrar deneyin."
+    "errorChanged": "Kontrol sırasında radyo veya kanalları değişti, bu nedenle hiçbir şey gönderilmedi. Tekrar deneyin.",
+    "serverSaveFailed": "Adres kaydedilemedi. Tekrar deneyin."
   }
 }

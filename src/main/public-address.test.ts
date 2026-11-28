@@ -92,6 +92,47 @@ describe('resolvePublicAddress', () => {
   });
 });
 
+describe('resolvePublicAddress across bundles', () => {
+  it('shares the two-lookup limit between separate copies of the module', async () => {
+    // The Beacon and reach check main bundles each inline their own copy of this module.
+    vi.useFakeTimers();
+    const settle: (() => void)[] = [];
+    vi.mocked(dns.lookup).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          settle.push(() => {
+            resolve({ address: '93.184.216.34', family: 4 });
+          });
+        }) as never,
+    );
+    vi.resetModules();
+    const beacon = await import('./public-address');
+    vi.resetModules();
+    const reach = await import('./public-address');
+    expect(reach.resolvePublicAddress).not.toBe(beacon.resolvePublicAddress);
+
+    const first = expect(
+      beacon.resolvePublicAddress('slow.example.org', MESSAGES, 50),
+    ).rejects.toThrow('lookup timed out');
+    const second = expect(
+      beacon.resolvePublicAddress('slow.example.org', MESSAGES, 50),
+    ).rejects.toThrow('lookup timed out');
+    await vi.advanceTimersByTimeAsync(60);
+    await first;
+    await second;
+
+    // The other copy sees the two lookups still running and starts none.
+    await expect(reach.resolvePublicAddress('slow.example.org', MESSAGES, 50)).rejects.toThrow(
+      'lookup timed out',
+    );
+    expect(dns.lookup).toHaveBeenCalledTimes(2);
+
+    settle[0]();
+    settle[1]();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+});
+
 describe('pinnedLookup', () => {
   it('answers both all and single lookups with the pinned address', () => {
     const lookup = pinnedLookup({ address: '2606:2800:220:1::1', family: 6 });

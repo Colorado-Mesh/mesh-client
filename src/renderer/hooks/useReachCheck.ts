@@ -344,7 +344,12 @@ export function useReachCheck(deps: UseReachCheckDeps): {
           refusal.reason = 'changed';
           return Promise.resolve(false);
         }
-        if (Date.now() >= session.expiresAt) {
+        // A session the server already reports finished takes no code, whatever its deadline.
+        if (
+          session.status === 'expired' ||
+          session.status === 'exhausted' ||
+          Date.now() >= session.expiresAt
+        ) {
           refusal.reason = 'expired';
           return Promise.resolve(false);
         }

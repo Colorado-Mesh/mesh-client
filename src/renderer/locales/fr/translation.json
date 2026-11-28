@@ -9454,6 +9454,7 @@
     "errorSendFailed": "Le code n’a pas pu être envoyé. Vérifiez la connexion radio et réessayez.",
     "errorChannelTimeout": "Le canal a été ajouté, mais n'est pas apparu dans le chat. Veuillez réessayer.",
     "errorAddFailed": "{{name}} n’a pas pu être ajouté à la radio.",
-    "errorChanged": "La radio ou ses canaux ont changé pendant la vérification, donc rien n'a été envoyé. Veuillez réessayer."
+    "errorChanged": "La radio ou ses canaux ont changé pendant la vérification, donc rien n'a été envoyé. Veuillez réessayer.",
+    "serverSaveFailed": "Impossible d'enregistrer l'adresse. Veuillez réessayer."
   }
 }

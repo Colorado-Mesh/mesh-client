@@ -26,6 +26,7 @@ import {
   getOperationalAlertSettings,
   MECP_REPEAT_ALERT_MAX_MINUTES,
   mergeAppSetting,
+  setMeshcoreReachCheckServerUrl,
 } from '../lib/appSettingsStorage';
 import { formatCoordPair } from '../lib/coordUtils';
 import { DEFAULT_APP_SETTINGS_SHARED } from '../lib/defaultAppSettings';
@@ -1171,7 +1172,12 @@ export default function AppPanel({
               id="app-reach-check-server"
               value={settings.meshcoreReachCheckServerUrl}
               onCommit={(origin) => {
-                updateSetting('meshcoreReachCheckServerUrl', origin);
+                // Shown as saved only once storage took it; the field reports a refusal.
+                const saved = setMeshcoreReachCheckServerUrl(origin);
+                if (saved) {
+                  setSettings((prev) => ({ ...prev, meshcoreReachCheckServerUrl: origin }));
+                }
+                return saved;
               }}
             />
           </div>

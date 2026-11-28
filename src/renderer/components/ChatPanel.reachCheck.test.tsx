@@ -228,6 +228,78 @@ describe('ChatPanel reach check', () => {
     });
   });
 
+  it('clears a sender filter on the test channel so the code row shows', async () => {
+    setMeshcoreReachCheckServerUrl('https://rangecheck.example.org');
+    vi.mocked(window.electronAPI.reachCheck.bootstrap).mockResolvedValue({
+      ok: true,
+      value: {
+        origin: 'https://rangecheck.example.org',
+        channelName: 'cm-reach',
+        channelHash: 'd6',
+        turnstileRequired: false,
+        version: '1.3.8',
+      },
+    });
+    vi.mocked(window.electronAPI.reachCheck.createSession).mockResolvedValue({
+      ok: true,
+      value: {
+        id: 'sess-1',
+        code: 'MHC-1A2B3C',
+        status: 'waiting',
+        expiresAt: Date.now() + 600_000,
+        observedCount: 0,
+        expectedCount: 10,
+        repeaterCount: 0,
+        distanceText: '',
+        sharePath: '/share/sess-1',
+      },
+    });
+    const otherRow = {
+      storeId: 'in:1700000000000:other',
+      sender_id: 9,
+      sender_name: 'Other node',
+      payload: 'hello from nine',
+      channel: 2,
+      timestamp: Date.now() - 60_000,
+      status: 'acked' as const,
+    };
+    const codeRow = {
+      storeId: 'out:1700000000000:abc',
+      sender_id: 7,
+      sender_name: 'Me',
+      payload: 'MHC-1A2B3C',
+      channel: 2,
+      timestamp: Date.now(),
+      status: 'sending' as const,
+    };
+    const { onSend } = renderPanel({
+      reachCheckAvailable: true,
+      meshcoreChannelSources: [
+        { index: 0, name: 'Public', secret: new Uint8Array(16).fill(1) },
+        { index: 2, name: '#cm-reach', secret: await cmReachSecret() },
+      ],
+      messages: [otherRow, codeRow],
+      // Already on the test channel, so the check selects the channel that is open.
+      initialChannelTarget: 2,
+      onChannelTargetConsumed: vi.fn(),
+    });
+    fireEvent.click(await screen.findByLabelText('Filter by sender'));
+    await waitFor(() => {
+      expect(screen.queryByText('MHC-1A2B3C')).toBeNull();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reach check' }));
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledWith('MHC-1A2B3C', 2, undefined, undefined);
+    });
+    const row = (await screen.findByText('MHC-1A2B3C')).closest('[data-chat-message-key]');
+    expect(row).not.toBeNull();
+    await waitFor(() => {
+      expect(row).toHaveTextContent('Reach check: waiting for observers');
+    });
+    expect(screen.getByLabelText('Filter by sender')).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('keeps focus in the reach check dialog when a notification picks a channel', async () => {
     const { rerenderWith } = renderPanel({
       reachCheckAvailable: true,

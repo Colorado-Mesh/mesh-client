@@ -11,11 +11,11 @@ export interface ReachCheckServerFieldProps {
   id: string;
   /** Saved origin, or `''`. */
   value: string;
-  /** Called with a checked origin, or `''` when the field is cleared. */
-  onCommit: (origin: string) => void;
+  /** Called with a checked origin, or `''` when the field is cleared. Returns whether it was saved. */
+  onCommit: (origin: string) => boolean;
 }
 
-type FieldError = ReachCheckServerInputError;
+type FieldError = ReachCheckServerInputError | 'save_failed';
 
 /** The reach check server address input with its help text and inline error. */
 export default function ReachCheckServerField({ id, value, onCommit }: ReachCheckServerFieldProps) {
@@ -36,9 +36,15 @@ export default function ReachCheckServerField({ id, value, onCommit }: ReachChec
       setError(result.error);
       return;
     }
-    setError(null);
     setDraft(result.origin);
-    if (result.origin !== value) onCommit(result.origin);
+    // A refused save keeps the typed address in the field, so the next blur or Enter retries it.
+    setError(result.origin === value || onCommit(result.origin) ? null : 'save_failed');
+  };
+
+  const errorMessage = (fieldError: FieldError): string => {
+    if (fieldError === 'not_public') return t('reachCheck.serverNotPublic');
+    if (fieldError === 'save_failed') return t('reachCheck.serverSaveFailed');
+    return t('reachCheck.serverInvalid');
   };
 
   const helpId = `${id}-help`;
@@ -56,7 +62,7 @@ export default function ReachCheckServerField({ id, value, onCommit }: ReachChec
         spellCheck={false}
         value={draft}
         placeholder={t('reachCheck.serverPlaceholder')}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={error && error !== 'save_failed' ? true : undefined}
         aria-describedby={error ? `${helpId} ${errorId}` : helpId}
         onChange={(e) => {
           setDraft(e.target.value);
@@ -76,7 +82,7 @@ export default function ReachCheckServerField({ id, value, onCommit }: ReachChec
       </p>
       {error ? (
         <p id={errorId} role="alert" className="text-xs text-red-400">
-          {error === 'not_public' ? t('reachCheck.serverNotPublic') : t('reachCheck.serverInvalid')}
+          {errorMessage(error)}
         </p>
       ) : null}
     </div>

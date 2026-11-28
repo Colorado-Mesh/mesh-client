@@ -1052,11 +1052,12 @@ describe('useReachCheck checks right before it writes a slot or sends', () => {
   });
 
   it.each([
-    ['another radio connected', { identityId: 'meshcore:bb' }],
-    ['the slot appeared with another key', {}],
+    // The other radio holds the right channel at the slot, so only its identity can refuse it.
+    ['another radio connected', { identityId: 'meshcore:bb' }, true],
+    ['the slot appeared with another key', {}, false],
   ])(
     'neither selects nor creates a session when %s while the added channel was awaited',
-    async (_label, change) => {
+    async (_label, change, matchingKey) => {
       const { deps, view } = await runToConfirm();
       act(() => {
         view.result.current.answer({ kind: 'confirm' });
@@ -1064,10 +1065,13 @@ describe('useReachCheck checks right before it writes a slot or sends', () => {
       await waitFor(() => {
         expect(deps.setChannel).toHaveBeenCalled();
       });
+      const slot = matchingKey
+        ? await hashtagSource(1, '#cm-reach')
+        : { index: 1, name: '#cm-reach', secret: new Uint8Array(16).fill(7) };
       view.rerender({
         ...deps,
         ...change,
-        channels: [PUBLIC, { index: 1, name: '#cm-reach', secret: new Uint8Array(16).fill(7) }],
+        channels: [PUBLIC, slot],
         channelIndexes: [0, 1],
       });
       await waitFor(() => {
@@ -1149,6 +1153,37 @@ describe('useReachCheck checks right before it writes a slot or sends', () => {
     expect(answers).toEqual([false]);
     expect(Object.keys(useReachCheckStore.getState().entries)).toEqual([]);
   });
+
+  it.each(['expired', 'exhausted'] as const)(
+    'sends nothing for a session the server reports %s, even before its deadline',
+    async (status) => {
+      const answers: boolean[] = [];
+      const deps = makeDeps({
+        channels: [PUBLIC, await hashtagSource(1, '#cm-reach')],
+        channelIndexes: [0, 1],
+        sendOnChannel: vi.fn(
+          async (_text: string, _index: number, stillWanted: () => Promise<boolean>) => {
+            const wanted = await stillWanted();
+            answers.push(wanted);
+            return wanted ? 'out:1700000000000:abc' : undefined;
+          },
+        ),
+      });
+      vi.mocked(deps.api.createSession).mockResolvedValue({
+        ok: true,
+        value: { ...session(), status, expiresAt: Date.now() + 600_000 },
+      });
+      const { result } = renderHook(() => useReachCheck(deps));
+      act(() => {
+        result.current.run();
+      });
+      await waitFor(() => {
+        expect(result.current.dialog).toEqual({ kind: 'error', error: 'send-failed' });
+      });
+      expect(answers).toEqual([false]);
+      expect(Object.keys(useReachCheckStore.getState().entries)).toEqual([]);
+    },
+  );
 
   it('does not start while the panel is inactive', () => {
     const deps = makeDeps({ active: false, getServerOrigin: () => '' });

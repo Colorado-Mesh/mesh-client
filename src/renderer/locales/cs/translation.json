@@ -9541,6 +9541,7 @@
     "errorSendFailed": "Kód se nepodařilo odeslat. Zkontrolujte rádiové připojení a zkuste to znovu.",
     "errorChannelTimeout": "Kanál byl přidán, ale neobjevil se v chatu. Zkuste to znovu.",
     "errorAddFailed": "{{name}} nelze přidat do rádia.",
-    "errorChanged": "Rádio nebo jeho kanály se během kontroly změnily, takže nic nebylo odesláno. Zkuste to znovu."
+    "errorChanged": "Rádio nebo jeho kanály se během kontroly změnily, takže nic nebylo odesláno. Zkuste to znovu.",
+    "serverSaveFailed": "Adresu se nepodařilo uložit. Zkuste to znovu."
   }
 }

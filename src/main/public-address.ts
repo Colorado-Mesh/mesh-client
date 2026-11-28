@@ -11,7 +11,24 @@ const DEFAULT_DNS_TIMEOUT_MS = 3 * MS_PER_SECOND;
  * many run at once; a request beyond that fails as a timeout without starting another.
  */
 const MAX_PENDING_LOOKUPS = 2;
-let pendingLookups = 0;
+
+interface LookupCount {
+  pending: number;
+}
+
+/**
+ * One count for the whole main process. The Beacon and reach check handlers are separate esbuild
+ * bundles that each inline this module, so a module-level counter would give each its own limit.
+ */
+function lookupCount(): LookupCount {
+  const key = Symbol.for('mesh-client.publicAddress.pendingLookups');
+  const shared = globalThis as unknown as Record<symbol, LookupCount | undefined>;
+  const existing = shared[key];
+  if (existing) return existing;
+  const created: LookupCount = { pending: 0 };
+  shared[key] = created;
+  return created;
+}
 
 /** A DNS answer that was checked to be a global (public internet) address. */
 export interface PublicAddress {
@@ -31,11 +48,12 @@ export async function resolvePublicAddress(
   messages: PublicAddressMessages,
   timeoutMs: number = DEFAULT_DNS_TIMEOUT_MS,
 ): Promise<PublicAddress> {
-  if (pendingLookups >= MAX_PENDING_LOOKUPS) throw new Error(messages.timeout);
-  pendingLookups += 1;
+  const count = lookupCount();
+  if (count.pending >= MAX_PENDING_LOOKUPS) throw new Error(messages.timeout);
+  count.pending += 1;
   const lookup = dns.lookup(hostname, { order: 'verbatim' });
   const release = (): void => {
-    pendingLookups -= 1;
+    count.pending -= 1;
   };
   // Released when the OS lookup ends, not when the race below does.
   void lookup.then(release, release);

@@ -6330,6 +6330,7 @@
     "serverHelp": "Any Mesh Health Check server. Ask your community for its address.",
     "serverInvalid": "Enter an https:// address.",
     "serverNotPublic": "Use the server's public internet address.",
+    "serverSaveFailed": "Could not save the address. Try again.",
     "lineWaiting": "Reach check: waiting for observers",
     "lineResults": "Reach check: {{summary}}",
     "lineFinished": "Reach check finished: {{summary}}",

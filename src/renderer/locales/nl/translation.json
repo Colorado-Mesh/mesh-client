@@ -9454,6 +9454,7 @@
     "errorSendFailed": "De code kon niet worden verzonden. Controleer de radioverbinding en probeer het opnieuw.",
     "errorChannelTimeout": "Het kanaal is toegevoegd, maar wordt niet weergegeven in Chat. Probeer het opnieuw.",
     "errorAddFailed": "{{name}} kon niet aan de radio worden toegevoegd.",
-    "errorChanged": "De radio of de zenders ervan zijn tijdens de controle gewijzigd, dus er is niets verzonden. Probeer het opnieuw."
+    "errorChanged": "De radio of de zenders ervan zijn tijdens de controle gewijzigd, dus er is niets verzonden. Probeer het opnieuw.",
+    "serverSaveFailed": "Kon het adres niet opslaan. Probeer het opnieuw."
   }
 }

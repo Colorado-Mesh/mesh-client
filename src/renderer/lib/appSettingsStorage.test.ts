@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   APP_SETTINGS_STORAGE_KEY,
@@ -17,6 +17,7 @@ import {
   setReticulumAutoResendOnAnnounceEnabled,
 } from './appSettingsStorage';
 import { canTransmitLocation } from './locationTransmit';
+import { mockConsoleWarn } from './vitestConsoleMock';
 
 const LEGACY_KEY = 'mesh-client:adminSettings';
 
@@ -183,7 +184,7 @@ describe('MeshCore reach check server address', () => {
   });
 
   it('stores and returns the saved origin', () => {
-    setMeshcoreReachCheckServerUrl('https://rangecheck.example.org');
+    expect(setMeshcoreReachCheckServerUrl('https://rangecheck.example.org')).toBe(true);
     expect(getMeshcoreReachCheckServerUrl()).toBe('https://rangecheck.example.org');
     expect(JSON.parse(getAppSettingsRaw() ?? '{}')).toMatchObject({
       meshcoreReachCheckServerUrl: 'https://rangecheck.example.org',
@@ -199,6 +200,27 @@ describe('MeshCore reach check server address', () => {
   it('reads a stored value that is not a string as blank', () => {
     mergeAppSetting('meshcoreReachCheckServerUrl', 42, 'test');
     expect(getMeshcoreReachCheckServerUrl()).toBe('');
+  });
+
+  it('reports a save that storage refused and keeps the earlier address', () => {
+    setMeshcoreReachCheckServerUrl('https://rangecheck.example.org');
+    const warn = mockConsoleWarn();
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === APP_SETTINGS_STORAGE_KEY) {
+        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+      }
+      originalSetItem(key, value);
+    });
+    try {
+      expect(setMeshcoreReachCheckServerUrl('https://healthcheck.example.net')).toBe(false);
+      expect(setItem).toHaveBeenCalledWith(APP_SETTINGS_STORAGE_KEY, expect.any(String));
+    } finally {
+      setItem.mockRestore();
+      warn.restore();
+    }
+    expect(getMeshcoreReachCheckServerUrl()).toBe('https://rangecheck.example.org');
+    expect(setMeshcoreReachCheckServerUrl('https://healthcheck.example.net')).toBe(true);
   });
 });
 

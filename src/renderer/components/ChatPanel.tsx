@@ -2430,9 +2430,11 @@ function ChatPanel({
         : Promise.reject(new Error('Channel management unavailable')),
     selectChannel: (index) => {
       setViewMode('channels');
-      // An old search would hide the code's row and its results line.
+      // An old search or sender filter would hide the code's row and its results line; selecting
+      // the channel that is already open does not reset them.
       setShowSearch(false);
       setSearchQuery('');
+      setFilterSender(null);
       selectChannel(index, { focusComposer: false });
     },
     sendOnChannel: (text, index, stillWanted) =>

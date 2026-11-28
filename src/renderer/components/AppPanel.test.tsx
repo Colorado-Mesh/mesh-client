@@ -16,6 +16,7 @@ import {
   SAVED_LOCATIONS_STORAGE_KEY,
   saveNewLocation,
 } from '../lib/savedLocations';
+import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import {
   resetLiveChannelKeyStoreForTests,
   setLiveChannelKeys,
@@ -1801,6 +1802,41 @@ describe('AppPanel: reach check server address', () => {
     expect(input).toHaveValue('https://healthcheck.example.net');
     fireEvent.blur(input);
     expect(storedServer()).toBe('https://healthcheck.example.net');
+  });
+
+  it('says the address was not saved when storage refuses it, and saves on a retry', () => {
+    localStorage.setItem(
+      APP_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ meshcoreReachCheckServerUrl: 'https://rangecheck.example.org' }),
+    );
+    renderPanel();
+    const input = screen.getByLabelText('Reach check server');
+    const warn = mockConsoleWarn();
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === APP_SETTINGS_STORAGE_KEY) {
+        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+      }
+      originalSetItem(key, value);
+    });
+    try {
+      fireEvent.change(input, { target: { value: 'https://healthcheck.example.net' } });
+      fireEvent.blur(input);
+      expect(setItem).toHaveBeenCalledWith(APP_SETTINGS_STORAGE_KEY, expect.any(String));
+    } finally {
+      setItem.mockRestore();
+      warn.restore();
+    }
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save the address. Try again.');
+    // The address itself is valid; only the save failed.
+    expect(input).not.toHaveAttribute('aria-invalid');
+    expect(input).toHaveAttribute('aria-describedby', expect.stringContaining('-error'));
+    expect(input).toHaveValue('https://healthcheck.example.net');
+    expect(storedServer()).toBe('https://rangecheck.example.org');
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(storedServer()).toBe('https://healthcheck.example.net');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('clears the saved address when the field is emptied', () => {

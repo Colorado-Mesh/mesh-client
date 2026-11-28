@@ -70,8 +70,13 @@ export function getMeshcoreReachCheckServerUrl(): string {
 }
 
 /** Saves an origin already checked with `normalizeReachCheckOrigin`, or `''` to clear it. */
-export function setMeshcoreReachCheckServerUrl(origin: string): void {
+/**
+ * Saves the origin and reads it back. False when storage refused the write (full or disabled);
+ * the earlier address stays saved.
+ */
+export function setMeshcoreReachCheckServerUrl(origin: string): boolean {
   mergeAppSetting('meshcoreReachCheckServerUrl', origin, 'setMeshcoreReachCheckServerUrl');
+  return getMeshcoreReachCheckServerUrl() === origin;
 }
 
 export type StoreForwardHistoryProfile = 'conservative' | 'aggressive';

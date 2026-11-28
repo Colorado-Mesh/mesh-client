@@ -9602,6 +9602,7 @@
     "errorSendFailed": "Nie udało się wysłać kodu. Sprawdź połączenie radiowe i spróbuj ponownie.",
     "errorChannelTimeout": "Kanał został dodany, ale nie pojawił się na czacie. Spróbuj ponownie.",
     "errorAddFailed": "Nie udało się dodać stacji {{name}} do radia.",
-    "errorChanged": "Radio lub jego kanały zostały zmienione podczas sprawdzania, więc nic nie zostało wysłane. Spróbuj ponownie."
+    "errorChanged": "Radio lub jego kanały zostały zmienione podczas sprawdzania, więc nic nie zostało wysłane. Spróbuj ponownie.",
+    "serverSaveFailed": "Nie udało się zapisać adresu. Spróbuj ponownie."
   }
 }
