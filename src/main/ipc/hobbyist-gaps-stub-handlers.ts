@@ -21,12 +21,6 @@ export function registerHobbyistGapsStubHandlers(ipcMain: IpcMain): void {
   ipcMain.handle('meshProfile:setActive', (event) =>
     notImplemented(event, 'meshProfile:setActive'),
   );
-  ipcMain.handle('deviceBackup:exportDialog', (event) =>
-    notImplemented(event, 'deviceBackup:exportDialog'),
-  );
-  ipcMain.handle('deviceBackup:importDialog', (event) =>
-    notImplemented(event, 'deviceBackup:importDialog'),
-  );
   ipcMain.handle('wardrive:start', (event) => notImplemented(event, 'wardrive:start'));
   ipcMain.handle('wardrive:stop', (event) => notImplemented(event, 'wardrive:stop'));
   ipcMain.handle('wardrive:list', (event) => notImplemented(event, 'wardrive:list'));
