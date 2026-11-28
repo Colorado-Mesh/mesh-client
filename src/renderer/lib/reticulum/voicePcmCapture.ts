@@ -99,12 +99,10 @@ export async function attachVoicePcmCapture(
     }
   }
 
+  // ScriptProcessorNode is DOM-deprecated; kept as AudioWorklet fallback only.
   const bufferSize = options?.scriptProcessorBufferSize ?? 4096;
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- fallback when AudioWorklet missing
   const processor = ctx.createScriptProcessor(bufferSize, 1, 1);
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- paired with createScriptProcessor
   processor.onaudioprocess = (ev) => {
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- paired with createScriptProcessor
     onPcm(ev.inputBuffer.getChannelData(0));
   };
   source.connect(processor);
@@ -114,7 +112,6 @@ export async function attachVoicePcmCapture(
     kind: 'scriptprocessor',
     disconnect: () => {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-deprecated -- paired with createScriptProcessor
         processor.onaudioprocess = null;
         processor.disconnect();
       } catch (e: unknown) {

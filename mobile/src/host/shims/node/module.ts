@@ -1,12 +1,15 @@
 /**
- * `module` shim. The mobile host bundle has no runtime `require`; the two main-process loaders
- * that `require()` a sibling source under `process.env.VITEST` (defined in the mobile bundle so
- * siblings are inlined) resolve to these statically bundled modules instead.
+ * `module` shim. The mobile host bundle has no runtime `require`; the main-process loaders that
+ * `require()` a sibling source under `process.env.VITEST` (defined in the mobile bundle so
+ * siblings are inlined) resolve to these statically bundled modules instead. module.test.ts scans
+ * src/main for such requires and fails on one missing here.
  */
+import * as meshcoreMqttPool from '@/main/meshcore-mqtt-pool';
 import * as notificationSoundPlayWav from '@/main/notificationSoundPlayWav';
 import * as trayUnreadDot from '@/main/trayUnreadDot';
 
 const BUNDLED: Record<string, unknown> = {
+  './meshcore-mqtt-pool': meshcoreMqttPool,
   './notificationSoundPlayWav': notificationSoundPlayWav,
   './trayUnreadDot': trayUnreadDot,
 };
