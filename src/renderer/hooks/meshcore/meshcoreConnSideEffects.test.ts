@@ -119,7 +119,7 @@ function makeHarness(overrides?: {
           showSyncBanner?: boolean;
           force?: boolean;
           incrementalOnly?: boolean;
-        }) => Promise<void>)
+        }) => Promise<'ok' | 'transport-dead' | 'skipped'>)
       | null
     >(null),
     pubKeyMapRef: ref(new Map<number, Uint8Array>()),
@@ -531,14 +531,48 @@ describe('attachMeshcoreConnSideEffects', () => {
 
     const drainPromise = h.ctx.processWaitingMessagesRef.current?.({ showSyncBanner: false });
     await vi.runAllTimersAsync();
-    await drainPromise;
+    const result = await drainPromise;
 
+    expect(result).toBe('transport-dead');
     expect(h.ctx.setWaitingMessagesCount).toHaveBeenCalledWith(expect.any(Function));
     const updater = vi.mocked(h.ctx.setWaitingMessagesCount).mock.calls.at(-1)?.[0] as (
       n: number,
     ) => number;
     expect(updater(0)).toBe(1);
     expect(updater(7)).toBe(7);
+  });
+
+  it('does not flush buffered waiting messages after detach invalidates the drain', async () => {
+    vi.useFakeTimers();
+    const h = makeHarness();
+    h.ctx.meshcoreIdentityIdRef.current = 'meshcore:alice';
+    h.syncNextMessage
+      .mockResolvedValueOnce({
+        channelMessage: {
+          channelIdx: 0,
+          text: 'AlicePeer: buffered',
+          senderTimestamp: 1_700_000_100,
+        },
+      })
+      // eslint-disable-next-line @typescript-eslint/no-misused-promises -- vitest mock returns a Promise
+      .mockImplementation(() => {
+        // Second syncNextMessage: detach mid-drain so flush must be skipped.
+        detach?.();
+        detach = null;
+        h.ctx.meshcoreIdentityIdRef.current = 'meshcore:bob';
+        return Promise.reject(new Error('meshcore:tcp-write: no active socket'));
+      });
+    h.ctx.meshcoreConnectTypeRef.current = 'tcp';
+    detach = attachMeshcoreConnSideEffects(h.conn, h.ctx);
+
+    const drainPromise = h.ctx.processWaitingMessagesRef.current?.({
+      showSyncBanner: false,
+      incrementalOnly: true,
+    });
+    await vi.runAllTimersAsync();
+    await drainPromise;
+
+    expect(h.ctx.addMessagesBatch).not.toHaveBeenCalled();
   });
 
   it('skips silent bulk after consecutive timeouts and drains incrementally', async () => {

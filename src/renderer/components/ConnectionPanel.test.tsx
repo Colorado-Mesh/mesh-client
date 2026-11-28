@@ -251,6 +251,58 @@ describe('ConnectionPanel accessibility', () => {
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('does not mark another saved row Connected after deleting the live endpoint', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      'mesh-client:lastConnection:meshcore',
+      JSON.stringify({ type: 'http', httpAddress: '192.168.12.12:8000' }),
+    );
+    localStorage.setItem(
+      'mesh-client:connectionHistory:meshcore',
+      JSON.stringify([
+        {
+          id: 'active-tcp',
+          lastUsedAt: 3000,
+          type: 'http',
+          httpAddress: '192.168.12.12:8000',
+          deviceName: 'N4CNR-Rich',
+        },
+        {
+          id: 'other-tcp',
+          lastUsedAt: 2000,
+          type: 'http',
+          httpAddress: '10.0.0.2:5000',
+        },
+      ]),
+    );
+    render(
+      <ConnectionPanel
+        state={{
+          status: 'configured',
+          myNodeNum: 1,
+          connectionType: 'http',
+          firmwareVersion: '1.18.0',
+        }}
+        onConnect={vi.fn().mockResolvedValue(undefined)}
+        onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+        onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        mqttStatus="disconnected"
+        protocol="meshcore"
+        myNodeName="N4CNR-Rich"
+      />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Delete saved device N4CNR-Rich (192.168.12.12:8000)' }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByLabelText(/is the active connection/i)).not.toBeInTheDocument();
+    });
+    // Remaining row stays Reconnect (not Connected). Label may include myNodeName backfill.
+    expect(
+      screen.getByRole('button', { name: /Reconnect to .*10\.0\.0\.2:5000/i }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe('ConnectionPanel MQTT connect error', () => {

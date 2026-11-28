@@ -695,6 +695,11 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     expect(RUNTIME_SOURCE).toContain('initConn: dead-bridge MsgWaiting reopen failed');
     expect(RUNTIME_SOURCE).toContain('isMeshcoreWaitingMessagesTransportDeadError');
     expect(RUNTIME_SOURCE).toContain('proactiveWaitingDrainTransportDead');
+    expect(RUNTIME_SOURCE).toContain("proactiveDrainResult === 'transport-dead'");
+    // Drain fn must be resolved inside runTx after reopen (not captured beforehand).
+    expect(RUNTIME_SOURCE).toMatch(
+      /await runTx\(async \(\) => \{[\s\S]*?const drain = processWaitingMessagesRef\.current;/,
+    );
   });
 
   it('coalesces reconnect attempt schedules via scheduleOwner', () => {
@@ -738,11 +743,9 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     const initConnBody = extractUseCallbackBody(RUNTIME_SOURCE, 'initConn');
     expect(initConnBody).toContain('runPostConnectSelfTelemetryIfReady');
     expect(initConnBody).toMatch(
-      /await processWaitingMessagesRef\.current\?\.\(\{ showSyncBanner: false \}\)[\s\S]*?void runPostConnectSelfTelemetryIfReady\(\)/,
+      /await processWaitingMessagesRef\.current\?\.\(\{[\s\S]*?showSyncBanner: false[\s\S]*?\}\)[\s\S]*?void runPostConnectSelfTelemetryIfReady\(\)/,
     );
-    const drainIdx = initConnBody.indexOf(
-      'await processWaitingMessagesRef.current?.({ showSyncBanner: false })',
-    );
+    const drainIdx = initConnBody.indexOf('processWaitingMessagesRef.current?.({');
     const sideEffectsIdx = initConnBody.indexOf('conn.syncDeviceTime()');
     expect(drainIdx).toBeGreaterThan(-1);
     expect(sideEffectsIdx).toBeGreaterThan(-1);

@@ -1262,6 +1262,11 @@ export default function ConnectionPanel({
   const [lastConnection, setLastConnection] = useState<LastConnection | null>(() =>
     loadLastConnection(protocol),
   );
+  /**
+   * Endpoint for the live RF session (Saved-devices Connected badge). Independent of MRU
+   * `lastConnection`, which delete/promote can rewrite while the radio stays up.
+   */
+  const [liveSessionEndpoint, setLiveSessionEndpoint] = useState<LastConnection | null>(null);
   /** In-flight BLE reconnect target — UI/RSSI only until configure promotes to MRU. */
   const [pendingBleReconnect, setPendingBleReconnect] = useState<LastConnection | null>(null);
   const [connectionHistory, setConnectionHistory] = useState<SavedConnection[]>(() =>
@@ -1597,6 +1602,7 @@ export default function ConnectionPanel({
         if (myNodeNameRef.current && conn.type !== 'ble') conn.deviceName = myNodeNameRef.current;
         saveLastConnection(protocol, conn);
         setLastConnection(conn);
+        setLiveSessionEndpoint(conn);
         // Auto-save into multi-device history (all transports); MRU stays in lastConnection.
         const replaceEntryId = pendingHistoryRowIdRef.current ?? undefined;
         pendingHistoryRowIdRef.current = null;
@@ -1618,6 +1624,7 @@ export default function ConnectionPanel({
         }
       }
     } else if (state.status === 'disconnected') {
+      setLiveSessionEndpoint(null);
       const prevStatus = prevStoreStatusRef.current;
       const hadRfAttempt =
         prevStatus === 'connecting' ||
@@ -2748,6 +2755,14 @@ export default function ConnectionPanel({
     state.status === 'configured' ||
     state.status === 'stale' ||
     state.status === 'reconnecting';
+  // Sticky live-session endpoint: seed once when already configured (no configure transition).
+  // Do not re-read lastConnection after seed — delete promotes MRU while the radio stays up.
+  useEffect(() => {
+    if (!isConnected) return;
+    if (liveSessionEndpoint) return;
+    if (!lastConnection) return;
+    setLiveSessionEndpoint(lastConnection);
+  }, [isConnected, liveSessionEndpoint, lastConnection]);
   const lastBleIdentity = resolveLastBleIdentity(lastConnection, protocol);
 
   // ─── Connecting Progress View ───────────────────────────────────
@@ -4600,7 +4615,7 @@ export default function ConnectionPanel({
           const actionName = savedDeviceActionName(primary, detailIdentity);
           const canReconnectBle = entry.type !== 'ble' || resolveSavedBleConnectId(entry) != null;
           const isActiveEndpoint =
-            isConnected && isActiveSavedConnection(entry, lastConnection, protocol);
+            isConnected && isActiveSavedConnection(entry, liveSessionEndpoint, protocol);
           return (
             <li
               key={entry.id}

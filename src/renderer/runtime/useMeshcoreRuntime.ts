@@ -45,6 +45,7 @@ import { attachMeshcoreConnSideEffects } from '../hooks/meshcore/meshcoreConnSid
 import type {
   MeshcoreConnSideEffectsCtx,
   ProcessWaitingMessagesOptions,
+  ProcessWaitingMessagesResult,
 } from '../hooks/meshcore/meshcoreConnSideEffectsCtx';
 import {
   buildMeshcoreNodeMapFromDb,
@@ -1736,7 +1737,7 @@ export function useMeshcoreRuntime() {
   const meshcoreWaitingMessagesPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   /** Stable ref to the current connection's processWaitingMessages fn (set by setupEventListeners). */
   const processWaitingMessagesRef = useRef<
-    ((options?: ProcessWaitingMessagesOptions) => Promise<void>) | null
+    ((options?: ProcessWaitingMessagesOptions) => Promise<ProcessWaitingMessagesResult>) | null
   >(null);
   /**
    * OpenHop / dead-bridge TX helper — assigned after `runMeshcoreUserTxWithLiveTcp` is defined.
@@ -3918,7 +3919,14 @@ export function useMeshcoreRuntime() {
 
         let proactiveWaitingDrainTransportDead = false;
         try {
-          await processWaitingMessagesRef.current?.({ showSyncBanner: false });
+          const proactiveDrainResult = await processWaitingMessagesRef.current?.({
+            showSyncBanner: false,
+          });
+          // Silent incremental path returns transport-dead without throwing — do not rely on
+          // waitingMessagesCountRef (state commit) to decide the drain-only reopen.
+          if (proactiveDrainResult === 'transport-dead') {
+            proactiveWaitingDrainTransportDead = true;
+          }
         } catch (e: unknown) {
           console.debug('[renderer/runtime/useMeshcoreRuntime] catch:', e);
 
@@ -4203,8 +4211,7 @@ export function useMeshcoreRuntime() {
                   return;
                 }
                 const runTx = runMeshcoreUserTxWithLiveTcpRef.current;
-                const drain = processWaitingMessagesRef.current;
-                if (!runTx || !drain) {
+                if (!runTx) {
                   setWaitingMessagesCount((n) => (n > 0 ? n : 1));
                   return;
                 }
@@ -4212,7 +4219,14 @@ export function useMeshcoreRuntime() {
                   console.debug(
                     '[useMeshcoreRuntime] TCP dead-bridge — OpenHop drain-only reopen for MsgWaiting',
                   );
+                  // Resolve the drain after reopen so we use the new attach's processWaitingMessages
+                  // (bound to the live conn), not the retired pre-FIN closure.
                   await runTx(async () => {
+                    const drain = processWaitingMessagesRef.current;
+                    if (!drain) {
+                      setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+                      return;
+                    }
                     await drain({ showSyncBanner: false, incrementalOnly: true });
                   });
                 } catch (e: unknown) {
