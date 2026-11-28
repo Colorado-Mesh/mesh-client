@@ -164,7 +164,17 @@ class TcpEngineTest {
             sink.await(what = "server data") { sink.text("tcpData", id) == "from-client" }
         }
         tcp.serverClose("L")
-        assertThrows(Exception::class.java) { Socket("127.0.0.1", port).close() }
+        // A closed server must accept nothing more. Expecting the connect itself to be refused was
+        // flaky: the port is an ephemeral one, and on a CI runner the connect once succeeded after
+        // the close. So the check is on the engine: no tcpAccept may follow a connect attempt.
+        val accepted = sink.of("tcpAccept").size
+        try {
+            Socket("127.0.0.1", port).close()
+        } catch (_: java.io.IOException) {
+            // refused: the listener is gone
+        }
+        Thread.sleep(300)
+        assertEquals(accepted, sink.of("tcpAccept").size)
     }
 
     @Test
