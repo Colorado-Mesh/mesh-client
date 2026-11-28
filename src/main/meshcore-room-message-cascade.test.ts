@@ -41,12 +41,12 @@ describe('meshcore room message cascade SQL', () => {
     runSchemaUpgrade(db);
 
     db.prepareOnce(
-      `INSERT INTO meshcore_contacts (node_id, public_key, contact_type, last_advert, favorited, on_radio)
-       VALUES (?, ?, ?, ?, 0, 0)`,
+      `INSERT INTO meshcore_contacts (identity_id, node_id, public_key, contact_type, last_advert, favorited, on_radio)
+       VALUES ('offline-meshcore', ?, ?, ?, ?, 0, 0)`,
     ).run(0x1001, ROOM_PUBKEY, MESHCORE_CONTACT_TYPE_ROOM, 1_700_000_000);
     db.prepareOnce(
-      `INSERT INTO meshcore_contacts (node_id, public_key, contact_type, last_advert, favorited, on_radio)
-       VALUES (?, ?, ?, ?, 0, 0)`,
+      `INSERT INTO meshcore_contacts (identity_id, node_id, public_key, contact_type, last_advert, favorited, on_radio)
+       VALUES ('offline-meshcore', ?, ?, ?, ?, 0, 0)`,
     ).run(0x2002, OTHER_PUBKEY, 1, 1_700_000_000);
 
     const insertMsg = db.prepareOnce(
@@ -96,15 +96,15 @@ describe('meshcore room message cascade SQL', () => {
     runSchemaUpgrade(db);
 
     db.prepareOnce(
-      `INSERT INTO meshcore_contacts (node_id, public_key, contact_type, last_advert, favorited, on_radio)
-       VALUES (?, ?, ?, ?, 0, 0)`,
+      `INSERT INTO meshcore_contacts (identity_id, node_id, public_key, contact_type, last_advert, favorited, on_radio)
+       VALUES ('offline-meshcore', ?, ?, ?, ?, 0, 0)`,
     ).run(0x1001, ROOM_PUBKEY, MESHCORE_CONTACT_TYPE_ROOM, 1_700_000_000);
     db.prepareOnce(
       `INSERT INTO meshcore_messages (sender_id, sender_name, payload, channel_idx, timestamp, status, room_server_id)
        VALUES (?, ?, ?, ?, ?, 'acked', ?)`,
     ).run(0x3003, 'Alice', 'hi room', MESHCORE_ROOM_MESSAGE_CHANNEL, 1_700_000_100_000, 0x1001);
 
-    expect(deleteMeshcoreContactOn(db, 0x1001).changes).toBe(1);
+    expect(deleteMeshcoreContactOn(db, 'offline-meshcore', 0x1001).changes).toBe(1);
     expect(
       (db.prepareOnce('SELECT COUNT(*) as c FROM meshcore_contacts').get() as { c: number }).c,
     ).toBe(0);
@@ -159,12 +159,12 @@ describe('meshcore room message cascade SQL', () => {
     const CHAT_PEER = 0x2002;
     const SELF = 0x3003;
     db.prepareOnce(
-      `INSERT INTO meshcore_contacts (node_id, public_key, contact_type, last_advert, favorited, on_radio)
-       VALUES (?, ?, ?, ?, 0, 0)`,
+      `INSERT INTO meshcore_contacts (identity_id, node_id, public_key, contact_type, last_advert, favorited, on_radio)
+       VALUES ('offline-meshcore', ?, ?, ?, ?, 0, 0)`,
     ).run(ROOM, ROOM_PUBKEY, MESHCORE_CONTACT_TYPE_ROOM, 1_700_000_000);
     db.prepareOnce(
-      `INSERT INTO meshcore_contacts (node_id, public_key, contact_type, last_advert, favorited, on_radio)
-       VALUES (?, ?, ?, ?, 0, 0)`,
+      `INSERT INTO meshcore_contacts (identity_id, node_id, public_key, contact_type, last_advert, favorited, on_radio)
+       VALUES ('offline-meshcore', ?, ?, ?, ?, 0, 0)`,
     ).run(CHAT_PEER, OTHER_PUBKEY, 1, 1_700_000_000);
     const insertMessage = db.prepareOnce(
       `INSERT INTO meshcore_messages (sender_id, sender_name, payload, channel_idx, timestamp, status, room_server_id, to_node)
@@ -216,15 +216,15 @@ describe('meshcore room message cascade SQL', () => {
     const CHAT_PEER = 0x2002;
     const SELF = 0x3003;
     db.prepareOnce(
-      `INSERT INTO meshcore_contacts (node_id, public_key, contact_type, last_advert, favorited, on_radio)
-       VALUES (?, ?, ?, ?, 0, 0)`,
+      `INSERT INTO meshcore_contacts (identity_id, node_id, public_key, contact_type, last_advert, favorited, on_radio)
+       VALUES ('offline-meshcore', ?, ?, ?, ?, 0, 0)`,
     ).run(CHAT_PEER, OTHER_PUBKEY, 1, 1_700_000_000);
     db.prepareOnce(
       `INSERT INTO meshcore_messages (sender_id, sender_name, payload, channel_idx, timestamp, status, room_server_id, to_node)
        VALUES (?, ?, ?, ?, ?, 'acked', ?, ?)`,
     ).run(CHAT_PEER, 'Bob', 'hello', MESHCORE_DM_MESSAGE_CHANNEL, 1_700_000_200_000, null, SELF);
 
-    expect(deleteMeshcoreContactOn(db, CHAT_PEER).changes).toBe(1);
+    expect(deleteMeshcoreContactOn(db, 'offline-meshcore', CHAT_PEER).changes).toBe(1);
     expect(
       (db.prepareOnce('SELECT COUNT(*) as c FROM meshcore_messages').get() as { c: number }).c,
     ).toBe(1);
@@ -253,8 +253,8 @@ describe('meshcore room message cascade SQL', () => {
       db.pragma('journal_mode = WAL');
       runSchemaUpgrade(db);
       const insertContact = db.prepareOnce(
-        `INSERT INTO meshcore_contacts (node_id, public_key, contact_type, last_advert, favorited, on_radio)
-         VALUES (?, ?, ?, ?, 0, 0)`,
+        `INSERT INTO meshcore_contacts (identity_id, node_id, public_key, contact_type, last_advert, favorited, on_radio)
+       VALUES ('offline-meshcore', ?, ?, ?, ?, 0, 0)`,
       );
       insertContact.run(ROOM_WITH_POSTS, ROOM_PUBKEY, MESHCORE_CONTACT_TYPE_ROOM, lastAdvert);
       insertContact.run(

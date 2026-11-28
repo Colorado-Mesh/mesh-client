@@ -99,7 +99,10 @@ function appendReplayedHistoryText(identityId: IdentityId, replayed: ChatMessage
   addMessage(identityId, chatMessageToMessageRecord(chat));
   persistDbWrite('Meshtastic Store & Forward message', async () => {
     try {
-      await window.electronAPI.db.saveMessage(withMeshtasticChannelIdentity(chat));
+      await window.electronAPI.db.saveMessage({
+        ...withMeshtasticChannelIdentity(chat),
+        identity_id: identityId,
+      });
     } catch (error) {
       console.warn(
         'mcL0961 [meshtasticStoreForwardSideEffects] saveMessage failed ' +

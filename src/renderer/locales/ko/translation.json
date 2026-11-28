@@ -9468,5 +9468,28 @@
     "importConfirmTitle": "기기 백업을 적용하시겠어요?",
     "importConfirmBody": "가져오기 모드: {{mode}}. 라디오 설정 및 연락처가 변경될 수 있습니다.",
     "importConfirmButton": "백업 적용"
+  },
+  "meshProfiles": {
+    "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
+    "headerSwitcherAria": "Active mesh profile",
+    "sectionTitle": "Mesh profiles",
+    "createHeading": "New profile",
+    "createNameAria": "New mesh profile name",
+    "createNamePlaceholder": "Profile name",
+    "createNotesAria": "Optional notes",
+    "createNotesPlaceholder": "Notes (optional)",
+    "createButton": "Create profile",
+    "created": "Created profile {{name}}.",
+    "createFailed": "Could not create profile: {{message}}",
+    "renameButton": "Rename",
+    "renameAria": "Rename profile {{name}}",
+    "renamed": "Profile renamed.",
+    "renameFailed": "Could not rename profile: {{message}}",
+    "switchButton": "Switch",
+    "activeBadge": "Active",
+    "archiveButton": "Archive",
+    "archiveAria": "Archive profile {{name}}",
+    "archived": "Archived profile {{name}}.",
+    "archiveFailed": "Could not archive profile: {{message}}"
   }
 }

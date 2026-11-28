@@ -3,6 +3,7 @@ import {
   sanitizeMeshcoreLastAdvertForDb,
 } from '../shared/meshcoreContactSanitize';
 import type { MeshcoreContactUpsertParams } from './database';
+import { clampMtMcIdentityId } from './mtMcIdentityDb';
 
 /** Null/omitted is allowed. Any other non-string must not pass (it clears or restamps sync). */
 export function isMeshcoreLastSyncedFromRadioValue(value: unknown): boolean {
@@ -19,6 +20,7 @@ export function meshcoreContactInputToUpsertParams(
   );
   const onRadio = c.on_radio != null ? Number(c.on_radio) : null;
   return {
+    identity_id: clampMtMcIdentityId(c.identity_id ?? c.identityId),
     node_id: Number(c.node_id),
     public_key: c.public_key as string,
     adv_name: typeof c.adv_name === 'string' ? c.adv_name : null,

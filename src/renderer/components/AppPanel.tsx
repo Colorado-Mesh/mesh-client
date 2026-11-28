@@ -105,6 +105,7 @@ import { ChatNotificationPolicySettings } from './ChatNotificationPolicySettings
 import { ConfirmModal } from './ConfirmModal';
 import { HelpTooltip } from './HelpTooltip';
 import { MeshComCallsignWatchlistSettings } from './MeshComCallsignWatchlistSettings';
+import { MeshProfilesSection } from './MeshProfilesSection';
 import NotificationSoundSettings from './NotificationSoundSettings';
 import SavedLocationsSection from './SavedLocationsSection';
 import { ThemePicker } from './ThemePicker';
@@ -988,6 +989,10 @@ export default function AppPanel({
         <h2 className="text-ink-200 text-xl font-semibold">{t('appPanel.title')}</h2>
         <DocsSiteLink href={SETTINGS_DOCS_URL} />
       </div>
+
+      <SettingsCollapsible title={t('meshProfiles.sectionTitle')}>
+        <MeshProfilesSection />
+      </SettingsCollapsible>
 
       <SettingsCollapsible
         title={t('appPanel.protocolsSection')}
@@ -3381,9 +3386,13 @@ export default function AppPanel({
                       channelLabel: channelName,
                     },
                 action: async () => {
+                  const chatIdentityId = getIdentityIdForProtocol(
+                    protocol === 'meshcore' ? 'meshcore' : 'meshtastic',
+                  );
+                  if (!chatIdentityId) return;
                   if (protocol === 'meshcore') {
                     if (isAll) {
-                      await window.electronAPI.db.clearMeshcoreMessages();
+                      await window.electronAPI.db.clearMeshcoreMessages(chatIdentityId);
                     } else {
                       await window.electronAPI.db.clearMeshcoreMessagesByChannel(
                         clearChannelTarget,
@@ -3392,7 +3401,7 @@ export default function AppPanel({
                       );
                     }
                   } else if (isAll) {
-                    await window.electronAPI.db.clearMessages();
+                    await window.electronAPI.db.clearMessages(chatIdentityId);
                   } else {
                     await window.electronAPI.db.clearMessagesByChannel(
                       clearChannelTarget,
@@ -3480,11 +3489,15 @@ export default function AppPanel({
                   messagesMode: 'replace',
                 },
                 action: async () => {
+                  const chatIdentityId = getIdentityIdForProtocol(
+                    protocol === 'meshcore' ? 'meshcore' : 'meshtastic',
+                  );
+                  if (!chatIdentityId) return;
                   if (protocol === 'meshcore') {
-                    await window.electronAPI.db.clearMeshcoreMessages();
-                    await window.electronAPI.db.clearMeshcoreContacts();
+                    await window.electronAPI.db.clearMeshcoreMessages(chatIdentityId);
+                    await window.electronAPI.db.clearMeshcoreContacts(chatIdentityId);
                   } else {
-                    await window.electronAPI.db.clearMessages();
+                    await window.electronAPI.db.clearMessages(chatIdentityId);
                   }
                   await window.electronAPI.db.clearNodes();
                   // Disable the master switch first so the scheduler cannot fire mid-clear.

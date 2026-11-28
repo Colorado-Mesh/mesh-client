@@ -252,6 +252,7 @@ import {
 } from '../lib/meshtasticRemoteAdminSnapshot';
 import { mergeMeshtasticTraceRouteIntoResultsMap } from '../lib/meshtasticTraceRouteLookupKeys';
 import { consumeMqttUserDisconnect } from '../lib/mqttDisconnectIntent';
+import { OFFLINE_MESHTASTIC_IDENTITY_ID } from '../lib/offlineProtocolIdentities';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import { isProtocolRfAutoConnectCancelled } from '../lib/protocolRfAutoConnectGate';
@@ -391,9 +392,12 @@ function persistMeshtasticNode(node: MeshNode): void {
   });
 }
 
-function persistMeshtasticMessage(message: ChatMessage): void {
+function persistMeshtasticMessage(message: ChatMessage, identityId: string): void {
   void window.electronAPI.db
-    .saveMessage(withMeshtasticChannelIdentity(message))
+    .saveMessage({
+      ...withMeshtasticChannelIdentity(message),
+      identity_id: identityId,
+    })
     .catch((e: unknown) => {
       console.warn('mcL1331 [useMeshtasticRuntime] saveMessage failed ' + errLikeToLogString(e));
     });
@@ -1997,7 +2001,10 @@ export function useMeshtasticRuntime() {
           relayMeshtasticChatToTak(storeId, mqttWithPreviews);
         }
       }
-      persistMeshtasticMessage(mqttReceived);
+      persistMeshtasticMessage(
+        mqttReceived,
+        meshtasticIdentityIdRef.current ?? OFFLINE_MESHTASTIC_IDENTITY_ID,
+      );
     });
 
     const unsubBrokerRaw = window.electronAPI.mqtt.onBrokerRaw((payload) => {
@@ -3134,7 +3141,9 @@ export function useMeshtasticRuntime() {
 
       void (async () => {
         try {
-          const fromDb = await loadMeshtasticMessagesFromDb();
+          const fromDb = await loadMeshtasticMessagesFromDb(
+            meshtasticIdentityIdRef.current ?? OFFLINE_MESHTASTIC_IDENTITY_ID,
+          );
           for (const m of fromDb) {
             if (m.packetId && m.sender_id) {
               markPacketSeen(m.sender_id, m.packetId);
@@ -3656,7 +3665,10 @@ export function useMeshtasticRuntime() {
         channel,
       });
       setMessages((prev) => trimChatMessagesToMax([...prev, msg], MAX_IN_MEMORY_CHAT_MESSAGES));
-      persistMeshtasticMessage(msg);
+      persistMeshtasticMessage(
+        msg,
+        meshtasticIdentityIdRef.current ?? OFFLINE_MESHTASTIC_IDENTITY_ID,
+      );
       const identityId = meshtasticIdentityIdRef.current;
       if (identityId) {
         trackMeshtasticOutboundTempId(tempId, String(tempId));
@@ -4698,7 +4710,9 @@ export function useMeshtasticRuntime() {
 
   const refreshMessagesFromDb = useCallback(
     (opts?: { replaceFromDb?: boolean }) => {
-      void loadMeshtasticMessagesFromDb()
+      void loadMeshtasticMessagesFromDb(
+        meshtasticIdentityIdRef.current ?? OFFLINE_MESHTASTIC_IDENTITY_ID,
+      )
         .then((fromDb) => {
           console.debug(
             `[useMeshtasticRuntime] refreshMessagesFromDb: loaded ${fromDb.length} messages`,
@@ -4985,7 +4999,10 @@ export function useMeshtasticRuntime() {
           replyTo: String(wireReplyId),
         });
         trackMeshtasticOutboundTempId(reactionTempId, String(reactionTempId));
-        persistMeshtasticMessage({ ...msg, packetId: reactionTempId });
+        persistMeshtasticMessage(
+          { ...msg, packetId: reactionTempId },
+          meshtasticIdentityIdRef.current ?? OFFLINE_MESHTASTIC_IDENTITY_ID,
+        );
       } else {
         // No identity bound yet — fall back to the hook-local message state.
         setMessages((prev) => {
@@ -4999,7 +5016,10 @@ export function useMeshtasticRuntime() {
           if (isDup) return prev;
           return trimChatMessagesToMax([...prev, msg], MAX_IN_MEMORY_CHAT_MESSAGES);
         });
-        persistMeshtasticMessage(msg);
+        persistMeshtasticMessage(
+          msg,
+          meshtasticIdentityIdRef.current ?? OFFLINE_MESHTASTIC_IDENTITY_ID,
+        );
       }
 
       // Device transport — mesh.proto: `emoji` is a boolean flag; the glyph is UTF-8 in `payload`.

@@ -425,7 +425,10 @@ export function sendChatOnIdentity(
 
   if (isMeshtastic) {
     void window.electronAPI.db
-      .saveMessage(withMeshtasticChannelIdentity(messageRecordToChatMessage(record)))
+      .saveMessage({
+        ...withMeshtasticChannelIdentity(messageRecordToChatMessage(record)),
+        identity_id: identityId,
+      })
       .catch((e: unknown) => {
         console.debug('[useSendMessage] saveMessage failed ' + errLikeToLogString(e));
       });

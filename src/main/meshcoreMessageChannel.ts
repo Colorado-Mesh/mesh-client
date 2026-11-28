@@ -1,4 +1,6 @@
+import { OFFLINE_MESHCORE_IDENTITY_ID } from '../shared/offlineProtocolIdentityIds';
 import type { NodeSqliteDB } from './db-compat';
+import { clampMtMcIdentityId, mtMcIdentityMatchSql } from './mtMcIdentityDb';
 
 /** Matches the shared classifier without rewriting legacy rows or colliding with dedup indexes. */
 export const MESHCORE_MESSAGE_CHANNEL_SQL = `CASE
@@ -38,6 +40,7 @@ export function validateMeshcoreMessageLocalOrder(localOrder: unknown): void {
 }
 
 export interface MeshcoreMessageRowParams {
+  identity_id?: string;
   sender_id: number | null;
   sender_name: string | null;
   payload: string;
@@ -67,8 +70,11 @@ export interface MeshcoreMessageRowParams {
 
 export function persistMeshcoreMessage(db: NodeSqliteDB, params: MeshcoreMessageRowParams) {
   const hashBytes = Number(params.rx_path_hash_bytes);
+  const identity_id = clampMtMcIdentityId(params.identity_id) || OFFLINE_MESHCORE_IDENTITY_ID;
   const rowParams = {
     ...params,
+    identity_id,
+    offline_identity_id: OFFLINE_MESHCORE_IDENTITY_ID,
     channel_key: params.channel_key ?? null,
     received_at: params.received_at ?? null,
     rx_path_hash_bytes: hashBytes === 1 || hashBytes === 2 || hashBytes === 3 ? hashBytes : null,
@@ -85,6 +91,7 @@ export function persistMeshcoreMessage(db: NodeSqliteDB, params: MeshcoreMessage
     const updated = db
       .prepareOnce(
         'UPDATE meshcore_messages SET ' +
+          "identity_id = CASE WHEN identity_id = '' THEN @identity_id ELSE identity_id END, " +
           'sender_name = COALESCE(@sender_name, sender_name), ' +
           'local_order = COALESCE(local_order, @local_order), ' +
           'status = CASE ' +
@@ -105,7 +112,7 @@ export function persistMeshcoreMessage(db: NodeSqliteDB, params: MeshcoreMessage
           'channel_key = COALESCE(channel_key, @channel_key), ' +
           'received_at = COALESCE(received_at, @received_at) ' +
           // A missing recipient may be repaired only on that same DM observation.
-          `WHERE (sender_id = @sender_id OR (@sender_id IS NULL AND sender_id IS NULL AND ${sameObservationSql})) ` +
+          `WHERE ${mtMcIdentityMatchSql()} AND (sender_id = @sender_id OR (@sender_id IS NULL AND sender_id IS NULL AND ${sameObservationSql})) ` +
           `AND (to_node IS @to_node OR (@channel_idx = -1 AND (to_node IS NULL OR to_node = 0) ` +
           `AND @to_node > 0 AND @to_node != 4294967295 AND ${sameObservationSql})) ` +
           `AND timestamp = @timestamp AND ${MESHCORE_MESSAGE_CHANNEL_SQL} = @channel_idx AND payload = @payload`,
@@ -121,8 +128,8 @@ export function persistMeshcoreMessage(db: NodeSqliteDB, params: MeshcoreMessage
   return db
     .prepareOnce(
       'INSERT OR IGNORE INTO meshcore_messages ' +
-        '(sender_id, sender_name, payload, channel_idx, timestamp, local_order, status, packet_id, emoji, reply_id, to_node, received_via, rx_packet_fingerprint, reply_preview_text, reply_preview_sender, rx_hops, rx_path_hash_bytes, room_server_id, radio_node_id, channel_key, received_at) ' +
-        'VALUES (@sender_id, @sender_name, @payload, @channel_idx, @timestamp, @local_order, @status, @packet_id, @emoji, @reply_id, @to_node, @received_via, @rx_packet_fingerprint, @reply_preview_text, @reply_preview_sender, @rx_hops, @rx_path_hash_bytes, @room_server_id, @radio_node_id, @channel_key, @received_at)',
+        '(identity_id, sender_id, sender_name, payload, channel_idx, timestamp, local_order, status, packet_id, emoji, reply_id, to_node, received_via, rx_packet_fingerprint, reply_preview_text, reply_preview_sender, rx_hops, rx_path_hash_bytes, room_server_id, radio_node_id, channel_key, received_at) ' +
+        'VALUES (@identity_id, @sender_id, @sender_name, @payload, @channel_idx, @timestamp, @local_order, @status, @packet_id, @emoji, @reply_id, @to_node, @received_via, @rx_packet_fingerprint, @reply_preview_text, @reply_preview_sender, @rx_hops, @rx_path_hash_bytes, @room_server_id, @radio_node_id, @channel_key, @received_at)',
     )
     .run({ ...rowParams, radio_node_id: radioNodeId });
 }

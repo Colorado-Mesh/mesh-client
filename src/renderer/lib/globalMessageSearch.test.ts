@@ -378,10 +378,12 @@ describe('runGlobalMessageSearch', () => {
       query: 'o',
       filters: { protocol: 'all' },
       api,
+      meshtasticIdentityId: 'mt-id',
+      meshcoreIdentityId: 'mc-id',
       reticulumIdentityId: 'id-1',
       enabledProtocols: ['meshtastic', 'meshcore', 'reticulum'],
     });
-    expect(api.searchMessages).toHaveBeenCalled();
+    expect(api.searchMessages).toHaveBeenCalledWith('mt-id', 'o', 50);
     expect(api.searchMeshcoreMessages).toHaveBeenCalled();
     expect(api.searchReticulumMessages).toHaveBeenCalledWith('id-1', 'o', 50);
     expect(hits.map((h) => h.timestamp)).toEqual([20, 15, 10]);
@@ -416,6 +418,8 @@ describe('runGlobalMessageSearch', () => {
       query: 'o',
       filters: { protocol: 'all' },
       api,
+      meshtasticIdentityId: 'mt-id',
+      meshcoreIdentityId: 'mc-id',
       reticulumIdentityId: 'id-1',
       enabledProtocols: ['meshtastic', 'meshcore', 'reticulum'],
     });

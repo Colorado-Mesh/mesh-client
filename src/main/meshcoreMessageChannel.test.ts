@@ -515,7 +515,7 @@ describe('selectMeshcoreMessagesForHydration', () => {
         'INSERT INTO meshcore_messages (sender_id, payload, channel_idx, timestamp, received_at) VALUES (1, ?, 0, 5000, 1000)',
       ).run('newer-id-older-receipt');
 
-      const rows = selectMeshcoreMessagesForHydration(db, {
+      const rows = selectMeshcoreMessagesForHydration(db, 'offline-meshcore', {
         globalLimit: 1,
         perChannelLimit: 1,
         roomLimit: 1,
@@ -542,7 +542,7 @@ describe('selectMeshcoreMessagesForHydration', () => {
         'room-old',
       );
 
-      const rows = selectMeshcoreMessagesForHydration(db, {
+      const rows = selectMeshcoreMessagesForHydration(db, 'offline-meshcore', {
         globalLimit: 5,
         perChannelLimit: 2,
         roomLimit: 2,
@@ -572,7 +572,7 @@ describe('selectMeshcoreMessagesForHydration', () => {
         insert.run(`ch1-${i}`, 1, 3_000 + i, null);
       }
 
-      const rows = selectMeshcoreMessagesForHydration(db, {
+      const rows = selectMeshcoreMessagesForHydration(db, 'offline-meshcore', {
         globalLimit: 1,
         perChannelLimit: 3,
         roomLimit: 6,

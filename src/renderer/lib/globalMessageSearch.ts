@@ -247,8 +247,8 @@ export function filterGlobalMessageSearchHits(
 }
 
 export interface GlobalMessageSearchApi {
-  searchMessages: (query: string, limit?: number) => Promise<unknown[]>;
-  searchMeshcoreMessages: (query: string, limit?: number) => Promise<unknown[]>;
+  searchMessages: (identityId: string, query: string, limit?: number) => Promise<unknown[]>;
+  searchMeshcoreMessages: (identityId: string, query: string, limit?: number) => Promise<unknown[]>;
   searchReticulumMessages: (
     identityId: string,
     query: string,
@@ -263,6 +263,8 @@ export async function runGlobalMessageSearch(opts: {
   query: string;
   filters: GlobalMessageSearchFilters;
   api: GlobalMessageSearchApi;
+  meshtasticIdentityId?: string | null;
+  meshcoreIdentityId?: string | null;
   reticulumIdentityId?: string | null;
   enabledProtocols: readonly MeshProtocol[];
   limitPerProtocol?: number;
@@ -275,21 +277,21 @@ export async function runGlobalMessageSearch(opts: {
     (opts.filters.protocol === 'all' || opts.filters.protocol === p);
 
   const tasks: Promise<GlobalMessageSearchHit[]>[] = [];
-  if (want('meshtastic')) {
+  if (want('meshtastic') && opts.meshtasticIdentityId) {
     const own = opts.filters.ownNodeIdsByProtocol?.meshtastic;
     tasks.push(
       opts.api
-        .searchMessages(q, limit)
+        .searchMessages(opts.meshtasticIdentityId, q, limit)
         .then((rows) =>
           (rows as MeshtasticSearchRow[]).map((row) => normalizeMeshtasticSearchRow(row, own)),
         ),
     );
   }
-  if (want('meshcore')) {
+  if (want('meshcore') && opts.meshcoreIdentityId) {
     const own = opts.filters.ownNodeIdsByProtocol?.meshcore;
     tasks.push(
       opts.api
-        .searchMeshcoreMessages(q, limit)
+        .searchMeshcoreMessages(opts.meshcoreIdentityId, q, limit)
         .then((rows) =>
           (rows as MeshcoreSearchRow[]).map((row) => normalizeMeshcoreSearchRow(row, own)),
         ),

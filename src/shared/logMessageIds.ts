@@ -1530,6 +1530,11 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1519: 'src/main/meshcore-mqtt-adapter.ts:transientNetworkError',
   mcL1522: 'src/main/device-backup-file.ts:exportWrite',
   mcL1523: 'src/main/device-backup-file.ts:importRead',
+  mcL1524: 'src/renderer/lib/meshProfiles/switchMeshProfile.ts:bootstrap',
+  mcL1525: 'src/renderer/hooks/useMeshProfiles.ts:switch',
+  mcL1526: 'src/renderer/components/MeshProfilesSection.tsx:create',
+  mcL1527: 'src/renderer/components/MeshProfilesSection.tsx:rename',
+  mcL1528: 'src/renderer/components/MeshProfilesSection.tsx:archive',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

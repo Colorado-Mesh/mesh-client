@@ -25,14 +25,14 @@ describe('SQL_CHAT_RECEIPT_ORDER_MS', () => {
       insert.run('poisoned', 1_000, NOW + CHAT_RECEIPT_SEED_MAX_LEAD_MS + 60_000);
       insert.run('fresh', NOW - 60_000, NOW - 1_000);
 
-      const windowOne = selectMeshcoreMessagesForHydration(db, {
+      const windowOne = selectMeshcoreMessagesForHydration(db, 'offline-meshcore', {
         globalLimit: 1,
         perChannelLimit: 1,
         roomLimit: 1,
       });
       expect(windowOne.map((row) => String(row.payload))).toEqual(['fresh']);
 
-      const windowTwo = selectMeshcoreMessagesForHydration(db, {
+      const windowTwo = selectMeshcoreMessagesForHydration(db, 'offline-meshcore', {
         globalLimit: 2,
         perChannelLimit: 2,
         roomLimit: 2,

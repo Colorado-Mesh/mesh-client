@@ -115,7 +115,7 @@ test('fresh opt-in defaults, radio import/sync, drag/A–Z and restart persisten
     .poll(async () =>
       page.evaluate(async () => {
         const api = (window as unknown as { electronAPI: ElectronAPI }).electronAPI;
-        const contacts = (await api.db.getMeshcoreContacts()) as {
+        const contacts = (await api.db.getMeshcoreContacts('offline-meshcore')) as {
           adv_name: string;
           on_radio: number;
         }[];
