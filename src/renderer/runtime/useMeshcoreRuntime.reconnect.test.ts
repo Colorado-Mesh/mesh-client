@@ -659,6 +659,21 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     expect(lostBody.slice(asyncIdx)).not.toContain('meshcoreSetupGenerationRef.current += 1');
   });
 
+  it('stops the serial loss watchdog before driver disconnect on connection lost', () => {
+    const lostBody = extractUseCallbackBody(RUNTIME_SOURCE, 'handleMeshcoreConnectionLost');
+    const stopIdx = lostBody.indexOf('stopMeshcoreSerialWatchdog()');
+    const teardownIdx = lostBody.indexOf('teardownMeshcoreConnEventListeners');
+    expect(stopIdx).toBeGreaterThan(-1);
+    expect(teardownIdx).toBeGreaterThan(-1);
+    expect(stopIdx).toBeLessThan(teardownIdx);
+    const prepareBody = extractUseCallbackBody(RUNTIME_SOURCE, 'prepareRfConnect');
+    expect(prepareBody).toContain('stopMeshcoreSerialWatchdog()');
+    const failureBody = extractUseCallbackBody(RUNTIME_SOURCE, 'handleRfConnectFailure');
+    expect(failureBody).toMatch(
+      /if \(type === 'serial'\) \{[\s\S]*?stopMeshcoreSerialWatchdog\(\)/,
+    );
+  });
+
   it('latches session before contacts dump and soft-fails without clobbering hydration', () => {
     expect(RUNTIME_SOURCE).toContain('configureBeforeContactsDump');
     expect(RUNTIME_SOURCE).toContain('promoteConfiguredAfterContactsDump');
@@ -672,6 +687,14 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     );
     expect(RUNTIME_SOURCE).toContain('contactsDumpOk');
     expect(RUNTIME_SOURCE).toContain('contacts dump soft-failed — preserving dbCache hydration');
+  });
+
+  it('reopens TCP for MsgWaiting drain when burst leaves a dead bridge', () => {
+    expect(RUNTIME_SOURCE).toContain('TCP dead-bridge — OpenHop drain-only reopen for MsgWaiting');
+    expect(RUNTIME_SOURCE).toContain('runMeshcoreUserTxWithLiveTcpRef');
+    expect(RUNTIME_SOURCE).toContain('initConn: dead-bridge MsgWaiting reopen failed');
+    expect(RUNTIME_SOURCE).toContain('isMeshcoreWaitingMessagesTransportDeadError');
+    expect(RUNTIME_SOURCE).toContain('proactiveWaitingDrainTransportDead');
   });
 
   it('coalesces reconnect attempt schedules via scheduleOwner', () => {

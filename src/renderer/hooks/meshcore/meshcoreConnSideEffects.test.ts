@@ -522,6 +522,25 @@ describe('attachMeshcoreConnSideEffects', () => {
     expect(h.syncNextMessage).toHaveBeenCalled();
   });
 
+  it('TCP silent drain sets waitingMessagesCount when syncNextMessage hits a dead bridge', async () => {
+    vi.useFakeTimers();
+    const h = makeHarness();
+    h.ctx.meshcoreConnectTypeRef.current = 'tcp';
+    h.syncNextMessage.mockRejectedValueOnce(new Error('meshcore:tcp-write: no active socket'));
+    detach = attachMeshcoreConnSideEffects(h.conn, h.ctx);
+
+    const drainPromise = h.ctx.processWaitingMessagesRef.current?.({ showSyncBanner: false });
+    await vi.runAllTimersAsync();
+    await drainPromise;
+
+    expect(h.ctx.setWaitingMessagesCount).toHaveBeenCalledWith(expect.any(Function));
+    const updater = vi.mocked(h.ctx.setWaitingMessagesCount).mock.calls.at(-1)?.[0] as (
+      n: number,
+    ) => number;
+    expect(updater(0)).toBe(1);
+    expect(updater(7)).toBe(7);
+  });
+
   it('skips silent bulk after consecutive timeouts and drains incrementally', async () => {
     vi.useFakeTimers();
     const h = makeHarness();

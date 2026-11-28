@@ -467,6 +467,19 @@ function savedDeviceActionName(primary: string, detail: string | null): string {
   return `${primary} (${extra})`;
 }
 
+/** True when this saved row is the endpoint currently in use (show Connected, not Reconnect). */
+function isActiveSavedConnection(
+  entry: LastConnection,
+  active: LastConnection | null,
+  protocol: MeshProtocol,
+): boolean {
+  if (!active) return false;
+  const activeKey = connectionHistoryIdentityKey(active, protocol);
+  const entryKey = connectionHistoryIdentityKey(entry, protocol);
+  if (!activeKey || !entryKey) return false;
+  return activeKey === entryKey;
+}
+
 const LETS_MESH_USERNAME_SYNC_DEBOUNCE_MS = 100;
 
 function loadMqttSettings(): MQTTSettings {
@@ -4586,6 +4599,8 @@ export default function ConnectionPanel({
           const detailIdentity = savedName ? endpointLabel : (bleIdentity?.display ?? null);
           const actionName = savedDeviceActionName(primary, detailIdentity);
           const canReconnectBle = entry.type !== 'ble' || resolveSavedBleConnectId(entry) != null;
+          const isActiveEndpoint =
+            isConnected && isActiveSavedConnection(entry, lastConnection, protocol);
           return (
             <li
               key={entry.id}
@@ -4605,7 +4620,16 @@ export default function ConnectionPanel({
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                {canReconnectBle ? (
+                {isActiveEndpoint ? (
+                  <span
+                    className="text-muted text-label px-2 font-medium"
+                    aria-label={t('connectionPanel.savedDevicesConnectedAria', {
+                      name: actionName,
+                    })}
+                  >
+                    {t('connectionPanel.savedDevicesConnected')}
+                  </span>
+                ) : canReconnectBle ? (
                   <Button
                     data-setting-anchor="connection.savedDevices.connect"
                     variant="primary"

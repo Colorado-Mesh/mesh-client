@@ -2022,7 +2022,9 @@
       "nearestBadge": "Terdekat",
       "nearestOption": "{{label}} (terdekat)"
     },
-    "coloradoServerNote": "Colorado Mesh diperuntukkan bagi pengguna mesh di wilayah Colorado. Pilih kode IATA bandara lokal Anda di bawah ini untuk awalan topik MQTT."
+    "coloradoServerNote": "Colorado Mesh diperuntukkan bagi pengguna mesh di wilayah Colorado. Pilih kode IATA bandara lokal Anda di bawah ini untuk awalan topik MQTT.",
+    "savedDevicesConnected": "Tersambung",
+    "savedDevicesConnectedAria": "{{name}} adalah koneksi aktif"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Gagal memuat anggota: {{message}}",
@@ -9367,7 +9369,10 @@
     "rmFirmwareOnlyHint": "Hanya tersedia di firmware MeshCom RM / kocel",
     "rmFirmwareRequired": "{{command}} memerlukan firmware MeshCom RM (misalnya kocel 4.40a-rm5). Node ini melaporkan {{version}}.",
     "rmFirmwareUnknownVersion": "stok (bukan RM)",
-    "sendFailedToast": "Perintah gagal."
+    "sendFailedToast": "Perintah gagal.",
+    "serialHeldByOtherProtocol": "{{protocols}} masih memiliki port serial USB ini. Putuskan koneksi sesi serial protokol tersebut, lalu hubungkan MeshCom melalui Serial atau BLE untuk memuat konfigurasi perangkat.",
+    "settingsNotLoaded": "Konfigurasi perangkat belum dimuat dari radio.",
+    "refreshSettings": "Muat ulang dari radio"
   },
   "meshcomWatchlist": {
     "label": "Daftar pantau nama panggilan MeshCom",

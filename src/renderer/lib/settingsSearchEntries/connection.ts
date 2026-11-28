@@ -358,6 +358,8 @@ export const connectionSurface: SettingsSearchSurface = {
     'connectionPanel.serialDevice': 'device name fallback in the indexed saved-devices list',
     'connectionPanel.wifiDevice': 'device name fallback in the indexed saved-devices list',
     'connectionPanel.savedDevices*Aria': 'accessible-name variant of a saved-devices row action',
+    'connectionPanel.savedDevicesConnected':
+      'read-only active-endpoint label on a saved-devices row while connected',
     'connectionPanel.battery': 'read-only connected-radio value',
     'connectionPanel.firmware': 'read-only connected-radio value',
     'connectionPanel.lastData': 'read-only connected-radio value',

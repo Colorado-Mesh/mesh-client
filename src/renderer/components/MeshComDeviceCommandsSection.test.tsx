@@ -30,9 +30,23 @@ vi.mock('react-i18next', () => ({
         return 'console-send';
       }
       if (key === 'meshcomDeviceCommands.sent') return 'sent';
+      if (key === 'meshcomDeviceCommands.serialHeldByOtherProtocol') {
+        return `held-by:${opts?.protocols ?? ''}`;
+      }
+      if (key === 'meshcomDeviceCommands.refreshSettings') {
+        return 'refresh-settings';
+      }
+      if (key === 'connectionPanel.bleOwner.meshcore') {
+        return 'MeshCore';
+      }
       return key;
     },
   }),
+}));
+
+vi.mock('../lib/serialPortClaim', () => ({
+  listInAppSerialHolders: vi.fn(() => []),
+  peekLastSerialClaimPort: vi.fn(() => null),
 }));
 
 function snap(fw?: string): MeshcomDeviceSettingsSnapshot {
@@ -115,5 +129,34 @@ describe('MeshComDeviceCommandsSection RM gating', () => {
     await waitFor(() => {
       expect(run).toHaveBeenCalledWith('--battcal 4.1');
     });
+  });
+});
+
+describe('MeshComDeviceCommandsSection settings / serial contention', () => {
+  it('shows refresh when available but settings have not loaded', async () => {
+    const user = userEvent.setup();
+    const refreshSettings = vi.fn(() => Promise.resolve(null));
+    render(
+      <MeshComDeviceCommandsSection
+        commands={actions({ available: true, settings: null, refreshSettings })}
+        disabled={false}
+      />,
+    );
+    expect(screen.getByText('meshcomDeviceCommands.settingsNotLoaded')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'refresh-settings' }));
+    expect(refreshSettings).toHaveBeenCalled();
+  });
+
+  it('shows serial-held banner when another protocol owns USB and MeshCom has no console link', async () => {
+    const serialPortClaim = await import('../lib/serialPortClaim');
+    vi.mocked(serialPortClaim.listInAppSerialHolders).mockReturnValueOnce(['meshcore']);
+    render(
+      <MeshComDeviceCommandsSection
+        commands={actions({ available: false, transport: 'udp', settings: null })}
+        disabled={false}
+      />,
+    );
+    expect(screen.getByText('meshcomDeviceCommands.requiresSerialBle')).toBeInTheDocument();
+    expect(screen.getByText('held-by:MeshCore')).toBeInTheDocument();
   });
 });

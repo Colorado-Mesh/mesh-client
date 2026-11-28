@@ -15,7 +15,7 @@ index 9142fbc9fda24c07082d63ced24117a35b29dc93..2f8cf2d68d1c32c1d7cc489f33527c9a
  
      readCString(maxLength) {
 diff --git a/src/connection/connection.js b/src/connection/connection.js
-index 18f5f3763a278815bc84d9152a904b2dd2191409..05bf7408f1009fd4c88a5f646316c29a3693a80b 100644
+index 18f5f3763a278815bc84d9152a904b2dd2191409..cf84544037ae213a7ab406d208135cd0a38ef417 100644
 --- a/src/connection/connection.js
 +++ b/src/connection/connection.js
 @@ -338,6 +338,14 @@ class Connection extends EventEmitter {
@@ -364,7 +364,7 @@ index 18f5f3763a278815bc84d9152a904b2dd2191409..05bf7408f1009fd4c88a5f646316c29a
                  }
  
                  // listen for events
-@@ -1951,54 +2037,67 @@ class Connection extends EventEmitter
+@@ -1951,54 +2037,67 @@ class Connection extends EventEmitter {
          });
      }
  
@@ -375,6 +375,11 @@ index 18f5f3763a278815bc84d9152a904b2dd2191409..05bf7408f1009fd4c88a5f646316c29a
 -
 -                // resolve promise when we receive stats
 -                const onStats = (response) => {
+-
+-                    // make sure stats response is for this stats request
+-                    if(response.type !== statsType){
+-                        return;
+-                    }
 +            let settled = false;
 +            let timer = null;
 +            // Listeners live in the executor scope. Declaring them inside try makes
@@ -405,11 +410,6 @@ index 18f5f3763a278815bc84d9152a904b2dd2191409..05bf7408f1009fd4c88a5f646316c29a
 +                finish(reject, undefined);
 +            };
  
--                    // make sure stats response is for this stats request
--                    if(response.type !== statsType){
--                        return;
--                    }
--
 -                    this.off(Constants.ResponseCodes.Stats, onStats);
 -                    this.off(Constants.ResponseCodes.Err, onErr);
 -                    resolve(response);
@@ -536,3 +536,38 @@ index 18f5f3763a278815bc84d9152a904b2dd2191409..05bf7408f1009fd4c88a5f646316c29a
      async setAutoAddContacts() {
          return await this.setOtherParams(false);
      }
+diff --git a/src/connection/web_serial_connection.js b/src/connection/web_serial_connection.js
+index a9eae0236f98c9b604522692cd5577a7260a81f3..aa63dc96e9c2a81c3f5299caa32d1ae540bd7bd4 100644
+--- a/src/connection/web_serial_connection.js
++++ b/src/connection/web_serial_connection.js
+@@ -47,6 +47,14 @@ class WebSerialConnection extends SerialConnection {
+ 
+     async close() {
+ 
++        // Cancel the locked reader before releaseLock so macOS CDC bulk-IN
++        // (e.g. Seeed Wio L1) does not abort mid-teardown with a zombie open port.
++        try {
++            await this.reader.cancel();
++        } catch(e) {
++            // ignore — reader may already be released or the port closed
++        }
++
+         // release reader lock
+         try {
+             this.reader.releaseLock();
+@@ -54,6 +62,15 @@ class WebSerialConnection extends SerialConnection {
+             // console.log("failed to release lock on serial port readable, ignoring...", e);
+         }
+ 
++        // Abort the writable so in-flight getWriter() writes fail closed.
++        try {
++            if (this.writable) {
++                await this.writable.abort();
++            }
++        } catch(e) {
++            // ignore — stream may already be closed/locked by app wrappers
++        }
++
+         // close serial port
+         try {
+             await this.serialPort.close();

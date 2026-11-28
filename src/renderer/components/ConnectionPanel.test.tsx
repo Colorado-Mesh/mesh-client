@@ -199,6 +199,58 @@ describe('ConnectionPanel accessibility', () => {
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('shows Connected instead of Reconnect for the active saved TCP endpoint', async () => {
+    localStorage.setItem(
+      'mesh-client:lastConnection:meshcore',
+      JSON.stringify({ type: 'http', httpAddress: '192.168.12.12:8000' }),
+    );
+    localStorage.setItem(
+      'mesh-client:connectionHistory:meshcore',
+      JSON.stringify([
+        {
+          id: 'active-tcp',
+          lastUsedAt: 3000,
+          type: 'http',
+          httpAddress: '192.168.12.12:8000',
+          deviceName: 'N4CNR-Rich',
+        },
+        {
+          id: 'other-tcp',
+          lastUsedAt: 2000,
+          type: 'http',
+          httpAddress: '10.0.0.2:5000',
+        },
+      ]),
+    );
+    const { container } = render(
+      <ConnectionPanel
+        state={{
+          status: 'configured',
+          myNodeNum: 1,
+          connectionType: 'http',
+          firmwareVersion: '1.18.0',
+        }}
+        onConnect={vi.fn().mockResolvedValue(undefined)}
+        onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+        onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        mqttStatus="disconnected"
+        protocol="meshcore"
+        myNodeName="N4CNR-Rich"
+      />,
+    );
+    expect(
+      screen.getByLabelText('N4CNR-Rich (192.168.12.12:8000) is the active connection'),
+    ).toHaveTextContent('Connected');
+    expect(
+      screen.queryByRole('button', { name: /Reconnect to N4CNR-Rich/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Reconnect to 10\.0\.0\.2:5000/i }),
+    ).toBeInTheDocument();
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });
 
 describe('ConnectionPanel MQTT connect error', () => {

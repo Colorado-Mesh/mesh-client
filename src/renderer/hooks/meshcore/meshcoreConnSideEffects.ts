@@ -281,13 +281,16 @@ async function drainWaitingMessagesManual(
   flushMeshcoreWaitingState(state, deps);
 }
 
+/** Result of one incremental MsgWaiting drain pass. */
+type MeshcoreIncrementalDrainResult = 'ok' | 'stopped' | 'transport-dead';
+
 /** Pull queued messages via syncNextMessage (fallback / empty-queue end). */
 async function drainWaitingMessagesIncremental(
   conn: MeshCoreConnection,
   state: MeshcoreWaitingMessagesDrainState,
   deps: MeshcoreWaitingMessagesDrainDeps,
   syncNextTimeoutMs: number = MESHCORE_SYNC_NEXT_MESSAGE_TIMEOUT_MS,
-): Promise<boolean> {
+): Promise<MeshcoreIncrementalDrainResult> {
   let silentDrainExhaustedCap = false;
   for (let i = 0; i < MESHCORE_SYNC_NEXT_MESSAGE_MAX_PER_DRAIN; i += 1) {
     if (!deps.meshcoreHookMountedRef.current) break;
@@ -303,23 +306,33 @@ async function drainWaitingMessagesIncremental(
       if (isMeshcoreSyncNextMessageTimeoutError(e)) {
         break;
       }
+      if (isMeshcoreWaitingMessagesTransportDeadError(e)) {
+        // TCP OpenHop / peer FIN mid-drain — leave Sync now visible; reopen owns recovery.
+        logMeshcoreWaitingMessagesDrainError(
+          'incremental syncNextMessage transport dead',
+          e,
+          false,
+        );
+        flushMeshcoreWaitingState(state, deps);
+        return 'transport-dead';
+      }
       throw e;
     }
     const item = normalizeMeshcoreWaitingMessageItem(raw);
     if (!item) break;
     await ingestMeshcoreWaitingMessageItem(item, state, deps);
     // Re-check after await — unmount during ingest must not flush / chain follow-ups.
-    if (!deps.meshcoreHookMountedRef.current) return false;
+    if (!deps.meshcoreHookMountedRef.current) return 'stopped';
     if (i === MESHCORE_SYNC_NEXT_MESSAGE_MAX_PER_DRAIN - 1) {
       silentDrainExhaustedCap = true;
     }
   }
-  if (!deps.meshcoreHookMountedRef.current) return false;
+  if (!deps.meshcoreHookMountedRef.current) return 'stopped';
   if (silentDrainExhaustedCap) {
     requestMeshcoreWaitingMessagesFollowUp();
   }
   flushMeshcoreWaitingState(state, deps);
-  return true;
+  return 'ok';
 }
 
 /**
@@ -338,7 +351,16 @@ async function drainWaitingMessagesSilent(
   if (preferIncremental) {
     // Incremental success must not clear the silent-bulk timeout circuit — only a real
     // getWaitingMessages success (below) or disconnect/teardown reset may re-probe bulk.
-    await drainWaitingMessagesIncremental(conn, state, deps, syncNextTimeoutMs);
+    const incrementalResult = await drainWaitingMessagesIncremental(
+      conn,
+      state,
+      deps,
+      syncNextTimeoutMs,
+    );
+    if (incrementalResult === 'transport-dead') {
+      // Fail open to Sync now when TCP died before we knew a queue depth.
+      deps.setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+    }
     return;
   }
 
@@ -387,6 +409,7 @@ async function drainWaitingMessagesSilent(
     if (isMeshcoreWaitingMessagesTransportDeadError(e)) {
       // Transport dead — reconnect owns link; do not fallback or disconnect here.
       logMeshcoreWaitingMessagesDrainError('silent bulk transport dead', e, false);
+      deps.setWaitingMessagesCount((n) => (n > 0 ? n : 1));
       return;
     }
     if (
