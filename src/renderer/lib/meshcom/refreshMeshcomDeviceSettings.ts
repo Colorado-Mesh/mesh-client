@@ -125,8 +125,8 @@ export function refreshMeshcomDeviceSettings(
   if (existing) return existing;
 
   // Register before any await so a second caller joins this promise (not a competing refresh).
-  let run!: Promise<MeshcomDeviceSettingsSnapshot>;
-  run = (async (): Promise<MeshcomDeviceSettingsSnapshot> => {
+  const holder: { promise?: Promise<MeshcomDeviceSettingsSnapshot> } = {};
+  holder.promise = (async (): Promise<MeshcomDeviceSettingsSnapshot> => {
     try {
       if (handle.transport === 'serial' || handle.transport === 'netconsole') {
         return await refreshViaSerialInfo(handle, identityId);
@@ -136,11 +136,11 @@ export function refreshMeshcomDeviceSettings(
       }
       throw new Error('MeshCom device settings require Serial, BLE, or NET Console');
     } finally {
-      if (refreshInFlightByHandle.get(handle) === run) {
+      if (refreshInFlightByHandle.get(handle) === holder.promise) {
         refreshInFlightByHandle.delete(handle);
       }
     }
   })();
-  refreshInFlightByHandle.set(handle, run);
-  return run;
+  refreshInFlightByHandle.set(handle, holder.promise);
+  return holder.promise;
 }

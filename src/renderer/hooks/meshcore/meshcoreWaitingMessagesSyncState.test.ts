@@ -25,14 +25,14 @@ describe('meshcoreWaitingMessagesSyncState follow-up chaining', () => {
 
   it('force follow-up survives in-flight coalesce and is taken once', () => {
     expect(takeMeshcoreWaitingMessagesForceFollowUp()).toBeNull();
-    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve());
+    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve('ok'));
     requestMeshcoreWaitingMessagesForceFollowUp(true);
     expect(takeMeshcoreWaitingMessagesForceFollowUp()).toEqual({ incrementalOnly: true });
     expect(takeMeshcoreWaitingMessagesForceFollowUp()).toBeNull();
   });
 
   it('force follow-up is cleared by clearMeshcoreWaitingMessagesFollowUp', () => {
-    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve());
+    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve('ok'));
     requestMeshcoreWaitingMessagesForceFollowUp(true);
     clearMeshcoreWaitingMessagesFollowUp();
     expect(takeMeshcoreWaitingMessagesForceFollowUp()).toBeNull();
@@ -42,7 +42,7 @@ describe('meshcoreWaitingMessagesSyncState follow-up chaining', () => {
     requestMeshcoreWaitingMessagesFollowUp();
     expect(takeMeshcoreWaitingMessagesFollowUp()).toBe(false);
 
-    const inFlight = Promise.resolve();
+    const inFlight = Promise.resolve('ok' as const);
     setMeshcoreProcessWaitingMessagesInFlight(inFlight);
     requestMeshcoreWaitingMessagesFollowUp();
     expect(takeMeshcoreWaitingMessagesFollowUp()).toBe(true);
@@ -53,7 +53,7 @@ describe('meshcoreWaitingMessagesSyncState follow-up chaining', () => {
     requestMeshcoreWaitingMessagesManualFollowUp();
     expect(takeMeshcoreWaitingMessagesManualFollowUp()).toBe(false);
 
-    const inFlight = Promise.resolve();
+    const inFlight = Promise.resolve('ok' as const);
     setMeshcoreProcessWaitingMessagesInFlight(inFlight);
     requestMeshcoreWaitingMessagesManualFollowUp();
     expect(takeMeshcoreWaitingMessagesManualFollowUp()).toBe(true);
@@ -61,7 +61,7 @@ describe('meshcoreWaitingMessagesSyncState follow-up chaining', () => {
   });
 
   it('manual follow-up takes priority over silent follow-up', () => {
-    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve());
+    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve('ok'));
     requestMeshcoreWaitingMessagesFollowUp();
     requestMeshcoreWaitingMessagesManualFollowUp();
     expect(takeMeshcoreWaitingMessagesManualFollowUp()).toBe(true);
@@ -69,7 +69,7 @@ describe('meshcoreWaitingMessagesSyncState follow-up chaining', () => {
   });
 
   it('clearMeshcoreWaitingMessagesFollowUp resets both silent and manual follow-up flags', () => {
-    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve());
+    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve('ok'));
     requestMeshcoreWaitingMessagesFollowUp();
     requestMeshcoreWaitingMessagesManualFollowUp();
     clearMeshcoreWaitingMessagesFollowUp();
@@ -79,7 +79,7 @@ describe('meshcoreWaitingMessagesSyncState follow-up chaining', () => {
 
   it('caps silent follow-up chain depth without blocking manual follow-up', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve());
+    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve('ok'));
     for (let i = 0; i < MESHCORE_WAITING_MESSAGES_SILENT_FOLLOW_UP_CHAIN_MAX; i += 1) {
       requestMeshcoreWaitingMessagesFollowUp();
       expect(takeMeshcoreWaitingMessagesFollowUp()).toBe(true);
@@ -103,7 +103,7 @@ describe('meshcoreWaitingMessagesSyncState follow-up chaining', () => {
     const setWaitingMessagesSilentDrainActive = vi.fn();
     const setWaitingMessagesDrainDeferred = vi.fn();
 
-    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve());
+    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve('ok'));
     requestMeshcoreWaitingMessagesFollowUp();
     requestMeshcoreWaitingMessagesForceFollowUp(true);
 
@@ -123,7 +123,7 @@ describe('meshcoreWaitingMessagesSyncState follow-up chaining', () => {
     expect(setWaitingMessagesDrainDeferred).toHaveBeenCalledWith(false);
 
     // After reset, a new force follow-up must not inherit incrementalOnly from before reset.
-    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve());
+    setMeshcoreProcessWaitingMessagesInFlight(Promise.resolve('ok'));
     requestMeshcoreWaitingMessagesForceFollowUp(false);
     expect(takeMeshcoreWaitingMessagesForceFollowUp()).toEqual({ incrementalOnly: false });
   });

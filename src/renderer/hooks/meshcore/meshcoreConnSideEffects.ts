@@ -673,7 +673,7 @@ export function attachMeshcoreConnSideEffects(
     onDeferredChange: setWaitingMessagesDrainDeferred,
   };
 
-  const scheduleSilentWaitingMessageDrain = (drain: () => Promise<void>) => {
+  const scheduleSilentWaitingMessageDrain = (drain: () => Promise<unknown>) => {
     scheduleMeshcoreWaitingMessagesDrain(drain, waitingMessageDrainScheduleOptions);
   };
 
@@ -699,11 +699,14 @@ export function attachMeshcoreConnSideEffects(
       return;
     }
     const showSyncBanner = manual;
-    scheduleSilentWaitingMessageDrain(() =>
-      processWaitingMessages({ showSyncBanner }).catch((e: unknown) => {
+    scheduleSilentWaitingMessageDrain(async () => {
+      try {
+        await processWaitingMessages({ showSyncBanner });
+      } catch (e: unknown) {
+        console.debug('[renderer/hooks/meshcore/meshcoreConnSideEffects] catch:', e);
         logMeshcoreWaitingMessagesDrainError('getWaitingMessages error', e, showSyncBanner);
-      }),
-    );
+      }
+    });
   };
 
   const buildWaitingMessageItemDeps = (
@@ -736,11 +739,14 @@ export function attachMeshcoreConnSideEffects(
     }
     const showSyncBanner = options?.showSyncBanner !== false;
     if (!showSyncBanner && !options?.force && isMeshcoreCompanionDrainDeferred()) {
-      scheduleSilentWaitingMessageDrain(() =>
-        processWaitingMessages(options).catch((e: unknown) => {
+      scheduleSilentWaitingMessageDrain(async () => {
+        try {
+          await processWaitingMessages(options);
+        } catch (e: unknown) {
+          console.debug('[renderer/hooks/meshcore/meshcoreConnSideEffects] catch:', e);
           logMeshcoreWaitingMessagesDrainError('getWaitingMessages error', e, false);
-        }),
-      );
+        }
+      });
       return 'skipped';
     }
     const drainDeps: MeshcoreWaitingMessagesDrainDeps = {
