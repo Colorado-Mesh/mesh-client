@@ -3,10 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <!-- viewport-fit=cover: the app pads itself with env(safe-area-inset-*) (notches, the
-         iPhone Duo trailing system column, Android gesture bars). -->
+         iPhone Duo trailing system column, Android gesture bars). maximum-scale=1.0: iOS zoomed
+         the whole page when a text field under 16 px took focus; the desktop app and the Android
+         WebView have no page zoom either (text size is App > Appearance > Text size). -->
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#0f172a" />
