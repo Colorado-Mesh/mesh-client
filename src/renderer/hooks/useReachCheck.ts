@@ -55,8 +55,16 @@ export interface UseReachCheckDeps {
   channelIndexes: readonly number[];
   setChannel: (index: number, name: string, secret: Uint8Array) => Promise<void>;
   selectChannel: (index: number) => void;
-  /** Sends like a typed message on that channel (its saved flood scope applies); returns the id. */
-  sendOnChannel: (text: string, index: number) => Promise<string | undefined>;
+  /**
+   * Sends like a typed message on that channel (its saved flood scope applies); returns the id.
+   * Any wait for the flood scope comes first; `stillWanted` is asked after it, right before the
+   * send, and nothing is sent when it answers false.
+   */
+  sendOnChannel: (
+    text: string,
+    index: number,
+    stillWanted: () => Promise<boolean>,
+  ) => Promise<string | undefined>;
   api: ReachCheckApi;
   getServerOrigin: () => string;
   saveServerOrigin: (origin: string) => void;
@@ -292,15 +300,30 @@ export function useReachCheck(deps: UseReachCheckDeps): {
       finish({ kind: 'error', error: 'changed' });
       return;
     }
+    // The send may wait for the flood scope (another scoped send, or this channel's saved scope),
+    // so the same checks run again after that wait, right before the code goes out.
+    const refusal: { reason: 'hidden' | 'changed' | null } = { reason: null };
+    const stillWanted = async () => {
+      if (!shown()) {
+        refusal.reason = 'hidden';
+        return false;
+      }
+      if (!(await stillPlanned('ready', index))) {
+        refusal.reason = 'changed';
+        return false;
+      }
+      return true;
+    };
     let messageId: string | undefined;
     try {
-      messageId = await depsRef.current.sendOnChannel(session.code, index);
+      messageId = await depsRef.current.sendOnChannel(session.code, index, stillWanted);
     } catch (e: unknown) {
       console.debug('[useReachCheck] send failed', e instanceof Error ? e.message : e);
       messageId = undefined;
     }
     if (!messageId) {
-      finish({ kind: 'error', error: 'send-failed' });
+      const error = refusal.reason === 'changed' ? 'changed' : 'send-failed';
+      finish(refusal.reason === 'hidden' ? null : { kind: 'error', error });
       return;
     }
     useReachCheckStore.getState().start(identityId, messageId, {

@@ -1,14 +1,19 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { hexToBytesExactOrThrow } from '../../shared/hexBytes';
 import { setMeshcoreReachCheckServerUrl } from '../lib/appSettingsStorage';
+import { saveFloodScopeOverride } from '../lib/chatPanelProtocolStorage';
+import { meshcoreChannelScopeKey } from '../lib/meshcoreChannelScope';
 import { meshcoreDeriveChannelKeyHexFromName } from '../lib/meshcoreUtils';
+import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
 import { useReachCheckStore } from '../lib/reachCheck/reachCheckStore';
+import { useIdentityStore } from '../stores/identityStore';
 import ChatPanel from './ChatPanel';
 import { ToastProvider } from './Toast';
 
 const IDENTITY = 'meshcore:aa';
+const SIGNATURE = 'meshcore:pk:' + 'a'.repeat(64);
 
 async function cmReachSecret(): Promise<Uint8Array> {
   return hexToBytesExactOrThrow(await meshcoreDeriveChannelKeyHexFromName('#cm-reach'), 16);
@@ -53,6 +58,7 @@ function renderPanel(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   localStorage.clear();
   useReachCheckStore.setState({ entries: {} });
+  useIdentityStore.setState({ identities: {}, activeIdentityId: null });
 });
 
 describe('ChatPanel reach check', () => {
@@ -175,5 +181,79 @@ describe('ChatPanel reach check', () => {
       useReachCheckStore.getState().entryFor(IDENTITY as never, 'out:1700000000000:abc'),
     ).toMatchObject({ sessionId: 'sess-1', state: 'polling' });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('sends nothing when Chat is left while the code waits on the flood scope', async () => {
+    setMeshcoreReachCheckServerUrl('https://rangecheck.example.org');
+    vi.mocked(window.electronAPI.reachCheck.bootstrap).mockResolvedValue({
+      ok: true,
+      value: {
+        origin: 'https://rangecheck.example.org',
+        channelName: 'cm-reach',
+        channelHash: 'd6',
+        turnstileRequired: false,
+        version: '1.3.8',
+      },
+    });
+    vi.mocked(window.electronAPI.reachCheck.createSession).mockResolvedValue({
+      ok: true,
+      value: {
+        id: 'sess-2',
+        code: 'MHC-4D5E6F',
+        status: 'waiting',
+        expiresAt: Date.now() + 600_000,
+        observedCount: 0,
+        expectedCount: 10,
+        repeaterCount: 0,
+        distanceText: '',
+        sharePath: '/share/sess-2',
+      },
+    });
+    const reach = { index: 2, name: '#cm-reach', secret: await cmReachSecret() };
+    useIdentityStore.setState({
+      activeIdentityId: IDENTITY,
+      identities: {
+        [IDENTITY]: {
+          id: IDENTITY,
+          protocol: meshcoreProtocol,
+          signature: SIGNATURE,
+          transports: [],
+          createdAt: 1,
+          lastSeenAt: 1,
+        },
+      },
+    });
+    saveFloodScopeOverride('meshcore', meshcoreChannelScopeKey(SIGNATURE, reach)!, '#us-co-den');
+    let releaseScope: () => void = () => undefined;
+    const scopeApplied = new Promise<void>((resolve) => {
+      releaseScope = resolve;
+    });
+    const applyScope = vi.fn((hashtag: string) =>
+      hashtag === '#us-co-den' ? scopeApplied : Promise.resolve(),
+    );
+    const { onSend, rerenderWith } = renderPanel({
+      reachCheckAvailable: true,
+      meshcoreChannelSources: [
+        { index: 0, name: 'Public', secret: new Uint8Array(16).fill(1) },
+        reach,
+      ],
+      meshcoreFloodScopeHashtag: '#us-southeast',
+      applyMeshcoreFloodScopeHashtag: applyScope,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Reach check' }));
+    await waitFor(() => {
+      expect(applyScope).toHaveBeenCalledWith('#us-co-den');
+    });
+    rerenderWith({ composerDisabled: true });
+    await act(async () => {
+      releaseScope();
+      await scopeApplied;
+    });
+    await waitFor(() => {
+      expect(applyScope.mock.calls).toEqual([['#us-co-den'], ['#us-southeast']]);
+    });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useReachCheckStore.getState().entries).toEqual({});
   });
 });

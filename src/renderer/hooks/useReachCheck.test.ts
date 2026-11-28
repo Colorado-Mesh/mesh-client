@@ -133,7 +133,7 @@ describe('useReachCheck', () => {
       result.current.answer({ kind: 'save-server', url: `${ORIGIN}/app` });
     });
     await waitFor(() => {
-      expect(deps.sendOnChannel).toHaveBeenCalledWith('MHC-1A2B3C', 1);
+      expect(deps.sendOnChannel).toHaveBeenCalledWith('MHC-1A2B3C', 1, expect.any(Function));
     });
     expect(deps.saveServerOrigin).toHaveBeenCalledWith(ORIGIN);
     expect(deps.api.bootstrap).toHaveBeenCalledWith(ORIGIN);
@@ -154,7 +154,7 @@ describe('useReachCheck', () => {
     expect(result.current.dialog).toBeNull();
     expect(deps.setChannel).not.toHaveBeenCalled();
     expect(deps.selectChannel).toHaveBeenCalledWith(3);
-    expect(deps.sendOnChannel).toHaveBeenCalledWith('MHC-1A2B3C', 3);
+    expect(deps.sendOnChannel).toHaveBeenCalledWith('MHC-1A2B3C', 3, expect.any(Function));
     expect(useReachCheckStore.getState().entryFor(ID, 'out:1700000000000:abc')).toMatchObject({
       origin: ORIGIN,
       sessionId: 'sess-1',
@@ -209,7 +209,7 @@ describe('useReachCheck', () => {
       channelIndexes: [0, 1],
     });
     await waitFor(() => {
-      expect(deps.sendOnChannel).toHaveBeenCalledWith('MHC-1A2B3C', 1);
+      expect(deps.sendOnChannel).toHaveBeenCalledWith('MHC-1A2B3C', 1, expect.any(Function));
     });
     expect(deps.selectChannel).toHaveBeenCalledWith(1);
     expect(calls).toEqual(['bootstrap', 'setChannel', 'createSession', 'send']);
@@ -277,7 +277,7 @@ describe('useReachCheck', () => {
       channelIndexes: [0, 1],
     });
     await waitFor(() => {
-      expect(deps.sendOnChannel).toHaveBeenCalledWith('MHC-1A2B3C', 1);
+      expect(deps.sendOnChannel).toHaveBeenCalledWith('MHC-1A2B3C', 1, expect.any(Function));
     });
   });
 
@@ -741,5 +741,81 @@ describe('useReachCheck when the panel or the radio changes mid-flow', () => {
     });
     expect(deps.sendOnChannel).not.toHaveBeenCalled();
     expect(Object.keys(useReachCheckStore.getState().entries)).toEqual([]);
+  });
+});
+
+describe('useReachCheck while the send waits on the flood scope', () => {
+  /** Runs a check up to the send, which then waits (as ChatPanel does for the flood scope). */
+  async function runToWaitingSend() {
+    const wait = deferred<undefined>();
+    const answers: (boolean | undefined)[] = [];
+    const deps = makeDeps({
+      channels: [PUBLIC, await hashtagSource(1, '#cm-reach')],
+      channelIndexes: [0, 1],
+      sendOnChannel: vi.fn(
+        async (_text: string, _index: number, stillWanted?: () => Promise<boolean>) => {
+          await wait.promise;
+          const wanted = stillWanted ? await stillWanted() : undefined;
+          answers.push(wanted);
+          return wanted ? 'out:1700000000000:abc' : undefined;
+        },
+      ),
+    });
+    const view = renderHook((props: UseReachCheckDeps) => useReachCheck(props), {
+      initialProps: deps,
+    });
+    act(() => {
+      view.result.current.run();
+    });
+    await waitFor(() => {
+      expect(deps.sendOnChannel).toHaveBeenCalled();
+    });
+    const release = async () => {
+      await act(async () => {
+        wait.resolve(undefined);
+        await wait.promise;
+      });
+    };
+    return { deps, view, answers, release };
+  }
+
+  it('sends nothing when the panel is left during the wait', async () => {
+    const { deps, view, answers, release } = await runToWaitingSend();
+    view.rerender({ ...deps, active: false });
+    await release();
+    await waitFor(() => {
+      expect(view.result.current.busy).toBe(false);
+    });
+    expect(answers).toEqual([false]);
+    expect(view.result.current.dialog).toBeNull();
+    expect(Object.keys(useReachCheckStore.getState().entries)).toEqual([]);
+  });
+
+  it('stops with the changed message when the test channel changes during the wait', async () => {
+    const { deps, view, answers, release } = await runToWaitingSend();
+    view.rerender({
+      ...deps,
+      channels: [PUBLIC, { index: 1, name: '#cm-reach', secret: new Uint8Array(16).fill(7) }],
+    });
+    await release();
+    await waitFor(() => {
+      expect(view.result.current.dialog).toEqual({ kind: 'error', error: 'changed' });
+    });
+    expect(answers).toEqual([false]);
+    expect(Object.keys(useReachCheckStore.getState().entries)).toEqual([]);
+  });
+
+  it('sends and records the code when nothing changes during the wait', async () => {
+    const { answers, release, view } = await runToWaitingSend();
+    await release();
+    await waitFor(() => {
+      expect(view.result.current.busy).toBe(false);
+    });
+    expect(answers).toEqual([true]);
+    expect(view.result.current.dialog).toBeNull();
+    expect(useReachCheckStore.getState().entryFor(ID, 'out:1700000000000:abc')).toMatchObject({
+      sessionId: 'sess-1',
+      state: 'polling',
+    });
   });
 });

@@ -2365,9 +2365,17 @@ function ChatPanel({
         : viewKey;
 
   const outboxSendFn = useCallback(
-    async (text: string, ch: number, dest?: number, replyRef?: number | string) => {
+    async (
+      text: string,
+      ch: number,
+      dest?: number,
+      replyRef?: number | string,
+      stillWanted?: () => Promise<boolean>,
+    ) => {
       let result: string | undefined;
       const send = async () => {
+        // Asked after any flood-scope wait: the caller may no longer want this send.
+        if (stillWanted && !(await stillWanted())) return;
         result = await onSend(text, ch, dest, replyRef);
       };
       if (applyMeshcoreFloodScopeHashtag) {
@@ -2420,7 +2428,8 @@ function ChatPanel({
       setViewMode('channels');
       selectChannel(index, { focusComposer: false });
     },
-    sendOnChannel: (text, index) => outboxSendFn(text, index),
+    sendOnChannel: (text, index, stillWanted) =>
+      outboxSendFn(text, index, undefined, undefined, stillWanted),
     api: window.electronAPI.reachCheck,
     getServerOrigin: getMeshcoreReachCheckServerUrl,
     saveServerOrigin: setMeshcoreReachCheckServerUrl,
