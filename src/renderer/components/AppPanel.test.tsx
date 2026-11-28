@@ -7,7 +7,12 @@ import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import { APP_SETTINGS_STORAGE_KEY } from '../lib/appSettingsStorage';
 import { FONT_SCALE_STORAGE_KEY } from '../lib/fontScale';
 import { GPS_SETTINGS_STORAGE_KEY } from '../lib/gpsSource';
+import * as identityByProtocol from '../lib/identityByProtocol';
 import { MESSAGE_RETENTION_KEYS } from '../lib/messageRetention';
+import {
+  OFFLINE_MESHCORE_IDENTITY_ID,
+  OFFLINE_MESHTASTIC_IDENTITY_ID,
+} from '../lib/offlineProtocolIdentities';
 import {
   resetSavedLocationsCacheForTests,
   SAVED_LOCATIONS_STORAGE_KEY,
@@ -1469,6 +1474,16 @@ describe('AppPanel: clear messages by channel (#1098)', () => {
     myNodeNum: null as number | null,
     onLocationFilterChange: vi.fn(),
   };
+
+  beforeEach(() => {
+    vi.spyOn(identityByProtocol, 'getIdentityIdForProtocol').mockImplementation((protocol) =>
+      protocol === 'meshcore' ? OFFLINE_MESHCORE_IDENTITY_ID : OFFLINE_MESHTASTIC_IDENTITY_ID,
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('reloads the channel list each time the panel is shown', async () => {
     const getChannels = vi.mocked(window.electronAPI.db.getMeshcoreMessageChannels);

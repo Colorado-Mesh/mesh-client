@@ -10,11 +10,11 @@ Workstreams land on `feat/hobbyist-desktop-gaps` and ship as one PR. Fill this p
 
 | Area                   | Notes                                                                   |
 | ---------------------- | ----------------------------------------------------------------------- |
-| Identity DB (MT/MC)    | Prerequisite for travel profiles and wardrive                           |
+| Identity DB (MT/MC)    | Schema v56: `identity_id` on MT/MC messages/contacts; hydrate + IPC     |
 | Device backup (#548)   | Security → full backup; MeshCore JSON + MT channel pack                 |
-| Travel profiles (#810) | Named history buckets without `session:clearData`                       |
-| Local API (#285)       | Localhost only; auth opt-in (userid/password)                           |
-| Wardrive (#405)        | Session track + export                                                  |
+| Travel profiles (#810) | Named profiles + header switcher; history without `session:clearData`   |
+| Local API (#285)       | [local-api.md](local-api.md) — localhost HTTP + optional Basic auth     |
+| Wardrive (#405)        | [wardrive.md](wardrive.md) — session track, sniffer tags, map export    |
 | Site planner           | [site-planner.md](site-planner.md) — map tool + GeoJSON overlay persist |
 
 ## MeshCom MQTT

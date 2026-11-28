@@ -4,8 +4,10 @@ import {
   MESHCORE_DB_PER_CHANNEL_MESSAGE_LOAD_LIMIT,
   MESHCORE_DB_ROOM_MESSAGE_LOAD_LIMIT,
 } from '../shared/meshcoreMessageHydration';
+import { OFFLINE_MESHCORE_IDENTITY_ID } from '../shared/offlineProtocolIdentityIds';
 import type { NodeSqliteDB } from './db-compat';
 import { MESHCORE_MESSAGE_CHANNEL_SQL } from './meshcoreMessageChannel';
+import { mtMcIdentityMatchSql } from './mtMcIdentityDb';
 
 export interface MeshcoreHydrationLoadLimits {
   globalLimit?: number;
@@ -22,6 +24,7 @@ export interface MeshcoreHydrationLoadLimits {
  */
 export function selectMeshcoreMessagesForHydration(
   db: NodeSqliteDB,
+  identityId: string,
   limits: MeshcoreHydrationLoadLimits = {},
 ): Record<string, unknown>[] {
   const globalLimit = Math.max(1, Math.trunc(limits.globalLimit ?? MESHCORE_DB_MESSAGE_LOAD_LIMIT));
@@ -34,6 +37,8 @@ export function selectMeshcoreMessagesForHydration(
     Math.trunc(limits.roomLimit ?? MESHCORE_DB_ROOM_MESSAGE_LOAD_LIMIT),
   );
   const maxReceipt = maxQueryableChatReceiptMs();
+  const identityMatch = mtMcIdentityMatchSql();
+  const identityMatchM = mtMcIdentityMatchSql('m.identity_id');
   // Embed MESHCORE_MESSAGE_CHANNEL_SQL once (CTE) to keep the main bundle lean.
   return db
     .prepareOnce(
@@ -42,6 +47,7 @@ export function selectMeshcoreMessagesForHydration(
            received_at, timestamp,
            (${SQL_CHAT_RECEIPT_ORDER_MS}) AS order_ms
          FROM meshcore_messages
+         WHERE ${identityMatch}
        ),
        ranked AS (
          SELECT id, logical_channel,
@@ -51,7 +57,7 @@ export function selectMeshcoreMessagesForHydration(
        )
        SELECT m.*
        FROM meshcore_messages m
-       WHERE m.id IN (
+       WHERE ${identityMatchM} AND m.id IN (
          SELECT id FROM ranked
          WHERE global_rn <= @global_limit
             OR (logical_channel = -2 AND channel_rn <= @room_limit)
@@ -60,6 +66,8 @@ export function selectMeshcoreMessagesForHydration(
        ORDER BY m.id ASC`,
     )
     .all({
+      identity_id: identityId,
+      offline_identity_id: OFFLINE_MESHCORE_IDENTITY_ID,
       max_receipt: maxReceipt,
       global_limit: globalLimit,
       room_limit: roomLimit,

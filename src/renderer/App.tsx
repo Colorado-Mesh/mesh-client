@@ -8179,6 +8179,8 @@ function AppContent() {
                 setGlobalMessageSearchOpen(false);
               }}
               enabledProtocols={enabledProtocols}
+              meshtasticIdentityId={meshtasticIdentityId}
+              meshcoreIdentityId={meshcoreIdentityId}
               reticulumIdentityId={reticulumIdentityId}
               ownNodeIdsByProtocol={ownNodeIdsByProtocol}
               ownReticulumHashes={ownReticulumHashes}

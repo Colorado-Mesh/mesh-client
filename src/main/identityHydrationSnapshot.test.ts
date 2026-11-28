@@ -107,7 +107,7 @@ describe('identityHydrationSnapshot', () => {
       `INSERT INTO meshcore_contacts (node_id, public_key, adv_name, contact_type, last_advert, hops_away)
        VALUES (2, 'aa', 'MC', 1, 1, 1)`,
     ).run();
-    const snap = readMeshtasticIdentityHydration(d, 10);
+    const snap = readMeshtasticIdentityHydration(d, 'offline-meshtastic', 10);
     expect(snap.nodes).toHaveLength(1);
     expect(snap.meshcoreContacts).toHaveLength(1);
     expect(snap.messages).toHaveLength(1);
@@ -123,7 +123,7 @@ describe('identityHydrationSnapshot', () => {
     insert.run('second in', 1_700_000_060_000, 1_700_000_060_000);
     // A Store & Forward replay heard by another radio two hours earlier, stored last.
     insert.run('replayed', 1_699_992_800_000, 1_700_000_120_000);
-    const snap = readMeshtasticIdentityHydration(d, 2);
+    const snap = readMeshtasticIdentityHydration(d, 'offline-meshtastic', 2);
     const rows = snap.messages as { payload: string; receivedAt: number }[];
     expect(rows.map((row) => [row.payload, row.receivedAt]).sort()).toEqual([
       ['replayed', 1_700_000_120_000],
@@ -142,7 +142,9 @@ describe('identityHydrationSnapshot', () => {
       `INSERT INTO messages (sender_id, sender_name, payload, channel, timestamp)
        VALUES (2, 'B', 'merged from last year', 0, ?)`,
     ).run(1_670_000_000_000);
-    const rows = readMeshtasticMessages(d, undefined, 1) as { payload: string }[];
+    const rows = readMeshtasticMessages(d, 'offline-meshtastic', undefined, 1) as {
+      payload: string;
+    }[];
     expect(rows.map((row) => row.payload)).toEqual(['received today']);
   });
 
@@ -159,7 +161,7 @@ describe('identityHydrationSnapshot', () => {
       `INSERT INTO meshcore_messages (sender_id, sender_name, payload, channel_idx, timestamp, status)
        VALUES (3, 'R', 'ping', 0, 50, 'acked')`,
     ).run();
-    const snap = readMeshcoreIdentityHydration(d);
+    const snap = readMeshcoreIdentityHydration(d, 'offline-meshcore');
     expect(snap.contacts).toHaveLength(1);
     expect(snap.hopHistory).toHaveLength(1);
     expect(snap.messages.length).toBeGreaterThanOrEqual(1);

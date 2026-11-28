@@ -67,7 +67,10 @@ const arrivalOrder = [
 describe('message search order', () => {
   it('lists Meshtastic hits newest arrival first and returns the arrival time', () => {
     seedMeshtastic('ping');
-    const hits = runtime.searchMessages('ping', 50) as { payload: string; received_at: unknown }[];
+    const hits = runtime.searchMessages('offline-meshtastic', 'ping', 50) as {
+      payload: string;
+      received_at: unknown;
+    }[];
     expect(hits.map((h) => h.payload.replace('ping ', ''))).toEqual(arrivalOrder);
     expect(hits[0]?.received_at).toBe(base + 120_000);
     expect(hits[2]?.received_at).toBeNull();
@@ -75,20 +78,23 @@ describe('message search order', () => {
 
   it('keeps the newest arrivals when the Meshtastic search is limited', () => {
     seedMeshtastic('ping');
-    const hits = runtime.searchMessages('ping', 2) as { payload: string }[];
+    const hits = runtime.searchMessages('offline-meshtastic', 'ping', 2) as { payload: string }[];
     expect(hits.map((h) => h.payload.replace('ping ', ''))).toEqual(arrivalOrder.slice(0, 2));
   });
 
   it('orders the Meshtastic text match by arrival when full-text search is not used', () => {
     seedMeshtastic('star *');
-    const hits = runtime.searchMessages('*', 2) as { payload: string; received_at: unknown }[];
+    const hits = runtime.searchMessages('offline-meshtastic', '*', 2) as {
+      payload: string;
+      received_at: unknown;
+    }[];
     expect(hits.map((h) => h.payload.replace('star * ', ''))).toEqual(arrivalOrder.slice(0, 2));
     expect(hits[0]?.received_at).toBe(base + 120_000);
   });
 
   it('lists MeshCore hits newest arrival first and returns the arrival time', () => {
     seedMeshcore('ping');
-    const hits = runtime.searchMeshcoreMessages('ping', 50) as {
+    const hits = runtime.searchMeshcoreMessages('offline-meshcore', 'ping', 50) as {
       payload: string;
       received_at: unknown;
     }[];
@@ -99,13 +105,15 @@ describe('message search order', () => {
 
   it('keeps the newest arrivals when the MeshCore search is limited', () => {
     seedMeshcore('ping');
-    const hits = runtime.searchMeshcoreMessages('ping', 2) as { payload: string }[];
+    const hits = runtime.searchMeshcoreMessages('offline-meshcore', 'ping', 2) as {
+      payload: string;
+    }[];
     expect(hits.map((h) => h.payload.replace('ping ', ''))).toEqual(arrivalOrder.slice(0, 2));
   });
 
   it('orders the MeshCore text match by arrival when full-text search is not used', () => {
     seedMeshcore('star *');
-    const hits = runtime.searchMeshcoreMessages('*', 2) as {
+    const hits = runtime.searchMeshcoreMessages('offline-meshcore', '*', 2) as {
       payload: string;
       received_at: unknown;
     }[];
