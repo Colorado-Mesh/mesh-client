@@ -6,6 +6,7 @@ import { Buffer } from 'buffer';
 import { EventEmitter } from 'events';
 
 import { callNative, onNativeEvent } from '../../hostChannel';
+import { linkClosed, linkOpened } from '../../linkTracker';
 
 const sockets = new Map<string, DgramSocket>();
 let nextId = 1;
@@ -49,6 +50,8 @@ export class DgramSocket extends EventEmitter {
   private opened: Promise<void>;
   private bound: { address: string; port: number } | null = null;
   private closed = false;
+  /** Whether this socket holds one 'udp' count in the link tracker (set on a successful bind). */
+  private counted = false;
   /**
    * Set by connect(). The native socket stays unconnected; the shim sends to the peer and drops
    * datagrams from anyone else, which is what the kernel does for a connected socket on desktop.
@@ -133,10 +136,19 @@ export class DgramSocket extends EventEmitter {
       )
       .then(
         (r) => {
+          // Closed while the bind was in flight: the native socket is gone, nothing to report.
+          if (this.closed) return;
           this.bound = r;
+          // A bound socket is a live link (MeshCom EXTUDP may be the only one), so Android keeps
+          // the foreground service while it is open. close() balances it.
+          this.counted = true;
+          linkOpened('udp');
           this.emit('listening');
         },
-        (e: unknown) => this.emit('error', e instanceof Error ? e : new Error(String(e))),
+        (e: unknown) => {
+          if (this.closed) return;
+          this.emit('error', e instanceof Error ? e : new Error(String(e)));
+        },
       );
     return this;
   }
@@ -206,6 +218,10 @@ export class DgramSocket extends EventEmitter {
     if (this.closed) return this;
     this.closed = true;
     sockets.delete(this.id);
+    if (this.counted) {
+      this.counted = false;
+      linkClosed('udp');
+    }
     void callNative('MeshNet', 'udpClose', { id: this.id })
       .catch(() => {})
       .finally(() => {

@@ -1,8 +1,8 @@
 /**
  * Holds the Android foreground service (`MeshDevice.setBackgroundMode`) while any radio or network
  * link is live, so Android does not throttle the WebView and host worker in the background:
- * links in the host worker (TCP, BLE, Reticulum sidecar — reported via the `backgroundLinks` UI
- * request) plus USB serial ports opened by the `navigator.serial` polyfill on this thread.
+ * links in the host worker (TCP, bound UDP, BLE, Reticulum sidecar; reported via the
+ * `backgroundLinks` UI request) plus USB serial ports opened by the `navigator.serial` polyfill on this thread.
  * iOS implements `setBackgroundMode` as a no-op (BLE uses the bluetooth-central background mode).
  */
 import i18n from '@/renderer/lib/i18n';

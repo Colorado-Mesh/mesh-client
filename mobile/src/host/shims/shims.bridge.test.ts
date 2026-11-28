@@ -13,6 +13,7 @@ import nodeNet from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocketServer } from 'ws';
 
+import { activeLinkCount } from '../linkTracker';
 import { connectHostToBridge } from '../testing/bridgeHost';
 import { mobileFetch } from './nativeFetch';
 import * as dgram from './node/dgram';
@@ -262,6 +263,28 @@ describe('dgram over MeshNet', () => {
     sock.close();
     peer.close();
     stranger.close();
+  });
+
+  it('counts a bound socket as a live link until it closes (Android foreground service)', async () => {
+    const before = activeLinkCount();
+    const sock = dgram.createSocket('udp4');
+    sock.bind(0, '127.0.0.1');
+    await once(sock, 'listening');
+    expect(activeLinkCount()).toBe(before + 1);
+    sock.close();
+    await once(sock, 'close');
+    expect(activeLinkCount()).toBe(before);
+
+    // Closed before its bind answered: never counted, and no 'error' for the bind it dropped.
+    const early = dgram.createSocket('udp4');
+    const errors: unknown[] = [];
+    early.on('error', (e: unknown) => errors.push(e));
+    early.bind(0, '127.0.0.1');
+    early.close();
+    await once(early, 'close');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(activeLinkCount()).toBe(before);
+    expect(errors).toEqual([]);
   });
 });
 

@@ -1,6 +1,6 @@
 /**
- * Counts live radio/network links in the host worker (TCP/TLS sockets, BLE GATT sessions, the
- * Reticulum sidecar) and tells the UI thread when the count goes between zero and non-zero, so
+ * Counts live radio/network links in the host worker (TCP/TLS sockets, bound UDP sockets, BLE
+ * GATT sessions, the Reticulum sidecar) and tells the UI thread when the count goes between zero and non-zero, so
  * the app can hold the Android foreground service (`MeshDevice.setBackgroundMode`) only while a
  * link would otherwise be throttled in the background. Short-lived sockets (host-link RTT
  * probes) are smoothed out by the debounce.
