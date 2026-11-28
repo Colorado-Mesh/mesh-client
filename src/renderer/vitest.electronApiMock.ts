@@ -92,6 +92,7 @@ export function createElectronAPIMock(): ElectronAPI {
     db: {
       // Existing install: renderer tests never see the first-run picker unless they opt in.
       wasCreatedThisLaunch: vi.fn().mockResolvedValue(false),
+      claimLegacyMtMcIdentity: vi.fn().mockResolvedValue({ messages: 0, contacts: 0 }),
       getIncidents: vi.fn().mockResolvedValue({ incidents: {}, resolvedTombstones: {} }),
       saveIncidents: vi.fn().mockResolvedValue(undefined),
       seedIncidents: vi.fn().mockResolvedValue({ incidents: {}, resolvedTombstones: {} }),

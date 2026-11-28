@@ -1,4 +1,11 @@
 import {
+  OFFLINE_MESHCOM_IDENTITY_ID,
+  OFFLINE_MESHCORE_IDENTITY_ID,
+  OFFLINE_MESHTASTIC_IDENTITY_ID,
+  OFFLINE_RETICULUM_IDENTITY_ID,
+} from '@/shared/offlineProtocolIdentityIds';
+
+import {
   addIdentity,
   getIdentity,
   type IdentityRecord,
@@ -19,12 +26,6 @@ const meshcomOfflineProtocolStub = {
   type: 'meshcom',
   capabilities: MESHCOM_CAPABILITIES,
 } as Protocol;
-
-/** Stable identity bucket for SQLite hydration before the first RF connect. */
-export const OFFLINE_MESHTASTIC_IDENTITY_ID = 'offline-meshtastic' as IdentityId;
-export const OFFLINE_MESHCORE_IDENTITY_ID = 'offline-meshcore' as IdentityId;
-export const OFFLINE_RETICULUM_IDENTITY_ID = 'offline-reticulum' as IdentityId;
-export const OFFLINE_MESHCOM_IDENTITY_ID = 'offline-meshcom' as IdentityId;
 
 const OFFLINE_IDENTITY_BY_PROTOCOL: Record<MeshProtocol, IdentityId> = {
   meshtastic: OFFLINE_MESHTASTIC_IDENTITY_ID,
@@ -84,4 +85,28 @@ export function tryReuseOfflineProtocolIdentity(protocol: MeshProtocol): Identit
     return id;
   }
   return null;
+}
+
+export {
+  OFFLINE_MESHCOM_IDENTITY_ID,
+  OFFLINE_MESHCORE_IDENTITY_ID,
+  OFFLINE_MESHTASTIC_IDENTITY_ID,
+  OFFLINE_RETICULUM_IDENTITY_ID,
+} from '@/shared/offlineProtocolIdentityIds';
+
+/**
+ * One-time attribution of legacy Meshtastic/MeshCore rows (`identity_id = ''`) to `identityId`.
+ */
+export async function claimLegacyMtMcIdentity(
+  protocol: 'meshtastic' | 'meshcore',
+  identityId: IdentityId,
+): Promise<void> {
+  try {
+    await window.electronAPI.db.claimLegacyMtMcIdentity(protocol, identityId);
+  } catch (err) {
+    console.debug(
+      '[offlineProtocolIdentities] claimLegacyMtMcIdentity failed',
+      err instanceof Error ? err.message : String(err),
+    );
+  }
 }

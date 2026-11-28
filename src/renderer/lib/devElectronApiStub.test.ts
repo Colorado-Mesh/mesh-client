@@ -38,7 +38,7 @@ describe('devElectronApiStub', () => {
 
   it('returns no-op IPC surface with expected namespaces', async () => {
     const api = createDevElectronApiStub();
-    await expect(api.db.getMessages()).resolves.toEqual([]);
+    await expect(api.db.getMessages('offline-meshtastic')).resolves.toEqual([]);
     await expect(api.db.getBlockedContacts('reticulum', 'identity')).resolves.toEqual([]);
     await expect(api.db.blockContact('reticulum', 'identity', 'hash')).resolves.toEqual({
       changes: 1,

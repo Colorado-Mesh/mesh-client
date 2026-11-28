@@ -150,6 +150,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       clearTeamMembers: noopAsync,
       saveMessage: noopAsync,
       getMessages: async () => [],
+      claimLegacyMtMcIdentity: async () => ({ messages: 0, contacts: 0 }),
       getMeshtasticIdentityHydration: async () => ({
         nodes: [],
         meshcoreContacts: [],

@@ -112,7 +112,10 @@ function handleTextMessage(
       return;
     }
     persistDbWrite('meshtastic ingest echo message', () =>
-      window.electronAPI.db.saveMessage(withMeshtasticChannelIdentity(incoming)),
+      window.electronAPI.db.saveMessage({
+        ...withMeshtasticChannelIdentity(incoming),
+        identity_id: identityId,
+      }),
     );
     return;
   }
@@ -187,7 +190,10 @@ function handleTextMessage(
 
   relayMeshtasticChatToTak(identityId, incoming);
   persistDbWrite('meshtastic ingest message', () =>
-    window.electronAPI.db.saveMessage(withMeshtasticChannelIdentity(incoming)),
+    window.electronAPI.db.saveMessage({
+      ...withMeshtasticChannelIdentity(incoming),
+      identity_id: identityId,
+    }),
   );
 }
 

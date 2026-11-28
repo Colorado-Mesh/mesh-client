@@ -1,4 +1,5 @@
 import type { MeshcoreContactDbRow } from './meshcore/meshcoreHookTypes';
+import { OFFLINE_MESHCORE_IDENTITY_ID } from './offlineProtocolIdentities';
 
 export interface MeshcoreContactPathDiagnosticRow {
   nodeId: number;
@@ -29,7 +30,9 @@ export async function fetchMeshcoreContactPathDiagnostics(): Promise<
   }
   try {
     const [contacts, pathRows] = await Promise.all([
-      window.electronAPI.db.getMeshcoreContacts() as Promise<MeshcoreContactDbRow[]>,
+      window.electronAPI.db.getMeshcoreContacts(OFFLINE_MESHCORE_IDENTITY_ID) as Promise<
+        MeshcoreContactDbRow[]
+      >,
       window.electronAPI.db.getAllMeshcorePathHistory(),
     ]);
     const bestByNode = new Map<

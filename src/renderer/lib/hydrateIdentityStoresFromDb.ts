@@ -65,8 +65,10 @@ export function mergeMeshcoreDbMessageRowsForHydration(
   return Array.from(byId.values()).sort((a, b) => a.id - b.id);
 }
 
-export async function loadMeshcoreMessagesForHydration(): Promise<MeshcoreMessageDbRow[]> {
-  const rows = await window.electronAPI.db.getMeshcoreMessagesForHydration({
+export async function loadMeshcoreMessagesForHydration(
+  identityId: IdentityId,
+): Promise<MeshcoreMessageDbRow[]> {
+  const rows = await window.electronAPI.db.getMeshcoreMessagesForHydration(identityId, {
     globalLimit: MESHCORE_DB_MESSAGE_LOAD_LIMIT,
     perChannelLimit: MESHCORE_DB_PER_CHANNEL_MESSAGE_LOAD_LIMIT,
     roomLimit: MESHCORE_DB_ROOM_MESSAGE_LOAD_LIMIT,
@@ -191,7 +193,11 @@ export async function hydrateMeshtasticMessagesFromDb(
   messagesMode: 'upsert' | 'replace' = 'upsert',
   isCurrent?: () => boolean,
 ): Promise<void> {
-  const msgs = await window.electronAPI.db.getMessages(undefined, getMeshtasticMessageLoadLimit());
+  const msgs = await window.electronAPI.db.getMessages(
+    identityId,
+    undefined,
+    getMeshtasticMessageLoadLimit(),
+  );
   if (isCurrent && !isCurrent()) return;
   applyMeshtasticMessagesFromRows(identityId, msgs, messagesMode);
 }
@@ -233,12 +239,12 @@ function meshcoreSavedHopRowsFromHydrationParts(
 }
 
 /** Fetch MeshCore contacts, hops, and fair message window in one IPC round-trip. */
-export async function loadMeshcoreIdentityHydrationSnapshot(): Promise<{
+export async function loadMeshcoreIdentityHydrationSnapshot(identityId: IdentityId): Promise<{
   contacts: MeshcoreContactDbRow[];
   savedNodes: MeshcoreSavedNodeHopRow[];
   messages: MeshcoreMessageDbRow[];
 }> {
-  const snap = await window.electronAPI.db.getMeshcoreIdentityHydration({
+  const snap = await window.electronAPI.db.getMeshcoreIdentityHydration(identityId, {
     globalLimit: MESHCORE_DB_MESSAGE_LOAD_LIMIT,
     perChannelLimit: MESHCORE_DB_PER_CHANNEL_MESSAGE_LOAD_LIMIT,
     roomLimit: MESHCORE_DB_ROOM_MESSAGE_LOAD_LIMIT,
@@ -256,7 +262,7 @@ export async function hydrateMeshcoreNodesFromDb(
   nodesMode: 'upsert' | 'replace' = 'upsert',
   isCurrent?: () => boolean,
 ): Promise<void> {
-  const snap = await loadMeshcoreIdentityHydrationSnapshot();
+  const snap = await loadMeshcoreIdentityHydrationSnapshot(identityId);
   // Before mapping: mapping saved rows resumes the receipt clock.
   if (isCurrent && !isCurrent()) return;
   const mapped = mapMeshcoreDbRowsToChatMessages(snap.messages);
@@ -345,7 +351,7 @@ export async function hydrateMeshcoreMessagesFromDb(
   messagesMode: 'upsert' | 'replace' = 'upsert',
   isCurrent?: () => boolean,
 ): Promise<void> {
-  const snap = await loadMeshcoreIdentityHydrationSnapshot();
+  const snap = await loadMeshcoreIdentityHydrationSnapshot(identityId);
   if (isCurrent && !isCurrent()) return;
   applyMeshcoreMessagesFromSnapshot(identityId, snap.messages, snap.contacts, messagesMode);
 }
@@ -368,6 +374,7 @@ async function hydrateMeshtasticIdentity(
   const nodesMode = opts.nodesMode ?? 'upsert';
   if (loadNodes && loadMessages) {
     const snap = await window.electronAPI.db.getMeshtasticIdentityHydration(
+      identityId,
       getMeshtasticMessageLoadLimit(),
     );
     if (!isCurrent()) return;
@@ -397,7 +404,7 @@ async function hydrateMeshcoreIdentity(
   const messagesMode = opts.messagesMode ?? 'upsert';
   const nodesMode = opts.nodesMode ?? 'upsert';
   if (loadNodes || loadMessages) {
-    const snap = await loadMeshcoreIdentityHydrationSnapshot();
+    const snap = await loadMeshcoreIdentityHydrationSnapshot(identityId);
     if (!isCurrent()) return;
     if (loadNodes) {
       const mapped = mapMeshcoreDbRowsToChatMessages(snap.messages);
@@ -530,6 +537,11 @@ export async function hydrateIdentityStoresFromDb(
   const loadNodes = opts.nodes !== false;
   const loadMessages = opts.messages !== false;
   if (!loadNodes && !loadMessages) return;
+
+  if (protocol === 'meshtastic' || protocol === 'meshcore') {
+    const { claimLegacyMtMcIdentity } = await import('./offlineProtocolIdentities');
+    await claimLegacyMtMcIdentity(protocol, identityId);
+  }
 
   const hydrator = IDENTITY_STORE_HYDRATORS[protocol];
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.

@@ -64,6 +64,7 @@ import {
 import { meshcoreTraceCancelledForCliPreempt } from '../lib/meshcoreRepeaterTracePath';
 import { meshcoreTracePathLenToHops } from '../lib/meshcoreUtils';
 import { effectiveLastHeardMs, getNodeStatus } from '../lib/nodeStatus';
+import { OFFLINE_MESHCORE_IDENTITY_ID } from '../lib/offlineProtocolIdentities';
 import type { PathRecord } from '../lib/pathHistoryTypes';
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import { REPEATER_CLI_MAX_COMMAND_LENGTH } from '../lib/repeaterCommandService';
@@ -536,7 +537,7 @@ export default function RepeatersPanel({
 
   useEffect(() => {
     void window.electronAPI.db
-      .getMeshcoreContacts()
+      .getMeshcoreContacts(OFFLINE_MESHCORE_IDENTITY_ID)
       .then((rows) => {
         const m = new Map<
           number,

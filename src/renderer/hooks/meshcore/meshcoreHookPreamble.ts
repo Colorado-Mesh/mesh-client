@@ -143,6 +143,7 @@ export function isMeshcoreRoomChatMessage(msg: {
 export function messageToDbRow(
   msg: ChatMessage,
   radioNodeId?: number | null,
+  identityId?: string | null,
 ): Parameters<typeof window.electronAPI.db.saveMeshcoreMessage>[0] {
   const received_via =
     msg.receivedVia === 'rf' || msg.receivedVia === 'mqtt' || msg.receivedVia === 'both'
@@ -157,6 +158,7 @@ export function messageToDbRow(
   }
   const channel_idx = meshcoreMessageChannelIndex(msg.channel, msg.to, msg.roomServerId);
   return {
+    identity_id: identityId ?? '',
     sender_id,
     sender_name: msg.sender_name ?? null,
     payload: msg.payload,
@@ -1003,11 +1005,14 @@ export interface MergeMeshcoreDbContactsRefs {
 
 /** Merge persisted SQLite contacts into an in-memory node map (off-radio imports, favorited flags). */
 export async function mergeMeshcoreContactsFromDbIntoNodeMap(
+  identityId: string,
   nextNodes: Map<number, MeshNode>,
   prevSnap: Map<number, MeshNode>,
   refs: MergeMeshcoreDbContactsRefs,
 ): Promise<void> {
-  const dbContacts = (await window.electronAPI.db.getMeshcoreContacts()) as MeshcoreContactDbRow[];
+  const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
+    identityId,
+  )) as MeshcoreContactDbRow[];
   for (const row of dbContacts) {
     if (refs.pubKeyByNodeId.has(row.node_id)) continue;
     const bytes = meshcoreFullPubKeyBytesFromContactDbHex(row.public_key);

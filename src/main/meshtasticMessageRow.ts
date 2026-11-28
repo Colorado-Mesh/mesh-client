@@ -1,7 +1,10 @@
+import { OFFLINE_MESHTASTIC_IDENTITY_ID } from '../shared/offlineProtocolIdentityIds';
 import type { NodeSqliteDB } from './db-compat';
+import { clampMtMcIdentityId, mtMcIdentityMatchSql } from './mtMcIdentityDb';
 
 /** One Meshtastic chat row as `db:saveMessage` binds it, after IPC validation. */
 export interface MeshtasticMessageRowParams {
+  identity_id?: string;
   sender_id: number;
   sender_name: string;
   payload: string;
@@ -29,17 +32,23 @@ export interface MeshtasticMessageRowParams {
 }
 
 export function persistMeshtasticMessage(db: NodeSqliteDB, params: MeshtasticMessageRowParams) {
+  const identity_id = clampMtMcIdentityId(params.identity_id) || OFFLINE_MESHTASTIC_IDENTITY_ID;
+  const bindParams = {
+    ...params,
+    identity_id,
+    offline_identity_id: OFFLINE_MESHTASTIC_IDENTITY_ID,
+  };
   const inserted = db
     .prepareOnce(
-      `INSERT OR IGNORE INTO messages (sender_id, sender_name, payload, channel, timestamp, packet_id, status, error, emoji, reply_id, to_node, mqtt_status, received_via, reply_preview_text, reply_preview_sender, rx_hops, via_store_forward, radio_node_id, channel_key, received_at)
-      VALUES (@sender_id, @sender_name, @payload, @channel, @timestamp, @packet_id, @status, @error, @emoji, @reply_id, @to_node, @mqtt_status, @received_via, @reply_preview_text, @reply_preview_sender, @rx_hops, @via_store_forward, @radio_node_id, @channel_key, @received_at)`,
+      `INSERT OR IGNORE INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp, packet_id, status, error, emoji, reply_id, to_node, mqtt_status, received_via, reply_preview_text, reply_preview_sender, rx_hops, via_store_forward, radio_node_id, channel_key, received_at)
+      VALUES (@identity_id, @sender_id, @sender_name, @payload, @channel, @timestamp, @packet_id, @status, @error, @emoji, @reply_id, @to_node, @mqtt_status, @received_via, @reply_preview_text, @reply_preview_sender, @rx_hops, @via_store_forward, @radio_node_id, @channel_key, @received_at)`,
     )
-    .run(params);
+    .run(bindParams);
   return inserted.changes > 0 || params.packet_id == null || params.received_at == null
     ? inserted
     : db
         .prepareOnce(
-          'UPDATE messages SET received_at=@received_at WHERE sender_id=@sender_id AND packet_id=@packet_id AND received_at IS NULL',
+          `UPDATE messages SET received_at=@received_at, identity_id = CASE WHEN identity_id = '' THEN @identity_id ELSE identity_id END WHERE ${mtMcIdentityMatchSql()} AND sender_id=@sender_id AND packet_id=@packet_id AND received_at IS NULL`,
         )
-        .run(params);
+        .run(bindParams);
 }

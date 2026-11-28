@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { OFFLINE_MESHCORE_IDENTITY_ID } from '../shared/offlineProtocolIdentityIds';
 import { NodeSqliteDB } from './db-compat';
 import { runSchemaUpgrade } from './db-schema-sync';
 
@@ -40,6 +41,7 @@ const REBOOTED_RTC_SEC = NOW_SEC - 220 * 86_400;
 
 function contactRow(lastAdvert: number | null) {
   return {
+    identity_id: OFFLINE_MESHCORE_IDENTITY_ID,
     node_id: NODE_ID,
     public_key: 'bc'.repeat(32),
     adv_name: 'JC MINI RPTR 1',
