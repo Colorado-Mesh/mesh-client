@@ -194,6 +194,7 @@ import { UnseenEmergencyBanner } from './components/incident/UnseenEmergencyBann
 import LanguageSelector from './components/LanguageSelector';
 import { MeshcoreFloodAdvertHeaderButton } from './components/MeshcoreFloodAdvertHeaderButton';
 import { MeshcoreWaitingMessagesHeaderIndicator } from './components/MeshcoreWaitingMessagesHeaderIndicator';
+import { MeshProfileSwitcher } from './components/MeshProfileSwitcher';
 import { ProtocolAutoConnectCoordinator } from './components/ProtocolAutoConnectCoordinator';
 import { ProtocolSwitcher } from './components/ProtocolSwitcher';
 import RemoteAdminErrorNotifier from './components/RemoteAdminErrorNotifier';
@@ -431,6 +432,7 @@ import {
 } from './lib/meshcoreRoomMembership';
 import { isMeshcoreDmExcludedHwModel, pubkeyToNodeId } from './lib/meshcoreUtils';
 import { meshNodeStubForDetailModal } from './lib/meshNodeStubForDetail';
+import { bootstrapMeshProfiles } from './lib/meshProfiles/switchMeshProfile';
 import {
   shouldAutoLaunchMeshtasticMqtt,
   shouldMaintainMeshtasticMqttConnection,
@@ -1043,6 +1045,7 @@ function AppContent() {
 
   useLayoutEffect(() => {
     ensureOfflineProtocolIdentities();
+    void bootstrapMeshProfiles();
   }, []);
 
   useLayoutEffect(() => {
@@ -5657,6 +5660,7 @@ function AppContent() {
                   >
                     <Search aria-hidden className={ICON_MD} size={16} />
                   </button>
+                  <MeshProfileSwitcher />
                   <div className="shrink-0">
                     <LanguageSelector />
                   </div>

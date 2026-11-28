@@ -1533,6 +1533,11 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1522: 'src/main/device-backup-file.ts:exportWrite',
   mcL1523: 'src/main/device-backup-file.ts:importRead',
   mcL1524: 'src/main/index.ts:localApiRegistration',
+  mcL1525: 'src/renderer/lib/meshProfiles/switchMeshProfile.ts:bootstrap',
+  mcL1526: 'src/renderer/hooks/useMeshProfiles.ts:switch',
+  mcL1527: 'src/renderer/components/MeshProfilesSection.tsx:create',
+  mcL1528: 'src/renderer/components/MeshProfilesSection.tsx:rename',
+  mcL1529: 'src/renderer/components/MeshProfilesSection.tsx:archive',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

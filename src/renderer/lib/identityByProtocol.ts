@@ -1,6 +1,7 @@
 import { type IdentityRecord, useIdentityStore } from '../stores/identityStore';
 import { useMessageStore } from '../stores/messageStore';
 import { useNodeStore } from '../stores/nodeStore';
+import { getActiveMeshProfileHistoryIdentityId } from './meshProfiles/meshProfileHistoryIdentity';
 import { getOfflineIdentityIdForProtocol } from './offlineProtocolIdentities';
 import type { IdentityId, MeshProtocol } from './types';
 
@@ -33,7 +34,10 @@ function preferOfflineIdentityIfPrimaryEmpty(
   primaryId: IdentityId,
   identities: Record<IdentityId, IdentityRecord>,
 ): IdentityId {
-  const offlineId = getOfflineIdentityIdForProtocol(protocol);
+  const offlineId =
+    protocol === 'meshtastic' || protocol === 'meshcore'
+      ? getActiveMeshProfileHistoryIdentityId(protocol)
+      : getOfflineIdentityIdForProtocol(protocol);
   if (primaryId === offlineId) return primaryId;
 
   if (hasConnectedTransport(identities, primaryId)) {

@@ -14,13 +14,6 @@ function notImplemented(event: IpcMainInvokeEvent, channel: string): never {
 }
 
 export function registerHobbyistGapsStubHandlers(ipcMain: IpcMain): void {
-  ipcMain.handle('meshProfile:list', (event) => notImplemented(event, 'meshProfile:list'));
-  ipcMain.handle('meshProfile:create', (event) => notImplemented(event, 'meshProfile:create'));
-  ipcMain.handle('meshProfile:rename', (event) => notImplemented(event, 'meshProfile:rename'));
-  ipcMain.handle('meshProfile:archive', (event) => notImplemented(event, 'meshProfile:archive'));
-  ipcMain.handle('meshProfile:setActive', (event) =>
-    notImplemented(event, 'meshProfile:setActive'),
-  );
   ipcMain.handle('wardrive:start', (event) => notImplemented(event, 'wardrive:start'));
   ipcMain.handle('wardrive:stop', (event) => notImplemented(event, 'wardrive:stop'));
   ipcMain.handle('wardrive:list', (event) => notImplemented(event, 'wardrive:list'));

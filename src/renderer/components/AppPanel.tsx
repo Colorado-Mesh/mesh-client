@@ -106,6 +106,7 @@ import { ConfirmModal } from './ConfirmModal';
 import { HelpTooltip } from './HelpTooltip';
 import LocalApiSettingsSection from './LocalApiSettingsSection';
 import { MeshComCallsignWatchlistSettings } from './MeshComCallsignWatchlistSettings';
+import { MeshProfilesSection } from './MeshProfilesSection';
 import NotificationSoundSettings from './NotificationSoundSettings';
 import SavedLocationsSection from './SavedLocationsSection';
 import { ThemePicker } from './ThemePicker';
@@ -989,6 +990,10 @@ export default function AppPanel({
         <h2 className="text-ink-200 text-xl font-semibold">{t('appPanel.title')}</h2>
         <DocsSiteLink href={SETTINGS_DOCS_URL} />
       </div>
+
+      <SettingsCollapsible title={t('meshProfiles.sectionTitle')}>
+        <MeshProfilesSection />
+      </SettingsCollapsible>
 
       <SettingsCollapsible
         title={t('appPanel.protocolsSection')}

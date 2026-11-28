@@ -188,6 +188,7 @@ import { registerIncidentIpcHandlers } from './ipc/incident-handlers';
 import { registerLinuxBluetoothIpcHandlers } from './ipc/linux-bluetooth-handlers';
 import { registerLiveMapWindows } from './ipc/live-map-handlers';
 import { registerMapOverlayIpcHandlers } from './ipc/map-overlay-handlers';
+import { registerMeshProfileHandlers } from './ipc/mesh-profile-handlers';
 import {
   registerMtMcIdentityDbIpcHandlers,
   resolvePersistedMtMcIdentityId,
@@ -7339,6 +7340,14 @@ registerTakIpcHandlers({
 });
 
 registerDeviceBackupHandlers(ipcMain);
+registerMeshProfileHandlers({
+  ipcMain,
+  assertIpcSender: (event, channel) => {
+    assertIpcSender(event as Parameters<typeof assertIpcSender>[0], channel);
+  },
+  getDatabase,
+  finishDbIpcHandler,
+});
 registerHobbyistGapsStubHandlers(ipcMain);
 
 registerReticulumIpcHandlers({

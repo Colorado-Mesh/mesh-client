@@ -838,6 +838,20 @@ const appEntries: readonly SettingSearchEntry[] = [
     sectionKey: 'localApi.sectionTitle',
     keywords: ['credentials', 'password', 'basic auth'],
   },
+  {
+    id: 'app.meshProfiles',
+    slot: 'App',
+    labelKey: 'meshProfiles.description',
+    sectionKey: 'meshProfiles.sectionTitle',
+    keywords: ['travel', 'profile', 'mesh', 'history', 'mqtt', 'switch'],
+  },
+  {
+    id: 'app.meshProfiles.activeProfile',
+    slot: 'App',
+    labelKey: 'meshProfiles.headerSwitcherAria',
+    sectionKey: 'meshProfiles.sectionTitle',
+    keywords: ['travel', 'profile', 'active', 'header', 'switch'],
+  },
 ];
 
 export const appSurface: SettingsSearchSurface = {
@@ -848,6 +862,8 @@ export const appSurface: SettingsSearchSurface = {
     { path: 'src/renderer/components/AppAiSection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/AppTranslationSection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/LocalApiSettingsSection.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/MeshProfilesSection.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/MeshProfileSwitcher.tsx', sweepAllKeys: true },
   ],
   exempt: {
     'aiSummary.bundledEngine': 'AI setting help, option, status or child action; parent is indexed',
@@ -1121,5 +1137,18 @@ export const appSurface: SettingsSearchSurface = {
     'localApi.saveCredentials': 'button grouped under indexed credential fields',
     'localApi.credentialsConfiguredHint': 'status under indexed credential controls',
     'localApi.credentialsMissingHint': 'status under indexed credential controls',
+
+    'meshProfiles.created': 'success toast, not a control',
+    'meshProfiles.renamed': 'success toast, not a control',
+    'meshProfiles.archived': 'success toast, not a control',
+    'meshProfiles.*Failed': 'error toast, not a control',
+    'meshProfiles.*Aria': 'accessible-name variant of an indexed mesh profile control',
+    'meshProfiles.*Placeholder': 'placeholder of the indexed mesh profile create fields',
+    'meshProfiles.renameButton': 'child action of the indexed mesh profiles section',
+    'meshProfiles.switchButton': 'child action of the indexed mesh profiles section',
+    'meshProfiles.archiveButton': 'child action of the indexed mesh profiles section',
+    'meshProfiles.activeBadge': 'status badge beside the indexed switch action',
+    'meshProfiles.createHeading': 'subsection heading under the indexed mesh profiles section',
+    'meshProfiles.createButton': 'child action of the indexed mesh profiles section',
   },
 };
