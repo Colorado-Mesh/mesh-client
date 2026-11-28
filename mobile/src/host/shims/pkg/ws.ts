@@ -6,6 +6,7 @@
  */
 import { Buffer } from 'buffer';
 import { EventEmitter } from 'events';
+import { Duplex, type DuplexOptions } from 'readable-stream';
 
 import { callNative, onNativeEvent } from '../../hostChannel';
 
@@ -170,6 +171,88 @@ export class WebSocketServer extends EventEmitter {
     throw new Error('WebSocket servers are not available on mobile');
   }
 }
+
+/**
+ * `ws.createWebSocketStream`: a byte Duplex over a client socket. mqtt.js takes its Node path in
+ * the host worker (shims/pkg/mqtt-is-browser.ts) and reaches `ws://` and `wss://` brokers through
+ * this (mqtt/build/lib/connect/ws.js). Follows the `ws` package: writes wait for the socket to
+ * open, the socket's close ends the readable side, and a socket error destroys the stream.
+ */
+export function createWebSocketStream(ws: WebSocketShim, options?: DuplexOptions): Duplex {
+  let terminateOnDestroy = true;
+  // readable-stream's typings predate autoDestroy/emitClose, which its runtime (v4) supports.
+  const duplex = new Duplex({
+    ...options,
+    autoDestroy: false,
+    emitClose: false,
+    objectMode: false,
+    writableObjectMode: false,
+  } as DuplexOptions);
+  const emitClose = () => {
+    duplex.emit('close');
+  };
+
+  ws.on('message', (msg: Buffer) => {
+    duplex.push(msg);
+  });
+  ws.once('error', (err: Error) => {
+    if (duplex.destroyed) return;
+    terminateOnDestroy = false;
+    duplex.destroy(err);
+  });
+  ws.once('close', () => {
+    if (duplex.destroyed) return;
+    duplex.push(null);
+  });
+
+  duplex._destroy = (err, callback) => {
+    if (ws.readyState === ws.CLOSED) {
+      callback(err);
+      queueMicrotask(emitClose);
+      return;
+    }
+    ws.once('close', () => {
+      callback(err);
+      queueMicrotask(emitClose);
+    });
+    if (terminateOnDestroy) ws.terminate();
+  };
+  duplex._final = (callback) => {
+    if (ws.readyState === ws.CONNECTING) {
+      ws.once('open', () => {
+        duplex._final(callback);
+      });
+      return;
+    }
+    if (ws.readyState === ws.CLOSED) {
+      callback();
+      return;
+    }
+    ws.once('close', () => {
+      callback();
+    });
+    ws.close();
+  };
+  duplex._read = () => {};
+  duplex._write = (chunk, encoding, callback) => {
+    if (ws.readyState === ws.CONNECTING) {
+      ws.once('open', () => {
+        duplex._write(chunk, encoding, callback);
+      });
+      return;
+    }
+    ws.send(chunk, callback);
+  };
+  duplex.on('end', () => {
+    if (!duplex.destroyed && duplex.writableFinished) duplex.destroy();
+  });
+  return duplex;
+}
+
+// The `ws` package hangs the helper on its default export, and mqtt.js calls it from there.
+(
+  WebSocketShim as unknown as { createWebSocketStream: typeof createWebSocketStream }
+).createWebSocketStream = createWebSocketStream;
 
 export default WebSocketShim;
 export { WebSocketShim as WebSocket };

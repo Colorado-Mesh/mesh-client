@@ -91,6 +91,15 @@ describe('fetch over MeshNet', () => {
     expect(await r.text()).toBe('one,two,three');
   });
 
+  it("refuses a redirect when redirect is 'error' (as Node's fetch does)", async () => {
+    await expect(mobileFetch(`${httpBase}/redirect`, { redirect: 'error' })).rejects.toThrow(
+      TypeError,
+    );
+    // 'manual' still hands back the 3xx itself.
+    const manual = await mobileFetch(`${httpBase}/redirect`, { redirect: 'manual' });
+    expect(manual.status).toBe(302);
+  });
+
   it('handles 204 and HEAD without a body', async () => {
     const r = await mobileFetch(`${httpBase}/nocontent`);
     expect(r.status).toBe(204);
@@ -202,6 +211,58 @@ describe('dgram over MeshNet', () => {
     sock.close();
     peer.close();
   });
+
+  it('connects to one peer as udp-bridge does: send(msg, cb), only the peer is heard', async () => {
+    const peer = nodeDgram.createSocket('udp4');
+    peer.on('message', (m, rinfo) => {
+      peer.send(Buffer.concat([Buffer.from('ack:'), m]), rinfo.port, rinfo.address);
+    });
+    peer.bind(0, '127.0.0.1');
+    await once(peer, 'listening');
+    const stranger = nodeDgram.createSocket('udp4');
+    stranger.bind(0, '127.0.0.1');
+    await once(stranger, 'listening');
+
+    const sock = dgram.createSocket('udp4');
+    sock.bind(0, '127.0.0.1');
+    await once(sock, 'listening');
+    const heard: string[] = [];
+    sock.on('message', (m: Buffer) => heard.push(m.toString()));
+    // udp-bridge connects synchronously after bind and sends without an address.
+    sock.connect(peer.address().port, '127.0.0.1');
+    expect(sock.remoteAddress()).toEqual({
+      address: '127.0.0.1',
+      family: 'IPv4',
+      port: peer.address().port,
+    });
+    const sent = await new Promise<number>((resolve, reject) => {
+      sock.send(Buffer.from('hello'), (err: Error | null, bytes?: number) => {
+        if (err) reject(err);
+        else resolve(bytes ?? 0);
+      });
+    });
+    expect(sent).toBe(5);
+    await expect.poll(() => heard).toEqual(['ack:hello']);
+    // A datagram from anyone else is dropped, as the kernel does for a connected socket.
+    stranger.send(Buffer.from('spoof'), sock.address().port, '127.0.0.1');
+    peer.send(Buffer.from('peer-again'), sock.address().port, '127.0.0.1');
+    await expect.poll(() => heard).toEqual(['ack:hello', 'peer-again']);
+
+    sock.disconnect();
+    expect(() => sock.remoteAddress()).toThrow(
+      expect.objectContaining({ code: 'ERR_SOCKET_DGRAM_NOT_CONNECTED' }),
+    );
+    // Not connected: a destination-free send fails instead of sending to port NaN.
+    const err = await new Promise<Error | null>((resolve) => {
+      sock.send(Buffer.from('x'), (e: Error | null) => {
+        resolve(e);
+      });
+    });
+    expect(err).toEqual(expect.objectContaining({ code: 'ERR_SOCKET_DGRAM_NOT_CONNECTED' }));
+    sock.close();
+    peer.close();
+    stranger.close();
+  });
 });
 
 describe('dns over MeshNet', () => {
@@ -245,6 +306,46 @@ describe('ws over MeshNet', () => {
     ws.close(1000, 'bye');
     const [code] = (await closed) as [number];
     expect(code).toBe(1000);
+    wss.close();
+  });
+
+  it('createWebSocketStream carries MQTT frames as mqtt.js uses it (ws:// and wss:// brokers)', async () => {
+    // A minimal MQTT-over-WebSocket broker: CONNECT in, CONNACK out, then it hangs up.
+    const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+    await once(wss, 'listening');
+    let protocol = '';
+    let received = Buffer.alloc(0);
+    wss.on('connection', (client) => {
+      protocol = client.protocol;
+      client.on('message', (data: Buffer) => {
+        received = Buffer.concat([received, data]);
+        client.send(Buffer.from([0x20, 0x02, 0x00, 0x00]));
+        setTimeout(() => {
+          client.close(1000);
+        }, 20);
+      });
+    });
+    const port = (wss.address() as AddressInfo).port;
+    const ws = new WebSocketShim(`ws://127.0.0.1:${port}/mqtt`, ['mqtt'], {});
+    const create = (
+      WebSocketShim as unknown as {
+        createWebSocketStream?: (s: WebSocketShim) => NodeJS.ReadWriteStream;
+      }
+    ).createWebSocketStream;
+    expect(typeof create).toBe('function');
+    const stream = create!(ws);
+    const chunks: Buffer[] = [];
+    stream.on('data', (c: Buffer) => chunks.push(Buffer.from(c)));
+    const ended = once(stream, 'end');
+    // Written before the socket opens: the stream holds it until open.
+    const connect = Buffer.from([
+      0x10, 0x0c, 0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x3c, 0x00, 0x00,
+    ]);
+    stream.write(connect);
+    await ended;
+    expect(protocol).toBe('mqtt');
+    expect(Array.from(received)).toEqual(Array.from(connect));
+    expect(Array.from(Buffer.concat(chunks))).toEqual([0x20, 0x02, 0x00, 0x00]);
     wss.close();
   });
 });

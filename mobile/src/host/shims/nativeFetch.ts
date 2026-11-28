@@ -134,6 +134,9 @@ export async function mobileFetch(
   }
   signal?.addEventListener('abort', abort, { once: true });
 
+  // 'error' (used by the AI, announcement, map and translation fetches) must refuse a redirect,
+  // not follow it: the native layer does not follow, and a 3xx answer rejects below.
+  const redirectMode = init?.redirect ?? req?.redirect ?? 'follow';
   let start: HttpStartResult;
   try {
     start = await callNative<HttpStartResult>('MeshNet', 'httpRequest', {
@@ -142,13 +145,19 @@ export async function mobileFetch(
       method,
       headers,
       bodyB64: bodyBytes ? Buffer.from(bodyBytes).toString('base64') : undefined,
-      followRedirects: init?.redirect !== 'manual',
+      followRedirects: redirectMode === 'follow',
     });
   } catch (err) {
     sinks.delete(id);
     signal?.removeEventListener('abort', abort);
     if (signal?.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
     throw new TypeError(`fetch failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (redirectMode === 'error' && start.status >= 300 && start.status < 400) {
+    sinks.delete(id);
+    signal?.removeEventListener('abort', abort);
+    void callNative('MeshNet', 'httpCancel', { id }).catch(() => {});
+    throw new TypeError('fetch failed: unexpected redirect');
   }
 
   const nullBody = method === 'HEAD' || start.status === 204 || start.status === 304;
