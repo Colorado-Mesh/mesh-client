@@ -108,6 +108,8 @@ interface MeshcoreWaitingMessagesDrainDeps {
   isDrainCurrent: () => boolean;
   /** Identity captured when this drain started — flush must not follow a later identity switch. */
   boundIdentityId: string | null;
+  /** Companion node id captured with the identity. Fallback DB rows must stay on this radio. */
+  boundRadioNodeId: number;
   connectionType: 'ble' | 'serial' | 'tcp';
   readNodes: () => Map<number, MeshNode>;
   addMessagesBatch: (msgs: ChatMessage[]) => void;
@@ -214,7 +216,11 @@ function flushMeshcoreWaitingBatch(opts: FlushMeshcoreWaitingBatchOptions): void
 }
 
 /** Persist under the drain's identity. addMessagesBatch follows the live ref, which teardown nulls. */
-function persistMeshcoreWaitingMessages(identityId: string, batch: ChatMessage[]): void {
+function persistMeshcoreWaitingMessages(
+  identityId: string,
+  batch: ChatMessage[],
+  radioNodeId: number,
+): void {
   for (const msg of batch) {
     const result = upsertMeshcoreMessageWithDedup(identityId, msg);
     if (!(result.inserted || result.storeUpdated)) continue;
@@ -222,7 +228,7 @@ function persistMeshcoreWaitingMessages(identityId: string, batch: ChatMessage[]
       result.message.status === 'sending' && isMeshcoreRoomChatMessage(result.message);
     if (skipSendingRoomPersist) continue;
     void window.electronAPI.db
-      .saveMeshcoreMessage(messageToDbRow(result.message))
+      .saveMeshcoreMessage(messageToDbRow(result.message, radioNodeId))
       .catch((e: unknown) => {
         console.warn(
           'mcL1522 [meshcoreConnSideEffects] saveMeshcoreMessage (waiting batch) error ' +
@@ -236,7 +242,11 @@ function flushMeshcoreWaitingState(
   state: MeshcoreWaitingMessagesDrainState,
   deps: Pick<
     MeshcoreWaitingMessagesDrainDeps,
-    'isDrainCurrent' | 'boundIdentityId' | 'addMessagesBatch' | 'meshcoreIdentityIdRef'
+    | 'isDrainCurrent'
+    | 'boundIdentityId'
+    | 'boundRadioNodeId'
+    | 'addMessagesBatch'
+    | 'meshcoreIdentityIdRef'
   >,
 ): void {
   // No identity to attach the cursor to — the batch cannot be stored.
@@ -266,7 +276,7 @@ function flushMeshcoreWaitingState(
     addMessagesBatch: liveMatches
       ? deps.addMessagesBatch
       : (msgs) => {
-          persistMeshcoreWaitingMessages(deps.boundIdentityId!, msgs);
+          persistMeshcoreWaitingMessages(deps.boundIdentityId!, msgs, deps.boundRadioNodeId);
         },
   });
 }
@@ -804,8 +814,9 @@ export function attachMeshcoreConnSideEffects(
       meshcoreHookMountedRef,
       meshcoreIdentityIdRef,
       isDrainCurrent,
-      // Bind identity at drain start so a later identity switch cannot redirect the flush.
+      // Bind identity and radio at drain start so a later switch cannot redirect the flush.
       boundIdentityId: meshcoreIdentityIdRef.current,
+      boundRadioNodeId: myNodeNumRef.current,
       connectionType: meshcoreConnectTypeRef.current,
       readNodes,
       addMessagesBatch,
