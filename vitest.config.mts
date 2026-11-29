@@ -75,6 +75,7 @@ const RENDERER_LOGIC_EXCLUDE = [
   'src/renderer/lib/chatNotifications.test.ts',
   // localStorage migration — needs jsdom (file pragma alone does not override project env).
   'src/renderer/lib/meshProfiles/meshProfileMqtt.test.ts',
+  'src/renderer/lib/meshProfiles/switchMeshProfile.test.ts',
   'src/renderer/lib/chatOrderScope.test.ts',
   'src/renderer/lib/meshcoreRepeaterRouteModeStorage.test.ts',
   'src/renderer/lib/notificationSoundSettings.test.ts',

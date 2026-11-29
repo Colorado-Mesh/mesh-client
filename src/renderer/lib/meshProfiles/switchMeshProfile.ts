@@ -34,12 +34,23 @@ export async function loadActiveMeshProfileId(): Promise<MeshProfileId | null> {
   return fallback;
 }
 
-export async function switchMeshProfile(nextId: MeshProfileId): Promise<void> {
-  const { activeProfileId } = getMeshProfileState();
-  if (activeProfileId === nextId) return;
+/**
+ * Activate `nextId` and rebind MQTT/hydrate from the previous profile.
+ * Pass `fromProfileId` when the store already shows `nextId` as active (e.g. after
+ * archiving the active profile, main writes the fallback id before the renderer switches).
+ */
+export async function switchMeshProfile(
+  nextId: MeshProfileId,
+  opts?: { fromProfileId?: MeshProfileId | null },
+): Promise<void> {
+  const fromProfileId =
+    opts && 'fromProfileId' in opts
+      ? (opts.fromProfileId ?? null)
+      : getMeshProfileState().activeProfileId;
+  if (fromProfileId === nextId) return;
   meshcoreCancelAllRoomLogins();
   // Tear down live MQTT and swap profile-scoped prefs/secrets before the UI marks B active.
-  await rebindMqttForMeshProfileSwitch(activeProfileId, nextId);
+  await rebindMqttForMeshProfileSwitch(fromProfileId, nextId);
   await window.electronAPI.meshProfiles.setActive(nextId);
   setMeshProfileState({ activeProfileId: nextId });
   ensureMeshProfileIdentitiesForProfile(nextId);

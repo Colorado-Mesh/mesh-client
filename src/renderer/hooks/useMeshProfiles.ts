@@ -50,12 +50,15 @@ export function useMeshProfiles(): {
 
   const archiveProfile = useCallback(
     async (id: MeshProfileId) => {
-      const wasActive = snapshot.activeProfileId === id;
+      // Preserve before archive: main writes the fallback as active, then reload mirrors that
+      // into the store — without fromProfileId, switchMeshProfile would no-op and leave MQTT.
+      const previousActiveId = snapshot.activeProfileId;
+      const wasActive = previousActiveId === id;
       await window.electronAPI.meshProfiles.archive(id);
       await reloadMeshProfilesFromIpc();
       if (wasActive) {
         const next = getMeshProfileState().activeProfileId;
-        if (next) await switchMeshProfile(next);
+        if (next) await switchMeshProfile(next, { fromProfileId: previousActiveId });
       }
     },
     [snapshot.activeProfileId],
