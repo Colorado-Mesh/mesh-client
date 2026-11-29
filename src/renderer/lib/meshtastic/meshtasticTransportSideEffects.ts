@@ -84,8 +84,19 @@ export function pushMeshtasticTransportSideEffectUnsubs(
 ): void {
   // Noble BLE disconnect is handled at runtime mount (useMeshtasticRuntime) with storage rehydrate.
 
+  // Set once the heartbeat below starts; the loss watch stops it on link loss.
+  let stopHeartbeat: (() => void) | null = null;
+  // The runtime ignores loss from a device it no longer owns (e.g. a serial auto-connect that
+  // timed out while its teardown is still pending) and may never unsubscribe it. A lost link
+  // cannot carry heartbeats, so stop this device's timer here before handing the loss on;
+  // otherwise it writes to the closed stream every interval for as long as the app runs.
+  const onLinkLost = () => {
+    stopHeartbeat?.();
+    onTransportLost();
+  };
+
   if (type === 'serial' || type === 'ble' || type === 'http' || type === 'tcp') {
-    push(attachMeshtasticTransportLossWatch(device, type, onTransportLost));
+    push(attachMeshtasticTransportLossWatch(device, type, onLinkLost));
   }
 
   if (type === 'serial' || type === 'ble' || type === 'tcp') {
@@ -161,6 +172,9 @@ export function pushMeshtasticTransportSideEffectUnsubs(
         },
       );
     }, MESHTASTIC_HEARTBEAT_INTERVAL_MS);
+    stopHeartbeat = () => {
+      clearInterval(heartbeatTimer);
+    };
     push(() => {
       tornDown = true;
       clearInterval(heartbeatTimer);
