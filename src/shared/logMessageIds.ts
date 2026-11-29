@@ -1550,6 +1550,9 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1539: 'src/renderer/components/LocalApiSettingsSection.tsx:setCredentials',
   mcL1540: 'src/renderer/components/LocalApiSettingsSection.tsx:forgetCredentials',
   mcL1541: 'src/renderer/hooks/useLocalApiBridge.ts:send',
+  mcL1542: 'src/renderer/lib/meshProfiles/meshProfileMqtt.ts:stash',
+  mcL1543: 'src/renderer/lib/meshProfiles/meshProfileMqtt.ts:disconnect',
+  mcL1544: 'src/renderer/lib/meshProfiles/meshProfileMqtt.ts:restore',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

@@ -11,6 +11,10 @@ const MAX_SECRET_BYTES = 64 * 1024;
 const SECRET_KEY_PATTERN =
   /^(?:meshcore:identity|mqtt:(?:meshcore(?::feeds)?|meshtastic|meshcom|profiles(?::meshcom)?)|meshcore:(?:room|repeater):\d{1,10}|meshcom:node-passwd|meshcom:node-passwd:[a-f0-9]{64}|backup:(?:meshcore|meshtastic):\d{1,10}|backup-index:(?:meshcore|meshtastic)|localApi:basicAuth)$/;
 
+/** Profile-scoped MQTT credentials for travel/mesh profile switches (separate to avoid nested regex). */
+const MESH_PROFILE_MQTT_SECRET_KEY_PATTERN =
+  /^mqtt:(?:meshcore(?::feeds)?|meshtastic|meshcom|profiles(?::meshcom)?):meshProfile:[A-Za-z0-9_-]{1,128}$/;
+
 export interface SecureSecretStoreStatus {
   available: boolean;
   persistent: boolean;
@@ -23,8 +27,12 @@ export interface SecureSecretWriteResult extends SecureSecretStoreStatus {
 export type LegacyBackupProtocol = 'meshcore' | 'meshtastic';
 export type LegacyBackupFormat = 'per-node' | 'meshtastic-single';
 
+function isAllowedSecretKey(key: string): boolean {
+  return SECRET_KEY_PATTERN.test(key) || MESH_PROFILE_MQTT_SECRET_KEY_PATTERN.test(key);
+}
+
 function assertSecretKey(key: unknown): asserts key is string {
-  if (typeof key !== 'string' || !SECRET_KEY_PATTERN.test(key)) {
+  if (typeof key !== 'string' || !isAllowedSecretKey(key)) {
     throw new Error('secureSecrets: invalid key');
   }
   const numericSuffix = /:(\d+)$/.exec(key)?.[1];
@@ -288,7 +296,7 @@ export class SecureSecretStore {
       key?: unknown;
     }[];
     for (const row of rows) {
-      if (typeof row.key === 'string' && SECRET_KEY_PATTERN.test(row.key)) keys.add(row.key);
+      if (typeof row.key === 'string' && isAllowedSecretKey(row.key)) keys.add(row.key);
     }
     return [...keys].sort();
   }
