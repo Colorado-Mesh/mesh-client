@@ -44,6 +44,7 @@ import { lastHeardToUnixSeconds } from '../lib/nodeStatus';
 import { getOfflineIdentityIdForProtocol } from '../lib/offlineProtocolIdentities';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
+import { isProtocolSerialAutoConnectOpenRejected } from '../lib/protocolRfAutoConnectGate';
 import { isMeshcomSerialNeedsReselectError } from '../lib/protocols/meshcom/MeshComTransport';
 import type { MeshComDeviceHandle } from '../lib/protocols/MeshComProtocol';
 import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoader';
@@ -783,7 +784,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           });
           // 30s abort latches explicit disconnect while open() is still in flight.
           // Attaching that late port keeps the CDC claimed.
-          if (explicitDisconnectRef.current) {
+          // explicitDisconnectRef is cleared by other connect paths. The open-rejected
+          // flag stays set until this auto-connect promise settles.
+          if (explicitDisconnectRef.current || isProtocolSerialAutoConnectOpenRejected('meshcom')) {
             await connectionDriver.disconnect(opened.driverIdentityId).catch((e: unknown) => {
               console.debug(
                 '[useMeshcomRuntime] serial auto-connect aborted ' + errLikeToLogString(e),

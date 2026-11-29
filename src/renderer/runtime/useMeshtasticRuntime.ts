@@ -253,7 +253,10 @@ import { mergeMeshtasticTraceRouteIntoResultsMap } from '../lib/meshtasticTraceR
 import { consumeMqttUserDisconnect } from '../lib/mqttDisconnectIntent';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
-import { isProtocolRfAutoConnectCancelled } from '../lib/protocolRfAutoConnectGate';
+import {
+  isProtocolRfAutoConnectCancelled,
+  isProtocolSerialAutoConnectOpenRejected,
+} from '../lib/protocolRfAutoConnectGate';
 import { MESHTASTIC_CAPABILITIES } from '../lib/radio/BaseRadioProvider';
 import { clearRadioSelfPosition, readRadioSelfPosition } from '../lib/radioSelfPosition';
 import type { MeshtasticRawPacketEntry } from '../lib/rawPacketLogConstants';
@@ -3387,6 +3390,14 @@ export function useMeshtasticRuntime() {
           blePeripheralId,
           lastSerialPortId,
         });
+        if (type === 'serial' && isProtocolSerialAutoConnectOpenRejected('meshtastic')) {
+          await connectionDriver.disconnect(opened.driverIdentityId).catch((e: unknown) => {
+            console.debug(
+              '[useMeshtasticRuntime] serial auto-connect aborted ' + errLikeToLogString(e),
+            );
+          });
+          throw new Error(MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE);
+        }
         await attachRfSession(opened.driverIdentityId, type, opened.device, attemptGeneration);
       };
       try {

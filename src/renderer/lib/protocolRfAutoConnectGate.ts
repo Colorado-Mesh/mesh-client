@@ -16,6 +16,24 @@ const cancelledByProtocol = new Map<MeshProtocol, boolean>();
 /** Protocols whose startup RF auto-connect is currently on the serial path. */
 const serialRfAutoConnectInFlight = new Set<MeshProtocol>();
 
+/**
+ * Serial open must not attach after this attempt was aborted. Stays set until that
+ * open's promise settles. prepareRfConnect may clear explicitDisconnect; this does not.
+ */
+const serialOpenRejected = new Set<MeshProtocol>();
+
+export function markProtocolSerialAutoConnectOpenRejected(protocol: MeshProtocol): void {
+  serialOpenRejected.add(protocol);
+}
+
+export function clearProtocolSerialAutoConnectOpenRejected(protocol: MeshProtocol): void {
+  serialOpenRejected.delete(protocol);
+}
+
+export function isProtocolSerialAutoConnectOpenRejected(protocol: MeshProtocol): boolean {
+  return serialOpenRejected.has(protocol);
+}
+
 /** Bumped on begin / cancel so a queued serial claim can detect a superseded attempt. */
 const serialRfAutoConnectEpoch = new Map<MeshProtocol, number>();
 

@@ -25,8 +25,10 @@ import {
 import {
   abortProtocolRfAutoConnectSession,
   beginProtocolSerialRfAutoConnectAttempt,
+  clearProtocolSerialAutoConnectOpenRejected,
   endProtocolSerialRfAutoConnectAttempt,
   isProtocolRfAutoConnectCancelled,
+  markProtocolSerialAutoConnectOpenRejected,
   PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS,
   resetProtocolRfAutoConnectCancel,
 } from '@/renderer/lib/protocolRfAutoConnectGate';
@@ -176,6 +178,7 @@ export function useProtocolRfAutoConnect({
         if (serialOpenPending) {
           serialOpenPending = false;
           serialHungAborted = true;
+          markProtocolSerialAutoConnectOpenRejected(protocol);
           serialAbortSettled = abortProtocolRfAutoConnectSession(protocol, {
             cancelGate: false,
           }).finally(() => {
@@ -309,6 +312,7 @@ export function useProtocolRfAutoConnect({
     };
 
     const onSerialAutoConnectFailed = (error: unknown) => {
+      clearProtocolSerialAutoConnectOpenRejected(protocol);
       serialOpenPending = false;
       // Drop the 30s timer and the serial epoch before BLE so a still-armed
       // timer cannot abort the fallback scan.
@@ -400,6 +404,7 @@ export function useProtocolRfAutoConnect({
         connectAutomaticRef
           .current('serial', undefined, lastConnection.serialPortId)
           .then(() => {
+            clearProtocolSerialAutoConnectOpenRejected(protocol);
             serialOpenPending = false;
             if (serialAutoConnectEpoch != null) {
               endProtocolSerialRfAutoConnectAttempt(protocol, serialAutoConnectEpoch);

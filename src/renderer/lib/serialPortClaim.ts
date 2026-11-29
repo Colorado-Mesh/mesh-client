@@ -95,6 +95,17 @@ export async function releasePublishedSerialOpenHold(protocol: MeshProtocol): Pr
   await closeSerialPortIfOpen(port);
 }
 
+/** Drop `port` only when it is still the published hold. A newer open is left alone. */
+export async function releasePublishedSerialOpenHoldIfMatch(
+  protocol: MeshProtocol,
+  port: SerialPort | null,
+): Promise<void> {
+  if (!port) return;
+  if (serialOpenHolds.get(protocol) !== port) return;
+  serialOpenHolds.delete(protocol);
+  await closeSerialPortIfOpen(port);
+}
+
 /**
  * Tie the next `withExclusiveSerialPortClaim` for `protocol` to an auto-connect
  * attempt epoch. Cancel clears the in-flight flag, so the claim cannot use that

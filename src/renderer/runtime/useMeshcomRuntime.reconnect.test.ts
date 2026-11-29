@@ -34,7 +34,7 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     expect(body).not.toBe('');
     expect(body).toContain('allowPortPicker: false');
     expect(body).toMatch(
-      /opened = await openMeshComTransport\([\s\S]*?if \(explicitDisconnectRef\.current\) \{[\s\S]*?connectionDriver\.disconnect\(opened\.driverIdentityId\)/,
+      /opened = await openMeshComTransport\([\s\S]*?explicitDisconnectRef\.current \|\|[\s\S]*?isProtocolSerialAutoConnectOpenRejected\('meshcom'\)[\s\S]*?connectionDriver\.disconnect\(opened\.driverIdentityId\)/,
     );
     expect(body).toContain('isMeshcomSerialNeedsReselectError');
     expect(body).toContain('markSerialNeedsReselectExhausted');

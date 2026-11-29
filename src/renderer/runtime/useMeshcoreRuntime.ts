@@ -599,6 +599,7 @@ import { parseStoredJson } from '../lib/parseStoredJson';
 import {
   getProtocolSerialRfAutoConnectEpoch,
   isProtocolRfAutoConnectCancelled,
+  isProtocolSerialAutoConnectOpenRejected,
   isProtocolSerialRfAutoConnectInFlight,
 } from '../lib/protocolRfAutoConnectGate';
 import {
@@ -634,6 +635,7 @@ import {
   bindSerialClaimAttemptEpoch,
   getSerialOpenHold,
   releasePublishedSerialOpenHold,
+  releasePublishedSerialOpenHoldIfMatch,
 } from '../lib/serialPortClaim';
 import {
   escalateSerialReconnectExhaustion,
@@ -5419,9 +5421,13 @@ export function useMeshcoreRuntime() {
             portSignature: lastSerialPortId,
           });
           // A newer connect superseded this open: release it without touching its params.
-          if (meshcoreSetupGenerationRef.current !== autoConnectSetupGen) {
+          if (
+            meshcoreSetupGenerationRef.current !== autoConnectSetupGen ||
+            isProtocolSerialAutoConnectOpenRejected('meshcore')
+          ) {
+            const stalePort = getSerialPortFromMeshcoreConnection(opened.conn);
             await disconnectSupersededMeshcoreOpen(opened.driverIdentityId, 'serial');
-            await releasePublishedSerialOpenHold('meshcore');
+            await releasePublishedSerialOpenHoldIfMatch('meshcore', stalePort);
             throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
           }
           // prepareRfConnect cleared the params; attachRfSession starts the serial watchdog

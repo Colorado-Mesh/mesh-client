@@ -31,6 +31,12 @@ describe('meshcomCommandSecrets', () => {
     expect(redactMeshcomSecretsInText('--passwd [redacted]hunter2')).toBe('--passwd [redacted]');
   });
 
+  it('redacts a sensitive command that follows a redacted prefix', () => {
+    expect(redactMeshcomSecretsInText('--passwd [redacted]--setpwd hunter2')).toBe(
+      '--passwd [redacted]--setpwd [redacted]',
+    );
+  });
+
   it('scrubs sensitive args from free text for support bundles', () => {
     const text =
       '[useMeshcomDeviceCommands] sent --passwd node-secret\n' +
