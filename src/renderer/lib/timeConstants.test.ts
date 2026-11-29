@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   computeMeshcoreDmAckWaitMs,
+  MESHCOM_SERIAL_COMMAND_WRITE_MS,
   MESHCOM_SERIAL_INFO_BUDGET_MS,
   MESHCOM_SERIAL_INFO_COLLECT_MS,
   MESHCOM_SERIAL_POST_OPEN_SETTLE_MS,
@@ -20,9 +21,8 @@ describe('MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS', () => {
     const infoCollects = Math.floor(MESHCOM_SERIAL_INFO_BUDGET_MS / MESHCOM_SERIAL_INFO_COLLECT_MS);
     const worstCaseRefreshMs =
       MESHCOM_SERIAL_POST_OPEN_SETTLE_MS +
-      infoCollects * MESHCOM_SERIAL_INFO_COLLECT_MS +
-      MESHCOM_SERIAL_WX_COLLECT_MS +
-      MESHCOM_SERIAL_WX_COLLECT_MS;
+      infoCollects * (MESHCOM_SERIAL_INFO_COLLECT_MS + MESHCOM_SERIAL_COMMAND_WRITE_MS) +
+      2 * (MESHCOM_SERIAL_WX_COLLECT_MS + MESHCOM_SERIAL_COMMAND_WRITE_MS);
     expect(MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS).toBeGreaterThanOrEqual(worstCaseRefreshMs);
     // Exact sum: no slack beyond the waits the refresh actually performs.
     expect(MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS).toBe(worstCaseRefreshMs);

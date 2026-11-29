@@ -357,6 +357,11 @@ export class GattSidecarProxy extends EventEmitter {
     if (this.rnodeBondRecoveryExclusive) {
       return { ok: false, code: 'scan_busy', owner: 'rnode_bond_recovery' };
     }
+    // A rejected or overlapping same-session scan must not replace the controller
+    // that stopScan uses to abort the fetch still in flight.
+    if (this.scanAbortBySession.has(sessionId)) {
+      return { ok: false, code: 'scan_busy', owner: sessionId };
+    }
     const mode = gattWireProfileFromSession(sessionId);
     const timeoutSecs = Math.max(1, Math.min(30, Math.round(opts?.timeoutSecs ?? 8)));
     const abort = new AbortController();

@@ -535,6 +535,61 @@ describe('GattSidecarProxy', () => {
     ).toBe(true);
   });
 
+  it('a same-session startScan does not replace the in-flight controller', async () => {
+    const discovered: { deviceId: string }[] = [];
+    proxy.on('deviceDiscovered', (d: { deviceId: string }) => discovered.push(d));
+    let resolveScan: ((value: { status: number; json: () => Promise<object> }) => void) | undefined;
+    fetchMock.mockImplementation((url: unknown) => {
+      const href = String(url);
+      if (href.includes('/api/v1/gatt/scan/stop')) {
+        return Promise.resolve({
+          status: 200,
+          json: () => Promise.resolve({ ok: true }),
+        });
+      }
+      if (href.includes('/api/v1/gatt/scan?')) {
+        return new Promise((resolve) => {
+          resolveScan = resolve;
+        });
+      }
+      return Promise.resolve({
+        status: 200,
+        json: () => Promise.resolve({ ok: true }),
+      });
+    });
+
+    const pending = proxy.startScan('meshcore', { timeoutSecs: 8 });
+    await vi.waitFor(() => {
+      expect(resolveScan).toBeDefined();
+    });
+
+    await expect(proxy.startScan('meshcore')).resolves.toEqual({
+      ok: false,
+      code: 'scan_busy',
+      owner: 'meshcore',
+    });
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/v1/gatt/scan?')),
+    ).toHaveLength(1);
+
+    await proxy.stopScan('meshcore');
+    resolveScan!({
+      status: 200,
+      json: () =>
+        Promise.resolve({
+          ok: true,
+          devices: [{ address: 'AA:BB:CC:DD:EE:09', name: 'Late', rssi: -40 }],
+        }),
+    });
+    await expect(pending).resolves.toEqual({ ok: true });
+    expect(discovered).toEqual([]);
+    expect(
+      fetchMock.mock.calls.some(
+        ([url, init]) => String(url).includes('/api/v1/gatt/scan/stop') && init?.method === 'POST',
+      ),
+    ).toBe(true);
+  });
+
   it('stopScan does not post /gatt/scan/stop after this session scan has finished', async () => {
     fetchMock.mockResolvedValue({
       status: 200,

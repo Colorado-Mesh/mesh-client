@@ -48,18 +48,23 @@ export const MESHCOM_SERIAL_INFO_BUDGET_MS = 15 * MS_PER_SECOND;
 export const MESHCOM_SERIAL_WX_COLLECT_MS = 1500;
 
 /**
+ * Bound for one MeshCom console command write (`--info`, `--wx`, or `--mheard`).
+ * `connection.write` is not instantaneous; a write slower than this is link death.
+ */
+export const MESHCOM_SERIAL_COMMAND_WRITE_MS = MS_PER_SECOND;
+
+/**
  * Post-wake serial delivery probe budget for MeshCom.
  * Exact sum of the serial refresh path: USB settle, every `--info` collect that fits in
- * {@link MESHCOM_SERIAL_INFO_BUDGET_MS}, then `--wx` and `--mheard` (each waits
- * {@link MESHCOM_SERIAL_WX_COLLECT_MS}). A shorter budget marks a healthy slow board as
- * link death while refresh is still running.
+ * {@link MESHCOM_SERIAL_INFO_BUDGET_MS} (each with one command write), then `--wx` and
+ * `--mheard` (each a write plus {@link MESHCOM_SERIAL_WX_COLLECT_MS}).
+ * A shorter budget marks a healthy slow board as link death while refresh is still running.
  */
 export const MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS =
   MESHCOM_SERIAL_POST_OPEN_SETTLE_MS +
   Math.floor(MESHCOM_SERIAL_INFO_BUDGET_MS / MESHCOM_SERIAL_INFO_COLLECT_MS) *
-    MESHCOM_SERIAL_INFO_COLLECT_MS +
-  // `--wx` and `--mheard` each wait one collect window.
-  2 * MESHCOM_SERIAL_WX_COLLECT_MS;
+    (MESHCOM_SERIAL_INFO_COLLECT_MS + MESHCOM_SERIAL_COMMAND_WRITE_MS) +
+  2 * (MESHCOM_SERIAL_WX_COLLECT_MS + MESHCOM_SERIAL_COMMAND_WRITE_MS);
 
 /**
  * Wait for BLE companion `CONFFIN` (or fall back to `--info`) after MeshCom connect.

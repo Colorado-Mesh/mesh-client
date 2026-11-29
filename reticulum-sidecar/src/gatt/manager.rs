@@ -98,25 +98,40 @@ impl Drop for AddressReservation {
 }
 
 /// Releases a scan lease when `scan` returns or its future is dropped.
-/// Created only after `acquire_scan` succeeds. `try_lock` is enough: the scan
-/// handler does not hold `registry` across `.await`, so a client abort (hyper
-/// drops the handler) still frees the lease instead of sticking `scan_owner`.
-struct ScanLeaseGuard<'a> {
-    registry: &'a Mutex<GattRegistry>,
+/// Created only after `acquire_scan` succeeds. Immediate `try_lock` covers the
+/// common abort; if another task holds `registry`, release is scheduled the
+/// same way as [`AddressReservation`] so the lease cannot stick.
+struct ScanLeaseGuard {
+    registry: Arc<Mutex<GattRegistry>>,
     profile: GattProfile,
 }
 
-impl Drop for ScanLeaseGuard<'_> {
+impl ScanLeaseGuard {
+    fn release(reg: &mut GattRegistry, profile: GattProfile) {
+        let _ = reg.release_scan(profile);
+    }
+}
+
+impl Drop for ScanLeaseGuard {
     fn drop(&mut self) {
+        let profile = self.profile;
         if let Ok(mut reg) = self.registry.try_lock() {
-            let _ = reg.release_scan(self.profile);
+            Self::release(&mut reg, profile);
+            return;
+        }
+        let registry = Arc::clone(&self.registry);
+        match tokio::runtime::Handle::try_current() {
+            Ok(handle) => {
+                handle.spawn(async move { Self::release(&mut *registry.lock().await, profile) });
+            }
+            Err(_) => Self::release(&mut registry.blocking_lock(), profile),
         }
     }
 }
 
 pub struct GattManager {
     backend: GattBackend,
-    registry: Mutex<GattRegistry>,
+    registry: Arc<Mutex<GattRegistry>>,
     sessions: RwLock<HashMap<String, LiveSession>>,
     /// address → session_id; None reserves an in-progress connect or pair/unpair.
     by_address: Arc<Mutex<AddressMap>>,
@@ -131,7 +146,7 @@ impl GattManager {
         let (event_tx, _) = broadcast::channel(256);
         Arc::new(Self {
             backend,
-            registry: Mutex::new(GattRegistry::new()),
+            registry: Arc::new(Mutex::new(GattRegistry::new())),
             sessions: RwLock::new(HashMap::new()),
             by_address: Arc::new(Mutex::new(HashMap::new())),
             event_tx,
@@ -331,7 +346,7 @@ impl GattManager {
         // Clear only after the lease is ours — a ScanBusy reject must not drop another scan's Cancel.
         self.clear_scan_cancel();
         let _lease = ScanLeaseGuard {
-            registry: &self.registry,
+            registry: Arc::clone(&self.registry),
             profile: scan_profile,
         };
         async {
@@ -850,6 +865,43 @@ mod tests {
         // Client abort drops the handler future without running a success-path release.
         first.abort();
         assert!(first.await.unwrap_err().is_cancelled());
+
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn dropped_scan_releases_lease_after_contended_registry_lock() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("meshtastic", 1).await });
+        fake.wait_for_scan_hold().await;
+
+        // Hold the registry across Drop so try_lock fails and release is scheduled.
+        let held = Arc::clone(&mgr.registry).lock_owned().await;
+        first.abort();
+        assert!(first.await.unwrap_err().is_cancelled());
+        assert_eq!(
+            held.scan_owner(),
+            Some(GattProfile::Meshtastic),
+            "lease must survive while the registry lock is still held"
+        );
+        drop(held);
+
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
+        loop {
+            if mgr.registry.lock().await.scan_owner().is_none() {
+                break;
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "scheduled release did not free the scan lease"
+            );
+            tokio::task::yield_now().await;
+        }
 
         fake.set_block_scan_until_abort(false);
         assert!(mgr.scan("meshcore", 1).await.is_ok());
