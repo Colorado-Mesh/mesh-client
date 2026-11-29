@@ -3263,6 +3263,7 @@
 <li>At most 200 recent observer reports retained; live display expires reports after 60 seconds. This is not a guarantee of 200 distinct packets. Grouping retains the resolved observed and server-estimated edges in those reports, preserving route uncertainty; the canvas applies its own display bound.</li>
 <li>Regional renderer updates batch at most four times per second. Their publication timer stops while the map is inactive or the document is hidden; the single regional connection continues collecting only its bounded recent reports. Inactive maps unmount Leaflet, markers, the feed list and animation canvas while retaining the lightweight controller and source form. Returning restores the viewport and does not replay retained traffic. Animation stops while paused, hidden, idle, or reduced motion is enabled.</li>
 <li>Native requests have size/time limits, public-address validation, pinned DNS, no redirects or credentials, bounded WebSocket input, and reconnect backoff. Each snapshot attempt cancels sibling directory requests on failure. Unrelated CoreScope regions do not consume the selected region's forwarding allowance; global parsing limits still apply. Reconnect refreshes directories and, for Beacon, recent public messages; CoreScope fetches no message history. Observations missed during the gap are not replayed.</li>
+<li>The native client and its <code>beacon:*</code> IPC (<code>src/main/ipc/beacon-handlers.ts</code> with <code>src/main/beacon-feed.ts</code>) ship as the sibling main bundle <code>beacon-handlers.js</code>, outside the measured <code>index.js</code> budget. <code>index.ts</code> loads it before the main window opens and passes in <code>ipcMain</code> and the shared <code>assertIpcSender</code>, so the data-reset sender fence applies. If it fails to load, <code>mcL1524</code> is logged and Connect shows the map's error state.</li>
 <li>Directory snapshots cap at 5,000 nodes and 1,000 observers. The UI indicates a limited directory when those bounds are reached. Selecting a Beacon region scopes directory requests; CoreScope keeps a bounded global directory because only observer membership filtering is verified for its live stream.</li>
 <li>The loopback-only Vite regional bridge reuses the native read-only client for both providers. It exists only during development and preserves the browser's external tile fallback.</li>
 </ul>
@@ -3287,7 +3288,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 27, 2026 18:06:40 UTC">November 27, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 29, 2026 20:43:52 UTC">November 29, 2026</span>
   </span>
 
     

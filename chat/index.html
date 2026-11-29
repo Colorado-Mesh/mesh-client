@@ -1161,6 +1161,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reach-check-meshcore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reach check (MeshCore)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#per-protocol-differences" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3917,6 +3928,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reach-check-meshcore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reach check (MeshCore)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#per-protocol-differences" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4305,6 +4327,25 @@
 </ul>
 <p>A message stored at a propagation node is waiting for the recipient to pick it up; it is not <strong>Delivered</strong>.</p>
 <hr />
+<h2 id="reach-check-meshcore">Reach check (MeshCore)<a class="headerlink" href="#reach-check-meshcore" title="Permanent link">&para;</a></h2>
+<p><strong>Heard by</strong> counts the repeaters your own radio hears forwarding your message. A reach check asks the wider network: it sends a short code to a community <strong>Mesh Health Check</strong> server's test channel, and the server counts how many of its MQTT observers heard it. Colorado Mesh calls its test channel <code>#cm-reach</code>; other communities run their own servers and channels.</p>
+<ol>
+<li>In <strong>App &gt; Reach check</strong>, enter your community's health-check server address; ask your community for it (Colorado Mesh's is <code>https://rangecheck.meshcore.coloradomesh.org</code>). The field is blank until you fill it in, and a pasted page address is saved as its site address. You can also enter it the first time you run a check.</li>
+<li>With a MeshCore companion radio connected, select <strong>Reach check</strong> in the Chat toolbar.</li>
+<li>If the server's test channel is not on your radio yet, mesh-client asks before adding it to the first free channel slot. A channel whose key comes from its name (a <code>#hashtag</code> channel) is added for you; for a channel with its own key, paste the 32-character key and mesh-client checks it against the server before adding it.</li>
+<li>Chat switches to the test channel and sends the code like a typed message, with that channel's saved flood scope.</li>
+</ol>
+<p>Under the sent code, a line reports <strong>waiting for observers</strong>, then how many observers heard it, how many repeaters carried it, and the farthest distance, with a <strong>Full results</strong> link to the server's own page and map. Codes expire after the time the server sets (about ten minutes by default); the line then says <strong>finished</strong>. Results are not kept after mesh-client restarts, but the server's page keeps them for days.</p>
+<p>When a check cannot run, a dialog says why:</p>
+<ul>
+<li><strong>Browser check:</strong> some servers (Cloudflare Turnstile) only give codes to a browser. mesh-client still prepares and opens the test channel, then offers to open the site so you can get a code there and send it yourself. There is no results line in that case.</li>
+<li><strong>Same name, different key:</strong> if your radio already has a channel with the test channel's name but another key, the server cannot read it, so mesh-client stops instead of sending. Fix or remove that channel first.</li>
+<li><strong>Radio changed:</strong> if the radio reconnects or its channel list changes while the check is starting, it stops without writing a channel or sending the code. Run it again.</li>
+<li><strong>All channel slots in use</strong>, <strong>server not reachable</strong>, <strong>limiting new checks</strong> (with a wait time) and <strong>no test channel set up</strong> stop the check with nothing sent.</li>
+</ul>
+<p>Leaving Chat or switching protocol while a check is starting ends it quietly, with nothing sent. If the radio fails to send the code, its bubble shows the failure and no results line appears.</p>
+<p>Only public <code>https://</code> servers are accepted. Reach check is MeshCore only, because the observers are MeshCore MQTT feeds.</p>
+<hr />
 <h2 id="per-protocol-differences">Per-protocol differences<a class="headerlink" href="#per-protocol-differences" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -4401,7 +4442,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 20, 2026 04:14:42 UTC">November 20, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 29, 2026 20:43:52 UTC">November 29, 2026</span>
   </span>
 
     
