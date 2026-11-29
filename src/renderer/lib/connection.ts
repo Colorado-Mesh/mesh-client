@@ -26,7 +26,11 @@ import {
   logLoraSerialConnectedSnapshot,
   releaseConflictingSerialSessions,
 } from './serialPortClaim';
-import { SERIAL_OPEN_TIMEOUT_MS, withSerialTransportTimeout } from './serialPortRecovery';
+import {
+  deassertSerialControlLines,
+  SERIAL_OPEN_TIMEOUT_MS,
+  withSerialTransportTimeout,
+} from './serialPortRecovery';
 import {
   getPortSignature,
   isAmbiguousSerialPortMatchError,
@@ -278,6 +282,8 @@ export async function createConnection(
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
       if (capturedSerialPort) {
         persistSerialPortIdentity(capturedSerialPort);
+        // TransportWebSerial.create opens internally — CP210x-only DTR/RTS hygiene.
+        await deassertSerialControlLines(capturedSerialPort);
       }
       {
         const parts = ['transport=serial', 'stack=meshtastic'];
@@ -462,6 +468,7 @@ export async function reconnectSerial(lastPortId?: string | null): Promise<MeshD
     logMeshtasticSerialStreamDiagnostics('reconnectSerial createFromPort failed', null, port);
     rethrowIfTransportWebSerialPipeToFailed(err, 'TransportWebSerial.createFromPort');
   }
+  await deassertSerialControlLines(port);
   {
     const sig = getPortSignature(port);
     const pid = (port as SerialPort & { portId?: string }).portId;

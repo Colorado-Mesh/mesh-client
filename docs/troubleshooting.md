@@ -546,6 +546,10 @@ See also wake recovery under [Sleep, wake, and long-running sessions](#sleep-wak
 
 See [development-environment.md](development-environment.md) for OS-specific serial setup and driver guidance.
 
+### Silicon Labs CP210x (including Spec5 / Heltec USB-UART)
+
+On Windows and Linux, CP210x drivers often assert **DTR/RTS** when the port opens, which can reset or hold an ESP32. For USB VID **`10C4`** (Silicon Labs), mesh-client deasserts DTR/RTS right after open so Meshtastic / MeshCore / MeshCom companion links are not stuck silent. The first connect may still pulse-reset once (unavoidable on CP210x). Other USB vendor IDs (Espressif native CDC, RAK, CH340, …) are left unchanged.
+
 ### Windows: Dual CP2105 Standard and Enhanced COM ports
 
 **Symptoms:** Device Manager shows **Silicon Labs Dual CP2105 USB to UART Bridge: Standard COM Port (COMx)** and **Enhanced COM Port (COMy)** with healthy drivers. Auto-reconnect opens a port but Configure never finishes, or the Log shows `Multiple matching serial devices found` / `No matching previously used serial device found`.
