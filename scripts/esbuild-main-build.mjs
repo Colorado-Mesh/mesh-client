@@ -175,6 +175,8 @@ export async function buildMainProcess(opts = {}) {
     logLevel: 'info',
   });
   // Wardrive IPC (+ JSZip export) — keep out of measured main `index.js`.
+  // electron must stay external: bundling the npm launcher stub makes registration
+  // throw "Electron failed to install correctly" and fall back to unavailable stubs.
   await esbuild.build({
     absWorkingDir,
     entryPoints: ['src/main/ipc/wardrive-handlers.ts'],
@@ -182,6 +184,7 @@ export async function buildMainProcess(opts = {}) {
     platform: 'node',
     format: 'cjs',
     outfile: path.join(path.dirname(outfile), 'wardrive-handlers.js'),
+    external: ['electron'],
     minify,
     logLevel: 'info',
   });
@@ -192,6 +195,7 @@ export async function buildMainProcess(opts = {}) {
     platform: 'node',
     format: 'cjs',
     outfile: path.join(path.dirname(outfile), 'wardrive-handlers-fallback.js'),
+    external: ['electron'],
     minify,
     logLevel: 'info',
   });

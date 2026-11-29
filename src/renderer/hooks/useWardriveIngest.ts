@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import { logCaughtDebug } from '@/renderer/lib/caughtErrorPolicy';
 import type { OurPosition } from '@/renderer/lib/gpsSource';
 import type { RawPacketEntry } from '@/renderer/lib/protocols/Protocol';
 import type { IdentityId } from '@/renderer/lib/types';
@@ -36,9 +37,14 @@ export function useWardriveIngest({
 
   useEffect(() => {
     let cancelled = false;
-    void window.electronAPI?.wardrive?.getActive?.().then((session) => {
-      if (!cancelled) useWardriveStore.getState().setActiveSession(session);
-    });
+    void window.electronAPI?.wardrive
+      ?.getActive?.()
+      .then((session) => {
+        if (!cancelled) useWardriveStore.getState().setActiveSession(session);
+      })
+      .catch((e: unknown) => {
+        logCaughtDebug('[useWardriveIngest] getActive', e);
+      });
     return () => {
       cancelled = true;
     };
@@ -50,16 +56,20 @@ export function useWardriveIngest({
     if (now - lastPointAt.current < POINT_MIN_INTERVAL_MS) return;
     if (!Number.isFinite(ourPosition.lat) || !Number.isFinite(ourPosition.lon)) return;
     lastPointAt.current = now;
-    void window.electronAPI.wardrive.recordPoint({
-      sessionId: activeSessionId,
-      point: {
-        recordedAt: now,
-        lat: ourPosition.lat,
-        lon: ourPosition.lon,
-        altM: ourPosition.altitudeMeters ?? null,
-        accuracyM: null,
-      },
-    });
+    void window.electronAPI.wardrive
+      .recordPoint({
+        sessionId: activeSessionId,
+        point: {
+          recordedAt: now,
+          lat: ourPosition.lat,
+          lon: ourPosition.lon,
+          altM: ourPosition.altitudeMeters ?? null,
+          accuracyM: null,
+        },
+      })
+      .catch((e: unknown) => {
+        logCaughtDebug('[useWardriveIngest] recordPoint', e);
+      });
   }, [activeSessionId, ourPosition]);
 
   useEffect(() => {
@@ -77,25 +87,29 @@ export function useWardriveIngest({
     lastPacketAt.current = now;
     const lat = ourPosition?.lat;
     const lon = ourPosition?.lon;
-    void window.electronAPI.wardrive.recordPacket({
-      sessionId: activeSessionId,
-      recordedAt: entry.ts || now,
-      protocol,
-      source: entry.viaMqtt ? 'mqtt' : 'rf',
-      lat: Number.isFinite(lat) ? lat : null,
-      lon: Number.isFinite(lon) ? lon : null,
-      portLabel: entry.portLabel,
-      fromNodeId: entry.fromNodeId,
-      snr: entry.snr,
-      rssi: entry.rssi,
-      packetId: entry.packetId,
-      hopsAway: entry.hopsAway,
-      payloadPreview:
-        entry.raw.length > 0
-          ? Array.from(entry.raw.slice(0, 16))
-              .map((b) => b.toString(16).padStart(2, '0'))
-              .join('')
-          : undefined,
-    });
+    void window.electronAPI.wardrive
+      .recordPacket({
+        sessionId: activeSessionId,
+        recordedAt: entry.ts || now,
+        protocol,
+        source: entry.viaMqtt ? 'mqtt' : 'rf',
+        lat: Number.isFinite(lat) ? lat : null,
+        lon: Number.isFinite(lon) ? lon : null,
+        portLabel: entry.portLabel,
+        fromNodeId: entry.fromNodeId,
+        snr: entry.snr,
+        rssi: entry.rssi,
+        packetId: entry.packetId,
+        hopsAway: entry.hopsAway,
+        payloadPreview:
+          entry.raw.length > 0
+            ? Array.from(entry.raw.slice(0, 16))
+                .map((b) => b.toString(16).padStart(2, '0'))
+                .join('')
+            : undefined,
+      })
+      .catch((e: unknown) => {
+        logCaughtDebug('[useWardriveIngest] recordPacket', e);
+      });
   }, [activeSessionId, identityId, protocol, rawPacketCount, ourPosition]);
 }

@@ -213,6 +213,19 @@ describe('esbuild-main-build', () => {
       expect(teamRosterFallbackBytes.toString('utf8')).toContain(
         'registerTeamRosterIpcFallbackHandlers',
       );
+      const wardriveBytes = fs.readFileSync(path.join(tempDir, 'wardrive-handlers.js'));
+      expect(wardriveBytes.length).toBeGreaterThan(500);
+      expect(wardriveBytes.toString('utf8')).toContain('registerWardriveHandlers');
+      // electron must stay external — bundling the npm launcher breaks wardrive IPC load.
+      expect(wardriveBytes.toString('utf8')).not.toContain('Downloading Electron');
+      expect(wardriveBytes.toString('utf8')).not.toContain('install.js');
+      const wardriveFallbackBytes = fs.readFileSync(
+        path.join(tempDir, 'wardrive-handlers-fallback.js'),
+      );
+      expect(wardriveFallbackBytes.length).toBeGreaterThan(200);
+      expect(wardriveFallbackBytes.toString('utf8')).toContain(
+        'registerWardriveIpcFallbackHandlers',
+      );
       const environmentTelemetryBytes = fs.readFileSync(
         path.join(tempDir, 'environment-telemetry-handlers.js'),
       );

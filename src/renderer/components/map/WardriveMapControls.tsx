@@ -3,6 +3,7 @@ import { CarFront } from 'lucide-react-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { logCaughtDebug } from '@/renderer/lib/caughtErrorPolicy';
 import { useWardriveStore } from '@/renderer/stores/wardriveStore';
 import type { WardriveSessionSummary } from '@/shared/hobbyistGapsContracts';
 import type { WardriveExportFormat } from '@/shared/wardriveTypes';
@@ -17,6 +18,14 @@ async function refreshSessions(): Promise<WardriveSessionSummary[]> {
 async function refreshTrack(sessionId: string): Promise<void> {
   const { points } = await window.electronAPI.wardrive.getTrack(sessionId);
   useWardriveStore.getState().setTrackPoints(points);
+}
+
+async function safeRefreshTrack(sessionId: string): Promise<void> {
+  try {
+    await refreshTrack(sessionId);
+  } catch (e: unknown) {
+    logCaughtDebug('[WardriveMapControls] refreshTrack', e);
+  }
 }
 
 /** Map tool: start/stop wardrive sessions and preview the GPS track layer. */
@@ -40,12 +49,16 @@ export function WardriveMapControls({
   const setShowTrack = useWardriveStore((s) => s.setShowTrack);
 
   const loadSessions = useCallback(async () => {
-    const list = await refreshSessions();
-    setSessions(list);
-    const active = await window.electronAPI.wardrive.getActive();
-    setActiveSession(active);
-    const trackId = active?.id ?? previewSessionId;
-    if (trackId) await refreshTrack(trackId);
+    try {
+      const list = await refreshSessions();
+      setSessions(list);
+      const active = await window.electronAPI.wardrive.getActive();
+      setActiveSession(active);
+      const trackId = active?.id ?? previewSessionId;
+      if (trackId) await refreshTrack(trackId);
+    } catch (e: unknown) {
+      logCaughtDebug('[WardriveMapControls] loadSessions', e);
+    }
   }, [previewSessionId, setActiveSession, setSessions]);
 
   useEffect(() => {
@@ -65,7 +78,7 @@ export function WardriveMapControls({
   useEffect(() => {
     if (!activeSession?.id) return;
     const id = window.setInterval(() => {
-      void refreshTrack(activeSession.id);
+      void safeRefreshTrack(activeSession.id);
     }, 8_000);
     return () => {
       window.clearInterval(id);
@@ -83,7 +96,9 @@ export function WardriveMapControls({
       setActiveSession(session);
       setLabel('');
       await loadSessions();
-      await refreshTrack(session.id);
+      await safeRefreshTrack(session.id);
+    } catch (e: unknown) {
+      logCaughtDebug('[WardriveMapControls] startSession', e);
     } finally {
       setBusy(false);
     }
@@ -95,18 +110,24 @@ export function WardriveMapControls({
       const session = await window.electronAPI.wardrive.stop();
       setActiveSession(session);
       await loadSessions();
+    } catch (e: unknown) {
+      logCaughtDebug('[WardriveMapControls] stopSession', e);
     } finally {
       setBusy(false);
     }
   };
 
   const exportSession = async (sessionId: string, format: WardriveExportFormat) => {
-    await window.electronAPI.wardrive.export(sessionId, format);
+    try {
+      await window.electronAPI.wardrive.export(sessionId, format);
+    } catch (e: unknown) {
+      logCaughtDebug('[WardriveMapControls] exportSession', e);
+    }
   };
 
   const previewSession = async (sessionId: string) => {
     setPreviewSessionId(sessionId);
-    await refreshTrack(sessionId);
+    await safeRefreshTrack(sessionId);
   };
 
   return (
