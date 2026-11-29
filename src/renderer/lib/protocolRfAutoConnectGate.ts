@@ -17,21 +17,51 @@ const cancelledByProtocol = new Map<MeshProtocol, boolean>();
 const serialRfAutoConnectInFlight = new Set<MeshProtocol>();
 
 /**
- * Serial open must not attach after this attempt was aborted. Stays set until that
- * open's promise settles. prepareRfConnect may clear explicitDisconnect; this does not.
+ * One armed serial auto-connect open. Consumed by that attempt's `connectAutomatic`
+ * before its first await. A later connect does not inherit the rejection: clearing
+ * `explicitDisconnect` must not let the aborted open attach, and must not block the
+ * newer open.
  */
-const serialOpenRejected = new Set<MeshProtocol>();
+let serialOpenGuardSeq = 0;
+const serialOpenGuardPending = new Map<MeshProtocol, number>();
+const serialOpenGuardLive = new Map<MeshProtocol, number>();
+const rejectedSerialOpenGuards = new Set<number>();
 
-export function markProtocolSerialAutoConnectOpenRejected(protocol: MeshProtocol): void {
-  serialOpenRejected.add(protocol);
+export function armProtocolSerialAutoConnectOpenGuard(protocol: MeshProtocol): number {
+  const guard = ++serialOpenGuardSeq;
+  serialOpenGuardPending.set(protocol, guard);
+  serialOpenGuardLive.set(protocol, guard);
+  return guard;
 }
 
-export function clearProtocolSerialAutoConnectOpenRejected(protocol: MeshProtocol): void {
-  serialOpenRejected.delete(protocol);
+/** Sync take for the armed attempt. A second caller is a newer open and gets `undefined`. */
+export function consumeProtocolSerialAutoConnectOpenGuard(
+  protocol: MeshProtocol,
+): number | undefined {
+  const guard = serialOpenGuardPending.get(protocol);
+  if (guard === undefined) return undefined;
+  serialOpenGuardPending.delete(protocol);
+  return guard;
 }
 
-export function isProtocolSerialAutoConnectOpenRejected(protocol: MeshProtocol): boolean {
-  return serialOpenRejected.has(protocol);
+export function markProtocolSerialAutoConnectOpenGuardRejected(guard: number): void {
+  rejectedSerialOpenGuards.add(guard);
+}
+
+export function clearProtocolSerialAutoConnectOpenGuard(guard: number): void {
+  rejectedSerialOpenGuards.delete(guard);
+  for (const [protocol, live] of serialOpenGuardLive) {
+    if (live === guard) serialOpenGuardLive.delete(protocol);
+  }
+}
+
+export function isProtocolSerialAutoConnectOpenRejected(guard: number | undefined): boolean {
+  return guard !== undefined && rejectedSerialOpenGuards.has(guard);
+}
+
+function rejectLiveProtocolSerialAutoConnectOpen(protocol: MeshProtocol): void {
+  const guard = serialOpenGuardLive.get(protocol);
+  if (guard !== undefined) rejectedSerialOpenGuards.add(guard);
 }
 
 /** Bumped on begin / cancel so a queued serial claim can detect a superseded attempt. */
@@ -45,6 +75,8 @@ function bumpSerialRfAutoConnectEpoch(protocol: MeshProtocol): number {
 
 export function cancelProtocolRfAutoConnect(protocol: MeshProtocol): void {
   cancelledByProtocol.set(protocol, true);
+  // The in-flight serial open keeps this rejection after explicitDisconnect is cleared.
+  rejectLiveProtocolSerialAutoConnectOpen(protocol);
   // Invalidate any queued serial auto-connect claim for this protocol.
   bumpSerialRfAutoConnectEpoch(protocol);
   serialRfAutoConnectInFlight.delete(protocol);

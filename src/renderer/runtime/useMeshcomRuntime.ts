@@ -44,7 +44,10 @@ import { lastHeardToUnixSeconds } from '../lib/nodeStatus';
 import { getOfflineIdentityIdForProtocol } from '../lib/offlineProtocolIdentities';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
-import { isProtocolSerialAutoConnectOpenRejected } from '../lib/protocolRfAutoConnectGate';
+import {
+  consumeProtocolSerialAutoConnectOpenGuard,
+  isProtocolSerialAutoConnectOpenRejected,
+} from '../lib/protocolRfAutoConnectGate';
 import { isMeshcomSerialNeedsReselectError } from '../lib/protocols/meshcom/MeshComTransport';
 import type { MeshComDeviceHandle } from '../lib/protocols/MeshComProtocol';
 import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoader';
@@ -773,6 +776,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         return;
       }
       if (type === 'serial') {
+        // Take the armed guard before prepareRfConnect, which clears explicitDisconnect.
+        const serialOpenGuard = consumeProtocolSerialAutoConnectOpenGuard('meshcom');
         await prepareRfConnect('serial');
         const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
         let opened: Awaited<ReturnType<typeof openMeshComTransport>> | undefined;
@@ -782,11 +787,12 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             portSignature: lastSerialPortId,
             allowPortPicker: false,
           });
-          // 30s abort latches explicit disconnect while open() is still in flight.
-          // Attaching that late port keeps the CDC claimed.
-          // explicitDisconnectRef is cleared by other connect paths. The open-rejected
-          // flag stays set until this auto-connect promise settles.
-          if (explicitDisconnectRef.current || isProtocolSerialAutoConnectOpenRejected('meshcom')) {
+          // 30s abort or a newer connect rejects this guard while open() is in flight.
+          // explicitDisconnectRef is cleared by other connect paths; the guard is not.
+          if (
+            explicitDisconnectRef.current ||
+            isProtocolSerialAutoConnectOpenRejected(serialOpenGuard)
+          ) {
             await connectionDriver.disconnect(opened.driverIdentityId).catch((e: unknown) => {
               console.debug(
                 '[useMeshcomRuntime] serial auto-connect aborted ' + errLikeToLogString(e),

@@ -24,11 +24,12 @@ import {
 } from '@/renderer/lib/meshcoreDualNobleBleInit';
 import {
   abortProtocolRfAutoConnectSession,
+  armProtocolSerialAutoConnectOpenGuard,
   beginProtocolSerialRfAutoConnectAttempt,
-  clearProtocolSerialAutoConnectOpenRejected,
+  clearProtocolSerialAutoConnectOpenGuard,
   endProtocolSerialRfAutoConnectAttempt,
   isProtocolRfAutoConnectCancelled,
-  markProtocolSerialAutoConnectOpenRejected,
+  markProtocolSerialAutoConnectOpenGuardRejected,
   PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS,
   resetProtocolRfAutoConnectCancel,
 } from '@/renderer/lib/protocolRfAutoConnectGate';
@@ -154,6 +155,14 @@ export function useProtocolRfAutoConnect({
     let serialHungAborted = false;
     /** Settles when that hung-open teardown finishes, so BLE does not start over it. */
     let serialAbortSettled: Promise<void> = Promise.resolve();
+    /** Armed for this serial open. Rejection stays on this id until the open settles. */
+    let serialOpenGuard: number | undefined;
+
+    const clearSerialOpenGuard = () => {
+      if (serialOpenGuard === undefined) return;
+      clearProtocolSerialAutoConnectOpenGuard(serialOpenGuard);
+      serialOpenGuard = undefined;
+    };
 
     const isCancelled = () => cancelled || isProtocolRfAutoConnectCancelled(protocol);
 
@@ -178,7 +187,9 @@ export function useProtocolRfAutoConnect({
         if (serialOpenPending) {
           serialOpenPending = false;
           serialHungAborted = true;
-          markProtocolSerialAutoConnectOpenRejected(protocol);
+          if (serialOpenGuard !== undefined) {
+            markProtocolSerialAutoConnectOpenGuardRejected(serialOpenGuard);
+          }
           serialAbortSettled = abortProtocolRfAutoConnectSession(protocol, {
             cancelGate: false,
           }).finally(() => {
@@ -312,7 +323,7 @@ export function useProtocolRfAutoConnect({
     };
 
     const onSerialAutoConnectFailed = (error: unknown) => {
-      clearProtocolSerialAutoConnectOpenRejected(protocol);
+      clearSerialOpenGuard();
       serialOpenPending = false;
       // Drop the 30s timer and the serial epoch before BLE so a still-armed
       // timer cannot abort the fallback scan.
@@ -399,12 +410,13 @@ export function useProtocolRfAutoConnect({
 
       if (lastConnection.type === 'serial') {
         serialAutoConnectEpoch = beginProtocolSerialRfAutoConnectAttempt(protocol);
+        serialOpenGuard = armProtocolSerialAutoConnectOpenGuard(protocol);
         serialOpenPending = true;
         startAutoConnectTimeout();
         connectAutomaticRef
           .current('serial', undefined, lastConnection.serialPortId)
           .then(() => {
-            clearProtocolSerialAutoConnectOpenRejected(protocol);
+            clearSerialOpenGuard();
             serialOpenPending = false;
             if (serialAutoConnectEpoch != null) {
               endProtocolSerialRfAutoConnectAttempt(protocol, serialAutoConnectEpoch);

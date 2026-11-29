@@ -597,6 +597,7 @@ import { getOfflineIdentityIdForProtocol } from '../lib/offlineProtocolIdentitie
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import {
+  consumeProtocolSerialAutoConnectOpenGuard,
   getProtocolSerialRfAutoConnectEpoch,
   isProtocolRfAutoConnectCancelled,
   isProtocolSerialAutoConnectOpenRejected,
@@ -5409,6 +5410,7 @@ export function useMeshcoreRuntime() {
         return;
       }
       if (type === 'serial') {
+        const serialOpenGuard = consumeProtocolSerialAutoConnectOpenGuard('meshcore');
         await prepareRfConnect('serial');
         const autoConnectSetupGen = meshcoreSetupGenerationRef.current;
         const serialAttemptEpoch = isProtocolSerialRfAutoConnectInFlight('meshcore')
@@ -5423,7 +5425,7 @@ export function useMeshcoreRuntime() {
           // A newer connect superseded this open: release it without touching its params.
           if (
             meshcoreSetupGenerationRef.current !== autoConnectSetupGen ||
-            isProtocolSerialAutoConnectOpenRejected('meshcore')
+            isProtocolSerialAutoConnectOpenRejected(serialOpenGuard)
           ) {
             const stalePort = getSerialPortFromMeshcoreConnection(opened.conn);
             await disconnectSupersededMeshcoreOpen(opened.driverIdentityId, 'serial');

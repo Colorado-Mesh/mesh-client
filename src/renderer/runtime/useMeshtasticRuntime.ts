@@ -254,6 +254,7 @@ import { consumeMqttUserDisconnect } from '../lib/mqttDisconnectIntent';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import {
+  consumeProtocolSerialAutoConnectOpenGuard,
   isProtocolRfAutoConnectCancelled,
   isProtocolSerialAutoConnectOpenRejected,
 } from '../lib/protocolRfAutoConnectGate';
@@ -3375,6 +3376,8 @@ export function useMeshtasticRuntime() {
       lastSerialPortId?: string | null,
       blePeripheralId?: string,
     ) => {
+      const serialOpenGuard =
+        type === 'serial' ? consumeProtocolSerialAutoConnectOpenGuard('meshtastic') : undefined;
       const attemptGeneration = await prepareRfConnect(
         type,
         httpAddress,
@@ -3390,12 +3393,7 @@ export function useMeshtasticRuntime() {
           blePeripheralId,
           lastSerialPortId,
         });
-        if (type === 'serial' && isProtocolSerialAutoConnectOpenRejected('meshtastic')) {
-          await connectionDriver.disconnect(opened.driverIdentityId).catch((e: unknown) => {
-            console.debug(
-              '[useMeshtasticRuntime] serial auto-connect aborted ' + errLikeToLogString(e),
-            );
-          });
+        if (type === 'serial' && isProtocolSerialAutoConnectOpenRejected(serialOpenGuard)) {
           throw new Error(MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE);
         }
         await attachRfSession(opened.driverIdentityId, type, opened.device, attemptGeneration);
