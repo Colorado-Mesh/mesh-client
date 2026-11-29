@@ -23,8 +23,10 @@ import {
 } from './reticulum/reticulumBleAdapterLease';
 import { getReticulumBleBondDesyncActive } from './reticulum/reticulumBleBondDesync';
 import {
+  beginExclusiveSerialClaim,
   logLoraSerialConnectedSnapshot,
-  releaseConflictingSerialSessions,
+  releaseConflictingSerialSessionsUnlocked,
+  withExclusiveSerialPortClaim,
 } from './serialPortClaim';
 import {
   deassertSerialControlLines,
@@ -256,12 +258,27 @@ export async function createConnection(
           );
         }, SERIAL_OPEN_TIMEOUT_MS);
       };
+      let endSerialClaim: (() => void) | undefined;
+      let serialClaimAbandoned = false;
       serialApi.requestPort = async (options?: { filters?: unknown[] }) => {
         const p = await origRequestPort(options);
         startSerialOpenDeadline();
         capturedSerialPort = p;
-        await releaseConflictingSerialSessions('meshtastic', p);
-        await closeSerialPortIfOpen(p);
+        const end = await beginExclusiveSerialClaim('meshtastic');
+        // Deadline may have fired while we waited on the claim queue — do not leak the lock.
+        if (serialClaimAbandoned) {
+          end();
+          throw new Error(`Serial connection timed out after ${SERIAL_OPEN_TIMEOUT_MS / 1000}s`);
+        }
+        endSerialClaim = end;
+        try {
+          await releaseConflictingSerialSessionsUnlocked('meshtastic', p);
+          await closeSerialPortIfOpen(p);
+        } catch (err) {
+          endSerialClaim();
+          endSerialClaim = undefined;
+          throw err;
+        }
         return p;
       };
       try {
@@ -276,6 +293,9 @@ export async function createConnection(
           rethrowIfTransportWebSerialPipeToFailed(err, 'TransportWebSerial.create');
         }
       } finally {
+        serialClaimAbandoned = true;
+        endSerialClaim?.();
+        endSerialClaim = undefined;
         if (openTimeoutId !== undefined) clearTimeout(openTimeoutId);
         serialApi.requestPort = origRequestPort;
       }
@@ -441,25 +461,26 @@ export async function reconnectSerial(lastPortId?: string | null): Promise<MeshD
     }
     throw err;
   }
-  await releaseConflictingSerialSessions('meshtastic', port);
-  await closeSerialPortIfOpen(port);
-  persistSerialPortIdentity(port);
-  console.debug(
-    `[connection] reconnectSerial: using port portId=${(port as SerialPort & { portId?: string }).portId ?? 'none'} usbVendor=${port.getInfo().usbVendorId ?? 'n/a'} usbProduct=${port.getInfo().usbProductId ?? 'n/a'}`,
-  );
-
-  assertMeshtasticSerialWebStreamsAvailable();
-  console.debug(
-    `[connection] reconnectSerial Web Streams OK ${formatJsonForRendererLog({
-      ...getMeshtasticStreamsDiagnostics(),
-    })}`,
-  );
   let transport: Awaited<ReturnType<typeof TransportWebSerial.createFromPort>>;
   try {
-    transport = await withSerialTransportTimeout(
-      TransportWebSerial.createFromPort(port, 115200),
-      'Meshtastic serial reconnect',
-    );
+    transport = await withExclusiveSerialPortClaim('meshtastic', port, async () => {
+      await closeSerialPortIfOpen(port);
+      persistSerialPortIdentity(port);
+      console.debug(
+        `[connection] reconnectSerial: using port portId=${(port as SerialPort & { portId?: string }).portId ?? 'none'} usbVendor=${port.getInfo().usbVendorId ?? 'n/a'} usbProduct=${port.getInfo().usbProductId ?? 'n/a'}`,
+      );
+
+      assertMeshtasticSerialWebStreamsAvailable();
+      console.debug(
+        `[connection] reconnectSerial Web Streams OK ${formatJsonForRendererLog({
+          ...getMeshtasticStreamsDiagnostics(),
+        })}`,
+      );
+      return withSerialTransportTimeout(
+        TransportWebSerial.createFromPort(port, 115200),
+        'Meshtastic serial reconnect',
+      );
+    });
   } catch (err) {
     console.warn(
       `mcL0806 [connection] TransportWebSerial.createFromPort failed ${err instanceof Error ? err.message : String(err)}`,

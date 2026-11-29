@@ -944,7 +944,11 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         return handle?.connection.getSerialPort?.() ?? null;
       },
       onDisconnected: () => {
-        noteSerialDeliveryFailure({ reason: 'transport-loss', connectionType: 'serial' });
+        noteSerialDeliveryFailure({
+          reason: 'transport-loss',
+          connectionType: 'serial',
+          protocol: 'meshcom',
+        });
         handleConnectionLostRef.current();
       },
       releaseHold: () => releaseSerialHoldRef.current(),

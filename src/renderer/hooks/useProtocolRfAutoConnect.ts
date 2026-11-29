@@ -23,7 +23,11 @@ import {
   notifyNobleBlePrimaryAutoConnectSettled,
 } from '@/renderer/lib/meshcoreDualNobleBleInit';
 import {
+  abortProtocolRfAutoConnectSession,
+  beginProtocolSerialRfAutoConnectAttempt,
+  endProtocolSerialRfAutoConnectAttempt,
   isProtocolRfAutoConnectCancelled,
+  PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS,
   resetProtocolRfAutoConnectCancel,
 } from '@/renderer/lib/protocolRfAutoConnectGate';
 import { awaitReticulumBleCoexistenceClear } from '@/renderer/lib/reticulum/reticulumStartupAutostartGate';
@@ -35,6 +39,11 @@ import { POWER_RESUME_MESHCORE_MESHTASTIC_SETTLE_MS } from '@/renderer/lib/timeC
 import type { DeviceState, MeshProtocol } from '@/renderer/lib/types';
 
 import { shouldClearMeshcoreBleSelectionForError } from '../lib/bleConnectErrors';
+
+export {
+  abortProtocolRfAutoConnectSession,
+  PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS,
+} from '@/renderer/lib/protocolRfAutoConnectGate';
 
 export interface UseProtocolRfAutoConnectOptions {
   protocol: MeshProtocol;
@@ -94,8 +103,9 @@ function watchPrimaryAutoConnectAttempt(protocol: MeshProtocol, attempt: Promise
  *
  * Failure point: a remembered serial device may be unavailable, BLE may never finish
  * connecting, or a TCP/HTTP host may be unreachable. Fallback: serial retries its remembered
- * Noble BLE peripheral; TCP/HTTP has no transport fallback. The 30-second timeout releases
- * the attempt. Failures are logged because no panel-local UI is mounted.
+ * Noble BLE peripheral; TCP/HTTP has no transport fallback. The 30-second timeout cancels
+ * the attempt and tears down mid-flight RF so status cannot stay Connecting. Failures are
+ * logged because no panel-local UI is mounted.
  */
 export function useProtocolRfAutoConnect({
   protocol,
@@ -151,7 +161,18 @@ export function useProtocolRfAutoConnect({
         console.warn(
           `mcL0762 [useProtocolRfAutoConnect] ${protocol} auto-connect timed out after 30s`,
         );
-      }, 30_000);
+        cancelled = true;
+        // Manual Cancel/Connect only flips the gate — do not tear down that newer session.
+        if (isProtocolRfAutoConnectCancelled(protocol)) {
+          clearAutoConnectTimeout();
+          notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+          return;
+        }
+        void abortProtocolRfAutoConnectSession(protocol).finally(() => {
+          clearAutoConnectTimeout();
+          notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+        });
+      }, PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS);
     };
     const onAutoConnectCancelled = () => {
       clearAutoConnectTimeout();
@@ -277,6 +298,11 @@ export function useProtocolRfAutoConnect({
         console.warn(
           `mcL0764 [useProtocolRfAutoConnect] serial auto-connect failed for ${protocol}; falling back to BLE GATT scan: ${errLikeToLogString(error)}`,
         );
+        // Serial open is done — clear in-flight so a peer USB claim cannot cancel this BLE fallback.
+        if (serialAutoConnectEpoch != null) {
+          endProtocolSerialRfAutoConnectAttempt(protocol, serialAutoConnectEpoch);
+          serialAutoConnectEpoch = null;
+        }
         runBleAutoConnect(lastBleId)
           .then((finished) => {
             // Promote to BLE only after reconnectBleWithScan finishes. Cancel and
@@ -311,6 +337,8 @@ export function useProtocolRfAutoConnect({
       onAutoConnectFailed(error, transport);
     };
 
+    let serialAutoConnectEpoch: number | null = null;
+
     const runStartupAutoConnect = async (): Promise<void> => {
       if (protocol !== 'meshtastic' && protocol !== 'meshcore' && protocol !== 'meshcom') {
         onAutoConnectCancelled();
@@ -335,10 +363,21 @@ export function useProtocolRfAutoConnect({
       }
 
       if (lastConnection.type === 'serial') {
+        serialAutoConnectEpoch = beginProtocolSerialRfAutoConnectAttempt(protocol);
         startAutoConnectTimeout();
         connectAutomaticRef
           .current('serial', undefined, lastConnection.serialPortId)
           .then(() => {
+            if (serialAutoConnectEpoch != null) {
+              endProtocolSerialRfAutoConnectAttempt(protocol, serialAutoConnectEpoch);
+              serialAutoConnectEpoch = null;
+            }
+            if (isCancelled()) {
+              // Timeout already aborted when it owned the attempt; a gate cancel means a newer
+              // manual session owns RF — do not finalizeDriverDisconnect that session.
+              onAutoConnectCancelled();
+              return;
+            }
             clearAutoConnectTimeout();
             notifyPrimaryAutoConnectSettledIfNeeded(protocol);
           })
@@ -385,6 +424,10 @@ export function useProtocolRfAutoConnect({
             connectAutomaticRef
               .current('http', kissAddr)
               .then(() => {
+                if (isCancelled()) {
+                  onAutoConnectCancelled();
+                  return;
+                }
                 clearAutoConnectTimeout();
                 notifyPrimaryAutoConnectSettledIfNeeded(protocol);
               })
@@ -400,6 +443,10 @@ export function useProtocolRfAutoConnect({
           connectAutomaticRef
             .current(lastConnection.type, addr)
             .then(() => {
+              if (isCancelled()) {
+                onAutoConnectCancelled();
+                return;
+              }
               clearAutoConnectTimeout();
               notifyPrimaryAutoConnectSettledIfNeeded(protocol);
             })

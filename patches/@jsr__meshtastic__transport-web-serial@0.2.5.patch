@@ -1,5 +1,5 @@
 diff --git a/src/transport.js b/src/transport.js
-index a63295a65cc6ddc6a100888c364a01b0fcd2fa85..3112c9ab79c2247dfc7ab50d5406220c512b0518 100755
+index a63295a65cc6ddc6a100888c364a01b0fcd2fa85..b7d7fdc8fb301f8b14dc91685b07a41968f7eb37 100755
 --- a/src/transport.js
 +++ b/src/transport.js
 @@ -1,10 +1,29 @@
@@ -58,7 +58,39 @@ index a63295a65cc6ddc6a100888c364a01b0fcd2fa85..3112c9ab79c2247dfc7ab50d5406220c
          }
        }
        // Cancel any remaining streams
-@@ -74,9 +91,11 @@ export class TransportWebSerial {
+@@ -61,10 +78,29 @@ export class TransportWebSerial {
+         // Stream cancellation might fail if already cancelled
+         }
+       }
+-      await this.connection.close();
++      // mesh-client: cancel/abort native port streams before close (macOS CDC / Wio L1).
++      const readable = this.connection.readable;
++      if (readable && typeof readable.cancel === "function") {
++        try {
++          await readable.cancel();
++        } catch  {
++        }
++      }
++      const writable = this.connection.writable;
++      if (writable && typeof writable.abort === "function") {
++        try {
++          await writable.abort();
++        } catch  {
++        }
++      }
++      try {
++        await this.connection.close();
++      } catch (error) {
++        console.debug("Could not cleanly disconnect serial port:", error instanceof Error ? error.message : String(error));
++      }
+     } catch (error) {
+       // If we can't close cleanly, let the browser handle cleanup
+-      console.warn('Could not cleanly disconnect serial port:', error);
++      console.debug("Could not cleanly disconnect serial port:", error instanceof Error ? error.message : String(error));
+     }
+   }
+   /**
+@@ -74,9 +110,11 @@ export class TransportWebSerial {
      // Create a new AbortController for the new connection
      this.abortController = new AbortController();
      // Re-establish the pipe connection
@@ -73,7 +105,7 @@ index a63295a65cc6ddc6a100888c364a01b0fcd2fa85..3112c9ab79c2247dfc7ab50d5406220c
  //# sourceMappingURL=transport.js.map
 \ No newline at end of file
 diff --git a/src/transport.ts b/src/transport.ts
-index 1c1706dc5c4996f0139e558460c3ffbb50235dff..268c8bcd4f62e80d58d477e38c99d194d11d9549 100755
+index 1c1706dc5c4996f0139e558460c3ffbb50235dff..1f2e537cd1a40ba4018a3cd1c29b17b40327e2b3 100755
 --- a/src/transport.ts
 +++ b/src/transport.ts
 @@ -1,12 +1,28 @@
@@ -138,7 +170,56 @@ index 1c1706dc5c4996f0139e558460c3ffbb50235dff..268c8bcd4f62e80d58d477e38c99d194
          }
        }
  
-@@ -95,9 +109,10 @@ export class TransportWebSerial implements Types.Transport {
+@@ -73,16 +87,45 @@ export class TransportWebSerial implements Types.Transport {
+       if (this._fromDevice && this._fromDevice.locked) {
+         try {
+           await this._fromDevice.cancel();
+-        } catch (error) {
++        } catch {
+           // Stream cancellation might fail if already cancelled
+         }
+       }
+ 
+-      await this.connection.close();
++      // mesh-client: cancel/abort native port streams before close (macOS CDC / Wio L1).
++      const readable = this.connection.readable;
++      if (readable && typeof readable.cancel === "function") {
++        try {
++          await readable.cancel();
++        } catch {
++          // already cancelled
++        }
++      }
++      const writable = this.connection.writable;
++      if (writable && typeof writable.abort === "function") {
++        try {
++          await writable.abort();
++        } catch {
++          // already aborted/closed
++        }
++      }
++
++      try {
++        await this.connection.close();
++      } catch (error) {
++        // Already closed / InvalidState — demote so Log is not flooded on reconnect.
++        console.debug(
++          "Could not cleanly disconnect serial port:",
++          error instanceof Error ? error.message : String(error),
++        );
++      }
+       
+     } catch (error) {
+       // If we can't close cleanly, let the browser handle cleanup
+-      console.warn('Could not cleanly disconnect serial port:', error);
++      console.debug(
++        "Could not cleanly disconnect serial port:",
++        error instanceof Error ? error.message : String(error),
++      );
+     }
+   }
+ 
+@@ -95,9 +138,10 @@ export class TransportWebSerial implements Types.Transport {
      this.abortController = new AbortController();
      
      // Re-establish the pipe connection
