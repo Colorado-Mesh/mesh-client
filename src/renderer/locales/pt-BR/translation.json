@@ -3148,7 +3148,10 @@
     "autoOffloadWhenFull": "Descarregamento automático quando o rádio está cheio",
     "autoOffloadWhenFullLabel": "Descarregamento automático quando cheio",
     "autoOffloadWhenFullDesc": "Quando o companheiro relata que o armazenamento de contatos está cheio, descarregue automaticamente os contatos no banco de dados do aplicativo (o mesmo que descarregar).",
-    "overwriteOldestEvictsNote": "Substituir mais antigo também está ativado. O rádio substitui os contatos antigos sem salvá-los no aplicativo; o descarregamento automático tenta ser executado primeiro, mas os contatos substituídos enquanto o aplicativo está desconectado são perdidos."
+    "overwriteOldestEvictsNote": "Substituir mais antigo também está ativado. O rádio substitui os contatos antigos sem salvá-los no aplicativo; o descarregamento automático tenta ser executado primeiro, mas os contatos substituídos enquanto o aplicativo está desconectado são perdidos.",
+    "contactsFullAlarmDismiss": "Não me lembrar sobre contatos de rádio cheios",
+    "contactsFullAlarmDismissLabel": "Não me lembrar sobre contatos cheios",
+    "contactsFullAlarmDismissDesc": "Oculta o toast fixo de alarme de contatos cheios. O offload manual e o distintivo de contagem de contatos permanecem disponíveis. Desative para restaurar os lembretes."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Privacidade de telemetria",
@@ -5405,7 +5408,8 @@
       "unreachable": "inalcançável",
       "unknown": "erro desconhecido"
     },
-    "frequencyRangeError": "Insira uma frequência entre {{min}} e {{max}} MHz."
+    "frequencyRangeError": "Insira uma frequência entre {{min}} e {{max}} MHz.",
+    "contactsFullAlarmDontRemind": "Não me lembrar"
   },
   "rawPacketLog": {
     "filterPackets": "Filtrar pacotes",

@@ -85,6 +85,9 @@ describe('App protocol-switch tab guard (regression)', () => {
     expect(reconnect.indexOf('if (protocolSwitchPending) return;')).toBeLessThan(
       reconnect.indexOf('reconnectInFlightRef.current = true'),
     );
+    // Failed BLE opens can set connectionType=ble without a remembered peripheral id.
+    expect(reconnect).toContain('resolveLastBlePeripheralId(protocol)');
+    expect(reconnect).toContain("lastStored.type !== 'ble'");
     expect(SOURCE).toContain('composerDisabled={protocolSwitchPending || !chatActive}');
     expect(SOURCE).toContain(
       'protocolSwitchPending\n                                  ? ignoreProtocolSwitchConnect',

@@ -117,7 +117,9 @@ import {
 } from '@/renderer/lib/meshcom/meshcomGrcLocalChannels';
 import {
   readMeshcoreAutoOffloadWhenFull,
+  readMeshcoreContactsFullAlarmDismissed,
   writeMeshcoreAutoOffloadWhenFull,
+  writeMeshcoreContactsFullAlarmDismissed,
 } from '@/renderer/lib/meshcore/meshcoreContactCapacityPush';
 import { isMeshcoreTcpOpenHopDeadAccepted } from '@/renderer/lib/meshcore/meshcoreTcpInitBurst';
 import { hasMeshcoreColdStoreHydrated } from '@/renderer/lib/meshcoreColdStoreHydration';
@@ -395,7 +397,7 @@ import {
 } from './lib/globalMessageSearchChatRow';
 import type { GlobalMessageSearchHit, PendingMessageFocus } from './lib/globalMessageSearchTypes';
 import { latchHiddenProtocolStop, releaseHiddenProtocolStop } from './lib/hiddenProtocolStop';
-import { loadLastConnection } from './lib/lastConnectionStorage';
+import { loadLastConnection, resolveLastBlePeripheralId } from './lib/lastConnectionStorage';
 import type {
   LauncherChannelItem,
   LauncherContactItem,
@@ -935,6 +937,9 @@ function AppContent() {
   const [meshcoreAutoOffloadWhenFull, setMeshcoreAutoOffloadWhenFullState] = useState(() =>
     readMeshcoreAutoOffloadWhenFull(),
   );
+  const [meshcoreContactsFullAlarmDismissed, setMeshcoreContactsFullAlarmDismissedState] = useState(
+    () => readMeshcoreContactsFullAlarmDismissed(),
+  );
   const onMeshcoreContactsShowPublicKeysChange = useCallback((value: boolean) => {
     setMeshcoreContactsShowPublicKeysState(value);
     try {
@@ -954,6 +959,11 @@ function AppContent() {
   const onMeshcoreAutoOffloadWhenFullChange = useCallback((value: boolean) => {
     setMeshcoreAutoOffloadWhenFullState(value);
     writeMeshcoreAutoOffloadWhenFull(value);
+    if (value) setMeshcoreContactsFullAlarmDismissedState(false);
+  }, []);
+  const onMeshcoreContactsFullAlarmDismissedChange = useCallback((value: boolean) => {
+    setMeshcoreContactsFullAlarmDismissedState(value);
+    writeMeshcoreContactsFullAlarmDismissed(value);
   }, []);
 
   // ─── Auto flood advert interval (MeshCore) ───────────────────────
@@ -4845,8 +4855,19 @@ function AppContent() {
 
     const serialNeedsReselect = activeConnectionView.state.serialNeedsReselect ?? false;
     const lastStored = loadLastConnection(protocol);
-    const lastType =
+    // Failed BLE opens set connectionType=ble + connectionLoss without always having a
+    // remembered peripheral id (MeshCom especially, before provisional latch). Prefer the
+    // stored last connection when banner state says BLE but storage has no peripheral.
+    let lastType =
       activeConnectionView.state.connectionType ?? lastStored?.type ?? ('ble' as const);
+    if (
+      lastType === 'ble' &&
+      !resolveLastBlePeripheralId(protocol) &&
+      lastStored?.type &&
+      lastStored.type !== 'ble'
+    ) {
+      lastType = lastStored.type;
+    }
 
     void protocolDisconnect(protocol)
       .then(() => {
@@ -6961,6 +6982,16 @@ function AppContent() {
                                     onMeshcoreAutoOffloadWhenFullChange={
                                       capabilities.hasContactImportExport
                                         ? onMeshcoreAutoOffloadWhenFullChange
+                                        : undefined
+                                    }
+                                    meshcoreContactsFullAlarmDismissed={
+                                      capabilities.hasContactImportExport
+                                        ? meshcoreContactsFullAlarmDismissed
+                                        : undefined
+                                    }
+                                    onMeshcoreContactsFullAlarmDismissedChange={
+                                      capabilities.hasContactImportExport
+                                        ? onMeshcoreContactsFullAlarmDismissedChange
                                         : undefined
                                     }
                                     onClearAllMeshcoreContacts={

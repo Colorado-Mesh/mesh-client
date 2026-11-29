@@ -19,8 +19,10 @@ import { sanitizeLogMessage } from './sanitize-log-message';
 export type { SupportBundleMode };
 
 const MAX_DEBUG_SNAPSHOT_JSON_BYTES = 5 * 1024 * 1024;
-/** Tail-cap for preserved/rotated `mesh-client.log.1` in support zips (full file can be ~100 MB). */
-const MAX_SUPPORT_BUNDLE_LOG_BACKUP_BYTES = 10 * 1024 * 1024;
+/** Tail-cap for current + rotated logs in support zips (verbose sessions can be huge). */
+const MAX_SUPPORT_BUNDLE_LOG_BYTES = 2 * 1024 * 1024;
+/** @deprecated alias — same budget as {@link MAX_SUPPORT_BUNDLE_LOG_BYTES}. */
+const MAX_SUPPORT_BUNDLE_LOG_BACKUP_BYTES = MAX_SUPPORT_BUNDLE_LOG_BYTES;
 const LOG_BACKUP_FILENAME = 'mesh-client.log.1';
 const RETICULUM_CONFIG_REL = path.join('config', 'config');
 const RETICULUM_STACK_REL = path.join('storage', 'mesh_client_stack.json');
@@ -347,11 +349,24 @@ export async function buildSupportBundleZip(
   await flushLogBeforeQuit();
 
   const zip = new JSZip();
-  zip.file('debug-snapshot.json', redactMeshcoreCliSecretsInJsonText(debugSnapshotJson));
+  // Re-compact after redaction so pretty-printed snapshots from older clients stay small.
+  const redactedSnapshot = redactMeshcoreCliSecretsInJsonText(debugSnapshotJson);
+  let snapshotForZip = redactedSnapshot;
+  try {
+    snapshotForZip = JSON.stringify(JSON.parse(redactedSnapshot) as unknown);
+  } catch (e: unknown) {
+    console.debug(
+      '[main/support-bundle] snapshot recompact skipped:',
+      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+    );
+  }
+  zip.file('debug-snapshot.json', snapshotForZip);
 
   const logPath = getLogPath();
   const logDir = path.dirname(logPath);
-  const currentLog = redactMeshcoreCliSecretsInLog(await readFileOrEmpty(logPath));
+  const currentLog = redactMeshcoreCliSecretsInLog(
+    await readFileTailOrEmpty(logPath, MAX_SUPPORT_BUNDLE_LOG_BYTES),
+  );
   zip.file('mesh-client.log', currentLog);
 
   const backupPath = path.join(logDir, LOG_BACKUP_FILENAME);
@@ -363,7 +378,7 @@ export async function buildSupportBundleZip(
     zip.file(LOG_BACKUP_FILENAME, backupLog);
   }
 
-  zip.file('manifest.json', JSON.stringify(buildManifest(mode), null, 2));
+  zip.file('manifest.json', JSON.stringify(buildManifest(mode)));
   zip.file('README.txt', buildReadme(mode));
 
   if (mode === 'developer') {

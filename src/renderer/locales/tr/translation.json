@@ -3148,7 +3148,10 @@
     "autoOffloadWhenFull": "Radyo dolduğunda otomatik boşaltma",
     "autoOffloadWhenFullLabel": "Dolu olduğunda otomatik boşaltma",
     "autoOffloadWhenFullDesc": "Refakatçi kişi depolama alanının dolu olduğunu bildirdiğinde, kişileri otomatik olarak uygulama veritabanına boşaltın (Yük Boşaltma ile aynı).",
-    "overwriteOldestEvictsNote": "Üzerine yazma en eskisi de açık. Radyo, eski kişileri uygulamaya kaydetmeden değiştirir; önce otomatik yükleme çalışır, ancak uygulama bağlantısı kesildiğinde değiştirilen kişiler kaybolur."
+    "overwriteOldestEvictsNote": "Üzerine yazma en eskisi de açık. Radyo, eski kişileri uygulamaya kaydetmeden değiştirir; önce otomatik yükleme çalışır, ancak uygulama bağlantısı kesildiğinde değiştirilen kişiler kaybolur.",
+    "contactsFullAlarmDismiss": "Dolu radyo kişilerinden haberdar etme",
+    "contactsFullAlarmDismissLabel": "Dolu kişilerden haberdar etme",
+    "contactsFullAlarmDismissDesc": "Dolu kişiler için sabit alarm toastını gizler. Manuel boşaltma ve kişi sayısı rozeti kullanılabilir kalır. Anımsatmaları geri getirmek için bunu kapatın."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Telemetri gizliliği",
@@ -5405,7 +5408,8 @@
       "unreachable": "Ulaşılamaz",
       "unknown": "bilinmeyen hata"
     },
-    "frequencyRangeError": "{{min}} ile {{max}} MHz arasında bir frekans girin."
+    "frequencyRangeError": "{{min}} ile {{max}} MHz arasında bir frekans girin.",
+    "contactsFullAlarmDontRemind": "Bir daha anımsatma"
   },
   "rawPacketLog": {
     "filterPackets": "Paketleri filtrele",

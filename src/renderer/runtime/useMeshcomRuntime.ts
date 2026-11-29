@@ -725,17 +725,30 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const connect = useCallback(
     async (type: MeshcomRfTransportType, httpAddress?: string, blePeripheralId?: string) => {
       await prepareRfConnect(type);
+      // Provisional reconnect target before open/attach — MeshCore parity. Without this, a
+      // failed first BLE open leaves connectionLoss=true (banner Reconnect) but no peripheral
+      // id in connectionParamsRef, and banner reconnect then depends solely on localStorage.
+      const meshcomSerialPortId =
+        type === 'serial' ? (resolveLastSerialPortId('meshcom') ?? undefined) : undefined;
+      const resolvedHttp =
+        type === 'udp' || type === 'tcp' || type === 'http' || type === 'netconsole'
+          ? resolveHost(httpAddress)
+          : undefined;
+      if (type === 'ble' && blePeripheralId) {
+        saveLastConnection('meshcom', { type: 'ble', bleDeviceId: blePeripheralId });
+      }
+      connectionParamsRef.current = {
+        rfType: type,
+        httpAddress: resolvedHttp,
+        blePeripheralId: type === 'ble' ? blePeripheralId : undefined,
+        serialPortId: type === 'serial' ? meshcomSerialPortId : undefined,
+      };
       const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
       let opened: Awaited<ReturnType<typeof openMeshComTransport>> | undefined;
       try {
-        const meshcomSerialPortId =
-          type === 'serial' ? (resolveLastSerialPortId('meshcom') ?? undefined) : undefined;
         opened = await openMeshComTransport(type, {
           blePeripheralId,
-          host:
-            type === 'udp' || type === 'tcp' || type === 'http' || type === 'netconsole'
-              ? resolveHost(httpAddress)
-              : undefined,
+          host: resolvedHttp,
           portSignature: meshcomSerialPortId,
         });
         // Persist the port actually opened (chooser / reconnect) as MeshCom last
@@ -746,11 +759,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             : undefined;
         connectionParamsRef.current = {
           rfType: type,
-          httpAddress:
-            type === 'udp' || type === 'tcp' || type === 'http' || type === 'netconsole'
-              ? resolveHost(httpAddress)
-              : undefined,
-          blePeripheralId,
+          httpAddress: resolvedHttp,
+          blePeripheralId: type === 'ble' ? blePeripheralId : undefined,
           serialPortId: selectedSerialPortId,
         };
         await attachRfSession(opened.driverIdentityId, type);
@@ -772,6 +782,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     ) => {
       if (type === 'ble') {
         if (!blePeripheralId) throw new Error('No BLE device remembered for MeshCom auto-connect');
+        // connect() provisionally latches blePeripheralId + lastConnection before open.
         await connect('ble', undefined, blePeripheralId);
         return;
       }

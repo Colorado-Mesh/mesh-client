@@ -492,19 +492,26 @@ describe('buildSupportBundleZip', () => {
     expect(await zip.file('debug-snapshot.json')!.async('string')).toBe(snapshot);
   });
 
-  it('tail-caps oversized backup log to the final 10 MiB', async () => {
-    const tenMiB = 10 * 1024 * 1024;
-    const oversized = Buffer.alloc(tenMiB + 4096, 0x61);
+  it('tail-caps oversized backup log to the final 2 MiB', async () => {
+    const twoMiB = 2 * 1024 * 1024;
+    const oversized = Buffer.alloc(twoMiB + 4096, 0x61);
     // Distinct trailing marker so we can prove the zip holds the end of the file.
-    oversized.write('TAIL-MARKER-END', tenMiB + 4096 - 15);
+    oversized.write('TAIL-MARKER-END', twoMiB + 4096 - 15);
     await fs.promises.writeFile(path.join(workDir, 'mesh-client.log.1'), oversized);
     const dest = path.join(workDir, 'github-backup-tail.zip');
     await buildSupportBundleZip(dest, 'github', '{"ok":true}');
     const buf = await fs.promises.readFile(dest);
     const zip = await JSZip.loadAsync(buf);
     const entry = await zip.file('mesh-client.log.1')!.async('nodebuffer');
-    expect(entry.byteLength).toBe(tenMiB);
+    expect(entry.byteLength).toBe(twoMiB);
     expect(entry.subarray(entry.byteLength - 15).toString('utf8')).toBe('TAIL-MARKER-END');
+  });
+
+  it('re-compacts pretty-printed debug snapshots in the zip', async () => {
+    const dest = path.join(workDir, 'github-compact-snap.zip');
+    await buildSupportBundleZip(dest, 'github', '{\n  "ok": true\n}');
+    const zip = await JSZip.loadAsync(await fs.promises.readFile(dest));
+    expect(await zip.file('debug-snapshot.json')!.async('string')).toBe('{"ok":true}');
   });
 
   it('manifest records github kind, buildChannel, and os release tag', async () => {

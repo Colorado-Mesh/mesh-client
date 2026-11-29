@@ -67,3 +67,28 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     expect(RUNTIME_SOURCE).toContain('serialNeedsReselect: true');
   });
 });
+
+describe('useMeshcomRuntime BLE reconnect latch (regression)', () => {
+  it('provisionally latches blePeripheralId and lastConnection before open', () => {
+    const body = extractUseCallbackBody(RUNTIME_SOURCE, 'connect');
+    expect(body).not.toBe('');
+    // Must write connectionParamsRef before openMeshComTransport so a failed first BLE
+    // open still leaves a peripheral id for runtime reconnect / banner storage.
+    const paramsIdx = body.indexOf('connectionParamsRef.current = {');
+    const openIdx = body.indexOf('openMeshComTransport(type');
+    expect(paramsIdx).toBeGreaterThanOrEqual(0);
+    expect(openIdx).toBeGreaterThan(paramsIdx);
+    expect(body).toMatch(
+      /type === 'ble' && blePeripheralId[\s\S]*?saveLastConnection\('meshcom', \{ type: 'ble', bleDeviceId: blePeripheralId \}\)/,
+    );
+    expect(body).toContain("blePeripheralId: type === 'ble' ? blePeripheralId : undefined");
+  });
+
+  it('BLE connectAutomatic delegates to connect so the provisional latch runs', () => {
+    const body = extractUseCallbackBody(RUNTIME_SOURCE, 'connectAutomatic');
+    expect(body).not.toBe('');
+    expect(body).toMatch(
+      /if \(type === 'ble'\) \{[\s\S]*?await connect\('ble', undefined, blePeripheralId\)/,
+    );
+  });
+});

@@ -3148,7 +3148,10 @@
     "autoOffloadWhenFull": "Auto-offload wanneer de radio vol is",
     "autoOffloadWhenFullLabel": "Auto-offload wanneer vol",
     "autoOffloadWhenFullDesc": "Wanneer de metgezel meldt dat de contactenopslag vol is, laadt u contacten automatisch af naar de app-database (hetzelfde als Offload).",
-    "overwriteOldestEvictsNote": "Overschrijven oudste staat ook aan. De radio vervangt oude contacten zonder ze op te slaan in de app; auto-offload probeert eerst uit te voeren, maar contacten die zijn vervangen terwijl de app is losgekoppeld, gaan verloren."
+    "overwriteOldestEvictsNote": "Overschrijven oudste staat ook aan. De radio vervangt oude contacten zonder ze op te slaan in de app; auto-offload probeert eerst uit te voeren, maar contacten die zijn vervangen terwijl de app is losgekoppeld, gaan verloren.",
+    "contactsFullAlarmDismiss": "Herinner me niet aan volle radiocontacten",
+    "contactsFullAlarmDismissLabel": "Herinner me niet aan volle contacten",
+    "contactsFullAlarmDismissDesc": "Verbergt de vastgezette alarmtoast voor volle contacten. Handmatig uitladen en de contactenteller-badge blijven beschikbaar. Zet dit uit om herinneringen te herstellen."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Telemetrieprivacy",
@@ -5405,7 +5408,8 @@
       "unreachable": "onbereikbaar",
       "unknown": "onbekende fout"
     },
-    "frequencyRangeError": "Voer een frequentie in tussen {{min}} en {{max}} MHz."
+    "frequencyRangeError": "Voer een frequentie in tussen {{min}} en {{max}} MHz.",
+    "contactsFullAlarmDontRemind": "Niet meer herinneren"
   },
   "rawPacketLog": {
     "filterPackets": "Pakketten filteren",

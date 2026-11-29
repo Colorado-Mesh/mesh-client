@@ -734,20 +734,40 @@ export async function buildDebugSnapshotAsync(): Promise<DebugSnapshot> {
     );
   }
   const base = buildDebugSnapshotBase(reticulumSidecar);
-  const meshcoreContactPathDiagnostics = await fetchMeshcoreContactPathDiagnostics();
+  const activeProtocolIsMeshcore =
+    base.ui.activeProtocol === 'meshcore' || base.storedProtocol === 'meshcore';
+  const meshcoreContactPathDiagnostics = await fetchMeshcoreContactPathDiagnostics({
+    activeProtocolIsMeshcore,
+  });
+  const cappedMemoryDurable = capRendererMemoryDurableSamples(rendererMemoryDurable);
   return {
     ...base,
     mainLiveness,
     rendererMemory: getCoiMemorySnapshot(),
     rendererTimings: getRendererTimingsSnapshot(),
-    rendererMemoryDurable,
+    rendererMemoryDurable: cappedMemoryDurable,
     meshcoreContactPathDiagnostics,
     warnings: analyzeDebugSnapshot(base),
   };
 }
 
+/** Compact JSON for zip/clipboard exports — pretty-print wasted ~30% on large contact dumps. */
+export function serializeDebugSnapshotForExport(snap: DebugSnapshot): string {
+  return JSON.stringify(snap);
+}
+
+const MAX_RENDERER_MEMORY_DURABLE_SAMPLES = 24;
+
+function capRendererMemoryDurableSamples(
+  durable: DebugSnapshot['rendererMemoryDurable'],
+): DebugSnapshot['rendererMemoryDurable'] {
+  if (!durable || durable.samples.length <= MAX_RENDERER_MEMORY_DURABLE_SAMPLES) return durable;
+  const samples = durable.samples.slice(-MAX_RENDERER_MEMORY_DURABLE_SAMPLES);
+  return { ...durable, samples, count: samples.length };
+}
+
 export async function copyDebugSnapshotToClipboard(): Promise<boolean> {
-  const text = JSON.stringify(await buildDebugSnapshotAsync(), null, 2);
+  const text = serializeDebugSnapshotForExport(await buildDebugSnapshotAsync());
   await writeClipboardText(text);
   return true;
 }
