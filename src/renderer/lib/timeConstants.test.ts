@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   computeMeshcoreDmAckWaitMs,
+  MESHCOM_SERIAL_INFO_BUDGET_MS,
+  MESHCOM_SERIAL_INFO_COLLECT_MS,
+  MESHCOM_SERIAL_POST_OPEN_SETTLE_MS,
+  MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS,
+  MESHCOM_SERIAL_WX_COLLECT_MS,
   MESHCORE_DM_ACK_TIMEOUT_MIN_MS,
   MESHCORE_REPEATER_REPLY_CAP_MS,
   MESHCORE_REPEATER_RPC_TIMEOUT_BASE_MS,
@@ -9,6 +14,20 @@ import {
   meshcoreRepeaterReplyWaitMs,
   meshcoreRepeaterRpcTimeoutMs,
 } from './timeConstants';
+
+describe('MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS', () => {
+  it('is at least the worst-case serial refresh (settle + --info + --wx + --mheard)', () => {
+    const infoCollects = Math.floor(MESHCOM_SERIAL_INFO_BUDGET_MS / MESHCOM_SERIAL_INFO_COLLECT_MS);
+    const worstCaseRefreshMs =
+      MESHCOM_SERIAL_POST_OPEN_SETTLE_MS +
+      infoCollects * MESHCOM_SERIAL_INFO_COLLECT_MS +
+      MESHCOM_SERIAL_WX_COLLECT_MS +
+      MESHCOM_SERIAL_WX_COLLECT_MS;
+    expect(MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS).toBeGreaterThanOrEqual(worstCaseRefreshMs);
+    // Exact sum: no slack beyond the waits the refresh actually performs.
+    expect(MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS).toBe(worstCaseRefreshMs);
+  });
+});
 
 describe('computeMeshcoreDmAckWaitMs', () => {
   it('floors short firmware estimates at the 45s minimum', () => {

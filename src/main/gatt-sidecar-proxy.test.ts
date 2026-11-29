@@ -487,6 +487,65 @@ describe('GattSidecarProxy', () => {
     expect(stopCall).toBeDefined();
   });
 
+  it('stopScan posts /gatt/scan/stop only for the session that has an in-flight scan', async () => {
+    let resolveScan: ((value: { status: number; json: () => Promise<object> }) => void) | undefined;
+    fetchMock.mockImplementation((url: unknown, init?: RequestInit) => {
+      const href = String(url);
+      if (href.includes('/api/v1/gatt/scan/stop')) {
+        return Promise.resolve({
+          status: 200,
+          json: () => Promise.resolve({ ok: true }),
+        });
+      }
+      if (href.includes('/api/v1/gatt/scan?')) {
+        return new Promise((resolve, reject) => {
+          resolveScan = resolve;
+          const signal = init?.signal;
+          if (signal) {
+            signal.addEventListener('abort', () => {
+              reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+            });
+          }
+        });
+      }
+      return Promise.resolve({
+        status: 200,
+        json: () => Promise.resolve({ ok: true }),
+      });
+    });
+
+    const pending = proxy.startScan('meshcore', { timeoutSecs: 8 });
+    await vi.waitFor(() => {
+      expect(resolveScan).toBeDefined();
+    });
+
+    await proxy.stopScan('meshtastic');
+    expect(
+      fetchMock.mock.calls.some(
+        ([url, init]) => String(url).includes('/api/v1/gatt/scan/stop') && init?.method === 'POST',
+      ),
+    ).toBe(false);
+
+    await proxy.stopScan('meshcore');
+    await expect(pending).resolves.toEqual({ ok: true });
+    expect(
+      fetchMock.mock.calls.some(
+        ([url, init]) => String(url).includes('/api/v1/gatt/scan/stop') && init?.method === 'POST',
+      ),
+    ).toBe(true);
+  });
+
+  it('stopScan does not post /gatt/scan/stop after this session scan has finished', async () => {
+    fetchMock.mockResolvedValue({
+      status: 200,
+      json: () => Promise.resolve({ ok: true, devices: [] }),
+    });
+    await proxy.startScan('meshcom');
+    fetchMock.mockClear();
+    await proxy.stopScan('meshcom');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('connect for meshcom posts the meshcore wire profile and keeps a meshcom owner slot', async () => {
     fetchMock.mockResolvedValueOnce({
       status: 200,

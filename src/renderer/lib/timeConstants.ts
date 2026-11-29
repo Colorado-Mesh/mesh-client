@@ -48,14 +48,18 @@ export const MESHCOM_SERIAL_INFO_BUDGET_MS = 15 * MS_PER_SECOND;
 export const MESHCOM_SERIAL_WX_COLLECT_MS = 1500;
 
 /**
- * Post-wake serial delivery probe budget for MeshCom: settle + callsign `--info` poll + `--wx`
- * (+1s slack). Must stay ≥ the settings refresh path so a healthy slow board is not marked failed.
+ * Post-wake serial delivery probe budget for MeshCom.
+ * Exact sum of the serial refresh path: USB settle, every `--info` collect that fits in
+ * {@link MESHCOM_SERIAL_INFO_BUDGET_MS}, then `--wx` and `--mheard` (each waits
+ * {@link MESHCOM_SERIAL_WX_COLLECT_MS}). A shorter budget marks a healthy slow board as
+ * link death while refresh is still running.
  */
 export const MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS =
   MESHCOM_SERIAL_POST_OPEN_SETTLE_MS +
-  MESHCOM_SERIAL_INFO_BUDGET_MS +
-  MESHCOM_SERIAL_WX_COLLECT_MS +
-  MS_PER_SECOND;
+  Math.floor(MESHCOM_SERIAL_INFO_BUDGET_MS / MESHCOM_SERIAL_INFO_COLLECT_MS) *
+    MESHCOM_SERIAL_INFO_COLLECT_MS +
+  // `--wx` and `--mheard` each wait one collect window.
+  2 * MESHCOM_SERIAL_WX_COLLECT_MS;
 
 /**
  * Wait for BLE companion `CONFFIN` (or fall back to `--info`) after MeshCom connect.

@@ -5,6 +5,7 @@ import {
   MESHCOM_SERIAL_INFO_BUDGET_MS,
   MESHCOM_SERIAL_INFO_COLLECT_MS,
   MESHCOM_SERIAL_POST_OPEN_SETTLE_MS,
+  MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS,
   MESHCOM_SERIAL_WX_COLLECT_MS,
 } from '../timeConstants';
 
@@ -210,6 +211,39 @@ describe('refreshMeshcomDeviceSettings', () => {
       /mcL1521 \[refreshMeshcomDeviceSettings\] serial --info still empty after budget \(lines=\d+\)/,
     );
     warn.mockRestore();
+  });
+
+  it('does not start an --info collect the remaining budget cannot finish', async () => {
+    const commandOverheadMs = 1;
+    const restoreSend = sendMeshcomDeviceCommand.getMockImplementation();
+    sendMeshcomDeviceCommand.mockImplementation(
+      (_handle, command: string) =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            resolve({ command });
+          }, commandOverheadMs);
+        }),
+    );
+    const handle = makeSerialHandle();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const pending = refreshMeshcomDeviceSettings(handle, 'meshcom:test');
+      await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS);
+
+      let elapsed = 0;
+      let collects = 0;
+      while (MESHCOM_SERIAL_INFO_BUDGET_MS - elapsed >= MESHCOM_SERIAL_INFO_COLLECT_MS) {
+        collects += 1;
+        elapsed += MESHCOM_SERIAL_INFO_COLLECT_MS + commandOverheadMs;
+      }
+      const infoCalls = sendMeshcomDeviceCommand.mock.calls.filter((call) => call[1] === '--info');
+      expect(infoCalls).toHaveLength(collects);
+      expect(sendMeshcomDeviceCommand).toHaveBeenCalledWith(handle, '--wx');
+      await pending;
+    } finally {
+      if (restoreSend) sendMeshcomDeviceCommand.mockImplementation(restoreSend);
+      warn.mockRestore();
+    }
   });
 
   it('skips post-open settle for netconsole', async () => {
