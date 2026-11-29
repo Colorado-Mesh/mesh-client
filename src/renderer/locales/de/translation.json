@@ -9493,7 +9493,9 @@
     "credentialsRequired": "Enter both user ID and password.",
     "saveFailed": "Could not update local API settings.",
     "docsLink": "Local API reference (curl examples)",
-    "enableNeedsCredentials": "Speichern Sie Benutzer-ID und Passwort, bevor Sie die lokale API aktivieren."
+    "enableNeedsCredentials": "Speichern Sie Benutzer-ID und Passwort, bevor Sie die lokale API aktivieren.",
+    "passwordTooShort": "Das Passwort muss mindestens {{min}} Zeichen haben.",
+    "passwordHint": "Mindestens {{min}} Zeichen. Bevorzugen Sie ein langes zufälliges Geheimnis — lokale Prozesse können Basic-Auth schnell ausprobieren."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

@@ -109,14 +109,22 @@ describe('localApi IPC handlers', () => {
       {},
       {
         userId: 'bot',
-        password: 'hunter2',
+        password: 'hunter2-long-enough',
       },
     )) as LocalApiStatus & { password?: string };
     expect(status.userId).toBe('bot');
     expect(status.credentialsConfigured).toBe(true);
     expect('password' in status).toBe(false);
-    expect(JSON.stringify(status)).not.toContain('hunter2');
-    expect(secrets.get(LOCAL_API_SECRET_KEY)).toContain('hunter2');
+    expect(JSON.stringify(status)).not.toContain('hunter2-long-enough');
+    expect(secrets.get(LOCAL_API_SECRET_KEY)).toContain('hunter2-long-enough');
+  });
+
+  it('rejects passwords shorter than the minimum length', async () => {
+    const setCreds = harness.invoke.get('localApi:setCredentials');
+    await expect(setCreds!({}, { userId: 'bot', password: 'short' })).rejects.toThrow(
+      /invalid password/,
+    );
+    expect(secrets.get(LOCAL_API_SECRET_KEY)).toBeUndefined();
   });
 
   it('refuses to enable without credentials', async () => {
@@ -127,7 +135,7 @@ describe('localApi IPC handlers', () => {
 
   it('persists enabled flag after credentials are saved', async () => {
     const setCreds = harness.invoke.get('localApi:setCredentials');
-    await setCreds!({}, { userId: 'bot', password: 'hunter2' });
+    await setCreds!({}, { userId: 'bot', password: 'hunter2-long-enough' });
     const setEnabled = harness.invoke.get('localApi:setEnabled');
     await setEnabled!({}, true);
     expect(settings.get(HOBBYIST_SETTING_KEYS.localApiEnabled)).toBe('true');

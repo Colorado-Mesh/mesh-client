@@ -71,6 +71,10 @@ export const LOCAL_API_MESSAGES_DEFAULT_LIMIT = 200;
 export const LOCAL_API_MESSAGES_MAX_LIMIT = 2000;
 /** Max HTTP requests per minute per server instance (localhost clients). */
 export const LOCAL_API_HTTP_RATE_LIMIT_PER_MIN = 240;
+/** Failed Basic-auth attempts (HTTP + WebSocket upgrades) allowed per rolling minute. */
+export const LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN = 30;
+/** Minimum password length when saving Local API credentials. */
+export const LOCAL_API_PASSWORD_MIN_LENGTH = 12;
 
 export const LOCAL_API_BRIDGE_CHANNELS = {
   sendRequest: 'localApi:bridgeSendRequest',

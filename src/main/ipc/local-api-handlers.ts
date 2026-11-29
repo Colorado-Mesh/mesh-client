@@ -12,6 +12,7 @@ import {
   LOCAL_API_BRIDGE_CHANNELS,
   LOCAL_API_DEFAULT_PORT,
   LOCAL_API_IPC,
+  LOCAL_API_PASSWORD_MIN_LENGTH,
   LOCAL_API_SECRET_KEY,
   type LocalApiCredentialsInput,
   type LocalApiListenInfo,
@@ -89,7 +90,11 @@ function validateCredentialsInput(creds: unknown): asserts creds is LocalApiCred
   if (!userId || userId.length > LOCAL_API_USER_ID_MAX) {
     throw new Error('localApi:setCredentials: invalid userId');
   }
-  if (!c.password || c.password.length > LOCAL_API_PASSWORD_MAX) {
+  if (
+    !c.password ||
+    c.password.length < LOCAL_API_PASSWORD_MIN_LENGTH ||
+    c.password.length > LOCAL_API_PASSWORD_MAX
+  ) {
     throw new Error('localApi:setCredentials: invalid password');
   }
 }

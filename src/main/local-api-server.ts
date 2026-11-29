@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { type WebSocket, WebSocketServer } from 'ws';
 
 import {
+  LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN,
   LOCAL_API_BIND_HOST,
   LOCAL_API_HTTP_RATE_LIMIT_PER_MIN,
   LOCAL_API_MAX_BODY_BYTES,
@@ -131,14 +132,32 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
   let wss: WebSocketServer | null = null;
   const wsClients = new Set<WebSocket>();
   let requestTimestamps: number[] = [];
+  let authFailureTimestamps: number[] = [];
 
+  const pruneWindow = (timestamps: number[], now: number): number[] => {
+    const windowStart = now - MS_PER_MINUTE;
+    return timestamps.filter((t) => t >= windowStart);
+  };
+
+  /** Overall HTTP/upgrade request budget (successful or not). */
   const checkRateLimit = (): boolean => {
     const now = Date.now();
-    const windowStart = now - MS_PER_MINUTE;
-    requestTimestamps = requestTimestamps.filter((t) => t >= windowStart);
+    requestTimestamps = pruneWindow(requestTimestamps, now);
     if (requestTimestamps.length >= LOCAL_API_HTTP_RATE_LIMIT_PER_MIN) return false;
     requestTimestamps.push(now);
     return true;
+  };
+
+  /** Failed Basic-auth budget shared by HTTP handlers and WebSocket upgrades. */
+  const authFailuresRemaining = (): boolean => {
+    const now = Date.now();
+    authFailureTimestamps = pruneWindow(authFailureTimestamps, now);
+    return authFailureTimestamps.length < LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN;
+  };
+
+  const recordAuthFailure = (): void => {
+    authFailureTimestamps = pruneWindow(authFailureTimestamps, Date.now());
+    authFailureTimestamps.push(Date.now());
   };
 
   const authorize = (req: IncomingMessage, res: ServerResponse): boolean => {
@@ -148,10 +167,40 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
       res.end();
       return false;
     }
+    if (!authFailuresRemaining()) {
+      writeJson(res, 429, { ok: false, error: 'rate_limited' });
+      return false;
+    }
     const creds = parseBasicAuth(req.headers.authorization);
     if (!creds || !credentialsMatch(creds, config.credentials)) {
+      recordAuthFailure();
       res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Mesh Client Local API"' });
       res.end();
+      return false;
+    }
+    return true;
+  };
+
+  /** WebSocket upgrade auth — same failure budget as HTTP (no distinguishable unthrottled 401). */
+  const authorizeUpgrade = (
+    req: IncomingMessage,
+    socket: { write: (s: string) => void; destroy: () => void },
+  ): boolean => {
+    if (!config.credentials) {
+      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      socket.destroy();
+      return false;
+    }
+    if (!authFailuresRemaining()) {
+      socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return false;
+    }
+    const creds = parseBasicAuth(req.headers.authorization);
+    if (!creds || !credentialsMatch(creds, config.credentials)) {
+      recordAuthFailure();
+      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      socket.destroy();
       return false;
     }
     return true;
@@ -248,22 +297,17 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
     });
     wss = new WebSocketServer({ noServer: true });
     httpServer.on('upgrade', (req, socket, head) => {
+      if (!checkRateLimit()) {
+        socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
       const url = new URL(req.url ?? '/', `http://${LOCAL_API_BIND_HOST}`);
       if (url.pathname !== LOCAL_API_ROUTES.events) {
         socket.destroy();
         return;
       }
-      if (!config.credentials) {
-        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
-        socket.destroy();
-        return;
-      }
-      const creds = parseBasicAuth(req.headers.authorization);
-      if (!creds || !credentialsMatch(creds, config.credentials)) {
-        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
-        socket.destroy();
-        return;
-      }
+      if (!authorizeUpgrade(req, socket)) return;
       wss?.handleUpgrade(req, socket, head, (ws) => {
         wsClients.add(ws);
         ws.on('close', () => {

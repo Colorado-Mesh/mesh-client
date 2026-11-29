@@ -138,6 +138,7 @@ import {
   pruneMeshcoreContactsByCount,
   pruneMeshcoreMessagesByCountOn,
   pruneMeshcorePathHistory,
+  pruneMessagesByCountOn,
   prunePositionHistory,
   prunePositionHistoryPerNode,
   recordMeshcorePathOutcome,
@@ -4807,17 +4808,13 @@ ipcMain.handle('db:pruneMessagesByCount', (event, maxCount: number) => {
     if (typeof maxCount !== 'number' || maxCount < 100 || !isFinite(maxCount))
       return { changes: 0 };
     const cap = Math.floor(maxCount);
-    const result = db
-      .prepareOnce(
-        'DELETE FROM messages WHERE id NOT IN (SELECT id FROM messages ORDER BY timestamp DESC, id DESC LIMIT ?)',
-      )
-      .run(cap);
-    if (result.changes > 0) {
+    const changes = pruneMessagesByCountOn(db, cap);
+    if (changes > 0) {
       console.debug(
-        `[IPC] db:pruneMessagesByCount: pruned ${result.changes} messages, keeping newest ${cap}`,
+        `[IPC] db:pruneMessagesByCount: pruned ${changes} messages, keeping newest ${cap} per identity`,
       );
     }
-    return { changes: Number(result.changes) };
+    return { changes };
   } catch (err) {
     finishDbIpcHandler('db:pruneMessagesByCount', err);
   }

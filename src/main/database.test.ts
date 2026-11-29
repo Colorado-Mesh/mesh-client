@@ -502,20 +502,21 @@ describe('app_settings table + message retention defaults (schema sync)', () => 
     expect(INDEX_SOURCE).toMatch(/value\.length > maxValueLength/);
   });
 
-  it('db:pruneMessagesByCount keeps the newest N rows by timestamp', () => {
+  it('db:pruneMessagesByCount keeps the newest N rows per identity_id', () => {
     expect(INDEX_SOURCE).toContain("'db:pruneMessagesByCount'");
-    expect(INDEX_SOURCE).toMatch(
-      /DELETE FROM messages WHERE id NOT IN \(SELECT id FROM messages ORDER BY timestamp DESC, id DESC LIMIT \?\)/,
+    expect(INDEX_SOURCE).toContain('pruneMessagesByCountOn(db, cap)');
+    expect(DB_SOURCE).toMatch(
+      /export function pruneMessagesByCountOn[\s\S]*?PARTITION BY identity_id[\s\S]*?ORDER BY timestamp DESC, id DESC/,
     );
   });
 
-  it('db:pruneMeshcoreMessagesByCount keeps the newest N rows by timestamp in each pool', () => {
-    // Behavior (chat and room pools, NULL channel rows) is covered with real SQLite in
-    // meshcore-message-retention.test.ts.
+  it('db:pruneMeshcoreMessagesByCount keeps the newest N rows per identity_id in each pool', () => {
+    // Behavior (chat and room pools, NULL channel rows, per-identity) is covered with real
+    // SQLite in meshcore-message-retention.test.ts.
     expect(INDEX_SOURCE).toContain("'db:pruneMeshcoreMessagesByCount'");
     expect(INDEX_SOURCE).toContain('pruneMeshcoreMessagesByCountOn(db, cap)');
     expect(DB_SOURCE).toMatch(
-      /export function pruneMeshcoreMessagesByCountOn[\s\S]*?ORDER BY timestamp DESC, id DESC LIMIT \?/,
+      /export function pruneMeshcoreMessagesByCountOn[\s\S]*?PARTITION BY identity_id[\s\S]*?ORDER BY timestamp DESC, id DESC/,
     );
   });
 

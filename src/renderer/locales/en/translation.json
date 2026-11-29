@@ -7935,6 +7935,8 @@
     "requireAuthHint": "HTTP Basic is always required while the local API is listening. Loopback does not identify the desktop user.",
     "userIdLabel": "User ID",
     "passwordLabel": "Password",
+    "passwordTooShort": "Password must be at least {{min}} characters.",
+    "passwordHint": "At least {{min}} characters. Prefer a long random secret — co-resident processes can try Basic auth quickly.",
     "saveCredentials": "Save credentials",
     "forgetCredentials": "Forget saved credentials",
     "credentialsConfiguredHint": "Credentials are stored with OS-backed encryption. The password is never shown here after save.",

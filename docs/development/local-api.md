@@ -12,7 +12,9 @@ Constants and route paths live in [`src/shared/hobbyistGapsContracts.ts`](../../
 | Authentication | **Required** before the listener starts |
 | Bind address   | **127.0.0.1** only (not configurable)   |
 
-Loopback TCP does not identify the desktop OS user. The listener will not start until a **User ID** and **Password** are saved. All routes (including health and WebSocket upgrades) require **HTTP Basic** (`Authorization: Basic base64(userid:password)`).
+Loopback TCP does not identify the desktop OS user. The listener will not start until a **User ID** and **Password** are saved. Passwords must be at least **12** characters (`LOCAL_API_PASSWORD_MIN_LENGTH`). All routes (including health and WebSocket upgrades) require **HTTP Basic** (`Authorization: Basic base64(userid:password)`).
+
+Failed Basic-auth attempts (HTTP and WebSocket upgrades) share a per-minute budget (`LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN`, default **30**). Exhausted budgets return **429** instead of distinguishable unthrottled **401**s. Overall request rate limiting still applies separately.
 
 Credentials are stored in `secure_secrets` (`localApi:basicAuth`), not in plaintext `app_settings`. IPC status never returns the password. Forgetting credentials while the server is enabled stops the listener.
 

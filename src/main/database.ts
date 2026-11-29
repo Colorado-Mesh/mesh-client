@@ -529,9 +529,33 @@ const MESHCORE_ROOM_POST_SQL = `(${MESHCORE_MESSAGE_CHANNEL_SQL}) IS ${MESHCORE_
 const MESHCORE_CHAT_MESSAGE_SQL = `(${MESHCORE_MESSAGE_CHANNEL_SQL}) IS NOT ${MESHCORE_ROOM_MESSAGE_CHANNEL}`;
 
 /**
+ * Meshtastic message retention — keep the newest `cap` rows **per `identity_id`** so one
+ * mesh-profile partition cannot evict another's history when global traffic is high.
+ */
+export function pruneMessagesByCountOn(d: NodeSqliteDB, cap: number): number {
+  return Number(
+    d
+      .prepareOnce(
+        `DELETE FROM messages WHERE id IN (
+           SELECT id FROM (
+             SELECT id,
+                    ROW_NUMBER() OVER (
+                      PARTITION BY identity_id
+                      ORDER BY timestamp DESC, id DESC
+                    ) AS rn
+             FROM messages
+           ) WHERE rn > ?
+         )`,
+      )
+      .run(cap).changes,
+  );
+}
+
+/**
  * MeshCore message retention. Room posts and all other messages each keep their newest `cap`
- * rows, so busy channel or DM traffic cannot push room history out, and room history stays
- * bounded. Posts older builds stored as DMs stay with the chat rows: hydration loads them only
+ * rows **per `identity_id`**, so busy channel or DM traffic cannot push room history out, room
+ * history stays bounded, and inactive mesh profiles are not pruned by the active identity's
+ * traffic. Posts older builds stored as DMs stay with the chat rows: hydration loads them only
  * through the chat window. Protocol-specific: MeshCore Rooms only (RRC has its own retention).
  */
 export function pruneMeshcoreMessagesByCountOn(
@@ -542,8 +566,12 @@ export function pruneMeshcoreMessagesByCountOn(
     Number(
       d
         .prepareOnce(
-          `DELETE FROM meshcore_messages WHERE ${poolSql} AND id NOT IN (` +
-            `SELECT id FROM meshcore_messages WHERE ${poolSql} ORDER BY timestamp DESC, id DESC LIMIT ?)`,
+          `DELETE FROM meshcore_messages WHERE ${poolSql} AND id IN (` +
+            `SELECT id FROM (` +
+            `SELECT id, ROW_NUMBER() OVER (` +
+            `PARTITION BY identity_id ORDER BY timestamp DESC, id DESC` +
+            `) AS rn FROM meshcore_messages WHERE ${poolSql}` +
+            `) WHERE rn > ?)`,
         )
         .run(cap).changes,
     );

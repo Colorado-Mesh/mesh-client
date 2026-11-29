@@ -159,13 +159,13 @@ describe('deleteMeshcomContact SQL', () => {
 });
 
 describe('pruneMeshcomMessagesByCountOn', () => {
-  it('keeps only the newest N rows', () => {
+  it('keeps the newest N rows per identity_id', () => {
     const run = vi.fn().mockReturnValue({ changes: 7 });
     const prepareOnce = vi.fn().mockReturnValue({ run });
     const db = { prepareOnce } as never;
     expect(pruneMeshcomMessagesByCountOn(db, 4000)).toBe(7);
     expect(prepareOnce).toHaveBeenCalledWith(
-      expect.stringContaining('DELETE FROM meshcom_messages WHERE id NOT IN'),
+      expect.stringMatching(/PARTITION BY identity_id[\s\S]*ORDER BY timestamp DESC, id DESC/),
     );
     expect(run).toHaveBeenCalledWith(4000);
   });

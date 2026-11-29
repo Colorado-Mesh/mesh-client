@@ -1133,6 +1133,7 @@ export const appSurface: SettingsSearchSurface = {
     'localApi.saveFailed': 'error toast, not a control',
     'localApi.enableNeedsCredentials': 'inline validation before enable',
     'localApi.credentialsRequired': 'inline validation for indexed credential save',
+    'localApi.passwordTooShort': 'inline validation for indexed password field',
     'localApi.forgetCredentials': 'paired action for indexed credential save',
     'localApi.applyPort': 'button on the indexed port row',
     'localApi.saveCredentials': 'button grouped under indexed credential fields',

@@ -46,13 +46,23 @@ function clampMeshcomRetentionCap(maxCount: unknown): number | null {
   return Math.min(MESHCOM_MESSAGE_RETENTION_MAX, Math.floor(maxCount));
 }
 
-/** Delete oldest MeshCom rows, keeping the newest `cap` by timestamp/id. */
+/**
+ * Delete oldest MeshCom rows, keeping the newest `cap` **per `identity_id`** so one
+ * mesh-profile partition cannot evict another's history.
+ */
 export function pruneMeshcomMessagesByCountOn(db: NodeSqliteDB, cap: number): number {
   return Number(
     db
       .prepareOnce(
-        `DELETE FROM meshcom_messages WHERE id NOT IN (
-           SELECT id FROM meshcom_messages ORDER BY timestamp DESC, id DESC LIMIT ?
+        `DELETE FROM meshcom_messages WHERE id IN (
+           SELECT id FROM (
+             SELECT id,
+                    ROW_NUMBER() OVER (
+                      PARTITION BY identity_id
+                      ORDER BY timestamp DESC, id DESC
+                    ) AS rn
+             FROM meshcom_messages
+           ) WHERE rn > ?
          )`,
       )
       .run(cap).changes,
@@ -682,7 +692,7 @@ export function registerMeshcomDbIpcHandlers({ ipcMain }: MeshcomDbIpcDeps): voi
       const changes = pruneMeshcomMessagesByCountOn(db, cap);
       if (changes > 0) {
         console.debug(
-          `[IPC] db:pruneMeshcomMessagesByCount: pruned ${changes} messages, keeping newest ${cap}`,
+          `[IPC] db:pruneMeshcomMessagesByCount: pruned ${changes} messages, keeping newest ${cap} per identity`,
         );
       }
       return { changes };

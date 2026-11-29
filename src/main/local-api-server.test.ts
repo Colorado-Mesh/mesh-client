@@ -4,11 +4,14 @@ import http from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN,
   LOCAL_API_BIND_HOST,
   LOCAL_API_DEFAULT_PORT,
   LOCAL_API_ROUTES,
 } from '../shared/hobbyistGapsContracts';
 import { createLocalApiServer } from './local-api-server';
+
+const TEST_PASSWORD = 'secret-long-enough';
 
 describe('local-api-server', () => {
   const stops: (() => Promise<void>)[] = [];
@@ -27,7 +30,7 @@ describe('local-api-server', () => {
     const factory = createLocalApiServer({
       port,
       authEnabled: true,
-      credentials: { userId: 'alice', password: 'secret' },
+      credentials: { userId: 'alice', password: TEST_PASSWORD },
       appVersion: 'test',
       isRadioConnected: () => true,
       getNodes: () => [{ node_id: 1 }],
@@ -89,7 +92,7 @@ describe('local-api-server', () => {
     const port = await startServer();
     const denied = await httpGet(port, LOCAL_API_ROUTES.health);
     expect(denied.status).toBe(401);
-    const auth = `Basic ${Buffer.from('alice:secret').toString('base64')}`;
+    const auth = `Basic ${Buffer.from(`alice:${TEST_PASSWORD}`).toString('base64')}`;
     const res = await httpGet(port, LOCAL_API_ROUTES.health, auth);
     expect(res.status).toBe(200);
     const json = JSON.parse(res.body) as { ok: boolean; authEnabled: boolean };
@@ -105,7 +108,7 @@ describe('local-api-server', () => {
 
   it('accepts HTTP Basic with configured credentials', async () => {
     const port = await startServer();
-    const auth = `Basic ${Buffer.from('alice:secret').toString('base64')}`;
+    const auth = `Basic ${Buffer.from(`alice:${TEST_PASSWORD}`).toString('base64')}`;
     const res = await httpGet(port, LOCAL_API_ROUTES.health, auth);
     expect(res.status).toBe(200);
   });
@@ -115,5 +118,41 @@ describe('local-api-server', () => {
     const auth = `Basic ${Buffer.from('alice:wrong').toString('base64')}`;
     const res = await httpGet(port, LOCAL_API_ROUTES.health, auth);
     expect(res.status).toBe(401);
+  });
+
+  it('rate-limits repeated HTTP auth failures then WS upgrades on the same budget', async () => {
+    const port = await startServer();
+    const badAuth = `Basic ${Buffer.from('alice:wrong').toString('base64')}`;
+    for (let i = 0; i < LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN; i++) {
+      const res = await httpGet(port, LOCAL_API_ROUTES.health, badAuth);
+      expect(res.status).toBe(401);
+    }
+    const limited = await httpGet(port, LOCAL_API_ROUTES.health, badAuth);
+    expect(limited.status).toBe(429);
+
+    const upgradeStatus = await new Promise<number>((resolve, reject) => {
+      const req = http.request(
+        {
+          host: LOCAL_API_BIND_HOST,
+          port,
+          path: LOCAL_API_ROUTES.events,
+          method: 'GET',
+          headers: {
+            Connection: 'Upgrade',
+            Upgrade: 'websocket',
+            'Sec-WebSocket-Version': '13',
+            'Sec-WebSocket-Key': Buffer.from('test-key-123456').toString('base64'),
+            Authorization: badAuth,
+          },
+        },
+        (res) => {
+          resolve(res.statusCode ?? 0);
+          res.resume();
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+    expect(upgradeStatus).toBe(429);
   });
 });

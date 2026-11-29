@@ -9493,7 +9493,9 @@
     "credentialsRequired": "Enter both user ID and password.",
     "saveFailed": "Could not update local API settings.",
     "docsLink": "Local API reference (curl examples)",
-    "enableNeedsCredentials": "启用本地 API 前请先保存用户 ID 和密码。"
+    "enableNeedsCredentials": "启用本地 API 前请先保存用户 ID 和密码。",
+    "passwordTooShort": "密码至少需要 {{min}} 个字符。",
+    "passwordHint": "至少 {{min}} 个字符。请使用较长的随机密钥——本机进程可以快速尝试 Basic 认证。"
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

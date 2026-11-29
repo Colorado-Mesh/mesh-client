@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { mergeAppSetting } from '@/renderer/lib/appSettingsStorage';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { LOCAL_API_DOCS_URL } from '@/shared/docsSite';
-import type { LocalApiStatus } from '@/shared/hobbyistGapsContracts';
+import { LOCAL_API_PASSWORD_MIN_LENGTH, type LocalApiStatus } from '@/shared/hobbyistGapsContracts';
 import {
   HOBBYIST_SETTING_KEYS,
   LOCAL_API_DEFAULT_PORT,
@@ -121,6 +121,10 @@ export default function LocalApiSettingsSection() {
       setError(t('localApi.credentialsRequired'));
       return;
     }
+    if (password.length < LOCAL_API_PASSWORD_MIN_LENGTH) {
+      setError(t('localApi.passwordTooShort', { min: LOCAL_API_PASSWORD_MIN_LENGTH }));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -212,12 +216,16 @@ export default function LocalApiSettingsSection() {
             autoComplete="new-password"
             value={password}
             disabled={busy}
+            minLength={LOCAL_API_PASSWORD_MIN_LENGTH}
             onChange={(e) => {
               setPassword(e.target.value);
             }}
             aria-label={t('localApi.passwordLabel')}
             className={`${INPUT_BOX_CLASS} max-w-md`}
           />
+          <p className="text-muted mt-1 text-xs">
+            {t('localApi.passwordHint', { min: LOCAL_API_PASSWORD_MIN_LENGTH })}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
