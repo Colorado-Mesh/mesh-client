@@ -259,11 +259,18 @@ export async function createConnection(
         }, SERIAL_OPEN_TIMEOUT_MS);
       };
       let endSerialClaim: (() => void) | undefined;
+      let serialClaimAbandoned = false;
       serialApi.requestPort = async (options?: { filters?: unknown[] }) => {
         const p = await origRequestPort(options);
         startSerialOpenDeadline();
         capturedSerialPort = p;
-        endSerialClaim = await beginExclusiveSerialClaim('meshtastic');
+        const end = await beginExclusiveSerialClaim('meshtastic');
+        // Deadline may have fired while we waited on the claim queue — do not leak the lock.
+        if (serialClaimAbandoned) {
+          end();
+          throw new Error(`Serial connection timed out after ${SERIAL_OPEN_TIMEOUT_MS / 1000}s`);
+        }
+        endSerialClaim = end;
         try {
           await releaseConflictingSerialSessionsUnlocked('meshtastic', p);
           await closeSerialPortIfOpen(p);
@@ -286,6 +293,7 @@ export async function createConnection(
           rethrowIfTransportWebSerialPipeToFailed(err, 'TransportWebSerial.create');
         }
       } finally {
+        serialClaimAbandoned = true;
         endSerialClaim?.();
         endSerialClaim = undefined;
         if (openTimeoutId !== undefined) clearTimeout(openTimeoutId);

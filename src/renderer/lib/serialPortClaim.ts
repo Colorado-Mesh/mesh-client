@@ -2,6 +2,8 @@ import { errLikeToLogString } from './errLikeToLogString';
 import {
   abortProtocolRfAutoConnectSession,
   cancelProtocolRfAutoConnect,
+  getProtocolSerialRfAutoConnectEpoch,
+  isProtocolRfAutoConnectCancelled,
   isProtocolSerialRfAutoConnectInFlight,
 } from './protocolRfAutoConnectGate';
 import { getRegisteredSerialDisconnectTargets } from './serialDisconnectRouter';
@@ -234,13 +236,27 @@ export async function releaseConflictingSerialSessions(
 /**
  * Hold the claim mutex through peer yield + caller open so a second protocol cannot race
  * close/open on the same CDC before this hold is visible.
+ *
+ * When the caller is a serial RF auto-connect attempt, a cancel/supersede while waiting in
+ * the claim queue aborts before peer release or open — so a canceled startup cannot close a
+ * newer winner's port. Manual Connect is not marked in-flight, so it is unaffected.
  */
 export async function withExclusiveSerialPortClaim<T>(
   claimingProtocol: MeshProtocol,
   port: SerialPort,
   open: () => Promise<T>,
 ): Promise<T> {
+  // Snapshot before awaiting the claim queue.
+  const epochAtEnqueue = getProtocolSerialRfAutoConnectEpoch(claimingProtocol);
+  const autoConnectClaim = isProtocolSerialRfAutoConnectInFlight(claimingProtocol);
   return runExclusiveSerialClaim(claimingProtocol, async () => {
+    if (
+      autoConnectClaim &&
+      (isProtocolRfAutoConnectCancelled(claimingProtocol) ||
+        getProtocolSerialRfAutoConnectEpoch(claimingProtocol) !== epochAtEnqueue)
+    ) {
+      throw new DOMException('Serial auto-connect claim aborted', 'AbortError');
+    }
     await releaseConflictingSerialSessionsUnlocked(claimingProtocol, port);
     return open();
   });

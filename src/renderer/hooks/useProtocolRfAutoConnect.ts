@@ -24,10 +24,11 @@ import {
 } from '@/renderer/lib/meshcoreDualNobleBleInit';
 import {
   abortProtocolRfAutoConnectSession,
+  beginProtocolSerialRfAutoConnectAttempt,
+  endProtocolSerialRfAutoConnectAttempt,
   isProtocolRfAutoConnectCancelled,
   PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS,
   resetProtocolRfAutoConnectCancel,
-  setProtocolSerialRfAutoConnectInFlight,
 } from '@/renderer/lib/protocolRfAutoConnectGate';
 import { awaitReticulumBleCoexistenceClear } from '@/renderer/lib/reticulum/reticulumStartupAutostartGate';
 import type { RfConnectAutomaticFn } from '@/renderer/lib/rfConnectionTypes';
@@ -161,7 +162,6 @@ export function useProtocolRfAutoConnect({
           `mcL0762 [useProtocolRfAutoConnect] ${protocol} auto-connect timed out after 30s`,
         );
         cancelled = true;
-        setProtocolSerialRfAutoConnectInFlight(protocol, false);
         // Manual Cancel/Connect only flips the gate — do not tear down that newer session.
         if (isProtocolRfAutoConnectCancelled(protocol)) {
           clearAutoConnectTimeout();
@@ -175,7 +175,6 @@ export function useProtocolRfAutoConnect({
       }, PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS);
     };
     const onAutoConnectCancelled = () => {
-      setProtocolSerialRfAutoConnectInFlight(protocol, false);
       clearAutoConnectTimeout();
       notifyPrimaryAutoConnectSettledIfNeeded(protocol);
     };
@@ -193,7 +192,6 @@ export function useProtocolRfAutoConnect({
           bleDeviceId: lastBleId ?? undefined,
         });
       }
-      setProtocolSerialRfAutoConnectInFlight(protocol, false);
       clearAutoConnectTimeout();
       console.warn(
         `mcL0763 [useProtocolRfAutoConnect] ${protocol} ${transport} auto-connect failed: ${errLikeToLogString(error)}`,
@@ -300,6 +298,11 @@ export function useProtocolRfAutoConnect({
         console.warn(
           `mcL0764 [useProtocolRfAutoConnect] serial auto-connect failed for ${protocol}; falling back to BLE GATT scan: ${errLikeToLogString(error)}`,
         );
+        // Serial open is done — clear in-flight so a peer USB claim cannot cancel this BLE fallback.
+        if (serialAutoConnectEpoch != null) {
+          endProtocolSerialRfAutoConnectAttempt(protocol, serialAutoConnectEpoch);
+          serialAutoConnectEpoch = null;
+        }
         runBleAutoConnect(lastBleId)
           .then((finished) => {
             // Promote to BLE only after reconnectBleWithScan finishes. Cancel and
@@ -334,6 +337,8 @@ export function useProtocolRfAutoConnect({
       onAutoConnectFailed(error, transport);
     };
 
+    let serialAutoConnectEpoch: number | null = null;
+
     const runStartupAutoConnect = async (): Promise<void> => {
       if (protocol !== 'meshtastic' && protocol !== 'meshcore' && protocol !== 'meshcom') {
         onAutoConnectCancelled();
@@ -358,12 +363,15 @@ export function useProtocolRfAutoConnect({
       }
 
       if (lastConnection.type === 'serial') {
-        setProtocolSerialRfAutoConnectInFlight(protocol, true);
+        serialAutoConnectEpoch = beginProtocolSerialRfAutoConnectAttempt(protocol);
         startAutoConnectTimeout();
         connectAutomaticRef
           .current('serial', undefined, lastConnection.serialPortId)
           .then(() => {
-            setProtocolSerialRfAutoConnectInFlight(protocol, false);
+            if (serialAutoConnectEpoch != null) {
+              endProtocolSerialRfAutoConnectAttempt(protocol, serialAutoConnectEpoch);
+              serialAutoConnectEpoch = null;
+            }
             if (isCancelled()) {
               // Timeout already aborted when it owned the attempt; a gate cancel means a newer
               // manual session owns RF — do not finalizeDriverDisconnect that session.

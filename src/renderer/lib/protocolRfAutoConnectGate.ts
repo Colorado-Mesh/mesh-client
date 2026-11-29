@@ -16,8 +16,20 @@ const cancelledByProtocol = new Map<MeshProtocol, boolean>();
 /** Protocols whose startup RF auto-connect is currently on the serial path. */
 const serialRfAutoConnectInFlight = new Set<MeshProtocol>();
 
+/** Bumped on begin / cancel so a queued serial claim can detect a superseded attempt. */
+const serialRfAutoConnectEpoch = new Map<MeshProtocol, number>();
+
+function bumpSerialRfAutoConnectEpoch(protocol: MeshProtocol): number {
+  const next = (serialRfAutoConnectEpoch.get(protocol) ?? 0) + 1;
+  serialRfAutoConnectEpoch.set(protocol, next);
+  return next;
+}
+
 export function cancelProtocolRfAutoConnect(protocol: MeshProtocol): void {
   cancelledByProtocol.set(protocol, true);
+  // Invalidate any queued serial auto-connect claim for this protocol.
+  bumpSerialRfAutoConnectEpoch(protocol);
+  serialRfAutoConnectInFlight.delete(protocol);
 }
 
 export function resetProtocolRfAutoConnectCancel(protocol: MeshProtocol): void {
@@ -28,13 +40,34 @@ export function isProtocolRfAutoConnectCancelled(protocol: MeshProtocol): boolea
   return cancelledByProtocol.get(protocol) === true;
 }
 
+/** Start a serial RF auto-connect attempt; returns an epoch for ownership checks. */
+export function beginProtocolSerialRfAutoConnectAttempt(protocol: MeshProtocol): number {
+  const epoch = bumpSerialRfAutoConnectEpoch(protocol);
+  serialRfAutoConnectInFlight.add(protocol);
+  return epoch;
+}
+
+export function getProtocolSerialRfAutoConnectEpoch(protocol: MeshProtocol): number {
+  return serialRfAutoConnectEpoch.get(protocol) ?? 0;
+}
+
+/** Clear in-flight only if `epoch` is still the active serial auto-connect attempt. */
+export function endProtocolSerialRfAutoConnectAttempt(protocol: MeshProtocol, epoch: number): void {
+  if (serialRfAutoConnectEpoch.get(protocol) !== epoch) return;
+  serialRfAutoConnectInFlight.delete(protocol);
+}
+
 /** Mark / clear that this protocol's deferred auto-connect is mid serial open. */
 export function setProtocolSerialRfAutoConnectInFlight(
   protocol: MeshProtocol,
   inFlight: boolean,
 ): void {
-  if (inFlight) serialRfAutoConnectInFlight.add(protocol);
-  else serialRfAutoConnectInFlight.delete(protocol);
+  if (inFlight) {
+    bumpSerialRfAutoConnectEpoch(protocol);
+    serialRfAutoConnectInFlight.add(protocol);
+    return;
+  }
+  serialRfAutoConnectInFlight.delete(protocol);
 }
 
 export function isProtocolSerialRfAutoConnectInFlight(protocol: MeshProtocol): boolean {
@@ -47,7 +80,6 @@ export function isProtocolSerialRfAutoConnectInFlight(protocol: MeshProtocol): b
  */
 export async function abortProtocolRfAutoConnectSession(protocol: MeshProtocol): Promise<void> {
   cancelProtocolRfAutoConnect(protocol);
-  setProtocolSerialRfAutoConnectInFlight(protocol, false);
   try {
     if (protocol === 'meshtastic') {
       const session = tryGetMeshtasticSession();

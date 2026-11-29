@@ -4,6 +4,8 @@ vi.mock('./protocolRfAutoConnectGate', () => ({
   cancelProtocolRfAutoConnect: vi.fn(),
   abortProtocolRfAutoConnectSession: vi.fn(async () => {}),
   isProtocolSerialRfAutoConnectInFlight: vi.fn(() => false),
+  isProtocolRfAutoConnectCancelled: vi.fn(() => false),
+  getProtocolSerialRfAutoConnectEpoch: vi.fn(() => 0),
 }));
 
 vi.mock('./serialPortSignature', () => ({
@@ -24,7 +26,12 @@ vi.mock('./serialPortSignature', () => ({
   ),
 }));
 
-import { cancelProtocolRfAutoConnect } from './protocolRfAutoConnectGate';
+import {
+  cancelProtocolRfAutoConnect,
+  getProtocolSerialRfAutoConnectEpoch,
+  isProtocolRfAutoConnectCancelled,
+  isProtocolSerialRfAutoConnectInFlight,
+} from './protocolRfAutoConnectGate';
 import {
   registerMeshcomSerialDisconnectTarget,
   registerMeshcoreSerialDisconnectTarget,
@@ -37,6 +44,7 @@ import {
   releaseConflictingSerialSessions,
   resetSerialClaimStateForTests,
   snapshotLoraSerialConnected,
+  withExclusiveSerialPortClaim,
 } from './serialPortClaim';
 import { loadLastSerialPortSignature } from './serialPortSignature';
 
@@ -276,6 +284,22 @@ describe('serialPortClaim', () => {
     expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshtastic');
     expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshcore');
     expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshcom');
+  });
+
+  it('withExclusiveSerialPortClaim aborts superseded serial auto-connect before open', async () => {
+    vi.mocked(isProtocolSerialRfAutoConnectInFlight).mockReturnValue(true);
+    vi.mocked(getProtocolSerialRfAutoConnectEpoch).mockReturnValue(1);
+    vi.mocked(isProtocolRfAutoConnectCancelled).mockReturnValue(true);
+    const port = makePort({ usbVendorId: 0x303a, usbProductId: 0x1001 });
+    let openCalled = false;
+
+    await expect(
+      withExclusiveSerialPortClaim('meshcore', port, () => {
+        openCalled = true;
+        return Promise.resolve('opened');
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(openCalled).toBe(false);
   });
 
   it('MeshCore claim releases Meshtastic before open would see a locked port (bundle regression)', async () => {
