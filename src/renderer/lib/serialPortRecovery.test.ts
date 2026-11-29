@@ -102,6 +102,26 @@ describe('serialPortRecovery', () => {
     debug.mockRestore();
   });
 
+  it('deassertSerialControlLines soft-fails when setSignals hangs on CP210x', async () => {
+    vi.useFakeTimers();
+    try {
+      const setSignals = vi.fn(() => new Promise<void>(() => {}));
+      const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      const port = {
+        getInfo: () => ({ usbVendorId: SILABS_USB_VENDOR_ID }),
+        setSignals,
+      } as unknown as SerialPort;
+
+      const pending = deassertSerialControlLines(port);
+      await vi.advanceTimersByTimeAsync(SERIAL_OPEN_TIMEOUT_MS);
+      await expect(pending).resolves.toBeUndefined();
+      expect(setSignals).toHaveBeenCalled();
+      debug.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('withSerialTransportTimeout resolves when promise settles in time', async () => {
     await expect(withSerialTransportTimeout(Promise.resolve('ok'), 'transport')).resolves.toBe(
       'ok',

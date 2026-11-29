@@ -41,7 +41,12 @@ export async function deassertSerialControlLines(port: SerialPort): Promise<void
   if (usbVendorId !== SILABS_USB_VENDOR_ID) return;
   if (typeof port.setSignals !== 'function') return;
   try {
-    await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    // Best-effort: open timeouts do not cover this step; bound so a stalled host cannot hang connect.
+    await withTimeout(
+      port.setSignals({ dataTerminalReady: false, requestToSend: false }),
+      SERIAL_OPEN_TIMEOUT_MS,
+      'Serial DTR/RTS deassert',
+    );
   } catch (e: unknown) {
     console.debug('[serialPortRecovery] setSignals DTR/RTS deassert ' + errLikeToLogString(e));
   }
