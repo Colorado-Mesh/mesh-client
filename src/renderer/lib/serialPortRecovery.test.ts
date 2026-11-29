@@ -82,9 +82,9 @@ describe('serialPortRecovery', () => {
     await rejection;
     expect(close).not.toHaveBeenCalled();
     finishOpen?.();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    for (let i = 0; i < 8; i += 1) {
+      await Promise.resolve();
+    }
     expect(close).toHaveBeenCalledTimes(1);
     expect(cancel).toHaveBeenCalled();
   });

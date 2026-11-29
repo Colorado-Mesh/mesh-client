@@ -296,11 +296,20 @@ export async function createConnection(
             void serialPromise.then(
               (late) => {
                 const opened = late as { disconnect?: () => Promise<void> };
-                if (typeof opened.disconnect === 'function') {
-                  void opened.disconnect();
-                }
                 const port = capturedSerialPort;
-                if (port) void closeSerialPortIfOpen(port);
+                void Promise.resolve()
+                  .then(() =>
+                    typeof opened.disconnect === 'function' ? opened.disconnect() : undefined,
+                  )
+                  .catch((e: unknown) => {
+                    console.debug(
+                      '[connection] late TransportWebSerial.create disconnect ' +
+                        (e instanceof Error ? e.message : String(e)),
+                    );
+                  })
+                  .finally(() => {
+                    if (port) void closeSerialPortIfOpen(port);
+                  });
               },
               () => undefined,
             );

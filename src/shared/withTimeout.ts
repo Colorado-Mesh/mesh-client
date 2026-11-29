@@ -21,11 +21,13 @@ export function withTimeout<T>(
   void promise.then(
     (value) => {
       if (!timedOut || !onLateResolve) return;
-      void Promise.resolve(onLateResolve(value)).catch((e: unknown) => {
-        console.debug(
-          `[withTimeout] late ${label} cleanup ` + (e instanceof Error ? e.message : String(e)),
-        );
-      });
+      void Promise.resolve()
+        .then(() => onLateResolve(value))
+        .catch((e: unknown) => {
+          console.debug(
+            `[withTimeout] late ${label} cleanup ` + (e instanceof Error ? e.message : String(e)),
+          );
+        });
     },
     () => undefined,
   );

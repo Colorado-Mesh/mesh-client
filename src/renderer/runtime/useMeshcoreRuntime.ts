@@ -5421,6 +5421,7 @@ export function useMeshcoreRuntime() {
           // A newer connect superseded this open: release it without touching its params.
           if (meshcoreSetupGenerationRef.current !== autoConnectSetupGen) {
             await disconnectSupersededMeshcoreOpen(opened.driverIdentityId, 'serial');
+            await releasePublishedSerialOpenHold('meshcore');
             throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
           }
           // prepareRfConnect cleared the params; attachRfSession starts the serial watchdog

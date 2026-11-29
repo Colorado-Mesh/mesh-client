@@ -150,6 +150,8 @@ export function useProtocolRfAutoConnect({
     let serialOpenPending = false;
     /** 30s abort of a still-hung serial open; the rejection may still fall back to BLE. */
     let serialHungAborted = false;
+    /** Settles when that hung-open teardown finishes, so BLE does not start over it. */
+    let serialAbortSettled: Promise<void> = Promise.resolve();
 
     const isCancelled = () => cancelled || isProtocolRfAutoConnectCancelled(protocol);
 
@@ -174,7 +176,9 @@ export function useProtocolRfAutoConnect({
         if (serialOpenPending) {
           serialOpenPending = false;
           serialHungAborted = true;
-          void abortProtocolRfAutoConnectSession(protocol, { cancelGate: false }).finally(() => {
+          serialAbortSettled = abortProtocolRfAutoConnectSession(protocol, {
+            cancelGate: false,
+          }).finally(() => {
             clearAutoConnectTimeout();
             if (!lastBleId) {
               notifyPrimaryAutoConnectSettledIfNeeded(protocol);
@@ -320,29 +324,36 @@ export function useProtocolRfAutoConnect({
         return;
       }
       if (lastBleId) {
-        console.warn(
-          `mcL0764 [useProtocolRfAutoConnect] serial auto-connect failed for ${protocol}; falling back to BLE GATT scan: ${errLikeToLogString(error)}`,
-        );
-        runBleAutoConnect(lastBleId)
-          .then((finished) => {
-            // Promote to BLE only after reconnectBleWithScan finishes. Cancel and
-            // shared-peripheral skips resolve without connecting and must keep serial.
-            if (!finished) return;
-            saveLastConnection(protocol, {
-              type: 'ble',
-              bleDeviceId: lastBleId,
-              bleDeviceName: lastConnection.bleDeviceName,
+        const startBleFallback = () => {
+          console.warn(
+            `mcL0764 [useProtocolRfAutoConnect] serial auto-connect failed for ${protocol}; falling back to BLE GATT scan: ${errLikeToLogString(error)}`,
+          );
+          runBleAutoConnect(lastBleId)
+            .then((finished) => {
+              // Promote to BLE only after reconnectBleWithScan finishes. Cancel and
+              // shared-peripheral skips resolve without connecting and must keep serial.
+              if (!finished) return;
+              saveLastConnection(protocol, {
+                type: 'ble',
+                bleDeviceId: lastBleId,
+                bleDeviceName: lastConnection.bleDeviceName,
+              });
+              clearAutoConnectTimeout();
+              notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+            })
+            .catch((bleError: unknown) => {
+              if (isCancelled() || isAutoConnectAbortError(bleError)) {
+                onAutoConnectCancelled();
+                return;
+              }
+              onAutoConnectFailed(bleError);
             });
-            clearAutoConnectTimeout();
-            notifyPrimaryAutoConnectSettledIfNeeded(protocol);
-          })
-          .catch((bleError: unknown) => {
-            if (isCancelled() || isAutoConnectAbortError(bleError)) {
-              onAutoConnectCancelled();
-              return;
-            }
-            onAutoConnectFailed(bleError);
-          });
+        };
+        if (hungAbort) {
+          void serialAbortSettled.then(startBleFallback);
+          return;
+        }
+        startBleFallback();
         return;
       }
       onAutoConnectFailed(error, 'serial');
@@ -398,6 +409,12 @@ export function useProtocolRfAutoConnect({
               // Timeout already aborted when it owned the attempt; a gate cancel means a newer
               // manual session owns RF — do not finalizeDriverDisconnect that session.
               onAutoConnectCancelled();
+              return;
+            }
+            // The open finished after the 30s abort. Treat it as a serial failure so
+            // the remembered BLE radio can still be tried once teardown has settled.
+            if (serialHungAborted) {
+              onSerialAutoConnectFailed(new Error('Serial auto-connect aborted after open'));
               return;
             }
             clearAutoConnectTimeout();

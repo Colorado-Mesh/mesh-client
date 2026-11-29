@@ -1143,6 +1143,59 @@ describe('useProtocolRfAutoConnect timeout abort', () => {
     }
   });
 
+  it('falls back to BLE when a hung serial open resolves after the 30s abort', async () => {
+    const finalizeDriverDisconnect = vi.fn(async () => {});
+    mocks.tryGetMeshcoreSession.mockReturnValue({
+      connectAutomatic: vi.fn(),
+      finalizeDriverDisconnect,
+      latchExplicitDisconnect: vi.fn(() => true),
+    });
+    mocks.loadLastConnection.mockReturnValue({
+      type: 'serial',
+      serialPortId: 'port-1',
+      bleDeviceId: 'ble-fallback',
+      bleDeviceName: 'Radio',
+    });
+    mocks.loadLastBleDeviceId.mockReturnValue('ble-fallback');
+    mocks.awaitReticulumBleCoexistenceClear.mockResolvedValue(undefined);
+    mocks.reconnectBleWithScan.mockImplementation(async (_p, _id, attempt) => {
+      await attempt();
+    });
+    let resolveSerial: () => void = () => {};
+    const connectAutomatic = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveSerial = resolve;
+          }),
+      )
+      .mockResolvedValue(undefined);
+
+    renderHook(() => {
+      useProtocolRfAutoConnect({
+        protocol: 'meshcore',
+        state: disconnected,
+        connectAutomatic,
+      });
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(connectAutomatic).toHaveBeenCalledWith('serial', undefined, 'port-1');
+    await vi.advanceTimersByTimeAsync(30_000);
+    await Promise.resolve();
+    expect(finalizeDriverDisconnect).toHaveBeenCalledWith({ disconnectDriver: true });
+    resolveSerial();
+    for (let i = 0; i < 10; i += 1) {
+      await Promise.resolve();
+    }
+    expect(connectAutomatic).toHaveBeenCalledWith('ble', undefined, undefined, 'ble-fallback');
+    expect(mocks.saveLastConnection).toHaveBeenCalledWith(
+      'meshcore',
+      expect.objectContaining({ type: 'ble', bleDeviceId: 'ble-fallback' }),
+    );
+  });
+
   it('does not tear down BLE fallback scanning after serial already failed', async () => {
     const finalizeDriverDisconnect = vi.fn(async () => {});
     mocks.tryGetMeshcoreSession.mockReturnValue({
