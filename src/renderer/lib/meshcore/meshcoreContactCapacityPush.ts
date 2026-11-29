@@ -131,7 +131,7 @@ export function writeMeshcoreContactsFullAlarmDismissed(value: boolean): void {
     localStorage.setItem(MESHCORE_CONTACTS_FULL_ALARM_DISMISSED_KEY, String(value));
   } catch (e: unknown) {
     console.debug('[renderer/lib/meshcore/meshcoreContactCapacityPush] catch:', e);
-    // Do not report the attempted value as committed — keep UI on the stored preference.
+    // Do not notify subscribers of an uncommitted value (settings would desync).
     return;
   }
   for (const listener of contactsFullAlarmDismissedListeners) listener(value);

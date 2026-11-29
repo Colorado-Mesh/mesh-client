@@ -123,7 +123,7 @@ describe('meshcoreContactCapacityPush', () => {
     unsub();
   });
 
-  it('does not notify subscribers when localStorage write fails', () => {
+  it('does not notify subscribers when localStorage dismiss write fails', () => {
     const seen: boolean[] = [];
     const unsub = subscribeMeshcoreContactsFullAlarmDismissed((value) => {
       seen.push(value);

@@ -419,11 +419,12 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           console.debug('[useMeshcomRuntime] connect failure teardown ' + errLikeToLogString(e));
         });
       }
+      // Protect a genuinely live concurrent session. If the retained id has no live transport
+      // (stale post-loss latch), fall through and publish disconnected so status is not stuck
+      // at connecting after a failed open that never returned an identity.
       const retained = driverIdentityIdRef.current;
       if (retained && retained !== failedDriverIdentityId) {
-        // Protect a genuinely live concurrent session; clear a stale retained id with no transport.
         if (connectionDriver.getHandle(retained)) return;
-        driverIdentityIdRef.current = null;
       }
       driverIdentityIdRef.current = null;
       detachIngest();
