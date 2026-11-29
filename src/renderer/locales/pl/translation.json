@@ -3203,7 +3203,10 @@
     "autoOffloadWhenFull": "Automatyczne odciążanie, gdy radio jest pełne",
     "autoOffloadWhenFullLabel": "Automatyczne odciążanie po zapełnieniu",
     "autoOffloadWhenFullDesc": "Gdy pamięć kontaktów w raporcie osoby towarzyszącej jest pełna, automatycznie odciąż kontakty do bazy danych aplikacji (tak samo jak w przypadku odciążania).",
-    "overwriteOldestEvictsNote": "Włączone jest również nadpisywanie najstarszych. Radio zastępuje stare kontakty bez zapisywania ich w aplikacji; automatyczne ładowanie próbuje uruchomić się jako pierwsze, ale kontakty zastąpione, gdy aplikacja jest odłączona, są tracone."
+    "overwriteOldestEvictsNote": "Włączone jest również nadpisywanie najstarszych. Radio zastępuje stare kontakty bez zapisywania ich w aplikacji; automatyczne ładowanie próbuje uruchomić się jako pierwsze, ale kontakty zastąpione, gdy aplikacja jest odłączona, są tracone.",
+    "contactsFullAlarmDismiss": "Nie przypominaj o pełnych kontaktach radiowych",
+    "contactsFullAlarmDismissLabel": "Nie przypominaj o pełnych kontaktach",
+    "contactsFullAlarmDismissDesc": "Ukrywa trwały toast alarmu o pełnych kontaktach. Ręczne offload i odznaka liczby kontaktów pozostają dostępne. Wyłącz, aby przywrócić przypomnienia."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Prywatność telemetryczna",
@@ -5490,7 +5493,8 @@
       "unreachable": "Niedosięgalne",
       "unknown": "nieznany błąd"
     },
-    "frequencyRangeError": "Wprowadź częstotliwość z zakresu od {{min}} do {{max}} MHz."
+    "frequencyRangeError": "Wprowadź częstotliwość z zakresu od {{min}} do {{max}} MHz.",
+    "contactsFullAlarmDontRemind": "Nie przypominaj"
   },
   "rawPacketLog": {
     "filterPackets": "Filtruj pakiety",

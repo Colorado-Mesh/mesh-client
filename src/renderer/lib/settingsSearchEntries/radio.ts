@@ -471,6 +471,14 @@ const radioEntries: readonly SettingSearchEntry[] = [
     visible: isCompanion,
   },
   {
+    id: 'radio.contacts.contactsFullAlarmDismiss',
+    slot: 'Radio',
+    labelKey: 'meshcoreContactSettings.contactsFullAlarmDismissLabel',
+    sectionKey: CONTACTS_APP,
+    keywords: ['dismiss', 'remind', 'full', 'contacts', 'alarm', 'toast', 'offload'],
+    visible: isCompanion,
+  },
+  {
     id: 'radio.contacts.showRefresh',
     slot: 'Radio',
     labelKey: 'meshcoreContactSettings.showRefreshLabel',
@@ -1352,6 +1360,8 @@ export const radioSurface: SettingsSearchSurface = {
     'meshcoreContactSettings.type*': 'contact-type checkboxes inside the indexed auto-add types',
     'meshcoreContactSettings.autoOffloadWhenFull':
       'accessible name of the indexed auto-offload toggle',
+    'meshcoreContactSettings.contactsFullAlarmDismiss':
+      'accessible name of the indexed contacts-full dismiss toggle',
     'meshcoreContactSettings.overwriteOldest':
       'accessible name of the indexed overwrite-oldest toggle',
     'meshcoreContactSettings.showPublicKeys':

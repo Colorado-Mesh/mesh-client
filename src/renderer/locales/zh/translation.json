@@ -3149,7 +3149,10 @@
     "autoOffloadWhenFull": "收音机已满时自动卸载",
     "autoOffloadWhenFullLabel": "满时自动卸载",
     "autoOffloadWhenFullDesc": "当伴侣报告联系人存储空间已满时，自动将联系人卸载到应用程序数据库（与卸载相同）。",
-    "overwriteOldestEvictsNote": "覆盖最旧版本也处于打开状态。收音机会替换旧联系人，但不会将其保存到应用程序中；自动卸载会先尝试运行，但在应用程序断开连接时替换的联系人会丢失。"
+    "overwriteOldestEvictsNote": "覆盖最旧版本也处于打开状态。收音机会替换旧联系人，但不会将其保存到应用程序中；自动卸载会先尝试运行，但在应用程序断开连接时替换的联系人会丢失。",
+    "contactsFullAlarmDismiss": "不再提醒电台联系人已满",
+    "contactsFullAlarmDismissLabel": "不再提醒联系人已满",
+    "contactsFullAlarmDismissDesc": "隐藏固定的联系人已满告警提示。手动卸载和联系人数量徽章仍可用。关闭此项可恢复提醒。"
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "遥测隐私",
@@ -5406,7 +5409,8 @@
       "unreachable": "不可达",
       "unknown": "未知错误"
     },
-    "frequencyRangeError": "请输入介于{{min}}和{{max}} MHz之间的频率。"
+    "frequencyRangeError": "请输入介于{{min}}和{{max}} MHz之间的频率。",
+    "contactsFullAlarmDontRemind": "不再提醒"
   },
   "rawPacketLog": {
     "filterPackets": "过滤数据包",

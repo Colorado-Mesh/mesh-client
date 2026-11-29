@@ -3149,7 +3149,10 @@
     "autoOffloadWhenFull": "Automatisches Entladen, wenn das Radio voll ist",
     "autoOffloadWhenFullLabel": "Automatisches Entladen, wenn voll",
     "autoOffloadWhenFullDesc": "Wenn der Begleiter meldet, dass der Kontaktspeicher voll ist, werden die Kontakte automatisch in die App-Datenbank ausgelagert (wie bei Offload).",
-    "overwriteOldestEvictsNote": "Die Option Älteste überschreiben ist ebenfalls aktiviert. Das Radio ersetzt alte Kontakte, ohne sie in der App zu speichern; das automatische Entladen versucht, zuerst auszuführen, aber Kontakte, die ersetzt werden, während die App getrennt wird, gehen verloren."
+    "overwriteOldestEvictsNote": "Die Option Älteste überschreiben ist ebenfalls aktiviert. Das Radio ersetzt alte Kontakte, ohne sie in der App zu speichern; das automatische Entladen versucht, zuerst auszuführen, aber Kontakte, die ersetzt werden, während die App getrennt wird, gehen verloren.",
+    "contactsFullAlarmDismiss": "Nicht mehr an volle Funkkontakte erinnern",
+    "contactsFullAlarmDismissLabel": "Nicht mehr an volle Kontakte erinnern",
+    "contactsFullAlarmDismissDesc": "Blendet den dauerhaften Alarm-Toast für volle Kontakte aus. Manuelles Auslagern und das Kontaktanzahl-Badge bleiben verfügbar. Schalten Sie dies aus, um Erinnerungen wiederherzustellen."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Privatsphäre der Telemetrie",
@@ -5406,7 +5409,8 @@
       "unreachable": "nicht erreichbar",
       "unknown": "unbekannter Fehler"
     },
-    "frequencyRangeError": "Geben Sie eine Frequenz zwischen {{min}} und {{max}} MHz ein."
+    "frequencyRangeError": "Geben Sie eine Frequenz zwischen {{min}} und {{max}} MHz ein.",
+    "contactsFullAlarmDontRemind": "Nicht mehr erinnern"
   },
   "rawPacketLog": {
     "filterPackets": "Filterpakete",

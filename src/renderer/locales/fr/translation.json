@@ -3149,7 +3149,10 @@
     "autoOffloadWhenFull": "Déchargement automatique lorsque la radio est pleine",
     "autoOffloadWhenFullLabel": "Déchargement automatique lorsqu'il est plein",
     "autoOffloadWhenFullDesc": "Lorsque le compagnon signale que le stockage des contacts est plein, déchargez automatiquement les contacts dans la base de données de l'application (identique au déchargement).",
-    "overwriteOldestEvictsNote": "Écraser le plus ancien est également activé. La radio remplace les anciens contacts sans les enregistrer dans l'application ; le déchargement automatique tente de s'exécuter en premier, mais les contacts remplacés lorsque l'application est déconnectée sont perdus."
+    "overwriteOldestEvictsNote": "Écraser le plus ancien est également activé. La radio remplace les anciens contacts sans les enregistrer dans l'application ; le déchargement automatique tente de s'exécuter en premier, mais les contacts remplacés lorsque l'application est déconnectée sont perdus.",
+    "contactsFullAlarmDismiss": "Ne plus me rappeler les contacts radio pleins",
+    "contactsFullAlarmDismissLabel": "Ne plus me rappeler les contacts pleins",
+    "contactsFullAlarmDismissDesc": "Masque le toast d'alarme fixe pour les contacts pleins. Le déchargement manuel et le badge de nombre de contacts restent disponibles. Désactivez cette option pour rétablir les rappels."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Confidentialité de la télémétrie",
@@ -5406,7 +5409,8 @@
       "unreachable": "inaccessible/injoignable/impossible",
       "unknown": "erreur inconnue"
     },
-    "frequencyRangeError": "Saisissez une fréquence comprise entre {{min}} et {{max}} MHz."
+    "frequencyRangeError": "Saisissez une fréquence comprise entre {{min}} et {{max}} MHz.",
+    "contactsFullAlarmDontRemind": "Ne plus me rappeler"
   },
   "rawPacketLog": {
     "filterPackets": "Filtrer les paquets",

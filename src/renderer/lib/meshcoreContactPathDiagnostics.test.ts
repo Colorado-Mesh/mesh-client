@@ -1,6 +1,47 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchMeshcoreContactPathDiagnostics } from './meshcoreContactPathDiagnostics';
+import {
+  fetchMeshcoreContactPathDiagnostics,
+  MESHCORE_CONTACT_PATH_DIAGNOSTICS_CAP_OTHER,
+  type MeshcoreContactPathDiagnosticRow,
+  selectMeshcoreContactPathDiagnostics,
+} from './meshcoreContactPathDiagnostics';
+
+function row(
+  partial: Partial<MeshcoreContactPathDiagnosticRow> &
+    Pick<MeshcoreContactPathDiagnosticRow, 'nodeId'>,
+): MeshcoreContactPathDiagnosticRow {
+  return {
+    advName: null,
+    hopsAway: null,
+    contactType: 1,
+    onRadio: 0,
+    lastAdvert: null,
+    pubKeyPrefixHex: 'aabbccddeeff',
+    bestPathHopCount: null,
+    ...partial,
+  };
+}
+
+describe('selectMeshcoreContactPathDiagnostics', () => {
+  it('caps non-MeshCore exports and prefers on-radio contacts', () => {
+    const rows = Array.from({ length: 20 }, (_, i) =>
+      row({
+        nodeId: i,
+        onRadio: i < 3 ? 1 : 0,
+        lastAdvert: i,
+        bestPathBytes: i === 0 ? [1, 2] : [],
+      }),
+    );
+    const selected = selectMeshcoreContactPathDiagnostics(rows, {
+      activeProtocolIsMeshcore: false,
+    });
+    expect(selected).toHaveLength(MESHCORE_CONTACT_PATH_DIAGNOSTICS_CAP_OTHER);
+    expect(selected.filter((r) => r.onRadio === 1)).toHaveLength(3);
+    expect(selected.find((r) => r.nodeId === 0)?.bestPathBytes).toEqual([1, 2]);
+    expect(selected.some((r) => r.bestPathBytes?.length === 0)).toBe(false);
+  });
+});
 
 describe('fetchMeshcoreContactPathDiagnostics', () => {
   beforeEach(() => {
@@ -87,7 +128,7 @@ describe('fetchMeshcoreContactPathDiagnostics', () => {
 
     const rows = await fetchMeshcoreContactPathDiagnostics();
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.bestPathBytes).toEqual([]);
+    expect(rows[0]?.bestPathBytes).toBeUndefined();
   });
 
   it('returns [] when IPC throws', async () => {

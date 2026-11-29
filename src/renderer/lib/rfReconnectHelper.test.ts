@@ -93,4 +93,21 @@ describe('reconnectRfFromLastConnection', () => {
     expect(handlers.connectBleDirect).toHaveBeenCalledWith('ble-1');
     expect(handlers.connectBleAutomatic).not.toHaveBeenCalled();
   });
+
+  it('reconnects MeshCom BLE using stored peripheral id', async () => {
+    vi.mocked(window.electronAPI.getPlatform).mockReturnValue('win32');
+    localStorage.setItem(
+      STORAGE_KEY('meshcom'),
+      JSON.stringify({ type: 'ble', bleDeviceId: '70af09d3a5bd' }),
+    );
+    await reconnectRfFromLastConnection('meshcom', 'ble', handlers);
+    expect(handlers.connectBleAutomatic).toHaveBeenCalled();
+    expect(handlers.connectBleDirect).not.toHaveBeenCalled();
+  });
+
+  it('throws when MeshCom BLE reconnect has no peripheral id', async () => {
+    await expect(reconnectRfFromLastConnection('meshcom', 'ble', handlers)).rejects.toThrow(
+      /missing BLE peripheral ID for meshcom/,
+    );
+  });
 });

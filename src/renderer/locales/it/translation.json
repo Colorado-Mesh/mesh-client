@@ -3149,7 +3149,10 @@
     "autoOffloadWhenFull": "Spegnimento automatico quando la radio è piena",
     "autoOffloadWhenFullLabel": "Spegnimento automatico quando pieno",
     "autoOffloadWhenFullDesc": "Quando il compagno segnala che la memoria dei contatti è piena, scarica automaticamente i contatti nel database dell'app (come Offload).",
-    "overwriteOldestEvictsNote": "È attiva anche la sovrascrittura più vecchia. La radio sostituisce i vecchi contatti senza salvarli nell'app; l'auto-offload tenta di eseguire per primo, ma i contatti sostituiti durante la disconnessione dell'app vengono persi."
+    "overwriteOldestEvictsNote": "È attiva anche la sovrascrittura più vecchia. La radio sostituisce i vecchi contatti senza salvarli nell'app; l'auto-offload tenta di eseguire per primo, ma i contatti sostituiti durante la disconnessione dell'app vengono persi.",
+    "contactsFullAlarmDismiss": "Non ricordarmi dei contatti radio pieni",
+    "contactsFullAlarmDismissLabel": "Non ricordarmi dei contatti pieni",
+    "contactsFullAlarmDismissDesc": "Nasconde il toast di allarme fisso per i contatti pieni. Lo scaricamento manuale e il badge del conteggio contatti restano disponibili. Disattiva per ripristinare i promemoria."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Privacy della telemetria",
@@ -5406,7 +5409,8 @@
       "unreachable": "irragiungibile",
       "unknown": "errore sconosciuto"
     },
-    "frequencyRangeError": "Inserisci una frequenza compresa tra {{min}} e {{max}} MHz."
+    "frequencyRangeError": "Inserisci una frequenza compresa tra {{min}} e {{max}} MHz.",
+    "contactsFullAlarmDontRemind": "Non ricordarmelo"
   },
   "rawPacketLog": {
     "filterPackets": "Filtra i pacchetti",

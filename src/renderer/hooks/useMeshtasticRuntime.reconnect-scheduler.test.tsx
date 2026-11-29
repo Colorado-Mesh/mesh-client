@@ -53,7 +53,9 @@ describe('useMeshtasticRuntime reconnect scheduler (hook-level)', () => {
     stubDevice = createStubDevice();
     consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     consoleDebugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
-    connectSpy = vi.spyOn(connectionDriver, 'connect').mockResolvedValue('identity-test');
+    connectSpy = vi
+      .spyOn(connectionDriver, 'connect')
+      .mockResolvedValue({ identityId: 'identity-test', transportId: 't-test' });
     getHandleSpy = vi.spyOn(connectionDriver, 'getHandle').mockReturnValue(stubDevice);
     disconnectSpy = vi.spyOn(connectionDriver, 'disconnect').mockResolvedValue(undefined);
 
