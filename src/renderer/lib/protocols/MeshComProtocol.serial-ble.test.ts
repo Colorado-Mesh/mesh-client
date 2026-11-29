@@ -162,6 +162,25 @@ describe('MeshComProtocol serial/BLE', () => {
     unsub();
   });
 
+  it('serial keeps --MeshCom firmware banner but drops --info command echoes', () => {
+    const { conn } = mockConnection('serial');
+    const handle = makeHandle('serial', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    // Stay within this file's mocked MESHCOM_MAX_TEXT_LEN (32).
+    const banner = '--MeshCom 4.40a (build: Mar 20)';
+    expect(banner.length).toBeLessThanOrEqual(MESHCOM_MAX_TEXT_LEN);
+    conn.onData?.(new TextEncoder().encode('--info\n'));
+    conn.onData?.(new TextEncoder().encode('--wx\n'));
+    conn.onData?.(new TextEncoder().encode(`${banner}\n`));
+    conn.onData?.(new TextEncoder().encode('...Call: <N0CALL>\n'));
+
+    const logs = events.filter((e) => e.type === 'device_log');
+    expect(logs.map((e) => e.payload.message)).toEqual([banner, '...Call: <N0CALL>']);
+    unsub();
+  });
+
   it('clamps oversized serial :: chat and device_log before emit', () => {
     const { conn } = mockConnection('serial');
     const handle = makeHandle('serial', conn);
