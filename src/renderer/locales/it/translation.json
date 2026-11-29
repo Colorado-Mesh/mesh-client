@@ -9498,7 +9498,10 @@
     "planLinkAria": "Open terrain profile between the two selected sites",
     "clearSelection": "Clear",
     "clearSelectionAria": "Clear site selection for link planning",
-    "overlayName": "Site plan"
+    "overlayName": "Site plan",
+    "meshcomCountry": "Paese/regione",
+    "meshcomCountryAria": "Profilo paese MeshCom (RF fisso tramite firmware)",
+    "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz"
   },
   "deviceBackup": {
     "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",

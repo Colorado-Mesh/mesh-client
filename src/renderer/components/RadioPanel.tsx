@@ -145,9 +145,9 @@ import { DEFAULT_APP_SETTINGS_SHARED } from '../lib/defaultAppSettings';
 import type { OurPosition } from '../lib/gpsSource';
 import { canTransmitLocation } from '../lib/locationTransmit';
 import {
-  formatMeshcomCountryFrequency,
   getMeshcomCountryByCode,
   MESHCOM_COUNTRY_PROFILES,
+  meshcomCountryOptionLabel,
 } from '../lib/meshcom/meshcomCountryProfiles';
 import type { MeshCoreContactRaw, MeshCoreSelfInfo } from '../lib/meshcore/meshcoreHookTypes';
 import type { MeshcoreAutoaddWireState } from '../lib/meshcoreContactAutoAdd';
@@ -2237,14 +2237,11 @@ export default function RadioPanel({
                 setMeshcomCountryCode(e.target.value);
               }}
             >
-              {MESHCOM_COUNTRY_PROFILES.map((profile) => {
-                const freq = formatMeshcomCountryFrequency(profile);
-                return (
-                  <option key={profile.code} value={profile.code}>
-                    {freq ? `${profile.code} — ${freq}` : profile.code}
-                  </option>
-                );
-              })}
+              {MESHCOM_COUNTRY_PROFILES.map((profile) => (
+                <option key={profile.code} value={profile.code}>
+                  {meshcomCountryOptionLabel(profile)}
+                </option>
+              ))}
             </select>
             <p className="text-muted text-xs">{t('meshcom.connectionHint')}</p>
           </div>

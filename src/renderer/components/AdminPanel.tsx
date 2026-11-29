@@ -125,6 +125,26 @@ export default function AdminPanel({
         </div>
       )}
 
+      {/* Backup / admin (A→Z) first; amber device commands + firmware and red danger last. */}
+      {onSetConfig && onCommit ? (
+        <AdminPanelDeviceSecuritySections
+          configTarget={configTarget}
+          onSetConfig={onSetConfig}
+          onCommit={onCommit}
+          isConnected={isConnected}
+          securityConfig={securityConfig ?? null}
+          protocol={protocol}
+          onExportPrivateKey={onExportPrivateKey}
+          onImportPrivateKey={onImportPrivateKey}
+          localNodeNum={localNodeNum}
+          localNodeLabel={localNodeLabel}
+          meshcorePublicKey={meshcorePublicKey}
+          meshcoreNodeId={meshcoreNodeId}
+          onExportDeviceBackup={onExportDeviceBackup}
+          onImportDeviceBackup={onImportDeviceBackup}
+        />
+      ) : null}
+
       {/* ═══ Device Commands ═══ */}
       <div className="space-y-3">
         <h3 className="text-sm font-medium text-orange-400">{t('radioPanel.deviceCommands')}</h3>
@@ -287,25 +307,6 @@ export default function AdminPanel({
         isConnected={isConnected}
         targetNodeNum={isRemoteTarget ? configTarget.nodeNum : null}
       />
-
-      {onSetConfig && onCommit ? (
-        <AdminPanelDeviceSecuritySections
-          configTarget={configTarget}
-          onSetConfig={onSetConfig}
-          onCommit={onCommit}
-          isConnected={isConnected}
-          securityConfig={securityConfig ?? null}
-          protocol={protocol}
-          onExportPrivateKey={onExportPrivateKey}
-          onImportPrivateKey={onImportPrivateKey}
-          localNodeNum={localNodeNum}
-          localNodeLabel={localNodeLabel}
-          meshcorePublicKey={meshcorePublicKey}
-          meshcoreNodeId={meshcoreNodeId}
-          onExportDeviceBackup={onExportDeviceBackup}
-          onImportDeviceBackup={onImportDeviceBackup}
-        />
-      ) : null}
 
       {/* ═══ Danger Zone ═══ */}
       {capabilities?.hasFactoryReset === false && (

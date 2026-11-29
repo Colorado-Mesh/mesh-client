@@ -90,7 +90,7 @@ describe('SitePlannerControls', () => {
     },
     {
       protocol: 'meshcom' as const,
-      expectSfBw: true,
+      expectSfBw: false,
     },
     {
       protocol: 'reticulum' as const,
@@ -108,6 +108,28 @@ describe('SitePlannerControls', () => {
       expect(sf).toBeNull();
       expect(bw).toBeNull();
     }
+  });
+
+  it('uses MeshCom country-fixed RF instead of free SF/BW/freq', () => {
+    render(<SitePlannerControls protocol="meshcom" />);
+    fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.startAria' }));
+    expect(screen.getByLabelText('sitePlanner.meshcomCountryAria')).toBeTruthy();
+    expect(screen.queryByLabelText('sitePlanner.frequencyAria')).toBeNull();
+    expect(screen.queryByLabelText('sitePlanner.spreadingFactorAria')).toBeNull();
+    expect(screen.queryByLabelText('sitePlanner.bandwidthAria')).toBeNull();
+    expect(useSitePlannerStore.getState().defaults).toMatchObject({
+      frequencyMhz: 433,
+      spreadingFactor: 11,
+      bandwidthKhz: 250,
+    });
+    fireEvent.change(screen.getByLabelText('sitePlanner.meshcomCountryAria'), {
+      target: { value: 'UK' },
+    });
+    expect(useSitePlannerStore.getState().defaults).toMatchObject({
+      frequencyMhz: 433,
+      spreadingFactor: 10,
+      bandwidthKhz: 125,
+    });
   });
 
   it('starts terrain profile when plan link is used', () => {

@@ -469,29 +469,7 @@ export function AdminPanelDeviceSecuritySections({
         </>
       )}
 
-      {showKeyBackup && (
-        <SettingsCollapsible
-          defaultOpen={false}
-          anchorId="admin.keyBackup.backupRestore"
-          title={t('securityPanel.sectionKeyBackup')}
-          bodyClassName="space-y-4"
-        >
-          <KeyBackupRestoreSection
-            protocol={keyBackupProtocol}
-            disabled={disabled}
-            safeStorageAvailable={safeStorageAvailable}
-            localNodeKey={localNodeKey}
-            localNodeLabel={localNodeLabel}
-            canBackup={canBackup}
-            onMeshtasticBackup={onMeshtasticBackup}
-            onMeshcoreBackup={onMeshcoreBackup}
-            onMeshtasticRestore={onMeshtasticRestore}
-            onMeshcoreRestore={onMeshcoreRestore}
-            addToast={addToast}
-          />
-        </SettingsCollapsible>
-      )}
-
+      {/* A→Z by English title: Admin Keys, Administration Settings, Full device backup, Key Backup. */}
       {showDeviceBackup && (
         <SettingsCollapsible
           defaultOpen={false}
@@ -513,6 +491,29 @@ export function AdminPanelDeviceSecuritySections({
             disabled={disabled}
             onExport={onExportDeviceBackup}
             onImport={onImportDeviceBackup}
+            addToast={addToast}
+          />
+        </SettingsCollapsible>
+      )}
+
+      {showKeyBackup && (
+        <SettingsCollapsible
+          defaultOpen={false}
+          anchorId="admin.keyBackup.backupRestore"
+          title={t('securityPanel.sectionKeyBackup')}
+          bodyClassName="space-y-4"
+        >
+          <KeyBackupRestoreSection
+            protocol={keyBackupProtocol}
+            disabled={disabled}
+            safeStorageAvailable={safeStorageAvailable}
+            localNodeKey={localNodeKey}
+            localNodeLabel={localNodeLabel}
+            canBackup={canBackup}
+            onMeshtasticBackup={onMeshtasticBackup}
+            onMeshcoreBackup={onMeshcoreBackup}
+            onMeshtasticRestore={onMeshtasticRestore}
+            onMeshcoreRestore={onMeshcoreRestore}
             addToast={addToast}
           />
         </SettingsCollapsible>

@@ -1705,7 +1705,8 @@ describe('AppPanel fresh location consent', () => {
   );
 });
 
-describe('AppPanel: reach check server address', () => {
+// AppPanel mounts many SettingsCollapsible sections; CI shards can exceed the default 5s.
+describe('AppPanel: reach check server address', { timeout: 15_000 }, () => {
   const props = {
     nodeCount: 0,
     messageCount: 0,
@@ -1879,6 +1880,5 @@ describe('AppPanel: reach check server address', () => {
     hydrateAxeThemeColors(container);
     const results = await axe(container);
     expect(results).toHaveNoViolations();
-    // Axe over the whole panel is slow on loaded CI shards (same budget as the font size axe test).
-  }, 15_000);
+  });
 });
