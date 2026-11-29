@@ -1855,11 +1855,14 @@ describe('AppPanel: reach check server address', () => {
 
   it('has no axe violations with an error shown', async () => {
     const { container } = renderPanel();
+    // Let the panel's load-time updates settle before acting, as the other full-panel axe tests do.
+    await screen.findByText('App Settings');
     const input = screen.getByLabelText('Reach check server');
     fireEvent.change(input, { target: { value: 'http://rangecheck.example.org' } });
     fireEvent.blur(input);
     hydrateAxeThemeColors(container);
     const results = await axe(container);
     expect(results).toHaveNoViolations();
-  });
+    // Axe over the whole panel is slow on loaded CI shards (same budget as the font size axe test).
+  }, 15_000);
 });
