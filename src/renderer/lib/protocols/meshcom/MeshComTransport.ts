@@ -362,7 +362,7 @@ class WebSerialMeshComConnection implements MeshComConnection {
           'mcL0992 [MeshComTransport] serial read ' +
             (err instanceof Error ? err.message : String(err)),
         );
-        noteSerialTransportLoss({ connectionType: 'serial' });
+        noteSerialTransportLoss({ connectionType: 'serial', protocol: 'meshcom' });
       }
     } finally {
       try {

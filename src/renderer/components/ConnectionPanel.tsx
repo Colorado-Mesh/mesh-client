@@ -27,6 +27,7 @@ import { removeRendererStorageItem, setRendererStorageItem } from '@/renderer/li
 import type { RfConnectAutomaticFn, RfConnectFn } from '@/renderer/lib/rfConnectionTypes';
 import {
   cancelAllLoraRfAutoConnect,
+  listAnyInAppSerialHolders,
   listInAppSerialHolders,
   peekLastSerialClaimPort,
 } from '@/renderer/lib/serialPortClaim';
@@ -90,6 +91,7 @@ import {
   humanizeHttpError,
   humanizeReticulumSidecarError,
   humanizeSerialError,
+  inAppSerialHoldHint,
 } from '../lib/connectionPanelErrorHumanize';
 import {
   connectionPanelConnectionTypeLabel,
@@ -2777,6 +2779,29 @@ export default function ConnectionPanel({
     state.status === 'configured' || state.status === 'connected' || state.status === 'stale';
   const showAutoReconnectBanner =
     state.status === 'reconnecting' || (!radioUp && (isAutoConnecting || connecting));
+  // Prefer live store transport when mid-connect; UI radio can lag one frame behind rehydrate.
+  const serialConnectInProgress = connectionType === 'serial' || state.connectionType === 'serial';
+  const showSerialHeldBanner =
+    serialConnectInProgress &&
+    (showAutoReconnectBanner || state.status === 'connecting' || connecting);
+  // Re-sample holders while Connecting — peer serial sessions update off this panel's React tree.
+  const [serialHoldPollTick, setSerialHoldPollTick] = useState(0);
+  useEffect(() => {
+    if (!showSerialHeldBanner) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      setSerialHoldPollTick((n) => n + 1);
+    }, 1000);
+    return () => {
+      window.clearInterval(id);
+    };
+  }, [showSerialHeldBanner]);
+  // Re-read on each render while polling (serialHoldPollTick) so peer holds off this tree appear.
+  const serialHeldByOtherProtocols =
+    showSerialHeldBanner && serialHoldPollTick >= 0
+      ? listAnyInAppSerialHolders(protocol)
+      : ([] as MeshProtocol[]);
 
   /** Linux BLE / MeshCore pairing PIN entry, shared by the connecting and disconnected views. */
   const renderPinForm = (onSubmit: () => void) => (
@@ -2817,11 +2842,23 @@ export default function ConnectionPanel({
       </div>
     ) : null;
 
+  const renderSerialHeldByOtherBanner = (): ReactNode =>
+    serialHeldByOtherProtocols.length > 0 ? (
+      <div
+        role="status"
+        aria-live="polite"
+        className="rounded-lg border border-orange-500/45 bg-orange-950/40 px-4 py-3 text-sm text-orange-200"
+      >
+        {inAppSerialHoldHint(serialHeldByOtherProtocols, t)}
+      </div>
+    ) : null;
+
   let connectingProgressView: ReactNode = null;
   if (!capabilities.hasReticulumInterfaceConfig && connecting && !isConnected) {
     connectingProgressView = (
       <div className="flex w-full flex-col items-center justify-center space-y-6 py-10">
         {renderAutoReconnectBanner()}
+        {renderSerialHeldByOtherBanner()}
         <SpinnerIconLg className="text-bright-green" />
         <div className="space-y-2 text-center">
           <h2 className="text-ink-200 text-lg font-semibold">
@@ -4703,6 +4740,7 @@ export default function ConnectionPanel({
       <div data-panel-anchor="Connection" className="w-full space-y-4">
         {statusTiles}
         {renderAutoReconnectBanner()}
+        {renderSerialHeldByOtherBanner()}
         {protocol === 'meshcom' ? <MeshComConnectionHints /> : null}
         {savedDevicesSection}
 
@@ -4838,6 +4876,7 @@ export default function ConnectionPanel({
     <div data-panel-anchor="Connection" className="w-full space-y-4">
       {statusTiles}
       {renderAutoReconnectBanner()}
+      {renderSerialHeldByOtherBanner()}
       {protocol === 'meshcom' ? <MeshComConnectionHints /> : null}
       {savedDevicesSection}
 

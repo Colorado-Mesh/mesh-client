@@ -8,6 +8,8 @@ import { flushSync } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { registerMeshtasticSerialDisconnectTarget } from '@/renderer/lib/serialDisconnectRouter';
+import { listAnyInAppSerialHolders } from '@/renderer/lib/serialPortClaim';
 import type { GattBleDevice, SerialPort } from '@/shared/electron-api.types';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
@@ -4114,5 +4116,48 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     });
     renderPanel();
     expect(screen.getByText('Connected')).toBeInTheDocument();
+  });
+});
+
+describe('ConnectionPanel serial held-by-other banner', () => {
+  const lastConnKey = 'mesh-client:lastConnection:meshcore';
+
+  afterEach(() => {
+    registerMeshtasticSerialDisconnectTarget(null);
+    localStorage.removeItem(lastConnKey);
+  });
+
+  it('shows USB hold hint while MeshCore is Connecting on serial when Meshtastic holds USB', async () => {
+    localStorage.setItem(
+      lastConnKey,
+      JSON.stringify({ type: 'serial', serialPortId: 'wio-port-1' }),
+    );
+    registerMeshtasticSerialDisconnectTarget({
+      isSerialConnected: () => true,
+      onDisconnected: vi.fn(),
+    });
+    // Same @/ module graph ConnectionPanel uses — relative ../lib can be a duplicate instance.
+    expect(listAnyInAppSerialHolders('meshcore')).toEqual(['meshtastic']);
+
+    render(
+      <ConnectionPanel
+        state={{
+          ...disconnectedState,
+          status: 'connecting',
+          connectionType: 'serial',
+        }}
+        onConnect={vi.fn().mockResolvedValue(undefined)}
+        onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+        onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        mqttStatus="disconnected"
+        protocol="meshcore"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/still has a USB serial connection in Mesh Client/i),
+      ).toBeInTheDocument();
+    });
   });
 });

@@ -46,7 +46,7 @@ export function attachMeshcoreSerialTransportLossWatch(
       `mcL0905 [meshcoreSerialTransportLoss] serial link lost (${source})` +
         (err ? `: ${errLikeToLogString(err)}` : ''),
     );
-    noteSerialTransportLoss({ connectionType: 'serial' });
+    noteSerialTransportLoss({ connectionType: 'serial', protocol: 'meshcore' });
     onConnectionLost();
   };
 

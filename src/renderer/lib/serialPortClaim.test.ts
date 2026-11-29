@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./protocolRfAutoConnectGate', () => ({
   cancelProtocolRfAutoConnect: vi.fn(),
+  abortProtocolRfAutoConnectSession: vi.fn(async () => {}),
 }));
 
 vi.mock('./serialPortSignature', () => ({
@@ -30,8 +31,10 @@ import {
 } from './serialDisconnectRouter';
 import {
   cancelAllLoraRfAutoConnect,
+  listAnyInAppSerialHolders,
   listInAppSerialHolders,
   releaseConflictingSerialSessions,
+  resetSerialClaimStateForTests,
   snapshotLoraSerialConnected,
 } from './serialPortClaim';
 import { loadLastSerialPortSignature } from './serialPortSignature';
@@ -56,6 +59,7 @@ function makePort(info: {
 describe('serialPortClaim', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetSerialClaimStateForTests();
     registerMeshtasticSerialDisconnectTarget(null);
     registerMeshcoreSerialDisconnectTarget(null);
     registerMeshcomSerialDisconnectTarget(null);
@@ -63,6 +67,7 @@ describe('serialPortClaim', () => {
   });
 
   afterEach(() => {
+    resetSerialClaimStateForTests();
     registerMeshtasticSerialDisconnectTarget(null);
     registerMeshcoreSerialDisconnectTarget(null);
     registerMeshcomSerialDisconnectTarget(null);
@@ -106,6 +111,38 @@ describe('serialPortClaim', () => {
     expect(listInAppSerialHolders('meshcore', null)).toEqual([]);
     expect(listInAppSerialHolders('meshcore', shared)).toEqual(['meshtastic']);
     expect(listInAppSerialHolders('meshtastic', shared)).toEqual([]);
+  });
+
+  it('listAnyInAppSerialHolders lists any serial hold without needing a claim port', () => {
+    registerMeshtasticSerialDisconnectTarget({
+      isSerialConnected: () => true,
+      onDisconnected: vi.fn(),
+    });
+    expect(listAnyInAppSerialHolders('meshcore')).toEqual(['meshtastic']);
+    expect(listAnyInAppSerialHolders('meshtastic')).toEqual([]);
+  });
+
+  it('serializes concurrent releaseConflictingSerialSessions claims', async () => {
+    const shared = makePort({ usbVendorId: 0x303a, usbProductId: 0x1001 });
+    let meshtasticHolding = true;
+    const releaseHold = vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      meshtasticHolding = false;
+    });
+    registerMeshtasticSerialDisconnectTarget({
+      isSerialConnected: () => meshtasticHolding,
+      getOpenSerialPort: () => shared,
+      onDisconnected: vi.fn(),
+      releaseHold,
+    });
+
+    const first = releaseConflictingSerialSessions('meshcore', shared);
+    const second = releaseConflictingSerialSessions('meshcom', shared);
+    await Promise.all([first, second]);
+
+    // First claim yields Meshtastic; second runs after and finds no holder.
+    expect(releaseHold).toHaveBeenCalledTimes(1);
+    expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshtastic');
   });
 
   it('releaseConflictingSerialSessions logs isSerialConnected before yield', async () => {
@@ -178,8 +215,10 @@ describe('serialPortClaim', () => {
 
     await releaseConflictingSerialSessions('meshcom', claim);
 
+    // MeshCom still cancels peer auto-connect (mutex) but must not releaseHold on signature alone.
     expect(releaseHold).not.toHaveBeenCalled();
-    expect(cancelProtocolRfAutoConnect).not.toHaveBeenCalled();
+    expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshtastic');
+    expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshcore');
   });
 
   it('releaseConflictingSerialSessions leaves a different USB device alone', async () => {
@@ -195,8 +234,10 @@ describe('serialPortClaim', () => {
 
     await releaseConflictingSerialSessions('meshcore', claim);
 
+    // Peer auto-connect is always cancelled; hold stays when the USB device differs.
     expect(releaseHold).not.toHaveBeenCalled();
-    expect(cancelProtocolRfAutoConnect).not.toHaveBeenCalled();
+    expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshtastic');
+    expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshcom');
   });
 
   it('releaseConflictingSerialSessions skips the claiming protocol itself', async () => {

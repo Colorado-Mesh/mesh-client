@@ -1,4 +1,11 @@
+import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { tryGetMeshcomSession } from '@/renderer/lib/sessions/meshcomSession';
+import { tryGetMeshcoreSession } from '@/renderer/lib/sessions/meshcoreSession';
+import { tryGetMeshtasticSession } from '@/renderer/lib/sessions/meshtasticSession';
 import type { MeshProtocol } from '@/renderer/lib/types';
+
+/** Wall-clock budget for an in-flight auto-connect before cancel + teardown. */
+export const PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS = 30_000;
 
 /**
  * Cancels deferred ProtocolAutoConnectCoordinator BLE/serial auto-connect when the user
@@ -16,4 +23,36 @@ export function resetProtocolRfAutoConnectCancel(protocol: MeshProtocol): void {
 
 export function isProtocolRfAutoConnectCancelled(protocol: MeshProtocol): boolean {
   return cancelledByProtocol.get(protocol) === true;
+}
+
+/**
+ * Cancel gate + tear down mid-flight RF so status cannot remain `connecting` after
+ * auto-connect timeout or a cross-protocol USB claim. Best-effort: missing session is a no-op.
+ */
+export async function abortProtocolRfAutoConnectSession(protocol: MeshProtocol): Promise<void> {
+  cancelProtocolRfAutoConnect(protocol);
+  try {
+    if (protocol === 'meshtastic') {
+      const session = tryGetMeshtasticSession();
+      session?.latchExplicitDisconnect?.();
+      await session?.finalizeDriverDisconnect({ disconnectDriver: true });
+      return;
+    }
+    if (protocol === 'meshcore') {
+      const session = tryGetMeshcoreSession();
+      session?.latchExplicitDisconnect?.();
+      await session?.finalizeDriverDisconnect({ disconnectDriver: true });
+      return;
+    }
+    if (protocol === 'meshcom') {
+      const session = tryGetMeshcomSession();
+      session?.latchExplicitDisconnect?.();
+      await session?.finalizeDriverDisconnect({ disconnectDriver: true });
+    }
+  } catch (e: unknown) {
+    console.debug(
+      `[protocolRfAutoConnectGate] abort ${protocol} auto-connect teardown ` +
+        errLikeToLogString(e),
+    );
+  }
 }

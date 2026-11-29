@@ -974,3 +974,71 @@ describe('useProtocolRfAutoConnect cold-start serial + BLE', () => {
     });
   });
 });
+
+describe('useProtocolRfAutoConnect timeout abort', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    const { resetProtocolRfAutoConnectCancel } =
+      await import('@/renderer/lib/protocolRfAutoConnectGate');
+    resetProtocolRfAutoConnectCancel('meshtastic');
+    resetProtocolRfAutoConnectCancel('meshcore');
+    resetProtocolRfAutoConnectCancel('meshcom');
+    mocks.loadLastConnection.mockReturnValue({ type: 'serial', serialPortId: 'port-1' });
+    mocks.loadLastBleDeviceId.mockReturnValue(null);
+    mocks.dualNobleBleBothRadiosConfigured.mockReturnValue(true);
+    mocks.getNobleBleDualRadioPrimaryProtocol.mockReturnValue('meshtastic');
+    mocks.isNobleBleDualRadioSecondary.mockReturnValue(false);
+    mocks.isRendererGattBlePlatform.mockReturnValue(true);
+    mocks.meshcoreTargetsSharedMeshtasticBlePeripheral.mockReturnValue(false);
+    mocks.awaitNobleBleProtocolSettle.mockResolvedValue(undefined);
+    mocks.awaitNobleBlePrimaryAutoConnectSettled.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('cancels and tears down Meshtastic serial auto-connect after 30s', async () => {
+    const { spy: warnSpy, restore: restoreWarn } = mockConsoleWarn();
+    try {
+      const finalizeDriverDisconnect = vi.fn(async () => {});
+      const latchExplicitDisconnect = vi.fn(() => true);
+      mocks.tryGetMeshtasticSession.mockReturnValue({
+        connectAutomatic: vi.fn(),
+        finalizeDriverDisconnect,
+        latchExplicitDisconnect,
+      });
+      // Hang forever until timeout aborts.
+      const connectAutomatic = vi.fn(() => new Promise<void>(() => {}));
+
+      renderHook(() => {
+        useProtocolRfAutoConnect({
+          protocol: 'meshtastic',
+          state: disconnected,
+          connectAutomatic,
+        });
+      });
+
+      // Flush session-ready poll + serial connect start (avoid waitFor under fake timers).
+      await vi.advanceTimersByTimeAsync(0);
+      expect(connectAutomatic).toHaveBeenCalledWith('serial', undefined, 'port-1');
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(finalizeDriverDisconnect).toHaveBeenCalledWith({ disconnectDriver: true });
+      expect(latchExplicitDisconnect).toHaveBeenCalled();
+      expect(mocks.notifyNobleBlePrimaryAutoConnectSettled).toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'mcL0762 [useProtocolRfAutoConnect] meshtastic auto-connect timed out',
+        ),
+      );
+    } finally {
+      restoreWarn();
+    }
+  });
+});
