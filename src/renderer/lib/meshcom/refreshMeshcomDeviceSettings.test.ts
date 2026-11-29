@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MeshComDeviceHandle } from '../protocols/MeshComProtocol';
 import {
+  MESHCOM_SERIAL_INFO_BUDGET_MS,
   MESHCOM_SERIAL_INFO_COLLECT_MS,
   MESHCOM_SERIAL_POST_OPEN_SETTLE_MS,
   MESHCOM_SERIAL_WX_COLLECT_MS,
@@ -47,6 +48,16 @@ function makeSerialHandle(): MeshComDeviceHandle {
   } as unknown as MeshComDeviceHandle;
 }
 
+/** Drain post-open settle + full --info budget + --wx collect. */
+async function advanceSerialRefreshPastBudget(): Promise<void> {
+  await vi.advanceTimersByTimeAsync(
+    MESHCOM_SERIAL_POST_OPEN_SETTLE_MS +
+      MESHCOM_SERIAL_INFO_BUDGET_MS +
+      MESHCOM_SERIAL_INFO_COLLECT_MS +
+      MESHCOM_SERIAL_WX_COLLECT_MS,
+  );
+}
+
 describe('refreshMeshcomDeviceSettings', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -88,7 +99,7 @@ describe('refreshMeshcomDeviceSettings', () => {
     await expect(first).rejects.toThrow(/Serial, BLE, or NET Console/);
   });
 
-  it('settles after serial open, retries empty --info once, then continues to --wx', async () => {
+  it('settles after serial open, polls --info until Call arrives, then continues to --wx', async () => {
     const handle = makeSerialHandle();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
@@ -99,7 +110,15 @@ describe('refreshMeshcomDeviceSettings', () => {
     expect(sendMeshcomDeviceCommand).toHaveBeenCalledTimes(1);
     expect(sendMeshcomDeviceCommand).toHaveBeenLastCalledWith(handle, '--info');
 
-    // First collect window — no console lines → empty callsign → retry warn.
+    // First collect window — WiFi boot noise only → empty callsign → mcL1520.
+    deviceLogHandler?.({
+      source: 'meshcom-console',
+      message: '[WIFI];scan;skipped;first_bringup;ms;2636',
+    });
+    deviceLogHandler?.({
+      source: 'meshcom-console',
+      message: '[GPS ]...Init GPIO RX=47 TX=48',
+    });
     await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_INFO_COLLECT_MS);
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('mcL1520 [refreshMeshcomDeviceSettings] serial --info empty'),
@@ -107,7 +126,11 @@ describe('refreshMeshcomDeviceSettings', () => {
     expect(sendMeshcomDeviceCommand).toHaveBeenCalledTimes(2);
     expect(sendMeshcomDeviceCommand).toHaveBeenLastCalledWith(handle, '--info');
 
-    // Second collect succeeds with Call line.
+    // Second collect: more WiFi, then Call (incremental merge keeps prior lines).
+    deviceLogHandler?.({
+      source: 'meshcom-console',
+      message: '[WIFI];event;disconnected;reason;202;ms;6384',
+    });
     deviceLogHandler?.({
       source: 'meshcom-console',
       message: '...Call: <N0CALL>',
@@ -120,24 +143,25 @@ describe('refreshMeshcomDeviceSettings', () => {
     const snap = await pending;
     expect(snap.callsign).toBe('N0CALL');
     expect(snap.complete).toBe(true);
-    expect(sendMeshcomDeviceCommand).toHaveBeenCalledTimes(3);
+    expect(sendMeshcomDeviceCommand.mock.calls.filter((c) => c[1] === '--info').length).toBe(2);
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('mcL1521'));
     warn.mockRestore();
   });
 
-  it('warns when serial --info stays empty after retry', async () => {
+  it('warns when serial --info stays empty after budget and leaves complete false', async () => {
     const handle = makeSerialHandle();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     const pending = refreshMeshcomDeviceSettings(handle, 'meshcom:test');
-    await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_POST_OPEN_SETTLE_MS);
-    await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_INFO_COLLECT_MS);
-    await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_INFO_COLLECT_MS);
-    await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_WX_COLLECT_MS);
+    await advanceSerialRefreshPastBudget();
 
     const snap = await pending;
     expect(snap.callsign).toBe('');
+    expect(snap.complete).toBe(false);
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('mcL1521 [refreshMeshcomDeviceSettings] serial --info still empty'),
+      expect.stringContaining(
+        'mcL1521 [refreshMeshcomDeviceSettings] serial --info still empty after budget',
+      ),
     );
     warn.mockRestore();
   });
@@ -165,9 +189,11 @@ describe('refreshMeshcomDeviceSettings', () => {
       source: 'meshcom-console',
       message: boot,
     });
+    // First collect empties → mcL1520 with sample; then drain remaining budget.
     await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_INFO_COLLECT_MS);
-    await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_INFO_COLLECT_MS);
-    await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_WX_COLLECT_MS);
+    await vi.advanceTimersByTimeAsync(
+      MESHCOM_SERIAL_INFO_BUDGET_MS + MESHCOM_SERIAL_INFO_COLLECT_MS + MESHCOM_SERIAL_WX_COLLECT_MS,
+    );
     await pending;
 
     const warnings = warn.mock.calls.map((call) => String(call[0]));
@@ -180,8 +206,8 @@ describe('refreshMeshcomDeviceSettings', () => {
     expect(first).not.toContain('super-secret');
     expect(first).not.toContain('hunter2');
     expect(first).not.toContain('tail');
-    expect(second).toBe(
-      'mcL1521 [refreshMeshcomDeviceSettings] serial --info still empty after retry (lines=0)',
+    expect(second).toMatch(
+      /mcL1521 \[refreshMeshcomDeviceSettings\] serial --info still empty after budget \(lines=\d+\)/,
     );
     warn.mockRestore();
   });

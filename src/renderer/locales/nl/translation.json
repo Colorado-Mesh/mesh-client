@@ -1230,6 +1230,7 @@
     "selectBluetoothDevice": "Selecteer Bluetooth-apparaat",
     "devicesFound": "{{count}} gevonden",
     "scanningDevices": "Scannen naar {{protocol}} apparaten...",
+    "blePickerEmpty": "Geen BLE-apparaten gevonden. Probeer opnieuw te verbinden, of controleer of de radio aanstaat en adverteert.",
     "selectSerialPort": "Selecteer Seriële poort",
     "noSerialPorts": "Geen seriële poorten gevonden. Zorg ervoor dat uw apparaat is aangesloten.",
     "enterPin": "Voer de pincode in die op uw apparaat wordt weergegeven:",

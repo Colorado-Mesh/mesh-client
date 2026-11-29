@@ -1254,6 +1254,7 @@
     "selectBluetoothDevice": "Vyberte Zařízení Bluetooth",
     "devicesFound": "{{count}} nalezeno",
     "scanningDevices": "Vyhledávání {{protocol}} zařízení...",
+    "blePickerEmpty": "Nebyla nalezena žádná zařízení BLE. Zkuste znovu Připojit, nebo zkontrolujte, že je rádio zapnuté a vysílá.",
     "selectSerialPort": "Vyberte Sériový port",
     "noSerialPorts": "Nebyly nalezeny žádné sériové porty. Ujistěte se, že je vaše zařízení zapojeno.",
     "enterPin": "Zadejte PIN zobrazený na vašem zařízení:",

@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
@@ -104,6 +105,8 @@ pub struct GattManager {
     by_address: Arc<Mutex<AddressMap>>,
     event_tx: broadcast::Sender<GattSessionEvent>,
     pending_events: std::sync::Mutex<HashMap<String, PendingEvents>>,
+    /// Set by [`Self::cancel_scan`]; cleared at the start of each `scan` so idle cancels are no-ops.
+    scan_cancel: AtomicBool,
 }
 
 impl GattManager {
@@ -116,6 +119,7 @@ impl GattManager {
             by_address: Arc::new(Mutex::new(HashMap::new())),
             event_tx,
             pending_events: std::sync::Mutex::new(HashMap::new()),
+            scan_cancel: AtomicBool::new(false),
         })
     }
 
@@ -307,11 +311,20 @@ impl GattManager {
             let mut reg = self.registry.lock().await;
             reg.acquire_scan(scan_profile)?;
         }
+        // Clear only after the lease is ours — a ScanBusy reject must not drop another scan's Cancel.
+        self.clear_scan_cancel();
         let result = async {
             let mut out = Vec::new();
             for profile in profiles {
+                if self.scan_cancel.load(Ordering::SeqCst) {
+                    break;
+                }
                 let found = self.be_scan(profile, timeout_secs).await?;
                 out.extend(found);
+                // Abort woke this profile — do not start the next one in an "all" scan.
+                if self.scan_cancel.load(Ordering::SeqCst) {
+                    break;
+                }
             }
             // Dedupe by address.
             let mut seen = std::collections::HashSet::new();
@@ -324,6 +337,31 @@ impl GattManager {
             let _ = reg.release_scan(scan_profile);
         }
         result
+    }
+
+    /// Drop retained Cancel state for the scan that just acquired the registry lease.
+    fn clear_scan_cancel(&self) {
+        self.scan_cancel.store(false, Ordering::SeqCst);
+        match &self.backend {
+            GattBackend::Fake(b) => b.clear_scan_abort_pending(),
+            #[cfg(feature = "gatt-ble")]
+            GattBackend::Btleplug(b) => b.clear_scan_abort_pending(),
+            #[cfg(not(feature = "gatt-ble"))]
+            GattBackend::Disabled => {}
+        }
+    }
+
+    /// Abort an in-flight `scan` sleep so Cancel can release the adapter promptly.
+    /// Also stops the manager from starting any remaining profiles in a multi-profile scan.
+    pub fn cancel_scan(&self) {
+        self.scan_cancel.store(true, Ordering::SeqCst);
+        match &self.backend {
+            GattBackend::Fake(b) => b.request_scan_abort(),
+            #[cfg(feature = "gatt-ble")]
+            GattBackend::Btleplug(b) => b.request_scan_abort(),
+            #[cfg(not(feature = "gatt-ble"))]
+            GattBackend::Disabled => {}
+        }
     }
 
     pub async fn connect(
@@ -719,6 +757,65 @@ mod tests {
             rssi: Some(-70),
             service_uuids: vec!["6e400001b5a3f393e0a9e50e24dcca9e".into()],
         }
+    }
+
+    #[tokio::test]
+    async fn cancel_scan_releases_mutex_for_follow_up_scan() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("meshtastic", 1).await });
+        fake.wait_for_scan_hold().await;
+
+        let busy = mgr.scan("meshcore", 1).await.unwrap_err();
+        assert_eq!(busy.code, GattErrorCode::ScanBusy);
+
+        mgr.cancel_scan();
+        first.await.unwrap().unwrap();
+
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn cancel_scan_stops_remaining_profiles_in_all_mode() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("all", 1).await });
+        fake.wait_for_scan_hold().await;
+        mgr.cancel_scan();
+        first.await.unwrap().unwrap();
+
+        // Without the cancel latch, "all" would enter a second blocking profile after abort.
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn scan_busy_reject_does_not_clear_active_cancel_latch() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("all", 1).await });
+        fake.wait_for_scan_hold().await;
+        mgr.cancel_scan();
+        // A concurrent start must fail busy without wiping the in-flight Cancel latch.
+        let busy = mgr.scan("meshcore", 1).await.unwrap_err();
+        assert_eq!(busy.code, GattErrorCode::ScanBusy);
+        let finished = tokio::time::timeout(std::time::Duration::from_secs(2), first)
+            .await
+            .expect("cancelled all-mode scan must not hang on a later profile");
+        finished.unwrap().unwrap();
+
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
     }
 
     #[tokio::test]

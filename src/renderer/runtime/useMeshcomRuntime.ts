@@ -70,6 +70,7 @@ import {
 } from '../lib/sessions/meshcomSession';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';
 import { messageRecordsToChatMessages, nodeRecordsToMeshNodeMap } from '../lib/storeRecordAdapters';
+import { MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS } from '../lib/timeConstants';
 import type {
   ConnectionType,
   DeviceState,
@@ -683,21 +684,40 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       if (type === 'serial' || type === 'ble' || type === 'netconsole') {
         // `--info`/`{HELLO}` + `--wx` land battery/weather into Telemetry via onDeviceSettings.
         // NET Console shares the serial `--info` path in refreshMeshcomDeviceSettings.
-        void refreshSettingsRef
-          .current()
-          .then((snap) => {
-            if (type === 'serial' && snap?.callsign?.trim()) {
+        // Await refresh before `--settime` so WiFi/boot console noise is not racing settime.
+        const attachIdentityId = driverIdentityId;
+        const attachGen = rfOpenGenerationRef.current;
+        void (async () => {
+          try {
+            const snap = await refreshSettingsRef.current();
+            if (
+              rfOpenGenerationRef.current === attachGen &&
+              driverIdentityIdRef.current === attachIdentityId &&
+              type === 'serial' &&
+              snap?.callsign?.trim()
+            ) {
               markMeshcomReconnectSuccess();
             }
-          })
-          .catch((e: unknown) => {
+          } catch (e: unknown) {
             console.warn('mcL1183 [useMeshcomRuntime] settings refresh ' + errLikeToLogString(e));
-          });
+          }
+          // Same-session refresh failure still runs settime; a superseded attach must not.
+          if (
+            rfOpenGenerationRef.current !== attachGen ||
+            driverIdentityIdRef.current !== attachIdentityId
+          ) {
+            return;
+          }
+          await maybeAutoSettime(type);
+        })();
+      } else {
+        void maybeAutoSettime(type);
       }
       if (type === 'serial') {
         startMeshcomSerialWatchdog(driverIdentityId);
         if (isSerialPostWakeUntrusted()) {
           const probeIdentityId = driverIdentityId;
+          // Probe timeout must cover settle + callsign budget + --wx (not the shared 10s default).
           void runSerialDeliveryProbe(
             'meshcom',
             async () => {
@@ -705,6 +725,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
               if (!snap) throw new Error('settings refresh returned no snapshot');
             },
             {
+              timeoutMs: MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS,
               isCurrent: () =>
                 driverIdentityIdRef.current === probeIdentityId &&
                 connectionParamsRef.current?.rfType === 'serial',
@@ -722,7 +743,6 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       } else {
         stopMeshcomSerialWatchdog();
       }
-      void maybeAutoSettime(type);
     },
     [
       attachIngestForIdentity,

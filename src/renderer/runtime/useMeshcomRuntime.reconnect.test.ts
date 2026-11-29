@@ -57,6 +57,20 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     const body = extractUseCallbackBody(RUNTIME_SOURCE, 'attachRfSession');
     expect(body).toMatch(/type === 'serial' \|\| type === 'ble' \|\| type === 'netconsole'/);
     expect(body).toContain('refreshSettingsRef');
+    // `--settime` must wait for settings refresh so boot console noise is not racing it.
+    expect(body).toMatch(
+      /await refreshSettingsRef\.current\(\)[\s\S]*?await maybeAutoSettime\(type\)/,
+    );
+    // Superseded attach (new open gen / identity) must not run settime after a late refresh.
+    expect(body).toContain('attachGen');
+    expect(body).toMatch(
+      /rfOpenGenerationRef\.current !== attachGen[\s\S]*?driverIdentityIdRef\.current !== attachIdentityId[\s\S]*?return;/,
+    );
+    // Post-wake probe must not use the shared 10s default against a 15s+ --info budget.
+    expect(body).toContain('MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS');
+    expect(body).toMatch(
+      /runSerialDeliveryProbe\(\s*'meshcom'[\s\S]*?timeoutMs:\s*MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS/,
+    );
     const requestRefresh = extractUseCallbackBody(RUNTIME_SOURCE, 'requestRefresh');
     expect(requestRefresh).toMatch(/type !== 'serial' && type !== 'ble' && type !== 'netconsole'/);
   });

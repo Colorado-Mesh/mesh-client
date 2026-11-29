@@ -1529,7 +1529,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1518: 'src/main/meshcore-mqtt-adapter.ts:keepaliveOrConnackTimeout',
   mcL1519: 'src/main/meshcore-mqtt-adapter.ts:transientNetworkError',
   mcL1520: 'src/renderer/lib/meshcom/refreshMeshcomDeviceSettings.ts:serialInfoEmptyRetry',
-  mcL1521: 'src/renderer/lib/meshcom/refreshMeshcomDeviceSettings.ts:serialInfoEmptyAfterRetry',
+  mcL1521: 'src/renderer/lib/meshcom/refreshMeshcomDeviceSettings.ts:serialInfoEmptyAfterBudget',
   mcL1522: 'src/renderer/hooks/meshcore/meshcoreConnSideEffects.ts:waitingBatchSave',
 };
 

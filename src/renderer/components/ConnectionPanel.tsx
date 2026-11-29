@@ -75,7 +75,11 @@ import {
   getBleDeviceMac,
   loadBleDeviceMacCache,
 } from '../lib/bleDeviceMacCache';
-import { reconnectBleWithScan, startGattScanningWithRetry } from '../lib/bleReconnectHelper';
+import {
+  isGattScanCancelledError,
+  reconnectBleWithScan,
+  startGattScanningWithRetry,
+} from '../lib/bleReconnectHelper';
 import { deviceHeaderVariant } from '../lib/connectionHeaderStatus';
 import {
   connectionHistoryIdentityKey,
@@ -1181,6 +1185,8 @@ export default function ConnectionPanel({
   // ─── BLE device picker state ──────────────────────────────────
   const [bleDevices, setBleDevices] = useState<GattBleDevice[]>([]);
   const [showBlePicker, setShowBlePicker] = useState(false);
+  /** True after the current manual GATT scan HTTP round-trip finished (empty or not). */
+  const [bleScanFinished, setBleScanFinished] = useState(false);
   const [blePickerSort, setBlePickerSort] = useState(() => defaultPickerSort('ble'));
   const bleDeviceNamesCache = useMemo(() => {
     const parsed =
@@ -1334,7 +1340,10 @@ export default function ConnectionPanel({
   const clearPendingHistoryReplace = useCallback(() => {
     pendingHistoryRowIdRef.current = null;
   }, []);
-  const manualBleScanActiveRef = useRef(false);
+  /** Monotonic source of BLE Connect attempt IDs (never reset on Cancel). */
+  const manualBleScanAttemptSeqRef = useRef(0);
+  /** Active manual BLE Connect attempt id; `0` when idle. Cancel / reset clears only this. */
+  const manualBleScanAttemptRef = useRef(0);
   const lastConnectionBleDeviceNameFallbackRef = useRef(lastConnection?.bleDeviceName);
   lastConnectionBleDeviceNameFallbackRef.current = lastConnection?.bleDeviceName;
   const lastConnectionBleMacFallbackRef = useRef(lastConnection?.bleMac);
@@ -1509,14 +1518,17 @@ export default function ConnectionPanel({
     // ConnectionPanel is one instance for every protocol. A Windows Reconnect that is
     // still awaiting pair-state must not leave this panel stuck on Connecting.
     pendingPairBleDeviceRef.current = null;
-    manualBleScanActiveRef.current = false;
+    manualBleScanAttemptRef.current = 0;
     isAutoConnectingRef.current = false;
     setIsAutoConnecting(false);
     setConnecting(false);
     setConnectionStage('');
+    setBleScanFinished(false);
+    setShowBlePicker(false);
+    setBleDevices([]);
     return () => {
       pendingPairBleDeviceRef.current = null;
-      manualBleScanActiveRef.current = false;
+      manualBleScanAttemptRef.current = 0;
       windowsReconnectAttemptRef.current = null;
       isAutoConnectingRef.current = false;
     };
@@ -1812,7 +1824,7 @@ export default function ConnectionPanel({
           return;
         }
       }
-      if (manualBleScanActiveRef.current && connectionTypeRef.current === 'ble') {
+      if (manualBleScanAttemptRef.current !== 0 && connectionTypeRef.current === 'ble') {
         setShowBlePicker(true);
         setConnectionStage('connectionPanel.stageScanning');
       }
@@ -2163,20 +2175,34 @@ export default function ConnectionPanel({
     setBleDevices([]);
     setSerialPorts([]);
     setShowBlePicker(false);
+    setBleScanFinished(false);
     setShowSerialPicker(false);
     setShowPinPrompt(false);
     pendingPairBleDeviceRef.current = null;
-    manualBleScanActiveRef.current = false;
+    manualBleScanAttemptRef.current = 0;
     setConnectionStage('connectionPanel.stagePleaseWait');
 
     if (connectionType === 'ble') {
       // Manual Connect always scans so users can choose another radio.
-      manualBleScanActiveRef.current = true;
+      const bleScanAttempt = ++manualBleScanAttemptSeqRef.current;
+      manualBleScanAttemptRef.current = bleScanAttempt;
       setConnectionStage('connectionPanel.stageScanning');
       try {
-        await startGattScanningWithRetry(protocol);
+        await startGattScanningWithRetry(protocol, {
+          shouldAbort: () => manualBleScanAttemptRef.current !== bleScanAttempt,
+        });
+        // Scan HTTP finished (0+ devices already emitted). Always open the picker so an empty
+        // result is not an indefinite "Scanning" lockup with no list UI.
+        if (manualBleScanAttemptRef.current !== bleScanAttempt) return;
+        setBleScanFinished(true);
+        setShowBlePicker(true);
+        setConnectionStage('connectionPanel.stageSelectDevice');
       } catch (err) {
-        manualBleScanActiveRef.current = false;
+        if (isGattScanCancelledError(err) || manualBleScanAttemptRef.current !== bleScanAttempt) {
+          return;
+        }
+        manualBleScanAttemptRef.current = 0;
+        setBleScanFinished(false);
         clearPendingHistoryReplace();
         console.warn(
           'mcL0407 [ConnectionPanel] startGattScanning failed: ' + errLikeToLogString(err),
@@ -2185,6 +2211,7 @@ export default function ConnectionPanel({
         if (bleErrMsg) setError(bleErrMsg);
         setConnecting(false);
         setConnectionStage('');
+        setShowBlePicker(false);
       }
       return;
     }
@@ -2262,7 +2289,7 @@ export default function ConnectionPanel({
       autoConnectTimeoutRef.current = null;
     }
     if (showBlePicker || connectionType === 'ble') {
-      manualBleScanActiveRef.current = false;
+      manualBleScanAttemptRef.current = 0;
       pendingPairBleDeviceRef.current = null;
       setShowPinPrompt(false);
       setManualPairingFallback(false);
@@ -2276,8 +2303,9 @@ export default function ConnectionPanel({
       window.electronAPI.cancelSerialSelection();
     }
     setShowBlePicker(false);
+    setBleScanFinished(false);
     setShowSerialPicker(false);
-    manualBleScanActiveRef.current = false;
+    manualBleScanAttemptRef.current = 0;
     setConnecting(false);
     setConnectionStage('');
     // Tear down connection without blocking Cancel UI on sidecar cargo/BLE start.
@@ -2330,7 +2358,7 @@ export default function ConnectionPanel({
       // Store MAC address for potential re-pairing on Linux
       lastSelectedBleMacRef.current = deviceId;
       setShowBlePicker(false);
-      manualBleScanActiveRef.current = false;
+      manualBleScanAttemptRef.current = 0;
       setShowRePairButton(false);
       if (capabilities.hasGattBleScanning) {
         void window.electronAPI.stopGattScanning(protocol).catch((e: unknown) => {
@@ -2474,7 +2502,7 @@ export default function ConnectionPanel({
           setConnectionType('ble');
           setBleDevices([]);
           setShowBlePicker(false);
-          manualBleScanActiveRef.current = false;
+          manualBleScanAttemptRef.current = 0;
           isAutoConnectingRef.current = true;
           setIsAutoConnecting(true);
           setConnecting(true);
@@ -2504,7 +2532,7 @@ export default function ConnectionPanel({
                 isAutoConnectingRef.current &&
                 windowsReconnectAttemptRef.current !== null &&
                 windowsReconnectAttemptRef.current !== attempt;
-              if (!supersededByNewerReconnect && !manualBleScanActiveRef.current) {
+              if (!supersededByNewerReconnect && manualBleScanAttemptRef.current === 0) {
                 isAutoConnectingRef.current = false;
                 setIsAutoConnecting(false);
                 setConnecting(false);
@@ -2556,7 +2584,10 @@ export default function ConnectionPanel({
               },
               { matchIds },
             );
-            if (windowsReconnectAttemptRef.current === attempt && !manualBleScanActiveRef.current) {
+            if (
+              windowsReconnectAttemptRef.current === attempt &&
+              manualBleScanAttemptRef.current === 0
+            ) {
               windowsReconnectAttemptRef.current = null;
               isAutoConnectingRef.current = false;
               setIsAutoConnecting(false);
@@ -2750,7 +2781,7 @@ export default function ConnectionPanel({
     setConnectionStage('');
     setShowBlePicker(false);
     setShowSerialPicker(false);
-    manualBleScanActiveRef.current = false;
+    manualBleScanAttemptRef.current = 0;
     onDisconnect().catch((err: unknown) => {
       console.warn('mcL0415 [ConnectionPanel] radio disconnect failed: ' + errLikeToLogString(err));
     });
@@ -2937,15 +2968,21 @@ export default function ConnectionPanel({
             <div className="max-h-60 overflow-y-auto">
               {visibleBleDevices.length === 0 ? (
                 <div className="text-muted px-4 py-6 text-center text-sm">
-                  <SpinnerIcon className="text-muted mx-auto mb-2 h-5 w-5" />
-                  {t('connectionPanel.scanningDevices', {
-                    protocol:
-                      protocol === 'meshcore'
-                        ? 'MeshCore'
-                        : protocol === 'meshcom'
-                          ? 'MeshCom'
-                          : 'Meshtastic',
-                  })}
+                  {bleScanFinished ? (
+                    t('connectionPanel.blePickerEmpty')
+                  ) : (
+                    <>
+                      <SpinnerIcon className="text-muted mx-auto mb-2 h-5 w-5" />
+                      {t('connectionPanel.scanningDevices', {
+                        protocol:
+                          protocol === 'meshcore'
+                            ? 'MeshCore'
+                            : protocol === 'meshcom'
+                              ? 'MeshCom'
+                              : 'Meshtastic',
+                      })}
+                    </>
+                  )}
                 </div>
               ) : (
                 visibleBleDevices.map((device) => {

@@ -1230,6 +1230,7 @@
     "selectBluetoothDevice": "블루투스 장치 선택",
     "devicesFound": "{{count}}을(를) 찾았습니다.",
     "scanningDevices": "{{protocol}} 기기 검색 중...",
+    "blePickerEmpty": "BLE 장치를 찾을 수 없습니다. 다시 연결해 보거나, 라디오가 켜져 있고 광고 중인지 확인하세요.",
     "selectSerialPort": "직렬 포트 선택",
     "noSerialPorts": "직렬 포트를 찾을 수 없습니다. 장치가 연결되어 있는지 확인하세요.",
     "enterPin": "기기에 표시된 PIN을 입력하세요.",

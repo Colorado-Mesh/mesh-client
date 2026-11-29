@@ -1230,6 +1230,7 @@
     "selectBluetoothDevice": "Bluetooth Cihazını Seçin",
     "devicesFound": "{{count}} bulundu",
     "scanningDevices": "{{protocol}} cihazları taranıyor...",
+    "blePickerEmpty": "BLE cihazı bulunamadı. Yeniden Bağlanmayı deneyin veya radyonun açık ve reklam verdiğinden emin olun.",
     "selectSerialPort": "Seri Bağlantı Noktasını Seçin",
     "noSerialPorts": "Seri bağlantı noktası bulunamadı. Cihazınızın fişe takılı olduğundan emin olun.",
     "enterPin": "Cihazınızda gösterilen PIN'i girin:",

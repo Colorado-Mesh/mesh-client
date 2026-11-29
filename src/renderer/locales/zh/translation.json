@@ -1230,6 +1230,7 @@
     "selectBluetoothDevice": "选择蓝牙设备",
     "devicesFound": "找到{{count}}",
     "scanningDevices": "正在扫描 {{protocol}} 设备...",
+    "blePickerEmpty": "未找到 BLE 设备。请再试一次连接，或确认电台已开机并正在广播。",
     "selectSerialPort": "选择串口",
     "noSerialPorts": "未找到串行端口。确保您的设备已插入。",
     "enterPin": "输入您设备上显示的 PIN：",
