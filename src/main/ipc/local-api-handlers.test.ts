@@ -119,9 +119,18 @@ describe('localApi IPC handlers', () => {
     expect(secrets.get(LOCAL_API_SECRET_KEY)).toContain('hunter2');
   });
 
-  it('persists enabled flag to app_settings', async () => {
+  it('refuses to enable without credentials', async () => {
+    const setEnabled = harness.invoke.get('localApi:setEnabled');
+    await expect(setEnabled!({}, true)).rejects.toThrow(/credentials required/);
+    expect(settings.get(HOBBYIST_SETTING_KEYS.localApiEnabled)).toBeUndefined();
+  });
+
+  it('persists enabled flag after credentials are saved', async () => {
+    const setCreds = harness.invoke.get('localApi:setCredentials');
+    await setCreds!({}, { userId: 'bot', password: 'hunter2' });
     const setEnabled = harness.invoke.get('localApi:setEnabled');
     await setEnabled!({}, true);
     expect(settings.get(HOBBYIST_SETTING_KEYS.localApiEnabled)).toBe('true');
+    expect(settings.get(HOBBYIST_SETTING_KEYS.localApiAuthEnabled)).toBe('true');
   });
 });

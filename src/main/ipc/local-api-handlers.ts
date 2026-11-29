@@ -144,10 +144,16 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
   };
 
   const startServer = async (): Promise<void> => {
+    if (!credentialsConfigured || !credentials) {
+      throw new Error('localApi: credentials required before listen');
+    }
     await stopServer();
+    // Listening always requires HTTP Basic (loopback is not an OS-user boundary).
+    authEnabled = true;
+    writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiAuthEnabled, true);
     const factory = createLocalApiServer({
       port: listenPort,
-      authEnabled,
+      authEnabled: true,
       credentials,
       appVersion: deps.getAppVersion(),
       isRadioConnected: deps.isRadioConnected,
@@ -234,8 +240,8 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       throw new Error('localApi:setEnabled: expected boolean');
     }
     await loadSettings();
-    if (authEnabled && !credentialsConfigured && nextEnabled) {
-      // Server may start; HTTP auth returns 401 until credentials exist.
+    if (nextEnabled && !credentialsConfigured) {
+      throw new Error('localApi:setEnabled: credentials required');
     }
     enabled = nextEnabled;
     listenPort = readPortSetting(deps.getDatabase());
@@ -249,6 +255,9 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       throw new Error('localApi:setAuthEnabled: expected boolean');
     }
     await loadSettings();
+    if (!nextAuth && enabled) {
+      throw new Error('localApi:setAuthEnabled: auth required while listening');
+    }
     authEnabled = nextAuth;
     writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiAuthEnabled, authEnabled);
     if (enabled) await startServer();
@@ -272,18 +281,25 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
     deps.assertIpcSender(event, LOCAL_API_IPC.forgetCredentials);
     deps.secureSecrets.remove(LOCAL_API_SECRET_KEY);
     await loadSettings();
-    if (enabled) await startServer();
+    if (enabled) {
+      enabled = false;
+      await applyEnabledState();
+    }
     return statusSnapshot();
   });
 
   void loadSettings().then(() => {
-    if (enabled) {
+    if (enabled && credentialsConfigured) {
       void startServer().catch((e: unknown) => {
         console.error(
           'mcL1521 [localApi] autostart failed ' +
             sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
         );
       });
+    } else if (enabled && !credentialsConfigured) {
+      // Prior builds could enable without auth; do not listen until credentials exist.
+      enabled = false;
+      writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiEnabled, false);
     }
   });
 

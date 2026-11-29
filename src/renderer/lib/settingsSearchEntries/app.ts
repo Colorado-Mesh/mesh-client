@@ -1131,6 +1131,7 @@ export const appSurface: SettingsSearchSurface = {
     'localApi.description': 'section prose for the indexed Local API card',
     'localApi.listening': 'status line when the server is up; enable is indexed',
     'localApi.saveFailed': 'error toast, not a control',
+    'localApi.enableNeedsCredentials': 'inline validation before enable',
     'localApi.credentialsRequired': 'inline validation for indexed credential save',
     'localApi.forgetCredentials': 'paired action for indexed credential save',
     'localApi.applyPort': 'button on the indexed port row',

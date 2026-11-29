@@ -6,13 +6,15 @@ Constants and route paths live in [`src/shared/hobbyistGapsContracts.ts`](../../
 
 ## Security defaults
 
-| Setting                | Default                               |
-| ---------------------- | ------------------------------------- |
-| Server enabled         | **Off**                               |
-| Require authentication | **Off**                               |
-| Bind address           | **127.0.0.1** only (not configurable) |
+| Setting        | Default                                 |
+| -------------- | --------------------------------------- |
+| Server enabled | **Off**                                 |
+| Authentication | **Required** before the listener starts |
+| Bind address   | **127.0.0.1** only (not configurable)   |
 
-When authentication is on, use **HTTP Basic** (`Authorization: Basic base64(userid:password)`). User ID and password are stored in `secure_secrets` (`localApi:basicAuth`), not in plaintext `app_settings`. IPC status never returns the password.
+Loopback TCP does not identify the desktop OS user. The listener will not start until a **User ID** and **Password** are saved. All routes (including health and WebSocket upgrades) require **HTTP Basic** (`Authorization: Basic base64(userid:password)`).
+
+Credentials are stored in `secure_secrets` (`localApi:basicAuth`), not in plaintext `app_settings`. IPC status never returns the password. Forgetting credentials while the server is enabled stops the listener.
 
 ## Routes
 
@@ -41,24 +43,13 @@ When authentication is on, use **HTTP Basic** (`Authorization: Basic base64(user
 
 Replace `PORT` with your App → Local API port (default **18765**).
 
-### Auth off (default)
-
-```bash
-curl -s "http://127.0.0.1:PORT/api/v1/health"
-curl -s "http://127.0.0.1:PORT/api/v1/nodes"
-curl -s "http://127.0.0.1:PORT/api/v1/messages?limit=50"
-curl -s -X POST "http://127.0.0.1:PORT/api/v1/messages/send" \
-  -H 'Content-Type: application/json' \
-  -d '{"text":"Hello from curl","channel":0}'
-```
-
-### Auth on (HTTP Basic)
-
 ```bash
 curl -s -u 'myuser:mypass' "http://127.0.0.1:PORT/api/v1/health"
+curl -s -u 'myuser:mypass' "http://127.0.0.1:PORT/api/v1/nodes"
+curl -s -u 'myuser:mypass' "http://127.0.0.1:PORT/api/v1/messages?limit=50"
 curl -s -u 'myuser:mypass' -X POST "http://127.0.0.1:PORT/api/v1/messages/send" \
   -H 'Content-Type: application/json' \
-  -d '{"text":"Authenticated send","channel":0}'
+  -d '{"text":"Hello from curl","channel":0}'
 ```
 
 Wrong or missing credentials receive **401** with `WWW-Authenticate: Basic`.
@@ -66,7 +57,6 @@ Wrong or missing credentials receive **401** with `WWW-Authenticate: Basic`.
 ### WebSocket events (optional)
 
 ```bash
-# websocat or similar; include -u when auth is enabled
 websocat -u 'myuser:mypass' "ws://127.0.0.1:PORT/api/v1/events"
 ```
 

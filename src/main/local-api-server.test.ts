@@ -26,8 +26,8 @@ describe('local-api-server', () => {
     const port = LOCAL_API_DEFAULT_PORT + Math.floor(Math.random() * 1000);
     const factory = createLocalApiServer({
       port,
-      authEnabled: false,
-      credentials: null,
+      authEnabled: true,
+      credentials: { userId: 'alice', password: 'secret' },
       appVersion: 'test',
       isRadioConnected: () => true,
       getNodes: () => [{ node_id: 1 }],
@@ -70,39 +70,48 @@ describe('local-api-server', () => {
     });
   }
 
-  it('binds to localhost and serves health without auth when auth is off', async () => {
+  it('refuses to listen without credentials', async () => {
+    const port = LOCAL_API_DEFAULT_PORT + Math.floor(Math.random() * 1000);
+    const factory = createLocalApiServer({
+      port,
+      authEnabled: false,
+      credentials: null,
+      appVersion: 'test',
+      isRadioConnected: () => true,
+      getNodes: () => [],
+      getMessages: () => [],
+      requestSend: vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' }),
+    });
+    await expect(factory.start()).rejects.toThrow(/credentials required/);
+  });
+
+  it('binds to localhost and requires Basic auth for health', async () => {
     const port = await startServer();
-    const res = await httpGet(port, LOCAL_API_ROUTES.health);
+    const denied = await httpGet(port, LOCAL_API_ROUTES.health);
+    expect(denied.status).toBe(401);
+    const auth = `Basic ${Buffer.from('alice:secret').toString('base64')}`;
+    const res = await httpGet(port, LOCAL_API_ROUTES.health, auth);
     expect(res.status).toBe(200);
     const json = JSON.parse(res.body) as { ok: boolean; authEnabled: boolean };
     expect(json.ok).toBe(true);
-    expect(json.authEnabled).toBe(false);
+    expect(json.authEnabled).toBe(true);
   });
 
-  it('returns 401 when auth is on and Authorization is missing', async () => {
-    const port = await startServer({
-      authEnabled: true,
-      credentials: { userId: 'alice', password: 'secret' },
-    });
+  it('returns 401 when Authorization is missing', async () => {
+    const port = await startServer();
     const res = await httpGet(port, LOCAL_API_ROUTES.health);
     expect(res.status).toBe(401);
   });
 
-  it('accepts HTTP Basic when auth is on', async () => {
-    const port = await startServer({
-      authEnabled: true,
-      credentials: { userId: 'alice', password: 'secret' },
-    });
+  it('accepts HTTP Basic with configured credentials', async () => {
+    const port = await startServer();
     const auth = `Basic ${Buffer.from('alice:secret').toString('base64')}`;
     const res = await httpGet(port, LOCAL_API_ROUTES.health, auth);
     expect(res.status).toBe(200);
   });
 
   it('rejects wrong password with 401', async () => {
-    const port = await startServer({
-      authEnabled: true,
-      credentials: { userId: 'alice', password: 'secret' },
-    });
+    const port = await startServer();
     const auth = `Basic ${Buffer.from('alice:wrong').toString('base64')}`;
     const res = await httpGet(port, LOCAL_API_ROUTES.health, auth);
     expect(res.status).toBe(401);

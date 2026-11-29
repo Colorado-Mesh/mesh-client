@@ -142,7 +142,7 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
   };
 
   const authorize = (req: IncomingMessage, res: ServerResponse): boolean => {
-    if (!config.authEnabled) return true;
+    // Auth is mandatory whenever the listener is up (loopback is not an OS-user boundary).
     if (!config.credentials) {
       res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Mesh Client Local API"' });
       res.end();
@@ -171,7 +171,7 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
         ok: true,
         version: config.appVersion,
         connected: config.isRadioConnected(),
-        authEnabled: config.authEnabled,
+        authEnabled: true,
       });
       return;
     }
@@ -231,6 +231,9 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
   };
 
   const start = async (): Promise<LocalApiServerHandle> => {
+    if (!config.credentials?.userId || !config.credentials.password) {
+      throw new Error('localApi: credentials required before listen');
+    }
     if (httpServer) {
       throw new Error('localApi: server already started');
     }
@@ -250,18 +253,16 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
         socket.destroy();
         return;
       }
-      if (config.authEnabled) {
-        if (!config.credentials) {
-          socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
-          socket.destroy();
-          return;
-        }
-        const creds = parseBasicAuth(req.headers.authorization);
-        if (!creds || !credentialsMatch(creds, config.credentials)) {
-          socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
-          socket.destroy();
-          return;
-        }
+      if (!config.credentials) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+      const creds = parseBasicAuth(req.headers.authorization);
+      if (!creds || !credentialsMatch(creds, config.credentials)) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+        socket.destroy();
+        return;
       }
       wss?.handleUpgrade(req, socket, head, (ws) => {
         wsClients.add(ws);

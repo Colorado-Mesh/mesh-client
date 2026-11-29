@@ -85,6 +85,10 @@ export default function LocalApiSettingsSection() {
   };
 
   const toggleEnabled = async (enabled: boolean) => {
+    if (enabled && !status?.credentialsConfigured) {
+      setError(t('localApi.enableNeedsCredentials'));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -100,33 +104,12 @@ export default function LocalApiSettingsSection() {
       const next = await window.electronAPI.localApi.setEnabled(enabled);
       setStatus(next);
     } catch (e: unknown) {
-      setError(t('localApi.saveFailed'));
+      setError(
+        e instanceof Error && e.message.includes('credentials required')
+          ? t('localApi.enableNeedsCredentials')
+          : t('localApi.saveFailed'),
+      );
       console.warn('mcL1537 [LocalApiSettingsSection] setEnabled failed ' + errLikeToLogString(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const toggleAuth = async (authEnabled: boolean) => {
-    setBusy(true);
-    setError(null);
-    try {
-      mergeAppSetting(
-        HOBBYIST_SETTING_KEYS.localApiAuthEnabled,
-        authEnabled ? 'true' : 'false',
-        'LocalApiSettingsSection',
-      );
-      await window.electronAPI.appSettings.set(
-        HOBBYIST_SETTING_KEYS.localApiAuthEnabled,
-        authEnabled ? 'true' : 'false',
-      );
-      const next = await window.electronAPI.localApi.setAuthEnabled(authEnabled);
-      setStatus(next);
-    } catch (e: unknown) {
-      setError(t('localApi.saveFailed'));
-      console.warn(
-        'mcL1538 [LocalApiSettingsSection] setAuthEnabled failed ' + errLikeToLogString(e),
-      );
     } finally {
       setBusy(false);
     }
@@ -186,12 +169,96 @@ export default function LocalApiSettingsSection() {
           {error}
         </p>
       ) : null}
+      <div className="border-ink-700 space-y-2 border-t pt-3">
+        <div data-setting-anchor="app.localApi.requireAuth" className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            id={`${id}-auth`}
+            checked
+            disabled
+            readOnly
+            aria-label={t('localApi.requireAuth')}
+            className="accent-brand-green"
+          />
+          <label htmlFor={`${id}-auth`} className="text-ink-300 text-sm">
+            {t('localApi.requireAuth')}
+          </label>
+          <HelpTooltip text={t('localApi.requireAuthHint')} />
+        </div>
+        <div data-setting-anchor="app.localApi.userId">
+          <label htmlFor={`${id}-user`} className="text-ink-400 mb-1 block text-xs">
+            {t('localApi.userIdLabel')}
+          </label>
+          <input
+            id={`${id}-user`}
+            type="text"
+            autoComplete="username"
+            value={userId}
+            disabled={busy}
+            onChange={(e) => {
+              setUserId(e.target.value);
+            }}
+            aria-label={t('localApi.userIdLabel')}
+            className={`${INPUT_BOX_CLASS} max-w-md`}
+          />
+        </div>
+        <div data-setting-anchor="app.localApi.password">
+          <label htmlFor={`${id}-password`} className="text-ink-400 mb-1 block text-xs">
+            {t('localApi.passwordLabel')}
+          </label>
+          <input
+            id={`${id}-password`}
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            disabled={busy}
+            onChange={(e) => {
+              setPassword(e.target.value);
+            }}
+            aria-label={t('localApi.passwordLabel')}
+            className={`${INPUT_BOX_CLASS} max-w-md`}
+          />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              void saveCredentials();
+            }}
+            className={buttonClassName('primary', 'sm')}
+            aria-label={t('localApi.saveCredentials')}
+          >
+            {t('localApi.saveCredentials')}
+          </button>
+          {status?.credentialsConfigured ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                void forgetCredentials();
+              }}
+              className={buttonClassName('secondary', 'sm')}
+              aria-label={t('localApi.forgetCredentials')}
+            >
+              {t('localApi.forgetCredentials')}
+            </button>
+          ) : null}
+        </div>
+        {status?.credentialsConfigured ? (
+          <p className="text-muted text-xs">{t('localApi.credentialsConfiguredHint')}</p>
+        ) : (
+          <p className="text-muted text-xs">{t('localApi.credentialsMissingHint')}</p>
+        )}
+      </div>
       <div data-setting-anchor="app.localApi.enabled" className="flex items-center gap-2">
         <input
           type="checkbox"
           id={`${id}-enabled`}
           checked={status?.enabled ?? false}
-          disabled={busy}
+          disabled={
+            busy || (!(status?.credentialsConfigured ?? false) && !(status?.enabled ?? false))
+          }
           onChange={(e) => {
             void toggleEnabled(e.target.checked);
           }}
@@ -240,92 +307,6 @@ export default function LocalApiSettingsSection() {
           {t('localApi.applyPort')}
         </button>
       </div>
-      <div data-setting-anchor="app.localApi.requireAuth" className="flex items-center gap-2 pl-6">
-        <input
-          type="checkbox"
-          id={`${id}-auth`}
-          checked={status?.authEnabled ?? false}
-          disabled={busy}
-          onChange={(e) => {
-            void toggleAuth(e.target.checked);
-          }}
-          aria-label={t('localApi.requireAuth')}
-          className="accent-brand-green"
-        />
-        <label htmlFor={`${id}-auth`} className="text-ink-300 cursor-pointer text-sm">
-          {t('localApi.requireAuth')}
-        </label>
-        <HelpTooltip text={t('localApi.requireAuthHint')} />
-      </div>
-      {status?.authEnabled ? (
-        <div className="border-ink-700 space-y-2 border-t pt-3 pl-6">
-          <div data-setting-anchor="app.localApi.userId">
-            <label htmlFor={`${id}-user`} className="text-ink-400 mb-1 block text-xs">
-              {t('localApi.userIdLabel')}
-            </label>
-            <input
-              id={`${id}-user`}
-              type="text"
-              autoComplete="username"
-              value={userId}
-              disabled={busy}
-              onChange={(e) => {
-                setUserId(e.target.value);
-              }}
-              aria-label={t('localApi.userIdLabel')}
-              className={`${INPUT_BOX_CLASS} max-w-md`}
-            />
-          </div>
-          <div data-setting-anchor="app.localApi.password">
-            <label htmlFor={`${id}-password`} className="text-ink-400 mb-1 block text-xs">
-              {t('localApi.passwordLabel')}
-            </label>
-            <input
-              id={`${id}-password`}
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              disabled={busy}
-              onChange={(e) => {
-                setPassword(e.target.value);
-              }}
-              aria-label={t('localApi.passwordLabel')}
-              className={`${INPUT_BOX_CLASS} max-w-md`}
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                void saveCredentials();
-              }}
-              className={buttonClassName('primary', 'sm')}
-              aria-label={t('localApi.saveCredentials')}
-            >
-              {t('localApi.saveCredentials')}
-            </button>
-            {status.credentialsConfigured ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  void forgetCredentials();
-                }}
-                className={buttonClassName('secondary', 'sm')}
-                aria-label={t('localApi.forgetCredentials')}
-              >
-                {t('localApi.forgetCredentials')}
-              </button>
-            ) : null}
-          </div>
-          {status.credentialsConfigured ? (
-            <p className="text-muted text-xs">{t('localApi.credentialsConfiguredHint')}</p>
-          ) : (
-            <p className="text-muted text-xs">{t('localApi.credentialsMissingHint')}</p>
-          )}
-        </div>
-      ) : null}
       <DocsSiteLink href={LOCAL_API_DOCS_URL} labelKey="localApi.docsLink" />
     </div>
   );
