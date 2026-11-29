@@ -788,6 +788,82 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
   });
 });
 
+describe('MeshcoreMqttAdapter connectAck timeout keeps the close-handler retry', () => {
+  let adapter: MeshcoreMqttAdapter;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    adapter = new MeshcoreMqttAdapter();
+    adapter.on('error', () => {});
+  });
+
+  afterEach(() => {
+    adapter.disconnect();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('updateToken on a connected JWT session retries one blackholed connect and then stops', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const mqttMod = await import('mqtt');
+    vi.mocked(mqttMod.connect).mockImplementation(() => {
+      const handlers = new Map<string, (() => void)[]>();
+      const client = {
+        on: vi.fn((event: string, fn: () => void) => {
+          const list = handlers.get(event) ?? [];
+          list.push(fn);
+          handlers.set(event, list);
+          return client;
+        }),
+        end: vi.fn(() => {
+          queueMicrotask(() => {
+            for (const fn of handlers.get('close') ?? []) fn();
+          });
+        }),
+        removeAllListeners: vi.fn(),
+        connected: false,
+        publish: vi.fn(),
+        subscribe: vi.fn(),
+        reschedulePing: vi.fn(),
+        options: { clientId: 'jwt-test' },
+      };
+      return client as never;
+    });
+
+    const expiresAt = Date.now() + 60 * 60 * 1000;
+    const session = adapter as unknown as AdapterPrivate;
+    session.status = 'connected';
+    session.lastSettings = {
+      ...BASE_SETTINGS,
+      username: `v1_${'a'.repeat(64)}`,
+      tokenExpiresAt: expiresAt,
+      maxRetries: 1,
+    };
+    adapter.on(MeshcoreMqttAdapter.EVENT_TOKEN_REFRESH_NEEDED, () => {
+      adapter.updateToken('fresh-token', expiresAt);
+    });
+
+    vi.mocked(mqttMod.connect).mockClear();
+    adapter.updateToken('rotated-token', expiresAt);
+    expect(vi.mocked(mqttMod.connect)).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await Promise.resolve();
+    expect(vi.mocked(mqttMod.connect)).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(120_000);
+    await Promise.resolve();
+    expect(vi.mocked(mqttMod.connect)).toHaveBeenCalledTimes(2);
+    expect(adapter.getStatus()).toBe('error');
+  });
+});
+
 describe('MeshcoreMqttAdapter power resume after a hidden-protocol disconnect', () => {
   let adapter: MeshcoreMqttAdapter;
 

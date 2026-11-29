@@ -290,7 +290,7 @@ index d6082a6401e15eeb3e8873820b64341c961ac35f..fd7dab275df294e39717d6a8bf1e120b
      this.queue = this.queue.filter((item)=>item.id !== id);
    }
    processAck(id) {
-@@ -88,10 +86,18 @@ export class Queue {
+@@ -88,10 +86,25 @@ export class Queue {
            await new Promise((resolve)=>setTimeout(resolve, 200));
            try {
              await writer.write(item.data);
@@ -300,6 +300,13 @@ index d6082a6401e15eeb3e8873820b64341c961ac35f..fd7dab275df294e39717d6a8bf1e120b
 +            // mesh-client: see queue.ts — clear on CLOSED writable / lost transport.
 +            const msg = error instanceof Error ? error.message : String(error);
 +            if (/closed writable stream|invalid state|networkerror|device has been lost/i.test(msg)) {
++              const pending = this.queue.slice();
++              for (const queued of pending) {
++                this.errorNotifier.dispatch({
++                  id: queued.id,
++                  error: Protobuf.Mesh.Routing_Error.TIMEOUT,
++                });
++              }
 +              this.clear();
 +              break;
 +            }
@@ -330,7 +337,7 @@ index 9c0d192d0a22c1a158e70f4dc3b74460ea7bd22b..2413f8441c111f1aefb01062cb185058
      this.queue = this.queue.filter((item) => item.id !== id);
    }
  
-@@ -115,10 +116,25 @@ export class Queue {
+@@ -115,10 +116,34 @@ export class Queue {
            await new Promise((resolve) => setTimeout(resolve, 200));
            try {
              await writer.write(item.data);
@@ -341,6 +348,15 @@ index 9c0d192d0a22c1a158e70f4dc3b74460ea7bd22b..2413f8441c111f1aefb01062cb185058
 +            // heartbeats cannot spam Error sending packet every ack-timeout forever.
 +            const msg = error instanceof Error ? error.message : String(error);
 +            if (/closed writable stream|invalid state|networkerror|device has been lost/i.test(msg)) {
++              // Reject before clear(): push() only settles when its 60s timer still
++              // finds the item, and clear() removes it so sendText stays "sending".
++              const pending = this.queue.slice();
++              for (const queued of pending) {
++                this.errorNotifier.dispatch({
++                  id: queued.id,
++                  error: Protobuf.Mesh.Routing_Error.TIMEOUT,
++                });
++              }
 +              this.clear();
 +              break;
 +            }
