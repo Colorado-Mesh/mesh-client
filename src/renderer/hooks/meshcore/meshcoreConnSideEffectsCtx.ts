@@ -31,6 +31,9 @@ export interface ProcessWaitingMessagesOptions {
   incrementalOnly?: boolean;
 }
 
+/** Outcome of one `processWaitingMessages` call (including coalesced in-flight). */
+export type ProcessWaitingMessagesResult = 'ok' | 'transport-dead' | 'skipped';
+
 /**
  * Runtime state needed by the MeshCore `DomainEvent` side-effect listener
  * ({@link attachMeshcoreConnSideEffects}). Everything here is owned by
@@ -55,7 +58,7 @@ export interface MeshcoreConnSideEffectsCtx {
   readNodes: () => Map<number, MeshNode>;
   pendingAcksRef: RefObject<Map<number, PendingDmAckEntry>>;
   processWaitingMessagesRef: RefObject<
-    ((options?: ProcessWaitingMessagesOptions) => Promise<void>) | null
+    ((options?: ProcessWaitingMessagesOptions) => Promise<ProcessWaitingMessagesResult>) | null
   >;
   pubKeyMapRef: RefObject<Map<number, Uint8Array>>;
   pubKeyPrefixMapRef: RefObject<Map<string, number>>;

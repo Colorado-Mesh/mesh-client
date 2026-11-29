@@ -197,7 +197,7 @@ export function attachMeshtasticTransportLossWatch(
         (err ? `: ${errLikeToLogString(err)}` : ''),
     );
     if (type === 'serial') {
-      noteSerialTransportLoss({ connectionType: 'serial' });
+      noteSerialTransportLoss({ connectionType: 'serial', protocol: 'meshtastic' });
     }
     onConnectionLost();
   };

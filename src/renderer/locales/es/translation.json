@@ -2023,7 +2023,9 @@
       "nearestBadge": "Más próximo",
       "nearestOption": "{{label}} (el más cercano)"
     },
-    "coloradoServerNote": "Colorado Mesh es para los usuarios de la red mesh de la zona de Colorado. Elige a continuación el código IATA de tu aeropuerto local para el prefijo del tema MQTT."
+    "coloradoServerNote": "Colorado Mesh es para los usuarios de la red mesh de la zona de Colorado. Elige a continuación el código IATA de tu aeropuerto local para el prefijo del tema MQTT.",
+    "savedDevicesConnected": "Conectado",
+    "savedDevicesConnectedAria": "{{name}} es la conexión activa"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "No se han podido cargar los miembros: {{message}}",
@@ -9368,7 +9370,10 @@
     "rmFirmwareOnlyHint": "Solo disponible en el firmware MeshCom RM / Kocel",
     "rmFirmwareRequired": "{{command}} necesita el firmware MeshCom RM (por ejemplo, kocel 4.40a-rm5). Este nodo informa de {{version}}.",
     "rmFirmwareUnknownVersion": "existencias (no RM)",
-    "sendFailedToast": "Comando fallido"
+    "sendFailedToast": "Comando fallido",
+    "serialHeldByOtherProtocol": "{{protocols}} todavía tiene este puerto serie USB. Desconecte la sesión serie de ese protocolo y, a continuación, conecte MeshCom a través de serie o BLE para cargar la configuración del dispositivo.",
+    "settingsNotLoaded": "La configuración del dispositivo aún no se ha cargado desde la radio.",
+    "refreshSettings": "Actualizar desde la radio"
   },
   "meshcomWatchlist": {
     "label": "Lista de seguimiento de indicativos de MeshCom",

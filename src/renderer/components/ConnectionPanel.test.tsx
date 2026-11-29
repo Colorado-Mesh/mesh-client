@@ -8,6 +8,8 @@ import { flushSync } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { registerMeshtasticSerialDisconnectTarget } from '@/renderer/lib/serialDisconnectRouter';
+import { listAnyInAppSerialHolders } from '@/renderer/lib/serialPortClaim';
 import type { GattBleDevice, SerialPort } from '@/shared/electron-api.types';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
@@ -198,6 +200,110 @@ describe('ConnectionPanel accessibility', () => {
     expect(screen.getByRole('button', { name: /Delete/i })).toBeInTheDocument();
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('shows Connected instead of Reconnect for the active saved TCP endpoint', async () => {
+    localStorage.setItem(
+      'mesh-client:lastConnection:meshcore',
+      JSON.stringify({ type: 'http', httpAddress: '192.168.12.12:8000' }),
+    );
+    localStorage.setItem(
+      'mesh-client:connectionHistory:meshcore',
+      JSON.stringify([
+        {
+          id: 'active-tcp',
+          lastUsedAt: 3000,
+          type: 'http',
+          httpAddress: '192.168.12.12:8000',
+          deviceName: 'N4CNR-Rich',
+        },
+        {
+          id: 'other-tcp',
+          lastUsedAt: 2000,
+          type: 'http',
+          httpAddress: '10.0.0.2:5000',
+        },
+      ]),
+    );
+    const { container } = render(
+      <ConnectionPanel
+        state={{
+          status: 'configured',
+          myNodeNum: 1,
+          connectionType: 'http',
+          firmwareVersion: '1.18.0',
+        }}
+        onConnect={vi.fn().mockResolvedValue(undefined)}
+        onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+        onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        mqttStatus="disconnected"
+        protocol="meshcore"
+        myNodeName="N4CNR-Rich"
+      />,
+    );
+    expect(
+      screen.getByLabelText('N4CNR-Rich (192.168.12.12:8000) is the active connection'),
+    ).toHaveTextContent('Connected');
+    expect(
+      screen.queryByRole('button', { name: /Reconnect to N4CNR-Rich/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Reconnect to 10\.0\.0\.2:5000/i }),
+    ).toBeInTheDocument();
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('does not mark another saved row Connected after deleting the live endpoint', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      'mesh-client:lastConnection:meshcore',
+      JSON.stringify({ type: 'http', httpAddress: '192.168.12.12:8000' }),
+    );
+    localStorage.setItem(
+      'mesh-client:connectionHistory:meshcore',
+      JSON.stringify([
+        {
+          id: 'active-tcp',
+          lastUsedAt: 3000,
+          type: 'http',
+          httpAddress: '192.168.12.12:8000',
+          deviceName: 'N4CNR-Rich',
+        },
+        {
+          id: 'other-tcp',
+          lastUsedAt: 2000,
+          type: 'http',
+          httpAddress: '10.0.0.2:5000',
+        },
+      ]),
+    );
+    render(
+      <ConnectionPanel
+        state={{
+          status: 'configured',
+          myNodeNum: 1,
+          connectionType: 'http',
+          firmwareVersion: '1.18.0',
+        }}
+        onConnect={vi.fn().mockResolvedValue(undefined)}
+        onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+        onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        mqttStatus="disconnected"
+        protocol="meshcore"
+        myNodeName="N4CNR-Rich"
+      />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Delete saved device N4CNR-Rich (192.168.12.12:8000)' }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByLabelText(/is the active connection/i)).not.toBeInTheDocument();
+    });
+    // Remaining row stays Reconnect (not Connected). Label may include myNodeName backfill.
+    expect(
+      screen.getByRole('button', { name: /Reconnect to .*10\.0\.0\.2:5000/i }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -4010,5 +4116,48 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     });
     renderPanel();
     expect(screen.getByText('Connected')).toBeInTheDocument();
+  });
+});
+
+describe('ConnectionPanel serial held-by-other banner', () => {
+  const lastConnKey = 'mesh-client:lastConnection:meshcore';
+
+  afterEach(() => {
+    registerMeshtasticSerialDisconnectTarget(null);
+    localStorage.removeItem(lastConnKey);
+  });
+
+  it('shows USB hold hint while MeshCore is Connecting on serial when Meshtastic holds USB', async () => {
+    localStorage.setItem(
+      lastConnKey,
+      JSON.stringify({ type: 'serial', serialPortId: 'wio-port-1' }),
+    );
+    registerMeshtasticSerialDisconnectTarget({
+      isSerialConnected: () => true,
+      onDisconnected: vi.fn(),
+    });
+    // Same @/ module graph ConnectionPanel uses — relative ../lib can be a duplicate instance.
+    expect(listAnyInAppSerialHolders('meshcore')).toEqual(['meshtastic']);
+
+    render(
+      <ConnectionPanel
+        state={{
+          ...disconnectedState,
+          status: 'connecting',
+          connectionType: 'serial',
+        }}
+        onConnect={vi.fn().mockResolvedValue(undefined)}
+        onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+        onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        mqttStatus="disconnected"
+        protocol="meshcore"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/still has a USB serial connection in Mesh Client/i),
+      ).toBeInTheDocument();
+    });
   });
 });

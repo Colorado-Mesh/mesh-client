@@ -153,5 +153,36 @@ describe('meshcoreSerialTransportLoss', () => {
         detach();
       }).not.toThrow();
     });
+
+    it('does not notify after detach when a late write failure arrives', async () => {
+      const onLost = vi.fn();
+      const inner = new WritableStream<Uint8Array>({
+        write() {
+          throw new TypeError('Cannot write to a CLOSED writable stream');
+        },
+      });
+      const conn = { writable: inner } as unknown as MeshcoreWritableConn;
+
+      const detach = attachMeshcoreSerialTransportLossWatch(conn, onLost);
+      const writer = conn.writable.getWriter();
+      detach();
+      await expect(writer.write(new Uint8Array([1]))).rejects.toBeInstanceOf(TypeError);
+      expect(onLost).not.toHaveBeenCalled();
+    });
+
+    it('does not notify after detach when a late disconnect handler runs', () => {
+      const onLost = vi.fn();
+      const { port, handlers } = makeMockPort();
+      const inner = new WritableStream<Uint8Array>({ write: vi.fn() });
+      const conn = { port, writable: inner } as unknown as MeshcoreWritableConn;
+
+      const detach = attachMeshcoreSerialTransportLossWatch(conn, onLost);
+      const disconnectHandler = handlers.get('disconnect');
+      expect(disconnectHandler).toBeTypeOf('function');
+      detach();
+      // active=false before removeEventListener — a racing disconnect must not recover.
+      disconnectHandler?.(new Event('disconnect'));
+      expect(onLost).not.toHaveBeenCalled();
+    });
   });
 });

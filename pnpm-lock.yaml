@@ -37,9 +37,9 @@ overrides:
   ws: ^8.21.0
 
 patchedDependencies:
-  '@jsr/meshtastic__core@2.6.6': 573e03448b0c90c6940c14cb863c03b58bb54abe4c5e4200d3c89b1f50525bef
-  '@jsr/meshtastic__transport-web-serial@0.2.5': 27a2418bae8605e0e5ab6f1fcfd391abd9dc3110433da5754e934f38475dab74
-  '@liamcottle/meshcore.js@1.15.1': 7fb1dcea84a83503971cafc10c7f892d811a294b98b28cc7b969785575c9b5a3
+  '@jsr/meshtastic__core@2.6.6': be57cf9d1d820c0e647d6b10c187998cb0dc47f4d2065c3d3c20e6fdb1525a7a
+  '@jsr/meshtastic__transport-web-serial@0.2.5': 41f1b8bf933fcce9733567c1b48238b3776cb693a06e84fb64c80b6032c79b53
+  '@liamcottle/meshcore.js@1.15.1': cb372e69c15d6fa1bb767277b5ad355e574226a28bd79636d59dd38c19808c24
   debug@4.4.3: cf37fa96f5df733456b16c82c9e1c9054a92f6216692aa33d5e2e1e208888e37
   eslint-plugin-jsx-a11y@6.10.2: 1e53fa4a42efc218b8f74e71dee689328ecec20b77c05218eef386d18dd2b0b4
   mqtt-packet@9.0.2: 51b470ec02a7f614bed9fff2e850daed63a590b95bf34e7eb4d0a93084339c45
@@ -151,16 +151,16 @@ importers:
         version: 10.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))
       '@liamcottle/meshcore.js':
         specifier: ^1.15.1
-        version: 1.15.1(patch_hash=7fb1dcea84a83503971cafc10c7f892d811a294b98b28cc7b969785575c9b5a3)(supports-color@8.1.1)
+        version: 1.15.1(patch_hash=cb372e69c15d6fa1bb767277b5ad355e574226a28bd79636d59dd38c19808c24)(supports-color@8.1.1)
       '@meshtastic/core':
         specifier: npm:@jsr/meshtastic__core@^2.6.6
-        version: '@jsr/meshtastic__core@2.6.6(patch_hash=573e03448b0c90c6940c14cb863c03b58bb54abe4c5e4200d3c89b1f50525bef)(buffer@6.0.3)'
+        version: '@jsr/meshtastic__core@2.6.6(patch_hash=be57cf9d1d820c0e647d6b10c187998cb0dc47f4d2065c3d3c20e6fdb1525a7a)(buffer@6.0.3)'
       '@meshtastic/transport-http':
         specifier: npm:@jsr/meshtastic__transport-http@^0.2.1
         version: '@jsr/meshtastic__transport-http@0.2.1(buffer@6.0.3)'
       '@meshtastic/transport-web-serial':
         specifier: npm:@jsr/meshtastic__transport-web-serial@^0.2.5
-        version: '@jsr/meshtastic__transport-web-serial@0.2.5(patch_hash=27a2418bae8605e0e5ab6f1fcfd391abd9dc3110433da5754e934f38475dab74)(buffer@6.0.3)'
+        version: '@jsr/meshtastic__transport-web-serial@0.2.5(patch_hash=41f1b8bf933fcce9733567c1b48238b3776cb693a06e84fb64c80b6032c79b53)(buffer@6.0.3)'
       '@michaelhart/meshcore-decoder':
         specifier: ^0.3.0
         version: 0.3.0
@@ -5558,7 +5558,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@jsr/meshtastic__core@2.6.6(patch_hash=573e03448b0c90c6940c14cb863c03b58bb54abe4c5e4200d3c89b1f50525bef)(buffer@6.0.3)':
+  '@jsr/meshtastic__core@2.6.6(patch_hash=be57cf9d1d820c0e647d6b10c187998cb0dc47f4d2065c3d3c20e6fdb1525a7a)(buffer@6.0.3)':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
       '@jsr/meshtastic__protobufs': 2.8.2
@@ -5574,13 +5574,13 @@ snapshots:
 
   '@jsr/meshtastic__transport-http@0.2.1(buffer@6.0.3)':
     dependencies:
-      '@jsr/meshtastic__core': 2.6.6(patch_hash=573e03448b0c90c6940c14cb863c03b58bb54abe4c5e4200d3c89b1f50525bef)(buffer@6.0.3)
+      '@jsr/meshtastic__core': 2.6.6(patch_hash=be57cf9d1d820c0e647d6b10c187998cb0dc47f4d2065c3d3c20e6fdb1525a7a)(buffer@6.0.3)
     transitivePeerDependencies:
       - buffer
 
-  '@jsr/meshtastic__transport-web-serial@0.2.5(patch_hash=27a2418bae8605e0e5ab6f1fcfd391abd9dc3110433da5754e934f38475dab74)(buffer@6.0.3)':
+  '@jsr/meshtastic__transport-web-serial@0.2.5(patch_hash=41f1b8bf933fcce9733567c1b48238b3776cb693a06e84fb64c80b6032c79b53)(buffer@6.0.3)':
     dependencies:
-      '@meshtastic/core': '@jsr/meshtastic__core@2.6.6(patch_hash=573e03448b0c90c6940c14cb863c03b58bb54abe4c5e4200d3c89b1f50525bef)(buffer@6.0.3)'
+      '@meshtastic/core': '@jsr/meshtastic__core@2.6.6(patch_hash=be57cf9d1d820c0e647d6b10c187998cb0dc47f4d2065c3d3c20e6fdb1525a7a)(buffer@6.0.3)'
     transitivePeerDependencies:
       - buffer
 
@@ -5592,7 +5592,7 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@liamcottle/meshcore.js@1.15.1(patch_hash=7fb1dcea84a83503971cafc10c7f892d811a294b98b28cc7b969785575c9b5a3)(supports-color@8.1.1)':
+  '@liamcottle/meshcore.js@1.15.1(patch_hash=cb372e69c15d6fa1bb767277b5ad355e574226a28bd79636d59dd38c19808c24)(supports-color@8.1.1)':
     dependencies:
       '@noble/curves': 1.9.7
       serialport: 13.0.0(supports-color@8.1.1)

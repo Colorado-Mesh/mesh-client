@@ -2063,7 +2063,9 @@
       "nearestBadge": "Отключить",
       "nearestOption": "{{label}} (ближайший)"
     },
-    "coloradoServerNote": "Colorado Mesh предназначена для пользователей сети Mesh в районе Колорадо. Выберите код IATA вашего местного аэропорта ниже для префикса темы MQTT."
+    "coloradoServerNote": "Colorado Mesh предназначена для пользователей сети Mesh в районе Колорадо. Выберите код IATA вашего местного аэропорта ниже для префикса темы MQTT.",
+    "savedDevicesConnected": "Подключено",
+    "savedDevicesConnectedAria": "{{name}} — активное соединение"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Не удалось загрузить участников: {{message}}.",
@@ -9512,7 +9514,10 @@
     "rmFirmwareOnlyHint": "Доступно только для прошивки MeshCom RM / Kocel",
     "rmFirmwareRequired": "Для {{command}} требуется прошивка MeshCom RM (например, kocel 4.40a-rm5). Этот узел сообщает {{version}}.",
     "rmFirmwareUnknownVersion": "запас (не сырье)",
-    "sendFailedToast": "Команда не выполнена."
+    "sendFailedToast": "Команда не выполнена.",
+    "serialHeldByOtherProtocol": "{{protocols}} по-прежнему имеет этот последовательный порт USB. Отключите сеанс последовательной передачи данных этого протокола, затем подключите MeshCom через последовательный порт или BLE, чтобы загрузить конфигурацию устройства.",
+    "settingsNotLoaded": "Конфигурация устройства еще не загружена с радиостанции.",
+    "refreshSettings": "Обновить с радио"
   },
   "meshcomWatchlist": {
     "label": "Список наблюдения за позывными MeshCom",

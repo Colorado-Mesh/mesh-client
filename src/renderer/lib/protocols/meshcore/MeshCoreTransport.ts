@@ -23,7 +23,7 @@ import { parseTcpAddress } from '../../parseTcpAddress';
 import { getReticulumBleBondDesyncActive } from '../../reticulum/reticulumBleBondDesync';
 import {
   logLoraSerialConnectedSnapshot,
-  releaseConflictingSerialSessions,
+  withExclusiveSerialPortClaim,
 } from '../../serialPortClaim';
 import { openSerialPortWithTimeout } from '../../serialPortRecovery';
 import {
@@ -271,9 +271,10 @@ async function openSerialPort(port: SerialPort): Promise<Connection> {
 async function connectSerial(): Promise<Connection> {
   if (!navigator.serial?.requestPort) throw new Error('Web Serial API not available');
   const port = await navigator.serial.requestPort();
-  await releaseConflictingSerialSessions('meshcore', port);
-  await closeSerialPortIfOpen(port);
-  return openSerialPort(port);
+  return withExclusiveSerialPortClaim('meshcore', port, async () => {
+    await closeSerialPortIfOpen(port);
+    return openSerialPort(port);
+  });
 }
 
 /** Gesture-free serial reconnect using a previously granted port id or signature. */
@@ -294,9 +295,10 @@ export async function reconnectMeshcoreSerial(lastPortId?: string | null): Promi
     }
     throw err;
   }
-  await releaseConflictingSerialSessions('meshcore', port);
-  await closeSerialPortIfOpen(port);
-  return openSerialPort(port);
+  return withExclusiveSerialPortClaim('meshcore', port, async () => {
+    await closeSerialPortIfOpen(port);
+    return openSerialPort(port);
+  });
 }
 
 // ─── BLE: sidecar GATT (all platforms) ───────────────────────────────────────

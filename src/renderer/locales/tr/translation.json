@@ -2023,7 +2023,9 @@
       "nearestBadge": "En yakın",
       "nearestOption": "{{label}} (en yakın)"
     },
-    "coloradoServerNote": "Colorado Mesh, Colorado bölgesindeki mesh kullanıcıları içindir. MQTT konu ön eki için aşağıdan yerel havalimanınızın IATA kodunu seçin."
+    "coloradoServerNote": "Colorado Mesh, Colorado bölgesindeki mesh kullanıcıları içindir. MQTT konu ön eki için aşağıdan yerel havalimanınızın IATA kodunu seçin.",
+    "savedDevicesConnected": "Bağlandı",
+    "savedDevicesConnectedAria": "{{name}} aktif bağlantıdır"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Üyeler yüklenemedi: {{message}}",
@@ -9368,7 +9370,10 @@
     "rmFirmwareOnlyHint": "Yalnızca MeshCom RM / kocel ürün yazılımında mevcuttur",
     "rmFirmwareRequired": "{{command}} için MeshCom RM ürün yazılımı (ör. kocel 4.40a-rm5) gerekiyor. Bu düğüm {{version}} bildiriyor.",
     "rmFirmwareUnknownVersion": "stok (RM olmayan)",
-    "sendFailedToast": "Komut başarısız"
+    "sendFailedToast": "Komut başarısız",
+    "serialHeldByOtherProtocol": "{{protocols}} hâlâ bu USB seri bağlantı noktasına sahip. Bu protokolün seri oturumunun bağlantısını kesin, ardından cihaz yapılandırmasını yüklemek için MeshCom'u Seri veya BLE üzerinden bağlayın.",
+    "settingsNotLoaded": "Cihaz yapılandırması henüz telsizden yüklenmedi.",
+    "refreshSettings": "Radyodan yenile"
   },
   "meshcomWatchlist": {
     "label": "MeshCom çağrı işareti izleme listesi",

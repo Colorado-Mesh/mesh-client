@@ -2023,7 +2023,9 @@
       "nearestBadge": "最近",
       "nearestOption": "{{label}}（最近）"
     },
-    "coloradoServerNote": "Colorado Mesh 适用于科罗拉多地区的 Mesh 网络用户。请在下方选择您所在地的机场 IATA 代码，作为MQTT主题前缀。"
+    "coloradoServerNote": "Colorado Mesh 适用于科罗拉多地区的 Mesh 网络用户。请在下方选择您所在地的机场 IATA 代码，作为MQTT主题前缀。",
+    "savedDevicesConnected": "已連線",
+    "savedDevicesConnectedAria": "{{name}}是活动连接"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "无法加载会员： {{message}}",
@@ -9368,7 +9370,10 @@
     "rmFirmwareOnlyHint": "仅适用于MeshCom RM/kocel固件",
     "rmFirmwareRequired": "{{command}} 需要 MeshCom RM 固件（例如 kocel 4.40a-rm5）。此节点报告{{version}}。",
     "rmFirmwareUnknownVersion": "股票（非RM）",
-    "sendFailedToast": "命令失败"
+    "sendFailedToast": "命令失败",
+    "serialHeldByOtherProtocol": "{{protocols}}仍有此USB串行端口。断开该协议的串行会话，然后通过串行或BLE连接MeshCom，以加载设备配置。",
+    "settingsNotLoaded": "设备配置尚未从无线电加载。",
+    "refreshSettings": "从无线电刷新"
   },
   "meshcomWatchlist": {
     "label": "MeshCom呼号观察名单",

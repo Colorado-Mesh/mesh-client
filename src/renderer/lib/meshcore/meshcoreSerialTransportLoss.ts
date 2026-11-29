@@ -36,15 +36,17 @@ export function attachMeshcoreSerialTransportLossWatch(
 ): () => void {
   const cleanups: (() => void)[] = [];
   let notified = false;
+  /** Detach invalidates the watcher so late write/disconnect errors cannot trigger recovery. */
+  let active = true;
 
   const notify = (source: string, err?: unknown) => {
-    if (notified) return;
+    if (!active || notified) return;
     notified = true;
     console.warn(
       `mcL0905 [meshcoreSerialTransportLoss] serial link lost (${source})` +
         (err ? `: ${errLikeToLogString(err)}` : ''),
     );
-    noteSerialTransportLoss({ connectionType: 'serial' });
+    noteSerialTransportLoss({ connectionType: 'serial', protocol: 'meshcore' });
     onConnectionLost();
   };
 
@@ -87,6 +89,7 @@ export function attachMeshcoreSerialTransportLossWatch(
   }
 
   return () => {
+    active = false;
     for (const cleanup of cleanups) cleanup();
   };
 }

@@ -2170,6 +2170,8 @@
     "disconnectOptions": "Disconnect options",
     "savedDevicesLabel": "Saved devices",
     "savedDevicesConnectAria": "Reconnect to {{name}}",
+    "savedDevicesConnected": "Connected",
+    "savedDevicesConnectedAria": "{{name}} is the active connection",
     "savedDevicesDeleteAria": "Delete saved device {{name}}",
     "mqttPacketTooLarge": "Broker sent an MQTT packet larger than the {{limit}}-byte safety limit; automatic reconnect is disabled."
   },
@@ -9413,6 +9415,9 @@
     "settimeNow": "Set time now (UTC)",
     "currentValue": "now {{value}}",
     "requiresSerialBle": "Connect via Serial, BLE, or NET Console to send device commands. EXTUDP and KISS/TCP carry chat only.",
+    "serialHeldByOtherProtocol": "{{protocols}} still has this USB serial port. Disconnect that protocol's serial session, then connect MeshCom over Serial or BLE to load device configuration.",
+    "settingsNotLoaded": "Device configuration has not loaded from the radio yet.",
+    "refreshSettings": "Refresh from radio",
     "filter": "Filter commands",
     "filterPlaceholder": "Search --settime, gateway, neighbors…",
     "serialOnly": "USB serial console (legacy)",
