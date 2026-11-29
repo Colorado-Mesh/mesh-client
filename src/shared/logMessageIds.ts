@@ -1531,6 +1531,8 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1520: 'src/renderer/lib/meshcom/refreshMeshcomDeviceSettings.ts:serialInfoEmptyRetry',
   mcL1521: 'src/renderer/lib/meshcom/refreshMeshcomDeviceSettings.ts:serialInfoEmptyAfterBudget',
   mcL1522: 'src/renderer/hooks/meshcore/meshcoreConnSideEffects.ts:waitingBatchSave',
+  mcL1523: 'src/main/index.ts:reachCheckIpcRegisterFailed',
+  mcL1524: 'src/main/index.ts:beaconIpcRegisterFailed',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

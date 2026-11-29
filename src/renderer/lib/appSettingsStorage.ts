@@ -57,6 +57,28 @@ export function isMeshcoreOpenWireCompatEnabled(): boolean {
   );
 }
 
+/** Saved MeshCore reach check server origin, or `''` when none is set. */
+export function getMeshcoreReachCheckServerUrl(): string {
+  const parsed = parseStoredJson<{ meshcoreReachCheckServerUrl?: unknown }>(
+    getAppSettingsRaw(),
+    'getMeshcoreReachCheckServerUrl',
+  );
+  const value = parsed?.meshcoreReachCheckServerUrl;
+  return typeof value === 'string'
+    ? value
+    : DEFAULT_APP_SETTINGS_SHARED.meshcoreReachCheckServerUrl;
+}
+
+/** Saves an origin already checked with `normalizeReachCheckOrigin`, or `''` to clear it. */
+/**
+ * Saves the origin and reads it back. False when storage refused the write (full or disabled);
+ * the earlier address stays saved.
+ */
+export function setMeshcoreReachCheckServerUrl(origin: string): boolean {
+  mergeAppSetting('meshcoreReachCheckServerUrl', origin, 'setMeshcoreReachCheckServerUrl');
+  return getMeshcoreReachCheckServerUrl() === origin;
+}
+
 export type StoreForwardHistoryProfile = 'conservative' | 'aggressive';
 
 /** Store & Forward auto-history aggressiveness profile. */
