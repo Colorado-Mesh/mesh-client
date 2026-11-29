@@ -61,6 +61,11 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     expect(body).toMatch(
       /await refreshSettingsRef\.current\(\)[\s\S]*?await maybeAutoSettime\(type\)/,
     );
+    // Superseded attach (new open gen / identity) must not run settime after a late refresh.
+    expect(body).toContain('attachGen');
+    expect(body).toMatch(
+      /rfOpenGenerationRef\.current !== attachGen[\s\S]*?driverIdentityIdRef\.current !== attachIdentityId[\s\S]*?return;/,
+    );
     const requestRefresh = extractUseCallbackBody(RUNTIME_SOURCE, 'requestRefresh');
     expect(requestRefresh).toMatch(/type !== 'serial' && type !== 'ble' && type !== 'netconsole'/);
   });

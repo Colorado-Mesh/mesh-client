@@ -367,6 +367,11 @@ export class GattSidecarProxy extends EventEmitter {
         undefined,
         { timeoutMs: GATT_HTTP_LONG_TIMEOUT_MS, signal: abort.signal },
       );
+      // Cancel may land after the HTTP body arrives but before we emit devices — treat as abort.
+      if (abort.signal.aborted) {
+        console.debug('[main/gatt-sidecar-proxy] startScan aborted after fetch');
+        return { ok: true };
+      }
       if (status < 200 || status >= 300 || body.ok !== true) {
         const code = typeof body.code === 'string' ? body.code : 'internal';
         if (code === 'scan_busy') {

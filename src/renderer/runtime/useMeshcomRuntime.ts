@@ -684,14 +684,28 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         // `--info`/`{HELLO}` + `--wx` land battery/weather into Telemetry via onDeviceSettings.
         // NET Console shares the serial `--info` path in refreshMeshcomDeviceSettings.
         // Await refresh before `--settime` so WiFi/boot console noise is not racing settime.
+        const attachIdentityId = driverIdentityId;
+        const attachGen = rfOpenGenerationRef.current;
         void (async () => {
           try {
             const snap = await refreshSettingsRef.current();
-            if (type === 'serial' && snap?.callsign?.trim()) {
+            if (
+              rfOpenGenerationRef.current === attachGen &&
+              driverIdentityIdRef.current === attachIdentityId &&
+              type === 'serial' &&
+              snap?.callsign?.trim()
+            ) {
               markMeshcomReconnectSuccess();
             }
           } catch (e: unknown) {
             console.warn('mcL1183 [useMeshcomRuntime] settings refresh ' + errLikeToLogString(e));
+          }
+          // Same-session refresh failure still runs settime; a superseded attach must not.
+          if (
+            rfOpenGenerationRef.current !== attachGen ||
+            driverIdentityIdRef.current !== attachIdentityId
+          ) {
+            return;
           }
           await maybeAutoSettime(type);
         })();
