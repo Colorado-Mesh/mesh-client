@@ -98,22 +98,37 @@ impl Drop for AddressReservation {
 }
 
 /// Releases a scan lease when `scan` returns or its future is dropped.
-/// Created only after `acquire_scan` succeeds. Immediate `try_lock` covers the
-/// common abort; if another task holds `registry`, release is scheduled the
-/// same way as [`AddressReservation`] so the lease cannot stick.
+/// Created only after `acquire_scan` succeeds. A finished scan awaits
+/// [`ScanLeaseGuard::release_and_disarm`] before returning. Drop is only the
+/// fallback for a cancelled future: `try_lock` releases immediately, and a
+/// contended lock is scheduled like [`AddressReservation`].
 struct ScanLeaseGuard {
     registry: Arc<Mutex<GattRegistry>>,
     profile: GattProfile,
+    armed: bool,
 }
 
 impl ScanLeaseGuard {
     fn release(reg: &mut GattRegistry, profile: GattProfile) {
         let _ = reg.release_scan(profile);
     }
+
+    async fn release_and_disarm(&mut self) {
+        if !self.armed {
+            return;
+        }
+        let mut reg = self.registry.lock().await;
+        Self::release(&mut reg, self.profile);
+        self.armed = false;
+    }
 }
 
 impl Drop for ScanLeaseGuard {
     fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        self.armed = false;
         let profile = self.profile;
         if let Ok(mut reg) = self.registry.try_lock() {
             Self::release(&mut reg, profile);
@@ -345,11 +360,12 @@ impl GattManager {
         }
         // Clear only after the lease is ours — a ScanBusy reject must not drop another scan's Cancel.
         self.clear_scan_cancel();
-        let _lease = ScanLeaseGuard {
+        let mut lease = ScanLeaseGuard {
             registry: Arc::clone(&self.registry),
             profile: scan_profile,
+            armed: true,
         };
-        async {
+        let result = async {
             let mut out = Vec::new();
             for profile in profiles {
                 if self.scan_cancel.load(Ordering::SeqCst) {
@@ -367,7 +383,10 @@ impl GattManager {
             out.retain(|d| seen.insert(d.address.to_ascii_lowercase()));
             Ok(out)
         }
-        .await
+        .await;
+        // Wait out a contended registry so the next profile does not observe a stale lease.
+        lease.release_and_disarm().await;
+        result
     }
 
     /// Drop retained Cancel state for the scan that just acquired the registry lease.
@@ -902,6 +921,30 @@ mod tests {
             );
             tokio::task::yield_now().await;
         }
+
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn completed_scan_waits_for_lease_release_before_returning() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let mut first = tokio::spawn(async move { scan_mgr.scan("meshtastic", 1).await });
+        fake.wait_for_scan_hold().await;
+
+        let held = Arc::clone(&mgr.registry).lock_owned().await;
+        mgr.cancel_scan();
+        let pending = tokio::time::timeout(std::time::Duration::from_millis(200), &mut first).await;
+        assert!(
+            pending.is_err(),
+            "scan returned while the registry lock was still held"
+        );
+        drop(held);
+        first.await.unwrap().unwrap();
 
         fake.set_block_scan_until_abort(false);
         assert!(mgr.scan("meshcore", 1).await.is_ok());
