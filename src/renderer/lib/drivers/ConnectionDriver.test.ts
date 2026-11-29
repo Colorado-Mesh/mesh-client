@@ -2,8 +2,15 @@ import type { Connection } from '@liamcottle/meshcore.js';
 import type { MeshDevice } from '@meshtastic/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  MESH_PROFILE_DEFAULT_ID,
+  meshProfileMtMcIdentityIds,
+} from '@/shared/meshProfileIdentityIds';
+
 import { useConnectionStore } from '../../stores/connectionStore';
 import { addIdentity, getIdentity, useIdentityStore } from '../../stores/identityStore';
+import { ensureMeshProfileIdentitiesForProfile } from '../meshProfiles/ensureMeshProfileIdentities';
+import { setMeshProfileState } from '../meshProfiles/meshProfileStore';
 import { meshcoreProtocol } from '../protocols/MeshCoreProtocol';
 import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
 import type { TransportParams } from '../types';
@@ -11,7 +18,8 @@ import { connectionDriver } from './ConnectionDriver';
 
 describe('ConnectionDriver', () => {
   beforeEach(() => {
-    // Each test uses a fresh identity id; no global store reset required.
+    // Legacy transport-key / offline reuse unless a test enables mesh profiles.
+    setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
   });
 
   afterEach(async () => {
@@ -85,6 +93,41 @@ describe('ConnectionDriver', () => {
     await connectionDriver.disconnect(identityId);
     expect(connectionDriver.getHandle(identityId)).toBeNull();
     expect(useConnectionStore.getState().connections[identityId].status).toBe('disconnected');
+  });
+
+  it('binds RF reconnect to the active mesh profile history identity (A→B)', async () => {
+    const peripheralId = `profile-rf-${Date.now()}`;
+    const params: TransportParams = { type: 'ble', peripheralId };
+    const fakeHandle = { kind: 'mock-mesh-device' } as unknown as MeshDevice;
+    vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue(fakeHandle);
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
+
+    const homeIds = meshProfileMtMcIdentityIds(MESH_PROFILE_DEFAULT_ID);
+    const travelIds = meshProfileMtMcIdentityIds('travel-uuid-1');
+    setMeshProfileState({
+      profiles: [
+        { id: MESH_PROFILE_DEFAULT_ID, name: 'Home', createdAt: 1 },
+        { id: 'travel-uuid-1', name: 'Travel', createdAt: 2 },
+      ],
+      activeProfileId: MESH_PROFILE_DEFAULT_ID,
+      loaded: true,
+    });
+    ensureMeshProfileIdentitiesForProfile(MESH_PROFILE_DEFAULT_ID);
+    ensureMeshProfileIdentitiesForProfile('travel-uuid-1');
+
+    const homeConnect = await connectionDriver.connect('meshtastic', params);
+    expect(homeConnect.identityId).toBe(homeIds.meshtastic);
+    await connectionDriver.disconnect(homeConnect.identityId);
+
+    setMeshProfileState({ activeProfileId: 'travel-uuid-1' });
+    const travelConnect = await connectionDriver.connect('meshtastic', params);
+    expect(travelConnect.identityId).toBe(travelIds.meshtastic);
+    expect(travelConnect.identityId).not.toBe(homeIds.meshtastic);
+    // Home must not keep the live transport signature after B claims it.
+    expect(getIdentity(homeIds.meshtastic)?.signature).not.toBe(`meshtastic:ble:${peripheralId}`);
+    expect(getIdentity(travelIds.meshtastic)?.signature).toBe(`meshtastic:ble:${peripheralId}`);
+    await connectionDriver.disconnect(travelConnect.identityId);
   });
 
   it('disconnectTransport releases only the opened slot', async () => {

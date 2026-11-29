@@ -18,6 +18,7 @@ import { clearNodeIdentity } from '../../stores/nodeStore';
 import { errLikeToLogString } from '../errLikeToLogString';
 import { flushNodeWrites } from '../ingest/coalescedNodeWrites';
 import { mergeOfflineStoreIntoIdentity } from '../mergeOfflineIdentityStore';
+import { preferredRfIdentityIdForActiveMeshProfile } from '../meshProfiles/meshProfileHistoryIdentity';
 import { tryReuseOfflineProtocolIdentity } from '../offlineProtocolIdentities';
 import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
 import type { DiscoveryInfo, DomainEvent, Protocol } from '../protocols/Protocol';
@@ -129,6 +130,11 @@ class ConnectionDriver {
       // Re-insert so a refreshed alias moves to the young end for eviction.
       this.transportKeyMap.delete(key);
       this.transportKeyMap.set(key, identityId);
+      // Drop the same signature from other identity records so reconnect cannot revive them.
+      const conflict = findIdentityBySignature(key);
+      if (conflict && conflict.id !== identityId && conflict.signature === key) {
+        updateIdentity(conflict.id, { signature: '' });
+      }
     }
     this.pruneTransportKeys();
   }
@@ -180,30 +186,46 @@ class ConnectionDriver {
     if (!protocol) throw new Error(`Unknown protocol: ${protocolType}`);
 
     const provisionalKey = protocol.identitySignature(params);
-    let identityId = this.lookupIdentityId(provisionalKey) ?? '';
+    const meshType = protocol.type as MeshProtocol;
+    const profilePreferred =
+      meshType === 'meshtastic' || meshType === 'meshcore'
+        ? preferredRfIdentityIdForActiveMeshProfile(meshType)
+        : null;
+    let identityId = '';
     let createdProvisional = false;
+    /** Stay on this bucket even if discoverSelf matches another signature (A→B isolation). */
+    const boundToMeshProfile = profilePreferred != null;
 
-    if (!identityId || !getIdentity(identityId)) {
-      const reusableOffline = tryReuseOfflineProtocolIdentity(protocol.type as MeshProtocol);
-      if (reusableOffline && getIdentity(reusableOffline)) {
-        identityId = reusableOffline;
-        // MeshCom offline identities start with a type-only stub; swap in the loaded protocol.
-        replaceIdentityProtocol(reusableOffline, protocol);
-        updateIdentity(reusableOffline, {
-          signature: provisionalKey,
-          lastSeenAt: Date.now(),
-        });
-      } else {
-        identityId = randomPrefixedId('id');
-        addIdentity({
-          id: identityId,
-          protocol,
-          signature: provisionalKey,
-          transports: [],
-          createdAt: Date.now(),
-          lastSeenAt: Date.now(),
-        });
-        createdProvisional = true;
+    if (profilePreferred) {
+      identityId = profilePreferred;
+      updateIdentity(identityId, {
+        signature: provisionalKey,
+        lastSeenAt: Date.now(),
+      });
+    } else {
+      identityId = this.lookupIdentityId(provisionalKey) ?? '';
+      if (!identityId || !getIdentity(identityId)) {
+        const reusableOffline = tryReuseOfflineProtocolIdentity(meshType);
+        if (reusableOffline && getIdentity(reusableOffline)) {
+          identityId = reusableOffline;
+          // MeshCom offline identities start with a type-only stub; swap in the loaded protocol.
+          replaceIdentityProtocol(reusableOffline, protocol);
+          updateIdentity(reusableOffline, {
+            signature: provisionalKey,
+            lastSeenAt: Date.now(),
+          });
+        } else {
+          identityId = randomPrefixedId('id');
+          addIdentity({
+            id: identityId,
+            protocol,
+            signature: provisionalKey,
+            transports: [],
+            createdAt: Date.now(),
+            lastSeenAt: Date.now(),
+          });
+          createdProvisional = true;
+        }
       }
     }
 
@@ -236,7 +258,7 @@ class ConnectionDriver {
         const resolvedKey = protocol.identitySignature(params, info);
         if (resolvedKey !== provisionalKey) {
           const matched = findIdentityBySignature(resolvedKey);
-          if (matched && matched.id !== identityId) {
+          if (matched && matched.id !== identityId && !boundToMeshProfile) {
             if (createdProvisional) removeIdentityFromStore(identityId);
             identityId = matched.id;
           }
@@ -342,6 +364,10 @@ class ConnectionDriver {
         removeTransport(identityId, slot.transportId);
       }
       setConnection(identityId, { status: 'disconnected' });
+      // Drop transport aliases so a later profile's RF reconnect cannot revive this identity.
+      for (const [key, id] of this.transportKeyMap.entries()) {
+        if (id === identityId) this.transportKeyMap.delete(key);
+      }
     });
   }
 

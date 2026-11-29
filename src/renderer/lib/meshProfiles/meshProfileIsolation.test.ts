@@ -5,14 +5,20 @@ import {
   meshProfileMtMcIdentityIds,
 } from '@/shared/meshProfileIdentityIds';
 
+import { addIdentity, useIdentityStore } from '../../stores/identityStore';
 import { upsertMessageRecordsForIdentity, useMessageStore } from '../../stores/messageStore';
+import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
 import { chatMessageToMessageRecord } from '../storeRecordAdapters';
-import { getActiveMeshProfileHistoryIdentityId } from './meshProfileHistoryIdentity';
+import {
+  getActiveMeshProfileHistoryIdentityId,
+  preferredRfIdentityIdForActiveMeshProfile,
+} from './meshProfileHistoryIdentity';
 import { setMeshProfileState } from './meshProfileStore';
 
 describe('mesh profile history isolation', () => {
   beforeEach(() => {
     useMessageStore.setState({ messages: {} });
+    useIdentityStore.setState({ identities: {}, activeIdentityId: null });
     setMeshProfileState({ profiles: [], activeProfileId: null, loaded: true });
   });
 
@@ -49,5 +55,21 @@ describe('mesh profile history isolation', () => {
     expect(
       Object.values(useMessageStore.getState().messages[travelId] ?? {}).map((m) => m.payload),
     ).toEqual(['travel']);
+  });
+
+  it('exposes the active profile history id for RF connect when the identity exists', () => {
+    const travelId = meshProfileMtMcIdentityIds('travel-uuid-1').meshtastic;
+    addIdentity({
+      id: travelId,
+      protocol: meshtasticProtocol,
+      signature: '',
+      transports: [],
+      createdAt: 1,
+      lastSeenAt: 1,
+    });
+    setMeshProfileState({ loaded: false, activeProfileId: null });
+    expect(preferredRfIdentityIdForActiveMeshProfile('meshtastic')).toBeNull();
+    setMeshProfileState({ loaded: true, activeProfileId: 'travel-uuid-1' });
+    expect(preferredRfIdentityIdForActiveMeshProfile('meshtastic')).toBe(travelId);
   });
 });

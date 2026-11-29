@@ -1,5 +1,6 @@
 import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 
+import { getIdentity } from '../../stores/identityStore';
 import { getOfflineIdentityIdForProtocol } from '../offlineProtocolIdentities';
 import type { IdentityId } from '../types';
 import { getMeshProfileState } from './meshProfileStore';
@@ -15,4 +16,18 @@ export function getActiveMeshProfileHistoryIdentityId(
   if (!activeProfileId) return getOfflineIdentityIdForProtocol(protocol);
   const ids = meshProfileMtMcIdentityIds(activeProfileId);
   return protocol === 'meshtastic' ? ids.meshtastic : ids.meshcore;
+}
+
+/**
+ * When mesh profiles are loaded, RF {@link ConnectionDriver.connect} must bind the session to
+ * this history bucket so A→B reconnects cannot persist under A's `identity_id`.
+ * Returns null when profiles are not loaded yet (legacy transport-key / offline reuse).
+ */
+export function preferredRfIdentityIdForActiveMeshProfile(
+  protocol: 'meshtastic' | 'meshcore',
+): IdentityId | null {
+  const { activeProfileId, loaded } = getMeshProfileState();
+  if (!loaded || !activeProfileId) return null;
+  const id = getActiveMeshProfileHistoryIdentityId(protocol);
+  return getIdentity(id) ? id : null;
 }
