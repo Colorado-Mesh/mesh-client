@@ -9,7 +9,8 @@ import type { IdentityId, TransportParams } from '../lib/types';
  * (via the transport-key persistence map).
  */
 export function useConnect() {
-  return useCallback((protocolType: string, params: TransportParams): Promise<IdentityId> => {
-    return connectionDriver.connect(protocolType, params);
+  return useCallback(async (protocolType: string, params: TransportParams): Promise<IdentityId> => {
+    const { identityId } = await connectionDriver.connect(protocolType, params);
+    return identityId;
   }, []);
 }

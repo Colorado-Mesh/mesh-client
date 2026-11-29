@@ -974,3 +974,258 @@ describe('useProtocolRfAutoConnect cold-start serial + BLE', () => {
     });
   });
 });
+
+describe('useProtocolRfAutoConnect timeout abort', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    const { resetProtocolRfAutoConnectCancel } =
+      await import('@/renderer/lib/protocolRfAutoConnectGate');
+    resetProtocolRfAutoConnectCancel('meshtastic');
+    resetProtocolRfAutoConnectCancel('meshcore');
+    resetProtocolRfAutoConnectCancel('meshcom');
+    mocks.loadLastConnection.mockReturnValue({ type: 'serial', serialPortId: 'port-1' });
+    mocks.loadLastBleDeviceId.mockReturnValue(null);
+    mocks.dualNobleBleBothRadiosConfigured.mockReturnValue(true);
+    mocks.getNobleBleDualRadioPrimaryProtocol.mockReturnValue('meshtastic');
+    mocks.isNobleBleDualRadioSecondary.mockReturnValue(false);
+    mocks.isRendererGattBlePlatform.mockReturnValue(true);
+    mocks.meshcoreTargetsSharedMeshtasticBlePeripheral.mockReturnValue(false);
+    mocks.awaitNobleBleProtocolSettle.mockResolvedValue(undefined);
+    mocks.awaitNobleBlePrimaryAutoConnectSettled.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('cancels and tears down Meshtastic serial auto-connect after 30s', async () => {
+    const { spy: warnSpy, restore: restoreWarn } = mockConsoleWarn();
+    try {
+      const finalizeDriverDisconnect = vi.fn(async () => {});
+      const latchExplicitDisconnect = vi.fn(() => true);
+      mocks.tryGetMeshtasticSession.mockReturnValue({
+        connectAutomatic: vi.fn(),
+        finalizeDriverDisconnect,
+        latchExplicitDisconnect,
+      });
+      // Hang forever until timeout aborts.
+      const connectAutomatic = vi.fn(() => new Promise<void>(() => {}));
+
+      renderHook(() => {
+        useProtocolRfAutoConnect({
+          protocol: 'meshtastic',
+          state: disconnected,
+          connectAutomatic,
+        });
+      });
+
+      // Flush session-ready poll + serial connect start (avoid waitFor under fake timers).
+      await vi.advanceTimersByTimeAsync(0);
+      expect(connectAutomatic).toHaveBeenCalledWith('serial', undefined, 'port-1');
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(finalizeDriverDisconnect).toHaveBeenCalledWith({ disconnectDriver: true });
+      expect(latchExplicitDisconnect).toHaveBeenCalled();
+      expect(mocks.notifyNobleBlePrimaryAutoConnectSettled).toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'mcL0762 [useProtocolRfAutoConnect] meshtastic auto-connect timed out',
+        ),
+      );
+    } finally {
+      restoreWarn();
+    }
+  });
+
+  it('does not tear down when the gate was cancelled by a newer manual connect', async () => {
+    const { spy: warnSpy, restore: restoreWarn } = mockConsoleWarn();
+    try {
+      const finalizeDriverDisconnect = vi.fn(async () => {});
+      mocks.tryGetMeshtasticSession.mockReturnValue({
+        connectAutomatic: vi.fn(),
+        finalizeDriverDisconnect,
+        latchExplicitDisconnect: vi.fn(() => true),
+      });
+      const connectAutomatic = vi.fn(() => new Promise<void>(() => {}));
+      const { cancelProtocolRfAutoConnect } =
+        await import('@/renderer/lib/protocolRfAutoConnectGate');
+
+      renderHook(() => {
+        useProtocolRfAutoConnect({
+          protocol: 'meshtastic',
+          state: disconnected,
+          connectAutomatic,
+        });
+      });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(connectAutomatic).toHaveBeenCalled();
+      // Manual Connect / Cancel flips the gate while startup timer is still armed.
+      cancelProtocolRfAutoConnect('meshtastic');
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'mcL0762 [useProtocolRfAutoConnect] meshtastic auto-connect timed out',
+        ),
+      );
+      expect(finalizeDriverDisconnect).not.toHaveBeenCalled();
+      expect(mocks.notifyNobleBlePrimaryAutoConnectSettled).toHaveBeenCalled();
+    } finally {
+      restoreWarn();
+    }
+  });
+
+  it('falls back to BLE after a hung serial open is aborted at 30s', async () => {
+    const { spy: warnSpy, restore: restoreWarn } = mockConsoleWarn();
+    try {
+      const finalizeDriverDisconnect = vi.fn(async () => {});
+      mocks.tryGetMeshcoreSession.mockReturnValue({
+        connectAutomatic: vi.fn(),
+        finalizeDriverDisconnect,
+        latchExplicitDisconnect: vi.fn(() => true),
+      });
+      mocks.loadLastConnection.mockReturnValue({
+        type: 'serial',
+        serialPortId: 'port-1',
+        bleDeviceId: 'ble-fallback',
+        bleDeviceName: 'Radio',
+      });
+      mocks.loadLastBleDeviceId.mockReturnValue('ble-fallback');
+      mocks.awaitReticulumBleCoexistenceClear.mockResolvedValue(undefined);
+      mocks.reconnectBleWithScan.mockImplementation(async (_p, _id, attempt) => {
+        await attempt();
+      });
+      let rejectSerial: (error: unknown) => void = () => {};
+      const connectAutomatic = vi
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise<void>((_resolve, reject) => {
+              rejectSerial = reject;
+            }),
+        )
+        .mockResolvedValue(undefined);
+
+      renderHook(() => {
+        useProtocolRfAutoConnect({
+          protocol: 'meshcore',
+          state: disconnected,
+          connectAutomatic,
+        });
+      });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(connectAutomatic).toHaveBeenCalledWith('serial', undefined, 'port-1');
+      await vi.advanceTimersByTimeAsync(30_000);
+      await Promise.resolve();
+      expect(finalizeDriverDisconnect).toHaveBeenCalledWith({ disconnectDriver: true });
+      rejectSerial(new DOMException('Serial auto-connect aborted', 'AbortError'));
+      for (let i = 0; i < 10; i += 1) {
+        await Promise.resolve();
+      }
+      expect(connectAutomatic).toHaveBeenCalledWith('ble', undefined, undefined, 'ble-fallback');
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'mcL0762 [useProtocolRfAutoConnect] meshcore auto-connect timed out',
+        ),
+      );
+    } finally {
+      restoreWarn();
+    }
+  });
+
+  it('falls back to BLE when a hung serial open resolves after the 30s abort', async () => {
+    const finalizeDriverDisconnect = vi.fn(async () => {});
+    mocks.tryGetMeshcoreSession.mockReturnValue({
+      connectAutomatic: vi.fn(),
+      finalizeDriverDisconnect,
+      latchExplicitDisconnect: vi.fn(() => true),
+    });
+    mocks.loadLastConnection.mockReturnValue({
+      type: 'serial',
+      serialPortId: 'port-1',
+      bleDeviceId: 'ble-fallback',
+      bleDeviceName: 'Radio',
+    });
+    mocks.loadLastBleDeviceId.mockReturnValue('ble-fallback');
+    mocks.awaitReticulumBleCoexistenceClear.mockResolvedValue(undefined);
+    mocks.reconnectBleWithScan.mockImplementation(async (_p, _id, attempt) => {
+      await attempt();
+    });
+    let resolveSerial: () => void = () => {};
+    const connectAutomatic = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveSerial = resolve;
+          }),
+      )
+      .mockResolvedValue(undefined);
+
+    renderHook(() => {
+      useProtocolRfAutoConnect({
+        protocol: 'meshcore',
+        state: disconnected,
+        connectAutomatic,
+      });
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(connectAutomatic).toHaveBeenCalledWith('serial', undefined, 'port-1');
+    await vi.advanceTimersByTimeAsync(30_000);
+    await Promise.resolve();
+    expect(finalizeDriverDisconnect).toHaveBeenCalledWith({ disconnectDriver: true });
+    resolveSerial();
+    for (let i = 0; i < 10; i += 1) {
+      await Promise.resolve();
+    }
+    expect(connectAutomatic).toHaveBeenCalledWith('ble', undefined, undefined, 'ble-fallback');
+    expect(mocks.saveLastConnection).toHaveBeenCalledWith(
+      'meshcore',
+      expect.objectContaining({ type: 'ble', bleDeviceId: 'ble-fallback' }),
+    );
+  });
+
+  it('does not tear down BLE fallback scanning after serial already failed', async () => {
+    const finalizeDriverDisconnect = vi.fn(async () => {});
+    mocks.tryGetMeshcoreSession.mockReturnValue({
+      connectAutomatic: vi.fn(),
+      finalizeDriverDisconnect,
+      latchExplicitDisconnect: vi.fn(() => true),
+    });
+    mocks.loadLastConnection.mockReturnValue({
+      type: 'serial',
+      serialPortId: 'port-1',
+      bleDeviceId: 'ble-fallback',
+    });
+    mocks.loadLastBleDeviceId.mockReturnValue('ble-fallback');
+    mocks.awaitReticulumBleCoexistenceClear.mockResolvedValue(undefined);
+    mocks.reconnectBleWithScan.mockImplementation(() => new Promise<void>(() => {}));
+    const connectAutomatic = vi.fn().mockRejectedValueOnce(new Error('serial port missing'));
+
+    renderHook(() => {
+      useProtocolRfAutoConnect({
+        protocol: 'meshcore',
+        state: disconnected,
+        connectAutomatic,
+      });
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.reconnectBleWithScan).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(finalizeDriverDisconnect).not.toHaveBeenCalled();
+  });
+});

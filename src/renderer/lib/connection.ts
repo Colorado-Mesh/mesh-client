@@ -23,10 +23,20 @@ import {
 } from './reticulum/reticulumBleAdapterLease';
 import { getReticulumBleBondDesyncActive } from './reticulum/reticulumBleBondDesync';
 import {
+  beginExclusiveSerialClaim,
   logLoraSerialConnectedSnapshot,
-  releaseConflictingSerialSessions,
+  publishSerialOpenHold,
+  releaseConflictingSerialSessionsUnlocked,
+  withExclusiveSerialPortClaim,
 } from './serialPortClaim';
-import { SERIAL_OPEN_TIMEOUT_MS, withSerialTransportTimeout } from './serialPortRecovery';
+import {
+  closeSerialPortIfOpen,
+  deassertSerialControlLines,
+  SERIAL_OPEN_TIMEOUT_MS,
+  withSerialTransportTimeout,
+} from './serialPortRecovery';
+
+export { closeSerialPortIfOpen };
 import {
   getPortSignature,
   isAmbiguousSerialPortMatchError,
@@ -252,12 +262,27 @@ export async function createConnection(
           );
         }, SERIAL_OPEN_TIMEOUT_MS);
       };
+      let endSerialClaim: (() => void) | undefined;
+      let serialClaimAbandoned = false;
       serialApi.requestPort = async (options?: { filters?: unknown[] }) => {
         const p = await origRequestPort(options);
         startSerialOpenDeadline();
         capturedSerialPort = p;
-        await releaseConflictingSerialSessions('meshtastic', p);
-        await closeSerialPortIfOpen(p);
+        const end = await beginExclusiveSerialClaim('meshtastic');
+        // Deadline may have fired while we waited on the claim queue — do not leak the lock.
+        if (serialClaimAbandoned) {
+          end();
+          throw new Error(`Serial connection timed out after ${SERIAL_OPEN_TIMEOUT_MS / 1000}s`);
+        }
+        endSerialClaim = end;
+        try {
+          await releaseConflictingSerialSessionsUnlocked('meshtastic', p);
+          await closeSerialPortIfOpen(p);
+        } catch (err) {
+          endSerialClaim();
+          endSerialClaim = undefined;
+          throw err;
+        }
         return p;
       };
       try {
@@ -265,13 +290,47 @@ export async function createConnection(
         try {
           transport = await Promise.race([serialPromise, openTimeoutPromise]);
         } catch (err) {
+          const timedOut =
+            err instanceof Error && err.message.startsWith('Serial connection timed out');
+          if (timedOut) {
+            void serialPromise.then(
+              (late) => {
+                const opened = late as { disconnect?: () => Promise<void> };
+                const port = capturedSerialPort;
+                void Promise.resolve()
+                  .then(() =>
+                    typeof opened.disconnect === 'function' ? opened.disconnect() : undefined,
+                  )
+                  .catch((e: unknown) => {
+                    console.debug(
+                      '[connection] late TransportWebSerial.create disconnect ' +
+                        (e instanceof Error ? e.message : String(e)),
+                    );
+                  })
+                  .finally(() => {
+                    if (port) void closeSerialPortIfOpen(port);
+                  });
+              },
+              () => undefined,
+            );
+          }
           console.debug(
             `[connection] TransportWebSerial.create failed ${err instanceof Error ? err.message : String(err)}`,
           );
           logLoraSerialConnectedSnapshot('open failed', 'meshtastic');
           rethrowIfTransportWebSerialPipeToFailed(err, 'TransportWebSerial.create');
         }
+        // DTR/RTS and the published hold stay inside the claim so a peer cannot
+        // open the CDC between create() and session registration.
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- requestPort hook assigns the port
+        if (capturedSerialPort) {
+          await deassertSerialControlLines(capturedSerialPort);
+          publishSerialOpenHold('meshtastic', capturedSerialPort);
+        }
       } finally {
+        serialClaimAbandoned = true;
+        endSerialClaim?.();
+        endSerialClaim = undefined;
         if (openTimeoutId !== undefined) clearTimeout(openTimeoutId);
         serialApi.requestPort = origRequestPort;
       }
@@ -372,38 +431,6 @@ export function getBlePeripheralIdFromMeshTransport(transport: unknown): string 
   return null;
 }
 
-/** Best-effort cancel/abort of Web Serial streams, then close (orphaned locks). */
-export async function closeSerialPortIfOpen(port: SerialPort): Promise<void> {
-  if (!port.readable && !port.writable) return;
-  const readable = port.readable;
-  if (readable && typeof readable.cancel === 'function') {
-    try {
-      await readable.cancel();
-    } catch (e) {
-      console.debug(
-        `[connection] closeSerialPortIfOpen readable.cancel ${e instanceof Error ? e.message : String(e)}`,
-      );
-    }
-  }
-  const writable = port.writable;
-  if (writable && typeof writable.abort === 'function') {
-    try {
-      await writable.abort();
-    } catch (e) {
-      console.debug(
-        `[connection] closeSerialPortIfOpen writable.abort ${e instanceof Error ? e.message : String(e)}`,
-      );
-    }
-  }
-  try {
-    await port.close();
-  } catch (e) {
-    console.debug(
-      `[connection] closeSerialPortIfOpen ${e instanceof Error ? e.message : String(e)}`,
-    );
-  }
-}
-
 /**
  * Attempt to reconnect to a previously-granted serial port without
  * requiring a new user gesture. Uses navigator.serial.getPorts() to
@@ -435,25 +462,28 @@ export async function reconnectSerial(lastPortId?: string | null): Promise<MeshD
     }
     throw err;
   }
-  await releaseConflictingSerialSessions('meshtastic', port);
-  await closeSerialPortIfOpen(port);
-  persistSerialPortIdentity(port);
-  console.debug(
-    `[connection] reconnectSerial: using port portId=${(port as SerialPort & { portId?: string }).portId ?? 'none'} usbVendor=${port.getInfo().usbVendorId ?? 'n/a'} usbProduct=${port.getInfo().usbProductId ?? 'n/a'}`,
-  );
-
-  assertMeshtasticSerialWebStreamsAvailable();
-  console.debug(
-    `[connection] reconnectSerial Web Streams OK ${formatJsonForRendererLog({
-      ...getMeshtasticStreamsDiagnostics(),
-    })}`,
-  );
   let transport: Awaited<ReturnType<typeof TransportWebSerial.createFromPort>>;
   try {
-    transport = await withSerialTransportTimeout(
-      TransportWebSerial.createFromPort(port, 115200),
-      'Meshtastic serial reconnect',
-    );
+    transport = await withExclusiveSerialPortClaim('meshtastic', port, async () => {
+      await closeSerialPortIfOpen(port);
+      persistSerialPortIdentity(port);
+      console.debug(
+        `[connection] reconnectSerial: using port portId=${(port as SerialPort & { portId?: string }).portId ?? 'none'} usbVendor=${port.getInfo().usbVendorId ?? 'n/a'} usbProduct=${port.getInfo().usbProductId ?? 'n/a'}`,
+      );
+
+      assertMeshtasticSerialWebStreamsAvailable();
+      console.debug(
+        `[connection] reconnectSerial Web Streams OK ${formatJsonForRendererLog({
+          ...getMeshtasticStreamsDiagnostics(),
+        })}`,
+      );
+      const created = await withSerialTransportTimeout(
+        TransportWebSerial.createFromPort(port, 115200),
+        'Meshtastic serial reconnect',
+      );
+      await deassertSerialControlLines(port);
+      return created;
+    });
   } catch (err) {
     console.warn(
       `mcL0806 [connection] TransportWebSerial.createFromPort failed ${err instanceof Error ? err.message : String(err)}`,

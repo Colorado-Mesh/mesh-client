@@ -77,7 +77,7 @@ describe('ConnectionDriver', () => {
     vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
     vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
 
-    const identityId = await connectionDriver.connect('meshtastic', params);
+    const { identityId } = await connectionDriver.connect('meshtastic', params);
     expect(getIdentity(identityId)?.signature).toBe(`meshtastic:ble:${peripheralId}`);
     expect(connectionDriver.getHandle(identityId)).toBe(fakeHandle);
     expect(connectionDriver.lookupIdentityId(`meshtastic:ble:${peripheralId}`)).toBe(identityId);
@@ -85,6 +85,36 @@ describe('ConnectionDriver', () => {
     await connectionDriver.disconnect(identityId);
     expect(connectionDriver.getHandle(identityId)).toBeNull();
     expect(useConnectionStore.getState().connections[identityId].status).toBe('disconnected');
+  });
+
+  it('disconnectTransport releases only the opened slot', async () => {
+    const keepHandle = { kind: 'keep' } as unknown as MeshDevice;
+    const dropHandle = { kind: 'drop' } as unknown as MeshDevice;
+    vi.spyOn(meshtasticProtocol, 'createDevice')
+      .mockResolvedValueOnce(keepHandle)
+      .mockResolvedValueOnce(dropHandle);
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
+
+    const first = await connectionDriver.connect('meshtastic', {
+      type: 'ble',
+      peripheralId: `keep-${Date.now()}`,
+    });
+    // Force a second slot onto the same identity (superseded-open shape).
+    connectionDriver.registerTransportKeys(first.identityId, `meshtastic:ble:drop-${Date.now()}`);
+    const second = await connectionDriver.connect('meshtastic', {
+      type: 'ble',
+      peripheralId: `drop-${Date.now()}`,
+    });
+    expect(second.identityId).toBe(first.identityId);
+    expect(second.transportId).not.toBe(first.transportId);
+
+    await connectionDriver.disconnectTransport(second.transportId);
+    expect(connectionDriver.getSlot(second.transportId)).toBeUndefined();
+    expect(connectionDriver.getSlot(first.transportId)?.handle).toBe(keepHandle);
+    expect(connectionDriver.getHandle(first.identityId)).toBe(keepHandle);
+
+    await connectionDriver.disconnect(first.identityId);
   });
 
   it('connect with skipDiscoverSelf skips protocol.discoverSelf', async () => {
@@ -99,7 +129,7 @@ describe('ConnectionDriver', () => {
       publicKey: new Uint8Array(32).fill(9),
     });
 
-    const identityId = await connectionDriver.connect('meshcore', params, {
+    const { identityId } = await connectionDriver.connect('meshcore', params, {
       skipDiscoverSelf: true,
     });
     expect(discoverSelf).not.toHaveBeenCalled();
@@ -117,7 +147,7 @@ describe('ConnectionDriver', () => {
     vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
     vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
 
-    const identityId = await connectionDriver.connect('meshtastic', params);
+    const { identityId } = await connectionDriver.connect('meshtastic', params);
     expect(useConnectionStore.getState().connections[identityId].connectionType).toBe('tcp');
 
     await connectionDriver.disconnect(identityId);
@@ -145,7 +175,7 @@ describe('ConnectionDriver', () => {
     vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
     vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
 
-    const identityId = await connectionDriver.connect('meshtastic', params);
+    const { identityId } = await connectionDriver.connect('meshtastic', params);
     expect(identityId).toBe(existingId);
     expect(connectionDriver.lookupIdentityId(`meshtastic:ble:${peripheralId}`)).toBe(existingId);
     await connectionDriver.disconnect(identityId);
@@ -158,7 +188,7 @@ describe('ConnectionDriver', () => {
     vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
     vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
 
-    const connectedId = await connectionDriver.connect('meshtastic', params);
+    const { identityId: connectedId } = await connectionDriver.connect('meshtastic', params);
     const connectedKey = `meshtastic:ble:${peripheralId}`;
 
     const staleId = `stale-${Date.now()}`;

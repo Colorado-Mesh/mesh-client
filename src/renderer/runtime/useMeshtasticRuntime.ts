@@ -255,7 +255,11 @@ import { consumeMqttUserDisconnect } from '../lib/mqttDisconnectIntent';
 import { OFFLINE_MESHTASTIC_IDENTITY_ID } from '../lib/offlineProtocolIdentities';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
-import { isProtocolRfAutoConnectCancelled } from '../lib/protocolRfAutoConnectGate';
+import {
+  consumeProtocolSerialAutoConnectOpenGuard,
+  isProtocolRfAutoConnectCancelled,
+  isProtocolSerialAutoConnectOpenRejected,
+} from '../lib/protocolRfAutoConnectGate';
 import { MESHTASTIC_CAPABILITIES } from '../lib/radio/BaseRadioProvider';
 import { clearRadioSelfPosition, readRadioSelfPosition } from '../lib/radioSelfPosition';
 import type { MeshtasticRawPacketEntry } from '../lib/rawPacketLogConstants';
@@ -275,6 +279,7 @@ import {
   captureSerialIdentityForRediscovery,
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
+import { getSerialOpenHold, releasePublishedSerialOpenHold } from '../lib/serialPortClaim';
 import {
   escalateSerialReconnectExhaustion,
   forgetGrantedSerialPortBestEffort,
@@ -2288,7 +2293,7 @@ export function useMeshtasticRuntime() {
             ? transportOpts.httpAddress
             : undefined,
       });
-      const identityId = await connectionDriver.connect('meshtastic', params);
+      const { identityId } = await connectionDriver.connect('meshtastic', params);
       meshtasticDriverConnectedRef.current = true;
       const device = connectionDriver.getHandle(identityId) as MeshDevice | null;
       if (!device) {
@@ -3381,6 +3386,8 @@ export function useMeshtasticRuntime() {
       lastSerialPortId?: string | null,
       blePeripheralId?: string,
     ) => {
+      const serialOpenGuard =
+        type === 'serial' ? consumeProtocolSerialAutoConnectOpenGuard('meshtastic') : undefined;
       const attemptGeneration = await prepareRfConnect(
         type,
         httpAddress,
@@ -3396,6 +3403,9 @@ export function useMeshtasticRuntime() {
           blePeripheralId,
           lastSerialPortId,
         });
+        if (type === 'serial' && isProtocolSerialAutoConnectOpenRejected(serialOpenGuard)) {
+          throw new Error(MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE);
+        }
         await attachRfSession(opened.driverIdentityId, type, opened.device, attemptGeneration);
       };
       try {
@@ -5309,19 +5319,22 @@ export function useMeshtasticRuntime() {
     serialRediscoveryStopRef.current?.();
     serialRediscoveryStopRef.current = null;
     latchExplicitDisconnect();
+    await releasePublishedSerialOpenHold('meshtastic');
     await finalizeDriverDisconnect({ disconnectDriver: true });
   };
 
   useEffect(() => {
     registerMeshtasticSerialDisconnectTarget({
       isSerialConnected: () =>
-        connectionParamsRef.current?.type === 'serial' &&
-        (deviceRef.current != null || meshtasticDriverConnectedRef.current),
+        getSerialOpenHold('meshtastic') != null ||
+        (connectionParamsRef.current?.type === 'serial' &&
+          (deviceRef.current != null || meshtasticDriverConnectedRef.current)),
       getOpenSerialPort: () => {
         const fromParams = connectionParamsRef.current?.serialPort ?? null;
         if (fromParams) return fromParams;
         const device = deviceRef.current;
-        return device ? getSerialPortFromMeshTransport(device.transport) : null;
+        const fromDevice = device ? getSerialPortFromMeshTransport(device.transport) : null;
+        return fromDevice ?? getSerialOpenHold('meshtastic');
       },
       onDisconnected: () => handleConnectionLostRef.current(),
       releaseHold: () => releaseSerialHoldRef.current(),

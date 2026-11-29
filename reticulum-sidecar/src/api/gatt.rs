@@ -92,6 +92,12 @@ pub async fn gatt_scan(
     }
 }
 
+/// Wake an in-flight GATT scan sleep and let the scan lease run `stop_scan` cleanup.
+pub async fn gatt_scan_stop(State(stack): State<Arc<StackHandle>>) -> Json<serde_json::Value> {
+    stack.gatt().cancel_scan();
+    Json(serde_json::json!({ "ok": true }))
+}
+
 /// Drop LoRa GATT sessions + btleplug CBCentralManager for RNode bond recovery.
 pub async fn gatt_release_central(
     State(stack): State<Arc<StackHandle>>,

@@ -97,6 +97,8 @@ function maybeNudge(
 export function noteSerialTransportLoss(opts?: {
   connectionType?: ConnectionType | null;
   identityId?: IdentityId | null;
+  /** Owning LoRa protocol when known — keeps Log/Analyze from mislabeling MeshCore vs Meshtastic. */
+  protocol?: 'meshtastic' | 'meshcore' | 'meshcom' | null;
 }): void {
   const connectionType =
     opts?.connectionType ??
@@ -105,7 +107,8 @@ export function noteSerialTransportLoss(opts?: {
   const state = getSerialHealthState(opts?.identityId);
   state.lastTransportLossAt = Date.now();
   state.deliveryFailCountSinceLoss = 0;
-  console.warn('mcL1131 [serialDeliveryHealth] transport-loss');
+  const protocolTag = opts?.protocol ? ` protocol=${opts.protocol}` : '';
+  console.warn(`mcL1131 [serialDeliveryHealth] transport-loss${protocolTag}`);
 }
 
 /**
@@ -118,6 +121,7 @@ export function noteSerialDeliveryFailure(opts: {
   reason: SerialDeliveryFailureReason;
   connectionType?: ConnectionType | null;
   identityId?: IdentityId | null;
+  protocol?: 'meshtastic' | 'meshcore' | 'meshcom' | null;
 }): void {
   const connectionType =
     opts.connectionType ??
@@ -127,7 +131,11 @@ export function noteSerialDeliveryFailure(opts: {
   const state = getSerialHealthState(opts.identityId);
 
   if (opts.reason === 'transport-loss') {
-    noteSerialTransportLoss({ connectionType, identityId: opts.identityId });
+    noteSerialTransportLoss({
+      connectionType,
+      identityId: opts.identityId,
+      protocol: opts.protocol,
+    });
     return;
   }
 

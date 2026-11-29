@@ -540,7 +540,8 @@
     "meshcomWatchlistHeading": "Elenco di controllo dei nominativi MeshCom",
     "verboseLogging": "Includi debug e informazioni nei registri",
     "verboseLoggingDesc": "Disattivata per impostazione predefinita, in modo che le esportazioni rimangano di dimensioni ridotte. Attiva, riproduci il problema, quindi esporta per GitHub. Quando segnali un problema, cita tutti i codici mcL#### presenti nel registro.",
-    "verboseLoggingSupportHint": "Per i bug difficili da riprodurre, attiva l'opzione Scrivi debug e informazioni nel file di registro nel pannello App → Registro, riproduci il problema, quindi seleziona Esporta. Le esportazioni di assistenza includono sempre il registro completo su disco. Quando segnali un problema, riporta tutti i codici mcL####."
+    "verboseLoggingSupportHint": "Per i bug difficili da riprodurre, attiva l'opzione Scrivi debug e informazioni nel file di registro nel pannello App → Registro, riproduci il problema, quindi seleziona Esporta. Le esportazioni di assistenza includono sempre il registro completo su disco. Quando segnali un problema, riporta tutti i codici mcL####.",
+    "reachCheckSection": "Reach check"
   },
   "aria": {
     "closeDialog": "Chiudi finestra",
@@ -2024,7 +2025,8 @@
     },
     "coloradoServerNote": "Colorado Mesh è per gli utenti della rete mesh dell'area del Colorado. Scegli il codice IATA del tuo aeroporto locale qui sotto per il prefisso dell'argomento MQTT.",
     "savedDevicesConnected": "Connesso",
-    "savedDevicesConnectedAria": "{{name}} è la connessione attiva"
+    "savedDevicesConnectedAria": "{{name}} è la connessione attiva",
+    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Impossibile caricare i membri: {{message}}",
@@ -3148,7 +3150,10 @@
     "autoOffloadWhenFull": "Spegnimento automatico quando la radio è piena",
     "autoOffloadWhenFullLabel": "Spegnimento automatico quando pieno",
     "autoOffloadWhenFullDesc": "Quando il compagno segnala che la memoria dei contatti è piena, scarica automaticamente i contatti nel database dell'app (come Offload).",
-    "overwriteOldestEvictsNote": "È attiva anche la sovrascrittura più vecchia. La radio sostituisce i vecchi contatti senza salvarli nell'app; l'auto-offload tenta di eseguire per primo, ma i contatti sostituiti durante la disconnessione dell'app vengono persi."
+    "overwriteOldestEvictsNote": "È attiva anche la sovrascrittura più vecchia. La radio sostituisce i vecchi contatti senza salvarli nell'app; l'auto-offload tenta di eseguire per primo, ma i contatti sostituiti durante la disconnessione dell'app vengono persi.",
+    "contactsFullAlarmDismiss": "Don't remind me about full radio contacts",
+    "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
+    "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Privacy della telemetria",
@@ -5405,7 +5410,8 @@
       "unreachable": "irragiungibile",
       "unknown": "errore sconosciuto"
     },
-    "frequencyRangeError": "Inserisci una frequenza compresa tra {{min}} e {{max}} MHz."
+    "frequencyRangeError": "Inserisci una frequenza compresa tra {{min}} e {{max}} MHz.",
+    "contactsFullAlarmDontRemind": "Don't remind me"
   },
   "rawPacketLog": {
     "filterPackets": "Filtra i pacchetti",
@@ -9412,6 +9418,55 @@
     "tourLastHint": "Puoi modificare i protocolli in qualsiasi momento in App > Protocolli.",
     "next": "Avanti",
     "done": "Fine"
+  },
+  "reachCheck": {
+    "serverLabel": "Server di verifica della portata",
+    "serverPlaceholder": "https://healthcheck.example.org",
+    "serverHelp": "Qualsiasi server di controllo dello stato della mesh. Chiedi alla tua community il suo indirizzo.",
+    "serverInvalid": "Inserisci un indirizzo https://.",
+    "serverNotPublic": "Utilizzare l'indirizzo Internet pubblico del server.",
+    "lineWaiting": "Controllo della portata: in attesa degli osservatori",
+    "lineResults": "Controllo della portata: {{summary}}",
+    "lineFinished": "Controllo della portata completato: {{summary}}",
+    "lineFinishedNone": "Controllo della portata terminato: nessun osservatore lo ha sentito",
+    "lineGone": "Controllo della portata: i risultati non sono più sul server",
+    "lineUnreachable": "Controllo della raggiungibilità: server non raggiungibile",
+    "lineObservers_one": "{{seen}} di {{count}} osservatore",
+    "lineObservers_other": "{{seen}} di {{count}} osservatori",
+    "lineRepeaters_one": "{{count}} ripetitore",
+    "lineRepeaters_other": "{{count}} ripetitori",
+    "lineFarthest": "più lontano {{distance}}",
+    "lineFullResults": "Risultati finali",
+    "toolbarButton": "Controllo della portata",
+    "toolbarHint": "Invia un codice di verifica della portata e scopri quali osservatori lo sentono",
+    "dialogTitle": "Controllo della portata",
+    "saveAndRun": "Salva ed esegui",
+    "addAndRun": "Aggiungi ed esegui",
+    "turnstileBody": "{{host}} richiede un controllo del browser prima di fornire i codici. Aprilo nel tuo browser, ottieni un codice lì e invialo nella chat del canale appena aperta.",
+    "openHost": "Apri {{host}}",
+    "confirmAddBody": "Questo server è in ascolto su {{name}}, che non è presente sulla tua radio. Vuoi aggiungerlo allo slot canale {{slot}}?",
+    "pasteKeyBody": "Questo server ascolta su {{name}}, un canale con una propria chiave. Incolla la chiave di 32 caratteri per aggiungerla.",
+    "keyLabel": "Codice canale",
+    "keyBadFormat": "Inserisci la chiave di 32 caratteri, utilizzando i numeri da 0 a 9 e le lettere dalla a alla f.",
+    "keyWrongHash": "Questa chiave non è quella con cui ascolta questo server.",
+    "errorInvalidUrl": "L'indirizzo del server salvato non è valido. Controllalo nelle impostazioni dell'app.",
+    "errorNotPublic": "Il server deve essere connesso a Internet pubblico.",
+    "errorNetwork": "Impossibile raggiungere il server. Controlla l'indirizzo e la tua connessione Internet.",
+    "errorHttp": "Il server ha risposto con un errore. Riprova più tardi.",
+    "errorTurnstile": "Questo server richiede un controllo del browser. Aprilo nel tuo browser per ottenere un codice.",
+    "errorRateLimited": "Il server sta limitando i nuovi controlli. Riprova tra {{minutes}} min.",
+    "errorRateLimitedLater": "Il server sta limitando i nuovi controlli. Riprova più tardi.",
+    "errorNotConfigured": "Questo server non ha alcun canale di prova configurato.",
+    "errorNoObservers": "Al momento, questo server non ha osservatori da controllare.",
+    "errorInvalidResponse": "La risposta del server non è stata compresa.",
+    "errorSessionNotFound": "Il server ha perso questo conto. Riprova.",
+    "errorKeyMismatch": "Il tuo canale {{name}} utilizza una chiave diversa da quella di questo server, pertanto il server non può leggerlo. Correggi o rimuovi quel canale, quindi riprova.",
+    "errorSlotsFull": "Tutti gli slot dei canali sono in uso. Rimuovi un canale, quindi riprova.",
+    "errorSendFailed": "Impossibile inviare il codice. Controlla la connessione radio e riprova.",
+    "errorChannelTimeout": "Il canale è stato aggiunto ma non è apparso nella chat. Riprova.",
+    "errorAddFailed": "Impossibile aggiungere {{name}} alla radio.",
+    "errorChanged": "La radio o i suoi canali sono cambiati durante il controllo, quindi non è stato inviato nulla. Riprova.",
+    "serverSaveFailed": "Impossibile salvare l'indirizzo. Riprova."
   },
   "sitePlanner": {
     "button": "Site plan",

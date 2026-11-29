@@ -163,18 +163,59 @@ impl Drop for ScanLease {
     }
 }
 
+/// Test helper around [`serialized_scan_abortable`] without Cancel handles.
+#[cfg(test)]
 async fn serialized_scan<T>(
     lock: &Arc<Mutex<()>>,
     scan: impl Future<Output = Result<T, GattError>>,
     stop: impl Future<Output = ()> + Send + 'static,
 ) -> Result<T, GattError> {
+    match serialized_scan_abortable(lock, None, None, scan, stop).await? {
+        Some(v) => Ok(v),
+        None => Err(GattError::new(
+            GattErrorCode::Internal,
+            "scan cancelled without abort handles",
+        )),
+    }
+}
+
+/// Cancel during the lock wait returns `Ok(None)` without a lease.
+async fn serialized_scan_abortable<T>(
+    lock: &Arc<Mutex<()>>,
+    abort: Option<&Notify>,
+    abort_pending: Option<&AtomicBool>,
+    scan: impl Future<Output = Result<T, GattError>>,
+    stop: impl Future<Output = ()> + Send + 'static,
+) -> Result<Option<T>, GattError> {
+    let owned = match (abort, abort_pending) {
+        (Some(abort), Some(pending)) => loop {
+            if pending.load(Ordering::SeqCst) {
+                return Ok(None);
+            }
+            let notified = abort.notified();
+            tokio::pin!(notified);
+            // Register before re-check so Cancel between check and wait is not lost.
+            if pending.load(Ordering::SeqCst) {
+                return Ok(None);
+            }
+            tokio::select! {
+                guard = Arc::clone(lock).lock_owned() => break guard,
+                () = &mut notified => {
+                    if pending.load(Ordering::SeqCst) {
+                        return Ok(None);
+                    }
+                }
+            }
+        },
+        _ => Arc::clone(lock).lock_owned().await,
+    };
     let lease = ScanLease {
-        lock: Some(Arc::clone(lock).lock_owned().await),
+        lock: Some(owned),
         stop: Some(Box::pin(stop)),
     };
     let result = scan.await;
     lease.finish().await;
-    result
+    Ok(Some(result?))
 }
 
 /// WinRT `ReadValueAsync` has no deadline of its own; one wedged read must not stall
@@ -543,6 +584,10 @@ pub struct BtleplugBackend {
     adapter: Adapter,
     scan_lock: Arc<Mutex<()>>,
     scan_needs_stop: Arc<AtomicBool>,
+    /// Wakes an in-flight scan sleep so Cancel can stop the adapter promptly.
+    scan_abort: Arc<Notify>,
+    /// Retained Cancel bit shared with [`LazyBtleplugBackend`] (Notify alone loses waiters).
+    scan_abort_pending: Arc<AtomicBool>,
     open: Mutex<HashMap<String, OpenConn>>,
     /// RSSI from the most recent advertisement / scan, keyed by normalized connect address.
     /// `std` mutex: sync helpers must not silently drop samples via `try_lock`.
@@ -550,7 +595,11 @@ pub struct BtleplugBackend {
 }
 
 impl BtleplugBackend {
-    pub async fn try_new() -> Result<Self, GattError> {
+    /// Construct with shared abort handles so [`LazyBtleplugBackend`] can cancel scans.
+    pub async fn try_new_with_abort(
+        scan_abort: Arc<Notify>,
+        scan_abort_pending: Arc<AtomicBool>,
+    ) -> Result<Self, GattError> {
         let manager = BtleManager::new().await.map_err(|e| {
             GattError::new(
                 GattErrorCode::AdapterMissing,
@@ -568,6 +617,8 @@ impl BtleplugBackend {
             adapter,
             scan_lock: Arc::new(Mutex::new(())),
             scan_needs_stop: Arc::new(AtomicBool::new(false)),
+            scan_abort,
+            scan_abort_pending,
             open: Mutex::new(HashMap::new()),
             last_seen_rssi: std::sync::Mutex::new(HashMap::new()),
         })
@@ -637,8 +688,10 @@ impl BtleplugBackend {
     ) -> Result<Vec<ScannedDevice>, GattError> {
         let stop_adapter = self.adapter.clone();
         let needs_stop = Arc::clone(&self.scan_needs_stop);
-        serialized_scan(
+        let scanned = serialized_scan_abortable(
             &self.scan_lock,
+            Some(&self.scan_abort),
+            Some(&self.scan_abort_pending),
             async {
                 if self.scan_needs_stop.load(Ordering::Relaxed) {
                     tokio::time::timeout(Duration::from_secs(3), self.adapter.stop_scan())
@@ -661,7 +714,22 @@ impl BtleplugBackend {
                 self.adapter.start_scan(filter).await.map_err(|e| {
                     GattError::new(GattErrorCode::Internal, format!("start_scan: {e}"))
                 })?;
-                tokio::time::sleep(Duration::from_secs(timeout_secs.max(1))).await;
+                let sleep = tokio::time::sleep(Duration::from_secs(timeout_secs.max(1)));
+                tokio::pin!(sleep);
+                let abort = self.scan_abort.notified();
+                tokio::pin!(abort);
+                // Register before consuming pending so Cancel mid-setup is not lost.
+                if self.scan_abort_pending.swap(false, Ordering::SeqCst) {
+                    tracing::info!(target: "gatt", "gatt scan aborted before sleep");
+                } else {
+                    tokio::select! {
+                        () = &mut sleep => {}
+                        () = &mut abort => {
+                            self.scan_abort_pending.store(false, Ordering::SeqCst);
+                            tracing::info!(target: "gatt", "gatt scan aborted by client");
+                        }
+                    }
+                }
                 Ok(())
             },
             async move {
@@ -675,6 +743,10 @@ impl BtleplugBackend {
             },
         )
         .await?;
+        if scanned.is_none() {
+            self.scan_abort_pending.store(false, Ordering::SeqCst);
+            return Ok(Vec::new());
+        }
         let peris =
             self.adapter.peripherals().await.map_err(|e| {
                 GattError::new(GattErrorCode::Internal, format!("peripherals: {e}"))
@@ -977,6 +1049,10 @@ impl BleBackend for BtleplugBackend {
             // out and the Cached fallback hangs for minutes, so post-failure recovery never
             // runs. UUID probe is spawn_blocking-bounded; on Found, reconnect so btleplug
             // clears empty ble_services entries before discover.
+            // WinRT GetGattServicesForUuid during the probe can emit a transient
+            // DeviceDisconnected on some adapters/radios (MeshCom NUS / dual-central). Hold the
+            // recovery latch for the probe itself — Found still uses windows_recovery_reconnect
+            // which re-arms the latch for its intentional drop.
             #[cfg(target_os = "windows")]
             if wants_windows_keep_alive(profile)
                 && remaining_until(deadline)
@@ -991,9 +1067,11 @@ impl BleBackend for BtleplugBackend {
                         addr, profile,
                     ) {
                         Ok(req) => {
-                            match super::windows_gatt_uuid_probe::probe_profile_characteristics(req)
-                                .await
-                            {
+                            ignore_recovery_disconnect.store(true, Ordering::SeqCst);
+                            let probe_outcome =
+                                super::windows_gatt_uuid_probe::probe_profile_characteristics(req)
+                                    .await;
+                            match probe_outcome {
                                 super::windows_gatt_uuid_probe::UuidProbeOutcome::Found => {
                                     tracing::info!(
                                         target: "gatt",
@@ -1001,6 +1079,7 @@ impl BleBackend for BtleplugBackend {
                                         "gatt: windows pre-discover UUID probe found characteristics — reconnecting to refresh btleplug cache"
                                     );
                                     keep_alive = None;
+                                    // windows_recovery_reconnect clears the latch when done.
                                     keep_alive = windows_recovery_reconnect(
                                         &peripheral,
                                         profile,
@@ -1010,6 +1089,7 @@ impl BleBackend for BtleplugBackend {
                                     .await?;
                                 }
                                 outcome => {
+                                    ignore_recovery_disconnect.store(false, Ordering::SeqCst);
                                     tracing::info!(
                                         target: "gatt",
                                         ?outcome,
@@ -1073,11 +1153,13 @@ impl BleBackend for BtleplugBackend {
                             addr, profile,
                         ) {
                             Ok(req) => {
-                                match super::windows_gatt_uuid_probe::probe_profile_characteristics(
-                                    req,
-                                )
-                                .await
-                                {
+                                ignore_recovery_disconnect.store(true, Ordering::SeqCst);
+                                let probe_outcome =
+                                    super::windows_gatt_uuid_probe::probe_profile_characteristics(
+                                        req,
+                                    )
+                                    .await;
+                                match probe_outcome {
                                     super::windows_gatt_uuid_probe::UuidProbeOutcome::Found => {
                                         tracing::info!(
                                             target: "gatt",
@@ -1102,6 +1184,7 @@ impl BleBackend for BtleplugBackend {
                                         .await;
                                     }
                                     outcome => {
+                                        ignore_recovery_disconnect.store(false, Ordering::SeqCst);
                                         tracing::warn!(
                                             target: "gatt",
                                             ?outcome,

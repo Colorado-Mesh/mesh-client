@@ -122,6 +122,7 @@ pub fn router(
         // App-wide GATT (Meshtastic / MeshCore) — same process as Reticulum BLE.
         .route("/api/v1/gatt/availability", get(gatt::gatt_availability))
         .route("/api/v1/gatt/scan", get(gatt::gatt_scan))
+        .route("/api/v1/gatt/scan/stop", post(gatt::gatt_scan_stop))
         .route(
             "/api/v1/gatt/release-central",
             post(gatt::gatt_release_central),

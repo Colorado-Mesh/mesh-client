@@ -27,7 +27,9 @@ vi.mock('../../connection', () => ({
 }));
 
 vi.mock('../../serialPortClaim', () => ({
-  releaseConflictingSerialSessions: vi.fn().mockResolvedValue(undefined),
+  withExclusiveSerialPortClaim: vi.fn(
+    async (_protocol: string, _port: SerialPort, open: () => Promise<unknown>) => open(),
+  ),
   logLoraSerialConnectedSnapshot: vi.fn(),
 }));
 
@@ -36,7 +38,7 @@ import {
   type MeshcoreEchoFilterableConnection,
   patchMeshcoreCompanionTxEchoFilter,
 } from '../../meshcoreCompanionTxEchoFilter';
-import { releaseConflictingSerialSessions } from '../../serialPortClaim';
+import { withExclusiveSerialPortClaim } from '../../serialPortClaim';
 import {
   createMeshCoreConnection,
   patchMeshcoreWebSerialWritable,
@@ -144,13 +146,18 @@ describe('createMeshCoreConnection serial', () => {
 
   it('closes a stale open port before openSerialPort on first connect', async () => {
     webSerialInstances.length = 0;
-    vi.mocked(releaseConflictingSerialSessions).mockClear();
+    vi.mocked(withExclusiveSerialPortClaim).mockClear();
     vi.mocked(closeSerialPortIfOpen).mockClear();
     let releaseResolve: (() => void) | undefined;
     const releasePending = new Promise<void>((resolve) => {
       releaseResolve = resolve;
     });
-    vi.mocked(releaseConflictingSerialSessions).mockImplementationOnce(() => releasePending);
+    vi.mocked(withExclusiveSerialPortClaim).mockImplementationOnce(
+      async (_protocol, _port, open) => {
+        await releasePending;
+        return open();
+      },
+    );
     const port = {
       writable: new WritableStream<Uint8Array>({ write: vi.fn() }),
       readable: new ReadableStream(),
@@ -168,7 +175,11 @@ describe('createMeshCoreConnection serial', () => {
 
     const connectPromise = createMeshCoreConnection({ transport: 'serial' });
     await vi.waitFor(() => {
-      expect(releaseConflictingSerialSessions).toHaveBeenCalledWith('meshcore', port);
+      expect(withExclusiveSerialPortClaim).toHaveBeenCalledWith(
+        'meshcore',
+        port,
+        expect.any(Function),
+      );
     });
     expect(closeSerialPortIfOpen).not.toHaveBeenCalled();
     expect(port.open).not.toHaveBeenCalled();
@@ -181,7 +192,7 @@ describe('createMeshCoreConnection serial', () => {
 
   it('reconnectMeshcoreSerial yields conflicting holders before close/open', async () => {
     webSerialInstances.length = 0;
-    vi.mocked(releaseConflictingSerialSessions).mockClear();
+    vi.mocked(withExclusiveSerialPortClaim).mockClear();
     vi.mocked(closeSerialPortIfOpen).mockClear();
     const portId = 'meshcore-serial-reconnect';
     const port = {
@@ -202,7 +213,11 @@ describe('createMeshCoreConnection serial', () => {
 
     await reconnectMeshcoreSerial(portId);
 
-    expect(releaseConflictingSerialSessions).toHaveBeenCalledWith('meshcore', port);
+    expect(withExclusiveSerialPortClaim).toHaveBeenCalledWith(
+      'meshcore',
+      port,
+      expect.any(Function),
+    );
     expect(closeSerialPortIfOpen).toHaveBeenCalledWith(port);
     expect(port.open).toHaveBeenCalledWith({ baudRate: 115200 });
   });

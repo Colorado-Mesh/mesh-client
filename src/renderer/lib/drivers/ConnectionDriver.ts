@@ -32,6 +32,12 @@ import type {
 } from '../types';
 import { packetRouter } from './PacketRouter';
 
+/** Result of {@link ConnectionDriver.connect} — identity plus the slot created for this open. */
+interface ConnectionDriverConnectResult {
+  identityId: IdentityId;
+  transportId: string;
+}
+
 interface TransportSlot {
   transportId: string;
   identityId: IdentityId;
@@ -162,7 +168,7 @@ class ConnectionDriver {
     protocolType: string,
     params: TransportParams,
     opts?: { skipDiscoverSelf?: boolean },
-  ): Promise<IdentityId> {
+  ): Promise<ConnectionDriverConnectResult> {
     if (protocolType === 'meshcom') {
       // Dynamic import: a static edge to meshcomProtocolLoader pulled ConnectionDriver +
       // MeshCore/Meshtastic protocols into the meshcom-runtime Rolldown group (mis-attributed
@@ -287,7 +293,34 @@ class ConnectionDriver {
       setActiveIdentity(identityId);
       mergeOfflineStoreIntoIdentity(protocol.type as MeshProtocol, identityId);
 
-      return identityId;
+      return { identityId, transportId };
+    });
+  }
+
+  /**
+   * Tear down a single transport slot without removing other slots on the same identity.
+   * Use for superseded / raced opens that must not kill a concurrent live session.
+   */
+  async disconnectTransport(transportId: string): Promise<void> {
+    await this.withLifecycle(async () => {
+      const slot = this.slots.get(transportId);
+      if (!slot) return;
+      try {
+        slot.teardown();
+      } catch (e) {
+        console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
+      }
+      await slot.protocol.destroyDevice(slot.handle).catch((e: unknown) => {
+        console.warn('mcL0823 [ConnectionDriver] destroy error ' + errLikeToLogString(e));
+      });
+      this.slots.delete(transportId);
+      removeTransport(slot.identityId, transportId);
+      const stillLive = [...this.slots.values()].some(
+        (s) => s.identityId === slot.identityId && s.type !== 'mqtt',
+      );
+      if (!stillLive) {
+        setConnection(slot.identityId, { status: 'disconnected' });
+      }
     });
   }
 

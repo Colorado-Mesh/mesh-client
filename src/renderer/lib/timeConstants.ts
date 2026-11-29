@@ -38,8 +38,24 @@ export const MESHCOM_SERIAL_POST_OPEN_SETTLE_MS = 2500;
 /** Collect Serial `--info` console lines after MeshCom connect before parsing settings. */
 export const MESHCOM_SERIAL_INFO_COLLECT_MS = 2500;
 
+/**
+ * Total wall budget for serial/NET Console `--info` polls after settle (WiFi bringup can
+ * keep the console busy past a single 2.5s collect — match BLE CONFFIN wait).
+ */
+export const MESHCOM_SERIAL_INFO_BUDGET_MS = 15 * MS_PER_SECOND;
+
 /** Collect Serial `--wx` weather lines (and BLE TYP W settle) for Telemetry. */
 export const MESHCOM_SERIAL_WX_COLLECT_MS = 1500;
+
+/**
+ * Post-wake serial delivery probe budget for MeshCom: settle + callsign `--info` poll + `--wx`
+ * (+1s slack). Must stay ≥ the settings refresh path so a healthy slow board is not marked failed.
+ */
+export const MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS =
+  MESHCOM_SERIAL_POST_OPEN_SETTLE_MS +
+  MESHCOM_SERIAL_INFO_BUDGET_MS +
+  MESHCOM_SERIAL_WX_COLLECT_MS +
+  MS_PER_SECOND;
 
 /**
  * Wait for BLE companion `CONFFIN` (or fall back to `--info`) after MeshCom connect.

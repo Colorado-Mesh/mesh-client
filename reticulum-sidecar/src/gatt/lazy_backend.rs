@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use tokio::sync::{Mutex, mpsc};
+use tokio::sync::{Mutex, Notify, mpsc};
 
 use super::backend::{BackendConnId, BackendEvent, BleBackend, ScannedDevice};
 use super::btleplug_backend::BtleplugBackend;
@@ -30,17 +30,43 @@ const WRITE_BUDGET: Duration = Duration::from_secs(10);
 const DISCONNECT_BUDGET: Duration = Duration::from_secs(8);
 const RSSI_BUDGET: Duration = Duration::from_secs(5);
 
-#[derive(Default)]
 pub struct LazyBtleplugBackend {
     backend: Mutex<Option<Arc<BtleplugBackend>>>,
+    /// Shared with the live btleplug backend so Cancel wakes an in-flight scan sleep.
+    scan_abort: Arc<Notify>,
+    /// Retained Cancel bit (Notify alone drops if no waiter yet — e.g. during adapter init).
+    scan_abort_pending: Arc<AtomicBool>,
     /// When true, refuse to construct a new CBCentralManager (RNode bond recovery).
     bond_recovery_hold: AtomicBool,
     executor: IsolatedExecutor,
 }
 
+impl Default for LazyBtleplugBackend {
+    fn default() -> Self {
+        Self {
+            backend: Mutex::new(None),
+            scan_abort: Arc::new(Notify::new()),
+            scan_abort_pending: Arc::new(AtomicBool::new(false)),
+            bond_recovery_hold: AtomicBool::new(false),
+            executor: IsolatedExecutor::default(),
+        }
+    }
+}
+
 impl LazyBtleplugBackend {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Interrupt an in-flight GATT scan sleep (no-op when idle / adapter not constructed).
+    pub fn request_scan_abort(&self) {
+        self.scan_abort_pending.store(true, Ordering::SeqCst);
+        self.scan_abort.notify_waiters();
+    }
+
+    /// Drop a retained Cancel so the scan that just took the registry lease starts clean.
+    pub fn clear_scan_abort_pending(&self) {
+        self.scan_abort_pending.store(false, Ordering::SeqCst);
     }
 
     pub fn set_bond_recovery_hold(&self, hold: bool) {
@@ -91,6 +117,8 @@ impl LazyBtleplugBackend {
             return Err(discovery_timed_out());
         }
         let handle = ble_runtime_handle()?;
+        let scan_abort = Arc::clone(&self.scan_abort);
+        let scan_abort_pending = Arc::clone(&self.scan_abort_pending);
         let created = Arc::new(
             self.executor
                 .run(
@@ -98,7 +126,7 @@ impl LazyBtleplugBackend {
                     "adapter_init",
                     remaining,
                     GattErrorCode::AdapterMissing,
-                    BtleplugBackend::try_new(),
+                    BtleplugBackend::try_new_with_abort(scan_abort, scan_abort_pending),
                     |_| async {},
                 )
                 .await?,
@@ -132,7 +160,14 @@ impl BleBackend for LazyBtleplugBackend {
     ) -> Result<Vec<ScannedDevice>, GattError> {
         self.executor
             .ensure_responsive("scan", GattErrorCode::AdapterMissing)?;
+        // Cancel during adapter init / before sleep must not wait out the full timeout.
+        if self.scan_abort_pending.load(Ordering::SeqCst) {
+            return Ok(Vec::new());
+        }
         let backend = self.backend().await?;
+        if self.scan_abort_pending.load(Ordering::SeqCst) {
+            return Ok(Vec::new());
+        }
         let handle = ble_runtime_handle()?;
         self.executor
             .run(

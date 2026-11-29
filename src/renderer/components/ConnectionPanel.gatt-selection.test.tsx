@@ -139,6 +139,99 @@ describe('ConnectionPanel manual GATT selection', () => {
     },
   );
 
+  it.each(['meshtastic', 'meshcore', 'meshcom'] as const)(
+    'opens the BLE picker with an empty finished state when %s scan finds nothing',
+    async (protocol) => {
+      const user = userEvent.setup();
+      render(
+        <ConnectionPanel
+          state={disconnectedState}
+          protocol={protocol}
+          mqttStatus="disconnected"
+          onConnect={vi.fn().mockResolvedValue(undefined)}
+          onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+          onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        />,
+      );
+      const radio = screen.getByText('Radio Connection').closest<HTMLElement>('.bg-deep-black')!;
+      await user.click(within(radio).getByRole('button', { name: 'Connect' }));
+      expect(window.electronAPI.startGattScanning).toHaveBeenCalledWith(protocol);
+      expect(await screen.findByText('Select Bluetooth Device')).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'No BLE devices found. Try Connect again, or check that the radio is powered and advertising.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Scanning for Mesh/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Scanning for Meshtastic/)).not.toBeInTheDocument();
+    },
+  );
+
+  it('hides RNode adverts from the MeshCom picker and shows empty when only RNodes appear', async () => {
+    const user = userEvent.setup();
+    render(
+      <ConnectionPanel
+        state={disconnectedState}
+        protocol="meshcom"
+        mqttStatus="disconnected"
+        onConnect={vi.fn().mockResolvedValue(undefined)}
+        onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+        onDisconnect={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+    const radio = screen.getByText('Radio Connection').closest<HTMLElement>('.bg-deep-black')!;
+    await user.click(within(radio).getByRole('button', { name: 'Connect' }));
+    act(() =>
+      discovered?.({
+        deviceId: '11:22:33:44:55:66',
+        deviceName: 'RNode ABCD',
+        address: '11:22:33:44:55:66',
+      }),
+    );
+    expect(await screen.findByText('Select Bluetooth Device')).toBeInTheDocument();
+    expect(screen.queryByText(/RNode ABCD/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'No BLE devices found. Try Connect again, or check that the radio is powered and advertising.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('surfaces scan_busy as a BLE error and clears Connecting', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    vi.mocked(window.electronAPI.startGattScanning).mockResolvedValue({
+      ok: false,
+      code: 'scan_busy',
+      owner: 'reticulum',
+    });
+    try {
+      render(
+        <ConnectionPanel
+          state={disconnectedState}
+          protocol="meshcom"
+          mqttStatus="disconnected"
+          onConnect={vi.fn().mockResolvedValue(undefined)}
+          onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+          onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        />,
+      );
+      const radio = screen.getByText('Radio Connection').closest<HTMLElement>('.bg-deep-black')!;
+      await user.click(within(radio).getByRole('button', { name: 'Connect' }));
+      // startGattScanningWithRetry waits up to BLE_SCAN_BUSY_MAX_WAIT_MS (60s).
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(61_000);
+      });
+      await waitFor(() => {
+        expect(screen.getByText(/Another Bluetooth scan is in progress/i)).toBeInTheDocument();
+      });
+      expect(screen.queryByText('Select Bluetooth Device')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(['meshtastic', 'meshcore'] as const)(
     'pairs an unpaired Linux %s radio before opening GATT',
     async (protocol) => {

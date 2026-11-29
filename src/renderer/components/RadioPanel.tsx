@@ -321,6 +321,8 @@ export interface Props {
   onMeshcoreContactsShowRefreshControlChange?: (value: boolean) => void;
   meshcoreAutoOffloadWhenFull?: boolean;
   onMeshcoreAutoOffloadWhenFullChange?: (value: boolean) => void;
+  meshcoreContactsFullAlarmDismissed?: boolean;
+  onMeshcoreContactsFullAlarmDismissedChange?: (value: boolean) => void;
   onClearAllMeshcoreContacts?: () => Promise<void>;
   onSendAdvert?: () => Promise<void>;
   onSendZeroHopAdvert?: () => Promise<void>;
@@ -971,6 +973,8 @@ export default function RadioPanel({
   onMeshcoreContactsShowRefreshControlChange,
   meshcoreAutoOffloadWhenFull = false,
   onMeshcoreAutoOffloadWhenFullChange,
+  meshcoreContactsFullAlarmDismissed = false,
+  onMeshcoreContactsFullAlarmDismissedChange,
   onClearAllMeshcoreContacts,
   onSendAdvert,
   onSendZeroHopAdvert,
@@ -2800,7 +2804,8 @@ export default function RadioPanel({
         onApplyMeshcoreContactAutoAdd &&
         onMeshcoreContactsShowPublicKeysChange &&
         onMeshcoreContactsShowRefreshControlChange &&
-        onMeshcoreAutoOffloadWhenFullChange && (
+        onMeshcoreAutoOffloadWhenFullChange &&
+        onMeshcoreContactsFullAlarmDismissedChange && (
           <MeshcoreContactSettingsSection
             selfInfo={meshcoreSelfInfo}
             autoadd={meshcoreAutoadd ?? null}
@@ -2812,6 +2817,8 @@ export default function RadioPanel({
             onMeshcoreContactsShowRefreshControlChange={onMeshcoreContactsShowRefreshControlChange}
             meshcoreAutoOffloadWhenFull={meshcoreAutoOffloadWhenFull}
             onMeshcoreAutoOffloadWhenFullChange={onMeshcoreAutoOffloadWhenFullChange}
+            meshcoreContactsFullAlarmDismissed={meshcoreContactsFullAlarmDismissed}
+            onMeshcoreContactsFullAlarmDismissedChange={onMeshcoreContactsFullAlarmDismissedChange}
             onApply={async (params) => {
               setApplyingMeshcoreContactMgmt(true);
               try {

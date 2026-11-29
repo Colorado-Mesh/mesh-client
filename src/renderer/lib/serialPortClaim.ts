@@ -1,6 +1,13 @@
 import { errLikeToLogString } from './errLikeToLogString';
-import { cancelProtocolRfAutoConnect } from './protocolRfAutoConnectGate';
+import {
+  abortProtocolRfAutoConnectSession,
+  cancelProtocolRfAutoConnect,
+  getProtocolSerialRfAutoConnectEpoch,
+  isProtocolRfAutoConnectCancelled,
+  isProtocolSerialRfAutoConnectInFlight,
+} from './protocolRfAutoConnectGate';
 import { getRegisteredSerialDisconnectTargets } from './serialDisconnectRouter';
+import { closeSerialPortIfOpen } from './serialPortRecovery';
 import {
   getPortSignature,
   loadLastSerialPortSignature,
@@ -45,10 +52,69 @@ export function logLoraSerialConnectedSnapshot(
 
 let lastSerialClaimAttempt: { protocol: MeshProtocol; port: SerialPort } | null = null;
 
+/** Protocol currently inside {@link releaseConflictingSerialSessions} / open claim. */
+let serialClaimInFlight: MeshProtocol | null = null;
+
+/** Serialize cross-protocol USB opens so Meshtastic and MeshCore cannot race the same CDC. */
+let serialClaimChain: Promise<unknown> = Promise.resolve();
+
 /** Last port passed to {@link releaseConflictingSerialSessions} for `claimingProtocol`, if any. */
 export function peekLastSerialClaimPort(claimingProtocol: MeshProtocol): SerialPort | null {
   if (lastSerialClaimAttempt?.protocol !== claimingProtocol) return null;
   return lastSerialClaimAttempt.port;
+}
+
+/**
+ * Port opened under the claim, published before the mutex is released and before
+ * the runtime session ref (driverConnectedRef / connRef) is set. Peers must see
+ * this hold or they skip releaseHold and only cancel the auto-connect gate.
+ */
+const serialOpenHolds = new Map<MeshProtocol, SerialPort>();
+
+/** Epoch of the serial auto-connect attempt currently inside open(), if any. */
+const serialClaimAttemptEpoch = new Map<MeshProtocol, number>();
+
+export function publishSerialOpenHold(protocol: MeshProtocol, port: SerialPort): void {
+  serialOpenHolds.set(protocol, port);
+}
+
+export function getSerialOpenHold(protocol: MeshProtocol): SerialPort | null {
+  return serialOpenHolds.get(protocol) ?? null;
+}
+
+/** Close and drop a port published before the runtime session was registered. */
+export async function releasePublishedSerialOpenHold(protocol: MeshProtocol): Promise<void> {
+  const port = serialOpenHolds.get(protocol);
+  if (!port) return;
+  serialOpenHolds.delete(protocol);
+  await closeSerialPortIfOpen(port);
+}
+
+/** Drop `port` only when it is still the published hold. A newer open is left alone. */
+export async function releasePublishedSerialOpenHoldIfMatch(
+  protocol: MeshProtocol,
+  port: SerialPort | null,
+): Promise<void> {
+  if (!port) return;
+  if (serialOpenHolds.get(protocol) !== port) return;
+  serialOpenHolds.delete(protocol);
+  await closeSerialPortIfOpen(port);
+}
+
+/**
+ * Tie the next `withExclusiveSerialPortClaim` for `protocol` to an auto-connect
+ * attempt epoch. Cancel clears the in-flight flag, so the claim cannot use that
+ * flag to notice a superseded attempt. Manual connects pass `undefined`.
+ */
+export function bindSerialClaimAttemptEpoch(
+  protocol: MeshProtocol,
+  epoch: number | undefined,
+): void {
+  if (epoch === undefined) {
+    serialClaimAttemptEpoch.delete(protocol);
+    return;
+  }
+  serialClaimAttemptEpoch.set(protocol, epoch);
 }
 
 /**
@@ -75,44 +141,189 @@ export function listInAppSerialHolders(
 }
 
 /**
- * Before opening `port` for `claimingProtocol`, disconnect any other LoRa protocol that currently
- * holds the same Web Serial device so Chromium can release locked streams.
+ * Other LoRa protocols with any serial hold (or mid-claim), for proactive ConnectionPanel
+ * banners when the active tab is Connecting and may not yet know its claim port.
  */
-export async function releaseConflictingSerialSessions(
+export function listAnyInAppSerialHolders(claimingProtocol: MeshProtocol): MeshProtocol[] {
+  const targets = getRegisteredSerialDisconnectTargets();
+  const holders: MeshProtocol[] = [];
+  for (const protocol of LORA_SERIAL_PROTOCOLS) {
+    if (protocol === claimingProtocol) continue;
+    if (targets.get(protocol)?.isSerialConnected() === true || serialOpenHolds.has(protocol)) {
+      holders.push(protocol);
+      continue;
+    }
+    if (serialClaimInFlight === protocol) {
+      holders.push(protocol);
+    }
+  }
+  return holders;
+}
+
+/**
+ * Enter the cross-protocol serial claim queue. Caller must invoke the returned release
+ * (typically after port open completes) so competing claims wait through close+open.
+ */
+export async function beginExclusiveSerialClaim(
+  claimingProtocol: MeshProtocol,
+): Promise<() => void> {
+  const prev = serialClaimChain;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  serialClaimChain = prev.then(
+    () => gate,
+    () => gate,
+  );
+  await prev.then(
+    () => undefined,
+    () => undefined,
+  );
+  const previousInFlight = serialClaimInFlight;
+  serialClaimInFlight = claimingProtocol;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    serialClaimInFlight = previousInFlight === claimingProtocol ? null : previousInFlight;
+    release();
+  };
+}
+
+async function runExclusiveSerialClaim<T>(
+  claimingProtocol: MeshProtocol,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const end = await beginExclusiveSerialClaim(claimingProtocol);
+  try {
+    return await fn();
+  } finally {
+    end();
+  }
+}
+
+/** Cancel peer auto-connect only when this claim will tear down that peer's session. */
+function cancelConflictingPeerSerialAutoConnect(
+  claimingProtocol: MeshProtocol,
+  port: SerialPort,
+): void {
+  for (const protocol of LORA_SERIAL_PROTOCOLS) {
+    if (protocol === claimingProtocol) continue;
+    const target = getRegisteredSerialDisconnectTargets().get(protocol);
+    const published = serialOpenHolds.get(protocol) ?? null;
+    const sessionUp = target?.isSerialConnected() === true;
+    // In-flight with no open port and no session: leave the gate armed so the
+    // 30s abort can still tear the attempt down. Cancelling here suppresses it.
+    if (!sessionUp && !published) continue;
+    const held = target?.getOpenSerialPort?.() ?? published;
+    if (!portConflictsWithClaim(held, port)) continue;
+    if (!sessionUp) continue;
+    if (!target.releaseHold) continue;
+    cancelProtocolRfAutoConnect(protocol);
+  }
+}
+
+/** Peer yield without taking the claim mutex (caller already holds {@link beginExclusiveSerialClaim}). */
+export async function releaseConflictingSerialSessionsUnlocked(
   claimingProtocol: MeshProtocol,
   port: SerialPort,
 ): Promise<void> {
   lastSerialClaimAttempt = { protocol: claimingProtocol, port };
   logLoraSerialConnectedSnapshot('open', claimingProtocol);
+
+  cancelConflictingPeerSerialAutoConnect(claimingProtocol, port);
+
   const targets = getRegisteredSerialDisconnectTargets();
   for (const protocol of LORA_SERIAL_PROTOCOLS) {
     if (protocol === claimingProtocol) continue;
     const target = targets.get(protocol);
-    if (!target?.isSerialConnected()) continue;
-    const held = target.getOpenSerialPort?.() ?? null;
+    const published = serialOpenHolds.get(protocol) ?? null;
+    const sessionUp = target?.isSerialConnected() === true;
+    if (!sessionUp && !published) continue;
+    const held = target?.getOpenSerialPort?.() ?? published;
+    const releaseHold = target?.releaseHold;
     // MeshCom must not yield another protocol on shared USB-signature alone (no live
     // hold handle) — that can disconnect Meshtastic/MeshCore on a different device.
     if (claimingProtocol === 'meshcom' && !held) continue;
     if (!portConflictsWithClaim(held, port)) continue;
-    if (!target.releaseHold) {
+    if (sessionUp && releaseHold) {
+      console.debug(
+        `[serialPortClaim] ${protocol} yielding serial hold to ${claimingProtocol}` +
+          (held ? ' (matched open port)' : ' (matched USB signature)'),
+      );
+      cancelProtocolRfAutoConnect(protocol);
+      try {
+        await releaseHold();
+      } catch (e) {
+        console.warn(
+          `mcL1139 [serialPortClaim] ${protocol} releaseHold failed for ${claimingProtocol}: ${errLikeToLogString(e)}`,
+        );
+      }
+    } else if (sessionUp && !releaseHold) {
       console.warn(
         `mcL1138 [serialPortClaim] ${protocol} holds serial but has no releaseHold — cannot yield for ${claimingProtocol}`,
       );
-      continue;
+      // Registered session with no releaseHold: abort so it cannot re-grab after we open.
+      await abortProtocolRfAutoConnectSession(protocol).catch((e: unknown) => {
+        console.debug(`[serialPortClaim] abort peer ${protocol} ` + errLikeToLogString(e));
+      });
     }
-    console.debug(
-      `[serialPortClaim] ${protocol} yielding serial hold to ${claimingProtocol}` +
-        (held ? ' (matched open port)' : ' (matched USB signature)'),
-    );
-    cancelProtocolRfAutoConnect(protocol);
-    try {
-      await target.releaseHold();
-    } catch (e) {
-      console.warn(
-        `mcL1139 [serialPortClaim] ${protocol} releaseHold failed for ${claimingProtocol}: ${errLikeToLogString(e)}`,
-      );
+    if (published) {
+      serialOpenHolds.delete(protocol);
+      if (held === published || !sessionUp) {
+        await closeSerialPortIfOpen(published);
+      }
     }
   }
+}
+
+/**
+ * Before opening `port` for `claimingProtocol`, disconnect any other LoRa protocol that currently
+ * holds the same Web Serial device so Chromium can release locked streams.
+ * Serialized across protocols; cancels conflicting peer RF auto-connect before a hold is registered.
+ */
+export async function releaseConflictingSerialSessions(
+  claimingProtocol: MeshProtocol,
+  port: SerialPort,
+): Promise<void> {
+  await runExclusiveSerialClaim(claimingProtocol, async () => {
+    await releaseConflictingSerialSessionsUnlocked(claimingProtocol, port);
+  });
+}
+
+/**
+ * Hold the claim mutex through peer yield + caller open so a second protocol cannot race
+ * close/open on the same CDC before this hold is visible.
+ *
+ * When the caller is a serial RF auto-connect attempt, a cancel/supersede while waiting in
+ * the claim queue aborts before peer release or open — so a canceled startup cannot close a
+ * newer winner's port. Manual Connect is not marked in-flight, so it is unaffected.
+ */
+export async function withExclusiveSerialPortClaim<T>(
+  claimingProtocol: MeshProtocol,
+  port: SerialPort,
+  open: () => Promise<T>,
+): Promise<T> {
+  // Snapshot before awaiting the claim queue. A bound attempt epoch survives
+  // cancel clearing the in-flight flag (the 2s serial retry re-enters after that).
+  const boundEpoch = serialClaimAttemptEpoch.get(claimingProtocol);
+  const epochAtEnqueue = boundEpoch ?? getProtocolSerialRfAutoConnectEpoch(claimingProtocol);
+  const autoConnectClaim =
+    boundEpoch !== undefined || isProtocolSerialRfAutoConnectInFlight(claimingProtocol);
+  return runExclusiveSerialClaim(claimingProtocol, async () => {
+    if (
+      autoConnectClaim &&
+      (isProtocolRfAutoConnectCancelled(claimingProtocol) ||
+        getProtocolSerialRfAutoConnectEpoch(claimingProtocol) !== epochAtEnqueue)
+    ) {
+      throw new DOMException('Serial auto-connect claim aborted', 'AbortError');
+    }
+    await releaseConflictingSerialSessionsUnlocked(claimingProtocol, port);
+    const opened = await open();
+    publishSerialOpenHold(claimingProtocol, port);
+    return opened;
+  });
 }
 
 /** Cancel deferred RF auto-connect for every LoRa protocol (manual serial Connect race). */
@@ -120,4 +331,13 @@ export function cancelAllLoraRfAutoConnect(): void {
   for (const protocol of LORA_SERIAL_PROTOCOLS) {
     cancelProtocolRfAutoConnect(protocol);
   }
+}
+
+/** Test seam: reset claim mutex / in-flight marker. */
+export function resetSerialClaimStateForTests(): void {
+  lastSerialClaimAttempt = null;
+  serialClaimInFlight = null;
+  serialClaimChain = Promise.resolve();
+  serialOpenHolds.clear();
+  serialClaimAttemptEpoch.clear();
 }

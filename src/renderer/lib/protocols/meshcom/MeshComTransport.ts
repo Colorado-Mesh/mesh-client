@@ -11,7 +11,6 @@ import {
 
 import { connectGattWithScanBusyRetry } from '../../bleReconnectHelper';
 import { closeSerialPortIfOpen } from '../../connection';
-import { errLikeToLogString } from '../../errLikeToLogString';
 import { encodeMeshcomBleCommand, MESHCOM_BLE_HELLO } from '../../meshcom/meshcomBleFrame';
 import { encodeMeshcomSerialLine } from '../../meshcom/meshcomSerial';
 import { runMeshcomTcpAuth } from '../../meshcom/meshcomTcpAuth';
@@ -19,24 +18,11 @@ import { createSerializedWritableStream } from '../../meshtastic/meshtasticTrans
 import { noteSerialTransportLoss } from '../../serialDeliveryHealth';
 import {
   logLoraSerialConnectedSnapshot,
-  releaseConflictingSerialSessions,
+  withExclusiveSerialPortClaim,
 } from '../../serialPortClaim';
 import { openSerialPortWithTimeout } from '../../serialPortRecovery';
 import { persistSerialPortIdentity } from '../../serialPortSignature';
 import type { TransportParams } from '../../types';
-
-/**
- * Windows/Linux CP210x drivers assert DTR/RTS on open, which can hold an ESP32 in
- * reset or reboot it. Deassert immediately so the MeshCom console can answer `--info`.
- */
-async function deassertMeshcomSerialControlLines(port: SerialPort): Promise<void> {
-  if (typeof port.setSignals !== 'function') return;
-  try {
-    await port.setSignals({ dataTerminalReady: false, requestToSend: false });
-  } catch (e: unknown) {
-    console.debug('[MeshComTransport] setSignals DTR/RTS deassert ' + errLikeToLogString(e));
-  }
-}
 
 export type MeshComTransportKind = 'udp' | 'tcp' | 'netconsole' | 'serial' | 'ble';
 
@@ -323,16 +309,16 @@ class WebSerialMeshComConnection implements MeshComConnection {
       port = await navigator.serial.requestPort();
     }
 
-    await releaseConflictingSerialSessions('meshcom', port);
-    await closeSerialPortIfOpen(port);
-    persistSerialPortIdentity(port);
-    try {
-      await openSerialPortWithTimeout(port, MESHCOM_SERIAL_BAUD, 'MeshCom serial open');
-    } catch (err) {
-      logLoraSerialConnectedSnapshot('open failed', 'meshcom');
-      throw err;
-    }
-    await deassertMeshcomSerialControlLines(port);
+    await withExclusiveSerialPortClaim('meshcom', port, async () => {
+      await closeSerialPortIfOpen(port);
+      persistSerialPortIdentity(port);
+      try {
+        await openSerialPortWithTimeout(port, MESHCOM_SERIAL_BAUD, 'MeshCom serial open');
+      } catch (err) {
+        logLoraSerialConnectedSnapshot('open failed', 'meshcom');
+        throw err;
+      }
+    });
 
     this.port = port;
     const rawWritable = port.writable;
@@ -377,7 +363,7 @@ class WebSerialMeshComConnection implements MeshComConnection {
           'mcL0992 [MeshComTransport] serial read ' +
             (err instanceof Error ? err.message : String(err)),
         );
-        noteSerialTransportLoss({ connectionType: 'serial' });
+        noteSerialTransportLoss({ connectionType: 'serial', protocol: 'meshcom' });
       }
     } finally {
       try {

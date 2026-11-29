@@ -30,8 +30,10 @@ import {
   requestMeshcoreAutoOffload,
   resetMeshcoreContactCapacityPushForTests,
   setMeshcoreRadioMaxContacts,
+  subscribeMeshcoreContactsFullAlarmDismissed,
   tryBeginMeshcoreOffload,
   writeMeshcoreAutoOffloadWhenFull,
+  writeMeshcoreContactsFullAlarmDismissed,
 } from './meshcoreContactCapacityPush';
 
 describe('meshcoreContactCapacityPush', () => {
@@ -40,6 +42,7 @@ describe('meshcoreContactCapacityPush', () => {
   beforeEach(() => {
     resetMeshcoreContactCapacityPushForTests();
     writeMeshcoreAutoOffloadWhenFull(false);
+    writeMeshcoreContactsFullAlarmDismissed(false);
     useNodeStore.setState({ nodes: {}, traceRoutes: {}, waypoints: {}, neighborInfo: {} });
     vi.mocked(pushAppToast).mockClear();
     vi.mocked(window.electronAPI.db.markMeshcoreContactOffRadio).mockReset();
@@ -83,12 +86,72 @@ describe('meshcoreContactCapacityPush', () => {
       20_000,
       expect.objectContaining({
         action: expect.objectContaining({ label: 'radioPanel.contactsFullAlarmAction' }),
+        secondaryAction: expect.objectContaining({
+          label: 'radioPanel.contactsFullAlarmDontRemind',
+        }),
       }),
     );
     expect(runner).not.toHaveBeenCalled();
 
     handleMeshcoreContactsFullPush(1_000 + MESHCORE_CONTACTS_FULL_ALARM_DEBOUNCE_MS - 1);
     expect(pushAppToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('suppresses the contacts-full alarm when permanently dismissed', () => {
+    writeMeshcoreContactsFullAlarmDismissed(true);
+    const runner = vi.fn().mockResolvedValue(undefined);
+    registerMeshcoreContactsFullOffloadRunner(runner);
+
+    handleMeshcoreContactsFullPush(2_000);
+    expect(isMeshcoreFirmwareContactsFullActive()).toBe(true);
+    expect(pushAppToast).not.toHaveBeenCalled();
+    expect(runner).not.toHaveBeenCalled();
+  });
+
+  it('notifies subscribers when toast Do not remind or settings restore the dismiss preference', () => {
+    const seen: boolean[] = [];
+    const unsub = subscribeMeshcoreContactsFullAlarmDismissed((value) => {
+      seen.push(value);
+    });
+    handleMeshcoreContactsFullPush(4_000);
+    const secondary = vi.mocked(pushAppToast).mock.calls[0]?.[3]?.secondaryAction;
+    expect(secondary).toBeDefined();
+    secondary?.onClick();
+    expect(seen).toEqual([true]);
+    writeMeshcoreContactsFullAlarmDismissed(false);
+    expect(seen).toEqual([true, false]);
+    unsub();
+  });
+
+  it('does not notify subscribers when localStorage dismiss write fails', () => {
+    const seen: boolean[] = [];
+    const unsub = subscribeMeshcoreContactsFullAlarmDismissed((value) => {
+      seen.push(value);
+    });
+    const setItem = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    writeMeshcoreContactsFullAlarmDismissed(true);
+    expect(seen).toEqual([]);
+    setItem.mockRestore();
+    unsub();
+  });
+
+  it('clears permanent dismiss when enabling auto-offload', async () => {
+    writeMeshcoreContactsFullAlarmDismissed(true);
+    writeMeshcoreAutoOffloadWhenFull(true);
+    const runner = vi.fn().mockResolvedValue(undefined);
+    registerMeshcoreContactsFullOffloadRunner(runner);
+
+    handleMeshcoreContactsFullPush(3_000);
+    expect(pushAppToast).toHaveBeenCalledWith(
+      'radioPanel.contactsFullAutoOffloadStarted',
+      'warning',
+      6000,
+    );
+    await vi.waitFor(() => {
+      expect(runner).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('auto-offloads when preference is enabled', async () => {

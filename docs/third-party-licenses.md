@@ -76,7 +76,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | @wllama/wllama                        | MIT             | 3.8.1           | 3.8.1             | git+https://github.com/ngxson/wllama.git                                             |
 | app-builder-lib                       | MIT             | ^26.18.0        | 26.18.0           | git+https://github.com/electron-userland/electron-builder.git                        |
 | concurrently                          | MIT             | ^9.2.5          | 9.2.5             | git+https://github.com/open-cli-tools/concurrently.git                               |
-| electron                              | MIT             | ^45.4.1         | 45.5.0            | git+https://github.com/electron/electron.git                                         |
+| electron                              | MIT             | ^45.5.0         | 45.5.0            | git+https://github.com/electron/electron.git                                         |
 | electron-builder                      | MIT             | ^26.18.0        | 26.18.0           | git+https://github.com/electron-userland/electron-builder.git                        |
 | emoji-picker-element-data             | Apache-2.0      | ^1.9.0          | 1.9.0             | git+https://github.com/nolanlawson/emoji-picker-element-data.git                     |
 | esbuild                               | MIT             | ^0.28.2         | 0.28.2            | git+https://github.com/evanw/esbuild.git                                             |
@@ -93,7 +93,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | eslint-plugin-simple-import-sort      | MIT             | ^13.0.0         | 13.0.0            | git+https://github.com/lydell/eslint-plugin-simple-import-sort.git                   |
 | fake-indexeddb                        | Apache-2.0      | ^6.2.8          | 6.2.8             | git://github.com/dumbmatter/fakeIndexedDB.git                                        |
 | fallow                                | MIT             | ^3.50.0         | 3.50.0            | git+https://github.com/fallow-rs/fallow.git                                          |
-| fallow-type-aware                     | MIT             | 3.48.0          | 3.48.0            | git+https://github.com/fallow-rs/fallow.git                                          |
+| fallow-type-aware                     | MIT             | 3.50.0          | 3.50.0            | git+https://github.com/fallow-rs/fallow.git                                          |
 | github-actionlint                     | MIT             | ^1.7.12         | 1.7.12            | git+https://github.com/judeallred/github-actionlint.git                              |
 | js-yaml                               | MIT             | ^4.3.2          | 4.3.2             | git+https://github.com/nodeca/js-yaml.git                                            |
 | jsdom                                 | MIT             | ^29.1.1         | 29.1.1            | git+https://github.com/jsdom/jsdom.git                                               |

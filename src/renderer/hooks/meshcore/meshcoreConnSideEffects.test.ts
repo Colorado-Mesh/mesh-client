@@ -542,10 +542,12 @@ describe('attachMeshcoreConnSideEffects', () => {
     expect(updater(7)).toBe(7);
   });
 
-  it('does not flush buffered waiting messages after detach invalidates the drain', async () => {
+  it('persists buffered waiting messages under the bound identity after detach', async () => {
     vi.useFakeTimers();
     const h = makeHarness();
     h.ctx.meshcoreIdentityIdRef.current = 'meshcore:alice';
+    h.ctx.myNodeNumRef.current = 42;
+    vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mockClear();
     h.syncNextMessage
       .mockResolvedValueOnce({
         channelMessage: {
@@ -560,6 +562,7 @@ describe('attachMeshcoreConnSideEffects', () => {
         detach?.();
         detach = null;
         h.ctx.meshcoreIdentityIdRef.current = 'meshcore:bob';
+        h.ctx.myNodeNumRef.current = 99;
         return Promise.reject(new Error('meshcore:tcp-write: no active socket'));
       });
     h.ctx.meshcoreConnectTypeRef.current = 'tcp';
@@ -573,6 +576,12 @@ describe('attachMeshcoreConnSideEffects', () => {
     await drainPromise;
 
     expect(h.ctx.addMessagesBatch).not.toHaveBeenCalled();
+    const stored = Object.values(useMessageStore.getState().messages['meshcore:alice'] ?? {});
+    expect(stored.some((m) => m.payload.includes('buffered'))).toBe(true);
+    expect(useMessageStore.getState().messages['meshcore:bob']).toBeUndefined();
+    expect(window.electronAPI.db.saveMeshcoreMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ radio_node_id: 42 }),
+    );
   });
 
   it('skips silent bulk after consecutive timeouts and drains incrementally', async () => {

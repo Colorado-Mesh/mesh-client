@@ -1,6 +1,7 @@
 import { removeRendererStorageItem } from '@/renderer/lib/rendererStorage';
 
 import { withTimeout } from '../../shared/withTimeout';
+import { errLikeToLogString } from './errLikeToLogString';
 import {
   getPortSignature,
   LAST_SERIAL_PORT_KEY,
@@ -21,8 +22,76 @@ export const SERIAL_WATCHDOG_INTERVAL_MS = 15_000;
 export const SERIAL_POST_WAKE_PROBE_TIMEOUT_MS = 10_000;
 export const SERIAL_POST_WAKE_DEAD_THRESHOLD_MS = 30_000;
 
+/** Silicon Labs CP210x / CP2102 / CP2105 USB-UART bridge (Spec5 Copilot, many Heltec USB links). */
+export const SILABS_USB_VENDOR_ID = 0x10c4;
+
+/**
+ * Windows/Linux CP210x drivers assert DTR/RTS on open, which can hold an ESP32 in
+ * reset. Deassert only for Silicon Labs VID `0x10C4`; other USB IDs keep today's open
+ * behavior (missing VID → no-op). Soft-catch hosts that reject control lines.
+ */
+export async function deassertSerialControlLines(port: SerialPort): Promise<void> {
+  let usbVendorId: number | undefined;
+  try {
+    usbVendorId = port.getInfo().usbVendorId;
+  } catch (e: unknown) {
+    console.debug('[serialPortRecovery] getInfo for DTR gate ' + errLikeToLogString(e));
+    return;
+  }
+  if (usbVendorId !== SILABS_USB_VENDOR_ID) return;
+  if (typeof port.setSignals !== 'function') return;
+  try {
+    // Best-effort: open timeouts do not cover this step; bound so a stalled host cannot hang connect.
+    await withTimeout(
+      port.setSignals({ dataTerminalReady: false, requestToSend: false }),
+      SERIAL_OPEN_TIMEOUT_MS,
+      'Serial DTR/RTS deassert',
+    );
+  } catch (e: unknown) {
+    console.debug('[serialPortRecovery] setSignals DTR/RTS deassert ' + errLikeToLogString(e));
+  }
+}
+
+/** Best-effort cancel/abort of Web Serial streams, then close (orphaned locks). */
+export async function closeSerialPortIfOpen(port: SerialPort): Promise<void> {
+  if (!port.readable && !port.writable) return;
+  const readable = port.readable;
+  if (readable && typeof readable.cancel === 'function') {
+    try {
+      await readable.cancel();
+    } catch (e) {
+      console.debug(
+        `[connection] closeSerialPortIfOpen readable.cancel ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+  const writable = port.writable;
+  if (writable && typeof writable.abort === 'function') {
+    try {
+      await writable.abort();
+    } catch (e) {
+      console.debug(
+        `[connection] closeSerialPortIfOpen writable.abort ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+  try {
+    await port.close();
+  } catch (e) {
+    console.debug(
+      `[connection] closeSerialPortIfOpen ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
+}
+
 export function withSerialTransportTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
-  return withTimeout(promise, SERIAL_OPEN_TIMEOUT_MS, label);
+  return withTimeout(promise, SERIAL_OPEN_TIMEOUT_MS, label, (value) => {
+    const transport = value as { disconnect?: () => Promise<void> };
+    if (typeof transport.disconnect === 'function') {
+      return transport.disconnect();
+    }
+    return undefined;
+  });
 }
 
 export async function openSerialPortWithTimeout(
@@ -30,7 +99,12 @@ export async function openSerialPortWithTimeout(
   baudRate: number,
   label = 'Serial port open',
 ): Promise<void> {
-  await withTimeout(port.open({ baudRate }), SERIAL_OPEN_TIMEOUT_MS, label);
+  // If open() finishes after the timeout, streams exist and closeSerialPortIfOpen
+  // can release the lock. Closing at timeout time no-ops because streams are still null.
+  await withTimeout(port.open({ baudRate }), SERIAL_OPEN_TIMEOUT_MS, label, () =>
+    closeSerialPortIfOpen(port),
+  );
+  await deassertSerialControlLines(port);
 }
 
 /** Revoke Web Serial permission for a stale port; best-effort when API is absent. */

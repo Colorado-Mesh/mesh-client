@@ -1553,9 +1553,12 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1542: 'src/renderer/lib/meshProfiles/meshProfileMqtt.ts:stash',
   mcL1543: 'src/renderer/lib/meshProfiles/meshProfileMqtt.ts:disconnect',
   mcL1544: 'src/renderer/lib/meshProfiles/meshProfileMqtt.ts:restore',
-  // From main #1602 — renumbered past hobbyist IDs that already claimed 1520–1521.
+  // From main — renumbered past hobbyist IDs that already claimed 1520–1524.
   mcL1545: 'src/renderer/lib/meshcom/refreshMeshcomDeviceSettings.ts:serialInfoEmptyRetry',
-  mcL1546: 'src/renderer/lib/meshcom/refreshMeshcomDeviceSettings.ts:serialInfoEmptyAfterRetry',
+  mcL1546: 'src/renderer/lib/meshcom/refreshMeshcomDeviceSettings.ts:serialInfoEmptyAfterBudget',
+  mcL1547: 'src/renderer/hooks/meshcore/meshcoreConnSideEffects.ts:waitingBatchSave',
+  mcL1548: 'src/main/index.ts:reachCheckIpcRegisterFailed',
+  mcL1549: 'src/main/index.ts:beaconIpcRegisterFailed',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

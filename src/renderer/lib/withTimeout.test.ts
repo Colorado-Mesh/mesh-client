@@ -66,4 +66,26 @@ describe('withTimeout', () => {
       vi.useRealTimers();
     }
   });
+
+  it('runs onLateResolve only after the timeout already won', async () => {
+    vi.useFakeTimers();
+    try {
+      let resolveLate!: (value: string) => void;
+      const late = new Promise<string>((resolve) => {
+        resolveLate = resolve;
+      });
+      const onLate = vi.fn();
+      const p = withTimeout(late, 1000, 'serial open', onLate);
+      const rejection = expect(p).rejects.toThrow(/serial open timed out/);
+      await vi.advanceTimersByTimeAsync(1000);
+      await rejection;
+      expect(onLate).not.toHaveBeenCalled();
+      resolveLate('opened');
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(onLate).toHaveBeenCalledWith('opened');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

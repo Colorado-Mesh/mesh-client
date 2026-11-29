@@ -40,10 +40,27 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
+/** Thrown when the caller cancelled an in-flight GATT scan (Cancel / protocol switch). */
+export class GattScanCancelledError extends Error {
+  constructor(message = 'GATT BLE scan cancelled') {
+    super(message);
+    this.name = 'GattScanCancelledError';
+  }
+}
+
+export function isGattScanCancelledError(err: unknown): boolean {
+  return err instanceof GattScanCancelledError;
+}
+
 /** Start sidecar GATT scan; retry when Reticulum or another owner holds the scan mutex. */
 export async function startGattScanningWithRetry(
   sessionId: GattBleSessionId,
-  opts?: { maxWaitMs?: number; retryIntervalMs?: number; timeoutSecs?: number },
+  opts?: {
+    maxWaitMs?: number;
+    retryIntervalMs?: number;
+    timeoutSecs?: number;
+    shouldAbort?: () => boolean;
+  },
 ): Promise<void> {
   const maxWaitMs = opts?.maxWaitMs ?? BLE_SCAN_BUSY_MAX_WAIT_MS;
   const retryIntervalMs = opts?.retryIntervalMs ?? BLE_SCAN_BUSY_RETRY_INTERVAL_MS;
@@ -52,6 +69,9 @@ export async function startGattScanningWithRetry(
   const scanOpts = opts?.timeoutSecs != null ? { timeoutSecs: opts.timeoutSecs } : undefined;
 
   while (Date.now() < deadline) {
+    if (opts?.shouldAbort?.()) {
+      throw new GattScanCancelledError();
+    }
     const result = scanOpts
       ? await window.electronAPI.startGattScanning(sessionId, scanOpts)
       : await window.electronAPI.startGattScanning(sessionId);

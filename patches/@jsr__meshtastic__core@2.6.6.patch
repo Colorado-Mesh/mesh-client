@@ -274,7 +274,7 @@ index ddca80fc9134fa56ac273b17387e62af087c95c6..10c542e4422063e9740e2f8294ad46bf
    }
  }
 diff --git a/src/utils/queue.js b/src/utils/queue.js
-index d6082a6401e15eeb3e8873820b64341c961ac35f..73457e9e6fbde50800af427bb82b53b59049a7df 100755
+index d6082a6401e15eeb3e8873820b64341c961ac35f..fd7dab275df294e39717d6a8bf1e120b5fcedfd5 100755
 --- a/src/utils/queue.js
 +++ b/src/utils/queue.js
 @@ -55,10 +55,8 @@ export class Queue {
@@ -290,13 +290,26 @@ index d6082a6401e15eeb3e8873820b64341c961ac35f..73457e9e6fbde50800af427bb82b53b5
      this.queue = this.queue.filter((item)=>item.id !== id);
    }
    processAck(id) {
-@@ -88,10 +86,12 @@ export class Queue {
+@@ -88,10 +86,25 @@ export class Queue {
            await new Promise((resolve)=>setTimeout(resolve, 200));
            try {
              await writer.write(item.data);
 -            item.sent = true;
            } catch (error) {
              console.error(`Error sending packet ${item.id}`, error);
++            // mesh-client: see queue.ts — clear on CLOSED writable / lost transport.
++            const msg = error instanceof Error ? error.message : String(error);
++            if (/closed writable stream|invalid state|networkerror|device has been lost/i.test(msg)) {
++              const pending = this.queue.slice();
++              for (const queued of pending) {
++                this.errorNotifier.dispatch({
++                  id: queued.id,
++                  error: Protobuf.Mesh.Routing_Error.TIMEOUT,
++                });
++              }
++              this.clear();
++              break;
++            }
            }
 +          // mesh-client patch: see src/utils/queue.ts for rationale — mark attempted either
 +          // way so one write failure can't wedge every other queued packet behind it.
@@ -305,7 +318,7 @@ index d6082a6401e15eeb3e8873820b64341c961ac35f..73457e9e6fbde50800af427bb82b53b5
        }
      } finally{
 diff --git a/src/utils/queue.ts b/src/utils/queue.ts
-index 9c0d192d0a22c1a158e70f4dc3b74460ea7bd22b..7d63cb22ad5c6a8cde8823b9925e93b63f8cdeb9 100755
+index 9c0d192d0a22c1a158e70f4dc3b74460ea7bd22b..2413f8441c111f1aefb01062cb185058c9eceef1 100755
 --- a/src/utils/queue.ts
 +++ b/src/utils/queue.ts
 @@ -70,10 +70,11 @@ export class Queue {
@@ -324,13 +337,29 @@ index 9c0d192d0a22c1a158e70f4dc3b74460ea7bd22b..7d63cb22ad5c6a8cde8823b9925e93b6
      this.queue = this.queue.filter((item) => item.id !== id);
    }
  
-@@ -115,10 +116,18 @@ export class Queue {
+@@ -115,10 +116,34 @@ export class Queue {
            await new Promise((resolve) => setTimeout(resolve, 200));
            try {
              await writer.write(item.data);
 -            item.sent = true;
            } catch (error) {
              console.error(`Error sending packet ${item.id}`, error);
++            // mesh-client: CLOSED writable / lost transport — drop remaining work so
++            // heartbeats cannot spam Error sending packet every ack-timeout forever.
++            const msg = error instanceof Error ? error.message : String(error);
++            if (/closed writable stream|invalid state|networkerror|device has been lost/i.test(msg)) {
++              // Reject before clear(): push() only settles when its 60s timer still
++              // finds the item, and clear() removes it so sendText stays "sending".
++              const pending = this.queue.slice();
++              for (const queued of pending) {
++                this.errorNotifier.dispatch({
++                  id: queued.id,
++                  error: Protobuf.Mesh.Routing_Error.TIMEOUT,
++                });
++              }
++              this.clear();
++              break;
++            }
            }
 +          // mesh-client patch: mark the item attempted whether or not the write succeeded.
 +          // The original code only did this on success, so a single transport-level write
@@ -472,7 +501,7 @@ index ff5ccb00f5b9b1f80f0126a0fb6e757fd19ddc6b..463cd35b1948754390cceb6176d1dd11
 -  });
 +}
 diff --git a/src/utils/transform/fromDevice.js b/src/utils/transform/fromDevice.js
-index e451fa6db2a2c16ffb5a2f6b49e4c6f4245e89ae..480cd37267544550ff76aaec88911e5e27effd90 100755
+index e451fa6db2a2c16ffb5a2f6b49e4c6f4245e89ae..b344a7e2478929f0b451521bf73448b49772fb40 100755
 --- a/src/utils/transform/fromDevice.js
 +++ b/src/utils/transform/fromDevice.js
 @@ -1,48 +1,69 @@

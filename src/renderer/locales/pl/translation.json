@@ -556,7 +556,8 @@
     "meshcomWatchlistHeading": "Lista obserwowanych sygnałów wywoławczych MeshCom",
     "verboseLogging": "Uwzględnij w dziennikach informacje debugowania i inne informacje",
     "verboseLoggingDesc": "Domyślnie wyłączone, aby eksporty pozostawały niewielkie. Włącz, odtwórz problem, a następnie wyeksportuj dla GitHub. Podczas zgłaszania problemu podaj wszelkie kody mcL#### z dziennika.",
-    "verboseLoggingSupportHint": "W przypadku błędów, które trudno odtworzyć, włącz opcję Zapisuj informacje debugowania i inne informacje w pliku dziennika w sekcji Aplikacja → Panel dziennika, odtwórz problem, a następnie wybierz Eksportuj. Eksporty pomocy technicznej zawsze zawierają pełny dziennik na dysku. Podczas zgłaszania problemu podaj wszelkie kody mcL####."
+    "verboseLoggingSupportHint": "W przypadku błędów, które trudno odtworzyć, włącz opcję Zapisuj informacje debugowania i inne informacje w pliku dziennika w sekcji Aplikacja → Panel dziennika, odtwórz problem, a następnie wybierz Eksportuj. Eksporty pomocy technicznej zawsze zawierają pełny dziennik na dysku. Podczas zgłaszania problemu podaj wszelkie kody mcL####.",
+    "reachCheckSection": "Reach check"
   },
   "aria": {
     "closeDialog": "Zamknij okno dialogowe",
@@ -2064,7 +2065,8 @@
     },
     "coloradoServerNote": "Colorado Mesh jest przeznaczone dla użytkowników sieci mesh w regionie stanu Kolorado. Wybierz poniżej kod IATA swojego lokalnego lotniska, aby uzyskać prefiks tematu MQTT.",
     "savedDevicesConnected": "Połączono",
-    "savedDevicesConnectedAria": "{{name}} to aktywne połączenie"
+    "savedDevicesConnectedAria": "{{name}} to aktywne połączenie",
+    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nie udało się załadować członków: {{message}}",
@@ -3202,7 +3204,10 @@
     "autoOffloadWhenFull": "Automatyczne odciążanie, gdy radio jest pełne",
     "autoOffloadWhenFullLabel": "Automatyczne odciążanie po zapełnieniu",
     "autoOffloadWhenFullDesc": "Gdy pamięć kontaktów w raporcie osoby towarzyszącej jest pełna, automatycznie odciąż kontakty do bazy danych aplikacji (tak samo jak w przypadku odciążania).",
-    "overwriteOldestEvictsNote": "Włączone jest również nadpisywanie najstarszych. Radio zastępuje stare kontakty bez zapisywania ich w aplikacji; automatyczne ładowanie próbuje uruchomić się jako pierwsze, ale kontakty zastąpione, gdy aplikacja jest odłączona, są tracone."
+    "overwriteOldestEvictsNote": "Włączone jest również nadpisywanie najstarszych. Radio zastępuje stare kontakty bez zapisywania ich w aplikacji; automatyczne ładowanie próbuje uruchomić się jako pierwsze, ale kontakty zastąpione, gdy aplikacja jest odłączona, są tracone.",
+    "contactsFullAlarmDismiss": "Don't remind me about full radio contacts",
+    "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
+    "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Prywatność telemetryczna",
@@ -5489,7 +5494,8 @@
       "unreachable": "Niedosięgalne",
       "unknown": "nieznany błąd"
     },
-    "frequencyRangeError": "Wprowadź częstotliwość z zakresu od {{min}} do {{max}} MHz."
+    "frequencyRangeError": "Wprowadź częstotliwość z zakresu od {{min}} do {{max}} MHz.",
+    "contactsFullAlarmDontRemind": "Don't remind me"
   },
   "rawPacketLog": {
     "filterPackets": "Filtruj pakiety",
@@ -9556,6 +9562,59 @@
     "tourLastHint": "Protokoły można zmieniać w dowolnym momencie w sekcji Aplikacja > Protokoły.",
     "next": "Dalej",
     "done": "Gotowe"
+  },
+  "reachCheck": {
+    "serverLabel": "Serwer kontroli zasięgu",
+    "serverPlaceholder": "https://healthcheck.example.org",
+    "serverHelp": "Dowolny serwer kontroli stanu sieci Mesh. Zapytaj swoją społeczność o jej adres.",
+    "serverInvalid": "Wprowadź adres https://.",
+    "serverNotPublic": "Użyj publicznego adresu internetowego serwera.",
+    "lineWaiting": "Kontrola zasięgu: oczekiwanie na obserwatorów",
+    "lineResults": "Kontrola zasięgu: {{summary}}",
+    "lineFinished": "Kontrola zasięgu zakończona: {{summary}}",
+    "lineFinishedNone": "Kontrola zasięgu zakończona: żaden obserwator jej nie usłyszał",
+    "lineGone": "Kontrola zasięgu: wyniki nie znajdują się już na serwerze",
+    "lineUnreachable": "Kontrola zasięgu: serwer jest nieosiągalny",
+    "lineObservers_one": "{{seen}} z {{count}} obserwatora",
+    "lineObservers_few": "{{seen}} z {{count}} obserwatorów",
+    "lineObservers_many": "{{seen}} z {{count}} obserwatorów",
+    "lineObservers_other": "{{seen}} z {{count}} obserwatorów",
+    "lineRepeaters_one": "{{count}} przekaźnik",
+    "lineRepeaters_few": "{{count}} przekaźniki",
+    "lineRepeaters_many": "{{count}} przekaźników",
+    "lineRepeaters_other": "{{count}} przekaźnika",
+    "lineFarthest": "najdalszy {{distance}}",
+    "lineFullResults": "Pokaż pełne wyniki",
+    "toolbarButton": "Kontrola zasięgu",
+    "toolbarHint": "Wyślij kod kontroli zasięgu i sprawdź, którzy obserwatorzy go usłyszą",
+    "dialogTitle": "Kontrola zasięgu",
+    "saveAndRun": "Zapisz i uruchom",
+    "addAndRun": "Dodaj i uruchom",
+    "turnstileBody": "{{host}} prosi o sprawdzenie przeglądarki, zanim wyda kody. Otwórz go w przeglądarce, uzyskaj tam kod i wyślij go na właśnie otwartym kanale czatu.",
+    "openHost": "Otwórz {{host}}",
+    "confirmAddBody": "Ten serwer nasłuchuje na {{name}}, który nie znajduje się w Twoim radiu. Dodać go do gniazda kanału {{slot}}?",
+    "pasteKeyBody": "Ten serwer nasłuchuje na {{name}}, kanale z własnym kluczem. Wklej 32-znakowy klucz, aby go dodać.",
+    "keyLabel": "Przycisk [ CHANNEL ] (KANAŁ)",
+    "keyBadFormat": "Wprowadź klucz składający się z 32 znaków, używając cyfr 0-9 i liter a-f.",
+    "keyWrongHash": "Ten klucz nie jest kluczem, za pomocą którego nasłuchuje ten serwer.",
+    "errorInvalidUrl": "Zapisany adres serwera jest nieprawidłowy. Sprawdź to w ustawieniach aplikacji.",
+    "errorNotPublic": "Serwer musi znajdować się w publicznym Internecie.",
+    "errorNetwork": "Nie udało się połączyć z serwerem. Sprawdź adres i połączenie internetowe.",
+    "errorHttp": "Serwer odpowiedział komunikatem o błędzie. Spróbuj ponownie później.",
+    "errorTurnstile": "Ten serwer prosi o sprawdzenie przeglądarki. Otwórz go w przeglądarce, aby uzyskać kod.",
+    "errorRateLimited": "Serwer ogranicza liczbę nowych kontroli. Spróbuj ponownie za {{minutes}} min.",
+    "errorRateLimitedLater": "Serwer ogranicza liczbę nowych kontroli. Spróbuj ponownie później.",
+    "errorNotConfigured": "Na tym serwerze nie skonfigurowano kanału testowego.",
+    "errorNoObservers": "Na tym serwerze nie ma obecnie żadnych obserwatorów do sprawdzenia.",
+    "errorInvalidResponse": "Odpowiedź serwera była niezrozumiała.",
+    "errorSessionNotFound": "Serwer utracił ten rachunek. Spróbuj ponownie.",
+    "errorKeyMismatch": "Twój kanał {{name}} używa innego klucza niż ten serwer, dlatego serwer nie może go odczytać. Napraw lub usuń ten kanał, a następnie spróbuj ponownie.",
+    "errorSlotsFull": "Wszystkie gniazda kanałów są zajęte. Usuń kanał, a następnie spróbuj ponownie.",
+    "errorSendFailed": "Nie udało się wysłać kodu. Sprawdź połączenie radiowe i spróbuj ponownie.",
+    "errorChannelTimeout": "Kanał został dodany, ale nie pojawił się na czacie. Spróbuj ponownie.",
+    "errorAddFailed": "Nie udało się dodać stacji {{name}} do radia.",
+    "errorChanged": "Radio lub jego kanały zostały zmienione podczas sprawdzania, więc nic nie zostało wysłane. Spróbuj ponownie.",
+    "serverSaveFailed": "Nie udało się zapisać adresu. Spróbuj ponownie."
   },
   "sitePlanner": {
     "button": "Site plan",

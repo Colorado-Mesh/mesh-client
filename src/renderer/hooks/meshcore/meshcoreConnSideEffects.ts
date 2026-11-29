@@ -24,7 +24,10 @@ import { createMeshcoreMqttPacketLogBucket } from '../../lib/meshcore/meshcoreMq
 import { handleMeshcoreRfRx, type MeshcoreRfRxDeps } from '../../lib/meshcore/meshcoreRfRxRuntime';
 import { processMeshcoreWaitingMessageItem } from '../../lib/meshcoreProcessWaitingMessageItem';
 import { resetMeshcoreRepeaterRpcInFlightOnDisconnect } from '../../lib/meshcoreRepeaterRpcInFlight';
-import { meshcoreSortedStorePrior } from '../../lib/meshcoreStoreDedup';
+import {
+  meshcoreSortedStorePrior,
+  upsertMeshcoreMessageWithDedup,
+} from '../../lib/meshcoreStoreDedup';
 import { resetMeshcoreTracePathMultiplexOnDisconnect } from '../../lib/meshcoreTracePathMultiplex';
 import { meshcoreIsPlaceholderNodeLongName } from '../../lib/meshcoreUtils';
 import {
@@ -68,7 +71,12 @@ import type {
   ProcessWaitingMessagesOptions,
   ProcessWaitingMessagesResult,
 } from './meshcoreConnSideEffectsCtx';
-import { MAX_DEVICE_LOGS, meshcoreDmAckKeyU32 } from './meshcoreHookPreamble';
+import {
+  isMeshcoreRoomChatMessage,
+  MAX_DEVICE_LOGS,
+  meshcoreDmAckKeyU32,
+  messageToDbRow,
+} from './meshcoreHookPreamble';
 import {
   getMeshcoreProcessWaitingMessagesInFlight,
   requestMeshcoreWaitingMessagesFollowUp,
@@ -100,6 +108,10 @@ interface MeshcoreWaitingMessagesDrainDeps {
   isDrainCurrent: () => boolean;
   /** Identity captured when this drain started — flush must not follow a later identity switch. */
   boundIdentityId: string | null;
+  /** Companion node id captured with the identity. Fallback DB rows must stay on this radio. */
+  boundRadioNodeId: number;
+  /** Live radio number, used only while this drain's identity is still current. */
+  readRadioNodeId: () => number;
   connectionType: 'ble' | 'serial' | 'tcp';
   readNodes: () => Map<number, MeshNode>;
   addMessagesBatch: (msgs: ChatMessage[]) => void;
@@ -205,24 +217,77 @@ function flushMeshcoreWaitingBatch(opts: FlushMeshcoreWaitingBatchOptions): void
   opts.dirtyNodeIds.clear();
 }
 
+/** Persist under the drain's identity. addMessagesBatch follows the live ref, which teardown nulls. */
+function persistMeshcoreWaitingMessages(
+  identityId: string,
+  batch: ChatMessage[],
+  radioNodeId: number,
+): void {
+  for (const msg of batch) {
+    const result = upsertMeshcoreMessageWithDedup(identityId, msg);
+    if (!(result.inserted || result.storeUpdated)) continue;
+    const skipSendingRoomPersist =
+      result.message.status === 'sending' && isMeshcoreRoomChatMessage(result.message);
+    if (skipSendingRoomPersist) continue;
+    void window.electronAPI.db
+      .saveMeshcoreMessage(messageToDbRow(result.message, radioNodeId))
+      .catch((e: unknown) => {
+        console.warn(
+          'mcL1547 [meshcoreConnSideEffects] saveMeshcoreMessage (waiting batch) error ' +
+            errLikeToLogString(e),
+        );
+      });
+  }
+}
+
 function flushMeshcoreWaitingState(
   state: MeshcoreWaitingMessagesDrainState,
   deps: Pick<
     MeshcoreWaitingMessagesDrainDeps,
-    'isDrainCurrent' | 'boundIdentityId' | 'addMessagesBatch'
+    | 'isDrainCurrent'
+    | 'boundIdentityId'
+    | 'boundRadioNodeId'
+    | 'readRadioNodeId'
+    | 'addMessagesBatch'
+    | 'meshcoreIdentityIdRef'
   >,
 ): void {
-  if (!deps.isDrainCurrent()) {
-    state.pendingMessages.length = 0;
-    state.dirtyNodeIds.clear();
+  // No identity to attach the cursor to — the batch cannot be stored.
+  if (!deps.boundIdentityId) {
+    if (!deps.isDrainCurrent()) {
+      state.pendingMessages.length = 0;
+      state.dirtyNodeIds.clear();
+    } else {
+      flushMeshcoreWaitingBatch({
+        pendingMessages: state.pendingMessages,
+        dirtyNodeIds: state.dirtyNodeIds,
+        workingNodes: state.workingNodes,
+        identityId: null,
+        addMessagesBatch: deps.addMessagesBatch,
+      });
+    }
     return;
   }
+  const liveMatches =
+    deps.isDrainCurrent() && deps.meshcoreIdentityIdRef.current === deps.boundIdentityId;
   flushMeshcoreWaitingBatch({
     pendingMessages: state.pendingMessages,
     dirtyNodeIds: state.dirtyNodeIds,
     workingNodes: state.workingNodes,
     identityId: deps.boundIdentityId,
-    addMessagesBatch: deps.addMessagesBatch,
+    // Identity switch or detach: do not write through the live ref.
+    addMessagesBatch: liveMatches
+      ? deps.addMessagesBatch
+      : (msgs) => {
+          const liveRadio = deps.readRadioNodeId();
+          const radioNodeId =
+            deps.boundRadioNodeId > 0
+              ? deps.boundRadioNodeId
+              : deps.meshcoreIdentityIdRef.current === deps.boundIdentityId && liveRadio > 0
+                ? liveRadio
+                : deps.boundRadioNodeId;
+          persistMeshcoreWaitingMessages(deps.boundIdentityId!, msgs, radioNodeId);
+        },
   });
 }
 
@@ -569,11 +634,6 @@ export function attachMeshcoreConnSideEffects(
   const identityIdAtAttach = resolveIdentityId();
   const mqttPacketLogBucket = createMeshcoreMqttPacketLogBucket();
 
-  const storePriorForIngest = (): ChatMessage[] => {
-    const storeId = meshcoreIdentityIdRef.current;
-    return storeId ? meshcoreSortedStorePrior(storeId) : [];
-  };
-
   const logTransportLineAsDevice = (line: string) => {
     const now = Date.now();
     const entry: DeviceLogEntry = {
@@ -715,17 +775,6 @@ export function attachMeshcoreConnSideEffects(
     });
   };
 
-  const buildWaitingMessageItemDeps = (
-    workingNodes: Map<number, MeshNode>,
-  ): Parameters<typeof processMeshcoreWaitingMessageItem>[1] => ({
-    workingNodes,
-    pubKeyPrefixMap: pubKeyPrefixMapRef.current,
-    myNodeNum: myNodeNumRef.current || 0,
-    meshcoreIdentityId: meshcoreIdentityIdRef.current,
-    storePriorForBatch: storePriorForIngest,
-    logTransportLineAsDevice,
-  });
-
   let drainAttachLive = true;
   const isDrainCurrent = (): boolean =>
     drainAttachLive && meshcoreHookMountedRef.current && processWaitingMessagesRef.current != null;
@@ -759,12 +808,28 @@ export function attachMeshcoreConnSideEffects(
       meshcoreHookMountedRef,
       meshcoreIdentityIdRef,
       isDrainCurrent,
-      // Bind identity at drain start so a later identity switch cannot redirect the flush.
+      // Bind identity and radio at drain start so a later switch cannot redirect the flush.
       boundIdentityId: meshcoreIdentityIdRef.current,
+      boundRadioNodeId: myNodeNumRef.current,
+      readRadioNodeId: () => myNodeNumRef.current,
       connectionType: meshcoreConnectTypeRef.current,
       readNodes,
       addMessagesBatch,
-      buildItemDeps: buildWaitingMessageItemDeps,
+      buildItemDeps: (() => {
+        // Freeze the identity inputs that fetched this drain. Later items must not
+        // decode against a switched live ref.
+        const identityId = meshcoreIdentityIdRef.current;
+        const prefixMap = new Map(pubKeyPrefixMapRef.current);
+        const nodeNum = myNodeNumRef.current || 0;
+        return (workingNodes: Map<number, MeshNode>) => ({
+          workingNodes,
+          pubKeyPrefixMap: prefixMap,
+          myNodeNum: nodeNum,
+          meshcoreIdentityId: identityId,
+          storePriorForBatch: () => (identityId ? meshcoreSortedStorePrior(identityId) : []),
+          logTransportLineAsDevice,
+        });
+      })(),
       setWaitingMessagesSyncActive,
       setWaitingMessagesSyncProgress,
       setWaitingMessagesCount,

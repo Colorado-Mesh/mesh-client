@@ -22,9 +22,11 @@ import type { SupportBundleMode } from '@/shared/support-bundle.types';
 import type { LocationFilter } from '../App';
 import {
   getAppSettingsRaw,
+  getMeshcoreReachCheckServerUrl,
   getOperationalAlertSettings,
   MECP_REPEAT_ALERT_MAX_MINUTES,
   mergeAppSetting,
+  setMeshcoreReachCheckServerUrl,
 } from '../lib/appSettingsStorage';
 import { formatCoordPair } from '../lib/coordUtils';
 import { DEFAULT_APP_SETTINGS_SHARED } from '../lib/defaultAppSettings';
@@ -108,6 +110,7 @@ import LocalApiSettingsSection from './LocalApiSettingsSection';
 import { MeshComCallsignWatchlistSettings } from './MeshComCallsignWatchlistSettings';
 import { MeshProfilesSection } from './MeshProfilesSection';
 import NotificationSoundSettings from './NotificationSoundSettings';
+import ReachCheckServerField from './ReachCheckServerField';
 import SavedLocationsSection from './SavedLocationsSection';
 import { ThemePicker } from './ThemePicker';
 import { useToast } from './Toast';
@@ -222,6 +225,7 @@ interface AppSettings {
   /** App → Window: keep the computer awake while connected. */
   preventSleepWhileConnected: 'off' | 'rf' | 'always';
   meshcoreOpenWireCompatEnabled: boolean;
+  meshcoreReachCheckServerUrl: string;
   meshcorePathHashMode: 0 | 1 | 2;
   rrcUnreadAllRoomMessages: boolean;
   mecpComposeEnabled: boolean;
@@ -270,6 +274,8 @@ function loadSettings(): AppSettings {
     shareMyLocation: parsed.shareMyLocation === true,
     hiddenProtocols: sanitizeHiddenProtocols(parsed.hiddenProtocols),
     mecpStandingAlertEnabled: getOperationalAlertSettings().mecpStandingAlertEnabled,
+    // The field reads this as text, so a stored value of any other type shows as blank.
+    meshcoreReachCheckServerUrl: getMeshcoreReachCheckServerUrl(),
   };
 }
 
@@ -433,8 +439,13 @@ export default function AppPanel({
     };
   }, [t]);
 
-  const { nodeStaleThresholdMs, nodeOfflineThresholdMs, hasReticulumInterfaceConfig, hasRrcPanel } =
-    useRadioProvider(protocol);
+  const {
+    nodeStaleThresholdMs,
+    nodeOfflineThresholdMs,
+    hasReticulumInterfaceConfig,
+    hasRrcPanel,
+    hasCompanionContactManagementConfig,
+  } = useRadioProvider(protocol);
   const isReticulumDmOnly = hasReticulumInterfaceConfig;
 
   // ─── Node retention settings ────────────────────────────────
@@ -460,6 +471,22 @@ export default function AppPanel({
     isMessageActionsBarBgVisible(),
   );
   const [fontScale, setFontScale] = useState<number>(loadFontScale);
+
+  // The Chat reach check setup dialog saves the server address too; follow it while App stays open.
+  useEffect(() => {
+    const syncReachCheckServer = () => {
+      const saved = getMeshcoreReachCheckServerUrl();
+      setSettings((prev) =>
+        prev.meshcoreReachCheckServerUrl === saved
+          ? prev
+          : { ...prev, meshcoreReachCheckServerUrl: saved },
+      );
+    };
+    window.addEventListener('mesh-client:appSettings', syncReachCheckServer);
+    return () => {
+      window.removeEventListener('mesh-client:appSettings', syncReachCheckServer);
+    };
+  }, []);
 
   const updateFontScale = useCallback((next: number) => {
     const clamped = clampFontScale(next);
@@ -1139,6 +1166,26 @@ export default function AppPanel({
               <option value="flood">{t('appPanel.floodAdvertTypeFlood')}</option>
               <option value="zeroHop">{t('appPanel.floodAdvertTypeZeroHop')}</option>
             </select>
+          </div>
+        </SettingsCollapsible>
+      )}
+
+      {/* Reach check server (MeshCore companion: the observers are MeshCore MQTT feeds) */}
+      {hasCompanionContactManagementConfig && (
+        <SettingsCollapsible title={t('appPanel.reachCheckSection')}>
+          <div data-setting-anchor="app.reachCheck.server">
+            <ReachCheckServerField
+              id="app-reach-check-server"
+              value={settings.meshcoreReachCheckServerUrl}
+              onCommit={(origin) => {
+                // Shown as saved only once storage took it; the field reports a refusal.
+                const saved = setMeshcoreReachCheckServerUrl(origin);
+                if (saved) {
+                  setSettings((prev) => ({ ...prev, meshcoreReachCheckServerUrl: origin }));
+                }
+                return saved;
+              }}
+            />
           </div>
         </SettingsCollapsible>
       )}

@@ -540,7 +540,8 @@
     "meshcomWatchlistHeading": "MeshComコールサインウォッチリスト",
     "verboseLogging": "ログにデバッグと情報を追加する",
     "verboseLoggingDesc": "デフォルトではオフになっているため、エクスポートのサイズは小さくなります。オンにして問題を再現し、GitHub用にエクスポートします。問題を報告する際は、ログからmcL####コードを引用してください。",
-    "verboseLoggingSupportHint": "再現が難しいバグの場合は、[アプリ] → [ログ]パネルで[デバッグと情報をログファイルに書き込む]をオンにし、問題を再現してから[エクスポート]します。サポートのエクスポートには、常にディスク上のログ全体が含まれます。問題を報告する際は、mcL####コードを記載してください。"
+    "verboseLoggingSupportHint": "再現が難しいバグの場合は、[アプリ] → [ログ]パネルで[デバッグと情報をログファイルに書き込む]をオンにし、問題を再現してから[エクスポート]します。サポートのエクスポートには、常にディスク上のログ全体が含まれます。問題を報告する際は、mcL####コードを記載してください。",
+    "reachCheckSection": "Reach check"
   },
   "aria": {
     "closeDialog": "ダイアログを閉じる",
@@ -2024,7 +2025,8 @@
     },
     "coloradoServerNote": "Colorado Meshはコロラド地域のメッシュユーザー向けです。MQTTトピックのプレフィックスとして、以下からお近くの空港のIATAコードを選択してください。",
     "savedDevicesConnected": "接続済み",
-    "savedDevicesConnectedAria": "{{name}}がアクティブな接続です"
+    "savedDevicesConnectedAria": "{{name}}がアクティブな接続です",
+    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "メンバーのロードに失敗しました: {{message}}",
@@ -3148,7 +3150,10 @@
     "autoOffloadWhenFull": "ラジオがいっぱいになると自動オフロード",
     "autoOffloadWhenFullLabel": "いっぱいになると自動オフロード",
     "autoOffloadWhenFullDesc": "コンパニオンが連絡先のストレージがいっぱいであると報告すると、連絡先をアプリデータベースに自動的にオフロードします（オフロードと同じ）。",
-    "overwriteOldestEvictsNote": "古いものを上書きもオンになっています。ラジオは古い連絡先をアプリに保存せずに置き換えます。自動オフロードは最初に実行されますが、アプリが切断されている間に置き換えられた連絡先は失われます。"
+    "overwriteOldestEvictsNote": "古いものを上書きもオンになっています。ラジオは古い連絡先をアプリに保存せずに置き換えます。自動オフロードは最初に実行されますが、アプリが切断されている間に置き換えられた連絡先は失われます。",
+    "contactsFullAlarmDismiss": "Don't remind me about full radio contacts",
+    "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
+    "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "テレメトリーのプライバシー",
@@ -5405,7 +5410,8 @@
       "unreachable": "UNREACHABLE",
       "unknown": "不明なエラー"
     },
-    "frequencyRangeError": "{{min}}～{{max}} MHzの周波数を入力してください。"
+    "frequencyRangeError": "{{min}}～{{max}} MHzの周波数を入力してください。",
+    "contactsFullAlarmDontRemind": "Don't remind me"
   },
   "rawPacketLog": {
     "filterPackets": "パケットをフィルタリングする",
@@ -9412,6 +9418,55 @@
     "tourLastHint": "プロトコルは、アプリ > プロトコルでいつでも変更できます。",
     "next": "次へ",
     "done": "完了"
+  },
+  "reachCheck": {
+    "serverLabel": "リーチチェックサーバー",
+    "serverPlaceholder": "https://healthcheck.example.org",
+    "serverHelp": "任意のMeshヘルスチェックサーバー。コミュニティにアドレスを尋ねてください。",
+    "serverInvalid": "https://アドレスを入力してください。",
+    "serverNotPublic": "サーバーのパブリックインターネットアドレスを使用します。",
+    "lineWaiting": "リーチチェック：オブザーバーを待っています",
+    "lineResults": "リーチチェック：{{summary}}",
+    "lineFinished": "リーチチェックが完了しました：{{summary}}",
+    "lineFinishedNone": "リーチチェック終了：オブザーバーは聞こえなかった",
+    "lineGone": "リーチチェック：結果がサーバーにありません",
+    "lineUnreachable": "到達性チェック：サーバーに到達できません",
+    "lineObservers_one": "{{seen}} / {{count}}人のオブザーバー",
+    "lineObservers_other": "{{seen}} / {{count}}人のオブザーバー",
+    "lineRepeaters_one": "{{count}}リピーター",
+    "lineRepeaters_other": "{{count}}のリピーター",
+    "lineFarthest": "最も遠い{{distance}}",
+    "lineFullResults": "全結果",
+    "toolbarButton": "リーチチェック",
+    "toolbarHint": "リーチチェックコードを送信し、どのオブザーバーが受信したかを確認する",
+    "dialogTitle": "リーチチェック",
+    "saveAndRun": "保存して今すぐ実行",
+    "addAndRun": "追加して実行",
+    "turnstileBody": "{{host}}は、コードを発行する前にブラウザチェックを求めます。ブラウザで開き、そこでコードを取得し、今開いたチャットチャンネルに送信してください。",
+    "openHost": "{{host}}を開く",
+    "confirmAddBody": "このサーバーは{{name}}で受信していますが、これはお使いの無線機にはありません。チャンネルスロット⁠{{slot}}に追加しますか？",
+    "pasteKeyBody": "このサーバーは、独自のキーを持つチャネルである{{name}}をリッスンしています。32文字のキーを貼り付けて追加します。",
+    "keyLabel": "チャンネルキー",
+    "keyBadFormat": "0～9とa～fを使用して、32文字のキーを入力します。",
+    "keyWrongHash": "そのキーは、このサーバーがリッスンしているキーではありません。",
+    "errorInvalidUrl": "保存されたサーバーアドレスが無効です。アプリの設定で確認してください。",
+    "errorNotPublic": "サーバーはパブリックインターネット上にある必要があります。",
+    "errorNetwork": "サーバーに接続できませんでした。アドレスとインターネット接続を確認してください。",
+    "errorHttp": "サーバーからエラーの応答がありました。後でもう一度お試しください。",
+    "errorTurnstile": "このサーバーはブラウザチェックを要求しています。ブラウザで開いてコードを取得してください。",
+    "errorRateLimited": "サーバーが新しいチェックを制限しています。{{minutes}}分後に再度お試しください。",
+    "errorRateLimitedLater": "サーバーが新規伝票を制限しています。後ほどお試しください。",
+    "errorNotConfigured": "このサーバーにはテストチャンネルが設定されていません。",
+    "errorNoObservers": "このサーバーには、現在照合するオブザーバーがいません。",
+    "errorInvalidResponse": "サーバーの応答が理解できませんでした。",
+    "errorSessionNotFound": "サーバーがこの伝票を失いました。もう一度お試しください。",
+    "errorKeyMismatch": "お使いの{{name}}チャンネルは、このサーバーとは異なるキーを使用しているため、サーバーはそれを読み取ることができません。そのチャンネルを修正または削除してから、もう一度お試しください。",
+    "errorSlotsFull": "すべてのチャネルスロットが使用中です。チャンネルを削除してから、もう一度お試しください。",
+    "errorSendFailed": "コードを送信できませんでした。無線接続を確認して、もう一度お試しください。",
+    "errorChannelTimeout": "チャンネルは追加されましたが、チャットに表示されませんでした。もう一度お試しください。",
+    "errorAddFailed": "{{name}}をラジオに追加できませんでした。",
+    "errorChanged": "チェック中にラジオまたはそのチャンネルが変更されたため、何も送信されませんでした。もう一度お試しください。",
+    "serverSaveFailed": "アドレスを保存できませんでした。もう一度お試しください。"
   },
   "sitePlanner": {
     "button": "Site plan",

@@ -11,6 +11,7 @@ vi.mock('./coiMemorySampler', () => ({
 
 vi.mock('./debugSnapshot', () => ({
   buildDebugSnapshotAsync: (...args: unknown[]) => buildDebugSnapshotAsync(...args),
+  serializeDebugSnapshotForExport: (snap: unknown) => JSON.stringify(snap),
 }));
 
 describe('exportSupportBundleToDisk', () => {

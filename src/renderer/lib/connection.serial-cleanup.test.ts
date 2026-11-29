@@ -23,11 +23,16 @@ vi.mock('@meshtastic/transport-web-serial', () => ({
 }));
 
 vi.mock('./serialPortClaim', () => ({
-  releaseConflictingSerialSessions: vi.fn().mockResolvedValue(undefined),
+  withExclusiveSerialPortClaim: vi.fn(
+    async (_protocol: string, _port: SerialPort, open: () => Promise<unknown>) => open(),
+  ),
+  beginExclusiveSerialClaim: vi.fn(() => Promise.resolve(() => {})),
+  releaseConflictingSerialSessionsUnlocked: vi.fn().mockResolvedValue(undefined),
   logLoraSerialConnectedSnapshot: vi.fn(),
+  publishSerialOpenHold: vi.fn(),
 }));
 
-import { releaseConflictingSerialSessions } from './serialPortClaim';
+import { withExclusiveSerialPortClaim } from './serialPortClaim';
 
 interface MockSerialPort {
   portId?: string;
@@ -35,6 +40,7 @@ interface MockSerialPort {
   writable: WritableStream | null;
   close: ReturnType<typeof vi.fn>;
   getInfo: ReturnType<typeof vi.fn>;
+  setSignals: ReturnType<typeof vi.fn>;
 }
 
 function makeMockSerialPort(overrides: Partial<MockSerialPort> = {}): MockSerialPort {
@@ -44,6 +50,7 @@ function makeMockSerialPort(overrides: Partial<MockSerialPort> = {}): MockSerial
     writable: new WritableStream(),
     close: vi.fn().mockResolvedValue(undefined),
     getInfo: vi.fn().mockReturnValue({ usbVendorId: 0x1234, usbProductId: 0x5678 }),
+    setSignals: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
@@ -116,11 +123,20 @@ describe('connection serial cleanup', () => {
     const releasePending = new Promise<void>((resolve) => {
       releaseResolve = resolve;
     });
-    vi.mocked(releaseConflictingSerialSessions).mockImplementationOnce(() => releasePending);
+    vi.mocked(withExclusiveSerialPortClaim).mockImplementationOnce(
+      async (_protocol, _port, open) => {
+        await releasePending;
+        return open();
+      },
+    );
 
     const reconnectPromise = reconnectSerial('saved-port');
     await vi.waitFor(() => {
-      expect(releaseConflictingSerialSessions).toHaveBeenCalledWith('meshtastic', port);
+      expect(withExclusiveSerialPortClaim).toHaveBeenCalledWith(
+        'meshtastic',
+        port,
+        expect.any(Function),
+      );
     });
     expect(port.close).not.toHaveBeenCalled();
     expect(TransportWebSerial.createFromPort).not.toHaveBeenCalled();
@@ -129,6 +145,32 @@ describe('connection serial cleanup', () => {
 
     expect(port.close).toHaveBeenCalledTimes(1);
     expect(TransportWebSerial.createFromPort).toHaveBeenCalledWith(port, 115200);
+    // Non-Silabs VID — CP210x DTR gate must not call setSignals.
+    expect(port.setSignals).not.toHaveBeenCalled();
+  });
+
+  it('reconnectSerial deasserts DTR/RTS for Silicon Labs CP210x only', async () => {
+    const port = makeMockSerialPort({
+      portId: 'saved-port',
+      getInfo: vi.fn().mockReturnValue({ usbVendorId: 0x10c4, usbProductId: 0xea60 }),
+    });
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: {
+        getPorts: vi.fn().mockResolvedValue([port]),
+      },
+    });
+    localStorage.setItem('mesh-client:lastSerialPort', 'saved-port');
+    vi.mocked(TransportWebSerial.createFromPort).mockResolvedValue({
+      toDevice: new WritableStream(),
+      fromDevice: new ReadableStream(),
+    } as Awaited<ReturnType<typeof TransportWebSerial.createFromPort>>);
+
+    await reconnectSerial('saved-port');
+    expect(port.setSignals).toHaveBeenCalledWith({
+      dataTerminalReady: false,
+      requestToSend: false,
+    });
   });
 
   it('reconnectSerial rejects when createFromPort hangs past serial open timeout', async () => {
@@ -182,9 +224,77 @@ describe('connection serial cleanup', () => {
       resolvePort?.(port as unknown as SerialPort);
       await expect(connectPromise).resolves.toBeTruthy();
       expect(TransportWebSerial.create).toHaveBeenCalled();
+      // Default mock VID is non-Silabs — create path must not deassert.
+      expect(port.setSignals).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('disconnects a TransportWebSerial.create that resolves after the open timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const port = makeMockSerialPort({ readable: null, writable: null });
+      const disconnect = vi.fn().mockResolvedValue(undefined);
+      let finishCreate: (() => void) | undefined;
+      Object.defineProperty(navigator, 'serial', {
+        configurable: true,
+        value: {
+          requestPort: vi.fn().mockResolvedValue(port),
+        },
+      });
+      vi.mocked(TransportWebSerial.create).mockImplementation(async () => {
+        await navigator.serial!.requestPort({ filters: [] });
+        return await new Promise((resolve) => {
+          finishCreate = () => {
+            resolve({
+              toDevice: new WritableStream(),
+              fromDevice: new ReadableStream(),
+              disconnect,
+            } as unknown as Awaited<ReturnType<typeof TransportWebSerial.create>>);
+          };
+        });
+      });
+
+      const pending = createConnection('serial');
+      const rejection = expect(pending).rejects.toThrow(/Serial connection timed out/);
+      await vi.advanceTimersByTimeAsync(SERIAL_OPEN_TIMEOUT_MS);
+      await rejection;
+      expect(disconnect).not.toHaveBeenCalled();
+      finishCreate?.();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('createConnection serial deasserts DTR/RTS for Silicon Labs CP210x only', async () => {
+    const port = makeMockSerialPort({
+      portId: 'cp210x',
+      getInfo: vi.fn().mockReturnValue({ usbVendorId: 0x10c4, usbProductId: 0xea60 }),
+    });
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: {
+        requestPort: vi.fn().mockResolvedValue(port),
+      },
+    });
+    vi.mocked(TransportWebSerial.create).mockImplementation(async () => {
+      await navigator.serial!.requestPort({ filters: [] });
+      return {
+        toDevice: new WritableStream(),
+        fromDevice: new ReadableStream(),
+      } as Awaited<ReturnType<typeof TransportWebSerial.create>>;
+    });
+
+    await expect(createConnection('serial')).resolves.toBeTruthy();
+    expect(port.setSignals).toHaveBeenCalledWith({
+      dataTerminalReady: false,
+      requestToSend: false,
+    });
   });
 
   it('safeDisconnect closes underlying serial port after device.disconnect', async () => {
