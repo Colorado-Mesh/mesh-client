@@ -118,6 +118,7 @@ import {
 import {
   readMeshcoreAutoOffloadWhenFull,
   readMeshcoreContactsFullAlarmDismissed,
+  subscribeMeshcoreContactsFullAlarmDismissed,
   writeMeshcoreAutoOffloadWhenFull,
   writeMeshcoreContactsFullAlarmDismissed,
 } from '@/renderer/lib/meshcore/meshcoreContactCapacityPush';
@@ -939,6 +940,10 @@ function AppContent() {
   );
   const [meshcoreContactsFullAlarmDismissed, setMeshcoreContactsFullAlarmDismissedState] = useState(
     () => readMeshcoreContactsFullAlarmDismissed(),
+  );
+  useEffect(
+    () => subscribeMeshcoreContactsFullAlarmDismissed(setMeshcoreContactsFullAlarmDismissedState),
+    [],
   );
   const onMeshcoreContactsShowPublicKeysChange = useCallback((value: boolean) => {
     setMeshcoreContactsShowPublicKeysState(value);

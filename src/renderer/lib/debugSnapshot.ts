@@ -758,12 +758,13 @@ export function serializeDebugSnapshotForExport(snap: DebugSnapshot): string {
 
 const MAX_RENDERER_MEMORY_DURABLE_SAMPLES = 24;
 
-function capRendererMemoryDurableSamples(
+/** Cap exported sample rows only — preserve durable.count / firstAt / lastAt / min/max / spanMs. */
+export function capRendererMemoryDurableSamples(
   durable: DebugSnapshot['rendererMemoryDurable'],
 ): DebugSnapshot['rendererMemoryDurable'] {
   if (!durable || durable.samples.length <= MAX_RENDERER_MEMORY_DURABLE_SAMPLES) return durable;
   const samples = durable.samples.slice(-MAX_RENDERER_MEMORY_DURABLE_SAMPLES);
-  return { ...durable, samples, count: samples.length };
+  return { ...durable, samples };
 }
 
 export async function copyDebugSnapshotToClipboard(): Promise<boolean> {

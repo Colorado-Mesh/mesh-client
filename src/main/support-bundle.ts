@@ -273,7 +273,11 @@ async function readFileOrEmpty(filePath: string): Promise<Buffer> {
   }
 }
 
-/** Read the last `maxBytes` of a file (or the whole file if smaller). */
+/**
+ * Read the last `maxBytes` of a file (or the whole file if smaller).
+ * When truncated, drop the partial first line so redaction sees complete command lines;
+ * if the tail has no newline, return empty.
+ */
 async function readFileTailOrEmpty(filePath: string, maxBytes: number): Promise<Buffer> {
   try {
     // Open first, then fstat/read via the same handle (avoids CodeQL js/file-system-race TOCTOU).
@@ -285,7 +289,10 @@ async function readFileTailOrEmpty(filePath: string, maxBytes: number): Promise<
       }
       const buf = Buffer.alloc(maxBytes);
       const { bytesRead } = await fh.read(buf, 0, maxBytes, st.size - maxBytes);
-      return buf.subarray(0, bytesRead);
+      const slice = buf.subarray(0, bytesRead);
+      const nl = slice.indexOf(0x0a);
+      if (nl < 0) return Buffer.alloc(0);
+      return slice.subarray(nl + 1);
     } finally {
       await fh.close();
     }

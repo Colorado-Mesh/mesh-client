@@ -37,6 +37,7 @@ const radioMaxContactsListeners = new Set<() => void>();
 let lastContactsFullAlarmAt = 0;
 let contactsFullOffloadInFlight = false;
 let radioMaxContacts: number | null = null;
+const contactsFullAlarmDismissedListeners = new Set<(value: boolean) => void>();
 
 /** Contact table size reported by the companion (device query v3+), or the default. */
 export function getMeshcoreRadioMaxContacts(): number {
@@ -131,6 +132,17 @@ export function writeMeshcoreContactsFullAlarmDismissed(value: boolean): void {
   } catch (e: unknown) {
     console.debug('[renderer/lib/meshcore/meshcoreContactCapacityPush] catch:', e);
   }
+  for (const listener of contactsFullAlarmDismissedListeners) listener(value);
+}
+
+/** App Radio settings stay in sync when the toast “Don’t remind” path writes storage. */
+export function subscribeMeshcoreContactsFullAlarmDismissed(
+  listener: (value: boolean) => void,
+): () => void {
+  contactsFullAlarmDismissedListeners.add(listener);
+  return () => {
+    contactsFullAlarmDismissedListeners.delete(listener);
+  };
 }
 
 /** Runtime / panel registers the same Offload path used by Radio/Nodes buttons. */
@@ -350,6 +362,7 @@ export function resetMeshcoreContactCapacityPushForTests(): void {
   firmwareFullListeners.clear();
   contactCountRefreshListeners.clear();
   radioMaxContactsListeners.clear();
+  contactsFullAlarmDismissedListeners.clear();
 }
 
 export function attachMeshcoreContactCapacityPush(identityId: IdentityId): () => void {

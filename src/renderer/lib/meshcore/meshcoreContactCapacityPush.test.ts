@@ -30,6 +30,7 @@ import {
   requestMeshcoreAutoOffload,
   resetMeshcoreContactCapacityPushForTests,
   setMeshcoreRadioMaxContacts,
+  subscribeMeshcoreContactsFullAlarmDismissed,
   tryBeginMeshcoreOffload,
   writeMeshcoreAutoOffloadWhenFull,
   writeMeshcoreContactsFullAlarmDismissed,
@@ -105,6 +106,21 @@ describe('meshcoreContactCapacityPush', () => {
     expect(isMeshcoreFirmwareContactsFullActive()).toBe(true);
     expect(pushAppToast).not.toHaveBeenCalled();
     expect(runner).not.toHaveBeenCalled();
+  });
+
+  it('notifies subscribers when toast Do not remind or settings restore the dismiss preference', () => {
+    const seen: boolean[] = [];
+    const unsub = subscribeMeshcoreContactsFullAlarmDismissed((value) => {
+      seen.push(value);
+    });
+    handleMeshcoreContactsFullPush(4_000);
+    const secondary = vi.mocked(pushAppToast).mock.calls[0]?.[3]?.secondaryAction;
+    expect(secondary).toBeDefined();
+    secondary?.onClick();
+    expect(seen).toEqual([true]);
+    writeMeshcoreContactsFullAlarmDismissed(false);
+    expect(seen).toEqual([true, false]);
+    unsub();
   });
 
   it('clears permanent dismiss when enabling auto-offload', async () => {

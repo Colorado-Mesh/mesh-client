@@ -91,4 +91,20 @@ describe('useMeshcomRuntime BLE reconnect latch (regression)', () => {
       /if \(type === 'ble'\) \{[\s\S]*?await connect\('ble', undefined, blePeripheralId\)/,
     );
   });
+
+  it('invalidates in-flight opens on power resume and only tears down the failed open', () => {
+    expect(RUNTIME_SOURCE).toContain('rfOpenGenerationRef');
+    const powerResume = extractUseCallbackBody(RUNTIME_SOURCE, 'onPowerResume');
+    expect(powerResume).toContain('rfOpenGenerationRef.current += 1');
+    const connect = extractUseCallbackBody(RUNTIME_SOURCE, 'connect');
+    expect(connect).toContain('const openGen = ++rfOpenGenerationRef.current');
+    expect(connect).toMatch(/openGen !== rfOpenGenerationRef\.current/);
+    const failure = extractUseCallbackBody(RUNTIME_SOURCE, 'handleRfConnectFailure');
+    expect(failure).not.toContain('driverIdentityId ?? driverIdentityIdRef.current');
+    expect(failure).toMatch(
+      /driverIdentityIdRef\.current &&\s*driverIdentityIdRef\.current !== failedDriverIdentityId/,
+    );
+    const reconnect = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptReconnect');
+    expect(reconnect).toContain('const openGen = ++rfOpenGenerationRef.current');
+  });
 });

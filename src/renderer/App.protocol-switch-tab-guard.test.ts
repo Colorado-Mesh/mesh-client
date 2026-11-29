@@ -126,4 +126,11 @@ describe('App protocol-switch tab guard (regression)', () => {
       /useEffect\(\(\) => \{\s*const pending = getPendingProtocolSelection\(\);\s*if \(pending == null \|\| pending !== protocol\) return;\s*setPendingProtocolSelection\(null\);/,
     );
   });
+
+  it('syncs contacts-full dismiss state when toast Do not remind writes storage', () => {
+    expect(SOURCE).toContain('subscribeMeshcoreContactsFullAlarmDismissed');
+    expect(SOURCE).toMatch(
+      /subscribeMeshcoreContactsFullAlarmDismissed\(\s*setMeshcoreContactsFullAlarmDismissedState\s*\)/,
+    );
+  });
 });
