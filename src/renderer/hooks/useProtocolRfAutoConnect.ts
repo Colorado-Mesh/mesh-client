@@ -27,6 +27,7 @@ import {
   isProtocolRfAutoConnectCancelled,
   PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS,
   resetProtocolRfAutoConnectCancel,
+  setProtocolSerialRfAutoConnectInFlight,
 } from '@/renderer/lib/protocolRfAutoConnectGate';
 import { awaitReticulumBleCoexistenceClear } from '@/renderer/lib/reticulum/reticulumStartupAutostartGate';
 import type { RfConnectAutomaticFn } from '@/renderer/lib/rfConnectionTypes';
@@ -160,6 +161,13 @@ export function useProtocolRfAutoConnect({
           `mcL0762 [useProtocolRfAutoConnect] ${protocol} auto-connect timed out after 30s`,
         );
         cancelled = true;
+        setProtocolSerialRfAutoConnectInFlight(protocol, false);
+        // Manual Cancel/Connect only flips the gate — do not tear down that newer session.
+        if (isProtocolRfAutoConnectCancelled(protocol)) {
+          clearAutoConnectTimeout();
+          notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+          return;
+        }
         void abortProtocolRfAutoConnectSession(protocol).finally(() => {
           clearAutoConnectTimeout();
           notifyPrimaryAutoConnectSettledIfNeeded(protocol);
@@ -167,6 +175,7 @@ export function useProtocolRfAutoConnect({
       }, PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS);
     };
     const onAutoConnectCancelled = () => {
+      setProtocolSerialRfAutoConnectInFlight(protocol, false);
       clearAutoConnectTimeout();
       notifyPrimaryAutoConnectSettledIfNeeded(protocol);
     };
@@ -184,6 +193,7 @@ export function useProtocolRfAutoConnect({
           bleDeviceId: lastBleId ?? undefined,
         });
       }
+      setProtocolSerialRfAutoConnectInFlight(protocol, false);
       clearAutoConnectTimeout();
       console.warn(
         `mcL0763 [useProtocolRfAutoConnect] ${protocol} ${transport} auto-connect failed: ${errLikeToLogString(error)}`,
@@ -348,13 +358,16 @@ export function useProtocolRfAutoConnect({
       }
 
       if (lastConnection.type === 'serial') {
+        setProtocolSerialRfAutoConnectInFlight(protocol, true);
         startAutoConnectTimeout();
         connectAutomaticRef
           .current('serial', undefined, lastConnection.serialPortId)
           .then(() => {
+            setProtocolSerialRfAutoConnectInFlight(protocol, false);
             if (isCancelled()) {
-              // Late success after timeout — drop the session we just opened.
-              void abortProtocolRfAutoConnectSession(protocol).finally(onAutoConnectCancelled);
+              // Timeout already aborted when it owned the attempt; a gate cancel means a newer
+              // manual session owns RF — do not finalizeDriverDisconnect that session.
+              onAutoConnectCancelled();
               return;
             }
             clearAutoConnectTimeout();
@@ -404,7 +417,7 @@ export function useProtocolRfAutoConnect({
               .current('http', kissAddr)
               .then(() => {
                 if (isCancelled()) {
-                  void abortProtocolRfAutoConnectSession(protocol).finally(onAutoConnectCancelled);
+                  onAutoConnectCancelled();
                   return;
                 }
                 clearAutoConnectTimeout();
@@ -423,7 +436,7 @@ export function useProtocolRfAutoConnect({
             .current(lastConnection.type, addr)
             .then(() => {
               if (isCancelled()) {
-                void abortProtocolRfAutoConnectSession(protocol).finally(onAutoConnectCancelled);
+                onAutoConnectCancelled();
                 return;
               }
               clearAutoConnectTimeout();

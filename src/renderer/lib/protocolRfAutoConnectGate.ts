@@ -13,6 +13,9 @@ export const PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS = 30_000;
  */
 const cancelledByProtocol = new Map<MeshProtocol, boolean>();
 
+/** Protocols whose startup RF auto-connect is currently on the serial path. */
+const serialRfAutoConnectInFlight = new Set<MeshProtocol>();
+
 export function cancelProtocolRfAutoConnect(protocol: MeshProtocol): void {
   cancelledByProtocol.set(protocol, true);
 }
@@ -25,12 +28,26 @@ export function isProtocolRfAutoConnectCancelled(protocol: MeshProtocol): boolea
   return cancelledByProtocol.get(protocol) === true;
 }
 
+/** Mark / clear that this protocol's deferred auto-connect is mid serial open. */
+export function setProtocolSerialRfAutoConnectInFlight(
+  protocol: MeshProtocol,
+  inFlight: boolean,
+): void {
+  if (inFlight) serialRfAutoConnectInFlight.add(protocol);
+  else serialRfAutoConnectInFlight.delete(protocol);
+}
+
+export function isProtocolSerialRfAutoConnectInFlight(protocol: MeshProtocol): boolean {
+  return serialRfAutoConnectInFlight.has(protocol);
+}
+
 /**
  * Cancel gate + tear down mid-flight RF so status cannot remain `connecting` after
  * auto-connect timeout or a cross-protocol USB claim. Best-effort: missing session is a no-op.
  */
 export async function abortProtocolRfAutoConnectSession(protocol: MeshProtocol): Promise<void> {
   cancelProtocolRfAutoConnect(protocol);
+  setProtocolSerialRfAutoConnectInFlight(protocol, false);
   try {
     if (protocol === 'meshtastic') {
       const session = tryGetMeshtasticSession();

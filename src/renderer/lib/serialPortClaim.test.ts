@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('./protocolRfAutoConnectGate', () => ({
   cancelProtocolRfAutoConnect: vi.fn(),
   abortProtocolRfAutoConnectSession: vi.fn(async () => {}),
+  isProtocolSerialRfAutoConnectInFlight: vi.fn(() => false),
 }));
 
 vi.mock('./serialPortSignature', () => ({
@@ -215,10 +216,11 @@ describe('serialPortClaim', () => {
 
     await releaseConflictingSerialSessions('meshcom', claim);
 
-    // MeshCom still cancels peer auto-connect (mutex) but must not releaseHold on signature alone.
+    // MeshCom must not releaseHold on signature alone; still cancels a connected peer that
+    // conflicts via shared last-USB signature (no live handle).
     expect(releaseHold).not.toHaveBeenCalled();
     expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshtastic');
-    expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshcore');
+    expect(cancelProtocolRfAutoConnect).not.toHaveBeenCalledWith('meshcore');
   });
 
   it('releaseConflictingSerialSessions leaves a different USB device alone', async () => {
@@ -234,10 +236,9 @@ describe('serialPortClaim', () => {
 
     await releaseConflictingSerialSessions('meshcore', claim);
 
-    // Peer auto-connect is always cancelled; hold stays when the USB device differs.
+    // Different USB device — do not cancel unrelated peer auto-connect (e.g. BLE on another radio).
     expect(releaseHold).not.toHaveBeenCalled();
-    expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshtastic');
-    expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshcom');
+    expect(cancelProtocolRfAutoConnect).not.toHaveBeenCalled();
   });
 
   it('releaseConflictingSerialSessions skips the claiming protocol itself', async () => {

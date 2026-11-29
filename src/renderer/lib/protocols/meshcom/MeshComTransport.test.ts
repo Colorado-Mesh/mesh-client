@@ -15,7 +15,9 @@ vi.mock('../../connection', () => ({
 }));
 
 vi.mock('../../serialPortClaim', () => ({
-  releaseConflictingSerialSessions: vi.fn().mockResolvedValue(undefined),
+  withExclusiveSerialPortClaim: vi.fn(
+    async (_protocol: string, _port: SerialPort, open: () => Promise<unknown>) => open(),
+  ),
   logLoraSerialConnectedSnapshot: vi.fn(),
 }));
 
@@ -24,7 +26,7 @@ vi.mock('../../serialPortRecovery', () => ({
 }));
 
 import { closeSerialPortIfOpen } from '../../connection';
-import { releaseConflictingSerialSessions } from '../../serialPortClaim';
+import { withExclusiveSerialPortClaim } from '../../serialPortClaim';
 import { openSerialPortWithTimeout } from '../../serialPortRecovery';
 
 vi.mock('../../serialPortSignature', async (importOriginal) => {
@@ -196,13 +198,18 @@ describe('MeshComTransport', () => {
   it('serial opens Web Serial at 115200 and pipes readable chunks', async () => {
     openMock.mockClear();
     closeMock.mockClear();
-    vi.mocked(releaseConflictingSerialSessions).mockClear();
+    vi.mocked(withExclusiveSerialPortClaim).mockClear();
 
     let releaseResolve: (() => void) | undefined;
     const releasePending = new Promise<void>((resolve) => {
       releaseResolve = resolve;
     });
-    vi.mocked(releaseConflictingSerialSessions).mockImplementationOnce(() => releasePending);
+    vi.mocked(withExclusiveSerialPortClaim).mockImplementationOnce(
+      async (_protocol, _port, open) => {
+        await releasePending;
+        return open();
+      },
+    );
 
     const written: Uint8Array[] = [];
     let readResolve: ((result: ReadableStreamReadResult<Uint8Array>) => void) | undefined;
@@ -245,7 +252,11 @@ describe('MeshComTransport', () => {
 
     const connectPromise = createMeshComConnection({ transport: 'serial' });
     await vi.waitFor(() => {
-      expect(releaseConflictingSerialSessions).toHaveBeenCalledWith('meshcom', port);
+      expect(withExclusiveSerialPortClaim).toHaveBeenCalledWith(
+        'meshcom',
+        port,
+        expect.any(Function),
+      );
     });
     expect(closeMock).not.toHaveBeenCalled();
     expect(openMock).not.toHaveBeenCalled();

@@ -1041,4 +1041,46 @@ describe('useProtocolRfAutoConnect timeout abort', () => {
       restoreWarn();
     }
   });
+
+  it('does not tear down when the gate was cancelled by a newer manual connect', async () => {
+    const { spy: warnSpy, restore: restoreWarn } = mockConsoleWarn();
+    try {
+      const finalizeDriverDisconnect = vi.fn(async () => {});
+      mocks.tryGetMeshtasticSession.mockReturnValue({
+        connectAutomatic: vi.fn(),
+        finalizeDriverDisconnect,
+        latchExplicitDisconnect: vi.fn(() => true),
+      });
+      const connectAutomatic = vi.fn(() => new Promise<void>(() => {}));
+      const { cancelProtocolRfAutoConnect } =
+        await import('@/renderer/lib/protocolRfAutoConnectGate');
+
+      renderHook(() => {
+        useProtocolRfAutoConnect({
+          protocol: 'meshtastic',
+          state: disconnected,
+          connectAutomatic,
+        });
+      });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(connectAutomatic).toHaveBeenCalled();
+      // Manual Connect / Cancel flips the gate while startup timer is still armed.
+      cancelProtocolRfAutoConnect('meshtastic');
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'mcL0762 [useProtocolRfAutoConnect] meshtastic auto-connect timed out',
+        ),
+      );
+      expect(finalizeDriverDisconnect).not.toHaveBeenCalled();
+      expect(mocks.notifyNobleBlePrimaryAutoConnectSettled).toHaveBeenCalled();
+    } finally {
+      restoreWarn();
+    }
+  });
 });

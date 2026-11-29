@@ -57,6 +57,27 @@ describe('resolveLogProtocolFromChannel', () => {
     );
   });
 
+  it('resolves explicit protocol= tags on serialDeliveryHealth lines', () => {
+    expect(
+      resolveLogProtocolFromChannel({
+        source: 'renderer',
+        message: 'mcL1131 [serialDeliveryHealth] transport-loss protocol=meshcore',
+      }),
+    ).toBe('meshcore');
+    expect(
+      resolveLogProtocolFromChannel({
+        source: 'renderer',
+        message: 'mcL1131 [serialDeliveryHealth] transport-loss protocol=meshtastic',
+      }),
+    ).toBe('meshtastic');
+    expect(
+      resolveLogProtocolFromChannel({
+        source: 'renderer',
+        message: 'mcL1131 [serialDeliveryHealth] transport-loss',
+      }),
+    ).toBeUndefined();
+  });
+
   it('prefers IPC invoke channel tokens over protocol-named Vite chunk sources', () => {
     expect(
       resolveLogProtocolFromChannel({

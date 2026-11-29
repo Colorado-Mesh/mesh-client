@@ -23,11 +23,15 @@ vi.mock('@meshtastic/transport-web-serial', () => ({
 }));
 
 vi.mock('./serialPortClaim', () => ({
-  releaseConflictingSerialSessions: vi.fn().mockResolvedValue(undefined),
+  withExclusiveSerialPortClaim: vi.fn(
+    async (_protocol: string, _port: SerialPort, open: () => Promise<unknown>) => open(),
+  ),
+  beginExclusiveSerialClaim: vi.fn(() => Promise.resolve(() => {})),
+  releaseConflictingSerialSessionsUnlocked: vi.fn().mockResolvedValue(undefined),
   logLoraSerialConnectedSnapshot: vi.fn(),
 }));
 
-import { releaseConflictingSerialSessions } from './serialPortClaim';
+import { withExclusiveSerialPortClaim } from './serialPortClaim';
 
 interface MockSerialPort {
   portId?: string;
@@ -118,11 +122,20 @@ describe('connection serial cleanup', () => {
     const releasePending = new Promise<void>((resolve) => {
       releaseResolve = resolve;
     });
-    vi.mocked(releaseConflictingSerialSessions).mockImplementationOnce(() => releasePending);
+    vi.mocked(withExclusiveSerialPortClaim).mockImplementationOnce(
+      async (_protocol, _port, open) => {
+        await releasePending;
+        return open();
+      },
+    );
 
     const reconnectPromise = reconnectSerial('saved-port');
     await vi.waitFor(() => {
-      expect(releaseConflictingSerialSessions).toHaveBeenCalledWith('meshtastic', port);
+      expect(withExclusiveSerialPortClaim).toHaveBeenCalledWith(
+        'meshtastic',
+        port,
+        expect.any(Function),
+      );
     });
     expect(port.close).not.toHaveBeenCalled();
     expect(TransportWebSerial.createFromPort).not.toHaveBeenCalled();

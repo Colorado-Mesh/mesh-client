@@ -18,7 +18,7 @@ import { createSerializedWritableStream } from '../../meshtastic/meshtasticTrans
 import { noteSerialTransportLoss } from '../../serialDeliveryHealth';
 import {
   logLoraSerialConnectedSnapshot,
-  releaseConflictingSerialSessions,
+  withExclusiveSerialPortClaim,
 } from '../../serialPortClaim';
 import { openSerialPortWithTimeout } from '../../serialPortRecovery';
 import { persistSerialPortIdentity } from '../../serialPortSignature';
@@ -309,15 +309,16 @@ class WebSerialMeshComConnection implements MeshComConnection {
       port = await navigator.serial.requestPort();
     }
 
-    await releaseConflictingSerialSessions('meshcom', port);
-    await closeSerialPortIfOpen(port);
-    persistSerialPortIdentity(port);
-    try {
-      await openSerialPortWithTimeout(port, MESHCOM_SERIAL_BAUD, 'MeshCom serial open');
-    } catch (err) {
-      logLoraSerialConnectedSnapshot('open failed', 'meshcom');
-      throw err;
-    }
+    await withExclusiveSerialPortClaim('meshcom', port, async () => {
+      await closeSerialPortIfOpen(port);
+      persistSerialPortIdentity(port);
+      try {
+        await openSerialPortWithTimeout(port, MESHCOM_SERIAL_BAUD, 'MeshCom serial open');
+      } catch (err) {
+        logLoraSerialConnectedSnapshot('open failed', 'meshcom');
+        throw err;
+      }
+    });
 
     this.port = port;
     const rawWritable = port.writable;
