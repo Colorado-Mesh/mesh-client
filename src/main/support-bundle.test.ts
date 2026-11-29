@@ -506,9 +506,31 @@ describe('buildSupportBundleZip', () => {
     const zip = await JSZip.loadAsync(buf);
     const entry = await zip.file('mesh-client.log.1')!.async('nodebuffer');
     expect(entry.byteLength).toBeLessThanOrEqual(twoMiB);
-    expect(entry.toString('utf8')).not.toContain('PARTIAL-SECRET-PREFIX');
-    expect(entry.toString('utf8')).toContain('COMPLETE-LINE keep');
-    expect(entry.toString('utf8')).toContain('TAIL-MARKER-END');
+    const text = entry.toString('utf8');
+    expect(text).not.toContain('PARTIAL-SECRET-PREFIX');
+    expect(text).toContain('COMPLETE-LINE keep');
+    expect(text).toContain('TAIL-MARKER-END');
+    expect(text.endsWith('COMPLETE-LINE keep\nTAIL-MARKER-END\n')).toBe(true);
+  });
+
+  it('preserves the first complete line when the tail window is line-aligned', async () => {
+    const twoMiB = 2 * 1024 * 1024;
+    const before = Buffer.from('old\n');
+    const firstKept = Buffer.from('FIRST-COMPLETE-LINE\n');
+    const end = Buffer.from('ALIGNED-TAIL-END\n');
+    const filler = Buffer.alloc(twoMiB - firstKept.length - end.length, 0x62);
+    const oversized = Buffer.concat([before, firstKept, filler, end]);
+    expect(oversized.length - before.length).toBe(twoMiB);
+    await fs.promises.writeFile(path.join(workDir, 'mesh-client.log.1'), oversized);
+    const dest = path.join(workDir, 'github-backup-tail-aligned.zip');
+    await buildSupportBundleZip(dest, 'github', '{"ok":true}');
+    const zip = await JSZip.loadAsync(await fs.promises.readFile(dest));
+    const entry = await zip.file('mesh-client.log.1')!.async('nodebuffer');
+    expect(entry.byteLength).toBe(twoMiB);
+    const text = entry.toString('utf8');
+    expect(text.startsWith('FIRST-COMPLETE-LINE\n')).toBe(true);
+    expect(text).toContain('ALIGNED-TAIL-END');
+    expect(text).not.toContain('old\n');
   });
 
   it('returns no log tail when a truncated window has no newline', async () => {

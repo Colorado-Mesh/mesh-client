@@ -411,7 +411,15 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           console.debug('[useMeshcomRuntime] connect failure teardown ' + errLikeToLogString(e));
         });
       }
-      if (driverIdentityIdRef.current && driverIdentityIdRef.current !== failedDriverIdentityId) {
+      // Protect a concurrent live session only when this failure named a concrete open
+      // identity. An open that never returned an identity must still publish disconnected
+      // — otherwise a stale post-loss driverIdentityIdRef leaves status stuck at connecting
+      // after prepareRfConnect. Overlapping opens that lose the gen race skip this helper.
+      if (
+        failedDriverIdentityId &&
+        driverIdentityIdRef.current &&
+        driverIdentityIdRef.current !== failedDriverIdentityId
+      ) {
         return;
       }
       driverIdentityIdRef.current = null;

@@ -101,8 +101,10 @@ describe('useMeshcomRuntime BLE reconnect latch (regression)', () => {
     expect(connect).toMatch(/openGen !== rfOpenGenerationRef\.current/);
     const failure = extractUseCallbackBody(RUNTIME_SOURCE, 'handleRfConnectFailure');
     expect(failure).not.toContain('driverIdentityId ?? driverIdentityIdRef.current');
+    // Guard only when the failed open named an identity — undefined must still clear
+    // a stale post-loss latch so status does not stick at connecting.
     expect(failure).toMatch(
-      /driverIdentityIdRef\.current &&\s*driverIdentityIdRef\.current !== failedDriverIdentityId/,
+      /failedDriverIdentityId &&\s*driverIdentityIdRef\.current &&\s*driverIdentityIdRef\.current !== failedDriverIdentityId/,
     );
     const reconnect = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptReconnect');
     expect(reconnect).toContain('const openGen = ++rfOpenGenerationRef.current');
