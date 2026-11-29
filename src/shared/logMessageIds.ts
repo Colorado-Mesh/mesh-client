@@ -1541,6 +1541,15 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1530: 'src/main/ipc/wardrive-handlers.ts:export',
   mcL1531: 'src/main/index.ts:registerWardriveIpcWithFallback',
   mcL1532: 'src/main/index.ts:registerMeshProfileIpcWithFallback',
+  mcL1533: 'src/renderer/components/DeviceBackupSection.tsx:export',
+  mcL1534: 'src/renderer/components/DeviceBackupSection.tsx:importApply',
+  mcL1535: 'src/renderer/components/DeviceBackupSection.tsx:importPick',
+  mcL1536: 'src/renderer/components/LocalApiSettingsSection.tsx:applyPort',
+  mcL1537: 'src/renderer/components/LocalApiSettingsSection.tsx:setEnabled',
+  mcL1538: 'src/renderer/components/LocalApiSettingsSection.tsx:setAuthEnabled',
+  mcL1539: 'src/renderer/components/LocalApiSettingsSection.tsx:setCredentials',
+  mcL1540: 'src/renderer/components/LocalApiSettingsSection.tsx:forgetCredentials',
+  mcL1541: 'src/renderer/hooks/useLocalApiBridge.ts:send',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

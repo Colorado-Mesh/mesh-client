@@ -78,7 +78,7 @@ export default function LocalApiSettingsSection() {
       }
     } catch (e: unknown) {
       setError(t('localApi.saveFailed'));
-      console.debug('[LocalApiSettingsSection] port ' + errLikeToLogString(e));
+      console.warn('mcL1536 [LocalApiSettingsSection] applyPort failed ' + errLikeToLogString(e));
     } finally {
       setBusy(false);
     }
@@ -101,7 +101,7 @@ export default function LocalApiSettingsSection() {
       setStatus(next);
     } catch (e: unknown) {
       setError(t('localApi.saveFailed'));
-      console.debug('[LocalApiSettingsSection] setEnabled ' + errLikeToLogString(e));
+      console.warn('mcL1537 [LocalApiSettingsSection] setEnabled failed ' + errLikeToLogString(e));
     } finally {
       setBusy(false);
     }
@@ -124,7 +124,9 @@ export default function LocalApiSettingsSection() {
       setStatus(next);
     } catch (e: unknown) {
       setError(t('localApi.saveFailed'));
-      console.debug('[LocalApiSettingsSection] setAuthEnabled ' + errLikeToLogString(e));
+      console.warn(
+        'mcL1538 [LocalApiSettingsSection] setAuthEnabled failed ' + errLikeToLogString(e),
+      );
     } finally {
       setBusy(false);
     }
@@ -147,7 +149,9 @@ export default function LocalApiSettingsSection() {
       setStatus(next);
     } catch (e: unknown) {
       setError(t('localApi.saveFailed'));
-      console.debug('[LocalApiSettingsSection] setCredentials ' + errLikeToLogString(e));
+      console.warn(
+        'mcL1539 [LocalApiSettingsSection] setCredentials failed ' + errLikeToLogString(e),
+      );
     } finally {
       setBusy(false);
     }
@@ -162,7 +166,9 @@ export default function LocalApiSettingsSection() {
       setStatus(next);
     } catch (e: unknown) {
       setError(t('localApi.saveFailed'));
-      console.debug('[LocalApiSettingsSection] forgetCredentials ' + errLikeToLogString(e));
+      console.warn(
+        'mcL1540 [LocalApiSettingsSection] forgetCredentials failed ' + errLikeToLogString(e),
+      );
     } finally {
       setBusy(false);
     }

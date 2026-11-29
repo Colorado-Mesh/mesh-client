@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { parseDeviceBackupJson } from '@/renderer/lib/deviceBackup/parseDeviceBackup';
+import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import type { DeviceBackupConflictMode } from '@/shared/deviceBackupTypes';
 
 import { ConfirmModal } from './ConfirmModal';
@@ -48,7 +49,7 @@ export function DeviceBackupSection({
       }
       addToast(t('deviceBackup.exportSuccess'), 'success');
     } catch (e: unknown) {
-      console.debug('[DeviceBackupSection] export failed:', e);
+      console.warn('mcL1533 [DeviceBackupSection] export failed ' + errLikeToLogString(e));
       addToast(
         t('deviceBackup.exportFailed', {
           message: e instanceof Error ? e.message : t('common.unknown'),
@@ -68,7 +69,7 @@ export function DeviceBackupSection({
         await onImport(raw, mode);
         addToast(t('deviceBackup.importSuccess'), 'success');
       } catch (e: unknown) {
-        console.debug('[DeviceBackupSection] import apply failed:', e);
+        console.warn('mcL1534 [DeviceBackupSection] import apply failed ' + errLikeToLogString(e));
         const code = e instanceof Error ? e.message : '';
         addToast(
           code.startsWith('deviceBackup.')
@@ -95,7 +96,7 @@ export function DeviceBackupSection({
       }
       setPendingImport({ raw: result.content, mode: importMode });
     } catch (e: unknown) {
-      console.debug('[DeviceBackupSection] import pick failed:', e);
+      console.warn('mcL1535 [DeviceBackupSection] import pick failed ' + errLikeToLogString(e));
       addToast(
         t('deviceBackup.importFailed', {
           message: e instanceof Error ? e.message : t('common.unknown'),

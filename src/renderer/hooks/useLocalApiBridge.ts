@@ -51,7 +51,7 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
           }
           window.electronAPI.localApi.respondSend(id, { ok: true, messageId });
         } catch (e: unknown) {
-          console.debug('[useLocalApiBridge] send ' + errLikeToLogString(e));
+          console.warn('mcL1541 [useLocalApiBridge] send failed ' + errLikeToLogString(e));
           window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
         }
       })();
