@@ -22,6 +22,7 @@ import { tryReuseOfflineProtocolIdentity } from '../offlineProtocolIdentities';
 import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
 import type { DiscoveryInfo, DomainEvent, Protocol } from '../protocols/Protocol';
 import { getProtocolForType } from '../protocols/protocolRegistry';
+import { isSerialClaimPeerReleaseActive } from '../serialClaimPeerRelease';
 import type {
   ConnectionType,
   IdentityId,
@@ -325,24 +326,36 @@ class ConnectionDriver {
   }
 
   async disconnect(identityId: IdentityId): Promise<void> {
-    await this.withLifecycle(async () => {
-      // Drain coalesced node writes before tearing down so a mid-burst quit keeps integrity.
-      await flushNodeWrites();
-      const slotsToRemove = [...this.slots.values()].filter((s) => s.identityId === identityId);
-      for (const slot of slotsToRemove) {
-        try {
-          slot.teardown();
-        } catch (e) {
-          console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
-        }
-        await slot.protocol.destroyDevice(slot.handle).catch((e: unknown) => {
-          console.warn('mcL0823 [ConnectionDriver] destroy error ' + errLikeToLogString(e));
-        });
-        this.slots.delete(slot.transportId);
-        removeTransport(identityId, slot.transportId);
+    const protocolType = getIdentity(identityId)?.protocol.type;
+    if (protocolType && isSerialClaimPeerReleaseActive(protocolType)) {
+      // Called from a cross-protocol serial claim, which runs inside another protocol's connect
+      // and so inside withLifecycle. Waiting for the lock here would wait for that connect,
+      // which is waiting for this release: a deadlock. Only this identity's slots are touched.
+      await this.disconnectSlots(identityId);
+      return;
+    }
+    await this.withLifecycle(() => this.disconnectSlots(identityId));
+  }
+
+  private async disconnectSlots(identityId: IdentityId): Promise<void> {
+    // Drain coalesced node writes before tearing down so a mid-burst quit keeps integrity.
+    await flushNodeWrites();
+    const slotsToRemove = [...this.slots.values()].filter((s) => s.identityId === identityId);
+    // Take the slots out before any await: during a serial claim release this runs outside the
+    // lifecycle lock, and a second disconnect of the same identity must find nothing to destroy.
+    for (const slot of slotsToRemove) this.slots.delete(slot.transportId);
+    for (const slot of slotsToRemove) {
+      try {
+        slot.teardown();
+      } catch (e) {
+        console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
       }
-      setConnection(identityId, { status: 'disconnected' });
-    });
+      await slot.protocol.destroyDevice(slot.handle).catch((e: unknown) => {
+        console.warn('mcL0823 [ConnectionDriver] destroy error ' + errLikeToLogString(e));
+      });
+      removeTransport(identityId, slot.transportId);
+    }
+    setConnection(identityId, { status: 'disconnected' });
   }
 
   /** "Forget this device": disconnects + clears every per-identity store slice. */
