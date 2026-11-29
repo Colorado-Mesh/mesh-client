@@ -467,6 +467,19 @@ function savedDeviceActionName(primary: string, detail: string | null): string {
   return `${primary} (${extra})`;
 }
 
+/** True when this saved row is the endpoint currently in use (show Connected, not Reconnect). */
+function isActiveSavedConnection(
+  entry: LastConnection,
+  active: LastConnection | null,
+  protocol: MeshProtocol,
+): boolean {
+  if (!active) return false;
+  const activeKey = connectionHistoryIdentityKey(active, protocol);
+  const entryKey = connectionHistoryIdentityKey(entry, protocol);
+  if (!activeKey || !entryKey) return false;
+  return activeKey === entryKey;
+}
+
 const LETS_MESH_USERNAME_SYNC_DEBOUNCE_MS = 100;
 
 function loadMqttSettings(): MQTTSettings {
@@ -1249,6 +1262,15 @@ export default function ConnectionPanel({
   const [lastConnection, setLastConnection] = useState<LastConnection | null>(() =>
     loadLastConnection(protocol),
   );
+  /**
+   * Per-protocol endpoint for the live RF session (Saved-devices Connected badge).
+   * Independent of MRU `lastConnection`, which delete/promote can rewrite while the radio stays up.
+   * Keyed by protocol so switching tabs cannot reuse another protocol's live endpoint.
+   */
+  const [liveSessionByProtocol, setLiveSessionByProtocol] = useState<
+    Partial<Record<MeshProtocol, LastConnection | null>>
+  >({});
+  const liveSessionEndpoint = liveSessionByProtocol[protocol] ?? null;
   /** In-flight BLE reconnect target — UI/RSSI only until configure promotes to MRU. */
   const [pendingBleReconnect, setPendingBleReconnect] = useState<LastConnection | null>(null);
   const [connectionHistory, setConnectionHistory] = useState<SavedConnection[]>(() =>
@@ -1584,6 +1606,7 @@ export default function ConnectionPanel({
         if (myNodeNameRef.current && conn.type !== 'ble') conn.deviceName = myNodeNameRef.current;
         saveLastConnection(protocol, conn);
         setLastConnection(conn);
+        setLiveSessionByProtocol((prev) => ({ ...prev, [protocol]: conn }));
         // Auto-save into multi-device history (all transports); MRU stays in lastConnection.
         const replaceEntryId = pendingHistoryRowIdRef.current ?? undefined;
         pendingHistoryRowIdRef.current = null;
@@ -1605,6 +1628,7 @@ export default function ConnectionPanel({
         }
       }
     } else if (state.status === 'disconnected') {
+      setLiveSessionByProtocol((prev) => ({ ...prev, [protocol]: null }));
       const prevStatus = prevStoreStatusRef.current;
       const hadRfAttempt =
         prevStatus === 'connecting' ||
@@ -2735,6 +2759,17 @@ export default function ConnectionPanel({
     state.status === 'configured' ||
     state.status === 'stale' ||
     state.status === 'reconnecting';
+  // Sticky live-session endpoint: seed once when already configured (no configure transition).
+  // Functional update preserves a same-commit configure write; do not re-read lastConnection
+  // after seed — delete promotes MRU while the radio stays up.
+  useEffect(() => {
+    if (!isConnected) return;
+    if (!lastConnection) return;
+    setLiveSessionByProtocol((prev) => {
+      if (prev[protocol]) return prev;
+      return { ...prev, [protocol]: lastConnection };
+    });
+  }, [isConnected, lastConnection, protocol]);
   const lastBleIdentity = resolveLastBleIdentity(lastConnection, protocol);
 
   // ─── Connecting Progress View ───────────────────────────────────
@@ -4586,6 +4621,8 @@ export default function ConnectionPanel({
           const detailIdentity = savedName ? endpointLabel : (bleIdentity?.display ?? null);
           const actionName = savedDeviceActionName(primary, detailIdentity);
           const canReconnectBle = entry.type !== 'ble' || resolveSavedBleConnectId(entry) != null;
+          const isActiveEndpoint =
+            isConnected && isActiveSavedConnection(entry, liveSessionEndpoint, protocol);
           return (
             <li
               key={entry.id}
@@ -4605,7 +4642,16 @@ export default function ConnectionPanel({
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                {canReconnectBle ? (
+                {isActiveEndpoint ? (
+                  <span
+                    className="text-muted text-label px-2 font-medium"
+                    aria-label={t('connectionPanel.savedDevicesConnectedAria', {
+                      name: actionName,
+                    })}
+                  >
+                    {t('connectionPanel.savedDevicesConnected')}
+                  </span>
+                ) : canReconnectBle ? (
                   <Button
                     data-setting-anchor="connection.savedDevices.connect"
                     variant="primary"

@@ -2,10 +2,12 @@
 import type { Connection } from '@liamcottle/meshcore.js';
 
 import { meshcoreDmAckKeyU32 } from '../../hooks/meshcore/meshcoreHookPreamble';
+import { closeSerialPortIfOpen } from '../connection';
 import { rememberMeshcoreDiscoverSelf } from '../meshcore/meshcoreDiscoverSelfCache';
 import { meshcoreSendTextMessageWithErrCode } from '../meshcore/meshcoreDmSend';
 import type { MeshCoreContactRaw } from '../meshcore/meshcoreHookTypes';
 import { seedMeshcorePrefixLookupMaps } from '../meshcore/meshcorePubKeyRegistry';
+import { getSerialPortFromMeshcoreConnection } from '../meshcore/meshcoreSerialTransportLoss';
 import { meshcoreCoerceRadioRxFrame, parseAutoaddConfigResponse } from '../meshcoreContactAutoAdd';
 import { decodeMeshcoreDirectMessageEvents } from '../meshcoreDirectMessageDecode';
 import { isMeshcoreRoomServerContactType } from '../meshcoreRoomMessageRouting';
@@ -87,12 +89,16 @@ class MeshCoreProtocol implements Protocol {
 
   async destroyDevice(handle: unknown): Promise<void> {
     const conn = handle as Connection | null;
-    if (conn) {
-      try {
-        await conn.close();
-      } catch (e) {
-        console.debug('[MeshCoreProtocol] close error', e);
-      }
+    if (!conn) return;
+    const port = getSerialPortFromMeshcoreConnection(conn);
+    try {
+      await conn.close();
+    } catch (e) {
+      console.debug('[MeshCoreProtocol] close error', e);
+    }
+    // meshcore.js WebSerialConnection.close only releaseLock+port.close; cancel/abort first.
+    if (port) {
+      await closeSerialPortIfOpen(port);
     }
   }
 

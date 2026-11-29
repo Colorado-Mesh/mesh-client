@@ -2022,7 +2022,9 @@
       "nearestBadge": "近傍",
       "nearestOption": "{{label}}（最寄り）"
     },
-    "coloradoServerNote": "Colorado Meshはコロラド地域のメッシュユーザー向けです。MQTTトピックのプレフィックスとして、以下からお近くの空港のIATAコードを選択してください。"
+    "coloradoServerNote": "Colorado Meshはコロラド地域のメッシュユーザー向けです。MQTTトピックのプレフィックスとして、以下からお近くの空港のIATAコードを選択してください。",
+    "savedDevicesConnected": "接続済み",
+    "savedDevicesConnectedAria": "{{name}}がアクティブな接続です"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "メンバーのロードに失敗しました: {{message}}",
@@ -9368,7 +9370,10 @@
     "rmFirmwareOnlyHint": "MeshCom RM / kocelファームウェアでのみ利用可能",
     "rmFirmwareRequired": "{{command}}にはMeshCom RMファームウェア（例：kocel 4.40a-rm5）が必要です。このノードは{{version}}を報告します。",
     "rmFirmwareUnknownVersion": "在庫（RM以外）",
-    "sendFailedToast": "コマンドが失敗しました。"
+    "sendFailedToast": "コマンドが失敗しました。",
+    "serialHeldByOtherProtocol": "{{protocols}}にはまだこのUSBシリアルポートがあります。そのプロトコルのシリアルセッションを切断してから、シリアル経由でMeshComを接続するか、BLEを接続してデバイス構成を読み込みます。",
+    "settingsNotLoaded": "デバイス構成がまだ無線から読み込まれていません。",
+    "refreshSettings": "ラジオから更新"
   },
   "meshcomWatchlist": {
     "label": "MeshComコールサインのウォッチリスト",

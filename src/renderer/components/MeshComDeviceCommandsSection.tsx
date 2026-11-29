@@ -25,10 +25,22 @@ import {
   isMeshcomRmOnlyCommandLine,
 } from '../lib/meshcom/meshcomRmFirmware';
 import { parseStoredJson } from '../lib/parseStoredJson';
+import { listInAppSerialHolders, peekLastSerialClaimPort } from '../lib/serialPortClaim';
+import type { MeshProtocol } from '../lib/types';
 import { ConfirmModal } from './ConfirmModal';
 import MeshComGrcEditor from './MeshComGrcEditor';
 import { SettingsCollapsible } from './ui/SettingsSection';
 import { Switch } from './ui/Switch';
+
+function meshcomSerialHoldProtocolsLabel(
+  holders: readonly MeshProtocol[],
+  t: (key: string) => string,
+): string {
+  return holders
+    .map((p) => t(`connectionPanel.bleOwner.${p}`))
+    .filter((name) => typeof name === 'string' && name.length > 0)
+    .join(', ');
+}
 
 interface ConsoleEntry {
   id: number;
@@ -413,11 +425,46 @@ export default function MeshComDeviceCommandsSection({
     );
   };
 
+  // Snapshot at render — holders change when other protocols connect/disconnect serial.
+  const serialHoldLabel = !commands.available
+    ? meshcomSerialHoldProtocolsLabel(
+        listInAppSerialHolders('meshcom', peekLastSerialClaimPort('meshcom')),
+        t,
+      )
+    : '';
+
   return (
     <>
       <p className="text-muted text-sm">{t('meshcomDeviceCommands.description')}</p>
       {!commands.available ? (
-        <p className="text-sm text-orange-300/90">{t('meshcomDeviceCommands.requiresSerialBle')}</p>
+        <div className="space-y-1">
+          <p className="text-sm text-orange-300/90">
+            {t('meshcomDeviceCommands.requiresSerialBle')}
+          </p>
+          {serialHoldLabel ? (
+            <p className="text-sm text-orange-300/90">
+              {t('meshcomDeviceCommands.serialHeldByOtherProtocol', {
+                protocols: serialHoldLabel,
+              })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {commands.available && !commands.settings ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-muted text-sm">{t('meshcomDeviceCommands.settingsNotLoaded')}</p>
+          <button
+            type="button"
+            disabled={disabled || busy}
+            aria-label={t('meshcomDeviceCommands.refreshSettings')}
+            onClick={() => {
+              void commands.refreshSettings();
+            }}
+            className="border-ink-600 text-ink-200 hover:bg-ink-800 rounded-control border px-2 py-1 text-xs disabled:opacity-50"
+          >
+            {t('meshcomDeviceCommands.refreshSettings')}
+          </button>
+        </div>
       ) : null}
 
       <SettingsCollapsible

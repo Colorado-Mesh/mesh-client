@@ -110,16 +110,37 @@ async function refreshViaBle(handle: MeshComDeviceHandle): Promise<MeshcomDevice
   return snapshotMeshcomDeviceSettings(handle.deviceSettings);
 }
 
+/** Coalesce concurrent refreshes per handle so a second click cannot wipe the accumulator. */
+const refreshInFlightByHandle = new WeakMap<
+  MeshComDeviceHandle,
+  Promise<MeshcomDeviceSettingsSnapshot>
+>();
+
 /** Read node settings over Serial/NET Console (`--info` + `--wx` + `--mheard`) or BLE (`{HELLO}` / `--info` + timestamp + `--wx`). */
-export async function refreshMeshcomDeviceSettings(
+export function refreshMeshcomDeviceSettings(
   handle: MeshComDeviceHandle,
   identityId: IdentityId,
 ): Promise<MeshcomDeviceSettingsSnapshot> {
-  if (handle.transport === 'serial' || handle.transport === 'netconsole') {
-    return refreshViaSerialInfo(handle, identityId);
-  }
-  if (handle.transport === 'ble') {
-    return refreshViaBle(handle);
-  }
-  throw new Error('MeshCom device settings require Serial, BLE, or NET Console');
+  const existing = refreshInFlightByHandle.get(handle);
+  if (existing) return existing;
+
+  // Register before any await so a second caller joins this promise (not a competing refresh).
+  const holder: { promise?: Promise<MeshcomDeviceSettingsSnapshot> } = {};
+  holder.promise = (async (): Promise<MeshcomDeviceSettingsSnapshot> => {
+    try {
+      if (handle.transport === 'serial' || handle.transport === 'netconsole') {
+        return await refreshViaSerialInfo(handle, identityId);
+      }
+      if (handle.transport === 'ble') {
+        return await refreshViaBle(handle);
+      }
+      throw new Error('MeshCom device settings require Serial, BLE, or NET Console');
+    } finally {
+      if (refreshInFlightByHandle.get(handle) === holder.promise) {
+        refreshInFlightByHandle.delete(handle);
+      }
+    }
+  })();
+  refreshInFlightByHandle.set(handle, holder.promise);
+  return holder.promise;
 }

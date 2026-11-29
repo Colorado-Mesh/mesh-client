@@ -559,6 +559,19 @@ See [development-environment.md](development-environment.md) for OS-specific ser
 3. Grant **Standard** first; if Configure hangs, Disconnect and grant **Enhanced**. Keep whichever reaches configured — board wiring decides which UART is the companion link.
 4. If both hang, quit mesh-client, unplug/replug USB, or reboot Windows once, then retry Standard → Enhanced.
 
+### macOS: Seeed Wio Tracker L1 / multiple `cu.usbmodem*` ports
+
+**Symptoms:** MeshCore Connection shows the Wio Tracker L1 (or L1 Pro) under **Select Serial Port**, but status stays **Connecting** / **Auto-reconnect in progress…**. Log may show `mcL1131 [serialDeliveryHealth] transport-loss`, `Cannot write to a CLOSED writable stream`, or Console.app `AppleUSBXHCIPipe` abort on endpoint `0x82`.
+
+**Cause:** Some Seeed boards expose **more than one** CDC ACM interface (`cu.usbmodem*`). Auto-connect may bind a non-companion UART. Separately, Web Serial teardown races (closed writable during reconnect) used to trip transport-loss while the UI looked stuck on Connecting.
+
+**What to do:**
+
+1. Connection → **Select serial port** and pick the modem that names the Wio / MeshCore companion (not Bluetooth-Incoming, debug-console, or wlan-debug).
+2. If Configure still hangs: **Disconnect**, quit mesh-client, unplug/replug USB, reopen, and select the port again.
+3. Prefer a build that stops the MeshCore serial loss watchdog before reconnect teardown (avoids CLOSED-writable / `mcL1131` loops during connect).
+4. BLE or TCP/IP companion is a workaround when USB CDC stays flaky.
+
 ### Linux: serial port access denied
 
 **Symptom**: `Serial: serial_io_handler.cc:147 Failed to open serial port: FILE_ERROR_ACCESS_DENIED`
