@@ -52,8 +52,46 @@ export async function deassertSerialControlLines(port: SerialPort): Promise<void
   }
 }
 
+/** Best-effort cancel/abort of Web Serial streams, then close (orphaned locks). */
+export async function closeSerialPortIfOpen(port: SerialPort): Promise<void> {
+  if (!port.readable && !port.writable) return;
+  const readable = port.readable;
+  if (readable && typeof readable.cancel === 'function') {
+    try {
+      await readable.cancel();
+    } catch (e) {
+      console.debug(
+        `[connection] closeSerialPortIfOpen readable.cancel ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+  const writable = port.writable;
+  if (writable && typeof writable.abort === 'function') {
+    try {
+      await writable.abort();
+    } catch (e) {
+      console.debug(
+        `[connection] closeSerialPortIfOpen writable.abort ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+  try {
+    await port.close();
+  } catch (e) {
+    console.debug(
+      `[connection] closeSerialPortIfOpen ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
+}
+
 export function withSerialTransportTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
-  return withTimeout(promise, SERIAL_OPEN_TIMEOUT_MS, label);
+  return withTimeout(promise, SERIAL_OPEN_TIMEOUT_MS, label, (value) => {
+    const transport = value as { disconnect?: () => Promise<void> };
+    if (typeof transport.disconnect === 'function') {
+      return transport.disconnect();
+    }
+    return undefined;
+  });
 }
 
 export async function openSerialPortWithTimeout(
@@ -61,7 +99,11 @@ export async function openSerialPortWithTimeout(
   baudRate: number,
   label = 'Serial port open',
 ): Promise<void> {
-  await withTimeout(port.open({ baudRate }), SERIAL_OPEN_TIMEOUT_MS, label);
+  // If open() finishes after the timeout, streams exist and closeSerialPortIfOpen
+  // can release the lock. Closing at timeout time no-ops because streams are still null.
+  await withTimeout(port.open({ baudRate }), SERIAL_OPEN_TIMEOUT_MS, label, () =>
+    closeSerialPortIfOpen(port),
+  );
   await deassertSerialControlLines(port);
 }
 

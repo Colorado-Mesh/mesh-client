@@ -38,9 +38,12 @@ import {
   registerMeshtasticSerialDisconnectTarget,
 } from './serialDisconnectRouter';
 import {
+  bindSerialClaimAttemptEpoch,
   cancelAllLoraRfAutoConnect,
+  getSerialOpenHold,
   listAnyInAppSerialHolders,
   listInAppSerialHolders,
+  publishSerialOpenHold,
   releaseConflictingSerialSessions,
   resetSerialClaimStateForTests,
   snapshotLoraSerialConnected,
@@ -284,6 +287,66 @@ describe('serialPortClaim', () => {
     expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshtastic');
     expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshcore');
     expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshcom');
+  });
+
+  it('does not cancel an in-flight auto-connect that has not opened a port', async () => {
+    vi.mocked(isProtocolSerialRfAutoConnectInFlight).mockReturnValue(true);
+    const port = makePort({ usbVendorId: 1, usbProductId: 2 });
+    const releaseHold = vi.fn().mockResolvedValue(undefined);
+    registerMeshtasticSerialDisconnectTarget({
+      isSerialConnected: () => false,
+      onDisconnected: vi.fn(),
+      releaseHold,
+    });
+
+    await releaseConflictingSerialSessions('meshcore', port);
+
+    expect(releaseHold).not.toHaveBeenCalled();
+    expect(cancelProtocolRfAutoConnect).not.toHaveBeenCalled();
+  });
+
+  it('yields a published port hold before the runtime session is registered', async () => {
+    const port = makePort({ usbVendorId: 1, usbProductId: 2 });
+    const cancel = vi.fn().mockResolvedValue(undefined);
+    (port as { readable: ReadableStream | null }).readable = {
+      cancel,
+    } as unknown as ReadableStream;
+    publishSerialOpenHold('meshtastic', port);
+    const releaseHold = vi.fn().mockResolvedValue(undefined);
+    registerMeshtasticSerialDisconnectTarget({
+      isSerialConnected: () => getSerialOpenHold('meshtastic') != null,
+      getOpenSerialPort: () => getSerialOpenHold('meshtastic'),
+      onDisconnected: vi.fn(),
+      releaseHold,
+    });
+
+    await releaseConflictingSerialSessions('meshcore', port);
+
+    expect(releaseHold).toHaveBeenCalledTimes(1);
+    expect(cancelProtocolRfAutoConnect).toHaveBeenCalledWith('meshtastic');
+  });
+
+  it('withExclusiveSerialPortClaim aborts when the bound attempt epoch no longer matches', async () => {
+    vi.mocked(isProtocolSerialRfAutoConnectInFlight).mockReturnValue(false);
+    vi.mocked(isProtocolRfAutoConnectCancelled).mockReturnValue(false);
+    vi.mocked(getProtocolSerialRfAutoConnectEpoch).mockReturnValue(2);
+    bindSerialClaimAttemptEpoch('meshcore', 1);
+    const port = makePort({ usbVendorId: 0x303a, usbProductId: 0x1001 });
+    let openCalled = false;
+
+    await expect(
+      withExclusiveSerialPortClaim('meshcore', port, () => {
+        openCalled = true;
+        return Promise.resolve('opened');
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(openCalled).toBe(false);
+  });
+
+  it('withExclusiveSerialPortClaim publishes the opened port before returning', async () => {
+    const port = makePort({ usbVendorId: 1, usbProductId: 2 });
+    await withExclusiveSerialPortClaim('meshtastic', port, () => Promise.resolve('ok'));
+    expect(getSerialOpenHold('meshtastic')).toBe(port);
   });
 
   it('withExclusiveSerialPortClaim aborts superseded serial auto-connect before open', async () => {

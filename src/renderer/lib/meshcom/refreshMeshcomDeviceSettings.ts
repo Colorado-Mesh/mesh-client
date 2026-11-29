@@ -3,6 +3,8 @@
  * and return a Radio-ready snapshot (MeshCore companion settings pattern for MeshCom).
  */
 
+import { redactMeshcomSecretsInText } from '@/shared/meshcomCommandSecrets';
+
 import { attachTypedPacketListener } from '../drivers/attachTypedPacketListener';
 import type { MeshComDeviceHandle } from '../protocols/MeshComProtocol';
 import {
@@ -49,6 +51,21 @@ function waitForBleConffin(handle: MeshComDeviceHandle, timeoutMs: number): Prom
   });
 }
 
+const MESHCOM_SERIAL_INFO_LOG_SAMPLE_LINES = 8;
+const MESHCOM_SERIAL_INFO_LOG_SAMPLE_CHARS = 120;
+
+/** First lines of an unparsed `--info` burst, redacted and single-line, for support bundles. */
+function meshcomSerialInfoLogSample(lines: string[]): string {
+  if (lines.length === 0) return '';
+  const sample = lines.slice(0, MESHCOM_SERIAL_INFO_LOG_SAMPLE_LINES).map((line) => {
+    const redacted = redactMeshcomSecretsInText(line).replace(/\r\n|\r|\n/g, '\\n');
+    return redacted.length > MESHCOM_SERIAL_INFO_LOG_SAMPLE_CHARS
+      ? `${redacted.slice(0, MESHCOM_SERIAL_INFO_LOG_SAMPLE_CHARS)}…`
+      : redacted;
+  });
+  return ` sample=${sample.join(' | ')}`;
+}
+
 async function collectAndMergeSerialInfo(
   handle: MeshComDeviceHandle,
   lines: string[],
@@ -82,13 +99,13 @@ async function refreshViaSerialInfo(
     if (!handle.deviceSettings.call?.trim()) {
       const lineCount = lines.length;
       console.warn(
-        `mcL1520 [refreshMeshcomDeviceSettings] serial --info empty (lines=${lineCount}) — retrying once`,
+        `mcL1520 [refreshMeshcomDeviceSettings] serial --info empty (lines=${lineCount})${meshcomSerialInfoLogSample(lines)} — retrying once`,
       );
       handle.deviceSettings = emptyMeshcomDeviceSettingsAccum();
       await collectAndMergeSerialInfo(handle, lines, sendMeshcomDeviceCommand);
       if (!handle.deviceSettings.call?.trim()) {
         console.warn(
-          `mcL1521 [refreshMeshcomDeviceSettings] serial --info still empty after retry (lines=${lines.length})`,
+          `mcL1521 [refreshMeshcomDeviceSettings] serial --info still empty after retry (lines=${lines.length})${meshcomSerialInfoLogSample(lines)}`,
         );
       }
     }

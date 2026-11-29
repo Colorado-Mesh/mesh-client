@@ -29,6 +29,7 @@ vi.mock('./serialPortClaim', () => ({
   beginExclusiveSerialClaim: vi.fn(() => Promise.resolve(() => {})),
   releaseConflictingSerialSessionsUnlocked: vi.fn().mockResolvedValue(undefined),
   logLoraSerialConnectedSnapshot: vi.fn(),
+  publishSerialOpenHold: vi.fn(),
 }));
 
 import { withExclusiveSerialPortClaim } from './serialPortClaim';
@@ -225,6 +226,46 @@ describe('connection serial cleanup', () => {
       expect(TransportWebSerial.create).toHaveBeenCalled();
       // Default mock VID is non-Silabs — create path must not deassert.
       expect(port.setSignals).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('disconnects a TransportWebSerial.create that resolves after the open timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const port = makeMockSerialPort({ readable: null, writable: null });
+      const disconnect = vi.fn().mockResolvedValue(undefined);
+      let finishCreate: (() => void) | undefined;
+      Object.defineProperty(navigator, 'serial', {
+        configurable: true,
+        value: {
+          requestPort: vi.fn().mockResolvedValue(port),
+        },
+      });
+      vi.mocked(TransportWebSerial.create).mockImplementation(async () => {
+        await navigator.serial!.requestPort({ filters: [] });
+        return await new Promise((resolve) => {
+          finishCreate = () => {
+            resolve({
+              toDevice: new WritableStream(),
+              fromDevice: new ReadableStream(),
+              disconnect,
+            } as unknown as Awaited<ReturnType<typeof TransportWebSerial.create>>);
+          };
+        });
+      });
+
+      const pending = createConnection('serial');
+      const rejection = expect(pending).rejects.toThrow(/Serial connection timed out/);
+      await vi.advanceTimersByTimeAsync(SERIAL_OPEN_TIMEOUT_MS);
+      await rejection;
+      expect(disconnect).not.toHaveBeenCalled();
+      finishCreate?.();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(disconnect).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }

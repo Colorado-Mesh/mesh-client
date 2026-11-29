@@ -24,9 +24,12 @@ import {
 } from '@/renderer/lib/meshcoreDualNobleBleInit';
 import {
   abortProtocolRfAutoConnectSession,
+  armProtocolSerialAutoConnectOpenGuard,
   beginProtocolSerialRfAutoConnectAttempt,
+  clearProtocolSerialAutoConnectOpenGuard,
   endProtocolSerialRfAutoConnectAttempt,
   isProtocolRfAutoConnectCancelled,
+  markProtocolSerialAutoConnectOpenGuardRejected,
   PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS,
   resetProtocolRfAutoConnectCancel,
 } from '@/renderer/lib/protocolRfAutoConnectGate';
@@ -146,6 +149,20 @@ export function useProtocolRfAutoConnect({
 
     const lastBleId = lastConnection.bleDeviceId ?? loadLastBleDeviceId(protocol);
     let cancelled = false;
+    /** True while the remembered-serial open has not settled. */
+    let serialOpenPending = false;
+    /** 30s abort of a still-hung serial open; the rejection may still fall back to BLE. */
+    let serialHungAborted = false;
+    /** Settles when that hung-open teardown finishes, so BLE does not start over it. */
+    let serialAbortSettled: Promise<void> = Promise.resolve();
+    /** Armed for this serial open. Rejection stays on this id until the open settles. */
+    let serialOpenGuard: number | undefined;
+
+    const clearSerialOpenGuard = () => {
+      if (serialOpenGuard === undefined) return;
+      clearProtocolSerialAutoConnectOpenGuard(serialOpenGuard);
+      serialOpenGuard = undefined;
+    };
 
     const isCancelled = () => cancelled || isProtocolRfAutoConnectCancelled(protocol);
 
@@ -161,13 +178,29 @@ export function useProtocolRfAutoConnect({
         console.warn(
           `mcL0762 [useProtocolRfAutoConnect] ${protocol} auto-connect timed out after 30s`,
         );
-        cancelled = true;
         // Manual Cancel/Connect only flips the gate — do not tear down that newer session.
         if (isProtocolRfAutoConnectCancelled(protocol)) {
           clearAutoConnectTimeout();
           notifyPrimaryAutoConnectSettledIfNeeded(protocol);
           return;
         }
+        if (serialOpenPending) {
+          serialOpenPending = false;
+          serialHungAborted = true;
+          if (serialOpenGuard !== undefined) {
+            markProtocolSerialAutoConnectOpenGuardRejected(serialOpenGuard);
+          }
+          serialAbortSettled = abortProtocolRfAutoConnectSession(protocol, {
+            cancelGate: false,
+          }).finally(() => {
+            clearAutoConnectTimeout();
+            if (!lastBleId) {
+              notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+            }
+          });
+          return;
+        }
+        cancelled = true;
         void abortProtocolRfAutoConnectSession(protocol).finally(() => {
           clearAutoConnectTimeout();
           notifyPrimaryAutoConnectSettledIfNeeded(protocol);
@@ -290,39 +323,52 @@ export function useProtocolRfAutoConnect({
     };
 
     const onSerialAutoConnectFailed = (error: unknown) => {
-      if (isCancelled() || isAutoConnectAbortError(error)) {
+      clearSerialOpenGuard();
+      serialOpenPending = false;
+      // Drop the 30s timer and the serial epoch before BLE so a still-armed
+      // timer cannot abort the fallback scan.
+      clearAutoConnectTimeout();
+      if (serialAutoConnectEpoch != null) {
+        endProtocolSerialRfAutoConnectAttempt(protocol, serialAutoConnectEpoch);
+        serialAutoConnectEpoch = null;
+      }
+      const hungAbort = serialHungAborted;
+      serialHungAborted = false;
+      if (!hungAbort && (isCancelled() || isAutoConnectAbortError(error))) {
         onAutoConnectCancelled();
         return;
       }
       if (lastBleId) {
-        console.warn(
-          `mcL0764 [useProtocolRfAutoConnect] serial auto-connect failed for ${protocol}; falling back to BLE GATT scan: ${errLikeToLogString(error)}`,
-        );
-        // Serial open is done — clear in-flight so a peer USB claim cannot cancel this BLE fallback.
-        if (serialAutoConnectEpoch != null) {
-          endProtocolSerialRfAutoConnectAttempt(protocol, serialAutoConnectEpoch);
-          serialAutoConnectEpoch = null;
-        }
-        runBleAutoConnect(lastBleId)
-          .then((finished) => {
-            // Promote to BLE only after reconnectBleWithScan finishes. Cancel and
-            // shared-peripheral skips resolve without connecting and must keep serial.
-            if (!finished) return;
-            saveLastConnection(protocol, {
-              type: 'ble',
-              bleDeviceId: lastBleId,
-              bleDeviceName: lastConnection.bleDeviceName,
+        const startBleFallback = () => {
+          console.warn(
+            `mcL0764 [useProtocolRfAutoConnect] serial auto-connect failed for ${protocol}; falling back to BLE GATT scan: ${errLikeToLogString(error)}`,
+          );
+          runBleAutoConnect(lastBleId)
+            .then((finished) => {
+              // Promote to BLE only after reconnectBleWithScan finishes. Cancel and
+              // shared-peripheral skips resolve without connecting and must keep serial.
+              if (!finished) return;
+              saveLastConnection(protocol, {
+                type: 'ble',
+                bleDeviceId: lastBleId,
+                bleDeviceName: lastConnection.bleDeviceName,
+              });
+              clearAutoConnectTimeout();
+              notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+            })
+            .catch((bleError: unknown) => {
+              if (isCancelled() || isAutoConnectAbortError(bleError)) {
+                onAutoConnectCancelled();
+                return;
+              }
+              onAutoConnectFailed(bleError);
             });
-            clearAutoConnectTimeout();
-            notifyPrimaryAutoConnectSettledIfNeeded(protocol);
-          })
-          .catch((bleError: unknown) => {
-            if (isCancelled() || isAutoConnectAbortError(bleError)) {
-              onAutoConnectCancelled();
-              return;
-            }
-            onAutoConnectFailed(bleError);
-          });
+        };
+        if (hungAbort) {
+          void serialAbortSettled.then(startBleFallback);
+          return;
+        }
+        startBleFallback();
         return;
       }
       onAutoConnectFailed(error, 'serial');
@@ -364,10 +410,14 @@ export function useProtocolRfAutoConnect({
 
       if (lastConnection.type === 'serial') {
         serialAutoConnectEpoch = beginProtocolSerialRfAutoConnectAttempt(protocol);
+        serialOpenGuard = armProtocolSerialAutoConnectOpenGuard(protocol);
+        serialOpenPending = true;
         startAutoConnectTimeout();
         connectAutomaticRef
           .current('serial', undefined, lastConnection.serialPortId)
           .then(() => {
+            clearSerialOpenGuard();
+            serialOpenPending = false;
             if (serialAutoConnectEpoch != null) {
               endProtocolSerialRfAutoConnectAttempt(protocol, serialAutoConnectEpoch);
               serialAutoConnectEpoch = null;
@@ -376,6 +426,12 @@ export function useProtocolRfAutoConnect({
               // Timeout already aborted when it owned the attempt; a gate cancel means a newer
               // manual session owns RF — do not finalizeDriverDisconnect that session.
               onAutoConnectCancelled();
+              return;
+            }
+            // The open finished after the 30s abort. Treat it as a serial failure so
+            // the remembered BLE radio can still be tried once teardown has settled.
+            if (serialHungAborted) {
+              onSerialAutoConnectFailed(new Error('Serial auto-connect aborted after open'));
               return;
             }
             clearAutoConnectTimeout();

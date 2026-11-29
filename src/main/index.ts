@@ -7426,7 +7426,7 @@ async function registerBeaconIpc(): Promise<void> {
     mod.registerBeaconIpcHandlers({ ipcMain, assertIpcSender });
   } catch (err: unknown) {
     console.error(
-      'mcL1523 [main] beacon IPC registration failed:',
+      'mcL1524 [main] beacon IPC registration failed:',
       sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
     );
   }
@@ -7450,7 +7450,7 @@ async function registerReachCheckIpc(): Promise<void> {
     mod.registerReachCheckIpcHandlers({ ipcMain, assertIpcSender, isPackaged: app.isPackaged });
   } catch (err: unknown) {
     console.error(
-      'mcL1522 [main] reach check IPC registration failed:',
+      'mcL1523 [main] reach check IPC registration failed:',
       sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
     );
   }

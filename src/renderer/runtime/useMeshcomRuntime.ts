@@ -44,6 +44,10 @@ import { lastHeardToUnixSeconds } from '../lib/nodeStatus';
 import { getOfflineIdentityIdForProtocol } from '../lib/offlineProtocolIdentities';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
+import {
+  consumeProtocolSerialAutoConnectOpenGuard,
+  isProtocolSerialAutoConnectOpenRejected,
+} from '../lib/protocolRfAutoConnectGate';
 import { isMeshcomSerialNeedsReselectError } from '../lib/protocols/meshcom/MeshComTransport';
 import type { MeshComDeviceHandle } from '../lib/protocols/MeshComProtocol';
 import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoader';
@@ -57,6 +61,7 @@ import {
   serialDeadThresholdMs,
 } from '../lib/serialDeliveryProbe';
 import { registerMeshcomSerialDisconnectTarget } from '../lib/serialDisconnectRouter';
+import { getSerialOpenHold, releasePublishedSerialOpenHold } from '../lib/serialPortClaim';
 import { SERIAL_STALE_THRESHOLD_MS, SERIAL_WATCHDOG_INTERVAL_MS } from '../lib/serialPortRecovery';
 import { MAX_TELEMETRY_POINTS } from '../lib/sessionMemoryCaps';
 import {
@@ -771,6 +776,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         return;
       }
       if (type === 'serial') {
+        // Take the armed guard before prepareRfConnect, which clears explicitDisconnect.
+        const serialOpenGuard = consumeProtocolSerialAutoConnectOpenGuard('meshcom');
         await prepareRfConnect('serial');
         const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
         let opened: Awaited<ReturnType<typeof openMeshComTransport>> | undefined;
@@ -780,6 +787,19 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             portSignature: lastSerialPortId,
             allowPortPicker: false,
           });
+          // 30s abort or a newer connect rejects this guard while open() is in flight.
+          // explicitDisconnectRef is cleared by other connect paths; the guard is not.
+          if (
+            explicitDisconnectRef.current ||
+            isProtocolSerialAutoConnectOpenRejected(serialOpenGuard)
+          ) {
+            await connectionDriver.disconnect(opened.driverIdentityId).catch((e: unknown) => {
+              console.debug(
+                '[useMeshcomRuntime] serial auto-connect aborted ' + errLikeToLogString(e),
+              );
+            });
+            return;
+          }
           connectionParamsRef.current = {
             rfType: 'serial',
             serialPortId: persistOpenedMeshcomSerialPort(opened.handle, lastSerialPortId),
@@ -930,18 +950,20 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     if (!explicitDisconnectRef.current) {
       explicitDisconnectRef.current = true;
     }
+    await releasePublishedSerialOpenHold('meshcom');
     await finalizeDriverDisconnect({ disconnectDriver: true });
   };
 
   useEffect(() => {
     registerMeshcomSerialDisconnectTarget({
       isSerialConnected: () =>
-        connectionParamsRef.current?.rfType === 'serial' && driverIdentityIdRef.current != null,
+        getSerialOpenHold('meshcom') != null ||
+        (connectionParamsRef.current?.rfType === 'serial' && driverIdentityIdRef.current != null),
       getOpenSerialPort: () => {
         const identityId = driverIdentityIdRef.current ?? identityIdRef.current;
-        if (!identityId) return null;
+        if (!identityId) return getSerialOpenHold('meshcom');
         const handle = connectionDriver.getHandle(identityId) as MeshComDeviceHandle | null;
-        return handle?.connection.getSerialPort?.() ?? null;
+        return handle?.connection.getSerialPort?.() ?? getSerialOpenHold('meshcom');
       },
       onDisconnected: () => {
         noteSerialDeliveryFailure({

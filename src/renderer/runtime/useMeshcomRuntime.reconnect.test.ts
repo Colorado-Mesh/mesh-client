@@ -33,6 +33,9 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     const body = extractUseCallbackBody(RUNTIME_SOURCE, 'connectAutomatic');
     expect(body).not.toBe('');
     expect(body).toContain('allowPortPicker: false');
+    expect(body).toMatch(
+      /consumeProtocolSerialAutoConnectOpenGuard\('meshcom'\)[\s\S]*?opened = await openMeshComTransport\([\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?connectionDriver\.disconnect\(opened\.driverIdentityId\)/,
+    );
     expect(body).toContain('isMeshcomSerialNeedsReselectError');
     expect(body).toContain('markSerialNeedsReselectExhausted');
   });

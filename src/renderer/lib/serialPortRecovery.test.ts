@@ -50,6 +50,45 @@ describe('serialPortRecovery', () => {
     await rejection;
   });
 
+  it('closes a port whose open() resolves after the timeout', async () => {
+    let finishOpen: (() => void) | undefined;
+    const close = vi.fn().mockResolvedValue(undefined);
+    const cancel = vi.fn().mockResolvedValue(undefined);
+    const port = {
+      readable: null as ReadableStream | null,
+      writable: null as WritableStream | null,
+      close,
+      open: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            finishOpen = () => {
+              port.readable = { cancel } as unknown as ReadableStream;
+              port.writable = {
+                abort: vi.fn().mockResolvedValue(undefined),
+              } as unknown as WritableStream;
+              resolve();
+            };
+          }),
+      ),
+      getInfo: () => ({ usbVendorId: 0x303a }),
+    } as unknown as SerialPort & {
+      readable: ReadableStream | null;
+      writable: WritableStream | null;
+    };
+
+    const openPromise = openSerialPortWithTimeout(port, 115200, 'late open');
+    const rejection = expect(openPromise).rejects.toThrow(/late open timed out/);
+    await vi.advanceTimersByTimeAsync(SERIAL_OPEN_TIMEOUT_MS);
+    await rejection;
+    expect(close).not.toHaveBeenCalled();
+    finishOpen?.();
+    for (let i = 0; i < 8; i += 1) {
+      await Promise.resolve();
+    }
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalled();
+  });
+
   it('openSerialPortWithTimeout deasserts DTR/RTS only for Silicon Labs CP210x', async () => {
     const setSignals = vi.fn().mockResolvedValue(undefined);
     const port = {

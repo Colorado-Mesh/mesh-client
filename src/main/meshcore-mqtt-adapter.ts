@@ -473,9 +473,10 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       const msg = `MeshCore MQTT: timed out before MQTT session (no CONNACK within ${MESHCORE_MQTT_CONNECT_ACK_MS / 1000}s). Check host, port, WebSocket path /mqtt, TLS, and network (firewall, VPN, DNS).`;
       console.error('mcL0235 [MeshCore MQTT]', sanitizeLogMessage(msg));
       this.emit('error', msg);
-      const stale = this.client;
-      this.client = null;
-      forceEndMqttClient(stale);
+      // Leave this.client set so the session close handler still matches and
+      // schedules its bounded retry. Nulling first makes close return early,
+      // leaks the ping/watchdog timers, and sticks MQTT until a manual connect.
+      forceEndMqttClient(this.client);
       this.setStatus('disconnected');
     }, MESHCORE_MQTT_CONNECT_ACK_MS);
     sessionClient.on('connect', () => {
