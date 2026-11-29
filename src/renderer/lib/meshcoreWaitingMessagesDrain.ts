@@ -312,7 +312,7 @@ export interface ScheduleMeshcoreWaitingMessagesDrainOptions {
  * Failure point: drain throws — caller should log; no UI for silent paths.
  */
 export function scheduleMeshcoreWaitingMessagesDrain(
-  drain: () => Promise<void>,
+  drain: () => Promise<unknown>,
   options?: ScheduleMeshcoreWaitingMessagesDrainOptions,
 ): void {
   if (debounceTimer) {

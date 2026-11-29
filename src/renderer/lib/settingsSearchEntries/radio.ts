@@ -1395,6 +1395,11 @@ export const radioSurface: SettingsSearchSurface = {
     'meshcomDeviceCommands.autoSettimeHint': 'help text of the indexed auto-settime switch',
     'meshcomDeviceCommands.settimeNow': 'one-shot button inside the indexed clock section',
     'meshcomDeviceCommands.requiresSerialBle': 'transport notice above MeshCom config sections',
+    'meshcomDeviceCommands.serialHeldByOtherProtocol':
+      'USB port-contention notice when another protocol holds MeshCom serial',
+    'meshcomDeviceCommands.settingsNotLoaded':
+      'status when MeshCom device config has not been pulled yet',
+    'meshcomDeviceCommands.refreshSettings': 'button to re-pull MeshCom device configuration',
     'meshcomDeviceCommands.filterPlaceholder': 'placeholder of the indexed filter field',
     'meshcomDeviceCommands.serialOnly': 'badge text on serial-only command rows',
     'meshcomDeviceCommands.run': 'run button label on command rows',

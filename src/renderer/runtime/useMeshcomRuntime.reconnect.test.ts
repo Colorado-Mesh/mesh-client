@@ -50,6 +50,14 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     );
   });
 
+  it('auto-refreshes device settings on serial, BLE, and NET Console attach', () => {
+    const body = extractUseCallbackBody(RUNTIME_SOURCE, 'attachRfSession');
+    expect(body).toMatch(/type === 'serial' \|\| type === 'ble' \|\| type === 'netconsole'/);
+    expect(body).toContain('refreshSettingsRef');
+    const requestRefresh = extractUseCallbackBody(RUNTIME_SOURCE, 'requestRefresh');
+    expect(requestRefresh).toMatch(/type !== 'serial' && type !== 'ble' && type !== 'netconsole'/);
+  });
+
   it('serial watchdog pauses while a reconnect owner is active', () => {
     expect(RUNTIME_SOURCE).toContain('if (isReconnectingRef.current) return;');
     expect(RUNTIME_SOURCE).toContain('serialNeedsReselectRef');

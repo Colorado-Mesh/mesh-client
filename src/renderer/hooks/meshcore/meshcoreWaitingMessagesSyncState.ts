@@ -1,8 +1,9 @@
 import type { Dispatch, SetStateAction } from 'react';
 
 import { MESHCORE_WAITING_MESSAGES_SILENT_FOLLOW_UP_CHAIN_MAX } from '../../lib/timeConstants';
+import type { ProcessWaitingMessagesResult } from './meshcoreConnSideEffectsCtx';
 
-let processWaitingMessagesInFlight: Promise<void> | null = null;
+let processWaitingMessagesInFlight: Promise<ProcessWaitingMessagesResult> | null = null;
 let processWaitingMessagesFollowUpRequested = false;
 let processWaitingMessagesManualFollowUpRequested = false;
 /** CLI force-kick coalesced onto an in-flight drain — must bypass reply-hold deferral. */
@@ -11,11 +12,13 @@ let processWaitingMessagesForceFollowUpIncremental = false;
 /** Silent follow-ups taken in the current 131 drain chain (reset when chain settles). */
 let silentFollowUpChainCount = 0;
 
-export function getMeshcoreProcessWaitingMessagesInFlight(): Promise<void> | null {
+export function getMeshcoreProcessWaitingMessagesInFlight(): Promise<ProcessWaitingMessagesResult> | null {
   return processWaitingMessagesInFlight;
 }
 
-export function setMeshcoreProcessWaitingMessagesInFlight(inFlight: Promise<void> | null): void {
+export function setMeshcoreProcessWaitingMessagesInFlight(
+  inFlight: Promise<ProcessWaitingMessagesResult> | null,
+): void {
   processWaitingMessagesInFlight = inFlight;
 }
 

@@ -657,8 +657,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       })().catch((e: unknown) => {
         console.warn('mcL1182 [useMeshcomRuntime] hydrate after attach ' + errLikeToLogString(e));
       });
-      if (type === 'serial' || type === 'ble') {
+      if (type === 'serial' || type === 'ble' || type === 'netconsole') {
         // `--info`/`{HELLO}` + `--wx` land battery/weather into Telemetry via onDeviceSettings.
+        // NET Console shares the serial `--info` path in refreshMeshcomDeviceSettings.
         void refreshSettingsRef
           .current()
           .then((snap) => {
@@ -712,7 +713,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
 
   const requestRefresh = useCallback(async () => {
     const type = state.connectionType;
-    if (type !== 'serial' && type !== 'ble') return;
+    if (type !== 'serial' && type !== 'ble' && type !== 'netconsole') return;
     await refreshSettingsRef.current();
   }, [state.connectionType]);
 
