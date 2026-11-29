@@ -1786,10 +1786,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#macos-seeed-wio-tracker-l1--multiple-cuusbmodem-ports" class="md-nav__link">
+  <a href="#macos-seeed-wio-tracker-l1--usb-stuck-connecting" class="md-nav__link">
     <span class="md-ellipsis">
       
-        macOS: Seeed Wio Tracker L1 / multiple cu.usbmodem* ports
+        macOS: Seeed Wio Tracker L1 / USB stuck Connecting
       
     </span>
   </a>
@@ -4688,10 +4688,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#macos-seeed-wio-tracker-l1--multiple-cuusbmodem-ports" class="md-nav__link">
+  <a href="#macos-seeed-wio-tracker-l1--usb-stuck-connecting" class="md-nav__link">
     <span class="md-ellipsis">
       
-        macOS: Seeed Wio Tracker L1 / multiple cu.usbmodem* ports
+        macOS: Seeed Wio Tracker L1 / USB stuck Connecting
       
     </span>
   </a>
@@ -5995,15 +5995,24 @@ LoRa Bluetooth uses the native sidecar and has no browser Bluetooth grant to mig
 <li>Grant <strong>Standard</strong> first; if Configure hangs, Disconnect and grant <strong>Enhanced</strong>. Keep whichever reaches configured — board wiring decides which UART is the companion link.</li>
 <li>If both hang, quit mesh-client, unplug/replug USB, or reboot Windows once, then retry Standard → Enhanced.</li>
 </ol>
-<h3 id="macos-seeed-wio-tracker-l1--multiple-cuusbmodem-ports">macOS: Seeed Wio Tracker L1 / multiple <code>cu.usbmodem*</code> ports<a class="headerlink" href="#macos-seeed-wio-tracker-l1--multiple-cuusbmodem-ports" title="Permanent link">&para;</a></h3>
-<p><strong>Symptoms:</strong> MeshCore Connection shows the Wio Tracker L1 (or L1 Pro) under <strong>Select Serial Port</strong>, but status stays <strong>Connecting</strong> / <strong>Auto-reconnect in progress…</strong>. Log may show <code>mcL1131 [serialDeliveryHealth] transport-loss</code>, <code>Cannot write to a CLOSED writable stream</code>, or Console.app <code>AppleUSBXHCIPipe</code> abort on endpoint <code>0x82</code>.</p>
-<p><strong>Cause:</strong> Some Seeed boards expose <strong>more than one</strong> CDC ACM interface (<code>cu.usbmodem*</code>). Auto-connect may bind a non-companion UART. Separately, Web Serial teardown races (closed writable during reconnect) used to trip transport-loss while the UI looked stuck on Connecting.</p>
+<h3 id="macos-seeed-wio-tracker-l1--usb-stuck-connecting">macOS: Seeed Wio Tracker L1 / USB stuck Connecting<a class="headerlink" href="#macos-seeed-wio-tracker-l1--usb-stuck-connecting" title="Permanent link">&para;</a></h3>
+<p><strong>Symptoms:</strong> MeshCore (or Meshtastic) Connection stays <strong>Connecting</strong> / <strong>Auto-reconnect in progress…</strong>. Log may show:</p>
+<ul>
+<li><code>[proto=meshtastic] mcL0762 … auto-connect timed out after 30s</code></li>
+<li><code>mcL0962 [meshtasticTransportLoss] serial link lost</code></li>
+<li><code>mcL1131 [serialDeliveryHealth] transport-loss</code> (often with <code>protocol=meshtastic</code>)</li>
+<li><code>Could not cleanly disconnect serial port</code> / repeating <code>Error sending packet … CLOSED writable stream</code></li>
+<li>Console.app: <code>AppleUSBXHCIPipe</code> abort on Seeed Wio Tracker L1 endpoint <code>0x82</code></li>
+</ul>
+<p>The MeshCore tab can show Connecting even when <strong>Meshtastic</strong> still holds USB (check Log for <code>meshtasticTransportLoss</code> / <code>Error sending packet</code>).</p>
+<p><strong>Cause (most common):</strong> Meshtastic USB serial auto-connect starts on launch, times out without tearing down, and leaves a wedged Web Serial session while you work on MeshCore. Some Seeed boards also expose <strong>more than one</strong> CDC ACM interface (<code>cu.usbmodem*</code>); auto-connect may bind a non-companion UART.</p>
 <p><strong>What to do:</strong></p>
 <ol>
-<li>Connection → <strong>Select serial port</strong> and pick the modem that names the Wio / MeshCore companion (not Bluetooth-Incoming, debug-console, or wlan-debug).</li>
-<li>If Configure still hangs: <strong>Disconnect</strong>, quit mesh-client, unplug/replug USB, reopen, and select the port again.</li>
-<li>Prefer a build that stops the MeshCore serial loss watchdog before reconnect teardown (avoids CLOSED-writable / <code>mcL1131</code> loops during connect).</li>
-<li>BLE or TCP/IP companion is a workaround when USB CDC stays flaky.</li>
+<li>Switch to the <strong>Meshtastic</strong> protocol tab → <strong>Disconnect</strong> (cancel Connecting if needed). Clear any saved Meshtastic USB serial if you do not use Meshtastic on this radio.</li>
+<li>Quit mesh-client fully, unplug/replug USB, reopen.</li>
+<li>On the <strong>MeshCore</strong> tab → <strong>Select serial port</strong> and pick the modem that names the Wio / MeshCore companion (not Bluetooth-Incoming, debug-console, or wlan-debug). If an orange banner says another protocol still has USB serial, disconnect that protocol first.</li>
+<li>Prefer a build that <strong>aborts</strong> RF auto-connect after 30s (not only logs <code>mcL0762</code>) and serializes cross-protocol USB claims.</li>
+<li>BLE companion is a workaround when USB CDC stays flaky.</li>
 </ol>
 <h3 id="linux-serial-port-access-denied">Linux: serial port access denied<a class="headerlink" href="#linux-serial-port-access-denied" title="Permanent link">&para;</a></h3>
 <p><strong>Symptom</strong>: <code>Serial: serial_io_handler.cc:147 Failed to open serial port: FILE_ERROR_ACCESS_DENIED</code></p>
@@ -6652,7 +6661,7 @@ allocations as <code>mainLiveness</code>.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 29, 2026 04:14:20 UTC">November 29, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 29, 2026 12:47:20 UTC">November 29, 2026</span>
   </span>
 
     
