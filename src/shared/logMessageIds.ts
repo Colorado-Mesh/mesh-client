@@ -1533,6 +1533,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1522: 'src/renderer/hooks/meshcore/meshcoreConnSideEffects.ts:waitingBatchSave',
   mcL1523: 'src/main/index.ts:reachCheckIpcRegisterFailed',
   mcL1524: 'src/main/index.ts:beaconIpcRegisterFailed',
+  mcL1550: 'src/renderer/lib/connection.ts:serialDisconnectTimeout',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

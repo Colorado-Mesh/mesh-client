@@ -3,6 +3,7 @@ import { TransportWebSerial } from '@meshtastic/transport-web-serial';
 
 import { formatHostForSocket, formatHostForUrl, parseConnectHostPort } from '@/shared/connectHost';
 import type { GattBleSessionId } from '@/shared/electron-api.types';
+import { MS_PER_SECOND } from '@/shared/timeConstants';
 
 import { isMainProcessBleTimeoutMessage } from './bleConnectErrors';
 import { connectGattWithScanBusyRetry } from './bleReconnectHelper';
@@ -566,17 +567,103 @@ async function closeMeshtasticTransportStreamsBestEffort(
   }
 }
 
+/** Wait after the PhoneAPI disconnect packet so a radio that is reading takes it before the flush. */
+const MESHTASTIC_PHONE_API_DISCONNECT_GRACE_MS = MS_PER_SECOND / 4;
+
+/** Cap for the serial part of safeDisconnect (grace, pipe abort, SDK disconnect). */
+export const MESHTASTIC_SERIAL_DISCONNECT_TIMEOUT_MS = 5 * MS_PER_SECOND;
+
+/**
+ * Abort the Web Serial transport's toDevice-to-port pipe and wait for it to settle.
+ *
+ * Failure point: `MeshDevice.disconnect()` closes `toDevice` first and only then lets
+ * `transport.disconnect()` abort the pipe. Once its source is closed the pipe is shutting down:
+ * it closes the port's writable and ignores the later abort. Chromium's serial writable close
+ * drains (it completes only when every buffered byte reached the device), so a radio that is
+ * not taking bytes (e.g. Meshtastic configure sent to a MeshCore radio) hangs teardown forever,
+ * holds ConnectionDriver's lifecycle lock and keeps the USB port from every protocol. Aborting
+ * first flushes the buffered bytes instead, and the port can close.
+ * Not covered: a write still in flight (Chromium's buffer full). The pipe waits for it before
+ * it aborts, so safeDisconnect also caps the whole serial teardown.
+ * Fallback: a transport without these fields is left to `device.disconnect()`.
+ */
+async function abortMeshtasticSerialToDevicePipe(
+  transport: MeshDevice['transport'],
+): Promise<void> {
+  const serialTransport = transport as {
+    abortController?: AbortController;
+    pipePromise?: Promise<void> | null;
+  };
+  const abortController = serialTransport.abortController;
+  if (!abortController || typeof abortController.abort !== 'function') return;
+  abortController.abort();
+  const pipe = serialTransport.pipePromise;
+  if (!pipe) return;
+  try {
+    await pipe;
+  } catch (e) {
+    console.debug(
+      `[connection] safeDisconnect toDevice pipe abort ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
+}
+
+async function disconnectMeshtasticSerialDevice(device: MeshDevice): Promise<void> {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, MESHTASTIC_PHONE_API_DISCONNECT_GRACE_MS);
+  });
+  // Before device.disconnect() closes toDevice: see abortMeshtasticSerialToDevicePipe.
+  await abortMeshtasticSerialToDevicePipe(device.transport);
+  await device.disconnect();
+}
+
+/**
+ * Run the serial disconnect, giving up after MESHTASTIC_SERIAL_DISCONNECT_TIMEOUT_MS.
+ * @returns false when it timed out; the port may then stay locked until the radio takes its
+ *   buffered bytes or is unplugged, but the caller (and ConnectionDriver's lock) can move on.
+ */
+async function disconnectMeshtasticSerialWithin(device: MeshDevice): Promise<boolean> {
+  const disconnecting = disconnectMeshtasticSerialDevice(device);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const outcome = await Promise.race([
+    disconnecting.then(() => 'done' as const),
+    new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => {
+        resolve('timeout');
+      }, MESHTASTIC_SERIAL_DISCONNECT_TIMEOUT_MS);
+    }),
+  ]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+  if (outcome === 'done') return true;
+  void disconnecting.catch((e: unknown) => {
+    console.debug(
+      `[connection] late serial disconnect ${e instanceof Error ? e.message : String(e)}`,
+    );
+  });
+  return false;
+}
+
 export async function safeDisconnect(device: MeshDevice): Promise<void> {
   // Arm the swallow window before teardown: device.disconnect() clears the SDK queue, so any
   // in-flight sendPacket().wait() then rejects with "Packet does not exist". These are expected
   // teardown races and must not surface as unhandled-rejection error logs.
   armMeshtasticLateConfigureRetryableSwallow();
+  const isSerial = getSerialPortFromMeshTransport(device.transport) !== null;
   // Serial only: tell firmware PhoneAPI to reset before we drop the CDC streams (#895).
-  if (getSerialPortFromMeshTransport(device.transport)) {
+  if (isSerial) {
     await sendMeshtasticPhoneApiDisconnect(device);
   }
   try {
-    await device.disconnect();
+    if (!isSerial) {
+      await device.disconnect();
+    } else if (!(await disconnectMeshtasticSerialWithin(device))) {
+      console.warn(
+        `mcL1550 [connection] Meshtastic serial disconnect did not finish within ` +
+          `${String(MESHTASTIC_SERIAL_DISCONNECT_TIMEOUT_MS)}ms; the radio is not taking data. ` +
+          'Unplug and reconnect it to free the USB port.',
+      );
+    }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (!isBenignMeshtasticDisconnectError(msg)) {
