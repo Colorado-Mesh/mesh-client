@@ -75,7 +75,11 @@ import {
   getBleDeviceMac,
   loadBleDeviceMacCache,
 } from '../lib/bleDeviceMacCache';
-import { reconnectBleWithScan, startGattScanningWithRetry } from '../lib/bleReconnectHelper';
+import {
+  isGattScanCancelledError,
+  reconnectBleWithScan,
+  startGattScanningWithRetry,
+} from '../lib/bleReconnectHelper';
 import { deviceHeaderVariant } from '../lib/connectionHeaderStatus';
 import {
   connectionHistoryIdentityKey,
@@ -1181,6 +1185,8 @@ export default function ConnectionPanel({
   // ─── BLE device picker state ──────────────────────────────────
   const [bleDevices, setBleDevices] = useState<GattBleDevice[]>([]);
   const [showBlePicker, setShowBlePicker] = useState(false);
+  /** True after the current manual GATT scan HTTP round-trip finished (empty or not). */
+  const [bleScanFinished, setBleScanFinished] = useState(false);
   const [blePickerSort, setBlePickerSort] = useState(() => defaultPickerSort('ble'));
   const bleDeviceNamesCache = useMemo(() => {
     const parsed =
@@ -1514,6 +1520,9 @@ export default function ConnectionPanel({
     setIsAutoConnecting(false);
     setConnecting(false);
     setConnectionStage('');
+    setBleScanFinished(false);
+    setShowBlePicker(false);
+    setBleDevices([]);
     return () => {
       pendingPairBleDeviceRef.current = null;
       manualBleScanActiveRef.current = false;
@@ -2163,6 +2172,7 @@ export default function ConnectionPanel({
     setBleDevices([]);
     setSerialPorts([]);
     setShowBlePicker(false);
+    setBleScanFinished(false);
     setShowSerialPicker(false);
     setShowPinPrompt(false);
     pendingPairBleDeviceRef.current = null;
@@ -2174,9 +2184,21 @@ export default function ConnectionPanel({
       manualBleScanActiveRef.current = true;
       setConnectionStage('connectionPanel.stageScanning');
       try {
-        await startGattScanningWithRetry(protocol);
+        await startGattScanningWithRetry(protocol, {
+          shouldAbort: () => !manualBleScanActiveRef.current,
+        });
+        // Scan HTTP finished (0+ devices already emitted). Always open the picker so an empty
+        // result is not an indefinite "Scanning" lockup with no list UI.
+        if (!manualBleScanActiveRef.current) return;
+        setBleScanFinished(true);
+        setShowBlePicker(true);
+        setConnectionStage('connectionPanel.stageSelectDevice');
       } catch (err) {
+        if (isGattScanCancelledError(err) || !manualBleScanActiveRef.current) {
+          return;
+        }
         manualBleScanActiveRef.current = false;
+        setBleScanFinished(false);
         clearPendingHistoryReplace();
         console.warn(
           'mcL0407 [ConnectionPanel] startGattScanning failed: ' + errLikeToLogString(err),
@@ -2185,6 +2207,7 @@ export default function ConnectionPanel({
         if (bleErrMsg) setError(bleErrMsg);
         setConnecting(false);
         setConnectionStage('');
+        setShowBlePicker(false);
       }
       return;
     }
@@ -2276,6 +2299,7 @@ export default function ConnectionPanel({
       window.electronAPI.cancelSerialSelection();
     }
     setShowBlePicker(false);
+    setBleScanFinished(false);
     setShowSerialPicker(false);
     manualBleScanActiveRef.current = false;
     setConnecting(false);
@@ -2937,15 +2961,21 @@ export default function ConnectionPanel({
             <div className="max-h-60 overflow-y-auto">
               {visibleBleDevices.length === 0 ? (
                 <div className="text-muted px-4 py-6 text-center text-sm">
-                  <SpinnerIcon className="text-muted mx-auto mb-2 h-5 w-5" />
-                  {t('connectionPanel.scanningDevices', {
-                    protocol:
-                      protocol === 'meshcore'
-                        ? 'MeshCore'
-                        : protocol === 'meshcom'
-                          ? 'MeshCom'
-                          : 'Meshtastic',
-                  })}
+                  {bleScanFinished ? (
+                    t('connectionPanel.blePickerEmpty')
+                  ) : (
+                    <>
+                      <SpinnerIcon className="text-muted mx-auto mb-2 h-5 w-5" />
+                      {t('connectionPanel.scanningDevices', {
+                        protocol:
+                          protocol === 'meshcore'
+                            ? 'MeshCore'
+                            : protocol === 'meshcom'
+                              ? 'MeshCom'
+                              : 'Meshtastic',
+                      })}
+                    </>
+                  )}
                 </div>
               ) : (
                 visibleBleDevices.map((device) => {

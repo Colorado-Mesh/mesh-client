@@ -326,6 +326,17 @@ impl GattManager {
         result
     }
 
+    /// Abort an in-flight `scan` sleep so Cancel can release the adapter promptly.
+    pub fn cancel_scan(&self) {
+        match &self.backend {
+            GattBackend::Fake(b) => b.request_scan_abort(),
+            #[cfg(feature = "gatt-ble")]
+            GattBackend::Btleplug(b) => b.request_scan_abort(),
+            #[cfg(not(feature = "gatt-ble"))]
+            GattBackend::Disabled => {}
+        }
+    }
+
     pub async fn connect(
         self: &Arc<Self>,
         profile: GattProfile,
@@ -719,6 +730,26 @@ mod tests {
             rssi: Some(-70),
             service_uuids: vec!["6e400001b5a3f393e0a9e50e24dcca9e".into()],
         }
+    }
+
+    #[tokio::test]
+    async fn cancel_scan_releases_mutex_for_follow_up_scan() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("meshtastic", 1).await });
+        fake.wait_for_scan_hold().await;
+
+        let busy = mgr.scan("meshcore", 1).await.unwrap_err();
+        assert_eq!(busy.code, GattErrorCode::ScanBusy);
+
+        mgr.cancel_scan();
+        first.await.unwrap().unwrap();
+
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
     }
 
     #[tokio::test]

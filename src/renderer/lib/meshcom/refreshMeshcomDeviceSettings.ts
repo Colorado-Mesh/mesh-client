@@ -9,6 +9,7 @@ import { attachTypedPacketListener } from '../drivers/attachTypedPacketListener'
 import type { MeshComDeviceHandle } from '../protocols/MeshComProtocol';
 import {
   MESHCOM_BLE_SETTINGS_WAIT_MS,
+  MESHCOM_SERIAL_INFO_BUDGET_MS,
   MESHCOM_SERIAL_INFO_COLLECT_MS,
   MESHCOM_SERIAL_POST_OPEN_SETTLE_MS,
   MESHCOM_SERIAL_WX_COLLECT_MS,
@@ -66,12 +67,19 @@ function meshcomSerialInfoLogSample(lines: string[]): string {
   return ` sample=${sample.join(' | ')}`;
 }
 
+function hasMeshcomSerialCallsign(handle: MeshComDeviceHandle): boolean {
+  return Boolean(handle.deviceSettings.call?.trim());
+}
+
+/**
+ * Send `--info` and wait one collect window, then merge all accumulated console lines.
+ * Does not clear `lines` so a late reply from a prior attempt can still be merged.
+ */
 async function collectAndMergeSerialInfo(
   handle: MeshComDeviceHandle,
   lines: string[],
   sendMeshcomDeviceCommand: Awaited<ReturnType<typeof loadSendMeshcomDeviceCommand>>,
 ): Promise<void> {
-  lines.length = 0;
   await sendMeshcomDeviceCommand(handle, '--info');
   await sleep(MESHCOM_SERIAL_INFO_COLLECT_MS);
   mergeMeshcomSerialInfoText(handle.deviceSettings, lines.join('\n'));
@@ -95,19 +103,22 @@ async function refreshViaSerialInfo(
     if (handle.transport === 'serial') {
       await sleep(MESHCOM_SERIAL_POST_OPEN_SETTLE_MS);
     }
-    await collectAndMergeSerialInfo(handle, lines, sendMeshcomDeviceCommand);
-    if (!handle.deviceSettings.call?.trim()) {
-      const lineCount = lines.length;
-      console.warn(
-        `mcL1520 [refreshMeshcomDeviceSettings] serial --info empty (lines=${lineCount})${meshcomSerialInfoLogSample(lines)} — retrying once`,
-      );
-      handle.deviceSettings = emptyMeshcomDeviceSettingsAccum();
+    const deadline = Date.now() + MESHCOM_SERIAL_INFO_BUDGET_MS;
+    let warnedEmpty = false;
+    while (!hasMeshcomSerialCallsign(handle) && Date.now() < deadline) {
       await collectAndMergeSerialInfo(handle, lines, sendMeshcomDeviceCommand);
-      if (!handle.deviceSettings.call?.trim()) {
+      if (hasMeshcomSerialCallsign(handle)) break;
+      if (!warnedEmpty) {
+        warnedEmpty = true;
         console.warn(
-          `mcL1521 [refreshMeshcomDeviceSettings] serial --info still empty after retry (lines=${lines.length})${meshcomSerialInfoLogSample(lines)}`,
+          `mcL1520 [refreshMeshcomDeviceSettings] serial --info empty (lines=${lines.length})${meshcomSerialInfoLogSample(lines)} — retrying until budget`,
         );
       }
+    }
+    if (!hasMeshcomSerialCallsign(handle)) {
+      console.warn(
+        `mcL1521 [refreshMeshcomDeviceSettings] serial --info still empty after budget (lines=${lines.length})${meshcomSerialInfoLogSample(lines)}`,
+      );
     }
     lines.length = 0;
     // Serial HELLO-equivalent does not dump weather; pull `--wx` for Telemetry.
@@ -120,7 +131,8 @@ async function refreshViaSerialInfo(
   } finally {
     detach();
   }
-  handle.deviceSettings.complete = true;
+  // Do not mark complete without a callsign — Radio must not look "done" on boot noise only.
+  handle.deviceSettings.complete = hasMeshcomSerialCallsign(handle);
   return snapshotMeshcomDeviceSettings(handle.deviceSettings, Date.now(), { mheard });
 }
 
@@ -150,7 +162,7 @@ async function refreshViaBle(handle: MeshComDeviceHandle): Promise<MeshcomDevice
   // Fresh weather (HELLO may omit W; Telemetry refresh always re-pulls via TYP W).
   await sendMeshcomDeviceCommand(handle, '--wx');
   await sleep(MESHCOM_SERIAL_WX_COLLECT_MS);
-  handle.deviceSettings.complete = true;
+  handle.deviceSettings.complete = Boolean(handle.deviceSettings.call?.trim());
   return snapshotMeshcomDeviceSettings(handle.deviceSettings);
 }
 

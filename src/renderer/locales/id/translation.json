@@ -1230,6 +1230,7 @@
     "selectBluetoothDevice": "Pilih Perangkat Bluetooth",
     "devicesFound": "{{count}} ditemukan",
     "scanningDevices": "Memindai perangkat {{protocol}}...",
+    "blePickerEmpty": "Tidak ada perangkat BLE yang ditemukan. Coba Hubungkan lagi, atau pastikan radio menyala dan sedang beriklan.",
     "selectSerialPort": "Pilih Port Serial",
     "noSerialPorts": "Tidak ada port serial yang ditemukan. Pastikan perangkat Anda terhubung.",
     "enterPin": "Masukkan PIN yang ditampilkan pada perangkat Anda:",

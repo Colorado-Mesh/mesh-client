@@ -543,6 +543,8 @@ pub struct BtleplugBackend {
     adapter: Adapter,
     scan_lock: Arc<Mutex<()>>,
     scan_needs_stop: Arc<AtomicBool>,
+    /// Wakes an in-flight scan sleep so Cancel can stop the adapter promptly.
+    scan_abort: Arc<Notify>,
     open: Mutex<HashMap<String, OpenConn>>,
     /// RSSI from the most recent advertisement / scan, keyed by normalized connect address.
     /// `std` mutex: sync helpers must not silently drop samples via `try_lock`.
@@ -550,7 +552,8 @@ pub struct BtleplugBackend {
 }
 
 impl BtleplugBackend {
-    pub async fn try_new() -> Result<Self, GattError> {
+    /// Construct with a shared abort Notify so [`LazyBtleplugBackend`] can cancel scans.
+    pub async fn try_new_with_abort(scan_abort: Arc<Notify>) -> Result<Self, GattError> {
         let manager = BtleManager::new().await.map_err(|e| {
             GattError::new(
                 GattErrorCode::AdapterMissing,
@@ -568,6 +571,7 @@ impl BtleplugBackend {
             adapter,
             scan_lock: Arc::new(Mutex::new(())),
             scan_needs_stop: Arc::new(AtomicBool::new(false)),
+            scan_abort,
             open: Mutex::new(HashMap::new()),
             last_seen_rssi: std::sync::Mutex::new(HashMap::new()),
         })
@@ -661,7 +665,16 @@ impl BtleplugBackend {
                 self.adapter.start_scan(filter).await.map_err(|e| {
                     GattError::new(GattErrorCode::Internal, format!("start_scan: {e}"))
                 })?;
-                tokio::time::sleep(Duration::from_secs(timeout_secs.max(1))).await;
+                let sleep = tokio::time::sleep(Duration::from_secs(timeout_secs.max(1)));
+                tokio::pin!(sleep);
+                let abort = self.scan_abort.notified();
+                tokio::pin!(abort);
+                tokio::select! {
+                    () = &mut sleep => {}
+                    () = &mut abort => {
+                        tracing::info!(target: "gatt", "gatt scan aborted by client");
+                    }
+                }
                 Ok(())
             },
             async move {

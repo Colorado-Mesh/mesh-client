@@ -1230,6 +1230,7 @@
     "selectBluetoothDevice": "Wählen Sie Bluetooth-Gerät",
     "devicesFound": "{{count}} gefunden",
     "scanningDevices": "Suche nach {{protocol}}-Geräten...",
+    "blePickerEmpty": "Keine BLE-Geräte gefunden. Versuchen Sie erneut Verbinden, oder prüfen Sie, ob das Funkgerät eingeschaltet ist und sendet.",
     "selectSerialPort": "Wählen Sie Serieller Port",
     "noSerialPorts": "Keine seriellen Ports gefunden. Stellen Sie sicher, dass Ihr Gerät angeschlossen ist.",
     "enterPin": "Geben Sie die auf Ihrem Gerät angezeigte PIN ein:",

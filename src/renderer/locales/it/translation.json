@@ -1230,6 +1230,7 @@
     "selectBluetoothDevice": "Seleziona Dispositivo Bluetooth",
     "devicesFound": "{{count}} trovato",
     "scanningDevices": "Ricerca dispositivi {{protocol}} in corso...",
+    "blePickerEmpty": "Nessun dispositivo BLE trovato. Prova di nuovo a connettere, oppure verifica che la radio sia accesa e in trasmissione.",
     "selectSerialPort": "Seleziona Porta seriale",
     "noSerialPorts": "Nessuna porta seriale trovata. Assicurati che il tuo dispositivo sia collegato.",
     "enterPin": "Inserisci il PIN mostrato sul tuo dispositivo:",

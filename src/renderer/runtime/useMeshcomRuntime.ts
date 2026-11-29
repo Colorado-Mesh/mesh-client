@@ -683,16 +683,20 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       if (type === 'serial' || type === 'ble' || type === 'netconsole') {
         // `--info`/`{HELLO}` + `--wx` land battery/weather into Telemetry via onDeviceSettings.
         // NET Console shares the serial `--info` path in refreshMeshcomDeviceSettings.
-        void refreshSettingsRef
-          .current()
-          .then((snap) => {
+        // Await refresh before `--settime` so WiFi/boot console noise is not racing settime.
+        void (async () => {
+          try {
+            const snap = await refreshSettingsRef.current();
             if (type === 'serial' && snap?.callsign?.trim()) {
               markMeshcomReconnectSuccess();
             }
-          })
-          .catch((e: unknown) => {
+          } catch (e: unknown) {
             console.warn('mcL1183 [useMeshcomRuntime] settings refresh ' + errLikeToLogString(e));
-          });
+          }
+          await maybeAutoSettime(type);
+        })();
+      } else {
+        void maybeAutoSettime(type);
       }
       if (type === 'serial') {
         startMeshcomSerialWatchdog(driverIdentityId);
@@ -722,7 +726,6 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       } else {
         stopMeshcomSerialWatchdog();
       }
-      void maybeAutoSettime(type);
     },
     [
       attachIngestForIdentity,

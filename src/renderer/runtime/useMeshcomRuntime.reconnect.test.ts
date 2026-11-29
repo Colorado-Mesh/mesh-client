@@ -57,6 +57,10 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     const body = extractUseCallbackBody(RUNTIME_SOURCE, 'attachRfSession');
     expect(body).toMatch(/type === 'serial' \|\| type === 'ble' \|\| type === 'netconsole'/);
     expect(body).toContain('refreshSettingsRef');
+    // `--settime` must wait for settings refresh so boot console noise is not racing it.
+    expect(body).toMatch(
+      /await refreshSettingsRef\.current\(\)[\s\S]*?await maybeAutoSettime\(type\)/,
+    );
     const requestRefresh = extractUseCallbackBody(RUNTIME_SOURCE, 'requestRefresh');
     expect(requestRefresh).toMatch(/type !== 'serial' && type !== 'ble' && type !== 'netconsole'/);
   });

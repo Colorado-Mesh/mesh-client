@@ -1424,6 +1424,7 @@
     "sortByRssiAsc": "Sort by RSSI, weakest first",
     "sortByRssiDesc": "Sort by RSSI, strongest first",
     "scanningDevices": "Scanning for {{protocol}} devices...",
+    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising.",
     "selectSerialPort": "Select Serial Port",
     "noSerialPorts": "No serial ports found. Ensure your device is plugged in.",
     "enterPin": "Enter the PIN shown on your device:",
