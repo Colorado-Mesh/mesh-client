@@ -8,6 +8,7 @@ import type { MeshComDeviceHandle } from '../protocols/MeshComProtocol';
 import {
   MESHCOM_BLE_SETTINGS_WAIT_MS,
   MESHCOM_SERIAL_INFO_COLLECT_MS,
+  MESHCOM_SERIAL_POST_OPEN_SETTLE_MS,
   MESHCOM_SERIAL_WX_COLLECT_MS,
 } from '../timeConstants';
 import type { IdentityId } from '../types';
@@ -48,6 +49,17 @@ function waitForBleConffin(handle: MeshComDeviceHandle, timeoutMs: number): Prom
   });
 }
 
+async function collectAndMergeSerialInfo(
+  handle: MeshComDeviceHandle,
+  lines: string[],
+  sendMeshcomDeviceCommand: Awaited<ReturnType<typeof loadSendMeshcomDeviceCommand>>,
+): Promise<void> {
+  lines.length = 0;
+  await sendMeshcomDeviceCommand(handle, '--info');
+  await sleep(MESHCOM_SERIAL_INFO_COLLECT_MS);
+  mergeMeshcomSerialInfoText(handle.deviceSettings, lines.join('\n'));
+}
+
 async function refreshViaSerialInfo(
   handle: MeshComDeviceHandle,
   identityId: IdentityId,
@@ -62,9 +74,24 @@ async function refreshViaSerialInfo(
   let mheard: MeshcomDeviceSettingsSnapshot['mheard'];
   try {
     const sendMeshcomDeviceCommand = await loadSendMeshcomDeviceCommand();
-    await sendMeshcomDeviceCommand(handle, '--info');
-    await sleep(MESHCOM_SERIAL_INFO_COLLECT_MS);
-    mergeMeshcomSerialInfoText(handle.deviceSettings, lines.join('\n'));
+    // USB open often resets ESP32 via CP210x DTR; wait before the first `--info`.
+    if (handle.transport === 'serial') {
+      await sleep(MESHCOM_SERIAL_POST_OPEN_SETTLE_MS);
+    }
+    await collectAndMergeSerialInfo(handle, lines, sendMeshcomDeviceCommand);
+    if (!handle.deviceSettings.call?.trim()) {
+      const lineCount = lines.length;
+      console.warn(
+        `mcL1520 [refreshMeshcomDeviceSettings] serial --info empty (lines=${lineCount}) — retrying once`,
+      );
+      handle.deviceSettings = emptyMeshcomDeviceSettingsAccum();
+      await collectAndMergeSerialInfo(handle, lines, sendMeshcomDeviceCommand);
+      if (!handle.deviceSettings.call?.trim()) {
+        console.warn(
+          `mcL1521 [refreshMeshcomDeviceSettings] serial --info still empty after retry (lines=${lines.length})`,
+        );
+      }
+    }
     lines.length = 0;
     // Serial HELLO-equivalent does not dump weather; pull `--wx` for Telemetry.
     await sendMeshcomDeviceCommand(handle, '--wx');

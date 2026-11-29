@@ -57,6 +57,7 @@ function mockSerialPort(opts?: {
   portId?: string;
   usbVendorId?: number;
   usbProductId?: number;
+  setSignals?: SerialPort['setSignals'];
 }): SerialPort {
   return {
     readable: {
@@ -77,6 +78,7 @@ function mockSerialPort(opts?: {
     open: vi.fn(),
     close: vi.fn(),
     forget: vi.fn(),
+    setSignals: opts?.setSignals ?? vi.fn().mockResolvedValue(undefined),
   } as unknown as SerialPort;
 }
 
@@ -230,6 +232,7 @@ describe('MeshComTransport', () => {
       open: vi.fn(),
       close: vi.fn(),
       forget: vi.fn(),
+      setSignals: vi.fn().mockResolvedValue(undefined),
     } as unknown as SerialPort;
 
     Object.defineProperty(navigator, 'serial', {
@@ -290,9 +293,38 @@ describe('MeshComTransport', () => {
       expect.stringContaining('mcL1503 [MeshComTransport] no granted serial ports'),
     );
     expect(openMock).toHaveBeenCalledWith(port, 115200, 'MeshCom serial open');
+    expect(port.setSignals).toHaveBeenCalledWith({
+      dataTerminalReady: false,
+      requestToSend: false,
+    });
     expect(conn.getSerialPort?.()).toBe(port);
     await conn.close();
     warn.mockRestore();
+  });
+
+  it('serial open deasserts DTR/RTS and still connects when setSignals rejects', async () => {
+    openMock.mockClear();
+    const setSignals = vi.fn().mockRejectedValue(new Error('signals unsupported'));
+    const port = mockSerialPort({ portId: 'chosen', setSignals });
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: {
+        requestPort: vi.fn().mockResolvedValue(port),
+        getPorts: vi.fn().mockResolvedValue([port]),
+      },
+    });
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    const conn = await createMeshComConnection({
+      transport: 'serial',
+      portSignature: 'chosen',
+    });
+    expect(setSignals).toHaveBeenCalledWith({
+      dataTerminalReady: false,
+      requestToSend: false,
+    });
+    expect(conn.getSerialPort?.()).toBe(port);
+    await conn.close();
+    debug.mockRestore();
   });
 
   it('serial no-match falls back to requestPort', async () => {
