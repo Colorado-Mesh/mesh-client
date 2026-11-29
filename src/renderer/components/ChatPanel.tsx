@@ -22,6 +22,7 @@ import {
   PARENT_HOVER_ATTR,
   Pin,
   PinOff,
+  Radar,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -60,8 +61,10 @@ import {
   truncateForAnnouncement,
 } from '@/renderer/lib/a11yAnnouncer';
 import {
+  getMeshcoreReachCheckServerUrl,
   isMecpComposeEnabled,
   isMeshcoreOpenWireCompatEnabled,
+  setMeshcoreReachCheckServerUrl,
 } from '@/renderer/lib/appSettingsStorage';
 import { isAppWindowInactive } from '@/renderer/lib/appWindowActivity';
 import {
@@ -180,6 +183,7 @@ import { useConversationMutes } from '../hooks/useConversationMutes';
 import { useConversationPins } from '../hooks/useConversationPins';
 import { useNowMs } from '../hooks/useNowMs';
 import { useOutboxRowAwaitingAck } from '../hooks/useOutboxRowAwaitingAck';
+import { useReachCheck } from '../hooks/useReachCheck';
 import { useReticulumDmPathProbe } from '../hooks/useReticulumDmPathProbe';
 import { useStarredMessages } from '../hooks/useStarredMessages';
 import { chatDmPeerMessageCounts } from '../lib/chatDmPeerIndex';
@@ -317,6 +321,8 @@ import { MecpUnreadIcon, useMecpUnreadLabel } from './mecp/MecpUnreadIcon';
 import MeshComGrcChatManager from './MeshComGrcChatManager';
 import MeshcoreChatChannelManager from './MeshcoreChatChannelManager';
 import { MessageStatusBadge } from './MessageStatusBadge';
+import { ReachCheckDialog } from './ReachCheckDialog';
+import { ReachCheckLine } from './ReachCheckLine';
 import { RelayCoverageLine, relayCoverageMessageKey } from './RelayCoverageLine';
 import { ChatDmRncpControl } from './remote/ChatDmRncpControl';
 import { ChatDmRncpOfferBanner } from './remote/ChatDmRncpOfferBanner';
@@ -348,6 +354,7 @@ function chatPanelIsLinux(): boolean {
 
 /** Last-read key for the Starred list. Distinct from `ch:` / `dm:` thread watermarks. */
 const STARRED_READ_KEY_PREFIX = 'star:';
+const EMPTY_MESHCORE_CHANNEL_SOURCES: readonly MeshcoreChatChannelSource[] = [];
 
 /** Toolbar icon button with Electron-friendly HelpTooltip (native `title` does not show). */
 const CHAT_TOOLBAR_BUTTON_BASE =
@@ -912,6 +919,11 @@ export interface ChatPanelProps {
   alwaysShowMessageActions?: boolean;
   /** Meshtastic RF: request Store & Forward chat history from the router. */
   onFetchStoreForwardHistory?: () => Promise<RequestStoreForwardHistoryResult>;
+  /**
+   * MeshCore companion: show the Reach check toolbar button (needs `meshcoreChannelSources` and
+   * `onSetMeshcoreChannel`). MeshCore only: the health-check observers are MeshCore MQTT feeds.
+   */
+  reachCheckAvailable?: boolean;
   /** Reticulum LXMF: DM-only chat (no channel pills). */
   dmOnlyChat?: boolean;
   /** Reticulum LXMF delivery status badge on outbound/inbound messages. */
@@ -1004,6 +1016,7 @@ function ChatPanel({
   compactMode = false,
   alwaysShowMessageActions = false,
   onFetchStoreForwardHistory,
+  reachCheckAvailable = false,
   dmOnlyChat = false,
   showLxmfDeliveryStatus = false,
   showLxmfAttachmentLine = false,
@@ -1821,11 +1834,15 @@ function ChatPanel({
     }
   }, [initialDmTarget, onDmTargetConsumed]);
 
+  /** True while a reach check dialog is open; set by a layout effect below the hook. */
+  const reachCheckDialogOpenRef = useRef(false);
+
   // Launcher (or another panel) asked for a specific channel.
   useEffect(() => {
     if (initialChannelTarget == null) return;
     setViewMode('channels');
-    selectChannel(initialChannelTarget);
+    // An open reach check dialog keeps the focus; the message box behind it must not take it.
+    selectChannel(initialChannelTarget, { focusComposer: !reachCheckDialogOpenRef.current });
     onChannelTargetConsumed?.();
   }, [initialChannelTarget, onChannelTargetConsumed, selectChannel]);
 
@@ -2352,9 +2369,17 @@ function ChatPanel({
         : viewKey;
 
   const outboxSendFn = useCallback(
-    async (text: string, ch: number, dest?: number, replyRef?: number | string) => {
+    async (
+      text: string,
+      ch: number,
+      dest?: number,
+      replyRef?: number | string,
+      stillWanted?: () => Promise<boolean>,
+    ) => {
       let result: string | undefined;
       const send = async () => {
+        // Asked after any flood-scope wait: the caller may no longer want this send.
+        if (stillWanted && !(await stillWanted())) return;
         result = await onSend(text, ch, dest, replyRef);
       };
       if (applyMeshcoreFloodScopeHashtag) {
@@ -2390,6 +2415,44 @@ function ChatPanel({
 
   const outboxSendAvailable =
     isConnected && !(isMqttOnly && !protocolMqttProvidesChatSend(protocol));
+
+  const reachCheckChannelIndexes = useMemo(() => channels.map((c) => c.index), [channels]);
+  const reachCheck = useReachCheck({
+    identityId: identityId ?? null,
+    // App disables the composer while this panel is hidden or its protocol is switching; the
+    // reach check sends like a typed message, so it obeys the same guard.
+    active: !composerDisabled,
+    channels: meshcoreChannelSources ?? EMPTY_MESHCORE_CHANNEL_SOURCES,
+    channelIndexes: reachCheckChannelIndexes,
+    setChannel: (index, name, secret) =>
+      onSetMeshcoreChannel
+        ? onSetMeshcoreChannel(index, name, secret)
+        : Promise.reject(new Error('Channel management unavailable')),
+    selectChannel: (index) => {
+      setViewMode('channels');
+      // An old search or sender filter would hide the code's row and its results line; selecting
+      // the channel that is already open does not reset them.
+      setShowSearch(false);
+      setSearchQuery('');
+      setFilterSender(null);
+      selectChannel(index, { focusComposer: false });
+    },
+    sendOnChannel: (text, index, stillWanted) =>
+      outboxSendFn(text, index, undefined, undefined, stillWanted),
+    api: window.electronAPI.reachCheck,
+    getServerOrigin: getMeshcoreReachCheckServerUrl,
+    saveServerOrigin: setMeshcoreReachCheckServerUrl,
+  });
+  // Layout effects run before the passive channel-target effect above reads this.
+  useLayoutEffect(() => {
+    reachCheckDialogOpenRef.current = reachCheck.dialog != null;
+  }, [reachCheck.dialog]);
+  const showReachCheckButton =
+    reachCheckAvailable &&
+    meshcoreChannelSources != null &&
+    onSetMeshcoreChannel != null &&
+    !meshcoreChannelManagementDisabled &&
+    outboxSendAvailable;
   // Hop pill tooltip: capture lookup and name resolution run on hover/focus only.
   const describeMessageRoute = useCallback(
     (message: ChatMessage) => {
@@ -4029,6 +4092,21 @@ function ChatPanel({
                 </ChatToolbarTooltipButton>
               )}
 
+            {showReachCheckButton ? (
+              <ChatToolbarTooltipButton
+                tooltip={t('reachCheck.toolbarHint')}
+                aria-label={t('reachCheck.toolbarButton')}
+                // aria-disabled, not disabled: the button keeps focus while a check runs, so
+                // closing a step returns keyboard focus here. A click while busy is ignored.
+                aria-disabled={reachCheck.busy || undefined}
+                aria-busy={reachCheck.busy || undefined}
+                onClick={reachCheck.run}
+                className={`${chatToolbarButtonClass()} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
+              >
+                <Radar aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+              </ChatToolbarTooltipButton>
+            ) : null}
+
             <ChatToolbarTooltipButton
               tooltip={t('chatPanel.exportChat')}
               aria-label={t('chatPanel.exportChat')}
@@ -4333,6 +4411,13 @@ function ChatPanel({
           onCancel={() => {
             if (!clearingChannel) setChannelToClear(null);
           }}
+        />
+      ) : null}
+      {reachCheck.dialog ? (
+        <ReachCheckDialog
+          key={reachCheck.dialog.kind}
+          state={reachCheck.dialog}
+          onAnswer={reachCheck.answer}
         />
       ) : null}
 
@@ -5416,6 +5501,12 @@ function ChatPanel({
                                 />
                               </div>
                             )}
+                            <ReachCheckLine
+                              messageId={relayCoverageMessageKey(msg)}
+                              isOwn={isOwn}
+                              identityId={identityId}
+                              failed={msg.status === 'failed'}
+                            />
                           </div>
 
                           {/* Inline reaction trigger — visible on hover/focus-within, or always when alwaysShowMessageActions is set */}
