@@ -84,6 +84,9 @@ describe('useMeshcoreRuntime auto-reconnect (regression)', () => {
     const body = extractUseCallbackBody(RUNTIME_SOURCE, 'connectAutomatic');
     expect(body).not.toBe('');
     expect(body).not.toContain('meshcoreConnectionParamsRef.current = null');
+    expect(body).toContain('isProtocolRfAutoConnectCancelled');
+    expect(body).toContain('serial retry skipped — superseded or cancelled');
+    expect(body).toContain('bindSerialClaimAttemptEpoch');
   });
 
   it('prepareRfConnect preserves reconnect state when requested', () => {

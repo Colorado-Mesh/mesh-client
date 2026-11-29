@@ -142,6 +142,50 @@ describe('refreshMeshcomDeviceSettings', () => {
     warn.mockRestore();
   });
 
+  it('logs a redacted sample when --info lines do not parse', async () => {
+    const handle = makeSerialHandle();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const boot = `${'rst:0x1 '.repeat(40)}tail`;
+
+    const pending = refreshMeshcomDeviceSettings(handle, 'meshcom:test');
+    await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_POST_OPEN_SETTLE_MS);
+    deviceLogHandler?.({
+      source: 'meshcom-console',
+      message: 'rst:0x10 (POWERON_RESET),boot:0x13',
+    });
+    deviceLogHandler?.({
+      source: 'meshcom-console',
+      message: '--passwd super-secret',
+    });
+    deviceLogHandler?.({
+      source: 'meshcom-console',
+      message: '--setpwd hunter2\nnext',
+    });
+    deviceLogHandler?.({
+      source: 'meshcom-console',
+      message: boot,
+    });
+    await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_INFO_COLLECT_MS);
+    await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_INFO_COLLECT_MS);
+    await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_WX_COLLECT_MS);
+    await pending;
+
+    const warnings = warn.mock.calls.map((call) => String(call[0]));
+    const first = warnings.find((line) => line.includes('mcL1520'));
+    const second = warnings.find((line) => line.includes('mcL1521'));
+    expect(first).toContain('POWERON_RESET');
+    expect(first).toContain('--passwd [redacted]');
+    expect(first).toContain('--setpwd [redacted]');
+    expect(first).toContain('\\n');
+    expect(first).not.toContain('super-secret');
+    expect(first).not.toContain('hunter2');
+    expect(first).not.toContain('tail');
+    expect(second).toBe(
+      'mcL1521 [refreshMeshcomDeviceSettings] serial --info still empty after retry (lines=0)',
+    );
+    warn.mockRestore();
+  });
+
   it('skips post-open settle for netconsole', async () => {
     const handle = {
       ...makeSerialHandle(),

@@ -4658,8 +4658,9 @@ export default function ConnectionPanel({
           const detailIdentity = savedName ? endpointLabel : (bleIdentity?.display ?? null);
           const actionName = savedDeviceActionName(primary, detailIdentity);
           const canReconnectBle = entry.type !== 'ble' || resolveSavedBleConnectId(entry) != null;
-          const isActiveEndpoint =
-            isConnected && isActiveSavedConnection(entry, liveSessionEndpoint, protocol);
+          const savedRowShowsConnected =
+            (state.status === 'connected' || state.status === 'configured') &&
+            isActiveSavedConnection(entry, liveSessionEndpoint, protocol);
           return (
             <li
               key={entry.id}
@@ -4679,7 +4680,7 @@ export default function ConnectionPanel({
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                {isActiveEndpoint ? (
+                {savedRowShowsConnected ? (
                   <span
                     className="text-muted text-label px-2 font-medium"
                     aria-label={t('connectionPanel.savedDevicesConnectedAria', {

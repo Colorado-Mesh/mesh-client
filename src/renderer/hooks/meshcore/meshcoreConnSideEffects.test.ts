@@ -542,7 +542,7 @@ describe('attachMeshcoreConnSideEffects', () => {
     expect(updater(7)).toBe(7);
   });
 
-  it('does not flush buffered waiting messages after detach invalidates the drain', async () => {
+  it('persists buffered waiting messages under the bound identity after detach', async () => {
     vi.useFakeTimers();
     const h = makeHarness();
     h.ctx.meshcoreIdentityIdRef.current = 'meshcore:alice';
@@ -573,6 +573,9 @@ describe('attachMeshcoreConnSideEffects', () => {
     await drainPromise;
 
     expect(h.ctx.addMessagesBatch).not.toHaveBeenCalled();
+    const stored = Object.values(useMessageStore.getState().messages['meshcore:alice'] ?? {});
+    expect(stored.some((m) => m.payload.includes('buffered'))).toBe(true);
+    expect(useMessageStore.getState().messages['meshcore:bob']).toBeUndefined();
   });
 
   it('skips silent bulk after consecutive timeouts and drains incrementally', async () => {

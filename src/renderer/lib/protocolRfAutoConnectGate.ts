@@ -78,8 +78,15 @@ export function isProtocolSerialRfAutoConnectInFlight(protocol: MeshProtocol): b
  * Cancel gate + tear down mid-flight RF so status cannot remain `connecting` after
  * auto-connect timeout or a cross-protocol USB claim. Best-effort: missing session is a no-op.
  */
-export async function abortProtocolRfAutoConnectSession(protocol: MeshProtocol): Promise<void> {
-  cancelProtocolRfAutoConnect(protocol);
+export async function abortProtocolRfAutoConnectSession(
+  protocol: MeshProtocol,
+  opts?: { cancelGate?: boolean },
+): Promise<void> {
+  // A hung serial open must be torn down without flipping the gate: that flag
+  // makes the 30s handler and the serial→BLE path treat the attempt as cancelled.
+  if (opts?.cancelGate !== false) {
+    cancelProtocolRfAutoConnect(protocol);
+  }
   try {
     if (protocol === 'meshtastic') {
       const session = tryGetMeshtasticSession();

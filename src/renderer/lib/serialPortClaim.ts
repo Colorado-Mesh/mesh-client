@@ -7,6 +7,7 @@ import {
   isProtocolSerialRfAutoConnectInFlight,
 } from './protocolRfAutoConnectGate';
 import { getRegisteredSerialDisconnectTargets } from './serialDisconnectRouter';
+import { closeSerialPortIfOpen } from './serialPortRecovery';
 import {
   getPortSignature,
   loadLastSerialPortSignature,
@@ -69,6 +70,48 @@ export function getSerialClaimInFlight(): MeshProtocol | null {
 }
 
 /**
+ * Port opened under the claim, published before the mutex is released and before
+ * the runtime session ref (driverConnectedRef / connRef) is set. Peers must see
+ * this hold or they skip releaseHold and only cancel the auto-connect gate.
+ */
+const serialOpenHolds = new Map<MeshProtocol, SerialPort>();
+
+/** Epoch of the serial auto-connect attempt currently inside open(), if any. */
+const serialClaimAttemptEpoch = new Map<MeshProtocol, number>();
+
+export function publishSerialOpenHold(protocol: MeshProtocol, port: SerialPort): void {
+  serialOpenHolds.set(protocol, port);
+}
+
+export function getSerialOpenHold(protocol: MeshProtocol): SerialPort | null {
+  return serialOpenHolds.get(protocol) ?? null;
+}
+
+/** Close and drop a port published before the runtime session was registered. */
+export async function releasePublishedSerialOpenHold(protocol: MeshProtocol): Promise<void> {
+  const port = serialOpenHolds.get(protocol);
+  if (!port) return;
+  serialOpenHolds.delete(protocol);
+  await closeSerialPortIfOpen(port);
+}
+
+/**
+ * Tie the next `withExclusiveSerialPortClaim` for `protocol` to an auto-connect
+ * attempt epoch. Cancel clears the in-flight flag, so the claim cannot use that
+ * flag to notice a superseded attempt. Manual connects pass `undefined`.
+ */
+export function bindSerialClaimAttemptEpoch(
+  protocol: MeshProtocol,
+  epoch: number | undefined,
+): void {
+  if (epoch === undefined) {
+    serialClaimAttemptEpoch.delete(protocol);
+    return;
+  }
+  serialClaimAttemptEpoch.set(protocol, epoch);
+}
+
+/**
  * Other LoRa protocols that still report a serial hold matching `claimPort`.
  * When `claimPort` is null (attempted device unknown), returns [] so UI keeps the generic
  * external-lock hint instead of blaming an unrelated in-app session.
@@ -100,7 +143,7 @@ export function listAnyInAppSerialHolders(claimingProtocol: MeshProtocol): MeshP
   const holders: MeshProtocol[] = [];
   for (const protocol of LORA_SERIAL_PROTOCOLS) {
     if (protocol === claimingProtocol) continue;
-    if (targets.get(protocol)?.isSerialConnected() === true) {
+    if (targets.get(protocol)?.isSerialConnected() === true || serialOpenHolds.has(protocol)) {
       holders.push(protocol);
       continue;
     }
@@ -154,22 +197,23 @@ async function runExclusiveSerialClaim<T>(
   }
 }
 
-/** Cancel peer auto-connect only when it conflicts with this USB serial claim. */
+/** Cancel peer auto-connect only when this claim will tear down that peer's session. */
 function cancelConflictingPeerSerialAutoConnect(
   claimingProtocol: MeshProtocol,
   port: SerialPort,
 ): void {
   for (const protocol of LORA_SERIAL_PROTOCOLS) {
     if (protocol === claimingProtocol) continue;
-    // Mid-open claim or in-flight serial RF auto-connect — same-device race.
-    if (serialClaimInFlight === protocol || isProtocolSerialRfAutoConnectInFlight(protocol)) {
-      cancelProtocolRfAutoConnect(protocol);
-      continue;
-    }
     const target = getRegisteredSerialDisconnectTargets().get(protocol);
-    if (!target?.isSerialConnected()) continue;
-    const held = target.getOpenSerialPort?.() ?? null;
+    const published = serialOpenHolds.get(protocol) ?? null;
+    const sessionUp = target?.isSerialConnected() === true;
+    // In-flight with no open port and no session: leave the gate armed so the
+    // 30s abort can still tear the attempt down. Cancelling here suppresses it.
+    if (!sessionUp && !published) continue;
+    const held = target?.getOpenSerialPort?.() ?? published;
     if (!portConflictsWithClaim(held, port)) continue;
+    if (!sessionUp) continue;
+    if (!target.releaseHold) continue;
     cancelProtocolRfAutoConnect(protocol);
   }
 }
@@ -188,33 +232,42 @@ export async function releaseConflictingSerialSessionsUnlocked(
   for (const protocol of LORA_SERIAL_PROTOCOLS) {
     if (protocol === claimingProtocol) continue;
     const target = targets.get(protocol);
-    if (!target?.isSerialConnected()) continue;
-    const held = target.getOpenSerialPort?.() ?? null;
+    const published = serialOpenHolds.get(protocol) ?? null;
+    const sessionUp = target?.isSerialConnected() === true;
+    if (!sessionUp && !published) continue;
+    const held = target?.getOpenSerialPort?.() ?? published;
+    const releaseHold = target?.releaseHold;
     // MeshCom must not yield another protocol on shared USB-signature alone (no live
     // hold handle) — that can disconnect Meshtastic/MeshCore on a different device.
     if (claimingProtocol === 'meshcom' && !held) continue;
     if (!portConflictsWithClaim(held, port)) continue;
-    if (!target.releaseHold) {
+    if (sessionUp && releaseHold) {
+      console.debug(
+        `[serialPortClaim] ${protocol} yielding serial hold to ${claimingProtocol}` +
+          (held ? ' (matched open port)' : ' (matched USB signature)'),
+      );
+      cancelProtocolRfAutoConnect(protocol);
+      try {
+        await releaseHold();
+      } catch (e) {
+        console.warn(
+          `mcL1139 [serialPortClaim] ${protocol} releaseHold failed for ${claimingProtocol}: ${errLikeToLogString(e)}`,
+        );
+      }
+    } else if (sessionUp && !releaseHold) {
       console.warn(
         `mcL1138 [serialPortClaim] ${protocol} holds serial but has no releaseHold — cannot yield for ${claimingProtocol}`,
       );
-      // Still abort peer auto-connect / mid-flight so they cannot re-grab after we open.
+      // Registered session with no releaseHold: abort so it cannot re-grab after we open.
       await abortProtocolRfAutoConnectSession(protocol).catch((e: unknown) => {
         console.debug(`[serialPortClaim] abort peer ${protocol} ` + errLikeToLogString(e));
       });
-      continue;
     }
-    console.debug(
-      `[serialPortClaim] ${protocol} yielding serial hold to ${claimingProtocol}` +
-        (held ? ' (matched open port)' : ' (matched USB signature)'),
-    );
-    cancelProtocolRfAutoConnect(protocol);
-    try {
-      await target.releaseHold();
-    } catch (e) {
-      console.warn(
-        `mcL1139 [serialPortClaim] ${protocol} releaseHold failed for ${claimingProtocol}: ${errLikeToLogString(e)}`,
-      );
+    if (published) {
+      serialOpenHolds.delete(protocol);
+      if (held === published || !sessionUp) {
+        await closeSerialPortIfOpen(published);
+      }
     }
   }
 }
@@ -246,9 +299,12 @@ export async function withExclusiveSerialPortClaim<T>(
   port: SerialPort,
   open: () => Promise<T>,
 ): Promise<T> {
-  // Snapshot before awaiting the claim queue.
-  const epochAtEnqueue = getProtocolSerialRfAutoConnectEpoch(claimingProtocol);
-  const autoConnectClaim = isProtocolSerialRfAutoConnectInFlight(claimingProtocol);
+  // Snapshot before awaiting the claim queue. A bound attempt epoch survives
+  // cancel clearing the in-flight flag (the 2s serial retry re-enters after that).
+  const boundEpoch = serialClaimAttemptEpoch.get(claimingProtocol);
+  const epochAtEnqueue = boundEpoch ?? getProtocolSerialRfAutoConnectEpoch(claimingProtocol);
+  const autoConnectClaim =
+    boundEpoch !== undefined || isProtocolSerialRfAutoConnectInFlight(claimingProtocol);
   return runExclusiveSerialClaim(claimingProtocol, async () => {
     if (
       autoConnectClaim &&
@@ -258,7 +314,9 @@ export async function withExclusiveSerialPortClaim<T>(
       throw new DOMException('Serial auto-connect claim aborted', 'AbortError');
     }
     await releaseConflictingSerialSessionsUnlocked(claimingProtocol, port);
-    return open();
+    const opened = await open();
+    publishSerialOpenHold(claimingProtocol, port);
+    return opened;
   });
 }
 
@@ -274,4 +332,6 @@ export function resetSerialClaimStateForTests(): void {
   lastSerialClaimAttempt = null;
   serialClaimInFlight = null;
   serialClaimChain = Promise.resolve();
+  serialOpenHolds.clear();
+  serialClaimAttemptEpoch.clear();
 }

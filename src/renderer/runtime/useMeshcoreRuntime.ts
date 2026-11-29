@@ -597,6 +597,11 @@ import { getOfflineIdentityIdForProtocol } from '../lib/offlineProtocolIdentitie
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import {
+  getProtocolSerialRfAutoConnectEpoch,
+  isProtocolRfAutoConnectCancelled,
+  isProtocolSerialRfAutoConnectInFlight,
+} from '../lib/protocolRfAutoConnectGate';
+import {
   clearRadioSelfPosition,
   readRadioSelfPosition,
   recordRadioSelfPosition,
@@ -625,6 +630,11 @@ import {
   captureSerialIdentityForRediscovery,
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
+import {
+  bindSerialClaimAttemptEpoch,
+  getSerialOpenHold,
+  releasePublishedSerialOpenHold,
+} from '../lib/serialPortClaim';
 import {
   escalateSerialReconnectExhaustion,
   forgetGrantedSerialPortBestEffort,
@@ -5399,6 +5409,10 @@ export function useMeshcoreRuntime() {
       if (type === 'serial') {
         await prepareRfConnect('serial');
         const autoConnectSetupGen = meshcoreSetupGenerationRef.current;
+        const serialAttemptEpoch = isProtocolSerialRfAutoConnectInFlight('meshcore')
+          ? getProtocolSerialRfAutoConnectEpoch('meshcore')
+          : undefined;
+        bindSerialClaimAttemptEpoch('meshcore', serialAttemptEpoch);
         let opened: Awaited<ReturnType<typeof openMeshCoreTransport>> | undefined;
         const attachSerialSession = async () => {
           opened = await openMeshCoreTransport('serial', {
@@ -5443,6 +5457,17 @@ export function useMeshcoreRuntime() {
             await new Promise<void>((resolve) => {
               setTimeout(resolve, RF_SERIAL_OPEN_RETRY_DELAY_MS);
             });
+            if (
+              meshcoreSetupGenerationRef.current !== autoConnectSetupGen ||
+              isProtocolRfAutoConnectCancelled('meshcore') ||
+              (serialAttemptEpoch !== undefined &&
+                getProtocolSerialRfAutoConnectEpoch('meshcore') !== serialAttemptEpoch)
+            ) {
+              console.debug(
+                '[useMeshcoreRuntime] connectAutomatic serial retry skipped — superseded or cancelled',
+              );
+              throw firstErr;
+            }
             opened = undefined;
             await attachSerialSession();
           }
@@ -5467,6 +5492,8 @@ export function useMeshcoreRuntime() {
           }
           await handleRfConnectFailure('serial', opened?.driverIdentityId);
           throw err;
+        } finally {
+          bindSerialClaimAttemptEpoch('meshcore', undefined);
         }
       } else if (type === 'http') {
         const addr = httpAddress?.trim() ? httpAddress : resolveLastHttpAddress('meshcore');
@@ -11310,17 +11337,21 @@ export function useMeshcoreRuntime() {
   const releaseSerialHoldRef = useRef<() => Promise<void>>(async () => {});
   releaseSerialHoldRef.current = async () => {
     latchExplicitDisconnect();
+    await releasePublishedSerialOpenHold('meshcore');
     await finalizeDriverDisconnect({ disconnectDriver: true });
   };
 
   useEffect(() => {
     registerMeshcoreSerialDisconnectTarget({
       isSerialConnected: () =>
-        meshcoreConnectionParamsRef.current?.rfType === 'serial' && connRef.current != null,
+        getSerialOpenHold('meshcore') != null ||
+        (meshcoreConnectionParamsRef.current?.rfType === 'serial' && connRef.current != null),
       getOpenSerialPort: () => {
         const fromParams = meshcoreConnectionParamsRef.current?.serialPort ?? null;
         if (fromParams) return fromParams;
-        return getSerialPortFromMeshcoreConnection(connRef.current);
+        return (
+          getSerialPortFromMeshcoreConnection(connRef.current) ?? getSerialOpenHold('meshcore')
+        );
       },
       onDisconnected: () => handleMeshcoreConnectionLostRef.current(),
       releaseHold: () => releaseSerialHoldRef.current(),

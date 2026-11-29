@@ -273,6 +273,7 @@ import {
   captureSerialIdentityForRediscovery,
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
+import { getSerialOpenHold, releasePublishedSerialOpenHold } from '../lib/serialPortClaim';
 import {
   escalateSerialReconnectExhaustion,
   forgetGrantedSerialPortBestEffort,
@@ -5253,19 +5254,22 @@ export function useMeshtasticRuntime() {
     serialRediscoveryStopRef.current?.();
     serialRediscoveryStopRef.current = null;
     latchExplicitDisconnect();
+    await releasePublishedSerialOpenHold('meshtastic');
     await finalizeDriverDisconnect({ disconnectDriver: true });
   };
 
   useEffect(() => {
     registerMeshtasticSerialDisconnectTarget({
       isSerialConnected: () =>
-        connectionParamsRef.current?.type === 'serial' &&
-        (deviceRef.current != null || meshtasticDriverConnectedRef.current),
+        getSerialOpenHold('meshtastic') != null ||
+        (connectionParamsRef.current?.type === 'serial' &&
+          (deviceRef.current != null || meshtasticDriverConnectedRef.current)),
       getOpenSerialPort: () => {
         const fromParams = connectionParamsRef.current?.serialPort ?? null;
         if (fromParams) return fromParams;
         const device = deviceRef.current;
-        return device ? getSerialPortFromMeshTransport(device.transport) : null;
+        const fromDevice = device ? getSerialPortFromMeshTransport(device.transport) : null;
+        return fromDevice ?? getSerialOpenHold('meshtastic');
       },
       onDisconnected: () => handleConnectionLostRef.current(),
       releaseHold: () => releaseSerialHoldRef.current(),

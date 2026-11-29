@@ -57,6 +57,7 @@ import {
   serialDeadThresholdMs,
 } from '../lib/serialDeliveryProbe';
 import { registerMeshcomSerialDisconnectTarget } from '../lib/serialDisconnectRouter';
+import { getSerialOpenHold, releasePublishedSerialOpenHold } from '../lib/serialPortClaim';
 import { SERIAL_STALE_THRESHOLD_MS, SERIAL_WATCHDOG_INTERVAL_MS } from '../lib/serialPortRecovery';
 import { MAX_TELEMETRY_POINTS } from '../lib/sessionMemoryCaps';
 import {
@@ -780,6 +781,16 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             portSignature: lastSerialPortId,
             allowPortPicker: false,
           });
+          // 30s abort latches explicit disconnect while open() is still in flight.
+          // Attaching that late port keeps the CDC claimed.
+          if (explicitDisconnectRef.current) {
+            await connectionDriver.disconnect(opened.driverIdentityId).catch((e: unknown) => {
+              console.debug(
+                '[useMeshcomRuntime] serial auto-connect aborted ' + errLikeToLogString(e),
+              );
+            });
+            return;
+          }
           connectionParamsRef.current = {
             rfType: 'serial',
             serialPortId: persistOpenedMeshcomSerialPort(opened.handle, lastSerialPortId),
@@ -930,18 +941,20 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     if (!explicitDisconnectRef.current) {
       explicitDisconnectRef.current = true;
     }
+    await releasePublishedSerialOpenHold('meshcom');
     await finalizeDriverDisconnect({ disconnectDriver: true });
   };
 
   useEffect(() => {
     registerMeshcomSerialDisconnectTarget({
       isSerialConnected: () =>
-        connectionParamsRef.current?.rfType === 'serial' && driverIdentityIdRef.current != null,
+        getSerialOpenHold('meshcom') != null ||
+        (connectionParamsRef.current?.rfType === 'serial' && driverIdentityIdRef.current != null),
       getOpenSerialPort: () => {
         const identityId = driverIdentityIdRef.current ?? identityIdRef.current;
-        if (!identityId) return null;
+        if (!identityId) return getSerialOpenHold('meshcom');
         const handle = connectionDriver.getHandle(identityId) as MeshComDeviceHandle | null;
-        return handle?.connection.getSerialPort?.() ?? null;
+        return handle?.connection.getSerialPort?.() ?? getSerialOpenHold('meshcom');
       },
       onDisconnected: () => {
         noteSerialDeliveryFailure({

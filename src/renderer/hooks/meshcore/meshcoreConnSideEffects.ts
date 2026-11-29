@@ -24,7 +24,10 @@ import { createMeshcoreMqttPacketLogBucket } from '../../lib/meshcore/meshcoreMq
 import { handleMeshcoreRfRx, type MeshcoreRfRxDeps } from '../../lib/meshcore/meshcoreRfRxRuntime';
 import { processMeshcoreWaitingMessageItem } from '../../lib/meshcoreProcessWaitingMessageItem';
 import { resetMeshcoreRepeaterRpcInFlightOnDisconnect } from '../../lib/meshcoreRepeaterRpcInFlight';
-import { meshcoreSortedStorePrior } from '../../lib/meshcoreStoreDedup';
+import {
+  meshcoreSortedStorePrior,
+  upsertMeshcoreMessageWithDedup,
+} from '../../lib/meshcoreStoreDedup';
 import { resetMeshcoreTracePathMultiplexOnDisconnect } from '../../lib/meshcoreTracePathMultiplex';
 import { meshcoreIsPlaceholderNodeLongName } from '../../lib/meshcoreUtils';
 import {
@@ -68,7 +71,12 @@ import type {
   ProcessWaitingMessagesOptions,
   ProcessWaitingMessagesResult,
 } from './meshcoreConnSideEffectsCtx';
-import { MAX_DEVICE_LOGS, meshcoreDmAckKeyU32 } from './meshcoreHookPreamble';
+import {
+  isMeshcoreRoomChatMessage,
+  MAX_DEVICE_LOGS,
+  meshcoreDmAckKeyU32,
+  messageToDbRow,
+} from './meshcoreHookPreamble';
 import {
   getMeshcoreProcessWaitingMessagesInFlight,
   requestMeshcoreWaitingMessagesFollowUp,
@@ -205,24 +213,61 @@ function flushMeshcoreWaitingBatch(opts: FlushMeshcoreWaitingBatchOptions): void
   opts.dirtyNodeIds.clear();
 }
 
+/** Persist under the drain's identity. addMessagesBatch follows the live ref, which teardown nulls. */
+function persistMeshcoreWaitingMessages(identityId: string, batch: ChatMessage[]): void {
+  for (const msg of batch) {
+    const result = upsertMeshcoreMessageWithDedup(identityId, msg);
+    if (!(result.inserted || result.storeUpdated)) continue;
+    const skipSendingRoomPersist =
+      result.message.status === 'sending' && isMeshcoreRoomChatMessage(result.message);
+    if (skipSendingRoomPersist) continue;
+    void window.electronAPI.db
+      .saveMeshcoreMessage(messageToDbRow(result.message))
+      .catch((e: unknown) => {
+        console.warn(
+          'mcL1522 [meshcoreConnSideEffects] saveMeshcoreMessage (waiting batch) error ' +
+            errLikeToLogString(e),
+        );
+      });
+  }
+}
+
 function flushMeshcoreWaitingState(
   state: MeshcoreWaitingMessagesDrainState,
   deps: Pick<
     MeshcoreWaitingMessagesDrainDeps,
-    'isDrainCurrent' | 'boundIdentityId' | 'addMessagesBatch'
+    'isDrainCurrent' | 'boundIdentityId' | 'addMessagesBatch' | 'meshcoreIdentityIdRef'
   >,
 ): void {
-  if (!deps.isDrainCurrent()) {
-    state.pendingMessages.length = 0;
-    state.dirtyNodeIds.clear();
+  // No identity to attach the cursor to — the batch cannot be stored.
+  if (!deps.boundIdentityId) {
+    if (!deps.isDrainCurrent()) {
+      state.pendingMessages.length = 0;
+      state.dirtyNodeIds.clear();
+    } else {
+      flushMeshcoreWaitingBatch({
+        pendingMessages: state.pendingMessages,
+        dirtyNodeIds: state.dirtyNodeIds,
+        workingNodes: state.workingNodes,
+        identityId: null,
+        addMessagesBatch: deps.addMessagesBatch,
+      });
+    }
     return;
   }
+  const liveMatches =
+    deps.isDrainCurrent() && deps.meshcoreIdentityIdRef.current === deps.boundIdentityId;
   flushMeshcoreWaitingBatch({
     pendingMessages: state.pendingMessages,
     dirtyNodeIds: state.dirtyNodeIds,
     workingNodes: state.workingNodes,
     identityId: deps.boundIdentityId,
-    addMessagesBatch: deps.addMessagesBatch,
+    // Identity switch or detach: do not write through the live ref.
+    addMessagesBatch: liveMatches
+      ? deps.addMessagesBatch
+      : (msgs) => {
+          persistMeshcoreWaitingMessages(deps.boundIdentityId!, msgs);
+        },
   });
 }
 
