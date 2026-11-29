@@ -25,6 +25,10 @@ import {
   createMeshcoreRepeaterCliQueue,
   redactMeshcoreCliSecrets,
 } from '@/renderer/lib/meshcoreRepeaterCliQueue';
+import {
+  MESH_PROFILE_HISTORY_IDENTITY_EVENT,
+  type MeshProfileHistoryIdentityDetail,
+} from '@/renderer/lib/meshProfiles/meshProfileSwitchTeardown';
 import { BLE_ADAPTER_LEASE_RELEASED_EVENT } from '@/renderer/lib/reticulum/reticulumBleAdapterLease';
 import { getReticulumBleBondDesyncActive } from '@/renderer/lib/reticulum/reticulumBleBondDesync';
 import { MESHCORE_MQTT_CHAT_CONNECTION_ID } from '@/shared/meshcoreMqttConnections';
@@ -2511,6 +2515,21 @@ export function useMeshcoreRuntime() {
     });
   }, []);
 
+  // Mesh profile switch: after RF teardown, bind MQTT ingest to the target profile history id.
+  useEffect(() => {
+    const onHistoryIdentity = (ev: Event) => {
+      const detail = (ev as CustomEvent<MeshProfileHistoryIdentityDetail>).detail;
+      if (!detail?.meshcore) return;
+      if (connRef.current || meshcoreDriverConnectedRef.current) return;
+      meshcoreIdentityIdRef.current = detail.meshcore;
+      setMeshcoreIdentityId(detail.meshcore);
+    };
+    window.addEventListener(MESH_PROFILE_HISTORY_IDENTITY_EVENT, onHistoryIdentity);
+    return () => {
+      window.removeEventListener(MESH_PROFILE_HISTORY_IDENTITY_EVENT, onHistoryIdentity);
+    };
+  }, []);
+
   useEffect(() => {
     return window.electronAPI.mqtt.onMeshcoreChat((raw: unknown) => {
       const m = raw as {
@@ -2579,6 +2598,7 @@ export function useMeshcoreRuntime() {
           !meshcoreIsPlaceholderNodeLongName(existingLongName, resolvedId);
         void window.electronAPI.db
           .saveMeshcoreContact({
+            identity_id: storeId ?? OFFLINE_MESHCORE_IDENTITY_ID,
             node_id: resolvedId,
             public_key: meshcoreSyntheticPlaceholderPubKeyHex(resolvedId),
             adv_name: shouldProtectExistingName ? null : (m.senderName ?? displayName),
@@ -10564,13 +10584,14 @@ export function useMeshcoreRuntime() {
             rowPrior != null && rowPrior > 0 ? rowPrior : uiPriorSec > 0 ? uiPriorSec : importSec;
           lastAdvertForDbByNodeId.set(nodeId, lastAdvertForDb);
         }
-        const storeId = meshcoreIdentityIdRef.current;
-        if (storeId) {
-          syncNodesMapToIdentityStore(storeId, next);
+        const syncId = meshcoreIdentityIdRef.current;
+        if (syncId) {
+          syncNodesMapToIdentityStore(syncId, next);
         }
         return next;
       });
 
+      const storeId = meshcoreIdentityIdRef.current ?? OFFLINE_MESHCORE_IDENTITY_ID;
       for (const { nodeId, name, pubKey, latitude, longitude } of validEntries) {
         const publicKeyHex = Array.from(pubKey)
           .map((b) => b.toString(16).padStart(2, '0'))
@@ -10579,6 +10600,7 @@ export function useMeshcoreRuntime() {
         const lastAdvertForDb = lastAdvertForDbByNodeId.get(nodeId) ?? importSec;
         void window.electronAPI.db
           .saveMeshcoreContact({
+            identity_id: storeId,
             node_id: nodeId,
             public_key: publicKeyHex,
             adv_name: null,

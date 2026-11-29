@@ -14,12 +14,25 @@ vi.mock('./ensureMeshProfileIdentities', () => ({
 }));
 
 vi.mock('./meshProfileMqtt', () => ({
-  rebindMqttForMeshProfileSwitch: vi.fn().mockResolvedValue(undefined),
+  prepareMqttForMeshProfileSwitch: vi.fn().mockResolvedValue(undefined),
+  launchMqttAfterMeshProfileSwitch: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('./meshProfileSwitchTeardown', () => ({
+  disconnectRfAndClearChannelsForMeshProfileSwitch: vi.fn().mockResolvedValue(undefined),
+  notifyMeshProfileHistoryIdentity: vi.fn(),
 }));
 
 import { hydrateIdentityStoresFromDb } from '../hydrateIdentityStoresFromDb';
-import { rebindMqttForMeshProfileSwitch } from './meshProfileMqtt';
+import {
+  launchMqttAfterMeshProfileSwitch,
+  prepareMqttForMeshProfileSwitch,
+} from './meshProfileMqtt';
 import { setMeshProfileState } from './meshProfileStore';
+import {
+  disconnectRfAndClearChannelsForMeshProfileSwitch,
+  notifyMeshProfileHistoryIdentity,
+} from './meshProfileSwitchTeardown';
 import { switchMeshProfile } from './switchMeshProfile';
 
 describe('switchMeshProfile', () => {
@@ -39,7 +52,7 @@ describe('switchMeshProfile', () => {
 
   it('no-ops when the store already has nextId active', async () => {
     await switchMeshProfile('home');
-    expect(rebindMqttForMeshProfileSwitch).not.toHaveBeenCalled();
+    expect(prepareMqttForMeshProfileSwitch).not.toHaveBeenCalled();
     expect(window.electronAPI.meshProfiles.setActive).not.toHaveBeenCalled();
   });
 
@@ -47,8 +60,18 @@ describe('switchMeshProfile', () => {
     // Main archive wrote travel as active; reload mirrored that into the store.
     setMeshProfileState({ activeProfileId: 'travel' });
     await switchMeshProfile('travel', { fromProfileId: 'home' });
-    expect(rebindMqttForMeshProfileSwitch).toHaveBeenCalledWith('home', 'travel');
+    expect(prepareMqttForMeshProfileSwitch).toHaveBeenCalledWith('home', 'travel');
+    expect(disconnectRfAndClearChannelsForMeshProfileSwitch).toHaveBeenCalled();
     expect(window.electronAPI.meshProfiles.setActive).toHaveBeenCalledWith('travel');
     expect(hydrateIdentityStoresFromDb).toHaveBeenCalled();
+    expect(notifyMeshProfileHistoryIdentity).toHaveBeenCalledWith({
+      meshtastic: expect.any(String),
+      meshcore: expect.any(String),
+    });
+    expect(launchMqttAfterMeshProfileSwitch).toHaveBeenCalled();
+    // Identity notify must happen before MQTT reconnect.
+    const notifyOrder = vi.mocked(notifyMeshProfileHistoryIdentity).mock.invocationCallOrder[0];
+    const launchOrder = vi.mocked(launchMqttAfterMeshProfileSwitch).mock.invocationCallOrder[0];
+    expect(notifyOrder).toBeLessThan(launchOrder);
   });
 });

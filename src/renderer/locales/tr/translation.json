@@ -9466,7 +9466,11 @@
     "errorChannelTimeout": "Kanal eklendi ancak Sohbet'te görünmedi. Tekrar deneyin.",
     "errorAddFailed": "{{name}} radyoya eklenemedi.",
     "errorChanged": "Kontrol sırasında radyo veya kanalları değişti, bu nedenle hiçbir şey gönderilmedi. Tekrar deneyin.",
-    "serverSaveFailed": "Adres kaydedilemedi. Tekrar deneyin."
+    "serverSaveFailed": "Adres kaydedilemedi. Tekrar deneyin.",
+    "preferredChannelLabel": "Düğmeyi yalnızca bu kanalda göster",
+    "preferredChannelAny": "Herhangi bir kanal (varsayılan)",
+    "preferredChannelHelp": "İsteğe bağlı. Ayarlandığında Sohbet’teki erişim denetimi düğmesi yalnızca bu MeshCore kanalında görünür.",
+    "preferredChannelAria": "Tercih edilen erişim denetimi kanalı"
   },
   "sitePlanner": {
     "button": "Site plan",

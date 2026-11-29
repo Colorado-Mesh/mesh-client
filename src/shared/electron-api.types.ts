@@ -946,6 +946,7 @@ export interface ElectronAPI {
       received_at?: number | null;
     }) => Promise<void>;
     saveMeshcoreContact: (contact: {
+      identity_id?: string;
       node_id: number;
       public_key: string;
       adv_name?: string | null;
@@ -963,6 +964,7 @@ export interface ElectronAPI {
     }) => Promise<void>;
     saveMeshcoreContactsBatch: (
       contacts: {
+        identity_id?: string;
         node_id: number;
         public_key: string;
         adv_name?: string | null;

@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMap } from 'react-leaflet';
 
+import { useRadioProvider } from '@/renderer/lib/radio/providerFactory';
 import { persistSitesToMapOverlay } from '@/renderer/lib/sitePlanner/persistSitesOverlay';
 import { useMapToolStore } from '@/renderer/stores/mapToolStore';
 import {
@@ -13,6 +14,7 @@ import {
   SITE_PLANNER_SF_OPTIONS,
   useSitePlannerStore,
 } from '@/renderer/stores/sitePlannerStore';
+import type { MeshProtocol } from '@/shared/meshProtocol';
 import type {
   SitePlannerBandwidthKhz,
   SitePlannerFrequencyMhz,
@@ -23,11 +25,24 @@ import { estimateMaxRangeM, siteToLinkBudgetParams } from '@/shared/sitePlanner/
 import { MAP_CONTROL_CLASS, MAP_OVERLAY_PANEL_CLASS } from './mapControlClasses';
 import { SitePlannerLayer } from './SitePlannerLayer';
 
+/** Fixed Mid/Long-Fast-equivalent defaults when SF/BW UI is hidden (Meshtastic / Reticulum). */
+const SITE_PLANNER_FIXED_SF = 9 as SitePlannerSpreadingFactor;
+const SITE_PLANNER_FIXED_BW = 125 as SitePlannerBandwidthKhz;
+
+export interface SitePlannerControlsProps {
+  protocol?: MeshProtocol;
+}
+
 /** Map tool: place LoRa sites, preview coverage rings, open terrain profile for a link. */
-export function SitePlannerControls(): React.JSX.Element {
+export function SitePlannerControls({
+  protocol = 'meshtastic',
+}: SitePlannerControlsProps): React.JSX.Element {
   const map = useMap();
   const { t } = useTranslation();
   const controlRef = useRef<HTMLDivElement>(null);
+  const capabilities = useRadioProvider(protocol);
+  // MeshCore / MeshCom expose raw SF+BW; Meshtastic uses modem presets; Reticulum uses RNode fields.
+  const showSfBwControls = !capabilities.hasModemPresets && protocol !== 'reticulum';
 
   const active = useMapToolStore((s) => s.sitePlannerActive);
   const setSitePlannerActive = useMapToolStore((s) => s.setSitePlannerActive);
@@ -118,9 +133,16 @@ export function SitePlannerControls(): React.JSX.Element {
     setProfileActive(true);
   };
 
+  const linkDefaults = showSfBwControls
+    ? defaults
+    : {
+        ...defaults,
+        spreadingFactor: SITE_PLANNER_FIXED_SF,
+        bandwidthKhz: SITE_PLANNER_FIXED_BW,
+      };
   const previewRangeKm =
     estimateMaxRangeM(
-      siteToLinkBudgetParams({ ...defaults, antennaHeightM: defaults.antennaHeightM }),
+      siteToLinkBudgetParams({ ...linkDefaults, antennaHeightM: linkDefaults.antennaHeightM }),
     ) / 1000;
 
   return (
@@ -203,44 +225,48 @@ export function SitePlannerControls(): React.JSX.Element {
                     }}
                   />
                 </label>
-                <label className="text-ink-300 flex flex-col gap-0.5">
-                  <span>{t('sitePlanner.spreadingFactor')}</span>
-                  <select
-                    className="bg-ink-900 border-ink-600 rounded-control border px-1 py-1"
-                    aria-label={t('sitePlanner.spreadingFactorAria')}
-                    value={defaults.spreadingFactor}
-                    onChange={(e) => {
-                      setDefaults({
-                        spreadingFactor: Number(e.target.value) as SitePlannerSpreadingFactor,
-                      });
-                    }}
-                  >
-                    {SITE_PLANNER_SF_OPTIONS.map((sf) => (
-                      <option key={sf} value={sf}>
-                        SF{sf}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-ink-300 flex flex-col gap-0.5">
-                  <span>{t('sitePlanner.bandwidth')}</span>
-                  <select
-                    className="bg-ink-900 border-ink-600 rounded-control border px-1 py-1"
-                    aria-label={t('sitePlanner.bandwidthAria')}
-                    value={defaults.bandwidthKhz}
-                    onChange={(e) => {
-                      setDefaults({
-                        bandwidthKhz: Number(e.target.value) as SitePlannerBandwidthKhz,
-                      });
-                    }}
-                  >
-                    {SITE_PLANNER_BW_OPTIONS.map((bw) => (
-                      <option key={bw} value={bw}>
-                        {bw}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                {showSfBwControls ? (
+                  <label className="text-ink-300 flex flex-col gap-0.5">
+                    <span>{t('sitePlanner.spreadingFactor')}</span>
+                    <select
+                      className="bg-ink-900 border-ink-600 rounded-control border px-1 py-1"
+                      aria-label={t('sitePlanner.spreadingFactorAria')}
+                      value={defaults.spreadingFactor}
+                      onChange={(e) => {
+                        setDefaults({
+                          spreadingFactor: Number(e.target.value) as SitePlannerSpreadingFactor,
+                        });
+                      }}
+                    >
+                      {SITE_PLANNER_SF_OPTIONS.map((sf) => (
+                        <option key={sf} value={sf}>
+                          SF{sf}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                {showSfBwControls ? (
+                  <label className="text-ink-300 flex flex-col gap-0.5">
+                    <span>{t('sitePlanner.bandwidth')}</span>
+                    <select
+                      className="bg-ink-900 border-ink-600 rounded-control border px-1 py-1"
+                      aria-label={t('sitePlanner.bandwidthAria')}
+                      value={defaults.bandwidthKhz}
+                      onChange={(e) => {
+                        setDefaults({
+                          bandwidthKhz: Number(e.target.value) as SitePlannerBandwidthKhz,
+                        });
+                      }}
+                    >
+                      {SITE_PLANNER_BW_OPTIONS.map((bw) => (
+                        <option key={bw} value={bw}>
+                          {bw}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
               </div>
               {sites.length > 0 ? (
                 <ul

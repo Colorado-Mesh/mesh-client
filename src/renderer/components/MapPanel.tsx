@@ -1193,6 +1193,7 @@ function OverviewMapPanel({
         initialZoom={initialViewport.zoom}
         defaultCenter={DEFAULT_CENTER}
         defaultZoom={DEFAULT_ZOOM}
+        protocol={protocol}
         fit={{
           mode: 'firstPoint',
           points: positions,

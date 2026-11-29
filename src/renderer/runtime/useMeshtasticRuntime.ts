@@ -24,6 +24,10 @@ import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { canTransmitLocation } from '@/renderer/lib/locationTransmit';
 import { shouldSuppressMeshtasticNodeHear } from '@/renderer/lib/meshcoreBleMacMeshtasticNodeId';
 import {
+  MESH_PROFILE_HISTORY_IDENTITY_EVENT,
+  type MeshProfileHistoryIdentityDetail,
+} from '@/renderer/lib/meshProfiles/meshProfileSwitchTeardown';
+import {
   attachConfigureFailureAction,
   cleanupSupersededStaleOpenedDevice,
   isMeshtasticAttachSupersededError,
@@ -1561,6 +1565,23 @@ export function useMeshtasticRuntime() {
   useEffect(() => {
     storeForwardMessagesRef.current = storeForwardMessages;
   }, [storeForwardMessages]);
+
+  // Mesh profile switch: after RF teardown, bind MQTT ingest to the target profile history id.
+  useEffect(() => {
+    const onHistoryIdentity = (ev: Event) => {
+      const detail = (ev as CustomEvent<MeshProfileHistoryIdentityDetail>).detail;
+      if (!detail?.meshtastic) return;
+      // RF session owns the live identity; profile history rebind applies when disconnected.
+      if (deviceRef.current) return;
+      lastKnownChannelsRef.current = [];
+      meshtasticIdentityIdRef.current = detail.meshtastic;
+      setMeshtasticIdentityId(detail.meshtastic);
+    };
+    window.addEventListener(MESH_PROFILE_HISTORY_IDENTITY_EVENT, onHistoryIdentity);
+    return () => {
+      window.removeEventListener(MESH_PROFILE_HISTORY_IDENTITY_EVENT, onHistoryIdentity);
+    };
+  }, []);
 
   // ─── MQTT event subscriptions (independent of RF device) ──────
   useEffect(() => {

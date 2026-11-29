@@ -214,7 +214,7 @@ describe('AppPanel accessibility', () => {
     expect(results).toHaveNoViolations();
   });
 
-  it('places collapsed Translation above a collapsed MECP section', async () => {
+  it('places collapsed MECP above Translation in A→Z App section order', async () => {
     const { container } = render(
       <ToastProvider>
         <AppPanel {...defaultProps} />
@@ -229,8 +229,9 @@ describe('AppPanel accessibility', () => {
     expect(mecp).toBeInstanceOf(HTMLDetailsElement);
     expect((translation as HTMLDetailsElement).open).toBe(false);
     expect(mecp!.open).toBe(false);
+    // English titles: "MECP" before "Translation".
     expect(
-      (translation as Node).compareDocumentPosition(mecp as Node) &
+      (mecp as Node).compareDocumentPosition(translation as Node) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });

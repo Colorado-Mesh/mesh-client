@@ -9466,7 +9466,11 @@
     "errorChannelTimeout": "频道已添加，但未显示在聊天中。请重试。",
     "errorAddFailed": "{{name}}无法添加到收音机。",
     "errorChanged": "检查期间，收音机或其频道发生了变化，因此未发送任何内容。请重试。",
-    "serverSaveFailed": "无法保存地址。请重试。"
+    "serverSaveFailed": "无法保存地址。请重试。",
+    "preferredChannelLabel": "仅在此频道显示按钮",
+    "preferredChannelAny": "任意频道（默认）",
+    "preferredChannelHelp": "可选。设置后，聊天中的覆盖范围检查按钮仅在此 MeshCore 频道显示。",
+    "preferredChannelAria": "覆盖范围检查首选频道"
   },
   "sitePlanner": {
     "button": "Site plan",

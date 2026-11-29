@@ -6,9 +6,12 @@ import type {
 
 // App.tsx renders ReticulumAdminPanel instead of AdminPanel when this flag is set.
 const hasAdminPanel = (ctx: SettingsSearchContext) => !ctx.capabilities.hasReticulumAdminPanel;
+const hasMeshtasticAdmin = (ctx: SettingsSearchContext) =>
+  hasAdminPanel(ctx) && ctx.capabilities.hasRemoteAdmin;
 
 const COMMANDS = 'radioPanel.deviceCommands';
 const DANGER = 'radioPanel.dangerZone';
+const ADMIN_SETTINGS = 'securityPanel.sectionAdminSettings';
 
 const adminEntries: readonly SettingSearchEntry[] = [
   {
@@ -75,6 +78,93 @@ const adminEntries: readonly SettingSearchEntry[] = [
     keywords: ['firmware', 'flash', 'esp32', 'nrf52', 'dfu', 'ota'],
     visible: (ctx) => hasAdminPanel(ctx) && ctx.capabilities.hasDeviceFirmwareFlash,
   },
+  {
+    id: 'admin.adminKeys.keys',
+    slot: 'Admin',
+    labelKey: 'securityPanel.sectionAdminKeys',
+    keywords: ['remote admin', 'authorized keys', 'public key'],
+    visible: hasMeshtasticAdmin,
+  },
+  {
+    id: 'admin.adminSettings.managedDevice',
+    slot: 'Admin',
+    labelKey: 'securityPanel.managedDevice',
+    sectionKey: ADMIN_SETTINGS,
+    keywords: ['managed', 'remote admin', 'lock'],
+    visible: hasMeshtasticAdmin,
+  },
+  {
+    id: 'admin.adminSettings.serialConsole',
+    slot: 'Admin',
+    labelKey: 'securityPanel.serialConsole',
+    sectionKey: ADMIN_SETTINGS,
+    keywords: ['serial', 'usb', 'console'],
+    visible: hasMeshtasticAdmin,
+  },
+  {
+    id: 'admin.adminSettings.debugLogApi',
+    slot: 'Admin',
+    labelKey: 'securityPanel.debugLogApi',
+    sectionKey: ADMIN_SETTINGS,
+    keywords: ['debug', 'log', 'api'],
+    visible: hasMeshtasticAdmin,
+  },
+  {
+    id: 'admin.adminSettings.adminChannel',
+    slot: 'Admin',
+    labelKey: 'securityPanel.adminChannel',
+    sectionKey: ADMIN_SETTINGS,
+    keywords: ['legacy admin', 'admin channel'],
+    visible: hasMeshtasticAdmin,
+  },
+  {
+    id: 'admin.adminSettings.packetSignaturePolicy',
+    slot: 'Admin',
+    labelKey: 'meshtasticExtraConfig.packetSignaturePolicy',
+    sectionKey: ADMIN_SETTINGS,
+    keywords: ['signature', 'signed', 'strict', 'verify'],
+    visible: hasMeshtasticAdmin,
+  },
+  {
+    id: 'admin.keyBackup.backupRestore',
+    slot: 'Admin',
+    labelKey: 'securityPanel.sectionKeyBackup',
+    keywords: ['backup', 'restore', 'keys', 'safe storage'],
+    visible: hasAdminPanel,
+  },
+  {
+    id: 'admin.deviceBackup.full',
+    slot: 'Admin',
+    labelKey: 'securityPanel.sectionDeviceBackup',
+    keywords: [
+      'device backup',
+      'full backup',
+      'channels',
+      'contacts',
+      'config',
+      'export',
+      'import',
+      'meshcore',
+      'meshtastic',
+    ],
+    visible: hasAdminPanel,
+  },
+  {
+    id: 'admin.deviceBackup.export',
+    slot: 'Admin',
+    labelKey: 'deviceBackup.exportButton',
+    sectionKey: 'securityPanel.sectionDeviceBackup',
+    keywords: ['export', 'download', 'json', 'backup file'],
+    visible: hasAdminPanel,
+  },
+  {
+    id: 'admin.deviceBackup.import',
+    slot: 'Admin',
+    labelKey: 'deviceBackup.importButton',
+    sectionKey: 'securityPanel.sectionDeviceBackup',
+    keywords: ['import', 'restore', 'merge', 'replace', 'upload'],
+    visible: hasAdminPanel,
+  },
 ];
 
 const DIALOG = 'confirmation dialog copy for an indexed device command';
@@ -83,6 +173,11 @@ export const adminSurface: SettingsSearchSurface = {
   entries: adminEntries,
   files: [
     { path: 'src/renderer/components/AdminPanel.tsx', sweepAllKeys: true },
+    {
+      path: 'src/renderer/components/AdminPanelDeviceSecuritySections.tsx',
+      sweepAllKeys: true,
+    },
+    { path: 'src/renderer/components/DeviceBackupSection.tsx', sweepAllKeys: true },
     {
       path: 'src/renderer/components/flasher/DeviceFirmwareFlashSection.tsx',
       sweepAllKeys: true,
@@ -125,5 +220,26 @@ export const adminSurface: SettingsSearchSurface = {
     'radioPanel.factoryResetTitle': DIALOG,
     'radioPanel.factoryResetMessage': DIALOG,
     'radioPanel.factoryResetConfirm': DIALOG,
+    'meshtasticExtraConfig.applyInvalid': 'validation toast, not a control',
+    'securityPanel.*Desc': 'description text; its control is indexed',
+    'securityPanel.*AdminKey*': 'controls inside the indexed Admin Keys section',
+    'securityPanel.adminKey*': 'field labels and intro inside the indexed Admin Keys section',
+    'securityPanel.applySettings': 'apply button of the Administration settings section',
+    'securityPanel.applyAdminKeys': 'apply button of the Admin Keys section',
+    'securityPanel.applying': 'busy label of an apply button',
+    'securityPanel.adminKeysIntro': 'intro text of the indexed Admin Keys section',
+    'securityPanel.failed': 'error toast, not a control',
+    'securityPanel.adminSettingsApplied': 'success toast, not a control',
+    'securityPanel.adminKeysApplied': 'success toast, not a control',
+    'securityPanel.invalidAdminKey': 'inline field validation, not a search row',
+    'deviceBackup.meshcoreDescription': 'intro text for indexed MeshCore device backup section',
+    'deviceBackup.meshtasticDescription': 'intro text for indexed Meshtastic device backup section',
+    'deviceBackup.*Aria': 'aria-label of an indexed export/import button',
+    'deviceBackup.export*': 'busy label or toast for indexed export',
+    'deviceBackup.import*': 'busy label, dialog, or toast for indexed import',
+    'deviceBackup.conflict*': 'merge/replace options for indexed import',
+    'deviceBackup.*Failed': 'error toast, not a control',
+    'deviceBackup.*Success': 'success toast, not a control',
+    'configureNode.loading': 'remote config loading status',
   },
 };

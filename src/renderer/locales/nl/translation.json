@@ -9466,7 +9466,11 @@
     "errorChannelTimeout": "Het kanaal is toegevoegd, maar wordt niet weergegeven in Chat. Probeer het opnieuw.",
     "errorAddFailed": "{{name}} kon niet aan de radio worden toegevoegd.",
     "errorChanged": "De radio of de zenders ervan zijn tijdens de controle gewijzigd, dus er is niets verzonden. Probeer het opnieuw.",
-    "serverSaveFailed": "Kon het adres niet opslaan. Probeer het opnieuw."
+    "serverSaveFailed": "Kon het adres niet opslaan. Probeer het opnieuw.",
+    "preferredChannelLabel": "Knop alleen in dit kanaal tonen",
+    "preferredChannelAny": "Elk kanaal (standaard)",
+    "preferredChannelHelp": "Optioneel. Indien ingesteld verschijnt de bereikcontroleknop in Chat alleen in dit MeshCore-kanaal.",
+    "preferredChannelAria": "Voorkeurskanaal voor bereikcontrole"
   },
   "sitePlanner": {
     "button": "Site plan",

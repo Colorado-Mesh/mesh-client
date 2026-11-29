@@ -63,6 +63,14 @@ const appEntries: readonly SettingSearchEntry[] = [
     visible: (ctx) => ctx.capabilities.hasCompanionContactManagementConfig,
   },
   {
+    id: 'app.reachCheck.preferredChannel',
+    slot: 'App',
+    labelKey: 'reachCheck.preferredChannelLabel',
+    sectionKey: 'appPanel.reachCheckSection',
+    keywords: ['reach', 'preferred channel', 'cm-reach', 'channel'],
+    visible: (ctx) => ctx.capabilities.hasCompanionContactManagementConfig,
+  },
+  {
     id: 'app.floodAdvert.type',
     slot: 'App',
     labelKey: 'appPanel.floodAdvertTypeLabel',
@@ -1029,6 +1037,10 @@ export const appSurface: SettingsSearchSurface = {
     'appPanel.logPanelHelp': 'help text for the indexed log panel toggle',
     'appPanel.floodAdvertHelp': 'help text for the indexed flood advert schedule',
     'appPanel.failedSaveRetention': 'error toast, not a control',
+    'reachCheck.preferredChannelAria':
+      'accessible-name variant of the indexed preferred reach-check channel',
+    'reachCheck.preferredChannelAny': 'default option of the indexed preferred reach-check channel',
+    'reachCheck.preferredChannelHelp': 'help text under the indexed preferred reach-check channel',
     'appPanel.destructiveActions': 'Danger Zone disclosure summary; each action row is indexed',
     'appPanel.shareMyLocationOffInfo': 'status text for the indexed share location toggle',
     'appPanel.shareMyLocationOffStaticActive':

@@ -9466,7 +9466,11 @@
     "errorChannelTimeout": "채널이 추가되었지만 채팅에 표시되지 않았습니다. 다시 시도하세요.",
     "errorAddFailed": "{{name}}을(를) 라디오에 추가할 수 없습니다.",
     "errorChanged": "확인하는 동안 라디오 또는 채널이 변경되었으므로 아무것도 전송되지 않았습니다. 다시 시도하세요.",
-    "serverSaveFailed": "주소를 저장할 수 없습니다. 다시 시도하세요."
+    "serverSaveFailed": "주소를 저장할 수 없습니다. 다시 시도하세요.",
+    "preferredChannelLabel": "이 채널에서만 버튼 표시",
+    "preferredChannelAny": "모든 채널(기본값)",
+    "preferredChannelHelp": "선택 사항. 설정하면 채팅의 도달 확인 버튼이 이 MeshCore 채널에서만 나타납니다.",
+    "preferredChannelAria": "도달 확인 선호 채널"
   },
   "sitePlanner": {
     "button": "Site plan",

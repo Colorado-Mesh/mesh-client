@@ -5,8 +5,15 @@ import { errLikeToLogString } from '../errLikeToLogString';
 import { hydrateIdentityStoresFromDb } from '../hydrateIdentityStoresFromDb';
 import { meshcoreCancelAllRoomLogins } from '../meshcoreRoomSession';
 import { ensureMeshProfileIdentitiesForProfile } from './ensureMeshProfileIdentities';
-import { rebindMqttForMeshProfileSwitch } from './meshProfileMqtt';
+import {
+  launchMqttAfterMeshProfileSwitch,
+  prepareMqttForMeshProfileSwitch,
+} from './meshProfileMqtt';
 import { getMeshProfileState, setMeshProfileState } from './meshProfileStore';
+import {
+  disconnectRfAndClearChannelsForMeshProfileSwitch,
+  notifyMeshProfileHistoryIdentity,
+} from './meshProfileSwitchTeardown';
 
 export async function reloadMeshProfilesFromIpc(): Promise<void> {
   const profiles = await window.electronAPI.meshProfiles.list();
@@ -38,6 +45,9 @@ export async function loadActiveMeshProfileId(): Promise<MeshProfileId | null> {
  * Activate `nextId` and rebind MQTT/hydrate from the previous profile.
  * Pass `fromProfileId` when the store already shows `nextId` as active (e.g. after
  * archiving the active profile, main writes the fallback id before the renderer switches).
+ *
+ * Order matters for ingest isolation: disconnect MQTT + RF first, activate/hydrate the
+ * target profile and rebind runtime identity refs, then reconnect MQTT.
  */
 export async function switchMeshProfile(
   nextId: MeshProfileId,
@@ -49,8 +59,8 @@ export async function switchMeshProfile(
       : getMeshProfileState().activeProfileId;
   if (fromProfileId === nextId) return;
   meshcoreCancelAllRoomLogins();
-  // Tear down live MQTT and swap profile-scoped prefs/secrets before the UI marks B active.
-  await rebindMqttForMeshProfileSwitch(fromProfileId, nextId);
+  await prepareMqttForMeshProfileSwitch(fromProfileId, nextId);
+  await disconnectRfAndClearChannelsForMeshProfileSwitch();
   await window.electronAPI.meshProfiles.setActive(nextId);
   setMeshProfileState({ activeProfileId: nextId });
   ensureMeshProfileIdentitiesForProfile(nextId);
@@ -67,6 +77,11 @@ export async function switchMeshProfile(
     nodesMode: 'replace',
     messagesMode: 'replace',
   });
+  notifyMeshProfileHistoryIdentity({
+    meshtastic: ids.meshtastic,
+    meshcore: ids.meshcore,
+  });
+  await launchMqttAfterMeshProfileSwitch();
 }
 
 export async function bootstrapMeshProfiles(): Promise<void> {

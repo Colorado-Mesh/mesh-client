@@ -9614,7 +9614,11 @@
     "errorChannelTimeout": "Kanał został dodany, ale nie pojawił się na czacie. Spróbuj ponownie.",
     "errorAddFailed": "Nie udało się dodać stacji {{name}} do radia.",
     "errorChanged": "Radio lub jego kanały zostały zmienione podczas sprawdzania, więc nic nie zostało wysłane. Spróbuj ponownie.",
-    "serverSaveFailed": "Nie udało się zapisać adresu. Spróbuj ponownie."
+    "serverSaveFailed": "Nie udało się zapisać adresu. Spróbuj ponownie.",
+    "preferredChannelLabel": "Pokaż przycisk tylko na tym kanale",
+    "preferredChannelAny": "Dowolny kanał (domyślnie)",
+    "preferredChannelHelp": "Opcjonalne. Po ustawieniu przycisk sprawdzania zasięgu w czacie pojawia się tylko na tym kanale MeshCore.",
+    "preferredChannelAria": "Preferowany kanał sprawdzania zasięgu"
   },
   "sitePlanner": {
     "button": "Site plan",

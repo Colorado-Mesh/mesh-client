@@ -7293,6 +7293,43 @@ function AppContent() {
                                       meshtasticConnectionView.state.myNodeNum,
                                     )?.hw_model,
                                   })}
+                                  protocol={protocol}
+                                  onSetConfig={meshtasticPanelActions.setConfig}
+                                  onCommit={meshtasticPanelActions.commitConfig}
+                                  securityConfig={effectiveSecurityConfig}
+                                  onExportPrivateKey={
+                                    capabilities.hasCryptoOperations
+                                      ? meshcorePanelActions.exportPrivateKey
+                                      : undefined
+                                  }
+                                  onImportPrivateKey={
+                                    capabilities.hasCryptoOperations
+                                      ? meshcorePanelActions.importPrivateKey
+                                      : undefined
+                                  }
+                                  localNodeNum={selectByProtocol(
+                                    securityLocalNodeNumByProtocol,
+                                    protocol,
+                                  )}
+                                  localNodeLabel={selectByProtocol(
+                                    securityLocalNodeLabelByProtocol,
+                                    protocol,
+                                  )}
+                                  meshcorePublicKey={meshcoreRuntime.selfInfo?.publicKey ?? null}
+                                  meshcoreNodeId={selectByProtocol(
+                                    securityMeshcoreNodeIdByProtocol,
+                                    protocol,
+                                  )}
+                                  onExportDeviceBackup={
+                                    protocol === 'meshcore'
+                                      ? meshcorePanelActions.exportDeviceBackup
+                                      : meshtasticPanelActions.exportDeviceBackup
+                                  }
+                                  onImportDeviceBackup={
+                                    protocol === 'meshcore'
+                                      ? meshcorePanelActions.importDeviceBackup
+                                      : meshtasticPanelActions.importDeviceBackup
+                                  }
                                 />
                               )}
                             </Suspense>
@@ -7472,19 +7509,7 @@ function AppContent() {
                                 isConnected={isOperational}
                                 securityConfig={effectiveSecurityConfig}
                                 protocol={protocol}
-                                localNodeNum={selectByProtocol(
-                                  securityLocalNodeNumByProtocol,
-                                  protocol,
-                                )}
-                                localNodeLabel={selectByProtocol(
-                                  securityLocalNodeLabelByProtocol,
-                                  protocol,
-                                )}
                                 meshcorePublicKey={meshcoreRuntime.selfInfo?.publicKey ?? null}
-                                meshcoreNodeId={selectByProtocol(
-                                  securityMeshcoreNodeIdByProtocol,
-                                  protocol,
-                                )}
                                 onSignData={
                                   capabilities.hasCryptoOperations
                                     ? meshcorePanelActions.signData
@@ -7499,16 +7524,6 @@ function AppContent() {
                                   capabilities.hasCryptoOperations
                                     ? meshcorePanelActions.importPrivateKey
                                     : undefined
-                                }
-                                onExportDeviceBackup={
-                                  protocol === 'meshcore'
-                                    ? meshcorePanelActions.exportDeviceBackup
-                                    : meshtasticPanelActions.exportDeviceBackup
-                                }
-                                onImportDeviceBackup={
-                                  protocol === 'meshcore'
-                                    ? meshcorePanelActions.importDeviceBackup
-                                    : meshtasticPanelActions.importDeviceBackup
                                 }
                               />
                             </Suspense>

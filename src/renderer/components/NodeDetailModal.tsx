@@ -1306,6 +1306,7 @@ export default function NodeDetailModal({
             setActionStatus(t('nodeDetailModal.addingToRadio'));
             try {
               await window.electronAPI.db.saveMeshcoreContact({
+                ...(meshcoreIdentityId ? { identity_id: meshcoreIdentityId } : {}),
                 node_id: node.node_id,
                 public_key: contactPubkey,
                 on_radio: 1,
@@ -1339,6 +1340,7 @@ export default function NodeDetailModal({
             setActionStatus(t('nodeDetailModal.removingFromRadio'));
             try {
               await window.electronAPI.db.saveMeshcoreContact({
+                ...(meshcoreIdentityId ? { identity_id: meshcoreIdentityId } : {}),
                 node_id: node.node_id,
                 public_key: contactPubkey,
                 on_radio: 0,

@@ -41,7 +41,13 @@ vi.mock('leaflet', () => ({
   DomEvent: { disableClickPropagation: vi.fn(), disableScrollPropagation: vi.fn(), off: vi.fn() },
 }));
 
-vi.mock('lucide-react-motion', () => ({ RadioTower: () => <span aria-hidden /> }));
+vi.mock('lucide-react-motion', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...(actual as Record<string, unknown>),
+    RadioTower: () => <span aria-hidden />,
+  };
+});
 
 describe('SitePlannerControls', () => {
   beforeEach(() => {
@@ -67,10 +73,41 @@ describe('SitePlannerControls', () => {
   });
 
   it('has no serious axe violations when the panel is open', async () => {
-    const { container } = render(<SitePlannerControls />);
+    const { container } = render(<SitePlannerControls protocol="meshcore" />);
     hydrateAxeThemeColors(document.documentElement);
     fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.startAria' }));
     await expect(axe(container)).resolves.toHaveNoViolations();
+  });
+
+  it.each([
+    {
+      protocol: 'meshtastic' as const,
+      expectSfBw: false,
+    },
+    {
+      protocol: 'meshcore' as const,
+      expectSfBw: true,
+    },
+    {
+      protocol: 'meshcom' as const,
+      expectSfBw: true,
+    },
+    {
+      protocol: 'reticulum' as const,
+      expectSfBw: false,
+    },
+  ])('SF/BW controls for $protocol (visible=$expectSfBw)', ({ protocol, expectSfBw }) => {
+    render(<SitePlannerControls protocol={protocol} />);
+    fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.startAria' }));
+    const sf = screen.queryByLabelText('sitePlanner.spreadingFactorAria');
+    const bw = screen.queryByLabelText('sitePlanner.bandwidthAria');
+    if (expectSfBw) {
+      expect(sf).toBeTruthy();
+      expect(bw).toBeTruthy();
+    } else {
+      expect(sf).toBeNull();
+      expect(bw).toBeNull();
+    }
   });
 
   it('starts terrain profile when plan link is used', () => {

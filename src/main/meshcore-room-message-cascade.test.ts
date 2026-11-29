@@ -370,5 +370,41 @@ describe('meshcore room message cascade SQL', () => {
       expect(dmShapedRowCount(db)).toBe(3);
       db.close();
     });
+
+    it('count cap prune does not delete another identity when one identity overflows', () => {
+      const db = openDb('mesh-mc-prune-cap-iso-', sixtyDaysAgo);
+      const homeId = 'offline-meshcore';
+      const travelId = 'mp:chicago:mc';
+      // Flood travel identity with deletable contacts past the Home identity's count.
+      const insertTravel = db.prepareOnce(
+        `INSERT INTO meshcore_contacts (identity_id, node_id, public_key, contact_type, last_advert, favorited, on_radio)
+         VALUES (?, ?, ?, 1, ?, 0, 0)`,
+      );
+      for (let i = 0; i < 20; i++) {
+        const hexByte = (i % 256).toString(16).padStart(2, '0');
+        insertTravel.run(travelId, 0x9000 + i, hexByte.repeat(32), sixtyDaysAgo);
+      }
+      const homeBefore = (
+        db
+          .prepareOnce('SELECT COUNT(*) as c FROM meshcore_contacts WHERE identity_id = ?')
+          .get(homeId) as { c: number }
+      ).c;
+      expect(pruneMeshcoreContactsByCountOn(db, homeBefore)).toBeGreaterThan(0);
+      expect(
+        (
+          db
+            .prepareOnce('SELECT COUNT(*) as c FROM meshcore_contacts WHERE identity_id = ?')
+            .get(homeId) as { c: number }
+        ).c,
+      ).toBe(homeBefore);
+      expect(
+        (
+          db
+            .prepareOnce('SELECT COUNT(*) as c FROM meshcore_contacts WHERE identity_id = ?')
+            .get(travelId) as { c: number }
+        ).c,
+      ).toBe(homeBefore);
+      db.close();
+    });
   });
 });

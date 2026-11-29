@@ -9466,7 +9466,11 @@
     "errorChannelTimeout": "Il canale è stato aggiunto ma non è apparso nella chat. Riprova.",
     "errorAddFailed": "Impossibile aggiungere {{name}} alla radio.",
     "errorChanged": "La radio o i suoi canali sono cambiati durante il controllo, quindi non è stato inviato nulla. Riprova.",
-    "serverSaveFailed": "Impossibile salvare l'indirizzo. Riprova."
+    "serverSaveFailed": "Impossibile salvare l'indirizzo. Riprova.",
+    "preferredChannelLabel": "Mostra il pulsante solo in questo canale",
+    "preferredChannelAny": "Qualsiasi canale (predefinito)",
+    "preferredChannelHelp": "Facoltativo. Se impostato, il pulsante di controllo copertura in Chat compare solo in questo canale MeshCore.",
+    "preferredChannelAria": "Canale preferito per il controllo copertura"
   },
   "sitePlanner": {
     "button": "Site plan",

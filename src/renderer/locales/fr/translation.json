@@ -9466,7 +9466,11 @@
     "errorChannelTimeout": "Le canal a été ajouté, mais n'est pas apparu dans le chat. Veuillez réessayer.",
     "errorAddFailed": "{{name}} n’a pas pu être ajouté à la radio.",
     "errorChanged": "La radio ou ses canaux ont changé pendant la vérification, donc rien n'a été envoyé. Veuillez réessayer.",
-    "serverSaveFailed": "Impossible d'enregistrer l'adresse. Veuillez réessayer."
+    "serverSaveFailed": "Impossible d'enregistrer l'adresse. Veuillez réessayer.",
+    "preferredChannelLabel": "Afficher le bouton uniquement sur ce canal",
+    "preferredChannelAny": "N’importe quel canal (par défaut)",
+    "preferredChannelHelp": "Facultatif. Une fois défini, le bouton de contrôle de portée du chat n’apparaît que sur ce canal MeshCore.",
+    "preferredChannelAria": "Canal préféré pour le contrôle de portée"
   },
   "sitePlanner": {
     "button": "Site plan",

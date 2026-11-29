@@ -9466,7 +9466,11 @@
     "errorChannelTimeout": "Der Kanal wurde hinzugefügt, erschien aber nicht im Chat. Versuchen Sie es erneut.",
     "errorAddFailed": "{{name}} konnte nicht zum Radio hinzugefügt werden.",
     "errorChanged": "Das Radio oder seine Kanäle wurden während der Prüfung geändert, sodass nichts gesendet wurde. Versuchen Sie es erneut.",
-    "serverSaveFailed": "Die Adresse konnte nicht gespeichert werden. Versuchen Sie es erneut."
+    "serverSaveFailed": "Die Adresse konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+    "preferredChannelLabel": "Schaltfläche nur in diesem Kanal anzeigen",
+    "preferredChannelAny": "Beliebiger Kanal (Standard)",
+    "preferredChannelHelp": "Optional. Wenn gesetzt, erscheint die Reichweitenprüfungs-Schaltfläche im Chat nur in diesem MeshCore-Kanal.",
+    "preferredChannelAria": "Bevorzugter Reichweitenprüfungs-Kanal"
   },
   "sitePlanner": {
     "button": "Site plan",

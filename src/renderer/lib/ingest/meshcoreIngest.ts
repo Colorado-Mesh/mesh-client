@@ -92,7 +92,7 @@ function handlePathUpdated(
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
   const isNew = existing == null;
   if (isNew) {
-    persistMeshcorePathUpdatedNewContact(nodeId, publicKey, nowSec);
+    persistMeshcorePathUpdatedNewContact(identityId, nodeId, publicKey, nowSec);
     const built = meshcoreMinimalNodeFromAdvertEvent(publicKey, { nowSec });
     if (built) {
       upsertNode(identityId, {

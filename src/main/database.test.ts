@@ -346,14 +346,16 @@ describe('saveMeshcoreContact UPSERT COALESCE preservation', () => {
     );
   });
 
-  it('pruneMeshcoreContactsByCount caps DELETE limit by non-favorited deletable count', () => {
+  it('pruneMeshcoreContactsByCount keeps newest N per identity_id', () => {
     expect(DATABASE_SOURCE).toMatch(
-      /pruneMeshcoreContactsByCount[\s\S]*SELECT COUNT\(\*\) as cnt FROM meshcore_contacts WHERE \(favorited IS NULL OR favorited = 0\)/,
+      /pruneMeshcoreContactsByCountOn[\s\S]*PARTITION BY identity_id/,
     );
     expect(DATABASE_SOURCE).toMatch(
-      /pruneMeshcoreContactsByCount[\s\S]*const toDelete = Math\.min\(total - maxCount, deletable\)/,
+      /pruneMeshcoreContactsByCountOn[\s\S]*DELETE FROM meshcore_contacts WHERE identity_id = \? AND node_id = \?/,
     );
-    expect(DATABASE_SOURCE).not.toMatch(/\.run\(total - maxCount\)/);
+    expect(DATABASE_SOURCE).not.toMatch(
+      /pruneMeshcoreContactsByCountOn[\s\S]*const toDelete = Math\.min\(total - maxCount, deletable\)/,
+    );
   });
 
   it('cascades room BBS messages when MeshCore contacts are pruned', () => {

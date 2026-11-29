@@ -2770,6 +2770,7 @@ export default function RadioPanel({
       {!capabilities?.hasChannelConfig && meshcoreChannels !== undefined && (
         <MeshcoreChannelSection
           channels={meshcoreChannels}
+          identityId={identityId}
           radioSignature={scopeRadioSignature}
           radioScope={meshcoreFloodScopeHashtag}
           scopePresets={[...new Set([...meshcoreFloodScopePresets, ...discoveredScopeHashtags])]}
@@ -4887,6 +4888,7 @@ function MeshcoreChannelScopeSummary({
 
 function MeshcoreChannelSection({
   channels,
+  identityId,
   onSetChannel,
   onDeleteChannel,
   onImportContactFromQr,
@@ -4896,6 +4898,7 @@ function MeshcoreChannelSection({
   scopePresets,
 }: {
   channels: { index: number; name: string; secret: Uint8Array }[];
+  identityId?: IdentityId | null;
   onSetChannel: (idx: number, name: string, secret: Uint8Array) => Promise<void>;
   onDeleteChannel: (idx: number) => Promise<void>;
   onImportContactFromQr?: (text: string) => Promise<MeshcoreQrImportResult>;
@@ -5347,6 +5350,7 @@ function MeshcoreChannelSection({
                     saveContact: async ({ nodeId, publicKeyHex, name, contactType }) => {
                       try {
                         await window.electronAPI.db.saveMeshcoreContact({
+                          ...(identityId ? { identity_id: identityId } : {}),
                           node_id: nodeId,
                           public_key: publicKeyHex,
                           adv_name: name,

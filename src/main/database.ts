@@ -484,38 +484,49 @@ export function pruneMeshcoreContactsByCount(maxCount: number): number {
   return pruneMeshcoreContactsByCountOn(getDatabase(), maxCount);
 }
 
+/**
+ * Keep at most `maxCount` contacts **per `identity_id`**. Excess oldest non-favorited rows
+ * without stored room posts are deleted so active-profile MQTT cannot prune another profile's
+ * address book.
+ */
 export function pruneMeshcoreContactsByCountOn(d: NodeSqliteDB, maxCount: number): number {
-  const total = (
-    d.prepareOnce('SELECT COUNT(*) as cnt FROM meshcore_contacts').get() as { cnt: number }
-  ).cnt;
-  if (total <= maxCount) return 0;
-  const deletable = (
-    d
-      .prepareOnce(
-        `SELECT COUNT(*) as cnt FROM meshcore_contacts WHERE (favorited IS NULL OR favorited = 0) AND ${NO_STORED_ROOM_POSTS_SQL}`,
-      )
-      .get() as { cnt: number }
-  ).cnt;
-  const toDelete = Math.min(total - maxCount, deletable);
-  if (toDelete <= 0) return 0;
+  if (maxCount < 0) return 0;
   const doomed = d
     .prepareOnce(
-      `SELECT node_id, contact_type FROM meshcore_contacts WHERE (favorited IS NULL OR favorited = 0) AND ${NO_STORED_ROOM_POSTS_SQL} ` +
-        'ORDER BY CASE WHEN last_advert IS NULL OR last_advert < ? THEN 1 ELSE 0 END, COALESCE(last_advert, 0) ASC LIMIT ?',
+      `WITH per_id AS (
+         SELECT identity_id, COUNT(*) AS total FROM meshcore_contacts GROUP BY identity_id
+       ),
+       ranked_deletable AS (
+         SELECT identity_id, node_id, contact_type,
+           ROW_NUMBER() OVER (
+             PARTITION BY identity_id
+             ORDER BY CASE WHEN last_advert IS NULL OR last_advert < ? THEN 1 ELSE 0 END,
+                      COALESCE(last_advert, 0) ASC
+           ) AS rn
+         FROM meshcore_contacts
+         WHERE (favorited IS NULL OR favorited = 0) AND ${NO_STORED_ROOM_POSTS_SQL}
+       )
+       SELECT r.identity_id, r.node_id, r.contact_type
+       FROM ranked_deletable r
+       JOIN per_id p ON p.identity_id = r.identity_id
+       WHERE p.total > ? AND r.rn <= (p.total - ?)`,
     )
-    .all(MESHCORE_LAST_ADVERT_MIN_PLAUSIBLE_SEC, toDelete) as {
+    .all(MESHCORE_LAST_ADVERT_MIN_PLAUSIBLE_SEC, maxCount, maxCount) as {
+    identity_id: string;
     node_id: number;
     contact_type: number;
   }[];
+  if (doomed.length === 0) return 0;
   const roomIds = doomed
     .filter((r) => r.contact_type === MESHCORE_CONTACT_TYPE_ROOM)
     .map((r) => r.node_id);
-  const ids = doomed.map((r) => r.node_id);
   return deleteMeshcoreContactsWithRoomMessageCascade(d, roomIds, () => {
     let deleted = 0;
-    const delStmt = d.prepareOnce('DELETE FROM meshcore_contacts WHERE node_id = ?');
-    for (const id of ids) {
-      deleted += Number(delStmt.run(id).changes);
+    const delStmt = d.prepareOnce(
+      'DELETE FROM meshcore_contacts WHERE identity_id = ? AND node_id = ?',
+    );
+    for (const row of doomed) {
+      deleted += Number(delStmt.run(row.identity_id, row.node_id).changes);
     }
     return deleted;
   });

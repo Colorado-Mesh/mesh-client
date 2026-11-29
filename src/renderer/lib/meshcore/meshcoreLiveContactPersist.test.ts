@@ -106,6 +106,7 @@ describe('meshcoreLiveContactPersist', () => {
     persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ nodeId: 0 }), { contactType: 1 });
     expect(window.electronAPI.db.saveMeshcoreContact).toHaveBeenCalledWith(
       expect.objectContaining({
+        identity_id: ID,
         adv_name: 'Alice',
         contact_type: 1,
         on_radio: 1,
@@ -121,6 +122,7 @@ describe('meshcoreLiveContactPersist', () => {
     );
     expect(window.electronAPI.db.saveMeshcoreContact).toHaveBeenCalledWith(
       expect.objectContaining({
+        identity_id: ID,
         adv_name: null,
         contact_type: 1,
         on_radio: 1,
@@ -152,9 +154,10 @@ describe('meshcoreLiveContactPersist', () => {
   });
 
   it('persistMeshcorePathUpdatedNewContact saves minimal row for path 129', () => {
-    persistMeshcorePathUpdatedNewContact(NODE_ID, PUBKEY, 1_700_000_100);
+    persistMeshcorePathUpdatedNewContact(ID, NODE_ID, PUBKEY, 1_700_000_100);
     expect(window.electronAPI.db.saveMeshcoreContact).toHaveBeenCalledWith(
       expect.objectContaining({
+        identity_id: ID,
         node_id: NODE_ID,
         last_advert: 1_700_000_100,
         adv_name: null,

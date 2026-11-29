@@ -76,6 +76,7 @@ export interface MeshcoreQrContactImportDeps {
     name: string;
     contactType: number;
     onRadio?: boolean;
+    identityId?: string | null;
   }) => Promise<boolean>;
 }
 
@@ -97,9 +98,11 @@ async function defaultSaveMeshcoreContact(opts: {
   name: string;
   contactType: number;
   onRadio?: boolean;
+  identityId?: string | null;
 }): Promise<boolean> {
   try {
     await window.electronAPI.db.saveMeshcoreContact({
+      ...(opts.identityId ? { identity_id: opts.identityId } : {}),
       node_id: opts.nodeId,
       public_key: opts.publicKeyHex.toLowerCase(),
       adv_name: opts.name,
@@ -270,6 +273,7 @@ export async function importMeshcoreQr(
       publicKeyHex: decoded.publicKeyHex.toLowerCase(),
       name: decoded.name,
       contactType: decoded.type,
+      identityId: storeId,
       ...(onRadio !== undefined ? { onRadio } : {}),
     });
 

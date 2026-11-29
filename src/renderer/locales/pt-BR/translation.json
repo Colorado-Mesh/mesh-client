@@ -9466,7 +9466,11 @@
     "errorChannelTimeout": "O canal foi adicionado, mas não apareceu no Chat. Tente novamente.",
     "errorAddFailed": "{{name}} não pôde ser adicionado ao rádio.",
     "errorChanged": "O rádio ou seus canais foram alterados durante a verificação, portanto, nada foi enviado. Tente novamente.",
-    "serverSaveFailed": "Não foi possível salvar o endereço. Tente novamente."
+    "serverSaveFailed": "Não foi possível salvar o endereço. Tente novamente.",
+    "preferredChannelLabel": "Mostrar o botão só neste canal",
+    "preferredChannelAny": "Qualquer canal (padrão)",
+    "preferredChannelHelp": "Opcional. Quando definido, o botão de verificação de alcance no chat aparece apenas neste canal MeshCore.",
+    "preferredChannelAria": "Canal preferido da verificação de alcance"
   },
   "sitePlanner": {
     "button": "Site plan",

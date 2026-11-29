@@ -7,8 +7,13 @@ import { saveFloodScopeOverride } from '../lib/chatPanelProtocolStorage';
 import { meshcoreChannelScopeKey } from '../lib/meshcoreChannelScope';
 import { meshcoreDeriveChannelKeyHexFromName } from '../lib/meshcoreUtils';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
+import { setReachCheckPreferredChannel } from '../lib/reachCheck/reachCheckPreferredChannel';
 import { useReachCheckStore } from '../lib/reachCheck/reachCheckStore';
 import { useIdentityStore } from '../stores/identityStore';
+import {
+  resetLiveChannelKeyStoreForTests,
+  setLiveChannelKeys,
+} from '../stores/liveChannelKeyStore';
 import ChatPanel from './ChatPanel';
 import { ToastProvider } from './Toast';
 
@@ -76,6 +81,7 @@ function renderPanel(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   localStorage.clear();
+  resetLiveChannelKeyStoreForTests();
   useReachCheckStore.setState({ entries: {} });
   useIdentityStore.setState({ identities: {}, activeIdentityId: null });
 });
@@ -89,6 +95,72 @@ describe('ChatPanel reach check', () => {
       ],
     });
     expect(screen.queryByRole('button', { name: 'Reach check' })).toBeNull();
+  });
+
+  it('hides the toolbar button in DM when a preferred channel is set', async () => {
+    setLiveChannelKeys('meshcore', {
+      radioNodeId: 7,
+      keyByIndex: { 2: 'mc:reach' },
+    });
+    setReachCheckPreferredChannel({
+      identityId: IDENTITY,
+      channelKey: 'mc:reach',
+      channelName: '#cm-reach',
+      channelIndex: 2,
+    });
+    renderPanel({
+      reachCheckAvailable: true,
+      initialDmTarget: 42,
+      meshcoreChannelSources: [
+        { index: 0, name: 'Public', secret: new Uint8Array(16).fill(1) },
+        { index: 2, name: '#cm-reach', secret: await cmReachSecret() },
+      ],
+      nodes: new Map([[42, { num: 42, user: { longName: 'Peer', shortName: 'PEER' } }]]),
+    });
+    expect(screen.queryByRole('button', { name: 'Reach check' })).toBeNull();
+  });
+
+  it('hides the toolbar button on the wrong channel when preferred is set', async () => {
+    setLiveChannelKeys('meshcore', {
+      radioNodeId: 7,
+      keyByIndex: { 0: 'mc:public', 2: 'mc:reach' },
+    });
+    setReachCheckPreferredChannel({
+      identityId: IDENTITY,
+      channelKey: 'mc:reach',
+      channelName: '#cm-reach',
+      channelIndex: 2,
+    });
+    renderPanel({
+      reachCheckAvailable: true,
+      meshcoreChannelSources: [
+        { index: 0, name: 'Public', secret: new Uint8Array(16).fill(1) },
+        { index: 2, name: '#cm-reach', secret: await cmReachSecret() },
+      ],
+    });
+    expect(screen.queryByRole('button', { name: 'Reach check' })).toBeNull();
+  });
+
+  it('shows the toolbar button on the preferred channel', async () => {
+    setLiveChannelKeys('meshcore', {
+      radioNodeId: 7,
+      keyByIndex: { 2: 'mc:reach' },
+    });
+    setReachCheckPreferredChannel({
+      identityId: IDENTITY,
+      channelKey: 'mc:reach',
+      channelName: '#cm-reach',
+      channelIndex: 2,
+    });
+    renderPanel({
+      reachCheckAvailable: true,
+      initialChannelTarget: 2,
+      meshcoreChannelSources: [
+        { index: 0, name: 'Public', secret: new Uint8Array(16).fill(1) },
+        { index: 2, name: '#cm-reach', secret: await cmReachSecret() },
+      ],
+    });
+    expect(screen.getByRole('button', { name: 'Reach check' })).toBeInTheDocument();
   });
 
   it('asks for a server first and is busy while the dialog is open', async () => {

@@ -122,6 +122,8 @@ export interface MeshMapShellProps {
   panelAnchor?: string;
   /** When set, enables the wardrive map tool for this identity. */
   wardriveIdentityId?: string | null;
+  /** Active map protocol — gates site-planner SF/BW controls. */
+  protocol?: MeshProtocol;
 }
 
 /**
@@ -147,6 +149,7 @@ export function MeshMapShell({
   children,
   panelAnchor,
   wardriveIdentityId = null,
+  protocol = 'meshtastic',
 }: MeshMapShellProps) {
   const basemapId = useMapLayerStore((s) => s.basemapId);
   const showIncidents = useMapLayerStore((s) => s.showIncidents);
@@ -197,7 +200,7 @@ export function MeshMapShell({
         <LocateMeControl onLocateMe={onLocateMe} />
         <MeasureControl />
         <TerrainProfileControl />
-        <SitePlannerControls />
+        <SitePlannerControls protocol={protocol} />
         {wardriveIdentityId ? <WardriveMapControls identityId={wardriveIdentityId} /> : null}
         {meshTilesAvailable() && (
           <TileLayer

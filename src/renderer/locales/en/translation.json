@@ -6388,6 +6388,10 @@
     "serverInvalid": "Enter an https:// address.",
     "serverNotPublic": "Use the server's public internet address.",
     "serverSaveFailed": "Could not save the address. Try again.",
+    "preferredChannelLabel": "Show button only in this channel",
+    "preferredChannelAny": "Any channel (default)",
+    "preferredChannelHelp": "Optional. When set, the Chat reach-check button appears only in this MeshCore channel.",
+    "preferredChannelAria": "Preferred reach-check channel",
     "lineWaiting": "Reach check: waiting for observers",
     "lineResults": "Reach check: {{summary}}",
     "lineFinished": "Reach check finished: {{summary}}",
@@ -7664,7 +7668,7 @@
     "replyToUser": "Reply to {{nickname}}"
   },
   "meshProfiles": {
-    "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
+    "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history, MQTT broker settings, and channel recognition after you reconnect the radios for that mesh.",
     "headerSwitcherAria": "Active mesh profile",
     "sectionTitle": "Mesh profiles",
     "createHeading": "New profile",

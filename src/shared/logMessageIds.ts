@@ -634,8 +634,8 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL0617: 'src/renderer/components/RrcPanel.tsx:1322',
   mcL0618: 'src/renderer/components/ScanQrDisclosure.tsx:96',
   mcL0619: 'src/renderer/components/SecurityPanel.tsx:269',
-  mcL0620: 'src/renderer/components/SecurityPanel.tsx:296',
-  mcL0621: 'src/renderer/components/SecurityPanel.tsx:330',
+  mcL0620: 'src/renderer/components/AdminPanelDeviceSecuritySections.tsx:218',
+  mcL0621: 'src/renderer/components/AdminPanelDeviceSecuritySections.tsx:254',
   mcL0622: 'src/renderer/components/SecurityPanel.tsx:414',
   mcL0623: 'src/renderer/components/SecurityPanel.tsx:439',
   mcL0624: 'src/renderer/components/SecurityPanel.tsx:465',
@@ -1559,6 +1559,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1547: 'src/renderer/hooks/meshcore/meshcoreConnSideEffects.ts:waitingBatchSave',
   mcL1548: 'src/main/index.ts:reachCheckIpcRegisterFailed',
   mcL1549: 'src/main/index.ts:beaconIpcRegisterFailed',
+  mcL1550: 'src/renderer/lib/meshProfiles/meshProfileSwitchTeardown.ts:rfDisconnectFailed',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

@@ -205,9 +205,11 @@ export function notifyMeshProfileMqttRebound(): void {
 }
 
 /**
- * Tear down live MQTT, swap profile-scoped storage + secrets, refresh ConnectionPanel, reconnect.
+ * Stash/disconnect/restore MQTT prefs for a profile switch without reconnecting.
+ * Call {@link launchMqttAfterMeshProfileSwitch} after the target profile's runtime
+ * identity refs are rebound so ingest does not write under the previous identity.
  */
-export async function rebindMqttForMeshProfileSwitch(
+export async function prepareMqttForMeshProfileSwitch(
   fromProfileId: MeshProfileId | null,
   toProfileId: MeshProfileId,
 ): Promise<void> {
@@ -234,6 +236,10 @@ export async function rebindMqttForMeshProfileSwitch(
     throw err;
   }
   notifyMeshProfileMqttRebound();
+}
+
+/** Auto-launch MQTT for all protocols after identity rebind on profile switch. */
+export async function launchMqttAfterMeshProfileSwitch(): Promise<void> {
   await Promise.allSettled([
     tryAutoLaunchMqtt('meshtastic'),
     tryAutoLaunchMqtt('meshcore'),

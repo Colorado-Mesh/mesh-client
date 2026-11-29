@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next';
 import type { DetectedFlashDevice } from '@/renderer/lib/flasher/deviceFirmwareBoards';
 import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
 import type { ProtocolCapabilities } from '@/renderer/lib/radio/BaseRadioProvider';
-import type { ConfigTargetContext } from '@/renderer/lib/types';
+import type { ConfigTargetContext, MeshProtocol } from '@/renderer/lib/types';
 
+import { AdminPanelDeviceSecuritySections } from './AdminPanelDeviceSecuritySections';
 import CapabilityUnavailableHint from './CapabilityUnavailableHint';
 import { ConfirmModal } from './ConfirmModal';
 import { DeviceFirmwareFlashSection } from './flasher/DeviceFirmwareFlashSection';
 import MeshtasticRemoteShellSection from './MeshtasticRemoteShellSection';
+import type { SecurityConfig } from './SecurityPanel';
 import { useToast } from './Toast';
 import { buttonClassName } from './ui/Button';
 
@@ -38,6 +40,18 @@ export interface Props {
   onFactoryResetConfig?: () => Promise<void>;
   /** Radio identity for the USB firmware flasher (board detection, battery, connection type). */
   firmwareFlashDevice?: DetectedFlashDevice;
+  protocol?: MeshProtocol;
+  onSetConfig?: (config: unknown) => Promise<void>;
+  onCommit?: () => Promise<void>;
+  securityConfig?: SecurityConfig | null;
+  onExportPrivateKey?: () => Promise<Uint8Array | null>;
+  onImportPrivateKey?: (privateKey: Uint8Array) => Promise<boolean>;
+  localNodeNum?: number | null;
+  localNodeLabel?: string;
+  meshcorePublicKey?: Uint8Array | null;
+  meshcoreNodeId?: number | null;
+  onExportDeviceBackup?: () => Promise<string | null>;
+  onImportDeviceBackup?: (raw: string, mode: 'replace' | 'merge') => Promise<void>;
 }
 
 export default function AdminPanel({
@@ -52,6 +66,18 @@ export default function AdminPanel({
   onEnterDfu,
   onFactoryResetConfig,
   firmwareFlashDevice,
+  protocol,
+  onSetConfig,
+  onCommit,
+  securityConfig,
+  onExportPrivateKey,
+  onImportPrivateKey,
+  localNodeNum,
+  localNodeLabel,
+  meshcorePublicKey,
+  meshcoreNodeId,
+  onExportDeviceBackup,
+  onImportDeviceBackup,
 }: Props) {
   const { t } = useTranslation();
   const { addToast } = useToast();
@@ -261,6 +287,25 @@ export default function AdminPanel({
         isConnected={isConnected}
         targetNodeNum={isRemoteTarget ? configTarget.nodeNum : null}
       />
+
+      {onSetConfig && onCommit ? (
+        <AdminPanelDeviceSecuritySections
+          configTarget={configTarget}
+          onSetConfig={onSetConfig}
+          onCommit={onCommit}
+          isConnected={isConnected}
+          securityConfig={securityConfig ?? null}
+          protocol={protocol}
+          onExportPrivateKey={onExportPrivateKey}
+          onImportPrivateKey={onImportPrivateKey}
+          localNodeNum={localNodeNum}
+          localNodeLabel={localNodeLabel}
+          meshcorePublicKey={meshcorePublicKey}
+          meshcoreNodeId={meshcoreNodeId}
+          onExportDeviceBackup={onExportDeviceBackup}
+          onImportDeviceBackup={onImportDeviceBackup}
+        />
+      ) : null}
 
       {/* ═══ Danger Zone ═══ */}
       {capabilities?.hasFactoryReset === false && (

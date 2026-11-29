@@ -113,7 +113,7 @@ export function DeviceBackupSection({
         <button
           type="button"
           disabled={disabled || exportBusy}
-          data-setting-anchor="security.deviceBackup.export"
+          data-setting-anchor="admin.deviceBackup.export"
           aria-label={t('deviceBackup.exportAria')}
           className={buttonClassName('secondary', 'sm')}
           onClick={() => {
@@ -125,7 +125,7 @@ export function DeviceBackupSection({
         <button
           type="button"
           disabled={disabled || importBusy}
-          data-setting-anchor="security.deviceBackup.import"
+          data-setting-anchor="admin.deviceBackup.import"
           aria-label={t('deviceBackup.importAria')}
           className={buttonClassName('secondary', 'sm')}
           onClick={() => {

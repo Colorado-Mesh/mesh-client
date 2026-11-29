@@ -9466,7 +9466,11 @@
     "errorChannelTimeout": "チャンネルは追加されましたが、チャットに表示されませんでした。もう一度お試しください。",
     "errorAddFailed": "{{name}}をラジオに追加できませんでした。",
     "errorChanged": "チェック中にラジオまたはそのチャンネルが変更されたため、何も送信されませんでした。もう一度お試しください。",
-    "serverSaveFailed": "アドレスを保存できませんでした。もう一度お試しください。"
+    "serverSaveFailed": "アドレスを保存できませんでした。もう一度お試しください。",
+    "preferredChannelLabel": "このチャンネルでのみボタンを表示",
+    "preferredChannelAny": "すべてのチャンネル（デフォルト）",
+    "preferredChannelHelp": "任意。設定すると、チャットのリーチチェックボタンはこの MeshCore チャンネルでのみ表示されます。",
+    "preferredChannelAria": "リーチチェックの優先チャンネル"
   },
   "sitePlanner": {
     "button": "Site plan",

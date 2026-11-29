@@ -9466,7 +9466,11 @@
     "errorChannelTimeout": "Se ha añadido el canal, pero no ha aparecido en el chat. Inténtalo de nuevo.",
     "errorAddFailed": "No se ha podido añadir {{name}} a la radio.",
     "errorChanged": "La radio o sus canales cambiaron durante la comprobación, por lo que no se envió nada. Inténtalo de nuevo.",
-    "serverSaveFailed": "No se ha podido guardar la dirección. Inténtalo de nuevo."
+    "serverSaveFailed": "No se ha podido guardar la dirección. Inténtalo de nuevo.",
+    "preferredChannelLabel": "Mostrar el botón solo en este canal",
+    "preferredChannelAny": "Cualquier canal (predeterminado)",
+    "preferredChannelHelp": "Opcional. Si se configura, el botón de comprobación de alcance en el chat solo aparece en este canal MeshCore.",
+    "preferredChannelAria": "Canal preferido de comprobación de alcance"
   },
   "sitePlanner": {
     "button": "Site plan",
