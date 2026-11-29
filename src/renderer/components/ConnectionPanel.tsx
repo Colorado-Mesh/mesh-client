@@ -1340,7 +1340,9 @@ export default function ConnectionPanel({
   const clearPendingHistoryReplace = useCallback(() => {
     pendingHistoryRowIdRef.current = null;
   }, []);
-  /** Non-zero while a manual BLE Connect scan/picker attempt is live; Cancel / reset zeroes it. */
+  /** Monotonic source of BLE Connect attempt IDs (never reset on Cancel). */
+  const manualBleScanAttemptSeqRef = useRef(0);
+  /** Active manual BLE Connect attempt id; `0` when idle. Cancel / reset clears only this. */
   const manualBleScanAttemptRef = useRef(0);
   const lastConnectionBleDeviceNameFallbackRef = useRef(lastConnection?.bleDeviceName);
   lastConnectionBleDeviceNameFallbackRef.current = lastConnection?.bleDeviceName;
@@ -2182,7 +2184,8 @@ export default function ConnectionPanel({
 
     if (connectionType === 'ble') {
       // Manual Connect always scans so users can choose another radio.
-      const bleScanAttempt = ++manualBleScanAttemptRef.current;
+      const bleScanAttempt = ++manualBleScanAttemptSeqRef.current;
+      manualBleScanAttemptRef.current = bleScanAttempt;
       setConnectionStage('connectionPanel.stageScanning');
       try {
         await startGattScanningWithRetry(protocol, {

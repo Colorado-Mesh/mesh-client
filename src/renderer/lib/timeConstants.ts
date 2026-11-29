@@ -48,6 +48,16 @@ export const MESHCOM_SERIAL_INFO_BUDGET_MS = 15 * MS_PER_SECOND;
 export const MESHCOM_SERIAL_WX_COLLECT_MS = 1500;
 
 /**
+ * Post-wake serial delivery probe budget for MeshCom: settle + callsign `--info` poll + `--wx`
+ * (+1s slack). Must stay ≥ the settings refresh path so a healthy slow board is not marked failed.
+ */
+export const MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS =
+  MESHCOM_SERIAL_POST_OPEN_SETTLE_MS +
+  MESHCOM_SERIAL_INFO_BUDGET_MS +
+  MESHCOM_SERIAL_WX_COLLECT_MS +
+  MS_PER_SECOND;
+
+/**
  * Wait for BLE companion `CONFFIN` (or fall back to `--info`) after MeshCom connect.
  * Firmware holds the config burst ~3s after `{HELLO}`, then drains TYP JSON at ~300ms
  * each (plus MH list) before `CONFFIN` — 5s was often too short.

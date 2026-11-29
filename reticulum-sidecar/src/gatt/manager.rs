@@ -307,12 +307,12 @@ impl GattManager {
         };
 
         let scan_profile = profiles[0];
-        // Drop any idle Cancel so it cannot poison this attempt; Cancel during the loop sets it again.
-        self.scan_cancel.store(false, Ordering::SeqCst);
         {
             let mut reg = self.registry.lock().await;
             reg.acquire_scan(scan_profile)?;
         }
+        // Clear only after the lease is ours — a ScanBusy reject must not drop another scan's Cancel.
+        self.clear_scan_cancel();
         let result = async {
             let mut out = Vec::new();
             for profile in profiles {
@@ -337,6 +337,18 @@ impl GattManager {
             let _ = reg.release_scan(scan_profile);
         }
         result
+    }
+
+    /// Drop retained Cancel state for the scan that just acquired the registry lease.
+    fn clear_scan_cancel(&self) {
+        self.scan_cancel.store(false, Ordering::SeqCst);
+        match &self.backend {
+            GattBackend::Fake(b) => b.clear_scan_abort_pending(),
+            #[cfg(feature = "gatt-ble")]
+            GattBackend::Btleplug(b) => b.clear_scan_abort_pending(),
+            #[cfg(not(feature = "gatt-ble"))]
+            GattBackend::Disabled => {}
+        }
     }
 
     /// Abort an in-flight `scan` sleep so Cancel can release the adapter promptly.
@@ -780,6 +792,28 @@ mod tests {
         first.await.unwrap().unwrap();
 
         // Without the cancel latch, "all" would enter a second blocking profile after abort.
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn scan_busy_reject_does_not_clear_active_cancel_latch() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("all", 1).await });
+        fake.wait_for_scan_hold().await;
+        mgr.cancel_scan();
+        // A concurrent start must fail busy without wiping the in-flight Cancel latch.
+        let busy = mgr.scan("meshcore", 1).await.unwrap_err();
+        assert_eq!(busy.code, GattErrorCode::ScanBusy);
+        let finished = tokio::time::timeout(std::time::Duration::from_secs(2), first)
+            .await
+            .expect("cancelled all-mode scan must not hang on a later profile");
+        finished.unwrap().unwrap();
+
         fake.set_block_scan_until_abort(false);
         assert!(mgr.scan("meshcore", 1).await.is_ok());
     }

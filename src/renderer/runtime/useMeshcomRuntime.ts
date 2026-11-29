@@ -70,6 +70,7 @@ import {
 } from '../lib/sessions/meshcomSession';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';
 import { messageRecordsToChatMessages, nodeRecordsToMeshNodeMap } from '../lib/storeRecordAdapters';
+import { MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS } from '../lib/timeConstants';
 import type {
   ConnectionType,
   DeviceState,
@@ -716,6 +717,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         startMeshcomSerialWatchdog(driverIdentityId);
         if (isSerialPostWakeUntrusted()) {
           const probeIdentityId = driverIdentityId;
+          // Probe timeout must cover settle + callsign budget + --wx (not the shared 10s default).
           void runSerialDeliveryProbe(
             'meshcom',
             async () => {
@@ -723,6 +725,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
               if (!snap) throw new Error('settings refresh returned no snapshot');
             },
             {
+              timeoutMs: MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS,
               isCurrent: () =>
                 driverIdentityIdRef.current === probeIdentityId &&
                 connectionParamsRef.current?.rfType === 'serial',
