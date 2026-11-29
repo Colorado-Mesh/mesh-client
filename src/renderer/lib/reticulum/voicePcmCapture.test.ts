@@ -125,7 +125,6 @@ describe('voicePcmCapture', () => {
       { scriptProcessorBufferSize: 2048 },
     );
     expect(handle.kind).toBe('scriptprocessor');
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- asserting fallback path
     expect(ctx.createScriptProcessor).toHaveBeenCalledWith(2048, 1, 1);
     handle.disconnect();
     expect(disconnect).toHaveBeenCalled();
