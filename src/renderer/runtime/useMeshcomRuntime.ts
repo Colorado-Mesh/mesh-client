@@ -403,16 +403,27 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   );
 
   const handleRfConnectFailure = useCallback(
-    async (type: MeshcomRfTransportType, failedDriverIdentityId?: string) => {
-      // Only tear down the open that failed — never fall back to driverIdentityIdRef
-      // (a concurrent wake reconnect may already own a different attached session).
-      if (failedDriverIdentityId) {
+    async (
+      type: MeshcomRfTransportType,
+      failedDriverIdentityId?: string,
+      failedTransportId?: string,
+    ) => {
+      // Prefer slot-scoped teardown so a failed open cannot kill a concurrent live session
+      // that reuses the same MeshCom identity.
+      if (failedTransportId) {
+        await connectionDriver.disconnectTransport(failedTransportId).catch((e: unknown) => {
+          console.debug('[useMeshcomRuntime] connect failure teardown ' + errLikeToLogString(e));
+        });
+      } else if (failedDriverIdentityId) {
         await connectionDriver.disconnect(failedDriverIdentityId).catch((e: unknown) => {
           console.debug('[useMeshcomRuntime] connect failure teardown ' + errLikeToLogString(e));
         });
       }
-      if (driverIdentityIdRef.current && driverIdentityIdRef.current !== failedDriverIdentityId) {
-        return;
+      const retained = driverIdentityIdRef.current;
+      if (retained && retained !== failedDriverIdentityId) {
+        // Protect a genuinely live concurrent session; clear a stale retained id with no transport.
+        if (connectionDriver.getHandle(retained)) return;
+        driverIdentityIdRef.current = null;
       }
       driverIdentityIdRef.current = null;
       detachIngest();
@@ -730,6 +741,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
 
   const connect = useCallback(
     async (type: MeshcomRfTransportType, httpAddress?: string, blePeripheralId?: string) => {
+      // Capture before any await so power-resume can supersede during prepareRfConnect / import.
+      // prepareRfConnect does not bump rfOpenGenerationRef.
+      const openGen = ++rfOpenGenerationRef.current;
       await prepareRfConnect(type);
       // Provisional reconnect target before open/attach — MeshCore parity. Without this, a
       // failed first BLE open leaves connectionLoss=true (banner Reconnect) but no peripheral
@@ -749,8 +763,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         blePeripheralId: type === 'ble' ? blePeripheralId : undefined,
         serialPortId: type === 'serial' ? meshcomSerialPortId : undefined,
       };
+      if (openGen !== rfOpenGenerationRef.current) return;
       const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
-      const openGen = ++rfOpenGenerationRef.current;
+      if (openGen !== rfOpenGenerationRef.current) return;
       let opened: Awaited<ReturnType<typeof openMeshComTransport>> | undefined;
       try {
         opened = await openMeshComTransport(type, {
@@ -759,7 +774,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           portSignature: meshcomSerialPortId,
         });
         if (openGen !== rfOpenGenerationRef.current) {
-          await connectionDriver.disconnect(opened.driverIdentityId).catch((e: unknown) => {
+          await connectionDriver.disconnectTransport(opened.transportId).catch((e: unknown) => {
             console.debug(
               '[useMeshcomRuntime] superseded connect disconnect ' + errLikeToLogString(e),
             );
@@ -781,8 +796,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         await attachRfSession(opened.driverIdentityId, type);
       } catch (err) {
         if (openGen !== rfOpenGenerationRef.current) {
-          if (opened?.driverIdentityId) {
-            await connectionDriver.disconnect(opened.driverIdentityId).catch((e: unknown) => {
+          if (opened?.transportId) {
+            await connectionDriver.disconnectTransport(opened.transportId).catch((e: unknown) => {
               console.debug(
                 '[useMeshcomRuntime] superseded connect failure disconnect ' +
                   errLikeToLogString(e),
@@ -792,7 +807,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           throw err;
         }
         console.warn('mcL1184 [useMeshcomRuntime] connect failed ' + errLikeToLogString(err));
-        await handleRfConnectFailure(type, opened?.driverIdentityId);
+        await handleRfConnectFailure(type, opened?.driverIdentityId, opened?.transportId);
         throw err;
       }
     },
@@ -815,9 +830,11 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       if (type === 'serial') {
         // Take the armed guard before prepareRfConnect, which clears explicitDisconnect.
         const serialOpenGuard = consumeProtocolSerialAutoConnectOpenGuard('meshcom');
-        await prepareRfConnect('serial');
-        const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
         const openGen = ++rfOpenGenerationRef.current;
+        await prepareRfConnect('serial');
+        if (openGen !== rfOpenGenerationRef.current) return;
+        const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
+        if (openGen !== rfOpenGenerationRef.current) return;
         let opened: Awaited<ReturnType<typeof openMeshComTransport>> | undefined;
         try {
           // Auto-connect has no user gesture — never fall back to requestPort().
@@ -832,7 +849,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             explicitDisconnectRef.current ||
             isProtocolSerialAutoConnectOpenRejected(serialOpenGuard)
           ) {
-            await connectionDriver.disconnect(opened.driverIdentityId).catch((e: unknown) => {
+            await connectionDriver.disconnectTransport(opened.transportId).catch((e: unknown) => {
               console.debug(
                 '[useMeshcomRuntime] serial auto-connect aborted ' + errLikeToLogString(e),
               );
@@ -846,8 +863,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           await attachRfSession(opened.driverIdentityId, 'serial');
         } catch (err) {
           if (openGen !== rfOpenGenerationRef.current) {
-            if (opened?.driverIdentityId) {
-              await connectionDriver.disconnect(opened.driverIdentityId).catch((e: unknown) => {
+            if (opened?.transportId) {
+              await connectionDriver.disconnectTransport(opened.transportId).catch((e: unknown) => {
                 console.debug(
                   '[useMeshcomRuntime] superseded serial auto-connect disconnect ' +
                     errLikeToLogString(e),
@@ -856,7 +873,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             }
             throw err;
           }
-          await handleRfConnectFailure('serial', opened?.driverIdentityId);
+          await handleRfConnectFailure('serial', opened?.driverIdentityId, opened?.transportId);
           if (isMeshcomSerialNeedsReselectError(err)) {
             markSerialNeedsReselectExhausted();
           }
@@ -892,13 +909,15 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         rfReconnectRef.current.beginAttempt(attempt);
         const run = async () => {
           rfReconnectRef.current.beginOpening();
-          let openedDriverIdentityId: string | undefined;
+          let openedTransportId: string | undefined;
           const openGen = ++rfOpenGenerationRef.current;
           try {
             // Preserve attempt budget — prepareRfConnect without this resets to 0 and cancels
             // the reconnect controller (reconnect storm on Windows Web Serial).
             await prepareRfConnect(params.rfType, { preserveReconnectState: true });
+            if (openGen !== rfOpenGenerationRef.current) return;
             const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
+            if (openGen !== rfOpenGenerationRef.current) return;
             const opened = await openMeshComTransport(params.rfType, {
               blePeripheralId: params.blePeripheralId,
               host:
@@ -911,9 +930,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
               portSignature: params.rfType === 'serial' ? params.serialPortId : undefined,
               allowPortPicker: params.rfType === 'serial' ? false : undefined,
             });
-            openedDriverIdentityId = opened.driverIdentityId;
+            openedTransportId = opened.transportId;
             if (openGen !== rfOpenGenerationRef.current) {
-              await connectionDriver.disconnect(opened.driverIdentityId).catch((e: unknown) => {
+              await connectionDriver.disconnectTransport(opened.transportId).catch((e: unknown) => {
                 console.debug(
                   '[useMeshcomRuntime] superseded reconnect disconnect ' + errLikeToLogString(e),
                 );
@@ -929,21 +948,23 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             await attachRfSession(opened.driverIdentityId, params.rfType);
           } catch (err) {
             if (openGen !== rfOpenGenerationRef.current) {
-              if (openedDriverIdentityId) {
-                await connectionDriver.disconnect(openedDriverIdentityId).catch((e: unknown) => {
-                  console.debug(
-                    '[useMeshcomRuntime] superseded reconnect failure disconnect ' +
-                      errLikeToLogString(e),
-                  );
-                });
+              if (openedTransportId) {
+                await connectionDriver
+                  .disconnectTransport(openedTransportId)
+                  .catch((e: unknown) => {
+                    console.debug(
+                      '[useMeshcomRuntime] superseded reconnect failure disconnect ' +
+                        errLikeToLogString(e),
+                    );
+                  });
               }
               return;
             }
             console.warn(
               `mcL1185 [useMeshcomRuntime] reconnect attempt=${attempt} ${errLikeToLogString(err)}`,
             );
-            if (openedDriverIdentityId) {
-              await connectionDriver.disconnect(openedDriverIdentityId).catch((e: unknown) => {
+            if (openedTransportId) {
+              await connectionDriver.disconnectTransport(openedTransportId).catch((e: unknown) => {
                 console.debug('[useMeshcomRuntime] reconnect teardown ' + errLikeToLogString(e));
               });
             }

@@ -34,7 +34,7 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     expect(body).not.toBe('');
     expect(body).toContain('allowPortPicker: false');
     expect(body).toMatch(
-      /consumeProtocolSerialAutoConnectOpenGuard\('meshcom'\)[\s\S]*?opened = await openMeshComTransport\([\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?connectionDriver\.disconnect\(opened\.driverIdentityId\)/,
+      /consumeProtocolSerialAutoConnectOpenGuard\('meshcom'\)[\s\S]*?opened = await openMeshComTransport\([\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?connectionDriver\.disconnectTransport\(opened\.transportId\)/,
     );
     expect(body).toContain('isMeshcomSerialNeedsReselectError');
     expect(body).toContain('markSerialNeedsReselectExhausted');
@@ -97,14 +97,21 @@ describe('useMeshcomRuntime BLE reconnect latch (regression)', () => {
     const powerResume = extractUseCallbackBody(RUNTIME_SOURCE, 'onPowerResume');
     expect(powerResume).toContain('rfOpenGenerationRef.current += 1');
     const connect = extractUseCallbackBody(RUNTIME_SOURCE, 'connect');
-    expect(connect).toContain('const openGen = ++rfOpenGenerationRef.current');
+    // openGen must be captured before prepareRfConnect / import awaits.
+    expect(connect.indexOf('const openGen = ++rfOpenGenerationRef.current')).toBeLessThan(
+      connect.indexOf('await prepareRfConnect'),
+    );
     expect(connect).toMatch(/openGen !== rfOpenGenerationRef\.current/);
+    expect(connect).toContain('disconnectTransport(opened.transportId)');
+    expect(connect).not.toMatch(
+      /openGen !== rfOpenGenerationRef\.current\) \{\s*await connectionDriver\.disconnect\(opened/,
+    );
     const failure = extractUseCallbackBody(RUNTIME_SOURCE, 'handleRfConnectFailure');
     expect(failure).not.toContain('driverIdentityId ?? driverIdentityIdRef.current');
-    expect(failure).toMatch(
-      /driverIdentityIdRef\.current &&\s*driverIdentityIdRef\.current !== failedDriverIdentityId/,
-    );
+    expect(failure).toContain('connectionDriver.getHandle(retained)');
+    expect(failure).toContain('disconnectTransport(failedTransportId)');
     const reconnect = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptReconnect');
     expect(reconnect).toContain('const openGen = ++rfOpenGenerationRef.current');
+    expect(reconnect).toContain('disconnectTransport');
   });
 });

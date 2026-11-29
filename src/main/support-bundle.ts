@@ -287,9 +287,18 @@ async function readFileTailOrEmpty(filePath: string, maxBytes: number): Promise<
       if (st.size <= maxBytes) {
         return await fh.readFile();
       }
+      const windowStart = st.size - maxBytes;
       const buf = Buffer.alloc(maxBytes);
-      const { bytesRead } = await fh.read(buf, 0, maxBytes, st.size - maxBytes);
+      const { bytesRead } = await fh.read(buf, 0, maxBytes, windowStart);
       const slice = buf.subarray(0, bytesRead);
+      // Preserve a window that already starts at a line boundary; otherwise drop the partial first line.
+      let beginsAtLineBoundary = windowStart === 0;
+      if (windowStart > 0) {
+        const prev = Buffer.alloc(1);
+        const { bytesRead: prevRead } = await fh.read(prev, 0, 1, windowStart - 1);
+        beginsAtLineBoundary = prevRead === 1 && prev[0] === 0x0a;
+      }
+      if (beginsAtLineBoundary) return slice;
       const nl = slice.indexOf(0x0a);
       if (nl < 0) return Buffer.alloc(0);
       return slice.subarray(nl + 1);

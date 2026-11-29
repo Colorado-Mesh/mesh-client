@@ -27,7 +27,9 @@ describe('hidden protocol wake', () => {
     resumeCb = null;
     consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     consoleDebugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
-    connectSpy = vi.spyOn(connectionDriver, 'connect').mockResolvedValue('identity-test');
+    connectSpy = vi
+      .spyOn(connectionDriver, 'connect')
+      .mockResolvedValue({ identityId: 'identity-test', transportId: 't-test' });
     delaySpy = vi
       .spyOn(systemPowerState, 'delayUnlessSuspended')
       .mockImplementation(() => new Promise(() => {}));

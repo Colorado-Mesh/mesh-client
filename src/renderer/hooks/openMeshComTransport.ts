@@ -4,6 +4,8 @@ import type { ConnectionType, IdentityId, TransportParams } from '../lib/types';
 
 export interface OpenMeshComTransportResult {
   driverIdentityId: IdentityId;
+  /** Slot created for this open — release with disconnectTransport, not identity-wide disconnect. */
+  transportId: string;
   handle: unknown;
 }
 
@@ -53,13 +55,13 @@ export async function openMeshComTransport(
   } = {},
 ): Promise<OpenMeshComTransportResult> {
   const params = meshcomTransportParams(type, opts);
-  const identityId = await connectionDriver.connect('meshcom', params);
-  const handle = connectionDriver.getHandle(identityId);
+  const { identityId, transportId } = await connectionDriver.connect('meshcom', params);
+  const handle = connectionDriver.getSlot(transportId)?.handle ?? null;
   if (!handle) {
-    await connectionDriver.disconnect(identityId).catch((e: unknown) => {
+    await connectionDriver.disconnectTransport(transportId).catch((e: unknown) => {
       console.debug('[openMeshComTransport] rollback disconnect ' + String(e));
     });
     throw new Error('[openMeshComTransport] ConnectionDriver.connect returned no handle');
   }
-  return { driverIdentityId: identityId, handle };
+  return { driverIdentityId: identityId, transportId, handle };
 }

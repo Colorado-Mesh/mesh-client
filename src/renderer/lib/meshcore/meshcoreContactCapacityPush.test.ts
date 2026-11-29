@@ -123,6 +123,20 @@ describe('meshcoreContactCapacityPush', () => {
     unsub();
   });
 
+  it('does not notify subscribers when localStorage write fails', () => {
+    const seen: boolean[] = [];
+    const unsub = subscribeMeshcoreContactsFullAlarmDismissed((value) => {
+      seen.push(value);
+    });
+    const setItem = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    writeMeshcoreContactsFullAlarmDismissed(true);
+    expect(seen).toEqual([]);
+    setItem.mockRestore();
+    unsub();
+  });
+
   it('clears permanent dismiss when enabling auto-offload', async () => {
     writeMeshcoreContactsFullAlarmDismissed(true);
     writeMeshcoreAutoOffloadWhenFull(true);

@@ -2285,7 +2285,7 @@ export function useMeshtasticRuntime() {
             ? transportOpts.httpAddress
             : undefined,
       });
-      const identityId = await connectionDriver.connect('meshtastic', params);
+      const { identityId } = await connectionDriver.connect('meshtastic', params);
       meshtasticDriverConnectedRef.current = true;
       const device = connectionDriver.getHandle(identityId) as MeshDevice | null;
       if (!device) {
