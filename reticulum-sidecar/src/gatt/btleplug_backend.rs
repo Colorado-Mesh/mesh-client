@@ -977,6 +977,10 @@ impl BleBackend for BtleplugBackend {
             // out and the Cached fallback hangs for minutes, so post-failure recovery never
             // runs. UUID probe is spawn_blocking-bounded; on Found, reconnect so btleplug
             // clears empty ble_services entries before discover.
+            // WinRT GetGattServicesForUuid during the probe can emit a transient
+            // DeviceDisconnected on some adapters/radios (MeshCom NUS / dual-central). Hold the
+            // recovery latch for the probe itself — Found still uses windows_recovery_reconnect
+            // which re-arms the latch for its intentional drop.
             #[cfg(target_os = "windows")]
             if wants_windows_keep_alive(profile)
                 && remaining_until(deadline)
@@ -991,9 +995,11 @@ impl BleBackend for BtleplugBackend {
                         addr, profile,
                     ) {
                         Ok(req) => {
-                            match super::windows_gatt_uuid_probe::probe_profile_characteristics(req)
-                                .await
-                            {
+                            ignore_recovery_disconnect.store(true, Ordering::SeqCst);
+                            let probe_outcome =
+                                super::windows_gatt_uuid_probe::probe_profile_characteristics(req)
+                                    .await;
+                            match probe_outcome {
                                 super::windows_gatt_uuid_probe::UuidProbeOutcome::Found => {
                                     tracing::info!(
                                         target: "gatt",
@@ -1001,6 +1007,7 @@ impl BleBackend for BtleplugBackend {
                                         "gatt: windows pre-discover UUID probe found characteristics — reconnecting to refresh btleplug cache"
                                     );
                                     keep_alive = None;
+                                    // windows_recovery_reconnect clears the latch when done.
                                     keep_alive = windows_recovery_reconnect(
                                         &peripheral,
                                         profile,
@@ -1010,6 +1017,7 @@ impl BleBackend for BtleplugBackend {
                                     .await?;
                                 }
                                 outcome => {
+                                    ignore_recovery_disconnect.store(false, Ordering::SeqCst);
                                     tracing::info!(
                                         target: "gatt",
                                         ?outcome,
@@ -1073,11 +1081,13 @@ impl BleBackend for BtleplugBackend {
                             addr, profile,
                         ) {
                             Ok(req) => {
-                                match super::windows_gatt_uuid_probe::probe_profile_characteristics(
-                                    req,
-                                )
-                                .await
-                                {
+                                ignore_recovery_disconnect.store(true, Ordering::SeqCst);
+                                let probe_outcome =
+                                    super::windows_gatt_uuid_probe::probe_profile_characteristics(
+                                        req,
+                                    )
+                                    .await;
+                                match probe_outcome {
                                     super::windows_gatt_uuid_probe::UuidProbeOutcome::Found => {
                                         tracing::info!(
                                             target: "gatt",
@@ -1102,6 +1112,7 @@ impl BleBackend for BtleplugBackend {
                                         .await;
                                     }
                                     outcome => {
+                                        ignore_recovery_disconnect.store(false, Ordering::SeqCst);
                                         tracing::warn!(
                                             target: "gatt",
                                             ?outcome,

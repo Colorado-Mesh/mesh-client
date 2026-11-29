@@ -38,6 +38,8 @@ describe('MeshcoreContactSettingsSection', () => {
         onMeshcoreContactsShowRefreshControlChange={vi.fn()}
         meshcoreAutoOffloadWhenFull={false}
         onMeshcoreAutoOffloadWhenFullChange={vi.fn()}
+        meshcoreContactsFullAlarmDismissed={false}
+        onMeshcoreContactsFullAlarmDismissedChange={vi.fn()}
         onApply={onApply}
       />,
     );
@@ -69,6 +71,8 @@ describe('MeshcoreContactSettingsSection', () => {
         onMeshcoreContactsShowRefreshControlChange={vi.fn()}
         meshcoreAutoOffloadWhenFull={false}
         onMeshcoreAutoOffloadWhenFullChange={vi.fn()}
+        meshcoreContactsFullAlarmDismissed={false}
+        onMeshcoreContactsFullAlarmDismissedChange={vi.fn()}
         onApply={vi.fn().mockResolvedValue(undefined)}
         onClearAllContacts={onClearAllContacts}
       />,
@@ -102,6 +106,8 @@ describe('MeshcoreContactSettingsSection overwrite-oldest note', () => {
         onMeshcoreContactsShowRefreshControlChange={vi.fn()}
         meshcoreAutoOffloadWhenFull={opts.autoOffload}
         onMeshcoreAutoOffloadWhenFullChange={vi.fn()}
+        meshcoreContactsFullAlarmDismissed={false}
+        onMeshcoreContactsFullAlarmDismissedChange={vi.fn()}
         onApply={vi.fn()}
       />,
     );
@@ -141,6 +147,8 @@ describe('MeshcoreContactSettingsSection consistency', () => {
         onMeshcoreContactsShowRefreshControlChange={vi.fn()}
         meshcoreAutoOffloadWhenFull={false}
         onMeshcoreAutoOffloadWhenFullChange={vi.fn()}
+        meshcoreContactsFullAlarmDismissed={false}
+        onMeshcoreContactsFullAlarmDismissedChange={vi.fn()}
         onApply={vi.fn()}
       />,
     );
@@ -163,6 +171,8 @@ describe('MeshcoreContactSettingsSection consistency', () => {
         onMeshcoreContactsShowRefreshControlChange={vi.fn()}
         meshcoreAutoOffloadWhenFull={false}
         onMeshcoreAutoOffloadWhenFullChange={vi.fn()}
+        meshcoreContactsFullAlarmDismissed={false}
+        onMeshcoreContactsFullAlarmDismissedChange={vi.fn()}
         onApply={vi.fn()}
       />,
     );
@@ -187,6 +197,8 @@ describe('MeshcoreContactSettingsSection consistency', () => {
         onMeshcoreContactsShowRefreshControlChange={vi.fn()}
         meshcoreAutoOffloadWhenFull={false}
         onMeshcoreAutoOffloadWhenFullChange={vi.fn()}
+        meshcoreContactsFullAlarmDismissed={false}
+        onMeshcoreContactsFullAlarmDismissedChange={vi.fn()}
         onApply={vi.fn()}
       />,
     );

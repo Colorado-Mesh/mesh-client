@@ -28,7 +28,7 @@ export async function openMeshCoreTransport(
     host: opts.host,
     portSignature: opts.portSignature ?? undefined,
   });
-  const identityId = await connectionDriver.connect('meshcore', params, {
+  const { identityId } = await connectionDriver.connect('meshcore', params, {
     skipDiscoverSelf: opts.skipDiscoverSelf === true,
   });
   const conn = connectionDriver.getHandle(identityId);

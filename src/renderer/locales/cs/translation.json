@@ -3179,7 +3179,10 @@
     "autoOffloadWhenFull": "Automatické vypnutí, když je rádio plné",
     "autoOffloadWhenFullLabel": "Automatické vyložení po zaplnění",
     "autoOffloadWhenFullDesc": "Když je úložiště zpráv o kontaktech plné, automaticky odešlete kontakty do databáze aplikace (stejně jako Offload).",
-    "overwriteOldestEvictsNote": "Přepsat nejstarší je také zapnuto. Rádio nahradí staré kontakty bez jejich uložení do aplikace; automatické načtení se pokusí spustit jako první, ale kontakty vyměněné během odpojení aplikace se ztratí."
+    "overwriteOldestEvictsNote": "Přepsat nejstarší je také zapnuto. Rádio nahradí staré kontakty bez jejich uložení do aplikace; automatické načtení se pokusí spustit jako první, ale kontakty vyměněné během odpojení aplikace se ztratí.",
+    "contactsFullAlarmDismiss": "Nepřipomínat plné rádiové kontakty",
+    "contactsFullAlarmDismissLabel": "Nepřipomínat plné kontakty",
+    "contactsFullAlarmDismissDesc": "Skryje trvalý toast alarmu plných kontaktů. Ruční offload a odznak počtu kontaktů zůstanou dostupné. Vypněte pro obnovení připomínek."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Telemetrické soukromí",
@@ -5451,7 +5454,8 @@
       "unreachable": "nedostupné",
       "unknown": "neznámá chyba"
     },
-    "frequencyRangeError": "Zadejte frekvenci mezi {{min}} a {{max}} MHz."
+    "frequencyRangeError": "Zadejte frekvenci mezi {{min}} a {{max}} MHz.",
+    "contactsFullAlarmDontRemind": "Nepřipomínat"
   },
   "rawPacketLog": {
     "filterPackets": "Filtrační balíčky",

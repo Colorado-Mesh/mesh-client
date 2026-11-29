@@ -3148,7 +3148,10 @@
     "autoOffloadWhenFull": "ラジオがいっぱいになると自動オフロード",
     "autoOffloadWhenFullLabel": "いっぱいになると自動オフロード",
     "autoOffloadWhenFullDesc": "コンパニオンが連絡先のストレージがいっぱいであると報告すると、連絡先をアプリデータベースに自動的にオフロードします（オフロードと同じ）。",
-    "overwriteOldestEvictsNote": "古いものを上書きもオンになっています。ラジオは古い連絡先をアプリに保存せずに置き換えます。自動オフロードは最初に実行されますが、アプリが切断されている間に置き換えられた連絡先は失われます。"
+    "overwriteOldestEvictsNote": "古いものを上書きもオンになっています。ラジオは古い連絡先をアプリに保存せずに置き換えます。自動オフロードは最初に実行されますが、アプリが切断されている間に置き換えられた連絡先は失われます。",
+    "contactsFullAlarmDismiss": "無線連絡先がいっぱいでも再通知しない",
+    "contactsFullAlarmDismissLabel": "連絡先がいっぱいでも再通知しない",
+    "contactsFullAlarmDismissDesc": "連絡先がいっぱいの固定アラームトーストを非表示にします。手動オフロードと連絡先数バッジは引き続き利用できます。オフにすると通知が戻ります。"
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "テレメトリーのプライバシー",
@@ -5405,7 +5408,8 @@
       "unreachable": "UNREACHABLE",
       "unknown": "不明なエラー"
     },
-    "frequencyRangeError": "{{min}}～{{max}} MHzの周波数を入力してください。"
+    "frequencyRangeError": "{{min}}～{{max}} MHzの周波数を入力してください。",
+    "contactsFullAlarmDontRemind": "再通知しない"
   },
   "rawPacketLog": {
     "filterPackets": "パケットをフィルタリングする",

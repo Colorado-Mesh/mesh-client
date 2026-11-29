@@ -34,7 +34,7 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     expect(body).not.toBe('');
     expect(body).toContain('allowPortPicker: false');
     expect(body).toMatch(
-      /consumeProtocolSerialAutoConnectOpenGuard\('meshcom'\)[\s\S]*?opened = await openMeshComTransport\([\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?connectionDriver\.disconnect\(opened\.driverIdentityId\)/,
+      /consumeProtocolSerialAutoConnectOpenGuard\('meshcom'\)[\s\S]*?opened = await openMeshComTransport\([\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?connectionDriver\.disconnectTransport\(opened\.transportId\)/,
     );
     expect(body).toContain('isMeshcomSerialNeedsReselectError');
     expect(body).toContain('markSerialNeedsReselectExhausted');
@@ -65,5 +65,53 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     expect(RUNTIME_SOURCE).toContain('if (isReconnectingRef.current) return;');
     expect(RUNTIME_SOURCE).toContain('serialNeedsReselectRef');
     expect(RUNTIME_SOURCE).toContain('serialNeedsReselect: true');
+  });
+});
+
+describe('useMeshcomRuntime BLE reconnect latch (regression)', () => {
+  it('provisionally latches blePeripheralId and lastConnection before open', () => {
+    const body = extractUseCallbackBody(RUNTIME_SOURCE, 'connect');
+    expect(body).not.toBe('');
+    // Must write connectionParamsRef before openMeshComTransport so a failed first BLE
+    // open still leaves a peripheral id for runtime reconnect / banner storage.
+    const paramsIdx = body.indexOf('connectionParamsRef.current = {');
+    const openIdx = body.indexOf('openMeshComTransport(type');
+    expect(paramsIdx).toBeGreaterThanOrEqual(0);
+    expect(openIdx).toBeGreaterThan(paramsIdx);
+    expect(body).toMatch(
+      /type === 'ble' && blePeripheralId[\s\S]*?saveLastConnection\('meshcom', \{ type: 'ble', bleDeviceId: blePeripheralId \}\)/,
+    );
+    expect(body).toContain("blePeripheralId: type === 'ble' ? blePeripheralId : undefined");
+  });
+
+  it('BLE connectAutomatic delegates to connect so the provisional latch runs', () => {
+    const body = extractUseCallbackBody(RUNTIME_SOURCE, 'connectAutomatic');
+    expect(body).not.toBe('');
+    expect(body).toMatch(
+      /if \(type === 'ble'\) \{[\s\S]*?await connect\('ble', undefined, blePeripheralId\)/,
+    );
+  });
+
+  it('invalidates in-flight opens on power resume and only tears down the failed open', () => {
+    expect(RUNTIME_SOURCE).toContain('rfOpenGenerationRef');
+    const powerResume = extractUseCallbackBody(RUNTIME_SOURCE, 'onPowerResume');
+    expect(powerResume).toContain('rfOpenGenerationRef.current += 1');
+    const connect = extractUseCallbackBody(RUNTIME_SOURCE, 'connect');
+    // openGen must be captured before prepareRfConnect / import awaits.
+    expect(connect.indexOf('const openGen = ++rfOpenGenerationRef.current')).toBeLessThan(
+      connect.indexOf('await prepareRfConnect'),
+    );
+    expect(connect).toMatch(/openGen !== rfOpenGenerationRef\.current/);
+    expect(connect).toContain('disconnectTransport(opened.transportId)');
+    expect(connect).not.toMatch(
+      /openGen !== rfOpenGenerationRef\.current\) \{\s*await connectionDriver\.disconnect\(opened/,
+    );
+    const failure = extractUseCallbackBody(RUNTIME_SOURCE, 'handleRfConnectFailure');
+    expect(failure).not.toContain('driverIdentityId ?? driverIdentityIdRef.current');
+    expect(failure).toContain('connectionDriver.getHandle(retained)');
+    expect(failure).toContain('disconnectTransport(failedTransportId)');
+    const reconnect = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptReconnect');
+    expect(reconnect).toContain('const openGen = ++rfOpenGenerationRef.current');
+    expect(reconnect).toContain('disconnectTransport');
   });
 });
