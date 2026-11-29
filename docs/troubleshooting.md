@@ -546,6 +546,10 @@ See also wake recovery under [Sleep, wake, and long-running sessions](#sleep-wak
 
 See [development-environment.md](development-environment.md) for OS-specific serial setup and driver guidance.
 
+### Silicon Labs CP210x (including Spec5 / Heltec USB-UART)
+
+On Windows and Linux, CP210x drivers often assert **DTR/RTS** when the port opens, which can reset or hold an ESP32. For USB VID **`10C4`** (Silicon Labs), mesh-client deasserts DTR/RTS right after open so Meshtastic / MeshCore / MeshCom companion links are not stuck silent. The first connect may still pulse-reset once (unavoidable on CP210x). For other USB vendor IDs (Espressif native CDC, RAK, CH340, …), mesh-client changes no DTR/RTS state on any protocol.
+
 ### Windows: Dual CP2105 Standard and Enhanced COM ports
 
 **Symptoms:** Device Manager shows **Silicon Labs Dual CP2105 USB to UART Bridge: Standard COM Port (COMx)** and **Enhanced COM Port (COMy)** with healthy drivers. Auto-reconnect opens a port but Configure never finishes, or the Log shows `Multiple matching serial devices found` / `No matching previously used serial device found`.
@@ -558,6 +562,28 @@ See [development-environment.md](development-environment.md) for OS-specific ser
 2. Connection → **Select serial port** (do not rely only on Restore / auto-connect).
 3. Grant **Standard** first; if Configure hangs, Disconnect and grant **Enhanced**. Keep whichever reaches configured — board wiring decides which UART is the companion link.
 4. If both hang, quit mesh-client, unplug/replug USB, or reboot Windows once, then retry Standard → Enhanced.
+
+### macOS: Seeed Wio Tracker L1 / USB stuck Connecting
+
+**Symptoms:** MeshCore (or Meshtastic) Connection stays **Connecting** / **Auto-reconnect in progress…**. Log may show:
+
+- `[proto=meshtastic] mcL0762 … auto-connect timed out after 30s`
+- `mcL0962 [meshtasticTransportLoss] serial link lost`
+- `mcL1131 [serialDeliveryHealth] transport-loss` (often with `protocol=meshtastic`)
+- `Could not cleanly disconnect serial port` / repeating `Error sending packet … CLOSED writable stream`
+- Console.app: `AppleUSBXHCIPipe` abort on Seeed Wio Tracker L1 endpoint `0x82`
+
+The MeshCore tab can show Connecting even when **Meshtastic** still holds USB (check Log for `meshtasticTransportLoss` / `Error sending packet`).
+
+**Cause (most common):** Meshtastic USB serial auto-connect starts on launch, times out without tearing down, and leaves a wedged Web Serial session while you work on MeshCore. Some Seeed boards also expose **more than one** CDC ACM interface (`cu.usbmodem*`); auto-connect may bind a non-companion UART.
+
+**What to do:**
+
+1. Switch to the **Meshtastic** protocol tab → **Disconnect** (cancel Connecting if needed). Clear any saved Meshtastic USB serial if you do not use Meshtastic on this radio.
+2. Quit mesh-client fully, unplug/replug USB, reopen.
+3. On the **MeshCore** tab → **Select serial port** and pick the modem that names the Wio / MeshCore companion (not Bluetooth-Incoming, debug-console, or wlan-debug). If an orange banner says another protocol still has USB serial, disconnect that protocol first.
+4. Prefer a build that **aborts** RF auto-connect after 30s (not only logs `mcL0762`) and serializes cross-protocol USB claims.
+5. BLE companion is a workaround when USB CDC stays flaky.
 
 ### Linux: serial port access denied
 

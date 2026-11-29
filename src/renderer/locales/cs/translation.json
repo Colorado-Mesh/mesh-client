@@ -2046,7 +2046,9 @@
       "nearestBadge": "Nejbližší",
       "nearestOption": "{{label}} (nejbližší)"
     },
-    "coloradoServerNote": "Colorado Mesh je určeno pro uživatele sítě v oblasti Colorada. Níže vyberte kód IATA místního letiště pro předponu tématu MQTT."
+    "coloradoServerNote": "Colorado Mesh je určeno pro uživatele sítě v oblasti Colorada. Níže vyberte kód IATA místního letiště pro předponu tématu MQTT.",
+    "savedDevicesConnected": "Připojeno",
+    "savedDevicesConnectedAria": "{{name}} je aktivní připojení"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nepodařilo se načíst členy: {{message}}",
@@ -9452,7 +9454,10 @@
     "rmFirmwareOnlyHint": "K dispozici pouze s firmwarem MeshCom RM / kocel",
     "rmFirmwareRequired": "{{command}} vyžaduje firmware MeshCom RM (např. kocel 4.40a-rm5). Tento uzel hlásí {{version}}.",
     "rmFirmwareUnknownVersion": "zásoby (ne RM)",
-    "sendFailedToast": "Příkaz se nezdařil."
+    "sendFailedToast": "Příkaz se nezdařil.",
+    "serialHeldByOtherProtocol": "{{protocols}} stále obsahuje tento sériový port USB. Odpojte sériovou relaci tohoto protokolu a poté připojte MeshCom přes sériové rozhraní nebo BLE pro načtení konfigurace zařízení.",
+    "settingsNotLoaded": "Konfigurace zařízení ještě nebyla načtena z rádia.",
+    "refreshSettings": "Obnovit z rádia"
   },
   "meshcomWatchlist": {
     "label": "Seznam sledovaných volacích značek MeshCom",

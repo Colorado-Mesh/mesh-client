@@ -2022,7 +2022,9 @@
       "nearestBadge": "Dichtbijzijnd",
       "nearestOption": "{{label}} (dichtstbijzijnd)"
     },
-    "coloradoServerNote": "Colorado Mesh is voor mesh-gebruikers in de regio Colorado. Kies hieronder de IATA-code van je lokale luchthaven voor het onderwerpvoorvoegsel MQTT."
+    "coloradoServerNote": "Colorado Mesh is voor mesh-gebruikers in de regio Colorado. Kies hieronder de IATA-code van je lokale luchthaven voor het onderwerpvoorvoegsel MQTT.",
+    "savedDevicesConnected": "Verbonden",
+    "savedDevicesConnectedAria": "{{name}} is de actieve verbinding"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Kan leden niet laden: {{message}}",
@@ -9367,7 +9369,10 @@
     "rmFirmwareOnlyHint": "Alleen beschikbaar op MeshCom RM-/kocel-firmware",
     "rmFirmwareRequired": "{{command}} heeft MeshCom RM-firmware nodig (bijv. kocel 4.40a-rm5). Dit knooppunt rapporteert {{version}}.",
     "rmFirmwareUnknownVersion": "voorraad (niet-RM)",
-    "sendFailedToast": "Opdracht mislukt."
+    "sendFailedToast": "Opdracht mislukt.",
+    "serialHeldByOtherProtocol": "{{protocols}} heeft nog steeds deze USB seriële poort. Verbreek de seriële sessie van dat protocol en verbind vervolgens MeshCom via serieel of BLE om de apparaatconfiguratie te laden.",
+    "settingsNotLoaded": "De apparaatconfiguratie is nog niet vanaf de radio geladen.",
+    "refreshSettings": "Vernieuwen vanaf radio"
   },
   "meshcomWatchlist": {
     "label": "Watchlist voor MeshCom-roepnamen",

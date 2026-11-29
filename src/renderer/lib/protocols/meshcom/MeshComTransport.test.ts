@@ -15,7 +15,9 @@ vi.mock('../../connection', () => ({
 }));
 
 vi.mock('../../serialPortClaim', () => ({
-  releaseConflictingSerialSessions: vi.fn().mockResolvedValue(undefined),
+  withExclusiveSerialPortClaim: vi.fn(
+    async (_protocol: string, _port: SerialPort, open: () => Promise<unknown>) => open(),
+  ),
   logLoraSerialConnectedSnapshot: vi.fn(),
 }));
 
@@ -24,7 +26,7 @@ vi.mock('../../serialPortRecovery', () => ({
 }));
 
 import { closeSerialPortIfOpen } from '../../connection';
-import { releaseConflictingSerialSessions } from '../../serialPortClaim';
+import { withExclusiveSerialPortClaim } from '../../serialPortClaim';
 import { openSerialPortWithTimeout } from '../../serialPortRecovery';
 
 vi.mock('../../serialPortSignature', async (importOriginal) => {
@@ -57,6 +59,7 @@ function mockSerialPort(opts?: {
   portId?: string;
   usbVendorId?: number;
   usbProductId?: number;
+  setSignals?: SerialPort['setSignals'];
 }): SerialPort {
   return {
     readable: {
@@ -77,6 +80,7 @@ function mockSerialPort(opts?: {
     open: vi.fn(),
     close: vi.fn(),
     forget: vi.fn(),
+    setSignals: opts?.setSignals ?? vi.fn().mockResolvedValue(undefined),
   } as unknown as SerialPort;
 }
 
@@ -194,13 +198,18 @@ describe('MeshComTransport', () => {
   it('serial opens Web Serial at 115200 and pipes readable chunks', async () => {
     openMock.mockClear();
     closeMock.mockClear();
-    vi.mocked(releaseConflictingSerialSessions).mockClear();
+    vi.mocked(withExclusiveSerialPortClaim).mockClear();
 
     let releaseResolve: (() => void) | undefined;
     const releasePending = new Promise<void>((resolve) => {
       releaseResolve = resolve;
     });
-    vi.mocked(releaseConflictingSerialSessions).mockImplementationOnce(() => releasePending);
+    vi.mocked(withExclusiveSerialPortClaim).mockImplementationOnce(
+      async (_protocol, _port, open) => {
+        await releasePending;
+        return open();
+      },
+    );
 
     const written: Uint8Array[] = [];
     let readResolve: ((result: ReadableStreamReadResult<Uint8Array>) => void) | undefined;
@@ -230,6 +239,7 @@ describe('MeshComTransport', () => {
       open: vi.fn(),
       close: vi.fn(),
       forget: vi.fn(),
+      setSignals: vi.fn().mockResolvedValue(undefined),
     } as unknown as SerialPort;
 
     Object.defineProperty(navigator, 'serial', {
@@ -242,7 +252,11 @@ describe('MeshComTransport', () => {
 
     const connectPromise = createMeshComConnection({ transport: 'serial' });
     await vi.waitFor(() => {
-      expect(releaseConflictingSerialSessions).toHaveBeenCalledWith('meshcom', port);
+      expect(withExclusiveSerialPortClaim).toHaveBeenCalledWith(
+        'meshcom',
+        port,
+        expect.any(Function),
+      );
     });
     expect(closeMock).not.toHaveBeenCalled();
     expect(openMock).not.toHaveBeenCalled();
@@ -290,6 +304,7 @@ describe('MeshComTransport', () => {
       expect.stringContaining('mcL1503 [MeshComTransport] no granted serial ports'),
     );
     expect(openMock).toHaveBeenCalledWith(port, 115200, 'MeshCom serial open');
+    // CP210x DTR/RTS hygiene lives in openSerialPortWithTimeout (mocked here).
     expect(conn.getSerialPort?.()).toBe(port);
     await conn.close();
     warn.mockRestore();

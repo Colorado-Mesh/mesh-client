@@ -805,7 +805,7 @@ function emitExtUdpEvents(
  * Serial/BLE console line:
  * - `{CALL}text` / `::text` → chat inject
  * - other lines (e.g. `--info` replies) → device_log for the Device Commands console
- * - outbound `--` echoes are ignored
+ * - outbound `--cmd` echoes are ignored; firmware banners like `--MeshCom 4.40a …` are kept
  */
 function emitConsoleTextLine(
   handle: MeshComDeviceHandle,
@@ -813,7 +813,9 @@ function emitConsoleTextLine(
   emit: (event: DomainEvent) => void,
 ): void {
   const trimmed = line.trim();
-  if (!trimmed || trimmed.startsWith('--')) return;
+  if (!trimmed) return;
+  // Drop command echoes (`--info`, `--wx …`); keep `--MeshCom …` firmware banner.
+  if (/^--(?!MeshCom\b)/i.test(trimmed)) return;
 
   const now = Date.now();
   const brace = /^\{([^}]+)\}(.*)$/.exec(trimmed);

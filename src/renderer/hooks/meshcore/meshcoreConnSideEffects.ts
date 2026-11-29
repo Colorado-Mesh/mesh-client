@@ -66,6 +66,7 @@ import { usePathHistoryStore } from '../../stores/pathHistoryStore';
 import type {
   MeshcoreConnSideEffectsCtx,
   ProcessWaitingMessagesOptions,
+  ProcessWaitingMessagesResult,
 } from './meshcoreConnSideEffectsCtx';
 import { MAX_DEVICE_LOGS, meshcoreDmAckKeyU32 } from './meshcoreHookPreamble';
 import {
@@ -95,6 +96,10 @@ type WaitingMessageItemDeps = Parameters<typeof processMeshcoreWaitingMessageIte
 interface MeshcoreWaitingMessagesDrainDeps {
   meshcoreHookMountedRef: RefObject<boolean>;
   meshcoreIdentityIdRef: RefObject<string | null>;
+  /** True while this attach's drain is still the live session (false after detach). */
+  isDrainCurrent: () => boolean;
+  /** Identity captured when this drain started — flush must not follow a later identity switch. */
+  boundIdentityId: string | null;
   connectionType: 'ble' | 'serial' | 'tcp';
   readNodes: () => Map<number, MeshNode>;
   addMessagesBatch: (msgs: ChatMessage[]) => void;
@@ -202,13 +207,21 @@ function flushMeshcoreWaitingBatch(opts: FlushMeshcoreWaitingBatchOptions): void
 
 function flushMeshcoreWaitingState(
   state: MeshcoreWaitingMessagesDrainState,
-  deps: Pick<MeshcoreWaitingMessagesDrainDeps, 'meshcoreIdentityIdRef' | 'addMessagesBatch'>,
+  deps: Pick<
+    MeshcoreWaitingMessagesDrainDeps,
+    'isDrainCurrent' | 'boundIdentityId' | 'addMessagesBatch'
+  >,
 ): void {
+  if (!deps.isDrainCurrent()) {
+    state.pendingMessages.length = 0;
+    state.dirtyNodeIds.clear();
+    return;
+  }
   flushMeshcoreWaitingBatch({
     pendingMessages: state.pendingMessages,
     dirtyNodeIds: state.dirtyNodeIds,
     workingNodes: state.workingNodes,
-    identityId: deps.meshcoreIdentityIdRef.current,
+    identityId: deps.boundIdentityId,
     addMessagesBatch: deps.addMessagesBatch,
   });
 }
@@ -281,13 +294,16 @@ async function drainWaitingMessagesManual(
   flushMeshcoreWaitingState(state, deps);
 }
 
+/** Result of one incremental MsgWaiting drain pass. */
+type MeshcoreIncrementalDrainResult = 'ok' | 'stopped' | 'transport-dead';
+
 /** Pull queued messages via syncNextMessage (fallback / empty-queue end). */
 async function drainWaitingMessagesIncremental(
   conn: MeshCoreConnection,
   state: MeshcoreWaitingMessagesDrainState,
   deps: MeshcoreWaitingMessagesDrainDeps,
   syncNextTimeoutMs: number = MESHCORE_SYNC_NEXT_MESSAGE_TIMEOUT_MS,
-): Promise<boolean> {
+): Promise<MeshcoreIncrementalDrainResult> {
   let silentDrainExhaustedCap = false;
   for (let i = 0; i < MESHCORE_SYNC_NEXT_MESSAGE_MAX_PER_DRAIN; i += 1) {
     if (!deps.meshcoreHookMountedRef.current) break;
@@ -303,23 +319,33 @@ async function drainWaitingMessagesIncremental(
       if (isMeshcoreSyncNextMessageTimeoutError(e)) {
         break;
       }
+      if (isMeshcoreWaitingMessagesTransportDeadError(e)) {
+        // TCP OpenHop / peer FIN mid-drain — leave Sync now visible; reopen owns recovery.
+        logMeshcoreWaitingMessagesDrainError(
+          'incremental syncNextMessage transport dead',
+          e,
+          false,
+        );
+        flushMeshcoreWaitingState(state, deps);
+        return 'transport-dead';
+      }
       throw e;
     }
     const item = normalizeMeshcoreWaitingMessageItem(raw);
     if (!item) break;
     await ingestMeshcoreWaitingMessageItem(item, state, deps);
     // Re-check after await — unmount during ingest must not flush / chain follow-ups.
-    if (!deps.meshcoreHookMountedRef.current) return false;
+    if (!deps.meshcoreHookMountedRef.current) return 'stopped';
     if (i === MESHCORE_SYNC_NEXT_MESSAGE_MAX_PER_DRAIN - 1) {
       silentDrainExhaustedCap = true;
     }
   }
-  if (!deps.meshcoreHookMountedRef.current) return false;
+  if (!deps.meshcoreHookMountedRef.current) return 'stopped';
   if (silentDrainExhaustedCap) {
     requestMeshcoreWaitingMessagesFollowUp();
   }
   flushMeshcoreWaitingState(state, deps);
-  return true;
+  return 'ok';
 }
 
 /**
@@ -331,15 +357,27 @@ async function drainWaitingMessagesSilent(
   state: MeshcoreWaitingMessagesDrainState,
   deps: MeshcoreWaitingMessagesDrainDeps,
   opts?: { incrementalOnly?: boolean; syncNextTimeoutMs?: number },
-): Promise<void> {
+): Promise<ProcessWaitingMessagesResult> {
   const syncNextTimeoutMs = opts?.syncNextTimeoutMs ?? MESHCORE_SYNC_NEXT_MESSAGE_TIMEOUT_MS;
   const preferIncremental =
     opts?.incrementalOnly || shouldPreferMeshcoreSilentIncrementalDrain(deps.connectionType);
   if (preferIncremental) {
     // Incremental success must not clear the silent-bulk timeout circuit — only a real
     // getWaitingMessages success (below) or disconnect/teardown reset may re-probe bulk.
-    await drainWaitingMessagesIncremental(conn, state, deps, syncNextTimeoutMs);
-    return;
+    const incrementalResult = await drainWaitingMessagesIncremental(
+      conn,
+      state,
+      deps,
+      syncNextTimeoutMs,
+    );
+    if (incrementalResult === 'transport-dead') {
+      // Fail open to Sync now when TCP died before we knew a queue depth.
+      if (deps.isDrainCurrent()) {
+        deps.setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+      }
+      return 'transport-dead';
+    }
+    return incrementalResult === 'stopped' ? 'skipped' : 'ok';
   }
 
   const attemptId = beginMeshcoreSilentBulkAttempt();
@@ -354,24 +392,24 @@ async function drainWaitingMessagesSilent(
       console.debug(
         '[renderer/hooks/meshcore/meshcoreConnSideEffects] late bulk after abandon ignored',
       );
-      return;
+      return 'skipped';
     }
-    if (!deps.meshcoreHookMountedRef.current) return;
+    if (!deps.meshcoreHookMountedRef.current) return 'skipped';
     noteMeshcoreSilentBulkSuccess();
     const arr = normalizeMeshcoreWaitingMessageBatch(msgs);
     if (arr.length === 0) {
-      return;
+      return 'ok';
     }
     state.syncTotal = arr.length;
     state.progressActive = true;
     deps.setWaitingMessagesSyncProgress({ processed: 0, total: arr.length });
     for (const m of arr) {
-      if (!deps.meshcoreHookMountedRef.current) return;
-      if (!isMeshcoreSilentBulkAttemptCurrent(attemptId)) return;
+      if (!deps.meshcoreHookMountedRef.current) return 'skipped';
+      if (!isMeshcoreSilentBulkAttemptCurrent(attemptId)) return 'skipped';
       await ingestMeshcoreWaitingMessageItem(m, state, deps);
       // Re-check after await — unmount/supersession must not flush partial state.
-      if (!deps.meshcoreHookMountedRef.current) return;
-      if (!isMeshcoreSilentBulkAttemptCurrent(attemptId)) return;
+      if (!deps.meshcoreHookMountedRef.current) return 'skipped';
+      if (!isMeshcoreSilentBulkAttemptCurrent(attemptId)) return 'skipped';
       if (
         state.processed % MESHCORE_WAITING_MESSAGES_BATCH_YIELD === 0 ||
         state.pendingMessages.length >= MESHCORE_WAITING_MESSAGES_BATCH_YIELD
@@ -379,15 +417,18 @@ async function drainWaitingMessagesSilent(
         flushMeshcoreWaitingState(state, deps);
       }
     }
-    if (!deps.meshcoreHookMountedRef.current) return;
-    if (!isMeshcoreSilentBulkAttemptCurrent(attemptId)) return;
+    if (!deps.meshcoreHookMountedRef.current) return 'skipped';
+    if (!isMeshcoreSilentBulkAttemptCurrent(attemptId)) return 'skipped';
     flushMeshcoreWaitingState(state, deps);
-    return;
+    return 'ok';
   } catch (e: unknown) {
     if (isMeshcoreWaitingMessagesTransportDeadError(e)) {
       // Transport dead — reconnect owns link; do not fallback or disconnect here.
       logMeshcoreWaitingMessagesDrainError('silent bulk transport dead', e, false);
-      return;
+      if (deps.isDrainCurrent()) {
+        deps.setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+      }
+      return 'transport-dead';
     }
     if (
       isMeshcoreWaitingMessagesBulkFallbackError(e) ||
@@ -397,7 +438,7 @@ async function drainWaitingMessagesSilent(
       const stillOwner = isMeshcoreSilentBulkAttemptCurrent(attemptId);
       // Abandon bulk ownership so a late getWaitingMessages resolve cannot ingest.
       abandonMeshcoreSilentBulkAttempt(attemptId);
-      if (!stillOwner || !deps.meshcoreHookMountedRef.current) return;
+      if (!stillOwner || !deps.meshcoreHookMountedRef.current) return 'skipped';
       if (isMeshcoreGetWaitingMessagesTimeoutError(e)) {
         const tripped = noteMeshcoreSilentBulkTimeout();
         if (tripped) {
@@ -410,9 +451,20 @@ async function drainWaitingMessagesSilent(
       state.syncTotal = 0;
       state.progressActive = true;
       deps.setWaitingMessagesSyncProgress({ processed: 0, total: 0 });
-      if (!deps.meshcoreHookMountedRef.current) return;
-      await drainWaitingMessagesIncremental(conn, state, deps, syncNextTimeoutMs);
-      return;
+      if (!deps.meshcoreHookMountedRef.current) return 'skipped';
+      const incrementalResult = await drainWaitingMessagesIncremental(
+        conn,
+        state,
+        deps,
+        syncNextTimeoutMs,
+      );
+      if (incrementalResult === 'transport-dead') {
+        if (deps.isDrainCurrent()) {
+          deps.setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+        }
+        return 'transport-dead';
+      }
+      return incrementalResult === 'stopped' ? 'skipped' : 'ok';
     }
     throw e;
   }
@@ -427,7 +479,7 @@ async function runMeshcoreWaitingMessagesDrain(
   conn: MeshCoreConnection,
   options: { showSyncBanner: boolean; incrementalOnly?: boolean; syncNextTimeoutMs?: number },
   deps: MeshcoreWaitingMessagesDrainDeps,
-): Promise<void> {
+): Promise<ProcessWaitingMessagesResult> {
   const state: MeshcoreWaitingMessagesDrainState = {
     processed: 0,
     bannerActive: false,
@@ -442,11 +494,12 @@ async function runMeshcoreWaitingMessagesDrain(
     deps.setWaitingMessagesSilentDrainActive(true);
     silentDrainUiActive = true;
   }
+  let result: ProcessWaitingMessagesResult = 'ok';
   try {
     if (options.showSyncBanner) {
       await drainWaitingMessagesManual(conn, state, deps);
     } else {
-      await drainWaitingMessagesSilent(conn, state, deps, {
+      result = await drainWaitingMessagesSilent(conn, state, deps, {
         incrementalOnly: options.incrementalOnly,
         syncNextTimeoutMs: options.syncNextTimeoutMs,
       });
@@ -463,6 +516,7 @@ async function runMeshcoreWaitingMessagesDrain(
       deps.setWaitingMessagesSyncProgress(null);
     }
   }
+  return result;
 }
 
 export function attachMeshcoreConnSideEffects(
@@ -625,7 +679,7 @@ export function attachMeshcoreConnSideEffects(
     onDeferredChange: setWaitingMessagesDrainDeferred,
   };
 
-  const scheduleSilentWaitingMessageDrain = (drain: () => Promise<void>) => {
+  const scheduleSilentWaitingMessageDrain = (drain: () => Promise<unknown>) => {
     scheduleMeshcoreWaitingMessagesDrain(drain, waitingMessageDrainScheduleOptions);
   };
 
@@ -651,11 +705,14 @@ export function attachMeshcoreConnSideEffects(
       return;
     }
     const showSyncBanner = manual;
-    scheduleSilentWaitingMessageDrain(() =>
-      processWaitingMessages({ showSyncBanner }).catch((e: unknown) => {
+    scheduleSilentWaitingMessageDrain(async () => {
+      try {
+        await processWaitingMessages({ showSyncBanner });
+      } catch (e: unknown) {
+        console.debug('[renderer/hooks/meshcore/meshcoreConnSideEffects] catch:', e);
         logMeshcoreWaitingMessagesDrainError('getWaitingMessages error', e, showSyncBanner);
-      }),
-    );
+      }
+    });
   };
 
   const buildWaitingMessageItemDeps = (
@@ -669,7 +726,13 @@ export function attachMeshcoreConnSideEffects(
     logTransportLineAsDevice,
   });
 
-  const processWaitingMessages = async (options?: ProcessWaitingMessagesOptions): Promise<void> => {
+  let drainAttachLive = true;
+  const isDrainCurrent = (): boolean =>
+    drainAttachLive && meshcoreHookMountedRef.current && processWaitingMessagesRef.current != null;
+
+  const processWaitingMessages = async (
+    options?: ProcessWaitingMessagesOptions,
+  ): Promise<ProcessWaitingMessagesResult> => {
     if (getMeshcoreProcessWaitingMessagesInFlight()) {
       if (options?.force) {
         requestMeshcoreWaitingMessagesForceFollowUp(options.incrementalOnly === true);
@@ -682,16 +745,22 @@ export function attachMeshcoreConnSideEffects(
     }
     const showSyncBanner = options?.showSyncBanner !== false;
     if (!showSyncBanner && !options?.force && isMeshcoreCompanionDrainDeferred()) {
-      scheduleSilentWaitingMessageDrain(() =>
-        processWaitingMessages(options).catch((e: unknown) => {
+      scheduleSilentWaitingMessageDrain(async () => {
+        try {
+          await processWaitingMessages(options);
+        } catch (e: unknown) {
+          console.debug('[renderer/hooks/meshcore/meshcoreConnSideEffects] catch:', e);
           logMeshcoreWaitingMessagesDrainError('getWaitingMessages error', e, false);
-        }),
-      );
-      return;
+        }
+      });
+      return 'skipped';
     }
     const drainDeps: MeshcoreWaitingMessagesDrainDeps = {
       meshcoreHookMountedRef,
       meshcoreIdentityIdRef,
+      isDrainCurrent,
+      // Bind identity at drain start so a later identity switch cannot redirect the flush.
+      boundIdentityId: meshcoreIdentityIdRef.current,
       connectionType: meshcoreConnectTypeRef.current,
       readNodes,
       addMessagesBatch,
@@ -913,6 +982,7 @@ export function attachMeshcoreConnSideEffects(
   });
 
   return () => {
+    drainAttachLive = false;
     detachListener();
     resetMeshcoreProcessWaitingMessagesSync(
       setWaitingMessagesCount,

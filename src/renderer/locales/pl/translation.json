@@ -2062,7 +2062,9 @@
       "nearestBadge": "Replika",
       "nearestOption": "{{label}} (najbliżej)"
     },
-    "coloradoServerNote": "Colorado Mesh jest przeznaczone dla użytkowników sieci mesh w regionie stanu Kolorado. Wybierz poniżej kod IATA swojego lokalnego lotniska, aby uzyskać prefiks tematu MQTT."
+    "coloradoServerNote": "Colorado Mesh jest przeznaczone dla użytkowników sieci mesh w regionie stanu Kolorado. Wybierz poniżej kod IATA swojego lokalnego lotniska, aby uzyskać prefiks tematu MQTT.",
+    "savedDevicesConnected": "Połączono",
+    "savedDevicesConnectedAria": "{{name}} to aktywne połączenie"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nie udało się załadować członków: {{message}}",
@@ -9511,7 +9513,10 @@
     "rmFirmwareOnlyHint": "Dostępne tylko w oprogramowaniu sprzętowym MeshCom RM / Kocel",
     "rmFirmwareRequired": "{{command}} wymaga oprogramowania sprzętowego MeshCom RM (np. kocel 4.40a-rm5). Ten węzeł zgłasza {{version}}.",
     "rmFirmwareUnknownVersion": "zapasy (nie-RM)",
-    "sendFailedToast": "The command failed."
+    "sendFailedToast": "The command failed.",
+    "serialHeldByOtherProtocol": "{{protocols}} nadal ma ten port szeregowy USB. Odłącz sesję szeregową tego protokołu, a następnie połącz MeshCom przez port szeregowy lub BLE, aby załadować konfigurację urządzenia.",
+    "settingsNotLoaded": "Konfiguracja urządzenia nie została jeszcze załadowana z radia.",
+    "refreshSettings": "Odśwież z radia"
   },
   "meshcomWatchlist": {
     "label": "Lista obserwowanych sygnałów wywoławczych MeshCom",

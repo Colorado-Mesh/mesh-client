@@ -10,6 +10,7 @@ import {
   noteSerialTransportLoss,
   resetSerialDeliveryHealthForTests,
 } from './serialDeliveryHealth';
+import { mockConsoleWarn } from './vitestConsoleMock';
 
 vi.mock('../components/Toast', () => ({
   pushAppToast: vi.fn(),
@@ -28,6 +29,18 @@ describe('serialDeliveryHealth', () => {
 
   afterEach(() => {
     resetSerialDeliveryHealthForTests();
+  });
+
+  it('tags transport-loss with protocol when provided', () => {
+    const { spy: warnSpy, restore } = mockConsoleWarn();
+    try {
+      noteSerialTransportLoss({ connectionType: 'serial', protocol: 'meshtastic' });
+      expect(warnSpy).toHaveBeenCalledWith(
+        'mcL1131 [serialDeliveryHealth] transport-loss protocol=meshtastic',
+      );
+    } finally {
+      restore();
+    }
   });
 
   it('ignores delivery failures when connection is not serial', () => {

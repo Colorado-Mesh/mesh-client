@@ -8,6 +8,7 @@ import type { MeshComDeviceHandle } from '../protocols/MeshComProtocol';
 import {
   MESHCOM_BLE_SETTINGS_WAIT_MS,
   MESHCOM_SERIAL_INFO_COLLECT_MS,
+  MESHCOM_SERIAL_POST_OPEN_SETTLE_MS,
   MESHCOM_SERIAL_WX_COLLECT_MS,
 } from '../timeConstants';
 import type { IdentityId } from '../types';
@@ -48,6 +49,17 @@ function waitForBleConffin(handle: MeshComDeviceHandle, timeoutMs: number): Prom
   });
 }
 
+async function collectAndMergeSerialInfo(
+  handle: MeshComDeviceHandle,
+  lines: string[],
+  sendMeshcomDeviceCommand: Awaited<ReturnType<typeof loadSendMeshcomDeviceCommand>>,
+): Promise<void> {
+  lines.length = 0;
+  await sendMeshcomDeviceCommand(handle, '--info');
+  await sleep(MESHCOM_SERIAL_INFO_COLLECT_MS);
+  mergeMeshcomSerialInfoText(handle.deviceSettings, lines.join('\n'));
+}
+
 async function refreshViaSerialInfo(
   handle: MeshComDeviceHandle,
   identityId: IdentityId,
@@ -62,9 +74,24 @@ async function refreshViaSerialInfo(
   let mheard: MeshcomDeviceSettingsSnapshot['mheard'];
   try {
     const sendMeshcomDeviceCommand = await loadSendMeshcomDeviceCommand();
-    await sendMeshcomDeviceCommand(handle, '--info');
-    await sleep(MESHCOM_SERIAL_INFO_COLLECT_MS);
-    mergeMeshcomSerialInfoText(handle.deviceSettings, lines.join('\n'));
+    // USB open often resets ESP32 via CP210x DTR; wait before the first `--info`.
+    if (handle.transport === 'serial') {
+      await sleep(MESHCOM_SERIAL_POST_OPEN_SETTLE_MS);
+    }
+    await collectAndMergeSerialInfo(handle, lines, sendMeshcomDeviceCommand);
+    if (!handle.deviceSettings.call?.trim()) {
+      const lineCount = lines.length;
+      console.warn(
+        `mcL1520 [refreshMeshcomDeviceSettings] serial --info empty (lines=${lineCount}) — retrying once`,
+      );
+      handle.deviceSettings = emptyMeshcomDeviceSettingsAccum();
+      await collectAndMergeSerialInfo(handle, lines, sendMeshcomDeviceCommand);
+      if (!handle.deviceSettings.call?.trim()) {
+        console.warn(
+          `mcL1521 [refreshMeshcomDeviceSettings] serial --info still empty after retry (lines=${lines.length})`,
+        );
+      }
+    }
     lines.length = 0;
     // Serial HELLO-equivalent does not dump weather; pull `--wx` for Telemetry.
     await sendMeshcomDeviceCommand(handle, '--wx');
@@ -110,16 +137,37 @@ async function refreshViaBle(handle: MeshComDeviceHandle): Promise<MeshcomDevice
   return snapshotMeshcomDeviceSettings(handle.deviceSettings);
 }
 
+/** Coalesce concurrent refreshes per handle so a second click cannot wipe the accumulator. */
+const refreshInFlightByHandle = new WeakMap<
+  MeshComDeviceHandle,
+  Promise<MeshcomDeviceSettingsSnapshot>
+>();
+
 /** Read node settings over Serial/NET Console (`--info` + `--wx` + `--mheard`) or BLE (`{HELLO}` / `--info` + timestamp + `--wx`). */
-export async function refreshMeshcomDeviceSettings(
+export function refreshMeshcomDeviceSettings(
   handle: MeshComDeviceHandle,
   identityId: IdentityId,
 ): Promise<MeshcomDeviceSettingsSnapshot> {
-  if (handle.transport === 'serial' || handle.transport === 'netconsole') {
-    return refreshViaSerialInfo(handle, identityId);
-  }
-  if (handle.transport === 'ble') {
-    return refreshViaBle(handle);
-  }
-  throw new Error('MeshCom device settings require Serial, BLE, or NET Console');
+  const existing = refreshInFlightByHandle.get(handle);
+  if (existing) return existing;
+
+  // Register before any await so a second caller joins this promise (not a competing refresh).
+  const holder: { promise?: Promise<MeshcomDeviceSettingsSnapshot> } = {};
+  holder.promise = (async (): Promise<MeshcomDeviceSettingsSnapshot> => {
+    try {
+      if (handle.transport === 'serial' || handle.transport === 'netconsole') {
+        return await refreshViaSerialInfo(handle, identityId);
+      }
+      if (handle.transport === 'ble') {
+        return await refreshViaBle(handle);
+      }
+      throw new Error('MeshCom device settings require Serial, BLE, or NET Console');
+    } finally {
+      if (refreshInFlightByHandle.get(handle) === holder.promise) {
+        refreshInFlightByHandle.delete(handle);
+      }
+    }
+  })();
+  refreshInFlightByHandle.set(handle, holder.promise);
+  return holder.promise;
 }

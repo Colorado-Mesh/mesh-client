@@ -67,7 +67,8 @@ export interface HumanizeSerialErrorOptions {
   inAppHolders?: readonly MeshProtocol[];
 }
 
-function inAppSerialHoldHint(holders: readonly MeshProtocol[], t: TFunction): string {
+/** Localized “X still has a USB serial connection…” for connect errors and Connecting banners. */
+export function inAppSerialHoldHint(holders: readonly MeshProtocol[], t: TFunction): string {
   const names = holders
     .map((p) => t(`connectionPanel.bleOwner.${p}`))
     .filter((name) => typeof name === 'string' && name.length > 0);

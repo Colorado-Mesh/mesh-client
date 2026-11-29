@@ -29,6 +29,12 @@ export const ANALYSIS_WORKER_REQUEST_TIMEOUT_MS = 60 * MS_PER_SECOND;
  */
 export const MESHCORE_OWNER_INFO_FETCH_DEBOUNCE_MS = 800;
 
+/**
+ * Wait after USB serial open before the first `--info` (ESP32 often reboots once when
+ * CP210x asserts DTR on open; console is silent until boot finishes).
+ */
+export const MESHCOM_SERIAL_POST_OPEN_SETTLE_MS = 2500;
+
 /** Collect Serial `--info` console lines after MeshCom connect before parsing settings. */
 export const MESHCOM_SERIAL_INFO_COLLECT_MS = 2500;
 

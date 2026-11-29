@@ -35,6 +35,8 @@ const RF_AUTO_CONNECT_RE =
  * for the main bundle budget this module is kept out of.
  */
 const LEADING_LOG_ID_RE = /^mcL\d{4,} +/;
+/** Explicit `protocol=<name>` token written into log text by an emitter. */
+const PROTOCOL_TAG_RE = /\bprotocol=(meshtastic|meshcore|meshcom|reticulum)\b/i;
 export const LOG_SOURCE_PROTOCOL_RE =
   /(^|[/:.-])(meshtastic|meshcore|meshcom|reticulum)([/:.-]|$)/i;
 
@@ -53,6 +55,12 @@ export function resolveLogProtocolFromChannel(line: LogLineLike): MeshProtocol |
   }
 
   const { message, source } = line;
+
+  const protocolTag = PROTOCOL_TAG_RE.exec(message);
+  if (protocolTag?.[1]) {
+    const p = parseProtocolToken(protocolTag[1]);
+    if (p) return p;
+  }
 
   const connection = CONNECTION_STACK_RE.exec(message);
   if (connection?.[1]) {

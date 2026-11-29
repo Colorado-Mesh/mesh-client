@@ -45,6 +45,7 @@ import { attachMeshcoreConnSideEffects } from '../hooks/meshcore/meshcoreConnSid
 import type {
   MeshcoreConnSideEffectsCtx,
   ProcessWaitingMessagesOptions,
+  ProcessWaitingMessagesResult,
 } from '../hooks/meshcore/meshcoreConnSideEffectsCtx';
 import {
   buildMeshcoreNodeMapFromDb,
@@ -571,6 +572,7 @@ import {
 import {
   awaitMeshcoreWaitingMessagesDrainIdle,
   endMeshcoreSilentBulkCliPreempt,
+  isMeshcoreWaitingMessagesTransportDeadError,
   logMeshcoreWaitingMessagesDrainError,
   markMeshcoreCompanionTx,
   meshcoreWaitingMessagesPeriodicPollDue,
@@ -1735,8 +1737,15 @@ export function useMeshcoreRuntime() {
   const meshcoreWaitingMessagesPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   /** Stable ref to the current connection's processWaitingMessages fn (set by setupEventListeners). */
   const processWaitingMessagesRef = useRef<
-    ((options?: ProcessWaitingMessagesOptions) => Promise<void>) | null
+    ((options?: ProcessWaitingMessagesOptions) => Promise<ProcessWaitingMessagesResult>) | null
   >(null);
+  /**
+   * OpenHop / dead-bridge TX helper — assigned after `runMeshcoreUserTxWithLiveTcp` is defined.
+   * initConn schedules a drain-only reopen through this when TCP burst leaves a dead bridge.
+   */
+  const runMeshcoreUserTxWithLiveTcpRef = useRef<(<T>(op: () => Promise<T>) => Promise<T>) | null>(
+    null,
+  );
   /** Previous txAirSecs value for calculating channel utilization delta. */
   const prevTxAirSecsRef = useRef<number | null>(null);
   /** Previous timestamp for calculating channel utilization delta. */
@@ -3908,8 +3917,16 @@ export function useMeshcoreRuntime() {
             });
         };
 
+        let proactiveWaitingDrainTransportDead = false;
         try {
-          await processWaitingMessagesRef.current?.({ showSyncBanner: false });
+          const proactiveDrainResult = await processWaitingMessagesRef.current?.({
+            showSyncBanner: false,
+          });
+          // Silent incremental path returns transport-dead without throwing — do not rely on
+          // waitingMessagesCountRef (state commit) to decide the drain-only reopen.
+          if (proactiveDrainResult === 'transport-dead') {
+            proactiveWaitingDrainTransportDead = true;
+          }
         } catch (e: unknown) {
           console.debug('[renderer/runtime/useMeshcoreRuntime] catch:', e);
 
@@ -3918,6 +3935,14 @@ export function useMeshcoreRuntime() {
             e,
             false,
           );
+          if (
+            transportType === 'tcp' &&
+            (isMeshcoreTcpTransportDeadError(e) || isMeshcoreWaitingMessagesTransportDeadError(e))
+          ) {
+            proactiveWaitingDrainTransportDead = true;
+            // Fail open to Sync now when TCP died before a queue depth was known.
+            setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+          }
         }
         // After drain: kick telemetry without blocking post-init companion RPCs (autoadd/time sync).
         void runPostConnectSelfTelemetryIfReady();
@@ -4168,6 +4193,54 @@ export function useMeshcoreRuntime() {
           );
           // Do not auto-launch MQTT here: identity export was skipped with the dead bridge.
           // Reconnect's full init will export JWT then call maybeAutoLaunchMeshcoreMqttAfterIdentity.
+
+          // MsgWaiting may still sit on the companion after peer FIN. After initConn clears
+          // inFlight, reopen once for a drain-only window (same path as OpenHop user TX).
+          const needsDeadBridgeDrain =
+            proactiveWaitingDrainTransportDead || waitingMessagesCountRef.current > 0;
+          if (needsDeadBridgeDrain) {
+            const setupGenAtDeadBridge = setupGen;
+            queueMicrotask(() => {
+              void (async () => {
+                // Yield so initConn's finally can clear meshcoreInitConnInFlightRef.
+                await Promise.resolve();
+                await Promise.resolve();
+                if (meshcoreSetupGenerationRef.current !== setupGenAtDeadBridge) return;
+                if (meshcoreExplicitDisconnectRef.current) return;
+                if (!isMeshcoreTcpOpenHopDeadAccepted() && !meshcoreTcpBridgeDeadRef.current) {
+                  return;
+                }
+                const runTx = runMeshcoreUserTxWithLiveTcpRef.current;
+                if (!runTx) {
+                  setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+                  return;
+                }
+                try {
+                  console.debug(
+                    '[useMeshcoreRuntime] TCP dead-bridge — OpenHop drain-only reopen for MsgWaiting',
+                  );
+                  // Resolve the drain after reopen so we use the new attach's processWaitingMessages
+                  // (bound to the live conn), not the retired pre-FIN closure.
+                  await runTx(async () => {
+                    const drain = processWaitingMessagesRef.current;
+                    if (!drain) {
+                      setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+                      return;
+                    }
+                    await drain({ showSyncBanner: false, incrementalOnly: true });
+                  });
+                } catch (e: unknown) {
+                  console.debug('[renderer/runtime/useMeshcoreRuntime] catch:', e);
+                  logMeshcoreWaitingMessagesDrainError(
+                    'initConn: dead-bridge MsgWaiting reopen failed',
+                    e,
+                    false,
+                  );
+                  setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+                }
+              })();
+            });
+          }
         }
         meshcoreEverConfiguredRef.current = true;
       } finally {
@@ -4239,6 +4312,7 @@ export function useMeshcoreRuntime() {
       // Prefer pending (set right after openMeshCoreTransport) so a mid-open supersede can
       // disconnect the driver before attachRfSession latches driverConnected.
       const teardownPreviousTransport = async (): Promise<void> => {
+        stopMeshcoreSerialWatchdog();
         const driverIdentity =
           meshcorePendingDriverIdentityRef.current ??
           (meshcoreDriverConnectedRef.current ? meshcoreIdentityIdRef.current : null);
@@ -4330,7 +4404,7 @@ export function useMeshcoreRuntime() {
         meshcoreBleReconnectExhaustedRef.current.clear();
       }
     },
-    [teardownMeshcoreConnEventListeners],
+    [stopMeshcoreSerialWatchdog, teardownMeshcoreConnEventListeners],
   );
 
   const attachRfSession = useCallback(
@@ -4435,6 +4509,9 @@ export function useMeshcoreRuntime() {
         connRef.current = null;
         return Promise.resolve();
       }
+      if (type === 'serial') {
+        stopMeshcoreSerialWatchdog();
+      }
       setState({ status: 'disconnected', myNodeNum: 0, connectionType: null });
       meshcoreDeviceConfiguredRef.current = false;
       // Keep sticky suppress across failed BLE open so NodeDB cannot revive Blue.
@@ -4455,7 +4532,7 @@ export function useMeshcoreRuntime() {
       }
       return Promise.resolve();
     },
-    [teardownMeshcoreConnEventListeners],
+    [stopMeshcoreSerialWatchdog, teardownMeshcoreConnEventListeners],
   );
 
   const finalizeDriverDisconnect = useCallback(
@@ -4873,6 +4950,10 @@ export function useMeshcoreRuntime() {
 
     if (shouldSkipReconnect()) return false;
 
+    // Detach serial loss watch before closing the port so in-flight writes cannot
+    // emit mcL1131 / CLOSED-writable races during intentional reconnect teardown.
+    stopMeshcoreSerialWatchdog();
+
     // Abort in-flight initConn immediately (before async driver teardown). Neal TCP: peer FIN
     // after getContacts raced past a gen bump that used to live only inside the async IIFE.
     meshcoreSetupGenerationRef.current += 1;
@@ -4984,7 +5065,7 @@ export function useMeshcoreRuntime() {
       );
     });
     return true;
-  }, [teardownMeshcoreConnEventListeners]);
+  }, [stopMeshcoreSerialWatchdog, teardownMeshcoreConnEventListeners]);
 
   // Cleanup on unmount — tear down listeners and release connection/driver.
   useEffect(() => {
@@ -5120,6 +5201,7 @@ export function useMeshcoreRuntime() {
     },
     [ensureTcpLiveForUserTx],
   );
+  runMeshcoreUserTxWithLiveTcpRef.current = runMeshcoreUserTxWithLiveTcp;
   const onPowerSuspend = useCallback(() => {
     meshcoreReconnectGenerationRef.current += 1;
     meshcoreIsReconnectingRef.current = false;
@@ -10828,7 +10910,15 @@ export function useMeshcoreRuntime() {
   }, []);
 
   const syncWaitingMessages = useCallback(async (): Promise<void> => {
-    await processWaitingMessagesRef.current?.({ showSyncBanner: true });
+    // OpenHop / dead-bridge: reopen via live-TCP helper, then drain with the post-attach fn.
+    const runTx = runMeshcoreUserTxWithLiveTcpRef.current;
+    if (!runTx) {
+      await processWaitingMessagesRef.current?.({ showSyncBanner: true });
+      return;
+    }
+    await runTx(async () => {
+      await processWaitingMessagesRef.current?.({ showSyncBanner: true });
+    });
   }, []);
 
   const syncNextMessage = useCallback(async (): Promise<unknown> => {
