@@ -254,6 +254,46 @@ describe('ConnectionPanel accessibility', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it.each(['reconnecting', 'stale'] as const)(
+    'shows Reconnect instead of Connected while status is %s',
+    (status) => {
+      localStorage.setItem(
+        'mesh-client:lastConnection:meshcore',
+        JSON.stringify({ type: 'http', httpAddress: '192.168.12.12:8000' }),
+      );
+      localStorage.setItem(
+        'mesh-client:connectionHistory:meshcore',
+        JSON.stringify([
+          {
+            id: 'active-tcp',
+            lastUsedAt: 3000,
+            type: 'http',
+            httpAddress: '192.168.12.12:8000',
+            deviceName: 'N4CNR-Rich',
+          },
+        ]),
+      );
+      render(
+        <ConnectionPanel
+          state={{
+            status,
+            myNodeNum: 1,
+            connectionType: 'http',
+            firmwareVersion: '1.18.0',
+          }}
+          onConnect={vi.fn().mockResolvedValue(undefined)}
+          onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+          onDisconnect={vi.fn().mockResolvedValue(undefined)}
+          mqttStatus="disconnected"
+          protocol="meshcore"
+          myNodeName="N4CNR-Rich"
+        />,
+      );
+      expect(screen.queryByLabelText(/is the active connection/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Reconnect to N4CNR-Rich/i })).toBeInTheDocument();
+    },
+  );
+
   it('does not mark another saved row Connected after deleting the live endpoint', async () => {
     const user = userEvent.setup();
     localStorage.setItem(
