@@ -54,6 +54,10 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
   meshcomDb: path.join(projectRoot, 'dist-electron/main/meshcom-db-handlers.js'),
   meshcomDbFallback: path.join(projectRoot, 'dist-electron/main/meshcom-db-handlers-fallback.js'),
   udpBridge: path.join(projectRoot, 'dist-electron/main/udp-bridge.js'),
+  wardrive: path.join(projectRoot, 'dist-electron/main/wardrive-handlers.js'),
+  wardriveFallback: path.join(projectRoot, 'dist-electron/main/wardrive-handlers-fallback.js'),
+  meshProfile: path.join(projectRoot, 'dist-electron/main/mesh-profile-handlers.js'),
+  localApi: path.join(projectRoot, 'dist-electron/main/local-api-handlers.js'),
 };
 
 /** @param {Record<string, string>} paths @param {typeof fs.statSync} [statSync] */

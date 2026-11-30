@@ -69,6 +69,15 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/ipc/meshcom-db-handlers-fallback.ts --bundle --platform=node --outfile=dist-electron/main/meshcom-db-handlers-fallback.js --external:electron --format=cjs --watch';
   const udpBridgeBuild =
     'esbuild src/main/ipc/udp-bridge.ts --bundle --platform=node --outfile=dist-electron/main/udp-bridge.js --external:electron --format=cjs --watch';
+  // Externals match scripts/esbuild-main-build.mjs for each sibling entry.
+  const wardriveBuild =
+    'esbuild src/main/ipc/wardrive-handlers.ts --bundle --platform=node --outfile=dist-electron/main/wardrive-handlers.js --external:electron --format=cjs --watch';
+  const wardriveFallbackBuild =
+    'esbuild src/main/ipc/wardrive-handlers-fallback.ts --bundle --platform=node --outfile=dist-electron/main/wardrive-handlers-fallback.js --external:electron --format=cjs --watch';
+  const meshProfileBuild =
+    'esbuild src/main/ipc/mesh-profile-handlers.ts --bundle --platform=node --outfile=dist-electron/main/mesh-profile-handlers.js --format=cjs --watch';
+  const localApiBuild =
+    'esbuild src/main/ipc/local-api-handlers.ts --bundle --platform=node --outfile=dist-electron/main/local-api-handlers.js --external:electron --external:ws --format=cjs --watch';
   const electronLaunch =
     'node scripts/wait-for-dev.mjs && VITE_DEV_SERVER_URL=http://localhost:5173 ELECTRON_ENABLE_SECURITY_WARNINGS=1 electron .';
 
@@ -77,7 +86,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,beacon,traydot,schedbc,mqttwp,mcpool,notifwav,nodeupsert,meshcomdb,meshcomdbfb,udpbridge,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,beacon,traydot,schedbc,mqttwp,mcpool,notifwav,nodeupsert,meshcomdb,meshcomdbfb,udpbridge,wardrive,wardrivefb,meshprofile,localapi,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -102,6 +111,10 @@ export function buildDevConcurrentlyArgs() {
     meshcomDbBuild,
     meshcomDbFallbackBuild,
     udpBridgeBuild,
+    wardriveBuild,
+    wardriveFallbackBuild,
+    meshProfileBuild,
+    localApiBuild,
     'vite',
     electronLaunch,
   ];

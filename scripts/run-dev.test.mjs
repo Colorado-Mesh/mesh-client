@@ -119,6 +119,34 @@ describe('run-dev', () => {
     expect(names[beaconAt]).toBe('beacon');
   });
 
+  it.each([
+    ['src/main/ipc/wardrive-handlers.ts', 'wardrive-handlers.js', ['electron'], 'wardrive'],
+    [
+      'src/main/ipc/wardrive-handlers-fallback.ts',
+      'wardrive-handlers-fallback.js',
+      ['electron'],
+      'wardrivefb',
+    ],
+    ['src/main/ipc/mesh-profile-handlers.ts', 'mesh-profile-handlers.js', [], 'meshprofile'],
+    ['src/main/ipc/local-api-handlers.ts', 'local-api-handlers.js', ['electron', 'ws'], 'localapi'],
+  ])(
+    'builds %s beside index.js with the same externals as the packaged build',
+    (entry, outfile, externals, name) => {
+      const args = buildDevConcurrentlyArgs();
+      const namesAt = args.indexOf('--names');
+      const names = args[namesAt + 1].split(',');
+      const commands = args.slice(namesAt + 2);
+      const at = commands.findIndex((arg) => arg.startsWith(`esbuild ${entry} `));
+      expect(at).toBeGreaterThanOrEqual(0);
+      const command = commands[at];
+      expect(command).toContain(`--outfile=dist-electron/main/${outfile}`);
+      expect(command).toContain('--watch');
+      const usedExternals = [...command.matchAll(/--external:(\S+)/g)].map((m) => m[1]).sort();
+      expect(usedExternals).toEqual([...externals].sort());
+      expect(names[at]).toBe(name);
+    },
+  );
+
   it('resolveDevExitCode treats intentional signals as success', () => {
     expect(resolveDevExitCode(null, 'SIGINT')).toBe(0);
     expect(resolveDevExitCode(null, 'SIGTERM')).toBe(0);
