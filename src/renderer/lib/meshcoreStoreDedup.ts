@@ -649,7 +649,7 @@ export function syncMeshcoreDisplayReplyRepairs(
     record.id = recordId;
     upsertMessage(identityId, record);
     void window.electronAPI.db
-      .saveMeshcoreMessage(messageToDbRow(fixed, getConnection(identityId)?.myNodeNum))
+      .saveMeshcoreMessage(messageToDbRow(fixed, getConnection(identityId)?.myNodeNum, identityId))
       .catch((e: unknown) => {
         console.warn(
           'mcL0940 [meshcoreStoreDedup] syncMeshcoreDisplayReplyRepairs save failed ' +

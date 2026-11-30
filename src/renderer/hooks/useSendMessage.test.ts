@@ -256,6 +256,7 @@ describe('useSendMessage', () => {
         expect(order()[0].localOrder).toBe(command.localOrder);
         expect(window.electronAPI.db.saveMeshcoreMessage).toHaveBeenCalledWith(
           expect.objectContaining({
+            identity_id: ID_MC_DM,
             payload: 'command',
             channel_idx: -1,
             to_node: 10,

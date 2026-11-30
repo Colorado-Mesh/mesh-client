@@ -580,7 +580,7 @@ describe('attachMeshcoreConnSideEffects', () => {
     expect(stored.some((m) => m.payload.includes('buffered'))).toBe(true);
     expect(useMessageStore.getState().messages['meshcore:bob']).toBeUndefined();
     expect(window.electronAPI.db.saveMeshcoreMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ radio_node_id: 42 }),
+      expect.objectContaining({ identity_id: 'meshcore:alice', radio_node_id: 42 }),
     );
   });
 

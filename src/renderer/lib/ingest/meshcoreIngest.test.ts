@@ -180,7 +180,8 @@ describe('attachMeshcoreIngest', () => {
     expect(row.from).toBe(0);
     expect(row.from).not.toBe(MESHCORE_UNKNOWN_SENDER_STUB_ID);
     expect(saveMeshcoreMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ sender_id: null, sender_name: 'Unknown' }),
+      // Saved under the ingest identity: main refuses a row with no identity.
+      expect.objectContaining({ identity_id: ID, sender_id: null, sender_name: 'Unknown' }),
     );
   });
 
@@ -320,7 +321,12 @@ describe('attachMeshcoreIngest', () => {
     expect(row.channelIndex).toBe(-2);
     expect(row.payload).toBe('Hi room');
     expect(saveMeshcoreMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ room_server_id: roomId, channel_idx: -2, payload: 'Hi room' }),
+      expect.objectContaining({
+        identity_id: ID,
+        room_server_id: roomId,
+        channel_idx: -2,
+        payload: 'Hi room',
+      }),
     );
   });
 
@@ -886,6 +892,7 @@ describe('attachMeshcoreIngest', () => {
             to: roomId,
           },
           myNodeNum,
+          ID,
         ),
       );
       restartFromSavedRows();
