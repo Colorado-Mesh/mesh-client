@@ -2077,6 +2077,7 @@
         "noMatchHint": "Use Select serial port and choose the COM port for your radio. Dual-UART chips (for example Silicon Labs CP2105 Standard and Enhanced) look identical — try each until the radio configures.",
         "ambiguousMatchHint": "More than one USB serial port matches the last device (common with Dual CP2105 Standard vs Enhanced). Use Select serial port and try each Silicon Labs COM until the radio configures.",
         "timeoutHint": "If the port appeared briefly, try reconnecting the USB cable.",
+        "meshcoreUsbFirmwareHint": "MeshCore companion firmware comes in separate Bluetooth and USB builds. A radio running the Bluetooth companion build, or repeater or room server firmware, does not answer over USB. Connect it over Bluetooth, or flash the USB companion build to use a cable.",
         "portStillOpenHint": "No other Mesh Client protocol holds this USB port. The OS or another program may still have it locked — quit mesh-client completely and reopen it, or unplug and replug the USB cable, then connect again.",
         "inAppHoldHint": "{{protocols}} still has a USB serial connection in Mesh Client. Disconnect that protocol's serial session (or switch protocols and disconnect), then try again."
       },
@@ -3650,6 +3651,7 @@
     "errors": {
       "repeaterAuthHint": "Set or change the repeater admin password from the Repeaters panel. Use Remember to save across app restarts.",
       "connectionFailed": "Connection failed",
+      "serialNoAnswer": "The radio did not answer over USB.",
       "notConnected": "Not connected to device",
       "nodeNotFound": "Node not found (no encryption key)",
       "removeContactFailed": "Removed locally, but the radio rejected removeContact. The contact may reappear after a refresh.",

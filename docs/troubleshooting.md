@@ -577,6 +577,8 @@ The MeshCore tab can show Connecting even when **Meshtastic** still holds USB (c
 
 **Cause:** The 30-second RF auto-connect timeout now aborts the hung open and tears the session down, so a timed-out Meshtastic USB attempt should not leave the port claimed. If Connecting stays up, an orange banner means the other protocol still holds this USB device — disconnect that protocol. Some Seeed boards also expose **more than one** CDC ACM interface (`cu.usbmodem*`); auto-connect may bind a non-companion UART.
 
+If the MeshCore tab instead says **The radio did not answer over USB**, check the firmware first: MeshCore's Bluetooth companion build does not answer over USB. Connect over Bluetooth, or flash the **Companion USB** build. See [MeshCore: Cannot connect](troubleshooting-meshcore.md#meshcore-cannot-connect-via-bluetooth-usb-or-http).
+
 **What to do:**
 
 1. Switch to the **Meshtastic** protocol tab → **Disconnect** (cancel Connecting if needed). Clear any saved Meshtastic USB serial if you do not use Meshtastic on this radio.

@@ -1321,7 +1321,8 @@
         "openFailedGenericHint": "Tutup aplikasi lain menggunakan port serial, lalu cabut dan pasang kembali kabel USB dan coba lagi.",
         "inAppHoldHint": "{{protocols}} masih memiliki koneksi serial USB di Klien Mesh. Putuskan koneksi sesi serial protokol tersebut (atau ganti protokol dan putuskan koneksi), lalu coba lagi.",
         "noMatchHint": "Gunakan Pilih port serial dan pilih port COM untuk radio Anda. Chip Dual-UART (misalnya Silicon Labs CP2105 Standard dan Enhanced) terlihat identik — coba masing-masing hingga radio terkonfigurasi.",
-        "ambiguousMatchHint": "Lebih dari satu port serial USB cocok dengan perangkat terakhir (umum pada Dual CP2105 Standar vs. Enhanced). Gunakan Pilih port serial dan coba setiap Silicon Labs COM hingga radio terkonfigurasi."
+        "ambiguousMatchHint": "Lebih dari satu port serial USB cocok dengan perangkat terakhir (umum pada Dual CP2105 Standar vs. Enhanced). Gunakan Pilih port serial dan coba setiap Silicon Labs COM hingga radio terkonfigurasi.",
+        "meshcoreUsbFirmwareHint": "Firmware pendamping MeshCore hadir dalam versi Bluetooth dan USB yang terpisah. Radio yang menjalankan build pendamping Bluetooth, atau firmware repeater atau server ruangan, tidak merespons melalui USB. Hubungkan melalui Bluetooth, atau flash build pendamping USB untuk menggunakan kabel."
       },
       "http": {
         "timeoutMdnsWindows": "Di Windows, meshtastic.local memerlukan Bonjour (diinstal dengan iTunes). Gunakan alamat IP perangkat sebagai gantinya.",
@@ -3102,7 +3103,8 @@
       "removeContactFailed": "Dihapus secara lokal, tetapi radio menolak removeContact. Kontak dapat muncul kembali setelah penyegaran.",
       "bleTimeoutGatt": "Koneksi Bluetooth habis waktu saat membuka MeshCore melalui sespan GATT. Coba lagi, matikan BLE pada perangkat, atau gunakan Serial/TCP.",
       "radioContactMissing": "Node ini tidak ada dalam daftar kontak radio Anda, jadi radio tidak dapat masuk ke sana. Tunggu advert berikutnya atau impor sebagai kontak, lalu coba lagi.",
-      "radioContactTableFull": "Daftar kontak radio Anda sudah penuh, jadi simpul ini tidak dapat ditambahkan untuk login. Hapus kontak yang tidak digunakan, lalu coba lagi."
+      "radioContactTableFull": "Daftar kontak radio Anda sudah penuh, jadi simpul ini tidak dapat ditambahkan untuk login. Hapus kontak yang tidak digunakan, lalu coba lagi.",
+      "serialNoAnswer": "Radio tidak menjawab melalui USB."
     },
     "mqttHints": {
       "notAuthorized": "Verifikasi nama pengguna v1_, tanda tangan token, dan audiens JWT vs broker. Gunakan Kustom untuk menempelkan token yang dikeluarkan operator jika diperlukan.",

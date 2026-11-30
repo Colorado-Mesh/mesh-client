@@ -1359,7 +1359,8 @@
         "openFailedGenericHint": "Zamknij dowolną inną aplikację za pomocą portu szeregowego, a następnie odłącz i ponownie podłącz kabel USB i spróbuj ponownie.",
         "inAppHoldHint": "{{protocols}} nadal ma połączenie szeregowe USB w kliencie sieci Mesh. Odłącz sesję szeregową tego protokołu (lub zmień protokoły i odłącz), a następnie spróbuj ponownie.",
         "noMatchHint": "Użyj opcji Wybierz port szeregowy i wybierz port COM dla swojego radia. Układy z dwoma interfejsami UART (na przykład Silicon Labs CP2105 Standard i Enhanced) wyglądają identycznie – wypróbuj każdy z nich, aż radio zostanie skonfigurowane.",
-        "ambiguousMatchHint": "Do ostatniego urządzenia pasuje więcej niż jeden port szeregowy USB (często występuje w przypadku podwójnego układu CP2105 w wersji standardowej i rozszerzonej). Użyj opcji „Wybierz port szeregowy” i wypróbuj każdy port COM Silicon Labs, aż radio zostanie skonfigurowane."
+        "ambiguousMatchHint": "Do ostatniego urządzenia pasuje więcej niż jeden port szeregowy USB (często występuje w przypadku podwójnego układu CP2105 w wersji standardowej i rozszerzonej). Użyj opcji „Wybierz port szeregowy” i wypróbuj każdy port COM Silicon Labs, aż radio zostanie skonfigurowane.",
+        "meshcoreUsbFirmwareHint": "Oprogramowanie sprzętowe urządzenia towarzyszącego MeshCore jest dostępne w oddzielnych wersjach dla Bluetooth i USB. Radio z wersją oprogramowania sprzętowego urządzenia towarzyszącego Bluetooth lub oprogramowania sprzętowego wzmacniacza sygnału albo serwera pokojowego nie odpowiada przez USB. Połącz się przez Bluetooth lub wgraj wersję oprogramowania urządzenia towarzyszącego USB, aby skorzystać z kabla."
       },
       "http": {
         "timeoutMdnsWindows": "W systemie Windows meshtastic.local wymaga Bonjour (instalowanego z iTunes). Zamiast tego użyj adresu IP urządzenia.",
@@ -3156,7 +3157,8 @@
       "removeContactFailed": "Usunięto lokalnie, ale radio odrzuciło removeContact. Kontakt może pojawić się ponownie po odświeżeniu.",
       "bleTimeoutGatt": "Przekroczono limit czasu połączenia Bluetooth podczas otwierania MeshCore nad przyczepą boczną GATT. Ponów próbę, przeprowadź cykl zasilania BLE na urządzeniu lub użyj protokołu szeregowego/TCP.",
       "radioContactMissing": "Ten węzeł nie znajduje się na liście kontaktów Twojego radia, więc radio nie może się do niego zalogować. Poczekaj na kolejny advert lub zaimportuj go jako kontakt, a następnie spróbuj ponownie.",
-      "radioContactTableFull": "Lista kontaktów Twojego radia jest pełna, więc nie można dodać tego węzła do logowania. Usuń nieużywane kontakty, a następnie spróbuj ponownie."
+      "radioContactTableFull": "Lista kontaktów Twojego radia jest pełna, więc nie można dodać tego węzła do logowania. Usuń nieużywane kontakty, a następnie spróbuj ponownie.",
+      "serialNoAnswer": "Brak odpowiedzi przez radio USB."
     },
     "mqttHints": {
       "notAuthorized": "Zweryfikuj nazwę użytkownika v1_, podpis tokena i odbiorców JWT względem brokera. W razie potrzeby użyj opcji Niestandardowy, aby wkleić token wydany przez operatora.",

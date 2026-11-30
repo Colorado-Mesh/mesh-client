@@ -1319,7 +1319,8 @@
         "openFailedGenericHint": "Schließen Sie eine andere App über den seriellen Anschluss, ziehen Sie dann den Netzstecker und stecken Sie das USB -Kabel erneut ein, und versuchen Sie es erneut.",
         "inAppHoldHint": "{{protocols}} hat im Mesh-Client immer noch eine USB-Serienverbindung. Trennen Sie die serielle Sitzung dieses Protokolls (oder wechseln Sie die Protokolle und trennen Sie die Verbindung) und versuchen Sie es dann erneut.",
         "noMatchHint": "Verwenden Sie „Serielle Schnittstelle auswählen“ und wählen Sie den COM-Port für Ihr Funkgerät aus. Dual-UART-Chips (z. B. Silicon Labs CP2105 Standard und Enhanced) sehen identisch aus – probieren Sie jeden aus, bis das Funkgerät konfiguriert ist.",
-        "ambiguousMatchHint": "Mehr als ein USB-Serial-Port stimmt mit dem letzten Gerät überein (häufig bei Dual CP2105 Standard vs. Enhanced). Verwenden Sie „Serielle Schnittstelle auswählen“ und probieren Sie jeden Silicon-Labs-COM-Anschluss aus, bis das Funkgerät konfiguriert ist."
+        "ambiguousMatchHint": "Mehr als ein USB-Serial-Port stimmt mit dem letzten Gerät überein (häufig bei Dual CP2105 Standard vs. Enhanced). Verwenden Sie „Serielle Schnittstelle auswählen“ und probieren Sie jeden Silicon-Labs-COM-Anschluss aus, bis das Funkgerät konfiguriert ist.",
+        "meshcoreUsbFirmwareHint": "Die MeshCore-Companion-Firmware ist in separaten Bluetooth- und USB-Builds erhältlich. Ein Funkgerät, auf dem die Bluetooth-Companion-Build oder die Firmware für Repeater oder Raumserver ausgeführt wird, antwortet nicht über USB. Verbinden Sie es über Bluetooth oder flashen Sie die USB-Companion-Build, um ein Kabel zu verwenden."
       },
       "http": {
         "timeoutMdnsWindows": "Unter Windows erfordert meshtastic.local Bonjour (installiert mit iTunes). Verwenden Sie stattdessen die IP-Adresse des Geräts.",
@@ -3102,7 +3103,8 @@
       "removeContactFailed": "Lokal entfernt, aber das Radio hat removeContact abgelehnt. Der Kontakt kann nach einer Aktualisierung wieder angezeigt werden.",
       "bleTimeoutGatt": "Zeitüberschreitung der Bluetooth-Verbindung beim Öffnen von MeshCore über Sidecar GATT. Versuchen Sie es erneut, schalten Sie BLE auf dem Gerät ein oder verwenden Sie Serial/TCP.",
       "radioContactMissing": "Dieser Knoten befindet sich nicht in der Kontaktliste Ihres Radios, sodass sich das Radio nicht anmelden kann. Warten Sie auf das nächste Advert oder importieren Sie ihn als Kontakt und versuchen Sie es dann erneut.",
-      "radioContactTableFull": "Die Kontaktliste Ihres Radios ist voll, daher konnte dieser Knoten nicht für die Anmeldung hinzugefügt werden. Entfernen Sie nicht verwendete Kontakte und versuchen Sie es erneut."
+      "radioContactTableFull": "Die Kontaktliste Ihres Radios ist voll, daher konnte dieser Knoten nicht für die Anmeldung hinzugefügt werden. Entfernen Sie nicht verwendete Kontakte und versuchen Sie es erneut.",
+      "serialNoAnswer": "Das Funkgerät hat über USB nicht geantwortet."
     },
     "mqttHints": {
       "notAuthorized": "Überprüfen Sie v1_-Benutzernamen, Token-Signatur und JWT-Zielgruppe gegenüber dem Broker. Verwenden Sie „Benutzerdefiniert“, um bei Bedarf ein vom Betreiber ausgestelltes Token einzufügen.",
