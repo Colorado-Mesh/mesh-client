@@ -108,7 +108,11 @@ describe('wardrive-handlers', () => {
     [-90.5, 0],
     [0, 180.5],
     [0, -181],
-  ])('refuses a track point at lat %s lon %s', async (lat, lon) => {
+    [null, 0],
+    ['', 10],
+    [[], []],
+    ['39.7', '-104.9'],
+  ])('refuses a track point at lat %j lon %j', async (lat, lon) => {
     const handlers = register();
     const result = await handlers.get(WARDRIVE_IPC.recordPoint)?.(
       {},

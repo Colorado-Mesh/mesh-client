@@ -54,8 +54,11 @@ export function useWardriveIngest({
   const pendingPackets = useRef<PendingPacket[]>([]);
   const ourPositionRef = useRef(ourPosition);
   // The array reference changes on every append and clear, even once its length is capped.
+  // Without an active session the stable empty array keeps App from re-rendering per packet.
   const rawPackets = useDeviceStore((s) =>
-    identityId ? (s.devices[identityId]?.rawPackets ?? EMPTY_RAW_PACKETS) : EMPTY_RAW_PACKETS,
+    identityId && activeSessionId
+      ? (s.devices[identityId]?.rawPackets ?? EMPTY_RAW_PACKETS)
+      : EMPTY_RAW_PACKETS,
   );
 
   useEffect(() => {

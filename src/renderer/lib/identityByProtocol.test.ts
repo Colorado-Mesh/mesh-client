@@ -236,7 +236,6 @@ describe('getIdentityIdForProtocolClear', () => {
 
   it('uses the resolved identity when one exists', () => {
     ensureOfflineProtocolIdentities();
-    setMeshProfileState({ activeProfileId: 'travel-uuid-1' });
     expect(getIdentityIdForProtocolClear('meshcore')).toBe(getIdentityIdForProtocol('meshcore'));
     expect(getIdentityIdForProtocolClear('meshcore')).toBe(OFFLINE_MESHCORE_IDENTITY_ID);
   });

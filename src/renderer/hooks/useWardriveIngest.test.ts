@@ -156,6 +156,25 @@ describe('useWardriveIngest packet logging', () => {
     expect(recordedFromIds()).toEqual([31]);
   });
 
+  it('does not re-render on packets while no session is active', async () => {
+    useWardriveStore.setState({ activeSession: null });
+    vi.mocked(window.electronAPI.wardrive.getActive).mockResolvedValue(null);
+    let renders = 0;
+    renderHook(() => {
+      renders += 1;
+      useWardriveIngest({ identityId: ID_A, protocol: 'meshtastic', ourPosition: null });
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const before = renders;
+    act(() => {
+      appendRawPacket(ID_A, packet(60));
+      appendRawPacket(ID_A, packet(61));
+    });
+    expect(renders).toBe(before);
+  });
+
   it('stops logging when the session ends', async () => {
     await mountIngest();
     act(() => {

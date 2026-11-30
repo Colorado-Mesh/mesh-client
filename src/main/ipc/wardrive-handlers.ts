@@ -63,15 +63,18 @@ function parseRecordPoint(raw: unknown): WardriveRecordPointInput | null {
   const pointRaw = rec.point;
   if (!sessionId || pointRaw == null || typeof pointRaw !== 'object') return null;
   const p = pointRaw as Record<string, unknown>;
-  const lat = typeof p.lat === 'number' ? p.lat : Number(p.lat);
-  const lon = typeof p.lon === 'number' ? p.lon : Number(p.lon);
+  // No coercion: Number(null), Number('') and Number([]) are 0, a real position.
+  const lat = p.lat;
+  const lon = p.lon;
   const recordedAt =
     typeof p.recordedAt === 'number'
       ? p.recordedAt
       : typeof rec.recordedAt === 'number'
         ? rec.recordedAt
         : Date.now();
-  if (!isValidWardriveLatLon(lat, lon)) return null;
+  if (typeof lat !== 'number' || typeof lon !== 'number' || !isValidWardriveLatLon(lat, lon)) {
+    return null;
+  }
   return {
     sessionId,
     point: {
