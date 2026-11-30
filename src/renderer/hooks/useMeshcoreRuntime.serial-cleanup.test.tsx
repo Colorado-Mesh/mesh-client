@@ -39,7 +39,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
       .mockResolvedValue([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
     syncDeviceTime = vi.fn().mockResolvedValue(undefined);
     getBatteryVoltage = vi.fn().mockResolvedValue({ batteryMilliVolts: 4200 });
-    sendToRadioFrame = vi.fn().mockRejectedValue(new Error('mocked'));
+    sendToRadioFrame = vi
+      .fn()
+      .mockRejectedValue(new Error('Radio did not report a supported channel capacity'));
   }
 
   class MockSerialConnection {
@@ -84,7 +86,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
       touch(args);
       return undefined;
     }
-    sendToRadioFrame = vi.fn().mockRejectedValue(new Error('mocked'));
+    sendToRadioFrame = vi
+      .fn()
+      .mockRejectedValue(new Error('Radio did not report a supported channel capacity'));
   }
 
   /** Base class for Noble-over-IPC (same surface as meshcore.js Connection). */

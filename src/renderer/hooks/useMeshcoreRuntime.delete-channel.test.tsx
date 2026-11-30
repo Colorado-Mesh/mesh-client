@@ -216,9 +216,11 @@ describe('useMeshcoreRuntime deleteMeshcoreChannel', () => {
     await act(async () => {
       await hook.result.current.connect('serial');
     });
+    // Indexed dump fills empty slots up to capacity (max configured index + 1).
     await waitFor(() => {
-      expect(hook.result.current.channels.map((c) => c.index)).toEqual([0, 3]);
+      expect(hook.result.current.channels.map((c) => c.index)).toEqual([0, 1, 2, 3]);
     });
+    expect(hook.result.current.channels.filter((c) => c.name).map((c) => c.index)).toEqual([0, 3]);
     return hook;
   }
 
@@ -231,7 +233,7 @@ describe('useMeshcoreRuntime deleteMeshcoreChannel', () => {
     });
 
     expect(deleteChannelMock).toHaveBeenCalledWith(3);
-    expect(result.current.channels.map((c) => c.index)).toEqual([0, 3]);
+    expect(result.current.channels.map((c) => c.index)).toEqual([0, 1, 2, 3]);
     await act(async () => {
       await result.current.disconnect();
     });
@@ -246,7 +248,7 @@ describe('useMeshcoreRuntime deleteMeshcoreChannel', () => {
       await result.current.deleteMeshcoreChannel(3);
     });
 
-    expect(result.current.channels.map((c) => c.index)).toEqual([0]);
+    expect(result.current.channels.map((c) => c.index)).toEqual([0, 1, 2]);
     await act(async () => {
       await result.current.disconnect();
     });
@@ -296,7 +298,7 @@ describe('useMeshcoreRuntime deleteMeshcoreChannel', () => {
     await act(async () => {
       await expect(result.current.syncRadioChats()).rejects.toThrow('radio busy');
     });
-    expect(result.current.channels.map((c) => c.index)).toEqual([0, 3]);
+    expect(result.current.channels.map((c) => c.index)).toEqual([0, 1, 2, 3]);
     await act(async () => {
       await result.current.syncRadioChats();
     });

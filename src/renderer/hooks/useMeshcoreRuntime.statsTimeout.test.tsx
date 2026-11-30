@@ -70,7 +70,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
     getStatsCore = statsCoreMock;
     getStatsRadio = statsRadioMock;
     getStatsPackets = statsPacketsMock;
-    sendToRadioFrame = vi.fn().mockRejectedValue(new Error('mocked'));
+    sendToRadioFrame = vi
+      .fn()
+      .mockRejectedValue(new Error('Radio did not report a supported channel capacity'));
   }
 
   class MockConnection extends MockEvents {

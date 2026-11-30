@@ -94,7 +94,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
         nRecvErrors: 0,
       },
     });
-    sendToRadioFrame = vi.fn().mockRejectedValue(new Error('mocked'));
+    sendToRadioFrame = vi
+      .fn()
+      .mockRejectedValue(new Error('Radio did not report a supported channel capacity'));
     persistentListenerCount() {
       return this.listeners.size;
     }
@@ -128,7 +130,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
     emit() {
       return undefined;
     }
-    sendToRadioFrame = vi.fn().mockRejectedValue(new Error('mocked'));
+    sendToRadioFrame = vi
+      .fn()
+      .mockRejectedValue(new Error('Radio did not report a supported channel capacity'));
   }
 
   class MockConnection {

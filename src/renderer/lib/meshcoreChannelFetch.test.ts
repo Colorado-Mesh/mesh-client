@@ -69,30 +69,35 @@ describe('fetchMeshcoreInitChannels', () => {
     };
   }
 
-  it('keeps a non-empty SDK snapshot without indexed fallback', async () => {
-    vi.mocked(readRadioChannels).mockClear();
-    const conn = mockConn(() => Promise.resolve([{ channelIdx: 0, name: 'Public', secret }]));
-    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0 })).resolves.toEqual([
+  it('prefers indexed reads over the SDK scan', async () => {
+    const indexed = [
       { channelIdx: 0, name: 'Public', secret },
-    ]);
-    expect(readRadioChannels).not.toHaveBeenCalled();
-  });
-
-  it('falls back to indexed reads when the SDK scan stays empty', async () => {
-    const indexed = [{ channelIdx: 0, name: 'Public', secret }];
+      { channelIdx: 1, name: 'Ops', secret },
+    ];
     vi.mocked(readRadioChannels).mockResolvedValue(indexed);
-    const conn = mockConn(() => Promise.resolve([]));
-    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0, attempts: 2 })).resolves.toEqual(
-      indexed,
-    );
+    const getChannels = vi.fn().mockResolvedValue([{ channelIdx: 0, name: 'Public', secret }]);
+    const conn = mockConn(getChannels);
+    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0 })).resolves.toEqual(indexed);
     expect(readRadioChannels).toHaveBeenCalled();
+    expect(getChannels).not.toHaveBeenCalled();
   });
 
-  it('keeps empty when indexed dump reports unsupported capacity', async () => {
+  it('falls back to the SDK scan when indexed dump reports unsupported capacity', async () => {
     vi.mocked(readRadioChannels).mockRejectedValue(
       new Error('Radio did not report a supported channel capacity'),
     );
+    const fromSdk = [{ channelIdx: 0, name: 'Public', secret }];
+    const conn = mockConn(() => Promise.resolve(fromSdk));
+    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0, attempts: 1 })).resolves.toEqual(
+      fromSdk,
+    );
+  });
+
+  it('rethrows non-capacity indexed failures', async () => {
+    vi.mocked(readRadioChannels).mockRejectedValue(new Error('Radio chat read timed out'));
     const conn = mockConn(() => Promise.resolve([]));
-    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0, attempts: 1 })).resolves.toEqual([]);
+    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0 })).rejects.toThrow(
+      'Radio chat read timed out',
+    );
   });
 });

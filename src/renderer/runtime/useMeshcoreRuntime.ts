@@ -3446,33 +3446,6 @@ export function useMeshcoreRuntime() {
             })(),
           );
           observeMeshcoreSetupAbort(parallelContactsPromise);
-          // Do not overlap getChannels with self-info/contacts: meshcore.js truncates the
-          // channel list on any concurrent companion Err. Wait for contacts, then dump.
-          void (async () => {
-            try {
-              await parallelContactsPromise;
-              const assertCurrent = () => {
-                if (meshcoreSetupGenerationRef.current !== setupGen) {
-                  throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
-                }
-              };
-              const rawChannels = await awaitUnlessMeshcoreSetupCancelled(
-                setupGen,
-                fetchMeshcoreInitChannels(conn, {
-                  isCancelled: () => meshcoreSetupGenerationRef.current !== setupGen,
-                  assertCurrent,
-                  sdkRead: () =>
-                    withTimeout(conn.getChannels(), MESHCORE_INIT_TIMEOUT_MS, 'getChannels'),
-                }),
-              );
-              setChannels((previous) => reconcileRadioChatChannels(previous, rawChannels));
-            } catch (e) {
-              if (isMeshcoreSetupAbortError(e)) return;
-              console.warn(
-                'mcL1210 [useMeshcoreRuntime] getChannels error ' + errLikeToLogString(e),
-              );
-            }
-          })();
         }
 
         // OpenHop user-TX reopen: skip getSelfInfo / contacts — run parked user command as the
@@ -3854,11 +3827,6 @@ export function useMeshcoreRuntime() {
           burstCaptured: meshcoreTcpInitBurstCapturedRef.current,
           bridgeDead: meshcoreTcpBridgeDeadRef.current,
         });
-        // Room auto-login after contacts sync (not overlapping the dump). TCP also needs a live
-        // bridge after channels below.
-        if (transportType !== 'tcp') {
-          triggerRoomAutoLoginRef.current();
-        }
 
         if (sequentialRadioInit) {
           const skipChannelsForDeadBurst = isMeshcoreTcpBurstDeadBridge({
@@ -3957,12 +3925,44 @@ export function useMeshcoreRuntime() {
               }
             }
           }
+        } else {
+          // BLE / parallel init: dump channels only after contacts→UI, before waiting-messages /
+          // deviceQuery. Prefer indexed reads (SDK getChannels truncates on concurrent Err).
+          assertInitConnStillLive();
+          const getChannelsStart = performance.now();
+          try {
+            const assertCurrent = () => {
+              if (meshcoreSetupGenerationRef.current !== setupGen) {
+                throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
+              }
+            };
+            const rawChannels = await awaitUnlessMeshcoreSetupCancelled(
+              setupGen,
+              fetchMeshcoreInitChannels(conn, {
+                isCancelled: () => meshcoreSetupGenerationRef.current !== setupGen,
+                assertCurrent,
+                sdkRead: () =>
+                  withTimeout(conn.getChannels(), MESHCORE_INIT_TIMEOUT_MS, 'getChannels'),
+              }),
+            );
+            setChannels((previous) => reconcileRadioChatChannels(previous, rawChannels));
+            const getChannelsMs = Math.round(performance.now() - getChannelsStart);
+            console.debug(
+              `[useMeshcoreRuntime] initConn getChannels ${getChannelsMs}ms (${rawChannels.length} channels)`,
+            );
+          } catch (e) {
+            if (isMeshcoreSetupAbortError(e)) throw e;
+            console.warn('mcL1210 [useMeshcoreRuntime] getChannels error ' + errLikeToLogString(e));
+            assertInitConnStillLive();
+          }
         }
 
         assertInitConnStillLive();
-        // TCP: room auto-login only with a live bridge after the post-configure dump.
-        // BLE/serial already triggered room auto-login after contacts above.
-        if (configureBeforeContactsDump && transportType === 'tcp') {
+        // Room auto-login after the channel dump so login RPCs cannot truncate getChannels /
+        // indexed reads. TCP also needs a live bridge after the post-configure dump.
+        if (transportType !== 'tcp') {
+          triggerRoomAutoLoginRef.current();
+        } else if (configureBeforeContactsDump) {
           if (!tcpBurstDeadBridge && !meshcoreTcpBridgeDeadRef.current) {
             triggerRoomAutoLoginRef.current();
           } else {

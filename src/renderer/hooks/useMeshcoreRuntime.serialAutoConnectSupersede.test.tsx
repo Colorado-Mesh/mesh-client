@@ -62,7 +62,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
     syncDeviceTime = vi.fn().mockResolvedValue(undefined);
     getBatteryVoltage = vi.fn().mockResolvedValue({ batteryMilliVolts: 4200 });
     sendFloodAdvert = vi.fn().mockResolvedValue(undefined);
-    sendToRadioFrame = vi.fn().mockRejectedValue(new Error('mocked'));
+    sendToRadioFrame = vi
+      .fn()
+      .mockRejectedValue(new Error('Radio did not report a supported channel capacity'));
   }
 
   class MockConnection extends MockEvents {
