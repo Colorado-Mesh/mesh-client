@@ -7483,10 +7483,17 @@ async function registerReticulumDbIpcWithFallback(): Promise<void> {
       registerReticulumDbIpcHandlers: (deps: {
         ipcMain: typeof ipcMain;
         assertIpcSender: typeof assertIpcSender;
+        getDbForIpc: typeof getDbForIpc;
+        finishDbIpcHandler: typeof finishDbIpcHandler;
       }) => void;
     };
-    // Main's guard: the sibling bundle's own copy would miss the session:clearData fence.
-    reticulumDbMod.registerReticulumDbIpcHandlers({ ipcMain, assertIpcSender });
+    // Main's guard + DB lifecycle: sibling must not ship its own session:clearData or dbClosed.
+    reticulumDbMod.registerReticulumDbIpcHandlers({
+      ipcMain,
+      assertIpcSender,
+      getDbForIpc,
+      finishDbIpcHandler,
+    });
   } catch (err: unknown) {
     console.error(
       'mcL1554 [main] reticulum-db IPC registration failed:',

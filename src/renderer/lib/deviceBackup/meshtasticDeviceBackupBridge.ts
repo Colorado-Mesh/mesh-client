@@ -133,6 +133,10 @@ export function createMeshtasticDeviceBackupBridge(deps: MeshtasticDeviceBackupB
       }
       const payload = parsed.envelope.payload;
       const channelSettings = channelSettingsFromFile(payload.channels);
+      // Replace clears unused slots; without index 0 the radio would lose PRIMARY.
+      if (mode === 'replace' && !channelSettings.some((entry) => entry.index === 0)) {
+        throw new Error(INVALID_CONTENTS);
+      }
       const lora = mode === 'replace' && isRecord(payload.lora) ? payload.lora : undefined;
 
       let ownerToApply: MeshtasticOwner | null = null;

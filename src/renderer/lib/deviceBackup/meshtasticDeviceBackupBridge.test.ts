@@ -156,6 +156,10 @@ describe('meshtastic device backup import', () => {
       'more channels than the 8 slots',
       { channels: Array.from({ length: 9 }, (_, i) => ({ ...fileChannel, name: `C${i}` })) },
     ],
+    [
+      'Replace without a PRIMARY slot 0',
+      { channels: [{ ...fileChannel, index: 3, name: 'OnlySecondary' }] },
+    ],
   ])('refuses %s before any write', async (_label, payload) => {
     const { deps, applyChannelSet, setOwner } = makeDeps();
     const bridge = createMeshtasticDeviceBackupBridge(deps);

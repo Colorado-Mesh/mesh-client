@@ -1754,6 +1754,8 @@ export function useMeshcoreRuntime() {
   const roomSyncSchedulerWarnedNodesRef = useRef(new Set<number>());
   const meshcoreRoomReconnectSyncRef = useRef<() => void>(() => {});
   const triggerRoomAutoLoginRef = useRef<() => void>(() => {});
+  /** True after the post-connect channel dump finishes; gates early room auto-login triggers. */
+  const initChannelsReadyRef = useRef(false);
   /** Debounced contacts refresh after path updates (event 129). */
   const meshcoreContactsRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** NodeIds that fired event 129 since last debounced contacts refresh (for path history recording). */
@@ -2174,7 +2176,10 @@ export function useMeshcoreRuntime() {
         }
         if (Object.keys(partial).length === 0) return;
         mergeAppSettingsPartial(partial, 'useMeshcoreRuntime hydrate room settings');
-        triggerRoomAutoLoginRef.current();
+        // Wait for the channel dump — login RPCs must not contend with getChannels.
+        if (initChannelsReadyRef.current) {
+          triggerRoomAutoLoginRef.current();
+        }
       })
       .catch((e: unknown) => {
         console.warn(
@@ -3960,6 +3965,7 @@ export function useMeshcoreRuntime() {
         assertInitConnStillLive();
         // Room auto-login after the channel dump so login RPCs cannot truncate getChannels /
         // indexed reads. TCP also needs a live bridge after the post-configure dump.
+        initChannelsReadyRef.current = true;
         if (transportType !== 'tcp') {
           triggerRoomAutoLoginRef.current();
         } else if (configureBeforeContactsDump) {
@@ -4487,6 +4493,7 @@ export function useMeshcoreRuntime() {
         }));
       }
       meshcoreDeviceConfiguredRef.current = false;
+      initChannelsReadyRef.current = false;
       if (type === 'ble') bleConnectInProgressRef.current = true;
       meshcoreExplicitDisconnectRef.current = false;
       if (!opts?.preserveReconnectState) {
@@ -4633,6 +4640,7 @@ export function useMeshcoreRuntime() {
       meshcoreExplicitDisconnectRef.current = true;
       meshcoreEverConfiguredRef.current = false;
       meshcoreDeviceConfiguredRef.current = false;
+      initChannelsReadyRef.current = false;
       meshcoreConnectionParamsRef.current = null;
       // Sticky suppress survives user disconnect so the next Meshtastic configure still
       // skips the companion ghost until a non-BLE transport (or Forget) clears it.
@@ -9968,6 +9976,7 @@ export function useMeshcoreRuntime() {
   useEffect(() => {
     if (state.status !== 'configured') return;
     const timer = setTimeout(() => {
+      if (!initChannelsReadyRef.current) return;
       triggerRoomAutoLoginRef.current();
     }, MESHCORE_ROOM_AUTO_LOGIN_DEBOUNCE_MS);
     return () => clearTimeout(timer);

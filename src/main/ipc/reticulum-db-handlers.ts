@@ -19,7 +19,7 @@ import { RETICULUM_DELIVERY_METHODS } from '../../shared/reticulumDeliveryMethod
 import { canonicalizeReticulumDestinationHash } from '../../shared/reticulumDestinationHash';
 import { sanitizeReticulumDisplayNameForDb } from '../../shared/reticulumDisplayName';
 import { isAllowedReticulumReceivedVia } from '../../shared/reticulumMessageTransport';
-import { finishDbIpcHandler, getDbForIpc } from '../db-ipc-lifecycle';
+import type { NodeSqliteDB } from '../db-compat';
 import { buildFtsMatchQuery, isMessageFtsReady } from '../messageFts';
 import { sanitizeReticulumAttachmentPathForDb } from '../reticulum-attachment-path';
 import { sanitizeLogMessage } from '../sanitize-log-message';
@@ -141,11 +141,16 @@ export interface ReticulumDbIpcDeps {
   ipcMain: Pick<IpcMain, 'handle'>;
   /** Main's guard — sibling bundle must not ship its own copy (session:clearData fence). */
   assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
+  /** Main's DB helpers — sibling must not import db-ipc-lifecycle (separate dbClosed state). */
+  getDbForIpc: (channel: string) => NodeSqliteDB | null;
+  finishDbIpcHandler: (channel: string, err: unknown) => void;
 }
 
 export function registerReticulumDbIpcHandlers({
   ipcMain,
   assertIpcSender,
+  getDbForIpc,
+  finishDbIpcHandler,
 }: ReticulumDbIpcDeps): void {
   ipcMain.handle('db:getReticulumMessages', (event, identityId: string, limit = 500) => {
     try {

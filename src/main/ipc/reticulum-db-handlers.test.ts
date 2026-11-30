@@ -23,19 +23,11 @@ vi.mock('electron', () => ({
   },
 }));
 
-vi.mock('../db-ipc-lifecycle', () => ({
-  getDbForIpc: vi.fn(() => null),
-  finishDbIpcHandler: vi.fn((_channel: string, err: unknown) => {
-    throw err;
-  }),
-}));
-
 vi.mock('../validate-ipc-sender', () => ({
   assertIpcSender: vi.fn(),
 }));
 
 import { NodeSqliteDB } from '../db-compat';
-import { getDbForIpc } from '../db-ipc-lifecycle';
 import { runSchemaUpgrade } from '../db-schema-sync';
 import { getReticulumAttachmentsDir } from '../reticulum-attachment-path';
 import {
@@ -47,7 +39,19 @@ import {
 
 type IpcHandler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
-const getDbForIpcMock = vi.mocked(getDbForIpc);
+const getDbForIpcMock = vi.fn((): NodeSqliteDB | null => null);
+const finishDbIpcHandlerMock = vi.fn((_channel: string, err: unknown) => {
+  throw err;
+});
+
+function registerHandlers(ipcMain: { handle(channel: string, fn: IpcHandler): void }) {
+  registerReticulumDbIpcHandlers({
+    assertIpcSender: () => {},
+    ipcMain,
+    getDbForIpc: getDbForIpcMock,
+    finishDbIpcHandler: finishDbIpcHandlerMock,
+  });
+}
 
 afterAll(() => {
   rmSync(testUserDataDir, { recursive: true, force: true });
@@ -75,12 +79,9 @@ describe('reticulum-db-handlers validation', () => {
   const event = {} as IpcMainInvokeEvent;
 
   beforeAll(() => {
-    registerReticulumDbIpcHandlers({
-      assertIpcSender: () => {},
-      ipcMain: {
-        handle(channel: string, fn: IpcHandler) {
-          handlers.set(channel, fn);
-        },
+    registerHandlers({
+      handle(channel: string, fn: IpcHandler) {
+        handlers.set(channel, fn);
       },
     });
   });
@@ -176,12 +177,9 @@ describe('reticulum destination / activity prune IPC', () => {
   let db: NodeSqliteDB | undefined;
 
   beforeAll(() => {
-    registerReticulumDbIpcHandlers({
-      assertIpcSender: () => {},
-      ipcMain: {
-        handle(channel: string, fn: IpcHandler) {
-          handlers.set(channel, fn);
-        },
+    registerHandlers({
+      handle(channel: string, fn: IpcHandler) {
+        handlers.set(channel, fn);
       },
     });
   });
@@ -1015,12 +1013,9 @@ describe('reticulum remote address book + inbound policy IPC', () => {
   let db: NodeSqliteDB | undefined;
 
   beforeAll(() => {
-    registerReticulumDbIpcHandlers({
-      assertIpcSender: () => {},
-      ipcMain: {
-        handle(channel: string, fn: IpcHandler) {
-          handlers.set(channel, fn);
-        },
+    registerHandlers({
+      handle(channel: string, fn: IpcHandler) {
+        handlers.set(channel, fn);
       },
     });
   });
@@ -1140,12 +1135,9 @@ describe('blocked contacts IPC', () => {
   let db: NodeSqliteDB | undefined;
 
   beforeAll(() => {
-    registerReticulumDbIpcHandlers({
-      assertIpcSender: () => {},
-      ipcMain: {
-        handle(channel: string, fn: IpcHandler) {
-          handlers.set(channel, fn);
-        },
+    registerHandlers({
+      handle(channel: string, fn: IpcHandler) {
+        handlers.set(channel, fn);
       },
     });
   });

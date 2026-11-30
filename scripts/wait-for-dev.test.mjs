@@ -144,6 +144,10 @@ it('requires the team roster chunk before launching Electron', () => {
 it('requires the MeshCom db + UDP bridge chunks before launching Electron', () => {
   expect(DEV_ELECTRON_BUNDLE_PATHS.meshcomDb).toContain('meshcom-db-handlers.js');
   expect(DEV_ELECTRON_BUNDLE_PATHS.meshcomDbFallback).toContain('meshcom-db-handlers-fallback.js');
+  expect(DEV_ELECTRON_BUNDLE_PATHS.reticulumDb).toContain('reticulum-db-handlers.js');
+  expect(DEV_ELECTRON_BUNDLE_PATHS.reticulumDbFallback).toContain(
+    'reticulum-db-handlers-fallback.js',
+  );
   expect(DEV_ELECTRON_BUNDLE_PATHS.udpBridge).toContain('udp-bridge.js');
   expect(
     areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {

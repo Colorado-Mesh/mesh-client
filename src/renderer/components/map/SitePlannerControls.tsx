@@ -111,9 +111,12 @@ export function SitePlannerControls({
   }, [isMeshcom, meshcomCountryCode, setDefaults]);
 
   // Keep the protocol overlay in sync while the tool is open (including empty → remove layer).
+  // Read from the store after hydrateProtocol (declared above) so a protocol switch cannot
+  // persist the pre-hydration empty list and wipe the just-loaded overlay.
   useEffect(() => {
     if (!active) return;
-    persistSitesToMapOverlay(sites, protocol, t('sitePlanner.overlayName'));
+    const latest = useSitePlannerStore.getState().sitesByProtocol[protocol] ?? [];
+    persistSitesToMapOverlay(latest, protocol, t('sitePlanner.overlayName'));
   }, [active, sites, protocol, t]);
 
   useEffect(() => {

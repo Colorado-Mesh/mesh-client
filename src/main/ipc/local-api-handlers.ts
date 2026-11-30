@@ -117,11 +117,22 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
   let credentialsConfigured = false;
   /** Focused tab identity reported by the renderer; reads return nothing until it arrives. */
   let focus: LocalApiFocus | null = null;
+  /** Serialize enable/disable/restart so a disable always wins over an in-flight start. */
+  let lifecycleChain: Promise<void> = Promise.resolve();
 
   const pendingSends = new Map<
     string,
     { resolve: (r: LocalApiSendResult) => void; timer: NodeJS.Timeout }
   >();
+
+  const runLifecycle = (op: () => Promise<void>): Promise<void> => {
+    const next = lifecycleChain.then(op, op);
+    lifecycleChain = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  };
 
   const loadSettings = async (): Promise<void> => {
     const db = deps.getDatabase();
@@ -174,6 +185,7 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       throw new Error('localApi: credentials required before listen');
     }
     await stopServer();
+    if (!enabled) return;
     const factory = createLocalApiServer({
       port: listenPort,
       authEnabled,
@@ -199,7 +211,13 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
         });
       },
     });
-    serverHandle = await factory.start();
+    const handle = await factory.start();
+    // Disable may have won while factory.start() was pending — drop the new listener.
+    if (!enabled) {
+      await handle.stop();
+      return;
+    }
+    serverHandle = handle;
   };
 
   /**
@@ -222,6 +240,11 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
         throw new Error(`localApi: port ${String(listenPort)} is in use`);
       }
       throw e;
+    }
+    if (!enabled) {
+      writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
+      await stopServer();
+      return;
     }
     writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, true);
   };
@@ -284,7 +307,7 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
     enabled = nextEnabled;
     listenPort = readPortSetting(deps.getDatabase());
     try {
-      await applyEnabledState();
+      await runLifecycle(applyEnabledState);
       return statusSnapshot();
     } finally {
       emitStatus();
@@ -303,7 +326,7 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
     authEnabled = nextAuth;
     writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiAuthEnabled, authEnabled);
     try {
-      if (enabled) await applyEnabledState();
+      if (enabled) await runLifecycle(applyEnabledState);
       return statusSnapshot();
     } finally {
       emitStatus();
@@ -320,7 +343,7 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
     );
     await loadSettings();
     try {
-      if (enabled) await applyEnabledState();
+      if (enabled) await runLifecycle(applyEnabledState);
       return statusSnapshot();
     } finally {
       emitStatus();
@@ -335,9 +358,9 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       if (enabled && authEnabled) {
         // Auth on without credentials cannot stay listening.
         enabled = false;
-        await applyEnabledState();
+        await runLifecycle(applyEnabledState);
       } else if (enabled) {
-        await applyEnabledState();
+        await runLifecycle(applyEnabledState);
       }
       return statusSnapshot();
     } finally {
@@ -347,7 +370,15 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
 
   void loadSettings().then(() => {
     if (enabled && (!authEnabled || credentialsConfigured)) {
-      void startServer()
+      void runLifecycle(async () => {
+        if (!enabled) return;
+        await startServer();
+        writeBoolSetting(
+          deps.getDatabase(),
+          HOBBYIST_SETTING_KEYS.localApiEnabled,
+          enabled && serverHandle != null,
+        );
+      })
         .then(() => {
           emitStatus();
         })

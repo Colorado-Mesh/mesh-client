@@ -5,6 +5,8 @@ export interface ReticulumDbIpcFallbackDeps {
   assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
 }
 
+const RETICULUM_DB_UNAVAILABLE_MESSAGE = 'Reticulum database unavailable';
+
 /** Channels registered by {@link registerReticulumDbIpcHandlers} (preload must stay in sync). */
 const RETICULUM_DB_LIST_CHANNELS = [
   'db:getReticulumMessages',
@@ -12,12 +14,11 @@ const RETICULUM_DB_LIST_CHANNELS = [
   'db:getReticulumDestinations',
   'db:getBlockedContacts',
   'db:exportBlockedContacts',
+  'db:getReticulumIdentityActivity',
   'db:getReticulumIdentityActivityByIdentity',
   'db:listReticulumRemoteAddresses',
   'db:listReticulumInboundPolicy',
 ] as const;
-
-const RETICULUM_DB_NULL_CHANNELS = ['db:getReticulumIdentityActivity'] as const;
 
 const RETICULUM_DB_MUTATION_CHANNELS = [
   'db:saveReticulumMessage',
@@ -35,7 +36,6 @@ const RETICULUM_DB_MUTATION_CHANNELS = [
   'db:vacuumReticulumTables',
   'db:blockContact',
   'db:unblockContact',
-  'db:importBlockedContacts',
   'db:upsertReticulumIdentityActivity',
   'db:upsertReticulumIdentityActivityBatch',
   'db:upsertReticulumRemoteAddress',
@@ -44,9 +44,13 @@ const RETICULUM_DB_MUTATION_CHANNELS = [
   'db:deleteReticulumInboundPolicy',
 ] as const;
 
+function reticulumDbUnavailable(): never {
+  throw new Error(RETICULUM_DB_UNAVAILABLE_MESSAGE);
+}
+
 /**
  * Lightweight IPC stubs when `reticulum-db-handlers.js` fails to load.
- * Prefer empty / zero-change results so startup can continue; chat history is unavailable.
+ * Read-only channels return empty lists; mutations reject so callers can surface failure.
  */
 export function registerReticulumDbIpcFallbackHandlers(deps: ReticulumDbIpcFallbackDeps): void {
   const { ipcMain, assertIpcSender } = deps;
@@ -56,16 +60,14 @@ export function registerReticulumDbIpcFallbackHandlers(deps: ReticulumDbIpcFallb
       return [];
     });
   }
-  for (const channel of RETICULUM_DB_NULL_CHANNELS) {
-    ipcMain.handle(channel, (event) => {
-      assertIpcSender(event, channel);
-      return null;
-    });
-  }
   for (const channel of RETICULUM_DB_MUTATION_CHANNELS) {
     ipcMain.handle(channel, (event) => {
       assertIpcSender(event, channel);
-      return { changes: 0 };
+      reticulumDbUnavailable();
     });
   }
+  ipcMain.handle('db:importBlockedContacts', (event) => {
+    assertIpcSender(event, 'db:importBlockedContacts');
+    return { imported: 0, skipped: 0 };
+  });
 }
