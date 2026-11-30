@@ -9504,8 +9504,6 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz"
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Exporteer kanaalpakket plus gebruiker, LoRa en apparaatconfiguratiesecties buiten een ChannelSet-URL.",
     "exportButton": "Back-up van apparaat exporteren…",
     "exportAria": "Volledige back-up van het apparaat naar bestand exporteren",
     "exporting": "Exporteren",
@@ -9533,8 +9531,16 @@
     "conflictMerge": "Samenvoegen (bestaande tijdvakken behouden, toevoegen of bijwerken)",
     "conflictReplace": "Vervangen (lijsten overschrijven)",
     "importConfirmTitle": "Back-up van apparaat toepassen?",
-    "importConfirmBody": "Importmodus: {{mode}}. Radio-instellingen en contactpersonen kunnen veranderen.",
-    "importConfirmButton": "Back-up toepassen"
+    "importConfirmButton": "Back-up toepassen",
+    "meshcoreExportDescription": "Slaat de kanalen op met hun sleutels, de contacten, de knooppuntnaam en de openbare sleutel. Privésleutels zijn niet inbegrepen; Sleutelback-up/-herstel bewaart deze.",
+    "meshtasticExportDescription": "Slaat de ingeschakelde kanalen op met hun sleutels, de namen van de eigenaren en de LoRa-configuratie. Privésleutels zijn niet inbegrepen; Sleutelback-up/-herstel bewaart deze.",
+    "fileHoldsChannelKeys": "Het back-upbestand bevat je kanaalsleutels in platte tekst. Bewaar het op een privélocatie.",
+    "importSummary": "Back-up toegepast. Geschreven kanalen: {{channels}}. Geschreven contacten: {{contacts}}. Overgeslagen: {{skipped}}.",
+    "importSummaryWithRadio": "Back-up toegepast. Geschreven kanalen: {{channels}}. Geschreven contacten: {{contacts}}. Overgeslagen: {{skipped}}. Radio-instellingen toegepast.",
+    "importNothingApplied": "Er is niets geschreven. De radio bevat al alles in het bestand, of het bestand heeft niets om te herstellen.",
+    "invalidContents": "Het back-upbestand bevat ongeldige invoergegevens. Er is niets gewijzigd.",
+    "importConfirmBodyMerge": "Samenvoegen voegt de kanalen en contacten van het bestand toe aan de portofoon. De portofoon behoudt zijn eigen naam en portofooninstellingen.",
+    "importConfirmBodyReplace": "Vervangen overschrijft de kanalen en contacten met die in het bestand en past de naam- en radio-instellingen toe die het bestand bevat."
   },
   "localApi": {
     "sectionTitle": "Local API",

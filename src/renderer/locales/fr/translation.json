@@ -9504,8 +9504,6 @@
     "meshcomFixedRf": "Micrologiciel : {{freq}}, SF{{sf}}, {{bw}} kHz"
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Exporter le pack de canaux ainsi que les segments de configuration Utilisateur, LoRa et Appareil au-delà d’une URL ChannelSet.",
     "exportButton": "Exporter la sauvegarde de l’appareil…",
     "exportAria": "Exporter la sauvegarde complète de l’appareil vers un fichier",
     "exporting": "Exportation…",
@@ -9533,8 +9531,16 @@
     "conflictMerge": "Fusionner (conserver les créneaux existants, ajouter ou mettre à jour)",
     "conflictReplace": "Remplacer (écraser les listes)",
     "importConfirmTitle": "Appliquer la sauvegarde de l’appareil ?",
-    "importConfirmBody": "Mode d’importation : {{mode}}. Les réglages de la radio et les contacts peuvent changer.",
-    "importConfirmButton": "Appliquer la sauvegarde"
+    "importConfirmButton": "Appliquer la sauvegarde",
+    "meshcoreExportDescription": "Enregistre les canaux avec leurs clés, les contacts, le nom du nœud et la clé publique. Les clés privées ne sont pas incluses ; la sauvegarde/restauration des clés les conserve.",
+    "meshtasticExportDescription": "Enregistre les canaux activés avec leurs clés, les noms des propriétaires et la configuration LoRa. Les clés privées ne sont pas incluses ; la sauvegarde/restauration des clés les conserve.",
+    "fileHoldsChannelKeys": "Le fichier de sauvegarde contient les clés de votre chaîne en texte brut. Conservez-le dans un endroit privé.",
+    "importSummary": "Sauvegarde appliquée. Canaux écrits : {{channels}}. Contacts écrits : {{contacts}}. Ignorés : {{skipped}}.",
+    "importSummaryWithRadio": "Sauvegarde appliquée. Canaux écrits : {{channels}}. Contacts écrits : {{contacts}}. Ignorés : {{skipped}}. Paramètres radio appliqués.",
+    "importNothingApplied": "Rien n’a été écrit. La radio contient déjà tout ce qui figure dans le fichier, ou le fichier ne contient rien à restaurer.",
+    "invalidContents": "Le fichier de sauvegarde contient des entrées qui ne sont pas valides. Rien n'a été modifié.",
+    "importConfirmBodyMerge": "La fusion ajoute les canaux et les contacts du fichier à la radio. La radio conserve son propre nom et ses propres paramètres radio.",
+    "importConfirmBodyReplace": "Remplacer écrase les canaux et les contacts par ceux du fichier, et applique le nom et les paramètres radio contenus dans le fichier."
   },
   "localApi": {
     "sectionTitle": "Local API",

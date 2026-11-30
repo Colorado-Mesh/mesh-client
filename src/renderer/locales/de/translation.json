@@ -9504,8 +9504,6 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz"
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Exportieren Sie das Kanalpaket plus Benutzer-, LoRa- und Gerätekonfigurationsabschnitte über eine ChannelSet-URL hinaus.",
     "exportButton": "Gerätesicherung exportieren …",
     "exportAria": "Vollständige Gerätesicherung in eine Datei exportieren",
     "exporting": "Exportieren …",
@@ -9533,8 +9531,16 @@
     "conflictMerge": "Zusammenführen (vorhandene Slots beibehalten, hinzufügen oder aktualisieren)",
     "conflictReplace": "Ersetzen (Listen überschreiben)",
     "importConfirmTitle": "Gerätesicherung anwenden?",
-    "importConfirmBody": "Importmodus: {{mode}}. Radioeinstellungen und Kontakte können sich ändern.",
-    "importConfirmButton": "Backup anwenden"
+    "importConfirmButton": "Backup anwenden",
+    "meshcoreExportDescription": "Speichert die Kanäle mit ihren Schlüsseln, den Kontakten, dem Knotennamen und dem öffentlichen Schlüssel. Private Schlüssel sind nicht enthalten; diese werden von der Schlüssel-Sicherung/-Wiederherstellung aufbewahrt.",
+    "meshtasticExportDescription": "Speichert die aktivierten Kanäle mit ihren Schlüsseln, den Namen der Eigentümer und der LoRa-Konfiguration. Private Schlüssel sind nicht enthalten; diese werden von der Schlüsselsicherung/-wiederherstellung aufbewahrt.",
+    "fileHoldsChannelKeys": "Die Sicherungsdatei enthält Ihre Kanalschlüssel als Klartext. Bewahren Sie sie an einem sicheren Ort auf.",
+    "importSummary": "Backup angewendet. Geschriebene Kanäle: {{channels}}. Geschriebene Kontakte: {{contacts}}. Übersprungen: {{skipped}}.",
+    "importSummaryWithRadio": "Backup angewendet. Geschriebene Kanäle: {{channels}}. Geschriebene Kontakte: {{contacts}}. Übersprungen: {{skipped}}. Funkeinstellungen angewendet.",
+    "importNothingApplied": "Es wurde nichts geschrieben. Das Funkgerät enthält bereits alles in der Datei, oder die Datei enthält nichts, was wiederhergestellt werden kann.",
+    "invalidContents": "Die Sicherungsdatei enthält ungültige Einträge. Es wurde nichts geändert.",
+    "importConfirmBodyMerge": "Durch das Zusammenführen werden die Kanäle und Kontakte der Datei zum Funkgerät hinzugefügt. Das Funkgerät behält seinen eigenen Namen und seine eigenen Funkgeräteeinstellungen bei.",
+    "importConfirmBodyReplace": "Ersetzen überschreibt die Kanäle und Kontakte mit denen in der Datei und wendet den Namen und die Funkeinstellungen an, die in der Datei enthalten sind."
   },
   "localApi": {
     "sectionTitle": "Local API",

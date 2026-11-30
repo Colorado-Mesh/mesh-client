@@ -9591,8 +9591,6 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz"
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Exportovat balíček kanálů plus uživatele, LoRa a konfigurační segmenty zařízení mimo adresu URL ChannelSet.",
     "exportButton": "Exportovat zálohu zařízení…",
     "exportAria": "Exportovat úplnou zálohu zařízení do souboru",
     "exporting": "Export snímků",
@@ -9620,8 +9618,16 @@
     "conflictMerge": "Sloučit (ponechat stávající časy, přidat nebo aktualizovat)",
     "conflictReplace": "Nahradit (přepsat seznamy)",
     "importConfirmTitle": "Použít zálohu zařízení?",
-    "importConfirmBody": "Režim importu: {{mode}}. Nastavení rádia a kontakty se mohou změnit.",
-    "importConfirmButton": "Použít zálohu"
+    "importConfirmButton": "Použít zálohu",
+    "meshcoreExportDescription": "Uloží kanály s jejich klíči, kontakty, názvem uzlu a veřejným klíčem. Soukromé klíče nejsou zahrnuty; ty uchovává zálohování/obnovení klíčů.",
+    "meshtasticExportDescription": "Uloží povolené kanály s jejich klíči, jmény vlastníků a konfigurací LoRa. Soukromé klíče nejsou zahrnuty; ty uchovává zálohování/obnovení klíčů.",
+    "fileHoldsChannelKeys": "Záložní soubor obsahuje klíče vašeho kanálu v prostém textu. Uchovávejte jej na bezpečném místě.",
+    "importSummary": "Záloha byla použita. Zapsané kanály: {{channels}}. Zapsané kontakty: {{contacts}}. Přeskočené: {{skipped}}.",
+    "importSummaryWithRadio": "Záloha byla použita. Zapsané kanály: {{channels}}. Zapsané kontakty: {{contacts}}. Přeskočeno: {{skipped}}. Nastavení rádia bylo použito.",
+    "importNothingApplied": "Nic nebylo zapsáno. Rádio již obsahuje vše ve souboru nebo soubor neobsahuje nic k obnovení.",
+    "invalidContents": "Záložní soubor obsahuje neplatné položky. Nic se nezměnilo.",
+    "importConfirmBodyMerge": "Sloučení přidá kanály a kontakty ze souboru do rádia. Rádio si ponechá svůj vlastní název a nastavení rádia.",
+    "importConfirmBodyReplace": "Nahradit přepíše kanály a kontakty těmi, které jsou uvedeny v souboru, a použije název a nastavení vysílačky obsažené v souboru."
   },
   "localApi": {
     "sectionTitle": "Local API",

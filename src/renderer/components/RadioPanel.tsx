@@ -354,7 +354,8 @@ export interface Props {
   remoteChannelsTailStatus?: RemoteConfigChannelsTailStatus;
   onRetryRemoteChannelsTail?: () => void;
   /** MeshCore: full companion / device-backup JSON (channels, contacts, radio). */
-  onImportMeshcoreDeviceBackup?: (raw: string, mode: 'merge' | 'replace') => Promise<void>;
+  /** The restore summary it resolves with is not read here; this panel shows its own toast. */
+  onImportMeshcoreDeviceBackup?: (raw: string, mode: 'merge' | 'replace') => Promise<unknown>;
 }
 
 const DISPLAY_MODES = [
@@ -1808,10 +1809,12 @@ export default function RadioPanel({
               backupParsed.companion.channels.length > 0) ||
               (Array.isArray(backupParsed.companion.contacts) &&
                 backupParsed.companion.contacts.length > 0));
+          // Merge adds the file's channels and contacts but keeps the radio's name and radio
+          // settings, so the name and radio settings below are still applied from this file.
+          let listsImported = false;
           if (hasCompanionLists && onImportMeshcoreDeviceBackup) {
             await onImportMeshcoreDeviceBackup(raw, 'merge');
-            addToast(t('radioPanel.configImported'), 'success');
-            return;
+            listsImported = true;
           }
 
           const parsed: unknown = JSON.parse(raw);
@@ -1961,7 +1964,7 @@ export default function RadioPanel({
                   }),
               'warning',
             );
-          } else if (applied.length > 0) {
+          } else if (applied.length > 0 || listsImported) {
             addToast(t('radioPanel.configImported'), 'success');
           } else {
             addToast(t('radioPanel.configImportedNoChanges'), 'success');

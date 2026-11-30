@@ -1,7 +1,5 @@
 import type {
   DeviceBackupConflictMode,
-  MeshcoreBackupChannelJson,
-  MeshcoreBackupContactJson,
   MeshcoreChannelImportPlan,
   MeshcoreContactImportPlan,
 } from '@/shared/deviceBackupTypes';
@@ -26,28 +24,65 @@ export interface MeshcoreContactSlot {
   advLon: number;
 }
 
-function normalizeChannel(raw: MeshcoreBackupChannelJson): MeshcoreChannelSlot | null {
-  if (!Number.isInteger(raw.index) || raw.index < 0 || raw.index > 39) return null;
-  if (typeof raw.name !== 'string') return null;
-  const secret = jsonToByteArray(raw.secret);
-  if (secret?.length !== 16) return null;
-  return { index: raw.index, name: raw.name, secret };
+/** The companion's AddUpdateContact frame carries a fixed 64-byte path field. */
+const MESHCORE_CONTACT_OUT_PATH_BYTES = 64;
+
+/** `out_path_len` for a contact with no known route (the radio floods to it). */
+const MESHCORE_OUT_PATH_LEN_FLOOD = -1;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function normalizeContact(raw: MeshcoreBackupContactJson): MeshcoreContactSlot | null {
+/** One backup channel entry as a radio slot, or null when the entry is not a valid channel. */
+function normalizeMeshcoreBackupChannel(raw: unknown): MeshcoreChannelSlot | null {
+  if (!isRecord(raw)) return null;
+  const { index, name } = raw;
+  if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index > 39) {
+    return null;
+  }
+  if (typeof name !== 'string') return null;
+  const secret = jsonToByteArray(raw.secret);
+  if (secret?.length !== 16) return null;
+  return { index, name, secret };
+}
+
+interface NormalizedBackupContact {
+  slot: MeshcoreContactSlot;
+  /** False when the file left `flags` out, so a merge keeps the radio's own flags byte. */
+  flagsGiven: boolean;
+}
+
+function fixedOutPath(path: Uint8Array): Uint8Array {
+  const out = new Uint8Array(MESHCORE_CONTACT_OUT_PATH_BYTES);
+  out.set(path.subarray(0, MESHCORE_CONTACT_OUT_PATH_BYTES));
+  return out;
+}
+
+function normalizeContact(raw: unknown): NormalizedBackupContact | null {
+  if (!isRecord(raw)) return null;
   const publicKey = parseMeshcorePublicKey(raw.public_key);
   if (!publicKey) return null;
-  const outPath = jsonToByteArray(raw.out_path) ?? new Uint8Array(0);
+  const pathBytes = jsonToByteArray(raw.out_path) ?? new Uint8Array(0);
+  const outPathLen =
+    typeof raw.out_path_len === 'number'
+      ? raw.out_path_len
+      : pathBytes.length > 0
+        ? Math.min(pathBytes.length, MESHCORE_CONTACT_OUT_PATH_BYTES)
+        : MESHCORE_OUT_PATH_LEN_FLOOD;
   return {
-    publicKey,
-    type: typeof raw.type === 'number' ? raw.type : 0,
-    flags: typeof raw.flags === 'number' ? raw.flags : 0,
-    outPathLen: typeof raw.out_path_len === 'number' ? raw.out_path_len : outPath.length,
-    outPath,
-    advName: typeof raw.adv_name === 'string' ? raw.adv_name : '',
-    lastAdvert: typeof raw.last_advert === 'number' ? raw.last_advert : 0,
-    advLat: typeof raw.adv_lat === 'number' ? raw.adv_lat : 0,
-    advLon: typeof raw.adv_lon === 'number' ? raw.adv_lon : 0,
+    slot: {
+      publicKey,
+      type: typeof raw.type === 'number' ? raw.type : 0,
+      flags: typeof raw.flags === 'number' ? raw.flags : 0,
+      outPathLen,
+      outPath: fixedOutPath(pathBytes),
+      advName: typeof raw.adv_name === 'string' ? raw.adv_name : '',
+      lastAdvert: typeof raw.last_advert === 'number' ? raw.last_advert : 0,
+      advLat: typeof raw.adv_lat === 'number' ? raw.adv_lat : 0,
+      advLon: typeof raw.adv_lon === 'number' ? raw.adv_lon : 0,
+    },
+    flagsGiven: typeof raw.flags === 'number',
   };
 }
 
@@ -59,13 +94,16 @@ function pubkeyEqual(a: Uint8Array, b: Uint8Array): boolean {
 
 export function planMeshcoreChannelImport(
   existing: readonly MeshcoreChannelSlot[],
-  imported: readonly MeshcoreBackupChannelJson[],
+  /** Raw `channels` entries from a backup file; entries that are not channels are skipped. */
+  imported: readonly unknown[],
   mode: DeviceBackupConflictMode,
 ): MeshcoreChannelImportPlan {
-  const normalized = imported.map(normalizeChannel).filter((c): c is MeshcoreChannelSlot => !!c);
+  const normalized = imported
+    .map(normalizeMeshcoreBackupChannel)
+    .filter((c): c is MeshcoreChannelSlot => !!c);
   const existingByIndex = new Map(existing.map((c) => [c.index, c]));
   const toApply: MeshcoreChannelSlot[] = [];
-  let skipped = 0;
+  let skipped = imported.length - normalized.length;
 
   if (mode === 'replace') {
     for (const ch of normalized) {
@@ -100,18 +138,21 @@ export function planMeshcoreChannelImport(
 
 export function planMeshcoreContactImport(
   existing: readonly MeshcoreContactSlot[],
-  imported: readonly MeshcoreBackupContactJson[],
+  /** Raw `contacts` entries from a backup file; entries that are not contacts are skipped. */
+  imported: readonly unknown[],
   mode: DeviceBackupConflictMode,
 ): MeshcoreContactImportPlan {
-  const normalized = imported.map(normalizeContact).filter((c): c is MeshcoreContactSlot => !!c);
+  const normalized = imported
+    .map(normalizeContact)
+    .filter((c): c is NormalizedBackupContact => !!c);
   const toApply: MeshcoreContactSlot[] = [];
   const skipped = imported.length - normalized.length;
 
   if (mode === 'replace') {
-    return { toApply: normalized, skipped };
+    return { toApply: normalized.map((c) => c.slot), skipped };
   }
 
-  for (const contact of normalized) {
+  for (const { slot: contact, flagsGiven } of normalized) {
     const match = existing.find((e) => pubkeyEqual(e.publicKey, contact.publicKey));
     if (!match) {
       toApply.push(contact);
@@ -122,7 +163,7 @@ export function planMeshcoreContactImport(
         advLat: contact.advLat || match.advLat,
         advLon: contact.advLon || match.advLon,
         type: contact.type || match.type,
-        flags: typeof contact.flags === 'number' ? contact.flags : match.flags,
+        flags: flagsGiven ? contact.flags : match.flags,
       });
     }
   }

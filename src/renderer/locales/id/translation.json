@@ -9504,8 +9504,6 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz"
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Export channel pack plus User, LoRa, and Device config slices beyond a ChannelSet URL.",
     "exportButton": "Export device backup…",
     "exportAria": "Export full device backup to file",
     "exporting": "Exporting…",
@@ -9529,7 +9527,6 @@
     "conflictMerge": "Merge (keep existing slots, add or update)",
     "conflictReplace": "Replace (overwrite lists)",
     "importConfirmTitle": "Apply device backup?",
-    "importConfirmBody": "Import mode: {{mode}}. Radio settings and contacts may change.",
     "importConfirmButton": "Apply backup",
     "exportError": {
       "write_failed": "Could not write the backup file.",
@@ -9540,7 +9537,16 @@
       "read_failed": "Could not read the backup file.",
       "file_too_large": "Backup file is too large.",
       "parse_failed": "Could not parse backup JSON."
-    }
+    },
+    "meshcoreExportDescription": "Menyimpan saluran beserta kuncinya, kontak, nama node, dan kunci publik. Kunci privat tidak disertakan; Pencadangan/Pemulihan Kunci menyimpan kunci-kunci tersebut.",
+    "meshtasticExportDescription": "Menyimpan saluran yang diaktifkan beserta kuncinya, nama pemilik, dan konfigurasi LoRa. Kunci privat tidak disertakan; Pencadangan/Pemulihan Kunci menyimpan kunci tersebut.",
+    "fileHoldsChannelKeys": "File cadangan menyimpan kunci saluran Anda dalam teks biasa. Simpan di tempat yang bersifat pribadi.",
+    "importSummary": "Pencadangan diterapkan. Saluran yang ditulis: {{channels}}. Kontak yang ditulis: {{contacts}}. Dilewati: {{skipped}}.",
+    "importSummaryWithRadio": "Pencadangan diterapkan. Saluran yang ditulis: {{channels}}. Kontak yang ditulis: {{contacts}}. Dilewati: {{skipped}}. Pengaturan radio diterapkan.",
+    "importNothingApplied": "Tidak ada yang ditulis. Radio sudah menyimpan semuanya di file, atau file tidak memiliki apa pun untuk dipulihkan.",
+    "invalidContents": "File cadangan memiliki entri yang tidak valid. Tidak ada yang diubah.",
+    "importConfirmBodyMerge": "Gabungkan akan menambahkan saluran dan kontak file ke radio. Radio mempertahankan nama dan pengaturan radionya sendiri.",
+    "importConfirmBodyReplace": "Ganti akan menimpa saluran dan kontak dengan yang ada di file, dan menerapkan pengaturan nama dan radio yang ada di file tersebut."
   },
   "localApi": {
     "sectionTitle": "Local API",

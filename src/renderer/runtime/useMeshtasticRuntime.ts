@@ -4322,24 +4322,15 @@ export function useMeshtasticRuntime() {
   const meshtasticDeviceBackupBridge = useMemo(
     () =>
       createMeshtasticDeviceBackupBridge({
-        channelConfigs: channelConfigsRef.current,
+        getChannelConfigs: () => channelConfigsRef.current,
         loraConfig,
         deviceOwner,
         nodeNum: state.myNodeNum > 0 ? state.myNodeNum : null,
         publicKey: securityConfig?.publicKey,
         applyChannelSet,
         setOwner,
-        setConfig,
       }),
-    [
-      loraConfig,
-      deviceOwner,
-      state.myNodeNum,
-      securityConfig,
-      applyChannelSet,
-      setOwner,
-      setConfig,
-    ],
+    [loraConfig, deviceOwner, state.myNodeNum, securityConfig, applyChannelSet, setOwner],
   );
 
   const exportDeviceBackup = useCallback(
@@ -4348,9 +4339,7 @@ export function useMeshtasticRuntime() {
   );
 
   const importDeviceBackup = useCallback(
-    async (raw: string, mode: 'replace' | 'merge') => {
-      await meshtasticDeviceBackupBridge.applyImport(raw, mode);
-    },
+    (raw: string, mode: 'replace' | 'merge') => meshtasticDeviceBackupBridge.applyImport(raw, mode),
     [meshtasticDeviceBackupBridge],
   );
 

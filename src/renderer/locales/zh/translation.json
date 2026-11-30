@@ -9504,8 +9504,6 @@
     "meshcomFixedRf": "固件：{{freq}}、SF{{sf}}、{{bw}} kHz"
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "导出频道包以及超出 ChannelSet URL 的用户（LoRa）和设备配置切片。",
     "exportButton": "导出设备备份……",
     "exportAria": "将完整设备备份导出到文件",
     "exporting": "正在导出…",
@@ -9533,8 +9531,16 @@
     "conflictMerge": "合并（保留现有时段，添加或更新）",
     "conflictReplace": "替换（覆盖列表）",
     "importConfirmTitle": "应用设备备份？",
-    "importConfirmBody": "导入模式：{{mode}}。收音机设置和联系人可能会发生变化。",
-    "importConfirmButton": "应用备份"
+    "importConfirmButton": "应用备份",
+    "meshcoreExportDescription": "保存通道及其密钥、联系人、节点名称和公钥。不包括私钥；密钥备份/恢复会保留这些私钥。",
+    "meshtasticExportDescription": "保存已启用的频道及其密钥、所有者名称和LoRa配置。不包括私钥；密钥备份/恢复会保留这些私钥。",
+    "fileHoldsChannelKeys": "备份文件以纯文本形式存储您的频道密钥。请将其保存在私密位置。",
+    "importSummary": "已应用备份。已写入的频道：{{channels}}。已写入的联系人：{{contacts}}。已跳过：{{skipped}}。",
+    "importSummaryWithRadio": "已应用备份。已写入的频道：{{channels}}。已写入的联系人：{{contacts}}。已跳过的联系人：{{skipped}}。已应用无线电设置。",
+    "importNothingApplied": "未写入任何内容。收音机已将所有内容保存在文件中，或者文件中没有任何可恢复的内容。",
+    "invalidContents": "备份文件包含无效的条目。未更改任何内容。",
+    "importConfirmBodyMerge": "合并会将文件的频道和联系人添加到对讲机。对讲机保留其自身的名称和对讲机设置。",
+    "importConfirmBodyReplace": "“替换”会将频道和联系人替换为文件中的频道和联系人，并应用文件中包含的名称和无线电设置。"
   },
   "localApi": {
     "sectionTitle": "Local API",

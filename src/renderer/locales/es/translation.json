@@ -9504,8 +9504,6 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz"
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Exporte el paquete de canales más las secciones de configuración de usuario, LoRa y dispositivo más allá de una URL de ChannelSet.",
     "exportButton": "Exportar copia de seguridad del dispositivo...",
     "exportAria": "Exportar la copia de seguridad completa del dispositivo a un archivo",
     "exporting": "Exportando…",
@@ -9533,8 +9531,16 @@
     "conflictMerge": "Combinar (conservar las franjas horarias existentes, añadir o actualizar)",
     "conflictReplace": "Reemplazar (sobrescribir listas)",
     "importConfirmTitle": "¿Aplicar la copia de seguridad del dispositivo?",
-    "importConfirmBody": "Modo de importación: {{mode}}. La configuración de la radio y los contactos pueden cambiar.",
-    "importConfirmButton": "Aplicar copia de seguridad"
+    "importConfirmButton": "Aplicar copia de seguridad",
+    "meshcoreExportDescription": "Guarda los canales con sus claves, los contactos, el nombre del nodo y la clave pública. Las claves privadas no se incluyen; la copia de seguridad/restauración de claves las conserva.",
+    "meshtasticExportDescription": "Guarda los canales habilitados con sus claves, los nombres de los propietarios y la configuración de LoRa. Las claves privadas no se incluyen; la copia de seguridad/restauración de claves las conserva.",
+    "fileHoldsChannelKeys": "El archivo de copia de seguridad contiene las claves de su canal en texto sin formato. Guárdelo en un lugar privado.",
+    "importSummary": "Copia de seguridad aplicada. Canales escritos: {{channels}}. Contactos escritos: {{contacts}}. Omitidos: {{skipped}}.",
+    "importSummaryWithRadio": "Copia de seguridad aplicada. Canales escritos: {{channels}}. Contactos escritos: {{contacts}}. Omitidos: {{skipped}}. Ajustes de radio aplicados.",
+    "importNothingApplied": "No se ha escrito nada. La radio ya contiene todo lo del archivo, o el archivo no tiene nada que restaurar.",
+    "invalidContents": "El archivo de copia de seguridad contiene entradas que no son válidas. No se ha cambiado nada.",
+    "importConfirmBodyMerge": "La fusión añade los canales y los contactos del archivo a la radio. La radio conserva su propio nombre y sus propios ajustes de radio.",
+    "importConfirmBodyReplace": "«Reemplazar» sobrescribe los canales y los contactos con los del archivo y aplica el nombre y los ajustes de radio que contiene el archivo."
   },
   "localApi": {
     "sectionTitle": "Local API",

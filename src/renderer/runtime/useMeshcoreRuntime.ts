@@ -10331,7 +10331,7 @@ export function useMeshcoreRuntime() {
         contacts: meshcoreContactsForTelemetry,
         selfName: selfInfo?.name,
         selfPublicKey: selfInfo?.publicKey instanceof Uint8Array ? selfInfo.publicKey : undefined,
-        nodeId: myNodeNumRef.current || null,
+        getNodeId: () => myNodeNumRef.current || null,
         setChannel: setMeshcoreChannel,
         deleteChannel: deleteMeshcoreChannel,
         getContactsFromRadio: async () => {
@@ -10407,7 +10407,7 @@ export function useMeshcoreRuntime() {
     async (raw: string, mode: 'replace' | 'merge') => {
       const parsed = parseDeviceBackupJson(raw);
       if (!parsed.companion) throw new Error('deviceBackup.parseFailed');
-      await meshcoreDeviceBackupBridge.applyImport(parsed.companion, mode);
+      return meshcoreDeviceBackupBridge.applyImport(parsed.companion, mode);
     },
     [meshcoreDeviceBackupBridge],
   );

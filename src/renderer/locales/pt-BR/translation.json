@@ -9504,8 +9504,6 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz"
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Exportar o pacote de canais, além de segmentos de configuração de usuário (LoRa) e de dispositivo, para além de um URL de ChannelSet.",
     "exportButton": "Exportar backup do dispositivo…",
     "exportAria": "Exportar backup completo do dispositivo para um arquivo",
     "exporting": "Exportação",
@@ -9533,8 +9531,16 @@
     "conflictMerge": "Unificar (manter os horários existentes, adicionar ou atualizar)",
     "conflictReplace": "Substituir (substituir listas)",
     "importConfirmTitle": "Aplicar backup do dispositivo?",
-    "importConfirmBody": "Modo de importação: {{mode}}. As configurações do rádio e os contatos podem mudar.",
-    "importConfirmButton": "Aplicar backup"
+    "importConfirmButton": "Aplicar backup",
+    "meshcoreExportDescription": "Salva os canais com suas chaves, os contatos, o nome do nó e a chave pública. As chaves privadas não estão incluídas; o Backup/Restauração de Chaves as mantém.",
+    "meshtasticExportDescription": "Salva os canais ativados com suas chaves, os nomes dos proprietários e a configuração LoRa. As chaves privadas não estão incluídas; o backup/restauração de chaves as mantém.",
+    "fileHoldsChannelKeys": "O arquivo de backup contém as chaves do seu canal em texto simples. Guarde-o em um local privado.",
+    "importSummary": "Backup aplicado. Canais gravados: {{channels}}. Contatos gravados: {{contacts}}. Ignorados: {{skipped}}.",
+    "importSummaryWithRadio": "Backup aplicado. Canais gravados: {{channels}}. Contatos gravados: {{contacts}}. Ignorados: {{skipped}}. Configurações de rádio aplicadas.",
+    "importNothingApplied": "Nada foi gravado. O rádio já tem tudo no arquivo, ou o arquivo não tem nada para restaurar.",
+    "invalidContents": "O arquivo de backup tem entradas inválidas. Nada foi alterado.",
+    "importConfirmBodyMerge": "A opção \"Mesclar\" adiciona os canais e contatos do arquivo ao rádio. O rádio mantém seu próprio nome e suas próprias configurações.",
+    "importConfirmBodyReplace": "A opção \"Substituir\" sobrescreve os canais e contatos com os que estão no arquivo e aplica o nome e as configurações de rádio contidos no arquivo."
   },
   "localApi": {
     "sectionTitle": "Local API",

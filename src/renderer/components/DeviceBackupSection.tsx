@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next';
 
 import { parseDeviceBackupJson } from '@/renderer/lib/deviceBackup/parseDeviceBackup';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
-import type { DeviceBackupConflictMode } from '@/shared/deviceBackupTypes';
+import type {
+  DeviceBackupApplySummary,
+  DeviceBackupConflictMode,
+} from '@/shared/deviceBackupTypes';
 
 import { ConfirmModal } from './ConfirmModal';
 import { buttonClassName } from './ui/Button';
@@ -13,7 +16,11 @@ export interface DeviceBackupSectionProps {
   defaultFileName: string;
   disabled: boolean;
   onExport: () => Promise<string | null>;
-  onImport: (raw: string, mode: DeviceBackupConflictMode) => Promise<void>;
+  /** Resolves with what the restore wrote; undefined when the caller cannot tell. */
+  onImport: (
+    raw: string,
+    mode: DeviceBackupConflictMode,
+  ) => Promise<DeviceBackupApplySummary | undefined>;
   addToast: (message: string, type: 'success' | 'error' | 'warning') => void;
 }
 
@@ -66,8 +73,28 @@ export function DeviceBackupSection({
       setImportBusy(true);
       try {
         parseDeviceBackupJson(raw);
-        await onImport(raw, mode);
-        addToast(t('deviceBackup.importSuccess'), 'success');
+        const summary = await onImport(raw, mode);
+        if (!summary) {
+          addToast(t('deviceBackup.importSuccess'), 'success');
+        } else if (
+          summary.channelsApplied === 0 &&
+          summary.contactsApplied === 0 &&
+          !summary.radioApplied
+        ) {
+          addToast(t('deviceBackup.importNothingApplied'), 'warning');
+        } else {
+          const counts = {
+            channels: summary.channelsApplied,
+            contacts: summary.contactsApplied,
+            skipped: summary.skipped,
+          };
+          addToast(
+            summary.radioApplied
+              ? t('deviceBackup.importSummaryWithRadio', counts)
+              : t('deviceBackup.importSummary', counts),
+            'success',
+          );
+        }
       } catch (e: unknown) {
         console.warn('mcL1534 [DeviceBackupSection] import apply failed ' + errLikeToLogString(e));
         const code = e instanceof Error ? e.message : '';
@@ -109,6 +136,7 @@ export function DeviceBackupSection({
   return (
     <div className="space-y-3">
       <p className="text-muted text-xs">{description}</p>
+      <p className="text-muted text-xs">{t('deviceBackup.fileHoldsChannelKeys')}</p>
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -166,12 +194,11 @@ export function DeviceBackupSection({
       {pendingImport != null ? (
         <ConfirmModal
           title={t('deviceBackup.importConfirmTitle')}
-          message={t('deviceBackup.importConfirmBody', {
-            mode:
-              pendingImport.mode === 'replace'
-                ? t('deviceBackup.conflictReplace')
-                : t('deviceBackup.conflictMerge'),
-          })}
+          message={
+            pendingImport.mode === 'replace'
+              ? t('deviceBackup.importConfirmBodyReplace')
+              : t('deviceBackup.importConfirmBodyMerge')
+          }
           confirmLabel={t('deviceBackup.importConfirmButton')}
           danger={pendingImport.mode === 'replace'}
           onConfirm={() => {

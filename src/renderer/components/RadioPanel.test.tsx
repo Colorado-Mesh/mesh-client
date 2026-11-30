@@ -201,6 +201,70 @@ describe('RadioPanel MeshCore Device User / Identity', () => {
   });
 });
 
+describe('RadioPanel MeshCore Import Config JSON', () => {
+  it('applies the name and radio settings of a companion file that also holds lists', async () => {
+    const user = userEvent.setup();
+    const onSetOwner = vi.fn().mockResolvedValue(undefined);
+    const onApplyLoraParams = vi.fn().mockResolvedValue(undefined);
+    const onImportMeshcoreDeviceBackup = vi.fn().mockResolvedValue(undefined);
+    const raw = JSON.stringify({
+      name: 'Ridge Relay',
+      radio_settings: {
+        frequency: 910525,
+        bandwidth: 62500,
+        spreading_factor: 7,
+        coding_rate: 5,
+        tx_power: 22,
+      },
+      contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => i) }],
+    });
+    let picker: HTMLInputElement | undefined;
+    const realCreate = document.createElement.bind(document);
+    const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      const el = realCreate(tag);
+      if (tag === 'input') {
+        picker = el as HTMLInputElement;
+        picker.click = () => undefined;
+      }
+      return el;
+    });
+    try {
+      render(
+        <ToastProvider>
+          <RadioPanel
+            {...defaultProps}
+            isConnected
+            capabilities={MESHCORE_CAPABILITIES}
+            onSetOwner={onSetOwner}
+            onApplyLoraParams={onApplyLoraParams}
+            onImportMeshcoreDeviceBackup={onImportMeshcoreDeviceBackup}
+          />
+        </ToastProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Import Config JSON' }));
+      expect(picker).toBeDefined();
+      Object.defineProperty(picker, 'files', {
+        value: [{ text: () => Promise.resolve(raw) }],
+      });
+      picker!.onchange?.(new Event('change'));
+
+      await waitFor(() => {
+        expect(onApplyLoraParams).toHaveBeenCalledWith({
+          freq: 910525000,
+          bw: 62500,
+          sf: 7,
+          cr: 5,
+          txPower: 22,
+        });
+      });
+      expect(onImportMeshcoreDeviceBackup).toHaveBeenCalledWith(raw, 'merge');
+      expect(onSetOwner).toHaveBeenCalledWith(expect.objectContaining({ longName: 'Ridge Relay' }));
+    } finally {
+      createSpy.mockRestore();
+    }
+  });
+});
+
 describe('RadioPanel MeshCom identity and device commands', () => {
   it('shows callsign / country / device commands and hides Meshtastic LoRa', async () => {
     const user = userEvent.setup();

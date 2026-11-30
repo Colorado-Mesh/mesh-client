@@ -9504,8 +9504,6 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz"
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Kanal paketi artı Kullanıcı, LoRa ve Cihaz yapılandırma dilimlerini bir ChannelSet URL'sinin ötesine aktarın.",
     "exportButton": "Cihaz yedeğini dışa aktar…",
     "exportAria": "Tam cihaz yedeğini dosyaya aktarın",
     "exporting": "Dışa aktarma",
@@ -9533,8 +9531,16 @@
     "conflictMerge": "Birleştir (mevcut zaman dilimlerini koru, ekle veya güncelle)",
     "conflictReplace": "Değiştir (listelerin üzerine yaz)",
     "importConfirmTitle": "Cihaz yedeklemesi uygulansın mı?",
-    "importConfirmBody": "İçe aktarma modu: {{mode}}. Radyo ayarları ve kişiler değişebilir.",
-    "importConfirmButton": "Yedeklemeyi uygula"
+    "importConfirmButton": "Yedeklemeyi uygula",
+    "meshcoreExportDescription": "Kanalları anahtarları, kişiler, düğüm adı ve genel anahtarla birlikte kaydeder. Özel anahtarlar dâhil değildir; Anahtar Yedekleme/Geri Yükleme bunları saklar.",
+    "meshtasticExportDescription": "Etkinleştirilen kanalları anahtarları, sahip adları ve LoRa yapılandırması ile birlikte kaydeder. Özel anahtarlar dâhil değildir; Anahtar Yedekleme/Geri Yükleme bunları saklar.",
+    "fileHoldsChannelKeys": "Yedekleme dosyası, kanal anahtarlarınızı düz metin olarak içerir. Bunu özel bir yerde saklayın.",
+    "importSummary": "Yedekleme uygulandı. Yazılan kanallar: {{channels}}. Yazılan kişiler: {{contacts}}. Atlananlar: {{skipped}}.",
+    "importSummaryWithRadio": "Yedekleme uygulandı. Yazılan kanallar: {{channels}}. Yazılan kişiler: {{contacts}}. Atlananlar: {{skipped}}. Telsiz ayarları uygulandı.",
+    "importNothingApplied": "Hiçbir şey yazılmadı. Radyo zaten dosyada her şeye sahip veya dosyada geri yüklenecek hiçbir şey yok.",
+    "invalidContents": "Yedekleme dosyasında geçerli olmayan girdiler var. Hiçbir şey değiştirilmedi.",
+    "importConfirmBodyMerge": "Birleştirme, dosyanın kanallarını ve kişilerini telsize ekler. Telsiz, kendi adını ve telsiz ayarlarını korur.",
+    "importConfirmBodyReplace": "Değiştir, kanalları ve kişileri dosyada bulunanlarla değiştirir ve dosyada bulunan ad ve telsiz ayarlarını uygular."
   },
   "localApi": {
     "sectionTitle": "Local API",

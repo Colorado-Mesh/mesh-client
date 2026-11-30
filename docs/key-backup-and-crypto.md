@@ -144,13 +144,20 @@ Flashing MeshCore firmware on hardware that previously ran Meshtastic **replaces
 
 **Where:** **Admin** → **Full device backup** (local radio only).
 
-**MeshCore export** includes companion-shaped JSON: channels, contacts, radio/advert fields, and **public key only** by default. Private keys stay in **Admin → Backup Keys** (`backup:meshcore:<nodeId>`); the export may include a `secureBackupRef` pointer to that archive, not plaintext key bytes.
+**The backup file holds channel secrets (MeshCore channel secrets, Meshtastic PSKs) in plain text.** Mesh-client writes it readable by the owner only (mode `0600` where the volume supports it); keep it somewhere private.
 
-**MeshCore import** accepts mesh-client `.mesh-backup.json` envelopes or legacy companion JSON. Choose **merge** (fill empty channel slots, add/update contacts) or **replace** (overwrite channel table and contact list). **Radio → Import config JSON** still applies radio/name/key-cache fields from partial companion files.
+**MeshCore export** includes companion-shaped JSON: channels (with secrets), contacts, the node name, and the **public key only**. It does not include radio settings or the advert position. Private keys stay in **Admin → Key Backup / Restore** (`backup:meshcore:<nodeId>`); the export may include a `secureBackupRef` pointer to that archive, not plaintext key bytes.
 
-**Meshtastic export** is a JSON pack beyond ChannelSet URLs: enabled channels (with PSKs), optional User/LoRa/Device slices, and public key metadata via the same secure-backup reference pattern (`backup:meshtastic:<nodeNum>`).
+**MeshCore import** accepts mesh-client `.mesh-backup.json` envelopes or legacy companion JSON. The whole file is read and checked before anything is written to the radio.
 
-**Meshtastic import** applies the channel pack through the same pipeline as pasted ChannelSet links, optionally refreshing LoRa and owner fields when using **replace** mode.
+- **Merge** fills empty channel slots and adds or updates contacts. It keeps the node name, the radio settings and each existing contact's flags. Entries that are not valid are skipped and counted.
+- **Replace** overwrites the channel table only when the file holds channels, and the contact list only when the file holds contacts (an empty list counts as none), so a partial legacy file cannot empty the radio. It applies the file's node name and radio settings (all five `radio_settings` values must be present). A file with any entry that is not valid is refused and nothing changes.
+
+The result toast reports how many channels and contacts were written and how many entries were skipped. **Radio → Import config JSON** still applies radio/name/key-cache fields from companion files, including ones that also hold channel and contact lists (those lists go through Merge).
+
+**Meshtastic export** is a JSON pack beyond ChannelSet URLs: enabled channels (with PSKs), the owner (long/short name, licensed flag), the LoRa config, and public key metadata via the same secure-backup reference pattern (`backup:meshtastic:<nodeNum>`). It does not include the Device config.
+
+**Meshtastic import** applies the channel pack through the same pipeline as pasted ChannelSet links. **Merge** adds the channels to free slots and keeps the owner and LoRa config; **Replace** overwrites the channel table and applies the file's owner and LoRa config. Channels, PSK sizes and owner names are checked before anything is written. A `device` slice in a file is ignored: it is never sent to the radio. Replace writes the channels to slots 0, 1, 2 in order, so a radio whose channels had gaps between them gets them renumbered.
 
 Implementation: [`deviceBackupTypes.ts`](../src/shared/deviceBackupTypes.ts), [`src/renderer/lib/deviceBackup/`](../src/renderer/lib/deviceBackup/), [`DeviceBackupSection.tsx`](../src/renderer/components/DeviceBackupSection.tsx), main file dialogs [`device-backup-file.ts`](../src/main/device-backup-file.ts).
 
