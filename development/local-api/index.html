@@ -3489,7 +3489,7 @@
 </tr>
 <tr>
 <td>Authentication</td>
-<td><strong>Required</strong> before the listener starts</td>
+<td><strong>Off</strong> (operator can require Basic)</td>
 </tr>
 <tr>
 <td>Bind address</td>
@@ -3497,15 +3497,15 @@
 </tr>
 </tbody>
 </table>
-<p>Loopback TCP does not identify the desktop OS user. The listener will not start until a <strong>User ID</strong> and <strong>Password</strong> are saved. Passwords must be at least <strong>12</strong> characters (<code>LOCAL_API_PASSWORD_MIN_LENGTH</code>). All routes (including health and WebSocket upgrades) require <strong>HTTP Basic</strong> (<code>Authorization: Basic base64(userid:password)</code>).</p>
+<p>Loopback TCP does not identify the desktop OS user. Authentication is <strong>optional</strong>: the operator can enable the listener with or without credentials. When <strong>Authentication required</strong> is on, a <strong>User ID</strong> and <strong>Password</strong> must be saved before the listener starts, and all routes (including health and WebSocket upgrades) require <strong>HTTP Basic</strong> (<code>Authorization: Basic base64(userid:password)</code>). Passwords must be at least <strong>12</strong> characters (<code>LOCAL_API_PASSWORD_MIN_LENGTH</code>). When authentication is off, Basic is not checked (Origin / Sec-Fetch-Site browser refusal and rate limits still apply).</p>
 <h3 id="browsers-are-refused">Browsers are refused<a class="headerlink" href="#browsers-are-refused" title="Permanent link">&para;</a></h3>
 <p>The API is for scripts, not web pages. Any request that carries an <code>Origin</code> header (every cross-origin <code>POST</code> and every WebSocket handshake from a page, including <code>Origin: null</code>) or a <code>Sec-Fetch-Site</code> header (every request a browser makes to <code>127.0.0.1</code>, including no-cors <code>GET</code>s such as an image) gets <strong>403</strong> <code>{ "ok": false, "error": "browser_request_refused" }</code>. The refusal happens before authentication and before either rate budget, so a page cannot send as the user with Basic credentials the browser has cached, and cannot use up the budgets below. curl and Node <code>fetch</code> send neither header by default; if your client adds one, remove it. Opening the health URL in a browser is refused too.</p>
 <p><code>POST /api/v1/messages/send</code> also requires <code>Content-Type: application/json</code> (parameters such as <code>charset</code> are allowed); anything else gets <strong>415</strong> <code>unsupported_media_type</code> before the body is read.</p>
 <h3 id="rate-limits">Rate limits<a class="headerlink" href="#rate-limits" title="Permanent link">&para;</a></h3>
 <p>Failed Basic-auth attempts (HTTP and WebSocket upgrades) share a per-minute budget (<code>LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN</code>, default <strong>30</strong>). Exhausted budgets return <strong>429</strong> instead of distinguishable unthrottled <strong>401</strong>s. Overall request rate limiting (<code>LOCAL_API_HTTP_RATE_LIMIT_PER_MIN</code>, default <strong>240</strong>) still applies separately.</p>
 <p>Both budgets are per server, not per client, and the auth-failure budget is checked before the password. A local process that sends 30 wrong passwords in a minute therefore locks out every client, the real one included, until the minute passes; a correct password during the lockout also gets <strong>429</strong>, so the lockout does not tell a guesser which attempt was right. Loopback gives no per-client identity to split the budgets by. If your script gets <strong>429</strong>, wait a minute and look for another program on the machine probing the port.</p>
-<p>Credentials are stored in <code>secure_secrets</code> (<code>localApi:basicAuth</code>), not in plaintext <code>app_settings</code>. IPC status never returns the password. Forgetting credentials while the server is enabled stops the listener. The user ID may not contain a colon, because HTTP Basic splits <code>userid:password</code> at the first one; Settings and the IPC handler both refuse it.</p>
-<p>The enabled flag is saved only once the listener is up. If the port is in use (by another program or a second copy of Mesh Client), enabling fails, the API stays off and Settings says which port is taken; the same happens when applying a new port or saving new credentials restarts the listener on a taken port. If the listener cannot start at launch, the flag stays on so the next launch tries again, and Settings shows that the API is on but not listening.</p>
+<p>Credentials are stored in <code>secure_secrets</code> (<code>localApi:basicAuth</code>), not in plaintext <code>app_settings</code>. IPC status never returns the password. Forgetting credentials while the server is enabled and authentication is required stops the listener; with authentication off, the listener can keep running without Basic. The user ID may not contain a colon, because HTTP Basic splits <code>userid:password</code> at the first one; Settings and the IPC handler refuse it on save, and a legacy stored user ID that contains a colon is ignored (and cleared) on load.</p>
+<p>The enabled flag is saved only once the listener is up. If the port is in use (by another program or a second copy of Mesh Client), enabling fails, the API stays off and Settings says which port is taken; the same happens when applying a new port or saving new credentials restarts the listener on a taken port. If the listener cannot start at launch, the flag stays on so the next launch tries again, and Settings shows that the API is on but not listening. While the API is enabled, the status bar shows a Computer indicator (listening = ok, enabled but not listening = warn); clicking it opens <strong>App → Local API</strong>.</p>
 <h2 id="routes">Routes<a class="headerlink" href="#routes" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3593,6 +3593,7 @@
 </ul>
 <h2 id="curl-examples">curl examples<a class="headerlink" href="#curl-examples" title="Permanent link">&para;</a></h2>
 <p>Replace <code>PORT</code> with your App → Local API port (default <strong>18765</strong>).</p>
+<p>With authentication required (omit <code>-u</code> when authentication is off):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/health"</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/nodes"</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/messages?limit=50"</span>
@@ -3600,9 +3601,9 @@
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"text":"Hello from curl","channel":0}'</span>
 </code></pre></div>
-<p>Wrong or missing credentials receive <strong>401</strong> with <code>WWW-Authenticate: Basic</code>.</p>
+<p>Wrong or missing credentials (when authentication is on) receive <strong>401</strong> with <code>WWW-Authenticate: Basic</code>.</p>
 <h3 id="websocket-events-optional">WebSocket events (optional)<a class="headerlink" href="#websocket-events-optional" title="Permanent link">&para;</a></h3>
-<p>The socket authenticates and answers <code>{"type":"hello","ok":true}</code>, then stays open. Mesh Client does not push any other events on it yet.</p>
+<p>When authentication is on, the socket authenticates and answers <code>{"type":"hello","ok":true}</code>, then stays open. Mesh Client does not push any other events on it yet.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>websocat<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"ws://127.0.0.1:PORT/api/v1/events"</span>
 </code></pre></div>
 <h2 id="implementation-map">Implementation map<a class="headerlink" href="#implementation-map" title="Permanent link">&para;</a></h2>
@@ -3621,6 +3622,10 @@
 <tr>
 <td>IPC + lifecycle</td>
 <td><code>src/main/ipc/local-api-handlers.ts</code> (sibling <code>local-api-handlers.js</code> in production)</td>
+</tr>
+<tr>
+<td>Status bar hook</td>
+<td><code>src/renderer/hooks/useLocalApiStatus.ts</code> (<code>localApi:status</code> push)</td>
 </tr>
 <tr>
 <td>Renderer send bridge</td>
@@ -3652,7 +3657,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 07:55:52 UTC">November 30, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 23:35:50 UTC">November 30, 2026</span>
   </span>
 
     
