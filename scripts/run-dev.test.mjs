@@ -85,6 +85,20 @@ describe('run-dev', () => {
     expect(
       args.some(
         (arg) =>
+          arg.startsWith('esbuild src/main/ipc/reticulum-db-handlers.ts') &&
+          arg.includes('--external:electron'),
+      ),
+    ).toBe(true);
+    expect(
+      args.some(
+        (arg) =>
+          arg.startsWith('esbuild src/main/ipc/reticulum-db-handlers-fallback.ts') &&
+          arg.includes('--external:electron'),
+      ),
+    ).toBe(true);
+    expect(
+      args.some(
+        (arg) =>
           arg.startsWith('esbuild src/main/ipc/udp-bridge.ts') &&
           arg.includes('--external:electron'),
       ),

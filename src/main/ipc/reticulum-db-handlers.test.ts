@@ -1,5 +1,5 @@
 // @vitest-environment node
-import type { IpcMain, IpcMainInvokeEvent } from 'electron';
+import type { IpcMainInvokeEvent } from 'electron';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
@@ -76,11 +76,12 @@ describe('reticulum-db-handlers validation', () => {
 
   beforeAll(() => {
     registerReticulumDbIpcHandlers({
+      assertIpcSender: () => {},
       ipcMain: {
         handle(channel: string, fn: IpcHandler) {
           handlers.set(channel, fn);
         },
-      } as unknown as IpcMain,
+      },
     });
   });
 
@@ -176,11 +177,12 @@ describe('reticulum destination / activity prune IPC', () => {
 
   beforeAll(() => {
     registerReticulumDbIpcHandlers({
+      assertIpcSender: () => {},
       ipcMain: {
         handle(channel: string, fn: IpcHandler) {
           handlers.set(channel, fn);
         },
-      } as unknown as IpcMain,
+      },
     });
   });
 
@@ -1014,11 +1016,12 @@ describe('reticulum remote address book + inbound policy IPC', () => {
 
   beforeAll(() => {
     registerReticulumDbIpcHandlers({
+      assertIpcSender: () => {},
       ipcMain: {
         handle(channel: string, fn: IpcHandler) {
           handlers.set(channel, fn);
         },
-      } as unknown as IpcMain,
+      },
     });
   });
 
@@ -1138,11 +1141,12 @@ describe('blocked contacts IPC', () => {
 
   beforeAll(() => {
     registerReticulumDbIpcHandlers({
+      assertIpcSender: () => {},
       ipcMain: {
         handle(channel: string, fn: IpcHandler) {
           handlers.set(channel, fn);
         },
-      } as unknown as IpcMain,
+      },
     });
   });
 

@@ -67,6 +67,10 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/ipc/meshcom-db-handlers.ts --bundle --platform=node --outfile=dist-electron/main/meshcom-db-handlers.js --external:electron --format=cjs --watch';
   const meshcomDbFallbackBuild =
     'esbuild src/main/ipc/meshcom-db-handlers-fallback.ts --bundle --platform=node --outfile=dist-electron/main/meshcom-db-handlers-fallback.js --external:electron --format=cjs --watch';
+  const reticulumDbBuild =
+    'esbuild src/main/ipc/reticulum-db-handlers.ts --bundle --platform=node --outfile=dist-electron/main/reticulum-db-handlers.js --external:electron --format=cjs --watch';
+  const reticulumDbFallbackBuild =
+    'esbuild src/main/ipc/reticulum-db-handlers-fallback.ts --bundle --platform=node --outfile=dist-electron/main/reticulum-db-handlers-fallback.js --external:electron --format=cjs --watch';
   const udpBridgeBuild =
     'esbuild src/main/ipc/udp-bridge.ts --bundle --platform=node --outfile=dist-electron/main/udp-bridge.js --external:electron --format=cjs --watch';
   // Externals match scripts/esbuild-main-build.mjs for each sibling entry.
@@ -86,7 +90,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,beacon,traydot,schedbc,mqttwp,mcpool,notifwav,nodeupsert,meshcomdb,meshcomdbfb,udpbridge,wardrive,wardrivefb,meshprofile,localapi,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,beacon,traydot,schedbc,mqttwp,mcpool,notifwav,nodeupsert,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,wardrive,wardrivefb,meshprofile,localapi,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -110,6 +114,8 @@ export function buildDevConcurrentlyArgs() {
     nodeUpsertBuild,
     meshcomDbBuild,
     meshcomDbFallbackBuild,
+    reticulumDbBuild,
+    reticulumDbFallbackBuild,
     udpBridgeBuild,
     wardriveBuild,
     wardriveFallbackBuild,

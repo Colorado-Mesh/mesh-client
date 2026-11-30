@@ -1072,6 +1072,11 @@ describe('Reticulum sidecar IPC handlers (source contract)', () => {
     expect(INDEX_SOURCE).toContain('meshcom-db-handlers.js');
     expect(INDEX_SOURCE).toContain('registerMeshcomDbIpcHandlers');
     expect(INDEX_SOURCE).toContain('meshcom-db-handlers-fallback.js');
+    expect(INDEX_SOURCE).toContain('reticulum-db-handlers.js');
+    expect(INDEX_SOURCE).not.toContain("from './ipc/reticulum-db-handlers'");
+    expect(INDEX_SOURCE).toContain('registerReticulumDbIpcHandlers');
+    expect(INDEX_SOURCE).toContain('reticulum-db-handlers-fallback.js');
+    expect(INDEX_SOURCE).toContain("'mcL1554 [main] reticulum-db IPC registration failed:'");
     expect(INDEX_SOURCE).toContain('loadMeshcomUdpBridge.js');
     expect(INDEX_SOURCE).toContain('loadMeshcomUdpBridge');
     expect(RETICULUM_DB_HANDLERS_SOURCE).toContain("ipcMain.handle('db:getReticulumMessages'");

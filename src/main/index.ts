@@ -211,7 +211,6 @@ import {
 } from './ipc/mt-mc-identity-db-handlers';
 import { registerNotificationSoundHandlers } from './ipc/notification-sound-handlers';
 import { registerOfflineMapsIpcHandlers } from './ipc/offline-maps-handlers';
-import { registerReticulumDbIpcHandlers } from './ipc/reticulum-db-handlers';
 import { registerReticulumIpcHandlers, wireReticulumSidecarBridge } from './ipc/reticulum-handlers';
 import { registerReticulumIdentityIpcHandlers } from './ipc/reticulum-identity-handlers';
 import { registerRrcDbIpcHandlers } from './ipc/rrc-db-handlers';
@@ -7383,7 +7382,6 @@ registerReticulumIpcHandlers({
   getManager: () => reticulumSidecarManager,
   getMainWindow: () => mainWindow,
 });
-registerReticulumDbIpcHandlers({ ipcMain });
 registerRrcDbIpcHandlers({ ipcMain });
 registerReticulumIdentityIpcHandlers({ ipcMain });
 
@@ -7471,6 +7469,42 @@ async function registerMeshcomDbIpcWithFallback(): Promise<void> {
       }) => void;
     };
     meshcomDbFallbackMod.registerMeshcomDbIpcFallbackHandlers({ ipcMain, assertIpcSender });
+  }
+}
+
+async function registerReticulumDbIpcWithFallback(): Promise<void> {
+  // Production ships `reticulum-db-handlers.js` beside index.js (out of measured budget).
+  try {
+    const reticulumDbMod = (
+      process.env.VITEST
+        ? await import('./ipc/reticulum-db-handlers')
+        : await import(pathToFileURL(path.join(__dirname, 'reticulum-db-handlers.js')).href)
+    ) as {
+      registerReticulumDbIpcHandlers: (deps: {
+        ipcMain: typeof ipcMain;
+        assertIpcSender: typeof assertIpcSender;
+      }) => void;
+    };
+    // Main's guard: the sibling bundle's own copy would miss the session:clearData fence.
+    reticulumDbMod.registerReticulumDbIpcHandlers({ ipcMain, assertIpcSender });
+  } catch (err: unknown) {
+    console.error(
+      'mcL1554 [main] reticulum-db IPC registration failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+    const reticulumDbFallbackMod = (
+      process.env.VITEST
+        ? await import('./ipc/reticulum-db-handlers-fallback')
+        : await import(
+            pathToFileURL(path.join(__dirname, 'reticulum-db-handlers-fallback.js')).href
+          )
+    ) as {
+      registerReticulumDbIpcFallbackHandlers: (deps: {
+        ipcMain: typeof ipcMain;
+        assertIpcSender: typeof assertIpcSender;
+      }) => void;
+    };
+    reticulumDbFallbackMod.registerReticulumDbIpcFallbackHandlers({ ipcMain, assertIpcSender });
   }
 }
 
@@ -7770,6 +7804,7 @@ void app
       await registerWardriveIpcWithFallback();
       await registerEnvironmentTelemetryIpcWithFallback();
       await registerMeshcomDbIpcWithFallback();
+      await registerReticulumDbIpcWithFallback();
       await registerReachCheckIpc();
       await registerBeaconIpc();
       const coldStartUrl = registerLxmProtocolClient();
