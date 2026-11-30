@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import type { MeshcoreCompanionJson } from '@/shared/deviceBackupTypes';
 
 import { applyMeshcoreCompanionBackup, type MeshcoreBackupApplyHooks } from './applyMeshcoreBackup';
+import {
+  buildMeshcoreCompanionJson,
+  buildMeshcoreDeviceBackupEnvelope,
+  serializeDeviceBackupEnvelope,
+} from './buildDeviceBackup';
 import type { MeshcoreChannelSlot, MeshcoreContactSlot } from './meshcoreConflict';
+import { parseDeviceBackupJson } from './parseDeviceBackup';
 
 const secretA = Uint8Array.from({ length: 16 }, (_, i) => i + 1);
 const secretB = Uint8Array.from({ length: 16 }, () => 7);
@@ -217,6 +223,38 @@ describe('applyMeshcoreCompanionBackup list shapes', () => {
   });
 });
 
+describe('applyMeshcoreCompanionBackup round trip', () => {
+  it('restores its own export in replace without refusing any entry', async () => {
+    const routed = Uint8Array.from({ length: 64 }, (_, i) => (i < 2 ? i + 9 : 0));
+    const exported = serializeDeviceBackupEnvelope(
+      buildMeshcoreDeviceBackupEnvelope(
+        buildMeshcoreCompanionJson({
+          name: 'Ridge Relay',
+          channels: [
+            { index: 0, name: 'Public', secret: secretA },
+            { index: 1, name: '', secret: new Uint8Array(16) },
+            { index: 2, name: 'Team', secret: secretB },
+          ],
+          contacts: [
+            contactSlot(pubA, { flags: 0x10, outPathLen: -1 }),
+            contactSlot(pubB, { outPathLen: 2, outPath: routed, type: 2 }),
+          ],
+          publicKey: pubB,
+        }),
+      ),
+    );
+    const parsed = parseDeviceBackupJson(exported);
+    expect(parsed.companion).not.toBeNull();
+    const radio = fakeRadio([], []);
+    const summary = await applyMeshcoreCompanionBackup(parsed.companion!, 'replace', radio.hooks);
+    expect(summary).toMatchObject({ channelsApplied: 3, contactsApplied: 2, skipped: 0 });
+    expect(radio.written[0]).toMatchObject({ flags: 0x10, outPathLen: -1 });
+    expect(radio.written[1]?.outPathLen).toBe(2);
+    expect(Array.from(radio.written[1]?.outPath ?? [])).toEqual(Array.from(routed));
+    expect(radio.calls).toContain('applyOwnerName:Ridge Relay');
+  });
+});
+
 describe('applyMeshcoreCompanionBackup merge', () => {
   it('keeps the radio settings and node name already on the radio', async () => {
     const radio = fakeRadio();
@@ -231,8 +269,13 @@ describe('applyMeshcoreCompanionBackup merge', () => {
 
   it('applies the node name in replace', async () => {
     const radio = fakeRadio();
-    await applyMeshcoreCompanionBackup({ name: ' FromFile ' }, 'replace', radio.hooks);
+    const summary = await applyMeshcoreCompanionBackup(
+      { name: ' FromFile ' },
+      'replace',
+      radio.hooks,
+    );
     expect(radio.writes()).toEqual(['applyOwnerName:FromFile']);
+    expect(summary.ownerApplied).toBe(true);
   });
 
   it('keeps an existing contact flags byte when the file omits flags', async () => {

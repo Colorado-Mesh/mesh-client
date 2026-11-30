@@ -79,7 +79,8 @@ export function DeviceBackupSection({
         } else if (
           summary.channelsApplied === 0 &&
           summary.contactsApplied === 0 &&
-          !summary.radioApplied
+          !summary.radioApplied &&
+          !summary.ownerApplied
         ) {
           addToast(t('deviceBackup.importNothingApplied'), 'warning');
         } else {

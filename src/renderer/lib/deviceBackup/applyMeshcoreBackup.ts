@@ -96,6 +96,7 @@ export async function applyMeshcoreCompanionBackup(
     channelsApplied: 0,
     contactsApplied: 0,
     radioApplied: false,
+    ownerApplied: false,
     advertApplied: false,
     keysApplied: false,
     skipped: channelPlan.skipped + contactPlan.skipped,
@@ -122,6 +123,7 @@ export async function applyMeshcoreCompanionBackup(
   }
   if (ownerName && hooks.applyOwnerName) {
     await hooks.applyOwnerName(ownerName);
+    summary.ownerApplied = true;
   }
 
   return summary;

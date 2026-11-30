@@ -141,6 +141,8 @@ export interface DeviceBackupApplySummary {
   channelsApplied: number;
   contactsApplied: number;
   radioApplied: boolean;
+  /** The node name (MeshCore) or owner names (Meshtastic) from the file were written. */
+  ownerApplied: boolean;
   advertApplied: boolean;
   keysApplied: boolean;
   skipped: number;

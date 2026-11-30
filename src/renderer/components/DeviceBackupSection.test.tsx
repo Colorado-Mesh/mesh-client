@@ -15,6 +15,7 @@ function summary(overrides: Partial<DeviceBackupApplySummary> = {}): DeviceBacku
     channelsApplied: 0,
     contactsApplied: 0,
     radioApplied: false,
+    ownerApplied: false,
     advertApplied: false,
     keysApplied: false,
     skipped: 0,
@@ -86,6 +87,20 @@ describe('DeviceBackupSection', () => {
     await waitFor(() => {
       expect(addToast).toHaveBeenCalledWith(
         'Backup applied. Channels written: 2. Contacts written: 5. Skipped: 1.',
+        'success',
+      );
+    });
+  });
+
+  it('does not say nothing was written when only the name was applied', async () => {
+    const { user, addToast } = await importWith(
+      () => Promise.resolve(summary({ ownerApplied: true })),
+      'replace',
+    );
+    await user.click(screen.getByRole('button', { name: 'Apply backup' }));
+    await waitFor(() => {
+      expect(addToast).toHaveBeenCalledWith(
+        'Backup applied. Channels written: 0. Contacts written: 0. Skipped: 0.',
         'success',
       );
     });

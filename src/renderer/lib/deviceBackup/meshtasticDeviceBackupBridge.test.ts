@@ -73,6 +73,24 @@ describe('meshtastic device backup export', () => {
   });
 });
 
+describe('meshtastic device backup round trip', () => {
+  const configs = (): MeshtasticChannelConfigLike[] => [
+    { ...channel(0, ''), psk: Uint8Array.of(1) },
+    channel(1, 'Team'),
+    { ...channel(2, 'Open'), psk: new Uint8Array(0) },
+  ];
+
+  it.each(['merge', 'replace'] as const)('imports its own export in %s', async (mode) => {
+    const { deps, applyChannelSet } = makeDeps({ getChannelConfigs: configs });
+    const bridge = createMeshtasticDeviceBackupBridge(deps);
+    const summary = await bridge.applyImport(await bridge.exportToJson(), mode);
+    expect(summary.channelsApplied).toBe(3);
+    expect(applyChannelSet).toHaveBeenCalledTimes(1);
+    const [sent] = applyChannelSet.mock.calls[0];
+    expect(sent.settings.map((s) => s.psk.length)).toEqual([1, 32, 0]);
+  });
+});
+
 describe('meshtastic device backup import', () => {
   it('keeps the owner on the radio in merge', async () => {
     const { deps, setOwner, applyChannelSet } = makeDeps();
@@ -97,7 +115,7 @@ describe('meshtastic device backup import', () => {
       shortName: 'OTH',
       isLicensed: false,
     });
-    expect(summary).toMatchObject({ channelsApplied: 1, skipped: 0 });
+    expect(summary).toMatchObject({ channelsApplied: 1, skipped: 0, ownerApplied: true });
   });
 
   it('never sends a device config slice from the file to the radio', async () => {
@@ -120,6 +138,10 @@ describe('meshtastic device backup import', () => {
     ['a channel without a key', { channels: [{ ...fileChannel, pskB64: 42 }] }],
     ['a channel key of the wrong length', { channels: [{ ...fileChannel, pskB64: 'AAAA' }] }],
     ['an empty channel list', { channels: [] }],
+    [
+      'more channels than the 8 slots',
+      { channels: Array.from({ length: 9 }, (_, i) => ({ ...fileChannel, name: `C${i}` })) },
+    ],
   ])('refuses %s before any write', async (_label, payload) => {
     const { deps, applyChannelSet, setOwner } = makeDeps();
     const bridge = createMeshtasticDeviceBackupBridge(deps);
