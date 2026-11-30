@@ -139,7 +139,7 @@ import {
   syncNodesMapToIdentityStore,
 } from '../lib/hydrateIdentityStoresFromDb';
 import i18n from '../lib/i18n';
-import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
+import { getIdentityIdForProtocol, getIdentityIdForProtocolClear } from '../lib/identityByProtocol';
 import {
   getIdentityChatMessages,
   getIdentityNode,
@@ -10661,10 +10661,8 @@ export function useMeshcoreRuntime() {
   /** Scan MeshCore contact QR: DB + identity store immediately (works offline). */
   const importContactFromQr = useCallback(
     async (text: string): Promise<MeshcoreQrImportResult> => {
-      const identityId =
-        meshcoreIdentityIdRef.current ??
-        getIdentityIdForProtocol('meshcore') ??
-        getOfflineIdentityIdForProtocol('meshcore');
+      // Offline under a travel profile this is that profile's bucket, not Home's offline slot.
+      const identityId = meshcoreIdentityIdRef.current ?? getIdentityIdForProtocolClear('meshcore');
       const result = await importMeshcoreQr(text, {
         identityId,
         skipMountDbHydrationCommit: () => {

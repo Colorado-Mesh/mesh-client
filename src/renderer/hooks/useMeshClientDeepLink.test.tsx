@@ -25,6 +25,7 @@ vi.mock('@/renderer/stores/reticulumPeerStore', () => ({
 }));
 
 import { setMeshProfileState } from '@/renderer/lib/meshProfiles/meshProfileStore';
+import { ensureOfflineProtocolIdentities } from '@/renderer/lib/offlineProtocolIdentities';
 import { resetQrChannelHandoffForTests } from '@/renderer/lib/qrChannelHandoff';
 import { registerReticulumKnownIdentity } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
@@ -172,6 +173,33 @@ describe('MeshClientDeepLinkHost', () => {
       });
     } finally {
       setMeshProfileState({ activeProfileId: null });
+    }
+  });
+
+  it('saves an imported meshcore contact under the travel profile when only the offline identities exist', async () => {
+    useIdentityStore.setState({ identities: {}, activeIdentityId: null });
+    ensureOfflineProtocolIdentities();
+    setMeshProfileState({ activeProfileId: 'travel-uuid-1', loaded: true });
+    try {
+      const user = userEvent.setup();
+      render(<MeshClientDeepLinkHost />);
+      await act(async () => {
+        openUrlHandler?.(`meshcore://contact/add?name=Bob&public_key=${MC_PUB}&type=1`);
+        await Promise.resolve();
+      });
+      await user.click(
+        screen.getByRole('button', { name: 'qrIngest.confirmMeshcoreContactImportAction' }),
+      );
+      await waitFor(() => {
+        expect(window.electronAPI.db.saveMeshcoreContact).toHaveBeenCalledWith(
+          expect.objectContaining({
+            identity_id: meshProfileMtMcIdentityIds('travel-uuid-1').meshcore,
+          }),
+        );
+      });
+    } finally {
+      setMeshProfileState({ activeProfileId: null });
+      useIdentityStore.setState({ identities: {}, activeIdentityId: null });
     }
   });
 

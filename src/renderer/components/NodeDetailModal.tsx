@@ -7,9 +7,11 @@ import { getDistanceUnit } from '@/renderer/lib/appSettingsStorage';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { useParentIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
-import { getIdentityIdForProtocol } from '@/renderer/lib/identityByProtocol';
+import {
+  getIdentityIdForProtocol,
+  resolveMtMcDbIdentityId,
+} from '@/renderer/lib/identityByProtocol';
 import { isLoraBlocklistProtocol, LORA_BLOCKLIST_SCOPE_ID } from '@/renderer/lib/loraBlocklist';
-import { meshcoreDbIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
 import {
   isValidMeshtasticAdminKeyBase64,
   normalizeMeshtasticAdminKeyInput,
@@ -371,7 +373,7 @@ export default function NodeDetailModal({
   const [ownerInfoDeferred, setOwnerInfoDeferred] = useState(false);
   const meshcoreIdentityId = protocol === 'meshcore' ? getIdentityIdForProtocol('meshcore') : null;
   /** SQLite bucket for this contact's rows: the tab identity, else the active profile's history. */
-  const meshcoreDbId = meshcoreDbIdentityId(meshcoreIdentityId);
+  const meshcoreDbId = resolveMtMcDbIdentityId('meshcore', meshcoreIdentityId);
   const storeContactPublicKey = useNodeStore((s) => {
     if (!meshcoreIdentityId || node == null) return undefined;
     return s.nodes[meshcoreIdentityId]?.[node.node_id]?.publicKey;
