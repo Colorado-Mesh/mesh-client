@@ -15,6 +15,7 @@ import { useConnectionStore } from '../../stores/connectionStore';
 import { useIdentityStore } from '../../stores/identityStore';
 import { meshcoreProtocol } from '../protocols/MeshCoreProtocol';
 import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
+import { runSerialClaimPeerRelease } from '../serialClaimPeerRelease';
 import {
   registerMeshcoreSerialDisconnectTarget,
   registerMeshtasticSerialDisconnectTarget,
@@ -155,6 +156,58 @@ describe('ConnectionDriver with two protocols on one USB port', () => {
     );
     expect(await settlesWithin(meshcoreConnect, SETTLE_MS)).toBe(true);
     expect(meshtasticDestroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes a second disconnect during a release wait for the teardown already in flight', async () => {
+    vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue({} as unknown as MeshDevice);
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    let finishDestroy: (() => void) | undefined;
+    const destroy = vi.spyOn(meshtasticProtocol, 'destroyDevice').mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishDestroy = resolve;
+        }),
+    );
+    const meshtastic = await connectionDriver.connect('meshtastic', {
+      type: 'serial',
+      portSignature: 'wait-mt',
+    });
+    const events: string[] = [];
+    await runSerialClaimPeerRelease('meshtastic', async () => {
+      const first = connectionDriver
+        .disconnect(meshtastic.identityId)
+        .then(() => events.push('first'));
+      await vi.waitFor(() => {
+        expect(destroy).toHaveBeenCalledTimes(1);
+      });
+      const second = connectionDriver
+        .disconnect(meshtastic.identityId)
+        .then(() => events.push('second'));
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 20);
+      });
+      events.push('destroy-done');
+      finishDestroy?.();
+      await Promise.all([first, second]);
+    });
+    expect(events[0]).toBe('destroy-done');
+    expect(events).toHaveLength(3);
+    expect(destroy).toHaveBeenCalledTimes(1);
+
+    // Once that teardown has ended, a later disconnect with no slots still marks the identity.
+    useConnectionStore.setState((s) => ({
+      connections: {
+        ...s.connections,
+        [meshtastic.identityId]: {
+          ...s.connections[meshtastic.identityId],
+          status: 'connecting',
+        },
+      },
+    }));
+    await connectionDriver.disconnect(meshtastic.identityId);
+    expect(useConnectionStore.getState().connections[meshtastic.identityId].status).toBe(
+      'disconnected',
+    );
   });
 
   it('connects Meshtastic while a MeshCore session holds the same port', async () => {

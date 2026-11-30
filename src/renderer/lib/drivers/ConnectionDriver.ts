@@ -87,6 +87,8 @@ class ConnectionDriver {
   private transportKeyMap = new Map<string, IdentityId>();
   /** Serializes connect/disconnect so teardown cannot interleave with GATT setup. */
   private lifecycleGate: Promise<unknown> = Promise.resolve();
+  /** identity to the teardown still destroying its devices, so a later disconnect can wait. */
+  private teardownByIdentity = new Map<IdentityId, Promise<void>>();
 
   private async withLifecycle<T>(fn: () => Promise<T>): Promise<T> {
     const prev = this.lifecycleGate;
@@ -341,9 +343,35 @@ class ConnectionDriver {
     // Drain coalesced node writes before tearing down so a mid-burst quit keeps integrity.
     await flushNodeWrites();
     const slotsToRemove = [...this.slots.values()].filter((s) => s.identityId === identityId);
+    if (slotsToRemove.length === 0) {
+      // An earlier disconnect already took the slots and may still be destroying the device.
+      // Returning now would let a serial claim open the port before it is released.
+      const inFlight = this.teardownByIdentity.get(identityId);
+      if (inFlight) {
+        await inFlight;
+        return;
+      }
+      setConnection(identityId, { status: 'disconnected' });
+      return;
+    }
     // Take the slots out before any await: during a serial claim release this runs outside the
     // lifecycle lock, and a second disconnect of the same identity must find nothing to destroy.
     for (const slot of slotsToRemove) this.slots.delete(slot.transportId);
+    const teardown = this.destroySlots(identityId, slotsToRemove);
+    this.teardownByIdentity.set(identityId, teardown);
+    try {
+      await teardown;
+    } finally {
+      if (this.teardownByIdentity.get(identityId) === teardown) {
+        this.teardownByIdentity.delete(identityId);
+      }
+    }
+  }
+
+  private async destroySlots(
+    identityId: IdentityId,
+    slotsToRemove: TransportSlot[],
+  ): Promise<void> {
     for (const slot of slotsToRemove) {
       try {
         slot.teardown();
