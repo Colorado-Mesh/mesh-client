@@ -361,7 +361,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL0344: 'src/renderer/App.tsx:4158',
   mcL0345: 'src/renderer/App.tsx:4210',
   mcL0346: 'src/renderer/App.tsx:4332',
-  mcL0347: 'src/renderer/App.tsx:4359',
+  mcL0347: 'src/renderer/lib/meshProfiles/startupMqttAutoLaunch.ts:autoLaunchMqttAtStartup',
   mcL0348: 'src/renderer/App.tsx:4371',
   mcL0349: 'src/renderer/App.tsx:4377',
   mcL0350: 'src/renderer/App.tsx:4460',

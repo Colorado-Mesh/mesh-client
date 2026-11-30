@@ -23,6 +23,7 @@ import { isDeviceChooserCancel } from '@/renderer/lib/deviceChooserCancel';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { canTransmitLocation } from '@/renderer/lib/locationTransmit';
 import { shouldSuppressMeshtasticNodeHear } from '@/renderer/lib/meshcoreBleMacMeshtasticNodeId';
+import { getActiveMeshProfileHistoryIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
 import {
   MESH_PROFILE_HISTORY_IDENTITY_EVENT,
   type MeshProfileHistoryIdentityDetail,
@@ -256,7 +257,6 @@ import {
 } from '../lib/meshtasticRemoteAdminSnapshot';
 import { mergeMeshtasticTraceRouteIntoResultsMap } from '../lib/meshtasticTraceRouteLookupKeys';
 import { consumeMqttUserDisconnect } from '../lib/mqttDisconnectIntent';
-import { OFFLINE_MESHTASTIC_IDENTITY_ID } from '../lib/offlineProtocolIdentities';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import {
@@ -690,6 +690,14 @@ function resolveStoreForwardAutoFetchSkip(args: {
     return { ok: false, code: 'offline_gate' };
   }
   return { ok: false, code: 'no_server' };
+}
+
+/**
+ * SQLite bucket for Meshtastic writes: the live identity, else the active mesh profile's history
+ * id (Home's offline id when no profile is active). Never Home while a travel profile is active.
+ */
+function meshtasticDbIdentityId(liveIdentityId: string | null): string {
+  return liveIdentityId ?? getActiveMeshProfileHistoryIdentityId('meshtastic');
 }
 
 export function useMeshtasticRuntime() {
@@ -2029,7 +2037,7 @@ export function useMeshtasticRuntime() {
       }
       persistMeshtasticMessage(
         mqttReceived,
-        meshtasticIdentityIdRef.current ?? OFFLINE_MESHTASTIC_IDENTITY_ID,
+        meshtasticDbIdentityId(meshtasticIdentityIdRef.current),
       );
     });
 
@@ -3168,7 +3176,7 @@ export function useMeshtasticRuntime() {
       void (async () => {
         try {
           const fromDb = await loadMeshtasticMessagesFromDb(
-            meshtasticIdentityIdRef.current ?? OFFLINE_MESHTASTIC_IDENTITY_ID,
+            meshtasticDbIdentityId(meshtasticIdentityIdRef.current),
           );
           for (const m of fromDb) {
             if (m.packetId && m.sender_id) {
@@ -3696,10 +3704,7 @@ export function useMeshtasticRuntime() {
         channel,
       });
       setMessages((prev) => trimChatMessagesToMax([...prev, msg], MAX_IN_MEMORY_CHAT_MESSAGES));
-      persistMeshtasticMessage(
-        msg,
-        meshtasticIdentityIdRef.current ?? OFFLINE_MESHTASTIC_IDENTITY_ID,
-      );
+      persistMeshtasticMessage(msg, meshtasticDbIdentityId(meshtasticIdentityIdRef.current));
       const identityId = meshtasticIdentityIdRef.current;
       if (identityId) {
         trackMeshtasticOutboundTempId(tempId, String(tempId));
@@ -4741,9 +4746,7 @@ export function useMeshtasticRuntime() {
 
   const refreshMessagesFromDb = useCallback(
     (opts?: { replaceFromDb?: boolean }) => {
-      void loadMeshtasticMessagesFromDb(
-        meshtasticIdentityIdRef.current ?? OFFLINE_MESHTASTIC_IDENTITY_ID,
-      )
+      void loadMeshtasticMessagesFromDb(meshtasticDbIdentityId(meshtasticIdentityIdRef.current))
         .then((fromDb) => {
           console.debug(
             `[useMeshtasticRuntime] refreshMessagesFromDb: loaded ${fromDb.length} messages`,
@@ -5032,7 +5035,7 @@ export function useMeshtasticRuntime() {
         trackMeshtasticOutboundTempId(reactionTempId, String(reactionTempId));
         persistMeshtasticMessage(
           { ...msg, packetId: reactionTempId },
-          meshtasticIdentityIdRef.current ?? OFFLINE_MESHTASTIC_IDENTITY_ID,
+          meshtasticDbIdentityId(meshtasticIdentityIdRef.current),
         );
       } else {
         // No identity bound yet — fall back to the hook-local message state.
@@ -5047,10 +5050,7 @@ export function useMeshtasticRuntime() {
           if (isDup) return prev;
           return trimChatMessagesToMax([...prev, msg], MAX_IN_MEMORY_CHAT_MESSAGES);
         });
-        persistMeshtasticMessage(
-          msg,
-          meshtasticIdentityIdRef.current ?? OFFLINE_MESHTASTIC_IDENTITY_ID,
-        );
+        persistMeshtasticMessage(msg, meshtasticDbIdentityId(meshtasticIdentityIdRef.current));
       }
 
       // Device transport — mesh.proto: `emoji` is a boolean flag; the glyph is UTF-8 in `payload`.
