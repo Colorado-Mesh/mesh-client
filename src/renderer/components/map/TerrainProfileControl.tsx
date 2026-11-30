@@ -49,7 +49,9 @@ export function TerrainProfileControl(): React.JSX.Element {
   }, [setProfileActive]);
 
   useEffect(() => {
-    if (!profileActive) return;
+    // Stop listening once both ends are set (Plan link or two clicks) so a leftover
+    // click-through from closing Site plan cannot replace the first endpoint.
+    if (!profileActive || endpoints.length >= 2) return;
     const onClick = (e: LeafletMouseEvent) => {
       addProfileEndpoint({ lat: e.latlng.lat, lon: e.latlng.lng });
     };
@@ -57,7 +59,7 @@ export function TerrainProfileControl(): React.JSX.Element {
     return () => {
       map.off('click', onClick);
     };
-  }, [profileActive, map, addProfileEndpoint]);
+  }, [profileActive, endpoints.length, map, addProfileEndpoint]);
 
   const toggle = () => {
     if (profileActive) {

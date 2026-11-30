@@ -28,6 +28,11 @@ export interface MapToolState {
   setProfileEndpoints: (endpoints: MapProfileEndpoint[]) => void;
   addProfileEndpoint: (endpoint: MapProfileEndpoint) => void;
   clearProfileEndpoints: () => void;
+  /** Activate LOS with pre-filled endpoints (site planner Plan link). */
+  activateProfileWithEndpoints: (
+    endpoints: MapProfileEndpoint[],
+    frequencyMhz?: ElevationFrequencyMhz,
+  ) => void;
   profileFrequencyMhz: ElevationFrequencyMhz;
   setProfileFrequencyMhz: (mhz: ElevationFrequencyMhz) => void;
 }
@@ -95,12 +100,23 @@ export const useMapToolStore = create<MapToolState>((set) => ({
   addProfileEndpoint: (endpoint) => {
     set((state) => {
       if (!state.profileActive) return state;
-      const next = [...state.profileEndpoints, endpoint].slice(-2);
-      return { profileEndpoints: next };
+      // A complete pair (e.g. from Plan link) must not be shifted by a click-through.
+      if (state.profileEndpoints.length >= 2) return state;
+      return { profileEndpoints: [...state.profileEndpoints, endpoint].slice(0, 2) };
     });
   },
   clearProfileEndpoints: () => {
     set({ profileEndpoints: [] });
+  },
+  activateProfileWithEndpoints: (endpoints, frequencyMhz) => {
+    set({
+      profileActive: true,
+      measureActive: false,
+      sitePlannerActive: false,
+      wardrivePanelOpen: false,
+      profileEndpoints: endpoints.slice(0, 2),
+      ...(frequencyMhz !== undefined ? { profileFrequencyMhz: frequencyMhz } : {}),
+    });
   },
   profileFrequencyMhz: 915,
   setProfileFrequencyMhz: (profileFrequencyMhz) => {

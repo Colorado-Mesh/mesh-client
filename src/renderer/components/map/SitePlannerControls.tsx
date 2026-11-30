@@ -89,8 +89,7 @@ export function SitePlannerControls({
   const setSitePlannerActive = useMapToolStore((s) => s.setSitePlannerActive);
   const setMeasureActive = useMapToolStore((s) => s.setMeasureActive);
   const setProfileActive = useMapToolStore((s) => s.setProfileActive);
-  const setProfileEndpoints = useMapToolStore((s) => s.setProfileEndpoints);
-  const setProfileFrequencyMhz = useMapToolStore((s) => s.setProfileFrequencyMhz);
+  const activateProfileWithEndpoints = useMapToolStore((s) => s.activateProfileWithEndpoints);
 
   const sites = useSitePlannerStore((s) => s.sites);
   const defaults = useSitePlannerStore((s) => s.defaults);
@@ -158,24 +157,26 @@ export function SitePlannerControls({
   const planLink = () => {
     if (!linkPair) return;
     const [a, b] = linkPair;
-    setProfileEndpoints([
-      {
-        lat: a.lat,
-        lon: a.lon,
-        antennaHeightM: a.antennaHeightM,
-        groundAltitudeM: a.groundElevationM ?? undefined,
-      },
-      {
-        lat: b.lat,
-        lon: b.lon,
-        antennaHeightM: b.antennaHeightM,
-        groundAltitudeM: b.groundElevationM ?? undefined,
-      },
-    ]);
-    setProfileFrequencyMhz(a.frequencyMhz);
-    setSitePlannerActive(false);
     clearLinkSelection();
-    setProfileActive(true);
+    // Atomic activate + endpoints so a click-through from closing this panel cannot
+    // shift the pair to [site2, map-click] via addProfileEndpoint's former slice(-2).
+    activateProfileWithEndpoints(
+      [
+        {
+          lat: a.lat,
+          lon: a.lon,
+          antennaHeightM: a.antennaHeightM,
+          groundAltitudeM: a.groundElevationM ?? undefined,
+        },
+        {
+          lat: b.lat,
+          lon: b.lon,
+          antennaHeightM: b.antennaHeightM,
+          groundAltitudeM: b.groundElevationM ?? undefined,
+        },
+      ],
+      a.frequencyMhz,
+    );
   };
 
   const linkDefaults =
