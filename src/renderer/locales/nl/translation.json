@@ -9503,7 +9503,9 @@
     "meshcomCountry": "Land/regio",
     "meshcomCountryAria": "MeshCom-landprofiel (firmware-vaste RF)",
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
-    "hintHorizon": "Klik op de kaart om een locatie toe te voegen. Ringen geven het bereik in vrije ruimte weer, beperkt tot de radiohorizon."
+    "hintHorizon": "Klik op de kaart om een locatie toe te voegen. Ringen geven het bereik in vrije ruimte weer, beperkt tot de radiohorizon.",
+    "hintPlanPair": "Link plannen opent een terreinprofiel tussen deze twee locaties.",
+    "hintSelectPair": "Selecteer twee locaties in de lijst en kies daarna Link plannen."
   },
   "deviceBackup": {
     "exportButton": "Back-up van apparaat exporteren…",

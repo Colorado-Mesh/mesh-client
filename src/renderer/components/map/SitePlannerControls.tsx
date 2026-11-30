@@ -30,6 +30,7 @@ import type {
   SitePlannerSpreadingFactor,
 } from '@/shared/sitePlanner/linkBudget';
 import { estimateMaxRangeM, siteToLinkBudgetParams } from '@/shared/sitePlanner/linkBudget';
+import type { SitePlannerSite } from '@/shared/sitePlanner/types';
 
 import { MAP_CONTROL_CLASS, MAP_OVERLAY_PANEL_CLASS } from './mapControlClasses';
 import { MapLeftToolSlot } from './MapLeftToolRail';
@@ -38,6 +39,21 @@ import { SitePlannerLayer } from './SitePlannerLayer';
 /** Fixed Mid/Long-Fast-equivalent defaults when SF/BW UI is hidden (Meshtastic / Reticulum). */
 const SITE_PLANNER_FIXED_SF = 9 as SitePlannerSpreadingFactor;
 const SITE_PLANNER_FIXED_BW = 125 as SitePlannerBandwidthKhz;
+
+/** Two selected sites, or both sites when the planner only has a pair. */
+function resolveSitePlannerLinkPair(
+  sites: readonly SitePlannerSite[],
+  linkSelectionIds: readonly string[],
+): [SitePlannerSite, SitePlannerSite] | null {
+  if (linkSelectionIds.length >= 2) {
+    const byId = new Map(sites.map((site) => [site.id, site]));
+    const a = byId.get(linkSelectionIds[0]);
+    const b = byId.get(linkSelectionIds[1]);
+    if (a && b) return [a, b];
+  }
+  if (sites.length === 2) return [sites[0], sites[1]];
+  return null;
+}
 
 function readStoredMeshcomCountryCode(): string {
   const parsed = parseStoredJson<{ meshcomCountryCode?: unknown }>(
@@ -137,12 +153,11 @@ export function SitePlannerControls({
     setSitePlannerActive(true);
   };
 
+  const linkPair = resolveSitePlannerLinkPair(sites, linkSelectionIds);
+
   const planLink = () => {
-    if (linkSelectionIds.length < 2) return;
-    const byId = new Map(sites.map((site) => [site.id, site]));
-    const a = byId.get(linkSelectionIds[0]);
-    const b = byId.get(linkSelectionIds[1]);
-    if (!a || !b) return;
+    if (!linkPair) return;
+    const [a, b] = linkPair;
     setProfileEndpoints([
       {
         lat: a.lat,
@@ -206,7 +221,11 @@ export function SitePlannerControls({
               >
                 <p className="text-ink-300">{t('sitePlanner.hintHorizon')}</p>
                 <p className="text-ink-400 text-2xs">
-                  {t('sitePlanner.rangeEstimate', { km: previewRangeKm.toFixed(1) })}
+                  {sites.length > 2
+                    ? t('sitePlanner.hintSelectPair')
+                    : sites.length === 2
+                      ? t('sitePlanner.hintPlanPair')
+                      : t('sitePlanner.rangeEstimate', { km: previewRangeKm.toFixed(1) })}
                 </p>
                 <label className="text-ink-300 col-span-2 mt-2 flex flex-col gap-0.5">
                   <span>{t('sitePlanner.antennaHeight')}</span>
@@ -374,7 +393,7 @@ export function SitePlannerControls({
                   <button
                     type="button"
                     className="bg-brand-green text-app-bg rounded-control text-2xs px-2 py-1 font-medium disabled:opacity-50"
-                    disabled={linkSelectionIds.length < 2}
+                    disabled={!linkPair}
                     aria-label={t('sitePlanner.planLinkAria')}
                     onClick={planLink}
                   >

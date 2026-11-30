@@ -3256,6 +3256,8 @@
     "stopAria": "Stop site planner",
     "panelAria": "Site planner parameters and site list",
     "hintHorizon": "Click the map to add a site. Rings show free-space range, capped at the radio horizon.",
+    "hintPlanPair": "Plan link opens a terrain profile between these two sites.",
+    "hintSelectPair": "Select two sites in the list, then Plan link.",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",

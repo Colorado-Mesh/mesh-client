@@ -9503,7 +9503,9 @@
     "meshcomCountry": "国家/地区",
     "meshcomCountryAria": "MeshCom 国家概况（固件固定 RF）",
     "meshcomFixedRf": "固件：{{freq}}、SF{{sf}}、{{bw}} kHz",
-    "hintHorizon": "点击地图以添加站点。圆环显示自由空间范围，上限为无线电视距。"
+    "hintHorizon": "点击地图以添加站点。圆环显示自由空间范围，上限为无线电视距。",
+    "hintPlanPair": "“规划链路”会打开这两个站点之间的地形剖面。",
+    "hintSelectPair": "在列表中选择两个站点，然后点击“规划链路”。"
   },
   "deviceBackup": {
     "exportButton": "导出设备备份……",

@@ -9503,7 +9503,9 @@
     "meshcomCountry": "Pays/région",
     "meshcomCountryAria": "Profil de pays MeshCom (RF corrigé par le firmware)",
     "meshcomFixedRf": "Micrologiciel : {{freq}}, SF{{sf}}, {{bw}} kHz",
-    "hintHorizon": "Cliquez sur la carte pour ajouter un site. Les cercles indiquent la portée en espace libre, limitée à l’horizon radio."
+    "hintHorizon": "Cliquez sur la carte pour ajouter un site. Les cercles indiquent la portée en espace libre, limitée à l’horizon radio.",
+    "hintPlanPair": "Planifier la liaison ouvre un profil de terrain entre ces deux sites.",
+    "hintSelectPair": "Sélectionnez deux sites dans la liste, puis Planifier la liaison."
   },
   "deviceBackup": {
     "exportButton": "Exporter la sauvegarde de l’appareil…",

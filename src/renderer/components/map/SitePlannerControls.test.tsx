@@ -200,4 +200,45 @@ describe('SitePlannerControls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.planLinkAria' }));
     expect(useMapToolStore.getState().profileActive).toBe(true);
   });
+
+  it('plans a link with exactly two sites without selecting them in the list', () => {
+    const planned = [
+      {
+        id: 'a',
+        name: 'A',
+        lat: 40,
+        lon: -105,
+        antennaHeightM: 5,
+        groundElevationM: null,
+        frequencyMhz: 915 as const,
+        spreadingFactor: 9 as const,
+        bandwidthKhz: 125 as const,
+        txPowerDbm: 22,
+      },
+      {
+        id: 'b',
+        name: 'B',
+        lat: 40.1,
+        lon: -105.1,
+        antennaHeightM: 5,
+        groundElevationM: null,
+        frequencyMhz: 915 as const,
+        spreadingFactor: 9 as const,
+        bandwidthKhz: 125 as const,
+        txPowerDbm: 22,
+      },
+    ];
+    vi.mocked(loadSitesFromMapOverlay).mockReturnValue(planned);
+    useSitePlannerStore.setState({ sites: planned, linkSelectionIds: [] });
+    render(<SitePlannerControls />);
+    fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.startAria' }));
+    const plan = screen.getByRole('button', { name: 'sitePlanner.planLinkAria' });
+    expect(plan).not.toBeDisabled();
+    fireEvent.click(plan);
+    expect(useMapToolStore.getState().profileActive).toBe(true);
+    expect(useMapToolStore.getState().profileEndpoints).toEqual([
+      { lat: 40, lon: -105, antennaHeightM: 5, groundAltitudeM: undefined },
+      { lat: 40.1, lon: -105.1, antennaHeightM: 5, groundAltitudeM: undefined },
+    ]);
+  });
 });

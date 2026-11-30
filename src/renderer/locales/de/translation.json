@@ -9503,7 +9503,9 @@
     "meshcomCountry": "Land/Region",
     "meshcomCountryAria": "MeshCom-Länderprofil (Firmware-fixiertes RF)",
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
-    "hintHorizon": "Klicken Sie auf die Karte, um einen Standort hinzuzufügen. Die Ringe zeigen die Freiraumreichweite an, die beim Funkhorizont begrenzt ist."
+    "hintHorizon": "Klicken Sie auf die Karte, um einen Standort hinzuzufügen. Die Ringe zeigen die Freiraumreichweite an, die beim Funkhorizont begrenzt ist.",
+    "hintPlanPair": "Link planen öffnet ein Geländeprofil zwischen diesen beiden Standorten.",
+    "hintSelectPair": "Wählen Sie zwei Standorte in der Liste und dann Link planen."
   },
   "deviceBackup": {
     "exportButton": "Gerätesicherung exportieren …",

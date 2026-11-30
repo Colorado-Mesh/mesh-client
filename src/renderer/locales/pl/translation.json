@@ -9651,7 +9651,9 @@
     "meshcomCountry": "Kraj/region",
     "meshcomCountryAria": "Profil kraju MeshCom (RF z poprawionym oprogramowaniem sprzętowym)",
     "meshcomFixedRf": "Oprogramowanie sprzętowe: {{freq}}, SF{{sf}}, {{bw}} kHz",
-    "hintHorizon": "Kliknij mapę, aby dodać lokalizację. Okręgi pokazują zasięg w przestrzeni swobodnej, ograniczony do horyzontu radiowego."
+    "hintHorizon": "Kliknij mapę, aby dodać lokalizację. Okręgi pokazują zasięg w przestrzeni swobodnej, ograniczony do horyzontu radiowego.",
+    "hintPlanPair": "Zaplanuj łącze otwiera profil terenu między tymi dwoma lokalizacjami.",
+    "hintSelectPair": "Wybierz dwie lokalizacje na liście, a następnie Zaplanuj łącze."
   },
   "deviceBackup": {
     "exportButton": "Eksportuj kopię zapasową urządzenia…",

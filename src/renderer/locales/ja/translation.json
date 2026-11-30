@@ -9503,7 +9503,9 @@
     "meshcomCountry": "国・地域",
     "meshcomCountryAria": "MeshCom カントリー プロファイル (ファームウェア固定 RF)",
     "meshcomFixedRf": "ファームウェア: {{freq}}、SF{{sf}}、{{bw}} kHz",
-    "hintHorizon": "マップをクリックしてサイトを追加します。リングは自由空間の範囲を示し、電波の地平線で上限が決まります。"
+    "hintHorizon": "マップをクリックしてサイトを追加します。リングは自由空間の範囲を示し、電波の地平線で上限が決まります。",
+    "hintPlanPair": "リンクを計画すると、これら2つのサイト間の地形プロファイルが開きます。",
+    "hintSelectPair": "リストで2つのサイトを選択してから、「リンクを計画」を押してください。"
   },
   "deviceBackup": {
     "exportButton": "デバイスのバックアップをエクスポート…",

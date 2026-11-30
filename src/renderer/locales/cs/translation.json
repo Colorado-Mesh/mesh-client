@@ -9590,7 +9590,9 @@
     "meshcomCountry": "Země/oblast",
     "meshcomCountryAria": "Profil země MeshCom (RF s opraveným firmwarem)",
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
-    "hintHorizon": "Kliknutím na mapu přidáte lokalitu. Kruhy ukazují dosah ve volném prostoru, omezený rádiovým horizontem."
+    "hintHorizon": "Kliknutím na mapu přidáte lokalitu. Kruhy ukazují dosah ve volném prostoru, omezený rádiovým horizontem.",
+    "hintPlanPair": "Naplánovat spojení otevře terénní profil mezi těmito dvěma lokalitami.",
+    "hintSelectPair": "Vyberte dvě lokality v seznamu a poté Naplánovat spojení."
   },
   "deviceBackup": {
     "exportButton": "Exportovat zálohu zařízení…",

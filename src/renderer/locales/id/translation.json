@@ -9503,7 +9503,9 @@
     "meshcomCountry": "Negara / wilayah",
     "meshcomCountryAria": "Profil negara MeshCom (RF yang diperbaiki dengan firmware)",
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
-    "hintHorizon": "Klik peta untuk menambahkan lokasi. Lingkaran menunjukkan jangkauan ruang bebas, dibatasi pada cakrawala radio."
+    "hintHorizon": "Klik peta untuk menambahkan lokasi. Lingkaran menunjukkan jangkauan ruang bebas, dibatasi pada cakrawala radio.",
+    "hintPlanPair": "Rencanakan tautan membuka profil medan antara dua lokasi ini.",
+    "hintSelectPair": "Pilih dua lokasi di daftar, lalu Rencanakan tautan."
   },
   "deviceBackup": {
     "exportButton": "Export device backup…",

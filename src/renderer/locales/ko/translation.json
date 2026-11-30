@@ -9503,7 +9503,9 @@
     "meshcomCountry": "국가/지역",
     "meshcomCountryAria": "MeshCom 국가 프로필(펌웨어 고정 RF)",
     "meshcomFixedRf": "펌웨어: {{freq}}, SF{{sf}}, {{bw}}kHz",
-    "hintHorizon": "지도를 클릭하여 사이트를 추가하세요. 원형은 무선 전파 수신 가능 범위(라디오 호라이즌)로 제한된 자유 공간 범위를 나타냅니다."
+    "hintHorizon": "지도를 클릭하여 사이트를 추가하세요. 원형은 무선 전파 수신 가능 범위(라디오 호라이즌)로 제한된 자유 공간 범위를 나타냅니다.",
+    "hintPlanPair": "링크 계획은 이 두 사이트 사이의 지형 프로필을 엽니다.",
+    "hintSelectPair": "목록에서 사이트 두 개를 선택한 다음 링크 계획을 누르세요."
   },
   "deviceBackup": {
     "exportButton": "장치 백업 내보내기...",

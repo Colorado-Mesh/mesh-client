@@ -9503,7 +9503,9 @@
     "meshcomCountry": "Ülke / bölge",
     "meshcomCountryAria": "MeshCom ülke profili (ürün yazılımıyla sabitlenmiş RF)",
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
-    "hintHorizon": "Bir saha eklemek için haritaya tıklayın. Halkalar, radyo ufkuyla sınırlı olan serbest alan menzilini gösterir."
+    "hintHorizon": "Bir saha eklemek için haritaya tıklayın. Halkalar, radyo ufkuyla sınırlı olan serbest alan menzilini gösterir.",
+    "hintPlanPair": "Bağlantıyı planla, bu iki saha arasındaki arazi profilini açar.",
+    "hintSelectPair": "Listeden iki saha seçin, ardından Bağlantıyı planla’ya basın."
   },
   "deviceBackup": {
     "exportButton": "Cihaz yedeğini dışa aktar…",
