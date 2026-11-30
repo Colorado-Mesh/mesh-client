@@ -8003,6 +8003,14 @@ export function useMeshcoreRuntime() {
       );
       try {
         return await runMeshcoreRepeaterRpcOnce('status', nodeId, async () => {
+          // TCP/serial promote `configured` before the channel dump finishes; status must not
+          // share the companion link with indexed getChannel reads (Err listeners + frames).
+          await waitForRadioChatSetup(
+            () => !initChannelsReadyRef.current || meshcoreInitConnInFlightRef.current,
+            () => {
+              if (!resolveMeshcoreConn()) throw new Error(MESHCORE_ERR_NOT_CONNECTED);
+            },
+          );
           const pubKey = await ensureNodePubKey(nodeId);
           if (!pubKey) {
             const msg = MESHCORE_ERR_NODE_NOT_FOUND;
@@ -8149,9 +8157,12 @@ export function useMeshcoreRuntime() {
                 },
                 async ({ escalated }) => {
                   if (escalated) markMeshcoreRepeaterTimingPhase(timing, 'escalated');
+                  // Prefer the live handle after resetPath: configure can rewrite connRef while
+                  // CMD_RESET_PATH is in flight; the closed-over conn may no longer write frames.
+                  const sendConn = resolveMeshcoreConn() ?? conn;
                   // Bounded idle returns promptly when no TraceData is in flight.
-                  return runMeshcoreRepeaterStatusRequest(conn, pubKey, {
-                    hopsAway,
+                  return runMeshcoreRepeaterStatusRequest(sendConn, pubKey, {
+                    hopsAway: escalated ? resolveAdminHopsForNode(nodeId) : hopsAway,
                     runSerialized: repeaterRemoteRpcRef.current,
                     beforeSend: () =>
                       awaitMeshcoreRepeaterAdminRfIdle(MESHCORE_REPEATER_ADMIN_RF_IDLE_MS),
@@ -8365,6 +8376,12 @@ export function useMeshcoreRuntime() {
       );
       try {
         return await runMeshcoreRepeaterRpcOnce('telemetry', nodeId, async () => {
+          await waitForRadioChatSetup(
+            () => !initChannelsReadyRef.current || meshcoreInitConnInFlightRef.current,
+            () => {
+              if (!resolveMeshcoreConn()) throw new Error(MESHCORE_ERR_NOT_CONNECTED);
+            },
+          );
           setMeshcoreTelemetryErrors((prev) => {
             const next = new Map(prev);
             next.delete(nodeId);
@@ -8596,6 +8613,12 @@ export function useMeshcoreRuntime() {
           'neighbors',
           nodeId,
           async () => {
+            await waitForRadioChatSetup(
+              () => !initChannelsReadyRef.current || meshcoreInitConnInFlightRef.current,
+              () => {
+                if (!resolveMeshcoreConn()) throw new Error(MESHCORE_ERR_NOT_CONNECTED);
+              },
+            );
             const pubKey = await ensureNodePubKey(nodeId);
             if (!pubKey) {
               const msg = meshcoreStoredUserMessage(MESHCORE_ERR_NODE_NOT_FOUND);

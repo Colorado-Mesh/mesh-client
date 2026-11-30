@@ -37,13 +37,14 @@ describe('meshcoreContactHasLeftoverPathBytes', () => {
     expect(meshcoreContactHasLeftoverPathBytes({ outPath: buffer(bytes), outPathLen })).toBe(false);
   });
 
-  it('is reported by the contact snapshot', () => {
+  it('is reported by the contact snapshot without storing leftover as a route', () => {
     const publicKey = new Uint8Array(32).fill(0x07);
     const snap = meshcoreSnapshotContactPathFromContacts(pubkeyToNodeId(publicKey), [
       { publicKey, outPath: buffer([0x57, 0x21]), outPathLen: 0 } as MeshCoreContactRaw,
     ]);
     expect(snap.radioPathLeftover).toBe(true);
     expect(snap.radioContactPathLen).toBe(0);
+    expect(snap.path).toBeUndefined();
   });
 });
 
@@ -61,7 +62,7 @@ describe('meshcoreSnapshotContactPathFromContacts', () => {
     });
   });
 
-  it('slices outPath for a matching contact', () => {
+  it('keeps an empty route for zero-hop even when the buffer still holds a dest hash byte', () => {
     const snap = meshcoreSnapshotContactPathFromContacts(nodeId, [
       {
         publicKey: pubKey,
@@ -76,7 +77,29 @@ describe('meshcoreSnapshotContactPathFromContacts', () => {
       },
     ]);
     expect(snap.radioContactFound).toBe(true);
-    expect(snap.path).toEqual(new Uint8Array([0xab]));
+    expect(snap.radioContactPathLen).toBe(0);
+    // Length 0 owns the route; leftover / dest-hash buffer bytes are not stored as a path.
+    expect(snap.path).toBeUndefined();
+  });
+
+  it('keeps trimmed leftover hashes after a route reset so ping can retry that path', () => {
+    const snap = meshcoreSnapshotContactPathFromContacts(nodeId, [
+      {
+        publicKey: pubKey,
+        type: 2,
+        advName: 'RPT',
+        lastAdvert: 1,
+        advLat: 0,
+        advLon: 0,
+        flags: 0,
+        outPathLen: -1,
+        outPath: new Uint8Array([0x9b, 0x4e, 0, 0]),
+      },
+    ]);
+    expect(snap.radioContactFound).toBe(true);
+    expect(snap.radioContactPathLen).toBe(-1);
+    expect(snap.radioPathLeftover).toBe(true);
+    expect(snap.path).toEqual(new Uint8Array([0x9b, 0x4e]));
   });
 
   it('ignores outPath buffer that is the full destination pubkey (not a hash route)', () => {
@@ -142,15 +165,26 @@ describe('meshcoreContactOutPathBytesForTrace', () => {
     expect(meshcoreContactOutPathBytesForTrace(contact())).toEqual(new Uint8Array([0x11, 0x22]));
   });
 
-  it('uses fallback slice when outPathLen is 0', () => {
+  it('returns empty bytes for zero-hop so leftover relay hashes are not a stored route', () => {
     expect(
       meshcoreContactOutPathBytesForTrace(
         contact({
           outPathLen: 0,
-          outPath: new Uint8Array([0xab, 0, 0]),
+          outPath: new Uint8Array([0x9b, 0x4e, 0, 0]),
         }),
       ),
-    ).toEqual(new Uint8Array([0xab]));
+    ).toEqual(new Uint8Array(0));
+  });
+
+  it('trims leftover hashes when the radio path length is unknown', () => {
+    expect(
+      meshcoreContactOutPathBytesForTrace(
+        contact({
+          outPathLen: -1,
+          outPath: new Uint8Array([0x9b, 0x4e, 0, 0]),
+        }),
+      ),
+    ).toEqual(new Uint8Array([0x9b, 0x4e]));
   });
 
   it('falls back to dest prefix when outPath is full pubkey but radio reports multi-hop', () => {

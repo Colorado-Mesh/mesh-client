@@ -185,7 +185,7 @@ function publicKeysEqual(a: Uint8Array, b: Uint8Array): boolean {
   return true;
 }
 
-/** Same trimming rules as hop inference when firmware reports outPathLen 0 but buffer has route bytes. */
+/** Length-byte-owned slice only — leftover buffer bytes after a zero-hop / unknown route are ignored. */
 function pathBytesFromRadioContact(contact: MeshCoreContactRaw): Uint8Array {
   return meshcoreContactOutPathBytesForTrace(contact);
 }
