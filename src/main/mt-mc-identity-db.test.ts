@@ -123,4 +123,50 @@ describe('MT/MC identity_id schema (v56)', () => {
       },
     ).toEqual({ c: 0 });
   });
+
+  it.each([
+    ['meshtastic', OFFLINE_MESHTASTIC_IDENTITY_ID, 'mp:travel:mt'],
+    ['meshcore', OFFLINE_MESHCORE_IDENTITY_ID, 'mp:travel:mc'],
+  ] as const)(
+    'leaves unstamped %s rows in Home when a travel profile hydrates first',
+    (protocol, home, travel) => {
+      db = new NodeSqliteDB(':memory:');
+      runSchemaUpgrade(db);
+      // Rows written after the v56 stamp with no identity (for example by an older merge).
+      db.prepareOnce(
+        `INSERT INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp)
+         VALUES ('', 1, 'A', 'legacy-mt', 0, 1)`,
+      ).run();
+      db.prepareOnce(
+        `INSERT INTO meshcore_messages (identity_id, sender_id, payload, channel_idx, timestamp)
+         VALUES ('', 2, 'legacy-mc', 0, 2)`,
+      ).run();
+      db.prepareOnce(
+        `INSERT INTO meshcore_contacts (identity_id, node_id, public_key) VALUES ('', 9, '${'d'.repeat(64)}')`,
+      ).run();
+      const table = protocol === 'meshtastic' ? 'messages' : 'meshcore_messages';
+      const unstamped = () =>
+        (
+          db.prepareOnce(`SELECT COUNT(*) AS c FROM ${table} WHERE identity_id = ''`).get() as {
+            c: number;
+          }
+        ).c;
+
+      expect(claimLegacyMtMcIdentityOn(db, protocol, travel)).toEqual({ messages: 0, contacts: 0 });
+      expect(unstamped()).toBe(1);
+
+      const claimed = claimLegacyMtMcIdentityOn(db, protocol, home);
+      expect(claimed.messages).toBe(1);
+      expect(unstamped()).toBe(0);
+      expect(
+        (
+          db
+            .prepareOnce(`SELECT COUNT(*) AS c FROM ${table} WHERE identity_id = ?`)
+            .get(travel) as {
+            c: number;
+          }
+        ).c,
+      ).toBe(0);
+    },
+  );
 });

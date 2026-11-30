@@ -856,15 +856,16 @@ export function mergeDatabase(sourcePath: string) {
         )
       `);
 
+      // Merged rows keep their mesh profile; rows without one (older sources) go to Home.
       const checkMessage = targetDb.prepare(
-        'SELECT 1 FROM messages WHERE sender_id = ? AND timestamp = ? AND payload = ? LIMIT 1',
+        `SELECT 1 FROM messages WHERE ${mtMcIdentityMatchSqlPositional()} AND sender_id = ? AND timestamp = ? AND payload = ? LIMIT 1`,
       );
       const insertMessage = targetDb.prepare(`
         INSERT INTO messages (
-          sender_id, sender_name, payload, channel, timestamp,
+          identity_id, sender_id, sender_name, payload, channel, timestamp,
           packet_id, status, error, emoji, reply_id, to_node
         ) VALUES (
-          @sender_id, @sender_name, @payload, @channel, @timestamp,
+          @identity_id, @sender_id, @sender_name, @payload, @channel, @timestamp,
           @packet_id, @status, @error, @emoji, @reply_id, @to_node
         )
       `);
@@ -901,8 +902,19 @@ export function mergeDatabase(sourcePath: string) {
             );
             continue;
           }
-          if (!checkMessage.get(senderId, timestamp, payload)) {
-            insertMessage.run(msg);
+          const identityId =
+            clampMtMcIdentityId((msg as { identity_id?: unknown }).identity_id) ||
+            OFFLINE_MESHTASTIC_IDENTITY_ID;
+          const seen = checkMessage.get(
+            identityId,
+            identityId,
+            OFFLINE_MESHTASTIC_IDENTITY_ID,
+            senderId,
+            timestamp,
+            payload,
+          );
+          if (!seen) {
+            insertMessage.run({ ...(msg as object), identity_id: identityId });
             messagesAdded++;
           }
         } catch (e) {
