@@ -1321,7 +1321,8 @@
         "openFailedGenericHint": "使用串行端口关闭任何其他应用程序，然后拔下并重新插入USB电缆，然后重试。",
         "inAppHoldHint": "{{protocols}} 在 Mesh Client 中仍占用 USB 串口。请断开该协议的串口会话（或切换协议并断开连接）后重试。",
         "noMatchHint": "使用“选择串行端口”，然后选择您的无线电的 COM 端口。双 UART 芯片（例如 Silicon Labs CP2105 标准版和增强版）看起来一样——请逐一尝试，直到无线电配置成功。",
-        "ambiguousMatchHint": "有多个 USB 串行端口与最后一个设备匹配（常见于双 CP2105 标准版与增强版）。使用“选择串行端口”并尝试每个 Silicon Labs COM，直至无线电配置完成。"
+        "ambiguousMatchHint": "有多个 USB 串行端口与最后一个设备匹配（常见于双 CP2105 标准版与增强版）。使用“选择串行端口”并尝试每个 Silicon Labs COM，直至无线电配置完成。",
+        "meshcoreUsbFirmwareHint": "MeshCore 伴侣固件有单独的蓝牙和USB版本。运行蓝牙 Companion 版本的无线电设备不会通过 USB 响应：请通过蓝牙连接，或刷入 USB Companion 版本以使用有线连接。中继器和房间服务器固件在这里也不会响应，刷入USB Companion 版本将取代该角色。"
       },
       "http": {
         "timeoutMdnsWindows": "在 Windows 上，meshtastic.local 需要 Bonjour（与 iTunes 一起安装）。请改用设备的 IP 地址。",
@@ -3102,7 +3103,8 @@
       "removeContactFailed": "已在本地删除，但电台拒绝了removeContact。刷新后联系人可能会重新出现。",
       "bleTimeoutGatt": "通过Sidecar GATT打开MeshCore时蓝牙连接超时。重试，重启设备上的BLE电源，或使用串行/TCP。",
       "radioContactMissing": "此节点不在您的收音机的联系人列表中，因此收音机无法登录。等待下一个通告或将其导入为联系人，然后重试。",
-      "radioContactTableFull": "您的收音机的联系人列表已满，因此无法添加此节点进行登录。删除未使用的联系人，然后重试。"
+      "radioContactTableFull": "您的收音机的联系人列表已满，因此无法添加此节点进行登录。删除未使用的联系人，然后重试。",
+      "serialNoAnswer": "无线电没有通过USB应答。"
     },
     "mqttHints": {
       "notAuthorized": "验证 v1_ 用户名、令牌签名和 JWT 受众与代理是否匹配。如需，可使用自定义粘贴运营商颁发的令牌。",

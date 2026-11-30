@@ -1344,7 +1344,8 @@
         "openFailedGenericHint": "Zavřete jakoukoli jinou aplikaci pomocí sériového portu, odpojte a znovu připojte kabel USB a zkuste to znovu.",
         "inAppHoldHint": "{{protocols}} má stále sériové připojení USB v klientu Mesh. Odpojte sériovou relaci tohoto protokolu (nebo přepněte protokoly a odpojte se) a zkuste to znovu.",
         "noMatchHint": "Použijte možnost Vybrat sériový port a vyberte COM port pro své rádio. Čipy s dvěma UART (například Silicon Labs CP2105 Standard a Enhanced) vypadají totožně – zkuste každý z nich, dokud se rádio nenakonfiguruje.",
-        "ambiguousMatchHint": "K poslednímu zařízení odpovídá více než jeden sériový port USB (běžné u Dual CP2105 Standard vs. Enhanced). Použijte možnost Vybrat sériový port a zkoušejte každý port COM Silicon Labs, dokud se rádio nenakonfiguruje."
+        "ambiguousMatchHint": "K poslednímu zařízení odpovídá více než jeden sériový port USB (běžné u Dual CP2105 Standard vs. Enhanced). Použijte možnost Vybrat sériový port a zkoušejte každý port COM Silicon Labs, dokud se rádio nenakonfiguruje.",
+        "meshcoreUsbFirmwareHint": "Firmware doprovodného zařízení MeshCore je dodáván v samostatných sestavách pro Bluetooth a USB. Rádio s verzí firmwaru pro Bluetooth companion neodpovídá přes USB: připojte jej přes Bluetooth nebo nahrajte verzi firmwaru pro USB companion, abyste mohli použít kabel. Firmware opakovače a místního serveru zde také neodpovídá a nahráním verze pro zařízení Companion USB se tato role nahradí."
       },
       "http": {
         "timeoutMdnsWindows": "Ve Windows vyžaduje meshtastic.local Bonjour (nainstalovaný s iTunes). Místo toho použijte IP adresu zařízení.",
@@ -3133,7 +3134,8 @@
       "removeContactFailed": "Odebráno lokálně, ale rádio odmítlo removeContact. Kontakt se může po obnovení znovu objevit.",
       "bleTimeoutGatt": "Při otevírání MeshCore přes sidecar GATT vypršel časový limit připojení Bluetooth. Zkuste to znovu, vypněte a zapněte BLE na zařízení nebo použijte sériové/TCP.",
       "radioContactMissing": "Tento uzel není v seznamu kontaktů vašeho rádia, takže se k němu rádio nemůže přihlásit. Počkejte na další advert nebo jej importujte jako kontakt a zkuste to znovu.",
-      "radioContactTableFull": "Seznam kontaktů vašeho rádia je plný, takže tento uzel nelze přidat pro přihlášení. Odeberte nepoužité kontakty a zkuste to znovu."
+      "radioContactTableFull": "Seznam kontaktů vašeho rádia je plný, takže tento uzel nelze přidat pro přihlášení. Odeberte nepoužité kontakty a zkuste to znovu.",
+      "serialNoAnswer": "Rádio neodpovědělo přes USB."
     },
     "mqttHints": {
       "notAuthorized": "Ověřte uživatelské jméno v1_, podpis tokenu a publikum JWT vůči brokeru. V případě potřeby použijte Vlastní k vložení tokenu vydaného operátorem.",

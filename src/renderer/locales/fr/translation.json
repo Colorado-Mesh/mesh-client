@@ -1320,7 +1320,8 @@
         "openFailedGenericHint": "Fermez toute autre application à l'aide du port série, puis débranchez et rebranchez le câble USB et réessayez.",
         "inAppHoldHint": "{{protocols}} dispose toujours d’une connexion série USB dans le client maillé. Déconnectez la session série de ce protocole (ou changez de protocole et déconnectez-vous), puis réessayez.",
         "noMatchHint": "Utilisez Sélectionner le port série et choisissez le port COM de votre radio. Les puces à double UART (par exemple, Silicon Labs CP2105 Standard et Enhanced) se ressemblent : essayez-les toutes les deux jusqu’à ce que la radio se configure.",
-        "ambiguousMatchHint": "Plus d’un port série USB correspond au dernier appareil (fréquent avec le CP2105 double standard par rapport au modèle amélioré). Utilisez Sélectionner le port série et essayez chaque port COM Silicon Labs jusqu’à ce que la radio se configure."
+        "ambiguousMatchHint": "Plus d’un port série USB correspond au dernier appareil (fréquent avec le CP2105 double standard par rapport au modèle amélioré). Utilisez Sélectionner le port série et essayez chaque port COM Silicon Labs jusqu’à ce que la radio se configure.",
+        "meshcoreUsbFirmwareHint": "Le micrologiciel compagnon MeshCore est disponible en versions Bluetooth et USB distinctes. Une radio exécutant la version compagnon Bluetooth ne répond pas via USB : connectez-la via Bluetooth ou flashez la version compagnon USB pour utiliser un câble. Le micrologiciel du répéteur et du serveur de salle ne répond pas non plus ici, et le flashage de la version compagnon USB remplace ce rôle."
       },
       "http": {
         "timeoutMdnsWindows": "Sous Windows, meshtastic.local nécessite Bonjour (installé avec iTunes). Utilisez plutôt l'adresse IP de l'appareil.",
@@ -3102,7 +3103,8 @@
       "removeContactFailed": "Supprimé localement, mais la radio a rejeté removeContact. Le contact peut réapparaître après un rafraîchissement.",
       "bleTimeoutGatt": "La connexion Bluetooth a expiré lors de l'ouverture de MeshCore sur le side-car GATT. Réessayez, mettez en marche le cycle ble sur l'appareil ou utilisez Serial/TCP.",
       "radioContactMissing": "Ce nœud ne figure pas dans la liste de contacts de votre radio, de sorte que la radio ne peut pas s'y connecter. Attendez sa prochaine annonce ou importez-la en tant que contact, puis réessayez.",
-      "radioContactTableFull": "La liste de contacts de votre radio est pleine, ce nœud n'a donc pas pu être ajouté pour la connexion. Supprimez les contacts inutilisés, puis réessayez."
+      "radioContactTableFull": "La liste de contacts de votre radio est pleine, ce nœud n'a donc pas pu être ajouté pour la connexion. Supprimez les contacts inutilisés, puis réessayez.",
+      "serialNoAnswer": "La radio n’a pas répondu sur USB."
     },
     "mqttHints": {
       "notAuthorized": "Vérifiez le nom d'utilisateur v1_, la signature du jeton et l'audience JWT par rapport au courtier. Utilisez Personnalisé pour coller un jeton émis par l'opérateur si nécessaire.",

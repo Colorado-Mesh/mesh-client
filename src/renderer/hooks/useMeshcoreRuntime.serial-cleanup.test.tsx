@@ -189,10 +189,10 @@ describe('useMeshcoreRuntime serial cleanup', () => {
       act(async () => {
         await result.current.connectAutomatic('serial', undefined, 'auto-port');
       }),
-    ).rejects.toThrow('Serial auto-connect failed (radio did not respond)');
+    ).rejects.toThrow('meshcore.errors.serialNoAnswer');
 
     expect(consoleWarnSpy).toHaveBeenCalledWith(
-      expect.stringMatching(/connectAutomatic serial error.*Serial auto-connect failed/),
+      expect.stringMatching(/connectAutomatic serial error.*meshcore\.errors\.serialNoAnswer/),
     );
     consoleWarnSpy.mockRestore();
   });
@@ -382,5 +382,27 @@ describe('useMeshcoreRuntime serial cleanup', () => {
 
     expect(serialConnCloseMock).toHaveBeenCalledTimes(1);
     expect(result.current.state.status).toBe('disconnected');
+  });
+
+  it('connect serial maps a radio that never answers to the no-answer key', async () => {
+    const port = makeMockSerialPort('silent-port');
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: {
+        requestPort: vi.fn().mockResolvedValue(port),
+      },
+    });
+    // meshcore.js getSelfInfo rejects with no value when the radio never answers.
+    serialConnGetSelfInfoMock.mockRejectedValue(undefined);
+
+    const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { result } = renderHook(() => useMeshcoreRuntime());
+
+    await expect(
+      act(async () => {
+        await result.current.connect('serial');
+      }),
+    ).rejects.toThrow('meshcore.errors.serialNoAnswer');
+    consoleWarnSpy.mockRestore();
   });
 });
