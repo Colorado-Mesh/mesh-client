@@ -5,6 +5,7 @@ import {
   buildMeshcoreDeviceBackupEnvelope,
   serializeDeviceBackupEnvelope,
 } from './buildDeviceBackup';
+import { jsonToByteArray, parseMeshcorePublicKey, secretToJson } from './bytesJson';
 import { planMeshcoreChannelImport, planMeshcoreContactImport } from './meshcoreConflict';
 import { parseDeviceBackupJson } from './parseDeviceBackup';
 
@@ -39,6 +40,25 @@ describe('deviceBackup round-trip', () => {
     expect(parsed.protocol).toBe('meshcore');
     expect(parsed.companion?.name).toBe('TestNode');
     expect(parsed.companion?.private_key).toBeUndefined();
+  });
+});
+
+describe('deviceBackup byte fields', () => {
+  const toHex = (bytes: Uint8Array) =>
+    Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+
+  it('reads a 64-character hex public key as 32 bytes', () => {
+    const parsed = parseMeshcorePublicKey(toHex(pubB));
+    expect(parsed).toEqual(pubB);
+  });
+
+  it('still reads a 32-character hex secret as 16 bytes', () => {
+    expect(jsonToByteArray(toHex(channelSecret))).toEqual(channelSecret);
+  });
+
+  it('still reads a base64 public key and secret', () => {
+    expect(parseMeshcorePublicKey(secretToJson(pubB))).toEqual(pubB);
+    expect(jsonToByteArray(secretToJson(channelSecret))).toEqual(channelSecret);
   });
 });
 
