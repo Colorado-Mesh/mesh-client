@@ -35,13 +35,38 @@ export interface LocalApiServerHandle {
   broadcastEvent: (payload: unknown) => void;
 }
 
-function writeJson(res: ServerResponse, status: number, body: unknown): void {
+/** Bytes of an oversized body read and thrown away so the 413 reaches the client. */
+const OVERSIZED_BODY_DRAIN_BYTES = 8 * 1024 * 1024;
+
+function writeJson(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  extraHeaders: Record<string, string> = {},
+): void {
   const text = JSON.stringify(body);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(text),
+    ...extraHeaders,
   });
   res.end(text);
+}
+
+/**
+ * Browsers add `Origin` to every cross-origin POST and WebSocket handshake, and
+ * `Sec-Fetch-Site` to every request to a loopback address (including no-cors GETs such as
+ * an image, which carry no `Origin`). Scripts (curl, Python, Node) send neither, so a request
+ * with either header came from a web page and is refused before it touches any budget.
+ */
+function isBrowserBorneRequest(req: IncomingMessage): boolean {
+  return req.headers.origin !== undefined || req.headers['sec-fetch-site'] !== undefined;
+}
+
+function isJsonContentType(header: string | undefined): boolean {
+  if (!header) return false;
+  const mediaType = header.split(';', 1)[0]?.trim().toLowerCase();
+  return mediaType === 'application/json';
 }
 
 function parseBasicAuth(header: string | undefined): { userId: string; password: string } | null {
@@ -81,17 +106,27 @@ async function readBody(req: IncomingMessage, maxBytes: number): Promise<string>
   return await new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;
+    let tooLarge = false;
     req.on('data', (chunk: Buffer) => {
       total += chunk.length;
-      if (total > maxBytes) {
+      if (total > maxBytes + OVERSIZED_BODY_DRAIN_BYTES) {
+        // A body that keeps coming past the drain allowance is cut off.
         req.destroy();
         reject(new Error('body_too_large'));
+        return;
+      }
+      if (total > maxBytes) {
+        // Read and discard the rest, and answer 413 once the client has finished sending:
+        // closing while it is still writing resets the connection before it reads the 413.
+        tooLarge = true;
+        chunks.length = 0;
         return;
       }
       chunks.push(chunk);
     });
     req.on('end', () => {
-      resolve(Buffer.concat(chunks).toString('utf8'));
+      if (tooLarge) reject(new Error('body_too_large'));
+      else resolve(Buffer.concat(chunks).toString('utf8'));
     });
     req.on('error', reject);
   });
@@ -207,6 +242,10 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
   };
 
   const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    if (isBrowserBorneRequest(req)) {
+      writeJson(res, 403, { ok: false, error: 'browser_request_refused' }, { Connection: 'close' });
+      return;
+    }
     if (!checkRateLimit()) {
       writeJson(res, 429, { ok: false, error: 'rate_limited' });
       return;
@@ -244,10 +283,18 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
 
     if (path === LOCAL_API_ROUTES.send && req.method === 'POST') {
       if (!authorize(req, res)) return;
-      if (!config.isRadioConnected()) {
-        writeJson(res, 503, { ok: false, error: 'disconnected' });
+      // A browser form or no-cors fetch can only send text/plain, form or multipart bodies.
+      if (!isJsonContentType(req.headers['content-type'])) {
+        writeJson(
+          res,
+          415,
+          { ok: false, error: 'unsupported_media_type' },
+          { Connection: 'close' },
+        );
         return;
       }
+      // No radio-link gate here: the renderer bridge checks the focused identity's RF link,
+      // MQTT or sidecar and answers `disconnected` (503) itself.
       let raw: string;
       try {
         raw = await readBody(req, LOCAL_API_MAX_BODY_BYTES);
@@ -255,7 +302,7 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
         logCaughtDebug('[local-api-server] readBody', e);
         const msg = e instanceof Error ? e.message : String(e);
         if (msg === 'body_too_large') {
-          writeJson(res, 413, { ok: false, error: 'body_too_large' });
+          writeJson(res, 413, { ok: false, error: 'body_too_large' }, { Connection: 'close' });
           return;
         }
         writeJson(res, 400, { ok: false, error: 'invalid_body' });
@@ -297,6 +344,11 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
     });
     wss = new WebSocketServer({ noServer: true });
     httpServer.on('upgrade', (req, socket, head) => {
+      if (isBrowserBorneRequest(req)) {
+        socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
       if (!checkRateLimit()) {
         socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
         socket.destroy();
@@ -326,7 +378,7 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
 
     return {
       stop: async () => {
-        for (const ws of wsClients) ws.close();
+        for (const ws of wsClients) ws.terminate();
         wsClients.clear();
         await new Promise<void>((resolve) => {
           wss?.close(() => {
@@ -343,6 +395,9 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
             if (err) reject(err);
             else resolve();
           });
+          // close() alone waits for in-flight requests, and a send waits up to 30 s for the
+          // renderer bridge; disabling or rotating credentials must not wait on it.
+          httpServer.closeAllConnections();
         });
         httpServer = null;
       },

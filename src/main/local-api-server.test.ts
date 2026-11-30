@@ -7,6 +7,8 @@ import {
   LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN,
   LOCAL_API_BIND_HOST,
   LOCAL_API_DEFAULT_PORT,
+  LOCAL_API_HTTP_RATE_LIMIT_PER_MIN,
+  LOCAL_API_MAX_BODY_BYTES,
   LOCAL_API_ROUTES,
 } from '../shared/hobbyistGapsContracts';
 import { createLocalApiServer } from './local-api-server';
@@ -118,6 +120,301 @@ describe('local-api-server', () => {
     const auth = `Basic ${Buffer.from('alice:wrong').toString('base64')}`;
     const res = await httpGet(port, LOCAL_API_ROUTES.health, auth);
     expect(res.status).toBe(401);
+  });
+
+  const GOOD_AUTH = `Basic ${Buffer.from(`alice:${TEST_PASSWORD}`).toString('base64')}`;
+  const BAD_AUTH = `Basic ${Buffer.from('alice:wrong').toString('base64')}`;
+  const JSON_HEADERS = { Authorization: GOOD_AUTH, 'Content-Type': 'application/json' };
+
+  function httpRequest(
+    port: number,
+    opts: {
+      method: string;
+      path: string;
+      headers?: Record<string, string>;
+      body?: string | Buffer;
+    },
+  ): Promise<{ status: number; body: string; headers: http.IncomingHttpHeaders }> {
+    return new Promise((resolve, reject) => {
+      const req = http.request(
+        {
+          host: LOCAL_API_BIND_HOST,
+          port,
+          path: opts.path,
+          method: opts.method,
+          headers: opts.headers ?? {},
+          agent: false,
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => {
+            resolve({
+              status: res.statusCode ?? 0,
+              body: Buffer.concat(chunks).toString('utf8'),
+              headers: res.headers,
+            });
+          });
+        },
+      );
+      req.on('error', reject);
+      if (opts.body !== undefined) req.write(opts.body);
+      req.end();
+    });
+  }
+
+  function upgradeStatus(port: number, headers: Record<string, string>): Promise<number> {
+    return new Promise((resolve, reject) => {
+      const req = http.request({
+        host: LOCAL_API_BIND_HOST,
+        port,
+        path: LOCAL_API_ROUTES.events,
+        method: 'GET',
+        headers: {
+          Connection: 'Upgrade',
+          Upgrade: 'websocket',
+          'Sec-WebSocket-Version': '13',
+          // A real handshake key is 16 random bytes, base64-encoded.
+          'Sec-WebSocket-Key': Buffer.from('test-key-1234567').toString('base64'),
+          ...headers,
+        },
+      });
+      req.on('upgrade', (res, socket) => {
+        socket.destroy();
+        resolve(res.statusCode ?? 0);
+      });
+      req.on('response', (res) => {
+        resolve(res.statusCode ?? 0);
+        res.resume();
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  }
+
+  describe('browser-borne requests', () => {
+    it('refuses a send that carries an Origin header, even with valid credentials', async () => {
+      const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+      const port = await startServer({ requestSend });
+      const res = await httpRequest(port, {
+        method: 'POST',
+        path: LOCAL_API_ROUTES.send,
+        headers: { ...JSON_HEADERS, Origin: 'https://evil.example' },
+        body: JSON.stringify({ text: 'hi' }),
+      });
+      expect(res.status).toBe(403);
+      expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'browser_request_refused' });
+      expect(requestSend).not.toHaveBeenCalled();
+    });
+
+    it('refuses Origin: null (sandboxed frames and file pages)', async () => {
+      const port = await startServer();
+      const res = await httpRequest(port, {
+        method: 'GET',
+        path: LOCAL_API_ROUTES.health,
+        headers: { Authorization: GOOD_AUTH, Origin: 'null' },
+      });
+      expect(res.status).toBe(403);
+    });
+
+    it('refuses a no-cors GET that carries Sec-Fetch-Site but no Origin', async () => {
+      const port = await startServer();
+      const res = await httpRequest(port, {
+        method: 'GET',
+        path: LOCAL_API_ROUTES.nodes,
+        headers: { Authorization: GOOD_AUTH, 'Sec-Fetch-Site': 'same-site' },
+      });
+      expect(res.status).toBe(403);
+    });
+
+    it('refuses a WebSocket upgrade that carries an Origin header', async () => {
+      const port = await startServer();
+      expect(await upgradeStatus(port, { Authorization: GOOD_AUTH })).toBe(101);
+      expect(
+        await upgradeStatus(port, { Authorization: GOOD_AUTH, Origin: 'https://evil.example' }),
+      ).toBe(403);
+    });
+
+    it('refuses a text/plain send body that is valid JSON', async () => {
+      const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+      const port = await startServer({ requestSend });
+      const res = await httpRequest(port, {
+        method: 'POST',
+        path: LOCAL_API_ROUTES.send,
+        headers: { Authorization: GOOD_AUTH, 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ text: 'hi' }),
+      });
+      expect(res.status).toBe(415);
+      expect(requestSend).not.toHaveBeenCalled();
+    });
+
+    it('accepts application/json with a charset parameter', async () => {
+      const port = await startServer();
+      const res = await httpRequest(port, {
+        method: 'POST',
+        path: LOCAL_API_ROUTES.send,
+        headers: { Authorization: GOOD_AUTH, 'Content-Type': 'Application/JSON; charset=utf-8' },
+        body: JSON.stringify({ text: 'hi' }),
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it('does not let a browser flood use up the request or auth-failure budgets', async () => {
+      const port = await startServer();
+      const flood = LOCAL_API_HTTP_RATE_LIMIT_PER_MIN + 10;
+      for (let i = 0; i < flood; i++) {
+        await httpRequest(port, {
+          method: 'GET',
+          path: LOCAL_API_ROUTES.health,
+          headers: { Authorization: BAD_AUTH, Origin: 'https://evil.example' },
+        });
+      }
+      const ok = await httpRequest(port, {
+        method: 'GET',
+        path: LOCAL_API_ROUTES.health,
+        headers: { Authorization: GOOD_AUTH },
+      });
+      expect(ok.status).toBe(200);
+    }, 30_000);
+  });
+
+  describe('POST send', () => {
+    it('hands a valid send to the bridge and returns its message id', async () => {
+      const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+      const port = await startServer({ requestSend });
+      const res = await httpRequest(port, {
+        method: 'POST',
+        path: LOCAL_API_ROUTES.send,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ text: 'hello', channel: 2, toNode: 7 }),
+      });
+      expect(res.status).toBe(200);
+      expect(JSON.parse(res.body)).toEqual({ ok: true, messageId: 'm1' });
+      expect(requestSend).toHaveBeenCalledWith({ text: 'hello', channel: 2, toNode: 7 });
+    });
+
+    it('lets the bridge decide when main sees no radio link (MQTT-only)', async () => {
+      const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'mqtt-1' });
+      const port = await startServer({ requestSend, isRadioConnected: () => false });
+      const res = await httpRequest(port, {
+        method: 'POST',
+        path: LOCAL_API_ROUTES.send,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ text: 'via mqtt' }),
+      });
+      expect(res.status).toBe(200);
+      expect(requestSend).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['disconnected', 503],
+      ['send_failed', 502],
+      ['no_renderer', 502],
+    ] as const)('maps a bridge %s answer to %i', async (error, status) => {
+      const port = await startServer({
+        requestSend: vi.fn().mockResolvedValue({ ok: false, error }),
+      });
+      const res = await httpRequest(port, {
+        method: 'POST',
+        path: LOCAL_API_ROUTES.send,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ text: 'x' }),
+      });
+      expect(res.status).toBe(status);
+      expect(JSON.parse(res.body)).toEqual({ ok: false, error });
+    });
+
+    it.each([
+      ['malformed JSON', '{"text":'],
+      ['an empty text', JSON.stringify({ text: '' })],
+      ['a negative channel', JSON.stringify({ text: 'x', channel: -1 })],
+      ['a fractional toNode', JSON.stringify({ text: 'x', toNode: 1.5 })],
+    ])('answers 400 for %s', async (_label, body) => {
+      const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+      const port = await startServer({ requestSend });
+      const res = await httpRequest(port, {
+        method: 'POST',
+        path: LOCAL_API_ROUTES.send,
+        headers: JSON_HEADERS,
+        body,
+      });
+      expect(res.status).toBe(400);
+      expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'invalid_body' });
+      expect(requestSend).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['just over the cap', LOCAL_API_MAX_BODY_BYTES + 1024],
+      ['several megabytes', 5 * 1024 * 1024],
+    ])(
+      'delivers a 413 for a body %s instead of resetting',
+      async (_label, size) => {
+        const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+        const port = await startServer({ requestSend });
+        const body = JSON.stringify({ text: 'x'.repeat(size) });
+        const res = await httpRequest(port, {
+          method: 'POST',
+          path: LOCAL_API_ROUTES.send,
+          headers: JSON_HEADERS,
+          body,
+        });
+        expect(res.status).toBe(413);
+        expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'body_too_large' });
+        expect(requestSend).not.toHaveBeenCalled();
+      },
+      20_000,
+    );
+  });
+
+  it('stops promptly while a send is still waiting for the bridge', async () => {
+    let calledResolve: () => void = () => {};
+    const called = new Promise<void>((resolve) => {
+      calledResolve = resolve;
+    });
+    const requestSend = vi.fn(() => {
+      calledResolve();
+      return new Promise<never>(() => {});
+    });
+    const port = LOCAL_API_DEFAULT_PORT + Math.floor(Math.random() * 1000);
+    const handle = await createLocalApiServer({
+      port,
+      authEnabled: true,
+      credentials: { userId: 'alice', password: TEST_PASSWORD },
+      appVersion: 'test',
+      isRadioConnected: () => true,
+      getNodes: () => [],
+      getMessages: () => [],
+      requestSend,
+    }).start();
+    const inFlight = httpRequest(port, {
+      method: 'POST',
+      path: LOCAL_API_ROUTES.send,
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ text: 'x' }),
+    }).catch(() => 'closed');
+    await called;
+    const outcome = await Promise.race([
+      handle.stop().then(() => 'stopped'),
+      new Promise((resolve) => {
+        setTimeout(() => {
+          resolve('still waiting');
+        }, 2000);
+      }),
+    ]);
+    expect(outcome).toBe('stopped');
+    await inFlight;
+  });
+
+  it('keeps throttling a local client after 30 failed attempts (known limitation)', async () => {
+    const port = await startServer();
+    for (let i = 0; i < LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN; i++) {
+      const res = await httpGet(port, LOCAL_API_ROUTES.health, BAD_AUTH);
+      expect(res.status).toBe(401);
+    }
+    // A correct password during lockout must not answer differently from a wrong one,
+    // or the lockout would tell a guesser which attempt was right.
+    const valid = await httpGet(port, LOCAL_API_ROUTES.health, GOOD_AUTH);
+    expect(valid.status).toBe(429);
   });
 
   it('rate-limits repeated HTTP auth failures then WS upgrades on the same budget', async () => {
