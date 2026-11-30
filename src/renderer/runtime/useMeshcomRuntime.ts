@@ -717,7 +717,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         startMeshcomSerialWatchdog(driverIdentityId);
         if (isSerialPostWakeUntrusted()) {
           const probeIdentityId = driverIdentityId;
-          // Probe timeout must cover settle + callsign budget + --wx (not the shared 10s default).
+          // Probe timeout must cover settle + --info collects + --wx + --mheard, including each command write.
           void runSerialDeliveryProbe(
             'meshcom',
             async () => {

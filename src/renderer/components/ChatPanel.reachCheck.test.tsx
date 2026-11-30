@@ -203,8 +203,11 @@ describe('ChatPanel reach check', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-    const busyButton = screen.getByRole('button', { name: 'Reach check' });
-    expect(busyButton).toHaveFocus();
+    // Focus can land a tick after the dialog unmounts when the suite is busy.
+    const busyButton = await screen.findByRole('button', { name: 'Reach check' });
+    await waitFor(() => {
+      expect(busyButton).toHaveFocus();
+    });
     expect(busyButton).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(busyButton);
     expect(window.electronAPI.reachCheck.bootstrap).toHaveBeenCalledTimes(1);

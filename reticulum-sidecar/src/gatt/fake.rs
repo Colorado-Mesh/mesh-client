@@ -168,6 +168,8 @@ impl BleBackend for FakeBleBackend {
             abort.await;
             self.scan_holding.store(false, Ordering::SeqCst);
             self.scan_abort_pending.store(false, Ordering::SeqCst);
+            // Cancel woke this scan — a cached device list is not a completed scan.
+            return Ok(Vec::new());
         }
         let guard = self.inner.lock().await;
         let needle = match profile {

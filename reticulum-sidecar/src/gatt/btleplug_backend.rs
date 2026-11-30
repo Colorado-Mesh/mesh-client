@@ -594,6 +594,18 @@ pub struct BtleplugBackend {
     last_seen_rssi: std::sync::Mutex<HashMap<String, i16>>,
 }
 
+/// Outcome of the adapter scan sleep. A cancelled wait must not treat the
+/// adapter's cached peripheral list as a completed scan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ScanWait {
+    Finished,
+    Aborted,
+}
+
+fn scan_wait_reads_peripherals(wait: Option<ScanWait>) -> bool {
+    matches!(wait, Some(ScanWait::Finished))
+}
+
 impl BtleplugBackend {
     /// Construct with shared abort handles so [`LazyBtleplugBackend`] can cancel scans.
     pub async fn try_new_with_abort(
@@ -719,18 +731,20 @@ impl BtleplugBackend {
                 let abort = self.scan_abort.notified();
                 tokio::pin!(abort);
                 // Register before consuming pending so Cancel mid-setup is not lost.
-                if self.scan_abort_pending.swap(false, Ordering::SeqCst) {
+                let wait = if self.scan_abort_pending.swap(false, Ordering::SeqCst) {
                     tracing::info!(target: "gatt", "gatt scan aborted before sleep");
+                    ScanWait::Aborted
                 } else {
                     tokio::select! {
-                        () = &mut sleep => {}
+                        () = &mut sleep => ScanWait::Finished,
                         () = &mut abort => {
                             self.scan_abort_pending.store(false, Ordering::SeqCst);
                             tracing::info!(target: "gatt", "gatt scan aborted by client");
+                            ScanWait::Aborted
                         }
                     }
-                }
-                Ok(())
+                };
+                Ok(wait)
             },
             async move {
                 match tokio::time::timeout(Duration::from_secs(3), stop_adapter.stop_scan()).await {
@@ -743,7 +757,7 @@ impl BtleplugBackend {
             },
         )
         .await?;
-        if scanned.is_none() {
+        if !scan_wait_reads_peripherals(scanned) {
             self.scan_abort_pending.store(false, Ordering::SeqCst);
             return Ok(Vec::new());
         }
@@ -1440,6 +1454,13 @@ impl BleBackend for BtleplugBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aborted_scan_wait_skips_cached_peripherals() {
+        assert!(!scan_wait_reads_peripherals(None));
+        assert!(!scan_wait_reads_peripherals(Some(ScanWait::Aborted)));
+        assert!(scan_wait_reads_peripherals(Some(ScanWait::Finished)));
+    }
 
     #[test]
     fn meshcore_picker_does_not_require_advertised_nus() {

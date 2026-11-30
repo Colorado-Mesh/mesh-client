@@ -357,6 +357,11 @@ export class GattSidecarProxy extends EventEmitter {
     if (this.rnodeBondRecoveryExclusive) {
       return { ok: false, code: 'scan_busy', owner: 'rnode_bond_recovery' };
     }
+    // A rejected or overlapping same-session scan must not replace the controller
+    // that stopScan uses to abort the fetch still in flight.
+    if (this.scanAbortBySession.has(sessionId)) {
+      return { ok: false, code: 'scan_busy', owner: sessionId };
+    }
     const mode = gattWireProfileFromSession(sessionId);
     const timeoutSecs = Math.max(1, Math.min(30, Math.round(opts?.timeoutSecs ?? 8)));
     const abort = new AbortController();
@@ -428,7 +433,10 @@ export class GattSidecarProxy extends EventEmitter {
       throw new Error(`gatt stopScan: invalid session ${String(sessionId)}`);
     }
     const abort = this.scanAbortBySession.get(sessionId);
-    abort?.abort();
+    // /scan/stop is process-global. Post it only when this session actually
+    // aborted an in-flight scan; otherwise it wakes another owner's scan.
+    if (!abort) return;
+    abort.abort();
     try {
       await this.jsonFetch('/api/v1/gatt/scan/stop', { method: 'POST' }, { timeoutMs: 3_000 });
     } catch (e: unknown) {
