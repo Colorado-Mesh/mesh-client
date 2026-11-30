@@ -206,7 +206,7 @@ export function SitePlannerControls({
               role="region"
               aria-label={t('sitePlanner.panelAria')}
             >
-              <p className="text-ink-300">{t('sitePlanner.hint')}</p>
+              <p className="text-ink-300">{t('sitePlanner.hintHorizon')}</p>
               <p className="text-ink-400 text-2xs">
                 {t('sitePlanner.rangeEstimate', { km: previewRangeKm.toFixed(1) })}
               </p>
