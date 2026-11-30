@@ -142,7 +142,7 @@ describe('syncMeshcoreRoomContactPathBeforeLogin', () => {
     expect(result.tableFull).toBeUndefined();
   });
 
-  it('uses trimmed contact buffer when outPathLen is 0 but bytes exist', async () => {
+  it('ignores leftover buffer bytes when radio outPathLen is zero-hop', async () => {
     const pubKey = makePubKey(0xab);
     const nodeId = pubkeyToNodeId(pubKey);
     const outPath = new Uint8Array(64);
@@ -158,6 +158,48 @@ describe('syncMeshcoreRoomContactPathBeforeLogin', () => {
       advLat: 0,
       advLon: 0,
       outPathLen: 0,
+      outPath,
+    };
+    const addOrUpdateContact = vi.fn().mockResolvedValue(undefined);
+    const result = await syncMeshcoreRoomContactPathBeforeLogin(
+      {
+        getContacts: vi.fn().mockResolvedValue([contact]),
+        setContactPath: vi.fn(),
+        addOrUpdateContact,
+      },
+      nodeId,
+      pubKey,
+      {
+        long_name: 'Room',
+        hw_model: 'Room',
+        hops_away: 2,
+        latitude: null,
+        longitude: null,
+        last_heard: 1,
+      },
+      undefined,
+      2,
+    );
+    // Length byte owns the route; leftover hashes after CMD_RESET_PATH / direct hear are not a path.
+    expect(result.reason).toBe('no_path');
+    expect(addOrUpdateContact).not.toHaveBeenCalled();
+  });
+
+  it('syncs multi-hop route bytes when radio outPathLen matches hop count', async () => {
+    const pubKey = makePubKey(0xcd);
+    const nodeId = pubkeyToNodeId(pubKey);
+    const outPath = new Uint8Array(64);
+    outPath[0] = 0xaa;
+    outPath[1] = 0xbb;
+    const contact: MeshCoreContactRaw = {
+      publicKey: pubKey,
+      type: 3,
+      flags: 0,
+      advName: 'Room',
+      lastAdvert: 1,
+      advLat: 0,
+      advLon: 0,
+      outPathLen: 2,
       outPath,
     };
     const addOrUpdateContact = vi.fn().mockResolvedValue(undefined);

@@ -24,6 +24,7 @@ import {
   MapViewportSaver,
 } from './leafletMapControls';
 import { MapLayerControl } from './MapLayerControl';
+import { MapLeftToolRail } from './MapLeftToolRail';
 import { RadarLayer } from './RadarLayer';
 import { SitePlannerControls } from './SitePlannerControls';
 import { TemperatureLayer } from './TemperatureLayer';
@@ -198,10 +199,12 @@ export function MeshMapShell({
         <MapFocusController />
         <MapFitter fit={fit} defaultCenter={defaultCenter} defaultZoom={defaultZoom} />
         <LocateMeControl onLocateMe={onLocateMe} />
-        <MeasureControl />
-        <TerrainProfileControl />
-        <SitePlannerControls protocol={protocol} />
-        {wardriveIdentityId ? <WardriveMapControls identityId={wardriveIdentityId} /> : null}
+        <MapLeftToolRail>
+          <MeasureControl />
+          <TerrainProfileControl />
+          <SitePlannerControls protocol={protocol} />
+          {wardriveIdentityId ? <WardriveMapControls identityId={wardriveIdentityId} /> : null}
+        </MapLeftToolRail>
         {meshTilesAvailable() && (
           <TileLayer
             key={basemapId}

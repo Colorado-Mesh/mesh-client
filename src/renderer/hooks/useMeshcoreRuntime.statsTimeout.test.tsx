@@ -62,13 +62,17 @@ vi.mock('@liamcottle/meshcore.js', () => {
       radioCr: 5,
     });
     getContacts = vi.fn().mockResolvedValue([]);
-    getChannels = vi.fn().mockResolvedValue([]);
+    getChannels = vi
+      .fn()
+      .mockResolvedValue([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
     syncDeviceTime = vi.fn().mockResolvedValue(undefined);
     getBatteryVoltage = vi.fn().mockResolvedValue({ batteryMilliVolts: 4200 });
     getStatsCore = statsCoreMock;
     getStatsRadio = statsRadioMock;
     getStatsPackets = statsPacketsMock;
-    sendToRadioFrame = vi.fn().mockRejectedValue(new Error('mocked'));
+    sendToRadioFrame = vi
+      .fn()
+      .mockRejectedValue(new Error('Radio did not report a supported channel capacity'));
   }
 
   class MockConnection extends MockEvents {

@@ -6,13 +6,13 @@ Constants and route paths live in [`src/shared/hobbyistGapsContracts.ts`](../../
 
 ## Security defaults
 
-| Setting        | Default                                 |
-| -------------- | --------------------------------------- |
-| Server enabled | **Off**                                 |
-| Authentication | **Required** before the listener starts |
-| Bind address   | **127.0.0.1** only (not configurable)   |
+| Setting        | Default                               |
+| -------------- | ------------------------------------- |
+| Server enabled | **Off**                               |
+| Authentication | **Off** (operator can require Basic)  |
+| Bind address   | **127.0.0.1** only (not configurable) |
 
-Loopback TCP does not identify the desktop OS user. The listener will not start until a **User ID** and **Password** are saved. Passwords must be at least **12** characters (`LOCAL_API_PASSWORD_MIN_LENGTH`). All routes (including health and WebSocket upgrades) require **HTTP Basic** (`Authorization: Basic base64(userid:password)`).
+Loopback TCP does not identify the desktop OS user. Authentication is **optional**: the operator can enable the listener with or without credentials. When **Authentication required** is on, a **User ID** and **Password** must be saved before the listener starts, and all routes (including health and WebSocket upgrades) require **HTTP Basic** (`Authorization: Basic base64(userid:password)`). Passwords must be at least **12** characters (`LOCAL_API_PASSWORD_MIN_LENGTH`). When authentication is off, Basic is not checked (Origin / Sec-Fetch-Site browser refusal and rate limits still apply).
 
 ### Browsers are refused
 
@@ -26,9 +26,9 @@ Failed Basic-auth attempts (HTTP and WebSocket upgrades) share a per-minute budg
 
 Both budgets are per server, not per client, and the auth-failure budget is checked before the password. A local process that sends 30 wrong passwords in a minute therefore locks out every client, the real one included, until the minute passes; a correct password during the lockout also gets **429**, so the lockout does not tell a guesser which attempt was right. Loopback gives no per-client identity to split the budgets by. If your script gets **429**, wait a minute and look for another program on the machine probing the port.
 
-Credentials are stored in `secure_secrets` (`localApi:basicAuth`), not in plaintext `app_settings`. IPC status never returns the password. Forgetting credentials while the server is enabled stops the listener. The user ID may not contain a colon, because HTTP Basic splits `userid:password` at the first one; Settings and the IPC handler both refuse it.
+Credentials are stored in `secure_secrets` (`localApi:basicAuth`), not in plaintext `app_settings`. IPC status never returns the password. Forgetting credentials while the server is enabled and authentication is required stops the listener; with authentication off, the listener can keep running without Basic. The user ID may not contain a colon, because HTTP Basic splits `userid:password` at the first one; Settings and the IPC handler refuse it on save, and a legacy stored user ID that contains a colon is ignored (and cleared) on load.
 
-The enabled flag is saved only once the listener is up. If the port is in use (by another program or a second copy of Mesh Client), enabling fails, the API stays off and Settings says which port is taken; the same happens when applying a new port or saving new credentials restarts the listener on a taken port. If the listener cannot start at launch, the flag stays on so the next launch tries again, and Settings shows that the API is on but not listening.
+The enabled flag is saved only once the listener is up. If the port is in use (by another program or a second copy of Mesh Client), enabling fails, the API stays off and Settings says which port is taken; the same happens when applying a new port or saving new credentials restarts the listener on a taken port. If the listener cannot start at launch, the flag stays on so the next launch tries again, and Settings shows that the API is on but not listening. While the API is enabled, the status bar shows a Computer indicator (listening = ok, enabled but not listening = warn); clicking it opens **App → Local API**.
 
 ## Routes
 
@@ -74,6 +74,8 @@ Meshtastic and MeshCore also return rows saved before identities existed (an emp
 
 Replace `PORT` with your App → Local API port (default **18765**).
 
+With authentication required (omit `-u` when authentication is off):
+
 ```bash
 curl -s -u 'myuser:mypass' "http://127.0.0.1:PORT/api/v1/health"
 curl -s -u 'myuser:mypass' "http://127.0.0.1:PORT/api/v1/nodes"
@@ -83,11 +85,11 @@ curl -s -u 'myuser:mypass' -X POST "http://127.0.0.1:PORT/api/v1/messages/send" 
   -d '{"text":"Hello from curl","channel":0}'
 ```
 
-Wrong or missing credentials receive **401** with `WWW-Authenticate: Basic`.
+Wrong or missing credentials (when authentication is on) receive **401** with `WWW-Authenticate: Basic`.
 
 ### WebSocket events (optional)
 
-The socket authenticates and answers `{"type":"hello","ok":true}`, then stays open. Mesh Client does not push any other events on it yet.
+When authentication is on, the socket authenticates and answers `{"type":"hello","ok":true}`, then stays open. Mesh Client does not push any other events on it yet.
 
 ```bash
 websocat -u 'myuser:mypass' "ws://127.0.0.1:PORT/api/v1/events"
@@ -99,5 +101,6 @@ websocat -u 'myuser:mypass' "ws://127.0.0.1:PORT/api/v1/events"
 | -------------------- | ------------------------------------------------------------------------------------ |
 | HTTP server          | `src/main/local-api-server.ts`                                                       |
 | IPC + lifecycle      | `src/main/ipc/local-api-handlers.ts` (sibling `local-api-handlers.js` in production) |
+| Status bar hook      | `src/renderer/hooks/useLocalApiStatus.ts` (`localApi:status` push)                   |
 | Renderer send bridge | `src/renderer/hooks/useLocalApiBridge.ts` (also reports the focused identity)        |
 | Scoped reads         | `src/main/local-api-reads.ts`                                                        |

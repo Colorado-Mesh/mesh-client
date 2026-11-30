@@ -83,7 +83,12 @@ export function resolveIdentityIdForProtocol(
 ): IdentityId | null {
   const resolved = resolvePrimaryIdentityIdForProtocol(identities, activeIdentityId, protocol);
   if (!resolved) return null;
-  return preferOfflineIdentityIfPrimaryEmpty(protocol, resolved, identities);
+  const preferred = preferOfflineIdentityIfPrimaryEmpty(protocol, resolved, identities);
+  // Travel mesh profiles: do not show Home's offline bucket when no radio is bound.
+  if (protocol === 'meshtastic' || protocol === 'meshcore') {
+    return resolveMtMcDbIdentityId(protocol, preferred);
+  }
+  return preferred;
 }
 
 /** Active or earliest-created identity for a protocol tab (deterministic when multiple exist). */

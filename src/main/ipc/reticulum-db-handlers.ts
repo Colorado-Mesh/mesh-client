@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import type { IpcMain } from 'electron';
+/**
+ * Production ships this as sibling `reticulum-db-handlers.js` so it stays out of measured index.js.
+ */
+import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 
 import { isValidBlockedContactHash, normalizeBlockedHash } from '../../shared/blockedContactHash';
 import { chatReceivedAtForDb } from '../../shared/chatReceivedAt';
@@ -16,11 +19,10 @@ import { RETICULUM_DELIVERY_METHODS } from '../../shared/reticulumDeliveryMethod
 import { canonicalizeReticulumDestinationHash } from '../../shared/reticulumDestinationHash';
 import { sanitizeReticulumDisplayNameForDb } from '../../shared/reticulumDisplayName';
 import { isAllowedReticulumReceivedVia } from '../../shared/reticulumMessageTransport';
-import { finishDbIpcHandler, getDbForIpc } from '../db-ipc-lifecycle';
+import type { NodeSqliteDB } from '../db-compat';
 import { buildFtsMatchQuery, isMessageFtsReady } from '../messageFts';
 import { sanitizeReticulumAttachmentPathForDb } from '../reticulum-attachment-path';
 import { sanitizeLogMessage } from '../sanitize-log-message';
-import { assertIpcSender } from '../validate-ipc-sender';
 
 export { isAllowedReticulumReceivedVia };
 
@@ -136,10 +138,20 @@ const ALLOWED_DELIVERY_STATUS = new Set([
 ]);
 
 export interface ReticulumDbIpcDeps {
-  ipcMain: IpcMain;
+  ipcMain: Pick<IpcMain, 'handle'>;
+  /** Main's guard — sibling bundle must not ship its own copy (session:clearData fence). */
+  assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
+  /** Main's DB helpers — sibling must not import db-ipc-lifecycle (separate dbClosed state). */
+  getDbForIpc: (channel: string) => NodeSqliteDB | null;
+  finishDbIpcHandler: (channel: string, err: unknown) => void;
 }
 
-export function registerReticulumDbIpcHandlers({ ipcMain }: ReticulumDbIpcDeps): void {
+export function registerReticulumDbIpcHandlers({
+  ipcMain,
+  assertIpcSender,
+  getDbForIpc,
+  finishDbIpcHandler,
+}: ReticulumDbIpcDeps): void {
   ipcMain.handle('db:getReticulumMessages', (event, identityId: string, limit = 500) => {
     try {
       assertIpcSender(event, 'db:getReticulumMessages');

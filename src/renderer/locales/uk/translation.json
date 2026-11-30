@@ -9651,7 +9651,9 @@
     "meshcomCountry": "Країна / регіон",
     "meshcomCountryAria": "Профіль країни MeshCom (RF з фіксованою прошивкою)",
     "meshcomFixedRf": "Прошивка: {{freq}}, SF{{sf}}, {{bw}} кГц",
-    "hintHorizon": "Натисніть на карту, щоб додати об'єкт. Кола позначають діапазон вільного простору, обмежений радіогоризонтом."
+    "hintHorizon": "Натисніть на карту, щоб додати об'єкт. Кола позначають діапазон вільного простору, обмежений радіогоризонтом.",
+    "hintPlanPair": "«Спланувати лінію» відкриває профіль місцевості між цими двома об’єктами.",
+    "hintSelectPair": "Виберіть два об’єкти в списку, потім «Спланувати лінію»."
   },
   "deviceBackup": {
     "exportButton": "Експортувати резервну копію пристрою…",
@@ -9716,7 +9718,12 @@
     "passwordHint": "Щонайменше {{min}} символів. Краще довгий випадковий секрет — локальні процеси можуть швидко перебирати Basic auth.",
     "userIdColon": "Ідентифікатор користувача не може містити двокрапку (:).",
     "portInUse": "Порт {{port}} використовується іншою програмою. Виберіть інший порт, застосуйте його та знову ввімкніть локальний API.",
-    "notListening": "Локальний API увімкнено, але він не приймає запити на порті {{port}}. Можливо, цей порт використовує інша програма; застосуйте інший порт."
+    "notListening": "Локальний API увімкнено, але він не приймає запити на порті {{port}}. Можливо, цей порт використовує інша програма; застосуйте інший порт.",
+    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "statusListening": "Local API",
+    "statusNotListening": "Local API",
+    "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
+    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

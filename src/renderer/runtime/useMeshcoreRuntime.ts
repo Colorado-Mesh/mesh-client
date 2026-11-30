@@ -288,7 +288,7 @@ import {
   runMeshcoreAnonOwnerRequest,
   runMeshcoreAnonRegionsRequest,
 } from '../lib/meshcoreAnonRequestRpc';
-import { readMeshcoreChannelsWithRetry } from '../lib/meshcoreChannelFetch';
+import { fetchMeshcoreInitChannels } from '../lib/meshcoreChannelFetch';
 import {
   buildMeshcoreOutboundTapbackWire,
   MESHCORE_TXT_TYPE_CLI_COMMAND,
@@ -1754,6 +1754,8 @@ export function useMeshcoreRuntime() {
   const roomSyncSchedulerWarnedNodesRef = useRef(new Set<number>());
   const meshcoreRoomReconnectSyncRef = useRef<() => void>(() => {});
   const triggerRoomAutoLoginRef = useRef<() => void>(() => {});
+  /** True after the post-connect channel dump finishes; gates early room auto-login triggers. */
+  const initChannelsReadyRef = useRef(false);
   /** Debounced contacts refresh after path updates (event 129). */
   const meshcoreContactsRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** NodeIds that fired event 129 since last debounced contacts refresh (for path history recording). */
@@ -2174,7 +2176,10 @@ export function useMeshcoreRuntime() {
         }
         if (Object.keys(partial).length === 0) return;
         mergeAppSettingsPartial(partial, 'useMeshcoreRuntime hydrate room settings');
-        triggerRoomAutoLoginRef.current();
+        // Wait for the channel dump — login RPCs must not contend with getChannels.
+        if (initChannelsReadyRef.current) {
+          triggerRoomAutoLoginRef.current();
+        }
       })
       .catch((e: unknown) => {
         console.warn(
@@ -3446,24 +3451,6 @@ export function useMeshcoreRuntime() {
             })(),
           );
           observeMeshcoreSetupAbort(parallelContactsPromise);
-          const channelsPromise = awaitUnlessMeshcoreSetupCancelled(
-            setupGen,
-            readMeshcoreChannelsWithRetry(
-              () => withTimeout(conn.getChannels(), MESHCORE_INIT_TIMEOUT_MS, 'getChannels'),
-              { isCancelled: () => meshcoreSetupGenerationRef.current !== setupGen },
-            ),
-          );
-          void (async () => {
-            try {
-              const rawChannels = await channelsPromise;
-              setChannels((previous) => reconcileRadioChatChannels(previous, rawChannels));
-            } catch (e) {
-              if (isMeshcoreSetupAbortError(e)) return;
-              console.warn(
-                'mcL1210 [useMeshcoreRuntime] getChannels error ' + errLikeToLogString(e),
-              );
-            }
-          })();
         }
 
         // OpenHop user-TX reopen: skip getSelfInfo / contacts — run parked user command as the
@@ -3845,11 +3832,6 @@ export function useMeshcoreRuntime() {
           burstCaptured: meshcoreTcpInitBurstCapturedRef.current,
           bridgeDead: meshcoreTcpBridgeDeadRef.current,
         });
-        // Room auto-login after contacts sync (not overlapping the dump). TCP also needs a live
-        // bridge after channels below.
-        if (transportType !== 'tcp') {
-          triggerRoomAutoLoginRef.current();
-        }
 
         if (sequentialRadioInit) {
           const skipChannelsForDeadBurst = isMeshcoreTcpBurstDeadBridge({
@@ -3866,10 +3848,17 @@ export function useMeshcoreRuntime() {
             const getChannelsStart = performance.now();
             try {
               // Race: peer FIN after burst must not hang getChannels until MESHCORE_INIT_TIMEOUT.
-              const channelsWork = readMeshcoreChannelsWithRetry(
-                () => withTimeout(conn.getChannels(), MESHCORE_INIT_TIMEOUT_MS, 'getChannels'),
-                { isCancelled: () => meshcoreSetupGenerationRef.current !== setupGen },
-              );
+              const assertCurrent = () => {
+                if (meshcoreSetupGenerationRef.current !== setupGen) {
+                  throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
+                }
+              };
+              const channelsWork = fetchMeshcoreInitChannels(conn, {
+                isCancelled: () => meshcoreSetupGenerationRef.current !== setupGen,
+                assertCurrent,
+                sdkRead: () =>
+                  withTimeout(conn.getChannels(), MESHCORE_INIT_TIMEOUT_MS, 'getChannels'),
+              });
               const rawChannels = await awaitUnlessMeshcoreSetupCancelled(
                 setupGen,
                 (async () => {
@@ -3941,12 +3930,45 @@ export function useMeshcoreRuntime() {
               }
             }
           }
+        } else {
+          // BLE / parallel init: dump channels only after contacts→UI, before waiting-messages /
+          // deviceQuery. Prefer indexed reads (SDK getChannels truncates on concurrent Err).
+          assertInitConnStillLive();
+          const getChannelsStart = performance.now();
+          try {
+            const assertCurrent = () => {
+              if (meshcoreSetupGenerationRef.current !== setupGen) {
+                throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
+              }
+            };
+            const rawChannels = await awaitUnlessMeshcoreSetupCancelled(
+              setupGen,
+              fetchMeshcoreInitChannels(conn, {
+                isCancelled: () => meshcoreSetupGenerationRef.current !== setupGen,
+                assertCurrent,
+                sdkRead: () =>
+                  withTimeout(conn.getChannels(), MESHCORE_INIT_TIMEOUT_MS, 'getChannels'),
+              }),
+            );
+            setChannels((previous) => reconcileRadioChatChannels(previous, rawChannels));
+            const getChannelsMs = Math.round(performance.now() - getChannelsStart);
+            console.debug(
+              `[useMeshcoreRuntime] initConn getChannels ${getChannelsMs}ms (${rawChannels.length} channels)`,
+            );
+          } catch (e) {
+            if (isMeshcoreSetupAbortError(e)) throw e;
+            console.warn('mcL1210 [useMeshcoreRuntime] getChannels error ' + errLikeToLogString(e));
+            assertInitConnStillLive();
+          }
         }
 
         assertInitConnStillLive();
-        // TCP: room auto-login only with a live bridge after the post-configure dump.
-        // BLE/serial already triggered room auto-login after contacts above.
-        if (configureBeforeContactsDump && transportType === 'tcp') {
+        // Room auto-login after the channel dump so login RPCs cannot truncate getChannels /
+        // indexed reads. TCP also needs a live bridge after the post-configure dump.
+        initChannelsReadyRef.current = true;
+        if (transportType !== 'tcp') {
+          triggerRoomAutoLoginRef.current();
+        } else if (configureBeforeContactsDump) {
           if (!tcpBurstDeadBridge && !meshcoreTcpBridgeDeadRef.current) {
             triggerRoomAutoLoginRef.current();
           } else {
@@ -4471,6 +4493,12 @@ export function useMeshcoreRuntime() {
         }));
       }
       meshcoreDeviceConfiguredRef.current = false;
+      initChannelsReadyRef.current = false;
+      // Drop deferred auto-login from the prior session so it cannot fire mid channel dump.
+      if (roomAutoLoginRetryTimerRef.current) {
+        clearTimeout(roomAutoLoginRetryTimerRef.current);
+        roomAutoLoginRetryTimerRef.current = null;
+      }
       if (type === 'ble') bleConnectInProgressRef.current = true;
       meshcoreExplicitDisconnectRef.current = false;
       if (!opts?.preserveReconnectState) {
@@ -4617,6 +4645,7 @@ export function useMeshcoreRuntime() {
       meshcoreExplicitDisconnectRef.current = true;
       meshcoreEverConfiguredRef.current = false;
       meshcoreDeviceConfiguredRef.current = false;
+      initChannelsReadyRef.current = false;
       meshcoreConnectionParamsRef.current = null;
       // Sticky suppress survives user disconnect so the next Meshtastic configure still
       // skips the companion ghost until a non-BLE transport (or Forget) clears it.
@@ -5033,6 +5062,11 @@ export function useMeshcoreRuntime() {
     // Abort in-flight initConn immediately (before async driver teardown). Neal TCP: peer FIN
     // after getContacts raced past a gen bump that used to live only inside the async IIFE.
     meshcoreSetupGenerationRef.current += 1;
+    initChannelsReadyRef.current = false;
+    if (roomAutoLoginRetryTimerRef.current) {
+      clearTimeout(roomAutoLoginRetryTimerRef.current);
+      roomAutoLoginRetryTimerRef.current = null;
+    }
     radioChatSyncInFlightRef.current = null;
     resetMeshcoreWaitingMessagesDrainSchedule();
     resetMeshcoreRepeaterRpcInFlightOnDisconnect();
@@ -7969,6 +8003,14 @@ export function useMeshcoreRuntime() {
       );
       try {
         return await runMeshcoreRepeaterRpcOnce('status', nodeId, async () => {
+          // TCP/serial promote `configured` before the channel dump finishes; status must not
+          // share the companion link with indexed getChannel reads (Err listeners + frames).
+          await waitForRadioChatSetup(
+            () => !initChannelsReadyRef.current || meshcoreInitConnInFlightRef.current,
+            () => {
+              if (!resolveMeshcoreConn()) throw new Error(MESHCORE_ERR_NOT_CONNECTED);
+            },
+          );
           const pubKey = await ensureNodePubKey(nodeId);
           if (!pubKey) {
             const msg = MESHCORE_ERR_NODE_NOT_FOUND;
@@ -8115,9 +8157,12 @@ export function useMeshcoreRuntime() {
                 },
                 async ({ escalated }) => {
                   if (escalated) markMeshcoreRepeaterTimingPhase(timing, 'escalated');
+                  // Prefer the live handle after resetPath: configure can rewrite connRef while
+                  // CMD_RESET_PATH is in flight; the closed-over conn may no longer write frames.
+                  const sendConn = resolveMeshcoreConn() ?? conn;
                   // Bounded idle returns promptly when no TraceData is in flight.
-                  return runMeshcoreRepeaterStatusRequest(conn, pubKey, {
-                    hopsAway,
+                  return runMeshcoreRepeaterStatusRequest(sendConn, pubKey, {
+                    hopsAway: escalated ? resolveAdminHopsForNode(nodeId) : hopsAway,
                     runSerialized: repeaterRemoteRpcRef.current,
                     beforeSend: () =>
                       awaitMeshcoreRepeaterAdminRfIdle(MESHCORE_REPEATER_ADMIN_RF_IDLE_MS),
@@ -8331,6 +8376,12 @@ export function useMeshcoreRuntime() {
       );
       try {
         return await runMeshcoreRepeaterRpcOnce('telemetry', nodeId, async () => {
+          await waitForRadioChatSetup(
+            () => !initChannelsReadyRef.current || meshcoreInitConnInFlightRef.current,
+            () => {
+              if (!resolveMeshcoreConn()) throw new Error(MESHCORE_ERR_NOT_CONNECTED);
+            },
+          );
           setMeshcoreTelemetryErrors((prev) => {
             const next = new Map(prev);
             next.delete(nodeId);
@@ -8562,6 +8613,12 @@ export function useMeshcoreRuntime() {
           'neighbors',
           nodeId,
           async () => {
+            await waitForRadioChatSetup(
+              () => !initChannelsReadyRef.current || meshcoreInitConnInFlightRef.current,
+              () => {
+                if (!resolveMeshcoreConn()) throw new Error(MESHCORE_ERR_NOT_CONNECTED);
+              },
+            );
             const pubKey = await ensureNodePubKey(nodeId);
             if (!pubKey) {
               const msg = meshcoreStoredUserMessage(MESHCORE_ERR_NODE_NOT_FOUND);
@@ -9799,6 +9856,10 @@ export function useMeshcoreRuntime() {
     if (!connRef.current || (state.status !== 'configured' && state.status !== 'connected')) {
       return;
     }
+    // Room-sync login RPCs must not contend with the post-connect channel dump.
+    if (!initChannelsReadyRef.current) {
+      return;
+    }
     if (roomSyncSchedulerInFlightRef.current) {
       return;
     }
@@ -9952,6 +10013,7 @@ export function useMeshcoreRuntime() {
   useEffect(() => {
     if (state.status !== 'configured') return;
     const timer = setTimeout(() => {
+      if (!initChannelsReadyRef.current) return;
       triggerRoomAutoLoginRef.current();
     }, MESHCORE_ROOM_AUTO_LOGIN_DEBOUNCE_MS);
     return () => clearTimeout(timer);

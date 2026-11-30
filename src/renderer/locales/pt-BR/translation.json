@@ -9503,7 +9503,9 @@
     "meshcomCountry": "País/região",
     "meshcomCountryAria": "Perfil de país MeshCom (RF fixo por firmware)",
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
-    "hintHorizon": "Clique no mapa para adicionar um local. Os anéis mostram o alcance do espaço livre, limitado pelo horizonte de rádio."
+    "hintHorizon": "Clique no mapa para adicionar um local. Os anéis mostram o alcance do espaço livre, limitado pelo horizonte de rádio.",
+    "hintPlanPair": "Planejar enlace abre um perfil de terreno entre estes dois locais.",
+    "hintSelectPair": "Selecione dois locais na lista e depois Planejar enlace."
   },
   "deviceBackup": {
     "exportButton": "Exportar backup do dispositivo…",
@@ -9568,7 +9570,12 @@
     "passwordHint": "Pelo menos {{min}} caracteres. Prefira um segredo longo e aleatório — processos locais podem testar Basic auth rapidamente.",
     "userIdColon": "O ID do usuário não pode conter dois-pontos (:).",
     "portInUse": "A porta {{port}} está sendo usada por outro programa. Escolha outra porta, aplique-a e ative a API local novamente.",
-    "notListening": "A API local está ativada, mas não está escutando na porta {{port}}. Outro programa pode estar usando essa porta; use uma porta diferente."
+    "notListening": "A API local está ativada, mas não está escutando na porta {{port}}. Outro programa pode estar usando essa porta; use uma porta diferente.",
+    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "statusListening": "Local API",
+    "statusNotListening": "Local API",
+    "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
+    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

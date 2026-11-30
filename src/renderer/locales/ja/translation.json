@@ -9503,7 +9503,9 @@
     "meshcomCountry": "国・地域",
     "meshcomCountryAria": "MeshCom カントリー プロファイル (ファームウェア固定 RF)",
     "meshcomFixedRf": "ファームウェア: {{freq}}、SF{{sf}}、{{bw}} kHz",
-    "hintHorizon": "マップをクリックしてサイトを追加します。リングは自由空間の範囲を示し、電波の地平線で上限が決まります。"
+    "hintHorizon": "マップをクリックしてサイトを追加します。リングは自由空間の範囲を示し、電波の地平線で上限が決まります。",
+    "hintPlanPair": "リンクを計画すると、これら2つのサイト間の地形プロファイルが開きます。",
+    "hintSelectPair": "リストで2つのサイトを選択してから、「リンクを計画」を押してください。"
   },
   "deviceBackup": {
     "exportButton": "デバイスのバックアップをエクスポート…",
@@ -9568,7 +9570,12 @@
     "passwordHint": "{{min}}文字以上。長いランダムな秘密を推奨します。同一マシン上のプロセスは Basic 認証を高速に試せます。",
     "userIdColon": "ユーザーIDにコロン（:）を含めることはできません。",
     "portInUse": "ポート{{port}}は別のプログラムが使用中です。別のポートを選択して適用し、ローカルAPIを再度有効にしてください。",
-    "notListening": "ローカルAPIは有効ですが、ポート{{port}}でリッスンしていません。別のプログラムがそのポートを使用している可能性があります。別のポートを適用してください。"
+    "notListening": "ローカルAPIは有効ですが、ポート{{port}}でリッスンしていません。別のプログラムがそのポートを使用している可能性があります。別のポートを適用してください。",
+    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "statusListening": "Local API",
+    "statusNotListening": "Local API",
+    "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
+    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

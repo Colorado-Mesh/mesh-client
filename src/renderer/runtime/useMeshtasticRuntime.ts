@@ -23,7 +23,7 @@ import { isDeviceChooserCancel } from '@/renderer/lib/deviceChooserCancel';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { canTransmitLocation } from '@/renderer/lib/locationTransmit';
 import { shouldSuppressMeshtasticNodeHear } from '@/renderer/lib/meshcoreBleMacMeshtasticNodeId';
-import { getActiveMeshProfileHistoryIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
+import { meshtasticDbIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
 import {
   MESH_PROFILE_HISTORY_IDENTITY_EVENT,
   type MeshProfileHistoryIdentityDetail,
@@ -154,7 +154,7 @@ import {
   syncNodesMapToIdentityStore,
 } from '../lib/hydrateIdentityStoresFromDb';
 import i18n from '../lib/i18n';
-import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
+import { getIdentityIdForProtocol, getIdentityIdForProtocolClear } from '../lib/identityByProtocol';
 import { sameIdentityRefreshSession } from '../lib/identityHydrationCoordinator';
 import {
   getIdentityChatMessages,
@@ -690,14 +690,6 @@ function resolveStoreForwardAutoFetchSkip(args: {
     return { ok: false, code: 'offline_gate' };
   }
   return { ok: false, code: 'no_server' };
-}
-
-/**
- * SQLite bucket for Meshtastic writes: the live identity, else the active mesh profile's history
- * id (Home's offline id when no profile is active). Never Home while a travel profile is active.
- */
-function meshtasticDbIdentityId(liveIdentityId: string | null): string {
-  return liveIdentityId ?? getActiveMeshProfileHistoryIdentityId('meshtastic');
 }
 
 export function useMeshtasticRuntime() {
@@ -1908,12 +1900,14 @@ export function useMeshtasticRuntime() {
           }
         }
         meshtasticIngestSessionRef.current?.markPacketSeen(msg.sender_id, packetId);
-        if (packetId !== 0) {
-          void window.electronAPI.db.updateMessageReceivedVia(packetId).catch((e: unknown) => {
-            console.debug(
-              '[useMeshtasticRuntime] updateMessageReceivedVia failed ' + errLikeToLogString(e),
-            );
-          });
+        if (packetId !== 0 && storeId) {
+          void window.electronAPI.db
+            .updateMessageReceivedVia(storeId, packetId)
+            .catch((e: unknown) => {
+              console.debug(
+                '[useMeshtasticRuntime] updateMessageReceivedVia failed ' + errLikeToLogString(e),
+              );
+            });
         }
       };
       // Packet ID dedup (catches our own uplink echoes)
@@ -1966,11 +1960,15 @@ export function useMeshtasticRuntime() {
         if (pid !== undefined && pid !== 0) {
           isDuplicate(mqttWithPreviews.sender_id, pid); // registers as seen to suppress future duplicates
           meshtasticIngestSessionRef.current?.markPacketSeen(mqttWithPreviews.sender_id, pid);
-          void window.electronAPI.db.updateMessageReceivedVia(pid).catch((e: unknown) => {
-            console.debug(
-              '[useMeshtasticRuntime] updateMessageReceivedVia failed ' + errLikeToLogString(e),
-            );
-          });
+          if (storeId) {
+            void window.electronAPI.db
+              .updateMessageReceivedVia(storeId, pid)
+              .catch((e: unknown) => {
+                console.debug(
+                  '[useMeshtasticRuntime] updateMessageReceivedVia failed ' + errLikeToLogString(e),
+                );
+              });
+          }
         }
       };
       const crossDup = findMeshtasticCrossTransportDuplicate(dedupSource, mqttWithPreviews);
@@ -3558,18 +3556,25 @@ export function useMeshtasticRuntime() {
         }
         const ackSenderId = outboundSendByTempIdRef.current.get(tempId)?.sender_id;
         outboundSendByTempIdRef.current.delete(tempId);
-        void (
-          resolvedPid !== tempId
-            ? window.electronAPI.db.updateMessagePacketId(tempId, resolvedPid, ackSenderId)
-            : Promise.resolve()
-        )
-          .then(() => window.electronAPI.db.updateMessageStatus(resolvedPid, 'acked'))
-          .catch((err: unknown) => {
-            console.error(
-              'mcL1351 [useMeshtasticRuntime] device ack DB update failed:',
-              err instanceof Error ? err.message : String(err),
-            );
-          });
+        if (identityId) {
+          void (
+            resolvedPid !== tempId
+              ? window.electronAPI.db.updateMessagePacketId(
+                  identityId,
+                  tempId,
+                  resolvedPid,
+                  ackSenderId,
+                )
+              : Promise.resolve()
+          )
+            .then(() => window.electronAPI.db.updateMessageStatus(identityId, resolvedPid, 'acked'))
+            .catch((err: unknown) => {
+              console.error(
+                'mcL1351 [useMeshtasticRuntime] device ack DB update failed:',
+                err instanceof Error ? err.message : String(err),
+              );
+            });
+        }
       };
 
       const applyDeviceTransportFailure = (): void => {
@@ -3591,15 +3596,16 @@ export function useMeshtasticRuntime() {
             messageIdBefore: storeKey,
             messageIdAfter: storeKey,
           });
+          void window.electronAPI.db
+            .updateMessageStatus(identityId, tempId, 'failed', error)
+            .catch((e: unknown) => {
+              console.warn(
+                'mcL1352 [useMeshtasticRuntime] updateMessageStatus failed ' +
+                  errLikeToLogString(e),
+              );
+            });
         }
         outboundSendByTempIdRef.current.delete(tempId);
-        void window.electronAPI.db
-          .updateMessageStatus(tempId, 'failed', error)
-          .catch((e: unknown) => {
-            console.warn(
-              'mcL1352 [useMeshtasticRuntime] updateMessageStatus failed ' + errLikeToLogString(e),
-            );
-          });
       };
 
       const applyMqttTransportStatus = (): void => {
@@ -3608,10 +3614,10 @@ export function useMeshtasticRuntime() {
         const storeMessageId = resolveMeshtasticOutboundStoreKey(tempId, rowPacketIdStr);
         setMessages((prev) => {
           const existing = prev.find((m) => m.packetId === rowPacketId);
-          if (status !== 'sending' && existing) {
+          if (status !== 'sending' && existing && identityId) {
             const deviceStatus = existing.status ?? 'acked';
             void window.electronAPI.db
-              .updateMessageStatus(rowPacketId, deviceStatus, existing.error, status)
+              .updateMessageStatus(identityId, rowPacketId, deviceStatus, existing.error, status)
               .catch((e: unknown) => {
                 console.warn(
                   'mcL1353 [useMeshtasticRuntime] updateMessageStatus (mqtt) failed ' +
@@ -4224,19 +4230,29 @@ export function useMeshtasticRuntime() {
         }));
 
       const applyReplaceMode = async (): Promise<number> => {
+        // Device backups may carry sparse slot indexes; channel URLs pack into 0..n-1.
+        const usedIndexes = new Set<number>();
         let applied = 0;
         for (let i = 0; i < parsed.settings.length; i++) {
           const settings = parsed.settings[i];
           if (!settings) continue;
+          const index =
+            typeof settings.index === 'number' &&
+            Number.isInteger(settings.index) &&
+            settings.index >= 0 &&
+            settings.index < 8
+              ? settings.index
+              : i;
+          usedIndexes.add(index);
           await setDeviceChannel({
-            index: i,
-            role: i === 0 ? MESHTASTIC_CHANNEL_ROLE.PRIMARY : MESHTASTIC_CHANNEL_ROLE.SECONDARY,
+            index,
+            role: index === 0 ? MESHTASTIC_CHANNEL_ROLE.PRIMARY : MESHTASTIC_CHANNEL_ROLE.SECONDARY,
             settings,
           });
           applied++;
         }
-        for (let i = parsed.settings.length; i < 8; i++) {
-          await clearChannel(i);
+        for (let i = 0; i < 8; i++) {
+          if (!usedIndexes.has(i)) await clearChannel(i);
         }
         return applied;
       };
@@ -4771,7 +4787,8 @@ export function useMeshtasticRuntime() {
 
   const setNodeFavorited = useCallback(async (nodeId: number, favorited: boolean) => {
     await window.electronAPI.db.setNodeFavorited(nodeId, favorited);
-    const storeId = getIdentityIdForProtocol('meshtastic');
+    // Prefer the active mesh-profile history bucket (travel ≠ Home) when no radio is bound.
+    const storeId = meshtasticIdentityIdRef.current ?? getIdentityIdForProtocolClear('meshtastic');
     if (storeId) {
       patchNodeFavorited(storeId, nodeId, favorited);
       return;

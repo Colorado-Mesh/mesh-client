@@ -89,6 +89,20 @@ describe('meshtastic device backup round trip', () => {
     const [sent] = applyChannelSet.mock.calls[0];
     expect(sent.settings.map((s) => s.psk.length)).toEqual([1, 32, 0]);
   });
+
+  it('preserves sparse channel indexes on Replace', async () => {
+    const sparse = (): MeshtasticChannelConfigLike[] => [
+      channel(0, 'Primary'),
+      channel(3, 'FarAway'),
+    ];
+    const { deps, applyChannelSet } = makeDeps({ getChannelConfigs: sparse });
+    const bridge = createMeshtasticDeviceBackupBridge(deps);
+    await bridge.applyImport(await bridge.exportToJson(), 'replace');
+    const [sent] = applyChannelSet.mock.calls[0];
+    expect(sent.mode).toBe('replace');
+    expect(sent.settings.map((s) => s.index)).toEqual([0, 3]);
+    expect(sent.settings.map((s) => s.name)).toEqual(['Primary', 'FarAway']);
+  });
 });
 
 describe('meshtastic device backup import', () => {
@@ -141,6 +155,10 @@ describe('meshtastic device backup import', () => {
     [
       'more channels than the 8 slots',
       { channels: Array.from({ length: 9 }, (_, i) => ({ ...fileChannel, name: `C${i}` })) },
+    ],
+    [
+      'Replace without a PRIMARY slot 0',
+      { channels: [{ ...fileChannel, index: 3, name: 'OnlySecondary' }] },
     ],
   ])('refuses %s before any write', async (_label, payload) => {
     const { deps, applyChannelSet, setOwner } = makeDeps();

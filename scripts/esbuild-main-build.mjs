@@ -387,6 +387,30 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
+  // Reticulum SQLite IPC — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/reticulum-db-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'reticulum-db-handlers.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+  // Reticulum SQLite IPC failure stubs — sibling chunk loaded only when the primary bundle fails.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/reticulum-db-handlers-fallback.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'reticulum-db-handlers-fallback.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
   // MeshCom EXTUDP bridge — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,

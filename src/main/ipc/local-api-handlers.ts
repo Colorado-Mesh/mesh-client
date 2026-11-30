@@ -78,8 +78,11 @@ function parseStoredCredentials(raw: string | null): LocalApiStoredCredentials |
   if (!parsed || typeof parsed !== 'object') return null;
   const o = parsed as Record<string, unknown>;
   if (typeof o.userId !== 'string' || typeof o.password !== 'string') return null;
-  if (!o.userId.trim() || !o.password) return null;
-  return { userId: o.userId.trim(), password: o.password };
+  const userId = o.userId.trim();
+  if (!userId || !o.password) return null;
+  // Legacy saves could store a colon; HTTP Basic cannot use those user ids.
+  if (userId.includes(':')) return null;
+  return { userId, password: o.password };
 }
 
 function validateCredentialsInput(creds: unknown): asserts creds is LocalApiCredentialsInput {
@@ -114,19 +117,41 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
   let credentialsConfigured = false;
   /** Focused tab identity reported by the renderer; reads return nothing until it arrives. */
   let focus: LocalApiFocus | null = null;
+  /** Serialize enable/disable/restart so a disable always wins over an in-flight start. */
+  let lifecycleChain: Promise<void> = Promise.resolve();
 
   const pendingSends = new Map<
     string,
     { resolve: (r: LocalApiSendResult) => void; timer: NodeJS.Timeout }
   >();
 
-  const loadSettings = async (): Promise<void> => {
+  const runLifecycle = (op: () => Promise<void>): Promise<void> => {
+    const next = lifecycleChain.then(op, op);
+    lifecycleChain = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  };
+
+  /**
+   * Refresh auth/port/credentials from disk. When `syncEnabled` is true (boot / explicit
+   * rehydrate only), also adopt persisted `localApiEnabled`. Status/listen polls must leave
+   * the in-memory enable intent alone so a concurrent start is not cancelled mid-flight.
+   */
+  const loadSettings = async (opts?: { syncEnabled?: boolean }): Promise<void> => {
     const db = deps.getDatabase();
-    enabled = readBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
+    if (opts?.syncEnabled) {
+      enabled = readBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
+    }
     authEnabled = readBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiAuthEnabled, false);
     listenPort = readPortSetting(db);
     const raw = await deps.secureSecrets.get(LOCAL_API_SECRET_KEY);
     credentials = parseStoredCredentials(raw);
+    if (!credentials && raw) {
+      // Drop unusable blobs (malformed JSON or colon-bearing userId from older builds).
+      deps.secureSecrets.remove(LOCAL_API_SECRET_KEY);
+    }
     credentialsConfigured = credentials != null;
   };
 
@@ -156,18 +181,22 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
     await handle.stop();
   };
 
+  const emitStatus = (): void => {
+    const main = deps.getMainWindow();
+    if (!main || main.isDestroyed() || main.webContents.isDestroyed()) return;
+    main.webContents.send(LOCAL_API_BRIDGE_CHANNELS.status, statusSnapshot());
+  };
+
   const startServer = async (): Promise<void> => {
-    if (!credentialsConfigured || !credentials) {
+    if (authEnabled && (!credentialsConfigured || !credentials)) {
       throw new Error('localApi: credentials required before listen');
     }
     await stopServer();
-    // Listening always requires HTTP Basic (loopback is not an OS-user boundary).
-    authEnabled = true;
-    writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiAuthEnabled, true);
+    if (!enabled) return;
     const factory = createLocalApiServer({
       port: listenPort,
-      authEnabled: true,
-      credentials,
+      authEnabled,
+      credentials: authEnabled ? credentials : null,
       appVersion: deps.getAppVersion(),
       isRadioConnected: deps.isRadioConnected,
       getFocus: () => focus,
@@ -189,12 +218,18 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
         });
       },
     });
-    serverHandle = await factory.start();
+    const handle = await factory.start();
+    // Disable may have won while factory.start() was pending — drop the new listener.
+    if (!enabled) {
+      await handle.stop();
+      return;
+    }
+    serverHandle = handle;
   };
 
   /**
-   * Store `enabled` only once it is true of the listener: a start that fails (port in use)
-   * leaves the API off, saved as off, and throws a message the Settings section can show.
+   * Persist `localApiEnabled` to match the final listener: a start that fails (port in use)
+   * leaves the API off, saved as off, and throws so setEnabled does not resolve as success.
    */
   const applyEnabledState = async (): Promise<void> => {
     const db = deps.getDatabase();
@@ -212,6 +247,17 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
         throw new Error(`localApi: port ${String(listenPort)} is in use`);
       }
       throw e;
+    }
+    if (!enabled) {
+      // A disable won during start — leave off and do not claim success for enable.
+      writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
+      await stopServer();
+      return;
+    }
+    if (!serverHandle) {
+      enabled = false;
+      writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
+      throw new Error('localApi: failed to start listener');
     }
     writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, true);
   };
@@ -268,13 +314,21 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       throw new Error('localApi:setEnabled: expected boolean');
     }
     await loadSettings();
-    if (nextEnabled && !credentialsConfigured) {
+    if (nextEnabled && authEnabled && !credentialsConfigured) {
       throw new Error('localApi:setEnabled: credentials required');
     }
     enabled = nextEnabled;
     listenPort = readPortSetting(deps.getDatabase());
-    await applyEnabledState();
-    return statusSnapshot();
+    try {
+      await runLifecycle(applyEnabledState);
+      const snap = statusSnapshot();
+      if (nextEnabled && enabled && !snap.listening) {
+        throw new Error('localApi: failed to start listener');
+      }
+      return snap;
+    } finally {
+      emitStatus();
+    }
   });
 
   deps.ipcMain.handle('localApi:setAuthEnabled', async (event, nextAuth: unknown) => {
@@ -283,13 +337,17 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       throw new Error('localApi:setAuthEnabled: expected boolean');
     }
     await loadSettings();
-    if (!nextAuth && enabled) {
-      throw new Error('localApi:setAuthEnabled: auth required while listening');
+    if (nextAuth && enabled && !credentialsConfigured) {
+      throw new Error('localApi:setAuthEnabled: credentials required while listening');
     }
     authEnabled = nextAuth;
     writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiAuthEnabled, authEnabled);
-    if (enabled) await applyEnabledState();
-    return statusSnapshot();
+    try {
+      if (enabled) await runLifecycle(applyEnabledState);
+      return statusSnapshot();
+    } finally {
+      emitStatus();
+    }
   });
 
   deps.ipcMain.handle('localApi:setCredentials', async (event, creds: unknown) => {
@@ -301,31 +359,57 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       true,
     );
     await loadSettings();
-    if (enabled) await applyEnabledState();
-    return statusSnapshot();
+    try {
+      if (enabled) await runLifecycle(applyEnabledState);
+      return statusSnapshot();
+    } finally {
+      emitStatus();
+    }
   });
 
   deps.ipcMain.handle('localApi:forgetCredentials', async (event) => {
     deps.assertIpcSender(event, LOCAL_API_IPC.forgetCredentials);
     deps.secureSecrets.remove(LOCAL_API_SECRET_KEY);
     await loadSettings();
-    if (enabled) {
-      enabled = false;
-      await applyEnabledState();
+    try {
+      if (enabled && authEnabled) {
+        // Auth on without credentials cannot stay listening.
+        enabled = false;
+        await runLifecycle(applyEnabledState);
+      } else if (enabled) {
+        await runLifecycle(applyEnabledState);
+      }
+      return statusSnapshot();
+    } finally {
+      emitStatus();
     }
-    return statusSnapshot();
   });
 
-  void loadSettings().then(() => {
-    if (enabled && credentialsConfigured) {
-      void startServer().catch((e: unknown) => {
-        console.error(
-          'mcL1521 [localApi] autostart failed ' +
-            sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-        );
-      });
-    } else if (enabled && !credentialsConfigured) {
-      // Prior builds could enable without auth; do not listen until credentials exist.
+  void loadSettings({ syncEnabled: true }).then(() => {
+    if (enabled && (!authEnabled || credentialsConfigured)) {
+      void runLifecycle(async () => {
+        if (!enabled) return;
+        await startServer();
+        if (!enabled || !serverHandle) {
+          enabled = false;
+          writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiEnabled, false);
+          await stopServer();
+          return;
+        }
+        writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiEnabled, true);
+      })
+        .then(() => {
+          emitStatus();
+        })
+        .catch((e: unknown) => {
+          console.error(
+            'mcL1521 [localApi] autostart failed ' +
+              sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+          );
+          emitStatus();
+        });
+    } else if (enabled && authEnabled && !credentialsConfigured) {
+      // Auth required but no usable credentials — leave off until the operator saves some.
       enabled = false;
       writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiEnabled, false);
     }

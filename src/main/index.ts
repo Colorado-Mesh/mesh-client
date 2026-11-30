@@ -115,6 +115,7 @@ import {
   DB_SAVE_NODE_PATH_MAX_BYTES,
   deleteAllMeshcorePathHistory,
   deleteContactGroup,
+  deleteFailedMeshcoreOutboundOn,
   deleteMeshcoreContactOn,
   deleteMeshcoreContactsByAge,
   deleteMeshcoreContactsNeverAdvertised,
@@ -210,7 +211,6 @@ import {
 } from './ipc/mt-mc-identity-db-handlers';
 import { registerNotificationSoundHandlers } from './ipc/notification-sound-handlers';
 import { registerOfflineMapsIpcHandlers } from './ipc/offline-maps-handlers';
-import { registerReticulumDbIpcHandlers } from './ipc/reticulum-db-handlers';
 import { registerReticulumIpcHandlers, wireReticulumSidecarBridge } from './ipc/reticulum-handlers';
 import { registerReticulumIdentityIpcHandlers } from './ipc/reticulum-identity-handlers';
 import { registerRrcDbIpcHandlers } from './ipc/rrc-db-handlers';
@@ -272,7 +272,14 @@ import {
   persistMeshcoreMessage,
   validateMeshcoreMessageLocalOrder,
 } from './meshcoreMessageChannel';
-import { persistMeshtasticMessage } from './meshtasticMessageRow';
+import {
+  deleteFailedMeshtasticOutboundOn,
+  deleteMeshtasticMessageByPacketIdOn,
+  persistMeshtasticMessage,
+  updateMeshtasticMessagePacketIdOn,
+  updateMeshtasticMessageReceivedViaOn,
+  updateMeshtasticMessageStatusOn,
+} from './meshtasticMessageRow';
 import { migrateMeshtasticNodeNumInDb } from './meshtasticNodeRenumber';
 import { ensureMicrophoneAccess, isAllowedMicrophonePrivacySettingsUrl } from './microphoneAccess';
 import { resolveMqttBrokerClientId } from './mqtt-broker-client-id';
@@ -5099,12 +5106,20 @@ function capStatusString(label: string, value: string | undefined | null): strin
   return value;
 }
 
-// ─── IPC: Update message delivery status ────────────────────────────
+// ─── IPC: Update message delivery status (scoped to mesh-profile identity) ─
 ipcMain.handle(
   'db:updateMessageStatus',
-  (event, packetId: number, status: string, error?: string, mqttStatus?: string) => {
+  (
+    event,
+    identityId: unknown,
+    packetId: number,
+    status: string,
+    error?: string,
+    mqttStatus?: string,
+  ) => {
     if (!validateIpcSender(event)) throw new Error('db:updateMessageStatus: unauthorized sender');
     try {
+      const identity = resolvePersistedMtMcIdentityId(identityId, 'db:updateMessageStatus');
       const pid = safeNonNegativeInt(packetId);
       if (typeof status !== 'string')
         throw new Error('db:updateMessageStatus: status must be a string');
@@ -5116,15 +5131,16 @@ ipcMain.handle(
         if (typeof mqttStatus !== 'string')
           throw new Error('db:updateMessageStatus: mqttStatus must be a string');
         const mqttSafe = capStatusString('db:updateMessageStatus: mqttStatus', mqttStatus)!;
-        return db
-          .prepareOnce(
-            'UPDATE messages SET status = ?, error = ?, mqtt_status = ? WHERE packet_id = ?',
-          )
-          .run(statusSafe, errorSafe, mqttSafe, pid);
+        return updateMeshtasticMessageStatusOn(
+          db,
+          identity,
+          pid,
+          statusSafe,
+          errorSafe ?? null,
+          mqttSafe,
+        );
       }
-      return db
-        .prepareOnce('UPDATE messages SET status = ?, error = ? WHERE packet_id = ?')
-        .run(statusSafe, errorSafe, pid);
+      return updateMeshtasticMessageStatusOn(db, identity, pid, statusSafe, errorSafe ?? null);
     } catch (err) {
       finishDbIpcHandler('db:updateMessageStatus', err);
     }
@@ -5132,58 +5148,55 @@ ipcMain.handle(
 );
 
 // ─── IPC: Upgrade received_via to 'both' when packet arrives on second transport ─
-ipcMain.handle('db:updateMessageReceivedVia', (event, packetId: number, rxHops?: number | null) => {
-  if (!validateIpcSender(event))
-    throw new Error('db:updateMessageReceivedVia: unauthorized sender');
-  try {
-    const pid = safeNonNegativeInt(packetId);
-    const db = getDbForIpc('db:updateMessageReceivedVia');
-    if (!db) return { changes: 0 };
-    const hopBind =
-      rxHops != null && typeof rxHops === 'number' && Number.isFinite(rxHops)
-        ? Math.trunc(rxHops)
-        : null;
-    return db
-      .prepareOnce(
-        "UPDATE messages SET received_via = 'both', rx_hops = COALESCE(?, rx_hops) WHERE packet_id = ? AND received_via != 'both'",
-      )
-      .run(hopBind, pid);
-  } catch (err) {
-    finishDbIpcHandler('db:updateMessageReceivedVia', err);
-  }
-});
+ipcMain.handle(
+  'db:updateMessageReceivedVia',
+  (event, identityId: unknown, packetId: number, rxHops?: number | null) => {
+    if (!validateIpcSender(event))
+      throw new Error('db:updateMessageReceivedVia: unauthorized sender');
+    try {
+      const identity = resolvePersistedMtMcIdentityId(identityId, 'db:updateMessageReceivedVia');
+      const pid = safeNonNegativeInt(packetId);
+      const db = getDbForIpc('db:updateMessageReceivedVia');
+      if (!db) return { changes: 0 };
+      const hopBind =
+        rxHops != null && typeof rxHops === 'number' && Number.isFinite(rxHops)
+          ? Math.trunc(rxHops)
+          : null;
+      return updateMeshtasticMessageReceivedViaOn(db, identity, pid, hopBind);
+    } catch (err) {
+      finishDbIpcHandler('db:updateMessageReceivedVia', err);
+    }
+  },
+);
 
 /** Replace optimistic temp `packet_id` with the real mesh id from `sendText()` (tapbacks key on `reply_id`). */
 ipcMain.handle(
   'db:updateMessagePacketId',
-  (event, oldPacketId: number, newPacketId: number, senderId?: number) => {
+  (event, identityId: unknown, oldPacketId: number, newPacketId: number, senderId?: number) => {
     if (!validateIpcSender(event)) throw new Error('db:updateMessagePacketId: unauthorized sender');
+    const identity = resolvePersistedMtMcIdentityId(identityId, 'db:updateMessagePacketId');
     const oldPid = safeNonNegativeInt(oldPacketId);
     const newPid = safeNonNegativeInt(newPacketId);
     if (oldPid === newPid) return;
     const db = getDbForIpc('db:updateMessagePacketId');
     if (!db) return;
-    const deleteByPacketId = db.prepareOnce('DELETE FROM messages WHERE packet_id = ?');
     try {
       const scopedSenderId =
         senderId != null && Number.isFinite(senderId) ? safeNonNegativeInt(senderId) : undefined;
-      const updated =
-        scopedSenderId != null
-          ? db
-              .prepareOnce(
-                'UPDATE messages SET packet_id = ? WHERE packet_id = ? AND sender_id = ?',
-              )
-              .run(newPid, oldPid, scopedSenderId)
-          : db
-              .prepareOnce('UPDATE messages SET packet_id = ? WHERE packet_id = ?')
-              .run(newPid, oldPid);
+      const updated = updateMeshtasticMessagePacketIdOn(
+        db,
+        identity,
+        oldPid,
+        newPid,
+        scopedSenderId,
+      );
       if (updated.changes > 0) return;
       // RF echo may have inserted the real packet_id before this runs; drop orphan temp row.
-      deleteByPacketId.run(oldPid);
+      deleteMeshtasticMessageByPacketIdOn(db, identity, oldPid);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('UNIQUE constraint failed')) {
-        deleteByPacketId.run(oldPid);
+        deleteMeshtasticMessageByPacketIdOn(db, identity, oldPid);
         return;
       }
       finishDbIpcHandler('db:updateMessagePacketId', err);
@@ -6352,20 +6365,25 @@ ipcMain.handle(
 // inbound history.
 ipcMain.handle(
   'db:deleteFailedOutboundMessage',
-  (event, protocol: unknown, packetId: unknown): { changes: number } | undefined => {
+  (
+    event,
+    protocol: unknown,
+    identityId: unknown,
+    packetId: unknown,
+  ): { changes: number } | undefined => {
     if (!validateIpcSender(event))
       throw new Error('db:deleteFailedOutboundMessage: unauthorized sender');
     try {
       if (protocol !== 'meshtastic' && protocol !== 'meshcore')
         throw new Error('db:deleteFailedOutboundMessage: invalid protocol');
+      const identity = resolvePersistedMtMcIdentityId(identityId, 'db:deleteFailedOutboundMessage');
       const pid = safeNonNegativeInt(packetId);
       const db = getDbForIpc('db:deleteFailedOutboundMessage');
       if (!db) return { changes: 0 };
-      const table = protocol === 'meshtastic' ? 'messages' : 'meshcore_messages';
-      const result = db
-        .prepareOnce(`DELETE FROM ${table} WHERE packet_id = ? AND status = 'failed'`)
-        .run(pid);
-      return { changes: Number(result.changes) };
+      if (protocol === 'meshtastic') {
+        return deleteFailedMeshtasticOutboundOn(db, identity, pid);
+      }
+      return deleteFailedMeshcoreOutboundOn(db, identity, pid);
     } catch (err) {
       finishDbIpcHandler('db:deleteFailedOutboundMessage', err);
     }
@@ -7364,7 +7382,6 @@ registerReticulumIpcHandlers({
   getManager: () => reticulumSidecarManager,
   getMainWindow: () => mainWindow,
 });
-registerReticulumDbIpcHandlers({ ipcMain });
 registerRrcDbIpcHandlers({ ipcMain });
 registerReticulumIdentityIpcHandlers({ ipcMain });
 
@@ -7452,6 +7469,49 @@ async function registerMeshcomDbIpcWithFallback(): Promise<void> {
       }) => void;
     };
     meshcomDbFallbackMod.registerMeshcomDbIpcFallbackHandlers({ ipcMain, assertIpcSender });
+  }
+}
+
+async function registerReticulumDbIpcWithFallback(): Promise<void> {
+  // Production ships `reticulum-db-handlers.js` beside index.js (out of measured budget).
+  try {
+    const reticulumDbMod = (
+      process.env.VITEST
+        ? await import('./ipc/reticulum-db-handlers')
+        : await import(pathToFileURL(path.join(__dirname, 'reticulum-db-handlers.js')).href)
+    ) as {
+      registerReticulumDbIpcHandlers: (deps: {
+        ipcMain: typeof ipcMain;
+        assertIpcSender: typeof assertIpcSender;
+        getDbForIpc: typeof getDbForIpc;
+        finishDbIpcHandler: typeof finishDbIpcHandler;
+      }) => void;
+    };
+    // Main's guard + DB lifecycle: sibling must not ship its own session:clearData or dbClosed.
+    reticulumDbMod.registerReticulumDbIpcHandlers({
+      ipcMain,
+      assertIpcSender,
+      getDbForIpc,
+      finishDbIpcHandler,
+    });
+  } catch (err: unknown) {
+    console.error(
+      'mcL1554 [main] reticulum-db IPC registration failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+    const reticulumDbFallbackMod = (
+      process.env.VITEST
+        ? await import('./ipc/reticulum-db-handlers-fallback')
+        : await import(
+            pathToFileURL(path.join(__dirname, 'reticulum-db-handlers-fallback.js')).href
+          )
+    ) as {
+      registerReticulumDbIpcFallbackHandlers: (deps: {
+        ipcMain: typeof ipcMain;
+        assertIpcSender: typeof assertIpcSender;
+      }) => void;
+    };
+    reticulumDbFallbackMod.registerReticulumDbIpcFallbackHandlers({ ipcMain, assertIpcSender });
   }
 }
 
@@ -7751,6 +7811,7 @@ void app
       await registerWardriveIpcWithFallback();
       await registerEnvironmentTelemetryIpcWithFallback();
       await registerMeshcomDbIpcWithFallback();
+      await registerReticulumDbIpcWithFallback();
       await registerReachCheckIpc();
       await registerBeaconIpc();
       const coldStartUrl = registerLxmProtocolClient();

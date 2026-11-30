@@ -9503,7 +9503,9 @@
     "meshcomCountry": "Ülke / bölge",
     "meshcomCountryAria": "MeshCom ülke profili (ürün yazılımıyla sabitlenmiş RF)",
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
-    "hintHorizon": "Bir saha eklemek için haritaya tıklayın. Halkalar, radyo ufkuyla sınırlı olan serbest alan menzilini gösterir."
+    "hintHorizon": "Bir saha eklemek için haritaya tıklayın. Halkalar, radyo ufkuyla sınırlı olan serbest alan menzilini gösterir.",
+    "hintPlanPair": "Bağlantıyı planla, bu iki saha arasındaki arazi profilini açar.",
+    "hintSelectPair": "Listeden iki saha seçin, ardından Bağlantıyı planla’ya basın."
   },
   "deviceBackup": {
     "exportButton": "Cihaz yedeğini dışa aktar…",
@@ -9568,7 +9570,12 @@
     "passwordHint": "En az {{min}} karakter. Uzun rastgele bir gizli tercih edin — yerel süreçler Basic auth’u hızlı deneyebilir.",
     "userIdColon": "Kullanıcı kimliği iki nokta üst üste (:) içeremez.",
     "portInUse": "{{port}} numaralı bağlantı noktası başka bir program tarafından kullanılıyor. Başka bir bağlantı noktası seçin, uygulayın ve yerel API'yi tekrar etkinleştirin.",
-    "notListening": "Yerel API açık ancak {{port}} numaralı bağlantı noktasını dinlemiyor. Başka bir program bu bağlantı noktasını kullanıyor olabilir; farklı bir bağlantı noktası uygulayın."
+    "notListening": "Yerel API açık ancak {{port}} numaralı bağlantı noktasını dinlemiyor. Başka bir program bu bağlantı noktasını kullanıyor olabilir; farklı bir bağlantı noktası uygulayın.",
+    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "statusListening": "Local API",
+    "statusNotListening": "Local API",
+    "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
+    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

@@ -52,3 +52,121 @@ export function persistMeshtasticMessage(db: NodeSqliteDB, params: MeshtasticMes
         )
         .run(bindParams);
 }
+
+/** Scope one profile's Meshtastic message row(s); Home also matches unclaimed legacy `''` rows. */
+function identityScopeBinds(identityId: string): {
+  identity_id: string;
+  offline_identity_id: string;
+} {
+  return {
+    identity_id: clampMtMcIdentityId(identityId) || OFFLINE_MESHTASTIC_IDENTITY_ID,
+    offline_identity_id: OFFLINE_MESHTASTIC_IDENTITY_ID,
+  };
+}
+
+/**
+ * Set delivery status for one profile's Meshtastic message(s) with this packet id
+ * (IPC `db:updateMessageStatus`). Another profile can hold the same packet id.
+ */
+export function updateMeshtasticMessageStatusOn(
+  db: NodeSqliteDB,
+  identityId: string,
+  packetId: number,
+  status: string,
+  error: string | null,
+  mqttStatus?: string,
+): { changes: number } {
+  const scope = identityScopeBinds(identityId);
+  if (mqttStatus !== undefined) {
+    const run = db
+      .prepareOnce(
+        `UPDATE messages SET status = @status, error = @error, mqtt_status = @mqtt_status WHERE ${mtMcIdentityMatchSql()} AND packet_id = @packet_id`,
+      )
+      .run({ ...scope, status, error, mqtt_status: mqttStatus, packet_id: packetId });
+    return { changes: Number(run.changes) };
+  }
+  const run = db
+    .prepareOnce(
+      `UPDATE messages SET status = @status, error = @error WHERE ${mtMcIdentityMatchSql()} AND packet_id = @packet_id`,
+    )
+    .run({ ...scope, status, error, packet_id: packetId });
+  return { changes: Number(run.changes) };
+}
+
+/** Upgrade received_via to `both` for one profile (IPC `db:updateMessageReceivedVia`). */
+export function updateMeshtasticMessageReceivedViaOn(
+  db: NodeSqliteDB,
+  identityId: string,
+  packetId: number,
+  rxHops: number | null,
+): { changes: number } {
+  const scope = identityScopeBinds(identityId);
+  const run = db
+    .prepareOnce(
+      `UPDATE messages SET received_via = 'both', rx_hops = COALESCE(@rx_hops, rx_hops) WHERE ${mtMcIdentityMatchSql()} AND packet_id = @packet_id AND received_via != 'both'`,
+    )
+    .run({ ...scope, rx_hops: rxHops, packet_id: packetId });
+  return { changes: Number(run.changes) };
+}
+
+/**
+ * Replace an optimistic temp packet_id with the real mesh id for one profile
+ * (IPC `db:updateMessagePacketId`). Returns whether a row was updated; callers may delete the
+ * orphan temp row when the real id already exists (RF echo race).
+ */
+export function updateMeshtasticMessagePacketIdOn(
+  db: NodeSqliteDB,
+  identityId: string,
+  oldPacketId: number,
+  newPacketId: number,
+  senderId?: number,
+): { changes: number } {
+  const scope = identityScopeBinds(identityId);
+  if (senderId != null) {
+    const run = db
+      .prepareOnce(
+        `UPDATE messages SET packet_id = @new_packet_id WHERE ${mtMcIdentityMatchSql()} AND packet_id = @old_packet_id AND sender_id = @sender_id`,
+      )
+      .run({
+        ...scope,
+        new_packet_id: newPacketId,
+        old_packet_id: oldPacketId,
+        sender_id: senderId,
+      });
+    return { changes: Number(run.changes) };
+  }
+  const run = db
+    .prepareOnce(
+      `UPDATE messages SET packet_id = @new_packet_id WHERE ${mtMcIdentityMatchSql()} AND packet_id = @old_packet_id`,
+    )
+    .run({ ...scope, new_packet_id: newPacketId, old_packet_id: oldPacketId });
+  return { changes: Number(run.changes) };
+}
+
+/** Delete a failed outbound Meshtastic row by packet id within one profile. */
+export function deleteFailedMeshtasticOutboundOn(
+  db: NodeSqliteDB,
+  identityId: string,
+  packetId: number,
+): { changes: number } {
+  const scope = identityScopeBinds(identityId);
+  const run = db
+    .prepareOnce(
+      `DELETE FROM messages WHERE ${mtMcIdentityMatchSql()} AND packet_id = @packet_id AND status = 'failed'`,
+    )
+    .run({ ...scope, packet_id: packetId });
+  return { changes: Number(run.changes) };
+}
+
+/** Delete an orphan optimistic temp packet_id row within one profile after a UNIQUE clash. */
+export function deleteMeshtasticMessageByPacketIdOn(
+  db: NodeSqliteDB,
+  identityId: string,
+  packetId: number,
+): { changes: number } {
+  const scope = identityScopeBinds(identityId);
+  const run = db
+    .prepareOnce(`DELETE FROM messages WHERE ${mtMcIdentityMatchSql()} AND packet_id = @packet_id`)
+    .run({ ...scope, packet_id: packetId });
+  return { changes: Number(run.changes) };
+}

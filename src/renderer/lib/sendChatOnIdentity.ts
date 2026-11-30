@@ -619,7 +619,12 @@ export function sendChatOnIdentity(
           renameMessageId(identityId, provisionalId, resolvedId);
           if (isMeshtastic && meshtasticTempPacketId != null) {
             void window.electronAPI.db
-              .updateMessagePacketId(meshtasticTempPacketId, res.packetId >>> 0, myNodeNum)
+              .updateMessagePacketId(
+                identityId,
+                meshtasticTempPacketId,
+                res.packetId >>> 0,
+                myNodeNum,
+              )
               .catch((e: unknown) => {
                 console.debug(
                   '[useSendMessage] updateMessagePacketId failed ' + errLikeToLogString(e),
@@ -680,7 +685,7 @@ export function sendChatOnIdentity(
         if (isMeshtastic && meshtasticTempPacketId != null) {
           const rowPacketId = res.packetId ?? meshtasticTempPacketId;
           void window.electronAPI.db
-            .updateMessageStatus(rowPacketId, 'acked')
+            .updateMessageStatus(identityId, rowPacketId, 'acked')
             .catch((e: unknown) => {
               console.debug('[useSendMessage] updateMessageStatus failed ' + errLikeToLogString(e));
             });
@@ -699,7 +704,7 @@ export function sendChatOnIdentity(
         abandonMeshcoreHeardRepeat();
         if (isMeshtastic && meshtasticTempPacketId != null) {
           void window.electronAPI.db
-            .updateMessageStatus(meshtasticTempPacketId, 'failed', errMsg)
+            .updateMessageStatus(identityId, meshtasticTempPacketId, 'failed', errMsg)
             .catch((dbErr: unknown) => {
               console.debug(
                 '[useSendMessage] updateMessageStatus failed ' + errLikeToLogString(dbErr),

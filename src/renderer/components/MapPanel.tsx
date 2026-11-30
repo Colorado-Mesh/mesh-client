@@ -380,7 +380,7 @@ const MapMarker = memo(
               return;
             }
             if (tools.sitePlannerActive && node.latitude != null && node.longitude != null) {
-              useSitePlannerStore.getState().addSite({
+              useSitePlannerStore.getState().addSite(protocol, {
                 lat: node.latitude,
                 lon: node.longitude,
                 groundElevationM:

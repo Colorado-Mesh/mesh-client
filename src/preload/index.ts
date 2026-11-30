@@ -54,6 +54,7 @@ import type {
 } from '../shared/environmentTelemetry';
 import type { FirmwareBackupSaveResult } from '../shared/firmwareBackup';
 import type { GeoResolvedPlace, GeoResolvePlaceRequest } from '../shared/geoPlace';
+import type { LocalApiStatus } from '../shared/hobbyistGapsContracts';
 import type { IncidentSnapshot } from '../shared/incidentTypes';
 import type {
   LiveMapNodeSelection,
@@ -369,10 +370,27 @@ contextBridge.exposeInMainWorld('electronAPI', {
     deleteNode: (nodeId: number) => ipcRenderer.invoke('db:deleteNode', nodeId),
     migrateMeshtasticNodeNum: (oldNodeId: number, newNodeId: number, publicKeyHex: string) =>
       ipcRenderer.invoke('db:migrateMeshtasticNodeNum', oldNodeId, newNodeId, publicKeyHex),
-    updateMessageStatus: (packetId: number, status: string, error?: string, mqttStatus?: string) =>
-      ipcRenderer.invoke('db:updateMessageStatus', packetId, status, error, mqttStatus),
-    updateMessagePacketId: (oldPacketId: number, newPacketId: number, senderId?: number) =>
-      ipcRenderer.invoke('db:updateMessagePacketId', oldPacketId, newPacketId, senderId),
+    updateMessageStatus: (
+      identityId: string,
+      packetId: number,
+      status: string,
+      error?: string,
+      mqttStatus?: string,
+    ) =>
+      ipcRenderer.invoke('db:updateMessageStatus', identityId, packetId, status, error, mqttStatus),
+    updateMessagePacketId: (
+      identityId: string,
+      oldPacketId: number,
+      newPacketId: number,
+      senderId?: number,
+    ) =>
+      ipcRenderer.invoke(
+        'db:updateMessagePacketId',
+        identityId,
+        oldPacketId,
+        newPacketId,
+        senderId,
+      ),
     exportDb: () => ipcRenderer.invoke('db:export'),
     importDb: () => ipcRenderer.invoke('db:import'),
     deleteNodesByAge: (days: number) => ipcRenderer.invoke('db:deleteNodesByAge', days),
@@ -464,8 +482,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     prunePositionHistoryPerNode: (maxPerNode: number, exemptNodeIds?: string[]) =>
       ipcRenderer.invoke('db:prunePositionHistoryPerNode', maxPerNode, exemptNodeIds),
     clearNodePositions: () => ipcRenderer.invoke('db:clearNodePositions'),
-    updateMessageReceivedVia: (packetId: number, rxHops?: number | null) =>
-      ipcRenderer.invoke('db:updateMessageReceivedVia', packetId, rxHops),
+    updateMessageReceivedVia: (identityId: string, packetId: number, rxHops?: number | null) =>
+      ipcRenderer.invoke('db:updateMessageReceivedVia', identityId, packetId, rxHops),
 
     getMeshcoreMessages: (identityId: string, channelIdx?: number, limit?: number) =>
       ipcRenderer.invoke('db:getMeshcoreMessages', identityId, channelIdx, limit),
@@ -747,8 +765,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ),
     updateMeshcoreMessageStatus: (identityId: string, packetId: number, status: string) =>
       ipcRenderer.invoke('db:updateMeshcoreMessageStatus', identityId, packetId, status),
-    deleteFailedOutboundMessage: (protocol: 'meshtastic' | 'meshcore', packetId: number) =>
-      ipcRenderer.invoke('db:deleteFailedOutboundMessage', protocol, packetId),
+    deleteFailedOutboundMessage: (
+      protocol: 'meshtastic' | 'meshcore',
+      identityId: string,
+      packetId: number,
+    ) => ipcRenderer.invoke('db:deleteFailedOutboundMessage', protocol, identityId, packetId),
     updateMeshcoreMessageStatusByKey: (
       identityId: string,
       senderId: number,
@@ -2347,6 +2368,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('localApi:setCredentials', creds),
     forgetCredentials: () => ipcRenderer.invoke('localApi:forgetCredentials'),
     getListenInfo: () => ipcRenderer.invoke('localApi:getListenInfo'),
+    onStatus: (listener) => {
+      const channel = 'localApi:status';
+      const handler = (_event: Electron.IpcRendererEvent, status: LocalApiStatus) => {
+        listener(status);
+      };
+      ipcRenderer.on(channel, handler);
+      return () => {
+        ipcRenderer.removeListener(channel, handler);
+      };
+    },
     onSendRequest: (listener) => {
       const channel = 'localApi:bridgeSendRequest';
       const handler = (

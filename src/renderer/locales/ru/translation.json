@@ -9651,7 +9651,9 @@
     "meshcomCountry": "Страна/регион",
     "meshcomCountryAria": "Профиль страны MeshCom (RF с фиксированной прошивкой)",
     "meshcomFixedRf": "Прошивка: {{freq}}, SF{{sf}}, {{bw}} кГц",
-    "hintHorizon": "Нажмите на карту, чтобы добавить объект. Кольца показывают диапазон свободного пространства, ограниченный радиовидимостью."
+    "hintHorizon": "Нажмите на карту, чтобы добавить объект. Кольца показывают диапазон свободного пространства, ограниченный радиовидимостью.",
+    "hintPlanPair": "«Спланировать линию» открывает профиль местности между этими двумя объектами.",
+    "hintSelectPair": "Выберите два объекта в списке, затем «Спланировать линию»."
   },
   "deviceBackup": {
     "exportButton": "Экспорт резервной копии устройства…",
@@ -9716,7 +9718,12 @@
     "passwordHint": "Не менее {{min}} символов. Лучше длинный случайный секрет — локальные процессы могут быстро перебирать Basic auth.",
     "userIdColon": "Идентификатор пользователя не может содержать двоеточие (:).",
     "portInUse": "Порт {{port}} используется другой программой. Выберите другой порт, примените его и снова включите локальный API.",
-    "notListening": "Локальный API включен, но не прослушивает порт {{port}}. Возможно, этот порт используется другой программой; выберите другой порт."
+    "notListening": "Локальный API включен, но не прослушивает порт {{port}}. Возможно, этот порт используется другой программой; выберите другой порт.",
+    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "statusListening": "Local API",
+    "statusNotListening": "Local API",
+    "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
+    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

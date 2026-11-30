@@ -46,6 +46,7 @@ import { buildMainProcess, parseEsbuildMainBuildArgs } from './esbuild-main-buil
  * tipped the minified main past 811 KiB (~+14 B); budget +1 KiB.
  * MeshCore `rx_path_hash_bytes` message column (schema + persist SQL) tipped the minified
  * main past 812 KiB (~+29 B after coerce inlining); budget +1 KiB.
+ * Reticulum SQLite IPC ships as sibling `reticulum-db-handlers.js` (and fallback stubs).
  * MeshCom (CM) fourth protocol: SQLite IPC ships as sibling `meshcom-db-handlers.js` and
  * EXTUDP as `udp-bridge.js` (not in index.js). Remaining schema/TAK/BLE glue still tipped
  * the minified main past 815 KiB; budget +3 KiB.
@@ -81,7 +82,7 @@ export function formatMainBundleOverBudgetMessage(size) {
     '   (existing pattern: ai-summary-prompt.js, identity-hydration.js, tray-unread-dot.js,',
     '   scheduled-broadcasts-interval-rebuild.js, team-roster-handlers.js,',
     '   environment-telemetry-handlers.js, notification-sound-play-wav.js, node-upsert.js,',
-    '   translation-manifest.js, meshcom-db-handlers.js, udp-bridge.js) so it is NOT counted',
+    '   translation-manifest.js, meshcom-db-handlers.js, reticulum-db-handlers.js, udp-bridge.js) so it is NOT counted',
     '   in the measured dist-electron/main/index.js budget.',
     '2. Prefer marking large deps as external in scripts/esbuild-main-externals.mjs when safe',
     '   (same pattern as undici/ws).',
@@ -304,6 +305,16 @@ describe('esbuild-main-build', () => {
       expect(meshcomDbFallbackBytes.toString('utf8')).toContain(
         'registerMeshcomDbIpcFallbackHandlers',
       );
+      const reticulumDbBytes = fs.readFileSync(path.join(tempDir, 'reticulum-db-handlers.js'));
+      expect(reticulumDbBytes.length).toBeGreaterThan(500);
+      expect(reticulumDbBytes.toString('utf8')).toContain('registerReticulumDbIpcHandlers');
+      const reticulumDbFallbackBytes = fs.readFileSync(
+        path.join(tempDir, 'reticulum-db-handlers-fallback.js'),
+      );
+      expect(reticulumDbFallbackBytes.length).toBeGreaterThan(200);
+      expect(reticulumDbFallbackBytes.toString('utf8')).toContain(
+        'registerReticulumDbIpcFallbackHandlers',
+      );
       const udpBridgeBytes = fs.readFileSync(path.join(tempDir, 'udp-bridge.js'));
       expect(udpBridgeBytes.length).toBeGreaterThan(200);
       expect(udpBridgeBytes.toString('utf8')).toContain('registerUdpBridgeIpcHandlers');
@@ -352,6 +363,9 @@ describe('esbuild-main-build', () => {
       expect(nodeUpsertBytes.toString('utf8')).toContain(
         "nodes.source = 'mqtt' AND excluded.source = 'rf'",
       );
+      // Reticulum SQLite IPC lives in the sibling chunk, not measured index.js.
+      expect(indexSource).not.toContain('db:markStaleReticulumOutbound');
+      expect(reticulumDbBytes.toString('utf8')).toContain('db:markStaleReticulumOutbound');
       // Mozilla translation CDN pins live in the sibling chunk, not measured index.js.
       const translationManifestBytes = fs.readFileSync(
         path.join(tempDir, 'translation-manifest.js'),

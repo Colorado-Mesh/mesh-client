@@ -65,6 +65,11 @@ vi.mock('./emcommMapLayers', () => ({
   MeasureControl: () => null,
   MgrsGridLayer: () => <div data-testid="mgrs-layer" />,
 }));
+vi.mock('./MapLeftToolRail', () => ({
+  MapLeftToolRail: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="map-left-tool-rail">{children}</div>
+  ),
+}));
 vi.mock('./TerrainProfileControl', () => ({ TerrainProfileControl: () => null }));
 vi.mock('./SitePlannerControls', () => ({ SitePlannerControls: () => null }));
 vi.mock('./WardriveMapControls', () => ({ WardriveMapControls: () => null }));

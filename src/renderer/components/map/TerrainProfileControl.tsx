@@ -9,6 +9,7 @@ import { useMapToolStore } from '@/renderer/stores/mapToolStore';
 import type { ElevationFrequencyMhz } from '@/shared/elevation/types';
 
 import { MAP_CONTROL_CLASS } from './mapControlClasses';
+import { MapLeftToolSlot } from './MapLeftToolRail';
 
 const PROFILE_LINE_COLOR = '#38bdf8'; // sky-400 — matches chart LOS stroke
 
@@ -48,7 +49,9 @@ export function TerrainProfileControl(): React.JSX.Element {
   }, [setProfileActive]);
 
   useEffect(() => {
-    if (!profileActive) return;
+    // Stop listening once both ends are set (Plan link or two clicks) so a leftover
+    // click-through from closing Site plan cannot replace the first endpoint.
+    if (!profileActive || endpoints.length >= 2) return;
     const onClick = (e: LeafletMouseEvent) => {
       addProfileEndpoint({ lat: e.latlng.lat, lon: e.latlng.lng });
     };
@@ -56,7 +59,7 @@ export function TerrainProfileControl(): React.JSX.Element {
     return () => {
       map.off('click', onClick);
     };
-  }, [profileActive, map, addProfileEndpoint]);
+  }, [profileActive, endpoints.length, map, addProfileEndpoint]);
 
   const toggle = () => {
     if (profileActive) {
@@ -72,65 +75,63 @@ export function TerrainProfileControl(): React.JSX.Element {
 
   return (
     <>
-      <div className="leaflet-top leaflet-left" style={{ pointerEvents: 'none' }}>
-        <div
-          ref={controlRef}
-          className="leaflet-control flex flex-col items-start gap-1"
-          style={{ marginTop: '168px', pointerEvents: 'auto' }}
-        >
-          <button
-            type="button"
-            aria-pressed={profileActive}
-            aria-label={t(
-              profileActive
-                ? 'mapPanel.terrainProfile.stopAria'
-                : 'mapPanel.terrainProfile.startAria',
-            )}
-            title={t(
-              profileActive
-                ? 'mapPanel.terrainProfile.stopAria'
-                : 'mapPanel.terrainProfile.startAria',
-            )}
-            className={MAP_CONTROL_CLASS}
-            onClick={(e) => {
-              e.stopPropagation();
-              toggle();
-            }}
-          >
-            <Mountain aria-hidden className="h-3.5 w-3.5" />
-            {t('mapPanel.terrainProfile.button')}
-          </button>
-          {profileActive ? (
-            <div
-              role="status"
-              className="bg-deep-black/90 border-ink-700 text-ink-100 flex flex-col gap-1 rounded-lg border px-2.5 py-1.5 text-xs"
+      <MapLeftToolSlot
+        chrome={
+          <div ref={controlRef} className="flex flex-col items-start gap-1">
+            <button
+              type="button"
+              aria-pressed={profileActive}
+              aria-label={t(
+                profileActive
+                  ? 'mapPanel.terrainProfile.stopAria'
+                  : 'mapPanel.terrainProfile.startAria',
+              )}
+              title={t(
+                profileActive
+                  ? 'mapPanel.terrainProfile.stopAria'
+                  : 'mapPanel.terrainProfile.startAria',
+              )}
+              className={MAP_CONTROL_CLASS}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggle();
+              }}
             >
-              <span>
-                {endpoints.length < 2
-                  ? t('mapPanel.terrainProfile.hint')
-                  : t('mapPanel.terrainProfile.ready')}
-              </span>
-              <label className="text-ink-300 flex items-center gap-1">
-                <span>{t('mapPanel.terrainProfile.frequency')}</span>
-                <select
-                  className="bg-ink-900 border-ink-600 rounded-control border px-1 py-0.5 text-xs"
-                  aria-label={t('mapPanel.terrainProfile.frequencyAria')}
-                  value={frequencyMhz}
-                  onChange={(e) => {
-                    setFrequencyMhz(Number(e.target.value) as ElevationFrequencyMhz);
-                  }}
-                >
-                  {FREQUENCIES.map((mhz) => (
-                    <option key={mhz} value={mhz}>
-                      {mhz} MHz
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          ) : null}
-        </div>
-      </div>
+              <Mountain aria-hidden className="h-3.5 w-3.5" />
+              {t('mapPanel.terrainProfile.button')}
+            </button>
+            {profileActive ? (
+              <div
+                role="status"
+                className="bg-deep-black/90 border-ink-700 text-ink-100 flex flex-col gap-1 rounded-lg border px-2.5 py-1.5 text-xs"
+              >
+                <span>
+                  {endpoints.length < 2
+                    ? t('mapPanel.terrainProfile.hint')
+                    : t('mapPanel.terrainProfile.ready')}
+                </span>
+                <label className="text-ink-300 flex items-center gap-1">
+                  <span>{t('mapPanel.terrainProfile.frequency')}</span>
+                  <select
+                    className="bg-ink-900 border-ink-600 rounded-control border px-1 py-0.5 text-xs"
+                    aria-label={t('mapPanel.terrainProfile.frequencyAria')}
+                    value={frequencyMhz}
+                    onChange={(e) => {
+                      setFrequencyMhz(Number(e.target.value) as ElevationFrequencyMhz);
+                    }}
+                  >
+                    {FREQUENCIES.map((mhz) => (
+                      <option key={mhz} value={mhz}>
+                        {mhz} MHz
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ) : null}
+          </div>
+        }
+      />
       {profileActive && endpoints.length >= 2 ? (
         <Polyline
           positions={endpoints.map((p) => [p.lat, p.lon] as [number, number])}

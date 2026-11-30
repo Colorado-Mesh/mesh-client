@@ -9503,7 +9503,9 @@
     "meshcomCountry": "Pays/région",
     "meshcomCountryAria": "Profil de pays MeshCom (RF corrigé par le firmware)",
     "meshcomFixedRf": "Micrologiciel : {{freq}}, SF{{sf}}, {{bw}} kHz",
-    "hintHorizon": "Cliquez sur la carte pour ajouter un site. Les cercles indiquent la portée en espace libre, limitée à l’horizon radio."
+    "hintHorizon": "Cliquez sur la carte pour ajouter un site. Les cercles indiquent la portée en espace libre, limitée à l’horizon radio.",
+    "hintPlanPair": "Planifier la liaison ouvre un profil de terrain entre ces deux sites.",
+    "hintSelectPair": "Sélectionnez deux sites dans la liste, puis Planifier la liaison."
   },
   "deviceBackup": {
     "exportButton": "Exporter la sauvegarde de l’appareil…",
@@ -9568,7 +9570,12 @@
     "passwordHint": "Au moins {{min}} caractères. Préférez un secret long et aléatoire — des processus locaux peuvent tester Basic auth rapidement.",
     "userIdColon": "L'identifiant utilisateur ne peut pas contenir de deux-points (:).",
     "portInUse": "Le port {{port}} est utilisé par un autre programme. Choisissez un autre port, appliquez-le et réactivez l’API locale.",
-    "notListening": "L’API locale est activée mais n’écoute pas sur le port {{port}}. Un autre programme utilise peut-être ce port ; utilisez-en un autre."
+    "notListening": "L’API locale est activée mais n’écoute pas sur le port {{port}}. Un autre programme utilise peut-être ce port ; utilisez-en un autre.",
+    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "statusListening": "Local API",
+    "statusNotListening": "Local API",
+    "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
+    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

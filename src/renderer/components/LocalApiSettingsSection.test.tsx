@@ -47,6 +47,45 @@ describe('LocalApiSettingsSection', () => {
     expect(window.electronAPI.localApi.setCredentials).not.toHaveBeenCalled();
   });
 
+  it('toggles authentication required via setAuthEnabled', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.electronAPI.localApi.getStatus).mockResolvedValue(
+      status({ authEnabled: false, credentialsConfigured: false, userId: null }),
+    );
+    vi.mocked(window.electronAPI.localApi.setAuthEnabled).mockResolvedValue(
+      status({ authEnabled: true, credentialsConfigured: false, userId: null }),
+    );
+    render(<LocalApiSettingsSection />);
+    const authToggle = await screen.findByRole('checkbox', { name: 'Authentication required' });
+    expect(authToggle).not.toBeChecked();
+    expect(authToggle).toBeEnabled();
+    await user.click(authToggle);
+    expect(window.electronAPI.localApi.setAuthEnabled).toHaveBeenCalledWith(true);
+  });
+
+  it('allows enabling without credentials when authentication is off', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.electronAPI.localApi.getStatus).mockResolvedValue(
+      status({ authEnabled: false, credentialsConfigured: false, userId: null }),
+    );
+    vi.mocked(window.electronAPI.localApi.setEnabled).mockResolvedValue(
+      status({
+        enabled: true,
+        authEnabled: false,
+        credentialsConfigured: false,
+        listening: true,
+        userId: null,
+      }),
+    );
+    render(<LocalApiSettingsSection />);
+    const toggle = await screen.findByRole('checkbox', { name: 'Enable local API' });
+    await waitFor(() => {
+      expect(toggle).toBeEnabled();
+    });
+    await user.click(toggle);
+    expect(window.electronAPI.localApi.setEnabled).toHaveBeenCalledWith(true);
+  });
+
   it('says the port is in use and leaves the switch off when the listener cannot start', async () => {
     const user = userEvent.setup();
     vi.mocked(window.electronAPI.localApi.setEnabled).mockRejectedValueOnce(

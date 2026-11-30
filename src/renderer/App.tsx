@@ -5,7 +5,7 @@
  * 3. Unread + tray badge sync (`useAppTrayUnreadSync`)
  * 4. Power recovery (`usePowerRecovery` in AppShell)
  */
-import { Crosshair, Search, TriangleAlert } from 'lucide-react-motion';
+import { Computer, Crosshair, Search, TriangleAlert } from 'lucide-react-motion';
 import {
   startTransition,
   Suspense,
@@ -229,6 +229,7 @@ import { useFirstRunWizardLauncher } from './hooks/useFirstRunWizardLauncher';
 import { useHasLocalSendingMessage, useHasSendingMessage } from './hooks/useHasSendingMessage';
 import { useLiveChannelKeysSync } from './hooks/useLiveChannelKeysSync';
 import { useLocalApiBridge } from './hooks/useLocalApiBridge';
+import { useLocalApiStatus } from './hooks/useLocalApiStatus';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { MeshClientDeepLinkHost } from './hooks/useMeshClientDeepLink';
 import type { useMeshcomPanelActions } from './hooks/useMeshcomPanelActions';
@@ -367,6 +368,7 @@ import { playMessageNotification } from './lib/chatNotifications';
 import { meshcoreMessageReceptionStats } from './lib/chatSignalReport';
 import { startCoiMemorySampler } from './lib/coiMemorySampler';
 import {
+  type ConnectionHeaderVariant,
   deviceHeaderVariant,
   headerDotClass,
   headerIconClass,
@@ -454,7 +456,7 @@ import { OPEN_NOMAD_PAGE_EVENT, type OpenNomadPageDetail } from './lib/nomad/ope
 import { loadNotificationSoundSettings } from './lib/notificationSoundSettings';
 import { ensureOfflineProtocolIdentities } from './lib/offlineProtocolIdentities';
 import { OPEN_RRC_HUB_EVENT } from './lib/openRrcHubFromLink';
-import { subscribeOpenSettingRequests } from './lib/openSettingRequest';
+import { requestOpenSetting, subscribeOpenSettingRequests } from './lib/openSettingRequest';
 import {
   formatShortcut,
   readLauncherPins,
@@ -679,6 +681,18 @@ function TakStatusIcon({ variant }: { variant: ReturnType<typeof takHeaderVarian
   const trigger = useIconTrigger();
   return (
     <Crosshair
+      aria-hidden
+      className={`${ICON_SM_PLUS} ${headerIconClass(variant)}`}
+      trigger={trigger}
+      size={14}
+    />
+  );
+}
+
+function LocalApiStatusIcon({ variant }: { variant: ConnectionHeaderVariant }) {
+  const trigger = useIconTrigger();
+  return (
+    <Computer
       aria-hidden
       className={`${ICON_SM_PLUS} ${headerIconClass(variant)}`}
       trigger={trigger}
@@ -1729,6 +1743,7 @@ function AppContent() {
     [protocolSwitchPending, sendMessage],
   );
   const { status: takStatus, error: takError, takClientLoss } = useTakServer();
+  const localApiStatus = useLocalApiStatus();
   const takRemoteStatus = useTakRemoteStatus();
   useTakContacts();
   const reticulumSelfNodeId = asNumericNodeId(reticulumRuntime.selfNodeId);
@@ -5222,6 +5237,13 @@ function AppContent() {
     takClientLoss,
     takRemoteStatus,
   );
+  const localApiVariant: ConnectionHeaderVariant = localApiStatus.listening ? 'ok' : 'warn';
+  const localApiStatusLabel = localApiStatus.listening
+    ? t('localApi.statusListening')
+    : t('localApi.statusNotListening');
+  const localApiStatusAria = localApiStatus.listening
+    ? t('localApi.statusListeningAria', { port: localApiStatus.port })
+    : t('localApi.statusNotListeningAria', { port: localApiStatus.port });
   const mqttStatusLabel =
     activeConnectionView.mqttStatus === 'connected'
       ? t('app.mqttConnected')
@@ -8039,6 +8061,18 @@ function AppContent() {
               {takStatusLabel}
             </StatusBarButton>
           )}
+          {localApiStatus.enabled ? (
+            <StatusBarButton
+              icon={<LocalApiStatusIcon variant={localApiVariant} />}
+              ariaLabel={localApiStatusAria}
+              textClass={headerTextClass(localApiVariant)}
+              onClick={() => {
+                requestOpenSetting({ slot: 'App', id: 'app.localApi.enabled' });
+              }}
+            >
+              {localApiStatusLabel}
+            </StatusBarButton>
+          ) : null}
           {/* Queue status badge: absolute thresholds for LoRa; ratio for Reticulum */}
           {queueShowBadge && activeQueue && (
             <HelpTooltip text={queueTooltipText} className="shrink-0 px-1">

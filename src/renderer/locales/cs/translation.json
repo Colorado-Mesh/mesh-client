@@ -9590,7 +9590,9 @@
     "meshcomCountry": "Země/oblast",
     "meshcomCountryAria": "Profil země MeshCom (RF s opraveným firmwarem)",
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
-    "hintHorizon": "Kliknutím na mapu přidáte lokalitu. Kruhy ukazují dosah ve volném prostoru, omezený rádiovým horizontem."
+    "hintHorizon": "Kliknutím na mapu přidáte lokalitu. Kruhy ukazují dosah ve volném prostoru, omezený rádiovým horizontem.",
+    "hintPlanPair": "Naplánovat spojení otevře terénní profil mezi těmito dvěma lokalitami.",
+    "hintSelectPair": "Vyberte dvě lokality v seznamu a poté Naplánovat spojení."
   },
   "deviceBackup": {
     "exportButton": "Exportovat zálohu zařízení…",
@@ -9655,7 +9657,12 @@
     "passwordHint": "Alespoň {{min}} znaků. Preferujte dlouhé náhodné tajemství — místní procesy mohou rychle zkoušet Basic auth.",
     "userIdColon": "ID uživatele nesmí obsahovat dvojtečku (:).",
     "portInUse": "Port {{port}} je používán jiným programem. Vyberte jiný port, použijte jej a znovu povolte místní rozhraní API.",
-    "notListening": "Místní rozhraní API je zapnuté, ale neposlouchá na portu {{port}}. Tento port může používat jiný program; použijte jiný."
+    "notListening": "Místní rozhraní API je zapnuté, ale neposlouchá na portu {{port}}. Tento port může používat jiný program; použijte jiný.",
+    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "statusListening": "Local API",
+    "statusNotListening": "Local API",
+    "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
+    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

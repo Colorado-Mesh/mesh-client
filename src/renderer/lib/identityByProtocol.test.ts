@@ -243,12 +243,20 @@ describe('getIdentityIdForProtocolClear', () => {
 
   it("maps Home's offline slot to the active travel profile's bucket", () => {
     ensureOfflineProtocolIdentities();
-    setMeshProfileState({ activeProfileId: 'travel-uuid-1' });
-    // The resolver still returns Home's always-registered slot ...
-    expect(getIdentityIdForProtocol('meshcore')).toBe(OFFLINE_MESHCORE_IDENTITY_ID);
-    // ... but writes and clears go to the travel profile.
+    setMeshProfileState({
+      profiles: [{ id: 'travel-uuid-1', name: 'Travel', createdAt: 1 }],
+      activeProfileId: 'travel-uuid-1',
+      loaded: true,
+    });
+    // Display resolver and DB writes both use the travel profile when no radio is bound.
+    expect(getIdentityIdForProtocol('meshcore')).toBe(
+      meshProfileMtMcIdentityIds('travel-uuid-1').meshcore,
+    );
     expect(getIdentityIdForProtocolClear('meshcore')).toBe(
       meshProfileMtMcIdentityIds('travel-uuid-1').meshcore,
+    );
+    expect(getIdentityIdForProtocol('meshtastic')).toBe(
+      meshProfileMtMcIdentityIds('travel-uuid-1').meshtastic,
     );
   });
 

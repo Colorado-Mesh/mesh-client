@@ -1028,6 +1028,21 @@ export function updateMeshcoreMessageStatusOn(
   return { changes: Number(run.changes) };
 }
 
+/** Delete a failed outbound MeshCore row by packet id within one profile. */
+export function deleteFailedMeshcoreOutboundOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  packetId: number,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(
+      `DELETE FROM meshcore_messages WHERE ${scope.sql} AND packet_id = ? AND status = 'failed'`,
+    )
+    .run(...scope.binds, packetId);
+  return { changes: Number(run.changes) };
+}
+
 /**
  * Set the status of one profile's MeshCore message by its natural key
  * (IPC `db:updateMeshcoreMessageStatusByKey`, room posts that carry no packet id).
