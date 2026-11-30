@@ -9563,7 +9563,10 @@
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Simpan ID pengguna dan kata sandi sebelum mengaktifkan API lokal.",
     "passwordTooShort": "Kata sandi harus minimal {{min}} karakter.",
-    "passwordHint": "Minimal {{min}} karakter. Lebih baik rahasia acak yang panjang — proses lokal dapat mencoba Basic auth dengan cepat."
+    "passwordHint": "Minimal {{min}} karakter. Lebih baik rahasia acak yang panjang — proses lokal dapat mencoba Basic auth dengan cepat.",
+    "userIdColon": "ID pengguna tidak boleh berisi tanda titik dua (:).",
+    "portInUse": "Port {{port}} sedang digunakan oleh program lain. Pilih port lain, terapkan, dan aktifkan kembali API lokal.",
+    "notListening": "API lokal aktif tetapi tidak mendengarkan di port {{port}}. Program lain mungkin menggunakan port tersebut; gunakan port yang lain."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

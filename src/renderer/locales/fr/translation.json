@@ -9557,7 +9557,10 @@
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Enregistrez un identifiant et un mot de passe avant d’activer l’API locale.",
     "passwordTooShort": "Le mot de passe doit comporter au moins {{min}} caractères.",
-    "passwordHint": "Au moins {{min}} caractères. Préférez un secret long et aléatoire — des processus locaux peuvent tester Basic auth rapidement."
+    "passwordHint": "Au moins {{min}} caractères. Préférez un secret long et aléatoire — des processus locaux peuvent tester Basic auth rapidement.",
+    "userIdColon": "L'identifiant utilisateur ne peut pas contenir de deux-points (:).",
+    "portInUse": "Le port {{port}} est utilisé par un autre programme. Choisissez un autre port, appliquez-le et réactivez l’API locale.",
+    "notListening": "L’API locale est activée mais n’écoute pas sur le port {{port}}. Un autre programme utilise peut-être ce port ; utilisez-en un autre."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

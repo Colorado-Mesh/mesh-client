@@ -1,4 +1,6 @@
 // @vitest-environment node
+import net from 'node:net';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -64,16 +66,45 @@ describe('localApi IPC handlers', () => {
     }),
   } as unknown as SecureSecretStore;
 
-  beforeEach(() => {
+  let dispose: (() => void) | null = null;
+  const occupiedServers: net.Server[] = [];
+
+  /** A port nothing listens on (bound once to learn it, then released). */
+  async function freePort(): Promise<number> {
+    const server = net.createServer();
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const { port } = server.address() as net.AddressInfo;
+    await new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve();
+      });
+    });
+    return port;
+  }
+
+  /** A port another listener holds for the rest of the test. */
+  async function occupiedPort(): Promise<number> {
+    const server = net.createServer();
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    occupiedServers.push(server);
+    return (server.address() as net.AddressInfo).port;
+  }
+
+  beforeEach(async () => {
     settings.clear();
     secrets.clear();
+    settings.set(HOBBYIST_SETTING_KEYS.localApiPort, String(await freePort()));
     harness.handle.mockReset();
     harness.on.mockReset();
     harness.invoke.clear();
     harness.handle.mockImplementation((channel: string, fn: (...args: unknown[]) => unknown) => {
       harness.invoke.set(channel, fn);
     });
-    registerLocalApiIpcHandlers({
+    dispose = registerLocalApiIpcHandlers({
       ipcMain: { handle: harness.handle, on: harness.on },
       assertIpcSender: vi.fn(),
       validateIpcSender: vi.fn(() => true),
@@ -85,7 +116,16 @@ describe('localApi IPC handlers', () => {
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    dispose?.();
+    dispose = null;
+    for (const server of occupiedServers.splice(0)) {
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    }
     settings.clear();
     secrets.clear();
   });
@@ -125,6 +165,43 @@ describe('localApi IPC handlers', () => {
       /invalid password/,
     );
     expect(secrets.get(LOCAL_API_SECRET_KEY)).toBeUndefined();
+  });
+
+  it('refuses a user id with a colon, which HTTP Basic could never match', async () => {
+    const setCreds = harness.invoke.get('localApi:setCredentials');
+    await expect(
+      setCreds!({}, { userId: 'bot:one', password: 'hunter2-long-enough' }),
+    ).rejects.toThrow(/userId must not contain a colon/);
+    expect(secrets.get(LOCAL_API_SECRET_KEY)).toBeUndefined();
+  });
+
+  it('leaves the API off and says the port is in use when listen fails', async () => {
+    const port = await occupiedPort();
+    settings.set(HOBBYIST_SETTING_KEYS.localApiPort, String(port));
+    const setCreds = harness.invoke.get('localApi:setCredentials');
+    await setCreds!({}, { userId: 'bot', password: 'hunter2-long-enough' });
+    const setEnabled = harness.invoke.get('localApi:setEnabled');
+    await expect(setEnabled!({}, true)).rejects.toThrow(`localApi: port ${port} is in use`);
+    expect(settings.get(HOBBYIST_SETTING_KEYS.localApiEnabled)).not.toBe('true');
+    const status = await callStatus();
+    expect(status.enabled).toBe(false);
+    expect(status.listening).toBe(false);
+  });
+
+  it('turns the API off when a credential change cannot restart the listener', async () => {
+    const setCreds = harness.invoke.get('localApi:setCredentials');
+    await setCreds!({}, { userId: 'bot', password: 'hunter2-long-enough' });
+    const setEnabled = harness.invoke.get('localApi:setEnabled');
+    expect(((await setEnabled!({}, true)) as LocalApiStatus).listening).toBe(true);
+    // The saved port moves to one another program holds; the restart on rotation fails.
+    settings.set(HOBBYIST_SETTING_KEYS.localApiPort, String(await occupiedPort()));
+    await expect(setCreds!({}, { userId: 'bot', password: 'another-long-secret' })).rejects.toThrow(
+      /is in use/,
+    );
+    expect(settings.get(HOBBYIST_SETTING_KEYS.localApiEnabled)).toBe('false');
+    const status = await callStatus();
+    expect(status.enabled).toBe(false);
+    expect(status.listening).toBe(false);
   });
 
   it('refuses to enable without credentials', async () => {

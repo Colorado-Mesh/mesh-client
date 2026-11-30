@@ -9644,7 +9644,10 @@
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Před povolením místního API uložte uživatelské ID a heslo.",
     "passwordTooShort": "Heslo musí mít alespoň {{min}} znaků.",
-    "passwordHint": "Alespoň {{min}} znaků. Preferujte dlouhé náhodné tajemství — místní procesy mohou rychle zkoušet Basic auth."
+    "passwordHint": "Alespoň {{min}} znaků. Preferujte dlouhé náhodné tajemství — místní procesy mohou rychle zkoušet Basic auth.",
+    "userIdColon": "ID uživatele nesmí obsahovat dvojtečku (:).",
+    "portInUse": "Port {{port}} je používán jiným programem. Vyberte jiný port, použijte jej a znovu povolte místní rozhraní API.",
+    "notListening": "Místní rozhraní API je zapnuté, ale neposlouchá na portu {{port}}. Tento port může používat jiný program; použijte jiný."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

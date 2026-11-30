@@ -17,6 +17,10 @@ import { buttonClassName } from './ui/Button';
 import { DocsSiteLink } from './ui/DocsSiteLink';
 import { INPUT_BOX_CLASS } from './ui/formClasses';
 
+function errorMessageOf(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
 export default function LocalApiSettingsSection() {
   const { t } = useTranslation();
   const id = useId();
@@ -77,8 +81,14 @@ export default function LocalApiSettingsSection() {
         await refresh();
       }
     } catch (e: unknown) {
-      setError(t('localApi.saveFailed'));
+      // A failed restart on the new port leaves the API off (main stores it as off).
+      setError(
+        errorMessageOf(e).includes('is in use')
+          ? t('localApi.portInUse', { port: portNum })
+          : t('localApi.saveFailed'),
+      );
       console.warn('mcL1536 [LocalApiSettingsSection] applyPort failed ' + errLikeToLogString(e));
+      await refresh();
     } finally {
       setBusy(false);
     }
@@ -92,24 +102,20 @@ export default function LocalApiSettingsSection() {
     setBusy(true);
     setError(null);
     try {
-      mergeAppSetting(
-        HOBBYIST_SETTING_KEYS.localApiEnabled,
-        enabled ? 'true' : 'false',
-        'LocalApiSettingsSection',
-      );
-      await window.electronAPI.appSettings.set(
-        HOBBYIST_SETTING_KEYS.localApiEnabled,
-        enabled ? 'true' : 'false',
-      );
+      // Main stores the enabled flag itself, and only once the listener is up.
       const next = await window.electronAPI.localApi.setEnabled(enabled);
       setStatus(next);
     } catch (e: unknown) {
+      const message = errorMessageOf(e);
       setError(
-        e instanceof Error && e.message.includes('credentials required')
+        message.includes('credentials required')
           ? t('localApi.enableNeedsCredentials')
-          : t('localApi.saveFailed'),
+          : message.includes('is in use')
+            ? t('localApi.portInUse', { port: status?.port ?? portNum })
+            : t('localApi.saveFailed'),
       );
       console.warn('mcL1537 [LocalApiSettingsSection] setEnabled failed ' + errLikeToLogString(e));
+      await refresh();
     } finally {
       setBusy(false);
     }
@@ -119,6 +125,11 @@ export default function LocalApiSettingsSection() {
     const trimmedUser = userId.trim();
     if (!trimmedUser || !password) {
       setError(t('localApi.credentialsRequired'));
+      return;
+    }
+    // HTTP Basic splits at the first colon, so this user ID could never sign in.
+    if (trimmedUser.includes(':')) {
+      setError(t('localApi.userIdColon'));
       return;
     }
     if (password.length < LOCAL_API_PASSWORD_MIN_LENGTH) {
@@ -135,10 +146,18 @@ export default function LocalApiSettingsSection() {
       setPassword('');
       setStatus(next);
     } catch (e: unknown) {
-      setError(t('localApi.saveFailed'));
+      const message = errorMessageOf(e);
+      setError(
+        message.includes('must not contain a colon')
+          ? t('localApi.userIdColon')
+          : message.includes('is in use')
+            ? t('localApi.portInUse', { port: status?.port ?? portNum })
+            : t('localApi.saveFailed'),
+      );
       console.warn(
         'mcL1539 [LocalApiSettingsSection] setCredentials failed ' + errLikeToLogString(e),
       );
+      await refresh();
     } finally {
       setBusy(false);
     }
@@ -281,6 +300,10 @@ export default function LocalApiSettingsSection() {
       {status?.listening ? (
         <p className="text-muted pl-6 text-xs" aria-live="polite">
           {t('localApi.listening', { url: listenUrl ?? '' })}
+        </p>
+      ) : status?.enabled ? (
+        <p className="pl-6 text-xs text-orange-400" aria-live="polite">
+          {t('localApi.notListening', { port: status.port })}
         </p>
       ) : null}
       <div

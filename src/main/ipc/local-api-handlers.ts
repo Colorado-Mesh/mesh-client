@@ -90,6 +90,10 @@ function validateCredentialsInput(creds: unknown): asserts creds is LocalApiCred
   if (!userId || userId.length > LOCAL_API_USER_ID_MAX) {
     throw new Error('localApi:setCredentials: invalid userId');
   }
+  // HTTP Basic splits `userid:password` at the first colon, so such an id could never log in.
+  if (userId.includes(':')) {
+    throw new Error('localApi:setCredentials: userId must not contain a colon');
+  }
   if (
     !c.password ||
     c.password.length < LOCAL_API_PASSWORD_MIN_LENGTH ||
@@ -191,11 +195,28 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
     serverHandle = await factory.start();
   };
 
+  /**
+   * Store `enabled` only once it is true of the listener: a start that fails (port in use)
+   * leaves the API off, saved as off, and throws a message the Settings section can show.
+   */
   const applyEnabledState = async (): Promise<void> => {
     const db = deps.getDatabase();
-    writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, enabled);
-    if (enabled) await startServer();
-    else await stopServer();
+    if (!enabled) {
+      writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
+      await stopServer();
+      return;
+    }
+    try {
+      await startServer();
+    } catch (e: unknown) {
+      enabled = false;
+      writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
+      if ((e as NodeJS.ErrnoException | null)?.code === 'EADDRINUSE') {
+        throw new Error(`localApi: port ${String(listenPort)} is in use`);
+      }
+      throw e;
+    }
+    writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, true);
   };
 
   deps.ipcMain.on(
@@ -265,7 +286,7 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
     }
     authEnabled = nextAuth;
     writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiAuthEnabled, authEnabled);
-    if (enabled) await startServer();
+    if (enabled) await applyEnabledState();
     return statusSnapshot();
   });
 
@@ -278,7 +299,7 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       true,
     );
     await loadSettings();
-    if (enabled) await startServer();
+    if (enabled) await applyEnabledState();
     return statusSnapshot();
   });
 
