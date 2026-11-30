@@ -105,7 +105,12 @@ async function refreshViaSerialInfo(
     }
     const deadline = Date.now() + MESHCOM_SERIAL_INFO_BUDGET_MS;
     let warnedEmpty = false;
-    while (!hasMeshcomSerialCallsign(handle) && Date.now() < deadline) {
+    // A collect always sleeps the full window. Starting one the remaining
+    // budget cannot cover overshoots the probe and looks like link death.
+    while (
+      !hasMeshcomSerialCallsign(handle) &&
+      deadline - Date.now() >= MESHCOM_SERIAL_INFO_COLLECT_MS
+    ) {
       await collectAndMergeSerialInfo(handle, lines, sendMeshcomDeviceCommand);
       if (hasMeshcomSerialCallsign(handle)) break;
       if (!warnedEmpty) {
