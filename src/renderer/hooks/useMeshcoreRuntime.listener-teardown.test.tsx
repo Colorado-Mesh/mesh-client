@@ -218,7 +218,9 @@ describe('useMeshcoreRuntime connection listener teardown', () => {
       radioFreq: 902_000_000,
     });
     getContactsMock.mockResolvedValue([]);
-    getChannelsMock.mockResolvedValue([]);
+    getChannelsMock.mockResolvedValue([
+      { channelIdx: 0, name: 'Public', secret: new Uint8Array(16) },
+    ]);
   });
 
   it('removes all persistent conn.on handlers after disconnect()', async () => {

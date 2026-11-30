@@ -288,7 +288,7 @@ import {
   runMeshcoreAnonOwnerRequest,
   runMeshcoreAnonRegionsRequest,
 } from '../lib/meshcoreAnonRequestRpc';
-import { readMeshcoreChannelsWithRetry } from '../lib/meshcoreChannelFetch';
+import { fetchMeshcoreInitChannels } from '../lib/meshcoreChannelFetch';
 import {
   buildMeshcoreOutboundTapbackWire,
   MESHCORE_TXT_TYPE_CLI_COMMAND,
@@ -3446,16 +3446,25 @@ export function useMeshcoreRuntime() {
             })(),
           );
           observeMeshcoreSetupAbort(parallelContactsPromise);
-          const channelsPromise = awaitUnlessMeshcoreSetupCancelled(
-            setupGen,
-            readMeshcoreChannelsWithRetry(
-              () => withTimeout(conn.getChannels(), MESHCORE_INIT_TIMEOUT_MS, 'getChannels'),
-              { isCancelled: () => meshcoreSetupGenerationRef.current !== setupGen },
-            ),
-          );
+          // Do not overlap getChannels with self-info/contacts: meshcore.js truncates the
+          // channel list on any concurrent companion Err. Wait for contacts, then dump.
           void (async () => {
             try {
-              const rawChannels = await channelsPromise;
+              await parallelContactsPromise;
+              const assertCurrent = () => {
+                if (meshcoreSetupGenerationRef.current !== setupGen) {
+                  throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
+                }
+              };
+              const rawChannels = await awaitUnlessMeshcoreSetupCancelled(
+                setupGen,
+                fetchMeshcoreInitChannels(conn, {
+                  isCancelled: () => meshcoreSetupGenerationRef.current !== setupGen,
+                  assertCurrent,
+                  sdkRead: () =>
+                    withTimeout(conn.getChannels(), MESHCORE_INIT_TIMEOUT_MS, 'getChannels'),
+                }),
+              );
               setChannels((previous) => reconcileRadioChatChannels(previous, rawChannels));
             } catch (e) {
               if (isMeshcoreSetupAbortError(e)) return;
@@ -3866,10 +3875,17 @@ export function useMeshcoreRuntime() {
             const getChannelsStart = performance.now();
             try {
               // Race: peer FIN after burst must not hang getChannels until MESHCORE_INIT_TIMEOUT.
-              const channelsWork = readMeshcoreChannelsWithRetry(
-                () => withTimeout(conn.getChannels(), MESHCORE_INIT_TIMEOUT_MS, 'getChannels'),
-                { isCancelled: () => meshcoreSetupGenerationRef.current !== setupGen },
-              );
+              const assertCurrent = () => {
+                if (meshcoreSetupGenerationRef.current !== setupGen) {
+                  throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
+                }
+              };
+              const channelsWork = fetchMeshcoreInitChannels(conn, {
+                isCancelled: () => meshcoreSetupGenerationRef.current !== setupGen,
+                assertCurrent,
+                sdkRead: () =>
+                  withTimeout(conn.getChannels(), MESHCORE_INIT_TIMEOUT_MS, 'getChannels'),
+              });
               const rawChannels = await awaitUnlessMeshcoreSetupCancelled(
                 setupGen,
                 (async () => {

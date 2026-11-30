@@ -51,7 +51,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
     getContacts = getContactsMock;
     importContact = importContactMock;
     removeContact = vi.fn().mockResolvedValue(undefined);
-    getChannels = vi.fn().mockResolvedValue([]);
+    getChannels = vi
+      .fn()
+      .mockResolvedValue([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
     deviceQuery = deviceQueryMock;
     syncDeviceTime = vi.fn().mockResolvedValue(undefined);
     getBatteryVoltage = vi.fn().mockResolvedValue({ batteryMilliVolts: 4200 });

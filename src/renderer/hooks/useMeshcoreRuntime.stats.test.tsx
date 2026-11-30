@@ -177,7 +177,9 @@ describe('useMeshcoreRuntime stats parsing', () => {
       radioFreq: 902_000_000,
     });
     getContactsMock.mockResolvedValue([]);
-    getChannelsMock.mockResolvedValue([]);
+    getChannelsMock.mockResolvedValue([
+      { channelIdx: 0, name: 'Public', secret: new Uint8Array(16) },
+    ]);
     getStatsCoreMock.mockResolvedValue({
       type: 0,
       raw: (() => {

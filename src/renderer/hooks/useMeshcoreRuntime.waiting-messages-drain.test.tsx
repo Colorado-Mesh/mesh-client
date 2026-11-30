@@ -204,7 +204,9 @@ describe('useMeshcoreRuntime waiting messages drain', () => {
       radioFreq: 902_000_000,
     });
     getContactsMock.mockResolvedValue([]);
-    getChannelsMock.mockResolvedValue([]);
+    getChannelsMock.mockResolvedValue([
+      { channelIdx: 0, name: 'Public', secret: new Uint8Array(16) },
+    ]);
     getWaitingMessagesMock.mockResolvedValue([]);
     syncNextMessageMock.mockResolvedValue(null);
   });

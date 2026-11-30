@@ -85,7 +85,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
         outPath: new Uint8Array([REMOTE_PUBKEY[0], 0, 0]),
       },
     ]);
-    getChannels = vi.fn().mockResolvedValue([]);
+    getChannels = vi
+      .fn()
+      .mockResolvedValue([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
     deviceQuery = vi.fn().mockResolvedValue({
       firmwareVer: 1,
       firmware_build_date: 'test',

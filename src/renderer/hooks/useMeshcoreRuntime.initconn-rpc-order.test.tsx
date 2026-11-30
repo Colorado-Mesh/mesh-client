@@ -209,7 +209,14 @@ function installSequentialInitGates(callOrder: string[]) {
     callOrder.push('getChannels:start');
     await channelsGate.promise;
     callOrder.push('getChannels:end');
-    return [];
+    // Non-empty so fetchMeshcoreInitChannels skips indexed fallback (sendToRadioFrame is stubbed).
+    return [
+      {
+        channelIdx: 0,
+        name: 'Public',
+        secret: new Uint8Array(16),
+      },
+    ];
   });
 
   return { selfInfoGate, contactsGate, channelsGate };

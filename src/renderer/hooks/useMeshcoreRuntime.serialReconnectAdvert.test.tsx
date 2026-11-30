@@ -59,7 +59,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
       radioCr: 5,
     });
     getContacts = vi.fn().mockResolvedValue([]);
-    getChannels = vi.fn().mockResolvedValue([]);
+    getChannels = vi
+      .fn()
+      .mockResolvedValue([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
     syncDeviceTime = vi.fn().mockResolvedValue(undefined);
     getBatteryVoltage = vi.fn().mockResolvedValue({ batteryMilliVolts: 4200 });
     sendFloodAdvert = vi.fn().mockResolvedValue(undefined);

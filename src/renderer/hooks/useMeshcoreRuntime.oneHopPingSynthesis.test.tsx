@@ -149,7 +149,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
     close = vi.fn().mockResolvedValue(undefined);
     getSelfInfo = getSelfInfoMock;
     getContacts = getContactsMock;
-    getChannels = vi.fn().mockResolvedValue([]);
+    getChannels = vi
+      .fn()
+      .mockResolvedValue([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
     deviceQuery = vi.fn().mockResolvedValue({
       firmwareVer: 1,
       firmware_build_date: 'test',
