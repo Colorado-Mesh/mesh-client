@@ -980,7 +980,9 @@ export interface ElectronAPI {
         on_radio?: number | null;
         last_synced_from_radio?: string | null;
       }[],
-      radioSnapshotBefore?: string,
+      radioSnapshotBefore: string | undefined,
+      /** Mesh-profile bucket the batch belongs to (rows default to it; snapshot reset is scoped). */
+      identityId: string,
     ) => Promise<number>;
     updateMeshcoreContactRfTransport: (
       nodeId: number,
@@ -1032,9 +1034,9 @@ export interface ElectronAPI {
     deleteMeshcoreContactsNeverAdvertised: () => Promise<void>;
     deleteMeshcoreContactsByAge: (days: number) => Promise<void>;
     pruneMeshcoreContactsByCount: (maxCount: number) => Promise<DbPruneResult>;
-    clearMeshcoreRepeaters: () => Promise<void>;
-    clearMeshcoreRooms: () => Promise<void>;
-    markAllMeshcoreContactsOffRadio: () => Promise<void>;
+    clearMeshcoreRepeaters: (identityId: string) => Promise<void>;
+    clearMeshcoreRooms: (identityId: string) => Promise<void>;
+    markAllMeshcoreContactsOffRadio: (identityId: string) => Promise<void>;
     getMeshcoreContactCount: () => Promise<number>;
     deleteMeshcoreContactsWithoutPubkey: () => Promise<{
       deleted: number;
@@ -1049,6 +1051,7 @@ export interface ElectronAPI {
     } | null>;
     updateMeshcoreContactNickname: (nodeId: number, nickname: string | null) => Promise<void>;
     updateMeshcoreContactFavorited: (
+      identityId: string,
       nodeId: number,
       favorited: boolean,
       publicKeyHex?: string | null,

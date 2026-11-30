@@ -25,6 +25,7 @@ import {
   createMeshcoreRepeaterCliQueue,
   redactMeshcoreCliSecrets,
 } from '@/renderer/lib/meshcoreRepeaterCliQueue';
+import { getActiveMeshProfileHistoryIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
 import {
   MESH_PROFILE_HISTORY_IDENTITY_EVENT,
   type MeshProfileHistoryIdentityDetail,
@@ -852,15 +853,25 @@ interface MeshcoreContactPersistOpts {
   radioSnapshotBefore?: string;
 }
 
+/**
+ * SQLite bucket for MeshCore writes: the live identity, else the active mesh profile's history
+ * id (Home's offline id when no profile is active). Never Home while a travel profile is active.
+ */
+function meshcoreDbIdentityId(liveIdentityId: string | null): string {
+  return liveIdentityId ?? getActiveMeshProfileHistoryIdentityId('meshcore');
+}
+
 async function persistMeshcoreContactRows(
   rows: ReturnType<typeof contactToDbRow>[],
   opts: MeshcoreContactPersistOpts | undefined,
+  identityId: string,
 ): Promise<void> {
   if (rows.length === 0 && opts?.radioSnapshotBefore === undefined) return;
-  const persist =
-    opts?.radioSnapshotBefore !== undefined
-      ? window.electronAPI.db.saveMeshcoreContactsBatch(rows, opts.radioSnapshotBefore)
-      : window.electronAPI.db.saveMeshcoreContactsBatch(rows);
+  const persist = window.electronAPI.db.saveMeshcoreContactsBatch(
+    rows,
+    opts?.radioSnapshotBefore,
+    identityId,
+  );
   if (opts?.awaitPersistence) {
     await persist;
     opts.assertCurrent?.();
@@ -1319,11 +1330,12 @@ function buildMeshcoreLocalStats(input: MeshcoreLocalStatsInput): MeshCoreLocalS
 async function saveOffloadedContactRows(
   rows: ReturnType<typeof contactToDbRow>[],
   onProgress: MeshcoreOffloadFromRadioOptions['onProgress'],
+  identityId: string,
 ): Promise<void> {
   onProgress?.({ phase: 'saving', current: 0, total: rows.length });
   if (rows.length === 0) return;
   try {
-    await window.electronAPI.db.saveMeshcoreContactsBatch(rows);
+    await window.electronAPI.db.saveMeshcoreContactsBatch(rows, undefined, identityId);
   } catch (e: unknown) {
     console.warn(
       'mcL1258 [useMeshcoreRuntime] offloadContactsFromRadio saveMeshcoreContactsBatch error ' +
@@ -2660,6 +2672,8 @@ export function useMeshcoreRuntime() {
         radioSnapshotBefore?: string;
       },
     ): Promise<Map<number, MeshNode>> => {
+      // Bind the batch to this sync's profile now: teardown nulls the live ref mid-sync.
+      const persistIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
       const prevSnap = opts?.previousNodes ?? new Map<number, MeshNode>();
       const nextNodes = new Map<number, MeshNode>();
       // Persisted hop counts from `nodes` are the source of truth across app restarts and
@@ -2723,7 +2737,7 @@ export function useMeshcoreRuntime() {
           ),
         );
       }
-      await persistMeshcoreContactRows(pendingDbRows, opts);
+      await persistMeshcoreContactRows(pendingDbRows, opts, persistIdentityId);
       if (staged) {
         opts?.assertCurrent?.();
         mergeLiveMapChanges(baselinePubKeys, pubKeyMapRef.current, buildPubKeys);
@@ -3791,7 +3805,9 @@ export function useMeshcoreRuntime() {
         let newNodes = previousNodesBaseline;
         if (contactsDumpOk) {
           try {
-            await window.electronAPI.db.markAllMeshcoreContactsOffRadio();
+            await window.electronAPI.db.markAllMeshcoreContactsOffRadio(
+              meshcoreDbIdentityId(identityId),
+            );
           } catch (e) {
             console.warn(
               'mcL1214 [useMeshcoreRuntime] initConn markAllMeshcoreContactsOffRadio failed ' +
@@ -6458,10 +6474,11 @@ export function useMeshcoreRuntime() {
   );
 
   const clearAllRepeaters = useCallback(async () => {
+    const dbIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
     let dbContacts: MeshcoreContactDbRow[];
     try {
       dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
-        meshcoreIdentityIdRef.current ?? OFFLINE_MESHCORE_IDENTITY_ID,
+        dbIdentityId,
       )) as MeshcoreContactDbRow[];
     } catch (e: unknown) {
       console.warn(
@@ -6475,7 +6492,7 @@ export function useMeshcoreRuntime() {
       selfNodeId: myNodeNumRef.current,
       nodes,
       dbContacts,
-      clearDbRepeaters: () => window.electronAPI.db.clearMeshcoreRepeaters(),
+      clearDbRepeaters: () => window.electronAPI.db.clearMeshcoreRepeaters(dbIdentityId),
     });
     applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
   }, [applyMeshcoreContactRemoval, nodes]);
@@ -6489,10 +6506,11 @@ export function useMeshcoreRuntime() {
       meshcoreIdentityIdRef.current === sessionIdentity &&
       meshcoreSetupGenerationRef.current === sessionGeneration;
 
+    const dbIdentityId = meshcoreDbIdentityId(sessionIdentity);
     let dbContacts: MeshcoreContactDbRow[];
     try {
       dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
-        meshcoreIdentityIdRef.current ?? OFFLINE_MESHCORE_IDENTITY_ID,
+        dbIdentityId,
       )) as MeshcoreContactDbRow[];
     } catch (e: unknown) {
       console.warn(
@@ -6510,7 +6528,7 @@ export function useMeshcoreRuntime() {
         selfNodeId: myNodeNumRef.current,
         nodes,
         dbContacts,
-        clearDbRooms: () => window.electronAPI.db.clearMeshcoreRooms(),
+        clearDbRooms: () => window.electronAPI.db.clearMeshcoreRooms(dbIdentityId),
       });
       if (!sessionStillCurrent()) return;
       applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
@@ -6529,7 +6547,7 @@ export function useMeshcoreRuntime() {
           selfNodeId: myNodeNumRef.current,
           nodes,
           dbContacts,
-          clearDbRooms: () => window.electronAPI.db.clearMeshcoreRooms(),
+          clearDbRooms: () => window.electronAPI.db.clearMeshcoreRooms(dbIdentityId),
         });
       },
     );
@@ -6625,7 +6643,7 @@ export function useMeshcoreRuntime() {
         );
       }
       const toRemove = pendingDbRows.length;
-      await saveOffloadedContactRows(pendingDbRows, onProgress);
+      await saveOffloadedContactRows(pendingDbRows, onProgress, meshcoreDbIdentityId(identityId));
       throwIfMeshcoreOffloadAborted(signal);
       // Offloaded contacts leave the radio but stay in SQLite (on_radio=1) — keep their pubkey
       // hex in the map so the Contacts list / node detail can still show/copy the real key.
@@ -10681,7 +10699,13 @@ export function useMeshcoreRuntime() {
         nodeId,
       );
       try {
-        await window.electronAPI.db.updateMeshcoreContactFavorited(nodeId, favorited, hex);
+        // Same bucket the store patch above used, so the favorite stays in this profile.
+        await window.electronAPI.db.updateMeshcoreContactFavorited(
+          storeId ?? meshcoreDbIdentityId(null),
+          nodeId,
+          favorited,
+          hex,
+        );
       } catch (e) {
         console.warn(
           'mcL1307 [useMeshcoreRuntime] updateMeshcoreContactFavorited error ' +
