@@ -4,7 +4,13 @@ import { useMapToolStore } from './mapToolStore';
 
 describe('mapToolStore', () => {
   beforeEach(() => {
-    useMapToolStore.setState({ measureActive: false });
+    useMapToolStore.setState({
+      measureActive: false,
+      sitePlannerActive: false,
+      profileActive: false,
+      wardrivePanelOpen: false,
+      profileEndpoints: [],
+    });
   });
 
   it('defaults measureActive to false', () => {
@@ -16,5 +22,17 @@ describe('mapToolStore', () => {
     expect(useMapToolStore.getState().measureActive).toBe(true);
     useMapToolStore.getState().setMeasureActive(false);
     expect(useMapToolStore.getState().measureActive).toBe(false);
+  });
+
+  it('makes site planner and wardrive panels exclusive', () => {
+    useMapToolStore.getState().setWardrivePanelOpen(true);
+    expect(useMapToolStore.getState().wardrivePanelOpen).toBe(true);
+    useMapToolStore.getState().setSitePlannerActive(true);
+    expect(useMapToolStore.getState()).toMatchObject({
+      sitePlannerActive: true,
+      wardrivePanelOpen: false,
+      measureActive: false,
+      profileActive: false,
+    });
   });
 });

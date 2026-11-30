@@ -32,6 +32,7 @@ import type {
 import { estimateMaxRangeM, siteToLinkBudgetParams } from '@/shared/sitePlanner/linkBudget';
 
 import { MAP_CONTROL_CLASS, MAP_OVERLAY_PANEL_CLASS } from './mapControlClasses';
+import { MapLeftToolSlot } from './MapLeftToolRail';
 import { SitePlannerLayer } from './SitePlannerLayer';
 
 /** Fixed Mid/Long-Fast-equivalent defaults when SF/BW UI is hidden (Meshtastic / Reticulum). */
@@ -180,223 +181,221 @@ export function SitePlannerControls({
 
   return (
     <>
-      <div className="leaflet-top leaflet-left" style={{ pointerEvents: 'none' }}>
-        <div
-          ref={controlRef}
-          className="leaflet-control flex flex-col items-start gap-1"
-          style={{ marginTop: '216px', pointerEvents: 'auto' }}
-        >
-          <button
-            type="button"
-            aria-pressed={active}
-            aria-label={t(active ? 'sitePlanner.stopAria' : 'sitePlanner.startAria')}
-            title={t(active ? 'sitePlanner.stopAria' : 'sitePlanner.startAria')}
-            className={MAP_CONTROL_CLASS}
-            onClick={(e) => {
-              e.stopPropagation();
-              toggle();
-            }}
-          >
-            <RadioTower aria-hidden className="h-3.5 w-3.5" />
-            {t('sitePlanner.button')}
-          </button>
-          {active ? (
-            <div
-              className={`${MAP_OVERLAY_PANEL_CLASS} w-64 text-xs`}
-              role="region"
-              aria-label={t('sitePlanner.panelAria')}
+      <MapLeftToolSlot
+        chrome={
+          <div ref={controlRef} className="flex flex-col items-start gap-1">
+            <button
+              type="button"
+              aria-pressed={active}
+              aria-label={t(active ? 'sitePlanner.stopAria' : 'sitePlanner.startAria')}
+              title={t(active ? 'sitePlanner.stopAria' : 'sitePlanner.startAria')}
+              className={MAP_CONTROL_CLASS}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggle();
+              }}
             >
-              <p className="text-ink-300">{t('sitePlanner.hintHorizon')}</p>
-              <p className="text-ink-400 text-2xs">
-                {t('sitePlanner.rangeEstimate', { km: previewRangeKm.toFixed(1) })}
-              </p>
-              <label className="text-ink-300 col-span-2 mt-2 flex flex-col gap-0.5">
-                <span>{t('sitePlanner.antennaHeight')}</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={0.5}
-                  className="bg-ink-900 border-ink-600 rounded-control border px-2 py-1"
-                  aria-label={t('sitePlanner.antennaHeightAria')}
-                  value={defaults.antennaHeightM}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) setDefaults({ antennaHeightM: Math.max(0, v) });
-                  }}
-                />
-              </label>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {isMeshcom ? (
-                  <label className="text-ink-300 col-span-2 flex flex-col gap-0.5">
-                    <span>{t('sitePlanner.meshcomCountry')}</span>
-                    <select
-                      className="bg-ink-900 border-ink-600 rounded-control border px-1 py-1"
-                      aria-label={t('sitePlanner.meshcomCountryAria')}
-                      value={meshcomCountryCode}
-                      onChange={(e) => {
-                        setMeshcomCountryCode(e.target.value);
-                      }}
-                    >
-                      {MESHCOM_COUNTRY_PROFILES.map((profile) => (
-                        <option key={profile.code} value={profile.code}>
-                          {meshcomCountryOptionLabel(profile)}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="text-ink-400 text-2xs">
-                      {t('sitePlanner.meshcomFixedRf', {
-                        freq: meshcomFreqLabel || t('common.emDash'),
-                        sf: defaults.spreadingFactor,
-                        bw: defaults.bandwidthKhz,
-                      })}
-                    </span>
-                  </label>
-                ) : null}
-                {showFreeFreqControls ? (
-                  <label className="text-ink-300 flex flex-col gap-0.5">
-                    <span>{t('sitePlanner.frequency')}</span>
-                    <select
-                      className="bg-ink-900 border-ink-600 rounded-control border px-1 py-1"
-                      aria-label={t('sitePlanner.frequencyAria')}
-                      value={defaults.frequencyMhz}
-                      onChange={(e) => {
-                        setDefaults({
-                          frequencyMhz: Number(e.target.value) as SitePlannerFrequencyMhz,
-                        });
-                      }}
-                    >
-                      {SITE_PLANNER_FREQ_OPTIONS.map((mhz) => (
-                        <option key={mhz} value={mhz}>
-                          {mhz}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
-                <label
-                  className={`text-ink-300 flex flex-col gap-0.5 ${isMeshcom ? 'col-span-2' : ''}`}
-                >
-                  <span>{t('sitePlanner.txPower')}</span>
+              <RadioTower aria-hidden className="h-3.5 w-3.5" />
+              {t('sitePlanner.button')}
+            </button>
+            {active ? (
+              <div
+                className={`${MAP_OVERLAY_PANEL_CLASS} w-64 text-xs`}
+                role="region"
+                aria-label={t('sitePlanner.panelAria')}
+              >
+                <p className="text-ink-300">{t('sitePlanner.hintHorizon')}</p>
+                <p className="text-ink-400 text-2xs">
+                  {t('sitePlanner.rangeEstimate', { km: previewRangeKm.toFixed(1) })}
+                </p>
+                <label className="text-ink-300 col-span-2 mt-2 flex flex-col gap-0.5">
+                  <span>{t('sitePlanner.antennaHeight')}</span>
                   <input
                     type="number"
+                    min={0}
+                    step={0.5}
                     className="bg-ink-900 border-ink-600 rounded-control border px-2 py-1"
-                    aria-label={t('sitePlanner.txPowerAria')}
-                    value={defaults.txPowerDbm}
+                    aria-label={t('sitePlanner.antennaHeightAria')}
+                    value={defaults.antennaHeightM}
                     onChange={(e) => {
                       const v = Number(e.target.value);
-                      if (Number.isFinite(v)) setDefaults({ txPowerDbm: v });
+                      if (Number.isFinite(v)) setDefaults({ antennaHeightM: Math.max(0, v) });
                     }}
                   />
                 </label>
-                {showSfBwControls ? (
-                  <label className="text-ink-300 flex flex-col gap-0.5">
-                    <span>{t('sitePlanner.spreadingFactor')}</span>
-                    <select
-                      className="bg-ink-900 border-ink-600 rounded-control border px-1 py-1"
-                      aria-label={t('sitePlanner.spreadingFactorAria')}
-                      value={defaults.spreadingFactor}
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {isMeshcom ? (
+                    <label className="text-ink-300 col-span-2 flex flex-col gap-0.5">
+                      <span>{t('sitePlanner.meshcomCountry')}</span>
+                      <select
+                        className="bg-ink-900 border-ink-600 rounded-control border px-1 py-1"
+                        aria-label={t('sitePlanner.meshcomCountryAria')}
+                        value={meshcomCountryCode}
+                        onChange={(e) => {
+                          setMeshcomCountryCode(e.target.value);
+                        }}
+                      >
+                        {MESHCOM_COUNTRY_PROFILES.map((profile) => (
+                          <option key={profile.code} value={profile.code}>
+                            {meshcomCountryOptionLabel(profile)}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="text-ink-400 text-2xs">
+                        {t('sitePlanner.meshcomFixedRf', {
+                          freq: meshcomFreqLabel || t('common.emDash'),
+                          sf: defaults.spreadingFactor,
+                          bw: defaults.bandwidthKhz,
+                        })}
+                      </span>
+                    </label>
+                  ) : null}
+                  {showFreeFreqControls ? (
+                    <label className="text-ink-300 flex flex-col gap-0.5">
+                      <span>{t('sitePlanner.frequency')}</span>
+                      <select
+                        className="bg-ink-900 border-ink-600 rounded-control border px-1 py-1"
+                        aria-label={t('sitePlanner.frequencyAria')}
+                        value={defaults.frequencyMhz}
+                        onChange={(e) => {
+                          setDefaults({
+                            frequencyMhz: Number(e.target.value) as SitePlannerFrequencyMhz,
+                          });
+                        }}
+                      >
+                        {SITE_PLANNER_FREQ_OPTIONS.map((mhz) => (
+                          <option key={mhz} value={mhz}>
+                            {mhz}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                  <label
+                    className={`text-ink-300 flex flex-col gap-0.5 ${isMeshcom ? 'col-span-2' : ''}`}
+                  >
+                    <span>{t('sitePlanner.txPower')}</span>
+                    <input
+                      type="number"
+                      className="bg-ink-900 border-ink-600 rounded-control border px-2 py-1"
+                      aria-label={t('sitePlanner.txPowerAria')}
+                      value={defaults.txPowerDbm}
                       onChange={(e) => {
-                        setDefaults({
-                          spreadingFactor: Number(e.target.value) as SitePlannerSpreadingFactor,
-                        });
+                        const v = Number(e.target.value);
+                        if (Number.isFinite(v)) setDefaults({ txPowerDbm: v });
                       }}
-                    >
-                      {SITE_PLANNER_SF_OPTIONS.map((sf) => (
-                        <option key={sf} value={sf}>
-                          SF{sf}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </label>
-                ) : null}
-                {showSfBwControls ? (
-                  <label className="text-ink-300 flex flex-col gap-0.5">
-                    <span>{t('sitePlanner.bandwidth')}</span>
-                    <select
-                      className="bg-ink-900 border-ink-600 rounded-control border px-1 py-1"
-                      aria-label={t('sitePlanner.bandwidthAria')}
-                      value={defaults.bandwidthKhz}
-                      onChange={(e) => {
-                        setDefaults({
-                          bandwidthKhz: Number(e.target.value) as SitePlannerBandwidthKhz,
-                        });
-                      }}
-                    >
-                      {SITE_PLANNER_BW_OPTIONS.map((bw) => (
-                        <option key={bw} value={bw}>
-                          {bw}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
-              </div>
-              {sites.length > 0 ? (
-                <ul
-                  className="border-ink-700 max-h-32 space-y-1 overflow-y-auto border-t pt-2"
-                  aria-label={t('sitePlanner.siteListAria')}
-                >
-                  {sites.map((site) => {
-                    const rangeKm = estimateMaxRangeM(siteToLinkBudgetParams(site)) / 1000;
-                    const selected = linkSelectionIds.includes(site.id);
-                    return (
-                      <li key={site.id} className="flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          className={`min-w-0 flex-1 truncate text-left ${selected ? 'text-bright-green' : 'text-ink-100'}`}
-                          aria-pressed={selected}
-                          aria-label={t('sitePlanner.selectSiteAria', { name: site.name })}
-                          onClick={() => {
-                            toggleLinkSelection(site.id);
-                          }}
-                        >
-                          {site.name}
-                          <span className="text-ink-400 text-2xs ml-1">
-                            {t('sitePlanner.siteRange', { km: rangeKm.toFixed(1) })}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className="text-ink-400 shrink-0 hover:text-red-400"
-                          aria-label={t('sitePlanner.removeSiteAria', { name: site.name })}
-                          onClick={() => {
-                            removeSite(site.id);
-                          }}
-                        >
-                          ×
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="text-ink-400 text-2xs">{t('sitePlanner.emptySites')}</p>
-              )}
-              <div className="flex flex-wrap gap-2 pt-1">
-                <button
-                  type="button"
-                  className="bg-brand-green text-app-bg rounded-control text-2xs px-2 py-1 font-medium disabled:opacity-50"
-                  disabled={linkSelectionIds.length < 2}
-                  aria-label={t('sitePlanner.planLinkAria')}
-                  onClick={planLink}
-                >
-                  {t('sitePlanner.planLink')}
-                </button>
-                {linkSelectionIds.length > 0 ? (
+                  {showSfBwControls ? (
+                    <label className="text-ink-300 flex flex-col gap-0.5">
+                      <span>{t('sitePlanner.spreadingFactor')}</span>
+                      <select
+                        className="bg-ink-900 border-ink-600 rounded-control border px-1 py-1"
+                        aria-label={t('sitePlanner.spreadingFactorAria')}
+                        value={defaults.spreadingFactor}
+                        onChange={(e) => {
+                          setDefaults({
+                            spreadingFactor: Number(e.target.value) as SitePlannerSpreadingFactor,
+                          });
+                        }}
+                      >
+                        {SITE_PLANNER_SF_OPTIONS.map((sf) => (
+                          <option key={sf} value={sf}>
+                            SF{sf}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                  {showSfBwControls ? (
+                    <label className="text-ink-300 flex flex-col gap-0.5">
+                      <span>{t('sitePlanner.bandwidth')}</span>
+                      <select
+                        className="bg-ink-900 border-ink-600 rounded-control border px-1 py-1"
+                        aria-label={t('sitePlanner.bandwidthAria')}
+                        value={defaults.bandwidthKhz}
+                        onChange={(e) => {
+                          setDefaults({
+                            bandwidthKhz: Number(e.target.value) as SitePlannerBandwidthKhz,
+                          });
+                        }}
+                      >
+                        {SITE_PLANNER_BW_OPTIONS.map((bw) => (
+                          <option key={bw} value={bw}>
+                            {bw}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                </div>
+                {sites.length > 0 ? (
+                  <ul
+                    className="border-ink-700 max-h-32 space-y-1 overflow-y-auto border-t pt-2"
+                    aria-label={t('sitePlanner.siteListAria')}
+                  >
+                    {sites.map((site) => {
+                      const rangeKm = estimateMaxRangeM(siteToLinkBudgetParams(site)) / 1000;
+                      const selected = linkSelectionIds.includes(site.id);
+                      return (
+                        <li key={site.id} className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            className={`min-w-0 flex-1 truncate text-left ${selected ? 'text-bright-green' : 'text-ink-100'}`}
+                            aria-pressed={selected}
+                            aria-label={t('sitePlanner.selectSiteAria', { name: site.name })}
+                            onClick={() => {
+                              toggleLinkSelection(site.id);
+                            }}
+                          >
+                            {site.name}
+                            <span className="text-ink-400 text-2xs ml-1">
+                              {t('sitePlanner.siteRange', { km: rangeKm.toFixed(1) })}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className="text-ink-400 shrink-0 hover:text-red-400"
+                            aria-label={t('sitePlanner.removeSiteAria', { name: site.name })}
+                            onClick={() => {
+                              removeSite(site.id);
+                            }}
+                          >
+                            ×
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="text-ink-400 text-2xs">{t('sitePlanner.emptySites')}</p>
+                )}
+                <div className="flex flex-wrap gap-2 pt-1">
                   <button
                     type="button"
-                    className="border-ink-600 rounded-control text-2xs border px-2 py-1"
-                    aria-label={t('sitePlanner.clearSelectionAria')}
-                    onClick={clearLinkSelection}
+                    className="bg-brand-green text-app-bg rounded-control text-2xs px-2 py-1 font-medium disabled:opacity-50"
+                    disabled={linkSelectionIds.length < 2}
+                    aria-label={t('sitePlanner.planLinkAria')}
+                    onClick={planLink}
                   >
-                    {t('sitePlanner.clearSelection')}
+                    {t('sitePlanner.planLink')}
                   </button>
-                ) : null}
+                  {linkSelectionIds.length > 0 ? (
+                    <button
+                      type="button"
+                      className="border-ink-600 rounded-control text-2xs border px-2 py-1"
+                      aria-label={t('sitePlanner.clearSelectionAria')}
+                      onClick={clearLinkSelection}
+                    >
+                      {t('sitePlanner.clearSelection')}
+                    </button>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          ) : null}
-        </div>
-      </div>
+            ) : null}
+          </div>
+        }
+      />
       {sites.length > 0 ? (
         <SitePlannerLayer sites={sites} linkSelectionIds={linkSelectionIds} />
       ) : null}

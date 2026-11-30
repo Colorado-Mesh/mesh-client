@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { logCaughtDebug } from '@/renderer/lib/caughtErrorPolicy';
+import { useMapToolStore } from '@/renderer/stores/mapToolStore';
 import { useWardriveStore } from '@/renderer/stores/wardriveStore';
 import type { WardriveSessionSummary } from '@/shared/hobbyistGapsContracts';
 import type { WardriveExportFormat } from '@/shared/wardriveTypes';
 
 import { MAP_CONTROL_CLASS, MAP_OVERLAY_PANEL_CLASS } from './mapControlClasses';
+import { MapLeftToolSlot } from './MapLeftToolRail';
 import { WardriveTrackLayer } from './WardriveTrackLayer';
 
 async function refreshSessions(): Promise<WardriveSessionSummary[]> {
@@ -36,7 +38,8 @@ export function WardriveMapControls({
 }): React.JSX.Element {
   const { t } = useTranslation();
   const controlRef = useRef<HTMLDivElement>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const panelOpen = useMapToolStore((s) => s.wardrivePanelOpen);
+  const setPanelOpen = useMapToolStore((s) => s.setWardrivePanelOpen);
   const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
   const activeSession = useWardriveStore((s) => s.activeSession);
@@ -132,130 +135,128 @@ export function WardriveMapControls({
 
   return (
     <>
-      <div className="leaflet-top leaflet-left" style={{ pointerEvents: 'none' }}>
-        <div
-          ref={controlRef}
-          className="leaflet-control flex flex-col items-start gap-1"
-          style={{ marginTop: '272px', pointerEvents: 'auto' }}
-        >
-          <button
-            type="button"
-            aria-pressed={panelOpen}
-            aria-label={t(panelOpen ? 'wardrive.stopToolAria' : 'wardrive.startToolAria')}
-            title={t(panelOpen ? 'wardrive.stopToolAria' : 'wardrive.startToolAria')}
-            className={MAP_CONTROL_CLASS}
-            onClick={(e) => {
-              e.stopPropagation();
-              setPanelOpen((open) => !open);
-            }}
-          >
-            <CarFront aria-hidden className="h-3.5 w-3.5" />
-            {t('wardrive.button')}
-          </button>
-          {panelOpen ? (
-            <div
-              className={`${MAP_OVERLAY_PANEL_CLASS} w-72 text-xs`}
-              role="region"
-              aria-label={t('wardrive.panelAria')}
+      <MapLeftToolSlot
+        chrome={
+          <div ref={controlRef} className="flex flex-col items-start gap-1">
+            <button
+              type="button"
+              aria-pressed={panelOpen}
+              aria-label={t(panelOpen ? 'wardrive.stopToolAria' : 'wardrive.startToolAria')}
+              title={t(panelOpen ? 'wardrive.stopToolAria' : 'wardrive.startToolAria')}
+              className={MAP_CONTROL_CLASS}
+              onClick={(e) => {
+                e.stopPropagation();
+                setPanelOpen(!panelOpen);
+              }}
             >
-              {activeSession ? (
-                <p className="text-bright-green font-medium">
-                  {t('wardrive.recording', { label: activeSession.label })}
-                </p>
-              ) : (
-                <p className="text-ink-300">{t('wardrive.hint')}</p>
-              )}
-              {!activeSession ? (
-                <>
-                  <label className="text-ink-300 mt-2 flex flex-col gap-0.5">
-                    <span>{t('wardrive.sessionLabel')}</span>
-                    <input
-                      type="text"
-                      className="bg-ink-900 border-ink-600 rounded-control border px-2 py-1"
-                      aria-label={t('wardrive.sessionLabelAria')}
-                      value={label}
-                      onChange={(e) => {
-                        setLabel(e.target.value);
-                      }}
-                      maxLength={120}
-                    />
-                  </label>
+              <CarFront aria-hidden className="h-3.5 w-3.5" />
+              {t('wardrive.button')}
+            </button>
+            {panelOpen ? (
+              <div
+                className={`${MAP_OVERLAY_PANEL_CLASS} w-72 text-xs`}
+                role="region"
+                aria-label={t('wardrive.panelAria')}
+              >
+                {activeSession ? (
+                  <p className="text-bright-green font-medium">
+                    {t('wardrive.recording', { label: activeSession.label })}
+                  </p>
+                ) : (
+                  <p className="text-ink-300">{t('wardrive.hint')}</p>
+                )}
+                {!activeSession ? (
+                  <>
+                    <label className="text-ink-300 mt-2 flex flex-col gap-0.5">
+                      <span>{t('wardrive.sessionLabel')}</span>
+                      <input
+                        type="text"
+                        className="bg-ink-900 border-ink-600 rounded-control border px-2 py-1"
+                        aria-label={t('wardrive.sessionLabelAria')}
+                        value={label}
+                        onChange={(e) => {
+                          setLabel(e.target.value);
+                        }}
+                        maxLength={120}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="bg-brand-green text-app-bg rounded-control mt-2 w-full px-2 py-1 font-medium"
+                      disabled={busy || !identityId}
+                      aria-label={t('wardrive.startAria')}
+                      onClick={() => void startSession()}
+                    >
+                      {t('wardrive.start')}
+                    </button>
+                  </>
+                ) : (
                   <button
                     type="button"
-                    className="bg-brand-green text-app-bg rounded-control mt-2 w-full px-2 py-1 font-medium"
-                    disabled={busy || !identityId}
-                    aria-label={t('wardrive.startAria')}
-                    onClick={() => void startSession()}
+                    className="rounded-control mt-2 w-full bg-red-700 px-2 py-1 text-white"
+                    disabled={busy}
+                    aria-label={t('wardrive.stopAria')}
+                    onClick={() => void stopSession()}
                   >
-                    {t('wardrive.start')}
+                    {t('wardrive.stop')}
                   </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="rounded-control mt-2 w-full bg-red-700 px-2 py-1 text-white"
-                  disabled={busy}
-                  aria-label={t('wardrive.stopAria')}
-                  onClick={() => void stopSession()}
+                )}
+                <label className="text-ink-300 mt-3 flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={showTrack}
+                    onChange={(e) => {
+                      setShowTrack(e.target.checked);
+                    }}
+                    aria-label={t('wardrive.showTrackAria')}
+                  />
+                  <span>{t('wardrive.showTrack')}</span>
+                </label>
+                <ul
+                  className="mt-3 max-h-40 space-y-1 overflow-y-auto"
+                  aria-label={t('wardrive.listAria')}
                 >
-                  {t('wardrive.stop')}
-                </button>
-              )}
-              <label className="text-ink-300 mt-3 flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={showTrack}
-                  onChange={(e) => {
-                    setShowTrack(e.target.checked);
-                  }}
-                  aria-label={t('wardrive.showTrackAria')}
-                />
-                <span>{t('wardrive.showTrack')}</span>
-              </label>
-              <ul
-                className="mt-3 max-h-40 space-y-1 overflow-y-auto"
-                aria-label={t('wardrive.listAria')}
-              >
-                {sessions.length === 0 ? (
-                  <li className="text-ink-400">{t('wardrive.empty')}</li>
-                ) : (
-                  sessions.map((session) => (
-                    <li
-                      key={session.id}
-                      className="border-ink-700/60 flex flex-wrap items-center justify-between gap-1 border-b pb-1"
-                    >
-                      <button
-                        type="button"
-                        className="text-ink-200 hover:text-bright-green text-left"
-                        aria-label={t('wardrive.previewAria', { label: session.label })}
-                        onClick={() => void previewSession(session.id)}
+                  {sessions.length === 0 ? (
+                    <li className="text-ink-400">{t('wardrive.empty')}</li>
+                  ) : (
+                    sessions.map((session) => (
+                      <li
+                        key={session.id}
+                        className="border-ink-700/60 flex flex-wrap items-center justify-between gap-1 border-b pb-1"
                       >
-                        {session.label}
-                      </button>
-                      <span className="text-ink-400 text-2xs">
-                        {t('wardrive.stats', {
-                          packets: session.packetCount,
-                          nodes: session.nodeCount,
-                        })}
-                      </span>
-                      {session.endedAt != null ? (
                         <button
                           type="button"
-                          className="text-brand-green text-2xs underline"
-                          aria-label={t('wardrive.exportAria', { label: session.label })}
-                          onClick={() => void exportSession(session.id, 'zip')}
+                          className="text-ink-200 hover:text-bright-green text-left"
+                          aria-label={t('wardrive.previewAria', { label: session.label })}
+                          onClick={() => void previewSession(session.id)}
                         >
-                          {t('wardrive.export')}
+                          {session.label}
                         </button>
-                      ) : null}
-                    </li>
-                  ))
-                )}
-              </ul>
-            </div>
-          ) : null}
-        </div>
-      </div>
+                        <span className="text-ink-400 text-2xs">
+                          {t('wardrive.stats', {
+                            packets: session.packetCount,
+                            nodes: session.nodeCount,
+                          })}
+                        </span>
+                        {session.endedAt != null ? (
+                          <button
+                            type="button"
+                            className="text-brand-green text-2xs underline"
+                            aria-label={t('wardrive.exportAria', { label: session.label })}
+                            onClick={() => void exportSession(session.id, 'zip')}
+                          >
+                            {t('wardrive.export')}
+                          </button>
+                        ) : null}
+                      </li>
+                    ))
+                  )}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        }
+      />
       <WardriveTrackLayer />
     </>
   );

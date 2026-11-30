@@ -20,6 +20,9 @@ export interface MapToolState {
   setSitePlannerActive: (active: boolean) => void;
   profileActive: boolean;
   setProfileActive: (active: boolean) => void;
+  /** Wardrive side panel open (not a map-click tool; still exclusive with the others). */
+  wardrivePanelOpen: boolean;
+  setWardrivePanelOpen: (open: boolean) => void;
   /** 0–2 endpoints for the active terrain profile tool. */
   profileEndpoints: MapProfileEndpoint[];
   setProfileEndpoints: (endpoints: MapProfileEndpoint[]) => void;
@@ -29,12 +32,17 @@ export interface MapToolState {
   setProfileFrequencyMhz: (mhz: ElevationFrequencyMhz) => void;
 }
 
-/** Shared map tool flags (measure, terrain profile) for click-gating overlays. */
+/** Shared map tool flags (measure, terrain profile, site planner, wardrive) for click-gating. */
 export const useMapToolStore = create<MapToolState>((set) => ({
   measureActive: false,
   setMeasureActive: (measureActive) => {
     if (measureActive) {
-      set({ measureActive, profileActive: false, sitePlannerActive: false });
+      set({
+        measureActive,
+        profileActive: false,
+        sitePlannerActive: false,
+        wardrivePanelOpen: false,
+      });
     } else {
       set({ measureActive });
     }
@@ -42,7 +50,13 @@ export const useMapToolStore = create<MapToolState>((set) => ({
   sitePlannerActive: false,
   setSitePlannerActive: (sitePlannerActive) => {
     if (sitePlannerActive) {
-      set({ sitePlannerActive, measureActive: false, profileActive: false, profileEndpoints: [] });
+      set({
+        sitePlannerActive,
+        measureActive: false,
+        profileActive: false,
+        wardrivePanelOpen: false,
+        profileEndpoints: [],
+      });
     } else {
       set({ sitePlannerActive });
     }
@@ -50,9 +64,28 @@ export const useMapToolStore = create<MapToolState>((set) => ({
   profileActive: false,
   setProfileActive: (profileActive) => {
     if (profileActive) {
-      set({ profileActive, measureActive: false, sitePlannerActive: false });
+      set({
+        profileActive,
+        measureActive: false,
+        sitePlannerActive: false,
+        wardrivePanelOpen: false,
+      });
     } else {
       set({ profileActive, profileEndpoints: [] });
+    }
+  },
+  wardrivePanelOpen: false,
+  setWardrivePanelOpen: (wardrivePanelOpen) => {
+    if (wardrivePanelOpen) {
+      set({
+        wardrivePanelOpen,
+        measureActive: false,
+        profileActive: false,
+        sitePlannerActive: false,
+        profileEndpoints: [],
+      });
+    } else {
+      set({ wardrivePanelOpen });
     }
   },
   profileEndpoints: [],

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -56,6 +56,7 @@ describe('SitePlannerControls', () => {
       sitePlannerActive: false,
       measureActive: false,
       profileActive: false,
+      wardrivePanelOpen: false,
       profileEndpoints: [],
     });
     useSitePlannerStore.setState({
@@ -130,6 +131,39 @@ describe('SitePlannerControls', () => {
       spreadingFactor: 10,
       bandwidthKhz: 125,
     });
+  });
+
+  it('registers map clicks to place sites while active', () => {
+    render(<SitePlannerControls />);
+    expect(handlers.has('click')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.startAria' }));
+    expect(useMapToolStore.getState().sitePlannerActive).toBe(true);
+    expect(handlers.has('click')).toBe(true);
+    act(() => {
+      handlers.get('click')?.({ latlng: { lat: 40.01, lng: -105.27 } });
+    });
+    expect(useSitePlannerStore.getState().sites).toHaveLength(1);
+    expect(useSitePlannerStore.getState().sites[0]).toMatchObject({
+      lat: 40.01,
+      lon: -105.27,
+    });
+  });
+
+  it('places sites while mounted inside MapLeftToolRail', async () => {
+    const { MapLeftToolRail } = await import('./MapLeftToolRail');
+    render(
+      <MapLeftToolRail>
+        <SitePlannerControls />
+      </MapLeftToolRail>,
+    );
+    const start = await screen.findByRole('button', { name: 'sitePlanner.startAria' });
+    fireEvent.click(start);
+    expect(useMapToolStore.getState().sitePlannerActive).toBe(true);
+    act(() => {
+      handlers.get('click')?.({ latlng: { lat: 39.7, lng: -104.9 } });
+    });
+    expect(useSitePlannerStore.getState().sites).toHaveLength(1);
+    expect(screen.getByTestId('map-left-tool-rail').contains(start)).toBe(true);
   });
 
   it('starts terrain profile when plan link is used', () => {
