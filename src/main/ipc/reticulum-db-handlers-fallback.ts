@@ -66,8 +66,12 @@ export function registerReticulumDbIpcFallbackHandlers(deps: ReticulumDbIpcFallb
       reticulumDbUnavailable();
     });
   }
-  ipcMain.handle('db:importBlockedContacts', (event) => {
+  ipcMain.handle('db:importBlockedContacts', (event, _protocol, _identityId, hashes) => {
     assertIpcSender(event, 'db:importBlockedContacts');
-    return { imported: 0, skipped: 0 };
+    // Empty / invalid payloads are a no-op; nonempty imports must not look like success.
+    if (!Array.isArray(hashes) || hashes.length === 0) {
+      return { imported: 0, skipped: 0 };
+    }
+    reticulumDbUnavailable();
   });
 }

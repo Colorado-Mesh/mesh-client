@@ -134,9 +134,16 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
     return next;
   };
 
-  const loadSettings = async (): Promise<void> => {
+  /**
+   * Refresh auth/port/credentials from disk. When `syncEnabled` is true (boot / explicit
+   * rehydrate only), also adopt persisted `localApiEnabled`. Status/listen polls must leave
+   * the in-memory enable intent alone so a concurrent start is not cancelled mid-flight.
+   */
+  const loadSettings = async (opts?: { syncEnabled?: boolean }): Promise<void> => {
     const db = deps.getDatabase();
-    enabled = readBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
+    if (opts?.syncEnabled) {
+      enabled = readBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
+    }
     authEnabled = readBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiAuthEnabled, false);
     listenPort = readPortSetting(db);
     const raw = await deps.secureSecrets.get(LOCAL_API_SECRET_KEY);
@@ -221,8 +228,8 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
   };
 
   /**
-   * Store `enabled` only once it is true of the listener: a start that fails (port in use)
-   * leaves the API off, saved as off, and throws a message the Settings section can show.
+   * Persist `localApiEnabled` to match the final listener: a start that fails (port in use)
+   * leaves the API off, saved as off, and throws so setEnabled does not resolve as success.
    */
   const applyEnabledState = async (): Promise<void> => {
     const db = deps.getDatabase();
@@ -242,9 +249,15 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       throw e;
     }
     if (!enabled) {
+      // A disable won during start — leave off and do not claim success for enable.
       writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
       await stopServer();
       return;
+    }
+    if (!serverHandle) {
+      enabled = false;
+      writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
+      throw new Error('localApi: failed to start listener');
     }
     writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, true);
   };
@@ -308,7 +321,11 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
     listenPort = readPortSetting(deps.getDatabase());
     try {
       await runLifecycle(applyEnabledState);
-      return statusSnapshot();
+      const snap = statusSnapshot();
+      if (nextEnabled && enabled && !snap.listening) {
+        throw new Error('localApi: failed to start listener');
+      }
+      return snap;
     } finally {
       emitStatus();
     }
@@ -368,16 +385,18 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
     }
   });
 
-  void loadSettings().then(() => {
+  void loadSettings({ syncEnabled: true }).then(() => {
     if (enabled && (!authEnabled || credentialsConfigured)) {
       void runLifecycle(async () => {
         if (!enabled) return;
         await startServer();
-        writeBoolSetting(
-          deps.getDatabase(),
-          HOBBYIST_SETTING_KEYS.localApiEnabled,
-          enabled && serverHandle != null,
-        );
+        if (!enabled || !serverHandle) {
+          enabled = false;
+          writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiEnabled, false);
+          await stopServer();
+          return;
+        }
+        writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiEnabled, true);
       })
         .then(() => {
           emitStatus();

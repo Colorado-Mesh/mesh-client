@@ -4494,6 +4494,11 @@ export function useMeshcoreRuntime() {
       }
       meshcoreDeviceConfiguredRef.current = false;
       initChannelsReadyRef.current = false;
+      // Drop deferred auto-login from the prior session so it cannot fire mid channel dump.
+      if (roomAutoLoginRetryTimerRef.current) {
+        clearTimeout(roomAutoLoginRetryTimerRef.current);
+        roomAutoLoginRetryTimerRef.current = null;
+      }
       if (type === 'ble') bleConnectInProgressRef.current = true;
       meshcoreExplicitDisconnectRef.current = false;
       if (!opts?.preserveReconnectState) {
@@ -5057,6 +5062,11 @@ export function useMeshcoreRuntime() {
     // Abort in-flight initConn immediately (before async driver teardown). Neal TCP: peer FIN
     // after getContacts raced past a gen bump that used to live only inside the async IIFE.
     meshcoreSetupGenerationRef.current += 1;
+    initChannelsReadyRef.current = false;
+    if (roomAutoLoginRetryTimerRef.current) {
+      clearTimeout(roomAutoLoginRetryTimerRef.current);
+      roomAutoLoginRetryTimerRef.current = null;
+    }
     radioChatSyncInFlightRef.current = null;
     resetMeshcoreWaitingMessagesDrainSchedule();
     resetMeshcoreRepeaterRpcInFlightOnDisconnect();
@@ -9821,6 +9831,10 @@ export function useMeshcoreRuntime() {
 
   const runRoomSyncSchedulerTick = useCallback(async (): Promise<void> => {
     if (!connRef.current || (state.status !== 'configured' && state.status !== 'connected')) {
+      return;
+    }
+    // Room-sync login RPCs must not contend with the post-connect channel dump.
+    if (!initChannelsReadyRef.current) {
       return;
     }
     if (roomSyncSchedulerInFlightRef.current) {

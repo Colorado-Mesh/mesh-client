@@ -20,10 +20,13 @@ describe('registerReticulumDbIpcFallbackHandlers', () => {
     const event = {} as IpcMainInvokeEvent;
     expect(handlers.get('db:getReticulumIdentityActivity')?.(event)).toEqual([]);
     expect(handlers.get('db:getReticulumMessages')?.(event)).toEqual([]);
-    expect(handlers.get('db:importBlockedContacts')?.(event)).toEqual({
+    expect(handlers.get('db:importBlockedContacts')?.(event, 'reticulum', 'id', [])).toEqual({
       imported: 0,
       skipped: 0,
     });
+    expect(() =>
+      handlers.get('db:importBlockedContacts')?.(event, 'reticulum', 'id', ['abcd']),
+    ).toThrow(/Reticulum database unavailable/);
     expect(() => handlers.get('db:saveReticulumMessage')?.(event)).toThrow(
       /Reticulum database unavailable/,
     );
