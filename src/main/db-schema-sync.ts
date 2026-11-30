@@ -14,6 +14,10 @@ import {
 import { MESHCORE_LAST_ADVERT_MAX_FUTURE_SKEW_SEC } from '../shared/meshcoreLastAdvertPlausible';
 import { meshProtocolSqlInList } from '../shared/meshProtocol';
 import { MESHTASTIC_ORPHAN_SENDING_WINDOW_MS } from '../shared/meshtasticOrphanSendingWindow';
+import {
+  OFFLINE_MESHCORE_IDENTITY_ID,
+  OFFLINE_MESHTASTIC_IDENTITY_ID,
+} from '../shared/offlineProtocolIdentityIds';
 import type { NodeSqliteDB } from './db-compat';
 import {
   ensureScheduledBroadcastsTableViaSibling,
@@ -470,6 +474,14 @@ export const CANONICAL_TABLES_DDL = `
     `;
 
 /**
+ * Mesh-profile key that leads each Meshtastic/MeshCore dedup index, so every profile keeps its
+ * own copy of a packet more than one profile heard. `''` (a row from before the v56 stamp)
+ * keys as the offline (Home) bucket, the way `mtMcIdentityMatchSql` reads it.
+ */
+const MT_DEDUP_IDENTITY_KEY = `COALESCE(NULLIF(identity_id, ''), '${OFFLINE_MESHTASTIC_IDENTITY_ID}')`;
+const MC_DEDUP_IDENTITY_KEY = `COALESCE(NULLIF(identity_id, ''), '${OFFLINE_MESHCORE_IDENTITY_ID}')`;
+
+/**
  * All `CREATE UNIQUE INDEX` entries need a matching dedupe path in `structuralUpgrades`
  * (or a proof the table is empty) before the index can be built on legacy data.
  * @see src/main/db-schema-sync.unique-indexes.test.ts (contract + duplicate-key regressions)
@@ -486,10 +498,10 @@ export const INDEX_DDLS: readonly string[] = [
   'CREATE INDEX IF NOT EXISTS idx_messages_packet_id ON messages(packet_id)',
   'CREATE INDEX IF NOT EXISTS idx_messages_radio_channel_key ON messages(radio_node_id, channel_key)',
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reaction_dedup
-        ON messages(sender_id, reply_id, emoji)
+        ON messages(${MT_DEDUP_IDENTITY_KEY}, sender_id, reply_id, emoji)
         WHERE emoji IS NOT NULL AND reply_id IS NOT NULL`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_msg_packet_dedup
-        ON messages(sender_id, packet_id)
+        ON messages(${MT_DEDUP_IDENTITY_KEY}, sender_id, packet_id)
         WHERE packet_id IS NOT NULL`,
   'CREATE INDEX IF NOT EXISTS idx_nodes_public_key ON nodes(public_key) WHERE public_key IS NOT NULL',
   'CREATE INDEX IF NOT EXISTS idx_reticulum_msgs_ts ON reticulum_messages(timestamp)',
@@ -513,10 +525,10 @@ export const INDEX_DDLS: readonly string[] = [
   'CREATE INDEX IF NOT EXISTS idx_meshcom_contacts_node ON meshcom_contacts(node_id)',
   'CREATE INDEX IF NOT EXISTS idx_meshcom_contacts_last_heard ON meshcom_contacts(last_heard)',
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_mc_msg_dedup
-        ON meshcore_messages(sender_id, timestamp, channel_idx, payload, COALESCE(to_node, -1))
+        ON meshcore_messages(${MC_DEDUP_IDENTITY_KEY}, sender_id, timestamp, channel_idx, payload, COALESCE(to_node, -1))
         WHERE sender_id IS NOT NULL`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_mc_msg_dedup_null_sender
-        ON meshcore_messages(timestamp, channel_idx, payload, COALESCE(to_node, -1))
+        ON meshcore_messages(${MC_DEDUP_IDENTITY_KEY}, timestamp, channel_idx, payload, COALESCE(to_node, -1))
         WHERE sender_id IS NULL`,
   'CREATE INDEX IF NOT EXISTS idx_position_history_node_time ON position_history(node_id, recorded_at)',
   'CREATE INDEX IF NOT EXISTS idx_position_history_time ON position_history(recorded_at)',
@@ -899,22 +911,32 @@ function ensureColumns(db: NodeSqliteDB): void {
   }
 }
 
-/** Keep MeshCore natural keys scoped to a recipient, including indexes created by older builds. */
+/** Index SQL lowercased with whitespace removed, or null when the index does not exist. */
+function normalizedIndexSql(db: NodeSqliteDB, name: string): string | null {
+  const row = db
+    .prepare(`SELECT sql FROM sqlite_master WHERE type='index' AND name=? LIMIT 1`)
+    .get(name) as { sql: string | null } | undefined;
+  return row?.sql ? row.sql.toLowerCase().replace(/\s+/g, '') : null;
+}
+
+/**
+ * Normalized start of an identity-keyed dedup index's column list (see
+ * {@link MT_DEDUP_IDENTITY_KEY}). Builds before the profile split keyed on the packet alone.
+ */
+const IDENTITY_KEY_PREFIX = "(coalesce(nullif(identity_id,''),";
+
+/**
+ * Keep MeshCore natural keys scoped to a mesh profile and a recipient, including indexes
+ * created by older builds.
+ */
 function ensureMeshcoreMessagesDedupIndex(db: NodeSqliteDB): void {
-  const definitions = db
-    .prepare(
-      `SELECT sql FROM sqlite_master WHERE type='index'
-       AND name IN ('idx_mc_msg_dedup', 'idx_mc_msg_dedup_null_sender')`,
-    )
-    .all() as { sql: string }[];
   // -1 is outside the uint32 recipient domain and makes NULL recipients deduplicate too.
   const recipientKey = 'coalesce(to_node,-1)';
-  if (
-    definitions.length === 2 &&
-    definitions.every(({ sql }) => sql.toLowerCase().replace(/\s+/g, '').includes(recipientKey))
-  ) {
-    return;
-  }
+  const current = ['idx_mc_msg_dedup', 'idx_mc_msg_dedup_null_sender'].every((name) => {
+    const sql = normalizedIndexSql(db, name);
+    return sql?.includes(recipientKey) === true && sql.includes(IDENTITY_KEY_PREFIX);
+  });
+  if (current) return;
 
   db.execScript('DROP INDEX IF EXISTS idx_mc_msg_dedup');
   db.execScript('DROP INDEX IF EXISTS idx_mc_msg_dedup_null_sender');
@@ -924,7 +946,7 @@ function ensureMeshcoreMessagesDedupIndex(db: NodeSqliteDB): void {
          WHERE id NOT IN (
            SELECT MIN(id) FROM meshcore_messages
            WHERE sender_id IS NOT NULL
-           GROUP BY sender_id, timestamp, channel_idx, payload, COALESCE(to_node, -1)
+           GROUP BY ${MC_DEDUP_IDENTITY_KEY}, sender_id, timestamp, channel_idx, payload, COALESCE(to_node, -1)
          )
          AND sender_id IS NOT NULL`,
     ).run();
@@ -934,40 +956,37 @@ function ensureMeshcoreMessagesDedupIndex(db: NodeSqliteDB): void {
          AND id NOT IN (
            SELECT MIN(id) FROM meshcore_messages
            WHERE sender_id IS NULL
-           GROUP BY timestamp, channel_idx, payload, COALESCE(to_node, -1)
+           GROUP BY ${MC_DEDUP_IDENTITY_KEY}, timestamp, channel_idx, payload, COALESCE(to_node, -1)
          )`,
     ).run();
   }
   db.execScript(
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_mc_msg_dedup ' +
-      'ON meshcore_messages(sender_id, timestamp, channel_idx, payload, COALESCE(to_node, -1)) ' +
+      `ON meshcore_messages(${MC_DEDUP_IDENTITY_KEY}, sender_id, timestamp, channel_idx, payload, COALESCE(to_node, -1)) ` +
       'WHERE sender_id IS NOT NULL',
   );
   db.execScript(
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_mc_msg_dedup_null_sender ' +
-      'ON meshcore_messages(timestamp, channel_idx, payload, COALESCE(to_node, -1)) ' +
+      `ON meshcore_messages(${MC_DEDUP_IDENTITY_KEY}, timestamp, channel_idx, payload, COALESCE(to_node, -1)) ` +
       'WHERE sender_id IS NULL',
   );
 }
 
 /**
- * Remove duplicate messages before packet-level dedup index (historical migration v12).
- * Idempotent when idx_msg_packet_dedup already exists.
+ * Remove duplicate messages before packet-level dedup index (historical migration v12), and
+ * rebuild an index from before the mesh-profile key. Idempotent once the identity-keyed index
+ * exists.
  */
 function ensureMessagesPacketDedup(db: NodeSqliteDB): void {
-  const idx = db
-    .prepare(
-      `SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_msg_packet_dedup' LIMIT 1`,
-    )
-    .get();
-  if (idx !== undefined) return;
+  if (normalizedIndexSql(db, 'idx_msg_packet_dedup')?.includes(IDENTITY_KEY_PREFIX)) return;
   if (!tableExists(db, 'messages')) return;
 
+  db.execScript('DROP INDEX IF EXISTS idx_msg_packet_dedup');
   db.prepare(
     `DELETE FROM messages
          WHERE id NOT IN (
            SELECT MIN(id) FROM messages
-           GROUP BY sender_id, packet_id
+           GROUP BY ${MT_DEDUP_IDENTITY_KEY}, sender_id, packet_id
            HAVING packet_id IS NOT NULL
          )
          AND packet_id IS NOT NULL`,
@@ -975,36 +994,35 @@ function ensureMessagesPacketDedup(db: NodeSqliteDB): void {
 
   db.execScript(
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_msg_packet_dedup
-           ON messages(sender_id, packet_id)
+           ON messages(${MT_DEDUP_IDENTITY_KEY}, sender_id, packet_id)
            WHERE packet_id IS NOT NULL`,
   );
 }
 
 /**
- * Remove duplicate reaction rows before idx_reaction_dedup (historical migration v4).
+ * Remove duplicate reaction rows before idx_reaction_dedup (historical migration v4), and
+ * rebuild an index from before the mesh-profile key.
  * Same failure mode as packet dedup: CREATE UNIQUE INDEX fails if duplicates exist.
- * Idempotent when idx_reaction_dedup already exists.
+ * Idempotent once the identity-keyed index exists.
  */
 function ensureMessagesReactionDedup(db: NodeSqliteDB): void {
-  const idx = db
-    .prepare(`SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_reaction_dedup' LIMIT 1`)
-    .get();
-  if (idx !== undefined) return;
+  if (normalizedIndexSql(db, 'idx_reaction_dedup')?.includes(IDENTITY_KEY_PREFIX)) return;
   if (!tableExists(db, 'messages')) return;
 
+  db.execScript('DROP INDEX IF EXISTS idx_reaction_dedup');
   db.prepare(
     `DELETE FROM messages
          WHERE id NOT IN (
            SELECT MIN(id) FROM messages
            WHERE emoji IS NOT NULL AND reply_id IS NOT NULL
-           GROUP BY sender_id, reply_id, emoji
+           GROUP BY ${MT_DEDUP_IDENTITY_KEY}, sender_id, reply_id, emoji
          )
          AND emoji IS NOT NULL AND reply_id IS NOT NULL`,
   ).run();
 
   db.execScript(
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_reaction_dedup
-        ON messages(sender_id, reply_id, emoji)
+        ON messages(${MT_DEDUP_IDENTITY_KEY}, sender_id, reply_id, emoji)
         WHERE emoji IS NOT NULL AND reply_id IS NOT NULL`,
   );
 }
