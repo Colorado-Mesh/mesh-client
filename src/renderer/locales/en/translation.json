@@ -433,7 +433,7 @@
     "clearAllRepeatersConfirm": "This removes all non-favorited MeshCore repeaters from the connected radio and the local database. Repeaters reappear when they advertise again. This cannot be undone.",
     "clearAllRoomsConfirm": "This removes all non-favorited MeshCore room servers from the connected radio and the local database. Rooms reappear when they advertise again. This cannot be undone.",
     "clearAllLocalDataTitle": "Clear All Local Data",
-    "clearAllLocalDataConfirm": "This will permanently delete ALL local messages, nodes, and cached session data. This action CANNOT be undone.",
+    "clearAllLocalDataConfirmEveryProfile": "This will permanently delete ALL local messages in every mesh profile, plus nodes, wardrive sessions, and cached session data. This action CANNOT be undone.",
     "clearEverythingConfirmButton": "Clear Everything",
     "dangerZoneMeshcoreHeading": "MeshCore",
     "dangerZoneEverythingHeading": "Everything",

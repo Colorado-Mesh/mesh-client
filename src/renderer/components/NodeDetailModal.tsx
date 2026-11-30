@@ -9,6 +9,7 @@ import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { useParentIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 import { getIdentityIdForProtocol } from '@/renderer/lib/identityByProtocol';
 import { isLoraBlocklistProtocol, LORA_BLOCKLIST_SCOPE_ID } from '@/renderer/lib/loraBlocklist';
+import { meshcoreDbIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
 import {
   isValidMeshtasticAdminKeyBase64,
   normalizeMeshtasticAdminKeyInput,
@@ -369,6 +370,8 @@ export default function NodeDetailModal({
   /** True when a deferred request returned null (e.g. Room login busy) — show Refresh, not spinner. */
   const [ownerInfoDeferred, setOwnerInfoDeferred] = useState(false);
   const meshcoreIdentityId = protocol === 'meshcore' ? getIdentityIdForProtocol('meshcore') : null;
+  /** SQLite bucket for this contact's rows: the tab identity, else the active profile's history. */
+  const meshcoreDbId = meshcoreDbIdentityId(meshcoreIdentityId);
   const storeContactPublicKey = useNodeStore((s) => {
     if (!meshcoreIdentityId || node == null) return undefined;
     return s.nodes[meshcoreIdentityId]?.[node.node_id]?.publicKey;
@@ -828,7 +831,10 @@ export default function NodeDetailModal({
     });
     const fetchStatus = async () => {
       try {
-        const contact = await window.electronAPI.db.getMeshcoreContactById(node.node_id);
+        const contact = await window.electronAPI.db.getMeshcoreContactById(
+          meshcoreDbId,
+          node.node_id,
+        );
         if (!cancelled) {
           if (contact && 'on_radio' in contact) {
             // on_radio: 1 = on radio, 0 = only in DB, null = treat as on radio (legacy data)
@@ -854,7 +860,7 @@ export default function NodeDetailModal({
         }
       }
       try {
-        const count = await window.electronAPI.db.getMeshcoreContactCount();
+        const count = await window.electronAPI.db.getMeshcoreContactCount(meshcoreDbId);
         if (!cancelled) {
           setRadioContactCount(count);
         }
@@ -868,7 +874,7 @@ export default function NodeDetailModal({
     return () => {
       cancelled = true;
     };
-  }, [protocol, node, storeContactPublicKey, storeContactPublicKeyHex]);
+  }, [protocol, node, storeContactPublicKey, storeContactPublicKeyHex, meshcoreDbId]);
 
   // Align with MESHCORE_TRACE_PING_TOTAL_TIMEOUT_MS (queue + tracePath in useMeshcoreRuntime)
   useEffect(() => {
@@ -1306,7 +1312,7 @@ export default function NodeDetailModal({
             setActionStatus(t('nodeDetailModal.addingToRadio'));
             try {
               await window.electronAPI.db.saveMeshcoreContact({
-                ...(meshcoreIdentityId ? { identity_id: meshcoreIdentityId } : {}),
+                identity_id: meshcoreDbId,
                 node_id: node.node_id,
                 public_key: contactPubkey,
                 on_radio: 1,
@@ -1314,7 +1320,7 @@ export default function NodeDetailModal({
               });
               setContactOnRadio(true);
               // Refresh count
-              const count = await window.electronAPI.db.getMeshcoreContactCount();
+              const count = await window.electronAPI.db.getMeshcoreContactCount(meshcoreDbId);
               setRadioContactCount(count);
               setActionStatus(null);
             } catch (e) {
@@ -1340,14 +1346,14 @@ export default function NodeDetailModal({
             setActionStatus(t('nodeDetailModal.removingFromRadio'));
             try {
               await window.electronAPI.db.saveMeshcoreContact({
-                ...(meshcoreIdentityId ? { identity_id: meshcoreIdentityId } : {}),
+                identity_id: meshcoreDbId,
                 node_id: node.node_id,
                 public_key: contactPubkey,
                 on_radio: 0,
               });
               setContactOnRadio(false);
               // Refresh count
-              const count = await window.electronAPI.db.getMeshcoreContactCount();
+              const count = await window.electronAPI.db.getMeshcoreContactCount(meshcoreDbId);
               setRadioContactCount(count);
               setActionStatus(null);
             } catch (e) {

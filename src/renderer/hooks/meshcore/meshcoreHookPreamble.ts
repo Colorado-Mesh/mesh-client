@@ -91,6 +91,11 @@ export interface PendingDmAckEntry {
   destNodeId?: number;
   /** Path hash of the route used for this send (empty string = flood). */
   pathHash?: string;
+  /**
+   * SQLite bucket the outbound row was saved under, bound at send time so an ACK, timeout or
+   * cancel after a mesh-profile switch still updates the sending profile's copy.
+   */
+  dbIdentityId?: string;
 }
 
 export function meshcoreContactRawFromDevice(c: MeshCoreContactRaw): MeshCoreContactRaw {
@@ -952,7 +957,8 @@ export async function resolveMeshcoreNodePubKey(
   if (storePublicKey && meshcorePubKeyMatchesNodeId(storePublicKey, nodeId)) return storePublicKey;
 
   try {
-    const contact = (await window.electronAPI.db.getMeshcoreContactById(nodeId)) as
+    // Any profile's row: the node id is derived from the key, and the match is checked below.
+    const contact = (await window.electronAPI.db.getMeshcoreContactById(null, nodeId)) as
       Pick<MeshcoreContactDbRow, 'public_key'> | null | undefined;
     if (contact?.public_key) {
       const fromDb = meshcoreFullPubKeyBytesFromContactDbHex(contact.public_key);

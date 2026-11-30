@@ -11,6 +11,7 @@ import {
   applyMeshcoreChannelAdd,
   applyMeshcoreContactAdd,
 } from '@/renderer/lib/meshClientDeepLinkApply';
+import { meshcoreDbIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
 import { offerMeshcoreChannelQr } from '@/renderer/lib/qrChannelHandoff';
 import { handleReticulumQrIngest } from '@/renderer/lib/reticulum/handleReticulumQrIngest';
 import { showReticulumQrIngestToast } from '@/renderer/lib/reticulum/showReticulumQrIngestToast';
@@ -153,9 +154,8 @@ export function MeshClientDeepLinkHost(): ReactElement | null {
         const result = await applyMeshcoreContactAdd(pending, {
           saveContact: async ({ nodeId, publicKeyHex, name, contactType }) => {
             try {
-              const identityId = getIdentityIdForProtocol('meshcore');
               await window.electronAPI.db.saveMeshcoreContact({
-                ...(identityId ? { identity_id: identityId } : {}),
+                identity_id: meshcoreDbIdentityId(getIdentityIdForProtocol('meshcore')),
                 node_id: nodeId,
                 public_key: publicKeyHex,
                 adv_name: name,

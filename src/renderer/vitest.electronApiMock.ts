@@ -361,6 +361,7 @@ export function createElectronAPIMock(): ElectronAPI {
       getMeshcoreMessageChannels: vi.fn().mockResolvedValue([]),
       clearMeshcoreMessagesByChannel: vi.fn().mockResolvedValue(undefined),
       clearMeshcoreContacts: vi.fn().mockResolvedValue(undefined),
+      clearAllProfilesChatHistory: vi.fn().mockResolvedValue({ changes: 0 }),
       deleteMeshcoreContactsNeverAdvertised: vi.fn().mockResolvedValue(0),
       deleteMeshcoreContactsByAge: vi.fn().mockResolvedValue(0),
       pruneMeshcoreContactsByCount: vi.fn().mockResolvedValue({ changes: 0 }),

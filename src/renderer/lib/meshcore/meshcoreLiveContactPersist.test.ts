@@ -42,6 +42,7 @@ describe('meshcoreLiveContactPersist', () => {
     upsertNode(ID, { nodeId: NODE_ID, longName: 'Alice', lastHeardAt: 1_699_000_000 });
     persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent());
     expect(window.electronAPI.db.updateMeshcoreContactAdvert).toHaveBeenCalledWith(
+      ID,
       NODE_ID,
       1_700_000_000,
       null,
@@ -55,6 +56,7 @@ describe('meshcoreLiveContactPersist', () => {
     upsertNode(ID, { nodeId: NODE_ID, longName: 'Alice', lastHeardAt: 1_699_000_000 });
     persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ longName: 'Bob' }));
     expect(window.electronAPI.db.updateMeshcoreContactAdvert).toHaveBeenCalledWith(
+      ID,
       NODE_ID,
       1_700_000_000,
       null,
@@ -67,6 +69,7 @@ describe('meshcoreLiveContactPersist', () => {
     upsertNode(ID, { nodeId: NODE_ID, longName: 'Bob', lastHeardAt: 1_700_000_000 });
     persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ longName: 'Bob' }));
     expect(window.electronAPI.db.updateMeshcoreContactAdvert).toHaveBeenCalledWith(
+      ID,
       NODE_ID,
       1_700_000_000,
       null,
@@ -79,6 +82,7 @@ describe('meshcoreLiveContactPersist', () => {
     upsertNode(ID, { nodeId: NODE_ID, longName: 'Alice', lastHeardAt: 1_699_000_000 });
     persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ longName: '' }));
     expect(window.electronAPI.db.updateMeshcoreContactAdvert).toHaveBeenCalledWith(
+      ID,
       NODE_ID,
       1_700_000_000,
       null,
@@ -94,6 +98,7 @@ describe('meshcoreLiveContactPersist', () => {
       advertEvent({ longName: `Node-${NODE_ID.toString(16).toUpperCase()}` }),
     );
     expect(window.electronAPI.db.updateMeshcoreContactAdvert).toHaveBeenCalledWith(
+      ID,
       NODE_ID,
       1_700_000_000,
       null,

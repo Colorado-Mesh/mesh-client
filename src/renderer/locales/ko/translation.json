@@ -260,7 +260,6 @@
     "clearMessagesChannelConfirmLabel": "{{channel}} 지우기",
     "clearMessagesTitle": "메시지 지우기",
     "clearAllLocalDataTitle": "모든 로컬 데이터 지우기",
-    "clearAllLocalDataConfirm": "이렇게 하면 모든 로컬 메시지, 노드 및 캐시된 세션 데이터가 영구적으로 삭제됩니다. 이 작업은 취소할 수 없습니다.",
     "clearEverythingConfirmButton": "모두 지우기",
     "dangerZoneMeshcoreHeading": "MeshCore",
     "dangerZoneEverythingHeading": "모든 것",
@@ -541,7 +540,8 @@
     "verboseLogging": "로그에 디버그 및 정보 포함",
     "verboseLoggingDesc": "내보내기 파일 크기가 작게 유지되도록 기본적으로 꺼져 있습니다. 기능을 켠 후 문제를 재현한 다음 GitHub용으로 내보내세요. 문제를 신고할 때 로그에 있는 mcL#### 코드를 모두 인용하세요.",
     "verboseLoggingSupportHint": "재현하기 어려운 버그의 경우, 앱 → 로그 패널에서 '로그 파일에 디버그 및 정보 기록'을 켜고 문제를 재현한 다음 '내보내기'를 선택하세요. 지원 내보내기에는 항상 디스크의 전체 로그가 포함됩니다. 문제를 신고할 때 mcL#### 코드를 인용하세요.",
-    "reachCheckSection": "Reach check"
+    "reachCheckSection": "Reach check",
+    "clearAllLocalDataConfirmEveryProfile": "이렇게 하면 모든 메시 프로필의 모든 로컬 메시지뿐만 아니라 노드, 워드라이브 세션 및 캐시된 세션 데이터도 영구적으로 삭제됩니다. 이 작업은 취소할 수 없습니다."
   },
   "aria": {
     "closeDialog": "대화상자 닫기",

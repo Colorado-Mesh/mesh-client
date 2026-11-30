@@ -260,7 +260,6 @@
     "clearMessagesChannelConfirmLabel": "Borrar {{channel}}",
     "clearMessagesTitle": "Borrar mensajes",
     "clearAllLocalDataTitle": "Borrar todos los datos locales",
-    "clearAllLocalDataConfirm": "Esto eliminará permanentemente TODOS los mensajes locales, nodos y datos de sesión almacenados en caché. Esta acción NO se puede deshacer.",
     "clearEverythingConfirmButton": "Borrar todo",
     "dangerZoneMeshcoreHeading": "MeshCore",
     "dangerZoneEverythingHeading": "Todo",
@@ -541,7 +540,8 @@
     "verboseLogging": "Incluir depuración e información en los registros",
     "verboseLoggingDesc": "Desactivado de forma predeterminada para que las exportaciones sigan siendo pequeñas. Actívela, reproduzca el problema y, a continuación, exporte para GitHub. Indique cualquier código mcL#### del registro al comunicar un problema.",
     "verboseLoggingSupportHint": "Para los errores difíciles de reproducir, active «Escribir depuración e información en el archivo de registro» en «Aplicación» → «Panel de registro», reproduzca el problema y, a continuación, «Exportar». Las exportaciones de asistencia siempre incluyen el registro completo en el disco. Indique cualquier código mcL#### cuando informe de un problema.",
-    "reachCheckSection": "Reach check"
+    "reachCheckSection": "Reach check",
+    "clearAllLocalDataConfirmEveryProfile": "Esto eliminará permanentemente TODOS los mensajes locales de cada perfil de malla, además de los nodos, las sesiones de wardriving y los datos de las sesiones almacenados en la caché. Esta acción NO se puede deshacer."
   },
   "aria": {
     "closeDialog": "Cerrar cuadro de diálogo",

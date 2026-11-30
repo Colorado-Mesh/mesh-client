@@ -260,7 +260,6 @@
     "clearMessagesChannelConfirmLabel": "Cancella {{channel}}",
     "clearMessagesTitle": "Cancella messaggi",
     "clearAllLocalDataTitle": "Cancella tutti i dati locali",
-    "clearAllLocalDataConfirm": "Ciò eliminerà permanentemente TUTTI i messaggi locali, i nodi e i dati della sessione memorizzata nella cache. Questa azione NON PUÒ essere annullata.",
     "clearEverythingConfirmButton": "Cancella tutto",
     "dangerZoneMeshcoreHeading": "MeshCore",
     "dangerZoneEverythingHeading": "Qualunque cosa",
@@ -541,7 +540,8 @@
     "verboseLogging": "Includi debug e informazioni nei registri",
     "verboseLoggingDesc": "Disattivata per impostazione predefinita, in modo che le esportazioni rimangano di dimensioni ridotte. Attiva, riproduci il problema, quindi esporta per GitHub. Quando segnali un problema, cita tutti i codici mcL#### presenti nel registro.",
     "verboseLoggingSupportHint": "Per i bug difficili da riprodurre, attiva l'opzione Scrivi debug e informazioni nel file di registro nel pannello App → Registro, riproduci il problema, quindi seleziona Esporta. Le esportazioni di assistenza includono sempre il registro completo su disco. Quando segnali un problema, riporta tutti i codici mcL####.",
-    "reachCheckSection": "Reach check"
+    "reachCheckSection": "Reach check",
+    "clearAllLocalDataConfirmEveryProfile": "Questa operazione eliminerà definitivamente TUTTI i messaggi locali in ogni profilo mesh, nonché i nodi, le sessioni di wardriving e i dati delle sessioni memorizzati nella cache. Questa azione NON può essere annullata."
   },
   "aria": {
     "closeDialog": "Chiudi finestra",

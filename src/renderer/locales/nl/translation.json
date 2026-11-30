@@ -260,7 +260,6 @@
     "clearMessagesChannelConfirmLabel": "Wissen {{channel}}",
     "clearMessagesTitle": "Duidelijke berichten",
     "clearAllLocalDataTitle": "Wis alle lokale gegevens",
-    "clearAllLocalDataConfirm": "Hierdoor worden ALLE lokale berichten, knooppunten en in de cache opgeslagen sessiegegevens permanent verwijderd. Deze actie kan NIET ongedaan worden gemaakt.",
     "clearEverythingConfirmButton": "Alles wissen",
     "dangerZoneMeshcoreHeading": "MeshCore",
     "dangerZoneEverythingHeading": "Alles",
@@ -541,7 +540,8 @@
     "verboseLogging": "Debug- en infogegevens opnemen in logboeken",
     "verboseLoggingDesc": "Standaard uitgeschakeld, zodat exporten klein blijven. Schakel in, reproduceer het probleem en exporteer vervolgens voor GitHub. Vermeld eventuele mcL####-codes uit het logboek wanneer u een probleem meldt.",
     "verboseLoggingSupportHint": "Voor moeilijk te reproduceren bugs schakelt u Debuggen en informatie naar het logbestand schrijven in onder App → Logvenster, reproduceert u het probleem en vervolgens Exporteren. Supportexports bevatten altijd het volledige logbestand op de schijf. Vermeld eventuele mcL####-codes wanneer u een probleem meldt.",
-    "reachCheckSection": "Reach check"
+    "reachCheckSection": "Reach check",
+    "clearAllLocalDataConfirmEveryProfile": "Hiermee worden ALLE lokale berichten in elk mesh-profiel permanent verwijderd, evenals knooppunten, wardrive-sessies en in de cache opgeslagen sessiegegevens. Deze actie kan NIET ongedaan worden gemaakt."
   },
   "aria": {
     "closeDialog": "Dialoogvenster sluiten",

@@ -260,7 +260,6 @@
     "clearMessagesChannelConfirmLabel": "{{channel}} löschen",
     "clearMessagesTitle": "Klare Nachrichten",
     "clearAllLocalDataTitle": "Alle lokalen Daten löschen",
-    "clearAllLocalDataConfirm": "Dadurch werden ALLE lokalen Nachrichten, Knoten und zwischengespeicherten Sitzungsdaten dauerhaft gelöscht. Diese Aktion kann NICHT rückgängig gemacht werden.",
     "clearEverythingConfirmButton": "Alles löschen",
     "dangerZoneMeshcoreHeading": "MeshCore",
     "dangerZoneEverythingHeading": "Alles",
@@ -541,7 +540,8 @@
     "verboseLogging": "Debugging- und Info-Daten in Protokolle aufnehmen",
     "verboseLoggingDesc": "Standardmäßig deaktiviert, damit die Exporte klein bleiben. Aktivieren Sie die Option, reproduzieren Sie das Problem und exportieren Sie dann für GitHub. Geben Sie beim Melden eines Problems alle mcL####-Codes aus dem Protokoll an.",
     "verboseLoggingSupportHint": "Bei schwer zu reproduzierenden Fehlern aktivieren Sie unter App → Protokoll-Panel die Option „Debug- und Info-Daten in die Protokolldatei schreiben“, reproduzieren Sie das Problem und klicken Sie dann auf „Exportieren“. Support-Exporte enthalten immer das vollständige Protokoll auf dem Datenträger. Geben Sie alle mcL####-Codes an, wenn Sie ein Problem melden.",
-    "reachCheckSection": "Reach check"
+    "reachCheckSection": "Reach check",
+    "clearAllLocalDataConfirmEveryProfile": "Dadurch werden ALLE lokalen Nachrichten in jedem Mesh-Profil sowie Knoten, Wardriving-Sitzungen und zwischengespeicherte Sitzungsdaten dauerhaft gelöscht. Diese Aktion kann NICHT rückgängig gemacht werden."
   },
   "aria": {
     "closeDialog": "Schließen Dialog",

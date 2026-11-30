@@ -32,6 +32,7 @@ import type {
   MeshcoreRegionDiscoveryProgress,
   MeshcoreRegionDiscoveryRun,
 } from '@/renderer/lib/meshcoreRegionDiscovery';
+import { meshcoreDbIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
 import { formatMeshtasticModuleApplyError } from '@/renderer/lib/meshtastic/meshtasticApplyErrorMessage';
 import { clearMeshtasticClientNotification } from '@/renderer/lib/meshtastic/meshtasticClientNotification';
 import {
@@ -5350,7 +5351,7 @@ function MeshcoreChannelSection({
                     saveContact: async ({ nodeId, publicKeyHex, name, contactType }) => {
                       try {
                         await window.electronAPI.db.saveMeshcoreContact({
-                          ...(identityId ? { identity_id: identityId } : {}),
+                          identity_id: meshcoreDbIdentityId(identityId),
                           node_id: nodeId,
                           public_key: publicKeyHex,
                           adv_name: name,

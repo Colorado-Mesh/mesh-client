@@ -19,6 +19,15 @@ export function getActiveMeshProfileHistoryIdentityId(
 }
 
 /**
+ * SQLite bucket for a MeshCore write: the given (live or tab) identity, else the active mesh
+ * profile's history id (Home's offline id when no profile is active). Never Home while a travel
+ * profile is active and no identity is known.
+ */
+export function meshcoreDbIdentityId(identityId: IdentityId | null | undefined): IdentityId {
+  return identityId ?? getActiveMeshProfileHistoryIdentityId('meshcore');
+}
+
+/**
  * When mesh profiles are loaded, RF {@link ConnectionDriver.connect} must bind the session to
  * this history bucket so A→B reconnects cannot persist under A's `identity_id`.
  * Returns null when profiles are not loaded yet (legacy transport-key / offline reuse).

@@ -654,6 +654,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     deleteReticulumInboundPolicy: (identityHash: string) =>
       ipcRenderer.invoke('db:deleteReticulumInboundPolicy', identityHash),
     saveMeshcoreContact: (contact: {
+      identity_id: string;
       node_id: number;
       public_key: string;
       adv_name?: string | null;
@@ -691,17 +692,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ) =>
       ipcRenderer.invoke('db:saveMeshcoreContactsBatch', contacts, radioSnapshotBefore, identityId),
     updateMeshcoreContactRfTransport: (
+      identityId: string,
       nodeId: number,
       transportScope: number | null,
       transportReturn: number | null,
     ) =>
       ipcRenderer.invoke(
         'db:updateMeshcoreContactRfTransport',
+        identityId,
         nodeId,
         transportScope,
         transportReturn,
       ),
     updateMeshcoreContactAdvert: (
+      identityId: string,
       nodeId: number,
       lastAdvert: number | null,
       advLat: number | null,
@@ -710,17 +714,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ) =>
       ipcRenderer.invoke(
         'db:updateMeshcoreContactAdvert',
+        identityId,
         nodeId,
         lastAdvert,
         advLat,
         advLon,
         advName,
       ),
-    forgetMeshcoreContactAdvert: (nodeId: number, opts?: { clearPosition?: boolean }) =>
-      ipcRenderer.invoke('db:forgetMeshcoreContactAdvert', nodeId, opts),
-    updateMeshcoreContactType: (nodeId: number, contactType: number) =>
-      ipcRenderer.invoke('db:updateMeshcoreContactType', nodeId, contactType),
+    forgetMeshcoreContactAdvert: (
+      identityId: string,
+      nodeId: number,
+      opts?: { clearPosition?: boolean },
+    ) => ipcRenderer.invoke('db:forgetMeshcoreContactAdvert', identityId, nodeId, opts),
+    updateMeshcoreContactType: (identityId: string, nodeId: number, contactType: number) =>
+      ipcRenderer.invoke('db:updateMeshcoreContactType', identityId, nodeId, contactType),
     updateMeshcoreContactLastRf: (
+      identityId: string,
       nodeId: number,
       lastSnr: number,
       lastRssi: number,
@@ -729,17 +738,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ) =>
       ipcRenderer.invoke(
         'db:updateMeshcoreContactLastRf',
+        identityId,
         nodeId,
         lastSnr,
         lastRssi,
         hops,
         timestamp,
       ),
-    updateMeshcoreMessageStatus: (packetId: number, status: string) =>
-      ipcRenderer.invoke('db:updateMeshcoreMessageStatus', packetId, status),
+    updateMeshcoreMessageStatus: (identityId: string, packetId: number, status: string) =>
+      ipcRenderer.invoke('db:updateMeshcoreMessageStatus', identityId, packetId, status),
     deleteFailedOutboundMessage: (protocol: 'meshtastic' | 'meshcore', packetId: number) =>
       ipcRenderer.invoke('db:deleteFailedOutboundMessage', protocol, packetId),
     updateMeshcoreMessageStatusByKey: (
+      identityId: string,
       senderId: number,
       timestamp: number,
       channelIdx: number,
@@ -748,6 +759,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ) =>
       ipcRenderer.invoke(
         'db:updateMeshcoreMessageStatusByKey',
+        identityId,
         senderId,
         timestamp,
         channelIdx,
@@ -767,6 +779,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('db:clearMeshcoreMessagesByChannel', channelIdx, radioNodeId, channelKey),
     clearMeshcoreContacts: (identityId: string) =>
       ipcRenderer.invoke('db:clearMeshcoreContacts', identityId),
+    clearAllProfilesChatHistory: (protocol: 'meshtastic' | 'meshcore') =>
+      ipcRenderer.invoke('db:clearAllProfilesChatHistory', protocol),
     deleteMeshcoreContactsNeverAdvertised: () =>
       ipcRenderer.invoke('db:deleteMeshcoreContactsNeverAdvertised'),
     deleteMeshcoreContactsByAge: (days: number) =>
@@ -779,16 +793,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('db:clearMeshcoreRooms', identityId),
     markAllMeshcoreContactsOffRadio: (identityId: string) =>
       ipcRenderer.invoke('db:markAllMeshcoreContactsOffRadio', identityId),
-    getMeshcoreContactCount: () => ipcRenderer.invoke('db:getMeshcoreContactCount'),
-    deleteMeshcoreContactsWithoutPubkey: () =>
-      ipcRenderer.invoke('db:deleteMeshcoreContactsWithoutPubkey'),
-    offloadAllMeshcoreContacts: () => ipcRenderer.invoke('db:offloadAllMeshcoreContacts'),
-    markMeshcoreContactOffRadio: (publicKeyHex: string) =>
-      ipcRenderer.invoke('db:markMeshcoreContactOffRadio', publicKeyHex),
-    getMeshcoreContactById: (nodeId: number) =>
-      ipcRenderer.invoke('db:getMeshcoreContactById', nodeId),
-    updateMeshcoreContactNickname: (nodeId: number, nickname: string | null) =>
-      ipcRenderer.invoke('db:updateMeshcoreContactNickname', nodeId, nickname),
+    getMeshcoreContactCount: (identityId: string) =>
+      ipcRenderer.invoke('db:getMeshcoreContactCount', identityId),
+    deleteMeshcoreContactsWithoutPubkey: (identityId: string) =>
+      ipcRenderer.invoke('db:deleteMeshcoreContactsWithoutPubkey', identityId),
+    offloadAllMeshcoreContacts: (identityId: string) =>
+      ipcRenderer.invoke('db:offloadAllMeshcoreContacts', identityId),
+    markMeshcoreContactOffRadio: (identityId: string, publicKeyHex: string) =>
+      ipcRenderer.invoke('db:markMeshcoreContactOffRadio', identityId, publicKeyHex),
+    getMeshcoreContactById: (identityId: string | null, nodeId: number) =>
+      ipcRenderer.invoke('db:getMeshcoreContactById', identityId, nodeId),
+    updateMeshcoreContactNickname: (identityId: string, nodeId: number, nickname: string | null) =>
+      ipcRenderer.invoke('db:updateMeshcoreContactNickname', identityId, nodeId, nickname),
     updateMeshcoreContactFavorited: (
       identityId: string,
       nodeId: number,

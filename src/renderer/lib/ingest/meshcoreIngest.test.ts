@@ -125,7 +125,7 @@ describe('attachMeshcoreIngest', () => {
       ID,
     );
     expect(saveMeshcoreContact).not.toHaveBeenCalled();
-    expect(updateAdvert).toHaveBeenCalledWith(nid, 1_700_000_100, null, null, 'LiveAdvert');
+    expect(updateAdvert).toHaveBeenCalledWith(ID, nid, 1_700_000_100, null, null, 'LiveAdvert');
     detach();
   });
 

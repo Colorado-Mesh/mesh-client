@@ -763,6 +763,291 @@ export function markAllMeshcoreContactsOffRadioOn(
   };
 }
 
+/**
+ * Clear All Local Data: delete every mesh profile's chat history for one protocol (Meshtastic
+ * messages; MeshCore messages and contacts) in one transaction (IPC
+ * `db:clearAllProfilesChatHistory`). The per-profile clears are `db:clearMessages` and friends.
+ */
+export function clearAllProfilesChatHistoryOn(
+  d: NodeSqliteDB,
+  protocol: 'meshtastic' | 'meshcore',
+): { changes: number } {
+  return d.transaction(() => {
+    if (protocol === 'meshtastic') {
+      return { changes: Number(d.prepareOnce('DELETE FROM messages').run().changes) };
+    }
+    const messages = Number(d.prepareOnce('DELETE FROM meshcore_messages').run().changes);
+    const contacts = Number(d.prepareOnce('DELETE FROM meshcore_contacts').run().changes);
+    return { changes: messages + contacts };
+  })();
+}
+
+/**
+ * `WHERE` prefix and binds that keep a MeshCore contact write inside one mesh profile (Home also
+ * matches rows saved before identities existed).
+ */
+function meshcoreContactScope(identityId: string): { sql: string; binds: string[] } {
+  return { sql: mtMcIdentityMatchSqlPositional(), binds: meshcoreIdentityBinds(identityId) };
+}
+
+/** Last RF transport codes of one profile's contact (IPC `db:updateMeshcoreContactRfTransport`). */
+export function updateMeshcoreContactRfTransportOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  transportScope: number | null,
+  transportReturn: number | null,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(
+      `UPDATE meshcore_contacts SET last_rf_transport_scope = ?, last_rf_transport_return = ? WHERE ${scope.sql} AND node_id = ?`,
+    )
+    .run(transportScope, transportReturn, ...scope.binds, nodeId);
+  return { changes: Number(run.changes) };
+}
+
+/** Set one profile's nickname for a contact (IPC `db:updateMeshcoreContactNickname`). */
+export function updateMeshcoreContactNicknameOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  nickname: string | null,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(`UPDATE meshcore_contacts SET nickname = ? WHERE ${scope.sql} AND node_id = ?`)
+    .run(nickname, ...scope.binds, nodeId);
+  return { changes: Number(run.changes) };
+}
+
+/**
+ * Advert time, position and (when `advName` is not undefined) name of one profile's contact
+ * (IPC `db:updateMeshcoreContactAdvert`). `lastAdvert` and the coordinates are already sanitized.
+ */
+export function updateMeshcoreContactAdvertOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  lastAdvert: number | null,
+  advLat: number | null,
+  advLon: number | null,
+  advName?: string | null,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  // Monotonic: a rebooted repeater with a reset RTC must not drag last_advert backwards.
+  const lastAdvertSql =
+    'last_advert = CASE WHEN ? IS NOT NULL AND ? > COALESCE(last_advert, 0) THEN ? ELSE last_advert END';
+  const nameSql = advName !== undefined ? ', adv_name = ?' : '';
+  const nameBinds = advName !== undefined ? [advName] : [];
+  const run = d
+    .prepareOnce(
+      `UPDATE meshcore_contacts SET ${lastAdvertSql}, adv_lat = ?, adv_lon = ?${nameSql} WHERE ${scope.sql} AND node_id = ?`,
+    )
+    .run(lastAdvert, lastAdvert, lastAdvert, advLat, advLon, ...nameBinds, ...scope.binds, nodeId);
+  return { changes: Number(run.changes) };
+}
+
+/** Forget one profile's advert time (and position) for a contact (IPC `db:forgetMeshcoreContactAdvert`). */
+export function forgetMeshcoreContactAdvertOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  clearPosition: boolean,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const set = clearPosition
+    ? 'last_advert = NULL, adv_lat = NULL, adv_lon = NULL'
+    : 'last_advert = NULL';
+  const run = d
+    .prepareOnce(`UPDATE meshcore_contacts SET ${set} WHERE ${scope.sql} AND node_id = ?`)
+    .run(...scope.binds, nodeId);
+  return { changes: Number(run.changes) };
+}
+
+/** Set one profile's contact type for a contact (IPC `db:updateMeshcoreContactType`). */
+export function updateMeshcoreContactTypeOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  contactType: number,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(`UPDATE meshcore_contacts SET contact_type = ? WHERE ${scope.sql} AND node_id = ?`)
+    .run(contactType, ...scope.binds, nodeId);
+  return { changes: Number(run.changes) };
+}
+
+/**
+ * Last SNR/RSSI, best hops and newest advert time of one profile's contact
+ * (IPC `db:updateMeshcoreContactLastRf`). `timestamp` is already sanitized.
+ */
+export function updateMeshcoreContactLastRfOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  lastSnr: number,
+  lastRssi: number,
+  hops: number | null,
+  timestamp: number | null,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(
+      'UPDATE meshcore_contacts SET ' +
+        'last_snr = ?, ' +
+        'last_rssi = ?, ' +
+        'hops_away = CASE WHEN ? IS NOT NULL AND (hops_away IS NULL OR ? < hops_away) THEN ? ELSE hops_away END, ' +
+        'last_advert = CASE WHEN ? IS NOT NULL AND ? > COALESCE(last_advert, 0) THEN ? ELSE last_advert END ' +
+        `WHERE ${scope.sql} AND node_id = ?`,
+    )
+    .run(
+      lastSnr,
+      lastRssi,
+      hops,
+      hops,
+      hops,
+      timestamp,
+      timestamp,
+      timestamp,
+      ...scope.binds,
+      nodeId,
+    );
+  return { changes: Number(run.changes) };
+}
+
+/**
+ * Mark one profile's contacts with a public key as off the radio; returns how many changed
+ * (IPC `db:offloadAllMeshcoreContacts`).
+ */
+export function offloadAllMeshcoreContactsOn(d: NodeSqliteDB, identityId: string): number {
+  const scope = meshcoreContactScope(identityId);
+  return Number(
+    d
+      .prepareOnce(
+        `UPDATE meshcore_contacts SET on_radio = 0
+         WHERE ${scope.sql} AND on_radio = 1 AND public_key IS NOT NULL AND public_key != ''`,
+      )
+      .run(...scope.binds).changes,
+  );
+}
+
+/**
+ * Mark one profile's contact with this public key (64 lowercase hex) as off the radio
+ * (IPC `db:markMeshcoreContactOffRadio`, the CONTACT_DELETED push).
+ */
+export function markMeshcoreContactOffRadioOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  publicKeyHexLower: string,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(
+      `UPDATE meshcore_contacts SET on_radio = 0
+       WHERE ${scope.sql} AND lower(public_key) = ? AND on_radio = 1`,
+    )
+    .run(...scope.binds, publicKeyHexLower);
+  return { changes: Number(run.changes) };
+}
+
+/** How many of one profile's contacts are on the radio (IPC `db:getMeshcoreContactCount`). */
+export function countMeshcoreContactsOnRadioOn(d: NodeSqliteDB, identityId: string): number {
+  const scope = meshcoreContactScope(identityId);
+  const row = d
+    .prepareOnce(
+      `SELECT COUNT(*) as cnt FROM meshcore_contacts WHERE ${scope.sql} AND on_radio = 1`,
+    )
+    .get(...scope.binds) as { cnt: number };
+  return row.cnt;
+}
+
+/**
+ * One profile's row for a contact, with its on-radio flag (IPC `db:getMeshcoreContactById`).
+ * `identityId` null reads any profile's row: for a public-key lookup, where the node id is
+ * derived from the key, every profile's row carries the same key.
+ */
+export function getMeshcoreContactByIdOn(
+  d: NodeSqliteDB,
+  identityId: string | null,
+  nodeId: number,
+): { node_id: number; public_key: string; on_radio: number } | undefined {
+  const scope =
+    identityId === null ? { sql: '1 = 1', binds: [] } : meshcoreContactScope(identityId);
+  return d
+    .prepareOnce(
+      `SELECT node_id, public_key, on_radio FROM meshcore_contacts WHERE ${scope.sql} AND node_id = ?`,
+    )
+    .get(...scope.binds, nodeId) as
+    { node_id: number; public_key: string; on_radio: number } | undefined;
+}
+
+/**
+ * Delete one profile's contacts that have no public key, except chat stub nodes in
+ * `[stubIdMin, stubIdMax]` (IPC `db:deleteMeshcoreContactsWithoutPubkey`).
+ */
+export function deleteMeshcoreContactsWithoutPubkeyOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  stubIdMin: number,
+  stubIdMax: number,
+): { deleted: number; excludedStubCount: number } {
+  const scope = meshcoreContactScope(identityId);
+  const stubs = d
+    .prepareOnce(
+      `SELECT COUNT(*) as cnt FROM meshcore_contacts
+       WHERE ${scope.sql} AND (public_key IS NULL OR public_key = '')
+       AND node_id >= ? AND node_id <= ?`,
+    )
+    .get(...scope.binds, stubIdMin, stubIdMax) as { cnt: number };
+  const result = d
+    .prepareOnce(
+      `DELETE FROM meshcore_contacts
+       WHERE ${scope.sql} AND (public_key IS NULL OR public_key = '')
+       AND NOT (node_id >= ? AND node_id <= ?)`,
+    )
+    .run(...scope.binds, stubIdMin, stubIdMax);
+  return { deleted: Number(result.changes), excludedStubCount: stubs.cnt };
+}
+
+/**
+ * Set the status of one profile's MeshCore message(s) with this packet id
+ * (IPC `db:updateMeshcoreMessageStatus`). Another profile can hold the same packet id.
+ */
+export function updateMeshcoreMessageStatusOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  packetId: number,
+  status: string,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(`UPDATE meshcore_messages SET status = ? WHERE ${scope.sql} AND packet_id = ?`)
+    .run(status, ...scope.binds, packetId);
+  return { changes: Number(run.changes) };
+}
+
+/**
+ * Set the status of one profile's MeshCore message by its natural key
+ * (IPC `db:updateMeshcoreMessageStatusByKey`, room posts that carry no packet id).
+ */
+export function updateMeshcoreMessageStatusByKeyOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  key: { senderId: number; timestamp: number; channelIdx: number; payload: string },
+  status: string,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(
+      `UPDATE meshcore_messages SET status = ?
+       WHERE ${scope.sql} AND sender_id = ? AND timestamp = ? AND channel_idx = ? AND payload = ?`,
+    )
+    .run(status, ...scope.binds, key.senderId, key.timestamp, key.channelIdx, key.payload);
+  return { changes: Number(run.changes) };
+}
+
 /** Map a MeshNode-shaped IPC payload via sibling `node-upsert.js` (out of measured index.js). */
 export function toNodeUpsertParams(node: Record<string, unknown>): NodeUpsertParams {
   return toNodeUpsertParamsViaSibling(node);

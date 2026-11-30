@@ -310,6 +310,33 @@ describe('Meshtastic message DB IPC (source contract)', () => {
 });
 
 describe('MeshCore DB IPC (source contract)', () => {
+  // Each of these changes or reads one mesh profile's rows, so it must refuse a call that names
+  // no profile instead of touching every profile (or defaulting to Home).
+  it.each([
+    'db:saveMeshcoreContact',
+    'db:updateMeshcoreContactRfTransport',
+    'db:updateMeshcoreContactNickname',
+    'db:updateMeshcoreContactAdvert',
+    'db:forgetMeshcoreContactAdvert',
+    'db:updateMeshcoreContactType',
+    'db:updateMeshcoreContactLastRf',
+    'db:offloadAllMeshcoreContacts',
+    'db:markMeshcoreContactOffRadio',
+    'db:deleteMeshcoreContactsWithoutPubkey',
+    'db:getMeshcoreContactCount',
+    'db:getMeshcoreContactById',
+    'db:updateMeshcoreMessageStatus',
+    'db:updateMeshcoreMessageStatusByKey',
+  ])('%s resolves the mesh-profile identity it is given', (channel) => {
+    const oneLine = INDEX_SOURCE.indexOf(`ipcMain.handle('${channel}'`);
+    const start =
+      oneLine === -1 ? INDEX_SOURCE.indexOf(`ipcMain.handle(\n  '${channel}'`) : oneLine;
+    expect(start).toBeGreaterThan(-1);
+    const next = INDEX_SOURCE.indexOf('ipcMain.handle(', start + 1);
+    const body = INDEX_SOURCE.slice(start, next === -1 ? undefined : next);
+    expect(body).toContain(`resolvePersistedMtMcIdentityId(`);
+  });
+
   it('registers updateMeshcoreMessageSender with validated sender id and name', () => {
     expect(INDEX_SOURCE).toContain("'db:updateMeshcoreMessageSender'");
     expect(INDEX_SOURCE).toContain('db:updateMeshcoreMessageSender: invalid senderId');
@@ -317,21 +344,25 @@ describe('MeshCore DB IPC (source contract)', () => {
     expect(INDEX_SOURCE).toMatch(/sid < 1/);
   });
 
+  // The SQL lives in database.ts (scoped to one mesh profile; behaviour in
+  // mesh-profile-contact-writes.test.ts).
   it('registers updateMeshcoreContactLastRf for repeater Status persistence', () => {
+    const DATABASE_SOURCE = readFileSync(join(__dirname, 'database.ts'), 'utf-8');
     expect(INDEX_SOURCE).toContain("'db:updateMeshcoreContactLastRf'");
-    expect(INDEX_SOURCE).toContain('last_snr = ?,');
-    expect(INDEX_SOURCE).toContain('last_rssi = ?,');
-    expect(INDEX_SOURCE).toContain(
+    expect(INDEX_SOURCE).toContain('updateMeshcoreContactLastRfOn(');
+    expect(DATABASE_SOURCE).toContain('last_snr = ?,');
+    expect(DATABASE_SOURCE).toContain('last_rssi = ?,');
+    expect(DATABASE_SOURCE).toContain(
       'hops_away = CASE WHEN ? IS NOT NULL AND (hops_away IS NULL OR ? < hops_away) THEN ? ELSE hops_away END,',
     );
-    expect(INDEX_SOURCE).toContain('last_advert = CASE WHEN ? IS NOT NULL');
+    expect(DATABASE_SOURCE).toContain('last_advert = CASE WHEN ? IS NOT NULL');
   });
 
   it('registers forgetMeshcoreContactAdvert to clear last_advert', () => {
+    const DATABASE_SOURCE = readFileSync(join(__dirname, 'database.ts'), 'utf-8');
     expect(INDEX_SOURCE).toContain("'db:forgetMeshcoreContactAdvert'");
-    expect(INDEX_SOURCE).toContain(
-      'UPDATE meshcore_contacts SET last_advert = NULL WHERE node_id = ?',
-    );
+    expect(INDEX_SOURCE).toContain('forgetMeshcoreContactAdvertOn(');
+    expect(DATABASE_SOURCE).toContain("'last_advert = NULL'");
   });
 
   it('saveMeshcoreContact uses UPSERT that preserves favorited on conflict', () => {
