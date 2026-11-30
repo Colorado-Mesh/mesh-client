@@ -381,6 +381,21 @@ describe('always-on bundle workflow', () => {
             path.join(fixture, 'src/main/ipc/meshcom-db-handlers-fallback.ts'),
             ['export function registerMeshcomDbIpcFallbackHandlers() {}', ''].join('\n'),
           );
+          const reticulumDbPad = 'x'.repeat(600);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/reticulum-db-handlers.ts'),
+            [
+              'export function registerReticulumDbIpcHandlers() {',
+              // Marker asserted by esbuild-main-build.test.mjs (sibling chunk ownership).
+              `  return 'db:markStaleReticulumOutbound ${reticulumDbPad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/reticulum-db-handlers-fallback.ts'),
+            ['export function registerReticulumDbIpcFallbackHandlers() {}', ''].join('\n'),
+          );
           const udpBridgePad = 'x'.repeat(200);
           fs.writeFileSync(
             path.join(fixture, 'src/main/ipc/udp-bridge.ts'),
