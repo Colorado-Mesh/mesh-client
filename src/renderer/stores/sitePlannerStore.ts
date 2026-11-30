@@ -4,6 +4,8 @@ import {
   loadSitesFromMapOverlay,
   persistSitesToMapOverlay,
 } from '@/renderer/lib/sitePlanner/persistSitesOverlay';
+import type { MeshProtocol } from '@/shared/meshProtocol';
+import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 import {
   SITE_PLANNER_BANDWIDTHS_KHZ,
   SITE_PLANNER_SPREADING_FACTORS,
@@ -12,15 +14,18 @@ import {
 import type { SitePlannerDefaults, SitePlannerSite } from '@/shared/sitePlanner/types';
 
 export interface SitePlannerState {
-  sites: SitePlannerSite[];
+  sitesByProtocol: Record<MeshProtocol, SitePlannerSite[]>;
+  linkSelectionIdsByProtocol: Record<MeshProtocol, string[]>;
   defaults: SitePlannerDefaults;
-  linkSelectionIds: string[];
-  hydrateFromOverlay: () => void;
+  hydrateProtocol: (protocol: MeshProtocol) => void;
   setDefaults: (partial: Partial<SitePlannerDefaults>) => void;
-  addSite: (partial: Pick<SitePlannerSite, 'lat' | 'lon'> & Partial<SitePlannerSite>) => void;
-  removeSite: (id: string) => void;
-  toggleLinkSelection: (id: string) => void;
-  clearLinkSelection: () => void;
+  addSite: (
+    protocol: MeshProtocol,
+    partial: Pick<SitePlannerSite, 'lat' | 'lon'> & Partial<SitePlannerSite>,
+  ) => void;
+  removeSite: (protocol: MeshProtocol, id: string) => void;
+  toggleLinkSelection: (protocol: MeshProtocol, id: string) => void;
+  clearLinkSelection: (protocol: MeshProtocol) => void;
 }
 
 const DEFAULTS: SitePlannerDefaults = {
@@ -31,32 +36,48 @@ const DEFAULTS: SitePlannerDefaults = {
   txPowerDbm: 22,
 };
 
+function emptySitesByProtocol(): Record<MeshProtocol, SitePlannerSite[]> {
+  const out = {} as Record<MeshProtocol, SitePlannerSite[]>;
+  for (const protocol of REGISTERED_MESH_PROTOCOLS) {
+    out[protocol] = [];
+  }
+  return out;
+}
+
+function emptyLinkSelectionByProtocol(): Record<MeshProtocol, string[]> {
+  const out = {} as Record<MeshProtocol, string[]>;
+  for (const protocol of REGISTERED_MESH_PROTOCOLS) {
+    out[protocol] = [];
+  }
+  return out;
+}
+
 function newSiteId(): string {
   return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID()
     : `site-${Date.now()}`;
 }
 
-function commitSites(sites: SitePlannerSite[]): void {
-  persistSitesToMapOverlay(sites);
-}
-
 export const useSitePlannerStore = create<SitePlannerState>((set) => ({
-  sites: [],
+  sitesByProtocol: emptySitesByProtocol(),
+  linkSelectionIdsByProtocol: emptyLinkSelectionByProtocol(),
   defaults: DEFAULTS,
-  linkSelectionIds: [],
-  hydrateFromOverlay: () => {
-    set({ sites: loadSitesFromMapOverlay() });
+  hydrateProtocol: (protocol) => {
+    const sites = loadSitesFromMapOverlay(protocol);
+    set((state) => ({
+      sitesByProtocol: { ...state.sitesByProtocol, [protocol]: sites },
+    }));
   },
   setDefaults: (partial) => {
     set((state) => ({ defaults: { ...state.defaults, ...partial } }));
   },
-  addSite: (partial) => {
+  addSite: (protocol, partial) => {
     set((state) => {
       const defaults = state.defaults;
+      const previous = state.sitesByProtocol[protocol] ?? [];
       const site: SitePlannerSite = {
         id: partial.id ?? newSiteId(),
-        name: partial.name ?? `Site ${state.sites.length + 1}`,
+        name: partial.name ?? `Site ${previous.length + 1}`,
         lat: partial.lat,
         lon: partial.lon,
         antennaHeightM: partial.antennaHeightM ?? defaults.antennaHeightM,
@@ -66,29 +87,51 @@ export const useSitePlannerStore = create<SitePlannerState>((set) => ({
         bandwidthKhz: partial.bandwidthKhz ?? defaults.bandwidthKhz,
         txPowerDbm: partial.txPowerDbm ?? defaults.txPowerDbm,
       };
-      const sites = [...state.sites, site];
-      commitSites(sites);
-      return { sites };
+      const sites = [...previous, site];
+      persistSitesToMapOverlay(sites, protocol);
+      return {
+        sitesByProtocol: { ...state.sitesByProtocol, [protocol]: sites },
+      };
     });
   },
-  removeSite: (id) => {
+  removeSite: (protocol, id) => {
     set((state) => {
-      const sites = state.sites.filter((site) => site.id !== id);
-      const linkSelectionIds = state.linkSelectionIds.filter((entry) => entry !== id);
-      commitSites(sites);
-      return { sites, linkSelectionIds };
+      const previous = state.sitesByProtocol[protocol] ?? [];
+      const sites = previous.filter((site) => site.id !== id);
+      const linkSelectionIds = (state.linkSelectionIdsByProtocol[protocol] ?? []).filter(
+        (entry) => entry !== id,
+      );
+      persistSitesToMapOverlay(sites, protocol);
+      return {
+        sitesByProtocol: { ...state.sitesByProtocol, [protocol]: sites },
+        linkSelectionIdsByProtocol: {
+          ...state.linkSelectionIdsByProtocol,
+          [protocol]: linkSelectionIds,
+        },
+      };
     });
   },
-  toggleLinkSelection: (id) => {
+  toggleLinkSelection: (protocol, id) => {
     set((state) => {
-      if (state.linkSelectionIds.includes(id)) {
-        return { linkSelectionIds: state.linkSelectionIds.filter((entry) => entry !== id) };
-      }
-      return { linkSelectionIds: [...state.linkSelectionIds, id].slice(-2) };
+      const current = state.linkSelectionIdsByProtocol[protocol] ?? [];
+      const linkSelectionIds = current.includes(id)
+        ? current.filter((entry) => entry !== id)
+        : [...current, id].slice(-2);
+      return {
+        linkSelectionIdsByProtocol: {
+          ...state.linkSelectionIdsByProtocol,
+          [protocol]: linkSelectionIds,
+        },
+      };
     });
   },
-  clearLinkSelection: () => {
-    set({ linkSelectionIds: [] });
+  clearLinkSelection: (protocol) => {
+    set((state) => ({
+      linkSelectionIdsByProtocol: {
+        ...state.linkSelectionIdsByProtocol,
+        [protocol]: [],
+      },
+    }));
   },
 }));
 

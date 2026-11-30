@@ -8,6 +8,7 @@ import { loadSitesFromMapOverlay } from '@/renderer/lib/sitePlanner/persistSites
 import { useMapOverlayStore } from '@/renderer/stores/mapOverlayStore';
 import { useMapToolStore } from '@/renderer/stores/mapToolStore';
 import { useSitePlannerStore } from '@/renderer/stores/sitePlannerStore';
+import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 
 import { SitePlannerControls } from './SitePlannerControls';
 
@@ -49,6 +50,66 @@ vi.mock('lucide-react-motion', async (importOriginal) => {
   };
 });
 
+function emptySitesByProtocol(): Record<(typeof REGISTERED_MESH_PROTOCOLS)[number], never[]> {
+  const out = {} as Record<(typeof REGISTERED_MESH_PROTOCOLS)[number], never[]>;
+  for (const protocol of REGISTERED_MESH_PROTOCOLS) {
+    out[protocol] = [];
+  }
+  return out;
+}
+
+function emptyLinkSelectionByProtocol(): Record<
+  (typeof REGISTERED_MESH_PROTOCOLS)[number],
+  never[]
+> {
+  const out = {} as Record<(typeof REGISTERED_MESH_PROTOCOLS)[number], never[]>;
+  for (const protocol of REGISTERED_MESH_PROTOCOLS) {
+    out[protocol] = [];
+  }
+  return out;
+}
+
+function resetSitePlannerStore() {
+  useSitePlannerStore.setState({
+    sitesByProtocol: emptySitesByProtocol(),
+    linkSelectionIdsByProtocol: emptyLinkSelectionByProtocol(),
+    defaults: {
+      antennaHeightM: 5,
+      frequencyMhz: 915,
+      spreadingFactor: 9,
+      bandwidthKhz: 125,
+      txPowerDbm: 22,
+    },
+  });
+}
+
+const SAMPLE_SITES = [
+  {
+    id: 'a',
+    name: 'A',
+    lat: 40,
+    lon: -105,
+    antennaHeightM: 5,
+    groundElevationM: null,
+    frequencyMhz: 915 as const,
+    spreadingFactor: 9 as const,
+    bandwidthKhz: 125 as const,
+    txPowerDbm: 22,
+  },
+  {
+    id: 'b',
+    name: 'B',
+    lat: 40.1,
+    lon: -105.1,
+    antennaHeightM: 5,
+    groundElevationM: null,
+    frequencyMhz: 915 as const,
+    spreadingFactor: 9 as const,
+    bandwidthKhz: 125 as const,
+    txPowerDbm: 22,
+  },
+];
+
 describe('SitePlannerControls', () => {
   beforeEach(() => {
     handlers.clear();
@@ -59,18 +120,9 @@ describe('SitePlannerControls', () => {
       wardrivePanelOpen: false,
       profileEndpoints: [],
     });
-    useSitePlannerStore.setState({
-      sites: [],
-      linkSelectionIds: [],
-      defaults: {
-        antennaHeightM: 5,
-        frequencyMhz: 915,
-        spreadingFactor: 9,
-        bandwidthKhz: 125,
-        txPowerDbm: 22,
-      },
-    });
+    resetSitePlannerStore();
     useMapOverlayStore.setState({ layers: [] });
+    vi.mocked(loadSitesFromMapOverlay).mockReturnValue([]);
   });
 
   it('has no serious axe violations when the panel is open', async () => {
@@ -142,8 +194,8 @@ describe('SitePlannerControls', () => {
     act(() => {
       handlers.get('click')?.({ latlng: { lat: 40.01, lng: -105.27 } });
     });
-    expect(useSitePlannerStore.getState().sites).toHaveLength(1);
-    expect(useSitePlannerStore.getState().sites[0]).toMatchObject({
+    expect(useSitePlannerStore.getState().sitesByProtocol.meshtastic).toHaveLength(1);
+    expect(useSitePlannerStore.getState().sitesByProtocol.meshtastic[0]).toMatchObject({
       lat: 40.01,
       lon: -105.27,
     });
@@ -162,39 +214,42 @@ describe('SitePlannerControls', () => {
     act(() => {
       handlers.get('click')?.({ latlng: { lat: 39.7, lng: -104.9 } });
     });
-    expect(useSitePlannerStore.getState().sites).toHaveLength(1);
+    expect(useSitePlannerStore.getState().sitesByProtocol.meshtastic).toHaveLength(1);
     expect(screen.getByTestId('map-left-tool-rail').contains(start)).toBe(true);
   });
 
+  it('removes a saved site when the × button is pressed', () => {
+    vi.mocked(loadSitesFromMapOverlay).mockReturnValue([SAMPLE_SITES[0]]);
+    render(<SitePlannerControls protocol="meshcore" />);
+    fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.startAria' }));
+    expect(useSitePlannerStore.getState().sitesByProtocol.meshcore).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.removeSiteAria' }));
+    expect(useSitePlannerStore.getState().sitesByProtocol.meshcore).toEqual([]);
+  });
+
+  it('keeps sites isolated when switching protocols', () => {
+    vi.mocked(loadSitesFromMapOverlay).mockImplementation((protocol) =>
+      protocol === 'meshcore'
+        ? [SAMPLE_SITES[0]]
+        : protocol === 'meshtastic'
+          ? [SAMPLE_SITES[1]]
+          : [],
+    );
+    const { rerender } = render(<SitePlannerControls protocol="meshcore" />);
+    expect(useSitePlannerStore.getState().sitesByProtocol.meshcore.map((s) => s.id)).toEqual(['a']);
+    rerender(<SitePlannerControls protocol="meshtastic" />);
+    expect(useSitePlannerStore.getState().sitesByProtocol.meshtastic.map((s) => s.id)).toEqual([
+      'b',
+    ]);
+    expect(useSitePlannerStore.getState().sitesByProtocol.meshcore.map((s) => s.id)).toEqual(['a']);
+  });
+
   it('starts terrain profile when plan link is used', () => {
-    const planned = [
-      {
-        id: 'a',
-        name: 'A',
-        lat: 40,
-        lon: -105,
-        antennaHeightM: 5,
-        groundElevationM: null,
-        frequencyMhz: 915 as const,
-        spreadingFactor: 9 as const,
-        bandwidthKhz: 125 as const,
-        txPowerDbm: 22,
-      },
-      {
-        id: 'b',
-        name: 'B',
-        lat: 40.1,
-        lon: -105.1,
-        antennaHeightM: 5,
-        groundElevationM: null,
-        frequencyMhz: 915 as const,
-        spreadingFactor: 9 as const,
-        bandwidthKhz: 125 as const,
-        txPowerDbm: 22,
-      },
-    ];
-    vi.mocked(loadSitesFromMapOverlay).mockReturnValue(planned);
-    useSitePlannerStore.setState({ sites: planned, linkSelectionIds: ['a', 'b'] });
+    vi.mocked(loadSitesFromMapOverlay).mockReturnValue(SAMPLE_SITES);
+    useSitePlannerStore.setState({
+      sitesByProtocol: { ...emptySitesByProtocol(), meshtastic: SAMPLE_SITES },
+      linkSelectionIdsByProtocol: { ...emptyLinkSelectionByProtocol(), meshtastic: ['a', 'b'] },
+    });
     render(<SitePlannerControls />);
     fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.startAria' }));
     fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.planLinkAria' }));
@@ -202,34 +257,11 @@ describe('SitePlannerControls', () => {
   });
 
   it('plans a link with exactly two sites without selecting them in the list', () => {
-    const planned = [
-      {
-        id: 'a',
-        name: 'A',
-        lat: 40,
-        lon: -105,
-        antennaHeightM: 5,
-        groundElevationM: null,
-        frequencyMhz: 915 as const,
-        spreadingFactor: 9 as const,
-        bandwidthKhz: 125 as const,
-        txPowerDbm: 22,
-      },
-      {
-        id: 'b',
-        name: 'B',
-        lat: 40.1,
-        lon: -105.1,
-        antennaHeightM: 5,
-        groundElevationM: null,
-        frequencyMhz: 915 as const,
-        spreadingFactor: 9 as const,
-        bandwidthKhz: 125 as const,
-        txPowerDbm: 22,
-      },
-    ];
-    vi.mocked(loadSitesFromMapOverlay).mockReturnValue(planned);
-    useSitePlannerStore.setState({ sites: planned, linkSelectionIds: [] });
+    vi.mocked(loadSitesFromMapOverlay).mockReturnValue(SAMPLE_SITES);
+    useSitePlannerStore.setState({
+      sitesByProtocol: { ...emptySitesByProtocol(), meshtastic: SAMPLE_SITES },
+      linkSelectionIdsByProtocol: emptyLinkSelectionByProtocol(),
+    });
     render(<SitePlannerControls />);
     fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.startAria' }));
     const plan = screen.getByRole('button', { name: 'sitePlanner.planLinkAria' });
@@ -243,34 +275,11 @@ describe('SitePlannerControls', () => {
   });
 
   it('keeps the planned pair when a leftover map click arrives after Plan link', () => {
-    const planned = [
-      {
-        id: 'a',
-        name: 'A',
-        lat: 40,
-        lon: -105,
-        antennaHeightM: 5,
-        groundElevationM: null,
-        frequencyMhz: 915 as const,
-        spreadingFactor: 9 as const,
-        bandwidthKhz: 125 as const,
-        txPowerDbm: 22,
-      },
-      {
-        id: 'b',
-        name: 'B',
-        lat: 40.1,
-        lon: -105.1,
-        antennaHeightM: 5,
-        groundElevationM: null,
-        frequencyMhz: 915 as const,
-        spreadingFactor: 9 as const,
-        bandwidthKhz: 125 as const,
-        txPowerDbm: 22,
-      },
-    ];
-    vi.mocked(loadSitesFromMapOverlay).mockReturnValue(planned);
-    useSitePlannerStore.setState({ sites: planned, linkSelectionIds: [] });
+    vi.mocked(loadSitesFromMapOverlay).mockReturnValue(SAMPLE_SITES);
+    useSitePlannerStore.setState({
+      sitesByProtocol: { ...emptySitesByProtocol(), meshtastic: SAMPLE_SITES },
+      linkSelectionIdsByProtocol: emptyLinkSelectionByProtocol(),
+    });
     render(<SitePlannerControls />);
     fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.startAria' }));
     fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.planLinkAria' }));

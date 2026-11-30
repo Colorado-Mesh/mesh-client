@@ -91,29 +91,30 @@ export function SitePlannerControls({
   const setProfileActive = useMapToolStore((s) => s.setProfileActive);
   const activateProfileWithEndpoints = useMapToolStore((s) => s.activateProfileWithEndpoints);
 
-  const sites = useSitePlannerStore((s) => s.sites);
+  const sites = useSitePlannerStore((s) => s.sitesByProtocol[protocol] ?? []);
   const defaults = useSitePlannerStore((s) => s.defaults);
   const setDefaults = useSitePlannerStore((s) => s.setDefaults);
   const addSite = useSitePlannerStore((s) => s.addSite);
   const removeSite = useSitePlannerStore((s) => s.removeSite);
-  const linkSelectionIds = useSitePlannerStore((s) => s.linkSelectionIds);
+  const linkSelectionIds = useSitePlannerStore((s) => s.linkSelectionIdsByProtocol[protocol] ?? []);
   const toggleLinkSelection = useSitePlannerStore((s) => s.toggleLinkSelection);
   const clearLinkSelection = useSitePlannerStore((s) => s.clearLinkSelection);
-  const hydrateFromOverlay = useSitePlannerStore((s) => s.hydrateFromOverlay);
+  const hydrateProtocol = useSitePlannerStore((s) => s.hydrateProtocol);
 
   useEffect(() => {
-    hydrateFromOverlay();
-  }, [hydrateFromOverlay]);
+    hydrateProtocol(protocol);
+  }, [hydrateProtocol, protocol]);
 
   useEffect(() => {
     if (!isMeshcom) return;
     setDefaults(meshcomCountryToSitePlannerRf(meshcomCountryCode));
   }, [isMeshcom, meshcomCountryCode, setDefaults]);
 
+  // Keep the protocol overlay in sync while the tool is open (including empty → remove layer).
   useEffect(() => {
-    if (!active || sites.length === 0) return;
-    persistSitesToMapOverlay(sites, t('sitePlanner.overlayName'));
-  }, [active, sites, t]);
+    if (!active) return;
+    persistSitesToMapOverlay(sites, protocol, t('sitePlanner.overlayName'));
+  }, [active, sites, protocol, t]);
 
   useEffect(() => {
     const el = controlRef.current;
@@ -134,13 +135,13 @@ export function SitePlannerControls({
   useEffect(() => {
     if (!active) return;
     const onClick = (e: LeafletMouseEvent) => {
-      addSite({ lat: e.latlng.lat, lon: e.latlng.lng });
+      addSite(protocol, { lat: e.latlng.lat, lon: e.latlng.lng });
     };
     map.on('click', onClick);
     return () => {
       map.off('click', onClick);
     };
-  }, [active, map, addSite]);
+  }, [active, map, addSite, protocol]);
 
   const toggle = () => {
     if (active) {
@@ -157,7 +158,7 @@ export function SitePlannerControls({
   const planLink = () => {
     if (!linkPair) return;
     const [a, b] = linkPair;
-    clearLinkSelection();
+    clearLinkSelection(protocol);
     // Atomic activate + endpoints so a click-through from closing this panel cannot
     // shift the pair to [site2, map-click] via addProfileEndpoint's former slice(-2).
     activateProfileWithEndpoints(
@@ -364,8 +365,9 @@ export function SitePlannerControls({
                             className={`min-w-0 flex-1 truncate text-left ${selected ? 'text-bright-green' : 'text-ink-100'}`}
                             aria-pressed={selected}
                             aria-label={t('sitePlanner.selectSiteAria', { name: site.name })}
-                            onClick={() => {
-                              toggleLinkSelection(site.id);
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleLinkSelection(protocol, site.id);
                             }}
                           >
                             {site.name}
@@ -377,8 +379,10 @@ export function SitePlannerControls({
                             type="button"
                             className="text-ink-400 shrink-0 hover:text-red-400"
                             aria-label={t('sitePlanner.removeSiteAria', { name: site.name })}
-                            onClick={() => {
-                              removeSite(site.id);
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              removeSite(protocol, site.id);
                             }}
                           >
                             ×
@@ -405,7 +409,9 @@ export function SitePlannerControls({
                       type="button"
                       className="border-ink-600 rounded-control text-2xs border px-2 py-1"
                       aria-label={t('sitePlanner.clearSelectionAria')}
-                      onClick={clearLinkSelection}
+                      onClick={() => {
+                        clearLinkSelection(protocol);
+                      }}
                     >
                       {t('sitePlanner.clearSelection')}
                     </button>
