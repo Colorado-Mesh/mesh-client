@@ -25,6 +25,11 @@ import {
   createMeshcoreRepeaterCliQueue,
   redactMeshcoreCliSecrets,
 } from '@/renderer/lib/meshcoreRepeaterCliQueue';
+import { meshcoreDbIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
+import {
+  MESH_PROFILE_HISTORY_IDENTITY_EVENT,
+  type MeshProfileHistoryIdentityDetail,
+} from '@/renderer/lib/meshProfiles/meshProfileSwitchTeardown';
 import { BLE_ADAPTER_LEASE_RELEASED_EVENT } from '@/renderer/lib/reticulum/reticulumBleAdapterLease';
 import { getReticulumBleBondDesyncActive } from '@/renderer/lib/reticulum/reticulumBleBondDesync';
 import { MESHCORE_MQTT_CHAT_CONNECTION_ID } from '@/shared/meshcoreMqttConnections';
@@ -113,6 +118,8 @@ import {
 } from '../lib/bleReconnectExhaustLatch';
 import { verifyGattRfLink } from '../lib/bleReconnectHelper';
 import { cayenneWireEntriesToEnvironmentReading } from '../lib/cayenneToEnvironmentReading';
+import { createMeshcoreDeviceBackupBridge } from '../lib/deviceBackup/meshcoreDeviceBackupBridge';
+import { parseDeviceBackupJson } from '../lib/deviceBackup/parseDeviceBackup';
 import { setMeshcoreDiagnosticsNodes } from '../lib/diagnosticsNodesRef';
 import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import type { OurPosition } from '../lib/gpsSource';
@@ -132,7 +139,7 @@ import {
   syncNodesMapToIdentityStore,
 } from '../lib/hydrateIdentityStoresFromDb';
 import i18n from '../lib/i18n';
-import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
+import { getIdentityIdForProtocol, getIdentityIdForProtocolClear } from '../lib/identityByProtocol';
 import {
   getIdentityChatMessages,
   getIdentityNode,
@@ -846,12 +853,14 @@ interface MeshcoreContactPersistOpts {
 async function persistMeshcoreContactRows(
   rows: ReturnType<typeof contactToDbRow>[],
   opts: MeshcoreContactPersistOpts | undefined,
+  identityId: string,
 ): Promise<void> {
   if (rows.length === 0 && opts?.radioSnapshotBefore === undefined) return;
-  const persist =
-    opts?.radioSnapshotBefore !== undefined
-      ? window.electronAPI.db.saveMeshcoreContactsBatch(rows, opts.radioSnapshotBefore)
-      : window.electronAPI.db.saveMeshcoreContactsBatch(rows);
+  const persist = window.electronAPI.db.saveMeshcoreContactsBatch(
+    rows,
+    opts?.radioSnapshotBefore,
+    identityId,
+  );
   if (opts?.awaitPersistence) {
     await persist;
     opts.assertCurrent?.();
@@ -1073,6 +1082,7 @@ function withNodeAltitude(
 }
 
 interface OutgoingMeshcoreDmSave {
+  identityId: string;
   senderId: number;
   senderName: string;
   payload: string;
@@ -1087,6 +1097,7 @@ interface OutgoingMeshcoreDmSave {
 function saveOutgoingMeshcoreDm(args: OutgoingMeshcoreDmSave): void {
   void window.electronAPI.db
     .saveMeshcoreMessage({
+      identity_id: args.identityId,
       sender_id: args.senderId || null,
       sender_name: args.senderName,
       payload: args.payload,
@@ -1312,11 +1323,12 @@ function buildMeshcoreLocalStats(input: MeshcoreLocalStatsInput): MeshCoreLocalS
 async function saveOffloadedContactRows(
   rows: ReturnType<typeof contactToDbRow>[],
   onProgress: MeshcoreOffloadFromRadioOptions['onProgress'],
+  identityId: string,
 ): Promise<void> {
   onProgress?.({ phase: 'saving', current: 0, total: rows.length });
   if (rows.length === 0) return;
   try {
-    await window.electronAPI.db.saveMeshcoreContactsBatch(rows);
+    await window.electronAPI.db.saveMeshcoreContactsBatch(rows, undefined, identityId);
   } catch (e: unknown) {
     console.warn(
       'mcL1258 [useMeshcoreRuntime] offloadContactsFromRadio saveMeshcoreContactsBatch error ' +
@@ -2229,7 +2241,9 @@ export function useMeshcoreRuntime() {
       // The mount load runs before App's post-prune hydrate; without this wait it reads rows the
       // startup prune is about to delete, and the later upsert hydrate never removes them.
       await afterStartupDbPrune();
-      const snap = await loadMeshcoreIdentityHydrationSnapshot();
+      const hydrateId =
+        resolveMeshcoreStoreIdentityId() ?? meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
+      const snap = await loadMeshcoreIdentityHydrationSnapshot(hydrateId);
       if (opts?.beforeCommit && !opts.beforeCommit()) return;
 
       const dbContacts = snap.contacts;
@@ -2282,7 +2296,7 @@ export function useMeshcoreRuntime() {
         markMeshcoreColdStoreHydrated(storeId);
       }
     },
-    [],
+    [resolveMeshcoreStoreIdentityId],
   );
 
   useEffect(() => {
@@ -2417,7 +2431,13 @@ export function useMeshcoreRuntime() {
           result.message.status === 'sending' && isMeshcoreRoomChatMessage(result.message);
         if (!skipSendingRoomPersist) {
           void window.electronAPI.db
-            .saveMeshcoreMessage(messageToDbRow(result.message, myNodeNumRef.current))
+            .saveMeshcoreMessage(
+              messageToDbRow(
+                result.message,
+                myNodeNumRef.current,
+                meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+              ),
+            )
             .catch((e: unknown) => {
               console.warn(
                 'mcL1195 [useMeshcoreRuntime] saveMeshcoreMessage error ' + errLikeToLogString(e),
@@ -2447,7 +2467,13 @@ export function useMeshcoreRuntime() {
             result.message.status === 'sending' && isMeshcoreRoomChatMessage(result.message);
           if (!skipSendingRoomPersist) {
             void window.electronAPI.db
-              .saveMeshcoreMessage(messageToDbRow(result.message, myNodeNumRef.current))
+              .saveMeshcoreMessage(
+                messageToDbRow(
+                  result.message,
+                  myNodeNumRef.current,
+                  meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+                ),
+              )
               .catch((e: unknown) => {
                 console.warn(
                   'mcL1196 [useMeshcoreRuntime] saveMeshcoreMessage (batch) error ' +
@@ -2490,6 +2516,21 @@ export function useMeshcoreRuntime() {
         return next;
       });
     });
+  }, []);
+
+  // Mesh profile switch: after RF teardown, bind MQTT ingest to the target profile history id.
+  useEffect(() => {
+    const onHistoryIdentity = (ev: Event) => {
+      const detail = (ev as CustomEvent<MeshProfileHistoryIdentityDetail>).detail;
+      if (!detail?.meshcore) return;
+      if (connRef.current || meshcoreDriverConnectedRef.current) return;
+      meshcoreIdentityIdRef.current = detail.meshcore;
+      setMeshcoreIdentityId(detail.meshcore);
+    };
+    window.addEventListener(MESH_PROFILE_HISTORY_IDENTITY_EVENT, onHistoryIdentity);
+    return () => {
+      window.removeEventListener(MESH_PROFILE_HISTORY_IDENTITY_EVENT, onHistoryIdentity);
+    };
   }, []);
 
   useEffect(() => {
@@ -2560,6 +2601,7 @@ export function useMeshcoreRuntime() {
           !meshcoreIsPlaceholderNodeLongName(existingLongName, resolvedId);
         void window.electronAPI.db
           .saveMeshcoreContact({
+            identity_id: meshcoreDbIdentityId(storeId),
             node_id: resolvedId,
             public_key: meshcoreSyntheticPlaceholderPubKeyHex(resolvedId),
             adv_name: shouldProtectExistingName ? null : (m.senderName ?? displayName),
@@ -2621,6 +2663,8 @@ export function useMeshcoreRuntime() {
         radioSnapshotBefore?: string;
       },
     ): Promise<Map<number, MeshNode>> => {
+      // Bind the batch to this sync's profile now: teardown nulls the live ref mid-sync.
+      const persistIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
       const prevSnap = opts?.previousNodes ?? new Map<number, MeshNode>();
       const nextNodes = new Map<number, MeshNode>();
       // Persisted hop counts from `nodes` are the source of truth across app restarts and
@@ -2684,7 +2728,7 @@ export function useMeshcoreRuntime() {
           ),
         );
       }
-      await persistMeshcoreContactRows(pendingDbRows, opts);
+      await persistMeshcoreContactRows(pendingDbRows, opts, persistIdentityId);
       if (staged) {
         opts?.assertCurrent?.();
         mergeLiveMapChanges(baselinePubKeys, pubKeyMapRef.current, buildPubKeys);
@@ -2706,11 +2750,16 @@ export function useMeshcoreRuntime() {
       copyMeshcorePubKeyRegistryToRefs(buildPubKeys, buildPrefixes);
       if (!opts?.deferDbMerge) {
         try {
-          await mergeMeshcoreContactsFromDbIntoNodeMap(nextNodes, prevSnap, {
-            pubKeyByNodeId: pubKeyMapRef.current,
-            pubKeyPrefixByHex: pubKeyPrefixMapRef.current,
-            nicknameByNodeId: nicknameMapRef.current,
-          });
+          await mergeMeshcoreContactsFromDbIntoNodeMap(
+            meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+            nextNodes,
+            prevSnap,
+            {
+              pubKeyByNodeId: pubKeyMapRef.current,
+              pubKeyPrefixByHex: pubKeyPrefixMapRef.current,
+              nicknameByNodeId: nicknameMapRef.current,
+            },
+          );
         } catch (e) {
           console.warn(
             'mcL1200 [useMeshcoreRuntime] loadContactsFromDb error ' + errLikeToLogString(e),
@@ -2780,11 +2829,16 @@ export function useMeshcoreRuntime() {
           ? new Map(pubKeyPrefixMapRef.current)
           : pubKeyPrefixMapRef.current;
         const nicknames = assertCurrent ? new Map(nicknameMapRef.current) : nicknameMapRef.current;
-        await mergeMeshcoreContactsFromDbIntoNodeMap(nodeMap, prevSnap, {
-          pubKeyByNodeId: pubKeys,
-          pubKeyPrefixByHex: prefixes,
-          nicknameByNodeId: nicknames,
-        });
+        await mergeMeshcoreContactsFromDbIntoNodeMap(
+          meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+          nodeMap,
+          prevSnap,
+          {
+            pubKeyByNodeId: pubKeys,
+            pubKeyPrefixByHex: prefixes,
+            nicknameByNodeId: nicknames,
+          },
+        );
         assertCurrent?.();
         if (assertCurrent) {
           // Preserve live updates received while SQLite was loading this same session.
@@ -3313,11 +3367,12 @@ export function useMeshcoreRuntime() {
         try {
           const dbMsgs = await awaitUnlessMeshcoreSetupCancelled(
             setupGen,
-            loadMeshcoreMessagesForHydration(),
+            loadMeshcoreMessagesForHydration(meshcoreDbIdentityId(meshcoreIdentityIdRef.current)),
           );
           if (dbMsgs.length > 0) {
-            const contactRows =
-              (await window.electronAPI.db.getMeshcoreContacts()) as MeshcoreContactDbRow[];
+            const contactRows = (await window.electronAPI.db.getMeshcoreContacts(
+              meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+            )) as MeshcoreContactDbRow[];
             const mapped = repairMeshcoreHydratedMessages(
               mapMeshcoreDbRowsToChatMessages(dbMsgs),
               meshcoreRoomServerIdsFromContacts(contactRows),
@@ -3506,8 +3561,10 @@ export function useMeshcoreRuntime() {
         if (driverStoreId) {
           try {
             const [rows, dbMsgs, savedNodes] = await Promise.all([
-              window.electronAPI.db.getMeshcoreContacts(),
-              loadMeshcoreMessagesForHydration(),
+              window.electronAPI.db.getMeshcoreContacts(
+                meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+              ),
+              loadMeshcoreMessagesForHydration(meshcoreDbIdentityId(meshcoreIdentityIdRef.current)),
               window.electronAPI.db.getNodes(),
             ]);
             const contactRows = rows as MeshcoreContactDbRow[];
@@ -3735,7 +3792,9 @@ export function useMeshcoreRuntime() {
         let newNodes = previousNodesBaseline;
         if (contactsDumpOk) {
           try {
-            await window.electronAPI.db.markAllMeshcoreContactsOffRadio();
+            await window.electronAPI.db.markAllMeshcoreContactsOffRadio(
+              meshcoreDbIdentityId(identityId),
+            );
           } catch (e) {
             console.warn(
               'mcL1214 [useMeshcoreRuntime] initConn markAllMeshcoreContactsOffRadio failed ' +
@@ -5539,8 +5598,10 @@ export function useMeshcoreRuntime() {
       destNodeId: number;
       sendPathHash: string;
       estTimeout: number;
+      /** Bucket the outbound row was saved under (bound at send time). */
+      dbIdentityId: string;
     }): ReturnType<typeof setTimeout> => {
-      const { ackKey, pendingMapKeys, destNodeId, sendPathHash, estTimeout } = args;
+      const { ackKey, pendingMapKeys, destNodeId, sendPathHash, estTimeout, dbIdentityId } = args;
       return setTimeout(() => {
         for (const k of pendingMapKeys) pendingAcksRef.current.delete(k);
         if (sendPathHash) {
@@ -5556,7 +5617,7 @@ export function useMeshcoreRuntime() {
           ),
         );
         void window.electronAPI.db
-          .updateMeshcoreMessageStatus(ackKey, 'failed')
+          .updateMeshcoreMessageStatus(dbIdentityId, ackKey, 'failed')
           .catch((e: unknown) => {
             console.warn(
               'mcL1237 [useMeshcoreRuntime] updateMeshcoreMessageStatus (timeout) error ' +
@@ -5659,8 +5720,11 @@ export function useMeshcoreRuntime() {
                 : m,
             ),
           );
-          // Persist the outgoing DM with packet_id for status tracking
+          // Persist the outgoing DM with packet_id for status tracking. Its ACK, timeout and
+          // cancel update this same bucket, even after a mesh-profile switch.
+          const dmDbIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
           saveOutgoingMeshcoreDm({
+            identityId: dmDbIdentityId,
             senderId: myNodeNumRef.current,
             senderName: selfInfo?.name ?? 'Me',
             payload: text,
@@ -5687,6 +5751,7 @@ export function useMeshcoreRuntime() {
             destNodeId,
             sendPathHash,
             estTimeout,
+            dbIdentityId: dmDbIdentityId,
           });
           const pendingEntry: PendingDmAckEntry = {
             timeoutId,
@@ -5694,6 +5759,7 @@ export function useMeshcoreRuntime() {
             canonicalPacketIdU32: ackKey,
             destNodeId,
             pathHash: sendPathHash,
+            dbIdentityId: dmDbIdentityId,
           };
           for (const k of pendingMapKeys) {
             pendingAcksRef.current.set(k, pendingEntry);
@@ -5708,6 +5774,7 @@ export function useMeshcoreRuntime() {
             ),
           );
           saveOutgoingMeshcoreDm({
+            identityId: meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
             senderId: myNodeNumRef.current,
             senderName: selfInfo?.name ?? 'Me',
             payload: text,
@@ -6200,7 +6267,10 @@ export function useMeshcoreRuntime() {
       const identityId = meshcoreIdentityIdRef.current;
       const setupGen = meshcoreSetupGenerationRef.current;
       const conn = connRef.current;
-      await window.electronAPI.db.forgetMeshcoreContactAdvert(nodeId);
+      await window.electronAPI.db.forgetMeshcoreContactAdvert(
+        meshcoreDbIdentityId(identityId),
+        nodeId,
+      );
       // Drop mutations if the radio/session changed while the DB call was in flight.
       // Do not gate on pubKeyMap object identity — a staged contacts refresh may replace the Map.
       if (isMeshcoreSessionStale(setupGen, identityId, conn)) return;
@@ -6284,12 +6354,18 @@ export function useMeshcoreRuntime() {
     if (identityId) {
       syncMeshcoreDmAckToMessageStore(identityId, ackKey, myNodeNumRef.current, 'failed');
     }
-    void window.electronAPI.db.updateMeshcoreMessageStatus(ackKey, 'failed').catch((e: unknown) => {
-      console.warn(
-        'mcL1250 [useMeshcoreRuntime] updateMeshcoreMessageStatus (cancel) error ' +
-          errLikeToLogString(e),
-      );
-    });
+    void window.electronAPI.db
+      .updateMeshcoreMessageStatus(
+        entry.dbIdentityId ?? meshcoreDbIdentityId(identityId),
+        ackKey,
+        'failed',
+      )
+      .catch((e: unknown) => {
+        console.warn(
+          'mcL1250 [useMeshcoreRuntime] updateMeshcoreMessageStatus (cancel) error ' +
+            errLikeToLogString(e),
+        );
+      });
     return true;
   }, []);
 
@@ -6299,8 +6375,9 @@ export function useMeshcoreRuntime() {
       markMeshcoreLocallyDeletedContact(nodeId);
       let pubKey = pubKeyMapRef.current.get(nodeId);
       if (!pubKey) {
-        const dbContacts =
-          (await window.electronAPI.db.getMeshcoreContacts()) as MeshcoreContactDbRow[];
+        const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
+          meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+        )) as MeshcoreContactDbRow[];
         const dbRow = dbContacts.find((c) => c.node_id === nodeId);
         if (dbRow) {
           const hex = dbRow.public_key.replace(/\s/g, '');
@@ -6344,7 +6421,7 @@ export function useMeshcoreRuntime() {
         removeNode(storeId, nodeId);
       }
       try {
-        await window.electronAPI.db.deleteMeshcoreContact(nodeId);
+        await window.electronAPI.db.deleteMeshcoreContact(meshcoreDbIdentityId(storeId), nodeId);
       } catch (e: unknown) {
         clearMeshcoreLocallyDeletedContact(nodeId);
         console.warn(
@@ -6393,9 +6470,12 @@ export function useMeshcoreRuntime() {
   );
 
   const clearAllRepeaters = useCallback(async () => {
+    const dbIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
     let dbContacts: MeshcoreContactDbRow[];
     try {
-      dbContacts = (await window.electronAPI.db.getMeshcoreContacts()) as MeshcoreContactDbRow[];
+      dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
+        dbIdentityId,
+      )) as MeshcoreContactDbRow[];
     } catch (e: unknown) {
       console.warn(
         'mcL1253 [useMeshcoreRuntime] clearAllRepeaters getMeshcoreContacts error ' +
@@ -6408,7 +6488,7 @@ export function useMeshcoreRuntime() {
       selfNodeId: myNodeNumRef.current,
       nodes,
       dbContacts,
-      clearDbRepeaters: () => window.electronAPI.db.clearMeshcoreRepeaters(),
+      clearDbRepeaters: () => window.electronAPI.db.clearMeshcoreRepeaters(dbIdentityId),
     });
     applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
   }, [applyMeshcoreContactRemoval, nodes]);
@@ -6422,9 +6502,12 @@ export function useMeshcoreRuntime() {
       meshcoreIdentityIdRef.current === sessionIdentity &&
       meshcoreSetupGenerationRef.current === sessionGeneration;
 
+    const dbIdentityId = meshcoreDbIdentityId(sessionIdentity);
     let dbContacts: MeshcoreContactDbRow[];
     try {
-      dbContacts = (await window.electronAPI.db.getMeshcoreContacts()) as MeshcoreContactDbRow[];
+      dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
+        dbIdentityId,
+      )) as MeshcoreContactDbRow[];
     } catch (e: unknown) {
       console.warn(
         'mcL1254 [useMeshcoreRuntime] clearAllRooms getMeshcoreContacts error ' +
@@ -6441,7 +6524,7 @@ export function useMeshcoreRuntime() {
         selfNodeId: myNodeNumRef.current,
         nodes,
         dbContacts,
-        clearDbRooms: () => window.electronAPI.db.clearMeshcoreRooms(),
+        clearDbRooms: () => window.electronAPI.db.clearMeshcoreRooms(dbIdentityId),
       });
       if (!sessionStillCurrent()) return;
       applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
@@ -6460,7 +6543,7 @@ export function useMeshcoreRuntime() {
           selfNodeId: myNodeNumRef.current,
           nodes,
           dbContacts,
-          clearDbRooms: () => window.electronAPI.db.clearMeshcoreRooms(),
+          clearDbRooms: () => window.electronAPI.db.clearMeshcoreRooms(dbIdentityId),
         });
       },
     );
@@ -6492,7 +6575,9 @@ export function useMeshcoreRuntime() {
       }
     }
     try {
-      await window.electronAPI.db.clearMeshcoreContacts();
+      await window.electronAPI.db.clearMeshcoreContacts(
+        meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+      );
     } catch (e: unknown) {
       console.warn(
         'mcL1257 [useMeshcoreRuntime] clearMeshcoreContacts DB error ' + errLikeToLogString(e),
@@ -6554,7 +6639,7 @@ export function useMeshcoreRuntime() {
         );
       }
       const toRemove = pendingDbRows.length;
-      await saveOffloadedContactRows(pendingDbRows, onProgress);
+      await saveOffloadedContactRows(pendingDbRows, onProgress, meshcoreDbIdentityId(identityId));
       throwIfMeshcoreOffloadAborted(signal);
       // Offloaded contacts leave the radio but stay in SQLite (on_radio=1) — keep their pubkey
       // hex in the map so the Contacts list / node detail can still show/copy the real key.
@@ -6736,7 +6821,13 @@ export function useMeshcoreRuntime() {
         return next;
       });
       void window.electronAPI.db
-        .updateMeshcoreContactAdvert(nodeId, nowSec, lat, lon)
+        .updateMeshcoreContactAdvert(
+          meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+          nodeId,
+          nowSec,
+          lat,
+          lon,
+        )
         .catch((e: unknown) => {
           console.warn(
             'mcL1266 [useMeshcoreRuntime] updateMeshcoreContactAdvert (RPC bump) error ' +
@@ -7021,7 +7112,12 @@ export function useMeshcoreRuntime() {
                 bumpMeshcoreNodeLastHeardFromRpc(nodeId);
                 if (Number.isFinite(lastSnrDb) && Number.isFinite(raw.last_rssi)) {
                   void window.electronAPI.db
-                    .updateMeshcoreContactLastRf(nodeId, lastSnrDb, raw.last_rssi)
+                    .updateMeshcoreContactLastRf(
+                      meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+                      nodeId,
+                      lastSnrDb,
+                      raw.last_rssi,
+                    )
                     .catch((e: unknown) => {
                       console.warn(
                         'mcL1269 [useMeshcoreRuntime] updateMeshcoreContactLastRf (room ping) error ' +
@@ -7618,7 +7714,14 @@ export function useMeshcoreRuntime() {
             const nowSecTrace = Math.floor(Date.now() / 1000);
             const hopsToSave = typeof traceHops === 'number' ? traceHops : null;
             void window.electronAPI.db
-              .updateMeshcoreContactLastRf(nodeId, lastSnrRf, lastRssiRf, hopsToSave, nowSecTrace)
+              .updateMeshcoreContactLastRf(
+                meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+                nodeId,
+                lastSnrRf,
+                lastRssiRf,
+                hopsToSave,
+                nowSecTrace,
+              )
               .catch((e: unknown) => {
                 console.warn(
                   'mcL1271 [useMeshcoreRuntime] updateMeshcoreContactLastRf (traceRoute) error ' +
@@ -8062,7 +8165,12 @@ export function useMeshcoreRuntime() {
             bumpMeshcoreNodeLastHeardFromRpc(nodeId);
             if (Number.isFinite(lastSnrDb) && Number.isFinite(raw.last_rssi)) {
               void window.electronAPI.db
-                .updateMeshcoreContactLastRf(nodeId, lastSnrDb, raw.last_rssi)
+                .updateMeshcoreContactLastRf(
+                  meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+                  nodeId,
+                  lastSnrDb,
+                  raw.last_rssi,
+                )
                 .catch((e: unknown) => {
                   console.warn(
                     'mcL1277 [useMeshcoreRuntime] updateMeshcoreContactLastRf error ' +
@@ -9987,8 +10095,10 @@ export function useMeshcoreRuntime() {
             m === tempMsg || (m.timestamp === sentAt && m.status === 'sending') ? acked : m,
           ),
         );
+        // The post's row and its status fix-up share one bucket.
+        const postDbIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
         void window.electronAPI.db
-          .saveMeshcoreMessage(messageToDbRow(acked, myNodeNumRef.current))
+          .saveMeshcoreMessage(messageToDbRow(acked, myNodeNumRef.current, postDbIdentityId))
           .catch((e: unknown) => {
             console.warn(
               'mcL1292 [useMeshcoreRuntime] saveMeshcoreMessage (room post) error ' +
@@ -9998,6 +10108,7 @@ export function useMeshcoreRuntime() {
         if (acked.packetId == null) {
           void window.electronAPI.db
             .updateMeshcoreMessageStatusByKey(
+              postDbIdentityId,
               myNodeNumRef.current,
               sentAt,
               MESHCORE_ROOM_MESSAGE_CHANNEL,
@@ -10247,6 +10358,94 @@ export function useMeshcoreRuntime() {
     [runMeshcoreUserTxWithLiveTcp],
   );
 
+  const meshcoreDeviceBackupBridge = useMemo(
+    () =>
+      createMeshcoreDeviceBackupBridge({
+        channels,
+        contacts: meshcoreContactsForTelemetry,
+        selfName: selfInfo?.name,
+        selfPublicKey: selfInfo?.publicKey instanceof Uint8Array ? selfInfo.publicKey : undefined,
+        getNodeId: () => myNodeNumRef.current || null,
+        setChannel: setMeshcoreChannel,
+        deleteChannel: deleteMeshcoreChannel,
+        getContactsFromRadio: async () => {
+          const liveConn = connRef.current;
+          if (!liveConn) throw new Error('Not connected to radio');
+          return runRadioChatOperation(liveConn, () => liveConn.getContacts());
+        },
+        getChannelsFromRadio: async () => {
+          const liveConn = connRef.current;
+          if (!liveConn) throw new Error('Not connected to radio');
+          const raw = await runRadioChatOperation(liveConn, () =>
+            readRadioChannels(liveConn, () => undefined),
+          );
+          return raw.map((c) => ({ index: c.channelIdx, name: c.name, secret: c.secret }));
+        },
+        addOrUpdateContact: async (contact) => {
+          const liveConn = connRef.current;
+          if (!liveConn) throw new Error('Not connected to radio');
+          await runRadioChatOperation(liveConn, () =>
+            liveConn.addOrUpdateContact(
+              contact.publicKey,
+              contact.type,
+              contact.flags,
+              contact.outPathLen,
+              contact.outPath,
+              contact.advName,
+              contact.lastAdvert,
+              contact.advLat,
+              contact.advLon,
+            ),
+          );
+        },
+        clearAllContacts: clearAllMeshcoreContacts,
+        applyRadioSettings: async (settings) => {
+          if (
+            typeof settings.frequency === 'number' &&
+            typeof settings.bandwidth === 'number' &&
+            typeof settings.spreading_factor === 'number' &&
+            typeof settings.coding_rate === 'number' &&
+            typeof settings.tx_power === 'number'
+          ) {
+            await setRadioParams({
+              freq: settings.frequency * 1000,
+              bw: settings.bandwidth,
+              sf: settings.spreading_factor,
+              cr: settings.coding_rate,
+              txPower: settings.tx_power,
+            });
+          }
+        },
+        setOwner: async (name) => {
+          await setOwner({ longName: name, shortName: '', isLicensed: false });
+        },
+      }),
+    [
+      channels,
+      meshcoreContactsForTelemetry,
+      selfInfo,
+      setMeshcoreChannel,
+      deleteMeshcoreChannel,
+      clearAllMeshcoreContacts,
+      setRadioParams,
+      setOwner,
+    ],
+  );
+
+  const exportDeviceBackup = useCallback(
+    () => meshcoreDeviceBackupBridge.exportToJson(),
+    [meshcoreDeviceBackupBridge],
+  );
+
+  const importDeviceBackup = useCallback(
+    async (raw: string, mode: 'replace' | 'merge') => {
+      const parsed = parseDeviceBackupJson(raw);
+      if (!parsed.companion) throw new Error('deviceBackup.parseFailed');
+      return meshcoreDeviceBackupBridge.applyImport(parsed.companion, mode);
+    },
+    [meshcoreDeviceBackupBridge],
+  );
+
   const importContacts = useCallback(async (): Promise<{
     imported: number;
     skipped: number;
@@ -10352,7 +10551,9 @@ export function useMeshcoreRuntime() {
       const importSec = Math.floor(Date.now() / 1000);
       let dbRows: { node_id: number; last_advert: number | null; hops_away: number | null }[] = [];
       try {
-        dbRows = (await window.electronAPI.db.getMeshcoreContacts()) as {
+        dbRows = (await window.electronAPI.db.getMeshcoreContacts(
+          meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+        )) as {
           node_id: number;
           last_advert: number | null;
           hops_away: number | null;
@@ -10417,13 +10618,14 @@ export function useMeshcoreRuntime() {
             rowPrior != null && rowPrior > 0 ? rowPrior : uiPriorSec > 0 ? uiPriorSec : importSec;
           lastAdvertForDbByNodeId.set(nodeId, lastAdvertForDb);
         }
-        const storeId = meshcoreIdentityIdRef.current;
-        if (storeId) {
-          syncNodesMapToIdentityStore(storeId, next);
+        const syncId = meshcoreIdentityIdRef.current;
+        if (syncId) {
+          syncNodesMapToIdentityStore(syncId, next);
         }
         return next;
       });
 
+      const storeId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
       for (const { nodeId, name, pubKey, latitude, longitude } of validEntries) {
         const publicKeyHex = Array.from(pubKey)
           .map((b) => b.toString(16).padStart(2, '0'))
@@ -10432,6 +10634,7 @@ export function useMeshcoreRuntime() {
         const lastAdvertForDb = lastAdvertForDbByNodeId.get(nodeId) ?? importSec;
         void window.electronAPI.db
           .saveMeshcoreContact({
+            identity_id: storeId,
             node_id: nodeId,
             public_key: publicKeyHex,
             adv_name: null,
@@ -10459,10 +10662,8 @@ export function useMeshcoreRuntime() {
   /** Scan MeshCore contact QR: DB + identity store immediately (works offline). */
   const importContactFromQr = useCallback(
     async (text: string): Promise<MeshcoreQrImportResult> => {
-      const identityId =
-        meshcoreIdentityIdRef.current ??
-        getIdentityIdForProtocol('meshcore') ??
-        getOfflineIdentityIdForProtocol('meshcore');
+      // Offline under a travel profile this is that profile's bucket, not Home's offline slot.
+      const identityId = meshcoreIdentityIdRef.current ?? getIdentityIdForProtocolClear('meshcore');
       const result = await importMeshcoreQr(text, {
         identityId,
         skipMountDbHydrationCommit: () => {
@@ -10512,7 +10713,13 @@ export function useMeshcoreRuntime() {
         nodeId,
       );
       try {
-        await window.electronAPI.db.updateMeshcoreContactFavorited(nodeId, favorited, hex);
+        // Same bucket the store patch above used, so the favorite stays in this profile.
+        await window.electronAPI.db.updateMeshcoreContactFavorited(
+          storeId ?? meshcoreDbIdentityId(null),
+          nodeId,
+          favorited,
+          hex,
+        );
       } catch (e) {
         console.warn(
           'mcL1307 [useMeshcoreRuntime] updateMeshcoreContactFavorited error ' +
@@ -11098,8 +11305,9 @@ export function useMeshcoreRuntime() {
   );
   const refreshNodesFromDb = useCallback(async () => {
     try {
-      const dbContacts =
-        (await window.electronAPI.db.getMeshcoreContacts()) as MeshcoreDbContactRow[];
+      const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
+        meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+      )) as MeshcoreDbContactRow[];
       let nextMap: Map<number, MeshNode> | null = null;
       setNodes((prev) => {
         const next = new Map(prev);
@@ -11131,7 +11339,9 @@ export function useMeshcoreRuntime() {
   const refreshMessagesFromDb = useCallback(
     async (opts?: { replaceFromDb?: boolean }) => {
       try {
-        const dbMsgs = await loadMeshcoreMessagesForHydration();
+        const hydrateId =
+          resolveMeshcoreStoreIdentityId() ?? meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
+        const dbMsgs = await loadMeshcoreMessagesForHydration(hydrateId);
         const mapped = repairMeshcoreHydratedMessages(
           mapMeshcoreDbRowsToChatMessages(dbMsgs),
           meshcoreRoomServerIdsFromNodes(readMeshcoreNodes().values()),
@@ -11146,7 +11356,7 @@ export function useMeshcoreRuntime() {
         );
       }
     },
-    [readMeshcoreNodes],
+    [readMeshcoreNodes, resolveMeshcoreStoreIdentityId],
   );
 
   const meshcoreMessagesFromStore = useMessageStore((s) =>
@@ -11405,8 +11615,10 @@ export function useMeshcoreRuntime() {
 
   useEffect(() => {
     registerMeshcoreContactsFullOffloadRunner(async () => {
+      // Bind to this radio's profile before the first await.
+      const dbIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
       const removedFromRadio = await offloadContactsFromRadio();
-      const offloadedCount = await window.electronAPI.db.offloadAllMeshcoreContacts();
+      const offloadedCount = await window.electronAPI.db.offloadAllMeshcoreContacts(dbIdentityId);
       try {
         await refreshContacts();
       } catch (e) {
@@ -11586,6 +11798,8 @@ export function useMeshcoreRuntime() {
       signData,
       exportPrivateKey,
       importPrivateKey,
+      exportDeviceBackup,
+      importDeviceBackup,
       ensureMeshcoreMqttIdentity,
       getWaitingMessages,
       syncWaitingMessages,
@@ -11717,6 +11931,8 @@ export function useMeshcoreRuntime() {
       signData,
       exportPrivateKey,
       importPrivateKey,
+      exportDeviceBackup,
+      importDeviceBackup,
       ensureMeshcoreMqttIdentity,
       getWaitingMessages,
       syncWaitingMessages,

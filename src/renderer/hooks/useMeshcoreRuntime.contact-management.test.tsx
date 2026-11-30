@@ -114,6 +114,7 @@ describe('useMeshcoreRuntime contact management (no radio connection)', () => {
     });
 
     expect(window.electronAPI.db.updateMeshcoreContactFavorited).toHaveBeenCalledWith(
+      OFFLINE_MESHCORE_IDENTITY_ID,
       STUB_SENDER_ID,
       true,
       meshcoreSyntheticPlaceholderPubKeyHex(STUB_SENDER_ID),
@@ -155,7 +156,10 @@ describe('useMeshcoreRuntime contact management (no radio connection)', () => {
       await result.current.deleteNode(chatNodeId);
     });
 
-    expect(window.electronAPI.db.deleteMeshcoreContact).toHaveBeenCalledWith(chatNodeId);
+    expect(window.electronAPI.db.deleteMeshcoreContact).toHaveBeenCalledWith(
+      OFFLINE_MESHCORE_IDENTITY_ID,
+      chatNodeId,
+    );
     expect(
       useNodeStore.getState().nodes[OFFLINE_MESHCORE_IDENTITY_ID]?.[chatNodeId],
     ).toBeUndefined();

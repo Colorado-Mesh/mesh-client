@@ -43,11 +43,6 @@ import type { DeviceState, MeshProtocol } from '@/renderer/lib/types';
 
 import { shouldClearMeshcoreBleSelectionForError } from '../lib/bleConnectErrors';
 
-export {
-  abortProtocolRfAutoConnectSession,
-  PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS,
-} from '@/renderer/lib/protocolRfAutoConnectGate';
-
 export interface UseProtocolRfAutoConnectOptions {
   protocol: MeshProtocol;
   state: DeviceState;

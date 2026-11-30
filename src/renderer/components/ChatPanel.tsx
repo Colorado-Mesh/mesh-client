@@ -266,6 +266,10 @@ import { nodeDisplayName } from '../lib/nodeLongNameOrHex';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import {
+  getReachCheckPreferredChannel,
+  reachCheckPreferredChannelAllowsButton,
+} from '../lib/reachCheck/reachCheckPreferredChannel';
+import {
   emojiDisplayLabel,
   isReactionPickerEmojiGlyph,
   reactionDisplayGlyph,
@@ -2447,12 +2451,21 @@ function ChatPanel({
   useLayoutEffect(() => {
     reachCheckDialogOpenRef.current = reachCheck.dialog != null;
   }, [reachCheck.dialog]);
+  const preferredReachChannel = getReachCheckPreferredChannel();
+  const activeChannelSource = meshcoreChannelSources?.find((c) => c.index === channel);
   const showReachCheckButton =
     reachCheckAvailable &&
     meshcoreChannelSources != null &&
     onSetMeshcoreChannel != null &&
     !meshcoreChannelManagementDisabled &&
-    outboxSendAvailable;
+    outboxSendAvailable &&
+    reachCheckPreferredChannelAllowsButton({
+      preferred: preferredReachChannel,
+      viewMode,
+      identityId,
+      channelIndex: channel,
+      channelName: activeChannelSource?.name,
+    });
   // Hop pill tooltip: capture lookup and name resolution run on hover/focus only.
   const describeMessageRoute = useCallback(
     (message: ChatMessage) => {

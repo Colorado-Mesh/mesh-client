@@ -27,6 +27,7 @@ export function TerrainProfileControl(): React.JSX.Element {
   const frequencyMhz = useMapToolStore((s) => s.profileFrequencyMhz);
   const setFrequencyMhz = useMapToolStore((s) => s.setProfileFrequencyMhz);
   const setMeasureActive = useMapToolStore((s) => s.setMeasureActive);
+  const setSitePlannerActive = useMapToolStore((s) => s.setSitePlannerActive);
 
   useEffect(() => {
     const el = controlRef.current;
@@ -64,6 +65,7 @@ export function TerrainProfileControl(): React.JSX.Element {
       return;
     }
     setMeasureActive(false);
+    setSitePlannerActive(false);
     clearProfileEndpoints();
     setProfileActive(true);
   };

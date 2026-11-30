@@ -889,6 +889,7 @@ describe('db mutator IPC sender validation (source contract, H3)', () => {
     'db:setNodeNote',
     'db:clearNodePositions',
     'db:clearMessages',
+    'db:clearAllProfilesChatHistory',
     'db:clearNodes',
     'db:pruneNodesByCount',
     'db:pruneMessagesByCount',

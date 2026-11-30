@@ -197,6 +197,7 @@ import { UnseenEmergencyBanner } from './components/incident/UnseenEmergencyBann
 import LanguageSelector from './components/LanguageSelector';
 import { MeshcoreFloodAdvertHeaderButton } from './components/MeshcoreFloodAdvertHeaderButton';
 import { MeshcoreWaitingMessagesHeaderIndicator } from './components/MeshcoreWaitingMessagesHeaderIndicator';
+import { MeshProfileSwitcher } from './components/MeshProfileSwitcher';
 import { ProtocolAutoConnectCoordinator } from './components/ProtocolAutoConnectCoordinator';
 import { ProtocolSwitcher } from './components/ProtocolSwitcher';
 import RemoteAdminErrorNotifier from './components/RemoteAdminErrorNotifier';
@@ -227,6 +228,7 @@ import { useDiagnosticSeverityAlerts } from './hooks/useDiagnosticSeverityAlerts
 import { useFirstRunWizardLauncher } from './hooks/useFirstRunWizardLauncher';
 import { useHasLocalSendingMessage, useHasSendingMessage } from './hooks/useHasSendingMessage';
 import { useLiveChannelKeysSync } from './hooks/useLiveChannelKeysSync';
+import { useLocalApiBridge } from './hooks/useLocalApiBridge';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { MeshClientDeepLinkHost } from './hooks/useMeshClientDeepLink';
 import type { useMeshcomPanelActions } from './hooks/useMeshcomPanelActions';
@@ -262,6 +264,7 @@ import { useTakNodeReplicator } from './hooks/useTakNodeReplicator';
 import { useTakRemoteStatus } from './hooks/useTakRemoteRelay';
 import { useTakServer } from './hooks/useTakServer';
 import { useUnseenEmergencyAlerts } from './hooks/useUnseenEmergencyAlerts';
+import { useWardriveIngest } from './hooks/useWardriveIngest';
 import { useWeatherForecastIngest } from './hooks/useWeatherForecastIngest';
 import { ChatSurface, ConnectionPanel, LogPanel, NodeListPanel } from './lazyAppPanels';
 import { ContactGroupsModal, NodeDetailModal, ReticulumPeerDetailModal } from './lazyModals';
@@ -433,11 +436,10 @@ import {
 } from './lib/meshcoreRoomMembership';
 import { isMeshcoreDmExcludedHwModel, pubkeyToNodeId } from './lib/meshcoreUtils';
 import { meshNodeStubForDetailModal } from './lib/meshNodeStubForDetail';
-import {
-  shouldAutoLaunchMeshtasticMqtt,
-  shouldMaintainMeshtasticMqttConnection,
-} from './lib/meshtasticMqttLiveIngest';
-import { shouldAutoLaunchMeshcoreMqttAtStartup, tryAutoLaunchMqtt } from './lib/mqttAutoLaunch';
+import { autoLaunchMqttAtStartup } from './lib/meshProfiles/startupMqttAutoLaunch';
+import { bootstrapMeshProfiles } from './lib/meshProfiles/switchMeshProfile';
+import { shouldMaintainMeshtasticMqttConnection } from './lib/meshtasticMqttLiveIngest';
+import { tryAutoLaunchMqtt } from './lib/mqttAutoLaunch';
 import type { NavBadgeCounts } from './lib/navBadges';
 import {
   computeNavSections,
@@ -497,7 +499,7 @@ import { logRfReconnectFailure, reconnectRfFromLastConnection } from './lib/rfRe
 import { buildSettingSearchItems, type SettingSearchEntry } from './lib/settingsSearch';
 import { loadSettingSearchEntries } from './lib/settingsSearchEntriesLoader';
 import { scheduleReticulumVacuumIfNeeded } from './lib/startupDbPrune';
-import { getStoredMeshProtocol, MESH_PROTOCOL_STORAGE_KEY } from './lib/storedMeshProtocol';
+import { MESH_PROTOCOL_STORAGE_KEY } from './lib/storedMeshProtocol';
 import { nodeRecordsToMeshNodeMap } from './lib/storeRecordAdapters';
 import { TAB_SLOT_IDS, type TabSlotId } from './lib/tabSlotIds';
 import { applyThemeColors, consumeThemeColorResetNotice, loadThemeColors } from './lib/themeColors';
@@ -1057,6 +1059,7 @@ function AppContent() {
 
   useLayoutEffect(() => {
     ensureOfflineProtocolIdentities();
+    void bootstrapMeshProfiles();
   }, []);
 
   useLayoutEffect(() => {
@@ -1199,6 +1202,7 @@ function AppContent() {
     capabilities: activeProtocolCapabilities,
     connection: activeConnection,
   } = activeFacade;
+  useLocalApiBridge(focusedIdentityId);
   const meshtasticIdentityId = identityIdByProtocol.meshtastic;
   const meshcoreIdentityId = identityIdByProtocol.meshcore;
   const meshcomIdentityId = identityIdByProtocol.meshcom;
@@ -1759,6 +1763,11 @@ function AppContent() {
     activeRuntime.state.myNodeNum,
   );
   const activeOurPosition = asOurPosition(activeRuntime.ourPosition);
+  useWardriveIngest({
+    identityId: focusedIdentityId,
+    protocol,
+    ourPosition: activeOurPosition,
+  });
   const activeTelemetry = asTelemetryPoints(activeRuntime.telemetry);
   const activeSignalTelemetry = asTelemetryPoints(activeRuntime.signalTelemetry);
   const activeEnvironmentTelemetry = asEnvironmentTelemetryPoints(
@@ -4438,26 +4447,13 @@ function AppContent() {
   ]);
 
   // ─── MQTT auto-launch on startup ─────────────────────────────────
-  // Launch MQTT for each protocol when autoLaunch is enabled. Meshtastic MQTT skips
-  // startup when MeshCore is the stored tab unless auto-connect is enabled.
+  // After the mesh-profile bootstrap has bound the runtimes to the active profile.
   useEffect(() => {
-    for (const prot of REGISTERED_MESH_PROTOCOLS) {
-      if (prot === 'meshtastic' && !shouldAutoLaunchMeshtasticMqtt(getStoredMeshProtocol())) {
-        if (getStoredMeshProtocol() === 'meshcore') {
-          console.debug('[App] Meshtastic MQTT auto-launch skipped: stored protocol is meshcore');
-        }
-        continue;
-      }
-      if (prot === 'meshcore' && !shouldAutoLaunchMeshcoreMqttAtStartup()) {
-        console.debug(
-          '[App] MeshCore MQTT auto-launch deferred: JWT identity not ready (will retry after RF connect)',
-        );
-        continue;
-      }
-      void tryAutoLaunchMqtt(prot).catch((e: unknown) => {
-        console.warn('mcL0347 [App] MQTT auto-launch connect failed ' + errLikeToLogString(e));
-      });
-    }
+    let cancelled = false;
+    void autoLaunchMqttAtStartup(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // ─── LetsMesh JWT proactive/reactive refresh ──────────────────────
@@ -5681,6 +5677,7 @@ function AppContent() {
                   >
                     <Search aria-hidden className={ICON_MD} size={16} />
                   </button>
+                  <MeshProfileSwitcher />
                   <div className="shrink-0">
                     <LanguageSelector />
                   </div>
@@ -6916,6 +6913,11 @@ function AppContent() {
                                         ? meshcorePanelActions.importContactFromQr
                                         : undefined
                                     }
+                                    onImportMeshcoreDeviceBackup={
+                                      capabilities.hasCompanionContactManagementConfig
+                                        ? meshcorePanelActions.importDeviceBackup
+                                        : undefined
+                                    }
                                     onApplyLoraParams={
                                       capabilities.hasCompanionContactManagementConfig
                                         ? meshcorePanelActions.setRadioParams
@@ -7276,6 +7278,43 @@ function AppContent() {
                                       meshtasticConnectionView.state.myNodeNum,
                                     )?.hw_model,
                                   })}
+                                  protocol={protocol}
+                                  onSetConfig={meshtasticPanelActions.setConfig}
+                                  onCommit={meshtasticPanelActions.commitConfig}
+                                  securityConfig={effectiveSecurityConfig}
+                                  onExportPrivateKey={
+                                    capabilities.hasCryptoOperations
+                                      ? meshcorePanelActions.exportPrivateKey
+                                      : undefined
+                                  }
+                                  onImportPrivateKey={
+                                    capabilities.hasCryptoOperations
+                                      ? meshcorePanelActions.importPrivateKey
+                                      : undefined
+                                  }
+                                  localNodeNum={selectByProtocol(
+                                    securityLocalNodeNumByProtocol,
+                                    protocol,
+                                  )}
+                                  localNodeLabel={selectByProtocol(
+                                    securityLocalNodeLabelByProtocol,
+                                    protocol,
+                                  )}
+                                  meshcorePublicKey={meshcoreRuntime.selfInfo?.publicKey ?? null}
+                                  meshcoreNodeId={selectByProtocol(
+                                    securityMeshcoreNodeIdByProtocol,
+                                    protocol,
+                                  )}
+                                  onExportDeviceBackup={
+                                    protocol === 'meshcore'
+                                      ? meshcorePanelActions.exportDeviceBackup
+                                      : meshtasticPanelActions.exportDeviceBackup
+                                  }
+                                  onImportDeviceBackup={
+                                    protocol === 'meshcore'
+                                      ? meshcorePanelActions.importDeviceBackup
+                                      : meshtasticPanelActions.importDeviceBackup
+                                  }
                                 />
                               )}
                             </Suspense>
@@ -7455,19 +7494,7 @@ function AppContent() {
                                 isConnected={isOperational}
                                 securityConfig={effectiveSecurityConfig}
                                 protocol={protocol}
-                                localNodeNum={selectByProtocol(
-                                  securityLocalNodeNumByProtocol,
-                                  protocol,
-                                )}
-                                localNodeLabel={selectByProtocol(
-                                  securityLocalNodeLabelByProtocol,
-                                  protocol,
-                                )}
                                 meshcorePublicKey={meshcoreRuntime.selfInfo?.publicKey ?? null}
-                                meshcoreNodeId={selectByProtocol(
-                                  securityMeshcoreNodeIdByProtocol,
-                                  protocol,
-                                )}
                                 onSignData={
                                   capabilities.hasCryptoOperations
                                     ? meshcorePanelActions.signData
@@ -8203,6 +8230,8 @@ function AppContent() {
                 setGlobalMessageSearchOpen(false);
               }}
               enabledProtocols={enabledProtocols}
+              meshtasticIdentityId={meshtasticIdentityId}
+              meshcoreIdentityId={meshcoreIdentityId}
               reticulumIdentityId={reticulumIdentityId}
               ownNodeIdsByProtocol={ownNodeIdsByProtocol}
               ownReticulumHashes={ownReticulumHashes}

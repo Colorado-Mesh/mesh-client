@@ -66,6 +66,8 @@ vi.mock('./emcommMapLayers', () => ({
   MgrsGridLayer: () => <div data-testid="mgrs-layer" />,
 }));
 vi.mock('./TerrainProfileControl', () => ({ TerrainProfileControl: () => null }));
+vi.mock('./SitePlannerControls', () => ({ SitePlannerControls: () => null }));
+vi.mock('./WardriveMapControls', () => ({ WardriveMapControls: () => null }));
 vi.mock('./TerrainProfileOverlay', () => ({ TerrainProfileOverlay: () => null }));
 vi.mock('./ImportedOverlaysLayer', () => ({ ImportedOverlaysLayer: () => null }));
 

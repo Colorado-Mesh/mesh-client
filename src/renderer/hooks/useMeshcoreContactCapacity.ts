@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { getIdentityIdForProtocolClear } from '../lib/identityByProtocol';
 import {
   clearMeshcoreFirmwareContactsFullLatch,
   endMeshcoreOffload,
@@ -94,7 +95,10 @@ export function useMeshcoreContactCapacity(options: UseMeshcoreContactCapacityOp
   const refreshCount = useCallback(async (opts?: { preserveOnError?: boolean }) => {
     const preserveOnError = opts?.preserveOnError ?? false;
     try {
-      const count = await window.electronAPI.db.getMeshcoreContactCount();
+      // The MeshCore tab's profile: other profiles' rows belong to other radios' tables.
+      const count = await window.electronAPI.db.getMeshcoreContactCount(
+        getIdentityIdForProtocolClear('meshcore'),
+      );
       setContactCount(count);
       return count;
     } catch (e) {
@@ -125,6 +129,8 @@ export function useMeshcoreContactCapacity(options: UseMeshcoreContactCapacityOp
       const controller = new AbortController();
       offloadAbortRef.current = controller;
       const { signal } = controller;
+      // Bind the reconcile to the profile shown when the offload started.
+      const dbIdentityId = getIdentityIdForProtocolClear('meshcore');
 
       setLoading(true);
       setOffloadProgress(null);
@@ -150,7 +156,7 @@ export function useMeshcoreContactCapacity(options: UseMeshcoreContactCapacityOp
         throwIfMeshcoreOffloadAborted(signal, removedFromRadioRef.current);
 
         setOffloadProgress({ phase: 'reconciling', current: 0, total: 0 });
-        const offloadedCount = await window.electronAPI.db.offloadAllMeshcoreContacts();
+        const offloadedCount = await window.electronAPI.db.offloadAllMeshcoreContacts(dbIdentityId);
 
         throwIfMeshcoreOffloadAborted(signal, removedFromRadioRef.current);
 

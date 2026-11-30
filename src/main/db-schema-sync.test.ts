@@ -104,7 +104,7 @@ describe('runSchemaUpgrade', { timeout: 30_000 }, () => {
         }[]
       ).map((c) => c.name);
       expect(indexCols).toEqual(expect.arrayContaining(['identity_id', 'protocol', 'node_id']));
-      expect(CURRENT_SCHEMA_VERSION).toBeGreaterThanOrEqual(54);
+      expect(CURRENT_SCHEMA_VERSION).toBeGreaterThanOrEqual(56);
       expect(db.pragma('user_version', { simple: true })).toBe(CURRENT_SCHEMA_VERSION);
     } finally {
       db.close();

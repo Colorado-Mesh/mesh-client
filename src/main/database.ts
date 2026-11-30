@@ -13,6 +13,10 @@ import {
   MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT,
   MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT,
 } from '../shared/meshcorePathHistoryLimits';
+import {
+  OFFLINE_MESHCORE_IDENTITY_ID,
+  OFFLINE_MESHTASTIC_IDENTITY_ID,
+} from '../shared/offlineProtocolIdentityIds';
 import { escapeSqlLikePattern } from '../shared/sqlLikeEscape';
 import { MS_PER_DAY } from '../shared/timeConstants';
 import { NodeSqliteDB } from './db-compat';
@@ -32,6 +36,7 @@ import {
 import { sanitizeLogMessage } from './log-service';
 import { MESHCORE_MESSAGE_CHANNEL_SQL } from './meshcoreMessageChannel';
 import { buildFtsMatchQuery, isMessageFtsReady } from './messageFts';
+import { clampMtMcIdentityId, mtMcIdentityMatchSqlPositional } from './mtMcIdentityDb';
 import type { NodeUpsertParams } from './nodeUpsert';
 
 /** Cap for a single `nodes.path` JSON blob on `db:saveNode(s)`. */
@@ -308,24 +313,31 @@ export function prunePositionHistoryPerNode(
   return prunePositionHistoryPerNodeOn(getDatabase(), maxPerNode, exemptNodeIds);
 }
 
-/** Delete room BBS rows for the given room-server node ids (FTS triggers keep search in sync). */
+/**
+ * Delete room BBS rows for the given room-server node ids (FTS triggers keep search in sync).
+ * With `identityId`, only that mesh profile's rows go; without it, every profile's rows go
+ * (the automatic prunes, whose candidates already hold no stored posts in any profile).
+ */
 export function deleteMeshcoreMessagesForRoomServerIds(
   d: NodeSqliteDB,
   roomServerIds: readonly number[],
   legacyDmShaped = false,
+  identityId?: string,
 ): number {
   if (roomServerIds.length === 0) return 0;
+  const scope = identityId ? `${mtMcIdentityMatchSqlPositional()} AND ` : '';
+  const scopeBinds = identityId ? meshcoreIdentityBinds(identityId) : [];
   let deleted = 0;
-  const stmt = d.prepareOnce('DELETE FROM meshcore_messages WHERE room_server_id = ?');
+  const stmt = d.prepareOnce(`DELETE FROM meshcore_messages WHERE ${scope}room_server_id = ?`);
   for (const id of roomServerIds) {
-    deleted += Number(stmt.run(id).changes);
+    deleted += Number(stmt.run(...scopeBinds, id).changes);
   }
   if (legacyDmShaped) {
     const legacy = d.prepareOnce(
-      'DELETE FROM meshcore_messages WHERE room_server_id IS NULL AND (sender_id = ? OR to_node = ?)',
+      `DELETE FROM meshcore_messages WHERE ${scope}room_server_id IS NULL AND (sender_id = ? OR to_node = ?)`,
     );
     for (const id of roomServerIds) {
-      deleted += Number(legacy.run(id, id).changes);
+      deleted += Number(legacy.run(...scopeBinds, id, id).changes);
     }
   }
   return deleted;
@@ -352,17 +364,24 @@ export function deleteOrphanMeshcoreRoomMessages(): number {
  * Delete one MeshCore contact and its room BBS rows atomically (FTS stays in sync via triggers).
  * Returns SQLite `changes` for the contact row delete.
  */
-export function deleteMeshcoreContactOn(d: NodeSqliteDB, nodeId: number): { changes: number } {
+export function deleteMeshcoreContactOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+): { changes: number } {
   return d.transaction(() => {
     const row = d
-      .prepareOnce('SELECT contact_type FROM meshcore_contacts WHERE node_id=?')
-      .get(nodeId) as { contact_type: number } | undefined;
+      .prepareOnce('SELECT contact_type FROM meshcore_contacts WHERE identity_id = ? AND node_id=?')
+      .get(identityId, nodeId) as { contact_type: number } | undefined;
     deleteMeshcoreMessagesForRoomServerIds(
       d,
       [nodeId],
       row?.contact_type === MESHCORE_CONTACT_TYPE_ROOM,
+      identityId,
     );
-    const result = d.prepareOnce('DELETE FROM meshcore_contacts WHERE node_id = ?').run(nodeId);
+    const result = d
+      .prepareOnce('DELETE FROM meshcore_contacts WHERE identity_id = ? AND node_id = ?')
+      .run(identityId, nodeId);
     deleteOrphanMeshcoreRoomMessagesOn(d);
     return { changes: Number(result.changes) };
   })();
@@ -373,14 +392,18 @@ function selectRoomContactIdsMatching(d: NodeSqliteDB, sql: string, params: unkn
   return rows.map((r) => r.node_id);
 }
 
-/** Cascade room BBS deletes around a contact-delete callback, then sweep orphans. */
+/**
+ * Cascade room BBS deletes around a contact-delete callback, then sweep orphans.
+ * Pass `identityId` when the contacts being deleted belong to one mesh profile.
+ */
 function deleteMeshcoreContactsWithRoomMessageCascade(
   d: NodeSqliteDB,
   roomIds: readonly number[],
   deleteContacts: () => number,
+  identityId?: string,
 ): number {
   return d.transaction(() => {
-    deleteMeshcoreMessagesForRoomServerIds(d, roomIds, true);
+    deleteMeshcoreMessagesForRoomServerIds(d, roomIds, true, identityId);
     const deleted = deleteContacts();
     deleteOrphanMeshcoreRoomMessagesOn(d);
     return deleted;
@@ -404,21 +427,30 @@ const NO_STORED_ROOM_POSTS_SQL =
   ' OR NOT EXISTS (SELECT 1 FROM meshcore_messages WHERE meshcore_messages.room_server_id IS NULL' +
   ' AND (meshcore_messages.sender_id = meshcore_contacts.node_id OR meshcore_messages.to_node = meshcore_contacts.node_id))))';
 
-/** Bulk-clear non-favorited Room contacts and their BBS message rows (IPC `db:clearMeshcoreRooms`). */
-export function clearMeshcoreRoomsOn(d: NodeSqliteDB): { changes: number } {
+/**
+ * Bulk-clear one mesh profile's non-favorited Room contacts and their BBS message rows
+ * (IPC `db:clearMeshcoreRooms`).
+ */
+export function clearMeshcoreRoomsOn(d: NodeSqliteDB, identityId: string): { changes: number } {
+  const scope = mtMcIdentityMatchSqlPositional();
+  const binds = meshcoreIdentityBinds(identityId);
   const roomIds = selectRoomContactIdsMatching(
     d,
-    `SELECT node_id FROM meshcore_contacts WHERE contact_type = ? AND COALESCE(favorited, 0) = 0`,
-    [MESHCORE_CONTACT_TYPE_ROOM],
+    `SELECT node_id FROM meshcore_contacts WHERE ${scope} AND contact_type = ? AND COALESCE(favorited, 0) = 0`,
+    [...binds, MESHCORE_CONTACT_TYPE_ROOM],
   );
-  const changes = deleteMeshcoreContactsWithRoomMessageCascade(d, roomIds, () =>
-    Number(
-      d
-        .prepareOnce(
-          `DELETE FROM meshcore_contacts WHERE contact_type = ? AND COALESCE(favorited, 0) = 0`,
-        )
-        .run(MESHCORE_CONTACT_TYPE_ROOM).changes,
-    ),
+  const changes = deleteMeshcoreContactsWithRoomMessageCascade(
+    d,
+    roomIds,
+    () =>
+      Number(
+        d
+          .prepareOnce(
+            `DELETE FROM meshcore_contacts WHERE ${scope} AND contact_type = ? AND COALESCE(favorited, 0) = 0`,
+          )
+          .run(...binds, MESHCORE_CONTACT_TYPE_ROOM).changes,
+      ),
+    identityId,
   );
   return { changes };
 }
@@ -473,38 +505,49 @@ export function pruneMeshcoreContactsByCount(maxCount: number): number {
   return pruneMeshcoreContactsByCountOn(getDatabase(), maxCount);
 }
 
+/**
+ * Keep at most `maxCount` contacts **per `identity_id`**. Excess oldest non-favorited rows
+ * without stored room posts are deleted so active-profile MQTT cannot prune another profile's
+ * address book.
+ */
 export function pruneMeshcoreContactsByCountOn(d: NodeSqliteDB, maxCount: number): number {
-  const total = (
-    d.prepareOnce('SELECT COUNT(*) as cnt FROM meshcore_contacts').get() as { cnt: number }
-  ).cnt;
-  if (total <= maxCount) return 0;
-  const deletable = (
-    d
-      .prepareOnce(
-        `SELECT COUNT(*) as cnt FROM meshcore_contacts WHERE (favorited IS NULL OR favorited = 0) AND ${NO_STORED_ROOM_POSTS_SQL}`,
-      )
-      .get() as { cnt: number }
-  ).cnt;
-  const toDelete = Math.min(total - maxCount, deletable);
-  if (toDelete <= 0) return 0;
+  if (maxCount < 0) return 0;
   const doomed = d
     .prepareOnce(
-      `SELECT node_id, contact_type FROM meshcore_contacts WHERE (favorited IS NULL OR favorited = 0) AND ${NO_STORED_ROOM_POSTS_SQL} ` +
-        'ORDER BY CASE WHEN last_advert IS NULL OR last_advert < ? THEN 1 ELSE 0 END, COALESCE(last_advert, 0) ASC LIMIT ?',
+      `WITH per_id AS (
+         SELECT identity_id, COUNT(*) AS total FROM meshcore_contacts GROUP BY identity_id
+       ),
+       ranked_deletable AS (
+         SELECT identity_id, node_id, contact_type,
+           ROW_NUMBER() OVER (
+             PARTITION BY identity_id
+             ORDER BY CASE WHEN last_advert IS NULL OR last_advert < ? THEN 1 ELSE 0 END,
+                      COALESCE(last_advert, 0) ASC
+           ) AS rn
+         FROM meshcore_contacts
+         WHERE (favorited IS NULL OR favorited = 0) AND ${NO_STORED_ROOM_POSTS_SQL}
+       )
+       SELECT r.identity_id, r.node_id, r.contact_type
+       FROM ranked_deletable r
+       JOIN per_id p ON p.identity_id = r.identity_id
+       WHERE p.total > ? AND r.rn <= (p.total - ?)`,
     )
-    .all(MESHCORE_LAST_ADVERT_MIN_PLAUSIBLE_SEC, toDelete) as {
+    .all(MESHCORE_LAST_ADVERT_MIN_PLAUSIBLE_SEC, maxCount, maxCount) as {
+    identity_id: string;
     node_id: number;
     contact_type: number;
   }[];
+  if (doomed.length === 0) return 0;
   const roomIds = doomed
     .filter((r) => r.contact_type === MESHCORE_CONTACT_TYPE_ROOM)
     .map((r) => r.node_id);
-  const ids = doomed.map((r) => r.node_id);
   return deleteMeshcoreContactsWithRoomMessageCascade(d, roomIds, () => {
     let deleted = 0;
-    const delStmt = d.prepareOnce('DELETE FROM meshcore_contacts WHERE node_id = ?');
-    for (const id of ids) {
-      deleted += Number(delStmt.run(id).changes);
+    const delStmt = d.prepareOnce(
+      'DELETE FROM meshcore_contacts WHERE identity_id = ? AND node_id = ?',
+    );
+    for (const row of doomed) {
+      deleted += Number(delStmt.run(row.identity_id, row.node_id).changes);
     }
     return deleted;
   });
@@ -518,9 +561,33 @@ const MESHCORE_ROOM_POST_SQL = `(${MESHCORE_MESSAGE_CHANNEL_SQL}) IS ${MESHCORE_
 const MESHCORE_CHAT_MESSAGE_SQL = `(${MESHCORE_MESSAGE_CHANNEL_SQL}) IS NOT ${MESHCORE_ROOM_MESSAGE_CHANNEL}`;
 
 /**
+ * Meshtastic message retention — keep the newest `cap` rows **per `identity_id`** so one
+ * mesh-profile partition cannot evict another's history when global traffic is high.
+ */
+export function pruneMessagesByCountOn(d: NodeSqliteDB, cap: number): number {
+  return Number(
+    d
+      .prepareOnce(
+        `DELETE FROM messages WHERE id IN (
+           SELECT id FROM (
+             SELECT id,
+                    ROW_NUMBER() OVER (
+                      PARTITION BY identity_id
+                      ORDER BY timestamp DESC, id DESC
+                    ) AS rn
+             FROM messages
+           ) WHERE rn > ?
+         )`,
+      )
+      .run(cap).changes,
+  );
+}
+
+/**
  * MeshCore message retention. Room posts and all other messages each keep their newest `cap`
- * rows, so busy channel or DM traffic cannot push room history out, and room history stays
- * bounded. Posts older builds stored as DMs stay with the chat rows: hydration loads them only
+ * rows **per `identity_id`**, so busy channel or DM traffic cannot push room history out, room
+ * history stays bounded, and inactive mesh profiles are not pruned by the active identity's
+ * traffic. Posts older builds stored as DMs stay with the chat rows: hydration loads them only
  * through the chat window. Protocol-specific: MeshCore Rooms only (RRC has its own retention).
  */
 export function pruneMeshcoreMessagesByCountOn(
@@ -531,8 +598,12 @@ export function pruneMeshcoreMessagesByCountOn(
     Number(
       d
         .prepareOnce(
-          `DELETE FROM meshcore_messages WHERE ${poolSql} AND id NOT IN (` +
-            `SELECT id FROM meshcore_messages WHERE ${poolSql} ORDER BY timestamp DESC, id DESC LIMIT ?)`,
+          `DELETE FROM meshcore_messages WHERE ${poolSql} AND id IN (` +
+            `SELECT id FROM (` +
+            `SELECT id, ROW_NUMBER() OVER (` +
+            `PARTITION BY identity_id ORDER BY timestamp DESC, id DESC` +
+            `) AS rn FROM meshcore_messages WHERE ${poolSql}` +
+            `) WHERE rn > ?)`,
         )
         .run(cap).changes,
     );
@@ -543,6 +614,7 @@ export function pruneMeshcoreMessagesByCountOn(
 }
 
 export interface MeshcoreContactUpsertParams {
+  identity_id?: string;
   node_id: number;
   public_key: string;
   adv_name: string | null;
@@ -561,9 +633,9 @@ export interface MeshcoreContactUpsertParams {
 
 const MESHCORE_CONTACT_UPSERT_SQL =
   'INSERT INTO meshcore_contacts ' +
-  '(node_id, public_key, adv_name, contact_type, last_advert, adv_lat, adv_lon, last_snr, last_rssi, favorited, nickname, contact_flags, hops_away, on_radio, last_synced_from_radio) ' +
-  'VALUES (@node_id, @public_key, @adv_name, @contact_type, @last_advert, @adv_lat, @adv_lon, @last_snr, @last_rssi, 0, @nickname, @contact_flags, @hops_away, @on_radio, @last_synced_from_radio) ' +
-  'ON CONFLICT(node_id) DO UPDATE SET ' +
+  '(identity_id, node_id, public_key, adv_name, contact_type, last_advert, adv_lat, adv_lon, last_snr, last_rssi, favorited, nickname, contact_flags, hops_away, on_radio, last_synced_from_radio) ' +
+  'VALUES (@identity_id, @node_id, @public_key, @adv_name, @contact_type, @last_advert, @adv_lat, @adv_lon, @last_snr, @last_rssi, 0, @nickname, @contact_flags, @hops_away, @on_radio, @last_synced_from_radio) ' +
+  'ON CONFLICT(identity_id, node_id) DO UPDATE SET ' +
   "public_key = CASE WHEN excluded.public_key IS NOT NULL AND excluded.public_key != '' AND LENGTH(excluded.public_key) = 64 THEN excluded.public_key ELSE meshcore_contacts.public_key END, " +
   "adv_name = COALESCE(NULLIF(excluded.adv_name, ''), meshcore_contacts.adv_name), " +
   'contact_type = COALESCE(excluded.contact_type, meshcore_contacts.contact_type), ' +
@@ -579,27 +651,401 @@ const MESHCORE_CONTACT_UPSERT_SQL =
   'on_radio = excluded.on_radio, ' +
   'last_synced_from_radio = excluded.last_synced_from_radio';
 
-/** Persist many MeshCore contacts in one SQLite transaction (radio sync hot path). */
+/**
+ * Persist many MeshCore contacts in one SQLite transaction (radio sync hot path).
+ * `identityId` is the mesh-profile bucket the batch belongs to: rows without their own
+ * `identity_id` are saved under it, and the radio snapshot reset touches only it.
+ */
 export function saveMeshcoreContactsBatch(
   contacts: MeshcoreContactUpsertParams[],
   radioSnapshotBefore?: string,
+  identityId?: string,
+): number {
+  return saveMeshcoreContactsBatchOn(getDatabase(), contacts, radioSnapshotBefore, identityId);
+}
+
+export function saveMeshcoreContactsBatchOn(
+  d: NodeSqliteDB,
+  contacts: MeshcoreContactUpsertParams[],
+  radioSnapshotBefore?: string,
+  identityId?: string,
 ): number {
   if (contacts.length === 0 && !radioSnapshotBefore) return 0;
-  const d = getDatabase();
   const stmt = d.prepareOnce(MESHCORE_CONTACT_UPSERT_SQL);
+  const batchIdentity =
+    clampMtMcIdentityId(identityId) ||
+    clampMtMcIdentityId(contacts[0]?.identity_id) ||
+    OFFLINE_MESHCORE_IDENTITY_ID;
+  const identityForSnapshot = batchIdentity;
+  const identityMatch = mtMcIdentityMatchSqlPositional();
   const run = d.transaction(() => {
     if (radioSnapshotBefore) {
       // Keep contact updates received after the snapshot began; rollback flags with upserts.
       d.prepareOnce(
-        "UPDATE meshcore_contacts SET on_radio=0 WHERE ifnull(last_synced_from_radio,'')<?",
-      ).run(radioSnapshotBefore);
+        `UPDATE meshcore_contacts SET on_radio=0 WHERE ${identityMatch} AND ifnull(last_synced_from_radio,'')<?`,
+      ).run(
+        identityForSnapshot,
+        identityForSnapshot,
+        OFFLINE_MESHCORE_IDENTITY_ID,
+        radioSnapshotBefore,
+      );
     }
     for (const c of contacts) {
-      stmt.run(c);
+      stmt.run({
+        ...c,
+        identity_id: clampMtMcIdentityId(c.identity_id) || batchIdentity,
+      });
     }
   });
   run();
   return contacts.length;
+}
+
+/** Positional binds for {@link mtMcIdentityMatchSqlPositional} on a MeshCore table. */
+function meshcoreIdentityBinds(identityId: string): [string, string, string] {
+  return [identityId, identityId, OFFLINE_MESHCORE_IDENTITY_ID];
+}
+
+/** Set a contact's favorite flag in one mesh profile (IPC `db:updateMeshcoreContactFavorited`). */
+export function updateMeshcoreContactFavoritedOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  favorited: boolean,
+  publicKeyHex?: string | null,
+): { changes: number } {
+  const run = d
+    .prepareOnce(
+      `UPDATE meshcore_contacts SET favorited = ? WHERE ${mtMcIdentityMatchSqlPositional()} AND node_id = ?`,
+    )
+    .run(favorited ? 1 : 0, ...meshcoreIdentityBinds(identityId), nodeId);
+  if (run.changes > 0) return { changes: Number(run.changes) };
+  const hex = publicKeyHex?.replace(/\s/g, '') ?? '';
+  if (!hex) {
+    throw new Error(
+      'db:updateMeshcoreContactFavorited: contact not in database; public_key required to create row',
+    );
+  }
+  d.prepareOnce(
+    `INSERT INTO meshcore_contacts (identity_id, node_id, public_key, favorited)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(identity_id, node_id) DO UPDATE SET favorited = excluded.favorited`,
+  ).run(identityId, nodeId, hex, favorited ? 1 : 0);
+  return { changes: 1 };
+}
+
+/** Delete one profile's non-favorited Repeater contacts (IPC `db:clearMeshcoreRepeaters`). */
+export function clearMeshcoreRepeatersOn(d: NodeSqliteDB, identityId: string): { changes: number } {
+  return {
+    changes: Number(
+      d
+        .prepareOnce(
+          `DELETE FROM meshcore_contacts WHERE ${mtMcIdentityMatchSqlPositional()} AND contact_type = 2 AND COALESCE(favorited, 0) = 0`,
+        )
+        .run(...meshcoreIdentityBinds(identityId)).changes,
+    ),
+  };
+}
+
+/** Mark one profile's contacts as not on the radio (IPC `db:markAllMeshcoreContactsOffRadio`). */
+export function markAllMeshcoreContactsOffRadioOn(
+  d: NodeSqliteDB,
+  identityId: string,
+): { changes: number } {
+  return {
+    changes: Number(
+      d
+        .prepareOnce(
+          `UPDATE meshcore_contacts SET on_radio = 0 WHERE ${mtMcIdentityMatchSqlPositional()}`,
+        )
+        .run(...meshcoreIdentityBinds(identityId)).changes,
+    ),
+  };
+}
+
+/**
+ * Clear All Local Data: delete every mesh profile's chat history for one protocol (Meshtastic
+ * messages; MeshCore messages and contacts) in one transaction (IPC
+ * `db:clearAllProfilesChatHistory`). The per-profile clears are `db:clearMessages` and friends.
+ */
+export function clearAllProfilesChatHistoryOn(
+  d: NodeSqliteDB,
+  protocol: 'meshtastic' | 'meshcore',
+): { changes: number } {
+  return d.transaction(() => {
+    if (protocol === 'meshtastic') {
+      return { changes: Number(d.prepareOnce('DELETE FROM messages').run().changes) };
+    }
+    const messages = Number(d.prepareOnce('DELETE FROM meshcore_messages').run().changes);
+    const contacts = Number(d.prepareOnce('DELETE FROM meshcore_contacts').run().changes);
+    return { changes: messages + contacts };
+  })();
+}
+
+/**
+ * `WHERE` prefix and binds that keep a MeshCore contact write inside one mesh profile (Home also
+ * matches rows saved before identities existed).
+ */
+function meshcoreContactScope(identityId: string): { sql: string; binds: string[] } {
+  return { sql: mtMcIdentityMatchSqlPositional(), binds: meshcoreIdentityBinds(identityId) };
+}
+
+/** Last RF transport codes of one profile's contact (IPC `db:updateMeshcoreContactRfTransport`). */
+export function updateMeshcoreContactRfTransportOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  transportScope: number | null,
+  transportReturn: number | null,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(
+      `UPDATE meshcore_contacts SET last_rf_transport_scope = ?, last_rf_transport_return = ? WHERE ${scope.sql} AND node_id = ?`,
+    )
+    .run(transportScope, transportReturn, ...scope.binds, nodeId);
+  return { changes: Number(run.changes) };
+}
+
+/** Set one profile's nickname for a contact (IPC `db:updateMeshcoreContactNickname`). */
+export function updateMeshcoreContactNicknameOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  nickname: string | null,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(`UPDATE meshcore_contacts SET nickname = ? WHERE ${scope.sql} AND node_id = ?`)
+    .run(nickname, ...scope.binds, nodeId);
+  return { changes: Number(run.changes) };
+}
+
+/**
+ * Advert time, position and (when `advName` is not undefined) name of one profile's contact
+ * (IPC `db:updateMeshcoreContactAdvert`). `lastAdvert` and the coordinates are already sanitized.
+ */
+export function updateMeshcoreContactAdvertOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  lastAdvert: number | null,
+  advLat: number | null,
+  advLon: number | null,
+  advName?: string | null,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  // Monotonic: a rebooted repeater with a reset RTC must not drag last_advert backwards.
+  const lastAdvertSql =
+    'last_advert = CASE WHEN ? IS NOT NULL AND ? > COALESCE(last_advert, 0) THEN ? ELSE last_advert END';
+  const nameSql = advName !== undefined ? ', adv_name = ?' : '';
+  const nameBinds = advName !== undefined ? [advName] : [];
+  const run = d
+    .prepareOnce(
+      `UPDATE meshcore_contacts SET ${lastAdvertSql}, adv_lat = ?, adv_lon = ?${nameSql} WHERE ${scope.sql} AND node_id = ?`,
+    )
+    .run(lastAdvert, lastAdvert, lastAdvert, advLat, advLon, ...nameBinds, ...scope.binds, nodeId);
+  return { changes: Number(run.changes) };
+}
+
+/** Forget one profile's advert time (and position) for a contact (IPC `db:forgetMeshcoreContactAdvert`). */
+export function forgetMeshcoreContactAdvertOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  clearPosition: boolean,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const set = clearPosition
+    ? 'last_advert = NULL, adv_lat = NULL, adv_lon = NULL'
+    : 'last_advert = NULL';
+  const run = d
+    .prepareOnce(`UPDATE meshcore_contacts SET ${set} WHERE ${scope.sql} AND node_id = ?`)
+    .run(...scope.binds, nodeId);
+  return { changes: Number(run.changes) };
+}
+
+/** Set one profile's contact type for a contact (IPC `db:updateMeshcoreContactType`). */
+export function updateMeshcoreContactTypeOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  contactType: number,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(`UPDATE meshcore_contacts SET contact_type = ? WHERE ${scope.sql} AND node_id = ?`)
+    .run(contactType, ...scope.binds, nodeId);
+  return { changes: Number(run.changes) };
+}
+
+/**
+ * Last SNR/RSSI, best hops and newest advert time of one profile's contact
+ * (IPC `db:updateMeshcoreContactLastRf`). `timestamp` is already sanitized.
+ */
+export function updateMeshcoreContactLastRfOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  nodeId: number,
+  lastSnr: number,
+  lastRssi: number,
+  hops: number | null,
+  timestamp: number | null,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(
+      'UPDATE meshcore_contacts SET ' +
+        'last_snr = ?, ' +
+        'last_rssi = ?, ' +
+        'hops_away = CASE WHEN ? IS NOT NULL AND (hops_away IS NULL OR ? < hops_away) THEN ? ELSE hops_away END, ' +
+        'last_advert = CASE WHEN ? IS NOT NULL AND ? > COALESCE(last_advert, 0) THEN ? ELSE last_advert END ' +
+        `WHERE ${scope.sql} AND node_id = ?`,
+    )
+    .run(
+      lastSnr,
+      lastRssi,
+      hops,
+      hops,
+      hops,
+      timestamp,
+      timestamp,
+      timestamp,
+      ...scope.binds,
+      nodeId,
+    );
+  return { changes: Number(run.changes) };
+}
+
+/**
+ * Mark one profile's contacts with a public key as off the radio; returns how many changed
+ * (IPC `db:offloadAllMeshcoreContacts`).
+ */
+export function offloadAllMeshcoreContactsOn(d: NodeSqliteDB, identityId: string): number {
+  const scope = meshcoreContactScope(identityId);
+  return Number(
+    d
+      .prepareOnce(
+        `UPDATE meshcore_contacts SET on_radio = 0
+         WHERE ${scope.sql} AND on_radio = 1 AND public_key IS NOT NULL AND public_key != ''`,
+      )
+      .run(...scope.binds).changes,
+  );
+}
+
+/**
+ * Mark one profile's contact with this public key (64 lowercase hex) as off the radio
+ * (IPC `db:markMeshcoreContactOffRadio`, the CONTACT_DELETED push).
+ */
+export function markMeshcoreContactOffRadioOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  publicKeyHexLower: string,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(
+      `UPDATE meshcore_contacts SET on_radio = 0
+       WHERE ${scope.sql} AND lower(public_key) = ? AND on_radio = 1`,
+    )
+    .run(...scope.binds, publicKeyHexLower);
+  return { changes: Number(run.changes) };
+}
+
+/** How many of one profile's contacts are on the radio (IPC `db:getMeshcoreContactCount`). */
+export function countMeshcoreContactsOnRadioOn(d: NodeSqliteDB, identityId: string): number {
+  const scope = meshcoreContactScope(identityId);
+  const row = d
+    .prepareOnce(
+      `SELECT COUNT(*) as cnt FROM meshcore_contacts WHERE ${scope.sql} AND on_radio = 1`,
+    )
+    .get(...scope.binds) as { cnt: number };
+  return row.cnt;
+}
+
+/**
+ * One profile's row for a contact, with its on-radio flag (IPC `db:getMeshcoreContactById`).
+ * `identityId` null reads any profile's row: for a public-key lookup, where the node id is
+ * derived from the key, every profile's row carries the same key.
+ */
+export function getMeshcoreContactByIdOn(
+  d: NodeSqliteDB,
+  identityId: string | null,
+  nodeId: number,
+): { node_id: number; public_key: string; on_radio: number } | undefined {
+  const scope =
+    identityId === null ? { sql: '1 = 1', binds: [] } : meshcoreContactScope(identityId);
+  return d
+    .prepareOnce(
+      `SELECT node_id, public_key, on_radio FROM meshcore_contacts WHERE ${scope.sql} AND node_id = ?`,
+    )
+    .get(...scope.binds, nodeId) as
+    { node_id: number; public_key: string; on_radio: number } | undefined;
+}
+
+/**
+ * Delete one profile's contacts that have no public key, except chat stub nodes in
+ * `[stubIdMin, stubIdMax]` (IPC `db:deleteMeshcoreContactsWithoutPubkey`).
+ */
+export function deleteMeshcoreContactsWithoutPubkeyOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  stubIdMin: number,
+  stubIdMax: number,
+): { deleted: number; excludedStubCount: number } {
+  const scope = meshcoreContactScope(identityId);
+  const stubs = d
+    .prepareOnce(
+      `SELECT COUNT(*) as cnt FROM meshcore_contacts
+       WHERE ${scope.sql} AND (public_key IS NULL OR public_key = '')
+       AND node_id >= ? AND node_id <= ?`,
+    )
+    .get(...scope.binds, stubIdMin, stubIdMax) as { cnt: number };
+  const result = d
+    .prepareOnce(
+      `DELETE FROM meshcore_contacts
+       WHERE ${scope.sql} AND (public_key IS NULL OR public_key = '')
+       AND NOT (node_id >= ? AND node_id <= ?)`,
+    )
+    .run(...scope.binds, stubIdMin, stubIdMax);
+  return { deleted: Number(result.changes), excludedStubCount: stubs.cnt };
+}
+
+/**
+ * Set the status of one profile's MeshCore message(s) with this packet id
+ * (IPC `db:updateMeshcoreMessageStatus`). Another profile can hold the same packet id.
+ */
+export function updateMeshcoreMessageStatusOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  packetId: number,
+  status: string,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(`UPDATE meshcore_messages SET status = ? WHERE ${scope.sql} AND packet_id = ?`)
+    .run(status, ...scope.binds, packetId);
+  return { changes: Number(run.changes) };
+}
+
+/**
+ * Set the status of one profile's MeshCore message by its natural key
+ * (IPC `db:updateMeshcoreMessageStatusByKey`, room posts that carry no packet id).
+ */
+export function updateMeshcoreMessageStatusByKeyOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  key: { senderId: number; timestamp: number; channelIdx: number; payload: string },
+  status: string,
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(
+      `UPDATE meshcore_messages SET status = ?
+       WHERE ${scope.sql} AND sender_id = ? AND timestamp = ? AND channel_idx = ? AND payload = ?`,
+    )
+    .run(status, ...scope.binds, key.senderId, key.timestamp, key.channelIdx, key.payload);
+  return { changes: Number(run.changes) };
 }
 
 /** Map a MeshNode-shaped IPC payload via sibling `node-upsert.js` (out of measured index.js). */
@@ -695,15 +1141,16 @@ export function mergeDatabase(sourcePath: string) {
         )
       `);
 
+      // Merged rows keep their mesh profile; rows without one (older sources) go to Home.
       const checkMessage = targetDb.prepare(
-        'SELECT 1 FROM messages WHERE sender_id = ? AND timestamp = ? AND payload = ? LIMIT 1',
+        `SELECT 1 FROM messages WHERE ${mtMcIdentityMatchSqlPositional()} AND sender_id = ? AND timestamp = ? AND payload = ? LIMIT 1`,
       );
       const insertMessage = targetDb.prepare(`
         INSERT INTO messages (
-          sender_id, sender_name, payload, channel, timestamp,
+          identity_id, sender_id, sender_name, payload, channel, timestamp,
           packet_id, status, error, emoji, reply_id, to_node
         ) VALUES (
-          @sender_id, @sender_name, @payload, @channel, @timestamp,
+          @identity_id, @sender_id, @sender_name, @payload, @channel, @timestamp,
           @packet_id, @status, @error, @emoji, @reply_id, @to_node
         )
       `);
@@ -740,8 +1187,19 @@ export function mergeDatabase(sourcePath: string) {
             );
             continue;
           }
-          if (!checkMessage.get(senderId, timestamp, payload)) {
-            insertMessage.run(msg);
+          const identityId =
+            clampMtMcIdentityId((msg as { identity_id?: unknown }).identity_id) ||
+            OFFLINE_MESHTASTIC_IDENTITY_ID;
+          const seen = checkMessage.get(
+            identityId,
+            identityId,
+            OFFLINE_MESHTASTIC_IDENTITY_ID,
+            senderId,
+            timestamp,
+            payload,
+          );
+          if (!seen) {
+            insertMessage.run({ ...(msg as object), identity_id: identityId });
             messagesAdded++;
           }
         } catch (e) {
@@ -765,8 +1223,10 @@ export function mergeDatabase(sourcePath: string) {
   }
 }
 
-export function searchMessages(query: string, limit = 50): unknown[] {
+export function searchMessages(identityId: string, query: string, limit = 50): unknown[] {
   const db = getDatabase();
+  const identityMatch = mtMcIdentityMatchSqlPositional('m.identity_id');
+  const identityBind = [identityId, identityId, OFFLINE_MESHTASTIC_IDENTITY_ID] as const;
   const ftsQuery = buildFtsMatchQuery(query);
   if (ftsQuery && isMessageFtsReady(db)) {
     return db
@@ -774,22 +1234,25 @@ export function searchMessages(query: string, limit = 50): unknown[] {
         `SELECT m.id, m.sender_id, m.sender_name, m.payload, m.channel, m.timestamp, m.to_node, m.received_at
          FROM messages m
          INNER JOIN messages_fts ON messages_fts.rowid = m.id
-         WHERE messages_fts MATCH ?
+         WHERE ${identityMatch} AND messages_fts MATCH ?
          ORDER BY COALESCE(m.received_at, m.timestamp) DESC LIMIT ?`,
       )
-      .all(ftsQuery, limit);
+      .all(...identityBind, ftsQuery, limit);
   }
   const like = `%${escapeSqlLikePattern(query)}%`;
+  const identityOnly = mtMcIdentityMatchSqlPositional();
   return db
     .prepare(
       `SELECT id, sender_id, sender_name, payload, channel, timestamp, to_node, received_at
-       FROM messages WHERE payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
+       FROM messages WHERE ${identityOnly} AND payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
     )
-    .all(like, limit);
+    .all(...identityBind, like, limit);
 }
 
-export function searchMeshcoreMessages(query: string, limit = 50): unknown[] {
+export function searchMeshcoreMessages(identityId: string, query: string, limit = 50): unknown[] {
   const db = getDatabase();
+  const identityMatch = mtMcIdentityMatchSqlPositional('m.identity_id');
+  const identityBind = [identityId, identityId, OFFLINE_MESHCORE_IDENTITY_ID] as const;
   const ftsQuery = buildFtsMatchQuery(query);
   if (ftsQuery && isMessageFtsReady(db)) {
     return db
@@ -797,18 +1260,19 @@ export function searchMeshcoreMessages(query: string, limit = 50): unknown[] {
         `SELECT m.id, m.sender_id, m.sender_name, m.payload, m.channel_idx, m.timestamp, m.to_node, m.received_at
          FROM meshcore_messages m
          INNER JOIN meshcore_messages_fts ON meshcore_messages_fts.rowid = m.id
-         WHERE meshcore_messages_fts MATCH ?
+         WHERE ${identityMatch} AND meshcore_messages_fts MATCH ?
          ORDER BY COALESCE(m.received_at, m.timestamp) DESC LIMIT ?`,
       )
-      .all(ftsQuery, limit);
+      .all(...identityBind, ftsQuery, limit);
   }
   const like = `%${escapeSqlLikePattern(query)}%`;
+  const identityOnly = mtMcIdentityMatchSqlPositional();
   return db
     .prepare(
       `SELECT id, sender_id, sender_name, payload, channel_idx, timestamp, to_node, received_at
-       FROM meshcore_messages WHERE payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
+       FROM meshcore_messages WHERE ${identityOnly} AND payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
     )
-    .all(like, limit);
+    .all(...identityBind, like, limit);
 }
 
 export function deleteNodesBySource(source: string): number {

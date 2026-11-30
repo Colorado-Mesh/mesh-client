@@ -23,6 +23,11 @@ import { isDeviceChooserCancel } from '@/renderer/lib/deviceChooserCancel';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { canTransmitLocation } from '@/renderer/lib/locationTransmit';
 import { shouldSuppressMeshtasticNodeHear } from '@/renderer/lib/meshcoreBleMacMeshtasticNodeId';
+import { getActiveMeshProfileHistoryIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
+import {
+  MESH_PROFILE_HISTORY_IDENTITY_EVENT,
+  type MeshProfileHistoryIdentityDetail,
+} from '@/renderer/lib/meshProfiles/meshProfileSwitchTeardown';
 import {
   attachConfigureFailureAction,
   cleanupSupersededStaleOpenedDevice,
@@ -129,6 +134,7 @@ import {
   safeDisconnect,
 } from '../lib/connection';
 import { validateCoords } from '../lib/coordUtils';
+import { createMeshtasticDeviceBackupBridge } from '../lib/deviceBackup/meshtasticDeviceBackupBridge';
 import {
   getMergedNodesForForeignLoraDiagnostics,
   getMeshcoreDiagnosticsSelfNodeId,
@@ -395,9 +401,12 @@ function persistMeshtasticNode(node: MeshNode): void {
   });
 }
 
-function persistMeshtasticMessage(message: ChatMessage): void {
+function persistMeshtasticMessage(message: ChatMessage, identityId: string): void {
   void window.electronAPI.db
-    .saveMessage(withMeshtasticChannelIdentity(message))
+    .saveMessage({
+      ...withMeshtasticChannelIdentity(message),
+      identity_id: identityId,
+    })
     .catch((e: unknown) => {
       console.warn('mcL1331 [useMeshtasticRuntime] saveMessage failed ' + errLikeToLogString(e));
     });
@@ -681,6 +690,14 @@ function resolveStoreForwardAutoFetchSkip(args: {
     return { ok: false, code: 'offline_gate' };
   }
   return { ok: false, code: 'no_server' };
+}
+
+/**
+ * SQLite bucket for Meshtastic writes: the live identity, else the active mesh profile's history
+ * id (Home's offline id when no profile is active). Never Home while a travel profile is active.
+ */
+function meshtasticDbIdentityId(liveIdentityId: string | null): string {
+  return liveIdentityId ?? getActiveMeshProfileHistoryIdentityId('meshtastic');
 }
 
 export function useMeshtasticRuntime() {
@@ -1557,6 +1574,23 @@ export function useMeshtasticRuntime() {
     storeForwardMessagesRef.current = storeForwardMessages;
   }, [storeForwardMessages]);
 
+  // Mesh profile switch: after RF teardown, bind MQTT ingest to the target profile history id.
+  useEffect(() => {
+    const onHistoryIdentity = (ev: Event) => {
+      const detail = (ev as CustomEvent<MeshProfileHistoryIdentityDetail>).detail;
+      if (!detail?.meshtastic) return;
+      // RF session owns the live identity; profile history rebind applies when disconnected.
+      if (deviceRef.current) return;
+      lastKnownChannelsRef.current = [];
+      meshtasticIdentityIdRef.current = detail.meshtastic;
+      setMeshtasticIdentityId(detail.meshtastic);
+    };
+    window.addEventListener(MESH_PROFILE_HISTORY_IDENTITY_EVENT, onHistoryIdentity);
+    return () => {
+      window.removeEventListener(MESH_PROFILE_HISTORY_IDENTITY_EVENT, onHistoryIdentity);
+    };
+  }, []);
+
   // ─── MQTT event subscriptions (independent of RF device) ──────
   useEffect(() => {
     const api = window.electronAPI;
@@ -2001,7 +2035,10 @@ export function useMeshtasticRuntime() {
           relayMeshtasticChatToTak(storeId, mqttWithPreviews);
         }
       }
-      persistMeshtasticMessage(mqttReceived);
+      persistMeshtasticMessage(
+        mqttReceived,
+        meshtasticDbIdentityId(meshtasticIdentityIdRef.current),
+      );
     });
 
     const unsubBrokerRaw = window.electronAPI.mqtt.onBrokerRaw((payload) => {
@@ -3138,7 +3175,9 @@ export function useMeshtasticRuntime() {
 
       void (async () => {
         try {
-          const fromDb = await loadMeshtasticMessagesFromDb();
+          const fromDb = await loadMeshtasticMessagesFromDb(
+            meshtasticDbIdentityId(meshtasticIdentityIdRef.current),
+          );
           for (const m of fromDb) {
             if (m.packetId && m.sender_id) {
               markPacketSeen(m.sender_id, m.packetId);
@@ -3665,7 +3704,7 @@ export function useMeshtasticRuntime() {
         channel,
       });
       setMessages((prev) => trimChatMessagesToMax([...prev, msg], MAX_IN_MEMORY_CHAT_MESSAGES));
-      persistMeshtasticMessage(msg);
+      persistMeshtasticMessage(msg, meshtasticDbIdentityId(meshtasticIdentityIdRef.current));
       const identityId = meshtasticIdentityIdRef.current;
       if (identityId) {
         trackMeshtasticOutboundTempId(tempId, String(tempId));
@@ -4285,6 +4324,30 @@ export function useMeshtasticRuntime() {
     [runRemoteAdminOp],
   );
 
+  const meshtasticDeviceBackupBridge = useMemo(
+    () =>
+      createMeshtasticDeviceBackupBridge({
+        getChannelConfigs: () => channelConfigsRef.current,
+        loraConfig,
+        deviceOwner,
+        nodeNum: state.myNodeNum > 0 ? state.myNodeNum : null,
+        publicKey: securityConfig?.publicKey,
+        applyChannelSet,
+        setOwner,
+      }),
+    [loraConfig, deviceOwner, state.myNodeNum, securityConfig, applyChannelSet, setOwner],
+  );
+
+  const exportDeviceBackup = useCallback(
+    () => meshtasticDeviceBackupBridge.exportToJson(),
+    [meshtasticDeviceBackupBridge],
+  );
+
+  const importDeviceBackup = useCallback(
+    (raw: string, mode: 'replace' | 'merge') => meshtasticDeviceBackupBridge.applyImport(raw, mode),
+    [meshtasticDeviceBackupBridge],
+  );
+
   const reboot = useCallback(
     async (delay: number) => {
       const dest = configureTargetNodeNumRef.current;
@@ -4672,7 +4735,7 @@ export function useMeshtasticRuntime() {
 
   const refreshMessagesFromDb = useCallback(
     (opts?: { replaceFromDb?: boolean }) => {
-      void loadMeshtasticMessagesFromDb()
+      void loadMeshtasticMessagesFromDb(meshtasticDbIdentityId(meshtasticIdentityIdRef.current))
         .then((fromDb) => {
           console.debug(
             `[useMeshtasticRuntime] refreshMessagesFromDb: loaded ${fromDb.length} messages`,
@@ -4959,7 +5022,10 @@ export function useMeshtasticRuntime() {
           replyTo: String(wireReplyId),
         });
         trackMeshtasticOutboundTempId(reactionTempId, String(reactionTempId));
-        persistMeshtasticMessage({ ...msg, packetId: reactionTempId });
+        persistMeshtasticMessage(
+          { ...msg, packetId: reactionTempId },
+          meshtasticDbIdentityId(meshtasticIdentityIdRef.current),
+        );
       } else {
         // No identity bound yet — fall back to the hook-local message state.
         setMessages((prev) => {
@@ -4973,7 +5039,7 @@ export function useMeshtasticRuntime() {
           if (isDup) return prev;
           return trimChatMessagesToMax([...prev, msg], MAX_IN_MEMORY_CHAT_MESSAGES);
         });
-        persistMeshtasticMessage(msg);
+        persistMeshtasticMessage(msg, meshtasticDbIdentityId(meshtasticIdentityIdRef.current));
       }
 
       // Device transport — mesh.proto: `emoji` is a boolean flag; the glyph is UTF-8 in `payload`.
@@ -5347,6 +5413,8 @@ export function useMeshtasticRuntime() {
       setDeviceChannel,
       clearChannel,
       applyChannelSet,
+      exportDeviceBackup,
+      importDeviceBackup,
       reboot,
       shutdown,
       factoryReset,
@@ -5458,6 +5526,8 @@ export function useMeshtasticRuntime() {
       setDeviceChannel,
       clearChannel,
       applyChannelSet,
+      exportDeviceBackup,
+      importDeviceBackup,
       reboot,
       shutdown,
       factoryReset,

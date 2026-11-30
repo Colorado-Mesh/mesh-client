@@ -653,7 +653,9 @@ describe('meshcoreStoreDedup', () => {
     syncMeshcoreDisplayReplyRepairs(ID, storeRecords, repaired);
     const row = Object.values(useMessageStore.getState().messages[ID] ?? {})[0];
     expect(row.replyTo).toBe('99');
-    expect(window.electronAPI.db.saveMeshcoreMessage).toHaveBeenCalled();
+    expect(window.electronAPI.db.saveMeshcoreMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ identity_id: ID }),
+    );
   });
 
   it('merges optimistic sendReaction row with skewed RF echo into one entry', () => {

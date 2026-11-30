@@ -62,7 +62,7 @@ export function armMeshcoreDmAckPending(
     );
     syncMeshcoreDmAckToMessageStore(identityId, ackKeyU32, deps.getSelfNodeId(), 'failed');
     void window.electronAPI.db
-      .updateMeshcoreMessageStatus(ackKeyU32, 'failed')
+      .updateMeshcoreMessageStatus(identityId, ackKeyU32, 'failed')
       .catch((e: unknown) => {
         console.warn(
           'mcL0891 [meshcoreDmAckRuntime] updateMeshcoreMessageStatus (DM ack timeout) error ' +
@@ -81,6 +81,7 @@ export function armMeshcoreDmAckPending(
     canonicalPacketIdU32: ackKeyU32,
     destNodeId,
     pathHash: sendPathHash,
+    dbIdentityId: identityId,
   };
   for (const k of pendingMapKeys) {
     deps.pendingAcks.set(k, pendingEntry);

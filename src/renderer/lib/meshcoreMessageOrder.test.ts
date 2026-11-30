@@ -71,7 +71,7 @@ describe.each(['linux', 'darwin', 'win32'])('same-second MeshCore DM order on %s
       const persisted = display()
         .reverse()
         .map((m, index) => ({
-          ...messageToDbRow(m),
+          ...messageToDbRow(m, undefined, identity),
           id: index + 1,
         })) as MeshcoreMessageDbRow[];
       const reloaded = mapMeshcoreDbRowsToChatMessages(persisted);

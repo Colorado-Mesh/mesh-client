@@ -141,4 +141,48 @@ describe('MeshCore message retention', () => {
     expect(payloads(db)).toHaveLength(ROWS.length);
     db.close();
   });
+
+  it('caps chat and room pools per identity_id independently', () => {
+    dir = mkdtempSync(joinUnderRoot(tmpdir(), 'mesh-mc-retention-identity-'));
+    const db = new NodeSqliteDB(joinUnderRoot(dir, 'test.db'));
+    db.pragma('journal_mode = WAL');
+    runSchemaUpgrade(db);
+    const insert = db.prepareOnce(
+      `INSERT INTO meshcore_messages
+         (identity_id, sender_id, sender_name, payload, channel_idx, timestamp, status)
+       VALUES (?, ?, 'x', ?, ?, ?, 'acked')`,
+    );
+    // Active profile floods chat; inactive profile has older chat that must survive.
+    for (let i = 0; i < 5; i++) {
+      insert.run('active', PEER, `active chat ${i}`, 0, 1000 + i);
+    }
+    for (let i = 0; i < 3; i++) {
+      insert.run('inactive', PEER, `inactive chat ${i}`, 0, 100 + i);
+    }
+    for (let i = 0; i < 4; i++) {
+      insert.run('active', ROOM, `active room ${i}`, MESHCORE_ROOM_MESSAGE_CHANNEL, 2000 + i);
+    }
+    for (let i = 0; i < 2; i++) {
+      insert.run('inactive', ROOM, `inactive room ${i}`, MESHCORE_ROOM_MESSAGE_CHANNEL, 200 + i);
+    }
+    expect(pruneMeshcoreMessagesByCountOn(db, 2)).toEqual({ chat: 4, room: 2 });
+    const kept = payloads(db);
+    expect(kept.filter((p) => p.startsWith('active chat '))).toEqual([
+      'active chat 3',
+      'active chat 4',
+    ]);
+    expect(kept.filter((p) => p.startsWith('inactive chat '))).toEqual([
+      'inactive chat 1',
+      'inactive chat 2',
+    ]);
+    expect(kept.filter((p) => p.startsWith('active room '))).toEqual([
+      'active room 2',
+      'active room 3',
+    ]);
+    expect(kept.filter((p) => p.startsWith('inactive room '))).toEqual([
+      'inactive room 0',
+      'inactive room 1',
+    ]);
+    db.close();
+  });
 });

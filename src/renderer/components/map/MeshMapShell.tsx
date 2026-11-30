@@ -25,9 +25,11 @@ import {
 } from './leafletMapControls';
 import { MapLayerControl } from './MapLayerControl';
 import { RadarLayer } from './RadarLayer';
+import { SitePlannerControls } from './SitePlannerControls';
 import { TemperatureLayer } from './TemperatureLayer';
 import { TerrainProfileControl } from './TerrainProfileControl';
 import { TerrainProfileOverlay } from './TerrainProfileOverlay';
+import { WardriveMapControls } from './WardriveMapControls';
 import { WeatherForecastLayer } from './WeatherForecastLayer';
 import { WeatherLegend } from './WeatherLegend';
 import { WeatherOverlayBar } from './WeatherOverlayBar';
@@ -118,6 +120,10 @@ export interface MeshMapShellProps {
   children?: ReactNode;
   /** E2E-only `data-panel-anchor` marker for the tab slot this shell renders as its root. */
   panelAnchor?: string;
+  /** When set, enables the wardrive map tool for this identity. */
+  wardriveIdentityId?: string | null;
+  /** Active map protocol — gates site-planner SF/BW controls. */
+  protocol?: MeshProtocol;
 }
 
 /**
@@ -142,6 +148,8 @@ export function MeshMapShell({
   onForecastSenderClick,
   children,
   panelAnchor,
+  wardriveIdentityId = null,
+  protocol = 'meshtastic',
 }: MeshMapShellProps) {
   const basemapId = useMapLayerStore((s) => s.basemapId);
   const showIncidents = useMapLayerStore((s) => s.showIncidents);
@@ -192,6 +200,8 @@ export function MeshMapShell({
         <LocateMeControl onLocateMe={onLocateMe} />
         <MeasureControl />
         <TerrainProfileControl />
+        <SitePlannerControls protocol={protocol} />
+        {wardriveIdentityId ? <WardriveMapControls identityId={wardriveIdentityId} /> : null}
         {meshTilesAvailable() && (
           <TileLayer
             key={basemapId}

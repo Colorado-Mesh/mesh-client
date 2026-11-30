@@ -119,7 +119,7 @@ Developer reference: [MeshCore companion CLI](development/meshcore-companion-cli
 
 ## Security
 
-MeshCore **Security** covers backup/restore of the companion identity **per node id**, signing, and export/import helpers. It does **not** implement Meshtastic-style PKI remote admin. Active MQTT identity cache keys are documented with the backup flow.
+MeshCore **Admin → Key Backup / Restore** covers per-`nodeId` archives; **Security** covers signing and export/import helpers. It does **not** implement Meshtastic-style PKI remote admin. Active MQTT identity cache keys are documented with the backup flow.
 
 See [Key backup and crypto](key-backup-and-crypto.md). Flash or replace firmware only after you have a backup you can restore — [Firmware](firmware.md).
 

@@ -170,6 +170,10 @@ import {
 } from '../lib/meshcoreMqttTopicPrefix';
 import { meshcoreMqttUserFacingHint } from '../lib/meshcoreMqttUserHint';
 import {
+  MESH_PROFILE_MQTT_FLUSH_EVENT,
+  MESH_PROFILE_MQTT_REBOUND_EVENT,
+} from '../lib/meshProfiles/meshProfileMqtt';
+import {
   meshtasticMqttTopicPrefixesDiverge,
   meshtasticRadioMqttRootFromModuleConfigs,
   normalizeMeshtasticMqttTopicPrefix,
@@ -893,9 +897,15 @@ export default function ConnectionPanel({
   // Persist analyzer feeds (metadata sync + credentials via the secure service). Skip the first
   // render so a tab switch does not rewrite an unchanged feed list.
   const meshcoreFeedsHydratedRef = useRef(false);
+  /** Skip one persist after mesh-profile MQTT rebound reloads feeds from storage. */
+  const suppressMeshcoreFeedPersistRef = useRef(false);
   useEffect(() => {
     if (!meshcoreFeedsHydratedRef.current) {
       meshcoreFeedsHydratedRef.current = true;
+      return;
+    }
+    if (suppressMeshcoreFeedPersistRef.current) {
+      suppressMeshcoreFeedPersistRef.current = false;
       return;
     }
     void persistMeshcoreMqttFeeds(meshcoreFeeds, meshcoreChatName).catch((e: unknown) => {
@@ -1044,6 +1054,56 @@ export default function ConnectionPanel({
       }
     };
   }, [protocol, meshcorePreset]);
+
+  // Travel/mesh profile switch: flush debounced MQTT edits, then reload live MQTT UI from storage.
+  useEffect(() => {
+    const onFlush = () => {
+      flushPendingMqttSave(mqttSaveTimerRef, MESHTASTIC_MQTT_SETTINGS_KEY, mqttSettingsRef.current);
+      flushPendingMqttSave(
+        meshcoreMqttSaveTimerRef,
+        getMqttSettingsStorageKey('meshcore'),
+        meshcoreMqttSettingsRef.current,
+      );
+      flushPendingMqttSave(
+        meshcomMqttSaveTimerRef,
+        MESHCOM_MQTT_SETTINGS_KEY,
+        meshcomMqttSettingsRef.current,
+      );
+    };
+    const onRebound = () => {
+      const nextMt = loadMqttSettings();
+      const nextMc = loadMeshcoreMqttSettings();
+      const nextCm = loadMeshcomMqttSettings();
+      setMqttSettings(nextMt);
+      setMeshcoreMqttSettings(nextMc);
+      setMeshcomMqttSettings(nextCm);
+      const nextMtProfiles = loadMqttProfiles('meshtastic');
+      mqttProfilesRef.current = nextMtProfiles;
+      persistedMqttProfilesRef.current = nextMtProfiles;
+      setMqttProfiles(nextMtProfiles);
+      const nextCmProfiles = loadMqttProfiles('meshcom');
+      meshcomMqttProfilesRef.current = nextCmProfiles;
+      persistedMeshcomMqttProfilesRef.current = nextCmProfiles;
+      setMeshcomMqttProfiles(nextCmProfiles);
+      suppressMeshcoreFeedPersistRef.current = true;
+      setMeshcoreFeeds(loadMeshcoreMqttFeeds());
+      setMeshcoreChatName(loadMeshcoreMqttChatName());
+      setMeshcorePreset(readStoredMeshcoreMqttPreset());
+      setMeshcoreEditorTarget(null);
+      setMeshcoreFeedError(null);
+      setMeshcoreDirtyConnections({});
+      if (isLiamBrokerSettings(nextMt)) setMeshtasticPreset('liam');
+      else if (!isMeshtasticOfficialBrokerSettings(nextMt)) setMeshtasticPreset('custom');
+      else if (nextMt.port === 1883) setMeshtasticPreset('official-plain');
+      else setMeshtasticPreset('custom');
+    };
+    window.addEventListener(MESH_PROFILE_MQTT_FLUSH_EVENT, onFlush);
+    window.addEventListener(MESH_PROFILE_MQTT_REBOUND_EVENT, onRebound);
+    return () => {
+      window.removeEventListener(MESH_PROFILE_MQTT_FLUSH_EVENT, onFlush);
+      window.removeEventListener(MESH_PROFILE_MQTT_REBOUND_EVENT, onRebound);
+    };
+  }, []);
 
   const [hasPrivateKey, setHasPrivateKey] = useState(() => meshcoreIdentityHasPrivateKey());
   const meshcoreClientKeyHex = hasPrivateKey

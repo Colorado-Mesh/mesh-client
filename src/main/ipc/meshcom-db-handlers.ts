@@ -2,7 +2,7 @@
  * MeshCom SQLite IPC.
  * Production ships this as sibling `meshcom-db-handlers.js` so it stays out of measured index.js.
  */
-import type { IpcMain } from 'electron';
+import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 
 import { chatReceivedAtForDb } from '../../shared/chatReceivedAt';
 import { clampQueryLimit } from '../../shared/clampQueryLimit';
@@ -15,7 +15,6 @@ import {
 } from '../../shared/meshcomConstants';
 import type { NodeSqliteDB } from '../db-compat';
 import { finishDbIpcHandler, getDbForIpc } from '../db-ipc-lifecycle';
-import { assertIpcSender, validateIpcSender } from '../validate-ipc-sender';
 import type { MeshcomDbDegradedPayload } from './meshcom-db-status';
 import { MESHCOM_DB_DEGRADED_CHANNEL } from './meshcom-db-status';
 
@@ -46,13 +45,23 @@ function clampMeshcomRetentionCap(maxCount: unknown): number | null {
   return Math.min(MESHCOM_MESSAGE_RETENTION_MAX, Math.floor(maxCount));
 }
 
-/** Delete oldest MeshCom rows, keeping the newest `cap` by timestamp/id. */
+/**
+ * Delete oldest MeshCom rows, keeping the newest `cap` **per `identity_id`** so one
+ * mesh-profile partition cannot evict another's history.
+ */
 export function pruneMeshcomMessagesByCountOn(db: NodeSqliteDB, cap: number): number {
   return Number(
     db
       .prepareOnce(
-        `DELETE FROM meshcom_messages WHERE id NOT IN (
-           SELECT id FROM meshcom_messages ORDER BY timestamp DESC, id DESC LIMIT ?
+        `DELETE FROM meshcom_messages WHERE id IN (
+           SELECT id FROM (
+             SELECT id,
+                    ROW_NUMBER() OVER (
+                      PARTITION BY identity_id
+                      ORDER BY timestamp DESC, id DESC
+                    ) AS rn
+             FROM meshcom_messages
+           ) WHERE rn > ?
          )`,
       )
       .run(cap).changes,
@@ -511,6 +520,12 @@ export function rebindMeshcomIdentityOn(
 
 export interface MeshcomDbIpcDeps {
   ipcMain: IpcMain;
+  /**
+   * Main's sender guard. This module ships as its own bundle, so importing
+   * `validate-ipc-sender` here would give it a separate suspended-sender set that the
+   * `session:clearData` fence (`suspendIpcSender` in index.ts) never reaches.
+   */
+  assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
 }
 
 /** Insert or update one MeshCom message. A colliding wire id with different content is reminted. */
@@ -579,7 +594,7 @@ export function persistMeshcomMessage(
   return { changes: Number(result.changes) };
 }
 
-export function registerMeshcomDbIpcHandlers({ ipcMain }: MeshcomDbIpcDeps): void {
+export function registerMeshcomDbIpcHandlers({ ipcMain, assertIpcSender }: MeshcomDbIpcDeps): void {
   ipcMain.handle('meshcom:db-degraded', (event) => {
     assertIpcSender(event, MESHCOM_DB_DEGRADED_CHANNEL);
     const payload: MeshcomDbDegradedPayload = { degraded: false };
@@ -631,7 +646,7 @@ export function registerMeshcomDbIpcHandlers({ ipcMain }: MeshcomDbIpcDeps): voi
   );
 
   ipcMain.handle('db:saveMeshcomMessage', (event, message: unknown) => {
-    if (!validateIpcSender(event)) throw new Error('db:saveMeshcomMessage: unauthorized sender');
+    assertIpcSender(event, 'db:saveMeshcomMessage');
     try {
       validateSaveMeshcomMessage(message);
       const db = getDbForIpc('db:saveMeshcomMessage');
@@ -643,9 +658,7 @@ export function registerMeshcomDbIpcHandlers({ ipcMain }: MeshcomDbIpcDeps): voi
   });
 
   ipcMain.handle('db:updateMeshcomMessageStatus', (event, args: unknown) => {
-    if (!validateIpcSender(event)) {
-      throw new Error('db:updateMeshcomMessageStatus: unauthorized sender');
-    }
+    assertIpcSender(event, 'db:updateMeshcomMessageStatus');
     try {
       if (!args || typeof args !== 'object') {
         throw new Error('db:updateMeshcomMessageStatus: args must be an object');
@@ -682,7 +695,7 @@ export function registerMeshcomDbIpcHandlers({ ipcMain }: MeshcomDbIpcDeps): voi
       const changes = pruneMeshcomMessagesByCountOn(db, cap);
       if (changes > 0) {
         console.debug(
-          `[IPC] db:pruneMeshcomMessagesByCount: pruned ${changes} messages, keeping newest ${cap}`,
+          `[IPC] db:pruneMeshcomMessagesByCount: pruned ${changes} messages, keeping newest ${cap} per identity`,
         );
       }
       return { changes };
@@ -711,7 +724,7 @@ export function registerMeshcomDbIpcHandlers({ ipcMain }: MeshcomDbIpcDeps): voi
   });
 
   ipcMain.handle('db:saveMeshcomContact', (event, contact: unknown) => {
-    if (!validateIpcSender(event)) throw new Error('db:saveMeshcomContact: unauthorized sender');
+    assertIpcSender(event, 'db:saveMeshcomContact');
     try {
       validateSaveMeshcomContact(contact);
       const c = contact;
@@ -780,7 +793,7 @@ export function registerMeshcomDbIpcHandlers({ ipcMain }: MeshcomDbIpcDeps): voi
   });
 
   ipcMain.handle('db:deleteMeshcomContact', (event, identityId: unknown, callsign: unknown) => {
-    if (!validateIpcSender(event)) throw new Error('db:deleteMeshcomContact: unauthorized sender');
+    assertIpcSender(event, 'db:deleteMeshcomContact');
     try {
       const args = validateDeleteMeshcomContact(identityId, callsign);
       const db = getDbForIpc('db:deleteMeshcomContact');
@@ -795,7 +808,7 @@ export function registerMeshcomDbIpcHandlers({ ipcMain }: MeshcomDbIpcDeps): voi
   });
 
   ipcMain.handle('db:rebindMeshcomIdentity', (event, fromId: unknown, toId: unknown) => {
-    if (!validateIpcSender(event)) throw new Error('db:rebindMeshcomIdentity: unauthorized sender');
+    assertIpcSender(event, 'db:rebindMeshcomIdentity');
     try {
       const db = getDbForIpc('db:rebindMeshcomIdentity');
       if (!db) return { changes: 0 };

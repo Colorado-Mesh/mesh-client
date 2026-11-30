@@ -13,7 +13,9 @@ import {
   loadFloodScopeOverridesInitial,
   saveFloodScopeOverride,
 } from '@/renderer/lib/chatPanelProtocolStorage';
+import { parseDeviceBackupJson } from '@/renderer/lib/deviceBackup/parseDeviceBackup';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { resolveMtMcDbIdentityId } from '@/renderer/lib/identityByProtocol';
 import { tryPersistMeshcoreIdentityFromRadioExport } from '@/renderer/lib/letsMeshJwt';
 import { applyMeshcoreContactAdd } from '@/renderer/lib/meshClientDeepLinkApply';
 import type { MeshcoreQrImportResult } from '@/renderer/lib/meshcore/meshcoreQrIngest';
@@ -144,9 +146,9 @@ import { DEFAULT_APP_SETTINGS_SHARED } from '../lib/defaultAppSettings';
 import type { OurPosition } from '../lib/gpsSource';
 import { canTransmitLocation } from '../lib/locationTransmit';
 import {
-  formatMeshcomCountryFrequency,
   getMeshcomCountryByCode,
   MESHCOM_COUNTRY_PROFILES,
+  meshcomCountryOptionLabel,
 } from '../lib/meshcom/meshcomCountryProfiles';
 import type { MeshCoreContactRaw, MeshCoreSelfInfo } from '../lib/meshcore/meshcoreHookTypes';
 import type { MeshcoreAutoaddWireState } from '../lib/meshcoreContactAutoAdd';
@@ -352,6 +354,9 @@ export interface Props {
   /** Remote admin: background fetch status for channels 1–7. */
   remoteChannelsTailStatus?: RemoteConfigChannelsTailStatus;
   onRetryRemoteChannelsTail?: () => void;
+  /** MeshCore: full companion / device-backup JSON (channels, contacts, radio). */
+  /** The restore summary it resolves with is not read here; this panel shows its own toast. */
+  onImportMeshcoreDeviceBackup?: (raw: string, mode: 'merge' | 'replace') => Promise<unknown>;
 }
 
 const DISPLAY_MODES = [
@@ -993,6 +998,7 @@ export default function RadioPanel({
   remoteChannelFailedIndices,
   remoteChannelsTailStatus,
   onRetryRemoteChannelsTail,
+  onImportMeshcoreDeviceBackup,
 }: Props) {
   // ─── User / Identity settings ─────────────────────────────────
   const [longName, setLongName] = useState('');
@@ -1796,7 +1802,23 @@ export default function RadioPanel({
       if (!file) return;
       void (async () => {
         try {
-          const parsed: unknown = JSON.parse(await file.text());
+          const raw = await file.text();
+          const backupParsed = parseDeviceBackupJson(raw);
+          const hasCompanionLists =
+            backupParsed.companion != null &&
+            ((Array.isArray(backupParsed.companion.channels) &&
+              backupParsed.companion.channels.length > 0) ||
+              (Array.isArray(backupParsed.companion.contacts) &&
+                backupParsed.companion.contacts.length > 0));
+          // Merge adds the file's channels and contacts but keeps the radio's name and radio
+          // settings, so the name and radio settings below are still applied from this file.
+          let listsImported = false;
+          if (hasCompanionLists && onImportMeshcoreDeviceBackup) {
+            await onImportMeshcoreDeviceBackup(raw, 'merge');
+            listsImported = true;
+          }
+
+          const parsed: unknown = JSON.parse(raw);
           if (!isStringKeyedRecord(parsed)) throw new Error('Invalid config JSON');
           const cfg = parsed;
           console.debug('[RadioPanel] parsed config JSON:', cfg);
@@ -1943,7 +1965,7 @@ export default function RadioPanel({
                   }),
               'warning',
             );
-          } else if (applied.length > 0) {
+          } else if (applied.length > 0 || listsImported) {
             addToast(t('radioPanel.configImported'), 'success');
           } else {
             addToast(t('radioPanel.configImportedNoChanges'), 'success');
@@ -1964,6 +1986,7 @@ export default function RadioPanel({
     addToast,
     onSetOwner,
     onApplyLoraParams,
+    onImportMeshcoreDeviceBackup,
     shortName,
     isLicensed,
     bandwidth,
@@ -2218,14 +2241,11 @@ export default function RadioPanel({
                 setMeshcomCountryCode(e.target.value);
               }}
             >
-              {MESHCOM_COUNTRY_PROFILES.map((profile) => {
-                const freq = formatMeshcomCountryFrequency(profile);
-                return (
-                  <option key={profile.code} value={profile.code}>
-                    {freq ? `${profile.code} — ${freq}` : profile.code}
-                  </option>
-                );
-              })}
+              {MESHCOM_COUNTRY_PROFILES.map((profile) => (
+                <option key={profile.code} value={profile.code}>
+                  {meshcomCountryOptionLabel(profile)}
+                </option>
+              ))}
             </select>
             <p className="text-muted text-xs">{t('meshcom.connectionHint')}</p>
           </div>
@@ -2751,6 +2771,7 @@ export default function RadioPanel({
       {!capabilities?.hasChannelConfig && meshcoreChannels !== undefined && (
         <MeshcoreChannelSection
           channels={meshcoreChannels}
+          identityId={identityId}
           radioSignature={scopeRadioSignature}
           radioScope={meshcoreFloodScopeHashtag}
           scopePresets={[...new Set([...meshcoreFloodScopePresets, ...discoveredScopeHashtags])]}
@@ -4868,6 +4889,7 @@ function MeshcoreChannelScopeSummary({
 
 function MeshcoreChannelSection({
   channels,
+  identityId,
   onSetChannel,
   onDeleteChannel,
   onImportContactFromQr,
@@ -4877,6 +4899,7 @@ function MeshcoreChannelSection({
   scopePresets,
 }: {
   channels: { index: number; name: string; secret: Uint8Array }[];
+  identityId?: IdentityId | null;
   onSetChannel: (idx: number, name: string, secret: Uint8Array) => Promise<void>;
   onDeleteChannel: (idx: number) => Promise<void>;
   onImportContactFromQr?: (text: string) => Promise<MeshcoreQrImportResult>;
@@ -5328,6 +5351,7 @@ function MeshcoreChannelSection({
                     saveContact: async ({ nodeId, publicKeyHex, name, contactType }) => {
                       try {
                         await window.electronAPI.db.saveMeshcoreContact({
+                          identity_id: resolveMtMcDbIdentityId('meshcore', identityId ?? null),
                           node_id: nodeId,
                           public_key: publicKeyHex,
                           adv_name: name,

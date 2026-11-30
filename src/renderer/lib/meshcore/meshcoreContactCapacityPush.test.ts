@@ -68,7 +68,10 @@ describe('meshcoreContactCapacityPush', () => {
 
     expect(result.markedOffRadio).toBe(true);
     expect(window.electronAPI.db.markMeshcoreContactOffRadio).toHaveBeenCalledTimes(1);
-    const hexArg = vi.mocked(window.electronAPI.db.markMeshcoreContactOffRadio).mock.calls[0][0];
+    const [identityArg, hexArg] = vi.mocked(window.electronAPI.db.markMeshcoreContactOffRadio).mock
+      .calls[0];
+    // Only this profile's row goes off-radio; another profile may hold the same key.
+    expect(identityArg).toBe(identityId);
     expect(hexArg).toHaveLength(64);
     expect(useNodeStore.getState().nodes[identityId][nodeId].onRadio).toBe(false);
     expect(window.electronAPI.db.offloadAllMeshcoreContacts).not.toHaveBeenCalled();

@@ -33,6 +33,42 @@ function renderAdmin(overrides: Partial<Parameters<typeof AdminPanel>[0]> = {}) 
 }
 
 describe('AdminPanel', () => {
+  it('puts backup/admin sections above amber device commands and red danger zone', () => {
+    renderAdmin({
+      onSetConfig: vi.fn().mockResolvedValue(undefined),
+      onCommit: vi.fn().mockResolvedValue(undefined),
+      onExportDeviceBackup: vi.fn(),
+      onImportDeviceBackup: vi.fn(),
+      capabilities: MESHTASTIC_CAPABILITIES,
+      securityConfig: {
+        publicKey: new Uint8Array(32).fill(1),
+        privateKey: new Uint8Array(32).fill(2),
+        adminKey: [],
+        isManaged: false,
+        adminChannelEnabled: false,
+        debugLogApiEnabled: false,
+        serialEnabled: false,
+      },
+      protocol: 'meshtastic',
+      localNodeNum: 0x100,
+      localNodeLabel: 'Test',
+    });
+
+    const panel = document.querySelector('[data-panel-anchor="Admin"]');
+    expect(panel).toBeTruthy();
+    const text = panel!.textContent ?? '';
+    const adminKeys = text.indexOf('Admin Keys');
+    const deviceBackup = text.indexOf('Full device backup');
+    const keyBackup = text.indexOf('Key Backup / Restore');
+    const deviceCommands = text.indexOf('Device Commands');
+    const dangerZone = text.indexOf('Danger Zone');
+    expect(adminKeys).toBeGreaterThanOrEqual(0);
+    expect(deviceBackup).toBeGreaterThan(adminKeys);
+    expect(keyBackup).toBeGreaterThan(deviceBackup);
+    expect(deviceCommands).toBeGreaterThan(keyBackup);
+    expect(dangerZone).toBeGreaterThan(deviceCommands);
+  });
+
   it('renders Device Commands section when connected', () => {
     renderAdmin();
 

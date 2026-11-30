@@ -65,11 +65,6 @@ export function peekLastSerialClaimPort(claimingProtocol: MeshProtocol): SerialP
   return lastSerialClaimAttempt.port;
 }
 
-/** Protocol that is mid serial open/claim, if any (for ConnectionPanel held-USB banner). */
-export function getSerialClaimInFlight(): MeshProtocol | null {
-  return serialClaimInFlight;
-}
-
 /**
  * Port opened under the claim, published before the mutex is released and before
  * the runtime session ref (driverConnectedRef / connRef) is set. Peers must see

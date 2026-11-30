@@ -129,6 +129,7 @@ export function MeasureControl() {
   const active = useMapToolStore((s) => s.measureActive);
   const setMeasureActive = useMapToolStore((s) => s.setMeasureActive);
   const setProfileActive = useMapToolStore((s) => s.setProfileActive);
+  const setSitePlannerActive = useMapToolStore((s) => s.setSitePlannerActive);
 
   useEffect(() => {
     const el = controlRef.current;
@@ -175,7 +176,10 @@ export function MeasureControl() {
             onClick={(e) => {
               e.stopPropagation();
               const next = !active;
-              if (next) setProfileActive(false);
+              if (next) {
+                setProfileActive(false);
+                setSitePlannerActive(false);
+              }
               setMeasureActive(next);
               setPoints([]);
             }}

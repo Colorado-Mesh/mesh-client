@@ -116,13 +116,13 @@ async function refreshViaSerialInfo(
       if (!warnedEmpty) {
         warnedEmpty = true;
         console.warn(
-          `mcL1520 [refreshMeshcomDeviceSettings] serial --info empty (lines=${lines.length})${meshcomSerialInfoLogSample(lines)} — retrying until budget`,
+          `mcL1545 [refreshMeshcomDeviceSettings] serial --info empty (lines=${lines.length})${meshcomSerialInfoLogSample(lines)} — retrying until budget`,
         );
       }
     }
     if (!hasMeshcomSerialCallsign(handle)) {
       console.warn(
-        `mcL1521 [refreshMeshcomDeviceSettings] serial --info still empty after budget (lines=${lines.length})${meshcomSerialInfoLogSample(lines)}`,
+        `mcL1546 [refreshMeshcomDeviceSettings] serial --info still empty after budget (lines=${lines.length})${meshcomSerialInfoLogSample(lines)}`,
       );
     }
     lines.length = 0;

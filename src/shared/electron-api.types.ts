@@ -3,6 +3,11 @@ import type { MeshNode, MQTTSettings, MQTTStatus } from '../renderer/lib/types';
 import type { AiAPI } from './ai-types';
 import type { BeaconFeedApi } from './beacon';
 import type {
+  DeviceBackupExportDialogResult,
+  DeviceBackupExportRequest,
+  DeviceBackupImportDialogResult,
+} from './deviceBackupTypes';
+import type {
   ElevationCacheStats,
   ElevationHgtEstimate,
   ElevationHgtEstimateRequest,
@@ -27,6 +32,15 @@ import type {
   GamesStatusResponse,
 } from './games-types';
 import type { GeoResolvedPlace, GeoResolvePlaceRequest } from './geoPlace';
+import type {
+  LocalApiCredentialsInput,
+  LocalApiFocus,
+  LocalApiListenInfo,
+  LocalApiStatus,
+  MeshProfileId,
+  MeshProfileRecord,
+  WardriveSessionSummary,
+} from './hobbyistGapsContracts';
 import type { IncidentSnapshot } from './incidentTypes';
 import type { LiveMapWindowApi } from './liveMapWindow';
 import type { MapOverlayImportResult } from './mapOverlays/types';
@@ -481,6 +495,7 @@ export interface ElectronAPI {
     ) => Promise<TeamMember>;
     clearTeamMembers: () => Promise<void>;
     saveMessage: (message: {
+      identity_id?: string;
       sender_id: number;
       sender_name: string;
       payload: string;
@@ -502,12 +517,19 @@ export interface ElectronAPI {
       receivedAt?: number;
     }) => Promise<void>;
 
-    getMessages: (channel?: number, limit?: number) => Promise<SavedMessage[]>;
+    getMessages: (identityId: string, channel?: number, limit?: number) => Promise<SavedMessage[]>;
+    claimLegacyMtMcIdentity: (
+      protocol: 'meshtastic' | 'meshcore',
+      identityId: string,
+    ) => Promise<{ messages: number; contacts: number }>;
     /**
      * One-shot Meshtastic cold hydrate: nodes + MeshCore contact hops + messages.
      * Prefer over separate getNodes / getMeshcoreContacts / getMessages round-trips.
      */
-    getMeshtasticIdentityHydration: (messageLimit?: number) => Promise<{
+    getMeshtasticIdentityHydration: (
+      identityId: string,
+      messageLimit?: number,
+    ) => Promise<{
       nodes: SavedNode[];
       meshcoreContacts: unknown[];
       messages: SavedMessage[];
@@ -522,7 +544,7 @@ export interface ElectronAPI {
     saveNodePath: (nodeId: number, lastHeard: number, buffer: Buffer) => Promise<void>;
 
     getNodes: () => Promise<SavedNode[]>;
-    clearMessages: () => Promise<void>;
+    clearMessages: (identityId: string) => Promise<void>;
     clearNodes: () => Promise<void>;
     deleteNode: (nodeId: number) => Promise<void>;
     migrateMeshtasticNodeNum: (
@@ -675,25 +697,35 @@ export interface ElectronAPI {
       senderId?: number,
     ) => Promise<void>;
 
-    getMeshcoreMessages: (channelIdx?: number, limit?: number) => Promise<unknown[]>;
+    getMeshcoreMessages: (
+      identityId: string,
+      channelIdx?: number,
+      limit?: number,
+    ) => Promise<unknown[]>;
     /**
      * Fair MeshCore hydrate: newest global rows ∪ newest per logical channel
      * (quiet group slots are not crowded out by Public traffic).
      */
-    getMeshcoreMessagesForHydration: (limits?: {
-      globalLimit?: number;
-      perChannelLimit?: number;
-      roomLimit?: number;
-    }) => Promise<unknown[]>;
+    getMeshcoreMessagesForHydration: (
+      identityId: string,
+      limits?: {
+        globalLimit?: number;
+        perChannelLimit?: number;
+        roomLimit?: number;
+      },
+    ) => Promise<unknown[]>;
     /**
      * One-shot MeshCore cold hydrate: contacts + nodes + hop history + fair message window.
      * Prefer over separate getMeshcoreContacts / getNodes / hop / messages round-trips.
      */
-    getMeshcoreIdentityHydration: (limits?: {
-      globalLimit?: number;
-      perChannelLimit?: number;
-      roomLimit?: number;
-    }) => Promise<{
+    getMeshcoreIdentityHydration: (
+      identityId: string,
+      limits?: {
+        globalLimit?: number;
+        perChannelLimit?: number;
+        roomLimit?: number;
+      },
+    ) => Promise<{
       contacts: unknown[];
       nodes: SavedNode[];
       hopHistory: {
@@ -707,9 +739,13 @@ export interface ElectronAPI {
     }>;
     /** Distinct MeshCore DM peers (`channel_idx = -1`) for History. */
     listMeshcoreDmPeers: (ownNodeId: number, limit?: number) => Promise<DmPeerRow[]>;
-    searchMessages: (query: string, limit?: number) => Promise<SavedMessage[]>;
-    searchMeshcoreMessages: (query: string, limit?: number) => Promise<unknown[]>;
-    getMeshcoreContacts: () => Promise<unknown[]>;
+    searchMessages: (identityId: string, query: string, limit?: number) => Promise<SavedMessage[]>;
+    searchMeshcoreMessages: (
+      identityId: string,
+      query: string,
+      limit?: number,
+    ) => Promise<unknown[]>;
+    getMeshcoreContacts: (identityId: string) => Promise<unknown[]>;
     getMeshcomMessages: (
       identityId?: string,
       channelIdx?: number,
@@ -885,6 +921,7 @@ export interface ElectronAPI {
     ) => Promise<{ changes: number }>;
     deleteReticulumInboundPolicy: (identityHash: string) => Promise<{ changes: number }>;
     saveMeshcoreMessage: (message: {
+      identity_id?: string;
       sender_id?: number | null;
       sender_name?: string | null;
       payload: string;
@@ -910,6 +947,8 @@ export interface ElectronAPI {
       received_at?: number | null;
     }) => Promise<void>;
     saveMeshcoreContact: (contact: {
+      /** Mesh-profile bucket (required: main refuses a contact without one). */
+      identity_id: string;
       node_id: number;
       public_key: string;
       adv_name?: string | null;
@@ -927,6 +966,7 @@ export interface ElectronAPI {
     }) => Promise<void>;
     saveMeshcoreContactsBatch: (
       contacts: {
+        identity_id?: string;
         node_id: number;
         public_key: string;
         adv_name?: string | null;
@@ -942,14 +982,20 @@ export interface ElectronAPI {
         on_radio?: number | null;
         last_synced_from_radio?: string | null;
       }[],
-      radioSnapshotBefore?: string,
+      radioSnapshotBefore: string | undefined,
+      /** Mesh-profile bucket the batch belongs to (rows default to it; snapshot reset is scoped). */
+      identityId: string,
     ) => Promise<number>;
+    // MeshCore contact and message updates take the mesh-profile bucket first and change
+    // only that profile's row.
     updateMeshcoreContactRfTransport: (
+      identityId: string,
       nodeId: number,
       transportScope: number | null,
       transportReturn: number | null,
     ) => Promise<void>;
     updateMeshcoreContactAdvert: (
+      identityId: string,
       nodeId: number,
       lastAdvert: number | null,
       advLat: number | null,
@@ -958,59 +1004,89 @@ export interface ElectronAPI {
     ) => Promise<void>;
     /** Clears last_advert (and optional position) ignoring the monotonic update guard. */
     forgetMeshcoreContactAdvert: (
+      identityId: string,
       nodeId: number,
       opts?: { clearPosition?: boolean },
     ) => Promise<void>;
-    updateMeshcoreContactType: (nodeId: number, contactType: number) => Promise<void>;
+    updateMeshcoreContactType: (
+      identityId: string,
+      nodeId: number,
+      contactType: number,
+    ) => Promise<void>;
     updateMeshcoreContactLastRf: (
+      identityId: string,
       nodeId: number,
       lastSnr: number,
       lastRssi: number,
       hops?: number | null,
       timestamp?: number | null,
     ) => Promise<void>;
-    updateMeshcoreMessageStatus: (packetId: number, status: string) => Promise<void>;
+    updateMeshcoreMessageStatus: (
+      identityId: string,
+      packetId: number,
+      status: string,
+    ) => Promise<void>;
     /** Delete a `failed` outbound row (by packet id) superseded by an automatic resend. */
     deleteFailedOutboundMessage: (
       protocol: 'meshtastic' | 'meshcore',
       packetId: number,
     ) => Promise<{ changes: number } | undefined>;
     updateMeshcoreMessageStatusByKey: (
+      identityId: string,
       senderId: number,
       timestamp: number,
       channelIdx: number,
       payload: string,
       status: string,
     ) => Promise<{ changes: number }>;
-    deleteMeshcoreContact: (nodeId: number) => Promise<void>;
-    clearMeshcoreMessages: () => Promise<void>;
+    deleteMeshcoreContact: (identityId: string, nodeId: number) => Promise<void>;
+    clearMeshcoreMessages: (identityId: string) => Promise<void>;
     getMeshcoreMessageChannels: () => Promise<{ channel: number }[]>;
     clearMeshcoreMessagesByChannel: (
       channelIdx: number,
       radioNodeId: number,
       channelKey?: string,
     ) => Promise<void>;
-    clearMeshcoreContacts: () => Promise<void>;
+    clearMeshcoreContacts: (identityId: string) => Promise<void>;
+    /**
+     * Clear All Local Data: every mesh profile's chat history for one protocol (Meshtastic
+     * messages; MeshCore messages and contacts). Per-profile clears use the identity-scoped calls.
+     */
+    clearAllProfilesChatHistory: (
+      protocol: 'meshtastic' | 'meshcore',
+    ) => Promise<{ changes: number }>;
     deleteMeshcoreContactsNeverAdvertised: () => Promise<void>;
     deleteMeshcoreContactsByAge: (days: number) => Promise<void>;
     pruneMeshcoreContactsByCount: (maxCount: number) => Promise<DbPruneResult>;
-    clearMeshcoreRepeaters: () => Promise<void>;
-    clearMeshcoreRooms: () => Promise<void>;
-    markAllMeshcoreContactsOffRadio: () => Promise<void>;
-    getMeshcoreContactCount: () => Promise<number>;
-    deleteMeshcoreContactsWithoutPubkey: () => Promise<{
+    clearMeshcoreRepeaters: (identityId: string) => Promise<void>;
+    clearMeshcoreRooms: (identityId: string) => Promise<void>;
+    markAllMeshcoreContactsOffRadio: (identityId: string) => Promise<void>;
+    getMeshcoreContactCount: (identityId: string) => Promise<number>;
+    deleteMeshcoreContactsWithoutPubkey: (identityId: string) => Promise<{
       deleted: number;
       excludedStubCount: number;
     }>;
-    offloadAllMeshcoreContacts: () => Promise<number>;
-    markMeshcoreContactOffRadio: (publicKeyHex: string) => Promise<{ changes: number }>;
-    getMeshcoreContactById: (nodeId: number) => Promise<{
+    offloadAllMeshcoreContacts: (identityId: string) => Promise<number>;
+    markMeshcoreContactOffRadio: (
+      identityId: string,
+      publicKeyHex: string,
+    ) => Promise<{ changes: number }>;
+    /** `identityId` null reads any profile's row (public-key lookups). */
+    getMeshcoreContactById: (
+      identityId: string | null,
+      nodeId: number,
+    ) => Promise<{
       node_id: number;
       public_key: string;
       on_radio: number;
     } | null>;
-    updateMeshcoreContactNickname: (nodeId: number, nickname: string | null) => Promise<void>;
+    updateMeshcoreContactNickname: (
+      identityId: string,
+      nodeId: number,
+      nickname: string | null,
+    ) => Promise<void>;
     updateMeshcoreContactFavorited: (
+      identityId: string,
       nodeId: number,
       favorited: boolean,
       publicKeyHex?: string | null,
@@ -2036,5 +2112,85 @@ export interface ElectronAPI {
     onVerboseChanged: (cb: (enabled: boolean) => void) => () => void;
     /** Main-process log line: `[Connection] …` + runtime tag (sanitized in main). */
     logDeviceConnection: (detail: string) => Promise<void>;
+  };
+
+  // ─── Hobbyist gaps pack (stubs filled by feature workstreams) ───────────────
+  meshProfiles: {
+    list: () => Promise<MeshProfileRecord[]>;
+    create: (name: string, notes?: string) => Promise<MeshProfileRecord>;
+    rename: (id: MeshProfileId, name: string) => Promise<MeshProfileRecord>;
+    archive: (id: MeshProfileId) => Promise<void>;
+    setActive: (id: MeshProfileId | null) => Promise<void>;
+  };
+  deviceBackup: {
+    exportDialog: (payload: DeviceBackupExportRequest) => Promise<DeviceBackupExportDialogResult>;
+    importDialog: () => Promise<DeviceBackupImportDialogResult>;
+  };
+  localApi: {
+    getStatus: () => Promise<LocalApiStatus>;
+    setEnabled: (enabled: boolean) => Promise<LocalApiStatus>;
+    setAuthEnabled: (enabled: boolean) => Promise<LocalApiStatus>;
+    setCredentials: (creds: LocalApiCredentialsInput) => Promise<LocalApiStatus>;
+    forgetCredentials: () => Promise<LocalApiStatus>;
+    getListenInfo: () => Promise<LocalApiListenInfo>;
+    onSendRequest: (
+      listener: (payload: {
+        id: string;
+        body: { text: string; channel?: number; toNode?: number | null };
+      }) => void,
+    ) => () => void;
+    respondSend: (
+      id: string,
+      result: { ok: true; messageId?: string } | { ok: false; error: string },
+    ) => void;
+    pushEvent: (payload: unknown) => void;
+    /** Tell main which identity the focused tab shows, so `/nodes` and `/messages` read its rows. */
+    reportFocus: (focus: LocalApiFocus | null) => void;
+  };
+  wardrive: {
+    start: (opts?: { label?: string; identityId?: string }) => Promise<WardriveSessionSummary>;
+    stop: () => Promise<WardriveSessionSummary | null>;
+    list: () => Promise<WardriveSessionSummary[]>;
+    getActive: () => Promise<WardriveSessionSummary | null>;
+    getTrack: (sessionId: string) => Promise<{
+      points: {
+        recordedAt: number;
+        lat: number;
+        lon: number;
+        altM?: number | null;
+        accuracyM?: number | null;
+      }[];
+    }>;
+    recordPoint: (input: {
+      sessionId: string;
+      point: {
+        recordedAt: number;
+        lat: number;
+        lon: number;
+        altM?: number | null;
+        accuracyM?: number | null;
+      };
+    }) => Promise<{ ok: boolean }>;
+    recordPacket: (input: {
+      sessionId: string;
+      recordedAt: number;
+      protocol: MeshProtocol;
+      source: 'rf' | 'mqtt';
+      lat?: number | null;
+      lon?: number | null;
+      portLabel?: string;
+      fromNodeId?: number | null;
+      snr?: number | null;
+      rssi?: number | null;
+      packetId?: number | null;
+      hopsAway?: number | null;
+      payloadPreview?: string;
+    }) => Promise<{ ok: boolean }>;
+    export: (
+      sessionId: string,
+      format: 'gpx' | 'geojson' | 'csv' | 'zip',
+    ) => Promise<{ cancelled: boolean; path?: string }>;
+    /** Deletes every wardrive session, track point and packet (Clear All Local Data). */
+    clearAll: () => Promise<{ ok: true }>;
   };
 }
