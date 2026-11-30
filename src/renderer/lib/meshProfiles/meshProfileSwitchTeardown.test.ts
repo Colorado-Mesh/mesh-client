@@ -13,6 +13,8 @@ vi.mock('@/renderer/lib/drivers/ConnectionDriver', () => ({
 import { connectionDriver } from '@/renderer/lib/drivers/ConnectionDriver';
 import { meshcoreProtocol } from '@/renderer/lib/protocols/MeshCoreProtocol';
 import { meshtasticProtocol } from '@/renderer/lib/protocols/MeshtasticProtocol';
+import { registerMeshcoreSession } from '@/renderer/lib/sessions/meshcoreSession';
+import { registerMeshtasticSession } from '@/renderer/lib/sessions/meshtasticSession';
 
 import {
   clearChannelUiForIdentity,
@@ -103,5 +105,51 @@ describe('meshProfileSwitchTeardown', () => {
     expect(connectionDriver.disconnect).toHaveBeenCalledWith('meshcore:a');
     expect(useDeviceStore.getState().devices['meshtastic:a'].channels).toEqual([]);
     expect(useDeviceStore.getState().devices['meshcore:a'].meshcoreChannels).toEqual([]);
+  });
+
+  it('latches explicit disconnect on both runtimes before the RF teardown', async () => {
+    const order: string[] = [];
+    const fakeSession = (name: string) =>
+      ({
+        latchExplicitDisconnect: vi.fn(() => {
+          order.push(`${name}:latch`);
+          return true;
+        }),
+        finalizeDriverDisconnect: vi.fn(async (opts?: { disconnectDriver?: boolean }) => {
+          await Promise.resolve();
+          order.push(`${name}:finalize:${String(opts?.disconnectDriver)}`);
+        }),
+      }) as unknown;
+    registerMeshtasticSession(fakeSession('mt') as Parameters<typeof registerMeshtasticSession>[0]);
+    registerMeshcoreSession(fakeSession('mc') as Parameters<typeof registerMeshcoreSession>[0]);
+    vi.mocked(connectionDriver.disconnect).mockImplementation(async (id: string) => {
+      await Promise.resolve();
+      order.push(`driver:${id}`);
+    });
+    useIdentityStore.setState({
+      identities: {
+        'meshcore:a': {
+          id: 'meshcore:a',
+          protocol: meshcoreProtocol,
+          signature: 'meshcore:pk:' + 'a'.repeat(64),
+          transports: [],
+          createdAt: 1,
+          lastSeenAt: 1,
+        },
+      },
+      activeIdentityId: 'meshcore:a',
+    });
+    try {
+      await disconnectRfAndClearChannelsForMeshProfileSwitch();
+    } finally {
+      registerMeshtasticSession(null);
+      registerMeshcoreSession(null);
+    }
+    // A user-style disconnect: the loss handlers see the latch and do not reconnect.
+    expect(order.indexOf('mt:latch')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('mc:latch')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('mt:latch')).toBeLessThan(order.indexOf('mt:finalize:true'));
+    expect(order.indexOf('mc:latch')).toBeLessThan(order.indexOf('mc:finalize:true'));
+    expect(order.indexOf('mc:finalize:true')).toBeLessThan(order.indexOf('driver:meshcore:a'));
   });
 });
