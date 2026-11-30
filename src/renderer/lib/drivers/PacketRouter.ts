@@ -468,12 +468,13 @@ class PacketRouter {
       }
     }
     if (isMeshtastic) {
-      this.retargetOptimisticTempId(roomOptimistic.id, event.payload);
+      this.retargetOptimisticTempId(identityId, roomOptimistic.id, event.payload);
     }
   }
 
   /** Points Meshtastic outbound tracking and the DB at the real packet id. */
   private retargetOptimisticTempId(
+    identityId: IdentityId,
     tempId: string,
     payload: Extract<DomainEvent, { type: 'text_message' }>['payload'],
   ): void {
@@ -484,7 +485,7 @@ class PacketRouter {
     const realNum = Number.parseInt(payload.id, 10);
     if (!Number.isFinite(realNum) || realNum <= 0 || realNum === tempNum) return;
     void window.electronAPI.db
-      .updateMessagePacketId(tempNum, realNum, payload.from)
+      .updateMessagePacketId(identityId, tempNum, realNum, payload.from)
       .catch((e: unknown) => {
         console.warn(
           'mcL0826 [PacketRouter] updateMessagePacketId failed ' + errLikeToLogString(e),

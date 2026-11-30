@@ -748,6 +748,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
         credentialsConfigured: false,
         userId: null,
       }),
+      onStatus: () => () => {},
       onSendRequest: () => () => {},
       respondSend: noop,
       pushEvent: noop,

@@ -94,8 +94,36 @@ export default function LocalApiSettingsSection() {
     }
   };
 
+  const toggleAuthEnabled = async (nextAuth: boolean) => {
+    if (nextAuth && status?.enabled && !status.credentialsConfigured) {
+      setError(t('localApi.authNeedsCredentials'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await window.electronAPI.localApi.setAuthEnabled(nextAuth);
+      setStatus(next);
+    } catch (e: unknown) {
+      const message = errorMessageOf(e);
+      setError(
+        message.includes('credentials required')
+          ? t('localApi.authNeedsCredentials')
+          : message.includes('is in use')
+            ? t('localApi.portInUse', { port: status?.port ?? portNum })
+            : t('localApi.saveFailed'),
+      );
+      console.warn(
+        'mcL1538 [LocalApiSettingsSection] setAuthEnabled failed ' + errLikeToLogString(e),
+      );
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const toggleEnabled = async (enabled: boolean) => {
-    if (enabled && !status?.credentialsConfigured) {
+    if (enabled && status?.authEnabled && !status.credentialsConfigured) {
       setError(t('localApi.enableNeedsCredentials'));
       return;
     }
@@ -197,13 +225,15 @@ export default function LocalApiSettingsSection() {
           <input
             type="checkbox"
             id={`${id}-auth`}
-            checked
-            disabled
-            readOnly
+            checked={status?.authEnabled ?? false}
+            disabled={busy}
+            onChange={(e) => {
+              void toggleAuthEnabled(e.target.checked);
+            }}
             aria-label={t('localApi.requireAuth')}
             className="accent-brand-green"
           />
-          <label htmlFor={`${id}-auth`} className="text-ink-300 text-sm">
+          <label htmlFor={`${id}-auth`} className="text-ink-300 cursor-pointer text-sm">
             {t('localApi.requireAuth')}
           </label>
           <HelpTooltip text={t('localApi.requireAuthHint')} />
@@ -284,7 +314,10 @@ export default function LocalApiSettingsSection() {
           id={`${id}-enabled`}
           checked={status?.enabled ?? false}
           disabled={
-            busy || (!(status?.credentialsConfigured ?? false) && !(status?.enabled ?? false))
+            busy ||
+            ((status?.authEnabled ?? false) &&
+              !(status?.credentialsConfigured ?? false) &&
+              !(status?.enabled ?? false))
           }
           onChange={(e) => {
             void toggleEnabled(e.target.checked);

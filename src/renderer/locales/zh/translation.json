@@ -9568,7 +9568,12 @@
     "passwordHint": "至少 {{min}} 个字符。请使用较长的随机密钥——本机进程可以快速尝试 Basic 认证。",
     "userIdColon": "用户 ID 不能包含冒号 (:)。",
     "portInUse": "端口{{port}}正被另一个程序使用。请选择另一个端口，应用该端口，然后再次启用本地 API。",
-    "notListening": "本地 API 已开启，但未在端口 {{port}} 上侦听。另一个程序可能正在使用该端口；请使用其他端口。"
+    "notListening": "本地 API 已开启，但未在端口 {{port}} 上侦听。另一个程序可能正在使用该端口；请使用其他端口。",
+    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "statusListening": "Local API",
+    "statusNotListening": "Local API",
+    "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
+    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

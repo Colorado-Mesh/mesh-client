@@ -177,6 +177,17 @@ describe('localApi IPC handlers', () => {
     expect(secrets.get(LOCAL_API_SECRET_KEY)).toBeUndefined();
   });
 
+  it('ignores and clears a legacy stored user id that contains a colon', async () => {
+    secrets.set(
+      LOCAL_API_SECRET_KEY,
+      JSON.stringify({ userId: 'legacy:bot', password: 'hunter2-long-enough' }),
+    );
+    const status = await callStatus();
+    expect(status.credentialsConfigured).toBe(false);
+    expect(status.userId).toBeNull();
+    expect(secrets.get(LOCAL_API_SECRET_KEY)).toBeUndefined();
+  });
+
   it('leaves the API off and says the port is in use when listen fails', async () => {
     const port = await occupiedPort();
     settings.set(HOBBYIST_SETTING_KEYS.localApiPort, String(port));
@@ -206,15 +217,28 @@ describe('localApi IPC handlers', () => {
     expect(status.listening).toBe(false);
   });
 
-  it('refuses to enable without credentials', async () => {
+  it('enables without credentials when authentication is off', async () => {
+    const setEnabled = harness.invoke.get('localApi:setEnabled');
+    const status = (await setEnabled!({}, true)) as LocalApiStatus;
+    expect(status.enabled).toBe(true);
+    expect(status.listening).toBe(true);
+    expect(status.authEnabled).toBe(false);
+    expect(settings.get(HOBBYIST_SETTING_KEYS.localApiEnabled)).toBe('true');
+  });
+
+  it('refuses to enable without credentials when authentication is on', async () => {
+    const setAuth = harness.invoke.get('localApi:setAuthEnabled');
+    await setAuth!({}, true);
     const setEnabled = harness.invoke.get('localApi:setEnabled');
     await expect(setEnabled!({}, true)).rejects.toThrow(/credentials required/);
     expect(settings.get(HOBBYIST_SETTING_KEYS.localApiEnabled)).toBeUndefined();
   });
 
-  it('persists enabled flag after credentials are saved', async () => {
+  it('persists enabled and auth flags when both are turned on with credentials', async () => {
     const setCreds = harness.invoke.get('localApi:setCredentials');
     await setCreds!({}, { userId: 'bot', password: 'hunter2-long-enough' });
+    const setAuth = harness.invoke.get('localApi:setAuthEnabled');
+    await setAuth!({}, true);
     const setEnabled = harness.invoke.get('localApi:setEnabled');
     await setEnabled!({}, true);
     expect(settings.get(HOBBYIST_SETTING_KEYS.localApiEnabled)).toBe('true');

@@ -11,6 +11,10 @@ const PRELOAD_SOURCE = readFileSync(
   'utf-8',
 );
 const TCP_BRIDGE_SOURCE = readFileSync(joinUnderRoot(__dirname, 'ipc', 'tcp-bridge.ts'), 'utf-8');
+const MESHTASTIC_MESSAGE_ROW_SOURCE = readFileSync(
+  joinUnderRoot(__dirname, 'meshtasticMessageRow.ts'),
+  'utf-8',
+);
 
 describe('renderer origin cutover (source contract)', () => {
   it('registers the secure renderer protocol before creating a window', () => {
@@ -300,12 +304,24 @@ describe('MQTT forwarder dropped-event logs (source contract)', () => {
 describe('Meshtastic message DB IPC (source contract)', () => {
   it('registers db:updateMessagePacketId for optimistic packet_id → RF id (tapback reply_id)', () => {
     expect(INDEX_SOURCE).toContain("'db:updateMessagePacketId'");
-    expect(INDEX_SOURCE).toMatch(/UPDATE messages SET packet_id = \? WHERE packet_id = \?/);
+    expect(INDEX_SOURCE).toContain(
+      "resolvePersistedMtMcIdentityId(identityId, 'db:updateMessagePacketId')",
+    );
+    expect(INDEX_SOURCE).toContain('updateMeshtasticMessagePacketIdOn(');
+    expect(MESHTASTIC_MESSAGE_ROW_SOURCE).toMatch(
+      /UPDATE messages SET packet_id = @new_packet_id WHERE \$\{mtMcIdentityMatchSql\(\)\} AND packet_id = @old_packet_id/,
+    );
   });
 
   it('updateMessageReceivedVia merges rx_hops with COALESCE when upgrading to both', () => {
     expect(INDEX_SOURCE).toContain("'db:updateMessageReceivedVia'");
-    expect(INDEX_SOURCE).toMatch(/rx_hops = COALESCE\(\?, rx_hops\)/);
+    expect(INDEX_SOURCE).toContain(
+      "resolvePersistedMtMcIdentityId(identityId, 'db:updateMessageReceivedVia')",
+    );
+    expect(INDEX_SOURCE).toContain('updateMeshtasticMessageReceivedViaOn(');
+    expect(MESHTASTIC_MESSAGE_ROW_SOURCE).toMatch(
+      /rx_hops = COALESCE\(@rx_hops, rx_hops\) WHERE \$\{mtMcIdentityMatchSql\(\)\} AND packet_id = @packet_id/,
+    );
   });
 });
 

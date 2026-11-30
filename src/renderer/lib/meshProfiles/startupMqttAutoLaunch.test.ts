@@ -15,6 +15,10 @@ vi.mock('../meshtasticMqttLiveIngest', () => ({
   shouldAutoLaunchMeshtasticMqtt: () => true,
 }));
 
+vi.mock('../storedMeshProtocol', () => ({
+  getStoredMeshProtocol: () => 'meshtastic',
+}));
+
 vi.mock('../hydrateIdentityStoresFromDb', () => ({
   hydrateIdentityStoresFromDb: vi.fn().mockResolvedValue(undefined),
 }));

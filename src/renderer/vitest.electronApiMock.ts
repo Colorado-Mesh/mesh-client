@@ -1053,6 +1053,7 @@ export function createElectronAPIMock(): ElectronAPI {
         credentialsConfigured: false,
         userId: null,
       }),
+      onStatus: vi.fn(() => () => {}),
       onSendRequest: vi.fn(() => () => {}),
       respondSend: vi.fn(),
       pushEvent: vi.fn(),

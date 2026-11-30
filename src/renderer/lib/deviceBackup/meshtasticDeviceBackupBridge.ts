@@ -66,14 +66,26 @@ function decodePsk(value: unknown): Uint8Array {
 /**
  * Channel settings for every entry, or a thrown `deviceBackup.invalidContents` when the list or
  * any entry is not a channel. An empty list is refused too: Replace would clear all 8 slots.
+ * Sparse `index` values from the file are kept so Replace can restore the original slots.
  */
 function channelSettingsFromFile(value: unknown): ParsedChannelSet['settings'] {
   if (!Array.isArray(value) || value.length === 0 || value.length > MESHTASTIC_CHANNEL_SLOTS) {
     throw new Error(INVALID_CONTENTS);
   }
-  return value.map((raw: unknown) => {
+  const seenIndexes = new Set<number>();
+  return value.map((raw: unknown, arrayIndex: number) => {
     if (!isRecord(raw) || typeof raw.name !== 'string') throw new Error(INVALID_CONTENTS);
+    const index =
+      typeof raw.index === 'number' &&
+      Number.isInteger(raw.index) &&
+      raw.index >= 0 &&
+      raw.index < MESHTASTIC_CHANNEL_SLOTS
+        ? raw.index
+        : arrayIndex;
+    if (seenIndexes.has(index)) throw new Error(INVALID_CONTENTS);
+    seenIndexes.add(index);
     return {
+      index,
       name: raw.name,
       psk: decodePsk(raw.pskB64),
       uplinkEnabled: raw.uplinkEnabled === true,

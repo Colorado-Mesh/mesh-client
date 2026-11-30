@@ -553,6 +553,7 @@ export interface ElectronAPI {
       publicKeyHex: string,
     ) => Promise<MigrateMeshtasticNodeNumResult | undefined>;
     updateMessageStatus: (
+      identityId: string,
       packetId: number,
       status: string,
       error?: string,
@@ -689,9 +690,14 @@ export interface ElectronAPI {
     prunePositionHistory: (days: number, exemptNodeIds?: string[]) => Promise<number>;
     prunePositionHistoryPerNode: (maxPerNode: number, exemptNodeIds?: string[]) => Promise<number>;
     clearNodePositions: () => Promise<void>;
-    updateMessageReceivedVia: (packetId: number, rxHops?: number | null) => Promise<void>;
+    updateMessageReceivedVia: (
+      identityId: string,
+      packetId: number,
+      rxHops?: number | null,
+    ) => Promise<void>;
     /** Meshtastic: replace optimistic temp `packet_id` with RF `sendText()` id for `reply_id` / tapback matching. */
     updateMessagePacketId: (
+      identityId: string,
       oldPacketId: number,
       newPacketId: number,
       senderId?: number,
@@ -1029,6 +1035,7 @@ export interface ElectronAPI {
     /** Delete a `failed` outbound row (by packet id) superseded by an automatic resend. */
     deleteFailedOutboundMessage: (
       protocol: 'meshtastic' | 'meshcore',
+      identityId: string,
       packetId: number,
     ) => Promise<{ changes: number } | undefined>;
     updateMeshcoreMessageStatusByKey: (
@@ -2133,6 +2140,8 @@ export interface ElectronAPI {
     setCredentials: (creds: LocalApiCredentialsInput) => Promise<LocalApiStatus>;
     forgetCredentials: () => Promise<LocalApiStatus>;
     getListenInfo: () => Promise<LocalApiListenInfo>;
+    /** Live status pushes when enable/auth/credentials/listen changes. */
+    onStatus: (listener: (status: LocalApiStatus) => void) => () => void;
     onSendRequest: (
       listener: (payload: {
         id: string;

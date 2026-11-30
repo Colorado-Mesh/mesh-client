@@ -278,7 +278,7 @@ function applyMeshtasticOutboundRoutingError(
   // not the wire id from the radio NAK, or the UPDATE matches zero rows.
   const dbPacketId = target.packetId ?? parsed.packetId;
   void window.electronAPI.db
-    .updateMessageStatus(dbPacketId, status, persistError)
+    .updateMessageStatus(identityId, dbPacketId, status, persistError)
     .catch((err: unknown) => {
       console.debug(
         '[meshtasticSdkRoutingErrorLog] DB update failed',

@@ -1152,6 +1152,7 @@ export const appSurface: SettingsSearchSurface = {
     'localApi.listening': 'status line when the server is up; enable is indexed',
     'localApi.saveFailed': 'error toast, not a control',
     'localApi.enableNeedsCredentials': 'inline validation before enable',
+    'localApi.authNeedsCredentials': 'inline validation before requiring auth while listening',
     'localApi.credentialsRequired': 'inline validation for indexed credential save',
     'localApi.passwordTooShort': 'inline validation for indexed password field',
     'localApi.userIdColon': 'inline validation for indexed user ID field',

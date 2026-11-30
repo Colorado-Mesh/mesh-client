@@ -396,6 +396,7 @@ describe('PacketRouter', () => {
       ID_MT,
     );
     expect(window.electronAPI.db.updateMessagePacketId).toHaveBeenCalledWith(
+      ID_MT,
       289800531,
       672866887,
       649425065,

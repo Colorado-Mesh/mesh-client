@@ -77,7 +77,23 @@ describe('local-api-server', () => {
     });
   }
 
-  it('refuses to listen without credentials', async () => {
+  it('refuses to listen without credentials when auth is required', async () => {
+    const port = LOCAL_API_DEFAULT_PORT + Math.floor(Math.random() * 1000);
+    const factory = createLocalApiServer({
+      port,
+      authEnabled: true,
+      credentials: null,
+      appVersion: 'test',
+      isRadioConnected: () => true,
+      getFocus: () => null,
+      getNodes: () => [],
+      getMessages: () => [],
+      requestSend: vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' }),
+    });
+    await expect(factory.start()).rejects.toThrow(/credentials required/);
+  });
+
+  it('listens without credentials when auth is off', async () => {
     const port = LOCAL_API_DEFAULT_PORT + Math.floor(Math.random() * 1000);
     const factory = createLocalApiServer({
       port,
@@ -90,7 +106,16 @@ describe('local-api-server', () => {
       getMessages: () => [],
       requestSend: vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' }),
     });
-    await expect(factory.start()).rejects.toThrow(/credentials required/);
+    const handle = await factory.start();
+    try {
+      const res = await httpGet(port, LOCAL_API_ROUTES.health);
+      expect(res.status).toBe(200);
+      const json = JSON.parse(res.body) as { ok: boolean; authEnabled: boolean };
+      expect(json.ok).toBe(true);
+      expect(json.authEnabled).toBe(false);
+    } finally {
+      await handle.stop();
+    }
   });
 
   it('binds to localhost and requires Basic auth for health', async () => {

@@ -85,6 +85,8 @@ export const LOCAL_API_BRIDGE_CHANNELS = {
   pushEvent: 'localApi:bridgePushEvent',
   /** Renderer reports the focused tab's identity so /nodes and /messages read only its rows. */
   focus: 'localApi:bridgeFocus',
+  /** Main → renderer Local API status (enabled / listening / auth). */
+  status: 'localApi:status',
 } as const;
 
 /** The identity the focused tab shows; `null` until the renderer reports one. */

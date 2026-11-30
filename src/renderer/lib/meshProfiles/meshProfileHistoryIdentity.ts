@@ -27,6 +27,11 @@ export function meshcoreDbIdentityId(identityId: IdentityId | null | undefined):
   return identityId ?? getActiveMeshProfileHistoryIdentityId('meshcore');
 }
 
+/** Same as {@link meshcoreDbIdentityId} for Meshtastic profile history. */
+export function meshtasticDbIdentityId(identityId: IdentityId | null | undefined): IdentityId {
+  return identityId ?? getActiveMeshProfileHistoryIdentityId('meshtastic');
+}
+
 /**
  * When mesh profiles are loaded, RF {@link ConnectionDriver.connect} must bind the session to
  * this history bucket so A→B reconnects cannot persist under A's `identity_id`.

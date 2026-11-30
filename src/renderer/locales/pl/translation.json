@@ -9716,7 +9716,12 @@
     "passwordHint": "Co najmniej {{min}} znaków. Preferuj długi losowy sekret — lokalne procesy mogą szybko próbować Basic auth.",
     "userIdColon": "Identyfikator użytkownika nie może zawierać dwukropka (:).",
     "portInUse": "Port {{port}} jest używany przez inny program. Wybierz inny port, zastosuj go i ponownie włącz lokalny interfejs API.",
-    "notListening": "Lokalny interfejs API jest włączony, ale nie nasłuchuje na porcie {{port}}. Ten port może być używany przez inny program; zastosuj inny port."
+    "notListening": "Lokalny interfejs API jest włączony, ale nie nasłuchuje na porcie {{port}}. Ten port może być używany przez inny program; zastosuj inny port.",
+    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "statusListening": "Local API",
+    "statusNotListening": "Local API",
+    "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
+    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
