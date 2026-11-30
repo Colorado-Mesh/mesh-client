@@ -1319,7 +1319,8 @@
         "openFailedGenericHint": "Sluit een andere app via de seriële poort, trek de stekker uit het stopcontact, sluit de USB -kabel weer aan en probeer het opnieuw.",
         "inAppHoldHint": "{{protocols}} heeft nog steeds een seriële USB-verbinding in Mesh Client. Verbreek de seriële sessie van dat protocol (of wissel van protocol en verbreek de verbinding) en probeer het vervolgens opnieuw.",
         "noMatchHint": "Gebruik Seriële poort selecteren en kies de COM-poort voor uw radio. Dual-UART-chips (bijvoorbeeld Silicon Labs CP2105 Standard en Enhanced) zien er identiek uit — probeer ze allebei totdat de radio is geconfigureerd.",
-        "ambiguousMatchHint": "Meer dan één USB seriële poort komt overeen met het laatste apparaat (komt vaak voor bij Dual CP2105 Standard vs Enhanced). Gebruik Seriële poort selecteren en probeer elke Silicon Labs COM totdat de radio is geconfigureerd."
+        "ambiguousMatchHint": "Meer dan één USB seriële poort komt overeen met het laatste apparaat (komt vaak voor bij Dual CP2105 Standard vs Enhanced). Gebruik Seriële poort selecteren en probeer elke Silicon Labs COM totdat de radio is geconfigureerd.",
+        "meshcoreUsbFirmwareHint": "De MeshCore-companionfirmware is verkrijgbaar in afzonderlijke Bluetooth- en USB-builds. Een radio waarop de Bluetooth-companionbuild draait, reageert niet via USB: verbind deze via Bluetooth of flash de USB-companionbuild om een kabel te gebruiken. De firmware van de repeater en de ruimteserver reageert hier ook niet, en het flashen van de USB-companionbuild vervangt die rol."
       },
       "http": {
         "timeoutMdnsWindows": "Op Windows vereist meshtastic.local Bonjour (geïnstalleerd met iTunes). Gebruik in plaats daarvan het IP-adres van het apparaat.",
@@ -3102,7 +3103,8 @@
       "removeContactFailed": "Lokaal verwijderd, maar de radio heeft removeContact geweigerd. Het contact kan opnieuw verschijnen na een verversing.",
       "bleTimeoutGatt": "Er is een time-out opgetreden in de Bluetooth-verbinding tijdens het openen van MeshCore via zijspan GATT. Probeer het opnieuw, schakel BLE op het apparaat uit en weer in, of gebruik Serieel/TCP.",
       "radioContactMissing": "Dit knooppunt staat niet in de lijst met contactpersonen van uw radio, dus de radio kan er niet op inloggen. Wacht op de volgende advert of importeer deze als contactpersoon en probeer het opnieuw.",
-      "radioContactTableFull": "De lijst met contactpersonen van uw radio is vol, dus dit knooppunt kon niet worden toegevoegd om in te loggen. Verwijder ongebruikte contacten en probeer het opnieuw."
+      "radioContactTableFull": "De lijst met contactpersonen van uw radio is vol, dus dit knooppunt kon niet worden toegevoegd om in te loggen. Verwijder ongebruikte contacten en probeer het opnieuw.",
+      "serialNoAnswer": "De radio reageerde niet via USB."
     },
     "mqttHints": {
       "notAuthorized": "Controleer v1_-gebruikersnaam, tokenhandtekening en JWT-doelgroep ten opzichte van de broker. Gebruik Aangepast om indien nodig een door de operator uitgegeven token te plakken.",

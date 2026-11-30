@@ -1243,10 +1243,14 @@ function normalizeMeshcoreConnectError(
     'meshcore.errors.connectionFailed';
   const bleTimeoutStage = type === 'ble' ? classifyMeshcoreBleTimeoutStage(safeMessage) : 'unknown';
   const isBleConnectTimeout = bleTimeoutStage !== 'unknown';
+  // meshcore.js rejects with no value when the radio never answers (or answers with an error frame).
+  // Over USB that is most often firmware with no USB companion interface.
   const fallbackMessage =
-    type === 'ble' && err == null
+    err == null && type === 'ble'
       ? 'meshcore.errors.bleNoDetails'
-      : 'meshcore.errors.connectionFailed';
+      : err == null && type === 'serial'
+        ? 'meshcore.errors.serialNoAnswer'
+        : 'meshcore.errors.connectionFailed';
   const displayMessage =
     safeMessage !== 'meshcore.errors.connectionFailed' && safeMessage !== 'Connection failed'
       ? safeMessage
@@ -5555,10 +5559,7 @@ export function useMeshcoreRuntime() {
           }
           const isSetupAbort = isMeshcoreSetupAbortError(err);
           if (!isSetupAbort) {
-            const normalized = normalizeMeshCoreError(
-              err,
-              'Serial auto-connect failed (radio did not respond)',
-            );
+            const normalized = normalizeMeshCoreError(err, 'meshcore.errors.serialNoAnswer');
             const stage = opened ? 'attachRfSession' : 'openMeshCoreTransport';
             console.warn(
               `mcL1234 [useMeshcoreRuntime] connectAutomatic serial error stage=${stage} ${errLikeToLogString(normalized)} raw=${errLikeToLogString(err)}`,

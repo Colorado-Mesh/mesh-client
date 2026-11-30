@@ -39,7 +39,7 @@ async function disconnectOrWarn(step: () => Promise<void>): Promise<void> {
     await step();
   } catch (err: unknown) {
     console.warn(
-      'mcL1550 [meshProfiles] RF disconnect on profile switch failed ' + errLikeToLogString(err),
+      'mcL1553 [meshProfiles] RF disconnect on profile switch failed ' + errLikeToLogString(err),
     );
   }
 }

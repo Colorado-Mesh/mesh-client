@@ -23,6 +23,7 @@ import { tryReuseOfflineProtocolIdentity } from '../offlineProtocolIdentities';
 import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
 import type { DiscoveryInfo, DomainEvent, Protocol } from '../protocols/Protocol';
 import { getProtocolForType } from '../protocols/protocolRegistry';
+import { isSerialClaimPeerReleaseActive } from '../serialClaimPeerRelease';
 import type {
   ConnectionType,
   IdentityId,
@@ -87,6 +88,8 @@ class ConnectionDriver {
   private transportKeyMap = new Map<string, IdentityId>();
   /** Serializes connect/disconnect so teardown cannot interleave with GATT setup. */
   private lifecycleGate: Promise<unknown> = Promise.resolve();
+  /** identity to the teardown still destroying its devices, so a later disconnect can wait. */
+  private teardownByIdentity = new Map<IdentityId, Promise<void>>();
 
   private async withLifecycle<T>(fn: () => Promise<T>): Promise<T> {
     const prev = this.lifecycleGate;
@@ -347,28 +350,71 @@ class ConnectionDriver {
   }
 
   async disconnect(identityId: IdentityId): Promise<void> {
-    await this.withLifecycle(async () => {
-      // Drain coalesced node writes before tearing down so a mid-burst quit keeps integrity.
-      await flushNodeWrites();
-      const slotsToRemove = [...this.slots.values()].filter((s) => s.identityId === identityId);
-      for (const slot of slotsToRemove) {
-        try {
-          slot.teardown();
-        } catch (e) {
-          console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
-        }
-        await slot.protocol.destroyDevice(slot.handle).catch((e: unknown) => {
-          console.warn('mcL0823 [ConnectionDriver] destroy error ' + errLikeToLogString(e));
-        });
-        this.slots.delete(slot.transportId);
-        removeTransport(identityId, slot.transportId);
+    const protocolType = getIdentity(identityId)?.protocol.type;
+    if (protocolType && isSerialClaimPeerReleaseActive(protocolType)) {
+      // Called from a cross-protocol serial claim, which runs inside another protocol's connect
+      // and so inside withLifecycle. Waiting for the lock here would wait for that connect,
+      // which is waiting for this release: a deadlock. Only this identity's slots are touched.
+      await this.disconnectSlots(identityId);
+      return;
+    }
+    await this.withLifecycle(() => this.disconnectSlots(identityId));
+  }
+
+  private async disconnectSlots(identityId: IdentityId): Promise<void> {
+    // Drain coalesced node writes before tearing down so a mid-burst quit keeps integrity.
+    await flushNodeWrites();
+    const slotsToRemove = [...this.slots.values()].filter((s) => s.identityId === identityId);
+    if (slotsToRemove.length === 0) {
+      // An earlier disconnect already took the slots and may still be destroying the device.
+      // Returning now would let a serial claim open the port before it is released.
+      const inFlight = this.teardownByIdentity.get(identityId);
+      if (inFlight) {
+        await inFlight;
+        return;
       }
       setConnection(identityId, { status: 'disconnected' });
-      // Drop transport aliases so a later profile's RF reconnect cannot revive this identity.
-      for (const [key, id] of this.transportKeyMap.entries()) {
-        if (id === identityId) this.transportKeyMap.delete(key);
+      this.dropTransportAliases(identityId);
+      return;
+    }
+    // Take the slots out before any await: during a serial claim release this runs outside the
+    // lifecycle lock, and a second disconnect of the same identity must find nothing to destroy.
+    for (const slot of slotsToRemove) this.slots.delete(slot.transportId);
+    const teardown = this.destroySlots(identityId, slotsToRemove);
+    this.teardownByIdentity.set(identityId, teardown);
+    try {
+      await teardown;
+    } finally {
+      if (this.teardownByIdentity.get(identityId) === teardown) {
+        this.teardownByIdentity.delete(identityId);
       }
-    });
+    }
+  }
+
+  private async destroySlots(
+    identityId: IdentityId,
+    slotsToRemove: TransportSlot[],
+  ): Promise<void> {
+    for (const slot of slotsToRemove) {
+      try {
+        slot.teardown();
+      } catch (e) {
+        console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
+      }
+      await slot.protocol.destroyDevice(slot.handle).catch((e: unknown) => {
+        console.warn('mcL0823 [ConnectionDriver] destroy error ' + errLikeToLogString(e));
+      });
+      removeTransport(identityId, slot.transportId);
+    }
+    setConnection(identityId, { status: 'disconnected' });
+    this.dropTransportAliases(identityId);
+  }
+
+  /** Drop transport aliases so a later profile's RF reconnect cannot revive this identity. */
+  private dropTransportAliases(identityId: IdentityId): void {
+    for (const [key, id] of this.transportKeyMap.entries()) {
+      if (id === identityId) this.transportKeyMap.delete(key);
+    }
   }
 
   /** "Forget this device": disconnects + clears every per-identity store slice. */

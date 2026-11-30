@@ -1320,7 +1320,8 @@
         "openFailedGenericHint": "직렬 포트를 사용하여 다른 앱을 닫은 다음 USB 케이블을 뽑았다가 다시 연결하고 다시 시도하세요.",
         "inAppHoldHint": "{{protocols}}에 여전히 Mesh Client의 USB 직렬 연결이 있습니다. 해당 프로토콜의 직렬 세션을 연결 해제(또는 프로토콜을 전환하고 연결 해제)한 다음 다시 시도하세요.",
         "noMatchHint": "'직렬 포트 선택'을 사용하여 무선 장치의 COM 포트를 선택합니다. 듀얼 UART 칩(예: Silicon Labs CP2105 Standard 및 Enhanced)은 외관상 동일해 보입니다. 무선 장치가 구성될 때까지 각 칩을 모두 시도해보세요.",
-        "ambiguousMatchHint": "마지막 장치와 일치하는 USB 직렬 포트가 두 개 이상 있습니다(듀얼 CP2105 표준 vs. 고급에서 일반적). '직렬 포트 선택'을 사용하고 무선 장치가 구성될 때까지 각 Silicon Labs COM을 시도해 보세요."
+        "ambiguousMatchHint": "마지막 장치와 일치하는 USB 직렬 포트가 두 개 이상 있습니다(듀얼 CP2105 표준 vs. 고급에서 일반적). '직렬 포트 선택'을 사용하고 무선 장치가 구성될 때까지 각 Silicon Labs COM을 시도해 보세요.",
+        "meshcoreUsbFirmwareHint": "MeshCore 컴패니언 펌웨어는 별도의 Bluetooth 및 USB 빌드로 제공됩니다. Bluetooth 컴패니언 빌드를 실행하는 라디오는 USB를 통해 응답하지 않습니다. Bluetooth를 통해 연결하거나 USB 컴패니언 빌드를 플래시하여 케이블을 사용하세요. 중계기 및 룸 서버 펌웨어도 여기에서 응답하지 않으며, USB 컴패니언 빌드를 플래싱하면 해당 역할을 대체합니다."
       },
       "http": {
         "timeoutMdnsWindows": "Windows의 경우 meshtastic.local에는 Bonjour(iTunes와 함께 설치)가 필요합니다. 대신 장치의 IP 주소를 사용하십시오.",
@@ -3102,7 +3103,8 @@
       "removeContactFailed": "로컬로 제거되었지만 라디오가 removeContact를 거부했습니다. 새로 고침 후 연락처가 다시 나타날 수 있습니다.",
       "bleTimeoutGatt": "사이드카 GATT를 통해 MeshCore를 여는 동안 Bluetooth 연결 시간이 초과되었습니다. 다시 시도하고 장치에서 BLE 전원을 껐다 켜거나 직렬/TCP를 사용하세요.",
       "radioContactMissing": "이 노드는 라디오의 연락처 목록에 없으므로 라디오에 로그인할 수 없습니다. 다음 advert를 기다리거나 연락처로 가져온 다음 다시 시도하세요.",
-      "radioContactTableFull": "라디오의 연락처 목록이 가득 찼으므로 이 노드를 로그인에 추가할 수 없습니다. 사용하지 않는 연락처를 삭제한 다음 다시 시도하세요."
+      "radioContactTableFull": "라디오의 연락처 목록이 가득 찼으므로 이 노드를 로그인에 추가할 수 없습니다. 사용하지 않는 연락처를 삭제한 다음 다시 시도하세요.",
+      "serialNoAnswer": "USB을(를) 통해 무전 응답이 없었습니다."
     },
     "mqttHints": {
       "notAuthorized": "v1_ 사용자 이름, 토큰 서명, JWT 대상을 브로커와 비교해 확인하세요. 필요한 경우 사용자 지정을 사용하여 운영자가 발급한 토큰을 붙여넣습니다.",

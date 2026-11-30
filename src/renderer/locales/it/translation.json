@@ -1318,7 +1318,8 @@
         "openFailedGenericHint": "Chiudere qualsiasi altra app utilizzando la porta seriale, quindi scollegare e ricollegare il cavo USB e riprovare.",
         "inAppHoldHint": "{{protocols}} ha ancora una connessione seriale USB nel client mesh. Disconnetti la sessione seriale di quel protocollo (oppure cambia protocollo e disconnetti), quindi riprova.",
         "noMatchHint": "Utilizzare Seleziona porta seriale e scegliere la porta COM per la radio. I chip Dual-UART (ad esempio Silicon Labs CP2105 Standard ed Enhanced) hanno un aspetto identico: provarli uno alla volta finché la radio non viene configurata.",
-        "ambiguousMatchHint": "Più di una porta seriale USB corrisponde all'ultimo dispositivo (comune con Dual CP2105 Standard vs Enhanced). Utilizzare Seleziona porta seriale e provare ciascuna porta COM Silicon Labs fino a quando la radio non viene configurata."
+        "ambiguousMatchHint": "Più di una porta seriale USB corrisponde all'ultimo dispositivo (comune con Dual CP2105 Standard vs Enhanced). Utilizzare Seleziona porta seriale e provare ciascuna porta COM Silicon Labs fino a quando la radio non viene configurata.",
+        "meshcoreUsbFirmwareHint": "Il firmware companion MeshCore è disponibile in versioni separate per Bluetooth e USB. Una radio che esegue la build companion Bluetooth non risponde tramite USB: collegala tramite Bluetooth o esegui il flashing della build companion USB per utilizzare un cavo. Anche il firmware del ripetitore e del server ambiente non risponde in questo caso, e l'installazione della build companion USB sostituisce quel ruolo."
       },
       "http": {
         "timeoutMdnsWindows": "Su Windows, Meshtastic.local richiede Bonjour (installato con iTunes). Utilizza invece l'indirizzo IP del dispositivo.",
@@ -3102,7 +3103,8 @@
       "removeContactFailed": "Rimosso localmente, ma la radio ha rifiutato removeContact. Il contatto potrebbe riapparire dopo un aggiornamento.",
       "bleTimeoutGatt": "Connessione Bluetooth scaduta durante l'apertura di MeshCore su sidecar GATT. Riprovare, eseguire il ciclo di alimentazione BLE sul dispositivo o utilizzare Serial/TCP.",
       "radioContactMissing": "Questo nodo non è nell'elenco dei contatti della tua radio, quindi la radio non può accedervi. Attendi il suo prossimo annuncio o importalo come contatto, quindi riprova.",
-      "radioContactTableFull": "L'elenco dei contatti della tua radio è pieno, quindi non è stato possibile aggiungere questo nodo per l'accesso. Rimuovi i contatti inutilizzati, quindi riprova."
+      "radioContactTableFull": "L'elenco dei contatti della tua radio è pieno, quindi non è stato possibile aggiungere questo nodo per l'accesso. Rimuovi i contatti inutilizzati, quindi riprova.",
+      "serialNoAnswer": "La radio non ha risposto su USB."
     },
     "mqttHints": {
       "notAuthorized": "Verifica il nome utente v1_, la firma del token e il pubblico JWT rispetto al broker. Se necessario, utilizza Personalizzato per incollare un token emesso dall'operatore.",

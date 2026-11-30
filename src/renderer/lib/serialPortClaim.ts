@@ -6,6 +6,7 @@ import {
   isProtocolRfAutoConnectCancelled,
   isProtocolSerialRfAutoConnectInFlight,
 } from './protocolRfAutoConnectGate';
+import { runSerialClaimPeerRelease } from './serialClaimPeerRelease';
 import { getRegisteredSerialDisconnectTargets } from './serialDisconnectRouter';
 import { closeSerialPortIfOpen } from './serialPortRecovery';
 import {
@@ -254,7 +255,8 @@ export async function releaseConflictingSerialSessionsUnlocked(
       );
       cancelProtocolRfAutoConnect(protocol);
       try {
-        await releaseHold();
+        // Runs inside the claimer's ConnectionDriver.connect: see serialClaimPeerRelease.
+        await runSerialClaimPeerRelease(protocol, releaseHold);
       } catch (e) {
         console.warn(
           `mcL1139 [serialPortClaim] ${protocol} releaseHold failed for ${claimingProtocol}: ${errLikeToLogString(e)}`,
@@ -265,7 +267,9 @@ export async function releaseConflictingSerialSessionsUnlocked(
         `mcL1138 [serialPortClaim] ${protocol} holds serial but has no releaseHold — cannot yield for ${claimingProtocol}`,
       );
       // Registered session with no releaseHold: abort so it cannot re-grab after we open.
-      await abortProtocolRfAutoConnectSession(protocol).catch((e: unknown) => {
+      await runSerialClaimPeerRelease(protocol, () =>
+        abortProtocolRfAutoConnectSession(protocol),
+      ).catch((e: unknown) => {
         console.debug(`[serialPortClaim] abort peer ${protocol} ` + errLikeToLogString(e));
       });
     }

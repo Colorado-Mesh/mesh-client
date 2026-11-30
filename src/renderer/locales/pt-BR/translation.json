@@ -1320,7 +1320,8 @@
         "openFailedGenericHint": "Feche qualquer outro aplicativo usando a porta serial, desconecte e reconecte o cabo USB e tente novamente.",
         "inAppHoldHint": "{{protocols}} ainda tem uma conexão serial USB no Cliente Mesh. Desconecte a sessão serial desse protocolo (ou alterne os protocolos e desconecte) e tente novamente.",
         "noMatchHint": "Use Selecionar porta serial e escolha a porta COM do seu rádio. Os chips UART duplos (por exemplo, Silicon Labs CP2105 Standard e Enhanced) parecem idênticos — teste cada um até que o rádio seja configurado.",
-        "ambiguousMatchHint": "Mais de uma porta serial USB corresponde ao último dispositivo (comum com o CP2105 duplo padrão vs. aprimorado). Use \"Selecionar porta serial\" e tente cada COM da Silicon Labs até que o rádio seja configurado."
+        "ambiguousMatchHint": "Mais de uma porta serial USB corresponde ao último dispositivo (comum com o CP2105 duplo padrão vs. aprimorado). Use \"Selecionar porta serial\" e tente cada COM da Silicon Labs até que o rádio seja configurado.",
+        "meshcoreUsbFirmwareHint": "O firmware complementar MeshCore vem em versões separadas para Bluetooth e USB. Um rádio que executa a versão do companion Bluetooth não responde via USB: conecte-o via Bluetooth ou atualize a versão do companion USB para usar um cabo. O firmware do repetidor e do servidor de sala também não responde aqui, e a gravação da compilação do companion USB substitui essa função."
       },
       "http": {
         "timeoutMdnsWindows": "No Windows, Meshtastic.local requer Bonjour (instalado com iTunes). Use o endereço IP do dispositivo.",
@@ -3102,7 +3103,8 @@
       "removeContactFailed": "Removido localmente, mas o rádio rejeitou removeContact. O contato pode reaparecer após uma atualização.",
       "bleTimeoutGatt": "A conexão Bluetooth expirou ao abrir o MeshCore no sidecar GATT. Tente novamente, faça o ciclo de energia BLE no dispositivo ou use Serial/TCP.",
       "radioContactMissing": "Este nó não está na lista de contatos do seu rádio, portanto, o rádio não pode fazer login nele. Aguarde o próximo anúncio ou importe-o como contato e tente novamente.",
-      "radioContactTableFull": "A lista de contatos do seu rádio está cheia, portanto, este nó não pôde ser adicionado para login. Remova os contatos não utilizados e tente novamente."
+      "radioContactTableFull": "A lista de contatos do seu rádio está cheia, portanto, este nó não pôde ser adicionado para login. Remova os contatos não utilizados e tente novamente.",
+      "serialNoAnswer": "O rádio não respondeu em USB."
     },
     "mqttHints": {
       "notAuthorized": "Verifique o nome de usuário v1_, a assinatura do token e o público JWT em relação ao broker. Use Personalizado para colar um token emitido pelo operador, se necessário.",

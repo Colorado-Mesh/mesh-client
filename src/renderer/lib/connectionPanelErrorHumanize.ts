@@ -83,6 +83,14 @@ export function humanizeSerialError(
 ): string {
   if (isDeviceChooserCancel(err)) return '';
   const msg = err instanceof Error ? err.message : String(err);
+  if (msg === 'meshcore.errors.serialNoAnswer') {
+    // MeshCore-specific: companion firmware ships as separate Bluetooth and USB builds.
+    return t('connectionPanel.humanize.prefixedHint', {
+      message: t(msg),
+      hint: t('connectionPanel.humanize.serial.meshcoreUsbFirmwareHint'),
+    });
+  }
+  if (isMeshcoreI18nKey(msg)) return t(msg);
   const platform = runtimePlatform();
   const inAppHolders = options?.inAppHolders ?? [];
   if (/access denied|permission|not allowed/i.test(msg)) {
@@ -157,6 +165,7 @@ export function humanizeHttpError(address: string, err: unknown, t: TFunction): 
     return '';
   }
   const msg = err instanceof Error ? err.message : String(err);
+  if (isMeshcoreI18nKey(msg)) return t(msg);
   // Bonjour / "try the IP" copy only for real mDNS hosts. Do not switch to isLocalConnectHost —
   // #610 did and showed meshtastic.local Bonjour advice for MeshCore TCP private IPs.
   const isMdns = isMeshtasticLocalAddress(address);
