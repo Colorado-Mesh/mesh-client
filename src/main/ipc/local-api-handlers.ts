@@ -15,6 +15,7 @@ import {
   LOCAL_API_PASSWORD_MIN_LENGTH,
   LOCAL_API_SECRET_KEY,
   type LocalApiCredentialsInput,
+  type LocalApiFocus,
   type LocalApiListenInfo,
   type LocalApiSendBody,
   type LocalApiSendResult,
@@ -24,6 +25,7 @@ import {
 import { clampTcpPort } from '../../shared/tcpPort';
 import { MS_PER_SECOND } from '../../shared/timeConstants';
 import type { NodeSqliteDB } from '../db-compat';
+import { parseLocalApiFocus, readLocalApiMessages, readLocalApiNodes } from '../local-api-reads';
 import { createLocalApiServer, type LocalApiServerHandle } from '../local-api-server';
 import { sanitizeLogMessage } from '../sanitize-log-message';
 import type { SecureSecretStore } from '../secure-secret-store';
@@ -110,6 +112,8 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
   let enabled = false;
   let credentials: LocalApiStoredCredentials | null = null;
   let credentialsConfigured = false;
+  /** Focused tab identity reported by the renderer; reads return nothing until it arrives. */
+  let focus: LocalApiFocus | null = null;
 
   const pendingSends = new Map<
     string,
@@ -166,16 +170,9 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       credentials,
       appVersion: deps.getAppVersion(),
       isRadioConnected: deps.isRadioConnected,
-      getNodes: () => {
-        const db = deps.getDatabase();
-        return db.prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC').all();
-      },
-      getMessages: (limit) => {
-        const db = deps.getDatabase();
-        return db
-          .prepareOnce('SELECT * FROM messages ORDER BY timestamp DESC, id DESC LIMIT ?')
-          .all(limit);
-      },
+      getFocus: () => focus,
+      getNodes: () => readLocalApiNodes(deps.getDatabase(), focus),
+      getMessages: (limit) => readLocalApiMessages(deps.getDatabase(), focus, limit),
       requestSend: async (body: LocalApiSendBody) => {
         const main = deps.getMainWindow();
         if (!main || main.isDestroyed() || main.webContents.isDestroyed()) {
@@ -242,6 +239,11 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       pending.resolve(parsed);
     },
   );
+
+  deps.ipcMain.on('localApi:bridgeFocus', (event: IpcMainEvent, payload: unknown) => {
+    if (!deps.validateIpcSender(event)) return;
+    focus = parseLocalApiFocus(payload);
+  });
 
   deps.ipcMain.on('localApi:bridgePushEvent', (event: IpcMainEvent, payload: unknown) => {
     if (!deps.validateIpcSender(event)) return;

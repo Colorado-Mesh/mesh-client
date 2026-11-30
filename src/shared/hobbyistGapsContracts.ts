@@ -3,6 +3,8 @@
  * Workstreams must import these literals — do not duplicate magic strings.
  */
 
+import type { MeshProtocol } from './meshProtocol';
+
 export const MESH_PROFILE_IPC = {
   list: 'meshProfile:list',
   create: 'meshProfile:create',
@@ -80,7 +82,15 @@ export const LOCAL_API_BRIDGE_CHANNELS = {
   sendRequest: 'localApi:bridgeSendRequest',
   sendResponse: 'localApi:bridgeSendResponse',
   pushEvent: 'localApi:bridgePushEvent',
+  /** Renderer reports the focused tab's identity so /nodes and /messages read only its rows. */
+  focus: 'localApi:bridgeFocus',
 } as const;
+
+/** The identity the focused tab shows; `null` until the renderer reports one. */
+export interface LocalApiFocus {
+  identityId: string;
+  protocol: MeshProtocol;
+}
 
 export interface LocalApiStoredCredentials {
   userId: string;

@@ -32,13 +32,26 @@ The enabled flag is saved only once the listener is up. If the port is in use (b
 
 ## Routes
 
-| Method | Path                         | Description                                      |
-| ------ | ---------------------------- | ------------------------------------------------ |
-| `GET`  | `/api/v1/health`             | App version and whether a radio link is up       |
-| `GET`  | `/api/v1/nodes`              | SQLite `nodes` table (newest `last_heard` first) |
-| `GET`  | `/api/v1/messages?limit=200` | Recent SQLite messages (`limit` capped at 2000)  |
-| `POST` | `/api/v1/messages/send`      | JSON body, sent on the focused tab's identity    |
-| `WS`   | `/api/v1/events`             | Sends one `hello` message; no events are pushed  |
+| Method | Path                         | Description                                     |
+| ------ | ---------------------------- | ----------------------------------------------- |
+| `GET`  | `/api/v1/health`             | App version and whether a radio link is up      |
+| `GET`  | `/api/v1/nodes`              | Nodes or contacts of the focused tab's identity |
+| `GET`  | `/api/v1/messages?limit=200` | Its recent messages (`limit` capped at 2000)    |
+| `POST` | `/api/v1/messages/send`      | JSON body, sent on the focused tab's identity   |
+| `WS`   | `/api/v1/events`             | Sends one `hello` message; no events are pushed |
+
+### What nodes and messages return
+
+Both routes read SQLite for the identity the focused protocol tab shows; the renderer reports it to main whenever the tab or identity changes. Each answer names it: `{ "ok": true, "identityId": "...", "protocol": "meshcore", "nodes": [...] }` (or `"messages"`). Before the renderer has reported one (for a moment after launch), both return an empty list with `identityId` and `protocol` set to `null`. Rows are raw table rows, newest first.
+
+| Focused protocol | `/nodes` reads                                                   | `/messages` reads                                      |
+| ---------------- | ---------------------------------------------------------------- | ------------------------------------------------------ |
+| Meshtastic       | `nodes`, every row (the table has no identity column)            | `messages` for the identity, by receipt time           |
+| MeshCore         | `meshcore_contacts` for the identity, newest `last_advert` first | `meshcore_messages` for the identity, by receipt time  |
+| MeshCom          | `meshcom_contacts` under the stable MeshCom slot                 | `meshcom_messages` under the stable MeshCom slot       |
+| Reticulum        | `reticulum_destinations`, every row (no identity column)         | `reticulum_messages` for the identity, by receipt time |
+
+Meshtastic and MeshCore also return rows saved before identities existed (an empty `identity_id`) for the offline identity, as their chat views do. MeshCom always stores under one stable slot, whatever the session identity. MeshCore room posts are rows of `meshcore_messages` and are included. Other tables (RRC rooms, telemetry, position history) are not exposed.
 
 `connected` in the health answer is true while a Meshtastic or MeshCore radio link is up or the Reticulum sidecar runs. It does not count MQTT, so it can read `false` while a send over MQTT succeeds.
 
@@ -86,4 +99,5 @@ websocat -u 'myuser:mypass' "ws://127.0.0.1:PORT/api/v1/events"
 | -------------------- | ------------------------------------------------------------------------------------ |
 | HTTP server          | `src/main/local-api-server.ts`                                                       |
 | IPC + lifecycle      | `src/main/ipc/local-api-handlers.ts` (sibling `local-api-handlers.js` in production) |
-| Renderer send bridge | `src/renderer/hooks/useLocalApiBridge.ts`                                            |
+| Renderer send bridge | `src/renderer/hooks/useLocalApiBridge.ts` (also reports the focused identity)        |
+| Scoped reads         | `src/main/local-api-reads.ts`                                                        |

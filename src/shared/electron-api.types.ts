@@ -34,6 +34,7 @@ import type {
 import type { GeoResolvedPlace, GeoResolvePlaceRequest } from './geoPlace';
 import type {
   LocalApiCredentialsInput,
+  LocalApiFocus,
   LocalApiListenInfo,
   LocalApiStatus,
   MeshProfileId,
@@ -2106,6 +2107,8 @@ export interface ElectronAPI {
       result: { ok: true; messageId?: string } | { ok: false; error: string },
     ) => void;
     pushEvent: (payload: unknown) => void;
+    /** Tell main which identity the focused tab shows, so `/nodes` and `/messages` read its rows. */
+    reportFocus: (focus: LocalApiFocus | null) => void;
   };
   wardrive: {
     start: (opts?: { label?: string; identityId?: string }) => Promise<WardriveSessionSummary>;

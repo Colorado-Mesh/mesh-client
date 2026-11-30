@@ -2337,6 +2337,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     pushEvent: (payload) => {
       ipcRenderer.send('localApi:bridgePushEvent', payload);
     },
+    reportFocus: (focus) => {
+      ipcRenderer.send('localApi:bridgeFocus', focus);
+    },
   },
   wardrive: {
     start: (opts?: { label?: string; identityId?: string }) =>

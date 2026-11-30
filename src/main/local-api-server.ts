@@ -11,6 +11,7 @@ import {
   LOCAL_API_MESSAGES_DEFAULT_LIMIT,
   LOCAL_API_MESSAGES_MAX_LIMIT,
   LOCAL_API_ROUTES,
+  type LocalApiFocus,
   type LocalApiSendBody,
   type LocalApiSendResult,
   type LocalApiStoredCredentials,
@@ -25,6 +26,8 @@ export interface LocalApiServerConfig {
   credentials: LocalApiStoredCredentials | null;
   appVersion: string;
   isRadioConnected: () => boolean;
+  /** Identity whose rows `getNodes` / `getMessages` return; echoed in their answers. */
+  getFocus: () => LocalApiFocus | null;
   getNodes: () => unknown[];
   getMessages: (limit: number) => unknown[];
   requestSend: (body: LocalApiSendBody) => Promise<LocalApiSendResult>;
@@ -241,6 +244,11 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
     return true;
   };
 
+  const focusFields = (): { identityId: string | null; protocol: string | null } => {
+    const focus = config.getFocus();
+    return { identityId: focus?.identityId ?? null, protocol: focus?.protocol ?? null };
+  };
+
   const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     if (isBrowserBorneRequest(req)) {
       writeJson(res, 403, { ok: false, error: 'browser_request_refused' }, { Connection: 'close' });
@@ -266,7 +274,7 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
 
     if (path === LOCAL_API_ROUTES.nodes && req.method === 'GET') {
       if (!authorize(req, res)) return;
-      writeJson(res, 200, { ok: true, nodes: config.getNodes() });
+      writeJson(res, 200, { ok: true, ...focusFields(), nodes: config.getNodes() });
       return;
     }
 
@@ -277,7 +285,7 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
       const limit = Number.isInteger(parsedLimit)
         ? Math.min(Math.max(1, parsedLimit), LOCAL_API_MESSAGES_MAX_LIMIT)
         : LOCAL_API_MESSAGES_DEFAULT_LIMIT;
-      writeJson(res, 200, { ok: true, messages: config.getMessages(limit) });
+      writeJson(res, 200, { ok: true, ...focusFields(), messages: config.getMessages(limit) });
       return;
     }
 

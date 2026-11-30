@@ -14,6 +14,7 @@ import {
 import { createLocalApiServer } from './local-api-server';
 
 const TEST_PASSWORD = 'secret-long-enough';
+const GOOD_AUTH_HEADER = `Basic ${Buffer.from(`alice:${TEST_PASSWORD}`).toString('base64')}`;
 
 describe('local-api-server', () => {
   const stops: (() => Promise<void>)[] = [];
@@ -35,6 +36,7 @@ describe('local-api-server', () => {
       credentials: { userId: 'alice', password: TEST_PASSWORD },
       appVersion: 'test',
       isRadioConnected: () => true,
+      getFocus: () => ({ identityId: 'mt-1', protocol: 'meshtastic' }),
       getNodes: () => [{ node_id: 1 }],
       getMessages: () => [{ id: 1, payload: 'hi' }],
       requestSend: vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' }),
@@ -83,6 +85,7 @@ describe('local-api-server', () => {
       credentials: null,
       appVersion: 'test',
       isRadioConnected: () => true,
+      getFocus: () => null,
       getNodes: () => [],
       getMessages: () => [],
       requestSend: vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' }),
@@ -100,6 +103,24 @@ describe('local-api-server', () => {
     const json = JSON.parse(res.body) as { ok: boolean; authEnabled: boolean };
     expect(json.ok).toBe(true);
     expect(json.authEnabled).toBe(true);
+  });
+
+  it('names the focused identity beside nodes and messages', async () => {
+    const port = await startServer();
+    const nodes = JSON.parse(
+      (await httpGet(port, LOCAL_API_ROUTES.nodes, GOOD_AUTH_HEADER)).body,
+    ) as Record<string, unknown>;
+    expect(nodes).toEqual({
+      ok: true,
+      identityId: 'mt-1',
+      protocol: 'meshtastic',
+      nodes: [{ node_id: 1 }],
+    });
+    const messages = JSON.parse(
+      (await httpGet(port, `${LOCAL_API_ROUTES.messages}?limit=5`, GOOD_AUTH_HEADER)).body,
+    ) as Record<string, unknown>;
+    expect(messages.identityId).toBe('mt-1');
+    expect(messages.messages).toEqual([{ id: 1, payload: 'hi' }]);
   });
 
   it('returns 401 when Authorization is missing', async () => {
@@ -382,6 +403,7 @@ describe('local-api-server', () => {
       credentials: { userId: 'alice', password: TEST_PASSWORD },
       appVersion: 'test',
       isRadioConnected: () => true,
+      getFocus: () => null,
       getNodes: () => [],
       getMessages: () => [],
       requestSend,

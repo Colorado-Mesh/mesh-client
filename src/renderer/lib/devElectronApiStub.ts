@@ -750,6 +750,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       onSendRequest: () => () => {},
       respondSend: noop,
       pushEvent: noop,
+      reportFocus: noop,
     },
     wardrive: {
       start: async () => ({

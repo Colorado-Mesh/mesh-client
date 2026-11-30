@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   HOBBYIST_SETTING_KEYS,
+  LOCAL_API_ROUTES,
   LOCAL_API_SECRET_KEY,
   type LocalApiStatus,
 } from '../../shared/hobbyistGapsContracts';
-import type { NodeSqliteDB } from '../db-compat';
+import { NodeSqliteDB } from '../db-compat';
+import { runSchemaUpgrade } from '../db-schema-sync';
 import type { SecureSecretStore } from '../secure-secret-store';
 import { registerLocalApiIpcHandlers } from './local-api-handlers';
 
@@ -217,5 +219,163 @@ describe('localApi IPC handlers', () => {
     await setEnabled!({}, true);
     expect(settings.get(HOBBYIST_SETTING_KEYS.localApiEnabled)).toBe('true');
     expect(settings.get(HOBBYIST_SETTING_KEYS.localApiAuthEnabled)).toBe('true');
+  });
+});
+
+describe('localApi reads against a real schema', () => {
+  const PASSWORD = 'hunter2-long-enough';
+  let db: NodeSqliteDB;
+  let dispose: (() => void) | null = null;
+  let port = 0;
+  const secrets = new Map<string, string>();
+  const onListeners = new Map<string, (...args: unknown[]) => void>();
+
+  const secureSecrets = {
+    get: vi.fn((key: string) => Promise.resolve(secrets.get(key) ?? null)),
+    set: vi.fn((key: string, value: string) => {
+      secrets.set(key, value);
+      return Promise.resolve({ available: true, persistent: true, verified: true });
+    }),
+    remove: vi.fn((key: string) => {
+      secrets.delete(key);
+      return Promise.resolve();
+    }),
+  } as unknown as SecureSecretStore;
+
+  async function get(path: string): Promise<Record<string, unknown>> {
+    const res = await fetch(`http://127.0.0.1:${String(port)}${path}`, {
+      headers: { Authorization: `Basic ${Buffer.from(`bot:${PASSWORD}`).toString('base64')}` },
+    });
+    expect(res.status).toBe(200);
+    return (await res.json()) as Record<string, unknown>;
+  }
+
+  function focus(payload: unknown): void {
+    const listener = onListeners.get('localApi:bridgeFocus');
+    expect(listener).toBeDefined();
+    listener!({}, payload);
+  }
+
+  function payloads(rows: unknown): string[] {
+    return (rows as { payload?: string; text?: string }[]).map((r) => r.payload ?? r.text ?? '');
+  }
+
+  beforeEach(async () => {
+    db = new NodeSqliteDB(':memory:');
+    runSchemaUpgrade(db);
+    const ins = (sql: string, ...params: unknown[]) => {
+      db.prepareOnce(sql).run(...(params as never[]));
+    };
+    ins('INSERT INTO nodes (node_id, long_name, last_heard) VALUES (1, ?, 100)', 'mt node');
+    ins(
+      'INSERT INTO messages (identity_id, sender_id, payload, channel, timestamp) VALUES (?, 1, ?, 0, 100)',
+      'mt-a',
+      'mt-a msg',
+    );
+    ins(
+      'INSERT INTO messages (identity_id, sender_id, payload, channel, timestamp) VALUES (?, 1, ?, 0, 200)',
+      'mt-b',
+      'mt-b msg',
+    );
+    ins(
+      'INSERT INTO meshcore_contacts (identity_id, node_id, public_key, adv_name, last_advert) VALUES (?, 10, ?, ?, 100)',
+      'mc-a',
+      'aa',
+      'mc-a contact',
+    );
+    ins(
+      'INSERT INTO meshcore_contacts (identity_id, node_id, public_key, adv_name, last_advert) VALUES (?, 11, ?, ?, 100)',
+      'mc-b',
+      'bb',
+      'mc-b contact',
+    );
+    ins(
+      'INSERT INTO meshcore_messages (identity_id, sender_id, payload, channel_idx, timestamp) VALUES (?, 10, ?, 0, 100)',
+      'mc-a',
+      'mc-a msg',
+    );
+    ins(
+      'INSERT INTO meshcore_messages (identity_id, sender_id, payload, channel_idx, timestamp) VALUES (?, 11, ?, 0, 100)',
+      'mc-b',
+      'mc-b msg',
+    );
+
+    const probe = net.createServer();
+    await new Promise<void>((resolve) => {
+      probe.listen(0, '127.0.0.1', resolve);
+    });
+    port = (probe.address() as net.AddressInfo).port;
+    await new Promise<void>((resolve) => {
+      probe.close(() => {
+        resolve();
+      });
+    });
+    db.prepareOnce('INSERT OR REPLACE INTO app_settings(key, value) VALUES (?, ?)').run(
+      HOBBYIST_SETTING_KEYS.localApiPort,
+      String(port),
+    );
+
+    secrets.clear();
+    onListeners.clear();
+    harness.invoke.clear();
+    const ipcMain = {
+      handle: vi.fn((channel: string, fn: (...args: unknown[]) => unknown) => {
+        harness.invoke.set(channel, fn);
+      }),
+      on: vi.fn((channel: string, fn: (...args: unknown[]) => void) => {
+        onListeners.set(channel, fn);
+      }),
+    };
+    dispose = registerLocalApiIpcHandlers({
+      ipcMain: ipcMain as never,
+      assertIpcSender: vi.fn(),
+      validateIpcSender: vi.fn(() => true),
+      getDatabase: () => db,
+      secureSecrets,
+      getMainWindow: () => null,
+      getAppVersion: () => '0.0.0-test',
+      isRadioConnected: () => false,
+    });
+    await harness.invoke.get('localApi:setCredentials')!({}, { userId: 'bot', password: PASSWORD });
+    await harness.invoke.get('localApi:setEnabled')!({}, true);
+  });
+
+  afterEach(() => {
+    dispose?.();
+    dispose = null;
+    db.close();
+  });
+
+  it('scopes nodes and messages to the focused MeshCore identity', async () => {
+    focus({ identityId: 'mc-a', protocol: 'meshcore' });
+    const nodes = await get(LOCAL_API_ROUTES.nodes);
+    expect(nodes.identityId).toBe('mc-a');
+    expect(nodes.protocol).toBe('meshcore');
+    expect((nodes.nodes as { adv_name: string }[]).map((n) => n.adv_name)).toEqual([
+      'mc-a contact',
+    ]);
+    const messages = await get(LOCAL_API_ROUTES.messages);
+    expect(payloads(messages.messages)).toEqual(['mc-a msg']);
+  });
+
+  it('scopes Meshtastic messages to the focused identity', async () => {
+    focus({ identityId: 'mt-b', protocol: 'meshtastic' });
+    const messages = await get(LOCAL_API_ROUTES.messages);
+    expect(payloads(messages.messages)).toEqual(['mt-b msg']);
+  });
+
+  it('returns nothing, not every identity, before the renderer reports a focus', async () => {
+    const nodes = await get(LOCAL_API_ROUTES.nodes);
+    const messages = await get(LOCAL_API_ROUTES.messages);
+    expect(nodes.nodes).toEqual([]);
+    expect(messages.messages).toEqual([]);
+    expect(nodes.identityId).toBeNull();
+  });
+
+  it('ignores a focus report with an unknown protocol', async () => {
+    focus({ identityId: 'mc-a', protocol: 'meshcore' });
+    focus({ identityId: 'x', protocol: 'carrier-pigeon' });
+    const messages = await get(LOCAL_API_ROUTES.messages);
+    expect(messages.messages).toEqual([]);
   });
 });
