@@ -4,15 +4,15 @@ import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { OFFLINE_MESHCORE_IDENTITY_ID } from '../shared/offlineProtocolIdentityIds';
+import { updateMeshcoreContactAdvertOn } from './database';
 import { NodeSqliteDB } from './db-compat';
 import { runSchemaUpgrade } from './db-schema-sync';
 
 /**
- * database.ts / index.ts depend on Electron, so the real SQL strings are extracted from source and
- * executed against an in-memory schema to prove behavior (not just text shape).
+ * The contact upsert SQL is extracted from database.ts source and executed against an in-memory
+ * schema to prove behavior (not just text shape); the advert update calls the real helper.
  */
 const DB_SOURCE = readFileSync(join(__dirname, 'database.ts'), 'utf-8');
-const INDEX_SOURCE = readFileSync(join(__dirname, 'index.ts'), 'utf-8');
 
 function joinStringLiterals(expr: string): string {
   const parts: string[] = [];
@@ -25,12 +25,6 @@ function joinStringLiterals(expr: string): string {
 function extractUpsertSql(): string {
   const m = /const MESHCORE_CONTACT_UPSERT_SQL =([\s\S]*?);\n/.exec(DB_SOURCE);
   if (!m) throw new Error('MESHCORE_CONTACT_UPSERT_SQL not found');
-  return joinStringLiterals(m[1]);
-}
-
-function extractAdvertLastAdvertSql(): string {
-  const m = /const lastAdvertSql =([\s\S]*?);\n/.exec(INDEX_SOURCE);
-  if (!m) throw new Error('lastAdvertSql not found in db:updateMeshcoreContactAdvert');
   return joinStringLiterals(m[1]);
 }
 
@@ -98,14 +92,20 @@ describe('meshcore_contacts.last_advert is monotonic', () => {
 
   it('updateMeshcoreContactAdvert does not move last_advert backwards', () => {
     db.prepareOnce(extractUpsertSql()).run(contactRow(NOW_SEC));
-    const update = db.prepareOnce(
-      `UPDATE meshcore_contacts SET ${extractAdvertLastAdvertSql()} WHERE node_id = ?`,
-    );
-    update.run(REBOOTED_RTC_SEC, REBOOTED_RTC_SEC, REBOOTED_RTC_SEC, NODE_ID);
+    const update = (lastAdvert: number | null) =>
+      updateMeshcoreContactAdvertOn(
+        db,
+        OFFLINE_MESHCORE_IDENTITY_ID,
+        NODE_ID,
+        lastAdvert,
+        null,
+        null,
+      );
+    update(REBOOTED_RTC_SEC);
     expect(readLastAdvert()).toBe(NOW_SEC);
-    update.run(NOW_SEC + 60, NOW_SEC + 60, NOW_SEC + 60, NODE_ID);
+    update(NOW_SEC + 60);
     expect(readLastAdvert()).toBe(NOW_SEC + 60);
-    update.run(null, null, null, NODE_ID);
+    update(null);
     expect(readLastAdvert()).toBe(NOW_SEC + 60);
   });
 });

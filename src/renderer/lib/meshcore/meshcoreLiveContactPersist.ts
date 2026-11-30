@@ -190,7 +190,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
       const mergedType = meshcoreContactTypeFromHwModel(merged);
       if (mergedType !== undefined) {
         void window.electronAPI.db
-          .updateMeshcoreContactType(nodeId, mergedType)
+          .updateMeshcoreContactType(identityId, nodeId, mergedType)
           .catch((e: unknown) => {
             console.warn(
               'mcL0893 [meshcoreLiveContactPersist] updateMeshcoreContactType ' +
@@ -202,7 +202,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
   }
 
   void window.electronAPI.db
-    .updateMeshcoreContactAdvert(nodeId, lastAdvert, latDeg, lonDeg, persistAdvName)
+    .updateMeshcoreContactAdvert(identityId, nodeId, lastAdvert, latDeg, lonDeg, persistAdvName)
     .catch((e: unknown) => {
       console.warn(
         'mcL0894 [meshcoreLiveContactPersist] updateMeshcoreContactAdvert ' + errLikeToLogString(e),

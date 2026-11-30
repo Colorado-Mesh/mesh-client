@@ -181,7 +181,10 @@ export async function applyMeshcoreContactDeletedFromRadio(opts: {
 
   const publicKeyHex = publicKeyToHex(publicKey);
   try {
-    const result = await window.electronAPI.db.markMeshcoreContactOffRadio(publicKeyHex);
+    const result = await window.electronAPI.db.markMeshcoreContactOffRadio(
+      identityId,
+      publicKeyHex,
+    );
     if (result.changes > 0) {
       // One slot freed — clear full latch if firmware had reported full.
       setFirmwareContactsFullActive(false);

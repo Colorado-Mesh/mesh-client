@@ -3329,8 +3329,9 @@ export default function AppPanel({
                   confirmLabel: t('appPanel.deleteContactsNoPubkeysConfirmButton'),
                   danger: true,
                   action: async () => {
-                    const result =
-                      await window.electronAPI.db.deleteMeshcoreContactsWithoutPubkey();
+                    const result = await window.electronAPI.db.deleteMeshcoreContactsWithoutPubkey(
+                      getIdentityIdForProtocolClear('meshcore'),
+                    );
                     addToast(
                       t('appPanel.deletedContactsNoPubkey', {
                         deleted: result.deleted,
@@ -3578,7 +3579,7 @@ export default function AppPanel({
               executeWithConfirmation({
                 actionId: 'clearAllData',
                 title: t('appPanel.clearAllLocalDataTitle'),
-                message: t('appPanel.clearAllLocalDataConfirm'),
+                message: t('appPanel.clearAllLocalDataConfirmEveryProfile'),
                 confirmLabel: t('appPanel.clearEverythingConfirmButton'),
                 danger: true,
                 messageClearMeta: {
@@ -3587,15 +3588,10 @@ export default function AppPanel({
                   messagesMode: 'replace',
                 },
                 action: async () => {
-                  if (protocol === 'meshcore') {
-                    const chatIdentityId = getIdentityIdForProtocolClear('meshcore');
-                    await window.electronAPI.db.clearMeshcoreMessages(chatIdentityId);
-                    await window.electronAPI.db.clearMeshcoreContacts(chatIdentityId);
-                  } else {
-                    await window.electronAPI.db.clearMessages(
-                      getIdentityIdForProtocolClear('meshtastic'),
-                    );
-                  }
+                  // Every mesh profile's history, not only the profile shown now.
+                  await window.electronAPI.db.clearAllProfilesChatHistory(
+                    protocol === 'meshcore' ? 'meshcore' : 'meshtastic',
+                  );
                   await window.electronAPI.db.clearNodes();
                   // Before clearSessionData, which fences IPC. Wardrive is optional: when its
                   // handlers failed to load, the reset still runs and the failure is logged.

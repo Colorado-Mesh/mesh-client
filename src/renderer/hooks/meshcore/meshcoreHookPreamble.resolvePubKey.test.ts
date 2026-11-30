@@ -55,7 +55,7 @@ describe('resolveMeshcoreNodePubKey', () => {
     } as { node_id: number; public_key: string; on_radio: number });
 
     await expect(resolveMeshcoreNodePubKey(PEER_NODE_ID, new Map())).resolves.toEqual(PEER_PUBKEY);
-    expect(window.electronAPI.db.getMeshcoreContactById).toHaveBeenCalledWith(PEER_NODE_ID);
+    expect(window.electronAPI.db.getMeshcoreContactById).toHaveBeenCalledWith(null, PEER_NODE_ID);
   });
 
   it('ignores a SQLite pubkey that does not hash to nodeId', async () => {
@@ -82,7 +82,7 @@ describe('resolveMeshcoreNodePubKey', () => {
 
     const map = new Map([[PEER_NODE_ID, mismatched]]);
     await expect(resolveMeshcoreNodePubKey(PEER_NODE_ID, map)).resolves.toEqual(PEER_PUBKEY);
-    expect(window.electronAPI.db.getMeshcoreContactById).toHaveBeenCalledWith(PEER_NODE_ID);
+    expect(window.electronAPI.db.getMeshcoreContactById).toHaveBeenCalledWith(null, PEER_NODE_ID);
   });
 });
 

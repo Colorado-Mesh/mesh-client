@@ -260,7 +260,6 @@
     "clearMessagesChannelConfirmLabel": "Hapus {{channel}}",
     "clearMessagesTitle": "Hapus Pesan",
     "clearAllLocalDataTitle": "Hapus Semua Data Lokal",
-    "clearAllLocalDataConfirm": "Ini akan menghapus secara permanen SEMUA pesan lokal, node, dan data sesi cache. Tindakan ini TIDAK DAPAT dibatalkan.",
     "clearEverythingConfirmButton": "Hapus Segalanya",
     "dangerZoneMeshcoreHeading": "MeshCore",
     "dangerZoneEverythingHeading": "Semuanya",
@@ -541,7 +540,8 @@
     "verboseLogging": "Sertakan debug dan info dalam log",
     "verboseLoggingDesc": "Nonaktif secara default agar ekspor tetap berukuran kecil. Aktifkan, reproduksi masalah, lalu Ekspor untuk GitHub. Sebutkan kode mcL#### apa pun dari log saat melaporkan masalah.",
     "verboseLoggingSupportHint": "Untuk bug yang sulit direproduksi, aktifkan Tulis debug dan info ke file log di panel Aplikasi → Log, reproduksi masalahnya, lalu Ekspor. Ekspor dukungan selalu menyertakan log lengkap di disk. Sebutkan kode mcL#### saat melaporkan masalah.",
-    "reachCheckSection": "Reach check"
+    "reachCheckSection": "Reach check",
+    "clearAllLocalDataConfirmEveryProfile": "Ini akan menghapus SEMUA pesan lokal secara permanen di setiap profil mesh, serta node, sesi wardrive, dan data sesi yang di-cache. Tindakan ini TIDAK DAPAT dibatalkan."
   },
   "aria": {
     "closeDialog": "Tutup dialog",

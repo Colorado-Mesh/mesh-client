@@ -15,6 +15,7 @@ import {
 } from '@/renderer/lib/chatPanelProtocolStorage';
 import { parseDeviceBackupJson } from '@/renderer/lib/deviceBackup/parseDeviceBackup';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { resolveMtMcDbIdentityId } from '@/renderer/lib/identityByProtocol';
 import { tryPersistMeshcoreIdentityFromRadioExport } from '@/renderer/lib/letsMeshJwt';
 import { applyMeshcoreContactAdd } from '@/renderer/lib/meshClientDeepLinkApply';
 import type { MeshcoreQrImportResult } from '@/renderer/lib/meshcore/meshcoreQrIngest';
@@ -5350,7 +5351,7 @@ function MeshcoreChannelSection({
                     saveContact: async ({ nodeId, publicKeyHex, name, contactType }) => {
                       try {
                         await window.electronAPI.db.saveMeshcoreContact({
-                          ...(identityId ? { identity_id: identityId } : {}),
+                          identity_id: resolveMtMcDbIdentityId('meshcore', identityId ?? null),
                           node_id: nodeId,
                           public_key: publicKeyHex,
                           adv_name: name,

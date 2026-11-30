@@ -53,6 +53,7 @@ import {
   meshcoreMergeContactHopsAwayFromPrevious,
   pubkeyToNodeId,
 } from '../meshcoreUtils';
+import { meshcoreDbIdentityId } from '../meshProfiles/meshProfileHistoryIdentity';
 import { getMeshtasticConnectedMyNodeNum } from '../meshtasticConnectedNodeRef';
 import { perfSpanSync } from '../perfTrace';
 import type { DomainEvent } from '../protocols/Protocol';
@@ -130,18 +131,22 @@ interface MeshcoreRfMqttPacketLogFields {
   hash?: string;
 }
 
-/** Last successfully queued RF transport codes per node — skip redundant IPC on stable codes. */
+/**
+ * Last successfully queued RF transport codes per node, with the profile they were written to,
+ * so stable codes skip redundant IPC.
+ */
 const lastPersistedRfTransportByNodeId = new Map<number, string>();
 
 function persistMeshcoreContactRfTransport(
+  identityId: string,
   nodeId: number,
   transportCodes: readonly [number, number],
 ): void {
-  const key = `${transportCodes[0]}:${transportCodes[1]}`;
+  const key = `${identityId}|${transportCodes[0]}:${transportCodes[1]}`;
   if (lastPersistedRfTransportByNodeId.get(nodeId) === key) return;
   lastPersistedRfTransportByNodeId.set(nodeId, key);
   void window.electronAPI.db
-    .updateMeshcoreContactRfTransport(nodeId, transportCodes[0], transportCodes[1])
+    .updateMeshcoreContactRfTransport(identityId, nodeId, transportCodes[0], transportCodes[1])
     .catch((e: unknown) => {
       // Allow a later packet to retry after a failed write.
       if (lastPersistedRfTransportByNodeId.get(nodeId) === key) {
@@ -155,6 +160,7 @@ function persistMeshcoreContactRfTransport(
 }
 
 function persistMeshcoreContactLastRf(
+  identityId: string,
   nodeId: number,
   snr: number,
   rssi: number,
@@ -162,7 +168,7 @@ function persistMeshcoreContactLastRf(
   nowSec: number,
 ): void {
   void window.electronAPI.db
-    .updateMeshcoreContactLastRf(nodeId, snr, rssi, hopsAway, nowSec)
+    .updateMeshcoreContactLastRf(identityId, nodeId, snr, rssi, hopsAway, nowSec)
     .catch((e: unknown) => {
       console.warn(
         'mcL0902 [meshcoreRfRxRuntime] updateMeshcoreContactLastRf error ' + errLikeToLogString(e),
@@ -281,12 +287,18 @@ function buildMeshcoreRfParseContext(
   rawU8: Uint8Array,
   pubKeyPrefixMap: Map<string, number>,
   selfPublicKey: Uint8Array | null,
+  /** Live session identity; transport codes are saved to its contact row only. */
+  identityId: string | null,
 ): MeshcoreRfParseContext {
   const parsed = parseMeshCoreRfPacket(rawU8);
   if (parsed.ok) {
     const fromNodeId = meshcoreRawPacketResolveFromParsed(parsed, pubKeyPrefixMap, selfPublicKey);
     if (fromNodeId != null && parsed.transportCodes) {
-      persistMeshcoreContactRfTransport(fromNodeId, parsed.transportCodes);
+      persistMeshcoreContactRfTransport(
+        meshcoreDbIdentityId(identityId),
+        fromNodeId,
+        parsed.transportCodes,
+      );
     }
     return {
       parsed,
@@ -409,7 +421,7 @@ export function applyMeshcoreRfHopsAwayUpdate(
   perfSpanSync('rf:meshcore:nodeStore', () => {
     enqueueNodeWrite(storeId, meshNodeToNodeRecord(updated), { persist: true });
   });
-  persistMeshcoreContactLastRf(fromNodeId, snr, rssi, mergedHopsAway ?? hopCount, nowSec);
+  persistMeshcoreContactLastRf(storeId, fromNodeId, snr, rssi, mergedHopsAway ?? hopCount, nowSec);
   persistMeshcoreRfHopHistory(fromNodeId, now, mergedHopsAway ?? hopCount, snr, rssi);
 }
 /**
@@ -936,6 +948,7 @@ function handleMeshcoreRfRxInner(payload: MeshcoreRfRxPayload, deps: MeshcoreRfR
       rawU8,
       deps.pubKeyPrefixMapRef.current,
       meshcoreRfSelfPublicKey(deps),
+      deps.meshcoreIdentityIdRef.current,
     );
     applyMeshcoreRfHopsAwayUpdate(
       meshcoreRfHopsAwaySenderId(ctx, isDatagram),

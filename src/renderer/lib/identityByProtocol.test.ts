@@ -9,6 +9,7 @@ import {
   getIdentityIdForProtocol,
   getIdentityIdForProtocolClear,
   resolveIdentityIdForProtocol,
+  resolveMtMcDbIdentityId,
   resolvePrimaryIdentityIdForProtocol,
 } from './identityByProtocol';
 import { mergeOfflineStoreIntoIdentity } from './mergeOfflineIdentityStore';
@@ -238,5 +239,42 @@ describe('getIdentityIdForProtocolClear', () => {
     ensureOfflineProtocolIdentities();
     expect(getIdentityIdForProtocolClear('meshcore')).toBe(getIdentityIdForProtocol('meshcore'));
     expect(getIdentityIdForProtocolClear('meshcore')).toBe(OFFLINE_MESHCORE_IDENTITY_ID);
+  });
+
+  it("maps Home's offline slot to the active travel profile's bucket", () => {
+    ensureOfflineProtocolIdentities();
+    setMeshProfileState({ activeProfileId: 'travel-uuid-1' });
+    // The resolver still returns Home's always-registered slot ...
+    expect(getIdentityIdForProtocol('meshcore')).toBe(OFFLINE_MESHCORE_IDENTITY_ID);
+    // ... but writes and clears go to the travel profile.
+    expect(getIdentityIdForProtocolClear('meshcore')).toBe(
+      meshProfileMtMcIdentityIds('travel-uuid-1').meshcore,
+    );
+  });
+
+  it("keeps Home's offline slot while a live link reuses it", () => {
+    ensureOfflineProtocolIdentities();
+    setMeshProfileState({ activeProfileId: 'travel-uuid-1' });
+    const rec = useIdentityStore.getState().identities[OFFLINE_MESHCORE_IDENTITY_ID];
+    useIdentityStore.setState({
+      identities: {
+        ...useIdentityStore.getState().identities,
+        [OFFLINE_MESHCORE_IDENTITY_ID]: {
+          ...rec,
+          transports: [{ type: 'ble', status: 'connected' } as (typeof rec.transports)[number]],
+        },
+      },
+    });
+    expect(resolveMtMcDbIdentityId('meshcore', OFFLINE_MESHCORE_IDENTITY_ID)).toBe(
+      OFFLINE_MESHCORE_IDENTITY_ID,
+    );
+  });
+
+  it('keeps any other identity as given', () => {
+    setMeshProfileState({ activeProfileId: 'travel-uuid-1' });
+    expect(resolveMtMcDbIdentityId('meshcore', 'live-mc')).toBe('live-mc');
+    expect(resolveMtMcDbIdentityId('meshcore', null)).toBe(
+      meshProfileMtMcIdentityIds('travel-uuid-1').meshcore,
+    );
   });
 });

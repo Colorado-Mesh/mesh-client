@@ -260,7 +260,6 @@
     "clearMessagesChannelConfirmLabel": "{{channel}} öğesini temizle",
     "clearMessagesTitle": "Mesajları Temizle",
     "clearAllLocalDataTitle": "Tüm Yerel Verileri Temizle",
-    "clearAllLocalDataConfirm": "Bu, TÜM yerel mesajları, düğümleri ve önbelleğe alınmış oturum verilerini kalıcı olarak silecektir. Bu eylem geri alınamaz.",
     "clearEverythingConfirmButton": "Herşeyi Temizle",
     "dangerZoneMeshcoreHeading": "MeshCore",
     "dangerZoneEverythingHeading": "Her şey",
@@ -541,7 +540,8 @@
     "verboseLogging": "Günlüklere hata ayıklama ve bilgi ekleyin",
     "verboseLoggingDesc": "Varsayılan olarak kapalıdır, böylece dışa aktarımlar küçük kalır. Açın, sorunu yeniden oluşturun, ardından GitHub için dışa aktarın. Bir sorun bildirirken günlükten herhangi bir mcL#### kodunu belirtin.",
     "verboseLoggingSupportHint": "Yeniden oluşturulması zor hatalar için Uygulama → Günlük paneli altında Günlük dosyasına hata ayıklama ve bilgi yaz seçeneğini açın, sorunu yeniden oluşturun ve ardından Dışa aktar seçeneğini kullanın. Destek dışa aktarımları her zaman diske kaydedilen günlüğün tamamını içerir. Bir sorun bildirirken mcL#### kodlarını belirtin.",
-    "reachCheckSection": "Reach check"
+    "reachCheckSection": "Reach check",
+    "clearAllLocalDataConfirmEveryProfile": "Bu işlem, her bir mesh profilindeki TÜM yerel mesajların yanı sıra düğümleri, wardrive oturumlarını ve önbelleğe alınmış oturum verilerini kalıcı olarak silecektir. Bu işlem GERİ ALINAMAZ."
   },
   "aria": {
     "closeDialog": "İletişim kutusunu kapat",

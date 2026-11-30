@@ -260,7 +260,6 @@
     "clearMessagesChannelConfirmLabel": "{{channel}}をクリア",
     "clearMessagesTitle": "メッセージをクリアする",
     "clearAllLocalDataTitle": "ローカルデータをすべてクリア",
-    "clearAllLocalDataConfirm": "これにより、すべてのローカル メッセージ、ノード、キャッシュされたセッション データが完全に削除されます。この操作は元に戻すことができません。",
     "clearEverythingConfirmButton": "すべてをクリア",
     "dangerZoneMeshcoreHeading": "MeshCore",
     "dangerZoneEverythingHeading": "すべて",
@@ -541,7 +540,8 @@
     "verboseLogging": "ログにデバッグと情報を追加する",
     "verboseLoggingDesc": "デフォルトではオフになっているため、エクスポートのサイズは小さくなります。オンにして問題を再現し、GitHub用にエクスポートします。問題を報告する際は、ログからmcL####コードを引用してください。",
     "verboseLoggingSupportHint": "再現が難しいバグの場合は、[アプリ] → [ログ]パネルで[デバッグと情報をログファイルに書き込む]をオンにし、問題を再現してから[エクスポート]します。サポートのエクスポートには、常にディスク上のログ全体が含まれます。問題を報告する際は、mcL####コードを記載してください。",
-    "reachCheckSection": "Reach check"
+    "reachCheckSection": "Reach check",
+    "clearAllLocalDataConfirmEveryProfile": "これにより、すべてのメッシュプロファイル内のすべてのローカルメッセージ、およびノード、ウォー​​ドライブセッション、キャッシュされたセッションデータが完全に削除されます。この操作は元に戻せません。"
   },
   "aria": {
     "closeDialog": "ダイアログを閉じる",

@@ -257,6 +257,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       getMeshcoreMessageChannels: async () => [],
       clearMeshcoreMessagesByChannel: noopAsync,
       clearMeshcoreContacts: noopAsync,
+      clearAllProfilesChatHistory: async () => ({ changes: 0 }),
       deleteMeshcoreContactsNeverAdvertised: noopAsync,
       deleteMeshcoreContactsByAge: noopAsync,
       pruneMeshcoreContactsByCount: async () => ({ changes: 0 }),

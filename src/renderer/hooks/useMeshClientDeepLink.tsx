@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ConfirmModal } from '@/renderer/components/ConfirmModal';
 import { useToast } from '@/renderer/components/Toast';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
-import { getIdentityIdForProtocol } from '@/renderer/lib/identityByProtocol';
+import { getIdentityIdForProtocolClear } from '@/renderer/lib/identityByProtocol';
 import {
   applyLxmaContactImport,
   applyLxmContactImport,
@@ -153,9 +153,8 @@ export function MeshClientDeepLinkHost(): ReactElement | null {
         const result = await applyMeshcoreContactAdd(pending, {
           saveContact: async ({ nodeId, publicKeyHex, name, contactType }) => {
             try {
-              const identityId = getIdentityIdForProtocol('meshcore');
               await window.electronAPI.db.saveMeshcoreContact({
-                ...(identityId ? { identity_id: identityId } : {}),
+                identity_id: getIdentityIdForProtocolClear('meshcore'),
                 node_id: nodeId,
                 public_key: publicKeyHex,
                 adv_name: name,

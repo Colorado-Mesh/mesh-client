@@ -39,9 +39,16 @@ describe('meshcoreDmAckRuntime', () => {
       { identityId: ID, ackKeyU32: 99, estTimeoutMs: 1000, destNodeId: 7 },
       { pendingAcks, getSelfNodeId: () => 1 },
     );
+    // The pending entry carries the sending profile for a later ACK or cancel.
+    expect(pendingAcks.get(99)?.dbIdentityId).toBe(ID);
     await vi.advanceTimersByTimeAsync(1000);
     expect(warnSpy.mock.calls.some((c) => String(c[0]).includes('[meshcoreDmAck] TIMEOUT'))).toBe(
       true,
+    );
+    expect(window.electronAPI.db.updateMeshcoreMessageStatus).toHaveBeenCalledWith(
+      ID,
+      99,
+      'failed',
     );
     vi.useRealTimers();
   });

@@ -947,7 +947,8 @@ export interface ElectronAPI {
       received_at?: number | null;
     }) => Promise<void>;
     saveMeshcoreContact: (contact: {
-      identity_id?: string;
+      /** Mesh-profile bucket (required: main refuses a contact without one). */
+      identity_id: string;
       node_id: number;
       public_key: string;
       adv_name?: string | null;
@@ -985,12 +986,16 @@ export interface ElectronAPI {
       /** Mesh-profile bucket the batch belongs to (rows default to it; snapshot reset is scoped). */
       identityId: string,
     ) => Promise<number>;
+    // MeshCore contact and message updates take the mesh-profile bucket first and change
+    // only that profile's row.
     updateMeshcoreContactRfTransport: (
+      identityId: string,
       nodeId: number,
       transportScope: number | null,
       transportReturn: number | null,
     ) => Promise<void>;
     updateMeshcoreContactAdvert: (
+      identityId: string,
       nodeId: number,
       lastAdvert: number | null,
       advLat: number | null,
@@ -999,24 +1004,35 @@ export interface ElectronAPI {
     ) => Promise<void>;
     /** Clears last_advert (and optional position) ignoring the monotonic update guard. */
     forgetMeshcoreContactAdvert: (
+      identityId: string,
       nodeId: number,
       opts?: { clearPosition?: boolean },
     ) => Promise<void>;
-    updateMeshcoreContactType: (nodeId: number, contactType: number) => Promise<void>;
+    updateMeshcoreContactType: (
+      identityId: string,
+      nodeId: number,
+      contactType: number,
+    ) => Promise<void>;
     updateMeshcoreContactLastRf: (
+      identityId: string,
       nodeId: number,
       lastSnr: number,
       lastRssi: number,
       hops?: number | null,
       timestamp?: number | null,
     ) => Promise<void>;
-    updateMeshcoreMessageStatus: (packetId: number, status: string) => Promise<void>;
+    updateMeshcoreMessageStatus: (
+      identityId: string,
+      packetId: number,
+      status: string,
+    ) => Promise<void>;
     /** Delete a `failed` outbound row (by packet id) superseded by an automatic resend. */
     deleteFailedOutboundMessage: (
       protocol: 'meshtastic' | 'meshcore',
       packetId: number,
     ) => Promise<{ changes: number } | undefined>;
     updateMeshcoreMessageStatusByKey: (
+      identityId: string,
       senderId: number,
       timestamp: number,
       channelIdx: number,
@@ -1032,25 +1048,43 @@ export interface ElectronAPI {
       channelKey?: string,
     ) => Promise<void>;
     clearMeshcoreContacts: (identityId: string) => Promise<void>;
+    /**
+     * Clear All Local Data: every mesh profile's chat history for one protocol (Meshtastic
+     * messages; MeshCore messages and contacts). Per-profile clears use the identity-scoped calls.
+     */
+    clearAllProfilesChatHistory: (
+      protocol: 'meshtastic' | 'meshcore',
+    ) => Promise<{ changes: number }>;
     deleteMeshcoreContactsNeverAdvertised: () => Promise<void>;
     deleteMeshcoreContactsByAge: (days: number) => Promise<void>;
     pruneMeshcoreContactsByCount: (maxCount: number) => Promise<DbPruneResult>;
     clearMeshcoreRepeaters: (identityId: string) => Promise<void>;
     clearMeshcoreRooms: (identityId: string) => Promise<void>;
     markAllMeshcoreContactsOffRadio: (identityId: string) => Promise<void>;
-    getMeshcoreContactCount: () => Promise<number>;
-    deleteMeshcoreContactsWithoutPubkey: () => Promise<{
+    getMeshcoreContactCount: (identityId: string) => Promise<number>;
+    deleteMeshcoreContactsWithoutPubkey: (identityId: string) => Promise<{
       deleted: number;
       excludedStubCount: number;
     }>;
-    offloadAllMeshcoreContacts: () => Promise<number>;
-    markMeshcoreContactOffRadio: (publicKeyHex: string) => Promise<{ changes: number }>;
-    getMeshcoreContactById: (nodeId: number) => Promise<{
+    offloadAllMeshcoreContacts: (identityId: string) => Promise<number>;
+    markMeshcoreContactOffRadio: (
+      identityId: string,
+      publicKeyHex: string,
+    ) => Promise<{ changes: number }>;
+    /** `identityId` null reads any profile's row (public-key lookups). */
+    getMeshcoreContactById: (
+      identityId: string | null,
+      nodeId: number,
+    ) => Promise<{
       node_id: number;
       public_key: string;
       on_radio: number;
     } | null>;
-    updateMeshcoreContactNickname: (nodeId: number, nickname: string | null) => Promise<void>;
+    updateMeshcoreContactNickname: (
+      identityId: string,
+      nodeId: number,
+      nickname: string | null,
+    ) => Promise<void>;
     updateMeshcoreContactFavorited: (
       identityId: string,
       nodeId: number,

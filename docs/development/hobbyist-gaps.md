@@ -17,6 +17,10 @@ Workstreams land on `feat/hobbyist-desktop-gaps` and ship as one PR. Fill this p
 | Wardrive (#405)        | [wardrive.md](wardrive.md) — session track, sniffer tags, map export                                       |
 | Site planner           | [site-planner.md](site-planner.md) — map tool + GeoJSON overlay persist                                    |
 
+## Clearing data across mesh profiles
+
+MeshCore contact saves and updates, MeshCore message status updates, and the Meshtastic and MeshCore per-profile clears name the mesh profile's `identity_id` and touch only that profile's rows. Outside the runtime they use the active profile's history id when no live identity exists, including when the tab resolves to Home's offline slot under a travel profile (`resolveMtMcDbIdentityId`). **Clear All Local Data** (App panel, Danger Zone) is the exception: it deletes every profile's chat history for the active protocol tab (`db:clearAllProfilesChatHistory`: Meshtastic messages, or MeshCore messages and contacts), all nodes and every wardrive session, as it did before profiles existed. The per-channel **Clear Messages** keeps its radio and channel-key scope.
+
 ## MeshCom MQTT
 
 Client MQTT **chat ingest** is not part of this pack. MeshCom has no protocol MQTT chat service; see [meshcom.md](meshcom.md#mqtt-connection-panel).

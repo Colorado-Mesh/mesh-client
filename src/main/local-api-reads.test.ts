@@ -99,6 +99,64 @@ describe('local-api-reads', () => {
     expect(parseLocalApiFocus(raw)).toEqual(expected);
   });
 
+  it.each(['meshtastic', 'meshcore', 'meshcom', 'reticulum'] as const)(
+    'returns every %s column except channel secrets',
+    (protocol) => {
+      // channel_key is a 64-bit digest of the channel name and secret: a guessable PSK could be
+      // confirmed against it offline, so the API never returns it.
+      const DENIED = ['channel_key'];
+      const id = protocol === 'meshcom' ? OFFLINE_MESHCOM_IDENTITY_ID : `api-${protocol}`;
+      run(
+        'INSERT INTO messages (identity_id, payload, timestamp, channel_key) VALUES (?, ?, 1, ?)',
+        id,
+        'm',
+        '0123456789abcdef',
+      );
+      run(
+        'INSERT INTO meshcore_messages (identity_id, payload, timestamp, channel_key) VALUES (?, ?, 1, ?)',
+        id,
+        'm',
+        '0123456789abcdef',
+      );
+      run('INSERT INTO meshcom_messages (identity_id, text, timestamp) VALUES (?, ?, 1)', id, 'm');
+      run(
+        'INSERT INTO reticulum_messages (identity_id, sender_id, payload, timestamp) VALUES (?, ?, ?, 1)',
+        id,
+        'peer',
+        'm',
+      );
+      run('INSERT INTO nodes (node_id, last_heard) VALUES (1, 1)');
+      run(
+        'INSERT INTO meshcore_contacts (identity_id, node_id, public_key) VALUES (?, 1, ?)',
+        id,
+        'aa'.repeat(32),
+      );
+      run(
+        'INSERT INTO meshcom_contacts (callsign, identity_id, node_id) VALUES (?, ?, 1)',
+        'OE1ABC',
+        id,
+      );
+      run('INSERT INTO reticulum_destinations (destination_hash) VALUES (?)', 'ab'.repeat(16));
+      const tables = {
+        meshtastic: ['nodes', 'messages'],
+        meshcore: ['meshcore_contacts', 'meshcore_messages'],
+        meshcom: ['meshcom_contacts', 'meshcom_messages'],
+        reticulum: ['reticulum_destinations', 'reticulum_messages'],
+      }[protocol];
+      const focus = { identityId: id, protocol };
+      const answers = [readLocalApiNodes(db, focus), readLocalApiMessages(db, focus, 10)];
+      answers.forEach((rows, i) => {
+        expect(rows).toHaveLength(1);
+        const keys = Object.keys(rows[0] as object).sort();
+        expect(keys).toEqual(
+          columns(tables[i])
+            .filter((c) => !DENIED.includes(c))
+            .sort(),
+        );
+      });
+    },
+  );
+
   it('returns nothing without a focus', () => {
     expect(readLocalApiNodes(db, null)).toEqual([]);
     expect(readLocalApiMessages(db, null, 10)).toEqual([]);

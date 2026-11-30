@@ -1909,12 +1909,9 @@ describe('AppPanel: clears without a protocol identity', () => {
     );
   }
 
-  it.each([
-    ['meshcore', OFFLINE_MESHCORE_IDENTITY_ID],
-    ['meshtastic', OFFLINE_MESHTASTIC_IDENTITY_ID],
-  ] as const)(
-    'Clear All Local Data still runs for %s and clears the wardrive tables first',
-    async (protocol, historyId) => {
+  it.each(['meshcore', 'meshtastic'] as const)(
+    "Clear All Local Data clears every profile's %s history and the wardrive tables first",
+    async (protocol) => {
       const api = window.electronAPI;
       const calls: string[] = [];
       vi.mocked(api.db.clearNodes).mockImplementation(() => {
@@ -1938,12 +1935,11 @@ describe('AppPanel: clears without a protocol identity', () => {
       await waitFor(() => {
         expect(calls).toContain('clearSessionData');
       });
-      if (protocol === 'meshcore') {
-        expect(api.db.clearMeshcoreMessages).toHaveBeenCalledWith(historyId);
-        expect(api.db.clearMeshcoreContacts).toHaveBeenCalledWith(historyId);
-      } else {
-        expect(api.db.clearMessages).toHaveBeenCalledWith(historyId);
-      }
+      // Every mesh profile, as before profiles existed; not only the resolved one.
+      expect(api.db.clearAllProfilesChatHistory).toHaveBeenCalledWith(protocol);
+      expect(api.db.clearMeshcoreMessages).not.toHaveBeenCalled();
+      expect(api.db.clearMeshcoreContacts).not.toHaveBeenCalled();
+      expect(api.db.clearMessages).not.toHaveBeenCalled();
       expect(calls).toContain('clearNodes');
       expect(calls).toContain('wardrive.clearAll');
       expect(calls.indexOf('wardrive.clearAll')).toBeLessThan(calls.indexOf('clearSessionData'));

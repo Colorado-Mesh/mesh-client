@@ -683,8 +683,9 @@ export function attachMeshcoreConnSideEffects(
         );
       }
       syncMeshcoreDmAckToMessageStore(identityId, ackKeyU32, selfId, newStatus);
+      // A late ACK arrives on the connection that sent the DM, so its identity is the row's.
       void window.electronAPI.db
-        .updateMeshcoreMessageStatus(ackKeyU32, newStatus)
+        .updateMeshcoreMessageStatus(identityId, ackKeyU32, newStatus)
         .catch((e: unknown) => {
           console.warn(
             'mcL0702 [meshcoreConnSideEffects] updateMeshcoreMessageStatus (late 130) error ' +
@@ -723,7 +724,7 @@ export function attachMeshcoreConnSideEffects(
     );
     syncMeshcoreDmAckToMessageStore(identityId, ackKeyU32, selfId, newStatus);
     void window.electronAPI.db
-      .updateMeshcoreMessageStatus(ackKeyU32, newStatus)
+      .updateMeshcoreMessageStatus(pending.dbIdentityId ?? identityId, ackKeyU32, newStatus)
       .catch((e: unknown) => {
         console.warn(
           'mcL0704 [meshcoreConnSideEffects] updateMeshcoreMessageStatus error ' +

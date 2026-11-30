@@ -93,10 +93,31 @@ export function getIdentityIdForProtocol(protocol: MeshProtocol): IdentityId | n
 }
 
 /**
- * Identity whose SQLite rows a Meshtastic/MeshCore clear deletes. Falls back to the active mesh
- * profile's history bucket (where hydrated history lives) when no identity record exists yet, so
- * a clear never silently does nothing.
+ * SQLite bucket for a Meshtastic/MeshCore write or clear made outside the protocol runtime, given
+ * the tab's resolved identity. Falls back to the active mesh profile's history bucket when no
+ * identity is known. Home's offline slot is always registered (created first), so the resolver
+ * can return it while a travel profile is active; that slot is Home's bucket unless a live link
+ * reuses it, so it also maps to the active profile's bucket.
+ */
+export function resolveMtMcDbIdentityId(
+  protocol: 'meshtastic' | 'meshcore',
+  resolved: IdentityId | null,
+): IdentityId {
+  const historyId = getActiveMeshProfileHistoryIdentityId(protocol);
+  if (!resolved) return historyId;
+  if (resolved !== getOfflineIdentityIdForProtocol(protocol) || resolved === historyId) {
+    return resolved;
+  }
+  const { identities } = useIdentityStore.getState();
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- The record may be absent at runtime.
+  if (identities[resolved] && hasConnectedTransport(identities, resolved)) return resolved;
+  return historyId;
+}
+
+/**
+ * Identity whose SQLite rows a Meshtastic/MeshCore clear (or UI write) touches: the tab identity,
+ * mapped by {@link resolveMtMcDbIdentityId}, so it never silently hits another profile.
  */
 export function getIdentityIdForProtocolClear(protocol: 'meshtastic' | 'meshcore'): IdentityId {
-  return getIdentityIdForProtocol(protocol) ?? getActiveMeshProfileHistoryIdentityId(protocol);
+  return resolveMtMcDbIdentityId(protocol, getIdentityIdForProtocol(protocol));
 }
