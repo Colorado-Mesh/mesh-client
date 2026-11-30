@@ -139,7 +139,7 @@ describe('meshcore room message cascade SQL', () => {
        VALUES (?, ?, ?, ?, ?, 'acked', ?)`,
     ).run(0x4004, 'Alice', 'room c', MESHCORE_ROOM_MESSAGE_CHANNEL, 1_700_000_200_000, 0x3003);
 
-    expect(clearMeshcoreRoomsOn(db).changes).toBe(2);
+    expect(clearMeshcoreRoomsOn(db, 'offline-meshcore').changes).toBe(2);
     expect(
       (db.prepareOnce('SELECT COUNT(*) as c FROM meshcore_contacts').get() as { c: number }).c,
     ).toBe(2);
@@ -189,7 +189,7 @@ describe('meshcore room message cascade SQL', () => {
       SELF,
     );
 
-    expect(clearMeshcoreRoomsOn(db).changes).toBe(1);
+    expect(clearMeshcoreRoomsOn(db, 'offline-meshcore').changes).toBe(1);
     expect(
       (
         db

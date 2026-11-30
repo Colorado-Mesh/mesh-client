@@ -5,6 +5,7 @@ import type { DetectedFlashDevice } from '@/renderer/lib/flasher/deviceFirmwareB
 import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
 import type { ProtocolCapabilities } from '@/renderer/lib/radio/BaseRadioProvider';
 import type { ConfigTargetContext, MeshProtocol } from '@/renderer/lib/types';
+import type { DeviceBackupApplySummary } from '@/shared/deviceBackupTypes';
 
 import { AdminPanelDeviceSecuritySections } from './AdminPanelDeviceSecuritySections';
 import CapabilityUnavailableHint from './CapabilityUnavailableHint';
@@ -51,7 +52,10 @@ export interface Props {
   meshcorePublicKey?: Uint8Array | null;
   meshcoreNodeId?: number | null;
   onExportDeviceBackup?: () => Promise<string | null>;
-  onImportDeviceBackup?: (raw: string, mode: 'replace' | 'merge') => Promise<void>;
+  onImportDeviceBackup?: (
+    raw: string,
+    mode: 'replace' | 'merge',
+  ) => Promise<DeviceBackupApplySummary | undefined>;
 }
 
 export default function AdminPanel({

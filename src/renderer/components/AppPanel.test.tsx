@@ -1882,3 +1882,134 @@ describe('AppPanel: reach check server address', { timeout: 15_000 }, () => {
     expect(results).toHaveNoViolations();
   });
 });
+
+describe('AppPanel: clears without a protocol identity', () => {
+  const props = {
+    nodeCount: 0,
+    messageCount: 4,
+    channels: [{ index: 3, name: '#test' }],
+    myNodeNum: 1 as number | null,
+    onLocationFilterChange: vi.fn(),
+  };
+
+  beforeEach(() => {
+    vi.spyOn(identityByProtocol, 'getIdentityIdForProtocol').mockReturnValue(null);
+    vi.mocked(window.electronAPI.appSettings.getAll).mockResolvedValue({});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function confirmClearAll(): void {
+    fireEvent.click(screen.getByText('Destructive actions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear All Local Data & Cache' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Clear Everything' }),
+    );
+  }
+
+  it.each([
+    ['meshcore', OFFLINE_MESHCORE_IDENTITY_ID],
+    ['meshtastic', OFFLINE_MESHTASTIC_IDENTITY_ID],
+  ] as const)(
+    'Clear All Local Data still runs for %s and clears the wardrive tables first',
+    async (protocol, historyId) => {
+      const api = window.electronAPI;
+      const calls: string[] = [];
+      vi.mocked(api.db.clearNodes).mockImplementation(() => {
+        calls.push('clearNodes');
+        return Promise.resolve(undefined);
+      });
+      vi.mocked(api.wardrive.clearAll).mockImplementation(() => {
+        calls.push('wardrive.clearAll');
+        return Promise.resolve({ ok: true });
+      });
+      vi.mocked(api.clearSessionData).mockImplementation(() => {
+        calls.push('clearSessionData');
+        return Promise.resolve();
+      });
+      render(
+        <ToastProvider>
+          <AppPanel {...props} protocol={protocol} isActive />
+        </ToastProvider>,
+      );
+      confirmClearAll();
+      await waitFor(() => {
+        expect(calls).toContain('clearSessionData');
+      });
+      if (protocol === 'meshcore') {
+        expect(api.db.clearMeshcoreMessages).toHaveBeenCalledWith(historyId);
+        expect(api.db.clearMeshcoreContacts).toHaveBeenCalledWith(historyId);
+      } else {
+        expect(api.db.clearMessages).toHaveBeenCalledWith(historyId);
+      }
+      expect(calls).toContain('clearNodes');
+      expect(calls).toContain('wardrive.clearAll');
+      expect(calls.indexOf('wardrive.clearAll')).toBeLessThan(calls.indexOf('clearSessionData'));
+    },
+  );
+
+  it('Clear All Local Data still resets the app when wardrive is unavailable', async () => {
+    const api = window.electronAPI;
+    vi.mocked(api.wardrive.clearAll).mockRejectedValueOnce(new Error('Wardrive unavailable'));
+    const warn = mockConsoleWarn();
+    try {
+      render(
+        <ToastProvider>
+          <AppPanel {...props} protocol="meshtastic" isActive />
+        </ToastProvider>,
+      );
+      vi.mocked(api.clearSessionData).mockClear();
+      confirmClearAll();
+      await waitFor(() => {
+        expect(api.clearSessionData).toHaveBeenCalledTimes(1);
+      });
+      expect(warn.spy).toHaveBeenCalledWith(expect.stringMatching(/^mcL\d{4} \[AppPanel\] /));
+    } finally {
+      warn.restore();
+    }
+  });
+
+  it('clears one MeshCore channel without a protocol identity', async () => {
+    vi.mocked(window.electronAPI.db.getMeshcoreMessageChannels).mockResolvedValue([{ channel: 3 }]);
+    const clearByChannel = vi.mocked(window.electronAPI.db.clearMeshcoreMessagesByChannel);
+    clearByChannel.mockReset();
+    clearByChannel.mockResolvedValue(undefined);
+    render(
+      <ToastProvider>
+        <AppPanel {...props} protocol="meshcore" isActive />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('Destructive actions'));
+    const select = await screen.findByRole('combobox', { name: 'Channel' });
+    fireEvent.change(select, { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Messages (4)' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Clear Channel 3: #test',
+      }),
+    );
+    await waitFor(() => {
+      expect(clearByChannel).toHaveBeenCalledWith(3, 1, undefined);
+    });
+  });
+
+  it('clears all messages for the history bucket without a protocol identity', async () => {
+    const clearAll = vi.mocked(window.electronAPI.db.clearMeshcoreMessages);
+    clearAll.mockClear();
+    render(
+      <ToastProvider>
+        <AppPanel {...props} protocol="meshcore" isActive />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('Destructive actions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Messages (4)' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Clear 4 Messages' }),
+    );
+    await waitFor(() => {
+      expect(clearAll).toHaveBeenCalledWith(OFFLINE_MESHCORE_IDENTITY_ID);
+    });
+  });
+});

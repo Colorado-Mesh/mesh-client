@@ -34,6 +34,7 @@ import type {
 import type { GeoResolvedPlace, GeoResolvePlaceRequest } from './geoPlace';
 import type {
   LocalApiCredentialsInput,
+  LocalApiFocus,
   LocalApiListenInfo,
   LocalApiStatus,
   MeshProfileId,
@@ -980,7 +981,9 @@ export interface ElectronAPI {
         on_radio?: number | null;
         last_synced_from_radio?: string | null;
       }[],
-      radioSnapshotBefore?: string,
+      radioSnapshotBefore: string | undefined,
+      /** Mesh-profile bucket the batch belongs to (rows default to it; snapshot reset is scoped). */
+      identityId: string,
     ) => Promise<number>;
     updateMeshcoreContactRfTransport: (
       nodeId: number,
@@ -1032,9 +1035,9 @@ export interface ElectronAPI {
     deleteMeshcoreContactsNeverAdvertised: () => Promise<void>;
     deleteMeshcoreContactsByAge: (days: number) => Promise<void>;
     pruneMeshcoreContactsByCount: (maxCount: number) => Promise<DbPruneResult>;
-    clearMeshcoreRepeaters: () => Promise<void>;
-    clearMeshcoreRooms: () => Promise<void>;
-    markAllMeshcoreContactsOffRadio: () => Promise<void>;
+    clearMeshcoreRepeaters: (identityId: string) => Promise<void>;
+    clearMeshcoreRooms: (identityId: string) => Promise<void>;
+    markAllMeshcoreContactsOffRadio: (identityId: string) => Promise<void>;
     getMeshcoreContactCount: () => Promise<number>;
     deleteMeshcoreContactsWithoutPubkey: () => Promise<{
       deleted: number;
@@ -1049,6 +1052,7 @@ export interface ElectronAPI {
     } | null>;
     updateMeshcoreContactNickname: (nodeId: number, nickname: string | null) => Promise<void>;
     updateMeshcoreContactFavorited: (
+      identityId: string,
       nodeId: number,
       favorited: boolean,
       publicKeyHex?: string | null,
@@ -2106,6 +2110,8 @@ export interface ElectronAPI {
       result: { ok: true; messageId?: string } | { ok: false; error: string },
     ) => void;
     pushEvent: (payload: unknown) => void;
+    /** Tell main which identity the focused tab shows, so `/nodes` and `/messages` read its rows. */
+    reportFocus: (focus: LocalApiFocus | null) => void;
   };
   wardrive: {
     start: (opts?: { label?: string; identityId?: string }) => Promise<WardriveSessionSummary>;
@@ -2150,5 +2156,7 @@ export interface ElectronAPI {
       sessionId: string,
       format: 'gpx' | 'geojson' | 'csv' | 'zip',
     ) => Promise<{ cancelled: boolean; path?: string }>;
+    /** Deletes every wardrive session, track point and packet (Clear All Local Data). */
+    clearAll: () => Promise<{ ok: true }>;
   };
 }

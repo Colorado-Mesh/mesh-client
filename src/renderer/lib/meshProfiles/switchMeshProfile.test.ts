@@ -23,6 +23,8 @@ vi.mock('./meshProfileSwitchTeardown', () => ({
   notifyMeshProfileHistoryIdentity: vi.fn(),
 }));
 
+import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
+
 import { hydrateIdentityStoresFromDb } from '../hydrateIdentityStoresFromDb';
 import {
   launchMqttAfterMeshProfileSwitch,
@@ -33,7 +35,11 @@ import {
   disconnectRfAndClearChannelsForMeshProfileSwitch,
   notifyMeshProfileHistoryIdentity,
 } from './meshProfileSwitchTeardown';
-import { switchMeshProfile } from './switchMeshProfile';
+import {
+  bootstrapMeshProfiles,
+  switchMeshProfile,
+  whenMeshProfilesBootstrapped,
+} from './switchMeshProfile';
 
 describe('switchMeshProfile', () => {
   beforeEach(() => {
@@ -73,5 +79,46 @@ describe('switchMeshProfile', () => {
     const notifyOrder = vi.mocked(notifyMeshProfileHistoryIdentity).mock.invocationCallOrder[0];
     const launchOrder = vi.mocked(launchMqttAfterMeshProfileSwitch).mock.invocationCallOrder[0];
     expect(notifyOrder).toBeLessThan(launchOrder);
+  });
+});
+
+describe('bootstrapMeshProfiles', () => {
+  const profiles = [
+    { id: 'home', name: 'Home', notes: '', archived: false, createdAt: 1 },
+    { id: 'travel', name: 'Travel', notes: '', archived: false, createdAt: 1 },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
+    vi.mocked(window.electronAPI.meshProfiles.list).mockResolvedValue(profiles);
+  });
+
+  it('rebinds runtime history identities to an active travel profile at launch', async () => {
+    vi.mocked(window.electronAPI.appSettings.getAll).mockResolvedValue({
+      'meshProfiles.activeId': 'travel',
+    });
+    await bootstrapMeshProfiles();
+    const travel = meshProfileMtMcIdentityIds('travel');
+    expect(hydrateIdentityStoresFromDb).toHaveBeenCalledWith(
+      'meshcore',
+      travel.meshcore,
+      expect.objectContaining({ messages: true, nodes: true }),
+    );
+    expect(notifyMeshProfileHistoryIdentity).toHaveBeenCalledWith(travel);
+    // Stores hold the profile's history before the runtimes point ingest at it.
+    const hydrateOrder = vi.mocked(hydrateIdentityStoresFromDb).mock.invocationCallOrder.at(-1);
+    const notifyOrder = vi.mocked(notifyMeshProfileHistoryIdentity).mock.invocationCallOrder[0];
+    expect(hydrateOrder).toBeLessThan(notifyOrder);
+    await expect(whenMeshProfilesBootstrapped()).resolves.toBeUndefined();
+  });
+
+  it('leaves Home on the offline identities the runtimes already use', async () => {
+    vi.mocked(window.electronAPI.appSettings.getAll).mockResolvedValue({
+      'meshProfiles.activeId': 'home',
+    });
+    await bootstrapMeshProfiles();
+    expect(notifyMeshProfileHistoryIdentity).not.toHaveBeenCalled();
+    await expect(whenMeshProfilesBootstrapped()).resolves.toBeUndefined();
   });
 });

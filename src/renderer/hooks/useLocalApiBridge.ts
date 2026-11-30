@@ -7,11 +7,23 @@ import type { IdentityId } from '@/renderer/lib/types';
 import { LINK_UP_STATUSES, useConnectionStore } from '@/renderer/stores/connectionStore';
 import type { IdentityRecord } from '@/renderer/stores/identityStore';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
+import { isMeshProtocol } from '@/shared/meshProtocol';
 
 /**
  * Handles local API send requests from the main-process HTTP server on the active identity.
  */
 export function useLocalApiBridge(identityId: IdentityId | null): void {
+  const protocol = useIdentityStore((s) =>
+    identityId ? s.identities[identityId]?.protocol.type : undefined,
+  );
+
+  // Main scopes /nodes and /messages to this identity; null until its record exists.
+  useEffect(() => {
+    window.electronAPI.localApi.reportFocus(
+      identityId && protocol && isMeshProtocol(protocol) ? { identityId, protocol } : null,
+    );
+  }, [identityId, protocol]);
+
   useEffect(() => {
     const unsub = window.electronAPI.localApi.onSendRequest(({ id, body }) => {
       void (async () => {

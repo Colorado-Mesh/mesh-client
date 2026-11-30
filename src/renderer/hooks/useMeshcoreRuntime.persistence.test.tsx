@@ -6,7 +6,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
+
 import { meshcoreChatStubNodeIdFromDisplayName } from '../lib/meshcoreUtils';
+import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
 
 const SENDER_ID = 0x12345678;
@@ -371,6 +374,51 @@ describe('useMeshcoreRuntime mount hydration', () => {
         timestamp: ts,
       }),
     );
+  });
+
+  it('saves MQTT chat under the active mesh profile while no radio identity is bound', async () => {
+    mockMountHydration({ messages: [] });
+    setMeshProfileState({
+      profiles: [
+        { id: 'home', name: 'Home', notes: '', archived: false, createdAt: 1 },
+        { id: 'travel', name: 'Travel', notes: '', archived: false, createdAt: 1 },
+      ],
+      activeProfileId: 'travel',
+      loaded: true,
+    });
+    try {
+      let meshcoreChatHandler: ((raw: unknown) => void) | undefined;
+      vi.mocked(window.electronAPI.mqtt.onMeshcoreChat).mockImplementation((cb) => {
+        meshcoreChatHandler = cb;
+        return () => {};
+      });
+      vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mockClear();
+      renderHook(() => useMeshcoreRuntime());
+      await waitFor(() => {
+        expect(meshcoreChatHandler).toBeDefined();
+      });
+      act(() => {
+        meshcoreChatHandler!({
+          text: 'SynthUser: travel body',
+          channelIdx: 0,
+          senderName: 'SynthUser',
+          senderNodeId: 0xabcd1235,
+          timestamp: Date.now(),
+        });
+      });
+      await waitFor(() => {
+        expect(window.electronAPI.db.saveMeshcoreMessage).toHaveBeenCalled();
+      });
+      // With no live identity (launch, or after a disconnect) the fallback is the profile, not Home.
+      expect(vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({
+          identity_id: meshProfileMtMcIdentityIds('travel').meshcore,
+          payload: 'travel body',
+        }),
+      );
+    } finally {
+      setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
+    }
   });
 
   it('mqtt placeholder persistence does not overwrite an existing real contact name', async () => {

@@ -16,7 +16,8 @@ export interface MeshcoreDeviceBackupBridgeDeps {
   contacts: readonly MeshCoreContactRaw[];
   selfName?: string;
   selfPublicKey?: Uint8Array;
-  nodeId: number | null;
+  /** Read at export time: the node number can arrive after the bridge was built. */
+  getNodeId: () => number | null;
   setChannel: (idx: number, name: string, secret: Uint8Array) => Promise<void>;
   deleteChannel: (idx: number) => Promise<void>;
   getContactsFromRadio: () => Promise<MeshCoreContactRaw[]>;
@@ -48,9 +49,10 @@ export function createMeshcoreDeviceBackupBridge(deps: MeshcoreDeviceBackupBridg
       const contactSlots = deps.contacts
         .map(contactRawToSlot)
         .filter((c): c is MeshcoreContactSlot => !!c);
+      const nodeId = deps.getNodeId();
       const keys =
-        deps.selfPublicKey && deps.nodeId != null
-          ? buildDefaultKeyMaterial('meshcore', deps.nodeId, deps.selfPublicKey)
+        deps.selfPublicKey && nodeId != null
+          ? buildDefaultKeyMaterial('meshcore', nodeId, deps.selfPublicKey)
           : undefined;
       const companion = buildMeshcoreCompanionJson({
         name: deps.selfName,

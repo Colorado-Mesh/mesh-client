@@ -7,6 +7,7 @@ import {
   type DeviceBackupExportDialogResult,
   type DeviceBackupImportDialogResult,
 } from '../shared/deviceBackupTypes';
+import { logCaughtDebug } from './caughtErrorPolicy';
 import { readFileUpTo } from './readFileUpTo';
 import { sanitizeLogMessage } from './sanitize-log-message';
 
@@ -22,6 +23,29 @@ function validateExportContent(content: unknown): string | null {
   if (typeof content !== 'string') return null;
   if (Buffer.byteLength(content, 'utf8') > DEVICE_BACKUP_MAX_BYTES) return null;
   return content;
+}
+
+/** Backups hold channel secrets in plain text; same mode as the identity vault. */
+const BACKUP_FILE_MODE = 0o600;
+
+/**
+ * Write `content` readable by the owner only. `open` applies the mode only when it creates the
+ * file, so an existing file is truncated, then narrowed with chmod, then written: the secrets
+ * never sit in a wider-mode file. A chmod refusal (FAT volumes, Windows ACLs) does not stop the
+ * export; the file keeps whatever the volume allows.
+ */
+async function writeOwnerOnlyFile(filePath: string, content: string): Promise<void> {
+  const handle = await fs.promises.open(filePath, 'w', BACKUP_FILE_MODE);
+  try {
+    try {
+      await handle.chmod(BACKUP_FILE_MODE);
+    } catch (e: unknown) {
+      logCaughtDebug('device-backup-file:chmod', e);
+    }
+    await handle.writeFile(content, 'utf8');
+  } finally {
+    await handle.close();
+  }
 }
 
 export async function showDeviceBackupExportDialog(
@@ -49,7 +73,7 @@ export async function showDeviceBackupExportDialog(
     return { cancelled: true };
   }
   try {
-    await fs.promises.writeFile(result.filePath, content, 'utf8');
+    await writeOwnerOnlyFile(result.filePath, content);
     return { cancelled: false, path: result.filePath };
   } catch (e: unknown) {
     console.warn(

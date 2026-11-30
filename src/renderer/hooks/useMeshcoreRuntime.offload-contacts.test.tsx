@@ -4,11 +4,14 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 import { touch } from '@/shared/touch';
 
 import type * as CapacityPush from '../lib/meshcore/meshcoreContactCapacityPush';
 import { isMeshcoreOffloadAbortError } from '../lib/meshcoreOffload';
 import { pubkeyToNodeId } from '../lib/meshcoreUtils';
+import { ensureMeshProfileIdentitiesForProfile } from '../lib/meshProfiles/ensureMeshProfileIdentities';
+import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 
 type OffloadRunner = CapacityPush.MeshcoreContactsFullOffloadRunner;
 
@@ -267,6 +270,8 @@ describe('useMeshcoreRuntime offloadContactsFromRadio', () => {
           on_radio: 1,
         }),
       ]),
+      undefined,
+      expect.any(String),
     );
     expect(removeContactMock).toHaveBeenCalledWith(PEER_PUBKEY);
     expect(removeContactMock).not.toHaveBeenCalledWith(SELF_PUBKEY);
@@ -347,6 +352,8 @@ describe('useMeshcoreRuntime offloadContactsFromRadio', () => {
           adv_name: freshName,
         }),
       ]),
+      undefined,
+      expect.any(String),
     );
   });
 
@@ -463,5 +470,44 @@ describe('useMeshcoreRuntime offloadContactsFromRadio', () => {
       await expect(runner()).resolves.toBe(0);
     });
     expect(removeContactMock).toHaveBeenCalledWith(PEER_PUBKEY);
+  });
+
+  it('saves radio contact syncs and offloads under the active mesh profile', async () => {
+    const travelMc = meshProfileMtMcIdentityIds('travel').meshcore;
+    setMeshProfileState({
+      profiles: [
+        { id: 'home', name: 'Home', notes: '', archived: false, createdAt: 1 },
+        { id: 'travel', name: 'Travel', notes: '', archived: false, createdAt: 1 },
+      ],
+      activeProfileId: 'travel',
+      loaded: true,
+    });
+    ensureMeshProfileIdentitiesForProfile('travel');
+    try {
+      const port = makeMockSerialPort();
+      Object.defineProperty(navigator, 'serial', {
+        configurable: true,
+        value: { requestPort: vi.fn().mockResolvedValue(port) },
+      });
+      vi.mocked(window.electronAPI.db.saveMeshcoreContactsBatch).mockClear();
+      const { result } = renderHook(() => useMeshcoreRuntime());
+      await act(async () => {
+        await result.current.connect('serial');
+      });
+      await waitFor(() => {
+        expect(result.current.state.status).toBe('configured');
+      });
+      await act(async () => {
+        await result.current.offloadContactsFromRadio();
+      });
+
+      const batchCalls = vi.mocked(window.electronAPI.db.saveMeshcoreContactsBatch).mock.calls;
+      // Connect sync plus offload; every batch names the travel bucket, none falls back to Home.
+      expect(batchCalls.length).toBeGreaterThanOrEqual(2);
+      for (const call of batchCalls) expect(call[2]).toBe(travelMc);
+      expect(window.electronAPI.db.markAllMeshcoreContactsOffRadio).toHaveBeenCalledWith(travelMc);
+    } finally {
+      setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
+    }
   });
 });

@@ -106,6 +106,7 @@ import { outboxIdentityIdForInsert } from './chatOutboxIdentity';
 import { showCrashReportDialog } from './crash-report-dialog';
 import {
   addContactToGroup,
+  clearMeshcoreRepeatersOn,
   clearMeshcoreRoomsOn,
   closeDatabase,
   createContactGroup,
@@ -131,6 +132,7 @@ import {
   initDatabase,
   isDatabaseSchemaTooNewError,
   isDatabaseSchemaUpgradeDeclinedError,
+  markAllMeshcoreContactsOffRadioOn,
   MAX_SAVE_NODES_BATCH,
   mergeDatabase,
   type MeshcoreContactUpsertParams,
@@ -153,6 +155,7 @@ import {
   searchMessages,
   toNodeUpsertParams,
   updateContactGroup,
+  updateMeshcoreContactFavoritedOn,
   upsertMeshcorePathHistory,
   upsertNodePath,
   wasDatabaseCreatedThisLaunch,
@@ -6113,7 +6116,7 @@ ipcMain.handle('db:saveMeshcoreContact', (event, contact) => {
 
 ipcMain.handle(
   'db:saveMeshcoreContactsBatch',
-  (event, contacts: unknown, radioSnapshotBefore: unknown) => {
+  (event, contacts: unknown, radioSnapshotBefore: unknown, identityId: unknown) => {
     if (!validateIpcSender(event))
       throw new Error('db:saveMeshcoreContactsBatch: unauthorized sender');
     try {
@@ -6121,6 +6124,8 @@ ipcMain.handle(
       if (!Array.isArray(contacts)) {
         throw new Error('db:saveMeshcoreContactsBatch: contacts must be an array');
       }
+      // The batch's mesh profile: rows default to it and the snapshot reset touches only it.
+      const identity = resolvePersistedMtMcIdentityId(identityId, 'db:saveMeshcoreContactsBatch');
       if (
         radioSnapshotBefore !== undefined &&
         (typeof radioSnapshotBefore !== 'string' ||
@@ -6136,7 +6141,7 @@ ipcMain.handle(
           rows.push(meshcoreContactInputToUpsertParams(contact));
         }
       }
-      return saveMeshcoreContactsBatch(rows, radioSnapshotBefore);
+      return saveMeshcoreContactsBatch(rows, radioSnapshotBefore, identity);
     } catch (err) {
       finishDbIpcHandler('db:saveMeshcoreContactsBatch', err);
     }
@@ -6196,10 +6201,20 @@ ipcMain.handle(
 
 ipcMain.handle(
   'db:updateMeshcoreContactFavorited',
-  (event, nodeId: number, favorited: boolean, publicKeyHex?: string | null) => {
+  (
+    event,
+    identityId: unknown,
+    nodeId: number,
+    favorited: boolean,
+    publicKeyHex?: string | null,
+  ) => {
     if (!validateIpcSender(event))
       throw new Error('db:updateMeshcoreContactFavorited: unauthorized sender');
     try {
+      const identity = resolvePersistedMtMcIdentityId(
+        identityId,
+        'db:updateMeshcoreContactFavorited',
+      );
       const id = safeNonNegativeInt(nodeId);
       if (typeof favorited !== 'boolean') {
         throw new Error('db:updateMeshcoreContactFavorited: favorited must be a boolean');
@@ -6212,22 +6227,7 @@ ipcMain.handle(
       }
       const db = getDbForIpc('db:updateMeshcoreContactFavorited');
       if (!db) return null;
-      const run = db
-        .prepareOnce('UPDATE meshcore_contacts SET favorited = ? WHERE node_id = ?')
-        .run(favorited ? 1 : 0, id);
-      if (run.changes > 0) return run;
-      const hex = publicKeyHex?.replace(/\s/g, '') ?? '';
-      if (!hex) {
-        throw new Error(
-          'db:updateMeshcoreContactFavorited: contact not in database; public_key required to create row',
-        );
-      }
-      db.prepareOnce(
-        `INSERT INTO meshcore_contacts (node_id, public_key, favorited)
-         VALUES (?, ?, ?)
-         ON CONFLICT(node_id) DO UPDATE SET favorited = excluded.favorited`,
-      ).run(id, hex, favorited ? 1 : 0);
-      return { changes: 1 };
+      return updateMeshcoreContactFavoritedOn(db, identity, id, favorited, publicKeyHex);
     } catch (err) {
       finishDbIpcHandler('db:updateMeshcoreContactFavorited', err);
     }
@@ -6485,45 +6485,47 @@ ipcMain.handle('db:clearMeshcoreContacts', (event, identityId: unknown) => {
 });
 
 // Deletes only non-favorited Repeater-type contacts (contact_type = 2), leaving Chat and Room contacts intact.
-ipcMain.handle('db:clearMeshcoreRepeaters', (event) => {
+ipcMain.handle('db:clearMeshcoreRepeaters', (event, identityId: unknown) => {
   if (!validateIpcSender(event)) {
     throw new Error('IPC sender validation failed');
   }
   try {
     const db = getDbForIpc('db:clearMeshcoreRepeaters');
     if (!db) return { changes: 0 };
-    return db
-      .prepareOnce(
-        'DELETE FROM meshcore_contacts WHERE contact_type = 2 AND COALESCE(favorited, 0) = 0',
-      )
-      .run();
+    const identity = resolvePersistedMtMcIdentityId(identityId, 'db:clearMeshcoreRepeaters');
+    return clearMeshcoreRepeatersOn(db, identity);
   } catch (err) {
     finishDbIpcHandler('db:clearMeshcoreRepeaters', err);
   }
 });
 
 // Deletes only non-favorited Room-type contacts (contact_type = 3), leaving Chat and Repeater contacts intact.
-ipcMain.handle('db:clearMeshcoreRooms', (event) => {
+ipcMain.handle('db:clearMeshcoreRooms', (event, identityId: unknown) => {
   if (!validateIpcSender(event)) {
     throw new Error('IPC sender validation failed');
   }
   try {
     const db = getDbForIpc('db:clearMeshcoreRooms');
     if (!db) return { changes: 0 };
-    return clearMeshcoreRoomsOn(db);
+    const identity = resolvePersistedMtMcIdentityId(identityId, 'db:clearMeshcoreRooms');
+    return clearMeshcoreRoomsOn(db, identity);
   } catch (err) {
     finishDbIpcHandler('db:clearMeshcoreRooms', err);
   }
 });
 
-// Marks all contacts as not on radio (on_radio = 0).
-ipcMain.handle('db:markAllMeshcoreContactsOffRadio', (event) => {
+// Marks one mesh profile's contacts as not on radio (on_radio = 0).
+ipcMain.handle('db:markAllMeshcoreContactsOffRadio', (event, identityId: unknown) => {
   if (!validateIpcSender(event))
     throw new Error('db:markAllMeshcoreContactsOffRadio: unauthorized sender');
   try {
     const db = getDbForIpc('db:markAllMeshcoreContactsOffRadio');
     if (!db) return { changes: 0 };
-    return db.prepareOnce('UPDATE meshcore_contacts SET on_radio = 0').run();
+    const identity = resolvePersistedMtMcIdentityId(
+      identityId,
+      'db:markAllMeshcoreContactsOffRadio',
+    );
+    return markAllMeshcoreContactsOffRadioOn(db, identity);
   } catch (err) {
     finishDbIpcHandler('db:markAllMeshcoreContactsOffRadio', err);
   }
@@ -7515,6 +7517,7 @@ async function registerWardriveIpcWithFallback(): Promise<void> {
         deps: {
           getDatabase: () => ReturnType<typeof getDatabase>;
           getMainWindow: () => BrowserWindow | null;
+          assertIpcSender: typeof assertIpcSender;
         },
       ) => void;
     };
@@ -7525,6 +7528,8 @@ async function registerWardriveIpcWithFallback(): Promise<void> {
         return db;
       },
       getMainWindow: () => mainWindow,
+      // Main's guard: the sibling bundle's own copy would miss the session:clearData fence.
+      assertIpcSender,
     });
   } catch (err: unknown) {
     console.error(

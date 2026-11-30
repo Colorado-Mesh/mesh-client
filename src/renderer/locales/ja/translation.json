@@ -9477,7 +9477,6 @@
     "startAria": "Start site planner: click the map to place sites",
     "stopAria": "Stop site planner",
     "panelAria": "Site planner parameters and site list",
-    "hint": "Click the map to add a site. Rings use free-space link budget only.",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9501,11 +9500,10 @@
     "overlayName": "Site plan",
     "meshcomCountry": "国・地域",
     "meshcomCountryAria": "MeshCom カントリー プロファイル (ファームウェア固定 RF)",
-    "meshcomFixedRf": "ファームウェア: {{freq}}、SF{{sf}}、{{bw}} kHz"
+    "meshcomFixedRf": "ファームウェア: {{freq}}、SF{{sf}}、{{bw}} kHz",
+    "hintHorizon": "マップをクリックしてサイトを追加します。リングは自由空間の範囲を示し、電波の地平線で上限が決まります。"
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "チャンネルパックプラスユーザー、LoRa、およびデバイス構成スライスをChannelSet URL以外にエクスポートします。",
     "exportButton": "デバイスのバックアップをエクスポート…",
     "exportAria": "デバイスのフルバックアップをファイルにエクスポート",
     "exporting": "書き出し中…",
@@ -9533,8 +9531,16 @@
     "conflictMerge": "統合（既存のスロットを維持し、追加または更新）",
     "conflictReplace": "置き換え（リストを上書き）",
     "importConfirmTitle": "デバイスのバックアップを適用しますか？",
-    "importConfirmBody": "インポートモード：{{mode}}。ラジオ設定と連絡先が変更される可能性があります。",
-    "importConfirmButton": "バックアップを適用"
+    "importConfirmButton": "バックアップを適用",
+    "meshcoreExportDescription": "チャンネルとそのキー、連絡先、ノード名、公開キーを保存します。秘密鍵は含まれません。秘密鍵はキーのバックアップ/復元に保存されます。",
+    "meshtasticExportDescription": "有効なチャンネルを、そのキー、オーナー名、およびLoRa設定とともに保存します。秘密鍵は含まれません。秘密鍵はキーのバックアップ／復元で保持されます。",
+    "fileHoldsChannelKeys": "バックアップファイルには、チャンネルキーがプレーンテキストで保存されています。非公開の場所に保管してください。",
+    "importSummary": "バックアップが適用されました。書き込まれたチャンネル：{{channels}}。書き込まれた連絡先：{{contacts}}。スキップされた連絡先：{{skipped}}。",
+    "importSummaryWithRadio": "バックアップが適用されました。書き込まれたチャンネル：{{channels}}。書き込まれた連絡先：{{contacts}}。スキップされた連絡先：{{skipped}}。無線設定が適用されました。",
+    "importNothingApplied": "何も書き込まれていませんでした。無線機にはすでにファイル内のすべてが保存されているか、ファイルには復元するものが何もありません。",
+    "invalidContents": "バックアップファイルに無効なエントリがあります。何も変更されていません。",
+    "importConfirmBodyMerge": "結合すると、ファイルのチャンネルと連絡先が無線に追加されます。無線機は、独自の名称と無線機設定を保持します。",
+    "importConfirmBodyReplace": "[置換]を選択すると、チャンネルと連絡先がファイル内のものに上書きされ、ファイルに保存されている名前と無線設定が適用されます。"
   },
   "localApi": {
     "sectionTitle": "Local API",
@@ -9557,7 +9563,10 @@
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "ローカル API を有効にする前に、ユーザー ID とパスワードを保存してください。",
     "passwordTooShort": "パスワードは{{min}}文字以上にしてください。",
-    "passwordHint": "{{min}}文字以上。長いランダムな秘密を推奨します。同一マシン上のプロセスは Basic 認証を高速に試せます。"
+    "passwordHint": "{{min}}文字以上。長いランダムな秘密を推奨します。同一マシン上のプロセスは Basic 認証を高速に試せます。",
+    "userIdColon": "ユーザーIDにコロン（:）を含めることはできません。",
+    "portInUse": "ポート{{port}}は別のプログラムが使用中です。別のポートを選択して適用し、ローカルAPIを再度有効にしてください。",
+    "notListening": "ローカルAPIは有効ですが、ポート{{port}}でリッスンしていません。別のプログラムがそのポートを使用している可能性があります。別のポートを適用してください。"
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

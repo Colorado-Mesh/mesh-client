@@ -3,6 +3,20 @@ import type { MeshProtocol } from './meshProtocol';
 
 export type WardriveExportFormat = 'gpx' | 'geojson' | 'csv' | 'zip';
 
+/** True when lat/lon is a finite WGS84 position (GPX and GeoJSON both require the range). */
+export function isValidWardriveLatLon(lat: unknown, lon: unknown): boolean {
+  return (
+    typeof lat === 'number' &&
+    typeof lon === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lon >= -180 &&
+    lon <= 180
+  );
+}
+
 export interface WardriveStartOptions {
   label?: string;
   identityId?: string;

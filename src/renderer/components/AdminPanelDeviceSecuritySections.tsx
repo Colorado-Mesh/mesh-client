@@ -15,6 +15,7 @@ import { SECURITY_EXTRA_FIELDS } from '@/renderer/lib/meshtastic/meshtasticExtra
 import { useRadioProvider } from '@/renderer/lib/radio/providerFactory';
 import { base64ToBytes, bytesToBase64, isValidBase64Key } from '@/renderer/lib/securityKeyBytes';
 import type { ConfigTargetContext, MeshProtocol } from '@/renderer/lib/types';
+import type { DeviceBackupApplySummary } from '@/shared/deviceBackupTypes';
 
 import { ConfigApplyNotice } from './ConfigApplyNotice';
 import { DeviceBackupSection } from './DeviceBackupSection';
@@ -42,7 +43,10 @@ export interface AdminPanelDeviceSecuritySectionsProps {
   meshcorePublicKey?: Uint8Array | null;
   meshcoreNodeId?: number | null;
   onExportDeviceBackup?: () => Promise<string | null>;
-  onImportDeviceBackup?: (raw: string, mode: 'replace' | 'merge') => Promise<void>;
+  onImportDeviceBackup?: (
+    raw: string,
+    mode: 'replace' | 'merge',
+  ) => Promise<DeviceBackupApplySummary | undefined>;
 }
 
 function ConfigToggle({
@@ -480,8 +484,8 @@ export function AdminPanelDeviceSecuritySections({
           <DeviceBackupSection
             description={
               showMeshtasticAdmin
-                ? t('deviceBackup.meshtasticDescription')
-                : t('deviceBackup.meshcoreDescription')
+                ? t('deviceBackup.meshtasticExportDescription')
+                : t('deviceBackup.meshcoreExportDescription')
             }
             defaultFileName={
               showMeshtasticAdmin

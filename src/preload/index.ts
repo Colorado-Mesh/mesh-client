@@ -686,8 +686,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
         on_radio?: number | null;
         last_synced_from_radio?: string | null;
       }[],
-      radioSnapshotBefore?: string,
-    ) => ipcRenderer.invoke('db:saveMeshcoreContactsBatch', contacts, radioSnapshotBefore),
+      radioSnapshotBefore: string | undefined,
+      identityId: string,
+    ) =>
+      ipcRenderer.invoke('db:saveMeshcoreContactsBatch', contacts, radioSnapshotBefore, identityId),
     updateMeshcoreContactRfTransport: (
       nodeId: number,
       transportScope: number | null,
@@ -771,9 +773,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('db:deleteMeshcoreContactsByAge', days),
     pruneMeshcoreContactsByCount: (maxCount: number) =>
       ipcRenderer.invoke('db:pruneMeshcoreContactsByCount', maxCount),
-    clearMeshcoreRepeaters: () => ipcRenderer.invoke('db:clearMeshcoreRepeaters'),
-    clearMeshcoreRooms: () => ipcRenderer.invoke('db:clearMeshcoreRooms'),
-    markAllMeshcoreContactsOffRadio: () => ipcRenderer.invoke('db:markAllMeshcoreContactsOffRadio'),
+    clearMeshcoreRepeaters: (identityId: string) =>
+      ipcRenderer.invoke('db:clearMeshcoreRepeaters', identityId),
+    clearMeshcoreRooms: (identityId: string) =>
+      ipcRenderer.invoke('db:clearMeshcoreRooms', identityId),
+    markAllMeshcoreContactsOffRadio: (identityId: string) =>
+      ipcRenderer.invoke('db:markAllMeshcoreContactsOffRadio', identityId),
     getMeshcoreContactCount: () => ipcRenderer.invoke('db:getMeshcoreContactCount'),
     deleteMeshcoreContactsWithoutPubkey: () =>
       ipcRenderer.invoke('db:deleteMeshcoreContactsWithoutPubkey'),
@@ -785,10 +790,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
     updateMeshcoreContactNickname: (nodeId: number, nickname: string | null) =>
       ipcRenderer.invoke('db:updateMeshcoreContactNickname', nodeId, nickname),
     updateMeshcoreContactFavorited: (
+      identityId: string,
       nodeId: number,
       favorited: boolean,
       publicKeyHex?: string | null,
-    ) => ipcRenderer.invoke('db:updateMeshcoreContactFavorited', nodeId, favorited, publicKeyHex),
+    ) =>
+      ipcRenderer.invoke(
+        'db:updateMeshcoreContactFavorited',
+        identityId,
+        nodeId,
+        favorited,
+        publicKeyHex,
+      ),
     savePositionHistory: (
       nodeId: number,
       lat: number,
@@ -2337,6 +2350,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     pushEvent: (payload) => {
       ipcRenderer.send('localApi:bridgePushEvent', payload);
     },
+    reportFocus: (focus) => {
+      ipcRenderer.send('localApi:bridgeFocus', focus);
+    },
   },
   wardrive: {
     start: (opts?: { label?: string; identityId?: string }) =>
@@ -2372,5 +2388,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     }) => ipcRenderer.invoke('wardrive:recordPacket', input),
     export: (sessionId: string, format: 'gpx' | 'geojson' | 'csv' | 'zip') =>
       ipcRenderer.invoke('wardrive:export', sessionId, format),
+    clearAll: () => ipcRenderer.invoke('wardrive:clearAll'),
   },
 } satisfies ElectronAPI);

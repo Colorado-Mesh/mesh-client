@@ -240,6 +240,108 @@ describe(
       db.close();
     });
 
+    /** The four dedup indexes as builds before the identity-scoped keys created them. */
+    const PRE_IDENTITY_DEDUP_INDEXES = `
+      DROP INDEX IF EXISTS idx_reaction_dedup;
+      DROP INDEX IF EXISTS idx_msg_packet_dedup;
+      DROP INDEX IF EXISTS idx_mc_msg_dedup;
+      DROP INDEX IF EXISTS idx_mc_msg_dedup_null_sender;
+      CREATE UNIQUE INDEX idx_reaction_dedup ON messages(sender_id, reply_id, emoji)
+        WHERE emoji IS NOT NULL AND reply_id IS NOT NULL;
+      CREATE UNIQUE INDEX idx_msg_packet_dedup ON messages(sender_id, packet_id)
+        WHERE packet_id IS NOT NULL;
+      CREATE UNIQUE INDEX idx_mc_msg_dedup
+        ON meshcore_messages(sender_id, timestamp, channel_idx, payload, COALESCE(to_node, -1))
+        WHERE sender_id IS NOT NULL;
+      CREATE UNIQUE INDEX idx_mc_msg_dedup_null_sender
+        ON meshcore_messages(timestamp, channel_idx, payload, COALESCE(to_node, -1))
+        WHERE sender_id IS NULL;`;
+
+    it('dedup indexes keep one copy of a packet per mesh profile after upgrade', () => {
+      const db = openFreshUpgradedDb('identity-dedup.db');
+      try {
+        db.execScript(PRE_IDENTITY_DEDUP_INDEXES);
+        const mt = db.prepareOnce(
+          `INSERT OR IGNORE INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp, packet_id, reply_id, emoji)
+           VALUES (?, 42, 'n', ?, 0, 1000, ?, ?, ?)`,
+        );
+        const mc = db.prepareOnce(
+          `INSERT OR IGNORE INTO meshcore_messages (identity_id, sender_id, payload, channel_idx, timestamp)
+           VALUES (?, ?, 'room post', -2, 5000)`,
+        );
+        mt.run('offline-meshtastic', 'sf', 999, null, null);
+        mt.run('offline-meshtastic', 'tapback', null, 7, 10);
+        mc.run('offline-meshcore', 7);
+        mc.run('offline-meshcore', null);
+        db.pragma('user_version = 57');
+        runSchemaUpgrade(db);
+        runSchemaUpgrade(db);
+        // A second profile hearing the same packet keeps its own copy.
+        expect(mt.run('mp:travel:mt', 'sf', 999, null, null).changes).toBe(1);
+        expect(mt.run('mp:travel:mt', 'tapback', null, 7, 10).changes).toBe(1);
+        expect(mc.run('mp:travel:mc', 7).changes).toBe(1);
+        expect(mc.run('mp:travel:mc', null).changes).toBe(1);
+        // The same packet again in the same profile is still a duplicate.
+        expect(mt.run('mp:travel:mt', 'sf', 999, null, null).changes).toBe(0);
+        expect(mt.run('mp:travel:mt', 'tapback', null, 7, 10).changes).toBe(0);
+        expect(mc.run('mp:travel:mc', 7).changes).toBe(0);
+        expect(mc.run('mp:travel:mc', null).changes).toBe(0);
+        expect(
+          (db.prepareOnce('SELECT COUNT(*) AS c FROM messages').get() as { c: number }).c,
+        ).toBe(4);
+        expect(
+          (db.prepareOnce('SELECT COUNT(*) AS c FROM meshcore_messages').get() as { c: number }).c,
+        ).toBe(4);
+      } finally {
+        db.close();
+      }
+    });
+
+    it('rebuilt dedup indexes collapse duplicates only within one mesh profile', () => {
+      const db = openFreshUpgradedDb('identity-dedup-dirty.db');
+      try {
+        db.execScript(`DROP INDEX idx_msg_packet_dedup; DROP INDEX idx_reaction_dedup;
+          DROP INDEX idx_mc_msg_dedup; DROP INDEX idx_mc_msg_dedup_null_sender;`);
+        const mt = db.prepareOnce(
+          `INSERT INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp, packet_id)
+           VALUES (?, 42, 'n', 'p', 0, 1000, 999)`,
+        );
+        const mc = db.prepareOnce(
+          `INSERT INTO meshcore_messages (identity_id, sender_id, payload, channel_idx, timestamp)
+           VALUES (?, 7, 'room post', -2, 5000)`,
+        );
+        for (const identity of ['offline-meshtastic', 'offline-meshtastic', 'mp:travel:mt']) {
+          mt.run(identity);
+        }
+        for (const identity of ['offline-meshcore', 'offline-meshcore', 'mp:travel:mc']) {
+          mc.run(identity);
+        }
+        db.pragma('user_version = 57');
+        runSchemaUpgrade(db);
+        expect(
+          db.prepareOnce('SELECT identity_id FROM messages ORDER BY identity_id').all(),
+        ).toEqual([{ identity_id: 'mp:travel:mt' }, { identity_id: 'offline-meshtastic' }]);
+        expect(
+          db.prepareOnce('SELECT identity_id FROM meshcore_messages ORDER BY identity_id').all(),
+        ).toEqual([{ identity_id: 'mp:travel:mc' }, { identity_id: 'offline-meshcore' }]);
+        const before = db
+          .prepareOnce(
+            "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%dedup%' ORDER BY name",
+          )
+          .all();
+        runSchemaUpgrade(db);
+        expect(
+          db
+            .prepareOnce(
+              "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%dedup%' ORDER BY name",
+            )
+            .all(),
+        ).toEqual(before);
+      } finally {
+        db.close();
+      }
+    });
+
     it('idx_mc_msg_dedup: UPDATE by natural key upgrades sending row to acked', () => {
       const db = openFreshUpgradedDb('mc-upsert.db');
       const senderId = 42;

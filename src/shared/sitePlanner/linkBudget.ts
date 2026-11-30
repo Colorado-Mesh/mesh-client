@@ -77,11 +77,37 @@ export function linkMarginDb(params: LoRaLinkBudgetParams, distanceM: number): n
   );
 }
 
+/** Effective earth radius factor for standard atmospheric refraction. */
+const EARTH_RADIUS_K = 4 / 3;
+const EARTH_RADIUS_M = 6_371_000;
+/** sqrt(2 * k * R) in metres per sqrt(metre of height): about 4,122 m, i.e. 4.12 km. */
+const HORIZON_M_PER_SQRT_M = Math.sqrt(2 * EARTH_RADIUS_K * EARTH_RADIUS_M);
+
+/**
+ * Radio horizon between two antennas over a smooth 4/3 earth:
+ * d = sqrt(2kR h1) + sqrt(2kR h2), so d km is about 4.12 * (sqrt(h1 m) + sqrt(h2 m)).
+ * Negative heights count as 0.
+ */
+export function radioHorizonM(heightAM: number, heightBM: number): number {
+  const a = Number.isFinite(heightAM) ? Math.max(0, heightAM) : 0;
+  const b = Number.isFinite(heightBM) ? Math.max(0, heightBM) : 0;
+  return HORIZON_M_PER_SQRT_M * (Math.sqrt(a) + Math.sqrt(b));
+}
+
+/**
+ * Free-space range at which the margin falls to `requiredMarginDb`, capped at the radio horizon
+ * of both antenna heights (the far end defaults to the transmit height) and at `maxDistanceM`.
+ */
 export function estimateMaxRangeM(
   params: LoRaLinkBudgetParams,
   opts?: { maxDistanceM?: number; requiredMarginDb?: number },
 ): number {
-  const maxM = opts?.maxDistanceM ?? 50_000;
+  const horizonM = radioHorizonM(
+    params.txAntennaHeightM,
+    params.rxAntennaHeightM ?? params.txAntennaHeightM,
+  );
+  const maxM = Math.min(opts?.maxDistanceM ?? 50_000, horizonM);
+  if (!(maxM > 0)) return 0;
   const required = opts?.requiredMarginDb ?? 0;
   if (linkMarginDb(params, 1) < required) return 0;
   if (linkMarginDb(params, maxM) >= required) return maxM;

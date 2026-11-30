@@ -245,8 +245,11 @@ export const adminSurface: SettingsSearchSurface = {
     'securityPanel.working': 'busy label inside the indexed Key Backup section',
     'securityPanel.otherBackupsCount': 'status text inside the indexed Key Backup section',
     'common.cancel': 'dialog dismiss control shared with ConfirmModal',
-    'deviceBackup.meshcoreDescription': 'intro text for indexed MeshCore device backup section',
-    'deviceBackup.meshtasticDescription': 'intro text for indexed Meshtastic device backup section',
+    'deviceBackup.meshcoreExportDescription':
+      'intro text for indexed MeshCore device backup section',
+    'deviceBackup.meshtasticExportDescription':
+      'intro text for indexed Meshtastic device backup section',
+    'deviceBackup.fileHoldsChannelKeys': 'privacy note inside the indexed device backup section',
     'deviceBackup.*Aria': 'aria-label of an indexed export/import button',
     'deviceBackup.export*': 'busy label or toast for indexed export',
     'deviceBackup.import*': 'busy label, dialog, or toast for indexed import',

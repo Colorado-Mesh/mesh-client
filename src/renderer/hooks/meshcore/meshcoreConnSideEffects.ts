@@ -230,7 +230,7 @@ function persistMeshcoreWaitingMessages(
       result.message.status === 'sending' && isMeshcoreRoomChatMessage(result.message);
     if (skipSendingRoomPersist) continue;
     void window.electronAPI.db
-      .saveMeshcoreMessage(messageToDbRow(result.message, radioNodeId))
+      .saveMeshcoreMessage(messageToDbRow(result.message, radioNodeId, identityId))
       .catch((e: unknown) => {
         console.warn(
           'mcL1547 [meshcoreConnSideEffects] saveMeshcoreMessage (waiting batch) error ' +

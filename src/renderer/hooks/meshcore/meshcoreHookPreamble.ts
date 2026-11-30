@@ -140,10 +140,14 @@ export function isMeshcoreRoomChatMessage(msg: {
   return msg.roomServerId != null || msg.channel === MESHCORE_ROOM_MESSAGE_CHANNEL;
 }
 
+/**
+ * `identityId` is the mesh-profile bucket the row is saved under. It is required: main refuses
+ * a row without one, so a caller that left it out lost the message.
+ */
 export function messageToDbRow(
   msg: ChatMessage,
-  radioNodeId?: number | null,
-  identityId?: string | null,
+  radioNodeId: number | null | undefined,
+  identityId: string,
 ): Parameters<typeof window.electronAPI.db.saveMeshcoreMessage>[0] {
   const received_via =
     msg.receivedVia === 'rf' || msg.receivedVia === 'mqtt' || msg.receivedVia === 'both'
@@ -158,7 +162,7 @@ export function messageToDbRow(
   }
   const channel_idx = meshcoreMessageChannelIndex(msg.channel, msg.to, msg.roomServerId);
   return {
-    identity_id: identityId ?? '',
+    identity_id: identityId,
     sender_id,
     sender_name: msg.sender_name ?? null,
     payload: msg.payload,

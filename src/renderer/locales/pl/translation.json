@@ -9625,7 +9625,6 @@
     "startAria": "Start site planner: click the map to place sites",
     "stopAria": "Stop site planner",
     "panelAria": "Site planner parameters and site list",
-    "hint": "Click the map to add a site. Rings use free-space link budget only.",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9649,11 +9648,10 @@
     "overlayName": "Site plan",
     "meshcomCountry": "Kraj/region",
     "meshcomCountryAria": "Profil kraju MeshCom (RF z poprawionym oprogramowaniem sprzętowym)",
-    "meshcomFixedRf": "Oprogramowanie sprzętowe: {{freq}}, SF{{sf}}, {{bw}} kHz"
+    "meshcomFixedRf": "Oprogramowanie sprzętowe: {{freq}}, SF{{sf}}, {{bw}} kHz",
+    "hintHorizon": "Kliknij mapę, aby dodać lokalizację. Okręgi pokazują zasięg w przestrzeni swobodnej, ograniczony do horyzontu radiowego."
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Eksportuj pakiet kanałów wraz z użytkownikiem (LoRa) i fragmentami konfiguracji urządzenia poza adresem URL zestawu kanałów.",
     "exportButton": "Eksportuj kopię zapasową urządzenia…",
     "exportAria": "Eksportuj pełną kopię zapasową urządzenia do pliku",
     "exporting": "Eksportowanie",
@@ -9681,8 +9679,16 @@
     "conflictMerge": "Scal (zachowaj istniejące przedziały czasowe, dodaj lub zaktualizuj)",
     "conflictReplace": "Zastąp (nadpisz listy)",
     "importConfirmTitle": "Zastosować kopię zapasową urządzenia?",
-    "importConfirmBody": "Tryb importowania: {{mode}}. Ustawienia radia i kontakty mogą ulec zmianie.",
-    "importConfirmButton": "Zastosuj kopię zapasową"
+    "importConfirmButton": "Zastosuj kopię zapasową",
+    "meshcoreExportDescription": "Zapisuje kanały wraz z ich kluczami, kontakty, nazwę węzła i klucz publiczny. Klucze prywatne nie są uwzględniane; są one przechowywane w ramach funkcji tworzenia kopii zapasowych kluczy/przywracania kluczy.",
+    "meshtasticExportDescription": "Zapisuje włączone kanały wraz z ich kluczami, nazwami właścicieli i konfiguracją LoRa. Klucze prywatne nie są uwzględniane; są one przechowywane w funkcji tworzenia kopii zapasowych kluczy/przywracania kluczy.",
+    "fileHoldsChannelKeys": "Plik kopii zapasowej zawiera klucze Twojego kanału w postaci zwykłego tekstu. Przechowuj go w bezpiecznym miejscu.",
+    "importSummary": "Zastosowano kopię zapasową. Kanały zapisane: {{channels}}. Zapisane kontakty: {{contacts}}. Pominięte: {{skipped}}.",
+    "importSummaryWithRadio": "Zastosowano kopię zapasową. Zapisane kanały: {{channels}}. Zapisane kontakty: {{contacts}}. Pominięte: {{skipped}}. Zastosowano ustawienia radia.",
+    "importNothingApplied": "Nic nie zostało zapisane. Radio zawiera już wszystko w pliku lub plik nie zawiera niczego do przywrócenia.",
+    "invalidContents": "Plik kopii zapasowej zawiera nieprawidłowe wpisy. Nic nie zostało zmienione.",
+    "importConfirmBodyMerge": "Funkcja Scal dodaje kanały i kontakty z pliku do radia. Radio zachowuje swoją nazwę i ustawienia.",
+    "importConfirmBodyReplace": "Opcja Zastąp powoduje zastąpienie kanałów i kontaktów tymi z pliku oraz zastosowanie nazwy i ustawień radia zawartych w pliku."
   },
   "localApi": {
     "sectionTitle": "Local API",
@@ -9705,7 +9711,10 @@
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Zapisz identyfikator użytkownika i hasło przed włączeniem lokalnego API.",
     "passwordTooShort": "Hasło musi mieć co najmniej {{min}} znaków.",
-    "passwordHint": "Co najmniej {{min}} znaków. Preferuj długi losowy sekret — lokalne procesy mogą szybko próbować Basic auth."
+    "passwordHint": "Co najmniej {{min}} znaków. Preferuj długi losowy sekret — lokalne procesy mogą szybko próbować Basic auth.",
+    "userIdColon": "Identyfikator użytkownika nie może zawierać dwukropka (:).",
+    "portInUse": "Port {{port}} jest używany przez inny program. Wybierz inny port, zastosuj go i ponownie włącz lokalny interfejs API.",
+    "notListening": "Lokalny interfejs API jest włączony, ale nie nasłuchuje na porcie {{port}}. Ten port może być używany przez inny program; zastosuj inny port."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

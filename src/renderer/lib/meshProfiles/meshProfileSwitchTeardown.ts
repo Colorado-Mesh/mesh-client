@@ -1,5 +1,7 @@
 import { connectionDriver } from '@/renderer/lib/drivers/ConnectionDriver';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { tryGetMeshcoreSession } from '@/renderer/lib/sessions/meshcoreSession';
+import { tryGetMeshtasticSession } from '@/renderer/lib/sessions/meshtasticSession';
 import type { IdentityId } from '@/renderer/lib/types';
 import {
   setDeviceChannels,
@@ -32,24 +34,40 @@ export function clearChannelUiForIdentity(identityId: IdentityId): void {
   setMeshcoreChannels(identityId, []);
 }
 
+async function disconnectOrWarn(step: () => Promise<void>): Promise<void> {
+  try {
+    await step();
+  } catch (err: unknown) {
+    console.warn(
+      'mcL1550 [meshProfiles] RF disconnect on profile switch failed ' + errLikeToLogString(err),
+    );
+  }
+}
+
 /**
  * Disconnect Meshtastic + MeshCore RF and clear channel UI for those identities.
  * Profile history stays; channels are device-owned and must be re-read after reconnect.
+ *
+ * Each runtime first tears down like the user's own Disconnect: the explicit-disconnect latch
+ * is set, so BLE/serial/TCP loss handlers do not reconnect (possibly under the old profile).
+ * The driver pass then drops any slot a runtime did not own.
  */
 export async function disconnectRfAndClearChannelsForMeshProfileSwitch(): Promise<void> {
+  await Promise.allSettled(
+    [tryGetMeshtasticSession(), tryGetMeshcoreSession()].map((session) =>
+      disconnectOrWarn(async () => {
+        if (!session) return;
+        session.latchExplicitDisconnect?.();
+        await session.finalizeDriverDisconnect({ disconnectDriver: true });
+      }),
+    ),
+  );
   const identities = Object.values(useIdentityStore.getState().identities).filter(
     (i) => i.protocol.type === 'meshtastic' || i.protocol.type === 'meshcore',
   );
   await Promise.allSettled(
     identities.map(async (identity) => {
-      try {
-        await connectionDriver.disconnect(identity.id);
-      } catch (err: unknown) {
-        console.warn(
-          'mcL1550 [meshProfiles] RF disconnect on profile switch failed ' +
-            errLikeToLogString(err),
-        );
-      }
+      await disconnectOrWarn(() => connectionDriver.disconnect(identity.id));
       clearChannelUiForIdentity(identity.id);
     }),
   );

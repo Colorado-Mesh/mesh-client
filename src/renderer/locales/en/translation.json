@@ -3254,7 +3254,7 @@
     "startAria": "Start site planner: click the map to place sites",
     "stopAria": "Stop site planner",
     "panelAria": "Site planner parameters and site list",
-    "hint": "Click the map to add a site. Rings use free-space link budget only.",
+    "hintHorizon": "Click the map to add a site. Rings show free-space range, capped at the radio horizon.",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -7694,8 +7694,9 @@
     "archiveFailed": "Could not archive profile: {{message}}"
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Export channel pack plus User, LoRa, and Device config slices beyond a ChannelSet URL.",
+    "meshcoreExportDescription": "Saves the channels with their keys, the contacts, the node name, and the public key. Private keys are not included; Key Backup / Restore keeps those.",
+    "meshtasticExportDescription": "Saves the enabled channels with their keys, the owner names, and the LoRa config. Private keys are not included; Key Backup / Restore keeps those.",
+    "fileHoldsChannelKeys": "The backup file holds your channel keys in plain text. Keep it somewhere private.",
     "exportButton": "Export device backup…",
     "exportAria": "Export full device backup to file",
     "exporting": "Exporting…",
@@ -7708,6 +7709,10 @@
     "importAria": "Import full device backup from file",
     "importing": "Importing…",
     "importSuccess": "Device backup applied.",
+    "importSummary": "Backup applied. Channels written: {{channels}}. Contacts written: {{contacts}}. Skipped: {{skipped}}.",
+    "importSummaryWithRadio": "Backup applied. Channels written: {{channels}}. Contacts written: {{contacts}}. Skipped: {{skipped}}. Radio settings applied.",
+    "importNothingApplied": "Nothing was written. The radio already holds everything in the file, or the file has nothing to restore.",
+    "invalidContents": "The backup file has entries that are not valid. Nothing was changed.",
     "importFailed": "Import failed: {{message}}",
     "importError.read_failed": "Could not read the backup file.",
     "importError.file_too_large": "Backup file is too large.",
@@ -7719,7 +7724,8 @@
     "conflictMerge": "Merge (keep existing slots, add or update)",
     "conflictReplace": "Replace (overwrite lists)",
     "importConfirmTitle": "Apply device backup?",
-    "importConfirmBody": "Import mode: {{mode}}. Radio settings and contacts may change.",
+    "importConfirmBodyMerge": "Merge adds the file's channels and contacts to the radio. The radio keeps its own name and radio settings.",
+    "importConfirmBodyReplace": "Replace overwrites the channels and contacts with the ones in the file, and applies the name and radio settings the file holds.",
     "importConfirmButton": "Apply backup"
   },
   "securityPanel": {
@@ -8004,6 +8010,9 @@
     "credentialsConfiguredHint": "Credentials are stored with OS-backed encryption. The password is never shown here after save.",
     "credentialsMissingHint": "Save a user ID and password before enabling the local API.",
     "credentialsRequired": "Enter both user ID and password.",
+    "userIdColon": "The user ID cannot contain a colon (:).",
+    "portInUse": "Port {{port}} is in use by another program. Choose another port, apply it, and enable the local API again.",
+    "notListening": "The local API is on but not listening on port {{port}}. Another program may be using that port; apply a different one.",
     "saveFailed": "Could not update local API settings.",
     "docsLink": "Local API reference (curl examples)"
   },

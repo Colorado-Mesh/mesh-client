@@ -9625,7 +9625,6 @@
     "startAria": "Start site planner: click the map to place sites",
     "stopAria": "Stop site planner",
     "panelAria": "Site planner parameters and site list",
-    "hint": "Click the map to add a site. Rings use free-space link budget only.",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9649,11 +9648,10 @@
     "overlayName": "Site plan",
     "meshcomCountry": "Страна/регион",
     "meshcomCountryAria": "Профиль страны MeshCom (RF с фиксированной прошивкой)",
-    "meshcomFixedRf": "Прошивка: {{freq}}, SF{{sf}}, {{bw}} кГц"
+    "meshcomFixedRf": "Прошивка: {{freq}}, SF{{sf}}, {{bw}} кГц",
+    "hintHorizon": "Нажмите на карту, чтобы добавить объект. Кольца показывают диапазон свободного пространства, ограниченный радиовидимостью."
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Экспортировать пакет каналов вместе с фрагментами конфигурации пользователя (LoRa) и устройства за пределы URL-адреса набора каналов.",
     "exportButton": "Экспорт резервной копии устройства…",
     "exportAria": "Экспортировать полную резервную копию устройства в файл",
     "exporting": "Экспорт…",
@@ -9681,8 +9679,16 @@
     "conflictMerge": "Объединить (сохранить существующие слоты, добавить или обновить)",
     "conflictReplace": "Заменить (перезаписать списки)",
     "importConfirmTitle": "Применить резервную копию устройства?",
-    "importConfirmBody": "Режим импорта: {{mode}}. Настройки радио и контакты могут измениться.",
-    "importConfirmButton": "Применить резервную копию"
+    "importConfirmButton": "Применить резервную копию",
+    "meshcoreExportDescription": "Сохраняет каналы с их ключами, контакты, имя узла и открытый ключ. Закрытые ключи не включены; они сохраняются при резервном копировании/восстановлении ключей.",
+    "meshtasticExportDescription": "Сохраняет включенные каналы с их ключами, именами владельцев и конфигурацией LoRa. Закрытые ключи не включены; они сохраняются при резервном копировании/восстановлении ключей.",
+    "fileHoldsChannelKeys": "В резервной копии ваши ключи каналов хранятся в виде обычного текста. Храните его в надежном месте.",
+    "importSummary": "Резервная копия применена. Записано каналов: {{channels}}. Записано контактов: {{contacts}}. Пропущено: {{skipped}}.",
+    "importSummaryWithRadio": "Резервная копия применена. Записано каналов: {{channels}}. Записано контактов: {{contacts}}. Пропущено: {{skipped}}. Применены настройки радио.",
+    "importNothingApplied": "Ничего не было записано. В радио уже содержится все, что есть в файле, или в файле нет ничего для восстановления.",
+    "invalidContents": "Файл резервной копии содержит недопустимые записи. Ничего не было изменено.",
+    "importConfirmBodyMerge": "При объединении каналы и контакты из файла добавляются в радиостанцию. Радиостанция сохраняет свое название и настройки.",
+    "importConfirmBodyReplace": "Функция «Заменить» заменяет каналы и контакты на те, которые указаны в файле, и применяет имя и настройки радиостанции, содержащиеся в файле."
   },
   "localApi": {
     "sectionTitle": "Local API",
@@ -9705,7 +9711,10 @@
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Сохраните идентификатор пользователя и пароль перед включением локального API.",
     "passwordTooShort": "Пароль должен содержать не менее {{min}} символов.",
-    "passwordHint": "Не менее {{min}} символов. Лучше длинный случайный секрет — локальные процессы могут быстро перебирать Basic auth."
+    "passwordHint": "Не менее {{min}} символов. Лучше длинный случайный секрет — локальные процессы могут быстро перебирать Basic auth.",
+    "userIdColon": "Идентификатор пользователя не может содержать двоеточие (:).",
+    "portInUse": "Порт {{port}} используется другой программой. Выберите другой порт, примените его и снова включите локальный API.",
+    "notListening": "Локальный API включен, но не прослушивает порт {{port}}. Возможно, этот порт используется другой программой; выберите другой порт."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

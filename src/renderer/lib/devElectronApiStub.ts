@@ -750,6 +750,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       onSendRequest: () => () => {},
       respondSend: noop,
       pushEvent: noop,
+      reportFocus: noop,
     },
     wardrive: {
       start: async () => ({
@@ -770,6 +771,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       recordPoint: async () => ({ ok: false }),
       recordPacket: async () => ({ ok: false }),
       export: async () => ({ cancelled: true }),
+      clearAll: async () => ({ ok: true }),
     },
   } as unknown as typeof window.electronAPI;
 }

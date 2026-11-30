@@ -402,7 +402,7 @@ export function applyMeshcoreLateRfHopEnrichment(
     receivedVia: nextReceivedVia,
   });
   void window.electronAPI.db
-    .saveMeshcoreMessage(messageToDbRow(chat, getConnection(identityId)?.myNodeNum))
+    .saveMeshcoreMessage(messageToDbRow(chat, getConnection(identityId)?.myNodeNum, identityId))
     .catch((e: unknown) => {
       console.warn(
         'mcL0908 [meshcoreLateRfHopEnrichment] saveMeshcoreMessage failed ' + errLikeToLogString(e),

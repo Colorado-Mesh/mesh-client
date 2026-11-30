@@ -33,8 +33,10 @@ export function mtMcIdentityMatchSqlPositional(column = 'identity_id'): string {
 }
 
 /**
- * Attribute legacy rows (`identity_id = ''`) to `identityId` for Meshtastic/MeshCore chat tables.
- * Multi-identity users may see pre-migration history under the first identity that claims it.
+ * Stamp legacy rows (`identity_id = ''`) for Meshtastic/MeshCore chat tables with the offline
+ * (Home) bucket, which is where {@link mtMcIdentityMatchSql} already reads them. Any other
+ * identity (a travel mesh profile, a live radio) claims nothing, so a profile that hydrates
+ * first cannot take Home's history or rows a later merge adds.
  */
 export function claimLegacyMtMcIdentityOn(
   db: NodeSqliteDB,
@@ -42,6 +44,9 @@ export function claimLegacyMtMcIdentityOn(
   identityId: string,
 ): { messages: number; contacts: number } {
   if (!identityId || (protocol !== 'meshtastic' && protocol !== 'meshcore')) {
+    return { messages: 0, contacts: 0 };
+  }
+  if (identityId !== offlineIdentityIdForMtMcProtocol(protocol)) {
     return { messages: 0, contacts: 0 };
   }
   if (protocol === 'meshtastic') {

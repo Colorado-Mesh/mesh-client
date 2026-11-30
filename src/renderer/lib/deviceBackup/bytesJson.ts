@@ -8,9 +8,12 @@ export function jsonToByteArray(value: unknown): Uint8Array | null {
   if (value instanceof Uint8Array) return value;
   if (typeof value === 'string') {
     const trimmed = value.trim();
-    if (/^[0-9a-fA-F]{32}$/.test(trimmed)) {
-      const out = new Uint8Array(16);
-      for (let i = 0; i < 16; i++) {
+    // Hex only at the two key sizes the backup carries: 16-byte channel secrets (32 chars) and
+    // 32-byte public keys (64 chars). Base64 of a valid key never matches these shapes.
+    if (/^(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{64})$/.test(trimmed)) {
+      const length = trimmed.length / 2;
+      const out = new Uint8Array(length);
+      for (let i = 0; i < length; i++) {
         out[i] = parseInt(trimmed.slice(i * 2, i * 2 + 2), 16);
       }
       return out;

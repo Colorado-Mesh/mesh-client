@@ -276,6 +276,7 @@ describe('useMeshcoreRuntime DB pubkey backfill for DM send', () => {
     expect(window.electronAPI.db.saveMeshcoreContactsBatch).toHaveBeenCalledWith(
       [],
       expect.any(String),
+      expect.any(String),
     );
     expect(window.electronAPI.db.getMeshcoreContacts).toHaveBeenCalled();
 

@@ -1055,6 +1055,7 @@ export function createElectronAPIMock(): ElectronAPI {
       onSendRequest: vi.fn(() => () => {}),
       respondSend: vi.fn(),
       pushEvent: vi.fn(),
+      reportFocus: vi.fn(),
     },
     wardrive: {
       start: vi.fn().mockResolvedValue({
@@ -1075,6 +1076,7 @@ export function createElectronAPIMock(): ElectronAPI {
       recordPoint: vi.fn().mockResolvedValue({ ok: true }),
       recordPacket: vi.fn().mockResolvedValue({ ok: true }),
       export: vi.fn().mockResolvedValue({ cancelled: true }),
+      clearAll: vi.fn().mockResolvedValue({ ok: true }),
     },
   } satisfies ElectronAPI;
 }

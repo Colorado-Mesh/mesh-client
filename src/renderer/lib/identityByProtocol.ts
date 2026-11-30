@@ -91,3 +91,12 @@ export function getIdentityIdForProtocol(protocol: MeshProtocol): IdentityId | n
   const { identities, activeIdentityId } = useIdentityStore.getState();
   return resolveIdentityIdForProtocol(identities, activeIdentityId, protocol);
 }
+
+/**
+ * Identity whose SQLite rows a Meshtastic/MeshCore clear deletes. Falls back to the active mesh
+ * profile's history bucket (where hydrated history lives) when no identity record exists yet, so
+ * a clear never silently does nothing.
+ */
+export function getIdentityIdForProtocolClear(protocol: 'meshtastic' | 'meshcore'): IdentityId {
+  return getIdentityIdForProtocol(protocol) ?? getActiveMeshProfileHistoryIdentityId(protocol);
+}

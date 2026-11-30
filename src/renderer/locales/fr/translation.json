@@ -9477,7 +9477,6 @@
     "startAria": "Start site planner: click the map to place sites",
     "stopAria": "Stop site planner",
     "panelAria": "Site planner parameters and site list",
-    "hint": "Click the map to add a site. Rings use free-space link budget only.",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9501,11 +9500,10 @@
     "overlayName": "Site plan",
     "meshcomCountry": "Pays/région",
     "meshcomCountryAria": "Profil de pays MeshCom (RF corrigé par le firmware)",
-    "meshcomFixedRf": "Micrologiciel : {{freq}}, SF{{sf}}, {{bw}} kHz"
+    "meshcomFixedRf": "Micrologiciel : {{freq}}, SF{{sf}}, {{bw}} kHz",
+    "hintHorizon": "Cliquez sur la carte pour ajouter un site. Les cercles indiquent la portée en espace libre, limitée à l’horizon radio."
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Exporter le pack de canaux ainsi que les segments de configuration Utilisateur, LoRa et Appareil au-delà d’une URL ChannelSet.",
     "exportButton": "Exporter la sauvegarde de l’appareil…",
     "exportAria": "Exporter la sauvegarde complète de l’appareil vers un fichier",
     "exporting": "Exportation…",
@@ -9533,8 +9531,16 @@
     "conflictMerge": "Fusionner (conserver les créneaux existants, ajouter ou mettre à jour)",
     "conflictReplace": "Remplacer (écraser les listes)",
     "importConfirmTitle": "Appliquer la sauvegarde de l’appareil ?",
-    "importConfirmBody": "Mode d’importation : {{mode}}. Les réglages de la radio et les contacts peuvent changer.",
-    "importConfirmButton": "Appliquer la sauvegarde"
+    "importConfirmButton": "Appliquer la sauvegarde",
+    "meshcoreExportDescription": "Enregistre les canaux avec leurs clés, les contacts, le nom du nœud et la clé publique. Les clés privées ne sont pas incluses ; la sauvegarde/restauration des clés les conserve.",
+    "meshtasticExportDescription": "Enregistre les canaux activés avec leurs clés, les noms des propriétaires et la configuration LoRa. Les clés privées ne sont pas incluses ; la sauvegarde/restauration des clés les conserve.",
+    "fileHoldsChannelKeys": "Le fichier de sauvegarde contient les clés de votre chaîne en texte brut. Conservez-le dans un endroit privé.",
+    "importSummary": "Sauvegarde appliquée. Canaux écrits : {{channels}}. Contacts écrits : {{contacts}}. Ignorés : {{skipped}}.",
+    "importSummaryWithRadio": "Sauvegarde appliquée. Canaux écrits : {{channels}}. Contacts écrits : {{contacts}}. Ignorés : {{skipped}}. Paramètres radio appliqués.",
+    "importNothingApplied": "Rien n’a été écrit. La radio contient déjà tout ce qui figure dans le fichier, ou le fichier ne contient rien à restaurer.",
+    "invalidContents": "Le fichier de sauvegarde contient des entrées qui ne sont pas valides. Rien n'a été modifié.",
+    "importConfirmBodyMerge": "La fusion ajoute les canaux et les contacts du fichier à la radio. La radio conserve son propre nom et ses propres paramètres radio.",
+    "importConfirmBodyReplace": "Remplacer écrase les canaux et les contacts par ceux du fichier, et applique le nom et les paramètres radio contenus dans le fichier."
   },
   "localApi": {
     "sectionTitle": "Local API",
@@ -9557,7 +9563,10 @@
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Enregistrez un identifiant et un mot de passe avant d’activer l’API locale.",
     "passwordTooShort": "Le mot de passe doit comporter au moins {{min}} caractères.",
-    "passwordHint": "Au moins {{min}} caractères. Préférez un secret long et aléatoire — des processus locaux peuvent tester Basic auth rapidement."
+    "passwordHint": "Au moins {{min}} caractères. Préférez un secret long et aléatoire — des processus locaux peuvent tester Basic auth rapidement.",
+    "userIdColon": "L'identifiant utilisateur ne peut pas contenir de deux-points (:).",
+    "portInUse": "Le port {{port}} est utilisé par un autre programme. Choisissez un autre port, appliquez-le et réactivez l’API locale.",
+    "notListening": "L’API locale est activée mais n’écoute pas sur le port {{port}}. Un autre programme utilise peut-être ce port ; utilisez-en un autre."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",

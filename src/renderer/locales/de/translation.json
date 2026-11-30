@@ -9477,7 +9477,6 @@
     "startAria": "Start site planner: click the map to place sites",
     "stopAria": "Stop site planner",
     "panelAria": "Site planner parameters and site list",
-    "hint": "Click the map to add a site. Rings use free-space link budget only.",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9501,11 +9500,10 @@
     "overlayName": "Site plan",
     "meshcomCountry": "Land/Region",
     "meshcomCountryAria": "MeshCom-Länderprofil (Firmware-fixiertes RF)",
-    "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz"
+    "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
+    "hintHorizon": "Klicken Sie auf die Karte, um einen Standort hinzuzufügen. Die Ringe zeigen die Freiraumreichweite an, die beim Funkhorizont begrenzt ist."
   },
   "deviceBackup": {
-    "meshcoreDescription": "Export companion channels, contacts, radio settings, and the node name/position. Private keys stay in Security archives unless you opted into a legacy radio JSON export.",
-    "meshtasticDescription": "Exportieren Sie das Kanalpaket plus Benutzer-, LoRa- und Gerätekonfigurationsabschnitte über eine ChannelSet-URL hinaus.",
     "exportButton": "Gerätesicherung exportieren …",
     "exportAria": "Vollständige Gerätesicherung in eine Datei exportieren",
     "exporting": "Exportieren …",
@@ -9533,8 +9531,16 @@
     "conflictMerge": "Zusammenführen (vorhandene Slots beibehalten, hinzufügen oder aktualisieren)",
     "conflictReplace": "Ersetzen (Listen überschreiben)",
     "importConfirmTitle": "Gerätesicherung anwenden?",
-    "importConfirmBody": "Importmodus: {{mode}}. Radioeinstellungen und Kontakte können sich ändern.",
-    "importConfirmButton": "Backup anwenden"
+    "importConfirmButton": "Backup anwenden",
+    "meshcoreExportDescription": "Speichert die Kanäle mit ihren Schlüsseln, den Kontakten, dem Knotennamen und dem öffentlichen Schlüssel. Private Schlüssel sind nicht enthalten; diese werden von der Schlüssel-Sicherung/-Wiederherstellung aufbewahrt.",
+    "meshtasticExportDescription": "Speichert die aktivierten Kanäle mit ihren Schlüsseln, den Namen der Eigentümer und der LoRa-Konfiguration. Private Schlüssel sind nicht enthalten; diese werden von der Schlüsselsicherung/-wiederherstellung aufbewahrt.",
+    "fileHoldsChannelKeys": "Die Sicherungsdatei enthält Ihre Kanalschlüssel als Klartext. Bewahren Sie sie an einem sicheren Ort auf.",
+    "importSummary": "Backup angewendet. Geschriebene Kanäle: {{channels}}. Geschriebene Kontakte: {{contacts}}. Übersprungen: {{skipped}}.",
+    "importSummaryWithRadio": "Backup angewendet. Geschriebene Kanäle: {{channels}}. Geschriebene Kontakte: {{contacts}}. Übersprungen: {{skipped}}. Funkeinstellungen angewendet.",
+    "importNothingApplied": "Es wurde nichts geschrieben. Das Funkgerät enthält bereits alles in der Datei, oder die Datei enthält nichts, was wiederhergestellt werden kann.",
+    "invalidContents": "Die Sicherungsdatei enthält ungültige Einträge. Es wurde nichts geändert.",
+    "importConfirmBodyMerge": "Durch das Zusammenführen werden die Kanäle und Kontakte der Datei zum Funkgerät hinzugefügt. Das Funkgerät behält seinen eigenen Namen und seine eigenen Funkgeräteeinstellungen bei.",
+    "importConfirmBodyReplace": "Ersetzen überschreibt die Kanäle und Kontakte mit denen in der Datei und wendet den Namen und die Funkeinstellungen an, die in der Datei enthalten sind."
   },
   "localApi": {
     "sectionTitle": "Local API",
@@ -9557,7 +9563,10 @@
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Speichern Sie Benutzer-ID und Passwort, bevor Sie die lokale API aktivieren.",
     "passwordTooShort": "Das Passwort muss mindestens {{min}} Zeichen haben.",
-    "passwordHint": "Mindestens {{min}} Zeichen. Bevorzugen Sie ein langes zufälliges Geheimnis — lokale Prozesse können Basic-Auth schnell ausprobieren."
+    "passwordHint": "Mindestens {{min}} Zeichen. Bevorzugen Sie ein langes zufälliges Geheimnis — lokale Prozesse können Basic-Auth schnell ausprobieren.",
+    "userIdColon": "Die Benutzer-ID darf keinen Doppelpunkt (:) enthalten.",
+    "portInUse": "Port {{port}} wird von einem anderen Programm verwendet. Wählen Sie einen anderen Port aus, wenden Sie ihn an und aktivieren Sie die lokale API erneut.",
+    "notListening": "Die lokale API ist eingeschaltet, hört aber nicht auf Port {{port}} zu. Möglicherweise verwendet ein anderes Programm diesen Port. Verwenden Sie einen anderen Port."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
