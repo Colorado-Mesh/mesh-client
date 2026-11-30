@@ -1,22 +1,24 @@
 import fs from 'node:fs';
 
-import type { BrowserWindow, IpcMain } from 'electron';
+import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { dialog } from 'electron';
 import JSZip from 'jszip';
 
 import { WARDRIVE_IPC, type WardriveSessionSummary } from '../../shared/hobbyistGapsContracts';
 import { isMeshProtocol } from '../../shared/meshProtocol';
-import type {
-  WardriveExportFormat,
-  WardriveRecordPacketInput,
-  WardriveRecordPointInput,
-  WardriveStartOptions,
+import {
+  isValidWardriveLatLon,
+  type WardriveExportFormat,
+  type WardriveRecordPacketInput,
+  type WardriveRecordPointInput,
+  type WardriveStartOptions,
 } from '../../shared/wardriveTypes';
 import { logCaughtDebug } from '../caughtErrorPolicy';
 import type { NodeSqliteDB } from '../db-compat';
-import { sanitizeLogMessage } from '../log-service';
-import { assertIpcSender } from '../validate-ipc-sender';
+import { sanitizeLogMessage } from '../sanitize-log-message';
 import {
+  clearAllWardriveData,
+  endOpenWardriveSessions,
   getActiveWardriveSession,
   getWardriveSession,
   listWardriveSessions,
@@ -37,6 +39,12 @@ import {
 export interface WardriveHandlerDeps {
   getDatabase: () => NodeSqliteDB;
   getMainWindow: () => BrowserWindow | null;
+  /**
+   * Main's sender guard. This module ships as its own bundle, so importing
+   * `validate-ipc-sender` here would give it a separate suspended-sender set that the
+   * `session:clearData` fence (`suspendIpcSender` in index.ts) never reaches.
+   */
+  assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
 }
 
 function parseStartOptions(raw: unknown): WardriveStartOptions {
@@ -63,7 +71,7 @@ function parseRecordPoint(raw: unknown): WardriveRecordPointInput | null {
       : typeof rec.recordedAt === 'number'
         ? rec.recordedAt
         : Date.now();
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (!isValidWardriveLatLon(lat, lon)) return null;
   return {
     sessionId,
     point: {
@@ -84,13 +92,14 @@ function parseRecordPacket(raw: unknown): WardriveRecordPacketInput | null {
   const source = rec.source === 'mqtt' ? 'mqtt' : rec.source === 'rf' ? 'rf' : null;
   const recordedAt = typeof rec.recordedAt === 'number' ? rec.recordedAt : Date.now();
   if (!sessionId || !isMeshProtocol(protocol) || !source) return null;
+  const hasPosition = isValidWardriveLatLon(rec.lat, rec.lon);
   return {
     sessionId,
     recordedAt,
     protocol,
     source,
-    lat: typeof rec.lat === 'number' ? rec.lat : null,
-    lon: typeof rec.lon === 'number' ? rec.lon : null,
+    lat: hasPosition ? (rec.lat as number) : null,
+    lon: hasPosition ? (rec.lon as number) : null,
     portLabel: typeof rec.portLabel === 'string' ? rec.portLabel.slice(0, 64) : undefined,
     fromNodeId: typeof rec.fromNodeId === 'number' ? rec.fromNodeId : null,
     snr: typeof rec.snr === 'number' ? rec.snr : null,
@@ -108,8 +117,40 @@ const EXPORT_EXT: Record<WardriveExportFormat, string> = {
   zip: 'zip',
 };
 
+function isExportFormat(raw: unknown): raw is WardriveExportFormat {
+  return typeof raw === 'string' && Object.hasOwn(EXPORT_EXT, raw);
+}
+
 export function registerWardriveHandlers(ipcMain: IpcMain, deps: WardriveHandlerDeps): void {
-  const db = (): NodeSqliteDB => deps.getDatabase();
+  const { assertIpcSender } = deps;
+  // Sessions still open from an earlier run end on this process's first database use, so a
+  // relaunch never resumes logging without a new Start. Renderer reloads (including the
+  // Clear All Local Data reload) stay in this process and keep an active session.
+  let openSessionsEnded = false;
+  const db = (): NodeSqliteDB => {
+    const database = deps.getDatabase();
+    if (!openSessionsEnded) {
+      openSessionsEnded = true;
+      try {
+        const ended = endOpenWardriveSessions(database);
+        if (ended > 0) {
+          console.debug(`[wardrive] ended ${ended} session(s) left open`); // log-filter-ok wardrive spans every protocol, so the App log panel shows it for all
+        }
+      } catch (err) {
+        console.warn(
+          'mcL1551 [wardrive] could not end sessions left open by an earlier run:',
+          sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+        );
+      }
+    }
+    return database;
+  };
+
+  ipcMain.handle('wardrive:clearAll', (event): { ok: true } => {
+    assertIpcSender(event, WARDRIVE_IPC.clearAll);
+    clearAllWardriveData(db());
+    return { ok: true };
+  });
 
   ipcMain.handle('wardrive:start', (event, raw: unknown): WardriveSessionSummary => {
     assertIpcSender(event, WARDRIVE_IPC.start);
@@ -169,10 +210,10 @@ export function registerWardriveHandlers(ipcMain: IpcMain, deps: WardriveHandler
     ): Promise<{ cancelled: boolean; path?: string }> => {
       assertIpcSender(event, WARDRIVE_IPC.export);
       const sessionId = typeof sessionIdRaw === 'string' ? sessionIdRaw : '';
-      const format = formatRaw as WardriveExportFormat;
-      if (!sessionId || !(format in EXPORT_EXT)) {
+      if (!sessionId || !isExportFormat(formatRaw)) {
         return { cancelled: true };
       }
+      const format = formatRaw;
       const session = getWardriveSession(db(), sessionId);
       if (!session) return { cancelled: true };
       const points = listWardriveTrackPoints(db(), sessionId);

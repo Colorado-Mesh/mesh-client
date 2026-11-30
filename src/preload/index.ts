@@ -2372,5 +2372,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     }) => ipcRenderer.invoke('wardrive:recordPacket', input),
     export: (sessionId: string, format: 'gpx' | 'geojson' | 'csv' | 'zip') =>
       ipcRenderer.invoke('wardrive:export', sessionId, format),
+    clearAll: () => ipcRenderer.invoke('wardrive:clearAll'),
   },
 } satisfies ElectronAPI);

@@ -16,6 +16,7 @@ const CHANNELS = [
   'wardrive:getTrack',
   'wardrive:recordPoint',
   'wardrive:recordPacket',
+  'wardrive:clearAll',
 ] as const;
 
 function wardriveUnavailable(): never {

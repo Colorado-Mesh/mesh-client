@@ -35,6 +35,7 @@ export const WARDRIVE_IPC = {
   getTrack: 'wardrive:getTrack',
   recordPoint: 'wardrive:recordPoint',
   recordPacket: 'wardrive:recordPacket',
+  clearAll: 'wardrive:clearAll',
 } as const;
 
 export type MeshProfileId = string;

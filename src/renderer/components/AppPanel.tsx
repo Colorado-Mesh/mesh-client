@@ -43,7 +43,7 @@ import {
   resetFontScale,
 } from '../lib/fontScale';
 import type { OurPosition } from '../lib/gpsSource';
-import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
+import { getIdentityIdForProtocol, getIdentityIdForProtocolClear } from '../lib/identityByProtocol';
 import {
   acknowledgeMeshcomLicense,
   isMeshcomLicenseAcknowledged,
@@ -3482,13 +3482,13 @@ export default function AppPanel({
                       channelLabel: channelName,
                     },
                 action: async () => {
-                  const chatIdentityId = getIdentityIdForProtocol(
-                    protocol === 'meshcore' ? 'meshcore' : 'meshtastic',
-                  );
-                  if (!chatIdentityId) return;
+                  // Only the clear-all calls are identity-scoped; per-channel clears are keyed by
+                  // radio and channel and must run even before an identity record exists.
                   if (protocol === 'meshcore') {
                     if (isAll) {
-                      await window.electronAPI.db.clearMeshcoreMessages(chatIdentityId);
+                      await window.electronAPI.db.clearMeshcoreMessages(
+                        getIdentityIdForProtocolClear('meshcore'),
+                      );
                     } else {
                       await window.electronAPI.db.clearMeshcoreMessagesByChannel(
                         clearChannelTarget,
@@ -3497,7 +3497,9 @@ export default function AppPanel({
                       );
                     }
                   } else if (isAll) {
-                    await window.electronAPI.db.clearMessages(chatIdentityId);
+                    await window.electronAPI.db.clearMessages(
+                      getIdentityIdForProtocolClear('meshtastic'),
+                    );
                   } else {
                     await window.electronAPI.db.clearMessagesByChannel(
                       clearChannelTarget,
@@ -3585,17 +3587,26 @@ export default function AppPanel({
                   messagesMode: 'replace',
                 },
                 action: async () => {
-                  const chatIdentityId = getIdentityIdForProtocol(
-                    protocol === 'meshcore' ? 'meshcore' : 'meshtastic',
-                  );
-                  if (!chatIdentityId) return;
                   if (protocol === 'meshcore') {
+                    const chatIdentityId = getIdentityIdForProtocolClear('meshcore');
                     await window.electronAPI.db.clearMeshcoreMessages(chatIdentityId);
                     await window.electronAPI.db.clearMeshcoreContacts(chatIdentityId);
                   } else {
-                    await window.electronAPI.db.clearMessages(chatIdentityId);
+                    await window.electronAPI.db.clearMessages(
+                      getIdentityIdForProtocolClear('meshtastic'),
+                    );
                   }
                   await window.electronAPI.db.clearNodes();
+                  // Before clearSessionData, which fences IPC. Wardrive is optional: when its
+                  // handlers failed to load, the reset still runs and the failure is logged.
+                  try {
+                    await window.electronAPI.wardrive.clearAll();
+                  } catch (err) {
+                    console.warn(
+                      'mcL1552 [AppPanel] clearAllLocalData: wardrive sessions not cleared ' +
+                        errLikeToLogString(err),
+                    );
+                  }
                   // Disable the master switch first so the scheduler cannot fire mid-clear.
                   mergeAppSetting(
                     SCHEDULED_BROADCASTS_ENABLED_SETTING,

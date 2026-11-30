@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
 import type { WardriveSessionId, WardriveSessionSummary } from '../shared/hobbyistGapsContracts';
-import type {
-  WardriveRecordPacketInput,
-  WardriveRecordPointInput,
-  WardriveTrackPoint,
+import {
+  isValidWardriveLatLon,
+  type WardriveRecordPacketInput,
+  type WardriveRecordPointInput,
+  type WardriveTrackPoint,
 } from '../shared/wardriveTypes';
 import type { NodeSqliteDB } from './db-compat';
 
@@ -123,11 +124,46 @@ function refreshWardriveNodeCount(db: NodeSqliteDB, sessionId: WardriveSessionId
   );
 }
 
+/**
+ * Ends every session still open from an earlier run (the app quit or crashed while recording), so
+ * logging after a relaunch needs a new Start. `ended_at` is the last recorded point or packet, or
+ * the start time when nothing was recorded. Returns the number of sessions ended.
+ */
+export function endOpenWardriveSessions(db: NodeSqliteDB): number {
+  const rows = db
+    .prepareOnce(
+      `SELECT s.id AS id,
+              MAX(
+                s.started_at,
+                COALESCE((SELECT MAX(recorded_at) FROM wardrive_track_points
+                          WHERE session_id = s.id), 0),
+                COALESCE((SELECT MAX(recorded_at) FROM wardrive_sniffer_events
+                          WHERE session_id = s.id), 0)
+              ) AS last_at
+       FROM wardrive_sessions s
+       WHERE s.ended_at IS NULL`,
+    )
+    .all() as { id: unknown; last_at: unknown }[];
+  for (const row of rows) {
+    stopWardriveSession(db, strField(row.id), Number(row.last_at));
+  }
+  return rows.length;
+}
+
+/** Deletes every wardrive session with its track points and packets (Clear All Local Data). */
+export function clearAllWardriveData(db: NodeSqliteDB): void {
+  db.transaction(() => {
+    db.prepareOnce('DELETE FROM wardrive_sniffer_events').run();
+    db.prepareOnce('DELETE FROM wardrive_track_points').run();
+    db.prepareOnce('DELETE FROM wardrive_sessions').run();
+  })();
+}
+
 export function recordWardrivePoint(db: NodeSqliteDB, input: WardriveRecordPointInput): boolean {
   const session = getWardriveSession(db, input.sessionId);
   if (!session || session.endedAt != null) return false;
   const { point } = input;
-  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lon)) return false;
+  if (!isValidWardriveLatLon(point.lat, point.lon)) return false;
   db.prepareOnce(
     `INSERT INTO wardrive_track_points (session_id, recorded_at, lat, lon, alt_m, accuracy_m)
      VALUES (?, ?, ?, ?, ?, ?)`,
@@ -145,6 +181,8 @@ export function recordWardrivePoint(db: NodeSqliteDB, input: WardriveRecordPoint
 export function recordWardrivePacket(db: NodeSqliteDB, input: WardriveRecordPacketInput): boolean {
   const session = getWardriveSession(db, input.sessionId);
   if (!session || session.endedAt != null) return false;
+  // A position outside WGS84 is stored as no position rather than dropping the packet.
+  const hasPosition = isValidWardriveLatLon(input.lat, input.lon);
   db.prepareOnce(
     `INSERT INTO wardrive_sniffer_events (
        session_id, recorded_at, lat, lon, protocol, source,
@@ -153,8 +191,8 @@ export function recordWardrivePacket(db: NodeSqliteDB, input: WardriveRecordPack
   ).run(
     input.sessionId,
     input.recordedAt,
-    input.lat ?? null,
-    input.lon ?? null,
+    hasPosition ? (input.lat ?? null) : null,
+    hasPosition ? (input.lon ?? null) : null,
     input.protocol,
     input.source,
     input.portLabel ?? null,

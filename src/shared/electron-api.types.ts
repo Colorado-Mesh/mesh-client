@@ -2150,5 +2150,7 @@ export interface ElectronAPI {
       sessionId: string,
       format: 'gpx' | 'geojson' | 'csv' | 'zip',
     ) => Promise<{ cancelled: boolean; path?: string }>;
+    /** Deletes every wardrive session, track point and packet (Clear All Local Data). */
+    clearAll: () => Promise<{ ok: true }>;
   };
 }

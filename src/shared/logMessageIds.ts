@@ -1560,6 +1560,8 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1548: 'src/main/index.ts:reachCheckIpcRegisterFailed',
   mcL1549: 'src/main/index.ts:beaconIpcRegisterFailed',
   mcL1550: 'src/renderer/lib/meshProfiles/meshProfileSwitchTeardown.ts:rfDisconnectFailed',
+  mcL1551: 'src/main/ipc/wardrive-handlers.ts:endOpenSessions',
+  mcL1552: 'src/renderer/components/AppPanel.tsx:clearAllLocalData.wardrive',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

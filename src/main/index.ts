@@ -7515,6 +7515,7 @@ async function registerWardriveIpcWithFallback(): Promise<void> {
         deps: {
           getDatabase: () => ReturnType<typeof getDatabase>;
           getMainWindow: () => BrowserWindow | null;
+          assertIpcSender: typeof assertIpcSender;
         },
       ) => void;
     };
@@ -7525,6 +7526,8 @@ async function registerWardriveIpcWithFallback(): Promise<void> {
         return db;
       },
       getMainWindow: () => mainWindow,
+      // Main's guard: the sibling bundle's own copy would miss the session:clearData fence.
+      assertIpcSender,
     });
   } catch (err: unknown) {
     console.error(
