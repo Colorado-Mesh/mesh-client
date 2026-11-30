@@ -1322,7 +1322,7 @@
         "inAppHoldHint": "{{protocols}} ainda tem uma conexão serial USB no Cliente Mesh. Desconecte a sessão serial desse protocolo (ou alterne os protocolos e desconecte) e tente novamente.",
         "noMatchHint": "Use Selecionar porta serial e escolha a porta COM do seu rádio. Os chips UART duplos (por exemplo, Silicon Labs CP2105 Standard e Enhanced) parecem idênticos — teste cada um até que o rádio seja configurado.",
         "ambiguousMatchHint": "Mais de uma porta serial USB corresponde ao último dispositivo (comum com o CP2105 duplo padrão vs. aprimorado). Use \"Selecionar porta serial\" e tente cada COM da Silicon Labs até que o rádio seja configurado.",
-        "meshcoreUsbFirmwareHint": "O firmware complementar MeshCore vem em versões separadas para Bluetooth e USB. Um rádio que esteja executando a compilação do companion Bluetooth ou o firmware do repetidor ou do servidor de ambiente não responde via USB. Conecte-o via Bluetooth ou atualize a versão do companion USB para usar um cabo."
+        "meshcoreUsbFirmwareHint": "O firmware complementar MeshCore vem em versões separadas para Bluetooth e USB. Um rádio que executa a versão do companion Bluetooth não responde via USB: conecte-o via Bluetooth ou atualize a versão do companion USB para usar um cabo. O firmware do repetidor e do servidor de sala também não responde aqui, e a gravação da compilação do companion USB substitui essa função."
       },
       "http": {
         "timeoutMdnsWindows": "No Windows, Meshtastic.local requer Bonjour (instalado com iTunes). Use o endereço IP do dispositivo.",

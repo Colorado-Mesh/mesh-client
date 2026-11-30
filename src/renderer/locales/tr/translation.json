@@ -1322,7 +1322,7 @@
         "inAppHoldHint": "{{protocols}} hâlâ Mesh İstemcisinde bir USB seri bağlantısına sahip. O protokolün seri oturumunu kesin (veya protokolleri değiştirip bağlantıyı kesin), ardından tekrar deneyin.",
         "noMatchHint": "Seri bağlantı noktasını seçin seçeneğini kullanın ve telsiziniz için COM bağlantı noktasını seçin. Çift UART çipleri (örneğin Silicon Labs CP2105 Standard ve Enhanced) aynı görünür — telsiz yapılandırılana kadar her birini deneyin.",
         "ambiguousMatchHint": "Birden fazla USB seri bağlantı noktası son cihazla eşleşiyor (Çift CP2105 Standart ve Gelişmiş'te yaygındır). Seri bağlantı noktasını seçin ve telsiz yapılandırılana kadar her bir Silicon Labs COM'u deneyin.",
-        "meshcoreUsbFirmwareHint": "MeshCore yardımcı cihaz ürün yazılımı, ayrı Bluetooth ve USB sürümleri olarak sunulur. Bluetooth yardımcı bileşeni sürümünü veya tekrarlayıcı ya da oda sunucusu ürün yazılımını çalıştıran bir radyo, USB üzerinden yanıt vermez. Bluetooth üzerinden bağlayın veya kablo kullanmak için USB yardımcı bileşen derlemesini yükleyin."
+        "meshcoreUsbFirmwareHint": "MeshCore yardımcı cihaz ürün yazılımı, ayrı Bluetooth ve USB sürümleri hâlinde sunulur. Bluetooth yardımcı sürümünü çalıştıran bir radyo USB üzerinden yanıt vermez: Radyoyu Bluetooth üzerinden bağlayın veya kablo kullanmak için USB yardımcı sürümünü yükleyin. Yineleyici ve oda sunucusu ürün yazılımı da burada yanıt vermez ve USB yardımcı yazılım sürümünün yüklenmesi bu rolün yerini alır."
       },
       "http": {
         "timeoutMdnsWindows": "Windows'ta meshtastic.local, Bonjour'u (iTunes ile birlikte yüklenir) gerektirir. Bunun yerine cihazın IP adresini kullanın.",

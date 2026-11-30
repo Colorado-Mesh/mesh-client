@@ -1322,7 +1322,7 @@
         "inAppHoldHint": "{{protocols}} 在 Mesh Client 中仍占用 USB 串口。请断开该协议的串口会话（或切换协议并断开连接）后重试。",
         "noMatchHint": "使用“选择串行端口”，然后选择您的无线电的 COM 端口。双 UART 芯片（例如 Silicon Labs CP2105 标准版和增强版）看起来一样——请逐一尝试，直到无线电配置成功。",
         "ambiguousMatchHint": "有多个 USB 串行端口与最后一个设备匹配（常见于双 CP2105 标准版与增强版）。使用“选择串行端口”并尝试每个 Silicon Labs COM，直至无线电配置完成。",
-        "meshcoreUsbFirmwareHint": "MeshCore 伴侣固件有独立的蓝牙和USB版本。运行蓝牙 Companion 版本的无线电设备，或中继器或房间服务器固件，不会通过USB进行响应。通过蓝牙连接，或刷入USB Companion 版本以使用有线连接。"
+        "meshcoreUsbFirmwareHint": "MeshCore 伴侣固件有单独的蓝牙和USB版本。运行蓝牙 Companion 版本的无线电设备不会通过 USB 响应：请通过蓝牙连接，或刷入 USB Companion 版本以使用有线连接。中继器和房间服务器固件在这里也不会响应，刷入USB Companion 版本将取代该角色。"
       },
       "http": {
         "timeoutMdnsWindows": "在 Windows 上，meshtastic.local 需要 Bonjour（与 iTunes 一起安装）。请改用设备的 IP 地址。",

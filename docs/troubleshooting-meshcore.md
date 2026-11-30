@@ -128,7 +128,7 @@ The client deduplicates overlapping RF and MQTT hears within **5 minutes** (cros
 **USB (Serial):**
 
 - The device must be **flashed as Companion USB** (not BLE-only firmware).
-- **"The radio did not answer over USB."** The port opened but the radio never answered the companion handshake. MeshCore companion firmware comes in separate Bluetooth and USB builds, and a radio running the Bluetooth companion build (or repeater or room server firmware) does not answer over USB. Connect it over Bluetooth, or flash the **Companion USB** build to use a cable.
+- **"The radio did not answer over USB."** The port opened, but the companion handshake got no usable reply: the radio either did not answer or returned an error frame. MeshCore companion firmware comes in separate Bluetooth and USB builds. A radio running the Bluetooth companion build does not answer over USB; connect it over Bluetooth, or flash the **Companion USB** build to use a cable. Repeater and room server firmware does not answer here either, and flashing **Companion USB** replaces that role.
 - If the serial port is not detected, see [Serial port not detected](troubleshooting.md#serial-port-not-detected).
 
 **HTTP (WiFi):**

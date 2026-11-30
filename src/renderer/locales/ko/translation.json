@@ -1322,7 +1322,7 @@
         "inAppHoldHint": "{{protocols}}에 여전히 Mesh Client의 USB 직렬 연결이 있습니다. 해당 프로토콜의 직렬 세션을 연결 해제(또는 프로토콜을 전환하고 연결 해제)한 다음 다시 시도하세요.",
         "noMatchHint": "'직렬 포트 선택'을 사용하여 무선 장치의 COM 포트를 선택합니다. 듀얼 UART 칩(예: Silicon Labs CP2105 Standard 및 Enhanced)은 외관상 동일해 보입니다. 무선 장치가 구성될 때까지 각 칩을 모두 시도해보세요.",
         "ambiguousMatchHint": "마지막 장치와 일치하는 USB 직렬 포트가 두 개 이상 있습니다(듀얼 CP2105 표준 vs. 고급에서 일반적). '직렬 포트 선택'을 사용하고 무선 장치가 구성될 때까지 각 Silicon Labs COM을 시도해 보세요.",
-        "meshcoreUsbFirmwareHint": "MeshCore 컴패니언 펌웨어는 별도의 Bluetooth 및 USB 빌드로 제공됩니다. Bluetooth 컴패니언 빌드 또는 중계기 또는 룸 서버 펌웨어를 실행하는 라디오가 USB를 통해 응답하지 않습니다. Bluetooth를 통해 연결하거나 USB 컴패니언 빌드를 플래시하여 케이블을 사용하세요."
+        "meshcoreUsbFirmwareHint": "MeshCore 컴패니언 펌웨어는 별도의 Bluetooth 및 USB 빌드로 제공됩니다. Bluetooth 컴패니언 빌드를 실행하는 라디오는 USB를 통해 응답하지 않습니다. Bluetooth를 통해 연결하거나 USB 컴패니언 빌드를 플래시하여 케이블을 사용하세요. 중계기 및 룸 서버 펌웨어도 여기에서 응답하지 않으며, USB 컴패니언 빌드를 플래싱하면 해당 역할을 대체합니다."
       },
       "http": {
         "timeoutMdnsWindows": "Windows의 경우 meshtastic.local에는 Bonjour(iTunes와 함께 설치)가 필요합니다. 대신 장치의 IP 주소를 사용하십시오.",

@@ -1321,7 +1321,7 @@
         "inAppHoldHint": "{{protocols}} dispose toujours d’une connexion série USB dans le client maillé. Déconnectez la session série de ce protocole (ou changez de protocole et déconnectez-vous), puis réessayez.",
         "noMatchHint": "Utilisez Sélectionner le port série et choisissez le port COM de votre radio. Les puces à double UART (par exemple, Silicon Labs CP2105 Standard et Enhanced) se ressemblent : essayez-les toutes les deux jusqu’à ce que la radio se configure.",
         "ambiguousMatchHint": "Plus d’un port série USB correspond au dernier appareil (fréquent avec le CP2105 double standard par rapport au modèle amélioré). Utilisez Sélectionner le port série et essayez chaque port COM Silicon Labs jusqu’à ce que la radio se configure.",
-        "meshcoreUsbFirmwareHint": "Le micrologiciel compagnon MeshCore est disponible en versions Bluetooth et USB distinctes. Une radio exécutant la version compagnon Bluetooth, ou le micrologiciel du répéteur ou du serveur de salle, ne répond pas via USB. Connectez-la via Bluetooth ou flashez la version compagnon USB pour utiliser un câble."
+        "meshcoreUsbFirmwareHint": "Le micrologiciel compagnon MeshCore est disponible en versions Bluetooth et USB distinctes. Une radio exécutant la version compagnon Bluetooth ne répond pas via USB : connectez-la via Bluetooth ou flashez la version compagnon USB pour utiliser un câble. Le micrologiciel du répéteur et du serveur de salle ne répond pas non plus ici, et le flashage de la version compagnon USB remplace ce rôle."
       },
       "http": {
         "timeoutMdnsWindows": "Sous Windows, meshtastic.local nécessite Bonjour (installé avec iTunes). Utilisez plutôt l'adresse IP de l'appareil.",
