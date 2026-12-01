@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -19,6 +20,7 @@ import { ICON_MD, ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
 import { MESHCORE_NEIGHBORS_MAX_RECOMMENDED_HOPS } from '../hooks/meshcore/meshcoreHookPreamble';
 import { useMeshcoreRepeaterRemoteAuth } from '../hooks/useMeshcoreRepeaterRemoteAuth';
 import { formatCoordPair } from '../lib/coordUtils';
+import { getIdentityIdForProtocolClear } from '../lib/identityByProtocol';
 import type {
   CliHistoryEntry,
   MeshCoreNeighborResult,
@@ -63,8 +65,8 @@ import {
 } from '../lib/meshcoreRepeaterRpcInFlight';
 import { meshcoreTraceCancelledForCliPreempt } from '../lib/meshcoreRepeaterTracePath';
 import { meshcoreTracePathLenToHops } from '../lib/meshcoreUtils';
+import { subscribeMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { effectiveLastHeardMs, getNodeStatus } from '../lib/nodeStatus';
-import { OFFLINE_MESHCORE_IDENTITY_ID } from '../lib/offlineProtocolIdentities';
 import type { PathRecord } from '../lib/pathHistoryTypes';
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import { REPEATER_CLI_MAX_COMMAND_LENGTH } from '../lib/repeaterCommandService';
@@ -535,9 +537,15 @@ export default function RepeatersPanel({
     >
   >(new Map());
 
+  // Signal metadata must come from the same DB bucket as the rows shown: the active mesh
+  // profile's MeshCore history identity, not always Home's offline slot.
+  const meshcoreContactsIdentityId = useSyncExternalStore(subscribeMeshProfileState, () =>
+    getIdentityIdForProtocolClear('meshcore'),
+  );
+
   useEffect(() => {
     void window.electronAPI.db
-      .getMeshcoreContacts(OFFLINE_MESHCORE_IDENTITY_ID)
+      .getMeshcoreContacts(meshcoreContactsIdentityId)
       .then((rows) => {
         const m = new Map<
           number,
@@ -561,7 +569,7 @@ export default function RepeatersPanel({
       .catch((e: unknown) => {
         console.debug('[renderer/components/RepeatersPanel] catch:', e);
       });
-  }, []);
+  }, [meshcoreContactsIdentityId]);
 
   const { nodeStaleThresholdMs, nodeOfflineThresholdMs } = useRadioProvider('meshcore');
 

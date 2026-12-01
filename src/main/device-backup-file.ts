@@ -107,7 +107,15 @@ export async function showDeviceBackupImportDialog(): Promise<DeviceBackupImport
   try {
     const buffer = await readFileUpTo(filePath, DEVICE_BACKUP_MAX_BYTES);
     const content = buffer.toString('utf8');
-    JSON.parse(content);
+    try {
+      JSON.parse(content);
+    } catch (parseErr) {
+      console.warn(
+        'mcL1556 [device-backup-file] import JSON parse failed:',
+        sanitizeLogMessage(parseErr instanceof Error ? parseErr.message : String(parseErr)),
+      );
+      return { cancelled: true, error: 'parse_failed' };
+    }
     return { cancelled: false, path: filePath, content };
   } catch (err) {
     const tooLarge = err instanceof Error && err.message === 'File too large';

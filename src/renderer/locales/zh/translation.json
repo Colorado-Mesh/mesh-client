@@ -3153,7 +3153,6 @@
     "autoOffloadWhenFullLabel": "满时自动卸载",
     "autoOffloadWhenFullDesc": "当伴侣报告联系人存储空间已满时，自动将联系人卸载到应用程序数据库（与卸载相同）。",
     "overwriteOldestEvictsNote": "覆盖最旧版本也处于打开状态。收音机会替换旧联系人，但不会将其保存到应用程序中；自动卸载会先尝试运行，但在应用程序断开连接时替换的联系人会丢失。",
-    "contactsFullAlarmDismiss": "Don't remind me about full radio contacts",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
   },

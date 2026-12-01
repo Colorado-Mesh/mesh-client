@@ -3184,7 +3184,6 @@
     "autoOffloadWhenFullLabel": "Automatické vyložení po zaplnění",
     "autoOffloadWhenFullDesc": "Když je úložiště zpráv o kontaktech plné, automaticky odešlete kontakty do databáze aplikace (stejně jako Offload).",
     "overwriteOldestEvictsNote": "Přepsat nejstarší je také zapnuto. Rádio nahradí staré kontakty bez jejich uložení do aplikace; automatické načtení se pokusí spustit jako první, ale kontakty vyměněné během odpojení aplikace se ztratí.",
-    "contactsFullAlarmDismiss": "Don't remind me about full radio contacts",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
   },

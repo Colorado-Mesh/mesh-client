@@ -80,6 +80,23 @@ export function MeshProfilesSection() {
     [addToast, archiveProfile, t],
   );
 
+  const handleSwitch = useCallback(
+    async (id: MeshProfileId) => {
+      try {
+        await switchProfile(id);
+      } catch (err) {
+        console.warn('mcL1559 [MeshProfilesSection] switch failed ' + errLikeToLogString(err));
+        addToast(
+          t('appPanel.actionFailed', {
+            message: err instanceof Error ? err.message : t('appPanel.unknownError'),
+          }),
+          'error',
+        );
+      }
+    },
+    [addToast, switchProfile, t],
+  );
+
   if (!loaded) return null;
 
   return (
@@ -115,7 +132,7 @@ export function MeshProfilesSection() {
                   type="button"
                   className="bg-brand-green text-app-bg rounded-control px-3 py-1 text-sm font-medium disabled:opacity-50"
                   disabled={isActive}
-                  onClick={() => void switchProfile(p.id)}
+                  onClick={() => void handleSwitch(p.id)}
                 >
                   {isActive ? t('meshProfiles.activeBadge') : t('meshProfiles.switchButton')}
                 </button>

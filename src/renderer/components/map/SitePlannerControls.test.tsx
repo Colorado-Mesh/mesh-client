@@ -9,6 +9,7 @@ import { useMapOverlayStore } from '@/renderer/stores/mapOverlayStore';
 import { useMapToolStore } from '@/renderer/stores/mapToolStore';
 import { useSitePlannerStore } from '@/renderer/stores/sitePlannerStore';
 import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
+import type { SitePlannerDefaults } from '@/shared/sitePlanner/types';
 
 import { SitePlannerControls } from './SitePlannerControls';
 
@@ -70,16 +71,20 @@ function emptyLinkSelectionByProtocol(): Record<
 }
 
 function resetSitePlannerStore() {
-  useSitePlannerStore.setState({
-    sitesByProtocol: emptySitesByProtocol(),
-    linkSelectionIdsByProtocol: emptyLinkSelectionByProtocol(),
-    defaults: {
+  const defaults = {} as Record<(typeof REGISTERED_MESH_PROTOCOLS)[number], SitePlannerDefaults>;
+  for (const protocol of REGISTERED_MESH_PROTOCOLS) {
+    defaults[protocol] = {
       antennaHeightM: 5,
       frequencyMhz: 915,
       spreadingFactor: 9,
       bandwidthKhz: 125,
       txPowerDbm: 22,
-    },
+    };
+  }
+  useSitePlannerStore.setState({
+    sitesByProtocol: emptySitesByProtocol(),
+    linkSelectionIdsByProtocol: emptyLinkSelectionByProtocol(),
+    defaultsByProtocol: defaults,
   });
 }
 
@@ -170,7 +175,7 @@ describe('SitePlannerControls', () => {
     expect(screen.queryByLabelText('sitePlanner.frequencyAria')).toBeNull();
     expect(screen.queryByLabelText('sitePlanner.spreadingFactorAria')).toBeNull();
     expect(screen.queryByLabelText('sitePlanner.bandwidthAria')).toBeNull();
-    expect(useSitePlannerStore.getState().defaults).toMatchObject({
+    expect(useSitePlannerStore.getState().defaultsByProtocol.meshcom).toMatchObject({
       frequencyMhz: 433,
       spreadingFactor: 11,
       bandwidthKhz: 250,
@@ -178,11 +183,19 @@ describe('SitePlannerControls', () => {
     fireEvent.change(screen.getByLabelText('sitePlanner.meshcomCountryAria'), {
       target: { value: 'UK' },
     });
-    expect(useSitePlannerStore.getState().defaults).toMatchObject({
+    expect(useSitePlannerStore.getState().defaultsByProtocol.meshcom).toMatchObject({
       frequencyMhz: 433,
       spreadingFactor: 10,
       bandwidthKhz: 125,
     });
+  });
+
+  it('does not overwrite another protocol defaults when MeshCom mounts', () => {
+    const meshtasticBefore = useSitePlannerStore.getState().defaultsByProtocol.meshtastic;
+    render(<SitePlannerControls protocol="meshcom" />);
+    expect(useSitePlannerStore.getState().defaultsByProtocol.meshtastic).toEqual(meshtasticBefore);
+    expect(useSitePlannerStore.getState().defaultsByProtocol.meshtastic.frequencyMhz).toBe(915);
+    expect(useSitePlannerStore.getState().defaultsByProtocol.meshcom.frequencyMhz).toBe(433);
   });
 
   it('registers map clicks to place sites while active', () => {

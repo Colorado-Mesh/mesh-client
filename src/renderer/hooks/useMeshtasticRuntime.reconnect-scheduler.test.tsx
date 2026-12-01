@@ -40,6 +40,7 @@ describe('useMeshtasticRuntime reconnect scheduler (hook-level)', () => {
   let consoleDebugSpy: ReturnType<typeof vi.spyOn>;
   let connectSpy: ReturnType<typeof vi.spyOn>;
   let getHandleSpy: ReturnType<typeof vi.spyOn>;
+  let getSlotSpy: ReturnType<typeof vi.spyOn>;
   let disconnectSpy: ReturnType<typeof vi.spyOn>;
   let delaySpy: ReturnType<typeof vi.spyOn>;
   let stubDevice: MeshDevice & { emitDeviceStatus: (status: number) => void };
@@ -57,6 +58,15 @@ describe('useMeshtasticRuntime reconnect scheduler (hook-level)', () => {
       .spyOn(connectionDriver, 'connect')
       .mockResolvedValue({ identityId: 'identity-test', transportId: 't-test' });
     getHandleSpy = vi.spyOn(connectionDriver, 'getHandle').mockReturnValue(stubDevice);
+    getSlotSpy = vi
+      .spyOn(connectionDriver, 'getSlot')
+      .mockImplementation((transportId) =>
+        transportId === 't-test'
+          ? ({ transportId, handle: stubDevice } as unknown as ReturnType<
+              typeof connectionDriver.getSlot
+            >)
+          : undefined,
+      );
     disconnectSpy = vi.spyOn(connectionDriver, 'disconnect').mockResolvedValue(undefined);
 
     nobleDisconnectedHandlers = [];
@@ -80,6 +90,7 @@ describe('useMeshtasticRuntime reconnect scheduler (hook-level)', () => {
     consoleDebugSpy.mockRestore();
     connectSpy.mockRestore();
     getHandleSpy.mockRestore();
+    getSlotSpy.mockRestore();
     disconnectSpy.mockRestore();
     delaySpy.mockRestore();
     vi.mocked(window.electronAPI.getPlatform).mockReturnValue('linux');

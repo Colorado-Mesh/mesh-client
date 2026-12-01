@@ -92,8 +92,11 @@ Wrong or missing credentials (when authentication is on) receive **401** with `W
 When authentication is on, the socket authenticates and answers `{"type":"hello","ok":true}`, then stays open. Mesh Client does not push any other events on it yet.
 
 ```bash
-websocat -u 'myuser:mypass' "ws://127.0.0.1:PORT/api/v1/events"
+# --basic-auth takes the raw user:password value; websocat base64-encodes it.
+websocat --basic-auth 'myuser:mypass' "ws://127.0.0.1:PORT/api/v1/events"
 ```
+
+Omit `--basic-auth` when authentication is off.
 
 ## Implementation map
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildDevConcurrentlyArgs, resolveDevExitCode, runDev } from './run-dev.mjs';
+import { DEV_ELECTRON_BUNDLE_PATHS } from './wait-for-dev.mjs';
 
 describe('run-dev', () => {
   it('buildDevConcurrentlyArgs kills siblings when electron exits and uses direct esbuild', () => {
@@ -143,6 +144,18 @@ describe('run-dev', () => {
     ],
     ['src/main/ipc/mesh-profile-handlers.ts', 'mesh-profile-handlers.js', [], 'meshprofile'],
     ['src/main/ipc/local-api-handlers.ts', 'local-api-handlers.js', ['electron', 'ws'], 'localapi'],
+    [
+      'src/main/ipc/loadMeshcomUdpBridge.ts',
+      'loadMeshcomUdpBridge.js',
+      ['electron'],
+      'udpbridgeloader',
+    ],
+    [
+      'src/main/translation/translationManifest.ts',
+      'translation-manifest.js',
+      [],
+      'translationmanifest',
+    ],
   ])(
     'builds %s beside index.js with the same externals as the packaged build',
     (entry, outfile, externals, name) => {
@@ -160,6 +173,17 @@ describe('run-dev', () => {
       expect(names[at]).toBe(name);
     },
   );
+
+  it('builds every sibling that wait-for-dev gates on', () => {
+    const args = buildDevConcurrentlyArgs();
+    const built = new Set(
+      args.flatMap((arg) =>
+        [...arg.matchAll(/--outfile=dist-electron\/main\/([A-Za-z0-9._-]+\.js)/g)].map((m) => m[1]),
+      ),
+    );
+    const waited = Object.values(DEV_ELECTRON_BUNDLE_PATHS).map((p) => p.split('/').pop());
+    expect(waited.filter((name) => !built.has(name))).toEqual([]);
+  });
 
   it('resolveDevExitCode treats intentional signals as success', () => {
     expect(resolveDevExitCode(null, 'SIGINT')).toBe(0);

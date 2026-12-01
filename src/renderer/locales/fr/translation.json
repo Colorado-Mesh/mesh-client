@@ -3153,7 +3153,6 @@
     "autoOffloadWhenFullLabel": "Déchargement automatique lorsqu'il est plein",
     "autoOffloadWhenFullDesc": "Lorsque le compagnon signale que le stockage des contacts est plein, déchargez automatiquement les contacts dans la base de données de l'application (identique au déchargement).",
     "overwriteOldestEvictsNote": "Écraser le plus ancien est également activé. La radio remplace les anciens contacts sans les enregistrer dans l'application ; le déchargement automatique tente de s'exécuter en premier, mais les contacts remplacés lorsque l'application est déconnectée sont perdus.",
-    "contactsFullAlarmDismiss": "Don't remind me about full radio contacts",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
   },

@@ -13,6 +13,7 @@ import { ensureMeshProfileIdentitiesForProfile } from '../meshProfiles/ensureMes
 import { setMeshProfileState } from '../meshProfiles/meshProfileStore';
 import { meshcoreProtocol } from '../protocols/MeshCoreProtocol';
 import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
+import { getSerialOpenHold, publishSerialOpenHold } from '../serialPortClaim';
 import type { TransportParams } from '../types';
 import { connectionDriver } from './ConnectionDriver';
 
@@ -273,5 +274,74 @@ describe('ConnectionDriver', () => {
     expect(connectionDriver.lookupIdentityId(transportKey)).toBeNull();
     expect(getIdentity(identityId)).toBeNull();
     expect(useConnectionStore.getState().connections[identityId]).toBeUndefined();
+  });
+
+  it('releaseSlot drops a superseded slot without destroying its device', async () => {
+    const params: TransportParams = { type: 'ble', peripheralId: `release-slot-${Date.now()}` };
+    const first = { kind: 'first-device' } as unknown as MeshDevice;
+    const second = { kind: 'second-device' } as unknown as MeshDevice;
+    const firstTeardown = vi.fn();
+    const secondTeardown = vi.fn();
+    vi.spyOn(meshtasticProtocol, 'createDevice')
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(second);
+    vi.spyOn(meshtasticProtocol, 'subscribe')
+      .mockReturnValueOnce(firstTeardown)
+      .mockReturnValueOnce(secondTeardown);
+    const destroy = vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
+
+    const firstOpen = await connectionDriver.connect('meshtastic', params);
+    const secondOpen = await connectionDriver.connect('meshtastic', params);
+    expect(firstOpen.identityId).toBe(secondOpen.identityId);
+    expect(connectionDriver.getHandle(firstOpen.identityId)).toBe(first);
+
+    await connectionDriver.releaseSlot(firstOpen.transportId);
+
+    expect(connectionDriver.getSlot(firstOpen.transportId)).toBeUndefined();
+    expect(firstTeardown).toHaveBeenCalledTimes(1);
+    expect(destroy).not.toHaveBeenCalled();
+    expect(connectionDriver.getHandle(firstOpen.identityId)).toBe(second);
+    expect(connectionDriver.findTransportIdForHandle(second)).toBe(secondOpen.transportId);
+    expect(useConnectionStore.getState().connections[firstOpen.identityId].status).not.toBe(
+      'disconnected',
+    );
+  });
+
+  it('disconnectTransport releases a published serial hold when no RF slot survives', async () => {
+    const params: TransportParams = { type: 'serial', portSignature: `hold-${Date.now()}` };
+    vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue({
+      kind: 'serial-device',
+    } as unknown as MeshDevice);
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
+
+    const opened = await connectionDriver.connect('meshtastic', params);
+    publishSerialOpenHold('meshtastic', { close: vi.fn() } as unknown as SerialPort);
+    expect(getSerialOpenHold('meshtastic')).not.toBeNull();
+
+    await connectionDriver.disconnectTransport(opened.transportId);
+
+    expect(getSerialOpenHold('meshtastic')).toBeNull();
+  });
+
+  it('disconnectTransport keeps a published serial hold while another RF slot is live', async () => {
+    const params: TransportParams = { type: 'serial', portSignature: `hold-live-${Date.now()}` };
+    vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue({
+      kind: 'serial-device',
+    } as unknown as MeshDevice);
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
+
+    const first = await connectionDriver.connect('meshtastic', params);
+    const second = await connectionDriver.connect('meshtastic', params);
+    const port = { close: vi.fn() } as unknown as SerialPort;
+    publishSerialOpenHold('meshtastic', port);
+
+    await connectionDriver.disconnectTransport(first.transportId);
+
+    expect(getSerialOpenHold('meshtastic')).toBe(port);
+
+    await connectionDriver.disconnectTransport(second.transportId);
+    expect(getSerialOpenHold('meshtastic')).toBeNull();
   });
 });

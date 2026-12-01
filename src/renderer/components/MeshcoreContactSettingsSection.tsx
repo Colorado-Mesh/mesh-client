@@ -358,7 +358,7 @@ export default function MeshcoreContactSettingsSection({
             }}
             disabled={disabled || applying || meshcoreAutoOffloadWhenFull}
             className="h-4 w-4 shrink-0"
-            aria-label={t('meshcoreContactSettings.contactsFullAlarmDismiss')}
+            aria-label={t('meshcoreContactSettings.contactsFullAlarmDismissLabel')}
           />
         </div>
         <div

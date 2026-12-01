@@ -2307,7 +2307,7 @@ export function useMeshtasticRuntime() {
         blePeripheralId?: string;
         lastSerialPortId?: string | null;
       },
-    ): Promise<{ device: MeshDevice; driverIdentityId: string }> => {
+    ): Promise<{ device: MeshDevice; driverIdentityId: string; transportId: string }> => {
       const transportOpts = rfConnectionTransportOpts(type, fields);
       const params = meshtasticTransportParams(transportOpts.type, {
         peripheralId: transportOpts.type === 'ble' ? transportOpts.blePeripheralId : undefined,
@@ -2320,19 +2320,21 @@ export function useMeshtasticRuntime() {
             ? transportOpts.httpAddress
             : undefined,
       });
-      const { identityId } = await connectionDriver.connect('meshtastic', params);
+      const { identityId, transportId } = await connectionDriver.connect('meshtastic', params);
       meshtasticDriverConnectedRef.current = true;
-      const device = connectionDriver.getHandle(identityId) as MeshDevice | null;
+      // Read this open's slot, not the identity's first slot: a superseded attempt can still be
+      // present until its cleanup releases it.
+      const device = connectionDriver.getSlot(transportId)?.handle as MeshDevice | null;
       if (!device) {
         meshtasticDriverConnectedRef.current = false;
-        await connectionDriver.disconnect(identityId).catch((e: unknown) => {
+        await connectionDriver.disconnectTransport(transportId).catch((e: unknown) => {
           console.debug(
             '[useMeshtasticRuntime] openMeshtasticTransport rollback ' + errLikeToLogString(e),
           );
         });
         throw new Error('[useMeshtasticRuntime] ConnectionDriver.connect returned no handle');
       }
-      return { device, driverIdentityId: identityId };
+      return { device, driverIdentityId: identityId, transportId };
     },
     [],
   );
@@ -3083,6 +3085,16 @@ export function useMeshtasticRuntime() {
     });
     if (deviceRef.current === attemptDevice) {
       deviceRef.current = null;
+    }
+    // The device-level cleanup above is ownership-aware (never kills a shared live transport), so
+    // the driver slot must be released separately or it keeps shadowing the live handle.
+    const transportId = connectionDriver.findTransportIdForHandle(attemptDevice);
+    if (transportId) {
+      await connectionDriver.releaseSlot(transportId).catch((e: unknown) => {
+        console.debug(
+          '[useMeshtasticRuntime] superseded attach slot release ' + errLikeToLogString(e),
+        );
+      });
     }
   }, []);
 

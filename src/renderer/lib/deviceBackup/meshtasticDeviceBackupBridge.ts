@@ -43,7 +43,7 @@ const INVALID_CONTENTS = 'deviceBackup.invalidContents';
 /** PSK sizes a Meshtastic channel accepts: none, the 1-byte default shortcut, AES-128, AES-256. */
 const MESHTASTIC_PSK_LENGTHS = new Set([0, 1, 16, 32]);
 
-/** A Meshtastic radio has 8 channel slots; Replace writes the file's channels to 0..n-1. */
+/** A Meshtastic radio has 8 channel slots; Replace writes the file's sparse `index` values as-is. */
 const MESHTASTIC_CHANNEL_SLOTS = 8;
 
 function isRecord(value: unknown): value is Record<string, unknown> {

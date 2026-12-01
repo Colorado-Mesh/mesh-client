@@ -57,7 +57,7 @@ export function WardriveMapControls({
       setSessions(list);
       const active = await window.electronAPI.wardrive.getActive();
       setActiveSession(active);
-      const trackId = active?.id ?? previewSessionId;
+      const trackId = previewSessionId ?? active?.id;
       if (trackId) await refreshTrack(trackId);
     } catch (e: unknown) {
       logCaughtDebug('[WardriveMapControls] loadSessions', e);
@@ -79,14 +79,15 @@ export function WardriveMapControls({
   }, []);
 
   useEffect(() => {
-    if (!activeSession?.id) return;
+    // A selected past session owns the track layer; keep the live track from overwriting it.
+    if (!activeSession?.id || previewSessionId) return;
     const id = window.setInterval(() => {
       void safeRefreshTrack(activeSession.id);
     }, 8_000);
     return () => {
       window.clearInterval(id);
     };
-  }, [activeSession?.id]);
+  }, [activeSession?.id, previewSessionId]);
 
   const startSession = async () => {
     if (!identityId) return;
@@ -97,6 +98,8 @@ export function WardriveMapControls({
         label: label.trim() || undefined,
       });
       setActiveSession(session);
+      // A new recording becomes the live track; drop any past-session preview.
+      setPreviewSessionId(null);
       setLabel('');
       await loadSessions();
       await safeRefreshTrack(session.id);

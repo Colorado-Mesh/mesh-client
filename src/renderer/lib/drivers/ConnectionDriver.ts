@@ -24,6 +24,7 @@ import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
 import type { DiscoveryInfo, DomainEvent, Protocol } from '../protocols/Protocol';
 import { getProtocolForType } from '../protocols/protocolRegistry';
 import { isSerialClaimPeerReleaseActive } from '../serialClaimPeerRelease';
+import { releasePublishedSerialOpenHold } from '../serialPortClaim';
 import type {
   ConnectionType,
   IdentityId,
@@ -345,7 +346,46 @@ class ConnectionDriver {
       );
       if (!stillLive) {
         setConnection(slot.identityId, { status: 'disconnected' });
+        await this.releaseSerialHoldIfIdle(slot);
       }
+    });
+  }
+
+  /**
+   * Remove one slot without destroying its device or peer session.
+   * Use after an ownership-aware cleanup already retired a superseded device: the slot must stop
+   * shadowing the live session (`getHandle` returns the first slot) without a second
+   * `destroyDevice` that would close a shared BLE/TCP/HTTP session.
+   */
+  async releaseSlot(transportId: string): Promise<void> {
+    await this.withLifecycle(async () => {
+      const slot = this.slots.get(transportId);
+      if (!slot) return;
+      try {
+        slot.teardown();
+      } catch (e) {
+        console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
+      }
+      this.slots.delete(transportId);
+      removeTransport(slot.identityId, transportId);
+      const stillLive = [...this.slots.values()].some(
+        (s) => s.identityId === slot.identityId && s.type !== 'mqtt',
+      );
+      if (!stillLive) {
+        setConnection(slot.identityId, { status: 'disconnected' });
+        await this.releaseSerialHoldIfIdle(slot);
+      }
+    });
+  }
+
+  /**
+   * Clear a published serial open hold only when no RF slot for the identity survived the
+   * teardown. A live sibling owns the port; closing the hold then would kill its transport.
+   */
+  private async releaseSerialHoldIfIdle(slot: TransportSlot): Promise<void> {
+    if (slot.type !== 'serial') return;
+    await releasePublishedSerialOpenHold(slot.protocol.type as MeshProtocol).catch((e: unknown) => {
+      console.debug('[ConnectionDriver] serial hold release failed ' + errLikeToLogString(e));
     });
   }
 
@@ -486,6 +526,15 @@ class ConnectionDriver {
   /** Lookup a slot by transportId (for tests / debugging). */
   getSlot(transportId: string): TransportSlot | undefined {
     return this.slots.get(transportId);
+  }
+
+  /** Reverse lookup for an already-connected handle (e.g. superseded cleanup paths). */
+  findTransportIdForHandle(handle: unknown): string | null {
+    if (handle == null) return null;
+    for (const slot of this.slots.values()) {
+      if (slot.handle === handle) return slot.transportId;
+    }
+    return null;
   }
 
   /** Latest inbound activity timestamp for an identity's RF transport (excludes MQTT). */

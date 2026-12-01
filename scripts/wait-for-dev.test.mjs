@@ -284,16 +284,23 @@ it('requires the nodes upsert chunk before launching Electron', () => {
 });
 
 it('waits for every sibling bundle main/index.ts loads beside itself', () => {
-  const indexSource = fs.readFileSync(
-    path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/main/index.ts'),
-    'utf8',
-  );
-  const loaded = [...indexSource.matchAll(/path\.join\(__dirname, '([a-z0-9-]+\.js)'\)/g)].map(
-    (m) => m[1],
-  );
+  const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const sources = [
+    fs.readFileSync(path.join(repoRoot, 'src/main/index.ts'), 'utf8'),
+    fs.readFileSync(path.join(repoRoot, 'src/main/translation/loadTranslationManifest.ts'), 'utf8'),
+  ];
+  const loaded = [
+    ...new Set(
+      sources.flatMap((source) =>
+        [...source.matchAll(/path\.join\(__dirname, '([A-Za-z0-9._-]+\.js)'\)/g)].map((m) => m[1]),
+      ),
+    ),
+  ];
+  expect(loaded).toContain('loadMeshcomUdpBridge.js');
+  expect(loaded).toContain('translation-manifest.js');
   expect(loaded).toContain('wardrive-handlers.js');
   const waited = new Set(Object.values(DEV_ELECTRON_BUNDLE_PATHS).map((p) => path.basename(p)));
-  expect([...new Set(loaded)].filter((name) => !waited.has(name))).toEqual([]);
+  expect(loaded.filter((name) => !waited.has(name))).toEqual([]);
 });
 
 it('requires the MeshCore MQTT pool chunk before launching Electron', () => {
