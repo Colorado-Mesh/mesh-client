@@ -1538,6 +1538,38 @@ describe('RadioPanel Bluetooth fixed PIN display', () => {
     expect(payload.payloadVariant.case).toBe('bluetooth');
     expect(payload.payloadVariant.value.fixedPin).toBe(12345);
   });
+
+  it('masks the pairing PIN until the operator reveals it', async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <RadioPanel
+          {...defaultProps}
+          isConnected
+          meshtasticConfigSlices={{
+            bluetooth: { enabled: true, mode: 1, fixedPin: 123456 },
+          }}
+        />
+      </ToastProvider>,
+    );
+
+    const bluetoothDetails = [...document.querySelectorAll('details')].find((d) => {
+      const span = d.querySelector(':scope > summary > span');
+      return span?.textContent?.trim() === 'Bluetooth';
+    });
+    expect(bluetoothDetails).toBeDefined();
+    await user.click(bluetoothDetails!.querySelector('summary')!);
+
+    // Protobufs 2.8.3 marks BluetoothConfig.fixed_pin sensitive: masked by default.
+    const pinInput = screen.getByLabelText('Pairing PIN');
+    expect(pinInput).toHaveAttribute('type', 'password');
+    const row = pinInput.parentElement!;
+    await user.click(within(row).getByRole('button', { name: 'Show' }));
+    expect(pinInput).toHaveAttribute('type', 'text');
+    expect(pinInput).toHaveValue('123456');
+    await user.click(within(row).getByRole('button', { name: 'Hide' }));
+    expect(pinInput).toHaveAttribute('type', 'password');
+  });
 });
 
 describe('RadioPanel HelpTooltip coverage — channel edit form', () => {
@@ -1559,6 +1591,35 @@ describe('RadioPanel HelpTooltip coverage — channel edit form', () => {
 
     expect(hasTooltipNext('Key Size')).toBe(true);
     expect(hasTooltipNext('Encryption Key (base64)')).toBe(true);
+  });
+
+  it('masks the channel PSK until the operator reveals it', async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <RadioPanel
+          {...defaultProps}
+          isConnected
+          channelConfigs={[{ ...primaryChannelConfig, psk: new Uint8Array(16).fill(7) }]}
+        />
+      </ToastProvider>,
+    );
+
+    await openChannelsSection(user);
+    const primarySlot = screen
+      .getAllByRole('button')
+      .find((b) => b.classList.contains('text-left') && b.textContent?.includes('Primary'));
+    expect(primarySlot).toBeTruthy();
+    await user.click(primarySlot!);
+
+    // Protobufs 2.8.3 marks ChannelSettings.psk sensitive: masked by default.
+    const pskInput = screen.getByLabelText('Encryption Key (base64)');
+    expect(pskInput).toHaveAttribute('type', 'password');
+    const row = pskInput.parentElement!;
+    await user.click(within(row).getByRole('button', { name: 'Show' }));
+    expect(pskInput).toHaveAttribute('type', 'text');
+    await user.click(within(row).getByRole('button', { name: 'Hide' }));
+    expect(pskInput).toHaveAttribute('type', 'password');
   });
 });
 

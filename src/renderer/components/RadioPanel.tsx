@@ -699,7 +699,11 @@ function ConfigBluetoothPin({
   /** Settings-search anchor id (`data-setting-anchor`). */
   anchorId?: string;
 }) {
+  const { t } = useTranslation();
   const inputId = useId();
+  const [show, setShow] = useState(false);
+  // Protobufs 2.8.3 marks BluetoothConfig.fixed_pin (and the other pairing secrets)
+  // field_metadata sensitive: mask by default, reveal only on an explicit click.
   return (
     <div data-setting-anchor={anchorId} className="space-y-1">
       <label htmlFor={inputId} className="text-muted text-sm">
@@ -708,7 +712,7 @@ function ConfigBluetoothPin({
       <div className="flex items-center gap-2">
         <input
           id={inputId}
-          type="text"
+          type={show ? 'text' : 'password'}
           inputMode="numeric"
           autoComplete="off"
           maxLength={6}
@@ -719,6 +723,17 @@ function ConfigBluetoothPin({
           disabled={disabled}
           className={`${INPUT_BOX_CLASS} w-28 font-mono`}
         />
+        <button
+          type="button"
+          onClick={() => {
+            setShow((s) => !s);
+          }}
+          disabled={disabled}
+          aria-label={show ? t('common.hide') : t('common.show')}
+          className="text-muted hover:text-ink-300 px-1 py-1 text-xs disabled:opacity-50"
+        >
+          {show ? t('common.hide') : t('common.show')}
+        </button>
       </div>
       {description && <p className="text-muted text-xs">{description}</p>}
     </div>
@@ -1821,7 +1836,11 @@ export default function RadioPanel({
           const parsed: unknown = JSON.parse(raw);
           if (!isStringKeyedRecord(parsed)) throw new Error('Invalid config JSON');
           const cfg = parsed;
-          console.debug('[RadioPanel] parsed config JSON:', cfg);
+          // Do not log the parsed backup: it carries channel PSKs and peer keys (field_metadata
+          // sensitive in protobufs 2.8.3). Log only the top-level shape.
+          console.debug(
+            `[RadioPanel] parsed config JSON with ${String(Object.keys(cfg).length)} top-level keys`,
+          );
           console.debug(
             `[RadioPanel] current device state before import: radioFreqHz=${radioFreqHz} bandwidth=${bandwidth}`,
           );
@@ -4386,6 +4405,8 @@ function ChannelSection({
   const [editRole, setEditRole] = useState<number>(0);
   const [editKeySize, setEditKeySize] = useState<KeySize>('simple');
   const [editPskB64, setEditPskB64] = useState('AQ==');
+  // Channel PSK is field_metadata sensitive upstream (protobufs 2.8.3): masked until revealed.
+  const [showEditPsk, setShowEditPsk] = useState(false);
   const [editUplink, setEditUplink] = useState(false);
   const [editDownlink, setEditDownlink] = useState(false);
   const [editPosPrecision, setEditPosPrecision] = useState(0);
@@ -4416,6 +4437,7 @@ function ChannelSection({
       setEditPosPrecision(0);
     }
     setValidationError(null);
+    setShowEditPsk(false);
   }, [selectedIndex, channelConfigs]);
 
   useEffect(() => {
@@ -4618,7 +4640,7 @@ function ChannelSection({
           <div className="flex items-center gap-2">
             <input
               id="radio-mt-ch-psk"
-              type="text"
+              type={showEditPsk ? 'text' : 'password'}
               value={editPskB64}
               onChange={(e) => {
                 setEditPskB64(e.target.value);
@@ -4629,6 +4651,17 @@ function ChannelSection({
               placeholder={t('radioPanel.pskBase64Placeholder')}
               className={`${INPUT_BOX_SM_CLASS} flex-1 font-mono read-only:opacity-60`}
             />
+            <button
+              type="button"
+              onClick={() => {
+                setShowEditPsk((s) => !s);
+              }}
+              disabled={!isAesKey}
+              aria-label={showEditPsk ? t('common.hide') : t('common.show')}
+              className="text-muted hover:text-ink-300 px-1.5 py-1 text-xs disabled:opacity-50"
+            >
+              {showEditPsk ? t('common.hide') : t('common.show')}
+            </button>
             {isAesKey && (
               <button
                 type="button"
@@ -4913,6 +4946,8 @@ function MeshcoreChannelSection({
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [editName, setEditName] = useState('');
   const [editKeyHex, setEditKeyHex] = useState('');
+  // Channel secret is masked by default (same convention as the Meshtastic channel PSK).
+  const [showEditKey, setShowEditKey] = useState(false);
   const [editScope, setEditScope] = useState('');
   const [customScope, setCustomScope] = useState('');
   const [revealedIdx, setRevealedIdx] = useState<Set<number>>(new Set());
@@ -5212,19 +5247,32 @@ function MeshcoreChannelSection({
             </button>
           </div>
         </div>
-        <input
-          id="radio-mc-ch-key"
-          type="text"
-          value={editKeyHex}
-          onChange={(e) => {
-            setEditKeyHex(e.target.value.toLowerCase());
-          }}
-          maxLength={32}
-          placeholder={t('radioPanel.meshcorePskHexPlaceholder')}
-          disabled={disabled}
-          aria-invalid={editKeyHex.length > 0 && !isValidHex}
-          className={`${INPUT_BOX_CLASS} w-full font-mono aria-invalid:text-red-400`}
-        />
+        <div className="flex items-center gap-2">
+          <input
+            id="radio-mc-ch-key"
+            type={showEditKey ? 'text' : 'password'}
+            value={editKeyHex}
+            onChange={(e) => {
+              setEditKeyHex(e.target.value.toLowerCase());
+            }}
+            maxLength={32}
+            placeholder={t('radioPanel.meshcorePskHexPlaceholder')}
+            disabled={disabled}
+            aria-invalid={editKeyHex.length > 0 && !isValidHex}
+            className={`${INPUT_BOX_CLASS} min-w-0 flex-1 font-mono aria-invalid:text-red-400`}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setShowEditKey((s) => !s);
+            }}
+            disabled={disabled}
+            aria-label={showEditKey ? t('common.hide') : t('common.show')}
+            className="text-muted hover:text-ink-300 px-1 py-1 text-xs disabled:opacity-50"
+          >
+            {showEditKey ? t('common.hide') : t('common.show')}
+          </button>
+        </div>
         {editKeyHex.length > 0 && !isValidHex && (
           <p className="text-xs text-red-400">{t('radioPanel.meshcoreChannel.invalidHex')}</p>
         )}

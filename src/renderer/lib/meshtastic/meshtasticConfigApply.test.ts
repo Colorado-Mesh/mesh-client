@@ -61,6 +61,24 @@ describe('meshtasticConfigApply', () => {
     expect(merged).not.toHaveProperty('$typeName');
   });
 
+  it('merge preserves LoRa fields this UI does not edit (protobufs 2.8.3 transparentMode)', () => {
+    // setConfig replaces the whole protobuf, so a field added upstream that the panel does not
+    // render must round-trip through the device slice rather than being cleared.
+    const merged = mergeMeshtasticConfigApplyValue(
+      {
+        $typeName: 'meshtastic.Config.LoRaConfig',
+        region: 1,
+        hopLimit: 3,
+        useAead: true,
+        serialHalOnly: false,
+        transparentMode: true,
+      },
+      { hopLimit: 5 },
+    );
+
+    expect(merged).toMatchObject({ hopLimit: 5, useAead: true, transparentMode: true });
+  });
+
   it('merge with empty device slice uses UI overrides only', () => {
     expect(mergeMeshtasticConfigApplyValue({}, { enabled: true, baud: 115200 })).toEqual({
       enabled: true,

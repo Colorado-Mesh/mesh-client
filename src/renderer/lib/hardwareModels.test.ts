@@ -9,6 +9,7 @@ describe('meshtasticHwModelName', () => {
     expect(meshtasticHwModelName(43)).toBe('Heltec V3');
     expect(meshtasticHwModelName(71)).toBe('Tracker T1000-E');
     expect(meshtasticHwModelName(126)).toBe('T-Display S3 Pro');
+    expect(meshtasticHwModelName(254)).toBe('Virtual Node');
     expect(meshtasticHwModelName(255)).toBe('Private HW');
   });
 
