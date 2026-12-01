@@ -63,6 +63,14 @@ const appEntries: readonly SettingSearchEntry[] = [
     visible: (ctx) => ctx.capabilities.hasCompanionContactManagementConfig,
   },
   {
+    id: 'app.reachCheck.codePrefix',
+    slot: 'App',
+    labelKey: 'reachCheck.codePrefixLabel',
+    sectionKey: 'appPanel.reachCheckSection',
+    keywords: ['reach', 'health check', 'code', 'prefix', 'mhc', 'cm-reach'],
+    visible: (ctx) => ctx.capabilities.hasCompanionContactManagementConfig,
+  },
+  {
     id: 'app.reachCheck.preferredChannel',
     slot: 'App',
     labelKey: 'reachCheck.preferredChannelLabel',
@@ -1041,6 +1049,11 @@ export const appSurface: SettingsSearchSurface = {
       'accessible-name variant of the indexed preferred reach-check channel',
     'reachCheck.preferredChannelAny': 'default option of the indexed preferred reach-check channel',
     'reachCheck.preferredChannelHelp': 'help text under the indexed preferred reach-check channel',
+    'reachCheck.codePrefixAria': 'accessible-name variant of the indexed reach-check code prefix',
+    'reachCheck.codePrefixPlaceholder': 'example value of the indexed reach-check code prefix',
+    'reachCheck.codePrefixHelp': 'help text under the indexed reach-check code prefix',
+    'reachCheck.codePrefixInvalid': 'validation message for the indexed reach-check code prefix',
+    'reachCheck.codePrefixSaveFailed': 'error message for the indexed reach-check code prefix',
     'appPanel.destructiveActions': 'Danger Zone disclosure summary; each action row is indexed',
     'appPanel.shareMyLocationOffInfo': 'status text for the indexed share location toggle',
     'appPanel.shareMyLocationOffStaticActive':

@@ -62,6 +62,11 @@ import type { MeshcoreChannelEvent } from '../lib/protocols/Protocol';
 import { PROTOCOL_THEME } from '../lib/protocolTheme';
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import {
+  getReachCheckCodePrefixText,
+  readReachCheckCodePrefixesInput,
+  setReachCheckCodePrefixes,
+} from '../lib/reachCheck/reachCheckCodePrefix';
+import {
   clearReachCheckPreferredChannel,
   getReachCheckPreferredChannel,
   type ReachCheckPreferredChannel,
@@ -124,7 +129,7 @@ import { ThemePicker } from './ThemePicker';
 import { useToast } from './Toast';
 import { buttonClassName, DANGER_ROW_CLASS } from './ui/Button';
 import { DocsSiteLink } from './ui/DocsSiteLink';
-import { CHECKBOX_CLASS, INPUT_BOX_CLASS, SELECT_BOX_CLASS } from './ui/formClasses';
+import { CHECKBOX_CLASS, INPUT_BOX_CLASS, INPUT_CLASS, SELECT_BOX_CLASS } from './ui/formClasses';
 import { SettingsCollapsible } from './ui/SettingsSection';
 
 /** Sentinel for "clear all channels" so MeshCore DM (`channel_idx === -1`) does not collide with "All". */
@@ -403,6 +408,76 @@ function ReachCheckPreferredChannelField(): React.JSX.Element {
         ))}
       </select>
       <p className="text-muted text-xs">{t('reachCheck.preferredChannelHelp')}</p>
+    </div>
+  );
+}
+
+function ReachCheckCodePrefixField(): React.JSX.Element {
+  const { t } = useTranslation();
+  const [saved, setSaved] = useState(() => getReachCheckCodePrefixText());
+  const [draft, setDraft] = useState(saved);
+  const [error, setError] = useState<'invalid' | 'save_failed' | null>(null);
+
+  const commit = (): void => {
+    const result = readReachCheckCodePrefixesInput(draft);
+    if (!result.ok) {
+      setError('invalid');
+      return;
+    }
+    setDraft(result.text);
+    if (result.text === saved) {
+      setError(null);
+      return;
+    }
+    // A refused save keeps the typed list in the field, so the next blur or Enter retries it.
+    if (setReachCheckCodePrefixes(result.text)) {
+      setSaved(result.text);
+      setError(null);
+    } else {
+      setError('save_failed');
+    }
+  };
+
+  const helpId = 'app-reach-check-code-prefix-help';
+  const errorId = 'app-reach-check-code-prefix-error';
+  return (
+    <div data-setting-anchor="app.reachCheck.codePrefix" className="space-y-1">
+      <label htmlFor="app-reach-check-code-prefix" className="text-ink-300 text-sm">
+        {t('reachCheck.codePrefixLabel')}
+      </label>
+      <input
+        id="app-reach-check-code-prefix"
+        type="text"
+        autoComplete="off"
+        spellCheck={false}
+        value={draft}
+        placeholder={t('reachCheck.codePrefixPlaceholder')}
+        aria-label={t('reachCheck.codePrefixAria')}
+        aria-invalid={error && error !== 'save_failed' ? true : undefined}
+        aria-describedby={error ? `${helpId} ${errorId}` : helpId}
+        onChange={(e) => {
+          setDraft(e.target.value);
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          // The Enter that commits input-method text belongs to the composition.
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            commit();
+          }
+        }}
+        className={INPUT_CLASS}
+      />
+      <p id={helpId} className="text-muted text-xs">
+        {t('reachCheck.codePrefixHelp')}
+      </p>
+      {error ? (
+        <p id={errorId} role="alert" className="text-xs text-red-400">
+          {error === 'invalid'
+            ? t('reachCheck.codePrefixInvalid')
+            : t('reachCheck.codePrefixSaveFailed')}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -2114,6 +2189,7 @@ export default function AppPanel({
                 }}
               />
             </div>
+            <ReachCheckCodePrefixField />
             <ReachCheckPreferredChannelField />
           </div>
         </SettingsCollapsible>

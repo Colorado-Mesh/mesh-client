@@ -7,6 +7,7 @@ import { saveFloodScopeOverride } from '../lib/chatPanelProtocolStorage';
 import { meshcoreChannelScopeKey } from '../lib/meshcoreChannelScope';
 import { meshcoreDeriveChannelKeyHexFromName } from '../lib/meshcoreUtils';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
+import { setReachCheckCodePrefixes } from '../lib/reachCheck/reachCheckCodePrefix';
 import { setReachCheckPreferredChannel } from '../lib/reachCheck/reachCheckPreferredChannel';
 import { useReachCheckStore } from '../lib/reachCheck/reachCheckStore';
 import { useIdentityStore } from '../stores/identityStore';
@@ -468,5 +469,29 @@ describe('ChatPanel reach check', () => {
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(useReachCheckStore.getState().entries).toEqual({});
+  });
+
+  it('adds the Health Check chip to an existing community-prefix code when the prefix changes', async () => {
+    renderPanel({
+      messages: [
+        {
+          storeId: 'in:cm-1',
+          sender_id: 9,
+          sender_name: 'Them',
+          payload: 'CM-FE2FF8514BB6E5E6',
+          channel: 0,
+          timestamp: Date.now(),
+        },
+      ],
+    });
+    expect(screen.queryByTestId('health-check-code-chip')).toBeNull();
+    await act(async () => {
+      setReachCheckCodePrefixes('MHC, CM');
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId('health-check-code-chip')).toHaveAttribute(
+      'data-code',
+      'CM-FE2FF8514BB6E5E6',
+    );
   });
 });

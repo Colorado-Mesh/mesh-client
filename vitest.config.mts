@@ -78,6 +78,8 @@ const RENDERER_LOGIC_EXCLUDE = [
   'src/renderer/lib/meshProfiles/switchMeshProfile.test.ts',
   'src/renderer/lib/meshProfiles/meshProfileSwitchTeardown.test.ts',
   'src/renderer/lib/reachCheck/reachCheckPreferredChannel.test.ts',
+  'src/renderer/lib/reachCheck/reachCheckCodePrefix.test.ts',
+  'src/renderer/lib/healthCheckCode.test.ts',
   'src/renderer/lib/chatOrderScope.test.ts',
   'src/renderer/lib/meshcoreRepeaterRouteModeStorage.test.ts',
   'src/renderer/lib/notificationSoundSettings.test.ts',
