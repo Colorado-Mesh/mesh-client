@@ -75,6 +75,15 @@ fn is_pages_named(path: &Path) -> bool {
         .is_some_and(|n| n.eq_ignore_ascii_case("pages"))
 }
 
+/// True when the directory has no entries. A folder the user just created in the
+/// picker has no `pages/` child and no `.mu` files yet, but My Pages must accept it
+/// so the in-app **New page** editor can create the first page there.
+fn dir_is_empty(dir: &Path) -> bool {
+    fs::read_dir(dir)
+        .map(|mut entries| entries.next().is_none())
+        .unwrap_or(false)
+}
+
 /// Reject symlink entries that would escape the selected root when followed.
 fn reject_symlink(path: &Path) -> Result<(), ContentSourceError> {
     match fs::symlink_metadata(path) {
@@ -140,7 +149,7 @@ pub fn detect_layout(selected: &Path) -> Result<NomadContentLayout, ContentSourc
         }
     }
 
-    if is_pages_named(selected) || dir_has_mu_files(selected) {
+    if is_pages_named(selected) || dir_has_mu_files(selected) || dir_is_empty(selected) {
         return Ok(NomadContentLayout::PagesDir);
     }
 
@@ -295,10 +304,9 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let alias = dir.path().join("handle-alias");
         fs::create_dir(&alias).expect("empty pages");
-        assert_eq!(
-            detect_layout(&alias),
-            Err(ContentSourceError::InvalidLayout)
-        );
+        // An empty folder is now a valid pages directory on its own; the pinned
+        // path must still keep the handle-derived alias mapped to its real parent.
+        assert_eq!(detect_layout(&alias), Ok(NomadContentLayout::PagesDir));
         let roots = resolve_pinned_content_roots(&alias, Some(dir.path())).expect("pinned pages");
         assert_eq!(roots.layout, NomadContentLayout::PagesDir);
         assert_eq!(roots.pages_dir, alias);
@@ -365,11 +373,24 @@ mod tests {
     }
 
     #[test]
-    fn empty_dir_rejected() {
+    fn empty_dir_is_pages_dir() {
         let dir = test_root("empty");
         let empty = dir.join("empty");
         fs::create_dir_all(&empty).unwrap();
-        let err = resolve_content_roots(&empty).unwrap_err();
+        let resolved = resolve_content_roots(&empty).unwrap();
+        assert_eq!(resolved.layout, NomadContentLayout::PagesDir);
+        assert_eq!(resolved.pages_dir, fs::canonicalize(&empty).unwrap());
+        assert_eq!(resolved.files_dir, resolved.content_root.join("files"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn non_empty_unrelated_dir_rejected() {
+        let dir = test_root("unrelated");
+        let unrelated = dir.join("notes");
+        fs::create_dir_all(&unrelated).unwrap();
+        fs::write(unrelated.join("readme.txt"), b"notes").unwrap();
+        let err = resolve_content_roots(&unrelated).unwrap_err();
         assert_eq!(err, ContentSourceError::InvalidLayout);
         let _ = fs::remove_dir_all(&dir);
     }

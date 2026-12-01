@@ -402,6 +402,68 @@ describe('NomadPageServerPanel', () => {
     });
   });
 
+  it('accepts a new empty folder so the first page can be authored', async () => {
+    const user = userEvent.setup();
+    let currentStatus = {
+      ...servingStatus,
+      running: false,
+      content_source: null as string | null,
+      content_layout: null as string | null,
+    };
+    proxyGet.mockImplementation((path: string) => {
+      if (path === '/api/v1/nomadnetwork/serving') {
+        return Promise.resolve({ ok: true, serving: currentStatus });
+      }
+      if (path === '/api/v1/nomadnetwork/serving/pages') {
+        return Promise.resolve({ ok: true, pages: [] });
+      }
+      return Promise.resolve({ ok: false, error: 'unexpected' });
+    });
+    showNomadContentSourceDialog.mockResolvedValue({
+      canceled: false,
+      path: '/Users/me/new-pages',
+    });
+    setNomadContentSource.mockImplementation(() => {
+      currentStatus = {
+        ...currentStatus,
+        content_source: '/Users/me/new-pages',
+        content_layout: 'pages_dir',
+      };
+      return Promise.resolve({ ok: true, serving: currentStatus });
+    });
+    render(<NomadPageServerPanel isActive />);
+    await waitFor(() => {
+      expect(screen.getByText('nomadNetwork.serving.contentSourceNone')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'nomadNetwork.serving.newPage' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'nomadNetwork.serving.chooseFolderAria' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('/Users/me/new-pages')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'nomadNetwork.serving.newPage' })).toBeEnabled();
+  });
+
+  it('explains why a folder was rejected', async () => {
+    const user = userEvent.setup();
+    showNomadContentSourceDialog.mockResolvedValue({
+      canceled: false,
+      path: '/Users/me/notes',
+    });
+    setNomadContentSource.mockResolvedValue({ ok: false, error: 'invalid_content_source' });
+    render(<NomadPageServerPanel isActive />);
+    await waitFor(() => {
+      expect(screen.getByText('index.mu')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'nomadNetwork.serving.chooseFolderAria' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('nomadNetwork.serving.invalidContentSource')).toBeInTheDocument();
+    });
+  });
+
   it('does not offer a clear-folder control once a content source is set', async () => {
     render(<NomadPageServerPanel isActive />);
     await waitFor(() => {

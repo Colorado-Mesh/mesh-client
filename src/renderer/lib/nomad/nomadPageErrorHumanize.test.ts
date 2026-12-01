@@ -37,6 +37,19 @@ describe('nomadPageErrorHumanize', () => {
     expect(nomadPageErrorI18nKey('content_source_not_from_picker')).toBe(
       'nomadNetwork.serving.contentSourceNotFromPicker',
     );
+    for (const code of [
+      'capability_path_invalid',
+      'capability_path_changed',
+      'capability_path_symlink_denied',
+      'capability_path_missing',
+      'capability_path_type_mismatch',
+      'picker_capability_required',
+    ]) {
+      expect(nomadPageErrorI18nKey(code)).toBe('nomadNetwork.serving.contentSourceFailed');
+    }
+    expect(nomadPageErrorI18nKey('picker_capability_denied')).toBe(
+      'nomadNetwork.serving.contentSourceNotFromPicker',
+    );
   });
 
   describe('local page authoring codes', () => {
