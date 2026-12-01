@@ -71,7 +71,7 @@ export async function showNomadContentSourceDialog(): Promise<{
 }> {
   const result = await dialog.showOpenDialog({
     title: 'Choose Nomad pages folder',
-    properties: ['openDirectory'],
+    properties: ['openDirectory', 'createDirectory'],
   });
   if (result.canceled || result.filePaths.length === 0) {
     return { canceled: true, path: null };

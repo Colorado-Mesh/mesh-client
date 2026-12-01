@@ -385,8 +385,11 @@ fn capture_required_paths(
             .filter(|value| !value.is_empty())
             .ok_or("capability_path_missing")?;
         let selected = Path::new(value);
+        // Keep the stable content-source code (`invalid_content_source`,
+        // `content_source_unreadable`, …) so My Pages can explain a rejected
+        // folder instead of showing an opaque capability failure.
         let resolved = crate::stack::nomad_content_source::resolve_content_roots(selected)
-            .map_err(|_| "capability_path_invalid")?;
+            .map_err(|e| e.as_str())?;
         // Pin the exact directory the user selected. For the pages-directory
         // layout, pin its parent separately because Nomad also serves the
         // sibling `files/` tree from there. A parent handle alone would still
@@ -746,6 +749,54 @@ mod tests {
                     &body
                 )
                 .is_none()
+        );
+    }
+
+    #[test]
+    fn nomad_content_source_accepts_empty_dir_and_keeps_layout_errors() {
+        let dir = tempdir().unwrap();
+        let store = PathCapabilityStore::try_new(ISSUER.into(), SESSION.into()).unwrap();
+        let body = serde_json::json!({ "path": dir.path() });
+        let token = store
+            .mint(
+                &issuer_headers(),
+                PathCapabilityOperation::NomadContentSource,
+                &body,
+            )
+            .expect("an empty folder must be usable as the pages directory");
+
+        // The empty folder is its own content root, so the granted files tree is
+        // inside the selection rather than a sibling the user never picked.
+        let guard = store
+            .consume(
+                &capability_headers(&token),
+                PathCapabilityOperation::NomadContentSource,
+                &body,
+            )
+            .expect("empty-dir capability consumes");
+        let pinned_pages = guard.runtime_path("path").unwrap();
+        let pinned_root = guard.runtime_path("content_root").unwrap();
+        let roots = crate::stack::nomad_content_source::resolve_pinned_content_roots(
+            &pinned_pages,
+            Some(&pinned_root),
+        )
+        .unwrap();
+        assert_eq!(roots.content_root, pinned_root);
+        assert_eq!(roots.files_dir, pinned_root.join("files"));
+
+        let unrelated = dir.path().join("notes");
+        std::fs::create_dir(&unrelated).unwrap();
+        std::fs::write(unrelated.join("readme.txt"), b"notes").unwrap();
+        let bad = serde_json::json!({ "path": unrelated });
+        assert_eq!(
+            store
+                .mint(
+                    &issuer_headers(),
+                    PathCapabilityOperation::NomadContentSource,
+                    &bad
+                )
+                .unwrap_err(),
+            "invalid_content_source"
         );
     }
 

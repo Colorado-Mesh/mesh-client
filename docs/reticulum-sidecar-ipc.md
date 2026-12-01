@@ -21,8 +21,12 @@ grant to the exact operation, canonical JSON body, canonical file/directory iden
 process session. The capability expires after 30 seconds and is removed before validation, so a
 failed or successful attempt cannot be replayed. RNCP send, RNCP fetch with `save_path`, RNCP
 listener enable, and Nomad content-source changes fail with HTTP 403
-`picker_capability_denied` when the capability is missing or invalid. Fetches using the sidecar
-default destination and listener disable do not carry a local path and therefore do not require one.
+`picker_capability_denied` when the capability is missing or invalid. Mint rejects a Nomad folder
+that cannot host with the stable content-source code (`content_source_unavailable`,
+`content_source_not_directory`, `content_source_unreadable`, `invalid_content_source`), which IPC
+`reticulum:setNomadContentSource` returns to My Pages as `{ ok: false, error }` instead of throwing.
+Fetches using the sidecar default destination and listener disable do not carry a local path and
+therefore do not require one.
 
 ## REST
 

@@ -555,6 +555,26 @@ describe('registerReticulumIpcHandlers', () => {
       expect(result).toEqual({ ok: true, serving: { content_source: '/tmp/site' } });
     });
 
+    it('setNomadContentSource returns the sidecar folder error instead of throwing', async () => {
+      isAllowedNomadContentSourcePathMock.mockReturnValue(true);
+      manager.proxyPutWithPathCapability.mockRejectedValueOnce(new Error('invalid_content_source'));
+      const result = await handlers.get('reticulum:setNomadContentSource')?.(
+        event,
+        '/tmp/empty-pages',
+      );
+      expect(result).toEqual({ ok: false, error: 'invalid_content_source' });
+    });
+
+    it('setNomadContentSource still throws unexpected sidecar failures', async () => {
+      isAllowedNomadContentSourcePathMock.mockReturnValue(true);
+      manager.proxyPutWithPathCapability.mockRejectedValueOnce(
+        new Error('sidecar PUT /api/v1/nomadnetwork/serving/content-source failed: 500'),
+      );
+      await expect(
+        handlers.get('reticulum:setNomadContentSource')?.(event, '/tmp/site'),
+      ).rejects.toThrow(/failed: 500/);
+    });
+
     it('proxyPut rejects Nomad content-source mutations', async () => {
       await expect(
         handlers.get('reticulum:proxyPut')?.(event, '/api/v1/nomadnetwork/serving/content-source', {
