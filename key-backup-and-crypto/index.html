@@ -3710,7 +3710,7 @@
 </ul>
 <p>The result toast reports how many channels and contacts were written and how many entries were skipped. <strong>Radio → Import config JSON</strong> still applies radio/name/key-cache fields from companion files, including ones that also hold channel and contact lists (those lists go through Merge).</p>
 <p><strong>Meshtastic export</strong> is a JSON pack beyond ChannelSet URLs: enabled channels (with PSKs), the owner (long/short name, licensed flag), the LoRa config, and public key metadata via the same secure-backup reference pattern (<code>backup:meshtastic:&lt;nodeNum&gt;</code>). It does not include the Device config.</p>
-<p><strong>Meshtastic import</strong> applies the channel pack through the same pipeline as pasted ChannelSet links. <strong>Merge</strong> adds the channels to free slots and keeps the owner and LoRa config; <strong>Replace</strong> overwrites the channel table and applies the file's owner and LoRa config. Channels, PSK sizes and owner names are checked before anything is written. A <code>device</code> slice in a file is ignored: it is never sent to the radio. Replace writes the channels to slots 0, 1, 2 in order, so a radio whose channels had gaps between them gets them renumbered.</p>
+<p><strong>Meshtastic import</strong> applies the channel pack through the same pipeline as pasted ChannelSet links. <strong>Merge</strong> adds the channels to free slots and keeps the owner and LoRa config; <strong>Replace</strong> overwrites the channel table and applies the file's owner and LoRa config. Channels, PSK sizes and owner names are checked before anything is written. A <code>device</code> slice in a file is ignored: it is never sent to the radio. Replace keeps each channel's slot index from the file (a sparse layout stays sparse), requires slot 0 (PRIMARY), and clears the slots the file does not name. An index outside 0–7 falls back to the channel's position in the file (the first entry is slot 0, the second slot 1, and so on).</p>
 <p>Implementation: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/shared/deviceBackupTypes.ts"><code>deviceBackupTypes.ts</code></a>, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/deviceBackup"><code>src/renderer/lib/deviceBackup/</code></a>, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/components/DeviceBackupSection.tsx"><code>DeviceBackupSection.tsx</code></a>, main file dialogs <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/device-backup-file.ts"><code>device-backup-file.ts</code></a>.</p>
 <hr />
 <h2 id="quick-reference">Quick reference<a class="headerlink" href="#quick-reference" title="Permanent link">&para;</a></h2>
@@ -3776,7 +3776,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 07:55:52 UTC">November 30, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 04:58:44 UTC">December 1, 2026</span>
   </span>
 
     

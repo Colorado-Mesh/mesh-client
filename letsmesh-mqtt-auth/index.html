@@ -3518,7 +3518,7 @@
 <h2 id="manual-token">Manual token<a class="headerlink" href="#manual-token" title="Permanent link">&para;</a></h2>
 <p>After you connect a <strong>MeshCore</strong> radio successfully, mesh-client persists identity from the radio (via <code>exportPrivateKey</code>) in the <strong>active MQTT cache</strong> (<code>mesh-client:meshcoreIdentity</code>, optional encrypted private key). That is the identity used for LetsMesh JWT until you connect or restore a different device.</p>
 <p><strong>Per-node archives</strong> (<code>mesh-client:meshcore-key-backup:&lt;nodeId&gt;</code>) store the full public + private pair for each MeshCore node you back up from <strong>Admin → Backup Keys</strong>. Archives are independent of the active cache; <strong>Admin → Restore</strong> or <strong>Restore from backup…</strong> writes the selected pair to the radio and refreshes the active cache for MQTT. See <a href="../key-backup-and-crypto/">Key backup and cryptography</a>.</p>
-<p>If you use MQTT <strong>before</strong> ever connecting a MeshCore radio, or stored identity is missing or corrupt, <strong>import</strong> identity under <strong>Radio</strong>, restore from <strong>Security</strong>, or set <strong>Custom</strong> and paste username <code>v1_&lt;public key&gt;</code> and a token from tooling that matches your broker’s <code>AUTH_EXPECTED_AUDIENCE</code>.</p>
+<p>If you use MQTT <strong>before</strong> ever connecting a MeshCore radio, or stored identity is missing or corrupt, <strong>import</strong> identity under <strong>Radio</strong>, restore from <strong>Admin → Restore</strong>, or set <strong>Custom</strong> and paste username <code>v1_&lt;public key&gt;</code> and a token from tooling that matches your broker’s <code>AUTH_EXPECTED_AUDIENCE</code>.</p>
 <h2 id="packet-logger--analyzer">Packet logger / Analyzer<a class="headerlink" href="#packet-logger--analyzer" title="Permanent link">&para;</a></h2>
 <p>Many MeshCore MQTT operators provide a <strong>packet logger</strong> or <strong>Analyzer</strong> service: clients contribute <strong>observed</strong> traffic (e.g. packet captures) for the map and web UI; similar to <a href="https://github.com/Andrew-a-g/meshcoretomqtt">meshcoretomqtt</a> (topics such as <code>meshcore/packets</code> with JSON metadata).</p>
 <p>In mesh-client, optional <strong>Packet logger</strong> (off by default) publishes RX summaries from the radio to <code>{topicPrefix}/meshcore/packets</code> using the JSON envelope shown above. Confirm broker ACLs and observer onboarding expectations with your operator docs.</p>
@@ -3606,7 +3606,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 07:55:52 UTC">November 30, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 04:58:44 UTC">December 1, 2026</span>
   </span>
 
     
