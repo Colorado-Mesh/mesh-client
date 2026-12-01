@@ -41,6 +41,7 @@ patchedDependencies:
   debug@4.4.3: cf37fa96f5df733456b16c82c9e1c9054a92f6216692aa33d5e2e1e208888e37
   eslint-plugin-jsx-a11y@6.10.2: 1e53fa4a42efc218b8f74e71dee689328ecec20b77c05218eef386d18dd2b0b4
   mqtt-packet@10.0.0: 1a25b2bd523c011b6dd4416447c51f2ce7537a1265f11b756ca70418896cfc72
+  mqtt-packet@9.0.2: 51b470ec02a7f614bed9fff2e850daed63a590b95bf34e7eb4d0a93084339c45
   readable-stream@4.8.0: cd0979e68a5d938adf6c8078486672df41d04446eb826e48efc82a04bd537a0e
 
 importers:
@@ -8523,7 +8524,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  mqtt-packet@9.0.2(supports-color@10.2.2):
+  mqtt-packet@9.0.2(patch_hash=51b470ec02a7f614bed9fff2e850daed63a590b95bf34e7eb4d0a93084339c45)(supports-color@10.2.2):
     dependencies:
       bl: 6.1.6
       debug: 4.4.3(patch_hash=cf37fa96f5df733456b16c82c9e1c9054a92f6216692aa33d5e2e1e208888e37)(supports-color@10.2.2)
@@ -8541,7 +8542,7 @@ snapshots:
       help-me: 5.0.0
       lru-cache: 10.4.3
       minimist: 1.2.8
-      mqtt-packet: 9.0.2(supports-color@10.2.2)
+      mqtt-packet: 9.0.2(patch_hash=51b470ec02a7f614bed9fff2e850daed63a590b95bf34e7eb4d0a93084339c45)(supports-color@10.2.2)
       readable-stream: 4.8.0(patch_hash=cd0979e68a5d938adf6c8078486672df41d04446eb826e48efc82a04bd537a0e)
       rfdc: 1.4.1
       socks: 2.8.11

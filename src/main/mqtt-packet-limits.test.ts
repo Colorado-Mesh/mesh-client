@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
 import { parser } from 'mqtt-packet';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -38,6 +41,18 @@ describe('mqtt publish proxy payload limit', () => {
   });
 });
 
+/**
+ * The parser the app actually runs: `mqtt@5` declares `mqtt-packet ^9.0.2`, which resolves to
+ * its own nested copy, not the root v10 devDependency. Patch both, and prove it here.
+ */
+async function loadMqttOwnedParser(): Promise<typeof parser> {
+  const require = createRequire(import.meta.url);
+  const mqttRequire = createRequire(require.resolve('mqtt'));
+  const parserPath = mqttRequire.resolve('mqtt-packet');
+  const mod = (await import(pathToFileURL(parserPath).href)) as { parser: typeof parser };
+  return mod.parser;
+}
+
 describe('mqtt-packet inbound size limit', () => {
   it.each([MQTT_PACKET_TOO_LARGE_ERROR_CODE, MQTT_WEBSOCKET_PACKET_TOO_LARGE_ERROR_CODE])(
     'recognizes %s as an oversized inbound packet',
@@ -56,6 +71,25 @@ describe('mqtt-packet inbound size limit', () => {
 
     mqttParser.parse(Buffer.from([0x30]));
     for (const byte of remainingLength) mqttParser.parse(Buffer.from([byte]));
+
+    expect(onError).toHaveBeenCalledOnce();
+    expect(onError.mock.calls[0]?.[0]).toMatchObject({
+      code: MQTT_PACKET_TOO_LARGE_ERROR_CODE,
+    });
+  });
+
+  it('rejects an oversized packet in the mqtt.js-owned mqtt-packet copy too', async () => {
+    // Regression: patching only the root v10 devDependency left the runtime (v9) copy
+    // unbuffered, so a hostile broker could exhaust main-process memory.
+    const mqttParserFactory = await loadMqttOwnedParser();
+    const mqttParser = mqttParserFactory({ maximumPacketSize: MQTT_MAX_PACKET_BYTES });
+    const onError = vi.fn();
+    mqttParser.on('error', onError);
+
+    mqttParser.parse(Buffer.from([0x30]));
+    for (const byte of encodeRemainingLength(MQTT_MAX_PACKET_BYTES)) {
+      mqttParser.parse(Buffer.from([byte]));
+    }
 
     expect(onError).toHaveBeenCalledOnce();
     expect(onError.mock.calls[0]?.[0]).toMatchObject({

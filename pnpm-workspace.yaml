@@ -140,6 +140,7 @@ patchedDependencies:
   debug@4.4.3: patches/debug@4.4.3.patch
   eslint-plugin-jsx-a11y@6.10.2: patches/eslint-plugin-jsx-a11y@6.10.2.patch
   mqtt-packet@10.0.0: patches/mqtt-packet@10.0.0.patch
+  mqtt-packet@9.0.2: patches/mqtt-packet@9.0.2.patch
   readable-stream@4.8.0: patches/readable-stream@4.8.0.patch
 auditConfig:
   ignoreGhsas: []
