@@ -108,6 +108,22 @@ export default defineConfig({
               priority: 40,
             },
             {
+              // lucide-react-motion ships one 2.7 MB barrel module (every icon is defined at
+              // top level, so unused icons cannot tree-shake). Its own chunk keeps it out of
+              // `connection-runtime` and parallel-loads it with the shell.
+              name: 'lucide-motion',
+              test: /node_modules[\\/]lucide-react-motion/,
+              priority: 32,
+            },
+            {
+              // Motion 14 (motion-dom + framer-motion) is imported by the connect/status
+              // icons; left in `connection-runtime` it pushed that chunk past the 1200 kB
+              // advisory after the 12 -> 14 upgrade. Split it into its own parallel chunk.
+              name: 'motion',
+              test: /node_modules[\\/](motion|motion-dom|motion-utils|framer-motion)([\\/]|$)/,
+              priority: 35,
+            },
+            {
               name: 'recharts',
               test: /node_modules[\\/](recharts|d3-|victory-)/,
               priority: 30,
