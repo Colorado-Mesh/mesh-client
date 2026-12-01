@@ -43,13 +43,15 @@ describe('vite build config', () => {
     // the emitted chunks so a vendor barrel landing in a shared chunk fails the gate
     // instead of printing a warning during a release build. `lucide-react-motion` and
     // `motion` are split out for exactly that reason — keep those chunks present too.
+    // Vite/Rolldown compare `bytes > chunkSizeWarningLimit * 1000` (decimal kB), so the
+    // guard must use 1000 too; a 1024 multiplier would silently allow ~28 kB extra.
     const assets = readdirSync(join(out, 'assets')).filter((file) => file.endsWith('.js'));
     const oversized = assets
       .map((file) => ({
         file,
         bytes: statSync(join(out, 'assets', file)).size,
       }))
-      .filter(({ bytes }) => bytes > 1200 * 1024);
+      .filter(({ bytes }) => bytes > 1200 * 1000);
     expect(oversized, 'chunks above the 1200 kB advisory limit').toEqual([]);
     expect(assets.some((file) => file.startsWith('lucide-motion-'))).toBe(true);
     expect(assets.some((file) => file.startsWith('motion-'))).toBe(true);
