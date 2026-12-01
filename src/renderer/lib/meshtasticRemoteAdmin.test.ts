@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case */
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { Admin, Mesh, Portnums } from '@meshtastic/protobufs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -121,6 +120,7 @@ describe('parseIncomingRemoteAdminPacket', () => {
   it('parses ADMIN_APP responses and session passkeys', () => {
     const adminMsg = create(Admin.AdminMessageSchema, {
       sessionPasskey: new Uint8Array([10, 11, 12, 13, 14, 15, 16, 17]),
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
       payloadVariant: { case: 'getDeviceMetadataResponse', value: {} as never },
     });
     const payload = toBinary(Admin.AdminMessageSchema, adminMsg);
@@ -148,6 +148,7 @@ describe('parseIncomingRemoteAdminPacket', () => {
 
   it('prefers Data.replyId over mesh packet id for multi-hop responses', () => {
     const adminMsg = create(Admin.AdminMessageSchema, {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
       payloadVariant: { case: 'getChannelResponse', value: { index: 0 } as never },
     });
     const meshPacket = create(Mesh.MeshPacketSchema, {
@@ -170,6 +171,7 @@ describe('parseIncomingRemoteAdminPacket', () => {
 
   it('falls back to mesh packet id when Data.requestId is zero and sole pending matches from', () => {
     const adminMsg = create(Admin.AdminMessageSchema, {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
       payloadVariant: { case: 'getDeviceMetadataResponse', value: {} as never },
     });
     const meshPacket = create(Mesh.MeshPacketSchema, {
@@ -211,6 +213,7 @@ describe('parseIncomingRemoteAdminPacket', () => {
 
   it('does not fall back to mesh packet id without sole pending context', () => {
     const adminMsg = create(Admin.AdminMessageSchema, {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
       payloadVariant: { case: 'getDeviceMetadataResponse', value: {} as never },
     });
     const meshPacket = create(Mesh.MeshPacketSchema, {
@@ -433,6 +436,7 @@ describe('MeshtasticRemoteAdminClient', () => {
       sessionPasskey: new Uint8Array(8).fill(7),
       payloadVariant: {
         case: 'getDeviceMetadataResponse',
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
         value: { firmwareVersion: '2.5.0' } as never,
       },
     });
@@ -514,6 +518,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getConfigResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: {
                     payloadVariant: { case: 'lora', value: { region: 1 } },
                   } as never,
@@ -537,6 +542,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getConfigResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: {
                     payloadVariant: { case: 'device', value: { role: 0 } },
                   } as never,
@@ -578,6 +584,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getDeviceMetadataResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: { firmwareVersion: '2.7.0' } as never,
                 },
               }),
@@ -613,6 +620,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getDeviceMetadataResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: { firmwareVersion: '2.6.0' } as never,
                 },
               }),
@@ -667,6 +675,7 @@ describe('MeshtasticRemoteAdminClient', () => {
                 sessionPasskey: new Uint8Array(8).fill(9),
                 payloadVariant: {
                   case: 'getDeviceMetadataResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: { firmwareVersion: '2.5.1' } as never,
                 },
               }),
@@ -690,6 +699,7 @@ describe('MeshtasticRemoteAdminClient', () => {
         0x200,
         () =>
           create(Admin.AdminMessageSchema, {
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
             payloadVariant: { case: 'getDeviceMetadataRequest', value: true },
           }) as never,
         { expectedResponseCases: ['getDeviceMetadataResponse'], timeoutMs: 50 },
@@ -709,6 +719,7 @@ describe('MeshtasticRemoteAdminClient', () => {
                 create(Admin.AdminMessageSchema, {
                   payloadVariant: {
                     case: 'getDeviceMetadataResponse',
+                    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                     value: { firmwareVersion: '9.9.9' } as never,
                   },
                 }),
@@ -755,6 +766,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getDeviceMetadataResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: { firmwareVersion: '2.5.0' } as never,
                 },
               }),
@@ -843,12 +855,14 @@ describe('MeshtasticRemoteAdminClient', () => {
     const loraResponse = create(Admin.AdminMessageSchema, {
       payloadVariant: {
         case: 'getConfigResponse',
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
         value: { payloadVariant: { case: 'lora', value: { region: 1 } } } as never,
       },
     });
     const deviceResponse = create(Admin.AdminMessageSchema, {
       payloadVariant: {
         case: 'getConfigResponse',
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
         value: { payloadVariant: { case: 'device', value: {} } } as never,
       },
     });
@@ -924,6 +938,7 @@ describe('MeshtasticRemoteAdminClient', () => {
                 create(Admin.AdminMessageSchema, {
                   payloadVariant: {
                     case: 'getConfigResponse',
+                    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                     value: { payloadVariant: { case: 'lora', value: { region: 1 } } } as never,
                   },
                 }),
@@ -1023,6 +1038,7 @@ describe('MeshtasticRemoteAdminClient', () => {
                 create(Admin.AdminMessageSchema, {
                   payloadVariant: {
                     case: 'getConfigResponse',
+                    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                     value: {
                       payloadVariant: { case: 'lora', value: { region: 2 } },
                     } as never,
@@ -1070,6 +1086,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getDeviceMetadataResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: { firmwareVersion: '2.5.0' } as never,
                 },
               }),
@@ -1124,6 +1141,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getChannelResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: {
                     index: 0,
                     role: 1,
@@ -1192,6 +1210,7 @@ describe('MeshtasticRemoteAdminClient', () => {
                 create(Admin.AdminMessageSchema, {
                   payloadVariant: {
                     case: 'getChannelResponse',
+                    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                     value: {
                       index: 0,
                       role: 1,
@@ -1252,6 +1271,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getConfigResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: { payloadVariant: { case: 'lora', value: {} } } as never,
                 },
               }),
@@ -1285,6 +1305,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getDeviceMetadataResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: { firmwareVersion: '2.5.0' } as never,
                 },
               }),
@@ -1307,6 +1328,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getChannelResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: {
                     index: 0,
                     role: 1,
@@ -1345,6 +1367,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getDeviceMetadataResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: { firmwareVersion: '2.5.0' } as never,
                 },
               }),
@@ -1374,6 +1397,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getDeviceMetadataResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: { firmwareVersion: '2.5.0' } as never,
                 },
               }),
@@ -1396,6 +1420,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getChannelResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: {
                     index: 0,
                     role: 1,
@@ -1438,6 +1463,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getDeviceMetadataResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: { firmwareVersion: '2.5.0' } as never,
                 },
               }),
@@ -1461,6 +1487,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getConfigResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: {
                     payloadVariant: { case: 'lora', value: { region: 1 } },
                   } as never,
@@ -1484,6 +1511,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getConfigResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: {
                     payloadVariant: { case: 'device', value: {} },
                   } as never,
@@ -1518,6 +1546,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getDeviceMetadataResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: { firmwareVersion: '2.5.0' } as never,
                 },
               }),
@@ -1540,6 +1569,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getConfigResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: { payloadVariant: { case: 'lora', value: {} } } as never,
                 },
               }),
@@ -1574,6 +1604,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               create(Admin.AdminMessageSchema, {
                 payloadVariant: {
                   case: 'getChannelResponse',
+                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                   value: {
                     index: 0,
                     role: 1,
@@ -1624,6 +1655,7 @@ describe('MeshtasticRemoteAdminClient', () => {
               Admin.AdminMessageSchema,
               create(Admin.AdminMessageSchema, {
                 sessionPasskey: new Uint8Array(8).fill(3),
+                // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
                 payloadVariant: { case: 'getDeviceMetadataResponse', value: {} as never },
               }),
             ),
