@@ -403,6 +403,204 @@ describe('GattSidecarProxy', () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain('mode=meshcore');
   });
 
+  it('startScan ignores a completed response when stopScan aborted after fetch returned', async () => {
+    const discovered: { deviceId: string }[] = [];
+    proxy.on('deviceDiscovered', (d: { deviceId: string }) => discovered.push(d));
+    let resolveScan: ((value: { status: number; json: () => Promise<object> }) => void) | undefined;
+    fetchMock.mockImplementation((url: unknown) => {
+      const href = String(url);
+      if (href.includes('/api/v1/gatt/scan/stop')) {
+        return Promise.resolve({
+          status: 200,
+          json: () => Promise.resolve({ ok: true }),
+        });
+      }
+      if (href.includes('/api/v1/gatt/scan?')) {
+        return new Promise((resolve) => {
+          resolveScan = resolve;
+        });
+      }
+      return Promise.resolve({
+        status: 200,
+        json: () => Promise.resolve({ ok: true }),
+      });
+    });
+
+    const pending = proxy.startScan('meshcom', { timeoutSecs: 8 });
+    await vi.waitFor(() => {
+      expect(resolveScan).toBeDefined();
+    });
+    // Abort first, then deliver the HTTP body so post-fetch aborted handling skips emits.
+    await proxy.stopScan('meshcom');
+    resolveScan!({
+      status: 200,
+      json: () =>
+        Promise.resolve({
+          ok: true,
+          devices: [{ address: 'AA:BB:CC:DD:EE:01', name: 'MC-Late', rssi: -50 }],
+        }),
+    });
+    await expect(pending).resolves.toEqual({ ok: true });
+    expect(discovered).toEqual([]);
+  });
+
+  it('stopScan posts /gatt/scan/stop and aborts an in-flight startScan fetch', async () => {
+    let resolveScan: ((value: { status: number; json: () => Promise<object> }) => void) | undefined;
+    fetchMock.mockImplementation((url: unknown, init?: RequestInit) => {
+      const href = String(url);
+      if (href.includes('/api/v1/gatt/scan/stop')) {
+        return Promise.resolve({
+          status: 200,
+          json: () => Promise.resolve({ ok: true }),
+        });
+      }
+      if (href.includes('/api/v1/gatt/scan?')) {
+        return new Promise((resolve, reject) => {
+          resolveScan = resolve;
+          const signal = init?.signal;
+          if (signal) {
+            if (signal.aborted) {
+              reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+              return;
+            }
+            signal.addEventListener('abort', () => {
+              reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+            });
+          }
+        });
+      }
+      return Promise.resolve({
+        status: 200,
+        json: () => Promise.resolve({ ok: true }),
+      });
+    });
+
+    const pending = proxy.startScan('meshcom', { timeoutSecs: 30 });
+    await vi.waitFor(() => {
+      expect(resolveScan).toBeDefined();
+    });
+    await proxy.stopScan('meshcom');
+    await expect(pending).resolves.toEqual({ ok: true });
+    const stopCall = fetchMock.mock.calls.find(
+      ([url, init]) => String(url).includes('/api/v1/gatt/scan/stop') && init?.method === 'POST',
+    );
+    expect(stopCall).toBeDefined();
+  });
+
+  it('stopScan posts /gatt/scan/stop only for the session that has an in-flight scan', async () => {
+    let resolveScan: ((value: { status: number; json: () => Promise<object> }) => void) | undefined;
+    fetchMock.mockImplementation((url: unknown, init?: RequestInit) => {
+      const href = String(url);
+      if (href.includes('/api/v1/gatt/scan/stop')) {
+        return Promise.resolve({
+          status: 200,
+          json: () => Promise.resolve({ ok: true }),
+        });
+      }
+      if (href.includes('/api/v1/gatt/scan?')) {
+        return new Promise((resolve, reject) => {
+          resolveScan = resolve;
+          const signal = init?.signal;
+          if (signal) {
+            signal.addEventListener('abort', () => {
+              reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+            });
+          }
+        });
+      }
+      return Promise.resolve({
+        status: 200,
+        json: () => Promise.resolve({ ok: true }),
+      });
+    });
+
+    const pending = proxy.startScan('meshcore', { timeoutSecs: 8 });
+    await vi.waitFor(() => {
+      expect(resolveScan).toBeDefined();
+    });
+
+    await proxy.stopScan('meshtastic');
+    expect(
+      fetchMock.mock.calls.some(
+        ([url, init]) => String(url).includes('/api/v1/gatt/scan/stop') && init?.method === 'POST',
+      ),
+    ).toBe(false);
+
+    await proxy.stopScan('meshcore');
+    await expect(pending).resolves.toEqual({ ok: true });
+    expect(
+      fetchMock.mock.calls.some(
+        ([url, init]) => String(url).includes('/api/v1/gatt/scan/stop') && init?.method === 'POST',
+      ),
+    ).toBe(true);
+  });
+
+  it('a same-session startScan does not replace the in-flight controller', async () => {
+    const discovered: { deviceId: string }[] = [];
+    proxy.on('deviceDiscovered', (d: { deviceId: string }) => discovered.push(d));
+    let resolveScan: ((value: { status: number; json: () => Promise<object> }) => void) | undefined;
+    fetchMock.mockImplementation((url: unknown) => {
+      const href = String(url);
+      if (href.includes('/api/v1/gatt/scan/stop')) {
+        return Promise.resolve({
+          status: 200,
+          json: () => Promise.resolve({ ok: true }),
+        });
+      }
+      if (href.includes('/api/v1/gatt/scan?')) {
+        return new Promise((resolve) => {
+          resolveScan = resolve;
+        });
+      }
+      return Promise.resolve({
+        status: 200,
+        json: () => Promise.resolve({ ok: true }),
+      });
+    });
+
+    const pending = proxy.startScan('meshcore', { timeoutSecs: 8 });
+    await vi.waitFor(() => {
+      expect(resolveScan).toBeDefined();
+    });
+
+    await expect(proxy.startScan('meshcore')).resolves.toEqual({
+      ok: false,
+      code: 'scan_busy',
+      owner: 'meshcore',
+    });
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/v1/gatt/scan?')),
+    ).toHaveLength(1);
+
+    await proxy.stopScan('meshcore');
+    resolveScan!({
+      status: 200,
+      json: () =>
+        Promise.resolve({
+          ok: true,
+          devices: [{ address: 'AA:BB:CC:DD:EE:09', name: 'Late', rssi: -40 }],
+        }),
+    });
+    await expect(pending).resolves.toEqual({ ok: true });
+    expect(discovered).toEqual([]);
+    expect(
+      fetchMock.mock.calls.some(
+        ([url, init]) => String(url).includes('/api/v1/gatt/scan/stop') && init?.method === 'POST',
+      ),
+    ).toBe(true);
+  });
+
+  it('stopScan does not post /gatt/scan/stop after this session scan has finished', async () => {
+    fetchMock.mockResolvedValue({
+      status: 200,
+      json: () => Promise.resolve({ ok: true, devices: [] }),
+    });
+    await proxy.startScan('meshcom');
+    fetchMock.mockClear();
+    await proxy.stopScan('meshcom');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('connect for meshcom posts the meshcore wire profile and keeps a meshcom owner slot', async () => {
     fetchMock.mockResolvedValueOnce({
       status: 200,

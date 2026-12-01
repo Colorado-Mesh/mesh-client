@@ -93,7 +93,7 @@ export function getConnection(id: IdentityId): ConnectionRecord | undefined {
 }
 
 /** Radio statuses that still hold a link (the Connection panel's "connected" set). */
-const LINK_UP_STATUSES: ReadonlySet<ConnectionStatus> = new Set([
+export const LINK_UP_STATUSES: ReadonlySet<ConnectionStatus> = new Set([
   'connected',
   'configured',
   'stale',

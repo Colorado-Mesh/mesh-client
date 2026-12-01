@@ -18,6 +18,8 @@ export interface GlobalMessageSearchDialogProps {
   open: boolean;
   onClose: () => void;
   enabledProtocols: readonly MeshProtocol[];
+  meshtasticIdentityId?: string | null;
+  meshcoreIdentityId?: string | null;
   reticulumIdentityId?: string | null;
   ownNodeIdsByProtocol?: Partial<Record<MeshProtocol, ReadonlySet<number>>>;
   ownReticulumHashes?: ReadonlySet<string>;
@@ -56,6 +58,8 @@ export function GlobalMessageSearchDialog({
   open,
   onClose,
   enabledProtocols,
+  meshtasticIdentityId,
+  meshcoreIdentityId,
   reticulumIdentityId,
   ownNodeIdsByProtocol,
   ownReticulumHashes,
@@ -134,6 +138,8 @@ export function GlobalMessageSearchDialog({
             searchMeshcoreMessages: api.searchMeshcoreMessages.bind(api),
             searchReticulumMessages: api.searchReticulumMessages.bind(api),
           },
+          meshtasticIdentityId,
+          meshcoreIdentityId,
           reticulumIdentityId,
           enabledProtocols,
           limitPerProtocol: GLOBAL_MESSAGE_SEARCH_LIMIT,
@@ -157,6 +163,8 @@ export function GlobalMessageSearchDialog({
       ownReticulumHashes,
       protocol,
       reticulumIdentityId,
+      meshtasticIdentityId,
+      meshcoreIdentityId,
       senderQuery,
       t,
     ],

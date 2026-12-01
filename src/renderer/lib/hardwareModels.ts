@@ -158,6 +158,7 @@ const MESHTASTIC_HW_MODEL_NAMES: Record<number, string | undefined> = {
   144: 'Seeed Wio Tracker L1 Pro 1W',
   145: 'Meshnology W12',
   146: 'MeshPager X2',
+  254: 'Virtual Node',
   255: 'Private HW',
 };
 

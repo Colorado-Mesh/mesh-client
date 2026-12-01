@@ -39,6 +39,10 @@ MeshCom-specific problems. For general connection, Bluetooth, USB serial, MQTT, 
 2. Enable **auto `--settime`** in App settings if you want UTC clock sync after Serial/BLE connect.
 3. Acknowledge the licensed-amateur notice when prompted before RF use.
 
+## MQTT connected but no MeshCom chat in the client
+
+**Cause**: MeshCom has no protocol MQTT chat service. The Connection panel broker is for custom tooling only; chat/history over MQTT is not implemented and is not planned until MeshCom authors authorize a client MQTT contract. Use RF (EXTUDP / KISS / Serial / BLE) or the radio’s `--gateway` path for mesh traffic.
+
 ## Hide MeshCom but it still reconnects
 
 **Symptoms**: MeshCom is hidden under App → Protocols, but wake/auto-connect still touches MeshCom.

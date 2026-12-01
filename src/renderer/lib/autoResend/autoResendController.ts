@@ -199,7 +199,7 @@ function removeSupersededBubble(protocol: MeshProtocol, identityId: IdentityId, 
   if (!Number.isInteger(packetId) || packetId < 0) return;
   if (protocol !== 'meshtastic' && protocol !== 'meshcore') return;
   void window.electronAPI.db
-    .deleteFailedOutboundMessage(protocol, packetId >>> 0)
+    .deleteFailedOutboundMessage(protocol, identityId, packetId >>> 0)
     .catch((err: unknown) => {
       console.warn('mcL0783 [autoResend] delete superseded failed row ' + errLikeToLogString(err));
     });

@@ -41,6 +41,7 @@ describe('useMeshtasticRuntime post-reboot recovery', () => {
   let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
   let connectSpy: ReturnType<typeof vi.spyOn>;
   let getHandleSpy: ReturnType<typeof vi.spyOn>;
+  let getSlotSpy: ReturnType<typeof vi.spyOn>;
   let disconnectSpy: ReturnType<typeof vi.spyOn>;
   let stubDevice: MeshDevice & { emitDeviceStatus: (status: number) => void };
 
@@ -48,8 +49,19 @@ describe('useMeshtasticRuntime post-reboot recovery', () => {
     vi.useFakeTimers();
     stubDevice = createStubDevice() as MeshDevice & { emitDeviceStatus: (status: number) => void };
     consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    connectSpy = vi.spyOn(connectionDriver, 'connect').mockResolvedValue('identity-test');
+    connectSpy = vi
+      .spyOn(connectionDriver, 'connect')
+      .mockResolvedValue({ identityId: 'identity-test', transportId: 't-test' });
     getHandleSpy = vi.spyOn(connectionDriver, 'getHandle').mockReturnValue(stubDevice);
+    getSlotSpy = vi
+      .spyOn(connectionDriver, 'getSlot')
+      .mockImplementation((transportId) =>
+        transportId === 't-test'
+          ? ({ transportId, handle: stubDevice } as unknown as ReturnType<
+              typeof connectionDriver.getSlot
+            >)
+          : undefined,
+      );
     disconnectSpy = vi.spyOn(connectionDriver, 'disconnect').mockResolvedValue(undefined);
   });
 
@@ -58,6 +70,7 @@ describe('useMeshtasticRuntime post-reboot recovery', () => {
     consoleWarnSpy.mockRestore();
     connectSpy.mockRestore();
     getHandleSpy.mockRestore();
+    getSlotSpy.mockRestore();
     disconnectSpy.mockRestore();
   });
 
@@ -135,7 +148,7 @@ describe('useMeshtasticRuntime post-reboot recovery', () => {
   it('connectAutomatic retries serial open once after failure', async () => {
     connectSpy
       .mockRejectedValueOnce(new Error('serial busy'))
-      .mockResolvedValueOnce('identity-test');
+      .mockResolvedValueOnce({ identityId: 'identity-test', transportId: 't-test' });
     const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
     const { result } = renderHook(() => useMeshtasticRuntime());
 

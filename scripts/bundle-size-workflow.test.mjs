@@ -209,6 +209,20 @@ describe('always-on bundle workflow', () => {
             ].join('\n'),
           );
           fs.mkdirSync(path.join(fixture, 'src/main/ipc'), { recursive: true });
+          const wardrivePad = 'x'.repeat(600);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/wardrive-handlers.ts'),
+            [
+              'export function registerWardriveHandlers() {',
+              `  return '${wardrivePad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/wardrive-handlers-fallback.ts'),
+            ['export function registerWardriveIpcFallbackHandlers() {}', ''].join('\n'),
+          );
           const teamRosterPad = 'x'.repeat(600);
           fs.writeFileSync(
             path.join(fixture, 'src/main/ipc/team-roster-handlers.ts'),
@@ -229,6 +243,26 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          const meshProfilePad = 'x'.repeat(400);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/mesh-profile-handlers.ts'),
+            [
+              'export function registerMeshProfileHandlers() {',
+              `  return '${meshProfilePad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
+          const localApiPad = 'x'.repeat(400);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/local-api-handlers.ts'),
+            [
+              'export function registerLocalApiIpcHandlers() {',
+              `  return () => '${localApiPad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
           const environmentTelemetryPad = 'x'.repeat(600);
           fs.writeFileSync(
             path.join(fixture, 'src/main/ipc/environment-telemetry-handlers.ts'),
@@ -242,6 +276,27 @@ describe('always-on bundle workflow', () => {
           fs.writeFileSync(
             path.join(fixture, 'src/main/ipc/environment-telemetry-handlers-fallback.ts'),
             ['export function registerEnvironmentTelemetryIpcFallbackHandlers() {}', ''].join('\n'),
+          );
+          const beaconPad = 'x'.repeat(600);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/beacon-handlers.ts'),
+            [
+              'export function registerBeaconIpcHandlers() {',
+              // Keep the measured-index exclusion assertion happy (the feed lives here, not index.js).
+              `  return 'beacon:connect [main/beacon-feed] ${beaconPad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
+          const reachCheckPad = 'x'.repeat(600);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/reach-check-handlers.ts'),
+            [
+              'export function registerReachCheckIpcHandlers() {',
+              `  return 'reachCheck:bootstrap ${reachCheckPad}';`,
+              '}',
+              '',
+            ].join('\n'),
           );
           const trayUnreadPad = 'x'.repeat(200);
           fs.writeFileSync(
@@ -325,6 +380,21 @@ describe('always-on bundle workflow', () => {
           fs.writeFileSync(
             path.join(fixture, 'src/main/ipc/meshcom-db-handlers-fallback.ts'),
             ['export function registerMeshcomDbIpcFallbackHandlers() {}', ''].join('\n'),
+          );
+          const reticulumDbPad = 'x'.repeat(600);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/reticulum-db-handlers.ts'),
+            [
+              'export function registerReticulumDbIpcHandlers() {',
+              // Marker asserted by esbuild-main-build.test.mjs (sibling chunk ownership).
+              `  return 'db:markStaleReticulumOutbound ${reticulumDbPad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/reticulum-db-handlers-fallback.ts'),
+            ['export function registerReticulumDbIpcFallbackHandlers() {}', ''].join('\n'),
           );
           const udpBridgePad = 'x'.repeat(200);
           fs.writeFileSync(

@@ -345,7 +345,7 @@ describe('applyMeshcoreLateRfHopEnrichment', () => {
     });
     expect(isMeshcoreHopCorrected('ch:0:1:hi')).toBe(false);
     expect(useMessageStore.getState().messages[ID]['ch:0:1:hi'].rxHops).toBe(3);
-    expect(saveMeshcoreMessage).toHaveBeenCalled();
+    expect(saveMeshcoreMessage).toHaveBeenCalledWith(expect.objectContaining({ identity_id: ID }));
   });
 
   it('replaces disagreeing hops and marks corrected', () => {

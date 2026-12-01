@@ -35,6 +35,8 @@ export default function MeshcoreContactSettingsSection({
   onMeshcoreContactsShowRefreshControlChange,
   meshcoreAutoOffloadWhenFull,
   onMeshcoreAutoOffloadWhenFullChange,
+  meshcoreContactsFullAlarmDismissed,
+  onMeshcoreContactsFullAlarmDismissedChange,
   onApply,
   onClearAllContacts,
 }: {
@@ -48,6 +50,8 @@ export default function MeshcoreContactSettingsSection({
   onMeshcoreContactsShowRefreshControlChange: (value: boolean) => void;
   meshcoreAutoOffloadWhenFull: boolean;
   onMeshcoreAutoOffloadWhenFullChange: (value: boolean) => void;
+  meshcoreContactsFullAlarmDismissed: boolean;
+  onMeshcoreContactsFullAlarmDismissedChange: (value: boolean) => void;
   onApply: (params: {
     autoAddAll: boolean;
     overwriteOldest: boolean;
@@ -334,6 +338,29 @@ export default function MeshcoreContactSettingsSection({
             {t('meshcoreContactSettings.overwriteOldestEvictsNote')}
           </p>
         )}
+        <div
+          data-setting-anchor="radio.contacts.contactsFullAlarmDismiss"
+          className="flex items-center justify-between gap-3"
+        >
+          <div>
+            <span className="text-ink-200 text-sm">
+              {t('meshcoreContactSettings.contactsFullAlarmDismissLabel')}
+            </span>
+            <p className="text-muted mt-0.5 text-xs">
+              {t('meshcoreContactSettings.contactsFullAlarmDismissDesc')}
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={meshcoreContactsFullAlarmDismissed}
+            onChange={(e) => {
+              onMeshcoreContactsFullAlarmDismissedChange(e.target.checked);
+            }}
+            disabled={disabled || applying || meshcoreAutoOffloadWhenFull}
+            className="h-4 w-4 shrink-0"
+            aria-label={t('meshcoreContactSettings.contactsFullAlarmDismissLabel')}
+          />
+        </div>
         <div
           data-setting-anchor="radio.contacts.showRefresh"
           className="flex items-center justify-between gap-3"

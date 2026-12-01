@@ -47,6 +47,10 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/ipc/environment-telemetry-handlers.ts --bundle --platform=node --outfile=dist-electron/main/environment-telemetry-handlers.js --external:electron --format=cjs --watch';
   const environmentTelemetryFallbackBuild =
     'esbuild src/main/ipc/environment-telemetry-handlers-fallback.ts --bundle --platform=node --outfile=dist-electron/main/environment-telemetry-handlers-fallback.js --external:electron --format=cjs --watch';
+  const reachCheckBuild =
+    'esbuild src/main/ipc/reach-check-handlers.ts --bundle --platform=node --outfile=dist-electron/main/reach-check-handlers.js --external:electron --format=cjs --watch';
+  const beaconBuild =
+    'esbuild src/main/ipc/beacon-handlers.ts --bundle --platform=node --outfile=dist-electron/main/beacon-handlers.js --external:electron --external:ws --format=cjs --watch';
   const trayUnreadDotBuild =
     'esbuild src/main/trayUnreadDot.ts --bundle --platform=node --outfile=dist-electron/main/tray-unread-dot.js --format=cjs --watch';
   const scheduledBroadcastsRebuildBuild =
@@ -63,8 +67,25 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/ipc/meshcom-db-handlers.ts --bundle --platform=node --outfile=dist-electron/main/meshcom-db-handlers.js --external:electron --format=cjs --watch';
   const meshcomDbFallbackBuild =
     'esbuild src/main/ipc/meshcom-db-handlers-fallback.ts --bundle --platform=node --outfile=dist-electron/main/meshcom-db-handlers-fallback.js --external:electron --format=cjs --watch';
+  const reticulumDbBuild =
+    'esbuild src/main/ipc/reticulum-db-handlers.ts --bundle --platform=node --outfile=dist-electron/main/reticulum-db-handlers.js --external:electron --format=cjs --watch';
+  const reticulumDbFallbackBuild =
+    'esbuild src/main/ipc/reticulum-db-handlers-fallback.ts --bundle --platform=node --outfile=dist-electron/main/reticulum-db-handlers-fallback.js --external:electron --format=cjs --watch';
   const udpBridgeBuild =
     'esbuild src/main/ipc/udp-bridge.ts --bundle --platform=node --outfile=dist-electron/main/udp-bridge.js --external:electron --format=cjs --watch';
+  const udpBridgeLoaderBuild =
+    'esbuild src/main/ipc/loadMeshcomUdpBridge.ts --bundle --platform=node --outfile=dist-electron/main/loadMeshcomUdpBridge.js --external:electron --format=cjs --watch';
+  const translationManifestBuild =
+    'esbuild src/main/translation/translationManifest.ts --bundle --platform=node --outfile=dist-electron/main/translation-manifest.js --format=cjs --watch';
+  // Externals match scripts/esbuild-main-build.mjs for each sibling entry.
+  const wardriveBuild =
+    'esbuild src/main/ipc/wardrive-handlers.ts --bundle --platform=node --outfile=dist-electron/main/wardrive-handlers.js --external:electron --format=cjs --watch';
+  const wardriveFallbackBuild =
+    'esbuild src/main/ipc/wardrive-handlers-fallback.ts --bundle --platform=node --outfile=dist-electron/main/wardrive-handlers-fallback.js --external:electron --format=cjs --watch';
+  const meshProfileBuild =
+    'esbuild src/main/ipc/mesh-profile-handlers.ts --bundle --platform=node --outfile=dist-electron/main/mesh-profile-handlers.js --format=cjs --watch';
+  const localApiBuild =
+    'esbuild src/main/ipc/local-api-handlers.ts --bundle --platform=node --outfile=dist-electron/main/local-api-handlers.js --external:electron --external:ws --format=cjs --watch';
   const electronLaunch =
     'node scripts/wait-for-dev.mjs && VITE_DEV_SERVER_URL=http://localhost:5173 ELECTRON_ENABLE_SECURITY_WARNINGS=1 electron .';
 
@@ -73,7 +94,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,traydot,schedbc,mqttwp,mcpool,notifwav,nodeupsert,meshcomdb,meshcomdbfb,udpbridge,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,beacon,traydot,schedbc,mqttwp,mcpool,notifwav,nodeupsert,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -87,6 +108,8 @@ export function buildDevConcurrentlyArgs() {
     teamRosterFallbackBuild,
     environmentTelemetryBuild,
     environmentTelemetryFallbackBuild,
+    reachCheckBuild,
+    beaconBuild,
     trayUnreadDotBuild,
     scheduledBroadcastsRebuildBuild,
     mqttWaypointValidationBuild,
@@ -95,7 +118,15 @@ export function buildDevConcurrentlyArgs() {
     nodeUpsertBuild,
     meshcomDbBuild,
     meshcomDbFallbackBuild,
+    reticulumDbBuild,
+    reticulumDbFallbackBuild,
     udpBridgeBuild,
+    udpBridgeLoaderBuild,
+    translationManifestBuild,
+    wardriveBuild,
+    wardriveFallbackBuild,
+    meshProfileBuild,
+    localApiBuild,
     'vite',
     electronLaunch,
   ];

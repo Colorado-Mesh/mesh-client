@@ -106,3 +106,33 @@ export interface NomadServingPageEntry {
   size: number;
   modified_ms?: number | null;
 }
+
+/**
+ * Fixed content-source / picker-capability error codes the sidecar returns when
+ * `reticulum:setNomadContentSource` rejects a folder. Codes must survive from the
+ * capability mint so My Pages can humanize them instead of showing raw IPC text.
+ */
+const NOMAD_CONTENT_SOURCE_ERROR_CODES: readonly string[] = [
+  'content_source_required',
+  'content_source_unavailable',
+  'content_source_not_directory',
+  'content_source_unreadable',
+  'invalid_content_source',
+  'content_source_not_from_picker',
+  'content_source_change_requires_stopped_server',
+  'picker_capability_denied',
+  'picker_capability_required',
+  'capability_path_invalid',
+  'capability_path_changed',
+  'capability_path_symlink_denied',
+  'capability_path_missing',
+  'capability_path_type_mismatch',
+];
+
+const NOMAD_CONTENT_SOURCE_ERROR_CODE_SET: ReadonlySet<string> = new Set(
+  NOMAD_CONTENT_SOURCE_ERROR_CODES,
+);
+
+export function isNomadContentSourceErrorCode(value: string): boolean {
+  return NOMAD_CONTENT_SOURCE_ERROR_CODE_SET.has(value);
+}

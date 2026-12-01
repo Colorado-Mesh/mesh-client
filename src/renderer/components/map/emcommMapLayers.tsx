@@ -15,6 +15,7 @@ import { useIncidentStore } from '@/renderer/stores/incidentStore';
 import { useMapToolStore } from '@/renderer/stores/mapToolStore';
 
 import { MAP_CONTROL_CLASS } from './mapControlClasses';
+import { MapLeftToolSlot } from './MapLeftToolRail';
 
 /** Labels stay readable only when few squares are on screen. */
 const MGRS_LABEL_MAX_SQUARES = 60;
@@ -129,6 +130,7 @@ export function MeasureControl() {
   const active = useMapToolStore((s) => s.measureActive);
   const setMeasureActive = useMapToolStore((s) => s.setMeasureActive);
   const setProfileActive = useMapToolStore((s) => s.setProfileActive);
+  const setSitePlannerActive = useMapToolStore((s) => s.setSitePlannerActive);
 
   useEffect(() => {
     const el = controlRef.current;
@@ -160,44 +162,45 @@ export function MeasureControl() {
   const km = polylineLengthKm(points);
   return (
     <>
-      <div className="leaflet-top leaflet-left" style={{ pointerEvents: 'none' }}>
-        <div
-          ref={controlRef}
-          className="leaflet-control flex flex-col items-start gap-1"
-          style={{ marginTop: '120px', pointerEvents: 'auto' }}
-        >
-          <button
-            type="button"
-            aria-pressed={active}
-            aria-label={t(active ? 'mapPanel.measureStopAria' : 'mapPanel.measureStartAria')}
-            title={t(active ? 'mapPanel.measureStopAria' : 'mapPanel.measureStartAria')}
-            className={MAP_CONTROL_CLASS}
-            onClick={(e) => {
-              e.stopPropagation();
-              const next = !active;
-              if (next) setProfileActive(false);
-              setMeasureActive(next);
-              setPoints([]);
-            }}
-          >
-            <Ruler aria-hidden className="h-3.5 w-3.5" />
-            {t('mapPanel.measure')}
-          </button>
-          {active ? (
-            <div
-              role="status"
-              className="bg-deep-black/90 border-ink-700 text-ink-100 rounded-lg border px-2.5 py-1.5 text-xs"
+      <MapLeftToolSlot
+        chrome={
+          <div ref={controlRef} className="flex flex-col items-start gap-1">
+            <button
+              type="button"
+              aria-pressed={active}
+              aria-label={t(active ? 'mapPanel.measureStopAria' : 'mapPanel.measureStartAria')}
+              title={t(active ? 'mapPanel.measureStopAria' : 'mapPanel.measureStartAria')}
+              className={MAP_CONTROL_CLASS}
+              onClick={(e) => {
+                e.stopPropagation();
+                const next = !active;
+                if (next) {
+                  setProfileActive(false);
+                  setSitePlannerActive(false);
+                }
+                setMeasureActive(next);
+                setPoints([]);
+              }}
             >
-              {points.length < 2
-                ? t('mapPanel.measureHint')
-                : t('mapPanel.measureTotal', {
-                    km: km.toFixed(2),
-                    mi: (km * KM_TO_MI).toFixed(2),
-                  })}
-            </div>
-          ) : null}
-        </div>
-      </div>
+              <Ruler aria-hidden className="h-3.5 w-3.5" />
+              {t('mapPanel.measure')}
+            </button>
+            {active ? (
+              <div
+                role="status"
+                className="bg-deep-black/90 border-ink-700 text-ink-100 rounded-lg border px-2.5 py-1.5 text-xs"
+              >
+                {points.length < 2
+                  ? t('mapPanel.measureHint')
+                  : t('mapPanel.measureTotal', {
+                      km: km.toFixed(2),
+                      mi: (km * KM_TO_MI).toFixed(2),
+                    })}
+              </div>
+            ) : null}
+          </div>
+        }
+      />
       {active && points.length >= 2 ? (
         <Polyline
           positions={points.map(([lat, lon]) => [lat, lon] as [number, number])}

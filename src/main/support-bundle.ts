@@ -19,8 +19,8 @@ import { sanitizeLogMessage } from './sanitize-log-message';
 export type { SupportBundleMode };
 
 const MAX_DEBUG_SNAPSHOT_JSON_BYTES = 5 * 1024 * 1024;
-/** Tail-cap for preserved/rotated `mesh-client.log.1` in support zips (full file can be ~100 MB). */
-const MAX_SUPPORT_BUNDLE_LOG_BACKUP_BYTES = 10 * 1024 * 1024;
+/** Tail-cap for current + rotated logs in support zips (verbose sessions can be huge). */
+const MAX_SUPPORT_BUNDLE_LOG_BYTES = 2 * 1024 * 1024;
 const LOG_BACKUP_FILENAME = 'mesh-client.log.1';
 const RETICULUM_CONFIG_REL = path.join('config', 'config');
 const RETICULUM_STACK_REL = path.join('storage', 'mesh_client_stack.json');
@@ -271,7 +271,11 @@ async function readFileOrEmpty(filePath: string): Promise<Buffer> {
   }
 }
 
-/** Read the last `maxBytes` of a file (or the whole file if smaller). */
+/**
+ * Read the last `maxBytes` of a file (or the whole file if smaller).
+ * When truncated, drop the partial first line so redaction sees complete command lines;
+ * if the tail has no newline, return empty.
+ */
 async function readFileTailOrEmpty(filePath: string, maxBytes: number): Promise<Buffer> {
   try {
     // Open first, then fstat/read via the same handle (avoids CodeQL js/file-system-race TOCTOU).
@@ -281,9 +285,21 @@ async function readFileTailOrEmpty(filePath: string, maxBytes: number): Promise<
       if (st.size <= maxBytes) {
         return await fh.readFile();
       }
+      const windowStart = st.size - maxBytes;
       const buf = Buffer.alloc(maxBytes);
-      const { bytesRead } = await fh.read(buf, 0, maxBytes, st.size - maxBytes);
-      return buf.subarray(0, bytesRead);
+      const { bytesRead } = await fh.read(buf, 0, maxBytes, windowStart);
+      const slice = buf.subarray(0, bytesRead);
+      // Preserve a window that already starts at a line boundary; otherwise drop the partial first line.
+      let beginsAtLineBoundary = windowStart === 0;
+      if (windowStart > 0) {
+        const prev = Buffer.alloc(1);
+        const { bytesRead: prevRead } = await fh.read(prev, 0, 1, windowStart - 1);
+        beginsAtLineBoundary = prevRead === 1 && prev[0] === 0x0a;
+      }
+      if (beginsAtLineBoundary) return slice;
+      const nl = slice.indexOf(0x0a);
+      if (nl < 0) return Buffer.alloc(0);
+      return slice.subarray(nl + 1);
     } finally {
       await fh.close();
     }
@@ -347,23 +363,36 @@ export async function buildSupportBundleZip(
   await flushLogBeforeQuit();
 
   const zip = new JSZip();
-  zip.file('debug-snapshot.json', redactMeshcoreCliSecretsInJsonText(debugSnapshotJson));
+  // Re-compact after redaction so pretty-printed snapshots from older clients stay small.
+  const redactedSnapshot = redactMeshcoreCliSecretsInJsonText(debugSnapshotJson);
+  let snapshotForZip = redactedSnapshot;
+  try {
+    snapshotForZip = JSON.stringify(JSON.parse(redactedSnapshot) as unknown);
+  } catch (e: unknown) {
+    console.debug(
+      '[main/support-bundle] snapshot recompact skipped:',
+      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+    );
+  }
+  zip.file('debug-snapshot.json', snapshotForZip);
 
   const logPath = getLogPath();
   const logDir = path.dirname(logPath);
-  const currentLog = redactMeshcoreCliSecretsInLog(await readFileOrEmpty(logPath));
+  const currentLog = redactMeshcoreCliSecretsInLog(
+    await readFileTailOrEmpty(logPath, MAX_SUPPORT_BUNDLE_LOG_BYTES),
+  );
   zip.file('mesh-client.log', currentLog);
 
   const backupPath = path.join(logDir, LOG_BACKUP_FILENAME);
   let backupLog: Buffer = Buffer.alloc(0);
   if (fs.existsSync(backupPath)) {
     backupLog = redactMeshcoreCliSecretsInLog(
-      await readFileTailOrEmpty(backupPath, MAX_SUPPORT_BUNDLE_LOG_BACKUP_BYTES),
+      await readFileTailOrEmpty(backupPath, MAX_SUPPORT_BUNDLE_LOG_BYTES),
     );
     zip.file(LOG_BACKUP_FILENAME, backupLog);
   }
 
-  zip.file('manifest.json', JSON.stringify(buildManifest(mode), null, 2));
+  zip.file('manifest.json', JSON.stringify(buildManifest(mode)));
   zip.file('README.txt', buildReadme(mode));
 
   if (mode === 'developer') {
@@ -376,7 +405,7 @@ export async function buildSupportBundleZip(
     if (fs.existsSync(mecpBackupPath)) {
       zip.file(
         'mecp-received.log.1',
-        await readFileTailOrEmpty(mecpBackupPath, MAX_SUPPORT_BUNDLE_LOG_BACKUP_BYTES),
+        await readFileTailOrEmpty(mecpBackupPath, MAX_SUPPORT_BUNDLE_LOG_BYTES),
       );
     }
 

@@ -40,6 +40,11 @@ export interface MeshtasticChannelSettingsInput {
   uplinkEnabled: boolean;
   downlinkEnabled: boolean;
   positionPrecision: number;
+  /**
+   * Radio slot when restoring a device backup (Replace). Channel-URL imports omit this and
+   * pack settings into consecutive slots starting at 0.
+   */
+  index?: number;
 }
 
 /** Channel row used when building export URLs (includes slot index and role). */

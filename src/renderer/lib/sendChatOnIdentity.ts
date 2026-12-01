@@ -62,6 +62,7 @@ function nodesOf(identityId: IdentityId): Record<number, NodeRecord | undefined>
 }
 
 function persistMeshcoreOutboundRow(
+  identityId: IdentityId,
   record: MessageRecord,
   myNodeNum: number,
   senderName: string,
@@ -74,7 +75,7 @@ function persistMeshcoreOutboundRow(
   if (packetId != null) chat.packetId = packetId;
   if (record.to !== 0xffffffff) chat.to = record.to;
   void window.electronAPI.db
-    .saveMeshcoreMessage(messageToDbRow(chat, myNodeNum))
+    .saveMeshcoreMessage(messageToDbRow(chat, myNodeNum, identityId))
     .catch((e: unknown) => {
       console.warn('mcL1119 [useSendMessage] saveMeshcoreMessage failed ' + errLikeToLogString(e));
     });
@@ -169,6 +170,7 @@ function settleMeshcoreOutboundAfterCompanionAccept(opts: {
   const packetIdU32 = opts.packetId != null ? opts.packetId >>> 0 : undefined;
   if (opts.isDm && packetIdU32 != null) {
     persistMeshcoreOutboundRow(
+      opts.identityId,
       { ...opts.record, id: opts.resolvedId, status: 'sending' },
       opts.myNodeNum,
       opts.senderName,
@@ -191,6 +193,7 @@ function settleMeshcoreOutboundAfterCompanionAccept(opts: {
   }
   updateMessageStatus(opts.identityId, opts.resolvedId, 'acked');
   persistMeshcoreOutboundRow(
+    opts.identityId,
     { ...opts.record, id: opts.resolvedId, status: 'acked' },
     opts.myNodeNum,
     opts.senderName,
@@ -425,7 +428,10 @@ export function sendChatOnIdentity(
 
   if (isMeshtastic) {
     void window.electronAPI.db
-      .saveMessage(withMeshtasticChannelIdentity(messageRecordToChatMessage(record)))
+      .saveMessage({
+        ...withMeshtasticChannelIdentity(messageRecordToChatMessage(record)),
+        identity_id: identityId,
+      })
       .catch((e: unknown) => {
         console.debug('[useSendMessage] saveMessage failed ' + errLikeToLogString(e));
       });
@@ -443,7 +449,7 @@ export function sendChatOnIdentity(
   const failMeshcoreDmNoKey = (): void => {
     console.warn('mcL1126 [useSendMessage] send blocked ' + CHAT_SEND_ERROR_DEST_KEY_KEY);
     markOutboundBlocked(identityId, provisionalId, CHAT_SEND_ERROR_DEST_KEY_KEY);
-    persistMeshcoreOutboundRow(record, myNodeNum, meshcoreSenderName, 'blocked');
+    persistMeshcoreOutboundRow(identityId, record, myNodeNum, meshcoreSenderName, 'blocked');
     abandonMeshcoreHeardRepeat();
   };
 
@@ -568,7 +574,7 @@ export function sendChatOnIdentity(
           const errMsg = errLikeToLogString(e);
           console.warn('mcL1127 [useSendMessage] OpenHop live reopen failed ' + errMsg);
           updateMessageStatus(identityId, provisionalId, 'failed', errMsg);
-          persistMeshcoreOutboundRow(record, myNodeNum, meshcoreSenderName, 'failed');
+          persistMeshcoreOutboundRow(identityId, record, myNodeNum, meshcoreSenderName, 'failed');
           abandonMeshcoreHeardRepeat();
         }
       })();
@@ -613,7 +619,12 @@ export function sendChatOnIdentity(
           renameMessageId(identityId, provisionalId, resolvedId);
           if (isMeshtastic && meshtasticTempPacketId != null) {
             void window.electronAPI.db
-              .updateMessagePacketId(meshtasticTempPacketId, res.packetId >>> 0, myNodeNum)
+              .updateMessagePacketId(
+                identityId,
+                meshtasticTempPacketId,
+                res.packetId >>> 0,
+                myNodeNum,
+              )
               .catch((e: unknown) => {
                 console.debug(
                   '[useSendMessage] updateMessagePacketId failed ' + errLikeToLogString(e),
@@ -674,7 +685,7 @@ export function sendChatOnIdentity(
         if (isMeshtastic && meshtasticTempPacketId != null) {
           const rowPacketId = res.packetId ?? meshtasticTempPacketId;
           void window.electronAPI.db
-            .updateMessageStatus(rowPacketId, 'acked')
+            .updateMessageStatus(identityId, rowPacketId, 'acked')
             .catch((e: unknown) => {
               console.debug('[useSendMessage] updateMessageStatus failed ' + errLikeToLogString(e));
             });
@@ -685,7 +696,7 @@ export function sendChatOnIdentity(
         console.warn('mcL1129 [useSendMessage] send failed ' + errMsg);
         updateMessageStatus(identityId, provisionalId, 'failed', errMsg);
         if (identity.protocol.type === 'meshcore') {
-          persistMeshcoreOutboundRow(record, myNodeNum, meshcoreSenderName, 'failed');
+          persistMeshcoreOutboundRow(identityId, record, myNodeNum, meshcoreSenderName, 'failed');
         }
         if (isMeshcom) {
           persistMeshcomOutboundRow(identityId, record, myNodeNum, 'failed');
@@ -693,7 +704,7 @@ export function sendChatOnIdentity(
         abandonMeshcoreHeardRepeat();
         if (isMeshtastic && meshtasticTempPacketId != null) {
           void window.electronAPI.db
-            .updateMessageStatus(meshtasticTempPacketId, 'failed', errMsg)
+            .updateMessageStatus(identityId, meshtasticTempPacketId, 'failed', errMsg)
             .catch((dbErr: unknown) => {
               console.debug(
                 '[useSendMessage] updateMessageStatus failed ' + errLikeToLogString(dbErr),

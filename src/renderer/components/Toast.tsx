@@ -31,10 +31,12 @@ interface Toast {
   type: ToastType;
   duration: number;
   action?: ToastAction;
+  secondaryAction?: ToastAction;
 }
 
 export interface PushAppToastOptions {
   action?: ToastAction;
+  secondaryAction?: ToastAction;
 }
 
 interface ToastContextValue {
@@ -80,7 +82,17 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const addToast = useCallback(
     (message: string, type: ToastType = 'info', duration = 4000, options?: PushAppToastOptions) => {
       const id = nextIdRef.current++;
-      setToasts((prev) => [...prev, { id, message, type, duration, action: options?.action }]);
+      setToasts((prev) => [
+        ...prev,
+        {
+          id,
+          message,
+          type,
+          duration,
+          action: options?.action,
+          secondaryAction: options?.secondaryAction,
+        },
+      ]);
     },
     [],
   );
@@ -174,6 +186,19 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
           className="ml-1 shrink-0 rounded border border-current/40 px-2 py-0.5 text-xs font-medium hover:bg-white/10"
         >
           {toast.action.label}
+        </button>
+      ) : null}
+      {toast.secondaryAction ? (
+        <button
+          type="button"
+          onClick={() => {
+            toast.secondaryAction?.onClick();
+            dismiss();
+          }}
+          aria-label={toast.secondaryAction.label}
+          className="ml-1 shrink-0 rounded border border-current/40 px-2 py-0.5 text-xs font-medium hover:bg-white/10"
+        >
+          {toast.secondaryAction.label}
         </button>
       ) : null}
       <button

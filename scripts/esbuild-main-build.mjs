@@ -151,6 +151,54 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
+  // Mesh profile IPC — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/mesh-profile-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'mesh-profile-handlers.js'),
+    minify,
+    logLevel: 'info',
+  });
+  // Local API HTTP/IPC — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/local-api-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'local-api-handlers.js'),
+    external: ['electron', 'ws'],
+    minify,
+    logLevel: 'info',
+  });
+  // Wardrive IPC (+ JSZip export) — keep out of measured main `index.js`.
+  // electron must stay external: bundling the npm launcher stub makes registration
+  // throw "Electron failed to install correctly" and fall back to unavailable stubs.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/wardrive-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'wardrive-handlers.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/wardrive-handlers-fallback.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'wardrive-handlers-fallback.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
   // Team roster IPC — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,
@@ -193,6 +241,32 @@ export async function buildMainProcess(opts = {}) {
     platform: 'node',
     format: 'cjs',
     outfile: path.join(path.dirname(outfile), 'environment-telemetry-handlers-fallback.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+  // Regional map (Beacon/CoreScope) client + IPC — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/beacon-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'beacon-handlers.js'),
+    // Same externals as index.js (ws loads from node_modules, as before the move).
+    external: [...MAIN_ESBUILD_EXTERNALS],
+    minify,
+    logLevel: 'info',
+  });
+
+  // MeshCore reach check IPC + HTTPS client — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/reach-check-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'reach-check-handlers.js'),
     external: ['electron'],
     minify,
     logLevel: 'info',
@@ -309,6 +383,30 @@ export async function buildMainProcess(opts = {}) {
     platform: 'node',
     format: 'cjs',
     outfile: path.join(path.dirname(outfile), 'meshcom-db-handlers-fallback.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+  // Reticulum SQLite IPC — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/reticulum-db-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'reticulum-db-handlers.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+  // Reticulum SQLite IPC failure stubs — sibling chunk loaded only when the primary bundle fails.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/reticulum-db-handlers-fallback.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'reticulum-db-handlers-fallback.js'),
     external: ['electron'],
     minify,
     logLevel: 'info',

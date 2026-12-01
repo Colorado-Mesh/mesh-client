@@ -201,6 +201,71 @@ describe('RadioPanel MeshCore Device User / Identity', () => {
   });
 });
 
+describe('RadioPanel MeshCore Import Config JSON', () => {
+  it('applies the name and radio settings of a companion file that also holds lists', async () => {
+    const user = userEvent.setup();
+    const onSetOwner = vi.fn().mockResolvedValue(undefined);
+    const onApplyLoraParams = vi.fn().mockResolvedValue(undefined);
+    const onImportMeshcoreDeviceBackup = vi.fn().mockResolvedValue(undefined);
+    const raw = JSON.stringify({
+      name: 'Ridge Relay',
+      radio_settings: {
+        frequency: 910525,
+        bandwidth: 62500,
+        spreading_factor: 7,
+        coding_rate: 5,
+        tx_power: 22,
+      },
+      contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => i) }],
+    });
+    let picker: HTMLInputElement | undefined;
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
+    const realCreate = document.createElement.bind(document);
+    const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      const el = realCreate(tag);
+      if (tag === 'input') {
+        picker = el as HTMLInputElement;
+        picker.click = () => undefined;
+      }
+      return el;
+    });
+    try {
+      render(
+        <ToastProvider>
+          <RadioPanel
+            {...defaultProps}
+            isConnected
+            capabilities={MESHCORE_CAPABILITIES}
+            onSetOwner={onSetOwner}
+            onApplyLoraParams={onApplyLoraParams}
+            onImportMeshcoreDeviceBackup={onImportMeshcoreDeviceBackup}
+          />
+        </ToastProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Import Config JSON' }));
+      expect(picker).toBeDefined();
+      Object.defineProperty(picker, 'files', {
+        value: [{ text: () => Promise.resolve(raw) }],
+      });
+      picker!.onchange?.(new Event('change'));
+
+      await waitFor(() => {
+        expect(onApplyLoraParams).toHaveBeenCalledWith({
+          freq: 910525000,
+          bw: 62500,
+          sf: 7,
+          cr: 5,
+          txPower: 22,
+        });
+      });
+      expect(onImportMeshcoreDeviceBackup).toHaveBeenCalledWith(raw, 'merge');
+      expect(onSetOwner).toHaveBeenCalledWith(expect.objectContaining({ longName: 'Ridge Relay' }));
+    } finally {
+      createSpy.mockRestore();
+    }
+  });
+});
+
 describe('RadioPanel MeshCom identity and device commands', () => {
   it('shows callsign / country / device commands and hides Meshtastic LoRa', async () => {
     const user = userEvent.setup();
@@ -1473,6 +1538,38 @@ describe('RadioPanel Bluetooth fixed PIN display', () => {
     expect(payload.payloadVariant.case).toBe('bluetooth');
     expect(payload.payloadVariant.value.fixedPin).toBe(12345);
   });
+
+  it('masks the pairing PIN until the operator reveals it', async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <RadioPanel
+          {...defaultProps}
+          isConnected
+          meshtasticConfigSlices={{
+            bluetooth: { enabled: true, mode: 1, fixedPin: 123456 },
+          }}
+        />
+      </ToastProvider>,
+    );
+
+    const bluetoothDetails = [...document.querySelectorAll('details')].find((d) => {
+      const span = d.querySelector(':scope > summary > span');
+      return span?.textContent?.trim() === 'Bluetooth';
+    });
+    expect(bluetoothDetails).toBeDefined();
+    await user.click(bluetoothDetails!.querySelector('summary')!);
+
+    // Protobufs 2.8.3 marks BluetoothConfig.fixed_pin sensitive: masked by default.
+    const pinInput = screen.getByLabelText('Pairing PIN');
+    expect(pinInput).toHaveAttribute('type', 'password');
+    const row = pinInput.parentElement!;
+    await user.click(within(row).getByRole('button', { name: 'Show' }));
+    expect(pinInput).toHaveAttribute('type', 'text');
+    expect(pinInput).toHaveValue('123456');
+    await user.click(within(row).getByRole('button', { name: 'Hide' }));
+    expect(pinInput).toHaveAttribute('type', 'password');
+  });
 });
 
 describe('RadioPanel HelpTooltip coverage — channel edit form', () => {
@@ -1494,6 +1591,35 @@ describe('RadioPanel HelpTooltip coverage — channel edit form', () => {
 
     expect(hasTooltipNext('Key Size')).toBe(true);
     expect(hasTooltipNext('Encryption Key (base64)')).toBe(true);
+  });
+
+  it('masks the channel PSK until the operator reveals it', async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <RadioPanel
+          {...defaultProps}
+          isConnected
+          channelConfigs={[{ ...primaryChannelConfig, psk: new Uint8Array(16).fill(7) }]}
+        />
+      </ToastProvider>,
+    );
+
+    await openChannelsSection(user);
+    const primarySlot = screen
+      .getAllByRole('button')
+      .find((b) => b.classList.contains('text-left') && b.textContent?.includes('Primary'));
+    expect(primarySlot).toBeTruthy();
+    await user.click(primarySlot!);
+
+    // Protobufs 2.8.3 marks ChannelSettings.psk sensitive: masked by default.
+    const pskInput = screen.getByLabelText('Encryption Key (base64)');
+    expect(pskInput).toHaveAttribute('type', 'password');
+    const row = pskInput.parentElement!;
+    await user.click(within(row).getByRole('button', { name: 'Show' }));
+    expect(pskInput).toHaveAttribute('type', 'text');
+    await user.click(within(row).getByRole('button', { name: 'Hide' }));
+    expect(pskInput).toHaveAttribute('type', 'password');
   });
 });
 

@@ -37,14 +37,27 @@ export function meshcoreContactHasLeftoverPathBytes(
   return contact.outPath.subarray(routeBytes).some((byte) => byte !== 0);
 }
 
-/** Slice contact outPath for trace/ping, including outPathLen===0 fallback. */
+/**
+ * Slice contact outPath for routing / trace / ping.
+ *
+ * Firmware keeps older relay hashes in the 64-byte buffer after the contact goes direct or the
+ * route is reset (`CMD_RESET_PATH` only changes the length). Zero-hop lengths (`0` / `0x40` /
+ * `0x80`) must not rehydrate those leftovers into `outPathMap` — Auto then treats a direct
+ * contact as already routed and the flood resend after resetPath never goes out. Unknown
+ * (`0xFF` / `-1`) still exposes trimmed leftovers so ping can retry the older relay path after
+ * direct tries miss.
+ */
 export function meshcoreContactOutPathBytesForTrace(contact: MeshCoreContactRaw): Uint8Array {
-  let slice = meshcoreSliceContactOutPathForTrace(contact.outPath, contact.outPathLen);
-  if (slice.length <= 1 && contact.outPathLen === 0) {
-    slice = meshcoreSliceContactOutPathForTrace(contact.outPath, undefined);
+  const len = contact.outPathLen;
+  // Zero-hop (plain or packed): the length byte owns the route. Do not promote leftover relay
+  // hashes via a full-buffer trim (that used to turn `[relay, relay, 0…]` into a fake path).
+  const route =
+    typeof len === 'number' && Number.isFinite(len) ? meshcoreRadioContactRoute(len) : null;
+  if (route?.hopCount === 0) {
+    return new Uint8Array(0);
   }
+  const slice = meshcoreSliceContactOutPathForTrace(contact.outPath, contact.outPathLen);
   if (meshcoreStoredPathLooksLikeFullPubKey(slice, contact.publicKey)) {
-    const len = contact.outPathLen;
     const radioSaysMultiHop =
       len != null && Number.isFinite(len) && len >= 1 && len <= MESHCORE_OUT_PATH_LEN_MAX;
     if (radioSaysMultiHop) {

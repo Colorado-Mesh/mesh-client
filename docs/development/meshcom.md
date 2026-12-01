@@ -55,9 +55,9 @@ MeshCom has `hasMqttConnectionPanel: true` and `hasMqttHybrid: false`. Broker se
 | `mesh-client:mqttSettings:meshcom` | Active broker fields (+ secure `mqtt:meshcom` password)     |
 | `mesh-client:mqttProfiles:meshcom` | Saved custom broker list (+ secure `mqtt:profiles:meshcom`) |
 
-The Connection MQTT block is wrapped in a **collapsed** `SettingsCollapsible` unless a server, saved profile, or live MQTT session already exists — national MeshCom MQTT is typically reached via the node gateway (`--gateway`), not a direct client broker. Storage and the main-process adapter remain for custom brokers.
+The Connection MQTT block is wrapped in a **collapsed** `SettingsCollapsible` unless a server, saved profile, or live MQTT session already exists — national MeshCom traffic is typically reached via the **node gateway** (`--gateway`), not a Meshtastic/MeshCore-style client MQTT chat feed.
 
-Connect uses `mqttTransportProtocol: 'meshcom'` and a dedicated main-process adapter instance (same MQTT.js stack as MeshCore; no MeshCom chat ingest yet). Device-side gateway commands (`--gateway`, …) remain under Radio → Device Configuration.
+Connect uses `mqttTransportProtocol: 'meshcom'` and a dedicated main-process adapter instance (same MQTT.js stack as MeshCore) so operators can point at a **custom broker for tooling**. MeshCom has **no MQTT chat/broker service as part of the protocol**, so Mesh-Client does **not** implement MeshCom MQTT chat ingest and will not treat that as a client parity gap. Ingest stays out of scope until MeshCom developers define and authorize a client-facing MQTT contract. Device-side gateway commands (`--gateway`, …) remain under Radio → Device Configuration.
 
 ## Device configuration (Radio panel)
 

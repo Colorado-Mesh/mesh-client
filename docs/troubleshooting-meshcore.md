@@ -55,7 +55,7 @@ Startup maintenance can delete stale MeshCore contacts by age. Important details
 - **`last_advert` is Unix seconds**, not milliseconds. Invalid retention day counts are ignored (they previously caused mass deletes).
 - **Favorited contacts are exempt** from age-based deletion.
 - **Room contacts that hold posts are exempt** from every automatic prune (age, never advertised, contact cap). Pruning a Room contact deletes its posts, so a room whose adverts look old (for example, a room server with a wrong clock) used to lose its history at the next prune. Deleting the contact yourself still removes them. Posts that older builds stored as DMs with the room count too: they show under Rooms only while the Room contact exists.
-- **Retention & limits > Cap stored messages, keep newest** (on by default, 4,000) keeps that many channel and DM messages and, separately, that many room posts, so a busy channel no longer pushes room posts out. Posts that older builds stored as DMs count with the channel and DM messages. These prunes run at launch and every 6 hours. **Clear all contacts** leaves room posts without a room; the next prune deletes them unless the room has been seen again.
+- **Retention & limits > Cap stored messages, keep newest** (on by default, 4,000) keeps that many channel and DM messages and, separately, that many room posts, **per mesh-profile `identity_id`**, so a busy channel no longer pushes room posts out and one profile's traffic cannot erase another's history. Posts that older builds stored as DMs count with the channel and DM messages. These prunes run at launch and every 6 hours. **Clear all contacts** leaves room posts without a room; the next prune deletes them unless the room has been seen again.
 - Contacts with **`NULL last_advert`** are never age-pruned. The separate **never advertised** prune (on by default) removes them, along with the contact cap.
 - If favorite stars stopped working after a store migration, update to a build with identity-scoped favorite toggles (`patchNodeFavorited` on the active connection identity).
 
@@ -128,6 +128,7 @@ The client deduplicates overlapping RF and MQTT hears within **5 minutes** (cros
 **USB (Serial):**
 
 - The device must be **flashed as Companion USB** (not BLE-only firmware).
+- **"The radio did not answer over USB."** The connect failed without any error detail, most often because the companion handshake got no usable reply (the radio did not answer, or returned an error frame). MeshCore companion firmware comes in separate Bluetooth and USB builds. A radio running the Bluetooth companion build does not answer over USB; connect it over Bluetooth, or flash the **Companion USB** build to use a cable. Repeater and room server firmware does not answer here either, and flashing **Companion USB** replaces that role.
 - If the serial port is not detected, see [Serial port not detected](troubleshooting.md#serial-port-not-detected).
 
 **HTTP (WiFi):**

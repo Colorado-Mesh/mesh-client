@@ -16,6 +16,7 @@ import { build } from 'esbuild';
 
 import type { ElectronAPI } from '../src/shared/electron-api.types';
 import type { EmergencyIncident } from '../src/shared/incidentTypes';
+import { OFFLINE_MESHTASTIC_IDENTITY_ID } from '../src/shared/offlineProtocolIdentityIds';
 import type { RendererStorageDeletionState } from '../src/shared/rendererStorageIntent';
 import { closeElectronApplication, openAppTab, openPanel, repoRoot } from './electronApp';
 import reportedPreferences from './fixtures/renderer-preferences.json';
@@ -266,40 +267,45 @@ test.describe('actual packaged renderer artifact', () => {
       }),
     };
     let page = await launch({ MESH_CLIENT_FORCE_FILE_ORIGIN: '1' });
-    await page.evaluate(async (timestamp) => {
-      const api = (window as unknown as { electronAPI: ElectronAPI }).electronAPI;
-      for (const protocol of ['meshcore', 'meshtastic'] as const) {
-        const id = protocol === 'meshcore' ? 41 : 42;
-        await api.secureSecrets.set(
-          `backup:${protocol}:${id}`,
-          JSON.stringify({
-            protocol,
-            [protocol === 'meshcore' ? 'nodeId' : 'nodeNum']: id,
-            publicKey: btoa(String.fromCharCode(...new Uint8Array(32).fill(1))),
-            privateKey: btoa(
-              String.fromCharCode(...new Uint8Array(protocol === 'meshcore' ? 64 : 32).fill(2)),
-            ),
-            backedUpAt: timestamp,
-            nodeLabel: `Upgrade ${protocol} backup`,
-          }),
-          true,
-        );
-      }
-      await api.db.saveMessage({
-        sender_id: 1001,
-        sender_name: 'Upgrade read sender',
-        payload: 'Previously read upgrade message',
-        channel: 0,
-        timestamp,
-      });
-      await api.db.saveMessage({
-        sender_id: 1002,
-        sender_name: 'Upgrade unread sender',
-        payload: 'One unread upgrade message',
-        channel: 0,
-        timestamp: timestamp + 1000,
-      });
-    }, at);
+    await page.evaluate(
+      async ([timestamp, identityId]: readonly [number, string]) => {
+        const api = (window as unknown as { electronAPI: ElectronAPI }).electronAPI;
+        for (const protocol of ['meshcore', 'meshtastic'] as const) {
+          const id = protocol === 'meshcore' ? 41 : 42;
+          await api.secureSecrets.set(
+            `backup:${protocol}:${id}`,
+            JSON.stringify({
+              protocol,
+              [protocol === 'meshcore' ? 'nodeId' : 'nodeNum']: id,
+              publicKey: btoa(String.fromCharCode(...new Uint8Array(32).fill(1))),
+              privateKey: btoa(
+                String.fromCharCode(...new Uint8Array(protocol === 'meshcore' ? 64 : 32).fill(2)),
+              ),
+              backedUpAt: timestamp,
+              nodeLabel: `Upgrade ${protocol} backup`,
+            }),
+            true,
+          );
+        }
+        await api.db.saveMessage({
+          identity_id: identityId,
+          sender_id: 1001,
+          sender_name: 'Upgrade read sender',
+          payload: 'Previously read upgrade message',
+          channel: 0,
+          timestamp,
+        });
+        await api.db.saveMessage({
+          identity_id: identityId,
+          sender_id: 1002,
+          sender_name: 'Upgrade unread sender',
+          payload: 'One unread upgrade message',
+          channel: 0,
+          timestamp: timestamp + 1000,
+        });
+      },
+      [at, OFFLINE_MESHTASTIC_IDENTITY_ID] as const,
+    );
     await seedLegacyStorage(page, entries);
     await stop();
 

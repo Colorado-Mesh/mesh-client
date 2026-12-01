@@ -63,4 +63,13 @@ describe('TerrainProfileControl', () => {
     expect(useMapToolStore.getState().profileActive).toBe(false);
     expect(useMapToolStore.getState().profileEndpoints).toEqual([]);
   });
+
+  it('does not listen for map clicks once both endpoints are already set', () => {
+    useMapToolStore.getState().activateProfileWithEndpoints([
+      { lat: 40, lon: -105 },
+      { lat: 40.1, lon: -105.1 },
+    ]);
+    render(<TerrainProfileControl />);
+    expect(handlers.has('click')).toBe(false);
+  });
 });

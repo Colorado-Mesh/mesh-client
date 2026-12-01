@@ -92,7 +92,7 @@ function handlePathUpdated(
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
   const isNew = existing == null;
   if (isNew) {
-    persistMeshcorePathUpdatedNewContact(nodeId, publicKey, nowSec);
+    persistMeshcorePathUpdatedNewContact(identityId, nodeId, publicKey, nowSec);
     const built = meshcoreMinimalNodeFromAdvertEvent(publicKey, { nowSec });
     if (built) {
       upsertNode(identityId, {
@@ -517,7 +517,7 @@ function handleMeshcoreRoomIngest(ctx: MeshcoreRoomIngestContext): void {
   }
   if (inserted && !isEcho) {
     void window.electronAPI.db
-      .saveMeshcoreMessage(messageToDbRow(stored, myNodeNum))
+      .saveMeshcoreMessage(messageToDbRow(stored, myNodeNum, identityId))
       .catch((e: unknown) => {
         console.warn(
           'mcL0850 [meshcoreIngest] saveMeshcoreMessage failed ' + errLikeToLogString(e),
@@ -693,7 +693,7 @@ function handleTextMessage(
   // PacketRouter already inserts plain DMs; they still need their first local order saved.
   if (shouldPersistMeshcoreIngestRow(inserted, storeUpdated, replyUpgraded, isDm, isEcho)) {
     void window.electronAPI.db
-      .saveMeshcoreMessage(messageToDbRow(stored, myNodeNum))
+      .saveMeshcoreMessage(messageToDbRow(stored, myNodeNum, identityId))
       .catch((e: unknown) => {
         console.warn(
           'mcL0851 [meshcoreIngest] saveMeshcoreMessage failed ' + errLikeToLogString(e),

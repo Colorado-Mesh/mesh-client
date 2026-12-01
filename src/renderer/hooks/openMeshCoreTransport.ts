@@ -7,6 +7,7 @@ import type { IdentityId } from '../lib/types';
 export interface OpenMeshCoreTransportResult {
   conn: Connection;
   driverIdentityId: IdentityId;
+  transportId: string;
 }
 
 /**
@@ -28,15 +29,17 @@ export async function openMeshCoreTransport(
     host: opts.host,
     portSignature: opts.portSignature ?? undefined,
   });
-  const identityId = await connectionDriver.connect('meshcore', params, {
+  const { identityId, transportId } = await connectionDriver.connect('meshcore', params, {
     skipDiscoverSelf: opts.skipDiscoverSelf === true,
   });
-  const conn = connectionDriver.getHandle(identityId);
+  // Read this open's slot, not the identity's first slot: a superseded attempt can still be
+  // present until its cleanup releases it.
+  const conn = connectionDriver.getSlot(transportId)?.handle ?? null;
   if (!conn) {
-    await connectionDriver.disconnect(identityId).catch((e: unknown) => {
+    await connectionDriver.disconnectTransport(transportId).catch((e: unknown) => {
       console.debug('[openMeshCoreTransport] rollback disconnect ' + String(e));
     });
     throw new Error('[openMeshCoreTransport] ConnectionDriver.connect returned no handle');
   }
-  return { conn: conn as Connection, driverIdentityId: identityId };
+  return { conn: conn as Connection, driverIdentityId: identityId, transportId };
 }

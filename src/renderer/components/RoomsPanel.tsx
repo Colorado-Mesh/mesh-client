@@ -45,6 +45,7 @@ import { useConversationSummary } from '@/renderer/hooks/useConversationSummary'
 import { useDropStaleDividerRowSize } from '@/renderer/hooks/useDropStaleDividerRowSize';
 import { useMeshcoreRoomLoginQueueRevision } from '@/renderer/hooks/useMeshcoreRoomLoginQueueRevision';
 import { useMeshcoreRoomSessionRevision } from '@/renderer/hooks/useMeshcoreRoomSessionRevision';
+import { useReachCheckCodePrefixes } from '@/renderer/hooks/useReachCheckCodePrefixes';
 import { useStarredMessages } from '@/renderer/hooks/useStarredMessages';
 import { useAppWindowActivity } from '@/renderer/lib/appWindowActivity';
 import {
@@ -339,6 +340,7 @@ export default function RoomsPanel({
   const [loginErrorsByRoom, setLoginErrorsByRoom] = useState<Map<number, string>>(() => new Map());
   const [leaveErrorsByRoom, setLeaveErrorsByRoom] = useState<Map<number, string>>(() => new Map());
   const roomSessionRevision = useMeshcoreRoomSessionRevision();
+  const reachCheckCodePrefixes = useReachCheckCodePrefixes();
   const [rememberPassword, setRememberPassword] = useState(false);
   const [syncEnabled, setSyncEnabled] = useState(false);
   const [syncInterval, setSyncInterval] = useState(60);
@@ -2798,6 +2800,7 @@ export default function RoomsPanel({
                               <ChatPayloadText
                                 text={m.payload}
                                 query={searchQuery}
+                                healthCheckPrefixes={reachCheckCodePrefixes}
                                 onContentResize={() => {
                                   schedulePostRowRemeasure(index);
                                 }}

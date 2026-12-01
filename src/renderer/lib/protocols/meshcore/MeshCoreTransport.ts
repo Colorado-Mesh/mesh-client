@@ -46,6 +46,25 @@ function releaseIpcCleanupFns(cleanupFns: (() => void)[]): void {
   for (const fn of fns) fn();
 }
 
+/** Preload-listener teardown per open connection, without closing its shared session. */
+const inboundRetireByConn = new WeakMap<object, () => void>();
+
+/**
+ * Release a MeshCore IPC connection's preload listeners without closing its socket or GATT
+ * session. A superseded open that shares the session with a winner must not call `close()`
+ * (that would drop the winner), but it should stop decoding frames and holding listeners.
+ *
+ * @returns true when a retire hook was registered and ran.
+ */
+export function retireMeshcoreConnectionInbound(conn: unknown): boolean {
+  if (!conn || typeof conn !== 'object') return false;
+  const retire = inboundRetireByConn.get(conn);
+  if (!retire) return false;
+  inboundRetireByConn.delete(conn);
+  retire();
+  return true;
+}
+
 // ─── Public entry point ───────────────────────────────────────────────────────
 
 /**
@@ -175,6 +194,7 @@ class IpcTcpConnection {
           }
         }
         async close() {
+          inboundRetireByConn.delete(this);
           releaseListeners();
           await window.electronAPI.meshcore.tcp.disconnect();
         }
@@ -183,6 +203,9 @@ class IpcTcpConnection {
       try {
         const instance = new TcpOverIpc();
         this.inner = instance;
+        inboundRetireByConn.set(instance, () => {
+          this.releaseIpcListeners();
+        });
         const offData = window.electronAPI.meshcore.tcp.onData((bytes) => {
           void instance.onDataReceived(bytes);
         });
@@ -218,6 +241,7 @@ class IpcTcpConnection {
   }
 
   cleanup(): void {
+    if (this.inner) inboundRetireByConn.delete(this.inner);
     this.releaseIpcListeners();
   }
 }
@@ -351,6 +375,7 @@ class IpcSidecarGattConnection {
           await window.electronAPI.gattToRadio(this.session, bytes);
         }
         async close() {
+          inboundRetireByConn.delete(this);
           releaseListeners();
           await window.electronAPI.disconnectGatt(this.session);
         }
@@ -359,6 +384,9 @@ class IpcSidecarGattConnection {
       const instance = new GattOverIpc(sessionId) as unknown as GattIpcMeshcoreConnectionInstance;
       patchMeshcoreCompanionTxEchoFilter(instance);
       this.inner = instance;
+      inboundRetireByConn.set(instance, () => {
+        this.releaseIpcListeners();
+      });
 
       let rejectHandshakeOnDisconnect: ((err: Error) => void) | undefined;
       const disconnectAbortsHandshake = new Promise<never>((_, reject) => {
@@ -464,6 +492,7 @@ class IpcSidecarGattConnection {
   }
 
   cleanup(): void {
+    if (this.inner) inboundRetireByConn.delete(this.inner);
     this.releaseIpcListeners();
     void window.electronAPI.disconnectGatt(this.sessionId).catch((e: unknown) => {
       console.debug('[MeshCoreTransport] GATT cleanup disconnect ' + String(e));

@@ -149,6 +149,8 @@ export class GattSidecarProxy extends EventEmitter {
   private readonly reservations = new Map<symbol, ConnectionReservation>();
   /** Scan-time RSSI by deviceId/address — CoreBluetooth often has no live RSSI after GATT open. */
   private readonly lastScanRssiById = new Map<string, number>();
+  /** AbortControllers for in-flight `startScan` HTTP so Cancel does not wait out the long timeout. */
+  private readonly scanAbortBySession = new Map<GattSessionProfile, AbortController>();
   private ensureFn: (() => Promise<number>) | null = null;
   private connectionGuard: ((sessionId: GattSessionProfile, address: string) => void) | null = null;
   /** While true, LoRa GATT scan/connect are blocked so RNode owns CoreBluetooth alone. */
@@ -308,17 +310,20 @@ export class GattSidecarProxy extends EventEmitter {
   private async jsonFetch(
     path: string,
     init?: RequestInit,
-    opts?: { timeoutMs?: number; port?: number; authToken?: string },
+    opts?: { timeoutMs?: number; port?: number; authToken?: string; signal?: AbortSignal },
   ): Promise<{ status: number; body: Record<string, unknown> }> {
     const port = opts?.port ?? (await this.ensurePort());
     const headers = new Headers(init?.headers);
     headers.set('content-type', 'application/json');
     headers.set('authorization', this.authorizationHeader(opts?.authToken));
     const timeoutMs = opts?.timeoutMs ?? GATT_HTTP_TIMEOUT_MS;
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal =
+      opts?.signal != null ? AbortSignal.any([timeoutSignal, opts.signal]) : timeoutSignal;
     const res = await fetch(`${this.baseUrl(port)}${path}`, {
       ...init,
       headers,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
     });
     let body: Record<string, unknown> = {};
     try {
@@ -352,53 +357,94 @@ export class GattSidecarProxy extends EventEmitter {
     if (this.rnodeBondRecoveryExclusive) {
       return { ok: false, code: 'scan_busy', owner: 'rnode_bond_recovery' };
     }
+    // A rejected or overlapping same-session scan must not replace the controller
+    // that stopScan uses to abort the fetch still in flight.
+    if (this.scanAbortBySession.has(sessionId)) {
+      return { ok: false, code: 'scan_busy', owner: sessionId };
+    }
     const mode = gattWireProfileFromSession(sessionId);
     const timeoutSecs = Math.max(1, Math.min(30, Math.round(opts?.timeoutSecs ?? 8)));
-    const { status, body } = await this.jsonFetch(
-      `/api/v1/gatt/scan?mode=${mode}&timeout_secs=${timeoutSecs}`,
-      undefined,
-      { timeoutMs: GATT_HTTP_LONG_TIMEOUT_MS },
-    );
-    if (status < 200 || status >= 300 || body.ok !== true) {
-      const code = typeof body.code === 'string' ? body.code : 'internal';
-      if (code === 'scan_busy') {
-        return {
-          ok: false,
-          code: 'scan_busy',
-          owner: typeof body.owner === 'string' ? body.owner : 'unknown',
-        };
+    const abort = new AbortController();
+    this.scanAbortBySession.set(sessionId, abort);
+    try {
+      const { status, body } = await this.jsonFetch(
+        `/api/v1/gatt/scan?mode=${mode}&timeout_secs=${timeoutSecs}`,
+        undefined,
+        { timeoutMs: GATT_HTTP_LONG_TIMEOUT_MS, signal: abort.signal },
+      );
+      // Cancel may land after the HTTP body arrives but before we emit devices — treat as abort.
+      if (abort.signal.aborted) {
+        console.debug('[main/gatt-sidecar-proxy] startScan aborted after fetch');
+        return { ok: true };
       }
-      const error = unknownMessage(body.error, 'scan failed');
-      this.emitIssue(code, error, sessionId);
-      return { ok: false, code, error };
+      if (status < 200 || status >= 300 || body.ok !== true) {
+        const code = typeof body.code === 'string' ? body.code : 'internal';
+        if (code === 'scan_busy') {
+          return {
+            ok: false,
+            code: 'scan_busy',
+            owner: typeof body.owner === 'string' ? body.owner : 'unknown',
+          };
+        }
+        const error = unknownMessage(body.error, 'scan failed');
+        this.emitIssue(code, error, sessionId);
+        return { ok: false, code, error };
+      }
+      const devices = Array.isArray(body.devices) ? body.devices : [];
+      for (const raw of devices) {
+        if (!raw || typeof raw !== 'object') continue;
+        const d = raw as Record<string, unknown>;
+        const address = typeof d.address === 'string' ? d.address : '';
+        if (!address) continue;
+        const rssi = typeof d.rssi === 'number' ? d.rssi : null;
+        const device: GattDiscoveredDevice = {
+          deviceId: address,
+          deviceName: typeof d.name === 'string' && d.name ? d.name : address,
+          rssi,
+          address,
+        };
+        if (rssi != null) this.rememberScanRssi(address, address, rssi);
+        this.emit('deviceDiscovered', device);
+      }
+      // Do not synthesize adapterState here — every reconnect scan was resetting MeshCore's
+      // BLE reconnect budget (poweredOn → handleConnectionLost) into an infinite retry loop.
+      return { ok: true };
+    } catch (e: unknown) {
+      // Cancel aborted the fetch — treat as a clean empty success (UI already cleared).
+      if (abort.signal.aborted) {
+        console.debug(
+          '[main/gatt-sidecar-proxy] startScan aborted ' +
+            sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+        );
+        return { ok: true };
+      }
+      const error = unknownMessage(e instanceof Error ? e.message : e, 'scan failed');
+      this.emitIssue('internal', error, sessionId);
+      return { ok: false, code: 'internal', error };
+    } finally {
+      if (this.scanAbortBySession.get(sessionId) === abort) {
+        this.scanAbortBySession.delete(sessionId);
+      }
     }
-    const devices = Array.isArray(body.devices) ? body.devices : [];
-    for (const raw of devices) {
-      if (!raw || typeof raw !== 'object') continue;
-      const d = raw as Record<string, unknown>;
-      const address = typeof d.address === 'string' ? d.address : '';
-      if (!address) continue;
-      const rssi = typeof d.rssi === 'number' ? d.rssi : null;
-      const device: GattDiscoveredDevice = {
-        deviceId: address,
-        deviceName: typeof d.name === 'string' && d.name ? d.name : address,
-        rssi,
-        address,
-      };
-      if (rssi != null) this.rememberScanRssi(address, address, rssi);
-      this.emit('deviceDiscovered', device);
-    }
-    // Do not synthesize adapterState here — every reconnect scan was resetting MeshCore's
-    // BLE reconnect budget (poweredOn → handleConnectionLost) into an infinite retry loop.
-    return { ok: true };
   }
 
-  stopScan(sessionId: GattSessionProfile): Promise<void> {
-    // Sidecar scan is request-scoped; keep the profile arg for IPC parity / future cancel.
+  async stopScan(sessionId: GattSessionProfile): Promise<void> {
     if (!isGattSessionProfile(sessionId)) {
-      return Promise.reject(new Error(`gatt stopScan: invalid session ${String(sessionId)}`));
+      throw new Error(`gatt stopScan: invalid session ${String(sessionId)}`);
     }
-    return Promise.resolve();
+    const abort = this.scanAbortBySession.get(sessionId);
+    // /scan/stop is process-global. Post it only when this session actually
+    // aborted an in-flight scan; otherwise it wakes another owner's scan.
+    if (!abort) return;
+    abort.abort();
+    try {
+      await this.jsonFetch('/api/v1/gatt/scan/stop', { method: 'POST' }, { timeoutMs: 3_000 });
+    } catch (e: unknown) {
+      console.debug(
+        '[main/gatt-sidecar-proxy] stopScan ' +
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
+    }
   }
 
   async connect(sessionId: GattSessionProfile, peripheralId: string): Promise<GattConnectResult> {

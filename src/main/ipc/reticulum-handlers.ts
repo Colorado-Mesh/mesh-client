@@ -2,6 +2,7 @@ import type { BrowserWindow } from 'electron';
 import { ipcMain, shell } from 'electron';
 
 import { parseGamesActionRequest } from '../../shared/games-types';
+import { isNomadContentSourceErrorCode } from '../../shared/nomad-types';
 import type {
   ReticulumSidecarStartOptions,
   ReticulumSidecarStatus,
@@ -754,6 +755,17 @@ export function registerReticulumIpcHandlers(deps: ReticulumIpcDeps): void {
         { path: pathVal },
       );
     } catch (err) {
+      // The sidecar rejects an unusable picker path while minting the path
+      // capability, before the content-source handler runs. Return the stable
+      // code so My Pages can explain the folder instead of surfacing raw IPC text.
+      const message = err instanceof Error ? err.message : String(err);
+      if (isNomadContentSourceErrorCode(message)) {
+        console.warn(
+          'mcL1555 [ReticulumIPC] setNomadContentSource rejected the picked folder:',
+          sanitizeLogMessage(message),
+        );
+        return { ok: false, error: message };
+      }
       logReticulumProxyFailure('setNomadContentSource', err, NOMAD_CONTENT_SOURCE_API_PATH);
       throw err;
     }

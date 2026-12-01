@@ -1,6 +1,14 @@
 // @vitest-environment node
 import path from 'path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const { showOpenDialogMock } = vi.hoisted(() => ({
+  showOpenDialogMock: vi.fn(),
+}));
+
+vi.mock('electron', () => ({
+  dialog: { showOpenDialog: showOpenDialogMock },
+}));
 
 import {
   clearNomadContentSourcePick,
@@ -9,6 +17,7 @@ import {
   isNomadContentSourceApiPath,
   normalizeNomadContentSourceApiPath,
   rememberNomadContentSourcePick,
+  showNomadContentSourceDialog,
 } from './reticulum-config-paths';
 
 describe('defaultReticulumConfigPaths', () => {
@@ -58,5 +67,19 @@ describe('Nomad content-source picker allowlist', () => {
     expect(
       normalizeNomadContentSourceApiPath('/api/v1/nomadnetwork/serving/content-source?foo=1'),
     ).toBe('/api/v1/nomadnetwork/serving/content-source');
+  });
+
+  it('lets the picker create a new pages folder', async () => {
+    showOpenDialogMock.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ['/tmp/new-nomad-pages'],
+    });
+    const result = await showNomadContentSourceDialog();
+    expect(showOpenDialogMock).toHaveBeenCalledWith({
+      title: 'Choose Nomad pages folder',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    expect(result.canceled).toBe(false);
+    expect(result.path).toBeTruthy();
   });
 });

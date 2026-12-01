@@ -6,6 +6,7 @@ import {
   BLE_SCAN_BUSY_MAX_WAIT_MS,
   BLE_SCAN_BUSY_RETRY_INTERVAL_MS,
   connectGattWithScanBusyRetry,
+  GattScanCancelledError,
   raceWithDeadline,
   reconnectBleWithScan,
   startGattScanningWithRetry,
@@ -113,6 +114,13 @@ describe('startGattScanningWithRetry', () => {
       'adapter_missing: scan refused: Bluetooth stack unresponsive (1 earlier call(s) still stuck)',
     );
     expect(window.electronAPI.startGattScanning).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws GattScanCancelledError when shouldAbort is true before a scan attempt', async () => {
+    await expect(
+      startGattScanningWithRetry('meshcom', { shouldAbort: () => true }),
+    ).rejects.toBeInstanceOf(GattScanCancelledError);
+    expect(window.electronAPI.startGattScanning).not.toHaveBeenCalled();
   });
 });
 

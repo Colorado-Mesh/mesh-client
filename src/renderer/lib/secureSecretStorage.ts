@@ -38,9 +38,16 @@ const LEGACY_MESHCORE_BACKUP_PREFIX = 'mesh-client:meshcore-key-backup:';
 const LEGACY_MESHTASTIC_BACKUP_PREFIX = 'mesh-client:meshtastic-dm-key-backup:';
 const COMPATIBILITY_CREDENTIAL_PREFIX = 'mesh-client:credentialCompatibility:';
 
+const COMPATIBILITY_CREDENTIAL_KEY_PATTERN =
+  /^(?:meshcore:identity|mqtt:(?:meshcore(?::feeds)?|meshtastic|meshcom|profiles(?::meshcom)?)|meshcore:(?:room|repeater):\d{1,10}|meshcom:node-passwd|meshcom:node-passwd:[a-f0-9]{64})$/;
+
+const COMPATIBILITY_MESH_PROFILE_MQTT_KEY_PATTERN =
+  /^mqtt:(?:meshcore(?::feeds)?|meshtastic|meshcom|profiles(?::meshcom)?):meshProfile:[A-Za-z0-9_-]{1,128}$/;
+
 function compatibilityCredentialKey(key: string): boolean {
-  return /^(?:meshcore:identity|mqtt:(?:meshcore(?::feeds)?|meshtastic|meshcom|profiles(?::meshcom)?)|meshcore:(?:room|repeater):\d{1,10}|meshcom:node-passwd|meshcom:node-passwd:[a-f0-9]{64})$/.test(
-    key,
+  return (
+    COMPATIBILITY_CREDENTIAL_KEY_PATTERN.test(key) ||
+    COMPATIBILITY_MESH_PROFILE_MQTT_KEY_PATTERN.test(key)
   );
 }
 

@@ -91,6 +91,11 @@ export interface PendingDmAckEntry {
   destNodeId?: number;
   /** Path hash of the route used for this send (empty string = flood). */
   pathHash?: string;
+  /**
+   * SQLite bucket the outbound row was saved under, bound at send time so an ACK, timeout or
+   * cancel after a mesh-profile switch still updates the sending profile's copy.
+   */
+  dbIdentityId?: string;
 }
 
 export function meshcoreContactRawFromDevice(c: MeshCoreContactRaw): MeshCoreContactRaw {
@@ -140,9 +145,14 @@ export function isMeshcoreRoomChatMessage(msg: {
   return msg.roomServerId != null || msg.channel === MESHCORE_ROOM_MESSAGE_CHANNEL;
 }
 
+/**
+ * `identityId` is the mesh-profile bucket the row is saved under. It is required: main refuses
+ * a row without one, so a caller that left it out lost the message.
+ */
 export function messageToDbRow(
   msg: ChatMessage,
-  radioNodeId?: number | null,
+  radioNodeId: number | null | undefined,
+  identityId: string,
 ): Parameters<typeof window.electronAPI.db.saveMeshcoreMessage>[0] {
   const received_via =
     msg.receivedVia === 'rf' || msg.receivedVia === 'mqtt' || msg.receivedVia === 'both'
@@ -157,6 +167,7 @@ export function messageToDbRow(
   }
   const channel_idx = meshcoreMessageChannelIndex(msg.channel, msg.to, msg.roomServerId);
   return {
+    identity_id: identityId,
     sender_id,
     sender_name: msg.sender_name ?? null,
     payload: msg.payload,
@@ -946,7 +957,8 @@ export async function resolveMeshcoreNodePubKey(
   if (storePublicKey && meshcorePubKeyMatchesNodeId(storePublicKey, nodeId)) return storePublicKey;
 
   try {
-    const contact = (await window.electronAPI.db.getMeshcoreContactById(nodeId)) as
+    // Any profile's row: the node id is derived from the key, and the match is checked below.
+    const contact = (await window.electronAPI.db.getMeshcoreContactById(null, nodeId)) as
       Pick<MeshcoreContactDbRow, 'public_key'> | null | undefined;
     if (contact?.public_key) {
       const fromDb = meshcoreFullPubKeyBytesFromContactDbHex(contact.public_key);
@@ -1003,11 +1015,14 @@ export interface MergeMeshcoreDbContactsRefs {
 
 /** Merge persisted SQLite contacts into an in-memory node map (off-radio imports, favorited flags). */
 export async function mergeMeshcoreContactsFromDbIntoNodeMap(
+  identityId: string,
   nextNodes: Map<number, MeshNode>,
   prevSnap: Map<number, MeshNode>,
   refs: MergeMeshcoreDbContactsRefs,
 ): Promise<void> {
-  const dbContacts = (await window.electronAPI.db.getMeshcoreContacts()) as MeshcoreContactDbRow[];
+  const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
+    identityId,
+  )) as MeshcoreContactDbRow[];
   for (const row of dbContacts) {
     if (refs.pubKeyByNodeId.has(row.node_id)) continue;
     const bytes = meshcoreFullPubKeyBytesFromContactDbHex(row.public_key);

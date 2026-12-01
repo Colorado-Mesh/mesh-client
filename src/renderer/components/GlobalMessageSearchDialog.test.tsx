@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
+import {
+  OFFLINE_MESHCORE_IDENTITY_ID,
+  OFFLINE_MESHTASTIC_IDENTITY_ID,
+} from '@/renderer/lib/offlineProtocolIdentities';
 
 import { GlobalMessageSearchDialog } from './GlobalMessageSearchDialog';
 
@@ -39,6 +43,8 @@ describe('GlobalMessageSearchDialog', () => {
         open
         onClose={onClose}
         enabledProtocols={['meshtastic', 'meshcore', 'reticulum']}
+        meshtasticIdentityId={OFFLINE_MESHTASTIC_IDENTITY_ID}
+        meshcoreIdentityId={OFFLINE_MESHCORE_IDENTITY_ID}
         reticulumIdentityId="id-1"
         onSelectHit={onSelectHit}
       />,

@@ -310,7 +310,7 @@ A connected local radio is required; MQTT-only sessions cannot administer remote
 
 ### Security tab
 
-**Device → Security** manages keys on the local radio: DM keys with **Regenerate Keys**, **Admin Keys** with **Apply Admin Keys**, **Administration Settings** (managed device, serial console, debug log API, legacy admin channel), and **Key Backup / Restore**. **Backup Keys** stores the connected radio's public and private keys per node in an encrypted local archive; **Restore Keys** and **Restore from backup…** apply them. Backing up one radio never overwrites another's archive. See [Key backup and cryptography](key-backup-and-crypto.md).
+**Device → Security** shows DM keys with **Regenerate Keys**. **Admin** holds **Admin Keys**, **Administration Settings** (managed device, serial console, debug log API, legacy admin channel), **Key Backup / Restore**, and **Full device backup**. **Backup Keys** stores the connected radio's public and private keys per node in an encrypted local archive; **Restore Keys** and **Restore from backup…** apply them. Backing up one radio never overwrites another's archive. See [Key backup and cryptography](key-backup-and-crypto.md).
 
 ---
 

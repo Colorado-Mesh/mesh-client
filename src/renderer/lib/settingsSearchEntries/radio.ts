@@ -471,6 +471,14 @@ const radioEntries: readonly SettingSearchEntry[] = [
     visible: isCompanion,
   },
   {
+    id: 'radio.contacts.contactsFullAlarmDismiss',
+    slot: 'Radio',
+    labelKey: 'meshcoreContactSettings.contactsFullAlarmDismissLabel',
+    sectionKey: CONTACTS_APP,
+    keywords: ['dismiss', 'remind', 'full', 'contacts', 'alarm', 'toast', 'offload'],
+    visible: isCompanion,
+  },
+  {
     id: 'radio.contacts.showRefresh',
     slot: 'Radio',
     labelKey: 'meshcoreContactSettings.showRefreshLabel',

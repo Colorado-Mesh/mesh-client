@@ -6,6 +6,7 @@ import { transpileModule } from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 
 import * as appSettingsKeyPrefixes from '../shared/appSettingsKeyPrefixes';
+import { HOBBYIST_SETTING_KEYS } from '../shared/hobbyistGapsContracts';
 import { PREVENT_SLEEP_SETTING_KEY } from '../shared/powerSavePolicy';
 import * as rendererOrigin from '../shared/rendererOrigin';
 import * as rendererStorageIntent from '../shared/rendererStorageIntent';
@@ -35,6 +36,7 @@ function receiptIpcHarness() {
       ...appSettingsKeyPrefixes,
       ...rendererOrigin,
       ...rendererStorageIntent,
+      HOBBYIST_SETTING_KEYS,
       PREVENT_SLEEP_SETTING_KEY,
       VERBOSE_LOGGING_SETTING_KEY: 'verboseLogging',
       setVerboseLoggingEnabled: () => {},

@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::{Mutex, Notify, mpsc};
 
@@ -28,6 +29,12 @@ struct FakeState {
 pub struct FakeBleBackend {
     inner: Arc<Mutex<FakeState>>,
     disconnect_started: Notify,
+    scan_abort: Notify,
+    scan_abort_pending: AtomicBool,
+    /// When true, `scan` blocks until [`Self::request_scan_abort`] (tests).
+    block_scan_until_abort: AtomicBool,
+    /// True while a blocking fake scan is held (tests).
+    scan_holding: AtomicBool,
 }
 
 impl FakeBleBackend {
@@ -39,7 +46,38 @@ impl FakeBleBackend {
                 ..FakeState::default()
             })),
             disconnect_started: Notify::new(),
+            scan_abort: Notify::new(),
+            scan_abort_pending: AtomicBool::new(false),
+            block_scan_until_abort: AtomicBool::new(false),
+            scan_holding: AtomicBool::new(false),
         }
+    }
+
+    /// Interrupt a held fake scan (tests). Idle notifies are no-ops.
+    pub fn request_scan_abort(&self) {
+        self.scan_abort_pending.store(true, Ordering::SeqCst);
+        self.scan_abort.notify_waiters();
+    }
+
+    pub fn clear_scan_abort_pending(&self) {
+        self.scan_abort_pending.store(false, Ordering::SeqCst);
+    }
+
+    #[cfg(test)]
+    pub fn set_block_scan_until_abort(&self, block: bool) {
+        self.block_scan_until_abort.store(block, Ordering::SeqCst);
+    }
+
+    #[cfg(test)]
+    pub async fn wait_for_scan_hold(&self) {
+        for _ in 0..200 {
+            if self.scan_holding.load(Ordering::SeqCst) {
+                return;
+            }
+            tokio::task::yield_now().await;
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        panic!("fake scan did not enter hold");
     }
 
     #[cfg(test)]
@@ -109,10 +147,31 @@ impl BleBackend for FakeBleBackend {
         profile: GattProfile,
         _timeout_secs: u64,
     ) -> Result<Vec<ScannedDevice>, GattError> {
-        let guard = self.inner.lock().await;
-        if let Some(code) = guard.fail_code {
-            return Err(GattError::new(code, "forced scan failure"));
+        {
+            let guard = self.inner.lock().await;
+            if let Some(code) = guard.fail_code {
+                return Err(GattError::new(code, "forced scan failure"));
+            }
         }
+        if self.scan_abort_pending.load(Ordering::SeqCst) {
+            self.scan_abort_pending.store(false, Ordering::SeqCst);
+            return Ok(Vec::new());
+        }
+        if self.block_scan_until_abort.load(Ordering::SeqCst) {
+            let abort = self.scan_abort.notified();
+            tokio::pin!(abort);
+            // Register before re-check so Cancel before the hold is retained.
+            if self.scan_abort_pending.swap(false, Ordering::SeqCst) {
+                return Ok(Vec::new());
+            }
+            self.scan_holding.store(true, Ordering::SeqCst);
+            abort.await;
+            self.scan_holding.store(false, Ordering::SeqCst);
+            self.scan_abort_pending.store(false, Ordering::SeqCst);
+            // Cancel woke this scan — a cached device list is not a completed scan.
+            return Ok(Vec::new());
+        }
+        let guard = self.inner.lock().await;
         let needle = match profile {
             GattProfile::Meshtastic => "6ba1b218",
             GattProfile::Rnode => "6e400001",

@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { NodeSqliteDB } from './db-compat';
 import { runSchemaUpgrade } from './db-schema-sync';
-import { type MeshtasticMessageRowParams, persistMeshtasticMessage } from './meshtasticMessageRow';
+import {
+  deleteFailedMeshtasticOutboundOn,
+  type MeshtasticMessageRowParams,
+  persistMeshtasticMessage,
+  updateMeshtasticMessageStatusOn,
+} from './meshtasticMessageRow';
 
 describe('persistMeshtasticMessage', () => {
   let db: NodeSqliteDB | undefined;
@@ -20,6 +25,7 @@ describe('persistMeshtasticMessage', () => {
   }
 
   const row: MeshtasticMessageRowParams = {
+    identity_id: 'offline-meshtastic',
     sender_id: 0xaaaa,
     sender_name: 'Peer',
     payload: 'replayed',
@@ -71,6 +77,45 @@ describe('persistMeshtasticMessage', () => {
     expect(persistMeshtasticMessage(d, { ...row, received_at: 1_800_000_000_000 }).changes).toBe(0);
     expect(d.prepareOnce('SELECT received_at FROM messages').all()).toEqual([
       { received_at: row.received_at },
+    ]);
+  });
+
+  it('scopes status updates and failed deletes to one mesh-profile identity', () => {
+    const d = openDb();
+    const home = 'offline-meshtastic';
+    const travel = 'mesh-profile-travel-mt';
+    persistMeshtasticMessage(d, { ...row, identity_id: home, status: 'sending' });
+    persistMeshtasticMessage(d, {
+      ...row,
+      identity_id: travel,
+      status: 'failed',
+      received_at: 1_700_000_200_000,
+    });
+    expect(updateMeshtasticMessageStatusOn(d, travel, 4242, 'acked', null).changes).toBe(1);
+    const statuses = d
+      .prepareOnce('SELECT identity_id, status FROM messages ORDER BY identity_id')
+      .all() as { identity_id: string; status: string }[];
+    expect(statuses).toEqual([
+      { identity_id: travel, status: 'acked' },
+      { identity_id: home, status: 'sending' },
+    ]);
+    persistMeshtasticMessage(d, {
+      ...row,
+      identity_id: home,
+      packet_id: 99,
+      status: 'failed',
+      received_at: 1_700_000_300_000,
+    });
+    persistMeshtasticMessage(d, {
+      ...row,
+      identity_id: travel,
+      packet_id: 99,
+      status: 'failed',
+      received_at: 1_700_000_400_000,
+    });
+    expect(deleteFailedMeshtasticOutboundOn(d, travel, 99).changes).toBe(1);
+    expect(d.prepareOnce('SELECT identity_id FROM messages WHERE packet_id = 99').all()).toEqual([
+      { identity_id: home },
     ]);
   });
 });

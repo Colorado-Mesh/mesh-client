@@ -21,8 +21,12 @@ grant to the exact operation, canonical JSON body, canonical file/directory iden
 process session. The capability expires after 30 seconds and is removed before validation, so a
 failed or successful attempt cannot be replayed. RNCP send, RNCP fetch with `save_path`, RNCP
 listener enable, and Nomad content-source changes fail with HTTP 403
-`picker_capability_denied` when the capability is missing or invalid. Fetches using the sidecar
-default destination and listener disable do not carry a local path and therefore do not require one.
+`picker_capability_denied` when the capability is missing or invalid. Mint rejects a Nomad folder
+that cannot host with the stable content-source code (`content_source_unavailable`,
+`content_source_not_directory`, `content_source_unreadable`, `invalid_content_source`), which IPC
+`reticulum:setNomadContentSource` returns to My Pages as `{ ok: false, error }` instead of throwing.
+Fetches using the sidecar default destination and listener disable do not carry a local path and
+therefore do not require one.
 
 ## REST
 
@@ -90,6 +94,7 @@ Write requests contain one complete ToRadio protobuf or MeshCore command, at mos
 | ------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | GET    | `/api/v1/gatt/availability`                    |                                                                                                                                    | `{ available, missing, permissions_granted, probe_failed? }`      |
 | GET    | `/api/v1/gatt/scan`                            | `mode` (`meshtastic` \| `meshcore`), `timeout_secs`                                                                                | `{ ok, devices: […] }` or `{ ok: false, code, error, owner? }`    |
+| POST   | `/api/v1/gatt/scan/stop`                       | Electron main Cancel / `stopGattScanning`. Wakes in-flight scan sleep so the adapter mutex releases promptly                       | `{ ok: true }`                                                    |
 | POST   | `/api/v1/gatt/release-central`                 | Electron main only (RNode bond recovery). Destructive: closes every LoRa GATT session and drops the btleplug central               | `{ ok, sessions_closed }` or error                                |
 | POST   | `/api/v1/gatt/clear-bond-recovery`             | Electron main only. Clears the bond-recovery hold so Meshtastic/MeshCore may recreate a central                                    | `{ ok }`                                                          |
 | GET    | `/api/v1/gatt/pair-state`                      | `address`. Windows only (WinRT); elsewhere `unsupported`                                                                           | `{ ok, paired }` or `{ ok: false, code, error }`                  |

@@ -348,6 +348,7 @@ export const connectionSurface: SettingsSearchSurface = {
     'connectionPanel.stayOnTab': 'connection progress note',
     'connectionPanel.devicesFound': 'device picker count',
     'connectionPanel.noSerialPorts': 'device picker empty state',
+    'connectionPanel.blePickerEmpty': 'BLE device picker empty state after a finished scan',
     'connectionPanel.bleRssiDbm': 'signal strength readout in the device picker',
     'connectionPanel.enterPin': 'BLE pairing PIN prompt shown only during pairing',
     'connectionPanel.pinPlaceholder': 'BLE pairing PIN prompt shown only during pairing',

@@ -13,7 +13,9 @@ import {
   loadFloodScopeOverridesInitial,
   saveFloodScopeOverride,
 } from '@/renderer/lib/chatPanelProtocolStorage';
+import { parseDeviceBackupJson } from '@/renderer/lib/deviceBackup/parseDeviceBackup';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { resolveMtMcDbIdentityId } from '@/renderer/lib/identityByProtocol';
 import { tryPersistMeshcoreIdentityFromRadioExport } from '@/renderer/lib/letsMeshJwt';
 import { applyMeshcoreContactAdd } from '@/renderer/lib/meshClientDeepLinkApply';
 import type { MeshcoreQrImportResult } from '@/renderer/lib/meshcore/meshcoreQrIngest';
@@ -144,9 +146,9 @@ import { DEFAULT_APP_SETTINGS_SHARED } from '../lib/defaultAppSettings';
 import type { OurPosition } from '../lib/gpsSource';
 import { canTransmitLocation } from '../lib/locationTransmit';
 import {
-  formatMeshcomCountryFrequency,
   getMeshcomCountryByCode,
   MESHCOM_COUNTRY_PROFILES,
+  meshcomCountryOptionLabel,
 } from '../lib/meshcom/meshcomCountryProfiles';
 import type { MeshCoreContactRaw, MeshCoreSelfInfo } from '../lib/meshcore/meshcoreHookTypes';
 import type { MeshcoreAutoaddWireState } from '../lib/meshcoreContactAutoAdd';
@@ -320,6 +322,8 @@ export interface Props {
   onMeshcoreContactsShowRefreshControlChange?: (value: boolean) => void;
   meshcoreAutoOffloadWhenFull?: boolean;
   onMeshcoreAutoOffloadWhenFullChange?: (value: boolean) => void;
+  meshcoreContactsFullAlarmDismissed?: boolean;
+  onMeshcoreContactsFullAlarmDismissedChange?: (value: boolean) => void;
   onClearAllMeshcoreContacts?: () => Promise<void>;
   onSendAdvert?: () => Promise<void>;
   onSendZeroHopAdvert?: () => Promise<void>;
@@ -350,6 +354,9 @@ export interface Props {
   /** Remote admin: background fetch status for channels 1–7. */
   remoteChannelsTailStatus?: RemoteConfigChannelsTailStatus;
   onRetryRemoteChannelsTail?: () => void;
+  /** MeshCore: full companion / device-backup JSON (channels, contacts, radio). */
+  /** The restore summary it resolves with is not read here; this panel shows its own toast. */
+  onImportMeshcoreDeviceBackup?: (raw: string, mode: 'merge' | 'replace') => Promise<unknown>;
 }
 
 const DISPLAY_MODES = [
@@ -692,7 +699,11 @@ function ConfigBluetoothPin({
   /** Settings-search anchor id (`data-setting-anchor`). */
   anchorId?: string;
 }) {
+  const { t } = useTranslation();
   const inputId = useId();
+  const [show, setShow] = useState(false);
+  // Protobufs 2.8.3 marks BluetoothConfig.fixed_pin (and the other pairing secrets)
+  // field_metadata sensitive: mask by default, reveal only on an explicit click.
   return (
     <div data-setting-anchor={anchorId} className="space-y-1">
       <label htmlFor={inputId} className="text-muted text-sm">
@@ -701,7 +712,7 @@ function ConfigBluetoothPin({
       <div className="flex items-center gap-2">
         <input
           id={inputId}
-          type="text"
+          type={show ? 'text' : 'password'}
           inputMode="numeric"
           autoComplete="off"
           maxLength={6}
@@ -712,6 +723,17 @@ function ConfigBluetoothPin({
           disabled={disabled}
           className={`${INPUT_BOX_CLASS} w-28 font-mono`}
         />
+        <button
+          type="button"
+          onClick={() => {
+            setShow((s) => !s);
+          }}
+          disabled={disabled}
+          aria-label={show ? t('common.hide') : t('common.show')}
+          className="text-muted hover:text-ink-300 px-1 py-1 text-xs disabled:opacity-50"
+        >
+          {show ? t('common.hide') : t('common.show')}
+        </button>
       </div>
       {description && <p className="text-muted text-xs">{description}</p>}
     </div>
@@ -968,6 +990,8 @@ export default function RadioPanel({
   onMeshcoreContactsShowRefreshControlChange,
   meshcoreAutoOffloadWhenFull = false,
   onMeshcoreAutoOffloadWhenFullChange,
+  meshcoreContactsFullAlarmDismissed = false,
+  onMeshcoreContactsFullAlarmDismissedChange,
   onClearAllMeshcoreContacts,
   onSendAdvert,
   onSendZeroHopAdvert,
@@ -989,6 +1013,7 @@ export default function RadioPanel({
   remoteChannelFailedIndices,
   remoteChannelsTailStatus,
   onRetryRemoteChannelsTail,
+  onImportMeshcoreDeviceBackup,
 }: Props) {
   // ─── User / Identity settings ─────────────────────────────────
   const [longName, setLongName] = useState('');
@@ -1792,10 +1817,30 @@ export default function RadioPanel({
       if (!file) return;
       void (async () => {
         try {
-          const parsed: unknown = JSON.parse(await file.text());
+          const raw = await file.text();
+          const backupParsed = parseDeviceBackupJson(raw);
+          const hasCompanionLists =
+            backupParsed.companion != null &&
+            ((Array.isArray(backupParsed.companion.channels) &&
+              backupParsed.companion.channels.length > 0) ||
+              (Array.isArray(backupParsed.companion.contacts) &&
+                backupParsed.companion.contacts.length > 0));
+          // Merge adds the file's channels and contacts but keeps the radio's name and radio
+          // settings, so the name and radio settings below are still applied from this file.
+          let listsImported = false;
+          if (hasCompanionLists && onImportMeshcoreDeviceBackup) {
+            await onImportMeshcoreDeviceBackup(raw, 'merge');
+            listsImported = true;
+          }
+
+          const parsed: unknown = JSON.parse(raw);
           if (!isStringKeyedRecord(parsed)) throw new Error('Invalid config JSON');
           const cfg = parsed;
-          console.debug('[RadioPanel] parsed config JSON:', cfg);
+          // Do not log the parsed backup: it carries channel PSKs and peer keys (field_metadata
+          // sensitive in protobufs 2.8.3). Log only the top-level shape.
+          console.debug(
+            `[RadioPanel] parsed config JSON with ${String(Object.keys(cfg).length)} top-level keys`,
+          );
           console.debug(
             `[RadioPanel] current device state before import: radioFreqHz=${radioFreqHz} bandwidth=${bandwidth}`,
           );
@@ -1939,7 +1984,7 @@ export default function RadioPanel({
                   }),
               'warning',
             );
-          } else if (applied.length > 0) {
+          } else if (applied.length > 0 || listsImported) {
             addToast(t('radioPanel.configImported'), 'success');
           } else {
             addToast(t('radioPanel.configImportedNoChanges'), 'success');
@@ -1960,6 +2005,7 @@ export default function RadioPanel({
     addToast,
     onSetOwner,
     onApplyLoraParams,
+    onImportMeshcoreDeviceBackup,
     shortName,
     isLicensed,
     bandwidth,
@@ -2214,14 +2260,11 @@ export default function RadioPanel({
                 setMeshcomCountryCode(e.target.value);
               }}
             >
-              {MESHCOM_COUNTRY_PROFILES.map((profile) => {
-                const freq = formatMeshcomCountryFrequency(profile);
-                return (
-                  <option key={profile.code} value={profile.code}>
-                    {freq ? `${profile.code} — ${freq}` : profile.code}
-                  </option>
-                );
-              })}
+              {MESHCOM_COUNTRY_PROFILES.map((profile) => (
+                <option key={profile.code} value={profile.code}>
+                  {meshcomCountryOptionLabel(profile)}
+                </option>
+              ))}
             </select>
             <p className="text-muted text-xs">{t('meshcom.connectionHint')}</p>
           </div>
@@ -2747,6 +2790,7 @@ export default function RadioPanel({
       {!capabilities?.hasChannelConfig && meshcoreChannels !== undefined && (
         <MeshcoreChannelSection
           channels={meshcoreChannels}
+          identityId={identityId}
           radioSignature={scopeRadioSignature}
           radioScope={meshcoreFloodScopeHashtag}
           scopePresets={[...new Set([...meshcoreFloodScopePresets, ...discoveredScopeHashtags])]}
@@ -2781,7 +2825,8 @@ export default function RadioPanel({
         onApplyMeshcoreContactAutoAdd &&
         onMeshcoreContactsShowPublicKeysChange &&
         onMeshcoreContactsShowRefreshControlChange &&
-        onMeshcoreAutoOffloadWhenFullChange && (
+        onMeshcoreAutoOffloadWhenFullChange &&
+        onMeshcoreContactsFullAlarmDismissedChange && (
           <MeshcoreContactSettingsSection
             selfInfo={meshcoreSelfInfo}
             autoadd={meshcoreAutoadd ?? null}
@@ -2793,6 +2838,8 @@ export default function RadioPanel({
             onMeshcoreContactsShowRefreshControlChange={onMeshcoreContactsShowRefreshControlChange}
             meshcoreAutoOffloadWhenFull={meshcoreAutoOffloadWhenFull}
             onMeshcoreAutoOffloadWhenFullChange={onMeshcoreAutoOffloadWhenFullChange}
+            meshcoreContactsFullAlarmDismissed={meshcoreContactsFullAlarmDismissed}
+            onMeshcoreContactsFullAlarmDismissedChange={onMeshcoreContactsFullAlarmDismissedChange}
             onApply={async (params) => {
               setApplyingMeshcoreContactMgmt(true);
               try {
@@ -4358,6 +4405,8 @@ function ChannelSection({
   const [editRole, setEditRole] = useState<number>(0);
   const [editKeySize, setEditKeySize] = useState<KeySize>('simple');
   const [editPskB64, setEditPskB64] = useState('AQ==');
+  // Channel PSK is field_metadata sensitive upstream (protobufs 2.8.3): masked until revealed.
+  const [showEditPsk, setShowEditPsk] = useState(false);
   const [editUplink, setEditUplink] = useState(false);
   const [editDownlink, setEditDownlink] = useState(false);
   const [editPosPrecision, setEditPosPrecision] = useState(0);
@@ -4388,6 +4437,7 @@ function ChannelSection({
       setEditPosPrecision(0);
     }
     setValidationError(null);
+    setShowEditPsk(false);
   }, [selectedIndex, channelConfigs]);
 
   useEffect(() => {
@@ -4590,7 +4640,7 @@ function ChannelSection({
           <div className="flex items-center gap-2">
             <input
               id="radio-mt-ch-psk"
-              type="text"
+              type={showEditPsk ? 'text' : 'password'}
               value={editPskB64}
               onChange={(e) => {
                 setEditPskB64(e.target.value);
@@ -4601,6 +4651,17 @@ function ChannelSection({
               placeholder={t('radioPanel.pskBase64Placeholder')}
               className={`${INPUT_BOX_SM_CLASS} flex-1 font-mono read-only:opacity-60`}
             />
+            <button
+              type="button"
+              onClick={() => {
+                setShowEditPsk((s) => !s);
+              }}
+              disabled={!isAesKey}
+              aria-label={showEditPsk ? t('common.hide') : t('common.show')}
+              className="text-muted hover:text-ink-300 px-1.5 py-1 text-xs disabled:opacity-50"
+            >
+              {showEditPsk ? t('common.hide') : t('common.show')}
+            </button>
             {isAesKey && (
               <button
                 type="button"
@@ -4861,6 +4922,7 @@ function MeshcoreChannelScopeSummary({
 
 function MeshcoreChannelSection({
   channels,
+  identityId,
   onSetChannel,
   onDeleteChannel,
   onImportContactFromQr,
@@ -4870,6 +4932,7 @@ function MeshcoreChannelSection({
   scopePresets,
 }: {
   channels: { index: number; name: string; secret: Uint8Array }[];
+  identityId?: IdentityId | null;
   onSetChannel: (idx: number, name: string, secret: Uint8Array) => Promise<void>;
   onDeleteChannel: (idx: number) => Promise<void>;
   onImportContactFromQr?: (text: string) => Promise<MeshcoreQrImportResult>;
@@ -4883,6 +4946,8 @@ function MeshcoreChannelSection({
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [editName, setEditName] = useState('');
   const [editKeyHex, setEditKeyHex] = useState('');
+  // Channel secret is masked by default (same convention as the Meshtastic channel PSK).
+  const [showEditKey, setShowEditKey] = useState(false);
   const [editScope, setEditScope] = useState('');
   const [customScope, setCustomScope] = useState('');
   const [revealedIdx, setRevealedIdx] = useState<Set<number>>(new Set());
@@ -5182,19 +5247,32 @@ function MeshcoreChannelSection({
             </button>
           </div>
         </div>
-        <input
-          id="radio-mc-ch-key"
-          type="text"
-          value={editKeyHex}
-          onChange={(e) => {
-            setEditKeyHex(e.target.value.toLowerCase());
-          }}
-          maxLength={32}
-          placeholder={t('radioPanel.meshcorePskHexPlaceholder')}
-          disabled={disabled}
-          aria-invalid={editKeyHex.length > 0 && !isValidHex}
-          className={`${INPUT_BOX_CLASS} w-full font-mono aria-invalid:text-red-400`}
-        />
+        <div className="flex items-center gap-2">
+          <input
+            id="radio-mc-ch-key"
+            type={showEditKey ? 'text' : 'password'}
+            value={editKeyHex}
+            onChange={(e) => {
+              setEditKeyHex(e.target.value.toLowerCase());
+            }}
+            maxLength={32}
+            placeholder={t('radioPanel.meshcorePskHexPlaceholder')}
+            disabled={disabled}
+            aria-invalid={editKeyHex.length > 0 && !isValidHex}
+            className={`${INPUT_BOX_CLASS} min-w-0 flex-1 font-mono aria-invalid:text-red-400`}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setShowEditKey((s) => !s);
+            }}
+            disabled={disabled}
+            aria-label={showEditKey ? t('common.hide') : t('common.show')}
+            className="text-muted hover:text-ink-300 px-1 py-1 text-xs disabled:opacity-50"
+          >
+            {showEditKey ? t('common.hide') : t('common.show')}
+          </button>
+        </div>
         {editKeyHex.length > 0 && !isValidHex && (
           <p className="text-xs text-red-400">{t('radioPanel.meshcoreChannel.invalidHex')}</p>
         )}
@@ -5321,6 +5399,7 @@ function MeshcoreChannelSection({
                     saveContact: async ({ nodeId, publicKeyHex, name, contactType }) => {
                       try {
                         await window.electronAPI.db.saveMeshcoreContact({
+                          identity_id: resolveMtMcDbIdentityId('meshcore', identityId ?? null),
                           node_id: nodeId,
                           public_key: publicKeyHex,
                           adv_name: name,

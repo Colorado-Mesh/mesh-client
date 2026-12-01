@@ -156,6 +156,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
       rememberMeshcoreLiveAdvertName(nodeId, advName);
       void window.electronAPI.db
         .saveMeshcoreContact({
+          identity_id: identityId,
           node_id: nodeId,
           public_key: bytesToHex(publicKey),
           adv_name: advName,
@@ -189,7 +190,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
       const mergedType = meshcoreContactTypeFromHwModel(merged);
       if (mergedType !== undefined) {
         void window.electronAPI.db
-          .updateMeshcoreContactType(nodeId, mergedType)
+          .updateMeshcoreContactType(identityId, nodeId, mergedType)
           .catch((e: unknown) => {
             console.warn(
               'mcL0893 [meshcoreLiveContactPersist] updateMeshcoreContactType ' +
@@ -201,7 +202,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
   }
 
   void window.electronAPI.db
-    .updateMeshcoreContactAdvert(nodeId, lastAdvert, latDeg, lonDeg, persistAdvName)
+    .updateMeshcoreContactAdvert(identityId, nodeId, lastAdvert, latDeg, lonDeg, persistAdvName)
     .catch((e: unknown) => {
       console.warn(
         'mcL0894 [meshcoreLiveContactPersist] updateMeshcoreContactAdvert ' + errLikeToLogString(e),
@@ -211,6 +212,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
 
 /** Path-updated (129): insert minimal contact when node was unknown. */
 export function persistMeshcorePathUpdatedNewContact(
+  identityId: IdentityId,
   nodeId: number,
   publicKey: Uint8Array,
   lastAdvertSec: number,
@@ -220,6 +222,7 @@ export function persistMeshcorePathUpdatedNewContact(
   registerMeshcorePubKey(nodeId, publicKey);
   void window.electronAPI.db
     .saveMeshcoreContact({
+      identity_id: identityId,
       node_id: nodeId,
       public_key: bytesToHex(publicKey),
       adv_name: null,

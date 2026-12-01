@@ -151,7 +151,7 @@ describe('startAutoResend', () => {
       vi.advanceTimersByTime(60 * 60 * 1000);
       expect(send).toHaveBeenCalledTimes(REGULAR_MESSAGE_MAX_AUTO_RESENDS);
       if (protocol !== 'reticulum') {
-        expect(deleteFailedOutboundMessage).toHaveBeenCalledWith(protocol, 1);
+        expect(deleteFailedOutboundMessage).toHaveBeenCalledWith(protocol, identityId, 1);
       }
     },
   );

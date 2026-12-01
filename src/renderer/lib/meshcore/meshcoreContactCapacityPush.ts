@@ -21,6 +21,9 @@ import { MESHCORE_CONTACTS_FULL_ALARM_DEBOUNCE_MS } from '../timeConstants';
 import type { IdentityId } from '../types';
 
 export const MESHCORE_AUTO_OFFLOAD_WHEN_FULL_KEY = 'mesh-client:meshcoreAutoOffloadWhenFull';
+/** Permanent quiet for the sticky contacts-full alarm (manual Offload still available). */
+export const MESHCORE_CONTACTS_FULL_ALARM_DISMISSED_KEY =
+  'mesh-client:meshcoreContactsFullAlarmDismissed';
 
 export type MeshcoreAutoOffloadReason =
   'firmware_full' | 'count_threshold' | 'table_full_error' | 'overwrite_eviction';
@@ -34,6 +37,7 @@ const radioMaxContactsListeners = new Set<() => void>();
 let lastContactsFullAlarmAt = 0;
 let contactsFullOffloadInFlight = false;
 let radioMaxContacts: number | null = null;
+const contactsFullAlarmDismissedListeners = new Set<(value: boolean) => void>();
 
 /** Contact table size reported by the companion (device query v3+), or the default. */
 export function getMeshcoreRadioMaxContacts(): number {
@@ -106,9 +110,41 @@ export function readMeshcoreAutoOffloadWhenFull(): boolean {
 export function writeMeshcoreAutoOffloadWhenFull(value: boolean): void {
   try {
     localStorage.setItem(MESHCORE_AUTO_OFFLOAD_WHEN_FULL_KEY, String(value));
+    // Auto-offload is the stronger action — clear a permanent alarm dismiss.
+    if (value) writeMeshcoreContactsFullAlarmDismissed(false);
   } catch (e: unknown) {
     console.debug('[renderer/lib/meshcore/meshcoreContactCapacityPush] catch:', e);
   }
+}
+
+export function readMeshcoreContactsFullAlarmDismissed(): boolean {
+  try {
+    return localStorage.getItem(MESHCORE_CONTACTS_FULL_ALARM_DISMISSED_KEY) === 'true';
+  } catch (e: unknown) {
+    console.debug('[renderer/lib/meshcore/meshcoreContactCapacityPush] catch:', e);
+    return false;
+  }
+}
+
+export function writeMeshcoreContactsFullAlarmDismissed(value: boolean): void {
+  try {
+    localStorage.setItem(MESHCORE_CONTACTS_FULL_ALARM_DISMISSED_KEY, String(value));
+  } catch (e: unknown) {
+    console.debug('[renderer/lib/meshcore/meshcoreContactCapacityPush] catch:', e);
+    // Do not notify subscribers of an uncommitted value (settings would desync).
+    return;
+  }
+  for (const listener of contactsFullAlarmDismissedListeners) listener(value);
+}
+
+/** App Radio settings stay in sync when the toast “Don’t remind” path writes storage. */
+export function subscribeMeshcoreContactsFullAlarmDismissed(
+  listener: (value: boolean) => void,
+): () => void {
+  contactsFullAlarmDismissedListeners.add(listener);
+  return () => {
+    contactsFullAlarmDismissedListeners.delete(listener);
+  };
 }
 
 /** Runtime / panel registers the same Offload path used by Radio/Nodes buttons. */
@@ -145,7 +181,10 @@ export async function applyMeshcoreContactDeletedFromRadio(opts: {
 
   const publicKeyHex = publicKeyToHex(publicKey);
   try {
-    const result = await window.electronAPI.db.markMeshcoreContactOffRadio(publicKeyHex);
+    const result = await window.electronAPI.db.markMeshcoreContactOffRadio(
+      identityId,
+      publicKeyHex,
+    );
     if (result.changes > 0) {
       // One slot freed — clear full latch if firmware had reported full.
       setFirmwareContactsFullActive(false);
@@ -254,6 +293,13 @@ export function requestMeshcoreAutoOffload(
   // Count/eviction signals stay silent when auto-offload is off; the capacity badge covers them.
   if (reason === 'count_threshold' || reason === 'overwrite_eviction') return;
 
+  if (readMeshcoreContactsFullAlarmDismissed()) {
+    console.debug(
+      `[meshcoreContactCapacityPush] contacts-full alarm suppressed (dismissed) reason=${reason}`,
+    );
+    return;
+  }
+
   lastContactsFullAlarmAt = now;
 
   const action: ToastAction = {
@@ -267,7 +313,16 @@ export function requestMeshcoreAutoOffload(
       });
     },
   };
-  pushAppToast(i18n.t('radioPanel.contactsFullAlarm'), 'error', 20_000, { action });
+  const secondaryAction: ToastAction = {
+    label: i18n.t('radioPanel.contactsFullAlarmDontRemind'),
+    onClick: () => {
+      writeMeshcoreContactsFullAlarmDismissed(true);
+    },
+  };
+  pushAppToast(i18n.t('radioPanel.contactsFullAlarm'), 'error', 20_000, {
+    action,
+    secondaryAction,
+  });
 }
 
 /** 0x90: companion contact table full. */
@@ -312,6 +367,7 @@ export function resetMeshcoreContactCapacityPushForTests(): void {
   firmwareFullListeners.clear();
   contactCountRefreshListeners.clear();
   radioMaxContactsListeners.clear();
+  contactsFullAlarmDismissedListeners.clear();
 }
 
 export function attachMeshcoreContactCapacityPush(identityId: IdentityId): () => void {

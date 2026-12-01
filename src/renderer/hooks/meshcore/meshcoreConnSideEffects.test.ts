@@ -319,7 +319,32 @@ describe('attachMeshcoreConnSideEffects', () => {
     dispatch({ type: 'meshcore_dm_ack', payload: { ackCode: 0x80 } });
 
     expect(h.pendingAcks.size).toBe(0);
-    expect(window.electronAPI.db.updateMeshcoreMessageStatus).toHaveBeenCalledWith(0x80, 'acked');
+    expect(window.electronAPI.db.updateMeshcoreMessageStatus).toHaveBeenCalledWith(
+      ID,
+      0x80,
+      'acked',
+    );
+    clearTimeout(timeoutId);
+  });
+
+  it('persists an ACK to the profile the DM was saved under', () => {
+    const h = makeHarness();
+    detach = attachMeshcoreConnSideEffects(h.conn, h.ctx);
+    const timeoutId = setTimeout(() => {}, 60_000);
+    h.pendingAcks.set(0x80, {
+      timeoutId,
+      mapKeys: [0x80],
+      canonicalPacketIdU32: 0x80,
+      dbIdentityId: 'mp:travel:mc',
+    });
+
+    dispatch({ type: 'meshcore_dm_ack', payload: { ackCode: 0x80 } });
+
+    expect(window.electronAPI.db.updateMeshcoreMessageStatus).toHaveBeenCalledWith(
+      'mp:travel:mc',
+      0x80,
+      'acked',
+    );
     clearTimeout(timeoutId);
   });
 
@@ -345,7 +370,11 @@ describe('attachMeshcoreConnSideEffects', () => {
     dispatch({ type: 'meshcore_dm_ack', payload: { ackCode: 0x80 } });
 
     expect(h.ctx.setMessages).toHaveBeenCalled();
-    expect(window.electronAPI.db.updateMeshcoreMessageStatus).toHaveBeenCalledWith(0x80, 'acked');
+    expect(window.electronAPI.db.updateMeshcoreMessageStatus).toHaveBeenCalledWith(
+      ID,
+      0x80,
+      'acked',
+    );
   });
 
   it('marks a NACK ack code as failed', () => {
@@ -354,7 +383,11 @@ describe('attachMeshcoreConnSideEffects', () => {
 
     dispatch({ type: 'meshcore_dm_ack', payload: { ackCode: 0x81 } });
 
-    expect(window.electronAPI.db.updateMeshcoreMessageStatus).toHaveBeenCalledWith(0x81, 'failed');
+    expect(window.electronAPI.db.updateMeshcoreMessageStatus).toHaveBeenCalledWith(
+      ID,
+      0x81,
+      'failed',
+    );
   });
 
   it('keeps accepting events for identity captured at attach when resolveIdentityId later returns null', () => {
@@ -580,7 +613,7 @@ describe('attachMeshcoreConnSideEffects', () => {
     expect(stored.some((m) => m.payload.includes('buffered'))).toBe(true);
     expect(useMessageStore.getState().messages['meshcore:bob']).toBeUndefined();
     expect(window.electronAPI.db.saveMeshcoreMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ radio_node_id: 42 }),
+      expect.objectContaining({ identity_id: 'meshcore:alice', radio_node_id: 42 }),
     );
   });
 

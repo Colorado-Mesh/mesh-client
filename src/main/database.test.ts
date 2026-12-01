@@ -150,7 +150,7 @@ describe('placeholder name format', () => {
 describe('meshcore_messages dedup index and fresh DB version', () => {
   it('canonical DDL defines idx_mc_msg_dedup including payload and recipient', () => {
     expect(SCHEMA_SYNC_SOURCE).toMatch(
-      /CREATE UNIQUE INDEX IF NOT EXISTS idx_mc_msg_dedup\s+ON meshcore_messages\(sender_id, timestamp, channel_idx, payload, COALESCE\(to_node, -1\)\)/s,
+      /CREATE UNIQUE INDEX IF NOT EXISTS idx_mc_msg_dedup\s+ON meshcore_messages\(\$\{MC_DEDUP_IDENTITY_KEY\}, sender_id, timestamp, channel_idx, payload, COALESCE\(to_node, -1\)\)/s,
     );
   });
 
@@ -346,14 +346,16 @@ describe('saveMeshcoreContact UPSERT COALESCE preservation', () => {
     );
   });
 
-  it('pruneMeshcoreContactsByCount caps DELETE limit by non-favorited deletable count', () => {
+  it('pruneMeshcoreContactsByCount keeps newest N per identity_id', () => {
     expect(DATABASE_SOURCE).toMatch(
-      /pruneMeshcoreContactsByCount[\s\S]*SELECT COUNT\(\*\) as cnt FROM meshcore_contacts WHERE \(favorited IS NULL OR favorited = 0\)/,
+      /pruneMeshcoreContactsByCountOn[\s\S]*PARTITION BY identity_id/,
     );
     expect(DATABASE_SOURCE).toMatch(
-      /pruneMeshcoreContactsByCount[\s\S]*const toDelete = Math\.min\(total - maxCount, deletable\)/,
+      /pruneMeshcoreContactsByCountOn[\s\S]*DELETE FROM meshcore_contacts WHERE identity_id = \? AND node_id = \?/,
     );
-    expect(DATABASE_SOURCE).not.toMatch(/\.run\(total - maxCount\)/);
+    expect(DATABASE_SOURCE).not.toMatch(
+      /pruneMeshcoreContactsByCountOn[\s\S]*const toDelete = Math\.min\(total - maxCount, deletable\)/,
+    );
   });
 
   it('cascades room BBS messages when MeshCore contacts are pruned', () => {
@@ -502,20 +504,21 @@ describe('app_settings table + message retention defaults (schema sync)', () => 
     expect(INDEX_SOURCE).toMatch(/value\.length > maxValueLength/);
   });
 
-  it('db:pruneMessagesByCount keeps the newest N rows by timestamp', () => {
+  it('db:pruneMessagesByCount keeps the newest N rows per identity_id', () => {
     expect(INDEX_SOURCE).toContain("'db:pruneMessagesByCount'");
-    expect(INDEX_SOURCE).toMatch(
-      /DELETE FROM messages WHERE id NOT IN \(SELECT id FROM messages ORDER BY timestamp DESC, id DESC LIMIT \?\)/,
+    expect(INDEX_SOURCE).toContain('pruneMessagesByCountOn(db, cap)');
+    expect(DB_SOURCE).toMatch(
+      /export function pruneMessagesByCountOn[\s\S]*?PARTITION BY identity_id[\s\S]*?ORDER BY timestamp DESC, id DESC/,
     );
   });
 
-  it('db:pruneMeshcoreMessagesByCount keeps the newest N rows by timestamp in each pool', () => {
-    // Behavior (chat and room pools, NULL channel rows) is covered with real SQLite in
-    // meshcore-message-retention.test.ts.
+  it('db:pruneMeshcoreMessagesByCount keeps the newest N rows per identity_id in each pool', () => {
+    // Behavior (chat and room pools, NULL channel rows, per-identity) is covered with real
+    // SQLite in meshcore-message-retention.test.ts.
     expect(INDEX_SOURCE).toContain("'db:pruneMeshcoreMessagesByCount'");
     expect(INDEX_SOURCE).toContain('pruneMeshcoreMessagesByCountOn(db, cap)');
     expect(DB_SOURCE).toMatch(
-      /export function pruneMeshcoreMessagesByCountOn[\s\S]*?ORDER BY timestamp DESC, id DESC LIMIT \?/,
+      /export function pruneMeshcoreMessagesByCountOn[\s\S]*?PARTITION BY identity_id[\s\S]*?ORDER BY timestamp DESC, id DESC/,
     );
   });
 

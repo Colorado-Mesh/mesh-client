@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
@@ -96,14 +97,63 @@ impl Drop for AddressReservation {
     }
 }
 
+/// Releases a scan lease when `scan` returns or its future is dropped.
+/// Created only after `acquire_scan` succeeds. A finished scan awaits
+/// [`ScanLeaseGuard::release_and_disarm`] before returning. Drop is only the
+/// fallback for a cancelled future: `try_lock` releases immediately, and a
+/// contended lock is scheduled like [`AddressReservation`].
+struct ScanLeaseGuard {
+    registry: Arc<Mutex<GattRegistry>>,
+    profile: GattProfile,
+    armed: bool,
+}
+
+impl ScanLeaseGuard {
+    fn release(reg: &mut GattRegistry, profile: GattProfile) {
+        let _ = reg.release_scan(profile);
+    }
+
+    async fn release_and_disarm(&mut self) {
+        if !self.armed {
+            return;
+        }
+        let mut reg = self.registry.lock().await;
+        Self::release(&mut reg, self.profile);
+        self.armed = false;
+    }
+}
+
+impl Drop for ScanLeaseGuard {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        self.armed = false;
+        let profile = self.profile;
+        if let Ok(mut reg) = self.registry.try_lock() {
+            Self::release(&mut reg, profile);
+            return;
+        }
+        let registry = Arc::clone(&self.registry);
+        match tokio::runtime::Handle::try_current() {
+            Ok(handle) => {
+                handle.spawn(async move { Self::release(&mut *registry.lock().await, profile) });
+            }
+            Err(_) => Self::release(&mut registry.blocking_lock(), profile),
+        }
+    }
+}
+
 pub struct GattManager {
     backend: GattBackend,
-    registry: Mutex<GattRegistry>,
+    registry: Arc<Mutex<GattRegistry>>,
     sessions: RwLock<HashMap<String, LiveSession>>,
     /// address → session_id; None reserves an in-progress connect or pair/unpair.
     by_address: Arc<Mutex<AddressMap>>,
     event_tx: broadcast::Sender<GattSessionEvent>,
     pending_events: std::sync::Mutex<HashMap<String, PendingEvents>>,
+    /// Set by [`Self::cancel_scan`]; cleared at the start of each `scan` so idle cancels are no-ops.
+    scan_cancel: AtomicBool,
 }
 
 impl GattManager {
@@ -111,11 +161,12 @@ impl GattManager {
         let (event_tx, _) = broadcast::channel(256);
         Arc::new(Self {
             backend,
-            registry: Mutex::new(GattRegistry::new()),
+            registry: Arc::new(Mutex::new(GattRegistry::new())),
             sessions: RwLock::new(HashMap::new()),
             by_address: Arc::new(Mutex::new(HashMap::new())),
             event_tx,
             pending_events: std::sync::Mutex::new(HashMap::new()),
+            scan_cancel: AtomicBool::new(false),
         })
     }
 
@@ -307,11 +358,25 @@ impl GattManager {
             let mut reg = self.registry.lock().await;
             reg.acquire_scan(scan_profile)?;
         }
+        // Clear only after the lease is ours — a ScanBusy reject must not drop another scan's Cancel.
+        self.clear_scan_cancel();
+        let mut lease = ScanLeaseGuard {
+            registry: Arc::clone(&self.registry),
+            profile: scan_profile,
+            armed: true,
+        };
         let result = async {
             let mut out = Vec::new();
             for profile in profiles {
+                if self.scan_cancel.load(Ordering::SeqCst) {
+                    break;
+                }
                 let found = self.be_scan(profile, timeout_secs).await?;
                 out.extend(found);
+                // Abort woke this profile — do not start the next one in an "all" scan.
+                if self.scan_cancel.load(Ordering::SeqCst) {
+                    break;
+                }
             }
             // Dedupe by address.
             let mut seen = std::collections::HashSet::new();
@@ -319,11 +384,34 @@ impl GattManager {
             Ok(out)
         }
         .await;
-        {
-            let mut reg = self.registry.lock().await;
-            let _ = reg.release_scan(scan_profile);
-        }
+        // Wait out a contended registry so the next profile does not observe a stale lease.
+        lease.release_and_disarm().await;
         result
+    }
+
+    /// Drop retained Cancel state for the scan that just acquired the registry lease.
+    fn clear_scan_cancel(&self) {
+        self.scan_cancel.store(false, Ordering::SeqCst);
+        match &self.backend {
+            GattBackend::Fake(b) => b.clear_scan_abort_pending(),
+            #[cfg(feature = "gatt-ble")]
+            GattBackend::Btleplug(b) => b.clear_scan_abort_pending(),
+            #[cfg(not(feature = "gatt-ble"))]
+            GattBackend::Disabled => {}
+        }
+    }
+
+    /// Abort an in-flight `scan` sleep so Cancel can release the adapter promptly.
+    /// Also stops the manager from starting any remaining profiles in a multi-profile scan.
+    pub fn cancel_scan(&self) {
+        self.scan_cancel.store(true, Ordering::SeqCst);
+        match &self.backend {
+            GattBackend::Fake(b) => b.request_scan_abort(),
+            #[cfg(feature = "gatt-ble")]
+            GattBackend::Btleplug(b) => b.request_scan_abort(),
+            #[cfg(not(feature = "gatt-ble"))]
+            GattBackend::Disabled => {}
+        }
     }
 
     pub async fn connect(
@@ -719,6 +807,165 @@ mod tests {
             rssi: Some(-70),
             service_uuids: vec!["6e400001b5a3f393e0a9e50e24dcca9e".into()],
         }
+    }
+
+    #[tokio::test]
+    async fn cancel_scan_releases_mutex_for_follow_up_scan() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("meshtastic", 1).await });
+        fake.wait_for_scan_hold().await;
+
+        let busy = mgr.scan("meshcore", 1).await.unwrap_err();
+        assert_eq!(busy.code, GattErrorCode::ScanBusy);
+
+        mgr.cancel_scan();
+        first.await.unwrap().unwrap();
+
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn cancel_scan_stops_remaining_profiles_in_all_mode() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("all", 1).await });
+        fake.wait_for_scan_hold().await;
+        mgr.cancel_scan();
+        first.await.unwrap().unwrap();
+
+        // Without the cancel latch, "all" would enter a second blocking profile after abort.
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn scan_busy_reject_does_not_clear_active_cancel_latch() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("all", 1).await });
+        fake.wait_for_scan_hold().await;
+        mgr.cancel_scan();
+        // A concurrent start must fail busy without wiping the in-flight Cancel latch.
+        let busy = mgr.scan("meshcore", 1).await.unwrap_err();
+        assert_eq!(busy.code, GattErrorCode::ScanBusy);
+        let finished = tokio::time::timeout(std::time::Duration::from_secs(2), first)
+            .await
+            .expect("cancelled all-mode scan must not hang on a later profile");
+        finished.unwrap().unwrap();
+
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn dropped_scan_future_releases_registry_lease() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("meshtastic", 1).await });
+        fake.wait_for_scan_hold().await;
+
+        let busy = mgr.scan("meshcore", 1).await.unwrap_err();
+        assert_eq!(busy.code, GattErrorCode::ScanBusy);
+
+        // Client abort drops the handler future without running a success-path release.
+        first.abort();
+        assert!(first.await.unwrap_err().is_cancelled());
+
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn dropped_scan_releases_lease_after_contended_registry_lock() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("meshtastic", 1).await });
+        fake.wait_for_scan_hold().await;
+
+        // Hold the registry across Drop so try_lock fails and release is scheduled.
+        let held = Arc::clone(&mgr.registry).lock_owned().await;
+        first.abort();
+        assert!(first.await.unwrap_err().is_cancelled());
+        assert_eq!(
+            held.scan_owner(),
+            Some(GattProfile::Meshtastic),
+            "lease must survive while the registry lock is still held"
+        );
+        drop(held);
+
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
+        loop {
+            if mgr.registry.lock().await.scan_owner().is_none() {
+                break;
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "scheduled release did not free the scan lease"
+            );
+            tokio::task::yield_now().await;
+        }
+
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn completed_scan_waits_for_lease_release_before_returning() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let mut first = tokio::spawn(async move { scan_mgr.scan("meshtastic", 1).await });
+        fake.wait_for_scan_hold().await;
+
+        let held = Arc::clone(&mgr.registry).lock_owned().await;
+        mgr.cancel_scan();
+        let pending = tokio::time::timeout(std::time::Duration::from_millis(200), &mut first).await;
+        assert!(
+            pending.is_err(),
+            "scan returned while the registry lock was still held"
+        );
+        drop(held);
+        first.await.unwrap().unwrap();
+
+        fake.set_block_scan_until_abort(false);
+        assert!(mgr.scan("meshcore", 1).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn cancelled_scan_returns_empty_instead_of_cached_devices() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.add_device(meshtastic_dev("aa:bb:cc:dd:ee:10")).await;
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("meshtastic", 1).await });
+        fake.wait_for_scan_hold().await;
+        mgr.cancel_scan();
+        let devices = first.await.unwrap().unwrap();
+        assert!(devices.is_empty(), "{devices:?}");
+
+        fake.set_block_scan_until_abort(false);
+        assert_eq!(mgr.scan("meshtastic", 1).await.unwrap().len(), 1);
     }
 
     #[tokio::test]

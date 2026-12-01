@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -19,6 +20,7 @@ import { ICON_MD, ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
 import { MESHCORE_NEIGHBORS_MAX_RECOMMENDED_HOPS } from '../hooks/meshcore/meshcoreHookPreamble';
 import { useMeshcoreRepeaterRemoteAuth } from '../hooks/useMeshcoreRepeaterRemoteAuth';
 import { formatCoordPair } from '../lib/coordUtils';
+import { getIdentityIdForProtocolClear } from '../lib/identityByProtocol';
 import type {
   CliHistoryEntry,
   MeshCoreNeighborResult,
@@ -63,6 +65,7 @@ import {
 } from '../lib/meshcoreRepeaterRpcInFlight';
 import { meshcoreTraceCancelledForCliPreempt } from '../lib/meshcoreRepeaterTracePath';
 import { meshcoreTracePathLenToHops } from '../lib/meshcoreUtils';
+import { subscribeMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { effectiveLastHeardMs, getNodeStatus } from '../lib/nodeStatus';
 import type { PathRecord } from '../lib/pathHistoryTypes';
 import { useRadioProvider } from '../lib/radio/providerFactory';
@@ -84,6 +87,9 @@ import {
 import { formatMeshcoreTraceRoute } from '../lib/traceRouteCopyText';
 import type { MeshNode } from '../lib/types';
 import { useCoordFormatStore } from '../stores/coordFormatStore';
+import { useIdentityStore } from '../stores/identityStore';
+import { useMessageStore } from '../stores/messageStore';
+import { useNodeStore } from '../stores/nodeStore';
 import { usePathHistoryStore } from '../stores/pathHistoryStore';
 import { useRepeaterSignalStore } from '../stores/repeaterSignalStore';
 import { ConfirmModal } from './ConfirmModal';
@@ -426,6 +432,34 @@ function RepeaterSortHeader({
   );
 }
 
+/**
+ * The repeater signal bucket depends on the mesh profile, the active identity, and (while a
+ * radio is not bound) whether the primary or offline node/message buckets hold data. Subscribe
+ * to all four so a change that can alter the resolved id refreshes the snapshot.
+ */
+function subscribeMeshcoreContactsIdentity(onChange: () => void): () => void {
+  let last = getIdentityIdForProtocolClear('meshcore');
+  const check = (): void => {
+    const next = getIdentityIdForProtocolClear('meshcore');
+    if (next === last) return;
+    last = next;
+    onChange();
+  };
+  const unsubscribes = [
+    subscribeMeshProfileState(check),
+    useIdentityStore.subscribe(check),
+    useNodeStore.subscribe(check),
+    useMessageStore.subscribe(check),
+  ];
+  return () => {
+    for (const unsubscribe of unsubscribes) unsubscribe();
+  };
+}
+
+function getMeshcoreContactsIdentitySnapshot(): string {
+  return getIdentityIdForProtocolClear('meshcore');
+}
+
 export default function RepeatersPanel({
   nodes,
   meshcoreNodeStatus,
@@ -534,10 +568,22 @@ export default function RepeatersPanel({
     >
   >(new Map());
 
+  // Signal metadata must come from the same DB bucket as the rows shown: the active mesh
+  // profile's MeshCore history identity, not always Home's offline slot.
+  const meshcoreContactsIdentityId = useSyncExternalStore(
+    subscribeMeshcoreContactsIdentity,
+    getMeshcoreContactsIdentitySnapshot,
+  );
+  const contactsRequestSeqRef = useRef(0);
+
   useEffect(() => {
+    const seq = ++contactsRequestSeqRef.current;
+    // A profile switch invalidates the previous bucket; do not show its signal values.
+    setMeshcoreContactsDb(new Map());
     void window.electronAPI.db
-      .getMeshcoreContacts()
+      .getMeshcoreContacts(meshcoreContactsIdentityId)
       .then((rows) => {
+        if (seq !== contactsRequestSeqRef.current) return;
         const m = new Map<
           number,
           {
@@ -560,7 +606,7 @@ export default function RepeatersPanel({
       .catch((e: unknown) => {
         console.debug('[renderer/components/RepeatersPanel] catch:', e);
       });
-  }, []);
+  }, [meshcoreContactsIdentityId]);
 
   const { nodeStaleThresholdMs, nodeOfflineThresholdMs } = useRadioProvider('meshcore');
 

@@ -59,6 +59,8 @@ overrides:
   '@babel/core': ^7.29.6
   '@electron/asar': ^4.0.1
   '@meshtastic/core': npm:@jsr/meshtastic__core@^2.6.6
+  # cross-spawn: GHSA-ghv9-86vm-4v8m (Windows batch-file command injection). Floor >=7.1.0.
+  cross-spawn: ^7.1.2
   cacheable-request: ^10.0.0
   form-data: ^4.0.6
   # dbus-next → xml2js ^0.4.17 (GHSA-776f-qx25-q3cc / CVE-2023-0842). Floor ≥0.5.0.

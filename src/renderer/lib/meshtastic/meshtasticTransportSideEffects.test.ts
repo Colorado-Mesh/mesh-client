@@ -87,7 +87,11 @@ describe('pushMeshtasticTransportSideEffectUnsubs', () => {
     );
 
     expect(window.electronAPI.onGattDisconnected).not.toHaveBeenCalled();
-    expect(attachMeshtasticTransportLossWatch).toHaveBeenCalledWith(device, 'ble', onTransportLost);
+    expect(attachMeshtasticTransportLossWatch).toHaveBeenCalledWith(
+      device,
+      'ble',
+      expect.any(Function),
+    );
     vi.advanceTimersByTime(60_000);
     expect(device.heartbeat).toHaveBeenCalledTimes(1);
     expect(unsubs).toHaveLength(2);
@@ -106,7 +110,7 @@ describe('pushMeshtasticTransportSideEffectUnsubs', () => {
     expect(attachMeshtasticTransportLossWatch).toHaveBeenCalledWith(
       device,
       'serial',
-      onTransportLost,
+      expect.any(Function),
     );
     vi.advanceTimersByTime(60_000);
     expect(device.heartbeat).toHaveBeenCalledTimes(1);
@@ -129,7 +133,7 @@ describe('pushMeshtasticTransportSideEffectUnsubs', () => {
     expect(attachMeshtasticTransportLossWatch).toHaveBeenCalledWith(
       device,
       'http',
-      onTransportLost,
+      expect.any(Function),
     );
     vi.advanceTimersByTime(60_000);
     expect(device.heartbeat).not.toHaveBeenCalled();
@@ -148,7 +152,11 @@ describe('pushMeshtasticTransportSideEffectUnsubs', () => {
     expect(window.electronAPI.onGattDisconnected).not.toHaveBeenCalled();
     // TCP is a persistent duplex link like serial/BLE, not a polling link like HTTP,
     // so it gets both the serialized-writer wrap and heartbeat.
-    expect(attachMeshtasticTransportLossWatch).toHaveBeenCalledWith(device, 'tcp', onTransportLost);
+    expect(attachMeshtasticTransportLossWatch).toHaveBeenCalledWith(
+      device,
+      'tcp',
+      expect.any(Function),
+    );
     vi.advanceTimersByTime(60_000);
     expect(device.heartbeat).toHaveBeenCalledTimes(1);
     expect(unsubs).toHaveLength(2);
@@ -184,6 +192,62 @@ describe('pushMeshtasticTransportSideEffectUnsubs', () => {
       window.removeEventListener('unhandledrejection', unhandledSpy);
       debugSpy.mockRestore();
     }
+  });
+
+  function reportTransportLoss(): void {
+    const calls = vi.mocked(attachMeshtasticTransportLossWatch).mock.calls;
+    const lossCallback = calls.at(-1)?.[2];
+    if (!lossCallback) throw new Error('loss watch was not attached');
+    lossCallback();
+  }
+
+  it.each(['serial', 'ble', 'tcp'] as const)(
+    'stops the %s heartbeat once the loss watch reports the link lost',
+    (type) => {
+      const device = mockDevice();
+      pushMeshtasticTransportSideEffectUnsubs(
+        device,
+        type,
+        (unsub) => unsubs.push(unsub),
+        onTransportLost,
+      );
+      vi.advanceTimersByTime(60_000);
+      expect(device.heartbeat).toHaveBeenCalledTimes(1);
+
+      // The runtime may ignore the loss (a detached device after a timed-out auto-connect)
+      // and never unsubscribe; the dead link must not keep getting heartbeats.
+      reportTransportLoss();
+      vi.advanceTimersByTime(16 * 60 * 60_000);
+      expect(device.heartbeat).toHaveBeenCalledTimes(1);
+      expect(onTransportLost).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('forwards an HTTP link loss to the runtime although HTTP has no heartbeat', () => {
+    const device = mockDevice();
+    pushMeshtasticTransportSideEffectUnsubs(
+      device,
+      'http',
+      (unsub) => unsubs.push(unsub),
+      onTransportLost,
+    );
+    reportTransportLoss();
+    expect(onTransportLost).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(5 * 60_000);
+    expect(device.heartbeat).not.toHaveBeenCalled();
+  });
+
+  it('keeps the heartbeat running while no loss is reported', () => {
+    const device = mockDevice();
+    pushMeshtasticTransportSideEffectUnsubs(
+      device,
+      'serial',
+      (unsub) => unsubs.push(unsub),
+      onTransportLost,
+    );
+    vi.advanceTimersByTime(5 * 60_000);
+    expect(device.heartbeat).toHaveBeenCalledTimes(5);
+    expect(onTransportLost).not.toHaveBeenCalled();
   });
 
   it('stops the heartbeat after its unsubscribe runs', () => {

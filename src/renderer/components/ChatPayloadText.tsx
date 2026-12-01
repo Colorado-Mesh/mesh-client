@@ -293,6 +293,8 @@ export interface ChatPayloadTextProps {
   rncpControlEnabled?: boolean;
   /** Sender is a detected bot; hides its `[1a2b] ` request token even on unrecognized replies. */
   senderIsBot?: boolean;
+  /** Reach-check code prefixes (App → Reach check); defaults to the saved setting. */
+  healthCheckPrefixes?: readonly string[];
 }
 
 /**
@@ -306,6 +308,7 @@ export function ChatPayloadText({
   onContentResize,
   rncpControlEnabled = false,
   senderIsBot = false,
+  healthCheckPrefixes,
 }: ChatPayloadTextProps) {
   const { t } = useTranslation();
   const gifId = parseMeshcoreGifId(text);
@@ -344,7 +347,7 @@ export function ChatPayloadText({
   const signalReport = rncpKind ? null : (parseSignalReport(text) ?? parseHopReport(text));
   const botSignalReport = signalReport && !isHumanSignalSource(signalReport.source);
   const firmwareBotReply = rncpKind ? null : parseFirmwareBotReply(text);
-  const healthCheckCode = rncpKind ? null : parseHealthCheckCode(text);
+  const healthCheckCode = rncpKind ? null : parseHealthCheckCode(text, healthCheckPrefixes);
   let displayText = rncpKind ? stripRncpSentinels(text) : text;
   if (!rncpKind && (senderIsBot || botSignalReport || firmwareBotReply)) {
     displayText = stripFirmwareBotRequestToken(displayText).body;

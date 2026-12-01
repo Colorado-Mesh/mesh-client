@@ -375,6 +375,7 @@ export default function ReticulumMapPanel({
           initialZoom={initialViewport.zoom}
           defaultCenter={DEFAULT_CENTER}
           defaultZoom={DEFAULT_ZOOM}
+          protocol="reticulum"
           fit={{ mode: 'bounds', points: fitPoints, shouldFitOnMount }}
           hasAnyPositions={hasMapPositions}
           onLocateMe={locateMe}

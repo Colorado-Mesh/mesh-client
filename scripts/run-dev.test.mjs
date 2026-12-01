@@ -1,6 +1,9 @@
+import path from 'node:path';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildDevConcurrentlyArgs, resolveDevExitCode, runDev } from './run-dev.mjs';
+import { DEV_ELECTRON_BUNDLE_PATHS } from './wait-for-dev.mjs';
 
 describe('run-dev', () => {
   it('buildDevConcurrentlyArgs kills siblings when electron exits and uses direct esbuild', () => {
@@ -41,6 +44,9 @@ describe('run-dev', () => {
           arg.includes('--external:electron'),
       ),
     ).toBe(true);
+    expect(args.some((arg) => arg.startsWith('esbuild src/main/ipc/reach-check-handlers.ts'))).toBe(
+      true,
+    );
     expect(args.some((arg) => arg.startsWith('esbuild src/main/trayUnreadDot.ts'))).toBe(true);
     expect(
       args.some((arg) => arg.startsWith('esbuild src/main/scheduledBroadcastsIntervalRebuild.ts')),
@@ -82,6 +88,20 @@ describe('run-dev', () => {
     expect(
       args.some(
         (arg) =>
+          arg.startsWith('esbuild src/main/ipc/reticulum-db-handlers.ts') &&
+          arg.includes('--external:electron'),
+      ),
+    ).toBe(true);
+    expect(
+      args.some(
+        (arg) =>
+          arg.startsWith('esbuild src/main/ipc/reticulum-db-handlers-fallback.ts') &&
+          arg.includes('--external:electron'),
+      ),
+    ).toBe(true);
+    expect(
+      args.some(
+        (arg) =>
           arg.startsWith('esbuild src/main/ipc/udp-bridge.ts') &&
           arg.includes('--external:electron'),
       ),
@@ -89,6 +109,82 @@ describe('run-dev', () => {
     expect(args).toContain('vite');
     expect(args.some((arg) => arg.includes('wait-for-dev.mjs'))).toBe(true);
     expect(args.some((arg) => arg.startsWith('pnpm run'))).toBe(false);
+  });
+
+  it('buildDevConcurrentlyArgs names every command, so -s command-electron watches electron', () => {
+    const args = buildDevConcurrentlyArgs();
+    const namesAt = args.indexOf('--names');
+    const names = args[namesAt + 1].split(',');
+    const commands = args.slice(namesAt + 2);
+    expect(names).toHaveLength(commands.length);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names[commands.indexOf('vite')]).toBe('vite');
+    expect(names.at(-1)).toBe('electron');
+    expect(commands.at(-1)).toContain('electron .');
+    const reachCheckAt = commands.findIndex((arg) =>
+      arg.startsWith('esbuild src/main/ipc/reach-check-handlers.ts'),
+    );
+    expect(names[reachCheckAt]).toBe('reachcheck');
+    const beaconAt = commands.findIndex(
+      (arg) =>
+        arg.startsWith('esbuild src/main/ipc/beacon-handlers.ts') &&
+        arg.includes('--outfile=dist-electron/main/beacon-handlers.js') &&
+        arg.includes('--external:electron') &&
+        arg.includes('--external:ws'),
+    );
+    expect(beaconAt).toBeGreaterThanOrEqual(0);
+    expect(names[beaconAt]).toBe('beacon');
+  });
+
+  it.each([
+    ['src/main/ipc/wardrive-handlers.ts', 'wardrive-handlers.js', ['electron'], 'wardrive'],
+    [
+      'src/main/ipc/wardrive-handlers-fallback.ts',
+      'wardrive-handlers-fallback.js',
+      ['electron'],
+      'wardrivefb',
+    ],
+    ['src/main/ipc/mesh-profile-handlers.ts', 'mesh-profile-handlers.js', [], 'meshprofile'],
+    ['src/main/ipc/local-api-handlers.ts', 'local-api-handlers.js', ['electron', 'ws'], 'localapi'],
+    [
+      'src/main/ipc/loadMeshcomUdpBridge.ts',
+      'loadMeshcomUdpBridge.js',
+      ['electron'],
+      'udpbridgeloader',
+    ],
+    [
+      'src/main/translation/translationManifest.ts',
+      'translation-manifest.js',
+      [],
+      'translationmanifest',
+    ],
+  ])(
+    'builds %s beside index.js with the same externals as the packaged build',
+    (entry, outfile, externals, name) => {
+      const args = buildDevConcurrentlyArgs();
+      const namesAt = args.indexOf('--names');
+      const names = args[namesAt + 1].split(',');
+      const commands = args.slice(namesAt + 2);
+      const at = commands.findIndex((arg) => arg.startsWith(`esbuild ${entry} `));
+      expect(at).toBeGreaterThanOrEqual(0);
+      const command = commands[at];
+      expect(command).toContain(`--outfile=dist-electron/main/${outfile}`);
+      expect(command).toContain('--watch');
+      const usedExternals = [...command.matchAll(/--external:(\S+)/g)].map((m) => m[1]).sort();
+      expect(usedExternals).toEqual([...externals].sort());
+      expect(names[at]).toBe(name);
+    },
+  );
+
+  it('builds every sibling that wait-for-dev gates on', () => {
+    const args = buildDevConcurrentlyArgs();
+    const built = new Set(
+      args.flatMap((arg) =>
+        [...arg.matchAll(/--outfile=dist-electron\/main\/([A-Za-z0-9._-]+\.js)/g)].map((m) => m[1]),
+      ),
+    );
+    const waited = Object.values(DEV_ELECTRON_BUNDLE_PATHS).map((p) => path.basename(p));
+    expect(waited.filter((name) => !built.has(name))).toEqual([]);
   });
 
   it('resolveDevExitCode treats intentional signals as success', () => {

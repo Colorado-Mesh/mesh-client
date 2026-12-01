@@ -339,6 +339,21 @@ describe('ChatPayloadText', () => {
       expect(screen.queryByTestId('health-check-code-chip')).toBeNull();
     });
 
+    it('labels a long code for a configured community prefix', () => {
+      render(
+        <ChatPayloadText text="CM-FE2FF8514BB6E5E6" query="" healthCheckPrefixes={['MHC', 'CM']} />,
+      );
+      expect(screen.getByTestId('health-check-code-chip')).toHaveAttribute(
+        'data-code',
+        'CM-FE2FF8514BB6E5E6',
+      );
+    });
+
+    it('ignores a code whose prefix is not configured', () => {
+      render(<ChatPayloadText text="CM-AF2F88" query="" healthCheckPrefixes={['MHC']} />);
+      expect(screen.queryByTestId('health-check-code-chip')).toBeNull();
+    });
+
     it('has no axe violations', async () => {
       const { container } = render(<ChatPayloadText text="MHC-BBFDA0" query="" />);
       hydrateAxeThemeColors(document.documentElement);

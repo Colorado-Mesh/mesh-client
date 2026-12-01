@@ -1,14 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
+
 import { addIdentity, setActiveIdentity, useIdentityStore } from '../stores/identityStore';
 import { upsertMessage, useMessageStore } from '../stores/messageStore';
 import { upsertNode } from '../stores/nodeStore';
 import {
   getIdentityIdForProtocol,
+  getIdentityIdForProtocolClear,
   resolveIdentityIdForProtocol,
+  resolveMtMcDbIdentityId,
   resolvePrimaryIdentityIdForProtocol,
 } from './identityByProtocol';
 import { mergeOfflineStoreIntoIdentity } from './mergeOfflineIdentityStore';
+import { setMeshProfileState } from './meshProfiles/meshProfileStore';
 import {
   ensureOfflineProtocolIdentities,
   OFFLINE_MESHCORE_IDENTITY_ID,
@@ -210,5 +215,74 @@ describe('getIdentityIdForProtocol', () => {
     expect(
       resolvePrimaryIdentityIdForProtocol(state.identities, state.activeIdentityId, 'meshcore'),
     ).toBe('id-mc-active');
+  });
+});
+
+describe('getIdentityIdForProtocolClear', () => {
+  beforeEach(() => {
+    useIdentityStore.setState({ identities: {}, activeIdentityId: null });
+    useMessageStore.setState({ messages: {} });
+    setMeshProfileState({ profiles: [], activeProfileId: null, loaded: true });
+  });
+
+  it('falls back to the active mesh profile history bucket when no identity exists', () => {
+    expect(getIdentityIdForProtocol('meshcore')).toBeNull();
+    expect(getIdentityIdForProtocolClear('meshcore')).toBe(OFFLINE_MESHCORE_IDENTITY_ID);
+    expect(getIdentityIdForProtocolClear('meshtastic')).toBe(OFFLINE_MESHTASTIC_IDENTITY_ID);
+    setMeshProfileState({ activeProfileId: 'travel-uuid-1' });
+    expect(getIdentityIdForProtocolClear('meshtastic')).toBe(
+      meshProfileMtMcIdentityIds('travel-uuid-1').meshtastic,
+    );
+  });
+
+  it('uses the resolved identity when one exists', () => {
+    ensureOfflineProtocolIdentities();
+    expect(getIdentityIdForProtocolClear('meshcore')).toBe(getIdentityIdForProtocol('meshcore'));
+    expect(getIdentityIdForProtocolClear('meshcore')).toBe(OFFLINE_MESHCORE_IDENTITY_ID);
+  });
+
+  it("maps Home's offline slot to the active travel profile's bucket", () => {
+    ensureOfflineProtocolIdentities();
+    setMeshProfileState({
+      profiles: [{ id: 'travel-uuid-1', name: 'Travel', createdAt: 1 }],
+      activeProfileId: 'travel-uuid-1',
+      loaded: true,
+    });
+    // Display resolver and DB writes both use the travel profile when no radio is bound.
+    expect(getIdentityIdForProtocol('meshcore')).toBe(
+      meshProfileMtMcIdentityIds('travel-uuid-1').meshcore,
+    );
+    expect(getIdentityIdForProtocolClear('meshcore')).toBe(
+      meshProfileMtMcIdentityIds('travel-uuid-1').meshcore,
+    );
+    expect(getIdentityIdForProtocol('meshtastic')).toBe(
+      meshProfileMtMcIdentityIds('travel-uuid-1').meshtastic,
+    );
+  });
+
+  it("keeps Home's offline slot while a live link reuses it", () => {
+    ensureOfflineProtocolIdentities();
+    setMeshProfileState({ activeProfileId: 'travel-uuid-1' });
+    const rec = useIdentityStore.getState().identities[OFFLINE_MESHCORE_IDENTITY_ID];
+    useIdentityStore.setState({
+      identities: {
+        ...useIdentityStore.getState().identities,
+        [OFFLINE_MESHCORE_IDENTITY_ID]: {
+          ...rec,
+          transports: [{ type: 'ble', status: 'connected' } as (typeof rec.transports)[number]],
+        },
+      },
+    });
+    expect(resolveMtMcDbIdentityId('meshcore', OFFLINE_MESHCORE_IDENTITY_ID)).toBe(
+      OFFLINE_MESHCORE_IDENTITY_ID,
+    );
+  });
+
+  it('keeps any other identity as given', () => {
+    setMeshProfileState({ activeProfileId: 'travel-uuid-1' });
+    expect(resolveMtMcDbIdentityId('meshcore', 'live-mc')).toBe('live-mc');
+    expect(resolveMtMcDbIdentityId('meshcore', null)).toBe(
+      meshProfileMtMcIdentityIds('travel-uuid-1').meshcore,
+    );
   });
 });

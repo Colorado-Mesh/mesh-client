@@ -217,11 +217,11 @@ In dev, **Start stack** now rebuilds when `reticulum-sidecar/src/**/*.rs` or `Ca
 
 **Symptoms**: After relaunch, **Nomad Network → My Pages** shows no green **Serving to network** chip even though you left serving on; or Start serving fails after choosing a folder. Status may show `last_error` such as `content_source_required` / `content_source_unavailable` / `invalid_content_source`.
 
-**Cause**: Hosting requires a watched folder. The remembered content folder is missing, moved, or invalid (neither `pages/` nor `.mu` files), serving was enabled without a content source, or auto-restore failed after the Reticulum stack came up. Preference `nomad_serving_enabled` may stay true so hosting can retry once the folder is fixed.
+**Cause**: Hosting requires a watched folder. The remembered content folder is missing, moved, or invalid (not a directory, unreadable, or a non-empty folder that is neither a site root nor a pages directory), serving was enabled without a content source, or auto-restore failed after the Reticulum stack came up. An **empty folder** is accepted as the pages directory so you can author the first page in-app; a folder that already holds unrelated files must contain a `pages/` child or `.mu` pages. Preference `nomad_serving_enabled` may stay true so hosting can retry once the folder is fixed.
 
 **Fix**:
 
-1. Open **My Pages**, click **Choose folder**, and select the site root (directory with `pages/`) or the `pages/` directory.
+1. Open **My Pages**, click **Choose folder**, and select the site root (directory with `pages/`), the `pages/` directory, or a new empty folder to author pages in. Rejections now show the sidecar reason (for example _Folder must contain a pages/ directory or .mu page files_).
 2. Click **Start serving** if it did not auto-resume (Start stays disabled until a folder is chosen).
 3. Check **Log → Analyze** (Reticulum protocol) for **Nomad Page Hosting Issues** (`[nomad-serving]` / `[NomadHosting]`), or **Export for GitHub** — those lines are in `mesh-client.log`.
 

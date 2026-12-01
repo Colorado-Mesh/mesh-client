@@ -382,6 +382,7 @@ describe('handleMeshcoreRfRx advert identity', () => {
 
     expect(useNodeStore.getState().nodes[ID][nodeId].longName).toBe('Bob');
     expect(window.electronAPI.db.updateMeshcoreContactAdvert).toHaveBeenCalledWith(
+      ID,
       nodeId,
       Math.floor(nowMs / 1000),
       null,
@@ -428,6 +429,7 @@ describe('handleMeshcoreRfRx advert identity', () => {
     expect(record.lastHeardAt).toBe(nowSec);
     expect(getNodeStatus(record.lastHeardAt ?? 0, undefined, undefined, nowMs)).toBe('online');
     expect(window.electronAPI.db.updateMeshcoreContactAdvert).toHaveBeenCalledWith(
+      ID,
       nodeId,
       nowSec,
       null,

@@ -149,7 +149,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
     close = vi.fn().mockResolvedValue(undefined);
     getSelfInfo = getSelfInfoMock;
     getContacts = getContactsMock;
-    getChannels = vi.fn().mockResolvedValue([]);
+    getChannels = vi
+      .fn()
+      .mockResolvedValue([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
     deviceQuery = vi.fn().mockResolvedValue({
       firmwareVer: 1,
       firmware_build_date: 'test',
@@ -194,7 +196,8 @@ vi.mock('@liamcottle/meshcore.js', () => {
     sendFloodAdvert = vi.fn().mockResolvedValue(undefined);
     sendToRadioFrame = vi.fn().mockImplementation((data: Uint8Array) => {
       touch(data);
-      this.emit('rx', new Uint8Array([25, 0x0f, 3]));
+      // Pre-v3 DeviceInfo → fetchMeshcoreInitChannels falls back to getChannels().
+      this.emit('rx', new Uint8Array([13, 2, 0, 0, 0, 0, 0, 0]));
     });
   }
 
@@ -226,7 +229,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
     emit() {
       return undefined;
     }
-    sendToRadioFrame = vi.fn().mockRejectedValue(new Error('mocked'));
+    sendToRadioFrame = vi
+      .fn()
+      .mockRejectedValue(new Error('Radio did not report a supported channel capacity'));
   }
 
   class MockConnection {

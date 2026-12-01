@@ -11,10 +11,37 @@ import {
   pruneMeshcomContactsByCountOn,
   pruneMeshcomMessagesByCountOn,
   rebindMeshcomIdentityOn,
+  registerMeshcomDbIpcHandlers,
   validateDeleteMeshcomContact,
   validateSaveMeshcomContact,
   validateSaveMeshcomMessage,
 } from './meshcom-db-handlers';
+
+describe('registerMeshcomDbIpcHandlers sender guard', () => {
+  // This module ships as its own bundle: a guard imported here would be a separate copy whose
+  // suspended-sender set the session:clearData fence in index.ts never reaches.
+  it("checks every channel with main's guard from deps", async () => {
+    const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
+    const ipcMain = {
+      handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => {
+        handlers.set(channel, fn);
+      },
+    };
+    const assertIpcSender = vi.fn((_event: unknown, channel: string) => {
+      throw new Error(`${channel}: fenced`);
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    registerMeshcomDbIpcHandlers({
+      ipcMain: ipcMain as unknown as Parameters<typeof registerMeshcomDbIpcHandlers>[0]['ipcMain'],
+      assertIpcSender,
+    });
+    expect(handlers.size).toBeGreaterThan(0);
+    for (const [channel, fn] of handlers) {
+      await expect(Promise.resolve().then(() => fn({}))).rejects.toThrow(`${channel}: fenced`);
+      expect(assertIpcSender).toHaveBeenCalledWith({}, channel);
+    }
+  });
+});
 
 describe('validateSaveMeshcomMessage', () => {
   it('accepts a minimal valid message', () => {
@@ -159,13 +186,13 @@ describe('deleteMeshcomContact SQL', () => {
 });
 
 describe('pruneMeshcomMessagesByCountOn', () => {
-  it('keeps only the newest N rows', () => {
+  it('keeps the newest N rows per identity_id', () => {
     const run = vi.fn().mockReturnValue({ changes: 7 });
     const prepareOnce = vi.fn().mockReturnValue({ run });
     const db = { prepareOnce } as never;
     expect(pruneMeshcomMessagesByCountOn(db, 4000)).toBe(7);
     expect(prepareOnce).toHaveBeenCalledWith(
-      expect.stringContaining('DELETE FROM meshcom_messages WHERE id NOT IN'),
+      expect.stringMatching(/PARTITION BY identity_id[\s\S]*ORDER BY timestamp DESC, id DESC/),
     );
     expect(run).toHaveBeenCalledWith(4000);
   });

@@ -1,3 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -140,6 +144,10 @@ it('requires the team roster chunk before launching Electron', () => {
 it('requires the MeshCom db + UDP bridge chunks before launching Electron', () => {
   expect(DEV_ELECTRON_BUNDLE_PATHS.meshcomDb).toContain('meshcom-db-handlers.js');
   expect(DEV_ELECTRON_BUNDLE_PATHS.meshcomDbFallback).toContain('meshcom-db-handlers-fallback.js');
+  expect(DEV_ELECTRON_BUNDLE_PATHS.reticulumDb).toContain('reticulum-db-handlers.js');
+  expect(DEV_ELECTRON_BUNDLE_PATHS.reticulumDbFallback).toContain(
+    'reticulum-db-handlers-fallback.js',
+  );
   expect(DEV_ELECTRON_BUNDLE_PATHS.udpBridge).toContain('udp-bridge.js');
   expect(
     areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
@@ -186,6 +194,26 @@ it('requires the environment telemetry fallback chunk before launching Electron'
   expect(
     areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
       if (file.endsWith('environment-telemetry-handlers-fallback.js')) throw new Error('not built');
+      return { isFile: () => true, size: 1 };
+    }),
+  ).toBe(false);
+});
+
+it('requires the reach check chunk before launching Electron', () => {
+  expect(DEV_ELECTRON_BUNDLE_PATHS.reachCheck).toContain('reach-check-handlers.js');
+  expect(
+    areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
+      if (file.endsWith('reach-check-handlers.js')) throw new Error('not built');
+      return { isFile: () => true, size: 1 };
+    }),
+  ).toBe(false);
+});
+
+it('requires the regional map (beacon) chunk before launching Electron', () => {
+  expect(DEV_ELECTRON_BUNDLE_PATHS.beacon).toContain('beacon-handlers.js');
+  expect(
+    areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
+      if (file.endsWith('beacon-handlers.js')) throw new Error('not built');
       return { isFile: () => true, size: 1 };
     }),
   ).toBe(false);
@@ -253,6 +281,26 @@ it('requires the nodes upsert chunk before launching Electron', () => {
       return { isFile: () => true, size: 1 };
     }),
   ).toBe(false);
+});
+
+it('waits for every sibling bundle main/index.ts loads beside itself', () => {
+  const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const sources = [
+    fs.readFileSync(path.join(repoRoot, 'src/main/index.ts'), 'utf8'),
+    fs.readFileSync(path.join(repoRoot, 'src/main/translation/loadTranslationManifest.ts'), 'utf8'),
+  ];
+  const loaded = [
+    ...new Set(
+      sources.flatMap((source) =>
+        [...source.matchAll(/path\.join\(__dirname, '([A-Za-z0-9._-]+\.js)'\)/g)].map((m) => m[1]),
+      ),
+    ),
+  ];
+  expect(loaded).toContain('loadMeshcomUdpBridge.js');
+  expect(loaded).toContain('translation-manifest.js');
+  expect(loaded).toContain('wardrive-handlers.js');
+  const waited = new Set(Object.values(DEV_ELECTRON_BUNDLE_PATHS).map((p) => path.basename(p)));
+  expect(loaded.filter((name) => !waited.has(name))).toEqual([]);
 });
 
 it('requires the MeshCore MQTT pool chunk before launching Electron', () => {

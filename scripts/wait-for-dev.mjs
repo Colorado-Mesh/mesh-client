@@ -34,6 +34,8 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
     projectRoot,
     'dist-electron/main/environment-telemetry-handlers-fallback.js',
   ),
+  reachCheck: path.join(projectRoot, 'dist-electron/main/reach-check-handlers.js'),
+  beacon: path.join(projectRoot, 'dist-electron/main/beacon-handlers.js'),
   trayUnreadDot: path.join(projectRoot, 'dist-electron/main/tray-unread-dot.js'),
   scheduledBroadcastsRebuild: path.join(
     projectRoot,
@@ -51,7 +53,18 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
   nodeUpsert: path.join(projectRoot, 'dist-electron/main/node-upsert.js'),
   meshcomDb: path.join(projectRoot, 'dist-electron/main/meshcom-db-handlers.js'),
   meshcomDbFallback: path.join(projectRoot, 'dist-electron/main/meshcom-db-handlers-fallback.js'),
+  reticulumDb: path.join(projectRoot, 'dist-electron/main/reticulum-db-handlers.js'),
+  reticulumDbFallback: path.join(
+    projectRoot,
+    'dist-electron/main/reticulum-db-handlers-fallback.js',
+  ),
   udpBridge: path.join(projectRoot, 'dist-electron/main/udp-bridge.js'),
+  udpBridgeLoader: path.join(projectRoot, 'dist-electron/main/loadMeshcomUdpBridge.js'),
+  translationManifest: path.join(projectRoot, 'dist-electron/main/translation-manifest.js'),
+  wardrive: path.join(projectRoot, 'dist-electron/main/wardrive-handlers.js'),
+  wardriveFallback: path.join(projectRoot, 'dist-electron/main/wardrive-handlers-fallback.js'),
+  meshProfile: path.join(projectRoot, 'dist-electron/main/mesh-profile-handlers.js'),
+  localApi: path.join(projectRoot, 'dist-electron/main/local-api-handlers.js'),
 };
 
 /** @param {Record<string, string>} paths @param {typeof fs.statSync} [statSync] */
