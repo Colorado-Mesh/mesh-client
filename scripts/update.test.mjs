@@ -130,7 +130,7 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.stdout).toContain('MECP_PR_WATCH_ENTRIES:');
     expect(result.stdout).toContain('file:engine/src@59090c8d1577');
     expect(result.stdout).toContain('file:languages@6ff3deaf1342');
-    expect(result.stdout).toContain('file:freetext@0d4175fcce6a');
+    expect(result.stdout).toContain('file:freetext@c53666c0a18f');
     expect(result.stdout).not.toContain('xiang-dev-1/MECP|5|M16 medical supply drop|');
     expect(result.stdout).toContain('MESHCOM_UPSTREAM_WATCH_ENTRIES:');
     expect(result.stdout).toContain(

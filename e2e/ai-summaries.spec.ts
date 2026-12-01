@@ -3,10 +3,11 @@ import { createServer } from 'node:http';
 import { expect, test } from '@playwright/test';
 
 import type { ElectronAPI } from '../src/shared/electron-api.types';
+import { OFFLINE_MESHTASTIC_IDENTITY_ID } from '../src/shared/offlineProtocolIdentityIds';
 import { launchApp, type LaunchedApp, openAppTab, teardownApp } from './electronApp';
 
 async function seed(launched: LaunchedApp) {
-  await launched.page.evaluate(async () => {
+  await launched.page.evaluate(async (identityId) => {
     const now = Date.now();
     for (const [sender, payload] of [
       [1, 'Alice will bring batteries at 18:00.'],
@@ -14,6 +15,7 @@ async function seed(launched: LaunchedApp) {
       [1, 'Please confirm who has the spare radio.'],
     ] as const)
       await (window as unknown as { electronAPI: ElectronAPI }).electronAPI.db.saveMessage({
+        identity_id: identityId,
         sender_id: sender,
         sender_name: sender === 1 ? 'Alice' : 'Bob',
         payload,
@@ -21,6 +23,7 @@ async function seed(launched: LaunchedApp) {
         timestamp: now,
       });
     await (window as unknown as { electronAPI: ElectronAPI }).electronAPI.db.saveMessage({
+      identity_id: identityId,
       sender_id: 99,
       sender_name: 'Other peer',
       payload: 'PRIVATE UNRELATED DM',
@@ -28,7 +31,7 @@ async function seed(launched: LaunchedApp) {
       timestamp: now,
       to: 100,
     });
-  });
+  }, OFFLINE_MESHTASTIC_IDENTITY_ID);
 }
 async function openAiSettings(launched: LaunchedApp) {
   await openAppTab(launched.page);
@@ -131,11 +134,12 @@ test.describe('AI conversation summaries', () => {
     );
     test.setTimeout(780000);
     launched = await launchApp();
-    await launched.page.evaluate(async () => {
+    await launched.page.evaluate(async (identityId) => {
       const api = (window as unknown as { electronAPI: ElectronAPI }).electronAPI;
       const now = Date.now();
       for (let index = 0; index < 98; index++) {
         await api.db.saveMessage({
+          identity_id: identityId,
           sender_id: (index % 3) + 1,
           sender_name: ['Alice', 'Bob', 'Charlie'][index % 3],
           payload: [
@@ -147,7 +151,7 @@ test.describe('AI conversation summaries', () => {
           timestamp: now - (98 - index) * 1000,
         });
       }
-    });
+    }, OFFLINE_MESHTASTIC_IDENTITY_ID);
     const section = await openAiSettings(launched);
     await section.getByRole('combobox', { name: 'Engine', exact: true }).selectOption('bundled');
     for (const modelId of ['llama3.2-3b-instruct-q4', 'qwen2.5-1.5b-instruct-q4']) {
