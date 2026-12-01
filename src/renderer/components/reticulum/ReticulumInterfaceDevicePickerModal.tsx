@@ -163,7 +163,7 @@ export function ReticulumInterfaceDevicePickerModal({
           <p className="border-ink-700 border-b px-4 py-2 text-xs text-orange-300" role="alert">
             {(() => {
               const { key, params } = reticulumPickerScanErrorI18nKey(scanError);
-              return t(key, params);
+              return t(key, params ?? {});
             })()}
           </p>
         ) : null}

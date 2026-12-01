@@ -62,6 +62,7 @@ import {
 } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import { isReticulumStaleAlternateDismissed } from '@/renderer/lib/reticulum/reticulumStaleAlternateDismiss';
 import { RETICULUM_DM_HEADER_ACTION_CLASS } from '@/renderer/lib/reticulumDmHeaderActions';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { ReticulumPeer } from '@/shared/reticulum-types';
 
 import type { ContactGroup } from '../../shared/electron-api.types';
@@ -126,13 +127,7 @@ function peerHashToNodeNum(hash: string): number {
  * direct RF one. Showing the medium here makes that visible without opening the
  * peer detail modal, which is the only other place ranked path slots are rendered.
  */
-function PeerHopsCell({
-  peer,
-  t,
-}: {
-  peer: ReticulumPeer;
-  t: (key: string, opts?: Record<string, string>) => string;
-}) {
+function PeerHopsCell({ peer, t }: { peer: ReticulumPeer; t: Translate }) {
   const iface = peer.interface?.trim();
   const via = iface ? classifyReticulumVia(iface) : null;
   return (
@@ -166,7 +161,7 @@ interface PeerTableRowProps {
   onToggleFavorite: (peer: ReticulumPeer) => void;
   renderActionButtons: (peer: ReticulumPeer, busy: boolean) => ReactNode;
   renderDiagnosticButtons: (peer: ReticulumPeer, busy: boolean) => ReactNode;
-  t: (key: string, opts?: Record<string, string>) => string;
+  t: Translate;
 }
 
 /** One peers/history/contacts/favorites table row, including Actions and Diagnostics cells. */

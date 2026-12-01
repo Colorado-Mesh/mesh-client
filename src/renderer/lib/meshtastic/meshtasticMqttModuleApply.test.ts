@@ -10,7 +10,7 @@ import {
   validateMeshtasticMqttModuleApply,
 } from './meshtasticMqttModuleApply';
 
-const t = ((key: string) => key) as TFunction;
+const t = ((key: string) => key) as unknown as TFunction;
 
 describe('meshtasticMqttModuleApply', () => {
   it('strips protobuf metadata', () => {

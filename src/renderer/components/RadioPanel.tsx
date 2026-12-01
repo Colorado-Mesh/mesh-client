@@ -78,6 +78,7 @@ import {
   takePendingMeshcoreChannelQr,
   takePendingMeshtasticChannelQr,
 } from '@/renderer/lib/qrChannelHandoff';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { IdentityId } from '@/renderer/lib/types';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
@@ -117,10 +118,7 @@ import {
 
 import { serializeErrorLike } from '../hooks/meshcore/meshcoreHookPreamble';
 
-function setOwnerApplyErrorMessage(
-  err: unknown,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string {
+function setOwnerApplyErrorMessage(err: unknown, t: Translate): string {
   if (
     err instanceof MeshtasticShortNameValidationError ||
     err instanceof MeshtasticLongNameValidationError
@@ -515,7 +513,7 @@ function enumOptionLabel(
   options: readonly ProtobufEnumOption[],
   value: number,
   i18nGroup: 'regions' | 'modemPresets',
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: Translate,
 ): string {
   const option = options.find((o) => o.value === value);
   if (!option) return String(value);

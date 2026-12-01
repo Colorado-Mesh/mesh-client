@@ -1,4 +1,5 @@
 import { MS_PER_DAY } from './timeConstants';
+import type { Translate } from './translateTypes';
 
 /** Environment metric drawn by the map sensor layer. */
 export const MAP_SENSOR_METRICS = [
@@ -93,7 +94,7 @@ function celsiusToFahrenheit(celsius: number): number {
   return (celsius * 9) / 5 + 32;
 }
 
-export type Translate = (key: string, opts: Record<string, unknown>) => string;
+export type { Translate } from './translateTypes';
 
 /** Localized value with unit; temperature input is always °C. */
 export function formatSensorMetric(

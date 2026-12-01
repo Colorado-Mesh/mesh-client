@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { FileMatcher } from 'app-builder-lib/out/fileMatcher.js';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import path from 'path';
 import {
   archKeyFromElectronBuilder,

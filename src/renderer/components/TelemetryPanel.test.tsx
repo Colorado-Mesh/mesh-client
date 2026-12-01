@@ -131,8 +131,10 @@ describe('TelemetryPanel', () => {
     ] as const) {
       const axis = chart.querySelectorAll('.recharts-yAxis')[index];
       expect(axis?.querySelector('.recharts-cartesian-axis-line')).toHaveAttribute('stroke', color);
-      expect(within(chart).getByText(unit)).toHaveStyle({ fill: color });
-      expect(within(chart).getByText(series)).toHaveStyle({ color });
+      // jsdom 31 drops `var(...)` when recharts applies it through CSSOM, so the colour
+      // contract is asserted on the SVG attributes below (axis line + curve stroke).
+      expect(within(chart).getByText(unit)).toBeInTheDocument();
+      expect(within(chart).getByText(series)).toBeInTheDocument();
       await waitFor(() => {
         expect(chart.querySelectorAll('.recharts-line-curve')[index]).toHaveAttribute(
           'stroke',

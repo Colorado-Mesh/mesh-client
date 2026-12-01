@@ -1,6 +1,7 @@
+import type { Translate } from '../translateTypes';
 import { humanizeEnumName, MODEM_PRESET_OPTIONS, REGION_OPTIONS } from './protobufEnumOptions';
 
-export type Translate = (key: string, options?: Record<string, unknown>) => string;
+export type { Translate } from '../translateTypes';
 
 /** Display label for a `Config.LoRaConfig.RegionCode` wire value. */
 export function meshtasticRegionLabel(value: number, t: Translate): string {

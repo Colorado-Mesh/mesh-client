@@ -10,6 +10,7 @@ import {
   TAK_REMOTE_USER_ERROR_SPECS,
   takRemoteWireSnippets,
 } from './takRemoteUserError';
+import type { Translate } from './translateTypes';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -45,16 +46,19 @@ describe('matchTakRemoteUserError', () => {
     expect(matchTakRemoteUserError('socket hang up')).toBeNull();
     expect(matchTakRemoteUserError('ECONNREFUSED')).toBeNull();
     expect(
-      localizeTakRemoteUserError('socket hang up', () => {
+      localizeTakRemoteUserError('socket hang up', (() => {
         throw new Error('should not translate');
-      }),
+      }) as unknown as Translate),
     ).toBe('socket hang up');
   });
 
   it('falls back to the wire text when the key is missing', () => {
-    expect(localizeTakRemoteUserError('Server unreachable', (key) => key)).toBe(
-      'Server unreachable',
-    );
+    expect(
+      localizeTakRemoteUserError(
+        'Server unreachable',
+        ((key: string) => key) as unknown as Translate,
+      ),
+    ).toBe('Server unreachable');
   });
 });
 

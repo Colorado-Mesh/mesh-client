@@ -317,7 +317,7 @@ describe('reticulumSidecarReads', () => {
   });
 
   it('formatReticulumPeerProbeToast treats ok without hops as success', () => {
-    const t = ((key: string) => key) as TFunction;
+    const t = ((key: string) => key) as unknown as TFunction;
     expect(formatReticulumPeerProbeToast(t, { ok: true })).toEqual({
       message: 'peerDetailModal.probeOk',
       variant: 'success',
@@ -326,7 +326,7 @@ describe('reticulumSidecarReads', () => {
 
   it('formatReticulumPeerPathToast humanizes proxy rate-limit errors', () => {
     const t = ((key: string, opts?: { error?: string }) =>
-      opts?.error != null ? `${key}:${opts.error}` : key) as TFunction;
+      opts?.error != null ? `${key}:${opts.error}` : key) as unknown as TFunction;
     expect(
       formatReticulumPeerPathToast(t, {
         ok: false,

@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 // emoji-picker-element (ChatPanel) opens IndexedDB; jsdom has none.
 import 'fake-indexeddb/auto';
 import 'vitest-axe/extend-expect';

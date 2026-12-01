@@ -8,7 +8,7 @@ const t = ((key: string, opts?: { count?: number }) => {
   if (key === 'common.minutesAgo') return `${opts?.count}m ago`;
   if (key === 'common.hoursAgo') return `${opts?.count}h ago`;
   return key;
-}) as Parameters<typeof formatRelativeOrIsoDate>[1];
+}) as unknown as Parameters<typeof formatRelativeOrIsoDate>[1];
 
 describe('formatRelativeOrIsoDate', () => {
   it('returns never for zero timestamp', () => {

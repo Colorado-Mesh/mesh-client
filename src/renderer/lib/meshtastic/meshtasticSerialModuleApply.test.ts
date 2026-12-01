@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { validateMeshtasticSerialModuleApply } from './meshtasticSerialModuleApply';
 
-const t = ((key: string) => key) as TFunction;
+const t = ((key: string) => key) as unknown as TFunction;
 
 describe('validateMeshtasticSerialModuleApply', () => {
   it('allows disabled module regardless of override settings', () => {

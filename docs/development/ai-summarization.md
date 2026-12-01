@@ -46,7 +46,7 @@ reduce prompt injection risk; they do not guarantee model obedience.
 | ------------------ | --------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | Apple Intelligence | macOS 26+             | Eligible hardware, Apple Intelligence enabled, staged universal Foundation Models helper                             |
 | Windows Phi Silica | Windows 11 24H2+      | Copilot+ hardware, ready model, Microsoft LAF token/attestation and supported package identity with `systemAIModels` |
-| Downloaded (GGUF)  | macOS, Windows, Linux | Explicit verified GGUF download and selection; bundled wllama 3.8.1 CPU WASM worker                                  |
+| Downloaded (GGUF)  | macOS, Windows, Linux | Explicit verified GGUF download and selection; bundled wllama 4 CPU WASM worker                                      |
 | Downloaded (MLX)   | macOS Apple Silicon   | Explicit verified MLX pack download; staged arm64 `mesh-ai-mlx` helper (mlx-swift-lm); Metal Catch up                |
 | Local server       | All                   | Ollama, LM Studio, llama.cpp, vLLM, LocalAI or compatible endpoint                                                   |
 | Remote provider    | All                   | OpenAI-compatible, Anthropic, Gemini or Ollama wire format, HTTPS and acknowledgment                                 |
@@ -225,7 +225,7 @@ releases them. The Windows helper clears its active job before publishing a term
 Downloaded-model settings explain that large conversations can take a few minutes. The prompt
 asks for concrete updates, callsigns, times/places and stated answers, compresses greetings/banter,
 and keeps unresolved questions open. Bundled sampling supplies llama.cpp's `repeat_penalty` and
-`repeat_last_n` wire names (the pinned wllama types still use older names). Callback streaming
+`repeat_last_n` wire names. Callback streaming
 rejects sustained repeated phrases or sentences and releases the runtime through the same failure
 path. Rejected text is cleared, with a larger-model/shorter-range retry suggestion. Copy is enabled
 only for completed, non-error output. These controls do not establish factual accuracy.

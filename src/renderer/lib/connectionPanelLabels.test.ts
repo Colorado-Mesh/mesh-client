@@ -15,7 +15,7 @@ import {
 import type { ConnectionStatus, ConnectionType, MeshProtocol, MQTTStatus } from './types';
 
 function mockT(): TFunction {
-  return ((key: string) => key) as TFunction;
+  return ((key: string) => key) as unknown as TFunction;
 }
 
 /** Stable English keys so status-bar copy stays aligned with Connection tiles. */
@@ -27,7 +27,7 @@ function englishT(): TFunction {
     'connectionPanel.wifiHttp': 'WiFi/HTTP',
     'connectionPanel.tcpIp': 'TCP/IP',
   };
-  return ((key: string) => en[key] ?? key) as TFunction;
+  return ((key: string) => en[key] ?? key) as unknown as TFunction;
 }
 
 describe('connectionPanelRadioStatusLabel', () => {
@@ -118,7 +118,7 @@ describe('connectionPanelTakRemoteLabel', () => {
 
 describe('takStatusBarLabels', () => {
   const tWithOpts = ((key: string, opts?: Record<string, unknown>) =>
-    opts ? `${key}:${JSON.stringify(opts)}` : key) as TFunction;
+    opts ? `${key}:${JSON.stringify(opts)}` : key) as unknown as TFunction;
   const OFF = { state: 'disconnected' as const };
 
   it('uses the local-only labels while the relay is off', () => {
