@@ -18,6 +18,9 @@ export function useReachCheckCodePrefixes(): readonly string[] {
       });
     };
     window.addEventListener('mesh-client:appSettings', sync);
+    // Subscribe first, then sync: a save that landed between render and this effect is picked up
+    // here instead of waiting for the next settings event.
+    sync();
     return () => {
       window.removeEventListener('mesh-client:appSettings', sync);
     };
