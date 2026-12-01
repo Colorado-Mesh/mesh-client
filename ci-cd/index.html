@@ -1952,6 +1952,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#dependency-graph-submission-dependency-submissionyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dependency graph submission (dependency-submission.yaml)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#testing-dependabot-prs-locally" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3837,6 +3848,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#dependency-graph-submission-dependency-submissionyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dependency graph submission (dependency-submission.yaml)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#testing-dependabot-prs-locally" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4209,6 +4231,11 @@
 <td>Path-filtered push to <code>main</code></td>
 <td>Regenerate licenses and open a documentation PR using license-only automation</td>
 </tr>
+<tr>
+<td><code>dependency-submission.yaml</code></td>
+<td>Push to <code>main</code> + manual <code>workflow_dispatch</code></td>
+<td>Submit the resolved pnpm graph to GitHub's dependency graph (keeps Dependabot alerts accurate)</td>
+</tr>
 </tbody>
 </table>
 <hr />
@@ -4405,12 +4432,38 @@ The workflow does not change repository security settings. Existing global cover
   <code>nix flake update</code> when the locked nixpkgs lacks it. Otherwise
   <code>scripts/flake-stack-pins.test.mjs</code> fails the full suite.</li>
 </ul>
+<h3 id="dependency-graph-submission-dependency-submissionyaml">Dependency graph submission (<code>dependency-submission.yaml</code>)<a class="headerlink" href="#dependency-graph-submission-dependency-submissionyaml" title="Permanent link">&para;</a></h3>
+<p>Dependabot alerts are evaluated against GitHub's dependency graph for <code>main</code>. GitHub's
+native pnpm parser can stall — in late November 2026 its SBOM kept serving pre-Nov-25
+versions (<code>electron 40.8.5</code>, <code>protobufs 2.7.20</code>, no <code>fallow</code>/<code>oxlint</code>) while <code>main</code> moved
+on, so newly published advisories were matched against retired versions and produced
+false-positive alerts.</p>
+<p><code>dependency-submission.yaml</code> makes the graph authoritative from the lockfile:</p>
+<ul>
+<li>Runs on every push to <code>main</code> (and manual dispatch), <strong>never on <code>pull_request</code></strong>; write
+  permissions (<code>contents: write</code>, <code>id-token: write</code>) are scoped to that push.</li>
+<li><a href="https://github.com/actions/component-detection-dependency-submission-action">Component Detection</a>
+  reads <code>pnpm-lock.yaml</code> with <code>detectorsCategories: Npm</code>, submits a snapshot under the
+  stable correlator <code>pnpm-lockfile</code>, and fails when no components are detected so a
+  broken detector is visible instead of silently leaving a stale graph.</li>
+<li>The action publishes no tags, so it is pinned to the reviewed commit SHA (same rule as
+  every other external action — see the CI workflow contract test).</li>
+</ul>
+<p>To check the graph after a run:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>gh<span class="w"> </span>run<span class="w"> </span>list<span class="w"> </span>--workflow<span class="w"> </span>dependency-submission.yaml<span class="w"> </span>--limit<span class="w"> </span><span class="m">3</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>gh<span class="w"> </span>api<span class="w"> </span>repos/Colorado-Mesh/mesh-client/dependency-graph/sbom<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--jq<span class="w"> </span><span class="s1">'.sbom.packages[] | select(.name=="node-forge") | .versionInfo'</span>
+</code></pre></div>
+<p>If a Dependabot alert names a version that is absent from <code>pnpm-lock.yaml</code>, read the SBOM
+first: a stale graph, not a real finding, is the usual cause. Dismiss the alert as
+inaccurate only after confirming the resolved version against the lockfile and
+<code>pnpm audit</code>.</p>
 <h3 id="testing-dependabot-prs-locally">Testing Dependabot PRs locally<a class="headerlink" href="#testing-dependabot-prs-locally" title="Permanent link">&para;</a></h3>
 <p>Use <strong>pnpm</strong> (not npm) to test dependabot PRs:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>checkout<span class="w"> </span>&lt;dependabot-branch&gt;
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>pnpm<span class="w"> </span>install<span class="w"> </span>--frozen-lockfile
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>pnpm<span class="w"> </span>run<span class="w"> </span>build
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>pnpm<span class="w"> </span>run<span class="w"> </span>test:run
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>git<span class="w"> </span>checkout<span class="w"> </span>&lt;dependabot-branch&gt;
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>pnpm<span class="w"> </span>install<span class="w"> </span>--frozen-lockfile
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>pnpm<span class="w"> </span>run<span class="w"> </span>build
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>pnpm<span class="w"> </span>run<span class="w"> </span>test:run
 </code></pre></div>
 <p>Do not use <code>npm install</code>; it will create a <code>package-lock.json</code> and may not respect pnpm's lockfile format.</p>
 <hr />
@@ -4444,49 +4497,49 @@ The workflow does not change repository security settings. Existing global cover
 <p>Docker <code>pnpm run act:ci</code> runs the real <code>ci.yaml</code> work jobs (<code>quality</code>, <code>lint</code>, <code>typecheck</code>, <code>app-build</code>, <code>policy-scanners</code>) in sequence. It does <strong>not</strong> invoke the <code>Build &amp; Test</code> aggregator (<code>build</code>) — that job only checks sibling results on GitHub so the required check name stays stable. Path-filtered Flatpak checks are not part of container <code>act:ci</code> (native <code>act:ci:native</code> still runs them; or change Flatpak inputs and use the <code>flatpak</code> job / <code>act:flatpak</code>).</p>
 <p><strong>macOS note:</strong> <a href="https://podman.io/">Podman Desktop</a> is the preferred Docker-compatible engine for local CI. When Docker compatibility is enabled, Podman exposes a Docker-compatible socket at <code>/var/run/docker.sock</code>; pass that path to <code>act</code> via <code>ACT_DOCKER_SOCKET</code>, or let <code>act</code> detect it automatically if Podman created the symlink. If you use Docker Desktop instead, its socket is typically under <code>~/.docker/run/docker.sock</code>.</p>
 <p>Install act (container mode only):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># macOS</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>brew<span class="w"> </span>install<span class="w"> </span>act
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Linux / Windows</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="c1"># https://github.com/nektos/act/releases</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># macOS</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>brew<span class="w"> </span>install<span class="w"> </span>act
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># Linux / Windows</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="c1"># https://github.com/nektos/act/releases</span>
 </code></pre></div>
 <p>On Windows, Podman Desktop with Docker compatibility is preferred. If you use Docker Desktop instead, use the WSL2 backend. On Apple Silicon, <code>act</code> uses <code>--container-architecture linux/amd64</code> automatically for x86_64 CI parity.</p>
 <p><strong>Podman:</strong> <code>scripts/run-act.mjs</code> passes <code>--container-daemon-socket</code> to <code>act</code> (auto-detects <code>/var/run/docker.sock</code> on macOS). If <code>act</code> still cannot connect, set <code>ACT_DOCKER_SOCKET</code> to your socket path or use native mode. If you use Docker Desktop instead, its socket is typically under <code>~/.docker/run/docker.sock</code>.</p>
 <h3 id="package-scripts">Package scripts<a class="headerlink" href="#package-scripts" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># One-time (container mode)</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:pull-images
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># List targets</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:list
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="c1"># PR parity — container (act + Podman/Docker)</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="c1"># act:ci runs quality / lint / typecheck / app-build / policy-scanners</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="c1"># (not the GitHub-only Build &amp; Test aggregator job)</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:ci
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:tests
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:pr
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="c1"># PR parity — host (no container engine)</span>
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:ci:native
-<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:tests:native
-<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:pr:native
-<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>
-<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="c1"># Linux packaging</span>
-<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:build:linux<span class="w">        </span><span class="c1"># container</span>
-<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:build:linux:native<span class="w"> </span><span class="c1"># host (best on Linux)</span>
-<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>
-<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="c1"># Heavier workflows (container only unless noted)</span>
-<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:reticulum
-<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:reticulum:native<span class="w"> </span><span class="c1"># stub sidecar cargo test/build on host</span>
-<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:flatpak<span class="w">          </span><span class="c1"># docker only</span>
-<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>
-<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="c1"># Override mode on one invocation</span>
-<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a>node<span class="w"> </span>scripts/run-act.mjs<span class="w"> </span>ci<span class="w"> </span>--native
-<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a>node<span class="w"> </span>scripts/run-act.mjs<span class="w"> </span>ci<span class="w"> </span>--docker
-<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a><span class="nv">MESH_CLIENT_ACT_MODE</span><span class="o">=</span>native<span class="w"> </span>pnpm<span class="w"> </span>run<span class="w"> </span>act:ci
-<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a>
-<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a><span class="c1"># Dry-run passthrough (container mode)</span>
-<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a>node<span class="w"> </span>scripts/run-act.mjs<span class="w"> </span>ci<span class="w"> </span>--<span class="w"> </span>-n
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># One-time (container mode)</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:pull-images
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="c1"># List targets</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:list
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="c1"># PR parity — container (act + Podman/Docker)</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="c1"># act:ci runs quality / lint / typecheck / app-build / policy-scanners</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="c1"># (not the GitHub-only Build &amp; Test aggregator job)</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:ci
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:tests
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:pr
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="c1"># PR parity — host (no container engine)</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:ci:native
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:tests:native
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:pr:native
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="c1"># Linux packaging</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:build:linux<span class="w">        </span><span class="c1"># container</span>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:build:linux:native<span class="w"> </span><span class="c1"># host (best on Linux)</span>
+<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="c1"># Heavier workflows (container only unless noted)</span>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:reticulum
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:reticulum:native<span class="w"> </span><span class="c1"># stub sidecar cargo test/build on host</span>
+<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>pnpm<span class="w"> </span>run<span class="w"> </span>act:flatpak<span class="w">          </span><span class="c1"># docker only</span>
+<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a>
+<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a><span class="c1"># Override mode on one invocation</span>
+<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>node<span class="w"> </span>scripts/run-act.mjs<span class="w"> </span>ci<span class="w"> </span>--native
+<a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a>node<span class="w"> </span>scripts/run-act.mjs<span class="w"> </span>ci<span class="w"> </span>--docker
+<a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a><span class="nv">MESH_CLIENT_ACT_MODE</span><span class="o">=</span>native<span class="w"> </span>pnpm<span class="w"> </span>run<span class="w"> </span>act:ci
+<a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a>
+<a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a><span class="c1"># Dry-run passthrough (container mode)</span>
+<a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a>node<span class="w"> </span>scripts/run-act.mjs<span class="w"> </span>ci<span class="w"> </span>--<span class="w"> </span>-n
 </code></pre></div>
 <h3 id="what-runs-locally-vs-native-os-only">What runs locally vs native OS only<a class="headerlink" href="#what-runs-locally-vs-native-os-only" title="Permanent link">&para;</a></h3>
 <table>
@@ -4642,19 +4695,19 @@ The workflow does not change repository security settings. Existing global cover
 <p><strong>Pull request gate:</strong> one approving review, <strong>dismiss stale reviews on push</strong>, and <strong>require last push approval</strong> so an approved PR cannot enter the merge queue after unreviewed follow-up commits.</p>
 <h3 id="applying--updating-the-ruleset">Applying / updating the ruleset<a class="headerlink" href="#applying--updating-the-ruleset" title="Permanent link">&para;</a></h3>
 <p>Canonical JSON lives at <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/rulesets/main-merge-queue.json"><code>.github/rulesets/main-merge-queue.json</code></a> (live ruleset id <strong>20821455</strong>). Vitest contract: <code>scripts/main-merge-queue-ruleset.test.mjs</code> (pinned checks + review gates). After changing the JSON, <strong>PUT the live ruleset</strong> or drift will remain until someone syncs:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Update live ruleset from canonical JSON</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>gh<span class="w"> </span>api<span class="w"> </span>repos/Colorado-Mesh/mesh-client/rulesets/20821455<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>--method<span class="w"> </span>PUT<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--input<span class="w"> </span>.github/rulesets/main-merge-queue.json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># Update live ruleset from canonical JSON</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>gh<span class="w"> </span>api<span class="w"> </span>repos/Colorado-Mesh/mesh-client/rulesets/20821455<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span>--method<span class="w"> </span>PUT<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span>--input<span class="w"> </span>.github/rulesets/main-merge-queue.json
 </code></pre></div>
 <p><code>gh api --input</code> can hit HTTP/2 content-length issues on create; if that fails, POST the JSON body with Python <code>urllib</code> (same payload).</p>
 <p>The ruleset is already <strong>active</strong> with <code>merge_group</code> triggers on <code>ci.yaml</code> / <code>tests.yaml</code>. Keep those triggers if you ever recreate the ruleset — enabling the queue without them leaves required checks pending forever.</p>
 <p>Release tags have a separate active <strong><code>release tags</code></strong> ruleset. Its canonical JSON is <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/rulesets/release-tags.json"><code>.github/rulesets/release-tags.json</code></a>: only repository administrators may create, update, or delete <code>v*</code> tags, and <code>release.yaml</code> rejects any tag whose ref is not protected. Keep the live ruleset synchronized after editing the JSON:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">RULESET_ID</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>gh<span class="w"> </span>api<span class="w"> </span>repos/Colorado-Mesh/mesh-client/rulesets<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span>--jq<span class="w"> </span><span class="s1">'.[] | select(.name == "release tags" and .target == "tag") | .id'</span><span class="k">)</span><span class="s2">"</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>gh<span class="w"> </span>api<span class="w"> </span><span class="s2">"repos/Colorado-Mesh/mesh-client/rulesets/</span><span class="si">${</span><span class="nv">RULESET_ID</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span>--method<span class="w"> </span>PUT<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span>--input<span class="w"> </span>.github/rulesets/release-tags.json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nv">RULESET_ID</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>gh<span class="w"> </span>api<span class="w"> </span>repos/Colorado-Mesh/mesh-client/rulesets<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>--jq<span class="w"> </span><span class="s1">'.[] | select(.name == "release tags" and .target == "tag") | .id'</span><span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>gh<span class="w"> </span>api<span class="w"> </span><span class="s2">"repos/Colorado-Mesh/mesh-client/rulesets/</span><span class="si">${</span><span class="nv">RULESET_ID</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span>--method<span class="w"> </span>PUT<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span>--input<span class="w"> </span>.github/rulesets/release-tags.json
 </code></pre></div>
 <p>Privileged workflows are additionally restricted by protected environments: <code>release</code> accepts only protected <code>v*</code> tags (the release tags ruleset limits tag creation to admins, so the approved cut is the human gate); <code>release-cut</code> accepts <code>main</code>, requires maintainer approval, and contains <code>RELEASE_CUT_TOKEN</code>; <code>release-repair</code> gates <strong>manual</strong> <code>workflow_dispatch</code> repair on <code>main</code> (maintainer approval). Auto-repair on <code>release: published</code> uses job-scoped <code>GITHUB_TOKEN</code> only and does not enter that environment. Release credentials live only in these environments; none are repository-scoped.</p>
 <hr />
@@ -4752,16 +4805,16 @@ The workflow does not change repository security settings. Existing global cover
 </tbody>
 </table>
 <p><strong>Build Binaries</strong> Package jobs (macOS, Linux, and Windows) each write job-summary <strong>artifact-url</strong> download links. Prefer those (or the Actions Artifacts UI). Do <strong>not</strong> use <code>gh run download</code> for <code>archive: false</code> Windows Setup / Flatpak uploads — current <code>gh</code> always tries to unzip and fails with <code>zip: not a valid zip file</code> (<a href="https://github.com/cli/cli/issues/13012">cli/cli#13012</a>). Zipped artifacts (Release Electron, Build Binaries macOS/Linux, Windows meta) still work with <code>gh run download</code>. CLI that saves raw unarchived bytes:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nv">id</span><span class="o">=</span><span class="k">$(</span>gh<span class="w"> </span>api<span class="w"> </span><span class="s2">"repos/Colorado-Mesh/mesh-client/actions/runs/&lt;run-id&gt;/artifacts"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>--jq<span class="w"> </span><span class="s1">'</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="s1">    [.artifacts[] | select(.name == "&lt;artifact-name&gt;")]</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="s1">    | sort_by(.created_at) | reverse | .[0].id // empty</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="s1">  '</span><span class="k">)</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="k">if</span><span class="w"> </span><span class="o">[</span><span class="w"> </span>-z<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">id</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"no artifact named &lt;artifact-name&gt; for that run"</span><span class="w"> </span>&gt;<span class="p">&amp;</span><span class="m">2</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">  </span><span class="nb">exit</span><span class="w"> </span><span class="m">1</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="k">fi</span>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>gh<span class="w"> </span>api<span class="w"> </span><span class="s2">"repos/Colorado-Mesh/mesh-client/actions/artifacts/</span><span class="si">${</span><span class="nv">id</span><span class="si">}</span><span class="s2">/zip"</span><span class="w"> </span>&gt;<span class="w"> </span><span class="s2">"&lt;artifact-name&gt;"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nv">id</span><span class="o">=</span><span class="k">$(</span>gh<span class="w"> </span>api<span class="w"> </span><span class="s2">"repos/Colorado-Mesh/mesh-client/actions/runs/&lt;run-id&gt;/artifacts"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span>--jq<span class="w"> </span><span class="s1">'</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="s1">    [.artifacts[] | select(.name == "&lt;artifact-name&gt;")]</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="s1">    | sort_by(.created_at) | reverse | .[0].id // empty</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="s1">  '</span><span class="k">)</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="k">if</span><span class="w"> </span><span class="o">[</span><span class="w"> </span>-z<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">id</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"no artifact named &lt;artifact-name&gt; for that run"</span><span class="w"> </span>&gt;<span class="p">&amp;</span><span class="m">2</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="nb">exit</span><span class="w"> </span><span class="m">1</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="k">fi</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>gh<span class="w"> </span>api<span class="w"> </span><span class="s2">"repos/Colorado-Mesh/mesh-client/actions/artifacts/</span><span class="si">${</span><span class="nv">id</span><span class="si">}</span><span class="s2">/zip"</span><span class="w"> </span>&gt;<span class="w"> </span><span class="s2">"&lt;artifact-name&gt;"</span>
 </code></pre></div>
 <p>(The Actions API path still ends in <code>/zip</code>; for unarchived uploads the body is the raw file. Reruns can leave duplicate names — the jq picks the newest.)</p>
 <p>Local <code>node scripts/build-reticulum-sidecar-release.mjs --platform win32|linux|darwin</code> still runs host tests and builds both architectures. <code>--arch x64|arm64</code> selects one target; CI uses <code>--skip-tests</code> only for the cross-build whose host tests run in the native job. Parallel jobs reduce elapsed build time but need more concurrent runners; queue delays can reduce the gain.</p>
@@ -4899,7 +4952,7 @@ The workflow does not change repository security settings. Existing global cover
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 26, 2026 03:57:40 UTC">November 26, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 20:43:00 UTC">December 1, 2026</span>
   </span>
 
     
