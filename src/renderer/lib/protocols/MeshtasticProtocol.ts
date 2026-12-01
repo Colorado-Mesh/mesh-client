@@ -758,7 +758,7 @@ class MeshtasticProtocol implements Protocol {
       throw new TypeError('meshtastic setRingtone: ringtone must be at most 1024 characters');
     }
     const msg = create(Admin.AdminMessageSchema, {
-      payloadVariant: { case: 'setRingtoneMessage', value: ringtone },
+      payloadVariant: { case: 'setRingtoneMessage', value: ringtone }, // eslint-disable-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
     });
     await requireHandle<{
       sendPacket: (b: Uint8Array, p: number, t: string) => Promise<void>;

@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createElectronAPIMock } from '@/renderer/vitest.electronApiMock';
 
+vi.mock('../protocols/meshcore/MeshCoreTransport', () => ({
+  retireMeshcoreConnectionInbound: vi.fn(),
+}));
+
 import { connectionDriver } from '../drivers/ConnectionDriver';
+import { retireMeshcoreConnectionInbound } from '../protocols/meshcore/MeshCoreTransport';
 import {
   getSerialOpenHold,
   publishSerialOpenHold,
@@ -11,9 +16,12 @@ import {
 } from '../serialPortClaim';
 import { retireSupersededMeshcoreOpen } from './meshcoreSupersededOpen';
 
+const retireInboundMock = vi.mocked(retireMeshcoreConnectionInbound);
+
 describe('retireSupersededMeshcoreOpen', () => {
   beforeEach(async () => {
     vi.restoreAllMocks();
+    retireInboundMock.mockClear();
     window.electronAPI = createElectronAPIMock();
     await releasePublishedSerialOpenHold('meshcore');
   });
@@ -25,9 +33,13 @@ describe('retireSupersededMeshcoreOpen', () => {
     const tcpDisconnect = vi.fn().mockResolvedValue(undefined);
     window.electronAPI.meshcore.tcp.disconnect = tcpDisconnect;
 
-    await expect(retireSupersededMeshcoreOpen('t-stale', 'tcp')).resolves.toBe(true);
+    const staleConn = { kind: 'meshcore-conn' };
+    await expect(retireSupersededMeshcoreOpen('t-stale', 'tcp', null, staleConn)).resolves.toBe(
+      true,
+    );
 
     expect(retire).toHaveBeenCalledWith('t-stale', { sharedSession: true });
+    expect(retireInboundMock).toHaveBeenCalledWith(staleConn);
     expect(tcpDisconnect).not.toHaveBeenCalled();
   });
 
@@ -39,8 +51,12 @@ describe('retireSupersededMeshcoreOpen', () => {
     const tcpDisconnect = vi.fn().mockResolvedValue(undefined);
     window.electronAPI.meshcore.tcp.disconnect = tcpDisconnect;
 
-    await expect(retireSupersededMeshcoreOpen('t-stale', 'tcp')).resolves.toBe(false);
+    const staleConn = { kind: 'meshcore-conn' };
+    await expect(retireSupersededMeshcoreOpen('t-stale', 'tcp', null, staleConn)).resolves.toBe(
+      false,
+    );
 
+    expect(retireInboundMock).not.toHaveBeenCalled();
     expect(tcpDisconnect).toHaveBeenCalledTimes(1);
   });
 
@@ -54,7 +70,9 @@ describe('retireSupersededMeshcoreOpen', () => {
     const tcpDisconnect = vi.fn().mockResolvedValue(undefined);
     window.electronAPI.meshcore.tcp.disconnect = tcpDisconnect;
 
-    await expect(retireSupersededMeshcoreOpen('t-stale', 'serial', stalePort)).resolves.toBe(true);
+    await expect(
+      retireSupersededMeshcoreOpen('t-stale', 'serial', stalePort, { kind: 'serial-conn' }),
+    ).resolves.toBe(true);
 
     expect(retire).toHaveBeenCalledWith('t-stale', { sharedSession: false });
     expect(getSerialOpenHold('meshcore')).toBe(stalePort);
@@ -71,7 +89,9 @@ describe('retireSupersededMeshcoreOpen', () => {
     const tcpDisconnect = vi.fn().mockResolvedValue(undefined);
     window.electronAPI.meshcore.tcp.disconnect = tcpDisconnect;
 
-    await expect(retireSupersededMeshcoreOpen('t-stale', 'serial', stalePort)).resolves.toBe(false);
+    await expect(
+      retireSupersededMeshcoreOpen('t-stale', 'serial', stalePort, { kind: 'serial-conn' }),
+    ).resolves.toBe(false);
 
     expect(getSerialOpenHold('meshcore')).toBeNull();
     expect(tcpDisconnect).not.toHaveBeenCalled();

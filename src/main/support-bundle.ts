@@ -21,8 +21,6 @@ export type { SupportBundleMode };
 const MAX_DEBUG_SNAPSHOT_JSON_BYTES = 5 * 1024 * 1024;
 /** Tail-cap for current + rotated logs in support zips (verbose sessions can be huge). */
 const MAX_SUPPORT_BUNDLE_LOG_BYTES = 2 * 1024 * 1024;
-/** @deprecated alias — same budget as {@link MAX_SUPPORT_BUNDLE_LOG_BYTES}. */
-const MAX_SUPPORT_BUNDLE_LOG_BACKUP_BYTES = MAX_SUPPORT_BUNDLE_LOG_BYTES;
 const LOG_BACKUP_FILENAME = 'mesh-client.log.1';
 const RETICULUM_CONFIG_REL = path.join('config', 'config');
 const RETICULUM_STACK_REL = path.join('storage', 'mesh_client_stack.json');
@@ -389,7 +387,7 @@ export async function buildSupportBundleZip(
   let backupLog: Buffer = Buffer.alloc(0);
   if (fs.existsSync(backupPath)) {
     backupLog = redactMeshcoreCliSecretsInLog(
-      await readFileTailOrEmpty(backupPath, MAX_SUPPORT_BUNDLE_LOG_BACKUP_BYTES),
+      await readFileTailOrEmpty(backupPath, MAX_SUPPORT_BUNDLE_LOG_BYTES),
     );
     zip.file(LOG_BACKUP_FILENAME, backupLog);
   }
@@ -407,7 +405,7 @@ export async function buildSupportBundleZip(
     if (fs.existsSync(mecpBackupPath)) {
       zip.file(
         'mecp-received.log.1',
-        await readFileTailOrEmpty(mecpBackupPath, MAX_SUPPORT_BUNDLE_LOG_BACKUP_BYTES),
+        await readFileTailOrEmpty(mecpBackupPath, MAX_SUPPORT_BUNDLE_LOG_BYTES),
       );
     }
 

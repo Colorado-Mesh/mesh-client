@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case */
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { Admin, Mesh, Portnums } from '@meshtastic/protobufs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

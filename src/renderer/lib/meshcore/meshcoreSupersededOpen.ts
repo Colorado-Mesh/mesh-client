@@ -1,5 +1,6 @@
 import { connectionDriver } from '../drivers/ConnectionDriver';
 import { errLikeToLogString } from '../errLikeToLogString';
+import { retireMeshcoreConnectionInbound } from '../protocols/meshcore/MeshCoreTransport';
 import { releasePublishedSerialOpenHoldIfMatch } from '../serialPortClaim';
 
 /**
@@ -13,16 +14,23 @@ import { releasePublishedSerialOpenHoldIfMatch } from '../serialPortClaim';
  * Serial is exclusive: a stale serial open is only kept open while a sibling uses the same
  * port, and its published hold is released only when no same-port owner remains.
  *
+ * When a sibling keeps the session open, the stale connection's preload listeners are
+ * released without calling `close()`, so it stops decoding frames without dropping the winner.
+ *
  * @returns true when a live sibling was preserved.
  */
 export async function retireSupersededMeshcoreOpen(
   transportId: string,
   type: 'ble' | 'serial' | 'tcp',
   stalePort: SerialPort | null = null,
+  staleConn: unknown = null,
 ): Promise<boolean> {
   const { liveSibling, samePortSibling } = await connectionDriver.retireOpenTransport(transportId, {
     sharedSession: type !== 'serial',
   });
+  if (liveSibling) {
+    retireMeshcoreConnectionInbound(staleConn);
+  }
   if (type === 'serial' && stalePort && !samePortSibling) {
     await releasePublishedSerialOpenHoldIfMatch('meshcore', stalePort).catch((e: unknown) => {
       console.debug('[meshcoreSupersededOpen] serial hold release ' + errLikeToLogString(e));

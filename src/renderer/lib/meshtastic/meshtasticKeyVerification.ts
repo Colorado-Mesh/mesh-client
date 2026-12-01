@@ -137,6 +137,7 @@ export function buildKeyVerificationAdminToRadioBytes(params: {
   const adminMsg = create(Admin.AdminMessageSchema, {
     payloadVariant: {
       case: 'keyVerification',
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
       value: {
         messageType: adminMessageType(request.type),
         remoteNodenum: request.remoteNodeNum >>> 0,
