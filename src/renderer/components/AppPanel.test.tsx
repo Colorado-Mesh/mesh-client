@@ -1729,6 +1729,12 @@ describe('AppPanel: reach check server address', { timeout: 15_000 }, () => {
     ).meshcoreReachCheckServerUrl;
   }
 
+  function storedPrefix(): unknown {
+    return (
+      JSON.parse(localStorage.getItem(APP_SETTINGS_STORAGE_KEY) ?? '{}') as Record<string, unknown>
+    ).meshcoreReachCheckCodePrefix;
+  }
+
   beforeEach(() => {
     localStorage.clear();
   });
@@ -1740,6 +1746,84 @@ describe('AppPanel: reach check server address', { timeout: 15_000 }, () => {
       'placeholder',
       'https://healthcheck.example.org',
     );
+  });
+
+  it('defaults the code prefix to MHC', () => {
+    renderPanel('meshcore');
+    expect(screen.getByLabelText('Reach check code prefix')).toHaveValue('MHC');
+  });
+
+  it('saves a comma-separated prefix list in upper case', () => {
+    renderPanel();
+    const input = screen.getByLabelText('Reach check code prefix');
+    fireEvent.change(input, { target: { value: ' cm, mhc, cm ' } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue('CM, MHC');
+    expect(storedPrefix()).toBe('CM, MHC');
+  });
+
+  it('refuses a prefix longer than 8 characters and keeps the saved list', () => {
+    localStorage.setItem(
+      APP_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ meshcoreReachCheckCodePrefix: 'MHC' }),
+    );
+    renderPanel();
+    const input = screen.getByLabelText('Reach check code prefix');
+    fireEvent.change(input, { target: { value: 'TOOLONG99' } });
+    fireEvent.blur(input);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Use 1 to 8 letters or numbers per prefix, separated by commas.',
+    );
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(storedPrefix()).toBe('MHC');
+  });
+
+  it('falls back to MHC when the field is cleared', () => {
+    localStorage.setItem(
+      APP_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ meshcoreReachCheckCodePrefix: 'CM' }),
+    );
+    renderPanel();
+    const input = screen.getByLabelText('Reach check code prefix');
+    expect(input).toHaveValue('CM');
+    fireEvent.change(input, { target: { value: '  ' } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue('MHC');
+    expect(storedPrefix()).toBe('MHC');
+  });
+
+  it('says the prefix was not saved when storage refuses it, and saves on a retry', () => {
+    localStorage.setItem(
+      APP_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ meshcoreReachCheckCodePrefix: 'MHC' }),
+    );
+    renderPanel();
+    const input = screen.getByLabelText('Reach check code prefix');
+    const warn = mockConsoleWarn();
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === APP_SETTINGS_STORAGE_KEY) {
+        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+      }
+      originalSetItem(key, value);
+    });
+    try {
+      fireEvent.change(input, { target: { value: 'CM' } });
+      fireEvent.blur(input);
+      expect(setItem).toHaveBeenCalledWith(APP_SETTINGS_STORAGE_KEY, expect.any(String));
+    } finally {
+      setItem.mockRestore();
+      warn.restore();
+    }
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save the prefix. Try again.');
+    // The prefix itself is valid; only the save failed.
+    expect(input).not.toHaveAttribute('aria-invalid');
+    expect(input).toHaveValue('CM');
+    expect(storedPrefix()).toBe('MHC');
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(storedPrefix()).toBe('CM');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('has no field on Meshtastic', () => {

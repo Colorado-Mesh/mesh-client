@@ -184,6 +184,7 @@ import { useConversationPins } from '../hooks/useConversationPins';
 import { useNowMs } from '../hooks/useNowMs';
 import { useOutboxRowAwaitingAck } from '../hooks/useOutboxRowAwaitingAck';
 import { useReachCheck } from '../hooks/useReachCheck';
+import { useReachCheckCodePrefixes } from '../hooks/useReachCheckCodePrefixes';
 import { useReticulumDmPathProbe } from '../hooks/useReticulumDmPathProbe';
 import { useStarredMessages } from '../hooks/useStarredMessages';
 import { chatDmPeerMessageCounts } from '../lib/chatDmPeerIndex';
@@ -2421,6 +2422,7 @@ function ChatPanel({
     isConnected && !(isMqttOnly && !protocolMqttProvidesChatSend(protocol));
 
   const reachCheckChannelIndexes = useMemo(() => channels.map((c) => c.index), [channels]);
+  const reachCheckCodePrefixes = useReachCheckCodePrefixes();
   const reachCheck = useReachCheck({
     identityId: identityId ?? null,
     // App disables the composer while this panel is hidden or its protocol is switching; the
@@ -5364,6 +5366,7 @@ function ChatPanel({
                                   query={searchQuery}
                                   rncpControlEnabled={capabilities.hasRncpTransfer}
                                   senderIsBot={botSenders.has(msg.sender_id)}
+                                  healthCheckPrefixes={reachCheckCodePrefixes}
                                   onContentResize={() => {
                                     scheduleMessageRowRemeasure(i);
                                   }}

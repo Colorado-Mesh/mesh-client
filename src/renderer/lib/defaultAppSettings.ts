@@ -83,6 +83,11 @@ export const DEFAULT_APP_SETTINGS_SHARED = {
    * Blank until the user enters one; nothing is preset.
    */
   meshcoreReachCheckServerUrl: '',
+  /**
+   * Letters before the dash in the community reach-check server's test codes, comma-separated
+   * (e.g. `MHC, CM`). The Chat Health Check flair only labels codes with these prefixes.
+   */
+  meshcoreReachCheckCodePrefix: 'MHC',
   /** Optional MeshCore channel where the Chat reach-check button is shown (JSON object or null). */
   meshcoreReachCheckPreferredChannel: null as null | {
     identityId: string;
