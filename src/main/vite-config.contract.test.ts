@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
 import { build } from 'vite';
 import { describe, expect, it, vi } from 'vitest';
@@ -38,6 +38,23 @@ describe('vite build config', () => {
     expect(existsSync(join(out, 'index.html'))).toBe(true);
     expect(existsSync(join(out, 'migration.html'))).toBe(true);
     expect(existsSync(join(out, 'live-map.html'))).toBe(true);
+
+    // The 1200 kB chunkSizeWarningLimit is only advisory to vite-reporter; enforce it on
+    // the emitted chunks so a vendor barrel landing in a shared chunk fails the gate
+    // instead of printing a warning during a release build. `lucide-react-motion` and
+    // `motion` are split out for exactly that reason — keep those chunks present too.
+    // Vite/Rolldown compare `bytes > chunkSizeWarningLimit * 1000` (decimal kB), so the
+    // guard must use 1000 too; a 1024 multiplier would silently allow ~28 kB extra.
+    const assets = readdirSync(join(out, 'assets')).filter((file) => file.endsWith('.js'));
+    const oversized = assets
+      .map((file) => ({
+        file,
+        bytes: statSync(join(out, 'assets', file)).size,
+      }))
+      .filter(({ bytes }) => bytes > 1200 * 1000);
+    expect(oversized, 'chunks above the 1200 kB advisory limit').toEqual([]);
+    expect(assets.some((file) => file.startsWith('lucide-motion-'))).toBe(true);
+    expect(assets.some((file) => file.startsWith('motion-'))).toBe(true);
   }, 120_000);
 
   it('disables source maps for production bundles', () => {
@@ -59,6 +76,8 @@ describe('vite build config', () => {
     expect(VITE_CONFIG).not.toMatch(/manualChunks/);
     for (const name of [
       'react',
+      'motion',
+      'lucide-motion',
       'recharts',
       'leaflet',
       'meshtastic',
