@@ -87,6 +87,9 @@ import {
 import { formatMeshcoreTraceRoute } from '../lib/traceRouteCopyText';
 import type { MeshNode } from '../lib/types';
 import { useCoordFormatStore } from '../stores/coordFormatStore';
+import { useIdentityStore } from '../stores/identityStore';
+import { useMessageStore } from '../stores/messageStore';
+import { useNodeStore } from '../stores/nodeStore';
 import { usePathHistoryStore } from '../stores/pathHistoryStore';
 import { useRepeaterSignalStore } from '../stores/repeaterSignalStore';
 import { ConfirmModal } from './ConfirmModal';
@@ -429,6 +432,34 @@ function RepeaterSortHeader({
   );
 }
 
+/**
+ * The repeater signal bucket depends on the mesh profile, the active identity, and (while a
+ * radio is not bound) whether the primary or offline node/message buckets hold data. Subscribe
+ * to all four so a change that can alter the resolved id refreshes the snapshot.
+ */
+function subscribeMeshcoreContactsIdentity(onChange: () => void): () => void {
+  let last = getIdentityIdForProtocolClear('meshcore');
+  const check = (): void => {
+    const next = getIdentityIdForProtocolClear('meshcore');
+    if (next === last) return;
+    last = next;
+    onChange();
+  };
+  const unsubscribes = [
+    subscribeMeshProfileState(check),
+    useIdentityStore.subscribe(check),
+    useNodeStore.subscribe(check),
+    useMessageStore.subscribe(check),
+  ];
+  return () => {
+    for (const unsubscribe of unsubscribes) unsubscribe();
+  };
+}
+
+function getMeshcoreContactsIdentitySnapshot(): string {
+  return getIdentityIdForProtocolClear('meshcore');
+}
+
 export default function RepeatersPanel({
   nodes,
   meshcoreNodeStatus,
@@ -539,8 +570,9 @@ export default function RepeatersPanel({
 
   // Signal metadata must come from the same DB bucket as the rows shown: the active mesh
   // profile's MeshCore history identity, not always Home's offline slot.
-  const meshcoreContactsIdentityId = useSyncExternalStore(subscribeMeshProfileState, () =>
-    getIdentityIdForProtocolClear('meshcore'),
+  const meshcoreContactsIdentityId = useSyncExternalStore(
+    subscribeMeshcoreContactsIdentity,
+    getMeshcoreContactsIdentitySnapshot,
   );
   const contactsRequestSeqRef = useRef(0);
 

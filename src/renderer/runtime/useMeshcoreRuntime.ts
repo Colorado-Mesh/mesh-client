@@ -644,7 +644,6 @@ import {
   bindSerialClaimAttemptEpoch,
   getSerialOpenHold,
   releasePublishedSerialOpenHold,
-  releasePublishedSerialOpenHoldIfMatch,
 } from '../lib/serialPortClaim';
 import {
   escalateSerialReconnectExhaustion,
@@ -4380,7 +4379,8 @@ export function useMeshcoreRuntime() {
       clearRadioSelfPosition('meshcore');
       refreshOurPositionGenerationRef.current += 1;
       const handleBleSupersede = (): void => {
-        if (type !== 'ble' || !bleConnectInProgressRef.current) return;
+        if (!bleConnectInProgressRef.current) return;
+        // Any new connect (BLE or not) supersedes the in-flight BLE attempt and owns cleanup.
         console.debug('[useMeshcoreRuntime] prepareRfConnect BLE superseding in-flight connect');
         bleConnectInProgressRef.current = false;
         meshcoreDeferredReconnectRef.current = false;
@@ -5380,7 +5380,9 @@ export function useMeshcoreRuntime() {
         meshcorePendingDriverIdentityRef.current = opened.driverIdentityId;
         if (meshcoreSetupGenerationRef.current !== connectSetupGen) {
           meshcorePendingDriverIdentityRef.current = null;
-          await retireSupersededMeshcoreOpen(opened.transportId, type);
+          const stalePort =
+            type === 'serial' ? getSerialPortFromMeshcoreConnection(opened.conn) : null;
+          await retireSupersededMeshcoreOpen(opened.transportId, type, stalePort);
           throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
         }
         await attachRfSession(opened.driverIdentityId, type);
@@ -5456,7 +5458,9 @@ export function useMeshcoreRuntime() {
         await handleRfConnectFailure(type, opened?.driverIdentityId);
         throw normalizedErr;
       } finally {
-        if (type === 'ble') {
+        // A newer connect superseded this BLE attempt: its prepare cleared the shared flag and
+        // owns the deferred-loss decision. Clearing it again could drop the winner's state.
+        if (type === 'ble' && meshcoreSetupGenerationRef.current === connectSetupGen) {
           bleConnectInProgressRef.current = false;
           if (meshcoreDeferredReconnectRef.current && !connectSucceeded) {
             meshcoreDeferredReconnectRef.current = false;
@@ -5514,11 +5518,7 @@ export function useMeshcoreRuntime() {
             isProtocolSerialAutoConnectOpenRejected(serialOpenGuard)
           ) {
             const stalePort = getSerialPortFromMeshcoreConnection(opened.conn);
-            // A live winner owns the port; only release the hold when this attempt was alone.
-            const winnerAlive = await retireSupersededMeshcoreOpen(opened.transportId, 'serial');
-            if (!winnerAlive) {
-              await releasePublishedSerialOpenHoldIfMatch('meshcore', stalePort);
-            }
+            await retireSupersededMeshcoreOpen(opened.transportId, 'serial', stalePort);
             throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
           }
           // prepareRfConnect cleared the params; attachRfSession starts the serial watchdog

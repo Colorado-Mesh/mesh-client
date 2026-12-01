@@ -323,7 +323,7 @@ describe('ConnectionDriver', () => {
 
     await expect(
       connectionDriver.retireOpenTransport(firstOpen.transportId, { sharedSession: true }),
-    ).resolves.toEqual({ liveSibling: true });
+    ).resolves.toEqual({ liveSibling: true, samePortSibling: false });
 
     expect(destroy).not.toHaveBeenCalled();
     expect(connectionDriver.getSlot(firstOpen.transportId)).toBeUndefined();
@@ -351,7 +351,7 @@ describe('ConnectionDriver', () => {
 
     await expect(
       connectionDriver.retireOpenTransport(first.transportId, { sharedSession: true }),
-    ).resolves.toEqual({ liveSibling: true });
+    ).resolves.toEqual({ liveSibling: true, samePortSibling: false });
 
     expect(destroy).not.toHaveBeenCalled();
     expect(connectionDriver.getHandle(second.identityId)).not.toBeNull();
@@ -367,7 +367,7 @@ describe('ConnectionDriver', () => {
     const opened = await connectionDriver.connect('meshtastic', params);
     await expect(
       connectionDriver.retireOpenTransport(opened.transportId, { sharedSession: false }),
-    ).resolves.toEqual({ liveSibling: false });
+    ).resolves.toEqual({ liveSibling: false, samePortSibling: false });
 
     expect(destroy).toHaveBeenCalledWith(handle);
     expect(connectionDriver.getSlot(opened.transportId)).toBeUndefined();
@@ -377,10 +377,47 @@ describe('ConnectionDriver', () => {
     );
   });
 
+  it('retireOpenTransport keeps a serial open only for a same-port sibling', async () => {
+    const portSignature = `shared-port-${Date.now()}`;
+    const params: TransportParams = { type: 'serial', portSignature };
+    vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue({
+      kind: 'serial-device',
+    } as unknown as MeshDevice);
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    const destroy = vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
+
+    const first = await connectionDriver.connect('meshtastic', params);
+    await connectionDriver.connect('meshtastic', params);
+    await expect(
+      connectionDriver.retireOpenTransport(first.transportId, { sharedSession: false }),
+    ).resolves.toEqual({ liveSibling: true, samePortSibling: true });
+
+    expect(destroy).not.toHaveBeenCalled();
+    expect(connectionDriver.getSlot(first.transportId)).toBeUndefined();
+  });
+
+  it('retireOpenTransport closes a serial open when the sibling is on another port', async () => {
+    const firstParams: TransportParams = { type: 'serial', portSignature: `port-a-${Date.now()}` };
+    const secondParams: TransportParams = { type: 'serial', portSignature: `port-b-${Date.now()}` };
+    vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue({
+      kind: 'serial-device',
+    } as unknown as MeshDevice);
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    const destroy = vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
+
+    const first = await connectionDriver.connect('meshtastic', firstParams);
+    await connectionDriver.connect('meshtastic', secondParams);
+    await expect(
+      connectionDriver.retireOpenTransport(first.transportId, { sharedSession: false }),
+    ).resolves.toEqual({ liveSibling: false, samePortSibling: false });
+
+    expect(destroy).toHaveBeenCalled();
+  });
+
   it('retireOpenTransport keeps the slot untouched when it was already retired', async () => {
     await expect(
       connectionDriver.retireOpenTransport(`t-missing-${Date.now()}`, { sharedSession: true }),
-    ).resolves.toEqual({ liveSibling: true });
+    ).resolves.toEqual({ liveSibling: false, samePortSibling: false });
   });
 
   it('disconnectTransport releases a published serial hold when no RF slot survives', async () => {

@@ -354,32 +354,50 @@ class ConnectionDriver {
    * live sibling already owns the session, then release or destroy exactly this slot.
    *
    * `sharedSession` also treats a different identity on the same protocol as a live owner
-   * (BLE/TCP/HTTP keep one main-process session), so the older open never closes it.
+   * (BLE/TCP/HTTP keep one main-process session), so the older open never closes it. Serial is
+   * exclusive: only a sibling on the same port keeps the device open.
    *
-   * @returns liveSibling true when another RF slot was preserved; the caller must not close a
-   * shared socket then.
+   * @returns liveSibling true when another RF slot was preserved (do not close a shared socket);
+   * samePortSibling true when a serial sibling still owns this port (do not release its hold).
    */
   async retireOpenTransport(
     transportId: string,
     opts: { sharedSession?: boolean } = {},
-  ): Promise<{ liveSibling: boolean }> {
+  ): Promise<{ liveSibling: boolean; samePortSibling: boolean }> {
     return this.withLifecycle(async () => {
       const slot = this.slots.get(transportId);
-      // Already retired by a racing cleanup: keep the shared session untouched.
-      if (!slot) return { liveSibling: true };
-      const liveSibling = [...this.slots.values()].some(
-        (s) =>
-          s.transportId !== transportId &&
-          s.type !== 'mqtt' &&
-          (s.identityId === slot.identityId ||
-            (opts.sharedSession === true && s.protocol.type === slot.protocol.type)),
-      );
+      if (!slot) {
+        // Already retired by a racing cleanup: never disturb a shared/winning session.
+        const anyRf = [...this.slots.values()].some((s) => s.type !== 'mqtt');
+        const anySerial = [...this.slots.values()].some((s) => s.type === 'serial');
+        return { liveSibling: anyRf, samePortSibling: anySerial };
+      }
+      // A radio has one serial port, so a serial sibling on the same identity is the same
+      // port. BLE/TCP/HTTP siblings must not keep an exclusive serial device open.
+      const samePortSibling =
+        slot.type === 'serial' &&
+        [...this.slots.values()].some(
+          (s) =>
+            s.transportId !== transportId &&
+            s.type === 'serial' &&
+            s.identityId === slot.identityId,
+        );
+      const liveSibling =
+        slot.type === 'serial'
+          ? samePortSibling
+          : [...this.slots.values()].some(
+              (s) =>
+                s.transportId !== transportId &&
+                s.type !== 'mqtt' &&
+                (s.identityId === slot.identityId ||
+                  (opts.sharedSession === true && s.protocol.type === slot.protocol.type)),
+            );
       if (liveSibling) {
         await this.removeSlotWithoutDestroy(slot);
-        return { liveSibling: true };
+        return { liveSibling: true, samePortSibling };
       }
       await this.destroySlot(slot);
-      return { liveSibling: false };
+      return { liveSibling: false, samePortSibling };
     });
   }
 
@@ -421,11 +439,19 @@ class ConnectionDriver {
   }
 
   /**
-   * Clear a published serial open hold only when no RF slot for the identity survived the
-   * teardown. A live sibling owns the port; closing the hold then would kill its transport.
+   * Clear a published serial open hold only when no other RF slot for the protocol survives the
+   * teardown. A live sibling (any identity on that protocol) owns the hold; releasing it then
+   * could close a newer open's port.
    */
   private async releaseSerialHoldIfIdle(slot: TransportSlot): Promise<void> {
     if (slot.type !== 'serial') return;
+    const otherProtocolRf = [...this.slots.values()].some(
+      (s) =>
+        s.transportId !== slot.transportId &&
+        s.type !== 'mqtt' &&
+        s.protocol.type === slot.protocol.type,
+    );
+    if (otherProtocolRf) return;
     await releasePublishedSerialOpenHold(slot.protocol.type as MeshProtocol).catch((e: unknown) => {
       console.debug('[ConnectionDriver] serial hold release failed ' + errLikeToLogString(e));
     });
