@@ -1360,8 +1360,6 @@ export const radioSurface: SettingsSearchSurface = {
     'meshcoreContactSettings.type*': 'contact-type checkboxes inside the indexed auto-add types',
     'meshcoreContactSettings.autoOffloadWhenFull':
       'accessible name of the indexed auto-offload toggle',
-    'meshcoreContactSettings.contactsFullAlarmDismiss':
-      'accessible name of the indexed contacts-full dismiss toggle',
     'meshcoreContactSettings.overwriteOldest':
       'accessible name of the indexed overwrite-oldest toggle',
     'meshcoreContactSettings.showPublicKeys':

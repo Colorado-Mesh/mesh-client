@@ -92,7 +92,7 @@ export function SitePlannerControls({
   const activateProfileWithEndpoints = useMapToolStore((s) => s.activateProfileWithEndpoints);
 
   const sites = useSitePlannerStore((s) => s.sitesByProtocol[protocol] ?? []);
-  const defaults = useSitePlannerStore((s) => s.defaults);
+  const defaults = useSitePlannerStore((s) => s.defaultsByProtocol[protocol]);
   const setDefaults = useSitePlannerStore((s) => s.setDefaults);
   const addSite = useSitePlannerStore((s) => s.addSite);
   const removeSite = useSitePlannerStore((s) => s.removeSite);
@@ -107,7 +107,7 @@ export function SitePlannerControls({
 
   useEffect(() => {
     if (!isMeshcom) return;
-    setDefaults(meshcomCountryToSitePlannerRf(meshcomCountryCode));
+    setDefaults('meshcom', meshcomCountryToSitePlannerRf(meshcomCountryCode));
   }, [isMeshcom, meshcomCountryCode, setDefaults]);
 
   // Keep the protocol overlay in sync while the tool is open (including empty → remove layer).
@@ -243,7 +243,8 @@ export function SitePlannerControls({
                     value={defaults.antennaHeightM}
                     onChange={(e) => {
                       const v = Number(e.target.value);
-                      if (Number.isFinite(v)) setDefaults({ antennaHeightM: Math.max(0, v) });
+                      if (Number.isFinite(v))
+                        setDefaults(protocol, { antennaHeightM: Math.max(0, v) });
                     }}
                   />
                 </label>
@@ -282,7 +283,7 @@ export function SitePlannerControls({
                         aria-label={t('sitePlanner.frequencyAria')}
                         value={defaults.frequencyMhz}
                         onChange={(e) => {
-                          setDefaults({
+                          setDefaults(protocol, {
                             frequencyMhz: Number(e.target.value) as SitePlannerFrequencyMhz,
                           });
                         }}
@@ -306,7 +307,7 @@ export function SitePlannerControls({
                       value={defaults.txPowerDbm}
                       onChange={(e) => {
                         const v = Number(e.target.value);
-                        if (Number.isFinite(v)) setDefaults({ txPowerDbm: v });
+                        if (Number.isFinite(v)) setDefaults(protocol, { txPowerDbm: v });
                       }}
                     />
                   </label>
@@ -318,7 +319,7 @@ export function SitePlannerControls({
                         aria-label={t('sitePlanner.spreadingFactorAria')}
                         value={defaults.spreadingFactor}
                         onChange={(e) => {
-                          setDefaults({
+                          setDefaults(protocol, {
                             spreadingFactor: Number(e.target.value) as SitePlannerSpreadingFactor,
                           });
                         }}
@@ -339,7 +340,7 @@ export function SitePlannerControls({
                         aria-label={t('sitePlanner.bandwidthAria')}
                         value={defaults.bandwidthKhz}
                         onChange={(e) => {
-                          setDefaults({
+                          setDefaults(protocol, {
                             bandwidthKhz: Number(e.target.value) as SitePlannerBandwidthKhz,
                           });
                         }}

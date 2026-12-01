@@ -1,10 +1,27 @@
 import { useTranslation } from 'react-i18next';
 
 import { useMeshProfiles } from '../hooks/useMeshProfiles';
+import { errLikeToLogString } from '../lib/errLikeToLogString';
+import { useToast } from './Toast';
 
 export function MeshProfileSwitcher() {
   const { t } = useTranslation();
+  const { addToast } = useToast();
   const { profiles, activeProfileId, loaded, switchProfile } = useMeshProfiles();
+
+  const handleSwitch = async (id: string) => {
+    try {
+      await switchProfile(id);
+    } catch (err) {
+      console.warn('mcL1558 [MeshProfileSwitcher] switch failed ' + errLikeToLogString(err));
+      addToast(
+        t('appPanel.actionFailed', {
+          message: err instanceof Error ? err.message : t('appPanel.unknownError'),
+        }),
+        'error',
+      );
+    }
+  };
 
   if (!loaded || profiles.length <= 1) return null;
 
@@ -24,7 +41,7 @@ export function MeshProfileSwitcher() {
         onChange={(e) => {
           const value = e.target.value;
           if (!value || value === activeProfileId) return;
-          void switchProfile(value);
+          void handleSwitch(value);
         }}
       >
         {profiles.map((p) => (

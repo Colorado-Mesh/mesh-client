@@ -3207,7 +3207,6 @@
     "autoOffloadWhenFullLabel": "Автоматичне вивантаження після заповнення",
     "autoOffloadWhenFullDesc": "Коли супутник повідомляє, що пам'ять контактів заповнена, автоматично вивантажуйте контакти до бази даних програми (так само, як і вивантажувати).",
     "overwriteOldestEvictsNote": "Перезаписати найстаріший також увімкнено. Радіоприймач замінює старі контакти, не зберігаючи їх у додатку; автоматичне вивантаження намагається запустити спочатку, але контакти, замінені під час відключення додатка, втрачаються.",
-    "contactsFullAlarmDismiss": "Don't remind me about full radio contacts",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
   },

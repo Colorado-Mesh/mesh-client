@@ -74,7 +74,15 @@ describe('useMeshcoreRuntime auto-reconnect (regression)', () => {
       /await prepareRfConnect\('serial'\);\s*const autoConnectSetupGen = meshcoreSetupGenerationRef\.current;/,
     );
     expect(body).toMatch(
-      /consumeProtocolSerialAutoConnectOpenGuard\('meshcore'\)[\s\S]*?if \([\s\S]*?meshcoreSetupGenerationRef\.current !== autoConnectSetupGen \|\|[\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?\) \{[\s\S]*?await disconnectSupersededMeshcoreOpen\(opened\.driverIdentityId, 'serial'\);\s*await releasePublishedSerialOpenHoldIfMatch\('meshcore', stalePort\);\s*throw new DOMException\(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError'\);\s*\}[\s\S]*?meshcoreConnectionParamsRef\.current = \{[\s\S]*?\};\s*await attachRfSession\(opened\.driverIdentityId, 'serial'\)/,
+      /consumeProtocolSerialAutoConnectOpenGuard\('meshcore'\)[\s\S]*?if \([\s\S]*?meshcoreSetupGenerationRef\.current !== autoConnectSetupGen \|\|[\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?\) \{[\s\S]*?const stalePort = getSerialPortFromMeshcoreConnection\(opened\.conn\);[\s\S]*?await retireSupersededMeshcoreOpen\(opened\.transportId, 'serial', stalePort\);[\s\S]*?throw new DOMException\(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError'\);\s*\}[\s\S]*?meshcoreConnectionParamsRef\.current = \{[\s\S]*?\};\s*await attachRfSession\(opened\.driverIdentityId, 'serial'\)/,
+    );
+  });
+
+  it('manual connect does not run failure handling after a newer connect superseded it', () => {
+    const body = extractUseCallbackBody(RUNTIME_SOURCE, 'connect');
+    expect(body).not.toBe('');
+    expect(body).toMatch(
+      /\} catch \(err\) \{[\s\S]*?if \(meshcoreSetupGenerationRef\.current !== connectSetupGen\) \{\s*throw err;\s*\}[\s\S]*?const isSetupAbort = isMeshcoreSetupAbortError\(err\);/,
     );
   });
 

@@ -3207,7 +3207,6 @@
     "autoOffloadWhenFullLabel": "Automatyczne odciążanie po zapełnieniu",
     "autoOffloadWhenFullDesc": "Gdy pamięć kontaktów w raporcie osoby towarzyszącej jest pełna, automatycznie odciąż kontakty do bazy danych aplikacji (tak samo jak w przypadku odciążania).",
     "overwriteOldestEvictsNote": "Włączone jest również nadpisywanie najstarszych. Radio zastępuje stare kontakty bez zapisywania ich w aplikacji; automatyczne ładowanie próbuje uruchomić się jako pierwsze, ale kontakty zastąpione, gdy aplikacja jest odłączona, są tracone.",
-    "contactsFullAlarmDismiss": "Don't remind me about full radio contacts",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
   },

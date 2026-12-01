@@ -3153,7 +3153,6 @@
     "autoOffloadWhenFullLabel": "Auto-offload wanneer vol",
     "autoOffloadWhenFullDesc": "Wanneer de metgezel meldt dat de contactenopslag vol is, laadt u contacten automatisch af naar de app-database (hetzelfde als Offload).",
     "overwriteOldestEvictsNote": "Overschrijven oudste staat ook aan. De radio vervangt oude contacten zonder ze op te slaan in de app; auto-offload probeert eerst uit te voeren, maar contacten die zijn vervangen terwijl de app is losgekoppeld, gaan verloren.",
-    "contactsFullAlarmDismiss": "Don't remind me about full radio contacts",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
   },

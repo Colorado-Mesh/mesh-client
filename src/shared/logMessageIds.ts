@@ -1565,6 +1565,9 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1553: 'src/renderer/lib/meshProfiles/meshProfileSwitchTeardown.ts:rfDisconnectFailed',
   mcL1554: 'src/main/index.ts:reticulumDbIpcRegisterFailed',
   mcL1555: 'src/main/ipc/reticulum-handlers.ts:setNomadContentSourcePickerRejected',
+  mcL1556: 'src/main/device-backup-file.ts:importParse',
+  mcL1558: 'src/renderer/components/MeshProfileSwitcher.tsx:switch',
+  mcL1559: 'src/renderer/components/MeshProfilesSection.tsx:switch',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

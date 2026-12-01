@@ -3153,7 +3153,6 @@
     "autoOffloadWhenFullLabel": "Dolu olduğunda otomatik boşaltma",
     "autoOffloadWhenFullDesc": "Refakatçi kişi depolama alanının dolu olduğunu bildirdiğinde, kişileri otomatik olarak uygulama veritabanına boşaltın (Yük Boşaltma ile aynı).",
     "overwriteOldestEvictsNote": "Üzerine yazma en eskisi de açık. Radyo, eski kişileri uygulamaya kaydetmeden değiştirir; önce otomatik yükleme çalışır, ancak uygulama bağlantısı kesildiğinde değiştirilen kişiler kaybolur.",
-    "contactsFullAlarmDismiss": "Don't remind me about full radio contacts",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
   },

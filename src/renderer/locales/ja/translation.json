@@ -3153,7 +3153,6 @@
     "autoOffloadWhenFullLabel": "いっぱいになると自動オフロード",
     "autoOffloadWhenFullDesc": "コンパニオンが連絡先のストレージがいっぱいであると報告すると、連絡先をアプリデータベースに自動的にオフロードします（オフロードと同じ）。",
     "overwriteOldestEvictsNote": "古いものを上書きもオンになっています。ラジオは古い連絡先をアプリに保存せずに置き換えます。自動オフロードは最初に実行されますが、アプリが切断されている間に置き換えられた連絡先は失われます。",
-    "contactsFullAlarmDismiss": "Don't remind me about full radio contacts",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
   },

@@ -24,6 +24,7 @@ import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
 import type { DiscoveryInfo, DomainEvent, Protocol } from '../protocols/Protocol';
 import { getProtocolForType } from '../protocols/protocolRegistry';
 import { isSerialClaimPeerReleaseActive } from '../serialClaimPeerRelease';
+import { releasePublishedSerialOpenHold } from '../serialPortClaim';
 import type {
   ConnectionType,
   IdentityId,
@@ -330,22 +331,129 @@ class ConnectionDriver {
     await this.withLifecycle(async () => {
       const slot = this.slots.get(transportId);
       if (!slot) return;
-      try {
-        slot.teardown();
-      } catch (e) {
-        console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
+      await this.destroySlot(slot);
+    });
+  }
+
+  /**
+   * Remove one slot without destroying its device or peer session.
+   * Use after an ownership-aware cleanup already retired a superseded device: the slot must stop
+   * shadowing the live session (`getHandle` returns the first slot) without a second
+   * `destroyDevice` that would close a shared BLE/TCP/HTTP session.
+   */
+  async releaseSlot(transportId: string): Promise<void> {
+    await this.withLifecycle(async () => {
+      const slot = this.slots.get(transportId);
+      if (!slot) return;
+      await this.removeSlotWithoutDestroy(slot);
+    });
+  }
+
+  /**
+   * Retire a superseded open in one lifecycle critical section: decide under the gate whether a
+   * live sibling already owns the session, then release or destroy exactly this slot.
+   *
+   * `sharedSession` also treats a different identity on the same protocol as a live owner
+   * (BLE/TCP/HTTP keep one main-process session), so the older open never closes it. Serial is
+   * exclusive: only a sibling on the same port keeps the device open.
+   *
+   * @returns liveSibling true when another RF slot was preserved (do not close a shared socket);
+   * samePortSibling true when a serial sibling still owns this port (do not release its hold).
+   */
+  async retireOpenTransport(
+    transportId: string,
+    opts: { sharedSession?: boolean } = {},
+  ): Promise<{ liveSibling: boolean; samePortSibling: boolean }> {
+    return this.withLifecycle(async () => {
+      const slot = this.slots.get(transportId);
+      if (!slot) {
+        // Already retired by a racing cleanup: never disturb a shared/winning session.
+        const anyRf = [...this.slots.values()].some((s) => s.type !== 'mqtt');
+        const anySerial = [...this.slots.values()].some((s) => s.type === 'serial');
+        return { liveSibling: anyRf, samePortSibling: anySerial };
       }
-      await slot.protocol.destroyDevice(slot.handle).catch((e: unknown) => {
-        console.warn('mcL0823 [ConnectionDriver] destroy error ' + errLikeToLogString(e));
-      });
-      this.slots.delete(transportId);
-      removeTransport(slot.identityId, transportId);
-      const stillLive = [...this.slots.values()].some(
-        (s) => s.identityId === slot.identityId && s.type !== 'mqtt',
-      );
-      if (!stillLive) {
-        setConnection(slot.identityId, { status: 'disconnected' });
+      // A radio has one serial port, so a serial sibling on the same identity is the same
+      // port. BLE/TCP/HTTP siblings must not keep an exclusive serial device open.
+      const samePortSibling =
+        slot.type === 'serial' &&
+        [...this.slots.values()].some(
+          (s) =>
+            s.transportId !== transportId &&
+            s.type === 'serial' &&
+            s.identityId === slot.identityId,
+        );
+      const liveSibling =
+        slot.type === 'serial'
+          ? samePortSibling
+          : [...this.slots.values()].some(
+              (s) =>
+                s.transportId !== transportId &&
+                s.type !== 'mqtt' &&
+                (s.identityId === slot.identityId ||
+                  (opts.sharedSession === true && s.protocol.type === slot.protocol.type)),
+            );
+      if (liveSibling) {
+        await this.removeSlotWithoutDestroy(slot);
+        return { liveSibling: true, samePortSibling };
       }
+      await this.destroySlot(slot);
+      return { liveSibling: false, samePortSibling };
+    });
+  }
+
+  private async removeSlotWithoutDestroy(slot: TransportSlot): Promise<void> {
+    try {
+      slot.teardown();
+    } catch (e) {
+      console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
+    }
+    this.slots.delete(slot.transportId);
+    removeTransport(slot.identityId, slot.transportId);
+    const stillLive = [...this.slots.values()].some(
+      (s) => s.identityId === slot.identityId && s.type !== 'mqtt',
+    );
+    if (!stillLive) {
+      setConnection(slot.identityId, { status: 'disconnected' });
+      await this.releaseSerialHoldIfIdle(slot);
+    }
+  }
+
+  private async destroySlot(slot: TransportSlot): Promise<void> {
+    try {
+      slot.teardown();
+    } catch (e) {
+      console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
+    }
+    await slot.protocol.destroyDevice(slot.handle).catch((e: unknown) => {
+      console.warn('mcL0823 [ConnectionDriver] destroy error ' + errLikeToLogString(e));
+    });
+    this.slots.delete(slot.transportId);
+    removeTransport(slot.identityId, slot.transportId);
+    const stillLive = [...this.slots.values()].some(
+      (s) => s.identityId === slot.identityId && s.type !== 'mqtt',
+    );
+    if (!stillLive) {
+      setConnection(slot.identityId, { status: 'disconnected' });
+      await this.releaseSerialHoldIfIdle(slot);
+    }
+  }
+
+  /**
+   * Clear a published serial open hold only when no other RF slot for the protocol survives the
+   * teardown. A live sibling (any identity on that protocol) owns the hold; releasing it then
+   * could close a newer open's port.
+   */
+  private async releaseSerialHoldIfIdle(slot: TransportSlot): Promise<void> {
+    if (slot.type !== 'serial') return;
+    const otherProtocolRf = [...this.slots.values()].some(
+      (s) =>
+        s.transportId !== slot.transportId &&
+        s.type !== 'mqtt' &&
+        s.protocol.type === slot.protocol.type,
+    );
+    if (otherProtocolRf) return;
+    await releasePublishedSerialOpenHold(slot.protocol.type as MeshProtocol).catch((e: unknown) => {
+      console.debug('[ConnectionDriver] serial hold release failed ' + errLikeToLogString(e));
     });
   }
 
@@ -486,6 +594,15 @@ class ConnectionDriver {
   /** Lookup a slot by transportId (for tests / debugging). */
   getSlot(transportId: string): TransportSlot | undefined {
     return this.slots.get(transportId);
+  }
+
+  /** Reverse lookup for an already-connected handle (e.g. superseded cleanup paths). */
+  findTransportIdForHandle(handle: unknown): string | null {
+    if (handle == null) return null;
+    for (const slot of this.slots.values()) {
+      if (slot.handle === handle) return slot.transportId;
+    }
+    return null;
   }
 
   /** Latest inbound activity timestamp for an identity's RF transport (excludes MQTT). */

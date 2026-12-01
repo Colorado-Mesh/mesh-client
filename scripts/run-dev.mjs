@@ -73,6 +73,10 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/ipc/reticulum-db-handlers-fallback.ts --bundle --platform=node --outfile=dist-electron/main/reticulum-db-handlers-fallback.js --external:electron --format=cjs --watch';
   const udpBridgeBuild =
     'esbuild src/main/ipc/udp-bridge.ts --bundle --platform=node --outfile=dist-electron/main/udp-bridge.js --external:electron --format=cjs --watch';
+  const udpBridgeLoaderBuild =
+    'esbuild src/main/ipc/loadMeshcomUdpBridge.ts --bundle --platform=node --outfile=dist-electron/main/loadMeshcomUdpBridge.js --external:electron --format=cjs --watch';
+  const translationManifestBuild =
+    'esbuild src/main/translation/translationManifest.ts --bundle --platform=node --outfile=dist-electron/main/translation-manifest.js --format=cjs --watch';
   // Externals match scripts/esbuild-main-build.mjs for each sibling entry.
   const wardriveBuild =
     'esbuild src/main/ipc/wardrive-handlers.ts --bundle --platform=node --outfile=dist-electron/main/wardrive-handlers.js --external:electron --format=cjs --watch';
@@ -90,7 +94,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,beacon,traydot,schedbc,mqttwp,mcpool,notifwav,nodeupsert,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,wardrive,wardrivefb,meshprofile,localapi,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,beacon,traydot,schedbc,mqttwp,mcpool,notifwav,nodeupsert,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -117,6 +121,8 @@ export function buildDevConcurrentlyArgs() {
     reticulumDbBuild,
     reticulumDbFallbackBuild,
     udpBridgeBuild,
+    udpBridgeLoaderBuild,
+    translationManifestBuild,
     wardriveBuild,
     wardriveFallbackBuild,
     meshProfileBuild,

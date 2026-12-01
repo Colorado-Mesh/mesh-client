@@ -3153,7 +3153,6 @@
     "autoOffloadWhenFullLabel": "Automatisches Entladen, wenn voll",
     "autoOffloadWhenFullDesc": "Wenn der Begleiter meldet, dass der Kontaktspeicher voll ist, werden die Kontakte automatisch in die App-Datenbank ausgelagert (wie bei Offload).",
     "overwriteOldestEvictsNote": "Die Option Älteste überschreiben ist ebenfalls aktiviert. Das Radio ersetzt alte Kontakte, ohne sie in der App zu speichern; das automatische Entladen versucht, zuerst auszuführen, aber Kontakte, die ersetzt werden, während die App getrennt wird, gehen verloren.",
-    "contactsFullAlarmDismiss": "Don't remind me about full radio contacts",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
   },

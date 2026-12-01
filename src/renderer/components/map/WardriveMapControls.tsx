@@ -19,6 +19,11 @@ async function refreshSessions(): Promise<WardriveSessionSummary[]> {
 
 async function refreshTrack(sessionId: string): Promise<void> {
   const { points } = await window.electronAPI.wardrive.getTrack(sessionId);
+  // The selection can change while the request is in flight; drop a stale response rather
+  // than painting a track the user is no longer looking at.
+  const { previewSessionId, activeSession } = useWardriveStore.getState();
+  const selectedId = previewSessionId ?? activeSession?.id ?? null;
+  if (selectedId !== sessionId) return;
   useWardriveStore.getState().setTrackPoints(points);
 }
 
@@ -57,7 +62,7 @@ export function WardriveMapControls({
       setSessions(list);
       const active = await window.electronAPI.wardrive.getActive();
       setActiveSession(active);
-      const trackId = active?.id ?? previewSessionId;
+      const trackId = previewSessionId ?? active?.id;
       if (trackId) await refreshTrack(trackId);
     } catch (e: unknown) {
       logCaughtDebug('[WardriveMapControls] loadSessions', e);
@@ -79,14 +84,17 @@ export function WardriveMapControls({
   }, []);
 
   useEffect(() => {
+    // A selected *past* session owns the track layer; keep the live track from overwriting it.
+    // Previewing the active recording must not stop its own live refresh.
     if (!activeSession?.id) return;
+    if (previewSessionId && previewSessionId !== activeSession.id) return;
     const id = window.setInterval(() => {
       void safeRefreshTrack(activeSession.id);
     }, 8_000);
     return () => {
       window.clearInterval(id);
     };
-  }, [activeSession?.id]);
+  }, [activeSession?.id, previewSessionId]);
 
   const startSession = async () => {
     if (!identityId) return;
@@ -97,6 +105,8 @@ export function WardriveMapControls({
         label: label.trim() || undefined,
       });
       setActiveSession(session);
+      // A new recording becomes the live track; drop any past-session preview.
+      setPreviewSessionId(null);
       setLabel('');
       await loadSessions();
       await safeRefreshTrack(session.id);

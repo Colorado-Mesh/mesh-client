@@ -59,6 +59,8 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
     'dist-electron/main/reticulum-db-handlers-fallback.js',
   ),
   udpBridge: path.join(projectRoot, 'dist-electron/main/udp-bridge.js'),
+  udpBridgeLoader: path.join(projectRoot, 'dist-electron/main/loadMeshcomUdpBridge.js'),
+  translationManifest: path.join(projectRoot, 'dist-electron/main/translation-manifest.js'),
   wardrive: path.join(projectRoot, 'dist-electron/main/wardrive-handlers.js'),
   wardriveFallback: path.join(projectRoot, 'dist-electron/main/wardrive-handlers-fallback.js'),
   meshProfile: path.join(projectRoot, 'dist-electron/main/mesh-profile-handlers.js'),

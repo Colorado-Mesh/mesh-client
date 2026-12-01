@@ -41,7 +41,7 @@ After you connect a **MeshCore** radio successfully, mesh-client persists identi
 
 **Per-node archives** (`mesh-client:meshcore-key-backup:<nodeId>`) store the full public + private pair for each MeshCore node you back up from **Admin → Backup Keys**. Archives are independent of the active cache; **Admin → Restore** or **Restore from backup…** writes the selected pair to the radio and refreshes the active cache for MQTT. See [Key backup and cryptography](key-backup-and-crypto.md).
 
-If you use MQTT **before** ever connecting a MeshCore radio, or stored identity is missing or corrupt, **import** identity under **Radio**, restore from **Security**, or set **Custom** and paste username `v1_<public key>` and a token from tooling that matches your broker’s `AUTH_EXPECTED_AUDIENCE`.
+If you use MQTT **before** ever connecting a MeshCore radio, or stored identity is missing or corrupt, **import** identity under **Radio**, restore from **Admin → Restore**, or set **Custom** and paste username `v1_<public key>` and a token from tooling that matches your broker’s `AUTH_EXPECTED_AUDIENCE`.
 
 ## Packet logger / Analyzer
 

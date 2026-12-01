@@ -16,9 +16,9 @@ import type { SitePlannerDefaults, SitePlannerSite } from '@/shared/sitePlanner/
 export interface SitePlannerState {
   sitesByProtocol: Record<MeshProtocol, SitePlannerSite[]>;
   linkSelectionIdsByProtocol: Record<MeshProtocol, string[]>;
-  defaults: SitePlannerDefaults;
+  defaultsByProtocol: Record<MeshProtocol, SitePlannerDefaults>;
   hydrateProtocol: (protocol: MeshProtocol) => void;
-  setDefaults: (partial: Partial<SitePlannerDefaults>) => void;
+  setDefaults: (protocol: MeshProtocol, partial: Partial<SitePlannerDefaults>) => void;
   addSite: (
     protocol: MeshProtocol,
     partial: Pick<SitePlannerSite, 'lat' | 'lon'> & Partial<SitePlannerSite>,
@@ -52,6 +52,14 @@ function emptyLinkSelectionByProtocol(): Record<MeshProtocol, string[]> {
   return out;
 }
 
+function defaultsByProtocol(): Record<MeshProtocol, SitePlannerDefaults> {
+  const out = {} as Record<MeshProtocol, SitePlannerDefaults>;
+  for (const protocol of REGISTERED_MESH_PROTOCOLS) {
+    out[protocol] = { ...DEFAULTS };
+  }
+  return out;
+}
+
 function newSiteId(): string {
   return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID()
@@ -61,19 +69,24 @@ function newSiteId(): string {
 export const useSitePlannerStore = create<SitePlannerState>((set) => ({
   sitesByProtocol: emptySitesByProtocol(),
   linkSelectionIdsByProtocol: emptyLinkSelectionByProtocol(),
-  defaults: DEFAULTS,
+  defaultsByProtocol: defaultsByProtocol(),
   hydrateProtocol: (protocol) => {
     const sites = loadSitesFromMapOverlay(protocol);
     set((state) => ({
       sitesByProtocol: { ...state.sitesByProtocol, [protocol]: sites },
     }));
   },
-  setDefaults: (partial) => {
-    set((state) => ({ defaults: { ...state.defaults, ...partial } }));
+  setDefaults: (protocol, partial) => {
+    set((state) => ({
+      defaultsByProtocol: {
+        ...state.defaultsByProtocol,
+        [protocol]: { ...state.defaultsByProtocol[protocol], ...partial },
+      },
+    }));
   },
   addSite: (protocol, partial) => {
     set((state) => {
-      const defaults = state.defaults;
+      const defaults = state.defaultsByProtocol[protocol];
       const previous = state.sitesByProtocol[protocol] ?? [];
       const site: SitePlannerSite = {
         id: partial.id ?? newSiteId(),
