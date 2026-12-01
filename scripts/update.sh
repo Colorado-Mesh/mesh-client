@@ -233,7 +233,7 @@ process.stdin.on("end", () => {
 check_pinned_majors() {
   if ! command -v node > /dev/null 2>&1; then
     echo ''
-    echo 'Checking pinned overrides for newer major versions... node missing — skip.'
+    echo 'Checking every dependency against the latest published major... node missing — skip.'
     return 0
   fi
 

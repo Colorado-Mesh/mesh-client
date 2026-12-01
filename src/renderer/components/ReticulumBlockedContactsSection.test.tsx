@@ -238,6 +238,6 @@ describe('ReticulumBlockedContactsSection', () => {
     setReticulumEntries([{ hash: HASH_1, createdAt: 1 }]);
     const { container } = render(<ReticulumBlockedContactsSection identityId="id-1" />);
     hydrateAxeThemeColors(container);
-    await expect(axe(container)).resolves.toHaveNoViolations();
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

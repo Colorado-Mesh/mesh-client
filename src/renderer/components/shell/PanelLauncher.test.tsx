@@ -38,7 +38,7 @@ const LABELS: Record<string, string> = {
   'tabs.teamcontacts': 'Contact Cards',
   'tabs.teamroster': 'Team Roster',
 };
-const labelT = ((key: string) => LABELS[key] ?? key) as TFunction;
+const labelT = ((key: string) => LABELS[key] ?? key) as unknown as TFunction;
 const mappings = computeTabMappings(labelT, 'meshcore', MESHCORE_CAPABILITIES);
 const sections = computeNavSections(mappings, MESHCORE_CAPABILITIES);
 const tabIndexOf = (label: string) => mappings.displayTabLabels.indexOf(label);

@@ -1,3 +1,4 @@
+import type { Translate } from './translateTypes';
 /**
  * User-facing TAK remote relay errors are thrown in main as English sentences.
  * Map those sentences (and the few parameterized forms) to i18n keys at display time.
@@ -249,10 +250,7 @@ export function matchTakRemoteUserError(message: string): TakRemoteUserErrorMatc
 }
 
 /** Locale text for a remote TAK error. Unknown messages (OS or OpenSSL leftovers) pass through. */
-export function localizeTakRemoteUserError(
-  message: string,
-  t: (key: string, options?: Record<string, string>) => string,
-): string {
+export function localizeTakRemoteUserError(message: string, t: Translate): string {
   const match = matchTakRemoteUserError(message);
   if (!match) return message;
   const translated = t(match.key, match.vars);

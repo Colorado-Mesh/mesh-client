@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { Translate as NomadPageErrorTranslateFn } from '../translateTypes';
 import {
   humanizeNomadPageError,
   isRetryableNomadPageError,
@@ -8,7 +9,7 @@ import {
 } from './nomadPageErrorHumanize';
 
 describe('nomadPageErrorHumanize', () => {
-  const t = (key: string) => `t:${key}`;
+  const t = ((key: string) => `t:${key}`) as unknown as NomadPageErrorTranslateFn;
 
   it('maps known codes to i18n keys', () => {
     expect(nomadPageErrorI18nKey('path_timeout')).toBe('nomadNetwork.errors.pathTimeout');
@@ -130,8 +131,10 @@ describe('nomadPageErrorHumanize', () => {
         triedInterfaces: ['Ratspeak', 'RNS_Transport_US-East'],
       }),
     ).toBe('nomadNetwork.errors.linkTimeoutRoutesTried');
-    const tOpts = (key: string, options?: Record<string, unknown>) =>
-      options ? `t:${key}:${JSON.stringify(options)}` : `t:${key}`;
+    const tOpts = ((key: string, options?: Record<string, unknown>) =>
+      options
+        ? `t:${key}:${JSON.stringify(options)}`
+        : `t:${key}`) as unknown as NomadPageErrorTranslateFn;
     expect(
       humanizeNomadPageError('link_timeout', tOpts, {
         triedInterfaces: ['Ratspeak', 'RNS_Transport_US-East'],

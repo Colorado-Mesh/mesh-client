@@ -24,6 +24,7 @@ import {
   clearMeshcorePubKeyRegistry,
   registerMeshcorePubKey,
 } from './meshcore/meshcorePubKeyRegistry';
+import type { Translate } from './translateTypes';
 import type { ChatMessage, MeshNode } from './types';
 
 const secret = new Uint8Array(16).fill(42);
@@ -327,7 +328,8 @@ describe('formatChatMessageRouteTooltip', () => {
       interpolation: { escapeValue: false },
     });
   });
-  const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options);
+  const t = ((key: string, options?: Record<string, unknown>) =>
+    i18n.t(key, options ?? {})) as unknown as Translate;
 
   const route: ChatMessageRouteView = {
     kind: 'floodPath',
@@ -512,7 +514,8 @@ describe('formatChatMessageRouteTooltip MeshCom digipeater', () => {
       interpolation: { escapeValue: false },
     });
   });
-  const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options);
+  const t = ((key: string, options?: Record<string, unknown>) =>
+    i18n.t(key, options ?? {})) as unknown as Translate;
 
   it('lists digipeater callsigns without MeshCore hash parentheses', () => {
     const view = buildChatMessageRouteView(

@@ -2,6 +2,8 @@ import type { DiagnosticRow } from '@/renderer/lib/types';
 import { rfRowId } from '@/renderer/lib/types';
 import type { ReticulumConfigValidateIssue } from '@/shared/reticulum-types';
 
+import type { Translate } from '../translateTypes';
+
 export type ReticulumConfigAuditSeverity = 'error' | 'warning' | 'info';
 
 export type ReticulumConfigRepairKind =
@@ -54,7 +56,7 @@ function auditI18nKey(kind: string): string {
 }
 
 export function translateReticulumAuditIssue(
-  t: (key: string, opts?: Record<string, unknown>) => string,
+  t: Translate,
   issue: Pick<ReticulumConfigAuditIssue, 'kind' | 'interface_name' | 'message' | 'severity'>,
 ): { severityLabel: string; message: string } {
   const severityKey =

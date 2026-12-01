@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { Translate } from '../translateTypes';
 import {
   meshtasticModemPresetLabel,
   meshtasticModemPresetSelectOptions,
@@ -9,13 +10,15 @@ import {
 
 /** Translator that has no bundled strings, so labels fall back to humanized enum names. */
 /** Translator with no bundled strings, so labels use humanized enum names. */
-const untranslated = (_key: string, options?: Record<string, unknown>): string =>
-  typeof options?.defaultValue === 'string' ? options.defaultValue : '';
+const untranslated = ((_key: string, options?: Record<string, unknown>): string =>
+  typeof options?.defaultValue === 'string' ? options.defaultValue : '') as unknown as Translate;
 
 /** Translator that returns a supplied override for one key. */
 /** Translator that overrides region keys and falls back for the rest. */
-const translated = (key: string, options?: Record<string, unknown>): string =>
-  key.includes('regions') ? 'Translated region' : untranslated(key, options);
+const translated = ((key: string, options?: Record<string, unknown>): string =>
+  key.includes('regions')
+    ? 'Translated region'
+    : untranslated(key, options ?? {})) as unknown as Translate;
 
 describe('meshtasticRegionLabel', () => {
   it('returns the numeric string for unknown region codes', () => {

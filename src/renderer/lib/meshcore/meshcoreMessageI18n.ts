@@ -90,7 +90,7 @@ export function translateMeshcoreUserMessage(
     });
   }
   if (isDiagnosticTextI18n(msg)) {
-    return t(msg.key, msg.params);
+    return t(msg.key, msg.params ?? {});
   }
   return msg;
 }

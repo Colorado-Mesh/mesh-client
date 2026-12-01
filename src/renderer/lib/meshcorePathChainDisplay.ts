@@ -4,6 +4,7 @@ import {
   meshcoreSplitPathHashSegments,
   type MeshcoreTraceEntrySize,
 } from '../../shared/meshcorePathHash';
+import type { Translate } from './translateTypes';
 
 export interface MeshcorePathChainSegment {
   hex: string;
@@ -166,7 +167,7 @@ export function meshcorePathBytesEqual(
  * Tooltip for one trace hop row: resolved "hex → name" when a contact matched, bare hex otherwise.
  */
 export function meshcoreHopSegmentTooltip(
-  t: (key: string, opts?: Record<string, unknown>) => string,
+  t: Translate,
   hop: { hex: string; label?: string | null },
 ): string | undefined {
   if (!hop.hex) return undefined;

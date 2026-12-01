@@ -31,6 +31,7 @@ import {
   listInAppSerialHolders,
   peekLastSerialClaimPort,
 } from '@/renderer/lib/serialPortClaim';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { isPairingRelatedError } from '@/shared/blePairingError';
 import {
   LETSMESH_MQTT_AUTH_DOCS_URL,
@@ -319,7 +320,7 @@ const STAGE_LINUX_UNPAIRED = 'connectionPanel.stageLinuxUnpaired';
 function resolveConnectionStageText(
   stage: string,
   autoConnectTarget: string | null,
-  t: (key: string, opts?: Record<string, string>) => string,
+  t: Translate,
 ): string {
   if (!stage) return '';
   if (autoConnectTarget) {
@@ -3287,7 +3288,9 @@ export default function ConnectionPanel({
       });
       if (!prepared.ok) {
         const { failure } = prepared;
-        setMqttError(failure.errorKey ? t(failure.errorKey, failure.params) : failure.message);
+        setMqttError(
+          failure.errorKey ? t(failure.errorKey, failure.params ?? {}) : failure.message,
+        );
         return;
       }
       // Never overwrite a newer draft edited while preparation was awaiting.
@@ -3334,7 +3337,7 @@ export default function ConnectionPanel({
         const failure = e instanceof MeshcoreMqttConnectError ? e.failure : null;
         setMeshcoreFeedError(
           failure?.errorKey
-            ? t(failure.errorKey, failure.params)
+            ? t(failure.errorKey, failure.params ?? {})
             : (failure?.message ?? (e instanceof Error ? e.message : String(e))),
         );
         console.warn('mcL1511 [ConnectionPanel] feed connect failed ' + errLikeToLogString(e));

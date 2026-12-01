@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { humanizeReticulumInterfaceApiError } from './reticulumInterfaceApiError';
 
 function mockT(): TFunction {
-  return ((key: string) => key) as TFunction;
+  return ((key: string) => key) as unknown as TFunction;
 }
 
 describe('humanizeReticulumInterfaceApiError', () => {

@@ -134,7 +134,7 @@ describe('SitePlannerControls', () => {
     const { container } = render(<SitePlannerControls protocol="meshcore" />);
     hydrateAxeThemeColors(document.documentElement);
     fireEvent.click(screen.getByRole('button', { name: 'sitePlanner.startAria' }));
-    await expect(axe(container)).resolves.toHaveNoViolations();
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it.each([

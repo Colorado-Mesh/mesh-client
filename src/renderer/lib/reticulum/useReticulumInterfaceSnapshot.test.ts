@@ -214,6 +214,9 @@ const BLE_RNODE_ROW = {
 describe('useReticulumInterfaceSnapshot BLE RNode grace', () => {
   beforeEach(() => {
     resetReticulumBleConnectGraceForTests();
+    // The rate-limit backoff is module state; a hit raised by an earlier test would
+    // suppress every proxyGet in this block.
+    resetReticulumProxyRateLimitBackoffForTests();
     invalidateReticulumInterfacesCache();
     vi.mocked(window.electronAPI.reticulum.getStatus).mockResolvedValue({
       running: true,

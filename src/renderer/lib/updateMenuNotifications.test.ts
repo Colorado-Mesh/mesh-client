@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import type { UpdateMenuNotifyTranslate } from './updateMenuNotifications';
 import { titlesForMenuUpdateSettled } from './updateMenuNotifications';
 
-function fakeT(key: string, opts?: { version?: string }): string {
+const fakeT = ((key: string, opts?: { version?: string }): string => {
   if (key === 'updateStatus.menuToastAvailableBody' && opts?.version) {
     return `body-${opts.version}`;
   }
   return key;
-}
+}) as unknown as UpdateMenuNotifyTranslate;
 
 describe('titlesForMenuUpdateSettled', () => {
   it('returns i18n keys for up-to-date', () => {

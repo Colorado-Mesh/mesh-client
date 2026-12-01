@@ -22,7 +22,7 @@ import {
 import { SETTING_SEARCH_ENTRIES, SETTINGS_SEARCH_EXEMPT } from './settingsSearchEntries';
 import { TAB_SLOT_IDS, type TabSlotId } from './tabSlotIds';
 
-const keyT = ((key: string) => key) as TFunction;
+const keyT = ((key: string) => key) as unknown as TFunction;
 
 function lookupEn(key: string): unknown {
   let node: unknown = en;
@@ -38,7 +38,7 @@ function lookupEn(key: string): unknown {
 const enT = ((key: string) => {
   const value = lookupEn(key);
   return typeof value === 'string' ? value : key;
-}) as TFunction;
+}) as unknown as TFunction;
 
 function contextFor(
   protocol: 'meshtastic' | 'meshcore' | 'reticulum',
@@ -150,7 +150,8 @@ describe('buildSettingSearchItems', () => {
   });
 
   it('strips count placeholders from labels', () => {
-    const t = ((key: string) => (key === 'x' ? 'Clear All Nodes ({{count}})' : key)) as TFunction;
+    const t = ((key: string) =>
+      key === 'x' ? 'Clear All Nodes ({{count}})' : key) as unknown as TFunction;
     const [built] = buildSettingSearchItems(
       [{ id: 'app.a.b', slot: 'App', labelKey: 'x' }],
       { capabilities: MESHTASTIC_CAPABILITIES, visibleSlots: new Set<TabSlotId>(['App']) },

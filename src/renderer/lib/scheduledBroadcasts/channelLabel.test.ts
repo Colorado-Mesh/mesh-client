@@ -30,7 +30,7 @@ function englishT(): TFunction {
       return `${String(opts.hub)} — ${String(opts.room)}`;
     }
     return key;
-  }) as TFunction;
+  }) as unknown as TFunction;
 }
 
 beforeEach(() => {

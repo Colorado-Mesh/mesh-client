@@ -9,6 +9,7 @@ import {
   MESHTASTIC_OFFICIAL_1883,
   meshtasticMqttErrorUserHint,
 } from './meshtasticMqttTlsMigration';
+import type { Translate } from './translateTypes';
 
 describe('Meshtastic official broker presets', () => {
   it('1883 preset uses correct host and port', () => {
@@ -50,7 +51,8 @@ describe('meshtasticMqttErrorUserHint', () => {
   });
 
   it('translates the packet size limit when a translator is provided', () => {
-    const t = (key: string, options?: Record<string, string>) => `${key}:${options?.limit ?? ''}`;
+    const t = ((key: string, options?: Record<string, string>) =>
+      `${key}:${options?.limit ?? ''}`) as unknown as Translate;
     expect(
       meshtasticMqttErrorUserHint(
         'Broker sent an MQTT packet larger than the 1048576-byte safety limit; automatic reconnect is disabled.',

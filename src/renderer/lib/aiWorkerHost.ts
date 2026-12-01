@@ -1,4 +1,4 @@
-import type { Wllama } from '@wllama/wllama/esm/index';
+import type { Wllama } from '@wllama/wllama';
 
 import type { AiLocalJob } from '@/shared/ai-types';
 import { AI_MAX_OUTPUT_TOKENS } from '@/shared/ai-types';
@@ -108,7 +108,7 @@ export class AiWorkerHost {
         const loadStartedAt = performance.now();
         const [{ Wllama }, { default: wasmUrl }] = await raced(
           Promise.all([
-            import('@wllama/wllama/esm/index'),
+            import('@wllama/wllama'),
             import('@wllama/wllama/esm/wasm/wllama.wasm?url'), // source-policy-ok translation-no-bundled-models inert runtime, not model weights
           ]),
         );
@@ -138,7 +138,6 @@ export class AiWorkerHost {
             },
           },
         );
-        runtime.setCompat(null);
         this.runtime = runtime;
         onPhase?.('loadingModel');
         const response = await raced(fetch(job.modelUrl, { signal }));

@@ -145,6 +145,6 @@ describe('ReticulumPathTableMaintenance', () => {
   it('has no axe violations', async () => {
     const { container } = render(<ReticulumPathTableMaintenance />);
     hydrateAxeThemeColors(container);
-    await expect(axe(container)).resolves.toHaveNoViolations();
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

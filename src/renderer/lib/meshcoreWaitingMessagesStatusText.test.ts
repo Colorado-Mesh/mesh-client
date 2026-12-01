@@ -36,7 +36,7 @@ const t = ((key: string, opts?: Record<string, unknown>) => {
     'chatPanel.waitingMessagesSerialHint': '(serial hint)',
   };
   return labels[key] ?? key;
-}) as Parameters<typeof meshcoreWaitingMessagesStatusText>[0];
+}) as unknown as Parameters<typeof meshcoreWaitingMessagesStatusText>[0];
 
 describe('meshcoreWaitingMessagesStatusText', () => {
   it('returns null when nothing is visible', () => {

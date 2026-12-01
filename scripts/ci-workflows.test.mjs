@@ -349,6 +349,11 @@ describe('CI workflow contracts', () => {
     expect(mergeJob).toContain('name: vitest-report');
     expect(mergeJob).toContain('retention-days: 7');
     expect(mergeJob).toContain('run: pnpm run test:coverage:merge');
+
+    // Vitest 5 defaults --mergeReports to `.vitest/blob`; shards write `.vitest-reports`.
+    const packageJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    expect(packageJson.scripts['test:coverage:merge']).toContain('--mergeReports=.vitest-reports');
+    expect(testsWorkflow).toContain('path: .vitest-reports');
   });
 
   it('uploads only the selected report format and retains reports from failing shards', () => {

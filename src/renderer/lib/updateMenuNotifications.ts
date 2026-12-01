@@ -1,9 +1,11 @@
+import type { Translate } from './translateTypes';
+
 const NOTIFY_BODY_MAX = 400;
 
 export type MenuUpdateSettledKind = 'upToDate' | 'available' | 'error';
 
 /** Minimal translator for OS notification strings (i18next-compatible). */
-export type UpdateMenuNotifyTranslate = (key: string, options?: { version?: string }) => string;
+export type UpdateMenuNotifyTranslate = Translate;
 
 /** Build OS notification copy when the user checked for updates from the app menu. */
 export function titlesForMenuUpdateSettled(

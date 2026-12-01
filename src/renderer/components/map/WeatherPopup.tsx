@@ -5,6 +5,7 @@ import { Popup, useMapEvents } from 'react-leaflet';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { formatDisplayDateTime } from '@/renderer/lib/formatDisplayTime';
 import { isMapChromeClick } from '@/renderer/lib/map/isMapChromeClick';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { useInternetWeatherStore } from '@/renderer/stores/internetWeatherStore';
 import { useMapToolStore } from '@/renderer/stores/mapToolStore';
 import {
@@ -164,7 +165,7 @@ function ForecastBody({
   windUnit: 'kmh' | 'mph' | 'ms' | 'kn';
   precipUnit: 'mm' | 'in';
   use24h: boolean;
-  t: (key: string, opts?: Record<string, unknown>) => string;
+  t: Translate;
 }): React.JSX.Element {
   const c = forecast.current;
   const codeKey =

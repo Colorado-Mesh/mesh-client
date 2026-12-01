@@ -159,7 +159,9 @@ export function useTakInboundChat(sources: TakChannelSources): void {
   useEffect(() => {
     if (!sinkActive) return;
     let cancelled = false;
-    void setTakMecpLocale(i18n.language, (key, opts) => t(key, opts)).then(() => {
+    void setTakMecpLocale(i18n.language, (key: string, opts?: Record<string, unknown>) =>
+      t(key, opts ?? {}),
+    ).then(() => {
       if (!cancelled) setMecpLocaleLoads((n) => n + 1);
     });
     return () => {
