@@ -1,0 +1,48 @@
+name: Dependency submission
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+# The dependency submission API writes the resolved graph for this commit. The job
+# only uploads what component detection reads from the checked-out lockfile; the
+# native OIDC token is what binds the snapshot to the repository.
+permissions:
+  contents: write
+  id-token: write
+
+# GitHub's native pnpm parser stalled in late November (its dependency-graph SBOM
+# kept serving pre-Nov-25 versions while `main` moved on), so Dependabot matched
+# new advisories against retired versions. Submitting the resolved graph from the
+# lockfile on every push keeps the graph authoritative and Dependabot accurate.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  submit:
+    name: Submit pnpm dependency graph
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # actions/checkout v6.1.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      # actions/component-detection-dependency-submission-action @ main 2026-12-01
+      # (the action publishes no tags/releases, so pin the commit).
+      - name: Submit dependency snapshot
+        uses: actions/component-detection-dependency-submission-action@b38a3b4a43ffb7b30a3a174d79982ad3123ac948
+        with:
+          # Only the npm/pnpm ecosystem feeds the graph Dependabot alerts read; scanning
+          # Cargo or Docker here would add packages no updater owns.
+          detectorsCategories: Npm
+          # Stable snapshot name so re-runs replace the previous submission.
+          correlator: pnpm-lockfile
+          # A snapshot with no components means the pnpm detector broke; fail loudly
+          # instead of silently leaving Dependabot on a stale graph.
+          fail-on-empty: 'true'
