@@ -14,14 +14,13 @@ const fixture = vi.hoisted(() => ({
   load: vi.fn(),
   exit: vi.fn(),
   completion: vi.fn(),
-  compat: vi.fn(),
   logger: {
     error: (...args: unknown[]) => {
       if (args.length < 0) throw new Error('unreachable');
     },
   },
 }));
-vi.mock('@wllama/wllama/esm/index', () => ({
+vi.mock('@wllama/wllama', () => ({
   Wllama: class {
     constructor(_paths: unknown, options: { logger: { error: (...args: unknown[]) => void } }) {
       fixture.logger = options.logger;
@@ -29,7 +28,6 @@ vi.mock('@wllama/wllama/esm/index', () => ({
     loadModel = fixture.load;
     exit = fixture.exit;
     createChatCompletion = fixture.completion;
-    setCompat = fixture.compat;
   },
 }));
 vi.mock('@wllama/wllama/esm/wasm/wllama.wasm?url', () => ({ default: 'file:///bundled.wasm' }));
@@ -215,7 +213,6 @@ describe('bundled AI worker lifecycle', () => {
     await host.generate(job, new AbortController().signal, delta, phase);
     expect(phase.mock.calls).toEqual([['loadingModel'], ['readingMessages']]);
     expect(delta).toHaveBeenCalledWith('summary');
-    expect(fixture.compat).toHaveBeenCalledWith(null);
     expect(fixture.load).toHaveBeenCalledWith(
       expect.any(Array),
       expect.objectContaining({

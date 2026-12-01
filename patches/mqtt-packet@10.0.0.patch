@@ -1,0 +1,22 @@
+diff --git a/parser.js b/parser.js
+index 71ed3a73ff657d4a1c428ad35ba27e7a2fe0341c..c8dd27fb51b31cf1e20c6c286ffbb282c773c1cb 100644
+--- a/parser.js
++++ b/parser.js
+@@ -93,6 +93,17 @@ class Parser extends EventEmitter {
+     const result = this._parseVarByteNum(true)
+ 
+     if (result) {
++      const maximumPacketSize = this.settings.maximumPacketSize
++      const totalPacketSize = 1 + result.bytes + result.value
++      if (
++        Number.isSafeInteger(maximumPacketSize) &&
++        maximumPacketSize > 0 &&
++        totalPacketSize > maximumPacketSize
++      ) {
++        const error = new Error(`MQTT packet size ${totalPacketSize} exceeds maximumPacketSize ${maximumPacketSize}`)
++        error.code = 'MQTT_PACKET_TOO_LARGE'
++        return this._emitError(error, 'MQTT_PACKET_TOO_LARGE')
++      }
+       this.packet.length = result.value
+       this._list.consume(result.bytes)
+     }

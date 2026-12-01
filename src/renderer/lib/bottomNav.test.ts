@@ -13,7 +13,7 @@ import {
 } from './radio/BaseRadioProvider';
 import type { MeshProtocol } from './types';
 
-const identityT = ((key: string) => key) as TFunction;
+const identityT = ((key: string) => key) as unknown as TFunction;
 const CAPS = {
   meshtastic: MESHTASTIC_CAPABILITIES,
   meshcore: MESHCORE_CAPABILITIES,

@@ -14,7 +14,7 @@ import {
 
 import { AppRail } from './AppRail';
 
-const identityT = ((key: string) => key) as TFunction;
+const identityT = ((key: string) => key) as unknown as TFunction;
 const meshcoreSections = computeNavSections(
   computeTabMappings(identityT, 'meshcore', MESHCORE_CAPABILITIES),
   MESHCORE_CAPABILITIES,

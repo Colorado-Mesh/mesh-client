@@ -32,7 +32,7 @@ const t = ((key: string, opts?: Record<string, unknown>): string => {
     return raw.replace('{{seconds}}', String(opts.seconds));
   }
   return raw;
-}) as TFunction;
+}) as unknown as TFunction;
 
 describe('chatSendErrorI18n', () => {
   it.each([

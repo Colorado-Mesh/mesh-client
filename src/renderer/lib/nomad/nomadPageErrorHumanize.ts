@@ -10,7 +10,9 @@ export interface NomadPageErrorDiag {
 }
 
 /** i18next-compatible translator (interpolation optional). */
-export type NomadPageErrorTranslateFn = (key: string, options?: Record<string, unknown>) => string;
+import type { Translate as NomadPageErrorTranslateFn } from '../translateTypes';
+
+export type { NomadPageErrorTranslateFn };
 
 const NOMAD_ERROR_I18N_KEYS: Record<string, string> = {
   path_timeout: 'nomadNetwork.errors.pathTimeout',

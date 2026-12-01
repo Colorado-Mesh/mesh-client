@@ -61,7 +61,7 @@ describe('windowsBlePairing', () => {
   });
 
   it('maps Gatt pairing codes to locale keys and leaves sidecar English out', () => {
-    const t = ((key: string) => key) as TFunction;
+    const t = ((key: string) => key) as unknown as TFunction;
     const sidecarEnglish = 'Windows pairing failed (status=NotReadyToPair)';
     expect(
       windowsPairingFailureMessage(

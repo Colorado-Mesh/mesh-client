@@ -23,7 +23,7 @@ const labelT = ((key: string) =>
     'tabs.rf': 'RF',
     'tabs.graph': 'Graph',
     'tabs.map': 'Map',
-  })[key] ?? key) as TFunction;
+  })[key] ?? key) as unknown as TFunction;
 
 const sections = computeNavSections(
   computeTabMappings(labelT, 'meshcore', MESHCORE_CAPABILITIES),

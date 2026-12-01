@@ -16,7 +16,7 @@ const t = ((key: string, opts?: Record<string, unknown>) => {
     return parts.length > 0 ? `${key}|${parts.join(',')}` : key;
   }
   return key;
-}) as TFunction;
+}) as unknown as TFunction;
 
 describe('toastRncpRequestEnableResult', () => {
   it('toasts success', () => {

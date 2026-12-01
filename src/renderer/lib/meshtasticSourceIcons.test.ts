@@ -90,7 +90,7 @@ describe('isMeshtasticSelfHybridPath', () => {
 });
 
 describe('meshtasticHybridPathLabels', () => {
-  const t = ((key: string) => key) as TFunction;
+  const t = ((key: string) => key) as unknown as TFunction;
 
   it('returns self hybrid keys when self hybrid', () => {
     expect(meshtasticHybridPathLabels(t, true)).toEqual({

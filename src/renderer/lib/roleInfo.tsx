@@ -120,14 +120,14 @@ export function RoleDisplay({ role }: { role: number | undefined }) {
         className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium ${info.badgeClass}`}
       >
         <RoleIcon role={role} />
-        {t(info.labelKey, info.labelParams ?? undefined)}
+        {t(info.labelKey, info.labelParams ?? {})}
       </span>
     );
   }
   return (
     <span className={`inline-flex items-center gap-1 text-xs ${info.colorClass}`}>
       <RoleIcon role={role} />
-      {t(info.labelKey, info.labelParams ?? undefined)}
+      {t(info.labelKey, info.labelParams ?? {})}
     </span>
   );
 }

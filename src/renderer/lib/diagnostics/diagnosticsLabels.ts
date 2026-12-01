@@ -136,13 +136,13 @@ export function translateRoutingRowDescription(t: TFunction, row: RoutingDiagnos
 }
 
 export function translateRemedyTitle(t: TFunction, remedy: DiagnosticRemedy): string {
-  if (remedy.titleKey) return t(remedy.titleKey, remedy.titleParams);
+  if (remedy.titleKey) return t(remedy.titleKey, remedy.titleParams ?? {});
   return remedy.title;
 }
 
 export function translateRemedyDescription(t: TFunction, remedy: DiagnosticRemedy): string {
   if (remedy.descriptionKey) {
-    return t(remedy.descriptionKey, remedy.descriptionParams);
+    return t(remedy.descriptionKey, remedy.descriptionParams ?? {});
   }
   return remedy.description;
 }

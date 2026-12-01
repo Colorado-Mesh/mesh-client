@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { Translate } from '@/renderer/lib/translateTypes';
+
 import type { NodeHashCandidate } from '../../shared/meshcoreNodeHash';
 import {
   buildMeshcorePathChainSegments,
@@ -16,13 +18,7 @@ export interface RawPacketPathChainProps {
   className?: string;
 }
 
-function PathSegmentChip({
-  segment,
-  t,
-}: {
-  segment: MeshcorePathChainSegment;
-  t: (key: string, opts?: Record<string, string>) => string;
-}) {
+function PathSegmentChip({ segment, t }: { segment: MeshcorePathChainSegment; t: Translate }) {
   const title = segment.resolvedLabel
     ? t('rawPacketLog.pathSegmentResolvedTooltip', {
         hex: segment.hex,

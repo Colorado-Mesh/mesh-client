@@ -79,6 +79,7 @@ import {
 import { rrcReplyMention } from '@/renderer/lib/rrcReplyMention';
 import { rrcIdentityHashesMatch } from '@/renderer/lib/rrcRoomMembers';
 import { rrcRoomMatchKey, rrcRoomsMatch } from '@/renderer/lib/rrcRoomName';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 import type { RrcChatMessage, RrcRoomMember } from '@/shared/rrc-types';
@@ -185,7 +186,7 @@ function findRrcLinkSegments(text: string): RrcLinkSegment[] {
 
 interface RrcInlineOpts {
   /** Localized aria-label lookup (passed in; these are module functions, not hooks). */
-  t: (key: string, opts?: Record<string, unknown>) => string;
+  t: Translate;
   /** Non-http Reticulum address click; the component decides page vs DM vs prompt. */
   onAddressClick?: (link: ReticulumChatLink) => void;
   /** Whether DM targets are actionable at all (no handler wired ⇒ render as text). */

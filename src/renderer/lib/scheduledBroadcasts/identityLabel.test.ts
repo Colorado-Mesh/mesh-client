@@ -24,7 +24,7 @@ function englishT(): TFunction {
       return `${String(opts.name)} (offline)`;
     }
     return key;
-  }) as TFunction;
+  }) as unknown as TFunction;
 }
 
 beforeEach(() => {

@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { UpdateMenuNotifyTranslate } from './updateMenuNotifications';
 import { createUpdateMenuNotifyController } from './updateMenuNotifyController';
 
-function fakeT(key: string, opts?: { version?: string }): string {
+const fakeT = ((key: string, opts?: { version?: string }): string => {
   if (key === 'updateStatus.menuToastAvailableBody' && opts?.version) {
     return `body-${opts.version}`;
   }
   return key;
-}
+}) as unknown as UpdateMenuNotifyTranslate;
 
 describe('createUpdateMenuNotifyController', () => {
   it('does not notify when checking was not menu-driven', () => {

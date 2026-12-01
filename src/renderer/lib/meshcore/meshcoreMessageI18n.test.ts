@@ -57,7 +57,7 @@ describe('meshcoreMessageI18n', () => {
 
   it('meshcoreRepeaterAdminErrorMessage translates i18n keys', () => {
     const t = ((key: string) =>
-      key === 'meshcore.errors.notConnected' ? 'Not connected' : key) as TFunction;
+      key === 'meshcore.errors.notConnected' ? 'Not connected' : key) as unknown as TFunction;
     expect(meshcoreRepeaterAdminErrorMessage(t, new Error('meshcore.errors.notConnected'))).toBe(
       'Not connected',
     );
@@ -84,7 +84,7 @@ describe('meshcoreMessageI18n', () => {
         return `[Error: ${params?.detail ?? ''}]`;
       }
       return key;
-    }) as TFunction;
+    }) as unknown as TFunction;
     const stored = meshcoreStoredUserMessage(
       meshcoreRepeaterRpcErrorMessage('CLI command timed out after 30000ms', 30_000),
     );

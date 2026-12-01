@@ -304,6 +304,11 @@ export default defineConfig({
     // - main: main/shared/preload/scripts in node.
     // - Use file-level `// @vitest-environment ...` only as an explicit override.
     globals: true,
+    // CI runners occasionally stall a main-process test past the 5 s default while
+    // coverage instrumentation runs (node:sqlite + temp-dir work). A real hang still
+    // fails, just later; local runs keep the default.
+    testTimeout: process.env.CI ? 20_000 : 5_000,
+    hookTimeout: process.env.CI ? 20_000 : 10_000,
     reporters: process.env.CI ? ['default', 'junit'] : ['default'],
     outputFile: {
       junit: 'test-results/junit.xml',

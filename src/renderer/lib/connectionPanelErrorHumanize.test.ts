@@ -21,7 +21,7 @@ function mockT(): TFunction {
       return `${key}:${opts.message as string}`;
     }
     return key;
-  }) as TFunction;
+  }) as unknown as TFunction;
 }
 
 /** Marks every key it translates, so a raw key passed through untranslated is visible. */
@@ -31,7 +31,7 @@ function markT(): TFunction {
       return `${opts.message as string} — ${opts.hint as string}`;
     }
     return `T(${key})`;
-  }) as TFunction;
+  }) as unknown as TFunction;
 }
 
 function mockPlatform(platform: 'linux' | 'darwin' | 'win32'): void {

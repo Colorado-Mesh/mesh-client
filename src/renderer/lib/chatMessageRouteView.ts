@@ -11,6 +11,7 @@ import {
 } from './meshcore/heardRepeatTracker';
 import { getMeshcorePubKey } from './meshcore/meshcorePubKeyRegistry';
 import type { MessageRouteDetail } from './radio/BaseRadioProvider';
+import type { Translate } from './translateTypes';
 import type { MeshNode } from './types';
 
 /** One relay on the route, with the contact it most likely is. */
@@ -164,7 +165,7 @@ export function buildChatMessageRouteView(
   }
 }
 
-export type Translate = (key: string, options?: Record<string, unknown>) => string;
+export type { Translate } from './translateTypes';
 
 export interface ChatMessageRouteTooltipInput {
   hops: number;
