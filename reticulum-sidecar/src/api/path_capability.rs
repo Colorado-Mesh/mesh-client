@@ -757,16 +757,32 @@ mod tests {
         let dir = tempdir().unwrap();
         let store = PathCapabilityStore::try_new(ISSUER.into(), SESSION.into()).unwrap();
         let body = serde_json::json!({ "path": dir.path() });
-        assert!(
-            store
-                .mint(
-                    &issuer_headers(),
-                    PathCapabilityOperation::NomadContentSource,
-                    &body
-                )
-                .is_ok(),
-            "an empty folder must be usable as the pages directory"
-        );
+        let token = store
+            .mint(
+                &issuer_headers(),
+                PathCapabilityOperation::NomadContentSource,
+                &body,
+            )
+            .expect("an empty folder must be usable as the pages directory");
+
+        // The empty folder is its own content root, so the granted files tree is
+        // inside the selection rather than a sibling the user never picked.
+        let guard = store
+            .consume(
+                &capability_headers(&token),
+                PathCapabilityOperation::NomadContentSource,
+                &body,
+            )
+            .expect("empty-dir capability consumes");
+        let pinned_pages = guard.runtime_path("path").unwrap();
+        let pinned_root = guard.runtime_path("content_root").unwrap();
+        let roots = crate::stack::nomad_content_source::resolve_pinned_content_roots(
+            &pinned_pages,
+            Some(&pinned_root),
+        )
+        .unwrap();
+        assert_eq!(roots.content_root, pinned_root);
+        assert_eq!(roots.files_dir, pinned_root.join("files"));
 
         let unrelated = dir.path().join("notes");
         std::fs::create_dir(&unrelated).unwrap();

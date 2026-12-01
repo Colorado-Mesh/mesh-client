@@ -19,7 +19,8 @@ pub struct ResolvedNomadContentRoots {
     pub content_source: PathBuf,
     pub pages_dir: PathBuf,
     pub files_dir: PathBuf,
-    /// Display path for status (`content_root`) — site root or pages parent.
+    /// Display path for status (`content_root`) — site root, `pages` parent, or the
+    /// selected folder when it is itself the pages directory under another name.
     pub content_root: PathBuf,
 }
 
@@ -189,10 +190,19 @@ pub fn resolve_content_roots(
             })
         }
         NomadContentLayout::PagesDir => {
-            let content_root = canonical
-                .parent()
-                .map(Path::to_path_buf)
-                .unwrap_or_else(|| canonical.clone());
+            // Only a folder literally named `pages` follows the NomadNet storage
+            // convention of serving a sibling `files/` tree from its parent. Any
+            // other directory chosen as the pages dir (including a new empty one)
+            // keeps `files/` inside the selected folder, so the picker grant can
+            // never expose a sibling tree the user did not select.
+            let content_root = if is_pages_named(&canonical) {
+                canonical
+                    .parent()
+                    .map(Path::to_path_buf)
+                    .unwrap_or_else(|| canonical.clone())
+            } else {
+                canonical.clone()
+            };
             let files_dir = resolve_files_dir(&content_root)?;
             Ok(ResolvedNomadContentRoots {
                 layout,
@@ -300,17 +310,19 @@ mod tests {
     }
 
     #[test]
-    fn empty_pinned_pages_alias_retains_authorized_layout() {
+    fn empty_pages_dir_uses_its_own_content_root() {
         let dir = tempfile::tempdir().expect("tempdir");
-        let alias = dir.path().join("handle-alias");
-        fs::create_dir(&alias).expect("empty pages");
-        // An empty folder is now a valid pages directory on its own; the pinned
-        // path must still keep the handle-derived alias mapped to its real parent.
-        assert_eq!(detect_layout(&alias), Ok(NomadContentLayout::PagesDir));
-        let roots = resolve_pinned_content_roots(&alias, Some(dir.path())).expect("pinned pages");
+        let pages = dir.path().join("new-pages");
+        fs::create_dir(&pages).expect("empty pages");
+        assert_eq!(detect_layout(&pages), Ok(NomadContentLayout::PagesDir));
+        // Mint pins the selected folder as its own content root, so a
+        // handle-derived runtime path (macOS `/.vol`, Linux `/proc/self/fd`)
+        // keeps the files tree inside the selection.
+        let roots = resolve_pinned_content_roots(&pages, Some(&pages)).expect("pinned pages");
         assert_eq!(roots.layout, NomadContentLayout::PagesDir);
-        assert_eq!(roots.pages_dir, alias);
-        assert_eq!(roots.files_dir, dir.path().join("files"));
+        assert_eq!(roots.pages_dir, pages);
+        assert_eq!(roots.content_root, pages);
+        assert_eq!(roots.files_dir, pages.join("files"));
         fs::write(roots.pages_dir.join("index.mu"), b"> welcome").expect("default page");
         assert!(roots.pages_dir.join("index.mu").is_file());
     }
@@ -355,6 +367,8 @@ mod tests {
         let resolved = resolve_content_roots(&pages).unwrap();
         assert_eq!(resolved.layout, NomadContentLayout::PagesDir);
         assert_eq!(resolved.pages_dir, fs::canonicalize(&pages).unwrap());
+        // A folder literally named `pages` keeps the NomadNet sibling `files/`.
+        assert_eq!(resolved.content_root, fs::canonicalize(&dir).unwrap());
         assert_eq!(resolved.files_dir, resolved.content_root.join("files"));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -368,7 +382,8 @@ mod tests {
         let resolved = resolve_content_roots(&custom).unwrap();
         assert_eq!(resolved.layout, NomadContentLayout::PagesDir);
         assert_eq!(resolved.pages_dir, fs::canonicalize(&custom).unwrap());
-        assert_eq!(resolved.files_dir, resolved.content_root.join("files"));
+        assert_eq!(resolved.content_root, resolved.pages_dir);
+        assert_eq!(resolved.files_dir, resolved.pages_dir.join("files"));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -380,7 +395,30 @@ mod tests {
         let resolved = resolve_content_roots(&empty).unwrap();
         assert_eq!(resolved.layout, NomadContentLayout::PagesDir);
         assert_eq!(resolved.pages_dir, fs::canonicalize(&empty).unwrap());
+        assert_eq!(resolved.content_root, resolved.pages_dir);
+        assert_eq!(resolved.files_dir, resolved.pages_dir.join("files"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn non_pages_named_dir_keeps_files_inside_the_selection() {
+        let dir = test_root("contained");
+        let sibling_files = dir.join("files");
+        fs::create_dir_all(&sibling_files).unwrap();
+        fs::write(sibling_files.join("secret.txt"), b"secret").unwrap();
+        let custom = dir.join("my-mu");
+        fs::create_dir_all(&custom).unwrap();
+        fs::write(custom.join("index.mu"), b"> hi").unwrap();
+
+        let resolved = resolve_content_roots(&custom).unwrap();
+
+        assert_eq!(resolved.layout, NomadContentLayout::PagesDir);
+        assert_eq!(resolved.content_root, fs::canonicalize(&custom).unwrap());
         assert_eq!(resolved.files_dir, resolved.content_root.join("files"));
+        assert_ne!(
+            resolved.files_dir,
+            fs::canonicalize(&sibling_files).unwrap()
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
