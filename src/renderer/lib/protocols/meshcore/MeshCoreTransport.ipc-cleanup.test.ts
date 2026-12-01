@@ -62,7 +62,7 @@ vi.mock('../../meshcoreCompanionTxEchoFilter', () => ({
 }));
 
 import { connectGattWithScanBusyRetry } from '../../bleReconnectHelper';
-import { createMeshCoreConnection } from './MeshCoreTransport';
+import { createMeshCoreConnection, retireMeshcoreConnectionInbound } from './MeshCoreTransport';
 
 const connectGattWithScanBusyRetryMock = vi.mocked(connectGattWithScanBusyRetry);
 
@@ -96,6 +96,24 @@ describe('MeshCoreTransport IPC listener cleanup', () => {
       expect(offData).toHaveBeenCalledTimes(1);
       expect(offDisc).toHaveBeenCalledTimes(1);
       expect(window.electronAPI.meshcore.tcp.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('retires IPC listeners without disconnecting a shared session', async () => {
+      const offData = vi.fn();
+      const offDisc = vi.fn();
+      window.electronAPI.meshcore.tcp.onData = vi.fn().mockReturnValue(offData);
+      window.electronAPI.meshcore.tcp.onDisconnected = vi.fn().mockReturnValue(offDisc);
+      window.electronAPI.meshcore.tcp.connect = vi.fn().mockResolvedValue(undefined);
+      window.electronAPI.meshcore.tcp.disconnect = vi.fn().mockResolvedValue(undefined);
+
+      const conn = await createMeshCoreConnection({ transport: 'tcp', host: '127.0.0.1:5000' });
+      expect(retireMeshcoreConnectionInbound(conn)).toBe(true);
+
+      expect(offData).toHaveBeenCalledTimes(1);
+      expect(offDisc).toHaveBeenCalledTimes(1);
+      expect(window.electronAPI.meshcore.tcp.disconnect).not.toHaveBeenCalled();
+      // Idempotent: the hook is consumed after the first retire.
+      expect(retireMeshcoreConnectionInbound(conn)).toBe(false);
     });
 
     it('unsubscribes IPC listeners on remote disconnect event', async () => {

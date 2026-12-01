@@ -219,6 +219,7 @@ describe('RadioPanel MeshCore Import Config JSON', () => {
       contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => i) }],
     });
     let picker: HTMLInputElement | undefined;
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
     const realCreate = document.createElement.bind(document);
     const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
       const el = realCreate(tag);

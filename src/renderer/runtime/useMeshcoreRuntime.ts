@@ -5382,7 +5382,7 @@ export function useMeshcoreRuntime() {
           meshcorePendingDriverIdentityRef.current = null;
           const stalePort =
             type === 'serial' ? getSerialPortFromMeshcoreConnection(opened.conn) : null;
-          await retireSupersededMeshcoreOpen(opened.transportId, type, stalePort);
+          await retireSupersededMeshcoreOpen(opened.transportId, type, stalePort, opened.conn);
           throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
         }
         await attachRfSession(opened.driverIdentityId, type);
@@ -5518,7 +5518,12 @@ export function useMeshcoreRuntime() {
             isProtocolSerialAutoConnectOpenRejected(serialOpenGuard)
           ) {
             const stalePort = getSerialPortFromMeshcoreConnection(opened.conn);
-            await retireSupersededMeshcoreOpen(opened.transportId, 'serial', stalePort);
+            await retireSupersededMeshcoreOpen(
+              opened.transportId,
+              'serial',
+              stalePort,
+              opened.conn,
+            );
             throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
           }
           // prepareRfConnect cleared the params; attachRfSession starts the serial watchdog

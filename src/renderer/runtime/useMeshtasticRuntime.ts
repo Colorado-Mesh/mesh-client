@@ -4664,7 +4664,7 @@ export function useMeshtasticRuntime() {
       }
       if (!deviceRef.current) return;
       const msg = create(Admin.AdminMessageSchema, {
-        payloadVariant: { case: 'setRingtoneMessage', value: ringtoneStr },
+        payloadVariant: { case: 'setRingtoneMessage', value: ringtoneStr }, // eslint-disable-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
       });
       await deviceRef.current.sendPacket(
         toBinary(Admin.AdminMessageSchema, msg),

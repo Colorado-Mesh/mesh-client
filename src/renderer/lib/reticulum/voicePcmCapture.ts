@@ -101,8 +101,11 @@ export async function attachVoicePcmCapture(
 
   // ScriptProcessorNode is DOM-deprecated; kept as AudioWorklet fallback only.
   const bufferSize = options?.scriptProcessorBufferSize ?? 4096;
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- AudioWorklet fallback: ScriptProcessorNode is the only tap when AudioWorklet is unavailable
   const processor = ctx.createScriptProcessor(bufferSize, 1, 1);
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- AudioWorklet fallback: ScriptProcessorNode is the only tap when AudioWorklet is unavailable
   processor.onaudioprocess = (ev) => {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- AudioWorklet fallback: ScriptProcessorNode is the only tap when AudioWorklet is unavailable
     onPcm(ev.inputBuffer.getChannelData(0));
   };
   source.connect(processor);
@@ -112,6 +115,7 @@ export async function attachVoicePcmCapture(
     kind: 'scriptprocessor',
     disconnect: () => {
       try {
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- AudioWorklet fallback: ScriptProcessorNode is the only tap when AudioWorklet is unavailable
         processor.onaudioprocess = null;
         processor.disconnect();
       } catch (e: unknown) {
