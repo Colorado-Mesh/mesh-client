@@ -70,6 +70,7 @@ export const LOG_TAG_SCOPE: Readonly<Record<string, LogScope>> = Object.freeze({
   '[meshcoreQrIngest]': { protocol: 'meshcore', surface: 'app' },
   '[meshcoreRfRxRuntime]': { protocol: 'meshcore', surface: 'device' },
   '[meshcoreSerialTransportLoss]': { protocol: 'meshcore', surface: 'device' },
+  '[meshcoreSupersededOpen]': { protocol: 'meshcore', surface: 'device' },
   '[meshcoreWaitingMessagesSyncState]': { protocol: 'meshcore', surface: 'device' },
   '[resolveMeshcoreNodePubKey]': { protocol: 'meshcore', surface: 'device' },
   '[useMeshcoreCompanionCli]': { protocol: 'meshcore', surface: 'app' },

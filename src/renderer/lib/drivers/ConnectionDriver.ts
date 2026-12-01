@@ -537,6 +537,20 @@ class ConnectionDriver {
     return null;
   }
 
+  /** True when the identity still has a live RF slot other than `transportId`. */
+  hasOtherRfSlot(identityId: IdentityId, transportId: string): boolean {
+    for (const slot of this.slots.values()) {
+      if (
+        slot.transportId !== transportId &&
+        slot.identityId === identityId &&
+        slot.type !== 'mqtt'
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Latest inbound activity timestamp for an identity's RF transport (excludes MQTT). */
   getLastDataAtForIdentity(identityId: IdentityId): number | null {
     let latest = 0;

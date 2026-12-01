@@ -31,6 +31,7 @@ describe('logProtocolScope registry', () => {
       'meshtastic',
     );
     expect(resolveLogProtocol(line('[meshcoreSerialTransportLoss] link lost'))).toBe('meshcore');
+    expect(resolveLogProtocol(line('[meshcoreSupersededOpen] slot release'))).toBe('meshcore');
     expect(resolveLogProtocol(line('[ReticulumSidecar] WARN decrypt failed'))).toBe('reticulum');
     expect(resolveLogProtocol(line('[MeshCore MQTT] PINGRESP'))).toBe('meshcore');
     expect(resolveLogSurface(line('[MeshCore MQTT] PINGRESP'))).toBe('app');

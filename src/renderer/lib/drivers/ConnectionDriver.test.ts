@@ -307,6 +307,22 @@ describe('ConnectionDriver', () => {
     );
   });
 
+  it('hasOtherRfSlot ignores the named slot and reports a live sibling', async () => {
+    const params: TransportParams = { type: 'ble', peripheralId: `other-slot-${Date.now()}` };
+    vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue({
+      kind: 'sibling-device',
+    } as unknown as MeshDevice);
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
+
+    const only = await connectionDriver.connect('meshtastic', params);
+    expect(connectionDriver.hasOtherRfSlot(only.identityId, only.transportId)).toBe(false);
+
+    const second = await connectionDriver.connect('meshtastic', params);
+    expect(connectionDriver.hasOtherRfSlot(only.identityId, only.transportId)).toBe(true);
+    expect(connectionDriver.hasOtherRfSlot(only.identityId, second.transportId)).toBe(true);
+  });
+
   it('disconnectTransport releases a published serial hold when no RF slot survives', async () => {
     const params: TransportParams = { type: 'serial', portSignature: `hold-${Date.now()}` };
     vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue({

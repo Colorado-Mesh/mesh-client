@@ -261,6 +261,7 @@ import {
   isMeshcoreStatsTimeoutError,
   withMeshcoreStatsTimeout,
 } from '../lib/meshcore/meshcoreStatsRpc';
+import { retireSupersededMeshcoreOpen } from '../lib/meshcore/meshcoreSupersededOpen';
 import {
   clearMeshcoreOpenHopPendingUserTx,
   decideOpenHopUserTxAfterEnsureFailure,
@@ -1179,22 +1180,6 @@ function patchNodeFavoritedInMap(
   const next = new Map(prev);
   next.set(nodeId, { ...node, favorited });
   return next;
-}
-
-/** Tears down an open transport that lost the setup-generation race. */
-async function disconnectSupersededMeshcoreOpen(
-  driverIdentityId: string,
-  type: 'ble' | 'serial' | 'tcp',
-): Promise<void> {
-  await connectionDriver.disconnect(driverIdentityId).catch((e: unknown) => {
-    console.debug('[useMeshcoreRuntime] connect superseded disconnect ' + errLikeToLogString(e));
-  });
-  if (type !== 'tcp') return;
-  await window.electronAPI.meshcore.tcp.disconnect().catch((e: unknown) => {
-    console.debug(
-      '[useMeshcoreRuntime] connect superseded tcp.disconnect ' + errLikeToLogString(e),
-    );
-  });
 }
 
 interface NormalizedMeshcoreConnectError {
@@ -5395,7 +5380,7 @@ export function useMeshcoreRuntime() {
         meshcorePendingDriverIdentityRef.current = opened.driverIdentityId;
         if (meshcoreSetupGenerationRef.current !== connectSetupGen) {
           meshcorePendingDriverIdentityRef.current = null;
-          await disconnectSupersededMeshcoreOpen(opened.driverIdentityId, type);
+          await retireSupersededMeshcoreOpen(opened.transportId, opened.driverIdentityId, type);
           throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
         }
         await attachRfSession(opened.driverIdentityId, type);
@@ -5525,8 +5510,15 @@ export function useMeshcoreRuntime() {
             isProtocolSerialAutoConnectOpenRejected(serialOpenGuard)
           ) {
             const stalePort = getSerialPortFromMeshcoreConnection(opened.conn);
-            await disconnectSupersededMeshcoreOpen(opened.driverIdentityId, 'serial');
-            await releasePublishedSerialOpenHoldIfMatch('meshcore', stalePort);
+            // A live winner owns the port; only release the hold when this attempt was alone.
+            const winnerAlive = await retireSupersededMeshcoreOpen(
+              opened.transportId,
+              opened.driverIdentityId,
+              'serial',
+            );
+            if (!winnerAlive) {
+              await releasePublishedSerialOpenHoldIfMatch('meshcore', stalePort);
+            }
             throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
           }
           // prepareRfConnect cleared the params; attachRfSession starts the serial watchdog
