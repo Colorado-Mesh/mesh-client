@@ -83,6 +83,23 @@ function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+/** Resolves after `ms`, or as soon as `signal` aborts. */
+function sleepUntilAborted(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const done = () => {
+      clearTimeout(t);
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    const t = setTimeout(done, ms);
+    signal.addEventListener('abort', done, { once: true });
+  });
+}
+
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const t = setTimeout(() => {
@@ -121,6 +138,8 @@ export class GattSidecarProxy extends EventEmitter {
   private rnodeBondRecoveryExclusive = false;
   private initialized: Promise<void> | null = null;
   private scanning: GattSessionProfile | null = null;
+  /** Aborts the running scan's wait so Cancel does not sit out the scan timeout (#1609). */
+  private scanAbort: AbortController | null = null;
   private quitting = false;
 
   private ensureInit(): Promise<void> {
@@ -174,19 +193,38 @@ export class GattSidecarProxy extends EventEmitter {
     if (this.scanning && this.scanning !== sessionId) {
       return { ok: false, code: 'scan_busy', owner: `gatt:${this.scanning}` };
     }
+    // As on desktop: an overlapping same-session scan must not replace the controller that
+    // stopScan uses to end the scan already running.
+    if (this.scanning === sessionId) {
+      return { ok: false, code: 'scan_busy', owner: sessionId };
+    }
+    const abort = new AbortController();
+    this.scanning = sessionId;
+    this.scanAbort = abort;
+    const release = () => {
+      if (this.scanAbort !== abort) return;
+      this.scanAbort = null;
+      this.scanning = null;
+    };
     try {
       await this.ensureInit();
     } catch (e) {
+      release();
       const error = e instanceof Error ? e.message : String(e);
       this.emitIssue('adapter_unavailable', error, sessionId);
       return { ok: false, code: 'adapter_unavailable', error };
     }
+    if (abort.signal.aborted) {
+      // Cancel landed while the adapter was starting: do not start an OS scan.
+      release();
+      return { ok: true };
+    }
     const wire = gattWireProfileFromSession(sessionId);
     const service = wire === 'meshtastic' ? MESHTASTIC_UUIDS.service : NUS_UUIDS.service;
     const timeoutMs = Math.max(1, Math.min(30, Math.round(opts?.timeoutSecs ?? 8))) * 1000;
-    this.scanning = sessionId;
     const seen = new Set<string>();
     const off = onNativeEvent(BLE, 'onScanResult', (raw) => {
+      if (abort.signal.aborted) return;
       const r = raw as {
         device?: { deviceId?: string; name?: string };
         localName?: string;
@@ -213,26 +251,34 @@ export class GattSidecarProxy extends EventEmitter {
         allowDuplicates: false,
         scanMode: 2,
       });
-      await sleep(timeoutMs);
+      await sleepUntilAborted(timeoutMs, abort.signal);
       return { ok: true };
     } catch (e) {
+      // Cancel ended the scan: a clean empty success, as on desktop (the UI already cleared).
+      if (abort.signal.aborted) return { ok: true };
       const error = e instanceof Error ? e.message : String(e);
       const code = /permission|denied|unauthori/i.test(error) ? 'permission_denied' : 'scan_failed';
       this.emitIssue(code, error, sessionId);
       return { ok: false, code, error };
     } finally {
       off();
-      this.scanning = null;
+      release();
       await callNative(BLE, 'stopLEScan', {}).catch(() => {});
     }
   }
 
-  stopScan(sessionId: GattSessionProfile): Promise<void> {
+  async stopScan(sessionId: GattSessionProfile): Promise<void> {
     if (!isGattSessionProfile(sessionId)) {
-      return Promise.reject(new Error(`gatt stopScan: invalid session ${String(sessionId)}`));
+      throw new Error(`gatt stopScan: invalid session ${String(sessionId)}`);
     }
-    if (this.scanning === sessionId) return callNative(BLE, 'stopLEScan', {}).then(() => undefined);
-    return Promise.resolve();
+    // Only the session that owns the running scan may stop it; otherwise nothing to do.
+    if (this.scanning !== sessionId || !this.scanAbort) return;
+    this.scanAbort.abort();
+    try {
+      await callNative(BLE, 'stopLEScan', {});
+    } catch (e: unknown) {
+      console.debug('[mobile/gatt] stopScan', e instanceof Error ? e.message : String(e));
+    }
   }
 
   private enqueue<T>(s: Session, op: () => Promise<T>): Promise<T> {

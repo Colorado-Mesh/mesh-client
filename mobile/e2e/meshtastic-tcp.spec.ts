@@ -9,6 +9,7 @@ import net from 'node:net';
 
 import { expect, type Page, test } from '@playwright/test';
 
+import { OFFLINE_MESHTASTIC_IDENTITY_ID } from '../../src/shared/offlineProtocolIdentityIds';
 import { bootApp, type Harness, requireService, startHarness, unexpectedErrors } from './harness';
 
 const TARGET = process.env.MESHTASTICD ?? '127.0.0.1:4403';
@@ -114,12 +115,16 @@ test('connects to meshtasticd over TCP, loads the node, and sends on the primary
   await expect
     .poll(
       async () =>
-        page.evaluate(async (t) => {
-          const rows = (await window.electronAPI.db.getMessages(undefined, 200)) as {
-            payload?: string;
-          }[];
-          return rows.some((r) => r.payload === t);
-        }, text),
+        page.evaluate(
+          async ({ t, identityId }) => {
+            // A fresh profile's first connection reuses the offline identity's bucket.
+            const rows = (await window.electronAPI.db.getMessages(identityId, undefined, 200)) as {
+              payload?: string;
+            }[];
+            return rows.some((r) => r.payload === t);
+          },
+          { t: text, identityId: OFFLINE_MESHTASTIC_IDENTITY_ID },
+        ),
       { timeout: 20_000 },
     )
     .toBe(true);

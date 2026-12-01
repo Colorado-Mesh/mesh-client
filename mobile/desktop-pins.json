@@ -2,7 +2,7 @@
   "files": {
     "reticulum-sidecar/Cargo.toml": "7cf4f9026a6f680152a4f9e89326737e9c2397bba8e9eb9b805d6a442666fb83",
     "reticulum-sidecar/src/main.rs": "bd08cc4b327bad2e4d338ee8cbb3efacc88fd4f6a449c04777009a74398ddca0",
-    "src/main/gatt-sidecar-proxy.ts": "637e6f37db213a973948e553605ec0d99bdd9b8665a6e326ad2d66e115f3de9c",
+    "src/main/gatt-sidecar-proxy.ts": "33bc4f5b769c3c6f19e50f144167d6b092a11e43242c10875dd3deb9fe6dc111",
     "src/main/gps.ts": "09ee54cf2c2e1e79d868a5fa71d27aa790467b02d5ccb1a980ec5ae8897afbb4",
     "src/main/translation/loadTranslationManifest.ts": "c522bfab6f2fc9aa03b5c28f1b10d0777a53e2fa25468845778ca9165a107e24",
     "src/renderer/components/MeshcoreMqttIataSelect.tsx": "b8bfb98e26e016e55df4efb033faa9b16cc5605303cfd1763cb422b7fcabc3c8",
@@ -14,7 +14,7 @@
     "src/renderer/hooks/useMediaQuery.ts": "0593554c2ec5205eee32db00149709a3c40659f52b30c20989cf63bb55e398e9",
     "src/renderer/lib/bottomNav.ts": "059f0577831be43daffc9878cd63eb75e6526eb660a818c96d63de2ecd3c52ff",
     "src/renderer/lib/locationTrust.ts": "f5548789dc33c6f452870c30e579db6247e4e66c0521e140af2f828707d250e3",
-    "src/renderer/lib/settingsSearchEntries/app.ts": "0913224a7cf33ad8eefa11100b6f2299ea4f0280e8a3d7fa3694ddcc06ffbecb",
+    "src/renderer/lib/settingsSearchEntries/app.ts": "6a88abd399a6541960cd1e1763e31e0d88edd53317872d6340b1fb95234a69c6",
     "src/shared/rendererStorageIntent.ts": "88bcf5e8a67fca84ec59f2f91cb110fcba8ee17651536b2ba7206aafbfa88534"
   },
   "electronSurface": [

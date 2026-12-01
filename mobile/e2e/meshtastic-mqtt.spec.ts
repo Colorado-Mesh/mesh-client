@@ -11,6 +11,7 @@ import net from 'node:net';
 import { expect, test } from '@playwright/test';
 import mqtt from 'mqtt';
 
+import { OFFLINE_MESHTASTIC_IDENTITY_ID } from '../../src/shared/offlineProtocolIdentityIds';
 import { bootApp, type Harness, requireService, startHarness, unexpectedErrors } from './harness';
 
 const [HOST, PORT] = (process.env.MQTT_BROKER ?? '127.0.0.1:1883').split(':');
@@ -89,12 +90,20 @@ test('connects to an MQTT broker and receives a channel message', async ({ brows
             'msh/US/2/json/LongFast/!7e57a1b2',
             JSON.stringify({ type: 'text', from: 2119672242, channel: 0, payload: { text } }),
           );
-          return page.evaluate(async (t) => {
-            const rows = (await window.electronAPI.db.getMessages(undefined, 200)) as {
-              payload?: string;
-            }[];
-            return rows.some((r) => r.payload === t);
-          }, text);
+          return page.evaluate(
+            async ({ t, identityId }) => {
+              // MQTT-only rows land in the offline identity's bucket on a fresh profile.
+              const rows = (await window.electronAPI.db.getMessages(
+                identityId,
+                undefined,
+                200,
+              )) as {
+                payload?: string;
+              }[];
+              return rows.some((r) => r.payload === t);
+            },
+            { t: text, identityId: OFFLINE_MESHTASTIC_IDENTITY_ID },
+          );
         },
         { timeout: 30_000, intervals: [1_000] },
       )

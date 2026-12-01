@@ -7,6 +7,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { startMeshcoreRadio } from '../../e2e/fixtures/meshcore-radio';
+import { OFFLINE_MESHCORE_IDENTITY_ID } from '../../src/shared/offlineProtocolIdentityIds';
 import { bootApp, type Harness, startHarness, unexpectedErrors } from './harness';
 
 /** MeshCore companion command: send a channel text message. */
@@ -73,12 +74,20 @@ test('connects to a MeshCore companion over TCP, loads channels, receives and se
   await expect
     .poll(
       async () =>
-        page.evaluate(async (text) => {
-          const rows = (await window.electronAPI.db.getMeshcoreMessages(undefined, 200)) as {
-            payload?: string;
-          }[];
-          return rows.some((r) => r.payload?.includes(text));
-        }, body),
+        page.evaluate(
+          async ({ text, identityId }) => {
+            // A fresh profile's first connection reuses the offline identity's bucket.
+            const rows = (await window.electronAPI.db.getMeshcoreMessages(
+              identityId,
+              undefined,
+              200,
+            )) as {
+              payload?: string;
+            }[];
+            return rows.some((r) => r.payload?.includes(text));
+          },
+          { text: body, identityId: OFFLINE_MESHCORE_IDENTITY_ID },
+        ),
       { timeout: 20_000 },
     )
     .toBe(true);
