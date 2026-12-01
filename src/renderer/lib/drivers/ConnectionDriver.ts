@@ -331,23 +331,7 @@ class ConnectionDriver {
     await this.withLifecycle(async () => {
       const slot = this.slots.get(transportId);
       if (!slot) return;
-      try {
-        slot.teardown();
-      } catch (e) {
-        console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
-      }
-      await slot.protocol.destroyDevice(slot.handle).catch((e: unknown) => {
-        console.warn('mcL0823 [ConnectionDriver] destroy error ' + errLikeToLogString(e));
-      });
-      this.slots.delete(transportId);
-      removeTransport(slot.identityId, transportId);
-      const stillLive = [...this.slots.values()].some(
-        (s) => s.identityId === slot.identityId && s.type !== 'mqtt',
-      );
-      if (!stillLive) {
-        setConnection(slot.identityId, { status: 'disconnected' });
-        await this.releaseSerialHoldIfIdle(slot);
-      }
+      await this.destroySlot(slot);
     });
   }
 
@@ -361,21 +345,79 @@ class ConnectionDriver {
     await this.withLifecycle(async () => {
       const slot = this.slots.get(transportId);
       if (!slot) return;
-      try {
-        slot.teardown();
-      } catch (e) {
-        console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
-      }
-      this.slots.delete(transportId);
-      removeTransport(slot.identityId, transportId);
-      const stillLive = [...this.slots.values()].some(
-        (s) => s.identityId === slot.identityId && s.type !== 'mqtt',
-      );
-      if (!stillLive) {
-        setConnection(slot.identityId, { status: 'disconnected' });
-        await this.releaseSerialHoldIfIdle(slot);
-      }
+      await this.removeSlotWithoutDestroy(slot);
     });
+  }
+
+  /**
+   * Retire a superseded open in one lifecycle critical section: decide under the gate whether a
+   * live sibling already owns the session, then release or destroy exactly this slot.
+   *
+   * `sharedSession` also treats a different identity on the same protocol as a live owner
+   * (BLE/TCP/HTTP keep one main-process session), so the older open never closes it.
+   *
+   * @returns liveSibling true when another RF slot was preserved; the caller must not close a
+   * shared socket then.
+   */
+  async retireOpenTransport(
+    transportId: string,
+    opts: { sharedSession?: boolean } = {},
+  ): Promise<{ liveSibling: boolean }> {
+    return this.withLifecycle(async () => {
+      const slot = this.slots.get(transportId);
+      // Already retired by a racing cleanup: keep the shared session untouched.
+      if (!slot) return { liveSibling: true };
+      const liveSibling = [...this.slots.values()].some(
+        (s) =>
+          s.transportId !== transportId &&
+          s.type !== 'mqtt' &&
+          (s.identityId === slot.identityId ||
+            (opts.sharedSession === true && s.protocol.type === slot.protocol.type)),
+      );
+      if (liveSibling) {
+        await this.removeSlotWithoutDestroy(slot);
+        return { liveSibling: true };
+      }
+      await this.destroySlot(slot);
+      return { liveSibling: false };
+    });
+  }
+
+  private async removeSlotWithoutDestroy(slot: TransportSlot): Promise<void> {
+    try {
+      slot.teardown();
+    } catch (e) {
+      console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
+    }
+    this.slots.delete(slot.transportId);
+    removeTransport(slot.identityId, slot.transportId);
+    const stillLive = [...this.slots.values()].some(
+      (s) => s.identityId === slot.identityId && s.type !== 'mqtt',
+    );
+    if (!stillLive) {
+      setConnection(slot.identityId, { status: 'disconnected' });
+      await this.releaseSerialHoldIfIdle(slot);
+    }
+  }
+
+  private async destroySlot(slot: TransportSlot): Promise<void> {
+    try {
+      slot.teardown();
+    } catch (e) {
+      console.warn('mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(e));
+    }
+    await slot.protocol.destroyDevice(slot.handle).catch((e: unknown) => {
+      console.warn('mcL0823 [ConnectionDriver] destroy error ' + errLikeToLogString(e));
+    });
+    this.slots.delete(slot.transportId);
+    removeTransport(slot.identityId, slot.transportId);
+    const stillLive = [...this.slots.values()].some(
+      (s) => s.identityId === slot.identityId && s.type !== 'mqtt',
+    );
+    if (!stillLive) {
+      setConnection(slot.identityId, { status: 'disconnected' });
+      await this.releaseSerialHoldIfIdle(slot);
+    }
   }
 
   /**
@@ -535,20 +577,6 @@ class ConnectionDriver {
       if (slot.handle === handle) return slot.transportId;
     }
     return null;
-  }
-
-  /** True when the identity still has a live RF slot other than `transportId`. */
-  hasOtherRfSlot(identityId: IdentityId, transportId: string): boolean {
-    for (const slot of this.slots.values()) {
-      if (
-        slot.transportId !== transportId &&
-        slot.identityId === identityId &&
-        slot.type !== 'mqtt'
-      ) {
-        return true;
-      }
-    }
-    return false;
   }
 
   /** Latest inbound activity timestamp for an identity's RF transport (excludes MQTT). */

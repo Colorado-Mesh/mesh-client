@@ -19,6 +19,11 @@ async function refreshSessions(): Promise<WardriveSessionSummary[]> {
 
 async function refreshTrack(sessionId: string): Promise<void> {
   const { points } = await window.electronAPI.wardrive.getTrack(sessionId);
+  // The selection can change while the request is in flight; drop a stale response rather
+  // than painting a track the user is no longer looking at.
+  const { previewSessionId, activeSession } = useWardriveStore.getState();
+  const selectedId = previewSessionId ?? activeSession?.id ?? null;
+  if (selectedId !== sessionId) return;
   useWardriveStore.getState().setTrackPoints(points);
 }
 
@@ -79,8 +84,10 @@ export function WardriveMapControls({
   }, []);
 
   useEffect(() => {
-    // A selected past session owns the track layer; keep the live track from overwriting it.
-    if (!activeSession?.id || previewSessionId) return;
+    // A selected *past* session owns the track layer; keep the live track from overwriting it.
+    // Previewing the active recording must not stop its own live refresh.
+    if (!activeSession?.id) return;
+    if (previewSessionId && previewSessionId !== activeSession.id) return;
     const id = window.setInterval(() => {
       void safeRefreshTrack(activeSession.id);
     }, 8_000);

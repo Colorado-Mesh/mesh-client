@@ -542,11 +542,16 @@ export default function RepeatersPanel({
   const meshcoreContactsIdentityId = useSyncExternalStore(subscribeMeshProfileState, () =>
     getIdentityIdForProtocolClear('meshcore'),
   );
+  const contactsRequestSeqRef = useRef(0);
 
   useEffect(() => {
+    const seq = ++contactsRequestSeqRef.current;
+    // A profile switch invalidates the previous bucket; do not show its signal values.
+    setMeshcoreContactsDb(new Map());
     void window.electronAPI.db
       .getMeshcoreContacts(meshcoreContactsIdentityId)
       .then((rows) => {
+        if (seq !== contactsRequestSeqRef.current) return;
         const m = new Map<
           number,
           {

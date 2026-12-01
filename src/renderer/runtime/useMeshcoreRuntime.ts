@@ -5380,7 +5380,7 @@ export function useMeshcoreRuntime() {
         meshcorePendingDriverIdentityRef.current = opened.driverIdentityId;
         if (meshcoreSetupGenerationRef.current !== connectSetupGen) {
           meshcorePendingDriverIdentityRef.current = null;
-          await retireSupersededMeshcoreOpen(opened.transportId, opened.driverIdentityId, type);
+          await retireSupersededMeshcoreOpen(opened.transportId, type);
           throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
         }
         await attachRfSession(opened.driverIdentityId, type);
@@ -5422,6 +5422,10 @@ export function useMeshcoreRuntime() {
           );
         }
       } catch (err) {
+        // A newer connect owns the generation now; do not tear down the winner's session.
+        if (meshcoreSetupGenerationRef.current !== connectSetupGen) {
+          throw err;
+        }
         const isSetupAbort = isMeshcoreSetupAbortError(err);
         if (isSetupAbort) {
           await handleRfConnectFailure(type, opened?.driverIdentityId);
@@ -5511,11 +5515,7 @@ export function useMeshcoreRuntime() {
           ) {
             const stalePort = getSerialPortFromMeshcoreConnection(opened.conn);
             // A live winner owns the port; only release the hold when this attempt was alone.
-            const winnerAlive = await retireSupersededMeshcoreOpen(
-              opened.transportId,
-              opened.driverIdentityId,
-              'serial',
-            );
+            const winnerAlive = await retireSupersededMeshcoreOpen(opened.transportId, 'serial');
             if (!winnerAlive) {
               await releasePublishedSerialOpenHoldIfMatch('meshcore', stalePort);
             }

@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildDevConcurrentlyArgs, resolveDevExitCode, runDev } from './run-dev.mjs';
@@ -181,7 +183,7 @@ describe('run-dev', () => {
         [...arg.matchAll(/--outfile=dist-electron\/main\/([A-Za-z0-9._-]+\.js)/g)].map((m) => m[1]),
       ),
     );
-    const waited = Object.values(DEV_ELECTRON_BUNDLE_PATHS).map((p) => p.split('/').pop());
+    const waited = Object.values(DEV_ELECTRON_BUNDLE_PATHS).map((p) => path.basename(p));
     expect(waited.filter((name) => !built.has(name))).toEqual([]);
   });
 
