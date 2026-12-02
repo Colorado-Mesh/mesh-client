@@ -628,7 +628,7 @@ RATSPEAK_RELEASE_WATCH_ENTRIES=(
 MECP_UPSTREAM_WATCH_ENTRIES=(
   'mecp-org/mecp-app||MECP engine (vendored in renderer)|file:engine/src@59090c8d157754216261018aba1bdae61c28184d'
   'mecp-org/MECP||MECP language packs (vendored in renderer)|file:languages@6ff3deaf13425a58c2a296df6814d1612cd168a0'
-  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@c53666c0a18f95caf740f76c416fff392146f173'
+  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@0b6b26c54b692c4b398966edb579dd3778a8a4f8'
 )
 
 # MeshCom firmware wire contract (no npm SDK). Format matches RATSPEAK_RELEASE_WATCH_ENTRIES.
