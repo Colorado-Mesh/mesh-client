@@ -4506,6 +4506,7 @@
     "iconColor": "Avatar-Farbe",
     "iconColorAria": "Peer-Avatar-Farbe",
     "saveContact": "Als Kontakt speichern",
+    "saveContactFailed": "Dieser Kontakt konnte nicht gespeichert werden.",
     "removeContact": "Kontakt entfernen",
     "removeContactConfirmTitle": "Kontakt entfernen?",
     "probeOk": "Sonde OK — Weg erreichbar.",

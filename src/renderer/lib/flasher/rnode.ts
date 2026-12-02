@@ -131,10 +131,28 @@ export class RNode {
 
   private async write(bytes: number[] | Uint8Array): Promise<void> {
     const writer = this.writable.getWriter();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await writer.write(new Uint8Array(bytes));
+      const pending = writer.write(new Uint8Array(bytes));
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          // Abort the pending write so its writer lock is released before the port closes.
+          void writer
+            .abort()
+            .catch(() => {})
+            .finally(() => {
+              reject(new Error('RNODE_COMMAND_TIMEOUT'));
+            });
+        }, RNODE_COMMAND_TIMEOUT_MS);
+      });
+      await Promise.race([pending, timeout]);
     } finally {
-      writer.releaseLock();
+      if (timer) clearTimeout(timer);
+      try {
+        writer.releaseLock();
+      } catch (e: unknown) {
+        console.debug('[renderer/lib/flasher/rnode] catch:', e);
+      }
     }
   }
 

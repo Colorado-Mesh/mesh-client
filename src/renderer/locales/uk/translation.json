@@ -4590,6 +4590,7 @@
     "iconColor": "Колір аватара",
     "iconColorAria": "Колір однорангового аватара",
     "saveContact": "Зберегти як контакт",
+    "saveContactFailed": "Не вдалося зберегти цей контакт.",
     "removeContact": "Видалити контакт",
     "removeContactConfirmTitle": "Видалити контакт?",
     "probeOk": "Зонд OK — шлях досяжний.",

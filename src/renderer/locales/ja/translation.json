@@ -4506,6 +4506,7 @@
     "iconColor": "アバターの色",
     "iconColorAria": "ピアアバターの色",
     "saveContact": "連絡先として保存",
+    "saveContactFailed": "この連絡先を保存できませんでした。",
     "removeContact": "連絡先を削除",
     "removeContactConfirmTitle": "連絡先を削除",
     "probeOk": "プローブOK —到達可能なパス。",

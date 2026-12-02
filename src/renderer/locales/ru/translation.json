@@ -4590,6 +4590,7 @@
     "iconColor": "Цвет иконы Аватара",
     "iconColorAria": "Цвет однорангового аватара",
     "saveContact": "Сохранить как контакт",
+    "saveContactFailed": "Не удалось сохранить этот контакт.",
     "removeContact": "Удалить контакт",
     "removeContactConfirmTitle": "Удалить контакт?",
     "probeOk": "Зонд в порядке — путь достижим.",

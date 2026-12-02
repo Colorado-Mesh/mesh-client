@@ -1431,6 +1431,7 @@ function AppContent() {
   const meshtasticDbRefresh = useProtocolDbRefresh('meshtastic', meshtasticIdentityId);
   const meshcoreDbRefresh = useProtocolDbRefresh('meshcore', meshcoreIdentityId);
   const reticulumDbRefresh = useProtocolDbRefresh('reticulum', reticulumIdentityId);
+  const meshcomDbRefresh = useProtocolDbRefresh('meshcom', meshcomIdentityId);
   const { refreshAllFromDb: refreshMeshtasticAllFromDb } = meshtasticDbRefresh;
   const { refreshAllFromDb: refreshMeshcoreAllFromDb } = meshcoreDbRefresh;
   const { refreshAllFromDb: refreshReticulumAllFromDb } = reticulumDbRefresh;
@@ -4374,16 +4375,29 @@ function AppContent() {
     refreshNodesFromDb: refreshMeshcoreNodesInStore,
     refreshMessagesFromDb: refreshMeshcoreMessagesInStore,
   } = meshcoreDbRefresh;
+  const {
+    refreshNodesFromDb: refreshMeshcomNodesInStore,
+    refreshMessagesFromDb: refreshMeshcomMessagesInStore,
+  } = meshcomDbRefresh;
 
   const refreshNodesFromDb = useCallback(() => {
-    if (capabilities.hasRemoteAdmin) {
+    if (protocol === 'meshcom') {
+      // MeshCom nodes are contacts; replace so a DB clear also empties the live bucket.
+      void refreshMeshcomNodesInStore({ nodesMode: 'replace' });
+    } else if (capabilities.hasRemoteAdmin) {
       // Meshtastic runtime refresh already replace-syncs the identity node store.
       void panelActions.refreshNodesFromDb();
     } else {
       void panelActions.refreshNodesFromDb();
       void refreshMeshcoreNodesInStore({ nodesMode: 'replace' });
     }
-  }, [capabilities.hasRemoteAdmin, panelActions, refreshMeshcoreNodesInStore]);
+  }, [
+    capabilities.hasRemoteAdmin,
+    panelActions,
+    protocol,
+    refreshMeshcomNodesInStore,
+    refreshMeshcoreNodesInStore,
+  ]);
 
   const refreshMessagesFromDb = useCallback(
     (opts?: MessageClearRefreshOptions) => {
@@ -4395,7 +4409,9 @@ function AppContent() {
       const messagesMode = replace ? 'replace' : 'upsert';
       const replaceFromDb = replace;
 
-      if (capabilities.hasRemoteAdmin) {
+      if (protocol === 'meshcom') {
+        void refreshMeshcomMessagesInStore({ messagesMode });
+      } else if (capabilities.hasRemoteAdmin) {
         void panelActions.refreshMessagesFromDb({ replaceFromDb });
         void refreshMeshtasticMessagesInStore({ messagesMode });
       } else {
@@ -4424,6 +4440,7 @@ function AppContent() {
       capabilities.hasRemoteAdmin,
       capabilities.hasRoomServersPanel,
       refreshMeshtasticMessagesInStore,
+      refreshMeshcomMessagesInStore,
       refreshMeshcoreMessagesInStore,
     ],
   );

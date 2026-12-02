@@ -250,8 +250,8 @@ Defaults for new/incomplete configs: `share_instance = No` and `instance_name = 
 
 **Pick device** opens a modal for serial or BLE selection:
 
-- **Serial:** lists `GET /api/v1/serial/ports` with refresh; manual path entry supported
-- **BLE RNode / BLE Peer:** runs `GET /api/v1/ble/scan` with `mode=rnode` or `mode=peer` (8 s timeout); may return `scan_busy` while Meshtastic/MeshCore hold an active GATT scan
+- **Serial:** lists `GET /api/v1/serial/ports` with refresh; manual path entry supported. Windows now enumerates COM ports (friendly USB product label when known); macOS lists `/dev/cu.*`; Linux lists `ttyUSB*`/`ttyACM*`.
+- **BLE RNode / BLE Peer:** runs `GET /api/v1/ble/scan` with `mode=rnode` or `mode=peer` (8 s timeout); may return `scan_busy` while Meshtastic/MeshCore hold an active GATT scan. Wi-Fi RNodes are **not discovered** — provision over USB, then enter `tcp://host:7633`.
 - Sidecar exposes `GET /api/v1/ble/availability` for permission / adapter state; LoRa GATT uses `/api/v1/gatt/*` (see [Sidecar IPC](reticulum-sidecar-ipc.md))
 
 When multiple enabled local RNode interfaces are connected, the interface list shows which row is **primary**; use **Set as primary** to reorder via `primary-local-rnode` (see [Sidecar IPC](reticulum-sidecar-ipc.md)).

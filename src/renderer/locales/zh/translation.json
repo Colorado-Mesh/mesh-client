@@ -4506,6 +4506,7 @@
     "iconColor": "头像颜色",
     "iconColorAria": "头像颜色",
     "saveContact": "另存为联系人",
+    "saveContactFailed": "无法保存此联系人。",
     "removeContact": "移除联系人",
     "removeContactConfirmTitle": "移除联系人",
     "probeOk": "探测正常—路径可达。",

@@ -100,6 +100,51 @@ export function pruneMeshcomContactsByCountOn(db: NodeSqliteDB, cap: number): nu
   );
 }
 
+/** Distinct saved message channels for one MeshCom identity (ALL / DM / GRC). */
+export function listMeshcomMessageChannelsOn(
+  db: NodeSqliteDB,
+  identityId: string,
+): { channel: number }[] {
+  return db
+    .prepareOnce(
+      `SELECT DISTINCT channel_idx AS channel FROM meshcom_messages
+       WHERE identity_id = @identity AND channel_idx IS NOT NULL
+       ORDER BY channel_idx`,
+    )
+    .all({ identity: identityId }) as { channel: number }[];
+}
+
+/** Clear one MeshCom identity's saved messages (all channels). Also drops pre-rebind `*` rows. */
+export function clearMeshcomMessagesOn(db: NodeSqliteDB, identityId: string): number {
+  const result = db
+    .prepareOnce(`DELETE FROM meshcom_messages WHERE identity_id = ? OR identity_id = '*'`)
+    .run(identityId);
+  return Number(result.changes);
+}
+
+/** Clear one MeshCom identity's saved messages for a single channel (-1 / 0 / GRC id). */
+export function clearMeshcomMessagesByChannelOn(
+  db: NodeSqliteDB,
+  identityId: string,
+  channelIdx: number,
+): number {
+  const result = db
+    .prepareOnce(
+      `DELETE FROM meshcom_messages
+       WHERE (identity_id = ? OR identity_id = '*') AND channel_idx = ?`,
+    )
+    .run(identityId, channelIdx);
+  return Number(result.changes);
+}
+
+/** Clear one MeshCom identity's saved contacts (App → Clear Nodes). */
+export function clearMeshcomContactsOn(db: NodeSqliteDB, identityId: string): number {
+  const result = db
+    .prepareOnce(`DELETE FROM meshcom_contacts WHERE identity_id = ? OR identity_id = '*'`)
+    .run(identityId);
+  return Number(result.changes);
+}
+
 function clampMeshcomContactCap(maxCount: unknown): number | null {
   if (typeof maxCount !== 'number' || !Number.isFinite(maxCount) || maxCount < 1) {
     return null;
@@ -701,6 +746,73 @@ export function registerMeshcomDbIpcHandlers({ ipcMain, assertIpcSender }: Meshc
       return { changes };
     } catch (err) {
       finishDbIpcHandler('db:pruneMeshcomMessagesByCount', err);
+    }
+  });
+
+  ipcMain.handle('db:getMeshcomMessageChannels', (event, identityId?: unknown) => {
+    try {
+      assertIpcSender(event, 'db:getMeshcomMessageChannels');
+      const db = getDbForIpc('db:getMeshcomMessageChannels');
+      if (!db) return [];
+      const identity = clampStr(identityId, MAX_IDENTITY_LEN);
+      if (!identity) throw new Error('db:getMeshcomMessageChannels: identityId required');
+      return listMeshcomMessageChannelsOn(db, identity);
+    } catch (err) {
+      finishDbIpcHandler('db:getMeshcomMessageChannels', err);
+    }
+  });
+
+  ipcMain.handle('db:clearMeshcomMessages', (event, identityId?: unknown) => {
+    try {
+      assertIpcSender(event, 'db:clearMeshcomMessages');
+      const db = getDbForIpc('db:clearMeshcomMessages');
+      if (!db) return { changes: 0 };
+      const identity = clampStr(identityId, MAX_IDENTITY_LEN);
+      if (!identity) throw new Error('db:clearMeshcomMessages: identityId required');
+      const changes = clearMeshcomMessagesOn(db, identity);
+      console.debug(`[IPC] db:clearMeshcomMessages: deleted ${changes} messages`);
+      return { changes };
+    } catch (err) {
+      finishDbIpcHandler('db:clearMeshcomMessages', err);
+    }
+  });
+
+  ipcMain.handle(
+    'db:clearMeshcomMessagesByChannel',
+    (event, channelIdx: unknown, identityId?: unknown) => {
+      try {
+        assertIpcSender(event, 'db:clearMeshcomMessagesByChannel');
+        const db = getDbForIpc('db:clearMeshcomMessagesByChannel');
+        if (!db) return { changes: 0 };
+        const identity = clampStr(identityId, MAX_IDENTITY_LEN);
+        if (!identity) throw new Error('db:clearMeshcomMessagesByChannel: identityId required');
+        const channel = Number(channelIdx);
+        if (!isValidMeshcomDbChannelIdx(channel)) {
+          throw new Error('db:clearMeshcomMessagesByChannel: channel invalid');
+        }
+        const changes = clearMeshcomMessagesByChannelOn(db, identity, channel);
+        console.debug(
+          `[IPC] db:clearMeshcomMessagesByChannel: deleted ${changes} messages for channel ${channel}`,
+        );
+        return { changes };
+      } catch (err) {
+        finishDbIpcHandler('db:clearMeshcomMessagesByChannel', err);
+      }
+    },
+  );
+
+  ipcMain.handle('db:clearMeshcomContacts', (event, identityId?: unknown) => {
+    try {
+      assertIpcSender(event, 'db:clearMeshcomContacts');
+      const db = getDbForIpc('db:clearMeshcomContacts');
+      if (!db) return { changes: 0 };
+      const identity = clampStr(identityId, MAX_IDENTITY_LEN);
+      if (!identity) throw new Error('db:clearMeshcomContacts: identityId required');
+      const changes = clearMeshcomContactsOn(db, identity);
+      console.debug(`[IPC] db:clearMeshcomContacts: deleted ${changes} contacts`);
+      return { changes };
+    } catch (err) {
+      finishDbIpcHandler('db:clearMeshcomContacts', err);
     }
   });
 

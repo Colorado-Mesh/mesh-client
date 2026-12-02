@@ -54,10 +54,12 @@ import {
 } from '../lib/fontScale';
 import type { OurPosition } from '../lib/gpsSource';
 import { getIdentityIdForProtocol, getIdentityIdForProtocolClear } from '../lib/identityByProtocol';
+import { meshcomGrcChannelLabel } from '../lib/meshcom/meshcomGrcGroups';
 import {
   acknowledgeMeshcomLicense,
   isMeshcomLicenseAcknowledged,
 } from '../lib/meshcom/meshcomLicenseAck';
+import { meshcomPersistIdentityId } from '../lib/meshcom/meshcomPersistIdentity';
 import {
   DEFAULT_MESSAGE_RETENTION,
   MESSAGE_RETENTION_KEYS,
@@ -1080,6 +1082,15 @@ export default function AppPanel({
         .catch((e: unknown) => {
           console.debug('[AppPanel] getMeshcoreMessageChannels ' + errLikeToLogString(e));
         });
+    } else if (protocol === 'meshcom') {
+      window.electronAPI.db
+        .getMeshcomMessageChannels(meshcomPersistIdentityId())
+        .then((rows) => {
+          setMsgChannels([...new Set(rows.map((r) => r.channel))].sort((a, b) => a - b));
+        })
+        .catch((e: unknown) => {
+          console.debug('[AppPanel] getMeshcomMessageChannels ' + errLikeToLogString(e));
+        });
     } else {
       window.electronAPI.db
         .getMessageChannels()
@@ -1104,6 +1115,12 @@ export default function AppPanel({
 
   const getChannelLabel = useCallback(
     (ch: number) => {
+      if (protocol === 'meshcom') {
+        // MeshCom: 0 = ALL, -1 = DM, positive = GRC group.
+        if (ch === 0) return t('meshcom.channelAll');
+        if (ch < 0) return t('radioPanel.directMessages');
+        return meshcomGrcChannelLabel(ch, (id) => t('meshcom.channelGroup', { id }));
+      }
       if (ch === -1) return t('radioPanel.directMessages');
       if (ch === -2) return t('appPanel.roomMessages');
       const named = channels.find((c) => c.index === ch);
@@ -1111,7 +1128,7 @@ export default function AppPanel({
         ? t('appPanel.channelOption', { index: ch, name: named.name })
         : t('appPanel.channelOptionUnnamed', { index: ch });
     },
-    [channels, t],
+    [channels, protocol, t],
   );
 
   // ─── Confirmation flow ──────────────────────────────────────
@@ -3407,6 +3424,11 @@ export default function AppPanel({
                 confirmLabel: t('appPanel.clearNodesConfirmLabel', { count: nodeCount }),
                 danger: true,
                 action: async () => {
+                  if (protocol === 'meshcom') {
+                    // MeshCom nodes are its saved contacts; `db.clearNodes` is Meshtastic-only.
+                    await window.electronAPI.db.clearMeshcomContacts(meshcomPersistIdentityId());
+                    return;
+                  }
                   await window.electronAPI.db.clearNodes();
                 },
               });
@@ -3548,6 +3570,40 @@ export default function AppPanel({
                   action: async () => {
                     if (!reticulumIdentityId) return;
                     await window.electronAPI.db.clearReticulumMessages(reticulumIdentityId);
+                  },
+                });
+                return;
+              }
+              if (protocol === 'meshcom') {
+                const isAll = clearChannelTarget === CLEAR_ALL_CHANNELS_VALUE;
+                const channelName = isAll ? '' : getChannelLabel(clearChannelTarget);
+                executeWithConfirmation({
+                  actionId: 'clearMessages',
+                  title: t('appPanel.clearMessagesTitle'),
+                  message: isAll
+                    ? t('appPanel.clearMessagesAllConfirm', { count: messageCount })
+                    : t('appPanel.clearMessagesChannelConfirm', { channel: channelName }),
+                  confirmLabel: isAll
+                    ? t('appPanel.clearMessagesAllConfirmLabel', { count: messageCount })
+                    : t('appPanel.clearMessagesChannelConfirmLabel', { channel: channelName }),
+                  danger: true,
+                  messageClearMeta: isAll
+                    ? { clearedAll: true, replaceFromDb: true, messagesMode: 'replace' }
+                    : {
+                        clearedChannel: clearChannelTarget,
+                        replaceFromDb: true,
+                        messagesMode: 'replace',
+                      },
+                  action: async () => {
+                    const identityId = meshcomPersistIdentityId();
+                    if (isAll) {
+                      await window.electronAPI.db.clearMeshcomMessages(identityId);
+                    } else {
+                      await window.electronAPI.db.clearMeshcomMessagesByChannel(
+                        clearChannelTarget,
+                        identityId,
+                      );
+                    }
                   },
                 });
                 return;

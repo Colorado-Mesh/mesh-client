@@ -1804,6 +1804,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_urlencoded",
+ "serialport",
  "sha2",
  "subtle",
  "tempfile",

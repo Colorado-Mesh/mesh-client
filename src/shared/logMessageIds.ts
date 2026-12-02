@@ -1569,6 +1569,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1558: 'src/renderer/components/MeshProfileSwitcher.tsx:switch',
   mcL1559: 'src/renderer/components/MeshProfilesSection.tsx:switch',
   mcL1560: 'src/renderer/lib/protocolFilterStorage.ts:persist',
+  mcL1561: 'src/renderer/stores/reticulumPeerStore.ts:saveContact',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

@@ -1160,6 +1160,8 @@ export const appSurface: SettingsSearchSurface = {
     'meshcom.licenseNoticeTitle': 'MeshCom license acknowledgment dialog title',
     'meshcom.licenseNoticeBody': 'MeshCom license acknowledgment dialog body',
     'meshcom.licenseNoticeAccept': 'MeshCom license acknowledgment confirm button',
+    'meshcom.channelAll': 'channel label in the Clear Messages picker, not a setting',
+    'meshcom.channelGroup': 'channel label in the Clear Messages picker, not a setting',
     'localApi.*Hint': 'help text under a control; the control is indexed',
     'localApi.description': 'section prose for the indexed Local API card',
     'localApi.listening': 'status line when the server is up; enable is indexed',

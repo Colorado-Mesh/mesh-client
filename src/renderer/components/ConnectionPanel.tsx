@@ -576,11 +576,15 @@ export default function ConnectionPanel({
   const [connectionType, setConnectionType] = useState<ConnectionType>('ble');
   const [httpAddress, setHttpAddress] = useState(() => {
     const last = loadLastConnection(protocol);
-    if (last?.httpAddress && (last.type === 'http' || last.type === 'udp')) {
+    if (
+      last?.httpAddress &&
+      (last.type === 'http' || last.type === 'udp' || last.type === 'netconsole')
+    ) {
       return last.httpAddress;
     }
-    if (protocol === 'meshcom') return '127.0.0.1:8001';
-    return 'meshtastic.local';
+    // MeshCom EXTUDP / KISS / NET Console need a real gateway address; never prefill the
+    // KISS loopback port, which is meaningless for UDP and misleads on first run.
+    return protocol === 'meshcom' ? '' : 'meshtastic.local';
   });
   const [tcpAddress, setTcpAddress] = useState(() => {
     // Meshtastic native TCP only — MeshCom KISS uses httpAddress / host:port fields.
@@ -1518,10 +1522,13 @@ export default function ConnectionPanel({
         setHttpAddress(loaded.httpAddress);
         setConnectionType('udp');
       } else if (loaded?.type === 'ble' || loaded?.type === 'serial') {
+        // Do not carry another protocol's address into MeshCom; UDP/KISS/NET Console
+        // fields must start empty until the user enters a gateway.
+        setHttpAddress('');
         setConnectionType(loaded.type);
       } else {
         setConnectionType('ble');
-        setHttpAddress('127.0.0.1:8001');
+        setHttpAddress('');
       }
     } else if (protocol === 'meshtastic') {
       if (loaded?.type === 'http' && loaded.httpAddress) {
@@ -5246,7 +5253,8 @@ export default function ConnectionPanel({
                   state.status === 'connecting' ||
                   ((connectionType === 'http' ||
                     connectionType === 'tcp' ||
-                    connectionType === 'udp') &&
+                    connectionType === 'udp' ||
+                    connectionType === 'netconsole') &&
                     !activeHostAddress.trim())
                 }
               >

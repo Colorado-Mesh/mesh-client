@@ -4552,6 +4552,7 @@
     "iconColor": "Barva avatara",
     "iconColorAria": "Barva avatara vrstevníka",
     "saveContact": "Uložit jako kontakt",
+    "saveContactFailed": "Kontakt se nepodařilo uložit.",
     "removeContact": "Odstraňte kontaktní",
     "removeContactConfirmTitle": "Odstraňte kontaktní",
     "probeOk": "Sonda OK — cesta dosažitelná.",

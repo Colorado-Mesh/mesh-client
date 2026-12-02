@@ -13,10 +13,14 @@ const MESHCOM_DB_IPC_CHANNELS = [
   'db:saveMeshcomMessage',
   'db:updateMeshcomMessageStatus',
   'db:pruneMeshcomMessagesByCount',
+  'db:getMeshcomMessageChannels',
+  'db:clearMeshcomMessages',
+  'db:clearMeshcomMessagesByChannel',
   'db:getMeshcomContacts',
   'db:saveMeshcomContact',
   'db:pruneMeshcomContactsByCount',
   'db:deleteMeshcomContact',
+  'db:clearMeshcomContacts',
   'db:rebindMeshcomIdentity',
 ] as const;
 
@@ -34,7 +38,13 @@ export function registerMeshcomDbIpcFallbackHandlers(deps: MeshcomDbIpcFallbackD
   for (const channel of MESHCOM_DB_IPC_CHANNELS) {
     ipcMain.handle(channel, (event) => {
       assertIpcSender(event, channel);
-      if (channel === 'db:getMeshcomMessages' || channel === 'db:getMeshcomContacts') return [];
+      if (
+        channel === 'db:getMeshcomMessages' ||
+        channel === 'db:getMeshcomMessageChannels' ||
+        channel === 'db:getMeshcomContacts'
+      ) {
+        return [];
+      }
       return { changes: 0 };
     });
   }
