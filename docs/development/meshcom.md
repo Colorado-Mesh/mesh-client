@@ -31,6 +31,8 @@ ICSSW companion auth is **client-proves-password** only: the TCP peer sends `NON
 
 SQLite tables `meshcom_messages` / `meshcom_contacts` with IPC `db:*Meshcom*`. Hydration via `hydrateIdentityStoresFromDb('meshcom', …)`.
 
+**App → Danger zone is protocol-aware:** **Clear Messages** uses `db:getMeshcomMessageChannels` + `db:clearMeshcomMessages` / `db:clearMeshcomMessagesByChannel` (channel `0` = ALL, `-1` = DM, positive = GRC id) and then rehydrates MeshCom from SQLite; it never touches the Meshtastic `messages` table. **Clear All Nodes** uses `db:clearMeshcomContacts` (MeshCom nodes are its saved contacts) and replaces the MeshCom node bucket. Both are scoped to `meshcomPersistIdentityId()` (`offline-meshcom`) plus pre-rebind `*` rows.
+
 ## Licensed amateur radio notice
 
 MeshCom operates on region-selected ham LoRa frequencies (`--setctry` / Country Setting — worldwide profiles in `meshcomCountryProfiles.ts`). First enable in App → Protocols requires an i18n acknowledgment (`meshcom.licenseNotice*`); Connection panel shows a persistent hint. Distinct from Meshtastic’s licensed-ham frequency unlock toggle.
@@ -169,6 +171,8 @@ BLE HELLO `TYP` **MH** JSON and serial `--mheard` rows parse into `node_info` / 
 ## EXTUDP local bind (UDP 1799)
 
 Each Mesh Client instance binds **one** local UDP socket on **1799** for EXTUDP (`udp-bridge.ts`). A second copy of the app on the same machine, or another process holding that port, yields `EADDRINUSE` on connect — disconnect other copies or stop the conflicting process, then retry.
+
+**Device address:** the MeshCom address field is shared by EXTUDP / KISS TCP / NET Console. With no saved connection it starts **empty** — never prefill the KISS loopback (`127.0.0.1:8001`), which is meaningless for EXTUDP. Enter the gateway's LAN address (`192.168.1.x`) or restore a saved connection; KISS/NET placeholders include the port.
 
 At connect, the bridge resolves a hostname to a canonical IPv4 and filters inbound datagrams to that peer (not the unresolved hostname string).
 

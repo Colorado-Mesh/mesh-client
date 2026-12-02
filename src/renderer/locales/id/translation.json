@@ -4506,6 +4506,7 @@
     "iconColor": "Warna avatar",
     "iconColorAria": "Warna avatar sejawat",
     "saveContact": "Simpan sebagai kontak",
+    "saveContactFailed": "Tidak dapat menyimpan kontak ini.",
     "removeContact": "Hapus kontak",
     "removeContactConfirmTitle": "Hapus kontak",
     "probeOk": "Probe OK — jalur dapat dijangkau.",

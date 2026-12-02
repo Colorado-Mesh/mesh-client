@@ -4506,6 +4506,7 @@
     "iconColor": "아바타 색상",
     "iconColorAria": "피어 아바타 색상",
     "saveContact": "연락처로 저장",
+    "saveContactFailed": "이 연락처를 저장할 수 없습니다.",
     "removeContact": "연락처 삭제",
     "removeContactConfirmTitle": "연락처 삭제",
     "probeOk": "프로브 확인 — 경로에 도달할 수 있습니다.",

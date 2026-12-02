@@ -10,7 +10,10 @@ import { pubkeyToNodeId } from '@/renderer/lib/meshcoreUtils';
 import { getOfflineIdentityIdForProtocol } from '@/renderer/lib/offlineProtocolIdentities';
 import { extractLxmfPayloadFromSendResponse } from '@/renderer/lib/reticulum/lxmfSendResponse';
 import { registerReticulumKnownIdentity } from '@/renderer/lib/reticulum/reticulumSidecarReads';
-import { refreshReticulumPeersFromSidecar } from '@/renderer/stores/reticulumPeerStore';
+import {
+  refreshReticulumPeersFromSidecar,
+  useReticulumPeerStore,
+} from '@/renderer/stores/reticulumPeerStore';
 import { hexToBytesExact } from '@/shared/hexBytes';
 import type { MeshClientDeepLink } from '@/shared/meshClientDeepLink';
 import { paperErrorToI18n } from '@/shared/reticulumPaperErrors';
@@ -34,6 +37,7 @@ export async function applyLxmaContactImport(opts: {
     };
   }
   try {
+    useReticulumPeerStore.getState().restoreDismissedContact(opts.destinationHash);
     await window.electronAPI.db.upsertReticulumDestination({
       destination_hash: opts.destinationHash,
       display_name: opts.displayName ?? null,
@@ -57,6 +61,9 @@ export async function applyLxmContactImport(opts: {
   asSavedContact?: boolean;
 }): Promise<DeepLinkApplyResult> {
   try {
+    if (opts.asSavedContact) {
+      useReticulumPeerStore.getState().restoreDismissedContact(opts.destinationHash);
+    }
     await window.electronAPI.db.upsertReticulumDestination({
       destination_hash: opts.destinationHash,
       display_name: opts.name ?? null,

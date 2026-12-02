@@ -37,6 +37,7 @@ import {
 import type { TeamLinkCandidate } from '@/renderer/lib/teamRoster/durableKey';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useBlockStore } from '@/renderer/stores/blockStore';
+import { useFriendsStore } from '@/renderer/stores/friendsStore';
 import { useReticulumIdentityActivityStore } from '@/renderer/stores/reticulumIdentityActivityStore';
 import {
   refreshReticulumPeersFromSidecar,
@@ -80,6 +81,19 @@ export default function ReticulumPeerDetailModal({
 
   const identityId =
     getIdentityIdForProtocol('reticulum') ?? getOfflineIdentityIdForProtocol('reticulum');
+  // Friends key on the LXMF delivery node id (Friends rows open DMs), not the raw path aspect.
+  const friendIdentityId = getIdentityIdForProtocol('reticulum');
+  const friendDestination = useMemo(
+    () => resolveReticulumChatLxmfDestination(peerHash),
+    [peerHash],
+  );
+  const friendNodeId =
+    friendDestination.status === 'ok' ? reticulumHashToNodeId(friendDestination.hash) : null;
+  const isFriend = useFriendsStore((s) =>
+    friendIdentityId != null && friendNodeId != null
+      ? s.isFriend(friendIdentityId, friendNodeId)
+      : false,
+  );
   const isBlocked = useBlockStore((s) => s.isBlocked(peerHash, 'reticulum'));
   const blockContact = useBlockStore((s) => s.block);
   const unblockContact = useBlockStore((s) => s.unblock);
@@ -429,30 +443,29 @@ export default function ReticulumPeerDetailModal({
   };
 
   const saveAsContact = useCallback(async () => {
-    if (!peer) return;
+    if (!peer) {
+      addToast(t('peerDetailModal.saveContactFailed'), 'error');
+      return;
+    }
     setBusy(true);
     try {
       const key = canonicalizeReticulumDestinationHash(peerHash);
       if (!key) {
         console.warn('mcL0571 [ReticulumPeerDetailModal] save contact invalid hash');
+        addToast(t('peerDetailModal.saveContactFailed'), 'error');
         return;
       }
       const label = resolveReticulumPeerLabel(peer, peer.display_name);
-      await window.electronAPI.db.upsertReticulumDestination({
-        destination_hash: key,
-        display_name: label,
-        last_heard: Math.floor(Date.now() / 1000),
-        is_contact: true,
-        favorited: Boolean(peer.favorited),
-      });
+      await useReticulumPeerStore.getState().saveContact(key, { display_name: label });
       registerReticulumDestinationHash(reticulumHashToNodeId(key), key);
       await refreshReticulumPeersFromSidecar();
     } catch (e) {
       console.warn('mcL0572 [ReticulumPeerDetailModal] save contact ' + errLikeToLogString(e));
+      addToast(t('peerDetailModal.saveContactFailed'), 'error');
     } finally {
       setBusy(false);
     }
-  }, [peer, peerHash]);
+  }, [addToast, peer, peerHash, t]);
 
   const handleRemoveContact = useCallback(async () => {
     setBusy(true);
@@ -846,6 +859,29 @@ export default function ReticulumPeerDetailModal({
             {t('peerDetailModal.removeContact')}
           </button>
         )}
+        {friendIdentityId != null && friendNodeId != null && friendDestination.status === 'ok' ? (
+          <button
+            type="button"
+            disabled={busy}
+            className="border-ink-500 text-ink-200 hover:bg-ink-800 rounded border px-3 py-1.5 text-sm disabled:opacity-40"
+            aria-label={
+              isFriend
+                ? t('friends.removeAria', { name: displayLabel })
+                : t('friends.addAria', { name: displayLabel })
+            }
+            onClick={() => {
+              if (friendIdentityId == null || friendNodeId == null) return;
+              if (isFriend) {
+                useFriendsStore.getState().removeFriend(friendIdentityId, friendNodeId);
+                return;
+              }
+              registerReticulumDestinationHash(friendNodeId, friendDestination.hash);
+              useFriendsStore.getState().addFriend(friendIdentityId, friendNodeId);
+            }}
+          >
+            {isFriend ? t('friends.removeFromFriends') : t('friends.add')}
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={busy}

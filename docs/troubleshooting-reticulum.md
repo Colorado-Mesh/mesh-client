@@ -605,9 +605,22 @@ For bulk fixes, use Network **Config import** (merge) instead of hand-editing in
 
 1. **Refresh model**: opening Peers uses the sidecar’s short-lived soft cache. Click **Refresh** to force a live path-table read (`?refresh=1`). mesh-client virtualizes peer rows above 100 entries (never mounts the full DOM when the virtualizer is not ready), prepares labels once before filter/sort, and does **not** reload the full path table on high-frequency `stats_update` / `interface.state` WS events. The sidecar still maintains the full RNS path table (often 3k–10k rows on busy hubs). Background peer refresh runs every 30 s while the stack is configured (60 s above 2,000 peers), plus announce/`peers_updated` debounced updates.
 2. **Reduce noise**: disable unused TCP/community hub interfaces on **Connection → Interfaces** and restart the stack so RNS drops stale TCP clients. The Amsterdam official testnet hub remains decommissioned (red **decommissioned** badge; **Enable** is blocked) and is auto-disabled on stack start and by **Add default backbones** — focus remaining noise on community hubs you enabled. If an old Amsterdam row keeps turning off, that is expected; use the picker or **Directory ↗** for live hubs.
-3. **History vs Contacts**: messaging stamps **History** (`last_heard`) only. Peers you DM show under **History** until you open peer details and choose **Save as contact** (**Contacts** = `is_contact`). **Favorites** pins a short list. Removing a contact keeps History/chat messages.
+3. **History vs Contacts**: messaging stamps **History** (`last_heard`) only. Peers you DM show under **History** until you open peer details and choose **Save as contact** (**Contacts** = `is_contact`). **Favorites** pins a short list. Removing a contact keeps History/chat messages. A later **Save as contact** clears that prior removal dismissal, so a contact can always be re-added; **Add to Friends** is available from the same peer detail.
 4. **Search**: the peer search box debounces input and filters the full prepared list (not only the visible window) — wait a moment after typing before judging filter performance on very large lists.
 5. **Topology**: automatic topology rebuilds pause above the large-mesh threshold; use its manual **Refresh** after a significant route change.
+
+## Reticulum Pick device shows no serial ports on Windows
+
+**Symptoms**: **Connection → Interfaces → Pick device** reports “No serial ports detected” even though the RNode appears as a COM port in Windows Device Manager.
+
+**Checks**:
+
+1. **Sidecar build**: Windows COM enumeration is provided by the sidecar (`serialport::available_ports`). Reinstall/start the stack so the current sidecar is running, then press **Refresh** in the picker.
+2. **Port held elsewhere**: close the web RNode flasher tab, PuTTY, or any other app using that COM port. Only one program can open it — the Admin flasher shows **Serial port is already open** when another app holds it.
+3. **USB cable/mode**: use a data cable; some boards need the radio powered on and not in DFU/bootloader mode to expose their application COM port.
+4. **Manual entry**: if the list is still empty, type the path manually (`COM8`) — but the RNode must still be free of other apps for the stack to open it.
+
+See [reticulum.md — Pick device](reticulum.md#rnode-usb-serial--bluetooth--wi-fi).
 
 ## RNode Wi-Fi interface offline or won't connect
 

@@ -4096,6 +4096,41 @@ fn serving_entry_json(entry: &nomad_core::NomadPageEntry) -> serde_json::Value {
     })
 }
 
+/// Strip control characters / collapse whitespace in a USB descriptor string so it can
+/// be rendered safely in the picker (device descriptors are untrusted input).
+fn sanitize_serial_port_label(raw: &str) -> Option<String> {
+    let cleaned: String = raw
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    let collapsed = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    let trimmed = collapsed.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(trimmed.chars().take(64).collect())
+}
+
+/// One `/api/v1/serial/ports` row: `{ path, label? }`. Callers supply the display label.
+fn serial_port_option(path: &str, label: Option<&str>) -> serde_json::Value {
+    let path = path.trim();
+    match label.and_then(sanitize_serial_port_label) {
+        Some(label) => serde_json::json!({ "path": path, "label": label }),
+        None => serde_json::json!({ "path": path }),
+    }
+}
+
+/// Natural sort key so `COM2` comes before `COM10`; non-COM paths sort lexically after.
+fn serial_port_path_key(path: &str) -> (u8, u32, String) {
+    let upper = path.to_ascii_uppercase();
+    if let Some(rest) = upper.strip_prefix("COM")
+        && let Ok(number) = rest.parse::<u32>()
+    {
+        return (0, number, String::new());
+    }
+    (1, 0, upper)
+}
+
 fn enumerate_serial_ports() -> Vec<serde_json::Value> {
     let mut ports: Vec<serde_json::Value> = Vec::new();
 
@@ -4107,7 +4142,7 @@ fn enumerate_serial_ports() -> Vec<serde_json::Value> {
                 let name = name.to_string_lossy();
                 if name.starts_with("cu.") {
                     let path = format!("/dev/{name}");
-                    ports.push(serde_json::json!({ "path": path, "label": name }));
+                    ports.push(serial_port_option(&path, Some(&name)));
                 }
             }
         }
@@ -4121,7 +4156,7 @@ fn enumerate_serial_ports() -> Vec<serde_json::Value> {
                 let name = name.to_string_lossy();
                 if name.starts_with("ttyUSB") || name.starts_with("ttyACM") {
                     let path = format!("/dev/{name}");
-                    ports.push(serde_json::json!({ "path": path, "label": name }));
+                    ports.push(serial_port_option(&path, Some(&name)));
                 }
             }
         }
@@ -4129,14 +4164,34 @@ fn enumerate_serial_ports() -> Vec<serde_json::Value> {
 
     #[cfg(target_os = "windows")]
     {
-        // No std library serial enumeration; users enter COM ports manually.
+        // `serialport` reads the registry / USB CDC entries; Windows RNode ports are COM<n>.
+        match serialport::available_ports() {
+            Ok(entries) => {
+                for entry in entries {
+                    let friendly = match entry.port_type {
+                        serialport::SerialPortType::UsbPort(info) => {
+                            info.product.or(info.manufacturer)
+                        }
+                        _ => None,
+                    };
+                    let label = friendly
+                        .map(|name| format!("{} — {name}", entry.port_name.trim()))
+                        .and_then(|label| sanitize_serial_port_label(&label));
+                    ports.push(serial_port_option(&entry.port_name, label.as_deref()));
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%error, "serial port enumeration failed on Windows");
+            }
+        }
     }
 
-    ports.sort_by(|a, b| {
-        a.get("path")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .cmp(b.get("path").and_then(|v| v.as_str()).unwrap_or(""))
+    ports.sort_by_key(|port| {
+        serial_port_path_key(
+            port.get("path")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or(""),
+        )
     });
     ports
 }
@@ -4362,6 +4417,55 @@ mod tests {
     use super::*;
     use tokio::sync::broadcast;
     use uuid::Uuid;
+
+    #[test]
+    fn serial_port_options_natural_sort_and_sanitize_labels() {
+        let mut ports = [
+            serial_port_option("COM10", Some("USB bridge")),
+            serial_port_option("COM2", None),
+            serial_port_option("/dev/ttyUSB0", Some("ttyUSB0")),
+        ];
+        ports.sort_by_key(|port| {
+            serial_port_path_key(
+                port.get("path")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or(""),
+            )
+        });
+        let paths: Vec<&str> = ports
+            .iter()
+            .map(|port| {
+                port.get("path")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("")
+            })
+            .collect();
+        assert_eq!(paths, vec!["COM2", "COM10", "/dev/ttyUSB0"]);
+        assert_eq!(
+            serial_port_option("COM5", Some("CP2102\n USB  bridge"))["label"],
+            "CP2102 USB bridge"
+        );
+        assert!(
+            serial_port_option("COM5", Some("   "))
+                .get("label")
+                .is_none()
+        );
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn windows_serial_enumeration_reports_com_paths_only() {
+        for port in enumerate_serial_ports() {
+            let path = port
+                .get("path")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            assert!(
+                path.to_ascii_uppercase().starts_with("COM"),
+                "unexpected Windows serial path {path}"
+            );
+        }
+    }
 
     fn temp_stack_dirs() -> (PathBuf, PathBuf) {
         let id = Uuid::new_v4();

@@ -4506,6 +4506,7 @@
     "iconColor": "Avatar kleur",
     "iconColorAria": "Kleur peer-avatar",
     "saveContact": "Opslaan als contactpersoon",
+    "saveContactFailed": "Kan dit contact niet opslaan.",
     "removeContact": "Contact verwijderen",
     "removeContactConfirmTitle": "Contact verwijderen",
     "probeOk": "Sonde OK — pad bereikbaar.",

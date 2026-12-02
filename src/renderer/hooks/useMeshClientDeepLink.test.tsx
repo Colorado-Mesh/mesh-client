@@ -22,6 +22,9 @@ vi.mock('@/renderer/lib/reticulum/reticulumSidecarReads', () => ({
 
 vi.mock('@/renderer/stores/reticulumPeerStore', () => ({
   refreshReticulumPeersFromSidecar: vi.fn().mockResolvedValue(undefined),
+  useReticulumPeerStore: {
+    getState: () => ({ restoreDismissedContact: vi.fn() }),
+  },
 }));
 
 import { setMeshProfileState } from '@/renderer/lib/meshProfiles/meshProfileStore';

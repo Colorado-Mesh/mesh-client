@@ -4590,6 +4590,7 @@
     "iconColor": "Kolor awatara",
     "iconColorAria": "Kolor awatara partnera",
     "saveContact": "Zapisz jako kontakt",
+    "saveContactFailed": "Nie udało się zapisać tego kontaktu.",
     "removeContact": "Zdjąć soczewki kontaktowe,",
     "removeContactConfirmTitle": "Zdjąć soczewki kontaktowe,",
     "probeOk": "Sonda OK — ścieżka osiągalna.",

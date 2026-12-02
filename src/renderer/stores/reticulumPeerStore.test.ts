@@ -591,6 +591,56 @@ describe('reticulumPeerStore', () => {
     expect(history.get(hash)?.last_heard).toBe(50);
   });
 
+  it('saveContact restores a dismissed contact and promotes it immediately', async () => {
+    const hash = 'ab'.repeat(16);
+    const upsert = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('window', {
+      electronAPI: {
+        db: { upsertReticulumDestination: upsert },
+      },
+    });
+    useReticulumPeerStore.setState({
+      peers: new Map([[hash, { destination_hash: hash, display_name: 'Runr', favorited: true }]]),
+      contacts: new Map(),
+      history: new Map(),
+      dismissedContactHashes: new Set([hash]),
+    });
+
+    await useReticulumPeerStore.getState().saveContact(hash, { display_name: 'Runr' });
+
+    expect(useReticulumPeerStore.getState().isContact(hash)).toBe(true);
+    expect(useReticulumPeerStore.getState().dismissedContactHashes.has(hash)).toBe(false);
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        destination_hash: hash,
+        display_name: 'Runr',
+        is_contact: true,
+        favorited: true,
+      }),
+    );
+  });
+
+  it('saveContact rolls back an optimistic contact when the DB write fails', async () => {
+    const hash = 'cd'.repeat(16);
+    const upsert = vi.fn().mockRejectedValue(new Error('db down'));
+    vi.stubGlobal('window', {
+      electronAPI: {
+        db: { upsertReticulumDestination: upsert },
+      },
+    });
+    useReticulumPeerStore.setState({
+      peers: new Map(),
+      contacts: new Map(),
+      history: new Map(),
+      dismissedContactHashes: new Set([hash]),
+    });
+
+    await expect(useReticulumPeerStore.getState().saveContact(hash)).rejects.toThrow('db down');
+
+    expect(useReticulumPeerStore.getState().isContact(hash)).toBe(false);
+    expect(useReticulumPeerStore.getState().dismissedContactHashes.has(hash)).toBe(true);
+  });
+
   it('stampHistoryPeer updates history and reticulumHashForNodeId finds history-only peers', () => {
     const hash = 'bb'.repeat(16);
     useReticulumPeerStore.getState().stampHistoryPeer(hash, {

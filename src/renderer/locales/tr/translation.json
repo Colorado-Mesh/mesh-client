@@ -4506,6 +4506,7 @@
     "iconColor": "Avatar rengi",
     "iconColorAria": "Akran avatarı rengi",
     "saveContact": "Kişi olarak kaydet",
+    "saveContactFailed": "Bu kişi kaydedilemedi.",
     "removeContact": "Yapılabiliyorsa",
     "removeContactConfirmTitle": "Yapılabiliyorsa",
     "probeOk": "Prob tamam — yola ulaşılabilir.",

@@ -757,6 +757,15 @@ export interface ElectronAPI {
       channelIdx?: number,
       limit?: number,
     ) => Promise<unknown[]>;
+    /** Distinct saved MeshCom message channels for one identity (ALL / DM / GRC). */
+    getMeshcomMessageChannels: (identityId?: string) => Promise<{ channel: number }[]>;
+    /** Clear one MeshCom identity's saved messages (all channels). */
+    clearMeshcomMessages: (identityId?: string) => Promise<{ changes: number }>;
+    /** Clear one MeshCom identity's saved messages for a single channel (-1/0/GRC id). */
+    clearMeshcomMessagesByChannel: (
+      channelIdx: number,
+      identityId?: string,
+    ) => Promise<{ changes: number }>;
     saveMeshcomMessage: (message: {
       identity_id?: string | null;
       msg_id?: string | null;
@@ -793,6 +802,8 @@ export interface ElectronAPI {
       favorited?: number | boolean | null;
     }) => Promise<{ changes: number }>;
     deleteMeshcomContact: (identityId: string, callsign: string) => Promise<{ changes: number }>;
+    /** Clear one MeshCom identity's saved contacts (App → Clear Nodes). */
+    clearMeshcomContacts: (identityId?: string) => Promise<{ changes: number }>;
     /**
      * Move MeshCom messages/contacts from `fromId` → `toId`.
      * Pass `fromId` `*` to consolidate every other identity into `toId` (orphan recovery).

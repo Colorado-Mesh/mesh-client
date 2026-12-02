@@ -4506,6 +4506,7 @@
     "iconColor": "Cor do avatar",
     "iconColorAria": "Cor do avatar dos pares",
     "saveContact": "Salvar como contato",
+    "saveContactFailed": "Não foi possível salvar este contato.",
     "removeContact": "Remover contato",
     "removeContactConfirmTitle": "Remover contato",
     "probeOk": "Sonda OK — caminho alcançável.",

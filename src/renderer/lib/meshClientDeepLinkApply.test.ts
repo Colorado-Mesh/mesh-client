@@ -18,8 +18,13 @@ vi.mock('@/renderer/lib/reticulum/reticulumSidecarReads', () => ({
   registerReticulumKnownIdentity: vi.fn(),
 }));
 
+const restoreDismissedContact = vi.fn();
+
 vi.mock('@/renderer/stores/reticulumPeerStore', () => ({
   refreshReticulumPeersFromSidecar: vi.fn().mockResolvedValue(undefined),
+  useReticulumPeerStore: {
+    getState: () => ({ restoreDismissedContact }),
+  },
 }));
 
 const ingestReticulumLxmfPayloadWithSideEffects = vi.fn().mockReturnValue(true);
@@ -50,6 +55,7 @@ import {
 describe('meshClientDeepLinkApply', () => {
   beforeEach(() => {
     vi.mocked(registerReticulumKnownIdentity).mockReset();
+    restoreDismissedContact.mockReset();
     upsertReticulumDestination.mockReset();
     upsertReticulumDestination.mockResolvedValue({ changes: 1 });
     proxyPost.mockReset();
@@ -67,6 +73,7 @@ describe('meshClientDeepLinkApply', () => {
     });
     expect(result).toEqual({ ok: true, kind: 'lxmaContact' });
     expect(registerReticulumKnownIdentity).toHaveBeenCalledWith(dest, pub);
+    expect(restoreDismissedContact).toHaveBeenCalledWith(dest);
     expect(upsertReticulumDestination).toHaveBeenCalledWith(
       expect.objectContaining({
         destination_hash: dest,
@@ -106,6 +113,16 @@ describe('meshClientDeepLinkApply', () => {
       is_contact?: boolean;
     };
     expect(arg.is_contact).toBeUndefined();
+    expect(restoreDismissedContact).not.toHaveBeenCalled();
+  });
+
+  it('applyLxmContactImport restores a dismissal only for saved contacts', async () => {
+    await applyLxmContactImport({
+      destinationHash: 'd'.repeat(32),
+      name: 'Sal',
+      asSavedContact: true,
+    });
+    expect(restoreDismissedContact).toHaveBeenCalledWith('d'.repeat(32));
   });
 
   it('applyMeshcoreContactAdd calls saveContact dep', async () => {

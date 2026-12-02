@@ -4506,6 +4506,7 @@
     "iconColor": "Colore avatar",
     "iconColorAria": "Colore avatar peer",
     "saveContact": "Salva come contatto",
+    "saveContactFailed": "Impossibile salvare questo contatto.",
     "removeContact": "Togliere le eventuali lenti a contatto,",
     "removeContactConfirmTitle": "Togliere le eventuali lenti a contatto,",
     "probeOk": "Sonda OK — percorso raggiungibile.",

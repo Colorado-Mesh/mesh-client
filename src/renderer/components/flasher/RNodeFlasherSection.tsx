@@ -678,6 +678,9 @@ export function RNodeFlasherSection({
                   setPairingPending(false);
                 });
                 try {
+                  // Firmware expects Bluetooth enabled before entering pairing mode; send the
+                  // idempotent enable command first so Start pairing works on a fresh radio.
+                  await rnode.enableBluetooth();
                   await rnode.startBluetoothPairing((pin) => {
                     if (!attempt.isCurrent()) return;
                     attempt.clearTimer();

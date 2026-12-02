@@ -73,6 +73,17 @@ export function humanizeFlasherError(err: unknown): string {
   if (message.toLowerCase().includes('already open')) {
     return i18n.t('flasher.errors.portInUse');
   }
+  const lower = message.toLowerCase();
+  if (
+    lower.includes('failed to open serial port') ||
+    lower.includes('access is denied') ||
+    lower.includes('access denied') ||
+    lower.includes('the device is in use') ||
+    lower.includes('the device is not available') ||
+    lower.includes('semaphore timeout')
+  ) {
+    return i18n.t('flasher.errors.portInUse');
+  }
 
   return i18n.t('flasher.errors.generic', { message: i18n.t('flasher.errors.unknown') });
 }
