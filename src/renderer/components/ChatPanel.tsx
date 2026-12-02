@@ -3741,7 +3741,7 @@ function ChatPanel({
                     : 'shrink-0 rounded-lg!'
                 }`}
                 onContextMenu={
-                  protocol === 'reticulum' && faceHash
+                  hasRncpTransfer && protocol === 'reticulum' && faceHash
                     ? (e) => {
                         e.preventDefault();
                         const anchor =
@@ -3771,7 +3771,7 @@ function ChatPanel({
                     openDmTo(nodeNum);
                   }}
                   onKeyDown={
-                    protocol === 'reticulum' && faceHash
+                    hasRncpTransfer && protocol === 'reticulum' && faceHash
                       ? (e) => {
                           if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
                             e.preventDefault();
@@ -5152,6 +5152,7 @@ function ChatPanel({
                                             })
                                       }
                                       onContextMenu={
+                                        hasRncpTransfer &&
                                         protocol === 'reticulum' &&
                                         isDmMode &&
                                         !isOwn &&
@@ -5167,6 +5168,7 @@ function ChatPanel({
                                           : undefined
                                       }
                                       onKeyDown={
+                                        hasRncpTransfer &&
                                         protocol === 'reticulum' &&
                                         isDmMode &&
                                         !isOwn &&

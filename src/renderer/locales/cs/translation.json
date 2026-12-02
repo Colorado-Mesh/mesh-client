@@ -2051,7 +2051,7 @@
     "coloradoServerNote": "Colorado Mesh je určeno pro uživatele sítě v oblasti Colorada. Níže vyberte kód IATA místního letiště pro předponu tématu MQTT.",
     "savedDevicesConnected": "Připojeno",
     "savedDevicesConnectedAria": "{{name}} je aktivní připojení",
-    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising."
+    "blePickerEmpty": "Nebyla nalezena žádná zařízení BLE. Zkuste se připojit znovu nebo zkontrolujte, že je rádio zapnuté a vysílá."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nepodařilo se načíst členy: {{message}}",
@@ -3185,7 +3185,7 @@
     "autoOffloadWhenFullDesc": "Když je úložiště zpráv o kontaktech plné, automaticky odešlete kontakty do databáze aplikace (stejně jako Offload).",
     "overwriteOldestEvictsNote": "Přepsat nejstarší je také zapnuto. Rádio nahradí staré kontakty bez jejich uložení do aplikace; automatické načtení se pokusí spustit jako první, ale kontakty vyměněné během odpojení aplikace se ztratí.",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
-    "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
+    "contactsFullAlarmDismissDesc": "Skryje trvalé upozornění na zaplněné kontakty. Ruční odložení a odznak počtu kontaktů zůstanou dostupné. Vypnutím obnovíte připomínky."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Telemetrické soukromí",
@@ -9569,9 +9569,9 @@
   },
   "sitePlanner": {
     "button": "Site plan",
-    "startAria": "Start site planner: click the map to place sites",
+    "startAria": "Spustit plánovač lokality: kliknutím na mapu umístěte lokality",
     "stopAria": "Stop site planner",
-    "panelAria": "Site planner parameters and site list",
+    "panelAria": "Parametry plánovače lokality a seznam lokalit",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9584,14 +9584,14 @@
     "bandwidth": "BW (kHz)",
     "bandwidthAria": "LoRa bandwidth in kilohertz",
     "siteListAria": "Planned sites",
-    "selectSiteAria": "Select {{name}} for link planning",
+    "selectSiteAria": "Vybrat {{name}} pro plánování spoje",
     "removeSiteAria": "Remove site {{name}}",
     "siteRange": "{{km}} km",
     "emptySites": "No sites yet.",
     "planLink": "Plan link",
-    "planLinkAria": "Open terrain profile between the two selected sites",
+    "planLinkAria": "Otevřít profil terénu mezi dvěma vybranými lokalitami",
     "clearSelection": "Clear",
-    "clearSelectionAria": "Clear site selection for link planning",
+    "clearSelectionAria": "Zrušit výběr lokalit pro plánování spoje",
     "overlayName": "Site plan",
     "meshcomCountry": "Země/oblast",
     "meshcomCountryAria": "Profil země MeshCom (RF s opraveným firmwarem)",
@@ -9653,10 +9653,10 @@
     "passwordLabel": "Password",
     "saveCredentials": "Save credentials",
     "forgetCredentials": "Forget saved credentials",
-    "credentialsConfiguredHint": "Credentials are stored with OS-backed encryption. The password is never shown here after save.",
+    "credentialsConfiguredHint": "Přihlašovací údaje se ukládají s šifrováním zajištěným operačním systémem. Heslo se zde po uložení nikdy nezobrazuje.",
     "credentialsMissingHint": "Před povolením místního API uložte uživatelské ID a heslo.",
-    "credentialsRequired": "Enter both user ID and password.",
-    "saveFailed": "Could not update local API settings.",
+    "credentialsRequired": "Zadejte uživatelské ID i heslo.",
+    "saveFailed": "Nastavení místního API se nepodařilo aktualizovat.",
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Před povolením místního API uložte uživatelské ID a heslo.",
     "passwordTooShort": "Heslo musí mít alespoň {{min}} znaků.",
@@ -9664,11 +9664,11 @@
     "userIdColon": "ID uživatele nesmí obsahovat dvojtečku (:).",
     "portInUse": "Port {{port}} je používán jiným programem. Vyberte jiný port, použijte jej a znovu povolte místní rozhraní API.",
     "notListening": "Místní rozhraní API je zapnuté, ale neposlouchá na portu {{port}}. Tento port může používat jiný program; použijte jiný.",
-    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "authNeedsCredentials": "Před vyžadováním ověření při zapnutém místním API uložte uživatelské ID a heslo.",
     "statusListening": "Local API",
     "statusNotListening": "Local API",
     "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
-    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
+    "statusNotListeningAria": "Místní API je zapnuté, ale neposlouchá na portu {{port}}. Otevřete nastavení místního API."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
@@ -9681,24 +9681,24 @@
     "createNotesPlaceholder": "Notes (optional)",
     "createButton": "Create profile",
     "created": "Created profile {{name}}.",
-    "createFailed": "Could not create profile: {{message}}",
+    "createFailed": "Profil se nepodařilo vytvořit: {{message}}",
     "renameButton": "Rename",
     "renameAria": "Rename profile {{name}}",
     "renamed": "Profile renamed.",
-    "renameFailed": "Could not rename profile: {{message}}",
+    "renameFailed": "Profil se nepodařilo přejmenovat: {{message}}",
     "switchButton": "Switch",
     "activeBadge": "Active",
     "archiveButton": "Archive",
     "archiveAria": "Archive profile {{name}}",
     "archived": "Archived profile {{name}}.",
-    "archiveFailed": "Could not archive profile: {{message}}"
+    "archiveFailed": "Profil se nepodařilo archivovat: {{message}}"
   },
   "wardrive": {
     "button": "Wardrive",
     "startToolAria": "Open wardrive session controls",
     "stopToolAria": "Close wardrive session controls",
-    "panelAria": "Wardrive session list and controls",
-    "hint": "Start a session to record your GPS track and tag heard packets from the Sniffer.",
+    "panelAria": "Seznam a ovládání relací Wardrive",
+    "hint": "Spusťte relaci, abyste zaznamenali trasu GPS a označili zachycené pakety ze Snifferu.",
     "sessionLabel": "Session name",
     "sessionLabelAria": "Optional wardrive session label",
     "start": "Start session",
@@ -9707,10 +9707,10 @@
     "stopAria": "Stop wardrive session",
     "recording": "Recording: {{label}}",
     "showTrack": "Show GPS track",
-    "showTrackAria": "Toggle wardrive GPS track on the map",
+    "showTrackAria": "Přepnout trasu GPS wardrive na mapě",
     "listAria": "Past wardrive sessions",
     "empty": "No sessions yet.",
-    "previewAria": "Show track for session {{label}}",
+    "previewAria": "Zobrazit trasu relace {{label}}",
     "stats": "{{packets}} pkts · {{nodes}} nodes",
     "export": "Export",
     "exportAria": "Export session {{label}}"
@@ -9720,12 +9720,12 @@
     "all": "All protocols"
   },
   "reticulumTransferMenu": {
-    "menuAria": "File transfer with {{name}}",
+    "menuAria": "Přenos souborů s {{name}}",
     "send": "Send file…",
-    "sendHint": "Choose a file and send it to this peer with rncp.",
+    "sendHint": "Vyberte soubor a odešlete jej tomuto peerovi přes rncp.",
     "receive": "Receive file…",
-    "receiveHint": "Fetch a file from this peer's rncp share.",
-    "noDestination": "No rncp receive address saved for {{name}} yet. Paste it in Remote → Transfer, or have them share it in chat.",
-    "panelUnavailable": "Reticulum Remote is not available. Enable Reticulum and its Remote panel in App → Protocols."
+    "receiveHint": "Načtěte soubor ze sdílené složky rncp tohoto peera.",
+    "noDestination": "Pro {{name}} zatím není uložena žádná přijímací adresa rncp. Vložte ji v Remote → Transfer nebo je požádejte, aby ji sdíleli v chatu.",
+    "panelUnavailable": "Reticulum Remote není k dispozici. Zapněte Reticulum a jeho panel Remote v App → Protocols."
   }
 }

@@ -293,4 +293,53 @@ describe('ScheduledBroadcastTargetPicker', () => {
     expect(screen.queryByLabelText(/^Meshtastic channel/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('MeshCom channel — ALL (*)')).toBeInTheDocument();
   });
+
+  it('keeps a selected target visible when the protocol filter hides it', () => {
+    useIdentityStore.setState({
+      identities: {
+        mt: {
+          id: 'mt',
+          protocol: meshtasticProtocol,
+          signature: 'meshtastic:sb-picker',
+          transports: [],
+          displayName: 'Radio',
+          createdAt: 1,
+          lastSeenAt: 1,
+        },
+        cm: {
+          id: 'cm',
+          protocol: meshcomProtocol,
+          signature: 'meshcom:sb-picker',
+          transports: [],
+          displayName: 'CM',
+          createdAt: 1,
+          lastSeenAt: 1,
+        },
+      },
+      activeIdentityId: 'mt',
+    });
+    setMeshcomListenGroupIds([2]);
+    render(
+      <ScheduledBroadcastTargetPicker
+        targets={[
+          {
+            kind: 'meshtastic-channel',
+            identityId: 'mt',
+            label: 'Meshtastic channel 0',
+            enabled: true,
+            channelIndex: 0,
+            channelKey: 'key0',
+          },
+        ]}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.queryByText('Saved targets')).not.toBeInTheDocument();
+
+    act(() => {
+      screen.getByRole('radio', { name: 'MeshCom' }).click();
+    });
+    expect(screen.getByText('Saved targets')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Meshtastic channel/)).toBeInTheDocument();
+  });
 });

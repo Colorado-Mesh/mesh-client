@@ -8,7 +8,7 @@ import { useRrcSessionStore } from '@/renderer/stores/rrcSessionStore';
 
 import { RoomJumpTargetPicker } from './RoomJumpTargetPicker';
 
-function identity(id: string, type: 'meshcore' | 'reticulum'): IdentityRecord {
+function identity(id: string, type: 'meshcore' | 'meshcom' | 'reticulum'): IdentityRecord {
   return {
     id,
     protocol: { type } as Protocol,
@@ -73,5 +73,34 @@ describe('RoomJumpTargetPicker', () => {
   it('shows empty state when no rooms exist', () => {
     render(<RoomJumpTargetPicker value={null} onChange={vi.fn()} />);
     expect(screen.getByText(/No rooms found/i)).toBeInTheDocument();
+  });
+
+  it('keeps a saved target in the Saved group when the protocol filter hides it', () => {
+    const pub = 'ab'.repeat(32);
+    useIdentityStore.setState({
+      identities: {
+        mc1: identity('mc1', 'meshcore'),
+        cm1: identity('cm1', 'meshcom'),
+      },
+      activeIdentityId: 'mc1',
+    });
+    useNodeStore.setState({
+      nodes: {
+        mc1: {
+          1: { nodeId: 1, hwModel: 'Room', publicKeyHex: pub, longName: 'Weather' },
+        },
+      },
+    });
+    const saved = {
+      kind: 'meshcore-room' as const,
+      identityId: 'mc1',
+      roomPubKeyHex: pub,
+      label: 'Weather',
+    };
+    render(<RoomJumpTargetPicker value={saved} onChange={vi.fn()} />);
+    expect(screen.queryByRole('group', { name: 'Saved' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'MeshCom' }));
+    expect(screen.getByRole('group', { name: 'Saved' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Room')).toHaveValue(`meshcore:mc1:${pub}`);
   });
 });

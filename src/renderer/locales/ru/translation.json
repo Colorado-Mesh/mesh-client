@@ -2067,7 +2067,7 @@
     "coloradoServerNote": "Colorado Mesh предназначена для пользователей сети Mesh в районе Колорадо. Выберите код IATA вашего местного аэропорта ниже для префикса темы MQTT.",
     "savedDevicesConnected": "Подключено",
     "savedDevicesConnectedAria": "{{name}} — активное соединение",
-    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising."
+    "blePickerEmpty": "Устройства BLE не найдены. Попробуйте подключиться снова или проверьте, включена ли радиостанция и передаёт ли она."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Не удалось загрузить участников: {{message}}.",
@@ -3208,7 +3208,7 @@
     "autoOffloadWhenFullDesc": "Когда хранилище отчетов о контактах заполнено, автоматически выгрузите контакты в базу данных приложения (так же, как и выгрузить).",
     "overwriteOldestEvictsNote": "Перезапись самых старых также включена. Радиоприемник заменяет старые контакты, не сохраняя их в приложении; автозагрузка пытается запустить сначала, но контакты, замененные при отключении приложения, теряются.",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
-    "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
+    "contactsFullAlarmDismissDesc": "Скрывает постоянное уведомление о заполненных контактах. Ручная выгрузка и значок числа контактов остаются доступны. Отключите, чтобы вернуть напоминания."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Конфиденциальность телеметрии",
@@ -9630,9 +9630,9 @@
   },
   "sitePlanner": {
     "button": "Site plan",
-    "startAria": "Start site planner: click the map to place sites",
+    "startAria": "Запустить планировщик площадок: нажмите на карту, чтобы разместить площадки",
     "stopAria": "Stop site planner",
-    "panelAria": "Site planner parameters and site list",
+    "panelAria": "Параметры планировщика площадок и список площадок",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9645,14 +9645,14 @@
     "bandwidth": "BW (kHz)",
     "bandwidthAria": "LoRa bandwidth in kilohertz",
     "siteListAria": "Planned sites",
-    "selectSiteAria": "Select {{name}} for link planning",
+    "selectSiteAria": "Выберите {{name}} для планирования канала",
     "removeSiteAria": "Remove site {{name}}",
     "siteRange": "{{km}} km",
     "emptySites": "No sites yet.",
     "planLink": "Plan link",
-    "planLinkAria": "Open terrain profile between the two selected sites",
+    "planLinkAria": "Открыть профиль рельефа между двумя выбранными площадками",
     "clearSelection": "Clear",
-    "clearSelectionAria": "Clear site selection for link planning",
+    "clearSelectionAria": "Очистить выбор площадок для планирования канала",
     "overlayName": "Site plan",
     "meshcomCountry": "Страна/регион",
     "meshcomCountryAria": "Профиль страны MeshCom (RF с фиксированной прошивкой)",
@@ -9714,10 +9714,10 @@
     "passwordLabel": "Password",
     "saveCredentials": "Save credentials",
     "forgetCredentials": "Forget saved credentials",
-    "credentialsConfiguredHint": "Credentials are stored with OS-backed encryption. The password is never shown here after save.",
+    "credentialsConfiguredHint": "Учётные данные хранятся с шифрованием средствами ОС. Пароль здесь никогда не показывается после сохранения.",
     "credentialsMissingHint": "Сохраните идентификатор пользователя и пароль перед включением локального API.",
-    "credentialsRequired": "Enter both user ID and password.",
-    "saveFailed": "Could not update local API settings.",
+    "credentialsRequired": "Введите и идентификатор пользователя, и пароль.",
+    "saveFailed": "Не удалось обновить настройки локального API.",
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Сохраните идентификатор пользователя и пароль перед включением локального API.",
     "passwordTooShort": "Пароль должен содержать не менее {{min}} символов.",
@@ -9725,11 +9725,11 @@
     "userIdColon": "Идентификатор пользователя не может содержать двоеточие (:).",
     "portInUse": "Порт {{port}} используется другой программой. Выберите другой порт, примените его и снова включите локальный API.",
     "notListening": "Локальный API включен, но не прослушивает порт {{port}}. Возможно, этот порт используется другой программой; выберите другой порт.",
-    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "authNeedsCredentials": "Сохраните идентификатор пользователя и пароль, прежде чем требовать аутентификацию при включённом локальном API.",
     "statusListening": "Local API",
     "statusNotListening": "Local API",
     "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
-    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
+    "statusNotListeningAria": "Локальный API включён, но не прослушивает порт {{port}}. Откройте настройки локального API."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
@@ -9742,24 +9742,24 @@
     "createNotesPlaceholder": "Notes (optional)",
     "createButton": "Create profile",
     "created": "Created profile {{name}}.",
-    "createFailed": "Could not create profile: {{message}}",
+    "createFailed": "Не удалось создать профиль: {{message}}",
     "renameButton": "Rename",
     "renameAria": "Rename profile {{name}}",
     "renamed": "Profile renamed.",
-    "renameFailed": "Could not rename profile: {{message}}",
+    "renameFailed": "Не удалось переименовать профиль: {{message}}",
     "switchButton": "Switch",
     "activeBadge": "Active",
     "archiveButton": "Archive",
     "archiveAria": "Archive profile {{name}}",
     "archived": "Archived profile {{name}}.",
-    "archiveFailed": "Could not archive profile: {{message}}"
+    "archiveFailed": "Не удалось архивировать профиль: {{message}}"
   },
   "wardrive": {
     "button": "Wardrive",
     "startToolAria": "Open wardrive session controls",
     "stopToolAria": "Close wardrive session controls",
-    "panelAria": "Wardrive session list and controls",
-    "hint": "Start a session to record your GPS track and tag heard packets from the Sniffer.",
+    "panelAria": "Список сеансов Wardrive и управление",
+    "hint": "Запустите сеанс, чтобы записать GPS-трек и отметить пакеты, услышанные Sniffer.",
     "sessionLabel": "Session name",
     "sessionLabelAria": "Optional wardrive session label",
     "start": "Start session",
@@ -9768,10 +9768,10 @@
     "stopAria": "Stop wardrive session",
     "recording": "Recording: {{label}}",
     "showTrack": "Show GPS track",
-    "showTrackAria": "Toggle wardrive GPS track on the map",
+    "showTrackAria": "Переключить GPS-трек wardrive на карте",
     "listAria": "Past wardrive sessions",
     "empty": "No sessions yet.",
-    "previewAria": "Show track for session {{label}}",
+    "previewAria": "Показать трек сеанса {{label}}",
     "stats": "{{packets}} pkts · {{nodes}} nodes",
     "export": "Export",
     "exportAria": "Export session {{label}}"
@@ -9781,12 +9781,12 @@
     "all": "All protocols"
   },
   "reticulumTransferMenu": {
-    "menuAria": "File transfer with {{name}}",
+    "menuAria": "Передача файлов с {{name}}",
     "send": "Send file…",
-    "sendHint": "Choose a file and send it to this peer with rncp.",
+    "sendHint": "Выберите файл и отправьте его этому пиру через rncp.",
     "receive": "Receive file…",
-    "receiveHint": "Fetch a file from this peer's rncp share.",
-    "noDestination": "No rncp receive address saved for {{name}} yet. Paste it in Remote → Transfer, or have them share it in chat.",
-    "panelUnavailable": "Reticulum Remote is not available. Enable Reticulum and its Remote panel in App → Protocols."
+    "receiveHint": "Получите файл из общего ресурса rncp этого пира.",
+    "noDestination": "Для {{name}} ещё не сохранён адрес приёма rncp. Вставьте его в Remote → Transfer или попросите поделиться им в чате.",
+    "panelUnavailable": "Reticulum Remote недоступен. Включите Reticulum и его панель Remote в App → Protocols."
   }
 }

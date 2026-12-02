@@ -2027,7 +2027,7 @@
     "coloradoServerNote": "Colorado Mesh diperuntukkan bagi pengguna mesh di wilayah Colorado. Pilih kode IATA bandara lokal Anda di bawah ini untuk awalan topik MQTT.",
     "savedDevicesConnected": "Tersambung",
     "savedDevicesConnectedAria": "{{name}} adalah koneksi aktif",
-    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising."
+    "blePickerEmpty": "Tidak ada perangkat BLE yang ditemukan. Coba sambungkan lagi, atau pastikan radio menyala dan sedang mengiklankan."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Gagal memuat anggota: {{message}}",
@@ -3154,7 +3154,7 @@
     "autoOffloadWhenFullDesc": "Ketika pendamping melaporkan penyimpanan kontak penuh, secara otomatis offload kontak ke database aplikasi (sama seperti Offload).",
     "overwriteOldestEvictsNote": "Overwrite tertua juga aktif. Radio menggantikan kontak lama tanpa menyimpannya ke aplikasi; pemuatan otomatis mencoba berjalan terlebih dahulu, tetapi kontak diganti saat aplikasi terputus hilang.",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
-    "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
+    "contactsFullAlarmDismissDesc": "Sembunyikan peringatan kontak penuh yang menetap. Offload manual dan lencana jumlah kontak tetap tersedia. Matikan ini untuk memulihkan pengingat."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Privasi telemetri",
@@ -9482,9 +9482,9 @@
   },
   "sitePlanner": {
     "button": "Site plan",
-    "startAria": "Start site planner: click the map to place sites",
+    "startAria": "Mulai perencana lokasi: klik peta untuk menempatkan lokasi",
     "stopAria": "Stop site planner",
-    "panelAria": "Site planner parameters and site list",
+    "panelAria": "Parameter perencana lokasi dan daftar lokasi",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9497,14 +9497,14 @@
     "bandwidth": "BW (kHz)",
     "bandwidthAria": "LoRa bandwidth in kilohertz",
     "siteListAria": "Planned sites",
-    "selectSiteAria": "Select {{name}} for link planning",
+    "selectSiteAria": "Pilih {{name}} untuk perencanaan tautan",
     "removeSiteAria": "Remove site {{name}}",
     "siteRange": "{{km}} km",
     "emptySites": "No sites yet.",
     "planLink": "Plan link",
-    "planLinkAria": "Open terrain profile between the two selected sites",
+    "planLinkAria": "Buka profil medan antara dua lokasi yang dipilih",
     "clearSelection": "Clear",
-    "clearSelectionAria": "Clear site selection for link planning",
+    "clearSelectionAria": "Hapus pilihan lokasi untuk perencanaan tautan",
     "overlayName": "Site plan",
     "meshcomCountry": "Negara / wilayah",
     "meshcomCountryAria": "Profil negara MeshCom (RF yang diperbaiki dengan firmware)",
@@ -9523,7 +9523,7 @@
     "exportError.payload_too_large": "Backup is too large to save.",
     "exportError.invalid_payload": "Backup payload was invalid.",
     "importButton": "Import device backup…",
-    "importAria": "Import full device backup from file",
+    "importAria": "Impor cadangan perangkat lengkap dari file",
     "importing": "Importing…",
     "importSuccess": "Device backup applied.",
     "importFailed": "Import failed: {{message}}",
@@ -9534,19 +9534,19 @@
     "unsupportedVersion": "Unsupported device backup format version.",
     "unrecognizedFormat": "Unrecognized backup file format.",
     "conflictLegend": "When importing",
-    "conflictMerge": "Merge (keep existing slots, add or update)",
+    "conflictMerge": "Gabungkan (pertahankan slot yang ada, tambah atau perbarui)",
     "conflictReplace": "Replace (overwrite lists)",
     "importConfirmTitle": "Apply device backup?",
     "importConfirmButton": "Apply backup",
     "exportError": {
-      "write_failed": "Could not write the backup file.",
-      "payload_too_large": "Backup is too large to save.",
+      "write_failed": "Tidak dapat menulis file cadangan.",
+      "payload_too_large": "Cadangan terlalu besar untuk disimpan.",
       "invalid_payload": "Backup payload was invalid."
     },
     "importError": {
-      "read_failed": "Could not read the backup file.",
-      "file_too_large": "Backup file is too large.",
-      "parse_failed": "Could not parse backup JSON."
+      "read_failed": "Tidak dapat membaca file cadangan.",
+      "file_too_large": "File cadangan terlalu besar.",
+      "parse_failed": "Tidak dapat mengurai JSON cadangan."
     },
     "meshcoreExportDescription": "Menyimpan saluran beserta kuncinya, kontak, nama node, dan kunci publik. Kunci privat tidak disertakan; Pencadangan/Pemulihan Kunci menyimpan kunci-kunci tersebut.",
     "meshtasticExportDescription": "Menyimpan saluran yang diaktifkan beserta kuncinya, nama pemilik, dan konfigurasi LoRa. Kunci privat tidak disertakan; Pencadangan/Pemulihan Kunci menyimpan kunci tersebut.",
@@ -9572,10 +9572,10 @@
     "passwordLabel": "Password",
     "saveCredentials": "Save credentials",
     "forgetCredentials": "Forget saved credentials",
-    "credentialsConfiguredHint": "Credentials are stored with OS-backed encryption. The password is never shown here after save.",
+    "credentialsConfiguredHint": "Kredensial disimpan dengan enkripsi dukungan OS. Kata sandi tidak pernah ditampilkan di sini setelah disimpan.",
     "credentialsMissingHint": "Simpan ID pengguna dan kata sandi sebelum mengaktifkan API lokal.",
-    "credentialsRequired": "Enter both user ID and password.",
-    "saveFailed": "Could not update local API settings.",
+    "credentialsRequired": "Masukkan ID pengguna dan kata sandi.",
+    "saveFailed": "Tidak dapat memperbarui pengaturan API lokal.",
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Simpan ID pengguna dan kata sandi sebelum mengaktifkan API lokal.",
     "passwordTooShort": "Kata sandi harus minimal {{min}} karakter.",
@@ -9583,11 +9583,11 @@
     "userIdColon": "ID pengguna tidak boleh berisi tanda titik dua (:).",
     "portInUse": "Port {{port}} sedang digunakan oleh program lain. Pilih port lain, terapkan, dan aktifkan kembali API lokal.",
     "notListening": "API lokal aktif tetapi tidak mendengarkan di port {{port}}. Program lain mungkin menggunakan port tersebut; gunakan port yang lain.",
-    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "authNeedsCredentials": "Simpan ID pengguna dan kata sandi sebelum mewajibkan autentikasi saat API lokal aktif.",
     "statusListening": "Local API",
     "statusNotListening": "Local API",
     "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
-    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
+    "statusNotListeningAria": "API lokal aktif tetapi tidak mendengarkan pada port {{port}}. Buka pengaturan API lokal."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
@@ -9600,24 +9600,24 @@
     "createNotesPlaceholder": "Notes (optional)",
     "createButton": "Create profile",
     "created": "Created profile {{name}}.",
-    "createFailed": "Could not create profile: {{message}}",
+    "createFailed": "Tidak dapat membuat profil: {{message}}",
     "renameButton": "Rename",
     "renameAria": "Rename profile {{name}}",
     "renamed": "Profile renamed.",
-    "renameFailed": "Could not rename profile: {{message}}",
+    "renameFailed": "Tidak dapat mengganti nama profil: {{message}}",
     "switchButton": "Switch",
     "activeBadge": "Active",
     "archiveButton": "Archive",
     "archiveAria": "Archive profile {{name}}",
     "archived": "Archived profile {{name}}.",
-    "archiveFailed": "Could not archive profile: {{message}}"
+    "archiveFailed": "Tidak dapat mengarsipkan profil: {{message}}"
   },
   "wardrive": {
     "button": "Wardrive",
     "startToolAria": "Open wardrive session controls",
     "stopToolAria": "Close wardrive session controls",
-    "panelAria": "Wardrive session list and controls",
-    "hint": "Start a session to record your GPS track and tag heard packets from the Sniffer.",
+    "panelAria": "Daftar dan kontrol sesi Wardrive",
+    "hint": "Mulai sesi untuk merekam jejak GPS Anda dan menandai paket yang terdengar dari Sniffer.",
     "sessionLabel": "Session name",
     "sessionLabelAria": "Optional wardrive session label",
     "start": "Start session",
@@ -9626,10 +9626,10 @@
     "stopAria": "Stop wardrive session",
     "recording": "Recording: {{label}}",
     "showTrack": "Show GPS track",
-    "showTrackAria": "Toggle wardrive GPS track on the map",
+    "showTrackAria": "Alihkan jejak GPS wardrive di peta",
     "listAria": "Past wardrive sessions",
     "empty": "No sessions yet.",
-    "previewAria": "Show track for session {{label}}",
+    "previewAria": "Tampilkan jejak untuk sesi {{label}}",
     "stats": "{{packets}} pkts · {{nodes}} nodes",
     "export": "Export",
     "exportAria": "Export session {{label}}"
@@ -9639,12 +9639,12 @@
     "all": "All protocols"
   },
   "reticulumTransferMenu": {
-    "menuAria": "File transfer with {{name}}",
+    "menuAria": "Transfer file dengan {{name}}",
     "send": "Send file…",
-    "sendHint": "Choose a file and send it to this peer with rncp.",
+    "sendHint": "Pilih file dan kirim ke peer ini dengan rncp.",
     "receive": "Receive file…",
-    "receiveHint": "Fetch a file from this peer's rncp share.",
-    "noDestination": "No rncp receive address saved for {{name}} yet. Paste it in Remote → Transfer, or have them share it in chat.",
-    "panelUnavailable": "Reticulum Remote is not available. Enable Reticulum and its Remote panel in App → Protocols."
+    "receiveHint": "Ambil file dari berbagi rncp peer ini.",
+    "noDestination": "Belum ada alamat penerimaan rncp yang disimpan untuk {{name}}. Tempelkan di Remote → Transfer, atau minta mereka membagikannya di chat.",
+    "panelUnavailable": "Reticulum Remote tidak tersedia. Aktifkan Reticulum dan panel Remote-nya di App → Protocols."
   }
 }

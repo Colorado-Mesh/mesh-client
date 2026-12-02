@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { RemoteSavedSection } from '@/renderer/components/remote/RemoteSavedSection';
@@ -42,13 +42,29 @@ export default function ReticulumRemotePanel({ isActive }: Readonly<ReticulumRem
   const transferRequest = useReticulumTransferIntentStore((s) => s.request);
   // A peer-name transfer menu forces the Transfer section while its request is live.
   const activeSection: RemoteSection = transferRequest ? 'transfer' : section;
+  const hasBeenActiveRef = useRef(false);
 
-  // Leaving Remote releases the intent so an old prefill cannot force the section next visit.
+  // Release the intent only after this panel has been active, so an intent created while the
+  // panel mounts hidden (or during StrictMode double-effects) survives until it can prefill.
   useEffect(() => {
-    if (isActive) return;
+    if (isActive) {
+      hasBeenActiveRef.current = true;
+      return;
+    }
+    if (!hasBeenActiveRef.current) return;
     const request = useReticulumTransferIntentStore.getState().request;
     if (request) useReticulumTransferIntentStore.getState().clear(request.nonce);
   }, [isActive]);
+
+  // Switching protocols unmounts this panel; drop a live transfer intent with it.
+  useEffect(
+    () => () => {
+      if (!hasBeenActiveRef.current) return;
+      const request = useReticulumTransferIntentStore.getState().request;
+      if (request) useReticulumTransferIntentStore.getState().clear(request.nonce);
+    },
+    [],
+  );
 
   useEffect(() => {
     void hydrateAddresses();

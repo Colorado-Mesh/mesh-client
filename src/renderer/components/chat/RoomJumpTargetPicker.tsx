@@ -127,7 +127,7 @@ export function RoomJumpTargetPicker({ value, onChange }: RoomJumpTargetPickerPr
   const filterable = availableProtocols.length > 1 ? filterableProtocols : availableProtocols;
 
   const selectedKey = value ? roomJumpTargetKey(value) : '';
-  const selectedInList = candidates.some((c) => c.key === selectedKey);
+  const selectedInList = visibleCandidates.some((c) => c.key === selectedKey);
   const meshcoreRooms = visibleCandidates.filter((c) => c.target.kind === 'meshcore-room');
   const chatChannels = visibleCandidates.filter(
     (c) =>

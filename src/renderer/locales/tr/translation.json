@@ -2027,7 +2027,7 @@
     "coloradoServerNote": "Colorado Mesh, Colorado bölgesindeki mesh kullanıcıları içindir. MQTT konu ön eki için aşağıdan yerel havalimanınızın IATA kodunu seçin.",
     "savedDevicesConnected": "Bağlandı",
     "savedDevicesConnectedAria": "{{name}} aktif bağlantıdır",
-    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising."
+    "blePickerEmpty": "BLE cihazı bulunamadı. Yeniden bağlanmayı deneyin veya telsizin açık ve yayında olduğunu kontrol edin."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Üyeler yüklenemedi: {{message}}",
@@ -3154,7 +3154,7 @@
     "autoOffloadWhenFullDesc": "Refakatçi kişi depolama alanının dolu olduğunu bildirdiğinde, kişileri otomatik olarak uygulama veritabanına boşaltın (Yük Boşaltma ile aynı).",
     "overwriteOldestEvictsNote": "Üzerine yazma en eskisi de açık. Radyo, eski kişileri uygulamaya kaydetmeden değiştirir; önce otomatik yükleme çalışır, ancak uygulama bağlantısı kesildiğinde değiştirilen kişiler kaybolur.",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
-    "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
+    "contactsFullAlarmDismissDesc": "Sabit kişi dolu uyarısını gizler. Elle boşaltma ve kişi sayısı rozeti kullanılabilir kalır. Hatırlatmaları geri getirmek için kapatın."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Telemetri gizliliği",
@@ -9482,9 +9482,9 @@
   },
   "sitePlanner": {
     "button": "Site plan",
-    "startAria": "Start site planner: click the map to place sites",
+    "startAria": "Site planlayıcıyı başlat: site yerleştirmek için haritaya tıklayın",
     "stopAria": "Stop site planner",
-    "panelAria": "Site planner parameters and site list",
+    "panelAria": "Site planlayıcı parametreleri ve site listesi",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9497,14 +9497,14 @@
     "bandwidth": "BW (kHz)",
     "bandwidthAria": "LoRa bandwidth in kilohertz",
     "siteListAria": "Planned sites",
-    "selectSiteAria": "Select {{name}} for link planning",
+    "selectSiteAria": "Bağlantı planlaması için {{name}} seç",
     "removeSiteAria": "Remove site {{name}}",
     "siteRange": "{{km}} km",
     "emptySites": "No sites yet.",
     "planLink": "Plan link",
-    "planLinkAria": "Open terrain profile between the two selected sites",
+    "planLinkAria": "Seçili iki site arasındaki arazi profilini aç",
     "clearSelection": "Clear",
-    "clearSelectionAria": "Clear site selection for link planning",
+    "clearSelectionAria": "Bağlantı planlaması için site seçimini temizle",
     "overlayName": "Site plan",
     "meshcomCountry": "Ülke / bölge",
     "meshcomCountryAria": "MeshCom ülke profili (ürün yazılımıyla sabitlenmiş RF)",
@@ -9566,10 +9566,10 @@
     "passwordLabel": "Password",
     "saveCredentials": "Save credentials",
     "forgetCredentials": "Forget saved credentials",
-    "credentialsConfiguredHint": "Credentials are stored with OS-backed encryption. The password is never shown here after save.",
+    "credentialsConfiguredHint": "Kimlik bilgileri işletim sistemi destekli şifrelemeyle saklanır. Parola kaydedildikten sonra burada asla gösterilmez.",
     "credentialsMissingHint": "Yerel API’yi etkinleştirmeden önce bir kullanıcı kimliği ve parola kaydedin.",
-    "credentialsRequired": "Enter both user ID and password.",
-    "saveFailed": "Could not update local API settings.",
+    "credentialsRequired": "Hem kullanıcı kimliğini hem de parolayı girin.",
+    "saveFailed": "Yerel API ayarları güncellenemedi.",
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Yerel API’yi etkinleştirmeden önce bir kullanıcı kimliği ve parola kaydedin.",
     "passwordTooShort": "Parola en az {{min}} karakter olmalıdır.",
@@ -9577,11 +9577,11 @@
     "userIdColon": "Kullanıcı kimliği iki nokta üst üste (:) içeremez.",
     "portInUse": "{{port}} numaralı bağlantı noktası başka bir program tarafından kullanılıyor. Başka bir bağlantı noktası seçin, uygulayın ve yerel API'yi tekrar etkinleştirin.",
     "notListening": "Yerel API açık ancak {{port}} numaralı bağlantı noktasını dinlemiyor. Başka bir program bu bağlantı noktasını kullanıyor olabilir; farklı bir bağlantı noktası uygulayın.",
-    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "authNeedsCredentials": "Yerel API etkinken kimlik doğrulama istemeden önce bir kullanıcı kimliği ve parola kaydedin.",
     "statusListening": "Local API",
     "statusNotListening": "Local API",
     "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
-    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
+    "statusNotListeningAria": "Yerel API etkin ancak {{port}} bağlantı noktasını dinlemiyor. Yerel API ayarlarını açın."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
@@ -9594,24 +9594,24 @@
     "createNotesPlaceholder": "Notes (optional)",
     "createButton": "Create profile",
     "created": "Created profile {{name}}.",
-    "createFailed": "Could not create profile: {{message}}",
+    "createFailed": "Profil oluşturulamadı: {{message}}",
     "renameButton": "Rename",
     "renameAria": "Rename profile {{name}}",
     "renamed": "Profile renamed.",
-    "renameFailed": "Could not rename profile: {{message}}",
+    "renameFailed": "Profil yeniden adlandırılamadı: {{message}}",
     "switchButton": "Switch",
     "activeBadge": "Active",
     "archiveButton": "Archive",
     "archiveAria": "Archive profile {{name}}",
     "archived": "Archived profile {{name}}.",
-    "archiveFailed": "Could not archive profile: {{message}}"
+    "archiveFailed": "Profil arşivlenemedi: {{message}}"
   },
   "wardrive": {
     "button": "Wardrive",
     "startToolAria": "Open wardrive session controls",
     "stopToolAria": "Close wardrive session controls",
-    "panelAria": "Wardrive session list and controls",
-    "hint": "Start a session to record your GPS track and tag heard packets from the Sniffer.",
+    "panelAria": "Wardrive oturum listesi ve denetimleri",
+    "hint": "GPS izinizi kaydetmek ve Sniffer'dan duyulan paketleri etiketlemek için bir oturum başlatın.",
     "sessionLabel": "Session name",
     "sessionLabelAria": "Optional wardrive session label",
     "start": "Start session",
@@ -9620,10 +9620,10 @@
     "stopAria": "Stop wardrive session",
     "recording": "Recording: {{label}}",
     "showTrack": "Show GPS track",
-    "showTrackAria": "Toggle wardrive GPS track on the map",
+    "showTrackAria": "Haritada wardrive GPS izini aç/kapat",
     "listAria": "Past wardrive sessions",
     "empty": "No sessions yet.",
-    "previewAria": "Show track for session {{label}}",
+    "previewAria": "{{label}} oturumunun izini göster",
     "stats": "{{packets}} pkts · {{nodes}} nodes",
     "export": "Export",
     "exportAria": "Export session {{label}}"
@@ -9633,12 +9633,12 @@
     "all": "All protocols"
   },
   "reticulumTransferMenu": {
-    "menuAria": "File transfer with {{name}}",
+    "menuAria": "{{name}} ile dosya aktarımı",
     "send": "Send file…",
-    "sendHint": "Choose a file and send it to this peer with rncp.",
+    "sendHint": "Bir dosya seçin ve rncp ile bu eşe gönderin.",
     "receive": "Receive file…",
-    "receiveHint": "Fetch a file from this peer's rncp share.",
-    "noDestination": "No rncp receive address saved for {{name}} yet. Paste it in Remote → Transfer, or have them share it in chat.",
-    "panelUnavailable": "Reticulum Remote is not available. Enable Reticulum and its Remote panel in App → Protocols."
+    "receiveHint": "Bu eşin rncp paylaşımından bir dosya alın.",
+    "noDestination": "{{name}} için henüz kayıtlı bir rncp alım adresi yok. Remote → Transfer içine yapıştırın veya sohbette paylaşmalarını isteyin.",
+    "panelUnavailable": "Reticulum Remote kullanılamıyor. App → Protocols bölümünde Reticulum ve Remote panelini etkinleştirin."
   }
 }

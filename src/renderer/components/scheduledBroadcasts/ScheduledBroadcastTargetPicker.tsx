@@ -246,16 +246,18 @@ export function ScheduledBroadcastTargetPicker({
     return targets.some((saved) => matchesCandidate(saved, candidate, liveUnavailable));
   };
 
-  const orphanTargets = useMemo(
+  // Saved targets not represented by a currently visible candidate. Filtering a protocol out must
+  // never hide a selected target: it moves to the Saved targets fieldset so it can be toggled off.
+  const hiddenSavedTargets = useMemo(
     () =>
       targets.filter(
         (saved) =>
-          !candidates.some((candidate) => {
+          !visibleCandidates.some((candidate) => {
             const liveUnavailable = liveUnavailableByIdentity.get(candidate.identityId) === true;
             return matchesCandidate(saved, candidate, liveUnavailable);
           }),
       ),
-    [targets, candidates, liveUnavailableByIdentity],
+    [targets, visibleCandidates, liveUnavailableByIdentity],
   );
 
   const toggle = (candidate: ScheduledBroadcastTarget) => {
@@ -290,13 +292,13 @@ export function ScheduledBroadcastTargetPicker({
           available={filterable}
         />
       ) : null}
-      {orphanTargets.length > 0 ? (
+      {hiddenSavedTargets.length > 0 ? (
         <fieldset className="border-ink-700 rounded-card border p-2">
           <legend className="text-ink-200 text-label px-1">
             {t('scheduledBroadcasts.savedTargets')}
           </legend>
           <ul className="flex flex-col gap-1">
-            {orphanTargets.map((saved) => {
+            {hiddenSavedTargets.map((saved) => {
               const key = targetKey(saved);
               const id = `sb-saved-${key}`;
               const displayLabel =

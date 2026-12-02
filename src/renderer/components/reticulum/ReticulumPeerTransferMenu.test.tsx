@@ -102,6 +102,41 @@ describe('resolveReticulumTransferPrefill', () => {
     });
   });
 
+  it('prefers the saved rncp address over an rnsh row for the same peer', () => {
+    useReticulumRemoteAddressStore.setState({
+      addresses: new Map([
+        [
+          'row-rnsh',
+          {
+            id: 'row-rnsh',
+            label: 'Alice shell',
+            service: 'rnsh',
+            destination_hash: 'c'.repeat(32),
+            lxmf_peer_hash: PEER,
+            created_at: 2,
+            updated_at: 2,
+          },
+        ],
+        [
+          'row-rncp',
+          {
+            id: 'row-rncp',
+            label: 'Alice',
+            service: 'rncp',
+            destination_hash: RECEIVE_DEST,
+            lxmf_peer_hash: PEER,
+            created_at: 1,
+            updated_at: 1,
+          },
+        ],
+      ]),
+    });
+    expect(resolveReticulumTransferPrefill(IDENTITY, PEER)).toEqual({
+      destinationHash: RECEIVE_DEST,
+      source: 'saved',
+    });
+  });
+
   it('falls back to the newest rncp receive-dest share in chat', () => {
     useMessageStore.setState({
       messages: {

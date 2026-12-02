@@ -27,7 +27,7 @@ export function resolveReticulumTransferPrefill(
   const peer = normalizeHash(lxmfPeerHash);
   if (!peer) return { destinationHash: '', source: 'none' };
 
-  const saved = useReticulumRemoteAddressStore.getState().findByLxmfPeer(peer);
+  const saved = useReticulumRemoteAddressStore.getState().findByLxmfPeer(peer, 'rncp');
   const savedDest = normalizeHash(saved?.destination_hash);
   // Never prefill the peer's LXMF delivery hash as if it were an rncp.receive dest.
   if (savedDest && savedDest !== peer) return { destinationHash: savedDest, source: 'saved' };

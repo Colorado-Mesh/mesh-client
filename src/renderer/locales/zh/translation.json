@@ -2027,7 +2027,7 @@
     "coloradoServerNote": "Colorado Mesh 适用于科罗拉多地区的 Mesh 网络用户。请在下方选择您所在地的机场 IATA 代码，作为MQTT主题前缀。",
     "savedDevicesConnected": "已連線",
     "savedDevicesConnectedAria": "{{name}}是活动连接",
-    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising."
+    "blePickerEmpty": "未找到 BLE 设备。请重试连接，或检查电台是否已开机并在广播。"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "无法加载会员： {{message}}",
@@ -3154,7 +3154,7 @@
     "autoOffloadWhenFullDesc": "当伴侣报告联系人存储空间已满时，自动将联系人卸载到应用程序数据库（与卸载相同）。",
     "overwriteOldestEvictsNote": "覆盖最旧版本也处于打开状态。收音机会替换旧联系人，但不会将其保存到应用程序中；自动卸载会先尝试运行，但在应用程序断开连接时替换的联系人会丢失。",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
-    "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
+    "contactsFullAlarmDismissDesc": "隐藏联系人已满的常驻提醒。手动卸载和联系人数量徽标仍可用。关闭可恢复提醒。"
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "遥测隐私",
@@ -9482,9 +9482,9 @@
   },
   "sitePlanner": {
     "button": "Site plan",
-    "startAria": "Start site planner: click the map to place sites",
+    "startAria": "启动站点规划器：点击地图放置站点",
     "stopAria": "Stop site planner",
-    "panelAria": "Site planner parameters and site list",
+    "panelAria": "站点规划器参数和站点列表",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9497,14 +9497,14 @@
     "bandwidth": "BW (kHz)",
     "bandwidthAria": "LoRa bandwidth in kilohertz",
     "siteListAria": "Planned sites",
-    "selectSiteAria": "Select {{name}} for link planning",
+    "selectSiteAria": "选择 {{name}} 进行链路规划",
     "removeSiteAria": "Remove site {{name}}",
     "siteRange": "{{km}} km",
     "emptySites": "No sites yet.",
     "planLink": "Plan link",
-    "planLinkAria": "Open terrain profile between the two selected sites",
+    "planLinkAria": "打开两个所选站点之间的地形剖面",
     "clearSelection": "Clear",
-    "clearSelectionAria": "Clear site selection for link planning",
+    "clearSelectionAria": "清除链路规划的站点选择",
     "overlayName": "Site plan",
     "meshcomCountry": "国家/地区",
     "meshcomCountryAria": "MeshCom 国家概况（固件固定 RF）",
@@ -9566,10 +9566,10 @@
     "passwordLabel": "Password",
     "saveCredentials": "Save credentials",
     "forgetCredentials": "Forget saved credentials",
-    "credentialsConfiguredHint": "Credentials are stored with OS-backed encryption. The password is never shown here after save.",
+    "credentialsConfiguredHint": "凭据使用操作系统支持的加密存储。保存后此处不会显示密码。",
     "credentialsMissingHint": "启用本地 API 前请先保存用户 ID 和密码。",
-    "credentialsRequired": "Enter both user ID and password.",
-    "saveFailed": "Could not update local API settings.",
+    "credentialsRequired": "请输入用户 ID 和密码。",
+    "saveFailed": "无法更新本地 API 设置。",
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "启用本地 API 前请先保存用户 ID 和密码。",
     "passwordTooShort": "密码至少需要 {{min}} 个字符。",
@@ -9577,11 +9577,11 @@
     "userIdColon": "用户 ID 不能包含冒号 (:)。",
     "portInUse": "端口{{port}}正被另一个程序使用。请选择另一个端口，应用该端口，然后再次启用本地 API。",
     "notListening": "本地 API 已开启，但未在端口 {{port}} 上侦听。另一个程序可能正在使用该端口；请使用其他端口。",
-    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "authNeedsCredentials": "在本地 API 启用时要求身份验证之前，请先保存用户 ID 和密码。",
     "statusListening": "Local API",
     "statusNotListening": "Local API",
     "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
-    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
+    "statusNotListeningAria": "本地 API 已启用，但未在端口 {{port}} 上监听。请打开本地 API 设置。"
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
@@ -9594,24 +9594,24 @@
     "createNotesPlaceholder": "Notes (optional)",
     "createButton": "Create profile",
     "created": "Created profile {{name}}.",
-    "createFailed": "Could not create profile: {{message}}",
+    "createFailed": "无法创建配置：{{message}}",
     "renameButton": "Rename",
     "renameAria": "Rename profile {{name}}",
     "renamed": "Profile renamed.",
-    "renameFailed": "Could not rename profile: {{message}}",
+    "renameFailed": "无法重命名配置：{{message}}",
     "switchButton": "Switch",
     "activeBadge": "Active",
     "archiveButton": "Archive",
     "archiveAria": "Archive profile {{name}}",
     "archived": "Archived profile {{name}}.",
-    "archiveFailed": "Could not archive profile: {{message}}"
+    "archiveFailed": "无法归档配置：{{message}}"
   },
   "wardrive": {
     "button": "Wardrive",
     "startToolAria": "Open wardrive session controls",
     "stopToolAria": "Close wardrive session controls",
-    "panelAria": "Wardrive session list and controls",
-    "hint": "Start a session to record your GPS track and tag heard packets from the Sniffer.",
+    "panelAria": "Wardrive 会话列表和控制",
+    "hint": "开始会话以记录 GPS 轨迹并标记从 Sniffer 听到的数据包。",
     "sessionLabel": "Session name",
     "sessionLabelAria": "Optional wardrive session label",
     "start": "Start session",
@@ -9620,10 +9620,10 @@
     "stopAria": "Stop wardrive session",
     "recording": "Recording: {{label}}",
     "showTrack": "Show GPS track",
-    "showTrackAria": "Toggle wardrive GPS track on the map",
+    "showTrackAria": "在地图上切换 wardrive GPS 轨迹",
     "listAria": "Past wardrive sessions",
     "empty": "No sessions yet.",
-    "previewAria": "Show track for session {{label}}",
+    "previewAria": "显示会话 {{label}} 的轨迹",
     "stats": "{{packets}} pkts · {{nodes}} nodes",
     "export": "Export",
     "exportAria": "Export session {{label}}"
@@ -9633,12 +9633,12 @@
     "all": "All protocols"
   },
   "reticulumTransferMenu": {
-    "menuAria": "File transfer with {{name}}",
+    "menuAria": "与 {{name}} 的文件传输",
     "send": "Send file…",
-    "sendHint": "Choose a file and send it to this peer with rncp.",
+    "sendHint": "选择文件并通过 rncp 发送给此对端。",
     "receive": "Receive file…",
-    "receiveHint": "Fetch a file from this peer's rncp share.",
-    "noDestination": "No rncp receive address saved for {{name}} yet. Paste it in Remote → Transfer, or have them share it in chat.",
-    "panelUnavailable": "Reticulum Remote is not available. Enable Reticulum and its Remote panel in App → Protocols."
+    "receiveHint": "从此对端的 rncp 共享中获取文件。",
+    "noDestination": "尚未为 {{name}} 保存 rncp 接收地址。请将其粘贴到 Remote → Transfer，或让他们在聊天中分享。",
+    "panelUnavailable": "Reticulum Remote 不可用。请在 App → Protocols 中启用 Reticulum 及其 Remote 面板。"
   }
 }

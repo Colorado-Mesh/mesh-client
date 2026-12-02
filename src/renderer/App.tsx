@@ -5118,6 +5118,11 @@ function AppContent() {
         plan.kind === 'meshtastic-channel' ||
         plan.kind === 'meshcom-channel'
       ) {
+        // Explicit navigation must reopen a user-hidden MeshCom GRC so ChatPanel can resolve it
+        // (automatic history discovery still respects the hide tombstone).
+        if (plan.kind === 'meshcom-channel' && plan.channelIndex > 0) {
+          addMeshcomGrcLocalChannel(plan.channelIndex);
+        }
         setPendingChannelTarget({ protocol: plan.protocol, channel: plan.channelIndex });
       } else {
         const hub = plan.hubDestHash;
