@@ -2067,7 +2067,7 @@
     "coloradoServerNote": "Colorado Mesh призначено для користувачів мережі Mesh у регіоні Колорадо. Виберіть код IATA місцевого аеропорту нижче для префікса теми MQTT.",
     "savedDevicesConnected": "У Грі",
     "savedDevicesConnectedAria": "{{name}} – це активне з'єднання",
-    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising."
+    "blePickerEmpty": "Пристроїв BLE не знайдено. Спробуйте підключитися ще раз або перевірте, чи радіостанція ввімкнена й передає."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Не вдалося завантажити учасників: {{message}}",
@@ -3208,7 +3208,7 @@
     "autoOffloadWhenFullDesc": "Коли супутник повідомляє, що пам'ять контактів заповнена, автоматично вивантажуйте контакти до бази даних програми (так само, як і вивантажувати).",
     "overwriteOldestEvictsNote": "Перезаписати найстаріший також увімкнено. Радіоприймач замінює старі контакти, не зберігаючи їх у додатку; автоматичне вивантаження намагається запустити спочатку, але контакти, замінені під час відключення додатка, втрачаються.",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
-    "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
+    "contactsFullAlarmDismissDesc": "Приховує постійне попередження про заповнені контакти. Ручне вивантаження та значок кількості контактів залишаються доступними. Вимкніть, щоб повернути нагадування."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Конфіденційність телеметрії",
@@ -9079,7 +9079,8 @@
       "meshtasticChannel": "Meshtastic канал",
       "meshcoreChannel": "MeshCore канал",
       "meshcoreRoom": "MeshCore кімната",
-      "rrcRoom": "Кімната RRC"
+      "rrcRoom": "Кімната RRC",
+      "meshcomChannel": "MeshCom channel"
     },
     "airtimeWarning": "Часті розклади з великою кількістю цілей використовують багато ефірного часу.",
     "respectWarning": "Поважайте спільний LoRa ефірний час та інших операторів. Не розсилайте спам каналам, кімнатам або концентраторам — віддайте перевагу рідкісним графікам, мало цільових показників та повідомлень, які насправді потрібні сіті.",
@@ -9629,9 +9630,9 @@
   },
   "sitePlanner": {
     "button": "Site plan",
-    "startAria": "Start site planner: click the map to place sites",
+    "startAria": "Запустити планувальник майданчиків: натисніть на карту, щоб розмістити майданчики",
     "stopAria": "Stop site planner",
-    "panelAria": "Site planner parameters and site list",
+    "panelAria": "Параметри планувальника майданчиків і список майданчиків",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9644,14 +9645,14 @@
     "bandwidth": "BW (kHz)",
     "bandwidthAria": "LoRa bandwidth in kilohertz",
     "siteListAria": "Planned sites",
-    "selectSiteAria": "Select {{name}} for link planning",
+    "selectSiteAria": "Виберіть {{name}} для планування каналу",
     "removeSiteAria": "Remove site {{name}}",
     "siteRange": "{{km}} km",
     "emptySites": "No sites yet.",
     "planLink": "Plan link",
-    "planLinkAria": "Open terrain profile between the two selected sites",
+    "planLinkAria": "Відкрити профіль рельєфу між двома вибраними майданчиками",
     "clearSelection": "Clear",
-    "clearSelectionAria": "Clear site selection for link planning",
+    "clearSelectionAria": "Очистити вибір майданчиків для планування каналу",
     "overlayName": "Site plan",
     "meshcomCountry": "Країна / регіон",
     "meshcomCountryAria": "Профіль країни MeshCom (RF з фіксованою прошивкою)",
@@ -9713,10 +9714,10 @@
     "passwordLabel": "Password",
     "saveCredentials": "Save credentials",
     "forgetCredentials": "Forget saved credentials",
-    "credentialsConfiguredHint": "Credentials are stored with OS-backed encryption. The password is never shown here after save.",
+    "credentialsConfiguredHint": "Облікові дані зберігаються з шифруванням засобами ОС. Пароль тут ніколи не показується після збереження.",
     "credentialsMissingHint": "Збережіть ідентифікатор користувача та пароль перед увімкненням локального API.",
-    "credentialsRequired": "Enter both user ID and password.",
-    "saveFailed": "Could not update local API settings.",
+    "credentialsRequired": "Введіть і ідентифікатор користувача, і пароль.",
+    "saveFailed": "Не вдалося оновити налаштування локального API.",
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Збережіть ідентифікатор користувача та пароль перед увімкненням локального API.",
     "passwordTooShort": "Пароль має містити щонайменше {{min}} символів.",
@@ -9724,11 +9725,11 @@
     "userIdColon": "Ідентифікатор користувача не може містити двокрапку (:).",
     "portInUse": "Порт {{port}} використовується іншою програмою. Виберіть інший порт, застосуйте його та знову ввімкніть локальний API.",
     "notListening": "Локальний API увімкнено, але він не приймає запити на порті {{port}}. Можливо, цей порт використовує інша програма; застосуйте інший порт.",
-    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "authNeedsCredentials": "Збережіть ідентифікатор користувача й пароль, перш ніж вимагати автентифікацію при ввімкненому локальному API.",
     "statusListening": "Local API",
     "statusNotListening": "Local API",
     "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
-    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
+    "statusNotListeningAria": "Локальний API ввімкнено, але він не прослуховує порт {{port}}. Відкрийте налаштування локального API."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
@@ -9741,24 +9742,24 @@
     "createNotesPlaceholder": "Notes (optional)",
     "createButton": "Create profile",
     "created": "Created profile {{name}}.",
-    "createFailed": "Could not create profile: {{message}}",
+    "createFailed": "Не вдалося створити профіль: {{message}}",
     "renameButton": "Rename",
     "renameAria": "Rename profile {{name}}",
     "renamed": "Profile renamed.",
-    "renameFailed": "Could not rename profile: {{message}}",
+    "renameFailed": "Не вдалося перейменувати профіль: {{message}}",
     "switchButton": "Switch",
     "activeBadge": "Active",
     "archiveButton": "Archive",
     "archiveAria": "Archive profile {{name}}",
     "archived": "Archived profile {{name}}.",
-    "archiveFailed": "Could not archive profile: {{message}}"
+    "archiveFailed": "Не вдалося архівувати профіль: {{message}}"
   },
   "wardrive": {
     "button": "Wardrive",
     "startToolAria": "Open wardrive session controls",
     "stopToolAria": "Close wardrive session controls",
-    "panelAria": "Wardrive session list and controls",
-    "hint": "Start a session to record your GPS track and tag heard packets from the Sniffer.",
+    "panelAria": "Список сеансів Wardrive і керування",
+    "hint": "Запустіть сеанс, щоб записати GPS-трек і позначити пакети, почуті Sniffer.",
     "sessionLabel": "Session name",
     "sessionLabelAria": "Optional wardrive session label",
     "start": "Start session",
@@ -9767,12 +9768,25 @@
     "stopAria": "Stop wardrive session",
     "recording": "Recording: {{label}}",
     "showTrack": "Show GPS track",
-    "showTrackAria": "Toggle wardrive GPS track on the map",
+    "showTrackAria": "Перемкнути GPS-трек wardrive на карті",
     "listAria": "Past wardrive sessions",
     "empty": "No sessions yet.",
-    "previewAria": "Show track for session {{label}}",
+    "previewAria": "Показати трек сеансу {{label}}",
     "stats": "{{packets}} pkts · {{nodes}} nodes",
     "export": "Export",
     "exportAria": "Export session {{label}}"
+  },
+  "protocolFilter": {
+    "aria": "Filter targets by protocol",
+    "all": "All protocols"
+  },
+  "reticulumTransferMenu": {
+    "menuAria": "Передавання файлів із {{name}}",
+    "send": "Send file…",
+    "sendHint": "Виберіть файл і надішліть його цьому піру через rncp.",
+    "receive": "Receive file…",
+    "receiveHint": "Отримайте файл із спільного ресурсу rncp цього піра.",
+    "noDestination": "Для {{name}} ще не збережено адресу приймання rncp. Вставте її в Remote → Transfer або попросіть поділитися нею в чаті.",
+    "panelUnavailable": "Reticulum Remote недоступний. Увімкніть Reticulum і його панель Remote у App → Protocols."
   }
 }

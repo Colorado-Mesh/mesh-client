@@ -253,6 +253,24 @@ describe('resolveRoomMacroPlan', () => {
       room: '#weather',
     });
   });
+
+  it('maps MeshCom GRC ids straight to a MeshCom chat channel plan', () => {
+    const plan = resolveRoomMacroPlan(
+      {
+        kind: 'meshcom-channel',
+        identityId: 'cm1',
+        grcId: 232,
+        label: 'EU (232)',
+      },
+      { resolveMeshcoreRoomNodeId: () => undefined },
+    );
+    expect(plan).toEqual({
+      kind: 'meshcom-channel',
+      protocol: 'meshcom',
+      identityId: 'cm1',
+      channelIndex: 232,
+    });
+  });
 });
 
 describe('resolveMeshcoreRoomNodeId lookup', () => {

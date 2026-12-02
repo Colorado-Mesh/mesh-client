@@ -1,7 +1,7 @@
 # Scheduled Broadcasts
 
-Recurring one-packet mesh broadcasts (channels, MeshCore rooms, RRC rooms) driven by a
-renderer-mounted scheduler. The app must be running with the target radio connected.
+Recurring one-packet mesh broadcasts (channels, MeshCore rooms, RRC rooms, MeshCom GRC groups)
+driven by a renderer-mounted scheduler. The app must be running with the target radio connected.
 
 ## Product rules
 
@@ -45,7 +45,16 @@ changes (including Forget).
 
 ## Protocol parity
 
-Reticulum has no LXMF “channel”; RRC rooms are the broadcast surface. Gate pickers with
+The picker lists every protocol that has targets and shows a persisted protocol filter
+(`All / Meshtastic / MeshCore / Reticulum / MeshCom`) once more than one is present; saved/orphan
+targets stay visible regardless of the filter.
+
+Reticulum has no LXMF “channel”; RRC rooms are the broadcast surface. MeshCom has no BBS rooms:
+`meshcom-channel` targets are the ALL group (`grcId: 0` → `*`) and GRC group ids (1–99999), listed
+from `useMeshcomBroadcastChannels` (device listen filter published by App into
+`meshcomListenGroups.ts` + local/hidden history, same source as the Chat pill strip). GRC ids are
+wire-stable, so no channel-key remap. MeshCom text is validated against the **EXTUDP 150-byte
+`msg` cap** so a saved slot fits whichever transport later delivers it. Gate pickers with
 `ProtocolCapabilities` / identity `protocol.type`, never `protocol === 'meshcore'`.
 
 ## Timer accuracy

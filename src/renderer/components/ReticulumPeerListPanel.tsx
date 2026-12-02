@@ -77,6 +77,10 @@ import {
 } from '../stores/reticulumPeerStore';
 import { ReticulumGameChallengeButton } from './reticulum/ReticulumGameChallengeButton';
 import { ReticulumPeerPathsDetail } from './reticulum/ReticulumPeerPathsDetail';
+import {
+  canOfferReticulumTransfer,
+  useReticulumPeerTransferMenu,
+} from './reticulum/ReticulumPeerTransferMenu';
 import { ReticulumVoiceCallButton } from './reticulum/ReticulumVoiceCallButton';
 import { ReticulumProfileIconSlot } from './ReticulumProfileIcon';
 import { useToast } from './Toast';
@@ -161,6 +165,9 @@ interface PeerTableRowProps {
   onToggleFavorite: (peer: ReticulumPeer) => void;
   renderActionButtons: (peer: ReticulumPeer, busy: boolean) => ReactNode;
   renderDiagnosticButtons: (peer: ReticulumPeer, busy: boolean) => ReactNode;
+  /** Contacts/favorites only; opens the rncp transfer menu for this peer. */
+  transferMenuEnabled: boolean;
+  onOpenTransferMenu: (anchor: HTMLElement, peer: ReticulumPeer) => void;
   t: Translate;
 }
 
@@ -180,6 +187,8 @@ const PeerTableRow = memo(function PeerTableRow({
   onToggleFavorite,
   renderActionButtons,
   renderDiagnosticButtons,
+  transferMenuEnabled,
+  onOpenTransferMenu,
   t,
 }: PeerTableRowProps) {
   const peer = prepared.peer;
@@ -193,6 +202,16 @@ const PeerTableRow = memo(function PeerTableRow({
       onClick={() => {
         onPeerClick(peer.destination_hash);
       }}
+      onContextMenu={
+        transferMenuEnabled
+          ? (e) => {
+              e.preventDefault();
+              // Anchor at the name cell so the menu appears where the user right-clicked.
+              const anchor = e.currentTarget.querySelector('button') ?? e.currentTarget;
+              onOpenTransferMenu(anchor, peer);
+            }
+          : undefined
+      }
     >
       <td className="max-w-[10rem] truncate py-2 pr-2 pl-2 font-mono" title={peer.destination_hash}>
         <span className="inline-flex items-center gap-1.5">
@@ -210,6 +229,17 @@ const PeerTableRow = memo(function PeerTableRow({
               e.stopPropagation();
               onPeerClick(peer.destination_hash);
             }}
+            onKeyDown={
+              transferMenuEnabled
+                ? (e) => {
+                    if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onOpenTransferMenu(e.currentTarget, peer);
+                    }
+                  }
+                : undefined
+            }
           >
             {displayLabel}
           </button>
@@ -354,6 +384,9 @@ export default function ReticulumPeerListPanel({
   const peerAppearanceByHash = useReticulumPeerStore((s) => s.peerAppearanceByHash);
   const isContact = useReticulumPeerStore((s) => s.isContact);
   const nomadNodes = useNomadNetworkStore((s) => s.nodes);
+  const { openMenu: openTransferMenuRaw, menu: transferMenu } = useReticulumPeerTransferMenu();
+  // Peer rows belong to the Reticulum panel; resolve its identity once per render.
+  const reticulumIdentityId = getIdentityIdForProtocol('reticulum') ?? null;
 
   const handleToggleFavorite = useCallback(
     async (peer: ReticulumPeer) => {
@@ -471,6 +504,22 @@ export default function ReticulumPeerListPanel({
       return resolveReticulumPeerLabel(peer, contactNodes?.get(nodeId)?.long_name, nomadName);
     },
     [contactNodes, nomadNodes],
+  );
+
+  const openTransferMenu = useCallback(
+    (anchor: HTMLElement, peer: ReticulumPeer) => {
+      // The menu keys saved addresses and chat shares by LXMF delivery hash. A destination with
+      // no resolvable LXMF aspect (missing_lxmf / invalid) must not fall back to its raw path
+      // hash — opening it would offer a transfer that can never resolve an rncp destination.
+      const resolved = resolveReticulumChatLxmfDestination(peer.destination_hash);
+      if (resolved.status !== 'ok') return;
+      openTransferMenuRaw(anchor, {
+        lxmfHash: resolved.hash,
+        label: resolvePeerLabel(peer),
+        identityId: reticulumIdentityId,
+      });
+    },
+    [openTransferMenuRaw, resolvePeerLabel, reticulumIdentityId],
   );
 
   useEffect(() => {
@@ -1118,6 +1167,12 @@ export default function ReticulumPeerListPanel({
                     }}
                     renderActionButtons={renderActionButtons}
                     renderDiagnosticButtons={renderDiagnosticButtons}
+                    transferMenuEnabled={canOfferReticulumTransfer({
+                      surface: 'peer-list',
+                      isContact: contacted,
+                      isFavorite: Boolean(peer.favorited),
+                    })}
+                    onOpenTransferMenu={openTransferMenu}
                     t={t}
                   />
                 );
@@ -1148,6 +1203,7 @@ export default function ReticulumPeerListPanel({
           }}
         />
       ) : null}
+      {transferMenu}
     </div>
   );
 }

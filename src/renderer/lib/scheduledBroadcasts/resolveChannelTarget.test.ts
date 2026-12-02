@@ -64,4 +64,26 @@ describe('resolveChannelTargetIndex', () => {
       }),
     ).toEqual({ ok: false, reason: 'channel-missing' });
   });
+
+  it('passes MeshCom GRC ids through without a live slot map', () => {
+    expect(resolveChannelTargetIndex({ kind: 'meshcom-channel', grcId: 0 })).toEqual({
+      ok: true,
+      channelIndex: 0,
+    });
+    expect(resolveChannelTargetIndex({ kind: 'meshcom-channel', grcId: 232 })).toEqual({
+      ok: true,
+      channelIndex: 232,
+    });
+  });
+
+  it('rejects MeshCom targets without a valid GRC id', () => {
+    expect(resolveChannelTargetIndex({ kind: 'meshcom-channel' })).toEqual({
+      ok: false,
+      reason: 'send-failed',
+    });
+    expect(resolveChannelTargetIndex({ kind: 'meshcom-channel', grcId: 100_000 })).toEqual({
+      ok: false,
+      reason: 'send-failed',
+    });
+  });
 });

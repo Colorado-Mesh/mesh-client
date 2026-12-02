@@ -40,6 +40,13 @@ export type RoomMacroTarget =
       label: string;
     }
   | {
+      kind: 'meshcom-channel';
+      identityId: string;
+      /** MeshCom GRC group id (`0` = ALL `*`) — wire-stable, so no channel-key remap. */
+      grcId: number;
+      label: string;
+    }
+  | {
       kind: 'rrc-room';
       /** Lowercase hub destination hash. */
       hubDestHash: string;
@@ -140,6 +147,17 @@ function sanitizeRoomTarget(raw: unknown): RoomMacroTarget | undefined {
       identityId,
       channelIndex,
       ...(channelKey ? { channelKey } : {}),
+      label,
+    };
+  }
+  if (r.kind === 'meshcom-channel') {
+    const identityId = typeof r.identityId === 'string' ? r.identityId.trim() : '';
+    const grcId = typeof r.grcId === 'number' && Number.isInteger(r.grcId) ? r.grcId : NaN;
+    if (!identityId || !Number.isInteger(grcId) || grcId < 0 || grcId > 99999) return undefined;
+    return {
+      kind: 'meshcom-channel',
+      identityId,
+      grcId,
       label,
     };
   }

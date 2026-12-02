@@ -36,6 +36,8 @@ export interface RoomJumpCandidatesInput {
   connectedIdentityByProtocol?: Partial<Record<'meshtastic' | 'meshcore', string | null>>;
   /** Device records for channel display names when live keys are present. */
   devicesByIdentity?: Record<string, DeviceRecord | undefined>;
+  /** MeshCom ALL/GRC channel candidates per MeshCom identity (labels already localized). */
+  meshcomChannelsByIdentity?: Record<string, readonly { grcId: number; label: string }[]>;
 }
 
 function meshcoreCandidateKey(identityId: string, pubHex: string): string {
@@ -54,6 +56,10 @@ function channelCandidateKey(
 
 function rrcCandidateKey(hub: string, room: string): string {
   return `rrc:${hub}:${rrcRoomMatchKey(room) || room.trim().toLowerCase()}`;
+}
+
+function meshcomCandidateKey(identityId: string, grcId: number): string {
+  return `meshcom:${identityId}:${grcId}`;
 }
 
 function formatChannelLabel(name: string, index: number): string {
@@ -166,6 +172,24 @@ export function buildRoomJumpCandidates(input: RoomJumpCandidatesInput): RoomJum
     }
   }
 
+  for (const identity of Object.values(input.identities)) {
+    if (identity.protocol.type !== 'meshcom') continue;
+    for (const channel of input.meshcomChannelsByIdentity?.[identity.id] ?? []) {
+      const key = meshcomCandidateKey(identity.id, channel.grcId);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        key,
+        target: {
+          kind: 'meshcom-channel',
+          identityId: identity.id,
+          grcId: channel.grcId,
+          label: channel.label,
+        },
+      });
+    }
+  }
+
   const hub = input.rrcHubDestHash?.trim().toLowerCase() ?? '';
   if (hub) {
     const hubRooms = input.rrcRoomsByHub?.get(hub);
@@ -210,6 +234,9 @@ export function roomJumpTargetKey(target: RoomMacroTarget): string {
       target.channelKey,
       target.channelIndex,
     );
+  }
+  if (target.kind === 'meshcom-channel') {
+    return meshcomCandidateKey(target.identityId, target.grcId);
   }
   // Remaining variant is rrc-room (RoomMacroTarget exhaustiveness).
   return rrcCandidateKey(target.hubDestHash.toLowerCase(), target.room);

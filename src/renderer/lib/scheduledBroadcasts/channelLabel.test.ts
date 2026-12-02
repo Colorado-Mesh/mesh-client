@@ -23,6 +23,8 @@ function englishT(): TFunction {
   return ((key: string, opts?: Record<string, unknown>) => {
     if (key === 'scheduledBroadcasts.targetKind.meshtasticChannel') return 'Meshtastic channel';
     if (key === 'scheduledBroadcasts.targetKind.meshcoreChannel') return 'MeshCore channel';
+    if (key === 'scheduledBroadcasts.targetKind.meshcomChannel') return 'MeshCom channel';
+    if (key === 'meshcom.channelAll') return 'ALL (*)';
     if (key === 'scheduledBroadcasts.channelNamed' && opts) {
       return `${String(opts.kind)} ${String(opts.index)}: ${String(opts.name)}`;
     }
@@ -218,5 +220,27 @@ describe('formatScheduledBroadcastTargetLabel', () => {
         'Denver Hub',
       ),
     ).toBe('Denver Hub — lobby');
+  });
+
+  it('formats MeshCom ALL and GRC channel labels', () => {
+    const t = englishT();
+    expect(
+      formatScheduledBroadcastChannelLabel(
+        { kind: 'meshcom-channel', identityId: 'cm', grcId: 0 },
+        t,
+      ),
+    ).toBe('MeshCom channel — ALL (*)');
+    expect(
+      formatScheduledBroadcastChannelLabel(
+        { kind: 'meshcom-channel', identityId: 'cm', grcId: 2 },
+        t,
+      ),
+    ).toBe('MeshCom channel — EU (2)');
+    expect(
+      formatScheduledBroadcastChannelLabel(
+        { kind: 'meshcom-channel', identityId: 'cm', grcId: 777 },
+        t,
+      ),
+    ).toBe('MeshCom channel — 777');
   });
 });

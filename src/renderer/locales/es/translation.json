@@ -2027,7 +2027,7 @@
     "coloradoServerNote": "Colorado Mesh es para los usuarios de la red mesh de la zona de Colorado. Elige a continuación el código IATA de tu aeropuerto local para el prefijo del tema MQTT.",
     "savedDevicesConnected": "Conectado",
     "savedDevicesConnectedAria": "{{name}} es la conexión activa",
-    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising."
+    "blePickerEmpty": "No se encontraron dispositivos BLE. Vuelve a intentar la conexión o comprueba que la radio esté encendida y anunciándose."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "No se han podido cargar los miembros: {{message}}",
@@ -3154,7 +3154,7 @@
     "autoOffloadWhenFullDesc": "Cuando el almacenamiento de contactos de los informes complementarios esté lleno, descargue automáticamente los contactos a la base de datos de la aplicación (igual que Descargar).",
     "overwriteOldestEvictsNote": "Sobrescribir más antiguo también está activado. La radio reemplaza los contactos antiguos sin guardarlos en la aplicación; la descarga automática intenta ejecutarse primero, pero los contactos reemplazados mientras la aplicación está desconectada se pierden.",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
-    "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
+    "contactsFullAlarmDismissDesc": "Oculta el aviso persistente de contactos llenos. La descarga manual y la insignia del recuento de contactos siguen disponibles. Desactívalo para restaurar los recordatorios."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Privacidad de telemetría",
@@ -8935,7 +8935,8 @@
       "meshtasticChannel": "Meshtastic canal",
       "meshcoreChannel": "MeshCore canal",
       "meshcoreRoom": "Sala MeshCore",
-      "rrcRoom": "Sala RRC"
+      "rrcRoom": "Sala RRC",
+      "meshcomChannel": "MeshCom channel"
     },
     "airtimeWarning": "Los horarios frecuentes con muchos objetivos utilizan mucho tiempo al aire.",
     "respectWarning": "Sé respetuoso con el tiempo de transmisión compartido de LoRa y otros operadores. No envíe spam a canales, salas o centros: prefiera horarios poco frecuentes, pocos objetivos y mensajes que la malla realmente necesite.",
@@ -9481,9 +9482,9 @@
   },
   "sitePlanner": {
     "button": "Site plan",
-    "startAria": "Start site planner: click the map to place sites",
+    "startAria": "Iniciar el planificador de sitios: haz clic en el mapa para colocar sitios",
     "stopAria": "Stop site planner",
-    "panelAria": "Site planner parameters and site list",
+    "panelAria": "Parámetros del planificador de sitios y lista de sitios",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9496,14 +9497,14 @@
     "bandwidth": "BW (kHz)",
     "bandwidthAria": "LoRa bandwidth in kilohertz",
     "siteListAria": "Planned sites",
-    "selectSiteAria": "Select {{name}} for link planning",
+    "selectSiteAria": "Seleccionar {{name}} para la planificación del enlace",
     "removeSiteAria": "Remove site {{name}}",
     "siteRange": "{{km}} km",
     "emptySites": "No sites yet.",
     "planLink": "Plan link",
-    "planLinkAria": "Open terrain profile between the two selected sites",
+    "planLinkAria": "Abrir el perfil de terreno entre los dos sitios seleccionados",
     "clearSelection": "Clear",
-    "clearSelectionAria": "Clear site selection for link planning",
+    "clearSelectionAria": "Borrar la selección de sitios para la planificación del enlace",
     "overlayName": "Site plan",
     "meshcomCountry": "País/región",
     "meshcomCountryAria": "Perfil de país de MeshCom (RF arreglado por firmware)",
@@ -9565,10 +9566,10 @@
     "passwordLabel": "Password",
     "saveCredentials": "Save credentials",
     "forgetCredentials": "Forget saved credentials",
-    "credentialsConfiguredHint": "Credentials are stored with OS-backed encryption. The password is never shown here after save.",
+    "credentialsConfiguredHint": "Las credenciales se guardan con cifrado del sistema operativo. La contraseña nunca se muestra aquí después de guardarla.",
     "credentialsMissingHint": "Guarde un ID de usuario y una contraseña antes de habilitar la API local.",
-    "credentialsRequired": "Enter both user ID and password.",
-    "saveFailed": "Could not update local API settings.",
+    "credentialsRequired": "Introduce el ID de usuario y la contraseña.",
+    "saveFailed": "No se pudo actualizar la configuración de la API local.",
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Guarde un ID de usuario y una contraseña antes de habilitar la API local.",
     "passwordTooShort": "La contraseña debe tener al menos {{min}} caracteres.",
@@ -9576,11 +9577,11 @@
     "userIdColon": "El ID de usuario no puede contener dos puntos (:).",
     "portInUse": "El puerto {{port}} está siendo utilizado por otro programa. Elija otro puerto, aplíquelo y vuelva a habilitar la API local.",
     "notListening": "La API local está activada, pero no está escuchando en el puerto {{port}}. Es posible que otro programa esté utilizando ese puerto; aplique uno diferente.",
-    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "authNeedsCredentials": "Guarda un ID de usuario y una contraseña antes de exigir autenticación con la API local activada.",
     "statusListening": "Local API",
     "statusNotListening": "Local API",
     "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
-    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
+    "statusNotListeningAria": "La API local está activada pero no escucha en el puerto {{port}}. Abre la configuración de la API local."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
@@ -9593,24 +9594,24 @@
     "createNotesPlaceholder": "Notes (optional)",
     "createButton": "Create profile",
     "created": "Created profile {{name}}.",
-    "createFailed": "Could not create profile: {{message}}",
+    "createFailed": "No se pudo crear el perfil: {{message}}",
     "renameButton": "Rename",
     "renameAria": "Rename profile {{name}}",
     "renamed": "Profile renamed.",
-    "renameFailed": "Could not rename profile: {{message}}",
+    "renameFailed": "No se pudo cambiar el nombre del perfil: {{message}}",
     "switchButton": "Switch",
     "activeBadge": "Active",
     "archiveButton": "Archive",
     "archiveAria": "Archive profile {{name}}",
     "archived": "Archived profile {{name}}.",
-    "archiveFailed": "Could not archive profile: {{message}}"
+    "archiveFailed": "No se pudo archivar el perfil: {{message}}"
   },
   "wardrive": {
     "button": "Wardrive",
     "startToolAria": "Open wardrive session controls",
     "stopToolAria": "Close wardrive session controls",
-    "panelAria": "Wardrive session list and controls",
-    "hint": "Start a session to record your GPS track and tag heard packets from the Sniffer.",
+    "panelAria": "Lista y controles de sesiones de Wardrive",
+    "hint": "Inicia una sesión para registrar tu ruta GPS y etiquetar los paquetes oídos desde el Sniffer.",
     "sessionLabel": "Session name",
     "sessionLabelAria": "Optional wardrive session label",
     "start": "Start session",
@@ -9619,12 +9620,25 @@
     "stopAria": "Stop wardrive session",
     "recording": "Recording: {{label}}",
     "showTrack": "Show GPS track",
-    "showTrackAria": "Toggle wardrive GPS track on the map",
+    "showTrackAria": "Alternar la ruta GPS de wardrive en el mapa",
     "listAria": "Past wardrive sessions",
     "empty": "No sessions yet.",
-    "previewAria": "Show track for session {{label}}",
+    "previewAria": "Mostrar la ruta de la sesión {{label}}",
     "stats": "{{packets}} pkts · {{nodes}} nodes",
     "export": "Export",
     "exportAria": "Export session {{label}}"
+  },
+  "protocolFilter": {
+    "aria": "Filter targets by protocol",
+    "all": "All protocols"
+  },
+  "reticulumTransferMenu": {
+    "menuAria": "Transferencia de archivos con {{name}}",
+    "send": "Send file…",
+    "sendHint": "Elige un archivo y envíalo a este peer con rncp.",
+    "receive": "Receive file…",
+    "receiveHint": "Obtén un archivo desde la carpeta compartida rncp de este peer.",
+    "noDestination": "Aún no hay una dirección de recepción rncp guardada para {{name}}. Pégala en Remote → Transfer o pídeles que la compartan en el chat.",
+    "panelUnavailable": "Reticulum Remote no está disponible. Activa Reticulum y su panel Remote en App → Protocols."
   }
 }

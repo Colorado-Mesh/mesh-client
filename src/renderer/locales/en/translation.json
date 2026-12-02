@@ -6,6 +6,10 @@
     "help": "Mentions mode alerts for @[Your name], replies to your messages and direct messages. RRC uses @nickname and keeps its room alert setting. Use the bell in a conversation to mute it, including mentions and DMs. Sound notifications must be enabled. Messages still arrive in chat. MECP emergency and operational alerts keep their own settings.",
     "saveFailed": "Could not save notification preferences. Try again after the conversation identity is available and local storage is writable."
   },
+  "protocolFilter": {
+    "aria": "Filter targets by protocol",
+    "all": "All protocols"
+  },
   "capabilityUnavailable": {
     "factoryReset": {
       "default": "Factory reset is not available for this protocol.",
@@ -7005,6 +7009,15 @@
     "showChatNoticeAria": "Show the propagation node reminder banner in Chat",
     "showChatNoticeHint": "Turn this off to hide the Chat banner that appears when no propagation node is available."
   },
+  "reticulumTransferMenu": {
+    "menuAria": "File transfer with {{name}}",
+    "send": "Send file…",
+    "sendHint": "Choose a file and send it to this peer with rncp.",
+    "receive": "Receive file…",
+    "receiveHint": "Fetch a file from this peer's rncp share.",
+    "noDestination": "No rncp receive address saved for {{name}} yet. Paste it in Remote → Transfer, or have them share it in chat.",
+    "panelUnavailable": "Reticulum Remote is not available. Enable Reticulum and its Remote panel in App → Protocols."
+  },
   "reticulumRemote": {
     "navAria": "Remote sections",
     "sidecarNotRunning": "Start the Reticulum stack to use the remote shell and file transfer.",
@@ -8619,6 +8632,7 @@
     "targetKind": {
       "meshtasticChannel": "Meshtastic channel",
       "meshcoreChannel": "MeshCore channel",
+      "meshcomChannel": "MeshCom channel",
       "meshcoreRoom": "MeshCore room",
       "rrcRoom": "RRC room"
     },

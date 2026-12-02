@@ -171,6 +171,18 @@ function validateChannelTarget(
   target.channelKey = o.channelKey.toLowerCase();
 }
 
+function validateMeshcomChannelTarget(
+  o: Record<string, unknown>,
+  target: ScheduledBroadcastTarget,
+  index: number,
+): void {
+  // 0 = ALL (`*`), 1–99999 = GRC group id.
+  if (!Number.isInteger(o.grcId) || (o.grcId as number) < 0 || (o.grcId as number) > 99999) {
+    fail(`targets[${index}].grcId`);
+  }
+  target.grcId = o.grcId as number;
+}
+
 function validateRoomTarget(
   o: Record<string, unknown>,
   target: ScheduledBroadcastTarget,
@@ -221,6 +233,9 @@ function validateTarget(t: unknown, index: number): ScheduledBroadcastTarget {
     case 'meshtastic-channel':
     case 'meshcore-channel':
       validateChannelTarget(o, target, index);
+      break;
+    case 'meshcom-channel':
+      validateMeshcomChannelTarget(o, target, index);
       break;
     case 'meshcore-room':
       validateRoomTarget(o, target, index);

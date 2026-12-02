@@ -219,6 +219,37 @@ describe('chatMacrosStore', () => {
     });
   });
 
+  it('round-trips a MeshCom channel target and rejects out-of-range GRC ids', () => {
+    const room = {
+      kind: 'meshcom-channel' as const,
+      identityId: 'cm1',
+      grcId: 232,
+      label: 'EU (232)',
+    };
+    const out = sanitizeChatMacrosPersisted({
+      slots: [{ label: 'EU', text: '', action: 'room', room }],
+    });
+    expect(out.slots[0]?.room).toEqual(room);
+
+    const all = sanitizeChatMacrosPersisted({
+      slots: [
+        {
+          label: 'ALL',
+          text: '',
+          action: 'room',
+          room: { ...room, grcId: 0 },
+        },
+      ],
+    });
+    expect(all.slots[0]?.room).toMatchObject({ grcId: 0 });
+
+    const bad = sanitizeChatMacrosPersisted({
+      slots: [{ label: 'bad', text: '', action: 'room', room: { ...room, grcId: 100_000 } }],
+    });
+    expect(bad.slots[0]?.room).toBeUndefined();
+    expect(bad.slots[0]?.action).toBe('text');
+  });
+
   it('isChatMacroSlotEmpty handles room vs text slots', () => {
     expect(isChatMacroSlotEmpty(undefined)).toBe(true);
     expect(isChatMacroSlotEmpty({ label: '', text: '', action: 'text' })).toBe(true);

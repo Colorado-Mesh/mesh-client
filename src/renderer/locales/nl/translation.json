@@ -2027,7 +2027,7 @@
     "coloradoServerNote": "Colorado Mesh is voor mesh-gebruikers in de regio Colorado. Kies hieronder de IATA-code van je lokale luchthaven voor het onderwerpvoorvoegsel MQTT.",
     "savedDevicesConnected": "Verbonden",
     "savedDevicesConnectedAria": "{{name}} is de actieve verbinding",
-    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising."
+    "blePickerEmpty": "Geen BLE-apparaten gevonden. Probeer opnieuw te verbinden of controleer of de radio aan staat en uitzendt."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Kan leden niet laden: {{message}}",
@@ -3154,7 +3154,7 @@
     "autoOffloadWhenFullDesc": "Wanneer de metgezel meldt dat de contactenopslag vol is, laadt u contacten automatisch af naar de app-database (hetzelfde als Offload).",
     "overwriteOldestEvictsNote": "Overschrijven oudste staat ook aan. De radio vervangt oude contacten zonder ze op te slaan in de app; auto-offload probeert eerst uit te voeren, maar contacten die zijn vervangen terwijl de app is losgekoppeld, gaan verloren.",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
-    "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
+    "contactsFullAlarmDismissDesc": "Verbergt de blijvende melding bij volle contacten. Handmatig offloaden en de contacttellingsbadge blijven beschikbaar. Schakel dit uit om herinneringen te herstellen."
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "Telemetrieprivacy",
@@ -8936,7 +8936,8 @@
       "meshtasticChannel": "Meshtastic kanaal",
       "meshcoreChannel": "MeshCore kanaal",
       "meshcoreRoom": "MeshCore-ruimte",
-      "rrcRoom": "RRC-ruimte"
+      "rrcRoom": "RRC-ruimte",
+      "meshcomChannel": "MeshCom channel"
     },
     "airtimeWarning": "Frequente schema's met veel doelen gebruiken veel zendtijd.",
     "respectWarning": "Respecteer gedeelde LoRa-zendtijd en andere operators. Spam geen kanalen, ruimtes of hubs — geef de voorkeur aan onregelmatige schema's, weinig doelen en berichten die het netwerk echt nodig heeft.",
@@ -9481,9 +9482,9 @@
   },
   "sitePlanner": {
     "button": "Site plan",
-    "startAria": "Start site planner: click the map to place sites",
+    "startAria": "Siteplanner starten: klik op de kaart om sites te plaatsen",
     "stopAria": "Stop site planner",
-    "panelAria": "Site planner parameters and site list",
+    "panelAria": "Siteplanner-parameters en sitelijst",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9496,14 +9497,14 @@
     "bandwidth": "BW (kHz)",
     "bandwidthAria": "LoRa bandwidth in kilohertz",
     "siteListAria": "Planned sites",
-    "selectSiteAria": "Select {{name}} for link planning",
+    "selectSiteAria": "{{name}} selecteren voor linkplanning",
     "removeSiteAria": "Remove site {{name}}",
     "siteRange": "{{km}} km",
     "emptySites": "No sites yet.",
     "planLink": "Plan link",
-    "planLinkAria": "Open terrain profile between the two selected sites",
+    "planLinkAria": "Terreinprofiel openen tussen de twee geselecteerde sites",
     "clearSelection": "Clear",
-    "clearSelectionAria": "Clear site selection for link planning",
+    "clearSelectionAria": "Site-selectie voor linkplanning wissen",
     "overlayName": "Site plan",
     "meshcomCountry": "Land/regio",
     "meshcomCountryAria": "MeshCom-landprofiel (firmware-vaste RF)",
@@ -9565,10 +9566,10 @@
     "passwordLabel": "Password",
     "saveCredentials": "Save credentials",
     "forgetCredentials": "Forget saved credentials",
-    "credentialsConfiguredHint": "Credentials are stored with OS-backed encryption. The password is never shown here after save.",
+    "credentialsConfiguredHint": "Inloggegevens worden opgeslagen met door het besturingssysteem ondersteunde versleuteling. Het wachtwoord wordt hier na opslaan nooit getoond.",
     "credentialsMissingHint": "Sla een gebruikers-ID en wachtwoord op voordat u de lokale API inschakelt.",
-    "credentialsRequired": "Enter both user ID and password.",
-    "saveFailed": "Could not update local API settings.",
+    "credentialsRequired": "Voer zowel gebruikers-ID als wachtwoord in.",
+    "saveFailed": "Lokale API-instellingen konden niet worden bijgewerkt.",
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Sla een gebruikers-ID en wachtwoord op voordat u de lokale API inschakelt.",
     "passwordTooShort": "Wachtwoord moet minstens {{min}} tekens zijn.",
@@ -9576,11 +9577,11 @@
     "userIdColon": "De gebruikers-ID mag geen dubbele punt (:) bevatten.",
     "portInUse": "Poort {{port}} wordt door een ander programma gebruikt. Kies een andere poort, pas deze toe en schakel de lokale API opnieuw in.",
     "notListening": "De lokale API staat aan, maar luistert niet op poort {{port}}. Mogelijk gebruikt een ander programma die poort; gebruik een andere poort.",
-    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "authNeedsCredentials": "Sla een gebruikers-ID en wachtwoord op voordat je authenticatie vereist terwijl de lokale API is ingeschakeld.",
     "statusListening": "Local API",
     "statusNotListening": "Local API",
     "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
-    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
+    "statusNotListeningAria": "Lokale API ingeschakeld maar luistert niet op poort {{port}}. Open de lokale API-instellingen."
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
@@ -9593,24 +9594,24 @@
     "createNotesPlaceholder": "Notes (optional)",
     "createButton": "Create profile",
     "created": "Created profile {{name}}.",
-    "createFailed": "Could not create profile: {{message}}",
+    "createFailed": "Profiel kon niet worden aangemaakt: {{message}}",
     "renameButton": "Rename",
     "renameAria": "Rename profile {{name}}",
     "renamed": "Profile renamed.",
-    "renameFailed": "Could not rename profile: {{message}}",
+    "renameFailed": "Profiel kon niet worden hernoemd: {{message}}",
     "switchButton": "Switch",
     "activeBadge": "Active",
     "archiveButton": "Archive",
     "archiveAria": "Archive profile {{name}}",
     "archived": "Archived profile {{name}}.",
-    "archiveFailed": "Could not archive profile: {{message}}"
+    "archiveFailed": "Profiel kon niet worden gearchiveerd: {{message}}"
   },
   "wardrive": {
     "button": "Wardrive",
     "startToolAria": "Open wardrive session controls",
     "stopToolAria": "Close wardrive session controls",
-    "panelAria": "Wardrive session list and controls",
-    "hint": "Start a session to record your GPS track and tag heard packets from the Sniffer.",
+    "panelAria": "Wardrive-sessielijst en -bediening",
+    "hint": "Start een sessie om je GPS-track vast te leggen en gehoorde pakketten uit de Sniffer te markeren.",
     "sessionLabel": "Session name",
     "sessionLabelAria": "Optional wardrive session label",
     "start": "Start session",
@@ -9619,12 +9620,25 @@
     "stopAria": "Stop wardrive session",
     "recording": "Recording: {{label}}",
     "showTrack": "Show GPS track",
-    "showTrackAria": "Toggle wardrive GPS track on the map",
+    "showTrackAria": "Wardrive-GPS-track op de kaart in-/uitschakelen",
     "listAria": "Past wardrive sessions",
     "empty": "No sessions yet.",
-    "previewAria": "Show track for session {{label}}",
+    "previewAria": "Track voor sessie {{label}} tonen",
     "stats": "{{packets}} pkts · {{nodes}} nodes",
     "export": "Export",
     "exportAria": "Export session {{label}}"
+  },
+  "protocolFilter": {
+    "aria": "Filter targets by protocol",
+    "all": "All protocols"
+  },
+  "reticulumTransferMenu": {
+    "menuAria": "Bestandsoverdracht met {{name}}",
+    "send": "Send file…",
+    "sendHint": "Kies een bestand en stuur het met rncp naar deze peer.",
+    "receive": "Receive file…",
+    "receiveHint": "Haal een bestand op uit de rncp-share van deze peer.",
+    "noDestination": "Er is nog geen rncp-ontvangstadres opgeslagen voor {{name}}. Plak het in Remote → Transfer of laat hen het in de chat delen.",
+    "panelUnavailable": "Reticulum Remote is niet beschikbaar. Schakel Reticulum en het Remote-paneel in via App → Protocols."
   }
 }

@@ -2027,7 +2027,7 @@
     "coloradoServerNote": "Colorado Meshはコロラド地域のメッシュユーザー向けです。MQTTトピックのプレフィックスとして、以下からお近くの空港のIATAコードを選択してください。",
     "savedDevicesConnected": "接続済み",
     "savedDevicesConnectedAria": "{{name}}がアクティブな接続です",
-    "blePickerEmpty": "No BLE devices found. Try Connect again, or check that the radio is powered and advertising."
+    "blePickerEmpty": "BLE デバイスが見つかりません。もう一度接続するか、無線機の電源とアドバタイズを確認してください。"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "メンバーのロードに失敗しました: {{message}}",
@@ -3154,7 +3154,7 @@
     "autoOffloadWhenFullDesc": "コンパニオンが連絡先のストレージがいっぱいであると報告すると、連絡先をアプリデータベースに自動的にオフロードします（オフロードと同じ）。",
     "overwriteOldestEvictsNote": "古いものを上書きもオンになっています。ラジオは古い連絡先をアプリに保存せずに置き換えます。自動オフロードは最初に実行されますが、アプリが切断されている間に置き換えられた連絡先は失われます。",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
-    "contactsFullAlarmDismissDesc": "Hide the sticky contacts-full alarm toast. Manual Offload and the contact-count badge stay available. Turn this off to restore reminders."
+    "contactsFullAlarmDismissDesc": "連絡先上限の固定アラートを非表示にします。手動オフロードと連絡先数バッジは引き続き利用できます。オフにするとリマインダーが復元されます。"
   },
   "meshcoreTelemetryPrivacy": {
     "summary": "テレメトリーのプライバシー",
@@ -8935,7 +8935,8 @@
       "meshtasticChannel": "Meshtasticチャンネル",
       "meshcoreChannel": "MeshCoreチャンネル",
       "meshcoreRoom": "MeshCoreルーム",
-      "rrcRoom": "RRC室"
+      "rrcRoom": "RRC室",
+      "meshcomChannel": "MeshCom channel"
     },
     "airtimeWarning": "ターゲットが多い頻繁なスケジュールは、多くの放送時間を使用します。",
     "respectWarning": "共有LoRa放送時間や他のオペレーターを尊重してください。チャンネル、ルーム、またはハブにスパムを送信しないでください。まれなスケジュール、少数のターゲット、およびメッシュが実際に必要とするメッセージを好みます。",
@@ -9481,9 +9482,9 @@
   },
   "sitePlanner": {
     "button": "Site plan",
-    "startAria": "Start site planner: click the map to place sites",
+    "startAria": "サイトプランナーを開始: 地図をクリックしてサイトを配置",
     "stopAria": "Stop site planner",
-    "panelAria": "Site planner parameters and site list",
+    "panelAria": "サイトプランナーのパラメーターとサイト一覧",
     "rangeEstimate": "New sites ≈ {{km}} km FSPL ring (defaults)",
     "antennaHeight": "Antenna height (m)",
     "antennaHeightAria": "Default antenna height above ground in meters",
@@ -9496,14 +9497,14 @@
     "bandwidth": "BW (kHz)",
     "bandwidthAria": "LoRa bandwidth in kilohertz",
     "siteListAria": "Planned sites",
-    "selectSiteAria": "Select {{name}} for link planning",
+    "selectSiteAria": "リンク計画のために {{name}} を選択",
     "removeSiteAria": "Remove site {{name}}",
     "siteRange": "{{km}} km",
     "emptySites": "No sites yet.",
     "planLink": "Plan link",
-    "planLinkAria": "Open terrain profile between the two selected sites",
+    "planLinkAria": "選択した 2 つのサイト間の地形プロファイルを開く",
     "clearSelection": "Clear",
-    "clearSelectionAria": "Clear site selection for link planning",
+    "clearSelectionAria": "リンク計画のサイト選択を解除",
     "overlayName": "Site plan",
     "meshcomCountry": "国・地域",
     "meshcomCountryAria": "MeshCom カントリー プロファイル (ファームウェア固定 RF)",
@@ -9565,10 +9566,10 @@
     "passwordLabel": "Password",
     "saveCredentials": "Save credentials",
     "forgetCredentials": "Forget saved credentials",
-    "credentialsConfiguredHint": "Credentials are stored with OS-backed encryption. The password is never shown here after save.",
+    "credentialsConfiguredHint": "認証情報は OS が提供する暗号化で保存されます。保存後にここへパスワードが表示されることはありません。",
     "credentialsMissingHint": "ローカル API を有効にする前に、ユーザー ID とパスワードを保存してください。",
-    "credentialsRequired": "Enter both user ID and password.",
-    "saveFailed": "Could not update local API settings.",
+    "credentialsRequired": "ユーザー ID とパスワードの両方を入力してください。",
+    "saveFailed": "ローカル API の設定を更新できませんでした。",
     "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "ローカル API を有効にする前に、ユーザー ID とパスワードを保存してください。",
     "passwordTooShort": "パスワードは{{min}}文字以上にしてください。",
@@ -9576,11 +9577,11 @@
     "userIdColon": "ユーザーIDにコロン（:）を含めることはできません。",
     "portInUse": "ポート{{port}}は別のプログラムが使用中です。別のポートを選択して適用し、ローカルAPIを再度有効にしてください。",
     "notListening": "ローカルAPIは有効ですが、ポート{{port}}でリッスンしていません。別のプログラムがそのポートを使用している可能性があります。別のポートを適用してください。",
-    "authNeedsCredentials": "Save a user ID and password before requiring authentication while the local API is enabled.",
+    "authNeedsCredentials": "ローカル API が有効な状態で認証を必須にする前に、ユーザー ID とパスワードを保存してください。",
     "statusListening": "Local API",
     "statusNotListening": "Local API",
     "statusListeningAria": "Local API listening on port {{port}}. Open Local API settings.",
-    "statusNotListeningAria": "Local API enabled but not listening on port {{port}}. Open Local API settings."
+    "statusNotListeningAria": "ローカル API は有効ですが、ポート {{port}} で待ち受けていません。ローカル API の設定を開いてください。"
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history and MQTT broker settings.",
@@ -9593,24 +9594,24 @@
     "createNotesPlaceholder": "Notes (optional)",
     "createButton": "Create profile",
     "created": "Created profile {{name}}.",
-    "createFailed": "Could not create profile: {{message}}",
+    "createFailed": "プロファイルを作成できませんでした: {{message}}",
     "renameButton": "Rename",
     "renameAria": "Rename profile {{name}}",
     "renamed": "Profile renamed.",
-    "renameFailed": "Could not rename profile: {{message}}",
+    "renameFailed": "プロファイルの名前を変更できませんでした: {{message}}",
     "switchButton": "Switch",
     "activeBadge": "Active",
     "archiveButton": "Archive",
     "archiveAria": "Archive profile {{name}}",
     "archived": "Archived profile {{name}}.",
-    "archiveFailed": "Could not archive profile: {{message}}"
+    "archiveFailed": "プロファイルをアーカイブできませんでした: {{message}}"
   },
   "wardrive": {
     "button": "Wardrive",
     "startToolAria": "Open wardrive session controls",
     "stopToolAria": "Close wardrive session controls",
-    "panelAria": "Wardrive session list and controls",
-    "hint": "Start a session to record your GPS track and tag heard packets from the Sniffer.",
+    "panelAria": "Wardrive セッションの一覧と操作",
+    "hint": "セッションを開始して GPS トラックを記録し、Sniffer で受信したパケットにタグを付けます。",
     "sessionLabel": "Session name",
     "sessionLabelAria": "Optional wardrive session label",
     "start": "Start session",
@@ -9619,12 +9620,25 @@
     "stopAria": "Stop wardrive session",
     "recording": "Recording: {{label}}",
     "showTrack": "Show GPS track",
-    "showTrackAria": "Toggle wardrive GPS track on the map",
+    "showTrackAria": "地図上の Wardrive GPS トラックを切り替え",
     "listAria": "Past wardrive sessions",
     "empty": "No sessions yet.",
-    "previewAria": "Show track for session {{label}}",
+    "previewAria": "セッション {{label}} のトラックを表示",
     "stats": "{{packets}} pkts · {{nodes}} nodes",
     "export": "Export",
     "exportAria": "Export session {{label}}"
+  },
+  "protocolFilter": {
+    "aria": "Filter targets by protocol",
+    "all": "All protocols"
+  },
+  "reticulumTransferMenu": {
+    "menuAria": "{{name}} とのファイル転送",
+    "send": "Send file…",
+    "sendHint": "ファイルを選択し、rncp でこのピアに送信します。",
+    "receive": "Receive file…",
+    "receiveHint": "このピアの rncp 共有からファイルを取得します。",
+    "noDestination": "{{name}} の rncp 受信アドレスはまだ保存されていません。Remote → Transfer に貼り付けるか、チャットで共有してもらってください。",
+    "panelUnavailable": "Reticulum Remote は利用できません。App → Protocols で Reticulum と Remote パネルを有効にしてください。"
   }
 }

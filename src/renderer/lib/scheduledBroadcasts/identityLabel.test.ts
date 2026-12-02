@@ -15,8 +15,10 @@ import {
 
 function englishT(): TFunction {
   return ((key: string, opts?: Record<string, unknown>) => {
-    if (key === 'weather.protocol.meshcore') return 'MeshCore';
-    if (key === 'weather.protocol.meshtastic') return 'Meshtastic';
+    if (key === 'weatherForecast.protocol.meshcore') return 'MeshCore';
+    if (key === 'weatherForecast.protocol.meshtastic') return 'Meshtastic';
+    if (key === 'weatherForecast.protocol.meshcom') return 'MeshCom';
+    if (key === 'weatherForecast.protocol.reticulum') return 'Reticulum';
     if (key === 'scheduledBroadcasts.identityConnected' && opts) {
       return `${String(opts.name)} (connected)`;
     }

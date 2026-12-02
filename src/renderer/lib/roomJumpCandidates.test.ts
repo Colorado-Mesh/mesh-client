@@ -4,11 +4,14 @@ import type { Protocol } from '@/renderer/lib/protocols/Protocol';
 import { buildRoomJumpCandidates, roomJumpTargetKey } from '@/renderer/lib/roomJumpCandidates';
 import type { IdentityRecord } from '@/renderer/stores/identityStore';
 
-function fakeProtocol(type: 'meshtastic' | 'meshcore' | 'reticulum'): Protocol {
+function fakeProtocol(type: 'meshtastic' | 'meshcore' | 'meshcom' | 'reticulum'): Protocol {
   return { type } as Protocol;
 }
 
-function identity(id: string, type: 'meshtastic' | 'meshcore' | 'reticulum'): IdentityRecord {
+function identity(
+  id: string,
+  type: 'meshtastic' | 'meshcore' | 'meshcom' | 'reticulum',
+): IdentityRecord {
   return {
     id,
     protocol: fakeProtocol(type),
@@ -224,5 +227,32 @@ describe('buildRoomJumpCandidates', () => {
       rrcRecentRooms: ['#General'],
     });
     expect(noHub.filter((c) => c.target.kind === 'rrc-room')).toHaveLength(0);
+  });
+
+  it('adds MeshCom ALL and GRC channel candidates with stable keys', () => {
+    const list = buildRoomJumpCandidates({
+      identities: {
+        cm1: identity('cm1', 'meshcom'),
+        mt1: identity('mt1', 'meshtastic'),
+      },
+      nodesByIdentity: {},
+      rrcHubDestHash: null,
+      rrcRoomsByHub: undefined,
+      meshcomChannelsByIdentity: {
+        cm1: [
+          { grcId: 0, label: 'ALL (*)' },
+          { grcId: 232, label: 'EU (232)' },
+        ],
+      },
+    });
+    const meshcom = list.filter((c) => c.target.kind === 'meshcom-channel');
+    expect(meshcom.map((c) => c.target)).toEqual([
+      { kind: 'meshcom-channel', identityId: 'cm1', grcId: 0, label: 'ALL (*)' },
+      { kind: 'meshcom-channel', identityId: 'cm1', grcId: 232, label: 'EU (232)' },
+    ]);
+    expect(meshcom.map((c) => c.key)).toEqual(['meshcom:cm1:0', 'meshcom:cm1:232']);
+    expect(
+      roomJumpTargetKey({ kind: 'meshcom-channel', identityId: 'cm1', grcId: 232, label: '' }),
+    ).toBe('meshcom:cm1:232');
   });
 });

@@ -128,6 +128,40 @@ describe('scheduled broadcast IPC boundary', () => {
     ).toThrow(/channelIndex/);
   });
 
+  it('round-trips MeshCom ALL/GRC targets and rejects out-of-range ids', () => {
+    const save = handlers.get('db:saveScheduledBroadcast')!;
+    save(event, {
+      slot: 5,
+      label: 'CM',
+      text: 'net check',
+      enabled: true,
+      targets: [
+        { kind: 'meshcom-channel', identityId: 'cm1', label: 'ALL', enabled: true, grcId: 0 },
+        { kind: 'meshcom-channel', identityId: 'cm1', label: 'EU', enabled: true, grcId: 232 },
+      ],
+    });
+    const listed = handlers.get('db:listScheduledBroadcasts')!(event) as {
+      slot: number;
+      targets: { kind: string; grcId?: number }[];
+    }[];
+    const row = listed.find((r) => r.slot === 5);
+    expect(row?.targets).toEqual([
+      expect.objectContaining({ kind: 'meshcom-channel', grcId: 0 }),
+      expect.objectContaining({ kind: 'meshcom-channel', grcId: 232 }),
+    ]);
+
+    for (const grcId of [-1, 100_000, 1.5]) {
+      expect(() =>
+        save(event, {
+          slot: 6,
+          targets: [
+            { kind: 'meshcom-channel', identityId: 'cm1', label: 'bad', enabled: true, grcId },
+          ],
+        }),
+      ).toThrow(/grcId/);
+    }
+  });
+
   it('CRUD round-trip upserts and updates updated_at', async () => {
     const save = handlers.get('db:saveScheduledBroadcast')!;
     const first = save(event, {

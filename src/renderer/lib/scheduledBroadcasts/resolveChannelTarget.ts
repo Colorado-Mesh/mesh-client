@@ -17,9 +17,18 @@ function protocolForTarget(kind: ScheduledBroadcastTarget['kind']): ChannelIdent
  * Prefer `channelKey` (survives reorder); fall back to `channelIndex` for legacy rows.
  */
 export function resolveChannelTargetIndex(
-  target: Pick<ScheduledBroadcastTarget, 'kind' | 'channelIndex' | 'channelKey'>,
+  target: Pick<ScheduledBroadcastTarget, 'kind' | 'channelIndex' | 'channelKey' | 'grcId'>,
   liveKeyByIndex?: Readonly<Record<number, string>> | null,
 ): ResolveChannelTargetResult {
+  // MeshCom GRC ids are wire-stable (0 = ALL, 1–99999 = group); there is no slot-key remap.
+  if (target.kind === 'meshcom-channel') {
+    const grcId = target.grcId;
+    if (grcId == null || !Number.isInteger(grcId) || grcId < 0 || grcId > 99999) {
+      return { ok: false, reason: 'send-failed' };
+    }
+    return { ok: true, channelIndex: grcId };
+  }
+
   const protocol = protocolForTarget(target.kind);
   if (!protocol) return { ok: false, reason: 'send-failed' };
 

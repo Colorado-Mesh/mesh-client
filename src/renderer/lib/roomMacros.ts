@@ -31,6 +31,12 @@ export type RoomMacroPlan =
       identityId: string;
       channelIndex: number;
     }
+  | {
+      kind: 'meshcom-channel';
+      protocol: 'meshcom';
+      identityId: string;
+      channelIndex: number;
+    }
   | { kind: 'rrc-room'; protocol: 'reticulum'; hubDestHash: string; room: string };
 
 /** App registers a navigator once; F-keys and macro clicks call through this. */
@@ -210,6 +216,16 @@ export function resolveRoomMacroPlan(
     return {
       kind: 'meshtastic-channel',
       protocol: 'meshtastic',
+      identityId: target.identityId,
+      channelIndex: resolved.channelIndex,
+    };
+  }
+  if (target.kind === 'meshcom-channel') {
+    const resolved = resolveChannelTargetIndex(target);
+    if (!resolved.ok) return null;
+    return {
+      kind: 'meshcom-channel',
+      protocol: 'meshcom',
       identityId: target.identityId,
       channelIndex: resolved.channelIndex,
     };

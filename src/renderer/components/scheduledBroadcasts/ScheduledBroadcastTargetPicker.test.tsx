@@ -1,12 +1,14 @@
 import { act, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { setMeshcomListenGroupIds } from '@/renderer/lib/meshcom/meshcomListenGroups';
 import { setMeshcoreRoomCredential } from '@/renderer/lib/meshcoreRoomCredentialStorage';
 import {
   meshcoreApplyRoomSession,
   meshcoreClearAllRoomSessions,
 } from '@/renderer/lib/meshcoreRoomSession';
 import { OFFLINE_MESHCORE_IDENTITY_ID } from '@/renderer/lib/offlineProtocolIdentities';
+import { meshcomProtocol } from '@/renderer/lib/protocols/MeshComProtocol';
 import { meshcoreProtocol } from '@/renderer/lib/protocols/MeshCoreProtocol';
 import { meshtasticProtocol } from '@/renderer/lib/protocols/MeshtasticProtocol';
 import { reticulumProtocol } from '@/renderer/lib/protocols/ReticulumProtocol';
@@ -230,5 +232,114 @@ describe('ScheduledBroadcastTargetPicker', () => {
     );
     expect(screen.getByLabelText('Orphan Room')).toBeInTheDocument();
     expect(screen.getByText('Saved targets')).toBeInTheDocument();
+  });
+
+  it('lists MeshCom ALL + GRC channels for a MeshCom identity', () => {
+    useIdentityStore.setState({
+      identities: {
+        cm: {
+          id: 'cm',
+          protocol: meshcomProtocol,
+          signature: 'meshcom:sb-picker',
+          transports: [],
+          displayName: 'CM',
+          createdAt: 1,
+          lastSeenAt: 1,
+        },
+      },
+      activeIdentityId: 'cm',
+    });
+    setMeshcomListenGroupIds([2]);
+    render(<ScheduledBroadcastTargetPicker targets={[]} onChange={() => {}} />);
+    expect(screen.getByLabelText('MeshCom channel — ALL (*)')).toBeInTheDocument();
+    expect(screen.getByLabelText('MeshCom channel — EU (2)')).toBeInTheDocument();
+    // A protocol filter only appears when more than one protocol has candidates.
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+  });
+
+  it('filters candidates by protocol when several protocols are present', () => {
+    useIdentityStore.setState({
+      identities: {
+        mt: {
+          id: 'mt',
+          protocol: meshtasticProtocol,
+          signature: 'meshtastic:sb-picker',
+          transports: [],
+          displayName: 'Radio',
+          createdAt: 1,
+          lastSeenAt: 1,
+        },
+        cm: {
+          id: 'cm',
+          protocol: meshcomProtocol,
+          signature: 'meshcom:sb-picker',
+          transports: [],
+          displayName: 'CM',
+          createdAt: 1,
+          lastSeenAt: 1,
+        },
+      },
+      activeIdentityId: 'mt',
+    });
+    setMeshcomListenGroupIds([2]);
+    render(<ScheduledBroadcastTargetPicker targets={[]} onChange={() => {}} />);
+    expect(screen.getByRole('radiogroup')).toBeInTheDocument();
+    expect(screen.getByLabelText('MeshCom channel — ALL (*)')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Meshtastic channel/)).toBeInTheDocument();
+
+    act(() => {
+      screen.getByRole('radio', { name: 'MeshCom' }).click();
+    });
+    expect(screen.queryByLabelText(/^Meshtastic channel/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('MeshCom channel — ALL (*)')).toBeInTheDocument();
+  });
+
+  it('keeps a selected target visible when the protocol filter hides it', () => {
+    useIdentityStore.setState({
+      identities: {
+        mt: {
+          id: 'mt',
+          protocol: meshtasticProtocol,
+          signature: 'meshtastic:sb-picker',
+          transports: [],
+          displayName: 'Radio',
+          createdAt: 1,
+          lastSeenAt: 1,
+        },
+        cm: {
+          id: 'cm',
+          protocol: meshcomProtocol,
+          signature: 'meshcom:sb-picker',
+          transports: [],
+          displayName: 'CM',
+          createdAt: 1,
+          lastSeenAt: 1,
+        },
+      },
+      activeIdentityId: 'mt',
+    });
+    setMeshcomListenGroupIds([2]);
+    render(
+      <ScheduledBroadcastTargetPicker
+        targets={[
+          {
+            kind: 'meshtastic-channel',
+            identityId: 'mt',
+            label: 'Meshtastic channel 0',
+            enabled: true,
+            channelIndex: 0,
+            channelKey: 'key0',
+          },
+        ]}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.queryByText('Saved targets')).not.toBeInTheDocument();
+
+    act(() => {
+      screen.getByRole('radio', { name: 'MeshCom' }).click();
+    });
+    expect(screen.getByText('Saved targets')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Meshtastic channel/)).toBeInTheDocument();
   });
 });
