@@ -9657,7 +9657,6 @@
     "credentialsMissingHint": "Před povolením místního API uložte uživatelské ID a heslo.",
     "credentialsRequired": "Zadejte uživatelské ID i heslo.",
     "saveFailed": "Nastavení místního API se nepodařilo aktualizovat.",
-    "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Před povolením místního API uložte uživatelské ID a heslo.",
     "passwordTooShort": "Heslo musí mít alespoň {{min}} znaků.",
     "passwordHint": "Alespoň {{min}} znaků. Preferujte dlouhé náhodné tajemství — místní procesy mohou rychle zkoušet Basic auth.",

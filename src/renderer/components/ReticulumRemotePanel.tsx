@@ -17,7 +17,9 @@ import { useReticulumInboundPolicyStore } from '@/renderer/stores/reticulumInbou
 import { useReticulumRemoteAddressStore } from '@/renderer/stores/reticulumRemoteAddressStore';
 import { useReticulumTransferIntentStore } from '@/renderer/stores/reticulumTransferIntentStore';
 import { useRncpTransferStore } from '@/renderer/stores/rncpTransferStore';
+import { RETICULUM_REMOTE_DOCS_URL } from '@/shared/docsSite';
 
+import { DocsSiteLink } from './ui/DocsSiteLink';
 import { NOTICE_CLASS } from './ui/formClasses';
 
 type RemoteSection = 'shell' | 'transfer' | 'saved' | 'settings';
@@ -114,43 +116,46 @@ export default function ReticulumRemotePanel({ isActive }: Readonly<ReticulumRem
 
   return (
     <div data-panel-anchor="Remote" className="flex h-full min-w-0 flex-col">
-      <nav
-        className="bg-deep-black border-ink-800 mb-3 flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg border p-0.75"
-        aria-label={t('reticulumRemote.navAria')}
-      >
-        {SECTIONS.map((s) => (
-          <button
-            key={s}
-            type="button"
-            aria-pressed={activeSection === s}
-            aria-label={t(`reticulumRemote.sections.${s}`)}
-            onClick={() => {
-              if (s !== 'transfer') {
-                const request = useReticulumTransferIntentStore.getState().request;
-                if (request) useReticulumTransferIntentStore.getState().clear(request.nonce);
-              }
-              setSection(s);
-            }}
-            className={`text-body relative flex h-7.5 items-center rounded-md px-2.5 font-medium transition-colors ${
-              activeSection === s
-                ? 'bg-sidebar-active-bg text-ink-200'
-                : 'text-ink-300 hover:text-ink-100'
-            }`}
-          >
-            {t(`reticulumRemote.sections.${s}`)}
-            {s === 'transfer' && pendingOfferCount > 0 && (
-              <span
-                className="text-2xs absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-600 px-1 font-semibold text-white"
-                aria-label={t('reticulumRemote.transfer.pendingOffersBadgeAria', {
-                  count: pendingOfferCount,
-                })}
-              >
-                {pendingOfferCount}
-              </span>
-            )}
-          </button>
-        ))}
-      </nav>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <nav
+          className="bg-deep-black border-ink-800 flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg border p-0.75"
+          aria-label={t('reticulumRemote.navAria')}
+        >
+          {SECTIONS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={activeSection === s}
+              aria-label={t(`reticulumRemote.sections.${s}`)}
+              onClick={() => {
+                if (s !== 'transfer') {
+                  const request = useReticulumTransferIntentStore.getState().request;
+                  if (request) useReticulumTransferIntentStore.getState().clear(request.nonce);
+                }
+                setSection(s);
+              }}
+              className={`text-body relative flex h-7.5 items-center rounded-md px-2.5 font-medium transition-colors ${
+                activeSection === s
+                  ? 'bg-sidebar-active-bg text-ink-200'
+                  : 'text-ink-300 hover:text-ink-100'
+              }`}
+            >
+              {t(`reticulumRemote.sections.${s}`)}
+              {s === 'transfer' && pendingOfferCount > 0 && (
+                <span
+                  className="text-2xs absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-600 px-1 font-semibold text-white"
+                  aria-label={t('reticulumRemote.transfer.pendingOffersBadgeAria', {
+                    count: pendingOfferCount,
+                  })}
+                >
+                  {pendingOfferCount}
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+        <DocsSiteLink href={RETICULUM_REMOTE_DOCS_URL} />
+      </div>
 
       {!sidecarRunning && (
         <div className={`${NOTICE_CLASS.warn} mb-3`}>{t('reticulumRemote.sidecarNotRunning')}</div>

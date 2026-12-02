@@ -86,6 +86,19 @@ describe('SettingsCollapsible', () => {
     expect(onToggle).toHaveBeenCalledWith(true);
   });
 
+  it('renders a docs link in the summary without toggling the section', () => {
+    const { container } = render(
+      <SettingsCollapsible title="Local API" docsHref="https://example.test/local-api/">
+        <p>Body</p>
+      </SettingsCollapsible>,
+    );
+    const link = screen.getByRole('link');
+    expect(link).toHaveAttribute('href', 'https://example.test/local-api/');
+    expect(link).toHaveAttribute('target', '_blank');
+    fireEvent.click(link);
+    expect(container.querySelector('details')?.open).toBe(false);
+  });
+
   it('forwards a ref to the details element', () => {
     const ref = { current: null as HTMLDetailsElement | null };
     render(

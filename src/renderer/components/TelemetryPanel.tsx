@@ -24,6 +24,7 @@ import {
   useEnvironmentTelemetryStore,
 } from '@/renderer/stores/environmentTelemetryStore';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
+import { panelDocsUrl } from '@/shared/docsSite';
 
 import { downloadBlob } from '../lib/downloadBlob';
 import { meshcoreFloodSendPercent } from '../lib/meshcore/meshcoreFloodSendPercent';
@@ -40,6 +41,7 @@ import EnvironmentTelemetryCharts from './EnvironmentTelemetryCharts';
 import { HelpTooltip } from './HelpTooltip';
 import RefreshButton from './RefreshButton';
 import SignalMeter from './SignalMeter';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 
 const SIGNAL_SNR_COLOR = 'var(--color-orange-400)';
 const SIGNAL_RSSI_COLOR = 'var(--color-blue-400)';
@@ -212,6 +214,7 @@ export default function TelemetryPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-ink-200 text-xl font-semibold">{t('telemetryPanel.title')}</h2>
+          <DocsSiteLink href={panelDocsUrl('telemetry', protocol)} />
           {showLiveSignalMeter && <SignalMeter rssi={latestSignal?.rssi} snr={latestSignal?.snr} />}
         </div>
         <div className="flex items-center gap-2">

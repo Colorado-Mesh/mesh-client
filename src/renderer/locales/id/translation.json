@@ -9576,7 +9576,6 @@
     "credentialsMissingHint": "Simpan ID pengguna dan kata sandi sebelum mengaktifkan API lokal.",
     "credentialsRequired": "Masukkan ID pengguna dan kata sandi.",
     "saveFailed": "Tidak dapat memperbarui pengaturan API lokal.",
-    "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Simpan ID pengguna dan kata sandi sebelum mengaktifkan API lokal.",
     "passwordTooShort": "Kata sandi harus minimal {{min}} karakter.",
     "passwordHint": "Minimal {{min}} karakter. Lebih baik rahasia acak yang panjang — proses lokal dapat mencoba Basic auth dengan cepat.",

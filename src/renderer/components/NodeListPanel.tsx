@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ICON_MD, ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
+import { panelDocsUrl } from '@/shared/docsSite';
 
 import type { ContactGroup } from '../../shared/electron-api.types';
 import { meshcoreContactDisplayName } from '../../shared/meshcoreContactSanitize';
@@ -108,6 +109,7 @@ import ScanQrDisclosure from './ScanQrDisclosure';
 import SignalBars from './SignalBars';
 import { useToast } from './Toast';
 import { Button, IconButton } from './ui/Button';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 import { INPUT_CLASS, NOTICE_CLASS, SELECT_CLASS } from './ui/formClasses';
 import { LabeledMenuButton } from './ui/Menu';
 import { SegmentedControl } from './ui/SegmentedControl';
@@ -899,6 +901,7 @@ function NodeListPanel({
           ({headerCountLabel})
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <DocsSiteLink href={panelDocsUrl('nodes', mode)} />
           {mode === 'meshcore' && meshcoreShowRefreshControl && onRefreshContacts ? (
             <Button
               size="sm"

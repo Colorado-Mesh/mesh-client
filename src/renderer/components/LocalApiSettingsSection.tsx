@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 
 import { mergeAppSetting } from '@/renderer/lib/appSettingsStorage';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
-import { LOCAL_API_DOCS_URL } from '@/shared/docsSite';
 import { LOCAL_API_PASSWORD_MIN_LENGTH, type LocalApiStatus } from '@/shared/hobbyistGapsContracts';
 import {
   HOBBYIST_SETTING_KEYS,
@@ -14,7 +13,6 @@ import { clampTcpPort, TCP_PORT_MAX, TCP_PORT_MIN } from '@/shared/tcpPort';
 
 import { HelpTooltip } from './HelpTooltip';
 import { buttonClassName } from './ui/Button';
-import { DocsSiteLink } from './ui/DocsSiteLink';
 import { INPUT_BOX_CLASS } from './ui/formClasses';
 
 function errorMessageOf(e: unknown): string {
@@ -371,7 +369,6 @@ export default function LocalApiSettingsSection() {
           {t('localApi.applyPort')}
         </button>
       </div>
-      <DocsSiteLink href={LOCAL_API_DOCS_URL} labelKey="localApi.docsLink" />
     </div>
   );
 }

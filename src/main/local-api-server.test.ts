@@ -2,6 +2,7 @@
 import http from 'node:http';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type RawData, WebSocket } from 'ws';
 
 import {
   LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN,
@@ -15,6 +16,12 @@ import { createLocalApiServer } from './local-api-server';
 
 const TEST_PASSWORD = 'secret-long-enough';
 const GOOD_AUTH_HEADER = `Basic ${Buffer.from(`alice:${TEST_PASSWORD}`).toString('base64')}`;
+
+function wsText(data: RawData): string {
+  if (Array.isArray(data)) return Buffer.concat(data).toString('utf8');
+  if (data instanceof ArrayBuffer) return Buffer.from(data).toString('utf8');
+  return data.toString('utf8');
+}
 
 describe('local-api-server', () => {
   const stops: (() => Promise<void>)[] = [];
@@ -463,6 +470,165 @@ describe('local-api-server', () => {
     const valid = await httpGet(port, LOCAL_API_ROUTES.health, GOOD_AUTH);
     expect(valid.status).toBe(429);
   });
+
+  it('returns the health document, including version and radio state', async () => {
+    const port = await startServer({ appVersion: '9.9.9', isRadioConnected: () => false });
+    const res = await httpGet(port, LOCAL_API_ROUTES.health, GOOD_AUTH_HEADER);
+    expect(res.status).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({
+      ok: true,
+      version: '9.9.9',
+      connected: false,
+      authEnabled: true,
+    });
+  });
+
+  it('names a null focus while the renderer has not reported an identity', async () => {
+    const port = await startServer({
+      getFocus: () => null,
+      getNodes: () => [],
+      getMessages: () => [],
+    });
+    const nodes = JSON.parse(
+      (await httpGet(port, LOCAL_API_ROUTES.nodes, GOOD_AUTH_HEADER)).body,
+    ) as Record<string, unknown>;
+    expect(nodes).toEqual({ ok: true, identityId: null, protocol: null, nodes: [] });
+    const messages = JSON.parse(
+      (await httpGet(port, LOCAL_API_ROUTES.messages, GOOD_AUTH_HEADER)).body,
+    ) as Record<string, unknown>;
+    expect(messages).toEqual({ ok: true, identityId: null, protocol: null, messages: [] });
+  });
+
+  it('clamps and defaults the messages limit', async () => {
+    const getMessages = vi.fn().mockReturnValue([]);
+    const port = await startServer({ getMessages });
+    for (const query of ['', '?limit=0', '?limit=99999', '?limit=not-a-number', '?limit=2.9']) {
+      const res = await httpGet(port, `${LOCAL_API_ROUTES.messages}${query}`, GOOD_AUTH_HEADER);
+      expect(res.status).toBe(200);
+    }
+    expect(getMessages.mock.calls).toEqual([[200], [1], [2000], [200], [2]]);
+  });
+
+  it.each(['/api/v1/unknown', LOCAL_API_ROUTES.health])(
+    'returns 404 for an unrouted request (%s with POST)',
+    async (path) => {
+      const port = await startServer();
+      const res = await httpRequest(port, {
+        method: 'POST',
+        path,
+        headers: JSON_HEADERS,
+        body: '{}',
+      });
+      expect(res.status).toBe(404);
+      expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'not_found' });
+    },
+  );
+
+  it('rejects an oversized text field before calling the bridge', async () => {
+    const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+    const port = await startServer({ requestSend });
+    const res = await httpRequest(port, {
+      method: 'POST',
+      path: LOCAL_API_ROUTES.send,
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ text: 'x'.repeat(32_769) }),
+    });
+    expect(res.status).toBe(400);
+    expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'invalid_body' });
+    expect(requestSend).not.toHaveBeenCalled();
+  });
+
+  it('requires JSON content type for send', async () => {
+    const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+    const port = await startServer({ requestSend });
+    const res = await httpRequest(port, {
+      method: 'POST',
+      path: LOCAL_API_ROUTES.send,
+      headers: { Authorization: GOOD_AUTH },
+      body: JSON.stringify({ text: 'hi' }),
+    });
+    expect(res.status).toBe(415);
+    expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'unsupported_media_type' });
+    expect(requestSend).not.toHaveBeenCalled();
+  });
+
+  it('defaults channel to 0 and accepts an explicit null toNode', async () => {
+    const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+    const port = await startServer({ requestSend });
+    const res = await httpRequest(port, {
+      method: 'POST',
+      path: LOCAL_API_ROUTES.send,
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ text: 'hi', toNode: null }),
+    });
+    expect(res.status).toBe(200);
+    expect(requestSend).toHaveBeenCalledWith({ text: 'hi', channel: 0, toNode: null });
+  });
+
+  it('returns 500 internal_error when the bridge promise rejects', async () => {
+    const requestSend = vi.fn().mockRejectedValue(new Error('bridge exploded'));
+    const port = await startServer({ requestSend });
+    const res = await httpRequest(port, {
+      method: 'POST',
+      path: LOCAL_API_ROUTES.send,
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ text: 'hi' }),
+    });
+    expect(res.status).toBe(500);
+    expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'internal_error' });
+  });
+
+  it('sends a WebSocket greeting and pushes broadcast events', async () => {
+    const port = LOCAL_API_DEFAULT_PORT + Math.floor(Math.random() * 1000);
+    const handle = await createLocalApiServer({
+      port,
+      authEnabled: true,
+      credentials: { userId: 'alice', password: TEST_PASSWORD },
+      appVersion: 'test',
+      isRadioConnected: () => true,
+      getFocus: () => null,
+      getNodes: () => [],
+      getMessages: () => [],
+      requestSend: vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' }),
+    }).start();
+    stops.push(handle.stop);
+
+    const ws = new WebSocket(`ws://${LOCAL_API_BIND_HOST}:${port}${LOCAL_API_ROUTES.events}`, {
+      headers: { Authorization: GOOD_AUTH_HEADER },
+    });
+    try {
+      const first = await new Promise<unknown>((resolve, reject) => {
+        ws.once('message', (data) => {
+          resolve(JSON.parse(wsText(data)) as unknown);
+        });
+        ws.once('error', reject);
+      });
+      expect(first).toEqual({ type: 'hello', ok: true });
+
+      const broadcast = { type: 'test', value: 1 };
+      handle.broadcastEvent(broadcast);
+      const pushed = await new Promise<unknown>((resolve, reject) => {
+        ws.once('message', (data) => {
+          resolve(JSON.parse(wsText(data)) as unknown);
+        });
+        ws.once('error', reject);
+      });
+      expect(pushed).toEqual(broadcast);
+    } finally {
+      ws.close();
+    }
+  }, 10_000);
+
+  it('enforces the overall request budget', async () => {
+    const port = await startServer({ authEnabled: false, credentials: null });
+    for (let i = 0; i < LOCAL_API_HTTP_RATE_LIMIT_PER_MIN; i++) {
+      const res = await httpGet(port, LOCAL_API_ROUTES.health);
+      expect(res.status).toBe(200);
+    }
+    const limited = await httpGet(port, LOCAL_API_ROUTES.health);
+    expect(limited.status).toBe(429);
+    expect(JSON.parse(limited.body)).toEqual({ ok: false, error: 'rate_limited' });
+  }, 30_000);
 
   it('rate-limits repeated HTTP auth failures then WS upgrades on the same budget', async () => {
     const port = await startServer();

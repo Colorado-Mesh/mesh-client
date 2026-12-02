@@ -9,8 +9,10 @@ import {
   partitionMeshcoreRoomServers,
 } from '@/renderer/lib/meshcoreRoomMembership';
 import type { ChatMessage, MeshNode } from '@/renderer/lib/types';
+import { MESHCORE_ROOMS_DOCS_URL } from '@/shared/docsSite';
 
 import { buttonClassName } from './ui/Button';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 
 export interface RoomServersPanelProps {
   nodes: Map<number, MeshNode>;
@@ -51,7 +53,10 @@ export default function RoomServersPanel({
       <div className="flex items-start gap-2">
         <Server aria-hidden className={`${ICON_MD} text-bright-green mt-0.5`} size={16} />
         <div className="min-w-0">
-          <h2 className="text-ink-100 text-title font-semibold">{t('roomServers.title')}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-ink-100 text-title font-semibold">{t('roomServers.title')}</h2>
+            <DocsSiteLink href={MESHCORE_ROOMS_DOCS_URL} />
+          </div>
           <p className="text-muted text-label mt-1">{t('roomServers.intro')}</p>
         </div>
       </div>

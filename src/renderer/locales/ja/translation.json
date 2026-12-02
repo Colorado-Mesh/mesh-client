@@ -9570,7 +9570,6 @@
     "credentialsMissingHint": "ローカル API を有効にする前に、ユーザー ID とパスワードを保存してください。",
     "credentialsRequired": "ユーザー ID とパスワードの両方を入力してください。",
     "saveFailed": "ローカル API の設定を更新できませんでした。",
-    "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "ローカル API を有効にする前に、ユーザー ID とパスワードを保存してください。",
     "passwordTooShort": "パスワードは{{min}}文字以上にしてください。",
     "passwordHint": "{{min}}文字以上。長いランダムな秘密を推奨します。同一マシン上のプロセスは Basic 認証を高速に試せます。",

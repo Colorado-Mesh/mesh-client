@@ -9570,7 +9570,6 @@
     "credentialsMissingHint": "Speichern Sie Benutzer-ID und Passwort, bevor Sie die lokale API aktivieren.",
     "credentialsRequired": "Geben Sie sowohl Benutzer-ID als auch Passwort ein.",
     "saveFailed": "Einstellungen der lokalen API konnten nicht aktualisiert werden.",
-    "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Speichern Sie Benutzer-ID und Passwort, bevor Sie die lokale API aktivieren.",
     "passwordTooShort": "Das Passwort muss mindestens {{min}} Zeichen haben.",
     "passwordHint": "Mindestens {{min}} Zeichen. Bevorzugen Sie ein langes zufälliges Geheimnis — lokale Prozesse können Basic-Auth schnell ausprobieren.",

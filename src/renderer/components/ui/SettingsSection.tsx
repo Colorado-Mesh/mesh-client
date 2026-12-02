@@ -3,6 +3,8 @@ import { forwardRef, useId, useLayoutEffect, useRef } from 'react';
 
 import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
 
+import { DocsSiteLink } from './DocsSiteLink';
+
 const STATIC_CARD_CLASS = 'bg-deep-black border-ink-800 rounded-xl border p-4';
 
 const COLLAPSIBLE_DEFAULT_CLASS = 'group bg-deep-black border-secondary-dark rounded-lg border';
@@ -81,6 +83,10 @@ export interface SettingsCollapsibleProps {
   bodyClassName?: string;
   /** Extra control in the summary row (e.g. HelpTooltip). */
   summaryExtra?: ReactNode;
+  /** Published docs page for this section, shown at the top right of the summary row. */
+  docsHref?: string;
+  /** Defaults to `common.docsLink` ("Docs ↗"). */
+  docsLabelKey?: string;
   onToggle?: (open: boolean) => void;
   /** Heading element for the summary title. */
   titleAs?: 'h3' | 'h4' | 'span';
@@ -102,6 +108,8 @@ export const SettingsCollapsible = forwardRef<HTMLDetailsElement, SettingsCollap
       className,
       bodyClassName,
       summaryExtra,
+      docsHref,
+      docsLabelKey,
       onToggle,
       titleAs = 'h3',
     },
@@ -127,10 +135,12 @@ export const SettingsCollapsible = forwardRef<HTMLDetailsElement, SettingsCollap
           assignRef(ref, node);
         }}
         data-setting-anchor={anchorId}
-        className={`${isDanger ? COLLAPSIBLE_DANGER_CLASS : COLLAPSIBLE_DEFAULT_CLASS}${className ? ` ${className}` : ''}`}
+        className={`${isDanger ? COLLAPSIBLE_DANGER_CLASS : COLLAPSIBLE_DEFAULT_CLASS} relative${className ? ` ${className}` : ''}`}
         onToggle={onToggle ? handleToggle : undefined}
       >
-        <summary className={isDanger ? SUMMARY_DANGER_CLASS : SUMMARY_DEFAULT_CLASS}>
+        <summary
+          className={`${isDanger ? SUMMARY_DANGER_CLASS : SUMMARY_DEFAULT_CLASS}${docsHref != null ? 'pr-24' : ''}`}
+        >
           <span className="flex min-w-0 items-center gap-1">
             <TitleTag>{title}</TitleTag>
             {summaryExtra != null && (
@@ -151,6 +161,13 @@ export const SettingsCollapsible = forwardRef<HTMLDetailsElement, SettingsCollap
             className={`h-4 w-4 shrink-0 transition-transform group-open:rotate-180 ${isDanger ? 'text-red-400' : 'text-muted'}`}
           />
         </summary>
+        {docsHref != null && (
+          // Nested focusable content in <summary> is an axe nested-interactive violation.
+          // Keep the link beside the summary, positioned in the header row.
+          <span className="absolute top-3 right-10">
+            <DocsSiteLink href={docsHref} labelKey={docsLabelKey} />
+          </span>
+        )}
         <div
           className={`${isDanger ? BODY_DANGER_CLASS : BODY_DEFAULT_CLASS}${bodyClassName ? ` ${bodyClassName}` : ''}`}
         >

@@ -9718,7 +9718,6 @@
     "credentialsMissingHint": "Zapisz identyfikator użytkownika i hasło przed włączeniem lokalnego API.",
     "credentialsRequired": "Wprowadź identyfikator użytkownika i hasło.",
     "saveFailed": "Nie udało się zaktualizować ustawień lokalnego API.",
-    "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Zapisz identyfikator użytkownika i hasło przed włączeniem lokalnego API.",
     "passwordTooShort": "Hasło musi mieć co najmniej {{min}} znaków.",
     "passwordHint": "Co najmniej {{min}} znaków. Preferuj długi losowy sekret — lokalne procesy mogą szybko próbować Basic auth.",

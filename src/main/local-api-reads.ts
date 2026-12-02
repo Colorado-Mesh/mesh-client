@@ -21,7 +21,7 @@ import { clampMtMcIdentityId, mtMcIdentityMatchSql } from './mtMcIdentityDb';
  * guessable PSK could be confirmed against it offline. No table here stores a raw PSK or a
  * private key.
  */
-const LOCAL_API_COLUMNS = {
+export const LOCAL_API_COLUMNS = {
   nodes: [
     'node_id',
     'long_name',

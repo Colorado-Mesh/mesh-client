@@ -20,9 +20,11 @@ import {
 } from '@/renderer/lib/topologyGraphLimits';
 import type { MeshNode, MeshProtocol } from '@/renderer/lib/types';
 import { useSvgPanZoom } from '@/renderer/lib/useSvgPanZoom';
+import { DIAGNOSTICS_GRAPH_DOCS_URL } from '@/shared/docsSite';
 
 import { TopologyHopFilterControls } from './TopologyHopFilterControls';
 import { TopologyVisibleLimitNote } from './TopologyVisibleLimitNote';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 
 export interface PeerGraphPanelProps {
   nodes: Map<number, MeshNode>;
@@ -251,6 +253,7 @@ export default function PeerGraphPanel({
     <div data-panel-anchor="Graph" className="flex h-full flex-col">
       <div className="text-ink-400 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-xs">
         <span className="text-ink-300 font-medium">{t('peerGraph.title')}</span>
+        <DocsSiteLink href={DIAGNOSTICS_GRAPH_DOCS_URL} />
         <TopologyHopFilterControls
           maxHops={maxHops}
           onMaxHopsChange={setMaxHops}

@@ -9570,7 +9570,6 @@
     "credentialsMissingHint": "启用本地 API 前请先保存用户 ID 和密码。",
     "credentialsRequired": "请输入用户 ID 和密码。",
     "saveFailed": "无法更新本地 API 设置。",
-    "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "启用本地 API 前请先保存用户 ID 和密码。",
     "passwordTooShort": "密码至少需要 {{min}} 个字符。",
     "passwordHint": "至少 {{min}} 个字符。请使用较长的随机密钥——本机进程可以快速尝试 Basic 认证。",

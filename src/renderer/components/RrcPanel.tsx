@@ -24,6 +24,7 @@ import { RrcHubBrowser } from '@/renderer/components/rrc/RrcHubBrowser';
 import { RrcNickList } from '@/renderer/components/rrc/RrcNickList';
 import { RrcRoomSidebar } from '@/renderer/components/rrc/RrcRoomSidebar';
 import { Button, IconButton } from '@/renderer/components/ui/Button';
+import { DocsSiteLink } from '@/renderer/components/ui/DocsSiteLink';
 import { SegmentedControl } from '@/renderer/components/ui/SegmentedControl';
 import { StatusDot, type StatusDotTone } from '@/renderer/components/ui/StatusDot';
 import { useConversationSummary } from '@/renderer/hooks/useConversationSummary';
@@ -103,6 +104,7 @@ import {
   selectRrcFocusedHubNicks,
   useRrcSessionStore,
 } from '@/renderer/stores/rrcSessionStore';
+import { RETICULUM_RRC_DOCS_URL } from '@/shared/docsSite';
 import type { RrcChatMessage, RrcHubInfo, RrcRoomMember } from '@/shared/rrc-types';
 import { touch } from '@/shared/touch';
 
@@ -1672,6 +1674,7 @@ export default function RrcPanel({
             {capabilities.direct_notice ? <span>{t('rrc.capDirectNotice')}</span> : null}
           </p>
         </div>
+        <DocsSiteLink href={RETICULUM_RRC_DOCS_URL} />
         {connected && (
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
             <IconButton

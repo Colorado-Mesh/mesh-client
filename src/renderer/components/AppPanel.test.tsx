@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { LOCAL_API_DOCS_URL } from '@/shared/docsSite';
+
 import joeyPreferences from '../../../e2e/fixtures/renderer-preferences.json';
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import {
@@ -120,10 +122,11 @@ describe('AppPanel docs link', () => {
       </ToastProvider>,
     );
     await screen.findByText('App Settings');
-    expect(screen.getByRole('link', { name: /docs/i })).toHaveAttribute(
-      'href',
-      'https://colorado-mesh.github.io/mesh-client/settings/',
-    );
+    const docsHrefs = screen
+      .getAllByRole('link', { name: /docs/i })
+      .map((link) => link.getAttribute('href'));
+    expect(docsHrefs).toContain('https://colorado-mesh.github.io/mesh-client/settings/');
+    expect(docsHrefs).toContain(LOCAL_API_DOCS_URL);
   });
 });
 

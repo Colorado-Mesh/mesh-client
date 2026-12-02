@@ -9570,7 +9570,6 @@
     "credentialsMissingHint": "Salve um ID de usuário e uma senha antes de ativar a API local.",
     "credentialsRequired": "Informe o ID de usuário e a senha.",
     "saveFailed": "Não foi possível atualizar as configurações da API local.",
-    "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Salve um ID de usuário e uma senha antes de ativar a API local.",
     "passwordTooShort": "A senha deve ter pelo menos {{min}} caracteres.",
     "passwordHint": "Pelo menos {{min}} caracteres. Prefira um segredo longo e aleatório — processos locais podem testar Basic auth rapidamente.",

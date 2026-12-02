@@ -9570,7 +9570,6 @@
     "credentialsMissingHint": "Sla een gebruikers-ID en wachtwoord op voordat u de lokale API inschakelt.",
     "credentialsRequired": "Voer zowel gebruikers-ID als wachtwoord in.",
     "saveFailed": "Lokale API-instellingen konden niet worden bijgewerkt.",
-    "docsLink": "Local API reference (curl examples)",
     "enableNeedsCredentials": "Sla een gebruikers-ID en wachtwoord op voordat u de lokale API inschakelt.",
     "passwordTooShort": "Wachtwoord moet minstens {{min}} tekens zijn.",
     "passwordHint": "Minstens {{min}} tekens. Gebruik een lang willekeurig geheim — lokale processen kunnen Basic-auth snel proberen.",

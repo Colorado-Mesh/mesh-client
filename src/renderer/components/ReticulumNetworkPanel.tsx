@@ -34,6 +34,7 @@ import {
   useReticulumSidecarApi,
 } from '@/renderer/lib/reticulum/useReticulumSidecarApi';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
+import { RETICULUM_NETWORK_DOCS_URL } from '@/shared/docsSite';
 import { buildLxmaContactUri, buildLxmIdentityUri } from '@/shared/meshClientDeepLink';
 import type {
   ReticulumConfigValidateResult,
@@ -55,6 +56,7 @@ import ReticulumPnHostingDangerZone from './ReticulumPnHostingDangerZone';
 import ReticulumPropagationSection from './ReticulumPropagationSection';
 import { ReticulumRmapDiscoveryControls } from './ReticulumRmapDiscoveryControls';
 import { useToast } from './Toast';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 import {
   INPUT_BOX_CLASS,
   INPUT_BOX_SM_CLASS,
@@ -782,18 +784,23 @@ export function ReticulumNetworkPanel({
 
   return (
     <div data-panel-anchor="Radio" className="space-y-4">
-      {onOpenSetupGuide && (
-        <button
-          type="button"
-          className="text-sm text-yellow-300 underline underline-offset-4 hover:text-yellow-200"
-          aria-label={t('reticulumSetup.open')}
-          onClick={() => {
-            if (!onOpenSetupGuide()) addToast(t('reticulumSetup.tabUnavailable'), 'error');
-          }}
-        >
-          {t('reticulumSetup.open')}
-        </button>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {onOpenSetupGuide ? (
+          <button
+            type="button"
+            className="text-sm text-yellow-300 underline underline-offset-4 hover:text-yellow-200"
+            aria-label={t('reticulumSetup.open')}
+            onClick={() => {
+              if (!onOpenSetupGuide()) addToast(t('reticulumSetup.tabUnavailable'), 'error');
+            }}
+          >
+            {t('reticulumSetup.open')}
+          </button>
+        ) : (
+          <span />
+        )}
+        <DocsSiteLink href={RETICULUM_NETWORK_DOCS_URL} />
+      </div>
       {!sidecarUiRunning && !connecting ? (
         <p className="rounded-lg border border-orange-600/40 bg-orange-950/20 p-3 text-sm text-orange-200">
           {t('connectionPanel.reticulumIdentity.startStackFirst')}

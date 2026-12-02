@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 const MeshComDeviceCommandsSection = lazy(() => import('./MeshComDeviceCommandsSection'));
 
 import { ChannelSecurityBadges } from '@/renderer/components/chat/ChannelSecurityBadges';
+import { DocsSiteLink } from '@/renderer/components/ui/DocsSiteLink';
 import { useFloodScopeOverride } from '@/renderer/hooks/useFloodScopeOverride';
 import { channelSecurityLevel } from '@/renderer/lib/channelSecurityBadges';
 import {
@@ -82,6 +83,7 @@ import type { Translate } from '@/renderer/lib/translateTypes';
 import type { IdentityId } from '@/renderer/lib/types';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
+import { panelDocsUrl } from '@/shared/docsSite';
 import { bytesToHex, hexToBytesExactOrThrow } from '@/shared/hexBytes';
 import { buildMeshcoreChannelAddUri } from '@/shared/meshClientDeepLink';
 import { isMeshcorePathHashMode, type MeshcorePathHashMode } from '@/shared/meshcorePathHash';
@@ -2014,7 +2016,10 @@ export default function RadioPanel({
 
   return (
     <div data-panel-anchor="Radio" className="w-full space-y-4">
-      <h2 className="text-ink-200 text-xl font-semibold">{t('radioPanel.title')}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-ink-200 text-xl font-semibold">{t('radioPanel.title')}</h2>
+        <DocsSiteLink href={panelDocsUrl('radio', capabilities?.protocol ?? 'meshtastic')} />
+      </div>
 
       {capabilities?.hasJsonRadioConfigImport && (
         <div className="flex justify-end">

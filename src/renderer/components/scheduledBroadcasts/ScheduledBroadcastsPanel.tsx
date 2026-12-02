@@ -11,12 +11,14 @@ import { getScheduledBroadcastScheduler } from '@/renderer/lib/scheduledBroadcas
 import { useDeviceStore } from '@/renderer/stores/deviceStore';
 import { useLiveChannelKeyStore } from '@/renderer/stores/liveChannelKeyStore';
 import { useScheduledBroadcastsStore } from '@/renderer/stores/scheduledBroadcastsStore';
+import { SCHEDULED_BROADCASTS_DOCS_URL } from '@/shared/docsSite';
 import type { ScheduledBroadcastInput } from '@/shared/scheduledBroadcastTypes';
 import {
   SCHEDULED_BROADCAST_FREQUENT_INTERVALS,
   SCHEDULED_BROADCAST_SLOT_COUNT,
 } from '@/shared/scheduledBroadcastTypes';
 
+import { DocsSiteLink } from '../ui/DocsSiteLink';
 import { Switch } from '../ui/Switch';
 import { ScheduledBroadcastEditorDialog } from './ScheduledBroadcastEditorDialog';
 import { ScheduledBroadcastStatusBadge } from './ScheduledBroadcastStatusBadge';
@@ -115,9 +117,12 @@ export default function ScheduledBroadcastsPanel() {
       className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3"
     >
       <div className="flex flex-col gap-2">
-        <h2 id="scheduled-broadcasts-title" className="text-ink-100 text-base font-semibold">
-          {t('scheduledBroadcasts.title')}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="scheduled-broadcasts-title" className="text-ink-100 text-base font-semibold">
+            {t('scheduledBroadcasts.title')}
+          </h2>
+          <DocsSiteLink href={SCHEDULED_BROADCASTS_DOCS_URL} />
+        </div>
         <p className="text-ink-300 text-label max-w-prose">{t('scheduledBroadcasts.intro')}</p>
         <p
           role="note"

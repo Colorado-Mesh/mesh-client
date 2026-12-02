@@ -8,6 +8,7 @@ import { ArrowDown, ArrowUp, Check, Play } from 'lucide-react-motion';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { DIAGNOSTICS_SNIFFER_DOCS_URL } from '../../shared/docsSite';
 import { formatLogTimeOfDay } from '../../shared/formatLogTimestamp';
 import { bytesToHex as toHex } from '../../shared/hexBytes';
 import type { NodeHashCandidate } from '../../shared/meshcoreNodeHash';
@@ -57,6 +58,7 @@ import {
 import { registerReticulumDestinationHash, reticulumHashToNodeId } from '../lib/reticulum/destHash';
 import { formatReticulumWireEnumLabel } from '../lib/reticulum/reticulumRawPacketLog';
 import { RawPacketPathChain } from './RawPacketPathChain';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 import { INPUT_BOX_SM_CLASS } from './ui/formClasses';
 
 const ROUTE_LABEL: Record<string, string> = {
@@ -1168,6 +1170,7 @@ export default function RawPacketLogPanel(props: Props) {
         >
           {t('common.clear')}
         </button>
+        <DocsSiteLink href={DIAGNOSTICS_SNIFFER_DOCS_URL} />
       </div>
 
       <div className="border-ink-700/80 flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-1.5">
