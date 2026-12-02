@@ -1,9 +1,9 @@
 /**
  * System-bus address helpers for BlueZ pairing.
  *
- * `dbus-next` needs `usocket` for `unix:abstract=` addresses. We keep `usocket`
- * build scripts disabled (native optional dep), so mesh-client only supports
- * path-based system buses — the dbus-next default and typical Flatpak
+ * `dbus-next` needs `usocket` for `unix:abstract=` addresses. `usocket` is excluded
+ * at install time (pnpm-workspace.yaml `ignoredOptionalDependencies`), so mesh-client
+ * only supports path-based system buses — the dbus-next default and typical Flatpak
  * `DBUS_SYSTEM_BUS_ADDRESS` (`unix:path=/run/dbus/system_bus_socket`).
  */
 import dbus from 'dbus-next';

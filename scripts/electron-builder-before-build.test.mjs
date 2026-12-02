@@ -62,6 +62,21 @@ describe('electron-builder-before-build usocket strip', () => {
     expect(stripUsocketPackages(root)).toEqual([]);
   });
 
+  it('excludes usocket at install time so the request advisory chain cannot return', () => {
+    // The beforeBuild strip is defense in depth; the install-time exclusion is what keeps
+    // usocket, node-gyp@7 and the request/qs/uuid/tough-cookie advisories out of the graph.
+    const workspace = readFileSync(
+      path.join(import.meta.dirname, '..', 'pnpm-workspace.yaml'),
+      'utf8',
+    );
+    expect(workspace).toMatch(/ignoredOptionalDependencies:\n {2}- usocket\n/);
+    expect(workspace).not.toMatch(/^ {2}usocket: false$/m);
+    const lockfile = readFileSync(path.join(import.meta.dirname, '..', 'pnpm-lock.yaml'), 'utf8');
+    for (const banned of ['usocket@0.3.0:', 'request@2.88.2:', 'qs@6.5.5:']) {
+      expect(lockfile).not.toContain(banned);
+    }
+  });
+
   it('returns true so electron-builder continues pack-time native rebuild', async () => {
     // Use an empty temp tree so the hook cannot touch the project's real node_modules.
     const root = mkdtempSync(path.join(tmpdir(), 'mesh-usocket-before-build-'));

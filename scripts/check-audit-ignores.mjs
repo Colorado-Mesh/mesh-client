@@ -172,7 +172,27 @@ export function evaluateIgnoredAdvisory(ghsaId, advisory, lockedVersions = null)
   }
   const patchedAll = npmVulns.every((v) => typeof v?.first_patched_version === 'string');
   if (patchedAll) {
-    return { ghsaId, status: 'removable', reason: 'patched release available', packages };
+    // A published patch only lets us back the ignore out when the tree can actually
+    // install it. A transitive consumer that declares an older major keeps the locked
+    // version below the patch (tar 8 is an API rewrite its consumers forbid).
+    const installable =
+      !lockedVersions ||
+      npmVulns.every((v) => {
+        const versions = lockedVersions.get(v.package.name) ?? [];
+        return (
+          versions.length === 0 ||
+          versions.some((version) => semver.gte(version, v.first_patched_version))
+        );
+      });
+    if (installable) {
+      return { ghsaId, status: 'removable', reason: 'patched release available', packages };
+    }
+    return {
+      ghsaId,
+      status: 'unpatched',
+      reason: 'patched release exists but no locked version can install it',
+      packages,
+    };
   }
   if (lockedVersions && lockfileClearsAdvisory(npmVulns, lockedVersions)) {
     return {

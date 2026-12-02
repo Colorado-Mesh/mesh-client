@@ -1,8 +1,9 @@
 /**
  * electron-builder beforeBuild hook — remove Unix-only `usocket` before
- * @electron/rebuild runs. `allowBuilds.usocket: false` only skips pnpm install
- * builds; pack-time rebuild still finds binding.gyp and fails on win32
- * (missing sys/ioctl.h). mesh-client never needs usocket (path-based D-Bus only).
+ * @electron/rebuild runs. `pnpm-workspace.yaml` excludes usocket at install time,
+ * so this is defense in depth: if it ever returns through another transitive path,
+ * pack-time rebuild would still find binding.gyp and fail on win32 (missing
+ * sys/ioctl.h). mesh-client never needs usocket (path-based D-Bus only).
  */
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'fs';
 import path from 'path';

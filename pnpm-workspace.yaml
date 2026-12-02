@@ -46,10 +46,17 @@ allowBuilds:
   electron-winstaller: true
   esbuild: true
   usb: true
-  # dbus-next optional native abstract-socket helper. mesh-client only supports
-  # path-based system buses (src/main/linux-bluez/systemBus.ts + tests); Flatpak
-  # and dbus-next default use unix:path=…, so usocket is not required.
-  usocket: false
+
+# dbus-next's optional `usocket` helper is only needed for abstract Unix sockets, which
+# mesh-client rejects (src/main/linux-bluez/systemBus.ts): Flatpak and the dbus-next
+# default use unix:path=…, where dbus-next falls back to net.createConnection. Excluding
+# it at install time also drops the node-gyp@7 -> request chain (GHSA-72xf-g2v4-qvf3,
+# GHSA-6rw7-vpxm-498p, GHSA-4mjr-xmp4-gh2g, GHSA-p8p7-x288-28g6, GHSA-w5hq-g745-h8pq)
+# and usocket's native build, which fails on Linux without sys/ioctl.h. The
+# electron-builder beforeBuild strip stays as a defense in depth if it ever reappears
+# transitively.
+ignoredOptionalDependencies:
+  - usocket
 
 peerDependencyRules:
   allowedVersions:
@@ -148,4 +155,11 @@ patchedDependencies:
   mqtt-packet@9.0.2: patches/mqtt-packet@9.0.2.patch
   readable-stream@4.8.0: patches/readable-stream@4.8.0.patch
 auditConfig:
-  ignoreGhsas: []
+  ignoreGhsas:
+    # tar GHSA-25mm-r35j-6hgm (>=7.5.22 <8.0.0, UnpackSync sync-stream hang). Dev/build
+    # tooling only (app-builder-lib, node-gyp, github-actionlint); none uses
+    # new UnpackSync() / tar.x({sync:true}), so the affected API is unreachable here.
+    # The fix is tar 8.0.0 (API rewrite) and every consumer declares ^7.5.x, so this stays
+    # until upstream allows tar 8. Staying on 7.5.24 keeps the 7.5.23 PAX-size parser
+    # hardening; 7.5.21 is the last non-affected 7.x but predates that fix.
+    - GHSA-25mm-r35j-6hgm

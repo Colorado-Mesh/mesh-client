@@ -6,23 +6,24 @@ Mesh-Client uses GitHub Actions for continuous integration and deployment.
 
 ## Workflows
 
-| Workflow                      | Trigger                                                        | Purpose                                                                                    |
-| ----------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `ci.yaml`                     | Push/PR/`merge_group`/`workflow_dispatch`                      | Lint, typecheck, build, policy scanners, Flatpak manifest validation                       |
-| `tests.yaml`                  | Push/PR/`merge_group`/`workflow_dispatch`                      | Vitest coverage + merge; Reticulum sidecar `llvm-cov` when sidecar paths change            |
-| `bundle-size.yaml`            | All PRs; main push/`merge_group`/manual                        | Independent production main bundle size regression                                         |
-| `codeql.yaml`                 | PR/manual validation; push/merge queue/weekly after activation | Six-language CodeQL; Swift PR input scoping; see [activation](../.github/codeql/README.md) |
-| `buttonmash.yaml`             | PR/`merge_group`/`workflow_dispatch`                           | Browser-based chaos testing of the Vite renderer                                           |
-| `e2e.yaml`                    | Daily on `main` + manual `workflow_dispatch`                   | Playwright Electron E2E (unpackaged build, 3-OS) + Release preflight; no PR gate           |
-| `e2e-meshcore-repeaters.yaml` | Path-filtered PR to `main` + manual `workflow_dispatch`        | MeshCore repeater ping/admin Electron E2E (Linux) against the fake radio; not required     |
-| `e2e-panels.yaml`             | Path-filtered PR to `main` + manual `workflow_dispatch`        | Per-protocol panel matrix Electron E2E (Linux); not required                               |
-| `build.yaml`                  | Manual `workflow_dispatch`                                     | Native 3-OS packaging smoke build (+ schema compare vs last official)                      |
-| `reticulum-sidecar.yaml`      | Path-filtered push/PR to `main`                                | Sidecar fmt + Clippy (ubuntu); multi-OS matrix build/test                                  |
-| `release.yaml`                | Version tags (`v*`)                                            | Build & publish releases (AppImage/deb/rpm)                                                |
-| `flatpak.yaml`                | Version tags (`v*`), manual                                    | Build Flatpak (+ schema compare vs last official); publish to release on tags              |
-| `cut-release.yaml`            | Manual `workflow_dispatch` on `main`                           | **Primary** release cut via protected `release-cut` / `RELEASE_CUT_TOKEN`                  |
-| `docs.yml`                    | Push to `main`                                                 | Deploy MkDocs to GitHub Pages                                                              |
-| `third-party-licenses.yaml`   | Path-filtered push to `main`                                   | Regenerate licenses and open a documentation PR using license-only automation              |
+| Workflow                      | Trigger                                                        | Purpose                                                                                        |
+| ----------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `ci.yaml`                     | Push/PR/`merge_group`/`workflow_dispatch`                      | Lint, typecheck, build, policy scanners, Flatpak manifest validation                           |
+| `tests.yaml`                  | Push/PR/`merge_group`/`workflow_dispatch`                      | Vitest coverage + merge; Reticulum sidecar `llvm-cov` when sidecar paths change                |
+| `bundle-size.yaml`            | All PRs; main push/`merge_group`/manual                        | Independent production main bundle size regression                                             |
+| `codeql.yaml`                 | PR/manual validation; push/merge queue/weekly after activation | Six-language CodeQL; Swift PR input scoping; see [activation](../.github/codeql/README.md)     |
+| `buttonmash.yaml`             | PR/`merge_group`/`workflow_dispatch`                           | Browser-based chaos testing of the Vite renderer                                               |
+| `e2e.yaml`                    | Daily on `main` + manual `workflow_dispatch`                   | Playwright Electron E2E (unpackaged build, 3-OS) + Release preflight; no PR gate               |
+| `e2e-meshcore-repeaters.yaml` | Path-filtered PR to `main` + manual `workflow_dispatch`        | MeshCore repeater ping/admin Electron E2E (Linux) against the fake radio; not required         |
+| `e2e-panels.yaml`             | Path-filtered PR to `main` + manual `workflow_dispatch`        | Per-protocol panel matrix Electron E2E (Linux); not required                                   |
+| `build.yaml`                  | Manual `workflow_dispatch`                                     | Native 3-OS packaging smoke build (+ schema compare vs last official)                          |
+| `reticulum-sidecar.yaml`      | Path-filtered push/PR to `main`                                | Sidecar fmt + Clippy (ubuntu); multi-OS matrix build/test                                      |
+| `release.yaml`                | Version tags (`v*`)                                            | Build & publish releases (AppImage/deb/rpm)                                                    |
+| `flatpak.yaml`                | Version tags (`v*`), manual                                    | Build Flatpak (+ schema compare vs last official); publish to release on tags                  |
+| `cut-release.yaml`            | Manual `workflow_dispatch` on `main`                           | **Primary** release cut via protected `release-cut` / `RELEASE_CUT_TOKEN`                      |
+| `docs.yml`                    | Push to `main`                                                 | Deploy MkDocs to GitHub Pages                                                                  |
+| `third-party-licenses.yaml`   | Path-filtered push to `main`                                   | Regenerate licenses and open a documentation PR using license-only automation                  |
+| `dependency-submission.yaml`  | Push to `main` + manual `workflow_dispatch`                    | Submit the resolved pnpm graph to GitHub's dependency graph (keeps Dependabot alerts accurate) |
 
 ---
 
@@ -262,6 +263,38 @@ Automated dependency updates are configured in `.github/dependabot.yml`:
   (`electron_<major>`, `pnpm_<major>`, `nodejs_<major>`) in `flake.nix`, plus
   `nix flake update` when the locked nixpkgs lacks it. Otherwise
   `scripts/flake-stack-pins.test.mjs` fails the full suite.
+
+### Dependency graph submission (`dependency-submission.yaml`)
+
+Dependabot alerts are evaluated against GitHub's dependency graph for `main`. GitHub's
+native pnpm parser can stall — in late November 2026 its SBOM kept serving pre-Nov-25
+versions (`electron 40.8.5`, `protobufs 2.7.20`, no `fallow`/`oxlint`) while `main` moved
+on, so newly published advisories were matched against retired versions and produced
+false-positive alerts.
+
+`dependency-submission.yaml` makes the graph authoritative from the lockfile:
+
+- Runs on every push to `main` (and manual dispatch), **never on `pull_request`**; write
+  permissions (`contents: write`, `id-token: write`) are scoped to that push.
+- [Component Detection](https://github.com/actions/component-detection-dependency-submission-action)
+  reads `pnpm-lock.yaml` with `detectorsCategories: Npm`, submits a snapshot under the
+  stable correlator `pnpm-lockfile`, and fails when no components are detected so a
+  broken detector is visible instead of silently leaving a stale graph.
+- The action publishes no tags, so it is pinned to the reviewed commit SHA (same rule as
+  every other external action — see the CI workflow contract test).
+
+To check the graph after a run:
+
+```bash
+gh run list --workflow dependency-submission.yaml --limit 3
+gh api repos/Colorado-Mesh/mesh-client/dependency-graph/sbom \
+  --jq '.sbom.packages[] | select(.name=="node-forge") | .versionInfo'
+```
+
+If a Dependabot alert names a version that is absent from `pnpm-lock.yaml`, read the SBOM
+first: a stale graph, not a real finding, is the usual cause. Dismiss the alert as
+inaccurate only after confirming the resolved version against the lockfile and
+`pnpm audit`.
 
 ### Testing Dependabot PRs locally
 

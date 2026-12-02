@@ -68,6 +68,37 @@ describe('evaluateIgnoredAdvisory', () => {
     ).toMatchObject({ status: 'removable', packages: ['node-forge >=1.4.1'] });
   });
 
+  it('keeps the ignore when the patched release is a major the tree cannot install', () => {
+    // tar 8.0.0 is an API rewrite; every consumer still declares ^7.5.x.
+    const tarVuln = {
+      package: { ecosystem: 'npm', name: 'tar' },
+      vulnerable_version_range: '>= 7.5.22, < 8.0.0',
+      first_patched_version: '8.0.0',
+    };
+    const locked = new Map([['tar', ['7.5.24']]]);
+    expect(
+      evaluateIgnoredAdvisory(
+        'GHSA-25mm-r35j-6hgm',
+        { withdrawn_at: null, vulnerabilities: [tarVuln] },
+        locked,
+      ),
+    ).toMatchObject({
+      status: 'unpatched',
+      reason: 'patched release exists but no locked version can install it',
+    });
+  });
+
+  it('flags the ignore as removable when a locked version reaches the patch', () => {
+    const locked = new Map([['node-forge', ['1.4.4']]]);
+    expect(
+      evaluateIgnoredAdvisory(
+        'GHSA-x',
+        { withdrawn_at: null, vulnerabilities: [vuln('1.4.1')] },
+        locked,
+      ),
+    ).toMatchObject({ status: 'removable', reason: 'patched release available' });
+  });
+
   it('keeps the ignore while any affected npm package is still unpatched', () => {
     const other = {
       package: { ecosystem: 'npm', name: 'node-forge-lite' },

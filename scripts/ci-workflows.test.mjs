@@ -114,6 +114,35 @@ describe('CI workflow contracts', () => {
     expect(violations, 'mutable external action references').toEqual([]);
   });
 
+  it('submits the locked dependency graph from main only', () => {
+    // GitHub's native pnpm parser stalled and Dependabot matched advisories against
+    // retired versions; this workflow makes the resolved graph authoritative.
+    const path = '.github/workflows/dependency-submission.yaml';
+    const workflow = load(read(path));
+    expect(Object.keys(workflow.on).sort()).toEqual(['push', 'workflow_dispatch']);
+    expect(workflow.on).not.toHaveProperty('pull_request');
+    expect(workflow.on.push.branches).toEqual(['main']);
+    expect(workflow.permissions).toEqual({ contents: 'write', 'id-token': 'write' });
+    expect(workflow.env.FORCE_JAVASCRIPT_ACTIONS_TO_NODE24).toBe(true);
+
+    const steps = workflow.jobs.submit.steps;
+    const checkout = steps.find((step) => String(step.uses).startsWith('actions/checkout@'));
+    expect(checkout.uses).toBe(`actions/checkout@${CHECKOUT_SHA}`);
+    expect(checkout.with['persist-credentials']).toBe(false);
+
+    const submit = steps.find((step) => step.name === 'Submit dependency snapshot');
+    expect(submit.uses).toBe(
+      'actions/component-detection-dependency-submission-action@b38a3b4a43ffb7b30a3a174d79982ad3123ac948',
+    );
+    expect(submit.with).toMatchObject({
+      detectorsCategories: 'Npm',
+      correlator: 'pnpm-lockfile',
+      'fail-on-empty': 'true',
+    });
+    // A disabled workflow would silently stop refreshing the graph.
+    expect(read('.github/workflows/dependency-submission.yaml')).not.toMatch(/if:\s*false/);
+  });
+
   it.each([
     ['spaced key', 'steps:\n  - uses : actions/checkout@v6'],
     ['quoted key', "steps:\n  - 'uses': actions/checkout@v6"],
