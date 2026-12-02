@@ -8060,10 +8060,6 @@
     "mapAria": "실시간 패킷 트래픽 맵",
     "speedNormal": "1×",
     "speedFast": "2×",
-    "darkMap": "다크",
-    "streetMap": "도로 지도",
-    "basemap": "지도 스타일",
-    "topographicMap": "USGS 지형도",
     "waiting": "패킷 관측 대기 중",
     "waitingHint": "실시간 트래픽을 보려면 무전기를 연결하세요.",
     "meshtasticDisclaimer": "수신 링크는 관계를 설명하기 위한 표시입니다. 일반 패킷만으로는 모든 중계 노드를 알 수 없습니다.",
@@ -8172,11 +8168,7 @@
     "retentionHint": "현지 실시간 트래픽은 1분 동안 관찰을 유지합니다. 이전 캡처는 모니터 스니퍼에 남아 → 있습니다.",
     "emptyFeedQuiet": "마지막 순간에 관찰이 없습니다. 이전 패킷은 모니터 스니퍼에 남아 → 있습니다.",
     "hopTones": "홉 톤",
-    "hopTonesHint": "애니메이션으로 표시되는 각 홉마다 부드러운 음을 재생합니다. 홉이 짧을수록 소리가 높고, 홉이 길수록 소리가 낮습니다. 각 음은 지도에서 해당 홉의 이동 거리에 해당하는 시간 동안 지속됩니다. 로컬, Beacon 및 CoreScope 트래픽에 적용됩니다.",
-    "opentopoMap": "OpenTopoMap",
-    "hotMap": "인도주의",
-    "cyclosmMap": "CyclOSM",
-    "oepnvMap": "ÖPNVKarte"
+    "hopTonesHint": "애니메이션으로 표시되는 각 홉마다 부드러운 음을 재생합니다. 홉이 짧을수록 소리가 높고, 홉이 길수록 소리가 낮습니다. 각 음은 지도에서 해당 홉의 이동 거리에 해당하는 시간 동안 지속됩니다. 로컬, Beacon 및 CoreScope 트래픽에 적용됩니다."
   },
   "meshcoreCompanionCli": {
     "summary": "도우미 장치 설정",

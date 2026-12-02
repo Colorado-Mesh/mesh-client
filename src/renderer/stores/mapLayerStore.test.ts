@@ -81,4 +81,30 @@ describe('mapLayerStore', () => {
     await useMapLayerStore.getState().hydrateFromDatabase();
     expect(window.electronAPI.appSettings.set).toHaveBeenCalledWith('mapBasemapId', 'dark');
   });
+
+  it('syncs basemap changes from another window via storage events without echoing writes', () => {
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: APP_SETTINGS_STORAGE_KEY,
+        newValue: JSON.stringify({ mapBasemapId: 'opentopo' }),
+      }),
+    );
+    expect(useMapLayerStore.getState().basemapId).toBe('opentopo');
+    expect(window.electronAPI.appSettings.set).not.toHaveBeenCalled();
+
+    // Unrelated keys and invalid basemap ids are ignored.
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'other-key',
+        newValue: JSON.stringify({ mapBasemapId: 'dark' }),
+      }),
+    );
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: APP_SETTINGS_STORAGE_KEY,
+        newValue: JSON.stringify({ mapBasemapId: 'not-a-basemap' }),
+      }),
+    );
+    expect(useMapLayerStore.getState().basemapId).toBe('opentopo');
+  });
 });

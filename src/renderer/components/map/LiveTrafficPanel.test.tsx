@@ -10,6 +10,8 @@ import type { RxPacketEntry } from '@/renderer/lib/meshcore/meshcoreHookTypes';
 import type { MeshtasticRawPacketEntry } from '@/renderer/lib/rawPacketLogConstants';
 import type { MeshNode } from '@/renderer/lib/types';
 import { mockConsoleWarn } from '@/renderer/lib/vitestConsoleMock';
+import { useCustomMapSourcesStore } from '@/renderer/stores/customMapSourcesStore';
+import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
 import { MS_PER_MINUTE, MS_PER_SECOND } from '@/shared/timeConstants';
 
 import type * as TrafficCanvasModule from './LiveTrafficCanvas';
@@ -176,6 +178,8 @@ beforeEach(() => {
   beaconFeed.regions = [];
   beaconFeed.connect.mockResolvedValue(true);
   beaconFeed.disconnect.mockResolvedValue(undefined);
+  useMapLayerStore.setState({ basemapId: 'osm', layersPanelOpen: false });
+  useCustomMapSourcesStore.setState({ sources: null, loadError: false });
   Object.defineProperty(document, 'hidden', { configurable: true, value: false });
 });
 afterEach(async () => {
@@ -1079,9 +1083,70 @@ describe('LiveTrafficPanel', () => {
       />,
     );
     fireEvent.click(packetRows()[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'mapPanel.layerControlsAria' }));
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it.each(['meshcore', 'meshtastic', 'meshcom'] as const)(
+    'uses the shared top-right Layers basemap control and store on %s',
+    async (protocol) => {
+      vi.mocked(window.electronAPI.offlineMaps.custom.list).mockResolvedValue([
+        {
+          id: 'xyz-0123456789ab',
+          kind: 'xyz',
+          name: 'Backcountry',
+          attribution: 'Example',
+          addedAt: 1,
+        },
+      ]);
+      const packetProps =
+        protocol === 'meshcore'
+          ? { meshcorePackets: [] }
+          : protocol === 'meshtastic'
+            ? { meshtasticPackets: [] }
+            : { meshcomPackets: [] };
+
+      await renderPanel(<LiveTrafficPanel nodes={nodes} myNodeNum={1} {...packetProps} />);
+
+      // Filters bar no longer carries a separate map-style selector.
+      fireEvent.click(screen.getByRole('button', { name: 'liveTraffic.filters' }));
+      expect(screen.queryByRole('combobox', { name: 'mapPanel.basemapSelectAria' })).toBeNull();
+
+      // Top-right Layers button matches Overview/Reticulum and loads custom sources on open.
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'mapPanel.layerControlsAria' }));
+        await Promise.resolve();
+      });
+      const select = screen.getByRole('combobox', { name: 'mapPanel.basemapSelectAria' });
+      expect(select).toHaveValue('osm');
+      expect(
+        within(select)
+          .getAllByRole('option')
+          .map((option) => option.getAttribute('value')),
+      ).toEqual([
+        'dark',
+        'osm',
+        'opentopo',
+        'hot',
+        'cyclosm',
+        'oepnv',
+        'usgs-topo',
+        'xyz-0123456789ab',
+      ]);
+
+      // Changing basemap here persists to the shared store.
+      fireEvent.change(select, { target: { value: 'dark' } });
+      expect(useMapLayerStore.getState().basemapId).toBe('dark');
+      expect(window.electronAPI.appSettings.set).toHaveBeenCalledWith('mapBasemapId', 'dark');
+
+      // Changing basemap from Overview/another view immediately reflects in this mounted panel.
+      act(() => {
+        useMapLayerStore.getState().setBasemapId('opentopo');
+      });
+      expect(select).toHaveValue('opentopo');
+    },
+  );
 });
 
 describe('LiveTrafficPanel moving between windows', () => {
@@ -1115,8 +1180,27 @@ describe('LiveTrafficPanel moving between windows', () => {
     expect(onViewChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ basemapId: 'osm', trafficSource: 'beacon', feed: handedOver.feed }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'liveTraffic.filters' }));
-    expect(screen.getByRole('combobox', { name: 'liveTraffic.basemap' })).toHaveValue('osm');
+    fireEvent.click(screen.getByRole('button', { name: 'mapPanel.layerControlsAria' }));
+    expect(screen.getByRole('combobox', { name: 'mapPanel.basemapSelectAria' })).toHaveValue('osm');
+  });
+
+  it('applies a non-default handed-over basemap into the shared map layer store', async () => {
+    const onViewChange = vi.fn();
+    await renderPanel(
+      <LiveTrafficPanel
+        nodes={nodes}
+        myNodeNum={1}
+        meshcorePackets={[]}
+        initialView={{ ...handedOver, basemapId: 'dark' }}
+        onViewChange={onViewChange}
+      />,
+    );
+    expect(useMapLayerStore.getState().basemapId).toBe('dark');
+    expect(onViewChange).toHaveBeenLastCalledWith(expect.objectContaining({ basemapId: 'dark' }));
+    fireEvent.click(screen.getByRole('button', { name: 'mapPanel.layerControlsAria' }));
+    expect(screen.getByRole('combobox', { name: 'mapPanel.basemapSelectAria' })).toHaveValue(
+      'dark',
+    );
   });
 
   it('starts Meshtastic on its own radio whatever source it was handed', async () => {

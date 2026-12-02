@@ -74,7 +74,6 @@ import {
   isValidMapBasemapId,
   MAP_BASEMAPS,
   MAP_MAX_ZOOM,
-  type MapBasemapId,
   meshTilesAvailable,
 } from '@/renderer/lib/mapBasemapUtils';
 import type { RxPacketEntry } from '@/renderer/lib/meshcore/meshcoreHookTypes';
@@ -82,7 +81,6 @@ import type {
   MeshcomRawPacketEntry,
   MeshtasticRawPacketEntry,
 } from '@/renderer/lib/rawPacketLogConstants';
-import { useCustomMapSourcesStore } from '@/renderer/stores/customMapSourcesStore';
 import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
 import type { MapViewport } from '@/renderer/stores/mapViewportStore';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
@@ -99,6 +97,7 @@ import {
   LiveTrafficCanvas,
   liveTrafficPacketColors,
 } from './LiveTrafficCanvas';
+import { MapBasemapControl } from './MapBasemapControl';
 
 const MAX_FEED_EVENTS = 25;
 const MAX_MAP_MARKERS = 400;
@@ -248,7 +247,7 @@ function TrafficZoomControls({ onFit }: { onFit: () => void }) {
   }, []);
   return (
     <div
-      className="border-ink-700 bg-deep-black/90 shadow-level-1 rounded-control absolute top-3 right-3 z-[500] flex flex-col overflow-hidden border"
+      className="border-ink-700 bg-deep-black/90 shadow-level-1 rounded-control absolute top-3 left-3 z-[500] flex flex-col overflow-hidden border"
       ref={containerRef}
       role="group"
       aria-label={t('liveTraffic.zoomControls')}
@@ -361,8 +360,8 @@ export default function LiveTrafficPanel({
   const sourcePopoverRef = useRef<HTMLDivElement>(null);
   const floatingFeed = useFloatingMapWindow(mapFrameRef, feedWindowRef, active);
   const use24Hour = useTimeFormatStore((state) => state.use24HourTime);
-  const savedBasemap = useMapLayerStore((state) => state.basemapId);
-  const customMapSources = useCustomMapSourcesStore((state) => state.sources);
+  const basemapId = useMapLayerStore((state) => state.basemapId);
+  const setBasemapId = useMapLayerStore((state) => state.setBasemapId);
   const meshtastic = meshtasticPackets !== undefined;
   const meshcom = meshcomPackets !== undefined;
   // Regional feeds are MeshCore-only; Meshtastic/MeshCom stay on the local radio.
@@ -396,11 +395,29 @@ export default function LiveTrafficPanel({
   );
   const [viewport, setViewport] = useState<LiveTrafficBounds | null>(null);
   const [focusRevision, setFocusRevision] = useState(0);
-  const [basemapId, setBasemapId] = useState<MapBasemapId>(() =>
-    initialView && isValidMapBasemapId(initialView.basemapId)
-      ? initialView.basemapId
-      : savedBasemap,
-  );
+  const appliedInitialBasemapRef = useRef(false);
+  useEffect(() => {
+    if (appliedInitialBasemapRef.current) return;
+    appliedInitialBasemapRef.current = true;
+    if (
+      initialView &&
+      isValidMapBasemapId(initialView.basemapId) &&
+      useMapLayerStore.getState().basemapId !== initialView.basemapId
+    ) {
+      setBasemapId(initialView.basemapId);
+    }
+  }, [initialView, setBasemapId]);
+  const lastNavBasemapViewRef = useRef<LiveMapView | null>(null);
+  useEffect(() => {
+    if (!navView || navView === lastNavBasemapViewRef.current) return;
+    lastNavBasemapViewRef.current = navView;
+    if (
+      isValidMapBasemapId(navView.basemapId) &&
+      useMapLayerStore.getState().basemapId !== navView.basemapId
+    ) {
+      setBasemapId(navView.basemapId);
+    }
+  }, [navView, setBasemapId]);
   /** The regional session this view connected, handed to the other window when it moves. */
   const [connectedFeed, setConnectedFeed] = useState<LiveMapView['feed']>(null);
   const [queuedFeed, setQueuedFeed] = useState<LiveMapView['feed']>(
@@ -411,7 +428,6 @@ export default function LiveTrafficPanel({
   if (navView && navView !== seenNavView) {
     setSeenNavView(navView);
     setSavedViewport({ center: navView.center, zoom: navView.zoom });
-    if (isValidMapBasemapId(navView.basemapId)) setBasemapId(navView.basemapId);
     if (!localOnly) {
       setTrafficSource(navView.trafficSource);
       const pushedFeed = navView.feed;
@@ -905,35 +921,13 @@ export default function LiveTrafficPanel({
               <option value="2">{t('liveTraffic.speedFast')}</option>
             </select>
           </label>
-          <label className="text-muted flex flex-col gap-1 text-xs">
-            {t('liveTraffic.basemap')}
-            <select
-              aria-label={t('liveTraffic.basemap')}
-              value={basemapId}
-              onChange={(event) => {
-                setBasemapId(event.target.value as MapBasemapId);
-              }}
-              className={SELECT_BOX_SM_CLASS}
-            >
-              <option value="dark">{t('liveTraffic.darkMap')}</option>
-              <option value="osm">{t('liveTraffic.streetMap')}</option>
-              {localTiles && <option value="opentopo">{t('liveTraffic.opentopoMap')}</option>}
-              {localTiles && <option value="hot">{t('liveTraffic.hotMap')}</option>}
-              {localTiles && <option value="cyclosm">{t('liveTraffic.cyclosmMap')}</option>}
-              {localTiles && <option value="oepnv">{t('liveTraffic.oepnvMap')}</option>}
-              {localTiles && <option value="usgs-topo">{t('liveTraffic.topographicMap')}</option>}
-              {localTiles &&
-                customMapSources?.map((source) => (
-                  <option key={source.id} value={source.id}>
-                    {source.name}
-                  </option>
-                ))}
-            </select>
-          </label>
         </div>
       )}
       {active && (
         <div ref={mapFrameRef} className="relative min-h-0 flex-1">
+          <div className="absolute top-3 right-3 z-[650] flex flex-col items-end gap-2">
+            <MapBasemapControl includeLocalOnlyTiles={localTiles} />
+          </div>
           <div
             className="bg-app-bg relative isolate h-full min-h-0 overflow-hidden"
             aria-label={t('liveTraffic.mapAria')}
@@ -1060,7 +1054,7 @@ export default function LiveTrafficPanel({
               )}
             </div>
           </div>
-          {/* The height cap keeps the zoom controls above the feed reachable in short windows. */}
+          {/* The height cap keeps the Layers control above the feed reachable in short windows. */}
           <aside
             ref={feedWindowRef}
             aria-label={t('liveTraffic.feed')}

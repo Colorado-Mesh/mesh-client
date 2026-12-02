@@ -13,13 +13,25 @@ export function useMapBasemap(basemapId: MapBasemapId): MapBasemapConfig {
   const customSources = useCustomMapSourcesStore((s) => s.sources);
   const loadError = useCustomMapSourcesStore((s) => s.loadError);
   const ensureLoaded = useCustomMapSourcesStore((s) => s.ensureLoaded);
+  const refresh = useCustomMapSourcesStore((s) => s.refresh);
   const retriedAfterError = useRef(false);
+  const refreshedMissingId = useRef<string | null>(null);
   const isCustom = isCustomMapSourceId(basemapId);
   useEffect(() => {
-    if (!isCustom || customSources !== null) return;
-    if (loadError && retriedAfterError.current) return;
-    if (loadError) retriedAfterError.current = true;
-    void ensureLoaded();
-  }, [customSources, ensureLoaded, isCustom, loadError]);
+    if (!isCustom) return;
+    if (customSources === null) {
+      if (loadError && retriedAfterError.current) return;
+      if (loadError) retriedAfterError.current = true;
+      void ensureLoaded();
+      return;
+    }
+    if (
+      !customSources.some((source) => source.id === basemapId) &&
+      refreshedMissingId.current !== basemapId
+    ) {
+      refreshedMissingId.current = basemapId;
+      void refresh();
+    }
+  }, [basemapId, customSources, ensureLoaded, isCustom, loadError, refresh]);
   return useMemo(() => resolveMapBasemap(basemapId, customSources), [basemapId, customSources]);
 }

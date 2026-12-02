@@ -2,7 +2,11 @@ import { create } from 'zustand';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 
-import { getAppSettingsRaw, mergeAppSetting } from '../lib/appSettingsStorage';
+import {
+  APP_SETTINGS_STORAGE_KEY,
+  getAppSettingsRaw,
+  mergeAppSetting,
+} from '../lib/appSettingsStorage';
 import { isMapSensorMetric, type MapSensorMetric } from '../lib/environmentSensorDisplay';
 import {
   DEFAULT_MAP_BASEMAP_ID,
@@ -200,3 +204,22 @@ export const useMapLayerStore = create<MapLayerState>((set, get) => ({
     }
   },
 }));
+
+// Keep basemap selection in sync across renderer windows (main window <-> Live Map pop-out).
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e: StorageEvent) => {
+    if (e.key !== null && e.key !== APP_SETTINGS_STORAGE_KEY) return;
+    const settings = parseStoredJson<MapLayerPersisted>(
+      e.newValue ?? getAppSettingsRaw(),
+      'mapLayerStore storage sync',
+    );
+    const next = settings?.mapBasemapId;
+    if (
+      next != null &&
+      isValidMapBasemapId(next) &&
+      useMapLayerStore.getState().basemapId !== next
+    ) {
+      useMapLayerStore.setState({ basemapId: next });
+    }
+  });
+}

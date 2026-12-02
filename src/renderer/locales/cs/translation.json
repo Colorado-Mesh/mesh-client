@@ -8129,10 +8129,6 @@
     "speedNormal": "1×",
     "speedFast": "2×",
     "mapAria": "Mapa provozu paketů v reálném čase",
-    "basemap": "Styl mapy",
-    "darkMap": "Tmavý",
-    "streetMap": "Ulice",
-    "topographicMap": "USGS topo",
     "waitingHint": "Připojte rádio a zobrazte živý provoz.",
     "waiting": "Čekání na příjem paketů",
     "animationDisclaimer": "Pohyb znázorňuje pořadí paketů, nikoli rychlost rádiového přenosu. Neznámé přeskoky přerušují trasu.",
@@ -8249,11 +8245,7 @@
     "retentionHint": "Místní živý provoz udržuje pozorování po dobu jedné minuty. Starší snímky zůstávají v nástroji Monitor → Sniffer.",
     "emptyFeedQuiet": "Žádné připomínky na poslední chvíli. Starší pakety zůstávají v nástroji Monitor → Sniffer.",
     "hopTones": "Tóny skoků",
-    "hopTonesHint": "Přehrát jemný tón pro každý animovaný skok. Kratší skoky zní výš; delší skoky zní níž. Každý tón trvá po dobu letu daného skoku na mapě. Funguje pro místní provoz, provoz Beacon a provoz CoreScope.",
-    "opentopoMap": "OpenTopoMap",
-    "hotMap": "Humanitární",
-    "cyclosmMap": "CyclOSM",
-    "oepnvMap": "Öpnvkarte"
+    "hopTonesHint": "Přehrát jemný tón pro každý animovaný skok. Kratší skoky zní výš; delší skoky zní níž. Každý tón trvá po dobu letu daného skoku na mapě. Funguje pro místní provoz, provoz Beacon a provoz CoreScope."
   },
   "meshcoreCompanionCli": {
     "summary": "Nastavení doprovodného zařízení",
