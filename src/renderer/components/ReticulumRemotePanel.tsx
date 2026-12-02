@@ -15,6 +15,7 @@ import { isReticulumSidecarRunning } from '@/renderer/lib/reticulum/reticulumSid
 import { reconcileRncpListenerFromSidecar } from '@/renderer/lib/rncpListenerApply';
 import { useReticulumInboundPolicyStore } from '@/renderer/stores/reticulumInboundPolicyStore';
 import { useReticulumRemoteAddressStore } from '@/renderer/stores/reticulumRemoteAddressStore';
+import { useReticulumTransferIntentStore } from '@/renderer/stores/reticulumTransferIntentStore';
 import { useRncpTransferStore } from '@/renderer/stores/rncpTransferStore';
 
 import { NOTICE_CLASS } from './ui/formClasses';
@@ -38,6 +39,16 @@ export default function ReticulumRemotePanel({ isActive }: Readonly<ReticulumRem
   const hydrateAddresses = useReticulumRemoteAddressStore((s) => s.hydrate);
   const hydratePolicies = useReticulumInboundPolicyStore((s) => s.hydrate);
   const pendingOfferCount = useRncpTransferStore((s) => s.pendingOffers.size);
+  const transferRequest = useReticulumTransferIntentStore((s) => s.request);
+  // A peer-name transfer menu forces the Transfer section while its request is live.
+  const activeSection: RemoteSection = transferRequest ? 'transfer' : section;
+
+  // Leaving Remote releases the intent so an old prefill cannot force the section next visit.
+  useEffect(() => {
+    if (isActive) return;
+    const request = useReticulumTransferIntentStore.getState().request;
+    if (request) useReticulumTransferIntentStore.getState().clear(request.nonce);
+  }, [isActive]);
 
   useEffect(() => {
     void hydrateAddresses();
@@ -95,13 +106,17 @@ export default function ReticulumRemotePanel({ isActive }: Readonly<ReticulumRem
           <button
             key={s}
             type="button"
-            aria-pressed={section === s}
+            aria-pressed={activeSection === s}
             aria-label={t(`reticulumRemote.sections.${s}`)}
             onClick={() => {
+              if (s !== 'transfer') {
+                const request = useReticulumTransferIntentStore.getState().request;
+                if (request) useReticulumTransferIntentStore.getState().clear(request.nonce);
+              }
               setSection(s);
             }}
             className={`text-body relative flex h-7.5 items-center rounded-md px-2.5 font-medium transition-colors ${
-              section === s
+              activeSection === s
                 ? 'bg-sidebar-active-bg text-ink-200'
                 : 'text-ink-300 hover:text-ink-100'
             }`}
@@ -126,18 +141,18 @@ export default function ReticulumRemotePanel({ isActive }: Readonly<ReticulumRem
       )}
 
       <div className="min-h-0 flex-1">
-        {section === 'shell' && (
+        {activeSection === 'shell' && (
           <RemoteShellSection
             sidecarRunning={sidecarRunning}
             settings={settings}
             isActive={isActive}
           />
         )}
-        {section === 'transfer' && (
+        {activeSection === 'transfer' && (
           <RemoteTransferSection sidecarRunning={sidecarRunning} settings={settings} />
         )}
-        {section === 'saved' && <RemoteSavedSection />}
-        {section === 'settings' && (
+        {activeSection === 'saved' && <RemoteSavedSection />}
+        {activeSection === 'settings' && (
           <RemoteSettingsSection
             sidecarRunning={sidecarRunning}
             settings={settings}

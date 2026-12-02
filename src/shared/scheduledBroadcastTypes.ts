@@ -4,7 +4,7 @@ export type ScheduledBroadcastInterval =
   'hourly' | 'every4h' | 'every8h' | 'every12h' | 'daily' | 'weekly' | 'biweekly' | 'monthly';
 
 export type ScheduledBroadcastTargetKind =
-  'meshtastic-channel' | 'meshcore-channel' | 'meshcore-room' | 'rrc-room';
+  'meshtastic-channel' | 'meshcore-channel' | 'meshcom-channel' | 'meshcore-room' | 'rrc-room';
 
 export interface ScheduledBroadcastTarget {
   kind: ScheduledBroadcastTargetKind;
@@ -20,6 +20,11 @@ export interface ScheduledBroadcastTarget {
    * `channelIndex` when the radio changes and slots reorder or drop.
    */
   channelKey?: string;
+  /**
+   * `meshcom-channel` only — MeshCom GRC group id (`0` = ALL `*`, `1`–`99999` = group).
+   * Stable on the wire, so no channel-key remap is needed.
+   */
+  grcId?: number;
   /** `meshcore-room` only — stable across nodeId churn. */
   roomPubKeyHex?: string;
   /** `meshcore-room` only — cached, resolved live before send. */
@@ -88,6 +93,7 @@ export const SCHEDULED_BROADCAST_FREQUENT_INTERVALS: readonly ScheduledBroadcast
 export const SCHEDULED_BROADCAST_TARGET_KINDS: readonly ScheduledBroadcastTargetKind[] = [
   'meshtastic-channel',
   'meshcore-channel',
+  'meshcom-channel',
   'meshcore-room',
   'rrc-room',
 ] as const;

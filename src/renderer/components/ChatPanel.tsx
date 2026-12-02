@@ -333,6 +333,7 @@ import { ChatDmRncpControl } from './remote/ChatDmRncpControl';
 import { ChatDmRncpOfferBanner } from './remote/ChatDmRncpOfferBanner';
 import { ReticulumDmDestIdentityBar } from './reticulum/ReticulumDmDestIdentityBar';
 import { ReticulumGameChallengeButton } from './reticulum/ReticulumGameChallengeButton';
+import { useReticulumPeerTransferMenu } from './reticulum/ReticulumPeerTransferMenu';
 import { ReticulumVoiceCallButton } from './reticulum/ReticulumVoiceCallButton';
 import { ReticulumAttachmentLine } from './ReticulumAttachmentLine';
 import {
@@ -3456,6 +3457,7 @@ function ChatPanel({
   const isDmMode = viewMode === 'dm' && activeDmNode != null;
   const nowMs = useNowMs(isDmMode);
   const dmNodeName = activeDmNode != null ? getDmLabel(activeDmNode) : '';
+  const { openMenu: openTransferMenu, menu: transferMenu } = useReticulumPeerTransferMenu();
 
   /** MeshCom: body UTF-8 budget after `{addr}` overhead (UDP also caps at EXTUDP 150). */
   const meshcomComposerPayloadLimit = useMemo(() => {
@@ -3738,6 +3740,20 @@ function ChatPanel({
                     ? 'h-auto! min-h-7 max-w-full rounded-full! py-0.5'
                     : 'shrink-0 rounded-lg!'
                 }`}
+                onContextMenu={
+                  protocol === 'reticulum' && faceHash
+                    ? (e) => {
+                        e.preventDefault();
+                        const anchor =
+                          e.currentTarget.querySelector<HTMLElement>('button') ?? e.currentTarget;
+                        openTransferMenu(anchor, {
+                          lxmfHash: faceHash,
+                          label: getDmLabel(nodeNum),
+                          identityId,
+                        });
+                      }
+                    : undefined
+                }
               >
                 <button
                   type="button"
@@ -3754,6 +3770,20 @@ function ChatPanel({
                   onClick={() => {
                     openDmTo(nodeNum);
                   }}
+                  onKeyDown={
+                    protocol === 'reticulum' && faceHash
+                      ? (e) => {
+                          if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+                            e.preventDefault();
+                            openTransferMenu(e.currentTarget, {
+                              lxmfHash: faceHash,
+                              label: getDmLabel(nodeNum),
+                              identityId,
+                            });
+                          }
+                        }
+                      : undefined
+                  }
                 >
                   {protocol === 'reticulum' ? (
                     <ReticulumProfileIconSlot
@@ -3850,6 +3880,7 @@ function ChatPanel({
       data-panel-anchor="Chat"
       className={`flex h-full min-h-0 min-w-0 flex-col ${dmOnlyChat ? 'overflow-y-auto' : ''}`}
     >
+      {transferMenu}
       {/* Row 1 — Wrapping channels (or Reticulum DMs) + toolbar utilities */}
       <div
         className={`mb-2 grid min-w-0 shrink-0 grid-cols-1 items-start gap-x-3 gap-y-2 lg:grid-cols-[minmax(0,1fr)_auto] ${
@@ -5119,6 +5150,41 @@ function ChatPanel({
                                           : t('chatPanel.viewSenderDetails', {
                                               name: displaySenderName,
                                             })
+                                      }
+                                      onContextMenu={
+                                        protocol === 'reticulum' &&
+                                        isDmMode &&
+                                        !isOwn &&
+                                        senderFaceHash
+                                          ? (e) => {
+                                              e.preventDefault();
+                                              openTransferMenu(e.currentTarget, {
+                                                lxmfHash: senderFaceHash,
+                                                label: displaySenderName,
+                                                identityId,
+                                              });
+                                            }
+                                          : undefined
+                                      }
+                                      onKeyDown={
+                                        protocol === 'reticulum' &&
+                                        isDmMode &&
+                                        !isOwn &&
+                                        senderFaceHash
+                                          ? (e) => {
+                                              if (
+                                                e.key === 'ContextMenu' ||
+                                                (e.key === 'F10' && e.shiftKey)
+                                              ) {
+                                                e.preventDefault();
+                                                openTransferMenu(e.currentTarget, {
+                                                  lxmfHash: senderFaceHash,
+                                                  label: displaySenderName,
+                                                  identityId,
+                                                });
+                                              }
+                                            }
+                                          : undefined
                                       }
                                     >
                                       {displaySenderName}

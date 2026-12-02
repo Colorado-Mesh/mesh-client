@@ -8935,7 +8935,8 @@
       "meshtasticChannel": "Meshtastic canal",
       "meshcoreChannel": "MeshCore canal",
       "meshcoreRoom": "Sala MeshCore",
-      "rrcRoom": "Sala RRC"
+      "rrcRoom": "Sala RRC",
+      "meshcomChannel": "MeshCom channel"
     },
     "airtimeWarning": "Los horarios frecuentes con muchos objetivos utilizan mucho tiempo al aire.",
     "respectWarning": "Sé respetuoso con el tiempo de transmisión compartido de LoRa y otros operadores. No envíe spam a canales, salas o centros: prefiera horarios poco frecuentes, pocos objetivos y mensajes que la malla realmente necesite.",
@@ -9626,5 +9627,18 @@
     "stats": "{{packets}} pkts · {{nodes}} nodes",
     "export": "Export",
     "exportAria": "Export session {{label}}"
+  },
+  "protocolFilter": {
+    "aria": "Filter targets by protocol",
+    "all": "All protocols"
+  },
+  "reticulumTransferMenu": {
+    "menuAria": "File transfer with {{name}}",
+    "send": "Send file…",
+    "sendHint": "Choose a file and send it to this peer with rncp.",
+    "receive": "Receive file…",
+    "receiveHint": "Fetch a file from this peer's rncp share.",
+    "noDestination": "No rncp receive address saved for {{name}} yet. Paste it in Remote → Transfer, or have them share it in chat.",
+    "panelUnavailable": "Reticulum Remote is not available. Enable Reticulum and its Remote panel in App → Protocols."
   }
 }

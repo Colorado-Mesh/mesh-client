@@ -158,6 +158,8 @@ function drainProtocolFor(target: ScheduledBroadcastTarget): MeshProtocol {
     case 'meshcore-channel':
     case 'meshcore-room':
       return 'meshcore';
+    case 'meshcom-channel':
+      return 'meshcom';
     case 'rrc-room':
       return 'reticulum';
   }
@@ -175,6 +177,7 @@ async function sendChannel(
 ): Promise<Attempt> {
   const { identityId } = target;
   const isMeshtastic = target.kind === 'meshtastic-channel';
+  const isMeshcom = target.kind === 'meshcom-channel';
   if (!deps.isIdentityConnected(identityId)) return fail('not-connected');
 
   const resolved = resolveChannelTargetIndex(target);
@@ -182,13 +185,21 @@ async function sendChannel(
 
   const limit = isMeshtastic
     ? getComposerPayloadLimit({ protocol: 'meshtastic' })
-    : getComposerPayloadLimit({
-        protocol: 'meshcore',
-        composerContext: 'channel',
-        // Unknown name → reserve the maximum so a long name can never overflow the wire.
-        senderDisplayName:
-          deps.getSenderDisplayName(identityId) || 'x'.repeat(MESHCORE_MAX_NAME_LEN),
-      });
+    : isMeshcom
+      ? getComposerPayloadLimit({
+          protocol: 'meshcom',
+          // Validate against the EXTUDP cap (150) so a saved slot cannot overflow whichever
+          // transport later delivers it; GRC/ALL address overhead is charged here too.
+          meshcomWireDest: resolved.channelIndex === 0 ? '*' : String(resolved.channelIndex),
+          meshcomCapExtUdp: true,
+        })
+      : getComposerPayloadLimit({
+          protocol: 'meshcore',
+          composerContext: 'channel',
+          // Unknown name → reserve the maximum so a long name can never overflow the wire.
+          senderDisplayName:
+            deps.getSenderDisplayName(identityId) || 'x'.repeat(MESHCORE_MAX_NAME_LEN),
+        });
   if (countMessageWireBytes(text) > limit) return fail('text-too-long');
 
   const request: ChatSendRequest = { text, channelIndex: resolved.channelIndex };
@@ -198,7 +209,7 @@ async function sendChannel(
 
   const ok = await deps.waitForSettlement(identityId, messageId, deps.settleTimeoutMs);
   if (!ok) return fail('send-failed');
-  if (!isMeshtastic) recordMeshcoreSend(deps.now());
+  if (!isMeshtastic && !isMeshcom) recordMeshcoreSend(deps.now());
   return OK;
 }
 
@@ -274,6 +285,7 @@ async function deliverToTarget(
       switch (target.kind) {
         case 'meshtastic-channel':
         case 'meshcore-channel':
+        case 'meshcom-channel':
           return sendChannel(target, text, deps);
         case 'meshcore-room':
           return sendMeshcoreRoom(target, text, deps);

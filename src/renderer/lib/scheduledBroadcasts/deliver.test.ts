@@ -465,4 +465,55 @@ describe('deliverScheduledBroadcast', () => {
       expect(r.targets[0]?.reason).toBe('send-failed');
     });
   });
+
+  describe('MeshCom channel targets', () => {
+    it('sends ALL (*) as channel 0 without MeshCore pacing or rate recording', async () => {
+      const h = harness();
+      const r = await deliverScheduledBroadcast(
+        slot([target({ kind: 'meshcom-channel', identityId: 'cm', grcId: 0 })]),
+        h.deps,
+      );
+      expect(r.outcome).toBe('sent');
+      expect(h.sendChat).toHaveBeenCalledWith('cm', { text: 'hello mesh', channelIndex: 0 });
+      expect(pacing.withMeshtasticTextSendPacing).not.toHaveBeenCalled();
+      expect(isMeshcoreSendTooFast(h.clock.now)).toBe(false);
+    });
+
+    it('sends a GRC group id as that channel index', async () => {
+      const h = harness();
+      const r = await deliverScheduledBroadcast(
+        slot([target({ kind: 'meshcom-channel', identityId: 'cm', grcId: 232 })]),
+        h.deps,
+      );
+      expect(r.outcome).toBe('sent');
+      expect(h.sendChat).toHaveBeenCalledWith('cm', { text: 'hello mesh', channelIndex: 232 });
+    });
+
+    it('rejects text over the MeshCom single-packet budget (EXTUDP cap)', async () => {
+      const h = harness();
+      // EXTUDP `msg` gate is 150 bytes, the binding cap for every MeshCom destination.
+      const over = await deliverScheduledBroadcast(
+        slot([target({ kind: 'meshcom-channel', identityId: 'cm', grcId: 232 })], 'x'.repeat(151)),
+        h.deps,
+      );
+      expect(over.targets[0]?.reason).toBe('text-too-long');
+      expect(h.sendChat).not.toHaveBeenCalled();
+
+      const fits = await deliverScheduledBroadcast(
+        slot([target({ kind: 'meshcom-channel', identityId: 'cm', grcId: 232 })], 'x'.repeat(150)),
+        h.deps,
+      );
+      expect(fits.outcome).toBe('sent');
+    });
+
+    it('rejects a missing grcId before sending', async () => {
+      const h = harness();
+      const r = await deliverScheduledBroadcast(
+        slot([target({ kind: 'meshcom-channel', identityId: 'cm' })]),
+        h.deps,
+      );
+      expect(r.targets[0]?.reason).toBe('send-failed');
+      expect(h.sendChat).not.toHaveBeenCalled();
+    });
+  });
 });

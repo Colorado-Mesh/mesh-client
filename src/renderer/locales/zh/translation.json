@@ -8935,7 +8935,8 @@
       "meshtasticChannel": "Meshtastic频道",
       "meshcoreChannel": "MeshCore频道",
       "meshcoreRoom": "MeshCore房间",
-      "rrcRoom": "RRC房间"
+      "rrcRoom": "RRC房间",
+      "meshcomChannel": "MeshCom channel"
     },
     "airtimeWarning": "目标较多的频繁计划会占用大量通话时间。",
     "respectWarning": "请尊重共享的LoRa通话时间和其他操作员。不要向频道、房间或集线器发送垃圾邮件--更喜欢不频繁的时间表、很少的目标和网格实际需要的消息。",
@@ -9626,5 +9627,18 @@
     "stats": "{{packets}} pkts · {{nodes}} nodes",
     "export": "Export",
     "exportAria": "Export session {{label}}"
+  },
+  "protocolFilter": {
+    "aria": "Filter targets by protocol",
+    "all": "All protocols"
+  },
+  "reticulumTransferMenu": {
+    "menuAria": "File transfer with {{name}}",
+    "send": "Send file…",
+    "sendHint": "Choose a file and send it to this peer with rncp.",
+    "receive": "Receive file…",
+    "receiveHint": "Fetch a file from this peer's rncp share.",
+    "noDestination": "No rncp receive address saved for {{name}} yet. Paste it in Remote → Transfer, or have them share it in chat.",
+    "panelUnavailable": "Reticulum Remote is not available. Enable Reticulum and its Remote panel in App → Protocols."
   }
 }

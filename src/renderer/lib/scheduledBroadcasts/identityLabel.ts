@@ -14,9 +14,10 @@ export function isScheduledBroadcastIdentityConnected(identityId: IdentityId): b
 }
 
 function protocolNameKey(protocol: string): string {
-  if (protocol === 'meshtastic') return 'weather.protocol.meshtastic';
-  if (protocol === 'meshcore') return 'weather.protocol.meshcore';
-  return 'weather.protocol.reticulum';
+  if (protocol === 'meshtastic') return 'weatherForecast.protocol.meshtastic';
+  if (protocol === 'meshcore') return 'weatherForecast.protocol.meshcore';
+  if (protocol === 'meshcom') return 'weatherForecast.protocol.meshcom';
+  return 'weatherForecast.protocol.reticulum';
 }
 
 /**

@@ -8,6 +8,7 @@ import { ensureRncpDestinationReachable } from '@/renderer/lib/ensureRncpDestina
 import { DEFAULT_REMOTE_SETTINGS } from '@/renderer/lib/remoteSettingsStorage';
 import { sendRncpRequestEnable } from '@/renderer/lib/sendRncpRequestEnable';
 import { useReticulumRemoteAddressStore } from '@/renderer/stores/reticulumRemoteAddressStore';
+import { useReticulumTransferIntentStore } from '@/renderer/stores/reticulumTransferIntentStore';
 import { useRncpTransferStore } from '@/renderer/stores/rncpTransferStore';
 
 const addToast = vi.fn();
@@ -385,5 +386,30 @@ describe('RemoteTransferSection', () => {
     );
 
     expect(sendRncpRequestEnable).not.toHaveBeenCalled();
+  });
+
+  it('applies a peer-menu transfer intent (fetch mode + prefilled destination) once', async () => {
+    useReticulumTransferIntentStore.getState().requestTransfer({
+      mode: 'fetch',
+      identityId: 'rns',
+      lxmfPeerHash: LXMF_HASH,
+      destinationHash: DEST_HASH,
+      label: 'Peer',
+    });
+    const { rerender } = render(
+      <RemoteTransferSection sidecarRunning settings={DEFAULT_REMOTE_SETTINGS} />,
+    );
+    expect(screen.getByLabelText('rncp destination hash')).toHaveValue(DEST_HASH);
+    expect(screen.getByRole('button', { name: 'Switch to fetch mode' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    // The panel keeps the intent until Remote is left, so the same prefill is not re-applied
+    // when React re-renders.
+    rerender(<RemoteTransferSection sidecarRunning settings={DEFAULT_REMOTE_SETTINGS} />);
+    expect(screen.getByLabelText('rncp destination hash')).toHaveValue(DEST_HASH);
+    await waitFor(() => {
+      expect(useReticulumTransferIntentStore.getState().request).not.toBeNull();
+    });
   });
 });

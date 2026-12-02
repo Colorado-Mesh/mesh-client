@@ -115,6 +115,7 @@ import {
   removeMeshcomGrcLocalChannel,
   subscribeMeshcomGrcLocalChannels,
 } from '@/renderer/lib/meshcom/meshcomGrcLocalChannels';
+import { setMeshcomListenGroupIds } from '@/renderer/lib/meshcom/meshcomListenGroups';
 import {
   readMeshcoreAutoOffloadWhenFull,
   readMeshcoreContactsFullAlarmDismissed,
@@ -545,6 +546,11 @@ import { useReticulumGamesStore } from './stores/reticulumGamesStore';
 import { useReticulumIdentityStore } from './stores/reticulumIdentityStore';
 import { useReticulumPeerStore } from './stores/reticulumPeerStore';
 import { useReticulumSetupGuideStore } from './stores/reticulumSetupGuideStore';
+import {
+  registerReticulumTransferNavigator,
+  type ReticulumTransferRequest,
+  useReticulumTransferIntentStore,
+} from './stores/reticulumTransferIntentStore';
 import { useReticulumVoiceMemoStore } from './stores/reticulumVoiceMemoStore';
 import { useRncpTransferStore } from './stores/rncpTransferStore';
 import { useRrcSessionStore } from './stores/rrcSessionStore';
@@ -3798,6 +3804,14 @@ function AppContent() {
     t,
   ]);
 
+  // Publish the radio's GRC listen filter for protocol pickers (scheduled broadcasts, macros)
+  // that list MeshCom channels without access to the runtime settings object.
+  useEffect(() => {
+    setMeshcomListenGroupIds(
+      meshcomListenGroupIdsFromSnapshot(meshcomPanelActions.deviceCommands.settings),
+    );
+  }, [meshcomPanelActions.deviceCommands.settings]);
+
   /** MeshCore chat: only show configured channels (key !== all zeros). */
   const chatChannelsByProtocol = useMemo(
     () =>
@@ -4941,17 +4955,28 @@ function AppContent() {
           ? detailModalProtocol
           : protocol;
       setPendingDmTarget({ protocol: messageProtocol, peer: nodeNum });
-      setActiveTab(1); // Switch to Chat tab
+      // Chat is not always filtered index 1 (Reticulum has no Connection tab).
+      const chatTabIndex = findFilteredTabIndexForPanel(
+        selectByProtocol(tabsByProtocol, messageProtocol),
+        CHAT_PANEL_INDEX,
+      );
+      if (chatTabIndex >= 0) setActiveTab(chatTabIndex);
     },
-    [detailModalProtocol, protocol],
+    [detailModalProtocol, protocol, tabsByProtocol],
   );
 
   const handleOpenFriendDm = useCallback(
     (nodeNum: number) => {
       setPendingDmTarget({ protocol, peer: nodeNum });
-      setActiveTab(1); // Switch to Chat tab
+      // Resolve Chat in this protocol's filtered tab list — index 1 is Nodes (or another tab)
+      // once Connection is capability-gated away, e.g. Reticulum.
+      const chatTabIndex = findFilteredTabIndexForPanel(
+        selectByProtocol(tabsByProtocol, protocol),
+        CHAT_PANEL_INDEX,
+      );
+      if (chatTabIndex >= 0) setActiveTab(chatTabIndex);
     },
-    [protocol],
+    [protocol, tabsByProtocol],
   );
 
   const handleDeleteNode = useCallback(
@@ -5032,6 +5057,14 @@ function AppContent() {
           return false;
         }
       }
+      if (plan.kind === 'meshcom-channel') {
+        const identities = useIdentityStore.getState().identities;
+        const saved = identities[plan.identityId];
+        if (saved?.protocol.type !== 'meshcom') {
+          console.debug('[App] room macro ignored: saved MeshCom identity missing');
+          return false;
+        }
+      }
       const destinationPanelIndex =
         plan.kind === 'meshcore-room'
           ? ROOMS_PANEL_INDEX
@@ -5056,6 +5089,9 @@ function AppContent() {
       if (plan.kind === 'meshtastic-channel' && plan.identityId !== meshtasticIdentityId) {
         setActiveIdentity(plan.identityId);
       }
+      if (plan.kind === 'meshcom-channel' && plan.identityId !== meshcomIdentityId) {
+        setActiveIdentity(plan.identityId);
+      }
       if (protocol === targetProtocol && getPendingProtocolSelection() == null) {
         setActiveTab(tabIndex);
         if (plan.kind === 'meshcore-room') setRoomsTabVisited(true);
@@ -5077,7 +5113,11 @@ function AppContent() {
       }
       if (plan.kind === 'meshcore-room') {
         setPendingRoomTarget(plan.roomNodeId);
-      } else if (plan.kind === 'meshcore-channel' || plan.kind === 'meshtastic-channel') {
+      } else if (
+        plan.kind === 'meshcore-channel' ||
+        plan.kind === 'meshtastic-channel' ||
+        plan.kind === 'meshcom-channel'
+      ) {
         setPendingChannelTarget({ protocol: plan.protocol, channel: plan.channelIndex });
       } else {
         const hub = plan.hubDestHash;
@@ -5102,6 +5142,7 @@ function AppContent() {
       activeTab,
       capabilitiesByProtocol,
       enabledProtocols,
+      meshcomIdentityId,
       meshcoreIdentityId,
       meshtasticIdentityId,
       protocol,
@@ -5113,6 +5154,68 @@ function AppContent() {
   useEffect(() => {
     return registerRoomMacroNavigator((plan) => openRoomMacroTarget(plan));
   }, [openRoomMacroTarget]);
+
+  /**
+   * Peer-name "Send file"/"Receive file" hand-off: open Remote → Transfer. The transfer section
+   * applies the prefill from the same store; the panel clears the intent when it leaves Remote.
+   */
+  const navigateReticulumTransfer = useCallback(
+    (request: ReticulumTransferRequest) => {
+      const clearRequest = () => {
+        useReticulumTransferIntentStore.getState().clear(request.nonce);
+      };
+      if (
+        !enabledProtocols.includes('reticulum') ||
+        !capabilitiesByProtocol.reticulum.hasReticulumRemotePanel
+      ) {
+        addToast(t('reticulumTransferMenu.panelUnavailable'), 'error');
+        clearRequest();
+        return;
+      }
+      const tabIndex = findFilteredTabIndexForPanel(
+        selectByProtocol(tabsByProtocol, 'reticulum'),
+        REMOTE_PANEL_INDEX,
+      );
+      if (tabIndex < 0) {
+        addToast(t('reticulumTransferMenu.panelUnavailable'), 'error');
+        clearRequest();
+        return;
+      }
+      setRemoteTabVisited(true);
+      if (protocol === 'reticulum' && getPendingProtocolSelection() == null) {
+        setActiveTab(tabIndex);
+        return;
+      }
+      if (protocol !== 'reticulum') {
+        lastTabByProtocol.current.set(protocol, activeTab);
+        lastPanelByProtocol.current.set(protocol, activePanelIndex);
+      }
+      scheduleProtocolCommit({
+        pending: protocol === 'reticulum' ? null : 'reticulum',
+        nextProtocol: 'reticulum',
+        nextTab: tabIndex,
+        destinationPanel: REMOTE_PANEL_INDEX,
+        protocolChanged: protocol !== 'reticulum',
+        enablePeers: capabilitiesByProtocol.reticulum.hasReticulumPeersList,
+      });
+    },
+    [
+      activePanelIndex,
+      activeTab,
+      addToast,
+      capabilitiesByProtocol,
+      enabledProtocols,
+      protocol,
+      scheduleProtocolCommit,
+      t,
+      tabsByProtocol,
+    ],
+  );
+
+  useEffect(
+    () => registerReticulumTransferNavigator(navigateReticulumTransfer),
+    [navigateReticulumTransfer],
+  );
 
   const handleOpenRepeaterOps = useCallback(
     (nodeNum: number) => {

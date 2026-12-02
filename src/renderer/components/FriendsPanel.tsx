@@ -5,12 +5,15 @@ import { useTranslation } from 'react-i18next';
 import { computeDmUnreadCounts } from '@/renderer/lib/chatUnreadCounts';
 import { ICON_MD } from '@/renderer/lib/icons/iconClass';
 import { nodeDisplayName } from '@/renderer/lib/nodeLongNameOrHex';
+import { useRadioProvider } from '@/renderer/lib/radio/providerFactory';
+import { resolveReticulumDestinationHash } from '@/renderer/lib/reticulum/destHash';
 import { canonicalizeReticulumChatDmNodeId } from '@/renderer/lib/reticulum/resolveReticulumChatLxmfDest';
 import type { ChatMessage, MeshNode, MeshProtocol } from '@/renderer/lib/types';
 import { useFriendsStore } from '@/renderer/stores/friendsStore';
 import { useWordFilterStore } from '@/renderer/stores/wordFilterStore';
 import { touch } from '@/shared/touch';
 
+import { useReticulumPeerTransferMenu } from './reticulum/ReticulumPeerTransferMenu';
 import { buttonClassName } from './ui/Button';
 
 export interface FriendsPanelProps {
@@ -42,6 +45,16 @@ export default function FriendsPanel({
   const wordFilterEnabled = useWordFilterStore((s) => s.enabled);
   const wordFilterWords = useWordFilterStore((s) => s.words);
   const wordFilterDisabledConversations = useWordFilterStore((s) => s.disabledConversations);
+  const { openMenu: openTransferMenu, menu: transferMenu } = useReticulumPeerTransferMenu();
+  const transferEnabled = useRadioProvider(protocol).hasRncpTransfer;
+
+  const openRowTransferMenu = (anchor: HTMLElement, row: { nodeId: number; name: string }) => {
+    const hash =
+      nodes.get(row.nodeId)?.reticulum_destination_hash ??
+      resolveReticulumDestinationHash(row.nodeId);
+    if (!hash) return;
+    openTransferMenu(anchor, { lxmfHash: hash, label: row.name, identityId });
+  };
 
   const friendIds = useMemo(() => {
     if (!identityId) return [] as number[];
@@ -100,7 +113,22 @@ export default function FriendsPanel({
       ) : (
         <ul className="border-ink-700 divide-ink-800 rounded-card divide-y overflow-y-auto border">
           {rows.map((row) => (
-            <li key={row.nodeId} className="flex items-center gap-2 px-3 py-2">
+            <li
+              key={row.nodeId}
+              className="flex items-center gap-2 px-3 py-2"
+              onContextMenu={
+                transferEnabled &&
+                (nodes.get(row.nodeId)?.reticulum_destination_hash ||
+                  resolveReticulumDestinationHash(row.nodeId))
+                  ? (e) => {
+                      e.preventDefault();
+                      const anchor =
+                        e.currentTarget.querySelector<HTMLElement>('button') ?? e.currentTarget;
+                      openRowTransferMenu(anchor, row);
+                    }
+                  : undefined
+              }
+            >
               <button
                 type="button"
                 className="hover:bg-ink-800/60 rounded-control flex min-w-0 flex-1 items-center gap-2 px-1 py-1 text-left"
@@ -112,6 +140,16 @@ export default function FriendsPanel({
                 onClick={() => {
                   onOpenDm(row.nodeId);
                 }}
+                onKeyDown={
+                  transferEnabled
+                    ? (e) => {
+                        if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+                          e.preventDefault();
+                          openRowTransferMenu(e.currentTarget, row);
+                        }
+                      }
+                    : undefined
+                }
               >
                 <MessageCircle aria-hidden className={`${ICON_MD} text-muted shrink-0`} size={16} />
                 <span
@@ -140,6 +178,7 @@ export default function FriendsPanel({
           ))}
         </ul>
       )}
+      {transferMenu}
     </div>
   );
 }

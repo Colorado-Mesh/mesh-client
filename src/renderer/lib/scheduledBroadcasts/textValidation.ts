@@ -35,6 +35,15 @@ export function validateBroadcastTextForTargets(
       limit = getMeshcoreRoomPayloadLimit();
     } else if (t.kind === 'rrc-room') {
       limit = RRC_HUB_BODY_LIMIT;
+    } else if (t.kind === 'meshcom-channel') {
+      // Same single-packet rule as deliver: charge GRC/ALL address overhead and clamp to the
+      // EXTUDP msg cap so a saved slot fits every MeshCom transport.
+      const grcId = t.grcId ?? 0;
+      limit = getComposerPayloadLimit({
+        protocol: 'meshcom',
+        meshcomWireDest: grcId === 0 ? '*' : String(grcId),
+        meshcomCapExtUdp: true,
+      });
     } else if (t.kind === 'meshcore-channel') {
       const name = opts?.meshtasticLongNameByIdentity?.[t.identityId] ?? '';
       // MeshCore channel limit depends on sender name; reserve max when unknown.
