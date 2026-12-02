@@ -35,8 +35,7 @@ import type { Translate } from '@/renderer/lib/translateTypes';
 import { isPairingRelatedError } from '@/shared/blePairingError';
 import {
   LETSMESH_MQTT_AUTH_DOCS_URL,
-  MESHCORE_DOCS_URL,
-  MESHTASTIC_DOCS_URL,
+  protocolGuideDocsUrl,
   troubleshootingDocsUrl,
 } from '@/shared/docsSite';
 import type { GattBleDevice } from '@/shared/electron-api.types';
@@ -4672,7 +4671,7 @@ export default function ConnectionPanel({
   );
 
   const docsLinkClass = 'hover:text-bright-green text-muted text-xs transition-colors';
-  const protocolGuideUrl = protocol === 'meshcore' ? MESHCORE_DOCS_URL : MESHTASTIC_DOCS_URL;
+  const protocolGuideUrl = protocolGuideDocsUrl(protocol);
   const docsLink = (
     <>
       <DocsSiteLink

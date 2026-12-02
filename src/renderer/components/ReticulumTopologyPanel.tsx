@@ -33,12 +33,14 @@ import {
   topologyHopFilterOptions,
 } from '@/renderer/lib/topologyGraphLimits';
 import { runTopologyBuild } from '@/renderer/lib/workers/runTopologyBuild';
+import { RETICULUM_TOPOLOGY_DOCS_URL } from '@/shared/docsSite';
 import type { ReticulumPeerWireRow } from '@/shared/reticulum-types';
 
 import { useNomadNetworkStore } from '../stores/nomadNetworkStore';
 import { resolveReticulumPeerLabel, useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import { TopologyHopFilterControls } from './TopologyHopFilterControls';
 import { TopologyVisibleLimitNote } from './TopologyVisibleLimitNote';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 
 function enrichTopologyPeers(peers: ReticulumPeerWireRow[]): ReticulumPeerWireRow[] {
   const storePeers = useReticulumPeerStore.getState().peers;
@@ -528,6 +530,7 @@ export default function ReticulumTopologyPanel({ onPeerClick }: ReticulumTopolog
     <div data-panel-anchor="Topology" className="flex h-full flex-col">
       <div className="text-ink-400 flex flex-wrap items-center gap-4 px-4 py-2 text-xs">
         <span className="text-ink-300 font-medium">{t('reticulumTopology.title')}</span>
+        <DocsSiteLink href={RETICULUM_TOPOLOGY_DOCS_URL} />
         <button
           type="button"
           className="text-yellow-400 hover:underline"

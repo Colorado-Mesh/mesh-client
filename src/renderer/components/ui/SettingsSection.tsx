@@ -3,6 +3,8 @@ import { forwardRef, useId, useLayoutEffect, useRef } from 'react';
 
 import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
 
+import { DocsSiteLink } from './DocsSiteLink';
+
 const STATIC_CARD_CLASS = 'bg-deep-black border-ink-800 rounded-xl border p-4';
 
 const COLLAPSIBLE_DEFAULT_CLASS = 'group bg-deep-black border-secondary-dark rounded-lg border';
@@ -81,6 +83,10 @@ export interface SettingsCollapsibleProps {
   bodyClassName?: string;
   /** Extra control in the summary row (e.g. HelpTooltip). */
   summaryExtra?: ReactNode;
+  /** Published docs page for this section, shown at the top right of the summary row. */
+  docsHref?: string;
+  /** Defaults to `common.docsLink` ("Docs ↗"). */
+  docsLabelKey?: string;
   onToggle?: (open: boolean) => void;
   /** Heading element for the summary title. */
   titleAs?: 'h3' | 'h4' | 'span';
@@ -102,6 +108,8 @@ export const SettingsCollapsible = forwardRef<HTMLDetailsElement, SettingsCollap
       className,
       bodyClassName,
       summaryExtra,
+      docsHref,
+      docsLabelKey,
       onToggle,
       titleAs = 'h3',
     },
@@ -121,43 +129,58 @@ export const SettingsCollapsible = forwardRef<HTMLDetailsElement, SettingsCollap
     };
 
     return (
-      <details
-        ref={(node) => {
-          localRef.current = node;
-          assignRef(ref, node);
-        }}
-        data-setting-anchor={anchorId}
-        className={`${isDanger ? COLLAPSIBLE_DANGER_CLASS : COLLAPSIBLE_DEFAULT_CLASS}${className ? ` ${className}` : ''}`}
-        onToggle={onToggle ? handleToggle : undefined}
-      >
-        <summary className={isDanger ? SUMMARY_DANGER_CLASS : SUMMARY_DEFAULT_CLASS}>
-          <span className="flex min-w-0 items-center gap-1">
-            <TitleTag>{title}</TitleTag>
-            {summaryExtra != null && (
-              // Stop HelpTooltip clicks from toggling the section.
-              // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- swallow summary activation only
-              <span
-                className="inline-flex"
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                }}
-              >
-                {summaryExtra}
-              </span>
-            )}
-          </span>
-          <DetailsChevron
-            className={`h-4 w-4 shrink-0 transition-transform group-open:rotate-180 ${isDanger ? 'text-red-400' : 'text-muted'}`}
-          />
-        </summary>
-        <div
-          className={`${isDanger ? BODY_DANGER_CLASS : BODY_DEFAULT_CLASS}${bodyClassName ? ` ${bodyClassName}` : ''}`}
+      <div className="relative">
+        <details
+          ref={(node) => {
+            localRef.current = node;
+            assignRef(ref, node);
+          }}
+          data-setting-anchor={anchorId}
+          className={`${isDanger ? COLLAPSIBLE_DANGER_CLASS : COLLAPSIBLE_DEFAULT_CLASS}${className ? ` ${className}` : ''}`}
+          onToggle={onToggle ? handleToggle : undefined}
         >
-          {description != null && <p className="text-muted text-xs">{description}</p>}
-          {children}
-        </div>
-      </details>
+          <summary
+            className={[
+              isDanger ? SUMMARY_DANGER_CLASS : SUMMARY_DEFAULT_CLASS,
+              docsHref != null ? 'pr-24' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          >
+            <span className="flex min-w-0 items-center gap-1">
+              <TitleTag>{title}</TitleTag>
+              {summaryExtra != null && (
+                // Stop HelpTooltip clicks from toggling the section.
+                // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- swallow summary activation only
+                <span
+                  className="inline-flex"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                >
+                  {summaryExtra}
+                </span>
+              )}
+            </span>
+            <DetailsChevron
+              className={`h-4 w-4 shrink-0 transition-transform group-open:rotate-180 ${isDanger ? 'text-red-400' : 'text-muted'}`}
+            />
+          </summary>
+          <div
+            className={`${isDanger ? BODY_DANGER_CLASS : BODY_DEFAULT_CLASS}${bodyClassName ? ` ${bodyClassName}` : ''}`}
+          >
+            {description != null && <p className="text-muted text-xs">{description}</p>}
+            {children}
+          </div>
+        </details>
+        {docsHref != null && (
+          // Keep the link outside <details>: visible whether open or closed, and it cannot toggle the summary.
+          <span className="absolute top-3 right-10">
+            <DocsSiteLink href={docsHref} labelKey={docsLabelKey} />
+          </span>
+        )}
+      </div>
     );
   },
 );

@@ -12,11 +12,13 @@ import {
 } from '@/renderer/lib/reticulum/reticulumAdminBluetoothFocus';
 import { isReticulumUsbSerialRnodeInterface } from '@/renderer/lib/reticulum/reticulumRnodeTransport';
 import { useReticulumSidecarApi } from '@/renderer/lib/reticulum/useReticulumSidecarApi';
+import { RETICULUM_ADMIN_DOCS_URL } from '@/shared/docsSite';
 
 import { ConfirmModal } from './ConfirmModal';
 import { RNodeFlasherSection } from './flasher/RNodeFlasherSection';
 import { useToast } from './Toast';
 import { buttonClassName } from './ui/Button';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 
 interface ReticulumInterfaceRow {
   id: string;
@@ -111,7 +113,10 @@ export function ReticulumAdminPanel({ connecting, onStartStack }: ReticulumAdmin
 
   return (
     <div data-panel-anchor="Admin" className="w-full space-y-4">
-      <h2 className="text-xl font-semibold text-red-400">{t('tabs.admin')}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold text-red-400">{t('tabs.admin')}</h2>
+        <DocsSiteLink href={RETICULUM_ADMIN_DOCS_URL} />
+      </div>
 
       {!sidecarUiRunning && capabilities.hasRNodeFlasher ? (
         <div className="rounded-lg border border-green-700 bg-green-900/30 px-4 py-2 text-sm text-green-200">

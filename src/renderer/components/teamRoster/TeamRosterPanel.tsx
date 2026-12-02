@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useToast } from '@/renderer/components/Toast';
 import { buttonClassName } from '@/renderer/components/ui/Button';
+import { DocsSiteLink } from '@/renderer/components/ui/DocsSiteLink';
 import { INPUT_CLASS } from '@/renderer/components/ui/formClasses';
 import { useModalFocusTrap } from '@/renderer/hooks/useModalFocusTrap';
 import {
@@ -25,6 +26,7 @@ import {
   refreshTeamRosterStoreFromDb,
   useTeamRosterStore,
 } from '@/renderer/stores/teamRosterStore';
+import { TEAM_ROSTER_DOCS_URL } from '@/shared/docsSite';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 import type { TeamMember, TeamMemberLink } from '@/shared/teamRosterTypes';
@@ -295,9 +297,12 @@ export default function TeamRosterPanel({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex max-w-prose flex-col gap-1">
-          <h2 id="team-roster-title" className="text-ink-100 text-base font-semibold">
-            {t('teamRoster.rosterTitle')}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="team-roster-title" className="text-ink-100 text-base font-semibold">
+              {t('teamRoster.rosterTitle')}
+            </h2>
+            <DocsSiteLink href={TEAM_ROSTER_DOCS_URL} />
+          </div>
           <p className="text-ink-300 text-label">{t('teamRoster.rosterIntro')}</p>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -15,7 +15,9 @@ import {
   selectOpenIncidentsSorted,
   useIncidentStore,
 } from '@/renderer/stores/incidentStore';
+import { INCIDENT_DOCS_URL } from '@/shared/docsSite';
 
+import { DocsSiteLink } from '../ui/DocsSiteLink';
 import { LabeledMenuButton } from '../ui/Menu';
 import { EmergencyIncidentRow, useIncidentAckOutboxRows } from './EmergencyIncidentRow';
 
@@ -66,9 +68,12 @@ export default function IncidentPanel({
       className="flex flex-col gap-2 p-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 id="incident-panel-title" className="text-ink-100 text-base font-semibold">
-          {t('incidentPanel.title')}
-        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="incident-panel-title" className="text-ink-100 text-base font-semibold">
+            {t('incidentPanel.title')}
+          </h2>
+          <DocsSiteLink href={INCIDENT_DOCS_URL} />
+        </div>
         <LabeledMenuButton
           size="sm"
           label={t('incidentPanel.exportLog')}
