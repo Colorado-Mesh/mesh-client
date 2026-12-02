@@ -8060,10 +8060,6 @@
     "speedNormal": "1×",
     "mapAria": "Carte de trafic de paquets en direct",
     "speedFast": "2×",
-    "basemap": "Style de carte",
-    "darkMap": "Sombre",
-    "streetMap": "Rues",
-    "topographicMap": "USGS Topo",
     "waiting": "En attente d'observations de paquets",
     "waitingHint": "Connectez une radio pour voir le trafic en direct.",
     "animationDisclaimer": "Le mouvement illustre l’ordre des paquets, pas la vitesse radio. Les sauts inconnus interrompent le trajet.",
@@ -8172,11 +8168,7 @@
     "retentionHint": "Le trafic local en direct conserve les observations pendant une minute. Les anciennes captures restent dans Monitor → Sniffer.",
     "emptyFeedQuiet": "Aucune observation à la dernière minute. Les paquets plus anciens restent dans Monitor → Sniffer.",
     "hopTones": "Tonalités de saut",
-    "hopTonesHint": "Faites retentir une note douce pour chaque saut animé. Les sauts plus courts ont un son plus aigu ; les sauts plus longs ont un son plus grave. Chaque note dure pendant le trajet de ce saut sur la carte. Fonctionne pour le trafic local, Beacon et CoreScope.",
-    "opentopoMap": "OpenTopoMap",
-    "hotMap": "Humanitaire",
-    "cyclosmMap": "CyclOSM",
-    "oepnvMap": "Öpnvkarte"
+    "hopTonesHint": "Faites retentir une note douce pour chaque saut animé. Les sauts plus courts ont un son plus aigu ; les sauts plus longs ont un son plus grave. Chaque note dure pendant le trajet de ce saut sur la carte. Fonctionne pour le trafic local, Beacon et CoreScope."
   },
   "meshcoreCompanionCli": {
     "summary": "Paramètres de l'appareil compagnon",

@@ -8060,12 +8060,8 @@
     "speedNormal": "1×",
     "mapAria": "Mapa de tráfico de paquetes en vivo",
     "speedFast": "2×",
-    "basemap": "Estilo de mapa",
-    "darkMap": "Oscuro",
-    "streetMap": "Calles",
     "waiting": "Esperando observaciones de paquetes",
     "waitingHint": "Conecta una radio para ver el tráfico en vivo.",
-    "topographicMap": "USGS topo",
     "animationDisclaimer": "El movimiento ilustra el orden de los paquetes, no la velocidad de radio. Los saltos desconocidos interrumpen la ruta.",
     "meshtasticDisclaimer": "Los enlaces de recepción son ilustrativos. Los paquetes normales no revelan todos los nodos de retransmisión.",
     "feed": "Flujo de paquetes",
@@ -8172,11 +8168,7 @@
     "retentionHint": "El tráfico local en vivo mantiene las observaciones durante un minuto. Las capturas más antiguas permanecen en Monitor → Sniffer.",
     "emptyFeedQuiet": "No hay comentarios en el último minuto. Los paquetes más antiguos permanecen en Monitor → Sniffer.",
     "hopTones": "Tonos de salto",
-    "hopTonesHint": "Reproduce un tono suave por cada salto animado. Los saltos más cortos suenan más agudos; los saltos más largos suenan más graves. Cada nota dura lo que dura el recorrido de ese salto en el mapa. Funciona para el tráfico local, Beacon y CoreScope.",
-    "opentopoMap": "OpenTopoMap",
-    "hotMap": "Asistencia",
-    "cyclosmMap": "CyclOSM",
-    "oepnvMap": "ÖPNVKarte"
+    "hopTonesHint": "Reproduce un tono suave por cada salto animado. Los saltos más cortos suenan más agudos; los saltos más largos suenan más graves. Cada nota dura lo que dura el recorrido de ese salto en el mapa. Funciona para el tráfico local, Beacon y CoreScope."
   },
   "meshcoreCompanionCli": {
     "summary": "Configuración del dispositivo complementario",

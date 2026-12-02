@@ -18,7 +18,7 @@ Open **Layers** on the Map tab and choose under **Basemap**:
 | **ÖPNVKarte (transit)**   | Transit-focused style (MeMO Maps). View-cache only.                                                     |
 | **USGS Topo (US only)**   | United States coverage from the National Map. Native zoom stops at 16 (Leaflet overzooms above that).   |
 
-Basemap choice is remembered. Built-in remotes always go through the privileged `mesh-tiles:` protocol; the renderer never supplies a host for them.
+Basemap choice is remembered and shared across **Overview**, **Live traffic** (including its pop-out window), and **Reticulum**. Built-in remotes always go through the privileged `mesh-tiles:` protocol; the renderer never supplies a host for them.
 
 ---
 

@@ -8060,10 +8060,6 @@
     "speedNormal": "1×",
     "mapAria": "ライブパケットトラフィックマップ",
     "speedFast": "2×",
-    "basemap": "地図スタイル",
-    "darkMap": "ダーク",
-    "streetMap": "道路地図",
-    "topographicMap": "USGS 地形図",
     "waiting": "パケットの観測待ち",
     "waitingHint": "無線機を接続すると、ライブトラフィックを表示できます。",
     "animationDisclaimer": "アニメーションはパケットの順序を表し、実際の通信速度を示すものではありません。不明なホップでは経路が途切れます。",
@@ -8172,11 +8168,7 @@
     "retentionHint": "ローカルのライブトラフィックは、1分間観測を保持します。古いキャプチャはモニタースニッファーに→残ります。",
     "emptyFeedQuiet": "直前の観察はありません。古いパケットはMonitor → Snifferに残ります。",
     "hopTones": "ホップトーン",
-    "hopTonesHint": "アニメーション化された各ホップに対して柔らかな音を鳴らします。短いホップは高い音で、長いホップは低い音で鳴ります。各音符は、マップ上のそのホップの飛行時間と同じ長さです。ローカル、Beacon、およびCoreScopeのトラフィックで動作します。",
-    "opentopoMap": "OpenTopoMap",
-    "hotMap": "人道主義者",
-    "cyclosmMap": "CyclOSM",
-    "oepnvMap": "ÖPNVカード"
+    "hopTonesHint": "アニメーション化された各ホップに対して柔らかな音を鳴らします。短いホップは高い音で、長いホップは低い音で鳴ります。各音符は、マップ上のそのホップの飛行時間と同じ長さです。ローカル、Beacon、およびCoreScopeのトラフィックで動作します。"
   },
   "meshcoreCompanionCli": {
     "summary": "コンパニオンデバイスの設定",

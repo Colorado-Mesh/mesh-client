@@ -8060,11 +8060,7 @@
     "speed": "Pemutaran",
     "speedNormal": "1×",
     "mapAria": "Peta lalu lintas paket langsung",
-    "basemap": "Gaya peta",
-    "darkMap": "Gelap",
     "waiting": "Menunggu pengamatan paket",
-    "topographicMap": "Peta topografi USGS",
-    "streetMap": "Peta jalan",
     "waitingHint": "Hubungkan radio untuk melihat lalu lintas langsung.",
     "animationDisclaimer": "Animasi menunjukkan urutan paket, bukan kecepatan transmisi radio. Hop yang tidak diketahui memutus jalur yang ditampilkan.",
     "meshtasticDisclaimer": "Tautan penerimaan hanya menggambarkan hubungan penerimaan. Paket biasa tidak mengungkap setiap node perantara.",
@@ -8172,11 +8168,7 @@
     "retentionHint": "Lalu lintas langsung lokal menyimpan pengamatan selama satu menit. Tangkapan yang lebih lama tetap berada di Monitor → Sniffer.",
     "emptyFeedQuiet": "Tidak ada pengamatan di menit terakhir. Paket yang lebih tua tetap berada di Monitor → Sniffer.",
     "hopTones": "Nada hop",
-    "hopTonesHint": "Putar nada lembut untuk setiap lompatan animasi. Hop yang lebih pendek terdengar lebih tinggi; hop yang lebih panjang terdengar lebih rendah. Setiap nada berdurasi selama perjalanan hop tersebut di peta. Berfungsi untuk lalu lintas lokal, Beacon, dan CoreScope.",
-    "opentopoMap": "OpenTopoMap",
-    "hotMap": "Humanifer",
-    "cyclosmMap": "CyclOSM",
-    "oepnvMap": "ÖPNVKarte"
+    "hopTonesHint": "Putar nada lembut untuk setiap lompatan animasi. Hop yang lebih pendek terdengar lebih tinggi; hop yang lebih panjang terdengar lebih rendah. Setiap nada berdurasi selama perjalanan hop tersebut di peta. Berfungsi untuk lalu lintas lokal, Beacon, dan CoreScope."
   },
   "meshcoreCompanionCli": {
     "summary": "Pengaturan perangkat pendamping",
