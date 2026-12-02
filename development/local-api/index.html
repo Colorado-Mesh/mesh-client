@@ -13,10 +13,10 @@
         <link rel="canonical" href="https://colorado-mesh.github.io/mesh-client/development/local-api/">
       
       
-        <link rel="prev" href="../site-planner/">
+        <link rel="prev" href="../../release-notes/ai-catch-up/">
       
       
-        <link rel="next" href="../wardrive/">
+        <link rel="next" href="../../chat/">
       
       
         
@@ -27,7 +27,7 @@
     
     
       
-        <title>Local API - Colorado Mesh Client</title>
+        <title>Local HTTP API - Colorado Mesh Client</title>
       
     
     
@@ -80,7 +80,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#local-http-api-285" class="md-skip">
+        <a href="#local-http-api" class="md-skip">
           Skip to content
         </a>
       
@@ -113,7 +113,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Local API
+              Local HTTP API
             
           </span>
         </div>
@@ -308,6 +308,30 @@
   
   
   
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
   
     
     
@@ -352,12 +376,10 @@
   
   
   
-    
-  
   
     
     
-      <li class="md-tabs__item md-tabs__item--active">
+      <li class="md-tabs__item">
         <a href="../../development-environment/" class="md-tabs__link">
           
   
@@ -614,6 +636,470 @@
       
   
   
+    
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local HTTP API
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local HTTP API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#concepts-and-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Concepts and usage
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Concepts and usage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#enable-the-listener" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enable the listener
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-and-authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security and authentication
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Security and authentication">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#security-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security defaults
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#http-basic-authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HTTP Basic authentication
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#browsers-are-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Browsers are refused
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rate-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rate limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#request-handling-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Request handling order
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#endpoints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Endpoints
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Endpoints">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#get-apiv1health" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /api/v1/health
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-apiv1nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /api/v1/nodes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-apiv1messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /api/v1/messages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-apiv1messagessend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /api/v1/messages/send
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ws-apiv1events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WS /api/v1/events
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#response-data-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Response data model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Response data model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#meshtastic-nodes-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Meshtastic /nodes fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#meshtastic-messages-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Meshtastic /messages fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#meshcore-nodes-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MeshCore /nodes fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#meshcore-messages-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MeshCore /messages fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#meshcom-nodes-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MeshCom /nodes fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#meshcom-messages-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MeshCom /messages fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reticulum-nodes-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reticulum /nodes fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reticulum-messages-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reticulum /messages fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#error-response-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error response shape
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#curl-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        curl examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#implementation-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Implementation map
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#see-also" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See also
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
   
   
     
@@ -670,10 +1156,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
             
   
   
@@ -691,8 +1177,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1277,10 +1763,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
@@ -1298,8 +1784,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1516,10 +2002,8 @@
       
   
   
-    
   
   
-  
     
     
       
@@ -1557,22 +2041,19 @@
     
     
       
-        
-        
-      
       
         
       
     
     
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
@@ -1590,8 +2071,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1997,8 +2478,6 @@
                 
   
   
-    
-  
   
   
     
@@ -2068,25 +2547,20 @@
       
         
       
-        
-      
     
     
     
       
       
         
-          
-          
-        
       
     
     
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_15" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_15" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2108,14 +2582,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_7_15" id="__nav_7_15_label" tabindex="">
+              <label class="md-nav__link " for="__nav_8_15" id="__nav_8_15_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_15_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_7_15">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_15_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_15">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2719,187 +3193,6 @@
                 
   
   
-    
-  
-  
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Local API
-  
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="./" class="md-nav__link md-nav__link--active">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Local API
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#security-defaults" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Security defaults
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Security defaults">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#browsers-are-refused" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Browsers are refused
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#rate-limits" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Rate limits
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#routes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Routes
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Routes">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#what-nodes-and-messages-return" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        What nodes and messages return
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#curl-examples" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        curl examples
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="curl examples">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#websocket-events-optional" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        WebSocket events (optional)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#implementation-map" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Implementation map
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
   
   
     <li class="md-nav__item">
@@ -3191,10 +3484,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
             
   
   
@@ -3212,8 +3505,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3341,6 +3634,46 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#concepts-and-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Concepts and usage
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Concepts and usage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#enable-the-listener" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enable the listener
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-and-authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security and authentication
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Security and authentication">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
   <a href="#security-defaults" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3349,8 +3682,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Security defaults">
-      <ul class="md-nav__list">
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#http-basic-authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HTTP Basic authentication
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#browsers-are-refused" class="md-nav__link">
@@ -3374,28 +3717,83 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#request-handling-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Request handling order
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#routes" class="md-nav__link">
+  <a href="#endpoints" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Routes
+        Endpoints
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Routes">
+    <nav class="md-nav" aria-label="Endpoints">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#what-nodes-and-messages-return" class="md-nav__link">
+  <a href="#get-apiv1health" class="md-nav__link">
     <span class="md-ellipsis">
       
-        What nodes and messages return
+        GET /api/v1/health
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-apiv1nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /api/v1/nodes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-apiv1messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /api/v1/messages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-apiv1messagessend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /api/v1/messages/send
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ws-apiv1events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WS /api/v1/events
       
     </span>
   </a>
@@ -3404,6 +3802,122 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#response-data-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Response data model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Response data model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#meshtastic-nodes-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Meshtastic /nodes fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#meshtastic-messages-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Meshtastic /messages fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#meshcore-nodes-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MeshCore /nodes fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#meshcore-messages-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MeshCore /messages fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#meshcom-nodes-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MeshCom /nodes fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#meshcom-messages-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MeshCom /messages fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reticulum-nodes-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reticulum /nodes fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reticulum-messages-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reticulum /messages fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#error-response-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error response shape
+      
+    </span>
+  </a>
   
 </li>
       
@@ -3416,23 +3930,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="curl examples">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#websocket-events-optional" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        WebSocket events (optional)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
@@ -3440,6 +3937,17 @@
     <span class="md-ellipsis">
       
         Implementation map
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#see-also" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See also
       
     </span>
   </a>
@@ -3471,10 +3979,25 @@
   
 
 
-<h1 id="local-http-api-285">Local HTTP API (#285)<a class="headerlink" href="#local-http-api-285" title="Permanent link">&para;</a></h1>
-<p>Mesh Client can expose a small <strong>localhost-only</strong> HTTP API so scripts and companion tools (similar in spirit to the TAK server) can read mesh state and send chat on the <strong>active protocol tab</strong>.</p>
-<p>Constants and route paths live in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/shared/hobbyistGapsContracts.ts"><code>src/shared/hobbyistGapsContracts.ts</code></a>. Enable the server under <strong>App → Local API</strong>.</p>
-<h2 id="security-defaults">Security defaults<a class="headerlink" href="#security-defaults" title="Permanent link">&para;</a></h2>
+<h1 id="local-http-api">Local HTTP API<a class="headerlink" href="#local-http-api" title="Permanent link">&para;</a></h1>
+<p>Mesh Client can expose a <strong>localhost-only HTTP and WebSocket API</strong> (API v1) so scripts and companion tools can read mesh state and send chat on the <strong>active protocol tab</strong>. It is similar in spirit to the TAK gateway: a local integration surface owned by the desktop app.</p>
+<p>Enable the listener under <strong>App → Local API</strong>. Constants and route paths live in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/shared/hobbyistGapsContracts.ts"><code>src/shared/hobbyistGapsContracts.ts</code></a>.</p>
+<p>This page is the reference for the HTTP surface. It describes every route, request field, response field, and error the current server can return. For implementation detail, see <a href="#implementation-map">Implementation map</a>.</p>
+<h2 id="concepts-and-usage">Concepts and usage<a class="headerlink" href="#concepts-and-usage" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Base URL:</strong> <code>http://127.0.0.1:&lt;port&gt;</code>. The default port is <strong>18765</strong>.</li>
+<li><strong>Bind address:</strong> loopback only (<code>127.0.0.1</code>); it is not configurable.</li>
+<li><strong>Scope:</strong> reads and sends use the identity the <strong>focused protocol tab</strong> shows. Switching protocol tabs or identities changes what the next request sees.</li>
+<li><strong>Transport:</strong> JSON over HTTP. <code>/api/v1/events</code> is a WebSocket that currently sends one greeting and no further events.</li>
+<li><strong>Versioning:</strong> routes are namespaced under <code>/api/v1</code>. Treat response objects as additive: a future release may add fields, but existing field names and meanings stay stable within <code>/api/v1</code>.</li>
+<li><strong>No CORS:</strong> the API is for scripts, not browser pages. Browser requests are refused (see <a href="#browsers-are-refused">Browsers are refused</a>).</li>
+</ul>
+<h3 id="enable-the-listener">Enable the listener<a class="headerlink" href="#enable-the-listener" title="Permanent link">&para;</a></h3>
+<p>Open <strong>App → Local API</strong>, then turn on <strong>Enable</strong>. With authentication required, save a user ID and password first; the listener will not start without them.</p>
+<p>The enabled flag is saved only after the listener is actually up. If the port is in use (by another program or a second copy of Mesh Client), enabling fails, the API stays off, and Settings names the taken port. The same happens when applying a new port or saving new credentials restarts the listener on a taken port.</p>
+<p>If the listener cannot start at launch, the saved flag stays on so the next launch tries again, and Settings shows that the API is on but not listening. While the API is enabled, the status bar shows a Computer indicator (listening = ok, enabled but not listening = warn); clicking it opens <strong>App → Local API</strong>.</p>
+<h2 id="security-and-authentication">Security and authentication<a class="headerlink" href="#security-and-authentication" title="Permanent link">&para;</a></h2>
+<h3 id="security-defaults">Security defaults<a class="headerlink" href="#security-defaults" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -3497,22 +4020,74 @@
 </tr>
 </tbody>
 </table>
-<p>Loopback TCP does not identify the desktop OS user. Authentication is <strong>optional</strong>: the operator can enable the listener with or without credentials. When <strong>Authentication required</strong> is on, a <strong>User ID</strong> and <strong>Password</strong> must be saved before the listener starts, and all routes (including health and WebSocket upgrades) require <strong>HTTP Basic</strong> (<code>Authorization: Basic base64(userid:password)</code>). Passwords must be at least <strong>12</strong> characters (<code>LOCAL_API_PASSWORD_MIN_LENGTH</code>). When authentication is off, Basic is not checked (Origin / Sec-Fetch-Site browser refusal and rate limits still apply).</p>
+<p>Loopback TCP does not identify the desktop OS user. Authentication is <strong>optional</strong>: the operator can enable the listener with or without credentials.</p>
+<h3 id="http-basic-authentication">HTTP Basic authentication<a class="headerlink" href="#http-basic-authentication" title="Permanent link">&para;</a></h3>
+<p>When <strong>Authentication required</strong> is on, a <strong>User ID</strong> and <strong>Password</strong> must be saved before the listener starts. Every route, including health and WebSocket upgrades, requires:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="err">Authorization: Basic base64(userid:password)</span>
+</code></pre></div>
+<p>Rules:</p>
+<ul>
+<li>Passwords must be at least <strong>12</strong> characters (<code>LOCAL_API_PASSWORD_MIN_LENGTH</code>) and at most <strong>256</strong>.</li>
+<li>User IDs are trimmed, must be non-empty, and may not contain a colon; HTTP Basic splits <code>userid:password</code> at the first colon.</li>
+<li>A legacy stored user ID that contains a colon is ignored and cleared on load.</li>
+<li>Credentials are stored in <code>secure_secrets</code> under <code>localApi:basicAuth</code>, not in plaintext <code>app_settings</code>.</li>
+<li>IPC status never returns the password.</li>
+<li>Forgetting credentials while the server is enabled and authentication is required stops the listener. With authentication off, the listener can keep running without Basic.</li>
+</ul>
+<p>When authentication is off, Basic is not checked. Origin / <code>Sec-Fetch-Site</code> refusal and rate limits still apply.</p>
 <h3 id="browsers-are-refused">Browsers are refused<a class="headerlink" href="#browsers-are-refused" title="Permanent link">&para;</a></h3>
-<p>The API is for scripts, not web pages. Any request that carries an <code>Origin</code> header (every cross-origin <code>POST</code> and every WebSocket handshake from a page, including <code>Origin: null</code>) or a <code>Sec-Fetch-Site</code> header (every request a browser makes to <code>127.0.0.1</code>, including no-cors <code>GET</code>s such as an image) gets <strong>403</strong> <code>{ "ok": false, "error": "browser_request_refused" }</code>. The refusal happens before authentication and before either rate budget, so a page cannot send as the user with Basic credentials the browser has cached, and cannot use up the budgets below. curl and Node <code>fetch</code> send neither header by default; if your client adds one, remove it. Opening the health URL in a browser is refused too.</p>
-<p><code>POST /api/v1/messages/send</code> also requires <code>Content-Type: application/json</code> (parameters such as <code>charset</code> are allowed); anything else gets <strong>415</strong> <code>unsupported_media_type</code> before the body is read.</p>
+<p>The API is for scripts, not web pages. Any request that carries either header is refused with <strong>403</strong>:</p>
+<ul>
+<li><code>Origin</code> — every cross-origin <code>POST</code> and every WebSocket handshake from a page, including <code>Origin: null</code>.</li>
+<li><code>Sec-Fetch-Site</code> — every request a browser makes to <code>127.0.0.1</code>, including no-cors <code>GET</code>s such as an image.</li>
+</ul>
+<p>The refusal happens before authentication and before either rate budget. A page therefore cannot send as the user with Basic credentials the browser has cached, and cannot use up the budgets below.</p>
+<p>Response:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"browser_request_refused"</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p>curl and Node <code>fetch</code> send neither header by default. If your client adds one, remove it. Opening the health URL in a browser is refused too.</p>
+<p><code>POST /api/v1/messages/send</code> also requires <code>Content-Type: application/json</code> (parameters such as <code>charset</code> are allowed). Anything else gets <strong>415</strong> <code>unsupported_media_type</code> before the body is read.</p>
 <h3 id="rate-limits">Rate limits<a class="headerlink" href="#rate-limits" title="Permanent link">&para;</a></h3>
-<p>Failed Basic-auth attempts (HTTP and WebSocket upgrades) share a per-minute budget (<code>LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN</code>, default <strong>30</strong>). Exhausted budgets return <strong>429</strong> instead of distinguishable unthrottled <strong>401</strong>s. Overall request rate limiting (<code>LOCAL_API_HTTP_RATE_LIMIT_PER_MIN</code>, default <strong>240</strong>) still applies separately.</p>
-<p>Both budgets are per server, not per client, and the auth-failure budget is checked before the password. A local process that sends 30 wrong passwords in a minute therefore locks out every client, the real one included, until the minute passes; a correct password during the lockout also gets <strong>429</strong>, so the lockout does not tell a guesser which attempt was right. Loopback gives no per-client identity to split the budgets by. If your script gets <strong>429</strong>, wait a minute and look for another program on the machine probing the port.</p>
-<p>Credentials are stored in <code>secure_secrets</code> (<code>localApi:basicAuth</code>), not in plaintext <code>app_settings</code>. IPC status never returns the password. Forgetting credentials while the server is enabled and authentication is required stops the listener; with authentication off, the listener can keep running without Basic. The user ID may not contain a colon, because HTTP Basic splits <code>userid:password</code> at the first one; Settings and the IPC handler refuse it on save, and a legacy stored user ID that contains a colon is ignored (and cleared) on load.</p>
-<p>The enabled flag is saved only once the listener is up. If the port is in use (by another program or a second copy of Mesh Client), enabling fails, the API stays off and Settings says which port is taken; the same happens when applying a new port or saving new credentials restarts the listener on a taken port. If the listener cannot start at launch, the flag stays on so the next launch tries again, and Settings shows that the API is on but not listening. While the API is enabled, the status bar shows a Computer indicator (listening = ok, enabled but not listening = warn); clicking it opens <strong>App → Local API</strong>.</p>
-<h2 id="routes">Routes<a class="headerlink" href="#routes" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Budget</th>
+<th>Default</th>
+<th>Scope</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Overall HTTP and WebSocket requests</td>
+<td><strong>240</strong></td>
+<td>Per server, rolling minute</td>
+</tr>
+<tr>
+<td>Failed Basic-auth attempts (HTTP + WS)</td>
+<td><strong>30</strong></td>
+<td>Per server, rolling minute</td>
+</tr>
+</tbody>
+</table>
+<p>Exhausted budgets return <strong>429</strong> <code>{ "ok": false, "error": "rate_limited" }</code>.</p>
+<p>The auth-failure budget is checked before the password. A local process that sends 30 wrong passwords in a minute locks out every client, the real one included, until the minute passes. A correct password during the lockout also gets <strong>429</strong>, so the lockout does not tell a guesser which attempt was right. Loopback gives no per-client identity to split the budgets by. If your script gets <strong>429</strong>, wait a minute and look for another program on the machine probing the port.</p>
+<h3 id="request-handling-order">Request handling order<a class="headerlink" href="#request-handling-order" title="Permanent link">&para;</a></h3>
+<p>The server applies checks in this order:</p>
+<ol>
+<li>Browser-header refusal → <strong>403</strong>.</li>
+<li>Overall request budget → <strong>429</strong>.</li>
+<li>Route and method match → <strong>404</strong> if no route matches.</li>
+<li>Authentication for the matched route → <strong>401</strong>, or <strong>429</strong> when the auth-failure budget is exhausted.</li>
+<li>For <code>POST /api/v1/messages/send</code>: content type → body read and validation → renderer bridge.</li>
+</ol>
+<p>An unknown path or method consumes the overall request budget but is answered without authentication.</p>
+<h2 id="endpoints">Endpoints<a class="headerlink" href="#endpoints" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
 <th>Method</th>
 <th>Path</th>
-<th>Description</th>
+<th>Purpose</th>
 </tr>
 </thead>
 <tbody>
@@ -3528,86 +4103,1284 @@
 </tr>
 <tr>
 <td><code>GET</code></td>
-<td><code>/api/v1/messages?limit=200</code></td>
-<td>Its recent messages (<code>limit</code> capped at 2000)</td>
+<td><code>/api/v1/messages</code></td>
+<td>Recent messages for the focused identity</td>
 </tr>
 <tr>
 <td><code>POST</code></td>
 <td><code>/api/v1/messages/send</code></td>
-<td>JSON body, sent on the focused tab's identity</td>
+<td>Send JSON chat on the focused identity</td>
 </tr>
 <tr>
 <td><code>WS</code></td>
 <td><code>/api/v1/events</code></td>
-<td>Sends one <code>hello</code> message; no events are pushed</td>
+<td>WebSocket greeting; no event stream yet</td>
 </tr>
 </tbody>
 </table>
-<h3 id="what-nodes-and-messages-return">What nodes and messages return<a class="headerlink" href="#what-nodes-and-messages-return" title="Permanent link">&para;</a></h3>
-<p>Both routes read SQLite for the identity the focused protocol tab shows; the renderer reports it to main whenever the tab or identity changes. Each answer names it: <code>{ "ok": true, "identityId": "...", "protocol": "meshcore", "nodes": [...] }</code> (or <code>"messages"</code>). Before the renderer has reported one (for a moment after launch), both return an empty list with <code>identityId</code> and <code>protocol</code> set to <code>null</code>. Rows are table rows, newest first, with a fixed column list (<code>LOCAL_API_COLUMNS</code> in <code>local-api-reads.ts</code>): every column except <code>channel_key</code> on the Meshtastic and MeshCore message tables. <code>channel_key</code> is a 64-bit digest of the channel name and secret, so a guessable PSK could be confirmed against it; it is never returned. None of these tables stores a raw PSK or a private key. Reticulum message rows include <code>attachment_path</code> and <code>attachments_json</code>, which are local file paths. A column added to a table later is not returned until it is added to the list.</p>
+<h3 id="get-apiv1health">GET /api/v1/health<a class="headerlink" href="#get-apiv1health" title="Permanent link">&para;</a></h3>
+<p>Returns the app version, whether a radio link is up, and whether authentication is enabled.</p>
+<p><strong>Parameters:</strong> none.</p>
+<p><strong>Response <code>200</code>:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1.2.3"</span><span class="p">,</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">"connected"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">"authEnabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>boolean</td>
+<td>Always <code>true</code> on success.</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>string</td>
+<td>Running Mesh Client version.</td>
+</tr>
+<tr>
+<td><code>connected</code></td>
+<td>boolean</td>
+<td>True while a Meshtastic or MeshCore radio link is up or the Reticulum sidecar runs. It does not count MQTT.</td>
+</tr>
+<tr>
+<td><code>authEnabled</code></td>
+<td>boolean</td>
+<td>Whether HTTP Basic is required.</td>
+</tr>
+</tbody>
+</table>
+<p><code>connected</code> can read <code>false</code> while a send over MQTT succeeds.</p>
+<p><strong>Errors:</strong> <code>401</code> when authentication is required and missing or wrong; <code>401</code> when auth is required but no credentials are stored; <code>429</code> when a budget is exhausted.</p>
+<p><strong>Example:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:18765/api/v1/health"</span>
+</code></pre></div>
+<h3 id="get-apiv1nodes">GET /api/v1/nodes<a class="headerlink" href="#get-apiv1nodes" title="Permanent link">&para;</a></h3>
+<p>Returns the nodes or contacts for the identity the focused protocol tab shows.</p>
+<p><strong>Parameters:</strong> none.</p>
+<p><strong>Response <code>200</code>:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">"identityId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"identity-123"</span><span class="p">,</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">"protocol"</span><span class="p">:</span><span class="w"> </span><span class="s2">"meshtastic"</span><span class="p">,</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="nt">"nodes"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>boolean</td>
+<td>Always <code>true</code> on success.</td>
+</tr>
+<tr>
+<td><code>identityId</code></td>
+<td>string | null</td>
+<td>Focused identity ID, or <code>null</code> before the renderer has reported one.</td>
+</tr>
+<tr>
+<td><code>protocol</code></td>
+<td>string | null</td>
+<td><code>meshtastic</code>, <code>meshcore</code>, <code>meshcom</code>, or <code>reticulum</code>; <code>null</code> before focus.</td>
+</tr>
+<tr>
+<td><code>nodes</code></td>
+<td>array of objects</td>
+<td>Table rows for the focused protocol; newest first.</td>
+</tr>
+</tbody>
+</table>
+<p>Before the renderer has reported a focused identity (briefly after launch), both <code>identityId</code> and <code>protocol</code> are <code>null</code> and <code>nodes</code> is empty.</p>
+<p>Rows are table rows with a fixed column list (<code>LOCAL_API_COLUMNS</code> in <code>local-api-reads.ts</code>). A column added to a table later is not returned until it is added to that list.</p>
 <table>
 <thead>
 <tr>
 <th>Focused protocol</th>
 <th><code>/nodes</code> reads</th>
-<th><code>/messages</code> reads</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Meshtastic</td>
 <td><code>nodes</code>, every row (the table has no identity column)</td>
-<td><code>messages</code> for the identity, by receipt time</td>
 </tr>
 <tr>
 <td>MeshCore</td>
 <td><code>meshcore_contacts</code> for the identity, newest <code>last_advert</code> first</td>
-<td><code>meshcore_messages</code> for the identity, by receipt time</td>
 </tr>
 <tr>
 <td>MeshCom</td>
 <td><code>meshcom_contacts</code> under the stable MeshCom slot</td>
-<td><code>meshcom_messages</code> under the stable MeshCom slot</td>
 </tr>
 <tr>
 <td>Reticulum</td>
 <td><code>reticulum_destinations</code>, every row (no identity column)</td>
+</tr>
+</tbody>
+</table>
+<p>Meshtastic and MeshCore also return rows saved before identities existed (an empty <code>identity_id</code>) for the offline identity, as their chat views do. Meshtastic <code>nodes</code> and Reticulum <code>reticulum_destinations</code> have no identity column, so those two routes return every identity's rows.</p>
+<p><strong>Errors:</strong> <code>401</code>, <code>429</code>.</p>
+<p><strong>Example:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:18765/api/v1/nodes"</span>
+</code></pre></div>
+<h3 id="get-apiv1messages">GET /api/v1/messages<a class="headerlink" href="#get-apiv1messages" title="Permanent link">&para;</a></h3>
+<p>Returns recent chat rows for the focused identity.</p>
+<p><strong>Parameters:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>In</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>limit</code></td>
+<td>query</td>
+<td>integer</td>
+<td><code>200</code></td>
+<td>Maximum rows. Values below <code>1</code> clamp to <code>1</code>; above <code>2000</code> to <code>2000</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>An unparseable <code>limit</code> falls back to the default. <code>LOCAL_API_MESSAGES_DEFAULT_LIMIT</code> is <strong>200</strong>; <code>LOCAL_API_MESSAGES_MAX_LIMIT</code> is <strong>2000</strong>.</p>
+<p><strong>Response <code>200</code>:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">{</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">"identityId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"identity-123"</span><span class="p">,</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="nt">"protocol"</span><span class="p">:</span><span class="w"> </span><span class="s2">"meshcore"</span><span class="p">,</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">"messages"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>boolean</td>
+<td>Always <code>true</code> on success.</td>
+</tr>
+<tr>
+<td><code>identityId</code></td>
+<td>string | null</td>
+<td>Focused identity ID, or <code>null</code> before the renderer has reported one.</td>
+</tr>
+<tr>
+<td><code>protocol</code></td>
+<td>string | null</td>
+<td><code>meshtastic</code>, <code>meshcore</code>, <code>meshcom</code>, or <code>reticulum</code>; <code>null</code> before focus.</td>
+</tr>
+<tr>
+<td><code>messages</code></td>
+<td>array of objects</td>
+<td>Table rows for the focused protocol; newest first.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Focused protocol</th>
+<th><code>/messages</code> reads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Meshtastic</td>
+<td><code>messages</code> for the identity, by receipt time</td>
+</tr>
+<tr>
+<td>MeshCore</td>
+<td><code>meshcore_messages</code> for the identity, by receipt time</td>
+</tr>
+<tr>
+<td>MeshCom</td>
+<td><code>meshcom_messages</code> under the stable MeshCom slot</td>
+</tr>
+<tr>
+<td>Reticulum</td>
 <td><code>reticulum_messages</code> for the identity, by receipt time</td>
 </tr>
 </tbody>
 </table>
-<p>Meshtastic and MeshCore also return rows saved before identities existed (an empty <code>identity_id</code>) for the offline identity, as their chat views do. MeshCom always stores under one stable slot, whatever the session identity. MeshCore room posts are rows of <code>meshcore_messages</code> and are included. Other tables (RRC rooms, telemetry, position history) are not exposed.</p>
-<p><code>connected</code> in the health answer is true while a Meshtastic or MeshCore radio link is up or the Reticulum sidecar runs. It does not count MQTT, so it can read <code>false</code> while a send over MQTT succeeds.</p>
-<p><code>POST /api/v1/messages/send</code> body:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Hello from curl"</span><span class="p">,</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">"channel"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">"toNode"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="p">}</span>
+<p>MeshCore room posts are rows of <code>meshcore_messages</code> and are included. Other tables (RRC rooms, telemetry, position history) are not exposed.</p>
+<p><strong>Errors:</strong> <code>401</code>, <code>429</code>.</p>
+<p><strong>Example:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:18765/api/v1/messages?limit=50"</span>
 </code></pre></div>
-<ul>
-<li>The renderer decides whether the focused identity can send: an RF link or MQTT for Meshtastic, MeshCore and MeshCom, the running sidecar for Reticulum. Without one it returns <strong>503</strong> with <code>{ "ok": false, "error": "disconnected" }</code>. An MQTT-only connection can send.</li>
-<li><strong>502</strong> <code>send_failed</code> when the send could not be queued or the renderer did not answer within 30 s; <strong>502</strong> <code>no_renderer</code> when the main window is closed.</li>
-<li><strong>400</strong> <code>invalid_body</code> for malformed JSON, empty <code>text</code>, a negative or fractional <code>channel</code>, or a fractional <code>toNode</code>.</li>
-<li>Bodies over <code>LOCAL_API_MAX_BODY_BYTES</code> (64 KiB) get <strong>413</strong> <code>body_too_large</code> once the client has finished sending; a body that keeps coming past a further 8 MiB is cut off.</li>
-</ul>
-<h2 id="curl-examples">curl examples<a class="headerlink" href="#curl-examples" title="Permanent link">&para;</a></h2>
-<p>Replace <code>PORT</code> with your App → Local API port (default <strong>18765</strong>).</p>
-<p>With authentication required (omit <code>-u</code> when authentication is off):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/health"</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/nodes"</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/messages?limit=50"</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/messages/send"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"text":"Hello from curl","channel":0}'</span>
+<h3 id="post-apiv1messagessend">POST /api/v1/messages/send<a class="headerlink" href="#post-apiv1messagessend" title="Permanent link">&para;</a></h3>
+<p>Sends a chat message on the focused identity. The renderer decides whether that identity can send: an RF link or MQTT for Meshtastic, MeshCore and MeshCom, or the running sidecar for Reticulum. An MQTT-only connection can send.</p>
+<p><strong>Headers:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>Required</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Content-Type</code></td>
+<td>yes</td>
+<td><code>application/json</code> (a <code>charset</code> parameter is allowed)</td>
+</tr>
+<tr>
+<td><code>Authorization</code></td>
+<td>if auth</td>
+<td><code>Basic base64(userid:password)</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Request body:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p">{</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Hello from curl"</span><span class="p">,</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="nt">"channel"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span><span class="nt">"toNode"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="p">}</span>
 </code></pre></div>
-<p>Wrong or missing credentials (when authentication is on) receive <strong>401</strong> with <code>WWW-Authenticate: Basic</code>.</p>
-<h3 id="websocket-events-optional">WebSocket events (optional)<a class="headerlink" href="#websocket-events-optional" title="Permanent link">&para;</a></h3>
-<p>When authentication is on, the socket authenticates and answers <code>{"type":"hello","ok":true}</code>, then stays open. Mesh Client does not push any other events on it yet.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># --basic-auth takes the raw user:password value; websocat base64-encodes it.</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>websocat<span class="w"> </span>--basic-auth<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"ws://127.0.0.1:PORT/api/v1/events"</span>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>text</code></td>
+<td>string</td>
+<td>—</td>
+<td>Message text. Required, non-empty, at most <strong>32,768</strong> characters.</td>
+</tr>
+<tr>
+<td><code>channel</code></td>
+<td>integer</td>
+<td><code>0</code></td>
+<td>Channel index. Must be an integer <code>&gt;= 0</code>.</td>
+</tr>
+<tr>
+<td><code>toNode</code></td>
+<td>integer | null</td>
+<td><code>null</code></td>
+<td>Node number for a direct message. Omit or send <code>null</code> to send on <code>channel</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Response <code>200</code>:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"messageId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"message-id"</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>true</td>
+<td>The renderer accepted the send.</td>
+</tr>
+<tr>
+<td><code>messageId</code></td>
+<td>string</td>
+<td>ID assigned by the renderer. May be absent in a minimal success response.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Errors:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Error</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>400</code></td>
+<td><code>invalid_body</code></td>
+<td>Malformed JSON, empty <code>text</code>, <code>text</code> over 32,768, negative/fractional <code>channel</code>, fractional <code>toNode</code>.</td>
+</tr>
+<tr>
+<td><code>401</code></td>
+<td>—</td>
+<td>Authentication required and missing or wrong. No JSON body; <code>WWW-Authenticate</code> is set.</td>
+</tr>
+<tr>
+<td><code>403</code></td>
+<td><code>browser_request_refused</code></td>
+<td>Browser <code>Origin</code> or <code>Sec-Fetch-Site</code> header.</td>
+</tr>
+<tr>
+<td><code>413</code></td>
+<td><code>body_too_large</code></td>
+<td>Body over <code>LOCAL_API_MAX_BODY_BYTES</code> (64 KiB).</td>
+</tr>
+<tr>
+<td><code>415</code></td>
+<td><code>unsupported_media_type</code></td>
+<td><code>Content-Type</code> is not JSON.</td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td><code>rate_limited</code></td>
+<td>Overall or auth-failure budget exhausted.</td>
+</tr>
+<tr>
+<td><code>502</code></td>
+<td><code>send_failed</code></td>
+<td>The send could not be queued, the renderer did not answer within 30 s, or it failed.</td>
+</tr>
+<tr>
+<td><code>502</code></td>
+<td><code>no_renderer</code></td>
+<td>The main window is closed.</td>
+</tr>
+<tr>
+<td><code>503</code></td>
+<td><code>disconnected</code></td>
+<td>The focused identity has no RF link, MQTT connection, or running sidecar.</td>
+</tr>
+<tr>
+<td><code>500</code></td>
+<td><code>internal_error</code></td>
+<td>Unexpected server failure.</td>
+</tr>
+</tbody>
+</table>
+<p>Bodies over 64 KiB get <strong>413</strong> once the client has finished sending; a body that keeps coming past a further 8 MiB is cut off.</p>
+<p><strong>Example:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"http://127.0.0.1:18765/api/v1/messages/send"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"text":"Hello from curl","channel":0}'</span>
+</code></pre></div>
+<h3 id="ws-apiv1events">WS /api/v1/events<a class="headerlink" href="#ws-apiv1events" title="Permanent link">&para;</a></h3>
+<p>The WebSocket endpoint authenticates like the HTTP routes, then sends one greeting and stays open.</p>
+<p><strong>Server greeting:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"hello"</span><span class="p">,</span><span class="w"> </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p>The main process can also broadcast JSON payloads to every open socket through the <code>localApi:bridgePushEvent</code> IPC bridge (<code>broadcastEvent</code> in <code>local-api-server.ts</code>). That path serializes the payload as-is: it does not validate the shape and does not require <code>ok</code>, <code>type</code>, or any other field. The current renderer does not emit events on this path, so in practice clients should expect only the greeting unless a future build starts broadcasting.</p>
+<p>Clients should tolerate arbitrary JSON and keep the socket open for compatibility with clients that already subscribe.</p>
+<p><strong>Upgrade errors:</strong> browser requests get <strong>403</strong>; missing/wrong credentials get <strong>401</strong>; exhausted budgets get <strong>429</strong>. An upgrade to any other path is closed.</p>
+<p><strong>Example:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># --basic-auth takes the raw user:password value; websocat base64-encodes it.</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>websocat<span class="w"> </span>--basic-auth<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"ws://127.0.0.1:18765/api/v1/events"</span>
 </code></pre></div>
 <p>Omit <code>--basic-auth</code> when authentication is off.</p>
+<h2 id="response-data-model">Response data model<a class="headerlink" href="#response-data-model" title="Permanent link">&para;</a></h2>
+<p>All successful responses are JSON objects with <code>ok: true</code>. <code>/nodes</code> and <code>/messages</code> add the focused <code>identityId</code> and <code>protocol</code>.</p>
+<p><code>channel_key</code> is never returned from either message table. It is a 64-bit digest of the channel name and secret, so a guessable PSK could be confirmed against it offline. None of these tables stores a raw PSK or a private key.</p>
+<p>Reticulum message rows include <code>attachment_path</code> and <code>attachments_json</code>, which are local file paths. Review them before sharing an API response.</p>
+<h3 id="meshtastic-nodes-fields">Meshtastic <code>/nodes</code> fields<a class="headerlink" href="#meshtastic-nodes-fields" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>node_id</code></td>
+<td>integer</td>
+<td>Meshtastic node number.</td>
+</tr>
+<tr>
+<td><code>long_name</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>short_name</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>hw_model</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>snr</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>rssi</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>battery</code></td>
+<td>integer | null</td>
+<td>Percent.</td>
+</tr>
+<tr>
+<td><code>last_heard</code></td>
+<td>integer | null</td>
+<td>Unix epoch seconds.</td>
+</tr>
+<tr>
+<td><code>latitude</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>longitude</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>role</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>hops_away</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>via_mqtt</code></td>
+<td>integer | null</td>
+<td><code>0</code> or <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>voltage</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>channel_utilization</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>air_util_tx</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>altitude</code></td>
+<td>integer | null</td>
+<td>Metres.</td>
+</tr>
+<tr>
+<td><code>favorited</code></td>
+<td>integer</td>
+<td><code>0</code> or <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td>string</td>
+<td><code>rf</code> or <code>mqtt</code>.</td>
+</tr>
+<tr>
+<td><code>num_packets_rx_bad</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>num_rx_dupe</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>num_packets_rx</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>num_packets_tx</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>hops</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>path</code></td>
+<td>string | null</td>
+<td>Stored path text.</td>
+</tr>
+<tr>
+<td><code>public_key</code></td>
+<td>string | null</td>
+<td>64 hex characters when present.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="meshtastic-messages-fields">Meshtastic <code>/messages</code> fields<a class="headerlink" href="#meshtastic-messages-fields" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>integer</td>
+<td>Local SQLite row ID.</td>
+</tr>
+<tr>
+<td><code>identity_id</code></td>
+<td>string</td>
+<td></td>
+</tr>
+<tr>
+<td><code>sender_id</code></td>
+<td>integer | null</td>
+<td>Node number.</td>
+</tr>
+<tr>
+<td><code>sender_name</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>payload</code></td>
+<td>string</td>
+<td>Message text.</td>
+</tr>
+<tr>
+<td><code>channel</code></td>
+<td>integer</td>
+<td>Channel index; direct messages use <code>-1</code>.</td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td>integer</td>
+<td>Message stamp in epoch milliseconds.</td>
+</tr>
+<tr>
+<td><code>packet_id</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>string | null</td>
+<td>Delivery/queue status.</td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>emoji</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>reply_id</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>to_node</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>mqtt_status</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>received_via</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>reply_preview_text</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>reply_preview_sender</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>rx_hops</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>via_store_forward</code></td>
+<td>integer</td>
+<td><code>0</code> or <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>radio_node_id</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>received_at</code></td>
+<td>integer | null</td>
+<td>Local receipt time in epoch milliseconds.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="meshcore-nodes-fields">MeshCore <code>/nodes</code> fields<a class="headerlink" href="#meshcore-nodes-fields" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>identity_id</code></td>
+<td>string</td>
+<td></td>
+</tr>
+<tr>
+<td><code>node_id</code></td>
+<td>integer</td>
+<td></td>
+</tr>
+<tr>
+<td><code>public_key</code></td>
+<td>string</td>
+<td>Hex public key.</td>
+</tr>
+<tr>
+<td><code>adv_name</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>contact_type</code></td>
+<td>integer</td>
+<td></td>
+</tr>
+<tr>
+<td><code>last_advert</code></td>
+<td>integer | null</td>
+<td>Unix epoch seconds.</td>
+</tr>
+<tr>
+<td><code>adv_lat</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>adv_lon</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>last_snr</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>last_rssi</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>favorited</code></td>
+<td>integer</td>
+<td><code>0</code> or <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>nickname</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>contact_flags</code></td>
+<td>integer</td>
+<td></td>
+</tr>
+<tr>
+<td><code>last_rf_transport_scope</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>last_rf_transport_return</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>hops_away</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>on_radio</code></td>
+<td>integer</td>
+<td><code>0</code> or <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>last_synced_from_radio</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="meshcore-messages-fields">MeshCore <code>/messages</code> fields<a class="headerlink" href="#meshcore-messages-fields" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>integer</td>
+<td>Local SQLite row ID.</td>
+</tr>
+<tr>
+<td><code>identity_id</code></td>
+<td>string</td>
+<td></td>
+</tr>
+<tr>
+<td><code>sender_id</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>sender_name</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>payload</code></td>
+<td>string</td>
+<td>Message text.</td>
+</tr>
+<tr>
+<td><code>channel_idx</code></td>
+<td>integer</td>
+<td>Channel index; room posts use <code>-2</code>.</td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td>integer</td>
+<td>Message stamp in epoch milliseconds.</td>
+</tr>
+<tr>
+<td><code>local_order</code></td>
+<td>integer | null</td>
+<td>Local insert ordering.</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>packet_id</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>emoji</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>reply_id</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>to_node</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>received_via</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>rx_packet_fingerprint</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>reply_preview_text</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>reply_preview_sender</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>rx_hops</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>rx_path_hash_bytes</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>room_server_id</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>radio_node_id</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>received_at</code></td>
+<td>integer | null</td>
+<td>Local receipt time in epoch milliseconds.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="meshcom-nodes-fields">MeshCom <code>/nodes</code> fields<a class="headerlink" href="#meshcom-nodes-fields" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>callsign</code></td>
+<td>string</td>
+<td></td>
+</tr>
+<tr>
+<td><code>identity_id</code></td>
+<td>string</td>
+<td></td>
+</tr>
+<tr>
+<td><code>node_id</code></td>
+<td>integer</td>
+<td></td>
+</tr>
+<tr>
+<td><code>lat</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>lon</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>batt</code></td>
+<td>integer | null</td>
+<td>Percent.</td>
+</tr>
+<tr>
+<td><code>hw_id</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>last_heard</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>favorited</code></td>
+<td>integer</td>
+<td><code>0</code> or <code>1</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="meshcom-messages-fields">MeshCom <code>/messages</code> fields<a class="headerlink" href="#meshcom-messages-fields" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>integer</td>
+<td>Local SQLite row ID.</td>
+</tr>
+<tr>
+<td><code>identity_id</code></td>
+<td>string</td>
+<td>Stable MeshCom slot.</td>
+</tr>
+<tr>
+<td><code>msg_id</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>from_call</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>to_call_or_group</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>text</code></td>
+<td>string</td>
+<td>Message text.</td>
+</tr>
+<tr>
+<td><code>channel_idx</code></td>
+<td>integer</td>
+<td></td>
+</tr>
+<tr>
+<td><code>path</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>rssi</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>snr</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>hw_id</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>received_via</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td>integer</td>
+<td></td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>received_at</code></td>
+<td>integer | null</td>
+<td>Local receipt time in epoch milliseconds.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="reticulum-nodes-fields">Reticulum <code>/nodes</code> fields<a class="headerlink" href="#reticulum-nodes-fields" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>destination_hash</code></td>
+<td>string</td>
+<td>Hex hash.</td>
+</tr>
+<tr>
+<td><code>display_name</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>last_heard</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>favorited</code></td>
+<td>integer</td>
+<td><code>0</code> or <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>is_contact</code></td>
+<td>integer</td>
+<td><code>0</code> or <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>icon_name</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>icon_color</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>verified</code></td>
+<td>integer</td>
+<td><code>0</code> or <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>verified_identity_hash</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>verified_at</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="reticulum-messages-fields">Reticulum <code>/messages</code> fields<a class="headerlink" href="#reticulum-messages-fields" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>integer</td>
+<td>Local SQLite row ID.</td>
+</tr>
+<tr>
+<td><code>identity_id</code></td>
+<td>string</td>
+<td></td>
+</tr>
+<tr>
+<td><code>sender_id</code></td>
+<td>string</td>
+<td></td>
+</tr>
+<tr>
+<td><code>sender_name</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>payload</code></td>
+<td>string</td>
+<td>Message text.</td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td>integer</td>
+<td>Message stamp in epoch milliseconds.</td>
+</tr>
+<tr>
+<td><code>to_hash</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>reply_to_hash</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>message_hash</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>received_via</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>delivery_status</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>delivery_method</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>delivery_attempts</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>next_delivery_attempt_at</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>attachment_path</code></td>
+<td>string | null</td>
+<td>Local filesystem path.</td>
+</tr>
+<tr>
+<td><code>attachments_json</code></td>
+<td>string | null</td>
+<td>JSON array of attachment metadata.</td>
+</tr>
+<tr>
+<td><code>audio_mode</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>audio_duration_sec</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>received_at</code></td>
+<td>integer | null</td>
+<td>Local receipt time in epoch milliseconds.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="error-response-shape">Error response shape<a class="headerlink" href="#error-response-shape" title="Permanent link">&para;</a></h2>
+<p>Most errors are JSON:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"invalid_body"</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p>The exception is <strong>401</strong> authentication failure, which has an empty body and a <code>WWW-Authenticate: Basic realm="Mesh Client Local API"</code> header. WebSocket upgrade failures return a raw HTTP status instead of a JSON body.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Error</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>400</code></td>
+<td><code>invalid_body</code></td>
+<td>Malformed JSON or an invalid send field.</td>
+</tr>
+<tr>
+<td><code>401</code></td>
+<td>—</td>
+<td>Authentication required and missing or wrong, or no credentials stored.</td>
+</tr>
+<tr>
+<td><code>403</code></td>
+<td><code>browser_request_refused</code></td>
+<td>Request came from a browser page.</td>
+</tr>
+<tr>
+<td><code>404</code></td>
+<td><code>not_found</code></td>
+<td>No route matches the path and method.</td>
+</tr>
+<tr>
+<td><code>413</code></td>
+<td><code>body_too_large</code></td>
+<td>Send body exceeded the 64 KiB limit.</td>
+</tr>
+<tr>
+<td><code>415</code></td>
+<td><code>unsupported_media_type</code></td>
+<td>Send request is not <code>application/json</code>.</td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td><code>rate_limited</code></td>
+<td>Overall or auth-failure budget exhausted.</td>
+</tr>
+<tr>
+<td><code>500</code></td>
+<td><code>internal_error</code></td>
+<td>Unexpected server failure.</td>
+</tr>
+<tr>
+<td><code>502</code></td>
+<td><code>send_failed</code></td>
+<td>The renderer could not queue the send or did not answer in 30 s.</td>
+</tr>
+<tr>
+<td><code>502</code></td>
+<td><code>no_renderer</code></td>
+<td>The main window is closed.</td>
+</tr>
+<tr>
+<td><code>503</code></td>
+<td><code>disconnected</code></td>
+<td>Focused identity has no radio link, MQTT connection, or sidecar.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="curl-examples">curl examples<a class="headerlink" href="#curl-examples" title="Permanent link">&para;</a></h2>
+<p>Replace <code>PORT</code> with your <strong>App → Local API</strong> port (default <strong>18765</strong>). With authentication required (omit <code>-u</code> when authentication is off):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/health"</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/nodes"</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/messages?limit=50"</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/messages/send"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"text":"Hello from curl","channel":0}'</span>
+</code></pre></div>
+<p>Wrong or missing credentials (when authentication is on) receive <strong>401</strong> with <code>WWW-Authenticate: Basic</code>.</p>
 <h2 id="implementation-map">Implementation map<a class="headerlink" href="#implementation-map" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3637,8 +5410,18 @@
 <td>Scoped reads</td>
 <td><code>src/main/local-api-reads.ts</code></td>
 </tr>
+<tr>
+<td>Route/constants</td>
+<td><code>src/shared/hobbyistGapsContracts.ts</code></td>
+</tr>
 </tbody>
 </table>
+<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../../settings/">App settings, launcher, and shortcuts</a> — where the Local API switch lives.</li>
+<li><a href="../../tak/">TAK gateway</a> — another local integration surface, for CoT clients.</li>
+<li><a href="../../reticulum-sidecar-ipc/">Reticulum sidecar IPC</a> — the Reticulum engine's own local HTTP API.</li>
+</ul>
 
 
 
@@ -3659,7 +5442,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 04:58:44 UTC">December 1, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 2, 2026 15:42:41 UTC">December 2, 2026</span>
   </span>
 
     
