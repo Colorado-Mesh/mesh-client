@@ -380,6 +380,14 @@ impl StackHandle {
             }
         }
 
+        match config::repair_always_stamp_lrs_in_config(&config_dir) {
+            Ok(true) => tracing::info!("enabled [stamps] always_stamp_lrs in config"),
+            Ok(false) => {}
+            Err(e) => {
+                tracing::warn!("failed to enable always_stamp_lrs in config: {e}");
+            }
+        }
+
         let mut persisted = PersistedState::load(&config_dir, &storage_dir);
         persisted.ensure_defaults();
         if let Ok(ifaces) = config::interfaces_from_config_dir(&config_dir) {

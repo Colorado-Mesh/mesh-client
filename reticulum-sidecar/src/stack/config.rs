@@ -622,19 +622,116 @@ fn reconcile_static_transport_identity(parsed: &mut ParsedConfig) {
 }
 
 /// Startup repair: persist `static_transport_identity = Yes` for configs that
-/// already have discoverable interfaces and transport off. Returns true when
-/// the file changed.
+/// have discoverable interfaces and transport off. Returns true when the file
+/// changed.
+///
+/// Uses a surgical text edit instead of `serialize_config`: the parser unquotes
+/// values (`trim_matches('"')`), so a parse/serialize round-trip would rewrite a
+/// quoted passphrase such as `passphrase = "a#b"` as `passphrase = a#b`, which
+/// the next read truncates at `#`.
 pub fn repair_static_transport_identity_in_config(config_dir: &Path) -> Result<bool, String> {
     let content = read_config(config_dir)?;
-    let mut parsed = parse_config(&content)?;
-    let before = parsed.reticulum.get_bool("static_transport_identity");
-    reconcile_static_transport_identity(&mut parsed);
-    let after = parsed.reticulum.get_bool("static_transport_identity");
-    if after == before {
+    let parsed = parse_config(&content)?;
+    let transport_off = !parsed
+        .reticulum
+        .get_bool("enable_transport")
+        .unwrap_or(false);
+    let any_discoverable = parsed
+        .interfaces
+        .iter()
+        .any(|block| block.get_bool("discoverable") == Some(true));
+    if !(transport_off && any_discoverable)
+        || parsed.reticulum.get_bool("static_transport_identity") == Some(true)
+    {
         return Ok(false);
     }
-    write_config(config_dir, &serialize_config(&parsed))?;
+    let updated = set_top_level_ini_key(&content, "reticulum", "static_transport_identity", "Yes");
+    write_config(config_dir, &updated)?;
     Ok(true)
+}
+
+/// Startup repair: persist `[stamps] always_stamp_lrs = Yes` for new and
+/// existing configs. The runtime default is off, but Reticulum 1.6.2 stamps
+/// every link request and enforcing peers reject unstamped ones, so waiting for
+/// a settings save would leave fresh installs unable to link to them.
+pub fn repair_always_stamp_lrs_in_config(config_dir: &Path) -> Result<bool, String> {
+    let content = read_config(config_dir)?;
+    let parsed = parse_config(&content)?;
+    if parsed.stamps.get_bool("always_stamp_lrs") == Some(true) {
+        return Ok(false);
+    }
+    let updated = set_top_level_ini_key(&content, "stamps", "always_stamp_lrs", "Yes");
+    write_config(config_dir, &updated)?;
+    Ok(true)
+}
+
+/// Set one key in a top-level INI section without re-serializing the file.
+///
+/// Replaces an existing `key = ...` line in place, inserts after the section
+/// header when absent, or appends the section. Every other byte (comments,
+/// quoting, ordering, CRLF endings and unknown sections) is preserved.
+fn set_top_level_ini_key(content: &str, section: &str, key: &str, value: &str) -> String {
+    let mut lines: Vec<String> = content.split_inclusive('\n').map(str::to_string).collect();
+    let mut section_start: Option<usize> = None;
+    let mut section_end = lines.len();
+    for (idx, line) in lines.iter().enumerate() {
+        let trimmed = strip_comment(line).trim();
+        let open = trimmed.chars().take_while(|&c| c == '[').count();
+        if open != 1 || !trimmed.ends_with(']') {
+            continue;
+        }
+        let name = trimmed[1..trimmed.len() - 1].trim();
+        if section_start.is_some() {
+            section_end = idx;
+            break;
+        }
+        if name.eq_ignore_ascii_case(section) {
+            section_start = Some(idx);
+        }
+    }
+
+    let Some(start) = section_start else {
+        let mut out = content.to_string();
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push('\n');
+        }
+        let _ = write!(out, "[{section}]\n{key} = {value}\n");
+        return out;
+    };
+
+    for line in lines.iter_mut().take(section_end).skip(start + 1) {
+        let stripped = strip_comment(line);
+        let Some(eq) = stripped.find('=') else {
+            continue;
+        };
+        if !stripped[..eq].trim().eq_ignore_ascii_case(key) {
+            continue;
+        }
+        let indent: String = line
+            .chars()
+            .take_while(|c| *c == ' ' || *c == '\t')
+            .collect();
+        let eol = if line.ends_with("\r\n") {
+            "\r\n"
+        } else if line.ends_with('\n') {
+            "\n"
+        } else {
+            ""
+        };
+        *line = format!("{indent}{key} = {value}{eol}");
+        return lines.concat();
+    }
+
+    if !lines[start].ends_with('\n') {
+        lines[start].push('\n');
+    }
+    let eol = if lines[start].ends_with("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    lines.insert(start + 1, format!("{key} = {value}{eol}"));
+    lines.concat()
 }
 
 fn collect_unsupported_warnings(parsed: &ParsedConfig) -> Vec<String> {
@@ -5146,6 +5243,69 @@ longitude = -105.0
         let disk = read_config(&dir).unwrap();
         assert!(disk.contains("static_transport_identity = Yes"), "{disk}");
         assert!(!repair_static_transport_identity_in_config(&dir).unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn startup_repairs_preserve_quoted_scalar_values() {
+        let dir = fresh_config_dir();
+        write_config(
+            &dir,
+            r#"[reticulum]
+enable_transport = No
+# operator note: keep quotes on the passphrase
+[interfaces]
+[[LoRa]]
+type = RNodeInterface
+enabled = Yes
+port = /dev/ttyUSB0
+discoverable = Yes
+latitude = 40.0
+longitude = -105.0
+passphrase = "a#b"
+"#,
+        )
+        .unwrap();
+        assert!(repair_static_transport_identity_in_config(&dir).unwrap());
+        assert!(repair_always_stamp_lrs_in_config(&dir).unwrap());
+        let disk = read_config(&dir).unwrap();
+        assert!(disk.contains("static_transport_identity = Yes"), "{disk}");
+        assert!(disk.contains("always_stamp_lrs = Yes"), "{disk}");
+        assert!(disk.contains("passphrase = \"a#b\""), "{disk}");
+        assert!(
+            disk.contains("# operator note: keep quotes on the passphrase"),
+            "{disk}"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn repair_always_stamp_lrs_appends_section_when_missing() {
+        let dir = fresh_config_dir();
+        assert!(repair_always_stamp_lrs_in_config(&dir).unwrap());
+        let disk = read_config(&dir).unwrap();
+        assert!(disk.contains("[stamps]"), "{disk}");
+        assert!(disk.contains("always_stamp_lrs = Yes"), "{disk}");
+        assert!(!repair_always_stamp_lrs_in_config(&dir).unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn repair_always_stamp_lrs_preserves_existing_stamp_keys() {
+        let dir = fresh_config_dir();
+        write_config(
+            &dir,
+            r#"[stamps]
+stamp_destinations = Yes
+destination_cost = 23.5
+"#,
+        )
+        .unwrap();
+        assert!(repair_always_stamp_lrs_in_config(&dir).unwrap());
+        let disk = read_config(&dir).unwrap();
+        assert!(disk.contains("always_stamp_lrs = Yes"), "{disk}");
+        assert!(disk.contains("stamp_destinations = Yes"), "{disk}");
+        assert!(disk.contains("destination_cost = 23.5"), "{disk}");
         let _ = fs::remove_dir_all(&dir);
     }
 
