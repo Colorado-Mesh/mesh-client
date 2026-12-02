@@ -2001,6 +2001,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reticulum-pick-device-shows-no-serial-ports-on-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reticulum Pick device shows no serial ports on Windows
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#rnode-wi-fi-interface-offline-or-wont-connect" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4303,6 +4314,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reticulum-pick-device-shows-no-serial-ports-on-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reticulum Pick device shows no serial ports on Windows
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#rnode-wi-fi-interface-offline-or-wont-connect" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4925,10 +4947,20 @@
 <ol>
 <li><strong>Refresh model</strong>: opening Peers uses the sidecar’s short-lived soft cache. Click <strong>Refresh</strong> to force a live path-table read (<code>?refresh=1</code>). mesh-client virtualizes peer rows above 100 entries (never mounts the full DOM when the virtualizer is not ready), prepares labels once before filter/sort, and does <strong>not</strong> reload the full path table on high-frequency <code>stats_update</code> / <code>interface.state</code> WS events. The sidecar still maintains the full RNS path table (often 3k–10k rows on busy hubs). Background peer refresh runs every 30 s while the stack is configured (60 s above 2,000 peers), plus announce/<code>peers_updated</code> debounced updates.</li>
 <li><strong>Reduce noise</strong>: disable unused TCP/community hub interfaces on <strong>Connection → Interfaces</strong> and restart the stack so RNS drops stale TCP clients. The Amsterdam official testnet hub remains decommissioned (red <strong>decommissioned</strong> badge; <strong>Enable</strong> is blocked) and is auto-disabled on stack start and by <strong>Add default backbones</strong> — focus remaining noise on community hubs you enabled. If an old Amsterdam row keeps turning off, that is expected; use the picker or <strong>Directory ↗</strong> for live hubs.</li>
-<li><strong>History vs Contacts</strong>: messaging stamps <strong>History</strong> (<code>last_heard</code>) only. Peers you DM show under <strong>History</strong> until you open peer details and choose <strong>Save as contact</strong> (<strong>Contacts</strong> = <code>is_contact</code>). <strong>Favorites</strong> pins a short list. Removing a contact keeps History/chat messages.</li>
+<li><strong>History vs Contacts</strong>: messaging stamps <strong>History</strong> (<code>last_heard</code>) only. Peers you DM show under <strong>History</strong> until you open peer details and choose <strong>Save as contact</strong> (<strong>Contacts</strong> = <code>is_contact</code>). <strong>Favorites</strong> pins a short list. Removing a contact keeps History/chat messages. A later <strong>Save as contact</strong> clears that prior removal dismissal, so a contact can always be re-added; <strong>Add to Friends</strong> is available from the same peer detail.</li>
 <li><strong>Search</strong>: the peer search box debounces input and filters the full prepared list (not only the visible window) — wait a moment after typing before judging filter performance on very large lists.</li>
 <li><strong>Topology</strong>: automatic topology rebuilds pause above the large-mesh threshold; use its manual <strong>Refresh</strong> after a significant route change.</li>
 </ol>
+<h2 id="reticulum-pick-device-shows-no-serial-ports-on-windows">Reticulum Pick device shows no serial ports on Windows<a class="headerlink" href="#reticulum-pick-device-shows-no-serial-ports-on-windows" title="Permanent link">&para;</a></h2>
+<p><strong>Symptoms</strong>: <strong>Connection → Interfaces → Pick device</strong> reports “No serial ports detected” even though the RNode appears as a COM port in Windows Device Manager.</p>
+<p><strong>Checks</strong>:</p>
+<ol>
+<li><strong>Sidecar build</strong>: Windows COM enumeration is provided by the sidecar (<code>serialport::available_ports</code>). Reinstall/start the stack so the current sidecar is running, then press <strong>Refresh</strong> in the picker.</li>
+<li><strong>Port held elsewhere</strong>: close the web RNode flasher tab, PuTTY, or any other app using that COM port. Only one program can open it — the Admin flasher shows <strong>Serial port is already open</strong> when another app holds it.</li>
+<li><strong>USB cable/mode</strong>: use a data cable; some boards need the radio powered on and not in DFU/bootloader mode to expose their application COM port.</li>
+<li><strong>Manual entry</strong>: if the list is still empty, type the path manually (<code>COM8</code>) — but the RNode must still be free of other apps for the stack to open it.</li>
+</ol>
+<p>See <a href="../reticulum/#interface-management-connection-tab">reticulum.md — Interface management</a>.</p>
 <h2 id="rnode-wi-fi-interface-offline-or-wont-connect">RNode Wi-Fi interface offline or won't connect<a class="headerlink" href="#rnode-wi-fi-interface-offline-or-wont-connect" title="Permanent link">&para;</a></h2>
 <p><strong>Symptoms</strong>: Connection tab shows a Wi-Fi RNode interface as <strong>down</strong>; logs may show TCP connect failures to the configured host.</p>
 <p><strong>Checks</strong>:</p>
@@ -5084,7 +5116,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 02:41:26 UTC">December 1, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 2, 2026 20:31:56 UTC">December 2, 2026</span>
   </span>
 
     

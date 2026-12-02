@@ -4661,8 +4661,8 @@
 <p>Defaults for new/incomplete configs: <code>share_instance = No</code> and <code>instance_name = mesh-client</code>. The sidecar starts with an explicit instance policy: <strong>Share on</strong> means <em>own</em> the shared endpoint (<code>SharedOwner</code>), <strong>Share off</strong> means <code>Standalone</code>. It never attaches as a client to another app's instance. If Share is on but another Reticulum app already holds the endpoint, mesh-client runs standalone, reports <code>shared_instance_conflict</code> on <code>/api/v1/status</code>, and shows a Connection notice plus a Diagnostics row (<strong>Turn off Share instance</strong> repair). See <a href="#using-mesh-client-with-other-reticulum-apps">Using mesh-client with other Reticulum apps</a>. <strong>Network → Check config</strong> runs an offline parse/audit of <code>userData/reticulum/config</code> via the bundled sidecar (<code>validate-config</code>) on macOS, Windows, and Linux. Maintainers can run the same lint from the CLI: <code>pnpm run reticulum:config:check</code> (optional <code>MESH_CLIENT_RETICULUM_CONFIG_DIR</code>).</p>
 <p><strong>Pick device</strong> opens a modal for serial or BLE selection:</p>
 <ul>
-<li><strong>Serial:</strong> lists <code>GET /api/v1/serial/ports</code> with refresh; manual path entry supported</li>
-<li><strong>BLE RNode / BLE Peer:</strong> runs <code>GET /api/v1/ble/scan</code> with <code>mode=rnode</code> or <code>mode=peer</code> (8 s timeout); may return <code>scan_busy</code> while Meshtastic/MeshCore hold an active GATT scan</li>
+<li><strong>Serial:</strong> lists <code>GET /api/v1/serial/ports</code> with refresh; manual path entry supported. Windows now enumerates COM ports (friendly USB product label when known); macOS lists <code>/dev/cu.*</code>; Linux lists <code>ttyUSB*</code>/<code>ttyACM*</code>.</li>
+<li><strong>BLE RNode / BLE Peer:</strong> runs <code>GET /api/v1/ble/scan</code> with <code>mode=rnode</code> or <code>mode=peer</code> (8 s timeout); may return <code>scan_busy</code> while Meshtastic/MeshCore hold an active GATT scan. Wi-Fi RNodes are <strong>not discovered</strong> — provision over USB, then enter <code>tcp://host:7633</code>.</li>
 <li>Sidecar exposes <code>GET /api/v1/ble/availability</code> for permission / adapter state; LoRa GATT uses <code>/api/v1/gatt/*</code> (see <a href="../reticulum-sidecar-ipc/">Sidecar IPC</a>)</li>
 </ul>
 <p>When multiple enabled local RNode interfaces are connected, the interface list shows which row is <strong>primary</strong>; use <strong>Set as primary</strong> to reorder via <code>primary-local-rnode</code> (see <a href="../reticulum-sidecar-ipc/">Sidecar IPC</a>).</p>
@@ -5128,7 +5128,7 @@ page creates a new controller even when the page source is byte-for-byte identic
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 02:41:26 UTC">December 1, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 2, 2026 20:31:56 UTC">December 2, 2026</span>
   </span>
 
     

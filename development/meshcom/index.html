@@ -3980,6 +3980,7 @@
 </ul>
 <h2 id="persistence">Persistence<a class="headerlink" href="#persistence" title="Permanent link">&para;</a></h2>
 <p>SQLite tables <code>meshcom_messages</code> / <code>meshcom_contacts</code> with IPC <code>db:*Meshcom*</code>. Hydration via <code>hydrateIdentityStoresFromDb('meshcom', …)</code>.</p>
+<p><strong>App → Danger zone is protocol-aware:</strong> <strong>Clear Messages</strong> uses <code>db:getMeshcomMessageChannels</code> + <code>db:clearMeshcomMessages</code> / <code>db:clearMeshcomMessagesByChannel</code> (channel <code>0</code> = ALL, <code>-1</code> = DM, positive = GRC id) and then rehydrates MeshCom from SQLite; it never touches the Meshtastic <code>messages</code> table. <strong>Clear All Nodes</strong> uses <code>db:clearMeshcomContacts</code> (MeshCom nodes are its saved contacts) and replaces the MeshCom node bucket. Both are scoped to <code>meshcomPersistIdentityId()</code> (<code>offline-meshcom</code>) plus pre-rebind <code>*</code> rows.</p>
 <h2 id="licensed-amateur-radio-notice">Licensed amateur radio notice<a class="headerlink" href="#licensed-amateur-radio-notice" title="Permanent link">&para;</a></h2>
 <p>MeshCom operates on region-selected ham LoRa frequencies (<code>--setctry</code> / Country Setting — worldwide profiles in <code>meshcomCountryProfiles.ts</code>). First enable in App → Protocols requires an i18n acknowledgment (<code>meshcom.licenseNotice*</code>); Connection panel shows a persistent hint. Distinct from Meshtastic’s licensed-ham frequency unlock toggle.</p>
 <h2 id="app--protocols-hide--stop">App → Protocols (hide / stop)<a class="headerlink" href="#app--protocols-hide--stop" title="Permanent link">&para;</a></h2>
@@ -4118,6 +4119,7 @@
 <p><strong>Chat channels:</strong> ALL (<code>*</code>, index 0) plus device listen / local / history GRC pills (named via ICSSW registry) — never MeshCore PSK channel pills.</p>
 <h2 id="extudp-local-bind-udp-1799">EXTUDP local bind (UDP 1799)<a class="headerlink" href="#extudp-local-bind-udp-1799" title="Permanent link">&para;</a></h2>
 <p>Each Mesh Client instance binds <strong>one</strong> local UDP socket on <strong>1799</strong> for EXTUDP (<code>udp-bridge.ts</code>). A second copy of the app on the same machine, or another process holding that port, yields <code>EADDRINUSE</code> on connect — disconnect other copies or stop the conflicting process, then retry.</p>
+<p><strong>Device address:</strong> the MeshCom address field is shared by EXTUDP / KISS TCP / NET Console. With no saved connection it starts <strong>empty</strong> — never prefill the KISS loopback (<code>127.0.0.1:8001</code>), which is meaningless for EXTUDP. Enter the gateway's LAN address (<code>192.168.1.x</code>) or restore a saved connection; KISS/NET placeholders include the port.</p>
 <p>At connect, the bridge resolves a hostname to a canonical IPv4 and filters inbound datagrams to that peer (not the unresolved hostname string).</p>
 <p><strong>Own-TX chat filter:</strong> the node reflects local sends back as EXTUDP <code>msg</code> with <code>src</code> = NODE callsign. <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/protocols/MeshComProtocol.ts"><code>MeshComProtocol</code></a> drops those chat lines when SOURCE matches the linked operator callsign (or a recent outbound <code>dst</code>+<code>msg</code> echo), and may learn <code>operatorCallsign</code> / emit <code>device_self_info</code> so the runtime can set <code>myNodeNum</code>. POS/tele from self are kept for the map and telemetry.</p>
 <p><strong>Self map marker:</strong> Map self is a star (<code>isSelf</code>); peers are circles. Do not synthesize a fallback self marker when <code>myNodeNum</code> is <code>0</code> (that produced a ghost <code>Node-0</code> star beside the real callsign contact). <code>setOwner</code> and learned callsign paths sync <code>myNodeNum</code> via <code>callsignToNodeId</code> like BLE/serial settings.</p>
@@ -4187,7 +4189,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 07:55:52 UTC">November 30, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 2, 2026 20:31:56 UTC">December 2, 2026</span>
   </span>
 
     
