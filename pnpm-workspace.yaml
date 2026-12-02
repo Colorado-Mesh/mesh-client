@@ -179,3 +179,8 @@ auditConfig:
     - GHSA-ffhw-4r4q-5cwv
     - GHSA-7c32-79xj-j3jp
     - GHSA-72fp-85cc-g945
+    # 2026-12 node-tar follow-up batch (also tar <8.0.0 only, no 7.x backport).
+    # Same dev/build-only extraction chain as the batch above; the symlink-depth
+    # and decompression-buffer paths need archives mesh-client never unpacks.
+    - GHSA-xm6h-2993-3ch9
+    - GHSA-9hmx-4f52-v64x
