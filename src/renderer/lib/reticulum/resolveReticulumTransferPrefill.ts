@@ -27,10 +27,20 @@ export function resolveReticulumTransferPrefill(
   const peer = normalizeHash(lxmfPeerHash);
   if (!peer) return { destinationHash: '', source: 'none' };
 
-  const saved = useReticulumRemoteAddressStore.getState().findByLxmfPeer(peer, 'rncp');
-  const savedDest = normalizeHash(saved?.destination_hash);
-  // Never prefill the peer's LXMF delivery hash as if it were an rncp.receive dest.
-  if (savedDest && savedDest !== peer) return { destinationHash: savedDest, source: 'saved' };
+  const saved = useReticulumRemoteAddressStore.getState();
+  const addresses = saved.addresses;
+  let savedDest = '';
+  for (const row of addresses.values()) {
+    if (row.service !== 'rncp') continue;
+    if (normalizeHash(row.lxmf_peer_hash) !== peer) continue;
+    const dest = normalizeHash(row.destination_hash);
+    // Skip a self-referencing row (the peer hash is not an rncp.receive dest) and keep looking;
+    // a later valid rncp row for the same peer must still win over the chat share.
+    if (!dest || dest === peer) continue;
+    savedDest = dest;
+    break;
+  }
+  if (savedDest) return { destinationHash: savedDest, source: 'saved' };
 
   const shared = findLatestRncpReceiveDestShareInChat(identityId, peer);
   const sharedDest = normalizeHash(shared?.receiveHash);

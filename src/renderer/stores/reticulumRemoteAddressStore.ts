@@ -16,10 +16,7 @@ export interface ReticulumRemoteAddressStoreState {
     destinationHash: string,
     service?: RemoteAddressBookRow['service'],
   ) => RemoteAddressBookRow | undefined;
-  findByLxmfPeer: (
-    lxmfPeerHash: string,
-    service?: RemoteAddressBookRow['service'],
-  ) => RemoteAddressBookRow | undefined;
+  findByLxmfPeer: (lxmfPeerHash: string) => RemoteAddressBookRow | undefined;
   clear: () => void;
 }
 
@@ -104,12 +101,10 @@ export const useReticulumRemoteAddressStore = create<ReticulumRemoteAddressStore
       return undefined;
     },
 
-    findByLxmfPeer: (lxmfPeerHash, service) => {
+    findByLxmfPeer: (lxmfPeerHash) => {
       const key = lxmfPeerHash.trim().toLowerCase();
       for (const row of get().addresses.values()) {
-        if (row.lxmf_peer_hash?.toLowerCase() !== key) continue;
-        if (service && row.service !== service) continue;
-        return row;
+        if (row.lxmf_peer_hash?.toLowerCase() === key) return row;
       }
       return undefined;
     },

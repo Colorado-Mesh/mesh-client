@@ -508,12 +508,13 @@ export default function ReticulumPeerListPanel({
 
   const openTransferMenu = useCallback(
     (anchor: HTMLElement, peer: ReticulumPeer) => {
-      // Prefer the LXMF delivery hash resolved for this destination; the raw path hash is the
-      // fallback when no LXMF aspect is known (menu still opens for saved-address lookups).
+      // The menu keys saved addresses and chat shares by LXMF delivery hash. A destination with
+      // no resolvable LXMF aspect (missing_lxmf / invalid) must not fall back to its raw path
+      // hash — opening it would offer a transfer that can never resolve an rncp destination.
       const resolved = resolveReticulumChatLxmfDestination(peer.destination_hash);
-      const lxmfHash = resolved.status === 'ok' ? resolved.hash : peer.destination_hash;
+      if (resolved.status !== 'ok') return;
       openTransferMenuRaw(anchor, {
-        lxmfHash,
+        lxmfHash: resolved.hash,
         label: resolvePeerLabel(peer),
         identityId: reticulumIdentityId,
       });
