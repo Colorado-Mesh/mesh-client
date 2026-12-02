@@ -4544,6 +4544,7 @@
     "nodeCount": "{{count}}ノード",
     "edgeCount": "{{count}}リンク",
     "ariaLabel": "ピア通信ネットワークグラフ",
+    "docsAria": "ピアグラフのドキュメント",
     "good": "電波が非常に良好です",
     "warn": "限界信号",
     "poor": "信号不良",

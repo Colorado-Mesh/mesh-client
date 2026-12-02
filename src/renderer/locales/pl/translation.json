@@ -4628,6 +4628,7 @@
     "nodeCount": "Węzły {{count}}",
     "edgeCount": "Linki: {{count}}",
     "ariaLabel": "Wykres sieci komunikacji z partnerami",
+    "docsAria": "Dokumentacja grafu węzłów",
     "good": "Dobry sygnał",
     "warn": "Sygnał krańcowy",
     "poor": "Słaby sygnał",

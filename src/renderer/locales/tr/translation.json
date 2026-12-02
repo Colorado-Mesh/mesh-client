@@ -4544,6 +4544,7 @@
     "nodeCount": "{{count}} düğümler",
     "edgeCount": "{{count}} bağlantılar",
     "ariaLabel": "Akran iletişim ağı grafiği",
+    "docsAria": "Eş grafiği belgeleri",
     "good": "İyi sinyal",
     "warn": "Marjinal sinyal",
     "poor": "Zayıf sinyal",

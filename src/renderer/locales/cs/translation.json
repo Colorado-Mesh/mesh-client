@@ -4590,6 +4590,7 @@
     "nodeCount": "Uzly {{count}}",
     "edgeCount": "{{count}} odkazy",
     "ariaLabel": "Graf peer komunikační sítě",
+    "docsAria": "Dokumentace grafu uzlů",
     "good": "Dobrý signál.",
     "warn": "Okrajový signál",
     "poor": "Slabý signál",

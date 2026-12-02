@@ -4544,6 +4544,7 @@
     "nodeCount": "{{count}} nœuds",
     "edgeCount": "{{count}} liens",
     "ariaLabel": "Graphique du réseau de communication par les pairs",
+    "docsAria": "Documentation du graphique des pairs",
     "good": "Signal approprié",
     "warn": "Signal marginal",
     "poor": "Signal faible",

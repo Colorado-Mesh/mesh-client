@@ -4544,6 +4544,7 @@
     "nodeCount": "{{count}}节点",
     "edgeCount": "{{count}}链接",
     "ariaLabel": "对等通信网络图",
+    "docsAria": "节点图文档",
     "good": "网络通畅：",
     "warn": "边际信号",
     "poor": "信号差",

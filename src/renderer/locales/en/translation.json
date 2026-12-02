@@ -5460,6 +5460,7 @@
     "nodeCount": "{{count}} nodes",
     "edgeCount": "{{count}} links",
     "ariaLabel": "Peer communication network graph",
+    "docsAria": "Peer graph documentation",
     "good": "Good signal",
     "warn": "Marginal signal",
     "poor": "Poor signal",

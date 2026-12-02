@@ -4544,6 +4544,7 @@
     "nodeCount": "{{count}} node",
     "edgeCount": "{{count}} tautan",
     "ariaLabel": "Grafik jaringan komunikasi sejawat",
+    "docsAria": "Dokumentasi grafik peer",
     "good": "Sinyal bagus",
     "warn": "Sinyal marjinal",
     "poor": "Sinyal buruk",

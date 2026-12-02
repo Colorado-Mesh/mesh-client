@@ -4544,6 +4544,7 @@
     "nodeCount": "{{count}} 노드",
     "edgeCount": "{{count}} 링크",
     "ariaLabel": "피어 통신 네트워크 그래프",
+    "docsAria": "피어 그래프 문서",
     "good": "양호한 신호",
     "warn": "한계 신호",
     "poor": "신호 불량",

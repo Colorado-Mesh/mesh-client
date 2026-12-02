@@ -4544,6 +4544,7 @@
     "nodeCount": "{{count}} Nodes",
     "edgeCount": "{{count}} Links",
     "ariaLabel": "Peer-Kommunikationsnetzwerkdiagramm",
+    "docsAria": "Dokumentation zum Peer-Diagramm",
     "good": "Gutes Signal",
     "warn": "Grenzsignal",
     "poor": "Schwaches Signal",

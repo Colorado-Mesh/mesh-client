@@ -4544,6 +4544,7 @@
     "nodeCount": "{{count}} nodi",
     "edgeCount": "{{count}} link",
     "ariaLabel": "Grafico della rete di comunicazione peer",
+    "docsAria": "Documentazione del grafico dei peer",
     "good": ": Segnale",
     "warn": "Segnale marginale",
     "poor": "Segnale scarso;",

@@ -4544,6 +4544,7 @@
     "nodeCount": "{{count}} nós",
     "edgeCount": "{{count}} links",
     "ariaLabel": "Gráfico de rede de comunicação entre pares",
+    "docsAria": "Documentação do gráfico de pares",
     "good": "Bom Sinal",
     "warn": "Sinal marginal",
     "poor": "Sinal pobre.",

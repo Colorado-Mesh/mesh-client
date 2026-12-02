@@ -140,7 +140,12 @@ export const SettingsCollapsible = forwardRef<HTMLDetailsElement, SettingsCollap
           onToggle={onToggle ? handleToggle : undefined}
         >
           <summary
-            className={`${isDanger ? SUMMARY_DANGER_CLASS : SUMMARY_DEFAULT_CLASS}${docsHref != null ? 'pr-24' : ''}`}
+            className={[
+              isDanger ? SUMMARY_DANGER_CLASS : SUMMARY_DEFAULT_CLASS,
+              docsHref != null ? 'pr-24' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
           >
             <span className="flex min-w-0 items-center gap-1">
               <TitleTag>{title}</TitleTag>

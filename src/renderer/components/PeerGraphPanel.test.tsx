@@ -29,6 +29,7 @@ vi.mock('@/renderer/lib/forceDirectedGraphLayout', async (importOriginal) => {
 });
 
 import type { MeshNode } from '@/renderer/lib/types';
+import { DIAGNOSTICS_GRAPH_DOCS_URL } from '@/shared/docsSite';
 
 import PeerGraphPanel from './PeerGraphPanel';
 
@@ -56,6 +57,22 @@ function nodeMap(peerCount: number, hopsAway: number): Map<number, MeshNode> {
 }
 
 describe('PeerGraphPanel', () => {
+  it('links the peer graph docs from the empty state', () => {
+    render(<PeerGraphPanel nodes={new Map()} myNodeId={0} />);
+    expect(screen.getByRole('link', { name: 'peerGraph.docsAria' })).toHaveAttribute(
+      'href',
+      DIAGNOSTICS_GRAPH_DOCS_URL,
+    );
+  });
+
+  it('links the peer graph docs from the populated graph', () => {
+    render(<PeerGraphPanel nodes={nodeMap(3, 1)} myNodeId={1} />);
+    expect(screen.getByRole('link', { name: 'peerGraph.docsAria' })).toHaveAttribute(
+      'href',
+      DIAGNOSTICS_GRAPH_DOCS_URL,
+    );
+  });
+
   it('always shows the visible-node limit note', () => {
     render(<PeerGraphPanel nodes={nodeMap(3, 1)} myNodeId={1} />);
     expect(screen.getByText('peerGraph.visibleNodeLimitNote:1000')).toBeInTheDocument();
