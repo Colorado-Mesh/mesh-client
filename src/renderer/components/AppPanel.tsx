@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LoraBlockedNodesSection } from '@/renderer/components/LoraBlockedNodesSection';
@@ -482,7 +482,7 @@ function ReachCheckCodePrefixField(): React.JSX.Element {
   );
 }
 
-export default function AppPanel({
+function AppPanel({
   protocol,
   logPanelVisible = false,
   onLogPanelVisibleChange,
@@ -3737,3 +3737,5 @@ export default function AppPanel({
     </div>
   );
 }
+
+export default memo(AppPanel);

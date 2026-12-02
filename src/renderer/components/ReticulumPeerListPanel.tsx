@@ -63,7 +63,7 @@ import {
 import { isReticulumStaleAlternateDismissed } from '@/renderer/lib/reticulum/reticulumStaleAlternateDismiss';
 import { RETICULUM_DM_HEADER_ACTION_CLASS } from '@/renderer/lib/reticulumDmHeaderActions';
 import type { Translate } from '@/renderer/lib/translateTypes';
-import type { ReticulumPeer } from '@/shared/reticulum-types';
+import type { ReticulumContact, ReticulumPeer } from '@/shared/reticulum-types';
 
 import type { ContactGroup } from '../../shared/electron-api.types';
 import type { MeshNode } from '../lib/types';
@@ -73,6 +73,7 @@ import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityAc
 import {
   refreshReticulumPeersFromSidecar,
   resolveReticulumPeerLabel,
+  type ReticulumPeerAppearance,
   useReticulumPeerStore,
 } from '../stores/reticulumPeerStore';
 import { ReticulumGameChallengeButton } from './reticulum/ReticulumGameChallengeButton';
@@ -116,7 +117,13 @@ export interface ReticulumPeerListPanelProps {
   hasLxstVoice?: boolean;
   /** LRGP games Challenge button on each peer row. */
   hasLrgpGames?: boolean;
+  /** False when kept mounted off-tab or off-protocol; pauses store subscriptions and sorting. */
+  isActive?: boolean;
 }
+
+const EMPTY_CONTACTS_MAP = new Map<string, ReticulumContact>();
+const EMPTY_APPEARANCES_MAP = new Map<string, ReticulumPeerAppearance>();
+const EMPTY_NOMAD_NODES_MAP: ReturnType<typeof useNomadNetworkStore.getState>['nodes'] = new Map();
 
 function peerHashToNodeNum(hash: string): number {
   const nodeId = reticulumHashToNodeId(hash);
@@ -355,7 +362,7 @@ function buildSourcePeerRows(
   return [...peers.values()];
 }
 
-export default function ReticulumPeerListPanel({
+function ReticulumPeerListPanel({
   isConnected,
   onPeerClick,
   selectedPeerHash = null,
@@ -372,18 +379,22 @@ export default function ReticulumPeerListPanel({
   contactGroupsEnabled = false,
   hasLxstVoice = false,
   hasLrgpGames = false,
+  isActive = true,
 }: ReticulumPeerListPanelProps) {
   const { t } = useTranslation();
   const { addToast } = useToast();
-  // Re-render when identity activity updates so Chat can enable after LXMF announce.
-  useReticulumIdentityActivityStore((s) => s.byDestination);
-  const peersRevision = useReticulumPeerStore((s) => s.peersRevision);
-  const peersSize = useReticulumPeerStore((s) => s.peers.size);
-  const contacts = useReticulumPeerStore((s) => s.contacts);
-  const history = useReticulumPeerStore((s) => s.history);
-  const peerAppearanceByHash = useReticulumPeerStore((s) => s.peerAppearanceByHash);
+  // Gate high-churn store subscriptions while parked off-tab / off-protocol so background
+  // announces do not re-render a hidden peer list.
+  useReticulumIdentityActivityStore((s) => (isActive ? s.byDestination : null));
+  const peersRevision = useReticulumPeerStore((s) => (isActive ? s.peersRevision : -1));
+  const peersSize = useReticulumPeerStore((s) => (isActive ? s.peers.size : 0));
+  const contacts = useReticulumPeerStore((s) => (isActive ? s.contacts : EMPTY_CONTACTS_MAP));
+  const history = useReticulumPeerStore((s) => (isActive ? s.history : EMPTY_CONTACTS_MAP));
+  const peerAppearanceByHash = useReticulumPeerStore((s) =>
+    isActive ? s.peerAppearanceByHash : EMPTY_APPEARANCES_MAP,
+  );
   const isContact = useReticulumPeerStore((s) => s.isContact);
-  const nomadNodes = useNomadNetworkStore((s) => s.nodes);
+  const nomadNodes = useNomadNetworkStore((s) => (isActive ? s.nodes : EMPTY_NOMAD_NODES_MAP));
   const { openMenu: openTransferMenuRaw, menu: transferMenu } = useReticulumPeerTransferMenu();
   // Peer rows belong to the Reticulum panel; resolve its identity once per render.
   const reticulumIdentityId = getIdentityIdForProtocol('reticulum') ?? null;
@@ -419,6 +430,7 @@ export default function ReticulumPeerListPanel({
   const sortedRowsPrepGenRef = useRef(0);
 
   useEffect(() => {
+    if (!isActive) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -449,7 +461,7 @@ export default function ReticulumPeerListPanel({
     return () => {
       cancelled = true;
     };
-  }, [peersRevision, contacts, history]);
+  }, [isActive, peersRevision, contacts, history]);
 
   const runForcedRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -491,11 +503,11 @@ export default function ReticulumPeerListPanel({
   }, [searchQuery]);
 
   useEffect(() => {
-    if (!isConnected) return;
+    if (!isActive || !isConnected) return;
     // Runtime already keeps the store warm via connect/poll/patches — avoid a live dump on open.
     if (useReticulumPeerStore.getState().peers.size > 0) return;
     void runSoftRefresh();
-  }, [isConnected, runSoftRefresh]);
+  }, [isActive, isConnected, runSoftRefresh]);
 
   const resolvePeerLabel = useCallback(
     (peer: ReticulumPeer) => {
@@ -523,6 +535,7 @@ export default function ReticulumPeerListPanel({
   );
 
   useEffect(() => {
+    if (!isActive) return;
     const gen = ++sortedRowsPrepGenRef.current;
     const run = () => {
       if (gen !== sortedRowsPrepGenRef.current) return;
@@ -573,6 +586,7 @@ export default function ReticulumPeerListPanel({
     history,
     debouncedSearchQuery,
     groupMemberIds,
+    isActive,
     peersRevision,
     peersSize,
     resolvePeerLabel,
@@ -1207,3 +1221,5 @@ export default function ReticulumPeerListPanel({
     </div>
   );
 }
+
+export default memo(ReticulumPeerListPanel);

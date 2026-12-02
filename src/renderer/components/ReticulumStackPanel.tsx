@@ -1,5 +1,5 @@
 import { Network, Play, Square } from 'lucide-react-motion';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useReticulumTcpInterfaceRecovery } from '@/renderer/hooks/useReticulumTcpInterfaceRecovery';
@@ -63,10 +63,12 @@ export interface ReticulumStackPanelProps {
   onOpenSetupDestination?: (destination: ReticulumSetupDestination) => boolean;
   /** TAK server summary for the link tiles. */
   tak?: ConnectionTakSummary;
+  /** False when parked off-tab or off-protocol; pauses background interface/TCP/BLE polls. */
+  isActive?: boolean;
 }
 
 /** Connection tab: stack lifecycle, interface CRUD, and local interface health. */
-export function ReticulumStackPanel({
+export const ReticulumStackPanel = memo(function ReticulumStackPanel({
   connecting,
   stackError,
   onStartStack,
@@ -76,12 +78,16 @@ export function ReticulumStackPanel({
   onOpenAdminBluetooth,
   onOpenSetupDestination,
   tak,
+  isActive = true,
 }: ReticulumStackPanelProps) {
   const { t } = useTranslation();
   const [restartError, setRestartError] = useState<string | null>(null);
   const interfaceControlsRef = useRef<HTMLDivElement>(null);
   const [shareInstanceSetting, setShareInstanceSetting] = useState(false);
   const sidecarEventRef = useRef<(evt: ReticulumSidecarEvent) => void>(() => {});
+  const handleSidecarEventBridge = useCallback((evt: ReticulumSidecarEvent) => {
+    sidecarEventRef.current(evt);
+  }, []);
 
   const {
     sidecarStatus,
@@ -100,9 +106,7 @@ export function ReticulumStackPanel({
     onStartStack,
     // Autostart is owned by ReticulumStackAutostartCoordinator (always mounted).
     enableAutostart: false,
-    onEvent: (evt) => {
-      sidecarEventRef.current(evt);
-    },
+    onEvent: handleSidecarEventBridge,
   });
 
   const [autoResendOnAnnounce, setAutoResendOnAnnounce] = useState(
@@ -121,7 +125,7 @@ export function ReticulumStackPanel({
     handleSidecarEvent,
   } = useReticulumInterfaceSnapshot({
     sidecarRunning: sidecarUiRunning,
-    pollActive: sidecarUiRunning,
+    pollActive: sidecarUiRunning && isActive,
   });
 
   useEffect(() => {
@@ -269,11 +273,11 @@ export function ReticulumStackPanel({
     }
   }, [beginBleConnectGrace, refresh, t]);
 
-  const tcpRttById = useReticulumTcpLinkQualityMap(interfaces, sidecarApiReady);
+  const tcpRttById = useReticulumTcpLinkQualityMap(interfaces, sidecarApiReady && isActive);
   useReticulumTcpInterfaceRecovery({
     interfaces,
     rttById: tcpRttById,
-    sidecarReady: sidecarApiReady,
+    sidecarReady: sidecarApiReady && isActive,
     connecting,
     interfaceIssueAlert: sidecarStatus.interfaceIssueAlert,
     stackFastFlapSuspected: sidecarStatus.stackFastFlapSuspected === true,
@@ -462,6 +466,7 @@ export function ReticulumStackPanel({
                 <ReticulumInterfacesPanel
                   sidecarApiReady={sidecarApiReady}
                   sidecarRunning={sidecarUiRunning}
+                  isActive={isActive}
                   connecting={connecting}
                   identityConfigured={identity?.configured === true}
                   identityDisplayName={identity?.display_name ?? null}
@@ -514,4 +519,4 @@ export function ReticulumStackPanel({
       </Panel>
     </div>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { RemoteSavedSection } from '@/renderer/components/remote/RemoteSavedSection';
@@ -29,7 +29,7 @@ export interface ReticulumRemotePanelProps {
 }
 
 /** Reticulum Remote tab: rnsh remote shell + rncp file transfer (Shell | Transfer | Saved | Settings). */
-export default function ReticulumRemotePanel({ isActive }: Readonly<ReticulumRemotePanelProps>) {
+function ReticulumRemotePanel({ isActive }: Readonly<ReticulumRemotePanelProps>) {
   const { t } = useTranslation();
 
   const [section, setSection] = useState<RemoteSection>('shell');
@@ -179,3 +179,5 @@ export default function ReticulumRemotePanel({ isActive }: Readonly<ReticulumRem
     </div>
   );
 }
+
+export default memo(ReticulumRemotePanel);

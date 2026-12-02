@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react-motion';
 import {
+  memo,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -297,7 +298,7 @@ function buildRecognizedPosters(
   return [...byId.values()].sort((a, b) => b.lastArrivedAt - a.lastArrivedAt);
 }
 
-export default function RoomsPanel({
+function RoomsPanel({
   nodes,
   messages,
   myNodeNum,
@@ -3020,3 +3021,5 @@ export default function RoomsPanel({
     </div>
   );
 }
+
+export default memo(RoomsPanel);

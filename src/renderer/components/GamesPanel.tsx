@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ConfirmModal } from '@/renderer/components/ConfirmModal';
@@ -89,15 +89,15 @@ function winCelebrationOptions(
   return opts;
 }
 
-export default function GamesPanel({ isActive }: GamesPanelProps) {
+function GamesPanel({ isActive }: GamesPanelProps) {
   const { t } = useTranslation();
   const sessions = useReticulumGamesStore((s) => s.sessions);
   const selectedSessionId = useReticulumGamesStore((s) => s.selectedSessionId);
   const actionBusy = useReticulumGamesStore((s) => s.actionBusy);
   const lastActionResult = useReticulumGamesStore((s) => s.lastActionResult);
   const selectSession = useReticulumGamesStore((s) => s.selectSession);
-  // Re-resolve opponent labels when peer/contact names arrive or change.
-  useReticulumPeerStore((s) => s.peersRevision);
+  // Re-resolve opponent labels when peer/contact names arrive or change (paused while parked).
+  useReticulumPeerStore((s) => (isActive ? s.peersRevision : -1));
 
   const [filter, setFilter] = useState<GamesFilter>('all');
   const [challengeHash, setChallengeHash] = useState('');
@@ -590,3 +590,5 @@ export default function GamesPanel({ isActive }: GamesPanelProps) {
     </div>
   );
 }
+
+export default memo(GamesPanel);

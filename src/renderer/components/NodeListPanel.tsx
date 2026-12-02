@@ -225,6 +225,11 @@ function SortIcon({
 type NodeStatusFilter = 'all' | 'online' | 'stale' | 'offline';
 
 type NodeRedundancyMap = ReturnType<typeof useDiagnosticsStore.getState>['nodeRedundancy'];
+type PositionHistoryMap = ReturnType<typeof usePositionHistoryStore.getState>['history'];
+type DiagnosticRowsList = ReturnType<typeof useDiagnosticsStore.getState>['diagnosticRows'];
+const EMPTY_POSITION_HISTORY: PositionHistoryMap = new Map();
+const EMPTY_DIAGNOSTIC_ROWS: DiagnosticRowsList = [];
+const EMPTY_DM_PEER_INDEX = new Map<number, ChatDmPeerIndexEntry>();
 
 interface NodeListCompareContext {
   listTab: NodeListTab;
@@ -465,8 +470,12 @@ function NodeListPanel({
   const showNodeHexIdColumn = capabilities.showsNodeNumHexId && !contactsLayout;
   const coordinateFormat = useCoordFormatStore((s) => s.coordinateFormat);
   const botSenders = useBotSendersStore((s) => s.senders[mode]);
-  const positionHistory = usePositionHistoryStore((s) => s.history);
-  const diagnosticRows = useDiagnosticsStore((s) => s.diagnosticRows);
+  const positionHistory = usePositionHistoryStore((s) =>
+    active ? s.history : EMPTY_POSITION_HISTORY,
+  );
+  const diagnosticRows = useDiagnosticsStore((s) =>
+    active ? s.diagnosticRows : EMPTY_DIAGNOSTIC_ROWS,
+  );
   const protocolDiagnosticRows = useMemo(
     () => filterDiagnosticRowsForProtocol(diagnosticRows, mode),
     [diagnosticRows, mode],
@@ -551,6 +560,7 @@ function NodeListPanel({
   );
 
   const activeDmPeerIndex = useMemo(() => {
+    if (!active) return EMPTY_DM_PEER_INDEX;
     const chatMessages = messageRecordsToChatMessages(identityMessages);
     const fromMemory = buildChatDmPeerIndex(chatMessages, ownNodeIdSet, mode, chatUnreadDmOptions);
     for (const [peerId, entry] of fromMemory) {
@@ -573,6 +583,7 @@ function NodeListPanel({
     }
     return merged;
   }, [
+    active,
     chatUnreadDmOptions,
     dbDmPeers,
     identityMessages,
@@ -589,7 +600,7 @@ function NodeListPanel({
     cancelOffload,
     offloadAndReconcile,
     summary,
-  } = useMeshcoreContactCapacity({ enabled: mode === 'meshcore' });
+  } = useMeshcoreContactCapacity({ enabled: active && mode === 'meshcore' });
 
   useEffect(() => {
     if (contactsLayout && MESHCORE_INAPPLICABLE_SORT_FIELDS.has(sortField)) {

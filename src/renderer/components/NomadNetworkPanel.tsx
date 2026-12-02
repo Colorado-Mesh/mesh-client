@@ -17,7 +17,7 @@ import {
   Star,
   X,
 } from 'lucide-react-motion';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
@@ -221,7 +221,7 @@ function NomadExpandedNodeItem({
   );
 }
 
-export default function NomadNetworkPanel({
+function NomadNetworkPanel({
   onOpenDm,
   isActive = true,
 }: {
@@ -1495,3 +1495,5 @@ export default function NomadNetworkPanel({
     </div>
   );
 }
+
+export default memo(NomadNetworkPanel);

@@ -49,8 +49,24 @@
   ],
   "ignoreExports": [
     // Named in exported component/hook signatures; removing `export` breaks declaration emit.
+    { "file": "src/renderer/components/AppPanel.tsx", "exports": ["Props"] },
+    { "file": "src/renderer/components/GamesPanel.tsx", "exports": ["GamesPanelProps"] },
     { "file": "src/renderer/components/MapPanel.tsx", "exports": ["MapPanelProps"] },
     { "file": "src/renderer/components/NodeListPanel.tsx", "exports": ["NodeListPanelProps"] },
+    {
+      "file": "src/renderer/components/ReticulumMapPanel.tsx",
+      "exports": ["ReticulumMapPanelProps"],
+    },
+    {
+      "file": "src/renderer/components/ReticulumPeerListPanel.tsx",
+      "exports": ["ReticulumPeerListPanelProps"],
+    },
+    {
+      "file": "src/renderer/components/ReticulumRemotePanel.tsx",
+      "exports": ["ReticulumRemotePanelProps"],
+    },
+    { "file": "src/renderer/components/RoomsPanel.tsx", "exports": ["Props"] },
+    { "file": "src/renderer/components/RrcPanel.tsx", "exports": ["RrcPanelProps"] },
     {
       "file": "src/renderer/stores/aiSummaryStore.ts",
       "exports": ["AiSummaryPhase", "ConversationSummary"],

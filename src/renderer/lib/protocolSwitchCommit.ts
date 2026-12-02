@@ -11,11 +11,11 @@ import {
 import type { RfConnectAutomaticFn, RfConnectFn } from './rfConnectionTypes';
 
 /**
- * Keep-alive flags cleared and re-armed together when a protocol switch commits.
- * Chat is intentionally omitted — it uses per-protocol keep-alive in App (like Map)
- * so MT/MC ↔ RN switches after idle do not tear down / remount Chat.
- * Rooms is a MeshCore-only panel; its visited flag is carried across a protocol
- * switch so the selected room and scroll state survive (keep-alive in App).
+ * Keep-alive flags carried and armed together when a protocol switch commits.
+ * Chat is intentionally omitted because App keeps a per-protocol visited set (like Map).
+ * Protocol-specific and shared keep-alive panels stay mounted once visited across
+ * MT/MC/CM ↔ RN switches (gated by enabledProtocols in App) so switching protocols does
+ * not tear down and remount heavy Reticulum / MeshCore / App panels.
  */
 export interface ProtocolVisitFlags {
   rooms: boolean;
@@ -27,33 +27,20 @@ export interface ProtocolVisitFlags {
   app: boolean;
 }
 
-const CLEARED_VISIT_FLAGS: ProtocolVisitFlags = {
-  rooms: false,
-  games: false,
-  rrc: false,
-  remote: false,
-  nomad: false,
-  peers: false,
-  app: false,
-};
-
 /**
- * Visit flags for one protocol commit. A protocol change clears every flag, then arms
- * the destination panel. The same protocol only arms the destination. Peers stay off
- * unless the destination protocol has a peers list (Meshtastic nodes are not peers).
- * Chat is not tracked here (per-protocol `visitedChatProtocols` in App). Rooms keeps
- * its visited flag across a protocol change (MeshCore-only keep-alive).
- * A null panel (cancel, or a tab that does not exist) leaves the base flags as they are.
+ * Visit flags for one protocol commit. Existing keep-alive flags stay armed across protocol
+ * switches so previously visited panels do not unmount and remount; the destination panel is
+ * armed if applicable. Peers stay off unless the destination protocol has a peers list
+ * (Meshtastic/MeshCore/MeshCom nodes are not peers).
+ * A null panel (cancel, or a tab that does not exist) leaves the flags as they are.
  */
 export function visitFlagsForProtocolCommit(
   current: ProtocolVisitFlags,
   panel: number | null,
-  protocolChanged: boolean,
+  _protocolChanged: boolean,
   enablePeers: boolean,
 ): ProtocolVisitFlags {
-  const base: ProtocolVisitFlags = protocolChanged
-    ? { ...CLEARED_VISIT_FLAGS, rooms: current.rooms }
-    : { ...current };
+  const base: ProtocolVisitFlags = { ...current };
   if (panel === CHAT_PANEL_INDEX) return base;
   if (panel === ROOMS_PANEL_INDEX) return { ...base, rooms: true };
   if (panel === GAMES_PANEL_INDEX) return { ...base, games: true };

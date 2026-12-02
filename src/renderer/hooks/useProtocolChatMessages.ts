@@ -1,10 +1,7 @@
 import { useEffect, useMemo } from 'react';
 
 import { meshcoreChatMessagesForDisplay } from '../lib/meshcoreChannelText';
-import {
-  meshcoreRoomServerIdsFromNodes,
-  repairMeshcoreHydratedMessages,
-} from '../lib/meshcoreDbCacheHydration';
+import { repairMeshcoreHydratedMessages } from '../lib/meshcoreDbCacheHydration';
 import { syncMeshcoreDisplayReplyRepairs } from '../lib/meshcoreStoreDedup';
 import { perfSpanSync } from '../lib/perfTrace';
 import {
@@ -12,7 +9,7 @@ import {
   remapChannelMessagesToLiveSlots,
 } from '../lib/remapChannelMessagesToLiveSlots';
 import { repairMeshtasticReplyPreviews } from '../lib/replyPreview';
-import { messageRecordsToChatMessages, nodeRecordToMeshNode } from '../lib/storeRecordAdapters';
+import { messageRecordsToChatMessages } from '../lib/storeRecordAdapters';
 import type { ChatMessage, IdentityId, MeshProtocol } from '../lib/types';
 import { useNodeStore } from '../stores/nodeStore';
 import { useMessages } from './useMessages';
@@ -35,9 +32,20 @@ export function useProtocolChatMessages(
   const storeMessages = useMessages(identityId);
   const remap = options?.remap ?? null;
   const meshcoreSelfNodeId = options?.meshcoreSelfNodeId ?? 0;
-  const meshcoreNodesById = useNodeStore((s) =>
-    protocol === 'meshcore' && identityId ? s.nodes[identityId] : undefined,
-  );
+  // Subscribe only to the sorted set of MeshCore Room node ids (primitive string | null) so
+  // routine non-Room adverts / RSSI updates do not rebuild the full 2k-message display list.
+  const meshcoreRoomIdsKey = useNodeStore((s): string | null => {
+    if (protocol !== 'meshcore' || !identityId) return null;
+    const nodes = s.nodes[identityId];
+    if (!nodes) return '';
+    const ids: number[] = [];
+    for (const record of Object.values(nodes)) {
+      if (record.hwModel === 'Room') ids.push(record.nodeId);
+    }
+    if (ids.length === 0) return '';
+    ids.sort((a, b) => a - b);
+    return ids.join(',');
+  });
 
   const meshcoreRepaired = useMemo(() => {
     if (protocol !== 'meshcore') return null;
@@ -45,13 +53,13 @@ export function useProtocolChatMessages(
       const mapped = meshcoreChatMessagesForDisplay(messageRecordsToChatMessages(storeMessages), {
         selfNodeId: meshcoreSelfNodeId,
       });
-      if (!meshcoreNodesById) return mapped;
-      const roomIds = meshcoreRoomServerIdsFromNodes(
-        Object.values(meshcoreNodesById).map(nodeRecordToMeshNode),
+      if (meshcoreRoomIdsKey === null) return mapped;
+      const roomIds = new Set<number>(
+        meshcoreRoomIdsKey ? meshcoreRoomIdsKey.split(',').map(Number) : [],
       );
       return repairMeshcoreHydratedMessages(mapped, roomIds, meshcoreSelfNodeId);
     });
-  }, [protocol, storeMessages, meshcoreNodesById, meshcoreSelfNodeId]);
+  }, [protocol, storeMessages, meshcoreRoomIdsKey, meshcoreSelfNodeId]);
 
   useEffect(() => {
     if (protocol !== 'meshcore' || !identityId || !meshcoreRepaired) return;

@@ -64,9 +64,11 @@ import {
 import { cacheReticulumInboundAttachments } from '@/renderer/lib/reticulum/reticulumAttachmentCache';
 import { cacheReticulumInboundAudio } from '@/renderer/lib/reticulum/reticulumAudioAttachmentCache';
 import {
+  isReticulumProtocolVisible,
   RETICULUM_BACKGROUND_RESUME_COALESCE_MS,
   scaleReticulumBackgroundIntervalMs,
   shouldRunReticulumExpensiveBackgroundWork,
+  shouldRunReticulumForegroundResumeRefresh,
 } from '@/renderer/lib/reticulum/reticulumBackgroundPollGate';
 import { isReticulumBleRnodeInterfaceRow } from '@/renderer/lib/reticulum/reticulumBleAdapterConflict';
 import {
@@ -889,12 +891,19 @@ export function useReticulumRuntime(): ProtocolRuntime {
   }, [refreshLocalInterfacesFromSidecar]);
 
   const scheduleFullPeerRefresh = useCallback(() => {
+    if (!shouldRunReticulumExpensiveBackgroundWork()) return;
     const peerCount = useReticulumPeerStore.getState().peers.size;
     const onRefresh = () => {
-      void refreshContactsFromSidecar().catch((e: unknown) => {
+      if (!shouldRunReticulumExpensiveBackgroundWork()) return;
+      const currentPeerCount = useReticulumPeerStore.getState().peers.size;
+      void refreshContactsFromSidecar({
+        skipNomad: currentPeerCount > LARGE_MESH_NODE_THRESHOLD,
+      }).catch((e: unknown) => {
         console.debug('[renderer/runtime/useReticulumRuntime] catch:', e);
       });
-      void syncDiagnosticsFromSidecar();
+      if (isReticulumProtocolVisible()) {
+        void syncDiagnosticsFromSidecar();
+      }
     };
     if (peerCount > LARGE_MESH_NODE_THRESHOLD) {
       scheduleTrailingOnlyRefresh({
@@ -1916,40 +1925,6 @@ export function useReticulumRuntime(): ProtocolRuntime {
         invalidateReticulumInterfacesCache();
         void refreshLocalInterfacesFromSidecar();
       }
-      if (evt.type === 'stack_restart_requested') {
-        void restartStackRef.current?.().catch((e: unknown) => {
-          console.error(
-            'mcL1375 [useReticulumRuntime] stack_restart_requested failed ' + errLikeToLogString(e),
-          );
-        });
-      }
-      if (evt.type === 'announce.received') {
-        applyReticulumAnnounceReceivedOptimistic(evt.payload);
-        recordAnnounceActivity(evt.payload);
-        requestChatOutboxDrain('reticulum');
-        // Opt-in: a fresh announce means failed sends to that peer are worth one retry.
-        const autoResendEnabled = isReticulumAutoResendOnAnnounceEnabled();
-        if (autoResendEnabled) {
-          for (const destinationHash of announceDestinationHashes(evt.payload)) {
-            resendFailedReticulumForDestination({
-              identityId,
-              destinationHash,
-              enabled: autoResendEnabled,
-              send: (text, destination, retryOfStoreId) => {
-                sendMessageRef.current?.(text, destination, undefined, retryOfStoreId);
-              },
-            });
-          }
-        }
-      }
-      if (evt.type === 'peers_updated' && refreshActions.peerPatches) {
-        recordReticulumPeerInterfaceSamplesFromPeersUpdated(evt.payload);
-        if (peersUpdatedRequiresFullRefresh(evt.payload)) {
-          scheduleFullPeerRefresh();
-        } else {
-          applyReticulumPeersUpdatedPatches(evt.payload);
-        }
-      }
       const lateEventHandlers: Record<string, (evt: ReticulumSidecarEvent) => void> = {
         stack_restart_requested: (evt) => {
           if (evt.type === 'stack_restart_requested') {
@@ -2749,25 +2724,30 @@ export function useReticulumRuntime(): ProtocolRuntime {
     };
   }, [setQueueStatus, state.status, syncDiagnosticsFromSidecar]);
 
-  /** One coalesced full refresh when the window becomes visible or Reticulum becomes the active protocol. */
+  /** One coalesced full refresh when the window becomes visible on Reticulum or Reticulum becomes active. */
   useEffect(() => {
     if (state.status !== 'configured' && state.status !== 'connected' && state.status !== 'stale') {
       return;
     }
     const onResumeBackground = () => {
-      if (!shouldRunReticulumExpensiveBackgroundWork()) return;
+      if (!shouldRunReticulumForegroundResumeRefresh()) return;
       scheduleTrailingOnlyRefresh({
         timerRef: peerRefreshDebounceRef,
         onRefresh: () => {
-          if (!shouldRunReticulumExpensiveBackgroundWork()) return;
+          if (!shouldRunReticulumExpensiveBackgroundWork() || !isReticulumProtocolVisible()) return;
           void (async () => {
+            const peerCount = useReticulumPeerStore.getState().peers.size;
             await Promise.all([
-              refreshContactsFromSidecar().catch((e: unknown) => {
+              refreshContactsFromSidecar({
+                skipNomad: peerCount > LARGE_MESH_NODE_THRESHOLD,
+              }).catch((e: unknown) => {
                 console.debug('[renderer/runtime/useReticulumRuntime] catch:', e);
               }),
               syncDiagnosticsFromSidecar(),
             ]);
-            if (!shouldRunReticulumExpensiveBackgroundWork()) return;
+            if (!shouldRunReticulumExpensiveBackgroundWork() || !isReticulumProtocolVisible()) {
+              return;
+            }
             // Diagnostics already refreshed above — skip duplicate work on the rearmed tick.
             rearmLocalInterfacePollRef.current?.({ skipDiagnostics: true });
           })();
@@ -2776,7 +2756,9 @@ export function useReticulumRuntime(): ProtocolRuntime {
       });
     };
     const onVisibility = () => {
-      if (typeof document !== 'undefined' && !document.hidden) onResumeBackground();
+      // Only fire the full Reticulum resume burst when Reticulum is actually visible;
+      // unminimizing on MT/MC/CM must not start a Reticulum refresh storm right before a switch.
+      if (shouldRunReticulumForegroundResumeRefresh()) onResumeBackground();
     };
     document.addEventListener('visibilitychange', onVisibility);
     let previousVisible = getVisibleMeshProtocol();

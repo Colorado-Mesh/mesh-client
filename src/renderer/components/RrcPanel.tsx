@@ -11,7 +11,7 @@ import {
   Users,
   X,
 } from 'lucide-react-motion';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -170,11 +170,7 @@ export interface RrcPanelProps {
   onOpenDm?: (destinationHash: string) => void;
 }
 
-export default function RrcPanel({
-  isActive,
-  alwaysShowMessageActions = false,
-  onOpenDm,
-}: RrcPanelProps) {
+function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcPanelProps) {
   const { t } = useTranslation();
   const hubs = useRrcHubStore((s) => s.hubs);
   const refreshFromSidecar = useRrcHubStore((s) => s.refreshFromSidecar);
@@ -1861,3 +1857,5 @@ export default function RrcPanel({
     </div>
   );
 }
+
+export default memo(RrcPanel);

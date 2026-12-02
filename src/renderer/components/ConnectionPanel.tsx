@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect, react-hooks/refs */
 import { PARENT_HOVER_ATTR, Unplug } from 'lucide-react-motion';
 import {
+  memo,
   type ReactNode,
   useCallback,
   useEffect,
@@ -534,6 +535,12 @@ export interface Props {
   onOpenReticulumSetupDestination?: (destination: ReticulumSetupDestination) => boolean;
   /** TAK server summary for the link tiles; omitted when the protocol has no TAK panel. */
   tak?: ConnectionTakSummary;
+  /** False when the Connection tab is parked hidden; pauses background link/interface polling. */
+  isActive?: boolean;
+}
+
+interface LoraConnectionPanelProps extends Props {
+  hidden: boolean;
 }
 
 /** "1200D35FA9246B15…7F9F81F3F92F6B4AEE65": enough of a 64-char key to recognize it. */
@@ -541,7 +548,7 @@ function shortenClientKey(hex: string): string {
   return hex.length > 40 ? `${hex.slice(0, 16)}…${hex.slice(-20)}` : hex;
 }
 
-export default function ConnectionPanel({
+function LoraConnectionPanelImpl({
   state,
   onConnect,
   onAutoConnect,
@@ -556,19 +563,15 @@ export default function ConnectionPanel({
   firmwareCheckState,
   onOpenFirmwareReleases,
   ensureMeshcoreMqttIdentity,
-  onStartReticulumStack,
-  onOpenReticulumRmapSettings,
-  onOpenAppGpsSettings,
-  onOpenAdminBluetooth,
-  onOpenReticulumSetupDestination,
   tak,
-}: Props) {
+  isActive = true,
+  hidden,
+}: LoraConnectionPanelProps) {
   const { t } = useTranslation();
   const capabilities = useRadioProvider(protocol);
   const parentIconTrigger = useParentIconTrigger();
   const use24HourTime = useTimeFormatStore((s) => s.use24HourTime);
   const letsMeshUsernameSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [reticulumStackError, setReticulumStackError] = useState<string | null>(null);
 
   useEffect(() => {
     runConnectionPanelStorageMigrations();
@@ -1379,6 +1382,7 @@ export default function ConnectionPanel({
           : activeHostAddress,
     platform: window.electronAPI.getPlatform() as NodeJS.Platform,
     bleSeedRssi: bleHostSeedRssi,
+    enabled: !hidden && isActive,
   });
   const autoConnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isAutoConnectingRef = useRef(false);
@@ -4690,40 +4694,11 @@ export default function ConnectionPanel({
 
   if (connectingProgressView) {
     return (
-      <div data-panel-anchor="Connection" className="w-full space-y-4">
+      <div data-panel-anchor={hidden ? undefined : 'Connection'} className="w-full space-y-4">
         {statusTiles}
         {connectingProgressView}
         {mqttSectionWrapped}
         {coloradoRegionGateModal}
-      </div>
-    );
-  }
-
-  if (capabilities.hasReticulumInterfaceConfig) {
-    return (
-      <div data-panel-anchor="Connection" className="w-full space-y-4">
-        <ReticulumStackPanel
-          tak={tak}
-          connecting={state.status === 'connecting'}
-          stackError={reticulumStackError}
-          onOpenReticulumRmapSettings={onOpenReticulumRmapSettings}
-          onOpenAppGpsSettings={onOpenAppGpsSettings}
-          onOpenAdminBluetooth={onOpenAdminBluetooth}
-          onOpenSetupDestination={onOpenReticulumSetupDestination}
-          onStartStack={async () => {
-            setReticulumStackError(null);
-            try {
-              await onStartReticulumStack?.();
-            } catch (err: unknown) {
-              setReticulumStackError(humanizeReticulumSidecarError(err, t));
-              throw err;
-            }
-          }}
-          onStopStack={async () => {
-            setReticulumStackError(null);
-            await onDisconnect();
-          }}
-        />
       </div>
     );
   }
@@ -4838,7 +4813,7 @@ export default function ConnectionPanel({
     ];
     const unplugIcon = <Unplug aria-hidden className={ICON_MD} size={16} />;
     return (
-      <div data-panel-anchor="Connection" className="w-full space-y-4">
+      <div data-panel-anchor={hidden ? undefined : 'Connection'} className="w-full space-y-4">
         {statusTiles}
         {renderAutoReconnectBanner()}
         {renderSerialHeldByOtherBanner()}
@@ -4974,7 +4949,7 @@ export default function ConnectionPanel({
     icon: <ConnectionIcon type={type} />,
   }));
   return (
-    <div data-panel-anchor="Connection" className="w-full space-y-4">
+    <div data-panel-anchor={hidden ? undefined : 'Connection'} className="w-full space-y-4">
       {statusTiles}
       {renderAutoReconnectBanner()}
       {renderSerialHeldByOtherBanner()}
@@ -5261,5 +5236,91 @@ export default function ConnectionPanel({
       </div>
       {coloradoRegionGateModal}
     </div>
+  );
+}
+
+const LoraConnectionPanel = memo(
+  LoraConnectionPanelImpl,
+  (prev, next) => prev.hidden && next.hidden,
+);
+
+/**
+ * Keep LoRa Connection UI and ReticulumStackPanel mounted as hidden siblings once visited so
+ * MT/MC/CM ↔ RN switches do not unmount and remount the full Connection DOM on every switch.
+ */
+export default function ConnectionPanel(props: Props) {
+  const { t } = useTranslation();
+  const { protocol, isActive = true } = props;
+  const capabilities = useRadioProvider(protocol);
+  const isReticulum = capabilities.hasReticulumInterfaceConfig;
+  const [reticulumStackError, setReticulumStackError] = useState<string | null>(null);
+  const [reticulumVisited, setReticulumVisited] = useState(() => isReticulum && isActive);
+  const [loraVisited, setLoraVisited] = useState(() => !isReticulum);
+  const lastLoraPropsRef = useRef<Props | null>(isReticulum ? null : props);
+  const lastReticulumPropsRef = useRef<Props | null>(isReticulum ? props : null);
+
+  if (!isReticulum) {
+    lastLoraPropsRef.current = props;
+  } else {
+    lastReticulumPropsRef.current = props;
+  }
+
+  useEffect(() => {
+    if (isReticulum && isActive && !reticulumVisited) {
+      setReticulumVisited(true);
+    }
+    if (!isReticulum && !loraVisited) {
+      setLoraVisited(true);
+    }
+  }, [isReticulum, isActive, reticulumVisited, loraVisited]);
+
+  const handleStartReticulumStack = useCallback(async () => {
+    setReticulumStackError(null);
+    try {
+      await lastReticulumPropsRef.current?.onStartReticulumStack?.();
+    } catch (err: unknown) {
+      setReticulumStackError(humanizeReticulumSidecarError(err, t));
+      throw err;
+    }
+  }, [t]);
+
+  const handleStopReticulumStack = useCallback(async () => {
+    setReticulumStackError(null);
+    await lastReticulumPropsRef.current?.onDisconnect();
+  }, []);
+
+  const showReticulumStack = reticulumVisited || (isReticulum && isActive);
+  const showLoraConnection = loraVisited || !isReticulum;
+  const loraProps = isReticulum ? lastLoraPropsRef.current : props;
+  const retProps = isReticulum ? props : lastReticulumPropsRef.current;
+
+  return (
+    <>
+      {showLoraConnection && loraProps ? (
+        <div hidden={isReticulum} className="w-full">
+          <LoraConnectionPanel {...loraProps} hidden={isReticulum} />
+        </div>
+      ) : null}
+      {showReticulumStack && retProps ? (
+        <div
+          data-panel-anchor={isReticulum ? 'Connection' : undefined}
+          hidden={!isReticulum}
+          className="w-full space-y-4"
+        >
+          <ReticulumStackPanel
+            isActive={isReticulum && isActive}
+            tak={retProps.tak}
+            connecting={isReticulum && retProps.state.status === 'connecting'}
+            stackError={reticulumStackError}
+            onOpenReticulumRmapSettings={retProps.onOpenReticulumRmapSettings}
+            onOpenAppGpsSettings={retProps.onOpenAppGpsSettings}
+            onOpenAdminBluetooth={retProps.onOpenAdminBluetooth}
+            onOpenSetupDestination={retProps.onOpenReticulumSetupDestination}
+            onStartStack={handleStartReticulumStack}
+            onStopStack={handleStopReticulumStack}
+          />
+        </div>
+      ) : null}
+    </>
   );
 }

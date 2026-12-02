@@ -280,12 +280,31 @@ describe('useReticulumRuntime background resume refresh', () => {
       'One coalesced full refresh when the window becomes visible',
     );
     expect(resumeStart).toBeGreaterThan(-1);
-    const resumeBody = SOURCE.slice(resumeStart, resumeStart + 2000);
+    const resumeBody = SOURCE.slice(resumeStart, resumeStart + 2400);
     expect(resumeBody).toMatch(
       /onRefresh:\s*\(\)\s*=>\s*\{[\s\S]*?shouldRunReticulumExpensiveBackgroundWork\(\)/,
     );
+    expect(resumeBody).toContain('isReticulumProtocolVisible()');
+    expect(resumeBody).toContain('shouldRunReticulumForegroundResumeRefresh()');
     expect(resumeBody).toContain('rearmLocalInterfacePollRef.current?.({ skipDiagnostics: true })');
     expect(SOURCE).toContain('!opts?.skipDiagnostics');
+  });
+
+  it('does not register duplicate inline announce/peers_updated/stack_restart_requested handlers', () => {
+    const announceMatches = SOURCE.match(/evt\.type === 'announce\.received'/g) ?? [];
+    const peersMatches = SOURCE.match(/evt\.type === 'peers_updated'/g) ?? [];
+    const restartMatches = SOURCE.match(/evt\.type === 'stack_restart_requested'/g) ?? [];
+    expect(announceMatches).toHaveLength(1);
+    expect(peersMatches).toHaveLength(1);
+    expect(restartMatches).toHaveLength(1);
+  });
+
+  it('skips scheduled full peer refreshes while hidden and gates off-protocol diagnostics', () => {
+    const start = SOURCE.indexOf('const scheduleFullPeerRefresh = useCallback(');
+    expect(start).toBeGreaterThan(-1);
+    const body = SOURCE.slice(start, start + 1200);
+    expect(body).toContain('shouldRunReticulumExpensiveBackgroundWork()');
+    expect(body).toContain('isReticulumProtocolVisible()');
   });
 });
 

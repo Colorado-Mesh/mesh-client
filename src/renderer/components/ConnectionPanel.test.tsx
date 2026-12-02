@@ -4201,3 +4201,62 @@ describe('ConnectionPanel serial held-by-other banner', () => {
     });
   });
 });
+
+describe('ConnectionPanel protocol keep-alive (LoRa <-> Reticulum)', () => {
+  it('keeps LoRa Connection and ReticulumStackPanel mounted as hidden siblings across MC <-> RN switches', () => {
+    const baseProps = {
+      state: disconnectedState,
+      onConnect: vi.fn().mockResolvedValue(undefined),
+      onAutoConnect: vi.fn().mockResolvedValue(undefined),
+      onDisconnect: vi.fn().mockResolvedValue(undefined),
+      mqttStatus: 'disconnected' as const,
+      isActive: true,
+    };
+
+    const { container, rerender } = render(<ConnectionPanel {...baseProps} protocol="meshcore" />);
+
+    const loraHeading = screen.getByText('Radio Connection');
+    expect(loraHeading).toBeVisible();
+    expect(container.querySelectorAll('[data-panel-anchor="Connection"]')).toHaveLength(1);
+
+    // Switch to Reticulum while Connection tab is active: LoRa stays mounted (hidden), RN mounts.
+    rerender(<ConnectionPanel {...baseProps} protocol="reticulum" />);
+    expect(screen.getByText('Radio Connection')).toBe(loraHeading);
+    expect(loraHeading).not.toBeVisible();
+    expect(container.querySelectorAll('[data-panel-anchor="Connection"]')).toHaveLength(1);
+
+    const rnAnchor = container.querySelector('[data-panel-anchor="Connection"]');
+    expect(rnAnchor).not.toBeNull();
+
+    // Switch back to MeshCore: same LoRa DOM node becomes visible again and RN stays mounted (hidden).
+    rerender(<ConnectionPanel {...baseProps} protocol="meshcore" />);
+    expect(screen.getByText('Radio Connection')).toBe(loraHeading);
+    expect(loraHeading).toBeVisible();
+    expect(container.contains(rnAnchor)).toBe(true);
+    expect(rnAnchor).toHaveAttribute('hidden');
+    expect(container.querySelectorAll('[data-panel-anchor="Connection"]')).toHaveLength(1);
+  });
+
+  it('defers mounting ReticulumStackPanel when switching to Reticulum while Connection panel is inactive', () => {
+    const baseProps = {
+      state: disconnectedState,
+      onConnect: vi.fn().mockResolvedValue(undefined),
+      onAutoConnect: vi.fn().mockResolvedValue(undefined),
+      onDisconnect: vi.fn().mockResolvedValue(undefined),
+      mqttStatus: 'disconnected' as const,
+      isActive: false,
+    };
+
+    const { container, rerender } = render(<ConnectionPanel {...baseProps} protocol="meshcore" />);
+    const loraHeading = screen.getByText('Radio Connection');
+
+    // Switching to Reticulum while on Chat/Peers/Map must hide LoRa without mounting ReticulumStackPanel.
+    rerender(<ConnectionPanel {...baseProps} protocol="reticulum" isActive={false} />);
+    expect(screen.getByText('Radio Connection')).toBe(loraHeading);
+    expect(container.querySelectorAll('[data-panel-anchor="Connection"]')).toHaveLength(0);
+
+    // Visiting Reticulum Connection (isActive=true) mounts ReticulumStackPanel on demand.
+    rerender(<ConnectionPanel {...baseProps} protocol="reticulum" isActive />);
+    expect(container.querySelectorAll('[data-panel-anchor="Connection"]')).toHaveLength(1);
+  });
+});
