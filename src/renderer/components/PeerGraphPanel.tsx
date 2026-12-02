@@ -231,9 +231,10 @@ export default function PeerGraphPanel({
     return (
       <div
         data-panel-anchor="Graph"
-        className="text-ink-400 flex h-full items-center justify-center"
+        className="text-ink-400 flex h-full flex-col items-center justify-center gap-2"
       >
-        {t('peerGraph.noNodes')}
+        <span>{t('peerGraph.noNodes')}</span>
+        <DocsSiteLink href={DIAGNOSTICS_GRAPH_DOCS_URL} />
       </div>
     );
   }

@@ -129,52 +129,53 @@ export const SettingsCollapsible = forwardRef<HTMLDetailsElement, SettingsCollap
     };
 
     return (
-      <details
-        ref={(node) => {
-          localRef.current = node;
-          assignRef(ref, node);
-        }}
-        data-setting-anchor={anchorId}
-        className={`${isDanger ? COLLAPSIBLE_DANGER_CLASS : COLLAPSIBLE_DEFAULT_CLASS} relative${className ? ` ${className}` : ''}`}
-        onToggle={onToggle ? handleToggle : undefined}
-      >
-        <summary
-          className={`${isDanger ? SUMMARY_DANGER_CLASS : SUMMARY_DEFAULT_CLASS}${docsHref != null ? 'pr-24' : ''}`}
+      <div className="relative">
+        <details
+          ref={(node) => {
+            localRef.current = node;
+            assignRef(ref, node);
+          }}
+          data-setting-anchor={anchorId}
+          className={`${isDanger ? COLLAPSIBLE_DANGER_CLASS : COLLAPSIBLE_DEFAULT_CLASS}${className ? ` ${className}` : ''}`}
+          onToggle={onToggle ? handleToggle : undefined}
         >
-          <span className="flex min-w-0 items-center gap-1">
-            <TitleTag>{title}</TitleTag>
-            {summaryExtra != null && (
-              // Stop HelpTooltip clicks from toggling the section.
-              // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- swallow summary activation only
-              <span
-                className="inline-flex"
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                }}
-              >
-                {summaryExtra}
-              </span>
-            )}
-          </span>
-          <DetailsChevron
-            className={`h-4 w-4 shrink-0 transition-transform group-open:rotate-180 ${isDanger ? 'text-red-400' : 'text-muted'}`}
-          />
-        </summary>
+          <summary
+            className={`${isDanger ? SUMMARY_DANGER_CLASS : SUMMARY_DEFAULT_CLASS}${docsHref != null ? 'pr-24' : ''}`}
+          >
+            <span className="flex min-w-0 items-center gap-1">
+              <TitleTag>{title}</TitleTag>
+              {summaryExtra != null && (
+                // Stop HelpTooltip clicks from toggling the section.
+                // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- swallow summary activation only
+                <span
+                  className="inline-flex"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                >
+                  {summaryExtra}
+                </span>
+              )}
+            </span>
+            <DetailsChevron
+              className={`h-4 w-4 shrink-0 transition-transform group-open:rotate-180 ${isDanger ? 'text-red-400' : 'text-muted'}`}
+            />
+          </summary>
+          <div
+            className={`${isDanger ? BODY_DANGER_CLASS : BODY_DEFAULT_CLASS}${bodyClassName ? ` ${bodyClassName}` : ''}`}
+          >
+            {description != null && <p className="text-muted text-xs">{description}</p>}
+            {children}
+          </div>
+        </details>
         {docsHref != null && (
-          // Nested focusable content in <summary> is an axe nested-interactive violation.
-          // Keep the link beside the summary, positioned in the header row.
+          // Keep the link outside <details>: visible whether open or closed, and it cannot toggle the summary.
           <span className="absolute top-3 right-10">
             <DocsSiteLink href={docsHref} labelKey={docsLabelKey} />
           </span>
         )}
-        <div
-          className={`${isDanger ? BODY_DANGER_CLASS : BODY_DEFAULT_CLASS}${bodyClassName ? ` ${bodyClassName}` : ''}`}
-        >
-          {description != null && <p className="text-muted text-xs">{description}</p>}
-          {children}
-        </div>
-      </details>
+      </div>
     );
   },
 );

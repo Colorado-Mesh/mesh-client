@@ -305,7 +305,9 @@ The WebSocket endpoint authenticates like the HTTP routes, then sends one greeti
 { "type": "hello", "ok": true }
 ```
 
-Mesh Client does not push any other events on this socket yet. The connection is kept open for compatibility with clients that already subscribe.
+The main process can also broadcast JSON payloads to every open socket through the `localApi:bridgePushEvent` IPC bridge (`broadcastEvent` in `local-api-server.ts`). That path serializes the payload as-is: it does not validate the shape and does not require `ok`, `type`, or any other field. The current renderer does not emit events on this path, so in practice clients should expect only the greeting unless a future build starts broadcasting.
+
+Clients should tolerate arbitrary JSON and keep the socket open for compatibility with clients that already subscribe.
 
 **Upgrade errors:** browser requests get **403**; missing/wrong credentials get **401**; exhausted budgets get **429**. An upgrade to any other path is closed.
 

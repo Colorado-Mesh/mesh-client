@@ -169,6 +169,7 @@ export default function RFHistogramsPanel({ nodes, myNodeId, protocol }: RFHisto
       <div data-panel-anchor="RF" className="flex flex-col gap-6 p-4">
         {noiseFloorCard}
         <p className="text-ink-400 text-xs">{t('rfHistograms.noNodes')}</p>
+        <DocsSiteLink href={DIAGNOSTICS_RF_DOCS_URL} />
       </div>
     );
   }

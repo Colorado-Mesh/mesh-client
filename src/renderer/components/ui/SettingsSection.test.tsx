@@ -95,6 +95,8 @@ describe('SettingsCollapsible', () => {
     const link = screen.getByRole('link');
     expect(link).toHaveAttribute('href', 'https://example.test/local-api/');
     expect(link).toHaveAttribute('target', '_blank');
+    expect(link.closest('details')).toBeNull();
+    expect(screen.getByText('Local API').closest('summary')?.className).toContain('pr-24');
     fireEvent.click(link);
     expect(container.querySelector('details')?.open).toBe(false);
   });

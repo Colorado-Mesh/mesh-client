@@ -1089,7 +1089,8 @@ describe('AppPanel: support bundle exports', () => {
       expect(await screen.findByRole('button', { name: 'Sample now' })).toBeEnabled();
       expect(screen.getByText(/recovery mode/i)).toBeInTheDocument();
       // Support export actions live in the sibling Support / Bug reports collapsible.
-      const supportDetails = memory.previousElementSibling;
+      const supportSibling = memory.parentElement?.previousElementSibling;
+      const supportDetails = supportSibling?.querySelector('details') ?? supportSibling;
       expect(supportDetails).toBeInstanceOf(HTMLDetailsElement);
       (supportDetails as HTMLDetailsElement).open = true;
       fireEvent.click(
@@ -1118,7 +1119,8 @@ describe('AppPanel: support bundle exports', () => {
       expect(details).toBeInstanceOf(HTMLDetailsElement);
       return details as HTMLDetailsElement;
     });
-    const supportDetails = memory.previousElementSibling;
+    const supportSibling = memory.parentElement?.previousElementSibling;
+    const supportDetails = supportSibling?.querySelector('details') ?? supportSibling;
     expect(supportDetails).toBeInstanceOf(HTMLDetailsElement);
     (supportDetails as HTMLDetailsElement).open = true;
 

@@ -1496,6 +1496,7 @@ export default function RrcPanel({
           ]}
         />
         <span className="flex-1" />
+        <DocsSiteLink href={RETICULUM_RRC_DOCS_URL} />
         {effectiveListView === 'hubs' ? (
           <IconButton
             size="sm"
@@ -1674,7 +1675,6 @@ export default function RrcPanel({
             {capabilities.direct_notice ? <span>{t('rrc.capDirectNotice')}</span> : null}
           </p>
         </div>
-        <DocsSiteLink href={RETICULUM_RRC_DOCS_URL} />
         {connected && (
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
             <IconButton
