@@ -620,7 +620,7 @@ For bulk fixes, use Network **Config import** (merge) instead of hand-editing in
 3. **USB cable/mode**: use a data cable; some boards need the radio powered on and not in DFU/bootloader mode to expose their application COM port.
 4. **Manual entry**: if the list is still empty, type the path manually (`COM8`) — but the RNode must still be free of other apps for the stack to open it.
 
-See [reticulum.md — Pick device](reticulum.md#rnode-usb-serial--bluetooth--wi-fi).
+See [reticulum.md — Interface management](reticulum.md#interface-management-connection-tab).
 
 ## RNode Wi-Fi interface offline or won't connect
 
