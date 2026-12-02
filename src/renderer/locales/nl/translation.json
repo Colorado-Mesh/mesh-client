@@ -8060,11 +8060,7 @@
     "speedFast": "2×",
     "mapAria": "Live pakketverkeerskaart",
     "speedNormal": "1×",
-    "darkMap": "Donker",
-    "streetMap": "Straten",
-    "basemap": "Kaartstijl",
     "waitingHint": "Verbind een radio om live verkeer te zien.",
-    "topographicMap": "USGS topo",
     "waiting": "Wachten op pakketwaarnemingen",
     "feed": "Pakketfeed",
     "meshtasticDisclaimer": "Ontvangstverbindingen dienen ter illustratie. Gewone pakketten tonen niet elke tussenliggende repeater.",
@@ -8172,11 +8168,7 @@
     "retentionHint": "Lokaal live verkeer houdt observaties gedurende één minuut bij. Oudere opnames blijven in Monitor → Sniffer.",
     "emptyFeedQuiet": "Geen observaties in de laatste minuut. Oudere pakketten blijven in Monitor → Sniffer.",
     "hopTones": "Hoptonen",
-    "hopTonesHint": "Speel een zachte toon af voor elke geanimeerde sprong. Kortere hops klinken hoger; langere hops klinken lager. Elke noot duurt even lang als de vlucht van die hop op de kaart. Werkt voor lokaal verkeer, Beacon-verkeer en CoreScope-verkeer.",
-    "opentopoMap": "OpenTopoMap",
-    "hotMap": "Humanitair!",
-    "cyclosmMap": "CyclOSM",
-    "oepnvMap": "ÖPNVKarte"
+    "hopTonesHint": "Speel een zachte toon af voor elke geanimeerde sprong. Kortere hops klinken hoger; langere hops klinken lager. Elke noot duurt even lang als de vlucht van die hop op de kaart. Werkt voor lokaal verkeer, Beacon-verkeer en CoreScope-verkeer."
   },
   "meshcoreCompanionCli": {
     "summary": "Instellingen van begeleidende apparaten",

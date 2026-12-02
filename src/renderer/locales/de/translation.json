@@ -8060,11 +8060,7 @@
     "speedNormal": "1×",
     "speedFast": "2×",
     "mapAria": "Live-Paketverkehrskarte",
-    "basemap": "Kartenstil",
-    "streetMap": "Straßen",
-    "darkMap": "Dunkel",
     "waiting": "Warten auf Paketbeobachtungen",
-    "topographicMap": "USGS Topo",
     "waitingHint": "Verbinde ein Funkgerät, um den Live-Verkehr zu sehen.",
     "meshtasticDisclaimer": "Empfangsverbindungen dienen zur Veranschaulichung. Normale Pakete zeigen nicht jeden Weiterleitungsknoten.",
     "animationDisclaimer": "Die Bewegung veranschaulicht die Paketreihenfolge, nicht die Funkgeschwindigkeit. Unbekannte Hops unterbrechen den Pfad.",
@@ -8172,11 +8168,7 @@
     "retentionHint": "Der lokale Live-Verkehr speichert Beobachtungen für eine Minute. Ältere Captures verbleiben im → Monitor-Sniffer.",
     "emptyFeedQuiet": "Keine Beobachtungen in letzter Minute. Ältere Pakete bleiben im → Monitor-Sniffer.",
     "hopTones": "Hop-Töne",
-    "hopTonesHint": "Spielen Sie für jeden animierten Hop einen leisen Ton ab. Kürzere Hops klingen höher; längere Hops klingen tiefer. Jeder Ton dauert so lange wie der Flug dieses Hops auf der Karte. Funktioniert für lokalen Verkehr sowie für Beacon- und CoreScope-Verkehr.",
-    "opentopoMap": "OpenTopoMap",
-    "hotMap": "Humanitär",
-    "cyclosmMap": "CyclOSM",
-    "oepnvMap": "Öpnvkarte"
+    "hopTonesHint": "Spielen Sie für jeden animierten Hop einen leisen Ton ab. Kürzere Hops klingen höher; längere Hops klingen tiefer. Jeder Ton dauert so lange wie der Flug dieses Hops auf der Karte. Funktioniert für lokalen Verkehr sowie für Beacon- und CoreScope-Verkehr."
   },
   "meshcoreCompanionCli": {
     "summary": "Companion-Geräteeinstellungen",

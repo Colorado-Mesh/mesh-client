@@ -8180,10 +8180,6 @@
     "mapAria": "Mapa ruchu pakietów na żywo",
     "speedNormal": "1×",
     "speedFast": "2×",
-    "basemap": "Styl mapy",
-    "darkMap": "Ciemny",
-    "streetMap": "Ulice",
-    "topographicMap": "USGS TOPO",
     "waiting": "Oczekiwanie na obserwacje pakietów",
     "waitingHint": "Podłącz radio, aby zobaczyć ruch na żywo.",
     "animationDisclaimer": "Ruch pokazuje kolejność pakietów, a nie prędkość transmisji radiowej. Nieznane przeskoki przerywają trasę.",
@@ -8300,11 +8296,7 @@
     "retentionHint": "Lokalny ruch na żywo przechowuje obserwacje przez jedną minutę. Starsze przechwyty pozostają w Monitor → Sniffer.",
     "emptyFeedQuiet": "Brak obserwacji w ostatniej chwili. Starsze pakiety pozostają w Monitor → Sniffer.",
     "hopTones": "Tony skoków",
-    "hopTonesHint": "Odtwórz cichy dźwięk przy każdym animowanym przeskoku. Krótsze przeskoki brzmią wyżej; dłuższe przeskoki brzmią niżej. Każdy dźwięk trwa tak długo, jak przelot danego odcinka na mapie. Działa w przypadku ruchu lokalnego, Beacon i CoreScope.",
-    "opentopoMap": "OpenTopoMap",
-    "hotMap": "Humanitaryzm",
-    "cyclosmMap": "CyclOSM",
-    "oepnvMap": "Karta ÖPNV"
+    "hopTonesHint": "Odtwórz cichy dźwięk przy każdym animowanym przeskoku. Krótsze przeskoki brzmią wyżej; dłuższe przeskoki brzmią niżej. Każdy dźwięk trwa tak długo, jak przelot danego odcinka na mapie. Działa w przypadku ruchu lokalnego, Beacon i CoreScope."
   },
   "meshcoreCompanionCli": {
     "summary": "Ustawienia urządzenia towarzyszącego",

@@ -8060,10 +8060,6 @@
     "speedNormal": "1×",
     "mapAria": "Canlı paket trafik haritası",
     "speedFast": "2×",
-    "darkMap": "Koyu",
-    "topographicMap": "USGS topoğrafik harita",
-    "basemap": "Harita stili",
-    "streetMap": "Sokak haritası",
     "waitingHint": "Canlı trafiği görmek için bir telsiz bağlayın.",
     "animationDisclaimer": "Hareket, gerçek telsiz hızını değil paket sırasını gösterir. Bilinmeyen atlamalarda yol kesilir.",
     "waiting": "Paket gözlemleri bekleniyor",
@@ -8172,11 +8168,7 @@
     "retentionHint": "Yerel canlı trafik gözlemleri bir dakika tutar. Eski yakalamalar Monitör Koklayıcısında → kalır.",
     "emptyFeedQuiet": "Son dakikada gözlem yok. Eski paketler Monitor Sniffer'da → kalır.",
     "hopTones": "Hop tonları",
-    "hopTonesHint": "Her animasyonlu atlama için yumuşak bir ses çalın. Daha kısa atlamalar daha yüksek, daha uzun atlamalar daha alçak ses çıkarır. Her nota, harita üzerindeki ilgili atlamanın süresi boyunca çalar. Yerel, Beacon ve CoreScope trafiği için çalışır.",
-    "opentopoMap": "OpenTopoMap",
-    "hotMap": "İnsani",
-    "cyclosmMap": "CyclOSM",
-    "oepnvMap": "ÖPNVKarte"
+    "hopTonesHint": "Her animasyonlu atlama için yumuşak bir ses çalın. Daha kısa atlamalar daha yüksek, daha uzun atlamalar daha alçak ses çıkarır. Her nota, harita üzerindeki ilgili atlamanın süresi boyunca çalar. Yerel, Beacon ve CoreScope trafiği için çalışır."
   },
   "meshcoreCompanionCli": {
     "summary": "Refakatçi cihaz ayarları",

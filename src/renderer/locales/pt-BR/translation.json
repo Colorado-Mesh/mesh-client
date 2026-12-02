@@ -8060,10 +8060,6 @@
     "speedNormal": "1×",
     "mapAria": "Mapa de tráfego de pacotes ao vivo",
     "speedFast": "2×",
-    "basemap": "Estilo do mapa",
-    "darkMap": "Escuro",
-    "streetMap": "Ruas",
-    "topographicMap": "USGS topo",
     "waiting": "Aguardando observações de pacotes",
     "waitingHint": "Conecte um rádio para ver o tráfego ao vivo.",
     "animationDisclaimer": "O movimento ilustra a ordem dos pacotes, não a velocidade do rádio. Saltos desconhecidos interrompem o caminho.",
@@ -8172,11 +8168,7 @@
     "retentionHint": "O tráfego local em tempo real mantém as observações por um minuto. As capturas mais antigas permanecem no Monitor → Sniffer.",
     "emptyFeedQuiet": "Nenhuma observação no último minuto. Pacotes mais antigos permanecem no Monitor → Sniffer.",
     "hopTones": "Tons de salto",
-    "hopTonesHint": "Reproduza um tom suave para cada salto animado. Saltos mais curtos têm um som mais agudo; saltos mais longos têm um som mais grave. Cada nota dura o tempo de deslocamento desse salto no mapa. Funciona para tráfego local, Beacon e CoreScope.",
-    "opentopoMap": "OpenTopoMap",
-    "hotMap": "Humanitarian",
-    "cyclosmMap": "CyclOSM",
-    "oepnvMap": "ÖPNVKarte"
+    "hopTonesHint": "Reproduza um tom suave para cada salto animado. Saltos mais curtos têm um som mais agudo; saltos mais longos têm um som mais grave. Cada nota dura o tempo de deslocamento desse salto no mapa. Funciona para tráfego local, Beacon e CoreScope."
   },
   "meshcoreCompanionCli": {
     "summary": "Configurações do dispositivo complementar",
