@@ -667,30 +667,57 @@ pub fn repair_always_stamp_lrs_in_config(config_dir: &Path) -> Result<bool, Stri
 
 /// Set one key in a top-level INI section without re-serializing the file.
 ///
-/// Replaces an existing `key = ...` line in place, inserts after the section
-/// header when absent, or appends the section. Every other byte (comments,
-/// quoting, ordering, CRLF endings and unknown sections) is preserved.
+/// Replaces the last effective `key = ...` assignment in place (the parser's
+/// last-value-wins rule across repeated sections), inserts after the last
+/// matching section header when absent, or appends the section. Comparisons are
+/// case-sensitive like `parse_config` / `IniBlock::get`, so an unknown
+/// `[STAMPS]` section is left untouched. Every other byte (comments, quoting,
+/// ordering, CRLF endings and unknown sections) is preserved.
 fn set_top_level_ini_key(content: &str, section: &str, key: &str, value: &str) -> String {
     let mut lines: Vec<String> = content.split_inclusive('\n').map(str::to_string).collect();
-    let mut section_start: Option<usize> = None;
-    let mut section_end = lines.len();
+    let mut in_section = false;
+    let mut last_section_header: Option<usize> = None;
+    let mut target_line: Option<usize> = None;
     for (idx, line) in lines.iter().enumerate() {
         let trimmed = strip_comment(line).trim();
         let open = trimmed.chars().take_while(|&c| c == '[').count();
-        if open != 1 || !trimmed.ends_with(']') {
+        if open > 0 && trimmed.ends_with(']') {
+            let name = trimmed[open..trimmed.len() - 1].trim();
+            // Only single-bracket headers are top-level; `[[interface]]` ends it.
+            in_section = open == 1 && name == section;
+            if in_section {
+                last_section_header = Some(idx);
+            }
             continue;
         }
-        let name = trimmed[1..trimmed.len() - 1].trim();
-        if section_start.is_some() {
-            section_end = idx;
-            break;
+        if !in_section {
+            continue;
         }
-        if name.eq_ignore_ascii_case(section) {
-            section_start = Some(idx);
+        let Some(eq) = trimmed.find('=') else {
+            continue;
+        };
+        if trimmed[..eq].trim() == key {
+            target_line = Some(idx);
         }
     }
 
-    let Some(start) = section_start else {
+    if let Some(idx) = target_line {
+        let indent: String = lines[idx]
+            .chars()
+            .take_while(|c| *c == ' ' || *c == '\t')
+            .collect();
+        let eol = if lines[idx].ends_with("\r\n") {
+            "\r\n"
+        } else if lines[idx].ends_with('\n') {
+            "\n"
+        } else {
+            ""
+        };
+        lines[idx] = format!("{indent}{key} = {value}{eol}");
+        return lines.concat();
+    }
+
+    let Some(start) = last_section_header else {
         let mut out = content.to_string();
         if !out.is_empty() && !out.ends_with('\n') {
             out.push('\n');
@@ -698,29 +725,6 @@ fn set_top_level_ini_key(content: &str, section: &str, key: &str, value: &str) -
         let _ = write!(out, "[{section}]\n{key} = {value}\n");
         return out;
     };
-
-    for line in lines.iter_mut().take(section_end).skip(start + 1) {
-        let stripped = strip_comment(line);
-        let Some(eq) = stripped.find('=') else {
-            continue;
-        };
-        if !stripped[..eq].trim().eq_ignore_ascii_case(key) {
-            continue;
-        }
-        let indent: String = line
-            .chars()
-            .take_while(|c| *c == ' ' || *c == '\t')
-            .collect();
-        let eol = if line.ends_with("\r\n") {
-            "\r\n"
-        } else if line.ends_with('\n') {
-            "\n"
-        } else {
-            ""
-        };
-        *line = format!("{indent}{key} = {value}{eol}");
-        return lines.concat();
-    }
 
     if !lines[start].ends_with('\n') {
         lines[start].push('\n');
@@ -5306,6 +5310,60 @@ destination_cost = 23.5
         assert!(disk.contains("always_stamp_lrs = Yes"), "{disk}");
         assert!(disk.contains("stamp_destinations = Yes"), "{disk}");
         assert!(disk.contains("destination_cost = 23.5"), "{disk}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn repair_always_stamp_lrs_matches_parser_case_rules() {
+        let dir = fresh_config_dir();
+        write_config(
+            &dir,
+            r#"[STAMPS]
+always_stamp_lrs = No
+[stamps]
+stamp_destinations = Yes
+"#,
+        )
+        .unwrap();
+        assert!(repair_always_stamp_lrs_in_config(&dir).unwrap());
+        let disk = read_config(&dir).unwrap();
+        // Unknown uppercase section is left byte-for-byte; the parser reads only
+        // the lowercase section, so the repair writes there.
+        assert!(disk.contains("[STAMPS]\nalways_stamp_lrs = No"), "{disk}");
+        let lowercase = disk
+            .split("[stamps]")
+            .nth(1)
+            .expect("lowercase stamps section");
+        assert!(lowercase.contains("always_stamp_lrs = Yes"), "{disk}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn repair_always_stamp_lrs_updates_last_effective_assignment() {
+        let dir = fresh_config_dir();
+        write_config(
+            &dir,
+            r#"[stamps]
+always_stamp_lrs = Yes
+always_stamp_lrs = No
+[stamps]
+always_stamp_lrs = No
+"#,
+        )
+        .unwrap();
+        assert!(repair_always_stamp_lrs_in_config(&dir).unwrap());
+        let disk = read_config(&dir).unwrap();
+        let assignments: Vec<&str> = disk
+            .lines()
+            .filter(|line| line.trim_start().starts_with("always_stamp_lrs"))
+            .collect();
+        assert_eq!(assignments.len(), 3, "{disk}");
+        assert_eq!(
+            assignments.last(),
+            Some(&"always_stamp_lrs = Yes"),
+            "{disk}"
+        );
+        assert!(!repair_always_stamp_lrs_in_config(&dir).unwrap());
         let _ = fs::remove_dir_all(&dir);
     }
 
