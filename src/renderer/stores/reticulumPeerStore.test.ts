@@ -643,9 +643,15 @@ describe('reticulumPeerStore', () => {
     expect(useReticulumPeerStore.getState().getPeer(hash)).toBeUndefined();
   });
 
-  it('saveContact failure restores prior peer history fields from a contact', async () => {
+  it('saveContact failure restores prior peer history fields and keeps concurrent patches', async () => {
     const hash = 'ef'.repeat(16);
-    const upsert = vi.fn().mockRejectedValue(new Error('db down'));
+    const upsert = vi.fn().mockImplementation(() => {
+      // Simulate a rename / route patch landing while the contact write is pending.
+      useReticulumPeerStore
+        .getState()
+        .updatePeer(hash, { custom_display_name: 'Renamed', hops: 5, interface: 'Moved' });
+      throw new Error('db down');
+    });
     vi.stubGlobal('window', {
       electronAPI: {
         db: { upsertReticulumDestination: upsert },
@@ -670,7 +676,12 @@ describe('reticulumPeerStore', () => {
     const peer = useReticulumPeerStore.getState().getPeer(hash) as ReticulumContact | undefined;
     expect(peer?.last_heard).toBe(50);
     expect(peer?.is_contact).toBe(true);
-    expect(peer?.hops).toBe(2);
+    // The pending route patch wins without inheriting stale hashes.
+    expect(peer?.hops).toBe(5);
+    expect(peer?.interface).toBe('Moved');
+    expect(peer?.path_hash).toBeUndefined();
+    // A rename made while the save was pending is not rolled back.
+    expect(peer?.custom_display_name).toBe('Renamed');
   });
 
   it('stampHistoryPeer updates history and reticulumHashForNodeId finds history-only peers', () => {

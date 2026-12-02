@@ -1522,6 +1522,9 @@ export default function ConnectionPanel({
         setHttpAddress(loaded.httpAddress);
         setConnectionType('udp');
       } else if (loaded?.type === 'ble' || loaded?.type === 'serial') {
+        // Do not carry another protocol's address into MeshCom; UDP/KISS/NET Console
+        // fields must start empty until the user enters a gateway.
+        setHttpAddress('');
         setConnectionType(loaded.type);
       } else {
         setConnectionType('ble');

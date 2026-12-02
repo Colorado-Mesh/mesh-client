@@ -722,24 +722,33 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
     } catch (e) {
       set((s) => {
         const contacts = new Map(s.contacts);
-        if (priorContact) contacts.set(key, priorContact);
-        else contacts.delete(key);
+        if (priorContact) {
+          const currentContact = contacts.get(key);
+          const currentCustomName = currentContact?.custom_display_name;
+          contacts.set(key, {
+            ...priorContact,
+            // Keep a rename that landed while the contact write was pending.
+            custom_display_name:
+              currentContact && currentCustomName !== priorContact.custom_display_name
+                ? currentCustomName
+                : priorContact.custom_display_name,
+          });
+        } else {
+          contacts.delete(key);
+        }
         const peers = new Map(s.peers);
         if (priorPeer) {
           const current = peers.get(key);
+          const merged = mergeReticulumPeerRouteFields(priorPeer, current);
+          const currentCustomName = current?.custom_display_name;
           peers.set(key, {
-            ...priorPeer,
-            // Keep route/favorite updates that arrived while the DB write was pending.
-            ...(current
-              ? {
-                  hops: current.hops ?? priorPeer.hops,
-                  interface: current.interface ?? priorPeer.interface,
-                  path_hash: current.path_hash ?? priorPeer.path_hash,
-                  via_hash: current.via_hash ?? priorPeer.via_hash,
-                  last_seen: current.last_seen ?? priorPeer.last_seen,
-                  favorited: current.favorited ?? priorPeer.favorited,
-                }
-              : {}),
+            ...merged,
+            // Keep a rename that landed while the contact write was pending.
+            custom_display_name:
+              current && currentCustomName !== priorPeer.custom_display_name
+                ? currentCustomName
+                : priorPeer.custom_display_name,
+            favorited: current?.favorited ?? priorPeer.favorited,
           });
         } else {
           // The peer row existed only because of the optimistic insert.

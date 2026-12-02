@@ -31,7 +31,6 @@ import {
 } from '@/renderer/lib/flasher/provision';
 import {
   RNODE_BT_PAIRING_TIMEOUT_MS,
-  RNODE_COMMAND_TIMEOUT_MS,
   RNODE_POST_EEPROM_SETTLE_MS,
 } from '@/renderer/lib/flasher/rnode';
 import { RNodeBluetoothPairingSession } from '@/renderer/lib/flasher/rnodeBluetoothPairingSession';
@@ -62,28 +61,6 @@ export interface RNodeFlasherSectionProps {
   focusBluetoothNonce?: number;
   /** Optional host ref for the Bluetooth section (Admin scroll target). */
   bluetoothSectionRef?: RefObject<HTMLDivElement | null>;
-}
-
-/**
- * Bound an RNode command that is awaited before the pairing flow starts. `write()` has no
- * timeout; a stalled enable write must not keep the 90 s pairing wait from starting.
- */
-function withRNodeTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error('RNODE_COMMAND_TIMEOUT'));
-    }, timeoutMs);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (err: unknown) => {
-        clearTimeout(timer);
-        reject(err instanceof Error ? err : new Error(String(err)));
-      },
-    );
-  });
 }
 
 export function RNodeFlasherSection({
@@ -212,18 +189,23 @@ export function RNodeFlasherSection({
       setBusy(true);
       clearStatus();
       let port: SerialPort | null = null;
+      let rnode: Awaited<ReturnType<typeof connectRNode>> | null = null;
       try {
         port = await requestFlasherRNodePort(requestSerialPort);
         setFlasherSessionSerialPort(port);
-        const rnode = await connectRNode(port);
+        rnode = await connectRNode(port);
         await fn(rnode);
         await rnode.close();
+        rnode = null;
         return true;
       } catch (e) {
         console.debug('[renderer/components/flasher/RNodeFlasherSection] catch:', e);
 
         const statusText = humanizeFlasherError(e);
         showStatus(statusText, true);
+        // Release the RNode read loop (and any aborted writer) before the port close,
+        // otherwise Web Serial keeps the streams locked and the port stays stuck.
+        await rnode?.close();
         await safeCloseSerialPort(port);
         return false;
       } finally {
@@ -703,9 +685,9 @@ export function RNodeFlasherSection({
                 try {
                   // Firmware expects Bluetooth enabled before entering pairing mode; send the
                   // idempotent enable command first so Start pairing works on a fresh radio.
-                  // Bound the write: a stalled enable would otherwise keep the pairing timer
-                  // from ever starting.
-                  await withRNodeTimeout(rnode.enableBluetooth(), RNODE_COMMAND_TIMEOUT_MS);
+                  // RNode.write() is bounded by RNODE_COMMAND_TIMEOUT, so a stalled enable
+                  // rejects (and aborts the write) instead of skipping the pairing timer.
+                  await rnode.enableBluetooth();
                   await rnode.startBluetoothPairing((pin) => {
                     if (!attempt.isCurrent()) return;
                     attempt.clearTimer();

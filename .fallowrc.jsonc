@@ -47,6 +47,30 @@
     "pipx",
     "zig",
   ],
+  // RNode command methods are invoked through runWithRNode() callbacks in
+  // RNodeFlasherSection; the type-aware resolver currently reports no confirmed use, so
+  // the syntactic fallback marks the whole protocol class as unused.
+  "usedClassMembers": [
+    "getFirmwareVersion",
+    "getPlatform",
+    "disableBluetooth",
+    "enableBluetooth",
+    "setWifiMode",
+    "setWifiSsid",
+    "setWifiPsk",
+    "setWifiChannel",
+    "setWifiIpDhcp",
+    "setWifiNetmaskDhcp",
+    "setWifiStaticIp",
+    "setWifiStaticNetmask",
+    "readDeviceConfig",
+    "readDisplay",
+    "saveConfig",
+    "deleteConfig",
+    "wipeRom",
+    "setDisplayRotation",
+    "startDisplayReconditioning",
+  ],
   "ignoreExports": [
     // Named in exported component/hook signatures; removing `export` breaks declaration emit.
     { "file": "src/renderer/components/MapPanel.tsx", "exports": ["MapPanelProps"] },
