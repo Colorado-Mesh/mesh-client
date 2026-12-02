@@ -200,7 +200,7 @@ export function ReticulumNetworkPanel({
     network_identity: '',
     slow_rf_announce_filter: true,
     autoconnect_unverified_implementations: false,
-    enable_stamping: false,
+    enable_stamping: true,
     enforce_stamps: false,
     link_mtu_discovery: true,
   });

@@ -238,8 +238,9 @@ pub struct StackSettings {
     #[serde(default)]
     pub autoconnect_unverified_implementations: bool,
     /// Stamp destination announces and path requests (`[stamps]` + InitOptions).
-    /// Off by default (RNS 1.6.0 / Ratspeak 1.1.0).
-    #[serde(default)]
+    /// On by default to match Reticulum 1.6.1+; 1.6.2 transport nodes filter
+    /// unstamped announces (`Transport.STAMPS_ENFORCED`).
+    #[serde(default = "default_enable_stamping")]
     pub enable_stamping: bool,
     /// Drop announces/path/link requests that fail stamp cost checks.
     /// Off by default until RNS 1.6.2 phased enforcement.
@@ -251,6 +252,10 @@ pub struct StackSettings {
 }
 
 fn default_slow_rf_announce_filter() -> bool {
+    true
+}
+
+fn default_enable_stamping() -> bool {
     true
 }
 
@@ -272,7 +277,7 @@ impl Default for StackSettings {
             // Non-standard policy must default on even for struct-literal users.
             slow_rf_announce_filter: true,
             autoconnect_unverified_implementations: false,
-            enable_stamping: false,
+            enable_stamping: true,
             enforce_stamps: false,
             link_mtu_discovery: true,
         }
@@ -482,6 +487,10 @@ fn set_stack_settings_ex(
             .stamps
             .set("enforce_stamps", &bool_to_ini(settings.enforce_stamps));
     }
+    // Reticulum 1.6.2 stamps link requests even when a destination announces no
+    // link cost (`Transport.ALWAYS_STAMP_LRS`), and 1.6.2 peers enforce link
+    // stamps. Writing the key keeps rsReticulum's 1.6.1 default in sync.
+    parsed.stamps.set("always_stamp_lrs", &bool_to_ini(true));
     // Prefer the Python/manual key; drop the legacy alias so one source of truth remains.
     if parsed
         .reticulum
@@ -528,6 +537,7 @@ fn set_stack_settings_ex(
         validate_ini_scalar("network_identity", network_identity)?;
         parsed.reticulum.set("network_identity", network_identity);
     }
+    reconcile_static_transport_identity(&mut parsed);
     write_config(config_dir, &serialize_config(&parsed))
 }
 
@@ -559,6 +569,8 @@ pub fn import_config(
         }
     };
 
+    let mut merged = merged;
+    reconcile_static_transport_identity(&mut merged);
     write_config(config_dir, &serialize_config(&merged))?;
     // Normalize TCP enable keys after import (third-party INI often uses `enabled`).
     let _ = repair_tcp_blocks_in_config(config_dir);
@@ -586,6 +598,43 @@ fn merge_configs(existing: &mut ParsedConfig, incoming: &ParsedConfig) {
             existing.interfaces.push(iface.clone());
         }
     }
+}
+
+/// Reticulum 1.6.2 requires an explicit `static_transport_identity` before a
+/// non-transport instance may publish discoverable interfaces; it no longer
+/// turns the flag on for you. Add the key whenever a discoverable interface is
+/// configured with transport off. Never clear it: a stored transport identity
+/// is harmless and may be wanted later.
+fn reconcile_static_transport_identity(parsed: &mut ParsedConfig) {
+    let transport_off = !parsed
+        .reticulum
+        .get_bool("enable_transport")
+        .unwrap_or(false);
+    let any_discoverable = parsed
+        .interfaces
+        .iter()
+        .any(|block| block.get_bool("discoverable") == Some(true));
+    if transport_off && any_discoverable {
+        parsed
+            .reticulum
+            .set("static_transport_identity", &bool_to_ini(true));
+    }
+}
+
+/// Startup repair: persist `static_transport_identity = Yes` for configs that
+/// already have discoverable interfaces and transport off. Returns true when
+/// the file changed.
+pub fn repair_static_transport_identity_in_config(config_dir: &Path) -> Result<bool, String> {
+    let content = read_config(config_dir)?;
+    let mut parsed = parse_config(&content)?;
+    let before = parsed.reticulum.get_bool("static_transport_identity");
+    reconcile_static_transport_identity(&mut parsed);
+    let after = parsed.reticulum.get_bool("static_transport_identity");
+    if after == before {
+        return Ok(false);
+    }
+    write_config(config_dir, &serialize_config(&parsed))?;
+    Ok(true)
 }
 
 fn collect_unsupported_warnings(parsed: &ParsedConfig) -> Vec<String> {
@@ -651,11 +700,8 @@ fn stack_settings_from_parsed(parsed: &ParsedConfig) -> StackSettings {
             .reticulum
             .get_bool("autoconnect_unverified_implementations")
             .unwrap_or(false),
-        enable_stamping: parsed
-            .stamps
-            .get_bool("stamp_destinations")
-            .unwrap_or(false)
-            || parsed.stamps.get_bool("stamp_prs").unwrap_or(false),
+        enable_stamping: parsed.stamps.get_bool("stamp_destinations").unwrap_or(true)
+            || parsed.stamps.get_bool("stamp_prs").unwrap_or(true),
         enforce_stamps: parsed.stamps.get_bool("enforce_stamps").unwrap_or(false),
         // Absent key = discovery on (rsReticulum 1.5 default).
         link_mtu_discovery: parsed
@@ -1494,6 +1540,7 @@ pub fn add_interface_to_config(
         row.id = format!("{}-{}", row.id, &id[..4]);
     }
     parsed.interfaces.push(interface_row_to_block(&row));
+    reconcile_static_transport_identity(&mut parsed);
     write_config(config_dir, &serialize_config(&parsed))?;
     Ok(row)
 }
@@ -1619,6 +1666,7 @@ pub fn update_interface_in_config(
     validate_catalog_fields(&row)?;
 
     parsed.interfaces[idx] = interface_row_to_block(&row);
+    reconcile_static_transport_identity(&mut parsed);
     write_config(config_dir, &serialize_config(&parsed))?;
     Ok(row)
 }
@@ -3868,6 +3916,7 @@ loglevel = 4
         assert!(content.contains("[stamps]"), "{content}");
         assert!(content.contains("stamp_destinations = Yes"), "{content}");
         assert!(content.contains("stamp_prs = Yes"), "{content}");
+        assert!(content.contains("always_stamp_lrs = Yes"), "{content}");
         assert!(content.contains("link_mtu_discovery = Yes"), "{content}");
         let loaded = get_stack_settings(&dir).unwrap();
         assert_eq!(loaded.autoconnect_discovered_interfaces, 2);
@@ -3922,8 +3971,8 @@ loglevel = 4
         assert_eq!(updated.loglevel, 4);
         // Absent slow_rf_announce_filter key defaults on.
         assert!(updated.slow_rf_announce_filter);
-        // Absent stamps / MTU keys use RNS 1.6.0 defaults.
-        assert!(!updated.enable_stamping);
+        // Absent stamp keys default on (Reticulum 1.6.1+ emission); enforcement stays off.
+        assert!(updated.enable_stamping);
         assert!(!updated.enforce_stamps);
         assert!(updated.link_mtu_discovery);
         let _ = fs::remove_dir_all(&dir);
@@ -5072,6 +5121,79 @@ longitude = -105.0
         assert!(repair_ignore_config_warnings_in_config(&dir).unwrap());
         let disk = read_config(&dir).unwrap();
         assert!(disk.contains("ignore_config_warnings = Yes"), "{disk}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn repair_static_transport_identity_adds_key_for_discoverable_without_transport() {
+        let dir = fresh_config_dir();
+        write_config(
+            &dir,
+            r#"[reticulum]
+enable_transport = No
+[interfaces]
+[[LoRa]]
+type = RNodeInterface
+enabled = Yes
+port = /dev/ttyUSB0
+discoverable = Yes
+latitude = 40.0
+longitude = -105.0
+"#,
+        )
+        .unwrap();
+        assert!(repair_static_transport_identity_in_config(&dir).unwrap());
+        let disk = read_config(&dir).unwrap();
+        assert!(disk.contains("static_transport_identity = Yes"), "{disk}");
+        assert!(!repair_static_transport_identity_in_config(&dir).unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn repair_static_transport_identity_skips_transport_enabled() {
+        let dir = fresh_config_dir();
+        write_config(
+            &dir,
+            r#"[reticulum]
+enable_transport = Yes
+[interfaces]
+[[LoRa]]
+type = RNodeInterface
+enabled = Yes
+port = /dev/ttyUSB0
+discoverable = Yes
+latitude = 40.0
+longitude = -105.0
+"#,
+        )
+        .unwrap();
+        assert!(!repair_static_transport_identity_in_config(&dir).unwrap());
+        let disk = read_config(&dir).unwrap();
+        assert!(!disk.contains("static_transport_identity"), "{disk}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn repair_static_transport_identity_skips_without_discoverable() {
+        let dir = fresh_config_dir();
+        write_config(
+            &dir,
+            r#"[reticulum]
+enable_transport = No
+[interfaces]
+[[LoRa]]
+type = RNodeInterface
+enabled = Yes
+port = /dev/ttyUSB0
+discoverable = No
+latitude = 40.0
+longitude = -105.0
+"#,
+        )
+        .unwrap();
+        assert!(!repair_static_transport_identity_in_config(&dir).unwrap());
+        let disk = read_config(&dir).unwrap();
+        assert!(!disk.contains("static_transport_identity"), "{disk}");
         let _ = fs::remove_dir_all(&dir);
     }
 

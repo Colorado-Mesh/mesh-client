@@ -91,6 +91,10 @@ fn insert_dest_identity_bounded(cache: &mut HashMap<String, String>, dest: Strin
 }
 
 /// Build a broadcast `lxst.telephony` announce packet (lxmd delivery announce shape).
+///
+/// Production telephony announces come from rsLXST through `LinkManager`, which
+/// appends the Reticulum 1.6 stamp extension. This hand-built packet is only for
+/// tests and manual peer injection.
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn build_telephony_destination_announce_packet(
     identity: &Identity,
