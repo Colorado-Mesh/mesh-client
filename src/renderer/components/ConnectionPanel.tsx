@@ -5250,7 +5250,8 @@ export default function ConnectionPanel({
                   state.status === 'connecting' ||
                   ((connectionType === 'http' ||
                     connectionType === 'tcp' ||
-                    connectionType === 'udp') &&
+                    connectionType === 'udp' ||
+                    connectionType === 'netconsole') &&
                     !activeHostAddress.trim())
                 }
               >

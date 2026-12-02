@@ -37,13 +37,13 @@ export async function applyLxmaContactImport(opts: {
     };
   }
   try {
-    useReticulumPeerStore.getState().restoreDismissedContact(opts.destinationHash);
     await window.electronAPI.db.upsertReticulumDestination({
       destination_hash: opts.destinationHash,
       display_name: opts.displayName ?? null,
       last_heard: Math.floor(Date.now() / 1000),
       is_contact: true,
     });
+    useReticulumPeerStore.getState().restoreDismissedContact(opts.destinationHash);
     void refreshReticulumPeersFromSidecar({ forceRefresh: true }).catch((e: unknown) => {
       console.debug('[renderer/lib/meshClientDeepLinkApply] catch:', e);
     });
@@ -61,15 +61,15 @@ export async function applyLxmContactImport(opts: {
   asSavedContact?: boolean;
 }): Promise<DeepLinkApplyResult> {
   try {
-    if (opts.asSavedContact) {
-      useReticulumPeerStore.getState().restoreDismissedContact(opts.destinationHash);
-    }
     await window.electronAPI.db.upsertReticulumDestination({
       destination_hash: opts.destinationHash,
       display_name: opts.name ?? null,
       last_heard: Math.floor(Date.now() / 1000),
       ...(opts.asSavedContact ? { is_contact: true } : {}),
     });
+    if (opts.asSavedContact) {
+      useReticulumPeerStore.getState().restoreDismissedContact(opts.destinationHash);
+    }
     void refreshReticulumPeersFromSidecar({ forceRefresh: true }).catch((e: unknown) => {
       console.debug('[renderer/lib/meshClientDeepLinkApply] catch:', e);
     });

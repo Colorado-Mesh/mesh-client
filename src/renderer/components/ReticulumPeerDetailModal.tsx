@@ -82,11 +82,10 @@ export default function ReticulumPeerDetailModal({
   const identityId =
     getIdentityIdForProtocol('reticulum') ?? getOfflineIdentityIdForProtocol('reticulum');
   // Friends key on the LXMF delivery node id (Friends rows open DMs), not the raw path aspect.
+  // Resolve per render: the resolver reads identity activity, which loads asynchronously after
+  // the modal opens (a peerHash-only memo would keep the first, pre-activity answer).
   const friendIdentityId = getIdentityIdForProtocol('reticulum');
-  const friendDestination = useMemo(
-    () => resolveReticulumChatLxmfDestination(peerHash),
-    [peerHash],
-  );
+  const friendDestination = resolveReticulumChatLxmfDestination(peerHash);
   const friendNodeId =
     friendDestination.status === 'ok' ? reticulumHashToNodeId(friendDestination.hash) : null;
   const isFriend = useFriendsStore((s) =>

@@ -513,11 +513,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('db:getMeshcoreContacts', identityId),
     getMeshcomMessages: (identityId?: string, channelIdx?: number, limit?: number) =>
       ipcRenderer.invoke('db:getMeshcomMessages', identityId, channelIdx, limit),
-    getMeshcomMessageChannels: (identityId?: string) =>
+    getMeshcomMessageChannels: (identityId: string) =>
       ipcRenderer.invoke('db:getMeshcomMessageChannels', identityId),
-    clearMeshcomMessages: (identityId?: string) =>
+    clearMeshcomMessages: (identityId: string) =>
       ipcRenderer.invoke('db:clearMeshcomMessages', identityId),
-    clearMeshcomMessagesByChannel: (channelIdx: number, identityId?: string) =>
+    clearMeshcomMessagesByChannel: (channelIdx: number, identityId: string) =>
       ipcRenderer.invoke('db:clearMeshcomMessagesByChannel', channelIdx, identityId),
     saveMeshcomMessage: (message: {
       identity_id?: string | null;
@@ -553,7 +553,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     }) => ipcRenderer.invoke('db:saveMeshcomContact', contact),
     deleteMeshcomContact: (identityId: string, callsign: string) =>
       ipcRenderer.invoke('db:deleteMeshcomContact', identityId, callsign),
-    clearMeshcomContacts: (identityId?: string) =>
+    clearMeshcomContacts: (identityId: string) =>
       ipcRenderer.invoke('db:clearMeshcomContacts', identityId),
     rebindMeshcomIdentity: (fromId: string, toId: string) =>
       ipcRenderer.invoke('db:rebindMeshcomIdentity', fromId, toId),

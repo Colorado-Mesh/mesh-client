@@ -515,53 +515,56 @@ describe('MeshCom clear helpers', () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'mesh-mc-clear-'));
     try {
       const db = new NodeSqliteDB(path.join(dir, 'test.db'));
-      runSchemaUpgrade(db);
-      const insertMessage = db.prepare(
-        `INSERT INTO meshcom_messages (identity_id, text, channel_idx, timestamp)
-         VALUES (?, ?, ?, ?)`,
-      );
-      insertMessage.run('offline-meshcom', 'ALL', 0, 1);
-      insertMessage.run('offline-meshcom', 'DM', -1, 2);
-      insertMessage.run('offline-meshcom', 'GRC', 42, 3);
-      insertMessage.run('other', 'other', 0, 4);
+      try {
+        runSchemaUpgrade(db);
+        const insertMessage = db.prepare(
+          `INSERT INTO meshcom_messages (identity_id, text, channel_idx, timestamp)
+           VALUES (?, ?, ?, ?)`,
+        );
+        insertMessage.run('offline-meshcom', 'ALL', 0, 1);
+        insertMessage.run('offline-meshcom', 'DM', -1, 2);
+        insertMessage.run('offline-meshcom', 'GRC', 42, 3);
+        insertMessage.run('other', 'other', 0, 4);
 
-      expect(listMeshcomMessageChannelsOn(db, 'offline-meshcom')).toEqual([
-        { channel: -1 },
-        { channel: 0 },
-        { channel: 42 },
-      ]);
+        expect(listMeshcomMessageChannelsOn(db, 'offline-meshcom')).toEqual([
+          { channel: -1 },
+          { channel: 0 },
+          { channel: 42 },
+        ]);
 
-      expect(clearMeshcomMessagesByChannelOn(db, 'offline-meshcom', 0)).toBe(1);
-      expect(
-        db
-          .prepare('SELECT COUNT(*) AS cnt FROM meshcom_messages WHERE identity_id = ?')
-          .get('offline-meshcom'),
-      ).toEqual({ cnt: 2 });
-      expect(
-        db
-          .prepare('SELECT COUNT(*) AS cnt FROM meshcom_messages WHERE identity_id = ?')
-          .get('other'),
-      ).toEqual({ cnt: 1 });
+        expect(clearMeshcomMessagesByChannelOn(db, 'offline-meshcom', 0)).toBe(1);
+        expect(
+          db
+            .prepare('SELECT COUNT(*) AS cnt FROM meshcom_messages WHERE identity_id = ?')
+            .get('offline-meshcom'),
+        ).toEqual({ cnt: 2 });
+        expect(
+          db
+            .prepare('SELECT COUNT(*) AS cnt FROM meshcom_messages WHERE identity_id = ?')
+            .get('other'),
+        ).toEqual({ cnt: 1 });
 
-      expect(clearMeshcomMessagesOn(db, 'offline-meshcom')).toBe(2);
-      expect(
-        db
-          .prepare('SELECT COUNT(*) AS cnt FROM meshcom_messages WHERE identity_id = ?')
-          .get('other'),
-      ).toEqual({ cnt: 1 });
+        expect(clearMeshcomMessagesOn(db, 'offline-meshcom')).toBe(2);
+        expect(
+          db
+            .prepare('SELECT COUNT(*) AS cnt FROM meshcom_messages WHERE identity_id = ?')
+            .get('other'),
+        ).toEqual({ cnt: 1 });
 
-      const insertContact = db.prepare(
-        'INSERT INTO meshcom_contacts (callsign, identity_id, node_id) VALUES (?, ?, ?)',
-      );
-      insertContact.run('N0CALL', 'offline-meshcom', 1);
-      insertContact.run('N0CALL', 'other', 2);
-      expect(clearMeshcomContactsOn(db, 'offline-meshcom')).toBe(1);
-      expect(
-        db
-          .prepare('SELECT COUNT(*) AS cnt FROM meshcom_contacts WHERE identity_id = ?')
-          .get('other'),
-      ).toEqual({ cnt: 1 });
-      db.close();
+        const insertContact = db.prepare(
+          'INSERT INTO meshcom_contacts (callsign, identity_id, node_id) VALUES (?, ?, ?)',
+        );
+        insertContact.run('N0CALL', 'offline-meshcom', 1);
+        insertContact.run('N0CALL', 'other', 2);
+        expect(clearMeshcomContactsOn(db, 'offline-meshcom')).toBe(1);
+        expect(
+          db
+            .prepare('SELECT COUNT(*) AS cnt FROM meshcom_contacts WHERE identity_id = ?')
+            .get('other'),
+        ).toEqual({ cnt: 1 });
+      } finally {
+        db.close();
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

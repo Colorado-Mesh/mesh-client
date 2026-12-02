@@ -681,6 +681,7 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
     if (!key) throw new Error('invalid reticulum destination hash');
     const wasDismissed = get().dismissedContactHashes.has(key);
     const priorContact = get().contacts.get(key);
+    const priorPeer = get().peers.get(key);
     const peer = get().getPeer(key);
     const label = patch?.display_name ?? peer?.custom_display_name ?? peer?.display_name ?? null;
     const lastHeard = Math.max(
@@ -723,7 +724,28 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
         const contacts = new Map(s.contacts);
         if (priorContact) contacts.set(key, priorContact);
         else contacts.delete(key);
-        return { contacts, peersRevision: s.peersRevision + 1 };
+        const peers = new Map(s.peers);
+        if (priorPeer) {
+          const current = peers.get(key);
+          peers.set(key, {
+            ...priorPeer,
+            // Keep route/favorite updates that arrived while the DB write was pending.
+            ...(current
+              ? {
+                  hops: current.hops ?? priorPeer.hops,
+                  interface: current.interface ?? priorPeer.interface,
+                  path_hash: current.path_hash ?? priorPeer.path_hash,
+                  via_hash: current.via_hash ?? priorPeer.via_hash,
+                  last_seen: current.last_seen ?? priorPeer.last_seen,
+                  favorited: current.favorited ?? priorPeer.favorited,
+                }
+              : {}),
+          });
+        } else {
+          // The peer row existed only because of the optimistic insert.
+          peers.delete(key);
+        }
+        return { contacts, peers, peersRevision: s.peersRevision + 1 };
       });
       if (wasDismissed) {
         const dismissed = new Set(get().dismissedContactHashes);

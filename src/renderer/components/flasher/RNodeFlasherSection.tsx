@@ -31,6 +31,7 @@ import {
 } from '@/renderer/lib/flasher/provision';
 import {
   RNODE_BT_PAIRING_TIMEOUT_MS,
+  RNODE_COMMAND_TIMEOUT_MS,
   RNODE_POST_EEPROM_SETTLE_MS,
 } from '@/renderer/lib/flasher/rnode';
 import { RNodeBluetoothPairingSession } from '@/renderer/lib/flasher/rnodeBluetoothPairingSession';
@@ -61,6 +62,28 @@ export interface RNodeFlasherSectionProps {
   focusBluetoothNonce?: number;
   /** Optional host ref for the Bluetooth section (Admin scroll target). */
   bluetoothSectionRef?: RefObject<HTMLDivElement | null>;
+}
+
+/**
+ * Bound an RNode command that is awaited before the pairing flow starts. `write()` has no
+ * timeout; a stalled enable write must not keep the 90 s pairing wait from starting.
+ */
+function withRNodeTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('RNODE_COMMAND_TIMEOUT'));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      },
+    );
+  });
 }
 
 export function RNodeFlasherSection({
@@ -680,7 +703,9 @@ export function RNodeFlasherSection({
                 try {
                   // Firmware expects Bluetooth enabled before entering pairing mode; send the
                   // idempotent enable command first so Start pairing works on a fresh radio.
-                  await rnode.enableBluetooth();
+                  // Bound the write: a stalled enable would otherwise keep the pairing timer
+                  // from ever starting.
+                  await withRNodeTimeout(rnode.enableBluetooth(), RNODE_COMMAND_TIMEOUT_MS);
                   await rnode.startBluetoothPairing((pin) => {
                     if (!attempt.isCurrent()) return;
                     attempt.clearTimer();

@@ -639,6 +639,38 @@ describe('reticulumPeerStore', () => {
 
     expect(useReticulumPeerStore.getState().isContact(hash)).toBe(false);
     expect(useReticulumPeerStore.getState().dismissedContactHashes.has(hash)).toBe(true);
+    // The optimistic peer row must not survive a failed write either.
+    expect(useReticulumPeerStore.getState().getPeer(hash)).toBeUndefined();
+  });
+
+  it('saveContact failure restores prior peer history fields from a contact', async () => {
+    const hash = 'ef'.repeat(16);
+    const upsert = vi.fn().mockRejectedValue(new Error('db down'));
+    vi.stubGlobal('window', {
+      electronAPI: {
+        db: { upsertReticulumDestination: upsert },
+      },
+    });
+    const priorContact: ReticulumContact = {
+      destination_hash: hash,
+      display_name: 'Runr',
+      last_heard: 50,
+      is_contact: true,
+      hops: 2,
+    };
+    useReticulumPeerStore.setState({
+      peers: new Map([[hash, priorContact]]),
+      contacts: new Map([[hash, priorContact]]),
+      history: new Map(),
+      dismissedContactHashes: new Set(),
+    });
+
+    await expect(useReticulumPeerStore.getState().saveContact(hash)).rejects.toThrow('db down');
+
+    const peer = useReticulumPeerStore.getState().getPeer(hash) as ReticulumContact | undefined;
+    expect(peer?.last_heard).toBe(50);
+    expect(peer?.is_contact).toBe(true);
+    expect(peer?.hops).toBe(2);
   });
 
   it('stampHistoryPeer updates history and reticulumHashForNodeId finds history-only peers', () => {
