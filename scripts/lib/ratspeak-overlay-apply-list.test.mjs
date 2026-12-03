@@ -43,9 +43,10 @@ describe('ratspeak overlay apply list', () => {
     expect(list).toContain('apply-rsReticulum-response-resource-window-fast.sh');
     expect(list).toContain('apply-rsReticulum-rncp-picker-pinned-jail.sh');
     expect(list).toContain('apply-rsLXMF-link-delivery-has-pending-to.sh');
+    expect(list).toContain('apply-rsReticulum-nonexpanded-discovery-stamps.sh');
     expect(list).toContain('apply-rsLXMF-propagation-client-link-hops.sh');
+    expect(list).toContain('apply-rsLXMF-nonexpanded-stamp-generation.sh');
     expect(list).toContain('apply-rsNomad-picker-pinned-roots.sh');
-    expect(list).toContain('apply-rsNomad-request-outcome-reply-value.sh');
   });
 
   it('does not ship sunset pathless-link, announce-RF, or request-Resource overlays', () => {

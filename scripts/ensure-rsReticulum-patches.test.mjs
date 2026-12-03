@@ -78,6 +78,7 @@ const APPLY_SCRIPTS = [
   'apply-rsReticulum-response-resource-window-fast.sh',
   'apply-rsReticulum-rncp-picker-pinned-jail.sh',
   'apply-rsReticulum-rncp-inbound-admission.sh',
+  'apply-rsReticulum-nonexpanded-discovery-stamps.sh',
   'apply-rsLXMF-file-attachments-list.sh',
   'apply-rsLXMF-propagation-sync-peering.sh',
   'apply-rsLXMF-propagation-node-policy-setters.sh',
@@ -86,8 +87,8 @@ const APPLY_SCRIPTS = [
   'apply-rsLXMF-propagation-client-abort-transfer.sh',
   'apply-rsLXMF-propagation-client-lrproof-diagnostics.sh',
   'apply-rsLXMF-propagation-client-link-hops.sh',
+  'apply-rsLXMF-nonexpanded-stamp-generation.sh',
   'apply-rsNomad-picker-pinned-roots.sh',
-  'apply-rsNomad-request-outcome-reply-value.sh',
 ];
 
 /**
