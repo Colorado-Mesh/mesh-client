@@ -272,13 +272,16 @@ try {
       'dialog.prompt("foo")',
       'const prompt = "hello";',
       'setPromptOpen(true);',
+      'function prompt(message: string) { return message; }',
     ])('accepts %s', (source) => {
       expect(isFlagged(source)).toBe(false);
     });
 
     it.each([
       'window.prompt("Name", "index.mu")',
+      'window\n  .prompt("Name")',
       'globalThis.prompt("Name")',
+      'globalThis\n  .prompt("Name")',
       'const v = prompt("Name");',
     ])('rejects %s', (source) => {
       expect(isFlagged(source)).toBe(true);
