@@ -231,10 +231,11 @@ export function useMeshcoreContactCapacity(options: UseMeshcoreContactCapacityOp
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     return subscribeMeshcoreContactCountRefresh(() => {
       void refreshCount({ preserveOnError: true });
     });
-  }, [refreshCount]);
+  }, [enabled, refreshCount]);
 
   useEffect(() => {
     return subscribeMeshcoreRadioMaxContacts(() => {

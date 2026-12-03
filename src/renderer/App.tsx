@@ -1801,7 +1801,10 @@ function AppContent() {
     activeRuntime.selfNodeId,
     activeRuntime.state.myNodeNum,
   );
-  const activeOurPosition = asOurPosition(activeRuntime.ourPosition);
+  const activeOurPosition = useMemo(
+    () => asOurPosition(activeRuntime.ourPosition),
+    [activeRuntime.ourPosition],
+  );
   useWardriveIngest({
     identityId: focusedIdentityId,
     protocol,
@@ -1817,7 +1820,10 @@ function AppContent() {
     [activeRuntime.traceRouteResults],
   );
   const activeNeighborInfo = asNeighborInfoMap(activeRuntime.neighborInfo);
-  const activeChannelPills = asChannelIndexPills(activeRuntime.channels);
+  const activeChannelPills = useMemo(
+    () => asChannelIndexPills(activeRuntime.channels),
+    [activeRuntime.channels],
+  );
   const contactGroupsSelfId =
     typeof activeRuntime.selfNodeId === 'number' ? activeRuntime.selfNodeId : null;
   const contactGroups = useContactGroups(
@@ -5622,9 +5628,6 @@ function AppContent() {
     reticulum: sendReticulumMessage,
     meshcom: sendMeshcomMessage,
   });
-  const meshcoreRawPacketsRef = useRef(meshcoreRuntime.rawPackets);
-  const meshcoreChannelsRef = useRef(meshcoreRuntime.channels);
-  const meshtasticRawPacketsRef = useRef(meshtasticRuntime.rawPackets);
   const meshcomDeviceCommandsRef = useRef(meshcomPanelActions.deviceCommands);
   const meshcomOurPositionRef = useRef(meshcomRuntime.ourPosition);
   const meshcoreUiNodesRef = useRef(meshcoreUiNodes);
@@ -5642,9 +5645,6 @@ function AppContent() {
       reticulum: sendReticulumMessage,
       meshcom: sendMeshcomMessage,
     };
-    meshcoreRawPacketsRef.current = meshcoreRuntime.rawPackets;
-    meshcoreChannelsRef.current = meshcoreRuntime.channels;
-    meshtasticRawPacketsRef.current = meshtasticRuntime.rawPackets;
     meshcomDeviceCommandsRef.current = meshcomPanelActions.deviceCommands;
     meshcomOurPositionRef.current = meshcomRuntime.ourPosition;
     meshcoreUiNodesRef.current = meshcoreUiNodes;
@@ -5656,9 +5656,6 @@ function AppContent() {
     sendMeshcoreMessage,
     sendReticulumMessage,
     sendMeshcomMessage,
-    meshcoreRuntime.rawPackets,
-    meshcoreRuntime.channels,
-    meshtasticRuntime.rawPackets,
     meshcomPanelActions.deviceCommands,
     meshcomRuntime.ourPosition,
     meshcoreUiNodes,
@@ -5772,25 +5769,21 @@ function AppContent() {
   );
   const getMeshcoreReceptionStats = useCallback(
     (message: ChatMessage) =>
-      meshcoreMessageReceptionStats(
-        message,
-        meshcoreRawPacketsRef.current,
-        meshcoreChannelsRef.current,
-      ),
-    [],
+      meshcoreMessageReceptionStats(message, meshcoreRuntime.rawPackets, meshcoreRuntime.channels),
+    [meshcoreRuntime.rawPackets, meshcoreRuntime.channels],
   );
   const getMeshcoreMessageRoute = useCallback(
     (message: ChatMessage) =>
-      meshcoreChatMessageRoute(message, meshcoreRawPacketsRef.current, meshcoreChannelsRef.current),
-    [],
+      meshcoreChatMessageRoute(message, meshcoreRuntime.rawPackets, meshcoreRuntime.channels),
+    [meshcoreRuntime.rawPackets, meshcoreRuntime.channels],
   );
   const getMeshcomMessageRoute = useCallback(
     (message: ChatMessage) => meshcomChatMessageRoute(message),
     [],
   );
   const getMeshtasticMessageRoute = useCallback(
-    (message: ChatMessage) => meshtasticChatMessageRoute(message, meshtasticRawPacketsRef.current),
-    [],
+    (message: ChatMessage) => meshtasticChatMessageRoute(message, meshtasticRuntime.rawPackets),
+    [meshtasticRuntime.rawPackets],
   );
   const meshtasticChannelSecurityByIndex = useMemo(() => {
     const map = new Map<
@@ -6069,9 +6062,14 @@ function AppContent() {
     ],
   );
   const handleMeshcomSendPositionOnAir = useCallback(async () => {
+    const startSelfNodeNum = meshcomSelfNodeNumRef.current;
     const pos = asOurPosition(meshcomOurPositionRef.current);
     if (pos && Number.isFinite(pos.lat) && Number.isFinite(pos.lon)) {
       await meshcomPanelActions.sendPositionToDevice(pos.lat, pos.lon, pos.altitudeMeters);
+    }
+    // Never transmit --sendpos on a different MeshCom radio if the active radio changed mid-write.
+    if (meshcomSelfNodeNumRef.current !== startSelfNodeNum) {
+      return;
     }
     await meshcomDeviceCommandsRef.current.run('--sendpos');
   }, [meshcomPanelActions]);

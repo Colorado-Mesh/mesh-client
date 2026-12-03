@@ -1586,8 +1586,13 @@ function LoraConnectionPanelImpl({
   }, [protocol, setLastConnection, setConnectionHistory]);
 
   useEffect(() => {
-    // ConnectionPanel is one instance for every protocol. A Windows Reconnect that is
-    // still awaiting pair-state must not leave this panel stuck on Connecting.
+    // ConnectionPanel is one instance for every LoRa protocol and stays mounted (hidden) while
+    // viewing Reticulum. A Windows Reconnect still awaiting pair-state must be invalidated on
+    // protocol change or when parked so it cannot start a scan/connect after leaving the protocol
+    // (without touching an already established connection).
+    if (hidden) {
+      windowsReconnectAttemptRef.current = null;
+    }
     pendingPairBleDeviceRef.current = null;
     manualBleScanAttemptRef.current = 0;
     isAutoConnectingRef.current = false;
@@ -1603,7 +1608,7 @@ function LoraConnectionPanelImpl({
       windowsReconnectAttemptRef.current = null;
       isAutoConnectingRef.current = false;
     };
-  }, [protocol]);
+  }, [protocol, hidden]);
 
   // Update connection stage based on state transitions, and save last connection on success
   const prevProtocolForSaveRef = useRef(protocol);

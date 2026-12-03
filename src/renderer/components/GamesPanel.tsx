@@ -104,8 +104,12 @@ function GamesPanel({ isActive }: GamesPanelProps) {
   const [filter, setFilter] = useState<GamesFilter>('all');
   const [challengeHash, setChallengeHash] = useState('');
   const [challengeApp, setChallengeApp] = useState<GamesAppId>('ttt');
-  const [confirmResign, setConfirmResign] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmResignSessionId, setConfirmResignSessionId] = useState<string | null>(null);
+  const [confirmDeleteSessionId, setConfirmDeleteSessionId] = useState<string | null>(null);
+  const confirmResign =
+    confirmResignSessionId !== null && confirmResignSessionId === selectedSessionId;
+  const confirmDelete =
+    confirmDeleteSessionId !== null && confirmDeleteSessionId === selectedSessionId;
   const boardWrapRef = useRef<HTMLDivElement>(null);
   const celebratedWinsRef = useRef<Set<string>>(new Set());
   const celebrationRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -467,7 +471,7 @@ function GamesPanel({ isActive }: GamesPanelProps) {
                     aria-label={t('gamesPanel.resignAria')}
                     disabled={actionBusy}
                     onClick={() => {
-                      setConfirmResign(true);
+                      setConfirmResignSessionId(selectedSession.session_id);
                     }}
                   >
                     {t('gamesPanel.resign')}
@@ -553,7 +557,7 @@ function GamesPanel({ isActive }: GamesPanelProps) {
                 aria-label={t('gamesPanel.deleteSessionAria')}
                 disabled={actionBusy}
                 onClick={() => {
-                  setConfirmDelete(true);
+                  setConfirmDeleteSessionId(selectedSession.session_id);
                 }}
               >
                 {t('gamesPanel.deleteSession')}
@@ -569,10 +573,10 @@ function GamesPanel({ isActive }: GamesPanelProps) {
           confirmLabel={t('gamesPanel.resign')}
           danger
           onCancel={() => {
-            setConfirmResign(false);
+            setConfirmResignSessionId(null);
           }}
           onConfirm={() => {
-            setConfirmResign(false);
+            setConfirmResignSessionId(null);
             handleCommand(GAMES_CMD.RESIGN);
           }}
         />
@@ -584,10 +588,10 @@ function GamesPanel({ isActive }: GamesPanelProps) {
           confirmLabel={t('gamesPanel.deleteSession')}
           danger
           onCancel={() => {
-            setConfirmDelete(false);
+            setConfirmDeleteSessionId(null);
           }}
           onConfirm={() => {
-            setConfirmDelete(false);
+            setConfirmDeleteSessionId(null);
             void deleteGamesSession(selectedSession.session_id);
           }}
         />

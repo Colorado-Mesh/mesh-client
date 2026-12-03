@@ -70,18 +70,20 @@ export function useProtocolChatMessages(
   // `sending` window so it ages to `acked` even without another message or Room-node change.
   useEffect(() => {
     if (protocol !== 'meshcore' || !meshcoreRepaired) return;
+    const now = Date.now();
     let earliestTs = Infinity;
     for (const msg of meshcoreRepaired) {
       if (
         msg.status === 'sending' &&
         isMeshcoreRoomChatMessage(msg) &&
+        now - msg.timestamp <= MESHCORE_ROOM_STALE_SENDING_MS &&
         msg.timestamp < earliestTs
       ) {
         earliestTs = msg.timestamp;
       }
     }
     if (!Number.isFinite(earliestTs)) return;
-    const delayMs = Math.max(1, MESHCORE_ROOM_STALE_SENDING_MS - (Date.now() - earliestTs) + 1);
+    const delayMs = Math.max(1, MESHCORE_ROOM_STALE_SENDING_MS - (now - earliestTs) + 1);
     const timer = window.setTimeout(() => {
       setStaleRoomRepairTick((n) => n + 1);
     }, delayMs);

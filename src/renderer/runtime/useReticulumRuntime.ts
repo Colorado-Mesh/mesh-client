@@ -641,6 +641,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
   /** Bumped on disconnect/teardown so delayed interface refreshes cannot stamp stale queueStatus. */
   const queueRefreshGenerationRef = useRef(0);
   const peerRefreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const backgroundResumeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const diagnosticsRefreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const localInterfaceBurstCancelRef = useRef<(() => void) | null>(null);
   const localInterfacePollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -2227,6 +2228,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
         clearTimeout(peerRefreshDebounceRef.current);
         peerRefreshDebounceRef.current = null;
       }
+      if (backgroundResumeDebounceRef.current) {
+        clearTimeout(backgroundResumeDebounceRef.current);
+        backgroundResumeDebounceRef.current = null;
+      }
       if (diagnosticsRefreshDebounceRef.current) {
         clearTimeout(diagnosticsRefreshDebounceRef.current);
         diagnosticsRefreshDebounceRef.current = null;
@@ -2370,6 +2375,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
     if (peerRefreshDebounceRef.current) {
       clearTimeout(peerRefreshDebounceRef.current);
       peerRefreshDebounceRef.current = null;
+    }
+    if (backgroundResumeDebounceRef.current) {
+      clearTimeout(backgroundResumeDebounceRef.current);
+      backgroundResumeDebounceRef.current = null;
     }
     if (diagnosticsRefreshDebounceRef.current) {
       clearTimeout(diagnosticsRefreshDebounceRef.current);
@@ -2731,8 +2740,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
     }
     const onResumeBackground = () => {
       if (!shouldRunReticulumForegroundResumeRefresh()) return;
+      // Dedicated timer ref so live WS peer events (which use peerRefreshDebounceRef and skip
+      // Nomad on large meshes) cannot cancel foreground Nomad reconciliation or interface rearm.
       scheduleTrailingOnlyRefresh({
-        timerRef: peerRefreshDebounceRef,
+        timerRef: backgroundResumeDebounceRef,
         onRefresh: () => {
           if (!shouldRunReticulumExpensiveBackgroundWork() || !isReticulumProtocolVisible()) return;
           void (async () => {
@@ -2772,6 +2783,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       unsubVisible();
+      if (backgroundResumeDebounceRef.current) {
+        clearTimeout(backgroundResumeDebounceRef.current);
+        backgroundResumeDebounceRef.current = null;
+      }
     };
   }, [state.status, refreshContactsFromSidecar, syncDiagnosticsFromSidecar]);
 

@@ -139,4 +139,45 @@ describe('useProtocolChatMessages', () => {
       vi.useRealTimers();
     }
   });
+
+  it('repairs expired misfiled Room DMs to acked in one pass without looping timers', () => {
+    vi.useFakeTimers();
+    try {
+      const sentAt = 1_700_000_000_000;
+      vi.setSystemTime(sentAt + MESHCORE_ROOM_STALE_SENDING_MS + 10_000);
+      upsertNode(OFFLINE_MESHCORE_IDENTITY_ID, {
+        nodeId: 99,
+        longName: 'Lobby',
+        shortName: 'LBY',
+        hwModel: 'Room',
+        lastHeardAt: sentAt,
+      });
+      // Stored as a DM (`channelIndex: -1`) targeting a Room node, older than 30 s, still `sending`.
+      addMessage(OFFLINE_MESHCORE_IDENTITY_ID, {
+        id: 'mc-misfiled-old-room',
+        from: 1,
+        senderName: 'Me',
+        to: 99,
+        payload: 'stale misfiled post',
+        channelIndex: -1,
+        timestamp: sentAt,
+        status: 'sending',
+      });
+
+      const { result } = renderHook(() =>
+        useProtocolChatMessages('meshcore', OFFLINE_MESHCORE_IDENTITY_ID),
+      );
+      expect(result.current[0]?.roomServerId).toBe(99);
+      expect(result.current[0]?.status).toBe('acked');
+
+      const refAfterInitial = result.current;
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      // Must not spin a 1 ms rebuild timer.
+      expect(result.current).toBe(refAfterInitial);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

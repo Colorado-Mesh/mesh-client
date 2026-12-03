@@ -6017,6 +6017,7 @@ function ChatPanel({
         <ChatComposer
           className="mt-1 shrink-0"
           protocol={protocol}
+          identityId={identityId}
           viewKey={viewKey}
           isConnected={isConnected}
           connectionType={connectionType}

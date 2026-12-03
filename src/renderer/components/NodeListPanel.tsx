@@ -232,6 +232,7 @@ type DiagnosticRowsList = ReturnType<typeof useDiagnosticsStore.getState>['diagn
 const EMPTY_POSITION_HISTORY: PositionHistoryMap = new Map();
 const EMPTY_DIAGNOSTIC_ROWS: DiagnosticRowsList = [];
 const EMPTY_DM_PEER_INDEX = new Map<number, ChatDmPeerIndexEntry>();
+const EMPTY_DB_DM_PEERS: ChatDmPeerDbRow[] = [];
 
 interface NodeListCompareContext {
   listTab: NodeListTab;
@@ -486,7 +487,15 @@ function NodeListPanel({
   const nodeRedundancy = useDiagnosticsStore((s) => s.nodeRedundancy);
   const ourPositionReference = useDiagnosticsStore((s) => s.ourPositionReference);
   const [listTab, setListTab] = useState<NodeListTab>('all');
-  const [dbDmPeers, setDbDmPeers] = useState<ChatDmPeerDbRow[]>([]);
+  const dmPeersScopeKey = `${mode}:${myNodeNum}`;
+  const [dbDmPeersState, setDbDmPeersState] = useState<{
+    scopeKey: string;
+    rows: ChatDmPeerDbRow[];
+  }>(() => ({ scopeKey: dmPeersScopeKey, rows: EMPTY_DB_DM_PEERS }));
+  // Only merge cached DB rows that belong to the current protocol + radio so reusing the
+  // LoRa list across MT -> RN -> MC never leaks another protocol's peers while loading.
+  const dbDmPeers =
+    dbDmPeersState.scopeKey === dmPeersScopeKey ? dbDmPeersState.rows : EMPTY_DB_DM_PEERS;
   const [sortField, setSortField] = useState<SortField>('last_heard');
   const [sortAsc, setSortAsc] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -526,7 +535,8 @@ function NodeListPanel({
 
   const dmPeersLoadedKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    const key = `${mode}:${myNodeNum}:${dbHydrationRevision}`;
+    const scopeKey = `${mode}:${myNodeNum}`;
+    const key = `${scopeKey}:${dbHydrationRevision}`;
     // Skip re-fetching when parking (active true -> false) if this identity already loaded,
     // while still refreshing on initial mount and whenever the panel becomes active so DMs
     // persisted & evicted from memory while parked appear in History.
@@ -543,12 +553,20 @@ function NodeListPanel({
               : [];
         if (!cancelled) {
           const next = Array.isArray(rows) ? rows : [];
-          setDbDmPeers((prev) => (prev.length === 0 && next.length === 0 ? prev : next));
+          setDbDmPeersState((prev) =>
+            prev.scopeKey === scopeKey && prev.rows.length === 0 && next.length === 0
+              ? prev
+              : { scopeKey, rows: next },
+          );
         }
       } catch (e) {
         console.warn('mcL0488 [NodeListPanel] listDmPeers ' + errLikeToLogString(e));
         if (!cancelled) {
-          setDbDmPeers((prev) => (prev.length === 0 ? prev : []));
+          setDbDmPeersState((prev) =>
+            prev.scopeKey === scopeKey && prev.rows.length === 0
+              ? prev
+              : { scopeKey, rows: EMPTY_DB_DM_PEERS },
+          );
         }
       }
     })();
@@ -556,6 +574,26 @@ function NodeListPanel({
       cancelled = true;
     };
   }, [active, mode, myNodeNum, dbHydrationRevision]);
+
+  // MeshCom has no SQLite DM-peer IPC; keep recording live DM peers into sessionDmPeersRef
+  // while parked so messages evicted from the in-memory window remain in History on return.
+  useEffect(() => {
+    if (active || mode !== 'meshcom' || identityMessages.length === 0) return;
+    const fromMemory = buildChatDmPeerIndex(
+      messageRecordsToChatMessages(identityMessages),
+      ownNodeIdSet,
+      mode,
+    );
+    for (const [peerId, entry] of fromMemory) {
+      const prev = sessionDmPeersRef.current.get(peerId);
+      if (!prev || entry.lastMessageAt > prev.last_message_at) {
+        sessionDmPeersRef.current.set(peerId, {
+          node_id: peerId,
+          last_message_at: entry.lastMessageAt,
+        });
+      }
+    }
+  }, [active, identityMessages, mode, ownNodeIdSet]);
 
   const parkedDmPeerIndex = useMemo(
     () =>
