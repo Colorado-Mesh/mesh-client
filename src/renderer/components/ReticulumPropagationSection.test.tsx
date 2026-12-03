@@ -1,7 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
 
+import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
 import {
   RETICULUM_PROPAGATION_NOTICE_DISMISSED_KEY,
   useReticulumPropagationStore,
@@ -740,5 +742,57 @@ describe('ReticulumPropagationSection', () => {
     render(<ReticulumPropagationSection embedded onOpenInterfaces={vi.fn()} />);
     expect(await screen.findByTestId('propagation-establish-recovery')).toBeInTheDocument();
     expect(screen.getByText('reticulumPropagation.establishRecoveryTitle')).toBeInTheDocument();
+  });
+
+  it('shows overview guidance and lets Off-mode users switch to Auto in one click', async () => {
+    const user = userEvent.setup();
+    const setModeOnSidecar = vi.mocked(useReticulumPropagationStore.getState().setModeOnSidecar);
+    const { container } = render(<ReticulumPropagationSection embedded />);
+
+    expect(screen.getByText('reticulumPropagation.overviewHint')).toBeInTheDocument();
+    expect(screen.getByText('reticulumPropagation.modeOffGuidanceHint')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'reticulumPropagation.modeSwitchManualAria' }),
+    ).not.toBeInTheDocument();
+
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(
+      screen.getByRole('button', { name: 'reticulumPropagation.modeSwitchAutoAria' }),
+    );
+    await waitFor(() => {
+      expect(setModeOnSidecar).toHaveBeenCalledWith('auto');
+    });
+    expect(useReticulumPropagationStore.getState().propagationMode).toBe('auto');
+    expect(screen.queryByText('reticulumPropagation.modeOffGuidanceHint')).not.toBeInTheDocument();
+  });
+
+  it('warns when a Preferred node is saved while mode is Off and offers Switch to Manual', async () => {
+    const user = userEvent.setup();
+    const setModeOnSidecar = vi.mocked(useReticulumPropagationStore.getState().setModeOnSidecar);
+    useReticulumPropagationStore.setState({ preferredId: 'pn-aabb1111' });
+    const { container } = render(<ReticulumPropagationSection embedded />);
+
+    expect(
+      screen.getByText('reticulumPropagation.modeOffPreferredInactiveHint'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'reticulumPropagation.modeSwitchAutoAria' }),
+    ).toBeInTheDocument();
+
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(
+      screen.getByRole('button', { name: 'reticulumPropagation.modeSwitchManualAria' }),
+    );
+    await waitFor(() => {
+      expect(setModeOnSidecar).toHaveBeenCalledWith('manual');
+    });
+    expect(useReticulumPropagationStore.getState().propagationMode).toBe('manual');
+    expect(
+      screen.queryByText('reticulumPropagation.modeOffPreferredInactiveHint'),
+    ).not.toBeInTheDocument();
   });
 });

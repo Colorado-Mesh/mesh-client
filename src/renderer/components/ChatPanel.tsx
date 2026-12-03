@@ -6079,6 +6079,7 @@ function ChatPanel({
                   identityId={identityId}
                   destination={activeDmNode}
                   disabled={composerDisabled || !isConnected || !reticulumStackLive}
+                  onOpenPropagationSettings={onOpenPropagationSettings}
                 />
               ) : null}
               {mecpComposeEnabled ? (

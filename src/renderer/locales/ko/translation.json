@@ -5931,7 +5931,14 @@
     "establishRecoveryOpenInterfaces": "인터페이스 열기",
     "establishRecoveryOpenInterfacesAria": "연결 인터페이스를 열어 TCP 백본 조정",
     "syncRequestFailed": "전파 동기화가 노드에 도달했지만 요청이 완료되지 않았습니다. 다음 동기화에서 다시 시도됩니다.",
-    "syncEstablishTimeout": "이 노드에 대한 링크를 설정하는 동안 전파 동기화 시간이 초과되었습니다. 속도가 느리거나 연결할 수 없을 수 있습니다. 다른 노드는 여전히 작동할 수 있습니다."
+    "syncEstablishTimeout": "이 노드에 대한 링크를 설정하는 동안 전파 동기화 시간이 초과되었습니다. 속도가 느리거나 연결할 수 없을 수 있습니다. 다른 노드는 여전히 작동할 수 있습니다.",
+    "overviewHint": "전파 노드는 피어가 오프라인이거나 직접 연결할 수 없는 경우 LXMF DM을 보관하고 전달합니다. 대부분의 사용자는 전파 모드를 자동 으로 설정하면 됩니다. 수동으로 노드를 설정할 필요가 없습니다. 특정 전파 노드를 고정하려는 경우에만 수동을 사용하세요.",
+    "modeOffGuidanceHint": "전파가 꺼져 있습니다(직접 DM만). 자동 오프라인 DM 전송을 원하시면 '자동'으로, 특정 노드를 선택하려면 '수동'으로 전환하세요.",
+    "modeOffPreferredInactiveHint": "전파 모드가 꺼져 있으므로 선호 노드가 아직 오프라인 DM에 대해 활성화되지 않았습니다.",
+    "modeSwitchAuto": "자동 사용(권장)",
+    "modeSwitchAutoAria": "전파 모드를 자동으로 전환",
+    "modeSwitchManual": "MANUAL 모드 변경",
+    "modeSwitchManualAria": "전파 모드를 수동으로 전환"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "RMAP v4 검색",

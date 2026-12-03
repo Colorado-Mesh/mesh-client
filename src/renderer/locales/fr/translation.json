@@ -5931,7 +5931,14 @@
     "establishRecoveryOpenInterfaces": "interfaces ouverts",
     "establishRecoveryOpenInterfacesAria": "Ouvrir les interfaces de connexion pour ajuster les backbones TCP",
     "syncRequestFailed": "La synchronisation de la propagation a atteint le nœud, mais la demande n'a pas abouti. Il réessayera lors de la prochaine synchronisation.",
-    "syncEstablishTimeout": "La synchronisation de la propagation a expiré lors de l'établissement d'un lien vers ce nœud — il peut être lent ou inaccessible. D'autres nœuds peuvent encore fonctionner."
+    "syncEstablishTimeout": "La synchronisation de la propagation a expiré lors de l'établissement d'un lien vers ce nœud — il peut être lent ou inaccessible. D'autres nœuds peuvent encore fonctionner.",
+    "overviewHint": "Les nœuds de propagation conservent et transmettent les LXMF MD lorsqu’un pair est hors ligne ou directement inaccessible. Pour la plupart des utilisateurs, définissez le mode de propagation sur Auto : aucune configuration manuelle des nœuds n'est nécessaire. N'utilisez le mode Manuel que si vous souhaitez épingler un nœud de propagation spécifique.",
+    "modeOffGuidanceHint": "La propagation est désactivée (messages directs uniquement). Passez en mode Auto pour la remise automatique des messages directs hors ligne, ou en mode Manuel pour choisir un nœud spécifique.",
+    "modeOffPreferredInactiveHint": "Le mode de propagation est désactivé, de sorte que votre nœud préféré n'est pas encore actif pour les messages directs hors ligne.",
+    "modeSwitchAuto": "Utiliser le mode automatique (recommandé)",
+    "modeSwitchAutoAria": "Passer en mode de propagation automatique",
+    "modeSwitchManual": "Passer au manuel?",
+    "modeSwitchManualAria": "Passer en mode de propagation manuel"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "Découverte RMAP v4",

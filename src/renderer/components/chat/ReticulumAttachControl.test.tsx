@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
+import { RETICULUM_NO_PROPAGATION_TOAST_DURATION_MS } from '@/renderer/lib/timeConstants';
 import { useReticulumAttachmentSendStore } from '@/renderer/stores/reticulumAttachmentSendStore';
 
 const addToast = vi.fn();
@@ -30,9 +31,14 @@ beforeEach(() => {
   useReticulumAttachmentSendStore.getState().reset();
 });
 
-function renderControl(disabled = false) {
+function renderControl(disabled = false, onOpenPropagationSettings?: () => void) {
   const view = render(
-    <ReticulumAttachControl identityId={IDENTITY} destination={DEST} disabled={disabled} />,
+    <ReticulumAttachControl
+      identityId={IDENTITY}
+      destination={DEST}
+      disabled={disabled}
+      onOpenPropagationSettings={onOpenPropagationSettings}
+    />,
   );
   hydrateAxeThemeColors(view.container);
   return view;
@@ -108,6 +114,31 @@ describe('ReticulumAttachControl', () => {
     });
     await waitFor(() => {
       expect(addToast).toHaveBeenCalledWith('chatPanel.reticulumNoPropagationNode', 'error');
+    });
+  });
+
+  it('attaches setup action to no_propagation_node toast when callback is provided', async () => {
+    const onOpenPropagation = vi.fn();
+    sendMock.mockImplementationOnce((opts: { onFailure: (r: string) => void }) => {
+      opts.onFailure('no_propagation_node');
+      return Promise.resolve(false);
+    });
+    renderControl(false, onOpenPropagation);
+    fireEvent.change(screen.getByTestId('reticulum-attach-file-input'), {
+      target: { files: [new File(['x'], 'a.txt')] },
+    });
+    await waitFor(() => {
+      expect(addToast).toHaveBeenCalledWith(
+        'chatPanel.reticulumNoPropagationNode',
+        'error',
+        RETICULUM_NO_PROPAGATION_TOAST_DURATION_MS,
+        {
+          action: {
+            label: 'reticulumPropagation.notice.openSettings',
+            onClick: onOpenPropagation,
+          },
+        },
+      );
     });
   });
 

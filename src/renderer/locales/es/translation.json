@@ -5931,7 +5931,14 @@
     "establishRecoveryOpenInterfaces": "Interfaces abiertas",
     "establishRecoveryOpenInterfacesAria": "Interfaces de conexión abiertas para ajustar los backbones TCP",
     "syncRequestFailed": "La sincronización de propagación ha llegado al nodo, pero la solicitud no se ha completado. Volverá a intentarlo en la próxima sincronización.",
-    "syncEstablishTimeout": "La sincronización de propagación se ha agotado al establecer un enlace a este nodo; puede ser lenta o inalcanzable. Es posible que otros nodos sigan funcionando."
+    "syncEstablishTimeout": "La sincronización de propagación se ha agotado al establecer un enlace a este nodo; puede ser lenta o inalcanzable. Es posible que otros nodos sigan funcionando.",
+    "overviewHint": "Los nodos de propagación retienen y reenvían LXMF MD cuando un par está desconectado o no se puede acceder a él directamente. Para la mayoría de los usuarios, establezca el modo de propagación en «Automático»; no es necesaria ninguna configuración manual de los nodos. Utilice el modo Manual solo si desea anclar un nodo de propagación específico.",
+    "modeOffGuidanceHint": "La propagación está desactivada (solo mensajes directos). Cambie a «Automático» para la entrega automática de mensajes directos sin conexión o a «Manual» para elegir un nodo específico.",
+    "modeOffPreferredInactiveHint": "El modo de propagación está desactivado, por lo que su nodo preferido aún no está activo para los mensajes directos sin conexión.",
+    "modeSwitchAuto": "Usar el modo automático (recomendado)",
+    "modeSwitchAutoAria": "Cambiar el modo de propagación a «Automático»",
+    "modeSwitchManual": "Cambiar al modo manual:",
+    "modeSwitchManualAria": "Cambiar el modo de propagación a Manual"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "Descubrimiento de RMAP v4",

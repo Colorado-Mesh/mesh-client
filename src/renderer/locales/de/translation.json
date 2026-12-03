@@ -5931,7 +5931,14 @@
     "establishRecoveryOpenInterfaces": "Offene Schnittstellen",
     "establishRecoveryOpenInterfacesAria": "Öffnen Sie Verbindungsschnittstellen, um TCP-Backbones anzupassen",
     "syncRequestFailed": "Die Propagationssynchronisierung erreichte den Knoten, aber die Anforderung wurde nicht abgeschlossen. Es wird bei der nächsten Synchronisierung erneut versucht.",
-    "syncEstablishTimeout": "Zeitüberschreitung der Ausbreitungssynchronisation beim Herstellen einer Verbindung zu diesem Knoten — es kann langsam oder nicht erreichbar sein. Andere Knoten können noch funktionieren."
+    "syncEstablishTimeout": "Zeitüberschreitung der Ausbreitungssynchronisation beim Herstellen einer Verbindung zu diesem Knoten — es kann langsam oder nicht erreichbar sein. Andere Knoten können noch funktionieren.",
+    "overviewHint": "Propagationsknoten halten LXMF-DMs zurück und leiten sie weiter, wenn ein Peer offline oder direkt nicht erreichbar ist. Für die meisten Benutzer sollte der Verbreitungsmodus auf „Automatisch“ eingestellt werden – eine manuelle Knoteneinrichtung ist nicht erforderlich. Verwenden Sie „Manuell“ nur, wenn Sie einen bestimmten Verbreitungsknoten festlegen möchten.",
+    "modeOffGuidanceHint": "Die Weiterleitung ist deaktiviert (nur direkte DMs). Wechseln Sie zu „Automatisch“ für die automatische Offline-DM-Zustellung oder zu „Manuell“, um einen bestimmten Knoten auszuwählen.",
+    "modeOffPreferredInactiveHint": "Der Verbreitungsmodus ist deaktiviert, sodass Ihr bevorzugter Knoten noch nicht für Offline-DMs aktiv ist.",
+    "modeSwitchAuto": "automatisch (empfohlen)",
+    "modeSwitchAutoAria": "Ausbreitungsmodus auf „Automatisch“ umschalten",
+    "modeSwitchManual": "Wechsel in Handbetrieb",
+    "modeSwitchManualAria": "Übertragungsmodus auf „Manuell“ umschalten"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "RMAP v4 Entdeckung",

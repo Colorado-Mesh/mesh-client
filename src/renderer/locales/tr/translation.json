@@ -5931,7 +5931,14 @@
     "establishRecoveryOpenInterfaces": "Açık Arayüzler",
     "establishRecoveryOpenInterfacesAria": "TCP omurgalarını ayarlamak için Bağlantı Arayüzlerini açın",
     "syncRequestFailed": "Yayılma senkronizasyonu düğüme ulaştı, ancak istek tamamlanmadı. Bir sonraki senkronizasyonda tekrar deneyecektir.",
-    "syncEstablishTimeout": "Bu düğüme bir bağlantı kurulurken yayılım senkronizasyonu zaman aşımına uğradı — yavaş veya ulaşılamaz olabilir. Diğer düğümler hala çalışıyor olabilir."
+    "syncEstablishTimeout": "Bu düğüme bir bağlantı kurulurken yayılım senkronizasyonu zaman aşımına uğradı — yavaş veya ulaşılamaz olabilir. Diğer düğümler hala çalışıyor olabilir.",
+    "overviewHint": "Yayılma düğümleri, bir eş çevrim dışı olduğunda veya doğrudan ulaşılamadığında LXMF DM'lerini tutar ve iletir. Çoğu kullanıcı için Yayılma modunu Otomatik olarak ayarlayın; manuel düğüm kurulumu gerekmez. Yalnızca belirli bir yayılma düğümünü sabitlemek istiyorsanız Manuel seçeneğini kullanın.",
+    "modeOffGuidanceHint": "Yayma Kapalı (yalnızca doğrudan DM'ler). Otomatik çevrim dışı DM teslimatı için Otomatik seçeneğine veya belirli bir düğüm seçmek için Manuel seçeneğine geçin.",
+    "modeOffPreferredInactiveHint": "Yayma modu Kapalı olduğundan Tercih edilen düğümünüz henüz çevrim dışı DM'ler için etkin değil.",
+    "modeSwitchAuto": "Otomatik (Önerilen)",
+    "modeSwitchAutoAria": "Yayılma modunu Otomatik olarak değiştirin",
+    "modeSwitchManual": "Manuel moduna geç",
+    "modeSwitchManualAria": "Yayılma modunu Manuel olarak değiştirin"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "RMAP v4 keşfi",

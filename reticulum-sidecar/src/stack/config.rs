@@ -4021,7 +4021,10 @@ loglevel = 4
         assert!(content.contains("link_mtu_discovery = Yes"), "{content}");
         let loaded = get_stack_settings(&dir).unwrap();
         assert_eq!(loaded.autoconnect_discovered_interfaces, 2);
-        assert_eq!(loaded.required_discovery_value, 18.0);
+        assert_eq!(
+            loaded.required_discovery_value.to_bits(),
+            18.0_f64.to_bits()
+        );
         assert!(loaded.enable_stamping);
         assert!(!loaded.enforce_stamps);
         assert!(loaded.link_mtu_discovery);
@@ -4063,7 +4066,10 @@ loglevel = 4
         assert!(updated.share_instance);
         assert_eq!(updated.announce_interval_sec, 600);
         assert_eq!(updated.autoconnect_discovered_interfaces, 3);
-        assert_eq!(updated.required_discovery_value, 18.0);
+        assert_eq!(
+            updated.required_discovery_value.to_bits(),
+            18.0_f64.to_bits()
+        );
         assert_eq!(
             updated.interface_discovery_sources,
             "521c87a83afb8f29e4455e77930b973b"
@@ -4200,8 +4206,8 @@ loglevel = 4
         );
         let loaded = get_stack_settings(&dir).unwrap();
         assert_eq!(
-            loaded.required_discovery_value,
-            default_required_discovery_value()
+            loaded.required_discovery_value.to_bits(),
+            default_required_discovery_value().to_bits()
         );
         let _ = fs::remove_dir_all(&dir);
     }
@@ -4229,8 +4235,8 @@ loglevel = 4
         )
         .unwrap();
         assert_eq!(
-            updated.required_discovery_value,
-            default_required_discovery_value()
+            updated.required_discovery_value.to_bits(),
+            default_required_discovery_value().to_bits()
         );
         let content = read_config(&dir).unwrap();
         assert!(
@@ -4248,7 +4254,10 @@ loglevel = 4
             },
         )
         .unwrap();
-        assert_eq!(positive.required_discovery_value, 18.5);
+        assert_eq!(
+            positive.required_discovery_value.to_bits(),
+            18.5_f64.to_bits()
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

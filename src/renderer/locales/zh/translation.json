@@ -5931,7 +5931,14 @@
     "establishRecoveryOpenInterfaces": "打开接口",
     "establishRecoveryOpenInterfacesAria": "打开连接接口以调整TCP骨干网",
     "syncRequestFailed": "传播同步到达节点，但请求未完成。它将在下一次同步时重试。",
-    "syncEstablishTimeout": "建立到此节点的链接时，传播同步超时—它可能很慢或无法访问。其他节点可能仍然有效。"
+    "syncEstablishTimeout": "建立到此节点的链接时，传播同步超时—它可能很慢或无法访问。其他节点可能仍然有效。",
+    "overviewHint": "当对等方处于离线状态或无法直接访问时，传播节点会保留并转发LXMF个 DM。对于大多数用户，请将传播模式设置为“自动”——无需手动设置节点。仅当您想固定特定传播节点时，才使用“手动”。",
+    "modeOffGuidanceHint": "传播已关闭（仅限直接 DM）。切换到“自动”以自动离线传送 DM，或切换到“手动”以选择特定节点。",
+    "modeOffPreferredInactiveHint": "传播模式已关闭，因此您的首选节点尚未对离线私信启用。",
+    "modeSwitchAuto": "使用自动模式（推荐）",
+    "modeSwitchAutoAria": "将传播模式切换为“自动”",
+    "modeSwitchManual": "切换到手动模式",
+    "modeSwitchManualAria": "将传播模式切换为“手动”"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "RMAP v4发现",

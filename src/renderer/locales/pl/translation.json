@@ -6015,7 +6015,14 @@
     "establishRecoveryOpenInterfaces": "Otwarte interfejsy",
     "establishRecoveryOpenInterfacesAria": "Otwórz interfejsy połączeń, aby dostosować szkielety TCP",
     "syncRequestFailed": "Synchronizacja propagacji dotarła do węzła, ale żądanie nie zostało zakończone. Spróbuje ponownie przy następnej synchronizacji.",
-    "syncEstablishTimeout": "Synchronizacja propagacji przekroczyła limit czasu podczas ustanawiania łącza do tego węzła — może być powolna lub nieosiągalna. Inne węzły mogą nadal działać."
+    "syncEstablishTimeout": "Synchronizacja propagacji przekroczyła limit czasu podczas ustanawiania łącza do tego węzła — może być powolna lub nieosiągalna. Inne węzły mogą nadal działać.",
+    "overviewHint": "Węzły propagacji przechowują i przekazują wiadomości bezpośrednie LXMF, gdy partner jest offline lub nie można się z nim bezpośrednio połączyć. W przypadku większości użytkowników należy ustawić tryb propagacji na „Automatyczny” – ręczna konfiguracja węzła nie jest wymagana. Używaj trybu ręcznego tylko wtedy, gdy chcesz przypiąć konkretny węzeł propagacji.",
+    "modeOffGuidanceHint": "Propagacja jest wyłączona (tylko bezpośrednie wiadomości DM). Przełącz na tryb automatyczny, aby włączyć automatyczne dostarczanie wiadomości bezpośrednich w trybie offline, lub na tryb ręczny, aby wybrać konkretny węzeł.",
+    "modeOffPreferredInactiveHint": "Tryb propagacji jest wyłączony, więc Twój preferowany węzeł nie jest jeszcze aktywny dla wiadomości bezpośrednich offline.",
+    "modeSwitchAuto": "Użyj opcji „Automatycznie” (zalecane)",
+    "modeSwitchAutoAria": "Przełącz tryb propagacji na Automatyczny",
+    "modeSwitchManual": "Przełączyć do trybu ręcznego",
+    "modeSwitchManualAria": "Przełącz tryb propagacji na ręczny"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "Wykrywanie RMAP v4",

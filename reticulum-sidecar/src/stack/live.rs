@@ -4532,7 +4532,10 @@ impl LiveBridge {
             .unwrap_or((false, false));
 
         let preferred_pn_hash = {
-            let router = self.router.lock().await;
+            let mut router = self.router.lock().await;
+            if let Ok(driver) = self.outbound.lock() {
+                driver.ensure_router_pn_for_dispatch(&mut router);
+            }
             router.outbound_propagation_node.map(hex::encode)
         };
         let preferred_pn_set = preferred_pn_hash.is_some();
@@ -4612,6 +4615,15 @@ impl LiveBridge {
 
         let (send_result, game_retains) = {
             let mut router = self.router.lock().await;
+            let msg_id = msg.message_id();
+            if delivery_method == DeliveryMethod::Propagated
+                && let Ok(mut driver) = self.outbound.lock()
+            {
+                driver.ensure_router_pn_for_dispatch(&mut router);
+                if let Some(pn_hash) = router.outbound_propagation_node {
+                    let _ = driver.register_initial_propagated_target(msg_id, pn_hash);
+                }
+            }
             let res = router.try_send(msg);
             let mut retains = Vec::new();
             if res.is_ok()
@@ -4619,6 +4631,11 @@ impl LiveBridge {
             {
                 driver.process_tick(&mut router, &self.event_tx);
                 retains = lxmf_outbound::LxmfOutboundDriver::take_destination_retains(&mut router);
+            } else if res.is_err()
+                && delivery_method == DeliveryMethod::Propagated
+                && let Ok(mut driver) = self.outbound.lock()
+            {
+                driver.clear_propagated_target(msg_id);
             }
             (res, retains)
         };
@@ -4672,9 +4689,23 @@ impl LiveBridge {
 
         let resend_retains = {
             let mut router = self.router.lock().await;
-            router
-                .try_send(msg)
-                .map_err(|e| format!("lxmf game resend: {e:?}"))?;
+            let msg_id = msg.message_id();
+            if delivery_method == DeliveryMethod::Propagated
+                && let Ok(mut driver) = self.outbound.lock()
+            {
+                driver.ensure_router_pn_for_dispatch(&mut router);
+                if let Some(pn_hash) = router.outbound_propagation_node {
+                    let _ = driver.register_initial_propagated_target(msg_id, pn_hash);
+                }
+            }
+            if let Err(e) = router.try_send(msg) {
+                if delivery_method == DeliveryMethod::Propagated
+                    && let Ok(mut driver) = self.outbound.lock()
+                {
+                    driver.clear_propagated_target(msg_id);
+                }
+                return Err(format!("lxmf game resend: {e:?}"));
+            }
             if let Ok(mut driver) = self.outbound.lock() {
                 driver.process_tick(&mut router, &self.event_tx);
                 lxmf_outbound::LxmfOutboundDriver::take_destination_retains(&mut router)
@@ -4717,7 +4748,10 @@ impl LiveBridge {
         let delivery_method = if has_path {
             DeliveryMethod::Direct
         } else {
-            let router = self.router.lock().await;
+            let mut router = self.router.lock().await;
+            if let Ok(driver) = self.outbound.lock() {
+                driver.ensure_router_pn_for_dispatch(&mut router);
+            }
             if router.outbound_propagation_node.is_some() {
                 DeliveryMethod::Propagated
             } else {
@@ -4751,9 +4785,23 @@ impl LiveBridge {
             )?
         };
         let mut router = self.router.lock().await;
-        router
-            .try_send(msg)
-            .map_err(|e| format!("lxmf reaction send: {e:?}"))?;
+        let msg_id = msg.message_id();
+        if delivery_method == DeliveryMethod::Propagated
+            && let Ok(mut driver) = self.outbound.lock()
+        {
+            driver.ensure_router_pn_for_dispatch(&mut router);
+            if let Some(pn_hash) = router.outbound_propagation_node {
+                let _ = driver.register_initial_propagated_target(msg_id, pn_hash);
+            }
+        }
+        if let Err(e) = router.try_send(msg) {
+            if delivery_method == DeliveryMethod::Propagated
+                && let Ok(mut driver) = self.outbound.lock()
+            {
+                driver.clear_propagated_target(msg_id);
+            }
+            return Err(format!("lxmf reaction send: {e:?}"));
+        }
 
         let ts_ms = (std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -5838,7 +5886,10 @@ impl LiveBridge {
             .unwrap_or((false, false));
 
         let preferred_pn_hash = {
-            let router = self.router.lock().await;
+            let mut router = self.router.lock().await;
+            if let Ok(driver) = self.outbound.lock() {
+                driver.ensure_router_pn_for_dispatch(&mut router);
+            }
             router.outbound_propagation_node.map(hex::encode)
         };
         let preferred_pn_set = preferred_pn_hash.is_some();
@@ -5873,7 +5924,7 @@ impl LiveBridge {
                     }));
                 }
             };
-        let delivery_method_str = match delivery_method {
+        let mut delivery_method_str = match delivery_method {
             DeliveryMethod::Direct => "direct",
             DeliveryMethod::Propagated => "propagated",
             DeliveryMethod::Opportunistic => "opportunistic",
@@ -5924,9 +5975,23 @@ impl LiveBridge {
             None
         };
         let mut router = self.router.lock().await;
-        router
-            .try_send(msg)
-            .map_err(|e| format!("lxmf send: {e:?}"))?;
+        let msg_id = msg.message_id();
+        if delivery_method == DeliveryMethod::Propagated
+            && let Ok(mut driver) = self.outbound.lock()
+        {
+            driver.ensure_router_pn_for_dispatch(&mut router);
+            if let Some(pn_hash) = router.outbound_propagation_node {
+                delivery_method_str = driver.register_initial_propagated_target(msg_id, pn_hash);
+            }
+        }
+        if let Err(e) = router.try_send(msg) {
+            if delivery_method == DeliveryMethod::Propagated
+                && let Ok(mut driver) = self.outbound.lock()
+            {
+                driver.clear_propagated_target(msg_id);
+            }
+            return Err(format!("lxmf send: {e:?}"));
+        }
 
         let ts_ms = (std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

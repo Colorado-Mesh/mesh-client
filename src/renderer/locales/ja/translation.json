@@ -5931,7 +5931,14 @@
     "establishRecoveryOpenInterfaces": "インターフェースを開く",
     "establishRecoveryOpenInterfacesAria": "TCPバックボーンを調整するために接続インターフェースを開きます",
     "syncRequestFailed": "伝播同期はノードに到達しましたが、要求は完了しませんでした。次回の同期時に再試行します。",
-    "syncEstablishTimeout": "このノードへのリンクを確立中に伝播同期がタイムアウトしました。遅いか、到達できない可能性があります。他のノードはまだ機能している可能性があります。"
+    "syncEstablishTimeout": "このノードへのリンクを確立中に伝播同期がタイムアウトしました。遅いか、到達できない可能性があります。他のノードはまだ機能している可能性があります。",
+    "overviewHint": "伝播ノードは、ピアがオフラインであるか、直接到達不可能な場合にLXMF DMを保持して転送します。ほとんどのユーザーの場合、伝播モードを「自動」に設定します。手動でのノード設定は不要です。特定の伝播ノードをピン留めする場合にのみ、手動を使用してください。",
+    "modeOffGuidanceHint": "伝播はオフになっています（直接DMのみ）。自動オフラインDM配信を行うには[自動]に、特定のノードを選択するには[手動]に切り替えます。",
+    "modeOffPreferredInactiveHint": "伝播モードがオフになっているため、優先ノードはまだオフラインDMに対してアクティブではありません。",
+    "modeSwitchAuto": "自動を使用（推奨）",
+    "modeSwitchAutoAria": "伝播モードを自動に切り替える",
+    "modeSwitchManual": "手動に切り替える",
+    "modeSwitchManualAria": "伝播モードを手動に切り替える"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "RMAP v 4検出",

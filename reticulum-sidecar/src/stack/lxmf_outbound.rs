@@ -1447,19 +1447,56 @@ impl LxmfOutboundDriver {
         }
     }
 
-    /// Ensure the router has *some* outbound PN so Propagated dispatch can emit actions.
-    /// Does not retarget an already-set global — per-message targets use `pending_pn_targets`.
-    fn ensure_router_pn_for_dispatch(&self, router: &mut LxmRouter) {
-        if router.outbound_propagation_node.is_some() {
-            return;
+    /// Ensure the router has *some* valid outbound PN so Propagated dispatch can emit actions.
+    /// Does not retarget an already-set Preferred or still-valid cascade candidate — per-message
+    /// targets use `pending_pn_targets`. Replaces stale non-preferred PNs (e.g. after Ignore for
+    /// Auto or mode switch to Off).
+    pub(crate) fn ensure_router_pn_for_dispatch(&self, router: &mut LxmRouter) {
+        let ordered = self.ordered_pn_cascade();
+        if let Some(current) = router.outbound_propagation_node {
+            let valid = self.preferred_pn_hash == Some(current)
+                || ordered.iter().any(|c| c.hash == current);
+            if valid {
+                return;
+            }
+            router.set_outbound_propagation_node(None);
         }
         if let Some(preferred) = self.preferred_pn_hash {
             router.set_outbound_propagation_node(Some(preferred));
             return;
         }
-        if let Some(first) = self.ordered_pn_cascade().first().map(|c| c.hash) {
+        if let Some(first) = ordered.first().map(|c| c.hash) {
             router.set_outbound_propagation_node(Some(first));
         }
+    }
+
+    /// Record the initial PN chosen for an offline `DeliveryMethod::Propagated` send so:
+    /// - cascade failover advances to the next candidate instead of retrying this PN twice, and
+    /// - `local-prop` deposits in-process via `pn_cascade_local` rather than a loopback Link.
+    pub(crate) fn register_initial_propagated_target(
+        &mut self,
+        msg_hash: [u8; 32],
+        pn_hash: [u8; 16],
+    ) -> &'static str {
+        let is_local = self
+            .ordered_pn_cascade()
+            .iter()
+            .find(|c| c.hash == pn_hash)
+            .is_some_and(|c| c.is_local);
+        self.mark_pn_tried(msg_hash, pn_hash);
+        self.pending_pn_targets.insert(msg_hash, pn_hash);
+        if is_local {
+            self.pn_cascade_local.insert(msg_hash);
+            "stored_locally"
+        } else {
+            self.pn_cascade_local.remove(&msg_hash);
+            "propagated"
+        }
+    }
+
+    /// Undo `register_initial_propagated_target` if `router.try_send` rejects the message.
+    pub(crate) fn clear_propagated_target(&mut self, msg_hash: [u8; 32]) {
+        self.clear_pn_cascade_state(msg_hash);
     }
 
     /// Rewrite `DeliverOverLink.target` for propagated cascade when pending.
@@ -3971,5 +4008,109 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ensure_router_pn_for_dispatch_arms_cascade_and_drops_stale_non_preferred() {
+        use lxmf_core::router::{LxmRouter, RouterConfig};
+
+        let (tx, _rx) = tokio::sync::mpsc::channel(4);
+        let id = Identity::new();
+        let mut driver = LxmfOutboundDriver::new(tx, &id, &"11".repeat(16));
+        let mut router = LxmRouter::new(RouterConfig::default());
+
+        let pn_a = [0xAA; 16];
+        let pn_b = [0xBB; 16];
+
+        // Empty cascade (e.g. mode Off): stays unarmed.
+        driver.ensure_router_pn_for_dispatch(&mut router);
+        assert_eq!(router.outbound_propagation_node, None);
+
+        // Auto / Manual without Preferred: arms first cascade candidate immediately.
+        driver.set_pn_cascade_candidates(vec![
+            PnCascadeCandidate {
+                hash: pn_a,
+                is_local: false,
+                is_discovered: true,
+                hops: Some(1),
+                medium: None,
+                id: "discovered-a".into(),
+            },
+            PnCascadeCandidate {
+                hash: pn_b,
+                is_local: false,
+                is_discovered: true,
+                hops: Some(2),
+                medium: None,
+                id: "discovered-b".into(),
+            },
+        ]);
+        driver.ensure_router_pn_for_dispatch(&mut router);
+        assert_eq!(router.outbound_propagation_node, Some(pn_a));
+
+        // Blacklisting / removing pn_a advances router PN to pn_b.
+        driver.set_pn_cascade_candidates(vec![PnCascadeCandidate {
+            hash: pn_b,
+            is_local: false,
+            is_discovered: true,
+            hops: Some(2),
+            medium: None,
+            id: "discovered-b".into(),
+        }]);
+        driver.ensure_router_pn_for_dispatch(&mut router);
+        assert_eq!(router.outbound_propagation_node, Some(pn_b));
+
+        // Clearing cascade (mode Off) disarms router PN.
+        driver.set_pn_cascade_candidates(Vec::new());
+        driver.ensure_router_pn_for_dispatch(&mut router);
+        assert_eq!(router.outbound_propagation_node, None);
+    }
+
+    #[test]
+    fn register_initial_propagated_target_marks_local_prop_for_in_process_deposit() {
+        let (tx, _rx) = tokio::sync::mpsc::channel(4);
+        let id = Identity::new();
+        let mut driver = LxmfOutboundDriver::new(tx, &id, &"22".repeat(16));
+        let local_pn = [0xCC; 16];
+        let remote_pn = [0xDD; 16];
+        let msg_local = [0x01; 32];
+        let msg_remote = [0x02; 32];
+
+        driver.set_pn_cascade_candidates(vec![
+            PnCascadeCandidate {
+                hash: remote_pn,
+                is_local: false,
+                is_discovered: true,
+                hops: Some(1),
+                medium: None,
+                id: "discovered-remote".into(),
+            },
+            PnCascadeCandidate {
+                hash: local_pn,
+                is_local: true,
+                is_discovered: false,
+                hops: Some(0),
+                medium: None,
+                id: "local-prop".into(),
+            },
+        ]);
+
+        assert_eq!(
+            driver.register_initial_propagated_target(msg_remote, remote_pn),
+            "propagated"
+        );
+        assert!(!driver.pn_cascade_local.contains(&msg_remote));
+        assert_eq!(driver.pending_pn_targets.get(&msg_remote), Some(&remote_pn));
+
+        assert_eq!(
+            driver.register_initial_propagated_target(msg_local, local_pn),
+            "stored_locally"
+        );
+        assert!(driver.pn_cascade_local.contains(&msg_local));
+        assert_eq!(driver.pending_pn_targets.get(&msg_local), Some(&local_pn));
+
+        driver.clear_propagated_target(msg_local);
+        assert!(!driver.pn_cascade_local.contains(&msg_local));
+        assert!(!driver.pending_pn_targets.contains_key(&msg_local));
     }
 }
