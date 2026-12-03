@@ -4409,7 +4409,14 @@
       "restrictRemoveError": "액세스 제한을 제거할 수 없습니다.",
       "allowExecutablePages": "실행 가능한 페이지 허용",
       "allowExecutablePagesHint": "호스트 PATH(시간 초과 10초)를 사용하여 감시 폴더의 +x 페이지를 CGI 스크립트로 실행합니다. 해당 폴더의 모든 파일을 신뢰하는 경우에만 활성화하십시오. 제공하는 동안 이를 변경하면 Nomad 노드가 다시 시작됩니다.",
-      "allowExecutablePagesUnsupported": "Windows에서는 실행 가능 페이지가 지원되지 않습니다."
+      "allowExecutablePagesUnsupported": "Windows에서는 실행 가능 페이지가 지원되지 않습니다.",
+      "newPageHint": ".mu Micron 페이지로 저장되었습니다(.mu를 생략하면 자동으로 추가됩니다). 하위 폴더에는 page/about.mu와 같이 슬래시를 사용하세요.",
+      "newPageConfirm": "페이지 만들기",
+      "linkDialogTitle": "링크 삽입하기",
+      "linkTargetRequired": "페이지 경로 또는 대상 해시를 입력하세요.",
+      "linkInsert": "링크 삽입하기",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "마지막으로 들은 시간",
     "sortHops": "홉",

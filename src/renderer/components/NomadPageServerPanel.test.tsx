@@ -244,40 +244,75 @@ describe('NomadPageServerPanel', () => {
     expect(screen.queryByRole('textbox', { name: /nomadNetwork.serving.editorAria/ })).toBeNull();
   });
 
-  it('opens a new page editor after validating the filename', async () => {
+  it('opens a new page editor via PromptModal after validating and normalizing the filename', async () => {
     const user = userEvent.setup();
-    const prompt = vi.spyOn(window, 'prompt');
     render(<NomadPageServerPanel isActive />);
     await waitFor(() => {
       expect(screen.getByText('index.mu')).toBeInTheDocument();
     });
-    const newPage = screen.getByRole('button', { name: 'nomadNetwork.serving.newPage' });
 
-    prompt.mockReturnValueOnce('notes.txt');
-    await user.click(newPage);
-    expect(screen.getByText('nomadNetwork.serving.invalidPageName')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'nomadNetwork.serving.newPage' }));
+    const nameInput = screen.getByRole('textbox', { name: 'nomadNetwork.serving.newPageName' });
+    const createBtn = screen.getByRole('button', { name: 'nomadNetwork.serving.newPageConfirm' });
+
+    // Empty name is rejected inline and keeps the dialog open.
+    await user.click(createBtn);
+    expect(screen.getByRole('alert')).toHaveTextContent('nomadNetwork.serving.invalidPageName');
     expect(screen.queryByRole('textbox', { name: /nomadNetwork.serving.editorAria/ })).toBeNull();
 
-    prompt.mockReturnValueOnce('../escape.mu');
-    await user.click(newPage);
+    // Unsupported extension is rejected.
+    await user.type(nameInput, 'notes.txt');
+    await user.click(createBtn);
+    expect(screen.getByRole('alert')).toHaveTextContent('nomadNetwork.serving.invalidPageName');
     expect(screen.queryByRole('textbox', { name: /nomadNetwork.serving.editorAria/ })).toBeNull();
 
-    prompt.mockReturnValueOnce('');
-    await user.click(newPage);
+    // Path traversal is rejected.
+    await user.clear(nameInput);
+    await user.type(nameInput, '../escape.mu');
+    await user.click(createBtn);
+    expect(screen.getByRole('alert')).toHaveTextContent('nomadNetwork.serving.invalidPageName');
     expect(screen.queryByRole('textbox', { name: /nomadNetwork.serving.editorAria/ })).toBeNull();
 
-    prompt.mockReturnValueOnce('notes.mu');
-    await user.click(newPage);
+    // Bare name automatically appends .mu and opens the editor.
+    await user.clear(nameInput);
+    await user.type(nameInput, 'notes');
+    await user.click(createBtn);
+
     await waitFor(() => {
       expect(
         screen.getByRole('textbox', { name: 'nomadNetwork.serving.editorAria' }),
       ).toBeInTheDocument();
     });
+    expect(screen.getByText('notes.mu')).toBeInTheDocument();
     // A brand-new page cannot be deleted before it exists on disk.
     expect(
       screen.queryByRole('button', { name: 'nomadNetwork.serving.deletePage:notes.mu' }),
     ).toBeNull();
-    prompt.mockRestore();
+  });
+
+  it('pre-fills index.mu in the new page dialog when index.mu does not exist yet', async () => {
+    const user = userEvent.setup();
+    proxyGet.mockImplementation((path: string) => {
+      if (path === '/api/v1/nomadnetwork/serving') {
+        return Promise.resolve({ ok: true, serving: servingStatus });
+      }
+      if (path === '/api/v1/nomadnetwork/serving/pages') {
+        return Promise.resolve({ ok: true, pages: [] });
+      }
+      return Promise.resolve({ ok: false, error: 'unexpected' });
+    });
+    render(<NomadPageServerPanel isActive />);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'nomadNetwork.serving.newPage' })).toBeEnabled();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'nomadNetwork.serving.newPage' }));
+    expect(screen.getByRole('textbox', { name: 'nomadNetwork.serving.newPageName' })).toHaveValue(
+      'index.mu',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'common.cancel' }));
+    expect(screen.queryByRole('textbox', { name: 'nomadNetwork.serving.newPageName' })).toBeNull();
   });
 
   it('deletes a page after confirmation and refreshes the list', async () => {

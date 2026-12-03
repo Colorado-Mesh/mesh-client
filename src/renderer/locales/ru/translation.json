@@ -4483,7 +4483,14 @@
       "restrictStatusOn_many": "Доступно только для {{count}} удостоверений.",
       "allowExecutablePages": "Разрешить исполняемые страницы",
       "allowExecutablePagesHint": "Запускает +x страниц в просматриваемой папке в виде CGI-скриптов с PATH вашего хоста (тайм-аут 10 секунд). Включайте только в том случае, если вы доверяете каждому файлу в этой папке. Изменение этого параметра во время обслуживания перезапускает узел Nomad.",
-      "allowExecutablePagesUnsupported": "Исполняемые страницы не поддерживаются на Windows."
+      "allowExecutablePagesUnsupported": "Исполняемые страницы не поддерживаются на Windows.",
+      "newPageHint": "Сохранено как страница .mu Micron (.mu добавляется автоматически, если опущено). Используйте косые черты для указания вложенных папок, например page/about.mu.",
+      "newPageConfirm": "Создание страницы",
+      "linkDialogTitle": "Вставить ссылку",
+      "linkTargetRequired": "Введите путь к странице или хеш пункта назначения.",
+      "linkInsert": "Вставить ссылку",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "В последний раз слышали:",
     "sortHops": "Хопы",

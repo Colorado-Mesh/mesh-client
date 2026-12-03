@@ -4409,7 +4409,14 @@
       "restrictRemoveError": "Impossibile rimuovere la restrizione di accesso.",
       "allowExecutablePages": "Consenti pagine eseguibili",
       "allowExecutablePagesHint": "Esegue +x pagine nella cartella controllata come script CGI con il PERCORSO host (timeout di 10 secondi). Abilitalo solo se ti fidi di ogni file in quella cartella. La modifica di questa impostazione durante l'elaborazione riavvia il nodo Nomad.",
-      "allowExecutablePagesUnsupported": "Le pagine eseguibili non sono supportate su Windows."
+      "allowExecutablePagesUnsupported": "Le pagine eseguibili non sono supportate su Windows.",
+      "newPageHint": "Salvata come pagina .mu Micron (.mu viene aggiunto automaticamente se omesso). Usa le barre per le sottocartelle, come pagina/about.mu.",
+      "newPageConfirm": "Crea pagina",
+      "linkDialogTitle": "Inserisci collegamento",
+      "linkTargetRequired": "Inserisci un percorso della pagina o un hash di destinazione.",
+      "linkInsert": "Inserisci collegamento",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Ultimo sentito:",
     "sortHops": "Salti",

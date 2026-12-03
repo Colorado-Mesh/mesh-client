@@ -4483,7 +4483,14 @@
       "restrictStatusOn_many": "Доступно лише для {{count}} ідентичностей.",
       "allowExecutablePages": "Дозволити виконувані сторінки",
       "allowExecutablePagesHint": "Запускає +x сторінок у переглянутій папці як сценарії CGI з ШЛЯХОМ хосту (тайм-аут 10 с). Увімкніть, лише якщо ви довіряєте кожному файлу в цій папці. Зміна цього під час обслуговування перезапускає вузол Nomad.",
-      "allowExecutablePagesUnsupported": "Виконувані сторінки не підтримуються на Windows."
+      "allowExecutablePagesUnsupported": "Виконувані сторінки не підтримуються на Windows.",
+      "newPageHint": "Збережено як сторінку .mu Micron (.mu додається автоматично, якщо його пропущено). Використовуйте косі риски для вкладених папок, наприклад page/about.mu.",
+      "newPageConfirm": "Створити сторінку",
+      "linkDialogTitle": "Вправити посилання",
+      "linkTargetRequired": "Введіть шлях до сторінки або хеш місця призначення.",
+      "linkInsert": "Вправити посилання",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Останнє прослуховування",
     "sortHops": "Хопи",

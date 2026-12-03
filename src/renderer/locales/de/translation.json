@@ -4409,7 +4409,14 @@
       "restrictRemoveError": "Die Zugriffsbeschränkung konnte nicht aufgehoben werden.",
       "allowExecutablePages": "Ausführbare Seiten zulassen",
       "allowExecutablePagesHint": "Führt +x Seiten im überwachten Ordner als CGI-Skripte mit Ihrem Host-PATH aus (Zeitüberschreitung von 10 Sekunden). Aktivieren Sie diese Option nur, wenn Sie jeder Datei in diesem Ordner vertrauen. Wenn Sie dies während der Bereitstellung ändern, wird der Knoten Nomad neu gestartet.",
-      "allowExecutablePagesUnsupported": "Ausführbare Seiten werden auf Windows nicht unterstützt."
+      "allowExecutablePagesUnsupported": "Ausführbare Seiten werden auf Windows nicht unterstützt.",
+      "newPageHint": "Als .mu Micron-Seite gespeichert (.mu wird automatisch hinzugefügt, wenn es weggelassen wird). Verwenden Sie Schrägstriche für Unterordner, z. B. page/about.mu.",
+      "newPageConfirm": "Menü Seite erstellen",
+      "linkDialogTitle": "Verknüpfung einfügen",
+      "linkTargetRequired": "Geben Sie einen Seitenpfad oder einen Ziel-Hash ein.",
+      "linkInsert": "Verknüpfung einfügen",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Zuletzt gehört:",
     "sortHops": "Hops",

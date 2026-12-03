@@ -4409,7 +4409,14 @@
       "restrictRemoveError": "Kon de toegangsbeperking niet verwijderen.",
       "allowExecutablePages": "Uitvoerbare pagina's toestaan",
       "allowExecutablePagesHint": "Voert +x pagina's uit in de bewaakte map als CGI-scripts met uw host-PATH (time-out van 10 seconden). Schakel dit alleen in als u elk bestand in die map vertrouwt. Als u dit wijzigt tijdens het serveren, wordt het knooppunt Nomad opnieuw gestart.",
-      "allowExecutablePagesUnsupported": "Uitvoerbare pagina's worden niet ondersteund op Windows."
+      "allowExecutablePagesUnsupported": "Uitvoerbare pagina's worden niet ondersteund op Windows.",
+      "newPageHint": "Opgeslagen als een .mu Micron-pagina (.mu wordt automatisch toegevoegd als dit ontbreekt). Gebruik schuine streepjes voor submappen, zoals pagina/over.mu.",
+      "newPageConfirm": "Pagina maken",
+      "linkDialogTitle": "Link toevoegen",
+      "linkTargetRequired": "Voer een paginapad of bestemmingshash in.",
+      "linkInsert": "Link toevoegen",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Laatst gehoord",
     "sortHops": "Hop",

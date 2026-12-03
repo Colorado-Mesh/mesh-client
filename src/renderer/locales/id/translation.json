@@ -4409,7 +4409,14 @@
       "restrictRemoveError": "Tidak dapat menghapus pembatasan akses.",
       "allowExecutablePages": "Izinkan halaman yang dapat dieksekusi",
       "allowExecutablePagesHint": "Menjalankan +x halaman di folder yang diawasi sebagai skrip CGI dengan PATH host Anda (batas waktu 10 detik). Hanya aktifkan jika Anda memercayai setiap file di folder itu. Mengubah ini saat melayani akan memulai ulang node Nomad.",
-      "allowExecutablePagesUnsupported": "Halaman yang dapat dieksekusi tidak didukung di Windows."
+      "allowExecutablePagesUnsupported": "Halaman yang dapat dieksekusi tidak didukung di Windows.",
+      "newPageHint": "Disimpan sebagai halaman .mu Micron (.mu ditambahkan secara otomatis jika dihilangkan). Gunakan garis miring untuk subfolder, seperti page/about.mu.",
+      "newPageConfirm": "Buat Halaman",
+      "linkDialogTitle": "Masukkan Link",
+      "linkTargetRequired": "Masukkan jalur halaman atau hash tujuan.",
+      "linkInsert": "Masukkan Link",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Terakhir Didengar",
     "sortHops": "Hop",

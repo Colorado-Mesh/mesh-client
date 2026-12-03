@@ -4409,7 +4409,14 @@
       "restrictRemoveError": "无法删除访问限制。",
       "allowExecutablePages": "允许可执行页面",
       "allowExecutablePagesHint": "使用您的主机 PATH（10 秒超时）将监视文件夹中的 +x 个页面作为 CGI 脚本运行。仅当您信任该文件夹中的每个文件时才启用。在服务时更改此设置会重新启动 Nomad 节点。",
-      "allowExecutablePagesUnsupported": "Windows 不支持可执行页面。"
+      "allowExecutablePagesUnsupported": "Windows 不支持可执行页面。",
+      "newPageHint": "已另存为 .mu Micron 页面（如果省略 .mu，则会自动添加）。使用斜杠表示子文件夹，例如 page/about.mu。",
+      "newPageConfirm": "创建页面",
+      "linkDialogTitle": "插入链接",
+      "linkTargetRequired": "请输入页面路径或目标哈希值。",
+      "linkInsert": "插入链接",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "上次听到",
     "sortHops": "跳数",

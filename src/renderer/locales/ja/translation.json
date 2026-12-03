@@ -4409,7 +4409,14 @@
       "restrictRemoveError": "アクセス制限を削除できませんでした。",
       "allowExecutablePages": "実行可能ページを許可する",
       "allowExecutablePagesHint": "監視フォルダー内の +x ページをホスト PATH を使用して CGI スクリプトとして実行します (10 秒のタイムアウト)。そのフォルダー内のすべてのファイルを信頼する場合にのみ有効にします。サービス提供中にこれを変更すると、Nomad ノードが再起動されます。",
-      "allowExecutablePagesUnsupported": "実行可能ページは Windows ではサポートされていません。"
+      "allowExecutablePagesUnsupported": "実行可能ページは Windows ではサポートされていません。",
+      "newPageHint": ".mu Micronページとして保存されました（省略された場合、.muは自動的に追加されます）。サブフォルダにはスラッシュを使用します（例：page/about.mu）。",
+      "newPageConfirm": "ページ作成",
+      "linkDialogTitle": "リンクを挿入",
+      "linkTargetRequired": "ページパスまたは宛先ハッシュを入力してください。",
+      "linkInsert": "リンクを挿入",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "最後に聞いた",
     "sortHops": "ホップ",
