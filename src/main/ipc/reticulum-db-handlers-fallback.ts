@@ -28,6 +28,7 @@ const RETICULUM_DB_MUTATION_CHANNELS = [
   'db:upsertReticulumDestination',
   'db:markStaleReticulumOutbound',
   'db:clearReticulumMessages',
+  'db:clearReticulumDmMessages',
   'db:clearReticulumContactDestinations',
   'db:pruneReticulumMessagesByCount',
   'db:pruneReticulumDestinationsByCount',

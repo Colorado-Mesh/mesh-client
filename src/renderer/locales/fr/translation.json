@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Largeur de hachage du chemin de transmission pour ce paquet ({{bytes}} octets par saut), et non le mode TX configuré de votre radio",
     "pathHashSizeAria": "Taille du hachage du chemin {{label}}",
     "pathHashSizeLabel": "{{bytes}} octet",
-    "receivedViaGateway": "Reçu via la passerelle"
+    "receivedViaGateway": "Reçu via la passerelle",
+    "clearDmMessages": "Effacer les messages",
+    "clearDmMessagesTitle": "Effacer les messages avec {{name}} ?",
+    "clearDmMessagesMessage": "Supprime tous les messages directs enregistrés échangés avec {{name}} sur cet ordinateur. De nouveaux messages continueront d'arriver.",
+    "clearDmMessagesFailed": "Impossible de supprimer les messages avec {{name}} : {{message}}"
   },
   "chatPayload": {
     "mention": "Mention {{label}}",
@@ -9179,7 +9183,9 @@
     "add": "Ajouter aux amis",
     "addAria": "Ajouter {{name}} aux amis",
     "removeFromFriends": "Supprimer de la liste d’amis",
-    "unknownPeer": "Nœud {{id}}"
+    "unknownPeer": "Nœud {{id}}",
+    "clearMessages": "Effacer les messages",
+    "clearMessagesAria": "Effacer les messages avec {{name}}"
   },
   "roomServers": {
     "title": "Serveurs de salle",

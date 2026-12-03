@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "このパケットのオンエアパスハッシュ幅（{{bytes}}バイト/ホップ）。無線機の構成済みTXモードではありません。",
     "pathHashSizeAria": "パスハッシュサイズ{{label}}",
     "pathHashSizeLabel": "{{bytes}}バイト",
-    "receivedViaGateway": "ゲートウェイ経由で受信"
+    "receivedViaGateway": "ゲートウェイ経由で受信",
+    "clearDmMessages": "メッセージを消去",
+    "clearDmMessagesTitle": "{{name}}さんとのメッセージを消去しますか？",
+    "clearDmMessagesMessage": "このコンピュータから{{name}}との保存されたダイレクトメッセージをすべて削除します。新しいメッセージは引き続き届きます。",
+    "clearDmMessagesFailed": "{{name}}とのメッセージを消去できませんでした：{{message}}"
   },
   "chatPayload": {
     "mention": "{{label}} について言及してください",
@@ -9179,7 +9183,9 @@
     "add": "友達へ",
     "addAria": "{{name}}さんを友達に追加",
     "removeFromFriends": "友達から削除",
-    "unknownPeer": "ノード{{id}}"
+    "unknownPeer": "ノード{{id}}",
+    "clearMessages": "メッセージを消去",
+    "clearMessagesAria": "{{name}}でメッセージを消去"
   },
   "roomServers": {
     "title": "ルームサーバー",

@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Lebar hash jalur on-air untuk paket ini ({{bytes}} byte per hop), bukan mode TX yang dikonfigurasi pada radio Anda",
     "pathHashSizeAria": "Ukuran hash jalur {{label}}",
     "pathHashSizeLabel": "{{bytes}} byte",
-    "receivedViaGateway": "Diterima melalui gateway"
+    "receivedViaGateway": "Diterima melalui gateway",
+    "clearDmMessages": "Hapus pesan",
+    "clearDmMessagesTitle": "Hapus pesan dengan {{name}}?",
+    "clearDmMessagesMessage": "Menghapus setiap pesan langsung yang disimpan dengan {{name}} dari komputer ini. Pesan baru akan terus berdatangan.",
+    "clearDmMessagesFailed": "Tidak dapat menghapus pesan dengan {{name}}: {{message}}"
   },
   "chatPayload": {
     "mention": "Sebutkan {{label}}",
@@ -9179,7 +9183,9 @@
     "add": "Tambahkan ke Teman",
     "addAria": "Tambahkan {{name}} ke Teman",
     "removeFromFriends": "Hapus dari Teman",
-    "unknownPeer": "Node {{id}}"
+    "unknownPeer": "Node {{id}}",
+    "clearMessages": "Hapus pesan",
+    "clearMessagesAria": "Pesan yang jelas dengan {{name}}"
   },
   "roomServers": {
     "title": "Server ruangan",

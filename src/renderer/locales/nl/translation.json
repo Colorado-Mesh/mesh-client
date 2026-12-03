@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Hashbreedte van het on-air-pad voor dit pakket ({{bytes}} bytes per hop), niet de geconfigureerde TX-modus van je radio",
     "pathHashSizeAria": "Hashgrootte van pad {{label}}",
     "pathHashSizeLabel": "{{bytes}} byte",
-    "receivedViaGateway": "Ontvangen via gateway"
+    "receivedViaGateway": "Ontvangen via gateway",
+    "clearDmMessages": "Berichten wissen",
+    "clearDmMessagesTitle": "Berichten met {{name}} wissen?",
+    "clearDmMessagesMessage": "Verwijdert elk opgeslagen direct bericht met {{name}} van deze computer. Er blijven nieuwe berichten binnenkomen.",
+    "clearDmMessagesFailed": "Kon berichten niet wissen met {{name}}: {{message}}"
   },
   "chatPayload": {
     "mention": "Vermeld {{label}}",
@@ -9179,7 +9183,9 @@
     "add": "Toevoegen & aan vriendenCore version string not (yet) available",
     "addAria": "{{name}} aan vrienden toevoegen",
     "removeFromFriends": "Verwijderen uit vriendenlijst",
-    "unknownPeer": "Knooppunt {{id}}"
+    "unknownPeer": "Knooppunt {{id}}",
+    "clearMessages": "Berichten wissen",
+    "clearMessagesAria": "Berichten wissen met {{name}}"
   },
   "roomServers": {
     "title": "Roomservers",

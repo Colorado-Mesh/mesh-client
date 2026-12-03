@@ -1,12 +1,16 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
 
+import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
 import type { ChatMessage, MeshNode } from '@/renderer/lib/types';
 import { resetFriendsStoreForTests, useFriendsStore } from '@/renderer/stores/friendsStore';
 import { resetReticulumTransferIntentForTests } from '@/renderer/stores/reticulumTransferIntentStore';
 import { useWordFilterStore } from '@/renderer/stores/wordFilterStore';
 
 import FriendsPanel from './FriendsPanel';
+import { ToastProvider } from './Toast';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -161,5 +165,108 @@ describe('FriendsPanel unread word filter', () => {
     );
     fireEvent.contextMenu(screen.getByRole('button', { name: /friends\.openDm/ }));
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('confirms before clearing a friend DM thread and keeps the friend in the list', async () => {
+    const user = userEvent.setup();
+    const onClearDmMessages = vi.fn().mockResolvedValue(undefined);
+    const nodes = new Map<number, MeshNode>([
+      [
+        10,
+        {
+          node_id: 10,
+          long_name: 'Friend',
+          short_name: 'Fr',
+          hw_model: 'TBeam',
+          snr: 0,
+          battery: 0,
+          last_heard: Date.now(),
+          latitude: null,
+          longitude: null,
+        },
+      ],
+    ]);
+    const { container } = render(
+      <FriendsPanel
+        protocol="meshtastic"
+        identityId="id-mt"
+        nodes={nodes}
+        messages={[msg()]}
+        ownNodeIds={new Set([1])}
+        persistedLastRead={{}}
+        onOpenDm={() => {}}
+        onClearDmMessages={onClearDmMessages}
+      />,
+    );
+
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+
+    const clearBtn = screen.getByRole('button', { name: /friends\.clearMessagesAria/ });
+    await user.click(clearBtn);
+    const dialog = screen.getByRole('alertdialog');
+    expect(onClearDmMessages).not.toHaveBeenCalled();
+
+    // Cancel closes the modal without clearing.
+    await user.click(within(dialog).getByRole('button', { name: 'common.cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onClearDmMessages).not.toHaveBeenCalled();
+
+    // Confirm clears messages while leaving the friend in the list.
+    await user.click(clearBtn);
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'chatPanel.clearDmMessages',
+      }),
+    );
+    await waitFor(() => {
+      expect(onClearDmMessages).toHaveBeenCalledWith(10);
+    });
+    expect(useFriendsStore.getState().byIdentity['id-mt']).toEqual([10]);
+  });
+
+  it('shows an error toast when clearing a friend DM thread fails', async () => {
+    const user = userEvent.setup();
+    const onClearDmMessages = vi.fn().mockRejectedValue(new Error('db busy'));
+    const nodes = new Map<number, MeshNode>([
+      [
+        10,
+        {
+          node_id: 10,
+          long_name: 'Friend',
+          short_name: 'Fr',
+          hw_model: 'TBeam',
+          snr: 0,
+          battery: 0,
+          last_heard: Date.now(),
+          latitude: null,
+          longitude: null,
+        },
+      ],
+    ]);
+    render(
+      <ToastProvider>
+        <FriendsPanel
+          protocol="reticulum"
+          identityId="id-mt"
+          nodes={nodes}
+          messages={[]}
+          ownNodeIds={new Set([1])}
+          persistedLastRead={{}}
+          onOpenDm={() => {}}
+          onClearDmMessages={onClearDmMessages}
+        />
+      </ToastProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /friends\.clearMessagesAria/ }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'chatPanel.clearDmMessages',
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/chatPanel\.clearDmMessagesFailed/)).toBeInTheDocument();
+    });
   });
 });

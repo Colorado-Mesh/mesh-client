@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Larghezza dell'hash del percorso di trasmissione per questo pacchetto ({{bytes}} byte per hop), non la modalità TX configurata della tua radio",
     "pathHashSizeAria": "Dimensione hash del percorso {{label}}",
     "pathHashSizeLabel": "{{bytes}} byte",
-    "receivedViaGateway": "Ricevuto tramite gateway"
+    "receivedViaGateway": "Ricevuto tramite gateway",
+    "clearDmMessages": "Cancella messaggi",
+    "clearDmMessagesTitle": "Vuoi cancellare i messaggi con {{name}}?",
+    "clearDmMessagesMessage": "Elimina da questo computer tutti i messaggi diretti salvati con {{name}}. Continueranno ad arrivare nuovi messaggi.",
+    "clearDmMessagesFailed": "Impossibile cancellare i messaggi con {{name}}: {{message}}"
   },
   "chatPayload": {
     "mention": "Menziona {{label}}",
@@ -9179,7 +9183,9 @@
     "add": "AGGIUNGI AGLI AMICI",
     "addAria": "Aggiungi {{name}} agli amici",
     "removeFromFriends": "Rimuovi dagli amici",
-    "unknownPeer": "Nodo {{id}}"
+    "unknownPeer": "Nodo {{id}}",
+    "clearMessages": "Cancella messaggi",
+    "clearMessagesAria": "Messaggi chiari con {{name}}"
   },
   "roomServers": {
     "title": "Camerieri di sala",

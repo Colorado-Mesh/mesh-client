@@ -1075,7 +1075,11 @@
     "pathHashSizeTooltip": "Ширина хеша канала передачи для этого пакета ({{bytes}} байт на хоп), а не настроенный режим передачи вашего радиоустройства",
     "pathHashSizeAria": "Размер хеша пути {{label}}",
     "pathHashSizeLabel": "{{bytes}} байт",
-    "receivedViaGateway": "Получено через шлюз"
+    "receivedViaGateway": "Получено через шлюз",
+    "clearDmMessages": "Очистить сообщения",
+    "clearDmMessagesTitle": "Удалить сообщения с {{name}}?",
+    "clearDmMessagesMessage": "Удаляет с этого компьютера все сохраненные личные сообщения, которыми вы обменивались с пользователем {{name}}. Новые сообщения будут продолжать поступать.",
+    "clearDmMessagesFailed": "Не удалось очистить сообщения с {{name}}: {{message}}"
   },
   "chatPayload": {
     "mention": "Упоминание {{label}}",
@@ -9323,7 +9327,9 @@
     "add": "Сделать другом",
     "addAria": "Добавить {{name}} в друзья",
     "removeFromFriends": "Убрать из друзей",
-    "unknownPeer": "Узел {{id}}"
+    "unknownPeer": "Узел {{id}}",
+    "clearMessages": "Очистить сообщения",
+    "clearMessagesAria": "Четкие сообщения с {{name}}"
   },
   "roomServers": {
     "title": "Комнатные серверы",

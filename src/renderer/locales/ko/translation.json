@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "이 패킷의 온에어 경로 해시 폭({{bytes}}바이트/홉)이며, 무전기의 구성된 TX 모드가 아닙니다.",
     "pathHashSizeAria": "경로 해시 크기 {{label}}",
     "pathHashSizeLabel": "{{bytes}}바이트",
-    "receivedViaGateway": "게이트웨이를 통해 수신됨"
+    "receivedViaGateway": "게이트웨이를 통해 수신됨",
+    "clearDmMessages": "메시지 지우기",
+    "clearDmMessagesTitle": "{{name}} 님과의 메시지를 삭제하시겠어요?",
+    "clearDmMessagesMessage": "이 컴퓨터에서 {{name}} 님과의 저장된 모든 다이렉트 메시지를 삭제합니다. 새 메시지가 계속 도착할 것입니다.",
+    "clearDmMessagesFailed": "{{name}}로 메시지를 지울 수 없습니다. {{message}}"
   },
   "chatPayload": {
     "mention": "{{label}}을(를) 언급하세요",
@@ -9179,7 +9183,9 @@
     "add": "친구에 추가",
     "addAria": "{{name}} 님을 친구로 추가",
     "removeFromFriends": "친구 목록에서 삭제",
-    "unknownPeer": "노드 {{id}}"
+    "unknownPeer": "노드 {{id}}",
+    "clearMessages": "메시지 지우기",
+    "clearMessagesAria": "{{name}}로 메시지 삭제"
   },
   "roomServers": {
     "title": "룸 서버",

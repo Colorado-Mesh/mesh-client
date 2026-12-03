@@ -422,6 +422,71 @@ describe('reticulum destination / activity prune IPC', () => {
     ]);
   });
 
+  it('clearReticulumDmMessages deletes only the targeted peer thread within the given identity', () => {
+    const save = handlers.get('db:saveReticulumMessage');
+    const clearDm = handlers.get('db:clearReticulumDmMessages');
+    const selfHash = '11'.repeat(16);
+    const peerHash = 'aa'.repeat(16);
+    const peerAliasHash = 'ab'.repeat(16);
+    const otherPeerHash = 'bb'.repeat(16);
+
+    save?.(event, {
+      identity_id: 'id-rns-dm',
+      sender_id: peerHash,
+      payload: 'from peer',
+      timestamp: 1000,
+      to_hash: selfHash,
+      message_hash: '01'.repeat(32),
+    });
+    save?.(event, {
+      identity_id: 'id-rns-dm',
+      sender_id: selfHash,
+      payload: 'to peer',
+      timestamp: 1001,
+      to_hash: peerHash.toUpperCase(),
+      message_hash: '02'.repeat(32),
+    });
+    save?.(event, {
+      identity_id: 'id-rns-dm',
+      sender_id: peerAliasHash,
+      payload: 'from alias',
+      timestamp: 1002,
+      to_hash: selfHash,
+      message_hash: '03'.repeat(32),
+    });
+    save?.(event, {
+      identity_id: 'id-rns-dm',
+      sender_id: otherPeerHash,
+      payload: 'other peer',
+      timestamp: 1003,
+      to_hash: selfHash,
+      message_hash: '04'.repeat(32),
+    });
+    save?.(event, {
+      identity_id: 'id-rns-other',
+      sender_id: peerHash,
+      payload: 'other identity',
+      timestamp: 1004,
+      to_hash: selfHash,
+      message_hash: '05'.repeat(32),
+    });
+
+    const res = clearDm?.(event, 'id-rns-dm', [peerHash, peerAliasHash, 'not-a-hash']) as {
+      changes: number;
+    };
+    expect(res).toEqual({ changes: 3 });
+
+    const remainingA = db!
+      .prepareOnce('SELECT payload FROM reticulum_messages WHERE identity_id = ? ORDER BY id ASC')
+      .all('id-rns-dm') as { payload: string }[];
+    expect(remainingA.map((r) => r.payload)).toEqual(['other peer']);
+
+    const remainingB = db!
+      .prepareOnce('SELECT payload FROM reticulum_messages WHERE identity_id = ? ORDER BY id ASC')
+      .all('id-rns-other') as { payload: string }[];
+    expect(remainingB.map((r) => r.payload)).toEqual(['other identity']);
+  });
+
   it('searchReticulumMessages lists hits newest arrival first on both search paths', () => {
     const identityId = 'id-rt-search-order';
     const save = handlers.get('db:saveReticulumMessage');

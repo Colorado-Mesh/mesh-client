@@ -1075,7 +1075,11 @@
     "pathHashSizeTooltip": "Ширина хешу шляху передачі для цього пакета ({{bytes}} байт на перехід), а не налаштований режим передачі вашого радіопристрою",
     "pathHashSizeAria": "Розмір хешу шляху {{label}}",
     "pathHashSizeLabel": "{{bytes}} байт",
-    "receivedViaGateway": "Отримано через шлюз"
+    "receivedViaGateway": "Отримано через шлюз",
+    "clearDmMessages": "Очистити повідомлення",
+    "clearDmMessagesTitle": "Очистити повідомлення з користувачем {{name}}?",
+    "clearDmMessagesMessage": "Видаляє з цього комп'ютера всі збережені прямі повідомлення, обміняні з користувачем {{name}}. Нові повідомлення й надалі надходитимуть.",
+    "clearDmMessagesFailed": "Не вдалося очистити повідомлення з {{name}}: {{message}}"
   },
   "chatPayload": {
     "mention": "Згадайте {{label}}",
@@ -9323,7 +9327,9 @@
     "add": "& Додати до друзівCore version string not (yet) available",
     "addAria": "Додати {{name}} до списку друзів",
     "removeFromFriends": "Видалити з друзів",
-    "unknownPeer": "Вузол {{id}}"
+    "unknownPeer": "Вузол {{id}}",
+    "clearMessages": "Очистити повідомлення",
+    "clearMessagesAria": "Чіткі повідомлення з {{name}}"
   },
   "roomServers": {
     "title": "Кімнатні сервери",

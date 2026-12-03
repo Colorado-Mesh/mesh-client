@@ -1,8 +1,9 @@
-import { Heart, MessageCircle, UserMinus } from 'lucide-react-motion';
-import { useMemo } from 'react';
+import { Heart, MessageCircle, Trash2, UserMinus } from 'lucide-react-motion';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { computeDmUnreadCounts } from '@/renderer/lib/chatUnreadCounts';
+import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { ICON_MD } from '@/renderer/lib/icons/iconClass';
 import { nodeDisplayName } from '@/renderer/lib/nodeLongNameOrHex';
 import { useRadioProvider } from '@/renderer/lib/radio/providerFactory';
@@ -13,7 +14,9 @@ import { useFriendsStore } from '@/renderer/stores/friendsStore';
 import { useWordFilterStore } from '@/renderer/stores/wordFilterStore';
 import { touch } from '@/shared/touch';
 
+import { ConfirmModal } from './ConfirmModal';
 import { useReticulumPeerTransferMenu } from './reticulum/ReticulumPeerTransferMenu';
+import { useToast } from './Toast';
 import { buttonClassName } from './ui/Button';
 
 export interface FriendsPanelProps {
@@ -25,6 +28,8 @@ export interface FriendsPanelProps {
   persistedLastRead: Readonly<Record<string, number>>;
   excludeDmPeer?: (peer: number) => boolean;
   onOpenDm: (nodeId: number) => void;
+  /** Clear saved direct messages with one friend (Friends asks for confirmation first). */
+  onClearDmMessages?: (nodeId: number) => Promise<void> | void;
   isActive?: boolean;
 }
 
@@ -38,8 +43,10 @@ export default function FriendsPanel({
   persistedLastRead,
   excludeDmPeer,
   onOpenDm,
+  onClearDmMessages,
 }: FriendsPanelProps) {
   const { t } = useTranslation();
+  const { addToast } = useToast();
   const byIdentity = useFriendsStore((s) => s.byIdentity);
   const removeFriend = useFriendsStore((s) => s.removeFriend);
   const wordFilterEnabled = useWordFilterStore((s) => s.enabled);
@@ -47,6 +54,40 @@ export default function FriendsPanel({
   const wordFilterDisabledConversations = useWordFilterStore((s) => s.disabledConversations);
   const { openMenu: openTransferMenu, menu: transferMenu } = useReticulumPeerTransferMenu();
   const transferEnabled = useRadioProvider(protocol).hasRncpTransfer;
+  const [pendingClear, setPendingClear] = useState<{
+    nodeId: number;
+    name: string;
+    protocol: MeshProtocol;
+    identityId: string | null;
+  } | null>(null);
+  const [clearing, setClearing] = useState(false);
+
+  const activePendingClear =
+    pendingClear?.protocol === protocol && pendingClear.identityId === identityId
+      ? pendingClear
+      : null;
+
+  const confirmClearDm = async () => {
+    if (!activePendingClear || !onClearDmMessages || clearing) return;
+    const target = activePendingClear;
+    setClearing(true);
+    try {
+      await onClearDmMessages(target.nodeId);
+      setPendingClear(null);
+    } catch (e) {
+      console.debug('[FriendsPanel] clear DM messages failed ' + errLikeToLogString(e));
+      setPendingClear(null);
+      addToast(
+        t('chatPanel.clearDmMessagesFailed', {
+          name: target.name,
+          message: errLikeToLogString(e),
+        }),
+        'error',
+      );
+    } finally {
+      setClearing(false);
+    }
+  };
 
   const openRowTransferMenu = (anchor: HTMLElement, row: { nodeId: number; name: string }) => {
     const hash =
@@ -163,6 +204,25 @@ export default function FriendsPanel({
                   </span>
                 ) : null}
               </button>
+              {onClearDmMessages ? (
+                <button
+                  type="button"
+                  className={buttonClassName('secondary', 'sm')}
+                  aria-label={t('friends.clearMessagesAria', { name: row.name })}
+                  title={t('friends.clearMessages')}
+                  disabled={clearing}
+                  onClick={() => {
+                    setPendingClear({
+                      nodeId: row.nodeId,
+                      name: row.name,
+                      protocol,
+                      identityId,
+                    });
+                  }}
+                >
+                  <Trash2 aria-hidden className={ICON_MD} size={16} />
+                </button>
+              ) : null}
               <button
                 type="button"
                 className={buttonClassName('secondary', 'sm')}
@@ -178,6 +238,21 @@ export default function FriendsPanel({
           ))}
         </ul>
       )}
+      {activePendingClear ? (
+        <ConfirmModal
+          title={t('chatPanel.clearDmMessagesTitle', { name: activePendingClear.name })}
+          message={t('chatPanel.clearDmMessagesMessage', { name: activePendingClear.name })}
+          confirmLabel={t('chatPanel.clearDmMessages')}
+          danger
+          confirmDisabled={clearing}
+          onConfirm={() => {
+            void confirmClearDm();
+          }}
+          onCancel={() => {
+            if (!clearing) setPendingClear(null);
+          }}
+        />
+      ) : null}
       {transferMenu}
     </div>
   );

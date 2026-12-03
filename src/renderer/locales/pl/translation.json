@@ -1075,7 +1075,11 @@
     "pathHashSizeTooltip": "Szerokość hasza ścieżki transmisji dla tego pakietu ({{bytes}} bajtów na przeskok), a nie skonfigurowany tryb TX radia",
     "pathHashSizeAria": "Rozmiar skrótu ścieżki {{label}}",
     "pathHashSizeLabel": "{{bytes}} bajta(-ów)",
-    "receivedViaGateway": "Otrzymano przez bramkę"
+    "receivedViaGateway": "Otrzymano przez bramkę",
+    "clearDmMessages": "Wyczyść wiadomości",
+    "clearDmMessagesTitle": "Usunąć wiadomości z użytkownikiem {{name}}?",
+    "clearDmMessagesMessage": "Usuwa z tego komputera wszystkie zapisane wiadomości bezpośrednie wymieniane z użytkownikiem {{name}}. Nowe wiadomości będą nadal napływać.",
+    "clearDmMessagesFailed": "Nie udało się usunąć wiadomości z {{name}}: {{message}}"
   },
   "chatPayload": {
     "mention": "Wspomnij o {{label}}",
@@ -9323,7 +9327,9 @@
     "add": "Dodaj to przyjaciółCore version string not (yet) available",
     "addAria": "Dodaj użytkownika {{name}} do znajomych",
     "removeFromFriends": "Usuń z listy znajomych",
-    "unknownPeer": "Węzeł {{id}}"
+    "unknownPeer": "Węzeł {{id}}",
+    "clearMessages": "Wyczyść wiadomości",
+    "clearMessagesAria": "Przejrzyste wiadomości z {{name}}"
   },
   "roomServers": {
     "title": "Serwery pokojowe",
