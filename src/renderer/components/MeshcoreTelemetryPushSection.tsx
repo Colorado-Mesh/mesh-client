@@ -9,10 +9,11 @@ import {
 } from '../hooks/meshcore/useMeshcoreTelemetryPush';
 import {
   clampMeshcoreTelemetryPushTimeoutSecs,
-  MESHCORE_TELEMETRY_PUSH_MAX_TIMEOUT_SECS,
   MESHCORE_TELEMETRY_PUSH_METRICS,
   MESHCORE_TELEMETRY_PUSH_MIN_TIMEOUT_SECS,
+  meshcoreTelemetryPushMaxTimeoutSecs,
   type MeshcoreTelemetryPushMetric,
+  type MeshcoreTelemetryPushRole,
   type MeshcoreTelemetryPushThresholds,
 } from '../lib/meshcore/meshcoreTelemetryPush';
 import { SettingsCollapsible } from './ui/SettingsSection';
@@ -21,13 +22,18 @@ import { Switch } from './ui/Switch';
 export interface MeshcoreTelemetryPushSectionProps {
   nodeId: number;
   push: MeshcoreTelemetryPushActions;
-  /** Prompt for / confirm sensor login before subscribing; false cancels. */
+  /** Prompt for / confirm sensor or repeater login before subscribing; false cancels. */
   ensureAccess: () => Promise<boolean>;
   /** Radio not connected: everything is read-only. */
   disabled: boolean;
+  /** Target role: v1.18 sensors or v1.19 repeaters (which clamp the lease to one hour). */
+  pushRole?: MeshcoreTelemetryPushRole;
+  /** The node's latest telemetry includes a GPS fix, so a movement subscription is possible. */
+  hasGps?: boolean;
 }
 
 const DEFAULT_THRESHOLDS: Record<MeshcoreTelemetryPushMetric, string> = {
+  movement: '100',
   temperature: '0.5',
   humidity: '2',
   voltage: '0.1',
@@ -36,7 +42,6 @@ const DEFAULT_THRESHOLDS: Record<MeshcoreTelemetryPushMetric, string> = {
 
 const DEFAULT_LEASE_MINUTES = '60';
 const MIN_LEASE_MINUTES = MESHCORE_TELEMETRY_PUSH_MIN_TIMEOUT_SECS / 60;
-const MAX_LEASE_MINUTES = Math.floor(MESHCORE_TELEMETRY_PUSH_MAX_TIMEOUT_SECS / 60);
 
 function parseThresholds(
   values: Record<MeshcoreTelemetryPushMetric, string>,
@@ -49,25 +54,31 @@ function parseThresholds(
   return out;
 }
 
-/** Sensor telemetry push (v1.18 REQ_TYPE 0x08): the sensor sends readings when they change. */
+/** v1.18 sensors: telemetry push (REQ_TYPE 0x08); v1.19 repeaters accept the same request. */
 export default function MeshcoreTelemetryPushSection({
   nodeId,
   push,
   ensureAccess,
   disabled,
+  pushRole = 'sensor',
+  hasGps = false,
 }: MeshcoreTelemetryPushSectionProps) {
   const { t } = useTranslation();
   const subscription = push.subscriptions.get(nodeId) ?? null;
   const metricLabels: Record<MeshcoreTelemetryPushMetric, string> = {
+    movement: t('meshcoreTelemetryPush.metric.movement'),
     temperature: t('meshcoreTelemetryPush.metric.temperature'),
     humidity: t('meshcoreTelemetryPush.metric.humidity'),
     voltage: t('meshcoreTelemetryPush.metric.voltage'),
     pressure: t('meshcoreTelemetryPush.metric.pressure'),
   };
   const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS);
+  const [movementMode, setMovementMode] = useState(false);
   const [leaseMinutes, setLeaseMinutes] = useState(DEFAULT_LEASE_MINUTES);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const maxLeaseMinutes = Math.floor(meshcoreTelemetryPushMaxTimeoutSecs(pushRole) / 60);
+  const showMovement = hasGps && pushRole === 'sensor';
 
   const start = async () => {
     setError(null);
@@ -75,9 +86,17 @@ export default function MeshcoreTelemetryPushSection({
     try {
       if (!(await ensureAccess())) return;
       const minutes = Number.parseFloat(leaseMinutes);
+      const movement = Number.parseFloat(thresholds.movement);
+      const selected: MeshcoreTelemetryPushThresholds =
+        showMovement && movementMode
+          ? Number.isFinite(movement) && movement > 0
+            ? { movement }
+            : {}
+          : parseThresholds(thresholds);
       await push.subscribe(nodeId, {
-        timeoutSecs: clampMeshcoreTelemetryPushTimeoutSecs(minutes * 60),
-        thresholds: parseThresholds(thresholds),
+        timeoutSecs: clampMeshcoreTelemetryPushTimeoutSecs(minutes * 60, pushRole),
+        thresholds: selected,
+        role: pushRole,
       });
     } catch (e) {
       console.warn(
@@ -116,10 +135,21 @@ export default function MeshcoreTelemetryPushSection({
         onChange={(on) => {
           void (on ? start() : stop());
         }}
-        label={t('meshcoreTelemetryPush.enableLabel')}
-        description={t('meshcoreTelemetryPush.enableDescription')}
+        label={
+          pushRole === 'repeater'
+            ? t('meshcoreTelemetryPush.enableLabelRepeater')
+            : t('meshcoreTelemetryPush.enableLabel')
+        }
+        description={
+          pushRole === 'repeater'
+            ? t('meshcoreTelemetryPush.enableDescriptionRepeater')
+            : t('meshcoreTelemetryPush.enableDescription')
+        }
         disabled={disabled || busy}
       />
+      {pushRole === 'repeater' && (
+        <p className="text-muted text-xs">{t('meshcoreTelemetryPush.repeaterHint')}</p>
+      )}
       {error && <p className="text-sm text-red-400">{error}</p>}
       {subscription && (
         <p className="text-muted text-sm" role="status">
@@ -134,34 +164,68 @@ export default function MeshcoreTelemetryPushSection({
         <legend className="text-ink-300 text-xs font-semibold">
           {t('meshcoreTelemetryPush.thresholdsLegend')}
         </legend>
-        <p className="text-muted text-xs">{t('meshcoreTelemetryPush.thresholdsHint')}</p>
-        <div className="grid grid-cols-2 gap-2">
-          {MESHCORE_TELEMETRY_PUSH_METRICS.map((metric) => (
-            <label key={metric} className="text-ink-300 flex flex-col gap-1 text-xs">
-              {metricLabels[metric]}
-              <input
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="any"
-                aria-label={metricLabels[metric]}
-                value={thresholds[metric]}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setThresholds((prev) => ({ ...prev, [metric]: value }));
-                }}
-                className="bg-secondary-dark border-ink-600 text-ink-200 rounded-control border px-2 py-1 text-sm disabled:opacity-50"
-              />
-            </label>
-          ))}
-        </div>
+        {showMovement && (
+          <Switch
+            checked={movementMode}
+            onChange={(on) => {
+              setMovementMode(on);
+            }}
+            label={t('meshcoreTelemetryPush.movementModeLabel')}
+            description={t('meshcoreTelemetryPush.movementModeDescription')}
+            disabled={inputsDisabled}
+          />
+        )}
+        <p className="text-muted text-xs">
+          {movementMode
+            ? t('meshcoreTelemetryPush.movementHint')
+            : t('meshcoreTelemetryPush.thresholdsHint')}
+        </p>
+        {movementMode ? (
+          <label className="text-ink-300 flex flex-col gap-1 text-xs">
+            {metricLabels.movement}
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="any"
+              aria-label={metricLabels.movement}
+              value={thresholds.movement}
+              onChange={(e) => {
+                const value = e.target.value;
+                setThresholds((prev) => ({ ...prev, movement: value }));
+              }}
+              className="bg-secondary-dark border-ink-600 text-ink-200 rounded-control border px-2 py-1 text-sm disabled:opacity-50"
+            />
+          </label>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            {MESHCORE_TELEMETRY_PUSH_METRICS.map((metric) => (
+              <label key={metric} className="text-ink-300 flex flex-col gap-1 text-xs">
+                {metricLabels[metric]}
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="any"
+                  aria-label={metricLabels[metric]}
+                  value={thresholds[metric]}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setThresholds((prev) => ({ ...prev, [metric]: value }));
+                  }}
+                  className="bg-secondary-dark border-ink-600 text-ink-200 rounded-control border px-2 py-1 text-sm disabled:opacity-50"
+                />
+              </label>
+            ))}
+          </div>
+        )}
         <label className="text-ink-300 flex flex-col gap-1 text-xs">
           {t('meshcoreTelemetryPush.leaseLabel')}
           <input
             type="number"
             inputMode="numeric"
             min={MIN_LEASE_MINUTES}
-            max={MAX_LEASE_MINUTES}
+            max={maxLeaseMinutes}
             step={1}
             aria-label={t('meshcoreTelemetryPush.leaseLabel')}
             value={leaseMinutes}
@@ -171,7 +235,11 @@ export default function MeshcoreTelemetryPushSection({
             className="bg-secondary-dark border-ink-600 text-ink-200 rounded-control border px-2 py-1 text-sm disabled:opacity-50"
           />
         </label>
-        <p className="text-muted text-xs">{t('meshcoreTelemetryPush.leaseHint')}</p>
+        <p className="text-muted text-xs">
+          {pushRole === 'repeater'
+            ? t('meshcoreTelemetryPush.leaseHintRepeater')
+            : t('meshcoreTelemetryPush.leaseHint')}
+        </p>
       </fieldset>
     </SettingsCollapsible>
   );

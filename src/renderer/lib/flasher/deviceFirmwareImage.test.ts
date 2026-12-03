@@ -316,6 +316,33 @@ describe('planDeviceFirmware — MeshCore', () => {
 describe('planDeviceFirmware — nRF52 DFU', () => {
   const mtRak = board('meshtastic:rak4631');
   const mcRak = board('meshcore:rak4631');
+  const mcMeshPocketV2 = board('meshcore:heltec-meshpocket-v2');
+
+  it('accepts the MeshPocket V2 companion DFU zip by its asset name', async () => {
+    const dfu = makeDfuEntries();
+    const bytes = fakeZipBytes(11);
+    const plan = await planDeviceFirmware(
+      {
+        name: 'heltec_meshpocket_v2_companion_radio_ble-v1.19.0-a292187.zip',
+        bytes,
+      },
+      mcMeshPocketV2,
+      { readEntries: () => Promise.resolve(dfu.entries) },
+    );
+    expect(plan.kind).toBe('nrf52');
+  });
+
+  it('refuses the RC52 without-display asset under the display board row', async () => {
+    const plan = await planDeviceFirmware(
+      {
+        name: 'heltec_rc52_without_display_companion_radio_ble-v1.19.0-a292187.zip',
+        bytes: fakeZipBytes(12),
+      },
+      board('meshcore:heltec-rc52'),
+      { readEntries: () => Promise.resolve(makeDfuEntries().entries) },
+    ).catch((e: unknown) => e);
+    expect(plan).toBeInstanceOf(Error);
+  });
 
   it('accepts a DFU zip whose own name identifies the board', async () => {
     const dfu = makeDfuEntries();

@@ -14,7 +14,10 @@ For problems, see [Troubleshooting](troubleshooting.md). For code, see [Device f
 | Meshtastic | LilyGo T-Beam           | ESP32       | `firmware-tbeam-<version>.factory.bin`, or the release `.zip`                      |
 | Meshtastic | RAK4631 (WisBlock Core) | nRF52840    | `firmware-rak4631-<version>…` `.zip` (including `-ota.zip`), or the release `.zip` |
 | MeshCore   | Heltec V3               | ESP32-S3    | `heltec_v3_companion_radio_…-merged.bin`                                           |
+| MeshCore   | Heltec V4               | ESP32-S3    | `heltec_v4_companion_radio_…-merged.bin`                                           |
 | MeshCore   | RAK4631 (WisBlock Core) | nRF52840    | `rak_4631_companion_radio_…` `.zip`                                                |
+| MeshCore   | Heltec MeshPocket V2    | nRF52840    | `heltec_meshpocket_v2_companion_radio_…` `.zip`                                    |
+| MeshCore   | Heltec RC52             | nRF52840    | `heltec_rc52_companion_radio_…` `.zip` (the no-display variant is not listed)      |
 
 Rules that apply to every flash:
 

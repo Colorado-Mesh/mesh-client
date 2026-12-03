@@ -3,6 +3,7 @@ import {
   type MeshcorePathHashMode,
   meshcoreUnpackPathLenByte,
 } from '@/shared/meshcorePathHash';
+import { truncateUtf8Bytes } from '@/shared/utf8Text';
 import { withTimeout } from '@/shared/withTimeout';
 
 import type { MeshCoreContactRaw } from './meshcore/meshcoreHookTypes';
@@ -17,6 +18,9 @@ import {
 } from './meshcoreUtils';
 import { MESHCORE_ROOM_LOGIN_PATH_SYNC_TIMEOUT_MS } from './timeConstants';
 import type { MeshNode } from './types';
+
+/** v1.19 firmware keeps 31 usable bytes in the 32-byte contact name field. */
+const MESHCORE_CONTACT_NAME_MAX_BYTES = 31;
 
 /** Companion connection surface needed to push a route before SendLogin. */
 export interface MeshcoreRoomLoginPathSyncConn {
@@ -207,7 +211,8 @@ function buildContactFromNode(
     publicKey: pubKey,
     type,
     flags: 0,
-    advName: node.long_name,
+    // v1.19 firmware forces name[31] = 0, so keep 31 UTF-8 bytes and never split a code point.
+    advName: truncateUtf8Bytes(node.long_name, MESHCORE_CONTACT_NAME_MAX_BYTES),
     lastAdvert: node.last_heard,
     advLat: lat,
     advLon: lon,

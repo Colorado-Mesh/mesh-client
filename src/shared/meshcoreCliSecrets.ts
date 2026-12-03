@@ -11,7 +11,7 @@ export const MESHCORE_CLI_REDACTED = '[redacted]';
 const TOKEN_PREFIX_RE = /^[0-9A-Za-z]{2}\|/;
 
 const SECRET_COMMAND_RE =
-  /^(password|(?:get|set)\s+(?:guest\.password|prv\.key|wifi\.pwd)|set\s+pin)\b/i;
+  /^(password|(?:get|set)\s+(?:guest\.password|ro\.password|prv\.key|wifi\.pwd)|set\s+pin)\b/i;
 
 /*
  * Secret commands and replies in free text / JSON string values.
@@ -27,7 +27,7 @@ type RedactPattern = readonly [RegExp, string];
 
 const LINE_PATTERNS: readonly RedactPattern[] = [
   [
-    /\b((?:get|set)\s+(?:guest\.password|prv\.key|wifi\.pwd)|set\s+pin)\b(?!\s*\[redacted\]).*$/gim,
+    /\b((?:get|set)\s+(?:guest\.password|ro\.password|prv\.key|wifi\.pwd)|set\s+pin)\b(?!\s*\[redacted\]).*$/gim,
     `$1 ${MESHCORE_CLI_REDACTED}`,
   ],
   [/\b(password\s+now)\s*:\s*(?!\[redacted\]).*$/gim, `$1: ${MESHCORE_CLI_REDACTED}`],
@@ -36,7 +36,7 @@ const LINE_PATTERNS: readonly RedactPattern[] = [
 
 const JSON_STRING_PATTERNS: readonly RedactPattern[] = [
   [
-    /\b((?:get|set)\s+(?:guest\.password|prv\.key|wifi\.pwd)|set\s+pin)\b(?!\s*\[redacted\])(?:[^"\\\r\n]|\\.)*/gi,
+    /\b((?:get|set)\s+(?:guest\.password|ro\.password|prv\.key|wifi\.pwd)|set\s+pin)\b(?!\s*\[redacted\])(?:[^"\\\r\n]|\\.)*/gi,
     `$1 ${MESHCORE_CLI_REDACTED}`,
   ],
   [

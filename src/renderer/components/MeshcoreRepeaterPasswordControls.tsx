@@ -15,6 +15,11 @@ export interface MeshcoreRepeaterPasswordControlsProps {
     nodeId: number,
     repeaterName: string,
   ) => Promise<{ ok: boolean; saved?: boolean }>;
+  /** v1.19 read-only password (telemetry/status/push; never CLI). */
+  onPromptReadOnlyPassword: (
+    nodeId: number,
+    repeaterName: string,
+  ) => Promise<{ ok: boolean; saved?: boolean }>;
   onSecretsChanged: () => void;
   onStatusMessage: (message: string | null) => void;
 }
@@ -24,6 +29,7 @@ export function MeshcoreRepeaterPasswordControls({
   nodeName,
   secretsEpoch,
   onPromptPassword,
+  onPromptReadOnlyPassword,
   onSecretsChanged,
   onStatusMessage,
 }: MeshcoreRepeaterPasswordControlsProps) {
@@ -39,6 +45,14 @@ export function MeshcoreRepeaterPasswordControls({
             🔑
           </span>
           {t('repeatersPanel.passwordSavedIndicator')}
+        </p>
+      ) : null}
+      {summary.hasReadOnlyCredential ? (
+        <p className="text-ink-400 flex items-center gap-1.5">
+          <span className="text-sky-400" aria-hidden>
+            👁️
+          </span>
+          {t('repeatersPanel.readOnlyPasswordSavedIndicator')}
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
@@ -70,7 +84,35 @@ export function MeshcoreRepeaterPasswordControls({
             ? t('repeatersPanel.changePassword')
             : t('repeatersPanel.savePassword')}
         </button>
-        {summary.hasCredential ? (
+        <button
+          type="button"
+          onClick={() => {
+            void onPromptReadOnlyPassword(nodeId, nodeName)
+              .then((auth) => {
+                if (auth.ok && auth.saved) {
+                  onSecretsChanged();
+                  onStatusMessage(t('repeatersPanel.readOnlyPasswordSaved'));
+                }
+              })
+              .catch((e: unknown) => {
+                console.warn(
+                  'mcL1562 [MeshcoreRepeaterPasswordControls] prompt read-only password ' +
+                    errLikeToLogString(e),
+                );
+              });
+          }}
+          className="border-ink-600 bg-ink-800 text-ink-200 hover:bg-ink-700 rounded border px-2 py-1 text-xs"
+          aria-label={
+            summary.hasReadOnlyCredential
+              ? t('repeatersPanel.changeReadOnlyPassword')
+              : t('repeatersPanel.saveReadOnlyPassword')
+          }
+        >
+          {summary.hasReadOnlyCredential
+            ? t('repeatersPanel.changeReadOnlyPassword')
+            : t('repeatersPanel.saveReadOnlyPassword')}
+        </button>
+        {summary.hasCredential || summary.hasReadOnlyCredential ? (
           <button
             type="button"
             onClick={() => {

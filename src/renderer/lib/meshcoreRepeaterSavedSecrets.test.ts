@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getMeshcoreRepeaterCredential,
   setMeshcoreRepeaterCredential,
+  setMeshcoreRepeaterReadOnlyPassword,
 } from './meshcoreRepeaterCredentialStorage';
 import {
   forgetMeshcoreRepeaterSavedSecret,
@@ -22,9 +23,20 @@ describe('meshcoreRepeaterSavedSecrets', () => {
   });
 
   it('summarizes credential presence', async () => {
-    expect(getMeshcoreRepeaterSavedSecretsSummary(0x10)).toEqual({ hasCredential: false });
+    expect(getMeshcoreRepeaterSavedSecretsSummary(0x10)).toEqual({
+      hasCredential: false,
+      hasReadOnlyCredential: false,
+    });
     await setMeshcoreRepeaterCredential(0x10, { password: 'secret' });
-    expect(getMeshcoreRepeaterSavedSecretsSummary(0x10)).toEqual({ hasCredential: true });
+    expect(getMeshcoreRepeaterSavedSecretsSummary(0x10)).toEqual({
+      hasCredential: true,
+      hasReadOnlyCredential: false,
+    });
+    await setMeshcoreRepeaterReadOnlyPassword(0x10, 'ro');
+    expect(getMeshcoreRepeaterSavedSecretsSummary(0x10)).toEqual({
+      hasCredential: true,
+      hasReadOnlyCredential: true,
+    });
   });
 
   it('forget clears persisted and ephemeral passwords', async () => {

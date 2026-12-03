@@ -8,7 +8,10 @@ import {
 } from './meshcoreRepeaterSession';
 
 export interface MeshcoreRepeaterSavedSecretsSummary {
+  /** Admin password saved (CLI/Configure). */
   hasCredential: boolean;
+  /** v1.19 read-only password saved (telemetry/status/push only). */
+  hasReadOnlyCredential: boolean;
 }
 
 export function getMeshcoreRepeaterSavedSecretsSummary(
@@ -16,7 +19,8 @@ export function getMeshcoreRepeaterSavedSecretsSummary(
 ): MeshcoreRepeaterSavedSecretsSummary {
   const cred = getMeshcoreRepeaterCredential(nodeId);
   return {
-    hasCredential: cred != null,
+    hasCredential: !!cred?.password.trim(),
+    hasReadOnlyCredential: !!cred?.readOnlyPassword?.trim(),
   };
 }
 

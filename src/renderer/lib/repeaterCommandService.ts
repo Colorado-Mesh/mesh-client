@@ -1,4 +1,5 @@
 import { MESHCORE_CLI_REDACTED, redactMeshcoreCliSecretsInText } from '@/shared/meshcoreCliSecrets';
+import { sanitizeMeshcoreOutgoingText } from '@/shared/utf8Text';
 
 import { serializeMeshcoreUserMessage } from './meshcore/meshcoreMessageI18n';
 import { normalizeMeshcoreCliCommand, redactMeshcoreCliSecrets } from './meshcoreRepeaterCliQueue';
@@ -62,7 +63,10 @@ export function assertMeshcoreRepeaterCliCommand(command: string): string {
   if (/[\r\n\0]/.test(trimmed)) {
     throw new Error(serializeMeshcoreUserMessage('repeatersPanel.cliCommandMustBeSingleLine'));
   }
-  if (trimmed.length > REPEATER_CLI_MAX_COMMAND_LENGTH) {
+  // v1.19 nodes validate text payloads; drop other C0 controls rather than letting the radio
+  // reject the whole command. Newline injection above is still an error, not a silent merge.
+  const sanitized = sanitizeMeshcoreOutgoingText(trimmed);
+  if (sanitized.length > REPEATER_CLI_MAX_COMMAND_LENGTH) {
     throw new Error(
       serializeMeshcoreUserMessage({
         key: 'repeatersPanel.cliCommandTooLong',
@@ -70,7 +74,7 @@ export function assertMeshcoreRepeaterCliCommand(command: string): string {
       }),
     );
   }
-  return trimmed;
+  return sanitized;
 }
 
 const DEFAULT_TIMEOUT_MS = REPEATER_CLI_BASE_TIMEOUT_MS;

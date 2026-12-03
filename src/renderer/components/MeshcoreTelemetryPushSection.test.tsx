@@ -54,9 +54,56 @@ describe('MeshcoreTelemetryPushSection', () => {
       expect(push.subscribe).toHaveBeenCalledWith(7, {
         timeoutSecs: 1800,
         thresholds: { temperature: 0.5, voltage: 0.1, pressure: 1 },
+        role: 'sensor',
       });
     });
     expect(ensureAccess).toHaveBeenCalled();
+  });
+
+  it('subscribes to GPS movement instead of value thresholds', async () => {
+    const push = makePush({ subscribe: vi.fn(() => Promise.resolve(ACTIVE)) });
+    render(
+      <MeshcoreTelemetryPushSection
+        nodeId={7}
+        push={push}
+        ensureAccess={() => Promise.resolve(true)}
+        disabled={false}
+        pushRole="sensor"
+        hasGps
+      />,
+    );
+    fireEvent.click(screen.getByRole('switch', { name: /Track GPS movement/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /Push updates from this sensor/ }));
+    await waitFor(() => {
+      expect(push.subscribe).toHaveBeenCalledWith(7, {
+        timeoutSecs: 3600,
+        thresholds: { movement: 100 },
+        role: 'sensor',
+      });
+    });
+  });
+
+  it('caps a repeater lease at one hour', async () => {
+    const push = makePush({ subscribe: vi.fn(() => Promise.resolve(ACTIVE)) });
+    render(
+      <MeshcoreTelemetryPushSection
+        nodeId={7}
+        push={push}
+        ensureAccess={() => Promise.resolve(true)}
+        disabled={false}
+        pushRole="repeater"
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Subscription length (minutes)'), {
+      target: { value: '600' },
+    });
+    fireEvent.click(screen.getByRole('switch', { name: /Push updates from this repeater/ }));
+    await waitFor(() => {
+      expect(push.subscribe).toHaveBeenCalledWith(
+        7,
+        expect.objectContaining({ timeoutSecs: 3600, role: 'repeater' }),
+      );
+    });
   });
 
   it('does not subscribe when login is cancelled', async () => {

@@ -639,6 +639,13 @@ MESHCOM_UPSTREAM_WATCH_ENTRIES=(
   'icssw-org/MeshCom-Firmware||MeshCom firmware (EXTUDP/BLE/serial wire)|v4.40a.11.22'
 )
 
+# MeshCore companion firmware published releases (the repo marks companion-vX.Y.Z as Latest;
+# repeater-v* and room-server-v* point at the same commit). Keep the reviewed-ref at the last
+# version whose BLE/serial wire, CLI, telemetry push, credentials and board asset set were checked.
+MESHCORE_UPSTREAM_WATCH_ENTRIES=(
+  'meshcore-dev/MeshCore||MeshCore companion firmware (wire, CLI, telemetry, boards)|companion-v1.19.0'
+)
+
 # Open MECP upstream PRs carried locally ahead of the languages pin.
 # Format: "github-owner/repo|pr-number|display-label|review-url"
 # When PR merges: re-vendor languages/, bump MECP_UPSTREAM_WATCH_ENTRIES file:languages@sha, drop entry.
@@ -691,6 +698,10 @@ print_ratspeak_upstream_catalog() {
   done
   echo 'MESHCOM_UPSTREAM_WATCH_ENTRIES:'
   for entry in "${MESHCOM_UPSTREAM_WATCH_ENTRIES[@]}"; do
+    echo "  ${entry}"
+  done
+  echo 'MESHCORE_UPSTREAM_WATCH_ENTRIES:'
+  for entry in "${MESHCORE_UPSTREAM_WATCH_ENTRIES[@]}"; do
     echo "  ${entry}"
   done
 }
@@ -832,6 +843,48 @@ check_meshcom_upstream() {
 
   if [ "${has_upstream_warning}" -eq 0 ]; then
     echo '  MeshCom firmware watch complete (reviewed baselines current).'
+  fi
+}
+
+# Warn when a published MeshCore companion firmware release differs from reviewed-ref.
+check_meshcore_upstream() {
+  local entry repo stub label reviewed summary tag published first four url
+  local has_upstream_warning=0
+
+  echo ''
+  echo 'Checking MeshCore companion firmware published releases...'
+
+  for entry in "${MESHCORE_UPSTREAM_WATCH_ENTRIES[@]}"; do
+    IFS='|' read -r repo stub label reviewed <<< "${entry}"
+    url="https://github.com/${repo}/releases"
+
+    summary="$(github_latest_release_summary "${repo}")"
+    if [ -z "${summary}" ]; then
+      if [ -n "${reviewed}" ]; then
+        echo "  ${label}: no published GitHub release (reviewed ${reviewed})"
+      else
+        echo "  ${label}: no published GitHub release"
+      fi
+      continue
+    fi
+    IFS='|' read -r tag published first four <<< "${summary}"
+    if [ -n "${reviewed}" ] && release_refs_equal "${tag}" "${reviewed}"; then
+      echo "  ${label}: ${tag} (${published}; reviewed; current)"
+      continue
+    fi
+    echo "  ${label}: ${tag} (${published}) — ${first}"
+    warn_box "${label}" "${reviewed:-none}" "${tag}" "${url}"
+    echo "  Reason tracked: MeshCore release is newer than reviewed-ref ${reviewed:-none} —"
+    echo "    read the companion-v*/repeater-v*/room-server-v* release notes and diff"
+    echo "    MyMesh.cpp / CommonCLI.* / ClientACL.* / SensorMesh.cpp / docs/cli_commands.md +"
+    echo "    docs/companion_cli.md; update telemetry push, CLI settings, credentials and"
+    echo "    DEVICE_FLASH_BOARDS asset prefixes; then bump the reviewed-ref."
+    has_upstream_warning=1
+    HAS_WARNING=1
+  done
+
+  if [ "${has_upstream_warning}" -eq 0 ]; then
+    echo '  MeshCore firmware watch complete (reviewed baseline current).'
   fi
 }
 
@@ -1130,6 +1183,7 @@ check_ratspeak_upstream
 check_mecp_upstream
 check_mecp_prs
 check_meshcom_upstream
+check_meshcore_upstream
 check_btleplug_upstream
 
 if [ "${HAS_WARNING}" -eq 0 ]; then

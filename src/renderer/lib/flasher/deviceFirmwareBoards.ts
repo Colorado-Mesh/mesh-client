@@ -97,6 +97,24 @@ export const DEVICE_FLASH_BOARDS: readonly DeviceFlashBoard[] = [
     flashBytes: 16 * MIB,
   },
   {
+    id: 'meshcore:heltec-meshpocket-v2',
+    protocol: 'meshcore',
+    label: 'Heltec MeshPocket V2',
+    family: 'nrf52840',
+    meshcorePrefix: 'heltec_meshpocket_v2',
+    meshcoreModelKeys: ['heltecmeshpocketv2'],
+  },
+  {
+    // `heltec_rc52_without_display_*` reports the same name but uses a different asset prefix;
+    // that variant is unlisted, so its zip is refused rather than flashed as the display build.
+    id: 'meshcore:heltec-rc52',
+    protocol: 'meshcore',
+    label: 'Heltec RC52',
+    family: 'nrf52840',
+    meshcorePrefix: 'heltec_rc52',
+    meshcoreModelKeys: ['heltecrc52'],
+  },
+  {
     id: 'meshcore:rak4631',
     protocol: 'meshcore',
     label: 'RAK4631 (WisBlock Core)',

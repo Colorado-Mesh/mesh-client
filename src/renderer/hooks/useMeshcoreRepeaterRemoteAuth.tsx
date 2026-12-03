@@ -2,8 +2,11 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
+  getReadOnlyPassword,
   hasResolvableAdminPassword,
+  hasResolvableReadOnlyPassword,
   setAdminPassword,
+  setReadOnlyPassword,
 } from '@/renderer/lib/meshcoreInfraAdminSecrets';
 import { getMeshcoreRepeaterCredential } from '@/renderer/lib/meshcoreRepeaterCredentialStorage';
 import { getMeshcoreRoomCredential } from '@/renderer/lib/meshcoreRoomCredentialStorage';
@@ -26,6 +29,8 @@ interface PendingInfraAuth {
   hwModel: string | undefined;
   /** When true, show modal even if a saved credential exists (change password). */
   forcePrompt: boolean;
+  /** Admin (CLI/Configure) or v1.19 read-only (telemetry/status/push). */
+  mode: 'admin' | 'readOnly';
 }
 
 function InfraRemoteAuthFields({
@@ -103,20 +108,21 @@ export function useMeshcoreRepeaterRemoteAuth() {
   const finishModal = useCallback(
     async (
       ok: boolean,
-      mode: 'cancel' | 'skip' | 'save',
+      action: 'cancel' | 'skip' | 'save',
       password: string,
       rememberPassword: boolean,
       nodeId: number,
       hwModel: string | undefined,
+      authMode: 'admin' | 'readOnly',
     ) => {
-      if (!ok || mode === 'cancel') {
+      if (!ok || action === 'cancel') {
         resolverRef.current?.({ ok: false });
         resolverRef.current = null;
         setModalOpen(false);
         setPending(null);
         return;
       }
-      if (mode === 'skip') {
+      if (action === 'skip') {
         resolverRef.current?.({ ok: true });
         resolverRef.current = null;
         setModalOpen(false);
@@ -124,6 +130,23 @@ export function useMeshcoreRepeaterRemoteAuth() {
         return;
       }
       const trimmed = password.trim();
+      if (authMode === 'readOnly') {
+        let saved = false;
+        if (trimmed) {
+          try {
+            await setReadOnlyPassword(nodeId, trimmed);
+            saved = true;
+          } catch (e: unknown) {
+            console.debug('[renderer/hooks/useMeshcoreRepeaterRemoteAuth] catch:', e);
+            addToast(t('repeatersPanel.rememberPasswordSaveFailed'), 'error');
+          }
+        }
+        resolverRef.current?.({ ok: true, saved });
+        resolverRef.current = null;
+        setModalOpen(false);
+        setPending(null);
+        return;
+      }
       let saved = false;
       if (trimmed) {
         try {
@@ -151,13 +174,18 @@ export function useMeshcoreRepeaterRemoteAuth() {
       displayName: string,
       forcePrompt: boolean,
       hwModel?: string,
+      mode: 'admin' | 'readOnly' = 'admin',
     ): Promise<RepeaterAuthResult> => {
-      if (!forcePrompt && hasResolvableAdminPassword(nodeId, hwModel)) {
+      const alreadyResolved =
+        mode === 'readOnly'
+          ? hasResolvableReadOnlyPassword(nodeId, hwModel)
+          : hasResolvableAdminPassword(nodeId, hwModel);
+      if (!forcePrompt && alreadyResolved) {
         return Promise.resolve({ ok: true });
       }
       return new Promise((resolve) => {
         resolverRef.current = resolve;
-        setPending({ nodeId, displayName, hwModel, forcePrompt });
+        setPending({ nodeId, displayName, hwModel, forcePrompt, mode });
         setModalOpen(true);
       });
     },
@@ -166,14 +194,28 @@ export function useMeshcoreRepeaterRemoteAuth() {
 
   const ensureRepeaterAuth = useCallback(
     (nodeId: number, displayName: string, hwModel?: string): Promise<RepeaterAuthResult> => {
-      return openAuthModal(nodeId, displayName, false, hwModel);
+      return openAuthModal(nodeId, displayName, false, hwModel, 'admin');
     },
     [openAuthModal],
   );
 
   const promptRepeaterPassword = useCallback(
     (nodeId: number, displayName: string, hwModel?: string): Promise<RepeaterAuthResult> => {
-      return openAuthModal(nodeId, displayName, true, hwModel);
+      return openAuthModal(nodeId, displayName, true, hwModel, 'admin');
+    },
+    [openAuthModal],
+  );
+
+  const ensureReadOnlyPassword = useCallback(
+    (nodeId: number, displayName: string, hwModel?: string): Promise<RepeaterAuthResult> => {
+      return openAuthModal(nodeId, displayName, false, hwModel, 'readOnly');
+    },
+    [openAuthModal],
+  );
+
+  const promptReadOnlyPassword = useCallback(
+    (nodeId: number, displayName: string, hwModel?: string): Promise<RepeaterAuthResult> => {
+      return openAuthModal(nodeId, displayName, true, hwModel, 'readOnly');
     },
     [openAuthModal],
   );
@@ -189,7 +231,15 @@ export function useMeshcoreRepeaterRemoteAuth() {
           className="absolute inset-0 cursor-default border-0 bg-black/60 p-0"
           aria-label={t('repeatersPanel.remoteAuthCancelDialog')}
           onClick={() => {
-            void finishModal(false, 'cancel', '', true, pending.nodeId, pending.hwModel);
+            void finishModal(
+              false,
+              'cancel',
+              '',
+              true,
+              pending.nodeId,
+              pending.hwModel,
+              pending.mode,
+            );
           }}
         />
         <div
@@ -199,22 +249,53 @@ export function useMeshcoreRepeaterRemoteAuth() {
           className="shadow-level-4 border-ink-600 bg-ink-900 relative z-10 w-full max-w-md space-y-3 rounded-lg border p-4"
         >
           <h2 id="repeater-remote-auth-title" className="text-base font-semibold text-white">
-            {t('repeatersPanel.remoteAuthTitle')}
+            {pending.mode === 'readOnly'
+              ? t('repeatersPanel.readOnlyAuthTitle')
+              : t('repeatersPanel.remoteAuthTitle')}
           </h2>
           <p className="text-ink-400 text-sm">{pending.displayName}</p>
-          <p className="text-ink-400 text-sm">{t('repeatersPanel.remoteAuthModalHelp')}</p>
+          <p className="text-ink-400 text-sm">
+            {pending.mode === 'readOnly'
+              ? t('repeatersPanel.readOnlyAuthModalHelp')
+              : t('repeatersPanel.remoteAuthModalHelp')}
+          </p>
           <ModalAuthBody
             passwordId={passwordId}
             nodeId={pending.nodeId}
             hwModel={pending.hwModel}
+            authMode={pending.mode}
             onCancel={() => {
-              void finishModal(false, 'cancel', '', true, pending.nodeId, pending.hwModel);
+              void finishModal(
+                false,
+                'cancel',
+                '',
+                true,
+                pending.nodeId,
+                pending.hwModel,
+                pending.mode,
+              );
             }}
             onSkip={() => {
-              void finishModal(true, 'skip', '', true, pending.nodeId, pending.hwModel);
+              void finishModal(
+                true,
+                'skip',
+                '',
+                true,
+                pending.nodeId,
+                pending.hwModel,
+                pending.mode,
+              );
             }}
             onSave={(pwd, remember) => {
-              void finishModal(true, 'save', pwd, remember, pending.nodeId, pending.hwModel);
+              void finishModal(
+                true,
+                'save',
+                pwd,
+                remember,
+                pending.nodeId,
+                pending.hwModel,
+                pending.mode,
+              );
             }}
             cancelLabel={t('common.cancel')}
             skipLabel={t('repeatersPanel.remoteAuthNoPassword')}
@@ -224,13 +305,20 @@ export function useMeshcoreRepeaterRemoteAuth() {
       </div>
     ) : null;
 
-  return { ensureRepeaterAuth, promptRepeaterPassword, RemoteAuthModal };
+  return {
+    ensureRepeaterAuth,
+    promptRepeaterPassword,
+    ensureReadOnlyPassword,
+    promptReadOnlyPassword,
+    RemoteAuthModal,
+  };
 }
 
 function ModalAuthBody({
   passwordId,
   nodeId,
   hwModel,
+  authMode,
   onCancel,
   onSkip,
   onSave,
@@ -241,6 +329,7 @@ function ModalAuthBody({
   passwordId: string;
   nodeId: number;
   hwModel: string | undefined;
+  authMode: 'admin' | 'readOnly';
   onCancel: () => void;
   onSkip: () => void;
   onSave: (password: string, rememberPassword: boolean) => void;
@@ -249,7 +338,11 @@ function ModalAuthBody({
   continueLabel: string;
 }) {
   const { t } = useTranslation();
-  const [password, setPassword] = useState(() => existingAdminPasswordHint(nodeId, hwModel));
+  const [password, setPassword] = useState(() =>
+    authMode === 'readOnly'
+      ? getReadOnlyPassword(nodeId)
+      : existingAdminPasswordHint(nodeId, hwModel),
+  );
   const [rememberPassword, setRememberPassword] = useState(true);
   const submitPassword = () => {
     onSave(password, rememberPassword);
@@ -263,17 +356,19 @@ function ModalAuthBody({
         onSubmit={submitPassword}
         passwordInputId={passwordId}
       />
-      <label className="text-ink-400 flex items-center gap-2 text-xs">
-        <input
-          type="checkbox"
-          checked={rememberPassword}
-          onChange={(e) => {
-            setRememberPassword(e.target.checked);
-          }}
-          aria-label={t('repeatersPanel.rememberPassword')}
-        />
-        {t('repeatersPanel.rememberPassword')}
-      </label>
+      {authMode === 'admin' && (
+        <label className="text-ink-400 flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={rememberPassword}
+            onChange={(e) => {
+              setRememberPassword(e.target.checked);
+            }}
+            aria-label={t('repeatersPanel.rememberPassword')}
+          />
+          {t('repeatersPanel.rememberPassword')}
+        </label>
+      )}
       <div className="flex flex-wrap justify-end gap-2 pt-2">
         <button
           type="button"
@@ -283,14 +378,16 @@ function ModalAuthBody({
         >
           {cancelLabel}
         </button>
-        <button
-          type="button"
-          onClick={onSkip}
-          className="border-ink-600 bg-ink-700 text-ink-200 hover:bg-ink-600 rounded border px-3 py-1.5 text-xs font-medium"
-          aria-label={skipLabel}
-        >
-          {skipLabel}
-        </button>
+        {authMode === 'admin' && (
+          <button
+            type="button"
+            onClick={onSkip}
+            className="border-ink-600 bg-ink-700 text-ink-200 hover:bg-ink-600 rounded border px-3 py-1.5 text-xs font-medium"
+            aria-label={skipLabel}
+          >
+            {skipLabel}
+          </button>
+        )}
         <button
           type="button"
           onClick={submitPassword}

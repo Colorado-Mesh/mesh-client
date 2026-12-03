@@ -51,6 +51,7 @@ import type {
   MeshcoreTraceResultEntry,
 } from '../lib/meshcore/meshcoreHookTypes';
 import { translateMeshcoreUserMessage } from '../lib/meshcore/meshcoreMessageI18n';
+import { meshcoreStatsErrorFlagKeys } from '../lib/meshcore/meshcoreStatsFlags';
 import {
   type MeshcoreAnonBasicEntry,
   meshcoreAnonClockSkewSeconds,
@@ -354,7 +355,7 @@ export default function NodeDetailModal({
     candidate: TeamLinkCandidate;
     preferSelf: boolean;
   } | null>(null);
-  const { ensureRepeaterAuth, promptRepeaterPassword, RemoteAuthModal } =
+  const { ensureRepeaterAuth, promptRepeaterPassword, promptReadOnlyPassword, RemoteAuthModal } =
     useMeshcoreRepeaterRemoteAuth();
   const [repeaterSecretsEpoch, setRepeaterSecretsEpoch] = useState(0);
   const refreshRepeaterSecrets = useCallback(() => {
@@ -1792,6 +1793,7 @@ export default function NodeDetailModal({
                 nodeName={node.long_name}
                 secretsEpoch={repeaterSecretsEpoch}
                 onPromptPassword={promptRepeaterPassword}
+                onPromptReadOnlyPassword={promptReadOnlyPassword}
                 onSecretsChanged={refreshRepeaterSecrets}
                 onStatusMessage={setActionStatus}
               />
@@ -1982,16 +1984,20 @@ export default function NodeDetailModal({
             </div>
           )}
 
-          {meshcoreTelemetryPush && !isOurNode && node.hw_model === 'Sensor' && (
-            <div className="mt-3">
-              <MeshcoreTelemetryPushSection
-                nodeId={node.node_id}
-                push={meshcoreTelemetryPush}
-                ensureAccess={() => ensureRemoteRpcAccess(node.node_id, node.hw_model, 'admin')}
-                disabled={!isConnected}
-              />
-            </div>
-          )}
+          {meshcoreTelemetryPush &&
+            !isOurNode &&
+            (node.hw_model === 'Sensor' || node.hw_model === 'Repeater') && (
+              <div className="mt-3">
+                <MeshcoreTelemetryPushSection
+                  nodeId={node.node_id}
+                  push={meshcoreTelemetryPush}
+                  pushRole={node.hw_model === 'Repeater' ? 'repeater' : 'sensor'}
+                  hasGps={meshcoreNodeTelemetry?.gps != null}
+                  ensureAccess={() => ensureRemoteRpcAccess(node.node_id, node.hw_model, 'admin')}
+                  disabled={!isConnected}
+                />
+              </div>
+            )}
 
           {meshcoreRemoteCli && !isOurNode && node.hw_model === 'Chat' && (
             <div className="mt-3">
@@ -2290,6 +2296,13 @@ export default function NodeDetailModal({
                 </div>
                 <div className="text-muted">{t('nodeDetailModal.errorsLabel')}</div>
                 <div className="text-ink-200 font-mono">{meshcoreRepeaterStatus.errEvents}</div>
+                {meshcoreStatsErrorFlagKeys(meshcoreRepeaterStatus.errEvents).length > 0 && (
+                  <div className="text-muted col-span-2 text-xs">
+                    {meshcoreStatsErrorFlagKeys(meshcoreRepeaterStatus.errEvents)
+                      .map((key) => t(key))
+                      .join(' · ')}
+                  </div>
+                )}
                 <div className="text-muted">{t('nodeDetailModal.dupsDirectFloodLabel')}</div>
                 <div className="text-ink-200 font-mono">
                   {meshcoreRepeaterStatus.nDirectDups} / {meshcoreRepeaterStatus.nFloodDups}

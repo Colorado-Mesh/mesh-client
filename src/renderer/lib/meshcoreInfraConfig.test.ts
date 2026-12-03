@@ -294,3 +294,85 @@ describe('MeshCore infrastructure configuration', () => {
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+describe('MeshCore v1.19 sections', () => {
+  it('reads the GPS commands and parses continuous/no-limit replies', async () => {
+    const send = vi.fn((command: string) => {
+      if (command === 'gps period') return Promise.resolve('> 0 (continuous)');
+      if (command === 'gps firstfix') return Promise.resolve('> 0 (no limit)');
+      return Promise.resolve('> 1000');
+    });
+    expect(await readInfraConfig('gps', send, current)).toEqual({
+      values: { 'gps.period': '0', 'gps.firstfix': '0', 'gps.fence': '1000' },
+      unavailable: [],
+    });
+    expect(send.mock.calls.map(([command]) => command)).toEqual([
+      'gps period',
+      'gps firstfix',
+      'gps fence',
+    ]);
+  });
+
+  it('writes GPS values with their own set commands', async () => {
+    const original = { 'gps.period': '0', 'gps.firstfix': '0', 'gps.fence': '1000' };
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce('OK')
+      .mockResolvedValueOnce('> 3600')
+      .mockResolvedValueOnce('OK')
+      .mockResolvedValueOnce('> 250');
+    const result = await applyInfraConfig(
+      'gps',
+      original,
+      { ...original, 'gps.period': '3600', 'gps.fence': '250' },
+      send,
+      current,
+    );
+    expect(result.error).toBeUndefined();
+    expect(send.mock.calls.map(([command]) => command)).toEqual([
+      'gps period 3600',
+      'gps period',
+      'gps fence 250',
+      'gps fence',
+    ]);
+    expect(result.values).toEqual({ ...original, 'gps.period': '3600', 'gps.fence': '250' });
+  });
+
+  it('writes and reads back advert.loc and ro.password', async () => {
+    const advertSend = vi.fn().mockResolvedValueOnce('OK').mockResolvedValueOnce('> share');
+    const advert = await applyInfraConfig(
+      'routing',
+      { 'advert.loc': 'prefs' },
+      { 'advert.loc': 'share' },
+      advertSend,
+      current,
+    );
+    expect(advert.error).toBeUndefined();
+    expect(advertSend.mock.calls.map(([command]) => command)).toEqual([
+      'set advert.loc share',
+      'get advert.loc',
+    ]);
+
+    const passwordSend = vi.fn().mockResolvedValueOnce('OK').mockResolvedValueOnce('> newpass');
+    const password = await applyInfraConfig(
+      'security',
+      { 'ro.password': '' },
+      { 'ro.password': 'newpass' },
+      passwordSend,
+      current,
+    );
+    expect(password.error).toBeUndefined();
+    expect(passwordSend.mock.calls.map(([command]) => command)).toEqual([
+      'set ro.password newpass',
+      'get ro.password',
+    ]);
+  });
+
+  it('treats a GPS-less board as unavailable instead of an invalid reply', async () => {
+    const send = vi.fn().mockResolvedValue('Error, gps provider not found');
+    expect(await readInfraConfig('gps', send, current)).toEqual({
+      values: {},
+      unavailable: ['gps.period', 'gps.firstfix', 'gps.fence'],
+    });
+  });
+});

@@ -3838,9 +3838,16 @@
     "summary": "Live telemetry",
     "enableLabel": "Push updates from this sensor",
     "enableDescription": "The sensor sends a reading when a value changes by more than the amounts below. Needs sensor firmware v1.18 or newer. The app renews the subscription while connected.",
+    "enableLabelRepeater": "Push updates from this repeater",
+    "enableDescriptionRepeater": "The repeater sends telemetry when a value changes by more than the amounts below. Needs repeater firmware v1.19 or newer. The app renews the subscription while connected.",
+    "repeaterHint": "The repeater must have a default flood scope (or receive the request inside one). Leases are limited to one hour; a repeater whose access list has no free slot refuses new logins silently.",
     "thresholdsLegend": "Send when the change is at least",
-    "thresholdsHint": "Leave a field empty to ignore that value. Only values the sensor reports are watched.",
+    "thresholdsHint": "Leave a field empty to ignore that value. Only values the node reports are watched.",
+    "movementModeLabel": "Track GPS movement",
+    "movementModeDescription": "Send a reading when this node moves at least the distance below. Uses the GPS fix in its telemetry instead of the value thresholds.",
+    "movementHint": "Enter the minimum distance in metres. The node only sends movement updates to an admin login; read-only and guest logins do not receive its location.",
     "metric": {
+      "movement": "Movement (m)",
       "temperature": "Temperature (°C)",
       "humidity": "Humidity (%)",
       "voltage": "Voltage (V)",
@@ -3848,11 +3855,12 @@
     },
     "leaseLabel": "Subscription length (minutes)",
     "leaseHint": "If the app goes offline, the sensor stops sending after this long.",
+    "leaseHintRepeater": "If the app goes offline, the repeater stops sending after this long (one hour maximum).",
     "waitingForPush": "Subscribed. Waiting for the first change.",
     "lastPush": "Last update at {{time}}",
-    "errorNoMetrics": "This sensor does not report any of the selected values. Request telemetry first or set a threshold.",
-    "errorRejected": "The sensor refused the subscription. Check its firmware version and your login.",
-    "errorFailed": "Could not reach the sensor. Try again."
+    "errorNoMetrics": "This node does not report any of the selected values. Request telemetry first or set a threshold.",
+    "errorRejected": "The node refused the subscription. Check its firmware version, login and flood scope.",
+    "errorFailed": "Could not reach the node. Try again."
   },
   "meshcoreRemoteCli": {
     "summary": "Remote command line",
@@ -3918,7 +3926,9 @@
       "notify": "Notifications",
       "retry": "Message retries",
       "power": "Power",
-      "console": "Command console"
+      "console": "Command console",
+      "ui": "Device display",
+      "gps": "GPS"
     },
     "validation": {
       "required": "Enter a value.",
@@ -3928,7 +3938,8 @@
       "tooLong": "Value is too long.",
       "invalidChars": "Line breaks are not allowed.",
       "pinFormat": "Enter 6 digits, or 0 for a random PIN.",
-      "invalidPreset": "Use infra, rooftop, or mobile."
+      "invalidPreset": "Use infra, rooftop, or mobile.",
+      "invalidChoice": "Choose one of the listed values."
     },
     "settings": {
       "ver": {
@@ -3939,7 +3950,7 @@
       },
       "tz_offset": {
         "label": "Timezone offset (hours)",
-        "hint": "Used by the radio's own display. From -12 to +14."
+        "hint": "Used by the radio’s own display. From -12 to +14; quarter-hour fractions are allowed."
       },
       "pin": {
         "label": "Bluetooth PIN",
@@ -4021,6 +4032,68 @@
       "flood_retry_count": {
         "label": "Flood retry count",
         "hint": "0 to 15. Setting 0 drops queued flood retries and stops future ones."
+      },
+      "ble_name": {
+        "label": "Bluetooth name",
+        "hint": "Up to 31 bytes. Leave blank to use MeshCore followed by the node name. Takes effect after a reboot."
+      },
+      "adc_multiplier": {
+        "label": "Battery ADC multiplier",
+        "hint": "0 to 10, or 0 for the board default. Adjust only when the reported battery voltage is wrong."
+      },
+      "buzzer": {
+        "label": "Buzzer",
+        "hint": "Only on boards with a buzzer."
+      },
+      "ui_show_clock": {
+        "label": "Show clock"
+      },
+      "ui_auto_off_delay": {
+        "label": "Screen auto-off delay (seconds)",
+        "hint": "0 keeps the screen on."
+      },
+      "ui_backlight_delay": {
+        "label": "Backlight delay (seconds)",
+        "hint": "-1 keeps the backlight always on; less than -1 disables it."
+      },
+      "ui_backlight_on_keys": {
+        "label": "Backlight on key press"
+      },
+      "ui_backlight_on_msgs": {
+        "label": "Backlight on new messages"
+      },
+      "ui_auto_off_blank": {
+        "label": "Blank screen when it turns off"
+      },
+      "ui_auto_off_keep_msgs": {
+        "label": "Keep messages visible when it turns off"
+      },
+      "ui_max_partial": {
+        "label": "Maximum partial refreshes",
+        "hint": "E-ink boards only. Applies at the next screen wakeup."
+      },
+      "ui_nd_name": {
+        "label": "Show node name on the status screen"
+      },
+      "ui_gps_action": {
+        "label": "GPS button action",
+        "hint": "toggle or once."
+      },
+      "gps_period": {
+        "label": "GPS period (seconds)",
+        "hint": "0 tracks continuously. A value stops after a fix and resumes at that interval. Saving this also enables GPS."
+      },
+      "gps_firstfix": {
+        "label": "First fix timeout (seconds)",
+        "hint": "0 has no limit. Limits a periodic acquisition until the first fix since boot. Saving this also enables GPS."
+      },
+      "gps_fence": {
+        "label": "GPS guard fence (metres)",
+        "hint": "0 disables the fence. A fix outside it is rejected while the guard is on."
+      },
+      "advert_loc": {
+        "label": "Location in adverts",
+        "hint": "none, share (GPS) or prefs (configured latitude and longitude)."
       }
     },
     "confirm": {
@@ -4839,6 +4912,12 @@
     "floodDirectSentLabel": "Flood / Direct sent",
     "floodDirectRecvLabel": "Flood / Direct recv",
     "errorsLabel": "Errors",
+    "statsErrorFlags": {
+      "full": "Packet send failed (memory pool full)",
+      "cadTimeout": "Transmitted into a busy channel",
+      "startRxTimeout": "Radio was out of receive mode",
+      "invalidText": "Rejected a text with invalid encoding"
+    },
     "dupsDirectFloodLabel": "Dups (direct / flood)",
     "radioStatsLocalHeading": "Radio Stats (Local)",
     "txAirTimeLabel": "TX Air Time",
@@ -6796,7 +6875,20 @@
     "rowActionsMenu": "Actions for {{name}}",
     "rowBusy": "Working on {{name}}",
     "menuShownBelow": "Shown below. Choose again to hide.",
-    "confirmRemoveAria": "Confirm removing {{name}}"
+    "confirmRemoveAria": "Confirm removing {{name}}",
+    "readOnlyAuthTitle": "Read-only password",
+    "readOnlyAuthModalHelp": "Used for status, telemetry and push subscriptions only; it cannot change settings. Needs firmware v1.19 or newer. The node does not save it across reboots and refuses it while its access list has no free slot.",
+    "readOnlyPasswordSavedIndicator": "Read-only password saved",
+    "saveReadOnlyPassword": "Read-only password",
+    "changeReadOnlyPassword": "Change read-only password",
+    "readOnlyPasswordSaved": "Read-only password saved.",
+    "gpsCliAdvertLocGet": "Read advert location policy",
+    "gpsCliStatus": "Read GPS status",
+    "gpsCliFix": "Read last GPS fix",
+    "gpsCliFixStats": "Read GPS time-to-first-fix stats",
+    "gpsCliDiag": "Read GPS diagnostics",
+    "gpsCliRef": "Read GPS guard reference",
+    "gpsCliGuard": "Read GPS guard status"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Announce interval (seconds)",
@@ -8902,7 +8994,23 @@
     "floodDenied": "Flood denied",
     "regionsHint": "Read from this repeater. * means unscoped traffic. Edit region rules in the CLI.",
     "regionsUnavailable": "This firmware does not provide a remote region list. Check regions over a serial connection.",
-    "regionsTruncated": "The firmware limited this reply; more regions may be configured. Use a serial connection to view the full list."
+    "regionsTruncated": "The firmware limited this reply; more regions may be configured. Use a serial connection to view the full list.",
+    "security": "Security",
+    "securitySummary": "Read-only password for telemetry and status",
+    "gps": "GPS",
+    "gpsSummary": "GPS acquisition, first-fix limit and guard fence",
+    "advertLoc": "Location in adverts",
+    "readOnlyPassword": "Read-only password",
+    "gpsPeriod": "GPS period (seconds, 0 = continuous)",
+    "gpsFirstFix": "First fix timeout (seconds, 0 = no limit)",
+    "gpsFence": "GPS guard fence (metres, 0 = off)",
+    "roomPostHeading": "Post as the room server",
+    "roomPostHint": "Publishes a message with the room server as its author. The room pushes it to logged-in clients like any other post.",
+    "roomPostLabel": "Message",
+    "roomPostSend": "Post message",
+    "roomPostTooLong": "Room posts are limited to 151 bytes.",
+    "roomPostSent": "Posted.",
+    "roomPostFailed": "The room server did not accept the post."
   },
   "chatTranslation": {
     "translate": "Translate message",

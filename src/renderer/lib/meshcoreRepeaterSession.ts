@@ -35,9 +35,18 @@ export function clearMeshcoreRepeaterEphemeralPassword(nodeId: number): void {
 
 /** True when a persisted or session-only password can satisfy repeater admin login. */
 export function meshcoreRepeaterHasResolvablePassword(nodeId: number): boolean {
-  if (getMeshcoreRepeaterCredential(nodeId) != null) return true;
+  if (getMeshcoreRepeaterCredential(nodeId)?.password.trim()) return true;
   const ephemeral = ephemeralPasswords.get(nodeId >>> 0);
   return !!ephemeral?.trim();
+}
+
+/** True when a saved read-only password can satisfy telemetry/status login (v1.19+). */
+export function meshcoreRepeaterHasResolvableReadOnlyPassword(nodeId: number): boolean {
+  return !!getMeshcoreRepeaterCredential(nodeId)?.readOnlyPassword?.trim();
+}
+
+function resolveRepeaterReadOnlyPassword(nodeId: number): string {
+  return getMeshcoreRepeaterCredential(nodeId)?.readOnlyPassword?.trim() ?? '';
 }
 
 function meshcoreRepeaterLoginErrorIsAuthFailure(error: unknown): boolean {
@@ -120,6 +129,29 @@ export async function meshcoreRepeaterTryLogin(
       : legacyExtraTimeoutMs !== undefined
         ? { extraTimeoutMs: legacyExtraTimeoutMs }
         : {}),
+  });
+}
+
+/**
+ * v1.19 read-only login: grants telemetry, status and push subscriptions, never CLI.
+ * Only used when no admin password is configured, so a wrong admin password never falls back.
+ */
+export async function meshcoreRepeaterTryReadOnlyLogin(
+  conn: MeshcoreRepeaterLoginConn,
+  pubKey: Uint8Array,
+  nodeId: number,
+  runSerialized?: MeshcoreRepeaterRunSerialized,
+  loginOpts?: Pick<
+    MeshcoreRepeaterLoginOptions,
+    'restoreRadioContact' | 'retryOnTimeout' | 'hopsAway' | 'extraTimeoutMs'
+  >,
+): Promise<MeshcoreRepeaterTryLoginResult> {
+  const password = resolveRepeaterReadOnlyPassword(nodeId);
+  if (!password) return { attempted: false, ok: true, fromPersisted: false };
+  return meshcoreRepeaterTryLoginWithPassword(conn, pubKey, password, {
+    ...loginOpts,
+    fromPersisted: true,
+    runSerialized,
   });
 }
 

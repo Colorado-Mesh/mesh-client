@@ -911,6 +911,17 @@ describe('resolveMeshcoreOutboundWireText', () => {
       }),
     ).toEqual({ wireText: 'g:a5viI92PAF89q', displayPayload: 'g:a5viI92PAF89q' });
   });
+
+  it('strips C0 controls from both the wire and the stored display copy (v1.19)', () => {
+    expect(
+      resolveMeshcoreOutboundWireText({
+        text: 'hello\u0001\nworld',
+        channelIndex: 0,
+        myNodeNum: 7,
+        messages: [],
+      }),
+    ).toEqual({ wireText: 'hello\nworld', displayPayload: 'hello\nworld' });
+  });
 });
 
 describe('parseMeshcoreBracketPrefix', () => {

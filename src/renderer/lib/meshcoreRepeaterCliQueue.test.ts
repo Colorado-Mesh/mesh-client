@@ -69,6 +69,8 @@ describe('infrastructure CLI command queue', () => {
       assertMeshcoreRepeaterCliCommand('x'.repeat(REPEATER_CLI_MAX_COMMAND_LENGTH + 1)),
     ).toThrow('repeatersPanel.cliCommandTooLong');
     expect(assertMeshcoreRepeaterCliCommand('  neighbors  ')).toBe('neighbors');
+    // v1.19 rejects C0 controls in text payloads; strip them instead of letting the radio drop it.
+    expect(assertMeshcoreRepeaterCliCommand('get\u0001 radio')).toBe('get radio');
   });
 
   it('preserves empty string setter delimiters while trimming normal commands', () => {

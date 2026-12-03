@@ -136,15 +136,23 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.stdout).toContain(
       'icssw-org/MeshCom-Firmware||MeshCom firmware (EXTUDP/BLE/serial wire)|v4.40a.11.22',
     );
+    expect(result.stdout).toContain('MESHCORE_UPSTREAM_WATCH_ENTRIES:');
+    expect(result.stdout).toContain(
+      'meshcore-dev/MeshCore||MeshCore companion firmware (wire, CLI, telemetry, boards)|companion-v1.19.0',
+    );
   });
 
-  it('wires check_meshcom_upstream after check_mecp_prs', () => {
+  it('wires check_meshcom_upstream and check_meshcore_upstream after check_mecp_prs', () => {
     expect(updateScript).toContain('check_meshcom_upstream()');
     expect(updateScript).toContain('MESHCOM_UPSTREAM_WATCH_ENTRIES');
+    expect(updateScript).toContain('check_meshcore_upstream()');
+    expect(updateScript).toContain('MESHCORE_UPSTREAM_WATCH_ENTRIES');
     const mecpPrsCall = updateScript.lastIndexOf('\ncheck_mecp_prs\n');
     const meshcomCall = updateScript.lastIndexOf('\ncheck_meshcom_upstream\n');
+    const meshcoreCall = updateScript.lastIndexOf('\ncheck_meshcore_upstream\n');
     expect(mecpPrsCall).toBeGreaterThanOrEqual(0);
     expect(meshcomCall).toBeGreaterThan(mecpPrsCall);
+    expect(meshcoreCall).toBeGreaterThan(meshcomCall);
   });
 
   it('tracks ReplyFile and multi-file attachment overlays in RATSPEAK_PATCH_ENTRIES', () => {

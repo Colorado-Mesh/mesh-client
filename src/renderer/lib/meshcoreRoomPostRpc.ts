@@ -1,3 +1,5 @@
+import { sanitizeMeshcoreOutgoingText } from '@/shared/utf8Text';
+
 import { serializeMeshcoreUserMessage } from './meshcore/meshcoreMessageI18n';
 import { MESHCORE_TXT_TYPE_PLAIN } from './meshcoreChannelText';
 import { meshcoreRadioErrMessage } from './meshcoreRadioErr';
@@ -20,7 +22,7 @@ export function meshcoreRoomPostWireBytes(authorPubKey: Uint8Array, text: string
   if (authorPubKey.length < 4) {
     throw new Error('Room post requires at least 4 bytes of author public key');
   }
-  const body = new TextEncoder().encode(text);
+  const body = new TextEncoder().encode(sanitizeMeshcoreOutgoingText(text));
   const out = new Uint8Array(4 + body.length);
   out.set(authorPubKey.subarray(0, 4), 0);
   out.set(body, 4);

@@ -1,11 +1,11 @@
 import {
   getMeshcoreRepeaterCredential,
   listMeshcoreRepeaterCredentialNodeIds,
-  setMeshcoreRepeaterCredential,
+  patchMeshcoreRepeaterCredential,
+  setMeshcoreRepeaterReadOnlyPassword,
 } from './meshcoreRepeaterCredentialStorage';
 import {
   clearMeshcoreRepeaterEphemeralSecret,
-  forgetMeshcoreRepeaterSavedSecret,
   setMeshcoreRepeaterEphemeralSecret,
 } from './meshcoreRepeaterSavedSecrets';
 import { meshcoreRepeaterHasResolvablePassword } from './meshcoreRepeaterSession';
@@ -58,6 +58,25 @@ export function hasResolvableAdminPassword(nodeId: number, hwModel: string | und
   return meshcoreRepeaterHasResolvablePassword(nodeId);
 }
 
+/** True when a saved v1.19 read-only password can satisfy repeater/sensor telemetry login. */
+export function hasResolvableReadOnlyPassword(
+  nodeId: number,
+  hwModel: string | undefined,
+): boolean {
+  if (isRoomHwModel(hwModel)) return false;
+  return !!getMeshcoreRepeaterCredential(nodeId)?.readOnlyPassword?.trim();
+}
+
+/** Saved read-only password for a repeater/sensor, or ''. */
+export function getReadOnlyPassword(nodeId: number): string {
+  return getMeshcoreRepeaterCredential(nodeId)?.readOnlyPassword ?? '';
+}
+
+/** Persist (or clear with a blank value) the v1.19 read-only password. Repeaters/sensors only. */
+export async function setReadOnlyPassword(nodeId: number, password: string): Promise<void> {
+  await setMeshcoreRepeaterReadOnlyPassword(nodeId, password);
+}
+
 /**
  * Set admin password for ops (Status/CLI/etc.).
  * Repeater: ephemeral always when non-empty; persist when `persist` is true.
@@ -92,7 +111,7 @@ export async function setAdminPassword(
     setMeshcoreRepeaterEphemeralSecret(nodeId, trimmed);
   }
   if (trimmed && persist) {
-    await setMeshcoreRepeaterCredential(nodeId, { password: trimmed });
+    await patchMeshcoreRepeaterCredential(nodeId, { password: trimmed });
   }
 }
 
@@ -118,7 +137,7 @@ export async function forgetAdminPassword(
     await setMeshcoreRoomCredential(nodeId, null);
     return;
   }
-  await forgetMeshcoreRepeaterSavedSecret(nodeId);
+  await patchMeshcoreRepeaterCredential(nodeId, { password: '' });
   clearMeshcoreRepeaterEphemeralSecret(nodeId);
 }
 

@@ -828,6 +828,22 @@ const radioEntries: readonly SettingSearchEntry[] = [
     visible: hasCompanionCli,
   },
   {
+    id: 'radio.companionCli.ui',
+    slot: 'Radio',
+    labelKey: 'meshcoreCompanionCli.groups.ui',
+    sectionKey: COMPANION_CLI,
+    keywords: ['display', 'screen', 'backlight', 'clock', 'auto off', 'e-ink', 'brightness'],
+    visible: hasCompanionCli,
+  },
+  {
+    id: 'radio.companionCli.gps',
+    slot: 'Radio',
+    labelKey: 'meshcoreCompanionCli.groups.gps',
+    sectionKey: COMPANION_CLI,
+    keywords: ['gps', 'location', 'fix', 'period', 'advert', 'fence'],
+    visible: hasCompanionCli,
+  },
+  {
     id: 'radio.companionCli.power',
     slot: 'Radio',
     labelKey: 'meshcoreCompanionCli.groups.power',

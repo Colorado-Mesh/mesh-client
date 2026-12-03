@@ -1,3 +1,5 @@
+import { sanitizeMeshcoreOutgoingText } from '@/shared/utf8Text';
+
 import { compareChatReceiveOrder } from './chatReceiveOrder';
 import { normalizeMeshcoreGifOutboundWire } from './meshcoreGifWire';
 import { orderMeshcoreDmsWithinSecond } from './meshcoreMessageOrder';
@@ -544,18 +546,22 @@ export function resolveMeshcoreOutboundWireText(opts: ResolveMeshcoreOutboundWir
   wireText: string;
   displayPayload: string;
 } {
+  // v1.19 firmware rejects invalid UTF-8 and C0 controls; both wire and stored copy use the
+  // sanitized body so a redraw does not show text the radio never sent.
+  const body = sanitizeMeshcoreOutgoingText(opts.text);
   const openCompat = opts.openWireCompat ?? false;
   if (openCompat) {
-    const gifWire = normalizeMeshcoreGifOutboundWire(opts.text);
+    const gifWire = normalizeMeshcoreGifOutboundWire(body);
     if (gifWire != null) {
       return { wireText: gifWire, displayPayload: gifWire };
     }
   }
   const wireText = buildMeshcoreOutboundSendText({
     ...opts,
+    text: body,
     useKeyedReplies: openCompat,
   });
-  return { wireText, displayPayload: opts.text };
+  return { wireText, displayPayload: body };
 }
 
 export interface BuildMeshcoreChannelIncomingOpts {

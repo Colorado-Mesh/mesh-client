@@ -423,6 +423,19 @@ describe('addMeshcoreNodeContactToRadio', () => {
     );
   });
 
+  it('truncates a long contact name to 31 UTF-8 bytes without splitting a code point', async () => {
+    const pubKey = makePubKey(0x72);
+    const addOrUpdateContact = vi.fn().mockResolvedValue(undefined);
+    const conn = { getContacts: vi.fn(), setContactPath: vi.fn(), addOrUpdateContact };
+    await addMeshcoreNodeContactToRadio(conn, pubKey, {
+      ...node,
+      long_name: `${'é'.repeat(16)}😀`,
+    });
+    const advName = addOrUpdateContact.mock.calls[0][5] as string;
+    expect(advName).toBe('é'.repeat(15));
+    expect(new TextEncoder().encode(advName).length).toBeLessThanOrEqual(31);
+  });
+
   it('maps ERR_CODE_TABLE_FULL to a user message and keeps the radio error as cause', async () => {
     const pubKey = makePubKey(0x70);
     const conn = {

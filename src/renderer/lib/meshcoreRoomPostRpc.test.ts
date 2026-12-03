@@ -13,6 +13,13 @@ describe('meshcoreRoomPostRpc', () => {
     expect(new TextDecoder().decode(wire.subarray(4))).toBe('Hi');
   });
 
+  it('drops C0 controls from the post body (v1.19 text validation)', () => {
+    const pubKey = new Uint8Array(32);
+    pubKey.set([0x01, 0x02, 0x03, 0x04], 0);
+    const wire = meshcoreRoomPostWireBytes(pubKey, 'Hi\u0001\u0000there');
+    expect(new TextDecoder().decode(wire.subarray(4))).toBe('Hithere');
+  });
+
   it('buildSendTxtMsgFrame matches meshcore.js layout', () => {
     const roomKey = new Uint8Array(32);
     roomKey.fill(0xaa);
