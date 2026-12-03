@@ -3481,8 +3481,12 @@ function AppContent() {
         protocolChanged: true,
         enablePeers: selectByProtocol(capabilitiesByProtocol, 'reticulum').hasReticulumPeersList,
       });
-    } else if (radioTabIndex >= 0) {
-      setActiveTab(radioTabIndex);
+    } else {
+      beginProtocolSwitch();
+      setPendingProtocolSelection(null);
+      if (radioTabIndex >= 0) {
+        setActiveTab(radioTabIndex);
+      }
     }
     setReticulumPropagationNavKey((key) => key + 1);
   }, [
