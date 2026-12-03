@@ -7,6 +7,7 @@ import {
   clearFloodScopeOverride,
   clearPersistedRoomsLastRead,
   draftsStorageKey,
+  ensureMeshcomChatLastReadSanitized,
   ensureMeshcoreChatLastReadSanitized,
   FLOOD_SCOPE_OVERRIDE_UNSCOPED,
   floodScopeOverridesStorageKey,
@@ -440,6 +441,21 @@ describe('sanitizeMeshcoreChatLastRead', () => {
       { sender_id: 2, channel: 0, timestamp: deviceTs },
     ]);
     expect(sanitized['ch:0']).toBe(deviceTs);
+  });
+
+  it('persists a clamped MeshCom watermark so later messages stay unread', () => {
+    const clientNow = Date.now();
+    const deviceTs = clientNow - 120_000;
+    localStorage.setItem(
+      lastReadStorageKey('meshcom'),
+      JSON.stringify({ 'ch:0': clientNow + 60_000 }),
+    );
+    const messages = [{ sender_id: 2, channel: 0, timestamp: deviceTs }];
+    const ownNodes = new Set<number>();
+    const sanitized = ensureMeshcomChatLastReadSanitized(messages, ownNodes);
+    expect(sanitized['ch:0']).toBe(deviceTs);
+    expect(loadPersistedLastReadInitial('meshcom')['ch:0']).toBe(deviceTs);
+    expect(localStorage.getItem('mesh-client:lastReadSanitized:meshcom')).toBe('1');
   });
 
   it('clamps Meshtastic channel lastRead down to newest stored message timestamp', () => {

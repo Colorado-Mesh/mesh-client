@@ -46,6 +46,7 @@ import { requestChatOutboxDrain } from '@/renderer/lib/chatOutboxDrain';
 import {
   clearPersistedLastReadForProtocol,
   clearPersistedRoomsLastRead,
+  ensureMeshcomChatLastReadSanitized,
   ensureMeshcoreChatLastReadSanitized,
   ensureReticulumChatLastReadSanitized,
   getSanitizedMeshcomChatLastRead,
@@ -1996,6 +1997,20 @@ function AppContent() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time migration bumps last-read revision after sanitize
     setLastReadRevision((prev) => ({ ...prev, reticulum: prev.reticulum + 1 }));
   }, [reticulumIdentityId, reticulumOwnNodeIdSet, reticulumUiMessages]);
+
+  const meshcomLastReadSanitizedRef = useRef(false);
+  useEffect(() => {
+    if (!meshcomIdentityId || meshcomLastReadSanitizedRef.current) return;
+    if (localStorage.getItem('mesh-client:lastReadSanitized:meshcom') === '1') {
+      meshcomLastReadSanitizedRef.current = true;
+      return;
+    }
+    if (meshcomUiMessages.length === 0) return;
+    ensureMeshcomChatLastReadSanitized(meshcomUiMessages, meshcomOwnNodeIdSet);
+    meshcomLastReadSanitizedRef.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time migration bumps last-read revision after sanitize
+    setLastReadRevision((prev) => ({ ...prev, meshcom: prev.meshcom + 1 }));
+  }, [meshcomIdentityId, meshcomOwnNodeIdSet, meshcomUiMessages]);
 
   const meshtasticConfiguredChannelIndices = useMemo(
     () => new Set(meshtasticRuntime.channels.map((c) => c.index)),
@@ -4882,6 +4897,7 @@ function AppContent() {
     meshcoreRoomsUnread,
     reticulumChatUnread,
     rrcUnread,
+    meshcomChatUnread,
   );
 
   // ─── Auto flood advert (MeshCore) ────────────────────────────────

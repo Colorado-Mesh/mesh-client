@@ -613,6 +613,7 @@ export function subscribePersistedLastRead(listener: (protocol: MeshProtocol) =>
 
 const MESHCORE_LAST_READ_SANITIZED_KEY = 'mesh-client:lastReadSanitized:meshcore';
 const RETICULUM_LAST_READ_SANITIZED_KEY = 'mesh-client:lastReadSanitized:reticulum';
+const MESHCOM_LAST_READ_SANITIZED_KEY = 'mesh-client:lastReadSanitized:meshcom';
 
 export function roomsLastReadStorageKey(): string {
   return 'mesh-client:roomsLastRead:meshcore';
@@ -785,6 +786,34 @@ export function ensureMeshcoreChatLastReadSanitized(
   } catch (e) {
     console.debug(
       '[chatPanelProtocolStorage] set meshcore lastRead sanitized flag failed ' +
+        errLikeToLogString(e),
+    );
+  }
+  return sanitized;
+}
+
+/** Persist MeshCom chat lastRead when sanitize adjusts watermarks (e.g. after upgrade). */
+export function ensureMeshcomChatLastReadSanitized(
+  messages: readonly ChatLastReadSanitizeMessage[],
+  ownNodeIds: ReadonlySet<number>,
+): Record<string, number> {
+  const loaded = loadPersistedLastReadInitial('meshcom');
+  const sanitized = sanitizeMeshcomChatLastRead(loaded, messages, ownNodeIds);
+  if (sanitized !== loaded) {
+    try {
+      savePersistedLastRead('meshcom', sanitized);
+    } catch (e) {
+      console.debug(
+        '[chatPanelProtocolStorage] persist sanitized meshcom lastRead failed ' +
+          errLikeToLogString(e),
+      );
+    }
+  }
+  try {
+    localStorage.setItem(MESHCOM_LAST_READ_SANITIZED_KEY, '1');
+  } catch (e) {
+    console.debug(
+      '[chatPanelProtocolStorage] set meshcom lastRead sanitized flag failed ' +
         errLikeToLogString(e),
     );
   }
