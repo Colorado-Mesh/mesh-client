@@ -1,0 +1,249 @@
+diff --git a/crates/lxmf-core/src/constants.rs b/crates/lxmf-core/src/constants.rs
+index 02064fe..ef9132f 100644
+--- a/crates/lxmf-core/src/constants.rs
++++ b/crates/lxmf-core/src/constants.rs
+@@ -91,7 +91,7 @@ pub const PN_META_VERSION: u8 = 0x00;
+ /// The LXMF release this port follows. A propagation node announces it as
+ /// its [`PN_META_VERSION`], where upstream announces `LXMF.__version__`
+ /// (LXMRouter.py, `get_propagation_node_announce_metadata`).
+-pub const LXMF_COMPAT_VERSION: &str = "1.3.1";
++pub const LXMF_COMPAT_VERSION: &str = "1.3.2";
+ pub const PN_META_NAME: u8 = 0x01;
+ pub const PN_META_SYNC_STRATUM: u8 = 0x02;
+ pub const PN_META_SYNC_THROTTLE: u8 = 0x03;
+@@ -270,12 +270,18 @@ pub enum SyncStrategy {
+     Persistent = 0x02,
+ }
+ 
+-/// Default expand rounds for message stamps. Matches Python WORKBLOCK_EXPAND_ROUNDS.
+-pub const STAMP_WORKBLOCK_EXPAND_ROUNDS: usize = 3000;
+-/// Expand rounds for propagation node stamps. Matches Python WORKBLOCK_EXPAND_ROUNDS_PN.
+-pub const STAMP_WORKBLOCK_EXPAND_ROUNDS_PN: usize = 1000;
+-/// Expand rounds for peering key generation. Matches Python WORKBLOCK_EXPAND_ROUNDS_PEERING.
+-pub const STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING: usize = 25;
++/// Expand rounds used when generating message stamps (LXMF 1.3.2: non-expanded).
++pub const STAMP_WORKBLOCK_EXPAND_ROUNDS: usize = 0;
++/// Expand rounds used when generating propagation node stamps.
++pub const STAMP_WORKBLOCK_EXPAND_ROUNDS_PN: usize = 0;
++/// Expand rounds used when generating peering keys.
++pub const STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING: usize = 0;
++/// Legacy message workblock still accepted from LXMF 1.3.1 and earlier senders.
++pub const STAMP_WORKBLOCK_EXPAND_ROUNDS_LEGACY: usize = 3000;
++/// Legacy propagation workblock still accepted from LXMF 1.3.1 and earlier senders.
++pub const STAMP_WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY: usize = 1000;
++/// Legacy peering workblock still accepted from LXMF 1.3.1 and earlier senders.
++pub const STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING_LEGACY: usize = 25;
+ /// SHA-256 output length.
+ pub const STAMP_SIZE: usize = 32;
+ /// Python propagation-validation pool threshold, retained as a reference constant.
+@@ -399,9 +405,12 @@ mod tests {
+ 
+     #[test]
+     fn test_stamp_expand_rounds_match_python() {
+-        assert_eq!(STAMP_WORKBLOCK_EXPAND_ROUNDS, 3000);
+-        assert_eq!(STAMP_WORKBLOCK_EXPAND_ROUNDS_PN, 1000);
+-        assert_eq!(STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING, 25);
++        assert_eq!(STAMP_WORKBLOCK_EXPAND_ROUNDS, 0);
++        assert_eq!(STAMP_WORKBLOCK_EXPAND_ROUNDS_PN, 0);
++        assert_eq!(STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING, 0);
++        assert_eq!(STAMP_WORKBLOCK_EXPAND_ROUNDS_LEGACY, 3000);
++        assert_eq!(STAMP_WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY, 1000);
++        assert_eq!(STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING_LEGACY, 25);
+         assert_eq!(PN_VALIDATION_POOL_MIN_SIZE, 256);
+     }
+ 
+diff --git a/crates/lxmf-core/src/discovery_stamper.rs b/crates/lxmf-core/src/discovery_stamper.rs
+index 9ded7e2..6ece351 100644
+--- a/crates/lxmf-core/src/discovery_stamper.rs
++++ b/crates/lxmf-core/src/discovery_stamper.rs
+@@ -15,12 +15,13 @@ fn random_stamp() -> [u8; 32] {
+     stamp
+ }
+ 
+-/// Python `RNS.Discovery.InterfaceAnnouncer.WORKBLOCK_EXPAND_ROUNDS`,
+-/// the expand-round count discovery uses when building its workblock.
+-///
+-/// Much smaller than message stamps: discovery stamps are refreshed per
+-/// interface, so this path has to stay cheap enough for periodic announces.
+-pub const DISCOVERY_WORKBLOCK_EXPAND_ROUNDS: usize = 20;
++/// Expand rounds used when generating discovery stamps (Reticulum 1.6.2:
++/// non-expanded). Discovery stamps are refreshed per interface, so this path
++/// stays cheap enough for periodic announces.
++pub const DISCOVERY_WORKBLOCK_EXPAND_ROUNDS: usize = 0;
++
++/// Legacy discovery workblock still accepted from Reticulum 1.6.1 and earlier.
++pub const DISCOVERY_WORKBLOCK_EXPAND_ROUNDS_LEGACY: usize = 20;
+ 
+ /// Attempt budget for [`generate_discovery_stamp`] callers. The
+ /// [`LxmfDiscoveryStamper`] trait implementation has no cap.
+@@ -64,8 +65,7 @@ impl DiscoveryStamper for LxmfDiscoveryStamper {
+     }
+ }
+ 
+-/// Synchronous discovery stamp search with 20 HKDF workblock rounds and an
+-/// explicit attempt limit. Uses the same construction as
++/// Synchronous discovery stamp search with an explicit attempt limit. Uses the same construction as
+ /// [`crate::stamper::generate_stamp`], without a transport runtime.
+ /// For nonzero cost, a zero iteration limit returns `None`.
+ pub fn generate_discovery_stamp(
+@@ -158,7 +158,8 @@ mod tests {
+ 
+     #[test]
+     fn workblock_constant_matches_python() {
+-        assert_eq!(DISCOVERY_WORKBLOCK_EXPAND_ROUNDS, 20);
++        assert_eq!(DISCOVERY_WORKBLOCK_EXPAND_ROUNDS, 0);
++        assert_eq!(DISCOVERY_WORKBLOCK_EXPAND_ROUNDS_LEGACY, 20);
+     }
+ 
+     #[test]
+diff --git a/crates/lxmf-core/src/message.rs b/crates/lxmf-core/src/message.rs
+index 272f7f1..b467967 100644
+--- a/crates/lxmf-core/src/message.rs
++++ b/crates/lxmf-core/src/message.rs
+@@ -489,7 +489,7 @@ impl LxMessage {
+             &self.message_id,
+             stamp,
+             target_cost,
+-            STAMP_WORKBLOCK_EXPAND_ROUNDS,
++            STAMP_WORKBLOCK_EXPAND_ROUNDS_LEGACY,
+         )
+     }
+     /// Update [`auto_compress`](MessageMetadata::auto_compress) based on a peer's cached announce app_data.
+diff --git a/crates/lxmf-core/src/propagation_node.rs b/crates/lxmf-core/src/propagation_node.rs
+index 2dd1604..b631c58 100644
+--- a/crates/lxmf-core/src/propagation_node.rs
++++ b/crates/lxmf-core/src/propagation_node.rs
+@@ -406,7 +406,7 @@ impl ValidatedOpaquePropagationBlob {
+             &transient_id,
+             stamp,
+             minimum_stamp_cost,
+-            STAMP_WORKBLOCK_EXPAND_ROUNDS_PN,
++            STAMP_WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY,
+         )?;
+         Some(Self {
+             bytes,
+@@ -952,7 +952,8 @@ impl PropagationNode {
+             ValidatedOpaquePropagationBlob::validate(bytes.into(), self.config.min_stamp_cost)?;
+         if blob.stamp_value() != stamp_value {
+             let tid = blob.transient_id();
+-            let expanded = crate::stamper::stamp_workblock(&tid, STAMP_WORKBLOCK_EXPAND_ROUNDS_PN);
++            let expanded =
++                crate::stamper::stamp_workblock(&tid, STAMP_WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY);
+             if stamp_value != crate::stamper::stamp_value(&tid, stamp_data)
+                 && stamp_value != crate::stamper::stamp_value(&expanded, stamp_data)
+             {
+diff --git a/crates/lxmf-core/src/propagation_store_v2/recovery.rs b/crates/lxmf-core/src/propagation_store_v2/recovery.rs
+index b717a5d..1e80e20 100644
+--- a/crates/lxmf-core/src/propagation_store_v2/recovery.rs
++++ b/crates/lxmf-core/src/propagation_store_v2/recovery.rs
+@@ -62,7 +62,7 @@ fn validate(
+             &record.transient_id,
+             stamp,
+             minimum_stamp_cost,
+-            crate::constants::STAMP_WORKBLOCK_EXPAND_ROUNDS_PN,
++            crate::constants::STAMP_WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY,
+         )
+         .ok_or_else(|| invalid("recovered stamp does not meet node policy"))?
+     } else {
+diff --git a/crates/lxmf-core/src/router.rs b/crates/lxmf-core/src/router.rs
+index e65d304..0f63821 100644
+--- a/crates/lxmf-core/src/router.rs
++++ b/crates/lxmf-core/src/router.rs
+@@ -1965,7 +1965,7 @@ impl LxmRouter {
+             message_hash,
+             stamp,
+             required_cost,
+-            STAMP_WORKBLOCK_EXPAND_ROUNDS,
++            STAMP_WORKBLOCK_EXPAND_ROUNDS_LEGACY,
+         )
+     }
+ 
+diff --git a/crates/lxmf-core/src/stamper.rs b/crates/lxmf-core/src/stamper.rs
+index 681c0cb..4c12bc3 100644
+--- a/crates/lxmf-core/src/stamper.rs
++++ b/crates/lxmf-core/src/stamper.rs
+@@ -5,9 +5,9 @@
+ //! stamp kind are LXMF's own (`STAMP_WORKBLOCK_EXPAND_ROUNDS{,_PN,_PEERING}`
+ //! in constants.rs). Costs and values are fractional on the 1/256 grid.
+ //!
+-//! Validation accepts the non-expanded workblock (the material itself) as well
+-//! as the expanded one, as LXMF 1.3.1 does while senders move to it.
+-//! Generation stays expanded: LXMF 1.3.0 receivers accept only that form.
++//! Generation uses the non-expanded workblock (LXMF 1.3.2). Validation accepts
++//! both it and the legacy expanded workblocks so 1.3.1 and earlier senders keep
++//! working during the transition.
+ 
+ use std::sync::atomic::Ordering;
+ 
+@@ -19,8 +19,8 @@ pub use rns_identity::stamps::{
+ };
+ 
+ use crate::constants::{
+-    LXMF_OVERHEAD, STAMP_SIZE, STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING,
+-    STAMP_WORKBLOCK_EXPAND_ROUNDS_PN,
++    LXMF_OVERHEAD, STAMP_SIZE, STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING_LEGACY,
++    STAMP_WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY,
+ };
+ 
+ /// Parsed propagation-node stamp parts: `(transient_id, lxm_data, value, stamp)`.
+@@ -88,7 +88,7 @@ pub fn validate_peering_key(peering_id: &[u8], peering_key: &[u8], target_cost:
+         peering_id,
+         peering_key,
+         target_cost,
+-        STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING,
++        STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING_LEGACY,
+     )
+     .is_some()
+ }
+@@ -108,7 +108,7 @@ pub fn validate_pn_stamp(transient_data: &[u8], target_cost: f64) -> Option<Prop
+         &transient_id,
+         &stamp,
+         target_cost,
+-        STAMP_WORKBLOCK_EXPAND_ROUNDS_PN,
++        STAMP_WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY,
+     )?;
+     Some((transient_id, lxm_data.to_vec(), value, stamp))
+ }
+@@ -196,7 +196,10 @@ pub fn spawn_deferred_stamp_on(
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+-    use crate::constants::{STAMP_WORKBLOCK_EXPAND_ROUNDS, STAMP_WORKBLOCK_EXPAND_ROUNDS_PN};
++    use crate::constants::{
++        STAMP_WORKBLOCK_EXPAND_ROUNDS_LEGACY, STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING,
++        STAMP_WORKBLOCK_EXPAND_ROUNDS_PN, STAMP_WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY,
++    };
+     use rns_crypto::sha::sha256;
+ 
+     // Upstream LXMF 1.3.1 / RNS 1.6.1 results: `LXMessage.validate_stamp`,
+@@ -211,7 +214,7 @@ mod tests {
+         let id = bytes32("179201d9189af65b2fee7b97dc90a4e9232121e084050aff94d27f171dc71f55");
+         let ne = bytes32("84276a6ab90c48763474eef01f7ce3e48b8ffad7f4b0eb1de8dd5761f9614ccd");
+         let ex = bytes32("a824ef0289c7542b417588d5e93fd3e8e2a0f624c6dc27c1a02e3f864c45fba4");
+-        let rounds = STAMP_WORKBLOCK_EXPAND_ROUNDS;
++        let rounds = STAMP_WORKBLOCK_EXPAND_ROUNDS_LEGACY;
+         assert_eq!(
+             validated_stamp_value(&id, &ne, 8.0, rounds),
+             Some(11.84765625)
+@@ -262,8 +265,8 @@ mod tests {
+     fn workblock_uses_lxmf_expand_rounds() {
+         let id = sha256(b"size check");
+         assert_eq!(
+-            stamp_workblock(&id, STAMP_WORKBLOCK_EXPAND_ROUNDS).len(),
+-            STAMP_WORKBLOCK_EXPAND_ROUNDS * 256
++            stamp_workblock(&id, STAMP_WORKBLOCK_EXPAND_ROUNDS_LEGACY).len(),
++            STAMP_WORKBLOCK_EXPAND_ROUNDS_LEGACY * 256
+         );
+         assert_eq!(stamp_workblock(&id, 0), id.to_vec());
+     }
+@@ -324,8 +327,9 @@ mod tests {
+         let lxm_data = vec![0xAB; LXMF_OVERHEAD + 64];
+         let tid = rns_crypto::sha::full_hash(&lxm_data);
+         // At cost 2.5 an expanded stamp often meets the non-expanded check too; keep one that doesn't.
++        // Mint a legacy-form stamp so validation exercises the expanded fallback.
+         let (stamp, value) = loop {
+-            let (stamp, value) = found(&tid, 2.5, STAMP_WORKBLOCK_EXPAND_ROUNDS_PN);
++            let (stamp, value) = found(&tid, 2.5, STAMP_WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY);
+             if !stamp_valid(&stamp, 2.5, &tid) {
+                 break (stamp, value);
+             }

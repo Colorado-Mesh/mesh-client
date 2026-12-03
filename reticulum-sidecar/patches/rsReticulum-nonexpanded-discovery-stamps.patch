@@ -1,0 +1,94 @@
+diff --git a/crates/rns-transport/src/discovery/constants.rs b/crates/rns-transport/src/discovery/constants.rs
+index e4c0409..b1af8dd 100644
+--- a/crates/rns-transport/src/discovery/constants.rs
++++ b/crates/rns-transport/src/discovery/constants.rs
+@@ -26,9 +26,15 @@ pub const ANNOUNCE_JOB_INTERVAL_SECS: u64 = 60;
+ /// validation when `required_discovery_value` is unset or not positive.
+ pub const DEFAULT_STAMP_VALUE: f64 = 16.0;
+ 
+-/// Discovery stamp-workblock expansion rounds (20). A custom stamper must use
+-/// the compatible algorithm; the trait does not enforce this constant itself.
+-pub const WORKBLOCK_EXPAND_ROUNDS: usize = 20;
++/// Discovery stamp-workblock expansion rounds used for generation. Reticulum
++/// 1.6.2 moves discovery stamps to the non-expanded workblock; receivers still
++/// accept the legacy form until 1.6.3. A custom stamper must use the compatible
++/// algorithm; the trait does not enforce this constant itself.
++pub const WORKBLOCK_EXPAND_ROUNDS: usize = 0;
++
++/// Legacy discovery stamp-workblock expansion rounds (Reticulum 1.6.1 and
++/// earlier senders), accepted for validation during the transition.
++pub const WORKBLOCK_EXPAND_ROUNDS_LEGACY: usize = 20;
+ 
+ /// Fixed discovery stamp length in bytes (32).
+ pub const STAMP_SIZE: usize = 32;
+diff --git a/crates/rns-transport/src/discovery/stamper.rs b/crates/rns-transport/src/discovery/stamper.rs
+index 763a86e..cc9368d 100644
+--- a/crates/rns-transport/src/discovery/stamper.rs
++++ b/crates/rns-transport/src/discovery/stamper.rs
+@@ -1,18 +1,16 @@
+ //! Proof-of-work stamper for discovery announces.
+ //!
+-//! [`RnsDiscoveryStamper`] is the stamp construction upstream uses
+-//! (`self.stamper = RNS.Stamps`, Discovery.py at 1.6.1): a 32-byte stamp over
+-//! a 20-round workblock of the info hash, with fractional values. Receivers
+-//! also accept a stamp over the info hash itself, the non-expanded form
+-//! upstream senders move to. The trait remains so embedders can substitute an
+-//! implementation; methods are synchronous and callers choose where expensive
+-//! generation runs.
++//! [`RnsDiscoveryStamper`] matches Reticulum 1.6.2: a 32-byte stamp over the
++//! info hash itself (non-expanded workblock), with fractional values.
++//! Receivers also accept the legacy 20-round form from 1.6.1 and earlier
++//! senders. The trait remains so embedders can substitute an implementation;
++//! methods are synchronous and callers choose where expensive generation runs.
+ 
+ use std::num::NonZeroUsize;
+ 
+ use rns_identity::stamps::{self, StampControl};
+ 
+-use super::constants::{STAMP_SIZE, WORKBLOCK_EXPAND_ROUNDS};
++use super::constants::{STAMP_SIZE, WORKBLOCK_EXPAND_ROUNDS, WORKBLOCK_EXPAND_ROUNDS_LEGACY};
+ 
+ /// Upstream `POOLING_THRESHOLD_COST`: costs from here on search in parallel.
+ pub const POOLING_THRESHOLD_COST: f64 = 14.0;
+@@ -55,8 +53,8 @@ pub trait DiscoveryStamper: Send + Sync {
+ pub struct RnsDiscoveryStamper;
+ 
+ impl RnsDiscoveryStamper {
+-    fn workblock(infohash: &[u8; 32]) -> Vec<u8> {
+-        stamps::stamp_workblock(infohash, WORKBLOCK_EXPAND_ROUNDS)
++    fn legacy_workblock(infohash: &[u8; 32]) -> Vec<u8> {
++        stamps::stamp_workblock(infohash, WORKBLOCK_EXPAND_ROUNDS_LEGACY)
+     }
+ }
+ 
+@@ -103,17 +101,17 @@ impl DiscoveryStamper for RnsDiscoveryStamper {
+         }
+     }
+ 
+-    /// Value over the 20-round workblock, the form this stamper generates.
++    /// Value over the non-expanded workblock, the form this stamper generates.
+     fn value(&self, infohash: &[u8; 32], stamp: &[u8]) -> f64 {
+-        stamps::stamp_value(&Self::workblock(infohash), stamp)
++        stamps::stamp_value(infohash, stamp)
+     }
+ 
+     fn valid(&self, infohash: &[u8; 32], stamp: &[u8], required_value: f64) -> bool {
+         self.validate(infohash, stamp, required_value).is_some()
+     }
+ 
+-    /// Upstream 1.6.1 order: the non-expanded workblock, then the 20-round
+-    /// one; the value comes from the workblock that passed.
++    /// Upstream 1.6.2 order: the non-expanded workblock, then the legacy
++    /// 20-round one; the value comes from the workblock that passed.
+     fn validate(&self, infohash: &[u8; 32], stamp: &[u8], required_value: f64) -> Option<f64> {
+         let passes = |workblock: &[u8]| {
+             stamps::stamp_valid(stamp, required_value, workblock).unwrap_or(false)
+@@ -121,7 +119,7 @@ impl DiscoveryStamper for RnsDiscoveryStamper {
+         if passes(infohash) {
+             return Some(stamps::stamp_value(infohash, stamp));
+         }
+-        let workblock = Self::workblock(infohash);
++        let workblock = Self::legacy_workblock(infohash);
+         passes(&workblock).then(|| stamps::stamp_value(&workblock, stamp))
+     }
+ }

@@ -159,7 +159,7 @@ Reticulum **1.6.2** enforces network stamps (`Transport.STAMPS_ENFORCED`, `LR_ST
 
 Upstream reads `[stamps]` booleans as turn-on switches (the base defaults are already on), so unchecking **Stamp announces and path requests** cannot disable emission yet — it only affects configs that previously turned it off. `Require stamps` is honoured both ways (base default off).
 
-Still outstanding upstream: Nomad node announces are built inside rsNomad and remain unstamped until rsNomad adopts the destination stamper, and LXMF stamp _generation_ moves to non-expanded workblocks in LXMF 1.3.2 (legacy format still accepted).
+Nomad node announces use rsNomad's destination-stamper path (rsNomad pin `1bbbbac`). LXMF stamp generation and interface-discovery stamps use non-expanded workblocks to match LXMF 1.3.2 / RNS 1.6.2 (local rsLXMF and rsReticulum overlays), while both still validate legacy stamps from older peers.
 
 **`bootstrap_only`:** Per-interface checkbox on Connection → Interfaces. When set, rsReticulum tears the interface down once the autoconnect quota is filled (useful for an expensive LoRa/TCP bridge). Requires autoconnect limit > 0.
 
