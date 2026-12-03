@@ -32,6 +32,11 @@ import {
   topologyGraphVisibleNodeCap,
   topologyHopFilterOptions,
 } from '@/renderer/lib/topologyGraphLimits';
+import {
+  clampTopologyMaxHops,
+  readTopologyMaxHops,
+  writeTopologyMaxHops,
+} from '@/renderer/lib/topologyMaxHopsStorage';
 import { runTopologyBuild } from '@/renderer/lib/workers/runTopologyBuild';
 import { RETICULUM_TOPOLOGY_DOCS_URL } from '@/shared/docsSite';
 import type { ReticulumPeerWireRow } from '@/shared/reticulum-types';
@@ -230,9 +235,15 @@ export default function ReticulumTopologyPanel({ onPeerClick }: ReticulumTopolog
   });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [maxHops, setMaxHops] = useState<number | null>(null);
-  const [rfOnly, setRfOnly] = useState(false);
   const hopOptions = useMemo(() => topologyHopFilterOptions(128), []);
+  const [maxHops, setMaxHops] = useState<number | null>(() =>
+    clampTopologyMaxHops(readTopologyMaxHops('reticulum'), topologyHopFilterOptions(128)),
+  );
+  const handleMaxHopsChange = useCallback((next: number | null) => {
+    setMaxHops(next);
+    writeTopologyMaxHops('reticulum', next);
+  }, []);
+  const [rfOnly, setRfOnly] = useState(false);
   const maxHopsRef = useRef(maxHops);
   const rfOnlyRef = useRef(rfOnly);
   useLayoutEffect(() => {
@@ -542,7 +553,7 @@ export default function ReticulumTopologyPanel({ onPeerClick }: ReticulumTopolog
         </button>
         <TopologyHopFilterControls
           maxHops={maxHops}
-          onMaxHopsChange={setMaxHops}
+          onMaxHopsChange={handleMaxHopsChange}
           maxHopsFilterLabel={t('reticulumTopology.maxHopsFilter')}
           maxHopsAllLabel={t('reticulumTopology.maxHopsAll')}
           maxHopsOptionLabel={(hops) => t('reticulumTopology.maxHopsOption', { count: hops })}

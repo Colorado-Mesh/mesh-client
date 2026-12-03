@@ -45,6 +45,7 @@ import ReticulumTopologyPanel from './ReticulumTopologyPanel';
 
 describe('ReticulumTopologyPanel', () => {
   beforeEach(() => {
+    localStorage.clear();
     isReticulumSidecarRunning.mockResolvedValue(true);
     fetchReticulumInterfaces.mockResolvedValue([
       { id: 'tcp-east', name: 'RNS_Transport_US-East', type: 'tcp', enabled: true, status: 'up' },
@@ -127,15 +128,51 @@ describe('ReticulumTopologyPanel', () => {
     expect(container.querySelector('title')?.textContent).toContain('Home Wi-Fi');
   });
 
-  it('always shows the 1000 limit note, Show all default, and RF-only default off', async () => {
+  it('always shows the 1000 limit note, max hops 2 default, and RF-only default off', async () => {
     render(<ReticulumTopologyPanel />);
     await waitFor(() => {
       expect(screen.getByText('reticulumTopology.visibleNodeLimitNote:1000')).toBeInTheDocument();
     });
     expect(screen.getByLabelText<HTMLSelectElement>('reticulumTopology.maxHopsFilter').value).toBe(
-      'all',
+      '2',
     );
     expect(screen.getByLabelText<HTMLInputElement>('reticulumTopology.rfOnly').checked).toBe(false);
+  });
+
+  it('persists the selected max hops setting (numeric and Show all) across remounts', async () => {
+    const first = render(<ReticulumTopologyPanel onPeerClick={vi.fn()} />);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Mother' })).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('reticulumTopology.maxHopsFilter'), {
+      target: { value: '5' },
+    });
+    expect(screen.getByLabelText<HTMLSelectElement>('reticulumTopology.maxHopsFilter').value).toBe(
+      '5',
+    );
+    first.unmount();
+
+    const second = render(<ReticulumTopologyPanel onPeerClick={vi.fn()} />);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Mother' })).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText<HTMLSelectElement>('reticulumTopology.maxHopsFilter').value).toBe(
+      '5',
+    );
+
+    fireEvent.change(screen.getByLabelText('reticulumTopology.maxHopsFilter'), {
+      target: { value: 'all' },
+    });
+    second.unmount();
+
+    render(<ReticulumTopologyPanel onPeerClick={vi.fn()} />);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Mother' })).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText<HTMLSelectElement>('reticulumTopology.maxHopsFilter').value).toBe(
+      'all',
+    );
   });
 
   it('hides TCP peers when RF only is checked and restores them when unchecked', async () => {
@@ -226,6 +263,13 @@ describe('ReticulumTopologyPanel', () => {
 
     render(<ReticulumTopologyPanel onPeerClick={vi.fn()} />);
     await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'RF Near' })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'RF Far' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('reticulumTopology.maxHopsFilter'), {
+      target: { value: 'all' },
+    });
+    await waitFor(() => {
       expect(screen.getByRole('button', { name: 'RF Far' })).toBeInTheDocument();
     });
     fireEvent.click(screen.getByLabelText('reticulumTopology.rfOnly'));
@@ -315,6 +359,13 @@ describe('ReticulumTopologyPanel', () => {
 
     render(<ReticulumTopologyPanel onPeerClick={vi.fn()} />);
     await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'RF Near' })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'RF Far' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('reticulumTopology.maxHopsFilter'), {
+      target: { value: '8' },
+    });
+    await waitFor(() => {
       expect(screen.getByRole('button', { name: 'RF Far' })).toBeInTheDocument();
     });
     fireEvent.change(screen.getByLabelText('reticulumTopology.maxHopsFilter'), {
@@ -323,12 +374,6 @@ describe('ReticulumTopologyPanel', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'RF Near' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'RF Far' })).not.toBeInTheDocument();
-    });
-    fireEvent.change(screen.getByLabelText('reticulumTopology.maxHopsFilter'), {
-      target: { value: '8' },
-    });
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'RF Far' })).toBeInTheDocument();
     });
   });
 
@@ -350,6 +395,12 @@ describe('ReticulumTopologyPanel', () => {
     });
 
     render(<ReticulumTopologyPanel />);
+    await waitFor(() => {
+      expect(screen.getByText(/reticulumTopology\.nodeCount:169/)).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('reticulumTopology.maxHopsFilter'), {
+      target: { value: 'all' },
+    });
     await waitFor(() => {
       expect(screen.getByText(/reticulumTopology\.nodeCount:169/)).toBeInTheDocument();
     });
