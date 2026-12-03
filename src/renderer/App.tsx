@@ -1576,6 +1576,10 @@ function AppContent() {
 
   useRrcStartupAutoConnect();
   const sendMessage = useSendMessage(focusedIdentityId);
+  const sendMeshtasticMessage = useSendMessage(meshtasticIdentityId);
+  const sendMeshcoreMessage = useSendMessage(meshcoreIdentityId);
+  const sendReticulumMessage = useSendMessage(reticulumIdentityId);
+  const sendMeshcomMessage = useSendMessage(meshcomIdentityId);
   const meshtasticConnectionView = useConnectionView(meshtasticIdentityId);
   const meshcoreConnectionView = useConnectionView(meshcoreIdentityId);
   const reticulumConnectionView = useConnectionView(reticulumIdentityId);
@@ -5612,6 +5616,12 @@ function AppContent() {
   // across unrelated AppContent renders and protocol switches.
   const handleSendRef = useRef(handleSend);
   const handleResendRef = useRef(handleResend);
+  const sendMessageByProtocolRef = useRef({
+    meshtastic: sendMeshtasticMessage,
+    meshcore: sendMeshcoreMessage,
+    reticulum: sendReticulumMessage,
+    meshcom: sendMeshcomMessage,
+  });
   const meshcoreRawPacketsRef = useRef(meshcoreRuntime.rawPackets);
   const meshcoreChannelsRef = useRef(meshcoreRuntime.channels);
   const meshtasticRawPacketsRef = useRef(meshtasticRuntime.rawPackets);
@@ -5626,6 +5636,12 @@ function AppContent() {
   useEffect(() => {
     handleSendRef.current = handleSend;
     handleResendRef.current = handleResend;
+    sendMessageByProtocolRef.current = {
+      meshtastic: sendMeshtasticMessage,
+      meshcore: sendMeshcoreMessage,
+      reticulum: sendReticulumMessage,
+      meshcom: sendMeshcomMessage,
+    };
     meshcoreRawPacketsRef.current = meshcoreRuntime.rawPackets;
     meshcoreChannelsRef.current = meshcoreRuntime.channels;
     meshtasticRawPacketsRef.current = meshtasticRuntime.rawPackets;
@@ -5636,6 +5652,10 @@ function AppContent() {
   }, [
     handleSend,
     handleResend,
+    sendMeshtasticMessage,
+    sendMeshcoreMessage,
+    sendReticulumMessage,
+    sendMeshcomMessage,
     meshcoreRuntime.rawPackets,
     meshcoreRuntime.channels,
     meshtasticRuntime.rawPackets,
@@ -5644,14 +5664,112 @@ function AppContent() {
     meshcoreUiNodes,
     meshcomSelfNodeNum,
   ]);
-  const stableChatOnSend = useCallback(
-    (text: string, channel: number, destination?: number, replyRef?: number | string) =>
-      handleSendRef.current(text, channel, destination, replyRef),
+  const sendChatForProtocol = useCallback(
+    (
+      targetProtocol: MeshProtocol,
+      text: string,
+      channel: number,
+      destination?: number,
+      replyRef?: number | string,
+    ) => {
+      if (protocolRef.current === targetProtocol) {
+        return handleSendRef.current(text, channel, destination, replyRef);
+      }
+      // Async continuations (e.g. Share Location after GPS resolves) may fire after the user
+      // switched protocols; route them to the originating protocol's identity instead of the
+      // newly focused protocol.
+      const replyTo =
+        replyRef == null ? undefined : typeof replyRef === 'string' ? replyRef : String(replyRef);
+      return sendMessageByProtocolRef.current[targetProtocol](text, channel, destination, replyTo);
+    },
     [],
   );
-  const stableChatOnResend = useCallback((msg: ChatMessage) => {
-    handleResendRef.current(msg);
+  const handleSendMeshtasticChat = useCallback(
+    (text: string, channel: number, destination?: number, replyRef?: number | string) =>
+      sendChatForProtocol('meshtastic', text, channel, destination, replyRef),
+    [sendChatForProtocol],
+  );
+  const handleSendMeshcoreChat = useCallback(
+    (text: string, channel: number, destination?: number, replyRef?: number | string) =>
+      sendChatForProtocol('meshcore', text, channel, destination, replyRef),
+    [sendChatForProtocol],
+  );
+  const handleSendReticulumChat = useCallback(
+    (text: string, channel: number, destination?: number, replyRef?: number | string) =>
+      sendChatForProtocol('reticulum', text, channel, destination, replyRef),
+    [sendChatForProtocol],
+  );
+  const handleSendMeshcomChat = useCallback(
+    (text: string, channel: number, destination?: number, replyRef?: number | string) =>
+      sendChatForProtocol('meshcom', text, channel, destination, replyRef),
+    [sendChatForProtocol],
+  );
+  const chatOnSendByProtocol = useMemo(
+    () => ({
+      meshtastic: handleSendMeshtasticChat,
+      meshcore: handleSendMeshcoreChat,
+      reticulum: handleSendReticulumChat,
+      meshcom: handleSendMeshcomChat,
+    }),
+    [
+      handleSendMeshtasticChat,
+      handleSendMeshcoreChat,
+      handleSendReticulumChat,
+      handleSendMeshcomChat,
+    ],
+  );
+  const resendChatForProtocol = useCallback((targetProtocol: MeshProtocol, msg: ChatMessage) => {
+    if (protocolRef.current === targetProtocol) {
+      handleResendRef.current(msg);
+      return;
+    }
+    const args = buildResendArgs(msg);
+    sendMessageByProtocolRef.current[targetProtocol](
+      args.text,
+      args.channelIndex,
+      args.destination,
+      args.replyTo,
+      args.retryOfStoreId,
+    );
   }, []);
+  const handleResendMeshtasticChat = useCallback(
+    (msg: ChatMessage) => {
+      resendChatForProtocol('meshtastic', msg);
+    },
+    [resendChatForProtocol],
+  );
+  const handleResendMeshcoreChat = useCallback(
+    (msg: ChatMessage) => {
+      resendChatForProtocol('meshcore', msg);
+    },
+    [resendChatForProtocol],
+  );
+  const handleResendReticulumChat = useCallback(
+    (msg: ChatMessage) => {
+      resendChatForProtocol('reticulum', msg);
+    },
+    [resendChatForProtocol],
+  );
+  const handleResendMeshcomChat = useCallback(
+    (msg: ChatMessage) => {
+      resendChatForProtocol('meshcom', msg);
+    },
+    [resendChatForProtocol],
+  );
+  const chatOnResendByProtocol = useMemo(
+    () => ({
+      meshtastic: handleResendMeshtasticChat,
+      meshcore: handleResendMeshcoreChat,
+      reticulum: handleResendReticulumChat,
+      meshcom: handleResendMeshcomChat,
+    }),
+    [
+      handleResendMeshtasticChat,
+      handleResendMeshcoreChat,
+      handleResendReticulumChat,
+      handleResendMeshcomChat,
+    ],
+  );
   const getMeshcoreReceptionStats = useCallback(
     (message: ChatMessage) =>
       meshcoreMessageReceptionStats(
@@ -6665,10 +6783,10 @@ function AppContent() {
                                             ? meshtasticOwnNodeIdsForChat
                                             : meshcoreOwnNodeIdsForChat
                                     }
-                                    onSend={stableChatOnSend}
+                                    onSend={chatOnSendByProtocol[chatProtocol]}
                                     composerDisabled={protocolSwitchPending || !chatActive}
                                     onReact={selectByProtocol(sendReactionByProtocol, chatProtocol)}
-                                    onResend={stableChatOnResend}
+                                    onResend={chatOnResendByProtocol[chatProtocol]}
                                     onCancelPendingDmAck={
                                       chatCapabilities.hasCompanionCli
                                         ? meshcorePanelActions.cancelPendingDmAck

@@ -1,4 +1,6 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+
+import { MESHCORE_ROOM_STALE_SENDING_MS } from '@/shared/meshcoreContactHwLabels';
 
 import { meshcoreChatMessagesForDisplay } from '../lib/meshcoreChannelText';
 import { repairMeshcoreHydratedMessages } from '../lib/meshcoreDbCacheHydration';
@@ -12,6 +14,7 @@ import { repairMeshtasticReplyPreviews } from '../lib/replyPreview';
 import { messageRecordsToChatMessages } from '../lib/storeRecordAdapters';
 import type { ChatMessage, IdentityId, MeshProtocol } from '../lib/types';
 import { useNodeStore } from '../stores/nodeStore';
+import { isMeshcoreRoomChatMessage } from './meshcore/meshcoreHookPreamble';
 import { useMessages } from './useMessages';
 
 export interface UseProtocolChatMessagesOptions {
@@ -47,8 +50,10 @@ export function useProtocolChatMessages(
     return ids.join(',');
   });
 
+  const [staleRoomRepairTick, setStaleRoomRepairTick] = useState(0);
+
   const meshcoreRepaired = useMemo(() => {
-    if (protocol !== 'meshcore') return null;
+    if (protocol !== 'meshcore' || staleRoomRepairTick < 0) return null;
     return perfSpanSync('store->chat:meshcore', () => {
       const mapped = meshcoreChatMessagesForDisplay(messageRecordsToChatMessages(storeMessages), {
         selfNodeId: meshcoreSelfNodeId,
@@ -59,7 +64,31 @@ export function useProtocolChatMessages(
       );
       return repairMeshcoreHydratedMessages(mapped, roomIds, meshcoreSelfNodeId);
     });
-  }, [protocol, storeMessages, meshcoreRoomIdsKey, meshcoreSelfNodeId]);
+  }, [protocol, storeMessages, meshcoreRoomIdsKey, meshcoreSelfNodeId, staleRoomRepairTick]);
+
+  // Schedule one targeted expiry tick when a MeshCore room post is still within its 30 s
+  // `sending` window so it ages to `acked` even without another message or Room-node change.
+  useEffect(() => {
+    if (protocol !== 'meshcore' || !meshcoreRepaired) return;
+    let earliestTs = Infinity;
+    for (const msg of meshcoreRepaired) {
+      if (
+        msg.status === 'sending' &&
+        isMeshcoreRoomChatMessage(msg) &&
+        msg.timestamp < earliestTs
+      ) {
+        earliestTs = msg.timestamp;
+      }
+    }
+    if (!Number.isFinite(earliestTs)) return;
+    const delayMs = Math.max(1, MESHCORE_ROOM_STALE_SENDING_MS - (Date.now() - earliestTs) + 1);
+    const timer = window.setTimeout(() => {
+      setStaleRoomRepairTick((n) => n + 1);
+    }, delayMs);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [protocol, meshcoreRepaired]);
 
   useEffect(() => {
     if (protocol !== 'meshcore' || !identityId || !meshcoreRepaired) return;

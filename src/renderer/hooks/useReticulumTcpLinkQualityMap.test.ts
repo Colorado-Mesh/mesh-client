@@ -322,4 +322,43 @@ describe('useReticulumTcpLinkQualityMap', () => {
     expect(window.electronAPI.hostLink.probeTcpRtt).toHaveBeenCalled();
     second.unmount();
   });
+
+  it('does not probe while inactive even when sidecarReady is true or false, and clears interval on park', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const interfaces = [
+        { id: 'hub', enabled: true, type: 'tcp', host: 'rmap.world', port: 4242 },
+      ] as const;
+
+      const { rerender, unmount } = renderHook(
+        ({ ready, active }: { ready: boolean; active: boolean }) =>
+          useReticulumTcpLinkQualityMap(interfaces, ready, active),
+        { initialProps: { ready: true, active: false } },
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(HOST_LINK_QUALITY_POLL_MS * 2);
+      });
+      expect(window.electronAPI.hostLink.probeTcpRtt).not.toHaveBeenCalled();
+
+      // Activate while not ready: continuous probing starts.
+      rerender({ ready: false, active: true });
+      await waitFor(() => {
+        expect(window.electronAPI.hostLink.probeTcpRtt).toHaveBeenCalled();
+      });
+
+      // Park while sidecar becomes ready: interval must clear and no further probes run.
+      rerender({ ready: true, active: false });
+      const callsAtPark = vi.mocked(window.electronAPI.hostLink.probeTcpRtt).mock.calls.length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(HOST_LINK_QUALITY_POLL_MS * 3);
+      });
+      expect(vi.mocked(window.electronAPI.hostLink.probeTcpRtt).mock.calls.length).toBe(
+        callsAtPark,
+      );
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

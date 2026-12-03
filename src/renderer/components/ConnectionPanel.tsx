@@ -2889,7 +2889,7 @@ function LoraConnectionPanelImpl({
   // Re-sample holders while Connecting — peer serial sessions update off this panel's React tree.
   const [serialHoldPollTick, setSerialHoldPollTick] = useState(0);
   useEffect(() => {
-    if (!showSerialHeldBanner) {
+    if (!showSerialHeldBanner || hidden || !isActive) {
       return;
     }
     const id = window.setInterval(() => {
@@ -2898,7 +2898,7 @@ function LoraConnectionPanelImpl({
     return () => {
       window.clearInterval(id);
     };
-  }, [showSerialHeldBanner]);
+  }, [showSerialHeldBanner, hidden, isActive]);
   // Re-read on each render while polling (serialHoldPollTick) so peer holds off this tree appear.
   const serialHeldByOtherProtocols =
     showSerialHeldBanner && serialHoldPollTick >= 0

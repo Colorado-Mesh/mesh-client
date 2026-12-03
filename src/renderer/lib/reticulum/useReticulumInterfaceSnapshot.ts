@@ -267,6 +267,7 @@ export function useReticulumInterfaceSnapshot({
     }
 
     let cancelled = false;
+    let tickInFlight = false;
     const isCancelled = () => cancelled;
 
     const scheduleNextPoll = (delayMs: number) => {
@@ -281,7 +282,7 @@ export function useReticulumInterfaceSnapshot({
     };
 
     const tick = async () => {
-      if (isCancelled()) return;
+      if (isCancelled() || tickInFlight) return;
       if (typeof document !== 'undefined' && document.hidden) {
         return;
       }
@@ -289,8 +290,17 @@ export function useReticulumInterfaceSnapshot({
         scheduleNextPoll(RETICULUM_LOCAL_HEALTH_POLL_MS);
         return;
       }
-      const snapshot = await refreshRef.current?.();
+      tickInFlight = true;
+      let snapshot: Awaited<ReturnType<NonNullable<typeof refreshRef.current>>> | undefined;
+      try {
+        snapshot = await refreshRef.current?.();
+      } finally {
+        tickInFlight = false;
+      }
       if (isCancelled() || !snapshot) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        return;
+      }
       if ('rateLimited' in snapshot && snapshot.rateLimited) {
         scheduleNextPoll(RETICULUM_LOCAL_HEALTH_POLL_MS);
         return;
@@ -305,8 +315,19 @@ export function useReticulumInterfaceSnapshot({
     };
 
     const onVisibility = () => {
-      if (isCancelled() || document.hidden) return;
-      if (pollTimeoutRef.current === null) {
+      if (isCancelled()) return;
+      if (document.hidden) {
+        if (pollTimeoutRef.current) {
+          clearTimeout(pollTimeoutRef.current);
+          pollTimeoutRef.current = null;
+        }
+        return;
+      }
+      if (!tickInFlight) {
+        if (pollTimeoutRef.current) {
+          clearTimeout(pollTimeoutRef.current);
+          pollTimeoutRef.current = null;
+        }
         void tick();
       }
     };

@@ -1,5 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  MESHCORE_ROOM_MESSAGE_CHANNEL,
+  MESHCORE_ROOM_STALE_SENDING_MS,
+} from '@/shared/meshcoreContactHwLabels';
 
 import {
   OFFLINE_MESHCORE_IDENTITY_ID,
@@ -87,5 +92,51 @@ describe('useProtocolChatMessages', () => {
     });
     expect(result.current).not.toBe(initialRef);
     expect(result.current[1]?.roomServerId).toBe(99);
+  });
+
+  it('expires pending MeshCore room sends at 30 s without advert-driven rebuilds', () => {
+    vi.useFakeTimers();
+    try {
+      const sentAt = 1_700_000_000_000;
+      vi.setSystemTime(sentAt + 25_000);
+      addMessage(OFFLINE_MESHCORE_IDENTITY_ID, {
+        id: 'mc-room-pending',
+        from: 1,
+        senderName: 'Me',
+        to: 99,
+        payload: 'pending post',
+        channelIndex: MESHCORE_ROOM_MESSAGE_CHANNEL,
+        timestamp: sentAt,
+        status: 'sending',
+      });
+
+      const { result } = renderHook(() =>
+        useProtocolChatMessages('meshcore', OFFLINE_MESHCORE_IDENTITY_ID),
+      );
+      const initialRef = result.current;
+      expect(initialRef[0]?.status).toBe('sending');
+
+      // Companion advert at 26 s must not rebuild the list.
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+        upsertNode(OFFLINE_MESHCORE_IDENTITY_ID, {
+          nodeId: 10,
+          longName: 'Companion',
+          shortName: 'CMP',
+          hwModel: 'Companion',
+          lastHeardAt: sentAt + 26_000,
+        });
+      });
+      expect(result.current).toBe(initialRef);
+      expect(result.current[0]?.status).toBe('sending');
+
+      // Reaching MESHCORE_ROOM_STALE_SENDING_MS triggers the targeted expiry tick -> acked.
+      act(() => {
+        vi.advanceTimersByTime(MESHCORE_ROOM_STALE_SENDING_MS - 26_000 + 50);
+      });
+      expect(result.current[0]?.status).toBe('acked');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -2736,11 +2736,11 @@ export function useReticulumRuntime(): ProtocolRuntime {
         onRefresh: () => {
           if (!shouldRunReticulumExpensiveBackgroundWork() || !isReticulumProtocolVisible()) return;
           void (async () => {
-            const peerCount = useReticulumPeerStore.getState().peers.size;
+            // Reconcile contacts + Nomad nodes once on foreground resume (500 ms trailing debounce
+            // after Reticulum is visible); live WS events do not catch up missed Nomad announces
+            // while minimized even on large meshes.
             await Promise.all([
-              refreshContactsFromSidecar({
-                skipNomad: peerCount > LARGE_MESH_NODE_THRESHOLD,
-              }).catch((e: unknown) => {
+              refreshContactsFromSidecar().catch((e: unknown) => {
                 console.debug('[renderer/runtime/useReticulumRuntime] catch:', e);
               }),
               syncDiagnosticsFromSidecar(),

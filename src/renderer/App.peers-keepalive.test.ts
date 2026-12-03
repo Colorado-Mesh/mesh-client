@@ -39,5 +39,7 @@ describe('App Peers tab keep-alive (regression)', () => {
     expect(SOURCE).toMatch(
       /useReticulumPeerStore\(\(s\) =>\s*protocol === 'reticulum' \? s\.peers\.size : 0,?\s*\)/,
     );
+    expect(SOURCE).toContain('onSend={chatOnSendByProtocol[chatProtocol]}');
+    expect(SOURCE).toContain('onResend={chatOnResendByProtocol[chatProtocol]}');
   });
 });

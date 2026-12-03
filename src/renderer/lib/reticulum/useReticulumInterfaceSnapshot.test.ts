@@ -329,4 +329,51 @@ describe('useReticulumInterfaceSnapshot BLE RNode grace', () => {
       vi.useRealTimers();
     }
   });
+
+  it('clears a pending steady poll on hide and refreshes immediately on restore', async () => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+    try {
+      renderHook(() => useReticulumInterfaceSnapshot({ sidecarRunning: true, pollActive: true }));
+
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      const callsAfterMount = vi
+        .mocked(window.electronAPI.reticulum.proxyGet)
+        .mock.calls.filter(([path]) => path === '/api/v1/interfaces').length;
+      expect(callsAfterMount).toBeGreaterThanOrEqual(1);
+
+      // Hide while the 60 s steady poll timer is still pending, then restore 10 s later.
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(
+        vi
+          .mocked(window.electronAPI.reticulum.proxyGet)
+          .mock.calls.filter(([path]) => path === '/api/v1/interfaces').length,
+      ).toBe(callsAfterMount);
+
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      const callsAfterRestore = vi
+        .mocked(window.electronAPI.reticulum.proxyGet)
+        .mock.calls.filter(([path]) => path === '/api/v1/interfaces').length;
+      expect(callsAfterRestore).toBeGreaterThan(callsAfterMount);
+    } finally {
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      vi.useRealTimers();
+    }
+  });
 });

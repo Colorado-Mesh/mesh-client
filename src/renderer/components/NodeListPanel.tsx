@@ -524,7 +524,14 @@ function NodeListPanel({
     sessionDmPeersRef.current = new Map();
   }, [mode, myNodeNum]);
 
+  const dmPeersLoadedKeyRef = useRef<string | null>(null);
   useEffect(() => {
+    const key = `${mode}:${myNodeNum}:${dbHydrationRevision}`;
+    // Skip re-fetching when parking (active true -> false) if this identity already loaded,
+    // while still refreshing on initial mount and whenever the panel becomes active so DMs
+    // persisted & evicted from memory while parked appear in History.
+    if (!active && dmPeersLoadedKeyRef.current === key) return;
+    dmPeersLoadedKeyRef.current = key;
     let cancelled = false;
     void (async () => {
       try {
@@ -548,7 +555,7 @@ function NodeListPanel({
     return () => {
       cancelled = true;
     };
-  }, [mode, myNodeNum, dbHydrationRevision]);
+  }, [active, mode, myNodeNum, dbHydrationRevision]);
 
   const parkedDmPeerIndex = useMemo(
     () =>

@@ -2234,7 +2234,7 @@ function InterfacesSection({
   const { t } = useTranslation();
   const purposeIconTrigger = useIconTrigger();
   const bleRnodeRssiByAddress = useReticulumBleRnodeRssiMap(interfaces, sidecarRunning && isActive);
-  const tcpRttById = useReticulumTcpLinkQualityMap(interfaces, sidecarReady && isActive);
+  const tcpRttById = useReticulumTcpLinkQualityMap(interfaces, sidecarReady, isActive);
   const enabledLocalSerialCount = countEnabledLocallyConnectedSerialInterfaces(interfaces);
   const enabledDefaultBackboneCount = countEnabledDefaultHubPresets(interfaces);
   const interfaceGroups = groupReticulumInterfacesByHubRegion(interfaces);

@@ -273,7 +273,7 @@ export const ReticulumStackPanel = memo(function ReticulumStackPanel({
     }
   }, [beginBleConnectGrace, refresh, t]);
 
-  const tcpRttById = useReticulumTcpLinkQualityMap(interfaces, sidecarApiReady && isActive);
+  const tcpRttById = useReticulumTcpLinkQualityMap(interfaces, sidecarApiReady, isActive);
   useReticulumTcpInterfaceRecovery({
     interfaces,
     rttById: tcpRttById,
