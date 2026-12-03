@@ -17,6 +17,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
+#[cfg(test)]
 use rns_identity::destination::{DestType, Destination, Direction};
 use rns_identity::identity::Identity;
 use rns_runtime::rncp::{
@@ -807,7 +808,12 @@ impl RncpTransferManager {
     }
 }
 
-/// Build an `rncp.receive` announce packet (rncp-rs `Destination::announce_packet` shape).
+/// Build an `rncp.receive` announce packet (rncp-rs `Destination::announce_packet`
+/// shape) without the Reticulum 1.6 stamp extension.
+///
+/// Production announces go through [`send_rncp_listen_announce`], which adds the
+/// stamp/link-cost extension via [`super::stamped_announce`].
+#[cfg(test)]
 pub fn build_rncp_listen_announce_packet(
     identity: &Identity,
     destination_hash: [u8; 16],
@@ -841,7 +847,14 @@ pub async fn send_rncp_listen_announce(
     identity: &Identity,
     destination_hash: [u8; 16],
 ) -> Result<(), String> {
-    let raw = build_rncp_listen_announce_packet(identity, destination_hash)?;
+    let raw = super::stamped_announce::build_stamped_announce(
+        identity,
+        default_rncp_app_name(),
+        destination_hash,
+        None,
+    )
+    .await
+    .map_err(|e| format!("Failed to send rncp listen announce: {e}"))?;
     transport_tx
         .send(TransportMessage::Outbound(OutboundRequest {
             raw: Bytes::from(raw),
@@ -1876,8 +1889,22 @@ loglevel = 4
         n
     }
 
+    /// Announce builders go through the process destination stamper; keep the
+    /// proof-of-work out of these schedule tests (they never start a stack that
+    /// would configure the policy themselves).
+    fn configure_unstamped_announces() {
+        rns_runtime::destination_stamper::configure(
+            rns_transport::stamps::StampPolicy {
+                stamp_destinations: false,
+                ..rns_transport::stamps::StampPolicy::default()
+            },
+            None,
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn listen_announcer_one_shot_when_interval_zero() {
+        configure_unstamped_announces();
         let dir = tempfile::tempdir().expect("tempdir");
         write_announce_interval_config(dir.path(), 0);
         let (transport_tx, mut transport_rx) = mpsc::channel::<TransportMessage>(32);
@@ -1933,6 +1960,7 @@ loglevel = 4
 
     #[tokio::test(start_paused = true)]
     async fn listen_announcer_periodic_when_interval_positive() {
+        configure_unstamped_announces();
         let dir = tempfile::tempdir().expect("tempdir");
         write_announce_interval_config(dir.path(), 5);
         let (transport_tx, mut transport_rx) = mpsc::channel::<TransportMessage>(32);

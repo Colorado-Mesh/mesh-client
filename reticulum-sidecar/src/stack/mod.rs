@@ -102,6 +102,8 @@ mod rrc_link;
 #[cfg(feature = "rns-stack")]
 mod rrc_session;
 #[cfg(feature = "rns-stack")]
+mod stamped_announce;
+#[cfg(feature = "rns-stack")]
 mod voice_memo;
 #[cfg(feature = "rns-stack")]
 mod voice_session;
@@ -363,6 +365,26 @@ impl StackHandle {
             Ok(false) => {}
             Err(e) => {
                 tracing::warn!("failed to reconcile ignore_config_warnings in config: {e}");
+            }
+        }
+
+        match config::repair_static_transport_identity_in_config(&config_dir) {
+            Ok(true) => {
+                tracing::info!(
+                    "enabled static_transport_identity for discoverable interfaces on a non-transport instance"
+                );
+            }
+            Ok(false) => {}
+            Err(e) => {
+                tracing::warn!("failed to reconcile static_transport_identity in config: {e}");
+            }
+        }
+
+        match config::repair_always_stamp_lrs_in_config(&config_dir) {
+            Ok(true) => tracing::info!("enabled [stamps] always_stamp_lrs in config"),
+            Ok(false) => {}
+            Err(e) => {
+                tracing::warn!("failed to enable always_stamp_lrs in config: {e}");
             }
         }
 
