@@ -44,6 +44,7 @@ describe('clearDmConversation', () => {
   const clearMeshcoreDmMessages = vi.fn();
   const clearReticulumDmMessages = vi.fn();
   const clearMeshcomDmMessages = vi.fn();
+  const getMeshcomDbDegraded = vi.fn();
 
   beforeEach(() => {
     localStorage.clear();
@@ -53,6 +54,7 @@ describe('clearDmConversation', () => {
     clearMeshcoreDmMessages.mockReset().mockResolvedValue({ changes: 1 });
     clearReticulumDmMessages.mockReset().mockResolvedValue({ changes: 1 });
     clearMeshcomDmMessages.mockReset().mockResolvedValue({ changes: 1 });
+    getMeshcomDbDegraded.mockReset().mockResolvedValue({ degraded: false });
     Object.defineProperty(window, 'electronAPI', {
       configurable: true,
       value: {
@@ -61,6 +63,7 @@ describe('clearDmConversation', () => {
           clearMeshcoreDmMessages,
           clearReticulumDmMessages,
           clearMeshcomDmMessages,
+          getMeshcomDbDegraded,
         },
       },
     });
@@ -174,5 +177,30 @@ describe('clearDmConversation', () => {
     ]);
     expect(loadPersistedLastReadInitial('meshcom')).toEqual({ 'ch:0': 1000 });
     expect(refreshMessages).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects MeshCom DM clear without touching watermarks or reloading when storage is degraded', async () => {
+    const peerNodeId = registerMeshcomCallsign('N4CNR-1') >>> 0;
+    getMeshcomDbDegraded.mockResolvedValue({ degraded: true });
+    savePersistedLastRead('meshcom', { [`dm:${peerNodeId}`]: 5000, 'ch:0': 1000 });
+    const refreshMessages = vi.fn().mockResolvedValue(undefined);
+
+    await expect(
+      clearDmConversation({
+        protocol: 'meshcom',
+        peerNodeId,
+        nodes: new Map([[peerNodeId, makeNode(peerNodeId, { long_name: 'N4CNR-1' })]]),
+        messages: [],
+        ownNodeIds: new Set([callsignToNodeId('K0ABC-1') >>> 0]),
+        refreshMessages,
+      }),
+    ).rejects.toThrow('MeshCom database unavailable');
+
+    expect(clearMeshcomDmMessages).not.toHaveBeenCalled();
+    expect(loadPersistedLastReadInitial('meshcom')).toEqual({
+      [`dm:${peerNodeId}`]: 5000,
+      'ch:0': 1000,
+    });
+    expect(refreshMessages).not.toHaveBeenCalled();
   });
 });

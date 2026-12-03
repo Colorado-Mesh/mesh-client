@@ -1398,44 +1398,6 @@ function ChatPanel({
       setClearingChannel(false);
     }
   };
-  const [dmToClear, setDmToClear] = useState<{
-    nodeNum: number;
-    name: string;
-    protocol: MeshProtocol;
-    identityId: string | null;
-  } | null>(null);
-  const [clearingDm, setClearingDm] = useState(false);
-  const activeDmToClear =
-    dmToClear?.protocol === protocol && dmToClear.identityId === identityId ? dmToClear : null;
-  const clearDmMessages = async (target: {
-    nodeNum: number;
-    name: string;
-    protocol: MeshProtocol;
-    identityId: string | null;
-  }) => {
-    if (!onClearDmMessages || clearingDm) return;
-    if (target.protocol !== protocol || target.identityId !== identityId) {
-      setDmToClear(null);
-      return;
-    }
-    setClearingDm(true);
-    try {
-      await onClearDmMessages(target.nodeNum);
-      setDmToClear(null);
-    } catch (e) {
-      console.debug('[ChatPanel] clear DM messages failed ' + errLikeToLogString(e));
-      setDmToClear(null);
-      addToast(
-        t('chatPanel.clearDmMessagesFailed', {
-          name: target.name,
-          message: errLikeToLogString(e),
-        }),
-        'error',
-      );
-    } finally {
-      setClearingDm(false);
-    }
-  };
   const openChannelMenu = (anchor: HTMLElement, target: { index: number; name: string }) => {
     channelMenuAnchorRef.current = anchor;
     // Snapshot the radio with the menu. Clear uses this id, so a reconnect while the menu
@@ -1904,6 +1866,46 @@ function ChatPanel({
     setKeptFocus({ protocol, row: incomingFocusRow });
   }
   const keptFocusRow = keptFocus?.protocol === protocol ? keptFocus.row : null;
+
+  const [dmToClear, setDmToClear] = useState<{
+    nodeNum: number;
+    name: string;
+    protocol: MeshProtocol;
+    identityId: string | null;
+  } | null>(null);
+  const [clearingDm, setClearingDm] = useState(false);
+  const activeDmToClear =
+    dmToClear?.protocol === protocol && dmToClear.identityId === identityId ? dmToClear : null;
+  const clearDmMessages = async (target: {
+    nodeNum: number;
+    name: string;
+    protocol: MeshProtocol;
+    identityId: string | null;
+  }) => {
+    if (!onClearDmMessages || clearingDm) return;
+    if (target.protocol !== protocol || target.identityId !== identityId) {
+      setDmToClear(null);
+      return;
+    }
+    setClearingDm(true);
+    try {
+      await onClearDmMessages(target.nodeNum);
+      setKeptFocus((prev) => (prev?.protocol === protocol ? null : prev));
+      setDmToClear(null);
+    } catch (e) {
+      console.debug('[ChatPanel] clear DM messages failed ' + errLikeToLogString(e));
+      setDmToClear(null);
+      addToast(
+        t('chatPanel.clearDmMessagesFailed', {
+          name: target.name,
+          message: errLikeToLogString(e),
+        }),
+        'error',
+      );
+    } finally {
+      setClearingDm(false);
+    }
+  };
 
   const messagesWithFocus = useMemo(() => {
     const withPending = withFocusRowLoaded(messages, initialMessageFocus);

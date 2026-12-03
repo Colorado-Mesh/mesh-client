@@ -7827,6 +7827,62 @@ describe('ChatPanel removing a MeshCore channel (#1077)', () => {
       });
     });
 
+    it('drops a retained search-result focus row after clearing the DM', async () => {
+      const user = userEvent.setup();
+      let rerenderFn: ((ui: React.ReactElement) => void) | null = null;
+      const focusedDm: ChatMessage = {
+        ...dmFromAlice,
+        id: 9001,
+        packetId: 9001,
+        payload: 'Older search hit',
+        timestamp: dmFromAlice.timestamp - 60_000,
+      };
+      const base = {
+        ...baseProps(),
+        messages: [dmFromAlice],
+        nodes: new Map([[2, alice]]),
+        initialDmTarget: 2,
+        initialMessageFocus: {
+          protocol: 'meshcore' as const,
+          timestamp: focusedDm.timestamp,
+          packetId: 9001,
+          dbId: 9001,
+          focusRow: focusedDm,
+        },
+        onClearDmMessages: vi.fn().mockImplementation(() => {
+          rerenderFn?.(
+            <ToastProvider>
+              <ChatPanel
+                {...base}
+                messages={[]}
+                initialDmTarget={null}
+                initialMessageFocus={null}
+              />
+            </ToastProvider>,
+          );
+          return Promise.resolve();
+        }),
+      };
+      const rendered = render(
+        <ToastProvider>
+          <ChatPanel {...base} />
+        </ToastProvider>,
+      );
+      rerenderFn = rendered.rerender;
+
+      await screen.findByText('Older search hit');
+      await user.click(screen.getByRole('button', { name: 'Clear messages' }));
+      await user.click(
+        within(screen.getByRole('alertdialog', { name: 'Clear messages with Alice?' })).getByRole(
+          'button',
+          { name: 'Clear messages' },
+        ),
+      );
+      await waitFor(() => {
+        expect(screen.queryByText('Older search hit')).toBeNull();
+      });
+    });
+
     it('opens the clear messages confirm outside the faded channel row', async () => {
       const user = userEvent.setup();
       const row = await openDmAndGetFadedRow(user);

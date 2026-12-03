@@ -25,9 +25,12 @@ const MESHCOM_DB_IPC_CHANNELS = [
   'db:rebindMeshcomIdentity',
 ] as const;
 
+const MESHCOM_DB_UNAVAILABLE_MESSAGE = 'MeshCom database unavailable';
+
 /**
  * Lightweight IPC stubs when `meshcom-db-handlers.js` fails to load.
- * MeshCom history is non-critical — return empty / zero-change results instead of throwing.
+ * Read-only/background history channels return empty / zero-change results; explicit user
+ * delete actions reject so the UI does not report a clear that could not persist.
  */
 export function registerMeshcomDbIpcFallbackHandlers(deps: MeshcomDbIpcFallbackDeps): void {
   const { ipcMain, assertIpcSender } = deps;
@@ -39,6 +42,9 @@ export function registerMeshcomDbIpcFallbackHandlers(deps: MeshcomDbIpcFallbackD
   for (const channel of MESHCOM_DB_IPC_CHANNELS) {
     ipcMain.handle(channel, (event) => {
       assertIpcSender(event, channel);
+      if (channel === 'db:clearMeshcomDmMessages') {
+        throw new Error(MESHCOM_DB_UNAVAILABLE_MESSAGE);
+      }
       if (
         channel === 'db:getMeshcomMessages' ||
         channel === 'db:getMeshcomMessageChannels' ||

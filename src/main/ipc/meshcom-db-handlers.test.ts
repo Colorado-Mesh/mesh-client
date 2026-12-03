@@ -21,6 +21,7 @@ import {
   validateSaveMeshcomContact,
   validateSaveMeshcomMessage,
 } from './meshcom-db-handlers';
+import { registerMeshcomDbIpcFallbackHandlers } from './meshcom-db-handlers-fallback';
 
 describe('registerMeshcomDbIpcHandlers sender guard', () => {
   // This module ships as its own bundle: a guard imported here would be a separate copy whose
@@ -597,5 +598,20 @@ describe('MeshCom clear helpers', () => {
     } finally {
       db.close();
     }
+  });
+
+  it('fallback handler rejects db:clearMeshcomDmMessages when MeshCom storage is degraded', () => {
+    const handlers = new Map<string, (event: unknown) => unknown>();
+    registerMeshcomDbIpcFallbackHandlers({
+      ipcMain: {
+        handle: (channel, fn) => {
+          handlers.set(channel, fn as (event: unknown) => unknown);
+        },
+      },
+      assertIpcSender: () => {},
+    });
+    const clearDm = handlers.get('db:clearMeshcomDmMessages');
+    expect(clearDm).toBeTypeOf('function');
+    expect(() => clearDm?.({})).toThrow('MeshCom database unavailable');
   });
 });

@@ -196,6 +196,12 @@ export async function clearDmConversation({
   }
 
   // MeshCom
+  if (typeof window.electronAPI.db.getMeshcomDbDegraded === 'function') {
+    const status = await window.electronAPI.db.getMeshcomDbDegraded();
+    if (status.degraded) {
+      throw new Error('MeshCom database unavailable');
+    }
+  }
   const peerCallsigns = collectMeshcomPeerCallsigns(peer, nodes, messages, ownNodeIds);
   if (peerCallsigns.length > 0) {
     await window.electronAPI.db.clearMeshcomDmMessages(meshcomPersistIdentityId(), peerCallsigns);
