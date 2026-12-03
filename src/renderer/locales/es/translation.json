@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Ancho de hash de la ruta en el aire para este paquete ({{bytes}} bytes por salto), no el modo TX configurado de su radio",
     "pathHashSizeAria": "Tamaño del hash de la ruta {{label}}",
     "pathHashSizeLabel": "{{bytes}} byte",
-    "receivedViaGateway": "Recibido a través de la pasarela"
+    "receivedViaGateway": "Recibido a través de la pasarela",
+    "clearDmMessages": "Borrar mensajes",
+    "clearDmMessagesTitle": "¿Borrar los mensajes con {{name}}?",
+    "clearDmMessagesMessage": "Elimina todos los mensajes directos guardados con {{name}} de este ordenador. Seguirán llegando mensajes nuevos.",
+    "clearDmMessagesFailed": "No se han podido borrar los mensajes con {{name}}: {{message}}"
   },
   "chatPayload": {
     "mention": "Mencionar {{label}}",
@@ -9172,7 +9176,9 @@
     "add": "Añadir a Amigos",
     "addAria": "Añadir a {{name}} a Amigos",
     "removeFromFriends": "Eliminar de Amigos",
-    "unknownPeer": "Nodo {{id}}"
+    "unknownPeer": "Nodo {{id}}",
+    "clearMessages": "Borrar mensajes",
+    "clearMessagesAria": "Borrar mensajes con {{name}}"
   },
   "roomServers": {
     "title": "Servidores de sala",

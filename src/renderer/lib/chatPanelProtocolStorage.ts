@@ -976,6 +976,39 @@ export function removePersistedLastReadForChannel(protocol: MeshProtocol, channe
   }
 }
 
+/** Remove persisted last-read watermarks for one cleared DM conversation. */
+export function removePersistedLastReadForDm(
+  protocol: MeshProtocol,
+  peerNodeIds: readonly number[],
+): void {
+  const dropKeys = new Set<string>();
+  for (const id of peerNodeIds) {
+    if (Number.isInteger(id) && id > 0) {
+      dropKeys.add(`dm:${id >>> 0}`);
+    }
+  }
+  if (dropKeys.size === 0) return;
+  const loaded = loadPersistedLastReadInitial(protocol);
+  let changed = false;
+  const next: Record<string, number> = {};
+  for (const [key, value] of Object.entries(loaded)) {
+    if (dropKeys.has(key)) {
+      changed = true;
+      continue;
+    }
+    next[key] = value;
+  }
+  if (!changed) return;
+  try {
+    savePersistedLastRead(protocol, next);
+    notifyPersistedLastReadChanged(protocol);
+  } catch (e) {
+    console.debug(
+      '[chatPanelProtocolStorage] removePersistedLastReadForDm failed ' + errLikeToLogString(e),
+    );
+  }
+}
+
 export function clearPersistedRoomsLastRead(): void {
   savePersistedRoomsLastRead({});
   notifyPersistedRoomsLastReadChanged();

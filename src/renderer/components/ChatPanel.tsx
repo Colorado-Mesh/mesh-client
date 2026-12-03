@@ -872,6 +872,8 @@ export interface ChatPanelProps {
     radioNodeId: number,
     channelKey?: string,
   ) => Promise<void>;
+  /** Clear one DM conversation's saved messages (chat asks for confirmation first). */
+  onClearDmMessages?: (peerNodeId: number) => Promise<void> | void;
   /** MeshCore: companion radio is unavailable for channel writes. */
   meshcoreChannelManagementDisabled?: boolean;
   myNodeNum: number;
@@ -992,6 +994,7 @@ function ChatPanel({
   onRemoveMeshcomGrc,
   onImportContactFromQr,
   onClearChannelMessages,
+  onClearDmMessages,
   meshcoreChannelManagementDisabled = false,
   myNodeNum,
   ownNodeIds,
@@ -1393,6 +1396,44 @@ function ChatPanel({
       );
     } finally {
       setClearingChannel(false);
+    }
+  };
+  const [dmToClear, setDmToClear] = useState<{
+    nodeNum: number;
+    name: string;
+    protocol: MeshProtocol;
+    identityId: string | null;
+  } | null>(null);
+  const [clearingDm, setClearingDm] = useState(false);
+  const activeDmToClear =
+    dmToClear?.protocol === protocol && dmToClear.identityId === identityId ? dmToClear : null;
+  const clearDmMessages = async (target: {
+    nodeNum: number;
+    name: string;
+    protocol: MeshProtocol;
+    identityId: string | null;
+  }) => {
+    if (!onClearDmMessages || clearingDm) return;
+    if (target.protocol !== protocol || target.identityId !== identityId) {
+      setDmToClear(null);
+      return;
+    }
+    setClearingDm(true);
+    try {
+      await onClearDmMessages(target.nodeNum);
+      setDmToClear(null);
+    } catch (e) {
+      console.debug('[ChatPanel] clear DM messages failed ' + errLikeToLogString(e));
+      setDmToClear(null);
+      addToast(
+        t('chatPanel.clearDmMessagesFailed', {
+          name: target.name,
+          message: errLikeToLogString(e),
+        }),
+        'error',
+      );
+    } finally {
+      setClearingDm(false);
     }
   };
   const openChannelMenu = (anchor: HTMLElement, target: { index: number; name: string }) => {
@@ -4339,6 +4380,25 @@ function ChatPanel({
               </ChatToolbarTooltipButton>
             )}
 
+            {viewMode === 'dm' && activeDmNode != null && onClearDmMessages != null && (
+              <ChatToolbarTooltipButton
+                tooltip={t('chatPanel.clearDmMessages')}
+                aria-label={t('chatPanel.clearDmMessages')}
+                disabled={clearingDm}
+                className={chatToolbarButtonClass('idle')}
+                onClick={() => {
+                  setDmToClear({
+                    nodeNum: activeDmNode,
+                    name: getDmLabel(activeDmNode),
+                    protocol,
+                    identityId,
+                  });
+                }}
+              >
+                <Trash2 aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+              </ChatToolbarTooltipButton>
+            )}
+
             {viewMode !== 'starred' && (
               <ChatToolbarTooltipButton
                 tooltip={
@@ -4456,6 +4516,21 @@ function ChatPanel({
           }}
           onCancel={() => {
             if (!clearingChannel) setChannelToClear(null);
+          }}
+        />
+      ) : null}
+      {activeDmToClear ? (
+        <ConfirmModal
+          title={t('chatPanel.clearDmMessagesTitle', { name: activeDmToClear.name })}
+          message={t('chatPanel.clearDmMessagesMessage', { name: activeDmToClear.name })}
+          confirmLabel={t('chatPanel.clearDmMessages')}
+          danger
+          confirmDisabled={clearingDm}
+          onConfirm={() => {
+            void clearDmMessages(activeDmToClear);
+          }}
+          onCancel={() => {
+            if (!clearingDm) setDmToClear(null);
           }}
         />
       ) : null}

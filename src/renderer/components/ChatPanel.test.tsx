@@ -7790,6 +7790,43 @@ describe('ChatPanel removing a MeshCore channel (#1077)', () => {
       expect(row?.contains(screen.getByRole('alertdialog', { name: 'Remove #test?' }))).toBe(false);
     });
 
+    it('clears the active DM conversation after confirmation from the toolbar', async () => {
+      const user = userEvent.setup();
+      const onClearDmMessages = vi.fn().mockResolvedValue(undefined);
+      renderPanel({
+        messages: [dmFromAlice],
+        nodes: new Map([[2, alice]]),
+        onClearDmMessages,
+      } as Partial<ReturnType<typeof baseProps>>);
+
+      // Not shown while viewing a group channel.
+      expect(screen.queryByRole('button', { name: 'Clear messages' })).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: /^Alice/ }));
+      await screen.findByText('Private hello');
+
+      const row = screen.getByTestId('chat-conversation-row').parentElement;
+      const clearBtn = screen.getByRole('button', { name: 'Clear messages' });
+      await user.click(clearBtn);
+      const dialog = screen.getByRole('alertdialog', { name: 'Clear messages with Alice?' });
+      expect(row?.contains(dialog)).toBe(false);
+      expect(onClearDmMessages).not.toHaveBeenCalled();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('alertdialog', { name: 'Clear messages with Alice?' })).toBeNull();
+
+      await user.click(clearBtn);
+      await user.click(
+        within(screen.getByRole('alertdialog', { name: 'Clear messages with Alice?' })).getByRole(
+          'button',
+          { name: 'Clear messages' },
+        ),
+      );
+      await waitFor(() => {
+        expect(onClearDmMessages).toHaveBeenCalledWith(2);
+      });
+    });
+
     it('opens the clear messages confirm outside the faded channel row', async () => {
       const user = userEvent.setup();
       const row = await openDmAndGetFadedRow(user);

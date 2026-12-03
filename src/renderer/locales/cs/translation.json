@@ -1060,7 +1060,11 @@
     "pathHashSizeTooltip": "Šířka hashe cesty ve vysílání pro tento paket ({{bytes}} bajtů na hop), nikoli nakonfigurovaný režim TX vašeho rádia",
     "pathHashSizeAria": "Velikost hashování cesty {{label}}",
     "pathHashSizeLabel": "{{bytes}} bajtů",
-    "receivedViaGateway": "Přijato prostřednictvím brány"
+    "receivedViaGateway": "Přijato prostřednictvím brány",
+    "clearDmMessages": "Vymazat zprávy",
+    "clearDmMessagesTitle": "Smazat zprávy s {{name}}?",
+    "clearDmMessagesMessage": "Odstraní všechny uložené přímé zprávy s {{name}} z tohoto počítače. Nové zprávy budou i nadále přicházet.",
+    "clearDmMessagesFailed": "Zprávy s {{name}} se nepodařilo vymazat: {{message}}"
   },
   "chatPayload": {
     "mention": "Zmínit {{label}}",
@@ -9257,7 +9261,9 @@
     "add": "Přidat do přátelCore version string not (yet) available",
     "addAria": "Přidat {{name}} mezi přátele",
     "removeFromFriends": "Odebrat z přátel",
-    "unknownPeer": "Uzel {{id}}"
+    "unknownPeer": "Uzel {{id}}",
+    "clearMessages": "Vymazat zprávy",
+    "clearMessagesAria": "Jasné zprávy s {{name}}"
   },
   "roomServers": {
     "title": "Pokojové servery",

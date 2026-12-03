@@ -68,6 +68,7 @@ import {
   partitionDmUnreadByFriends,
   totalUnreadCount,
 } from '@/renderer/lib/chatUnreadCounts';
+import { clearDmConversation } from '@/renderer/lib/clearDmConversation';
 import {
   buildDebugSnapshotMeshcoreRadioLive,
   setDebugSnapshotMeshcoreRadioLive,
@@ -4590,6 +4591,98 @@ function AppContent() {
     [refreshMessagesFromDb],
   );
 
+  // Stable ref-backed per-protocol DM clear callbacks so parked ChatSurface instances stay memoized.
+  const clearDmInputsRef = useRef({
+    uiNodesByProtocol,
+    uiMessagesByProtocol,
+    friendsOwnNodeIdsByProtocol,
+    reticulumIdentityId,
+    meshtasticPanelActions,
+    meshcorePanelActions,
+    reticulumPanelActions,
+    refreshMeshtasticMessagesInStore,
+    refreshMeshcoreMessagesInStore,
+    refreshMeshcomMessagesInStore,
+  });
+  useEffect(() => {
+    clearDmInputsRef.current = {
+      uiNodesByProtocol,
+      uiMessagesByProtocol,
+      friendsOwnNodeIdsByProtocol,
+      reticulumIdentityId,
+      meshtasticPanelActions,
+      meshcorePanelActions,
+      reticulumPanelActions,
+      refreshMeshtasticMessagesInStore,
+      refreshMeshcoreMessagesInStore,
+      refreshMeshcomMessagesInStore,
+    };
+  }, [
+    uiNodesByProtocol,
+    uiMessagesByProtocol,
+    friendsOwnNodeIdsByProtocol,
+    reticulumIdentityId,
+    meshtasticPanelActions,
+    meshcorePanelActions,
+    reticulumPanelActions,
+    refreshMeshtasticMessagesInStore,
+    refreshMeshcoreMessagesInStore,
+    refreshMeshcomMessagesInStore,
+  ]);
+  const clearDmForProtocol = useCallback(
+    async (targetProtocol: MeshProtocol, peerNodeId: number) => {
+      const latest = clearDmInputsRef.current;
+      await clearDmConversation({
+        protocol: targetProtocol,
+        peerNodeId,
+        nodes: selectByProtocol(latest.uiNodesByProtocol, targetProtocol),
+        messages: selectByProtocol(latest.uiMessagesByProtocol, targetProtocol),
+        ownNodeIds: selectByProtocol(latest.friendsOwnNodeIdsByProtocol, targetProtocol),
+        reticulumIdentityId: latest.reticulumIdentityId,
+        refreshMessages: async () => {
+          if (targetProtocol === 'meshtastic') {
+            latest.meshtasticPanelActions.refreshMessagesFromDb({ replaceFromDb: true });
+            await latest.refreshMeshtasticMessagesInStore({ messagesMode: 'replace' });
+          } else if (targetProtocol === 'meshcore') {
+            await latest.meshcorePanelActions.refreshMessagesFromDb({ replaceFromDb: true });
+            await latest.refreshMeshcoreMessagesInStore({ messagesMode: 'replace' });
+          } else if (targetProtocol === 'reticulum') {
+            await latest.reticulumPanelActions.refreshMessagesFromDb();
+          } else {
+            await latest.refreshMeshcomMessagesInStore({ messagesMode: 'replace' });
+          }
+        },
+      });
+    },
+    [],
+  );
+  const handleClearMeshtasticDm = useCallback(
+    (peerNodeId: number) => clearDmForProtocol('meshtastic', peerNodeId),
+    [clearDmForProtocol],
+  );
+  const handleClearMeshcoreDm = useCallback(
+    (peerNodeId: number) => clearDmForProtocol('meshcore', peerNodeId),
+    [clearDmForProtocol],
+  );
+  const handleClearReticulumDm = useCallback(
+    (peerNodeId: number) => clearDmForProtocol('reticulum', peerNodeId),
+    [clearDmForProtocol],
+  );
+  const handleClearMeshcomDm = useCallback(
+    (peerNodeId: number) => clearDmForProtocol('meshcom', peerNodeId),
+    [clearDmForProtocol],
+  );
+  const clearDmMessagesByProtocol = useMemo(
+    () =>
+      ({
+        meshtastic: handleClearMeshtasticDm,
+        meshcore: handleClearMeshcoreDm,
+        reticulum: handleClearReticulumDm,
+        meshcom: handleClearMeshcomDm,
+      }) as const,
+    [handleClearMeshtasticDm, handleClearMeshcoreDm, handleClearReticulumDm, handleClearMeshcomDm],
+  );
+
   // Dual-mode: each protocol manages its own MQTT connection independently.
   // Meshtastic MQTT disconnects when switching to MeshCore without an RF radio.
 
@@ -6815,6 +6908,7 @@ function AppContent() {
                                         ? clearMeshcoreChatChannelMessages
                                         : undefined
                                     }
+                                    onClearDmMessages={clearDmMessagesByProtocol[chatProtocol]}
                                     meshcoreChannelManagementDisabled={!chatOperational}
                                     myNodeNum={chatSelfNodeNum}
                                     ownNodeIds={
@@ -7938,6 +8032,7 @@ function AppContent() {
                                     : undefined
                                 }
                                 onOpenDm={handleOpenFriendDm}
+                                onClearDmMessages={clearDmMessagesByProtocol[protocol]}
                                 isActive={activePanelIndex === FRIENDS_PANEL_INDEX}
                               />
                             </Suspense>

@@ -32,6 +32,32 @@ const ALLOWED_DELIVERY_METHOD = new Set<string>(RETICULUM_DELIVERY_METHODS);
 /** Upper bound on a single blocklist import so a huge file cannot stall the DB. */
 export const BLOCKED_CONTACTS_IMPORT_MAX = 10_000;
 
+const MAX_CLEAR_DM_HASHES = 16;
+
+/** Delete saved Reticulum direct messages for one peer (by one or more canonical destination hashes). */
+export function clearReticulumDmMessagesOn(
+  db: NodeSqliteDB,
+  identityId: string,
+  peerHashes: readonly string[],
+): { changes: number } {
+  const seen = new Set<string>();
+  for (const raw of peerHashes) {
+    const canonical = canonicalizeReticulumDestinationHash(raw);
+    if (!canonical) continue;
+    seen.add(canonical);
+    if (seen.size >= MAX_CLEAR_DM_HASHES) break;
+  }
+  const hashes = [...seen];
+  if (hashes.length === 0) return { changes: 0 };
+  const marks = hashes.map(() => '?').join(', ');
+  const result = db
+    .prepareOnce(
+      `DELETE FROM reticulum_messages WHERE identity_id = ? AND (LOWER(sender_id) IN (${marks}) OR LOWER(to_hash) IN (${marks}))`,
+    )
+    .run(identityId, ...hashes, ...hashes);
+  return { changes: Number(result.changes ?? 0) };
+}
+
 /**
  * Prior-row delete key for optimistic LXMF rekey: pending ids or hex message hashes only.
  * Rejects arbitrary strings so a malformed save cannot DELETE an unintended row.
@@ -563,6 +589,27 @@ export function registerReticulumDbIpcHandlers({
       finishDbIpcHandler('db:clearReticulumMessages', err);
     }
   });
+
+  ipcMain.handle(
+    'db:clearReticulumDmMessages',
+    (event, identityId: unknown, peerHashes: unknown) => {
+      try {
+        assertIpcSender(event, 'db:clearReticulumDmMessages');
+        if (typeof identityId !== 'string' || !identityId.trim() || identityId.length > 128) {
+          throw new Error('db:clearReticulumDmMessages: identityId required');
+        }
+        if (!Array.isArray(peerHashes)) {
+          throw new Error('db:clearReticulumDmMessages: peerHashes must be an array');
+        }
+        const db = getDbForIpc('db:clearReticulumDmMessages');
+        if (!db) return { changes: 0 };
+        const rawHashes = peerHashes.filter((h): h is string => typeof h === 'string');
+        return clearReticulumDmMessagesOn(db, identityId, rawHashes);
+      } catch (err) {
+        finishDbIpcHandler('db:clearReticulumDmMessages', err);
+      }
+    },
+  );
 
   /** Clear saved-contact flag; keeps History last_heard / display_name / favorite / icon. */
   ipcMain.handle('db:clearReticulumContactDestinations', (event) => {

@@ -443,6 +443,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     deleteNodesBatch: (nodeIds: number[]) => ipcRenderer.invoke('db:deleteNodesBatch', nodeIds),
     clearMessagesByChannel: (channel: number, radioNodeId?: number, channelKey?: string) =>
       ipcRenderer.invoke('db:clearMessagesByChannel', channel, radioNodeId, channelKey),
+    clearMeshtasticDmMessages: (identityId: string, peerNodeId: number, ownNodeIds?: number[]) =>
+      ipcRenderer.invoke('db:clearMeshtasticDmMessages', identityId, peerNodeId, ownNodeIds),
     backfillChannelKeys: (
       protocol: 'meshtastic' | 'meshcore',
       radioNodeId: number,
@@ -519,6 +521,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('db:clearMeshcomMessages', identityId),
     clearMeshcomMessagesByChannel: (channelIdx: number, identityId: string) =>
       ipcRenderer.invoke('db:clearMeshcomMessagesByChannel', channelIdx, identityId),
+    clearMeshcomDmMessages: (identityId: string, peerCallsigns: string[]) =>
+      ipcRenderer.invoke('db:clearMeshcomDmMessages', identityId, peerCallsigns),
     saveMeshcomMessage: (message: {
       identity_id?: string | null;
       msg_id?: string | null;
@@ -585,6 +589,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('db:deleteReticulumMessage', identityId, messageHash),
     clearReticulumMessages: (identityId: string) =>
       ipcRenderer.invoke('db:clearReticulumMessages', identityId),
+    clearReticulumDmMessages: (identityId: string, peerHashes: string[]) =>
+      ipcRenderer.invoke('db:clearReticulumDmMessages', identityId, peerHashes),
     clearReticulumContactDestinations: () =>
       ipcRenderer.invoke('db:clearReticulumContactDestinations'),
     saveReticulumMessage: (message: {
@@ -806,6 +812,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       channelKey?: string,
     ) =>
       ipcRenderer.invoke('db:clearMeshcoreMessagesByChannel', channelIdx, radioNodeId, channelKey),
+    clearMeshcoreDmMessages: (identityId: string, peerNodeId: number, ownNodeIds?: number[]) =>
+      ipcRenderer.invoke('db:clearMeshcoreDmMessages', identityId, peerNodeId, ownNodeIds),
     clearMeshcoreContacts: (identityId: string) =>
       ipcRenderer.invoke('db:clearMeshcoreContacts', identityId),
     clearAllProfilesChatHistory: (protocol: 'meshtastic' | 'meshcore') =>

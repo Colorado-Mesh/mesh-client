@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Hash-Breite des Übertragungswegs für dieses Paket ({{bytes}} Bytes pro Hop), nicht der konfigurierte TX-Modus Ihres Funkgeräts",
     "pathHashSizeAria": "Pfad-Hash-Größe {{label}}",
     "pathHashSizeLabel": "{{bytes}} Byte",
-    "receivedViaGateway": "Über Gateway erhalten"
+    "receivedViaGateway": "Über Gateway erhalten",
+    "clearDmMessages": "Nachrichten löschen",
+    "clearDmMessagesTitle": "Nachrichten mit {{name}} löschen?",
+    "clearDmMessagesMessage": "Löscht alle gespeicherten Direktnachrichten mit {{name}} von diesem Computer. Es werden weiterhin neue Nachrichten eingehen.",
+    "clearDmMessagesFailed": "Nachrichten mit {{name}} konnten nicht gelöscht werden: {{message}}"
   },
   "chatPayload": {
     "mention": "Erwähne {{label}}",
@@ -9172,7 +9176,9 @@
     "add": "Zur Freundesliste hinzufügen",
     "addAria": "{{name}} zu Freunden hinzufügen",
     "removeFromFriends": "Aus der Kontaktliste entfernen",
-    "unknownPeer": "Knoten {{id}}"
+    "unknownPeer": "Knoten {{id}}",
+    "clearMessages": "Nachrichten löschen",
+    "clearMessagesAria": "Klare Nachrichten mit {{name}}"
   },
   "roomServers": {
     "title": "Raumserver",

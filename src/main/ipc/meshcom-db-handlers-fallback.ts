@@ -16,6 +16,7 @@ const MESHCOM_DB_IPC_CHANNELS = [
   'db:getMeshcomMessageChannels',
   'db:clearMeshcomMessages',
   'db:clearMeshcomMessagesByChannel',
+  'db:clearMeshcomDmMessages',
   'db:getMeshcomContacts',
   'db:saveMeshcomContact',
   'db:pruneMeshcomContactsByCount',

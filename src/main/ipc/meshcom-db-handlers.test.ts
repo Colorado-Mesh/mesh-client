@@ -8,6 +8,7 @@ import { NodeSqliteDB } from '../db-compat';
 import { runSchemaUpgrade } from '../db-schema-sync';
 import {
   clearMeshcomContactsOn,
+  clearMeshcomDmMessagesOn,
   clearMeshcomMessagesByChannelOn,
   clearMeshcomMessagesOn,
   listMeshcomMessageChannelsOn,
@@ -567,6 +568,34 @@ describe('MeshCom clear helpers', () => {
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('clearMeshcomDmMessagesOn deletes only one peer DM thread and preserves ALL, GRC, other peers, and other profiles', () => {
+    const db = new NodeSqliteDB(':memory:');
+    try {
+      runSchemaUpgrade(db);
+      const ins = db.prepare(
+        `INSERT INTO meshcom_messages (identity_id, from_call, to_call_or_group, text, channel_idx, timestamp)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      );
+      ins.run('mc-id', 'N4CNR-1', 'K0ABC-1', 'in dm', -1, 1);
+      ins.run('mc-id', 'K0ABC-1', 'n4cnr-1', 'out dm lowercase', -1, 2);
+      ins.run('*', 'N4CNR-1', 'K0ABC-1', 'legacy star identity dm', -1, 3);
+      ins.run('mc-id', 'N4CNR-1', '*', 'public ALL', 0, 4);
+      ins.run('mc-id', 'N4CNR-1', '232', 'GRC group', 232, 5);
+      ins.run('mc-id', 'W0XYZ-1', 'K0ABC-1', 'other peer dm', -1, 6);
+      ins.run('other-id', 'N4CNR-1', 'K0ABC-1', 'other profile dm', -1, 7);
+
+      expect(clearMeshcomDmMessagesOn(db, 'mc-id', ['n4cnr-1'])).toBe(3);
+
+      const remaining = db
+        .prepare('SELECT text FROM meshcom_messages ORDER BY id ASC')
+        .all()
+        .map((r) => (r as { text: string }).text);
+      expect(remaining).toEqual(['public ALL', 'GRC group', 'other peer dm', 'other profile dm']);
+    } finally {
+      db.close();
     }
   });
 });

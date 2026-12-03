@@ -176,6 +176,12 @@ import {
   wasDatabaseCreatedThisLaunch,
 } from './database';
 import { finishDbIpcHandler, finishDbIpcReadHandler, getDbForIpc } from './db-ipc-lifecycle';
+import {
+  clearMeshcoreDmMessages,
+  clearMeshtasticDmMessages,
+  parseClearDmOwnNodeIds,
+  parseClearDmPeerNodeId,
+} from './dmMessageClear';
 import { resetDurableRendererData, seedDurableRendererSettings } from './durableRendererSettings';
 import { formatDatabaseSchemaTooNewMessage, showFatalStartupError } from './fatal-startup-dialog';
 import { fetchLinkPreview } from './fetchLinkPreview';
@@ -4952,6 +4958,27 @@ ipcMain.handle(
   },
 );
 
+ipcMain.handle(
+  'db:clearMeshtasticDmMessages',
+  (event, identityId: unknown, peerNodeId: unknown, ownNodeIds?: unknown) => {
+    try {
+      assertIpcSender(event, 'db:clearMeshtasticDmMessages');
+      const db = getDbForIpc('db:clearMeshtasticDmMessages');
+      if (!db) return { changes: 0 };
+      const identity = resolvePersistedMtMcIdentityId(identityId, 'db:clearMeshtasticDmMessages');
+      const peer = parseClearDmPeerNodeId(peerNodeId, 'db:clearMeshtasticDmMessages');
+      const own = parseClearDmOwnNodeIds(ownNodeIds);
+      const result = clearMeshtasticDmMessages(db, identity, peer, own);
+      console.debug(
+        `[IPC] db:clearMeshtasticDmMessages: deleted ${result.changes} messages for peer ${peer}`,
+      );
+      return result;
+    } catch (err) {
+      finishDbIpcHandler('db:clearMeshtasticDmMessages', err);
+    }
+  },
+);
+
 ipcMain.handle('db:getMessageChannels', (event) => {
   try {
     assertIpcSender(event, 'db:getMessageChannels');
@@ -6522,6 +6549,27 @@ ipcMain.handle(
       return result;
     } catch (err) {
       finishDbIpcHandler('db:clearMeshcoreMessagesByChannel', err);
+    }
+  },
+);
+
+ipcMain.handle(
+  'db:clearMeshcoreDmMessages',
+  (event, identityId: unknown, peerNodeId: unknown, ownNodeIds?: unknown) => {
+    try {
+      assertIpcSender(event, 'db:clearMeshcoreDmMessages');
+      const db = getDbForIpc('db:clearMeshcoreDmMessages');
+      if (!db) return { changes: 0 };
+      const identity = resolvePersistedMtMcIdentityId(identityId, 'db:clearMeshcoreDmMessages');
+      const peer = parseClearDmPeerNodeId(peerNodeId, 'db:clearMeshcoreDmMessages');
+      const own = parseClearDmOwnNodeIds(ownNodeIds);
+      const result = clearMeshcoreDmMessages(db, identity, peer, own);
+      console.debug(
+        `[IPC] db:clearMeshcoreDmMessages: deleted ${result.changes} messages for peer ${peer}`,
+      );
+      return result;
+    } catch (err) {
+      finishDbIpcHandler('db:clearMeshcoreDmMessages', err);
     }
   },
 );

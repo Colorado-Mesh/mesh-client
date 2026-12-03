@@ -637,6 +637,12 @@ export interface ElectronAPI {
       radioNodeId?: number,
       channelKey?: string,
     ) => Promise<void>;
+    /** Clear saved Meshtastic direct messages with a single peer in one identity bucket. */
+    clearMeshtasticDmMessages: (
+      identityId: string,
+      peerNodeId: number,
+      ownNodeIds?: number[],
+    ) => Promise<{ changes: number }>;
     /** Stamp unkeyed group-channel rows for `radioNodeId` with its current slot → key mapping. */
     backfillChannelKeys: (
       protocol: 'meshtastic' | 'meshcore',
@@ -766,6 +772,11 @@ export interface ElectronAPI {
       channelIdx: number,
       identityId: string,
     ) => Promise<{ changes: number }>;
+    /** Clear one MeshCom identity's saved direct messages with a single peer (callsigns). */
+    clearMeshcomDmMessages: (
+      identityId: string,
+      peerCallsigns: string[],
+    ) => Promise<{ changes: number }>;
     saveMeshcomMessage: (message: {
       identity_id?: string | null;
       msg_id?: string | null;
@@ -825,6 +836,11 @@ export interface ElectronAPI {
       messageHash: string,
     ) => Promise<{ changes: number }>;
     clearReticulumMessages: (identityId: string) => Promise<{ changes: number }>;
+    /** Clear saved Reticulum direct messages for one peer (by canonical destination hashes). */
+    clearReticulumDmMessages: (
+      identityId: string,
+      peerHashes: string[],
+    ) => Promise<{ changes: number }>;
     /** Clears last_heard on LXMF contact destinations; preserves display_name / favorite / icon peer meta. */
     clearReticulumContactDestinations: () => Promise<{ changes: number }>;
     saveReticulumMessage: (message: {
@@ -1065,6 +1081,12 @@ export interface ElectronAPI {
       radioNodeId: number,
       channelKey?: string,
     ) => Promise<void>;
+    /** Clear saved MeshCore direct messages with a single peer in one identity bucket. */
+    clearMeshcoreDmMessages: (
+      identityId: string,
+      peerNodeId: number,
+      ownNodeIds?: number[],
+    ) => Promise<{ changes: number }>;
     clearMeshcoreContacts: (identityId: string) => Promise<void>;
     /**
      * Clear All Local Data: every mesh profile's chat history for one protocol (Meshtastic
