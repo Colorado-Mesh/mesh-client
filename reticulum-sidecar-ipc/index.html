@@ -4084,7 +4084,7 @@ therefore do not require one.</p>
 <td>GET</td>
 <td><code>/api/v1/stack/settings</code></td>
 <td></td>
-<td><code>{ enable_transport, share_instance, loglevel, announce_interval_sec, autoconnect_discovered_interfaces, required_discovery_value, interface_discovery_sources, network_identity, enable_stamping, enforce_stamps, link_mtu_discovery, … }</code> — <code>announce_interval_sec</code> defaults to <strong>3600</strong> (1 h) when absent; consume knobs default to <code>0</code> / <code>16</code> / <code>""</code> / <code>""</code>; stamp/MTU defaults <strong>false</strong> / <strong>false</strong> / <strong>true</strong> (RNS 1.6.0). <code>required_discovery_value</code> is <code>f64</code> (fractional OK). <code>enable_stamping</code> maps to <code>[stamps]</code> <code>stamp_destinations</code>+<code>stamp_prs</code> and <code>InitOptions.enable_stamping</code>; <code>enforce_stamps</code> to <code>[stamps]</code> + <code>InitOptions</code>; <code>link_mtu_discovery</code> to <code>[reticulum]</code></td>
+<td><code>{ enable_transport, share_instance, loglevel, announce_interval_sec, autoconnect_discovered_interfaces, required_discovery_value, interface_discovery_sources, network_identity, enable_stamping, enforce_stamps, link_mtu_discovery, … }</code> — <code>announce_interval_sec</code> defaults to <strong>3600</strong> (1 h) when absent; consume knobs default to <code>0</code> / <code>16</code> / <code>""</code> / <code>""</code>; stamp/MTU defaults <strong>true</strong> / <strong>false</strong> / <strong>true</strong> (Reticulum 1.6.1+ emission). <code>required_discovery_value</code> is <code>f64</code> (fractional OK). <code>enable_stamping</code> maps to <code>[stamps]</code> <code>stamp_destinations</code>+<code>stamp_prs</code> and <code>InitOptions.enable_stamping</code>; <code>enforce_stamps</code> to <code>[stamps]</code> + <code>InitOptions</code>; <code>link_mtu_discovery</code> to <code>[reticulum]</code></td>
 </tr>
 <tr>
 <td>PUT</td>
@@ -4131,6 +4131,7 @@ therefore do not require one.</p>
 </tbody>
 </table>
 <p><strong>Config bootstrap (stack start):</strong> When <code>announce_interval_sec</code> is missing from rnsd config, the sidecar writes <strong>3600</strong>; explicit <strong>0</strong> is left unchanged (<code>ensure_announce_interval_sec_default</code> in <code>reticulum-sidecar/src/stack/config.rs</code>). Missing <code>share_instance</code> / <code>instance_name</code> are filled as <strong>No</strong> / <strong>mesh-client</strong> (explicit values are preserved). Same bootstrap pass may set <code>discover_interfaces = Yes</code> for RMAP ingest.</p>
+<p><strong>Network stamps:</strong> The sidecar also writes <code>[stamps]</code> <code>always_stamp_lrs = Yes</code> (Reticulum 1.6.2 stamps link requests even when a destination announces no link cost) and <code>[reticulum]</code> <code>static_transport_identity = Yes</code> when discoverable interfaces are configured with transport off (1.6.2 no longer enables it implicitly).</p>
 <h3 id="path-medium-preference-and-pins">Path medium preference and pins<a class="headerlink" href="#path-medium-preference-and-pins" title="Permanent link">&para;</a></h3>
 <p>Routing bias between <strong>RF</strong> (LoRa / RNode) and <strong>network</strong> (TCP/UDP/I2P/gateway/shared-instance) path slots. Backed by rsReticulum <code>TransportQuery::SetPathMediumPreference</code> / <code>SetPeerMediumPin</code> / <code>GetPathSlots</code>; persisted in <code>mesh_client_stack.json</code> as <code>path_medium_preference</code> (default <code>"lowest"</code>) and <code>peer_medium_pins</code> (<code>{ "&lt;32 hex dest&gt;": "rf" | "network" }</code>, max 256 entries).</p>
 <table>
@@ -5108,7 +5109,7 @@ therefore do not require one.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 02:41:26 UTC">December 1, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 3, 2026 00:22:59 UTC">December 3, 2026</span>
   </span>
 
     
