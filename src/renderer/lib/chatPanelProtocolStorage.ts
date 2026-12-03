@@ -613,6 +613,7 @@ export function subscribePersistedLastRead(listener: (protocol: MeshProtocol) =>
 
 const MESHCORE_LAST_READ_SANITIZED_KEY = 'mesh-client:lastReadSanitized:meshcore';
 const RETICULUM_LAST_READ_SANITIZED_KEY = 'mesh-client:lastReadSanitized:reticulum';
+const MESHCOM_LAST_READ_SANITIZED_KEY = 'mesh-client:lastReadSanitized:meshcom';
 
 export function roomsLastReadStorageKey(): string {
   return 'mesh-client:roomsLastRead:meshcore';
@@ -724,6 +725,24 @@ export function getSanitizedMeshcoreChatLastRead(
   return sanitizeMeshcoreChatLastRead(loadPersistedLastReadInitial('meshcore'), messages);
 }
 
+/** Clamp MeshCom chat last-read watermarks that exceed message times or client clock. */
+export function sanitizeMeshcomChatLastRead(
+  persisted: Readonly<Record<string, number>>,
+  messages: readonly ChatLastReadSanitizeMessage[],
+  ownNodeIds: ReadonlySet<number> = new Set(),
+): Record<string, number> {
+  const maxByKey = maxMessageTimestampByViewKey(messages, 'meshcom', ownNodeIds);
+  return sanitizeViewKeyLastRead(persisted, maxByKey);
+}
+
+/** Ongoing sanitize for MeshCom chat lastRead (sidebar/tray badges). */
+export function getSanitizedMeshcomChatLastRead(
+  messages: readonly ChatLastReadSanitizeMessage[],
+  ownNodeIds: ReadonlySet<number>,
+): Record<string, number> {
+  return sanitizeMeshcomChatLastRead(loadPersistedLastReadInitial('meshcom'), messages, ownNodeIds);
+}
+
 /** Clamp Reticulum LXMF chat last-read watermarks that exceed message times or client clock. */
 export function sanitizeReticulumChatLastRead(
   persisted: Readonly<Record<string, number>>,
@@ -767,6 +786,34 @@ export function ensureMeshcoreChatLastReadSanitized(
   } catch (e) {
     console.debug(
       '[chatPanelProtocolStorage] set meshcore lastRead sanitized flag failed ' +
+        errLikeToLogString(e),
+    );
+  }
+  return sanitized;
+}
+
+/** Persist MeshCom chat lastRead when sanitize adjusts watermarks (e.g. after upgrade). */
+export function ensureMeshcomChatLastReadSanitized(
+  messages: readonly ChatLastReadSanitizeMessage[],
+  ownNodeIds: ReadonlySet<number>,
+): Record<string, number> {
+  const loaded = loadPersistedLastReadInitial('meshcom');
+  const sanitized = sanitizeMeshcomChatLastRead(loaded, messages, ownNodeIds);
+  if (sanitized !== loaded) {
+    try {
+      savePersistedLastRead('meshcom', sanitized);
+    } catch (e) {
+      console.debug(
+        '[chatPanelProtocolStorage] persist sanitized meshcom lastRead failed ' +
+          errLikeToLogString(e),
+      );
+    }
+  }
+  try {
+    localStorage.setItem(MESHCOM_LAST_READ_SANITIZED_KEY, '1');
+  } catch (e) {
+    console.debug(
+      '[chatPanelProtocolStorage] set meshcom lastRead sanitized flag failed ' +
         errLikeToLogString(e),
     );
   }

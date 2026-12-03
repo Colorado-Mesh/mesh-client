@@ -42,6 +42,7 @@ export function useAppTrayUnreadSync(
   meshcoreRoomsUnread: number,
   reticulumChatUnread = 0,
   rrcUnread = 0,
+  meshcomChatUnread = 0,
 ): void {
   useEffect(() => {
     persistUnread('meshtastic', meshtasticChatUnread);
@@ -65,7 +66,8 @@ export function useAppTrayUnreadSync(
         meshcoreChatUnread +
         meshcoreRoomsUnread +
         reticulumChatUnread +
-        rrcUnread,
+        rrcUnread +
+        meshcomChatUnread,
     );
   }, [
     meshtasticChatUnread,
@@ -73,5 +75,6 @@ export function useAppTrayUnreadSync(
     meshcoreRoomsUnread,
     reticulumChatUnread,
     rrcUnread,
+    meshcomChatUnread,
   ]);
 }

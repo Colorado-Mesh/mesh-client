@@ -16,7 +16,7 @@ export type ChatLastReadSanitizeMessage = Pick<
 /** Newest read key (arrival time, or the stamp for older rows) per chat view key. */
 export function maxMessageTimestampByViewKey(
   messages: readonly ChatLastReadSanitizeMessage[],
-  protocol: 'meshcore' | 'meshtastic' | 'reticulum' = 'meshtastic',
+  protocol: 'meshcore' | 'meshtastic' | 'reticulum' | 'meshcom' = 'meshtastic',
   ownNodeIds: ReadonlySet<number> = new Set(),
 ): Record<string, number> {
   const maxByKey: Record<string, number> = {};
