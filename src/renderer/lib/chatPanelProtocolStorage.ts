@@ -724,6 +724,24 @@ export function getSanitizedMeshcoreChatLastRead(
   return sanitizeMeshcoreChatLastRead(loadPersistedLastReadInitial('meshcore'), messages);
 }
 
+/** Clamp MeshCom chat last-read watermarks that exceed message times or client clock. */
+export function sanitizeMeshcomChatLastRead(
+  persisted: Readonly<Record<string, number>>,
+  messages: readonly ChatLastReadSanitizeMessage[],
+  ownNodeIds: ReadonlySet<number> = new Set(),
+): Record<string, number> {
+  const maxByKey = maxMessageTimestampByViewKey(messages, 'meshcom', ownNodeIds);
+  return sanitizeViewKeyLastRead(persisted, maxByKey);
+}
+
+/** Ongoing sanitize for MeshCom chat lastRead (sidebar/tray badges). */
+export function getSanitizedMeshcomChatLastRead(
+  messages: readonly ChatLastReadSanitizeMessage[],
+  ownNodeIds: ReadonlySet<number>,
+): Record<string, number> {
+  return sanitizeMeshcomChatLastRead(loadPersistedLastReadInitial('meshcom'), messages, ownNodeIds);
+}
+
 /** Clamp Reticulum LXMF chat last-read watermarks that exceed message times or client clock. */
 export function sanitizeReticulumChatLastRead(
   persisted: Readonly<Record<string, number>>,

@@ -48,12 +48,12 @@ import {
   clearPersistedRoomsLastRead,
   ensureMeshcoreChatLastReadSanitized,
   ensureReticulumChatLastReadSanitized,
+  getSanitizedMeshcomChatLastRead,
   getSanitizedMeshcoreChatLastRead,
   getSanitizedMeshcoreRoomsLastRead,
   getSanitizedMeshtasticChatLastRead,
   getSanitizedReticulumChatLastRead,
   loadMutedViews,
-  loadPersistedLastReadInitial,
   removePersistedLastReadForChannel,
   subscribeMutedViewsChanged,
   subscribePersistedLastRead,
@@ -2086,6 +2086,26 @@ function AppContent() {
     wordFilterDisabledConversations,
   ]);
 
+  const meshcomChatUnread = useMemo(() => {
+    touch(lastReadRevision.meshcom);
+    touch(weatherHideInChannels);
+    touch(weatherFilterConfigs);
+    touch(wordFilterEnabled);
+    touch(wordFilterWords);
+    touch(wordFilterDisabledConversations);
+    const lastRead = getSanitizedMeshcomChatLastRead(meshcomUiMessages, meshcomOwnNodeIdSet);
+    return totalUnreadCount(meshcomUiMessages, lastRead, meshcomOwnNodeIdSet, 'meshcom');
+  }, [
+    lastReadRevision.meshcom,
+    meshcomOwnNodeIdSet,
+    meshcomUiMessages,
+    weatherHideInChannels,
+    weatherFilterConfigs,
+    wordFilterEnabled,
+    wordFilterWords,
+    wordFilterDisabledConversations,
+  ]);
+
   const reticulumChatUnread = useMemo(() => {
     touch(lastReadRevision.reticulum);
     touch(wordFilterEnabled);
@@ -2513,8 +2533,14 @@ function AppContent() {
   );
 
   const chatUnreadByProtocol = useMemo(
-    () => protocolRecord(meshtasticChatUnread, meshcoreChatUnread, reticulumChatUnread, 0),
-    [meshtasticChatUnread, meshcoreChatUnread, reticulumChatUnread],
+    () =>
+      protocolRecord(
+        meshtasticChatUnread,
+        meshcoreChatUnread,
+        reticulumChatUnread,
+        meshcomChatUnread,
+      ),
+    [meshtasticChatUnread, meshcoreChatUnread, reticulumChatUnread, meshcomChatUnread],
   );
   const protocolSwitcherUnreadByProtocol = useMemo(
     () =>
@@ -2524,9 +2550,16 @@ function AppContent() {
         reticulumChatUnread,
         rrcUnread,
         gamesUnread,
-        0,
+        meshcomChatUnread,
       ),
-    [meshtasticChatUnread, meshcoreChatUnread, reticulumChatUnread, rrcUnread, gamesUnread],
+    [
+      meshtasticChatUnread,
+      meshcoreChatUnread,
+      reticulumChatUnread,
+      rrcUnread,
+      gamesUnread,
+      meshcomChatUnread,
+    ],
   );
   const roomsUnreadByProtocol = useMemo(
     () => protocolRecord(0, meshcoreRoomsUnread, 0),
@@ -2577,6 +2610,7 @@ function AppContent() {
     touch(lastReadRevision.meshtastic);
     touch(lastReadRevision.meshcore);
     touch(lastReadRevision.reticulum);
+    touch(lastReadRevision.meshcom);
     touch(wordFilterEnabled);
     touch(wordFilterWords);
     touch(wordFilterDisabledConversations);
@@ -2586,7 +2620,7 @@ function AppContent() {
         : protocol === 'meshcore'
           ? meshcoreChatLastRead
           : protocol === 'meshcom'
-            ? loadPersistedLastReadInitial('meshcom')
+            ? getSanitizedMeshcomChatLastRead(meshcomUiMessages, meshcomOwnNodeIdSet)
             : getSanitizedReticulumChatLastRead(reticulumUiMessages, reticulumOwnNodeIdSet);
     const dm = computeDmUnreadCounts(
       messages,
@@ -2603,8 +2637,11 @@ function AppContent() {
     lastReadRevision.meshtastic,
     lastReadRevision.meshcore,
     lastReadRevision.reticulum,
+    lastReadRevision.meshcom,
     meshcoreChatLastRead,
     meshcoreChatUnreadDmOptions,
+    meshcomOwnNodeIdSet,
+    meshcomUiMessages,
     meshtasticOwnNodeIdSet,
     meshtasticUiMessages,
     protocol,
@@ -7493,7 +7530,10 @@ function AppContent() {
                                     : protocol === 'meshcore'
                                       ? meshcoreChatLastRead
                                       : protocol === 'meshcom'
-                                        ? loadPersistedLastReadInitial('meshcom')
+                                        ? getSanitizedMeshcomChatLastRead(
+                                            meshcomUiMessages,
+                                            meshcomOwnNodeIdSet,
+                                          )
                                         : getSanitizedReticulumChatLastRead(
                                             reticulumUiMessages,
                                             reticulumOwnNodeIdSet,

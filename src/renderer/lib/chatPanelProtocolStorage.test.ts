@@ -25,6 +25,7 @@ import {
   openDmTabsStorageKey,
   removePersistedRoomsLastReadForRoom,
   roomsLastReadStorageKey,
+  sanitizeMeshcomChatLastRead,
   sanitizeMeshcoreChatLastRead,
   sanitizeMeshcoreRoomsLastRead,
   sanitizeMeshtasticChatLastRead,
@@ -427,6 +428,15 @@ describe('sanitizeMeshcoreChatLastRead', () => {
     const clientNow = 1_700_000_000_000;
     const deviceTs = clientNow - 60_000;
     const sanitized = sanitizeMeshcoreChatLastRead({ 'ch:0': clientNow }, [
+      { sender_id: 2, channel: 0, timestamp: deviceTs },
+    ]);
+    expect(sanitized['ch:0']).toBe(deviceTs);
+  });
+
+  it('clamps MeshCom channel lastRead down to newest stored message timestamp', () => {
+    const clientNow = 1_700_000_000_000;
+    const deviceTs = clientNow - 60_000;
+    const sanitized = sanitizeMeshcomChatLastRead({ 'ch:0': clientNow }, [
       { sender_id: 2, channel: 0, timestamp: deviceTs },
     ]);
     expect(sanitized['ch:0']).toBe(deviceTs);
