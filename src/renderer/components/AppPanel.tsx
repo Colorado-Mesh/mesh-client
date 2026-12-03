@@ -15,7 +15,17 @@ import { MECP_PROTOCOL_VERSION } from '@/renderer/lib/mecp/mecpMessages';
 import { autoUpdateDownloadEnabledFromStored } from '@/shared/autoUpdateDownload';
 import { closeToTrayEnabledFromStored } from '@/shared/closeToTray';
 import { parseDatabaseSchemaTooNewFromMessage } from '@/shared/databaseSchemaTooNew';
-import { SETTINGS_DOCS_URL } from '@/shared/docsSite';
+import {
+  CHAT_REACH_CHECK_DOCS_URL,
+  LOCAL_API_DOCS_URL,
+  LOG_ANALYSIS_DOCS_URL,
+  MAPS_DOCS_URL,
+  MESHCORE_DOCS_URL,
+  NOTIFICATION_SOUNDS_DOCS_URL,
+  SETTINGS_APP_TAB_DOCS_URL,
+  SETTINGS_DATA_DOCS_URL,
+  SETTINGS_DOCS_URL,
+} from '@/shared/docsSite';
 import { powerSaveModeFromStored } from '@/shared/powerSavePolicy';
 import type { SupportBundleMode } from '@/shared/support-bundle.types';
 
@@ -44,10 +54,12 @@ import {
 } from '../lib/fontScale';
 import type { OurPosition } from '../lib/gpsSource';
 import { getIdentityIdForProtocol, getIdentityIdForProtocolClear } from '../lib/identityByProtocol';
+import { meshcomGrcChannelLabel } from '../lib/meshcom/meshcomGrcGroups';
 import {
   acknowledgeMeshcomLicense,
   isMeshcomLicenseAcknowledged,
 } from '../lib/meshcom/meshcomLicenseAck';
+import { meshcomPersistIdentityId } from '../lib/meshcom/meshcomPersistIdentity';
 import {
   DEFAULT_MESSAGE_RETENTION,
   MESSAGE_RETENTION_KEYS,
@@ -1070,6 +1082,15 @@ function AppPanel({
         .catch((e: unknown) => {
           console.debug('[AppPanel] getMeshcoreMessageChannels ' + errLikeToLogString(e));
         });
+    } else if (protocol === 'meshcom') {
+      window.electronAPI.db
+        .getMeshcomMessageChannels(meshcomPersistIdentityId())
+        .then((rows) => {
+          setMsgChannels([...new Set(rows.map((r) => r.channel))].sort((a, b) => a - b));
+        })
+        .catch((e: unknown) => {
+          console.debug('[AppPanel] getMeshcomMessageChannels ' + errLikeToLogString(e));
+        });
     } else {
       window.electronAPI.db
         .getMessageChannels()
@@ -1094,6 +1115,12 @@ function AppPanel({
 
   const getChannelLabel = useCallback(
     (ch: number) => {
+      if (protocol === 'meshcom') {
+        // MeshCom: 0 = ALL, -1 = DM, positive = GRC group.
+        if (ch === 0) return t('meshcom.channelAll');
+        if (ch < 0) return t('radioPanel.directMessages');
+        return meshcomGrcChannelLabel(ch, (id) => t('meshcom.channelGroup', { id }));
+      }
       if (ch === -1) return t('radioPanel.directMessages');
       if (ch === -2) return t('appPanel.roomMessages');
       const named = channels.find((c) => c.index === ch);
@@ -1101,7 +1128,7 @@ function AppPanel({
         ? t('appPanel.channelOption', { index: ch, name: named.name })
         : t('appPanel.channelOptionUnnamed', { index: ch });
     },
-    [channels, t],
+    [channels, protocol, t],
   );
 
   // ─── Confirmation flow ──────────────────────────────────────
@@ -1165,7 +1192,10 @@ function AppPanel({
       </div>
 
       <AppAiSection />
-      <SettingsCollapsible title={t('appPanel.appearanceSection')}>
+      <SettingsCollapsible
+        title={t('appPanel.appearanceSection')}
+        docsHref={SETTINGS_APP_TAB_DOCS_URL}
+      >
         <div data-setting-anchor="app.appearance.reduceMotion" className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -1393,6 +1423,7 @@ function AppPanel({
       <SettingsCollapsible
         title={t('appPanel.dataManagementSection')}
         description={t('appPanel.dataManagementDesc')}
+        docsHref={SETTINGS_DATA_DOCS_URL}
       >
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
           <button
@@ -1484,7 +1515,7 @@ function AppPanel({
         </div>
       </SettingsCollapsible>
       {protocol === 'meshcore' && (
-        <SettingsCollapsible title={t('appPanel.floodAdvertSection')}>
+        <SettingsCollapsible title={t('appPanel.floodAdvertSection')} docsHref={MESHCORE_DOCS_URL}>
           <div className="space-y-2">
             <label htmlFor="flood-advert-interval" className="text-ink-300 text-sm">
               {t('appPanel.floodAdvertScheduleLabel')}
@@ -1525,7 +1556,7 @@ function AppPanel({
           </div>
         </SettingsCollapsible>
       )}
-      <SettingsCollapsible title={t('appPanel.gpsSection')}>
+      <SettingsCollapsible title={t('appPanel.gpsSection')} docsHref={MAPS_DOCS_URL}>
         <div className="space-y-4">
           <div data-setting-anchor="app.gps.shareLocation" className="flex items-center gap-2">
             <input
@@ -1643,10 +1674,10 @@ function AppPanel({
           </button>
         </div>
       </SettingsCollapsible>
-      <SettingsCollapsible title={t('localApi.sectionTitle')}>
+      <SettingsCollapsible title={t('localApi.sectionTitle')} docsHref={LOCAL_API_DOCS_URL}>
         <LocalApiSettingsSection />
       </SettingsCollapsible>
-      <SettingsCollapsible title={t('appPanel.logPanelSection')}>
+      <SettingsCollapsible title={t('appPanel.logPanelSection')} docsHref={LOG_ANALYSIS_DOCS_URL}>
         {onLogPanelVisibleChange && (
           <div data-setting-anchor="app.logPanel.showLogPanel">
             <div className="flex items-center gap-2">
@@ -1691,7 +1722,7 @@ function AppPanel({
           </p>
         </div>
       </SettingsCollapsible>
-      <SettingsCollapsible title={t('appPanel.mapFilterSection')}>
+      <SettingsCollapsible title={t('appPanel.mapFilterSection')} docsHref={MAPS_DOCS_URL}>
         <div className="space-y-4">
           <p className="text-muted text-xs leading-relaxed">{t('appPanel.mapFilterDesc')}</p>
           <div data-setting-anchor="app.mapFilter.distantNodes" className="flex items-center gap-2">
@@ -1973,7 +2004,10 @@ function AppPanel({
       <SettingsCollapsible title={t('meshProfiles.sectionTitle')}>
         <MeshProfilesSection />
       </SettingsCollapsible>
-      <SettingsCollapsible title={t('appPanel.notificationsSection')}>
+      <SettingsCollapsible
+        title={t('appPanel.notificationsSection')}
+        docsHref={NOTIFICATION_SOUNDS_DOCS_URL}
+      >
         <div data-setting-anchor="app.notifications.sound" className="flex items-center gap-3">
           <input
             type="checkbox"
@@ -2118,6 +2152,7 @@ function AppPanel({
       </SettingsCollapsible>
       <SettingsCollapsible
         title={t('appPanel.protocolsSection')}
+        docsHref={SETTINGS_APP_TAB_DOCS_URL}
         summaryExtra={
           // Inside <summary>: must not be a nested focusable control (axe nested-interactive).
           <HelpTooltip text={t('appPanel.protocolsEnabledDesc')} nonFocusableWrapper>
@@ -2173,7 +2208,10 @@ function AppPanel({
         </div>
       </SettingsCollapsible>
       {hasCompanionContactManagementConfig && (
-        <SettingsCollapsible title={t('appPanel.reachCheckSection')}>
+        <SettingsCollapsible
+          title={t('appPanel.reachCheckSection')}
+          docsHref={CHAT_REACH_CHECK_DOCS_URL}
+        >
           <div className="space-y-3">
             <div data-setting-anchor="app.reachCheck.server">
               <ReachCheckServerField
@@ -2194,7 +2232,10 @@ function AppPanel({
           </div>
         </SettingsCollapsible>
       )}
-      <SettingsCollapsible title={t('appPanel.retentionLimitsHeading')}>
+      <SettingsCollapsible
+        title={t('appPanel.retentionLimitsHeading')}
+        docsHref={SETTINGS_DATA_DOCS_URL}
+      >
         <div className="space-y-3">
           {/* Meshtastic node retention */}
           {protocol === 'meshtastic' && (
@@ -2990,7 +3031,7 @@ function AppPanel({
           <HelpTooltip text={t('appPanel.autoUpdateDownloadDesc')} />
         </div>
       </SettingsCollapsible>
-      <SettingsCollapsible title={t('appPanel.windowSection')}>
+      <SettingsCollapsible title={t('appPanel.windowSection')} docsHref={SETTINGS_DOCS_URL}>
         <div data-setting-anchor="app.window.closeToTray" className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -3033,6 +3074,7 @@ function AppPanel({
         variant="danger"
         title={t('appPanel.dangerZoneSection')}
         description={t('appPanel.destructiveActions')}
+        docsHref={SETTINGS_DATA_DOCS_URL}
       >
         <p className="text-xs text-red-400/80">{t('appPanel.dangerZoneIntro')}</p>
 
@@ -3382,6 +3424,11 @@ function AppPanel({
                 confirmLabel: t('appPanel.clearNodesConfirmLabel', { count: nodeCount }),
                 danger: true,
                 action: async () => {
+                  if (protocol === 'meshcom') {
+                    // MeshCom nodes are its saved contacts; `db.clearNodes` is Meshtastic-only.
+                    await window.electronAPI.db.clearMeshcomContacts(meshcomPersistIdentityId());
+                    return;
+                  }
                   await window.electronAPI.db.clearNodes();
                 },
               });
@@ -3523,6 +3570,40 @@ function AppPanel({
                   action: async () => {
                     if (!reticulumIdentityId) return;
                     await window.electronAPI.db.clearReticulumMessages(reticulumIdentityId);
+                  },
+                });
+                return;
+              }
+              if (protocol === 'meshcom') {
+                const isAll = clearChannelTarget === CLEAR_ALL_CHANNELS_VALUE;
+                const channelName = isAll ? '' : getChannelLabel(clearChannelTarget);
+                executeWithConfirmation({
+                  actionId: 'clearMessages',
+                  title: t('appPanel.clearMessagesTitle'),
+                  message: isAll
+                    ? t('appPanel.clearMessagesAllConfirm', { count: messageCount })
+                    : t('appPanel.clearMessagesChannelConfirm', { channel: channelName }),
+                  confirmLabel: isAll
+                    ? t('appPanel.clearMessagesAllConfirmLabel', { count: messageCount })
+                    : t('appPanel.clearMessagesChannelConfirmLabel', { channel: channelName }),
+                  danger: true,
+                  messageClearMeta: isAll
+                    ? { clearedAll: true, replaceFromDb: true, messagesMode: 'replace' }
+                    : {
+                        clearedChannel: clearChannelTarget,
+                        replaceFromDb: true,
+                        messagesMode: 'replace',
+                      },
+                  action: async () => {
+                    const identityId = meshcomPersistIdentityId();
+                    if (isAll) {
+                      await window.electronAPI.db.clearMeshcomMessages(identityId);
+                    } else {
+                      await window.electronAPI.db.clearMeshcomMessagesByChannel(
+                        clearChannelTarget,
+                        identityId,
+                      );
+                    }
                   },
                 });
                 return;

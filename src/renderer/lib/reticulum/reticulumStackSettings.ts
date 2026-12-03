@@ -89,7 +89,9 @@ export function parseReticulumStackSettingsPayload(raw: unknown): ReticulumStack
     slow_rf_announce_filter:
       obj.slow_rf_announce_filter === undefined ? true : Boolean(obj.slow_rf_announce_filter),
     autoconnect_unverified_implementations: Boolean(obj.autoconnect_unverified_implementations),
-    enable_stamping: Boolean(obj.enable_stamping),
+    // Default on: Reticulum 1.6.1+ stamps announces/path requests and 1.6.2
+    // transport nodes enforce stamps. Older sidecars omit the key entirely.
+    enable_stamping: obj.enable_stamping === undefined ? true : Boolean(obj.enable_stamping),
     enforce_stamps: Boolean(obj.enforce_stamps),
     link_mtu_discovery:
       obj.link_mtu_discovery === undefined ? true : Boolean(obj.link_mtu_discovery),

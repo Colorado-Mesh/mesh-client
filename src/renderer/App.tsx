@@ -46,14 +46,15 @@ import { requestChatOutboxDrain } from '@/renderer/lib/chatOutboxDrain';
 import {
   clearPersistedLastReadForProtocol,
   clearPersistedRoomsLastRead,
+  ensureMeshcomChatLastReadSanitized,
   ensureMeshcoreChatLastReadSanitized,
   ensureReticulumChatLastReadSanitized,
+  getSanitizedMeshcomChatLastRead,
   getSanitizedMeshcoreChatLastRead,
   getSanitizedMeshcoreRoomsLastRead,
   getSanitizedMeshtasticChatLastRead,
   getSanitizedReticulumChatLastRead,
   loadMutedViews,
-  loadPersistedLastReadInitial,
   removePersistedLastReadForChannel,
   subscribeMutedViewsChanged,
   subscribePersistedLastRead,
@@ -1443,6 +1444,7 @@ function AppContent() {
   const meshtasticDbRefresh = useProtocolDbRefresh('meshtastic', meshtasticIdentityId);
   const meshcoreDbRefresh = useProtocolDbRefresh('meshcore', meshcoreIdentityId);
   const reticulumDbRefresh = useProtocolDbRefresh('reticulum', reticulumIdentityId);
+  const meshcomDbRefresh = useProtocolDbRefresh('meshcom', meshcomIdentityId);
   const { refreshAllFromDb: refreshMeshtasticAllFromDb } = meshtasticDbRefresh;
   const { refreshAllFromDb: refreshMeshcoreAllFromDb } = meshcoreDbRefresh;
   const { refreshAllFromDb: refreshReticulumAllFromDb } = reticulumDbRefresh;
@@ -2008,6 +2010,20 @@ function AppContent() {
     setLastReadRevision((prev) => ({ ...prev, reticulum: prev.reticulum + 1 }));
   }, [reticulumIdentityId, reticulumOwnNodeIdSet, reticulumUiMessages]);
 
+  const meshcomLastReadSanitizedRef = useRef(false);
+  useEffect(() => {
+    if (!meshcomIdentityId || meshcomLastReadSanitizedRef.current) return;
+    if (localStorage.getItem('mesh-client:lastReadSanitized:meshcom') === '1') {
+      meshcomLastReadSanitizedRef.current = true;
+      return;
+    }
+    if (meshcomUiMessages.length === 0) return;
+    ensureMeshcomChatLastReadSanitized(meshcomUiMessages, meshcomOwnNodeIdSet);
+    meshcomLastReadSanitizedRef.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time migration bumps last-read revision after sanitize
+    setLastReadRevision((prev) => ({ ...prev, meshcom: prev.meshcom + 1 }));
+  }, [meshcomIdentityId, meshcomOwnNodeIdSet, meshcomUiMessages]);
+
   const meshtasticConfiguredChannelIndices = useMemo(
     () => new Set(meshtasticRuntime.channels.map((c) => c.index)),
     [meshtasticRuntime.channels],
@@ -2090,6 +2106,26 @@ function AppContent() {
     meshcoreConfiguredChannelIndices,
     meshcoreOwnNodeIdSet,
     meshcoreUiMessages,
+    weatherHideInChannels,
+    weatherFilterConfigs,
+    wordFilterEnabled,
+    wordFilterWords,
+    wordFilterDisabledConversations,
+  ]);
+
+  const meshcomChatUnread = useMemo(() => {
+    touch(lastReadRevision.meshcom);
+    touch(weatherHideInChannels);
+    touch(weatherFilterConfigs);
+    touch(wordFilterEnabled);
+    touch(wordFilterWords);
+    touch(wordFilterDisabledConversations);
+    const lastRead = getSanitizedMeshcomChatLastRead(meshcomUiMessages, meshcomOwnNodeIdSet);
+    return totalUnreadCount(meshcomUiMessages, lastRead, meshcomOwnNodeIdSet, 'meshcom');
+  }, [
+    lastReadRevision.meshcom,
+    meshcomOwnNodeIdSet,
+    meshcomUiMessages,
     weatherHideInChannels,
     weatherFilterConfigs,
     wordFilterEnabled,
@@ -2497,8 +2533,14 @@ function AppContent() {
   );
 
   const chatUnreadByProtocol = useMemo(
-    () => protocolRecord(meshtasticChatUnread, meshcoreChatUnread, reticulumChatUnread, 0),
-    [meshtasticChatUnread, meshcoreChatUnread, reticulumChatUnread],
+    () =>
+      protocolRecord(
+        meshtasticChatUnread,
+        meshcoreChatUnread,
+        reticulumChatUnread,
+        meshcomChatUnread,
+      ),
+    [meshtasticChatUnread, meshcoreChatUnread, reticulumChatUnread, meshcomChatUnread],
   );
   const protocolSwitcherUnreadByProtocol = useMemo(
     () =>
@@ -2508,9 +2550,16 @@ function AppContent() {
         reticulumChatUnread,
         rrcUnread,
         gamesUnread,
-        0,
+        meshcomChatUnread,
       ),
-    [meshtasticChatUnread, meshcoreChatUnread, reticulumChatUnread, rrcUnread, gamesUnread],
+    [
+      meshtasticChatUnread,
+      meshcoreChatUnread,
+      reticulumChatUnread,
+      rrcUnread,
+      gamesUnread,
+      meshcomChatUnread,
+    ],
   );
   const roomsUnreadByProtocol = useMemo(
     () => protocolRecord(0, meshcoreRoomsUnread, 0),
@@ -2561,6 +2610,7 @@ function AppContent() {
     touch(lastReadRevision.meshtastic);
     touch(lastReadRevision.meshcore);
     touch(lastReadRevision.reticulum);
+    touch(lastReadRevision.meshcom);
     touch(wordFilterEnabled);
     touch(wordFilterWords);
     touch(wordFilterDisabledConversations);
@@ -2570,7 +2620,7 @@ function AppContent() {
         : protocol === 'meshcore'
           ? meshcoreChatLastRead
           : protocol === 'meshcom'
-            ? loadPersistedLastReadInitial('meshcom')
+            ? getSanitizedMeshcomChatLastRead(meshcomUiMessages, meshcomOwnNodeIdSet)
             : getSanitizedReticulumChatLastRead(reticulumUiMessages, reticulumOwnNodeIdSet);
     const dm = computeDmUnreadCounts(
       messages,
@@ -2587,8 +2637,11 @@ function AppContent() {
     lastReadRevision.meshtastic,
     lastReadRevision.meshcore,
     lastReadRevision.reticulum,
+    lastReadRevision.meshcom,
     meshcoreChatLastRead,
     meshcoreChatUnreadDmOptions,
+    meshcomOwnNodeIdSet,
+    meshcomUiMessages,
     meshtasticOwnNodeIdSet,
     meshtasticUiMessages,
     protocol,
@@ -4409,16 +4462,29 @@ function AppContent() {
     refreshNodesFromDb: refreshMeshcoreNodesInStore,
     refreshMessagesFromDb: refreshMeshcoreMessagesInStore,
   } = meshcoreDbRefresh;
+  const {
+    refreshNodesFromDb: refreshMeshcomNodesInStore,
+    refreshMessagesFromDb: refreshMeshcomMessagesInStore,
+  } = meshcomDbRefresh;
 
   const refreshNodesFromDb = useCallback(() => {
-    if (capabilities.hasRemoteAdmin) {
+    if (protocol === 'meshcom') {
+      // MeshCom nodes are contacts; replace so a DB clear also empties the live bucket.
+      void refreshMeshcomNodesInStore({ nodesMode: 'replace' });
+    } else if (capabilities.hasRemoteAdmin) {
       // Meshtastic runtime refresh already replace-syncs the identity node store.
       void panelActions.refreshNodesFromDb();
     } else {
       void panelActions.refreshNodesFromDb();
       void refreshMeshcoreNodesInStore({ nodesMode: 'replace' });
     }
-  }, [capabilities.hasRemoteAdmin, panelActions, refreshMeshcoreNodesInStore]);
+  }, [
+    capabilities.hasRemoteAdmin,
+    panelActions,
+    protocol,
+    refreshMeshcomNodesInStore,
+    refreshMeshcoreNodesInStore,
+  ]);
 
   const refreshMessagesFromDb = useCallback(
     (opts?: MessageClearRefreshOptions) => {
@@ -4430,7 +4496,9 @@ function AppContent() {
       const messagesMode = replace ? 'replace' : 'upsert';
       const replaceFromDb = replace;
 
-      if (capabilities.hasRemoteAdmin) {
+      if (protocol === 'meshcom') {
+        void refreshMeshcomMessagesInStore({ messagesMode });
+      } else if (capabilities.hasRemoteAdmin) {
         void panelActions.refreshMessagesFromDb({ replaceFromDb });
         void refreshMeshtasticMessagesInStore({ messagesMode });
       } else {
@@ -4459,6 +4527,7 @@ function AppContent() {
       capabilities.hasRemoteAdmin,
       capabilities.hasRoomServersPanel,
       refreshMeshtasticMessagesInStore,
+      refreshMeshcomMessagesInStore,
       refreshMeshcoreMessagesInStore,
     ],
   );
@@ -4863,6 +4932,7 @@ function AppContent() {
     meshcoreRoomsUnread,
     reticulumChatUnread,
     rrcUnread,
+    meshcomChatUnread,
   );
 
   // ─── Auto flood advert (MeshCore) ────────────────────────────────
@@ -7692,7 +7762,10 @@ function AppContent() {
                                     : protocol === 'meshcore'
                                       ? meshcoreChatLastRead
                                       : protocol === 'meshcom'
-                                        ? loadPersistedLastReadInitial('meshcom')
+                                        ? getSanitizedMeshcomChatLastRead(
+                                            meshcomUiMessages,
+                                            meshcomOwnNodeIdSet,
+                                          )
                                         : getSanitizedReticulumChatLastRead(
                                             reticulumUiMessages,
                                             reticulumOwnNodeIdSet,

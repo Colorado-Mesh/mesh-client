@@ -6,6 +6,7 @@ import { DeliveryStatusBadgeFrame } from '@/renderer/components/DeliveryStatusBa
 import { ChessBoard } from '@/renderer/components/games/ChessBoard';
 import { FourInARowBoard } from '@/renderer/components/games/FourInARowBoard';
 import { TicTacToeBoard } from '@/renderer/components/games/TicTacToeBoard';
+import { DocsSiteLink } from '@/renderer/components/ui/DocsSiteLink';
 import {
   burstConfetti,
   type ConfettiBurstOptions,
@@ -31,6 +32,7 @@ import {
 import { resolveReticulumRemoteHashLabel } from '@/renderer/lib/reticulumVoiceRemoteLabel';
 import { useReticulumGamesStore } from '@/renderer/stores/reticulumGamesStore';
 import { useReticulumPeerStore } from '@/renderer/stores/reticulumPeerStore';
+import { RETICULUM_GAMES_DOCS_URL } from '@/shared/docsSite';
 import {
   GAMES_CHALLENGE_APPS,
   GAMES_CMD,
@@ -256,7 +258,10 @@ function GamesPanel({ isActive }: GamesPanelProps) {
         }`}
       >
         <div className="border-ink-800 border-b p-3">
-          <h2 className="text-ink-100 text-sm font-semibold">{t('gamesPanel.title')}</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-ink-100 text-sm font-semibold">{t('gamesPanel.title')}</h2>
+            <DocsSiteLink href={RETICULUM_GAMES_DOCS_URL} />
+          </div>
           <SegmentedControl
             className="mt-2"
             size="sm"

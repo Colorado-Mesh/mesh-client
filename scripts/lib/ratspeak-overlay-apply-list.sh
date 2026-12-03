@@ -21,6 +21,7 @@ RS_RETICULUM_APPLY_SCRIPTS=(
   apply-rsReticulum-response-resource-window-fast.sh
   apply-rsReticulum-rncp-picker-pinned-jail.sh
   apply-rsReticulum-rncp-inbound-admission.sh
+  apply-rsReticulum-nonexpanded-discovery-stamps.sh
 )
 
 RS_LXMF_APPLY_SCRIPTS=(
@@ -32,11 +33,11 @@ RS_LXMF_APPLY_SCRIPTS=(
   apply-rsLXMF-propagation-client-abort-transfer.sh
   apply-rsLXMF-propagation-client-lrproof-diagnostics.sh
   apply-rsLXMF-propagation-client-link-hops.sh
+  apply-rsLXMF-nonexpanded-stamp-generation.sh
 )
 
 RS_NOMAD_APPLY_SCRIPTS=(
   apply-rsNomad-picker-pinned-roots.sh
-  apply-rsNomad-request-outcome-reply-value.sh
 )
 
 apply_ratspeak_rns_overlays() {

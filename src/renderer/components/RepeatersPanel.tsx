@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { ICON_MD, ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
+import { MESHCORE_REPEATERS_DOCS_URL } from '@/shared/docsSite';
 
 import { MESHCORE_NEIGHBORS_MAX_RECOMMENDED_HOPS } from '../hooks/meshcore/meshcoreHookPreamble';
 import { useMeshcoreRepeaterRemoteAuth } from '../hooks/useMeshcoreRepeaterRemoteAuth';
@@ -103,6 +104,7 @@ import SnrIndicator from './SnrIndicator';
 import { useToast } from './Toast';
 import { Button, buttonClassName } from './ui/Button';
 import { CopyButton } from './ui/CopyButton';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 import { INPUT_CLASS } from './ui/formClasses';
 import { MenuButton } from './ui/Menu';
 import { SegmentedControl } from './ui/SegmentedControl';
@@ -1118,6 +1120,7 @@ export default function RepeatersPanel({
               className={`${INPUT_CLASS} pl-8`}
             />
           </div>
+          <DocsSiteLink href={MESHCORE_REPEATERS_DOCS_URL} />
         </div>
         <p className="text-muted max-w-2xl text-xs">{t('repeatersPanel.columnsDataHint')}</p>
 

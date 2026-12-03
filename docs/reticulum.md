@@ -147,15 +147,19 @@ The **Map** tab shows **local** RMAP v4 discovery data — interfaces your stack
 | Trusted sources       | `interface_discovery_sources`       | empty (any source)    |
 | Network identity path | `network_identity`                  | empty                 |
 
-**Network stamps & Link MTU (Network → Stack settings):** Match Ratspeak 1.1.0 / Reticulum **1.6.0** defaults (emit off, enforce off, MTU discovery on). Saving any of these requires a stack soft-restart (same pattern as unverified Auto implementations).
+**Network stamps & Link MTU (Network → Stack settings):** Stamp emission is on by default (Reticulum **1.6.1+**), enforcement stays off until the ecosystem catches up, and Link MTU discovery is on. Saving any of these requires a stack soft-restart (same pattern as unverified Auto implementations).
 
 | Setting                           | Config / InitOptions                                                                | Default |
 | --------------------------------- | ----------------------------------------------------------------------------------- | ------- |
-| Stamp announces and path requests | `[stamps]` `stamp_destinations` + `stamp_prs` **and** `InitOptions.enable_stamping` | off     |
+| Stamp announces and path requests | `[stamps]` `stamp_destinations` + `stamp_prs` **and** `InitOptions.enable_stamping` | on      |
 | Require stamps from others        | `[stamps]` `enforce_stamps` **and** `InitOptions.enforce_stamps`                    | off     |
 | Link MTU discovery                | `[reticulum]` `link_mtu_discovery`                                                  | on      |
 
-Phased upstream loadout: **1.6.0** primitives with emit/enforce off (mesh-client defaults); **1.6.1** emit on by default; **1.6.2** enforce on by default. Turning on **Require stamps** hides unstamped / older peers (including LXST Call to unstamped Ratspeak). Raw stamp cost floats stay INI-only.
+Reticulum **1.6.2** enforces network stamps (`Transport.STAMPS_ENFORCED`, `LR_STAMPS_ENFORCED`) and stamps link requests even when the destination announces no link cost (`ALWAYS_STAMP_LRS`); mesh-client writes `always_stamp_lrs = Yes` and all sidecar-built announces (LXMF, propagation node, rncp listen) go through the runtime destination stamper so they carry the 1.6 stamp/link-cost extension. Turning on **Require stamps** hides unstamped / older peers (including LXST Call to unstamped Ratspeak). Raw stamp cost floats stay INI-only. When a discoverable interface is configured with `enable_transport = No`, the sidecar writes `static_transport_identity = Yes` (Reticulum 1.6.2 no longer enables it implicitly for discovery).
+
+Upstream reads `[stamps]` booleans as turn-on switches (the base defaults are already on), so unchecking **Stamp announces and path requests** cannot disable emission yet — it only affects configs that previously turned it off. `Require stamps` is honoured both ways (base default off).
+
+Nomad node announces use rsNomad's destination-stamper path (rsNomad pin `1bbbbac`). LXMF stamp generation and interface-discovery stamps use non-expanded workblocks to match LXMF 1.3.2 / RNS 1.6.2 (local rsLXMF and rsReticulum overlays), while both still validate legacy stamps from older peers.
 
 **`bootstrap_only`:** Per-interface checkbox on Connection → Interfaces. When set, rsReticulum tears the interface down once the autoconnect quota is filled (useful for an expensive LoRa/TCP bridge). Requires autoconnect limit > 0.
 
@@ -250,8 +254,8 @@ Defaults for new/incomplete configs: `share_instance = No` and `instance_name = 
 
 **Pick device** opens a modal for serial or BLE selection:
 
-- **Serial:** lists `GET /api/v1/serial/ports` with refresh; manual path entry supported
-- **BLE RNode / BLE Peer:** runs `GET /api/v1/ble/scan` with `mode=rnode` or `mode=peer` (8 s timeout); may return `scan_busy` while Meshtastic/MeshCore hold an active GATT scan
+- **Serial:** lists `GET /api/v1/serial/ports` with refresh; manual path entry supported. Windows now enumerates COM ports (friendly USB product label when known); macOS lists `/dev/cu.*`; Linux lists `ttyUSB*`/`ttyACM*`.
+- **BLE RNode / BLE Peer:** runs `GET /api/v1/ble/scan` with `mode=rnode` or `mode=peer` (8 s timeout); may return `scan_busy` while Meshtastic/MeshCore hold an active GATT scan. Wi-Fi RNodes are **not discovered** — provision over USB, then enter `tcp://host:7633`.
 - Sidecar exposes `GET /api/v1/ble/availability` for permission / adapter state; LoRa GATT uses `/api/v1/gatt/*` (see [Sidecar IPC](reticulum-sidecar-ipc.md))
 
 When multiple enabled local RNode interfaces are connected, the interface list shows which row is **primary**; use **Set as primary** to reorder via `primary-local-rnode` (see [Sidecar IPC](reticulum-sidecar-ipc.md)).

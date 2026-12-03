@@ -11,10 +11,12 @@ import {
 import { base64ToBytes, bytesToBase64 } from '@/renderer/lib/securityKeyBytes';
 import type { ConfigTargetContext, MeshProtocol } from '@/renderer/lib/types';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
+import { KEY_BACKUP_DOCS_URL } from '@/shared/docsSite';
 
 import { ConfigApplyNotice } from './ConfigApplyNotice';
 import { ConfirmModal } from './ConfirmModal';
 import { useToast } from './Toast';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 import { INPUT_BOX_SM_CLASS, TEXTAREA_BOX_SM_CLASS } from './ui/formClasses';
 import { SettingsSection } from './ui/SettingsSection';
 
@@ -224,6 +226,9 @@ export default function SecurityPanel({
 
   return (
     <div data-panel-anchor="Security" className="w-full max-w-5xl space-y-6 p-4">
+      <div className="flex justify-end">
+        <DocsSiteLink href={KEY_BACKUP_DOCS_URL} />
+      </div>
       {!isConnected && (
         <p className="text-muted py-4 text-center text-sm">{t('securityPanel.connectToManage')}</p>
       )}

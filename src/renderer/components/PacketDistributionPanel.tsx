@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 
+import { DIAGNOSTICS_STATS_DOCS_URL } from '../../shared/docsSite';
 import type { RxPacketEntry } from '../lib/meshcore/meshcoreHookTypes';
 import type {
   MeshcomRawPacketEntry,
@@ -10,6 +11,7 @@ import type {
   ReticulumRawPacketEntry,
 } from '../lib/rawPacketLogConstants';
 import { formatReticulumWireEnumLabel } from '../lib/reticulum/reticulumRawPacketLog';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 import { SELECT_BOX_SM_CLASS } from './ui/formClasses';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -471,6 +473,7 @@ export default function PacketDistributionPanel({
         <span className="text-muted ml-auto text-xs">
           {t('packetDistribution.packets', { count: filtered.length })}
         </span>
+        <DocsSiteLink href={DIAGNOSTICS_STATS_DOCS_URL} />
       </div>
 
       {/* ── Views ── */}

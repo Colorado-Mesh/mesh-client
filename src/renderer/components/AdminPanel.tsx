@@ -6,6 +6,7 @@ import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
 import type { ProtocolCapabilities } from '@/renderer/lib/radio/BaseRadioProvider';
 import type { ConfigTargetContext, MeshProtocol } from '@/renderer/lib/types';
 import type { DeviceBackupApplySummary } from '@/shared/deviceBackupTypes';
+import { panelDocsUrl } from '@/shared/docsSite';
 
 import { AdminPanelDeviceSecuritySections } from './AdminPanelDeviceSecuritySections';
 import CapabilityUnavailableHint from './CapabilityUnavailableHint';
@@ -15,6 +16,7 @@ import MeshtasticRemoteShellSection from './MeshtasticRemoteShellSection';
 import type { SecurityConfig } from './SecurityPanel';
 import { useToast } from './Toast';
 import { buttonClassName } from './ui/Button';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 
 interface PendingAction {
   name: string;
@@ -121,7 +123,10 @@ export default function AdminPanel({
 
   return (
     <div data-panel-anchor="Admin" className="w-full space-y-4">
-      <h2 className="text-xl font-semibold text-red-400">{t('tabs.admin')}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold text-red-400">{t('tabs.admin')}</h2>
+        <DocsSiteLink href={panelDocsUrl('admin', protocol ?? 'meshtastic')} />
+      </div>
 
       {!isConnected && (
         <div className="rounded-lg border border-orange-700 bg-orange-900/30 px-4 py-2 text-sm text-orange-300">

@@ -189,18 +189,23 @@ export function RNodeFlasherSection({
       setBusy(true);
       clearStatus();
       let port: SerialPort | null = null;
+      let rnode: Awaited<ReturnType<typeof connectRNode>> | null = null;
       try {
         port = await requestFlasherRNodePort(requestSerialPort);
         setFlasherSessionSerialPort(port);
-        const rnode = await connectRNode(port);
+        rnode = await connectRNode(port);
         await fn(rnode);
         await rnode.close();
+        rnode = null;
         return true;
       } catch (e) {
         console.debug('[renderer/components/flasher/RNodeFlasherSection] catch:', e);
 
         const statusText = humanizeFlasherError(e);
         showStatus(statusText, true);
+        // Release the RNode read loop (and any aborted writer) before the port close,
+        // otherwise Web Serial keeps the streams locked and the port stays stuck.
+        await rnode?.close();
         await safeCloseSerialPort(port);
         return false;
       } finally {
@@ -678,6 +683,11 @@ export function RNodeFlasherSection({
                   setPairingPending(false);
                 });
                 try {
+                  // Firmware expects Bluetooth enabled before entering pairing mode; send the
+                  // idempotent enable command first so Start pairing works on a fresh radio.
+                  // RNode.write() is bounded by RNODE_COMMAND_TIMEOUT, so a stalled enable
+                  // rejects (and aborts the write) instead of skipping the pairing timer.
+                  await rnode.enableBluetooth();
                   await rnode.startBluetoothPairing((pin) => {
                     if (!attempt.isCurrent()) return;
                     attempt.clearTimer();

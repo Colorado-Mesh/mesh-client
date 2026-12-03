@@ -39,6 +39,7 @@ import {
 import { validateMeshtasticSerialModuleApply } from '@/renderer/lib/meshtastic/meshtasticSerialModuleApply';
 import type { ConfigTargetContext } from '@/renderer/lib/types';
 import { useTemperatureUnitStore } from '@/renderer/stores/temperatureUnitStore';
+import { MESHTASTIC_MODULES_DOCS_URL } from '@/shared/docsSite';
 
 import { ConfigApplyNotice } from './ConfigApplyNotice';
 import { ConfirmModal } from './ConfirmModal';
@@ -61,6 +62,7 @@ import {
   StatusOnlySection,
 } from './moduleConfigControls';
 import { useToast } from './Toast';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 import { SELECT_BOX_CLASS, TEXTAREA_BOX_SM_CLASS } from './ui/formClasses';
 
 export interface PacketMessage {
@@ -798,7 +800,10 @@ export default function ModulePanel({
 
   return (
     <div data-panel-anchor="Modules" className="w-full space-y-4">
-      <h2 className="text-ink-200 text-xl font-semibold">{t('modulePanel.title')}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-ink-200 text-xl font-semibold">{t('modulePanel.title')}</h2>
+        <DocsSiteLink href={MESHTASTIC_MODULES_DOCS_URL} />
+      </div>
 
       {!isConnected && (
         <div className="rounded-lg border border-orange-700 bg-orange-900/30 px-4 py-2 text-sm text-orange-300">

@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { LOCAL_API_DOCS_URL } from '@/shared/docsSite';
+
 import joeyPreferences from '../../../e2e/fixtures/renderer-preferences.json';
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import {
@@ -13,6 +15,7 @@ import { GPS_SETTINGS_STORAGE_KEY } from '../lib/gpsSource';
 import * as identityByProtocol from '../lib/identityByProtocol';
 import { MESSAGE_RETENTION_KEYS } from '../lib/messageRetention';
 import {
+  OFFLINE_MESHCOM_IDENTITY_ID,
   OFFLINE_MESHCORE_IDENTITY_ID,
   OFFLINE_MESHTASTIC_IDENTITY_ID,
 } from '../lib/offlineProtocolIdentities';
@@ -120,10 +123,11 @@ describe('AppPanel docs link', () => {
       </ToastProvider>,
     );
     await screen.findByText('App Settings');
-    expect(screen.getByRole('link', { name: /docs/i })).toHaveAttribute(
-      'href',
-      'https://colorado-mesh.github.io/mesh-client/settings/',
-    );
+    const docsHrefs = screen
+      .getAllByRole('link', { name: /docs/i })
+      .map((link) => link.getAttribute('href'));
+    expect(docsHrefs).toContain('https://colorado-mesh.github.io/mesh-client/settings/');
+    expect(docsHrefs).toContain(LOCAL_API_DOCS_URL);
   });
 });
 
@@ -1086,7 +1090,8 @@ describe('AppPanel: support bundle exports', () => {
       expect(await screen.findByRole('button', { name: 'Sample now' })).toBeEnabled();
       expect(screen.getByText(/recovery mode/i)).toBeInTheDocument();
       // Support export actions live in the sibling Support / Bug reports collapsible.
-      const supportDetails = memory.previousElementSibling;
+      const supportSibling = memory.parentElement?.previousElementSibling;
+      const supportDetails = supportSibling?.querySelector('details') ?? supportSibling;
       expect(supportDetails).toBeInstanceOf(HTMLDetailsElement);
       (supportDetails as HTMLDetailsElement).open = true;
       fireEvent.click(
@@ -1115,7 +1120,8 @@ describe('AppPanel: support bundle exports', () => {
       expect(details).toBeInstanceOf(HTMLDetailsElement);
       return details as HTMLDetailsElement;
     });
-    const supportDetails = memory.previousElementSibling;
+    const supportSibling = memory.parentElement?.previousElementSibling;
+    const supportDetails = supportSibling?.querySelector('details') ?? supportSibling;
     expect(supportDetails).toBeInstanceOf(HTMLDetailsElement);
     (supportDetails as HTMLDetailsElement).open = true;
 
@@ -2091,5 +2097,105 @@ describe('AppPanel: clears without a protocol identity', () => {
     await waitFor(() => {
       expect(clearAll).toHaveBeenCalledWith(OFFLINE_MESHCORE_IDENTITY_ID);
     });
+  });
+});
+
+describe('AppPanel MeshCom danger zone', () => {
+  const props = {
+    protocol: 'meshcom' as const,
+    nodeCount: 3,
+    messageCount: 7,
+    channels: [],
+    myNodeNum: 1,
+    onLocationFilterChange: vi.fn(),
+  };
+
+  beforeEach(() => {
+    vi.spyOn(identityByProtocol, 'getIdentityIdForProtocol').mockReturnValue(
+      OFFLINE_MESHCOM_IDENTITY_ID,
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('clears MeshCom messages instead of the Meshtastic table', async () => {
+    vi.mocked(window.electronAPI.db.getMeshcomMessageChannels).mockResolvedValue([
+      { channel: 0 },
+      { channel: 42 },
+    ]);
+    const clearAll = vi.mocked(window.electronAPI.db.clearMeshcomMessages);
+    const clearMeshtastic = vi.mocked(window.electronAPI.db.clearMessages);
+    clearAll.mockClear();
+    clearMeshtastic.mockClear();
+
+    render(
+      <ToastProvider>
+        <AppPanel {...props} isActive />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('Destructive actions'));
+    expect(await screen.findByRole('option', { name: 'ALL (*)' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Messages (7)' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Clear 7 Messages' }),
+    );
+
+    await waitFor(() => {
+      expect(clearAll).toHaveBeenCalledWith(OFFLINE_MESHCOM_IDENTITY_ID);
+    });
+    expect(clearMeshtastic).not.toHaveBeenCalled();
+  });
+
+  it('clears one MeshCom GRC channel by channel id', async () => {
+    vi.mocked(window.electronAPI.db.getMeshcomMessageChannels).mockResolvedValue([
+      { channel: 0 },
+      { channel: 42 },
+    ]);
+    const clearChannel = vi.mocked(window.electronAPI.db.clearMeshcomMessagesByChannel);
+    clearChannel.mockClear();
+
+    render(
+      <ToastProvider>
+        <AppPanel {...props} isActive />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('Destructive actions'));
+    const select = await screen.findByRole('combobox', { name: 'Channel' });
+    fireEvent.change(select, { target: { value: '42' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Messages (7)' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Clear Group 42',
+      }),
+    );
+
+    await waitFor(() => {
+      expect(clearChannel).toHaveBeenCalledWith(42, OFFLINE_MESHCOM_IDENTITY_ID);
+    });
+  });
+
+  it('clears MeshCom contacts for Clear All Nodes', async () => {
+    const clearContacts = vi.mocked(window.electronAPI.db.clearMeshcomContacts);
+    const clearNodes = vi.mocked(window.electronAPI.db.clearNodes);
+    clearContacts.mockClear();
+    clearNodes.mockClear();
+
+    render(
+      <ToastProvider>
+        <AppPanel {...props} isActive />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('Destructive actions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear All Nodes (3)' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Clear 3 Nodes' }),
+    );
+
+    await waitFor(() => {
+      expect(clearContacts).toHaveBeenCalledWith(OFFLINE_MESHCOM_IDENTITY_ID);
+    });
+    expect(clearNodes).not.toHaveBeenCalled();
   });
 });

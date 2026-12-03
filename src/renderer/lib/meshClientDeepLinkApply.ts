@@ -10,7 +10,10 @@ import { pubkeyToNodeId } from '@/renderer/lib/meshcoreUtils';
 import { getOfflineIdentityIdForProtocol } from '@/renderer/lib/offlineProtocolIdentities';
 import { extractLxmfPayloadFromSendResponse } from '@/renderer/lib/reticulum/lxmfSendResponse';
 import { registerReticulumKnownIdentity } from '@/renderer/lib/reticulum/reticulumSidecarReads';
-import { refreshReticulumPeersFromSidecar } from '@/renderer/stores/reticulumPeerStore';
+import {
+  refreshReticulumPeersFromSidecar,
+  useReticulumPeerStore,
+} from '@/renderer/stores/reticulumPeerStore';
 import { hexToBytesExact } from '@/shared/hexBytes';
 import type { MeshClientDeepLink } from '@/shared/meshClientDeepLink';
 import { paperErrorToI18n } from '@/shared/reticulumPaperErrors';
@@ -40,6 +43,7 @@ export async function applyLxmaContactImport(opts: {
       last_heard: Math.floor(Date.now() / 1000),
       is_contact: true,
     });
+    useReticulumPeerStore.getState().restoreDismissedContact(opts.destinationHash);
     void refreshReticulumPeersFromSidecar({ forceRefresh: true }).catch((e: unknown) => {
       console.debug('[renderer/lib/meshClientDeepLinkApply] catch:', e);
     });
@@ -63,6 +67,9 @@ export async function applyLxmContactImport(opts: {
       last_heard: Math.floor(Date.now() / 1000),
       ...(opts.asSavedContact ? { is_contact: true } : {}),
     });
+    if (opts.asSavedContact) {
+      useReticulumPeerStore.getState().restoreDismissedContact(opts.destinationHash);
+    }
     void refreshReticulumPeersFromSidecar({ forceRefresh: true }).catch((e: unknown) => {
       console.debug('[renderer/lib/meshClientDeepLinkApply] catch:', e);
     });

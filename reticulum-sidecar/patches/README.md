@@ -757,7 +757,7 @@ Preserves picker handle aliases through rsNomad page/file storage reads, writes,
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `47b5604a0e5a8af14c07727790e3dac177df2ea6` (`Colorado-Mesh/rsNomad` default-branch tip after visitors / executable-pages work) |
+| **Base commit** | `1bbbbac74908aa8fc0f5d68f85f134f025c8f96e` (`Colorado-Mesh/rsNomad` default-branch tip; the `shutdown` half is upstream, only `paths.rs` is carried) |
 | **Upstream PR** | none yet (mesh-client-local) |
 
 ```bash
@@ -793,21 +793,38 @@ Listed last in `scripts/lib/ratspeak-overlay-apply-list.sh` and `RATSPEAK_PATCH_
 
 When upstream rsReticulum provides equivalent pre-advertisement identity, byte, concurrency, and reservation limits plus an application-owned payload handoff, remove this patch and its apply step.
 
-## rsNomad-request-outcome-reply-value.patch
+## rsReticulum-nonexpanded-discovery-stamps.patch
 
-Migrate Nomad page/file/media handlers from `RequestOutcome::Reply` / `ReplyFile { data, auto_compress, … }` to rsReticulum **1.5** `ReplyValue` and `ReplyFile { source, metadata }` (`Cursor` as `ResourceSource`). Apply **after** picker-pinned-roots.
+Generates interface-discovery stamps over the non-expanded workblock (the info hash itself), as RNS 1.6.2 does, while still validating the legacy 20-round form from 1.6.1 and earlier. Discovery stamps are refreshed per interface, so the non-expanded search is also materially cheaper.
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | reviewed `RS_NOMAD_PIN` after `rsNomad-picker-pinned-roots` |
-| **Upstream PR** | none yet (mesh-client-local; watch Colorado-Mesh/rsNomad) |
-
-### Apply locally
+| **Base commit** | `5e35c9f9d9f40d44846aaa5e11009e03490511d3` (`ratspeak/rsReticulum` v1.5.1) |
+| **Upstream PR** | none yet (mesh-client-local; watch ratspeak/rsReticulum) |
+| **Touches** | `crates/rns-transport/src/discovery/constants.rs`, `crates/rns-transport/src/discovery/stamper.rs` |
 
 ```bash
-./scripts/apply-rsNomad-request-outcome-reply-value.sh
+./scripts/apply-rsReticulum-nonexpanded-discovery-stamps.sh
 ```
 
-### Sunset
+Remove once the reviewed rsReticulum pin generates discovery stamps over the non-expanded workblock and RNS 1.6.3 drops legacy acceptance.
 
-When Colorado-Mesh/rsNomad lands equivalent ReplyValue / ReplyFile `source` API against rsReticulum 1.5, advance `RS_NOMAD_PIN` and remove this overlay.
+## rsLXMF-nonexpanded-stamp-generation.patch
+
+Generates LXMF message, propagation-node, and peering stamps over non-expanded workblocks (LXMF 1.3.2), while still validating the legacy expanded forms from LXMF 1.3.1 and earlier. Reports `LXMF 1.3.2` in propagation-node announces. The mesh-client sidecar already reads the same constants, so its direct peering-stamp generation follows automatically.
+
+| Field | Value |
+| ----- | ----- |
+| **Base commit** | `70fa2242119857c63c2132ec0e36d731dd364d39` (`ratspeak/rsLXMF` v1.5.1) after the other rsLXMF overlays |
+| **Upstream PR** | none yet (mesh-client-local; watch ratspeak/rsLXMF) |
+| **Touches** | `crates/lxmf-core/src/constants.rs`, `discovery_stamper.rs`, `message.rs`, `propagation_node.rs`, `propagation_store_v2/recovery.rs`, `router.rs`, `stamper.rs` |
+
+```bash
+./scripts/apply-rsLXMF-nonexpanded-stamp-generation.sh
+```
+
+Remove once the reviewed rsLXMF pin follows LXMF 1.3.2 generation (non-expanded) while keeping legacy validation.
+
+## Removed: rsNomad-request-outcome-reply-value.patch
+
+Sunset with the `1bbbbac` rsNomad pin, whose identity-aware handler update already uses `RequestOutcome::ReplyBytes` / `ReplyFile { source, metadata }` against rsReticulum 1.5.1.

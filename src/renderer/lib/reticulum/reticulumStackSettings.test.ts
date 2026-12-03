@@ -67,9 +67,9 @@ describe('parseReticulumStackSettingsPayload', () => {
     ).toBe(true);
   });
 
-  it('defaults stamping off and link MTU discovery on when absent', () => {
+  it('defaults stamping on and link MTU discovery on when absent', () => {
     const parsed = parseReticulumStackSettingsPayload({});
-    expect(parsed.enable_stamping).toBe(false);
+    expect(parsed.enable_stamping).toBe(true);
     expect(parsed.enforce_stamps).toBe(false);
     expect(parsed.link_mtu_discovery).toBe(true);
   });

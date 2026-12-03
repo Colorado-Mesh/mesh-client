@@ -36,8 +36,7 @@ import type { Translate } from '@/renderer/lib/translateTypes';
 import { isPairingRelatedError } from '@/shared/blePairingError';
 import {
   LETSMESH_MQTT_AUTH_DOCS_URL,
-  MESHCORE_DOCS_URL,
-  MESHTASTIC_DOCS_URL,
+  protocolGuideDocsUrl,
   troubleshootingDocsUrl,
 } from '@/shared/docsSite';
 import type { GattBleDevice } from '@/shared/electron-api.types';
@@ -580,11 +579,15 @@ function LoraConnectionPanelImpl({
   const [connectionType, setConnectionType] = useState<ConnectionType>('ble');
   const [httpAddress, setHttpAddress] = useState(() => {
     const last = loadLastConnection(protocol);
-    if (last?.httpAddress && (last.type === 'http' || last.type === 'udp')) {
+    if (
+      last?.httpAddress &&
+      (last.type === 'http' || last.type === 'udp' || last.type === 'netconsole')
+    ) {
       return last.httpAddress;
     }
-    if (protocol === 'meshcom') return '127.0.0.1:8001';
-    return 'meshtastic.local';
+    // MeshCom EXTUDP / KISS / NET Console need a real gateway address; never prefill the
+    // KISS loopback port, which is meaningless for UDP and misleads on first run.
+    return protocol === 'meshcom' ? '' : 'meshtastic.local';
   });
   const [tcpAddress, setTcpAddress] = useState(() => {
     // Meshtastic native TCP only — MeshCom KISS uses httpAddress / host:port fields.
@@ -1523,10 +1526,13 @@ function LoraConnectionPanelImpl({
         setHttpAddress(loaded.httpAddress);
         setConnectionType('udp');
       } else if (loaded?.type === 'ble' || loaded?.type === 'serial') {
+        // Do not carry another protocol's address into MeshCom; UDP/KISS/NET Console
+        // fields must start empty until the user enters a gateway.
+        setHttpAddress('');
         setConnectionType(loaded.type);
       } else {
         setConnectionType('ble');
-        setHttpAddress('127.0.0.1:8001');
+        setHttpAddress('');
       }
     } else if (protocol === 'meshtastic') {
       if (loaded?.type === 'http' && loaded.httpAddress) {
@@ -4676,7 +4682,7 @@ function LoraConnectionPanelImpl({
   );
 
   const docsLinkClass = 'hover:text-bright-green text-muted text-xs transition-colors';
-  const protocolGuideUrl = protocol === 'meshcore' ? MESHCORE_DOCS_URL : MESHTASTIC_DOCS_URL;
+  const protocolGuideUrl = protocolGuideDocsUrl(protocol);
   const docsLink = (
     <>
       <DocsSiteLink
@@ -5222,7 +5228,8 @@ function LoraConnectionPanelImpl({
                   state.status === 'connecting' ||
                   ((connectionType === 'http' ||
                     connectionType === 'tcp' ||
-                    connectionType === 'udp') &&
+                    connectionType === 'udp' ||
+                    connectionType === 'netconsole') &&
                     !activeHostAddress.trim())
                 }
               >

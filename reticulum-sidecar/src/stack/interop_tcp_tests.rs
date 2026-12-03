@@ -62,6 +62,11 @@ fn write_tcp_stack_config(dir: &Path, server: bool, port: u16, enable_transport:
   stamp_destinations = No
   stamp_prs = No
   enforce_stamps = No
+  destination_cost = 0
+  destination_value = 0
+  pr_cost = 0
+  pr_value = 0
+  lr_cost = 0
 [logging]
   loglevel = 3
 [interfaces]

@@ -213,7 +213,7 @@ describe('ReticulumNetworkPanel', () => {
     });
   });
 
-  it('defaults stamp toggles off and link MTU discovery on, and saves them with a restart toast', async () => {
+  it('defaults stamping on but enforcement off, and saves toggles with a restart toast', async () => {
     const user = userEvent.setup();
     render(
       <ToastProvider>
@@ -230,7 +230,8 @@ describe('ReticulumNetworkPanel', () => {
     const linkMtu = screen.getByRole('checkbox', {
       name: 'networkPanel.reticulumStackSettings.linkMtuDiscoveryAria',
     });
-    expect(enableStamping).not.toBeChecked();
+    // Fixture omits enable_stamping -> defaults on (Reticulum 1.6.1+ emission).
+    expect(enableStamping).toBeChecked();
     expect(enforceStamps).not.toBeChecked();
     expect(linkMtu).toBeChecked();
 
@@ -247,7 +248,7 @@ describe('ReticulumNetworkPanel', () => {
 
     await waitFor(() => {
       expect(window.electronAPI.reticulum.proxyPut).toHaveBeenCalledWith('/api/v1/stack/settings', {
-        enable_stamping: true,
+        enable_stamping: false,
         enforce_stamps: true,
         link_mtu_discovery: false,
       });

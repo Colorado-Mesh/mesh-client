@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
+import { DIAGNOSTICS_RF_DOCS_URL } from '../../shared/docsSite';
 import { useRfNoiseFloorHistory } from '../hooks/useRfNoiseFloorHistory';
 import {
   collectEstimatedNoiseFloors,
@@ -12,6 +13,7 @@ import {
 } from '../lib/rfNoiseFloor';
 import type { MeshNode, MeshProtocol } from '../lib/types';
 import { RFNoiseFloorCard } from './RFNoiseFloorCard';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 
 export interface RFHistogramsPanelProps {
   nodes: Map<number, MeshNode>;
@@ -167,6 +169,7 @@ export default function RFHistogramsPanel({ nodes, myNodeId, protocol }: RFHisto
       <div data-panel-anchor="RF" className="flex flex-col gap-6 p-4">
         {noiseFloorCard}
         <p className="text-ink-400 text-xs">{t('rfHistograms.noNodes')}</p>
+        <DocsSiteLink href={DIAGNOSTICS_RF_DOCS_URL} />
       </div>
     );
   }
@@ -174,7 +177,10 @@ export default function RFHistogramsPanel({ nodes, myNodeId, protocol }: RFHisto
   return (
     <div data-panel-anchor="RF" className="flex flex-col gap-6 p-4">
       <div>
-        <h2 className="text-ink-200 text-base font-semibold">{t('rfHistograms.title')}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-ink-200 text-base font-semibold">{t('rfHistograms.title')}</h2>
+          <DocsSiteLink href={DIAGNOSTICS_RF_DOCS_URL} />
+        </div>
         <p className="text-ink-400 text-xs">{t('rfHistograms.subtitle', { count: nodeCount })}</p>
       </div>
 

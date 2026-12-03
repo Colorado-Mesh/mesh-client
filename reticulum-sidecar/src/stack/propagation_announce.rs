@@ -6,23 +6,21 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use lxmf_core::handlers::{PropagationNodeAnnounceData, get_propagation_node_app_data};
-use rns_identity::announce::AnnounceData;
 use rns_identity::identity::Identity;
 use rns_transport::messages::{OutboundRequest, TransportMessage};
-use rns_wire::context::PacketContext;
-use rns_wire::flags::{DestinationType, HeaderType, PacketFlags, PacketType, TransportType};
-use rns_wire::header::PacketHeader;
 use tokio::sync::mpsc;
 
 use super::pn_hosting_policy::PnHostingPolicy;
 use super::propagation_serve::LXMF_PROPAGATION_APP;
+use super::stamped_announce;
 
-pub fn build_propagation_announce_packet(
+pub async fn send_propagation_announce(
+    transport_tx: &mpsc::Sender<TransportMessage>,
     identity: &Identity,
     propagation_dest_hash: [u8; 16],
     policy: &PnHostingPolicy,
     node_state: bool,
-) -> Result<Vec<u8>, String> {
+) -> Result<(), String> {
     let mut pn_data = PropagationNodeAnnounceData::new(
         node_state && !policy.from_static_only,
         policy.propagation_limit_kb as u64,
@@ -35,41 +33,14 @@ pub fn build_propagation_announce_packet(
         pn_data.set_name(name);
     }
     let app_data = get_propagation_node_app_data(&pn_data);
-    let announce = AnnounceData::create(
+    let raw = stamped_announce::build_stamped_announce(
         identity,
         LXMF_PROPAGATION_APP,
-        Some(app_data.as_slice()),
-        None,
+        propagation_dest_hash,
+        Some(&app_data),
     )
-    .map_err(|e| format!("Failed to create propagation announce: {e}"))?;
-    let flags = PacketFlags {
-        header_type: HeaderType::Header1,
-        context_flag: false,
-        transport_type: TransportType::Broadcast,
-        destination_type: DestinationType::Single,
-        packet_type: PacketType::Announce,
-    };
-    let header = PacketHeader {
-        flags,
-        hops: 0,
-        transport_id: None,
-        destination_hash: propagation_dest_hash,
-        context: PacketContext::None,
-    };
-    let mut raw = header.pack();
-    raw.extend_from_slice(&announce.pack());
-    Ok(raw)
-}
-
-pub async fn send_propagation_announce(
-    transport_tx: &mpsc::Sender<TransportMessage>,
-    identity: &Identity,
-    propagation_dest_hash: [u8; 16],
-    policy: &PnHostingPolicy,
-    node_state: bool,
-) -> Result<(), String> {
-    let raw =
-        build_propagation_announce_packet(identity, propagation_dest_hash, policy, node_state)?;
+    .await
+    .map_err(|e| format!("Failed to send propagation announce: {e}"))?;
     transport_tx
         .send(TransportMessage::Outbound(OutboundRequest {
             raw: Bytes::from(raw),

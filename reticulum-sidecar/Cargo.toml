@@ -180,3 +180,6 @@ libc = "0.2"
 btleplug_win = { package = "btleplug", version = "0.13.5", optional = true }
 windows = { version = "0.58", features = ["Devices_Bluetooth", "Devices_Bluetooth_GenericAttributeProfile", "Devices_Enumeration", "Foundation", "Foundation_Collections"] }
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+# COM port enumeration for the Pick device dialog. `serialport` is already in the
+# dependency graph via `rns-interface/serial`; wiring it here adds no new crates.
+serialport = { version = "4", default-features = false }

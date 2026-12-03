@@ -105,6 +105,8 @@ nav:
   - Features: features.md
   - Release notes:
       - Catch up (unreleased): release-notes/ai-catch-up.md
+  - API reference:
+      - Local HTTP API: development/local-api.md
   - User Guide:
       - Chat and messaging: chat.md
       - Catch up (AI summaries): ai-catch-up.md
@@ -171,7 +173,6 @@ nav:
           - MeshCom: development/meshcom.md
           - Hobbyist gaps pack: development/hobbyist-gaps.md
           - Site / coverage planner: development/site-planner.md
-          - Local API: development/local-api.md
           - Wardrive sessions: development/wardrive.md
           - Adding a MeshProtocol: development/adding-a-protocol.md
           - EMCOMM: development/emcomm.md

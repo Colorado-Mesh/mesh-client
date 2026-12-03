@@ -307,8 +307,8 @@ check_ratspeak_patches() {
     'rsReticulum-response-resource-window-fast.patch|ratspeak/rsReticulum||rsReticulum response Resource WINDOW_MAX_FAST on sub-second RTT|'
     'rsReticulum-rncp-picker-pinned-jail.patch|ratspeak/rsReticulum||rsReticulum RNCP native-picker pinned fetch jail|'
     'rsReticulum-rncp-inbound-admission.patch|ratspeak/rsReticulum||rsReticulum RNCP pre-advertisement inbound admission|'
+    'rsReticulum-nonexpanded-discovery-stamps.patch|ratspeak/rsReticulum||rsReticulum non-expanded interface-discovery stamp generation (RNS 1.6.2)|'
     'rsNomad-picker-pinned-roots.patch|Colorado-Mesh/rsNomad||rsNomad native-picker pinned content roots|'
-    'rsNomad-request-outcome-reply-value.patch|Colorado-Mesh/rsNomad||rsNomad RequestOutcome ReplyBytes/ReplyFile source for rsReticulum 1.5|'
     'rsLXMF-file-attachments-list.patch|ratspeak/rsLXMF|7|rsLXMF multi-file attachment APIs|https://github.com/ratspeak/rsLXMF/pull/7'
     'rsLXMF-propagation-sync-peering.patch|ratspeak/rsLXMF|4|rsLXMF propagation sync peering|https://github.com/ratspeak/rsLXMF/pull/4'
     'rsLXMF-propagation-node-policy-setters.patch|ratspeak/rsLXMF|6|rsLXMF PropagationNode policy setters|https://github.com/ratspeak/rsLXMF/pull/6'
@@ -317,6 +317,7 @@ check_ratspeak_patches() {
     'rsLXMF-propagation-client-abort-transfer.patch|ratspeak/rsLXMF||rsLXMF PropagationClient abort_transfer for cancelled Sync|'
     'rsLXMF-propagation-client-lrproof-diagnostics.patch|ratspeak/rsLXMF||rsLXMF PropagationClient LRPROOF establish diagnostics|'
     'rsLXMF-propagation-client-link-hops.patch|ratspeak/rsLXMF||rsLXMF PropagationClient path-scaled link hops + LinkEstablishTimeout|'
+    'rsLXMF-nonexpanded-stamp-generation.patch|ratspeak/rsLXMF||rsLXMF non-expanded stamp generation (LXMF 1.3.2) with legacy validation|'
   )
   local patches_dir='reticulum-sidecar/patches'
   local has_ratspeak_warning=0
@@ -628,7 +629,7 @@ RATSPEAK_RELEASE_WATCH_ENTRIES=(
 MECP_UPSTREAM_WATCH_ENTRIES=(
   'mecp-org/mecp-app||MECP engine (vendored in renderer)|file:engine/src@59090c8d157754216261018aba1bdae61c28184d'
   'mecp-org/MECP||MECP language packs (vendored in renderer)|file:languages@6ff3deaf13425a58c2a296df6814d1612cd168a0'
-  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@c53666c0a18f95caf740f76c416fff392146f173'
+  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@0b6b26c54b692c4b398966edb579dd3778a8a4f8'
 )
 
 # MeshCom firmware wire contract (no npm SDK). Format matches RATSPEAK_RELEASE_WATCH_ENTRIES.

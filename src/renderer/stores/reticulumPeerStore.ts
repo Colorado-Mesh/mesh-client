@@ -83,6 +83,14 @@ export interface ReticulumPeerStoreState {
   updatePeer: (hash: string, partial: Partial<ReticulumPeer>) => void;
   toggleFavorite: (hash: string, favorited: boolean) => Promise<void>;
   setCustomDisplayName: (hash: string, name: string | null) => Promise<void>;
+  /**
+   * Save as contact: clears a prior Remove dismissal, writes SQLite, and inserts the
+   * contact optimistically so the modal/Contacts tab flip before the next refresh.
+   */
+  saveContact: (
+    hash: string,
+    patch?: { display_name?: string | null; last_heard?: number },
+  ) => Promise<void>;
   removeContact: (hash: string) => Promise<void>;
   /** Danger Zone: wipe sidecar + SQLite saved contacts; keeps History last_heard. */
   clearAllContacts: () => Promise<{ clearedSidecar: number; clearedDb: number }>;
@@ -665,6 +673,97 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
       });
     } catch (e) {
       console.warn('mcL1446 [reticulumPeerStore] setCustomDisplayName ' + errLikeToLogString(e));
+    }
+  },
+
+  saveContact: async (hash, patch) => {
+    const key = normalizeHash(hash);
+    if (!key) throw new Error('invalid reticulum destination hash');
+    const wasDismissed = get().dismissedContactHashes.has(key);
+    const priorContact = get().contacts.get(key);
+    const priorPeer = get().peers.get(key);
+    const peer = get().getPeer(key);
+    const label = patch?.display_name ?? peer?.custom_display_name ?? peer?.display_name ?? null;
+    const lastHeard = Math.max(
+      Math.floor(patch?.last_heard ?? Date.now() / 1000),
+      priorContact?.last_heard ?? 0,
+    );
+    // A manual save must override a prior Remove (the dismissal set otherwise filters the
+    // contact out of every future refresh, which looks like "Save as contact did nothing").
+    get().restoreDismissedContact(key);
+    set((s) => {
+      const contacts = new Map(s.contacts);
+      const peers = new Map(s.peers);
+      const existing = contacts.get(key);
+      const contact: ReticulumContact = {
+        ...existing,
+        destination_hash: key,
+        display_name: label ?? existing?.display_name ?? null,
+        custom_display_name: existing?.custom_display_name ?? peer?.custom_display_name,
+        last_heard: lastHeard,
+        is_contact: true,
+        hops: peer?.hops ?? existing?.hops ?? null,
+        interface: peer?.interface ?? existing?.interface ?? null,
+        favorited: peer?.favorited ?? existing?.favorited ?? false,
+      };
+      contacts.set(key, contact);
+      peers.set(key, { ...peers.get(key), ...contact, destination_hash: key });
+      return { contacts, peers, peersRevision: s.peersRevision + 1 };
+    });
+    try {
+      await window.electronAPI.db.upsertReticulumDestination({
+        destination_hash: key,
+        ...(label ? { display_name: label } : {}),
+        last_heard: lastHeard,
+        is_contact: true,
+        // Preserve an existing star; only send it when the peer store knows the value.
+        ...(peer?.favorited !== undefined ? { favorited: peer.favorited } : {}),
+      });
+    } catch (e) {
+      set((s) => {
+        const contacts = new Map(s.contacts);
+        if (priorContact) {
+          const currentContact = contacts.get(key);
+          const currentCustomName = currentContact?.custom_display_name;
+          contacts.set(key, {
+            ...priorContact,
+            // Keep a rename that landed while the contact write was pending.
+            custom_display_name:
+              currentContact && currentCustomName !== priorContact.custom_display_name
+                ? currentCustomName
+                : priorContact.custom_display_name,
+          });
+        } else {
+          contacts.delete(key);
+        }
+        const peers = new Map(s.peers);
+        if (priorPeer) {
+          const current = peers.get(key);
+          const merged = mergeReticulumPeerRouteFields(priorPeer, current);
+          const currentCustomName = current?.custom_display_name;
+          peers.set(key, {
+            ...merged,
+            // Keep a rename that landed while the contact write was pending.
+            custom_display_name:
+              current && currentCustomName !== priorPeer.custom_display_name
+                ? currentCustomName
+                : priorPeer.custom_display_name,
+            favorited: current?.favorited ?? priorPeer.favorited,
+          });
+        } else {
+          // The peer row existed only because of the optimistic insert.
+          peers.delete(key);
+        }
+        return { contacts, peers, peersRevision: s.peersRevision + 1 };
+      });
+      if (wasDismissed) {
+        const dismissed = new Set(get().dismissedContactHashes);
+        dismissed.add(key);
+        persistDismissedContactHashes(dismissed);
+        set({ dismissedContactHashes: dismissed });
+      }
+      console.warn('mcL1561 [reticulumPeerStore] saveContact ' + errLikeToLogString(e));
+      throw e;
     }
   },
 

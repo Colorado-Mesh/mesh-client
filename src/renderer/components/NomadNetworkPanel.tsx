@@ -60,6 +60,7 @@ import {
 } from '@/renderer/lib/nomad/nomadPageFitWidth';
 import { nomadRasterDataUrl } from '@/renderer/lib/nomad/nomadRasterPreview';
 import { isReticulumSidecarRunning } from '@/renderer/lib/reticulum/reticulumSidecarReads';
+import { RETICULUM_NOMAD_DOCS_URL } from '@/shared/docsSite';
 import type { NomadNodeRow, NomadPageRequestData } from '@/shared/nomad-types';
 
 import { useNomadNetworkStore } from '../stores/nomadNetworkStore';
@@ -77,6 +78,7 @@ import NomadMicronPageView from './NomadMicronPageView';
 import NomadPageServerPanel from './NomadPageServerPanel';
 import { useToast } from './Toast';
 import { IconButton } from './ui/Button';
+import { DocsSiteLink } from './ui/DocsSiteLink';
 import { INPUT_BOX_CLASS, INPUT_BOX_SM_CLASS } from './ui/formClasses';
 import { SegmentedControl } from './ui/SegmentedControl';
 
@@ -1049,6 +1051,7 @@ function NomadNetworkPanel({
         <h2 className="text-ink-100 min-w-0 flex-1 truncate text-sm font-semibold">
           {activeTab === 'myPages' ? t('nomadNetwork.myPagesTab') : t('nomadNetwork.title')}
         </h2>
+        <DocsSiteLink href={RETICULUM_NOMAD_DOCS_URL} />
         {(layoutMode.compact || nodeListCollapsed) && (
           <IconButton
             size="sm"

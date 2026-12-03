@@ -630,6 +630,14 @@ describe('chatViewKeyForMessage', () => {
     // Console `{CALL}text` attributes peer as both from and to — still a DM peer.
     expect(resolveChatDmPeer(msg({ channel: -1, sender_id: 2, to: 2 }), own, 'meshcom')).toBe(2);
   });
+
+  it('counts MeshCom channel and DM unread for the protocol badge', () => {
+    const messages = [
+      msg({ channel: 0, sender_id: 2, timestamp: 2000 }),
+      msg({ channel: -1, sender_id: 3, timestamp: 3000 }),
+    ];
+    expect(totalUnreadCount(messages, { 'ch:0': 1500, 'dm:3': 2500 }, ownNodes, 'meshcom')).toBe(2);
+  });
 });
 
 describe('hasAudibleBackgroundMessages', () => {
