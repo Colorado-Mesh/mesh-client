@@ -45,15 +45,24 @@ describe('protocol switch commit', () => {
     expect(isCurrentProtocolSwitch(later)).toBe(false);
   });
 
-  it('clears keep-alive flags on a protocol change and arms only the destination', () => {
-    expect(visitFlagsForProtocolCommit(ALL_ON, GAMES_PANEL_INDEX, true, false)).toEqual({
+  it('preserves visited keep-alive flags across a protocol change and arms the destination', () => {
+    expect(visitFlagsForProtocolCommit(ALL_ON, GAMES_PANEL_INDEX, true, false)).toEqual(ALL_ON);
+    expect(visitFlagsForProtocolCommit(ALL_OFF, GAMES_PANEL_INDEX, true, false)).toEqual({
       ...ALL_OFF,
-      rooms: true,
       games: true,
     });
-    expect(visitFlagsForProtocolCommit(ALL_ON, APP_PANEL_INDEX, true, true)).toEqual({
+    expect(
+      visitFlagsForProtocolCommit(
+        { ...ALL_OFF, peers: true, rrc: true, rooms: true },
+        APP_PANEL_INDEX,
+        true,
+        false,
+      ),
+    ).toEqual({
       ...ALL_OFF,
       rooms: true,
+      rrc: true,
+      peers: true,
       app: true,
     });
   });
@@ -63,9 +72,13 @@ describe('protocol switch commit', () => {
     expect(visitFlagsForProtocolCommit(ALL_OFF, CHAT_PANEL_INDEX, true, false).rooms).toBe(false);
   });
 
-  it('arms the peers list only when the destination protocol has one', () => {
+  it('arms the peers list only when the destination protocol has one, without clearing prior visits', () => {
     expect(visitFlagsForProtocolCommit(ALL_OFF, NODES_PANEL_INDEX, true, false).peers).toBe(false);
     expect(visitFlagsForProtocolCommit(ALL_OFF, NODES_PANEL_INDEX, true, true).peers).toBe(true);
+    expect(
+      visitFlagsForProtocolCommit({ ...ALL_OFF, peers: true }, NODES_PANEL_INDEX, true, false)
+        .peers,
+    ).toBe(true);
   });
 
   it('keeps existing flags when the protocol does not change, including a cancel', () => {
@@ -78,10 +91,7 @@ describe('protocol switch commit', () => {
   });
 
   it('does not track chat keep-alive (Chat uses per-protocol visited set in App)', () => {
-    expect(visitFlagsForProtocolCommit(ALL_ON, CHAT_PANEL_INDEX, true, false)).toEqual({
-      ...ALL_OFF,
-      rooms: true,
-    });
+    expect(visitFlagsForProtocolCommit(ALL_ON, CHAT_PANEL_INDEX, true, false)).toEqual(ALL_ON);
     expect(visitFlagsForProtocolCommit(ALL_OFF, CHAT_PANEL_INDEX, false, false)).toEqual(ALL_OFF);
   });
 });

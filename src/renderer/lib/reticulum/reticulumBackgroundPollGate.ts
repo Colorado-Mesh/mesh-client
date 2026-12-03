@@ -17,6 +17,21 @@ export function shouldRunReticulumExpensiveBackgroundWork(): boolean {
   return true;
 }
 
+/** True when Reticulum is the visible protocol (or no protocol has committed yet). */
+export function isReticulumProtocolVisible(): boolean {
+  const visible = getVisibleMeshProtocol();
+  return visible == null || visible === 'reticulum';
+}
+
+/**
+ * True when the window is visible and Reticulum is the visible protocol.
+ * Unminimizing while another protocol (MT/MC/CM) is visible must not trigger an
+ * immediate Reticulum full-refresh burst that collides with switching to RN.
+ */
+export function shouldRunReticulumForegroundResumeRefresh(): boolean {
+  return shouldRunReticulumExpensiveBackgroundWork() && isReticulumProtocolVisible();
+}
+
 /**
  * Scale a base poll/refresh interval for off-protocol visibility.
  * Hidden windows still get a long delay so the timer can re-check after show.

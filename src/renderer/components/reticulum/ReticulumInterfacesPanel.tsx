@@ -180,6 +180,8 @@ export interface ReticulumInterfacesPanelProps {
   sidecarApiReady: boolean;
   /** Sidecar process up — BLE RNode RSSI polls during connect, not only when API-ready. */
   sidecarRunning?: boolean;
+  /** Pause BLE RSSI scans and TCP RTT probes when the panel is parked hidden. */
+  isActive?: boolean;
   connecting: boolean;
   identityConfigured?: boolean;
   identityDisplayName?: string | null;
@@ -198,6 +200,7 @@ export interface ReticulumInterfacesPanelProps {
 export function ReticulumInterfacesPanel({
   sidecarApiReady,
   sidecarRunning,
+  isActive = true,
   connecting,
   identityConfigured = true,
   identityDisplayName = null,
@@ -1018,6 +1021,7 @@ export function ReticulumInterfacesPanel({
         effectivePrimaryLocalSerialInterfaceId={effectivePrimaryLocalSerialInterfaceId}
         sidecarReady={sidecarApiReady}
         sidecarRunning={sidecarRunningForRssi}
+        isActive={isActive}
         actionsDisabled={actionsDisabled}
         ifaceType={ifaceType}
         ifaceMode={ifaceMode}
@@ -2086,6 +2090,7 @@ function InterfacesSection({
   effectivePrimaryLocalSerialInterfaceId,
   sidecarReady,
   sidecarRunning,
+  isActive = true,
   actionsDisabled,
   ifaceType,
   ifaceMode,
@@ -2157,6 +2162,7 @@ function InterfacesSection({
   effectivePrimaryLocalSerialInterfaceId: string | null;
   sidecarReady: boolean;
   sidecarRunning: boolean;
+  isActive?: boolean;
   actionsDisabled: boolean;
   ifaceType: ReticulumIfaceUiType;
   ifaceMode: string;
@@ -2227,8 +2233,8 @@ function InterfacesSection({
 }) {
   const { t } = useTranslation();
   const purposeIconTrigger = useIconTrigger();
-  const bleRnodeRssiByAddress = useReticulumBleRnodeRssiMap(interfaces, sidecarRunning);
-  const tcpRttById = useReticulumTcpLinkQualityMap(interfaces, sidecarReady);
+  const bleRnodeRssiByAddress = useReticulumBleRnodeRssiMap(interfaces, sidecarRunning && isActive);
+  const tcpRttById = useReticulumTcpLinkQualityMap(interfaces, sidecarReady, isActive);
   const enabledLocalSerialCount = countEnabledLocallyConnectedSerialInterfaces(interfaces);
   const enabledDefaultBackboneCount = countEnabledDefaultHubPresets(interfaces);
   const interfaceGroups = groupReticulumInterfacesByHubRegion(interfaces);

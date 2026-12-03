@@ -233,6 +233,8 @@ export interface ChatComposerProps {
    * When omitted, Composer persists via the storage helper directly.
    */
   onRememberFloodScopePreset?: (hashtag: string) => void;
+  /** Protocol identity bound to this composer (guards async location share against identity swaps). */
+  identityId?: string | null;
   /**
    * Resolve GPS/static position for one-click location share.
    * Sourced from runtime `refreshOurPosition` (Composer reads position via runtime, not nodeStore).
@@ -333,6 +335,7 @@ export function ChatComposer({
   floodScopePresets = [],
   floodScopeStorageKey,
   onRememberFloodScopePreset,
+  identityId,
   resolveShareLocation,
   onSendLocationWaypoint,
   textareaRef,
@@ -1259,6 +1262,11 @@ export function ChatComposer({
     [outboxChannel, outboxDestination, protocol, queueOutbox, queueOutboxProp, viewKey],
   );
 
+  const identityIdRef = useRef(identityId);
+  useEffect(() => {
+    identityIdRef.current = identityId;
+  }, [identityId]);
+
   const handleShareLocation = useCallback(async () => {
     if (sending || disabled || !resolveShareLocation) return;
     if (!isConnected && !allowOutbox) {
@@ -1268,11 +1276,17 @@ export function ChatComposer({
       });
       return;
     }
+    const startIdentityId = identityIdRef.current;
     setSending(true);
     setChatActionError(null);
     let text = '';
     try {
       const pos = await resolveShareLocation();
+      // Cancel if the originating radio/identity changed while GPS lookup was pending so the
+      // location message cannot be sent from a different identity.
+      if (identityIdRef.current !== startIdentityId) {
+        return;
+      }
       if (pos == null) {
         addToast(t('chatPanel.shareLocationUnavailable'), 'warning');
         return;

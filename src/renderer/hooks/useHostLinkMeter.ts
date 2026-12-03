@@ -62,13 +62,16 @@ export function useHostLinkMeter(opts: {
    * live RSSI after connect — seed the meter until GATT emits).
    */
   bleSeedRssi?: number | null;
+  /** Pause active RSSI / RTT polling while the panel is parked off-protocol or hidden. */
+  enabled?: boolean;
 }): HostLinkMeterState {
-  const { protocol, connectionType, status, hostAddress, bleSeedRssi } = opts;
+  const { protocol, connectionType, status, hostAddress, bleSeedRssi, enabled = true } = opts;
   const [rssi, setRssi] = useState<number | null>(null);
   const [rttMs, setRttMs] = useState<number | null>(null);
   const [gattRssiSeen, setGattRssiSeen] = useState(false);
 
   const active =
+    enabled &&
     protocol !== 'reticulum' &&
     (isConnectedStatus(status) ||
       // DeviceConfiguring maps to connecting — still show BLE host RSSI while NodeDB dumps.

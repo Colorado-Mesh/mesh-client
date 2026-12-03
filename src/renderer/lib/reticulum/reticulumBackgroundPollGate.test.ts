@@ -6,9 +6,11 @@ import {
   setVisibleMeshProtocol,
 } from '../visibleMeshProtocolStore';
 import {
+  isReticulumProtocolVisible,
   RETICULUM_OFF_PROTOCOL_POLL_SCALE,
   scaleReticulumBackgroundIntervalMs,
   shouldRunReticulumExpensiveBackgroundWork,
+  shouldRunReticulumForegroundResumeRefresh,
 } from './reticulumBackgroundPollGate';
 
 describe('reticulumBackgroundPollGate', () => {
@@ -34,5 +36,21 @@ describe('reticulumBackgroundPollGate', () => {
     );
     setVisibleMeshProtocol('reticulum');
     expect(scaleReticulumBackgroundIntervalMs(5_000)).toBe(5_000);
+  });
+
+  it('runs foreground resume refresh only when visible and on Reticulum', () => {
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+    for (const other of ['meshtastic', 'meshcore', 'meshcom'] as const) {
+      setVisibleMeshProtocol(other);
+      expect(isReticulumProtocolVisible()).toBe(false);
+      expect(shouldRunReticulumForegroundResumeRefresh()).toBe(false);
+    }
+
+    setVisibleMeshProtocol('reticulum');
+    expect(isReticulumProtocolVisible()).toBe(true);
+    expect(shouldRunReticulumForegroundResumeRefresh()).toBe(true);
+
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    expect(shouldRunReticulumForegroundResumeRefresh()).toBe(false);
   });
 });

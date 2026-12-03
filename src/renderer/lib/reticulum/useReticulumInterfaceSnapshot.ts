@@ -1,7 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { useNowMs } from '@/renderer/hooks/useNowMs';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { clearReticulumBleBondIssuesForOnlineInterfaces } from '@/renderer/lib/reticulum/clearReticulumBleBondIssuesForOnlineInterfaces';
 import { syncReticulumBleRegistry } from '@/renderer/lib/reticulum/reticulumBleAdapterConflict';
@@ -131,11 +130,32 @@ export function useReticulumInterfaceSnapshot({
   const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const burstCancelRef = useRef<(() => void) | null>(null);
 
-  const nowMs = useNowMs(bleConnectGraceExpiresAt > 0, bleConnectGraceExpiresAt > 0 ? 1_000 : 0);
+  const [graceTickNow, setGraceTickNow] = useState(0);
+  useEffect(() => {
+    if (bleConnectGraceExpiresAt <= 0) {
+      setGraceTickNow(0);
+      return;
+    }
+    const now = Date.now();
+    setGraceTickNow(now);
+    const remainingMs = bleConnectGraceExpiresAt - now;
+    if (remainingMs <= 0) return;
+    // Flip once at grace expiry instead of ticking a 1 s interval forever.
+    const id = window.setTimeout(() => {
+      setGraceTickNow(Date.now());
+    }, remainingMs + 1);
+    return () => {
+      window.clearTimeout(id);
+    };
+  }, [bleConnectGraceExpiresAt]);
   const healthOptions = useMemo((): ReticulumLocalInterfaceHealthOptions | undefined => {
-    if (bleConnectGraceExpiresAt <= 0 || nowMs <= 0) return undefined;
-    return { bleConnectGraceExpiresAt, now: nowMs };
-  }, [bleConnectGraceExpiresAt, nowMs]);
+    if (bleConnectGraceExpiresAt <= 0 || graceTickNow <= 0) return undefined;
+    return { bleConnectGraceExpiresAt, now: graceTickNow };
+  }, [bleConnectGraceExpiresAt, graceTickNow]);
+  const healthOptionsRef = useRef(healthOptions);
+  useEffect(() => {
+    healthOptionsRef.current = healthOptions;
+  }, [healthOptions]);
 
   const serialPortPaths = useMemo(() => serialPorts.map((p) => p.path), [serialPorts]);
 
@@ -247,40 +267,87 @@ export function useReticulumInterfaceSnapshot({
     }
 
     let cancelled = false;
+    let tickInFlight = false;
+    const isCancelled = () => cancelled;
 
     const scheduleNextPoll = (delayMs: number) => {
-      if (cancelled) return;
+      if (isCancelled()) return;
+      if (pollTimeoutRef.current) {
+        clearTimeout(pollTimeoutRef.current);
+      }
       pollTimeoutRef.current = setTimeout(() => {
+        pollTimeoutRef.current = null;
         void tick();
       }, delayMs);
     };
 
     const tick = async () => {
+      if (isCancelled() || tickInFlight) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        return;
+      }
       if (isReticulumProxyRateLimitBackoffActive('shared')) {
         scheduleNextPoll(RETICULUM_LOCAL_HEALTH_POLL_MS);
         return;
       }
-      const snapshot = await refreshRef.current?.();
-      if (cancelled || !snapshot) return;
+      tickInFlight = true;
+      let snapshot: Awaited<ReturnType<NonNullable<typeof refreshRef.current>>> | undefined;
+      try {
+        snapshot = await refreshRef.current?.();
+      } finally {
+        tickInFlight = false;
+      }
+      if (isCancelled() || !snapshot) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        return;
+      }
       if ('rateLimited' in snapshot && snapshot.rateLimited) {
         scheduleNextPoll(RETICULUM_LOCAL_HEALTH_POLL_MS);
         return;
       }
       scheduleNextPoll(
-        pickReticulumLocalHealthPollMs(snapshot.interfaces, snapshot.paths, healthOptions),
+        pickReticulumLocalHealthPollMs(
+          snapshot.interfaces,
+          snapshot.paths,
+          healthOptionsRef.current,
+        ),
       );
     };
+
+    const onVisibility = () => {
+      if (isCancelled()) return;
+      if (document.hidden) {
+        if (pollTimeoutRef.current) {
+          clearTimeout(pollTimeoutRef.current);
+          pollTimeoutRef.current = null;
+        }
+        return;
+      }
+      if (!tickInFlight) {
+        if (pollTimeoutRef.current) {
+          clearTimeout(pollTimeoutRef.current);
+          pollTimeoutRef.current = null;
+        }
+        void tick();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
 
     void tick();
 
     return () => {
       cancelled = true;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
       if (pollTimeoutRef.current) {
         clearTimeout(pollTimeoutRef.current);
         pollTimeoutRef.current = null;
       }
     };
-  }, [sidecarRunning, pollActive, healthOptions]);
+  }, [sidecarRunning, pollActive]);
 
   return {
     interfaces,

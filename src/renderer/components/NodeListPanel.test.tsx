@@ -1276,6 +1276,110 @@ describe('NodeListPanel History tab', () => {
     });
   });
 
+  it('reloads SQLite DM peers on activation without re-querying when parking', async () => {
+    const user = userEvent.setup();
+    const listMock = vi.mocked(window.electronAPI.db.listMeshtasticDmPeers);
+    listMock.mockResolvedValueOnce([{ node_id: 9, last_message_at: 1_700_000_100_000 }]);
+    const nodes = new Map<number, MeshNode>([
+      [1, makeNode({ node_id: 1, long_name: 'Me' })],
+      [9, makeNode({ node_id: 9, long_name: 'FirstPeer' })],
+      [10, makeNode({ node_id: 10, long_name: 'ArrivedWhileParked' })],
+    ]);
+    const baseProps = {
+      nodes,
+      myNodeNum: 1,
+      onNodeClick: vi.fn(),
+      locationFilter: defaultFilter,
+      onToggleFavorite: vi.fn(),
+      mode: 'meshtastic' as const,
+    };
+
+    const { rerender } = render(<NodeListPanel {...baseProps} active />);
+    await waitFor(() => {
+      expect(listMock).toHaveBeenCalledTimes(1);
+    });
+
+    // Parking (active true -> false) must not re-query SQLite.
+    rerender(<NodeListPanel {...baseProps} active={false} />);
+    expect(listMock).toHaveBeenCalledTimes(1);
+
+    // Returning (active false -> true) reloads DB peers so evicted DMs appear in History.
+    listMock.mockResolvedValueOnce([
+      { node_id: 9, last_message_at: 1_700_000_100_000 },
+      { node_id: 10, last_message_at: 1_700_000_200_000 },
+    ]);
+    rerender(<NodeListPanel {...baseProps} active />);
+    await waitFor(() => {
+      expect(listMock).toHaveBeenCalledTimes(2);
+    });
+
+    await user.click(screen.getByRole('radio', { name: 'History' }));
+    await waitFor(() => {
+      expect(screen.getByText('ArrivedWhileParked')).toBeInTheDocument();
+    });
+  });
+
+  it('does not leak Meshtastic cached DB DM peers into MeshCore History while MeshCore loads', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.electronAPI.db.listMeshtasticDmPeers).mockResolvedValue([
+      { node_id: 9, last_message_at: 1_700_000_100_000 },
+    ]);
+    let resolveMeshcore!: (rows: { node_id: number; last_message_at: number }[]) => void;
+    vi.mocked(window.electronAPI.db.listMeshcoreDmPeers).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveMeshcore = resolve;
+        }),
+    );
+
+    const mtNodes = new Map<number, MeshNode>([
+      [1, makeNode({ node_id: 1, long_name: 'Me' })],
+      [9, makeNode({ node_id: 9, long_name: 'MeshtasticOnlyPeer' })],
+    ]);
+    const mcNodes = new Map<number, MeshNode>([
+      [2, makeNode({ node_id: 2, long_name: 'McMe' })],
+      [20, makeNode({ node_id: 20, long_name: 'MeshCorePeer' })],
+    ]);
+
+    const { rerender } = render(
+      <NodeListPanel
+        active
+        nodes={mtNodes}
+        myNodeNum={1}
+        onNodeClick={vi.fn()}
+        locationFilter={defaultFilter}
+        onToggleFavorite={vi.fn()}
+        mode="meshtastic"
+      />,
+    );
+    await user.click(screen.getByRole('radio', { name: 'History' }));
+    await waitFor(() => {
+      expect(screen.getByText('MeshtasticOnlyPeer')).toBeInTheDocument();
+    });
+
+    // Switch to MeshCore while listMeshcoreDmPeers is still pending: Meshtastic peer must not leak.
+    rerender(
+      <NodeListPanel
+        active
+        nodes={mcNodes}
+        myNodeNum={2}
+        onNodeClick={vi.fn()}
+        locationFilter={defaultFilter}
+        onToggleFavorite={vi.fn()}
+        mode="meshcore"
+      />,
+    );
+    expect(screen.queryByText('MeshtasticOnlyPeer')).not.toBeInTheDocument();
+    expect(screen.queryByText(/00000009/i)).not.toBeInTheDocument();
+
+    act(() => {
+      resolveMeshcore([{ node_id: 20, last_message_at: 1_700_000_200_000 }]);
+    });
+    await waitFor(() => {
+      expect(screen.getByText('MeshCorePeer')).toBeInTheDocument();
+    });
+  });
+
   it('merges SQLite DM peers into History when not in the message window', async () => {
     const user = userEvent.setup();
     vi.mocked(window.electronAPI.db.listMeshtasticDmPeers).mockResolvedValue([

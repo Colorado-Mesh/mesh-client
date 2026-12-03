@@ -156,6 +156,7 @@ async function probeTcpTargetShared(
 export function useReticulumTcpLinkQualityMap(
   interfaces: readonly ReticulumTcpLinkQualityRow[],
   sidecarReady: boolean,
+  active = true,
 ): ReadonlyMap<string, number | null> {
   // Content key only — do not depend on `interfaces` array identity (inline props re-render loop).
   const targetKey = useMemo(
@@ -177,7 +178,7 @@ export function useReticulumTcpLinkQualityMap(
     setRttById(mapFromSticky(targets));
 
     const needsSeed = !allTargetsHaveFiniteRtt(targets);
-    if (sidecarReady && !needsSeed) {
+    if (!active || (sidecarReady && !needsSeed)) {
       return;
     }
 
@@ -249,7 +250,7 @@ export function useReticulumTcpLinkQualityMap(
       cancelled = true;
       if (timer) clearInterval(timer);
     };
-  }, [sidecarReady, targetKey]);
+  }, [sidecarReady, targetKey, active]);
 
   return rttById;
 }

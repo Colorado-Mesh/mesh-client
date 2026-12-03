@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ConfirmModal } from '@/renderer/components/ConfirmModal';
@@ -91,21 +91,25 @@ function winCelebrationOptions(
   return opts;
 }
 
-export default function GamesPanel({ isActive }: GamesPanelProps) {
+function GamesPanel({ isActive }: GamesPanelProps) {
   const { t } = useTranslation();
   const sessions = useReticulumGamesStore((s) => s.sessions);
   const selectedSessionId = useReticulumGamesStore((s) => s.selectedSessionId);
   const actionBusy = useReticulumGamesStore((s) => s.actionBusy);
   const lastActionResult = useReticulumGamesStore((s) => s.lastActionResult);
   const selectSession = useReticulumGamesStore((s) => s.selectSession);
-  // Re-resolve opponent labels when peer/contact names arrive or change.
-  useReticulumPeerStore((s) => s.peersRevision);
+  // Re-resolve opponent labels when peer/contact names arrive or change (paused while parked).
+  useReticulumPeerStore((s) => (isActive ? s.peersRevision : -1));
 
   const [filter, setFilter] = useState<GamesFilter>('all');
   const [challengeHash, setChallengeHash] = useState('');
   const [challengeApp, setChallengeApp] = useState<GamesAppId>('ttt');
-  const [confirmResign, setConfirmResign] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmResignSessionId, setConfirmResignSessionId] = useState<string | null>(null);
+  const [confirmDeleteSessionId, setConfirmDeleteSessionId] = useState<string | null>(null);
+  const confirmResign =
+    confirmResignSessionId !== null && confirmResignSessionId === selectedSessionId;
+  const confirmDelete =
+    confirmDeleteSessionId !== null && confirmDeleteSessionId === selectedSessionId;
   const boardWrapRef = useRef<HTMLDivElement>(null);
   const celebratedWinsRef = useRef<Set<string>>(new Set());
   const celebrationRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -467,7 +471,7 @@ export default function GamesPanel({ isActive }: GamesPanelProps) {
                     aria-label={t('gamesPanel.resignAria')}
                     disabled={actionBusy}
                     onClick={() => {
-                      setConfirmResign(true);
+                      setConfirmResignSessionId(selectedSession.session_id);
                     }}
                   >
                     {t('gamesPanel.resign')}
@@ -553,7 +557,7 @@ export default function GamesPanel({ isActive }: GamesPanelProps) {
                 aria-label={t('gamesPanel.deleteSessionAria')}
                 disabled={actionBusy}
                 onClick={() => {
-                  setConfirmDelete(true);
+                  setConfirmDeleteSessionId(selectedSession.session_id);
                 }}
               >
                 {t('gamesPanel.deleteSession')}
@@ -569,10 +573,10 @@ export default function GamesPanel({ isActive }: GamesPanelProps) {
           confirmLabel={t('gamesPanel.resign')}
           danger
           onCancel={() => {
-            setConfirmResign(false);
+            setConfirmResignSessionId(null);
           }}
           onConfirm={() => {
-            setConfirmResign(false);
+            setConfirmResignSessionId(null);
             handleCommand(GAMES_CMD.RESIGN);
           }}
         />
@@ -584,10 +588,10 @@ export default function GamesPanel({ isActive }: GamesPanelProps) {
           confirmLabel={t('gamesPanel.deleteSession')}
           danger
           onCancel={() => {
-            setConfirmDelete(false);
+            setConfirmDeleteSessionId(null);
           }}
           onConfirm={() => {
-            setConfirmDelete(false);
+            setConfirmDeleteSessionId(null);
             void deleteGamesSession(selectedSession.session_id);
           }}
         />
@@ -595,3 +599,5 @@ export default function GamesPanel({ isActive }: GamesPanelProps) {
     </div>
   );
 }
+
+export default memo(GamesPanel);

@@ -200,13 +200,13 @@ export function repairMeshcoreHydratedMessages(
       repairMeshcoreRoomUnknownSenderNames(
         repairMeshcoreChatWireTailGarbage(
           repairMeshcoreRoomStoredPostPayloads(
-            repairMeshcoreMisfiledRoomDmMessages(
-              repairMeshcoreHydratedDmRfDuplicates(
-                repairMeshcoreHydrationStaleRoomSends(
+            repairMeshcoreHydrationStaleRoomSends(
+              repairMeshcoreMisfiledRoomDmMessages(
+                repairMeshcoreHydratedDmRfDuplicates(
                   repairMeshcoreHydratedDmToNode(messages, selfNodeId),
                 ),
+                roomServerIds,
               ),
-              roomServerIds,
             ),
             pubKeyPrefixToNodeId,
           ),

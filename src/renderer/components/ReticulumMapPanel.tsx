@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import L from 'leaflet';
 import { ExternalLink, Globe, MapPin, RefreshCw } from 'lucide-react-motion';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Marker, Popup, useMap } from 'react-leaflet';
 
@@ -78,13 +78,17 @@ function buildMarkerIcon(color: string): L.DivIcon {
 
 export interface ReticulumMapPanelProps {
   stackConfigured: boolean;
+  isActive?: boolean;
   onPeerClick?: (peerHash: string) => void;
   onOpenRmapSettings?: () => void;
   onOpenAppGpsSettings?: () => void;
 }
 
-export default function ReticulumMapPanel({
+const EMPTY_PEERS_MAP: ReturnType<typeof useReticulumPeerStore.getState>['peers'] = new Map();
+
+function ReticulumMapPanel({
   stackConfigured,
+  isActive = true,
   onPeerClick,
   onOpenRmapSettings,
   onOpenAppGpsSettings,
@@ -107,7 +111,7 @@ export default function ReticulumMapPanel({
   const setLoading = useReticulumDiscoveryMapStore((s) => s.setLoading);
   const clearDiscovered = useReticulumDiscoveryMapStore((s) => s.clear);
 
-  const peers = useReticulumPeerStore((s) => s.peers);
+  const peers = useReticulumPeerStore((s) => (isActive ? s.peers : EMPTY_PEERS_MAP));
   const [filter, setFilter] = useState<RmapInterfaceFilter>('all');
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [flyTarget, setFlyTarget] = useState<MapFlyTarget | null>(null);
@@ -173,12 +177,16 @@ export default function ReticulumMapPanel({
   }, [clearDiscovered, setDiscovered, setLoading, stackConfigured]);
 
   useEffect(() => {
+    if (!isActive) return;
     void refresh();
-    const id = window.setInterval(() => void refresh(), REFRESH_MS);
+    const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void refresh();
+    }, REFRESH_MS);
     return () => {
       window.clearInterval(id);
     };
-  }, [refresh]);
+  }, [isActive, refresh]);
 
   const layout = useMemo(
     () => joinRmapDiscoveryWithPeers(discovered, [...peers.values()]),
@@ -607,3 +615,5 @@ export default function ReticulumMapPanel({
     </div>
   );
 }
+
+export default memo(ReticulumMapPanel);
