@@ -224,4 +224,45 @@ describe('ChatRfHopLabel', () => {
     prepareHopLabelForAxe(container, pill, HOP_LABEL_AMBER_400);
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('refreshes an open route tooltip live when hops or resolved repeater names update', () => {
+    const initialRoute: ChatMessageRouteView = {
+      kind: 'floodPath',
+      hops: [{ hash: 'F8F9', name: null, matchCount: 0 }],
+    };
+    const updatedRoute: ChatMessageRouteView = {
+      kind: 'floodPath',
+      hops: [
+        { hash: 'F8F9', name: 'Pikes Peak', matchCount: 1 },
+        { hash: 'D4D4', name: 'Cheyenne Mtn', matchCount: 1 },
+      ],
+    };
+    const msg = message('ch:0:live:x');
+    const { rerender } = render(
+      <ChatRfHopLabel
+        rxHops={1}
+        msg={msg}
+        senderName="AlexT1000"
+        routeDetail="floodPath"
+        describeRoute={() => initialRoute}
+      />,
+    );
+    const pill = screen.getByRole('button', { name: '1 hop, route details' });
+    fireEvent.mouseEnter(pill);
+    expect(screen.getByRole('tooltip').textContent).toContain('1. F8F9, unknown repeater');
+
+    rerender(
+      <ChatRfHopLabel
+        rxHops={2}
+        msg={msg}
+        senderName="AlexT1000"
+        routeDetail="floodPath"
+        describeRoute={() => updatedRoute}
+      />,
+    );
+    const liveText = screen.getByRole('tooltip').textContent;
+    expect(liveText).toContain('Reached you in 2 hops');
+    expect(liveText).toContain('1. Pikes Peak (F8F9)');
+    expect(liveText).toContain('2. Cheyenne Mtn (D4D4)');
+  });
 });

@@ -16,7 +16,7 @@ export function findInstantTooltipHost(start: EventTarget | null): HTMLElement |
   let el: Element | null = start;
   while (el && el !== document.documentElement) {
     if (el instanceof HTMLElement) {
-      const title = el.getAttribute('title');
+      const title = el.getAttribute('title') ?? el.getAttribute(INSTANT_TOOLTIP_STORED_ATTR);
       if (title?.trim()) return el;
     }
     el = el.parentElement;
@@ -27,7 +27,10 @@ export function findInstantTooltipHost(start: EventTarget | null): HTMLElement |
 function restoreNativeTitle(host: HTMLElement): void {
   const stored = host.getAttribute(INSTANT_TOOLTIP_STORED_ATTR);
   if (stored !== null) {
-    host.setAttribute('title', stored);
+    // Never clobber a fresher `title` written while the tooltip was open.
+    if (host.getAttribute('title') === null) {
+      host.setAttribute('title', stored);
+    }
     host.removeAttribute(INSTANT_TOOLTIP_STORED_ATTR);
   }
 }
@@ -43,26 +46,69 @@ export function attachGlobalInstantTooltipListeners(
   callbacks: GlobalInstantTooltipCallbacks,
 ): () => void {
   let activeHost: HTMLElement | null = null;
+  let isMutatingTitle = false;
+
+  const syncActiveHostTitle = (): void => {
+    if (!activeHost || isMutatingTitle) return;
+    const rawTitle = activeHost.getAttribute('title');
+    const nextText = rawTitle?.trim() ?? '';
+    if (!nextText) {
+      // The app cleared or removed `title` while open; drop the stale snapshot rather than restoring it.
+      activeHost.removeAttribute(INSTANT_TOOLTIP_STORED_ATTR);
+      titleObserver.disconnect();
+      activeHost = null;
+      callbacks.onHide();
+      return;
+    }
+    isMutatingTitle = true;
+    try {
+      activeHost.setAttribute(INSTANT_TOOLTIP_STORED_ATTR, rawTitle ?? nextText);
+      activeHost.removeAttribute('title');
+      titleObserver.takeRecords();
+    } finally {
+      isMutatingTitle = false;
+    }
+    callbacks.onShow(activeHost, nextText);
+  };
+
+  const titleObserver = new MutationObserver(() => {
+    syncActiveHostTitle();
+  });
 
   const hide = (): void => {
     if (activeHost) {
-      restoreNativeTitle(activeHost);
+      const host = activeHost;
+      const pendingRecords = titleObserver.takeRecords();
+      titleObserver.disconnect();
       activeHost = null;
+      if (pendingRecords.length > 0) {
+        // External code mutated `title` synchronously before the microtask observer flushed;
+        // preserve that newer DOM state instead of restoring the older stored snapshot.
+        host.removeAttribute(INSTANT_TOOLTIP_STORED_ATTR);
+      } else {
+        restoreNativeTitle(host);
+      }
     }
     callbacks.onHide();
   };
 
   const show = (host: HTMLElement): void => {
     if (activeHost === host) {
-      callbacks.onReposition(host);
+      if (titleObserver.takeRecords().length > 0) {
+        syncActiveHostTitle();
+      } else {
+        callbacks.onReposition(host);
+      }
       return;
     }
     hide();
-    const text = host.getAttribute('title')?.trim();
+    const rawTitle = host.getAttribute('title');
+    const text = rawTitle?.trim();
     if (!text) return;
-    host.setAttribute(INSTANT_TOOLTIP_STORED_ATTR, text);
+    host.setAttribute(INSTANT_TOOLTIP_STORED_ATTR, rawTitle ?? text);
     host.removeAttribute('title');
     activeHost = host;
+    titleObserver.observe(host, { attributes: true, attributeFilter: ['title'] });
     callbacks.onShow(host, text);
   };
 
@@ -98,7 +144,12 @@ export function attachGlobalInstantTooltipListeners(
   };
 
   const onReposition = (): void => {
-    if (activeHost) callbacks.onReposition(activeHost);
+    if (!activeHost) return;
+    if (!activeHost.isConnected) {
+      hide();
+      return;
+    }
+    callbacks.onReposition(activeHost);
   };
 
   const onClick = (event: MouseEvent): void => {

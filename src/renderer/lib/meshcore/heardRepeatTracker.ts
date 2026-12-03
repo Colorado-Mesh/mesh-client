@@ -42,8 +42,11 @@ interface PendingWindow {
   payloadIdentity?: MeshCorePathInvariantPayloadId;
 }
 
-/** Latest open listen window per identity. */
-const pendingByIdentity = new Map<IdentityId, PendingWindow>();
+/** Keep at most this many concurrent open listen windows per identity (120s TTL each). */
+const MAX_OPEN_WINDOWS_PER_IDENTITY = 8;
+
+/** Recent open listen windows per identity (oldest → newest). */
+const pendingByIdentity = new Map<IdentityId, PendingWindow[]>();
 
 /** Radio channel secrets by index, published by the MeshCore runtime. */
 const channelSecretsByIndex = new Map<number, Uint8Array>();
@@ -92,15 +95,21 @@ function grpTxtMatchesExpectation(
   return decoded.text === `${expect.senderName}: ${expect.wireText}`;
 }
 
-/** Drop the listen window for an identity (disconnect / session teardown). */
+/** Drop all listen windows for an identity (disconnect / session teardown). */
 export function clearHeardRepeatWindow(identityId: IdentityId): void {
   pendingByIdentity.delete(identityId);
 }
 
-/** Drop the listen window only when it still tracks `messageId`. */
+/** Drop the listen window matching `messageId` without disturbing other open sends. */
 export function clearHeardRepeatWindowIfMessage(identityId: IdentityId, messageId: string): void {
-  const w = pendingByIdentity.get(identityId);
-  if (w?.messageId === messageId) pendingByIdentity.delete(identityId);
+  const list = pendingByIdentity.get(identityId);
+  if (!list) return;
+  const next = list.filter((w) => w.messageId !== messageId);
+  if (next.length === 0) {
+    pendingByIdentity.delete(identityId);
+  } else if (next.length !== list.length) {
+    pendingByIdentity.set(identityId, next);
+  }
 }
 
 /** Keep the listen window message id in sync when the bubble id is renamed. */
@@ -110,9 +119,26 @@ export function renameHeardRepeatWindowMessageId(
   toMessageId: string,
 ): void {
   if (fromMessageId === toMessageId) return;
-  const w = pendingByIdentity.get(identityId);
-  if (w?.messageId !== fromMessageId) return;
-  pendingByIdentity.set(identityId, { ...w, messageId: toMessageId });
+  const list = pendingByIdentity.get(identityId);
+  if (!list?.some((w) => w.messageId === fromMessageId)) return;
+  pendingByIdentity.set(
+    identityId,
+    list.map((w) => (w.messageId === fromMessageId ? { ...w, messageId: toMessageId } : w)),
+  );
+}
+
+function activeWindows(identityId: IdentityId, now: number): PendingWindow[] {
+  const list = pendingByIdentity.get(identityId);
+  if (!list || list.length === 0) return [];
+  const live = list.filter((w) => now - w.openedAt <= w.windowMs);
+  if (live.length === 0) {
+    pendingByIdentity.delete(identityId);
+    return [];
+  }
+  if (live.length !== list.length) {
+    pendingByIdentity.set(identityId, live);
+  }
+  return live;
 }
 
 export function openHeardRepeatWindow(
@@ -122,31 +148,38 @@ export function openHeardRepeatWindow(
   openedAt: number = Date.now(),
   expect?: MeshcoreOwnChannelFloodExpectation,
 ): void {
-  const prev = pendingByIdentity.get(identityId);
-  if (prev) {
-    const expired = openedAt - prev.openedAt > prev.windowMs;
-    if (expired) {
-      pendingByIdentity.delete(identityId);
-    } else if (prev.messageId !== messageId) {
-      // One active window per identity: drop the prior bubble's empty confirmed seed so
-      // back-to-back channel sends do not leave orphan empty coverage for superseded ids.
-      const prior = useRelayCoverageStore.getState().coverageFor(identityId, prev.messageId);
-      if (
-        prior?.protocol === 'meshcore' &&
-        prior.mode === 'confirmed' &&
-        (prior.heardRepeaters?.length ?? 0) === 0
-      ) {
-        useRelayCoverageStore.getState().remove(identityId, prev.messageId);
-      }
+  const live = activeWindows(identityId, openedAt);
+  const prev = live.at(-1);
+  if (prev && prev.messageId !== messageId) {
+    // Drop the prior bubble's empty confirmed seed so back-to-back sends do not leave orphan
+    // empty coverage entries; if a late rebroadcast later matches prev's expectation/payload,
+    // recordMeshcoreRfRx will recreate its coverage entry with the credited repeaters.
+    const prior = useRelayCoverageStore.getState().coverageFor(identityId, prev.messageId);
+    if (
+      prior?.protocol === 'meshcore' &&
+      prior.mode === 'confirmed' &&
+      (prior.heardRepeaters?.length ?? 0) === 0
+    ) {
+      useRelayCoverageStore.getState().remove(identityId, prev.messageId);
     }
   }
-  pendingByIdentity.set(identityId, {
+  // Retain earlier windows that carry a payload identity or channel expectation so late
+  // rebroadcasts for an earlier message still credit after a follow-up message is sent.
+  const retained = live.filter(
+    (w) => w.messageId !== messageId && (w.payloadIdentity != null || w.expect != null),
+  );
+  retained.push({
     identityId,
     messageId,
     openedAt,
     windowMs,
     ...(expect ? { expect } : {}),
   });
+  const bounded =
+    retained.length > MAX_OPEN_WINDOWS_PER_IDENTITY
+      ? retained.slice(retained.length - MAX_OPEN_WINDOWS_PER_IDENTITY)
+      : retained;
+  pendingByIdentity.set(identityId, bounded);
   useRelayCoverageStore.getState().set(identityId, messageId, {
     protocol: 'meshcore',
     mode: 'confirmed',
@@ -154,22 +187,12 @@ export function openHeardRepeatWindow(
   });
 }
 
-function activeWindow(identityId: IdentityId, now: number): PendingWindow | null {
-  const w = pendingByIdentity.get(identityId);
-  if (!w) return null;
-  if (now - w.openedAt > w.windowMs) {
-    pendingByIdentity.delete(identityId);
-    return null;
-  }
-  return w;
-}
-
 /** True when a non-expired listen window is open for this identity (same rule as credit path). */
 export function hasOpenHeardRepeatWindow(
   identityId: IdentityId,
   now: number = Date.now(),
 ): boolean {
-  return activeWindow(identityId, now) != null;
+  return activeWindows(identityId, now).length > 0;
 }
 
 function prefixMatches(pubKey: Uint8Array, segment: Uint8Array): boolean {
@@ -315,30 +338,56 @@ export function recordMeshcoreRfRx(args: RecordMeshcoreRfRxArgs): void {
   } = args;
   const now = args.now ?? Date.now();
   if (!isOwnMeshcoreTx && !treatAsOwnChannelFlood) return;
-  const window = activeWindow(identityId, now);
-  if (!window) return;
+  const windows = activeWindows(identityId, now);
+  if (windows.length === 0) return;
 
   const incomingId = payloadIdentity ?? null;
-  if (!window.payloadIdentity && incomingId) {
-    // Bind from own TX, or from a GRP_TXT that decrypts to our own channel message.
-    const ownGrpTxt =
-      !isOwnMeshcoreTx &&
-      Boolean(treatAsOwnChannelFlood) &&
-      window.expect != null &&
-      grpTxtMatchesExpectation(incomingId.innerPayload, window.expect, window.windowMs);
-    if (isOwnMeshcoreTx || ownGrpTxt) {
-      window.payloadIdentity = incomingId;
-      pendingByIdentity.set(identityId, { ...window });
+  let target: PendingWindow | null = null;
+
+  // 1. Prefer an exact payload-identity match across any open window (newest first).
+  if (incomingId) {
+    for (let i = windows.length - 1; i >= 0; i--) {
+      const candidate = windows[i];
+      if (
+        candidate.payloadIdentity &&
+        meshCorePathInvariantPayloadIdsEqual(candidate.payloadIdentity, incomingId)
+      ) {
+        target = candidate;
+        break;
+      }
     }
   }
-  if (window.payloadIdentity) {
-    if (incomingId && !meshCorePathInvariantPayloadIdsEqual(window.payloadIdentity, incomingId)) {
-      return;
+
+  // 2. Otherwise match an unbound channel-flood window whose expectation decrypts this GRP_TXT.
+  if (!target && incomingId && !isOwnMeshcoreTx && treatAsOwnChannelFlood) {
+    for (let i = windows.length - 1; i >= 0; i--) {
+      const candidate = windows[i];
+      if (
+        !candidate.payloadIdentity &&
+        candidate.expect != null &&
+        grpTxtMatchesExpectation(incomingId.innerPayload, candidate.expect, candidate.windowMs)
+      ) {
+        candidate.payloadIdentity = incomingId;
+        target = candidate;
+        break;
+      }
     }
-  } else if (!isOwnMeshcoreTx) {
-    // Unconfirmed channel flood: may be anyone's traffic, never credit it.
-    return;
   }
+
+  // 3. Fall back to the latest open window for self-originated TX echoes (binding if unbound).
+  if (!target && isOwnMeshcoreTx) {
+    const latest = windows[windows.length - 1];
+    if (!latest.payloadIdentity) {
+      if (incomingId) {
+        latest.payloadIdentity = incomingId;
+      }
+      target = latest;
+    } else if (!incomingId) {
+      target = latest;
+    }
+  }
+
+  if (!target) return;
 
   if (pathBytes.length === 0) return;
 
@@ -346,7 +395,7 @@ export function recordMeshcoreRfRx(args: RecordMeshcoreRfRxArgs): void {
   if (segments.length === 0) return;
 
   const prev =
-    useRelayCoverageStore.getState().coverageFor(identityId, window.messageId)?.heardRepeaters ??
+    useRelayCoverageStore.getState().coverageFor(identityId, target.messageId)?.heardRepeaters ??
     [];
   const byId = new Map<number, HeardRepeater>(prev.map((r) => [r.nodeId, r]));
   let changed = false;
@@ -401,7 +450,7 @@ export function recordMeshcoreRfRx(args: RecordMeshcoreRfRxArgs): void {
 
   if (!changed && byId.size === prev.length) return;
 
-  useRelayCoverageStore.getState().set(identityId, window.messageId, {
+  useRelayCoverageStore.getState().set(identityId, target.messageId, {
     protocol: 'meshcore',
     mode: 'confirmed',
     heardRepeaters: [...byId.values()],
