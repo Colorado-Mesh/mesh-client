@@ -18,6 +18,11 @@ import {
   topologyGraphVisibleNodeCap,
   topologyHopFilterOptions,
 } from '@/renderer/lib/topologyGraphLimits';
+import {
+  clampTopologyMaxHops,
+  readTopologyMaxHops,
+  writeTopologyMaxHops,
+} from '@/renderer/lib/topologyMaxHopsStorage';
 import type { MeshNode, MeshProtocol } from '@/renderer/lib/types';
 import { useSvgPanZoom } from '@/renderer/lib/useSvgPanZoom';
 import { DIAGNOSTICS_GRAPH_DOCS_URL } from '@/shared/docsSite';
@@ -105,16 +110,30 @@ export default function PeerGraphPanel({
     relayCount: 0,
     demotedDirectCount: 0,
   });
-  const [maxHops, setMaxHops] = useState<number | null>(2);
+  const storageProtocol: MeshProtocol = protocol ?? 'meshtastic';
   const hopOptions = useMemo(() => topologyHopFilterOptions(hopLimitMax), [hopLimitMax]);
-  // Protocol switch (e.g. MeshCore 64 → Meshtastic 7) can leave a selected maxHops that is
-  // no longer in hopOptions; the <select> then looks like "Show all" while rebuildGraph still
-  // filters to the stale value. Clamp during render (React-approved props→state adjust).
-  if (maxHops != null && !hopOptions.includes(maxHops)) {
-    const clamped =
-      [...hopOptions].reverse().find((hops) => hops <= maxHops) ?? hopOptions[0] ?? null;
-    setMaxHops(clamped);
+  const [prevStorageProtocol, setPrevStorageProtocol] = useState<MeshProtocol>(storageProtocol);
+  const [maxHops, setMaxHops] = useState<number | null>(() =>
+    clampTopologyMaxHops(
+      readTopologyMaxHops(storageProtocol),
+      topologyHopFilterOptions(hopLimitMax),
+    ),
+  );
+  // Restore each protocol's saved hop preference when switching protocols, and clamp if
+  // hopLimitMax shrinks (e.g. MeshCore 64 → Meshtastic 7) so <select> never mismatches the filter.
+  if (prevStorageProtocol !== storageProtocol) {
+    setPrevStorageProtocol(storageProtocol);
+    setMaxHops(clampTopologyMaxHops(readTopologyMaxHops(storageProtocol), hopOptions));
+  } else if (maxHops != null && !hopOptions.includes(maxHops)) {
+    setMaxHops(clampTopologyMaxHops(maxHops, hopOptions));
   }
+  const handleMaxHopsChange = useCallback(
+    (next: number | null) => {
+      setMaxHops(next);
+      writeTopologyMaxHops(storageProtocol, next);
+    },
+    [storageProtocol],
+  );
   const { transform, resetView, bindSvgRef, onPointerDown, onPointerMove, onPointerUp } =
     useSvgPanZoom();
 
@@ -257,7 +276,7 @@ export default function PeerGraphPanel({
         <DocsSiteLink href={DIAGNOSTICS_GRAPH_DOCS_URL} aria-label={t('peerGraph.docsAria')} />
         <TopologyHopFilterControls
           maxHops={maxHops}
-          onMaxHopsChange={setMaxHops}
+          onMaxHopsChange={handleMaxHopsChange}
           maxHopsFilterLabel={t('peerGraph.maxHopsFilter')}
           maxHopsAllLabel={t('peerGraph.maxHopsAll')}
           maxHopsOptionLabel={(hops) => t('peerGraph.maxHopsOption', { count: hops })}
