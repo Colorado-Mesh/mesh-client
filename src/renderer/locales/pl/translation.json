@@ -4483,7 +4483,14 @@
       "restrictStatusOn_many": "Ograniczone do tożsamości {{count}}.",
       "allowExecutablePages": "Zezwalaj na strony wykonywalne",
       "allowExecutablePagesHint": "Uruchamia +x stron w obserwowanym folderze jako skrypty CGI z hostem PATH (limit czasu 10 s). Włącz tylko wtedy, gdy ufasz każdemu plikowi w tym folderze. Zmiana tego podczas udostępniania powoduje ponowne uruchomienie węzła Nomad.",
-      "allowExecutablePagesUnsupported": "Strony wykonywalne nie są obsługiwane w Windows."
+      "allowExecutablePagesUnsupported": "Strony wykonywalne nie są obsługiwane w Windows.",
+      "newPageHint": "Zapisano jako stronę .mu Micron (rozszerzenie .mu jest dodawane automatycznie, jeśli zostało pominięte). Używaj ukośników dla podfolderów, np. page/about.mu.",
+      "newPageConfirm": "Utwórz stronę",
+      "linkDialogTitle": "Wstaw odnośnik",
+      "linkTargetRequired": "Wprowadź ścieżkę strony lub identyfikator docelowy.",
+      "linkInsert": "Wstaw odnośnik",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Ostatnio słyszane",
     "sortHops": "Skoki",

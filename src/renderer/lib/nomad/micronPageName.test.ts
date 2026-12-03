@@ -1,6 +1,36 @@
 import { describe, expect, it } from 'vitest';
 
-import { isValidMicronPageName } from '@/renderer/lib/nomad/micronPageName';
+import {
+  isValidMicronPageName,
+  normalizeMicronPageNameInput,
+} from '@/renderer/lib/nomad/micronPageName';
+
+describe('normalizeMicronPageNameInput', () => {
+  it('appends .mu when the final segment has no extension', () => {
+    expect(normalizeMicronPageNameInput('notes')).toBe('notes.mu');
+    expect(normalizeMicronPageNameInput('  notes  ')).toBe('notes.mu');
+    expect(normalizeMicronPageNameInput('page/about')).toBe('page/about.mu');
+    expect(isValidMicronPageName(normalizeMicronPageNameInput('notes'))).toBe(true);
+    expect(isValidMicronPageName(normalizeMicronPageNameInput('page/about'))).toBe(true);
+  });
+
+  it('preserves explicit extensions so valid .mu passes and other extensions fail', () => {
+    expect(normalizeMicronPageNameInput('index.mu')).toBe('index.mu');
+    expect(normalizeMicronPageNameInput('INDEX.MU')).toBe('INDEX.MU');
+    expect(normalizeMicronPageNameInput('notes.txt')).toBe('notes.txt');
+    expect(isValidMicronPageName(normalizeMicronPageNameInput('notes.txt'))).toBe(false);
+  });
+
+  it('keeps empty, trailing-slash, and traversal inputs invalid', () => {
+    expect(normalizeMicronPageNameInput('')).toBe('');
+    expect(normalizeMicronPageNameInput('   ')).toBe('');
+    expect(normalizeMicronPageNameInput('page/')).toBe('page/');
+    expect(isValidMicronPageName(normalizeMicronPageNameInput('page/'))).toBe(false);
+    expect(isValidMicronPageName(normalizeMicronPageNameInput('..'))).toBe(false);
+    expect(isValidMicronPageName(normalizeMicronPageNameInput('../escape'))).toBe(false);
+    expect(isValidMicronPageName(normalizeMicronPageNameInput('/abs/notes'))).toBe(false);
+  });
+});
 
 describe('isValidMicronPageName', () => {
   it('accepts plain and nested .mu names', () => {

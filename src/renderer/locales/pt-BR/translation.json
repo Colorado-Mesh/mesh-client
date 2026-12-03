@@ -4409,7 +4409,14 @@
       "restrictRemoveError": "Não foi possível remover a restrição de acesso.",
       "allowExecutablePages": "Permitir páginas executáveis",
       "allowExecutablePagesHint": "Executa páginas +x na pasta monitorada como scripts CGI com seu host PATH (tempo limite de 10s). Ative apenas se você confiar em todos os arquivos dessa pasta. Alterar isso durante o serviço reinicia o nó Nomad.",
-      "allowExecutablePagesUnsupported": "Páginas executáveis ​​não são suportadas em Windows."
+      "allowExecutablePagesUnsupported": "Páginas executáveis ​​não são suportadas em Windows.",
+      "newPageHint": "Salvo como uma página .mu Micron (.mu é adicionado automaticamente se for omitido). Use barras para subpastas, como página/sobre.mu.",
+      "newPageConfirm": "Criar Página",
+      "linkDialogTitle": "Inserir ligação",
+      "linkTargetRequired": "Insira um caminho de página ou um hash de destino.",
+      "linkInsert": "Inserir ligação",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Último Ouvido",
     "sortHops": "Saltos",

@@ -4409,7 +4409,14 @@
       "restrictRemoveError": "Impossible de supprimer la restriction d'accès.",
       "allowExecutablePages": "Autoriser les pages exécutables",
       "allowExecutablePagesHint": "Exécute +x pages dans le dossier surveillé en tant que scripts CGI avec votre PATH hôte (délai d'expiration de 10 s). Activez-le uniquement si vous faites confiance à tous les fichiers de ce dossier. Changer cela pendant le service redémarre le nœud Nomad.",
-      "allowExecutablePagesUnsupported": "Les pages exécutables ne sont pas prises en charge sur Windows."
+      "allowExecutablePagesUnsupported": "Les pages exécutables ne sont pas prises en charge sur Windows.",
+      "newPageHint": "Enregistré en tant que page .mu Micron (.mu est ajouté automatiquement s'il est omis). Utilisez des barres obliques pour les sous-dossiers, comme page/about.mu.",
+      "newPageConfirm": "Créer une page",
+      "linkDialogTitle": "Insérer un lien",
+      "linkTargetRequired": "Saisissez un chemin de page ou un identifiant de destination.",
+      "linkInsert": "Insérer un lien",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Dernière écoute",
     "sortHops": "Sauts",

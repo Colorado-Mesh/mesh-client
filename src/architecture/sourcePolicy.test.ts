@@ -260,6 +260,31 @@ try {
     });
   });
 
+  describe('renderer-no-window-prompt', () => {
+    const rule = SOURCE_POLICY_RULES.find((r) => r.id === 'renderer-no-window-prompt');
+    const isFlagged = (source: string) => {
+      if (!rule?.forbid) throw new Error('renderer-no-window-prompt rule missing');
+      return rule.forbid.test(source);
+    };
+
+    it.each([
+      'openPromptModal()',
+      'dialog.prompt("foo")',
+      'const prompt = "hello";',
+      'setPromptOpen(true);',
+    ])('accepts %s', (source) => {
+      expect(isFlagged(source)).toBe(false);
+    });
+
+    it.each([
+      'window.prompt("Name", "index.mu")',
+      'globalThis.prompt("Name")',
+      'const v = prompt("Name");',
+    ])('rejects %s', (source) => {
+      expect(isFlagged(source)).toBe(true);
+    });
+  });
+
   /** Repo-wide gate: every `SOURCE_POLICY_RULES` include under src/ stays clean. */
   it('reports no violations against the current tree', () => {
     const violations = collectSourcePolicyViolations();

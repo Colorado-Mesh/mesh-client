@@ -4409,7 +4409,14 @@
       "restrictRemoveError": "Erişim kısıtlaması kaldırılamadı.",
       "allowExecutablePages": "Yürütülebilir sayfalara izin ver",
       "allowExecutablePagesHint": "Ana makinenizin PATH'i (10 saniye zaman aşımı) ile izlenen klasördeki +x sayfaları CGI komut dosyaları olarak çalıştırır. Yalnızca o klasördeki her dosyaya güveniyorsanız etkinleştirin. Sunum sırasında bunu değiştirmek Nomad düğümünü yeniden başlatır.",
-      "allowExecutablePagesUnsupported": "Yürütülebilir sayfalar Windows üzerinde desteklenmez."
+      "allowExecutablePagesUnsupported": "Yürütülebilir sayfalar Windows üzerinde desteklenmez.",
+      "newPageHint": ".mu Micron sayfası olarak kaydedildi (.mu, atlanırsa otomatik olarak eklenir). Alt klasörler için page/about.mu gibi eğik çizgiler kullanın.",
+      "newPageConfirm": "Sayfa oluştur",
+      "linkDialogTitle": "Bağlantı ekle",
+      "linkTargetRequired": "Bir sayfa yolu veya hedef karma değeri girin.",
+      "linkInsert": "Bağlantı ekle",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Son Duyma",
     "sortHops": "Hop",
