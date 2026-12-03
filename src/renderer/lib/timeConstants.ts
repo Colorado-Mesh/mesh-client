@@ -23,6 +23,9 @@ export {
 /** Bounded wait for a COI analysis-worker reply before rejecting the pending request. */
 export const ANALYSIS_WORKER_REQUEST_TIMEOUT_MS = 60 * MS_PER_SECOND;
 
+/** Longer toast lifetime when an actionable Reticulum propagation setup button is attached. */
+export const RETICULUM_NO_PROPAGATION_TOAST_DURATION_MS = 8 * MS_PER_SECOND;
+
 /**
  * Debounce before auto-reading MeshCore `owner.info` when the node detail modal opens,
  * so clicking through the contact list does not burst RF CLI traffic.

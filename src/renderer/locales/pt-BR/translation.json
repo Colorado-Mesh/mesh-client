@@ -5931,7 +5931,14 @@
     "establishRecoveryOpenInterfaces": "Open interfaces",
     "establishRecoveryOpenInterfacesAria": "Abrir Interfaces de Conexão para ajustar os backbones TCP",
     "syncRequestFailed": "A sincronização de propagação atingiu o nó, mas a solicitação não foi concluída. Ele tentará novamente na próxima sincronização.",
-    "syncEstablishTimeout": "A sincronização de propagação expirou ao estabelecer um link para este nó — pode ser lento ou inacessível. Outros nós ainda podem funcionar."
+    "syncEstablishTimeout": "A sincronização de propagação expirou ao estabelecer um link para este nó — pode ser lento ou inacessível. Outros nós ainda podem funcionar.",
+    "overviewHint": "Os nós de propagação retêm e encaminham LXMF DMs quando um par está offline ou não pode ser acessado diretamente. Para a maioria dos usuários, defina o modo de propagação como Automático — não é necessária nenhuma configuração manual de nó. Use o modo Manual apenas se quiser fixar um nó de propagação específico.",
+    "modeOffGuidanceHint": "A propagação está desativada (apenas DMs diretas). Alterne para Automático para entrega automática de DM offline ou para Manual para escolher um nó específico.",
+    "modeOffPreferredInactiveHint": "O modo de propagação está desativado, portanto, seu nó preferencial ainda não está ativo para DMs offline.",
+    "modeSwitchAuto": "Usar o modo automático (recomendado)",
+    "modeSwitchAutoAria": "Mudar o modo de propagação para Automático",
+    "modeSwitchManual": "Mudar para o Modo Manual.",
+    "modeSwitchManualAria": "Mudar o modo de propagação para Manual"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "Descoberta do RMAP v4",

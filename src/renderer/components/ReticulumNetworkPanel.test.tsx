@@ -703,4 +703,40 @@ describe('ReticulumNetworkPanel', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it('opens and scrolls Propagation nodes into view when propagationSectionOpenKey increments', async () => {
+    const scrollIntoView = vi
+      .spyOn(HTMLElement.prototype, 'scrollIntoView')
+      .mockImplementation(() => {});
+    try {
+      const { rerender } = render(
+        <ReticulumNetworkPanel
+          connecting={false}
+          onStartStack={async () => {}}
+          propagationSectionOpenKey={0}
+        />,
+      );
+      const summary = await screen.findByText('connectionPanel.reticulumPropagation.title');
+      const details = summary.closest('details');
+      expect(details).not.toBeNull();
+      expect(details?.open).toBe(false);
+
+      rerender(
+        <ReticulumNetworkPanel
+          connecting={false}
+          onStartStack={async () => {}}
+          propagationSectionOpenKey={1}
+        />,
+      );
+      await waitFor(() => {
+        const reopened = screen
+          .getByText('connectionPanel.reticulumPropagation.title')
+          .closest('details');
+        expect(reopened?.open).toBe(true);
+        expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+      });
+    } finally {
+      scrollIntoView.mockRestore();
+    }
+  });
 });

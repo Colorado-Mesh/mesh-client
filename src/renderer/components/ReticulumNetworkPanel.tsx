@@ -169,6 +169,17 @@ export function ReticulumNetworkPanel({
     });
 
   const [mnemonic, setMnemonic] = useState<string | null>(null);
+  const propagationSectionRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (propagationSectionOpenKey <= 0 || !sidecarApiReady) return;
+    const el = propagationSectionRef.current;
+    if (!el) return;
+    el.open = true;
+    if (typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [propagationSectionOpenKey, sidecarApiReady]);
   const [importPhrase, setImportPhrase] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [identityError, setIdentityError] = useState<string | null>(null);
@@ -1388,13 +1399,14 @@ export function ReticulumNetworkPanel({
             ) : null}
           </ReticulumCollapsibleSection>
 
-          <ReticulumCollapsibleSection
-            key={`propagation-${propagationSectionOpenKey}`}
+          <SettingsCollapsible
+            ref={propagationSectionRef}
             title={t('connectionPanel.reticulumPropagation.title')}
             defaultOpen={propagationSectionOpenKey > 0}
+            titleAs="span"
           >
             <ReticulumPropagationSection embedded onOpenInterfaces={onOpenInterfaces} />
-          </ReticulumCollapsibleSection>
+          </SettingsCollapsible>
 
           <ReticulumPnHostingDangerZone disabled={!sidecarApiReady} />
 

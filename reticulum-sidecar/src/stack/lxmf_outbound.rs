@@ -1318,9 +1318,10 @@ impl LxmfOutboundDriver {
         mut message: LxMessage,
     ) {
         message.mark_failed();
+        let owner_method = delivery_method_label(message.method);
         let method = Some(message.message_id())
             .map(|h| self.cascade_wire_delivery_method(h))
-            .unwrap_or_else(|| delivery_method_label(message.method));
+            .unwrap_or(owner_method);
         tracing::warn!(
             target: "lxmf-outbound",
             dest = %hex::encode(message.destination_hash()),
@@ -1334,7 +1335,9 @@ impl LxmfOutboundDriver {
             self.clear_pn_cascade_state(hash);
             self.direct_path_failovers.remove(&hash);
             self.pending_pn_deposits.remove(&hash);
-            self.clear_resumable_owned(&hash, method);
+            // Resumable rows are keyed by DeliveryMethod label ("direct"/"propagated"),
+            // never the wire "stored_locally" local-PN label.
+            self.clear_resumable_owned(&hash, owner_method);
             let _ = router.mark_outbound_failed(&hash);
             emit_outbound_status_detailed_with_attempts(
                 event_tx,
@@ -1364,6 +1367,7 @@ impl LxmfOutboundDriver {
         size_bytes: usize,
     ) {
         message.mark_failed();
+        let owner_method = delivery_method_label(message.method);
         let method = Some(message.message_id())
             .map(|h| self.cascade_wire_delivery_method(h))
             .unwrap_or("propagated");
@@ -1381,7 +1385,9 @@ impl LxmfOutboundDriver {
             self.clear_pn_cascade_state(hash);
             self.direct_path_failovers.remove(&hash);
             self.pending_pn_deposits.remove(&hash);
-            self.clear_resumable_owned(&hash, method);
+            // Resumable rows are keyed by DeliveryMethod label ("propagated"),
+            // separate from the wire "stored_locally" label used for status events.
+            self.clear_resumable_owned(&hash, owner_method);
             let _ = router.mark_outbound_failed(&hash);
             emit_outbound_status_detailed_with_attempts(
                 event_tx,
@@ -1447,19 +1453,56 @@ impl LxmfOutboundDriver {
         }
     }
 
-    /// Ensure the router has *some* outbound PN so Propagated dispatch can emit actions.
-    /// Does not retarget an already-set global — per-message targets use `pending_pn_targets`.
-    fn ensure_router_pn_for_dispatch(&self, router: &mut LxmRouter) {
-        if router.outbound_propagation_node.is_some() {
-            return;
+    /// Ensure the router has *some* valid outbound PN so Propagated dispatch can emit actions.
+    /// Does not retarget an already-set Preferred or still-valid cascade candidate — per-message
+    /// targets use `pending_pn_targets`. Replaces stale non-preferred PNs (e.g. after Ignore for
+    /// Auto or mode switch to Off).
+    pub(crate) fn ensure_router_pn_for_dispatch(&self, router: &mut LxmRouter) {
+        let ordered = self.ordered_pn_cascade();
+        if let Some(current) = router.outbound_propagation_node {
+            let valid = self.preferred_pn_hash == Some(current)
+                || ordered.iter().any(|c| c.hash == current);
+            if valid {
+                return;
+            }
+            router.set_outbound_propagation_node(None);
         }
         if let Some(preferred) = self.preferred_pn_hash {
             router.set_outbound_propagation_node(Some(preferred));
             return;
         }
-        if let Some(first) = self.ordered_pn_cascade().first().map(|c| c.hash) {
+        if let Some(first) = ordered.first().map(|c| c.hash) {
             router.set_outbound_propagation_node(Some(first));
         }
+    }
+
+    /// Record the initial PN chosen for an offline `DeliveryMethod::Propagated` send so:
+    /// - cascade failover advances to the next candidate instead of retrying this PN twice, and
+    /// - `local-prop` deposits in-process via `pn_cascade_local` rather than a loopback Link.
+    pub(crate) fn register_initial_propagated_target(
+        &mut self,
+        msg_hash: [u8; 32],
+        pn_hash: [u8; 16],
+    ) -> &'static str {
+        let is_local = self
+            .ordered_pn_cascade()
+            .iter()
+            .find(|c| c.hash == pn_hash)
+            .is_some_and(|c| c.is_local);
+        self.mark_pn_tried(msg_hash, pn_hash);
+        self.pending_pn_targets.insert(msg_hash, pn_hash);
+        if is_local {
+            self.pn_cascade_local.insert(msg_hash);
+            "stored_locally"
+        } else {
+            self.pn_cascade_local.remove(&msg_hash);
+            "propagated"
+        }
+    }
+
+    /// Undo `register_initial_propagated_target` if `router.try_send` rejects the message.
+    pub(crate) fn clear_propagated_target(&mut self, msg_hash: [u8; 32]) {
+        self.clear_pn_cascade_state(msg_hash);
     }
 
     /// Rewrite `DeliverOverLink.target` for propagated cascade when pending.
@@ -3969,6 +4012,190 @@ mod tests {
             1,
             "drain must not purge re-propagation inventory"
         );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ensure_router_pn_for_dispatch_arms_cascade_and_drops_stale_non_preferred() {
+        use lxmf_core::router::{LxmRouter, RouterConfig};
+
+        let (tx, _rx) = tokio::sync::mpsc::channel(4);
+        let id = Identity::new();
+        let mut driver = LxmfOutboundDriver::new(tx, &id, &"11".repeat(16));
+        let mut router = LxmRouter::new(RouterConfig::default());
+
+        let pn_a = [0xAA; 16];
+        let pn_b = [0xBB; 16];
+
+        // Empty cascade (e.g. mode Off): stays unarmed.
+        driver.ensure_router_pn_for_dispatch(&mut router);
+        assert_eq!(router.outbound_propagation_node, None);
+
+        // Auto / Manual without Preferred: arms first cascade candidate immediately.
+        driver.set_pn_cascade_candidates(vec![
+            PnCascadeCandidate {
+                hash: pn_a,
+                is_local: false,
+                is_discovered: true,
+                hops: Some(1),
+                medium: None,
+                id: "discovered-a".into(),
+            },
+            PnCascadeCandidate {
+                hash: pn_b,
+                is_local: false,
+                is_discovered: true,
+                hops: Some(2),
+                medium: None,
+                id: "discovered-b".into(),
+            },
+        ]);
+        driver.ensure_router_pn_for_dispatch(&mut router);
+        assert_eq!(router.outbound_propagation_node, Some(pn_a));
+
+        // Blacklisting / removing pn_a advances router PN to pn_b.
+        driver.set_pn_cascade_candidates(vec![PnCascadeCandidate {
+            hash: pn_b,
+            is_local: false,
+            is_discovered: true,
+            hops: Some(2),
+            medium: None,
+            id: "discovered-b".into(),
+        }]);
+        driver.ensure_router_pn_for_dispatch(&mut router);
+        assert_eq!(router.outbound_propagation_node, Some(pn_b));
+
+        // Clearing cascade (mode Off) disarms router PN.
+        driver.set_pn_cascade_candidates(Vec::new());
+        driver.ensure_router_pn_for_dispatch(&mut router);
+        assert_eq!(router.outbound_propagation_node, None);
+    }
+
+    #[test]
+    fn register_initial_propagated_target_marks_local_prop_for_in_process_deposit() {
+        let (tx, _rx) = tokio::sync::mpsc::channel(4);
+        let id = Identity::new();
+        let mut driver = LxmfOutboundDriver::new(tx, &id, &"22".repeat(16));
+        let local_pn = [0xCC; 16];
+        let remote_pn = [0xDD; 16];
+        let msg_local = [0x01; 32];
+        let msg_remote = [0x02; 32];
+
+        driver.set_pn_cascade_candidates(vec![
+            PnCascadeCandidate {
+                hash: remote_pn,
+                is_local: false,
+                is_discovered: true,
+                hops: Some(1),
+                medium: None,
+                id: "discovered-remote".into(),
+            },
+            PnCascadeCandidate {
+                hash: local_pn,
+                is_local: true,
+                is_discovered: false,
+                hops: Some(0),
+                medium: None,
+                id: "local-prop".into(),
+            },
+        ]);
+
+        assert_eq!(
+            driver.register_initial_propagated_target(msg_remote, remote_pn),
+            "propagated"
+        );
+        assert!(!driver.pn_cascade_local.contains(&msg_remote));
+        assert_eq!(driver.pending_pn_targets.get(&msg_remote), Some(&remote_pn));
+
+        assert_eq!(
+            driver.register_initial_propagated_target(msg_local, local_pn),
+            "stored_locally"
+        );
+        assert!(driver.pn_cascade_local.contains(&msg_local));
+        assert_eq!(driver.pending_pn_targets.get(&msg_local), Some(&local_pn));
+
+        driver.clear_propagated_target(msg_local);
+        assert!(!driver.pn_cascade_local.contains(&msg_local));
+        assert!(!driver.pending_pn_targets.contains_key(&msg_local));
+    }
+
+    #[test]
+    fn too_large_for_propagation_on_local_pn_clears_propagated_resumable_row() {
+        use std::sync::Arc;
+
+        use lxmf_core::constants::DeliveryMethod;
+        use lxmf_core::router::{LxmRouter, RouterConfig};
+        use rns_identity::destination::Destination;
+
+        use crate::stack::lxmf_compose;
+        use crate::stack::lxmf_resumable_store::LxmfResumableStore;
+
+        let dir = std::env::temp_dir().join(format!(
+            "mesh-client-resumable-local-pn-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let store = Arc::new(LxmfResumableStore::open(dir.join("lxmf_resumable.db")).expect("db"));
+
+        let (tx, _rx) = tokio::sync::mpsc::channel(4);
+        let sender = Identity::new();
+        let peer = Identity::new();
+        let sender_delivery =
+            Destination::hash_from_name_and_identity("lxmf.delivery", Some(&sender.hash));
+        let peer_delivery =
+            Destination::hash_from_name_and_identity("lxmf.delivery", Some(&peer.hash));
+        let local_pn = [0xEE; 16];
+
+        let mut driver = LxmfOutboundDriver::new(tx, &sender, &hex::encode(sender_delivery));
+        driver.set_resumable_store(Arc::clone(&store));
+        driver.set_pn_cascade_candidates(vec![PnCascadeCandidate {
+            hash: local_pn,
+            is_local: true,
+            is_discovered: false,
+            hops: Some(0),
+            medium: None,
+            id: "local-prop".into(),
+        }]);
+
+        let draft = lxmf_compose::test_support::draft(
+            peer_delivery,
+            sender_delivery,
+            "",
+            "oversize local pn",
+            DeliveryMethod::Propagated,
+        );
+        let msg =
+            lxmf_compose::test_support::finalize(draft, &sender.get_signing_key().expect("sk"));
+        let msg_hash = msg.message_id();
+        let msg_hash_hex = hex::encode(msg_hash);
+        // sign_persist_finalize persists the row under the DeliveryMethod label ("propagated").
+        store
+            .upsert(&msg_hash_hex, "propagated", b"resumable-bytes")
+            .expect("upsert");
+        assert_eq!(
+            driver.register_initial_propagated_target(msg_hash, local_pn),
+            "stored_locally"
+        );
+
+        let mut router = LxmRouter::new(RouterConfig::default());
+        let (event_tx, mut event_rx) = broadcast::channel(8);
+        driver.emit_outbound_failed_too_large_for_propagation(
+            &mut router,
+            &event_tx,
+            msg,
+            256 * 1024,
+            300 * 1024,
+        );
+
+        assert!(
+            store.get(&msg_hash_hex).expect("get").is_none(),
+            "terminal too-large failure must remove the propagated resumable row even for local-prop"
+        );
+        let frame = event_rx.try_recv().expect("status event");
+        assert!(frame.contains("\"delivery_method\":\"stored_locally\""));
+        assert!(frame.contains("\"error\":\"message_too_large_for_propagation\""));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -5931,7 +5931,14 @@
     "establishRecoveryOpenInterfaces": "Interfacce Aperte",
     "establishRecoveryOpenInterfacesAria": "Apri le interfacce di connessione per regolare i backbone TCP",
     "syncRequestFailed": "La sincronizzazione della propagazione ha raggiunto il nodo, ma la richiesta non è stata completata. Riproveremo alla prossima sincronizzazione.",
-    "syncEstablishTimeout": "Timeout della sincronizzazione della propagazione durante la creazione di un collegamento a questo nodo: potrebbe essere lento o irraggiungibile. Altri nodi potrebbero ancora funzionare."
+    "syncEstablishTimeout": "Timeout della sincronizzazione della propagazione durante la creazione di un collegamento a questo nodo: potrebbe essere lento o irraggiungibile. Altri nodi potrebbero ancora funzionare.",
+    "overviewHint": "I nodi di propagazione trattengono e inoltrano i messaggi diretti LXMF quando un peer è offline o non è direttamente raggiungibile. Per la maggior parte degli utenti, imposta la modalità di propagazione su Automatica: non è necessaria alcuna configurazione manuale del nodo. Utilizza la modalità Manuale solo se desideri bloccare un nodo di propagazione specifico.",
+    "modeOffGuidanceHint": "La propagazione è disattivata (solo DM diretti). Passa a Auto per la consegna automatica dei messaggi diretti offline o a Manuale per selezionare un nodo specifico.",
+    "modeOffPreferredInactiveHint": "La modalità di propagazione è disattivata, quindi il tuo nodo preferito non è ancora attivo per i messaggi diretti offline.",
+    "modeSwitchAuto": "Usa modalità automatica (consigliata)",
+    "modeSwitchAutoAria": "Passa alla modalità di propagazione automatica",
+    "modeSwitchManual": "Passaggio alla modalità manuale.",
+    "modeSwitchManualAria": "Passa alla modalità di propagazione manuale"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "Scoperta RMAP v4",

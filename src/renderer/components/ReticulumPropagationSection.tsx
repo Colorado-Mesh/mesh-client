@@ -482,6 +482,71 @@ export default function ReticulumPropagationSection({
           }}
         />
       )}
+      <p className="text-muted text-xs">{t('reticulumPropagation.overviewHint')}</p>
+      <div data-setting-anchor="radio.reticulumPropagation.mode" className="space-y-1">
+        <label htmlFor="reticulum-propagation-mode" className="text-muted text-xs">
+          {t('reticulumPropagation.modeLabel')}
+        </label>
+        <select
+          id="reticulum-propagation-mode"
+          value={mode}
+          disabled={sync.active}
+          onChange={(e) => {
+            handleModeChange(e.target.value as ReticulumPropagationMode);
+          }}
+          className={`${SELECT_BOX_CLASS} w-full max-w-md`}
+          aria-label={t('reticulumPropagation.modeAria')}
+          aria-describedby="reticulum-propagation-mode-help"
+        >
+          <option value="off" title={t('reticulumPropagation.modeHelpOff')}>
+            {t('reticulumPropagation.modeOff')}
+          </option>
+          <option value="auto" title={t('reticulumPropagation.modeHelpAuto')}>
+            {t('reticulumPropagation.modeAuto')}
+          </option>
+          <option value="manual" title={t('reticulumPropagation.modeHelpManual')}>
+            {t('reticulumPropagation.modeManual')}
+          </option>
+        </select>
+        <p id="reticulum-propagation-mode-help" className="text-muted text-xs">
+          {t(modeHelpKey)}
+        </p>
+        {mode === 'off' ? (
+          <div className="mt-2 rounded-lg border border-orange-700/50 bg-orange-900/20 px-3 py-2 text-xs text-orange-100">
+            <p>
+              {preferredId != null
+                ? t('reticulumPropagation.modeOffPreferredInactiveHint')
+                : t('reticulumPropagation.modeOffGuidanceHint')}
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={sync.active}
+                className="font-medium text-orange-200 underline hover:text-orange-100 disabled:opacity-40"
+                aria-label={t('reticulumPropagation.modeSwitchAutoAria')}
+                onClick={() => {
+                  handleModeChange('auto');
+                }}
+              >
+                {t('reticulumPropagation.modeSwitchAuto')}
+              </button>
+              {preferredId != null ? (
+                <button
+                  type="button"
+                  disabled={sync.active}
+                  className="font-medium text-orange-200 underline hover:text-orange-100 disabled:opacity-40"
+                  aria-label={t('reticulumPropagation.modeSwitchManualAria')}
+                  onClick={() => {
+                    handleModeChange('manual');
+                  }}
+                >
+                  {t('reticulumPropagation.modeSwitchManual')}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </div>
       <div className="space-y-1">
         <label
           data-setting-anchor="radio.reticulumPropagation.showChatNotice"
@@ -725,35 +790,6 @@ export default function ReticulumPropagationSection({
           );
         })}
       </ul>
-      <div data-setting-anchor="radio.reticulumPropagation.mode" className="mt-3 space-y-1">
-        <label htmlFor="reticulum-propagation-mode" className="text-muted text-xs">
-          {t('reticulumPropagation.modeLabel')}
-        </label>
-        <select
-          id="reticulum-propagation-mode"
-          value={mode}
-          disabled={sync.active}
-          onChange={(e) => {
-            handleModeChange(e.target.value as ReticulumPropagationMode);
-          }}
-          className={`${SELECT_BOX_CLASS} w-full max-w-md`}
-          aria-label={t('reticulumPropagation.modeAria')}
-          aria-describedby="reticulum-propagation-mode-help"
-        >
-          <option value="off" title={t('reticulumPropagation.modeHelpOff')}>
-            {t('reticulumPropagation.modeOff')}
-          </option>
-          <option value="auto" title={t('reticulumPropagation.modeHelpAuto')}>
-            {t('reticulumPropagation.modeAuto')}
-          </option>
-          <option value="manual" title={t('reticulumPropagation.modeHelpManual')}>
-            {t('reticulumPropagation.modeManual')}
-          </option>
-        </select>
-        <p id="reticulum-propagation-mode-help" className="text-muted text-xs">
-          {t(modeHelpKey)}
-        </p>
-      </div>
       <div
         data-setting-anchor="radio.reticulumPropagation.autoSyncInterval"
         className="mt-3 space-y-1"

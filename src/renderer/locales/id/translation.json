@@ -5931,7 +5931,14 @@
     "establishRecoveryOpenInterfaces": "Buka Antarmuka",
     "establishRecoveryOpenInterfacesAria": "Buka Antarmuka Koneksi untuk menyesuaikan backbone TCP",
     "syncRequestFailed": "Sinkronisasi propagasi mencapai simpul, tetapi permintaan tidak selesai. Ini akan mencoba lagi pada sinkronisasi berikutnya.",
-    "syncEstablishTimeout": "Waktu sinkronisasi propagasi habis saat membuat tautan ke simpul ini — mungkin lambat atau tidak dapat dijangkau. Node lain mungkin masih berfungsi."
+    "syncEstablishTimeout": "Waktu sinkronisasi propagasi habis saat membuat tautan ke simpul ini — mungkin lambat atau tidak dapat dijangkau. Node lain mungkin masih berfungsi.",
+    "overviewHint": "Node propagasi menahan dan meneruskan LXMF DM ketika peer sedang offline atau tidak dapat dijangkau secara langsung. Untuk sebagian besar pengguna, atur Mode propagasi ke Otomatis — tidak perlu pengaturan node manual. Gunakan Manual hanya jika Anda ingin menyematkan node propagasi tertentu.",
+    "modeOffGuidanceHint": "Perambatan Nonaktif (hanya DM langsung). Beralih ke Otomatis untuk pengiriman DM offline otomatis, atau Manual untuk memilih node tertentu.",
+    "modeOffPreferredInactiveHint": "Mode propagasi Nonaktif, jadi node Pilihan Anda belum aktif untuk DM offline.",
+    "modeSwitchAuto": "Otomatis (Disarankan)",
+    "modeSwitchAutoAria": "Ubah mode propagasi menjadi Otomatis",
+    "modeSwitchManual": "Beralih ke Manual",
+    "modeSwitchManualAria": "Ubah mode propagasi ke Manual"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "Penemuan RMAP v4",

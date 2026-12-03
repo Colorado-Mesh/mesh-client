@@ -508,6 +508,7 @@ import { nodeRecordsToMeshNodeMap } from './lib/storeRecordAdapters';
 import { TAB_SLOT_IDS, type TabSlotId } from './lib/tabSlotIds';
 import { applyThemeColors, consumeThemeColorResetNotice, loadThemeColors } from './lib/themeColors';
 import { applyThemeSurface, loadThemeSurfaceId } from './lib/themePresets';
+import { RETICULUM_NO_PROPAGATION_TOAST_DURATION_MS } from './lib/timeConstants';
 import type {
   ChatMessage,
   ConfigTargetContext,
@@ -1575,10 +1576,17 @@ function AppContent() {
   }, [meshcoreIdentityId]);
 
   useRrcStartupAutoConnect();
-  const sendMessage = useSendMessage(focusedIdentityId);
+  const openReticulumPropagationSettingsRef = useRef<() => void>(() => {});
+  const openReticulumPropagationSettings = useCallback(() => {
+    openReticulumPropagationSettingsRef.current();
+  }, []);
+  const sendMessage = useSendMessage(focusedIdentityId, openReticulumPropagationSettings);
   const sendMeshtasticMessage = useSendMessage(meshtasticIdentityId);
   const sendMeshcoreMessage = useSendMessage(meshcoreIdentityId);
-  const sendReticulumMessage = useSendMessage(reticulumIdentityId);
+  const sendReticulumMessage = useSendMessage(
+    reticulumIdentityId,
+    openReticulumPropagationSettings,
+  );
   const sendMeshcomMessage = useSendMessage(meshcomIdentityId);
   const meshtasticConnectionView = useConnectionView(meshtasticIdentityId);
   const meshcoreConnectionView = useConnectionView(meshcoreIdentityId);
@@ -2347,7 +2355,10 @@ function AppContent() {
   );
   const meshtasticSendMessage = useSendMessage(meshtasticIdentityId);
   const meshcoreSendMessage = useSendMessage(meshcoreIdentityId);
-  const reticulumSendMessage = useSendMessage(reticulumIdentityId);
+  const reticulumSendMessage = useSendMessage(
+    reticulumIdentityId,
+    openReticulumPropagationSettings,
+  );
   const meshcomSendMessage = useSendMessage(meshcomIdentityId);
   const outboxSendFnByProtocol = useMemo(() => {
     const wrap =
@@ -3456,15 +3467,39 @@ function AppContent() {
 
   const [reticulumPropagationNavKey, setReticulumPropagationNavKey] = useState(0);
   const handleOpenReticulumPropagationSettings = useCallback(() => {
-    const radioTabIndex = findFilteredTabIndexForPanel(
-      selectByProtocol(tabsByProtocol, 'reticulum'),
-      RADIO_TAB_PANEL_INDEX,
-    );
-    if (radioTabIndex >= 0) {
-      setActiveTab(radioTabIndex);
+    const reticulumTabs = selectByProtocol(tabsByProtocol, 'reticulum');
+    const radioTabIndex = findFilteredTabIndexForPanel(reticulumTabs, RADIO_TAB_PANEL_INDEX);
+    if (protocol !== 'reticulum') {
+      lastTabByProtocol.current.set(protocol, activeTab);
+      lastPanelByProtocol.current.set(protocol, activePanelIndex);
+      const nextTab = radioTabIndex >= 0 ? radioTabIndex : 0;
+      scheduleProtocolCommit({
+        pending: 'reticulum',
+        nextProtocol: 'reticulum',
+        nextTab,
+        destinationPanel: reticulumTabs.tabIndexToPanelIndex[nextTab] ?? null,
+        protocolChanged: true,
+        enablePeers: selectByProtocol(capabilitiesByProtocol, 'reticulum').hasReticulumPeersList,
+      });
+    } else {
+      beginProtocolSwitch();
+      setPendingProtocolSelection(null);
+      if (radioTabIndex >= 0) {
+        setActiveTab(radioTabIndex);
+      }
     }
     setReticulumPropagationNavKey((key) => key + 1);
-  }, [tabsByProtocol]);
+  }, [
+    activePanelIndex,
+    activeTab,
+    capabilitiesByProtocol,
+    protocol,
+    scheduleProtocolCommit,
+    tabsByProtocol,
+  ]);
+  useEffect(() => {
+    openReticulumPropagationSettingsRef.current = handleOpenReticulumPropagationSettings;
+  }, [handleOpenReticulumPropagationSettings]);
 
   const handleRefreshReticulumDiagnostics = useCallback(() => {
     void reticulumRuntime.syncDiagnostics?.();
@@ -5876,7 +5911,17 @@ function AppContent() {
             addToast(t('chatPanel.voiceMemo.tooLargeForWire'), 'warning');
           },
           onNoPropagationNode: () => {
-            addToast(t('chatPanel.reticulumNoPropagationNode'), 'error');
+            addToast(
+              t('chatPanel.reticulumNoPropagationNode'),
+              'error',
+              RETICULUM_NO_PROPAGATION_TOAST_DURATION_MS,
+              {
+                action: {
+                  label: t('reticulumPropagation.notice.openSettings'),
+                  onClick: openReticulumPropagationSettings,
+                },
+              },
+            );
           },
           onTooLargeForPropagation: () => {
             addToast(t('chatPanel.voiceMemo.tooLargeForPropagation'), 'info');
@@ -5907,7 +5952,7 @@ function AppContent() {
           addToast(t('chatPanel.voiceMemo.startFailed'), 'error');
         });
     },
-    [reticulumIdentityId, addToast, t],
+    [reticulumIdentityId, addToast, openReticulumPropagationSettings, t],
   );
   const handleRememberMeshcoreFloodScopePreset = useCallback((hashtag: string) => {
     setMeshcoreFloodScopePresets((prev) => rememberMeshcoreFloodScopePreset(prev, hashtag));
@@ -6888,7 +6933,7 @@ function AppContent() {
                                     }
                                     onOpenPropagationSettings={
                                       chatProtocol === 'reticulum'
-                                        ? handleOpenReticulumPropagationSettings
+                                        ? openReticulumPropagationSettings
                                         : undefined
                                     }
                                     reticulumStackLive={
