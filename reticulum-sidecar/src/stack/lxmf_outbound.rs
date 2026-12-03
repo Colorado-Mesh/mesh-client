@@ -1318,9 +1318,10 @@ impl LxmfOutboundDriver {
         mut message: LxMessage,
     ) {
         message.mark_failed();
+        let owner_method = delivery_method_label(message.method);
         let method = Some(message.message_id())
             .map(|h| self.cascade_wire_delivery_method(h))
-            .unwrap_or_else(|| delivery_method_label(message.method));
+            .unwrap_or(owner_method);
         tracing::warn!(
             target: "lxmf-outbound",
             dest = %hex::encode(message.destination_hash()),
@@ -1334,7 +1335,9 @@ impl LxmfOutboundDriver {
             self.clear_pn_cascade_state(hash);
             self.direct_path_failovers.remove(&hash);
             self.pending_pn_deposits.remove(&hash);
-            self.clear_resumable_owned(&hash, method);
+            // Resumable rows are keyed by DeliveryMethod label ("direct"/"propagated"),
+            // never the wire "stored_locally" local-PN label.
+            self.clear_resumable_owned(&hash, owner_method);
             let _ = router.mark_outbound_failed(&hash);
             emit_outbound_status_detailed_with_attempts(
                 event_tx,
@@ -1364,6 +1367,7 @@ impl LxmfOutboundDriver {
         size_bytes: usize,
     ) {
         message.mark_failed();
+        let owner_method = delivery_method_label(message.method);
         let method = Some(message.message_id())
             .map(|h| self.cascade_wire_delivery_method(h))
             .unwrap_or("propagated");
@@ -1381,7 +1385,9 @@ impl LxmfOutboundDriver {
             self.clear_pn_cascade_state(hash);
             self.direct_path_failovers.remove(&hash);
             self.pending_pn_deposits.remove(&hash);
-            self.clear_resumable_owned(&hash, method);
+            // Resumable rows are keyed by DeliveryMethod label ("propagated"),
+            // separate from the wire "stored_locally" label used for status events.
+            self.clear_resumable_owned(&hash, owner_method);
             let _ = router.mark_outbound_failed(&hash);
             emit_outbound_status_detailed_with_attempts(
                 event_tx,
@@ -4112,5 +4118,85 @@ mod tests {
         driver.clear_propagated_target(msg_local);
         assert!(!driver.pn_cascade_local.contains(&msg_local));
         assert!(!driver.pending_pn_targets.contains_key(&msg_local));
+    }
+
+    #[test]
+    fn too_large_for_propagation_on_local_pn_clears_propagated_resumable_row() {
+        use std::sync::Arc;
+
+        use lxmf_core::constants::DeliveryMethod;
+        use lxmf_core::router::{LxmRouter, RouterConfig};
+        use rns_identity::destination::Destination;
+
+        use crate::stack::lxmf_compose;
+        use crate::stack::lxmf_resumable_store::LxmfResumableStore;
+
+        let dir = std::env::temp_dir().join(format!(
+            "mesh-client-resumable-local-pn-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let store = Arc::new(LxmfResumableStore::open(dir.join("lxmf_resumable.db")).expect("db"));
+
+        let (tx, _rx) = tokio::sync::mpsc::channel(4);
+        let sender = Identity::new();
+        let peer = Identity::new();
+        let sender_delivery =
+            Destination::hash_from_name_and_identity("lxmf.delivery", Some(&sender.hash));
+        let peer_delivery =
+            Destination::hash_from_name_and_identity("lxmf.delivery", Some(&peer.hash));
+        let local_pn = [0xEE; 16];
+
+        let mut driver = LxmfOutboundDriver::new(tx, &sender, &hex::encode(sender_delivery));
+        driver.set_resumable_store(Arc::clone(&store));
+        driver.set_pn_cascade_candidates(vec![PnCascadeCandidate {
+            hash: local_pn,
+            is_local: true,
+            is_discovered: false,
+            hops: Some(0),
+            medium: None,
+            id: "local-prop".into(),
+        }]);
+
+        let draft = lxmf_compose::test_support::draft(
+            peer_delivery,
+            sender_delivery,
+            "",
+            "oversize local pn",
+            DeliveryMethod::Propagated,
+        );
+        let msg =
+            lxmf_compose::test_support::finalize(draft, &sender.get_signing_key().expect("sk"));
+        let msg_hash = msg.message_id();
+        let msg_hash_hex = hex::encode(msg_hash);
+        // sign_persist_finalize persists the row under the DeliveryMethod label ("propagated").
+        store
+            .upsert(&msg_hash_hex, "propagated", b"resumable-bytes")
+            .expect("upsert");
+        assert_eq!(
+            driver.register_initial_propagated_target(msg_hash, local_pn),
+            "stored_locally"
+        );
+
+        let mut router = LxmRouter::new(RouterConfig::default());
+        let (event_tx, mut event_rx) = broadcast::channel(8);
+        driver.emit_outbound_failed_too_large_for_propagation(
+            &mut router,
+            &event_tx,
+            msg,
+            256 * 1024,
+            300 * 1024,
+        );
+
+        assert!(
+            store.get(&msg_hash_hex).expect("get").is_none(),
+            "terminal too-large failure must remove the propagated resumable row even for local-prop"
+        );
+        let frame = event_rx.try_recv().expect("status event");
+        assert!(frame.contains("\"delivery_method\":\"stored_locally\""));
+        assert!(frame.contains("\"error\":\"message_too_large_for_propagation\""));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

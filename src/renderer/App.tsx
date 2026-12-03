@@ -5914,7 +5914,7 @@ function AppContent() {
               {
                 action: {
                   label: t('reticulumPropagation.notice.openSettings'),
-                  onClick: handleOpenReticulumPropagationSettings,
+                  onClick: openReticulumPropagationSettings,
                 },
               },
             );
@@ -5948,7 +5948,7 @@ function AppContent() {
           addToast(t('chatPanel.voiceMemo.startFailed'), 'error');
         });
     },
-    [reticulumIdentityId, addToast, handleOpenReticulumPropagationSettings, t],
+    [reticulumIdentityId, addToast, openReticulumPropagationSettings, t],
   );
   const handleRememberMeshcoreFloodScopePreset = useCallback((hashtag: string) => {
     setMeshcoreFloodScopePresets((prev) => rememberMeshcoreFloodScopePreset(prev, hashtag));
@@ -6929,7 +6929,7 @@ function AppContent() {
                                     }
                                     onOpenPropagationSettings={
                                       chatProtocol === 'reticulum'
-                                        ? handleOpenReticulumPropagationSettings
+                                        ? openReticulumPropagationSettings
                                         : undefined
                                     }
                                     reticulumStackLive={
