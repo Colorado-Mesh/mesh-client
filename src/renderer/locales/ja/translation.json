@@ -888,7 +888,8 @@
       "noSavedRoomCredential": "保存されたルームのパスワードはありません。まずルームにログインします。",
       "mqttOriginReactionUnsupported": "MQTTのみのメッセージへの応答はサポートされていません。代わりに通常の返信を送信してください。",
       "networkAckTimeout": "ネットワークからの確認応答はまだありません。",
-      "networkAckFailed": "ネットワークはこのメッセージを認識しませんでした。"
+      "networkAckFailed": "ネットワークはこのメッセージを認識しませんでした。",
+      "meshcomReactionUnsupported": "MeshCom ではリアクションはサポートされていません。代わりに絵文字をメッセージとして送信してください。"
     },
     "reticulumDmDestHashesAria": "宛先LXMFとIDハッシュ",
     "reticulumDmLxmfPrefix": "LXMF {{prefix}} …",
@@ -2377,7 +2378,8 @@
       "admin": "管理者",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "ポート{{port}}"
+      "generic": "ポート{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "信号",
     "senderLabel": "送信者",

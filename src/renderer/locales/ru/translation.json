@@ -920,7 +920,8 @@
       "noSavedRoomCredential": "Нет сохраненного пароля комнаты. Сначала войдите в комнату.",
       "mqttOriginReactionUnsupported": "Реакции на сообщения только MQTT не поддерживаются. Вместо этого отправьте обычный ответ.",
       "networkAckTimeout": "Подтверждения от сети пока нет.",
-      "networkAckFailed": "Сеть не подтвердила это сообщение."
+      "networkAckFailed": "Сеть не подтвердила это сообщение.",
+      "meshcomReactionUnsupported": "Реакции не поддерживаются в MeshCom. Отправьте эмодзи как сообщение."
     },
     "reticulumDmDestHashesAria": "Целевой LXMF и хэши удостоверений",
     "reticulumDmLxmfPrefix": "LXMF {{prefix}}…",
@@ -2419,7 +2420,8 @@
       "admin": "Админ",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "Порт{{port}}"
+      "generic": "Порт{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "Сигнал",
     "senderLabel": "Отправитель",

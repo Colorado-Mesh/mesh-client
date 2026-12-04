@@ -14,7 +14,11 @@ import {
   meshCorePathInvariantPayloadIdHex,
   parseMeshCoreRfPacket,
 } from '../../../shared/meshcoreRfPacketParse';
-import { meshCorePayloadTypeNibble } from '../../../shared/meshcoreRfPath';
+import {
+  MESHCORE_PAYLOAD_TYPE_ANON_REQ_NIBBLE,
+  MESHCORE_PAYLOAD_TYPE_REQ_NIBBLE,
+  meshCorePayloadTypeNibble,
+} from '../../../shared/meshcoreRfPath';
 import { MAX_DEVICE_LOGS, MAX_TELEMETRY_POINTS } from '../../hooks/meshcore/meshcoreHookPreamble';
 import { useDiagnosticsStore } from '../../stores/diagnosticsStore';
 import { upsertNode, useNodeStore } from '../../stores/nodeStore';
@@ -104,7 +108,7 @@ export type MeshcoreRfRxNodeLookupDeps = Pick<
   'myNodeNumRef' | 'meshcoreIdentityIdRef' | 'readNodes' | 'pubKeyMapRef'
 >;
 
-interface MeshcoreRfParseContext {
+export interface MeshcoreRfParseContext {
   parsed: ReturnType<typeof parseMeshCoreRfPacket>;
   routeTypeString: string | null;
   payloadTypeString: string | null;
@@ -604,16 +608,29 @@ function buildMeshcoreRfMqttPacketLogFields(
 /**
  * Noisy payload types for MeshCore:
  * FLOOD (1001) discovery floods indicate routing loops or lost paths;
- * FLOOD + ADVERT (1002) are flood-routed advertisements (room or device).
+ * FLOOD + ADVERT (1002) are flood-routed advertisements (room or device);
+ * FLOOD + REQ/ANON_REQ (1003) are flood-routed requests — 24/7 path/status query spam.
  */
-function recordMeshcoreRfNoisePorts(
+/** @internal Exported for flood-request diagnostics tests. */
+export function meshcoreRecordRfNoisePorts(
   ctx: MeshcoreRfParseContext,
   effectiveFromNodeId: number | null,
   isDatagram: boolean,
+  deps: Pick<MeshcoreRfRxDeps, 'myNodeNumRef'>,
 ): void {
-  if (effectiveFromNodeId == null || ctx.routeTypeString !== 'FLOOD') return;
-  // A flood DM / request is normal while the sender has no path to us; counting it here
-  // (Discovery flood warns at 3/hr) would flag ordinary chat partners.
+  if (ctx.routeTypeString !== 'FLOOD' && ctx.routeTypeString !== 'TRANSPORT_FLOOD') return;
+  // Only attribute when the sender is resolved from a full key or a datagram addressed to this
+  // radio. A 1-byte source-hash guess is not proven enough to flag a node or offer Block.
+  if (effectiveFromNodeId == null || effectiveFromNodeId === deps.myNodeNumRef.current) return;
+  const nibble = ctx.parsed.ok ? ctx.parsed.payloadTypeNibble : null;
+  const isRequest =
+    nibble === MESHCORE_PAYLOAD_TYPE_REQ_NIBBLE || nibble === MESHCORE_PAYLOAD_TYPE_ANON_REQ_NIBBLE;
+  if (isRequest) {
+    useDiagnosticsStore.getState().recordNoisePort(effectiveFromNodeId, 1003);
+    return;
+  }
+  // A flood DM is normal while the sender has no path to us; counting it here would flag
+  // ordinary chat partners.
   if (isDatagram) return;
   const port = ctx.parsed.ok && ctx.parsed.advert != null ? 1002 : 1001;
   useDiagnosticsStore.getState().recordNoisePort(effectiveFromNodeId, port);
@@ -997,7 +1014,7 @@ function handleMeshcoreRfRxInner(payload: MeshcoreRfRxPayload, deps: MeshcoreRfR
     }
 
     mqttFields = buildMeshcoreRfMqttPacketLogFields(ctx, rawU8);
-    recordMeshcoreRfNoisePorts(ctx, effectiveFromNodeId, isDatagram);
+    meshcoreRecordRfNoisePorts(ctx, effectiveFromNodeId, isDatagram, cachedDeps);
 
     const bridgeResult = bridgeMeshcoreRfToForeignLora(
       ctx,

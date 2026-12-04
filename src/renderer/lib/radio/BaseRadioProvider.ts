@@ -219,6 +219,11 @@ export interface ProtocolCapabilities {
   /** Reticulum: Nomad Network sidebar tab */
   hasNomadNetworkPanel: boolean;
   hasRrcPanel: boolean;
+  /**
+   * Whether emoji tapback/reaction packets exist on this protocol's wire.
+   * MeshCom is APRS-style text only — Chat disables React with an explicit reason.
+   */
+  hasTapbackReactions: boolean;
   /** Reticulum: Administration tab (flasher, factory reset) */
   hasReticulumAdminPanel: boolean;
   /** Reticulum: Remote tab (rnsh remote shell + rncp file transfer) */
@@ -243,6 +248,7 @@ export interface ProtocolCapabilities {
 
 export const MESHTASTIC_CAPABILITIES: ProtocolCapabilities = {
   protocol: 'meshtastic',
+  hasTapbackReactions: true,
   composerMaxChunks: 9,
   hasHopCount: true,
   hopLimitRange: [1, 7],
@@ -336,6 +342,7 @@ export const MESHTASTIC_CAPABILITIES: ProtocolCapabilities = {
 
 export const MESHCORE_CAPABILITIES: ProtocolCapabilities = {
   protocol: 'meshcore',
+  hasTapbackReactions: true,
   composerMaxChunks: 1,
   hasHopCount: true,
   hopLimitRange: [1, 64],
@@ -436,6 +443,7 @@ export const MESHCORE_CAPABILITIES: ProtocolCapabilities = {
  */
 export const MESHCOM_CAPABILITIES: ProtocolCapabilities = {
   protocol: 'meshcom',
+  hasTapbackReactions: false,
   // App-level `[i/N]` splits (same as Meshtastic/Reticulum). MeshCore stays at 1 —
   // its busy-repeater drop issue is not known for MeshCom.
   composerMaxChunks: 9,
@@ -537,6 +545,7 @@ export const MESHCOM_CAPABILITIES: ProtocolCapabilities = {
 
 export const RETICULUM_CAPABILITIES: ProtocolCapabilities = {
   protocol: 'reticulum',
+  hasTapbackReactions: true,
   composerMaxChunks: 9,
   hasHopCount: false,
   hopLimitRange: [1, 128],

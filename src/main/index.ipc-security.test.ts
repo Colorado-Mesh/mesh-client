@@ -366,9 +366,26 @@ describe('session permission whitelist (source contract)', () => {
     // desktop notifications report `denied` and never show.
     expect(body).toContain("permission === 'notifications'");
     expect(body).toContain('isAllowedRendererPermission');
-    expect(body).toContain('sameWebContents: requestingContents === win.webContents');
+    expect(body).toContain('sameRendererContents(requestingContents)');
+    expect(body).toContain('rendererContentsAvailable()');
     expect(body).toContain('trusted &&');
     expect(body).not.toContain('return true'); // Must be conditional, not blanket true
+  });
+
+  it('never dereferences the destructible window from a session handler (#1641)', () => {
+    const checkIdx = INDEX_SOURCE.indexOf('const permissionLog = new PermissionDecisionLogger();');
+    const body = INDEX_SOURCE.slice(
+      checkIdx,
+      INDEX_SOURCE.indexOf('if (!hasInstalledOsmReferrerHook', checkIdx),
+    );
+    expect(body).not.toContain('win.webContents');
+    expect(body).not.toContain('mainWindow.webContents');
+    expect(body).toContain('rendererContentsAvailable()');
+    expect(INDEX_SOURCE).toContain(
+      'const rendererContentsAvailable = (): boolean => !winContents.isDestroyed();',
+    );
+    expect(body).toContain('serialSession.setPermissionCheckHandler');
+    expect(body).toContain('serialSession.setPermissionRequestHandler');
   });
 
   it('grants media via setPermissionRequestHandler for camera/audio', () => {
@@ -382,7 +399,9 @@ describe('session permission whitelist (source contract)', () => {
     expect(body).toContain("permission === 'media'");
     expect(body).toContain("permission === 'notifications'");
     expect(body).toContain('isAllowedRendererPermission');
+    expect(body).toContain('sameRendererContents(requestingContents)');
     expect(body).toContain('trusted &&');
+    expect(body).toContain('callback(false)');
     expect(body).not.toMatch(/callback\s*\(\s*true\s*\)/);
   });
 

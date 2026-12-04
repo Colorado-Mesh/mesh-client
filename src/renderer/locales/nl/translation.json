@@ -888,7 +888,8 @@
       "noSavedRoomCredential": "Geen opgeslagen ruimtewachtwoord. Log eerst in op de ruimte.",
       "mqttOriginReactionUnsupported": "Reacties op alleen MQTT-berichten worden niet ondersteund. Stuur in plaats daarvan een normaal antwoord.",
       "networkAckTimeout": "Nog geen bevestiging van het netwerk.",
-      "networkAckFailed": "Het netwerk heeft dit bericht niet bevestigd."
+      "networkAckFailed": "Het netwerk heeft dit bericht niet bevestigd.",
+      "meshcomReactionUnsupported": "Reacties worden niet ondersteund op MeshCom. Stuur de emoji in plaats daarvan als bericht."
     },
     "reticulumDmDestHashesAria": "Bestemming LXMF en identiteitshashes",
     "reticulumDmLxmfPrefix": "LXMF {{prefix}}…",
@@ -2377,7 +2378,8 @@
       "admin": "Beheerder",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "Poort{{port}}"
+      "generic": "Poort{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "Signaal",
     "senderLabel": "Afzender",

@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { useBlockStore } from '@/renderer/stores/blockStore';
 import { bytesToHex } from '@/shared/hexBytes';
 
-import { isLoraSenderBlocked, LORA_BLOCKLIST_SCOPE_ID } from './loraBlocklist';
+import {
+  isLoraSenderBlocked,
+  LORA_BLOCKLIST_SCOPE_ID,
+  loraBlockHashesForNode,
+} from './loraBlocklist';
 import { registerMeshcorePubKey } from './meshcore/meshcorePubKeyRegistry';
 
 function setBlocked(protocol: 'meshtastic' | 'meshcore' | 'reticulum', hashes: string[]): void {
@@ -18,6 +22,22 @@ function setBlocked(protocol: 'meshtastic' | 'meshcore' | 'reticulum', hashes: s
     },
   });
 }
+
+describe('loraBlockHashesForNode', () => {
+  it('uses only the node id for Meshtastic', () => {
+    expect(loraBlockHashesForNode('meshtastic', 7)).toEqual(['7']);
+  });
+
+  it('checks both node id and pubkey for MeshCore', () => {
+    const pubKeyHex = 'ab'.repeat(32);
+    expect(loraBlockHashesForNode('meshcore', 7, pubKeyHex)).toEqual(['7', pubKeyHex]);
+  });
+
+  it('returns no keys for protocols without a LoRa blocklist', () => {
+    expect(loraBlockHashesForNode('reticulum', 7)).toEqual([]);
+    expect(loraBlockHashesForNode('meshcom', 7)).toEqual([]);
+  });
+});
 
 describe('isLoraSenderBlocked', () => {
   afterEach(() => {

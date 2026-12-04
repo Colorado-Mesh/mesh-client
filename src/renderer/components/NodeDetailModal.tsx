@@ -11,7 +11,6 @@ import {
   getIdentityIdForProtocol,
   resolveMtMcDbIdentityId,
 } from '@/renderer/lib/identityByProtocol';
-import { isLoraBlocklistProtocol, LORA_BLOCKLIST_SCOPE_ID } from '@/renderer/lib/loraBlocklist';
 import {
   isValidMeshtasticAdminKeyBase64,
   normalizeMeshtasticAdminKeyInput,
@@ -101,7 +100,6 @@ import {
 } from '../lib/timeConstants';
 import { formatMeshcoreTraceRoute } from '../lib/traceRouteCopyText';
 import type { MeshCoreLocalStats, MeshNode, MeshProtocol, NeighborInfoRecord } from '../lib/types';
-import { useBlockStore } from '../stores/blockStore';
 import { useIsBotSender } from '../stores/botSendersStore';
 import { useConnectionStore } from '../stores/connectionStore';
 import { useCoordFormatStore } from '../stores/coordFormatStore';
@@ -113,6 +111,7 @@ import { useTimeFormatStore } from '../stores/timeFormatStore';
 import { useWatchedNodesStore } from '../stores/watchedNodesStore';
 import { BotBadge } from './BotBadge';
 import { HelpTooltip } from './HelpTooltip';
+import { LoraBlockButton } from './LoraBlockButton';
 import MeshcoreRemoteCliSection from './MeshcoreRemoteCliSection';
 import { MeshcoreRepeaterPasswordControls } from './MeshcoreRepeaterPasswordControls';
 import { MeshcoreRouteChain } from './MeshcoreRouteChain';
@@ -229,47 +228,6 @@ function meshcorePublicKeyToHex(publicKey: Uint8Array): string {
   return Array.from(publicKey)
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
-}
-
-function NodeBlockButton({
-  protocol,
-  node,
-  publicKeyHex,
-}: {
-  protocol: MeshProtocol | undefined;
-  node: MeshNode;
-  publicKeyHex?: string;
-}) {
-  const { t } = useTranslation();
-  const identityId = protocol && isLoraBlocklistProtocol(protocol) ? LORA_BLOCKLIST_SCOPE_ID : null;
-  const blockedHash =
-    protocol === 'meshcore' && publicKeyHex
-      ? publicKeyHex
-      : protocol && protocol !== 'reticulum'
-        ? String(node.node_id)
-        : '';
-  const isBlocked = useBlockStore((s) =>
-    blockedHash && protocol ? s.isBlocked(blockedHash, protocol) : false,
-  );
-  const block = useBlockStore((s) => s.block);
-  const unblock = useBlockStore((s) => s.unblock);
-  if (!protocol || protocol === 'reticulum' || !identityId || !blockedHash) return null;
-  return (
-    <button
-      type="button"
-      className={`hover:bg-secondary-dark shrink-0 rounded-lg px-2 py-1 text-xs font-medium transition-colors ${isBlocked ? 'text-red-400' : 'text-muted hover:text-red-400'}`}
-      aria-label={
-        isBlocked ? t('nodeDetailModal.unblockContact') : t('nodeDetailModal.blockContact')
-      }
-      onClick={() => {
-        void (isBlocked
-          ? unblock(protocol, identityId, blockedHash)
-          : block(protocol, identityId, blockedHash));
-      }}
-    >
-      {isBlocked ? t('nodeDetailModal.unblockContact') : t('nodeDetailModal.blockContact')}
-    </button>
-  );
 }
 
 function WatchToggleButton({ nodeId }: { nodeId: number }) {
@@ -1589,9 +1547,10 @@ export default function NodeDetailModal({
         <div className="ml-3 flex shrink-0 flex-col items-end gap-1">
           <div className="flex items-center gap-1">
             <WatchToggleButton nodeId={node.node_id} />
-            <NodeBlockButton
+            <LoraBlockButton
               protocol={protocol}
-              node={node}
+              nodeId={node.node_id}
+              nodeName={node.long_name || node.short_name || String(node.node_id)}
               publicKeyHex={
                 storeContactPublicKey
                   ? meshcorePublicKeyToHex(storeContactPublicKey)

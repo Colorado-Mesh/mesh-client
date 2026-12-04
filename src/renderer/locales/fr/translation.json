@@ -888,7 +888,8 @@
       "noSavedRoomCredential": "Aucun mot de passe de salle enregistré. Connectez-vous d'abord à la salle.",
       "mqttOriginReactionUnsupported": "Les réactions aux messages MQTT uniquement ne sont pas prises en charge. Envoyez plutôt une réponse normale.",
       "networkAckTimeout": "Aucun accusé de réception du réseau pour le moment.",
-      "networkAckFailed": "Le réseau n'a pas accusé réception de ce message."
+      "networkAckFailed": "Le réseau n'a pas accusé réception de ce message.",
+      "meshcomReactionUnsupported": "Les réactions ne sont pas prises en charge sur MeshCom. Envoyez l’emoji comme message."
     },
     "reticulumDmDestHashesAria": "Hachages LXMF et d'identité de destination",
     "reticulumDmLxmfPrefix": "LXMF {{prefix}}…",
@@ -2377,7 +2378,8 @@
       "admin": "Administrateur",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "Port{{port}}"
+      "generic": "Port{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "Signal",
     "senderLabel": "Expéditeur",

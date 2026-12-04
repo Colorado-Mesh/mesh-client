@@ -22,6 +22,7 @@ import { markOutboundBlocked } from './markOutboundBlocked';
 import { meshcomCallForNodeId } from './meshcom/meshcomCallRegistry';
 import { meshcomOutboundDest } from './meshcom/meshcomChannel';
 import { meshcomTransportSupportsDmDeliveryAck } from './meshcom/meshcomDmDeliveryAck';
+import { loadMeshcomOperatorCallsign } from './meshcom/meshcomOperatorCallsign';
 import { meshcomPersistIdentityId } from './meshcom/meshcomPersistIdentity';
 import { scheduleMeshcomDmAckTimeout } from './meshcom/meshcomRoutingAckSideEffects';
 import {
@@ -349,16 +350,20 @@ export function sendChatOnIdentity(
   // so the first bubble is not left/"00".
   if (isMeshcom && myNodeNum === 0) {
     const fromHandle = meshcomCallsignFromDeviceHandle(handle);
-    if (fromHandle.callsign) {
-      myNodeNum = applyMeshcomSelfCallsign(identityId, fromHandle.callsign, {
+    // EXTUDP/KISS never read firmware settings — fall back to the durable operator callsign so
+    // the first outbound row is not stamped `from: 0` (left "00" bubble).
+    const selfCall = fromHandle.callsign || loadMeshcomOperatorCallsign(identityId);
+    if (selfCall) {
+      myNodeNum = applyMeshcomSelfCallsign(identityId, selfCall, {
         operatorName: fromHandle.operatorName,
       });
-      meshcomSenderName = fromHandle.callsign;
+      meshcomSenderName = selfCall;
     }
   } else if (isMeshcom && myNodeNum > 0) {
     meshcomSenderName =
       meshcomCallForNodeId(myNodeNum) ||
       nodesOf(identityId)?.[myNodeNum]?.longName?.trim() ||
+      loadMeshcomOperatorCallsign(identityId) ||
       undefined;
   }
   const meshcoreSenderName =

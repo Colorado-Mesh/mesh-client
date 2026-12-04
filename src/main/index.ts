@@ -2278,7 +2278,8 @@ function createWindow() {
   // ─── Web Serial: Port Selection ────────────────────────────────────
   // Electron requires this handler for navigator.serial.requestPort()
   // to work. Without it, the Web Serial API throws.
-  const serialSession = win.webContents.session;
+  const winContents = win.webContents;
+  const serialSession = winContents.session;
   const handleSelectSerialPort = (
     event: ElectronEvent,
     portList: SerialPort[],
@@ -2286,10 +2287,22 @@ function createWindow() {
     callback: (portId: string) => void,
   ): void => {
     event.preventDefault();
-    if (
-      requestingContents !== win.webContents ||
-      !isAllowedRendererNavigation(trustedRendererUrl, requestingContents.mainFrame.url)
-    ) {
+    // Session-scoped handlers outlive the window; never dereference a destroyed WebContents.
+    try {
+      if (
+        winContents.isDestroyed() ||
+        requestingContents !== winContents ||
+        requestingContents.isDestroyed() ||
+        !isAllowedRendererNavigation(trustedRendererUrl, requestingContents.mainFrame.url)
+      ) {
+        callback('');
+        return;
+      }
+    } catch (e: unknown) {
+      console.debug(
+        '[IPC] select-serial-port origin check failed ' +
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
       callback('');
       return;
     }
@@ -2331,16 +2344,27 @@ function createWindow() {
       ]),
     );
     // Send port list to renderer for selection
-    mainWindow?.webContents.send(
-      'serial-ports-discovered',
-      portList.map((p) => ({
-        portId: p.portId,
-        displayName: p.displayName || p.portName || `Port ${p.portId}`,
-        portName: p.portName || '',
-        vendorId: p.vendorId,
-        productId: p.productId,
-      })),
-    );
+    try {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(
+          'serial-ports-discovered',
+          portList.map((p) => ({
+            portId: p.portId,
+            displayName: p.displayName || p.portName || `Port ${p.portId}`,
+            portName: p.portName || '',
+            vendorId: p.vendorId,
+            productId: p.productId,
+          })),
+        );
+      }
+    } catch (e: unknown) {
+      console.debug(
+        '[IPC] serial-ports-discovered send failed ' +
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
+      callback('');
+      return;
+    }
   };
   serialSession.on('select-serial-port', handleSelectSerialPort);
   win.once('closed', () => {
@@ -2382,7 +2406,7 @@ function createWindow() {
           : '(Meshtastic retry)',
       );
 
-      if (!mainWindow || mainWindow.isDestroyed()) {
+      if (!mainWindow || mainWindow.isDestroyed() || winContents.isDestroyed()) {
         console.warn('mcL0063 [main] bluetooth-pairing: mainWindow unavailable — aborting pairing');
         callback({ confirmed: false });
         return;
@@ -2404,9 +2428,19 @@ function createWindow() {
         callback(response);
         pendingPairingCallback = null;
       };
-      mainWindow.webContents.send('bluetooth-pin-required', {
-        deviceId: details.deviceId,
-      });
+      try {
+        winContents.send('bluetooth-pin-required', {
+          deviceId: details.deviceId,
+        });
+      } catch (e: unknown) {
+        console.debug(
+          '[main] bluetooth-pairing send failed ' +
+            sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+        );
+        clearTimeout(pairingTimeoutId);
+        pendingPairingCallback = null;
+        callback({ confirmed: false });
+      }
     } else if (details.pairingKind === 'confirmPin') {
       // Device shows a PIN, user must confirm it matches
       console.debug('[main] bluetooth-pairing: confirming PIN match');
@@ -2423,54 +2457,103 @@ function createWindow() {
   });
 
   const permissionLog = new PermissionDecisionLogger();
+  // Session-scoped handlers outlive this window. Read only captured values plus guarded
+  // WebContents APIs; touching the window's webContents after close throws
+  // "Object has been destroyed" from Chromium's callback (see #1641).
+  const sameRendererContents = (contents: WebContents | null | undefined): boolean =>
+    contents === winContents;
+  const requestingFrameUrl = (
+    contents: WebContents | null | undefined,
+    requestUrl: string | undefined,
+  ): string => {
+    if (requestUrl) return requestUrl;
+    try {
+      if (contents && !contents.isDestroyed()) return contents.mainFrame.url;
+    } catch (e: unknown) {
+      console.debug(
+        '[main] permission requesting frame url failed ' +
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
+    }
+    return '';
+  };
+  const rendererContentsAvailable = (): boolean => !winContents.isDestroyed();
+
   // Allow serial, geolocation, and media (camera / future live audio). Deny web-app-installation etc.
-  mainWindow.webContents.session.setPermissionCheckHandler(
+  serialSession.setPermissionCheckHandler(
     (requestingContents, permission, requestingOrigin, details) => {
-      const trusted = isAllowedRendererPermission({
-        rendererUrl: trustedRendererUrl,
-        sameWebContents: requestingContents === win.webContents,
-        isMainFrame: details.isMainFrame,
-        requestingUrl: details.requestingUrl ?? requestingContents?.mainFrame.url,
-        requestingOrigin,
-      });
-      const granted =
-        trusted &&
-        (permission === 'serial' ||
-          permission === 'geolocation' ||
-          permission === 'media' ||
-          permission === 'notifications');
-      permissionLog.log('checkHandler', permission, granted);
-      return granted;
+      try {
+        if (!rendererContentsAvailable()) return false;
+        const trusted = isAllowedRendererPermission({
+          rendererUrl: trustedRendererUrl,
+          sameWebContents: sameRendererContents(requestingContents),
+          isMainFrame: details.isMainFrame,
+          requestingUrl: requestingFrameUrl(requestingContents, details.requestingUrl),
+          requestingOrigin,
+        });
+        const granted =
+          trusted &&
+          (permission === 'serial' ||
+            permission === 'geolocation' ||
+            permission === 'media' ||
+            permission === 'notifications');
+        permissionLog.log('checkHandler', permission, granted);
+        return granted;
+      } catch (e: unknown) {
+        console.debug(
+          '[main] permission check handler failed ' +
+            sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+        );
+        return false;
+      }
     },
   );
 
   // Grant geolocation (browser GPS fallback), media (camera QR; microphone reserved for future LXST)
   // and notifications (renderer `new Notification` for chat / node / ops / MECP alerts).
-  mainWindow.webContents.session.setPermissionRequestHandler(
-    (requestingContents, permission, callback, details) => {
+  serialSession.setPermissionRequestHandler((requestingContents, permission, callback, details) => {
+    try {
+      if (!rendererContentsAvailable()) {
+        callback(false);
+        return;
+      }
       const trusted = isAllowedRendererPermission({
         rendererUrl: trustedRendererUrl,
-        sameWebContents: requestingContents === win.webContents,
+        sameWebContents: sameRendererContents(requestingContents),
         isMainFrame: details.isMainFrame,
-        requestingUrl: details.requestingUrl,
+        requestingUrl: requestingFrameUrl(requestingContents, details.requestingUrl),
       });
       const grant =
         trusted &&
         (permission === 'geolocation' || permission === 'media' || permission === 'notifications');
       permissionLog.log('requestHandler', permission, grant);
       callback(grant);
-    },
-  );
+    } catch (e: unknown) {
+      console.debug(
+        '[main] permission request handler failed ' +
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
+      callback(false);
+    }
+  });
 
   // ─── Device permission (serial / HID / USB only) ───────────────────
   // setDevicePermissionHandler covers navigator.serial / hid / usb — not Bluetooth.
   // Bluetooth uses select-bluetooth-device above. Without a handler, Chromium can
   // show a blank overlay for device permission prompts.
-  mainWindow.webContents.session.setDevicePermissionHandler((details) => {
-    return (
-      details.deviceType === 'serial' &&
-      isAllowedRendererDeviceOrigin(trustedRendererUrl, details.origin)
-    );
+  serialSession.setDevicePermissionHandler((details) => {
+    try {
+      return (
+        details.deviceType === 'serial' &&
+        isAllowedRendererDeviceOrigin(trustedRendererUrl, details.origin)
+      );
+    } catch (e: unknown) {
+      console.debug(
+        '[main] device permission handler failed ' +
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
+      return false;
+    }
   });
 
   if (!hasInstalledOsmReferrerHook) {
@@ -2670,6 +2753,22 @@ function createWindow() {
   });
 
   mainWindow.on('closed', () => {
+    // Session handlers capture this window; clear them so a later Chromium callback cannot
+    // dereference the destroyed window (#1641). createWindow re-registers on the next open.
+    try {
+      serialSession.setPermissionCheckHandler(null);
+      serialSession.setPermissionRequestHandler(null);
+      serialSession.setDevicePermissionHandler(null);
+      serialSession.setBluetoothPairingHandler(null);
+    } catch (e: unknown) {
+      console.debug(
+        '[main] session handler cleanup failed ' +
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
+    }
+    pendingPairingCallback?.({ confirmed: false });
+    pendingPairingCallback = null;
+    pendingPairingRetryCount = 0;
     rendererMemoryAutoSampler?.stop();
     rendererMemoryAutoSampler = null;
     setMainWindow(null);

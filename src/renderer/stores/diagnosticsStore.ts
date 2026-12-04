@@ -21,8 +21,12 @@ import {
   hasLocalStatsData,
   resetCuSpikeCooldown,
 } from '../lib/diagnostics/RFDiagnosticEngine';
-import type { NoiseStats } from '../lib/diagnostics/RoutingDiagnosticEngine';
-import { analyzeNode, NOISY_PORTNUMS } from '../lib/diagnostics/RoutingDiagnosticEngine';
+import {
+  analyzeNode,
+  MESHCORE_NOISY_PORTS,
+  type NoiseStats,
+  NOISY_PORTNUMS,
+} from '../lib/diagnostics/RoutingDiagnosticEngine';
 import {
   classifyProximity,
   type PacketClass,
@@ -1221,7 +1225,9 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
 
   recordNoisePort(fromNodeId: number, portnum: number) {
     const noisyPortnumValues: readonly number[] = Object.values(NOISY_PORTNUMS);
-    const isMeshCorePort = portnum === 1001 || portnum === 1002;
+    const isMeshCorePort = (Object.values(MESHCORE_NOISY_PORTS) as readonly number[]).includes(
+      portnum,
+    );
     if (!isMeshCorePort && !noisyPortnumValues.includes(portnum)) return;
     const now = Date.now();
     const cutoff = now - NOISE_WINDOW_MS;

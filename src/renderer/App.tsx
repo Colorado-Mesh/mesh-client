@@ -2759,11 +2759,13 @@ function AppContent() {
         meshtasticPanelActions.sendReaction,
         meshcoreRuntime.sendReaction,
         reticulumPanelActions.sendReaction,
+        meshcomPanelActions.sendReaction,
       ),
     [
       meshtasticPanelActions.sendReaction,
       meshcoreRuntime.sendReaction,
       reticulumPanelActions.sendReaction,
+      meshcomPanelActions.sendReaction,
     ],
   );
 

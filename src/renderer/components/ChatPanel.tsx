@@ -1542,7 +1542,13 @@ function ChatPanel({
   const reactionCapturePendingRef = useRef(false);
 
   const handleReactRef = useRef<
-    ((glyph: string, packetId: number, msgChannel: number) => Promise<void>) | null
+    | ((
+        glyph: string,
+        packetId: number,
+        msgChannel: number,
+        opts?: { keepCaptureFocus?: boolean },
+      ) => Promise<void>)
+    | null
   >(null);
   const clearReactionCaptureRef = useRef<(opts?: { refocusComposer?: boolean }) => void>(() => {});
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -3180,10 +3186,20 @@ function ChatPanel({
     [sendChunkForResult],
   );
 
-  const handleReact = async (glyph: string, packetId: number, msgChannel: number) => {
+  const handleReact = async (
+    glyph: string,
+    packetId: number,
+    msgChannel: number,
+    opts?: { keepCaptureFocus?: boolean },
+  ) => {
     // Match handleSend: UI uses channel -1 as "primary"; MeshCore/Meshtastic send expects 0.
     const sendChannel = msgChannel === -1 ? 0 : msgChannel;
-    clearReactionCapture({ refocusComposer: true });
+    // Native macOS/Windows capture keeps focus on the hidden input until the OS insertion
+    // settles; the caller clears it on the next frame so a duplicate insertion is swallowed
+    // instead of landing in the composer (Chromium issue 40794925).
+    if (!opts?.keepCaptureFocus) {
+      clearReactionCapture({ refocusComposer: true });
+    }
     setPickerOpenFor(null);
     setChatActionError(null);
     try {
@@ -3405,14 +3421,24 @@ function ChatPanel({
     const el = reactionHiddenInputRef.current;
     if (!el) return;
     const handler = () => {
-      if (!reactionCapturePendingRef.current) return;
       const unicode = el.value;
+      // Always consume the inserted value so a duplicate OS delivery cannot linger.
       el.value = '';
-      if (!unicode) return;
+      if (!reactionCapturePendingRef.current || !unicode) return;
       const parsed = reactionGlyphFromPicker(unicode);
       const target = reactionPickerTarget.current;
       if (parsed && target && isReactionPickerEmojiGlyph(parsed.glyph)) {
-        void handleReactRef.current?.(parsed.glyph, target.id, target.channel);
+        // Chromium can deliver the native panel insertion more than once (Windows #40794925).
+        // Mark the capture consumed but keep focus here until the next frame, so any duplicate
+        // lands in this hidden input instead of the composer.
+        reactionCapturePendingRef.current = false;
+        reactionPickerTarget.current = null;
+        requestAnimationFrame(() => {
+          clearReactionCaptureRef.current({ refocusComposer: true });
+        });
+        void handleReactRef.current?.(parsed.glyph, target.id, target.channel, {
+          keepCaptureFocus: true,
+        });
       }
     };
     const onBlur = () => {
@@ -4986,7 +5012,10 @@ function ChatPanel({
                 const i = vi.index;
                 const msg = filteredMessages[i];
                 if (!msg) return null;
-                const isOwn = isOwnNode(msg.sender_id);
+                // MeshCom stamps optimistic rows from: 0 before self is known (network transports).
+                // Those, and sourceless own echoes, are ours — never render them as an incoming "00".
+                const isOwn =
+                  isOwnNode(msg.sender_id) || (protocol === 'meshcom' && msg.sender_id === 0);
                 // MeshCom: stray `to` on channel rows is not a DM (resolveDmPeer requires channel -1).
                 const isDm = protocol === 'meshcom' ? resolveDmPeer(msg) != null : !!msg.to;
                 const reactionRows = getReactionRows(msg);
@@ -5790,29 +5819,38 @@ function ChatPanel({
                                       />
                                     </button>
                                   )}
-                                {/* React — Meshtastic MQTT-origin parents cannot receive tapbacks (#341).
+                                {/* React — protocol-gated: MeshCom has no tapback primitive, and
+                                    Meshtastic MQTT-origin parents cannot receive tapbacks (#341).
                                     LXMF reactions need a message hash, same as threaded reply. */}
                                 {lxmfReplyHashReplies && !msg.reticulum_message_hash
                                   ? null
                                   : (() => {
                                       const mqttOriginReactionUnsupported =
                                         protocol === 'meshtastic' && msg.receivedVia === 'mqtt';
-                                      const reactLabel = mqttOriginReactionUnsupported
-                                        ? t('chatPanel.sendErrors.mqttOriginReactionUnsupported')
+                                      const protocolReactionsUnsupported =
+                                        !capabilities.hasTapbackReactions;
+                                      const reactionUnsupported =
+                                        protocolReactionsUnsupported ||
+                                        mqttOriginReactionUnsupported;
+                                      const reactionUnsupportedReason = protocolReactionsUnsupported
+                                        ? t('chatPanel.sendErrors.meshcomReactionUnsupported')
+                                        : t('chatPanel.sendErrors.mqttOriginReactionUnsupported');
+                                      const reactLabel = reactionUnsupported
+                                        ? reactionUnsupportedReason
                                         : t('chatPanel.addReaction');
-                                      const reactTitle = mqttOriginReactionUnsupported
-                                        ? t('chatPanel.sendErrors.mqttOriginReactionUnsupported')
+                                      const reactTitle = reactionUnsupported
+                                        ? reactionUnsupportedReason
                                         : t('chatPanel.reactButton');
                                       return (
                                         <button
                                           type="button"
-                                          disabled={mqttOriginReactionUnsupported}
+                                          disabled={reactionUnsupported}
                                           onMouseDown={(e) => {
-                                            if (mqttOriginReactionUnsupported) return;
+                                            if (reactionUnsupported) return;
                                             e.preventDefault();
                                           }}
                                           onClick={() => {
-                                            if (mqttOriginReactionUnsupported) return;
+                                            if (reactionUnsupported) return;
                                             setReplyTo(null);
                                             const id = msg.packetId ?? msg.timestamp;
                                             if (chatPanelIsLinux()) {
@@ -5883,10 +5921,10 @@ function ChatPanel({
                                       {...{ [PARENT_HOVER_ATTR]: '' }}
                                       className="message-action text-muted rounded p-1 text-xs"
                                       aria-label={t('chatPanel.directMessage', {
-                                        name: msg.sender_name,
+                                        name: displaySenderName,
                                       })}
                                       title={t('chatPanel.directMessage', {
-                                        name: msg.sender_name,
+                                        name: displaySenderName,
                                       })}
                                     >
                                       <Mail

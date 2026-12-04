@@ -888,7 +888,8 @@
       "noSavedRoomCredential": "Kaydedilmiş oda şifresi yok. Önce odaya giriş yapın.",
       "mqttOriginReactionUnsupported": "Yalnızca MQTT mesajlarına verilen tepkiler desteklenmez. Bunun yerine normal bir yanıt gönderin.",
       "networkAckTimeout": "Ağdan henüz bir onay yok.",
-      "networkAckFailed": "Ağ bu mesajı kabul etmedi."
+      "networkAckFailed": "Ağ bu mesajı kabul etmedi.",
+      "meshcomReactionUnsupported": "MeshCom'da tepkiler desteklenmiyor. Bunun yerine emojiyi mesaj olarak gönderin."
     },
     "reticulumDmDestHashesAria": "Hedef LXMF ve kimlik karmaları",
     "reticulumDmLxmfPrefix": "LXMF {{prefix}}…",
@@ -2377,7 +2378,8 @@
       "admin": "Yönetici",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "Bağlantı Noktası{{port}}"
+      "generic": "Bağlantı Noktası{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "Sinyal",
     "senderLabel": "Gönderen",

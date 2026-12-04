@@ -220,6 +220,20 @@ describe('detectNoisyNode', () => {
     expect(error).not.toBeNull();
     expect(error!.severity).toBe('error');
   });
+
+  it('MeshCore FloodRequest (1003) warns at 6/hr and errors at 20/hr', () => {
+    const below = detectNoisyNode(makeStats({ 1003: 5 }));
+    expect(below).toBeNull();
+
+    const warn = detectNoisyNode(makeStats({ 1003: 6 }));
+    expect(warn).not.toBeNull();
+    expect(warn!.severity).toBe('warning');
+    expect(warn!.description).toContain('FloodRequest');
+
+    const error = detectNoisyNode(makeStats({ 1003: 20 }));
+    expect(error).not.toBeNull();
+    expect(error!.severity).toBe('error');
+  });
 });
 
 describe('detectWeakLinkOnPath', () => {

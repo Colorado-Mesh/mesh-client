@@ -95,10 +95,21 @@ export function useReactionPicker<T>({
       if (!pendingRef.current || target === null) return;
       const parsed = reactionGlyphFromPicker(unicode);
       if (!parsed || !isReactionPickerEmojiGlyph(parsed.glyph)) return;
-      close({ restoreFocus: true });
+      if (inline) {
+        close({ restoreFocus: true });
+      } else {
+        // Keep focus on the native capture input until the OS insertion settles. Chromium can
+        // deliver it more than once (Windows #40794925); a deferred close swallows the duplicate
+        // here instead of letting it land in the composer.
+        pendingRef.current = false;
+        targetRef.current = null;
+        requestAnimationFrame(() => {
+          close({ restoreFocus: true });
+        });
+      }
       onPickRef.current(parsed.glyph, target);
     },
-    [close],
+    [close, inline],
   );
 
   const open = useCallback(
@@ -164,8 +175,9 @@ export function useReactionPicker<T>({
   const onInput = useCallback(
     (event: ReactInputEvent<HTMLInputElement>) => {
       const value = event.currentTarget.value;
+      // Always consume the inserted value, including duplicate deliveries after capture ended.
       event.currentTarget.value = '';
-      if (value) deliver(value);
+      if (value && pendingRef.current) deliver(value);
     },
     [deliver],
   );

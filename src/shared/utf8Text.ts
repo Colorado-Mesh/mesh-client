@@ -17,7 +17,9 @@ function toWellFormedFallback(text: string): string {
     if (code >= 0xd800 && code <= 0xdbff) {
       const next = text.charCodeAt(i + 1);
       if (next >= 0xdc00 && next <= 0xdfff) {
-        out += text[i] + text[i + 1];
+        // Slice keeps the pair intact without relying on indexed access being defined
+        // under `noUncheckedIndexedAccess` (strict-shared typecheck).
+        out += text.slice(i, i + 2);
         i++;
       } else {
         out += '\uFFFD';

@@ -16,6 +16,10 @@ describe('meshcomIncomingStoreId', () => {
     expect(meshcomIncomingStoreId({ '1': base }, base)).toBe('1');
   });
 
+  it('collapses a re-delivery of the same wire id with a later receive timestamp', () => {
+    expect(meshcomIncomingStoreId({ '1': base }, { ...base, timestamp: 2_000 })).toBe('1');
+  });
+
   it('mints a new id when sender or text differs', () => {
     expect(meshcomIncomingStoreId({ '1': base }, { ...base, from: 99, payload: 'other' })).toBe(
       '1~1000',

@@ -1311,14 +1311,14 @@ describe('NodeDetailModal LoRa node block', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Block' }));
+    await user.click(screen.getByRole('button', { name: /^Block:/ }));
 
     expect(window.electronAPI.db.blockContact).toHaveBeenCalledWith(
       'meshtastic',
       LORA_BLOCKLIST_SCOPE_ID,
       String(mockNode.node_id),
     );
-    expect(await screen.findByRole('button', { name: 'Unblock' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Unblock:/ })).toBeInTheDocument();
     expect(useBlockStore.getState().isBlocked(String(mockNode.node_id), 'meshtastic')).toBe(true);
   });
 });

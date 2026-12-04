@@ -7,7 +7,7 @@ import type {
   RfDiagnosticRow,
   RoutingDiagnosticRow,
 } from '../types';
-import { NOISY_PORTNUMS } from './RoutingDiagnosticEngine';
+import { MESHCORE_NOISY_PORTS, NOISY_PORTNUMS } from './RoutingDiagnosticEngine';
 
 const ROUTING_PORT_LABEL_KEY: Record<number, string> = {
   [NOISY_PORTNUMS.NODEINFO_APP]: 'diagnosticsPanel.routingPort.nodeInfo',
@@ -18,8 +18,9 @@ const ROUTING_PORT_LABEL_KEY: Record<number, string> = {
   [NOISY_PORTNUMS.REMOTE_HARDWARE_APP]: 'diagnosticsPanel.routingPort.remoteHardware',
   [NOISY_PORTNUMS.REMOTE_HARDWARE_APP_V2]: 'diagnosticsPanel.routingPort.remoteHardware',
   [NOISY_PORTNUMS.ADMIN_APP]: 'diagnosticsPanel.routingPort.admin',
-  1001: 'diagnosticsPanel.routingPort.discoveryFlood',
-  1002: 'diagnosticsPanel.routingPort.roomAdvert',
+  [MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD]: 'diagnosticsPanel.routingPort.discoveryFlood',
+  [MESHCORE_NOISY_PORTS.ROOM_ADVERT]: 'diagnosticsPanel.routingPort.roomAdvert',
+  [MESHCORE_NOISY_PORTS.FLOOD_REQUEST]: 'diagnosticsPanel.routingPort.floodRequest',
 };
 
 function routingPortLabelKey(portnum: number): string {

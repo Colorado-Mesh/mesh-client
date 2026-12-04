@@ -920,7 +920,8 @@
       "noSavedRoomCredential": "Немає збереженого пароля кімнати. Спочатку увійдіть в кімнату.",
       "mqttOriginReactionUnsupported": "Реакції на повідомлення лише MQTT не підтримуються. Натомість надішліть звичайну відповідь.",
       "networkAckTimeout": "Ще немає підтвердження від мережі.",
-      "networkAckFailed": "Мережа не підтвердила це повідомлення."
+      "networkAckFailed": "Мережа не підтвердила це повідомлення.",
+      "meshcomReactionUnsupported": "Реакції не підтримуються в MeshCom. Надішліть емодзі як повідомлення."
     },
     "reticulumDmDestHashesAria": "Призначення LXMF та хеші ідентифікації",
     "reticulumDmLxmfPrefix": "LXMF {{prefix}}…",
@@ -2419,7 +2420,8 @@
       "admin": "адмін",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "Порт{{port}}"
+      "generic": "Порт{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "Сигнал",
     "senderLabel": "Відправник",
