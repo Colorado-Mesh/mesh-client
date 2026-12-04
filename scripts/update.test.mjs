@@ -142,6 +142,13 @@ describe('update.sh Reticulum stack functionality check', () => {
     );
   });
 
+  it('warns when the MeshCore release lookup cannot be verified', () => {
+    const result = runUpdate([], { UPDATE_SH_TEST_HOOK: 'meshcore-unverified-only' });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('could not verify the published release');
+    expect(result.stdout).toContain('HAS_WARNING=1');
+  });
+
   it('wires check_meshcom_upstream and check_meshcore_upstream after check_mecp_prs', () => {
     expect(updateScript).toContain('check_meshcom_upstream()');
     expect(updateScript).toContain('MESHCOM_UPSTREAM_WATCH_ENTRIES');

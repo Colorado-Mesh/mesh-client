@@ -36,3 +36,20 @@ describe('meshcoreRoomPostRpc', () => {
     expect(Array.from(frame.subarray(13))).toEqual(Array.from(text));
   });
 });
+
+describe('meshcoreRoomPostTextFits', () => {
+  it('accepts 147 bytes and rejects 148 bytes in the framed room.post command', async () => {
+    const { MESHCORE_ROOM_POST_MAX_TEXT_BYTES, meshcoreRoomPostTextFits } =
+      await import('./meshcoreRoomPostRpc');
+    expect(MESHCORE_ROOM_POST_MAX_TEXT_BYTES).toBe(147);
+    expect(meshcoreRoomPostTextFits('a'.repeat(147))).toBe(true);
+    expect(meshcoreRoomPostTextFits('a'.repeat(148))).toBe(false);
+  });
+
+  it('measures UTF-8 bytes and ignores surrounding whitespace', async () => {
+    const { meshcoreRoomPostTextFits } = await import('./meshcoreRoomPostRpc');
+    expect(meshcoreRoomPostTextFits(`  ${'a'.repeat(147)}  `)).toBe(true);
+    expect(meshcoreRoomPostTextFits('😀'.repeat(36))).toBe(true);
+    expect(meshcoreRoomPostTextFits('😀'.repeat(37))).toBe(false);
+  });
+});

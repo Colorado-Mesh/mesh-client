@@ -332,6 +332,18 @@ describe('planDeviceFirmware — nRF52 DFU', () => {
     expect(plan.kind).toBe('nrf52');
   });
 
+  it('accepts the RC52 without-display DFU zip under its own board row', async () => {
+    const plan = await planDeviceFirmware(
+      {
+        name: 'heltec_rc52_without_display_companion_radio_ble-v1.19.0-a292187.zip',
+        bytes: fakeZipBytes(13),
+      },
+      board('meshcore:heltec-rc52-no-display'),
+      { readEntries: () => Promise.resolve(makeDfuEntries().entries) },
+    );
+    expect(plan.kind).toBe('nrf52');
+  });
+
   it('refuses the RC52 without-display asset under the display board row', async () => {
     const plan = await planDeviceFirmware(
       {

@@ -4089,7 +4089,7 @@
       },
       "gps_firstfix": {
         "label": "First fix timeout (seconds)",
-        "hint": "0 has no limit. Limits a periodic acquisition until the first fix since boot. Saving this also enables GPS."
+        "hint": "0 has no limit. Limits a periodic acquisition until the first fix since boot. Does not enable GPS by itself."
       },
       "gps_fence": {
         "label": "GPS guard fence (metres)",
@@ -9027,6 +9027,7 @@
     "roomPostHeading": "Post as the room server",
     "roomPostHint": "Publishes a message with the room server as its author. The room pushes it to logged-in clients like any other post.",
     "roomPostLabel": "Message",
+    "roomPostLimit": "Up to {{max}} bytes, including the command prefix.",
     "roomPostSend": "Post message",
     "roomPostTooLong": "Room posts are limited to 151 bytes.",
     "roomPostSent": "Posted.",

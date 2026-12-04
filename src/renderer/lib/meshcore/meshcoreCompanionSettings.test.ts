@@ -58,6 +58,7 @@ const V118_WIFI_REPLIES: Record<string, string> = {
   'get ui.max_partial': '> 20',
   'get ui.nd_name': '> 1',
   'get ui.gps_action': '> once',
+  gps: '> on, active, 5 sats 1s ago, continuous',
   'gps period': '> 0 (continuous)',
   'gps firstfix': '> 3600',
   'gps fence': '> 1000',
@@ -99,6 +100,24 @@ describe('meshcoreCompanionSettings', () => {
       'advert.loc': 'prefs',
     });
     expect(run).not.toHaveBeenCalledWith('get wifi.pwd');
+  });
+
+  it('marks GPS settings unsupported when the board has no GPS provider', async () => {
+    const run = runnerFrom({
+      ...V118_WIFI_REPLIES,
+      gps: 'Error, gps provider not found',
+      'gps period': '> 3600',
+      'gps firstfix': '> 3600',
+      'gps fence': '> 1000',
+    });
+    const snap = await readAllMeshcoreCompanionSettings(run);
+    expect(snap.unsupported).toEqual(
+      expect.arrayContaining(['gps.period', 'gps.firstfix', 'gps.fence']),
+    );
+    expect(snap.values['gps.period']).toBeUndefined();
+    // advert.loc does not depend on the GPS provider and stays readable.
+    expect(snap.values['advert.loc']).toBe('prefs');
+    expect(run).not.toHaveBeenCalledWith('gps period');
   });
 
   it('marks WiFi unsupported after the probe and skips the rest of the group', async () => {

@@ -79,6 +79,8 @@ export default function MeshcoreTelemetryPushSection({
   const [error, setError] = useState<string | null>(null);
   const maxLeaseMinutes = Math.floor(meshcoreTelemetryPushMaxTimeoutSecs(pushRole) / 60);
   const showMovement = hasGps && pushRole === 'sensor';
+  // One predicate for the UI and the request so a GPS-less node never shows/submits movement.
+  const movementActive = showMovement && movementMode;
 
   const start = async () => {
     setError(null);
@@ -87,12 +89,11 @@ export default function MeshcoreTelemetryPushSection({
       if (!(await ensureAccess())) return;
       const minutes = Number.parseFloat(leaseMinutes);
       const movement = Number.parseFloat(thresholds.movement);
-      const selected: MeshcoreTelemetryPushThresholds =
-        showMovement && movementMode
-          ? Number.isFinite(movement) && movement > 0
-            ? { movement }
-            : {}
-          : parseThresholds(thresholds);
+      const selected: MeshcoreTelemetryPushThresholds = movementActive
+        ? Number.isFinite(movement) && movement > 0
+          ? { movement }
+          : {}
+        : parseThresholds(thresholds);
       await push.subscribe(nodeId, {
         timeoutSecs: clampMeshcoreTelemetryPushTimeoutSecs(minutes * 60, pushRole),
         thresholds: selected,
@@ -176,11 +177,11 @@ export default function MeshcoreTelemetryPushSection({
           />
         )}
         <p className="text-muted text-xs">
-          {movementMode
+          {movementActive
             ? t('meshcoreTelemetryPush.movementHint')
             : t('meshcoreTelemetryPush.thresholdsHint')}
         </p>
-        {movementMode ? (
+        {movementActive ? (
           <label className="text-ink-300 flex flex-col gap-1 text-xs">
             {metricLabels.movement}
             <input

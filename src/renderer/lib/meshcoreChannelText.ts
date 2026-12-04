@@ -556,11 +556,15 @@ export function resolveMeshcoreOutboundWireText(opts: ResolveMeshcoreOutboundWir
       return { wireText: gifWire, displayPayload: gifWire };
     }
   }
-  const wireText = buildMeshcoreOutboundSendText({
-    ...opts,
-    text: body,
-    useKeyedReplies: openCompat,
-  });
+  // Sanitize the complete frame: the reply prefix carries the parent's sender name, which can
+  // also contain control characters that v1.19 firmware would reject.
+  const wireText = sanitizeMeshcoreOutgoingText(
+    buildMeshcoreOutboundSendText({
+      ...opts,
+      text: body,
+      useKeyedReplies: openCompat,
+    }),
+  );
   return { wireText, displayPayload: body };
 }
 

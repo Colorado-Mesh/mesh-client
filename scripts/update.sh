@@ -860,8 +860,15 @@ check_meshcore_upstream() {
 
     summary="$(github_latest_release_summary "${repo}")"
     if [ -z "${summary}" ]; then
+      # A missing release here is a lookup failure, not "no release yet": never report the
+      # reviewed baseline as current when the upstream release could not be verified.
       if [ -n "${reviewed}" ]; then
-        echo "  ${label}: no published GitHub release (reviewed ${reviewed})"
+        echo "  ${label}: could not verify the published release (reviewed ${reviewed})"
+        warn_box "${label}" "${reviewed}" "release lookup failed" "${url}"
+        echo "  Reason tracked: could not query the latest MeshCore companion release —"
+        echo "    verify GitHub access and re-run, then review any new release before shipping."
+        HAS_WARNING=1
+        has_upstream_warning=1
       else
         echo "  ${label}: no published GitHub release"
       fi
@@ -1065,6 +1072,15 @@ fi
 if [ "${UPDATE_SH_TEST_HOOK:-}" = 'ratspeak-patches-only' ]; then
   HAS_WARNING=0
   check_ratspeak_patches
+  printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
+  exit 0
+fi
+
+# Test hook: exercise check_meshcore_upstream with an unverifiable release lookup.
+if [ "${UPDATE_SH_TEST_HOOK:-}" = 'meshcore-unverified-only' ]; then
+  github_latest_release_summary() { :; }
+  HAS_WARNING=0
+  check_meshcore_upstream
   printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
   exit 0
 fi

@@ -39,10 +39,23 @@ describe('meshcoreRepeaterSavedSecrets', () => {
     });
   });
 
-  it('forget clears persisted and ephemeral passwords', async () => {
+  it('forget clears the admin and ephemeral passwords but keeps a read-only one', async () => {
     await setMeshcoreRepeaterCredential(0x11, { password: 'hello' });
     setMeshcoreRepeaterEphemeralPassword(0x11, 'temp');
     await forgetMeshcoreRepeaterSavedSecret(0x11);
     expect(getMeshcoreRepeaterCredential(0x11)).toBeUndefined();
+
+    await setMeshcoreRepeaterCredential(0x12, { password: 'hello' });
+    await setMeshcoreRepeaterReadOnlyPassword(0x12, 'ro-secret');
+    setMeshcoreRepeaterEphemeralPassword(0x12, 'temp');
+    await forgetMeshcoreRepeaterSavedSecret(0x12);
+    expect(getMeshcoreRepeaterCredential(0x12)).toEqual({
+      password: '',
+      readOnlyPassword: 'ro-secret',
+    });
+    expect(getMeshcoreRepeaterSavedSecretsSummary(0x12)).toEqual({
+      hasCredential: false,
+      hasReadOnlyCredential: true,
+    });
   });
 });

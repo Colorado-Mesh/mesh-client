@@ -5759,7 +5759,7 @@ export function useMeshcoreRuntime() {
             identityId: dmDbIdentityId,
             senderId: myNodeNumRef.current,
             senderName: selfInfo?.name ?? 'Me',
-            payload: text,
+            payload: displayPayload,
             timestamp: sentAt,
             status: 'sending',
             packetId: ackKey,
@@ -5809,7 +5809,7 @@ export function useMeshcoreRuntime() {
             identityId: meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
             senderId: myNodeNumRef.current,
             senderName: selfInfo?.name ?? 'Me',
-            payload: text,
+            payload: displayPayload,
             timestamp: sentAt,
             status: 'acked',
             replyId: replyField,
@@ -5925,12 +5925,12 @@ export function useMeshcoreRuntime() {
   const sendMeshcoreChannelViaMqtt = useCallback(
     async (args: {
       textToSend: string;
-      text: string;
+      displayPayload: string;
       channelIdx: number;
       sentAt: number;
       replyField: number | undefined;
     }) => {
-      const { textToSend, text, channelIdx, sentAt, replyField } = args;
+      const { textToSend, displayPayload, channelIdx, sentAt, replyField } = args;
       await window.electronAPI.mqtt.publishMeshcore({
         text: textToSend,
         channelIdx,
@@ -5941,7 +5941,7 @@ export function useMeshcoreRuntime() {
       addMessage({
         sender_id: myNodeNumRef.current,
         sender_name: selfInfo?.name ?? 'Me',
-        payload: text,
+        payload: displayPayload,
         channel: channelIdx,
         timestamp: sentAt,
         status: 'acked',
@@ -6003,7 +6003,13 @@ export function useMeshcoreRuntime() {
             provisionalHeardId,
           });
         } else if (mqttStatusRef.current === 'connected') {
-          await sendMeshcoreChannelViaMqtt({ textToSend, text, channelIdx, sentAt, replyField });
+          await sendMeshcoreChannelViaMqtt({
+            textToSend,
+            displayPayload,
+            channelIdx,
+            sentAt,
+            replyField,
+          });
         } else {
           throw new Error('Not connected — connect radio or MQTT to send channel messages');
         }

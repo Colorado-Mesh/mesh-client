@@ -1,4 +1,4 @@
-import { sanitizeMeshcoreOutgoingText } from '@/shared/utf8Text';
+import { sanitizeMeshcoreOutgoingText, utf8ByteLength } from '@/shared/utf8Text';
 
 import { serializeMeshcoreUserMessage } from './meshcore/meshcoreMessageI18n';
 import { MESHCORE_TXT_TYPE_PLAIN } from './meshcoreChannelText';
@@ -11,6 +11,16 @@ import {
   type MeshcoreCompanionTransport,
 } from './timeConstants';
 import type { DiagnosticTextI18n } from './types';
+
+/** `xx|` CLI token (3) + `room.post ` (10) leave 147 of the 160-byte text frame for the message. */
+export const MESHCORE_ROOM_POST_MAX_TEXT_BYTES = 160 - 3 - 'room.post '.length;
+
+/** True when the sanitized message fits the framed `room.post` command on the wire. */
+export function meshcoreRoomPostTextFits(text: string): boolean {
+  return (
+    utf8ByteLength(sanitizeMeshcoreOutgoingText(text).trim()) <= MESHCORE_ROOM_POST_MAX_TEXT_BYTES
+  );
+}
 
 function meshcoreRoomPostRadioErrStored(errCode: number | null | undefined): string {
   const ref: DiagnosticTextI18n = meshcoreRadioErrMessage(errCode);

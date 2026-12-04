@@ -21,8 +21,9 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
-import { sanitizeMeshcoreOutgoingText, utf8ByteLength } from '@/shared/utf8Text';
+import { sanitizeMeshcoreOutgoingText } from '@/shared/utf8Text';
 
+import { errLikeToLogString } from '../lib/errLikeToLogString';
 import { translateMeshcoreUserMessage } from '../lib/meshcore/meshcoreMessageI18n';
 import {
   applyInfraConfig,
@@ -46,6 +47,10 @@ import {
   meshcoreRoomAclLevelLabel,
   parseMeshcoreRoomAclResponse,
 } from '../lib/meshcoreRoomAclParser';
+import {
+  MESHCORE_ROOM_POST_MAX_TEXT_BYTES,
+  meshcoreRoomPostTextFits,
+} from '../lib/meshcoreRoomPostRpc';
 import type { MeshNode } from '../lib/types';
 import { MeshcoreRoomAclControls } from './MeshcoreRoomAclControls';
 import { Button } from './ui/Button';
@@ -117,7 +122,7 @@ function RoomPostForm({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
   const sanitized = sanitizeMeshcoreOutgoingText(text).trim();
-  const tooLong = utf8ByteLength(sanitized) > 151;
+  const tooLong = !meshcoreRoomPostTextFits(text);
 
   const submit = async (): Promise<void> => {
     if (!sanitized || tooLong) return;
@@ -129,7 +134,9 @@ function RoomPostForm({
       setText('');
       setStatus({ kind: 'success', message: t('infraConfig.roomPostSent') });
     } catch (e: unknown) {
-      console.debug('[renderer/components/MeshcoreInfraConfigPanel] room post failed', e);
+      console.debug(
+        '[renderer/components/MeshcoreInfraConfigPanel] room post failed ' + errLikeToLogString(e),
+      );
       setStatus({ kind: 'error', message: t('infraConfig.roomPostFailed') });
     } finally {
       setBusy(false);
@@ -143,6 +150,9 @@ function RoomPostForm({
       <label htmlFor="infra-room-post" className="text-muted text-xs">
         {t('infraConfig.roomPostLabel')}
       </label>
+      <p className="text-muted text-xs">
+        {t('infraConfig.roomPostLimit', { max: MESHCORE_ROOM_POST_MAX_TEXT_BYTES })}
+      </p>
       <textarea
         id="infra-room-post"
         rows={2}

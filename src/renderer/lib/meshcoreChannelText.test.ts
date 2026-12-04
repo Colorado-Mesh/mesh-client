@@ -912,6 +912,27 @@ describe('resolveMeshcoreOutboundWireText', () => {
     ).toEqual({ wireText: 'g:a5viI92PAF89q', displayPayload: 'g:a5viI92PAF89q' });
   });
 
+  it('strips control characters from the sender name in a reply prefix', () => {
+    const parent: ChatMessage = {
+      sender_id: 10,
+      sender_name: 'Ali\u0001ce',
+      payload: 'parent',
+      channel: 25,
+      timestamp: 1_700_000_000_000,
+      status: 'acked',
+      packetId: 42,
+    };
+    expect(
+      resolveMeshcoreOutboundWireText({
+        text: 'hi',
+        replyTo: '42',
+        channelIndex: 25,
+        myNodeNum: 7,
+        messages: [parent],
+      }),
+    ).toEqual({ wireText: '@[Alice] hi', displayPayload: 'hi' });
+  });
+
   it('strips C0 controls from both the wire and the stored display copy (v1.19)', () => {
     expect(
       resolveMeshcoreOutboundWireText({

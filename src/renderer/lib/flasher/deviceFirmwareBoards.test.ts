@@ -35,7 +35,7 @@ describe('device flash board catalog', () => {
       expect(families).toContain('nrf52840');
     }
     expect(getDeviceFlashBoards('meshtastic').some((board) => board.family === 'esp32')).toBe(true);
-    expect(DEVICE_FLASH_BOARDS.length).toBeLessThanOrEqual(10);
+    expect(DEVICE_FLASH_BOARDS.length).toBeLessThanOrEqual(11);
   });
 
   it('looks boards up by id', () => {
@@ -104,10 +104,18 @@ describe('detectDeviceFlashBoard — MeshCore', () => {
     ['RAK4631', 'meshcore:rak4631'],
     ['Heltec MeshPocket V2', 'meshcore:heltec-meshpocket-v2'],
     ['heltec_meshpocket_v2', 'meshcore:heltec-meshpocket-v2'],
-    ['Heltec RC52', 'meshcore:heltec-rc52'],
-    ['heltec_rc52', 'meshcore:heltec-rc52'],
   ])('matches manufacturer model %j', (model, id) => {
     expect(detectDeviceFlashBoard(mc(model))).toMatchObject({ status: 'matched', board: { id } });
+  });
+
+  it('treats the shared Heltec RC52 name as ambiguous until the variant is confirmed', () => {
+    const detection = detectDeviceFlashBoard(mc('Heltec RC52'));
+    expect(detection.status).toBe('ambiguous');
+    if (detection.status !== 'ambiguous') return;
+    expect(detection.candidates.map((board) => board.id).sort()).toEqual([
+      'meshcore:heltec-rc52',
+      'meshcore:heltec-rc52-no-display',
+    ]);
   });
 
   it('recognizes the normalized MeshCore V4 OLED model key heltecv4oled', () => {

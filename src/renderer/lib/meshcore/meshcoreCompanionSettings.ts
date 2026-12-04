@@ -565,16 +565,27 @@ export interface MeshcoreCompanionSettingsSnapshot {
 
 export type MeshcoreCompanionCliRunner = (command: string) => Promise<MeshcoreCompanionCliResult>;
 
-/** Read every readable non-secret setting; WiFi keys are skipped when the probe is unsupported. */
+/** Read every readable non-secret setting; WiFi/GPS keys are skipped when their probe fails. */
 export async function readAllMeshcoreCompanionSettings(
   run: MeshcoreCompanionCliRunner,
 ): Promise<MeshcoreCompanionSettingsSnapshot> {
   const values: Record<string, string> = {};
   const unsupported: string[] = [];
   let wifiSupported = true;
+  // `gps period`/`gps firstfix` still answer on a board built without a GPS provider, so probe
+  // the provider itself once. `advert.loc` is independent of the provider and stays readable.
+  const hasGpsSettings = MESHCORE_COMPANION_SETTINGS.some(
+    (s) => s.group === 'gps' && s.key !== 'advert.loc',
+  );
+  const gpsProbe = hasGpsSettings ? await run('gps') : null;
+  const gpsSupported = gpsProbe?.kind === 'ok' && !/gps provider not found/i.test(gpsProbe.reply);
   for (const s of MESHCORE_COMPANION_SETTINGS) {
     if (!s.getCommand) continue;
     if (s.group === 'wifi' && !wifiSupported) {
+      unsupported.push(s.key);
+      continue;
+    }
+    if (s.group === 'gps' && s.key !== 'advert.loc' && !gpsSupported) {
       unsupported.push(s.key);
       continue;
     }
