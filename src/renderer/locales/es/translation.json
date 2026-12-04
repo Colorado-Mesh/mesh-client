@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Ancho de hash de la ruta en el aire para este paquete ({{bytes}} bytes por salto), no el modo TX configurado de su radio",
     "pathHashSizeAria": "Tamaño del hash de la ruta {{label}}",
     "pathHashSizeLabel": "{{bytes}} byte",
-    "receivedViaGateway": "Recibido a través de la pasarela"
+    "receivedViaGateway": "Recibido a través de la pasarela",
+    "clearDmMessages": "Borrar mensajes",
+    "clearDmMessagesTitle": "¿Borrar los mensajes con {{name}}?",
+    "clearDmMessagesMessage": "Elimina todos los mensajes directos guardados con {{name}} de este ordenador. Seguirán llegando mensajes nuevos.",
+    "clearDmMessagesFailed": "No se han podido borrar los mensajes con {{name}}: {{message}}"
   },
   "chatPayload": {
     "mention": "Mencionar {{label}}",
@@ -4409,7 +4413,14 @@
       "restrictRemoveError": "No se ha podido eliminar la restricción de acceso.",
       "allowExecutablePages": "Permitir páginas ejecutables",
       "allowExecutablePagesHint": "Ejecuta +x páginas en la carpeta supervisada como scripts CGI con la RUTA de tu host (tiempo de espera de 10 segundos). Habilítelo solo si confía en todos los archivos de esa carpeta. Cambiar esto mientras se sirve reinicia el nodo Nomad.",
-      "allowExecutablePagesUnsupported": "Las páginas ejecutables no son compatibles con Windows."
+      "allowExecutablePagesUnsupported": "Las páginas ejecutables no son compatibles con Windows.",
+      "newPageHint": "Guardado como una página .mu Micron (.mu se añade automáticamente si se omite). Utiliza barras diagonales para las subcarpetas, como página/acerca_de.mu.",
+      "newPageConfirm": "Crear página",
+      "linkDialogTitle": "Insertar enlace",
+      "linkTargetRequired": "Introduce una ruta de página o un hash de destino.",
+      "linkInsert": "Insertar enlace",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Escuchado la Última Vez",
     "sortHops": "Saltos",
@@ -5931,7 +5942,14 @@
     "establishRecoveryOpenInterfaces": "Interfaces abiertas",
     "establishRecoveryOpenInterfacesAria": "Interfaces de conexión abiertas para ajustar los backbones TCP",
     "syncRequestFailed": "La sincronización de propagación ha llegado al nodo, pero la solicitud no se ha completado. Volverá a intentarlo en la próxima sincronización.",
-    "syncEstablishTimeout": "La sincronización de propagación se ha agotado al establecer un enlace a este nodo; puede ser lenta o inalcanzable. Es posible que otros nodos sigan funcionando."
+    "syncEstablishTimeout": "La sincronización de propagación se ha agotado al establecer un enlace a este nodo; puede ser lenta o inalcanzable. Es posible que otros nodos sigan funcionando.",
+    "overviewHint": "Los nodos de propagación retienen y reenvían LXMF MD cuando un par está desconectado o no se puede acceder a él directamente. Para la mayoría de los usuarios, establezca el modo de propagación en «Automático»; no es necesaria ninguna configuración manual de los nodos. Utilice el modo Manual solo si desea anclar un nodo de propagación específico.",
+    "modeOffGuidanceHint": "La propagación está desactivada (solo mensajes directos). Cambie a «Automático» para la entrega automática de mensajes directos sin conexión o a «Manual» para elegir un nodo específico.",
+    "modeOffPreferredInactiveHint": "El modo de propagación está desactivado, por lo que su nodo preferido aún no está activo para los mensajes directos sin conexión.",
+    "modeSwitchAuto": "Usar el modo automático (recomendado)",
+    "modeSwitchAutoAria": "Cambiar el modo de propagación a «Automático»",
+    "modeSwitchManual": "Cambiar al modo manual:",
+    "modeSwitchManualAria": "Cambiar el modo de propagación a Manual"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "Descubrimiento de RMAP v4",
@@ -9165,7 +9183,9 @@
     "add": "Añadir a Amigos",
     "addAria": "Añadir a {{name}} a Amigos",
     "removeFromFriends": "Eliminar de Amigos",
-    "unknownPeer": "Nodo {{id}}"
+    "unknownPeer": "Nodo {{id}}",
+    "clearMessages": "Borrar mensajes",
+    "clearMessagesAria": "Borrar mensajes con {{name}}"
   },
   "roomServers": {
     "title": "Servidores de sala",

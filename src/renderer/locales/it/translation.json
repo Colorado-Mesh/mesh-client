@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Larghezza dell'hash del percorso di trasmissione per questo pacchetto ({{bytes}} byte per hop), non la modalità TX configurata della tua radio",
     "pathHashSizeAria": "Dimensione hash del percorso {{label}}",
     "pathHashSizeLabel": "{{bytes}} byte",
-    "receivedViaGateway": "Ricevuto tramite gateway"
+    "receivedViaGateway": "Ricevuto tramite gateway",
+    "clearDmMessages": "Cancella messaggi",
+    "clearDmMessagesTitle": "Vuoi cancellare i messaggi con {{name}}?",
+    "clearDmMessagesMessage": "Elimina da questo computer tutti i messaggi diretti salvati con {{name}}. Continueranno ad arrivare nuovi messaggi.",
+    "clearDmMessagesFailed": "Impossibile cancellare i messaggi con {{name}}: {{message}}"
   },
   "chatPayload": {
     "mention": "Menziona {{label}}",
@@ -4409,7 +4413,14 @@
       "restrictRemoveError": "Impossibile rimuovere la restrizione di accesso.",
       "allowExecutablePages": "Consenti pagine eseguibili",
       "allowExecutablePagesHint": "Esegue +x pagine nella cartella controllata come script CGI con il PERCORSO host (timeout di 10 secondi). Abilitalo solo se ti fidi di ogni file in quella cartella. La modifica di questa impostazione durante l'elaborazione riavvia il nodo Nomad.",
-      "allowExecutablePagesUnsupported": "Le pagine eseguibili non sono supportate su Windows."
+      "allowExecutablePagesUnsupported": "Le pagine eseguibili non sono supportate su Windows.",
+      "newPageHint": "Salvata come pagina .mu Micron (.mu viene aggiunto automaticamente se omesso). Usa le barre per le sottocartelle, come pagina/about.mu.",
+      "newPageConfirm": "Crea pagina",
+      "linkDialogTitle": "Inserisci collegamento",
+      "linkTargetRequired": "Inserisci un percorso della pagina o un hash di destinazione.",
+      "linkInsert": "Inserisci collegamento",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Ultimo sentito:",
     "sortHops": "Salti",
@@ -5931,7 +5942,14 @@
     "establishRecoveryOpenInterfaces": "Interfacce Aperte",
     "establishRecoveryOpenInterfacesAria": "Apri le interfacce di connessione per regolare i backbone TCP",
     "syncRequestFailed": "La sincronizzazione della propagazione ha raggiunto il nodo, ma la richiesta non è stata completata. Riproveremo alla prossima sincronizzazione.",
-    "syncEstablishTimeout": "Timeout della sincronizzazione della propagazione durante la creazione di un collegamento a questo nodo: potrebbe essere lento o irraggiungibile. Altri nodi potrebbero ancora funzionare."
+    "syncEstablishTimeout": "Timeout della sincronizzazione della propagazione durante la creazione di un collegamento a questo nodo: potrebbe essere lento o irraggiungibile. Altri nodi potrebbero ancora funzionare.",
+    "overviewHint": "I nodi di propagazione trattengono e inoltrano i messaggi diretti LXMF quando un peer è offline o non è direttamente raggiungibile. Per la maggior parte degli utenti, imposta la modalità di propagazione su Automatica: non è necessaria alcuna configurazione manuale del nodo. Utilizza la modalità Manuale solo se desideri bloccare un nodo di propagazione specifico.",
+    "modeOffGuidanceHint": "La propagazione è disattivata (solo DM diretti). Passa a Auto per la consegna automatica dei messaggi diretti offline o a Manuale per selezionare un nodo specifico.",
+    "modeOffPreferredInactiveHint": "La modalità di propagazione è disattivata, quindi il tuo nodo preferito non è ancora attivo per i messaggi diretti offline.",
+    "modeSwitchAuto": "Usa modalità automatica (consigliata)",
+    "modeSwitchAutoAria": "Passa alla modalità di propagazione automatica",
+    "modeSwitchManual": "Passaggio alla modalità manuale.",
+    "modeSwitchManualAria": "Passa alla modalità di propagazione manuale"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "Scoperta RMAP v4",
@@ -9165,7 +9183,9 @@
     "add": "AGGIUNGI AGLI AMICI",
     "addAria": "Aggiungi {{name}} agli amici",
     "removeFromFriends": "Rimuovi dagli amici",
-    "unknownPeer": "Nodo {{id}}"
+    "unknownPeer": "Nodo {{id}}",
+    "clearMessages": "Cancella messaggi",
+    "clearMessagesAria": "Messaggi chiari con {{name}}"
   },
   "roomServers": {
     "title": "Camerieri di sala",

@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "このパケットのオンエアパスハッシュ幅（{{bytes}}バイト/ホップ）。無線機の構成済みTXモードではありません。",
     "pathHashSizeAria": "パスハッシュサイズ{{label}}",
     "pathHashSizeLabel": "{{bytes}}バイト",
-    "receivedViaGateway": "ゲートウェイ経由で受信"
+    "receivedViaGateway": "ゲートウェイ経由で受信",
+    "clearDmMessages": "メッセージを消去",
+    "clearDmMessagesTitle": "{{name}}さんとのメッセージを消去しますか？",
+    "clearDmMessagesMessage": "このコンピュータから{{name}}との保存されたダイレクトメッセージをすべて削除します。新しいメッセージは引き続き届きます。",
+    "clearDmMessagesFailed": "{{name}}とのメッセージを消去できませんでした：{{message}}"
   },
   "chatPayload": {
     "mention": "{{label}} について言及してください",
@@ -4409,7 +4413,14 @@
       "restrictRemoveError": "アクセス制限を削除できませんでした。",
       "allowExecutablePages": "実行可能ページを許可する",
       "allowExecutablePagesHint": "監視フォルダー内の +x ページをホスト PATH を使用して CGI スクリプトとして実行します (10 秒のタイムアウト)。そのフォルダー内のすべてのファイルを信頼する場合にのみ有効にします。サービス提供中にこれを変更すると、Nomad ノードが再起動されます。",
-      "allowExecutablePagesUnsupported": "実行可能ページは Windows ではサポートされていません。"
+      "allowExecutablePagesUnsupported": "実行可能ページは Windows ではサポートされていません。",
+      "newPageHint": ".mu Micronページとして保存されました（省略された場合、.muは自動的に追加されます）。サブフォルダにはスラッシュを使用します（例：page/about.mu）。",
+      "newPageConfirm": "ページ作成",
+      "linkDialogTitle": "リンクを挿入",
+      "linkTargetRequired": "ページパスまたは宛先ハッシュを入力してください。",
+      "linkInsert": "リンクを挿入",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "最後に聞いた",
     "sortHops": "ホップ",
@@ -5931,7 +5942,14 @@
     "establishRecoveryOpenInterfaces": "インターフェースを開く",
     "establishRecoveryOpenInterfacesAria": "TCPバックボーンを調整するために接続インターフェースを開きます",
     "syncRequestFailed": "伝播同期はノードに到達しましたが、要求は完了しませんでした。次回の同期時に再試行します。",
-    "syncEstablishTimeout": "このノードへのリンクを確立中に伝播同期がタイムアウトしました。遅いか、到達できない可能性があります。他のノードはまだ機能している可能性があります。"
+    "syncEstablishTimeout": "このノードへのリンクを確立中に伝播同期がタイムアウトしました。遅いか、到達できない可能性があります。他のノードはまだ機能している可能性があります。",
+    "overviewHint": "伝播ノードは、ピアがオフラインであるか、直接到達不可能な場合にLXMF DMを保持して転送します。ほとんどのユーザーの場合、伝播モードを「自動」に設定します。手動でのノード設定は不要です。特定の伝播ノードをピン留めする場合にのみ、手動を使用してください。",
+    "modeOffGuidanceHint": "伝播はオフになっています（直接DMのみ）。自動オフラインDM配信を行うには[自動]に、特定のノードを選択するには[手動]に切り替えます。",
+    "modeOffPreferredInactiveHint": "伝播モードがオフになっているため、優先ノードはまだオフラインDMに対してアクティブではありません。",
+    "modeSwitchAuto": "自動を使用（推奨）",
+    "modeSwitchAutoAria": "伝播モードを自動に切り替える",
+    "modeSwitchManual": "手動に切り替える",
+    "modeSwitchManualAria": "伝播モードを手動に切り替える"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "RMAP v 4検出",
@@ -9165,7 +9183,9 @@
     "add": "友達へ",
     "addAria": "{{name}}さんを友達に追加",
     "removeFromFriends": "友達から削除",
-    "unknownPeer": "ノード{{id}}"
+    "unknownPeer": "ノード{{id}}",
+    "clearMessages": "メッセージを消去",
+    "clearMessagesAria": "{{name}}でメッセージを消去"
   },
   "roomServers": {
     "title": "ルームサーバー",

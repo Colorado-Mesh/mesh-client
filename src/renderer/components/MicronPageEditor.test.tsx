@@ -75,6 +75,39 @@ describe('MicronPageEditor', () => {
     expect(source()).toHaveValue('>Title');
   });
 
+  it('inserts a link around the selected text via PromptModal without closing the editor on Escape', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<MicronPageEditor path="index.mu" initialContent="Read Docs here" onClose={onClose} />);
+
+    source().setSelectionRange(5, 9);
+    await user.click(screen.getByRole('button', { name: 'nomadNetwork.serving.toolbar.link' }));
+
+    const linkInput = screen.getByRole('textbox', {
+      name: 'nomadNetwork.serving.linkTargetPrompt',
+    });
+    expect(linkInput).toHaveFocus();
+    // Empty submit stays open with inline validation error.
+    await user.click(screen.getByRole('button', { name: 'nomadNetwork.serving.linkInsert' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('nomadNetwork.serving.linkTargetRequired');
+
+    // Escape closes only the link modal, keeping the editor open.
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('textbox', { name: 'nomadNetwork.serving.linkTargetPrompt' }),
+    ).toBeNull();
+
+    // Re-open with selection and insert the link.
+    source().setSelectionRange(5, 9);
+    await user.click(screen.getByRole('button', { name: 'nomadNetwork.serving.toolbar.link' }));
+    await user.type(
+      screen.getByRole('textbox', { name: 'nomadNetwork.serving.linkTargetPrompt' }),
+      '/page/docs.mu{Enter}',
+    );
+    expect(source()).toHaveValue('Read `[Docs`/page/docs.mu] here');
+  });
+
   it('updates the preview after the debounce settles', async () => {
     render(<MicronPageEditor path="index.mu" initialContent="" onClose={vi.fn()} />);
 

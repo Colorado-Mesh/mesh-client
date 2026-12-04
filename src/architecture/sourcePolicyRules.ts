@@ -98,6 +98,14 @@ export const SOURCE_POLICY_RULES: SourcePolicyRule[] = [
     message: 'mecpComposeEnabled must default false (EMCOMM safety S14)',
   },
   {
+    id: 'renderer-no-window-prompt',
+    include: ['src/renderer/**/*.ts', 'src/renderer/**/*.tsx'],
+    exclude: ['src/renderer/**/*.test.ts', 'src/renderer/**/*.test.tsx'],
+    forbid: /\b(?:window|globalThis)\s*\.\s*prompt\s*\(|(?<!\bfunction\s+)(?<![.\w$])prompt\s*\(/,
+    message:
+      'window.prompt() is unsupported in Electron and silently returns null; use PromptModal instead',
+  },
+  {
     id: 'renderer-clipboard-via-helper',
     include: ['src/renderer/**/*.ts', 'src/renderer/**/*.tsx'],
     exclude: [

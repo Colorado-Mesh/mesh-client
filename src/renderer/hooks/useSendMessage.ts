@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useToast } from '../components/Toast';
 import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
+import { RETICULUM_NO_PROPAGATION_TOAST_DURATION_MS } from '../lib/timeConstants';
 import type { IdentityId } from '../lib/types';
 
 /**
@@ -11,6 +12,7 @@ import type { IdentityId } from '../lib/types';
  */
 export function useSendMessage(
   identityId: IdentityId | null,
+  onOpenPropagationSettings?: () => void,
 ): (
   text: string,
   channelIndex: number,
@@ -34,7 +36,21 @@ export function useSendMessage(
         { text, channelIndex, destination, replyTo, retryOfStoreId },
         {
           onNoPropagationNode: () => {
-            addToast(t('chatPanel.reticulumNoPropagationNode'), 'error');
+            if (onOpenPropagationSettings) {
+              addToast(
+                t('chatPanel.reticulumNoPropagationNode'),
+                'error',
+                RETICULUM_NO_PROPAGATION_TOAST_DURATION_MS,
+                {
+                  action: {
+                    label: t('reticulumPropagation.notice.openSettings'),
+                    onClick: onOpenPropagationSettings,
+                  },
+                },
+              );
+            } else {
+              addToast(t('chatPanel.reticulumNoPropagationNode'), 'error');
+            }
           },
           onMissingLxmfDelivery: () => {
             addToast(t('chatPanel.reticulumChatNeedsLxmfDelivery'), 'error');
@@ -42,6 +58,6 @@ export function useSendMessage(
         },
       );
     },
-    [identityId, addToast, t],
+    [identityId, addToast, t, onOpenPropagationSettings],
   );
 }

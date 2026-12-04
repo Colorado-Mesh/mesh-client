@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => {
   const t = (key: string, opts?: Record<string, number | string>) => {
@@ -57,6 +57,10 @@ function nodeMap(peerCount: number, hopsAway: number): Map<number, MeshNode> {
 }
 
 describe('PeerGraphPanel', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   it('links the peer graph docs from the empty state', () => {
     render(<PeerGraphPanel nodes={new Map()} myNodeId={0} />);
     expect(screen.getByRole('link', { name: 'peerGraph.docsAria' })).toHaveAttribute(
@@ -186,5 +190,34 @@ describe('PeerGraphPanel', () => {
       target: { value: '1' },
     });
     expect(screen.getByText(/peerGraph\.nodeCount:31/)).toBeInTheDocument();
+  });
+
+  it('persists max hops across remounts and isolates preferences per protocol', () => {
+    const nodes = nodeMap(3, 1);
+    const first = render(
+      <PeerGraphPanel nodes={nodes} myNodeId={1} hopLimitMax={64} protocol="meshcore" />,
+    );
+    fireEvent.change(screen.getByLabelText('peerGraph.maxHopsFilter'), {
+      target: { value: '16' },
+    });
+    first.unmount();
+
+    const { rerender } = render(
+      <PeerGraphPanel nodes={nodes} myNodeId={1} hopLimitMax={64} protocol="meshcore" />,
+    );
+    expect(screen.getByLabelText<HTMLSelectElement>('peerGraph.maxHopsFilter').value).toBe('16');
+
+    // Switching to Meshtastic loads Meshtastic's own saved/default hop setting (2) without erasing MeshCore's 16.
+    rerender(<PeerGraphPanel nodes={nodes} myNodeId={1} hopLimitMax={7} protocol="meshtastic" />);
+    expect(screen.getByLabelText<HTMLSelectElement>('peerGraph.maxHopsFilter').value).toBe('2');
+
+    fireEvent.change(screen.getByLabelText('peerGraph.maxHopsFilter'), {
+      target: { value: 'all' },
+    });
+    rerender(<PeerGraphPanel nodes={nodes} myNodeId={1} hopLimitMax={64} protocol="meshcore" />);
+    expect(screen.getByLabelText<HTMLSelectElement>('peerGraph.maxHopsFilter').value).toBe('16');
+
+    rerender(<PeerGraphPanel nodes={nodes} myNodeId={1} hopLimitMax={7} protocol="meshtastic" />);
+    expect(screen.getByLabelText<HTMLSelectElement>('peerGraph.maxHopsFilter').value).toBe('all');
   });
 });

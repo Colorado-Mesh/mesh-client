@@ -1060,7 +1060,11 @@
     "pathHashSizeTooltip": "Šířka hashe cesty ve vysílání pro tento paket ({{bytes}} bajtů na hop), nikoli nakonfigurovaný režim TX vašeho rádia",
     "pathHashSizeAria": "Velikost hashování cesty {{label}}",
     "pathHashSizeLabel": "{{bytes}} bajtů",
-    "receivedViaGateway": "Přijato prostřednictvím brány"
+    "receivedViaGateway": "Přijato prostřednictvím brány",
+    "clearDmMessages": "Vymazat zprávy",
+    "clearDmMessagesTitle": "Smazat zprávy s {{name}}?",
+    "clearDmMessagesMessage": "Odstraní všechny uložené přímé zprávy s {{name}} z tohoto počítače. Nové zprávy budou i nadále přicházet.",
+    "clearDmMessagesFailed": "Zprávy s {{name}} se nepodařilo vymazat: {{message}}"
   },
   "chatPayload": {
     "mention": "Zmínit {{label}}",
@@ -4450,7 +4454,14 @@
       "restrictStatusOn_few": "Omezeno na {{count}} identit.",
       "allowExecutablePages": "Povolit spustitelné stránky",
       "allowExecutablePagesHint": "Spustí +x stránek ve sledované složce jako CGI skripty s vaší hostitelskou PATH (časový limit 10s). Povolte pouze v případě, že důvěřujete všem souborům v této složce. Pokud toto změníte během poskytování, restartuje se uzel Nomad.",
-      "allowExecutablePagesUnsupported": "Spustitelné stránky nejsou na Windows podporovány."
+      "allowExecutablePagesUnsupported": "Spustitelné stránky nejsou na Windows podporovány.",
+      "newPageHint": "Uloženo jako stránka .mu Micron (přípona .mu se přidá automaticky, pokud není uvedena). Pro podsložky používejte lomítka, například page/about.mu.",
+      "newPageConfirm": "Vytvořit stránku",
+      "linkDialogTitle": "Vložte odkaz",
+      "linkTargetRequired": "Zadejte cestu ke stránce nebo hash cíle.",
+      "linkInsert": "Vložte odkaz",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Poslední slyšení",
     "sortHops": "Skoky",
@@ -5977,7 +5988,14 @@
     "establishRecoveryOpenInterfaces": "Otevřená rozhraní.",
     "establishRecoveryOpenInterfacesAria": "Otevřít rozhraní připojení pro úpravu páteře TCP",
     "syncRequestFailed": "Synchronizace šíření dosáhla uzlu, ale požadavek nebyl dokončen. Zkusí to znovu při příští synchronizaci.",
-    "syncEstablishTimeout": "Časový limit synchronizace propagace vypršel při vytváření odkazu na tento uzel — může být pomalý nebo nedosažitelný. Ostatní uzly mohou stále fungovat."
+    "syncEstablishTimeout": "Časový limit synchronizace propagace vypršel při vytváření odkazu na tento uzel — může být pomalý nebo nedosažitelný. Ostatní uzly mohou stále fungovat.",
+    "overviewHint": "Propagační uzly zadržují a předávají LXMF DM, když je peer offline nebo není přímo dosažitelný. Pro většinu uživatelů nastavte režim šíření na Automatický – není potřeba ruční nastavení uzlu. Režim Manuální použijte pouze v případě, že chcete připnout konkrétní propagační uzel.",
+    "modeOffGuidanceHint": "Šíření je vypnuté (pouze přímé DM). Přepněte na Automaticky pro automatické doručování DM offline nebo na Manuálně pro výběr konkrétního uzlu.",
+    "modeOffPreferredInactiveHint": "Režim šíření je vypnutý, takže váš preferovaný uzel ještě není aktivní pro offline zprávy.",
+    "modeSwitchAuto": "Použít automatický režim (doporučeno)",
+    "modeSwitchAutoAria": "Přepnout režim šíření na Automatický",
+    "modeSwitchManual": "Přepnutí do ručního režimu",
+    "modeSwitchManualAria": "Přepnout režim šíření na Manuální"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "Objevení RMAP v4",
@@ -9250,7 +9268,9 @@
     "add": "Přidat do přátelCore version string not (yet) available",
     "addAria": "Přidat {{name}} mezi přátele",
     "removeFromFriends": "Odebrat z přátel",
-    "unknownPeer": "Uzel {{id}}"
+    "unknownPeer": "Uzel {{id}}",
+    "clearMessages": "Vymazat zprávy",
+    "clearMessagesAria": "Jasné zprávy s {{name}}"
   },
   "roomServers": {
     "title": "Pokojové servery",

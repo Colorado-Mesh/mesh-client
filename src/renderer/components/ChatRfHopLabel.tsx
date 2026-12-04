@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -84,20 +84,20 @@ export function ChatRfHopLabel({
     () => false,
   );
   const { className, refined } = chatRfHopLabelPresentation(corrected, reduceMotion);
-  const [tooltip, setTooltip] = useState<{ text: string; pos: InstantTooltipPosition } | null>(
-    null,
-  );
+  const [pos, setPos] = useState<InstantTooltipPosition | null>(null);
   const ref = useRef<HTMLButtonElement>(null);
   const bubbleId = useId();
   // Stable per pill so the module-level open-bubble slot can tell pills apart.
   const [closeThisTooltip] = useState(() => () => {
-    setTooltip(null);
+    setPos(null);
   });
   const hopsText = t('nodeDetailModal.hopLabel', { count: rxHops });
+  const open = pos != null;
 
-  const show = () => {
-    const rect = ref.current?.getBoundingClientRect();
-    if (!rect) return;
+  // Derive route text live while open so late RF hop enrichment, new repeater captures, or
+  // newly resolved node names update an already-open bubble without requiring a re-hover.
+  const tooltipText = useMemo(() => {
+    if (!open) return null;
     let view: ChatMessageRouteView | undefined;
     // Looked up even at 0 hops: an exactly matched capture outranks the stored count.
     if (describeRoute) {
@@ -108,23 +108,37 @@ export function ChatRfHopLabel({
         console.warn('mcL0397 [ChatRfHopLabel] route lookup failed ' + errLikeToLogString(e));
       }
     }
-    const text = formatChatMessageRouteTooltip(t, {
+    return formatChatMessageRouteTooltip(t, {
       hops: rxHops,
       senderName,
       routeDetail,
       view,
       refined,
     });
+  }, [open, describeRoute, msg, t, rxHops, senderName, routeDetail, refined]);
+
+  const show = () => {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect) return;
     if (closeOpenHopTooltip !== closeThisTooltip) closeOpenHopTooltip?.();
     closeOpenHopTooltip = closeThisTooltip;
-    setTooltip({ text, pos: computeInstantTooltipPosition(rect) });
+    const nextPos = computeInstantTooltipPosition(rect);
+    setPos((prev) => {
+      if (
+        prev?.top === nextPos.top &&
+        prev.left === nextPos.left &&
+        prev.placement === nextPos.placement &&
+        prev.flipTop === nextPos.flipTop
+      ) {
+        return prev;
+      }
+      return nextPos;
+    });
   };
   const hide = () => {
     if (closeOpenHopTooltip === closeThisTooltip) closeOpenHopTooltip = null;
-    setTooltip(null);
+    setPos(null);
   };
-
-  const open = tooltip != null;
   // A fixed bubble would detach from the pill when the chat list scrolls under it.
   useEffect(() => {
     if (!open) return;
@@ -169,9 +183,10 @@ export function ChatRfHopLabel({
       >
         {hopsText}
       </button>
-      {tooltip &&
+      {pos &&
+        tooltipText != null &&
         createPortal(
-          <InstantTooltipBubble id={bubbleId} text={tooltip.text} pos={tooltip.pos} />,
+          <InstantTooltipBubble id={bubbleId} text={tooltipText} pos={pos} />,
           document.body,
         )}
     </>

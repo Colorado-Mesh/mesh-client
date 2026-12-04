@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { isValidMicronPageName } from '@/renderer/lib/nomad/micronPageName';
+import {
+  isValidMicronPageName,
+  normalizeMicronPageNameInput,
+} from '@/renderer/lib/nomad/micronPageName';
 import { humanizeNomadPageError } from '@/renderer/lib/nomad/nomadPageErrorHumanize';
 import {
   planServingListsApply,
@@ -21,6 +24,7 @@ import type { NomadServingPageEntry, NomadServingStatus } from '@/shared/nomad-t
 
 import MicronPageEditor from './MicronPageEditor';
 import NomadPageAccessDialog from './NomadPageAccessDialog';
+import { PromptModal } from './PromptModal';
 import { INPUT_BOX_CLASS } from './ui/formClasses';
 import { Switch } from './ui/Switch';
 
@@ -54,6 +58,7 @@ export default function NomadPageServerPanel({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [editorTarget, setEditorTarget] = useState<EditorTarget | null>(null);
+  const [newPagePromptOpen, setNewPagePromptOpen] = useState(false);
   /** Content-relative path awaiting delete confirmation, if any. */
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   /** Page whose `.allowed` access list is open for editing, if any. */
@@ -237,16 +242,25 @@ export default function NomadPageServerPanel({
   };
 
   const newPage = () => {
-    const name = window.prompt(t('nomadNetwork.serving.newPageName'), 'index.mu');
-    if (name == null) return;
-    const trimmed = name.trim();
-    if (!isValidMicronPageName(trimmed)) {
-      setError(t('nomadNetwork.serving.invalidPageName'));
-      return;
-    }
     setError(null);
-    setEditorTarget({ path: trimmed, content: NEW_PAGE_TEMPLATE, existing: false });
+    setNewPagePromptOpen(true);
   };
+
+  const validateNewPageName = useCallback(
+    (raw: string): string | null => {
+      const normalized = normalizeMicronPageNameInput(raw);
+      return isValidMicronPageName(normalized) ? null : t('nomadNetwork.serving.invalidPageName');
+    },
+    [t],
+  );
+
+  const submitNewPage = useCallback((raw: string) => {
+    const normalized = normalizeMicronPageNameInput(raw);
+    if (!isValidMicronPageName(normalized)) return;
+    setNewPagePromptOpen(false);
+    setError(null);
+    setEditorTarget({ path: normalized, content: NEW_PAGE_TEMPLATE, existing: false });
+  }, []);
 
   const editPage = async (entry: NomadServingPageEntry) => {
     setBusy(true);
@@ -555,6 +569,21 @@ export default function NomadPageServerPanel({
         </ul>
       </div>
 
+      {newPagePromptOpen ? (
+        <PromptModal
+          title={t('nomadNetwork.serving.newPage')}
+          label={t('nomadNetwork.serving.newPageName')}
+          hint={t('nomadNetwork.serving.newPageHint')}
+          defaultValue={pages.some((p) => p.path === 'index.mu') ? '' : 'index.mu'}
+          placeholder={t('nomadNetwork.serving.newPagePlaceholder')}
+          confirmLabel={t('nomadNetwork.serving.newPageConfirm')}
+          validate={validateNewPageName}
+          onSubmit={submitNewPage}
+          onCancel={() => {
+            setNewPagePromptOpen(false);
+          }}
+        />
+      ) : null}
       {editorTarget ? (
         <MicronPageEditor
           path={editorTarget.path}

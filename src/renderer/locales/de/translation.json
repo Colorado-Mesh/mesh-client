@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Hash-Breite des Übertragungswegs für dieses Paket ({{bytes}} Bytes pro Hop), nicht der konfigurierte TX-Modus Ihres Funkgeräts",
     "pathHashSizeAria": "Pfad-Hash-Größe {{label}}",
     "pathHashSizeLabel": "{{bytes}} Byte",
-    "receivedViaGateway": "Über Gateway erhalten"
+    "receivedViaGateway": "Über Gateway erhalten",
+    "clearDmMessages": "Nachrichten löschen",
+    "clearDmMessagesTitle": "Nachrichten mit {{name}} löschen?",
+    "clearDmMessagesMessage": "Löscht alle gespeicherten Direktnachrichten mit {{name}} von diesem Computer. Es werden weiterhin neue Nachrichten eingehen.",
+    "clearDmMessagesFailed": "Nachrichten mit {{name}} konnten nicht gelöscht werden: {{message}}"
   },
   "chatPayload": {
     "mention": "Erwähne {{label}}",
@@ -4409,7 +4413,14 @@
       "restrictRemoveError": "Die Zugriffsbeschränkung konnte nicht aufgehoben werden.",
       "allowExecutablePages": "Ausführbare Seiten zulassen",
       "allowExecutablePagesHint": "Führt +x Seiten im überwachten Ordner als CGI-Skripte mit Ihrem Host-PATH aus (Zeitüberschreitung von 10 Sekunden). Aktivieren Sie diese Option nur, wenn Sie jeder Datei in diesem Ordner vertrauen. Wenn Sie dies während der Bereitstellung ändern, wird der Knoten Nomad neu gestartet.",
-      "allowExecutablePagesUnsupported": "Ausführbare Seiten werden auf Windows nicht unterstützt."
+      "allowExecutablePagesUnsupported": "Ausführbare Seiten werden auf Windows nicht unterstützt.",
+      "newPageHint": "Als .mu Micron-Seite gespeichert (.mu wird automatisch hinzugefügt, wenn es weggelassen wird). Verwenden Sie Schrägstriche für Unterordner, z. B. page/about.mu.",
+      "newPageConfirm": "Menü Seite erstellen",
+      "linkDialogTitle": "Verknüpfung einfügen",
+      "linkTargetRequired": "Geben Sie einen Seitenpfad oder einen Ziel-Hash ein.",
+      "linkInsert": "Verknüpfung einfügen",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Zuletzt gehört:",
     "sortHops": "Hops",
@@ -5931,7 +5942,14 @@
     "establishRecoveryOpenInterfaces": "Offene Schnittstellen",
     "establishRecoveryOpenInterfacesAria": "Öffnen Sie Verbindungsschnittstellen, um TCP-Backbones anzupassen",
     "syncRequestFailed": "Die Propagationssynchronisierung erreichte den Knoten, aber die Anforderung wurde nicht abgeschlossen. Es wird bei der nächsten Synchronisierung erneut versucht.",
-    "syncEstablishTimeout": "Zeitüberschreitung der Ausbreitungssynchronisation beim Herstellen einer Verbindung zu diesem Knoten — es kann langsam oder nicht erreichbar sein. Andere Knoten können noch funktionieren."
+    "syncEstablishTimeout": "Zeitüberschreitung der Ausbreitungssynchronisation beim Herstellen einer Verbindung zu diesem Knoten — es kann langsam oder nicht erreichbar sein. Andere Knoten können noch funktionieren.",
+    "overviewHint": "Propagationsknoten halten LXMF-DMs zurück und leiten sie weiter, wenn ein Peer offline oder direkt nicht erreichbar ist. Für die meisten Benutzer sollte der Verbreitungsmodus auf „Automatisch“ eingestellt werden – eine manuelle Knoteneinrichtung ist nicht erforderlich. Verwenden Sie „Manuell“ nur, wenn Sie einen bestimmten Verbreitungsknoten festlegen möchten.",
+    "modeOffGuidanceHint": "Die Weiterleitung ist deaktiviert (nur direkte DMs). Wechseln Sie zu „Automatisch“ für die automatische Offline-DM-Zustellung oder zu „Manuell“, um einen bestimmten Knoten auszuwählen.",
+    "modeOffPreferredInactiveHint": "Der Verbreitungsmodus ist deaktiviert, sodass Ihr bevorzugter Knoten noch nicht für Offline-DMs aktiv ist.",
+    "modeSwitchAuto": "automatisch (empfohlen)",
+    "modeSwitchAutoAria": "Ausbreitungsmodus auf „Automatisch“ umschalten",
+    "modeSwitchManual": "Wechsel in Handbetrieb",
+    "modeSwitchManualAria": "Übertragungsmodus auf „Manuell“ umschalten"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "RMAP v4 Entdeckung",
@@ -9165,7 +9183,9 @@
     "add": "Zur Freundesliste hinzufügen",
     "addAria": "{{name}} zu Freunden hinzufügen",
     "removeFromFriends": "Aus der Kontaktliste entfernen",
-    "unknownPeer": "Knoten {{id}}"
+    "unknownPeer": "Knoten {{id}}",
+    "clearMessages": "Nachrichten löschen",
+    "clearMessagesAria": "Klare Nachrichten mit {{name}}"
   },
   "roomServers": {
     "title": "Raumserver",

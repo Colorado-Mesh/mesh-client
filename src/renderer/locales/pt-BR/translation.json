@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Largura do hash do caminho de transmissão para este pacote ({{bytes}} bytes por salto), e não o modo TX configurado do seu rádio",
     "pathHashSizeAria": "Tamanho do hash do caminho {{label}}",
     "pathHashSizeLabel": "{{bytes}} byte",
-    "receivedViaGateway": "Recebido via gateway"
+    "receivedViaGateway": "Recebido via gateway",
+    "clearDmMessages": "Limpar mensagens",
+    "clearDmMessagesTitle": "Apagar mensagens com {{name}}?",
+    "clearDmMessagesMessage": "Exclui todas as mensagens diretas salvas com {{name}} deste computador. Novas mensagens continuarão chegando.",
+    "clearDmMessagesFailed": "Não foi possível limpar as mensagens com {{name}}: {{message}}"
   },
   "chatPayload": {
     "mention": "Mencionar {{label}}",
@@ -4409,7 +4413,14 @@
       "restrictRemoveError": "Não foi possível remover a restrição de acesso.",
       "allowExecutablePages": "Permitir páginas executáveis",
       "allowExecutablePagesHint": "Executa páginas +x na pasta monitorada como scripts CGI com seu host PATH (tempo limite de 10s). Ative apenas se você confiar em todos os arquivos dessa pasta. Alterar isso durante o serviço reinicia o nó Nomad.",
-      "allowExecutablePagesUnsupported": "Páginas executáveis ​​não são suportadas em Windows."
+      "allowExecutablePagesUnsupported": "Páginas executáveis ​​não são suportadas em Windows.",
+      "newPageHint": "Salvo como uma página .mu Micron (.mu é adicionado automaticamente se for omitido). Use barras para subpastas, como página/sobre.mu.",
+      "newPageConfirm": "Criar Página",
+      "linkDialogTitle": "Inserir ligação",
+      "linkTargetRequired": "Insira um caminho de página ou um hash de destino.",
+      "linkInsert": "Inserir ligação",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Último Ouvido",
     "sortHops": "Saltos",
@@ -5931,7 +5942,14 @@
     "establishRecoveryOpenInterfaces": "Open interfaces",
     "establishRecoveryOpenInterfacesAria": "Abrir Interfaces de Conexão para ajustar os backbones TCP",
     "syncRequestFailed": "A sincronização de propagação atingiu o nó, mas a solicitação não foi concluída. Ele tentará novamente na próxima sincronização.",
-    "syncEstablishTimeout": "A sincronização de propagação expirou ao estabelecer um link para este nó — pode ser lento ou inacessível. Outros nós ainda podem funcionar."
+    "syncEstablishTimeout": "A sincronização de propagação expirou ao estabelecer um link para este nó — pode ser lento ou inacessível. Outros nós ainda podem funcionar.",
+    "overviewHint": "Os nós de propagação retêm e encaminham LXMF DMs quando um par está offline ou não pode ser acessado diretamente. Para a maioria dos usuários, defina o modo de propagação como Automático — não é necessária nenhuma configuração manual de nó. Use o modo Manual apenas se quiser fixar um nó de propagação específico.",
+    "modeOffGuidanceHint": "A propagação está desativada (apenas DMs diretas). Alterne para Automático para entrega automática de DM offline ou para Manual para escolher um nó específico.",
+    "modeOffPreferredInactiveHint": "O modo de propagação está desativado, portanto, seu nó preferencial ainda não está ativo para DMs offline.",
+    "modeSwitchAuto": "Usar o modo automático (recomendado)",
+    "modeSwitchAutoAria": "Mudar o modo de propagação para Automático",
+    "modeSwitchManual": "Mudar para o Modo Manual.",
+    "modeSwitchManualAria": "Mudar o modo de propagação para Manual"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "Descoberta do RMAP v4",
@@ -9165,7 +9183,9 @@
     "add": "Adicionar á lista de amigos",
     "addAria": "Adicionar {{name}} aos amigos",
     "removeFromFriends": "Retirar da lista de amigos",
-    "unknownPeer": "Nó {{id}}"
+    "unknownPeer": "Nó {{id}}",
+    "clearMessages": "Limpar mensagens",
+    "clearMessagesAria": "Apagar mensagens com {{name}}"
   },
   "roomServers": {
     "title": "Servidores de sala",

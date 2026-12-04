@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Lebar hash jalur on-air untuk paket ini ({{bytes}} byte per hop), bukan mode TX yang dikonfigurasi pada radio Anda",
     "pathHashSizeAria": "Ukuran hash jalur {{label}}",
     "pathHashSizeLabel": "{{bytes}} byte",
-    "receivedViaGateway": "Diterima melalui gateway"
+    "receivedViaGateway": "Diterima melalui gateway",
+    "clearDmMessages": "Hapus pesan",
+    "clearDmMessagesTitle": "Hapus pesan dengan {{name}}?",
+    "clearDmMessagesMessage": "Menghapus setiap pesan langsung yang disimpan dengan {{name}} dari komputer ini. Pesan baru akan terus berdatangan.",
+    "clearDmMessagesFailed": "Tidak dapat menghapus pesan dengan {{name}}: {{message}}"
   },
   "chatPayload": {
     "mention": "Sebutkan {{label}}",
@@ -4409,7 +4413,14 @@
       "restrictRemoveError": "Tidak dapat menghapus pembatasan akses.",
       "allowExecutablePages": "Izinkan halaman yang dapat dieksekusi",
       "allowExecutablePagesHint": "Menjalankan +x halaman di folder yang diawasi sebagai skrip CGI dengan PATH host Anda (batas waktu 10 detik). Hanya aktifkan jika Anda memercayai setiap file di folder itu. Mengubah ini saat melayani akan memulai ulang node Nomad.",
-      "allowExecutablePagesUnsupported": "Halaman yang dapat dieksekusi tidak didukung di Windows."
+      "allowExecutablePagesUnsupported": "Halaman yang dapat dieksekusi tidak didukung di Windows.",
+      "newPageHint": "Disimpan sebagai halaman .mu Micron (.mu ditambahkan secara otomatis jika dihilangkan). Gunakan garis miring untuk subfolder, seperti page/about.mu.",
+      "newPageConfirm": "Buat Halaman",
+      "linkDialogTitle": "Masukkan Link",
+      "linkTargetRequired": "Masukkan jalur halaman atau hash tujuan.",
+      "linkInsert": "Masukkan Link",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Terakhir Didengar",
     "sortHops": "Hop",
@@ -5931,7 +5942,14 @@
     "establishRecoveryOpenInterfaces": "Buka Antarmuka",
     "establishRecoveryOpenInterfacesAria": "Buka Antarmuka Koneksi untuk menyesuaikan backbone TCP",
     "syncRequestFailed": "Sinkronisasi propagasi mencapai simpul, tetapi permintaan tidak selesai. Ini akan mencoba lagi pada sinkronisasi berikutnya.",
-    "syncEstablishTimeout": "Waktu sinkronisasi propagasi habis saat membuat tautan ke simpul ini — mungkin lambat atau tidak dapat dijangkau. Node lain mungkin masih berfungsi."
+    "syncEstablishTimeout": "Waktu sinkronisasi propagasi habis saat membuat tautan ke simpul ini — mungkin lambat atau tidak dapat dijangkau. Node lain mungkin masih berfungsi.",
+    "overviewHint": "Node propagasi menahan dan meneruskan LXMF DM ketika peer sedang offline atau tidak dapat dijangkau secara langsung. Untuk sebagian besar pengguna, atur Mode propagasi ke Otomatis — tidak perlu pengaturan node manual. Gunakan Manual hanya jika Anda ingin menyematkan node propagasi tertentu.",
+    "modeOffGuidanceHint": "Perambatan Nonaktif (hanya DM langsung). Beralih ke Otomatis untuk pengiriman DM offline otomatis, atau Manual untuk memilih node tertentu.",
+    "modeOffPreferredInactiveHint": "Mode propagasi Nonaktif, jadi node Pilihan Anda belum aktif untuk DM offline.",
+    "modeSwitchAuto": "Otomatis (Disarankan)",
+    "modeSwitchAutoAria": "Ubah mode propagasi menjadi Otomatis",
+    "modeSwitchManual": "Beralih ke Manual",
+    "modeSwitchManualAria": "Ubah mode propagasi ke Manual"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "Penemuan RMAP v4",
@@ -9165,7 +9183,9 @@
     "add": "Tambahkan ke Teman",
     "addAria": "Tambahkan {{name}} ke Teman",
     "removeFromFriends": "Hapus dari Teman",
-    "unknownPeer": "Node {{id}}"
+    "unknownPeer": "Node {{id}}",
+    "clearMessages": "Hapus pesan",
+    "clearMessagesAria": "Pesan yang jelas dengan {{name}}"
   },
   "roomServers": {
     "title": "Server ruangan",

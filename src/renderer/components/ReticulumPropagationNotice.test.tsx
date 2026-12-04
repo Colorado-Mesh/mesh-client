@@ -125,7 +125,8 @@ describe('ReticulumPropagationNotice', () => {
     useReticulumPropagationStore.setState({ nodes: [], preferredId: null });
     const onOpen = vi.fn();
     render(<ReticulumPropagationNotice stackLive onOpenPropagationSettings={onOpen} />);
-    await userEvent.click(screen.getByRole('button', { name: /open reticulum network/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Device → Network → Propagation nodes/);
+    await userEvent.click(screen.getByRole('button', { name: /open device → network/i }));
     expect(onOpen).toHaveBeenCalledOnce();
   });
 

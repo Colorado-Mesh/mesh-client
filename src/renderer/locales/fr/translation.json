@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Largeur de hachage du chemin de transmission pour ce paquet ({{bytes}} octets par saut), et non le mode TX configuré de votre radio",
     "pathHashSizeAria": "Taille du hachage du chemin {{label}}",
     "pathHashSizeLabel": "{{bytes}} octet",
-    "receivedViaGateway": "Reçu via la passerelle"
+    "receivedViaGateway": "Reçu via la passerelle",
+    "clearDmMessages": "Effacer les messages",
+    "clearDmMessagesTitle": "Effacer les messages avec {{name}} ?",
+    "clearDmMessagesMessage": "Supprime tous les messages directs enregistrés échangés avec {{name}} sur cet ordinateur. De nouveaux messages continueront d'arriver.",
+    "clearDmMessagesFailed": "Impossible de supprimer les messages avec {{name}} : {{message}}"
   },
   "chatPayload": {
     "mention": "Mention {{label}}",
@@ -4409,7 +4413,14 @@
       "restrictRemoveError": "Impossible de supprimer la restriction d'accès.",
       "allowExecutablePages": "Autoriser les pages exécutables",
       "allowExecutablePagesHint": "Exécute +x pages dans le dossier surveillé en tant que scripts CGI avec votre PATH hôte (délai d'expiration de 10 s). Activez-le uniquement si vous faites confiance à tous les fichiers de ce dossier. Changer cela pendant le service redémarre le nœud Nomad.",
-      "allowExecutablePagesUnsupported": "Les pages exécutables ne sont pas prises en charge sur Windows."
+      "allowExecutablePagesUnsupported": "Les pages exécutables ne sont pas prises en charge sur Windows.",
+      "newPageHint": "Enregistré en tant que page .mu Micron (.mu est ajouté automatiquement s'il est omis). Utilisez des barres obliques pour les sous-dossiers, comme page/about.mu.",
+      "newPageConfirm": "Créer une page",
+      "linkDialogTitle": "Insérer un lien",
+      "linkTargetRequired": "Saisissez un chemin de page ou un identifiant de destination.",
+      "linkInsert": "Insérer un lien",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Dernière écoute",
     "sortHops": "Sauts",
@@ -5931,7 +5942,14 @@
     "establishRecoveryOpenInterfaces": "interfaces ouverts",
     "establishRecoveryOpenInterfacesAria": "Ouvrir les interfaces de connexion pour ajuster les backbones TCP",
     "syncRequestFailed": "La synchronisation de la propagation a atteint le nœud, mais la demande n'a pas abouti. Il réessayera lors de la prochaine synchronisation.",
-    "syncEstablishTimeout": "La synchronisation de la propagation a expiré lors de l'établissement d'un lien vers ce nœud — il peut être lent ou inaccessible. D'autres nœuds peuvent encore fonctionner."
+    "syncEstablishTimeout": "La synchronisation de la propagation a expiré lors de l'établissement d'un lien vers ce nœud — il peut être lent ou inaccessible. D'autres nœuds peuvent encore fonctionner.",
+    "overviewHint": "Les nœuds de propagation conservent et transmettent les LXMF MD lorsqu’un pair est hors ligne ou directement inaccessible. Pour la plupart des utilisateurs, définissez le mode de propagation sur Auto : aucune configuration manuelle des nœuds n'est nécessaire. N'utilisez le mode Manuel que si vous souhaitez épingler un nœud de propagation spécifique.",
+    "modeOffGuidanceHint": "La propagation est désactivée (messages directs uniquement). Passez en mode Auto pour la remise automatique des messages directs hors ligne, ou en mode Manuel pour choisir un nœud spécifique.",
+    "modeOffPreferredInactiveHint": "Le mode de propagation est désactivé, de sorte que votre nœud préféré n'est pas encore actif pour les messages directs hors ligne.",
+    "modeSwitchAuto": "Utiliser le mode automatique (recommandé)",
+    "modeSwitchAutoAria": "Passer en mode de propagation automatique",
+    "modeSwitchManual": "Passer au manuel?",
+    "modeSwitchManualAria": "Passer en mode de propagation manuel"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "Découverte RMAP v4",
@@ -9165,7 +9183,9 @@
     "add": "Ajouter aux amis",
     "addAria": "Ajouter {{name}} aux amis",
     "removeFromFriends": "Supprimer de la liste d’amis",
-    "unknownPeer": "Nœud {{id}}"
+    "unknownPeer": "Nœud {{id}}",
+    "clearMessages": "Effacer les messages",
+    "clearMessagesAria": "Effacer les messages avec {{name}}"
   },
   "roomServers": {
     "title": "Serveurs de salle",

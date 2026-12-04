@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Hashbreedte van het on-air-pad voor dit pakket ({{bytes}} bytes per hop), niet de geconfigureerde TX-modus van je radio",
     "pathHashSizeAria": "Hashgrootte van pad {{label}}",
     "pathHashSizeLabel": "{{bytes}} byte",
-    "receivedViaGateway": "Ontvangen via gateway"
+    "receivedViaGateway": "Ontvangen via gateway",
+    "clearDmMessages": "Berichten wissen",
+    "clearDmMessagesTitle": "Berichten met {{name}} wissen?",
+    "clearDmMessagesMessage": "Verwijdert elk opgeslagen direct bericht met {{name}} van deze computer. Er blijven nieuwe berichten binnenkomen.",
+    "clearDmMessagesFailed": "Kon berichten niet wissen met {{name}}: {{message}}"
   },
   "chatPayload": {
     "mention": "Vermeld {{label}}",
@@ -4409,7 +4413,14 @@
       "restrictRemoveError": "Kon de toegangsbeperking niet verwijderen.",
       "allowExecutablePages": "Uitvoerbare pagina's toestaan",
       "allowExecutablePagesHint": "Voert +x pagina's uit in de bewaakte map als CGI-scripts met uw host-PATH (time-out van 10 seconden). Schakel dit alleen in als u elk bestand in die map vertrouwt. Als u dit wijzigt tijdens het serveren, wordt het knooppunt Nomad opnieuw gestart.",
-      "allowExecutablePagesUnsupported": "Uitvoerbare pagina's worden niet ondersteund op Windows."
+      "allowExecutablePagesUnsupported": "Uitvoerbare pagina's worden niet ondersteund op Windows.",
+      "newPageHint": "Opgeslagen als een .mu Micron-pagina (.mu wordt automatisch toegevoegd als dit ontbreekt). Gebruik schuine streepjes voor submappen, zoals pagina/over.mu.",
+      "newPageConfirm": "Pagina maken",
+      "linkDialogTitle": "Link toevoegen",
+      "linkTargetRequired": "Voer een paginapad of bestemmingshash in.",
+      "linkInsert": "Link toevoegen",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Laatst gehoord",
     "sortHops": "Hop",
@@ -5931,7 +5942,14 @@
     "establishRecoveryOpenInterfaces": "Open interfaces",
     "establishRecoveryOpenInterfacesAria": "Open verbindingsinterfaces om TCP-backbones aan te passen",
     "syncRequestFailed": "Propagatiesynchronisatie bereikte het knooppunt, maar het verzoek werd niet voltooid. Het zal het opnieuw proberen bij de volgende synchronisatie.",
-    "syncEstablishTimeout": "Er is een time-out voor de doorgifte-synchronisatie opgetreden tijdens het tot stand brengen van een link naar dit knooppunt — het kan traag of onbereikbaar zijn. Andere knooppunten kunnen nog steeds werken."
+    "syncEstablishTimeout": "Er is een time-out voor de doorgifte-synchronisatie opgetreden tijdens het tot stand brengen van een link naar dit knooppunt — het kan traag of onbereikbaar zijn. Andere knooppunten kunnen nog steeds werken.",
+    "overviewHint": "Verspreidingsknooppunten bewaren en sturen LXMF DM's door wanneer een peer offline of niet rechtstreeks bereikbaar is. Voor de meeste gebruikers stelt u de Verspreidingsmodus in op Automatisch — handmatige knooppuntconfiguratie is niet nodig. Gebruik Handmatig alleen als u een specifiek propagatieknooppunt wilt vastzetten.",
+    "modeOffGuidanceHint": "Verspreiding is uitgeschakeld (alleen directe DM's). Schakel over naar Auto voor automatische offline DM-bezorging of naar Handmatig om een specifiek knooppunt te kiezen.",
+    "modeOffPreferredInactiveHint": "De propagatiemodus staat uit, dus uw voorkeursknooppunt is nog niet actief voor offline DM's.",
+    "modeSwitchAuto": "Automatisch gebruiken (aanbevolen)",
+    "modeSwitchAutoAria": "Schakel de verspreidingsmodus om naar Auto",
+    "modeSwitchManual": "Schakel over naar de modus HANDMATIG.",
+    "modeSwitchManualAria": "Schakel de voortplantingsmodus over naar Handmatig"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "RMAP v4-detectie",
@@ -9165,7 +9183,9 @@
     "add": "Toevoegen & aan vriendenCore version string not (yet) available",
     "addAria": "{{name}} aan vrienden toevoegen",
     "removeFromFriends": "Verwijderen uit vriendenlijst",
-    "unknownPeer": "Knooppunt {{id}}"
+    "unknownPeer": "Knooppunt {{id}}",
+    "clearMessages": "Berichten wissen",
+    "clearMessagesAria": "Berichten wissen met {{name}}"
   },
   "roomServers": {
     "title": "Roomservers",

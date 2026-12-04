@@ -137,6 +137,46 @@ export function clearMeshcomMessagesByChannelOn(
   return Number(result.changes);
 }
 
+const MAX_CLEAR_DM_CALLSIGNS = 16;
+
+/** Clear one MeshCom identity's saved direct messages with one peer (by normalized callsign). */
+export function clearMeshcomDmMessagesOn(
+  db: NodeSqliteDB,
+  identityId: string,
+  peerCallsigns: readonly string[],
+): number {
+  const seen = new Set<string>();
+  for (const raw of peerCallsigns) {
+    const call = clampStr(raw, MAX_CALLSIGN_LEN)?.toUpperCase();
+    if (!call || call === '*') continue;
+    seen.add(call);
+    if (seen.size >= MAX_CLEAR_DM_CALLSIGNS) break;
+  }
+  const calls = [...seen];
+  if (calls.length === 0) return 0;
+  const marks = calls.map(() => '?').join(', ');
+  const result = db
+    .prepareOnce(
+      `DELETE FROM meshcom_messages
+       WHERE (identity_id = ? OR identity_id = '*')
+         AND (
+           channel_idx = -1
+           OR (
+             channel_idx IS NULL
+             AND to_call_or_group IS NOT NULL
+             AND TRIM(to_call_or_group) NOT IN ('', '*')
+             AND TRIM(to_call_or_group) GLOB '*[^0-9]*'
+           )
+         )
+         AND (
+           UPPER(TRIM(COALESCE(from_call, ''))) IN (${marks})
+           OR UPPER(TRIM(COALESCE(to_call_or_group, ''))) IN (${marks})
+         )`,
+    )
+    .run(identityId, ...calls, ...calls);
+  return Number(result.changes);
+}
+
 /** Clear one MeshCom identity's saved contacts (App → Clear Nodes). */
 export function clearMeshcomContactsOn(db: NodeSqliteDB, identityId: string): number {
   const result = db
@@ -797,6 +837,28 @@ export function registerMeshcomDbIpcHandlers({ ipcMain, assertIpcSender }: Meshc
         return { changes };
       } catch (err) {
         finishDbIpcHandler('db:clearMeshcomMessagesByChannel', err);
+      }
+    },
+  );
+
+  ipcMain.handle(
+    'db:clearMeshcomDmMessages',
+    (event, identityId: unknown, peerCallsigns: unknown) => {
+      try {
+        assertIpcSender(event, 'db:clearMeshcomDmMessages');
+        const db = getDbForIpc('db:clearMeshcomDmMessages');
+        if (!db) return { changes: 0 };
+        const identity = clampStr(identityId, MAX_IDENTITY_LEN);
+        if (!identity) throw new Error('db:clearMeshcomDmMessages: identityId required');
+        if (!Array.isArray(peerCallsigns)) {
+          throw new Error('db:clearMeshcomDmMessages: peerCallsigns must be an array');
+        }
+        const rawCalls = peerCallsigns.filter((c): c is string => typeof c === 'string');
+        const changes = clearMeshcomDmMessagesOn(db, identity, rawCalls);
+        console.debug(`[IPC] db:clearMeshcomDmMessages: deleted ${changes} messages`);
+        return { changes };
+      } catch (err) {
+        finishDbIpcHandler('db:clearMeshcomDmMessages', err);
       }
     },
   );

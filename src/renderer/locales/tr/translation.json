@@ -1039,7 +1039,11 @@
     "pathHashSizeTooltip": "Bu paket için havadaki yol karma genişliği ({{bytes}} bayt/atlama), telsizinizin yapılandırılmış TX modu değil",
     "pathHashSizeAria": "Yol karma boyutu {{label}}",
     "pathHashSizeLabel": "{{bytes}} bayt",
-    "receivedViaGateway": "Ağ geçidi üzerinden alındı"
+    "receivedViaGateway": "Ağ geçidi üzerinden alındı",
+    "clearDmMessages": "Mesajları temizle",
+    "clearDmMessagesTitle": "{{name}} ile olan mesajlar silinsin mi?",
+    "clearDmMessagesMessage": "{{name}} ile olan tüm kaydedilmiş doğrudan mesajları bu bilgisayardan siler. Yeni mesajlar gelmeye devam edecek.",
+    "clearDmMessagesFailed": "{{name}} ile mesajlar silinemedi: {{message}}"
   },
   "chatPayload": {
     "mention": "{{label}}'dan bahsedin",
@@ -4409,7 +4413,14 @@
       "restrictRemoveError": "Erişim kısıtlaması kaldırılamadı.",
       "allowExecutablePages": "Yürütülebilir sayfalara izin ver",
       "allowExecutablePagesHint": "Ana makinenizin PATH'i (10 saniye zaman aşımı) ile izlenen klasördeki +x sayfaları CGI komut dosyaları olarak çalıştırır. Yalnızca o klasördeki her dosyaya güveniyorsanız etkinleştirin. Sunum sırasında bunu değiştirmek Nomad düğümünü yeniden başlatır.",
-      "allowExecutablePagesUnsupported": "Yürütülebilir sayfalar Windows üzerinde desteklenmez."
+      "allowExecutablePagesUnsupported": "Yürütülebilir sayfalar Windows üzerinde desteklenmez.",
+      "newPageHint": ".mu Micron sayfası olarak kaydedildi (.mu, atlanırsa otomatik olarak eklenir). Alt klasörler için page/about.mu gibi eğik çizgiler kullanın.",
+      "newPageConfirm": "Sayfa oluştur",
+      "linkDialogTitle": "Bağlantı ekle",
+      "linkTargetRequired": "Bir sayfa yolu veya hedef karma değeri girin.",
+      "linkInsert": "Bağlantı ekle",
+      "newPagePlaceholder": "index.mu",
+      "linkTargetPlaceholder": "/page/about.mu"
     },
     "sortLastHeard": "Son Duyma",
     "sortHops": "Hop",
@@ -5931,7 +5942,14 @@
     "establishRecoveryOpenInterfaces": "Açık Arayüzler",
     "establishRecoveryOpenInterfacesAria": "TCP omurgalarını ayarlamak için Bağlantı Arayüzlerini açın",
     "syncRequestFailed": "Yayılma senkronizasyonu düğüme ulaştı, ancak istek tamamlanmadı. Bir sonraki senkronizasyonda tekrar deneyecektir.",
-    "syncEstablishTimeout": "Bu düğüme bir bağlantı kurulurken yayılım senkronizasyonu zaman aşımına uğradı — yavaş veya ulaşılamaz olabilir. Diğer düğümler hala çalışıyor olabilir."
+    "syncEstablishTimeout": "Bu düğüme bir bağlantı kurulurken yayılım senkronizasyonu zaman aşımına uğradı — yavaş veya ulaşılamaz olabilir. Diğer düğümler hala çalışıyor olabilir.",
+    "overviewHint": "Yayılma düğümleri, bir eş çevrim dışı olduğunda veya doğrudan ulaşılamadığında LXMF DM'lerini tutar ve iletir. Çoğu kullanıcı için Yayılma modunu Otomatik olarak ayarlayın; manuel düğüm kurulumu gerekmez. Yalnızca belirli bir yayılma düğümünü sabitlemek istiyorsanız Manuel seçeneğini kullanın.",
+    "modeOffGuidanceHint": "Yayma Kapalı (yalnızca doğrudan DM'ler). Otomatik çevrim dışı DM teslimatı için Otomatik seçeneğine veya belirli bir düğüm seçmek için Manuel seçeneğine geçin.",
+    "modeOffPreferredInactiveHint": "Yayma modu Kapalı olduğundan Tercih edilen düğümünüz henüz çevrim dışı DM'ler için etkin değil.",
+    "modeSwitchAuto": "Otomatik (Önerilen)",
+    "modeSwitchAutoAria": "Yayılma modunu Otomatik olarak değiştirin",
+    "modeSwitchManual": "Manuel moduna geç",
+    "modeSwitchManualAria": "Yayılma modunu Manuel olarak değiştirin"
   },
   "reticulumRmapDiscovery": {
     "sectionTitle": "RMAP v4 keşfi",
@@ -9165,7 +9183,9 @@
     "add": "Arkadaşlara ekle",
     "addAria": "{{name}} kişisini Arkadaşlara ekle",
     "removeFromFriends": "Arkadaşlar'dan kaldır",
-    "unknownPeer": "Düğüm {{id}}"
+    "unknownPeer": "Düğüm {{id}}",
+    "clearMessages": "Mesajları temizle",
+    "clearMessagesAria": "{{name}} ile net mesajlar"
   },
   "roomServers": {
     "title": "Oda görevlileri",

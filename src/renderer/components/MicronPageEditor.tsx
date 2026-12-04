@@ -8,6 +8,7 @@ import {
   applyMicronLink,
   applyMicronWrap,
   type MicronEditResult,
+  type MicronEditState,
   type MicronLineAction,
   type MicronWrapAction,
 } from '@/renderer/lib/nomad/micronToolbar';
@@ -19,6 +20,7 @@ import {
 import { deleteServingPage, putServingPage } from '@/renderer/lib/nomad/nomadServingApi';
 
 import NomadMicronPageView from './NomadMicronPageView';
+import { PromptModal } from './PromptModal';
 import { FIELD_SURFACE_CLASS } from './ui/formClasses';
 
 /** Preview re-render debounce; keeps typing responsive on large pages. */
@@ -74,6 +76,8 @@ export default function MicronPageEditor({
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [confirmingClose, setConfirmingClose] = useState(false);
+  /** Snapshot of textarea content + selection captured before opening the link prompt. */
+  const [linkEditState, setLinkEditState] = useState<MicronEditState | null>(null);
   /** Shared with the Nomad browser so both surfaces wrap (or not) identically. */
   const [fitWidth, setFitWidth] = useState(readNomadPageFitWidth);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -155,7 +159,7 @@ export default function MicronPageEditor({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || linkEditState !== null) return;
       e.preventDefault();
       requestClose();
     };
@@ -163,7 +167,7 @@ export default function MicronPageEditor({
     return () => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [requestClose]);
+  }, [linkEditState, requestClose]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
@@ -239,11 +243,7 @@ export default function MicronPageEditor({
             type="button"
             disabled={busy}
             onClick={() => {
-              const destination = window.prompt(t('nomadNetwork.serving.linkTargetPrompt'));
-              if (destination == null) return;
-              const trimmed = destination.trim();
-              if (!trimmed) return;
-              applyEdit(applyMicronLink(editState(), trimmed));
+              setLinkEditState(editState());
             }}
             aria-label={t('nomadNetwork.serving.toolbar.link')}
             className="border-ink-600 text-ink-200 hover:bg-ink-800 rounded border px-2 py-1 text-xs disabled:opacity-40"
@@ -387,6 +387,26 @@ export default function MicronPageEditor({
           </button>
         </div>
       </div>
+      {linkEditState ? (
+        <PromptModal
+          title={t('nomadNetwork.serving.linkDialogTitle')}
+          label={t('nomadNetwork.serving.linkTargetPrompt')}
+          placeholder={t('nomadNetwork.serving.linkTargetPlaceholder')}
+          confirmLabel={t('nomadNetwork.serving.linkInsert')}
+          zIndexClass="z-[60]"
+          validate={(raw) => (raw.trim() ? null : t('nomadNetwork.serving.linkTargetRequired'))}
+          onSubmit={(raw) => {
+            const trimmed = raw.trim();
+            if (!trimmed) return;
+            const saved = linkEditState;
+            setLinkEditState(null);
+            applyEdit(applyMicronLink(saved, trimmed));
+          }}
+          onCancel={() => {
+            setLinkEditState(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

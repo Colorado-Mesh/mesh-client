@@ -869,4 +869,76 @@ describe('heardRepeatTracker', () => {
       [],
     );
   });
+
+  it('continues crediting additional repeaters to an earlier channel message after a follow-up send', () => {
+    setMeshcoreHeardRepeatChannelSecrets([{ index: CHANNEL_IDX, secret: CHANNEL_SECRET }]);
+    openHeardRepeatWindow(IDENTITY, MSG_A, undefined, undefined, {
+      channelIndex: CHANNEL_IDX,
+      senderName: SENDER_NAME,
+      wireText: 'First message',
+      sentAtSec: SENT_AT_SEC,
+    });
+    const firstPayload = grpTxtId(`${SENDER_NAME}: First message`, SENT_AT_SEC);
+
+    // Repeater A hears the first message.
+    recordMeshcoreRfRx({
+      identityId: IDENTITY,
+      isOwnMeshcoreTx: false,
+      treatAsOwnChannelFlood: true,
+      pathBytes: floodPath(hashByte(REPEATER_ID)),
+      pathHashSizeBytes: 1,
+      myNodeNum: MY_NODE,
+      payloadIdentity: firstPayload,
+      snr: 4,
+      candidates,
+      resolveRepeater,
+    });
+    expect(useRelayCoverageStore.getState().coverageFor(IDENTITY, MSG_A)?.heardRepeaters).toEqual([
+      { nodeId: REPEATER_ID, name: 'Rep Alpha', snr: 4, rssi: undefined },
+    ]);
+
+    // User sends a second message before more repeaters finish relaying the first message.
+    vi.advanceTimersByTime(3000);
+    openHeardRepeatWindow(IDENTITY, MSG_B, undefined, undefined, {
+      channelIndex: CHANNEL_IDX,
+      senderName: SENDER_NAME,
+      wireText: 'Second message',
+      sentAtSec: SENT_AT_SEC + 3,
+    });
+    const secondPayload = grpTxtId(`${SENDER_NAME}: Second message`, SENT_AT_SEC + 3);
+
+    // A second repeater relays the FIRST message; it must still credit MSG_A (now 2 repeaters).
+    recordMeshcoreRfRx({
+      identityId: IDENTITY,
+      isOwnMeshcoreTx: false,
+      treatAsOwnChannelFlood: true,
+      pathBytes: floodPath(hashByte(ROOM_ID)),
+      pathHashSizeBytes: 1,
+      myNodeNum: MY_NODE,
+      payloadIdentity: firstPayload,
+      snr: 6,
+      candidates,
+      resolveRepeater,
+    });
+    const heardA =
+      useRelayCoverageStore.getState().coverageFor(IDENTITY, MSG_A)?.heardRepeaters ?? [];
+    expect(heardA.map((r) => r.nodeId).sort()).toEqual([REPEATER_ID, ROOM_ID].sort());
+
+    // And rebroadcasts of the SECOND message credit MSG_B cleanly without polluting MSG_A.
+    recordMeshcoreRfRx({
+      identityId: IDENTITY,
+      isOwnMeshcoreTx: false,
+      treatAsOwnChannelFlood: true,
+      pathBytes: floodPath(hashByte(REPEATER_ID)),
+      pathHashSizeBytes: 1,
+      myNodeNum: MY_NODE,
+      payloadIdentity: secondPayload,
+      snr: 5,
+      candidates,
+      resolveRepeater,
+    });
+    expect(useRelayCoverageStore.getState().coverageFor(IDENTITY, MSG_B)?.heardRepeaters).toEqual([
+      { nodeId: REPEATER_ID, name: 'Rep Alpha', snr: 5, rssi: undefined },
+    ]);
+  });
 });
