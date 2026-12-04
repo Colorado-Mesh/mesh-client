@@ -776,10 +776,16 @@ Moves RNCP receive policy ahead of Resource acceptance. The listener requires an
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `5976f6bccef81851d3186e889e5924665283f21c` (`ratspeak/rsReticulum` v1.5.0) after the other rsReticulum overlays |
+| **Base commit** | `5e35c9f9d9f40d44846aaa5e11009e03490511d3` (`ratspeak/rsReticulum` v1.5.1) after the other rsReticulum overlays |
 | **Upstream PR** | none yet (mesh-client-local; watch ratspeak/rsReticulum) |
 
-**Touches:** `crates/rns-runtime/src/rncp.rs`, `crates/rns-runtime/src/link_manager.rs`, `crates/rns-tools/src/commands/rncp.rs`, the generated API snapshots for earlier stacked overlays, and `api/stability.json`
+**Touches:** `crates/rns-runtime/src/rncp.rs`, `crates/rns-runtime/src/link_manager.rs`, `crates/rns-tools/src/commands/rncp.rs`, `api/snapshots/rns-runtime.txt`, and `api/stability.json`
+
+The admission types and their listener/fetch wiring are one unit: a patch that
+adds only the API and tests compiles but silently loses the receive policy.
+After regenerating, run `pnpm run check:ratspeak-overlays` (denies dead code and
+unused imports/variables in the `.rsstack` workspaces) and the full-feature
+sidecar checks.
 
 ### Apply locally
 

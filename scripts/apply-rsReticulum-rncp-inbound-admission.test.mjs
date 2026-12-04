@@ -62,6 +62,14 @@ describe('apply-rsReticulum-rncp-inbound-admission.sh', () => {
     expect(patch).toContain('max_reserved_bytes');
     expect(patch).toContain('validate_completed_payload');
     expect(patch).toContain('set_accounting_event_channel');
+    expect(patch).toContain('RncpAdmissionState::default()');
+    expect(patch).toContain('apply_admission_resource_event(&mut state');
+    expect(patch).toContain('RncpEvent::PayloadReady {');
+    expect(patch).toContain('RNCP_PAYLOAD_ACK_TIMEOUT');
+    expect(patch).toContain('budget.check_advertisement(&adv');
+    expect(patch).toContain('budget.admit(&adv)');
+    expect(patch).toContain('budget.admit_part(&t.resource, body)');
+    expect(patch).toContain('budget.check_payload(payload.len()');
     expect(patch).toContain('logical_resource_id');
     expect(patch).toContain('next_segment_index');
     expect(patch).toContain('release_incomplete_for_link');
