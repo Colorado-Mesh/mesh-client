@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { RETICULUM_INTERFACE_ISSUE_ALERT_STALE_MS } from '../shared/reticulum-types';
 import {
   parseBleBondRemovedIfaceForTests,
+  parseBlePairingInterruptedIfaceForTests,
   parseBlePairingTimedOutIfaceForTests,
   parseLinkDeliveryTimeoutDestForTests,
   parseTcpConnectFailedIfaceForTests,
@@ -88,6 +89,18 @@ describe('ReticulumSidecarInterfaceIssueTracker', () => {
     expect(parseBlePairingTimedOutIfaceForTests(BLE_PAIRING_IN_PROGRESS_LINE)).toBeNull();
   });
 
+  it('parses BLE pairing-in-progress disconnects as interrupted, not a stale bond', () => {
+    expect(parseBlePairingInterruptedIfaceForTests(BLE_PAIRING_IN_PROGRESS_LINE)).toBe(
+      'RNode D5E7',
+    );
+    expect(parseBleBondRemovedIfaceForTests(BLE_PAIRING_IN_PROGRESS_LINE)).toBeNull();
+    tracker.recordLine(BLE_PAIRING_IN_PROGRESS_LINE, 1_000);
+    const alert = tracker.getAlert(1_500);
+    expect(alert?.blePairingInterrupted).toEqual(['RNode D5E7']);
+    expect(alert?.bleBondRemoved).toEqual([]);
+    expect(alert?.blePairingTimedOut).toEqual([]);
+  });
+
   it('builds alert with BLE bond-removed issues', () => {
     tracker.recordLine(BLE_BOND_ATTEMPT_LINE, 500);
     tracker.recordLine(BLE_BOND_REMOVED_LINE, 1_000);
@@ -142,6 +155,7 @@ describe('ReticulumSidecarInterfaceIssueTracker', () => {
       linkDeliveryTimeouts: [],
       bleBondRemoved: [],
       blePairingTimedOut: [],
+      blePairingInterrupted: [],
       transportSaturatedCount: 0,
       slowTransportQueryCount: 0,
       suppressedCount: 0,

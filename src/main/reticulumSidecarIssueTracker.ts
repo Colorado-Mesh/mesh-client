@@ -16,6 +16,7 @@ const BLE_BOND_REMOVED_MARKER = 'Peer removed pairing information';
 /** rsReticulum bond-desync overlay: Peer removed pairing (tracing::warn; reconnect keeps retrying). */
 const BLE_BOND_REMOVED_STOP_MARKER = 'BLE RNode bond removed';
 const BLE_PAIRING_TIMED_OUT_MARKER = 'BLE pairing timed out';
+const BLE_PAIRING_IN_PROGRESS_MARKER = 'BLE pairing in progress';
 
 const TCP_CONNECT_IFACE_RE = /TCP connect failed.*?name\s*=\s*(.+?)(?:\s+error\s*=|$)/;
 const TX_DROP_IFACE_RE =
@@ -131,6 +132,14 @@ function parseBlePairingTimedOutIface(line: string): string | null {
   return parseBleRNodeConnectFailedIfaceName(plain);
 }
 
+function parseBlePairingInterruptedIface(line: string): string | null {
+  const plain = normalizeSidecarLogLine(line);
+  if (!plain.includes(BLE_PAIRING_IN_PROGRESS_MARKER)) {
+    return null;
+  }
+  return parseBleRNodeConnectFailedIfaceName(plain);
+}
+
 function pruneStaleMap<T>(map: Map<string, T>, nowMs: number, getAtMs: (value: T) => number): void {
   for (const [key, value] of map) {
     if (nowMs - getAtMs(value) > RETICULUM_INTERFACE_ISSUE_ALERT_STALE_MS) {
@@ -163,6 +172,7 @@ export class ReticulumSidecarInterfaceIssueTracker {
   private bleBondRemoved = new Map<string, number>();
   /** BLE RNode display name → last-seen ms (OS passkey / TX-read timed out). */
   private blePairingTimedOut = new Map<string, number>();
+  private blePairingInterrupted = new Map<string, number>();
   /** Hub RST after connect — interface name → last-seen ms. */
   private tcpResetByPeer = new Map<string, number>();
   /** INFO EOF — interface name → last-seen ms. */
@@ -311,6 +321,10 @@ export class ReticulumSidecarInterfaceIssueTracker {
     if (blePairingTimedOutIface && this.allowsInterface(blePairingTimedOutIface)) {
       this.blePairingTimedOut.set(blePairingTimedOutIface, nowMs);
     }
+    const blePairingInterruptedIface = parseBlePairingInterruptedIface(line);
+    if (blePairingInterruptedIface && this.allowsInterface(blePairingInterruptedIface)) {
+      this.blePairingInterrupted.set(blePairingInterruptedIface, nowMs);
+    }
   }
 
   /** Interface name latched from a `reconnecting in … name=` line for this sidecar `interface_id`. */
@@ -335,6 +349,7 @@ export class ReticulumSidecarInterfaceIssueTracker {
     retainMapKeys(this.txQueueDrops, enabledNames);
     retainMapKeys(this.bleBondRemoved, enabledNames);
     retainMapKeys(this.blePairingTimedOut, enabledNames);
+    retainMapKeys(this.blePairingInterrupted, enabledNames);
     retainMapKeys(this.tcpResetByPeer, enabledNames);
     retainMapKeys(this.tcpReadEof, enabledNames);
   }
@@ -355,6 +370,11 @@ export class ReticulumSidecarInterfaceIssueTracker {
         this.blePairingTimedOut.delete(name);
       }
     }
+    for (const name of [...this.blePairingInterrupted.keys()]) {
+      if (onlineNames.has(name)) {
+        this.blePairingInterrupted.delete(name);
+      }
+    }
   }
 
   clear(): void {
@@ -363,6 +383,7 @@ export class ReticulumSidecarInterfaceIssueTracker {
     this.linkDeliveryTimeouts.clear();
     this.bleBondRemoved.clear();
     this.blePairingTimedOut.clear();
+    this.blePairingInterrupted.clear();
     this.tcpResetByPeer.clear();
     this.tcpReadEof.clear();
     this.pendingTcpDisconnects.clear();
@@ -388,6 +409,7 @@ export class ReticulumSidecarInterfaceIssueTracker {
     // stale window as other interface issues so recovery clears the banner.
     pruneStaleMap(this.bleBondRemoved, nowMs, (atMs) => atMs);
     pruneStaleMap(this.blePairingTimedOut, nowMs, (atMs) => atMs);
+    pruneStaleMap(this.blePairingInterrupted, nowMs, (atMs) => atMs);
     pruneStaleMap(this.tcpResetByPeer, nowMs, (atMs) => atMs);
     pruneStaleMap(this.tcpReadEof, nowMs, (atMs) => atMs);
 
@@ -415,6 +437,7 @@ export class ReticulumSidecarInterfaceIssueTracker {
       ...[...this.linkDeliveryTimeouts.values()].map((e) => e.atMs),
       ...this.bleBondRemoved.values(),
       ...this.blePairingTimedOut.values(),
+      ...this.blePairingInterrupted.values(),
       ...this.tcpResetByPeer.values(),
       ...this.tcpReadEof.values(),
     ];
@@ -438,6 +461,9 @@ export class ReticulumSidecarInterfaceIssueTracker {
     const blePairingTimedOut = [...this.blePairingTimedOut.keys()].sort((a, b) =>
       a.localeCompare(b),
     );
+    const blePairingInterrupted = [...this.blePairingInterrupted.keys()].sort((a, b) =>
+      a.localeCompare(b),
+    );
     const tcpResetByPeer = [...this.tcpResetByPeer.keys()].sort((a, b) => a.localeCompare(b));
     const tcpReadEof = [...this.tcpReadEof.keys()].sort((a, b) => a.localeCompare(b));
 
@@ -447,6 +473,7 @@ export class ReticulumSidecarInterfaceIssueTracker {
       linkDeliveryTimeouts.length === 0 &&
       bleBondRemoved.length === 0 &&
       blePairingTimedOut.length === 0 &&
+      blePairingInterrupted.length === 0 &&
       tcpResetByPeer.length === 0 &&
       tcpReadEof.length === 0 &&
       this.transportSaturatedCount === 0 &&
@@ -464,6 +491,7 @@ export class ReticulumSidecarInterfaceIssueTracker {
       linkDeliveryTimeouts,
       bleBondRemoved,
       blePairingTimedOut,
+      blePairingInterrupted,
       transportSaturatedCount: this.transportSaturatedCount,
       slowTransportQueryCount: this.slowTransportQueryCount,
       suppressedCount: this.suppressedCount,
@@ -495,4 +523,8 @@ export function parseBleBondRemovedIfaceForTests(line: string): string | null {
 
 export function parseBlePairingTimedOutIfaceForTests(line: string): string | null {
   return parseBlePairingTimedOutIface(line);
+}
+
+export function parseBlePairingInterruptedIfaceForTests(line: string): string | null {
+  return parseBlePairingInterruptedIface(line);
 }

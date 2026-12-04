@@ -452,6 +452,9 @@ export const ReticulumStackPanel = memo(function ReticulumStackPanel({
                 alerts={localAlerts}
                 availablePorts={serialPortPaths}
                 bleBondRemovedNames={sidecarStatus.interfaceIssueAlert?.bleBondRemoved}
+                blePairingInterruptedNames={
+                  sidecarStatus.interfaceIssueAlert?.blePairingInterrupted
+                }
                 onRefreshPorts={() => {
                   void refresh();
                 }}
