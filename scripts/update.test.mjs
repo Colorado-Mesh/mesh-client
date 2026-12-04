@@ -456,6 +456,18 @@ exit 1
     expect(result.stdout).toContain(`HAS_WARNING=${expected}`);
   });
 
+  it('pins the latest pnpm via corepack before running pnpm update', () => {
+    const syncFunction = updateScript.match(/sync_pnpm_version\(\) \{([\s\S]*?)^\}/m)?.[1];
+    expect(syncFunction).toBeDefined();
+    expect(syncFunction).toContain('corepack use pnpm');
+    expect(syncFunction).toContain('COREPACK_ENABLE_DOWNLOAD_PROMPT=0');
+    const syncCallIdx = updateScript.lastIndexOf('\nsync_pnpm_version\n');
+    const updateIdx = updateScript.lastIndexOf("echo 'Running pnpm update...'");
+    expect(updateIdx).toBeGreaterThanOrEqual(0);
+    expect(syncCallIdx).toBeGreaterThanOrEqual(0);
+    expect(syncCallIdx).toBeLessThan(updateIdx);
+  });
+
   it('syncs Flatpak Electron archives after pnpm prune', () => {
     expect(updateScript).toContain('sync_flatpak_electron()');
     expect(updateScript).toContain('node scripts/sync-flatpak-electron.mjs');
