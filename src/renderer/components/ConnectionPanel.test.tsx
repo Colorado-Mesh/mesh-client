@@ -4260,3 +4260,68 @@ describe('ConnectionPanel protocol keep-alive (LoRa <-> Reticulum)', () => {
     expect(container.querySelectorAll('[data-panel-anchor="Connection"]')).toHaveLength(1);
   });
 });
+
+describe('ConnectionPanel serial DTR/RTS deassert toggle (#1651)', () => {
+  const baseProps = {
+    state: disconnectedState,
+    onConnect: vi.fn().mockResolvedValue(undefined),
+    onAutoConnect: vi.fn().mockResolvedValue(undefined),
+    onDisconnect: vi.fn().mockResolvedValue(undefined),
+    mqttStatus: 'disconnected' as const,
+  };
+  const TOGGLE_NAME = /Release DTR\/RTS after opening USB serial/i;
+
+  afterEach(() => {
+    vi.mocked(window.electronAPI.getPlatform).mockReturnValue('linux');
+    localStorage.removeItem('mesh-client:serialDeassertControlLines');
+  });
+
+  async function selectUsbSerial(user: ReturnType<typeof userEvent.setup>) {
+    const radioCard = screen.getByText('Radio Connection').closest('.bg-deep-black');
+    await user.click(within(radioCard as HTMLElement).getByRole('radio', { name: /USB Serial/i }));
+  }
+
+  it.each(['linux', 'darwin'] as const)('is hidden on %s', async (platform) => {
+    vi.mocked(window.electronAPI.getPlatform).mockReturnValue(platform);
+    const user = userEvent.setup();
+    render(<ConnectionPanel {...baseProps} protocol="meshcore" />);
+    await selectUsbSerial(user);
+    expect(screen.queryByRole('checkbox', { name: TOGGLE_NAME })).not.toBeInTheDocument();
+  });
+
+  it.each(['meshtastic', 'meshcore', 'meshcom'] as const)(
+    'is shown on win32 for USB serial (%s), default on, and persists off',
+    async (protocol) => {
+      vi.mocked(window.electronAPI.getPlatform).mockReturnValue('win32');
+      const user = userEvent.setup();
+      render(<ConnectionPanel {...baseProps} protocol={protocol} />);
+      expect(screen.queryByRole('checkbox', { name: TOGGLE_NAME })).not.toBeInTheDocument();
+      await selectUsbSerial(user);
+      const toggle = screen.getByRole('checkbox', { name: TOGGLE_NAME });
+      expect(toggle).toBeChecked();
+      await user.click(toggle);
+      expect(toggle).not.toBeChecked();
+      expect(localStorage.getItem('mesh-client:serialDeassertControlLines')).toBe('0');
+    },
+  );
+
+  it('keeps the checkbox checked when saving the preference fails', async () => {
+    vi.mocked(window.electronAPI.getPlatform).mockReturnValue('win32');
+    const user = userEvent.setup();
+    render(<ConnectionPanel {...baseProps} protocol="meshcore" />);
+    await selectUsbSerial(user);
+    const toggle = screen.getByRole('checkbox', { name: TOGGLE_NAME });
+    const setItem = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    try {
+      await user.click(toggle);
+      expect(toggle).toBeChecked();
+    } finally {
+      setItem.mockRestore();
+      debug.mockRestore();
+    }
+    expect(localStorage.getItem('mesh-client:serialDeassertControlLines')).toBeNull();
+  });
+});

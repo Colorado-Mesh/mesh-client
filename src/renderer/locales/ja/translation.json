@@ -1290,6 +1290,8 @@
     "hintMeshtasticSerial2": "「接続」をクリックします。ポートピッカーに使用可能なシリアルポートが表示されます。",
     "hintMeshcoreSerial1": "USB ケーブルを介して MeshCore デバイスを接続します。",
     "hintMeshcoreSerial2": "「接続」をクリックします。ポートピッカーに使用可能なシリアルポートが表示されます。",
+    "serialDeassertControlLines": "USBシリアルポートを開いた後にDTR/RTSを解放する (Silicon Labs CP210x)",
+    "serialDeassertControlLinesHelp": "無線機が接続できない、またはUSBシリアル接続時に再起動する場合はオフにしてください。",
     "hintMeshtasticHttp1": "WiFi 接続された Meshtastic ノードの IP アドレスまたはホスト名を入力します。デバイスの設定で WiFi が有効になっている必要があります。",
     "hintMeshtasticHttp2": "接続が信頼できない場合 (meshtastic.local など)、代わりにデバイスの IP アドレスを試してください。デスクトップの mDNS は不安定になる可能性があります。",
     "hintMeshcoreHttp": "MeshCore コンパニオン無線のホスト名または IP アドレスを入力します。ポート 5000 で到達可能である必要があります。",

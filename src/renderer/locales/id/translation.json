@@ -1290,6 +1290,8 @@
     "hintMeshtasticSerial2": "Klik Hubungkan — pemilih port akan muncul dengan port serial yang tersedia.",
     "hintMeshcoreSerial1": "Hubungkan perangkat MeshCore Anda melalui kabel USB.",
     "hintMeshcoreSerial2": "Klik Hubungkan — pemilih port akan muncul dengan port serial yang tersedia.",
+    "serialDeassertControlLines": "Lepaskan DTR/RTS setelah membuka port serial USB (Silicon Labs CP210x)",
+    "serialDeassertControlLinesHelp": "Matikan jika radio tidak dapat terhubung atau terus restart saat terhubung melalui USB serial.",
     "hintMeshtasticHttp1": "Masukkan alamat IP atau nama host node Meshtastic yang tersambung ke WiFi. Perangkat harus mengaktifkan WiFi di konfigurasinya.",
     "hintMeshtasticHttp2": "Jika koneksi tidak dapat diandalkan (misalnya dengan meshtastic.local), coba gunakan alamat IP perangkat — mDNS desktop mungkin tidak stabil.",
     "hintMeshcoreHttp": "Masukkan nama host atau alamat IP radio pendamping MeshCore Anda. Itu harus dapat dijangkau pada port 5000.",

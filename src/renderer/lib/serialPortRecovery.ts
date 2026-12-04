@@ -2,6 +2,7 @@ import { removeRendererStorageItem } from '@/renderer/lib/rendererStorage';
 
 import { withTimeout } from '../../shared/withTimeout';
 import { errLikeToLogString } from './errLikeToLogString';
+import { loadSerialDeassertControlLines } from './serialControlLinesPref';
 import {
   getPortSignature,
   LAST_SERIAL_PORT_KEY,
@@ -26,11 +27,16 @@ export const SERIAL_POST_WAKE_DEAD_THRESHOLD_MS = 30_000;
 export const SILABS_USB_VENDOR_ID = 0x10c4;
 
 /**
- * Windows/Linux CP210x drivers assert DTR/RTS on open, which can hold an ESP32 in
- * reset. Deassert only for Silicon Labs VID `0x10C4`; other USB IDs keep today's open
- * behavior (missing VID → no-op). Soft-catch hosts that reject control lines.
+ * Windows CP210x drivers assert DTR/RTS on open, which can hold an ESP32 in
+ * reset. Deassert only on Windows, only when the user preference is on (default), and only for
+ * Silicon Labs VID `0x10C4`; other USB IDs keep today's open behavior (missing VID → no-op).
+ * Soft-catch hosts that reject control lines.
  */
 export async function deassertSerialControlLines(port: SerialPort): Promise<void> {
+  // OS-specific: the DTR/RTS deassert is for the Windows CP210x driver (#1602). On Linux it
+  // resets Heltec V3 / ESP32 boards on connect (#1651), so Linux and macOS leave the lines alone.
+  if (window.electronAPI.getPlatform() !== 'win32') return;
+  if (!loadSerialDeassertControlLines()) return;
   let usbVendorId: number | undefined;
   try {
     usbVendorId = port.getInfo().usbVendorId;

@@ -61,9 +61,11 @@ describe('connection serial cleanup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    vi.mocked(window.electronAPI.getPlatform).mockReturnValue('linux');
   });
 
   afterEach(() => {
+    vi.mocked(window.electronAPI.getPlatform).mockReturnValue('linux');
     Object.defineProperty(navigator, 'serial', {
       configurable: true,
       value: originalSerial,
@@ -149,29 +151,43 @@ describe('connection serial cleanup', () => {
     expect(port.setSignals).not.toHaveBeenCalled();
   });
 
-  it('reconnectSerial deasserts DTR/RTS for Silicon Labs CP210x only', async () => {
-    const port = makeMockSerialPort({
-      portId: 'saved-port',
-      getInfo: vi.fn().mockReturnValue({ usbVendorId: 0x10c4, usbProductId: 0xea60 }),
-    });
-    Object.defineProperty(navigator, 'serial', {
-      configurable: true,
-      value: {
-        getPorts: vi.fn().mockResolvedValue([port]),
-      },
-    });
-    localStorage.setItem('mesh-client:lastSerialPort', 'saved-port');
-    vi.mocked(TransportWebSerial.createFromPort).mockResolvedValue({
-      toDevice: new WritableStream(),
-      fromDevice: new ReadableStream(),
-    } as Awaited<ReturnType<typeof TransportWebSerial.createFromPort>>);
+  it.each([
+    { platform: 'win32', pref: undefined, expectDeassert: true },
+    { platform: 'win32', pref: '0', expectDeassert: false },
+    { platform: 'linux', pref: undefined, expectDeassert: false },
+    { platform: 'darwin', pref: undefined, expectDeassert: false },
+  ] as const)(
+    'reconnectSerial Silicon Labs CP210x on $platform (pref=$pref) deassert=$expectDeassert',
+    async ({ platform, pref, expectDeassert }) => {
+      vi.mocked(window.electronAPI.getPlatform).mockReturnValue(platform);
+      if (pref !== undefined) localStorage.setItem('mesh-client:serialDeassertControlLines', pref);
+      const port = makeMockSerialPort({
+        portId: 'saved-port',
+        getInfo: vi.fn().mockReturnValue({ usbVendorId: 0x10c4, usbProductId: 0xea60 }),
+      });
+      Object.defineProperty(navigator, 'serial', {
+        configurable: true,
+        value: {
+          getPorts: vi.fn().mockResolvedValue([port]),
+        },
+      });
+      localStorage.setItem('mesh-client:lastSerialPort', 'saved-port');
+      vi.mocked(TransportWebSerial.createFromPort).mockResolvedValue({
+        toDevice: new WritableStream(),
+        fromDevice: new ReadableStream(),
+      } as Awaited<ReturnType<typeof TransportWebSerial.createFromPort>>);
 
-    await reconnectSerial('saved-port');
-    expect(port.setSignals).toHaveBeenCalledWith({
-      dataTerminalReady: false,
-      requestToSend: false,
-    });
-  });
+      await reconnectSerial('saved-port');
+      if (expectDeassert) {
+        expect(port.setSignals).toHaveBeenCalledWith({
+          dataTerminalReady: false,
+          requestToSend: false,
+        });
+      } else {
+        expect(port.setSignals).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it('reconnectSerial rejects when createFromPort hangs past serial open timeout', async () => {
     vi.useFakeTimers();
@@ -271,31 +287,45 @@ describe('connection serial cleanup', () => {
     }
   });
 
-  it('createConnection serial deasserts DTR/RTS for Silicon Labs CP210x only', async () => {
-    const port = makeMockSerialPort({
-      portId: 'cp210x',
-      getInfo: vi.fn().mockReturnValue({ usbVendorId: 0x10c4, usbProductId: 0xea60 }),
-    });
-    Object.defineProperty(navigator, 'serial', {
-      configurable: true,
-      value: {
-        requestPort: vi.fn().mockResolvedValue(port),
-      },
-    });
-    vi.mocked(TransportWebSerial.create).mockImplementation(async () => {
-      await navigator.serial!.requestPort({ filters: [] });
-      return {
-        toDevice: new WritableStream(),
-        fromDevice: new ReadableStream(),
-      } as Awaited<ReturnType<typeof TransportWebSerial.create>>;
-    });
+  it.each([
+    { platform: 'win32', pref: undefined, expectDeassert: true },
+    { platform: 'win32', pref: '0', expectDeassert: false },
+    { platform: 'linux', pref: undefined, expectDeassert: false },
+    { platform: 'darwin', pref: undefined, expectDeassert: false },
+  ] as const)(
+    'createConnection serial Silicon Labs CP210x on $platform (pref=$pref) deassert=$expectDeassert',
+    async ({ platform, pref, expectDeassert }) => {
+      vi.mocked(window.electronAPI.getPlatform).mockReturnValue(platform);
+      if (pref !== undefined) localStorage.setItem('mesh-client:serialDeassertControlLines', pref);
+      const port = makeMockSerialPort({
+        portId: 'cp210x',
+        getInfo: vi.fn().mockReturnValue({ usbVendorId: 0x10c4, usbProductId: 0xea60 }),
+      });
+      Object.defineProperty(navigator, 'serial', {
+        configurable: true,
+        value: {
+          requestPort: vi.fn().mockResolvedValue(port),
+        },
+      });
+      vi.mocked(TransportWebSerial.create).mockImplementation(async () => {
+        await navigator.serial!.requestPort({ filters: [] });
+        return {
+          toDevice: new WritableStream(),
+          fromDevice: new ReadableStream(),
+        } as Awaited<ReturnType<typeof TransportWebSerial.create>>;
+      });
 
-    await expect(createConnection('serial')).resolves.toBeTruthy();
-    expect(port.setSignals).toHaveBeenCalledWith({
-      dataTerminalReady: false,
-      requestToSend: false,
-    });
-  });
+      await expect(createConnection('serial')).resolves.toBeTruthy();
+      if (expectDeassert) {
+        expect(port.setSignals).toHaveBeenCalledWith({
+          dataTerminalReady: false,
+          requestToSend: false,
+        });
+      } else {
+        expect(port.setSignals).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it('safeDisconnect closes underlying serial port after device.disconnect', async () => {
     const port = makeMockSerialPort();

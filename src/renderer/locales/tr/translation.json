@@ -1290,6 +1290,8 @@
     "hintMeshtasticSerial2": "Bağlan'a tıklayın; mevcut seri bağlantı noktalarını içeren bir bağlantı noktası seçici görünecektir.",
     "hintMeshcoreSerial1": "MeshCore cihazınızı USB kablosuyla bağlayın.",
     "hintMeshcoreSerial2": "Bağlan'a tıklayın; mevcut seri bağlantı noktalarını içeren bir bağlantı noktası seçici görünecektir.",
+    "serialDeassertControlLines": "USB seri bağlantı noktası açıldıktan sonra DTR/RTS'yi bırak (Silicon Labs CP210x)",
+    "serialDeassertControlLinesHelp": "Radyonuz bağlanamıyorsa veya USB seri üzerinden bağlanırken yeniden başlıyorsa bunu kapatın.",
     "hintMeshtasticHttp1": "WiFi bağlantılı bir Meshtastic düğümünün IP adresini veya ana bilgisayar adını girin. Cihazın yapılandırmasında Wi-Fi etkinleştirilmiş olmalıdır.",
     "hintMeshtasticHttp2": "Bağlantı güvenilir değilse (ör. meshtastic.local ile), bunun yerine cihazın IP adresini deneyin; masaüstü mDNS kesintili olabilir.",
     "hintMeshcoreHttp": "MeshCore yardımcı radyonuzun ana bilgisayar adını veya IP adresini girin. 5000 numaralı bağlantı noktasından ulaşılabilir olması gerekir.",

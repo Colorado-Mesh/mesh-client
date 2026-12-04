@@ -2045,6 +2045,8 @@
     "hintMeshtasticSerial2": "Click Connect — a port picker will appear with available serial ports.",
     "hintMeshcoreSerial1": "Connect your MeshCore device via USB cable.",
     "hintMeshcoreSerial2": "Click Connect — a port picker will appear with available serial ports.",
+    "serialDeassertControlLines": "Release DTR/RTS after opening USB serial (Silicon Labs CP210x)",
+    "serialDeassertControlLinesHelp": "Turn this off if your radio will not connect or keeps rebooting when you connect over USB serial.",
     "hintMeshtasticHttp1": "Enter the IP address or hostname of a WiFi-connected Meshtastic node. The device must have WiFi enabled in its config.",
     "hintMeshtasticHttp2": "If connection is unreliable (e.g. with meshtastic.local), try the device's IP address instead — desktop mDNS can be flaky.",
     "hintMeshtasticTcp1": "Enter the IP address or hostname of a WiFi-connected Meshtastic node with TCP enabled (default port 4403). Much faster than WiFi/HTTP for large node databases.",

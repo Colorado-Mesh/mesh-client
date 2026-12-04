@@ -216,6 +216,10 @@ import {
   sortPickerItems,
   useDebouncedPickerSort,
 } from '../lib/pickerListSort';
+import {
+  loadSerialDeassertControlLines,
+  saveSerialDeassertControlLines,
+} from '../lib/serialControlLinesPref';
 import { getSerialPortNodeName } from '../lib/serialPortNodeNames';
 import { LAST_SERIAL_PORT_KEY } from '../lib/serialPortSignature';
 import { isWeakBleRssi } from '../lib/signal';
@@ -1308,6 +1312,9 @@ function LoraConnectionPanelImpl({
   }, [protocol, sortedBleDevices]);
   const isLinux = window.electronAPI.getPlatform() === 'linux';
   const isWindows = window.electronAPI.getPlatform() === 'win32';
+  const [serialDeassertControlLines, setSerialDeassertControlLines] = useState(() =>
+    loadSerialDeassertControlLines(),
+  );
 
   // ─── Serial port picker state ─────────────────────────────────
   const [serialPorts, setSerialPorts] = useState<SerialPortInfo[]>([]);
@@ -5176,6 +5183,36 @@ function LoraConnectionPanelImpl({
                     <p className="text-muted text-xs">{t('connectionPanel.kissPasswordHelp')}</p>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* OS-specific: Windows CP210x DTR/RTS deassert opt-out (#1651); other OSes never deassert. */}
+            {isWindows && connectionType === 'serial' && (
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="serial-deassert-control-lines"
+                    checked={serialDeassertControlLines}
+                    onChange={(e) => {
+                      // Persist first: on failure keep the previous value so the checkbox
+                      // matches what the next connect reads (a missing key means enabled).
+                      if (saveSerialDeassertControlLines(e.target.checked)) {
+                        setSerialDeassertControlLines(e.target.checked);
+                      }
+                    }}
+                    className={CHECKBOX_CLASS}
+                  />
+                  <label
+                    htmlFor="serial-deassert-control-lines"
+                    className="text-body text-ink-200 cursor-pointer"
+                  >
+                    {t('connectionPanel.serialDeassertControlLines')}
+                  </label>
+                </div>
+                <p className="text-muted text-xs">
+                  {t('connectionPanel.serialDeassertControlLinesHelp')}
+                </p>
               </div>
             )}
 
