@@ -2803,10 +2803,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#telemetry-push-from-sensors" class="md-nav__link">
+  <a href="#telemetry-push-from-sensors-and-repeaters" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Telemetry push from sensors
+        Telemetry push from sensors and repeaters
       
     </span>
   </a>
@@ -3384,10 +3384,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#telemetry-push-from-sensors" class="md-nav__link">
+  <a href="#telemetry-push-from-sensors-and-repeaters" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Telemetry push from sensors
+        Telemetry push from sensors and repeaters
       
     </span>
   </a>
@@ -3449,8 +3449,8 @@
 <tbody>
 <tr>
 <td>device</td>
-<td><code>ver</code>, <code>board</code> (read-only), <code>tz.offset</code>, <code>pin</code> (BLE PIN, write-only secret)</td>
-<td><code>pin</code> needs a reboot</td>
+<td><code>ver</code>, <code>board</code> (read-only), <code>tz.offset</code> (quarter-hour steps), <code>pin</code> (BLE PIN, write-only secret), <code>ble.name</code>, <code>adc.multiplier</code>, <code>buzzer</code></td>
+<td><code>pin</code> and <code>ble.name</code> need a reboot; <code>ble.name</code> blank clears to <code>MeshCore-&lt;node name&gt;</code>; <code>adc.multiplier</code> 0 = board default; <code>buzzer</code> only on <code>PIN_BUZZER</code> boards</td>
 </tr>
 <tr>
 <td>radio</td>
@@ -3472,25 +3472,37 @@
 <td><code>retry.preset</code> (<code>infra</code> / <code>rooftop</code> / <code>mobile</code>), <code>direct.retry</code>, <code>direct.retry.count</code>, <code>flood.retry.count</code></td>
 <td>Firmware owns RF retries; Chat can still cancel a pending DM ACK wait in the UI</td>
 </tr>
+<tr>
+<td>ui</td>
+<td><code>ui.show_clock</code>, <code>ui.auto_off_delay</code>, <code>ui.backlight_delay</code>, <code>ui.backlight_on_keys</code>, <code>ui.backlight_on_msgs</code>, <code>ui.auto_off_blank</code>, <code>ui.auto_off_keep_msgs</code>, <code>ui.max_partial</code>, <code>ui.nd_name</code>, <code>ui.gps_action</code></td>
+<td>v1.19 display/backlight prefs; hidden when the board has no display. <code>backlight_delay</code> −1 = always on, &lt; −1 = disabled; <code>max_partial</code> applies at the next screen wakeup</td>
+</tr>
+<tr>
+<td>gps</td>
+<td><code>gps.period</code>, <code>gps.firstfix</code>, <code>gps.fence</code>, <code>advert.loc</code></td>
+<td>v1.19; hidden when the board has no GPS. Setting <code>period</code> enables GPS; <code>firstfix</code> only changes the timeout. <code>gps guard</code>, <code>gps once</code>, <code>gps fix</code>, <code>gps fix_stats</code>, <code>gps diag</code>, <code>gps ref</code> and <code>gps sync</code> stay in the command console</td>
+</tr>
 </tbody>
 </table>
-<p><code>secret</code> settings are never part of bulk reads; <code>wifi.pwd</code> is read only on an explicit reveal (<code>MESHCORE_COMPANION_SECRET_GET_COMMANDS</code>).</p>
+<p><code>secret</code> settings are never part of bulk reads; <code>wifi.pwd</code> is read only on an explicit reveal (<code>MESHCORE_COMPANION_SECRET_GET_COMMANDS</code>). All group fields are read sequentially on open, so v1.18 radios mark the new v1.19 keys <code>unsupported</code> and the UI hides them; <code>ui</code>/<code>gps</code> collapse to a single "Not supported" line when every key is unknown.</p>
 <p><strong>Reboot and reconnect:</strong> <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/hooks/meshcore/useMeshcoreCompanionCli.ts"><code>useMeshcoreCompanionCli.ts</code></a> <code>rebootAndReconnect</code> sets <code>meshcorePlannedRebootRef</code>, writes <code>reboot</code> without waiting for a reply, waits <code>MESHCORE_PLANNED_REBOOT_FLUSH_MS</code> (500 ms) for the frame to flush, then calls the runtime connection-lost handler so the single-owner reconnect cycle starts. While the flag is set the reconnect UI shows the planned-reboot banner instead of a connection-loss state, and the first attempt waits at least <code>MESHCORE_PLANNED_REBOOT_RECONNECT_DELAY_MS</code> (8 s) for boot and BLE re-advertising. <code>powerOff</code> writes <code>poweroff</code> and then performs a manual disconnect (no auto-reconnect).</p>
 <h2 id="remote-cli-on-other-companions">Remote CLI on other companions<a class="headerlink" href="#remote-cli-on-other-companions" title="Permanent link">&para;</a></h2>
 <p><strong>Wire:</strong> the repeater CLI path (<code>sendRepeaterCliCommand</code>) with <code>target: 'companion'</code> sends <code>MESHCORE_TXT_TYPE_CLI_COMMAND</code> (txt_type 3) instead of CLI data (1), skips server login (companions have no ACL), and does not schedule the repeater post-reboot status poll. Replies come back as txt_type 1 with the same token and use the normal <code>RepeaterCommandService</code> correlation and history.</p>
 <p><strong>Permission:</strong> the target runs the command only if its contact entry for the sender has flag <code>0x10</code> (<code>MESHCORE_CONTACT_FLAG_REMOTE_CLI</code>). Our own permission for a peer is the same flag on our radio's contact for them; <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/meshcore/meshcoreContactFlags.ts"><code>meshcoreContactFlags.ts</code></a> reads and writes it with <code>addOrUpdateContact</code>, keeping <code>outPathLen ?? -1</code> so an unknown path stays flood. When a peer is refused, its companion forwards the command to its app as an inbound txt_type 3 message; mesh-client logs a <code>[remote-cli] refused command from &lt;prefix&gt;</code> device-log line and never shows it as chat.</p>
 <p><strong>UI:</strong> <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/components/MeshcoreRemoteCliSection.tsx"><code>MeshcoreRemoteCliSection.tsx</code></a> in the node detail for <code>hw_model === 'Chat'</code> contacts: an allow switch (confirmation before granting, none before revoking), the shared CLI history, and a console that confirms dangerous commands. Hook: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/hooks/meshcore/useMeshcoreCompanionRemote.ts"><code>useMeshcoreCompanionRemote.ts</code></a>.</p>
-<h2 id="telemetry-push-from-sensors">Telemetry push from sensors<a class="headerlink" href="#telemetry-push-from-sensors" title="Permanent link">&para;</a></h2>
-<p><strong>Wire</strong> (firmware <code>SensorMesh.cpp</code>): binary request after the usual sensor login (ACL read-only or better).</p>
+<h2 id="telemetry-push-from-sensors-and-repeaters">Telemetry push from sensors and repeaters<a class="headerlink" href="#telemetry-push-from-sensors-and-repeaters" title="Permanent link">&para;</a></h2>
+<p><strong>Wire</strong> (<code>SensorMesh.cpp</code> v1.18+, <code>simple_repeater/MyMesh.cpp</code> v1.19+): binary request after the usual login (ACL read-only or better).</p>
 <ul>
-<li>Subscribe <code>0x08</code>: <code>[0x08, tag u32 LE, timeoutSecs u16 LE, reserved u8, minDeltasLen u8, minDeltas]</code>, with 3–14 bytes of min-deltas. Each entry is <code>channel, LPP type, delta</code> with the delta big-endian at the firmware's <code>LPPData</code> size and multiplier (temperature ×10 signed, humidity ×10, pressure ×10, voltage ×100). The channel must match the sensor's own telemetry channel, so the min-deltas are built from the sensor's last telemetry reply (requested first if none is cached).</li>
+<li>Subscribe <code>0x08</code>: <code>[0x08, tag u32 LE, timeoutSecs u16 LE, reserved u8, minDeltasLen u8, minDeltas]</code>, with 3–14 bytes of min-deltas. Each entry is <code>channel, LPP type, delta</code> with the delta big-endian at the firmware's <code>LPPData</code> size and multiplier (temperature ×10 signed, humidity ×10, pressure ×10, voltage ×100). The channel must match the node's own telemetry channel, so the min-deltas are built from its last telemetry reply (requested first if none is cached).</li>
+<li><strong>GPS movement (v1.19 sensors):</strong> one reserved <code>LPP_GPS</code> (136) entry: <code>channel, 136, LPP_DISTANCE (4 B, ×1000, unsigned, metres), 5 reserved bytes</code> = 11 of the 14 bytes. The sensor compares the great-arc distance between the previous and current fix on that channel, so the UI makes movement and the 4-byte environment metrics mutually exclusive. A sensor rejects a GPS delta from a shared read-only/guest login (no location permission), and setting <code>gps period</code>/<code>firstfix</code> also enables its GPS.</li>
+<li><strong>Repeaters (v1.19):</strong> same request, but the lease is clamped to <code>TELEM_SUBSCRIBE_MAX_SECS</code> (3600 s), the node reads its own sensors every 60 s, and the request needs a region scope (<code>recv_pkt_region</code> or the default region). A missing scope or a pre-1.19 repeater answers <code>grantedSecs = 0</code>.</li>
 <li>Reply: <code>[grantedSecs u16 LE, reserved u16, scope]</code>; <code>grantedSecs === 0</code> means rejected.</li>
 <li>Unsubscribe <code>0x09</code>: one byte.</li>
-<li>Push: the sensor sends at its read interval when a watched value changed by more than its delta. The companion forwards it as unsolicited <code>0x8C</code> (<code>MC_PUSH_BINARY_RESPONSE</code>); meshcore.js parses <code>{ tag, responseData }</code> with <code>responseData = timestamp u32 + LPP</code>. There is no sender key, so the subscription tag is the only routing key.</li>
+<li>Push: the node sends at its read interval when a watched value changed by more than its delta. The companion forwards it as unsolicited <code>0x8C</code> (<code>MC_PUSH_BINARY_RESPONSE</code>); meshcore.js parses <code>{ tag, responseData }</code> with <code>responseData = timestamp u32 + LPP</code>. There is no sender key, so the subscription tag is the only routing key.</li>
 </ul>
-<p><strong>Code:</strong> <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/meshcore/meshcoreTelemetryPush.ts"><code>meshcoreTelemetryPush.ts</code></a> (codec, builders, parsers, registry) and <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/hooks/meshcore/useMeshcoreTelemetryPush.ts"><code>useMeshcoreTelemetryPush.ts</code></a>. The runtime routes pushes into <code>applyMeshcoreTelemetryLpp</code>, the same decode path as requested telemetry (node telemetry, environment history, GPS altitude). Subscriptions renew at 80% of the granted time (30 s floor), pause their timers when the link drops, re-subscribe 5 s after reconnect, and are forgotten without RF traffic on manual disconnect. UI: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/components/MeshcoreTelemetryPushSection.tsx"><code>MeshcoreTelemetryPushSection.tsx</code></a> for <code>hw_model === 'Sensor'</code>.</p>
+<p><strong>Code:</strong> <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/meshcore/meshcoreTelemetryPush.ts"><code>meshcoreTelemetryPush.ts</code></a> (codec, builders, parsers, registry, role-aware lease caps) and <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/hooks/meshcore/useMeshcoreTelemetryPush.ts"><code>useMeshcoreTelemetryPush.ts</code></a>. The runtime routes pushes into <code>applyMeshcoreTelemetryLpp</code>, the same decode path as requested telemetry (node telemetry, environment history, GPS altitude). Subscriptions renew at 80% of the granted time (30 s floor), pause their timers when the link drops, re-subscribe 5 s after reconnect, and are forgotten without RF traffic on manual disconnect. UI: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/components/MeshcoreTelemetryPushSection.tsx"><code>MeshcoreTelemetryPushSection.tsx</code></a> in the node detail for <code>hw_model === 'Sensor'</code> and <code>'Repeater'</code> (repeater copy, 60-minute lease cap, movement only for sensors with a GPS fix).</p>
 <h2 id="secret-redaction">Secret redaction<a class="headerlink" href="#secret-redaction" title="Permanent link">&para;</a></h2>
-<p><a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/shared/meshcoreCliSecrets.ts"><code>src/shared/meshcoreCliSecrets.ts</code></a> is the single pattern list for secret CLI commands: <code>password</code>, <code>get|set guest.password</code>, <code>get|set prv.key</code>, <code>get|set wifi.pwd</code> and <code>set pin</code>, with or without the <code>xx|</code> token prefix.</p>
+<p><a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/shared/meshcoreCliSecrets.ts"><code>src/shared/meshcoreCliSecrets.ts</code></a> is the single pattern list for secret CLI commands: <code>password</code>, <code>get|set guest.password</code>, <code>get|set ro.password</code>, <code>get|set prv.key</code>, <code>get|set wifi.pwd</code> and <code>set pin</code>, with or without the <code>xx|</code> token prefix.</p>
 <ul>
 <li>Repeater, room and remote CLI history use <code>redactMeshcoreCliSecrets</code>: the secret argument becomes <code>[redacted]</code> and the reply to a secret command is replaced; <code>wifi.pwd: value</code> echoed in other replies is scrubbed too.</li>
 <li>Companion CLI logging uses <code>formatMeshcoreCompanionCliForLog</code>, which also runs <code>sanitizeLogMessage</code>.</li>
@@ -3516,7 +3528,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 15, 2026 20:57:23 UTC">November 15, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 4, 2026 02:03:34 UTC">December 4, 2026</span>
   </span>
 
     
