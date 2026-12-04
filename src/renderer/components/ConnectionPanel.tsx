@@ -5195,8 +5195,11 @@ function LoraConnectionPanelImpl({
                     id="serial-deassert-control-lines"
                     checked={serialDeassertControlLines}
                     onChange={(e) => {
-                      setSerialDeassertControlLines(e.target.checked);
-                      saveSerialDeassertControlLines(e.target.checked);
+                      // Persist first: on failure keep the previous value so the checkbox
+                      // matches what the next connect reads (a missing key means enabled).
+                      if (saveSerialDeassertControlLines(e.target.checked)) {
+                        setSerialDeassertControlLines(e.target.checked);
+                      }
                     }}
                     className={CHECKBOX_CLASS}
                   />

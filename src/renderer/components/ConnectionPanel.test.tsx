@@ -4304,4 +4304,24 @@ describe('ConnectionPanel serial DTR/RTS deassert toggle (#1651)', () => {
       expect(localStorage.getItem('mesh-client:serialDeassertControlLines')).toBe('0');
     },
   );
+
+  it('keeps the checkbox checked when saving the preference fails', async () => {
+    vi.mocked(window.electronAPI.getPlatform).mockReturnValue('win32');
+    const user = userEvent.setup();
+    render(<ConnectionPanel {...baseProps} protocol="meshcore" />);
+    await selectUsbSerial(user);
+    const toggle = screen.getByRole('checkbox', { name: TOGGLE_NAME });
+    const setItem = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    try {
+      await user.click(toggle);
+      expect(toggle).toBeChecked();
+    } finally {
+      setItem.mockRestore();
+      debug.mockRestore();
+    }
+    expect(localStorage.getItem('mesh-client:serialDeassertControlLines')).toBeNull();
+  });
 });

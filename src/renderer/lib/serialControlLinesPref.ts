@@ -18,6 +18,13 @@ export function loadSerialDeassertControlLines(): boolean {
   }
 }
 
-export function saveSerialDeassertControlLines(enabled: boolean): void {
-  setRendererStorageItem(SERIAL_DEASSERT_CONTROL_LINES_KEY, enabled ? '1' : '0');
+/** Returns false when the preference could not be stored (e.g. localStorage quota). */
+export function saveSerialDeassertControlLines(enabled: boolean): boolean {
+  try {
+    setRendererStorageItem(SERIAL_DEASSERT_CONTROL_LINES_KEY, enabled ? '1' : '0');
+    return true;
+  } catch (e: unknown) {
+    logCaughtDebug('serialControlLinesPref save', e);
+    return false;
+  }
 }

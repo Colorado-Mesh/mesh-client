@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   loadSerialDeassertControlLines,
@@ -22,5 +22,20 @@ describe('serialControlLinesPref', () => {
     expect(loadSerialDeassertControlLines()).toBe(false);
     saveSerialDeassertControlLines(true);
     expect(loadSerialDeassertControlLines()).toBe(true);
+  });
+
+  it('returns false and keeps the stored value when storage throws', () => {
+    saveSerialDeassertControlLines(true);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    try {
+      expect(saveSerialDeassertControlLines(false)).toBe(false);
+      expect(loadSerialDeassertControlLines()).toBe(true);
+    } finally {
+      setItem.mockRestore();
+      debug.mockRestore();
+    }
   });
 });
