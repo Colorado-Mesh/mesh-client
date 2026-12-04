@@ -119,14 +119,14 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 
 ## Rust sidecar dependencies
 
-Licenses for all 399 crates resolved by `reticulum-sidecar/Cargo.lock` (`cargo metadata --locked --all-features`), gated by `pnpm run check:rust-licenses`.
+Licenses for all 415 crates resolved by `reticulum-sidecar/Cargo.lock` (`cargo metadata --locked --all-features`), gated by `pnpm run check:rust-licenses`.
 
 | License                                             | Crates |
 | --------------------------------------------------- | ------ |
-| MIT OR Apache-2.0                                   | 199    |
-| MIT                                                 | 75     |
-| Apache-2.0 OR MIT                                   | 29     |
-| MIT/Apache-2.0                                      | 12     |
+| MIT OR Apache-2.0                                   | 206    |
+| MIT                                                 | 74     |
+| Apache-2.0 OR MIT                                   | 40     |
+| MIT/Apache-2.0                                      | 11     |
 | LicenseRef-Reticulum                                | 10     |
 | BSD-3-Clause                                        | 7      |
 | Apache-2.0                                          | 6      |
