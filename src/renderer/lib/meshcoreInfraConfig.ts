@@ -1,7 +1,8 @@
 import { serializeMeshcoreUserMessage } from './meshcore/meshcoreMessageI18n';
 import { MESHCORE_OWNER_INFO_MAX_BYTES } from './meshcoreOwnerInfoConstants';
 
-export type InfraConfigSection = 'identity' | 'radio' | 'routing' | 'scope' | 'room';
+export type InfraConfigSection =
+  'identity' | 'radio' | 'routing' | 'scope' | 'security' | 'gps' | 'room';
 export type InfraConfigValues = Partial<Record<InfraConfigKey, string>>;
 export type InfraConfigKey =
   | 'name'
@@ -18,7 +19,12 @@ export type InfraConfigKey =
   | 'advert.interval'
   | 'flood.advert.interval'
   | 'flood.max'
+  | 'advert.loc'
   | 'region.default'
+  | 'ro.password'
+  | 'gps.period'
+  | 'gps.firstfix'
+  | 'gps.fence'
   | 'allow.read.only'
   | 'guest.password';
 
@@ -31,6 +37,10 @@ export interface InfraConfigField {
   integer?: boolean;
   maxBytes?: number;
   options?: string[];
+  /** Override `get <key>` (v1.19 GPS commands are `gps period`, not `get gps.period`). */
+  getCommand?: string;
+  /** Override `set <key> <value>`. */
+  setCommand?: (value: string) => string;
 }
 
 export const INFRA_CONFIG_FIELDS: Record<InfraConfigSection, InfraConfigField[]> = {
@@ -89,6 +99,52 @@ export const INFRA_CONFIG_FIELDS: Record<InfraConfigSection, InfraConfigField[]>
       max: 64,
       integer: true,
     },
+    {
+      key: 'advert.loc',
+      label: 'infraConfig.advertLoc',
+      type: 'select',
+      options: ['none', 'share', 'prefs'],
+    },
+  ],
+  security: [
+    {
+      key: 'ro.password',
+      label: 'infraConfig.readOnlyPassword',
+      type: 'password',
+      maxBytes: 15,
+    },
+  ],
+  gps: [
+    {
+      key: 'gps.period',
+      label: 'infraConfig.gpsPeriod',
+      type: 'number',
+      min: 0,
+      max: 604800,
+      integer: true,
+      getCommand: 'gps period',
+      setCommand: (value) => `gps period ${Number(value)}`,
+    },
+    {
+      key: 'gps.firstfix',
+      label: 'infraConfig.gpsFirstFix',
+      type: 'number',
+      min: 0,
+      max: 86400,
+      integer: true,
+      getCommand: 'gps firstfix',
+      setCommand: (value) => `gps firstfix ${Number(value)}`,
+    },
+    {
+      key: 'gps.fence',
+      label: 'infraConfig.gpsFence',
+      type: 'number',
+      min: 0,
+      max: 20000000,
+      integer: true,
+      getCommand: 'gps fence',
+      setCommand: (value) => `gps fence ${Number(value)}`,
+    },
   ],
   scope: [{ key: 'region.default', label: 'infraConfig.defaultScope', type: 'text', maxBytes: 30 }],
   room: [
@@ -117,7 +173,7 @@ function assertCurrent(isCurrent: InfraConfigIsCurrent): void {
 }
 
 export function isInfraConfigUnsupportedReply(response: string): boolean {
-  return /^(?:\?\?:|err - \?\?|unknown (?:command|config)|error[: ,]+unsupported)/i.test(
+  return /^(?:\?\?:|err - \?\?|unknown (?:command|config)|error[: ,]+unsupported|error[:, ]+gps (?:provider not found|guard not supported))/i.test(
     response.trim(),
   );
 }
@@ -140,7 +196,10 @@ function sectionReads(section: InfraConfigSection): ConfigRead[] {
       { command: 'get radio', keys: RADIO_KEYS },
       { command: 'get tx', keys: ['tx'] },
     ];
-  return INFRA_CONFIG_FIELDS[section].map(({ key }) => ({ command: `get ${key}`, keys: [key] }));
+  return INFRA_CONFIG_FIELDS[section].map(({ key, getCommand }) => ({
+    command: getCommand ?? `get ${key}`,
+    keys: [key],
+  }));
 }
 
 function parseRegionDefault(response: string): InfraConfigValues {
@@ -175,7 +234,10 @@ function normalizeParsedField(
     return undefined;
   }
   if (field.type === 'select') {
-    const option = field.options?.find((item) => Number(item) === Number(current));
+    const numeric = current.trim() !== '' && Number.isFinite(Number(current));
+    const option = field.options?.find(
+      (item) => item === current || (numeric && Number(item) === Number(current)),
+    );
     if (!current || option === undefined) throw configError('infraConfig.invalidReply');
     return option;
   }
@@ -194,6 +256,15 @@ function normalizeParsedValues(values: InfraConfigValues): void {
 
 function parseRead(read: ConfigRead, response: string): InfraConfigValues {
   if (read.command === 'region default') return parseRegionDefault(response);
+  if (read.keys.length === 1) {
+    const key = read.keys[0];
+    if (key === 'gps.period' || key === 'gps.firstfix' || key === 'gps.fence') {
+      // `> 0 (continuous)`, `> 0 (no limit)` or `> <seconds|metres>`
+      const match = /^>\s*(-?\d+)/.exec(response.trim());
+      if (!match) throw configError('infraConfig.invalidReply');
+      return { [key]: match[1] };
+    }
+  }
   return parseKeyedValues(read, response);
 }
 
@@ -326,7 +397,8 @@ export async function applyInfraConfig(
         read: { command: 'get radio', keys: RADIO_KEYS },
       });
     }
-    for (const { key, type } of changed) {
+    for (const field of changed) {
+      const { key, type } = field;
       if (section === 'radio' && RADIO_KEYS.includes(key)) continue;
       if (key === 'region.default') {
         writes.push({
@@ -336,8 +408,10 @@ export async function applyInfraConfig(
         continue;
       }
       writes.push({
-        command: `set ${key} ${type === 'number' ? Number(edited[key]) : (edited[key] ?? '')}`,
-        read: { command: `get ${key}`, keys: [key] },
+        command:
+          field.setCommand?.(edited[key] ?? '') ??
+          `set ${key} ${type === 'number' ? Number(edited[key]) : (edited[key] ?? '')}`,
+        read: { command: field.getCommand ?? `get ${key}`, keys: [key] },
       });
     }
     for (const { command, read } of writes) {

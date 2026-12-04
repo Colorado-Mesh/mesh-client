@@ -1,3 +1,5 @@
+import { sanitizeMeshcoreOutgoingText, utf8ByteLength } from '@/shared/utf8Text';
+
 import { serializeMeshcoreUserMessage } from './meshcore/meshcoreMessageI18n';
 import { MESHCORE_TXT_TYPE_PLAIN } from './meshcoreChannelText';
 import { meshcoreRadioErrMessage } from './meshcoreRadioErr';
@@ -10,6 +12,16 @@ import {
 } from './timeConstants';
 import type { DiagnosticTextI18n } from './types';
 
+/** `xx|` CLI token (3) + `room.post ` (10) leave 147 of the 160-byte text frame for the message. */
+export const MESHCORE_ROOM_POST_MAX_TEXT_BYTES = 160 - 3 - 'room.post '.length;
+
+/** True when the sanitized message fits the framed `room.post` command on the wire. */
+export function meshcoreRoomPostTextFits(text: string): boolean {
+  return (
+    utf8ByteLength(sanitizeMeshcoreOutgoingText(text).trim()) <= MESHCORE_ROOM_POST_MAX_TEXT_BYTES
+  );
+}
+
 function meshcoreRoomPostRadioErrStored(errCode: number | null | undefined): string {
   const ref: DiagnosticTextI18n = meshcoreRadioErrMessage(errCode);
   return serializeMeshcoreUserMessage(ref);
@@ -20,7 +32,7 @@ export function meshcoreRoomPostWireBytes(authorPubKey: Uint8Array, text: string
   if (authorPubKey.length < 4) {
     throw new Error('Room post requires at least 4 bytes of author public key');
   }
-  const body = new TextEncoder().encode(text);
+  const body = new TextEncoder().encode(sanitizeMeshcoreOutgoingText(text));
   const out = new Uint8Array(4 + body.length);
   out.set(authorPubKey.subarray(0, 4), 0);
   out.set(body, 4);

@@ -34,6 +34,7 @@ import { BLE_ADAPTER_LEASE_RELEASED_EVENT } from '@/renderer/lib/reticulum/retic
 import { getReticulumBleBondDesyncActive } from '@/renderer/lib/reticulum/reticulumBleBondDesync';
 import { MESHCORE_MQTT_CHAT_CONNECTION_ID } from '@/shared/meshcoreMqttConnections';
 import { touch } from '@/shared/touch';
+import { sanitizeMeshcoreOutgoingText } from '@/shared/utf8Text';
 
 import { bytesToHex } from '../../shared/hexBytes';
 import {
@@ -5758,7 +5759,7 @@ export function useMeshcoreRuntime() {
             identityId: dmDbIdentityId,
             senderId: myNodeNumRef.current,
             senderName: selfInfo?.name ?? 'Me',
-            payload: text,
+            payload: displayPayload,
             timestamp: sentAt,
             status: 'sending',
             packetId: ackKey,
@@ -5808,7 +5809,7 @@ export function useMeshcoreRuntime() {
             identityId: meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
             senderId: myNodeNumRef.current,
             senderName: selfInfo?.name ?? 'Me',
-            payload: text,
+            payload: displayPayload,
             timestamp: sentAt,
             status: 'acked',
             replyId: replyField,
@@ -5924,12 +5925,12 @@ export function useMeshcoreRuntime() {
   const sendMeshcoreChannelViaMqtt = useCallback(
     async (args: {
       textToSend: string;
-      text: string;
+      displayPayload: string;
       channelIdx: number;
       sentAt: number;
       replyField: number | undefined;
     }) => {
-      const { textToSend, text, channelIdx, sentAt, replyField } = args;
+      const { textToSend, displayPayload, channelIdx, sentAt, replyField } = args;
       await window.electronAPI.mqtt.publishMeshcore({
         text: textToSend,
         channelIdx,
@@ -5940,7 +5941,7 @@ export function useMeshcoreRuntime() {
       addMessage({
         sender_id: myNodeNumRef.current,
         sender_name: selfInfo?.name ?? 'Me',
-        payload: text,
+        payload: displayPayload,
         channel: channelIdx,
         timestamp: sentAt,
         status: 'acked',
@@ -6002,7 +6003,13 @@ export function useMeshcoreRuntime() {
             provisionalHeardId,
           });
         } else if (mqttStatusRef.current === 'connected') {
-          await sendMeshcoreChannelViaMqtt({ textToSend, text, channelIdx, sentAt, replyField });
+          await sendMeshcoreChannelViaMqtt({
+            textToSend,
+            displayPayload,
+            channelIdx,
+            sentAt,
+            replyField,
+          });
         } else {
           throw new Error('Not connected — connect radio or MQTT to send channel messages');
         }
@@ -10061,11 +10068,14 @@ export function useMeshcoreRuntime() {
         }
       }
       const sentAt = Date.now();
+      // v1.19 firmware drops text payloads with invalid UTF-8 or C0 controls; keep the row,
+      // dedupe key and DB status lookup on the same sanitized body that goes on air.
+      const sanitizedText = sanitizeMeshcoreOutgoingText(text);
       const tempMsg: ChatMessage = {
         sender_id: myNodeNumRef.current,
         sender_name: selfInfo?.name ?? 'Me',
-        payload: text,
-        meshcoreDedupeKey: text,
+        payload: sanitizedText,
+        meshcoreDedupeKey: sanitizedText,
         channel: MESHCORE_ROOM_MESSAGE_CHANNEL,
         timestamp: sentAt,
         status: 'sending',
@@ -10076,7 +10086,7 @@ export function useMeshcoreRuntime() {
       const canonicalId = addMessage(tempMsg).canonicalId;
       const logRoomPostAttempt = (mode: string, hopsAway: number): void => {
         console.debug(
-          `[useMeshcoreRuntime] sendRoomPost mode=${mode} txtType=${MESHCORE_TXT_TYPE_PLAIN} bodyLen=${new TextEncoder().encode(text).length} room=0x${nodeId.toString(16)} hops=${hopsAway} transport=${meshcoreConnectTypeRef.current ?? 'unknown'}`,
+          `[useMeshcoreRuntime] sendRoomPost mode=${mode} txtType=${MESHCORE_TXT_TYPE_PLAIN} bodyLen=${new TextEncoder().encode(sanitizedText).length} room=0x${nodeId.toString(16)} hops=${hopsAway} transport=${meshcoreConnectTypeRef.current ?? 'unknown'}`,
         );
       };
       try {
@@ -10098,7 +10108,7 @@ export function useMeshcoreRuntime() {
           if (!activeConn) {
             throw new Error(MESHCORE_ERR_NOT_CONNECTED);
           }
-          return sendMeshcoreRoomPostWithSentWait(activeConn, pubKey, text, postOpts);
+          return sendMeshcoreRoomPostWithSentWait(activeConn, pubKey, sanitizedText, postOpts);
         };
         const runWithAdminRetry = async (): Promise<{
           expectedAckCrc?: number;
@@ -10171,7 +10181,7 @@ export function useMeshcoreRuntime() {
               myNodeNumRef.current,
               sentAt,
               MESHCORE_ROOM_MESSAGE_CHANNEL,
-              text,
+              sanitizedText,
               'acked',
             )
             .catch((e: unknown) => {

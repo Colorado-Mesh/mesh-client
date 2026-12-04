@@ -135,6 +135,13 @@ const SHARED_CLI_QUICK_COMMANDS = [
   'set path.hash.mode 0',
   'set path.hash.mode 1',
   'set path.hash.mode 2',
+  'get advert.loc',
+  'gps',
+  'gps fix',
+  'gps fix_stats',
+  'gps diag',
+  'gps ref',
+  'gps guard',
 ] as const;
 
 const ROOM_CLI_QUICK_COMMANDS = ['get acl', 'allow.read.only on', 'allow.read.only off'] as const;
@@ -201,6 +208,16 @@ const CLI_QUICK_COMMAND_LABELS: Partial<Record<string, CliQuickCommandLabel>> = 
     short: 'bootreason',
     ariaKey: 'repeatersPanel.radioCliBootReasonGet',
   },
+  'get advert.loc': {
+    short: 'advert.loc',
+    ariaKey: 'repeatersPanel.gpsCliAdvertLocGet',
+  },
+  gps: { short: 'gps', ariaKey: 'repeatersPanel.gpsCliStatus' },
+  'gps fix': { short: 'gps fix', ariaKey: 'repeatersPanel.gpsCliFix' },
+  'gps fix_stats': { short: 'ttff', ariaKey: 'repeatersPanel.gpsCliFixStats' },
+  'gps diag': { short: 'gps diag', ariaKey: 'repeatersPanel.gpsCliDiag' },
+  'gps ref': { short: 'gps ref', ariaKey: 'repeatersPanel.gpsCliRef' },
+  'gps guard': { short: 'guard', ariaKey: 'repeatersPanel.gpsCliGuard' },
 };
 
 export interface Props {

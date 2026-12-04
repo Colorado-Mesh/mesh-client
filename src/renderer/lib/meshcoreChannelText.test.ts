@@ -591,6 +591,13 @@ describe('sanitizeMeshcoreWireName', () => {
     expect(sanitizeMeshcoreWireName('NV0N 01')).toBe('NV0N 01');
   });
 
+  it('strips control characters before validating the bracket name', () => {
+    expect(sanitizeMeshcoreWireName('Ali\u0001ce')).toBe('Alice');
+    expect(formatMeshcoreWireTapbackPrefix('Ali\u0001ce')).toBe('@[Alice]');
+    expect(sanitizeMeshcoreWireName('\u0001\u0002')).toBe('');
+    expect(formatMeshcoreWireTapbackPrefix('\u0001\u0002')).toBe('@[Unknown]');
+  });
+
   it('rejects names that cannot be represented safely inside the bracket wire', () => {
     expect(sanitizeMeshcoreWireName('Alice] forged')).toBe('');
     expect(sanitizeMeshcoreWireName('Alice#1234567890')).toBe('');
@@ -910,6 +917,38 @@ describe('resolveMeshcoreOutboundWireText', () => {
         openWireCompat: false,
       }),
     ).toEqual({ wireText: 'g:a5viI92PAF89q', displayPayload: 'g:a5viI92PAF89q' });
+  });
+
+  it('strips control characters from the sender name in a reply prefix', () => {
+    const parent: ChatMessage = {
+      sender_id: 10,
+      sender_name: 'Ali\u0001ce',
+      payload: 'parent',
+      channel: 25,
+      timestamp: 1_700_000_000_000,
+      status: 'acked',
+      packetId: 42,
+    };
+    expect(
+      resolveMeshcoreOutboundWireText({
+        text: 'hi',
+        replyTo: '42',
+        channelIndex: 25,
+        myNodeNum: 7,
+        messages: [parent],
+      }),
+    ).toEqual({ wireText: '@[Alice] hi', displayPayload: 'hi' });
+  });
+
+  it('strips C0 controls from both the wire and the stored display copy (v1.19)', () => {
+    expect(
+      resolveMeshcoreOutboundWireText({
+        text: 'hello\u0001\nworld',
+        channelIndex: 0,
+        myNodeNum: 7,
+        messages: [],
+      }),
+    ).toEqual({ wireText: 'hello\nworld', displayPayload: 'hello\nworld' });
   });
 });
 

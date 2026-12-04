@@ -9,7 +9,11 @@ import { isMeshcoreNotFoundError, isMeshcoreTableFullError } from './meshcoreRad
 import type { MeshcoreRadioConnection } from './meshcoreRepeaterRpcCommon';
 import type { MeshcoreRepeaterRunSerialized } from './meshcoreRepeaterRpcQueuedSend';
 import type { MeshcoreRepeaterLoginConn } from './meshcoreRepeaterSession';
-import { assertMeshcoreRepeaterLoginOk, meshcoreRepeaterTryLogin } from './meshcoreRepeaterSession';
+import {
+  assertMeshcoreRepeaterLoginOk,
+  meshcoreRepeaterTryLogin,
+  meshcoreRepeaterTryReadOnlyLogin,
+} from './meshcoreRepeaterSession';
 import { getMeshcoreRoomCredential } from './meshcoreRoomCredentialStorage';
 import {
   clearMeshcoreRoomLoginQueue,
@@ -661,5 +665,15 @@ export async function meshcoreTryRemoteServerLogin(
     hopsAway: opts?.hopsAway ?? 0,
     retryOnTimeout: false,
   });
+  if (!login.attempted) {
+    // v1.19 read-only login covers status/telemetry/push when no admin password is saved.
+    const readOnly = await meshcoreRepeaterTryReadOnlyLogin(conn, pubKey, nodeId, runSerialized, {
+      restoreRadioContact: opts?.restoreRadioContact,
+      hopsAway: opts?.hopsAway ?? 0,
+      retryOnTimeout: false,
+    });
+    assertMeshcoreRepeaterLoginOk(readOnly);
+    return;
+  }
   assertMeshcoreRepeaterLoginOk(login);
 }

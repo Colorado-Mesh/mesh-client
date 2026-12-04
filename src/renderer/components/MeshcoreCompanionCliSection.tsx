@@ -415,6 +415,13 @@ export default function MeshcoreCompanionCliSection({
       return <p className="text-muted text-xs">{t('meshcoreCompanionCli.wifiUnsupported')}</p>;
     }
     const settings = MESHCORE_COMPANION_SETTINGS.filter((s) => s.group === group);
+    if (
+      (group === 'ui' || group === 'gps') &&
+      snapshot &&
+      settings.every((s) => snapshot.unsupported.includes(s.key))
+    ) {
+      return <p className="text-muted text-xs">{t('meshcoreCompanionCli.unsupported')}</p>;
+    }
     const dirty = dirtyKeys(group).length > 0;
     const ip = snapshot?.values['wifi.ip'];
     return (
@@ -522,6 +529,18 @@ export default function MeshcoreCompanionCliSection({
                   legend={t('meshcoreCompanionCli.groups.retry')}
                 >
                   {renderGroupBody('retry')}
+                </GroupFieldset>
+                <GroupFieldset
+                  anchorId="radio.companionCli.ui"
+                  legend={t('meshcoreCompanionCli.groups.ui')}
+                >
+                  {renderGroupBody('ui')}
+                </GroupFieldset>
+                <GroupFieldset
+                  anchorId="radio.companionCli.gps"
+                  legend={t('meshcoreCompanionCli.groups.gps')}
+                >
+                  {renderGroupBody('gps')}
                 </GroupFieldset>
               </>
             )}

@@ -73,7 +73,26 @@ describe('buildMeshcoreTelemetryMinDeltas', () => {
 
   it('maps LPP types back to metrics', () => {
     expect(meshcoreTelemetryPushMetricForLppType(115)).toBe('pressure');
-    expect(meshcoreTelemetryPushMetricForLppType(136)).toBeNull();
+    expect(meshcoreTelemetryPushMetricForLppType(136)).toBe('movement');
+  });
+
+  it('encodes GPS movement as an 11-byte LPP_GPS block with a 4-byte distance', () => {
+    const out = buildMeshcoreTelemetryMinDeltas([...SENSOR_CHANNELS, { channel: 5, type: 136 }], {
+      movement: 100,
+      temperature: 1,
+    });
+    // channel, LPP_GPS, 100 m ×1000 big-endian, five reserved bytes for the 9-byte GPS stride
+    // prettier-ignore
+    expect([...out]).toEqual([5, 136, 0x00, 0x01, 0x86, 0xa0, 0, 0, 0, 0, 0]);
+    expect(out.length).toBe(11);
+  });
+
+  it('ignores movement when the node reports no GPS fix entry', () => {
+    const out = buildMeshcoreTelemetryMinDeltas(SENSOR_CHANNELS, {
+      movement: 100,
+      temperature: 0.5,
+    });
+    expect([...out]).toEqual([2, 103, 0x00, 0x05]);
   });
 });
 
@@ -90,6 +109,15 @@ describe('subscribe request', () => {
     expect(clampMeshcoreTelemetryPushTimeoutSecs(Number.NaN)).toBe(60);
     expect(() => buildMeshcoreTelemetrySubscribeRequest(1, 60, Uint8Array.of(1, 2))).toThrow();
     expect(() => buildMeshcoreTelemetrySubscribeRequest(1, 60, new Uint8Array(15))).toThrow();
+  });
+
+  it('caps a repeater lease at one hour but leaves sensor leases at 16 bits', () => {
+    expect(clampMeshcoreTelemetryPushTimeoutSecs(1e9, 'repeater')).toBe(3600);
+    expect(clampMeshcoreTelemetryPushTimeoutSecs(600, 'repeater')).toBe(600);
+    expect(clampMeshcoreTelemetryPushTimeoutSecs(1e9, 'sensor')).toBe(0xffff);
+    expect(
+      buildMeshcoreTelemetrySubscribeRequest(1, 1e9, Uint8Array.of(2, 103, 0, 5), 'repeater'),
+    ).toEqual(Uint8Array.of(0x08, 1, 0, 0, 0, 0x10, 0x0e, 0, 4, 2, 103, 0, 5));
   });
 
   it('builds the one-byte unsubscribe request', () => {

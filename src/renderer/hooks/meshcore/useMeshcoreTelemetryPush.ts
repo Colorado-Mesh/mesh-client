@@ -129,7 +129,12 @@ export function useMeshcoreTelemetryPush(
       const reply = parseMeshcoreTelemetrySubscribeReply(
         await depsRef.current.sendSensorRequest(
           nodeId,
-          buildMeshcoreTelemetrySubscribeRequest(tag, options.timeoutSecs, minDeltas),
+          buildMeshcoreTelemetrySubscribeRequest(
+            tag,
+            options.timeoutSecs,
+            minDeltas,
+            options.role ?? 'sensor',
+          ),
         ),
       );
       const afterReply = stillCurrent();

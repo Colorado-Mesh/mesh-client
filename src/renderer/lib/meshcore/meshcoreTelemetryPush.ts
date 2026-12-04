@@ -1,14 +1,24 @@
 /**
- * Telemetry push subscriptions to MeshCore sensor nodes (firmware v1.18).
+ * Telemetry push subscriptions to MeshCore sensor (v1.18+) and repeater (v1.19+) nodes.
  *
  * Wire (binary request body after the companion-added timestamp):
  *   subscribe   `[0x08, tag u32 LE, timeoutSecs u16 LE, reserved u8, minDeltasLen u8, minDeltas…]`
  *   unsubscribe `[0x09]`
- * The sensor accepts 3..14 bytes of min-deltas and replies `[grantedSecs u16 LE, reserved u16, scope…]`
+ * The node accepts 3..14 bytes of min-deltas and replies `[grantedSecs u16 LE, reserved u16, scope…]`
  * (granted 0 = rejected). It then pushes `[tag u32, timestamp u32, Cayenne LPP…]` whenever a watched
  * value moved more than its delta; the companion forwards that as an unsolicited
  * PUSH_CODE_BINARY_RESPONSE (0x8C) with no sender key, so the tag is the only routing key.
+ *
+ * v1.19 sensors can also watch GPS movement: one reserved 9-byte `LPP_GPS` block whose first four
+ * bytes are an `LPP_DISTANCE` (4 B, ×1000, unsigned) in metres. The sensor compares the great-arc
+ * distance between the previous and current fix on that channel. The 11-byte block cannot be mixed
+ * with the 4-byte environment entries inside the 14-byte limit, so it is sent on its own. Sensors
+ * reject a GPS delta from a shared read-only/guest login (no location permission).
+ *
+ * v1.19 repeaters accept the same subscribe request but clamp the lease to 3600 s and require a
+ * region/default flood scope.
  * @see meshcore-dev/MeshCore examples/simple_sensor/SensorMesh.cpp (REQ_TYPE_SUBSCRIBE, telemHasChanged)
+ * @see meshcore-dev/MeshCore examples/simple_repeater/MyMesh.cpp (REQ_TYPE_SUBSCRIBE, TELEM_SUBSCRIBE_MAX_SECS)
  * @see meshcore-dev/MeshCore src/helpers/sensors/LPPDataHelpers.h (getDataSize, getMultiplier)
  */
 
@@ -21,12 +31,23 @@ const MESHCORE_TELEMETRY_PUSH_MIN_DELTAS_MAX_BYTES = 14;
 export const MESHCORE_TELEMETRY_PUSH_MIN_DELTAS_MIN_BYTES = 3;
 export const MESHCORE_TELEMETRY_PUSH_MAX_TIMEOUT_SECS = 0xffff;
 export const MESHCORE_TELEMETRY_PUSH_MIN_TIMEOUT_SECS = 60;
+/** v1.19 repeater `TELEM_SUBSCRIBE_MAX_SECS` clamps longer leases to one hour. */
+export const MESHCORE_TELEMETRY_PUSH_REPEATER_MAX_TIMEOUT_SECS = 3600;
 /** Re-subscribe this far into the granted window so pushes never lapse. */
 const MESHCORE_TELEMETRY_PUSH_RESUBSCRIBE_FRACTION = 0.8;
 
-export type MeshcoreTelemetryPushMetric = 'temperature' | 'humidity' | 'pressure' | 'voltage';
+/** v1.18 sensors stop pushes at their own (16-bit) lease; v1.19 repeaters cap at one hour. */
+export type MeshcoreTelemetryPushRole = 'sensor' | 'repeater';
+
+export type MeshcoreTelemetryPushMetric =
+  'movement' | 'temperature' | 'humidity' | 'pressure' | 'voltage';
 
 export type MeshcoreTelemetryPushThresholds = Partial<Record<MeshcoreTelemetryPushMetric, number>>;
+
+/** Cayenne LPP type for a GPS fix (9-byte lon/lat/alt block). */
+export const MESHCORE_TELEMETRY_PUSH_GPS_LPP_TYPE = 136;
+/** `channel, 136, 4-byte LPP_DISTANCE, 5 reserved bytes` — the sensor strides 9 bytes for LPP_GPS. */
+export const MESHCORE_TELEMETRY_PUSH_GPS_ENTRY_BYTES = 2 + 9;
 
 interface LppMinDeltaCodec {
   lppType: number;
@@ -36,15 +57,18 @@ interface LppMinDeltaCodec {
   signed: boolean;
 }
 
+/** Environment metrics; GPS movement is a separate 11-byte block, not part of this list. */
+export type MeshcoreTelemetryPushEnvMetric = Exclude<MeshcoreTelemetryPushMetric, 'movement'>;
+
 /** Order also sets priority when the 14-byte limit forces a cut. */
-export const MESHCORE_TELEMETRY_PUSH_METRICS: readonly MeshcoreTelemetryPushMetric[] = [
+export const MESHCORE_TELEMETRY_PUSH_METRICS: readonly MeshcoreTelemetryPushEnvMetric[] = [
   'temperature',
   'humidity',
   'voltage',
   'pressure',
 ];
 
-const CODECS: Record<MeshcoreTelemetryPushMetric, LppMinDeltaCodec> = {
+const CODECS: Record<MeshcoreTelemetryPushEnvMetric, LppMinDeltaCodec> = {
   temperature: { lppType: 103, size: 2, multiplier: 10, signed: true },
   humidity: { lppType: 104, size: 2, multiplier: 10, signed: false },
   pressure: { lppType: 115, size: 2, multiplier: 10, signed: false },
@@ -54,6 +78,7 @@ const CODECS: Record<MeshcoreTelemetryPushMetric, LppMinDeltaCodec> = {
 export function meshcoreTelemetryPushMetricForLppType(
   lppType: number,
 ): MeshcoreTelemetryPushMetric | null {
+  if (lppType === MESHCORE_TELEMETRY_PUSH_GPS_LPP_TYPE) return 'movement';
   for (const metric of MESHCORE_TELEMETRY_PUSH_METRICS) {
     if (CODECS[metric].lppType === lppType) return metric;
   }
@@ -77,14 +102,43 @@ export interface MeshcoreLppChannelEntry {
 }
 
 /**
- * Min-delta block for the metrics the sensor actually reports: one entry per metric, on the first
- * channel that carries it in `entries` (the sensor matches channel and type exactly). Metrics without
+ * Big-endian `LPP_DISTANCE` (4 B, ×1000, unsigned) in the first four bytes of a GPS min-delta.
+ * The sensor reads only these four bytes and uses a 9-byte stride for the LPP_GPS entry.
+ */
+function putDistanceMeters(meters: number): number[] {
+  const scaled = Math.min(Math.round(meters * 1000), 0xffffffff);
+  return [(scaled >>> 24) & 0xff, (scaled >>> 16) & 0xff, (scaled >>> 8) & 0xff, scaled & 0xff];
+}
+
+/**
+ * Min-delta block for the metrics the node actually reports: one entry per metric, on the first
+ * channel that carries it in `entries` (the node matches channel and type exactly). Metrics without
  * a positive threshold are skipped, and entries stop at the firmware's 14-byte limit.
+ *
+ * GPS movement uses an 11-byte block (`channel, 136, 4-byte distance, 5 reserved`), so when it is
+ * requested it is sent on its own and the environment metrics are omitted; the UI keeps the two
+ * modes mutually exclusive.
  */
 export function buildMeshcoreTelemetryMinDeltas(
   entries: readonly MeshcoreLppChannelEntry[],
   thresholds: MeshcoreTelemetryPushThresholds,
 ): Uint8Array {
+  const movement = thresholds.movement;
+  if (movement != null && Number.isFinite(movement) && movement > 0) {
+    const gpsEntry = entries.find((e) => e.type === MESHCORE_TELEMETRY_PUSH_GPS_LPP_TYPE);
+    if (gpsEntry) {
+      return Uint8Array.from([
+        gpsEntry.channel & 0xff,
+        MESHCORE_TELEMETRY_PUSH_GPS_LPP_TYPE,
+        ...putDistanceMeters(movement),
+        0,
+        0,
+        0,
+        0,
+        0,
+      ]);
+    }
+  }
   const out: number[] = [];
   for (const metric of MESHCORE_TELEMETRY_PUSH_METRICS) {
     const delta = thresholds[metric];
@@ -99,10 +153,22 @@ export function buildMeshcoreTelemetryMinDeltas(
   return Uint8Array.from(out);
 }
 
-export function clampMeshcoreTelemetryPushTimeoutSecs(secs: number): number {
+/** Longest lease a node accepts: sensors use the 16-bit field, v1.19 repeaters cap at one hour. */
+export function meshcoreTelemetryPushMaxTimeoutSecs(
+  role: MeshcoreTelemetryPushRole = 'sensor',
+): number {
+  return role === 'repeater'
+    ? MESHCORE_TELEMETRY_PUSH_REPEATER_MAX_TIMEOUT_SECS
+    : MESHCORE_TELEMETRY_PUSH_MAX_TIMEOUT_SECS;
+}
+
+export function clampMeshcoreTelemetryPushTimeoutSecs(
+  secs: number,
+  role: MeshcoreTelemetryPushRole = 'sensor',
+): number {
   if (!Number.isFinite(secs)) return MESHCORE_TELEMETRY_PUSH_MIN_TIMEOUT_SECS;
   return Math.min(
-    MESHCORE_TELEMETRY_PUSH_MAX_TIMEOUT_SECS,
+    meshcoreTelemetryPushMaxTimeoutSecs(role),
     Math.max(MESHCORE_TELEMETRY_PUSH_MIN_TIMEOUT_SECS, Math.round(secs)),
   );
 }
@@ -111,6 +177,7 @@ export function buildMeshcoreTelemetrySubscribeRequest(
   tag: number,
   timeoutSecs: number,
   minDeltas: Uint8Array,
+  role: MeshcoreTelemetryPushRole = 'sensor',
 ): Uint8Array {
   if (
     minDeltas.length < MESHCORE_TELEMETRY_PUSH_MIN_DELTAS_MIN_BYTES ||
@@ -118,7 +185,7 @@ export function buildMeshcoreTelemetrySubscribeRequest(
   ) {
     throw new Error(`telemetry push min-deltas must be 3..14 bytes, got ${minDeltas.length}`);
   }
-  const secs = clampMeshcoreTelemetryPushTimeoutSecs(timeoutSecs);
+  const secs = clampMeshcoreTelemetryPushTimeoutSecs(timeoutSecs, role);
   const out = new Uint8Array(9 + minDeltas.length);
   const view = new DataView(out.buffer);
   out[0] = MESHCORE_REQ_TYPE_TELEMETRY_SUBSCRIBE;
@@ -188,6 +255,8 @@ export function randomMeshcoreTelemetryPushTag(
 export interface MeshcoreTelemetryPushOptions {
   timeoutSecs: number;
   thresholds: MeshcoreTelemetryPushThresholds;
+  /** Target role; v1.19 repeaters clamp the lease and need a region scope. Defaults to sensor. */
+  role?: MeshcoreTelemetryPushRole;
 }
 
 export interface MeshcoreTelemetryPushSubscription {

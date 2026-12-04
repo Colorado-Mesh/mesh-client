@@ -1,3 +1,5 @@
+import { sanitizeMeshcoreOutgoingText } from '@/shared/utf8Text';
+
 import { compareChatReceiveOrder } from './chatReceiveOrder';
 import { normalizeMeshcoreGifOutboundWire } from './meshcoreGifWire';
 import { orderMeshcoreDmsWithinSecond } from './meshcoreMessageOrder';
@@ -36,7 +38,9 @@ const UNSAFE_WIRE_NAME = /\]|#\d{10,}$/u;
 
 /** Normalize a MeshCore reply target, returning empty for names the bracket wire cannot encode. */
 export function sanitizeMeshcoreWireName(name: string): string {
-  const normalized = name.replace(/\s+/g, ' ').trim();
+  // Strip C0 controls before whitespace/unsafe checks so a control character cannot change the
+  // result (and so the prefix passes v1.19 text validation).
+  const normalized = sanitizeMeshcoreOutgoingText(name).replace(/\s+/g, ' ').trim();
   return UNSAFE_WIRE_NAME.test(normalized) ? '' : normalized;
 }
 
@@ -544,18 +548,26 @@ export function resolveMeshcoreOutboundWireText(opts: ResolveMeshcoreOutboundWir
   wireText: string;
   displayPayload: string;
 } {
+  // v1.19 firmware rejects invalid UTF-8 and C0 controls; both wire and stored copy use the
+  // sanitized body so a redraw does not show text the radio never sent.
+  const body = sanitizeMeshcoreOutgoingText(opts.text);
   const openCompat = opts.openWireCompat ?? false;
   if (openCompat) {
-    const gifWire = normalizeMeshcoreGifOutboundWire(opts.text);
+    const gifWire = normalizeMeshcoreGifOutboundWire(body);
     if (gifWire != null) {
       return { wireText: gifWire, displayPayload: gifWire };
     }
   }
-  const wireText = buildMeshcoreOutboundSendText({
-    ...opts,
-    useKeyedReplies: openCompat,
-  });
-  return { wireText, displayPayload: opts.text };
+  // Sanitize the complete frame: the reply prefix carries the parent's sender name, which can
+  // also contain control characters that v1.19 firmware would reject.
+  const wireText = sanitizeMeshcoreOutgoingText(
+    buildMeshcoreOutboundSendText({
+      ...opts,
+      text: body,
+      useKeyedReplies: openCompat,
+    }),
+  );
+  return { wireText, displayPayload: body };
 }
 
 export interface BuildMeshcoreChannelIncomingOpts {

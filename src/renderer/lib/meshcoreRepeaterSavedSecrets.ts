@@ -1,6 +1,6 @@
 import {
   getMeshcoreRepeaterCredential,
-  setMeshcoreRepeaterCredential,
+  patchMeshcoreRepeaterCredential,
 } from './meshcoreRepeaterCredentialStorage';
 import {
   clearMeshcoreRepeaterEphemeralPassword,
@@ -8,7 +8,10 @@ import {
 } from './meshcoreRepeaterSession';
 
 export interface MeshcoreRepeaterSavedSecretsSummary {
+  /** Admin password saved (CLI/Configure). */
   hasCredential: boolean;
+  /** v1.19 read-only password saved (telemetry/status/push only). */
+  hasReadOnlyCredential: boolean;
 }
 
 export function getMeshcoreRepeaterSavedSecretsSummary(
@@ -16,13 +19,14 @@ export function getMeshcoreRepeaterSavedSecretsSummary(
 ): MeshcoreRepeaterSavedSecretsSummary {
   const cred = getMeshcoreRepeaterCredential(nodeId);
   return {
-    hasCredential: cred != null,
+    hasCredential: !!cred?.password.trim(),
+    hasReadOnlyCredential: !!cred?.readOnlyPassword?.trim(),
   };
 }
 
-/** Clears saved password and ephemeral session password for a repeater. */
+/** Clears the saved admin password and ephemeral session password, keeping a read-only one. */
 export async function forgetMeshcoreRepeaterSavedSecret(nodeId: number): Promise<void> {
-  await setMeshcoreRepeaterCredential(nodeId, null);
+  await patchMeshcoreRepeaterCredential(nodeId, { password: '' });
   clearMeshcoreRepeaterEphemeralPassword(nodeId);
 }
 

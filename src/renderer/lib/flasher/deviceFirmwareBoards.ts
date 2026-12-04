@@ -97,6 +97,32 @@ export const DEVICE_FLASH_BOARDS: readonly DeviceFlashBoard[] = [
     flashBytes: 16 * MIB,
   },
   {
+    id: 'meshcore:heltec-meshpocket-v2',
+    protocol: 'meshcore',
+    label: 'Heltec MeshPocket V2',
+    family: 'nrf52840',
+    meshcorePrefix: 'heltec_meshpocket_v2',
+    meshcoreModelKeys: ['heltecmeshpocketv2'],
+  },
+  {
+    id: 'meshcore:heltec-rc52',
+    protocol: 'meshcore',
+    label: 'Heltec RC52',
+    family: 'nrf52840',
+    meshcorePrefix: 'heltec_rc52',
+    meshcoreModelKeys: ['heltecrc52'],
+  },
+  {
+    // Same reported name as the display build; detection is ambiguous and the user must pick
+    // the variant, so a model-key match alone cannot flash display firmware onto a no-display radio.
+    id: 'meshcore:heltec-rc52-no-display',
+    protocol: 'meshcore',
+    label: 'Heltec RC52 (no display)',
+    family: 'nrf52840',
+    meshcorePrefix: 'heltec_rc52_without_display',
+    meshcoreModelKeys: ['heltecrc52'],
+  },
+  {
     id: 'meshcore:rak4631',
     protocol: 'meshcore',
     label: 'RAK4631 (WisBlock Core)',
@@ -191,8 +217,12 @@ export function detectDeviceFlashBoard(device: DetectedFlashDevice): BoardDetect
   const model = device.meshcoreManufacturerModel?.trim();
   if (!model) return { status: 'unknown' };
   const key = normalizeModelKey(model);
-  const match = getDeviceFlashBoards('meshcore').find((b) => b.meshcoreModelKeys?.includes(key));
-  return match ? { status: 'matched', board: match } : { status: 'unsupported', reported: model };
+  const matches = getDeviceFlashBoards('meshcore').filter((b) =>
+    b.meshcoreModelKeys?.includes(key),
+  );
+  if (matches.length === 0) return { status: 'unsupported', reported: model };
+  if (matches.length === 1) return { status: 'matched', board: matches[0] };
+  return { status: 'ambiguous', reported: model, candidates: matches };
 }
 
 /** Subset of the per-protocol connection state the flash gate needs. */

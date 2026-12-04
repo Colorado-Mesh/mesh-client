@@ -8,7 +8,10 @@ import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import { MeshcoreRepeaterPasswordControls } from './MeshcoreRepeaterPasswordControls';
 
 vi.mock('@/renderer/lib/meshcoreRepeaterSavedSecrets', () => ({
-  getMeshcoreRepeaterSavedSecretsSummary: vi.fn(() => ({ hasCredential: false })),
+  getMeshcoreRepeaterSavedSecretsSummary: vi.fn(() => ({
+    hasCredential: false,
+    hasReadOnlyCredential: false,
+  })),
   forgetMeshcoreRepeaterSavedSecret: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -19,7 +22,10 @@ import {
 
 describe('MeshcoreRepeaterPasswordControls', () => {
   beforeEach(() => {
-    vi.mocked(getMeshcoreRepeaterSavedSecretsSummary).mockReturnValue({ hasCredential: false });
+    vi.mocked(getMeshcoreRepeaterSavedSecretsSummary).mockReturnValue({
+      hasCredential: false,
+      hasReadOnlyCredential: false,
+    });
     vi.mocked(forgetMeshcoreRepeaterSavedSecret).mockClear();
   });
 
@@ -35,6 +41,7 @@ describe('MeshcoreRepeaterPasswordControls', () => {
         nodeName="Repeater A"
         secretsEpoch={0}
         onPromptPassword={onPromptPassword}
+        onPromptReadOnlyPassword={vi.fn().mockResolvedValue({ ok: true })}
         onSecretsChanged={onSecretsChanged}
         onStatusMessage={onStatusMessage}
       />,
@@ -46,8 +53,37 @@ describe('MeshcoreRepeaterPasswordControls', () => {
     expect(onStatusMessage).toHaveBeenCalledWith(expect.stringMatching(/saved/i));
   });
 
+  it('prompts for the read-only password separately', async () => {
+    const user = userEvent.setup();
+    const onPromptReadOnlyPassword = vi.fn().mockResolvedValue({ ok: true, saved: true });
+    const onSecretsChanged = vi.fn();
+    const onStatusMessage = vi.fn();
+
+    render(
+      <MeshcoreRepeaterPasswordControls
+        nodeId={0x150}
+        nodeName="Repeater RO"
+        secretsEpoch={0}
+        onPromptPassword={vi.fn()}
+        onPromptReadOnlyPassword={onPromptReadOnlyPassword}
+        onSecretsChanged={onSecretsChanged}
+        onStatusMessage={onStatusMessage}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /read-only password/i }));
+    expect(onPromptReadOnlyPassword).toHaveBeenCalledWith(0x150, 'Repeater RO');
+    expect(onSecretsChanged).toHaveBeenCalled();
+    expect(onStatusMessage).toHaveBeenCalledWith(
+      expect.stringMatching(/read-only password saved/i),
+    );
+  });
+
   it('forgets saved password and notifies callbacks', async () => {
-    vi.mocked(getMeshcoreRepeaterSavedSecretsSummary).mockReturnValue({ hasCredential: true });
+    vi.mocked(getMeshcoreRepeaterSavedSecretsSummary).mockReturnValue({
+      hasCredential: true,
+      hasReadOnlyCredential: false,
+    });
     const user = userEvent.setup();
     const onSecretsChanged = vi.fn();
     const onStatusMessage = vi.fn();
@@ -58,6 +94,7 @@ describe('MeshcoreRepeaterPasswordControls', () => {
         nodeName="Repeater B"
         secretsEpoch={1}
         onPromptPassword={vi.fn()}
+        onPromptReadOnlyPassword={vi.fn().mockResolvedValue({ ok: true })}
         onSecretsChanged={onSecretsChanged}
         onStatusMessage={onStatusMessage}
       />,

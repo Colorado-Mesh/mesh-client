@@ -1,6 +1,7 @@
 import { type MeshcoreCompanionCliResult, stripCliValueMarker } from './meshcoreCompanionCli';
 
-export type MeshcoreCompanionSettingGroup = 'device' | 'radio' | 'wifi' | 'notify' | 'retry';
+export type MeshcoreCompanionSettingGroup =
+  'device' | 'radio' | 'wifi' | 'notify' | 'retry' | 'ui' | 'gps';
 
 /**
  * `readonly`: shown, never written. `secret`: masked input; read only on explicit reveal.
@@ -17,7 +18,8 @@ export type MeshcoreCompanionSettingError =
   | 'tooLong'
   | 'invalidChars'
   | 'pinFormat'
-  | 'invalidPreset';
+  | 'invalidPreset'
+  | 'invalidChoice';
 
 export interface MeshcoreCompanionSettingDescriptor {
   key: string;
@@ -40,6 +42,15 @@ export interface MeshcoreCompanionSettingDescriptor {
 export const MESHCORE_COMPANION_SECRET_GET_COMMANDS: Readonly<Record<string, string>> = {
   'wifi.pwd': 'get wifi.pwd',
 };
+
+/** Pick-one text values (`kind: 'text'`); validated after trimming and lowercasing. */
+const oneOfValidator =
+  (options: readonly string[]) =>
+  (value: string): MeshcoreCompanionSettingError | null => {
+    const v = value.trim().toLowerCase();
+    if (!v) return 'required';
+    return options.includes(v) ? null : 'invalidChoice';
+  };
 
 function numberValidator(
   min: number,
@@ -110,10 +121,10 @@ export const MESHCORE_COMPANION_SETTINGS: readonly MeshcoreCompanionSettingDescr
     getCommand: 'get tz.offset',
     setCommand: plainSetter('tz.offset'),
     parse: parseLeadingNumber,
-    validate: numberValidator(-12, 14, true),
+    validate: numberValidator(-12, 14, false),
     min: -12,
     max: 14,
-    step: 1,
+    step: 0.25,
     rebootRequired: false,
   },
   {
@@ -124,6 +135,38 @@ export const MESHCORE_COMPANION_SETTINGS: readonly MeshcoreCompanionSettingDescr
     validate: (value) => (/^(0|\d{6})$/.test(value.trim()) ? null : 'pinFormat'),
     maxLength: 6,
     rebootRequired: true,
+  },
+  {
+    key: 'ble.name',
+    group: 'device',
+    kind: 'text',
+    getCommand: 'get ble.name',
+    setCommand: (value) => (value.trim() ? `set ble.name ${value.trim()}` : 'set ble.name'),
+    validate: textValidator(31, true),
+    maxLength: 31,
+    rebootRequired: true,
+  },
+  {
+    key: 'adc.multiplier',
+    group: 'device',
+    kind: 'number',
+    getCommand: 'get adc.multiplier',
+    setCommand: plainSetter('adc.multiplier'),
+    parse: parseLeadingNumber,
+    validate: numberValidator(0, 10, false),
+    min: 0,
+    max: 10,
+    step: 0.01,
+    rebootRequired: false,
+  },
+  {
+    key: 'buzzer',
+    group: 'device',
+    kind: 'toggle',
+    getCommand: 'get buzzer',
+    setCommand: (value) => `set buzzer ${value === 'on' ? 'on' : 'off'}`,
+    parse: parseOnOff,
+    rebootRequired: false,
   },
   {
     key: 'af',
@@ -341,6 +384,167 @@ export const MESHCORE_COMPANION_SETTINGS: readonly MeshcoreCompanionSettingDescr
     step: 1,
     rebootRequired: false,
   },
+  // ── v1.19 device UI (compiled in only when the board has a display) ─────────────
+  {
+    key: 'ui.show_clock',
+    group: 'ui',
+    kind: 'toggle',
+    getCommand: 'get ui.show_clock',
+    setCommand: (value) => `set ui.show_clock ${value === 'on' ? 1 : 0}`,
+    parse: parseBoolDigit,
+    rebootRequired: false,
+  },
+  {
+    key: 'ui.auto_off_delay',
+    group: 'ui',
+    kind: 'number',
+    getCommand: 'get ui.auto_off_delay',
+    setCommand: (value) => `set ui.auto_off_delay ${Number(value.trim())}`,
+    parse: parseLeadingNumber,
+    validate: numberValidator(0, 86400, true),
+    min: 0,
+    max: 86400,
+    step: 1,
+    rebootRequired: false,
+  },
+  {
+    key: 'ui.backlight_delay',
+    group: 'ui',
+    kind: 'number',
+    getCommand: 'get ui.backlight_delay',
+    setCommand: (value) => `set ui.backlight_delay ${Number(value.trim())}`,
+    parse: (reply) => {
+      const v = stripCliValueMarker(reply).toLowerCase();
+      if (v.includes('always on')) return '-1';
+      if (v.includes('disabled')) return '-2';
+      return parseLeadingNumber(reply);
+    },
+    validate: numberValidator(-2, 86400, true),
+    min: -2,
+    max: 86400,
+    step: 1,
+    rebootRequired: false,
+  },
+  {
+    key: 'ui.backlight_on_keys',
+    group: 'ui',
+    kind: 'toggle',
+    getCommand: 'get ui.backlight_on_keys',
+    setCommand: (value) => `set ui.backlight_on_keys ${value === 'on' ? 1 : 0}`,
+    parse: parseBoolDigit,
+    rebootRequired: false,
+  },
+  {
+    key: 'ui.backlight_on_msgs',
+    group: 'ui',
+    kind: 'toggle',
+    getCommand: 'get ui.backlight_on_msgs',
+    setCommand: (value) => `set ui.backlight_on_msgs ${value === 'on' ? 1 : 0}`,
+    parse: parseBoolDigit,
+    rebootRequired: false,
+  },
+  {
+    key: 'ui.auto_off_blank',
+    group: 'ui',
+    kind: 'toggle',
+    getCommand: 'get ui.auto_off_blank',
+    setCommand: (value) => `set ui.auto_off_blank ${value === 'on' ? 1 : 0}`,
+    parse: parseBoolDigit,
+    rebootRequired: false,
+  },
+  {
+    key: 'ui.auto_off_keep_msgs',
+    group: 'ui',
+    kind: 'toggle',
+    getCommand: 'get ui.auto_off_keep_msgs',
+    setCommand: (value) => `set ui.auto_off_keep_msgs ${value === 'on' ? 1 : 0}`,
+    parse: parseBoolDigit,
+    rebootRequired: false,
+  },
+  {
+    key: 'ui.max_partial',
+    group: 'ui',
+    kind: 'number',
+    getCommand: 'get ui.max_partial',
+    setCommand: (value) => `set ui.max_partial ${Number(value.trim())}`,
+    parse: parseLeadingNumber,
+    validate: numberValidator(0, 255, true),
+    min: 0,
+    max: 255,
+    step: 1,
+    rebootRequired: false,
+  },
+  {
+    key: 'ui.nd_name',
+    group: 'ui',
+    kind: 'toggle',
+    getCommand: 'get ui.nd_name',
+    setCommand: (value) => `set ui.nd_name ${value === 'on' ? 1 : 0}`,
+    parse: parseBoolDigit,
+    rebootRequired: false,
+  },
+  {
+    key: 'ui.gps_action',
+    group: 'ui',
+    kind: 'text',
+    getCommand: 'get ui.gps_action',
+    setCommand: (value) => `set ui.gps_action ${value.trim().toLowerCase()}`,
+    parse: (reply) => stripCliValueMarker(reply).toLowerCase(),
+    validate: oneOfValidator(['toggle', 'once']),
+    maxLength: 8,
+    rebootRequired: false,
+  },
+  // ── v1.19 GPS (compiled in only when the board has GPS) ───────────────────────
+  {
+    key: 'gps.period',
+    group: 'gps',
+    kind: 'number',
+    getCommand: 'gps period',
+    setCommand: (value) => `gps period ${Number(value.trim())}`,
+    parse: parseLeadingNumber,
+    validate: numberValidator(0, 604800, true),
+    min: 0,
+    max: 604800,
+    step: 1,
+    rebootRequired: false,
+  },
+  {
+    key: 'gps.firstfix',
+    group: 'gps',
+    kind: 'number',
+    getCommand: 'gps firstfix',
+    setCommand: (value) => `gps firstfix ${Number(value.trim())}`,
+    parse: parseLeadingNumber,
+    validate: numberValidator(0, 86400, true),
+    min: 0,
+    max: 86400,
+    step: 1,
+    rebootRequired: false,
+  },
+  {
+    key: 'gps.fence',
+    group: 'gps',
+    kind: 'number',
+    getCommand: 'gps fence',
+    setCommand: (value) => `gps fence ${Number(value.trim())}`,
+    parse: parseLeadingNumber,
+    validate: numberValidator(0, 20000000, true),
+    min: 0,
+    max: 20000000,
+    step: 1,
+    rebootRequired: false,
+  },
+  {
+    key: 'advert.loc',
+    group: 'gps',
+    kind: 'text',
+    getCommand: 'get advert.loc',
+    setCommand: (value) => `set advert.loc ${value.trim().toLowerCase()}`,
+    parse: (reply) => stripCliValueMarker(reply).toLowerCase(),
+    validate: oneOfValidator(['none', 'share', 'prefs']),
+    maxLength: 8,
+    rebootRequired: false,
+  },
 ];
 
 export const MESHCORE_COMPANION_WIFI_CLEAR_COMMAND = 'set wifi.clear';
@@ -361,21 +565,36 @@ export interface MeshcoreCompanionSettingsSnapshot {
 
 export type MeshcoreCompanionCliRunner = (command: string) => Promise<MeshcoreCompanionCliResult>;
 
-/** Read every readable non-secret setting; WiFi keys are skipped when the probe is unsupported. */
+/** `get` replies that mean "this build/board has no such control", despite arriving as a normal reply. */
+const UNSUPPORTED_READ_REPLY =
+  /^error[:, ]+(?:unsupported|gps provider not found|gps guard not supported)\b/i;
+
+/** Read every readable non-secret setting; WiFi/GPS keys are skipped when their probe fails. */
 export async function readAllMeshcoreCompanionSettings(
   run: MeshcoreCompanionCliRunner,
 ): Promise<MeshcoreCompanionSettingsSnapshot> {
   const values: Record<string, string> = {};
   const unsupported: string[] = [];
   let wifiSupported = true;
+  // `gps period`/`gps firstfix` still answer on a board built without a GPS provider, so probe
+  // the provider itself once. `advert.loc` is independent of the provider and stays readable.
+  const hasGpsSettings = MESHCORE_COMPANION_SETTINGS.some(
+    (s) => s.group === 'gps' && s.key !== 'advert.loc',
+  );
+  const gpsProbe = hasGpsSettings ? await run('gps') : null;
+  const gpsSupported = gpsProbe?.kind === 'ok' && !/gps provider not found/i.test(gpsProbe.reply);
   for (const s of MESHCORE_COMPANION_SETTINGS) {
     if (!s.getCommand) continue;
     if (s.group === 'wifi' && !wifiSupported) {
       unsupported.push(s.key);
       continue;
     }
+    if (s.group === 'gps' && s.key !== 'advert.loc' && !gpsSupported) {
+      unsupported.push(s.key);
+      continue;
+    }
     const result = await run(s.getCommand);
-    if (result.kind === 'unsupported') {
+    if (result.kind === 'unsupported' || UNSUPPORTED_READ_REPLY.test(result.reply.trim())) {
       unsupported.push(s.key);
       if (s.key === 'wifi.enabled') wifiSupported = false;
       continue;

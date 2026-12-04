@@ -45,6 +45,24 @@ const V118_WIFI_REPLIES: Record<string, string> = {
   'get direct.retry': '> on',
   'get direct.retry.count': '> 4',
   'get flood.retry.count': '> 4',
+  'get ble.name': '> Trail Radio',
+  'get adc.multiplier': '> 1.000',
+  'get buzzer': '> on',
+  'get ui.show_clock': '> 1',
+  'get ui.auto_off_delay': '> 60 seconds',
+  'get ui.backlight_delay': '> always on (-1)',
+  'get ui.backlight_on_keys': '> 1',
+  'get ui.backlight_on_msgs': '> 0',
+  'get ui.auto_off_blank': '> 1',
+  'get ui.auto_off_keep_msgs': '> 0',
+  'get ui.max_partial': '> 20',
+  'get ui.nd_name': '> 1',
+  'get ui.gps_action': '> once',
+  gps: '> on, active, 5 sats 1s ago, continuous',
+  'gps period': '> 0 (continuous)',
+  'gps firstfix': '> 3600',
+  'gps fence': '> 1000',
+  'get advert.loc': '> prefs',
 };
 
 describe('meshcoreCompanionSettings', () => {
@@ -70,8 +88,51 @@ describe('meshcoreCompanionSettings', () => {
       'direct.retry': 'on',
       'direct.retry.count': '4',
       'flood.retry.count': '4',
+      'ble.name': 'Trail Radio',
+      'adc.multiplier': '1.000',
+      buzzer: 'on',
+      'ui.show_clock': 'on',
+      'ui.backlight_delay': '-1',
+      'ui.gps_action': 'once',
+      'gps.period': '0',
+      'gps.firstfix': '3600',
+      'gps.fence': '1000',
+      'advert.loc': 'prefs',
     });
     expect(run).not.toHaveBeenCalledWith('get wifi.pwd');
+  });
+
+  it('classifies normal-reply unsupported controls (adc multiplier, GPS guard) as unsupported', async () => {
+    const run = runnerFrom({
+      ...V118_WIFI_REPLIES,
+      'get adc.multiplier': 'Error: unsupported',
+      'gps fence': 'Error, gps guard not supported',
+    });
+    const snap = await readAllMeshcoreCompanionSettings(run);
+    expect(snap.unsupported).toEqual(expect.arrayContaining(['adc.multiplier', 'gps.fence']));
+    expect(snap.values['adc.multiplier']).toBeUndefined();
+    expect(snap.values['gps.fence']).toBeUndefined();
+    // Other GPS reads still parse normally.
+    expect(snap.values['gps.period']).toBe('0');
+    expect(snap.values['gps.firstfix']).toBe('3600');
+  });
+
+  it('marks GPS settings unsupported when the board has no GPS provider', async () => {
+    const run = runnerFrom({
+      ...V118_WIFI_REPLIES,
+      gps: 'Error, gps provider not found',
+      'gps period': '> 3600',
+      'gps firstfix': '> 3600',
+      'gps fence': '> 1000',
+    });
+    const snap = await readAllMeshcoreCompanionSettings(run);
+    expect(snap.unsupported).toEqual(
+      expect.arrayContaining(['gps.period', 'gps.firstfix', 'gps.fence']),
+    );
+    expect(snap.values['gps.period']).toBeUndefined();
+    // advert.loc does not depend on the GPS provider and stays readable.
+    expect(snap.values['advert.loc']).toBe('prefs');
+    expect(run).not.toHaveBeenCalledWith('gps period');
   });
 
   it('marks WiFi unsupported after the probe and skips the rest of the group', async () => {
@@ -107,13 +168,25 @@ describe('meshcoreCompanionSettings', () => {
     expect(cmd('tz.offset', ' -7 ')).toBe('set tz.offset -7');
     expect(cmd('wifi.pwd', 'p w ')).toBe('set wifi.pwd p w ');
     expect(cmd('pin', '123456')).toBe('set pin 123456');
+    expect(cmd('ble.name', ' Trail ')).toBe('set ble.name Trail');
+    expect(cmd('ble.name', '')).toBe('set ble.name');
+    expect(cmd('adc.multiplier', '1.05')).toBe('set adc.multiplier 1.05');
+    expect(cmd('buzzer', 'off')).toBe('set buzzer off');
+    expect(cmd('ui.show_clock', 'on')).toBe('set ui.show_clock 1');
+    expect(cmd('ui.backlight_delay', '-2')).toBe('set ui.backlight_delay -2');
+    expect(cmd('ui.gps_action', 'once')).toBe('set ui.gps_action once');
+    expect(cmd('gps.period', '3600')).toBe('gps period 3600');
+    expect(cmd('gps.firstfix', '0')).toBe('gps firstfix 0');
+    expect(cmd('gps.fence', '250')).toBe('gps fence 250');
+    expect(cmd('advert.loc', 'share')).toBe('set advert.loc share');
   });
 
   it('validates ranges and formats', () => {
     const v = (key: string, value: string) =>
       getMeshcoreCompanionSetting(key)?.validate?.(value) ?? null;
     expect(v('tz.offset', '15')).toBe('outOfRange');
-    expect(v('tz.offset', '1.5')).toBe('notInteger');
+    expect(v('tz.offset', '1.5')).toBeNull();
+    expect(v('tz.offset', '5.25')).toBeNull();
     expect(v('af', 'abc')).toBe('notNumber');
     expect(v('af', '2.5')).toBeNull();
     expect(v('txdelay', '2.1')).toBe('outOfRange');
@@ -128,6 +201,15 @@ describe('meshcoreCompanionSettings', () => {
     expect(v('retry.preset', 'rooftop')).toBeNull();
     expect(v('direct.retry.count', '0')).toBe('outOfRange');
     expect(v('flood.retry.count', '0')).toBeNull();
+    expect(v('adc.multiplier', '10.1')).toBe('outOfRange');
+    expect(v('ble.name', '')).toBeNull();
+    expect(v('ble.name', 'x'.repeat(32))).toBe('tooLong');
+    expect(v('ui.backlight_delay', '-2')).toBeNull();
+    expect(v('ui.backlight_delay', '-3')).toBe('outOfRange');
+    expect(v('ui.gps_action', 'sometimes')).toBe('invalidChoice');
+    expect(v('gps.firstfix', '86401')).toBe('outOfRange');
+    expect(v('advert.loc', 'always')).toBe('invalidChoice');
+    expect(v('advert.loc', 'share')).toBeNull();
   });
 
   it('applies a setting and reports reboot requirements', async () => {
