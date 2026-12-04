@@ -1694,6 +1694,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#noisy_node-warning--error-meshcore-flood-pseudo-ports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        noisy_node: Warning / Error (MeshCore flood pseudo-ports)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4149,6 +4160,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#noisy_node-warning--error-meshcore-flood-pseudo-ports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        noisy_node: Warning / Error (MeshCore flood pseudo-ports)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4981,6 +5003,41 @@
 <p><strong>Trigger:</strong> A completed MeshCore trace (<code>tracePath</code>) with per-hop SNR data (<code>hasPerHopSnr</code>) shows at least one hop with SNR below −5 dB.</p>
 <p><strong>Meaning:</strong> There is a weak relay in the traced path. The hop number and SNR are reported. The link may degrade further under noise or when the node moves.</p>
 <p><strong>Confidence:</strong> <code>proven</code> (requires observed trace data, not a heuristic).</p>
+<hr />
+<h3 id="noisy_node-warning--error-meshcore-flood-pseudo-ports">noisy_node: Warning / Error (MeshCore flood pseudo-ports)<a class="headerlink" href="#noisy_node-warning--error-meshcore-flood-pseudo-ports" title="Permanent link">&para;</a></h3>
+<p>Per-sender rate findings for MeshCore on-air floods. These are detection-only signals: the row reports the node and rate, and the action cell can <strong>Block</strong> the sender (messages only — RF counters keep sampling).</p>
+<table>
+<thead>
+<tr>
+<th>Pseudo-port</th>
+<th>Meaning</th>
+<th>Warning</th>
+<th>Error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1001</code> DiscoveryFlood</td>
+<td>Flood-routed non-advert, non-request packets (lost path / routing loop symptom)</td>
+<td>≥ 3/hr</td>
+<td>≥ 10/hr</td>
+</tr>
+<tr>
+<td><code>1002</code> RoomAdvert</td>
+<td>Flood-routed advertisements (room or device)</td>
+<td>≥ 4/hr</td>
+<td>≥ 10/hr</td>
+</tr>
+<tr>
+<td><code>1003</code> FloodRequest</td>
+<td>Flood-routed <code>REQ</code> / <code>ANON_REQ</code> packets (24/7 path/status query spam)</td>
+<td>≥ 6/hr</td>
+<td>≥ 20/hr</td>
+</tr>
+</tbody>
+</table>
+<p>Attribution requires proof: <code>ANON_REQ</code> carries the sender pubkey, and requests addressed to this radio resolve from the source hash. A <code>REQ</code> flood addressed elsewhere carries only a 1-byte source hash, so it is <strong>not</strong> attributed (no row, no Block action) rather than guessed. The rolling window is one hour, in memory.</p>
+<p>Blocking a noisy node uses the normal Meshtastic/MeshCore blocklist (stable <code>lora-blocklist</code> scope); it suppresses that sender's messages, not the RF airtime the diagnostics observe.</p>
 <hr />
 <h2 id="3-rf-diagnostics">3. RF Diagnostics<a class="headerlink" href="#3-rf-diagnostics" title="Permanent link">&para;</a></h2>
 <p>RF diagnostics analyze signal-layer data from radio telemetry. There are two categories: <strong>Connected Node</strong> (your directly attached device, using LocalStats telemetry) and <strong>Remote Nodes</strong> (other mesh nodes, observed from their telemetry packets).</p>
@@ -5998,7 +6055,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 13:50:11 UTC">December 1, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 4, 2026 03:39:37 UTC">December 4, 2026</span>
   </span>
 
     
