@@ -582,6 +582,15 @@ export const MESHTASTIC_SERIAL_DISCONNECT_TIMEOUT_MS = 5 * MS_PER_SECOND;
 let meshtasticSerialDisconnectGeneration = 0;
 /** Set when a disconnect times out so safeDisconnect can retire it after its own close. */
 let pendingMeshtasticSerialDisconnectGeneration: number | null = null;
+/**
+ * The one shared `SerialPort.open` wrapper, if a disconnect attempt installed one.
+ * A newer attempt keeps the true original, so restoring it cannot put an older wrapper back.
+ */
+let meshtasticSerialOpenGuard: {
+  port: SerialPort;
+  wrapped: SerialPort['open'];
+  original: SerialPort['open'];
+} | null = null;
 
 function beginMeshtasticSerialDisconnectAttempt(): number {
   meshtasticSerialDisconnectGeneration += 1;
@@ -637,8 +646,9 @@ interface SerialPortCarrier {
 /**
  * Point the retiring transport's `port` or `connection` at a close that no-ops once this
  * generation is stale, and restore that field when the attempt finishes. The shared
- * SerialPort `close` is left alone. `open` is wrapped only long enough for a concurrent
- * reopen to retire this generation before the caller's close runs, then restored.
+ * SerialPort `close` is left alone. `open` is wrapped only so a concurrent reopen retires
+ * this generation before the caller's close; it is restored only while it is still this
+ * attempt's wrapper.
  */
 function guardLateMeshtasticSerialClose(transport: object, generation: number): () => void {
   const holder = transport as SerialPortCarrier;
@@ -650,14 +660,23 @@ function guardLateMeshtasticSerialClose(transport: object, generation: number): 
         : null;
   const port = field ? holder[field] : undefined;
   if (!field || !port) return () => undefined;
-  const originalOpen = typeof port.open === 'function' ? port.open : null;
+  const currentOpen = typeof port.open === 'function' ? port.open : null;
+  const originalOpen =
+    currentOpen &&
+    meshtasticSerialOpenGuard?.port === port &&
+    port.open === meshtasticSerialOpenGuard.wrapped
+      ? meshtasticSerialOpenGuard.original
+      : currentOpen;
   const wrappedOpen: SerialPort['open'] | null = originalOpen
     ? async (options: Parameters<SerialPort['open']>[0]) => {
         retireMeshtasticSerialDisconnectAttempt(generation);
         return originalOpen.call(port, options);
       }
     : null;
-  if (wrappedOpen) port.open = wrappedOpen;
+  if (wrappedOpen && originalOpen) {
+    port.open = wrappedOpen;
+    meshtasticSerialOpenGuard = { port, wrapped: wrappedOpen, original: originalOpen };
+  }
   const guarded = {
     get readable() {
       return port.readable;
@@ -673,7 +692,9 @@ function guardLateMeshtasticSerialClose(transport: object, generation: number): 
   holder[field] = guarded;
   return () => {
     if (holder[field] === guarded) holder[field] = port;
-    if (wrappedOpen && port.open === wrappedOpen && originalOpen) port.open = originalOpen;
+    if (!wrappedOpen || !originalOpen || port.open !== wrappedOpen) return;
+    port.open = originalOpen;
+    if (meshtasticSerialOpenGuard?.wrapped === wrappedOpen) meshtasticSerialOpenGuard = null;
   };
 }
 

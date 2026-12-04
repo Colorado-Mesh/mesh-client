@@ -50,11 +50,14 @@ Rules that apply to every flash:
 
 When the radio is connected, Mesh Client reads its model and picks the board:
 
-| Result          | What you see                                                                                            | What it means                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| **Matched**     | **Detected from the connected radio: <board>**                                                          | The board is locked to the live radio                                       |
-| **Unknown**     | **The radio was not identified automatically. Pick your board manually.**                               | Choose the board from the **Board** list. The flash is marked as unverified |
-| **Unsupported** | **The connected radio reports “<model>”, which is not a supported flash target. Flashing is disabled.** | The radio is not in the supported list. Nothing can be flashed              |
+| Result          | What you see                                                                                                           | What it means                                                               |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **Matched**     | **Detected from the connected radio: <board>**                                                                         | The board is locked to the live radio                                       |
+| **Unknown**     | **The radio was not identified automatically. Pick your board manually.**                                              | Choose the board from the **Board** list. The flash is marked as unverified |
+| **Ambiguous**   | **This radio reports <reported>, which matches more than one board. Confirm the OLED or TFT variant before flashing.** | Pick the matching variant from the **Board** list before flashing           |
+| **Unsupported** | **The connected radio reports “<model>”, which is not a supported flash target. Flashing is disabled.**                | The radio is not in the supported list. Nothing can be flashed              |
+
+Heltec V4 OLED and TFT share hardware model 110, and Heltec RC52 with a display and without one share the reported name, so those pairs cannot be told apart from the reported hardware id.
 
 If the radio is disconnected (for example, because you unplugged it to flash over USB), the last board detected in this session pre-selects. The confirmation checklist still applies.
 
