@@ -205,12 +205,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     longName: string;
     shortName: string;
     isLicensed: boolean;
-  } | null>(() => {
-    // EXTUDP / KISS never expose firmware settings, so pre-fill the applied callsign from the
-    // durable operator slot until an explicit device frame reports the authoritative value.
-    const stored = loadMeshcomOperatorCallsign();
-    return stored ? { longName: stored, shortName: stored.slice(0, 4), isLicensed: true } : null;
-  });
+  } | null>(null);
   const [telemetry, setTelemetry] = useState<TelemetryPoint[]>([]);
   const [signalTelemetry, setSignalTelemetry] = useState<TelemetryPoint[]>([]);
   const [environmentTelemetry, setEnvironmentTelemetry] = useState<EnvironmentTelemetryPoint[]>([]);
@@ -331,8 +326,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         (payload) => {
           const name = payload.name?.trim();
           if (!name) return;
-          // Persist learned/self-reported callsigns so a network-only reconnect keeps self known.
-          saveMeshcomOperatorCallsign(name);
+          // Persist self-reported callsigns per endpoint so a network-only reconnect keeps self known.
+          saveMeshcomOperatorCallsign(identityId, name);
           applyMeshcomSelfCallsign(identityId, name, {
             setDeviceOwner,
             setMyNodeNum: (id) => {
@@ -663,7 +658,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       identityIdRef.current = driverIdentityId;
       // Network transports (EXTUDP/KISS) never read firmware settings; seed the applied callsign
       // so self is known before the first send (own bubbles right, own echoes filtered).
-      const storedOperatorCall = loadMeshcomOperatorCallsign();
+      const storedOperatorCall = loadMeshcomOperatorCallsign(driverIdentityId);
       if (storedOperatorCall) {
         const sessionHandle = connectionDriver.getHandle(driverIdentityId);
         if (sessionHandle && !meshcomCallsignFromDeviceHandle(sessionHandle).callsign) {
@@ -1400,7 +1395,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       // Drop sync if the session was replaced/disconnected during the protocol call.
       if (connectionDriver.getHandle(identityId) !== handle) return;
       // Survive EXTUDP/KISS reconnects, which have no firmware settings to re-read.
-      saveMeshcomOperatorCallsign(opts.longName);
+      saveMeshcomOperatorCallsign(identityId, opts.longName);
       // protocol.setOwner updates handle.operatorCallsign; also sync UI myNodeNum (UDP/KISS).
       applyMeshcomSelfCallsign(identityId, opts.longName, {
         operatorName: opts.shortName,

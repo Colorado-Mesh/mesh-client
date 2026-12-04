@@ -139,7 +139,7 @@ Per-sender rate findings for MeshCore on-air floods. These are detection-only si
 | `1002` RoomAdvert     | Flood-routed advertisements (room or device)                                    | ≥ 4/hr  | ≥ 10/hr |
 | `1003` FloodRequest   | Flood-routed `REQ` / `ANON_REQ` packets (24/7 path/status query spam)           | ≥ 6/hr  | ≥ 20/hr |
 
-Attribution is best-effort: `ANON_REQ` carries the sender pubkey, requests addressed to this radio resolve from the source hash, and requests addressed elsewhere use a unique 1-byte source-hash match against contacts. Ambiguous hashes are skipped rather than guessed. The rolling window is one hour, in memory.
+Attribution requires proof: `ANON_REQ` carries the sender pubkey, and requests addressed to this radio resolve from the source hash. A `REQ` flood addressed elsewhere carries only a 1-byte source hash, so it is **not** attributed (no row, no Block action) rather than guessed. The rolling window is one hour, in memory.
 
 Blocking a noisy node uses the normal Meshtastic/MeshCore blocklist (stable `lora-blocklist` scope); it suppresses that sender's messages, not the RF airtime the diagnostics observe.
 

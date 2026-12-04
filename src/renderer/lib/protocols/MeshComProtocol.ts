@@ -226,78 +226,30 @@ function parseMeshcomInboundMsgId(raw: string | number | undefined): number | nu
  * suppress traffic or teach `operatorCallsign` — callsign comes from settings
  * or an explicit self frame. Serial/BLE `{PEER}text` and sourceless `::text`
  * inject echoes have no foreign SOURCE (the brace is the outbound destination).
- *
- * Network transports (EXTUDP / KISS) cannot read firmware settings, so the first matching
- * own-TX echo is also used to learn the operator callsign. The caller emits `device_self_info`
- * for the learned call, which sets `myNodeNum` and repairs `from: 0` outbound rows.
  */
-export interface MeshcomLocalEchoDecision {
-  drop: boolean;
-  learnedOperatorCall?: string;
-}
-
-/** @internal Exported for own-TX echo learning tests. */
-export function meshcomShouldDropLocalText(
-  handle: MeshComDeviceHandle,
-  sourceCall: string,
-  dst: string,
-  msg: string,
-): MeshcomLocalEchoDecision {
-  return shouldDropLocalMeshcomText(handle, sourceCall, dst, msg);
-}
-
 function shouldDropLocalMeshcomText(
   handle: MeshComDeviceHandle,
   sourceCall: string,
   dst: string,
   msg: string,
-): MeshcomLocalEchoDecision {
+): boolean {
   const local = isLocalMeshcomSource(handle, sourceCall);
   const echoIdx = findRecentOutboundEchoIndex(handle, dst, msg);
   const echo = echoIdx >= 0;
-  if (!local && !echo) return { drop: false };
+  if (!local && !echo) return false;
 
   const src = normalizeMeshcomCallsign(sourceCall);
   const echoDstNorm = normalizeMeshcomEchoDst(dst);
-  let learnedOperatorCall: string | undefined;
   if (!local) {
     const injectEcho = echo && src.length > 0 && src === echoDstNorm;
     const sourcelessEcho = echo && src.length === 0;
-    if (!injectEcho && !sourcelessEcho) {
-      // EXTUDP/KISS have no device settings read, so an exact recent-outbound echo from a
-      // foreign source is our own message coming back; adopt that source as the operator call.
-      const canLearnFromNetworkEcho =
-        (handle.transport === 'udp' || handle.transport === 'tcp') &&
-        echo &&
-        !normalizeMeshcomCallsign(handle.operatorCallsign) &&
-        !normalizeMeshcomCallsign(handle.deviceSettings.call ?? '') &&
-        src.length > 0 &&
-        src !== echoDstNorm;
-      if (!canLearnFromNetworkEcho) return { drop: false };
-      handle.operatorCallsign = src;
-      learnedOperatorCall = src;
-    }
+    if (!injectEcho && !sourcelessEcho) return false;
   }
 
   if (echo) {
     handle.recentOutbound.splice(echoIdx, 1);
   }
-  return { drop: true, ...(learnedOperatorCall ? { learnedOperatorCall } : {}) };
-}
-
-/** Broadcast a learned self callsign so the runtime resolves `myNodeNum` + repairs from:0 rows. */
-function emitLearnedMeshcomSelf(emit: (event: DomainEvent) => void, callsign: string): void {
-  emit({
-    type: 'device_self_info',
-    payload: {
-      name: callsign,
-      publicKey: new Uint8Array(0),
-      type: 0,
-      txPower: 0,
-      radioFreq: 0,
-      manualAddContacts: false,
-    },
-  });
+  return true;
 }
 
 function allocateMeshcomOutboundPacketId(handle: MeshComDeviceHandle): number {
@@ -586,17 +538,8 @@ function emitPhoneAprsEvents(
     return;
   }
   if (parsed.kind === 'text') {
-    const localEcho = shouldDropLocalMeshcomText(
-      handle,
-      parsed.sourceCall,
-      parsed.destCall,
-      parsed.text,
-    );
-    if (localEcho.drop) {
+    if (shouldDropLocalMeshcomText(handle, parsed.sourceCall, parsed.destCall, parsed.text)) {
       noteLocalMeshcomFirmwareMsgId(handle, parsed.msgId);
-      if (localEcho.learnedOperatorCall) {
-        emitLearnedMeshcomSelf(emit, localEcho.learnedOperatorCall);
-      }
       return;
     }
     const from = rememberCallsign(handle, parsed.sourceCall);
@@ -701,13 +644,9 @@ function emitExtUdpEvents(
   if (parsed.type === 'msg') {
     const { origin, digis, hopCount } = parseMeshcomSrcPath(parsed.src);
     const sourceCall = origin || parsed.src;
-    const localEcho = shouldDropLocalMeshcomText(handle, sourceCall, parsed.dst, parsed.msg);
-    if (localEcho.drop) {
+    if (shouldDropLocalMeshcomText(handle, sourceCall, parsed.dst, parsed.msg)) {
       const msgId = parseMeshcomInboundMsgId(parsed.msg_id);
       if (msgId != null) noteLocalMeshcomFirmwareMsgId(handle, msgId);
-      if (localEcho.learnedOperatorCall) {
-        emitLearnedMeshcomSelf(emit, localEcho.learnedOperatorCall);
-      }
       return;
     }
     const from = rememberCallsign(handle, sourceCall);
@@ -897,13 +836,7 @@ function emitConsoleTextLine(
         : dest.channelIndex === 0
           ? '*'
           : dest.wireDest;
-    const localEcho = shouldDropLocalMeshcomText(handle, fromCall, echoDst, text);
-    if (localEcho.drop) {
-      if (localEcho.learnedOperatorCall) {
-        emitLearnedMeshcomSelf(emit, localEcho.learnedOperatorCall);
-      }
-      return;
-    }
+    if (shouldDropLocalMeshcomText(handle, fromCall, echoDst, text)) return;
     const from = rememberCallsign(handle, fromCall);
     // DM: peer is the braced callsign (inbound attribution). ALL/group use broadcast `to`.
     const { to, channelIndex } =
@@ -940,13 +873,7 @@ function emitConsoleTextLine(
   if (trimmed.startsWith('::')) {
     const text = trimmed.slice(2).trim().slice(0, MESHCOM_MAX_TEXT_LEN);
     if (!text) return;
-    const localEcho = shouldDropLocalMeshcomText(handle, '', '*', text);
-    if (localEcho.drop) {
-      if (localEcho.learnedOperatorCall) {
-        emitLearnedMeshcomSelf(emit, localEcho.learnedOperatorCall);
-      }
-      return;
-    }
+    if (shouldDropLocalMeshcomText(handle, '', '*', text)) return;
     emit({
       type: 'text_message',
       payload: {
@@ -1051,11 +978,7 @@ function emitKissEvents(
         });
         continue;
       }
-      const localEcho = shouldDropLocalMeshcomText(handle, frame.src, info.addressee, info.text);
-      if (localEcho.drop) {
-        if (localEcho.learnedOperatorCall) {
-          emitLearnedMeshcomSelf(emit, localEcho.learnedOperatorCall);
-        }
+      if (shouldDropLocalMeshcomText(handle, frame.src, info.addressee, info.text)) {
         continue;
       }
       const { to, channelIndex } = textMessageToFromDest(handle, info.addressee);

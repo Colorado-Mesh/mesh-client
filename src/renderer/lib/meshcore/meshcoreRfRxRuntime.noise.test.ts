@@ -16,12 +16,9 @@ function ctx(opts: { route?: string; nibble: number; inner?: Uint8Array; advert?
   } as unknown as Parameters<typeof meshcoreRecordRfNoisePorts>[0];
 }
 
-function deps(prefixes: [string, number][] = []) {
+function deps() {
   return {
     myNodeNumRef: { current: 99 },
-    pubKeyMapRef: { current: new Map() },
-    selfInfoRef: { current: null },
-    pubKeyPrefixMapRef: { current: new Map(prefixes) },
   } as unknown as Parameters<typeof meshcoreRecordRfNoisePorts>[3];
 }
 
@@ -49,21 +46,8 @@ describe('meshcoreRecordRfNoisePorts', () => {
     expect(counts(7, 1003)).toBe(1);
   });
 
-  it('resolves a REQ addressed elsewhere from a unique 1-byte source hash', () => {
-    meshcoreRecordRfNoisePorts(ctx({ nibble: REQ }), null, false, deps([['ab', 7]]));
-    expect(counts(7, 1003)).toBe(1);
-  });
-
-  it('drops an ambiguous source hash instead of guessing', () => {
-    meshcoreRecordRfNoisePorts(
-      ctx({ nibble: REQ }),
-      null,
-      false,
-      deps([
-        ['ab01', 7],
-        ['ab02', 8],
-      ]),
-    );
+  it('does not attribute a REQ flood with no resolved sender', () => {
+    meshcoreRecordRfNoisePorts(ctx({ nibble: REQ }), null, false, deps());
     expect(useDiagnosticsStore.getState().noiseRateStats.size).toBe(0);
   });
 

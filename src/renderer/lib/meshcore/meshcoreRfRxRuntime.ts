@@ -42,7 +42,6 @@ import {
   meshcoreIsDatagramPayloadType,
   meshcoreRawPacketLogFromBytesFallback,
   meshcoreRawPacketResolveFromParsed,
-  meshcoreResolveDatagramSourceForDiagnostics,
   meshcoreRfIsSelfOriginated,
   meshcoreRfNodeHashCandidates,
   meshcoreRfResolvePathSender,
@@ -617,36 +616,24 @@ export function meshcoreRecordRfNoisePorts(
   ctx: MeshcoreRfParseContext,
   effectiveFromNodeId: number | null,
   isDatagram: boolean,
-  deps: Pick<
-    MeshcoreRfRxDeps,
-    'myNodeNumRef' | 'pubKeyMapRef' | 'selfInfoRef' | 'pubKeyPrefixMapRef'
-  >,
+  deps: Pick<MeshcoreRfRxDeps, 'myNodeNumRef'>,
 ): void {
   if (ctx.routeTypeString !== 'FLOOD' && ctx.routeTypeString !== 'TRANSPORT_FLOOD') return;
+  // Only attribute when the sender is resolved from a full key or a datagram addressed to this
+  // radio. A 1-byte source-hash guess is not proven enough to flag a node or offer Block.
+  if (effectiveFromNodeId == null || effectiveFromNodeId === deps.myNodeNumRef.current) return;
   const nibble = ctx.parsed.ok ? ctx.parsed.payloadTypeNibble : null;
   const isRequest =
     nibble === MESHCORE_PAYLOAD_TYPE_REQ_NIBBLE || nibble === MESHCORE_PAYLOAD_TYPE_ANON_REQ_NIBBLE;
-  // REQ floods addressed to other nodes carry only a 1-byte source hash; use a unique
-  // diagnostics-only match rather than dropping the sample entirely.
-  const senderId =
-    effectiveFromNodeId ??
-    (nibble === MESHCORE_PAYLOAD_TYPE_REQ_NIBBLE && ctx.parsed.ok
-      ? meshcoreResolveDatagramSourceForDiagnostics(
-          ctx.parsed.innerPayload,
-          deps.pubKeyPrefixMapRef.current,
-          meshcoreRfSelfPublicKey(deps),
-        )
-      : null);
-  if (senderId == null || senderId === deps.myNodeNumRef.current) return;
   if (isRequest) {
-    useDiagnosticsStore.getState().recordNoisePort(senderId, 1003);
+    useDiagnosticsStore.getState().recordNoisePort(effectiveFromNodeId, 1003);
     return;
   }
   // A flood DM is normal while the sender has no path to us; counting it here would flag
   // ordinary chat partners.
   if (isDatagram) return;
   const port = ctx.parsed.ok && ctx.parsed.advert != null ? 1002 : 1001;
-  useDiagnosticsStore.getState().recordNoisePort(senderId, port);
+  useDiagnosticsStore.getState().recordNoisePort(effectiveFromNodeId, port);
 }
 
 function resolveMeshcoreRfBridgeSender(

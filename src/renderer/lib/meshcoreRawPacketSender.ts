@@ -55,30 +55,6 @@ function meshcoreResolveDatagramSender(
   return found;
 }
 
-/**
- * Diagnostics-only best-effort source for a REQ flood that is not addressed to this radio.
- * The datagram carries only a 1-byte source hash, so require a unique contact match and skip
- * self/placeholders; ambiguity returns null rather than guessing.
- */
-export function meshcoreResolveDatagramSourceForDiagnostics(
-  inner: Uint8Array,
-  pubKeyPrefixMap: ReadonlyMap<string, number>,
-  selfPublicKey: Uint8Array | null | undefined,
-): number | null {
-  if (inner.length < 2) return null;
-  const srcHash = inner[1];
-  if (selfPublicKey?.length === 32 && srcHash === selfPublicKey[0]) return null;
-  const wantHex = srcHash.toString(16).padStart(2, '0');
-  let found: number | null = null;
-  for (const [prefixHex, nodeId] of pubKeyPrefixMap) {
-    if (nodeId === 0 || !prefixHex.toLowerCase().startsWith(wantHex)) continue;
-    if (meshcoreIsSyntheticPlaceholderPubKeyPrefixHex(prefixHex)) continue;
-    if (found != null && found !== nodeId) return null;
-    found = nodeId;
-  }
-  return found;
-}
-
 function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {

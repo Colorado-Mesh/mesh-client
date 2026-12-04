@@ -65,6 +65,7 @@ vi.mock('./QrCodeImage', () => ({
 import { formatReticulumIdentityFingerprint } from '@/shared/reticulumIdentityFingerprint';
 
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import { resolveReticulumChatLxmfDestination } from '../lib/reticulum/resolveReticulumChatLxmfDest';
 import { resetFriendsStoreForTests, useFriendsStore } from '../stores/friendsStore';
 import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityActivityStore';
 import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
@@ -127,6 +128,18 @@ describe('ReticulumPeerDetailModal — copy hash', () => {
   it('offers Add to Friends without a resolved lxmf.delivery aspect', async () => {
     ensureOfflineProtocolIdentities();
     resetFriendsStoreForTests();
+    const telephonyRows = [
+      {
+        destination_hash: PEER_HASH,
+        aspect: 'lxst.telephony',
+        identity_hash: IDENTITY_HASH,
+        last_seen: 100,
+      },
+    ];
+    vi.mocked(window.electronAPI.db.getReticulumIdentityActivity).mockResolvedValue(telephonyRows);
+    vi.mocked(window.electronAPI.db.getReticulumIdentityActivityByIdentity).mockResolvedValue(
+      telephonyRows,
+    );
     useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
     const user = userEvent.setup();
     render(
@@ -134,6 +147,7 @@ describe('ReticulumPeerDetailModal — copy hash', () => {
     );
 
     const add = await screen.findByRole('button', { name: 'friends.addAria' });
+    expect(resolveReticulumChatLxmfDestination(PEER_HASH).status).toBe('missing_lxmf');
     await user.click(add);
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'friends.removeAria' })).toBeInTheDocument();

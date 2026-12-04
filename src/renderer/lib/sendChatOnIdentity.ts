@@ -352,7 +352,7 @@ export function sendChatOnIdentity(
     const fromHandle = meshcomCallsignFromDeviceHandle(handle);
     // EXTUDP/KISS never read firmware settings — fall back to the durable operator callsign so
     // the first outbound row is not stamped `from: 0` (left "00" bubble).
-    const selfCall = fromHandle.callsign || loadMeshcomOperatorCallsign();
+    const selfCall = fromHandle.callsign || loadMeshcomOperatorCallsign(identityId);
     if (selfCall) {
       myNodeNum = applyMeshcomSelfCallsign(identityId, selfCall, {
         operatorName: fromHandle.operatorName,
@@ -363,7 +363,7 @@ export function sendChatOnIdentity(
     meshcomSenderName =
       meshcomCallForNodeId(myNodeNum) ||
       nodesOf(identityId)?.[myNodeNum]?.longName?.trim() ||
-      loadMeshcomOperatorCallsign() ||
+      loadMeshcomOperatorCallsign(identityId) ||
       undefined;
   }
   const meshcoreSenderName =
