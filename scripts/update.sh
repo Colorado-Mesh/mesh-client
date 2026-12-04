@@ -112,6 +112,23 @@ sync_flatpak_electron() {
   node scripts/sync-flatpak-electron.mjs
 }
 
+# Keep package.json#packageManager on the latest published pnpm release.
+# Runs before `pnpm update` so the refreshed pin also drives the dependency
+# bump. Non-fatal when Corepack is absent (npm/Homebrew pnpm setups) or the
+# registry lookup fails, so a network blip does not abort the rest of the run.
+sync_pnpm_version() {
+  if ! command -v corepack > /dev/null 2>&1; then
+    echo 'corepack not found — skipping pnpm packageManager pin (npm install -g corepack@latest, then re-run).' >&2
+    return 0
+  fi
+  echo 'Pinning latest pnpm via corepack use pnpm...'
+  if COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack use pnpm; then
+    return 0
+  fi
+  echo 'Warning: corepack use pnpm failed — packageManager pin left unchanged.' >&2
+  return 0
+}
+
 # Rebuild Reticulum sidecar after dependency/toolchain updates
 rebuild_reticulum_sidecar() {
   if [ ! -f 'reticulum-sidecar/Cargo.toml' ]; then
@@ -1145,6 +1162,9 @@ if [ -n "${OLD_RUSTC}" ]; then
 fi
 
 # --- Run updates ---
+echo ''
+sync_pnpm_version
+
 echo ''
 echo 'Running pnpm update...'
 pnpm update
