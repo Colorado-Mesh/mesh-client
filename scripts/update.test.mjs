@@ -782,6 +782,7 @@ exit 0
     expect(result.status, result.stderr || result.stdout).toBe(0);
     const log = readFileSync(fixture.cargoLog, 'utf8');
     expect(log).toContain('build --features rns-stack,rns-ble,rns-rnode-tcp');
+    expect(log).toContain('clippy --workspace --all-targets');
     expect(log).toContain('clean');
     expect(log.indexOf('build')).toBeLessThan(log.indexOf('clean'));
   });
@@ -865,6 +866,10 @@ exit 0
     '#!/usr/bin/env bash\nexit 0\n',
   );
   chmodSync(path.join(work, 'scripts', 'clone-ratspeak-stack.sh'), 0o755);
+  writeFileSync(
+    path.join(work, 'scripts', 'check-ratspeak-overlays.sh'),
+    readFileSync(path.join(repoRoot, 'scripts', 'check-ratspeak-overlays.sh'), 'utf8'),
+  );
   const scriptPath = path.join(work, 'scripts', 'update.sh');
   writeFileSync(scriptPath, updateScript);
   chmodSync(scriptPath, 0o755);
@@ -885,6 +890,10 @@ exit 0
     const abs = path.join(work, '.rsstack', rel);
     mkdirSync(path.dirname(abs), { recursive: true });
     writeFileSync(abs, '[package]\nname = "stub"\n');
+  }
+  // The overlay gate only lints stacks that are already prepared.
+  for (const repo of ['rsReticulum', 'rsLXMF', 'rsNomad']) {
+    mkdirSync(path.join(work, '.rsstack', repo, '.git'), { recursive: true });
   }
 
   return { work, binDir, cargoLog, scriptPath };

@@ -1,5 +1,127 @@
+diff --git a/api/snapshots/rns-runtime.txt b/api/snapshots/rns-runtime.txt
+index 0c7509d..b96a4c8 100644
+--- a/api/snapshots/rns-runtime.txt
++++ b/api/snapshots/rns-runtime.txt
+@@ -810,6 +810,7 @@ pub fn rns_runtime::link_manager::LinkManager::set_channel_message_channel(&mut
+ pub fn rns_runtime::link_manager::LinkManager::set_data_inactivity_timeout(&mut self, core::option::Option<core::time::Duration>)
+ pub fn rns_runtime::link_manager::LinkManager::set_destination_delivery_proof_channel(&mut self, tokio::sync::mpsc::unbounded::UnboundedSender<rns_runtime::link_manager::DestinationDeliveryProof>)
+ pub fn rns_runtime::link_manager::LinkManager::set_inbound_link_packet_channel(&mut self, tokio::sync::mpsc::bounded::Sender<rns_runtime::link_manager::InboundLinkPacket>) -> core::result::Result<(), rns_runtime::link_manager::LinkPacketConfigurationError>
++pub fn rns_runtime::link_manager::LinkManager::set_inbound_payload_limits(&mut self, usize, usize)
+ pub fn rns_runtime::link_manager::LinkManager::set_inbound_raw_channel(&mut self, tokio::sync::mpsc::bounded::Sender<alloc::vec::Vec<u8>>)
+ pub fn rns_runtime::link_manager::LinkManager::set_inbound_reassembly_limit(&mut self, core::option::Option<usize>)
+ pub fn rns_runtime::link_manager::LinkManager::set_link_closed_channel(&mut self, tokio::sync::mpsc::bounded::Sender<[u8; 16]>)
+@@ -2115,6 +2116,15 @@ pub async fn rns_runtime::reticulum::teardown_interface(&rns_runtime::reticulum:
+ pub async fn rns_runtime::reticulum::teardown_rnode_interface(&rns_runtime::reticulum::ReticulumHandle, u64)
+ pub type rns_runtime::reticulum::PacketReceiptStatus = rns_transport::messages::ReceiptUpdate
+ pub mod rns_runtime::rncp
++pub enum rns_runtime::rncp::RncpAdmissionReason
++pub rns_runtime::rncp::RncpAdmissionReason::DeclaredSizeMismatch
++pub rns_runtime::rncp::RncpAdmissionReason::FileTooLarge
++pub rns_runtime::rncp::RncpAdmissionReason::IdentificationRequired
++pub rns_runtime::rncp::RncpAdmissionReason::MetadataTooLarge
++pub rns_runtime::rncp::RncpAdmissionReason::NotAllowed
++pub rns_runtime::rncp::RncpAdmissionReason::ReservedBytesExceeded
++pub rns_runtime::rncp::RncpAdmissionReason::SenderBusy
++pub rns_runtime::rncp::RncpAdmissionReason::TooManyActive
+ pub enum rns_runtime::rncp::RncpError
+ pub rns_runtime::rncp::RncpError::Denied
+ pub rns_runtime::rncp::RncpError::HandshakeFailed(alloc::string::String)
+@@ -2135,6 +2145,11 @@ pub rns_runtime::rncp::RncpError::StampFailure(rns_link::stamp::LinkStampError)
+ pub rns_runtime::rncp::RncpError::Timeout(&'static str)
+ pub rns_runtime::rncp::RncpError::TransportUnavailable
+ pub enum rns_runtime::rncp::RncpEvent
++pub rns_runtime::rncp::RncpEvent::AdmissionRejected
++pub rns_runtime::rncp::RncpEvent::AdmissionRejected::advertised_bytes: usize
++pub rns_runtime::rncp::RncpEvent::AdmissionRejected::identity_hash: core::option::Option<[u8; 16]>
++pub rns_runtime::rncp::RncpEvent::AdmissionRejected::link_id: [u8; 16]
++pub rns_runtime::rncp::RncpEvent::AdmissionRejected::reason: rns_runtime::rncp::RncpAdmissionReason
+ pub rns_runtime::rncp::RncpEvent::Completed
+ pub rns_runtime::rncp::RncpEvent::Completed::bytes: usize
+ pub rns_runtime::rncp::RncpEvent::Completed::file_name: alloc::string::String
+@@ -2149,6 +2164,14 @@ pub rns_runtime::rncp::RncpEvent::FetchServing::file_name: alloc::string::String
+ pub rns_runtime::rncp::RncpEvent::FetchServing::link_id: [u8; 16]
+ pub rns_runtime::rncp::RncpEvent::LinkEstablished
+ pub rns_runtime::rncp::RncpEvent::LinkEstablished::link_id: [u8; 16]
++pub rns_runtime::rncp::RncpEvent::PayloadReady
++pub rns_runtime::rncp::RncpEvent::PayloadReady::ack: rns_runtime::rncp::RncpPayloadAck
++pub rns_runtime::rncp::RncpEvent::PayloadReady::advertised_bytes: usize
++pub rns_runtime::rncp::RncpEvent::PayloadReady::data: alloc::sync::Arc<[u8]>
++pub rns_runtime::rncp::RncpEvent::PayloadReady::file_name: alloc::string::String
++pub rns_runtime::rncp::RncpEvent::PayloadReady::identity_hash: [u8; 16]
++pub rns_runtime::rncp::RncpEvent::PayloadReady::link_id: [u8; 16]
++pub rns_runtime::rncp::RncpEvent::PayloadReady::resource_id: [u8; 32]
+ pub rns_runtime::rncp::RncpEvent::SenderDenied
+ pub rns_runtime::rncp::RncpEvent::SenderDenied::identity_hash: [u8; 16]
+ pub rns_runtime::rncp::RncpEvent::SenderDenied::link_id: [u8; 16]
+@@ -2159,6 +2182,12 @@ pub rns_runtime::rncp::RncpEvent::WriteFailed
+ pub rns_runtime::rncp::RncpEvent::WriteFailed::file_name: alloc::string::String
+ pub rns_runtime::rncp::RncpEvent::WriteFailed::link_id: [u8; 16]
+ pub rns_runtime::rncp::RncpEvent::WriteFailed::reason: alloc::string::String
++pub enum rns_runtime::rncp::RncpReceiveMode
++pub rns_runtime::rncp::RncpReceiveMode::EmitPayload
++pub rns_runtime::rncp::RncpReceiveMode::SaveToDirectory
++pub struct rns_runtime::rncp::RncpFetchLimits
++pub rns_runtime::rncp::RncpFetchLimits::max_file_bytes: usize
++pub rns_runtime::rncp::RncpFetchLimits::max_metadata_bytes: usize
+ pub struct rns_runtime::rncp::RncpFetchOutcome
+ pub rns_runtime::rncp::RncpFetchOutcome::bytes: usize
+ pub rns_runtime::rncp::RncpFetchOutcome::duration: core::time::Duration
+@@ -2171,19 +2200,30 @@ pub rns_runtime::rncp::RncpFetchRequest::identity: rns_identity::identity::Ident
+ pub rns_runtime::rncp::RncpFetchRequest::overwrite: bool
+ pub rns_runtime::rncp::RncpFetchRequest::path_timeout: core::time::Duration
+ pub rns_runtime::rncp::RncpFetchRequest::progress_tx: core::option::Option<tokio::sync::mpsc::bounded::Sender<rns_runtime::rncp::RncpProgress>>
++pub rns_runtime::rncp::RncpFetchRequest::receive_limits: core::option::Option<rns_runtime::rncp::RncpFetchLimits>
+ pub rns_runtime::rncp::RncpFetchRequest::remote_path: &'a str
+ pub rns_runtime::rncp::RncpFetchRequest::save_dir: &'a std::path::Path
+ pub rns_runtime::rncp::RncpFetchRequest::shutdown: core::option::Option<rns_runtime::lifecycle::ShutdownSignal>
+ pub rns_runtime::rncp::RncpFetchRequest::transport_tx: tokio::sync::mpsc::bounded::Sender<rns_transport::messages::TransportMessage>
++pub struct rns_runtime::rncp::RncpInboundLimits
++pub rns_runtime::rncp::RncpInboundLimits::max_active_per_identity: usize
++pub rns_runtime::rncp::RncpInboundLimits::max_active_transfers: usize
++pub rns_runtime::rncp::RncpInboundLimits::max_file_bytes: usize
++pub rns_runtime::rncp::RncpInboundLimits::max_metadata_bytes: usize
++pub rns_runtime::rncp::RncpInboundLimits::max_reserved_bytes: usize
++pub rns_runtime::rncp::RncpInboundLimits::require_identified_sender: bool
+ pub struct rns_runtime::rncp::RncpListenerConfig
+ pub rns_runtime::rncp::RncpListenerConfig::allow_all: bool
+ pub rns_runtime::rncp::RncpListenerConfig::allow_fetch: bool
+ pub rns_runtime::rncp::RncpListenerConfig::allowed: alloc::vec::Vec<[u8; 16]>
+ pub rns_runtime::rncp::RncpListenerConfig::app_name: alloc::string::String
++pub rns_runtime::rncp::RncpListenerConfig::blocked: alloc::vec::Vec<[u8; 16]>
+ pub rns_runtime::rncp::RncpListenerConfig::fetch_auto_compress: bool
+ pub rns_runtime::rncp::RncpListenerConfig::fetch_jail: core::option::Option<std::path::PathBuf>
+ pub rns_runtime::rncp::RncpListenerConfig::identity: rns_identity::identity::Identity
++pub rns_runtime::rncp::RncpListenerConfig::inbound_limits: core::option::Option<rns_runtime::rncp::RncpInboundLimits>
+ pub rns_runtime::rncp::RncpListenerConfig::overwrite: bool
++pub rns_runtime::rncp::RncpListenerConfig::receive_mode: rns_runtime::rncp::RncpReceiveMode
+ pub rns_runtime::rncp::RncpListenerConfig::save_dir: std::path::PathBuf
+ impl core::default::Default for rns_runtime::rncp::RncpListenerConfig
+ pub fn rns_runtime::rncp::RncpListenerConfig::default() -> Self
+@@ -2197,6 +2237,9 @@ pub rns_runtime::rncp::RncpOutcome::bytes: usize
+ pub rns_runtime::rncp::RncpOutcome::duration: core::time::Duration
+ pub rns_runtime::rncp::RncpOutcome::file_name: alloc::string::String
+ pub rns_runtime::rncp::RncpOutcome::link_rtt: core::time::Duration
++pub struct rns_runtime::rncp::RncpPayloadAck(_)
++impl rns_runtime::rncp::RncpPayloadAck
++pub fn rns_runtime::rncp::RncpPayloadAck::finish(&self)
+ pub struct rns_runtime::rncp::RncpProgress
+ pub rns_runtime::rncp::RncpProgress::phy_bytes: f64
+ pub rns_runtime::rncp::RncpProgress::progress: f32
+diff --git a/api/stability.json b/api/stability.json
+index 391f1ba..a6b1532 100644
+--- a/api/stability.json
++++ b/api/stability.json
+@@ -87,7 +87,7 @@
+       "tier": "provisional",
+       "compatibility": "reviewed-snapshot",
+       "snapshot": "api/snapshots/rns-runtime.txt",
+-      "itemCount": 2501,
++      "itemCount": 2545,
+       "sha256": "485e4b02fd9c45b681c6b7d928d4d068aa50a3419b3a49175c144491bf22b63d"
+     },
+     {
 diff --git a/crates/rns-runtime/src/link_manager.rs b/crates/rns-runtime/src/link_manager.rs
-index 024dca8..25e5016 100644
+index 6ad93c0..403f474 100644
 --- a/crates/rns-runtime/src/link_manager.rs
 +++ b/crates/rns-runtime/src/link_manager.rs
 @@ -1017,6 +1017,29 @@ struct ParkedAnnounce {
@@ -93,7 +215,74 @@ index 024dca8..25e5016 100644
                                  match self.resource_strategy {
                                      ResourceStrategy::AcceptAll => {}
                                      ResourceStrategy::AcceptNone => unreachable!(
-@@ -7551,6 +7598,13 @@ impl LinkManager {
+@@ -4629,14 +4676,60 @@ impl LinkManager {
+                                         Some(_) => usize::MAX,
+                                         None => self.inbound_reassembly_limit.unwrap_or(usize::MAX),
+                                     };
+-                                    let size_bound = self
++                                    let declared = self
+                                         .active_inbound_lifecycles
+                                         .get(&(link_id, resource_id))
+-                                        .map_or(usize::MAX, |lifecycle| lifecycle.data_size)
+-                                        .min(memory_limit);
+-                                    let overflow = received_before
+-                                        .saturating_add(assembled_data.len())
+-                                        > size_bound;
++                                        .map(|lifecycle| lifecycle.data_size);
++                                    let size_bound =
++                                        declared.unwrap_or(usize::MAX).min(memory_limit);
++                                    let overflow = if let Some(limits) = self.inbound_payload_limits
++                                    {
++                                        // Application-owned bounds: also account for
++                                        // metadata and require the final segment to match
++                                        // the declared logical size exactly.
++                                        let metadata = active
++                                            .inbound_resources
++                                            .get(&rh)
++                                            .and_then(|transfer| transfer.resource.metadata.as_ref());
++                                        let mut prior_bytes = 0usize;
++                                        let mut metadata_bytes = metadata.map(Vec::len);
++                                        let mut complete = true;
++                                        let mut repeated_metadata = false;
++                                        if let Some(route) = active.segment_routing.get(&rh)
++                                            && let Some(coordinator) = active
++                                                .inbound_split_resources
++                                                .get(&route.original_hash)
++                                        {
++                                            prior_bytes = coordinator.data_size;
++                                            complete = route.segment_index
++                                                == coordinator.total_segments;
++                                            repeated_metadata =
++                                                route.segment_index > 1 && metadata.is_some();
++                                            metadata_bytes = coordinator
++                                                .metadata
++                                                .as_ref()
++                                                .map(Vec::len)
++                                                .or(metadata_bytes);
++                                        }
++                                        let valid = declared.is_some_and(|declared| {
++                                            !repeated_metadata
++                                                && prior_bytes
++                                                    .checked_add(assembled_data.len())
++                                                    .is_some_and(|data_bytes| {
++                                                        bounded_payload_size_is_valid(
++                                                            data_bytes,
++                                                            metadata_bytes,
++                                                            declared.min(memory_limit),
++                                                            complete,
++                                                            limits,
++                                                        )
++                                                    })
++                                        });
++                                        !valid
++                                    } else {
++                                        received_before.saturating_add(assembled_data.len())
++                                            > size_bound
++                                    };
+                                     if overflow {
+                                         let cancel_sent = Self::send_resource_action(
+                                             &self.transport_tx,
+@@ -7551,6 +7644,13 @@ impl LinkManager {
          self.resource_accept_handler = Some(Box::new(handler));
      }
  
@@ -107,7 +296,7 @@ index 024dca8..25e5016 100644
      pub fn clear_resource_accept_handler(&mut self) {
          self.resource_accept_handler = None;
      }
-@@ -15266,6 +15320,186 @@ mod tests {
+@@ -15271,6 +15371,192 @@ mod tests {
          );
      }
  
@@ -139,12 +328,15 @@ index 024dca8..25e5016 100644
 +                ActiveLink {
 +                    link: receiver,
 +                    _interface_id: 1,
++                    interface_owner: None,
++                    endpoint_authority: None,
 +                    channel: None,
 +                    inbound_resources: HashMap::new(),
 +                    outbound_resources: HashMap::new(),
 +                    outbound_split_queues: HashMap::new(),
 +                    inbound_split_resources: HashMap::new(),
 +                    segment_routing: HashMap::new(),
++                    inbound_spools: HashMap::new(),
 +                },
 +            );
 +            let total_segments = sizes.len();
@@ -262,12 +454,15 @@ index 024dca8..25e5016 100644
 +            ActiveLink {
 +                link: receiver,
 +                _interface_id: 1,
++                interface_owner: None,
++                endpoint_authority: None,
 +                channel: None,
 +                inbound_resources: HashMap::new(),
 +                outbound_resources: HashMap::new(),
 +                outbound_split_queues: HashMap::new(),
 +                inbound_split_resources: HashMap::new(),
 +                segment_routing: HashMap::new(),
++                inbound_spools: HashMap::new(),
 +            },
 +        );
 +        let mut transfer = OutboundTransfer::new_encrypted(
@@ -295,7 +490,7 @@ index 024dca8..25e5016 100644
      fn one_segment_split_uses_original_hash_for_completion_and_terminal() {
          let (sender_link, receiver_link) = handshaken_link_pair();
 diff --git a/crates/rns-runtime/src/rncp.rs b/crates/rns-runtime/src/rncp.rs
-index 7a8b892..9cbdfbf 100644
+index 7a8b892..3ea8eb4 100644
 --- a/crates/rns-runtime/src/rncp.rs
 +++ b/crates/rns-runtime/src/rncp.rs
 @@ -3,8 +3,9 @@
@@ -419,7 +614,7 @@ index 7a8b892..9cbdfbf 100644
  }
  
  impl Default for RncpListenerConfig {
-@@ -483,10 +550,208 @@ impl Default for RncpListenerConfig {
+@@ -483,10 +550,211 @@ impl Default for RncpListenerConfig {
              allow_fetch: false,
              fetch_jail: None,
              fetch_auto_compress: true,
@@ -564,10 +759,10 @@ index 7a8b892..9cbdfbf 100644
 +            .collect();
 +        for key in keys {
 +            self.release(key);
-         }
-     }
- }
- 
++        }
++    }
++}
++
 +fn logical_resource_id(advertisement: &ResourceAdvertisement) -> [u8; 32] {
 +    if advertisement.flags.split || advertisement.total_segments > 1 {
 +        advertisement.original_hash
@@ -585,19 +780,22 @@ index 7a8b892..9cbdfbf 100644
 +    } = event
 +    {
 +        let key = (link_id, resource_id);
-+        // File completions are marked before their terminal event and remain
-+        // reserved until the payload owner acknowledges them. Request Resources
-+        // have no payload completion, so their terminal event releases admission.
++        // In-memory (EmitPayload) completions arrive on the same ordered
++        // accounting stream just before this terminal event, so a completed
++        // ordinary Resource stays reserved until the payload owner releases it
++        // (save finished, or application acknowledged/abandoned the handoff).
++        // Request Resources have no payload completion, so their terminal event
++        // is the only release point.
 +        let awaiting_payload_ack = state
 +            .by_resource
 +            .get(&key)
 +            .is_some_and(|entry| entry.completed);
 +        if conclusion != LinkResourceConclusion::Complete || !awaiting_payload_ack {
 +            state.release(key);
-+        }
-+    }
-+}
-+
+         }
+     }
+ }
+ 
 +fn validate_completed_payload(
 +    admission: Option<RncpAdmission>,
 +    file_bytes: usize,
@@ -628,7 +826,7 @@ index 7a8b892..9cbdfbf 100644
  pub struct RncpListenerHandle {
      pub destination_hash: [u8; 16],
      task: tokio::task::JoinHandle<()>,
-@@ -505,6 +770,15 @@ impl RncpListenerHandle {
+@@ -505,6 +773,24 @@ impl RncpListenerHandle {
      }
  }
  
@@ -641,10 +839,19 @@ index 7a8b892..9cbdfbf 100644
 +    link_mgr.set_resource_strategy(ResourceStrategy::AcceptApp);
 +}
 +
++/// Poll an optional receive channel from `tokio::select!`; an unused branch
++/// stays pending instead of completing.
++async fn recv_optional<T>(rx: &mut Option<mpsc::Receiver<T>>) -> Option<T> {
++    match rx {
++        Some(rx) => rx.recv().await,
++        None => std::future::pending().await,
++    }
++}
++
  /// Register a file receiver and spawn its background tasks. This function
  /// does not announce the destination; the caller owns reachability/publication.
  /// Drain `events_tx` to avoid blocking completion processing. Fetched files
-@@ -540,6 +814,11 @@ pub async fn spawn_rncp_listener_with_resource_dir(
+@@ -540,6 +826,11 @@ pub async fn spawn_rncp_listener_with_resource_dir(
      events_tx: mpsc::Sender<RncpEvent>,
      resource_dir: &Path,
  ) -> Result<RncpListenerHandle, RncpError> {
@@ -656,7 +863,352 @@ index 7a8b892..9cbdfbf 100644
      let signing_key = cfg
          .identity
          .get_signing_key()
-@@ -1364,6 +1643,173 @@ async fn drive_outbound(request: OutboundDrive<'_>) -> Result<(), RncpError> {
+@@ -571,11 +862,32 @@ pub async fn spawn_rncp_listener_with_resource_dir(
+         Some(signing_key),
+     );
+ 
+-    // Every received file is assembled on disk, whatever its size; a fetch
+-    // request sent as a Resource is unpacked in memory, as upstream does.
+-    let (file_tx, mut file_rx) = mpsc::channel::<ResourceFileCompletion>(64);
+-    link_mgr.set_resource_file_channel(resource_dir, 0, file_tx);
+-    link_mgr.set_inbound_reassembly_limit(None);
++    let receive_mode = cfg.receive_mode;
++    let inbound_limits = cfg.inbound_limits;
++
++    // Admission lifecycle notifications, and (in EmitPayload mode) the verified
++    // payload completions themselves, arrive on the ordered accounting stream.
++    // SaveToDirectory keeps upstream's on-disk assembly and bounded file channel.
++    let (accounting_tx, mut accounting_rx) = mpsc::unbounded_channel();
++    link_mgr.set_accounting_event_channel(accounting_tx);
++    let mut file_rx = if receive_mode == RncpReceiveMode::EmitPayload {
++        // No spool: the manager completes Resources in memory, bounded by the
++        // declared logical size this listener admitted.
++        link_mgr.set_inbound_reassembly_limit(inbound_limits.map(|limits| {
++            limits
++                .max_file_bytes
++                .saturating_add(limits.max_metadata_bytes)
++                .saturating_add(3)
++        }));
++        None
++    } else {
++        // Every received file is assembled on disk, whatever its size; a fetch
++        // request sent as a Resource is unpacked in memory, as upstream does.
++        let (file_tx, file_rx) = mpsc::channel::<ResourceFileCompletion>(64);
++        link_mgr.set_resource_file_channel(resource_dir, 0, file_tx);
++        link_mgr.set_inbound_reassembly_limit(None);
++        Some(file_rx)
++    };
+ 
+     let allowed_set: Arc<std::collections::HashSet<[u8; 16]>> =
+         Arc::new(cfg.allowed.iter().copied().collect());
+@@ -586,15 +898,71 @@ pub async fn spawn_rncp_listener_with_resource_dir(
+     link_mgr.set_link_identified_channel(identified_tx);
+     link_mgr.set_resource_strategy(ResourceStrategy::AcceptApp);
+     let link_identities = link_mgr.link_identities_handle();
+-    let push_allowed = Arc::clone(&allowed_set);
+-    link_mgr.set_resource_accept_handler(move |link_id, _adv| {
+-        allow_all
+-            || link_identities
++
++    // Application-owned admission replaces the allow-list-only handler when
++    // limits are configured: it also rejects blocked/unidentified senders and
++    // bounds bytes, concurrency and reservations before parts arrive.
++    let admission_state = Arc::new(Mutex::new(RncpAdmissionState::default()));
++    if let Some(limits) = inbound_limits {
++        configure_listener_resource_bounds(
++            &mut link_mgr,
++            limits.max_file_bytes,
++            limits.max_metadata_bytes,
++        );
++        let admission_identities = Arc::clone(&link_identities);
++        let admission_state_cb = Arc::clone(&admission_state);
++        let admission_events = events_tx.clone();
++        let allowed_admission = Arc::clone(&allowed_set);
++        let blocked_admission: Arc<HashSet<[u8; 16]>> =
++            Arc::new(cfg.blocked.iter().copied().collect());
++        let allow_all_admission = allow_all;
++        link_mgr.set_resource_accept_handler(move |link_id, advertisement| {
++            let identity_hash = admission_identities
+                 .lock()
+                 .ok()
+-                .and_then(|ids| ids.get(&link_id).copied())
+-                .is_some_and(|hash| push_allowed.contains(&hash))
+-    });
++                .and_then(|identities| identities.get(&link_id).copied());
++            let resource_id = logical_resource_id(advertisement);
++            let result = admission_state_cb
++                .lock()
++                .map_err(|_| RncpAdmissionReason::ReservedBytesExceeded)
++                .and_then(|mut state| {
++                    state.admit(
++                        link_id,
++                        resource_id,
++                        identity_hash,
++                        advertisement.data_size,
++                        advertisement.segment_index,
++                        advertisement.total_segments,
++                        limits,
++                        allow_all_admission,
++                        &allowed_admission,
++                        &blocked_admission,
++                    )
++                });
++            match result {
++                Ok(()) => true,
++                Err(reason) => {
++                    let _ = admission_events.try_send(RncpEvent::AdmissionRejected {
++                        link_id,
++                        identity_hash,
++                        advertised_bytes: advertisement.data_size,
++                        reason,
++                    });
++                    false
++                }
++            }
++        });
++    } else {
++        let push_allowed = Arc::clone(&allowed_set);
++        link_mgr.set_resource_accept_handler(move |link_id, _adv| {
++            allow_all
++                || link_identities
++                    .lock()
++                    .ok()
++                    .and_then(|ids| ids.get(&link_id).copied())
++                    .is_some_and(|hash| push_allowed.contains(&hash))
++        });
++    }
+     if !allow_all {
+         let gate_allowed = Arc::clone(&allowed_set);
+         link_mgr.set_link_identity_gate(move |_link_id, identity_hash| {
+@@ -609,6 +977,9 @@ pub async fn spawn_rncp_listener_with_resource_dir(
+             .map(|jail| host_jail(&jail.to_string_lossy()));
+         let auto_compress = cfg.fetch_auto_compress;
+         let fetch_events = events_tx.clone();
++        let blocked_fetch: Arc<HashSet<[u8; 16]>> =
++            Arc::new(cfg.blocked.iter().copied().collect());
++        let max_serve_bytes = inbound_limits.map(|limits| limits.max_file_bytes);
+         let (allow, allowed_list) = if allow_all {
+             (AllowPolicy::AllowAll, None)
+         } else {
+@@ -620,7 +991,14 @@ pub async fn spawn_rncp_listener_with_resource_dir(
+             allowed_list,
+             auto_compress,
+             move |request: DestinationRequest| {
+-                serve_fetch(request, jail.as_deref(), auto_compress, &fetch_events)
++                serve_fetch(
++                    request,
++                    jail.as_deref(),
++                    auto_compress,
++                    &fetch_events,
++                    &blocked_fetch,
++                    max_serve_bytes,
++                )
+             },
+         );
+     }
+@@ -657,10 +1035,49 @@ pub async fn spawn_rncp_listener_with_resource_dir(
+                             .await;
+                     }
+                 }
+-                completion = file_rx.recv() => {
++                completion = recv_optional(&mut file_rx) => {
+                     let Some(evt) = completion else { break };
++                    let key = (evt.link_id, evt.resource_hash);
++                    let admission = if let Some(limits) = inbound_limits {
++                        let admission = admission_state
++                            .lock()
++                            .ok()
++                            .and_then(|mut state| state.mark_complete(key));
++                        match validate_completed_payload(
++                            admission,
++                            usize::try_from(evt.size).unwrap_or(usize::MAX),
++                            evt.metadata.as_ref().map(Vec::len),
++                            limits,
++                        ) {
++                            Ok(admission) => Some(admission),
++                            Err(reason) => {
++                                if let Ok(mut state) = admission_state.lock() {
++                                    state.release(key);
++                                }
++                                let _ = std::fs::remove_file(&evt.path);
++                                let _ = events_tx_cb
++                                    .send(RncpEvent::AdmissionRejected {
++                                        link_id: evt.link_id,
++                                        identity_hash: admission.map(|entry| entry.identity_hash),
++                                        advertised_bytes: admission
++                                            .map(|entry| entry.declared_bytes)
++                                            .unwrap_or(0),
++                                        reason,
++                                    })
++                                    .await;
++                                continue;
++                            }
++                        }
++                    } else {
++                        None
++                    };
+                     if denied_links.contains(&evt.link_id) {
+                         let _ = std::fs::remove_file(&evt.path);
++                        if admission.is_some()
++                            && let Ok(mut state) = admission_state.lock()
++                        {
++                            state.release(key);
++                        }
+                         continue;
+                     }
+ 
+@@ -670,6 +1087,11 @@ pub async fn spawn_rncp_listener_with_resource_dir(
+                             "Invalid data received, ignoring resource"
+                         );
+                         let _ = std::fs::remove_file(&evt.path);
++                        if admission.is_some()
++                            && let Ok(mut state) = admission_state.lock()
++                        {
++                            state.release(key);
++                        }
+                         continue;
+                     };
+ 
+@@ -694,6 +1116,106 @@ pub async fn spawn_rncp_listener_with_resource_dir(
+                                 .await;
+                         }
+                     }
++                    if admission.is_some()
++                        && let Ok(mut state) = admission_state.lock()
++                    {
++                        state.release(key);
++                    }
++                }
++                accounting = accounting_rx.recv() => {
++                    let Some(event) = accounting else { break };
++                    match event {
++                        LinkManagerAccountingEvent::ResourceCompletion(evt)
++                            if receive_mode == RncpReceiveMode::EmitPayload =>
++                        {
++                            let key = (evt.link_id, evt.resource_hash);
++                            if denied_links.contains(&evt.link_id) {
++                                if let Ok(mut state) = admission_state.lock() {
++                                    state.release(key);
++                                }
++                                continue;
++                            }
++                            let limits = inbound_limits
++                                .expect("EmitPayload listeners validate inbound limits");
++                            let admission = admission_state
++                                .lock()
++                                .ok()
++                                .and_then(|mut state| state.mark_complete(key));
++                            let admission = match validate_completed_payload(
++                                admission,
++                                evt.data.len(),
++                                evt.metadata.as_ref().map(Vec::len),
++                                limits,
++                            ) {
++                                Ok(admission) => admission,
++                                Err(reason) => {
++                                    if let Ok(mut state) = admission_state.lock() {
++                                        state.release(key);
++                                    }
++                                    let _ = events_tx_cb
++                                        .send(RncpEvent::AdmissionRejected {
++                                            link_id: evt.link_id,
++                                            identity_hash: admission
++                                                .map(|entry| entry.identity_hash),
++                                            advertised_bytes: admission
++                                                .map(|entry| entry.declared_bytes)
++                                                .unwrap_or(0),
++                                            reason,
++                                        })
++                                        .await;
++                                    continue;
++                                }
++                            };
++                            let Some(file_name) = extract_filename(evt.metadata.as_deref())
++                            else {
++                                tracing::warn!(
++                                    link_id = hex::encode(evt.link_id),
++                                    "Invalid data received, ignoring resource"
++                                );
++                                if let Ok(mut state) = admission_state.lock() {
++                                    state.release(key);
++                                }
++                                continue;
++                            };
++                            let (ack_tx, ack_rx) = oneshot::channel();
++                            let ack = RncpPayloadAck::new(ack_tx);
++                            let payload = RncpEvent::PayloadReady {
++                                link_id: evt.link_id,
++                                resource_id: evt.resource_hash,
++                                identity_hash: admission.identity_hash,
++                                file_name,
++                                advertised_bytes: admission.declared_bytes,
++                                data: Arc::<[u8]>::from(evt.data),
++                                ack,
++                            };
++                            if events_tx_cb.send(payload).await.is_ok() {
++                                let admission_state_ack = Arc::clone(&admission_state);
++                                tokio::spawn(async move {
++                                    let _ = timeout(RNCP_PAYLOAD_ACK_TIMEOUT, ack_rx).await;
++                                    if let Ok(mut state) = admission_state_ack.lock() {
++                                        state.release(key);
++                                    }
++                                });
++                            } else if let Ok(mut state) = admission_state.lock() {
++                                state.release(key);
++                            }
++                        }
++                        LinkManagerAccountingEvent::ResourceEvent(resource_event)
++                            if inbound_limits.is_some() =>
++                        {
++                            if let Ok(mut state) = admission_state.lock() {
++                                apply_admission_resource_event(&mut state, resource_event);
++                            }
++                        }
++                        LinkManagerAccountingEvent::LinkClosed { link_id }
++                            if inbound_limits.is_some() =>
++                        {
++                            if let Ok(mut state) = admission_state.lock() {
++                                state.release_incomplete_for_link(link_id);
++                            }
++                        }
++                        _ => {}
++                    }
+                 }
+             }
+         }
+@@ -720,12 +1242,21 @@ fn serve_fetch(
+     jail: Option<&str>,
+     auto_compress: bool,
+     events: &mpsc::Sender<RncpEvent>,
++    blocked: &HashSet<[u8; 16]>,
++    max_bytes: Option<usize>,
+ ) -> RequestOutcome {
+     let link_id = request.link_id;
+     let deny = |reason: String| {
+         let _ = events.try_send(RncpEvent::FetchDenied { link_id, reason });
+         RequestOutcome::ReplyValue(FetchReply::NotAllowed.packed())
+     };
++    if request
++        .remote_identity
++        .as_ref()
++        .is_some_and(|identity| blocked.contains(&identity.hash))
++    {
++        return deny("sender is blocked".into());
++    }
+     let data = String::from_utf8_lossy(&request.data);
+     let path = match resolve_fetch_request(jail, &data) {
+         Ok(path) => path,
+@@ -741,6 +1272,9 @@ fn serve_fetch(
+         return RequestOutcome::ReplyValue(FetchReply::NotFound.packed());
+     };
+     let bytes = file.metadata().map_or(0, |meta| meta.len() as usize);
++    if max_bytes.is_some_and(|max| bytes > max) {
++        return deny("file exceeds serving limit".into());
++    }
+     let name = crate::platform::basename(&path).to_string();
+     let metadata = pack_metadata(&name);
+     let _ = events.try_send(RncpEvent::FetchServing {
+@@ -1364,6 +1898,173 @@ async fn drive_outbound(request: OutboundDrive<'_>) -> Result<(), RncpError> {
      }
  }
  
@@ -830,7 +1382,7 @@ index 7a8b892..9cbdfbf 100644
  async fn send_keepalive_response(
      transport_tx: &mpsc::Sender<TransportMessage>,
      link_id: [u8; 16],
-@@ -1625,6 +2071,7 @@ pub struct RncpFetchOutcome {
+@@ -1625,6 +2326,7 @@ pub struct RncpFetchOutcome {
  }
  
  pub struct RncpFetchRequest<'a> {
@@ -838,7 +1390,7 @@ index 7a8b892..9cbdfbf 100644
      pub transport_tx: mpsc::Sender<TransportMessage>,
      pub identity: Identity,
      pub dest_hash: [u8; 16],
-@@ -1666,6 +2113,7 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1666,6 +2368,7 @@ pub async fn rncp_fetch_file_with_resource_dir(
      use rns_protocol::resource::{InboundTransfer, MultiSegmentInbound, TransferAction};
  
      let RncpFetchRequest {
@@ -846,15 +1398,153 @@ index 7a8b892..9cbdfbf 100644
          transport_tx,
          identity,
          dest_hash,
-@@ -1676,6 +2124,7 @@ pub async fn rncp_fetch_file_with_resource_dir(
-         progress_tx,
-         shutdown,
-     } = request;
-+    let _receive_budget = receive_limits.map(FetchReceiveBudget::new);
-     let shutdown = shutdown.as_ref();
-     let started = Instant::now();
+@@ -1736,9 +2439,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
+     let mut spool: Option<ResourceSpool> = None;
+     let mut segment_routes: std::collections::HashMap<[u8; 32], ([u8; 32], usize)> =
+         std::collections::HashMap::new();
++    // Optional receive budget: bounds advertised, wire and logical bytes of the
++    // response before anything is retained or proved.
++    let mut receive_budget = receive_limits.map(FetchReceiveBudget::new);
  
-@@ -2401,6 +2850,174 @@ mod tests {
+     let fetch_loop = async {
+-        let result: Result<(String, ResourceSpool), RncpError> = loop {
++        let result: Result<(String, ResourceSpool), RncpError> = 'receive: loop {
+             if !ack_seen && Instant::now() >= request_deadline {
+                 break Err(RncpError::RequestFailed);
+             }
+@@ -1810,6 +2516,11 @@ pub async fn rncp_fetch_file_with_resource_dir(
+             if interface_id != attached_interface || event_owner != interface_owner {
+                 continue;
+             }
++            if receive_budget.is_some() && raw.len() > link.mtu as usize {
++                break Err(RncpError::ResourceFailed(
++                    "fetch packet exceeded negotiated MTU".into(),
++                ));
++            }
+             let (header, off) = match rns_wire::header::PacketHeader::unpack(&raw) {
+                 Ok(h) => h,
+                 Err(_) => continue,
+@@ -1856,26 +2567,17 @@ pub async fn rncp_fetch_file_with_resource_dir(
+                     else {
+                         continue;
+                     };
+-                    if adv.total_segments > 1 {
+-                        if adv.segment_index == 0 || adv.segment_index > adv.total_segments {
+-                            break Err(RncpError::ResourceFailed(
+-                                "invalid split-resource advertisement".into(),
+-                            ));
+-                        }
+-                        let coord = split_resources.entry(adv.original_hash).or_insert_with(|| {
+-                            MultiSegmentInbound::new(adv.total_segments, adv.original_hash)
+-                        });
+-                        if coord.total_segments != adv.total_segments {
+-                            break Err(RncpError::ResourceFailed(
+-                                "split-resource total_segments changed".into(),
+-                            ));
+-                        }
+-                        // Upstream advertises segments in order; anything else is stale.
+-                        if adv.segment_index != coord.assembled_count() + 1 {
+-                            continue;
++                    if let Some(budget) = &receive_budget {
++                        match budget.check_advertisement(&adv, &packet_request_id) {
++                            Ok(FetchAdvertisementAdmission::New) => {}
++                            Ok(FetchAdvertisementAdmission::ActiveDuplicate) => continue,
++                            Ok(FetchAdvertisementAdmission::CompletedDuplicate(proof)) => {
++                                let packet = build_resource_proof_packet(link_id, &proof);
++                                send_endpoint_packet(&transport_tx, link_id, packet).await?;
++                                continue;
++                            }
++                            Err(error) => break Err(error),
+                         }
+-                        segment_routes
+-                            .insert(adv.resource_hash, (adv.original_hash, adv.segment_index));
+                     }
+                     let map_hashes = adv.get_map_hashes();
+                     let mut transfer_flags = adv.flags;
+@@ -1898,6 +2600,32 @@ pub async fn rncp_fetch_file_with_resource_dir(
+                         continue;
+                     };
+                     t.resource.sdu = link.resource_sdu();
++                    if let Some(budget) = &mut receive_budget {
++                        budget.admit(&adv);
++                    }
++                    // Invalid advertisements must not leave coordinator/routing
++                    // allocations behind when transfer construction rejects them.
++                    if adv.total_segments > 1 {
++                        if adv.segment_index == 0 || adv.segment_index > adv.total_segments {
++                            break Err(RncpError::ResourceFailed(
++                                "invalid split-resource advertisement".into(),
++                            ));
++                        }
++                        let coord = split_resources.entry(adv.original_hash).or_insert_with(|| {
++                            MultiSegmentInbound::new(adv.total_segments, adv.original_hash)
++                        });
++                        if coord.total_segments != adv.total_segments {
++                            break Err(RncpError::ResourceFailed(
++                                "split-resource total_segments changed".into(),
++                            ));
++                        }
++                        // Upstream advertises segments in order; anything else is stale.
++                        if adv.segment_index != coord.assembled_count() + 1 {
++                            continue;
++                        }
++                        segment_routes
++                            .insert(adv.resource_hash, (adv.original_hash, adv.segment_index));
++                    }
+                     if let TransferAction::SendRequest(req_data) = t.request_next()
+                         && let Ok(encrypted) = link.encrypt(&req_data)
+                     {
+@@ -1914,6 +2642,13 @@ pub async fn rncp_fetch_file_with_resource_dir(
+                     let mut resource_action_to_send = None;
+                     let mut completed_rh = None;
+                     for (rh, t) in &mut transfers {
++                        if let Some(budget) = &mut receive_budget {
++                            match budget.admit_part(&t.resource, body) {
++                                Ok(true) => {}
++                                Ok(false) => continue,
++                                Err(error) => break 'receive Err(error),
++                            }
++                        }
+                         let action = t.receive_part(body.to_vec());
+                         last_phy_bytes = t.resource.progress() * t.resource.total_size as f64;
+                         if let Some(ref tx) = progress_tx {
+@@ -1982,6 +2717,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
+                                 ));
+                             }
+                         };
++                        if let Some(budget) = &receive_budget
++                            && let Err(error) =
++                                budget.check_payload(payload.len(), metadata.as_ref().map(Vec::len))
++                        {
++                            break Err(error);
++                        }
+                         // Resource.assemble writes the segment before
+                         // Resource.prove: no proof for an unwritten segment.
+                         let logical_id = segment_routes.get(&rh).map_or(rh, |route| route.0);
+@@ -2004,6 +2745,9 @@ pub async fn rncp_fetch_file_with_resource_dir(
+                         // the receiver publish success that the sender can never
+                         // observe.
+                         send_endpoint_packet(&transport_tx, link_id, prf_raw).await?;
++                        if let Some(budget) = &mut receive_budget {
++                            budget.conclude(payload.len(), metadata.as_ref().map(Vec::len), proof);
++                        }
+ 
+                         transfers.remove(&rh);
+ 
+@@ -2115,6 +2859,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
+     let (file_name, file) = result?;
+     let (spooled, bytes) = file.finish();
+     let bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
++    if receive_limits.is_some_and(|limits| bytes > limits.max_file_bytes) {
++        let _ = std::fs::remove_file(&spooled);
++        return Err(RncpError::ResourceFailed(
++            "fetch response exceeded receive limits".into(),
++        ));
++    }
+     let saved_path = save_received_file(save_dir, &file_name, spooled, overwrite)
+         .await
+         .map_err(RncpError::Io)?;
+@@ -2401,6 +3151,174 @@ mod tests {
          let _ = std::fs::remove_dir_all(&base);
      }
  
@@ -1029,38 +1719,10 @@ index 7a8b892..9cbdfbf 100644
      #[cfg(target_os = "linux")]
      fn pinned_dir_alias(handle: &std::fs::File) -> PathBuf {
          use std::os::fd::AsRawFd;
-@@ -2419,6 +3036,425 @@ mod tests {
-     /// file must come from the directory the handle pins even after the
-     /// user-visible pathname is replaced before the read.
-     #[cfg(any(target_os = "linux", target_os = "macos"))]
-+    #[cfg(any(target_os = "linux", target_os = "macos"))]
-+    #[test]
-+    fn fetch_sink_keeps_handle_alias_after_selected_root_is_replaced() {
-+        let unique = std::time::SystemTime::now()
-+            .duration_since(std::time::UNIX_EPOCH)
-+            .unwrap()
-+            .as_nanos();
-+        let dir = std::env::temp_dir().join(format!(
-+            "rns-rncp-picker-pin-{}-{unique}",
-+            std::process::id()
-+        ));
-+        let selected = dir.join("selected");
-+        let moved = dir.join("moved");
-+        std::fs::create_dir(&dir).unwrap();
-+        std::fs::create_dir(&selected).unwrap();
-+        std::fs::write(selected.join("served.txt"), b"picked").unwrap();
-+        let handle = std::fs::File::open(&selected).unwrap();
-+        let alias = pinned_dir_alias(&selected, &handle);
-+
-+        std::fs::rename(&selected, &moved).unwrap();
-+        std::fs::create_dir(&selected).unwrap();
-+        std::fs::write(selected.join("served.txt"), b"replacement").unwrap();
-+
-+        let resolved = resolve_fetch_path(Some(&alias), b"served.txt").unwrap();
-+        assert_eq!(std::fs::read(resolved).unwrap(), b"picked");
-+        std::fs::remove_dir_all(&dir).unwrap();
-+    }
-+
+@@ -2414,6 +3332,397 @@ mod tests {
+         PathBuf::from(format!("/.vol/{}/{}", metadata.dev(), metadata.ino()))
+     }
+ 
 +    fn inbound_limits() -> RncpInboundLimits {
 +        RncpInboundLimits {
 +            max_file_bytes: 100,
@@ -1452,11 +2114,11 @@ index 7a8b892..9cbdfbf 100644
 +        );
 +    }
 +
-     #[test]
-     fn fetch_sink_keeps_handle_alias_after_selected_root_is_replaced() {
-         let unique = std::time::SystemTime::now()
+     /// A native picker hands the listener a handle-derived jail
+     /// (`/proc/self/fd/N` on Linux, `/.vol/<dev>/<ino>` on macOS). The served
+     /// file must come from the directory the handle pins even after the
 diff --git a/crates/rns-tools/src/commands/rncp.rs b/crates/rns-tools/src/commands/rncp.rs
-index a08f93d..dd78e73 100644
+index 639a045..ad84279 100644
 --- a/crates/rns-tools/src/commands/rncp.rs
 +++ b/crates/rns-tools/src/commands/rncp.rs
 @@ -629,6 +629,7 @@ async fn run_fetch(args: Args) -> ! {

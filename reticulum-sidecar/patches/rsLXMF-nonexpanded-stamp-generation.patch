@@ -159,7 +159,7 @@ index e65d304..0f63821 100644
      }
  
 diff --git a/crates/lxmf-core/src/stamper.rs b/crates/lxmf-core/src/stamper.rs
-index 681c0cb..4c12bc3 100644
+index 681c0cb..e4f5d43 100644
 --- a/crates/lxmf-core/src/stamper.rs
 +++ b/crates/lxmf-core/src/stamper.rs
 @@ -5,9 +5,9 @@
@@ -211,7 +211,7 @@ index 681c0cb..4c12bc3 100644
 -    use crate::constants::{STAMP_WORKBLOCK_EXPAND_ROUNDS, STAMP_WORKBLOCK_EXPAND_ROUNDS_PN};
 +    use crate::constants::{
 +        STAMP_WORKBLOCK_EXPAND_ROUNDS_LEGACY, STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING,
-+        STAMP_WORKBLOCK_EXPAND_ROUNDS_PN, STAMP_WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY,
++        STAMP_WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY,
 +    };
      use rns_crypto::sha::sha256;
  
