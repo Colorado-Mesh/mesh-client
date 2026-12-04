@@ -1313,6 +1313,8 @@
     "hintMeshtasticSerial2": "Klikněte na Připojit – zobrazí se výběr portu s dostupnými sériovými porty.",
     "hintMeshcoreSerial1": "Připojte své zařízení MeshCore pomocí kabelu USB.",
     "hintMeshcoreSerial2": "Klikněte na Připojit – zobrazí se výběr portu s dostupnými sériovými porty.",
+    "serialDeassertControlLines": "Uvolnit DTR/RTS po otevření sériového portu USB (Silicon Labs CP210x)",
+    "serialDeassertControlLinesHelp": "Vypněte, pokud se rádio nepřipojí nebo se při připojení přes sériový port USB restartuje.",
     "hintMeshtasticHttp1": "Zadejte IP adresu nebo název hostitele uzlu Meshtastic připojeného přes WiFi. Zařízení musí mít v konfiguraci povoleno WiFi.",
     "hintMeshtasticHttp2": "Pokud je připojení nespolehlivé (např. s meshtastic.local), zkuste místo toho IP adresu zařízení — desktop mDNS může být nestabilní.",
     "hintMeshcoreHttp": "Zadejte název hostitele nebo IP adresu vašeho doprovodného rádia MeshCore. Musí být dosažitelný na portu 5000.",

@@ -1288,6 +1288,8 @@
     "hintMeshtasticSerial2": "Klicken Sie auf „Verbinden“ – eine Portauswahl mit verfügbaren seriellen Ports wird angezeigt.",
     "hintMeshcoreSerial1": "Verbinden Sie Ihr MeshCore-Gerät über ein USB-Kabel.",
     "hintMeshcoreSerial2": "Klicken Sie auf „Verbinden“ – eine Portauswahl mit verfügbaren seriellen Ports wird angezeigt.",
+    "serialDeassertControlLines": "DTR/RTS nach dem Öffnen der USB-seriellen Schnittstelle freigeben (Silicon Labs CP210x)",
+    "serialDeassertControlLinesHelp": "Deaktivieren Sie dies, wenn sich Ihr Funkgerät nicht verbinden lässt oder beim Verbinden über USB-seriell neu startet.",
     "hintMeshtasticHttp1": "Geben Sie die IP-Adresse oder den Hostnamen eines über WLAN verbundenen Meshtastic-Knotens ein. In der Konfiguration des Geräts muss WLAN aktiviert sein.",
     "hintMeshtasticHttp2": "Wenn die Verbindung unzuverlässig ist (z. B. mit meshtastic.local), versuchen Sie es stattdessen mit der IP-Adresse des Geräts – Desktop-mDNS kann fehlerhaft sein.",
     "hintMeshcoreHttp": "Geben Sie den Hostnamen oder die IP-Adresse Ihres MeshCore-Begleitradios ein. Es muss über Port 5000 erreichbar sein.",

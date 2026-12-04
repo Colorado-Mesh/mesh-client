@@ -548,7 +548,7 @@ See [development-environment.md](development-environment.md) for OS-specific ser
 
 ### Silicon Labs CP210x (including Spec5 / Heltec USB-UART)
 
-On Windows and Linux, CP210x drivers often assert **DTR/RTS** when the port opens, which can reset or hold an ESP32. For USB VID **`10C4`** (Silicon Labs), mesh-client deasserts DTR/RTS right after open so Meshtastic / MeshCore / MeshCom companion links are not stuck silent. The first connect may still pulse-reset once (unavoidable on CP210x). For other USB vendor IDs (Espressif native CDC, RAK, CH340, …), mesh-client changes no DTR/RTS state on any protocol.
+On **Windows**, CP210x drivers often assert **DTR/RTS** when the port opens, which can reset or hold an ESP32. For USB VID **`10C4`** (Silicon Labs), mesh-client deasserts DTR/RTS right after open so Meshtastic / MeshCore / MeshCom companion links are not stuck silent. The first connect may still pulse-reset once (unavoidable on CP210x). If your radio will not connect or keeps rebooting over USB serial on Windows, open **Connection**, choose **USB Serial**, and turn off **Release DTR/RTS after opening USB serial**; it applies on the next connect. On **Linux and macOS** mesh-client never touches DTR/RTS (the deassert reset Heltec V3 boards on connect in 6.14, see [#1651](https://github.com/Colorado-Mesh/mesh-client/issues/1651)). For other USB vendor IDs (Espressif native CDC, RAK, CH340, …), mesh-client changes no DTR/RTS state on any protocol.
 
 ### Windows: Dual CP2105 Standard and Enhanced COM ports
 

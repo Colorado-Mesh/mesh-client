@@ -328,6 +328,8 @@ export const connectionSurface: SettingsSearchSurface = {
     'connectionPanel.kissPasswordHelp': 'help text under the indexed MeshCom node password',
     'connectionPanel.kissPasswordAria':
       'accessible-name variant of the indexed MeshCom node password',
+    'connectionPanel.serialDeassertControlLines*':
+      'Windows-only USB serial opt-out; search context cannot gate on platform',
     'connectionPanel.*Hint': 'help text under a control; the control is indexed',
     'connectionPanel.*Placeholder': 'placeholder of an indexed field',
     'connectionPanel.*Warning': 'warning text, not a control',

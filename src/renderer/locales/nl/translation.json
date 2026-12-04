@@ -1289,6 +1289,8 @@
     "hintMeshtasticSerial2": "Klik op Verbinden. Er verschijnt een poortkiezer met beschikbare seriële poorten.",
     "hintMeshcoreSerial1": "Sluit uw MeshCore-apparaat aan via een USB-kabel.",
     "hintMeshcoreSerial2": "Klik op Verbinden. Er verschijnt een poortkiezer met beschikbare seriële poorten.",
+    "serialDeassertControlLines": "DTR/RTS vrijgeven na openen van de USB-seriële poort (Silicon Labs CP210x)",
+    "serialDeassertControlLinesHelp": "Schakel dit uit als je radio niet verbindt of opnieuw opstart bij verbinden via USB-serieel.",
     "hintMeshtasticHttp1": "Voer het IP-adres of de hostnaam in van een met WiFi verbonden Meshtastic-knooppunt. Op het apparaat moet WiFi zijn ingeschakeld in de configuratie.",
     "hintMeshtasticHttp2": "Als de verbinding onbetrouwbaar is (bijvoorbeeld met meshtastic.local), probeer dan het IP-adres van het apparaat; desktop-mDNS kan slecht zijn.",
     "hintMeshcoreHttp": "Voer de hostnaam of het IP-adres van uw MeshCore begeleidende radio in. Het moet bereikbaar zijn op poort 5000.",

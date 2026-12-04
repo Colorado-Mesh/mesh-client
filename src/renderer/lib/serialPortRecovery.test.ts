@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SERIAL_DEASSERT_CONTROL_LINES_KEY } from './serialControlLinesPref';
 import {
   attachSerialServiceDisconnectListener,
   clearPersistedSerialPortIdentity,
@@ -14,11 +15,16 @@ import {
 } from './serialPortRecovery';
 import { LAST_SERIAL_PORT_KEY, LAST_SERIAL_PORT_SIGNATURE_KEY } from './serialPortSignature';
 
+function setPlatform(platform: 'linux' | 'darwin' | 'win32'): void {
+  vi.stubGlobal('electronAPI', { getPlatform: () => platform });
+}
+
 describe('serialPortRecovery', () => {
   const storage = new Map<string, string>();
 
   beforeEach(() => {
     vi.useFakeTimers();
+    setPlatform('win32');
     storage.clear();
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -36,6 +42,7 @@ describe('serialPortRecovery', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it('openSerialPortWithTimeout rejects when open hangs', async () => {
@@ -102,6 +109,35 @@ describe('serialPortRecovery', () => {
       dataTerminalReady: false,
       requestToSend: false,
     });
+  });
+
+  it.each(['linux', 'darwin'] as const)(
+    'openSerialPortWithTimeout never deasserts DTR/RTS on %s (#1651)',
+    async (platform) => {
+      setPlatform(platform);
+      const setSignals = vi.fn().mockResolvedValue(undefined);
+      const port = {
+        open: vi.fn().mockResolvedValue(undefined),
+        getInfo: () => ({ usbVendorId: SILABS_USB_VENDOR_ID, usbProductId: 0xea60 }),
+        setSignals,
+      } as unknown as SerialPort;
+
+      await openSerialPortWithTimeout(port, 115200, 'cp210x open');
+      expect(setSignals).not.toHaveBeenCalled();
+    },
+  );
+
+  it('openSerialPortWithTimeout skips setSignals on win32 when the user turned it off', async () => {
+    storage.set(SERIAL_DEASSERT_CONTROL_LINES_KEY, '0');
+    const setSignals = vi.fn().mockResolvedValue(undefined);
+    const port = {
+      open: vi.fn().mockResolvedValue(undefined),
+      getInfo: () => ({ usbVendorId: SILABS_USB_VENDOR_ID, usbProductId: 0xea60 }),
+      setSignals,
+    } as unknown as SerialPort;
+
+    await openSerialPortWithTimeout(port, 115200, 'cp210x open');
+    expect(setSignals).not.toHaveBeenCalled();
   });
 
   it('openSerialPortWithTimeout skips setSignals for non-CP210x VID', async () => {

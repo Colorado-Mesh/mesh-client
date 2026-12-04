@@ -1289,6 +1289,8 @@
     "hintMeshtasticSerial2": "单击连接 — 将出现一个端口选择器，其中包含可用的串行端口。",
     "hintMeshcoreSerial1": "通过 USB 线连接您的 MeshCore 设备。",
     "hintMeshcoreSerial2": "单击连接 — 将出现一个端口选择器，其中包含可用的串行端口。",
+    "serialDeassertControlLines": "打开 USB 串口后释放 DTR/RTS（Silicon Labs CP210x）",
+    "serialDeassertControlLinesHelp": "如果电台无法连接，或通过 USB 串口连接时反复重启，请关闭此项。",
     "hintMeshtasticHttp1": "输入 WiFi 连接的 Meshtastic 节点的 IP 地址或主机名。设备必须在其配置中启用 WiFi。",
     "hintMeshtasticHttp2": "如果连接不可靠（例如，使用 meshtastic.local），请尝试使用设备的 IP 地址 — 桌面 mDNS 可能不稳定。",
     "hintMeshcoreHttp": "输入 MeshCore 配套无线电的主机名或 IP 地址。它必须可通过端口 5000 访问。",

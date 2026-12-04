@@ -1328,6 +1328,8 @@
     "hintMeshtasticSerial2": "Kliknij Połącz — pojawi się okno wyboru portów z dostępnymi portami szeregowymi.",
     "hintMeshcoreSerial1": "Podłącz urządzenie MeshCore za pomocą kabla USB.",
     "hintMeshcoreSerial2": "Kliknij Połącz — pojawi się okno wyboru portów z dostępnymi portami szeregowymi.",
+    "serialDeassertControlLines": "Zwolnij DTR/RTS po otwarciu portu szeregowego USB (Silicon Labs CP210x)",
+    "serialDeassertControlLinesHelp": "Wyłącz tę opcję, jeśli radio nie łączy się lub uruchamia się ponownie podczas łączenia przez USB szeregowo.",
     "hintMeshtasticHttp1": "Wprowadź adres IP lub nazwę hosta węzła Meshtastic połączonego z Wi-Fi. Urządzenie musi mieć włączoną opcję Wi-Fi w swojej konfiguracji.",
     "hintMeshtasticHttp2": "Jeśli połączenie nie jest niezawodne (np. za pomocą meshtastic.local), spróbuj zamiast tego użyć adresu IP urządzenia — mDNS dla komputerów stacjonarnych może działać niestabilnie.",
     "hintMeshcoreHttp": "Wprowadź nazwę hosta lub adres IP swojego radia towarzyszącego MeshCore. Musi być osiągalny na porcie 5000.",
