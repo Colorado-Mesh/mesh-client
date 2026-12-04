@@ -129,6 +129,22 @@ If your GPS source is IP-geolocation (low accuracy), the distance threshold is d
 
 ---
 
+### noisy_node: Warning / Error (MeshCore flood pseudo-ports)
+
+Per-sender rate findings for MeshCore on-air floods. These are detection-only signals: the row reports the node and rate, and the action cell can **Block** the sender (messages only — RF counters keep sampling).
+
+| Pseudo-port           | Meaning                                                                         | Warning | Error   |
+| --------------------- | ------------------------------------------------------------------------------- | ------- | ------- |
+| `1001` DiscoveryFlood | Flood-routed non-advert, non-request packets (lost path / routing loop symptom) | ≥ 3/hr  | ≥ 10/hr |
+| `1002` RoomAdvert     | Flood-routed advertisements (room or device)                                    | ≥ 4/hr  | ≥ 10/hr |
+| `1003` FloodRequest   | Flood-routed `REQ` / `ANON_REQ` packets (24/7 path/status query spam)           | ≥ 6/hr  | ≥ 20/hr |
+
+Attribution is best-effort: `ANON_REQ` carries the sender pubkey, requests addressed to this radio resolve from the source hash, and requests addressed elsewhere use a unique 1-byte source-hash match against contacts. Ambiguous hashes are skipped rather than guessed. The rolling window is one hour, in memory.
+
+Blocking a noisy node uses the normal Meshtastic/MeshCore blocklist (stable `lora-blocklist` scope); it suppresses that sender's messages, not the RF airtime the diagnostics observe.
+
+---
+
 ## 3. RF Diagnostics
 
 RF diagnostics analyze signal-layer data from radio telemetry. There are two categories: **Connected Node** (your directly attached device, using LocalStats telemetry) and **Remote Nodes** (other mesh nodes, observed from their telemetry packets).

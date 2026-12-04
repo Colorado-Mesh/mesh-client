@@ -1094,7 +1094,8 @@
       "mqttOriginReactionUnsupported": "Reactions to MQTT-only messages are not supported. Send a normal reply instead.",
       "bleUnavailable": "Bluetooth is not ready. Reconnect and try again.",
       "roomSessionExpired": "Room session expired — log in again to post.",
-      "noSavedRoomCredential": "No saved room password. Log in to the room first."
+      "noSavedRoomCredential": "No saved room password. Log in to the room first.",
+      "meshcomReactionUnsupported": "Reactions are not supported on MeshCom. Send the emoji as a message instead."
     },
     "retryOutboxMessage": "Retry outbox message",
     "retryOutbox": "Retry",
@@ -2338,7 +2339,8 @@
       "admin": "Admin",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "Port{{port}}"
+      "generic": "Port{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "Signal",
     "senderLabel": "Sender",

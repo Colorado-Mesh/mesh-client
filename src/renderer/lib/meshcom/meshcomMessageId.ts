@@ -12,11 +12,13 @@ function sameLogicalMeshcomMessage(
   existing: MeshcomLogicalMessage,
   incoming: MeshcomLogicalMessage,
 ): boolean {
+  // `timestamp` here is local receive time, so a re-delivery of the same wire id (RF re-hear,
+  // network echo, retry) lands milliseconds later and must still collapse; only a different
+  // sender/text/channel under a wrapped id is a distinct message.
   return (
     existing.from === incoming.from &&
     existing.payload === incoming.payload &&
-    existing.channelIndex === incoming.channelIndex &&
-    existing.timestamp === incoming.timestamp
+    existing.channelIndex === incoming.channelIndex
   );
 }
 

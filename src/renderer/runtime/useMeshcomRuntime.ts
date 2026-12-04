@@ -32,13 +32,20 @@ import {
   clearMeshcomLocallyDeletedContact,
   markMeshcomLocallyDeletedContact,
 } from '../lib/meshcom/meshcomLocallyDeletedContacts';
+import {
+  loadMeshcomOperatorCallsign,
+  saveMeshcomOperatorCallsign,
+} from '../lib/meshcom/meshcomOperatorCallsign';
 import { meshcomPersistIdentityId } from '../lib/meshcom/meshcomPersistIdentity';
 import {
   attachMeshcomRawPacketSideEffects,
   clearMeshcomRawPacketPending,
 } from '../lib/meshcom/meshcomRawPacketSideEffects';
 import { attachMeshcomRoutingAckSideEffects } from '../lib/meshcom/meshcomRoutingAckSideEffects';
-import { applyMeshcomSelfCallsign } from '../lib/meshcom/meshcomSelfCallsign';
+import {
+  applyMeshcomSelfCallsign,
+  meshcomCallsignFromDeviceHandle,
+} from '../lib/meshcom/meshcomSelfCallsign';
 import { consumeMqttUserDisconnect } from '../lib/mqttDisconnectIntent';
 import { lastHeardToUnixSeconds } from '../lib/nodeStatus';
 import { getOfflineIdentityIdForProtocol } from '../lib/offlineProtocolIdentities';
@@ -139,6 +146,11 @@ const MESHCOM_RECONNECT_MAX_ATTEMPTS = 8;
 
 const asyncNoop = async (): Promise<void> => {};
 
+/** MeshCom has no tapback/reaction payload on the wire; the UI disables React with this reason. */
+const unsupportedMeshcomReaction = async (): Promise<void> => {
+  throw new Error('chatPanel.sendErrors.meshcomReactionUnsupported');
+};
+
 function toUiConnectionType(type: MeshcomRfTransportType): ConnectionType {
   return type;
 }
@@ -193,7 +205,12 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     longName: string;
     shortName: string;
     isLicensed: boolean;
-  } | null>(null);
+  } | null>(() => {
+    // EXTUDP / KISS never expose firmware settings, so pre-fill the applied callsign from the
+    // durable operator slot until an explicit device frame reports the authoritative value.
+    const stored = loadMeshcomOperatorCallsign();
+    return stored ? { longName: stored, shortName: stored.slice(0, 4), isLicensed: true } : null;
+  });
   const [telemetry, setTelemetry] = useState<TelemetryPoint[]>([]);
   const [signalTelemetry, setSignalTelemetry] = useState<TelemetryPoint[]>([]);
   const [environmentTelemetry, setEnvironmentTelemetry] = useState<EnvironmentTelemetryPoint[]>([]);
@@ -314,6 +331,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         (payload) => {
           const name = payload.name?.trim();
           if (!name) return;
+          // Persist learned/self-reported callsigns so a network-only reconnect keeps self known.
+          saveMeshcomOperatorCallsign(name);
           applyMeshcomSelfCallsign(identityId, name, {
             setDeviceOwner,
             setMyNodeNum: (id) => {
@@ -642,6 +661,21 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     async (driverIdentityId: string, type: MeshcomRfTransportType) => {
       driverIdentityIdRef.current = driverIdentityId;
       identityIdRef.current = driverIdentityId;
+      // Network transports (EXTUDP/KISS) never read firmware settings; seed the applied callsign
+      // so self is known before the first send (own bubbles right, own echoes filtered).
+      const storedOperatorCall = loadMeshcomOperatorCallsign();
+      if (storedOperatorCall) {
+        const sessionHandle = connectionDriver.getHandle(driverIdentityId);
+        if (sessionHandle && !meshcomCallsignFromDeviceHandle(sessionHandle).callsign) {
+          (sessionHandle as MeshComDeviceHandle).operatorCallsign = storedOperatorCall;
+          applyMeshcomSelfCallsign(driverIdentityId, storedOperatorCall, {
+            setDeviceOwner,
+            setMyNodeNum: (id) => {
+              setState((prev) => (prev.myNodeNum === id ? prev : { ...prev, myNodeNum: id }));
+            },
+          });
+        }
+      }
       attachIngestForIdentity(driverIdentityId);
       setState({
         status: 'configured',
@@ -1365,6 +1399,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       await protocol.setOwner(handle, opts);
       // Drop sync if the session was replaced/disconnected during the protocol call.
       if (connectionDriver.getHandle(identityId) !== handle) return;
+      // Survive EXTUDP/KISS reconnects, which have no firmware settings to re-read.
+      saveMeshcomOperatorCallsign(opts.longName);
       // protocol.setOwner updates handle.operatorCallsign; also sync UI myNodeNum (UDP/KISS).
       applyMeshcomSelfCallsign(identityId, opts.longName, {
         operatorName: opts.shortName,
@@ -1598,7 +1634,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       getPickerStyleNodeLabel,
       clearRawPackets,
       hydrateRawPackets: asyncNoop,
-      sendReaction: asyncNoop as ProtocolRuntime['sendReaction'],
+      sendReaction: unsupportedMeshcomReaction as ProtocolRuntime['sendReaction'],
     };
     return {
       ...base,

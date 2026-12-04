@@ -65,6 +65,7 @@ import { formatTraceRouteHops } from '../lib/traceRouteCopyText';
 import type { DiagnosticRow, MeshNode, MeshProtocol } from '../lib/types';
 import { routingRowToNodeAnomaly } from '../lib/types';
 import DiagnosticsPingPanel from './DiagnosticsPingPanel';
+import { LoraBlockButton } from './LoraBlockButton';
 import MeshCongestionAttributionBlock from './MeshCongestionAttributionBlock';
 import { ReticulumDiagnosticsSection } from './ReticulumDiagnosticsSection';
 import SetLocationCard from './SetLocationCard';
@@ -198,6 +199,7 @@ interface DiagnosticsTableContext {
   setNodeMqttIgnored: (nodeId: number, ignored: boolean) => void;
   onNodeClick?: (node: MeshNode) => void;
   homeNode: MeshNode | null;
+  protocol: MeshProtocol;
   t: ReturnType<typeof useTranslation>['t'];
 }
 
@@ -338,6 +340,7 @@ function RoutingTraceCell({
   showMqttControls,
   mqttIgnoredNodes,
   setNodeMqttIgnored,
+  blockButton,
   t,
 }: {
   isPending: boolean;
@@ -350,6 +353,7 @@ function RoutingTraceCell({
   showMqttControls: boolean;
   mqttIgnoredNodes: DiagnosticsTableContext['mqttIgnoredNodes'];
   setNodeMqttIgnored: (nodeId: number, ignored: boolean) => void;
+  blockButton?: React.ReactNode;
   t: DiagnosticsTableContext['t'];
 }) {
   return (
@@ -360,6 +364,7 @@ function RoutingTraceCell({
       }}
     >
       <div className="flex flex-col items-end gap-1.5">
+        {blockButton}
         {isPending ? (
           <span className="flex items-center justify-end gap-1.5 text-xs text-indigo-400">
             <SpinnerIcon className="h-3.5 w-3.5 text-indigo-400" />
@@ -630,6 +635,15 @@ function RoutingDiagnosticTableRow({
         showMqttControls={showMqttControls}
         mqttIgnoredNodes={mqttIgnoredNodes}
         setNodeMqttIgnored={setNodeMqttIgnored}
+        blockButton={
+          anomaly.type === 'noisy_node' && anomaly.nodeId !== myNodeNum ? (
+            <LoraBlockButton
+              protocol={ctx.protocol}
+              nodeId={anomaly.nodeId}
+              nodeName={displayName}
+            />
+          ) : undefined
+        }
         t={t}
       />
     </tr>
@@ -1045,6 +1059,7 @@ export default function DiagnosticsPanel({
       setNodeMqttIgnored,
       onNodeClick,
       homeNode,
+      protocol,
       t,
     };
     return list.flatMap((row) => {

@@ -888,7 +888,8 @@
       "noSavedRoomCredential": "Tidak ada kata sandi ruangan yang disimpan. Masuk ke ruangan terlebih dahulu.",
       "mqttOriginReactionUnsupported": "Reaksi terhadap pesan khusus MQTT tidak didukung. Kirim balasan biasa saja.",
       "networkAckTimeout": "Belum ada pengakuan dari jaringan.",
-      "networkAckFailed": "Jaringan tidak menerima pesan ini."
+      "networkAckFailed": "Jaringan tidak menerima pesan ini.",
+      "meshcomReactionUnsupported": "Reaksi tidak didukung di MeshCom. Kirim emoji sebagai pesan sebagai gantinya."
     },
     "reticulumDmDestHashesAria": "Tujuan LXMF dan hash identitas",
     "reticulumDmLxmfPrefix": "LXMF {{prefix}}…",
@@ -2377,7 +2378,8 @@
       "admin": "Admin",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "Pelabuhan{{port}}"
+      "generic": "Pelabuhan{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "Sinyal",
     "senderLabel": "Pengirim",

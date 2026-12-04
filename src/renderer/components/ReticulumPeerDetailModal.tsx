@@ -86,8 +86,10 @@ export default function ReticulumPeerDetailModal({
   // the modal opens (a peerHash-only memo would keep the first, pre-activity answer).
   const friendIdentityId = getIdentityIdForProtocol('reticulum');
   const friendDestination = resolveReticulumChatLxmfDestination(peerHash);
-  const friendNodeId =
-    friendDestination.status === 'ok' ? reticulumHashToNodeId(friendDestination.hash) : null;
+  // Friends are keyed by chat node id, but must not require an already-heard `lxmf.delivery`
+  // aspect: peers discovered via Nomad/telephony/other aspects can be shortlisted now and the
+  // LXMF hash resolves lazily when it is heard.
+  const friendNodeId = reticulumHashToNodeId(peerHash);
   const isFriend = useFriendsStore((s) =>
     friendIdentityId != null && friendNodeId != null
       ? s.isFriend(friendIdentityId, friendNodeId)
@@ -858,7 +860,7 @@ export default function ReticulumPeerDetailModal({
             {t('peerDetailModal.removeContact')}
           </button>
         )}
-        {friendIdentityId != null && friendNodeId != null && friendDestination.status === 'ok' ? (
+        {friendIdentityId != null && friendNodeId > 0 ? (
           <button
             type="button"
             disabled={busy}
@@ -869,12 +871,14 @@ export default function ReticulumPeerDetailModal({
                 : t('friends.addAria', { name: displayLabel })
             }
             onClick={() => {
-              if (friendIdentityId == null || friendNodeId == null) return;
+              if (friendIdentityId == null || friendNodeId <= 0) return;
               if (isFriend) {
                 useFriendsStore.getState().removeFriend(friendIdentityId, friendNodeId);
                 return;
               }
-              registerReticulumDestinationHash(friendNodeId, friendDestination.hash);
+              if (friendDestination.status === 'ok') {
+                registerReticulumDestinationHash(friendNodeId, friendDestination.hash);
+              }
               useFriendsStore.getState().addFriend(friendIdentityId, friendNodeId);
             }}
           >

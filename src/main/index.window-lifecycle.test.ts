@@ -380,10 +380,12 @@ describe('Web Serial window ownership', () => {
       Object.assign(new EventEmitter(), {
         hide: vi.fn(),
         minimize: vi.fn(),
+        isDestroyed: () => false,
         webContents: {
           session,
           mainFrame: { url: state.trustedRendererUrl },
           send: vi.fn(),
+          isDestroyed: () => false,
         },
       });
     const start = INDEX_SOURCE.indexOf('// ─── Web Serial: Port Selection');

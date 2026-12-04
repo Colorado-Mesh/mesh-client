@@ -888,7 +888,8 @@
       "noSavedRoomCredential": "未保存房间密码。请先登录房间。",
       "mqttOriginReactionUnsupported": "不支持对仅MQTT消息的反应。请改为发送普通回复。",
       "networkAckTimeout": "还没有来自网络的确认。",
-      "networkAckFailed": "网络未确认此消息。"
+      "networkAckFailed": "网络未确认此消息。",
+      "meshcomReactionUnsupported": "MeshCom 不支持回应。请改为将表情符号作为消息发送。"
     },
     "reticulumDmDestHashesAria": "目标LXMF和身份哈希",
     "reticulumDmLxmfPrefix": "LXMF {{prefix}} …",
@@ -2377,7 +2378,8 @@
       "admin": "行政",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "端口{{port}}"
+      "generic": "端口{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "信号",
     "senderLabel": "发件人",

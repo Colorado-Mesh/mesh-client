@@ -1487,8 +1487,10 @@ describe('RrcChatView reactions', () => {
 
       fireEvent.input(capture, { target: { value: '🎉' } });
       expect(onReact).toHaveBeenCalledWith(target, '🎉');
-      expect(capture).toHaveAttribute('aria-hidden', 'true');
-      expect(screen.getByRole('textbox')).toHaveFocus();
+      await waitFor(() => {
+        expect(capture).toHaveAttribute('aria-hidden', 'true');
+        expect(screen.getByRole('textbox')).toHaveFocus();
+      });
     },
   );
 

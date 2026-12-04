@@ -630,7 +630,7 @@ describe('MeshComProtocol serial/BLE', () => {
     unsub();
   });
 
-  it('does not learn operatorCallsign from a foreign station matching recent outbound text', async () => {
+  it('learns operatorCallsign from the first network echo when settings are unavailable', async () => {
     const { conn } = mockConnection('udp');
     const handle = makeHandle('udp', conn, { operatorCallsign: '' });
     const events: DomainEvent[] = [];
@@ -649,11 +649,13 @@ describe('MeshComProtocol serial/BLE', () => {
       ),
     );
 
-    const texts = events.filter((e) => e.type === 'text_message');
-    expect(texts).toHaveLength(1);
-    expect(texts[0]?.payload.payload).toBe('echo me');
-    expect(handle.operatorCallsign).toBe('');
-    expect(events.some((e) => e.type === 'device_self_info')).toBe(false);
+    // EXTUDP/KISS cannot read firmware settings, so the matching recent-outbound echo is our
+    // own message coming back; adopt its source and suppress the duplicate row.
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    expect(handle.operatorCallsign).toBe('SP2ONG-1');
+    expect(events.find((e) => e.type === 'device_self_info')?.payload).toEqual(
+      expect.objectContaining({ name: 'SP2ONG-1' }),
+    );
     unsub();
   });
 

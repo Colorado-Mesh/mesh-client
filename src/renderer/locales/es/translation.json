@@ -888,7 +888,8 @@
       "noSavedRoomCredential": "No se ha guardado la contraseña de la sala. Inicie sesión en la sala primero.",
       "mqttOriginReactionUnsupported": "Las reacciones a los mensajes solo MQTT no son compatibles. En su lugar, envía una respuesta normal.",
       "networkAckTimeout": "Aún no hay acuse de recibo de la red.",
-      "networkAckFailed": "La red no ha reconocido este mensaje."
+      "networkAckFailed": "La red no ha reconocido este mensaje.",
+      "meshcomReactionUnsupported": "Las reacciones no son compatibles con MeshCom. Envía el emoji como mensaje."
     },
     "reticulumDmDestHashesAria": "LXMF de destino y hashes de identidad",
     "reticulumDmLxmfPrefix": "LXMF {{prefix}}…",
@@ -2377,7 +2378,8 @@
       "admin": "Administración",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "Puerto{{port}}"
+      "generic": "Puerto{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "Señal",
     "senderLabel": "Remitente",

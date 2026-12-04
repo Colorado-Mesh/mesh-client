@@ -3997,7 +3997,9 @@ describe('ChatPanel tapback reaction picker', () => {
       await waitFor(() => {
         expect(onReact).toHaveBeenCalledWith('👍', 42, 0);
       });
-      expect(screen.queryByRole('textbox', { name: 'Add reaction' })).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByRole('textbox', { name: 'Add reaction' })).not.toBeInTheDocument();
+      });
     },
   );
 
@@ -4106,7 +4108,48 @@ describe('ChatPanel tapback reaction picker', () => {
       await waitFor(() => {
         expect(onReact).toHaveBeenCalledWith('👍', 42, 0);
       });
-      expect(composeTextarea()).toBe(document.activeElement);
+      await waitFor(() => {
+        expect(composeTextarea()).toBe(document.activeElement);
+      });
+    },
+  );
+
+  it.each([
+    ['darwin', 'meshtastic'] as const,
+    ['darwin', 'meshcore'] as const,
+    ['win32', 'meshtastic'] as const,
+    ['win32', 'meshcore'] as const,
+  ])(
+    'swallows a duplicate native emoji insertion without leaking into the composer (%s, %s)',
+    async (platform, protocol) => {
+      // Chromium can deliver the OS emoji-picker insertion twice (see crbug 40794925).
+      vi.mocked(window.electronAPI.getPlatform).mockReturnValue(platform);
+      const onReact = vi.fn().mockResolvedValue(undefined);
+      const user = userEvent.setup();
+      render(
+        <ToastProvider>
+          <ChatPanel
+            {...defaultProps}
+            protocol={protocol}
+            onReact={onReact}
+            messages={[{ ...baseMessage, packetId: 42 }]}
+          />
+        </ToastProvider>,
+      );
+      await user.click(screen.getByTitle('React'));
+      const hidden = reactionHiddenInput();
+      hidden.value = '👍';
+      fireEvent.input(hidden);
+      // Duplicate delivery for the same pick, still focused on the capture input.
+      hidden.value = '👍';
+      fireEvent.input(hidden);
+      await waitFor(() => {
+        expect(onReact).toHaveBeenCalledTimes(1);
+      });
+      await waitFor(() => {
+        expect(composeTextarea()).toHaveValue('');
+        expect(composeTextarea()).toBe(document.activeElement);
+      });
     },
   );
 
@@ -4369,6 +4412,95 @@ describe('ChatPanel tapback reaction picker', () => {
     await waitFor(() => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('ChatPanel MeshCom reactions', () => {
+  it('disables React with an explicit unsupported reason', async () => {
+    vi.mocked(window.electronAPI.getPlatform).mockReturnValue('darwin');
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <ChatPanel
+          protocol="meshcom"
+          messages={[
+            {
+              sender_id: 2,
+              sender_name: 'Alice',
+              payload: 'hello',
+              channel: 0,
+              timestamp: Date.now() - 1000,
+              status: 'acked',
+            },
+          ]}
+          channels={[{ index: 0, name: 'All' }]}
+          myNodeNum={1}
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onReact={vi.fn().mockResolvedValue(undefined)}
+          onResend={vi.fn()}
+          onNodeClick={vi.fn()}
+          isConnected
+          nodes={new Map()}
+          isActive
+        />
+      </ToastProvider>,
+    );
+    const reason = 'Reactions are not supported on MeshCom. Send the emoji as a message instead.';
+    const react = screen.getByRole('button', { name: reason });
+    expect(react).toBeDisabled();
+    await user.click(react);
+    expect(window.electronAPI.showEmojiPanel).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChatPanel direct message label', () => {
+  it('uses the full MeshCom callsign instead of the truncated short name', () => {
+    render(
+      <ToastProvider>
+        <ChatPanel
+          protocol="meshcom"
+          messages={[
+            {
+              sender_id: 7,
+              sender_name: 'DO9E',
+              payload: 'hello',
+              channel: 0,
+              timestamp: Date.now() - 1000,
+              status: 'acked',
+            },
+          ]}
+          channels={[{ index: 0, name: 'All' }]}
+          myNodeNum={1}
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onReact={vi.fn().mockResolvedValue(undefined)}
+          onResend={vi.fn()}
+          onNodeClick={vi.fn()}
+          isConnected
+          nodes={
+            new Map([
+              [
+                7,
+                {
+                  node_id: 7,
+                  long_name: 'DO9EE-20',
+                  short_name: 'DO9E',
+                  hw_model: '',
+                  snr: 0,
+                  battery: 0,
+                  last_heard: Date.now(),
+                  latitude: null,
+                  longitude: null,
+                },
+              ],
+            ])
+          }
+          isActive
+        />
+      </ToastProvider>,
+    );
+
+    expect(screen.getByTitle('Direct message DO9EE-20')).toBeInTheDocument();
+    expect(screen.getByLabelText('Direct message DO9EE-20')).toBeInTheDocument();
   });
 });
 
@@ -7071,6 +7203,23 @@ describe('ChatPanel — Option B bubbles and toolbar', () => {
     for (const bubble of [incoming, outgoing]) {
       expect(bubble?.className).not.toMatch(/purple|blue-/);
     }
+  });
+
+  it('draws a MeshCom from:0 optimistic row on the outgoing side', async () => {
+    render(
+      <ToastProvider>
+        <ChatPanel
+          {...baseProps}
+          protocol="meshcom"
+          messages={[
+            makeMsg({ sender_id: 0, sender_name: '', payload: 'from me', timestamp: Date.now() }),
+          ]}
+        />
+      </ToastProvider>,
+    );
+    const outgoing = (await screen.findByText('from me')).closest('.rounded-xl');
+    expect(outgoing?.className).toContain('bg-chat-outgoing-bg');
+    expect(outgoing?.className).toContain('rounded-tr-sm');
   });
 
   it('adds extra space where the sender changes', async () => {

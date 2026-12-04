@@ -905,7 +905,8 @@
       "noSavedRoomCredential": "Žádné uložené heslo místnosti. Nejprve se přihlaste do místnosti.",
       "mqttOriginReactionUnsupported": "Reakce na zprávy pouze MQTT nejsou podporovány. Místo toho odešli normální odpověď.",
       "networkAckTimeout": "Zatím žádné potvrzení ze sítě.",
-      "networkAckFailed": "Síť tuto zprávu nepotvrdila."
+      "networkAckFailed": "Síť tuto zprávu nepotvrdila.",
+      "meshcomReactionUnsupported": "Reakce nejsou na MeshCom podporovány. Pošlete emoji jako zprávu."
     },
     "reticulumDmDestHashesAria": "Cílový LXMF a hash identity",
     "reticulumDmLxmfPrefix": "LXMF {{prefix}}…",
@@ -2402,7 +2403,8 @@
       "admin": "Admin",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "Port{{port}}"
+      "generic": "Port{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "Signál",
     "senderLabel": "Odesílatel",

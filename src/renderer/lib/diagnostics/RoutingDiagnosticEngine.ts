@@ -5,6 +5,17 @@ import type { ProtocolCapabilities } from '../radio/BaseRadioProvider';
 import type { HopHistoryPoint, MeshNode, NodeAnomaly } from '../types';
 import { hopCountMeaningfulForNodeDiagnostics } from './hopCountMeaningfulForNodeDiagnostics';
 
+/** MeshCore pseudo-portnums fed from on-air flood packets (not Meshtastic app ports). */
+export const MESHCORE_NOISY_PORTS = {
+  DISCOVERY_FLOOD: 1001,
+  ROOM_ADVERT: 1002,
+  FLOOD_REQUEST: 1003,
+} as const;
+
+/** Flood-request spam thresholds: healthy path discovery is sparse, 24/7 spam is far above. */
+const MESHCORE_FLOOD_REQUEST_WARN_PER_HOUR = 6;
+const MESHCORE_FLOOD_REQUEST_ERROR_PER_HOUR = 20;
+
 export const NOISY_PORTNUMS = {
   POSITION_APP: 3,
   REMOTE_HARDWARE_APP: 2,
@@ -339,14 +350,19 @@ export function detectNoisyNode(
       localError = 2;
     }
     // MeshCore: Discovery Flood > 3/hr warning, > 10/hr error
-    else if (portnum === 1001) {
+    else if (portnum === MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD) {
       localWarn = 3;
       localError = 10;
     }
     // MeshCore: Room Advert > 4/hr warning (> 4/hr = every 15min = noisy)
-    else if (portnum === 1002) {
+    else if (portnum === MESHCORE_NOISY_PORTS.ROOM_ADVERT) {
       localWarn = 4;
       localError = 10;
+    }
+    // MeshCore: flood-routed REQ / ANON_REQ spam (24/7 path or status queries)
+    else if (portnum === MESHCORE_NOISY_PORTS.FLOOD_REQUEST) {
+      localWarn = MESHCORE_FLOOD_REQUEST_WARN_PER_HOUR;
+      localError = MESHCORE_FLOOD_REQUEST_ERROR_PER_HOUR;
     } else localWarn = warnThreshold;
 
     if (ratePerHour >= localWarn) {
@@ -367,8 +383,9 @@ export function detectNoisyNode(
     if (p === NOISY_PORTNUMS.REMOTE_HARDWARE_APP || p === NOISY_PORTNUMS.REMOTE_HARDWARE_APP_V2)
       return 'RemoteHardware';
     if (p === NOISY_PORTNUMS.ADMIN_APP) return 'Admin';
-    if (p === 1001) return 'DiscoveryFlood';
-    if (p === 1002) return 'RoomAdvert';
+    if (p === MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD) return 'DiscoveryFlood';
+    if (p === MESHCORE_NOISY_PORTS.ROOM_ADVERT) return 'RoomAdvert';
+    if (p === MESHCORE_NOISY_PORTS.FLOOD_REQUEST) return 'FloodRequest';
     return `Port${p}`;
   });
   const portLabels = portLabelKeys.join(', ');

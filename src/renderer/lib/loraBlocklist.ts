@@ -32,6 +32,24 @@ export function isLoraSenderBlocked(protocol: string, from: number): boolean {
   return false;
 }
 
+/**
+ * Blocklist key for a LoRa node. MeshCore prefers the stable contact pubkey (when known);
+ * Meshtastic and keyless MeshCore senders use the decimal node id.
+ */
+export function loraBlockedContactHash(
+  protocol: string,
+  nodeId: number,
+  publicKeyHex?: string,
+): string {
+  if (!isLoraBlocklistProtocol(protocol)) return '';
+  if (protocol === 'meshcore') {
+    if (publicKeyHex) return publicKeyHex;
+    const pubKey = getMeshcorePubKey(nodeId);
+    if (pubKey) return bytesToHex(pubKey);
+  }
+  return String(nodeId);
+}
+
 /** Load the Meshtastic + MeshCore blocklists (App mount). Failures log inside `blockStore.load`. */
 export async function hydrateLoraBlocklists(): Promise<void> {
   await Promise.all([

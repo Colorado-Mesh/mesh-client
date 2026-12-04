@@ -16,6 +16,8 @@ export const MESHCORE_PAYLOAD_TYPE_ADVERT_NIBBLE = 4;
 export const MESHCORE_PAYLOAD_TYPE_GRP_TXT_NIBBLE = 5;
 /** Group datagram payload type nibble (0x06). */
 const MESHCORE_PAYLOAD_TYPE_GRP_DATA_NIBBLE = 6;
+/** Request/response payload nibble (0). Requests flooded with no path are diagnostics-relevant. */
+export const MESHCORE_PAYLOAD_TYPE_REQ_NIBBLE = 0;
 /** Response to REQ_RESP or ANON_REQ (nibble 1). Inner: dest_hash(1)|src_hash(1)|mac(2)|ciphertext. */
 export const MESHCORE_PAYLOAD_TYPE_RESPONSE_NIBBLE = 1;
 /** Anonymous request with plaintext sender pubkey (nibble 7). Inner: dest_hash(1)|sender_pubkey(32)|mac(2)|ciphertext. */

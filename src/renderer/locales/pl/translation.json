@@ -920,7 +920,8 @@
       "noSavedRoomCredential": "Brak zapisanego hasła do pokoju. Najpierw zaloguj się do pokoju.",
       "mqttOriginReactionUnsupported": "Reakcje na komunikaty tylko MQTT nie są obsługiwane. Zamiast tego wyślij normalną odpowiedź.",
       "networkAckTimeout": "Brak jeszcze potwierdzenia z sieci.",
-      "networkAckFailed": "Sieć nie potwierdziła tej wiadomości."
+      "networkAckFailed": "Sieć nie potwierdziła tej wiadomości.",
+      "meshcomReactionUnsupported": "Reakcje nie są obsługiwane w MeshCom. Wyślij emoji jako wiadomość."
     },
     "reticulumDmDestHashesAria": "Docelowy LXMF i skróty tożsamości",
     "reticulumDmLxmfPrefix": "LXMF {{prefix}}…",
@@ -2419,7 +2420,8 @@
       "admin": "Administrator",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "Port{{port}}"
+      "generic": "Port{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "Sygnał",
     "senderLabel": "Nadawca",

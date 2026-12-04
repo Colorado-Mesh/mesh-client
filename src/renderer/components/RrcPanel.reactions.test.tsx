@@ -72,7 +72,9 @@ async function pickReaction(emoji: string) {
   const capture = screen.getByRole('textbox', { name: 'Add reaction' });
   expect(capture).toHaveFocus();
   fireEvent.input(capture, { target: { value: emoji } });
-  expect(capture).toHaveAttribute('aria-hidden', 'true');
+  await waitFor(() => {
+    expect(capture).toHaveAttribute('aria-hidden', 'true');
+  });
 }
 
 describe('RrcPanel reactions', () => {

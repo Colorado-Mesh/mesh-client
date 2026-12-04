@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -12,6 +12,7 @@ import {
   RETICULUM_CAPABILITIES,
 } from '../lib/radio/BaseRadioProvider';
 import type { DiagnosticRow, MeshNode, RoutingDiagnosticRow } from '../lib/types';
+import { useBlockStore } from '../stores/blockStore';
 import type { ForeignLoraDetection } from '../stores/diagnosticsStore';
 import DiagnosticsPanel from './DiagnosticsPanel';
 
@@ -189,6 +190,42 @@ describe('DiagnosticsPanel location prompt', () => {
   it('hides the card on Reticulum (no LoRa distance diagnostics)', () => {
     renderWithPosition(null, RETICULUM_CAPABILITIES);
     expect(screen.queryByText(/Distance checks .* are paused/)).toBeNull();
+  });
+});
+
+describe('DiagnosticsPanel noisy node block', () => {
+  it('blocks and unblocks a MeshCore noisy node from the action cell', async () => {
+    useBlockStore.setState({ byProtocol: {} });
+    const blockContact = vi.mocked(window.electronAPI.db.blockContact);
+    blockContact.mockClear().mockResolvedValue({ changes: 1 });
+    const row: RoutingDiagnosticRow = {
+      kind: 'routing',
+      id: 'routing:7',
+      nodeId: 7,
+      type: 'noisy_node',
+      severity: 'warning',
+      description: 'Sending 40/hr on FloodRequest — excessive traffic',
+      detectedAt: 1,
+    };
+    diagnosticsStoreState.diagnosticRows = [row];
+    diagnosticsStoreState.packetStats = new Map();
+    render(
+      <DiagnosticsPanel
+        nodes={new Map([[7, minimalNode(7)]])}
+        myNodeNum={1}
+        onTraceRoute={vi.fn().mockResolvedValue(undefined)}
+        isConnected={false}
+        traceRouteResults={new Map()}
+        getFullNodeLabel={vi.fn().mockReturnValue('Unknown')}
+        protocol="meshcore"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^Block:/ }));
+    await waitFor(() => {
+      expect(blockContact).toHaveBeenCalledWith('meshcore', 'lora-blocklist', '7');
+      expect(screen.getByRole('button', { name: /^Unblock:/ })).toBeInTheDocument();
+    });
   });
 });
 

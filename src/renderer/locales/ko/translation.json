@@ -888,7 +888,8 @@
       "noSavedRoomCredential": "저장된 룸 비밀번호가 없습니다. 먼저 방에 로그인하세요.",
       "mqttOriginReactionUnsupported": "MQTT 전용 메시지에 대한 반응은 지원되지 않습니다. 일반 답장을 보내세요.",
       "networkAckTimeout": "아직 네트워크에서 수신 확인이 없습니다.",
-      "networkAckFailed": "네트워크가 이 메시지를 인식하지 못했습니다."
+      "networkAckFailed": "네트워크가 이 메시지를 인식하지 못했습니다.",
+      "meshcomReactionUnsupported": "MeshCom에서는 반응이 지원되지 않습니다. 대신 이모지를 메시지로 보내세요."
     },
     "reticulumDmDestHashesAria": "대상 LXMF 및 ID 해시",
     "reticulumDmLxmfPrefix": "LXMF {{prefix}} …",
@@ -2377,7 +2378,8 @@
       "admin": "관리자",
       "discoveryFlood": "DiscoveryFlood",
       "roomAdvert": "RoomAdvert",
-      "generic": "포트{{port}}"
+      "generic": "포트{{port}}",
+      "floodRequest": "FloodRequest"
     },
     "signalColumn": "신호",
     "senderLabel": "보내는 사람",

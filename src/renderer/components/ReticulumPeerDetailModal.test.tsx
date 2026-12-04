@@ -64,6 +64,8 @@ vi.mock('./QrCodeImage', () => ({
 
 import { formatReticulumIdentityFingerprint } from '@/shared/reticulumIdentityFingerprint';
 
+import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import { resetFriendsStoreForTests, useFriendsStore } from '../stores/friendsStore';
 import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityActivityStore';
 import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import ReticulumPeerDetailModal from './ReticulumPeerDetailModal';
@@ -120,6 +122,25 @@ describe('ReticulumPeerDetailModal — copy hash', () => {
     expect(onClose).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'nodeDetailModal.closePane' }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('offers Add to Friends without a resolved lxmf.delivery aspect', async () => {
+    ensureOfflineProtocolIdentities();
+    resetFriendsStoreForTests();
+    useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
+    const user = userEvent.setup();
+    render(
+      <ReticulumPeerDetailModal peerHash={PEER_HASH} onClose={vi.fn()} onSendMessage={vi.fn()} />,
+    );
+
+    const add = await screen.findByRole('button', { name: 'friends.addAria' });
+    await user.click(add);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'friends.removeAria' })).toBeInTheDocument();
+    });
+    const [identityId] = Object.keys(useFriendsStore.getState().byIdentity);
+    expect(identityId).toBeTruthy();
+    expect(useFriendsStore.getState().listFriends(identityId)).toHaveLength(1);
   });
 
   it('writes destination hash to clipboard via electronAPI', async () => {
