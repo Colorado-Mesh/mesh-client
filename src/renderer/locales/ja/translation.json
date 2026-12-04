@@ -4070,7 +4070,13 @@
     "anonBasicBridgeUart": "UARTブリッジが有効になっています",
     "anonBasicBridgeEspNow": "ESP-NOWブリッジが有効になっています",
     "anonBasicReadFailed": "リモートクロックを読み取れませんでした。",
-    "anonBasicUnsupported": "このファームウェアは、匿名クロッククエリをサポートしていません。"
+    "anonBasicUnsupported": "このファームウェアは、匿名クロッククエリをサポートしていません。",
+    "statsErrorFlags": {
+      "full": "パケット送信に失敗しました（メモリープールがいっぱいです）",
+      "cadTimeout": "ビジー状態のチャネルに送信されました",
+      "startRxTimeout": "無線が受信モードではありませんでした",
+      "invalidText": "無効なエンコーディングのテキストを拒否しました"
+    }
   },
   "nodeInfoBody": {
     "longName": "長い名前",
@@ -5773,7 +5779,20 @@
     "cliAutoPingWaitingForCli": "別のノードのCLIコマンドが終了するのを待ってからPingしています...",
     "cliAutoPingBusy": "別のノードのCLIコマンドはまだ実行中です。終了したらもう一度やり直してください。",
     "cliAutoPingAdvisory": "ルートがPingによって確認されていません。とにかくCLIを試してみてください。",
-    "repeaterCliNeedsAdminPassword": "リモートリピーターCLIには管理者パスワードが必要です。ファームウェアはACL管理なしでCLIを無視します—パスワードなしではなく、パスワードで続行を使用します。"
+    "repeaterCliNeedsAdminPassword": "リモートリピーターCLIには管理者パスワードが必要です。ファームウェアはACL管理なしでCLIを無視します—パスワードなしではなく、パスワードで続行を使用します。",
+    "readOnlyAuthTitle": "読み取り専用パスワード",
+    "readOnlyPasswordSavedIndicator": "読み取り専用パスワードが保存されました",
+    "changeReadOnlyPassword": "読み取り専用パスワードを変更する",
+    "readOnlyAuthModalHelp": "ステータス、テレメトリ、プッシュサブスクリプションにのみ使用されます。設定を変更することはできません。ファームウェアv1.19以降が必要です。ノードは再起動時にこれを保存せず、アクセスリストに空きスロットがない場合は拒否します。",
+    "saveReadOnlyPassword": "読み取り専用パスワード",
+    "gpsCliAdvertLocGet": "advert の位置ポリシーを読む",
+    "readOnlyPasswordSaved": "読み取り専用パスワードが保存されました。",
+    "gpsCliStatus": "GPSステータスを読む",
+    "gpsCliFix": "最後のGPS測位を読む",
+    "gpsCliDiag": "GPS診断情報を読み取る",
+    "gpsCliRef": "GPSガードのリファレンスを読む",
+    "gpsCliGuard": "GPSガードのステータスを読み取る",
+    "gpsCliFixStats": "GPSの初回測位時間統計を読み取る"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "アナウンス間隔(秒)",
@@ -7962,7 +7981,24 @@
     "floodDenied": "Flood 拒否",
     "regionsHint": "このリピーターから読み取った設定です。* はリージョン制限のない通信を示します。リージョンのルールは CLI で編集してください。",
     "regionsUnavailable": "このファームウェアはリージョン一覧のリモート読み取りに対応していません。シリアル接続で確認してください。",
-    "regionsTruncated": "ファームウェアの応答長制限により、ほかの設定済みリージョンが表示されていない可能性があります。完全な一覧はシリアル接続で確認してください。"
+    "regionsTruncated": "ファームウェアの応答長制限により、ほかの設定済みリージョンが表示されていない可能性があります。完全な一覧はシリアル接続で確認してください。",
+    "security": "セキュリティ",
+    "gps": "GPS",
+    "gpsSummary": "GPS測位、初回測位制限、ガードフェンス",
+    "securitySummary": "テレメトリとステータスの読み取り専用パスワード",
+    "advertLoc": "advert 内の位置",
+    "readOnlyPassword": "読み取り専用パスワード",
+    "gpsPeriod": "GPS周期（秒、0 = 連続）",
+    "gpsFirstFix": "初回修正タイムアウト（秒、0 = 無制限）",
+    "gpsFence": "GPSガードフェンス（ﾒｰﾄﾙ、0 = オフ）",
+    "roomPostHeading": "ルームサーバーとして投稿する",
+    "roomPostLabel": "メッセージ",
+    "roomPostHint": "ルームサーバーを投稿者としてメッセージを公開します。ルームは、他の投稿と同様に、ログインしているクライアントにメッセージをプッシュします。",
+    "roomPostSend": "メッセージを投稿",
+    "roomPostSent": "投稿",
+    "roomPostLimit": "コマンドプレフィックスを含む最大{{max}}バイト。",
+    "roomPostTooLong": "ルームの投稿は151バイトまでに制限されています。",
+    "roomPostFailed": "ルームサーバーが投稿を受け付けませんでした。"
   },
   "chatTranslation": {
     "translate": "メッセージを翻訳する",
@@ -8237,7 +8273,9 @@
       "power": "出力",
       "console": "コマンドコンソール",
       "notify": "通知",
-      "retry": "メッセージの再試行"
+      "retry": "メッセージの再試行",
+      "gps": "GPS",
+      "ui": "現場表示器[ゲンバヒョウジキ]"
     },
     "validation": {
       "required": "値を入力してください",
@@ -8247,7 +8285,8 @@
       "tooLong": "値が長すぎます。",
       "invalidChars": "改行は許可されていません。",
       "pinFormat": "6桁の数字を入力するか、ランダムな暗証番号を0にしてください。",
-      "invalidPreset": "infra、rooftop、または mobile を使用してください。"
+      "invalidPreset": "infra、rooftop、または mobile を使用してください。",
+      "invalidChoice": "リストされている値のいずれかを選択してください。"
     },
     "settings": {
       "ver": {
@@ -8340,6 +8379,68 @@
       "flood_retry_count": {
         "label": "フラッド再試行回数",
         "hint": "0～15。設定値0は、キューに入れられたフラッド再試行を破棄し、今後の再試行を停止します。"
+      },
+      "ble_name": {
+        "label": "Bluetooth 名称:",
+        "hint": "最大31バイト。MeshCoreの後にノード名を付ける場合は、空白のままにしてください。再起動後に有効になります。"
+      },
+      "adc_multiplier": {
+        "label": "ﾊﾞｯﾃﾘｰADC乗数",
+        "hint": "0～10、またはボードのデフォルトの場合は0。報告されたバッテリー電圧が間違っている場合にのみ調整してください。"
+      },
+      "buzzer": {
+        "label": "Buzzer",
+        "hint": "ブザー付きのボードのみ。"
+      },
+      "ui_show_clock": {
+        "label": "時計を表示(K)"
+      },
+      "ui_auto_off_delay": {
+        "label": "画面の自動オフ遅延（秒）",
+        "hint": "0は画面をオンのままにします。"
+      },
+      "ui_backlight_delay": {
+        "label": "バックライトの遅延（秒）",
+        "hint": "-1を設定するとバックライトが常にオンになります。-1未満に設定するとバックライトが無効になります。"
+      },
+      "ui_backlight_on_keys": {
+        "label": "キーを押すとバックライトが点灯"
+      },
+      "ui_backlight_on_msgs": {
+        "label": "新しいメッセージのバックライト"
+      },
+      "ui_auto_off_blank": {
+        "label": "電源がオフになると画面が真っ暗になる"
+      },
+      "ui_max_partial": {
+        "label": "最大部分更新回数",
+        "hint": "E-inkボードのみ。次回の画面起動時に適用されます。"
+      },
+      "ui_auto_off_keep_msgs": {
+        "label": "オフにしてもメッセージを表示したままにする"
+      },
+      "ui_nd_name": {
+        "label": "ステータス画面にノード名を表示する"
+      },
+      "ui_gps_action": {
+        "label": "ﾎﾞﾀﾝ動作",
+        "hint": "1回切り替える。"
+      },
+      "gps_period": {
+        "label": "GPS期間（秒）",
+        "hint": "0は継続的に追跡します。値は修正後に停止し、その間隔で再開します。これを保存すると、GPSも有効になります。"
+      },
+      "gps_firstfix": {
+        "label": "初回修正タイムアウト（秒）",
+        "hint": "0には制限がありません。起動後の最初の測位まで、定期的な測位を制限します。GPSを単独で有効にすることはありません。"
+      },
+      "gps_fence": {
+        "label": "GPSガードフェンス（メートル）",
+        "hint": "0にするとフェンスが無効になります。ガードがオンの間、その外側の修正は拒否されます。"
+      },
+      "advert_loc": {
+        "label": "advert 内の位置",
+        "hint": "なし、共有（GPS）、または設定（緯度と経度を設定）。"
       }
     },
     "confirm": {
@@ -8389,7 +8490,8 @@
       "temperature": "温度(℃)",
       "humidity": "湿度(%)",
       "voltage": "電圧(V)",
-      "pressure": "圧力 (hPa)"
+      "pressure": "圧力 (hPa)",
+      "movement": "移動（m）"
     },
     "leaseLabel": "サブスクリプションの長さ (分)",
     "leaseHint": "アプリがオフラインになると、センサーはこの時間が経過すると送信を停止します。",
@@ -8397,7 +8499,14 @@
     "lastPush": "最終更新日: {{time}}",
     "errorNoMetrics": "このセンサーは、選択された値を何も報告しません。最初にテレメトリを要求するか、しきい値を設定します。",
     "errorRejected": "センサーがサブスクリプションを拒否しました。ファームウェアのバージョンとログインを確認してください。",
-    "errorFailed": "センサーに到達できませんでした。もう一度やり直してください。"
+    "errorFailed": "センサーに到達できませんでした。もう一度やり直してください。",
+    "movementModeLabel": "GPSの動きを追跡する",
+    "enableLabelRepeater": "このリピーターからの更新をプッシュする",
+    "enableDescriptionRepeater": "リピーターは、値が以下の量を超えて変化した場合にテレメトリを送信します。リピーターのファームウェアv1.19以降が必要です。アプリは接続中にサブスクリプションを更新します。",
+    "repeaterHint": "リピーターにはデフォルトの flood スコープが必要です（またはその中でリクエストを受け取る必要があります）。",
+    "movementModeDescription": "このノードが少なくとも以下の距離を移動したときに測定値を送信します。値のしきい値の代わりに、テレメトリのGPS測位を使用します。",
+    "leaseHintRepeater": "アプリがオフラインになると、この時間（最長1時間）が経過した後にリピーターは送信を停止します。",
+    "movementHint": "最小距離をメートル単位で入力します。ノードは、管理者ログインにのみ移動の更新を送信します。読み取り専用ログインとゲストログインには、その位置情報は送信されません。"
   },
   "meshtasticExtraConfig": {
     "advancedHardware": "高度なハードウェア",

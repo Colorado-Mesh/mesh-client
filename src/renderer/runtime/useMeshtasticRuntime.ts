@@ -4142,8 +4142,8 @@ export function useMeshtasticRuntime() {
   }, [state.status]);
 
   const setConfig = useCallback(
-    async (config: unknown) => {
-      const dest = configureTargetNodeNumRef.current;
+    async (config: unknown, localOnly = false) => {
+      const dest = localOnly ? null : configureTargetNodeNumRef.current;
       const client = remoteAdminClientRef.current;
       if (dest != null && client) {
         await runRemoteAdminOp(() => client.setRemoteConfig(dest, config));
@@ -4155,31 +4155,37 @@ export function useMeshtasticRuntime() {
     [runRemoteAdminOp],
   );
 
-  const commitConfig = useCallback(async () => {
-    const dest = configureTargetNodeNumRef.current;
-    const client = remoteAdminClientRef.current;
-    if (dest != null && client) {
-      await runRemoteAdminOp(() => client.commitRemoteEdit(dest));
-      await refreshRemoteConfigSnapshot(dest, 'radio', { force: true });
-      return;
-    }
-    if (!deviceRef.current) return;
-    await deviceRef.current.commitEditSettings();
-  }, [refreshRemoteConfigSnapshot, runRemoteAdminOp]);
+  const commitConfig = useCallback(
+    async (localOnly = false) => {
+      const dest = localOnly ? null : configureTargetNodeNumRef.current;
+      const client = remoteAdminClientRef.current;
+      if (dest != null && client) {
+        await runRemoteAdminOp(() => client.commitRemoteEdit(dest));
+        await refreshRemoteConfigSnapshot(dest, 'radio', { force: true });
+        return;
+      }
+      if (!deviceRef.current) return;
+      await deviceRef.current.commitEditSettings();
+    },
+    [refreshRemoteConfigSnapshot, runRemoteAdminOp],
+  );
 
   const setDeviceChannel = useCallback(
-    async (args: {
-      index: number;
-      role: number;
-      settings: {
-        name: string;
-        psk: Uint8Array;
-        uplinkEnabled: boolean;
-        downlinkEnabled: boolean;
-        positionPrecision: number;
-      };
-    }) => {
-      const dest = configureTargetNodeNumRef.current;
+    async (
+      args: {
+        index: number;
+        role: number;
+        settings: {
+          name: string;
+          psk: Uint8Array;
+          uplinkEnabled: boolean;
+          downlinkEnabled: boolean;
+          positionPrecision: number;
+        };
+      },
+      localOnly = false,
+    ) => {
+      const dest = localOnly ? null : configureTargetNodeNumRef.current;
       const client = remoteAdminClientRef.current;
       const channel: unknown = createMeshtasticMessage(meshtasticChannelProtobuf.ChannelSchema, {
         index: args.index,
@@ -4205,8 +4211,8 @@ export function useMeshtasticRuntime() {
   );
 
   const clearChannel = useCallback(
-    async (index: number) => {
-      const dest = configureTargetNodeNumRef.current;
+    async (index: number, localOnly = false) => {
+      const dest = localOnly ? null : configureTargetNodeNumRef.current;
       const client = remoteAdminClientRef.current;
       if (dest != null && client) {
         const channel: unknown = createMeshtasticMessage(meshtasticChannelProtobuf.ChannelSchema, {
@@ -4225,12 +4231,13 @@ export function useMeshtasticRuntime() {
   const applyChannelSet = useCallback(
     async (
       parsed: ParsedChannelSet,
-      options?: { applyLora?: boolean },
+      options?: { applyLora?: boolean; localOnly?: boolean },
     ): Promise<ApplyChannelSetResult> => {
       if (!deviceRef.current) {
         throw new Error('Not connected to a device');
       }
 
+      const localOnly = options?.localOnly === true;
       const applyLora =
         options?.applyLora ?? (parsed.mode === 'replace' && parsed.loraConfig != null);
 
@@ -4256,15 +4263,19 @@ export function useMeshtasticRuntime() {
               ? settings.index
               : i;
           usedIndexes.add(index);
-          await setDeviceChannel({
-            index,
-            role: index === 0 ? MESHTASTIC_CHANNEL_ROLE.PRIMARY : MESHTASTIC_CHANNEL_ROLE.SECONDARY,
-            settings,
-          });
+          await setDeviceChannel(
+            {
+              index,
+              role:
+                index === 0 ? MESHTASTIC_CHANNEL_ROLE.PRIMARY : MESHTASTIC_CHANNEL_ROLE.SECONDARY,
+              settings,
+            },
+            localOnly,
+          );
           applied++;
         }
         for (let i = 0; i < 8; i++) {
-          if (!usedIndexes.has(i)) await clearChannel(i);
+          if (!usedIndexes.has(i)) await clearChannel(i, localOnly);
         }
         return applied;
       };
@@ -4300,11 +4311,14 @@ export function useMeshtasticRuntime() {
             throw new Error('No free channel slots');
           }
           reserved.add(freeIndex);
-          await setDeviceChannel({
-            index: freeIndex,
-            role: MESHTASTIC_CHANNEL_ROLE.SECONDARY,
-            settings,
-          });
+          await setDeviceChannel(
+            {
+              index: freeIndex,
+              role: MESHTASTIC_CHANNEL_ROLE.SECONDARY,
+              settings,
+            },
+            localOnly,
+          );
           applied++;
         }
         return { applied, skipped: skippedEntries };
@@ -4323,19 +4337,23 @@ export function useMeshtasticRuntime() {
               value: meshtasticLoraConfigToProtobuf(parsed.loraConfig),
             },
           }),
+          localOnly,
         );
       }
-      await commitConfig();
+      await commitConfig(localOnly);
       return { appliedCount, skipped };
     },
     [setDeviceChannel, clearChannel, setConfig, commitConfig],
   );
 
   const setOwner = useCallback(
-    async (owner: { longName: string; shortName: string; isLicensed: boolean }) => {
+    async (
+      owner: { longName: string; shortName: string; isLicensed: boolean },
+      localOnly = false,
+    ) => {
       assertMeshtasticShortNameValid(owner.shortName);
       assertMeshtasticLongNameValid(owner.longName);
-      const dest = configureTargetNodeNumRef.current;
+      const dest = localOnly ? null : configureTargetNodeNumRef.current;
       const client = remoteAdminClientRef.current;
       const user: unknown = createMeshtasticMessage(meshtasticMeshProtobuf.UserSchema, {
         longName: owner.longName,
@@ -4360,8 +4378,9 @@ export function useMeshtasticRuntime() {
         deviceOwner,
         nodeNum: state.myNodeNum > 0 ? state.myNodeNum : null,
         publicKey: securityConfig?.publicKey,
-        applyChannelSet,
-        setOwner,
+        applyChannelSet: (parsed, options) =>
+          applyChannelSet(parsed, { ...options, localOnly: true }),
+        setOwner: (owner) => setOwner(owner, true),
       }),
     [loraConfig, deviceOwner, state.myNodeNum, securityConfig, applyChannelSet, setOwner],
   );

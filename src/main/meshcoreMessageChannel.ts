@@ -9,28 +9,33 @@ export const MESHCORE_MESSAGE_CHANNEL_SQL = `CASE
   ELSE channel_idx END`;
 
 /**
- * Delete one channel's messages for this radio.
+ * Delete one profile's channel messages for this radio.
  * `radioNodeId` <= 0 means the radio is unknown: only historical rows with no
  * `radio_node_id` are removed. A positive id also removes those unscoped rows
  * (they cannot be attributed) and keeps rows stamped for a different radio.
+ * `identity_id = ''` matches only the offline id.
  */
 export function clearMeshcoreMessagesByChannel(
   db: NodeSqliteDB,
+  identityId: string,
   channelIndex: number,
   radioNodeId: number,
 ) {
-  if (radioNodeId > 0) {
-    return db
-      .prepareOnce(
-        `DELETE FROM meshcore_messages WHERE ${MESHCORE_MESSAGE_CHANNEL_SQL} = ? AND (radio_node_id IS NULL OR radio_node_id = ?)`,
-      )
-      .run(channelIndex, radioNodeId);
-  }
-  return db
+  const radioSql =
+    radioNodeId > 0
+      ? '(radio_node_id IS NULL OR radio_node_id = @radio_node_id)'
+      : 'radio_node_id IS NULL';
+  const result = db
     .prepareOnce(
-      `DELETE FROM meshcore_messages WHERE ${MESHCORE_MESSAGE_CHANNEL_SQL} = ? AND radio_node_id IS NULL`,
+      `DELETE FROM meshcore_messages WHERE ${mtMcIdentityMatchSql()} AND ${MESHCORE_MESSAGE_CHANNEL_SQL} = @channel_index AND ${radioSql}`,
     )
-    .run(channelIndex);
+    .run({
+      identity_id: identityId,
+      offline_identity_id: OFFLINE_MESHCORE_IDENTITY_ID,
+      channel_index: channelIndex,
+      radio_node_id: radioNodeId,
+    });
+  return { changes: Number(result.changes) };
 }
 
 export function validateMeshcoreMessageLocalOrder(localOrder: unknown): void {

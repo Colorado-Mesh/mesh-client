@@ -4070,7 +4070,13 @@
     "anonBasicBridgeUart": "Jembatan UART diaktifkan",
     "anonBasicBridgeEspNow": "Jembatan ESP-NOW diaktifkan",
     "anonBasicReadFailed": "Tidak dapat membaca jam jarak jauh.",
-    "anonBasicUnsupported": "Firmware ini tidak mendukung kueri jam anonim."
+    "anonBasicUnsupported": "Firmware ini tidak mendukung kueri jam anonim.",
+    "statsErrorFlags": {
+      "full": "Pengiriman paket gagal (kolam memori penuh)",
+      "cadTimeout": "Ditransmisikan ke saluran yang sibuk",
+      "startRxTimeout": "Radio tidak dalam mode penerimaan",
+      "invalidText": "Menolak teks dengan pengodean yang tidak valid"
+    }
   },
   "nodeInfoBody": {
     "longName": "Nama Panjang",
@@ -5773,7 +5779,20 @@
     "cliAutoPingWaitingForCli": "Menunggu perintah CLI node lain selesai sebelum Ping...",
     "cliAutoPingBusy": "Perintah CLI node lain masih berjalan; coba lagi saat selesai.",
     "cliAutoPingAdvisory": "Rute tidak dikonfirmasi oleh Ping; tetap mencoba CLI.",
-    "repeaterCliNeedsAdminPassword": "Pengulang jarak jauh CLI memerlukan kata sandi admin. Firmware mengabaikan CLI tanpa admin ACL — gunakan Lanjutkan dengan kata sandi, bukan Tanpa kata sandi."
+    "repeaterCliNeedsAdminPassword": "Pengulang jarak jauh CLI memerlukan kata sandi admin. Firmware mengabaikan CLI tanpa admin ACL — gunakan Lanjutkan dengan kata sandi, bukan Tanpa kata sandi.",
+    "readOnlyAuthTitle": "Kata sandi hanya baca",
+    "saveReadOnlyPassword": "Kata sandi hanya baca",
+    "readOnlyAuthModalHelp": "Hanya digunakan untuk status, telemetri, dan langganan push; tidak dapat mengubah pengaturan. Memerlukan firmware v1.19 atau yang lebih baru. Node tidak menyimpannya saat reboot dan menolaknya saat daftar aksesnya tidak memiliki slot kosong.",
+    "readOnlyPasswordSavedIndicator": "Kata sandi baca-saja disimpan",
+    "changeReadOnlyPassword": "Ubah kata sandi baca-saja",
+    "gpsCliAdvertLocGet": "Baca kebijakan lokasi advert",
+    "gpsCliStatus": "Baca status GPS",
+    "readOnlyPasswordSaved": "Kata sandi baca-saja disimpan.",
+    "gpsCliFix": "Baca penentuan posisi GPS terakhir",
+    "gpsCliRef": "Baca referensi GPS Guard",
+    "gpsCliDiag": "Baca diagnostik GPS",
+    "gpsCliFixStats": "Membaca statistik waktu GPS hingga penentuan posisi pertama",
+    "gpsCliGuard": "Baca status GPS Guard"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Interval pengumuman (detik)",
@@ -7962,7 +7981,24 @@
     "floodDenied": "Flood diblokir",
     "regionsHint": "Dibaca dari repeater ini. * berarti lalu lintas tanpa batasan wilayah. Edit aturan wilayah melalui CLI.",
     "regionsUnavailable": "Firmware ini tidak mendukung pembacaan daftar wilayah dari jarak jauh. Periksa wilayah melalui koneksi serial.",
-    "regionsTruncated": "Firmware membatasi panjang balasan ini; mungkin ada wilayah lain yang sudah dikonfigurasi. Gunakan koneksi serial untuk melihat daftar lengkap."
+    "regionsTruncated": "Firmware membatasi panjang balasan ini; mungkin ada wilayah lain yang sudah dikonfigurasi. Gunakan koneksi serial untuk melihat daftar lengkap.",
+    "security": "Jaminan",
+    "gps": "GPS",
+    "securitySummary": "Kata sandi baca-saja untuk telemetri dan status",
+    "gpsSummary": "Pencarian GPS, batas penentuan posisi pertama, dan pagar pengaman",
+    "advertLoc": "Lokasi dalam advert",
+    "readOnlyPassword": "Kata sandi hanya baca",
+    "gpsPeriod": "Periode GPS (detik, 0 = terus-menerus)",
+    "gpsFirstFix": "Batas waktu perbaikan pertama (detik, 0 = tanpa batas)",
+    "gpsFence": "Pagar pengaman GPS (meter, 0 = mati)",
+    "roomPostHeading": "Posting sebagai server ruang",
+    "roomPostLabel": "Pesan",
+    "roomPostHint": "Memublikasikan pesan dengan server ruang sebagai penulisnya. Ruangan mengirimkannya ke klien yang masuk seperti postingan lainnya.",
+    "roomPostLimit": "Hingga {{max}} byte, termasuk awalan perintah.",
+    "roomPostSent": "Diposting",
+    "roomPostSend": "Kirim pesan",
+    "roomPostTooLong": "Postingan ruang dibatasi hingga 151 byte.",
+    "roomPostFailed": "Server ruang tidak menerima postingan."
   },
   "chatTranslation": {
     "translate": "Terjemahkan pesan",
@@ -8237,7 +8273,9 @@
       "power": "Kuasa",
       "console": "Konsol perintah",
       "notify": "Notifikasi",
-      "retry": "Percobaan ulang pesan"
+      "retry": "Percobaan ulang pesan",
+      "gps": "GPS",
+      "ui": "Layar perangkat"
     },
     "validation": {
       "required": "Masukan nilai",
@@ -8247,7 +8285,8 @@
       "tooLong": "Nilai terlalu panjang.",
       "invalidChars": "Pemutusan saluran tidak diperbolehkan.",
       "pinFormat": "Masukkan 6 digit, atau 0 untuk PIN acak.",
-      "invalidPreset": "Gunakan infra, rooftop, atau mobile."
+      "invalidPreset": "Gunakan infra, rooftop, atau mobile.",
+      "invalidChoice": "Pilih salah satu nilai yang tercantum."
     },
     "settings": {
       "ver": {
@@ -8340,6 +8379,68 @@
       "flood_retry_count": {
         "label": "Jumlah percobaan ulang Flood",
         "hint": "0 hingga 15. Pengaturan 0 membatalkan upaya pengiriman ulang flood yang sedang menunggu dan menghentikan upaya pengiriman ulang berikutnya."
+      },
+      "ble_name": {
+        "label": "Nama Bluetooth",
+        "hint": "Maksimal 31 byte. Biarkan kosong untuk menggunakan MeshCore diikuti dengan nama node. Berlaku setelah reboot."
+      },
+      "adc_multiplier": {
+        "label": "Pengganda ADC baterai",
+        "hint": "0 hingga 10, atau 0 untuk pengaturan default papan. Sesuaikan hanya jika tegangan baterai yang dilaporkan salah."
+      },
+      "buzzer": {
+        "label": "Bel Tet",
+        "hint": "Hanya pada papan sirkuit dengan bel."
+      },
+      "ui_show_clock": {
+        "label": "Tampilkan jam"
+      },
+      "ui_auto_off_delay": {
+        "hint": "0 membuat layar tetap menyala.",
+        "label": "Penundaan mati otomatis layar (detik)"
+      },
+      "ui_backlight_delay": {
+        "label": "Penundaan lampu latar (detik)",
+        "hint": "-1 membuat lampu latar selalu menyala; kurang dari -1 menonaktifkannya."
+      },
+      "ui_backlight_on_msgs": {
+        "label": "Lampu latar pada pesan baru"
+      },
+      "ui_backlight_on_keys": {
+        "label": "Lampu latar menyala saat tombol ditekan"
+      },
+      "ui_auto_off_blank": {
+        "label": "Layar kosong saat mati"
+      },
+      "ui_auto_off_keep_msgs": {
+        "label": "Pertahankan agar pesan tetap terlihat saat layar mati"
+      },
+      "ui_max_partial": {
+        "label": "Penyegaran parsial maksimum",
+        "hint": "Hanya papan E-ink. Berlaku saat layar diaktifkan berikutnya."
+      },
+      "ui_nd_name": {
+        "label": "Tampilkan nama node di layar status"
+      },
+      "gps_period": {
+        "label": "Periode GPS (detik)",
+        "hint": "0 melacak secara terus-menerus. Nilai berhenti setelah perbaikan dan dilanjutkan pada interval tersebut. Menyimpan ini juga mengaktifkan GPS."
+      },
+      "ui_gps_action": {
+        "hint": "tombol geser atau sekali.",
+        "label": "Tindakan tombol GPS"
+      },
+      "gps_firstfix": {
+        "label": "Batas waktu perbaikan pertama (detik)",
+        "hint": "0 tidak memiliki batas. Membatasi akuisisi berkala hingga perbaikan pertama sejak booting. Tidak mengaktifkan GPS dengan sendirinya."
+      },
+      "gps_fence": {
+        "label": "Batas pengaman GPS (meter)",
+        "hint": "0 menonaktifkan pagar. Perbaikan di luarnya ditolak saat pelindung aktif."
+      },
+      "advert_loc": {
+        "label": "Lokasi dalam advert",
+        "hint": "tidak ada, bagikan (GPS), atau preferensi (lintang dan bujur yang dikonfigurasi)."
       }
     },
     "confirm": {
@@ -8389,7 +8490,8 @@
       "temperature": "Suhu (°C)",
       "humidity": "Kelembapan (%)",
       "voltage": "Tegangan (V)",
-      "pressure": "Tekanan (hPa)"
+      "pressure": "Tekanan (hPa)",
+      "movement": "Pergerakan (m)"
     },
     "leaseLabel": "Durasi berlangganan (menit)",
     "leaseHint": "Jika aplikasi offline, sensor akan berhenti mengirim setelah jangka waktu tersebut.",
@@ -8397,7 +8499,14 @@
     "lastPush": "Pembaruan terakhir pada {{time}}",
     "errorNoMetrics": "Sensor ini tidak melaporkan nilai apa pun yang dipilih. Minta telemetri terlebih dahulu atau tetapkan ambang batas.",
     "errorRejected": "Sensor menolak berlangganan. Periksa versi firmware dan login Anda.",
-    "errorFailed": "Tidak dapat menjangkau sensor. Coba lagi."
+    "errorFailed": "Tidak dapat menjangkau sensor. Coba lagi.",
+    "movementModeLabel": "Lacak pergerakan GPS",
+    "enableLabelRepeater": "Kirim pembaruan dari repeater ini",
+    "enableDescriptionRepeater": "Repeater mengirimkan telemetri ketika nilai berubah lebih dari jumlah di bawah ini. Memerlukan firmware repeater v1.19 atau yang lebih baru. Aplikasi memperbarui langganan saat terhubung.",
+    "repeaterHint": "Repeater harus memiliki cakupan flood default (atau menerima permintaan di dalamnya).",
+    "movementModeDescription": "Kirim pembacaan saat node ini bergerak setidaknya sejauh jarak di bawah ini. Menggunakan penentuan posisi GPS dalam telemetrinya, bukan ambang nilai.",
+    "movementHint": "Masukkan jarak minimum dalam meter. Node hanya mengirim pembaruan pergerakan ke akun admin; akun baca-saja dan tamu tidak menerima lokasinya.",
+    "leaseHintRepeater": "Jika aplikasi offline, repeater berhenti mengirim setelah jangka waktu ini (maksimum satu jam)."
   },
   "meshtasticExtraConfig": {
     "advancedHardware": "Perangkat keras tingkat lanjut",

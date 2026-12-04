@@ -11,6 +11,7 @@
 import { type ChannelIdentityProtocol, isChannelIdentityKey } from '../shared/channelIdentityKey';
 import type { NodeSqliteDB } from './db-compat';
 import { MESHCORE_MESSAGE_CHANNEL_SQL } from './meshcoreMessageChannel';
+import { mtMcIdentityMatchSql, offlineIdentityIdForMtMcProtocol } from './mtMcIdentityDb';
 
 export interface ChannelKeyBackfillEntry {
   index: number;
@@ -59,21 +60,31 @@ export function backfillChannelKeys(
  */
 export function clearMeshtasticMessagesByChannel(
   db: NodeSqliteDB,
+  identityId: string,
   channelIndex: number,
   radioNodeId: number,
   channelKey: unknown,
 ): { changes: number } {
   if (!isChannelIdentityKey(channelKey)) return { changes: 0 };
-  return clearChannelMessagesByKey(db, 'meshtastic', channelIndex, radioNodeId, channelKey);
+  return clearChannelMessagesByKey(
+    db,
+    'meshtastic',
+    identityId,
+    channelIndex,
+    radioNodeId,
+    channelKey,
+  );
 }
 
 /**
- * Delete a channel's history: every row carrying `channelKey`, plus unkeyed rows in `channelIndex`
- * that belong to this radio (or to no radio). Rows keyed to a different channel are kept.
+ * Delete one profile's channel history: every row carrying `channelKey`, plus unkeyed rows in
+ * `channelIndex` that belong to this radio (or to no radio). Rows keyed to a different channel,
+ * and rows in another profile, are kept. `identity_id = ''` matches only the offline id.
  */
 export function clearChannelMessagesByKey(
   db: NodeSqliteDB,
   protocol: ChannelIdentityProtocol,
+  identityId: string,
   channelIndex: number,
   radioNodeId: number,
   channelKey: string,
@@ -81,9 +92,16 @@ export function clearChannelMessagesByKey(
   const { table, channelSql } = tableSql(protocol);
   const result = db
     .prepareOnce(
-      `DELETE FROM ${table} WHERE channel_key = ? OR (channel_key IS NULL AND ${channelSql} = ? ` +
-        'AND (radio_node_id IS NULL OR radio_node_id = ?))',
+      `DELETE FROM ${table} WHERE ${mtMcIdentityMatchSql()} AND (` +
+        `channel_key = @channel_key OR (channel_key IS NULL AND ${channelSql} = @channel_index ` +
+        'AND (radio_node_id IS NULL OR radio_node_id = @radio_node_id)))',
     )
-    .run(channelKey, channelIndex, radioNodeId > 0 ? radioNodeId : -1);
+    .run({
+      identity_id: identityId,
+      offline_identity_id: offlineIdentityIdForMtMcProtocol(protocol),
+      channel_key: channelKey,
+      channel_index: channelIndex,
+      radio_node_id: radioNodeId > 0 ? radioNodeId : -1,
+    });
   return { changes: Number(result.changes) };
 }

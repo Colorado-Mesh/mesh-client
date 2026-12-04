@@ -4070,7 +4070,13 @@
     "anonBasicBridgeUart": "UART köprüsü etkinleştirildi",
     "anonBasicBridgeEspNow": "ESP-NOW köprüsü etkinleştirildi",
     "anonBasicReadFailed": "Uzak saat okunamadı.",
-    "anonBasicUnsupported": "Bu ürün yazılımı anonim saat sorgularını desteklemiyor."
+    "anonBasicUnsupported": "Bu ürün yazılımı anonim saat sorgularını desteklemiyor.",
+    "statsErrorFlags": {
+      "full": "Paket gönderilemedi (bellek havuzu dolu)",
+      "cadTimeout": "Meşgul bir kanala iletildi",
+      "startRxTimeout": "Telsiz alıcı modunda değildi",
+      "invalidText": "Geçersiz kodlamaya sahip bir metin reddedildi"
+    }
   },
   "nodeInfoBody": {
     "longName": "Uzun Ad",
@@ -5773,7 +5779,20 @@
     "cliAutoPingWaitingForCli": "Ping atmadan önce başka bir düğümün CLI komutunun bitmesi bekleniyor…",
     "cliAutoPingBusy": "Başka bir düğümün CLI komutu hala çalışıyor; bittiğinde tekrar deneyin.",
     "cliAutoPingAdvisory": "Güzergâh Ping tarafından onaylanmadı; yine de CLI deneniyor.",
-    "repeaterCliNeedsAdminPassword": "Uzaktan tekrarlayıcı CLI bir yönetici parolasına ihtiyaç duyar. Bellenim, ACL yöneticisi olmadan CLI'yi yok sayar — Parola olmadan değil, bir parola ile devam et seçeneğini kullanın."
+    "repeaterCliNeedsAdminPassword": "Uzaktan tekrarlayıcı CLI bir yönetici parolasına ihtiyaç duyar. Bellenim, ACL yöneticisi olmadan CLI'yi yok sayar — Parola olmadan değil, bir parola ile devam et seçeneğini kullanın.",
+    "readOnlyAuthTitle": "Salt okunur parola",
+    "readOnlyAuthModalHelp": "Yalnızca durum, telemetri ve anlık bildirim abonelikleri için kullanılır; ayarları değiştiremez. v1.19 veya daha yeni bir ürün yazılımı gerekir. Düğüm bunu yeniden başlatmalar arasında kaydetmez ve erişim listesinde boş yuva yokken bunu reddeder.",
+    "readOnlyPasswordSavedIndicator": "Salt okunur parola kaydedildi",
+    "changeReadOnlyPassword": "Salt okunur parolayı değiştirin",
+    "saveReadOnlyPassword": "Salt okunur parola",
+    "readOnlyPasswordSaved": "Salt okunur parola kaydedildi.",
+    "gpsCliAdvertLocGet": "advert konum ilkesini okuyun",
+    "gpsCliStatus": "GPS durumunu okuma",
+    "gpsCliFix": "Son GPS konumunu okuyun",
+    "gpsCliDiag": "GPS tanılamasını okuyun",
+    "gpsCliFixStats": "İlk konum belirleme süresine ilişkin GPS istatistiklerini okuma",
+    "gpsCliRef": "GPS koruması referansını okuyun",
+    "gpsCliGuard": "GPS koruma durumunu okuma"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Anons aralığı (saniye)",
@@ -7962,7 +7981,24 @@
     "floodDenied": "Flood engelli",
     "regionsHint": "Bu tekrarlayıcıdan okundu. * bölge kısıtlaması olmayan trafiği belirtir. Bölge kurallarını CLI üzerinden düzenleyin.",
     "regionsUnavailable": "Bu ürün yazılımı bölge listesinin uzaktan okunmasını desteklemiyor. Bölgeleri seri bağlantı üzerinden kontrol edin.",
-    "regionsTruncated": "Ürün yazılımı yanıt uzunluğunu sınırladı; yapılandırılmış başka bölgeler olabilir. Tam listeyi seri bağlantı üzerinden görüntüleyin."
+    "regionsTruncated": "Ürün yazılımı yanıt uzunluğunu sınırladı; yapılandırılmış başka bölgeler olabilir. Tam listeyi seri bağlantı üzerinden görüntüleyin.",
+    "security": "Güvenlik",
+    "securitySummary": "Telemetri ve durum için salt okunur parola",
+    "gps": "GPS",
+    "advertLoc": "advert içindeki konum",
+    "gpsSummary": "GPS sinyal alımı, ilk konum belirleme sınırı ve koruma çiti",
+    "readOnlyPassword": "Salt okunur parola",
+    "gpsPeriod": "GPS periyodu (saniye, 0 = sürekli)",
+    "gpsFirstFix": "İlk düzeltme zaman aşımı (saniye, 0 = sınırsız)",
+    "gpsFence": "GPS koruma sınırı (metre, 0 = kapalı)",
+    "roomPostHeading": "Oda sunucusu olarak gönderin",
+    "roomPostLabel": "Mesaj",
+    "roomPostHint": "Oda sunucusunu yazar olarak gösteren bir mesaj yayınlar. Oda, diğer tüm gönderiler gibi bunu da oturum açmış istemcilere iletir.",
+    "roomPostSend": "Mesajı gönder",
+    "roomPostLimit": "Komut öneki dâhil olmak üzere en fazla {{max}} bayt.",
+    "roomPostSent": "Gönderildi",
+    "roomPostTooLong": "Oda gönderileri 151 baytla sınırlıdır.",
+    "roomPostFailed": "Oda sunucusu gönderiyi kabul etmedi."
   },
   "chatTranslation": {
     "translate": "Mesajı çevir",
@@ -8237,7 +8273,9 @@
       "power": "Güç",
       "console": "Komuta konsolu",
       "notify": "Bildirimler",
-      "retry": "Mesaj yeniden denemeleri"
+      "retry": "Mesaj yeniden denemeleri",
+      "ui": "Cihaz ekranı",
+      "gps": "GPS"
     },
     "validation": {
       "required": "Bir değer girin",
@@ -8247,7 +8285,8 @@
       "tooLong": "Değer fazla uzun.",
       "invalidChars": "Satır sonlarına izin verilmez.",
       "pinFormat": "Rastgele bir PIN kodu için 6 basamak veya 0 girin.",
-      "invalidPreset": "infra, rooftop veya mobile kullanın."
+      "invalidPreset": "infra, rooftop veya mobile kullanın.",
+      "invalidChoice": "Listelenen değerlerden birini seçin."
     },
     "settings": {
       "ver": {
@@ -8340,6 +8379,68 @@
       "flood_retry_count": {
         "label": "Yoğun istek yeniden deneme sayısı",
         "hint": "0 ila 15. 0 ayarı, kuyruğa alınmış yayılma yeniden denemelerini iptal eder ve gelecekteki yeniden denemeleri durdurur."
+      },
+      "ble_name": {
+        "label": "Bluetooth adı",
+        "hint": "En fazla 31 bayt. MeshCore ve ardından düğüm adını kullanmak için boş bırakın. Yeniden başlatma işleminden sonra geçerli olur."
+      },
+      "adc_multiplier": {
+        "label": "Akü ADC çarpanı",
+        "hint": "0 ila 10 veya kart varsayılanı için 0. Yalnızca bildirilen akü voltajı yanlış olduğunda ayarlayın."
+      },
+      "buzzer": {
+        "label": "Sesli ikaz",
+        "hint": "Sadece sesli uyarıcı bulunan panolarda."
+      },
+      "ui_show_clock": {
+        "label": "& Saati göster"
+      },
+      "ui_auto_off_delay": {
+        "label": "Ekranın otomatik kapanma gecikmesi (saniye)",
+        "hint": "0 ekranı açık tutar."
+      },
+      "ui_backlight_delay": {
+        "label": "Arka ışık gecikmesi (saniye)",
+        "hint": "-1 değeri arka plan aydınlatmasını daima açık tutar; -1'den küçük değerler ise arka plan aydınlatmasını devre dışı bırakır."
+      },
+      "ui_backlight_on_keys": {
+        "label": "Tuşa basıldığında arka aydınlatma"
+      },
+      "ui_backlight_on_msgs": {
+        "label": "Yeni mesajlarda arka ışık"
+      },
+      "ui_auto_off_blank": {
+        "label": "Kapatıldığında ekran boş"
+      },
+      "ui_auto_off_keep_msgs": {
+        "label": "Kapatıldığında mesajları görünür tutun"
+      },
+      "ui_max_partial": {
+        "label": "Maksimum kısmi yenileme sayısı",
+        "hint": "Yalnızca e-mürekkep panoları. Bir sonraki ekran uyanmasında geçerlidir."
+      },
+      "ui_nd_name": {
+        "label": "Durum ekranında düğüm adını göster"
+      },
+      "ui_gps_action": {
+        "label": "Düğme eylemi",
+        "hint": "bir kez açıp kapatın."
+      },
+      "gps_period": {
+        "label": "GPS süresi (saniye)",
+        "hint": "0 sürekli izler. Bir değer, bir düzeltmeden sonra durur ve bu aralıkta devam eder. Bunun kaydedilmesi GPS'i de etkinleştirir."
+      },
+      "gps_firstfix": {
+        "label": "İlk düzeltme zaman aşımı (saniye)",
+        "hint": "0'ın sınırı yoktur. Önyüklemeden sonraki ilk düzeltmeye kadar periyodik bir alımı sınırlar. GPS'i kendi başına etkinleştirmez."
+      },
+      "gps_fence": {
+        "label": "GPS koruma sınırı (metre)",
+        "hint": "0, bariyeri devre dışı bırakır. Koruma açıkken bunun dışındaki bir düzeltme reddedilir."
+      },
+      "advert_loc": {
+        "label": "advert içindeki konum",
+        "hint": "yok, paylaş (GPS) veya tercihler (yapılandırılmış enlem ve boylam)."
       }
     },
     "confirm": {
@@ -8389,7 +8490,8 @@
       "temperature": "Sıcaklık (°C)",
       "humidity": "Nem (%)",
       "voltage": "Gerilim (V)",
-      "pressure": "Basınç (hPa)"
+      "pressure": "Basınç (hPa)",
+      "movement": "Hareket (m)"
     },
     "leaseLabel": "Abonelik süresi (dakika)",
     "leaseHint": "Uygulama çevrimdışı olursa sensör bu kadar süre sonra gönderimi durdurur.",
@@ -8397,7 +8499,14 @@
     "lastPush": "Son güncelleme: {{time}}",
     "errorNoMetrics": "Bu sensör seçilen değerlerden hiçbirini raporlamaz. Önce telemetri isteyin veya bir eşik ayarlayın.",
     "errorRejected": "Sensör aboneliği reddetti. Ürün yazılımı sürümünü ve oturum açma bilgilerinizi kontrol edin.",
-    "errorFailed": "Sensöre ulaşılamadı. Tekrar deneyin."
+    "errorFailed": "Sensöre ulaşılamadı. Tekrar deneyin.",
+    "movementModeLabel": "GPS hareketini takip edin",
+    "enableLabelRepeater": "Bu tekrarlayıcıdan güncellemeleri gönderin",
+    "enableDescriptionRepeater": "Tekrarlayıcı, bir değer aşağıdaki miktarlardan daha fazla değiştiğinde telemetri gönderir. Yineleyici ürün yazılımı v1.19 veya daha yeni bir sürüm gerekir. Uygulama, bağlıyken aboneliği yeniler.",
+    "repeaterHint": "Yineleyicinin varsayılan bir flood kapsamı olmalıdır (veya isteği bu kapsam içinde almalıdır).",
+    "movementModeDescription": "Bu düğüm en az aşağıdaki mesafeyi kat ettiğinde bir okuma gönderin. Değer eşikleri yerine telemetrisinde GPS konumunu kullanır.",
+    "leaseHintRepeater": "Uygulama çevrim dışı olursa tekrarlayıcı bu süre sonunda (en fazla bir saat) göndermeyi durdurur.",
+    "movementHint": "Minimum mesafeyi metre cinsinden girin. Düğüm, hareket güncellemelerini yalnızca bir yönetici oturum açmasına gönderir; salt okunur ve misafir oturum açmaları konumunu almaz."
   },
   "meshtasticExtraConfig": {
     "advancedHardware": "Gelişmiş donanım",

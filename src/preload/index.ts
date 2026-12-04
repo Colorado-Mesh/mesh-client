@@ -441,8 +441,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     pruneReticulumIdentityActivityByAge: (days: number) =>
       ipcRenderer.invoke('db:pruneReticulumIdentityActivityByAge', days),
     deleteNodesBatch: (nodeIds: number[]) => ipcRenderer.invoke('db:deleteNodesBatch', nodeIds),
-    clearMessagesByChannel: (channel: number, radioNodeId?: number, channelKey?: string) =>
-      ipcRenderer.invoke('db:clearMessagesByChannel', channel, radioNodeId, channelKey),
+    clearMessagesByChannel: (
+      channel: number,
+      radioNodeId: number | undefined,
+      channelKey: string | undefined,
+      identityId: string,
+    ) =>
+      ipcRenderer.invoke('db:clearMessagesByChannel', channel, radioNodeId, channelKey, identityId),
     clearMeshtasticDmMessages: (identityId: string, peerNodeId: number, ownNodeIds?: number[]) =>
       ipcRenderer.invoke('db:clearMeshtasticDmMessages', identityId, peerNodeId, ownNodeIds),
     backfillChannelKeys: (
@@ -809,9 +814,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
     clearMeshcoreMessagesByChannel: (
       channelIdx: number,
       radioNodeId: number,
-      channelKey?: string,
+      channelKey: string | undefined,
+      identityId: string,
     ) =>
-      ipcRenderer.invoke('db:clearMeshcoreMessagesByChannel', channelIdx, radioNodeId, channelKey),
+      ipcRenderer.invoke(
+        'db:clearMeshcoreMessagesByChannel',
+        channelIdx,
+        radioNodeId,
+        channelKey,
+        identityId,
+      ),
     clearMeshcoreDmMessages: (identityId: string, peerNodeId: number, ownNodeIds?: number[]) =>
       ipcRenderer.invoke('db:clearMeshcoreDmMessages', identityId, peerNodeId, ownNodeIds),
     clearMeshcoreContacts: (identityId: string) =>

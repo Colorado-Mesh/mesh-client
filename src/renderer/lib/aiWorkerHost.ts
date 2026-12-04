@@ -13,7 +13,7 @@ export interface AiWorkerGenerateOptions {
   keepAlive?: boolean;
 }
 
-// Wllama v3 SamplingParams names (llama-server completion JSON).
+// wllama v4 SamplingParams fields.
 const sampling = { penalty_repeat: 1.1, penalty_last_n: 64 };
 
 /**

@@ -4070,7 +4070,13 @@
     "anonBasicBridgeUart": "UART 브리지 활성화됨",
     "anonBasicBridgeEspNow": "ESP-NOW 브리지 활성화됨",
     "anonBasicReadFailed": "원격 시계를 읽을 수 없습니다.",
-    "anonBasicUnsupported": "이 펌웨어는 익명 클록 쿼리를 지원하지 않습니다."
+    "anonBasicUnsupported": "이 펌웨어는 익명 클록 쿼리를 지원하지 않습니다.",
+    "statsErrorFlags": {
+      "full": "패킷 전송 실패(메모리 풀 가득 참)",
+      "cadTimeout": "통화 중인 채널로 전송됨",
+      "startRxTimeout": "라디오가 수신 모드가 아니었습니다.",
+      "invalidText": "유효하지 않은 인코딩이 적용된 텍스트 거부됨"
+    }
   },
   "nodeInfoBody": {
     "longName": "긴 이름",
@@ -5773,7 +5779,20 @@
     "cliAutoPingWaitingForCli": "핑 전에 다른 노드의 CLI 명령이 완료되기를 기다리는 중...",
     "cliAutoPingBusy": "다른 노드의 CLI 명령이 여전히 실행 중입니다. 완료되면 다시 시도하십시오.",
     "cliAutoPingAdvisory": "경로가 핑에 의해 확인되지 않았습니다. 어쨌든 CLI를 시도하십시오.",
-    "repeaterCliNeedsAdminPassword": "리모트 리피터 CLI에는 관리자 비밀번호가 필요합니다. 펌웨어는 ACL 관리자 없이 CLI를 무시합니다. 암호가 아닌 암호로 계속을 사용하십시오."
+    "repeaterCliNeedsAdminPassword": "리모트 리피터 CLI에는 관리자 비밀번호가 필요합니다. 펌웨어는 ACL 관리자 없이 CLI를 무시합니다. 암호가 아닌 암호로 계속을 사용하십시오.",
+    "readOnlyAuthTitle": "읽기 전용 비밀번호",
+    "readOnlyPasswordSavedIndicator": "읽기 전용 비밀번호가 저장되었습니다.",
+    "readOnlyAuthModalHelp": "상태, 원격 측정 및 푸시 구독에만 사용됩니다. 설정을 변경할 수 없습니다. 펌웨어 v1.19 이상이 필요합니다. 노드는 재부팅 시 이를 저장하지 않으며, 액세스 목록에 빈 슬롯이 없는 동안에는 이를 거부합니다.",
+    "saveReadOnlyPassword": "읽기 전용 비밀번호",
+    "changeReadOnlyPassword": "읽기 전용 비밀번호 변경",
+    "gpsCliAdvertLocGet": "advert 위치 정책 읽기",
+    "readOnlyPasswordSaved": "읽기 전용 비밀번호가 저장되었습니다.",
+    "gpsCliStatus": "GPS 상태 읽기",
+    "gpsCliFix": "마지막 GPS 위치 정보 읽기",
+    "gpsCliDiag": "GPS 진단 정보 읽기",
+    "gpsCliRef": "GPS 가드 참조 읽기",
+    "gpsCliFixStats": "GPS 최초 위치 확인 시간 통계 읽기",
+    "gpsCliGuard": "GPS 가드 상태 읽기"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "발표 간격 (초)",
@@ -7962,7 +7981,24 @@
     "floodDenied": "Flood 차단",
     "regionsHint": "이 리피터에서 읽은 설정입니다. *는 리전 제한이 없는 트래픽을 의미합니다. 리전 규칙은 CLI에서 편집하세요.",
     "regionsUnavailable": "이 펌웨어는 리전 목록의 원격 읽기를 지원하지 않습니다. 직렬 연결로 리전을 확인하세요.",
-    "regionsTruncated": "펌웨어의 응답 길이 제한으로 일부 설정된 리전이 표시되지 않을 수 있습니다. 전체 목록은 직렬 연결로 확인하세요."
+    "regionsTruncated": "펌웨어의 응답 길이 제한으로 일부 설정된 리전이 표시되지 않을 수 있습니다. 전체 목록은 직렬 연결로 확인하세요.",
+    "security": "보안",
+    "gps": "GPS",
+    "securitySummary": "원격 측정 및 상태에 대한 읽기 전용 비밀번호",
+    "gpsSummary": "GPS 획득, 최초 위치 확인 제한 및 가드 펜스",
+    "advertLoc": "advert의 위치",
+    "readOnlyPassword": "읽기 전용 비밀번호",
+    "gpsPeriod": "GPS 주기(초, 0 = 연속)",
+    "gpsFirstFix": "첫 번째 수정 시간 초과(초, 0 = 제한 없음)",
+    "gpsFence": "GPS 가드 펜스(미터, 0 = 꺼짐)",
+    "roomPostLabel": "메시지",
+    "roomPostHeading": "룸 서버로 게시",
+    "roomPostHint": "룸 서버를 작성자로 하여 메시지를 게시합니다. 채팅방은 다른 게시물과 마찬가지로 로그인한 클라이언트에 메시지를 푸시합니다.",
+    "roomPostSent": "발행",
+    "roomPostSend": "메시지 게시",
+    "roomPostLimit": "명령어 접두사를 포함하여 최대 {{max}}바이트.",
+    "roomPostTooLong": "룸 게시물은 151바이트로 제한됩니다.",
+    "roomPostFailed": "룸 서버가 게시물을 수락하지 않았습니다."
   },
   "chatTranslation": {
     "translate": "메시지 번역하기",
@@ -8237,7 +8273,9 @@
       "power": "전원",
       "console": "명령 콘솔",
       "notify": "토",
-      "retry": "메시지 재시도"
+      "retry": "메시지 재시도",
+      "gps": "GPS",
+      "ui": "기기 디스플레이"
     },
     "validation": {
       "required": "값을 입력하십시오",
@@ -8247,7 +8285,8 @@
       "tooLong": "값이 너무 깁니다.",
       "invalidChars": "줄 바꿈은 허용되지 않습니다.",
       "pinFormat": "6자리 숫자를 입력하거나 무작위 PIN에 대해 0을 입력합니다.",
-      "invalidPreset": "infra, rooftop 또는 mobile을 사용하세요."
+      "invalidPreset": "infra, rooftop 또는 mobile을 사용하세요.",
+      "invalidChoice": "나열된 값 중 하나를 선택하세요."
     },
     "settings": {
       "ver": {
@@ -8340,6 +8379,68 @@
       "flood_retry_count": {
         "label": "플러드 재시도 횟수",
         "hint": "0~15. 0으로 설정하면 대기 중인 플러드 재시도가 중단되고 향후 재시도도 중지됩니다."
+      },
+      "ble_name": {
+        "label": "블루투스 이름",
+        "hint": "최대 31바이트. MeshCore 다음에 노드 이름을 사용하려면 비워 두세요. 재부팅 후 적용됩니다."
+      },
+      "buzzer": {
+        "label": "부저",
+        "hint": "부저가 있는 보드에서만 가능합니다."
+      },
+      "adc_multiplier": {
+        "label": "배터리 ADC 승수",
+        "hint": "0~10 또는 보드 기본값인 0. 보고된 배터리 전압이 잘못된 경우에만 조정하세요."
+      },
+      "ui_auto_off_delay": {
+        "label": "화면 자동 꺼짐 지연(초)",
+        "hint": "0은 화면을 켭니다."
+      },
+      "ui_show_clock": {
+        "label": "시계 보이기( K)"
+      },
+      "ui_backlight_delay": {
+        "label": "백라이트 지연(초)",
+        "hint": "-1은 백라이트를 항상 켜진 상태로 유지합니다. -1 미만은 백라이트를 비활성화합니다."
+      },
+      "ui_backlight_on_keys": {
+        "label": "키를 누르면 백라이트 켜짐"
+      },
+      "ui_backlight_on_msgs": {
+        "label": "새 메시지에 백라이트 켜기"
+      },
+      "ui_auto_off_blank": {
+        "label": "전원이 꺼질 때 화면이 꺼짐"
+      },
+      "ui_auto_off_keep_msgs": {
+        "label": "화면이 꺼졌을 때 메시지를 계속 표시"
+      },
+      "ui_max_partial": {
+        "label": "최대 부분 새로 고침 횟수",
+        "hint": "전자 잉크 보드에만 적용됩니다. 다음 화면 깨우기 시 적용됩니다."
+      },
+      "ui_gps_action": {
+        "label": "GPS 버튼 동작",
+        "hint": "한 번 토글합니다."
+      },
+      "ui_nd_name": {
+        "label": "상태 화면에 노드 이름 표시"
+      },
+      "gps_period": {
+        "label": "GPS 주기(초)",
+        "hint": "0은 지속적으로 추적합니다. 값이 수정된 후 중지되었다가 해당 간격으로 다시 시작됩니다. 이 설정을 저장하면 GPS도 활성화됩니다."
+      },
+      "gps_firstfix": {
+        "label": "최초 위치 확인 시간 초과(초)",
+        "hint": "0에는 제한이 없습니다. 부팅 후 첫 번째 수정(fix) 시까지 주기적 수집을 제한합니다. GPS를 자체적으로 활성화하지 않습니다."
+      },
+      "gps_fence": {
+        "label": "GPS 가드 펜스(미터)",
+        "hint": "0은 펜스를 비활성화합니다. 가드가 켜져 있는 동안에는 경계선 외부의 수정은 거부됩니다."
+      },
+      "advert_loc": {
+        "label": "advert의 위치",
+        "hint": "없음, 공유(GPS) 또는 기본 설정(위도 및 경도 구성)."
       }
     },
     "confirm": {
@@ -8389,7 +8490,8 @@
       "temperature": "온도(°C)",
       "humidity": "습도(%)",
       "voltage": "전압(V)",
-      "pressure": "압력(hPa)"
+      "pressure": "압력(hPa)",
+      "movement": "이동(m)"
     },
     "leaseLabel": "구독 기간(분)",
     "leaseHint": "앱이 오프라인 상태가 되면 이 시간이 지나면 센서가 전송을 중지합니다.",
@@ -8397,7 +8499,14 @@
     "lastPush": "마지막 업데이트: {{time}}",
     "errorNoMetrics": "이 센서는 선택된 값을 보고하지 않습니다. 먼저 원격 분석을 요청하거나 임계값을 설정하세요.",
     "errorRejected": "센서가 구독을 거부했습니다. 펌웨어 버전과 로그인을 확인하세요.",
-    "errorFailed": "센서에 도달할 수 없습니다. 다시 시도해 보세요."
+    "errorFailed": "센서에 도달할 수 없습니다. 다시 시도해 보세요.",
+    "movementModeLabel": "GPS 이동 경로 추적",
+    "enableLabelRepeater": "이 리피터에서 업데이트 푸시",
+    "enableDescriptionRepeater": "값이 아래의 양보다 더 많이 변경되면 중계기가 원격 측정 데이터를 전송합니다. 리피터 펌웨어 v1.19 이상이 필요합니다. 앱은 연결되어 있는 동안 구독을 갱신합니다.",
+    "repeaterHint": "리피터에는 기본 flood 범위가 있어야 합니다(또는 그 안에서 요청을 받아야 합니다).",
+    "movementModeDescription": "이 노드가 아래의 거리 이상 이동할 때 판독값을 전송합니다. 값 임계값 대신 원격 측정에 GPS 픽스를 사용합니다.",
+    "movementHint": "최소 거리를 미터 단위로 입력하세요. 노드는 이동 업데이트를 관리자 로그인에만 전송합니다. 읽기 전용 및 게스트 로그인은 해당 위치를 수신하지 않습니다.",
+    "leaseHintRepeater": "앱이 오프라인 상태가 되면, 이 시간이 지난 후(최대 1시간) 중계기가 전송을 중단합니다."
   },
   "meshtasticExtraConfig": {
     "advancedHardware": "고급 하드웨어",

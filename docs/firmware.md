@@ -8,16 +8,19 @@ For problems, see [Troubleshooting](troubleshooting.md). For code, see [Device f
 
 ## What can be flashed
 
-| Protocol   | Board                   | Chip family | File to choose                                                                     |
-| ---------- | ----------------------- | ----------- | ---------------------------------------------------------------------------------- |
-| Meshtastic | Heltec V3               | ESP32-S3    | `firmware-heltec-v3-<version>.factory.bin`, or the release `.zip`                  |
-| Meshtastic | LilyGo T-Beam           | ESP32       | `firmware-tbeam-<version>.factory.bin`, or the release `.zip`                      |
-| Meshtastic | RAK4631 (WisBlock Core) | nRF52840    | `firmware-rak4631-<version>…` `.zip` (including `-ota.zip`), or the release `.zip` |
-| MeshCore   | Heltec V3               | ESP32-S3    | `heltec_v3_companion_radio_…-merged.bin`                                           |
-| MeshCore   | Heltec V4               | ESP32-S3    | `heltec_v4_companion_radio_…-merged.bin`                                           |
-| MeshCore   | RAK4631 (WisBlock Core) | nRF52840    | `rak_4631_companion_radio_…` `.zip`                                                |
-| MeshCore   | Heltec MeshPocket V2    | nRF52840    | `heltec_meshpocket_v2_companion_radio_…` `.zip`                                    |
-| MeshCore   | Heltec RC52             | nRF52840    | `heltec_rc52_companion_radio_…` `.zip` (the no-display variant is not listed)      |
+| Protocol   | Board                    | Chip family | File to choose                                                                       |
+| ---------- | ------------------------ | ----------- | ------------------------------------------------------------------------------------ |
+| Meshtastic | Heltec V3                | ESP32-S3    | `firmware-heltec-v3-<version>.factory.bin`, or the release `.zip`                    |
+| Meshtastic | Heltec V4 (OLED)         | ESP32-S3    | `firmware-heltec-v4-<version>.factory.bin`, or the release `.zip`                    |
+| Meshtastic | Heltec V4 (TFT)          | ESP32-S3    | `firmware-heltec-v4-tft-<version>.factory.bin`, or the release `.zip`                |
+| Meshtastic | LilyGo T-Beam            | ESP32       | `firmware-tbeam-<version>.factory.bin`, or the release `.zip`                        |
+| Meshtastic | RAK4631 (WisBlock Core)  | nRF52840    | `firmware-rak4631-<version>…` `.zip` (including `-ota.zip`), or the release `.zip`   |
+| MeshCore   | Heltec V3                | ESP32-S3    | `heltec_v3_companion_radio_…-merged.bin`                                             |
+| MeshCore   | Heltec V4                | ESP32-S3    | `heltec_v4_companion_radio_…-merged.bin`                                             |
+| MeshCore   | RAK4631 (WisBlock Core)  | nRF52840    | `rak_4631_companion_radio_…` `.zip`                                                  |
+| MeshCore   | Heltec MeshPocket V2     | nRF52840    | `heltec_meshpocket_v2_companion_radio_…` `.zip`                                      |
+| MeshCore   | Heltec RC52              | nRF52840    | `heltec_rc52_companion_radio_….zip` (a `without_display` zip is refused on this row) |
+| MeshCore   | Heltec RC52 (no display) | nRF52840    | `heltec_rc52_without_display_companion_radio_….zip`                                  |
 
 Rules that apply to every flash:
 

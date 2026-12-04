@@ -143,7 +143,7 @@ describe('useWardriveIngest packet logging', () => {
     expect(recordedFromIds()).toEqual([20]);
   });
 
-  it('starts from the new identity tail when the focused identity changes', async () => {
+  it('does not record a focused radio that is not the session identity', async () => {
     appendRawPacket(ID_B, packet(30));
     const hook = await mountIngest(ID_A);
     hook.rerender({ identityId: ID_B });
@@ -153,7 +153,15 @@ describe('useWardriveIngest packet logging', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1_000);
     });
-    expect(recordedFromIds()).toEqual([31]);
+    expect(recordedFromIds()).toEqual([]);
+    hook.rerender({ identityId: ID_A });
+    act(() => {
+      appendRawPacket(ID_A, packet(32));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(recordedFromIds()).toEqual([32]);
   });
 
   it('does not re-render on packets while no session is active', async () => {
@@ -173,6 +181,26 @@ describe('useWardriveIngest packet logging', () => {
       appendRawPacket(ID_A, packet(61));
     });
     expect(renders).toBe(before);
+  });
+
+  it('does not record after the focused protocol leaves the one captured at session start', async () => {
+    const hook = renderHook(
+      (props: { protocol: 'meshtastic' | 'meshcore' }) => {
+        useWardriveIngest({ identityId: ID_A, protocol: props.protocol, ourPosition: null });
+      },
+      { initialProps: { protocol: 'meshtastic' as 'meshtastic' | 'meshcore' } },
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    hook.rerender({ protocol: 'meshcore' });
+    act(() => {
+      appendRawPacket(ID_A, packet(70));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(recordedFromIds()).toEqual([]);
   });
 
   it('stops logging when the session ends', async () => {

@@ -343,21 +343,28 @@ export function deleteMeshcoreMessagesForRoomServerIds(
   return deleted;
 }
 
-/** Room posts whose room_server_id no longer has a Room contact row. */
-export function deleteOrphanMeshcoreRoomMessagesOn(d: NodeSqliteDB): number {
+function meshcoreSweepIdentityId(raw: string): string {
+  return clampMtMcIdentityId(raw) || OFFLINE_MESHCORE_IDENTITY_ID;
+}
+
+/** One profile's room posts whose own room contact row is gone. `identity_id = ''` is the offline bucket. */
+export function deleteOrphanMeshcoreRoomMessagesOn(d: NodeSqliteDB, identityId: string): number {
+  const id = meshcoreSweepIdentityId(identityId);
+  const binds = meshcoreIdentityBinds(id);
   const result = d
     .prepareOnce(
-      'DELETE FROM meshcore_messages WHERE room_server_id IS NOT NULL AND room_server_id NOT IN (' +
-        'SELECT node_id FROM meshcore_contacts WHERE contact_type = ?' +
-        ')',
+      `DELETE FROM meshcore_messages WHERE ${mtMcIdentityMatchSqlPositional('meshcore_messages.identity_id')} ` +
+        'AND room_server_id IS NOT NULL AND NOT EXISTS (' +
+        'SELECT 1 FROM meshcore_contacts WHERE contact_type = ? AND node_id = meshcore_messages.room_server_id AND ' +
+        `${mtMcIdentityMatchSqlPositional('meshcore_contacts.identity_id')})`,
     )
-    .run(MESHCORE_CONTACT_TYPE_ROOM);
+    .run(...binds, MESHCORE_CONTACT_TYPE_ROOM, ...binds);
   return Number(result.changes);
 }
 
-/** Room posts whose room_server_id no longer has a Room contact row. */
-export function deleteOrphanMeshcoreRoomMessages(): number {
-  return deleteOrphanMeshcoreRoomMessagesOn(getDatabase());
+/** One profile's room posts whose own room contact row is gone. */
+export function deleteOrphanMeshcoreRoomMessages(identityId: string): number {
+  return deleteOrphanMeshcoreRoomMessagesOn(getDatabase(), identityId);
 }
 
 /**
@@ -382,7 +389,7 @@ export function deleteMeshcoreContactOn(
     const result = d
       .prepareOnce('DELETE FROM meshcore_contacts WHERE identity_id = ? AND node_id = ?')
       .run(identityId, nodeId);
-    deleteOrphanMeshcoreRoomMessagesOn(d);
+    deleteOrphanMeshcoreRoomMessagesOn(d, identityId);
     return { changes: Number(result.changes) };
   })();
 }
@@ -396,16 +403,31 @@ function selectRoomContactIdsMatching(d: NodeSqliteDB, sql: string, params: unkn
  * Cascade room BBS deletes around a contact-delete callback, then sweep orphans.
  * Pass `identityId` when the contacts being deleted belong to one mesh profile.
  */
+function distinctMeshcoreContactIdentityIds(
+  d: NodeSqliteDB,
+  whereSql: string,
+  params: readonly unknown[],
+): string[] {
+  const rows = d
+    .prepareOnce(`SELECT DISTINCT identity_id FROM meshcore_contacts WHERE ${whereSql}`)
+    .all(...params) as { identity_id: string }[];
+  return rows.map((row) => row.identity_id);
+}
+
 function deleteMeshcoreContactsWithRoomMessageCascade(
   d: NodeSqliteDB,
   roomIds: readonly number[],
   deleteContacts: () => number,
   identityId?: string,
+  changedIdentityIds?: readonly string[],
 ): number {
   return d.transaction(() => {
     deleteMeshcoreMessagesForRoomServerIds(d, roomIds, true, identityId);
     const deleted = deleteContacts();
-    deleteOrphanMeshcoreRoomMessagesOn(d);
+    const sweeps = changedIdentityIds ?? (identityId ? [identityId] : []);
+    for (const id of new Set(sweeps.map(meshcoreSweepIdentityId))) {
+      deleteOrphanMeshcoreRoomMessagesOn(d, id);
+    }
     return deleted;
   })();
 }
@@ -456,19 +478,19 @@ export function clearMeshcoreRoomsOn(d: NodeSqliteDB, identityId: string): { cha
 }
 
 export function deleteMeshcoreContactsNeverAdvertisedOn(d: NodeSqliteDB): number {
+  const where = `last_advert IS NULL AND (favorited IS NULL OR favorited = 0) AND ${NO_STORED_ROOM_POSTS_SQL}`;
+  const changed = distinctMeshcoreContactIdentityIds(d, where, []);
   const roomIds = selectRoomContactIdsMatching(
     d,
-    `SELECT node_id FROM meshcore_contacts WHERE contact_type = ? AND last_advert IS NULL AND (favorited IS NULL OR favorited = 0) AND ${NO_STORED_ROOM_POSTS_SQL}`,
+    `SELECT node_id FROM meshcore_contacts WHERE contact_type = ? AND ${where}`,
     [MESHCORE_CONTACT_TYPE_ROOM],
   );
-  return deleteMeshcoreContactsWithRoomMessageCascade(d, roomIds, () =>
-    Number(
-      d
-        .prepareOnce(
-          `DELETE FROM meshcore_contacts WHERE last_advert IS NULL AND (favorited IS NULL OR favorited = 0) AND ${NO_STORED_ROOM_POSTS_SQL}`,
-        )
-        .run().changes,
-    ),
+  return deleteMeshcoreContactsWithRoomMessageCascade(
+    d,
+    roomIds,
+    () => Number(d.prepareOnce(`DELETE FROM meshcore_contacts WHERE ${where}`).run().changes),
+    undefined,
+    changed,
   );
 }
 
@@ -481,19 +503,23 @@ export { meshcoreContactsAgeCutoffSec } from '../shared/meshcoreContactAgeCutoff
 export function deleteMeshcoreContactsByAgeOn(d: NodeSqliteDB, days: number): number {
   const cutoffSec = meshcoreContactsAgeCutoffSec(days);
   if (cutoffSec === null) return 0;
+  const where = `last_advert IS NOT NULL AND last_advert >= ? AND last_advert < ? AND (favorited IS NULL OR favorited = 0) AND ${NO_STORED_ROOM_POSTS_SQL}`;
+  const ageBinds = [MESHCORE_LAST_ADVERT_MIN_PLAUSIBLE_SEC, cutoffSec];
+  const changed = distinctMeshcoreContactIdentityIds(d, where, ageBinds);
   const roomIds = selectRoomContactIdsMatching(
     d,
-    `SELECT node_id FROM meshcore_contacts WHERE contact_type = ? AND last_advert IS NOT NULL AND last_advert >= ? AND last_advert < ? AND (favorited IS NULL OR favorited = 0) AND ${NO_STORED_ROOM_POSTS_SQL}`,
-    [MESHCORE_CONTACT_TYPE_ROOM, MESHCORE_LAST_ADVERT_MIN_PLAUSIBLE_SEC, cutoffSec],
+    `SELECT node_id FROM meshcore_contacts WHERE contact_type = ? AND ${where}`,
+    [MESHCORE_CONTACT_TYPE_ROOM, ...ageBinds],
   );
-  return deleteMeshcoreContactsWithRoomMessageCascade(d, roomIds, () =>
-    Number(
-      d
-        .prepareOnce(
-          `DELETE FROM meshcore_contacts WHERE last_advert IS NOT NULL AND last_advert >= ? AND last_advert < ? AND (favorited IS NULL OR favorited = 0) AND ${NO_STORED_ROOM_POSTS_SQL}`,
-        )
-        .run(MESHCORE_LAST_ADVERT_MIN_PLAUSIBLE_SEC, cutoffSec).changes,
-    ),
+  return deleteMeshcoreContactsWithRoomMessageCascade(
+    d,
+    roomIds,
+    () =>
+      Number(
+        d.prepareOnce(`DELETE FROM meshcore_contacts WHERE ${where}`).run(...ageBinds).changes,
+      ),
+    undefined,
+    changed,
   );
 }
 
@@ -541,16 +567,23 @@ export function pruneMeshcoreContactsByCountOn(d: NodeSqliteDB, maxCount: number
   const roomIds = doomed
     .filter((r) => r.contact_type === MESHCORE_CONTACT_TYPE_ROOM)
     .map((r) => r.node_id);
-  return deleteMeshcoreContactsWithRoomMessageCascade(d, roomIds, () => {
-    let deleted = 0;
-    const delStmt = d.prepareOnce(
-      'DELETE FROM meshcore_contacts WHERE identity_id = ? AND node_id = ?',
-    );
-    for (const row of doomed) {
-      deleted += Number(delStmt.run(row.identity_id, row.node_id).changes);
-    }
-    return deleted;
-  });
+  const changed = doomed.map((r) => r.identity_id);
+  return deleteMeshcoreContactsWithRoomMessageCascade(
+    d,
+    roomIds,
+    () => {
+      let deleted = 0;
+      const delStmt = d.prepareOnce(
+        'DELETE FROM meshcore_contacts WHERE identity_id = ? AND node_id = ?',
+      );
+      for (const row of doomed) {
+        deleted += Number(delStmt.run(row.identity_id, row.node_id).changes);
+      }
+      return deleted;
+    },
+    undefined,
+    changed,
+  );
 }
 
 /**

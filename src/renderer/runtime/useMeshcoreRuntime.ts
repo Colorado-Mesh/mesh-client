@@ -6589,29 +6589,8 @@ export function useMeshcoreRuntime() {
     applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
   }, [applyMeshcoreContactRemoval, nodes]);
 
-  const clearAllMeshcoreContacts = useCallback(async () => {
-    const conn = connRef.current;
+  const clearStoredMeshcoreContacts = useCallback(async () => {
     const myId = myNodeNumRef.current;
-    if (conn && myId !== 0) {
-      try {
-        const raw = await conn.getContacts();
-        for (const c of raw) {
-          const id = pubkeyToNodeId(c.publicKey);
-          if (id === myId) continue;
-          await conn.removeContact(c.publicKey).catch((e: unknown) => {
-            console.warn(
-              'mcL1255 [useMeshcoreRuntime] clearAllMeshcoreContacts removeContact error ' +
-                meshcoreRemoveContactErrorMessage(e),
-            );
-          });
-        }
-      } catch (e: unknown) {
-        console.warn(
-          'mcL1256 [useMeshcoreRuntime] clearAllMeshcoreContacts getContacts error ' +
-            errLikeToLogString(e),
-        );
-      }
-    }
     try {
       await window.electronAPI.db.clearMeshcoreContacts(
         meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
@@ -6646,6 +6625,34 @@ export function useMeshcoreRuntime() {
       setMeshcorePubKeyHexByNodeId(new Map());
     }
   }, []);
+
+  const clearAllMeshcoreContacts = useCallback(async () => {
+    const conn = connRef.current;
+    const myId = myNodeNumRef.current;
+    if (conn && myId !== 0) {
+      let raw: Awaited<ReturnType<typeof conn.getContacts>>;
+      try {
+        raw = await conn.getContacts();
+      } catch (e: unknown) {
+        console.warn(
+          'mcL1256 [useMeshcoreRuntime] clearAllMeshcoreContacts getContacts error ' +
+            errLikeToLogString(e),
+        );
+        throw e instanceof Error ? e : new Error(String(e));
+      }
+      for (const c of raw) {
+        const id = pubkeyToNodeId(c.publicKey);
+        if (id === myId) continue;
+        await conn.removeContact(c.publicKey).catch((e: unknown) => {
+          console.warn(
+            'mcL1255 [useMeshcoreRuntime] clearAllMeshcoreContacts removeContact error ' +
+              meshcoreRemoveContactErrorMessage(e),
+          );
+        });
+      }
+    }
+    await clearStoredMeshcoreContacts();
+  }, [clearStoredMeshcoreContacts]);
 
   const offloadContactsFromRadio = useCallback(
     async (options?: MeshcoreOffloadFromRadioOptions): Promise<number> => {
@@ -10467,7 +10474,13 @@ export function useMeshcoreRuntime() {
             ),
           );
         },
-        clearAllContacts: clearAllMeshcoreContacts,
+        removeContact: async (publicKey) => {
+          const liveConn = connRef.current;
+          if (!liveConn) throw new Error('Not connected to radio');
+          if (pubkeyToNodeId(publicKey) === myNodeNumRef.current) return;
+          await runRadioChatOperation(liveConn, () => liveConn.removeContact(publicKey));
+        },
+        clearStoredContacts: clearStoredMeshcoreContacts,
         applyRadioSettings: async (settings) => {
           if (
             typeof settings.frequency === 'number' &&
@@ -10495,7 +10508,7 @@ export function useMeshcoreRuntime() {
       selfInfo,
       setMeshcoreChannel,
       deleteMeshcoreChannel,
-      clearAllMeshcoreContacts,
+      clearStoredMeshcoreContacts,
       setRadioParams,
       setOwner,
     ],

@@ -4070,7 +4070,13 @@
     "anonBasicBridgeUart": "Ponte UART ativada",
     "anonBasicBridgeEspNow": "Ponte ESP-NOW ativada",
     "anonBasicReadFailed": "Não foi possível ler o relógio remoto.",
-    "anonBasicUnsupported": "Este firmware não oferece suporte a consultas de relógio anônimas."
+    "anonBasicUnsupported": "Este firmware não oferece suporte a consultas de relógio anônimas.",
+    "statsErrorFlags": {
+      "full": "Falha no envio do pacote (pool de memória cheio)",
+      "cadTimeout": "Transmitido para um canal ocupado",
+      "startRxTimeout": "O rádio estava fora do modo de recepção",
+      "invalidText": "Texto com codificação inválida rejeitado"
+    }
   },
   "nodeInfoBody": {
     "longName": "Nome longo",
@@ -5773,7 +5779,20 @@
     "cliAutoPingWaitingForCli": "Aguardando o comando CLI de outro nó terminar antes do Ping...",
     "cliAutoPingBusy": "O comando CLI de outro nó ainda está em execução; tente novamente quando terminar.",
     "cliAutoPingAdvisory": "Rota não confirmada por Ping; tentando CLI de qualquer maneira.",
-    "repeaterCliNeedsAdminPassword": "A CLI do repetidor remoto precisa de uma senha de administrador. O firmware ignora a CLI sem o administrador da ACL — use Continuar com uma senha, não Sem senha."
+    "repeaterCliNeedsAdminPassword": "A CLI do repetidor remoto precisa de uma senha de administrador. O firmware ignora a CLI sem o administrador da ACL — use Continuar com uma senha, não Sem senha.",
+    "readOnlyAuthTitle": "Senha somente leitura",
+    "readOnlyPasswordSavedIndicator": "Senha somente leitura salva",
+    "readOnlyAuthModalHelp": "Usado apenas para status, telemetria e assinaturas push; não pode alterar as configurações. Requer o firmware v1.19 ou mais recente. O nó não o salva durante as reinicializações e o rejeita enquanto sua lista de acesso não tiver um espaço livre.",
+    "saveReadOnlyPassword": "Senha somente leitura",
+    "changeReadOnlyPassword": "Alterar senha somente leitura",
+    "readOnlyPasswordSaved": "Senha somente leitura salva.",
+    "gpsCliAdvertLocGet": "Ler a política de localização de anúncios",
+    "gpsCliStatus": "Status do GPS",
+    "gpsCliFix": "Ler última posição do GPS",
+    "gpsCliFixStats": "Ler estatísticas de tempo até a primeira correção do GPS",
+    "gpsCliDiag": "Ler diagnósticos de GPS",
+    "gpsCliRef": "Ler referência do GPS Guard",
+    "gpsCliGuard": "Ler o status do GPS Guard"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Intervalo de anúncio (segundos)",
@@ -7962,7 +7981,24 @@
     "floodDenied": "Flood bloqueado",
     "regionsHint": "Lido deste repetidor. * indica tráfego sem escopo regional. Edite as regras de região na CLI.",
     "regionsUnavailable": "Este firmware não permite consultar a lista de regiões remotamente. Consulte as regiões por uma conexão serial.",
-    "regionsTruncated": "O firmware limitou esta resposta; pode haver outras regiões configuradas. Use uma conexão serial para ver a lista completa."
+    "regionsTruncated": "O firmware limitou esta resposta; pode haver outras regiões configuradas. Use uma conexão serial para ver a lista completa.",
+    "security": "Segurança",
+    "gps": "GPS",
+    "securitySummary": "Senha somente leitura para telemetria e status",
+    "gpsSummary": "Aquisição de GPS, limite de primeira fixação e cerca de proteção",
+    "advertLoc": "Localização nos anúncios",
+    "readOnlyPassword": "Senha somente leitura",
+    "gpsPeriod": "Período do GPS (segundos, 0 = contínuo)",
+    "gpsFirstFix": "Tempo limite da primeira correção (segundos, 0 = sem limite)",
+    "gpsFence": "Barreira de proteção por GPS (metros, 0 = desativada)",
+    "roomPostLabel": "Mensagem",
+    "roomPostHeading": "Publicar como servidor da sala",
+    "roomPostHint": "Publica uma mensagem com o servidor da sala como seu autor. A sala a envia para os clientes conectados como qualquer outra publicação.",
+    "roomPostSend": "Enviar Mensagem",
+    "roomPostLimit": "Até {{max}} bytes, incluindo o prefixo do comando.",
+    "roomPostTooLong": "As publicações da sala estão limitadas a 151 bytes.",
+    "roomPostSent": "Postado",
+    "roomPostFailed": "O servidor da sala não aceitou a publicação."
   },
   "chatTranslation": {
     "translate": "Traduzir mensagem",
@@ -8237,7 +8273,9 @@
       "power": "Energia",
       "console": "CONSOLE DE COMANDO",
       "notify": "Notificações",
-      "retry": "Novas tentativas de envio de mensagem"
+      "retry": "Novas tentativas de envio de mensagem",
+      "ui": "Tela do Dispositivo",
+      "gps": "GPS"
     },
     "validation": {
       "required": "Insira um valor",
@@ -8247,7 +8285,8 @@
       "tooLong": "O valor é muito longo",
       "invalidChars": "Quebras de linha não são permitidas.",
       "pinFormat": "Insira 6 dígitos ou 0 para um PIN aleatório.",
-      "invalidPreset": "Use infra, rooftop ou mobile."
+      "invalidPreset": "Use infra, rooftop ou mobile.",
+      "invalidChoice": "Escolha um dos valores listados."
     },
     "settings": {
       "ver": {
@@ -8340,6 +8379,68 @@
       "flood_retry_count": {
         "label": "Contagem de novas tentativas Flood",
         "hint": "0 a 15. A configuração 0 descarta as novas tentativas de flood em fila e interrompe as futuras."
+      },
+      "ble_name": {
+        "label": "Nome do Bluetooth:",
+        "hint": "Até 31 bytes. Deixe em branco para usar MeshCore seguido do nome do nó. Entra em vigor após uma reinicialização."
+      },
+      "adc_multiplier": {
+        "label": "Multiplicador ADC da bateria",
+        "hint": "0 a 10 ou 0 para o padrão da placa. Ajuste apenas quando a tensão da bateria informada estiver incorreta."
+      },
+      "buzzer": {
+        "label": "Campainha",
+        "hint": "Apenas em placas com campainha."
+      },
+      "ui_show_clock": {
+        "label": "Mostrar relógio"
+      },
+      "ui_backlight_delay": {
+        "label": "Atraso da luz de fundo (segundos)",
+        "hint": "-1 mantém a luz de fundo sempre acesa; menos de -1 a desativa."
+      },
+      "ui_auto_off_delay": {
+        "hint": "0 mantém a tela ligada.",
+        "label": "Tempo de espera para o desligamento automático da tela (segundos)"
+      },
+      "ui_backlight_on_keys": {
+        "label": "Luz de fundo ao pressionar as teclas"
+      },
+      "ui_backlight_on_msgs": {
+        "label": "Luz de fundo em novas mensagens"
+      },
+      "ui_auto_off_blank": {
+        "label": "Tela preta quando desliga"
+      },
+      "ui_auto_off_keep_msgs": {
+        "label": "Manter as mensagens visíveis quando o dispositivo for desligado"
+      },
+      "ui_max_partial": {
+        "label": "Número máximo de atualizações parciais",
+        "hint": "Apenas placas E-ink. Aplica-se na próxima ativação da tela."
+      },
+      "ui_nd_name": {
+        "label": "Mostrar o nome do nó na tela de status"
+      },
+      "ui_gps_action": {
+        "label": "Ação do botão",
+        "hint": "alterne ou uma vez."
+      },
+      "gps_period": {
+        "label": "Período (segundos)",
+        "hint": "0 rastreia continuamente. Um valor para após uma correção e é retomado nesse intervalo. Salvar isso também ativa o GPS."
+      },
+      "gps_firstfix": {
+        "label": "Tempo limite para o primeiro posicionamento (segundos)",
+        "hint": "0 não tem limite. Limita uma aquisição periódica até o primeiro posicionamento desde a inicialização. Não ativa o GPS por conta própria."
+      },
+      "gps_fence": {
+        "label": "Cerca de proteção por GPS (metros)",
+        "hint": "0 desativa a cerca. Uma correção fora dela é rejeitada enquanto a proteção estiver ativada."
+      },
+      "advert_loc": {
+        "label": "Localização nos anúncios",
+        "hint": "nenhum, compartilhar (GPS) ou preferências (latitude e longitude configuradas)."
       }
     },
     "confirm": {
@@ -8389,7 +8490,8 @@
       "temperature": "Temperatura (°C)",
       "humidity": "Umidade (%)",
       "voltage": "Tensão (V)",
-      "pressure": "Pressão (hPa)"
+      "pressure": "Pressão (hPa)",
+      "movement": "Movimento (m):"
     },
     "leaseLabel": "Duração da assinatura (minutos)",
     "leaseHint": "Se o aplicativo ficar off-line, o sensor parará de enviar após esse tempo.",
@@ -8397,7 +8499,14 @@
     "lastPush": "Última atualização em {{time}}",
     "errorNoMetrics": "Este sensor não reporta nenhum dos valores selecionados. Solicite a telemetria primeiro ou defina um limite.",
     "errorRejected": "O sensor recusou a assinatura. Verifique a versão do firmware e seu login.",
-    "errorFailed": "Não foi possível alcançar o sensor. Tente novamente."
+    "errorFailed": "Não foi possível alcançar o sensor. Tente novamente.",
+    "movementModeLabel": "Acompanhar o movimento do GPS",
+    "enableDescriptionRepeater": "O repetidor envia telemetria quando um valor muda em mais do que os valores abaixo. Requer o firmware do repetidor v1.19 ou mais recente. O aplicativo renova a assinatura enquanto estiver conectado.",
+    "repeaterHint": "O repetidor deve ter um escopo flood padrão (ou receber a solicitação dentro de um).",
+    "enableLabelRepeater": "Enviar atualizações deste repetidor",
+    "movementModeDescription": "Envie uma leitura quando este nó se mover pelo menos a distância abaixo. Usa a posição do GPS na sua telemetria em vez dos limites de valor.",
+    "movementHint": "Insira a distância mínima em metros. O nó só envia atualizações de movimento para um login de administrador; logins somente leitura e de convidado não recebem sua localização.",
+    "leaseHintRepeater": "Se o aplicativo ficar offline, o repetidor para de enviar após esse período (no máximo uma hora)."
   },
   "meshtasticExtraConfig": {
     "advancedHardware": "Hardware avançado",

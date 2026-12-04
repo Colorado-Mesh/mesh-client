@@ -5037,16 +5037,17 @@ ipcMain.handle(
 
 ipcMain.handle(
   'db:clearMessagesByChannel',
-  (event, channel: number, radioNodeId?: unknown, channelKey?: unknown) => {
+  (event, channel: number, radioNodeId?: unknown, channelKey?: unknown, identityId?: unknown) => {
     if (!validateIpcSender(event)) {
       throw new Error('IPC sender validation failed');
     }
     try {
       const db = getDbForIpc('db:clearMessagesByChannel');
       if (!db) return { changes: 0 };
+      const identity = resolvePersistedMtMcIdentityId(identityId, 'db:clearMessagesByChannel');
       const ch = safeNonNegativeInt(channel);
       const radio = radioNodeId != null ? safeMeshcoreRadioNodeId(radioNodeId) : 0;
-      const result = clearMeshtasticMessagesByChannel(db, ch, radio, channelKey);
+      const result = clearMeshtasticMessagesByChannel(db, identity, ch, radio, channelKey);
       console.debug(
         `[IPC] db:clearMessagesByChannel: deleted ${result.changes} messages for channel ${ch}`,
       );
@@ -6629,7 +6630,7 @@ ipcMain.handle('db:getMeshcoreMessageChannels', (event) => {
 
 ipcMain.handle(
   'db:clearMeshcoreMessagesByChannel',
-  (event, channelIdx: number, radioNodeId: number, channelKey?: unknown) => {
+  (event, channelIdx: number, radioNodeId: number, channelKey?: unknown, identityId?: unknown) => {
     if (!validateIpcSender(event)) {
       throw new Error('IPC sender validation failed');
     }
@@ -6638,10 +6639,14 @@ ipcMain.handle(
       if (!db) return { changes: 0 };
       const ch = safeMeshcoreChannelIndex(channelIdx);
       const radio = safeMeshcoreRadioNodeId(radioNodeId);
+      const identity = resolvePersistedMtMcIdentityId(
+        identityId,
+        'db:clearMeshcoreMessagesByChannel',
+      );
       const result =
         ch >= 0 && isChannelIdentityKey(channelKey)
-          ? clearChannelMessagesByKey(db, 'meshcore', ch, radio, channelKey)
-          : clearMeshcoreMessagesByChannel(db, ch, radio);
+          ? clearChannelMessagesByKey(db, 'meshcore', identity, ch, radio, channelKey)
+          : clearMeshcoreMessagesByChannel(db, identity, ch, radio);
       console.debug(
         `[IPC] db:clearMeshcoreMessagesByChannel: deleted ${result.changes} messages from channel_idx ${ch} radio_node_id ${radio}`,
       );

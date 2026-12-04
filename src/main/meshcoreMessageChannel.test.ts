@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { meshcoreMessageChannelIndex } from '../shared/meshcoreMessageChannel';
+import { OFFLINE_MESHCORE_IDENTITY_ID } from '../shared/offlineProtocolIdentityIds';
 import { NodeSqliteDB } from './db-compat';
 import { runSchemaUpgrade } from './db-schema-sync';
 import { selectMeshcoreMessagesForHydration } from './meshcoreHydrationSelect';
@@ -54,7 +55,9 @@ describe.each(['linux', 'darwin', 'win32'])('MeshCore message clearing on %s', (
   it('clears both directions of all DMs, including legacy group-channel sends, preserving groups and rooms', () => {
     const { db } = fixture();
     try {
-      expect(clearMeshcoreMessagesByChannel(db, -1, 1).changes).toBe(5);
+      expect(clearMeshcoreMessagesByChannel(db, OFFLINE_MESHCORE_IDENTITY_ID, -1, 1).changes).toBe(
+        5,
+      );
       const remaining = db.prepareOnce('SELECT payload FROM meshcore_messages ORDER BY id').all();
       expect(remaining).toEqual([
         { payload: 'public channel' },
@@ -72,7 +75,9 @@ describe.each(['linux', 'darwin', 'win32'])('MeshCore message clearing on %s', (
   it('clearing public history preserves DMs and room rows stored under that old channel', () => {
     const { db } = fixture();
     try {
-      expect(clearMeshcoreMessagesByChannel(db, 0, 1).changes).toBe(3);
+      expect(clearMeshcoreMessagesByChannel(db, OFFLINE_MESHCORE_IDENTITY_ID, 0, 1).changes).toBe(
+        3,
+      );
       expect(db.prepareOnce('SELECT COUNT(*) AS n FROM meshcore_messages').get()).toEqual({ n: 8 });
       expect(
         db
@@ -135,7 +140,9 @@ describe.each(['linux', 'darwin', 'win32'])('MeshCore message clearing on %s', (
           packet_id: 11,
         },
       ]);
-      expect(clearMeshcoreMessagesByChannel(db, -1, 1).changes).toBe(1);
+      expect(clearMeshcoreMessagesByChannel(db, OFFLINE_MESHCORE_IDENTITY_ID, -1, 1).changes).toBe(
+        1,
+      );
 
       const anonymousLegacy = db
         .prepareOnce(
@@ -383,12 +390,42 @@ describe.each(['linux', 'darwin', 'win32'])('MeshCore message clearing on %s', (
       db.prepareOnce(
         'INSERT INTO meshcore_messages (sender_id,payload,channel_idx,timestamp,radio_node_id) VALUES (1,?,4,1,7)',
       ).run('other channel');
-      expect(clearMeshcoreMessagesByChannel(db, 3, 7).changes).toBe(2);
+      expect(clearMeshcoreMessagesByChannel(db, OFFLINE_MESHCORE_IDENTITY_ID, 3, 7).changes).toBe(
+        2,
+      );
       expect(db.prepareOnce('SELECT payload FROM meshcore_messages ORDER BY id').all()).toEqual([
         { payload: 'other radio' },
         { payload: 'other channel' },
       ]);
-      expect(clearMeshcoreMessagesByChannel(db, 3, 0).changes).toBe(0);
+      expect(clearMeshcoreMessagesByChannel(db, OFFLINE_MESHCORE_IDENTITY_ID, 3, 0).changes).toBe(
+        0,
+      );
+    } finally {
+      db.close();
+    }
+  });
+
+  it('does not delete another profile, and empty identity_id matches only the offline id', () => {
+    const db = new NodeSqliteDB(':memory:');
+    runSchemaUpgrade(db);
+    try {
+      const insert = db.prepareOnce(
+        'INSERT INTO meshcore_messages (identity_id, sender_id, payload, channel_idx, timestamp, radio_node_id) VALUES (?, 1, ?, 3, 1, NULL)',
+      );
+      insert.run('', 'legacy home');
+      insert.run(OFFLINE_MESHCORE_IDENTITY_ID, 'home');
+      insert.run('mp:travel:mc', 'travel');
+      expect(clearMeshcoreMessagesByChannel(db, 'mp:travel:mc', 3, 7).changes).toBe(1);
+      expect(
+        (
+          db.prepareOnce('SELECT payload FROM meshcore_messages ORDER BY id').all() as {
+            payload: string;
+          }[]
+        ).map((row) => row.payload),
+      ).toEqual(['legacy home', 'home']);
+      expect(clearMeshcoreMessagesByChannel(db, OFFLINE_MESHCORE_IDENTITY_ID, 3, 7).changes).toBe(
+        2,
+      );
     } finally {
       db.close();
     }

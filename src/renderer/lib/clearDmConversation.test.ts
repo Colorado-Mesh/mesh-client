@@ -13,7 +13,12 @@ import {
   registerMeshcomCallsign,
 } from '@/renderer/lib/meshcom/meshcomCallRegistry';
 import { callsignToNodeId } from '@/renderer/lib/meshcom/meshcomCallsign';
-import { reticulumHashToNodeId } from '@/renderer/lib/reticulum/destHash';
+import {
+  clearReticulumHashRegistry,
+  resolveReticulumDestinationHash,
+  reticulumHashToNodeId,
+} from '@/renderer/lib/reticulum/destHash';
+import { reticulumDbRowToMessageRecord } from '@/renderer/lib/storeRecordAdapters';
 import type { ChatMessage, MeshNode } from '@/renderer/lib/types';
 import {
   resetReticulumIdentityStoreForTests,
@@ -155,6 +160,86 @@ describe('clearDmConversation', () => {
     ]);
     expect(loadPersistedLastReadInitial('reticulum')).toEqual({ 'dm:999': 1000 });
     expect(refreshMessages).toHaveBeenCalledTimes(1);
+  });
+
+  it('registers an outbound to_hash and refuses to clear a watermark when no peer key exists', async () => {
+    clearReticulumHashRegistry();
+    const selfHash = '11'.repeat(16);
+    const peerHash = 'ab'.repeat(16);
+    useReticulumIdentityStore.setState({
+      identity: {
+        configured: true,
+        identity_hash: '22'.repeat(16),
+        lxmf_hash: selfHash,
+        display_name: 'Me',
+      },
+    });
+    const record = reticulumDbRowToMessageRecord({
+      sender_id: selfHash,
+      sender_name: 'Me',
+      payload: 'outbound only',
+      timestamp: 50,
+      to_hash: peerHash,
+      delivery_status: 'sent',
+    });
+    expect(resolveReticulumDestinationHash(record.to)).toBe(peerHash);
+    expect(resolveReticulumDestinationHash(reticulumHashToNodeId(selfHash))).toBe(selfHash);
+
+    const peerNodeId = record.to;
+    savePersistedLastRead('reticulum', { [`dm:${peerNodeId}`]: 40, 'dm:1': 2 });
+    const refreshMessages = vi.fn().mockResolvedValue(undefined);
+    const msg: ChatMessage = {
+      sender_id: reticulumHashToNodeId(selfHash) >>> 0,
+      sender_name: 'Me',
+      payload: 'outbound only',
+      channel: -1,
+      timestamp: 50,
+      to: peerNodeId,
+    };
+    await clearDmConversation({
+      protocol: 'reticulum',
+      peerNodeId,
+      nodes: new Map(),
+      messages: [msg],
+      ownNodeIds: new Set([reticulumHashToNodeId(selfHash) >>> 0]),
+      reticulumIdentityId: 'rns-id-1',
+      refreshMessages,
+    });
+    expect(clearReticulumDmMessages).toHaveBeenCalledWith('rns-id-1', [peerHash]);
+
+    clearReticulumHashRegistry();
+    savePersistedLastRead('reticulum', { 'dm:424242': 9 });
+    await expect(
+      clearDmConversation({
+        protocol: 'reticulum',
+        peerNodeId: 424242,
+        nodes: new Map(),
+        messages: [],
+        ownNodeIds: new Set(),
+        reticulumIdentityId: 'rns-id-1',
+        refreshMessages,
+      }),
+    ).rejects.toThrow('No saved identity for this conversation');
+    expect(loadPersistedLastReadInitial('reticulum')).toEqual({ 'dm:424242': 9 });
+    expect(refreshMessages).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a MeshCom clear with no callsign and leaves the watermark', async () => {
+    savePersistedLastRead('meshcom', { 'dm:7': 3, 'ch:0': 1 });
+    const refreshMessages = vi.fn().mockResolvedValue(undefined);
+    await expect(
+      clearDmConversation({
+        protocol: 'meshcom',
+        peerNodeId: 7,
+        nodes: new Map([[7, makeNode(7, { long_name: 'not a call' })]]),
+        messages: [],
+        ownNodeIds: new Set(),
+        refreshMessages,
+      }),
+    ).rejects.toThrow('No saved identity for this conversation');
+    expect(clearMeshcomDmMessages).not.toHaveBeenCalled();
+    expect(loadPersistedLastReadInitial('meshcom')).toEqual({ 'dm:7': 3, 'ch:0': 1 });
+    expect(refreshMessages).not.toHaveBeenCalled();
   });
 
   it('clears a MeshCom DM by resolved callsign and refreshes', async () => {

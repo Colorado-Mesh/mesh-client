@@ -4132,7 +4132,13 @@
     "anonBasicBridgeUart": "Mostek UART włączony",
     "anonBasicBridgeEspNow": "Mostek ESP-NOW włączony",
     "anonBasicReadFailed": "Nie można odczytać zegara zdalnego.",
-    "anonBasicUnsupported": "To oprogramowanie sprzętowe nie obsługuje anonimowych zapytań o godzinę."
+    "anonBasicUnsupported": "To oprogramowanie sprzętowe nie obsługuje anonimowych zapytań o godzinę.",
+    "statsErrorFlags": {
+      "full": "Wysyłanie pakietu nie powiodło się (pula pamięci jest pełna)",
+      "cadTimeout": "Przesłano na zajęty kanał",
+      "startRxTimeout": "Radio nie było w trybie odbioru",
+      "invalidText": "Odrzucono tekst z nieprawidłowym kodowaniem"
+    }
   },
   "nodeInfoBody": {
     "longName": "Długie imię",
@@ -5857,7 +5863,20 @@
     "cliAutoPingWaitingForCli": "Oczekiwanie na zakończenie polecenia CLI innego węzła przed wysłaniem polecenia Ping...",
     "cliAutoPingBusy": "Polecenie CLI innego węzła jest nadal uruchomione; spróbuj ponownie po zakończeniu.",
     "cliAutoPingAdvisory": "Trasa niepotwierdzona przez Ping; mimo to spróbuj CLI.",
-    "repeaterCliNeedsAdminPassword": "Interfejs CLI zdalnego przemiennika potrzebuje hasła administratora. Oprogramowanie układowe ignoruje CLI bez administratora ACL — użyj Kontynuuj z hasłem, a nie Bez hasła."
+    "repeaterCliNeedsAdminPassword": "Interfejs CLI zdalnego przemiennika potrzebuje hasła administratora. Oprogramowanie układowe ignoruje CLI bez administratora ACL — użyj Kontynuuj z hasłem, a nie Bez hasła.",
+    "readOnlyAuthTitle": "Hasło do trybu tylko do odczytu",
+    "readOnlyAuthModalHelp": "Używany tylko do subskrypcji statusu, telemetrii i powiadomień push; nie może zmieniać ustawień. Wymaga oprogramowania sprzętowego w wersji 1.19 lub nowszej. Węzeł nie zapisuje go podczas ponownych uruchomień i odrzuca go, gdy na jego liście dostępu nie ma wolnego miejsca.",
+    "readOnlyPasswordSavedIndicator": "Zapisano hasło do trybu tylko do odczytu",
+    "saveReadOnlyPassword": "Hasło do trybu tylko do odczytu",
+    "readOnlyPasswordSaved": "Zapisano hasło do dostępu tylko do odczytu.",
+    "gpsCliAdvertLocGet": "Odczytaj zasady lokalizacji advert",
+    "gpsCliStatus": "Status GPS",
+    "gpsCliFix": "Odczytaj ostatnią pozycję GPS",
+    "changeReadOnlyPassword": "Zmień hasło do trybu tylko do odczytu",
+    "gpsCliFixStats": "Odczyt statystyk czasu do pierwszego ustalenia pozycji GPS",
+    "gpsCliDiag": "Odczytaj diagnostykę GPS",
+    "gpsCliRef": "Przeczytaj informacje o zabezpieczeniu GPS",
+    "gpsCliGuard": "Odczytaj status zabezpieczenia GPS"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Interwał ogłaszania (sekundy)",
@@ -8082,7 +8101,24 @@
     "floodDenied": "Flood zablokowany",
     "regionsHint": "Odczytano z tego przemiennika. * oznacza ruch bez ograniczenia regionalnego. Reguły regionów można edytować w CLI.",
     "regionsUnavailable": "Ten firmware nie obsługuje zdalnego odczytu listy regionów. Sprawdź regiony przez połączenie szeregowe.",
-    "regionsTruncated": "Firmware ograniczył długość odpowiedzi; mogą istnieć inne skonfigurowane regiony. Pełną listę odczytasz przez połączenie szeregowe."
+    "regionsTruncated": "Firmware ograniczył długość odpowiedzi; mogą istnieć inne skonfigurowane regiony. Pełną listę odczytasz przez połączenie szeregowe.",
+    "security": "Bezpieczeństwo informacji",
+    "securitySummary": "Hasło tylko do odczytu dla telemetrii i statusu",
+    "gps": "GPS",
+    "gpsSummary": "Wyszukiwanie sygnału GPS, limit pierwszego ustalenia pozycji i granica bezpieczeństwa",
+    "advertLoc": "Lokalizacja w advert",
+    "readOnlyPassword": "Hasło do trybu tylko do odczytu",
+    "gpsPeriod": "Okres GPS (sekundy, 0 = ciągły)",
+    "gpsFirstFix": "Limit czasu pierwszego ustalenia pozycji (sekundy, 0 = bez limitu)",
+    "gpsFence": "Granica ochronna GPS (metry, 0 = wył.)",
+    "roomPostLabel": "Wiadomość",
+    "roomPostHint": "Publikuje wiadomość z serwerem pokoju jako jej autorem. Pokój przesyła ją do zalogowanych klientów, podobnie jak każdy inny post.",
+    "roomPostHeading": "Opublikuj jako serwer pokoju",
+    "roomPostSent": "Przesłane",
+    "roomPostLimit": "Do {{max}} bajtów, w tym prefiks polecenia.",
+    "roomPostSend": "Wyślij wiadomość",
+    "roomPostTooLong": "Posty w pokoju mogą mieć maksymalnie 151 bajtów.",
+    "roomPostFailed": "Serwer pokoju nie zaakceptował posta."
   },
   "chatTranslation": {
     "translate": "Translate message",
@@ -8365,7 +8401,9 @@
       "power": "Moc",
       "console": "Konsola poleceń",
       "notify": "Zawiadomienia",
-      "retry": "Ponowne próby wysłania wiadomości"
+      "retry": "Ponowne próby wysłania wiadomości",
+      "ui": "Urządzenie do wyświetlenia",
+      "gps": "GPS"
     },
     "validation": {
       "required": "Wprowadź wartość.",
@@ -8375,7 +8413,8 @@
       "tooLong": "Wartość jest zbyt długa.",
       "invalidChars": "Podziały linii są niedozwolone.",
       "pinFormat": "Wprowadź 6 cyfr lub 0 dla losowego KODU PIN.",
-      "invalidPreset": "Użyj infra, rooftop lub mobile."
+      "invalidPreset": "Użyj infra, rooftop lub mobile.",
+      "invalidChoice": "Wybierz jedną z podanych wartości."
     },
     "settings": {
       "ver": {
@@ -8468,6 +8507,68 @@
       "flood_retry_count": {
         "label": "Liczba ponownych prób wysyłania wiadomości masowych",
         "hint": "Od 0 do 15. Ustawienie 0 powoduje pominięcie oczekujących ponownych prób wysyłania pakietów typu „flood” i zatrzymanie kolejnych."
+      },
+      "ble_name": {
+        "label": "Edytuj nazwę bluetooth",
+        "hint": "Maksymalnie 31 bajtów. Pozostaw puste, aby użyć MeshCore z następującą po nim nazwą węzła. Zaczyna obowiązywać po ponownym uruchomieniu."
+      },
+      "buzzer": {
+        "label": "Dźwiękowy sygnał dźwiękowy",
+        "hint": "Tylko na płytach z brzęczykiem."
+      },
+      "adc_multiplier": {
+        "hint": "Od 0 do 10 lub 0 dla wartości domyślnej płyty. Reguluj tylko wtedy, gdy zgłoszone napięcie akumulatora jest nieprawidłowe.",
+        "label": "Mnożnik ADC akumulatora"
+      },
+      "ui_show_clock": {
+        "label": "Wyświetlaj zegar"
+      },
+      "ui_auto_off_delay": {
+        "label": "Opóźnienie automatycznego wyłączania ekranu (sekundy)",
+        "hint": "0 – ekran pozostaje włączony."
+      },
+      "ui_backlight_delay": {
+        "label": "Opóźnienie podświetlenia (sekundy)",
+        "hint": "-1 oznacza, że podświetlenie jest zawsze włączone; wartość mniejsza niż -1 oznacza, że podświetlenie jest wyłączone."
+      },
+      "ui_backlight_on_keys": {
+        "label": "Podświetlenie po naciśnięciu klawisza"
+      },
+      "ui_backlight_on_msgs": {
+        "label": "Podświetlenie nowych wiadomości"
+      },
+      "ui_auto_off_blank": {
+        "label": "Pusty ekran po wyłączeniu"
+      },
+      "ui_auto_off_keep_msgs": {
+        "label": "Zachowaj widoczność wiadomości po wyłączeniu"
+      },
+      "ui_max_partial": {
+        "label": "Maksymalna liczba częściowych odświeżeń",
+        "hint": "Tylko tablice z wyświetlaczem E Ink. Zostanie zastosowane przy następnym wybudzeniu ekranu."
+      },
+      "ui_nd_name": {
+        "label": "Pokaż nazwę węzła na ekranie stanu"
+      },
+      "ui_gps_action": {
+        "label": "Działanie przycisku",
+        "hint": "przełącznik lub jeden raz."
+      },
+      "gps_period": {
+        "label": "Okres GPS (sekundy)",
+        "hint": "Wartość 0 oznacza śledzenie w sposób ciągły. Wartość inna niż 0 oznacza zatrzymanie śledzenia po ustaleniu pozycji i wznowienie go po upływie określonego interwału. Zapisanie tego ustawienia włącza również GPS."
+      },
+      "gps_firstfix": {
+        "label": "Limit czasu pierwszego ustalenia pozycji (sekundy)",
+        "hint": "0 nie ma limitu. Ogranicza okresowe pobieranie danych do pierwszej korekty od momentu uruchomienia. Nie włącza samodzielnie GPS."
+      },
+      "gps_fence": {
+        "label": "Wirtualna granica GPS (metry)",
+        "hint": "Wartość 0 wyłącza ogrodzenie. Naprawa poza nią jest odrzucana, gdy osłona jest włączona."
+      },
+      "advert_loc": {
+        "label": "Lokalizacja w advert",
+        "hint": "brak, udostępnij (GPS) lub ustawienia (skonfigurowana szerokość i długość geograficzna)."
       }
     },
     "confirm": {
@@ -8517,7 +8618,8 @@
       "temperature": "Temperatura (°C)",
       "humidity": "Wilgotność (%)",
       "voltage": "Napięcie (V)",
-      "pressure": "Ciśnienie (hPa)"
+      "pressure": "Ciśnienie (hPa)",
+      "movement": "Przemieszczenie (m)"
     },
     "leaseLabel": "Długość subskrypcji (minuty)",
     "leaseHint": "Jeśli aplikacja przejdzie w tryb offline, czujnik przestanie wysyłać dane po upływie tego czasu.",
@@ -8525,7 +8627,14 @@
     "lastPush": "Ostatnia aktualizacja o {{time}}",
     "errorNoMetrics": "Ten czujnik nie zgłasza żadnej z wybranych wartości. Najpierw poproś o dane telemetryczne lub ustaw próg.",
     "errorRejected": "Czujnik odmówił subskrypcji. Sprawdź wersję oprogramowania i swój login.",
-    "errorFailed": "Nie udało się dotrzeć do czujnika. Spróbuj ponownie."
+    "errorFailed": "Nie udało się dotrzeć do czujnika. Spróbuj ponownie.",
+    "movementModeLabel": "Śledź ruch GPS",
+    "repeaterHint": "Wzmacniacz musi mieć domyślny zakres flood (lub otrzymać żądanie w takim zakresie).",
+    "enableDescriptionRepeater": "Wzmacniacz sygnału wysyła dane telemetryczne, gdy wartość zmienia się o więcej niż podane poniżej wartości. Wymagana jest wersja oprogramowania sprzętowego wzmacniacza sygnału v1.19 lub nowsza. Aplikacja odnawia subskrypcję podczas połączenia.",
+    "enableLabelRepeater": "Wysyłaj aktualizacje z tego wzmacniacza sygnału",
+    "movementModeDescription": "Wyślij odczyt, gdy ten węzeł przesunie się co najmniej o podaną poniżej odległość. Wykorzystuje pozycję GPS w telemetrii zamiast progów wartości.",
+    "leaseHintRepeater": "Jeśli aplikacja przejdzie w tryb offline, wzmacniacz sygnału przestanie wysyłać dane po upływie tego czasu (maksymalnie jednej godziny).",
+    "movementHint": "Wprowadź minimalną odległość w metrach. Węzeł wysyła aktualizacje dotyczące przemieszczania się tylko do konta administratora; konta z uprawnieniami tylko do odczytu i konta gości nie otrzymują informacji o jego lokalizacji."
   },
   "meshtasticExtraConfig": {
     "advancedHardware": "Zaawansowany sprzęt",

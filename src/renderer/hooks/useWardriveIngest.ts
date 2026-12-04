@@ -47,6 +47,8 @@ export function useWardriveIngest({
   ourPosition,
 }: WardriveIngestProps): void {
   const activeSessionId = useWardriveStore((s) => s.activeSession?.id ?? null);
+  const sessionIdentityId = useWardriveStore((s) => s.activeSession?.identityId ?? null);
+  const sessionProtocol = useRef<{ sessionId: string; protocol: MeshProtocol } | null>(null);
   const lastPointAt = useRef(0);
   const lastPacketFlushAt = useRef(0);
   const packetFlushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -127,8 +129,16 @@ export function useWardriveIngest({
     if (!activeSessionId || !identityId) {
       packetMarker.current = null;
       pendingPackets.current = [];
+      sessionProtocol.current = null;
       return;
     }
+    // The session is bound to the radio that started it. Focused traffic from another
+    // identity or protocol is not part of this drive.
+    if (identityId !== sessionIdentityId) return;
+    if (sessionProtocol.current?.sessionId !== activeSessionId) {
+      sessionProtocol.current = { sessionId: activeSessionId, protocol };
+    }
+    if (protocol !== sessionProtocol.current.protocol) return;
     const marker = packetMarker.current;
     const tail = rawPackets.length > 0 ? rawPackets[rawPackets.length - 1] : null;
     if (marker?.identityId !== identityId || marker.sessionId !== activeSessionId) {
@@ -156,7 +166,7 @@ export function useWardriveIngest({
     }
     if (queue.length > PACKET_QUEUE_MAX) queue.splice(0, queue.length - PACKET_QUEUE_MAX);
     schedulePacketFlush();
-  }, [activeSessionId, identityId, protocol, rawPackets, schedulePacketFlush]);
+  }, [activeSessionId, identityId, protocol, rawPackets, schedulePacketFlush, sessionIdentityId]);
 
   useEffect(
     () => () => {

@@ -4070,7 +4070,13 @@
     "anonBasicBridgeUart": "Pont UART activé",
     "anonBasicBridgeEspNow": "Pont ESP-NOW activé",
     "anonBasicReadFailed": "Impossible de lire l’horloge distante.",
-    "anonBasicUnsupported": "Ce micrologiciel ne prend pas en charge les requêtes d’horloge anonymes."
+    "anonBasicUnsupported": "Ce micrologiciel ne prend pas en charge les requêtes d’horloge anonymes.",
+    "statsErrorFlags": {
+      "full": "Échec de l’envoi du paquet (pool de mémoire plein)",
+      "cadTimeout": "Transmis sur un canal occupé",
+      "startRxTimeout": "La radio n’était pas en mode réception",
+      "invalidText": "Rejet d'un texte avec un encodage non valide"
+    }
   },
   "nodeInfoBody": {
     "longName": "Nom long",
@@ -5773,7 +5779,20 @@
     "cliAutoPingWaitingForCli": "Attendre que la commande CLI d'un autre nœud se termine avant Ping…",
     "cliAutoPingBusy": "La commande CLI d'un autre nœud est toujours en cours d'exécution ; réessayez lorsqu'elle se termine.",
     "cliAutoPingAdvisory": "Itinéraire non confirmé par Ping ; essayer CLI de toute façon.",
-    "repeaterCliNeedsAdminPassword": "La CLI du répéteur à distance a besoin d'un mot de passe administrateur. Le micrologiciel ignore CLI sans administrateur ACL — utilisez Continuer avec un mot de passe, pas Pas de mot de passe."
+    "repeaterCliNeedsAdminPassword": "La CLI du répéteur à distance a besoin d'un mot de passe administrateur. Le micrologiciel ignore CLI sans administrateur ACL — utilisez Continuer avec un mot de passe, pas Pas de mot de passe.",
+    "readOnlyAuthTitle": "Mot de passe en lecture seule",
+    "readOnlyPasswordSavedIndicator": "Mot de passe en lecture seule enregistré",
+    "saveReadOnlyPassword": "Mot de passe en lecture seule",
+    "readOnlyAuthModalHelp": "Utilisé uniquement pour l’état, la télémétrie et les abonnements push ; il ne peut pas modifier les paramètres. Nécessite le micrologiciel v1.19 ou une version ultérieure. Le nœud ne l’enregistre pas lors des redémarrages et le refuse tant que sa liste d’accès ne comporte aucun emplacement libre.",
+    "changeReadOnlyPassword": "Modifier le mot de passe en lecture seule",
+    "readOnlyPasswordSaved": "Mot de passe en lecture seule enregistré.",
+    "gpsCliStatus": "État du GPS",
+    "gpsCliAdvertLocGet": "Lire la politique relative à l'emplacement des annonces",
+    "gpsCliFix": "Lire la dernière position GPS",
+    "gpsCliFixStats": "Lire les statistiques de temps jusqu’à la première localisation GPS",
+    "gpsCliDiag": "Lire les diagnostics GPS",
+    "gpsCliRef": "Lire la référence du GPS Guard",
+    "gpsCliGuard": "Lire l’état de la protection GPS"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Intervalle d'annonce (secondes)",
@@ -7962,7 +7981,24 @@
     "floodDenied": "Flood bloqué",
     "regionsHint": "Lu depuis ce répéteur. * désigne le trafic sans portée régionale. Modifiez les règles de région dans la CLI.",
     "regionsUnavailable": "Ce micrologiciel ne permet pas de lire la liste des régions à distance. Consultez-la via une connexion série.",
-    "regionsTruncated": "Le micrologiciel a limité cette réponse ; d’autres régions sont peut-être configurées. Utilisez une connexion série pour consulter la liste complète."
+    "regionsTruncated": "Le micrologiciel a limité cette réponse ; d’autres régions sont peut-être configurées. Utilisez une connexion série pour consulter la liste complète.",
+    "security": "Sécurité",
+    "gps": "GPS",
+    "securitySummary": "Mot de passe en lecture seule pour la télémétrie et l’état",
+    "gpsSummary": "Acquisition GPS, limite de première localisation et barrière de sécurité",
+    "readOnlyPassword": "Mot de passe en lecture seule",
+    "advertLoc": "Lieu dans les annonces",
+    "gpsPeriod": "Période GPS (secondes, 0 = continu)",
+    "gpsFirstFix": "Délai d’attente de la première localisation (secondes, 0 = pas de limite)",
+    "gpsFence": "Barrière de protection GPS (mètres, 0 = désactivée)",
+    "roomPostHeading": "Publier en tant que serveur de la salle",
+    "roomPostLabel": "Message",
+    "roomPostHint": "Publie un message dont l’auteur est le serveur du salon. La salle le transmet aux clients connectés comme n’importe quelle autre publication.",
+    "roomPostSend": "Publier un message",
+    "roomPostLimit": "Jusqu’à {{max}} octets, y compris le préfixe de commande.",
+    "roomPostSent": "Posté",
+    "roomPostTooLong": "Les publications dans les salons sont limitées à 151 octets.",
+    "roomPostFailed": "Le serveur de la salle n'a pas accepté la publication."
   },
   "chatTranslation": {
     "translate": "Traducir mensaje",
@@ -8237,7 +8273,9 @@
       "power": "Puissance",
       "console": "baie de commande",
       "notify": "Notifications",
-      "retry": "Nouvelles tentatives d'envoi du message"
+      "retry": "Nouvelles tentatives d'envoi du message",
+      "ui": "Affichage de l’appareil",
+      "gps": "GPS"
     },
     "validation": {
       "required": "Saisir une valeur.",
@@ -8247,7 +8285,8 @@
       "tooLong": "La valeur est trop longue",
       "invalidChars": "Les sauts de ligne ne sont pas autorisés.",
       "pinFormat": "Entrez 6 chiffres ou 0 pour un CODE PIN aléatoire.",
-      "invalidPreset": "Utilisez infra, rooftop ou mobile."
+      "invalidPreset": "Utilisez infra, rooftop ou mobile.",
+      "invalidChoice": "Choisissez l’une des valeurs indiquées."
     },
     "settings": {
       "ver": {
@@ -8340,6 +8379,68 @@
       "flood_retry_count": {
         "label": "Nombre de nouvelles tentatives de flux",
         "hint": "0 à 15. Le réglage sur 0 supprime les nouvelles tentatives de flood en file d’attente et arrête les tentatives futures."
+      },
+      "ble_name": {
+        "hint": "Jusqu’à 31 octets. Laissez vide pour utiliser MeshCore suivi du nom du nœud. Prend effet après un redémarrage.",
+        "label": "Nom Bluetooth"
+      },
+      "adc_multiplier": {
+        "label": "Multiplicateur ADC de la batterie",
+        "hint": "0 à 10, ou 0 pour la valeur par défaut de la carte. N’ajustez que lorsque la tension de la batterie indiquée est incorrecte."
+      },
+      "buzzer": {
+        "label": "Signal Sonore",
+        "hint": "Uniquement sur les cartes équipées d’un avertisseur sonore."
+      },
+      "ui_show_clock": {
+        "label": "Afficher l’heure"
+      },
+      "ui_auto_off_delay": {
+        "label": "Délai d’extinction automatique de l’écran (secondes)",
+        "hint": "0 maintient l’écran allumé."
+      },
+      "ui_backlight_delay": {
+        "label": "Délai de rétroéclairage (secondes)",
+        "hint": "-1 maintient le rétroéclairage toujours allumé ; une valeur inférieure à -1 le désactive."
+      },
+      "ui_backlight_on_keys": {
+        "label": "Rétroéclairage lors de l’appui sur une touche"
+      },
+      "ui_backlight_on_msgs": {
+        "label": "Rétroéclairage des nouveaux messages"
+      },
+      "ui_auto_off_blank": {
+        "label": "Écran vide lorsqu’il s’éteint"
+      },
+      "ui_auto_off_keep_msgs": {
+        "label": "Garder les messages visibles lorsqu'il s'éteint"
+      },
+      "ui_max_partial": {
+        "label": "Nombre maximal d’actualisations partielles",
+        "hint": "Tablettes à encre électronique uniquement. S'applique lors du prochain réveil de l'écran."
+      },
+      "ui_nd_name": {
+        "label": "Afficher le nom du nœud sur l’écran d’état"
+      },
+      "ui_gps_action": {
+        "label": "Action Bouton",
+        "hint": "appuyez une fois ou deux fois."
+      },
+      "gps_period": {
+        "label": "Période GPS (secondes)",
+        "hint": "0 effectue un suivi en continu. Une valeur s’arrête après une correction et reprend à cet intervalle. L’enregistrement de ce paramètre active également le GPS."
+      },
+      "gps_firstfix": {
+        "label": "Délai d’attente de la première localisation (secondes)",
+        "hint": "0 n’a pas de limite. Limite une acquisition périodique jusqu’à la première position depuis le démarrage. N’active pas le GPS par lui-même."
+      },
+      "gps_fence": {
+        "label": "Barrière de protection GPS (mètres)",
+        "hint": "0 désactive la barrière. Une correction à l’extérieur de la barrière est rejetée lorsque la protection est activée."
+      },
+      "advert_loc": {
+        "label": "Lieu dans les annonces",
+        "hint": "aucun, partager (GPS) ou préférences (latitude et longitude configurées)."
       }
     },
     "confirm": {
@@ -8389,7 +8490,8 @@
       "temperature": "Température (°C)",
       "humidity": "Humidité (%)",
       "voltage": "Tension (V)",
-      "pressure": "Pression (hPa)"
+      "pressure": "Pression (hPa)",
+      "movement": "Mouvement (m)"
     },
     "leaseLabel": "Durée de l'abonnement (minutes)",
     "leaseHint": "Si l'application se déconnecte, le capteur cesse d'envoyer après ce délai.",
@@ -8397,7 +8499,14 @@
     "lastPush": "Dernière mise à jour à {{time}}",
     "errorNoMetrics": "Ce capteur ne signale aucune des valeurs sélectionnées. Demandez d’abord la télémétrie ou définissez un seuil.",
     "errorRejected": "Le capteur a refusé l'abonnement. Vérifiez sa version du firmware et votre identifiant.",
-    "errorFailed": "Impossible d'atteindre le capteur. Essayer à nouveau."
+    "errorFailed": "Impossible d'atteindre le capteur. Essayer à nouveau.",
+    "movementModeLabel": "Suivre les déplacements GPS",
+    "enableDescriptionRepeater": "Le répéteur envoie des données de télémétrie lorsqu’une valeur change de plus que les valeurs indiquées ci-dessous. Nécessite le micrologiciel du répéteur v1.19 ou une version ultérieure. L’application renouvelle l’abonnement lorsqu’elle est connectée.",
+    "repeaterHint": "Le répéteur doit avoir une portée flood par défaut (ou recevoir la demande à l’intérieur).",
+    "enableLabelRepeater": "Envoyer les mises à jour depuis ce répéteur",
+    "movementModeDescription": "Envoyer une mesure lorsque ce nœud se déplace d’au moins la distance indiquée ci-dessous. Utilise la position GPS dans sa télémétrie au lieu des seuils de valeur.",
+    "leaseHintRepeater": "Si l’application passe hors ligne, le répéteur cesse d’envoyer des données après ce délai (une heure maximum).",
+    "movementHint": "Saisissez la distance minimale en mètres. Le nœud n’envoie des mises à jour de mouvement qu’à un identifiant administrateur ; les identifiants en lecture seule et les identifiants invités ne reçoivent pas sa localisation."
   },
   "meshtasticExtraConfig": {
     "advancedHardware": "Matériel avancé",

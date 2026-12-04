@@ -574,6 +574,26 @@ const MESHTASTIC_PHONE_API_DISCONNECT_GRACE_MS = MS_PER_SECOND / 4;
 export const MESHTASTIC_SERIAL_DISCONNECT_TIMEOUT_MS = 5 * MS_PER_SECOND;
 
 /**
+ * Bumped when a serial disconnect attempt times out (after the caller's close) or a new
+ * attempt starts. A late `device.disconnect()` / `port.close()` from the old attempt no-ops
+ * once this moves on, including after another protocol calls `port.open()`.
+ */
+let meshtasticSerialDisconnectGeneration = 0;
+/** Set when a disconnect times out so safeDisconnect can retire it after its own close. */
+let pendingMeshtasticSerialDisconnectGeneration: number | null = null;
+
+function beginMeshtasticSerialDisconnectAttempt(): number {
+  meshtasticSerialDisconnectGeneration += 1;
+  return meshtasticSerialDisconnectGeneration;
+}
+
+function retireMeshtasticSerialDisconnectAttempt(generation: number): void {
+  if (meshtasticSerialDisconnectGeneration === generation) {
+    meshtasticSerialDisconnectGeneration += 1;
+  }
+}
+
+/**
  * Abort the Web Serial transport's toDevice-to-port pipe and wait for it to settle.
  *
  * Failure point: `MeshDevice.disconnect()` closes `toDevice` first and only then lets
@@ -608,13 +628,42 @@ async function abortMeshtasticSerialToDevicePipe(
   }
 }
 
-async function disconnectMeshtasticSerialDevice(device: MeshDevice): Promise<void> {
+function guardLateMeshtasticSerialClose(port: SerialPort, generation: number): () => void {
+  const originalClose = port.close;
+  const originalOpen = typeof port.open === 'function' ? port.open : null;
+  port.close = async () => {
+    if (generation !== meshtasticSerialDisconnectGeneration) return;
+    return originalClose.call(port);
+  };
+  if (originalOpen) {
+    port.open = async (options: Parameters<SerialPort['open']>[0]) => {
+      retireMeshtasticSerialDisconnectAttempt(generation);
+      return originalOpen.call(port, options);
+    };
+  }
+  return () => {
+    port.close = originalClose;
+    if (originalOpen) port.open = originalOpen;
+  };
+}
+
+async function disconnectMeshtasticSerialDevice(
+  device: MeshDevice,
+  generation: number,
+): Promise<void> {
   await new Promise<void>((resolve) => {
     setTimeout(resolve, MESHTASTIC_PHONE_API_DISCONNECT_GRACE_MS);
   });
   // Before device.disconnect() closes toDevice: see abortMeshtasticSerialToDevicePipe.
   await abortMeshtasticSerialToDevicePipe(device.transport);
-  await device.disconnect();
+  if (generation !== meshtasticSerialDisconnectGeneration) return;
+  const port = getSerialPortFromMeshTransport(device.transport);
+  const restore = port ? guardLateMeshtasticSerialClose(port, generation) : null;
+  try {
+    await device.disconnect();
+  } finally {
+    restore?.();
+  }
 }
 
 /**
@@ -623,7 +672,8 @@ async function disconnectMeshtasticSerialDevice(device: MeshDevice): Promise<voi
  *   buffered bytes or is unplugged, but the caller (and ConnectionDriver's lock) can move on.
  */
 async function disconnectMeshtasticSerialWithin(device: MeshDevice): Promise<boolean> {
-  const disconnecting = disconnectMeshtasticSerialDevice(device);
+  const generation = beginMeshtasticSerialDisconnectAttempt();
+  const disconnecting = disconnectMeshtasticSerialDevice(device, generation);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const outcome = await Promise.race([
     disconnecting.then(() => 'done' as const),
@@ -636,6 +686,7 @@ async function disconnectMeshtasticSerialWithin(device: MeshDevice): Promise<boo
     if (timer !== undefined) clearTimeout(timer);
   });
   if (outcome === 'done') return true;
+  pendingMeshtasticSerialDisconnectGeneration = generation;
   void disconnecting.catch((e: unknown) => {
     console.debug(
       `[connection] late serial disconnect ${e instanceof Error ? e.message : String(e)}`,
@@ -678,6 +729,10 @@ export async function safeDisconnect(device: MeshDevice): Promise<void> {
     if (serialPort) {
       await cancelMeshtasticFromDeviceBestEffort(device.transport);
       await closeSerialPortIfOpen(serialPort);
+      if (pendingMeshtasticSerialDisconnectGeneration != null) {
+        retireMeshtasticSerialDisconnectAttempt(pendingMeshtasticSerialDisconnectGeneration);
+        pendingMeshtasticSerialDisconnectGeneration = null;
+      }
       logMeshtasticSerialStreamDiagnostics(
         'safeDisconnect after serial teardown',
         device.transport,

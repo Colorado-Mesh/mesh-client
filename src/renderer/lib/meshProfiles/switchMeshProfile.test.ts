@@ -62,6 +62,26 @@ describe('switchMeshProfile', () => {
     expect(window.electronAPI.meshProfiles.setActive).not.toHaveBeenCalled();
   });
 
+  it('runs a later switch only after the in-flight one, including an explicit archive from id', async () => {
+    let releaseFirst!: () => void;
+    vi.mocked(prepareMqttForMeshProfileSwitch).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        }),
+    );
+    const first = switchMeshProfile('travel');
+    await Promise.resolve();
+    const archived = switchMeshProfile('home', { fromProfileId: 'travel' });
+    expect(prepareMqttForMeshProfileSwitch).toHaveBeenCalledTimes(1);
+    expect(prepareMqttForMeshProfileSwitch).toHaveBeenCalledWith('home', 'travel');
+    releaseFirst();
+    await first;
+    await archived;
+    expect(prepareMqttForMeshProfileSwitch).toHaveBeenNthCalledWith(2, 'travel', 'home');
+    expect(window.electronAPI.meshProfiles.setActive).toHaveBeenLastCalledWith('home');
+  });
+
   it('rebinds MQTT from an explicit fromProfileId after archive already activated next', async () => {
     // Main archive wrote travel as active; reload mirrored that into the store.
     setMeshProfileState({ activeProfileId: 'travel' });
