@@ -4316,7 +4316,7 @@
 </tr>
 <tr>
 <td><code>dependency-submission.yaml</code></td>
-<td>Push to <code>main</code> + manual <code>workflow_dispatch</code></td>
+<td>Push to <code>main</code>; manual dispatch only on <code>main</code></td>
 <td>Submit the resolved pnpm graph to GitHub's dependency graph (keeps Dependabot alerts accurate)</td>
 </tr>
 </tbody>
@@ -4523,14 +4523,14 @@ on, so newly published advisories were matched against retired versions and prod
 false-positive alerts.</p>
 <p><code>dependency-submission.yaml</code> makes the graph authoritative from the lockfile:</p>
 <ul>
-<li>Runs on every push to <code>main</code> (and manual dispatch), <strong>never on <code>pull_request</code></strong>; write
-  permissions (<code>contents: write</code>, <code>id-token: write</code>) are scoped to that push.</li>
-<li><a href="https://github.com/actions/component-detection-dependency-submission-action">Component Detection</a>
-  reads <code>pnpm-lock.yaml</code> with <code>detectorsCategories: Npm</code>, submits a snapshot under the
-  stable correlator <code>pnpm-lockfile</code>, and fails when no components are detected so a
-  broken detector is visible instead of silently leaving a stale graph.</li>
-<li>The action publishes no tags, so it is pinned to the reviewed commit SHA (same rule as
-  every other external action — see the CI workflow contract test).</li>
+<li>Runs on every push to <code>main</code>. Manual <code>workflow_dispatch</code> runs only when
+  <code>github.ref == refs/heads/main</code>. It never runs on <code>pull_request</code>.</li>
+<li>The job permission is <code>contents: write</code>, which is what the Dependency submission API
+  requires of <code>GITHUB_TOKEN</code>. The snapshot is not bound by an OIDC identity token
+  (<code>id-token</code>); the request is the token plus the commit SHA and ref in the body.</li>
+<li><code>scripts/submit-pnpm-dependency-snapshot.mjs</code> reads <code>pnpm-lock.yaml</code> in the runner and
+  submits that snapshot under the correlator <code>pnpm-lockfile</code>. It does not download or
+  execute a detector binary. An empty parse fails before the upload.</li>
 </ul>
 <p>To check the graph after a run:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>gh<span class="w"> </span>run<span class="w"> </span>list<span class="w"> </span>--workflow<span class="w"> </span>dependency-submission.yaml<span class="w"> </span>--limit<span class="w"> </span><span class="m">3</span>
@@ -5035,7 +5035,7 @@ inaccurate only after confirming the resolved version against the lockfile and
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 20:43:00 UTC">December 1, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 4, 2026 17:36:09 UTC">December 4, 2026</span>
   </span>
 
     

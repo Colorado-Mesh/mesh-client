@@ -3680,6 +3680,18 @@
 </tr>
 <tr>
 <td>Meshtastic</td>
+<td>Heltec V4 (OLED)</td>
+<td>ESP32-S3</td>
+<td><code>firmware-heltec-v4-&lt;version&gt;.factory.bin</code>, or the release <code>.zip</code></td>
+</tr>
+<tr>
+<td>Meshtastic</td>
+<td>Heltec V4 (TFT)</td>
+<td>ESP32-S3</td>
+<td><code>firmware-heltec-v4-tft-&lt;version&gt;.factory.bin</code>, or the release <code>.zip</code></td>
+</tr>
+<tr>
+<td>Meshtastic</td>
 <td>LilyGo T-Beam</td>
 <td>ESP32</td>
 <td><code>firmware-tbeam-&lt;version&gt;.factory.bin</code>, or the release <code>.zip</code></td>
@@ -3718,7 +3730,13 @@
 <td>MeshCore</td>
 <td>Heltec RC52</td>
 <td>nRF52840</td>
-<td><code>heltec_rc52_companion_radio_…</code> <code>.zip</code> (the no-display variant is not listed)</td>
+<td><code>heltec_rc52_companion_radio_….zip</code> (a <code>without_display</code> zip is refused on this row)</td>
+</tr>
+<tr>
+<td>MeshCore</td>
+<td>Heltec RC52 (no display)</td>
+<td>nRF52840</td>
+<td><code>heltec_rc52_without_display_companion_radio_….zip</code></td>
 </tr>
 </tbody>
 </table>
@@ -3764,12 +3782,18 @@
 <td>Choose the board from the <strong>Board</strong> list. The flash is marked as unverified</td>
 </tr>
 <tr>
+<td><strong>Ambiguous</strong></td>
+<td><strong>This radio reports <reported>, which matches more than one board. Confirm the OLED or TFT variant before flashing.</strong></td>
+<td>Pick the matching variant from the <strong>Board</strong> list before flashing</td>
+</tr>
+<tr>
 <td><strong>Unsupported</strong></td>
 <td><strong>The connected radio reports “<model>”, which is not a supported flash target. Flashing is disabled.</strong></td>
 <td>The radio is not in the supported list. Nothing can be flashed</td>
 </tr>
 </tbody>
 </table>
+<p>Heltec V4 OLED and TFT share hardware model 110, and Heltec RC52 with a display and without one share the reported name, so those pairs cannot be told apart from the reported hardware id.</p>
 <p>If the radio is disconnected (for example, because you unplugged it to flash over USB), the last board detected in this session pre-selects. The confirmation checklist still applies.</p>
 <hr />
 <h2 id="choosing-firmware">Choosing firmware<a class="headerlink" href="#choosing-firmware" title="Permanent link">&para;</a></h2>
@@ -4018,7 +4042,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 4, 2026 02:03:34 UTC">December 4, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 4, 2026 17:36:09 UTC">December 4, 2026</span>
   </span>
 
     
