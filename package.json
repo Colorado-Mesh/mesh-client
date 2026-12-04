@@ -83,6 +83,7 @@
     "check:pn-hosting-policy": "node scripts/check-pn-hosting-policy.mjs",
     "check:pr": "node scripts/check-pr.mjs",
     "check:protocol-string-gates": "node scripts/check-protocol-string-gates.mjs",
+    "check:ratspeak-overlays": "bash scripts/check-ratspeak-overlays.sh",
     "check:reticulum-decommissioned-hubs": "node scripts/check-reticulum-decommissioned-hubs.mjs",
     "check:reticulum-interface-modes": "node scripts/check-reticulum-interface-modes.mjs",
     "check:reticulum-sidecar": "bash scripts/check-reticulum-sidecar.sh",

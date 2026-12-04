@@ -57,6 +57,10 @@ jobs:
           cargo clippy --all-targets
           --features rns-stack,rns-ble,rns-rnode-tcp
           -- -D warnings
+      # Overlay workspaces are path dependencies above, so their cfg(test)
+      # targets and dead-code warnings are invisible to the sidecar clippy run.
+      - name: cargo clippy (Ratspeak overlays)
+        run: bash scripts/check-ratspeak-overlays.sh
 
   build:
     strategy:

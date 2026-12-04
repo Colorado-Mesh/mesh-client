@@ -169,6 +169,9 @@ rebuild_reticulum_sidecar() {
   fi
   echo 'Checking rsReticulum, rsLXMF, rsNomad, rsLXST, and lrgp-rs via full-feature sidecar build...'
   (cd "${sidecar_dir}" && cargo build --features rns-stack,rns-ble,rns-rnode-tcp)
+  # Overlay workspaces are path dependencies of the sidecar; lint/test their own
+  # targets so dead wiring and stale overlay tests cannot hide behind the build.
+  bash scripts/check-ratspeak-overlays.sh
   if [ "${CLEAN_SIDECAR_TARGET}" = '1' ]; then
     echo 'CLEAN_SIDECAR_TARGET=1: removing reticulum-sidecar/target (next sidecar build will be cold)...'
     (cd "${sidecar_dir}" && cargo clean)
