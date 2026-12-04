@@ -815,6 +815,26 @@ Generates interface-discovery stamps over the non-expanded workblock (the info h
 
 Remove once the reviewed rsReticulum pin generates discovery stamps over the non-expanded workblock and RNS 1.6.3 drops legacy acceptance.
 
+## rsReticulum-ratkey-rsa-0.10.patch
+
+Moves `rns-ratkey` (YubiKey/Nitrokey attestation-chain verification) from `rsa` 0.9 to **0.10.0**, the first release patched for the RSA Marvin Attack advisory ([Dependabot #252](https://github.com/Colorado-Mesh/mesh-client/security/dependabot/252)). `rsa` 0.10 pulls in `x509-cert` 0.3, `der` 0.8, `const-oid` 0.10 and `sha2` 0.11 (digest 0.11): RSA verification uses a renamed `sha2_rsa` dependency (`sha2` 0.11 with `oid`) while the workspace keeps `sha2` 0.10 for `hkdf` 0.12; `rsa` needs the `pkcs1v15` feature; `Certificate` / `TbsCertificate` fields become accessor methods; the synthetic-chain test fixtures use a small `BuilderProfile` because x509-cert 0.3 removed the `Profile` enum.
+
+| Field | Value |
+| ----- | ----- |
+| **Base commit** | `5e35c9f9d9f40d44846aaa5e11009e03490511d3` (`ratspeak/rsReticulum` v1.5.1) |
+| **Upstream PR** | none yet (mesh-client-local; watch ratspeak/rsReticulum) |
+| **Touches** | `crates/rns-ratkey/Cargo.toml`, `crates/rns-ratkey/src/attestation.rs` |
+
+```bash
+./scripts/apply-rsReticulum-ratkey-rsa-0.10.sh
+```
+
+Listed in `scripts/lib/ratspeak-overlay-apply-list.sh` and `RATSPEAK_PATCH_ENTRIES` in `scripts/update.sh`.
+
+### Sunset
+
+Remove once the reviewed rsReticulum pin depends on `rsa` >= 0.10.0 (and no longer `0.9`).
+
 ## rsLXMF-nonexpanded-stamp-generation.patch
 
 Generates LXMF message, propagation-node, and peering stamps over non-expanded workblocks (LXMF 1.3.2), while still validating the legacy expanded forms from LXMF 1.3.1 and earlier. Reports `LXMF 1.3.2` in propagation-node announces. The mesh-client sidecar already reads the same constants, so its direct peering-stamp generation follows automatically.

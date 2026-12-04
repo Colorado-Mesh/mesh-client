@@ -22,6 +22,7 @@ RS_RETICULUM_APPLY_SCRIPTS=(
   apply-rsReticulum-rncp-picker-pinned-jail.sh
   apply-rsReticulum-rncp-inbound-admission.sh
   apply-rsReticulum-nonexpanded-discovery-stamps.sh
+  apply-rsReticulum-ratkey-rsa-0.10.sh
 )
 
 RS_LXMF_APPLY_SCRIPTS=(
