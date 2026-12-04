@@ -1,0 +1,352 @@
+diff --git a/crates/rns-ratkey/Cargo.toml b/crates/rns-ratkey/Cargo.toml
+index 778b358..cc864a0 100644
+--- a/crates/rns-ratkey/Cargo.toml
++++ b/crates/rns-ratkey/Cargo.toml
+@@ -20,12 +20,14 @@ des = { workspace = true }
+ toml = "0.8"
+ 
+ # X.509 attestation-chain verification (always compiled, not behind `hardware`).
+-x509-cert = { version = "0.2", features = ["pem"] }
+-rsa = "0.9"
++x509-cert = { version = "0.3", features = ["pem"] }
++rsa = { version = "0.10", features = ["pkcs1v15"] }
+ # `oid` feature: lets RSA PKCS#1 v1.5 VerifyingKey<Sha256/Sha512> build the DigestInfo prefix.
+-sha2 = { workspace = true, features = ["oid"] }
+-der = "0.7"
+-const-oid = "0.9"
++sha2 = { workspace = true }
++# rsa 0.10 builds on digest 0.11, so RSA verification needs sha2 0.11 (workspace sha2 stays 0.10 for hkdf 0.12).
++sha2_rsa = { package = "sha2", version = "0.11", features = ["oid"] }
++der = "0.8"
++const-oid = "0.10"
+ 
+ # BIP-39 recoverable backup: 12-word mnemonic -> deterministic Reticulum identity.
+ bip39 = "2"
+@@ -36,10 +38,10 @@ rns-crypto = { workspace = true, features = ["std"] }
+ rns-identity = { workspace = true }
+ rns-link = { workspace = true }
+ # Synthetic-chain test fixtures.
+-x509-cert = { version = "0.2", features = ["pem", "builder"] }
+-# `sha2` feature provides RsaSignatureAssociatedOid for the cert builder's signer.
+-rsa = { version = "0.9", features = ["sha2"] }
+-rand = { workspace = true }
++x509-cert = { version = "0.3", features = ["pem", "builder"] }
++# rsa 0.10 always depends on sha2 0.11 (provides RsaSignatureAssociatedOid for the cert builder signer).
++rsa = { version = "0.10", features = ["pkcs1v15"] }
++rand_rsa = { package = "rand", version = "0.10" }
+ 
+ [features]
+ default = []
+diff --git a/crates/rns-ratkey/src/attestation.rs b/crates/rns-ratkey/src/attestation.rs
+index eafaded..a6eb888 100644
+--- a/crates/rns-ratkey/src/attestation.rs
++++ b/crates/rns-ratkey/src/attestation.rs
+@@ -28,7 +28,7 @@ use rsa::RsaPublicKey;
+ use rsa::pkcs1::DecodeRsaPublicKey;
+ use rsa::pkcs1v15::{Signature as RsaSignature, VerifyingKey};
+ use rsa::signature::Verifier;
+-use sha2::{Digest, Sha256, Sha512};
++use sha2_rsa::{Digest, Sha256, Sha512};
+ use std::time::{Duration, SystemTime, UNIX_EPOCH};
+ use x509_cert::Certificate;
+ use x509_cert::der::Decode;
+@@ -301,8 +301,8 @@ fn verify_chain(
+             // `anchor` is trusted only because its DER SHA-256 matched a pinned
+             // constant in bundled_trust_anchors(); its self-signature is not checked.
+             if names_match(
+-                &anchor.cert.tbs_certificate.subject,
+-                &current.tbs_certificate.issuer,
++                anchor.cert.tbs_certificate().subject(),
++                current.tbs_certificate().issuer(),
+             ) && verify_signature(&current, &anchor.cert).is_ok()
+             {
+                 check_validity(&anchor.cert, now)?;
+@@ -314,8 +314,8 @@ fn verify_chain(
+         // the chain terminates here without reaching a trust anchor. (Anchors are
+         // checked above, so reaching this point means it is not pinned.)
+         if names_match(
+-            &current.tbs_certificate.subject,
+-            &current.tbs_certificate.issuer,
++            current.tbs_certificate().subject(),
++            current.tbs_certificate().issuer(),
+         ) {
+             return Err(ChainError::IssuerNotFound);
+         }
+@@ -323,8 +323,8 @@ fn verify_chain(
+         // Otherwise advance one link via a searchable (non-anchor) issuer.
+         let issuer = searchable.iter().copied().find(|cand| {
+             names_match(
+-                &cand.tbs_certificate.subject,
+-                &current.tbs_certificate.issuer,
++                cand.tbs_certificate().subject(),
++                current.tbs_certificate().issuer(),
+             ) && verify_signature(&current, cand).is_ok()
+         });
+ 
+@@ -346,11 +346,14 @@ fn verify_chain(
+                 // Distinguish "issuer present but bad signature" for diagnostics.
+                 let issuer_present = anchors.iter().any(|a| {
+                     names_match(
+-                        &a.cert.tbs_certificate.subject,
+-                        &current.tbs_certificate.issuer,
++                        a.cert.tbs_certificate().subject(),
++                        current.tbs_certificate().issuer(),
+                     )
+                 }) || searchable.iter().any(|c| {
+-                    names_match(&c.tbs_certificate.subject, &current.tbs_certificate.issuer)
++                    names_match(
++                        c.tbs_certificate().subject(),
++                        current.tbs_certificate().issuer(),
++                    )
+                 });
+                 return Err(if issuer_present {
+                     ChainError::SignatureInvalid
+@@ -375,25 +378,25 @@ fn names_match(a: &x509_cert::name::Name, b: &x509_cert::name::Name) -> bool {
+ /// Verify `child`'s signature using `issuer`'s public key (RSA PKCS#1 v1.5).
+ fn verify_signature(child: &Certificate, issuer: &Certificate) -> Result<(), ChainError> {
+     let tbs = child
+-        .tbs_certificate
++        .tbs_certificate()
+         .to_der()
+         .map_err(|_| ChainError::SignatureInvalid)?;
+ 
+     let sig_bytes = child
+-        .signature
++        .signature()
+         .as_bytes()
+         .ok_or(ChainError::SignatureInvalid)?;
+     let sig = RsaSignature::try_from(sig_bytes).map_err(|_| ChainError::SignatureInvalid)?;
+ 
+     let spki_key = issuer
+-        .tbs_certificate
+-        .subject_public_key_info
++        .tbs_certificate()
++        .subject_public_key_info()
+         .subject_public_key
+         .as_bytes()
+         .ok_or(ChainError::BadPublicKey)?;
+     let pubkey = RsaPublicKey::from_pkcs1_der(spki_key).map_err(|_| ChainError::BadPublicKey)?;
+ 
+-    let alg = child.signature_algorithm.oid;
++    let alg = child.signature_algorithm().oid;
+     if alg == OID_SHA256_RSA {
+         VerifyingKey::<Sha256>::new(pubkey)
+             .verify(&tbs, &sig)
+@@ -409,8 +412,16 @@ fn verify_signature(child: &Certificate, issuer: &Certificate) -> Result<(), Cha
+ 
+ /// Reject certs outside their notBefore/notAfter window at time `now`.
+ fn check_validity(cert: &Certificate, now: Duration) -> Result<(), ChainError> {
+-    let nb = cert.tbs_certificate.validity.not_before.to_unix_duration();
+-    let na = cert.tbs_certificate.validity.not_after.to_unix_duration();
++    let nb = cert
++        .tbs_certificate()
++        .validity()
++        .not_before
++        .to_unix_duration();
++    let na = cert
++        .tbs_certificate()
++        .validity()
++        .not_after
++        .to_unix_duration();
+     if now < nb || now > na {
+         Err(ChainError::Expired)
+     } else {
+@@ -836,10 +847,14 @@ mod tests {
+     use rsa::RsaPrivateKey;
+     use rsa::pkcs1v15::SigningKey;
+     use std::str::FromStr;
+-    use x509_cert::builder::{Builder, CertificateBuilder, Profile};
++    use x509_cert::builder::profile::BuilderProfile;
++    use x509_cert::builder::{Builder, CertificateBuilder};
++    use x509_cert::certificate::TbsCertificate;
++    use x509_cert::ext::Extension;
+     use x509_cert::name::Name;
+     use x509_cert::serial_number::SerialNumber;
+     use x509_cert::spki::SubjectPublicKeyInfoOwned;
++    use x509_cert::spki::SubjectPublicKeyInfoRef;
+     use x509_cert::time::{Time, Validity};
+ 
+     struct Node {
+@@ -847,8 +862,34 @@ mod tests {
+         der: Vec<u8>,
+     }
+ 
++    /// Minimal profile: the chain verifier checks names, validity and signatures only,
++    /// so no extensions are emitted (x509-cert 0.3 dropped the `Profile` enum).
++    struct TestProfile {
++        subject: Name,
++        issuer: Name,
++    }
++
++    impl BuilderProfile for TestProfile {
++        fn get_issuer(&self, _subject: &Name) -> Name {
++            self.issuer.clone()
++        }
++
++        fn get_subject(&self) -> Name {
++            self.subject.clone()
++        }
++
++        fn build_extensions(
++            &self,
++            _spk: SubjectPublicKeyInfoRef<'_>,
++            _issuer_spk: SubjectPublicKeyInfoRef<'_>,
++            _tbs: &TbsCertificate,
++        ) -> x509_cert::builder::Result<Vec<Extension>> {
++            Ok(Vec::new())
++        }
++    }
++
+     fn gen_key() -> RsaPrivateKey {
+-        let mut rng = rand::thread_rng();
++        let mut rng = rand_rsa::rng();
+         RsaPrivateKey::new(&mut rng, 1024).expect("rsa keygen")
+     }
+ 
+@@ -874,7 +915,7 @@ mod tests {
+ 
+     /// Build a cert with `subject`, signed by `signer_key` under `issuer` name.
+     fn build_cert(
+-        profile: Profile,
++        issuer: Option<&str>,
+         subject: &str,
+         subject_key: &RsaPrivateKey,
+         signer_key: &RsaPrivateKey,
+@@ -882,16 +923,21 @@ mod tests {
+         serial: u32,
+     ) -> Node {
+         let signer = SigningKey::<Sha256>::new(signer_key.clone());
++        let subject_name = Name::from_str(subject).unwrap();
++        let profile = TestProfile {
++            issuer: issuer.map_or_else(|| subject_name.clone(), |i| Name::from_str(i).unwrap()),
++            subject: subject_name,
++        };
+         let builder = CertificateBuilder::new(
+             profile,
+             SerialNumber::from(serial),
+             validity,
+-            Name::from_str(subject).unwrap(),
+             spki_of(subject_key),
+-            &signer,
+         )
+         .expect("builder");
+-        let cert: Certificate = builder.build::<RsaSignature>().expect("build/sign");
++        let cert: Certificate = builder
++            .build::<_, RsaSignature>(&signer)
++            .expect("build/sign");
+         let der = cert.to_der().expect("encode");
+         Node { cert, der }
+     }
+@@ -905,7 +951,7 @@ mod tests {
+         let leaf_key = gen_key();
+ 
+         let root = build_cert(
+-            Profile::Root,
++            None,
+             "CN=Test Root",
+             &root_key,
+             &root_key,
+@@ -913,10 +959,7 @@ mod tests {
+             1,
+         );
+         let sub = build_cert(
+-            Profile::SubCA {
+-                issuer: Name::from_str("CN=Test Root").unwrap(),
+-                path_len_constraint: Some(1),
+-            },
++            Some("CN=Test Root"),
+             "CN=Test SubCA",
+             &sub_key,
+             &root_key,
+@@ -924,11 +967,7 @@ mod tests {
+             2,
+         );
+         let leaf = build_cert(
+-            Profile::Leaf {
+-                issuer: Name::from_str("CN=Test SubCA").unwrap(),
+-                enable_key_agreement: false,
+-                enable_key_encipherment: false,
+-            },
++            Some("CN=Test SubCA"),
+             "CN=Test Leaf",
+             &leaf_key,
+             &sub_key,
+@@ -966,11 +1005,11 @@ mod tests {
+     fn test_tampered_signature_fails() {
+         let (leaf, sub, root) = synthetic_chain();
+         // Flip one byte in the leaf signature, re-encode.
+-        let mut tampered = leaf.cert.clone();
+-        let mut sig = tampered.signature.as_bytes().unwrap().to_vec();
+-        sig[0] ^= 0x01;
+-        tampered.signature = x509_cert::der::asn1::BitString::from_bytes(&sig).unwrap();
+-        let tampered_der = tampered.to_der().unwrap();
++        // x509-cert 0.3 makes `signature` private; the signature BIT STRING is the last
++        // element of the DER encoding, so flip its final byte.
++        let mut tampered_der = leaf.cert.to_der().unwrap();
++        let last = tampered_der.len() - 1;
++        tampered_der[last] ^= 0x01;
+ 
+         let res = verify_chain(
+             &tampered_der,
+@@ -992,7 +1031,7 @@ mod tests {
+         let leaf_key = gen_key();
+ 
+         let root = build_cert(
+-            Profile::Root,
++            None,
+             "CN=Test Root",
+             &root_key,
+             &root_key,
+@@ -1000,10 +1039,7 @@ mod tests {
+             1,
+         );
+         let sub = build_cert(
+-            Profile::SubCA {
+-                issuer: Name::from_str("CN=Test Root").unwrap(),
+-                path_len_constraint: Some(1),
+-            },
++            Some("CN=Test Root"),
+             "CN=Test SubCA",
+             &sub_key,
+             &root_key,
+@@ -1011,26 +1047,22 @@ mod tests {
+             2,
+         );
+         // Leaf already expired: notBefore..notAfter both in the past.
+-        let expired = Validity {
+-            not_before: Time::UtcTime(
++        let expired = Validity::new(
++            Time::UtcTime(
+                 x509_cert::der::asn1::UtcTime::from_unix_duration(Duration::from_secs(
+                     1_000_000_000,
+                 ))
+                 .unwrap(),
+             ),
+-            not_after: Time::UtcTime(
++            Time::UtcTime(
+                 x509_cert::der::asn1::UtcTime::from_unix_duration(Duration::from_secs(
+                     1_100_000_000,
+                 ))
+                 .unwrap(),
+             ),
+-        };
++        );
+         let leaf = build_cert(
+-            Profile::Leaf {
+-                issuer: Name::from_str("CN=Test SubCA").unwrap(),
+-                enable_key_agreement: false,
+-                enable_key_encipherment: false,
+-            },
++            Some("CN=Test SubCA"),
+             "CN=Test Leaf",
+             &leaf_key,
+             &sub_key,
+@@ -1061,7 +1093,7 @@ mod tests {
+         // nothing in this chain.
+         let other_root_key = gen_key();
+         let other_root = build_cert(
+-            Profile::Root,
++            None,
+             "CN=Unrelated Pinned Root",
+             &other_root_key,
+             &other_root_key,

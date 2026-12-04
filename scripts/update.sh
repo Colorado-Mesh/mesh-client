@@ -328,6 +328,7 @@ check_ratspeak_patches() {
     'rsReticulum-rncp-picker-pinned-jail.patch|ratspeak/rsReticulum||rsReticulum RNCP native-picker pinned fetch jail|'
     'rsReticulum-rncp-inbound-admission.patch|ratspeak/rsReticulum||rsReticulum RNCP pre-advertisement inbound admission|'
     'rsReticulum-nonexpanded-discovery-stamps.patch|ratspeak/rsReticulum||rsReticulum non-expanded interface-discovery stamp generation (RNS 1.6.2)|'
+    'rsReticulum-ratkey-rsa-0.10.patch|ratspeak/rsReticulum||rsReticulum rns-ratkey rsa 0.9→0.10 (Dependabot #252)|'
     'rsNomad-picker-pinned-roots.patch|Colorado-Mesh/rsNomad||rsNomad native-picker pinned content roots|'
     'rsLXMF-file-attachments-list.patch|ratspeak/rsLXMF|7|rsLXMF multi-file attachment APIs|https://github.com/ratspeak/rsLXMF/pull/7'
     'rsLXMF-propagation-sync-peering.patch|ratspeak/rsLXMF|4|rsLXMF propagation sync peering|https://github.com/ratspeak/rsLXMF/pull/4'

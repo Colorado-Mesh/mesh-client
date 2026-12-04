@@ -79,6 +79,7 @@ const APPLY_SCRIPTS = [
   'apply-rsReticulum-rncp-picker-pinned-jail.sh',
   'apply-rsReticulum-rncp-inbound-admission.sh',
   'apply-rsReticulum-nonexpanded-discovery-stamps.sh',
+  'apply-rsReticulum-ratkey-rsa-0.10.sh',
   'apply-rsLXMF-file-attachments-list.sh',
   'apply-rsLXMF-propagation-sync-peering.sh',
   'apply-rsLXMF-propagation-node-policy-setters.sh',
