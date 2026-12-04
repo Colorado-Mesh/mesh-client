@@ -70,8 +70,12 @@ function fakeRadio(
       written.push(contact);
       return Promise.resolve();
     },
-    removeAllContacts: () => {
-      calls.push('removeAllContacts');
+    removeContact: () => {
+      calls.push('removeContact');
+      return Promise.resolve();
+    },
+    clearStoredContacts: () => {
+      calls.push('clearStoredContacts');
       return Promise.resolve();
     },
     applyRadioSettings: () => {
@@ -113,7 +117,8 @@ describe('applyMeshcoreCompanionBackup replace', () => {
       'replace',
       radio.hooks,
     );
-    expect(radio.calls).not.toContain('removeAllContacts');
+    expect(radio.calls).not.toContain('clearStoredContacts');
+    expect(radio.calls).not.toContain('removeContact');
     expect(radio.calls).toContain('deleteChannel:1');
   });
 
@@ -129,7 +134,32 @@ describe('applyMeshcoreCompanionBackup replace', () => {
     );
     const firstWrite = radio.calls.findIndex((c) => !c.startsWith('get'));
     expect(radio.calls.slice(0, firstWrite).sort()).toEqual(['getChannels', 'getContacts']);
-    expect(radio.calls).toContain('removeAllContacts');
+    const addAt = radio.calls.indexOf('addOrUpdateContact');
+    const removeAt = radio.calls.indexOf('removeContact');
+    const clearAt = radio.calls.indexOf('clearStoredContacts');
+    expect(addAt).toBeGreaterThanOrEqual(0);
+    expect(removeAt).toBeGreaterThan(addAt);
+    expect(clearAt).toBeGreaterThan(removeAt);
+  });
+
+  it('leaves stored contacts in place when a radio contact write fails', async () => {
+    const radio = fakeRadio();
+    radio.hooks.addOrUpdateContact = () => {
+      radio.calls.push('addOrUpdateContact');
+      return Promise.reject(new Error('radio write failed'));
+    };
+    await expect(
+      applyMeshcoreCompanionBackup(
+        {
+          channels: [{ index: 0, name: 'Public', secret: Array.from(secretA) }],
+          contacts: [{ public_key: Array.from(pubB), adv_name: 'Peer' }],
+        },
+        'replace',
+        radio.hooks,
+      ),
+    ).rejects.toThrow('radio write failed');
+    expect(radio.calls).not.toContain('removeContact');
+    expect(radio.calls).not.toContain('clearStoredContacts');
   });
 
   it('refuses a file with a bad contact entry before any write', async () => {

@@ -4105,7 +4105,13 @@
     "anonBasicBridgeUart": "Můstek UART je povolen",
     "anonBasicBridgeEspNow": "Můstek ESP-NOW je povolen",
     "anonBasicReadFailed": "Nepodařilo se načíst vzdálené hodiny.",
-    "anonBasicUnsupported": "Tento firmware nepodporuje anonymní dotazy na čas."
+    "anonBasicUnsupported": "Tento firmware nepodporuje anonymní dotazy na čas.",
+    "statsErrorFlags": {
+      "full": "Odeslání paketu se nezdařilo (paměťový fond je plný)",
+      "cadTimeout": "Přeneseno do zaneprázdněného kanálu",
+      "startRxTimeout": "Rádio nebylo v režimu příjmu",
+      "invalidText": "Odmítnut text s neplatným kódováním"
+    }
   },
   "nodeInfoBody": {
     "longName": "Dlouhé jméno",
@@ -5819,7 +5825,20 @@
     "cliAutoPingWaitingForCli": "Čekání na dokončení příkazu CLI jiného uzlu před Ping...",
     "cliAutoPingBusy": "Příkaz CLI jiného uzlu je stále spuštěn; po dokončení to zkuste znovu.",
     "cliAutoPingAdvisory": "Trasa nebyla Pingem potvrzena; přesto zkuste CLI.",
-    "repeaterCliNeedsAdminPassword": "Vzdálený opakovač CLI potřebuje heslo správce. Firmware ignoruje CLI bez správce ACL — použijte Pokračovat s heslem, nikoli bez hesla."
+    "repeaterCliNeedsAdminPassword": "Vzdálený opakovač CLI potřebuje heslo správce. Firmware ignoruje CLI bez správce ACL — použijte Pokračovat s heslem, nikoli bez hesla.",
+    "readOnlyAuthTitle": "Heslo pouze pro čtení",
+    "readOnlyPasswordSavedIndicator": "Heslo pro přístup pouze pro čtení bylo uloženo",
+    "readOnlyAuthModalHelp": "Používá se pouze pro stav, telemetrii a push předplatná; nemůže měnit nastavení. Vyžaduje firmware verze 1.19 nebo novější. Uzel jej neukládá při restartování a odmítá jej, pokud jeho seznam přístupů nemá volné místo.",
+    "changeReadOnlyPassword": "Změnit heslo pro režim pouze pro čtení",
+    "saveReadOnlyPassword": "Heslo pouze pro čtení",
+    "readOnlyPasswordSaved": "Heslo pro přístup pouze pro čtení bylo uloženo.",
+    "gpsCliAdvertLocGet": "Přečíst zásady umístění advert",
+    "gpsCliStatus": "Čtení stavu GPS",
+    "gpsCliFix": "Přečíst poslední polohu GPS",
+    "gpsCliGuard": "Čtení stavu ochrany GPS",
+    "gpsCliRef": "Přečtěte si referenční informace o funkci GPS Guard",
+    "gpsCliDiag": "Přečíst diagnostiku GPS",
+    "gpsCliFixStats": "Čtení statistik času do prvního zjištění polohy GPS"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Interval oznamování (sekundy)",
@@ -8031,7 +8050,24 @@
     "floodDenied": "Flood zakázán",
     "regionsHint": "Načteno z tohoto opakovače. * označuje provoz bez regionálního omezení. Pravidla regionů upravte v CLI.",
     "regionsUnavailable": "Tento firmware nepodporuje vzdálené čtení seznamu regionů. Zkontrolujte regiony přes sériové připojení.",
-    "regionsTruncated": "Firmware omezil délku odpovědi; mohou být nastaveny další regiony. Celý seznam zobrazíte přes sériové připojení."
+    "regionsTruncated": "Firmware omezil délku odpovědi; mohou být nastaveny další regiony. Celý seznam zobrazíte přes sériové připojení.",
+    "gps": "GPS",
+    "security": "Zabezpečení",
+    "securitySummary": "Heslo pouze pro čtení pro telemetrii a stav",
+    "gpsSummary": "Získávání signálu GPS, limit prvního určení polohy a ochranná zóna",
+    "advertLoc": "Umístění v advert",
+    "readOnlyPassword": "Heslo pouze pro čtení",
+    "gpsPeriod": "Interval GPS (sekundy, 0 = nepřetržitě)",
+    "gpsFence": "Ochranný plot GPS (metry, 0 = vypnuto)",
+    "gpsFirstFix": "Časový limit prvního určení polohy (sekundy, 0 = bez omezení)",
+    "roomPostHeading": "Zveřejnit jako server místnosti",
+    "roomPostLabel": "Zpráva",
+    "roomPostHint": "Zveřejní zprávu s serverem místnosti jako jejím autorem. Místnost ji odešle přihlášeným klientům jako jakýkoli jiný příspěvek.",
+    "roomPostSend": "Odeslat zprávu",
+    "roomPostLimit": "Až {{max}} bajtů, včetně předpony příkazu.",
+    "roomPostSent": "Zveřejněno",
+    "roomPostTooLong": "Příspěvky v místnosti jsou omezeny na 151 bajtů.",
+    "roomPostFailed": "Server místnosti příspěvek nepřijal."
   },
   "chatTranslation": {
     "translate": "Přeložit zprávu",
@@ -8314,7 +8350,9 @@
       "power": "Výkon",
       "console": "Příkazová konzola",
       "notify": "Oznámení",
-      "retry": "Opakované pokusy o odeslání zprávy"
+      "retry": "Opakované pokusy o odeslání zprávy",
+      "gps": "GPS",
+      "ui": "Zařízení k zobrazení"
     },
     "validation": {
       "required": "Zadej hodnotu.",
@@ -8324,7 +8362,8 @@
       "tooLong": "Hodnota je příliš dlouhá.",
       "invalidChars": "Zalomení řádků není povoleno.",
       "pinFormat": "Zadejte 6 číslic nebo 0 pro náhodný PIN.",
-      "invalidPreset": "Použijte infra, rooftop nebo mobile."
+      "invalidPreset": "Použijte infra, rooftop nebo mobile.",
+      "invalidChoice": "Vyberte jednu z uvedených hodnot."
     },
     "settings": {
       "ver": {
@@ -8417,6 +8456,68 @@
       "flood_retry_count": {
         "label": "Počet opakování při přetížení",
         "hint": "0 až 15. Nastavení 0 zruší čekající opakované pokusy o přenos nadměrného množství dat a zastaví budoucí pokusy."
+      },
+      "ble_name": {
+        "label": "Název Bluetooth",
+        "hint": "Až 31 bajtů. Ponechte prázdné pro použití MeshCore následovaného názvem uzlu. Nabývá účinku po restartu."
+      },
+      "adc_multiplier": {
+        "label": "Násobitel ADC baterie",
+        "hint": "0 až 10 nebo 0 pro výchozí nastavení desky. Upravte pouze v případě, že je hlášené napětí baterie nesprávné."
+      },
+      "buzzer": {
+        "label": "Bzučák",
+        "hint": "Pouze na deskách s bzučákem."
+      },
+      "ui_show_clock": {
+        "label": "Zobrazovat hodiny"
+      },
+      "ui_auto_off_delay": {
+        "label": "Zpoždění automatického vypnutí obrazovky (sekundy)",
+        "hint": "0 udržuje obrazovku zapnutou."
+      },
+      "ui_backlight_delay": {
+        "label": "Zpoždění podsvícení (sekundy)",
+        "hint": "-1 udržuje podsvícení vždy zapnuté; méně než -1 jej deaktivuje."
+      },
+      "ui_backlight_on_keys": {
+        "label": "Podsvícení při stisknutí klávesy"
+      },
+      "ui_backlight_on_msgs": {
+        "label": "Podsvícení nových zpráv"
+      },
+      "ui_auto_off_blank": {
+        "label": "Prázdná obrazovka při vypnutí"
+      },
+      "ui_auto_off_keep_msgs": {
+        "label": "Ponechat zprávy viditelné po vypnutí"
+      },
+      "ui_max_partial": {
+        "label": "Maximální počet částečných obnovení",
+        "hint": "Pouze tabule s technologií E-ink. Použije se při příštím probuzení obrazovky."
+      },
+      "ui_nd_name": {
+        "label": "Zobrazit název uzlu na obrazovce stavu"
+      },
+      "ui_gps_action": {
+        "label": "Akce tlačítka",
+        "hint": "přepněte nebo jednou."
+      },
+      "gps_period": {
+        "label": "Interval GPS (sekundy)",
+        "hint": "0 znamená nepřetržité sledování. Hodnota se po opravě zastaví a v tomto intervalu se obnoví. Uložením této možnosti se také aktivuje GPS."
+      },
+      "gps_firstfix": {
+        "label": "Časový limit prvního určení polohy (v sekundách)",
+        "hint": "0 nemá žádný limit. Omezuje periodické získávání dat do prvního určení polohy od spuštění. Sám o sobě neumožňuje použití GPS."
+      },
+      "gps_fence": {
+        "label": "Ochranná zóna GPS (metry)",
+        "hint": "0 deaktivuje plot. Oprava mimo něj je odmítnuta, pokud je zapnutý ochranný prvek."
+      },
+      "advert_loc": {
+        "label": "Umístění v advert",
+        "hint": "žádné, sdílet (GPS) nebo předvolby (konfigurovaná zeměpisná šířka a délka)."
       }
     },
     "confirm": {
@@ -8466,7 +8567,8 @@
       "temperature": "Teplota (°C)",
       "humidity": "vlhkost (%)",
       "voltage": "Napětí (V)",
-      "pressure": "Tlak (hPa)"
+      "pressure": "Tlak (hPa)",
+      "movement": "Pohyb (m)"
     },
     "leaseLabel": "Délka předplatného (minuty)",
     "leaseHint": "Pokud se aplikace přepne do režimu offline, senzor po uplynutí této doby přestane odesílat.",
@@ -8474,7 +8576,14 @@
     "lastPush": "Poslední aktualizace v {{time}}",
     "errorNoMetrics": "Tento senzor nehlásí žádnou z vybraných hodnot. Nejprve požádejte o telemetrii nebo nastavte práh.",
     "errorRejected": "Senzor odmítl předplatné. Zkontrolujte jeho verzi firmwaru a své přihlašovací údaje.",
-    "errorFailed": "Nelze dosáhnout na senzor. Zkuste to znovu."
+    "errorFailed": "Nelze dosáhnout na senzor. Zkuste to znovu.",
+    "movementModeLabel": "Sledovat pohyb GPS",
+    "enableDescriptionRepeater": "Opakovač odesílá telemetrické údaje, když se hodnota změní o více než níže uvedené hodnoty. Vyžaduje firmware opakovače verze 1.19 nebo novější. Aplikace obnovuje předplatné během připojení.",
+    "repeaterHint": "Opakovač musí mít výchozí rozsah flood (nebo přijmout požadavek v jeho rámci).",
+    "enableLabelRepeater": "Odeslat aktualizace z tohoto opakovače",
+    "movementModeDescription": "Odeslat odečet, když se tento uzel pohne alespoň o níže uvedenou vzdálenost. V telemetrii používá místo prahových hodnot GPS fix.",
+    "leaseHintRepeater": "Pokud aplikace přejde do režimu offline, opakovač přestane po uplynutí této doby (maximálně jedna hodina) odesílat data.",
+    "movementHint": "Zadejte minimální vzdálenost v metrech. Uzel odesílá aktualizace pohybu pouze na přihlašovací údaje správce; přihlašovací údaje pouze pro čtení a přihlašovací údaje hosta jeho polohu neobdrží."
   },
   "meshtasticExtraConfig": {
     "advancedHardware": "Pokročilý hardware",

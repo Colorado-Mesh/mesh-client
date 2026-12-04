@@ -1546,7 +1546,7 @@ describe('AppPanel: clear messages by channel (#1098)', () => {
       }),
     );
     await waitFor(() => {
-      expect(clearByChannel).toHaveBeenCalledWith(3, 1, undefined);
+      expect(clearByChannel).toHaveBeenCalledWith(3, 1, undefined, OFFLINE_MESHCORE_IDENTITY_ID);
     });
   });
 
@@ -1572,7 +1572,12 @@ describe('AppPanel: clear messages by channel (#1098)', () => {
         }),
       );
       await waitFor(() => {
-        expect(clearByChannel).toHaveBeenCalledWith(3, 1, 'abcdef0123456789');
+        expect(clearByChannel).toHaveBeenCalledWith(
+          3,
+          1,
+          'abcdef0123456789',
+          OFFLINE_MESHCORE_IDENTITY_ID,
+        );
       });
     } finally {
       resetLiveChannelKeyStoreForTests();
@@ -2077,7 +2082,7 @@ describe('AppPanel: clears without a protocol identity', () => {
       }),
     );
     await waitFor(() => {
-      expect(clearByChannel).toHaveBeenCalledWith(3, 1, undefined);
+      expect(clearByChannel).toHaveBeenCalledWith(3, 1, undefined, OFFLINE_MESHCORE_IDENTITY_ID);
     });
   });
 

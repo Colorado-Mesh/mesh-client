@@ -8,6 +8,7 @@ import {
   MESHCORE_ROOM_MESSAGE_CHANNEL,
 } from '../shared/meshcoreContactHwLabels';
 import { MESHCORE_DM_MESSAGE_CHANNEL } from '../shared/meshcoreMessageChannel';
+import { OFFLINE_MESHCORE_IDENTITY_ID } from '../shared/offlineProtocolIdentityIds';
 import { joinUnderRoot } from '../shared/pathUnderRoot';
 import {
   clearMeshcoreRoomsOn,
@@ -81,10 +82,93 @@ describe('meshcore room message cascade SQL', () => {
     ).toBe(0);
 
     db.prepareOnce('DELETE FROM meshcore_contacts WHERE node_id = 0x1001').run();
-    expect(deleteOrphanMeshcoreRoomMessagesOn(db)).toBe(1);
+    expect(deleteOrphanMeshcoreRoomMessagesOn(db, OFFLINE_MESHCORE_IDENTITY_ID)).toBe(1);
     expect(
       (db.prepareOnce('SELECT COUNT(*) as c FROM meshcore_messages').get() as { c: number }).c,
     ).toBe(1);
+
+    db.close();
+  });
+
+  it('a profile contact delete does not remove another profile’s orphan room posts', () => {
+    dir = mkdtempSync(joinUnderRoot(tmpdir(), 'mesh-mc-orphan-identity-'));
+    const db = new NodeSqliteDB(joinUnderRoot(dir, 'test.db'));
+    db.pragma('journal_mode = WAL');
+    runSchemaUpgrade(db);
+    const travelId = 'mp:travel:mc';
+    db.prepareOnce(
+      `INSERT INTO meshcore_contacts (identity_id, node_id, public_key, contact_type, last_advert, favorited, on_radio)
+       VALUES (?, ?, ?, ?, ?, 0, 0)`,
+    ).run(
+      OFFLINE_MESHCORE_IDENTITY_ID,
+      0x1001,
+      ROOM_PUBKEY,
+      MESHCORE_CONTACT_TYPE_ROOM,
+      1_700_000_000,
+    );
+    const insertMsg = db.prepareOnce(
+      `INSERT INTO meshcore_messages (identity_id, sender_id, sender_name, payload, channel_idx, timestamp, status, room_server_id)
+       VALUES (?, ?, ?, ?, ?, ?, 'acked', ?)`,
+    );
+    insertMsg.run(
+      OFFLINE_MESHCORE_IDENTITY_ID,
+      0x3003,
+      'Alice',
+      'home orphan',
+      MESHCORE_ROOM_MESSAGE_CHANNEL,
+      1_700_000_100_000,
+      0x9999,
+    );
+    insertMsg.run(
+      travelId,
+      0x3003,
+      'Alice',
+      'travel orphan',
+      MESHCORE_ROOM_MESSAGE_CHANNEL,
+      1_700_000_200_000,
+      0x9999,
+    );
+
+    expect(deleteMeshcoreContactOn(db, OFFLINE_MESHCORE_IDENTITY_ID, 0x1001).changes).toBe(1);
+    const remaining = db
+      .prepareOnce('SELECT identity_id, payload FROM meshcore_messages ORDER BY id')
+      .all() as { identity_id: string; payload: string }[];
+    expect(remaining).toEqual([{ identity_id: travelId, payload: 'travel orphan' }]);
+
+    db.close();
+  });
+
+  it('never-advertised prune does not delete another profile’s orphan room posts', () => {
+    dir = mkdtempSync(joinUnderRoot(tmpdir(), 'mesh-mc-prune-identity-'));
+    const db = new NodeSqliteDB(joinUnderRoot(dir, 'test.db'));
+    db.pragma('journal_mode = WAL');
+    runSchemaUpgrade(db);
+    const travelId = 'mp:travel:mc';
+    db.prepareOnce(
+      `INSERT INTO meshcore_contacts (identity_id, node_id, public_key, contact_type, last_advert, favorited, on_radio)
+       VALUES (?, ?, ?, 1, NULL, 0, 0)`,
+    ).run(OFFLINE_MESHCORE_IDENTITY_ID, 0x2002, OTHER_PUBKEY);
+    const insertMsg = db.prepareOnce(
+      `INSERT INTO meshcore_messages (identity_id, sender_id, sender_name, payload, channel_idx, timestamp, status, room_server_id)
+       VALUES (?, ?, ?, ?, ?, ?, 'acked', ?)`,
+    );
+    insertMsg.run(
+      OFFLINE_MESHCORE_IDENTITY_ID,
+      1,
+      'Alice',
+      'home orphan',
+      MESHCORE_ROOM_MESSAGE_CHANNEL,
+      1,
+      0x9999,
+    );
+    insertMsg.run(travelId, 1, 'Alice', 'travel orphan', MESHCORE_ROOM_MESSAGE_CHANNEL, 2, 0x9999);
+
+    expect(deleteMeshcoreContactsNeverAdvertisedOn(db)).toBe(1);
+    expect(
+      (db.prepareOnce('SELECT payload FROM meshcore_messages').all() as { payload: string }[]).map(
+        (row) => row.payload,
+      ),
+    ).toEqual(['travel orphan']);
 
     db.close();
   });

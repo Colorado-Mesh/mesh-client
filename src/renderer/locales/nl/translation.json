@@ -4070,7 +4070,13 @@
     "anonBasicBridgeUart": "UART-brug ingeschakeld",
     "anonBasicBridgeEspNow": "ESP-NOW-brug ingeschakeld",
     "anonBasicReadFailed": "Kon de externe klok niet lezen.",
-    "anonBasicUnsupported": "Deze firmware ondersteunt geen anonieme klokvragen."
+    "anonBasicUnsupported": "Deze firmware ondersteunt geen anonieme klokvragen.",
+    "statsErrorFlags": {
+      "full": "Verzenden van pakket mislukt (geheugenpool vol)",
+      "startRxTimeout": "De radio stond niet in de ontvangstmodus",
+      "cadTimeout": "Verzonden naar een druk kanaal",
+      "invalidText": "Een tekst met ongeldige codering afgewezen"
+    }
   },
   "nodeInfoBody": {
     "longName": "Lange naam",
@@ -5773,7 +5779,20 @@
     "cliAutoPingWaitingForCli": "Wachten tot het CLI-commando van een ander knooppunt is voltooid voordat Ping...",
     "cliAutoPingBusy": "De CLI-opdracht van een ander knooppunt wordt nog steeds uitgevoerd; probeer het opnieuw wanneer deze is voltooid.",
     "cliAutoPingAdvisory": "Route niet bevestigd door Ping; toch CLI proberen.",
-    "repeaterCliNeedsAdminPassword": "Externe repeater CLI heeft een beheerderswachtwoord nodig. Firmware negeert CLI zonder ACL-beheerder — gebruik Doorgaan met een wachtwoord, niet Geen wachtwoord."
+    "repeaterCliNeedsAdminPassword": "Externe repeater CLI heeft een beheerderswachtwoord nodig. Firmware negeert CLI zonder ACL-beheerder — gebruik Doorgaan met een wachtwoord, niet Geen wachtwoord.",
+    "readOnlyAuthTitle": "Wachtwoord voor alleen-lezen",
+    "readOnlyPasswordSavedIndicator": "Wachtwoord voor alleen-lezen opgeslagen",
+    "readOnlyAuthModalHelp": "Alleen gebruikt voor status-, telemetrie- en push-abonnementen; het kan geen instellingen wijzigen. Vereist firmware v1.19 of nieuwer. De node slaat het niet op tijdens herstarts en weigert het terwijl de toegangslijst geen vrije plek heeft.",
+    "saveReadOnlyPassword": "Wachtwoord voor alleen-lezen",
+    "changeReadOnlyPassword": "Wachtwoord voor alleen-lezen wijzigen",
+    "readOnlyPasswordSaved": "Wachtwoord voor alleen-lezen opgeslagen.",
+    "gpsCliStatus": "GPS-status lezen",
+    "gpsCliFix": "Laatste GPS-positie lezen",
+    "gpsCliAdvertLocGet": "Lees het advert-locatiebeleid",
+    "gpsCliDiag": "GPS-diagnostiek lezen",
+    "gpsCliFixStats": "GPS-statistieken voor tijd tot eerste fix lezen",
+    "gpsCliGuard": "GPS-beveiligingsstatus lezen",
+    "gpsCliRef": "GPS-beveiligingsreferentie lezen"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Aankondigingsinterval (seconden)",
@@ -7962,7 +7981,24 @@
     "floodDenied": "Flood geblokkeerd",
     "regionsHint": "Gelezen van deze repeater. * staat voor verkeer zonder regiobeperking. Bewerk regioregels in de CLI.",
     "regionsUnavailable": "Deze firmware ondersteunt het op afstand uitlezen van de regiolijst niet. Bekijk de regio’s via een seriële verbinding.",
-    "regionsTruncated": "De firmware heeft dit antwoord ingekort; mogelijk zijn er meer regio’s ingesteld. Gebruik een seriële verbinding voor de volledige lijst."
+    "regionsTruncated": "De firmware heeft dit antwoord ingekort; mogelijk zijn er meer regio’s ingesteld. Gebruik een seriële verbinding voor de volledige lijst.",
+    "security": "Beveiliging",
+    "gps": "GPS",
+    "securitySummary": "Alleen-lezen-wachtwoord voor telemetrie en status",
+    "gpsSummary": "GPS-acquisitie, limiet voor eerste fix en veiligheidshek",
+    "advertLoc": "Locatie in adverts",
+    "readOnlyPassword": "Wachtwoord voor alleen-lezen",
+    "gpsPeriod": "GPS-periode (seconden, 0 = continu)",
+    "gpsFirstFix": "Time-out eerste fix (seconden, 0 = geen limiet)",
+    "gpsFence": "GPS-beschermingshek (meter, 0 = uit)",
+    "roomPostHeading": "Plaatsen als de roomserver",
+    "roomPostHint": "Publiceert een bericht met de roomserver als auteur. De room pusht het naar ingelogde clients, net als elk ander bericht.",
+    "roomPostLabel": "Bericht",
+    "roomPostSend": "Plaatsen bericht",
+    "roomPostSent": "Geboekt",
+    "roomPostLimit": "Maximaal {{max}} bytes, inclusief het opdrachtvoorvoegsel.",
+    "roomPostTooLong": "Berichten in ruimtes zijn beperkt tot 151 bytes.",
+    "roomPostFailed": "De roomserver heeft het bericht niet geaccepteerd."
   },
   "chatTranslation": {
     "translate": "Bericht vertalen",
@@ -8237,7 +8273,9 @@
       "power": "Vermogen",
       "console": "besturingskast",
       "notify": "Meldingen",
-      "retry": "Nieuwe pogingen voor berichten"
+      "retry": "Nieuwe pogingen voor berichten",
+      "gps": "GPS",
+      "ui": "Display-apparaat"
     },
     "validation": {
       "required": "U moet een waarde invoeren.",
@@ -8247,7 +8285,8 @@
       "tooLong": "Waarde is te lang",
       "invalidChars": "Regeleinden zijn niet toegestaan.",
       "pinFormat": "Voer 6 cijfers in, of 0 voor een willekeurige PINCODE.",
-      "invalidPreset": "Gebruik infra, rooftop of mobile."
+      "invalidPreset": "Gebruik infra, rooftop of mobile.",
+      "invalidChoice": "Kies een van de vermelde waarden."
     },
     "settings": {
       "ver": {
@@ -8340,6 +8379,68 @@
       "flood_retry_count": {
         "label": "Aantal Flood-herpogingen",
         "hint": "0 tot 15. Instelling 0 laat in de wachtrij staande flood-pogingen vallen en stopt toekomstige pogingen."
+      },
+      "ble_name": {
+        "label": "Naam Bluetooth-koppeling",
+        "hint": "Maximaal 31 bytes. Laat leeg om MeshCore te gebruiken, gevolgd door de knooppuntnaam. Wordt van kracht na een herstart."
+      },
+      "adc_multiplier": {
+        "label": "ADC-vermenigvuldiger van de accu",
+        "hint": "0 tot 10, of 0 voor de standaardinstelling van de printplaat. Alleen aanpassen wanneer de gerapporteerde accuspanning niet klopt."
+      },
+      "buzzer": {
+        "label": "Pieptoon",
+        "hint": "Alleen op borden met een zoemer."
+      },
+      "ui_show_clock": {
+        "label": "Klok tonen"
+      },
+      "ui_auto_off_delay": {
+        "label": "Vertraging automatische uitschakeling scherm (seconden)",
+        "hint": "0 houdt het scherm aan."
+      },
+      "ui_backlight_delay": {
+        "label": "Vertraging achtergrondverlichting (seconden)",
+        "hint": "-1 houdt de achtergrondverlichting altijd aan; minder dan -1 schakelt deze uit."
+      },
+      "ui_backlight_on_keys": {
+        "label": "Achtergrondverlichting bij het indrukken van een toets"
+      },
+      "ui_backlight_on_msgs": {
+        "label": "Achtergrondverlichting bij nieuwe berichten"
+      },
+      "ui_auto_off_blank": {
+        "label": "Zwart scherm wanneer het apparaat wordt uitgeschakeld"
+      },
+      "ui_auto_off_keep_msgs": {
+        "label": "Berichten zichtbaar houden wanneer het apparaat wordt uitgeschakeld"
+      },
+      "ui_max_partial": {
+        "label": "Maximaal aantal gedeeltelijke vernieuwingen",
+        "hint": "Alleen e-ink-borden. Wordt toegepast bij de volgende keer dat het scherm wordt geactiveerd."
+      },
+      "ui_nd_name": {
+        "label": "Knooppuntnaam weergeven op het statusscherm"
+      },
+      "ui_gps_action": {
+        "label": "Actie knop",
+        "hint": "schakel over of één keer."
+      },
+      "gps_period": {
+        "label": "GPS-periode (seconden)",
+        "hint": "0 volgt continu. Een waarde stopt na een fix en wordt hervat met dat interval. Door dit op te slaan, wordt ook GPS ingeschakeld."
+      },
+      "gps_firstfix": {
+        "label": "Time-out eerste fixatie (seconden)",
+        "hint": "0 heeft geen limiet. Beperkt een periodieke acquisitie tot de eerste fixatie sinds het opstarten. Schakelt GPS niet zelfstandig in."
+      },
+      "gps_fence": {
+        "label": "GPS-beschermingshek (meter)",
+        "hint": "0 schakelt de afscherming uit. Een reparatie erbuiten wordt geweigerd terwijl de beveiliging ingeschakeld is."
+      },
+      "advert_loc": {
+        "label": "Locatie in adverts",
+        "hint": "geen, delen (GPS) of voorkeuren (geconfigureerde breedtegraad en lengtegraad)."
       }
     },
     "confirm": {
@@ -8389,7 +8490,8 @@
       "temperature": "Temperatuur (°C)",
       "humidity": "Vochtigheid (%)",
       "voltage": "Spanning (V)",
-      "pressure": "Druk (hPa)"
+      "pressure": "Druk (hPa)",
+      "movement": "Verplaatsing (m)"
     },
     "leaseLabel": "Abonnementsduur (minuten)",
     "leaseHint": "Als de app offline gaat, stopt de sensor na deze lange tijd met verzenden.",
@@ -8397,7 +8499,14 @@
     "lastPush": "Laatste update om {{time}}",
     "errorNoMetrics": "Deze sensor rapporteert geen van de geselecteerde waarden. Vraag eerst telemetrie aan of stel een drempelwaarde in.",
     "errorRejected": "De sensor weigerde het abonnement. Controleer de firmwareversie en uw login.",
-    "errorFailed": "Kon de sensor niet bereiken. Probeer het opnieuw."
+    "errorFailed": "Kon de sensor niet bereiken. Probeer het opnieuw.",
+    "movementModeLabel": "GPS-beweging volgen",
+    "enableLabelRepeater": "Updates van deze repeater pushen",
+    "enableDescriptionRepeater": "De repeater verzendt telemetrie wanneer een waarde met meer dan de onderstaande waarden verandert. Vereist repeaterfirmware v1.19 of nieuwer. De app verlengt het abonnement terwijl er verbinding is.",
+    "repeaterHint": "De repeater moet een standaard flood-bereik hebben (of het verzoek daarbinnen ontvangen).",
+    "movementModeDescription": "Stuur een meting wanneer dit knooppunt zich ten minste over de onderstaande afstand verplaatst. Gebruikt de GPS-positiebepaling in zijn telemetrie in plaats van de waardegrenzen.",
+    "leaseHintRepeater": "Als de app offline gaat, stopt de repeater met verzenden na deze tijd (maximaal één uur).",
+    "movementHint": "Voer de minimumafstand in meters in. Het knooppunt stuurt alleen bewegingsupdates naar een beheerderslogin; alleen-lezen- en gastlogins ontvangen de locatie niet."
   },
   "meshtasticExtraConfig": {
     "advancedHardware": "Geavanceerde hardware",

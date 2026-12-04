@@ -45,6 +45,12 @@ export async function loadActiveMeshProfileId(): Promise<MeshProfileId | null> {
 }
 
 /**
+ * One switch at a time. A later call waits and then reads the store (or its explicit
+ * `fromProfileId`) so it cannot stash the live MQTT secrets under the profile it left.
+ */
+let meshProfileSwitchChain: Promise<void> = Promise.resolve();
+
+/**
  * Activate `nextId` and rebind MQTT/hydrate from the previous profile.
  * Pass `fromProfileId` when the store already shows `nextId` as active (e.g. after
  * archiving the active profile, main writes the fallback id before the renderer switches).
@@ -52,7 +58,19 @@ export async function loadActiveMeshProfileId(): Promise<MeshProfileId | null> {
  * Order matters for ingest isolation: disconnect MQTT + RF first, activate/hydrate the
  * target profile and rebind runtime identity refs, then reconnect MQTT.
  */
-export async function switchMeshProfile(
+export function switchMeshProfile(
+  nextId: MeshProfileId,
+  opts?: { fromProfileId?: MeshProfileId | null },
+): Promise<void> {
+  const run = meshProfileSwitchChain.then(() => performMeshProfileSwitch(nextId, opts));
+  meshProfileSwitchChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+async function performMeshProfileSwitch(
   nextId: MeshProfileId,
   opts?: { fromProfileId?: MeshProfileId | null },
 ): Promise<void> {

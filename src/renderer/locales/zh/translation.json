@@ -4070,7 +4070,13 @@
     "anonBasicBridgeUart": "UART 桥接已启用",
     "anonBasicBridgeEspNow": "ESP-NOW 桥接已启用",
     "anonBasicReadFailed": "无法读取远程时钟。",
-    "anonBasicUnsupported": "此固件不支持匿名时钟查询。"
+    "anonBasicUnsupported": "此固件不支持匿名时钟查询。",
+    "statsErrorFlags": {
+      "full": "数据包发送失败（内存池已满）",
+      "cadTimeout": "已传输至繁忙频道",
+      "invalidText": "已拒绝包含无效编码的文本",
+      "startRxTimeout": "无线电未处于接收模式"
+    }
   },
   "nodeInfoBody": {
     "longName": "长名称",
@@ -5773,7 +5779,20 @@
     "cliAutoPingWaitingForCli": "正在等待另一个节点的CLI命令在Ping之前完成…",
     "cliAutoPingBusy": "另一个节点的CLI命令仍在运行；完成后重试。",
     "cliAutoPingAdvisory": "Ping未确认路由；仍然尝试CLI。",
-    "repeaterCliNeedsAdminPassword": "远程中继器CLI需要管理员密码。固件在没有ACL管理的情况下忽略CLI —使用“使用密码继续” ，而不是“无密码”。"
+    "repeaterCliNeedsAdminPassword": "远程中继器CLI需要管理员密码。固件在没有ACL管理的情况下忽略CLI —使用“使用密码继续” ，而不是“无密码”。",
+    "readOnlyAuthTitle": "只读密码",
+    "readOnlyAuthModalHelp": "仅用于状态、遥测和推送订阅；它无法更改设置。需要固件版本 v1.19 或更高版本。节点不会在重启时保存它，并且在其访问列表没有空闲插槽时会拒绝它。",
+    "readOnlyPasswordSavedIndicator": "已保存只读密码",
+    "saveReadOnlyPassword": "只读密码",
+    "changeReadOnlyPassword": "更改只读密码",
+    "gpsCliAdvertLocGet": "阅读通告位置策略",
+    "gpsCliStatus": "读取 GPS 状态",
+    "readOnlyPasswordSaved": "只读密码已保存。",
+    "gpsCliFix": "读取上一次 GPS 定位",
+    "gpsCliDiag": "读取 GPS 诊断信息",
+    "gpsCliFixStats": "读取 GPS 首次定位时间统计数据",
+    "gpsCliRef": "阅读 GPS 防护参考资料",
+    "gpsCliGuard": "读取 GPS 防护状态"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "公告间隔（秒）",
@@ -7962,7 +7981,24 @@
     "floodDenied": "禁止 Flood",
     "regionsHint": "从此中继器读取。* 表示未限定区域的流量。请在 CLI 中编辑区域规则。",
     "regionsUnavailable": "此固件不支持远程读取区域列表。请通过串口连接查看区域。",
-    "regionsTruncated": "固件限制了回复长度，可能还有其他已配置的区域。请通过串口连接查看完整列表。"
+    "regionsTruncated": "固件限制了回复长度，可能还有其他已配置的区域。请通过串口连接查看完整列表。",
+    "security": "安全",
+    "gps": "全球定位系统",
+    "securitySummary": "用于遥测和状态的只读密码",
+    "advertLoc": "通告中的位置",
+    "gpsSummary": "GPS 捕获、首次定位限制和防护栏",
+    "readOnlyPassword": "只读密码",
+    "gpsPeriod": "GPS 周期（秒，0 = 连续）",
+    "gpsFence": "GPS 安全围栏（米，0 = 关闭）",
+    "gpsFirstFix": "首次定位超时（秒，0 = 无限制）",
+    "roomPostHeading": "以房间服务器的身份发布",
+    "roomPostLabel": "信息",
+    "roomPostSend": "发表留言",
+    "roomPostHint": "发布一条以房间服务器为作者的消息。房间像推送任何其他帖子一样，将其推送到已登录的客户端。",
+    "roomPostLimit": "最多{{max}}字节，包括命令前缀。",
+    "roomPostSent": "已发布",
+    "roomPostTooLong": "房间帖子限制为 151 字节。",
+    "roomPostFailed": "房间服务器未接受该帖子。"
   },
   "chatTranslation": {
     "translate": "翻译消息",
@@ -8237,7 +8273,9 @@
       "power": "兵力",
       "console": "命令控制台",
       "notify": "消息",
-      "retry": "消息重试"
+      "retry": "消息重试",
+      "gps": "全球定位系统",
+      "ui": "设备显示"
     },
     "validation": {
       "required": "请输入值。",
@@ -8247,7 +8285,8 @@
       "tooLong": "此值太长。",
       "invalidChars": "不允许换行。",
       "pinFormat": "请输入6位数字，随机PIN码请输入0。",
-      "invalidPreset": "请使用 infra、rooftop 或 mobile。"
+      "invalidPreset": "请使用 infra、rooftop 或 mobile。",
+      "invalidChoice": "请选择所列值之一。"
     },
     "settings": {
       "ver": {
@@ -8340,6 +8379,68 @@
       "flood_retry_count": {
         "label": "泛洪重试次数",
         "hint": "0 到 15。设置为 0 会丢弃已排队的泛洪重试，并停止将来的重试。"
+      },
+      "ble_name": {
+        "label": "蓝牙名称：",
+        "hint": "最多31个字节。留空则使用MeshCore，后跟节点名称。在重启后生效。"
+      },
+      "adc_multiplier": {
+        "label": "电池 ADC 倍增器",
+        "hint": "0 至 10，或 0 表示控制板默认值。仅在报告的电池电压不正确时进行调整。"
+      },
+      "buzzer": {
+        "label": "蜂鸣器",
+        "hint": "仅适用于带蜂鸣器的电路板。"
+      },
+      "ui_show_clock": {
+        "label": "显示时钟"
+      },
+      "ui_auto_off_delay": {
+        "label": "屏幕自动关闭延迟（秒）",
+        "hint": "0 保持屏幕常亮。"
+      },
+      "ui_backlight_delay": {
+        "label": "背光延迟（秒）",
+        "hint": "-1 使背光始终亮起；小于 -1 则禁用背光。"
+      },
+      "ui_backlight_on_keys": {
+        "label": "按键时背光亮起"
+      },
+      "ui_backlight_on_msgs": {
+        "label": "新消息背光提示"
+      },
+      "ui_auto_off_blank": {
+        "label": "关闭时屏幕为空白"
+      },
+      "ui_max_partial": {
+        "label": "最大部分刷新次数",
+        "hint": "仅适用于电子墨水屏。在下一次屏幕唤醒时应用。"
+      },
+      "ui_auto_off_keep_msgs": {
+        "label": "关闭时保持消息可见"
+      },
+      "ui_gps_action": {
+        "label": "按钮动作",
+        "hint": "切换或点击一次。"
+      },
+      "gps_period": {
+        "label": "GPS 周期（秒）",
+        "hint": "0 表示持续跟踪。非零值表示在修正后停止，并在该间隔后恢复。保存此项也会启用 GPS。"
+      },
+      "ui_nd_name": {
+        "label": "在状态屏幕上显示节点名称"
+      },
+      "gps_firstfix": {
+        "label": "首次定位超时（秒）",
+        "hint": "0 无限制。将周期性采集限制在自启动以来的第一次定位之前。不会自行启用 GPS。"
+      },
+      "gps_fence": {
+        "label": "GPS 警戒线（米）",
+        "hint": "0禁用防护栏。防护开启时，其外部的夹具将被拒绝。"
+      },
+      "advert_loc": {
+        "label": "通告中的位置",
+        "hint": "无、共享（GPS）或首选项（已配置的纬度和经度）。"
       }
     },
     "confirm": {
@@ -8389,7 +8490,8 @@
       "temperature": "温度（°C）",
       "humidity": "湿度 （％）",
       "voltage": "电压（伏）",
-      "pressure": "压力（百帕）"
+      "pressure": "压力（百帕）",
+      "movement": "位移（米）"
     },
     "leaseLabel": "订阅时长（分钟）",
     "leaseHint": "如果应用程序离线，传感器会在这么长时间后停止发送。",
@@ -8397,7 +8499,14 @@
     "lastPush": "最后更新于 {{time}}",
     "errorNoMetrics": "该传感器不报告任何选定的值。首先请求遥测或设置阈值。",
     "errorRejected": "传感器拒绝订阅。检查其固件版本和您的登录信息。",
-    "errorFailed": "无法到达传感器。再试一次。"
+    "errorFailed": "无法到达传感器。再试一次。",
+    "movementModeLabel": "跟踪 GPS 移动",
+    "enableLabelRepeater": "从此中继器推送更新",
+    "enableDescriptionRepeater": "当数值变化超过以下数值时，中继器将发送遥测数据。需要中继器固件 v1.19 或更高版本。应用程序在连接时续订订阅。",
+    "repeaterHint": "中继器必须有默认 flood 范围（或在该范围内接收请求）。",
+    "movementHint": "请输入以米为单位的最小距离。节点仅向管理员登录账户发送移动更新；只读和访客登录账户不会收到其位置信息。",
+    "movementModeDescription": "当此节点移动的距离至少达到以下值时，发送读数。在其遥测数据中使用 GPS 定位，而非数值阈值。",
+    "leaseHintRepeater": "如果应用程序离线，中继器将在该时长（最长一小时）后停止发送。"
   },
   "meshtasticExtraConfig": {
     "advancedHardware": "硬件先进",

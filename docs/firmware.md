@@ -8,16 +8,19 @@ For problems, see [Troubleshooting](troubleshooting.md). For code, see [Device f
 
 ## What can be flashed
 
-| Protocol   | Board                   | Chip family | File to choose                                                                     |
-| ---------- | ----------------------- | ----------- | ---------------------------------------------------------------------------------- |
-| Meshtastic | Heltec V3               | ESP32-S3    | `firmware-heltec-v3-<version>.factory.bin`, or the release `.zip`                  |
-| Meshtastic | LilyGo T-Beam           | ESP32       | `firmware-tbeam-<version>.factory.bin`, or the release `.zip`                      |
-| Meshtastic | RAK4631 (WisBlock Core) | nRF52840    | `firmware-rak4631-<version>…` `.zip` (including `-ota.zip`), or the release `.zip` |
-| MeshCore   | Heltec V3               | ESP32-S3    | `heltec_v3_companion_radio_…-merged.bin`                                           |
-| MeshCore   | Heltec V4               | ESP32-S3    | `heltec_v4_companion_radio_…-merged.bin`                                           |
-| MeshCore   | RAK4631 (WisBlock Core) | nRF52840    | `rak_4631_companion_radio_…` `.zip`                                                |
-| MeshCore   | Heltec MeshPocket V2    | nRF52840    | `heltec_meshpocket_v2_companion_radio_…` `.zip`                                    |
-| MeshCore   | Heltec RC52             | nRF52840    | `heltec_rc52_companion_radio_…` `.zip` (the no-display variant is not listed)      |
+| Protocol   | Board                    | Chip family | File to choose                                                                       |
+| ---------- | ------------------------ | ----------- | ------------------------------------------------------------------------------------ |
+| Meshtastic | Heltec V3                | ESP32-S3    | `firmware-heltec-v3-<version>.factory.bin`, or the release `.zip`                    |
+| Meshtastic | Heltec V4 (OLED)         | ESP32-S3    | `firmware-heltec-v4-<version>.factory.bin`, or the release `.zip`                    |
+| Meshtastic | Heltec V4 (TFT)          | ESP32-S3    | `firmware-heltec-v4-tft-<version>.factory.bin`, or the release `.zip`                |
+| Meshtastic | LilyGo T-Beam            | ESP32       | `firmware-tbeam-<version>.factory.bin`, or the release `.zip`                        |
+| Meshtastic | RAK4631 (WisBlock Core)  | nRF52840    | `firmware-rak4631-<version>…` `.zip` (including `-ota.zip`), or the release `.zip`   |
+| MeshCore   | Heltec V3                | ESP32-S3    | `heltec_v3_companion_radio_…-merged.bin`                                             |
+| MeshCore   | Heltec V4                | ESP32-S3    | `heltec_v4_companion_radio_…-merged.bin`                                             |
+| MeshCore   | RAK4631 (WisBlock Core)  | nRF52840    | `rak_4631_companion_radio_…` `.zip`                                                  |
+| MeshCore   | Heltec MeshPocket V2     | nRF52840    | `heltec_meshpocket_v2_companion_radio_…` `.zip`                                      |
+| MeshCore   | Heltec RC52              | nRF52840    | `heltec_rc52_companion_radio_….zip` (a `without_display` zip is refused on this row) |
+| MeshCore   | Heltec RC52 (no display) | nRF52840    | `heltec_rc52_without_display_companion_radio_….zip`                                  |
 
 Rules that apply to every flash:
 
@@ -47,11 +50,14 @@ Rules that apply to every flash:
 
 When the radio is connected, Mesh Client reads its model and picks the board:
 
-| Result          | What you see                                                                                            | What it means                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| **Matched**     | **Detected from the connected radio: <board>**                                                          | The board is locked to the live radio                                       |
-| **Unknown**     | **The radio was not identified automatically. Pick your board manually.**                               | Choose the board from the **Board** list. The flash is marked as unverified |
-| **Unsupported** | **The connected radio reports “<model>”, which is not a supported flash target. Flashing is disabled.** | The radio is not in the supported list. Nothing can be flashed              |
+| Result          | What you see                                                                                                           | What it means                                                               |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **Matched**     | **Detected from the connected radio: <board>**                                                                         | The board is locked to the live radio                                       |
+| **Unknown**     | **The radio was not identified automatically. Pick your board manually.**                                              | Choose the board from the **Board** list. The flash is marked as unverified |
+| **Ambiguous**   | **This radio reports <reported>, which matches more than one board. Confirm the OLED or TFT variant before flashing.** | Pick the matching variant from the **Board** list before flashing           |
+| **Unsupported** | **The connected radio reports “<model>”, which is not a supported flash target. Flashing is disabled.**                | The radio is not in the supported list. Nothing can be flashed              |
+
+Heltec V4 OLED and TFT share hardware model 110, and Heltec RC52 with a display and without one share the reported name, so those pairs cannot be told apart from the reported hardware id.
 
 If the radio is disconnected (for example, because you unplugged it to flash over USB), the last board detected in this session pre-selects. The confirmation checklist still applies.
 

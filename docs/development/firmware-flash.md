@@ -30,18 +30,19 @@ Everything runs in the renderer over Web Serial. There is no main-process or IPC
 
 `DEVICE_FLASH_BOARDS` is the whole supported set (fail closed):
 
-| Id                              | Family     | Notes                                                                                                      |
-| ------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------- |
-| `meshtastic:heltec-v3`          | `esp32s3`  | `meshtasticHwModel` 43, slug `heltec-v3`, 8 MiB flash                                                      |
-| `meshtastic:heltec-v4`          | `esp32s3`  | hw 110 OLED; slug `heltec-v4`, 16 MiB (ambiguous w/ TFT)                                                   |
-| `meshtastic:heltec-v4-tft`      | `esp32s3`  | hw 110 TFT; slug `heltec-v4-tft`, 16 MiB                                                                   |
-| `meshtastic:tbeam`              | `esp32`    | `meshtasticHwModel` 4, slug `tbeam`, 4 MiB flash                                                           |
-| `meshtastic:rak4631`            | `nrf52840` | `meshtasticHwModel` 9, slug `rak4631`                                                                      |
-| `meshcore:heltec-v3`            | `esp32s3`  | prefix `heltec_v3`, model key `heltecv3`, 8 MiB                                                            |
-| `meshcore:heltec-v4`            | `esp32s3`  | prefix `heltec_v4`, keys `heltecv4`/`heltecv4oled`, 16 MiB                                                 |
-| `meshcore:rak4631`              | `nrf52840` | prefix `rak_4631`, model key `rak4631`                                                                     |
-| `meshcore:heltec-meshpocket-v2` | `nrf52840` | prefix `heltec_meshpocket_v2`, model key `heltecmeshpocketv2`; DFU `.zip`                                  |
-| `meshcore:heltec-rc52`          | `nrf52840` | prefix `heltec_rc52`, model key `heltecrc52`; the `_without_display` assets are refused (unlisted variant) |
+| Id                                | Family     | Notes                                                                                                                                                              |
+| --------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `meshtastic:heltec-v3`            | `esp32s3`  | `meshtasticHwModel` 43, slug `heltec-v3`, 8 MiB flash                                                                                                              |
+| `meshtastic:heltec-v4`            | `esp32s3`  | hw 110 OLED; slug `heltec-v4`, 16 MiB (ambiguous w/ TFT)                                                                                                           |
+| `meshtastic:heltec-v4-tft`        | `esp32s3`  | hw 110 TFT; slug `heltec-v4-tft`, 16 MiB                                                                                                                           |
+| `meshtastic:tbeam`                | `esp32`    | `meshtasticHwModel` 4, slug `tbeam`, 4 MiB flash                                                                                                                   |
+| `meshtastic:rak4631`              | `nrf52840` | `meshtasticHwModel` 9, slug `rak4631`                                                                                                                              |
+| `meshcore:heltec-v3`              | `esp32s3`  | prefix `heltec_v3`, model key `heltecv3`, 8 MiB                                                                                                                    |
+| `meshcore:heltec-v4`              | `esp32s3`  | prefix `heltec_v4`, keys `heltecv4`/`heltecv4oled`, 16 MiB                                                                                                         |
+| `meshcore:rak4631`                | `nrf52840` | prefix `rak_4631`, model key `rak4631`                                                                                                                             |
+| `meshcore:heltec-meshpocket-v2`   | `nrf52840` | prefix `heltec_meshpocket_v2`, model key `heltecmeshpocketv2`; DFU `.zip`                                                                                          |
+| `meshcore:heltec-rc52`            | `nrf52840` | prefix `heltec_rc52`, model key `heltecrc52`; a `without_display` zip is refused only when this display row is selected                                            |
+| `meshcore:heltec-rc52-no-display` | `nrf52840` | prefix `heltec_rc52_without_display`, model key `heltecrc52`; same reported name as the display row, so detection stays ambiguous until the user picks the variant |
 
 Add a board only after its factory image layout, chip id, and bootloader entry are verified. Ids are `<protocol>:<slug>` and unique across protocols.
 

@@ -5,10 +5,12 @@ import {
 import { MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG } from '@/shared/reactionEmoji';
 import { parseReticulumCachedAttachmentsJson } from '@/shared/reticulumCachedAttachment';
 import { parseReticulumDeliveryMethod } from '@/shared/reticulumDeliveryMethod';
+import { canonicalizeReticulumDestinationHash } from '@/shared/reticulumDestinationHash';
 import { isAllowedReticulumReceivedVia } from '@/shared/reticulumMessageTransport';
 
 import type { MessageRecord, MessageTransport } from '../stores/messageStore';
 import type { NodeRecord } from '../stores/nodeStore';
+import { useReticulumIdentityStore } from '../stores/reticulumIdentityStore';
 import { observeSavedChatReceivedAt } from './chatReceiveOrder';
 import type { NeighborInfoEvent, TraceRouteEvent, WaypointEvent } from './protocols/Protocol';
 import {
@@ -32,6 +34,22 @@ export interface ChatReactionRow {
   sender_id: number;
   sender_name: string;
   id?: number;
+}
+
+/** Register the outbound peer hash so a thread with no inbound row can still be cleared. */
+function registerOutboundReticulumToHash(toHash: string | null | undefined): void {
+  if (!toHash) return;
+  const canonical = canonicalizeReticulumDestinationHash(toHash);
+  if (!canonical) return;
+  const identity = useReticulumIdentityStore.getState().identity;
+  const ownLxmf = identity?.lxmf_hash
+    ? canonicalizeReticulumDestinationHash(identity.lxmf_hash)
+    : null;
+  const ownId = identity?.identity_hash
+    ? canonicalizeReticulumDestinationHash(identity.identity_hash)
+    : null;
+  if (canonical === ownLxmf || canonical === ownId) return;
+  registerReticulumDestinationHash(reticulumHashToNodeId(canonical), canonical);
 }
 
 /** Detect Reticulum LXMF tapback rows rehydrated from SQLite (emoji-only payload + parent hash). */
@@ -573,6 +591,7 @@ export function reticulumDbRowToMessageRecord(row: {
 }): MessageRecord {
   const from = reticulumHashToNodeId(row.sender_id);
   registerReticulumDestinationHash(from, row.sender_id);
+  registerOutboundReticulumToHash(row.to_hash);
   observeSavedChatReceivedAt(row.received_at);
   const messageHash =
     row.message_hash ?? computeReticulumMessageHash(row.sender_id, row.timestamp, row.payload);

@@ -224,8 +224,8 @@ Retained workers route fatal errors to the current pass and finish disposal befo
 releases them. The Windows helper clears its active job before publishing a terminal event.
 Downloaded-model settings explain that large conversations can take a few minutes. The prompt
 asks for concrete updates, callsigns, times/places and stated answers, compresses greetings/banter,
-and keeps unresolved questions open. Bundled sampling supplies llama.cpp's `repeat_penalty` and
-`repeat_last_n` wire names. Callback streaming
+and keeps unresolved questions open. Bundled sampling supplies wllama's `penalty_repeat` and
+`penalty_last_n` fields. Callback streaming
 rejects sustained repeated phrases or sentences and releases the runtime through the same failure
 path. Rejected text is cleared, with a larger-model/shorter-range retry suggestion. Copy is enabled
 only for completed, non-error output. These controls do not establish factual accuracy.

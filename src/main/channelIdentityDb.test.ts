@@ -2,6 +2,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  OFFLINE_MESHCORE_IDENTITY_ID,
+  OFFLINE_MESHTASTIC_IDENTITY_ID,
+} from '../shared/offlineProtocolIdentityIds';
+import {
   backfillChannelKeys,
   clearChannelMessagesByKey,
   clearMeshtasticMessagesByChannel,
@@ -185,14 +189,31 @@ describe.each(['linux', 'darwin', 'win32'])('channel identity DB helpers on %s',
       );
       insert.run('a', 'dm', 1, 42, RADIO_NEW, null);
       insert.run('a', 'broadcast', 1, null, RADIO_NEW, KEY_EMERGENCY);
-      expect(clearMeshtasticMessagesByChannel(db, 1, RADIO_NEW, null).changes).toBe(0);
-      expect(clearMeshtasticMessagesByChannel(db, 1, RADIO_NEW, undefined).changes).toBe(0);
+      expect(
+        clearMeshtasticMessagesByChannel(db, OFFLINE_MESHTASTIC_IDENTITY_ID, 1, RADIO_NEW, null)
+          .changes,
+      ).toBe(0);
+      expect(
+        clearMeshtasticMessagesByChannel(
+          db,
+          OFFLINE_MESHTASTIC_IDENTITY_ID,
+          1,
+          RADIO_NEW,
+          undefined,
+        ).changes,
+      ).toBe(0);
       const payloads = () =>
         (
           db.prepareOnce('SELECT payload FROM messages ORDER BY id').all() as { payload: string }[]
         ).map((r) => r.payload);
       expect(payloads()).toEqual(['dm', 'broadcast']);
-      clearMeshtasticMessagesByChannel(db, 1, RADIO_NEW, KEY_EMERGENCY);
+      clearMeshtasticMessagesByChannel(
+        db,
+        OFFLINE_MESHTASTIC_IDENTITY_ID,
+        1,
+        RADIO_NEW,
+        KEY_EMERGENCY,
+      );
       expect(payloads()).toEqual(['dm']);
     } finally {
       db.close();
@@ -219,12 +240,54 @@ describe.each(['linux', 'darwin', 'win32'])('channel identity DB helpers on %s',
         { payload: 'unkeyed new radio slot 1', channel: 1, radio: RADIO_NEW },
         { payload: 'unkeyed old radio slot 1', channel: 1, radio: RADIO_OLD },
       ]);
-      const result = clearChannelMessagesByKey(db, 'meshcore', 1, RADIO_NEW, KEY_EMERGENCY);
+      const result = clearChannelMessagesByKey(
+        db,
+        'meshcore',
+        OFFLINE_MESHCORE_IDENTITY_ID,
+        1,
+        RADIO_NEW,
+        KEY_EMERGENCY,
+      );
       expect(result.changes).toBe(3);
       expect(Object.keys(meshcoreKeys(db)).sort()).toEqual([
         'reach on old radio slot 1',
         'unkeyed old radio slot 1',
       ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('keeps another profile’s rows, and matches empty identity_id only for the offline id', () => {
+    const db = openDb();
+    try {
+      const insert = db.prepareOnce(
+        'INSERT INTO meshcore_messages (identity_id, sender_id, payload, channel_idx, timestamp, radio_node_id, channel_key) VALUES (?, 1, ?, 0, 1, NULL, ?)',
+      );
+      insert.run('', 'legacy home', KEY_EMERGENCY);
+      insert.run(OFFLINE_MESHCORE_IDENTITY_ID, 'home stamped', KEY_EMERGENCY);
+      insert.run('mp:travel:mc', 'travel', KEY_EMERGENCY);
+      expect(
+        clearChannelMessagesByKey(db, 'meshcore', 'mp:travel:mc', 0, RADIO_NEW, KEY_EMERGENCY)
+          .changes,
+      ).toBe(1);
+      expect(
+        (
+          db.prepareOnce('SELECT payload FROM meshcore_messages ORDER BY id').all() as {
+            payload: string;
+          }[]
+        ).map((r) => r.payload),
+      ).toEqual(['legacy home', 'home stamped']);
+      expect(
+        clearChannelMessagesByKey(
+          db,
+          'meshcore',
+          OFFLINE_MESHCORE_IDENTITY_ID,
+          0,
+          RADIO_NEW,
+          KEY_EMERGENCY,
+        ).changes,
+      ).toBe(2);
     } finally {
       db.close();
     }

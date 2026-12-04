@@ -4070,7 +4070,13 @@
     "anonBasicBridgeUart": "UART-Brücke aktiviert",
     "anonBasicBridgeEspNow": "ESP-NOW-Bridge aktiviert",
     "anonBasicReadFailed": "Die Remote-Uhr konnte nicht gelesen werden.",
-    "anonBasicUnsupported": "Diese Firmware unterstützt keine anonymen Uhrenabfragen."
+    "anonBasicUnsupported": "Diese Firmware unterstützt keine anonymen Uhrenabfragen.",
+    "statsErrorFlags": {
+      "full": "Senden des Pakets fehlgeschlagen (Speicherpool voll)",
+      "cadTimeout": "In einen ausgelasteten Kanal übertragen",
+      "invalidText": "Ein Text mit ungültiger Kodierung wurde abgelehnt",
+      "startRxTimeout": "Das Funkgerät befand sich nicht im Empfangsmodus"
+    }
   },
   "nodeInfoBody": {
     "longName": "Langer Name",
@@ -5773,7 +5779,20 @@
     "cliAutoPingWaitingForCli": "Warten, bis der CLI-Befehl eines anderen Knotens beendet ist, bevor Ping...",
     "cliAutoPingBusy": "Der CLI-Befehl eines anderen Knotens wird noch ausgeführt. Versuchen Sie es erneut, wenn er beendet ist.",
     "cliAutoPingAdvisory": "Route nicht von Ping bestätigt; CLI trotzdem versuchen.",
-    "repeaterCliNeedsAdminPassword": "Remote Repeater CLI benötigt ein Admin-Passwort. Die Firmware ignoriert die CLI ohne ACL-Administrator — verwenden Sie Weiter mit einem Passwort, nicht Kein Passwort."
+    "repeaterCliNeedsAdminPassword": "Remote Repeater CLI benötigt ein Admin-Passwort. Die Firmware ignoriert die CLI ohne ACL-Administrator — verwenden Sie Weiter mit einem Passwort, nicht Kein Passwort.",
+    "readOnlyAuthTitle": "Kennwort Nur-Lese-Zugriff:",
+    "saveReadOnlyPassword": "Kennwort Nur-Lese-Zugriff:",
+    "readOnlyPasswordSavedIndicator": "Passwort für Lesezugriff gespeichert",
+    "readOnlyAuthModalHelp": "Wird nur für Status-, Telemetrie- und Push-Abonnements verwendet; es kann keine Einstellungen ändern. Erfordert Firmware v1.19 oder neuer. Der Knoten speichert es nicht über Neustarts hinweg und lehnt es ab, wenn seine Zugriffsliste keinen freien Platz hat.",
+    "changeReadOnlyPassword": "Passwort für den schreibgeschützten Zugriff ändern",
+    "readOnlyPasswordSaved": "Schreibgeschütztes Passwort gespeichert.",
+    "gpsCliAdvertLocGet": "Advert-Standortregel lesen",
+    "gpsCliStatus": "GPS-Status",
+    "gpsCliFix": "Letzte GPS-Position lesen",
+    "gpsCliDiag": "GPS-Diagnose",
+    "gpsCliFixStats": "Statistiken zur GPS-Zeit bis zur ersten Positionsbestimmung lesen",
+    "gpsCliRef": "GPS-Schutzreferenz lesen",
+    "gpsCliGuard": "GPS-Schutzstatus lesen"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Ankündigungsintervall (Sekunden)",
@@ -7962,7 +7981,24 @@
     "floodDenied": "Flood gesperrt",
     "regionsHint": "Von diesem Repeater gelesen. * steht für Datenverkehr ohne Regionsbegrenzung. Regionsregeln lassen sich in der CLI ändern.",
     "regionsUnavailable": "Diese Firmware unterstützt das Auslesen der Regionsliste per Funk nicht. Prüfen Sie die Regionen über eine serielle Verbindung.",
-    "regionsTruncated": "Die Firmware hat diese Antwort gekürzt; möglicherweise sind weitere Regionen eingerichtet. Nutzen Sie eine serielle Verbindung für die vollständige Liste."
+    "regionsTruncated": "Die Firmware hat diese Antwort gekürzt; möglicherweise sind weitere Regionen eingerichtet. Nutzen Sie eine serielle Verbindung für die vollständige Liste.",
+    "security": "Sicherheit",
+    "gps": "GPS",
+    "securitySummary": "Schreibgeschütztes Passwort für Telemetrie und Status",
+    "readOnlyPassword": "Kennwort Nur-Lese-Zugriff:",
+    "gpsSummary": "GPS-Erfassung, Erstfix-Limit und Sicherheitszaun",
+    "advertLoc": "Standort in Adverts",
+    "gpsPeriod": "GPS-Intervall (Sekunden, 0 = kontinuierlich)",
+    "gpsFirstFix": "Timeout für erste Positionsbestimmung (Sekunden, 0 = kein Limit)",
+    "gpsFence": "GPS-Sicherheitszaun (Meter, 0 = aus)",
+    "roomPostLabel": "Meldung",
+    "roomPostHeading": "Als Raumserver posten",
+    "roomPostHint": "Veröffentlicht eine Nachricht mit dem Raumserver als Autor. Der Raum schiebt sie wie jeden anderen Beitrag an angemeldete Clients weiter.",
+    "roomPostSend": "Nachricht posten",
+    "roomPostLimit": "Bis zu {{max}} Bytes, einschließlich des Befehlspräfixes.",
+    "roomPostSent": "Gebucht.",
+    "roomPostTooLong": "Beiträge in Räumen sind auf 151 Bytes begrenzt.",
+    "roomPostFailed": "Der Raumserver hat den Beitrag nicht akzeptiert."
   },
   "chatTranslation": {
     "translate": "Mitteilung übersetzen",
@@ -8237,7 +8273,9 @@
       "power": "Leistung",
       "console": "Bedienerkonsole",
       "notify": "Benachrichtigungen",
-      "retry": "Wiederholungsversuche für Nachrichten"
+      "retry": "Wiederholungsversuche für Nachrichten",
+      "ui": "Geräte-Display",
+      "gps": "GPS"
     },
     "validation": {
       "required": "Geben Sie einen Wert ein.",
@@ -8247,7 +8285,8 @@
       "tooLong": "Wert ist zu lang",
       "invalidChars": "Zeilenumbrüche sind nicht zulässig.",
       "pinFormat": "Geben Sie 6 Ziffern oder 0 für eine zufällige PIN ein.",
-      "invalidPreset": "Verwenden Sie infra, rooftop oder mobile."
+      "invalidPreset": "Verwenden Sie infra, rooftop oder mobile.",
+      "invalidChoice": "Wählen Sie einen der aufgeführten Werte aus."
     },
     "settings": {
       "ver": {
@@ -8340,6 +8379,68 @@
       "flood_retry_count": {
         "label": "Anzahl der Wiederholungsversuche bei Überlastung",
         "hint": "0 bis 15. Die Einstellung 0 verwirft Wiederholungsversuche für Flood-Pakete in der Warteschlange und stoppt zukünftige Versuche."
+      },
+      "ble_name": {
+        "label": "Bluetooth Name:",
+        "hint": "Bis zu 31 Bytes. Leer lassen, um MeshCore gefolgt vom Knotennamen zu verwenden. Wird nach einem Neustart wirksam."
+      },
+      "buzzer": {
+        "label": "Buzzer",
+        "hint": "Nur bei Platinen mit Summer."
+      },
+      "adc_multiplier": {
+        "label": "Batterie-ADC-Multiplikator",
+        "hint": "0 bis 10 oder 0 für die Standardeinstellung der Platine. Nur anpassen, wenn die angegebene Batteriespannung falsch ist."
+      },
+      "ui_show_clock": {
+        "label": "Uhr anzeigen"
+      },
+      "ui_auto_off_delay": {
+        "label": "Verzögerung der automatischen Bildschirmabschaltung (Sekunden)",
+        "hint": "0 lässt den Bildschirm eingeschaltet."
+      },
+      "ui_backlight_delay": {
+        "label": "Verzögerung der Hintergrundbeleuchtung (Sekunden)",
+        "hint": "-1 lässt die Hintergrundbeleuchtung immer eingeschaltet; weniger als -1 schaltet sie aus."
+      },
+      "ui_backlight_on_keys": {
+        "label": "Hintergrundbeleuchtung bei Tastendruck"
+      },
+      "ui_backlight_on_msgs": {
+        "label": "Hintergrundbeleuchtung bei neuen Nachrichten"
+      },
+      "ui_auto_off_blank": {
+        "label": "Leerer Bildschirm, wenn er sich ausschaltet"
+      },
+      "ui_max_partial": {
+        "label": "Maximale Anzahl teilweiser Aktualisierungen",
+        "hint": "Nur E-Ink-Boards. Wird beim nächsten Aufwachen des Bildschirms angewendet."
+      },
+      "ui_auto_off_keep_msgs": {
+        "label": "Nachrichten sichtbar lassen, wenn das Gerät ausgeschaltet wird"
+      },
+      "ui_nd_name": {
+        "label": "Knotennamen auf dem Statusbildschirm anzeigen"
+      },
+      "ui_gps_action": {
+        "label": "Button Aktion",
+        "hint": "einmal umschalten."
+      },
+      "gps_period": {
+        "label": "Intervall (Sekunden)",
+        "hint": "0 verfolgt kontinuierlich. Ein Wert stoppt nach einer Korrektur und wird in diesem Intervall fortgesetzt. Durch das Speichern wird auch das GPS aktiviert."
+      },
+      "gps_fence": {
+        "label": "GPS-Sicherheitszaun (Meter)",
+        "hint": "0 deaktiviert die Absperrung. Eine Reparatur außerhalb der Begrenzung wird abgelehnt, solange die Schutzvorrichtung aktiviert ist."
+      },
+      "gps_firstfix": {
+        "label": "Timeout für erste Positionsbestimmung (Sekunden)",
+        "hint": "0 hat keine Begrenzung. Beschränkt eine periodische Erfassung bis zur ersten Positionsbestimmung seit dem Start. Aktiviert GPS nicht von selbst."
+      },
+      "advert_loc": {
+        "label": "Standort in Adverts",
+        "hint": "Keine, Teilen (GPS) oder Einstellungen (konfigurierte Breite und Länge)."
       }
     },
     "confirm": {
@@ -8389,7 +8490,8 @@
       "temperature": "Temperatur (°C)",
       "humidity": "Luftfeuchtigkeit (%)",
       "voltage": "Spannung (V)",
-      "pressure": "Druck (hPa)"
+      "pressure": "Druck (hPa)",
+      "movement": "Bewegung (m)"
     },
     "leaseLabel": "Abonnementdauer (Minuten)",
     "leaseHint": "Wenn die App offline geht, sendet der Sensor nach dieser Zeit nicht mehr.",
@@ -8397,7 +8499,14 @@
     "lastPush": "Letztes Update um {{time}}",
     "errorNoMetrics": "Dieser Sensor meldet keinen der ausgewählten Werte. Fordern Sie zuerst Telemetrie an oder legen Sie einen Schwellenwert fest.",
     "errorRejected": "Der Sensor hat das Abonnement abgelehnt. Überprüfen Sie die Firmware-Version und Ihr Login.",
-    "errorFailed": "Konnte den Sensor nicht erreichen. Versuchen Sie es erneut."
+    "errorFailed": "Konnte den Sensor nicht erreichen. Versuchen Sie es erneut.",
+    "movementModeLabel": "GPS-Bewegung verfolgen",
+    "enableLabelRepeater": "Updates von diesem Repeater übertragen",
+    "enableDescriptionRepeater": "Der Repeater sendet Telemetriedaten, wenn sich ein Wert um mehr als die unten angegebenen Werte ändert. Erfordert die Repeater-Firmware v1.19 oder neuer. Die App verlängert das Abonnement, während eine Verbindung besteht.",
+    "repeaterHint": "Der Repeater muss einen Standard-Flood-Bereich haben (oder die Anfrage darin empfangen).",
+    "movementModeDescription": "Senden Sie einen Messwert, wenn sich dieser Knoten mindestens um die unten angegebene Entfernung bewegt. Verwendet die GPS-Position in seiner Telemetrie anstelle der Schwellenwerte.",
+    "movementHint": "Geben Sie den Mindestabstand in Metern ein. Der Knoten sendet Bewegungsaktualisierungen nur an einen Administrator-Login; schreibgeschützte Logins und Gast-Logins erhalten keine Standortinformationen.",
+    "leaseHintRepeater": "Wenn die App offline geht, stoppt der Repeater nach dieser Zeitspanne (maximal eine Stunde) das Senden."
   },
   "meshtasticExtraConfig": {
     "advancedHardware": "Fortschrittliche Hardware",

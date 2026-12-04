@@ -3640,18 +3640,17 @@ function AppPanel({
                       channelLabel: channelName,
                     },
                 action: async () => {
-                  // Only the clear-all calls are identity-scoped; per-channel clears are keyed by
-                  // radio and channel and must run even before an identity record exists.
+                  // Same history bucket as clear-all, including before a protocol identity exists.
                   if (protocol === 'meshcore') {
+                    const identityId = getIdentityIdForProtocolClear('meshcore');
                     if (isAll) {
-                      await window.electronAPI.db.clearMeshcoreMessages(
-                        getIdentityIdForProtocolClear('meshcore'),
-                      );
+                      await window.electronAPI.db.clearMeshcoreMessages(identityId);
                     } else {
                       await window.electronAPI.db.clearMeshcoreMessagesByChannel(
                         clearChannelTarget,
                         radioNodeId,
                         channelKey ?? undefined,
+                        identityId,
                       );
                     }
                   } else if (isAll) {
@@ -3663,6 +3662,7 @@ function AppPanel({
                       clearChannelTarget,
                       radioNodeId,
                       channelKey ?? undefined,
+                      getIdentityIdForProtocolClear('meshtastic'),
                     );
                   }
                 },

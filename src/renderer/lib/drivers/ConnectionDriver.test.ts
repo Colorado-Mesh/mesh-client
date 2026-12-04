@@ -420,6 +420,37 @@ describe('ConnectionDriver', () => {
     ).resolves.toEqual({ liveSibling: false, samePortSibling: false });
   });
 
+  it('retireOpenTransport does not treat another protocol serial slot as a same-port sibling', async () => {
+    const params: TransportParams = { type: 'serial', portSignature: `other-${Date.now()}` };
+    vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue({
+      kind: 'serial-device',
+    } as unknown as MeshDevice);
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
+    await connectionDriver.connect('meshtastic', params);
+
+    await expect(
+      connectionDriver.retireOpenTransport(`t-gone-${Date.now()}`, { sharedSession: false }),
+    ).resolves.toEqual({ liveSibling: true, samePortSibling: false });
+  });
+
+  it('disconnect releases a published serial hold when no RF slot of that protocol remains', async () => {
+    const params: TransportParams = { type: 'serial', portSignature: `disc-hold-${Date.now()}` };
+    vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue({
+      kind: 'serial-device',
+    } as unknown as MeshDevice);
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
+
+    const { identityId } = await connectionDriver.connect('meshtastic', params);
+    publishSerialOpenHold('meshtastic', { close: vi.fn() } as unknown as SerialPort);
+    expect(getSerialOpenHold('meshtastic')).not.toBeNull();
+
+    await connectionDriver.disconnect(identityId);
+
+    expect(getSerialOpenHold('meshtastic')).toBeNull();
+  });
+
   it('disconnectTransport releases a published serial hold when no RF slot survives', async () => {
     const params: TransportParams = { type: 'serial', portSignature: `hold-${Date.now()}` };
     vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue({

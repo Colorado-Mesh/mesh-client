@@ -14,12 +14,23 @@ export interface MeshcoreBackupApplyHooks {
   setChannel: (index: number, name: string, secret: Uint8Array) => Promise<void>;
   deleteChannel: (index: number) => Promise<void>;
   addOrUpdateContact: (contact: MeshcoreContactSlot) => Promise<void>;
-  removeAllContacts?: () => Promise<void>;
+  /** Drop one radio contact that the file's replace set does not keep. */
+  removeContact?: (publicKey: Uint8Array) => Promise<void>;
+  /** SQLite (and UI) clear. Call only after the new set is on the radio. */
+  clearStoredContacts?: () => Promise<void>;
   applyRadioSettings?: (settings: Required<MeshcoreRadioSettingsJson>) => Promise<void>;
   applyOwnerName?: (name: string) => Promise<void>;
 }
 
 const INVALID_CONTENTS = 'deviceBackup.invalidContents';
+
+function samePubkey(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
 
 /**
  * A list the file holds, or undefined when the file leaves it out. An empty list counts as left
@@ -102,19 +113,29 @@ export async function applyMeshcoreCompanionBackup(
     skipped: channelPlan.skipped + contactPlan.skipped,
   };
 
-  if (mode === 'replace' && fileContacts && hooks.removeAllContacts) {
-    await hooks.removeAllContacts();
-  }
-  for (const idx of channelPlan.toDelete) {
-    await hooks.deleteChannel(idx);
-  }
   for (const ch of channelPlan.toApply) {
     await hooks.setChannel(ch.index, ch.name, ch.secret);
     summary.channelsApplied++;
   }
+  for (const idx of channelPlan.toDelete) {
+    await hooks.deleteChannel(idx);
+  }
   for (const contact of contactPlan.toApply) {
     await hooks.addOrUpdateContact(contact);
     summary.contactsApplied++;
+  }
+  // The radio has no atomic contact replace. Write the file's set first, then drop contacts
+  // it does not keep, and clear SQLite only after those radio writes succeed.
+  if (mode === 'replace' && fileContacts) {
+    if (hooks.removeContact) {
+      for (const existing of existingContacts) {
+        const kept = contactPlan.toApply.some((contact) =>
+          samePubkey(contact.publicKey, existing.publicKey),
+        );
+        if (!kept) await hooks.removeContact(existing.publicKey);
+      }
+    }
+    if (hooks.clearStoredContacts) await hooks.clearStoredContacts();
   }
 
   if (radioSettings && hooks.applyRadioSettings) {

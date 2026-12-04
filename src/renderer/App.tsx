@@ -89,6 +89,7 @@ import { ConnectIcon } from '@/renderer/lib/icons/connectIcon';
 import { MqttGlobeIcon } from '@/renderer/lib/icons/connectionIcons';
 import { ICON_MD, ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
+import { getIdentityIdForProtocolClear } from '@/renderer/lib/identityByProtocol';
 import { markLaunchMilestone } from '@/renderer/lib/launchTimings';
 import { canTransmitLocation } from '@/renderer/lib/locationTransmit';
 import { ownSenderIdSet, resolveIncidentWithBeaconCancel } from '@/renderer/lib/mecp/beaconCancel';
@@ -4583,7 +4584,12 @@ function AppContent() {
   // Chat's channel menu clears one MeshCore channel's saved messages, as App settings does.
   const clearMeshcoreChatChannelMessages = useCallback(
     async (index: number, radioNodeId: number, channelKey?: string) => {
-      await window.electronAPI.db.clearMeshcoreMessagesByChannel(index, radioNodeId, channelKey);
+      await window.electronAPI.db.clearMeshcoreMessagesByChannel(
+        index,
+        radioNodeId,
+        channelKey,
+        getIdentityIdForProtocolClear('meshcore'),
+      );
       refreshMessagesFromDb({
         clearedChannel: index,
         replaceFromDb: true,

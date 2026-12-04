@@ -1145,6 +1145,7 @@ function repairMeshtasticOrphanSendingMessages(db: NodeSqliteDB): void {
        AND id IN (
          SELECT s.id FROM messages s
          INNER JOIN messages a ON s.id != a.id
+           AND ${MT_DEDUP_IDENTITY_KEY.replaceAll('identity_id', 's.identity_id')} = ${MT_DEDUP_IDENTITY_KEY.replaceAll('identity_id', 'a.identity_id')}
            AND s.sender_id = a.sender_id
            AND s.channel = a.channel
            AND s.payload = a.payload
@@ -1179,6 +1180,7 @@ function repairMeshcoreOrphanSendingMessages(db: NodeSqliteDB): void {
        AND id IN (
          SELECT s.id FROM meshcore_messages s
          INNER JOIN meshcore_messages a ON s.id != a.id
+           AND ${MC_DEDUP_IDENTITY_KEY.replaceAll('identity_id', 's.identity_id')} = ${MC_DEDUP_IDENTITY_KEY.replaceAll('identity_id', 'a.identity_id')}
            AND s.sender_id = a.sender_id
            AND s.channel_idx = a.channel_idx
            AND s.to_node IS a.to_node

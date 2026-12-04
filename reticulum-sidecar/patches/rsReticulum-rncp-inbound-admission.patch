@@ -490,7 +490,7 @@ index 6ad93c0..403f474 100644
      fn one_segment_split_uses_original_hash_for_completion_and_terminal() {
          let (sender_link, receiver_link) = handshaken_link_pair();
 diff --git a/crates/rns-runtime/src/rncp.rs b/crates/rns-runtime/src/rncp.rs
-index 7a8b892..3ea8eb4 100644
+index 7a8b892..7c32104 100644
 --- a/crates/rns-runtime/src/rncp.rs
 +++ b/crates/rns-runtime/src/rncp.rs
 @@ -3,8 +3,9 @@
@@ -1176,7 +1176,7 @@ index 7a8b892..3ea8eb4 100644
                  }
              }
          }
-@@ -720,12 +1242,21 @@ fn serve_fetch(
+@@ -720,12 +1242,25 @@ fn serve_fetch(
      jail: Option<&str>,
      auto_compress: bool,
      events: &mpsc::Sender<RncpEvent>,
@@ -1188,27 +1188,36 @@ index 7a8b892..3ea8eb4 100644
          let _ = events.try_send(RncpEvent::FetchDenied { link_id, reason });
          RequestOutcome::ReplyValue(FetchReply::NotAllowed.packed())
      };
-+    if request
-+        .remote_identity
-+        .as_ref()
-+        .is_some_and(|identity| blocked.contains(&identity.hash))
++    // Allow-list mode is already enforced. A non-empty block list cannot be
++    // checked for a peer that never identified, so that fetch is denied too.
++    // An empty block list still serves unidentified fetch.
++    if (request.remote_identity.is_none() && !blocked.is_empty())
++        || request
++            .remote_identity
++            .as_ref()
++            .is_some_and(|identity| blocked.contains(&identity.hash))
 +    {
 +        return deny("sender is blocked".into());
 +    }
      let data = String::from_utf8_lossy(&request.data);
      let path = match resolve_fetch_request(jail, &data) {
          Ok(path) => path,
-@@ -741,6 +1272,9 @@ fn serve_fetch(
+@@ -740,7 +1275,13 @@ fn serve_fetch(
+     let Ok(file) = std::fs::File::open(&path) else {
          return RequestOutcome::ReplyValue(FetchReply::NotFound.packed());
      };
-     let bytes = file.metadata().map_or(0, |meta| meta.len() as usize);
+-    let bytes = file.metadata().map_or(0, |meta| meta.len() as usize);
++    let bytes = match file.metadata() {
++        Ok(meta) => meta.len() as usize,
++        Err(_) => return deny("file size is unavailable".into()),
++    };
 +    if max_bytes.is_some_and(|max| bytes > max) {
 +        return deny("file exceeds serving limit".into());
 +    }
      let name = crate::platform::basename(&path).to_string();
      let metadata = pack_metadata(&name);
      let _ = events.try_send(RncpEvent::FetchServing {
-@@ -1364,6 +1898,173 @@ async fn drive_outbound(request: OutboundDrive<'_>) -> Result<(), RncpError> {
+@@ -1364,6 +1905,173 @@ async fn drive_outbound(request: OutboundDrive<'_>) -> Result<(), RncpError> {
      }
  }
  
@@ -1382,7 +1391,7 @@ index 7a8b892..3ea8eb4 100644
  async fn send_keepalive_response(
      transport_tx: &mpsc::Sender<TransportMessage>,
      link_id: [u8; 16],
-@@ -1625,6 +2326,7 @@ pub struct RncpFetchOutcome {
+@@ -1625,6 +2333,7 @@ pub struct RncpFetchOutcome {
  }
  
  pub struct RncpFetchRequest<'a> {
@@ -1390,7 +1399,7 @@ index 7a8b892..3ea8eb4 100644
      pub transport_tx: mpsc::Sender<TransportMessage>,
      pub identity: Identity,
      pub dest_hash: [u8; 16],
-@@ -1666,6 +2368,7 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1666,6 +2375,7 @@ pub async fn rncp_fetch_file_with_resource_dir(
      use rns_protocol::resource::{InboundTransfer, MultiSegmentInbound, TransferAction};
  
      let RncpFetchRequest {
@@ -1398,7 +1407,7 @@ index 7a8b892..3ea8eb4 100644
          transport_tx,
          identity,
          dest_hash,
-@@ -1736,9 +2439,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1736,9 +2446,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
      let mut spool: Option<ResourceSpool> = None;
      let mut segment_routes: std::collections::HashMap<[u8; 32], ([u8; 32], usize)> =
          std::collections::HashMap::new();
@@ -1412,7 +1421,7 @@ index 7a8b892..3ea8eb4 100644
              if !ack_seen && Instant::now() >= request_deadline {
                  break Err(RncpError::RequestFailed);
              }
-@@ -1810,6 +2516,11 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1810,6 +2523,11 @@ pub async fn rncp_fetch_file_with_resource_dir(
              if interface_id != attached_interface || event_owner != interface_owner {
                  continue;
              }
@@ -1424,7 +1433,7 @@ index 7a8b892..3ea8eb4 100644
              let (header, off) = match rns_wire::header::PacketHeader::unpack(&raw) {
                  Ok(h) => h,
                  Err(_) => continue,
-@@ -1856,26 +2567,17 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1856,26 +2574,17 @@ pub async fn rncp_fetch_file_with_resource_dir(
                      else {
                          continue;
                      };
@@ -1461,7 +1470,7 @@ index 7a8b892..3ea8eb4 100644
                      }
                      let map_hashes = adv.get_map_hashes();
                      let mut transfer_flags = adv.flags;
-@@ -1898,6 +2600,32 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1898,6 +2607,32 @@ pub async fn rncp_fetch_file_with_resource_dir(
                          continue;
                      };
                      t.resource.sdu = link.resource_sdu();
@@ -1494,7 +1503,7 @@ index 7a8b892..3ea8eb4 100644
                      if let TransferAction::SendRequest(req_data) = t.request_next()
                          && let Ok(encrypted) = link.encrypt(&req_data)
                      {
-@@ -1914,6 +2642,13 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1914,6 +2649,13 @@ pub async fn rncp_fetch_file_with_resource_dir(
                      let mut resource_action_to_send = None;
                      let mut completed_rh = None;
                      for (rh, t) in &mut transfers {
@@ -1508,7 +1517,7 @@ index 7a8b892..3ea8eb4 100644
                          let action = t.receive_part(body.to_vec());
                          last_phy_bytes = t.resource.progress() * t.resource.total_size as f64;
                          if let Some(ref tx) = progress_tx {
-@@ -1982,6 +2717,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1982,6 +2724,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
                                  ));
                              }
                          };
@@ -1521,7 +1530,7 @@ index 7a8b892..3ea8eb4 100644
                          // Resource.assemble writes the segment before
                          // Resource.prove: no proof for an unwritten segment.
                          let logical_id = segment_routes.get(&rh).map_or(rh, |route| route.0);
-@@ -2004,6 +2745,9 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -2004,6 +2752,9 @@ pub async fn rncp_fetch_file_with_resource_dir(
                          // the receiver publish success that the sender can never
                          // observe.
                          send_endpoint_packet(&transport_tx, link_id, prf_raw).await?;
@@ -1531,7 +1540,7 @@ index 7a8b892..3ea8eb4 100644
  
                          transfers.remove(&rh);
  
-@@ -2115,6 +2859,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -2115,6 +2866,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
      let (file_name, file) = result?;
      let (spooled, bytes) = file.finish();
      let bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
@@ -1544,7 +1553,7 @@ index 7a8b892..3ea8eb4 100644
      let saved_path = save_received_file(save_dir, &file_name, spooled, overwrite)
          .await
          .map_err(RncpError::Io)?;
-@@ -2401,6 +3151,174 @@ mod tests {
+@@ -2401,6 +3158,174 @@ mod tests {
          let _ = std::fs::remove_dir_all(&base);
      }
  
@@ -1719,7 +1728,7 @@ index 7a8b892..3ea8eb4 100644
      #[cfg(target_os = "linux")]
      fn pinned_dir_alias(handle: &std::fs::File) -> PathBuf {
          use std::os::fd::AsRawFd;
-@@ -2414,6 +3332,397 @@ mod tests {
+@@ -2414,6 +3339,397 @@ mod tests {
          PathBuf::from(format!("/.vol/{}/{}", metadata.dev(), metadata.ino()))
      }
  

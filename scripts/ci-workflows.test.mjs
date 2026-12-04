@@ -122,7 +122,9 @@ describe('CI workflow contracts', () => {
     expect(Object.keys(workflow.on).sort()).toEqual(['push', 'workflow_dispatch']);
     expect(workflow.on).not.toHaveProperty('pull_request');
     expect(workflow.on.push.branches).toEqual(['main']);
-    expect(workflow.permissions).toEqual({ contents: 'write', 'id-token': 'write' });
+    expect(workflow.jobs.submit.if).toBe("github.ref == 'refs/heads/main'");
+    expect(workflow.permissions).toEqual({ contents: 'write' });
+    expect(workflow.permissions).not.toHaveProperty('id-token');
     expect(workflow.env.FORCE_JAVASCRIPT_ACTIONS_TO_NODE24).toBe(true);
 
     const steps = workflow.jobs.submit.steps;
@@ -131,16 +133,14 @@ describe('CI workflow contracts', () => {
     expect(checkout.with['persist-credentials']).toBe(false);
 
     const submit = steps.find((step) => step.name === 'Submit dependency snapshot');
-    expect(submit.uses).toBe(
-      'actions/component-detection-dependency-submission-action@b38a3b4a43ffb7b30a3a174d79982ad3123ac948',
-    );
-    expect(submit.with).toMatchObject({
-      detectorsCategories: 'Npm',
-      correlator: 'pnpm-lockfile',
-      'fail-on-empty': 'true',
-    });
+    expect(submit.uses).toBeUndefined();
+    expect(submit.run).toBe('node scripts/submit-pnpm-dependency-snapshot.mjs');
+    expect(submit.env.GITHUB_TOKEN).toBe('${{ github.token }}');
+    const source = read('.github/workflows/dependency-submission.yaml');
+    expect(source).not.toContain('component-detection');
+    expect(source).not.toContain('id-token');
     // A disabled workflow would silently stop refreshing the graph.
-    expect(read('.github/workflows/dependency-submission.yaml')).not.toMatch(/if:\s*false/);
+    expect(source).not.toMatch(/if:\s*false/);
   });
 
   it.each([

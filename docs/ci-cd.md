@@ -23,7 +23,7 @@ Mesh-Client uses GitHub Actions for continuous integration and deployment.
 | `cut-release.yaml`            | Manual `workflow_dispatch` on `main`                           | **Primary** release cut via protected `release-cut` / `RELEASE_CUT_TOKEN`                      |
 | `docs.yml`                    | Push to `main`                                                 | Deploy MkDocs to GitHub Pages                                                                  |
 | `third-party-licenses.yaml`   | Path-filtered push to `main`                                   | Regenerate licenses and open a documentation PR using license-only automation                  |
-| `dependency-submission.yaml`  | Push to `main` + manual `workflow_dispatch`                    | Submit the resolved pnpm graph to GitHub's dependency graph (keeps Dependabot alerts accurate) |
+| `dependency-submission.yaml`  | Push to `main`; manual dispatch only on `main`                 | Submit the resolved pnpm graph to GitHub's dependency graph (keeps Dependabot alerts accurate) |
 
 ---
 
@@ -274,14 +274,14 @@ false-positive alerts.
 
 `dependency-submission.yaml` makes the graph authoritative from the lockfile:
 
-- Runs on every push to `main` (and manual dispatch), **never on `pull_request`**; write
-  permissions (`contents: write`, `id-token: write`) are scoped to that push.
-- [Component Detection](https://github.com/actions/component-detection-dependency-submission-action)
-  reads `pnpm-lock.yaml` with `detectorsCategories: Npm`, submits a snapshot under the
-  stable correlator `pnpm-lockfile`, and fails when no components are detected so a
-  broken detector is visible instead of silently leaving a stale graph.
-- The action publishes no tags, so it is pinned to the reviewed commit SHA (same rule as
-  every other external action — see the CI workflow contract test).
+- Runs on every push to `main`. Manual `workflow_dispatch` runs only when
+  `github.ref == refs/heads/main`. It never runs on `pull_request`.
+- The job permission is `contents: write`, which is what the Dependency submission API
+  requires of `GITHUB_TOKEN`. The snapshot is not bound by an OIDC identity token
+  (`id-token`); the request is the token plus the commit SHA and ref in the body.
+- `scripts/submit-pnpm-dependency-snapshot.mjs` reads `pnpm-lock.yaml` in the runner and
+  submits that snapshot under the correlator `pnpm-lockfile`. It does not download or
+  execute a detector binary. An empty parse fails before the upload.
 
 To check the graph after a run:
 

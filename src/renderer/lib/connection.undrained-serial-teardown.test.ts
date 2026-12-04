@@ -14,7 +14,10 @@ import { TransportWebSerial } from '@meshtastic/transport-web-serial';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MESHTASTIC_SERIAL_DISCONNECT_TIMEOUT_MS, safeDisconnect } from './connection';
-import { buildToRadioDisconnectBytes } from './meshtastic/meshtasticPhoneApiDisconnect';
+import {
+  buildToRadioDisconnectBytes,
+  MESHTASTIC_PHONE_API_DISCONNECT_TIMEOUT_MS,
+} from './meshtastic/meshtasticPhoneApiDisconnect';
 import { attachMeshtasticTransportLossWatch } from './meshtastic/meshtasticTransportLossDetection';
 import { type ConsoleWarnMock, mockConsoleWarn } from './vitestConsoleMock';
 
@@ -85,6 +88,10 @@ function makeSerialPort(radio: RadioState): FakeSerialPort {
         throw new DOMException('Cannot close a port with locked streams', 'InvalidStateError');
       }
       open = false;
+      await Promise.resolve();
+    },
+    async open() {
+      open = true;
       await Promise.resolve();
     },
     addEventListener: vi.fn(),
@@ -210,6 +217,71 @@ describe('Meshtastic serial teardown when the radio stops taking bytes', () => {
     );
     expect(warn.spy.mock.calls.some((args) => String(args[0]).includes('mcL1550'))).toBe(true);
     expect(onLinkLost).not.toHaveBeenCalled();
+    detachLossWatch();
+  });
+
+  it('ignores a late disconnect close after timeout once the port is opened again', async () => {
+    const fake = makeSerialPort({ kind: 'reads', drainDelayMs: 1 });
+    const { device, detachLossWatch } = await openDeviceAndSendConfigure(fake);
+    let releaseLateClose!: () => void;
+    const lateClose = new Promise<void>((resolve) => {
+      releaseLateClose = resolve;
+    });
+    let closes = 0;
+    fake.port.close = () => {
+      closes += 1;
+      return Promise.resolve();
+    };
+    device.disconnect = async () => {
+      await lateClose;
+      const carrier = device.transport as unknown as {
+        connection?: { close: () => Promise<void> };
+      };
+      await carrier.connection?.close();
+    };
+
+    const teardown = safeDisconnect(device);
+    expect(
+      await settlesWithin(
+        teardown,
+        MESHTASTIC_PHONE_API_DISCONNECT_TIMEOUT_MS +
+          MESHTASTIC_SERIAL_DISCONNECT_TIMEOUT_MS +
+          1_000,
+      ),
+    ).toBe(true);
+    const closesAfterCaller = closes;
+    expect(closesAfterCaller).toBeGreaterThan(0);
+    await fake.port.open({ baudRate: 115200 });
+    const closesBeforeOwner = closes;
+    await fake.port.close();
+    expect(closes).toBe(closesBeforeOwner + 1);
+    releaseLateClose();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(closes).toBe(closesBeforeOwner + 1);
+    detachLossWatch();
+  });
+
+  it('restores the real port.open when a newer disconnect replaces an older wrapper', async () => {
+    const fake = makeSerialPort({ kind: 'reads', drainDelayMs: 1 });
+    const { device, detachLossWatch } = await openDeviceAndSendConfigure(fake);
+    const originalOpen = fake.port.open;
+    let releaseDisconnect!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseDisconnect = resolve;
+    });
+    device.disconnect = async () => {
+      await gate;
+    };
+
+    const first = safeDisconnect(device);
+    const second = safeDisconnect(device);
+    await vi.advanceTimersByTimeAsync(MESHTASTIC_PHONE_API_DISCONNECT_TIMEOUT_MS + 1_000);
+    expect(fake.port.open).not.toBe(originalOpen);
+    releaseDisconnect();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await first;
+    await second;
+    expect(fake.port.open).toBe(originalOpen);
     detachLossWatch();
   });
 });

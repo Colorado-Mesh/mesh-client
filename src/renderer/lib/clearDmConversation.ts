@@ -182,9 +182,10 @@ export async function clearDmConversation({
   if (protocol === 'reticulum') {
     if (!reticulumIdentityId) return;
     const peerHashes = collectReticulumPeerHashes(peer, nodes, messages, ownNodeIds);
-    if (peerHashes.length > 0) {
-      await window.electronAPI.db.clearReticulumDmMessages(reticulumIdentityId, peerHashes);
+    if (peerHashes.length === 0) {
+      throw new Error('No saved identity for this conversation');
     }
+    await window.electronAPI.db.clearReticulumDmMessages(reticulumIdentityId, peerHashes);
     const watermarkIds = [
       peer,
       canonicalizeReticulumChatDmNodeId(peer),
@@ -203,9 +204,10 @@ export async function clearDmConversation({
     }
   }
   const peerCallsigns = collectMeshcomPeerCallsigns(peer, nodes, messages, ownNodeIds);
-  if (peerCallsigns.length > 0) {
-    await window.electronAPI.db.clearMeshcomDmMessages(meshcomPersistIdentityId(), peerCallsigns);
+  if (peerCallsigns.length === 0) {
+    throw new Error('No saved identity for this conversation');
   }
+  await window.electronAPI.db.clearMeshcomDmMessages(meshcomPersistIdentityId(), peerCallsigns);
   removePersistedLastReadForDm('meshcom', [peer]);
   await refreshMessages();
 }

@@ -23,7 +23,8 @@ export interface MeshcoreDeviceBackupBridgeDeps {
   getContactsFromRadio: () => Promise<MeshCoreContactRaw[]>;
   getChannelsFromRadio: () => Promise<MeshcoreChannelSlot[]>;
   addOrUpdateContact: (contact: MeshcoreContactSlot) => Promise<void>;
-  clearAllContacts: () => Promise<void>;
+  removeContact: (publicKey: Uint8Array) => Promise<void>;
+  clearStoredContacts: () => Promise<void>;
   applyRadioSettings?: (settings: Record<string, number>) => Promise<void>;
   setOwner?: (name: string) => Promise<void>;
 }
@@ -77,7 +78,8 @@ export function createMeshcoreDeviceBackupBridge(deps: MeshcoreDeviceBackupBridg
         setChannel: deps.setChannel,
         deleteChannel: deps.deleteChannel,
         addOrUpdateContact: deps.addOrUpdateContact,
-        removeAllContacts: deps.clearAllContacts,
+        removeContact: deps.removeContact,
+        clearStoredContacts: deps.clearStoredContacts,
         applyRadioSettings: deps.applyRadioSettings
           ? async (settings) => {
               const mapped: Record<string, number> = {};

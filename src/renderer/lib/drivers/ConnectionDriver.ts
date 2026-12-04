@@ -367,10 +367,9 @@ class ConnectionDriver {
     return this.withLifecycle(async () => {
       const slot = this.slots.get(transportId);
       if (!slot) {
-        // Already retired by a racing cleanup: never disturb a shared/winning session.
+        // Already retired. Another protocol's serial slot is not this port's sibling.
         const anyRf = [...this.slots.values()].some((s) => s.type !== 'mqtt');
-        const anySerial = [...this.slots.values()].some((s) => s.type === 'serial');
-        return { liveSibling: anyRf, samePortSibling: anySerial };
+        return { liveSibling: anyRf, samePortSibling: false };
       }
       // A radio has one serial port, so a serial sibling on the same identity is the same
       // port. BLE/TCP/HTTP siblings must not keep an exclusive serial device open.
@@ -516,6 +515,9 @@ class ConnectionDriver {
     }
     setConnection(identityId, { status: 'disconnected' });
     this.dropTransportAliases(identityId);
+    for (const slot of slotsToRemove) {
+      await this.releaseSerialHoldIfIdle(slot);
+    }
   }
 
   /** Drop transport aliases so a later profile's RF reconnect cannot revive this identity. */

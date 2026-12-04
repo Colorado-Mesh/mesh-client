@@ -634,8 +634,9 @@ export interface ElectronAPI {
     /** With `channelKey`, also removes that channel's history recorded in other slots. */
     clearMessagesByChannel: (
       channel: number,
-      radioNodeId?: number,
-      channelKey?: string,
+      radioNodeId: number | undefined,
+      channelKey: string | undefined,
+      identityId: string,
     ) => Promise<void>;
     /** Clear saved Meshtastic direct messages with a single peer in one identity bucket. */
     clearMeshtasticDmMessages: (
@@ -1079,7 +1080,8 @@ export interface ElectronAPI {
     clearMeshcoreMessagesByChannel: (
       channelIdx: number,
       radioNodeId: number,
-      channelKey?: string,
+      channelKey: string | undefined,
+      identityId: string,
     ) => Promise<void>;
     /** Clear saved MeshCore direct messages with a single peer in one identity bucket. */
     clearMeshcoreDmMessages: (
