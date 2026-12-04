@@ -10434,6 +10434,12 @@ export function useMeshcoreRuntime() {
     [runMeshcoreUserTxWithLiveTcp],
   );
 
+  const meshcoreBackupImportPinRef = useRef<{
+    conn: MeshCoreConnection | null;
+    identityId: string | null;
+    nodeId: number;
+  } | null>(null);
+
   const meshcoreDeviceBackupBridge = useMemo(
     () =>
       createMeshcoreDeviceBackupBridge({
@@ -10458,7 +10464,14 @@ export function useMeshcoreRuntime() {
           return raw.map((c) => ({ index: c.channelIdx, name: c.name, secret: c.secret }));
         },
         addOrUpdateContact: async (contact) => {
-          const liveConn = connRef.current;
+          const pin = meshcoreBackupImportPinRef.current;
+          if (
+            pin &&
+            (connRef.current !== pin.conn || meshcoreIdentityIdRef.current !== pin.identityId)
+          ) {
+            throw new Error('Mesh profile changed during backup import');
+          }
+          const liveConn = pin?.conn ?? connRef.current;
           if (!liveConn) throw new Error('Not connected to radio');
           await runRadioChatOperation(liveConn, () =>
             liveConn.addOrUpdateContact(
@@ -10475,12 +10488,28 @@ export function useMeshcoreRuntime() {
           );
         },
         removeContact: async (publicKey) => {
-          const liveConn = connRef.current;
+          const pin = meshcoreBackupImportPinRef.current;
+          if (
+            pin &&
+            (connRef.current !== pin.conn || meshcoreIdentityIdRef.current !== pin.identityId)
+          ) {
+            throw new Error('Mesh profile changed during backup import');
+          }
+          const liveConn = pin?.conn ?? connRef.current;
           if (!liveConn) throw new Error('Not connected to radio');
-          if (pubkeyToNodeId(publicKey) === myNodeNumRef.current) return;
+          if (pubkeyToNodeId(publicKey) === (pin ? pin.nodeId : myNodeNumRef.current)) return;
           await runRadioChatOperation(liveConn, () => liveConn.removeContact(publicKey));
         },
-        clearStoredContacts: clearStoredMeshcoreContacts,
+        clearStoredContacts: async () => {
+          const pin = meshcoreBackupImportPinRef.current;
+          if (
+            pin &&
+            (connRef.current !== pin.conn || meshcoreIdentityIdRef.current !== pin.identityId)
+          ) {
+            throw new Error('Mesh profile changed during backup import');
+          }
+          await clearStoredMeshcoreContacts();
+        },
         applyRadioSettings: async (settings) => {
           if (
             typeof settings.frequency === 'number' &&
@@ -10523,7 +10552,16 @@ export function useMeshcoreRuntime() {
     async (raw: string, mode: 'replace' | 'merge') => {
       const parsed = parseDeviceBackupJson(raw);
       if (!parsed.companion) throw new Error('deviceBackup.parseFailed');
-      return meshcoreDeviceBackupBridge.applyImport(parsed.companion, mode);
+      meshcoreBackupImportPinRef.current = {
+        conn: connRef.current,
+        identityId: meshcoreIdentityIdRef.current,
+        nodeId: myNodeNumRef.current,
+      };
+      try {
+        return await meshcoreDeviceBackupBridge.applyImport(parsed.companion, mode);
+      } finally {
+        meshcoreBackupImportPinRef.current = null;
+      }
     },
     [meshcoreDeviceBackupBridge],
   );

@@ -783,6 +783,7 @@ exit 0
     const log = readFileSync(fixture.cargoLog, 'utf8');
     expect(log).toContain('build --features rns-stack,rns-ble,rns-rnode-tcp');
     expect(log).toContain('clippy --workspace --all-targets');
+    expect(log).toContain('-D dead_code');
     expect(log).toContain('clean');
     expect(log.indexOf('build')).toBeLessThan(log.indexOf('clean'));
   });
@@ -802,6 +803,24 @@ exit 0
     expect(result.status, result.stderr || result.stdout).toBe(0);
     const log = readFileSync(fixture.cargoLog, 'utf8');
     expect(log).toContain('build --features rns-stack,rns-ble,rns-rnode-tcp');
+    expect(log).not.toContain('clean');
+  });
+
+  it('does not run cargo clean when the overlay clippy gate fails', () => {
+    const fixture = prepareRebuildFixture({ buildExit: 0, clippyExit: 1 });
+    const result = runUpdate(
+      [],
+      {
+        UPDATE_SH_TEST_HOOK: 'rebuild-only',
+        CLEAN_SIDECAR_TARGET: '1',
+        PATH: `${fixture.binDir}:${process.env.PATH ?? ''}`,
+      },
+      fixture.work,
+      fixture.scriptPath,
+    );
+    expect(result.status).not.toBe(0);
+    const log = readFileSync(fixture.cargoLog, 'utf8');
+    expect(log).toContain('-D dead_code');
     expect(log).not.toContain('clean');
   });
 
@@ -837,7 +856,7 @@ function prepareStubNodeFixture(exitCode) {
 /**
  * Temp layout matching the repo-local .rsstack workspace: mesh-client/reticulum-sidecar +
  * .rsstack/{rsReticulum,rsLXMF,rsNomad,rsLXST,lrgp-rs}.
- * @param {{ buildExit: number }} opts
+ * @param {{ buildExit: number, clippyExit?: number }} opts
  */
 function prepareRebuildFixture(opts) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'mesh-update-root-'));
@@ -853,6 +872,9 @@ function prepareRebuildFixture(opts) {
 echo "$*" >> ${JSON.stringify(cargoLog)}
 if [[ "$*" == build* ]]; then
   exit ${opts.buildExit}
+fi
+if [[ "$*" == clippy* ]]; then
+  exit ${opts.clippyExit ?? 0}
 fi
 exit 0
 `,

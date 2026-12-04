@@ -234,7 +234,10 @@ describe('Meshtastic serial teardown when the radio stops taking bytes', () => {
     };
     device.disconnect = async () => {
       await lateClose;
-      await fake.port.close();
+      const carrier = device.transport as unknown as {
+        connection?: { close: () => Promise<void> };
+      };
+      await carrier.connection?.close();
     };
 
     const teardown = safeDisconnect(device);
@@ -249,9 +252,12 @@ describe('Meshtastic serial teardown when the radio stops taking bytes', () => {
     const closesAfterCaller = closes;
     expect(closesAfterCaller).toBeGreaterThan(0);
     await fake.port.open({ baudRate: 115200 });
+    const closesBeforeOwner = closes;
+    await fake.port.close();
+    expect(closes).toBe(closesBeforeOwner + 1);
     releaseLateClose();
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(closes).toBe(closesAfterCaller);
+    expect(closes).toBe(closesBeforeOwner + 1);
     detachLossWatch();
   });
 });

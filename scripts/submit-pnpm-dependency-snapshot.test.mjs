@@ -58,6 +58,44 @@ describe('pnpm dependency snapshot', () => {
     expect(graph.get('pkg:npm/inner@3.0.0')?.relationship).toBe('indirect');
   });
 
+  it('keeps importer edges and snapshot deps when a peer suffix contains a slash', () => {
+    const graph = parsePnpmLockGraph(`
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    dependencies:
+      react-i18next:
+        specifier: ^18.0.0
+        version: 18.0.3(@types/react@19.3.3)(i18next@27.2.10(typescript@5.9.3))
+      '@scope/alias':
+        specifier: npm:@scope/real@1.0.0
+        version: '@scope/real@1.0.0(@types/node@22.0.0)'
+
+snapshots:
+
+  react-i18next@18.0.3(@types/react@19.3.3)(i18next@27.2.10(typescript@5.9.3)):
+    dependencies:
+      peerdep: 7.29.17(@babel/core@7.29.17)
+
+  '@scope/real@1.0.0(@types/node@22.0.0)': {}
+
+  peerdep@7.29.17(@babel/core@7.29.17): {}
+`);
+    expect(graph.get('pkg:npm/react-i18next@18.0.3')).toMatchObject({
+      relationship: 'direct',
+      scope: 'runtime',
+    });
+    expect([...graph.get('pkg:npm/react-i18next@18.0.3').deps]).toEqual([
+      'pkg:npm/peerdep@7.29.17',
+    ]);
+    expect(graph.get('pkg:npm/%40scope/real@1.0.0')).toMatchObject({
+      relationship: 'direct',
+      scope: 'runtime',
+    });
+  });
+
   it('builds a version-0 snapshot from the repo lockfile', () => {
     const lockText = readFileSync('pnpm-lock.yaml', 'utf8');
     const snapshot = buildPnpmDependencySnapshot(lockText, {

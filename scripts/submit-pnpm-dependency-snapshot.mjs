@@ -42,9 +42,15 @@ export function packageUrl(name, version) {
   return `pkg:npm/${encodedName}@${version}`;
 }
 
-function resolveImporterDep(depName, versionField) {
+/**
+ * A peer suffix can contain `/` (`18.0.3(@types/react@19.3.3)`). Decide from the
+ * suffix-free base: a scoped or path spec is complete; anything else is `name@version`.
+ */
+function packageSpecFromEdge(depName, versionField) {
   const raw = unquote(versionField);
-  if (raw.startsWith('@') || raw.includes('/')) return parsePackageSpec(raw);
+  const peerAt = raw.indexOf('(');
+  const base = peerAt === -1 ? raw : raw.slice(0, peerAt);
+  if (base.startsWith('@') || base.includes('/')) return parsePackageSpec(raw);
   return parsePackageSpec(`${unquote(depName)}@${raw}`);
 }
 
@@ -102,7 +108,7 @@ export function parsePnpmLockGraph(lockText) {
         continue;
       }
       if (importerDepName && line.trimStart().startsWith('version:')) {
-        const parsed = resolveImporterDep(importerDepName, line.trim().slice('version:'.length));
+        const parsed = packageSpecFromEdge(importerDepName, line.trim().slice('version:'.length));
         importerDepName = '';
         if (!parsed) continue;
         const row = ensure(packageUrl(parsed.name, parsed.version));
@@ -140,11 +146,7 @@ export function parsePnpmLockGraph(lockText) {
     const depName = unquote(trimmed.slice(0, sep).trim());
     const depVersion = unquote(trimmed.slice(sep + 1).trim());
     const parent = parsePackageSpec(snapshotKey);
-    const dep = parsePackageSpec(
-      depVersion.startsWith('@') || depVersion.includes('/')
-        ? depVersion
-        : `${depName}@${depVersion}`,
-    );
+    const dep = packageSpecFromEdge(depName, depVersion);
     if (!parent || !dep) continue;
     ensure(packageUrl(parent.name, parent.version)).deps.add(packageUrl(dep.name, dep.version));
     ensure(packageUrl(dep.name, dep.version));

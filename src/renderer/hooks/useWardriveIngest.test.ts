@@ -148,6 +148,7 @@ describe('useWardriveIngest packet logging', () => {
     const hook = await mountIngest(ID_A);
     hook.rerender({ identityId: ID_B });
     act(() => {
+      appendRawPacket(ID_A, packet(33));
       appendRawPacket(ID_B, packet(31));
     });
     await act(async () => {
@@ -155,6 +156,10 @@ describe('useWardriveIngest packet logging', () => {
     });
     expect(recordedFromIds()).toEqual([]);
     hook.rerender({ identityId: ID_A });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(recordedFromIds()).toEqual([]);
     act(() => {
       appendRawPacket(ID_A, packet(32));
     });
@@ -201,6 +206,18 @@ describe('useWardriveIngest packet logging', () => {
       await vi.advanceTimersByTimeAsync(1_000);
     });
     expect(recordedFromIds()).toEqual([]);
+    hook.rerender({ protocol: 'meshtastic' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(recordedFromIds()).toEqual([]);
+    act(() => {
+      appendRawPacket(ID_A, packet(71));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(recordedFromIds()).toEqual([71]);
   });
 
   it('stops logging when the session ends', async () => {

@@ -134,11 +134,19 @@ export function useWardriveIngest({
     }
     // The session is bound to the radio that started it. Focused traffic from another
     // identity or protocol is not part of this drive.
-    if (identityId !== sessionIdentityId) return;
+    if (identityId !== sessionIdentityId) {
+      // Drop the marker so returning to this radio does not backfill packets
+      // heard while another identity was focused.
+      packetMarker.current = null;
+      return;
+    }
     if (sessionProtocol.current?.sessionId !== activeSessionId) {
       sessionProtocol.current = { sessionId: activeSessionId, protocol };
     }
-    if (protocol !== sessionProtocol.current.protocol) return;
+    if (protocol !== sessionProtocol.current.protocol) {
+      packetMarker.current = null;
+      return;
+    }
     const marker = packetMarker.current;
     const tail = rawPackets.length > 0 ? rawPackets[rawPackets.length - 1] : null;
     if (marker?.identityId !== identityId || marker.sessionId !== activeSessionId) {
