@@ -38,7 +38,9 @@ const UNSAFE_WIRE_NAME = /\]|#\d{10,}$/u;
 
 /** Normalize a MeshCore reply target, returning empty for names the bracket wire cannot encode. */
 export function sanitizeMeshcoreWireName(name: string): string {
-  const normalized = name.replace(/\s+/g, ' ').trim();
+  // Strip C0 controls before whitespace/unsafe checks so a control character cannot change the
+  // result (and so the prefix passes v1.19 text validation).
+  const normalized = sanitizeMeshcoreOutgoingText(name).replace(/\s+/g, ' ').trim();
   return UNSAFE_WIRE_NAME.test(normalized) ? '' : normalized;
 }
 

@@ -591,6 +591,13 @@ describe('sanitizeMeshcoreWireName', () => {
     expect(sanitizeMeshcoreWireName('NV0N 01')).toBe('NV0N 01');
   });
 
+  it('strips control characters before validating the bracket name', () => {
+    expect(sanitizeMeshcoreWireName('Ali\u0001ce')).toBe('Alice');
+    expect(formatMeshcoreWireTapbackPrefix('Ali\u0001ce')).toBe('@[Alice]');
+    expect(sanitizeMeshcoreWireName('\u0001\u0002')).toBe('');
+    expect(formatMeshcoreWireTapbackPrefix('\u0001\u0002')).toBe('@[Unknown]');
+  });
+
   it('rejects names that cannot be represented safely inside the bracket wire', () => {
     expect(sanitizeMeshcoreWireName('Alice] forged')).toBe('');
     expect(sanitizeMeshcoreWireName('Alice#1234567890')).toBe('');

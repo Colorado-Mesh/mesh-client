@@ -565,6 +565,10 @@ export interface MeshcoreCompanionSettingsSnapshot {
 
 export type MeshcoreCompanionCliRunner = (command: string) => Promise<MeshcoreCompanionCliResult>;
 
+/** `get` replies that mean "this build/board has no such control", despite arriving as a normal reply. */
+const UNSUPPORTED_READ_REPLY =
+  /^error[:, ]+(?:unsupported|gps provider not found|gps guard not supported)\b/i;
+
 /** Read every readable non-secret setting; WiFi/GPS keys are skipped when their probe fails. */
 export async function readAllMeshcoreCompanionSettings(
   run: MeshcoreCompanionCliRunner,
@@ -590,7 +594,7 @@ export async function readAllMeshcoreCompanionSettings(
       continue;
     }
     const result = await run(s.getCommand);
-    if (result.kind === 'unsupported') {
+    if (result.kind === 'unsupported' || UNSUPPORTED_READ_REPLY.test(result.reply.trim())) {
       unsupported.push(s.key);
       if (s.key === 'wifi.enabled') wifiSupported = false;
       continue;

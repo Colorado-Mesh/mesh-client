@@ -102,6 +102,21 @@ describe('meshcoreCompanionSettings', () => {
     expect(run).not.toHaveBeenCalledWith('get wifi.pwd');
   });
 
+  it('classifies normal-reply unsupported controls (adc multiplier, GPS guard) as unsupported', async () => {
+    const run = runnerFrom({
+      ...V118_WIFI_REPLIES,
+      'get adc.multiplier': 'Error: unsupported',
+      'gps fence': 'Error, gps guard not supported',
+    });
+    const snap = await readAllMeshcoreCompanionSettings(run);
+    expect(snap.unsupported).toEqual(expect.arrayContaining(['adc.multiplier', 'gps.fence']));
+    expect(snap.values['adc.multiplier']).toBeUndefined();
+    expect(snap.values['gps.fence']).toBeUndefined();
+    // Other GPS reads still parse normally.
+    expect(snap.values['gps.period']).toBe('0');
+    expect(snap.values['gps.firstfix']).toBe('3600');
+  });
+
   it('marks GPS settings unsupported when the board has no GPS provider', async () => {
     const run = runnerFrom({
       ...V118_WIFI_REPLIES,
