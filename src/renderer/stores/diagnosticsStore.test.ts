@@ -5,6 +5,7 @@ import { RETICULUM_CAPABILITIES } from '../lib/radio/BaseRadioProvider';
 import type { MeshNode } from '../lib/types';
 import {
   computeCuStats24h,
+  NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY,
   pruneNoiseRateStatsMap,
   resetDiagnosticsDebounceStateForTests,
   useDiagnosticsStore,
@@ -529,7 +530,7 @@ describe('noiseRateStats retention', () => {
     expect(pruned.get(2)?.get(MESHCORE_NOISY_PORTS.ROOM_ADVERT)).toEqual([now]);
   });
 
-  it('recordNoisePort drops fully expired senders on the next write', () => {
+  it('recordNoisePort filters only the current sender+port on the hot path', () => {
     const stale = Date.now() - 2 * 60 * 60 * 1000;
     useDiagnosticsStore.setState({
       noiseRateStats: new Map([[99, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, [stale]]])]]),
@@ -538,7 +539,25 @@ describe('noiseRateStats retention', () => {
     useDiagnosticsStore.getState().recordNoisePort(7, MESHCORE_NOISY_PORTS.FLOOD_REQUEST);
 
     const stats = useDiagnosticsStore.getState().noiseRateStats;
-    expect(stats.has(99)).toBe(false);
+    // Departed senders stay until the deferred global sweep.
+    expect(stats.has(99)).toBe(true);
     expect(stats.get(7)?.get(MESHCORE_NOISY_PORTS.FLOOD_REQUEST)?.length).toBe(1);
+  });
+
+  it('recordNoisePort runs a global expiry sweep every N writes', () => {
+    const stale = Date.now() - 2 * 60 * 60 * 1000;
+    useDiagnosticsStore.setState({
+      noiseRateStats: new Map([[99, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, [stale]]])]]),
+    });
+
+    for (let i = 0; i < NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY; i++) {
+      useDiagnosticsStore.getState().recordNoisePort(7, MESHCORE_NOISY_PORTS.FLOOD_REQUEST);
+    }
+
+    const stats = useDiagnosticsStore.getState().noiseRateStats;
+    expect(stats.has(99)).toBe(false);
+    expect(stats.get(7)?.get(MESHCORE_NOISY_PORTS.FLOOD_REQUEST)?.length).toBe(
+      NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY,
+    );
   });
 });

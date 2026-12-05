@@ -323,17 +323,31 @@ describe('saveMeshcoreContact UPSERT COALESCE preservation', () => {
     );
   });
 
-  it('uses excluded.on_radio directly to overwrite existing values', () => {
-    expect(DATABASE_SOURCE).toMatch(/on_radio = excluded\.on_radio/);
-  });
-
-  it('uses excluded.last_synced_from_radio directly to overwrite existing values', () => {
-    expect(DATABASE_SOURCE).toMatch(/last_synced_from_radio = excluded\.last_synced_from_radio/);
-  });
-
-  it('preserves public_key when incoming is empty or invalid', () => {
+  it('preserves on_radio when a synthetic placeholder upsert conflicts', () => {
     expect(DATABASE_SOURCE).toMatch(
-      /public_key = CASE WHEN excluded\.public_key IS NOT NULL AND excluded\.public_key != '' AND LENGTH\(excluded\.public_key\) = 64 THEN excluded\.public_key ELSE meshcore_contacts\.public_key END/,
+      /on_radio = CASE WHEN lower\(substr\(IFNULL\(excluded\.public_key, ''\), 1, 8\)\) = '4d434854'/,
+    );
+    expect(DATABASE_SOURCE).toMatch(
+      /THEN meshcore_contacts\.on_radio ELSE COALESCE\(excluded\.on_radio, meshcore_contacts\.on_radio\) END/,
+    );
+  });
+
+  it('preserves last_synced_from_radio when a synthetic placeholder upsert conflicts', () => {
+    expect(DATABASE_SOURCE).toMatch(
+      /last_synced_from_radio = CASE WHEN lower\(substr\(IFNULL\(excluded\.public_key, ''\), 1, 8\)\) = '4d434854'/,
+    );
+    expect(DATABASE_SOURCE).toMatch(
+      /THEN meshcore_contacts\.last_synced_from_radio ELSE excluded\.last_synced_from_radio END/,
+    );
+  });
+
+  it('preserves public_key when incoming is empty, invalid, or a synthetic over a real key', () => {
+    expect(DATABASE_SOURCE).toMatch(
+      /public_key = CASE WHEN excluded\.public_key IS NOT NULL AND excluded\.public_key != '' AND LENGTH\(excluded\.public_key\) = 64/,
+    );
+    expect(DATABASE_SOURCE).toContain('4d434854');
+    expect(DATABASE_SOURCE).toMatch(
+      /THEN excluded\.public_key ELSE meshcore_contacts\.public_key END/,
     );
   });
 
@@ -545,7 +559,7 @@ describe('meshcore_path_history bounded reads', () => {
     expect(DB_SOURCE).toContain('MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT');
   });
 
-  it('upsertMeshcorePathHistory prunes per-node and global excess after insert', () => {
+  it('upsertMeshcorePathHistory prunes per-node eagerly and global lazily past a margin', () => {
     const upsert =
       /export function upsertMeshcorePathHistory[\s\S]*?(?=export function recordMeshcorePathOutcome)/.exec(
         DB_SOURCE,
@@ -556,8 +570,11 @@ describe('meshcore_path_history bounded reads', () => {
       /DELETE FROM meshcore_path_history[\s\S]*?WHERE node_id = \?[\s\S]*?ORDER BY updated_at DESC, id DESC[\s\S]*?LIMIT \?/,
     );
     expect(body).toContain('MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT');
+    expect(body).toContain('SELECT COUNT(*) AS c FROM meshcore_path_history');
+    expect(body).toContain('MESHCORE_PATH_HISTORY_GLOBAL_PRUNE_MARGIN');
     expect(body).toMatch(
       /DELETE FROM meshcore_path_history[\s\S]*?ORDER BY updated_at DESC, id DESC[\s\S]*?LIMIT \?[\s\S]*?MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT/,
     );
+    expect(DB_SOURCE).toContain('export const MESHCORE_PATH_HISTORY_GLOBAL_PRUNE_MARGIN');
   });
 });

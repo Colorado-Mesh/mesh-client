@@ -790,6 +790,9 @@ export function resetDiagnosticsDebounceStateForTests(): void {
 }
 
 const NOISE_WINDOW_MS = 60 * 60 * 1000; // 1 hour rolling window
+/** Full-map expiry sweep every N accepted noisy packets (not on every write). */
+export const NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY = 64;
+let noiseRateStatsWritesSinceGlobalPrune = 0;
 
 function getNoiseStatsForNode(
   noiseRateStats: Map<number, Map<number, number[]>>,
@@ -1261,19 +1264,21 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
     set((state) => {
       const byPortnum = state.noiseRateStats.get(fromNodeId) ?? new Map<number, number[]>();
       const existing = byPortnum.get(portnum) ?? [];
-      // Prune expired entries on write to prevent unbounded growth
+      // Hot path: filter only this sender+port. getNoiseStatsForNode still filters at read time.
       const pruned = existing.filter((t) => t >= cutoff);
       pruned.push(now);
       const newByPortnum = new Map(byPortnum);
       newByPortnum.set(portnum, pruned);
-      const withSender = new Map(state.noiseRateStats);
-      withSender.set(fromNodeId, newByPortnum);
-      // Drop departed senders whose entire 1h window has expired, then hard-cap map size.
-      const noiseRateStats = trimMapToMaxSizeKeeping(
-        pruneNoiseRateStatsMap(withSender, cutoff),
-        MAX_DIAGNOSTICS_TRACKED_NODES,
-        [fromNodeId],
-      );
+      let next = new Map(state.noiseRateStats);
+      next.set(fromNodeId, newByPortnum);
+      noiseRateStatsWritesSinceGlobalPrune += 1;
+      if (noiseRateStatsWritesSinceGlobalPrune >= NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY) {
+        noiseRateStatsWritesSinceGlobalPrune = 0;
+        next = pruneNoiseRateStatsMap(next, cutoff);
+      }
+      const noiseRateStats = trimMapToMaxSizeKeeping(next, MAX_DIAGNOSTICS_TRACKED_NODES, [
+        fromNodeId,
+      ]);
       return { noiseRateStats };
     });
   },
@@ -1821,6 +1826,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       clearPersistedForeignLoraSnapshot();
     }
     rfRowCooldowns.clear();
+    noiseRateStatsWritesSinceGlobalPrune = 0;
     const foreignLoraDetections = preserveForeignLora
       ? get().foreignLoraDetections
       : new Map<number, Map<string, ForeignLoraDetection>>();
