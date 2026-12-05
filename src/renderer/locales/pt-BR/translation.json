@@ -2022,7 +2022,8 @@
       "disconnectAll": "Desconectar Tudo",
       "done": "Pronto",
       "cancelAria": "Cancelar {{name}}",
-      "duplicateWarning": "Outra conexão ativada tem como destino o mesmo broker (servidor e porta), de modo que os pacotes seriam publicados duas vezes."
+      "duplicateWarning": "Outra conexão ativada tem como destino o mesmo broker (servidor e porta), de modo que os pacotes seriam publicados duas vezes.",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "Área IATA",

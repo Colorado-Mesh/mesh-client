@@ -2022,7 +2022,8 @@
       "disconnectAll": "すべて切断",
       "done": "完了",
       "cancelAria": "{{name}}をキャンセル",
-      "duplicateWarning": "別の有効な接続が同じブローカー（サーバーとポート）をターゲットにしているため、パケットが2回パブリッシュされます。"
+      "duplicateWarning": "別の有効な接続が同じブローカー（サーバーとポート）をターゲットにしているため、パケットが2回パブリッシュされます。",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "エリアIATA",

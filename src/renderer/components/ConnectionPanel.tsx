@@ -1019,7 +1019,13 @@ function LoraConnectionPanelImpl({
         connectionId != null &&
         connectionId !== MESHCORE_MQTT_CHAT_CONNECTION_ID
       ) {
-        if (meshcoreHint) setMeshcoreFeedError(meshcoreHint);
+        if (meshcoreHint) {
+          const feed = meshcoreFeedsRef.current.find((current) => current.id === connectionId);
+          const name = feed?.name.trim() || t('connectionPanel.meshcoreFeeds.unnamedFeed');
+          setMeshcoreFeedError(
+            t('connectionPanel.meshcoreFeeds.brokerError', { name, reason: meshcoreHint }),
+          );
+        }
         return;
       }
       setMqttError(

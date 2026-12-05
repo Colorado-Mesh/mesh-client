@@ -2022,7 +2022,8 @@
       "disconnectAll": "全部断开",
       "done": "完成",
       "cancelAria": "取消{{name}}",
-      "duplicateWarning": "另一个已启用的连接指向同一代理（服务器和端口），因此数据包将被发布两次。"
+      "duplicateWarning": "另一个已启用的连接指向同一代理（服务器和端口），因此数据包将被发布两次。",
+      "brokerError": "{{name}}：{{reason}}"
     },
     "iataPicklist": {
       "label": "IATA区域",

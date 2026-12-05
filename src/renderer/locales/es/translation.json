@@ -2022,7 +2022,8 @@
       "disconnectAll": "Desconectar todos",
       "done": "Terminado",
       "cancelAria": "Cancelar {{name}}",
-      "duplicateWarning": "Otra conexión habilitada se dirige al mismo bróker (servidor y puerto), por lo que los paquetes se publicarían dos veces."
+      "duplicateWarning": "Otra conexión habilitada se dirige al mismo bróker (servidor y puerto), por lo que los paquetes se publicarían dos veces.",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "Zona IATA",

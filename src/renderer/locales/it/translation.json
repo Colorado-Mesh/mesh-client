@@ -2022,7 +2022,8 @@
       "disconnectAll": "Disconnetti tutti",
       "done": "Fine",
       "cancelAria": "Annulla {{name}}",
-      "duplicateWarning": "Un'altra connessione abilitata è diretta allo stesso broker (server e porta), quindi i pacchetti verrebbero pubblicati due volte."
+      "duplicateWarning": "Un'altra connessione abilitata è diretta allo stesso broker (server e porta), quindi i pacchetti verrebbero pubblicati due volte.",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "Area IATA",

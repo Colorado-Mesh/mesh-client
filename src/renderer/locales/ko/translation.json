@@ -2022,7 +2022,8 @@
       "disconnectAll": "모두 연결 끊기",
       "done": "완료",
       "cancelAria": "{{name}} 취소",
-      "duplicateWarning": "다른 활성화된 연결이 동일한 브로커(서버 및 포트)를 대상으로 하므로 패킷이 두 번 게시됩니다."
+      "duplicateWarning": "다른 활성화된 연결이 동일한 브로커(서버 및 포트)를 대상으로 하므로 패킷이 두 번 게시됩니다.",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "지역 IATA",

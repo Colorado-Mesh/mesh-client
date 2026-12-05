@@ -2022,7 +2022,8 @@
       "disconnectAll": "Putuskan semua sambungan",
       "done": "Selesai",
       "cancelAria": "Batalkan {{name}}",
-      "duplicateWarning": "Koneksi aktif lainnya menargetkan broker yang sama (server dan port), sehingga paket akan dipublikasikan dua kali."
+      "duplicateWarning": "Koneksi aktif lainnya menargetkan broker yang sama (server dan port), sehingga paket akan dipublikasikan dua kali.",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "Area IATA",

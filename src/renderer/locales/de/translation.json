@@ -2022,7 +2022,8 @@
       "disconnectAll": "Alle trennen",
       "done": "Erledigt",
       "cancelAria": "{{name}} abbrechen",
-      "duplicateWarning": "Eine weitere aktivierte Verbindung zielt auf denselben Broker (Server und Port) ab, sodass Pakete zweimal veröffentlicht werden."
+      "duplicateWarning": "Eine weitere aktivierte Verbindung zielt auf denselben Broker (Server und Port) ab, sodass Pakete zweimal veröffentlicht werden.",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "Gebiet IATA",

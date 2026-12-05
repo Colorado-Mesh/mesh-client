@@ -2048,7 +2048,8 @@
       "disconnectAll": "Ukončit všechna připojení",
       "done": "Hotovo",
       "cancelAria": "Zrušit {{name}}",
-      "duplicateWarning": "Další povolené připojení směřuje na stejného brokera (server a port), takže by byly pakety publikovány dvakrát."
+      "duplicateWarning": "Další povolené připojení směřuje na stejného brokera (server a port), takže by byly pakety publikovány dvakrát.",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "Oblast IATA",

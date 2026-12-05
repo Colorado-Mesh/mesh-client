@@ -2066,7 +2066,8 @@
       "disconnectAll": "Rozłącz wszystkie",
       "done": "Gotowe",
       "cancelAria": "Anuluj {{name}}",
-      "duplicateWarning": "Inne włączone połączenie jest skierowane do tego samego brokera (serwer i port), więc pakiety byłyby publikowane dwukrotnie."
+      "duplicateWarning": "Inne włączone połączenie jest skierowane do tego samego brokera (serwer i port), więc pakiety byłyby publikowane dwukrotnie.",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "Obszar IATA",

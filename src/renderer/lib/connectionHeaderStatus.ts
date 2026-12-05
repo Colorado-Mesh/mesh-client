@@ -36,12 +36,20 @@ export function isDeviceErrorDisconnect(
   return connectionLoss || status === 'reconnecting';
 }
 
+/** Remote TAK relay is failing: retrying after an error, or stopped for good with one. */
+function isTakRemoteError(remote: Pick<TAKRemoteStatus, 'state' | 'error'>): boolean {
+  return remote.state !== 'connected' && Boolean(remote.error);
+}
+
 export function isTakErrorDisconnect(
   running: boolean,
   serverError: boolean,
   clientLoss: boolean,
+  remote?: Pick<TAKRemoteStatus, 'state' | 'error'> | null,
 ): boolean {
-  return (!running && serverError) || (running && clientLoss);
+  if ((!running && serverError) || (running && clientLoss)) return true;
+  // Healthy remote `connecting` / `connected` without error must not raise attention.
+  return remote != null && isTakRemoteError(remote);
 }
 
 export type ConnectionHeaderVariant = 'ok' | 'warn' | 'error' | 'idle' | 'connected' | 'muted';
@@ -87,12 +95,12 @@ export function connectionSurfaceNeedsAttention(opts: {
   }
   if (
     opts.hasTak &&
-    (isTakErrorDisconnect(
+    isTakErrorDisconnect(
       opts.takRunning ?? false,
       opts.takServerError ?? false,
       opts.takClientLoss ?? false,
-    ) ||
-      (opts.takRemoteStatus != null && isTakRemoteError(opts.takRemoteStatus)))
+      opts.takRemoteStatus,
+    )
   ) {
     return true;
   }
@@ -110,11 +118,6 @@ export function deviceHeaderVariant(
   return 'idle';
 }
 
-/** Remote TAK relay is failing: retrying after an error, or stopped for good with one. */
-function isTakRemoteError(remote: Pick<TAKRemoteStatus, 'state' | 'error'>): boolean {
-  return remote.state !== 'connected' && Boolean(remote.error);
-}
-
 /** One TAK status combining the local server and, when given, the remote relay. */
 export function takHeaderVariant(
   running: boolean,
@@ -122,8 +125,7 @@ export function takHeaderVariant(
   clientLoss: boolean,
   remote?: Pick<TAKRemoteStatus, 'state' | 'error'>,
 ): ConnectionHeaderVariant {
-  if (isTakErrorDisconnect(running, serverError, clientLoss)) return 'error';
-  if (remote && isTakRemoteError(remote)) return 'error';
+  if (isTakErrorDisconnect(running, serverError, clientLoss, remote)) return 'error';
   if (remote?.state === 'connecting') return 'warn';
   if (running || remote?.state === 'connected') return 'ok';
   return 'idle';

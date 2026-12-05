@@ -2022,7 +2022,8 @@
       "disconnectAll": "Alle verbindingen verbreken",
       "done": "Klaar",
       "cancelAria": "Annuleren {{name}}",
-      "duplicateWarning": "Een andere ingeschakelde verbinding richt zich op dezelfde broker (server en poort), dus pakketten zouden twee keer worden gepubliceerd."
+      "duplicateWarning": "Een andere ingeschakelde verbinding richt zich op dezelfde broker (server en poort), dus pakketten zouden twee keer worden gepubliceerd.",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "Regio IATA",

@@ -2022,7 +2022,8 @@
       "disconnectAll": "Bağlantıyı tamamen kes",
       "done": "Bitti",
       "cancelAria": "{{name}} öğesini iptal et",
-      "duplicateWarning": "Etkinleştirilmiş başka bir bağlantı aynı aracıyı (sunucu ve bağlantı noktası) hedefler, bu nedenle paketler iki kez yayınlanacaktır."
+      "duplicateWarning": "Etkinleştirilmiş başka bir bağlantı aynı aracıyı (sunucu ve bağlantı noktası) hedefler, bu nedenle paketler iki kez yayınlanacaktır.",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "Bölge IATA kodu",

@@ -66,6 +66,17 @@ describe('connectionHeaderStatus', () => {
     it('is false when manually stopped', () => {
       expect(isTakErrorDisconnect(false, false, false)).toBe(false);
     });
+
+    it('is true for remote TAK error, not bare remote connecting', () => {
+      expect(
+        isTakErrorDisconnect(true, false, false, {
+          state: 'connecting',
+          error: 'relay failed',
+        }),
+      ).toBe(true);
+      expect(isTakErrorDisconnect(true, false, false, { state: 'connecting' })).toBe(false);
+      expect(isTakErrorDisconnect(true, false, false, { state: 'connected' })).toBe(false);
+    });
   });
 
   describe('variants and classes', () => {

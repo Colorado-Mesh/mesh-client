@@ -2022,7 +2022,8 @@
       "disconnectAll": "Tout déconnecter",
       "done": "Effectué",
       "cancelAria": "Annuler {{name}}",
-      "duplicateWarning": "Une autre connexion activée cible le même broker (serveur et port), de sorte que les paquets seraient publiés deux fois."
+      "duplicateWarning": "Une autre connexion activée cible le même broker (serveur et port), de sorte que les paquets seraient publiés deux fois.",
+      "brokerError": "{{name}} : {{reason}}"
     },
     "iataPicklist": {
       "label": "Zone IATA",
