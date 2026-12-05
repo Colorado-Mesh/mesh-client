@@ -19,6 +19,7 @@ import type { IdentityId } from '../types';
 import { meshcomCallForNodeId } from './meshcomCallRegistry';
 import { normalizeMeshcomCallsign } from './meshcomCallsign';
 import { meshcomRoutingAckMatchesOutbound } from './meshcomFwMsgId';
+import { recordMeshcomPeerAck } from './meshcomPeerAckCoverage';
 import { meshcomPersistIdentityId } from './meshcomPersistIdentity';
 
 /** FAQ: undelivered DM after ~6 minutes. */
@@ -69,17 +70,34 @@ function meshcomDmPeerBoundForAck(
   );
 }
 
-function rowEligibleForRoutingAck(
-  row: { status?: string; to?: number; channelIndex?: number },
+function rowMatchesRoutingAckPeer(
+  row: { to?: number; channelIndex?: number },
   payload: MeshtasticRoutingAckEvent,
 ): boolean {
-  if (row.status !== 'sending' && row.status !== 'failed') return false;
   if (!isMeshcomDmRow(row)) return true;
   if (payload.from != null && row.to != null && payload.from >>> 0 !== row.to >>> 0) {
     return false;
   }
   if (payload.from == null && !meshcomDmPeerBoundForAck(row, payload)) return false;
   return true;
+}
+
+/** Settle status only while in flight / previously failed. */
+function rowEligibleForRoutingAckSettle(
+  row: { status?: string; to?: number; channelIndex?: number },
+  payload: MeshtasticRoutingAckEvent,
+): boolean {
+  if (row.status !== 'sending' && row.status !== 'failed') return false;
+  return rowMatchesRoutingAckPeer(row, payload);
+}
+
+/** Coverage can accumulate after the first settle (already `acked`). */
+function rowEligibleForRoutingAckCoverage(
+  row: { status?: string; to?: number; channelIndex?: number },
+  payload: MeshtasticRoutingAckEvent,
+): boolean {
+  if (row.status !== 'sending' && row.status !== 'failed' && row.status !== 'acked') return false;
+  return rowMatchesRoutingAckPeer(row, payload);
 }
 
 function resolveOutboundRowForRoutingAck(
@@ -102,7 +120,7 @@ function resolveOutboundRowForRoutingAck(
   const bucket = messages[identityId];
 
   for (const [messageId, row] of Object.entries(bucket)) {
-    if (!rowEligibleForRoutingAck(row, payload)) continue;
+    if (!rowEligibleForRoutingAckCoverage(row, payload)) continue;
     const pkt = Number.parseInt(messageId, 10);
     if (!Number.isFinite(pkt)) continue;
     if (!meshcomRoutingAckMatchesOutbound(pkt >>> 0, requestId)) continue;
@@ -202,6 +220,14 @@ export function attachMeshcomRoutingAckSideEffects(identityId: IdentityId): () =
     const { messageId, row } = resolved;
 
     clearDmAckTimer(identityId, messageId);
+    if (payload.isAck) {
+      const from = payload.from;
+      if (from != null && from > 0) {
+        const name = payload.attributionCall?.trim() || meshcomCallForNodeId(from) || undefined;
+        recordMeshcomPeerAck({ identityId, messageId, nodeId: from, name });
+      }
+    }
+    if (!rowEligibleForRoutingAckSettle(row, payload)) return;
     updateMeshtasticDeliveryMeta(identityId, messageId, {
       ackProofStatus: meshcomAckProofStatus(payload.isAck),
     });

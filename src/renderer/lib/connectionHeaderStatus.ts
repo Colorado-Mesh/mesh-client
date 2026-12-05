@@ -56,6 +56,46 @@ export function mqttHeaderVariant(
   return 'idle';
 }
 
+/**
+ * Whether the Connection surface needs rail/nav attention (radio, MQTT, or TAK).
+ * Does not treat normal `connecting` as attention — only error/stale/loss.
+ */
+export function connectionSurfaceNeedsAttention(opts: {
+  deviceStatus: DeviceState['status'];
+  deviceConnectionLoss: boolean;
+  hasMqtt?: boolean;
+  mqttStatus?: MQTTStatus | null;
+  mqttConnectionLoss?: boolean;
+  hasTak?: boolean;
+  takRunning?: boolean;
+  takServerError?: boolean;
+  takClientLoss?: boolean;
+}): boolean {
+  if (
+    isDeviceErrorDisconnect(opts.deviceStatus, opts.deviceConnectionLoss) ||
+    opts.deviceStatus === 'stale'
+  ) {
+    return true;
+  }
+  if (
+    opts.hasMqtt &&
+    isMqttErrorDisconnect(opts.mqttStatus ?? 'disconnected', opts.mqttConnectionLoss ?? false)
+  ) {
+    return true;
+  }
+  if (
+    opts.hasTak &&
+    isTakErrorDisconnect(
+      opts.takRunning ?? false,
+      opts.takServerError ?? false,
+      opts.takClientLoss ?? false,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function deviceHeaderVariant(
   status: DeviceState['status'],
   connectionLoss: boolean,

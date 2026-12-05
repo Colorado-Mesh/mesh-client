@@ -1044,7 +1044,12 @@
     "clearDmMessages": "Borrar mensajes",
     "clearDmMessagesTitle": "¿Borrar los mensajes con {{name}}?",
     "clearDmMessagesMessage": "Elimina todos los mensajes directos guardados con {{name}} de este ordenador. Seguirán llegando mensajes nuevos.",
-    "clearDmMessagesFailed": "No se han podido borrar los mensajes con {{name}}: {{message}}"
+    "clearDmMessagesFailed": "No se han podido borrar los mensajes con {{name}}: {{message}}",
+    "acknowledgedBy_one": "Reconocido por {{count}}",
+    "acknowledgedBy_other": "Reconocido por {{count}}",
+    "acknowledgedByDetail_one": "Reconocido por {{count}}: {{names}}",
+    "acknowledgedByDetail_other": "Reconocido por {{count}}: {{names}}",
+    "acknowledgedByNodeFallback": "Nodo {{nodeId}}"
   },
   "chatPayload": {
     "mention": "Mencionar {{label}}",
@@ -7665,7 +7670,8 @@
   "shell": {
     "section": {
       "monitor": "Monitor",
-      "device": "Dispositivo"
+      "device": "Dispositivo",
+      "deviceNeedsAttention": "La conexión necesita atención"
     },
     "sectionPanelsAria": "Paneles de {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -9454,7 +9460,8 @@
     "importNoContactRows": "El archivo no contiene una lista de contactos.",
     "importCsvEmpty": "El archivo CSV no tiene filas de contactos.",
     "importSkippedCallsign": "Se ha omitido «{{callsign}}»: indicativo inválido.",
-    "importSaveFailed": "No se ha podido guardar «{{callsign}}» en la base de datos."
+    "importSaveFailed": "No se ha podido guardar «{{callsign}}» en la base de datos.",
+    "kissTcpConnectedHint": "KISS/TCP es un enlace de módem punto a punto limitado entre placas habilitadas para KISS. Prefiera Serial, BLE o NET Console para la configuración completa del dispositivo y la mensajería MeshCom."
   },
   "meshcomDeviceCommands": {
     "description": "Envíe comandos del nodo ICSSW (--help, --settime, --setctry, …) a través del puerto serie o de BLE. Los comandos compatibles con la aplicación coinciden con los de la aplicación oficial de MeshCom; los comandos exclusivos para conexión serie necesitan un enlace a la consola USB.",

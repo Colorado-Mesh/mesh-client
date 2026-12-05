@@ -421,6 +421,76 @@ describe('MeshComProtocol serial/BLE', () => {
     unsub();
   });
 
+  it('EXTUDP ACK payload emits routing_ack and no text_message', () => {
+    const { conn } = mockConnection('serial');
+    const handle = makeHandle('serial', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    const msg = `${JSON.stringify({
+      type: 'msg',
+      src: 'OE1PEER-1',
+      dst: 'N0CALL-1',
+      msg: 'N0CALL-1 :ack425',
+      msg_id: 'a1',
+    })}\r\n`;
+    conn.onData?.(new TextEncoder().encode(msg));
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    const acks = events.filter((e) => e.type === 'meshtastic_routing_ack');
+    expect(acks).toHaveLength(1);
+    expect(acks[0]?.payload).toMatchObject({
+      requestId: 425,
+      isAck: true,
+      attributionCall: 'OE1PEER-1',
+    });
+    unsub();
+  });
+
+  it('serial brace ACK emits routing_ack and no text_message', () => {
+    const { conn } = mockConnection('serial');
+    const handle = makeHandle('serial', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(new TextEncoder().encode('{OE1PEER-1}:ack042\n'));
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    const acks = events.filter((e) => e.type === 'meshtastic_routing_ack');
+    expect(acks).toHaveLength(1);
+    expect(acks[0]?.payload).toMatchObject({
+      requestId: 42,
+      isAck: true,
+      attributionCall: 'OE1PEER-1',
+    });
+    unsub();
+  });
+
+  it('KISS ackNN emits routing_ack and no text_message', () => {
+    const { conn } = mockConnection('tcp');
+    const handle = makeHandle('tcp', conn);
+    handle.kissSession = new MeshcomKissSession();
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    // Addressee is exactly 9 chars then ':' (same shape as gatewayRelay RX test).
+    // DATA is latched until RX_META (MeshcomKissSession).
+    const ax25 = buildAx25UiFrame({
+      dest: 'APRSMC',
+      src: 'OE1GW-1',
+      info: ':N0CALL-1 :ack012',
+    });
+    conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_DATA, ax25));
+    conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_RX_META, new Uint8Array([0x0c, 0xc4, 0xff])));
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    const acks = events.filter((e) => e.type === 'meshtastic_routing_ack');
+    expect(acks).toHaveLength(1);
+    expect(acks[0]?.payload).toMatchObject({
+      requestId: 12,
+      isAck: true,
+      attributionCall: 'OE1GW-1',
+    });
+    unsub();
+  });
+
   it('BLE @ phone APRS text becomes text_message', () => {
     const { conn } = mockConnection('ble');
     const handle = makeHandle('ble', conn);

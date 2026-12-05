@@ -6,6 +6,7 @@
 import { MESHCOM_MAX_TEXT_LEN } from '@/shared/meshcomConstants';
 
 import { KissSlipDeframer, kissSlipEncode } from './kissSlip';
+import { parseMeshcomAckPayload } from './meshcomAckPayload';
 import { buildAx25UiFrame, formatAprsAddressee, parseAx25UiFrame } from './meshcomAx25';
 import { normalizeMeshcomCallsign } from './meshcomCallsign';
 
@@ -83,13 +84,13 @@ export function parseMeshcomInfoField(info: string): MeshcomInfoParse {
     const addressee = info.slice(1, 10).trim().toUpperCase();
     // Bound before emit — DB also rejects >4 KiB, but UI insert happens first.
     const text = info.slice(11, 11 + MESHCOM_MAX_TEXT_LEN);
-    const ackMatch = /^(ack|rej)(\d{1,5})$/i.exec(text.trim());
-    if (ackMatch) {
+    const ack = parseMeshcomAckPayload(text);
+    if (ack) {
       return {
         kind: 'message',
         addressee,
         text,
-        ackNumber: ackMatch[2],
+        ackNumber: ack.ackNumber,
       };
     }
     return { kind: 'message', addressee, text };

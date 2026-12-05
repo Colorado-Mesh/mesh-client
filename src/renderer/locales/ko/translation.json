@@ -1044,7 +1044,12 @@
     "clearDmMessages": "메시지 지우기",
     "clearDmMessagesTitle": "{{name}} 님과의 메시지를 삭제하시겠어요?",
     "clearDmMessagesMessage": "이 컴퓨터에서 {{name}} 님과의 저장된 모든 다이렉트 메시지를 삭제합니다. 새 메시지가 계속 도착할 것입니다.",
-    "clearDmMessagesFailed": "{{name}}로 메시지를 지울 수 없습니다. {{message}}"
+    "clearDmMessagesFailed": "{{name}}로 메시지를 지울 수 없습니다. {{message}}",
+    "acknowledgedBy_one": "{{count}}에서 확인함",
+    "acknowledgedBy_other": "{{count}}에서 확인함",
+    "acknowledgedByDetail_one": "{{count}}에서 확인함: {{names}}",
+    "acknowledgedByDetail_other": "{{count}}에서 확인함: {{names}}",
+    "acknowledgedByNodeFallback": "노드 {{nodeId}}"
   },
   "chatPayload": {
     "mention": "{{label}}을(를) 언급하세요",
@@ -7665,7 +7670,8 @@
   "shell": {
     "section": {
       "monitor": "모니터링",
-      "device": "장치"
+      "device": "장치",
+      "deviceNeedsAttention": "연결에 주의가 필요합니다"
     },
     "sectionPanelsAria": "{{section}} 패널",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -9454,7 +9460,8 @@
     "importNoContactRows": "파일에 연락처 목록이 없습니다.",
     "importCsvEmpty": "CSV 파일에 연락처 행이 없습니다.",
     "importSkippedCallsign": "'{{callsign}}' 건너뜀: 유효하지 않은 콜사인입니다.",
-    "importSaveFailed": "데이터베이스에 \"{{callsign}}\"을(를) 저장할 수 없습니다."
+    "importSaveFailed": "데이터베이스에 \"{{callsign}}\"을(를) 저장할 수 없습니다.",
+    "kissTcpConnectedHint": "KISS/TCP은 KISS 지원 보드 간의 제한된 지점 간 모뎀 링크입니다. 전체 MeshCom 메시징 및 장치 구성을 위해서는 직렬, BLE 또는 NET 콘솔을 선호합니다."
   },
   "meshcomDeviceCommands": {
     "description": "직렬 또는 BLE을 통해 ICSSW 노드 명령(--help, --settime, --setctry, …)을 전송합니다. 앱에서 사용할 수 있는 명령은 공식 MeshCom 앱과 일치합니다. 직렬 전용 명령은 USB 콘솔 링크가 필요합니다.",

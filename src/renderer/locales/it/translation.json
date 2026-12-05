@@ -1044,7 +1044,12 @@
     "clearDmMessages": "Cancella messaggi",
     "clearDmMessagesTitle": "Vuoi cancellare i messaggi con {{name}}?",
     "clearDmMessagesMessage": "Elimina da questo computer tutti i messaggi diretti salvati con {{name}}. Continueranno ad arrivare nuovi messaggi.",
-    "clearDmMessagesFailed": "Impossibile cancellare i messaggi con {{name}}: {{message}}"
+    "clearDmMessagesFailed": "Impossibile cancellare i messaggi con {{name}}: {{message}}",
+    "acknowledgedBy_one": "Riconosciuto da {{count}}",
+    "acknowledgedBy_other": "Riconosciuto da {{count}}",
+    "acknowledgedByDetail_one": "Riconosciuto da {{count}}: {{names}}",
+    "acknowledgedByDetail_other": "Riconosciuto da {{count}}: {{names}}",
+    "acknowledgedByNodeFallback": "Nodo {{nodeId}}"
   },
   "chatPayload": {
     "mention": "Menziona {{label}}",
@@ -7665,7 +7670,8 @@
   "shell": {
     "section": {
       "monitor": "Monitor",
-      "device": "Dispositivo"
+      "device": "Dispositivo",
+      "deviceNeedsAttention": "La connessione richiede attenzione"
     },
     "sectionPanelsAria": "Pannelli di {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -9454,7 +9460,8 @@
     "importNoContactRows": "Il file non contiene un elenco di contatti.",
     "importCsvEmpty": "Il file CSV non contiene righe di contatti.",
     "importSkippedCallsign": "Elemento \"{{callsign}}\" ignorato: indicativo di chiamata non valido.",
-    "importSaveFailed": "Impossibile salvare \"{{callsign}}\" nel database."
+    "importSaveFailed": "Impossibile salvare \"{{callsign}}\" nel database.",
+    "kissTcpConnectedHint": "KISS/TCP è un collegamento modem punto a punto limitato tra schede abilitate KISS. Preferisci la console seriale, BLE o NET per la messaggistica MeshCom completa e la configurazione del dispositivo."
   },
   "meshcomDeviceCommands": {
     "description": "Invia i comandi del nodo ICSSW (--help, --settime, --setctry, …) tramite seriale o BLE. I comandi compatibili con l'app corrispondono a quelli dell'app ufficiale MeshCom; i comandi solo seriali richiedono un collegamento alla console USB.",

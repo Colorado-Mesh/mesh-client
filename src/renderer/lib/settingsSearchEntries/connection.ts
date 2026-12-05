@@ -324,6 +324,7 @@ export const connectionSurface: SettingsSearchSurface = {
   exempt: {
     'meshcom.extUdpHint': 'help text under the indexed MeshCom host field',
     'meshcom.kissTcpHint': 'help text under the indexed MeshCom host field',
+    'meshcom.kissTcpConnectedHint': 'KISS point-to-point limitation note while connected',
     'meshcom.netConsoleHint': 'help text under the indexed MeshCom host field',
     'connectionPanel.kissPasswordHelp': 'help text under the indexed MeshCom node password',
     'connectionPanel.kissPasswordAria':

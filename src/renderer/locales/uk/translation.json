@@ -1080,7 +1080,16 @@
     "clearDmMessages": "Очистити повідомлення",
     "clearDmMessagesTitle": "Очистити повідомлення з користувачем {{name}}?",
     "clearDmMessagesMessage": "Видаляє з цього комп'ютера всі збережені прямі повідомлення, обміняні з користувачем {{name}}. Нові повідомлення й надалі надходитимуть.",
-    "clearDmMessagesFailed": "Не вдалося очистити повідомлення з {{name}}: {{message}}"
+    "clearDmMessagesFailed": "Не вдалося очистити повідомлення з {{name}}: {{message}}",
+    "acknowledgedBy_one": "Підтверджено {{count}}",
+    "acknowledgedBy_other": "Підтверджено {{count}}",
+    "acknowledgedBy_few": "Підтверджено {{count}}",
+    "acknowledgedBy_many": "Підтверджено {{count}}",
+    "acknowledgedByDetail_one": "Підтверджено {{count}}: {{names}}",
+    "acknowledgedByDetail_other": "Підтверджено {{count}}: {{names}}",
+    "acknowledgedByDetail_few": "Підтверджено {{count}}: {{names}}",
+    "acknowledgedByDetail_many": "Підтверджено {{count}}: {{names}}",
+    "acknowledgedByNodeFallback": "Вузол {{nodeId}}"
   },
   "chatPayload": {
     "mention": "Згадайте {{label}}",
@@ -7781,7 +7790,8 @@
   "shell": {
     "section": {
       "monitor": "Моніторинг",
-      "device": "Пристрій"
+      "device": "Пристрій",
+      "deviceNeedsAttention": "Підключення потребує уваги"
     },
     "sectionPanelsAria": "Панелі розділу {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -9598,7 +9608,8 @@
     "importNoContactRows": "Файл не містить списку контактів.",
     "importCsvEmpty": "У CSV-файлі немає рядків із контактами.",
     "importSkippedCallsign": "Пропущено «{{callsign}}»: недійсний позивний.",
-    "importSaveFailed": "Не вдалося зберегти «{{callsign}}» у базі даних."
+    "importSaveFailed": "Не вдалося зберегти «{{callsign}}» у базі даних.",
+    "kissTcpConnectedHint": "KISS/TCP — це обмежене модемне з'єднання «точка-точка» між платами з підтримкою KISS. Віддайте перевагу Serial, BLE або NET Console для повного обміну повідомленнями MeshCom і налаштування пристрою."
   },
   "meshcomDeviceCommands": {
     "description": "Надсилайте команди вузла ICSSW (--help, --settime, --setctry, …) через послідовний інтерфейс або BLE. Команди, сумісні з застосунком, відповідають офіційному застосунку MeshCom; для команд, які підтримуються лише через послідовний інтерфейс, потрібне з'єднання з консоллю USB.",

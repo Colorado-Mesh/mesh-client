@@ -91,6 +91,32 @@ describe('AppRail', () => {
     expect(screen.getByRole('button', { name: 'Chat' })).not.toHaveAttribute('aria-current');
   });
 
+  it('shows a ZapOff attention marker on Device when deviceAttention is set', () => {
+    const { container, rerender } = render(
+      <AppRail
+        sections={meshcoreSections}
+        activeSectionId="chat"
+        badgeCounts={{}}
+        onSectionSelect={vi.fn()}
+      />,
+    );
+    expect(
+      container.querySelector('[data-nav-section="device"] [data-device-attention]'),
+    ).toBeNull();
+    rerender(
+      <AppRail
+        sections={meshcoreSections}
+        activeSectionId="chat"
+        badgeCounts={{}}
+        deviceAttention
+        onSectionSelect={vi.fn()}
+      />,
+    );
+    const device = container.querySelector('[data-nav-section="device"]');
+    expect(device?.querySelector('[data-device-attention]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Connection needs attention/i })).toBeTruthy();
+  });
+
   it('calls onSectionSelect with the section id', async () => {
     const user = userEvent.setup();
     const onSectionSelect = vi.fn();

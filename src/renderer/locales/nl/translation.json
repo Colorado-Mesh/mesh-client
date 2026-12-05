@@ -1044,7 +1044,12 @@
     "clearDmMessages": "Berichten wissen",
     "clearDmMessagesTitle": "Berichten met {{name}} wissen?",
     "clearDmMessagesMessage": "Verwijdert elk opgeslagen direct bericht met {{name}} van deze computer. Er blijven nieuwe berichten binnenkomen.",
-    "clearDmMessagesFailed": "Kon berichten niet wissen met {{name}}: {{message}}"
+    "clearDmMessagesFailed": "Kon berichten niet wissen met {{name}}: {{message}}",
+    "acknowledgedBy_one": "Erkend door {{count}}",
+    "acknowledgedBy_other": "Erkend door {{count}}",
+    "acknowledgedByDetail_one": "Bevestigd door {{count}}: {{names}}",
+    "acknowledgedByDetail_other": "Bevestigd door {{count}}: {{names}}",
+    "acknowledgedByNodeFallback": "Knooppunt {{nodeId}}"
   },
   "chatPayload": {
     "mention": "Vermeld {{label}}",
@@ -7665,7 +7670,8 @@
   "shell": {
     "section": {
       "monitor": "Monitoren",
-      "device": "Apparaat"
+      "device": "Apparaat",
+      "deviceNeedsAttention": "Verbinding heeft aandacht nodig"
     },
     "sectionPanelsAria": "Panelen van {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -9454,7 +9460,8 @@
     "importNoContactRows": "Het bestand bevat geen contactpersonenlijst.",
     "importCsvEmpty": "Het CSV-bestand bevat geen contactrijen.",
     "importSkippedCallsign": "‘{{callsign}}’ overgeslagen: ongeldige roepnaam.",
-    "importSaveFailed": "Kan \"{{callsign}}\" niet opslaan in de database."
+    "importSaveFailed": "Kan \"{{callsign}}\" niet opslaan in de database.",
+    "kissTcpConnectedHint": "KISS/TCP is een beperkte point-to-point modemverbinding tussen KISS-compatibele kaarten. Geef de voorkeur aan seriële, BLE of NET-console voor volledige MeshCom-berichten en apparaatconfiguratie."
   },
   "meshcomDeviceCommands": {
     "description": "Verstuur ICSSW-knooppuntopdrachten (--help, --settime, --setctry, …) via Seriële verbinding of BLE. Voor de app geschikte opdrachten komen overeen met de officiële MeshCom-app; opdrachten die alleen via seriële verbinding kunnen worden uitgevoerd, hebben een USB-consolelink nodig.",

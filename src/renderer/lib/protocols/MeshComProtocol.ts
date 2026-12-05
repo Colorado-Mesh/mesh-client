@@ -2,6 +2,7 @@
 import { MESHCOM_CONTACT_CAP_DEFAULT, MESHCOM_MAX_TEXT_LEN } from '@/shared/meshcomConstants';
 import { MS_PER_SECOND } from '@/shared/timeConstants';
 
+import { parseMeshcomAckPayload } from '../meshcom/meshcomAckPayload';
 import { parseMeshcomAprsPhoneFrame } from '../meshcom/meshcomAprsPhone';
 import {
   encodeMeshcomBleCommand,
@@ -475,6 +476,77 @@ function emitMeshcomRx(emit: (event: DomainEvent) => void, entry: MeshcomRxEvent
   });
 }
 
+/**
+ * Divert MeshCom ACK/REJ chat text into routing_ack (no text_message bubble).
+ * `fromCall` / `fromNodeId` are the ACK sender (peer), not the padded addressee in `CALL:ackNN`.
+ */
+function emitMeshcomTextAckIfPresent(
+  handle: MeshComDeviceHandle,
+  emit: (event: DomainEvent) => void,
+  opts: {
+    text: string;
+    fromCall?: string;
+    fromNodeId?: number;
+    transport: MeshcomRxEvent['transport'];
+    digis?: string[];
+    hopsAway?: number;
+    snr?: number | null;
+    rssi?: number | null;
+    viaServer?: boolean;
+    raw?: Uint8Array;
+    msgId?: number | string;
+    now?: number;
+  },
+): boolean {
+  const ack = parseMeshcomAckPayload(opts.text);
+  if (!ack) return false;
+  const now = opts.now ?? Date.now();
+  const sourceCall = opts.fromCall?.trim();
+  const from =
+    opts.fromNodeId != null && opts.fromNodeId > 0
+      ? opts.fromNodeId
+      : sourceCall
+        ? rememberCallsign(handle, sourceCall)
+        : undefined;
+  const requestId = Number.parseInt(ack.ackNumber, 10);
+  const isAck = ack.kind === 'ack';
+  emit({
+    type: 'device_log',
+    payload: {
+      message: `${opts.transport.toUpperCase()} ${ack.kind}${ack.ackNumber}`,
+      time: now,
+      source: 'meshcom-ack',
+      level: 0,
+    },
+  });
+  emitMeshcomRx(emit, {
+    ts: now,
+    snr: opts.snr ?? null,
+    rssi: opts.rssi ?? null,
+    kind: 'ack',
+    transport: opts.transport,
+    originCallsign: sourceCall ?? '',
+    digis: opts.digis ? [...opts.digis] : [],
+    hopsAway: opts.hopsAway ?? 0,
+    fromNodeId: from ?? null,
+    msgId: Number.isFinite(requestId) ? requestId : (opts.msgId ?? ack.ackNumber),
+    viaServer: opts.viaServer,
+    raw: opts.raw ?? new Uint8Array(),
+  });
+  emit({
+    type: 'meshtastic_routing_ack',
+    payload: {
+      requestId: Number.isFinite(requestId) ? requestId : 0,
+      // MeshCom APRS ack/rej is not Meshtastic cryptographic proof.
+      ackProofStatus: 0,
+      isAck,
+      ...(from != null ? { from } : {}),
+      ...(sourceCall ? { attributionCall: sourceCall } : {}),
+    },
+  });
+  return true;
+}
+
 function meshcomSerialOrExtUdpTransport(device: MeshComDeviceHandle): MeshcomRxEvent['transport'] {
   if (device.transport === 'serial' || device.transport === 'netconsole') return 'serial';
   if (device.transport === 'ble') return 'ble';
@@ -540,6 +612,21 @@ function emitPhoneAprsEvents(
   if (parsed.kind === 'text') {
     if (shouldDropLocalMeshcomText(handle, parsed.sourceCall, parsed.destCall, parsed.text)) {
       noteLocalMeshcomFirmwareMsgId(handle, parsed.msgId);
+      return;
+    }
+    if (
+      emitMeshcomTextAckIfPresent(handle, emit, {
+        text: parsed.text,
+        fromCall: parsed.sourceCall,
+        transport: 'ble',
+        digis: parsed.digis,
+        hopsAway: parsed.hopCount,
+        viaServer: parsed.viaServer,
+        raw: bytes,
+        msgId: parsed.msgId,
+        now,
+      })
+    ) {
       return;
     }
     const from = rememberCallsign(handle, parsed.sourceCall);
@@ -647,6 +734,22 @@ function emitExtUdpEvents(
     if (shouldDropLocalMeshcomText(handle, sourceCall, parsed.dst, parsed.msg)) {
       const msgId = parseMeshcomInboundMsgId(parsed.msg_id);
       if (msgId != null) noteLocalMeshcomFirmwareMsgId(handle, msgId);
+      return;
+    }
+    if (
+      emitMeshcomTextAckIfPresent(handle, emit, {
+        text: parsed.msg,
+        fromCall: sourceCall,
+        transport,
+        digis,
+        hopsAway: hopCount,
+        snr: parsed.snr ?? null,
+        rssi: parsed.rssi ?? null,
+        raw,
+        ...(parsed.msg_id != null ? { msgId: parsed.msg_id } : {}),
+        now,
+      })
+    ) {
       return;
     }
     const from = rememberCallsign(handle, sourceCall);
@@ -837,6 +940,18 @@ function emitConsoleTextLine(
           ? '*'
           : dest.wireDest;
     if (shouldDropLocalMeshcomText(handle, fromCall, echoDst, text)) return;
+    const consoleTransport =
+      handle.transport === 'ble' ? 'ble' : handle.transport === 'netconsole' ? 'serial' : 'serial';
+    if (
+      emitMeshcomTextAckIfPresent(handle, emit, {
+        text,
+        fromCall,
+        transport: consoleTransport,
+        now,
+      })
+    ) {
+      return;
+    }
     const from = rememberCallsign(handle, fromCall);
     // DM: peer is the braced callsign (inbound attribution). ALL/group use broadcast `to`.
     const { to, channelIndex } =
@@ -874,6 +989,17 @@ function emitConsoleTextLine(
     const text = trimmed.slice(2).trim().slice(0, MESHCOM_MAX_TEXT_LEN);
     if (!text) return;
     if (shouldDropLocalMeshcomText(handle, '', '*', text)) return;
+    const consoleTransport =
+      handle.transport === 'ble' ? 'ble' : handle.transport === 'netconsole' ? 'serial' : 'serial';
+    if (
+      emitMeshcomTextAckIfPresent(handle, emit, {
+        text,
+        transport: consoleTransport,
+        now,
+      })
+    ) {
+      return;
+    }
     emit({
       type: 'text_message',
       payload: {
@@ -938,44 +1064,21 @@ function emitKissEvents(
     const info = parseMeshcomInfoField(frame.info);
 
     if (info.kind === 'message') {
-      if (info.ackNumber != null) {
-        const requestId = Number.parseInt(info.ackNumber, 10);
-        const isAck = /^ack/i.test(info.text);
-        emit({
-          type: 'meshtastic_routing_ack',
-          payload: {
-            requestId: Number.isFinite(requestId) ? requestId : 0,
-            // MeshCom APRS ack/rej is not Meshtastic cryptographic proof.
-            ackProofStatus: 0,
-            isAck,
-            from,
-          },
-        });
-        emit({
-          type: 'device_log',
-          payload: {
-            message: `KISS ${info.text}`,
-            time: now,
-            source: 'meshcom-kiss',
-            level: 0,
-          },
-        });
-        const snrAck = frame.meta?.snr ?? null;
-        const rssiAck = frame.meta?.rssi ?? null;
-        emitMeshcomRx(emit, {
-          ts: now,
-          snr: snrAck,
-          rssi: rssiAck,
-          kind: 'ack',
-          transport: 'kiss',
-          originCallsign: frame.src,
-          digis: [...frame.digis],
-          hopsAway: hopCount,
+      if (
+        emitMeshcomTextAckIfPresent(handle, emit, {
+          text: info.text,
+          fromCall: frame.src,
           fromNodeId: from,
-          msgId: Number.isFinite(requestId) ? requestId : info.ackNumber,
+          transport: 'kiss',
+          digis: frame.digis,
+          hopsAway: hopCount,
+          snr: frame.meta?.snr ?? null,
+          rssi: frame.meta?.rssi ?? null,
           viaServer: frame.meta?.gatewayRelay,
           raw: meshcomKissFrameRawSnippet(frame),
-        });
+          now,
+        })
+      ) {
         continue;
       }
       if (shouldDropLocalMeshcomText(handle, frame.src, info.addressee, info.text)) {

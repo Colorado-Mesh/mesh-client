@@ -1044,7 +1044,12 @@
     "clearDmMessages": "Limpar mensagens",
     "clearDmMessagesTitle": "Apagar mensagens com {{name}}?",
     "clearDmMessagesMessage": "Exclui todas as mensagens diretas salvas com {{name}} deste computador. Novas mensagens continuarão chegando.",
-    "clearDmMessagesFailed": "Não foi possível limpar as mensagens com {{name}}: {{message}}"
+    "clearDmMessagesFailed": "Não foi possível limpar as mensagens com {{name}}: {{message}}",
+    "acknowledgedBy_one": "Reconhecido por {{count}}",
+    "acknowledgedBy_other": "Reconhecido por {{count}}",
+    "acknowledgedByDetail_one": "Reconhecido por {{count}}: {{names}}",
+    "acknowledgedByDetail_other": "Reconhecido por {{count}}: {{names}}",
+    "acknowledgedByNodeFallback": "Nó {{nodeId}}"
   },
   "chatPayload": {
     "mention": "Mencionar {{label}}",
@@ -7665,7 +7670,8 @@
   "shell": {
     "section": {
       "monitor": "Resolução: 1920 × 1080 pixels, Full HD",
-      "device": "Aparelho"
+      "device": "Aparelho",
+      "deviceNeedsAttention": "Conexão precisa de atenção"
     },
     "sectionPanelsAria": "Painéis de {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -9454,7 +9460,8 @@
     "importNoContactRows": "O arquivo não contém uma lista de contatos.",
     "importCsvEmpty": "O arquivo CSV não tem linhas de contato.",
     "importSkippedCallsign": "O \"{{callsign}}\" foi ignorado: indicativo de chamada inválido.",
-    "importSaveFailed": "Não foi possível salvar \"{{callsign}}\" no banco de dados."
+    "importSaveFailed": "Não foi possível salvar \"{{callsign}}\" no banco de dados.",
+    "kissTcpConnectedHint": "KISS/TCP é um link de modem ponto a ponto limitado entre placas habilitadas para KISS. Prefira Serial, BLE ou NET Console para mensagens MeshCom completas e configuração de dispositivos."
   },
   "meshcomDeviceCommands": {
     "description": "Envie comandos do nó ICSSW (--help, --settime, --setctry, …) pela porta serial ou pelo BLE. Os comandos compatíveis com o aplicativo correspondem ao aplicativo oficial da MeshCom; os comandos exclusivos para serial precisam de um link do console USB.",

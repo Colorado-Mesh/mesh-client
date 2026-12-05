@@ -105,6 +105,7 @@ import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { formatRetryCountdown } from '@/renderer/lib/formatRetryCountdown';
 import { formatShortRelativeAgo } from '@/renderer/lib/formatShortRelativeAgo';
 import { useIconTrigger, useParentIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
+import { isMeshcomAckChatPayload } from '@/renderer/lib/meshcom/meshcomAckPayload';
 import { meshcomCallForNodeId } from '@/renderer/lib/meshcom/meshcomCallRegistry';
 import { meshcomTransportBadgeText } from '@/renderer/lib/meshcom/meshcomTransportBadge';
 import { meshcomBodyBudgetForChat } from '@/renderer/lib/meshcom/meshcomWireLimits';
@@ -1935,9 +1936,12 @@ function ChatPanel({
 
   // Separate regular messages from reaction messages
   const { regularMessages, reactionsByParentKey } = useMemo(() => {
-    const filtered = displayMessages.filter(
-      (msg) => !(protocol === 'meshcore' && isMeshcoreRoomChatMessage(msg)),
-    );
+    const filtered = displayMessages.filter((msg) => {
+      if (protocol === 'meshcore' && isMeshcoreRoomChatMessage(msg)) return false;
+      // Historical MeshCom ACK/REJ text must not appear as chat bubbles.
+      if (protocol === 'meshcom' && isMeshcomAckChatPayload(msg.payload)) return false;
+      return true;
+    });
     return groupChatReactionsByParentKey(filtered);
   }, [displayMessages, protocol]);
 

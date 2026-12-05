@@ -836,6 +836,11 @@
     "heardByRepeaterNodeFallback": "Node {{nodeId}}",
     "heardByNetwork": "Heard by network",
     "notHeardTimeout": "Not heard (timeout)",
+    "acknowledgedBy_one": "Acknowledged by {{count}}",
+    "acknowledgedBy_other": "Acknowledged by {{count}}",
+    "acknowledgedByDetail_one": "Acknowledged by {{count}}: {{names}}",
+    "acknowledgedByDetail_other": "Acknowledged by {{count}}: {{names}}",
+    "acknowledgedByNodeFallback": "Node {{nodeId}}",
     "routeRelaysPredicted": "Route: ~{{count}} relays via {{hop}}",
     "routeRelaysPredictedHopsOnly": "Route: ~{{count}} relays",
     "routeViaPredicted": "Route: via {{hop}}",
@@ -3575,7 +3580,8 @@
     "connectionHint": "MeshCom uses ham-band LoRa via Country Setting (--setctry). Ensure your node’s country profile matches your license.",
     "countrySettingLabel": "Country Setting (--setctry)",
     "extUdpHint": "EXTUDP needs the node configured with --extudp on and --extudpip pointing at this computer (UDP 1799).",
-    "kissTcpHint": "KISS/TCP uses MeshCom port 8001 — not Reticulum KISS/AX.25. Optional --passwd when --kiss auth is on. Trusted LAN/VPN only (no TLS).",
+    "kissTcpHint": "KISS/TCP (port 8001) is for trusted LAN/VPN point-to-point links between KISS-enabled boards — not Reticulum KISS/AX.25. Chat and device features are limited compared with Serial, BLE, or NET Console. Optional --passwd when --kiss auth is on. No TLS.",
+    "kissTcpConnectedHint": "KISS/TCP is a limited point-to-point modem link between KISS-enabled boards. Prefer Serial, BLE, or NET Console for full MeshCom messaging and device configuration.",
     "netConsoleHint": "NET Console is TCP port 2323 (plaintext). Enable --netconsole on the node; optional --passwd for HMAC login. Trusted LAN/VPN only (no TLS or peer pin).",
     "channelAll": "ALL (*)",
     "channelGroup": "Group {{id}}",
@@ -8902,7 +8908,8 @@
   "shell": {
     "section": {
       "monitor": "Monitor",
-      "device": "Device"
+      "device": "Device",
+      "deviceNeedsAttention": "Connection needs attention"
     },
     "sectionPanelsAria": "{{section}} panels",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -9711,12 +9718,12 @@
   },
   "meshcomDeviceCommands": {
     "loadingConfig": "Loading device configuration…",
-    "description": "Configure this MeshCom node with the full ICSSW command set. Connect via Serial or BLE to apply; EXTUDP/KISS are chat-only. APP-eligible commands match the official MeshCom app; serial-only rows need USB.",
+    "description": "Configure this MeshCom node with the full ICSSW command set. Connect via Serial, BLE, or NET Console to apply. EXTUDP and KISS/TCP are limited transports (not full device configuration). APP-eligible commands match the official MeshCom app; serial-only rows need USB.",
     "autoSettime": "Set node time automatically on connect",
     "autoSettimeHint": "When connected over Serial or BLE, send --settime with this computer’s UTC clock (e.g. {{example}}).",
     "settimeNow": "Set time now (UTC)",
     "currentValue": "now {{value}}",
-    "requiresSerialBle": "Connect via Serial, BLE, or NET Console to send device commands. EXTUDP and KISS/TCP carry chat only.",
+    "requiresSerialBle": "Connect via Serial, BLE, or NET Console to send device commands. EXTUDP and KISS/TCP are limited transports — not equivalent to Serial, BLE, or NET Console.",
     "serialHeldByOtherProtocol": "{{protocols}} still has this USB serial port. Disconnect that protocol's serial session, then connect MeshCom over Serial or BLE to load device configuration.",
     "settingsNotLoaded": "Device configuration has not loaded from the radio yet.",
     "refreshSettings": "Refresh from radio",

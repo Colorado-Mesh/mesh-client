@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import type { IdentityId } from '@/renderer/lib/types';
 
-export type RelayCoverageMode = 'confirmed' | 'binary-heard' | 'predicted';
+export type RelayCoverageMode = 'confirmed' | 'binary-heard' | 'predicted' | 'peer-ack';
 
 export interface HeardRepeater {
   nodeId: number;
@@ -12,7 +12,7 @@ export interface HeardRepeater {
 }
 
 export interface RelayCoverage {
-  protocol: 'meshcore' | 'meshtastic' | 'reticulum';
+  protocol: 'meshcore' | 'meshtastic' | 'reticulum' | 'meshcom';
   mode: RelayCoverageMode;
   heardRepeaters?: HeardRepeater[];
   /** Meshtastic: true=heard, false=timeout, null=pending */
@@ -141,7 +141,10 @@ export const useRelayCoverageStore = create<RelayCoverageState>()((set, get) => 
         next[toKey] = {
           ...fromEntry,
           ...toEntry,
-          ...(toEntry.mode === 'confirmed' || fromEntry.mode === 'confirmed'
+          ...(toEntry.mode === 'confirmed' ||
+          fromEntry.mode === 'confirmed' ||
+          toEntry.mode === 'peer-ack' ||
+          fromEntry.mode === 'peer-ack'
             ? { heardRepeaters: [...byId.values()] }
             : {}),
           updatedAt: Date.now(),

@@ -1065,7 +1065,14 @@
     "clearDmMessages": "Vymazat zprávy",
     "clearDmMessagesTitle": "Smazat zprávy s {{name}}?",
     "clearDmMessagesMessage": "Odstraní všechny uložené přímé zprávy s {{name}} z tohoto počítače. Nové zprávy budou i nadále přicházet.",
-    "clearDmMessagesFailed": "Zprávy s {{name}} se nepodařilo vymazat: {{message}}"
+    "clearDmMessagesFailed": "Zprávy s {{name}} se nepodařilo vymazat: {{message}}",
+    "acknowledgedBy_one": "Potvrzeno {{count}}",
+    "acknowledgedBy_other": "Potvrzeno {{count}}",
+    "acknowledgedBy_few": "Potvrzeno {{count}}",
+    "acknowledgedByDetail_one": "Potvrzeno {{count}}: {{names}}",
+    "acknowledgedByDetail_other": "Potvrzeno {{count}}: {{names}}",
+    "acknowledgedByDetail_few": "Potvrzeno {{count}}: {{names}}",
+    "acknowledgedByNodeFallback": "Uzel {{nodeId}}"
   },
   "chatPayload": {
     "mention": "Zmínit {{label}}",
@@ -7732,7 +7739,8 @@
   "shell": {
     "section": {
       "monitor": "Monitor",
-      "device": "Zařízení"
+      "device": "Zařízení",
+      "deviceNeedsAttention": "Připojení vyžaduje pozornost"
     },
     "sectionPanelsAria": "Panely sekce {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -9539,7 +9547,8 @@
     "importNoContactRows": "Soubor neobsahuje seznam kontaktů.",
     "importCsvEmpty": "Soubor CSV neobsahuje žádné řádky s kontakty.",
     "importSkippedCallsign": "Přeskočeno „{{callsign}}“: neplatná volací značka.",
-    "importSaveFailed": "„{{callsign}}“ se nepodařilo uložit do databáze."
+    "importSaveFailed": "„{{callsign}}“ se nepodařilo uložit do databáze.",
+    "kissTcpConnectedHint": "KISS/TCP je omezené modemové spojení point-to-point mezi deskami s podporou KISS. Upřednostněte sériovou, BLE nebo NET konzolu pro úplné zasílání zpráv MeshCom a konfiguraci zařízení."
   },
   "meshcomDeviceCommands": {
     "description": "Odesílejte příkazy uzlu ICSSW (--help, --settime, --setctry, …) přes sériové rozhraní nebo BLE. Příkazy kompatibilní s aplikací odpovídají oficiální aplikaci MeshCom; příkazy pouze pro sériové rozhraní vyžadují odkaz na konzoli USB.",

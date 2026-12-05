@@ -1009,6 +1009,14 @@ function LoraConnectionPanelImpl({
     return window.electronAPI.mqtt.onError(({ error, protocol: mqttProtocol, connectionId }) => {
       if (mqttProtocol !== protocol) return;
       if (connectionId) markMeshcoreDirty(connectionId);
+      // Analyzer feeds have their own error surface — do not paint the chat MQTT card.
+      if (
+        protocol === 'meshcore' &&
+        connectionId != null &&
+        connectionId !== MESHCORE_MQTT_CHAT_CONNECTION_ID
+      ) {
+        return;
+      }
       setMqttError(
         protocol === 'meshcore'
           ? translateMeshcoreUserMessage(t, meshcoreMqttUserFacingHint(error))
@@ -1029,9 +1037,9 @@ function LoraConnectionPanelImpl({
     });
   }, [protocol, t]);
 
-  // Clear MQTT error on successful connect; leave it visible on disconnect so the user can read it.
+  // Clear MQTT error on reconnect attempt / success; leave it visible on disconnect so the user can read it.
   useEffect(() => {
-    if (mqttStatus === 'connected') setMqttError(null);
+    if (mqttStatus === 'connected' || mqttStatus === 'connecting') setMqttError(null);
     if (mqttStatus === 'disconnected') {
       setMqttWarning(null);
     }
@@ -4866,10 +4874,16 @@ function LoraConnectionPanelImpl({
           >
             <div className="space-y-5">
               <LabelValueGrid>
-                <LabelValue label={t('connectionPanel.connectionType')}>
+                <LabelValue
+                  label={t('connectionPanel.connectionType')}
+                  span={protocol === 'meshcom' && state.connectionType === 'http'}
+                >
                   {state.connectionType
                     ? connectionPanelConnectionTypeLabel(t, state.connectionType, protocol)
                     : null}
+                  {protocol === 'meshcom' && state.connectionType === 'http' ? (
+                    <p className="text-muted mt-1.5 text-xs">{t('meshcom.kissTcpConnectedHint')}</p>
+                  ) : null}
                 </LabelValue>
                 {state.connectionType === 'ble' && lastBleIdentity ? (
                   <LabelValue
