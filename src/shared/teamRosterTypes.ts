@@ -94,14 +94,16 @@ export function rosterLinksOf(member: TeamMember): TeamMemberLink[] {
 /** Normalize a durable key for storage and equality. */
 export function normalizeTeamDurableKey(protocol: MeshProtocol, raw: string): string | null {
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > TEAM_DURABLE_KEY_MAX) return null;
+  if (!trimmed) return null;
   if (protocol === 'meshtastic') {
+    if (trimmed.length > TEAM_DURABLE_KEY_MAX) return null;
     if (!MESHTASTIC_NODE_RE.test(trimmed)) return null;
     // Reject leading zeros except "0"
     if (trimmed.length > 1 && trimmed.startsWith('0')) return null;
     return trimmed;
   }
   if (protocol === 'meshcore') {
+    if (trimmed.length > TEAM_DURABLE_KEY_MAX) return null;
     // Prefer 64-hex pubkey when known; otherwise allow decimal node id (heard without key).
     if (MESHCORE_PUBKEY_RE.test(trimmed)) return trimmed.toLowerCase();
     if (!MESHTASTIC_NODE_RE.test(trimmed)) return null;
@@ -109,13 +111,15 @@ export function normalizeTeamDurableKey(protocol: MeshProtocol, raw: string): st
     return trimmed;
   }
   if (protocol === 'meshcom') {
+    // Length after normalize so setLink / setLinkRoster / removeLink share the same key.
     const call = trimmed.toUpperCase().replace(/[^A-Z0-9-]/g, '');
-    if (!call) return null;
+    if (!call || call.length > TEAM_DURABLE_KEY_MAX) return null;
     // Soft ITU-style callsign pattern is advisory only — accept wire addresses like
     // ABCDEFGH while still normalizing N0PEER-1 (matches contact importer / normalizer).
     return call;
   }
   // reticulum
+  if (trimmed.length > TEAM_DURABLE_KEY_MAX) return null;
   if (!RETICULUM_HASH_RE.test(trimmed)) return null;
   return trimmed.toLowerCase();
 }

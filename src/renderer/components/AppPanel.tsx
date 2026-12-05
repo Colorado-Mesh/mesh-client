@@ -86,6 +86,7 @@ import {
 } from '../lib/reachCheck/reachCheckPreferredChannel';
 import { writeReduceMotion } from '../lib/reduceMotionPreference';
 import { advanceReticulumInboundCatchUpWatermark } from '../lib/reticulum/reticulumInboundLxmfDiagnostics';
+import { isReticulumSidecarNotRunningError } from '../lib/reticulum/reticulumSidecarReads';
 import { getActiveSavedLocation, useSavedLocations } from '../lib/savedLocations';
 import { SCHEDULED_BROADCASTS_ENABLED_SETTING } from '../lib/scheduledBroadcasts/constants';
 import { nodeRecordsToMeshNodeMap } from '../lib/storeRecordAdapters';
@@ -3747,16 +3748,25 @@ function AppPanel({
                 },
                 action: async () => {
                   // Reticulum: clear sidecar LXMF contacts (same delete as clearAllContacts)
-                  // before SQLite wipe. Sidecar failure stops the reset so sources stay aligned.
+                  // before SQLite wipe. Stopped sidecar → continue local wipe (nothing to clear
+                  // remotely). Any other sidecar failure aborts so sources stay aligned.
                   if (protocol === 'reticulum') {
                     try {
                       await clearAllReticulumContacts();
                     } catch (err) {
-                      console.warn(
-                        'mcL1563 [AppPanel] clearAllLocalData: reticulum contacts not cleared ' +
-                          errLikeToLogString(err),
-                      );
-                      throw err;
+                      if (isReticulumSidecarNotRunningError(err)) {
+                        console.warn(
+                          'mcL1563 [AppPanel] clearAllLocalData: sidecar not running; ' +
+                            'continuing local reticulum wipe ' +
+                            errLikeToLogString(err),
+                        );
+                      } else {
+                        console.warn(
+                          'mcL1563 [AppPanel] clearAllLocalData: reticulum contacts not cleared ' +
+                            errLikeToLogString(err),
+                        );
+                        throw err;
+                      }
                     }
                   }
                   // Every mesh profile's history, not only the profile shown now.

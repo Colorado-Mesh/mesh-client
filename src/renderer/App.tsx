@@ -1255,8 +1255,20 @@ function AppContent() {
   const meshtasticStoreMessages = useMessages(meshtasticIdentityId);
   const meshcoreStoreMessages = useMessages(meshcoreIdentityId);
   const reticulumStoreMessages = useMessages(reticulumIdentityId);
-  // MeshCom chat/MECP rows live under the offline persist slot even when the session id differs.
-  const meshcomStoreMessages = useMessages(meshcomPersistIdentityId());
+  // Persist slot holds hydrated history; ConnectionDriver may also write live rows under id-*.
+  const meshcomPersistId = meshcomPersistIdentityId();
+  const meshcomPersistStoreMessages = useMessages(meshcomPersistId);
+  const meshcomLiveStoreMessages = useMessages(
+    meshcomIdentityId && meshcomIdentityId !== meshcomPersistId ? meshcomIdentityId : null,
+  );
+  const meshcomStoreMessages = useMemo(() => {
+    if (meshcomLiveStoreMessages.length === 0) return meshcomPersistStoreMessages;
+    if (meshcomPersistStoreMessages.length === 0) return meshcomLiveStoreMessages;
+    const byId = new Map<string, (typeof meshcomPersistStoreMessages)[number]>();
+    for (const msg of meshcomPersistStoreMessages) byId.set(msg.id, msg);
+    for (const msg of meshcomLiveStoreMessages) byId.set(msg.id, msg);
+    return [...byId.values()];
+  }, [meshcomPersistStoreMessages, meshcomLiveStoreMessages]);
   const meshtasticChannelKeyByIndex = useMemo(
     () => buildMeshtasticChannelKeyByIndex(meshtasticRuntime.channelConfigs),
     [meshtasticRuntime.channelConfigs],
@@ -2020,21 +2032,23 @@ function AppContent() {
     }),
     [reticulumStoreMessages, reticulumOwnNodeIdSet, reticulumRuntime.state.myNodeNum],
   );
-  const mecpMeshcomSlice = useMemo(
-    () => ({
+  const mecpMeshcomSlice = useMemo(() => {
+    const selfNum = asNumericNodeId(meshcomRuntime.selfNodeId, meshcomRuntime.state.myNodeNum);
+    return {
       protocol: 'meshcom' as const,
       messages: meshcomStoreMessages,
       ownNodeIds: meshcomOwnNodeIdSet,
-      ownSenderId:
-        asNumericNodeId(meshcomRuntime.selfNodeId, meshcomRuntime.state.myNodeNum) || null,
-    }),
-    [
-      meshcomStoreMessages,
-      meshcomOwnNodeIdSet,
-      meshcomRuntime.selfNodeId,
-      meshcomRuntime.state.myNodeNum,
-    ],
-  );
+      // Keep a positive self id when known; never publish 0 as ownSenderId (remote from:0).
+      ownSenderId: selfNum > 0 ? selfNum : null,
+      // Local sends stamp senderName even when from stays 0 until callsign repair.
+      zeroFromNamedSenderIsOwn: true,
+    };
+  }, [
+    meshcomStoreMessages,
+    meshcomOwnNodeIdSet,
+    meshcomRuntime.selfNodeId,
+    meshcomRuntime.state.myNodeNum,
+  ]);
   useMecpAlertWatcher(mecpMeshtasticSlice, mecpMeshcoreSlice, mecpReticulumSlice, mecpMeshcomSlice);
 
   useEffect(() => {

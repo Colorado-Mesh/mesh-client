@@ -55,17 +55,11 @@ export function useTeamRosterLiveData(): {
   const contacts = useReticulumPeerStore((s) => s.contacts);
   const history = useReticulumPeerStore((s) => s.history);
   // MeshCom identity selection can change without node/RNS store updates — refresh the map.
-  const meshcomActiveId = useIdentityStore((s) => s.activeIdentityId);
-  const identities = useIdentityStore((s) => s.identities);
-  const meshcomIdentityId = useMemo(() => {
-    if (meshcomActiveId && identities[meshcomActiveId].protocol.type === 'meshcom') {
-      return meshcomActiveId;
-    }
-    for (const [id, rec] of Object.entries(identities)) {
-      if (rec.protocol.type === 'meshcom') return id;
-    }
-    return getOfflineIdentityIdForProtocol('meshcom');
-  }, [identities, meshcomActiveId]);
+  // Subscribe so we recompute when the shared resolver’s inputs change (active / createdAt).
+  useIdentityStore((s) => s.activeIdentityId);
+  useIdentityStore((s) => s.identities);
+  const meshcomIdentityId =
+    getIdentityIdForProtocol('meshcom') ?? getOfflineIdentityIdForProtocol('meshcom');
 
   return useMemo(() => {
     const nodesByProtocol: NodesByProtocol = {
