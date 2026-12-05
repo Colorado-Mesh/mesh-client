@@ -923,7 +923,7 @@ export function evaluateGraphifyCheck(input) {
     status: 'warn',
     severity: 'optional',
     label: 'graphify not found (optional)',
-    hint: 'uv tool install "graphifyy[mcp]" (or re-run pnpm install / pnpm run setup:dev). Never: graphify install --platform …',
+    hint: 'uv tool install "graphifyy[mcp]" (manual; prepare never network-installs it). Never: graphify install --platform …',
   };
 }
 

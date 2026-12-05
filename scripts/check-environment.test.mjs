@@ -590,9 +590,12 @@ describe('check-environment evaluateGraphifyCheck', () => {
       severity: 'optional',
       hint: expect.stringContaining('graphifyy[mcp]'),
     });
-    expect(evaluateGraphifyCheck({ graphifyOk: false, graphifyMcpOk: false }).hint).toContain(
-      'Never: graphify install --platform',
-    );
+    const graphifyHint = evaluateGraphifyCheck({
+      graphifyOk: false,
+      graphifyMcpOk: false,
+    }).hint;
+    expect(graphifyHint).toContain('Never: graphify install --platform');
+    expect(graphifyHint).toContain('manual');
   });
 });
 

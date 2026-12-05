@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# Soft prepare helper: hooksPath + optional Graphify CLI + codegraph engine warn.
+# Soft prepare helper: hooksPath + warn-only Graphify/codegraph checks.
 # Always exits 0 — never fails pnpm install / prepare.
+#
+# Security: do NOT network-install Python packages here (or from any pnpm
+# lifecycle script). Unconstrained PyPI installs during prepare can run on CI
+# release runners. Graphify stays opt-in: see docs / check:environment hints.
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,54 +29,14 @@ else
   info "no .git — skipping hooksPath"
 fi
 
-# 2) Optional Graphify CLI (never graphify install --platform …)
-ensure_graphify() {
-  if command -v graphify > /dev/null 2>&1 && command -v graphify-mcp > /dev/null 2>&1; then
-    info "graphify + graphify-mcp already on PATH"
-    return 0
-  fi
-
-  local pkg='graphifyy[mcp]'
-  if command -v uv > /dev/null 2>&1; then
-    info "installing ${pkg} via uv tool…"
-    if uv tool install --reinstall "${pkg}" > /dev/null 2>&1; then
-      info "graphify installed via uv"
-      return 0
-    fi
-    warn "uv tool install failed for ${pkg}"
-  fi
-
-  if command -v pipx > /dev/null 2>&1; then
-    info "installing ${pkg} via pipx…"
-    if pipx install "${pkg}" > /dev/null 2>&1 || pipx upgrade graphifyy > /dev/null 2>&1; then
-      info "graphify installed/upgraded via pipx"
-      return 0
-    fi
-    warn "pipx install/upgrade failed for ${pkg}"
-  fi
-
-  if command -v pip3 > /dev/null 2>&1; then
-    info "installing ${pkg} via pip3 --user…"
-    if pip3 install --user "${pkg}" > /dev/null 2>&1; then
-      info "graphify installed via pip3 --user"
-      return 0
-    fi
-    warn "pip3 install --user failed for ${pkg}"
-  elif command -v pip > /dev/null 2>&1; then
-    info "installing ${pkg} via pip --user…"
-    if pip install --user "${pkg}" > /dev/null 2>&1; then
-      info "graphify installed via pip --user"
-      return 0
-    fi
-    warn "pip install --user failed for ${pkg}"
-  fi
-
-  warn "Graphify optional — install uv (recommended) then re-run: uv tool install \"graphifyy[mcp]\""
+# 2) Graphify presence check only (never install from prepare)
+if command -v graphify > /dev/null 2>&1 && command -v graphify-mcp > /dev/null 2>&1; then
+  info "graphify + graphify-mcp on PATH"
+else
+  warn "Graphify optional — install manually: uv tool install \"graphifyy[mcp]\""
   warn "Never run: graphify install --platform … (any AI/IDE); policy lives in AGENTS.md"
-  return 0
-}
-
-ensure_graphify
+  warn "Do not add Graphify network installs to prepare/CI lifecycle scripts"
+fi
 
 # 3) Codegraph older-engine warn only (never full index)
 resolve_codegraph() {
