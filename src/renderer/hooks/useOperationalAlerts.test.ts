@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OperationalAlertSettings } from '../lib/appSettingsStorage';
+import { CHAT_NOTIF_MUTED_STORAGE_KEY } from '../lib/chatInactiveNotifications';
 import type { ProtocolCapabilities } from '../lib/radio/BaseRadioProvider';
 import type { ConnectionStatus, MeshNode } from '../lib/types';
 import { useWatchedNodesStore } from '../stores/watchedNodesStore';
@@ -30,6 +31,7 @@ const defaults: OperationalAlertSettings = {
   nodeSilenceAlertMinutes: null,
   nodeBatteryLowThreshold: 10,
   notifyOnLinkDown: true,
+  notifyOnLinkUp: true,
   notifyOnDiagnosticErrors: false,
   mecpStandingAlertEnabled: false,
   mecpRepeatAlertMinutes: null,
@@ -75,6 +77,7 @@ describe('useOperationalAlerts', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    localStorage.removeItem(CHAT_NOTIF_MUTED_STORAGE_KEY);
     notificationSpy = vi.fn();
     vi.stubGlobal('Notification', Object.assign(notificationSpy, { permission: 'granted' }));
     playMessageNotification.mockClear();
@@ -293,6 +296,105 @@ describe('useOperationalAlerts', () => {
         ['disconnected', true],
       ]);
       expect(notificationSpy).not.toHaveBeenCalled();
+    });
+
+    it('skips connectionLost sound when master sound notifications are muted', () => {
+      localStorage.setItem(CHAT_NOTIF_MUTED_STORAGE_KEY, '1');
+      drive([
+        ['configured', false],
+        ['disconnected', true],
+      ]);
+      expect(notificationSpy).toHaveBeenCalledOnce();
+      expect(playMessageNotification).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('link up', () => {
+    it('plays connectionGained after unexpected drop then recovery', () => {
+      const { rerender } = setup({ links: link('configured', false) });
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: link('reconnecting', true),
+        settings: defaults,
+      });
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: link('configured', false),
+        settings: defaults,
+      });
+      expect(playMessageNotification).toHaveBeenCalledWith('connectionGained');
+      expect(notificationSpy.mock.calls.some((c) => c[0] === 'Meshtastic link restored')).toBe(
+        true,
+      );
+    });
+
+    it('plays connectionGained for MeshCom link recovery', () => {
+      const meshcom = (
+        status: ConnectionStatus,
+        connectionLoss?: boolean,
+      ): OperationalLinkState[] => [{ key: 'meshcom', label: 'MeshCom', status, connectionLoss }];
+      const { rerender } = setup({ links: meshcom('configured', false) });
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: meshcom('disconnected', true),
+        settings: defaults,
+      });
+      act(() => {
+        vi.advanceTimersByTime(LINK_DOWN_GRACE_MS + 1);
+      });
+      expect(playMessageNotification).toHaveBeenCalledWith('connectionLost');
+      playMessageNotification.mockClear();
+      notificationSpy.mockClear();
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: meshcom('configured', false),
+        settings: defaults,
+      });
+      expect(playMessageNotification).toHaveBeenCalledWith('connectionGained');
+      expect(notificationSpy.mock.calls[0]?.[0]).toBe('MeshCom link restored');
+    });
+
+    it('respects notifyOnLinkUp=false', () => {
+      const settings = { ...defaults, notifyOnLinkUp: false };
+      const { rerender } = setup({ links: link('configured', false), settings });
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: link('reconnecting', true),
+        settings,
+      });
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: link('configured', false),
+        settings,
+      });
+      expect(playMessageNotification).not.toHaveBeenCalledWith('connectionGained');
+    });
+
+    it('skips connectionGained sound when master sound notifications are muted', () => {
+      localStorage.setItem(CHAT_NOTIF_MUTED_STORAGE_KEY, '1');
+      const { rerender } = setup({ links: link('configured', false) });
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: link('reconnecting', true),
+        settings: defaults,
+      });
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: link('configured', false),
+        settings: defaults,
+      });
+      expect(notificationSpy.mock.calls.some((c) => c[0] === 'Meshtastic link restored')).toBe(
+        true,
+      );
+      expect(playMessageNotification).not.toHaveBeenCalledWith('connectionGained');
     });
   });
 });

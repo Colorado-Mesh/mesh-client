@@ -1682,7 +1682,13 @@ export interface ElectronAPI {
     connectionType?: string | null,
   ) => void;
   notifyDeviceDisconnected: (source?: 'meshtastic' | 'meshcore') => void;
-  setTrayUnread: (count: number) => void;
+  /**
+   * Sync native tray / dock chrome. Pass a count for unread-only, or
+   * `{ unread, connectionAttention }` when Connection ZapOff should paint the tray.
+   */
+  setTrayUnread: (
+    countOrStatus: number | { unread: number; connectionAttention?: boolean },
+  ) => void;
   quitApp: () => Promise<void>;
   /** Full process relaunch. */
   restartApp: () => Promise<void>;

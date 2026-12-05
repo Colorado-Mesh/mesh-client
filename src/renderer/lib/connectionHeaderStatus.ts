@@ -1,7 +1,9 @@
 import type { TAKRemoteStatus } from '@/shared/tak-types';
 
+import { emptyAttentionRecord } from './deviceAttentionAck';
 import { rfMaxReconnectAttemptsForTransport } from './rfReconnectShared';
-import type { DeviceState, MQTTStatus } from './types';
+import type { DeviceState, MeshProtocol, MQTTStatus } from './types';
+import { REGISTERED_MESH_PROTOCOLS } from './types';
 
 /** Max reconnect attempts shown in the connection banner for the active transport. */
 export function reconnectBannerMaxAttempts(connectionType: string | null | undefined): number {
@@ -110,6 +112,51 @@ export function connectionSurfaceNeedsAttention(opts: {
     return true;
   }
   return false;
+}
+
+export interface DeviceAttentionProtocolEntry {
+  protocol: MeshProtocol;
+  deviceStatus: DeviceState['status'];
+  deviceConnectionLoss: boolean;
+  hasMqtt: boolean;
+  mqttStatus?: MQTTStatus | null;
+  mqttConnectionLoss?: boolean;
+  hasTak: boolean;
+  reticulumInterfaceAttention?: boolean;
+}
+
+/** Raw (pre-ack) attention map for enabled protocols. TAK folds into protocols with hasTak. */
+export function buildDeviceAttentionByProtocol(opts: {
+  enabledProtocols: readonly MeshProtocol[];
+  entries: readonly DeviceAttentionProtocolEntry[];
+  takRunning: boolean;
+  takServerError: boolean;
+  takClientLoss: boolean;
+  takRemoteStatus?: Pick<TAKRemoteStatus, 'state' | 'error'> | null;
+}): Record<MeshProtocol, boolean> {
+  const out = emptyAttentionRecord();
+  const enabled = new Set(opts.enabledProtocols);
+  for (const entry of opts.entries) {
+    if (!enabled.has(entry.protocol)) continue;
+    out[entry.protocol] = connectionSurfaceNeedsAttention({
+      deviceStatus: entry.deviceStatus,
+      deviceConnectionLoss: entry.deviceConnectionLoss,
+      hasMqtt: entry.hasMqtt,
+      mqttStatus: entry.mqttStatus,
+      mqttConnectionLoss: entry.mqttConnectionLoss,
+      hasTak: entry.hasTak,
+      takRunning: opts.takRunning,
+      takServerError: opts.takServerError,
+      takClientLoss: opts.takClientLoss,
+      takRemoteStatus: opts.takRemoteStatus,
+      reticulumInterfaceAttention: entry.reticulumInterfaceAttention,
+    });
+  }
+  // Ensure keys exist for disabled protocols as false (already from emptyAttentionRecord).
+  for (const protocol of REGISTERED_MESH_PROTOCOLS) {
+    if (!enabled.has(protocol)) out[protocol] = false;
+  }
+  return out;
 }
 
 export function deviceHeaderVariant(

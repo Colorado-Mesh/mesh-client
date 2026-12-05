@@ -138,6 +138,55 @@ describe('ProtocolSwitcher', () => {
     );
   });
 
+  it('shows ZapOff attention on inactive protocols that need it, not the healthy active one', () => {
+    const { container, rerender } = render(
+      <ProtocolSwitcher
+        protocol="meshtastic"
+        unreadByProtocol={{ meshtastic: 0, meshcore: 0, reticulum: 0, meshcom: 0 }}
+        attentionByProtocol={{
+          meshtastic: true,
+          meshcore: true,
+          reticulum: false,
+          meshcom: false,
+        }}
+        onProtocolChange={() => {}}
+      />,
+    );
+    // Active protocol never shows the attention icon even when raw attention is true.
+    expect(
+      screen
+        .getByRole('radio', { name: 'Switch to Meshtastic' })
+        .querySelector('[data-protocol-attention]'),
+    ).toBeNull();
+    const meshcore = screen.getByRole('radio', {
+      name: 'Switch to MeshCore, Connection needs attention',
+    });
+    expect(meshcore.querySelector('[data-protocol-attention]')).toBeTruthy();
+    expect(container.querySelectorAll('[data-protocol-attention]')).toHaveLength(1);
+
+    rerender(
+      <ProtocolSwitcher
+        protocol="meshcore"
+        unreadByProtocol={{ meshtastic: 0, meshcore: 0, reticulum: 0, meshcom: 0 }}
+        attentionByProtocol={{
+          meshtastic: true,
+          meshcore: true,
+          reticulum: false,
+          meshcom: false,
+        }}
+        onProtocolChange={() => {}}
+      />,
+    );
+    expect(
+      screen
+        .getByRole('radio', { name: 'Switch to MeshCore' })
+        .querySelector('[data-protocol-attention]'),
+    ).toBeNull();
+    expect(
+      screen.getByRole('radio', { name: 'Switch to Meshtastic, Connection needs attention' }),
+    ).toBeTruthy();
+  });
+
   it('has no serious axe violations with four protocol pills', async () => {
     const { container } = render(
       <ProtocolSwitcher

@@ -542,7 +542,8 @@
     "verboseLoggingSupportHint": "재현하기 어려운 버그의 경우, 앱 → 로그 패널에서 '로그 파일에 디버그 및 정보 기록'을 켜고 문제를 재현한 다음 '내보내기'를 선택하세요. 지원 내보내기에는 항상 디스크의 전체 로그가 포함됩니다. 문제를 신고할 때 mcL#### 코드를 인용하세요.",
     "reachCheckSection": "Reach check",
     "clearAllLocalDataConfirmEveryProfile": "이렇게 하면 모든 메시 프로필의 모든 로컬 메시지뿐만 아니라 노드, 워드라이브 세션 및 캐시된 세션 데이터도 영구적으로 삭제됩니다. 이 작업은 취소할 수 없습니다.",
-    "memoryProfileConstrainedNote": "제한된 메모리 프로필이 활성화되었습니다(높은 작업 세트 추정치, 낮은 장치 메모리 힌트 또는 지원 재정의). Nomad 및 날씨 캐시는 더 부드러운 릴리프를 사용합니다. 향후 릴리스에서는 캡이 조여질 수 있습니다."
+    "memoryProfileConstrainedNote": "제한된 메모리 프로필이 활성화되었습니다(높은 작업 세트 추정치, 낮은 장치 메모리 힌트 또는 지원 재정의). Nomad 및 날씨 캐시는 더 부드러운 릴리프를 사용합니다. 향후 릴리스에서는 캡이 조여질 수 있습니다.",
+    "notifyOnLinkUp": "연결 알림 소리"
   },
   "aria": {
     "closeDialog": "대화상자 닫기",
@@ -7622,7 +7623,8 @@
     "previewFailed": "이 소리를 재생할 수 없습니다. 다른 파일을 시도하거나 원래 톤으로 재설정하십시오.",
     "connectionLost": "라디오 링크 분실",
     "batteryLow": "배터리 부족",
-    "diagnosticError": "진단 오류"
+    "diagnosticError": "진단 오류",
+    "connectionGained": "라디오 링크가 복원되었습니다."
   },
   "operationalAlerts": {
     "batteryLowTitle": "{{name}} 배터리 부족",
@@ -7630,7 +7632,9 @@
     "silenceEscalationTitle": "{{name}} 아직 침묵 중",
     "silenceEscalationBody": "{{minutes}} 분 동안 들리지 않음",
     "linkDownTitle": "{{protocol}} 링크 다운",
-    "linkDownBody": "무선 연결이 끊어져 다시 연결하지 못했습니다"
+    "linkDownBody": "무선 연결이 끊어져 다시 연결하지 못했습니다",
+    "linkUpTitle": "{{protocol}} 링크가 복원되었습니다.",
+    "linkUpBody": "무선 연결이 다시 온라인 상태가 되었습니다."
   },
   "incidentPanel": {
     "title": "긴급 사안",

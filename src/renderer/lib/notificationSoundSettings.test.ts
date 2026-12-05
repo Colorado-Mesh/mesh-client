@@ -34,6 +34,7 @@ describe('notification sound preferences', () => {
   it('defaults operational alert events without a mute floor', () => {
     const settings = normalizeNotificationSoundSettings({ batteryLow: { volume: 0 } });
     expect(settings.connectionLost).toEqual({ sound: 'default', volume: 100 });
+    expect(settings.connectionGained).toEqual({ sound: 'default', volume: 100 });
     expect(settings.batteryLow).toEqual({ sound: 'default', volume: 0 });
   });
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TAKRemoteStatus } from '@/shared/tak-types';
 
 import {
+  buildDeviceAttentionByProtocol,
   CONNECTION_HEADER_PULSE_RED_DOT,
   CONNECTION_HEADER_PULSE_RED_ICON,
   CONNECTION_HEADER_PULSE_RED_TEXT,
@@ -302,6 +303,53 @@ describe('connectionHeaderStatus', () => {
           reticulumInterfaceAttention: false,
         }),
       ).toBe(false);
+    });
+  });
+
+  describe('buildDeviceAttentionByProtocol', () => {
+    it('marks only enabled protocols that need attention', () => {
+      const map = buildDeviceAttentionByProtocol({
+        enabledProtocols: ['meshtastic', 'meshcom'],
+        entries: [
+          {
+            protocol: 'meshtastic',
+            deviceStatus: 'disconnected',
+            deviceConnectionLoss: true,
+            hasMqtt: false,
+            hasTak: false,
+          },
+          {
+            protocol: 'meshcore',
+            deviceStatus: 'disconnected',
+            deviceConnectionLoss: true,
+            hasMqtt: false,
+            hasTak: false,
+          },
+          {
+            protocol: 'meshcom',
+            deviceStatus: 'configured',
+            deviceConnectionLoss: false,
+            hasMqtt: false,
+            hasTak: false,
+          },
+          {
+            protocol: 'reticulum',
+            deviceStatus: 'configured',
+            deviceConnectionLoss: false,
+            hasMqtt: false,
+            hasTak: false,
+            reticulumInterfaceAttention: true,
+          },
+        ],
+        takRunning: false,
+        takServerError: false,
+        takClientLoss: false,
+      });
+      expect(map.meshtastic).toBe(true);
+      expect(map.meshcom).toBe(false);
+      // Disabled even though entry would need attention.
+      expect(map.meshcore).toBe(false);
+      expect(map.reticulum).toBe(false);
     });
   });
 });

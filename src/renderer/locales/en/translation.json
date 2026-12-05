@@ -395,7 +395,8 @@
     "nodeSilenceAlertMinutesPlaceholder": "Protocol default",
     "nodeSilenceAlertMinutesHint": "Leave blank to use each protocol’s stale threshold. Escalation fires at 2× this value.",
     "nodeBatteryLowThreshold": "Battery-low threshold (%)",
-    "notifyOnLinkDown": "Notify on unexpected radio link-down",
+    "notifyOnLinkDown": "Disconnection alert sound",
+    "notifyOnLinkUp": "Connection alert sound",
     "notifyOnDiagnosticErrors": "Notify on new diagnostics errors",
     "notifyOnDiagnosticErrorsHint": "Desktop notification and sound when a new error-severity diagnostic appears for the active protocol. Existing rows do not replay on launch.",
     "mecpRepeatAlertMinutes": "Repeat unseen MAYDAY/URGENT alert (minutes)",
@@ -5271,7 +5272,9 @@
     "silenceEscalationTitle": "{{name}} still silent",
     "silenceEscalationBody": "Not heard for {{minutes}} minutes",
     "linkDownTitle": "{{protocol}} link down",
-    "linkDownBody": "Radio connection lost and reconnect did not succeed"
+    "linkDownBody": "Radio connection lost and reconnect did not succeed",
+    "linkUpTitle": "{{protocol}} link restored",
+    "linkUpBody": "Radio connection is back online"
   },
   "nomadNetwork": {
     "showBrowser": "Show browser",
@@ -8878,6 +8881,7 @@
     "mecpEas": "MECP URGENT",
     "mecpSiren": "MECP MAYDAY",
     "connectionLost": "Radio link lost",
+    "connectionGained": "Radio link restored",
     "batteryLow": "Node battery low",
     "diagnosticError": "Diagnostics error",
     "default": "Original tone",

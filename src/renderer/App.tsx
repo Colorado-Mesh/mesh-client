@@ -378,8 +378,8 @@ import {
   subscribeCoiMemorySnapshot,
 } from './lib/coiMemorySampler';
 import {
+  buildDeviceAttentionByProtocol,
   type ConnectionHeaderVariant,
-  connectionSurfaceNeedsAttention,
   deviceHeaderVariant,
   headerDotClass,
   headerIconClass,
@@ -391,7 +391,11 @@ import {
 import { statusBarTransportLabel, takStatusBarLabels } from './lib/connectionPanelLabels';
 import { DEFAULT_APP_SETTINGS_SHARED } from './lib/defaultAppSettings';
 import { resolveDetailModalProtocol } from './lib/detailModalProtocol';
-import { acknowledgeDeviceAttention, deviceAttentionVisible } from './lib/deviceAttentionAck';
+import {
+  acknowledgeDeviceAttention,
+  anyDeviceAttentionVisible,
+  visibleDeviceAttentionByProtocol,
+} from './lib/deviceAttentionAck';
 import { connectionDriver } from './lib/drivers/ConnectionDriver';
 import {
   enabledProtocolsFrom,
@@ -935,6 +939,8 @@ function AppContent() {
     meshcom: 0,
   });
   const [roomsLastReadRevision, setRoomsLastReadRevision] = useState(0);
+  /** Bumps when Device ack clears ZapOff so attention maps recompute without raw-signal change. */
+  const [deviceAttentionAckEpoch, setDeviceAttentionAckEpoch] = useState(0);
   const [meshcoreMutedViewsRevision, setMeshcoreMutedViewsRevision] = useState(0);
   const [logPanelVisible, setLogPanelVisible] = useState(readLogPanelVisible);
   const prevMeshtasticMsgCountRef = useRef(0);
@@ -2371,6 +2377,10 @@ function AppContent() {
   const meshtasticLinkLoss = meshtasticConnectionView.state.connectionLoss;
   const meshcoreLinkStatus = meshcoreConnectionView.state.status;
   const meshcoreLinkLoss = meshcoreConnectionView.state.connectionLoss;
+  const meshcomLinkStatus = meshcomConnectionView.state.status;
+  const meshcomLinkLoss = meshcomConnectionView.state.connectionLoss;
+  const reticulumLinkStatus = reticulumConnectionView.state.status;
+  const reticulumLinkLoss = reticulumConnectionView.state.connectionLoss;
   const operationalLinks = useMemo(
     () => [
       {
@@ -2385,8 +2395,29 @@ function AppContent() {
         status: meshcoreLinkStatus,
         connectionLoss: meshcoreLinkLoss,
       },
+      {
+        key: 'meshcom',
+        label: 'MeshCom',
+        status: meshcomLinkStatus,
+        connectionLoss: meshcomLinkLoss,
+      },
+      {
+        key: 'reticulum',
+        label: 'Reticulum',
+        status: reticulumLinkStatus,
+        connectionLoss: reticulumLinkLoss,
+      },
     ],
-    [meshtasticLinkStatus, meshtasticLinkLoss, meshcoreLinkStatus, meshcoreLinkLoss],
+    [
+      meshtasticLinkStatus,
+      meshtasticLinkLoss,
+      meshcoreLinkStatus,
+      meshcoreLinkLoss,
+      meshcomLinkStatus,
+      meshcomLinkLoss,
+      reticulumLinkStatus,
+      reticulumLinkLoss,
+    ],
   );
   useOperationalAlerts({
     nodes: nodesForUi,
@@ -2925,8 +2956,11 @@ function AppContent() {
       if (protocolSwitchPending) return;
       const section = navSections.find((s) => s.id === id);
       if (!section) return;
-      // Visiting Device clears ZapOff until the next attention episode (Incident markAllSeen parity).
-      if (id === 'device') acknowledgeDeviceAttention();
+      // Visiting Device clears ZapOff for the active protocol (Incident markAllSeen parity).
+      if (id === 'device') {
+        acknowledgeDeviceAttention(protocol);
+        setDeviceAttentionAckEpoch((n) => n + 1);
+      }
       setActiveTab(
         resolveSectionTargetTab(section, lastPanelBySectionRef.current.get(`${protocol}:${id}`)),
       );
@@ -5169,15 +5203,6 @@ function AppContent() {
     onChatNotificationClick,
   ]);
 
-  useAppTrayUnreadSync(
-    meshtasticChatUnread,
-    meshcoreChatUnread,
-    meshcoreRoomsUnread,
-    reticulumChatUnread,
-    rrcUnread,
-    meshcomChatUnread,
-  );
-
   // ─── Auto flood advert (MeshCore) ────────────────────────────────
   const advertSentRef = useRef(false);
 
@@ -5628,84 +5653,89 @@ function AppContent() {
     takClientLoss,
     takRemoteStatus,
   );
-  const deviceAttention = useMemo(() => {
-    const protocols = [
-      {
-        view: meshtasticConnectionView,
-        runtime: meshtasticRuntime,
-        caps: meshtasticCapabilities,
-      },
-      {
-        view: meshcoreConnectionView,
-        runtime: meshcoreRuntime,
-        caps: meshcoreCapabilities,
-      },
-      {
-        view: meshcomConnectionView,
-        runtime: meshcomRuntime,
-        caps: meshcomCapabilities,
-      },
-      {
-        view: reticulumConnectionView,
-        runtime: reticulumRuntime,
-        caps: reticulumCapabilities,
-      },
-    ] as const;
-    let raw = false;
-    // Radio/MQTT/Reticulum interfaces: only enabled protocols (incl. background). TAK once.
-    for (const { view, runtime, caps } of protocols) {
-      if (!enabledProtocols.includes(caps.protocol)) continue;
-      if (
-        connectionSurfaceNeedsAttention({
-          deviceStatus: view.state.status,
-          deviceConnectionLoss: view.state.connectionLoss ?? false,
-          hasMqtt: caps.hasMqttConnectionPanel,
-          mqttStatus: view.mqttStatus ?? 'disconnected',
-          mqttConnectionLoss: asMqttConnectionLoss(runtime.mqttConnectionLoss),
-          reticulumInterfaceAttention:
-            caps.protocol === 'reticulum'
-              ? reticulumRuntime.localInterfaceNeedsAttention === true
-              : false,
-        })
-      ) {
-        raw = true;
-        break;
-      }
-    }
-    if (
-      !raw &&
-      connectionSurfaceNeedsAttention({
-        deviceStatus: 'disconnected',
-        deviceConnectionLoss: false,
-        hasTak: true,
+  const attentionByProtocolRaw = useMemo(
+    () =>
+      buildDeviceAttentionByProtocol({
+        enabledProtocols,
+        entries: [
+          {
+            protocol: 'meshtastic',
+            deviceStatus: meshtasticConnectionView.state.status,
+            deviceConnectionLoss: meshtasticConnectionView.state.connectionLoss ?? false,
+            hasMqtt: meshtasticCapabilities.hasMqttConnectionPanel,
+            mqttStatus: meshtasticConnectionView.mqttStatus ?? 'disconnected',
+            mqttConnectionLoss: asMqttConnectionLoss(meshtasticRuntime.mqttConnectionLoss),
+            hasTak: meshtasticCapabilities.hasTakPanel,
+          },
+          {
+            protocol: 'meshcore',
+            deviceStatus: meshcoreConnectionView.state.status,
+            deviceConnectionLoss: meshcoreConnectionView.state.connectionLoss ?? false,
+            hasMqtt: meshcoreCapabilities.hasMqttConnectionPanel,
+            mqttStatus: meshcoreConnectionView.mqttStatus ?? 'disconnected',
+            mqttConnectionLoss: asMqttConnectionLoss(meshcoreRuntime.mqttConnectionLoss),
+            hasTak: meshcoreCapabilities.hasTakPanel,
+          },
+          {
+            protocol: 'meshcom',
+            deviceStatus: meshcomConnectionView.state.status,
+            deviceConnectionLoss: meshcomConnectionView.state.connectionLoss ?? false,
+            hasMqtt: meshcomCapabilities.hasMqttConnectionPanel,
+            mqttStatus: meshcomConnectionView.mqttStatus ?? 'disconnected',
+            mqttConnectionLoss: asMqttConnectionLoss(meshcomRuntime.mqttConnectionLoss),
+            hasTak: meshcomCapabilities.hasTakPanel,
+          },
+          {
+            protocol: 'reticulum',
+            deviceStatus: reticulumConnectionView.state.status,
+            deviceConnectionLoss: reticulumConnectionView.state.connectionLoss ?? false,
+            hasMqtt: reticulumCapabilities.hasMqttConnectionPanel,
+            mqttStatus: reticulumConnectionView.mqttStatus ?? 'disconnected',
+            mqttConnectionLoss: asMqttConnectionLoss(reticulumRuntime.mqttConnectionLoss),
+            hasTak: reticulumCapabilities.hasTakPanel,
+            reticulumInterfaceAttention: reticulumRuntime.localInterfaceNeedsAttention === true,
+          },
+        ],
         takRunning: takStatus.running,
         takServerError,
         takClientLoss,
         takRemoteStatus,
-      })
-    ) {
-      raw = true;
-    }
-    return deviceAttentionVisible(raw);
-  }, [
-    enabledProtocols,
-    meshtasticConnectionView,
-    meshcoreConnectionView,
-    meshcomConnectionView,
-    reticulumConnectionView,
-    meshtasticRuntime,
-    meshcoreRuntime,
-    meshcomRuntime,
-    reticulumRuntime,
-    meshtasticCapabilities,
-    meshcoreCapabilities,
-    meshcomCapabilities,
-    reticulumCapabilities,
-    takStatus.running,
-    takServerError,
-    takClientLoss,
-    takRemoteStatus,
-  ]);
+      }),
+    [
+      enabledProtocols,
+      meshtasticConnectionView,
+      meshcoreConnectionView,
+      meshcomConnectionView,
+      reticulumConnectionView,
+      meshtasticRuntime,
+      meshcoreRuntime,
+      meshcomRuntime,
+      reticulumRuntime,
+      meshtasticCapabilities,
+      meshcoreCapabilities,
+      meshcomCapabilities,
+      reticulumCapabilities,
+      takStatus.running,
+      takServerError,
+      takClientLoss,
+      takRemoteStatus,
+    ],
+  );
+  // deviceAttentionAckEpoch is a re-render latch after acknowledgeDeviceAttention;
+  // keep a read so the state update is not DCE'd as unused.
+  const _deviceAttentionAckGeneration = deviceAttentionAckEpoch;
+  const attentionByProtocol = visibleDeviceAttentionByProtocol(attentionByProtocolRaw);
+  const deviceAttention = _deviceAttentionAckGeneration >= 0 && attentionByProtocol[protocol];
+  const trayConnectionAttention = anyDeviceAttentionVisible(attentionByProtocol);
+  useAppTrayUnreadSync(
+    meshtasticChatUnread,
+    meshcoreChatUnread,
+    meshcoreRoomsUnread,
+    reticulumChatUnread,
+    rrcUnread,
+    meshcomChatUnread,
+    trayConnectionAttention,
+  );
   const legacyQueue = activeRuntime.queueStatus;
   const activeQueue =
     activeQueueFromStore ??
@@ -6740,6 +6770,7 @@ function AppContent() {
                     followPendingSelection
                     protocols={enabledProtocols}
                     unreadByProtocol={protocolSwitcherUnreadByProtocol}
+                    attentionByProtocol={attentionByProtocol}
                     onProtocolChange={handleProtocolChange}
                   />
                 ) : undefined
@@ -9001,6 +9032,7 @@ function AppContent() {
                     followPendingSelection
                     protocols={enabledProtocols}
                     unreadByProtocol={protocolSwitcherUnreadByProtocol}
+                    attentionByProtocol={attentionByProtocol}
                     onProtocolChange={handleProtocolChange}
                   />
                 ) : undefined

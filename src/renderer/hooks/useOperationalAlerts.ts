@@ -6,6 +6,7 @@ import {
   getOperationalAlertSettings,
   type OperationalAlertSettings,
 } from '../lib/appSettingsStorage';
+import { CHAT_NOTIF_MUTED_STORAGE_KEY } from '../lib/chatInactiveNotifications';
 import { playMessageNotification } from '../lib/chatNotifications';
 import { fireNotification } from '../lib/desktopNotification';
 import i18n from '../lib/i18n';
@@ -20,6 +21,15 @@ import type { ConnectionStatus, MeshNode } from '../lib/types';
 import { useWatchedNodesStore } from '../stores/watchedNodesStore';
 import { notificationNodeName } from './useNodeStatusNotifier';
 import { useNowMs } from './useNowMs';
+
+function soundNotificationsEnabled(): boolean {
+  try {
+    return localStorage.getItem(CHAT_NOTIF_MUTED_STORAGE_KEY) !== '1';
+  } catch {
+    // catch-no-log-ok localStorage may throw in private mode; treat as unmuted
+    return true;
+  }
+}
 
 /** Battery must recover this far above the threshold before a new low-battery alert can fire. */
 const BATTERY_ALERT_RESET_HYSTERESIS = 5;
@@ -86,6 +96,8 @@ export function useOperationalAlerts({
   const batteryFiredRef = useRef<Set<number>>(new Set());
   const silenceFiredRef = useRef<Set<number>>(new Set());
   const linkWasUpRef = useRef<Map<string, boolean>>(new Map());
+  /** True after an unexpected drop / reconnect cycle until link-up sound fires or manual clear. */
+  const linkNeedsUpSoundRef = useRef<Map<string, boolean>>(new Map());
   const linkPrevStatusRef = useRef<Map<string, ConnectionStatus>>(new Map());
   const linkTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
@@ -159,6 +171,7 @@ export function useOperationalAlerts({
 
   useEffect(() => {
     const wasUp = linkWasUpRef.current;
+    const needsUpSound = linkNeedsUpSoundRef.current;
     const prevStatus = linkPrevStatusRef.current;
     const timers = linkTimersRef.current;
 
@@ -175,11 +188,28 @@ export function useOperationalAlerts({
 
       if (isLinkUp(link.status)) {
         wasUp.set(link.key, true);
+        if (needsUpSound.get(link.key) === true) {
+          needsUpSound.set(link.key, false);
+          if (settings.notifyOnLinkUp) {
+            fireNotification(
+              i18n.t('operationalAlerts.linkUpTitle', { protocol: link.label }),
+              i18n.t('operationalAlerts.linkUpBody'),
+            );
+            if (soundNotificationsEnabled()) {
+              playMessageNotification('connectionGained');
+            }
+          }
+        }
         continue;
       }
       const isReconnectInProgress = link.status === 'reconnecting' || link.status === 'connecting';
       // Keep the "was up" latch through reconnect attempts so exhaustion still alerts.
-      if (isReconnectInProgress) continue;
+      if (isReconnectInProgress) {
+        if (wasUp.get(link.key) === true) {
+          needsUpSound.set(link.key, true);
+        }
+        continue;
+      }
 
       const fire = shouldFireLinkDown({
         wasConnected: wasUp.get(link.key) === true,
@@ -189,10 +219,12 @@ export function useOperationalAlerts({
       });
       if (!fire || !settings.notifyOnLinkDown) {
         wasUp.set(link.key, false);
+        if (link.connectionLoss !== true) needsUpSound.set(link.key, false);
         continue;
       }
 
       const label = link.label;
+      needsUpSound.set(link.key, true);
       timers.set(
         link.key,
         setTimeout(() => {
@@ -202,11 +234,13 @@ export function useOperationalAlerts({
             i18n.t('operationalAlerts.linkDownTitle', { protocol: label }),
             i18n.t('operationalAlerts.linkDownBody'),
           );
-          playMessageNotification('connectionLost');
+          if (soundNotificationsEnabled()) {
+            playMessageNotification('connectionLost');
+          }
         }, LINK_DOWN_GRACE_MS),
       );
     }
-  }, [links, settings.notifyOnLinkDown]);
+  }, [links, settings.notifyOnLinkDown, settings.notifyOnLinkUp]);
 
   useEffect(() => {
     const timers = linkTimersRef.current;

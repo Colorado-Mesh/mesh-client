@@ -489,8 +489,15 @@ const appEntries: readonly SettingSearchEntry[] = [
     id: 'app.notifications.linkDown',
     slot: 'App',
     labelKey: 'appPanel.notifyOnLinkDown',
-    sectionKey: 'appPanel.opsAlertsHeading',
-    keywords: ['disconnect', 'alert'],
+    sectionKey: 'appPanel.notificationsSection',
+    keywords: ['disconnect', 'alert', 'sound', 'connection'],
+  },
+  {
+    id: 'app.notifications.linkUp',
+    slot: 'App',
+    labelKey: 'appPanel.notifyOnLinkUp',
+    sectionKey: 'appPanel.notificationsSection',
+    keywords: ['connect', 'reconnect', 'alert', 'sound', 'connection'],
   },
   {
     id: 'app.notifications.diagnosticErrors',

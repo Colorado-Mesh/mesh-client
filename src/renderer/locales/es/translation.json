@@ -542,7 +542,8 @@
     "verboseLoggingSupportHint": "Para los errores difíciles de reproducir, active «Escribir depuración e información en el archivo de registro» en «Aplicación» → «Panel de registro», reproduzca el problema y, a continuación, «Exportar». Las exportaciones de asistencia siempre incluyen el registro completo en el disco. Indique cualquier código mcL#### cuando informe de un problema.",
     "reachCheckSection": "Reach check",
     "clearAllLocalDataConfirmEveryProfile": "Esto eliminará permanentemente TODOS los mensajes locales de cada perfil de malla, además de los nodos, las sesiones de wardriving y los datos de las sesiones almacenados en la caché. Esta acción NO se puede deshacer.",
-    "memoryProfileConstrainedNote": "El perfil de memoria restringida está activo (estimación de conjunto de trabajo alto, sugerencia de memoria de dispositivo baja o anulación de soporte). Nomad y los cachés meteorológicos utilizan un relieve más suave; los límites pueden ajustarse en una versión futura."
+    "memoryProfileConstrainedNote": "El perfil de memoria restringida está activo (estimación de conjunto de trabajo alto, sugerencia de memoria de dispositivo baja o anulación de soporte). Nomad y los cachés meteorológicos utilizan un relieve más suave; los límites pueden ajustarse en una versión futura.",
+    "notifyOnLinkUp": "Sonido de alerta de conexión"
   },
   "aria": {
     "closeDialog": "Cerrar cuadro de diálogo",
@@ -7622,7 +7623,8 @@
     "previewFailed": "No se ha podido reproducir este sonido. Prueba con otro archivo o restablece el tono original.",
     "connectionLost": "radioenlace",
     "batteryLow": "Batería baja",
-    "diagnosticError": "Error de diagnóstico"
+    "diagnosticError": "Error de diagnóstico",
+    "connectionGained": "Enlace de radio restablecido"
   },
   "operationalAlerts": {
     "batteryLowTitle": "{{name}} batería baja",
@@ -7630,7 +7632,9 @@
     "silenceEscalationTitle": "{{name}} sigue en silencio",
     "silenceEscalationBody": "No se ha escuchado durante {{minutes}} minutos",
     "linkDownTitle": "{{protocol}} enlace abajo",
-    "linkDownBody": "La conexión de radio se perdió y la reconexión no tuvo éxito"
+    "linkDownBody": "La conexión de radio se perdió y la reconexión no tuvo éxito",
+    "linkUpTitle": "Enlace {{protocol}} restaurado",
+    "linkUpBody": "La conexión de radio vuelve a estar en línea."
   },
   "incidentPanel": {
     "title": "Incidentes de emergencia",

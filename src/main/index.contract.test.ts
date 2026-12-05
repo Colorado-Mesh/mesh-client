@@ -1282,8 +1282,20 @@ describe('Unread app badge wiring (source contract)', () => {
 
   it('reapplies the latest unread count on focus and before best-effort tray updates', () => {
     expect(INDEX_SOURCE).toMatch(/win\.on\('focus', \(\) => \{[^}]*refreshUnreadAppBadge\(\)/);
-    expect(INDEX_SOURCE).toMatch(/lastTrayUnreadCount = n;\s*refreshUnreadAppBadge\(\);/);
+    expect(INDEX_SOURCE).toMatch(
+      /lastTrayUnreadCount = n;\s*lastTrayConnectionAttention = connectionAttention;\s*refreshUnreadAppBadge\(\);/,
+    );
     expect(INDEX_SOURCE).toContain("'mcL0068 [main] app unread badge update failed:'");
+  });
+
+  it('accepts connectionAttention tray payloads and paints attention-only chrome', () => {
+    expect(INDEX_SOURCE).toContain('function parseTrayUnreadPayload');
+    expect(INDEX_SOURCE).toContain('lastTrayConnectionAttention');
+    expect(INDEX_SOURCE).toContain('connection needs attention');
+    expect(INDEX_SOURCE).toMatch(/showDot = n > 0 \|\| connectionAttention/);
+    expect(INDEX_SOURCE).toMatch(
+      /updateUnreadAppBadge\(\s*lastTrayUnreadCount,[\s\S]*?connectionAttention:\s*lastTrayConnectionAttention/,
+    );
   });
 });
 

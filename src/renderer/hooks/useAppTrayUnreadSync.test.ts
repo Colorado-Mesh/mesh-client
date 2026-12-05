@@ -13,20 +13,53 @@ describe('useAppTrayUnreadSync', () => {
     (platform) => {
       vi.mocked(window.electronAPI.getPlatform).mockReturnValue(platform);
       const { rerender } = renderHook(
-        ({ counts }) => {
-          useAppTrayUnreadSync(...counts);
+        ({ counts, attention }) => {
+          useAppTrayUnreadSync(...counts, attention);
         },
         {
           initialProps: {
             counts: [1, 2, 3, 4, 5, 6] as [number, number, number, number, number, number],
+            attention: false,
           },
         },
       );
-      expect(window.electronAPI.setTrayUnread).toHaveBeenLastCalledWith(21);
-      rerender({ counts: [0, 2, 0, 0, 0, 0] });
-      expect(window.electronAPI.setTrayUnread).toHaveBeenLastCalledWith(2);
-      rerender({ counts: [0, 0, 0, 0, 0, 0] });
-      expect(window.electronAPI.setTrayUnread).toHaveBeenLastCalledWith(0);
+      expect(window.electronAPI.setTrayUnread).toHaveBeenLastCalledWith({
+        unread: 21,
+        connectionAttention: false,
+      });
+      rerender({ counts: [0, 2, 0, 0, 0, 0], attention: false });
+      expect(window.electronAPI.setTrayUnread).toHaveBeenLastCalledWith({
+        unread: 2,
+        connectionAttention: false,
+      });
+      rerender({ counts: [0, 0, 0, 0, 0, 0], attention: false });
+      expect(window.electronAPI.setTrayUnread).toHaveBeenLastCalledWith({
+        unread: 0,
+        connectionAttention: false,
+      });
     },
   );
+
+  it('resends when connectionAttention flips with unread still zero', () => {
+    const { rerender } = renderHook(
+      ({ attention }) => {
+        useAppTrayUnreadSync(0, 0, 0, 0, 0, 0, attention);
+      },
+      { initialProps: { attention: false } },
+    );
+    expect(window.electronAPI.setTrayUnread).toHaveBeenLastCalledWith({
+      unread: 0,
+      connectionAttention: false,
+    });
+    rerender({ attention: true });
+    expect(window.electronAPI.setTrayUnread).toHaveBeenLastCalledWith({
+      unread: 0,
+      connectionAttention: true,
+    });
+    rerender({ attention: false });
+    expect(window.electronAPI.setTrayUnread).toHaveBeenLastCalledWith({
+      unread: 0,
+      connectionAttention: false,
+    });
+  });
 });

@@ -558,7 +558,8 @@
     "verboseLoggingSupportHint": "W przypadku błędów, które trudno odtworzyć, włącz opcję Zapisuj informacje debugowania i inne informacje w pliku dziennika w sekcji Aplikacja → Panel dziennika, odtwórz problem, a następnie wybierz Eksportuj. Eksporty pomocy technicznej zawsze zawierają pełny dziennik na dysku. Podczas zgłaszania problemu podaj wszelkie kody mcL####.",
     "reachCheckSection": "Reach check",
     "clearAllLocalDataConfirmEveryProfile": "Spowoduje to trwałe usunięcie WSZYSTKICH lokalnych wiadomości w każdym profilu sieci mesh, a także węzłów, sesji wardrivingu i danych sesji zapisanych w pamięci podręcznej. Tego działania NIE MOŻNA cofnąć.",
-    "memoryProfileConstrainedNote": "Profil ograniczonej pamięci jest aktywny (oszacowanie wysokiego zestawu roboczego, wskazówka dotycząca małej pamięci urządzenia lub obejście wsparcia). Nomad i skrytki pogodowe korzystają z łagodniejszego reliefu; ograniczenia mogą zostać zaostrzone w przyszłej wersji."
+    "memoryProfileConstrainedNote": "Profil ograniczonej pamięci jest aktywny (oszacowanie wysokiego zestawu roboczego, wskazówka dotycząca małej pamięci urządzenia lub obejście wsparcia). Nomad i skrytki pogodowe korzystają z łagodniejszego reliefu; ograniczenia mogą zostać zaostrzone w przyszłej wersji.",
+    "notifyOnLinkUp": "Dźwięk powiadomienia o połączeniu"
   },
   "aria": {
     "closeDialog": "Zamknij okno dialogowe",
@@ -7738,7 +7739,8 @@
     "previewFailed": "Nie można odtworzyć tego dźwięku. Spróbuj użyć innego pliku lub zresetuj do oryginalnego tonu.",
     "connectionLost": "linia radiowa teletransmisyjna",
     "batteryLow": "Niski poziom naładowania akumulatora",
-    "diagnosticError": "Błąd diagnostyki"
+    "diagnosticError": "Błąd diagnostyki",
+    "connectionGained": "Przywrócono połączenie radiowe"
   },
   "operationalAlerts": {
     "batteryLowTitle": "Niski poziom baterii {{name}}",
@@ -7746,7 +7748,9 @@
     "silenceEscalationTitle": "{{name}} nadal milczy",
     "silenceEscalationBody": "Nie słychać przez {{minutes}} min",
     "linkDownTitle": "{{protocol}} link w dół",
-    "linkDownBody": "Utrata połączenia radiowego i ponowne połączenie nie powiodło się"
+    "linkDownBody": "Utrata połączenia radiowego i ponowne połączenie nie powiodło się",
+    "linkUpTitle": "Przywrócono łącze {{protocol}}",
+    "linkUpBody": "Połączenie radiowe zostało przywrócone online"
   },
   "incidentPanel": {
     "title": "Zdarzenia awaryjne",

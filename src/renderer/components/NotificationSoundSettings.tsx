@@ -29,6 +29,7 @@ const EVENT_LABELS = {
   mecpEas: 'notificationSounds.mecpEas',
   mecpSiren: 'notificationSounds.mecpSiren',
   connectionLost: 'notificationSounds.connectionLost',
+  connectionGained: 'notificationSounds.connectionGained',
   batteryLow: 'notificationSounds.batteryLow',
   diagnosticError: 'notificationSounds.diagnosticError',
 } as const;

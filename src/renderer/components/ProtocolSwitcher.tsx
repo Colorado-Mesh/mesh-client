@@ -1,7 +1,10 @@
+import { PARENT_HOVER_ATTR, ZapOff } from 'lucide-react-motion';
 import type { KeyboardEvent } from 'react';
 import { useRef, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { CONNECTION_HEADER_PULSE_RED_TEXT } from '@/renderer/lib/connectionHeaderStatus';
+import { emptyAttentionRecord } from '@/renderer/lib/deviceAttentionAck';
 import {
   getPendingProtocolSelection,
   subscribePendingProtocolSelection,
@@ -15,6 +18,8 @@ export interface ProtocolSwitcherProps {
   protocol: MeshProtocol;
   /** Per-protocol unread for inactive protocols (Reticulum includes RRC). */
   unreadByProtocol: Record<MeshProtocol, number>;
+  /** Per-protocol Connection attention (ZapOff) for inactive protocols. */
+  attentionByProtocol?: Record<MeshProtocol, boolean>;
   onProtocolChange: (protocol: MeshProtocol) => void;
   /** Protocols to offer (App → Protocols); defaults to every registered protocol. */
   protocols?: readonly MeshProtocol[];
@@ -36,6 +41,7 @@ export interface ProtocolSwitcherProps {
 export function ProtocolSwitcher({
   protocol,
   unreadByProtocol,
+  attentionByProtocol = emptyAttentionRecord(),
   onProtocolChange,
   protocols = REGISTERED_MESH_PROTOCOLS,
   orientation = 'vertical',
@@ -83,6 +89,16 @@ export function ProtocolSwitcher({
           const isActive = effectiveProtocol === proto;
           const unread = unreadByProtocol[proto] ?? 0;
           const showUnread = unread > 0 && !isActive;
+          const showAttention = attentionByProtocol[proto] && !isActive;
+          const baseAria = showUnread
+            ? t(theme.ariaSwitchWithUnreadKey, { count: unread })
+            : t(theme.ariaSwitchKey);
+          const ariaLabel = showAttention
+            ? t('shell.navBadgeDetail', {
+                label: baseAria,
+                detail: t('shell.section.deviceNeedsAttention'),
+              })
+            : baseAria;
           return (
             <button
               key={proto}
@@ -93,11 +109,7 @@ export function ProtocolSwitcher({
               role="radio"
               aria-checked={isActive}
               tabIndex={isActive ? 0 : -1}
-              aria-label={
-                showUnread
-                  ? t(theme.ariaSwitchWithUnreadKey, { count: unread })
-                  : t(theme.ariaSwitchKey)
-              }
+              aria-label={ariaLabel}
               title={theme.displayName}
               onClick={() => {
                 onProtocolChange(proto);
@@ -108,8 +120,18 @@ export function ProtocolSwitcher({
               className={`text-body relative flex h-10 shrink-0 items-center justify-center rounded-[10px] font-medium transition-colors ${
                 vertical ? 'w-10 font-mono' : 'px-3.5'
               } ${isActive ? theme.railActiveClass : RAIL_PROTOCOL_INACTIVE_CLASS}`}
+              {...(showAttention ? { [PARENT_HOVER_ATTR]: '' } : {})}
             >
               <span aria-hidden="true">{vertical ? theme.monogram : theme.displayName}</span>
+              {showAttention ? (
+                <span
+                  aria-hidden="true"
+                  data-protocol-attention=""
+                  className={`absolute -bottom-1 -left-1.5 ${CONNECTION_HEADER_PULSE_RED_TEXT}`}
+                >
+                  <ZapOff size={12} strokeWidth={2.5} />
+                </span>
+              ) : null}
               {showUnread && (
                 <ProtocolUnreadBadge
                   count={unread}

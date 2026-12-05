@@ -271,6 +271,8 @@ export interface OperationalAlertSettings {
   nodeSilenceAlertMinutes: number | null;
   nodeBatteryLowThreshold: number;
   notifyOnLinkDown: boolean;
+  /** Sound (+ optional desktop toast) when an RF link recovers after loss (default on). */
+  notifyOnLinkUp: boolean;
   /** Desktop + sound for new error-severity diagnostic rows (default off). */
   notifyOnDiagnosticErrors: boolean;
   /** Standing banner + window attention for unseen MAYDAY/URGENT (Incident Command station). */
@@ -314,6 +316,7 @@ export function getOperationalAlertSettings(): OperationalAlertSettings {
     nodeSilenceAlertMinutes?: unknown;
     nodeBatteryLowThreshold?: unknown;
     notifyOnLinkDown?: unknown;
+    notifyOnLinkUp?: unknown;
     notifyOnDiagnosticErrors?: unknown;
     mecpRepeatAlertMinutes?: unknown;
     mecpStandingAlertEnabled?: unknown;
@@ -339,6 +342,10 @@ export function getOperationalAlertSettings(): OperationalAlertSettings {
     notifyOnLinkDown: booleanOrDefault(
       parsed?.notifyOnLinkDown,
       DEFAULT_APP_SETTINGS_SHARED.notifyOnLinkDown,
+    ),
+    notifyOnLinkUp: booleanOrDefault(
+      parsed?.notifyOnLinkUp,
+      DEFAULT_APP_SETTINGS_SHARED.notifyOnLinkUp,
     ),
     notifyOnDiagnosticErrors: booleanOrDefault(
       parsed?.notifyOnDiagnosticErrors,

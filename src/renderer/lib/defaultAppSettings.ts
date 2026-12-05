@@ -132,6 +132,7 @@ export const DEFAULT_APP_SETTINGS_SHARED = {
   nodeBatteryLowThreshold: 10,
   /** Alert when an RF link drops unexpectedly (not manual, not mid-reconnect). */
   notifyOnLinkDown: true,
+  notifyOnLinkUp: true,
   /** Desktop + sound when a new error-severity diagnostic row appears (default off). */
   notifyOnDiagnosticErrors: false,
   /**

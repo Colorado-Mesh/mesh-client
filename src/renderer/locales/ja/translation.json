@@ -542,7 +542,8 @@
     "verboseLoggingSupportHint": "再現が難しいバグの場合は、[アプリ] → [ログ]パネルで[デバッグと情報をログファイルに書き込む]をオンにし、問題を再現してから[エクスポート]します。サポートのエクスポートには、常にディスク上のログ全体が含まれます。問題を報告する際は、mcL####コードを記載してください。",
     "reachCheckSection": "Reach check",
     "clearAllLocalDataConfirmEveryProfile": "これにより、すべてのメッシュプロファイル内のすべてのローカルメッセージ、およびノード、ウォー​​ドライブセッション、キャッシュされたセッションデータが完全に削除されます。この操作は元に戻せません。",
-    "memoryProfileConstrainedNote": "制約付きメモリ プロファイルがアクティブです (ワーキング セットの推定値が高い、デバイス メモリのヒントが低い、またはサポート オーバーライド)。 Nomad と天気キャッシュでは、よりソフトなレリーフが使用されます。将来のリリースではキャップが厳しくなる可能性があります。"
+    "memoryProfileConstrainedNote": "制約付きメモリ プロファイルがアクティブです (ワーキング セットの推定値が高い、デバイス メモリのヒントが低い、またはサポート オーバーライド)。 Nomad と天気キャッシュでは、よりソフトなレリーフが使用されます。将来のリリースではキャップが厳しくなる可能性があります。",
+    "notifyOnLinkUp": "接続通知音"
   },
   "aria": {
     "closeDialog": "ダイアログを閉じる",
@@ -7622,7 +7623,8 @@
     "previewFailed": "このサウンドを再生できませんでした。別のファイルを試すか、元のトーンにリセットしてください。",
     "connectionLost": "無線リンクが失われました",
     "batteryLow": "低バッテリー",
-    "diagnosticError": "診断エラー"
+    "diagnosticError": "診断エラー",
+    "connectionGained": "無線リンクが復旧しました"
   },
   "operationalAlerts": {
     "batteryLowTitle": "{{name}}バッテリー残量不足",
@@ -7630,7 +7632,9 @@
     "silenceEscalationTitle": "{{name}}はまだ静かです",
     "silenceEscalationBody": "{{minutes}}分間聞こえませんでした",
     "linkDownTitle": "{{protocol}} LINK DOWN",
-    "linkDownBody": "無線接続が切断され、再接続に失敗しました"
+    "linkDownBody": "無線接続が切断され、再接続に失敗しました",
+    "linkUpTitle": "{{protocol}} リンクが復元されました",
+    "linkUpBody": "無線接続がオンラインに戻りました"
   },
   "incidentPanel": {
     "title": "緊急事態",

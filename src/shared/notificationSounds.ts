@@ -7,6 +7,7 @@ export const NOTIFICATION_SOUND_EVENTS = [
   'mecpEas',
   'mecpSiren',
   'connectionLost',
+  'connectionGained',
   'batteryLow',
   'diagnosticError',
 ] as const;
