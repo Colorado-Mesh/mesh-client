@@ -49,7 +49,9 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 
 | Name                                  | License type    | Defined version | Installed version | Link                                                                                 |
 | :------------------------------------ | :-------------- | :-------------- | :---------------- | :----------------------------------------------------------------------------------- |
+| @ast-grep/cli                         | MIT             | ^0.51.3         | 0.51.3            | git+https://github.com/ast-grep/ast-grep.git                                         |
 | @axe-core/react                       | MPL-2.0         | ^4.14.1         | 4.14.1            | git+https://github.com/dequelabs/axe-core-npm.git                                    |
+| @colbymchenry/codegraph               | MIT             | ^1.6.7          | 1.6.7             | git+https://github.com/colbymchenry/codegraph.git                                    |
 | @eslint/js                            | MIT             | ^10.0.1         | 10.0.1            | git+https://github.com/eslint/eslint.git                                             |
 | @liamcottle/meshcore.js               | MIT             | ^1.15.1         | 1.15.1            | git+https://github.com/meshcore-dev/meshcore.js.git                                  |
 | @jsr/meshtastic__core                 | n/a             | ^2.6.6          | 2.6.6             | n/a                                                                                  |
