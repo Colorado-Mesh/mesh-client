@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/mecp-org/MECP/main/freetext/schema.json",
+  "title": "MECP freetext conformance suite (schemaVersion 2)",
+  "description": "Root schema validates tests.json. Use $defs/canonicalFile for canonical.json. An absent expect key or a null value means that convention did not decode — compare every convention, not only the keys listed. expect: null means input is not an MECP message.",
+  "$defs": {
+    "gps": {
+      "type": "object",
+      "properties": {
+        "lat": { "type": "number" },
+        "lon": { "type": "number" }
+      },
+      "required": ["lat", "lon"],
+      "additionalProperties": false
+    },
+    "conventionValue": {
+      "type": "object",
+      "description": "Decoded convention value, or null when that convention does not decode.",
+      "properties": {
+        "appDesignator": {
+          "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+        },
+        "gps": {
+          "oneOf": [{ "$ref": "#/$defs/gps" }, { "type": "null" }]
+        },
+        "timestamp": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+              "description": "HH:MM"
+            },
+            { "type": "null" }
+          ]
+        },
+        "language": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$"
+            },
+            { "type": "null" }
+          ]
+        },
+        "callsign": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Z0-9]+(?:/[A-Z0-9]+)*$",
+              "maxLength": 12
+            },
+            { "type": "null" }
+          ]
+        },
+        "reference": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            },
+            { "type": "null" }
+          ]
+        },
+        "pax": {
+          "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "duration": {
+          "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        }
+      },
+      "additionalProperties": false
+    },
+    "expect": {
+      "description": "Whole decode of input. Absent key or null = not decoded. expect null = not an MECP message.",
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/conventionValue" }]
+    },
+    "testCase": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "input": { "type": "string", "minLength": 1 },
+        "expect": { "$ref": "#/$defs/expect" }
+      },
+      "required": ["title", "input", "expect"],
+      "additionalProperties": false
+    },
+    "canonicalCase": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "input": { "type": "string", "minLength": 1 },
+        "canonical": {
+          "description": "§6.6 canonical form, or null if input is not an MECP message.",
+          "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+        }
+      },
+      "required": ["title", "input", "canonical"],
+      "additionalProperties": false
+    },
+    "testsFile": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/testCase" }
+    },
+    "canonicalFile": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/canonicalCase" }
+    }
+  },
+  "$ref": "#/$defs/testsFile"
+}

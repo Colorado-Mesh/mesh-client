@@ -1,4 +1,28 @@
 {
+  "language": "fr",
+  "language_name": "Français",
+  "language_name_en": "French",
+  "language_name_latin": "Français",
+  "flag_emoji": "🇫🇷",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "MAYDAY",
+      "label": "MAYDAY / Danger de mort"
+    },
+    "1": {
+      "local": "URGENT",
+      "label": "URGENT / Critique"
+    },
+    "2": {
+      "local": "SÉCURITÉ",
+      "label": "SÉCURITÉ / Important"
+    },
+    "3": {
+      "local": "ROUTINE",
+      "label": "ROUTINE / Normal"
+    }
+  },
   "categories": {
     "M": {
       "name": "Médical",
@@ -170,5 +194,9 @@
     "B01": "Balise de détresse automatique active — l'expéditeur peut ne pas répondre",
     "B02": "Balise confirmée — réduire la fréquence d'émission",
     "B03": "Annuler la balise — je vais bien"
-  }
+  },
+  "ui": {
+    "unknown_code": "Code inconnu"
+  },
+  "deprecations": {}
 }

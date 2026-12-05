@@ -1,4 +1,28 @@
 {
+  "language": "tr",
+  "language_name": "Türkçe",
+  "language_name_en": "Turkish",
+  "language_name_latin": "Türkçe",
+  "flag_emoji": "🇹🇷",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "İMDAT",
+      "label": "MAYDAY / Hayati tehlike"
+    },
+    "1": {
+      "local": "ACİL",
+      "label": "URGENT / Zaman kritik"
+    },
+    "2": {
+      "local": "GÜVENLİK",
+      "label": "SAFETY / Önemli"
+    },
+    "3": {
+      "local": "RUTİN",
+      "label": "ROUTINE / Normal"
+    }
+  },
   "categories": {
     "M": {
       "name": "Tıbbi",
@@ -170,5 +194,9 @@
     "B01": "Otomatik tehlike işareti etkin — gönderen yanıt veremeyebilir",
     "B02": "İşaret onaylandı — iletim sıklığını azalt",
     "B03": "İşareti iptal et — iyiyim"
-  }
+  },
+  "ui": {
+    "unknown_code": "Bilinmeyen kod"
+  },
+  "deprecations": {}
 }

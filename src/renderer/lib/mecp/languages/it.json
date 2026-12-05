@@ -1,4 +1,28 @@
 {
+  "language": "it",
+  "language_name": "Italiano",
+  "language_name_en": "Italian",
+  "language_name_latin": "Italiano",
+  "flag_emoji": "🇮🇹",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "MAYDAY",
+      "label": "MAYDAY / Pericolo di vita"
+    },
+    "1": {
+      "local": "URGENTE",
+      "label": "URGENTE / Tempo critico"
+    },
+    "2": {
+      "local": "SICUREZZA",
+      "label": "SICUREZZA / Importante"
+    },
+    "3": {
+      "local": "ROUTINE",
+      "label": "ROUTINE / Normale"
+    }
+  },
   "categories": {
     "M": {
       "name": "Medico",
@@ -170,5 +194,9 @@
     "B01": "Faro di soccorso automatico attivo — il mittente potrebbe non rispondere",
     "B02": "Faro confermato — ridurre la frequenza di trasmissione",
     "B03": "Annulla faro — sto bene"
-  }
+  },
+  "ui": {
+    "unknown_code": "Codice sconosciuto"
+  },
+  "deprecations": {}
 }

@@ -176,7 +176,7 @@
     "electron-updater": "^6.8.11",
     "emoji-picker-element": "^1.30.0",
     "esptool-js": "^0.7.1",
-    "i18next": "^27.2.10",
+    "i18next": "^27.2.11",
     "js-md5": "^0.11.0",
     "jsqr": "^1.4.0",
     "jszip": "^3.10.2",
@@ -192,7 +192,7 @@
     "readable-stream": "^4.8.0",
     "semver": "^7.8.6",
     "systeminformation": "^5.33.31",
-    "undici": "^8.14.0",
+    "undici": "^8.14.1",
     "ws": "^8.21.0"
   },
   "devDependencies": {

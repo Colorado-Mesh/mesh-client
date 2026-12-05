@@ -1,7 +1,34 @@
 {
-  "protocolVersion": "1.4.1",
+  "protocolVersion": "1.5.0",
   "schemaVersion": 2,
-  "generatedAt": "2026-11-20T01:39:42.805Z",
+  "meaningChanges": true,
+  "generatedAt": "2026-12-05T01:51:53.983Z",
   "tests": "tests.json",
-  "patterns": "patterns.json"
+  "canonical": "canonical.json",
+  "patterns": "patterns.json",
+  "schema": "schema.json",
+  "languages": "languages/",
+  "languagePacks": {
+    "cs.json": "8bf7e850856e3718a3e4051b1012fe73c016814f4da8837dd0e13994d9912301",
+    "de.json": "fc804ab241bf890b416ec25aa850dbb561fdd3e9334a2dff6f20539383939c96",
+    "el.json": "91b604d3aed2eada6d85f316782d22d405c821bf1ef6f6fc7f98f0ab24c3bdae",
+    "en.json": "db1b2ae43a48b2f7f5ff7704908c9a9752d6d9a06622a0ca0c150443d2cd13a1",
+    "es.json": "7198a7ed48f0c9a974925a0e0811036943a4a1fd531848b28676b7e209b72e0b",
+    "fa.json": "f11479a10bbe457b59b3dbabd15bbce00a7072fd93d740727c3845818154e40c",
+    "fr.json": "b7b78da297922fd1f6e3403249050b662a2a66cb12721d27e52c9e1623a29e99",
+    "it.json": "f21bad36dd6e3fdd0c16b06184e74e181d1cb3cb99c2b1713c171da408729315",
+    "ja.json": "471d1acb2e4a1febe6266a34d2c368cad2307b0f4c3cf1abcc25f1f348ea3e37",
+    "nl.json": "64cb5dc6aa234ea1b725cfb6dca13bf4fc7c19b004933c56527866ab02dc3b69",
+    "no.json": "c7266d5f6060c0f5fb4ef53c1887901163e51f7a8c0a0848a19e1bb51e4a90b8",
+    "pl.json": "a090c90ec19bbbda61860395beacc5da0ee0f4adf3a5d86d569ccc7cd8db683c",
+    "pt.json": "8001ad2a5df8a9dd29b48195073b770540f16adc545671d636beddc65f571d2b",
+    "ru.json": "1b719545d4209089b301ef8c40c13d716968ff616998cfe18dfedc451974bfd6",
+    "sk.json": "2ec0ccbd573a164aa70afac1c268557194dcbae3bcc00d3c4573056637563965",
+    "sr.json": "da60b4329e43a23bb8eb054463aebf75459ae204a4838d43c41faadb3f691482",
+    "sv.json": "735d8f4cea3fa2df500ede4790bd426bbf946819cb7e4a05d6e43cedc3262762",
+    "tr.json": "221d4c30d15ecf5e0e8745f7441930fa62b225cc47a5089d4686ca0732fe0128",
+    "uk.json": "43aade53b9c0fad5b28ad6ea650c4f4f42b8f7aec3ca56c68328ba2ddbcfe03c",
+    "zh-cn.json": "003af9ef0412af59bed3430aadfa1f2691bcb15419032b24593459678b9dc92e",
+    "zh-tw.json": "580a5a873ff89e5bfa1e5aa59ea4eef6e335646637edf9e73c7e1f2d60ccbc2d"
+  }
 }

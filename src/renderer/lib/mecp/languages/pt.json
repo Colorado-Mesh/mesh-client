@@ -1,4 +1,28 @@
 {
+  "language": "pt",
+  "language_name": "Português",
+  "language_name_en": "Portuguese",
+  "language_name_latin": "Português",
+  "flag_emoji": "🇵🇹",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "MAYDAY",
+      "label": "MAYDAY / Risco de vida"
+    },
+    "1": {
+      "local": "URGENTE",
+      "label": "URGENTE / Crítico no tempo"
+    },
+    "2": {
+      "local": "SEGURANÇA",
+      "label": "SEGURANÇA / Importante"
+    },
+    "3": {
+      "local": "ROTINA",
+      "label": "ROTINA / Normal"
+    }
+  },
   "categories": {
     "M": {
       "name": "Médico",
@@ -170,5 +194,9 @@
     "B01": "Baliza de socorro automática ativa — remetente pode não responder",
     "B02": "Baliza confirmada — reduzir frequência de transmissão",
     "B03": "Cancelar baliza — estou bem"
-  }
+  },
+  "ui": {
+    "unknown_code": "Código desconhecido"
+  },
+  "deprecations": {}
 }

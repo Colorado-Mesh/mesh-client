@@ -1,5 +1,5 @@
 /**
- * MECP 1.4.1 freetext conformance — mirrors mecp-org/MECP scripts/check-freetext.mjs
+ * MECP 1.5.0 freetext conformance — mirrors mecp-org/MECP scripts/check-freetext.mjs
  * against vendored freetext/tests.json and patterns.json.
  *
  * Upstream cases use `{ title, input, expect }` (manifest schemaVersion 2):
@@ -54,7 +54,7 @@ function decodeMessageConventions(input: string): Record<string, unknown> | null
   return got;
 }
 
-describe('MECP 1.4.1 freetext patterns fixture', () => {
+describe('MECP 1.5.0 freetext patterns fixture', () => {
   it('keeps every pattern string loadable from patterns.json', () => {
     expect(typeof patterns.message.decode).toBe('string');
     expect(MESSAGE_ENVELOPE_RE.test('MECP/1/T05')).toBe(true);
@@ -71,11 +71,14 @@ describe('MECP 1.4.1 freetext patterns fixture', () => {
       schemaVersion: number;
       tests: string;
       patterns: string;
+      schema?: string;
     };
-    expect(manifest.protocolVersion).toBe('1.4.1');
+    expect(manifest.protocolVersion).toBe('1.5.0');
     expect(manifest.schemaVersion).toBe(2);
     expect(manifest.tests).toBe('tests.json');
     expect(manifest.patterns).toBe('patterns.json');
+    expect(manifest.schema).toBe('schema.json');
+    expect(readFileSync(join(ROOT, 'freetext/schema.json'), 'utf8').length).toBeGreaterThan(0);
   });
 
   it('drops seconds from duration encode patterns (1.4.0+)', () => {
@@ -88,7 +91,7 @@ describe('MECP 1.4.1 freetext patterns fixture', () => {
   });
 });
 
-describe('MECP 1.4.1 freetext conformance (upstream tests.json)', () => {
+describe('MECP 1.5.0 freetext conformance (upstream tests.json)', () => {
   it.each(CASES)('$title', (t) => {
     const got = decodeMessageConventions(t.input);
     if (t.expect === null) {
