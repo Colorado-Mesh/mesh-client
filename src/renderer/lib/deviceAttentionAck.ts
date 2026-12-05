@@ -3,7 +3,8 @@
  *
  * Visiting Device acknowledges the **active** protocol’s attention episode so
  * the rail marker clears while Connection panel still shows underlying loss.
- * Ack clears when that protocol’s raw attention returns to false (re-arm).
+ * Ack clears when that protocol’s raw attention transitions to false (re-arm),
+ * via {@link syncDeviceAttentionRawTransitions} — not during visibility reads.
  */
 
 import type { MeshProtocol } from './types';
@@ -16,15 +17,59 @@ const acknowledgedByProtocol: Record<MeshProtocol, boolean> = {
   meshcom: false,
 };
 
+/** Last observed raw attention (for false-transition ack clear). */
+const lastRawByProtocol: Record<MeshProtocol, boolean> = {
+  meshtastic: false,
+  meshcore: false,
+  reticulum: false,
+  meshcom: false,
+};
+
+let ackVersion = 0;
+const ackListeners = new Set<() => void>();
+
+function bumpAckVersion(): void {
+  ackVersion += 1;
+  for (const listener of ackListeners) listener();
+}
+
+/** Subscribe for React `useSyncExternalStore` when ack latches change. */
+export function subscribeDeviceAttentionAck(onStoreChange: () => void): () => void {
+  ackListeners.add(onStoreChange);
+  return () => {
+    ackListeners.delete(onStoreChange);
+  };
+}
+
+export function getDeviceAttentionAckVersion(): number {
+  return ackVersion;
+}
+
+/**
+ * Clear per-protocol ack when raw attention transitions to false so a later
+ * true episode re-arms even if no render observed the false value.
+ */
+export function syncDeviceAttentionRawTransitions(
+  rawByProtocol: Readonly<Record<MeshProtocol, boolean>>,
+): void {
+  let cleared = false;
+  for (const protocol of REGISTERED_MESH_PROTOCOLS) {
+    const raw = rawByProtocol[protocol];
+    if (!raw && lastRawByProtocol[protocol]) {
+      acknowledgedByProtocol[protocol] = false;
+      cleared = true;
+    }
+    lastRawByProtocol[protocol] = raw;
+  }
+  if (cleared) bumpAckVersion();
+}
+
 /** Whether ZapOff should show for one protocol given live attention. */
 export function deviceAttentionVisible(
   protocol: MeshProtocol,
   rawNeedsAttention: boolean,
 ): boolean {
-  if (!rawNeedsAttention) {
-    acknowledgedByProtocol[protocol] = false;
-    return false;
-  }
+  if (!rawNeedsAttention) return false;
   return !acknowledgedByProtocol[protocol];
 }
 
@@ -32,6 +77,7 @@ export function deviceAttentionVisible(
 export function visibleDeviceAttentionByProtocol(
   rawByProtocol: Readonly<Record<MeshProtocol, boolean>>,
 ): Record<MeshProtocol, boolean> {
+  syncDeviceAttentionRawTransitions(rawByProtocol);
   const out = emptyAttentionRecord();
   for (const protocol of REGISTERED_MESH_PROTOCOLS) {
     out[protocol] = deviceAttentionVisible(protocol, rawByProtocol[protocol]);
@@ -48,7 +94,9 @@ export function anyDeviceAttentionVisible(
 
 /** Call when the user arrives on Device for the given protocol. */
 export function acknowledgeDeviceAttention(protocol: MeshProtocol): void {
+  if (acknowledgedByProtocol[protocol]) return;
   acknowledgedByProtocol[protocol] = true;
+  bumpAckVersion();
 }
 
 export function emptyAttentionRecord(): Record<MeshProtocol, boolean> {
@@ -64,7 +112,10 @@ export function emptyAttentionRecord(): Record<MeshProtocol, boolean> {
 export function resetDeviceAttentionAckForTests(): void {
   for (const protocol of REGISTERED_MESH_PROTOCOLS) {
     acknowledgedByProtocol[protocol] = false;
+    lastRawByProtocol[protocol] = false;
   }
+  ackVersion = 0;
+  ackListeners.clear();
 }
 
 /** Test helper — current ack latch for one protocol. */

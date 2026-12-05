@@ -376,6 +376,42 @@ describe('useOperationalAlerts', () => {
       expect(playMessageNotification).not.toHaveBeenCalledWith('connectionGained');
     });
 
+    it('does not arm link-up for reconnect without connectionLoss', () => {
+      const { rerender } = setup({ links: link('configured', false) });
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: link('reconnecting', false),
+        settings: defaults,
+      });
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: link('configured', false),
+        settings: defaults,
+      });
+      expect(playMessageNotification).not.toHaveBeenCalledWith('connectionGained');
+    });
+
+    it('still plays link-up after unexpected drop when notifyOnLinkDown is off', () => {
+      const settings = { ...defaults, notifyOnLinkDown: false };
+      const { rerender } = setup({ links: link('configured', false), settings });
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: link('disconnected', true),
+        settings,
+      });
+      expect(notificationSpy).not.toHaveBeenCalled();
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: link('configured', false),
+        settings,
+      });
+      expect(playMessageNotification).toHaveBeenCalledWith('connectionGained');
+    });
+
     it('skips connectionGained sound when master sound notifications are muted', () => {
       localStorage.setItem(CHAT_NOTIF_MUTED_STORAGE_KEY, '1');
       const { rerender } = setup({ links: link('configured', false) });

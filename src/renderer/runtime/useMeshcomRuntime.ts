@@ -233,6 +233,10 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const isReconnectingRef = useRef(false);
   /** True while a reconnect owner is inside openMeshComTransport / attach. */
   const reconnectOpenInFlightRef = useRef(false);
+  /** Generation for the reconnect open that currently owns reconnectOpenInFlightRef. */
+  const reconnectOpenOwnerGenRef = useRef(0);
+  /** Live RF transport slot to retire on BLE reconnect before opening a replacement. */
+  const lastRfTransportIdRef = useRef<string | null>(null);
   const serialNeedsReselectRef = useRef(false);
   /** Bumped to invalidate in-flight opens so a failed open cannot tear down a newer session. */
   const rfOpenGenerationRef = useRef(0);
@@ -416,6 +420,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       const driverId = driverIdentityIdRef.current;
       driverIdentityIdRef.current = null;
       connectionParamsRef.current = null;
+      lastRfTransportIdRef.current = null;
       if (opts?.disconnectDriver !== false && driverId) {
         await connectionDriver.disconnect(driverId).catch((e: unknown) => {
           console.debug('[useMeshcomRuntime] disconnect ' + errLikeToLogString(e));
@@ -872,6 +877,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           blePeripheralId: type === 'ble' ? blePeripheralId : undefined,
           serialPortId: selectedSerialPortId,
         };
+        lastRfTransportIdRef.current = opened.transportId;
         await attachRfSession(opened.driverIdentityId, type);
       } catch (err) {
         if (openGen !== rfOpenGenerationRef.current) {
@@ -886,6 +892,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           throw err;
         }
         console.warn('mcL1184 [useMeshcomRuntime] connect failed ' + errLikeToLogString(err));
+        if (opened?.transportId && lastRfTransportIdRef.current === opened.transportId) {
+          lastRfTransportIdRef.current = null;
+        }
         await handleRfConnectFailure(type, opened?.driverIdentityId, opened?.transportId);
         throw err;
       }
@@ -939,6 +948,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             rfType: 'serial',
             serialPortId: persistOpenedMeshcomSerialPort(opened.handle, lastSerialPortId),
           };
+          lastRfTransportIdRef.current = opened.transportId;
           await attachRfSession(opened.driverIdentityId, 'serial');
         } catch (err) {
           if (openGen !== rfOpenGenerationRef.current) {
@@ -951,6 +961,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
               });
             }
             throw err;
+          }
+          if (opened?.transportId && lastRfTransportIdRef.current === opened.transportId) {
+            lastRfTransportIdRef.current = null;
           }
           await handleRfConnectFailure('serial', opened?.driverIdentityId, opened?.transportId);
           if (isMeshcomSerialNeedsReselectError(err)) {
@@ -988,14 +1001,29 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         rfReconnectRef.current.beginAttempt(attempt);
         const run = async () => {
           rfReconnectRef.current.beginOpening();
+          const openGen = ++rfOpenGenerationRef.current;
+          reconnectOpenOwnerGenRef.current = openGen;
           reconnectOpenInFlightRef.current = true;
           let openedTransportId: string | undefined;
-          const openGen = ++rfOpenGenerationRef.current;
           try {
             // Preserve attempt budget — prepareRfConnect without this resets to 0 and cancels
             // the reconnect controller (reconnect storm on Windows Web Serial).
             await prepareRfConnect(params.rfType, { preserveReconnectState: true });
             if (openGen !== rfOpenGenerationRef.current) return;
+            // Retire the lost BLE slot before opening a replacement so HELLO/connectGatt
+            // is not racing a zombie GATT session. Scope to that transport id only.
+            if (params.rfType === 'ble') {
+              const lostTransportId = lastRfTransportIdRef.current;
+              lastRfTransportIdRef.current = null;
+              if (lostTransportId) {
+                await connectionDriver.disconnectTransport(lostTransportId).catch((e: unknown) => {
+                  console.debug(
+                    '[useMeshcomRuntime] lost BLE slot retire ' + errLikeToLogString(e),
+                  );
+                });
+              }
+              if (openGen !== rfOpenGenerationRef.current) return;
+            }
             const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
             if (openGen !== rfOpenGenerationRef.current) return;
             const opened = await openMeshComTransport(params.rfType, {
@@ -1025,6 +1053,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
                 serialPortId: persistOpenedMeshcomSerialPort(opened.handle, params.serialPortId),
               };
             }
+            lastRfTransportIdRef.current = opened.transportId;
             await attachRfSession(opened.driverIdentityId, params.rfType);
           } catch (err) {
             if (openGen !== rfOpenGenerationRef.current) {
@@ -1044,6 +1073,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
               `mcL1185 [useMeshcomRuntime] reconnect attempt=${attempt} ${errLikeToLogString(err)}`,
             );
             if (openedTransportId) {
+              if (lastRfTransportIdRef.current === openedTransportId) {
+                lastRfTransportIdRef.current = null;
+              }
               await connectionDriver.disconnectTransport(openedTransportId).catch((e: unknown) => {
                 console.debug('[useMeshcomRuntime] reconnect teardown ' + errLikeToLogString(e));
               });
@@ -1089,7 +1121,10 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
               );
             }
           } finally {
-            reconnectOpenInFlightRef.current = false;
+            // Only the current open owner may clear the in-flight marker.
+            if (reconnectOpenOwnerGenRef.current === openGen) {
+              reconnectOpenInFlightRef.current = false;
+            }
           }
         };
         void run();
@@ -1223,10 +1258,17 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       }
       // Reconnect owner tearing down / backing off: this GATT drop is its own disconnectGatt,
       // not a new link loss — re-entering would restart the cycle (Meshtastic #1142 parity).
-      // While reconnectOpenInFlightRef is true, an unexpected drop should dirty via lost handler.
       if (isReconnectingRef.current && !reconnectOpenInFlightRef.current) {
         console.debug(
           '[useMeshcomRuntime] Noble BLE disconnected — skip (reconnect owner teardown in progress)',
+        );
+        return;
+      }
+      // Mid-open drop or owner HELLO/connectGatt cleanup: the open failure path owns retry
+      // backoff. Calling handleConnectionLost here would markDirty and restart the cycle.
+      if (reconnectOpenInFlightRef.current) {
+        console.debug(
+          '[useMeshcomRuntime] Noble BLE disconnected — skip (reconnect open in flight)',
         );
         return;
       }

@@ -79,6 +79,7 @@ import {
   getReticulumBleBondDesyncActive,
   setReticulumBleBondDesyncActive,
 } from '@/renderer/lib/reticulum/reticulumBleBondDesync';
+import { getReticulumBleConnectGraceExpiresAt } from '@/renderer/lib/reticulum/reticulumBleConnectGrace';
 import { fetchReticulumConfigAudit } from '@/renderer/lib/reticulum/reticulumConfigAudit';
 import { RETICULUM_CONFIGURED_EVENT } from '@/renderer/lib/reticulum/reticulumConfiguredEvent';
 import {
@@ -807,7 +808,9 @@ export function useReticulumRuntime(): ProtocolRuntime {
   }, [identityId, selfLxmfHash, syncSelfNodeFromIdentityStatus]);
 
   const refreshLocalInterfacesFromSidecar = useCallback(async () => {
-    const generation = queueRefreshGenerationRef.current;
+    // Monotonic request id: only the latest refresh may write attention / queue / ref.
+    // On failure we do not write — existing attention is preserved.
+    const generation = ++queueRefreshGenerationRef.current;
     const [interfaces, osSerialPorts] = await Promise.all([
       fetchReticulumInterfaces(),
       fetchReticulumSerialPorts(),
@@ -821,8 +824,12 @@ export function useReticulumRuntime(): ProtocolRuntime {
       void clearReticulumBleBondIssuesForOnlineInterfaces(newlyOnlineBle);
     }
     setQueueStatus(aggregateReticulumLocalRfTxQueue(interfaces));
+    const bleConnectGraceExpiresAt = getReticulumBleConnectGraceExpiresAt();
     setLocalInterfaceNeedsAttention(
-      collectReticulumInterfaceAlerts(interfaces, osSerialPorts).length > 0,
+      collectReticulumInterfaceAlerts(interfaces, osSerialPorts, {
+        bleConnectGraceExpiresAt,
+        now: Date.now(),
+      }).length > 0,
     );
     return { interfaces, osSerialPorts };
   }, [setQueueStatus]);
@@ -2682,7 +2689,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
         try {
           // Propagate rate-limit so we can back off; other refreshLocalInterfaces
           // callers keep the cached-fallback default.
-          const generation = queueRefreshGenerationRef.current;
+          const generation = ++queueRefreshGenerationRef.current;
           const [interfaces, osSerialPorts] = await Promise.all([
             fetchReticulumInterfaces({ propagateRateLimit: true }),
             fetchReticulumSerialPorts({ propagateRateLimit: true }),
@@ -2697,8 +2704,12 @@ export function useReticulumRuntime(): ProtocolRuntime {
           }
           const queueAgg = aggregateReticulumLocalRfTxQueue(interfaces);
           setQueueStatus(queueAgg);
+          const bleConnectGraceExpiresAt = getReticulumBleConnectGraceExpiresAt();
           setLocalInterfaceNeedsAttention(
-            collectReticulumInterfaceAlerts(interfaces, osSerialPorts).length > 0,
+            collectReticulumInterfaceAlerts(interfaces, osSerialPorts, {
+              bleConnectGraceExpiresAt,
+              now: Date.now(),
+            }).length > 0,
           );
           const health = { interfaces, osSerialPorts };
           const peerCount = useReticulumPeerStore.getState().peers.size;

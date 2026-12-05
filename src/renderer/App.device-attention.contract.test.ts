@@ -10,21 +10,26 @@ import { describe, expect, it } from 'vitest';
 const APP_SOURCE = readFileSync(join(import.meta.dirname, 'App.tsx'), 'utf-8');
 
 describe('App device attention ZapOff wiring (source contract)', () => {
-  it('acknowledges device attention for the active protocol on Device select', () => {
+  it('acknowledges device attention on committed Device navigation (shared path)', () => {
     expect(APP_SOURCE).toContain("from './lib/deviceAttentionAck'");
     expect(APP_SOURCE).toContain('acknowledgeDeviceAttention');
     expect(APP_SOURCE).toContain('visibleDeviceAttentionByProtocol');
     expect(APP_SOURCE).toContain('anyDeviceAttentionVisible');
     expect(APP_SOURCE).toMatch(
-      /handleNavSectionSelect[\s\S]*?id === 'device'[\s\S]*?acknowledgeDeviceAttention\(protocol\)/,
+      /activeNavSection\?\.id !== 'device'[\s\S]*?acknowledgeDeviceAttention\(protocol\)/,
     );
+    expect(APP_SOURCE).toContain('subscribeDeviceAttentionAck');
+    const navSelectStart = APP_SOURCE.indexOf('const handleNavSectionSelect = useCallback');
+    expect(navSelectStart).toBeGreaterThan(-1);
+    const navSelectSlice = APP_SOURCE.slice(navSelectStart, navSelectStart + 800);
+    expect(navSelectSlice).not.toContain('acknowledgeDeviceAttention');
   });
 
   it('gates rail deviceAttention to the active protocol and aggregates tray attention', () => {
     expect(APP_SOURCE).toContain('buildDeviceAttentionByProtocol');
     expect(APP_SOURCE).toContain('attentionByProtocol');
     expect(APP_SOURCE).toMatch(
-      /const deviceAttention = _deviceAttentionAckGeneration >= 0 && attentionByProtocol\[protocol\]/,
+      /const deviceAttention = deviceAttentionAckVersion >= 0 && attentionByProtocol\[protocol\]/,
     );
     expect(APP_SOURCE).toMatch(
       /const trayConnectionAttention = anyDeviceAttentionVisible\(attentionByProtocol\)/,

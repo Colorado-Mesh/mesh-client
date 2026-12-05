@@ -177,7 +177,14 @@ export function useOperationalAlerts({
 
     for (const link of links) {
       const previous = prevStatus.get(link.key);
-      if (previous === link.status) continue;
+      if (previous === link.status) {
+        // Manual disconnect can clear connectionLoss without a status change — drop the
+        // recovery latch so a later intentional reconnect does not play link-up.
+        if (!isLinkUp(link.status) && link.connectionLoss !== true) {
+          needsUpSound.set(link.key, false);
+        }
+        continue;
+      }
       prevStatus.set(link.key, link.status);
 
       const pending = timers.get(link.key);
@@ -205,7 +212,10 @@ export function useOperationalAlerts({
       const isReconnectInProgress = link.status === 'reconnecting' || link.status === 'connecting';
       // Keep the "was up" latch through reconnect attempts so exhaustion still alerts.
       if (isReconnectInProgress) {
-        if (wasUp.get(link.key) === true) {
+        if (
+          link.connectionLoss === true &&
+          (wasUp.get(link.key) === true || needsUpSound.get(link.key) === true)
+        ) {
           needsUpSound.set(link.key, true);
         }
         continue;
@@ -217,14 +227,18 @@ export function useOperationalAlerts({
         isManualDisconnect: link.connectionLoss !== true,
         isReconnectInProgress,
       });
+      // Arm recovery before the link-down preference check so muted down still gets link-up.
+      if (fire) {
+        needsUpSound.set(link.key, true);
+      } else if (link.connectionLoss !== true) {
+        needsUpSound.set(link.key, false);
+      }
       if (!fire || !settings.notifyOnLinkDown) {
         wasUp.set(link.key, false);
-        if (link.connectionLoss !== true) needsUpSound.set(link.key, false);
         continue;
       }
 
       const label = link.label;
-      needsUpSound.set(link.key, true);
       timers.set(
         link.key,
         setTimeout(() => {

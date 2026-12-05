@@ -58,6 +58,19 @@ describe('useMeshcomRuntime reconnect hardening (regression)', () => {
     expect(body).toMatch(
       /isReconnectingRef\.current && !reconnectOpenInFlightRef\.current[\s\S]*?reconnect owner teardown in progress[\s\S]*?return;/,
     );
+    expect(body).toMatch(
+      /reconnectOpenInFlightRef\.current[\s\S]*?reconnect open in flight[\s\S]*?return;/,
+    );
+  });
+
+  it('retires the lost BLE transport before reconnect open and owns in-flight clear', () => {
+    const body = extractUseCallbackBody(SOURCE, 'attemptReconnect');
+    expect(body).toMatch(
+      /params\.rfType === 'ble'[\s\S]*?disconnectTransport\(lostTransportId\)[\s\S]*?openMeshComTransport/,
+    );
+    expect(body).toMatch(
+      /reconnectOpenOwnerGenRef\.current === openGen[\s\S]*?reconnectOpenInFlightRef\.current = false/,
+    );
   });
 
   it('prepareRfConnect preserve keeps ZapOff armed (reconnecting + connectionLoss)', () => {

@@ -396,7 +396,7 @@
     "nodeSilenceAlertMinutesHint": "Leave blank to use each protocol’s stale threshold. Escalation fires at 2× this value.",
     "nodeBatteryLowThreshold": "Battery-low threshold (%)",
     "notifyOnLinkDown": "Disconnection alert sound",
-    "notifyOnLinkUp": "Connection alert sound",
+    "notifyOnLinkUp": "Connection alert sound and desktop notification",
     "notifyOnDiagnosticErrors": "Notify on new diagnostics errors",
     "notifyOnDiagnosticErrorsHint": "Desktop notification and sound when a new error-severity diagnostic appears for the active protocol. Existing rows do not replay on launch.",
     "mecpRepeatAlertMinutes": "Repeat unseen MAYDAY/URGENT alert (minutes)",

@@ -394,6 +394,8 @@ import { resolveDetailModalProtocol } from './lib/detailModalProtocol';
 import {
   acknowledgeDeviceAttention,
   anyDeviceAttentionVisible,
+  getDeviceAttentionAckVersion,
+  subscribeDeviceAttentionAck,
   visibleDeviceAttentionByProtocol,
 } from './lib/deviceAttentionAck';
 import { connectionDriver } from './lib/drivers/ConnectionDriver';
@@ -940,7 +942,6 @@ function AppContent() {
   });
   const [roomsLastReadRevision, setRoomsLastReadRevision] = useState(0);
   /** Bumps when Device ack clears ZapOff so attention maps recompute without raw-signal change. */
-  const [deviceAttentionAckEpoch, setDeviceAttentionAckEpoch] = useState(0);
   const [meshcoreMutedViewsRevision, setMeshcoreMutedViewsRevision] = useState(0);
   const [logPanelVisible, setLogPanelVisible] = useState(readLogPanelVisible);
   const prevMeshtasticMsgCountRef = useRef(0);
@@ -2948,6 +2949,18 @@ function AppContent() {
     if (activePanelIndex === INCIDENT_PANEL_INDEX) useIncidentStore.getState().markAllSeen();
   }, [activePanelIndex]);
 
+  // Acknowledge Device ZapOff on any committed navigation into Device (rail, Connection,
+  // launcher, pins, restored protocol tabs). A new loss while Device is already open
+  // stays visible (effect deps do not re-fire). Ack store bumps trigger re-render.
+  useEffect(() => {
+    if (activeNavSection?.id !== 'device') return;
+    acknowledgeDeviceAttention(protocol);
+  }, [activeNavSection?.id, protocol]);
+  const deviceAttentionAckVersion = useSyncExternalStore(
+    subscribeDeviceAttentionAck,
+    getDeviceAttentionAckVersion,
+  );
+
   const handleNavSectionSelect = useCallback(
     (id: NavSectionId) => {
       // Same guard as handleTabSelect: sections are scoped to the displayed
@@ -2956,11 +2969,6 @@ function AppContent() {
       if (protocolSwitchPending) return;
       const section = navSections.find((s) => s.id === id);
       if (!section) return;
-      // Visiting Device clears ZapOff for the active protocol (Incident markAllSeen parity).
-      if (id === 'device') {
-        acknowledgeDeviceAttention(protocol);
-        setDeviceAttentionAckEpoch((n) => n + 1);
-      }
       setActiveTab(
         resolveSectionTargetTab(section, lastPanelBySectionRef.current.get(`${protocol}:${id}`)),
       );
@@ -5721,11 +5729,9 @@ function AppContent() {
       takRemoteStatus,
     ],
   );
-  // deviceAttentionAckEpoch is a re-render latch after acknowledgeDeviceAttention;
-  // keep a read so the state update is not DCE'd as unused.
-  const _deviceAttentionAckGeneration = deviceAttentionAckEpoch;
+  // deviceAttentionAckVersion (useSyncExternalStore) re-renders after Device ack bumps.
   const attentionByProtocol = visibleDeviceAttentionByProtocol(attentionByProtocolRaw);
-  const deviceAttention = _deviceAttentionAckGeneration >= 0 && attentionByProtocol[protocol];
+  const deviceAttention = deviceAttentionAckVersion >= 0 && attentionByProtocol[protocol];
   const trayConnectionAttention = anyDeviceAttentionVisible(attentionByProtocol);
   useAppTrayUnreadSync(
     meshtasticChatUnread,
