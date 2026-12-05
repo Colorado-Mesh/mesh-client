@@ -14,7 +14,12 @@ export function getMqttBrokerRawInterest(): number {
   return brokerRawListenerRefcount;
 }
 
+/** Clear interest after renderer reload so stale +1 from a previous session cannot stick. */
+export function resetMqttBrokerRawInterest(): void {
+  brokerRawListenerRefcount = 0;
+}
+
 /** @internal */
 export function resetMqttBrokerRawInterestForTests(): void {
-  brokerRawListenerRefcount = 0;
+  resetMqttBrokerRawInterest();
 }

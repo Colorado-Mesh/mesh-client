@@ -83,15 +83,29 @@ export function readMeshtasticMessages(
 }
 
 /**
- * Newest rows from `nodes`, optional LIMIT. Later pages should upsert into the store (not replace)
- * so live RF rows and protected nodes are preserved until a full reload.
+ * Newest rows from `nodes`, optional LIMIT, always merged with protected rows (favourited and
+ * MeshCore-sourced). Later pages / `ensureNodeRecordFromDb` should upsert (not replace) so live
+ * RF rows and protected nodes stay available after staged cold start.
  */
 export function readNodesTableForHydration(db: NodeSqliteDB, nodeLimit?: unknown): unknown[] {
   const limit = clampQueryLimit(nodeLimit, {
     default: IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
     max: IDENTITY_HYDRATION_NODE_LIMIT_MAX,
   });
-  return db.prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC LIMIT @limit').all({ limit });
+  const recent = db
+    .prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC LIMIT @limit')
+    .all({ limit }) as { node_id: number }[];
+  const protectedRows = db
+    .prepareOnce(`SELECT * FROM nodes WHERE COALESCE(favorited, 0) = 1 OR source = 'meshcore'`)
+    .all() as { node_id: number }[];
+  if (protectedRows.length === 0) return recent;
+  // Keep newest-first order for the page, then append protected-only rows.
+  const recentIds = new Set(recent.map((r) => r.node_id));
+  const out: { node_id: number }[] = [...recent];
+  for (const row of protectedRows) {
+    if (!recentIds.has(row.node_id)) out.push(row);
+  }
+  return out;
 }
 
 /** One-shot Meshtastic cold hydrate: nodes + MeshCore contact hops + newest messages. */

@@ -15,6 +15,7 @@ const pending: MeshcoreMessageWriteRow[] = [];
 let coalesceTimer: ReturnType<typeof setTimeout> | undefined;
 let flushing = false;
 let capWarned = false;
+let lifecycleHooksInstalled = false;
 
 function armTimer(): void {
   if (coalesceTimer != null || flushing) return;
@@ -30,6 +31,16 @@ function clearTimer(): void {
   coalesceTimer = undefined;
 }
 
+function ensureLifecycleFlushHooks(): void {
+  if (lifecycleHooksInstalled || typeof window === 'undefined') return;
+  lifecycleHooksInstalled = true;
+  const flush = (): void => {
+    void flushMeshcoreMessageWrites();
+  };
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('beforeunload', flush);
+}
+
 export function enqueueMeshcoreMessageWrite(
   row: Parameters<typeof window.electronAPI.db.saveMeshcoreMessage>[0],
 ): void {
@@ -38,6 +49,7 @@ export function enqueueMeshcoreMessageWrite(
     void persistBatch([row]);
     return;
   }
+  ensureLifecycleFlushHooks();
   pending.push(row);
   if (pending.length > MAX_PENDING_MESHCORE_MESSAGE_WRITES) {
     if (!capWarned) {
@@ -58,16 +70,35 @@ export function enqueueMeshcoreMessageWrite(
   armTimer();
 }
 
+async function persistRowsOneByOne(rows: MeshcoreMessageWriteRow[]): Promise<void> {
+  for (const row of rows) {
+    try {
+      await window.electronAPI.db.saveMeshcoreMessage(row);
+    } catch (e: unknown) {
+      console.warn(
+        'mcL1568 [coalescedMeshcoreMessageWrites] per-row save failed ' + errLikeToLogString(e),
+      );
+    }
+  }
+}
+
 async function persistBatch(rows: MeshcoreMessageWriteRow[]): Promise<void> {
   if (rows.length === 0) return;
   const batch = window.electronAPI.db.saveMeshcoreMessages;
   if (typeof batch === 'function') {
-    await batch(rows);
-    return;
+    try {
+      await batch(rows);
+      return;
+    } catch (e: unknown) {
+      console.warn(
+        'mcL1565 [coalescedMeshcoreMessageWrites] batch flush failed; falling back to per-row ' +
+          errLikeToLogString(e),
+      );
+      await persistRowsOneByOne(rows);
+      return;
+    }
   }
-  for (const row of rows) {
-    await window.electronAPI.db.saveMeshcoreMessage(row);
-  }
+  await persistRowsOneByOne(rows);
 }
 
 export async function flushMeshcoreMessageWrites(): Promise<void> {

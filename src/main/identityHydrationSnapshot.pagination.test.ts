@@ -69,4 +69,22 @@ describe('identity hydration node pagination', () => {
     const mc = readMeshcoreIdentityHydration(d, 'offline-meshcore', { nodeLimit: 4 });
     expect(mc.nodes).toHaveLength(4);
   });
+
+  it('always includes favorited and meshcore-sourced rows with the newest page', () => {
+    const d = openDb();
+    seedNodes(d, IDENTITY_HYDRATION_INITIAL_NODE_LIMIT + 10);
+    d.prepareOnce(
+      `INSERT INTO nodes (node_id, long_name, short_name, hw_model, battery, snr, last_heard, favorited, source)
+       VALUES (900001, 'Fav', 'F', 'T', 50, 0, 1, 1, 'rf')`,
+    ).run();
+    d.prepareOnce(
+      `INSERT INTO nodes (node_id, long_name, short_name, hw_model, battery, snr, last_heard, favorited, source)
+       VALUES (900002, 'Room', 'R', 'T', 50, 0, 2, 0, 'meshcore')`,
+    ).run();
+    const rows = readNodesTableForHydration(d, undefined) as { node_id: number }[];
+    const ids = new Set(rows.map((r) => r.node_id));
+    expect(ids.has(900001)).toBe(true);
+    expect(ids.has(900002)).toBe(true);
+    expect(rows.length).toBeGreaterThanOrEqual(IDENTITY_HYDRATION_INITIAL_NODE_LIMIT);
+  });
 });

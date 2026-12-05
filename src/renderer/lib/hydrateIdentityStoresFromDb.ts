@@ -574,6 +574,12 @@ export async function hydrateIdentityStoresFromDb(
   const loadMessages = opts.messages !== false;
   if (!loadNodes && !loadMessages) return;
 
+  // Drain coalesced MeshCore SQLite writes before replace hydrate / profile switch.
+  if (protocol === 'meshcore' && loadMessages) {
+    const { flushMeshcoreMessageWrites } = await import('./ingest/coalescedMeshcoreMessageWrites');
+    await flushMeshcoreMessageWrites();
+  }
+
   if (protocol === 'meshtastic' || protocol === 'meshcore') {
     const { claimLegacyMtMcIdentity } = await import('./offlineProtocolIdentities');
     await claimLegacyMtMcIdentity(protocol, identityId);

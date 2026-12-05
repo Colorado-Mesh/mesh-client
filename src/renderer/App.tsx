@@ -79,6 +79,7 @@ import {
 } from '@/renderer/lib/debugSnapshotMeshtasticContext';
 import { setDebugSnapshotUiContext } from '@/renderer/lib/debugSnapshotUiContext';
 import { sendTextWithOutboxFallback } from '@/renderer/lib/emergencySend';
+import { ensureNodeRecordFromDb } from '@/renderer/lib/ensureNodeRecordFromDb';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { readStoredStaticGps, resolveOurPosition } from '@/renderer/lib/gpsSource';
 import {
@@ -3892,6 +3893,34 @@ function AppContent() {
       last_heard: Math.max(fallback.last_heard, Math.floor(latest.t / 1000)),
     };
   }, [selectedNodeId, detailModalNodes, selectedNodeHistoryPoints]);
+
+  // Staged hydrate may omit older nodes; lazy-load when opening detail for a miss.
+  useEffect(() => {
+    if (selectedNodeId == null) return;
+    if (detailModalNodes.has(selectedNodeId)) return;
+    const identityId =
+      detailModalProtocol === 'meshcore'
+        ? meshcoreIdentityId
+        : detailModalProtocol === 'meshtastic'
+          ? meshtasticIdentityId
+          : null;
+    if (!identityId) return;
+    let cancelled = false;
+    void ensureNodeRecordFromDb(identityId, selectedNodeId).catch((e: unknown) => {
+      if (cancelled) return;
+      console.debug('[App] ensureNodeRecordFromDb failed ' + errLikeToLogString(e));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    selectedNodeId,
+    detailModalNodes,
+    detailModalProtocol,
+    meshcoreIdentityId,
+    meshtasticIdentityId,
+  ]);
+
   const selectedNodeHistory = useMemo(() => {
     if (selectedNodeId == null || !selectedNodeHistoryPoints) return undefined;
     return new Map([[selectedNodeId, selectedNodeHistoryPoints]]);

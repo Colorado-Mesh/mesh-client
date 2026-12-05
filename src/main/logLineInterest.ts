@@ -14,7 +14,12 @@ export function getLogLineInterest(): number {
   return logLineListenerRefcount;
 }
 
+/** Clear interest after renderer reload so stale +1 from a previous session cannot stick. */
+export function resetLogLineInterest(): void {
+  logLineListenerRefcount = 0;
+}
+
 /** @internal */
 export function resetLogLineInterestForTests(): void {
-  logLineListenerRefcount = 0;
+  resetLogLineInterest();
 }

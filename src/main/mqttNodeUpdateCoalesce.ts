@@ -2,10 +2,22 @@ import { ENVIRONMENT_NODE_UPDATE_MARKER } from '../shared/environmentTelemetry';
 
 export const MQTT_NODE_UPDATE_COALESCE_MS = 75;
 
-const COALESCE_ALLOWED_KEYS = new Set(['node_id', 'last_heard', 'from_mqtt', 'hops_away']);
+/**
+ * Keys that may appear on last_heard-only MQTT patches from `emitMinimalNodeUpdate`
+ * (portnum + cached names are hear metadata, not rich UI updates).
+ */
+const COALESCE_ALLOWED_KEYS = new Set([
+  'node_id',
+  'last_heard',
+  'from_mqtt',
+  'hops_away',
+  'portnum',
+  'long_name',
+  'short_name',
+  'hw_model',
+]);
 
 const IMMEDIATE_FLUSH_KEYS = new Set([
-  'portnum',
   'role',
   'latitude',
   'longitude',

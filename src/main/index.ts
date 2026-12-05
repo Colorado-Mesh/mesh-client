@@ -258,7 +258,7 @@ import {
   setVerboseLoggingEnabled,
   VERBOSE_LOGGING_SETTING_KEY,
 } from './log-service';
-import { adjustLogLineInterest } from './logLineInterest';
+import { adjustLogLineInterest, resetLogLineInterest } from './logLineInterest';
 import {
   appendMecpReceivedLog,
   isValidMecpAppendPayload,
@@ -302,7 +302,11 @@ import { ensureMicrophoneAccess, isAllowedMicrophonePrivacySettingsUrl } from '.
 import { resolveMqttBrokerClientId } from './mqtt-broker-client-id';
 import { type CachedNode, MQTTManager, parsePsk } from './mqtt-manager';
 import { isPublishProxyDataWithinLimit } from './mqtt-packet-limits';
-import { adjustMqttBrokerRawInterest, getMqttBrokerRawInterest } from './mqttBrokerRawInterest';
+import {
+  adjustMqttBrokerRawInterest,
+  getMqttBrokerRawInterest,
+  resetMqttBrokerRawInterest,
+} from './mqttBrokerRawInterest';
 import { CustomMapSourceStore } from './offline-maps/custom-sources';
 import { CustomMapSourcesService } from './offline-maps/custom-sources-service';
 import { createMeshTilesProtocolHandler } from './offline-maps/protocol';
@@ -2276,6 +2280,9 @@ function createWindow() {
 
   configureRendererSpellcheck(win.webContents.session);
   win.webContents.on('did-finish-load', () => {
+    // Renderer remounts interest subscribers after reload; clear stale main refcounts first.
+    resetLogLineInterest();
+    resetMqttBrokerRawInterest();
     retryRendererSpellcheck(win.webContents.session);
     flushPendingOpenUrl();
   });

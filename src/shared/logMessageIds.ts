@@ -1576,6 +1576,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1565: 'src/renderer/lib/ingest/coalescedMeshcoreMessageWrites.ts:flush',
   mcL1566: 'src/renderer/runtime/useMeshtasticRuntime.ts:setBrokerRawInterest',
   mcL1567: 'src/renderer/runtime/useMeshtasticRuntime.ts:clearBrokerRawInterest',
+  mcL1568: 'src/renderer/lib/ingest/coalescedMeshcoreMessageWrites.ts:perRow',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

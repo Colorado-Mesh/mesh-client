@@ -20,13 +20,27 @@ describe('isMqttLastHeardOnlyCoalescable', () => {
     ).toBe(true);
   });
 
-  it('rejects portnum and position payloads', () => {
+  it('allows emitMinimalNodeUpdate shape (portnum + cached names)', () => {
     expect(
       isMqttLastHeardOnlyCoalescable({
         node_id: 1,
         last_heard: 100,
         from_mqtt: true,
         portnum: 3,
+        long_name: 'Alice',
+        short_name: 'A',
+        hops_away: 1,
+      }),
+    ).toBe(true);
+  });
+
+  it('rejects position and battery payloads', () => {
+    expect(
+      isMqttLastHeardOnlyCoalescable({
+        node_id: 1,
+        last_heard: 100,
+        from_mqtt: true,
+        latitude: 1,
       }),
     ).toBe(false);
     expect(
@@ -34,7 +48,7 @@ describe('isMqttLastHeardOnlyCoalescable', () => {
         node_id: 1,
         last_heard: 100,
         from_mqtt: true,
-        latitude: 1,
+        battery: 90,
       }),
     ).toBe(false);
   });
@@ -66,22 +80,23 @@ describe('forwardMqttNodeUpdateCoalesced', () => {
     expect(sent[1]).toMatchObject({ node_id: 2, last_heard: 50 });
   });
 
-  it('flushes pending then forwards long_name updates immediately', () => {
+  it('coalesces emitMinimalNodeUpdate payloads that include cached names', () => {
     const sent: Record<string, unknown>[] = [];
     const onEach = (u: Record<string, unknown>) => sent.push(u);
 
-    forwardMqttNodeUpdateCoalesced({ node_id: 1, last_heard: 100, from_mqtt: true }, onEach);
     forwardMqttNodeUpdateCoalesced(
-      { node_id: 3, last_heard: 100, from_mqtt: true, long_name: 'Alice' },
+      { node_id: 1, last_heard: 100, from_mqtt: true, portnum: 1, long_name: 'Alice' },
       onEach,
     );
-
-    expect(sent).toHaveLength(2);
-    expect(sent[0]).toMatchObject({ node_id: 1, last_heard: 100 });
-    expect(sent[1]).toMatchObject({ node_id: 3, long_name: 'Alice' });
+    forwardMqttNodeUpdateCoalesced(
+      { node_id: 1, last_heard: 200, from_mqtt: true, portnum: 3, long_name: 'Alice' },
+      onEach,
+    );
+    expect(sent).toEqual([]);
 
     vi.advanceTimersByTime(MQTT_NODE_UPDATE_COALESCE_MS);
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ node_id: 1, last_heard: 200, long_name: 'Alice', portnum: 3 });
   });
 
   it('flushes pending then forwards rich updates immediately', () => {

@@ -74,4 +74,24 @@ describe('coalescedMeshcoreMessageWrites', () => {
       .mock.calls.map((c) => c[0].map((r) => r.payload));
     expect(batches).toEqual([['first'], ['second']]);
   });
+
+  it('falls back to per-row saves when the batch IPC rejects', async () => {
+    saveMeshcoreMessages.mockRejectedValueOnce(new Error('bad row'));
+    enqueueMeshcoreMessageWrite({
+      payload: 'a',
+      timestamp: 1,
+      identity_id: 'id',
+    });
+    enqueueMeshcoreMessageWrite({
+      payload: 'b',
+      timestamp: 2,
+      identity_id: 'id',
+    });
+    await vi.advanceTimersByTimeAsync(MESHCORE_MESSAGE_WRITE_COALESCE_MS);
+    await flushMeshcoreMessageWrites();
+
+    expect(saveMeshcoreMessages).toHaveBeenCalledTimes(1);
+    expect(saveMeshcoreMessage).toHaveBeenCalledTimes(2);
+    expect(saveMeshcoreMessage.mock.calls.map((c) => c[0].payload)).toEqual(['a', 'b']);
+  });
 });
