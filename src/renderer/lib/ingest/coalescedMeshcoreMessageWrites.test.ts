@@ -11,6 +11,7 @@ import {
 describe('coalescedMeshcoreMessageWrites', () => {
   const saveMeshcoreMessage = vi.fn().mockResolvedValue(undefined);
   const saveMeshcoreMessages = vi.fn().mockResolvedValue({ changes: 0 });
+  const saveMeshcoreMessagesSync = vi.fn().mockReturnValue({ changes: 0 });
 
   beforeEach(() => {
     vi.stubEnv('VITEST', '');
@@ -18,10 +19,12 @@ describe('coalescedMeshcoreMessageWrites', () => {
     resetCoalescedMeshcoreMessageWritesForTests();
     saveMeshcoreMessage.mockClear();
     saveMeshcoreMessages.mockClear();
+    saveMeshcoreMessagesSync.mockClear();
     window.electronAPI = {
       db: {
         saveMeshcoreMessage,
         saveMeshcoreMessages,
+        saveMeshcoreMessagesSync,
       },
     } as unknown as typeof window.electronAPI;
   });
@@ -93,5 +96,58 @@ describe('coalescedMeshcoreMessageWrites', () => {
     expect(saveMeshcoreMessages).toHaveBeenCalledTimes(1);
     expect(saveMeshcoreMessage).toHaveBeenCalledTimes(2);
     expect(saveMeshcoreMessage.mock.calls.map((c) => c[0].payload)).toEqual(['a', 'b']);
+  });
+
+  it('awaits an in-flight flush before draining rows enqueued during it', async () => {
+    let releaseBatch: (() => void) | undefined;
+    saveMeshcoreMessages.mockImplementationOnce(
+      () =>
+        new Promise<{ changes: number }>((resolve) => {
+          releaseBatch = () => {
+            resolve({ changes: 1 });
+          };
+        }),
+    );
+    enqueueMeshcoreMessageWrite({
+      payload: 'in-flight',
+      timestamp: 1,
+      identity_id: 'id',
+    });
+    const first = flushMeshcoreMessageWrites();
+    enqueueMeshcoreMessageWrite({
+      payload: 'after-start',
+      timestamp: 2,
+      identity_id: 'id',
+    });
+    const second = flushMeshcoreMessageWrites();
+    expect(saveMeshcoreMessages).toHaveBeenCalledTimes(1);
+    releaseBatch?.();
+    await first;
+    await second;
+    expect(saveMeshcoreMessages).toHaveBeenCalledTimes(2);
+    expect(
+      saveMeshcoreMessages.mock.calls.map((c) =>
+        (c[0] as { payload?: string }[]).map((r) => r.payload),
+      ),
+    ).toEqual([['in-flight'], ['after-start']]);
+  });
+
+  it('drains pending rows via sync IPC on pagehide', () => {
+    enqueueMeshcoreMessageWrite({
+      payload: 'a',
+      timestamp: 1,
+      identity_id: 'id',
+    });
+    enqueueMeshcoreMessageWrite({
+      payload: 'b',
+      timestamp: 2,
+      identity_id: 'id',
+    });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(saveMeshcoreMessagesSync).toHaveBeenCalledTimes(1);
+    expect(
+      (saveMeshcoreMessagesSync.mock.calls[0][0] as { payload?: string }[]).map((r) => r.payload),
+    ).toEqual(['a', 'b']);
+    expect(saveMeshcoreMessages).not.toHaveBeenCalled();
   });
 });

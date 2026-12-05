@@ -4278,7 +4278,11 @@
     "buttonExport": "Exportar",
     "exportMenuLabel": "Formatos de exportación",
     "youBadge": "Tú",
-    "meshcomHardwareType": "Hardware MeshCom (de hw_id en antena)"
+    "meshcomHardwareType": "Hardware MeshCom (de hw_id en antena)",
+    "partialHydrateBanner": "Mostrando {{loaded}} de {{total}} nodos guardados (los más nuevos primero, más los favoritos). La búsqueda y los filtros se aplican al conjunto cargado.",
+    "loadOlderNodes": "Cargar nodos más antiguos desde la base de datos",
+    "buttonLoadOlderNodes": "Cargar más antiguo",
+    "loadOlderNodesFailed": "No se pudieron cargar nodos más antiguos desde la base de datos."
   },
   "nomadNetwork": {
     "showBrowser": "Mostrar navegador",

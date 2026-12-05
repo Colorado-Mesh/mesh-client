@@ -106,6 +106,10 @@ Debug snapshots may include export-time `scaleSummary` (in-memory/DB counts, mem
 
 Map density: `MAP_NODE_MARKER_DENSITY_CAP` (2500) keeps self + favorites; UI shows “shown of total” when capped. Local curve: `pnpm run bench:scale` (`mapNodeMarkerDensityCap.bench.test.ts`).
 
+### Staged node hydrate (large meshes)
+
+Cold identity hydrate loads the newest `IDENTITY_HYDRATION_INITIAL_NODE_LIMIT` (2000) nodes by `last_heard`, always merging favourited + MeshCore-sourced rows. Opening node detail for a miss calls `ensureNodeRecordFromDb`. The Nodes list search/filters only see the in-memory working set; when SQLite has more rows than that set, NodeList shows a banner with **Load older** (`nodeHydrationLimit` up to `IDENTITY_HYDRATION_NODE_LIMIT_MAX`).
+
 ### Source contract tests
 
 - `App.chat-pipeline.contract.test.ts` — ChatSurface freeze; App `useProtocolChatMessages` + `useMessageCount`

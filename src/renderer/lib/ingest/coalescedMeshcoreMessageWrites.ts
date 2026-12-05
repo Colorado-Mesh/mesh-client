@@ -14,6 +14,7 @@ type MeshcoreMessageWriteRow = Parameters<typeof window.electronAPI.db.saveMeshc
 const pending: MeshcoreMessageWriteRow[] = [];
 let coalesceTimer: ReturnType<typeof setTimeout> | undefined;
 let flushing = false;
+let flushPromise: Promise<void> | null = null;
 let capWarned = false;
 let lifecycleHooksInstalled = false;
 
@@ -31,11 +32,31 @@ function clearTimer(): void {
   coalesceTimer = undefined;
 }
 
+/** Drain every pending row via sync IPC so quit/reload cannot drop a trailing slice. */
+function flushPendingSyncBestEffort(): void {
+  clearTimer();
+  const syncBatch = window.electronAPI.db.saveMeshcoreMessagesSync;
+  if (typeof syncBatch !== 'function') {
+    void flushMeshcoreMessageWrites();
+    return;
+  }
+  while (pending.length > 0) {
+    const slice = pending.splice(0, MESHCORE_MESSAGE_WRITE_FLUSH_MAX_PENDING);
+    try {
+      syncBatch(slice);
+    } catch (e: unknown) {
+      console.warn(
+        'mcL1565 [coalescedMeshcoreMessageWrites] sync flush failed ' + errLikeToLogString(e),
+      );
+    }
+  }
+}
+
 function ensureLifecycleFlushHooks(): void {
   if (lifecycleHooksInstalled || typeof window === 'undefined') return;
   lifecycleHooksInstalled = true;
   const flush = (): void => {
-    void flushMeshcoreMessageWrites();
+    flushPendingSyncBestEffort();
   };
   window.addEventListener('pagehide', flush);
   window.addEventListener('beforeunload', flush);
@@ -101,22 +122,43 @@ async function persistBatch(rows: MeshcoreMessageWriteRow[]): Promise<void> {
   await persistRowsOneByOne(rows);
 }
 
-export async function flushMeshcoreMessageWrites(): Promise<void> {
-  if (flushing || pending.length === 0) return;
+async function runFlushLoop(): Promise<void> {
   flushing = true;
   clearTimer();
-  while (pending.length > 0) {
-    const slice = pending.splice(0, MESHCORE_MESSAGE_WRITE_FLUSH_MAX_PENDING);
-    try {
-      await persistBatch(slice);
-    } catch (e: unknown) {
-      console.warn(
-        'mcL1565 [coalescedMeshcoreMessageWrites] flush failed ' + errLikeToLogString(e),
-      );
+  try {
+    while (pending.length > 0) {
+      const slice = pending.splice(0, MESHCORE_MESSAGE_WRITE_FLUSH_MAX_PENDING);
+      try {
+        await persistBatch(slice);
+      } catch (e: unknown) {
+        console.warn(
+          'mcL1565 [coalescedMeshcoreMessageWrites] flush failed ' + errLikeToLogString(e),
+        );
+      }
     }
+  } finally {
+    flushing = false;
   }
-  flushing = false;
   if (pending.length > 0) armTimer();
+}
+
+/**
+ * Drain the coalesce queue. Concurrent callers await the in-flight flush, then drain any
+ * rows enqueued while that flush ran (hydrate / profile-switch must not race an open write).
+ */
+export async function flushMeshcoreMessageWrites(): Promise<void> {
+  if (flushPromise) {
+    await flushPromise;
+    if (pending.length > 0) {
+      return flushMeshcoreMessageWrites();
+    }
+    return;
+  }
+  if (pending.length === 0) return;
+  flushPromise = runFlushLoop().finally(() => {
+    flushPromise = null;
+  });
+  await flushPromise;
 }
 
 /** @internal */
@@ -124,5 +166,6 @@ export function resetCoalescedMeshcoreMessageWritesForTests(): void {
   clearTimer();
   pending.length = 0;
   flushing = false;
+  flushPromise = null;
   capWarned = false;
 }

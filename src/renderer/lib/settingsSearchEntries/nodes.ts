@@ -76,6 +76,14 @@ const nodesEntries: readonly SettingSearchEntry[] = [
     keywords: ['offload', 'radio full', 'capacity', 'contacts'],
     visible: hasContactTools,
   },
+  {
+    id: 'nodes.hydrate.loadOlder',
+    slot: 'Nodes',
+    labelKey: 'nodeListPanel.loadOlderNodes',
+    sectionKey: 'nodeListPanel.headingNodeDatabase',
+    keywords: ['load older', 'hydrate', 'partial', 'database', 'more nodes'],
+    visible: hasNodeList,
+  },
 ];
 
 const OFFLOAD_STATUS = 'progress or result text of the indexed contact offload';
@@ -91,6 +99,9 @@ export const nodesSurface: SettingsSearchSurface = {
     'nodeListPanel.importResult*': 'result toast of the indexed contact import',
     'nodeListPanel.empty*': 'empty-state text, not a control',
     'nodeListPanel.distanceFilter*': 'banner for the App panel distance filter (indexed there)',
+    'nodeListPanel.partialHydrateBanner':
+      'banner for staged SQLite hydrate (Load older is indexed)',
+    'nodeListPanel.buttonLoadOlderNodes': 'visible text of the indexed Load older control',
     'nodeListPanel.*Favorites': 'per-row favorite toggle, not a setting',
     'nodeListPanel.status*':
       'status filter segments; transient list view and the shared SegmentedControl takes no anchor',

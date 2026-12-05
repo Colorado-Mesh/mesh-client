@@ -2279,10 +2279,15 @@ function createWindow() {
   });
 
   configureRendererSpellcheck(win.webContents.session);
+  // Reset interest before the new page mounts subscribers (did-finish-load races restored
+  // LogPanel / wire-effect +1). Same-document navigations must not clear live interest.
+  win.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) {
+      resetLogLineInterest();
+      resetMqttBrokerRawInterest();
+    }
+  });
   win.webContents.on('did-finish-load', () => {
-    // Renderer remounts interest subscribers after reload; clear stale main refcounts first.
-    resetLogLineInterest();
-    resetMqttBrokerRawInterest();
     retryRendererSpellcheck(win.webContents.session);
     flushPendingOpenUrl();
   });
@@ -2599,6 +2604,9 @@ function createWindow() {
 
   // ─── Renderer crash / load failure detection ──────────────────────
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    // Drop stale +1 from the dead renderer; survivors remount after reload.
+    resetLogLineInterest();
+    resetMqttBrokerRawInterest();
     if (details.reason === 'clean-exit' || isQuitting) {
       return;
     }
@@ -6385,27 +6393,49 @@ ipcMain.handle('db:saveMeshcoreMessage', (event, message) => {
   }
 });
 
+function saveMeshcoreMessagesBatchIpc(
+  messages: unknown,
+  channel: 'db:saveMeshcoreMessages' | 'db:saveMeshcoreMessagesSync',
+): { changes: number } {
+  if (!Array.isArray(messages)) {
+    throw new Error(`${channel}: messages must be an array`);
+  }
+  if (messages.length > MAX_SAVE_MESHCORE_MESSAGES_BATCH) {
+    throw new Error(`${channel}: array exceeds ${MAX_SAVE_MESHCORE_MESSAGES_BATCH} rows`);
+  }
+  const db = getDbForIpc(channel);
+  if (!db) return { changes: 0 };
+  const rowParams: Parameters<typeof persistMeshcoreMessagesBatch>[1] = [];
+  for (const message of messages) {
+    validateSaveMeshcoreMessage(message);
+    rowParams.push(buildMeshcoreMessageRowParams(message));
+  }
+  return persistMeshcoreMessagesBatch(db, rowParams);
+}
+
 ipcMain.handle('db:saveMeshcoreMessages', (event, messages) => {
   if (!validateIpcSender(event)) throw new Error('db:saveMeshcoreMessages: unauthorized sender');
   try {
-    if (!Array.isArray(messages)) {
-      throw new Error('db:saveMeshcoreMessages: messages must be an array');
-    }
-    if (messages.length > MAX_SAVE_MESHCORE_MESSAGES_BATCH) {
-      throw new Error(
-        `db:saveMeshcoreMessages: array exceeds ${MAX_SAVE_MESHCORE_MESSAGES_BATCH} rows`,
-      );
-    }
-    const db = getDbForIpc('db:saveMeshcoreMessages');
-    if (!db) return { changes: 0 };
-    const rowParams: Parameters<typeof persistMeshcoreMessagesBatch>[1] = [];
-    for (const message of messages) {
-      validateSaveMeshcoreMessage(message);
-      rowParams.push(buildMeshcoreMessageRowParams(message));
-    }
-    return persistMeshcoreMessagesBatch(db, rowParams);
+    return saveMeshcoreMessagesBatchIpc(messages, 'db:saveMeshcoreMessages');
   } catch (err) {
     finishDbIpcHandler('db:saveMeshcoreMessages', err);
+  }
+});
+
+/** Sync drain for renderer pagehide/beforeunload — one slice per call (≤200 rows). */
+ipcMain.on('db:saveMeshcoreMessagesSync', (event, messages) => {
+  if (!validateIpcSender(event)) {
+    event.returnValue = { changes: 0 };
+    return;
+  }
+  try {
+    event.returnValue = saveMeshcoreMessagesBatchIpc(messages, 'db:saveMeshcoreMessagesSync');
+  } catch (err) {
+    console.warn(
+      'mcL1569 [db:saveMeshcoreMessagesSync] ' +
+        sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+    event.returnValue = { changes: 0 };
   }
 });
 

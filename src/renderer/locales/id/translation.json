@@ -4278,7 +4278,11 @@
     "buttonExport": "Ekspor",
     "exportMenuLabel": "Format ekspor",
     "youBadge": "Anda",
-    "meshcomHardwareType": "Perangkat keras MeshCom (dari hw_id on-air)"
+    "meshcomHardwareType": "Perangkat keras MeshCom (dari hw_id on-air)",
+    "partialHydrateBanner": "Menampilkan {{loaded}} dari {{total}} node yang disimpan (yang terbaru terlebih dahulu, ditambah favorit). Pencarian dan filter berlaku untuk set yang dimuat.",
+    "loadOlderNodes": "Muat node lama dari database",
+    "buttonLoadOlderNodes": "Muat lebih tua",
+    "loadOlderNodesFailed": "Tidak dapat memuat node lama dari database."
   },
   "nomadNetwork": {
     "showBrowser": "Tampilkan browser",

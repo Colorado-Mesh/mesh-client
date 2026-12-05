@@ -157,6 +157,12 @@ describe('IPC payload size limits (source contract)', () => {
     expect(INDEX_SOURCE).toContain('getMqttBrokerRawInterest() <= 0');
     expect(INDEX_SOURCE).toContain("ipcMain.handle('log:setLineInterest'");
     expect(INDEX_SOURCE).toContain('if (data instanceof Uint8Array)');
+    // Reset interest before the new page mounts (+1), not on did-finish-load (races restored panels).
+    expect(INDEX_SOURCE).toContain("win.webContents.on('did-start-navigation'");
+    expect(INDEX_SOURCE).toContain('resetLogLineInterest()');
+    expect(INDEX_SOURCE).toContain('resetMqttBrokerRawInterest()');
+    expect(INDEX_SOURCE).toContain("ipcMain.on('db:saveMeshcoreMessagesSync'");
+    expect(PRELOAD_SOURCE).toContain("ipcRenderer.sendSync('db:saveMeshcoreMessagesSync'");
   });
 });
 

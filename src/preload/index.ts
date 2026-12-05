@@ -595,6 +595,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     }) => ipcRenderer.invoke('db:saveMeshcoreMessage', message),
     saveMeshcoreMessages: (messages: Parameters<ElectronAPI['db']['saveMeshcoreMessages']>[0]) =>
       ipcRenderer.invoke('db:saveMeshcoreMessages', messages),
+    saveMeshcoreMessagesSync: (
+      messages: Parameters<ElectronAPI['db']['saveMeshcoreMessagesSync']>[0],
+    ) =>
+      ipcRenderer.sendSync('db:saveMeshcoreMessagesSync', messages) as {
+        changes: number;
+      },
     getReticulumMessages: (identityId: string, limit?: number) =>
       ipcRenderer.invoke('db:getReticulumMessages', identityId, limit),
     searchReticulumMessages: (identityId: string, query: string, limit?: number) =>

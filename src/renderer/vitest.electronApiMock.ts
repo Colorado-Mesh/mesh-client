@@ -34,6 +34,12 @@ export function createElectronAPIMock(): ElectronAPI {
     }
     return { changes: rows.length };
   });
+  const saveMeshcoreMessagesSync = vi.fn().mockImplementation((rows: unknown[]) => {
+    for (const row of rows) {
+      void saveMeshcoreMessage(row);
+    }
+    return { changes: rows.length };
+  });
   return {
     beacon: {
       connect: vi.fn().mockResolvedValue({ ok: true }),
@@ -365,6 +371,7 @@ export function createElectronAPIMock(): ElectronAPI {
       clearMeshcomContacts: vi.fn().mockResolvedValue({ changes: 0 }),
       saveMeshcoreMessage,
       saveMeshcoreMessages,
+      saveMeshcoreMessagesSync,
       updateMeshcoreMessageSender: vi.fn().mockResolvedValue(undefined),
       saveMeshcoreContact: vi.fn().mockResolvedValue(undefined),
       saveMeshcoreContactsBatch: vi.fn().mockResolvedValue(0),

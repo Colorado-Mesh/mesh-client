@@ -4278,7 +4278,11 @@
     "buttonExport": "Exportar",
     "exportMenuLabel": "Formatos de exportação",
     "youBadge": "Você",
-    "meshcomHardwareType": "Hardware MeshCom (do hw_id no ar)"
+    "meshcomHardwareType": "Hardware MeshCom (do hw_id no ar)",
+    "partialHydrateBanner": "Mostrando {{loaded}} de {{total}} nós salvos (os mais recentes primeiro, mais os favoritos). A pesquisa e os filtros se aplicam ao conjunto carregado.",
+    "loadOlderNodes": "Carregar nós mais antigos do banco de dados",
+    "buttonLoadOlderNodes": "Carregar mais antigo",
+    "loadOlderNodesFailed": "Não foi possível carregar nós mais antigos do banco de dados."
   },
   "nomadNetwork": {
     "showBrowser": "Mostrar navegador",

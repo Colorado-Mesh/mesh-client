@@ -4278,7 +4278,11 @@
     "buttonExport": "导出",
     "exportMenuLabel": "导出格式",
     "youBadge": "你",
-    "meshcomHardwareType": "MeshCom 硬件（来自空中 hw_id）"
+    "meshcomHardwareType": "MeshCom 硬件（来自空中 hw_id）",
+    "partialHydrateBanner": "显示 {{total}} 已保存节点的 {{loaded}}（最新的在前，加上收藏夹）。搜索和过滤器适用于加载的集合。",
+    "loadOlderNodes": "从数据库加载旧节点",
+    "buttonLoadOlderNodes": "加载较旧的",
+    "loadOlderNodesFailed": "无法从数据库加载旧节点。"
   },
   "nomadNetwork": {
     "showBrowser": "显示浏览器",

@@ -96,7 +96,33 @@ describe('forwardMqttNodeUpdateCoalesced', () => {
 
     vi.advanceTimersByTime(MQTT_NODE_UPDATE_COALESCE_MS);
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ node_id: 1, last_heard: 200, long_name: 'Alice', portnum: 3 });
+    expect(sent[0]).toMatchObject({
+      node_id: 1,
+      last_heard: 200,
+      long_name: 'Alice',
+      portnum: 3,
+      portnums: [1, 3],
+    });
+  });
+
+  it('preserves every coalesced portnum for noisy-port diagnostics', () => {
+    const sent: Record<string, unknown>[] = [];
+    forwardMqttNodeUpdateCoalesced(
+      { node_id: 9, last_heard: 1, from_mqtt: true, portnum: 3 },
+      (u) => sent.push(u),
+    );
+    forwardMqttNodeUpdateCoalesced(
+      { node_id: 9, last_heard: 2, from_mqtt: true, portnum: 4 },
+      (u) => sent.push(u),
+    );
+    forwardMqttNodeUpdateCoalesced(
+      { node_id: 9, last_heard: 3, from_mqtt: true, portnum: 3 },
+      (u) => sent.push(u),
+    );
+    vi.advanceTimersByTime(MQTT_NODE_UPDATE_COALESCE_MS);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.portnums).toEqual([3, 4]);
+    expect(sent[0]?.portnum).toBe(3);
   });
 
   it('flushes pending then forwards rich updates immediately', () => {

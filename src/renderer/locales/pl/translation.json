@@ -4354,7 +4354,11 @@
     "buttonExport": "Eksportuj",
     "exportMenuLabel": "Formaty eksportu",
     "youBadge": "Ty",
-    "meshcomHardwareType": "Sprzęt MeshCom (z hw_id nadawanego)"
+    "meshcomHardwareType": "Sprzęt MeshCom (z hw_id nadawanego)",
+    "partialHydrateBanner": "Wyświetlanie {{loaded}} z {{total}} zapisanych węzłów (najpierw najnowsze i ulubione). Wyszukiwanie i filtry dotyczą załadowanego zestawu.",
+    "loadOlderNodes": "Załaduj starsze węzły z bazy danych",
+    "buttonLoadOlderNodes": "Załaduj starsze",
+    "loadOlderNodesFailed": "Nie można załadować starszych węzłów z bazy danych."
   },
   "nomadNetwork": {
     "showBrowser": "Pokaż przeglądarkę",

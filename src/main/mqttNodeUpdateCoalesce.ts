@@ -5,6 +5,7 @@ export const MQTT_NODE_UPDATE_COALESCE_MS = 75;
 /**
  * Keys that may appear on last_heard-only MQTT patches from `emitMinimalNodeUpdate`
  * (portnum + cached names are hear metadata, not rich UI updates).
+ * `portnums` is the coalesce-only accumulator of every port seen in the window.
  */
 const COALESCE_ALLOWED_KEYS = new Set([
   'node_id',
@@ -12,6 +13,7 @@ const COALESCE_ALLOWED_KEYS = new Set([
   'from_mqtt',
   'hops_away',
   'portnum',
+  'portnums',
   'long_name',
   'short_name',
   'hw_model',
@@ -62,14 +64,46 @@ export function resetMqttNodeUpdateCoalesceForTests(): void {
   pendingByNode = new Map();
 }
 
+/** Collect every finite portnum from a single update (scalar + accumulator). */
+export function collectMqttUpdatePortnums(update: MqttNodeUpdatePayload): number[] {
+  const out: number[] = [];
+  const seen = new Set<number>();
+  const push = (value: unknown): void => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return;
+    if (seen.has(value)) return;
+    seen.add(value);
+    out.push(value);
+  };
+  if (Array.isArray(update.portnums)) {
+    for (const value of update.portnums) push(value);
+  }
+  push(update.portnum);
+  return out;
+}
+
 function mergeCoalesced(
   prev: MqttNodeUpdatePayload | undefined,
   next: MqttNodeUpdatePayload,
 ): MqttNodeUpdatePayload {
-  if (!prev) return { ...next };
+  if (!prev) {
+    const ports = collectMqttUpdatePortnums(next);
+    return ports.length > 0 ? { ...next, portnums: ports } : { ...next };
+  }
   const prevHeard = typeof prev.last_heard === 'number' ? prev.last_heard : 0;
   const nextHeard = typeof next.last_heard === 'number' ? next.last_heard : 0;
-  return { ...prev, ...next, last_heard: Math.max(prevHeard, nextHeard) };
+  const ports = collectMqttUpdatePortnums({
+    node_id: next.node_id,
+    portnum: next.portnum,
+    portnums: [...collectMqttUpdatePortnums(prev), ...collectMqttUpdatePortnums(next)],
+  });
+  const merged: MqttNodeUpdatePayload = {
+    ...prev,
+    ...next,
+    last_heard: Math.max(prevHeard, nextHeard),
+  };
+  if (ports.length > 0) merged.portnums = ports;
+  else delete merged.portnums;
+  return merged;
 }
 
 function flushPending(onEach: (update: MqttNodeUpdatePayload) => void): void {

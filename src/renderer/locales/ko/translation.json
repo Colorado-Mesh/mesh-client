@@ -4278,7 +4278,11 @@
     "buttonExport": "내보내기",
     "exportMenuLabel": "내보내기 형식",
     "youBadge": "나",
-    "meshcomHardwareType": "MeshCom 하드웨어(온에어 hw_id에서)"
+    "meshcomHardwareType": "MeshCom 하드웨어(온에어 hw_id에서)",
+    "partialHydrateBanner": "저장된 노드 {{total}}개 중 {{loaded}}개를 표시합니다(최신순, 즐겨찾기 순). 검색 및 필터는 로드된 세트에 적용됩니다.",
+    "loadOlderNodes": "데이터베이스에서 이전 노드 로드",
+    "buttonLoadOlderNodes": "오래된 것 로드",
+    "loadOlderNodesFailed": "데이터베이스에서 이전 노드를 로드할 수 없습니다."
   },
   "nomadNetwork": {
     "showBrowser": "브라우저 표시",

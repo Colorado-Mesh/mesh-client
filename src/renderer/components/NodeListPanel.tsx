@@ -19,6 +19,10 @@ import { setDebugSnapshotUiContext } from '@/renderer/lib/debugSnapshotUiContext
 import { ICON_MD, ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 import { panelDocsUrl } from '@/shared/docsSite';
+import {
+  IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
+  IDENTITY_HYDRATION_NODE_LIMIT_MAX,
+} from '@/shared/identityNodeHydrationLimits';
 
 import type { ContactGroup } from '../../shared/electron-api.types';
 import { meshcoreContactDisplayName } from '../../shared/meshcoreContactSanitize';
@@ -56,6 +60,7 @@ import { downloadBlob } from '../lib/downloadBlob';
 import { errLikeToLogString } from '../lib/errLikeToLogString';
 import { EXPORT_FORMAT_VERSION, nodesToCsv, TOPOLOGY_EXPORT_FORMAT } from '../lib/exportFormats';
 import { formatRelativeOrIsoDate } from '../lib/formatRelativeOrIsoDate';
+import { hydrateIdentityStoresFromDb } from '../lib/hydrateIdentityStoresFromDb';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { homeCoordsForDistanceFilter, type OurPositionReference } from '../lib/locationTrust';
 import { meshcomCallForNodeId } from '../lib/meshcom/meshcomCallRegistry';
@@ -504,6 +509,8 @@ function NodeListPanel({
   const [statusFilter, setStatusFilter] = useState<NodeStatusFilter>('all');
   const [importLoading, setImportLoading] = useState(false);
   const [refreshLoading, setRefreshLoading] = useState(false);
+  const [dbNodeCount, setDbNodeCount] = useState<number | null>(null);
+  const [loadOlderLoading, setLoadOlderLoading] = useState(false);
   /**
    * Session sticky DM peers seen in the live in-memory window. Avoids dropping History
    * entries after MAX_IN_MEMORY eviction without re-querying SQLite on every insert.
@@ -522,6 +529,28 @@ function NodeListPanel({
   const identityId = getIdentityIdForProtocol(mode) ?? getOfflineIdentityIdForProtocol(mode);
   const identityMessages = useMessages(identityId);
   const dbHydrationRevision = useDbHydrationRevision();
+  const supportsStagedNodeHydrate = mode === 'meshtastic' || mode === 'meshcore';
+
+  useEffect(() => {
+    if (!active || !supportsStagedNodeHydrate || listTab !== 'all') {
+      setDbNodeCount(null);
+      return;
+    }
+    let cancelled = false;
+    void window.electronAPI.db
+      .countNodes()
+      .then((count) => {
+        if (!cancelled && typeof count === 'number' && Number.isFinite(count)) {
+          setDbNodeCount(count);
+        }
+      })
+      .catch((e: unknown) => {
+        console.debug('[NodeListPanel] countNodes failed ' + errLikeToLogString(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [active, supportsStagedNodeHydrate, listTab, nodes.size, dbHydrationRevision]);
   const ownNodeIdSet = useMemo(() => new Set([myNodeNum >>> 0]), [myNodeNum]);
   const meshcoreExcludedDmPeerIds = useMemo(() => {
     if (mode !== 'meshcore') return null;
@@ -899,6 +928,29 @@ function NodeListPanel({
     visibleNodeCount === totalNodeCount
       ? `${visibleNodeCount}`
       : `${visibleNodeCount} of ${totalNodeCount}`;
+  const showPartialHydrateNote =
+    supportsStagedNodeHydrate &&
+    listTab === 'all' &&
+    dbNodeCount != null &&
+    dbNodeCount > nodes.size &&
+    nodes.size >= IDENTITY_HYDRATION_INITIAL_NODE_LIMIT;
+
+  const handleLoadOlderNodes = useCallback(async () => {
+    if (!identityId || loadOlderLoading) return;
+    setLoadOlderLoading(true);
+    try {
+      await hydrateIdentityStoresFromDb(mode, identityId, {
+        nodesMode: 'upsert',
+        messages: false,
+        nodeHydrationLimit: IDENTITY_HYDRATION_NODE_LIMIT_MAX,
+      });
+    } catch (e: unknown) {
+      console.debug('[NodeListPanel] load older nodes failed ' + errLikeToLogString(e));
+      addToast(t('nodeListPanel.loadOlderNodesFailed'), 'error');
+    } finally {
+      setLoadOlderLoading(false);
+    }
+  }, [addToast, identityId, loadOlderLoading, mode, t]);
 
   function formatTime(ts: number): string {
     return formatRelativeOrIsoDate(ts, t, normalizeLastHeardMs);
@@ -1226,6 +1278,34 @@ function NodeListPanel({
           })}
         </div>
       )}
+      {showPartialHydrateNote && dbNodeCount != null ? (
+        <div className={`flex shrink-0 flex-wrap items-center gap-2 ${NOTICE_CLASS.info}`}>
+          <span>
+            {t('nodeListPanel.partialHydrateBanner', {
+              loaded: nodes.size,
+              total: dbNodeCount,
+            })}
+          </span>
+          <Button
+            size="sm"
+            onClick={() => {
+              void handleLoadOlderNodes();
+            }}
+            disabled={loadOlderLoading}
+            data-setting-anchor="nodes.hydrate.loadOlder"
+            aria-label={t('nodeListPanel.loadOlderNodes')}
+            icon={
+              loadOlderLoading ? (
+                smallSpinner
+              ) : (
+                <Download aria-hidden className={ICON_SM_PLUS} size={14} />
+              )
+            }
+          >
+            {t('nodeListPanel.buttonLoadOlderNodes')}
+          </Button>
+        </div>
+      ) : null}
 
       <div
         ref={nodeTableScrollRef}

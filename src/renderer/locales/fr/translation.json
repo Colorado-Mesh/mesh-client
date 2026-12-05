@@ -4278,7 +4278,11 @@
     "buttonExport": "Exporter",
     "exportMenuLabel": "Formats d'exportation",
     "youBadge": "Vous",
-    "meshcomHardwareType": "Matériel MeshCom (à partir de l’hw_id en service)"
+    "meshcomHardwareType": "Matériel MeshCom (à partir de l’hw_id en service)",
+    "partialHydrateBanner": "Affichage de {{loaded}} sur {{total}} nœuds enregistrés (le plus récent en premier, plus les favoris). La recherche et les filtres s'appliquent à l'ensemble chargé.",
+    "loadOlderNodes": "Charger les anciens nœuds de la base de données",
+    "buttonLoadOlderNodes": "Charger les anciens",
+    "loadOlderNodesFailed": "Impossible de charger les anciens nœuds de la base de données."
   },
   "nomadNetwork": {
     "showBrowser": "Afficher le navigateur",

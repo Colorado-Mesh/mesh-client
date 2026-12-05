@@ -4320,7 +4320,11 @@
     "buttonExport": "Exportovat",
     "exportMenuLabel": "Formáty exportu",
     "youBadge": "Vy",
-    "meshcomHardwareType": "Hardware MeshCom (z hw_id vysílání)"
+    "meshcomHardwareType": "Hardware MeshCom (z hw_id vysílání)",
+    "partialHydrateBanner": "Zobrazuje se {{loaded}} z {{total}} uložených uzlů (od nejnovějších, plus oblíbené). Vyhledávání a filtry se vztahují na načtenou sadu.",
+    "loadOlderNodes": "Načtěte starší uzly z databáze",
+    "buttonLoadOlderNodes": "Načíst starší",
+    "loadOlderNodesFailed": "Nelze načíst starší uzly z databáze."
   },
   "nomadNetwork": {
     "showBrowser": "Zobrazit prohlížeč",

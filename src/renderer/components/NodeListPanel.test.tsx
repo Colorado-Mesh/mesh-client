@@ -179,6 +179,34 @@ describe('NodeListPanel accessibility', () => {
     expect(screen.getByRole('heading', { name: 'Contacts' })).toBeInTheDocument();
   });
 
+  it('shows a load-older banner when SQLite has more nodes than the staged hydrate set', async () => {
+    const { IDENTITY_HYDRATION_INITIAL_NODE_LIMIT } =
+      await import('@/shared/identityNodeHydrationLimits');
+    const nodes = new Map<number, MeshNode>();
+    for (let i = 1; i <= IDENTITY_HYDRATION_INITIAL_NODE_LIMIT; i += 1) {
+      nodes.set(i, makeNode({ node_id: i, long_name: `N${i}`, last_heard: i }));
+    }
+    vi.mocked(window.electronAPI.db.countNodes).mockResolvedValue(
+      IDENTITY_HYDRATION_INITIAL_NODE_LIMIT + 50,
+    );
+    render(
+      <NodeListPanel
+        nodes={nodes}
+        myNodeNum={1}
+        onNodeClick={vi.fn()}
+        locationFilter={defaultFilter}
+        onToggleFavorite={vi.fn()}
+        mode="meshtastic"
+      />,
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Load older nodes from the database' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Showing 2000 of 2050 saved nodes/, { exact: false }),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     ['meshcore', 'Contacts'],
     ['meshtastic', 'Node Database'],

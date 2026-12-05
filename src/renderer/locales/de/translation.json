@@ -4278,7 +4278,11 @@
     "buttonExport": "Exportieren",
     "exportMenuLabel": "Exportformate",
     "youBadge": "Du",
-    "meshcomHardwareType": "MeshCom-Hardware (von on-air hw_id)"
+    "meshcomHardwareType": "MeshCom-Hardware (von on-air hw_id)",
+    "partialHydrateBanner": "Zeigt {{loaded}} von {{total}} gespeicherten Knoten (neueste zuerst, plus Favoriten). Suche und Filter gelten für den geladenen Satz.",
+    "loadOlderNodes": "Laden Sie ältere Knoten aus der Datenbank",
+    "buttonLoadOlderNodes": "Ältere laden",
+    "loadOlderNodesFailed": "Ältere Knoten konnten nicht aus der Datenbank geladen werden."
   },
   "nomadNetwork": {
     "showBrowser": "Browser anzeigen",

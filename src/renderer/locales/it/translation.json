@@ -4278,7 +4278,11 @@
     "buttonExport": "Esporta",
     "exportMenuLabel": "Formati di esportazione",
     "youBadge": "Tu",
-    "meshcomHardwareType": "Hardware MeshCom (da hw_id in onda)"
+    "meshcomHardwareType": "Hardware MeshCom (da hw_id in onda)",
+    "partialHydrateBanner": "Vengono visualizzati {{loaded}} di {{total}} nodi salvati (prima i più recenti, più i preferiti). La ricerca e i filtri si applicano al set caricato.",
+    "loadOlderNodes": "Carica i nodi più vecchi dal database",
+    "buttonLoadOlderNodes": "Carica più vecchio",
+    "loadOlderNodesFailed": "Impossibile caricare i nodi più vecchi dal database."
   },
   "nomadNetwork": {
     "showBrowser": "Mostra browser",

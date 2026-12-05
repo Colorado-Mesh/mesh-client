@@ -4354,7 +4354,11 @@
     "buttonExport": "Експорт",
     "exportMenuLabel": "Формати експорту",
     "youBadge": "Ви",
-    "meshcomHardwareType": "Апаратне забезпечення MeshCom (з on-air hw_id)"
+    "meshcomHardwareType": "Апаратне забезпечення MeshCom (з on-air hw_id)",
+    "partialHydrateBanner": "Показано {{loaded}} з {{total}} збережених вузлів (спочатку найновіші, плюс вибрані). Пошук і фільтри застосовуються до завантаженого набору.",
+    "loadOlderNodes": "Завантажте старі вузли з бази даних",
+    "buttonLoadOlderNodes": "Завантажити старіші",
+    "loadOlderNodesFailed": "Не вдалося завантажити старіші вузли з бази даних."
   },
   "nomadNetwork": {
     "showBrowser": "Показати браузер",

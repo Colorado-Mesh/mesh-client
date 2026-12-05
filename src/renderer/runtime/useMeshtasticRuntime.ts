@@ -1784,6 +1784,8 @@ export function useMeshtasticRuntime() {
         positionWarning?: string | null;
         neighbors?: MeshNeighbor[];
         portnum?: number;
+        /** Coalesce window accumulator — every portnum seen for this node before flush. */
+        portnums?: number[];
       };
       const envRecordedAt = takeEnvironmentNodeUpdateMarker(nodeUpdate);
       if (!nodeUpdate.node_id) return;
@@ -1792,9 +1794,17 @@ export function useMeshtasticRuntime() {
         return;
       }
 
-      // Record noisy portnums from MQTT for diagnostics
-      if (nodeUpdate.portnum != null) {
-        useDiagnosticsStore.getState().recordNoisePort(nodeUpdate.node_id, nodeUpdate.portnum);
+      // Record every coalesced noisy portnum (merge keeps the full set, not only the last).
+      const noisePorts =
+        Array.isArray(nodeUpdate.portnums) && nodeUpdate.portnums.length > 0
+          ? nodeUpdate.portnums
+          : nodeUpdate.portnum != null
+            ? [nodeUpdate.portnum]
+            : [];
+      for (const portnum of noisePorts) {
+        if (typeof portnum === 'number') {
+          useDiagnosticsStore.getState().recordNoisePort(nodeUpdate.node_id, portnum);
+        }
       }
 
       // Skip if protocol doesn't match current mode (backward compat: no protocol = process)

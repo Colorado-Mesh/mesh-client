@@ -4278,7 +4278,11 @@
     "buttonExport": "エクスポート",
     "exportMenuLabel": "エクスポート形式",
     "youBadge": "自分",
-    "meshcomHardwareType": "MeshComハードウェア（オンエアのhw_idから）"
+    "meshcomHardwareType": "MeshComハードウェア（オンエアのhw_idから）",
+    "partialHydrateBanner": "保存されたノードのうち {{total}} 件中 {{loaded}} 件を表示します (最新のものから順に、お気に入りを加えたもの)。検索とフィルターはロードされたセットに適用されます。",
+    "loadOlderNodes": "データベースから古いノードをロードする",
+    "buttonLoadOlderNodes": "古いものをロードする",
+    "loadOlderNodesFailed": "データベースから古いノードをロードできませんでした。"
   },
   "nomadNetwork": {
     "showBrowser": "ブラウザーを表示",

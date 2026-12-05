@@ -4278,7 +4278,11 @@
     "buttonExport": "Dışa aktar",
     "exportMenuLabel": "Dışa aktarma biçimleri",
     "youBadge": "Siz",
-    "meshcomHardwareType": "MeshCom donanımı (yayın içi hw_id'den)"
+    "meshcomHardwareType": "MeshCom donanımı (yayın içi hw_id'den)",
+    "partialHydrateBanner": "{{total}} kayıtlı düğümden {{loaded}} gösteriliyor (önce en yeni, artı favoriler). Arama ve filtreler yüklenen kümeye uygulanır.",
+    "loadOlderNodes": "Veritabanından eski düğümleri yükleyin",
+    "buttonLoadOlderNodes": "Daha eski olanı yükle",
+    "loadOlderNodesFailed": "Veritabanından eski düğümler yüklenemedi."
   },
   "nomadNetwork": {
     "showBrowser": "Tarayıcıyı göster",

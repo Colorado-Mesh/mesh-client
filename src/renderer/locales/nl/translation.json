@@ -4278,7 +4278,11 @@
     "buttonExport": "Exporteren",
     "exportMenuLabel": "Exportformaten",
     "youBadge": "Jij",
-    "meshcomHardwareType": "MeshCom-hardware (van on-air hw_id)"
+    "meshcomHardwareType": "MeshCom-hardware (van on-air hw_id)",
+    "partialHydrateBanner": "Toont {{loaded}} van {{total}} opgeslagen knooppunten (nieuwste eerst, plus favorieten). Zoeken en filters zijn van toepassing op de geladen set.",
+    "loadOlderNodes": "Laad oudere knooppunten uit de database",
+    "buttonLoadOlderNodes": "Ouder laden",
+    "loadOlderNodesFailed": "Kan oudere knooppunten niet uit de database laden."
   },
   "nomadNetwork": {
     "showBrowser": "Browser tonen",

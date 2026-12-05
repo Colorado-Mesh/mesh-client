@@ -4354,7 +4354,11 @@
     "buttonExport": "Экспорт",
     "exportMenuLabel": "Форматы экспорта",
     "youBadge": "Вы",
-    "meshcomHardwareType": "Оборудование MeshCom (из hw_id в эфире)"
+    "meshcomHardwareType": "Оборудование MeshCom (из hw_id в эфире)",
+    "partialHydrateBanner": "Показаны {{loaded}} из {{total}} сохраненных узлов (сначала самые новые, плюс избранные). Поиск и фильтры применяются к загруженному набору.",
+    "loadOlderNodes": "Загрузить старые узлы из базы данных",
+    "buttonLoadOlderNodes": "Загрузить старые",
+    "loadOlderNodesFailed": "Не удалось загрузить старые узлы из базы данных."
   },
   "nomadNetwork": {
     "showBrowser": "Показать браузер",
