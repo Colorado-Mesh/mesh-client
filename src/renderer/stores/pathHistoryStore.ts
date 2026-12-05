@@ -1,11 +1,28 @@
 import { create } from 'zustand';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
-import { MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT } from '@/shared/meshcorePathHistoryLimits';
+import {
+  MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT,
+  MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT,
+} from '@/shared/meshcorePathHistoryLimits';
 
 import type { PathRecord, PathScore, PathSelection } from '../lib/pathHistoryTypes';
 
 const MAX_CONTACTS = 50;
+
+/**
+ * Keep the newest routes for one contact (matches DB per-node upsert prune).
+ * Exported for unit tests.
+ */
+export function trimPathRecordsForNode(
+  records: readonly PathRecord[],
+  limit: number = MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT,
+): PathRecord[] {
+  if (records.length <= limit) return [...records];
+  return [...records]
+    .sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt)
+    .slice(0, limit);
+}
 
 /** DB row shape from `getMeshcorePathHistory` / `getAllMeshcorePathHistory` IPC. */
 interface MeshcorePathHistoryWireRow {
@@ -196,7 +213,7 @@ export const usePathHistoryStore = create<PathHistoryState>((set, get) => ({
       };
       updated = [...existing, newRecord];
     }
-    newRecords.set(nodeId, updated);
+    newRecords.set(nodeId, trimPathRecordsForNode(updated));
     const newLru = touchLRU(state.lruOrder, nodeId);
     evictLRU(newRecords, newLru);
 
@@ -309,7 +326,7 @@ export const usePathHistoryStore = create<PathHistoryState>((set, get) => ({
 
       const state = get();
       const newRecords = new Map(state.records);
-      newRecords.set(nodeId, parsed);
+      newRecords.set(nodeId, trimPathRecordsForNode(parsed));
       const newLru = touchLRU(state.lruOrder, nodeId);
       evictLRU(newRecords, newLru);
       set({ records: newRecords, lruOrder: newLru });
@@ -351,7 +368,7 @@ export const usePathHistoryStore = create<PathHistoryState>((set, get) => ({
       const records = new Map<number, PathRecord[]>();
       for (const id of lruOrder) {
         const list = byNode.get(id);
-        if (list) records.set(id, list);
+        if (list) records.set(id, trimPathRecordsForNode(list));
       }
       set({ records, lruOrder });
     } catch (err) {

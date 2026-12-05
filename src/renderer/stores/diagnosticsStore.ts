@@ -727,6 +727,7 @@ function capDiagnosticsNodeMaps<
     cuHistory: Map<number, CuSample[]>;
     packetStats: Map<number, { total: number; duplicates: number }>;
     pathUpdatedTimestamps: Map<number, number[]>;
+    noiseRateStats: Map<number, Map<number, number[]>>;
   },
 >(maps: T, keepNodeIds: Iterable<number>): T {
   return {
@@ -747,7 +748,32 @@ function capDiagnosticsNodeMaps<
       MAX_DIAGNOSTICS_TRACKED_NODES,
       keepNodeIds,
     ),
+    noiseRateStats: trimMapToMaxSizeKeeping(
+      maps.noiseRateStats,
+      MAX_DIAGNOSTICS_TRACKED_NODES,
+      keepNodeIds,
+    ),
   };
+}
+
+/**
+ * Drop expired timestamps / empty port maps / empty senders from noiseRateStats.
+ * Exported for unit tests.
+ */
+export function pruneNoiseRateStatsMap(
+  noiseRateStats: Map<number, Map<number, number[]>>,
+  cutoff: number,
+): Map<number, Map<number, number[]>> {
+  const next = new Map<number, Map<number, number[]>>();
+  for (const [nodeId, byPortnum] of noiseRateStats) {
+    const prunedPorts = new Map<number, number[]>();
+    for (const [portnum, timestamps] of byPortnum) {
+      const inWindow = timestamps.filter((t) => t >= cutoff);
+      if (inWindow.length > 0) prunedPorts.set(portnum, inWindow);
+    }
+    if (prunedPorts.size > 0) next.set(nodeId, prunedPorts);
+  }
+  return next;
 }
 
 /** Test-only: clear debounce state to prevent timer leakage across vitest cases. */
@@ -764,6 +790,9 @@ export function resetDiagnosticsDebounceStateForTests(): void {
 }
 
 const NOISE_WINDOW_MS = 60 * 60 * 1000; // 1 hour rolling window
+/** Full-map expiry sweep every N accepted noisy packets (not on every write). */
+export const NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY = 64;
+let noiseRateStatsWritesSinceGlobalPrune = 0;
 
 function getNoiseStatsForNode(
   noiseRateStats: Map<number, Map<number, number[]>>,
@@ -1072,6 +1101,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
           cuHistory: newCuHistory,
           packetStats: newPacketStats,
           pathUpdatedTimestamps: state.pathUpdatedTimestamps,
+          noiseRateStats: state.noiseRateStats,
         },
         [node.node_id],
       );
@@ -1234,14 +1264,22 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
     set((state) => {
       const byPortnum = state.noiseRateStats.get(fromNodeId) ?? new Map<number, number[]>();
       const existing = byPortnum.get(portnum) ?? [];
-      // Prune expired entries on write to prevent unbounded growth
+      // Hot path: filter only this sender+port. getNoiseStatsForNode still filters at read time.
       const pruned = existing.filter((t) => t >= cutoff);
       pruned.push(now);
       const newByPortnum = new Map(byPortnum);
       newByPortnum.set(portnum, pruned);
-      const newMap = new Map(state.noiseRateStats);
-      newMap.set(fromNodeId, newByPortnum);
-      return { noiseRateStats: newMap };
+      let next = new Map(state.noiseRateStats);
+      next.set(fromNodeId, newByPortnum);
+      noiseRateStatsWritesSinceGlobalPrune += 1;
+      if (noiseRateStatsWritesSinceGlobalPrune >= NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY) {
+        noiseRateStatsWritesSinceGlobalPrune = 0;
+        next = pruneNoiseRateStatsMap(next, cutoff);
+      }
+      const noiseRateStats = trimMapToMaxSizeKeeping(next, MAX_DIAGNOSTICS_TRACKED_NODES, [
+        fromNodeId,
+      ]);
+      return { noiseRateStats };
     });
   },
 
@@ -1788,6 +1826,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       clearPersistedForeignLoraSnapshot();
     }
     rfRowCooldowns.clear();
+    noiseRateStatsWritesSinceGlobalPrune = 0;
     const foreignLoraDetections = preserveForeignLora
       ? get().foreignLoraDetections
       : new Map<number, Map<string, ForeignLoraDetection>>();
@@ -1804,6 +1843,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       meshcoreHopHistory: new Map(),
       meshcoreTraceHistory: new Map(),
       pathUpdatedTimestamps: new Map(),
+      noiseRateStats: new Map(),
     });
   },
 

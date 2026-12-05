@@ -669,9 +669,16 @@ const MESHCORE_CONTACT_UPSERT_SQL =
   '(identity_id, node_id, public_key, adv_name, contact_type, last_advert, adv_lat, adv_lon, last_snr, last_rssi, favorited, nickname, contact_flags, hops_away, on_radio, last_synced_from_radio) ' +
   'VALUES (@identity_id, @node_id, @public_key, @adv_name, @contact_type, @last_advert, @adv_lat, @adv_lon, @last_snr, @last_rssi, 0, @nickname, @contact_flags, @hops_away, @on_radio, @last_synced_from_radio) ' +
   'ON CONFLICT(identity_id, node_id) DO UPDATE SET ' +
-  "public_key = CASE WHEN excluded.public_key IS NOT NULL AND excluded.public_key != '' AND LENGTH(excluded.public_key) = 64 THEN excluded.public_key ELSE meshcore_contacts.public_key END, " +
+  // Never let a synthetic MCHT… placeholder (prefix 4d434854) clobber a real 32-byte pubkey
+  // or its metadata. Inline the marker so source-extract tests can join string literals.
+  "public_key = CASE WHEN excluded.public_key IS NOT NULL AND excluded.public_key != '' AND LENGTH(excluded.public_key) = 64 " +
+  "AND NOT (lower(substr(excluded.public_key, 1, 8)) = '4d434854' " +
+  "AND LENGTH(IFNULL(meshcore_contacts.public_key, '')) = 64 " +
+  "AND lower(substr(meshcore_contacts.public_key, 1, 8)) != '4d434854') " +
+  'THEN excluded.public_key ELSE meshcore_contacts.public_key END, ' +
   "adv_name = COALESCE(NULLIF(excluded.adv_name, ''), meshcore_contacts.adv_name), " +
-  'contact_type = COALESCE(excluded.contact_type, meshcore_contacts.contact_type), ' +
+  "contact_type = CASE WHEN lower(substr(IFNULL(excluded.public_key, ''), 1, 8)) = '4d434854' " +
+  'THEN meshcore_contacts.contact_type ELSE COALESCE(excluded.contact_type, meshcore_contacts.contact_type) END, ' +
   'last_advert = CASE WHEN excluded.last_advert IS NOT NULL AND excluded.last_advert > 0 AND excluded.last_advert > COALESCE(meshcore_contacts.last_advert, 0) THEN excluded.last_advert ELSE meshcore_contacts.last_advert END, ' +
   'adv_lat = CASE WHEN excluded.adv_lat IS NOT NULL AND excluded.adv_lat != 0 THEN excluded.adv_lat ELSE meshcore_contacts.adv_lat END, ' +
   'adv_lon = CASE WHEN excluded.adv_lon IS NOT NULL AND excluded.adv_lon != 0 THEN excluded.adv_lon ELSE meshcore_contacts.adv_lon END, ' +
@@ -679,10 +686,13 @@ const MESHCORE_CONTACT_UPSERT_SQL =
   'last_rssi = COALESCE(excluded.last_rssi, meshcore_contacts.last_rssi), ' +
   'favorited = meshcore_contacts.favorited, ' +
   'nickname = COALESCE(excluded.nickname, meshcore_contacts.nickname), ' +
-  'contact_flags = COALESCE(excluded.contact_flags, meshcore_contacts.contact_flags), ' +
+  "contact_flags = CASE WHEN lower(substr(IFNULL(excluded.public_key, ''), 1, 8)) = '4d434854' " +
+  'THEN meshcore_contacts.contact_flags ELSE COALESCE(excluded.contact_flags, meshcore_contacts.contact_flags) END, ' +
   'hops_away = CASE WHEN excluded.hops_away IS NOT NULL AND (meshcore_contacts.hops_away IS NULL OR excluded.hops_away < meshcore_contacts.hops_away) THEN excluded.hops_away ELSE meshcore_contacts.hops_away END, ' +
-  'on_radio = excluded.on_radio, ' +
-  'last_synced_from_radio = excluded.last_synced_from_radio';
+  "on_radio = CASE WHEN lower(substr(IFNULL(excluded.public_key, ''), 1, 8)) = '4d434854' " +
+  'THEN meshcore_contacts.on_radio ELSE COALESCE(excluded.on_radio, meshcore_contacts.on_radio) END, ' +
+  "last_synced_from_radio = CASE WHEN lower(substr(IFNULL(excluded.public_key, ''), 1, 8)) = '4d434854' " +
+  'THEN meshcore_contacts.last_synced_from_radio ELSE excluded.last_synced_from_radio END';
 
 /**
  * Persist many MeshCore contacts in one SQLite transaction (radio sync hot path).
@@ -1564,6 +1574,11 @@ export interface MeshcorePathHistoryRow {
   updated_at: number;
 }
 
+/** Extra rows allowed above the global limit before the expensive full-table trim runs. */
+export const MESHCORE_PATH_HISTORY_GLOBAL_PRUNE_MARGIN = 500;
+
+let pathHistoryUpsertsSinceGlobalCount = 0;
+
 export function upsertMeshcorePathHistory(
   nodeId: number,
   pathHash: string,
@@ -1593,6 +1608,35 @@ export function upsertMeshcorePathHistory(
     now,
     now,
   );
+  // Indexed per-node prune stays on the write path (node_id filter).
+  d.prepareOnce(
+    `DELETE FROM meshcore_path_history
+     WHERE node_id = ?
+       AND id NOT IN (
+         SELECT id FROM meshcore_path_history
+         WHERE node_id = ?
+         ORDER BY updated_at DESC, id DESC
+         LIMIT ?
+       )`,
+  ).run(nodeId, nodeId, MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT);
+  // Full-table global trim is lazy: only when COUNT exceeds the limit by a margin.
+  pathHistoryUpsertsSinceGlobalCount += 1;
+  if (pathHistoryUpsertsSinceGlobalCount < 32) return;
+  pathHistoryUpsertsSinceGlobalCount = 0;
+  const countRow = d.prepareOnce(`SELECT COUNT(*) AS c FROM meshcore_path_history`).get() as
+    { c: number } | undefined;
+  const count = countRow?.c ?? 0;
+  if (count <= MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT + MESHCORE_PATH_HISTORY_GLOBAL_PRUNE_MARGIN) {
+    return;
+  }
+  d.prepareOnce(
+    `DELETE FROM meshcore_path_history
+     WHERE id NOT IN (
+       SELECT id FROM meshcore_path_history
+       ORDER BY updated_at DESC, id DESC
+       LIMIT ?
+     )`,
+  ).run(MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT);
 }
 
 export function recordMeshcorePathOutcome(
