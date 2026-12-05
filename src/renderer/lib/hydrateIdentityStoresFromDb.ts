@@ -28,6 +28,7 @@ import { MAX_IN_MEMORY_CHAT_MESSAGES, trimChatMessagesToMax } from './chatInMemo
 import { bumpDbHydrationRevision } from './dbHydrationRevision';
 import { errLikeToLogString } from './errLikeToLogString';
 import { beginIdentityHydration } from './identityHydrationCoordinator';
+import { flushMeshcoreMessageWrites } from './ingest/coalescedMeshcoreMessageWrites';
 import type { MeshcoreContactDbRow, MeshcoreMessageDbRow } from './meshcore/meshcoreHookTypes';
 import {
   meshcoreRoomServerIdsFromContacts,
@@ -575,8 +576,8 @@ export async function hydrateIdentityStoresFromDb(
   if (!loadNodes && !loadMessages) return;
 
   // Drain coalesced MeshCore SQLite writes before replace hydrate / profile switch.
+  // Static import: meshcoreIngest already pulls this module into the main chunk.
   if (protocol === 'meshcore' && loadMessages) {
-    const { flushMeshcoreMessageWrites } = await import('./ingest/coalescedMeshcoreMessageWrites');
     await flushMeshcoreMessageWrites();
   }
 
