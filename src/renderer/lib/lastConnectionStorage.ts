@@ -267,3 +267,49 @@ export function rehydrateMeshtasticConnectionParamsFromStorage(): MeshtasticRfCo
   if (!last) return null;
   return buildMeshtasticConnectionParamsFromLastConnection(last);
 }
+
+/** MeshCom RF reconnect params derived from persisted last connection. */
+export interface MeshcomRfConnectionParams {
+  rfType: 'ble' | 'serial' | 'tcp' | 'udp' | 'http' | 'netconsole';
+  httpAddress?: string;
+  blePeripheralId?: string;
+  serialPortId?: string | null;
+}
+
+export function buildMeshcomConnectionParamsFromLastConnection(
+  last: LastConnection,
+): MeshcomRfConnectionParams | null {
+  if (last.type === 'ble') {
+    const blePeripheralId = last.bleDeviceId ?? loadLastBleDeviceId('meshcom');
+    if (!blePeripheralId) return null;
+    return { rfType: 'ble', blePeripheralId };
+  }
+  if (last.type === 'serial') {
+    return {
+      rfType: 'serial',
+      serialPortId: last.serialPortId ?? resolveLastSerialPortId('meshcom'),
+    };
+  }
+  if (last.type === 'udp') {
+    const httpAddress = last.httpAddress?.trim();
+    if (!httpAddress) return null;
+    return { rfType: 'udp', httpAddress };
+  }
+  if (last.type === 'netconsole') {
+    const httpAddress = last.httpAddress?.trim();
+    if (!httpAddress) return null;
+    return { rfType: 'netconsole', httpAddress };
+  }
+  const kissAddress = resolveMeshcomKissReconnectAddress(last);
+  if (kissAddress) {
+    // Connection panel persists KISS as `http`; runtime accepts both `http` and `tcp`.
+    return { rfType: 'http', httpAddress: kissAddress };
+  }
+  return null;
+}
+
+export function rehydrateMeshcomConnectionParamsFromStorage(): MeshcomRfConnectionParams | null {
+  const last = loadLastConnection('meshcom');
+  if (!last) return null;
+  return buildMeshcomConnectionParamsFromLastConnection(last);
+}

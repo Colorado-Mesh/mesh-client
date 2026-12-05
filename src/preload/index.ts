@@ -1610,8 +1610,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   notifyDeviceDisconnected: (source?: 'meshtastic' | 'meshcore') => {
     ipcRenderer.send('device-disconnected', source === 'meshcore' ? 'meshcore' : 'meshtastic');
   },
-  setTrayUnread: (count: number) => {
-    ipcRenderer.send('set-tray-unread', count);
+  setTrayUnread: (countOrStatus: number | { unread: number; connectionAttention?: boolean }) => {
+    ipcRenderer.send('set-tray-unread', countOrStatus);
   },
   quitApp: () => ipcRenderer.invoke('app:quit'),
   restartApp: () => ipcRenderer.invoke('app:relaunch'),

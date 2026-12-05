@@ -542,7 +542,8 @@
     "verboseLoggingSupportHint": "Per i bug difficili da riprodurre, attiva l'opzione Scrivi debug e informazioni nel file di registro nel pannello App → Registro, riproduci il problema, quindi seleziona Esporta. Le esportazioni di assistenza includono sempre il registro completo su disco. Quando segnali un problema, riporta tutti i codici mcL####.",
     "reachCheckSection": "Reach check",
     "clearAllLocalDataConfirmEveryProfile": "Questa operazione eliminerà definitivamente TUTTI i messaggi locali in ogni profilo mesh, nonché i nodi, le sessioni di wardriving e i dati delle sessioni memorizzati nella cache. Questa azione NON può essere annullata.",
-    "memoryProfileConstrainedNote": "Il profilo di memoria vincolata è attivo (stima del set di lavoro elevato, suggerimento di memoria del dispositivo insufficiente o esclusione del supporto). Nomad e le cache meteo utilizzano rilievi più morbidi; i limiti potrebbero essere rafforzati in una versione futura."
+    "memoryProfileConstrainedNote": "Il profilo di memoria vincolata è attivo (stima del set di lavoro elevato, suggerimento di memoria del dispositivo insufficiente o esclusione del supporto). Nomad e le cache meteo utilizzano rilievi più morbidi; i limiti potrebbero essere rafforzati in una versione futura.",
+    "notifyOnLinkUp": "Suono di avviso di connessione"
   },
   "aria": {
     "closeDialog": "Chiudi finestra",
@@ -7622,7 +7623,8 @@
     "previewFailed": "Impossibile riprodurre questo suono. Prova un altro file o ripristina il tono originale.",
     "connectionLost": "cavo hertziano",
     "batteryLow": "BATTERY LOW",
-    "diagnosticError": "Errore di diagnostica"
+    "diagnosticError": "Errore di diagnostica",
+    "connectionGained": "Collegamento radio ripristinato"
   },
   "operationalAlerts": {
     "batteryLowTitle": "{{name}} batteria scarica",
@@ -7630,7 +7632,9 @@
     "silenceEscalationTitle": "{{name}} ancora silenzioso",
     "silenceEscalationBody": "Non si sente per {{minutes}} minuti",
     "linkDownTitle": "{{protocol}} link giù",
-    "linkDownBody": "Connessione radio persa e riconnessione non riuscita"
+    "linkDownBody": "Connessione radio persa e riconnessione non riuscita",
+    "linkUpTitle": "Collegamento {{protocol}} ripristinato",
+    "linkUpBody": "Il collegamento radio è di nuovo online"
   },
   "incidentPanel": {
     "title": "Incidenti di emergenza",

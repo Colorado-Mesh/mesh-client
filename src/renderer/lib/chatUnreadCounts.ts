@@ -497,6 +497,7 @@ const NOTIFICATION_TYPE_PRIORITY: Record<ChatNotificationType, number> = {
   mecpEas: -1,
   // Operational alerts are not message-driven
   connectionLost: -1,
+  connectionGained: -1,
   batteryLow: -1,
   diagnosticError: -1,
 };

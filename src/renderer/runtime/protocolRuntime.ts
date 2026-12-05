@@ -37,6 +37,11 @@ export interface ProtocolRuntime {
   selfNodeId: string | number | null;
   mqttStatus: string | null;
   mqttConnectionLoss: string | null | boolean;
+  /**
+   * Reticulum: enabled local/remote interface alerts need Device ZapOff attention.
+   * Other protocols leave this undefined/false.
+   */
+  localInterfaceNeedsAttention?: boolean;
   messages: ChatMessage[];
   nodes: Map<number, MeshNode>;
   deviceOwner: ProtocolRuntimeDeviceOwner | null;

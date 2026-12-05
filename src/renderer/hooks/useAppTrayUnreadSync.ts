@@ -35,7 +35,7 @@ function persistRrcUnread(count: number): void {
   }
 }
 
-/** Persist per-protocol unread counts and sync the combined total to native tray and app-icon badges. */
+/** Persist per-protocol unread counts and sync tray / dock chrome (unread + connection attention). */
 export function useAppTrayUnreadSync(
   meshtasticChatUnread: number,
   meshcoreChatUnread: number,
@@ -43,6 +43,7 @@ export function useAppTrayUnreadSync(
   reticulumChatUnread = 0,
   rrcUnread = 0,
   meshcomChatUnread = 0,
+  connectionAttention = false,
 ): void {
   useEffect(() => {
     persistUnread('meshtastic', meshtasticChatUnread);
@@ -61,14 +62,17 @@ export function useAppTrayUnreadSync(
   }, [rrcUnread]);
 
   useEffect(() => {
-    window.electronAPI.setTrayUnread(
+    const unread =
       meshtasticChatUnread +
-        meshcoreChatUnread +
-        meshcoreRoomsUnread +
-        reticulumChatUnread +
-        rrcUnread +
-        meshcomChatUnread,
-    );
+      meshcoreChatUnread +
+      meshcoreRoomsUnread +
+      reticulumChatUnread +
+      rrcUnread +
+      meshcomChatUnread;
+    window.electronAPI.setTrayUnread({
+      unread,
+      connectionAttention,
+    });
   }, [
     meshtasticChatUnread,
     meshcoreChatUnread,
@@ -76,5 +80,6 @@ export function useAppTrayUnreadSync(
     reticulumChatUnread,
     rrcUnread,
     meshcomChatUnread,
+    connectionAttention,
   ]);
 }

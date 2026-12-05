@@ -542,7 +542,8 @@
     "verboseLoggingSupportHint": "Bei schwer zu reproduzierenden Fehlern aktivieren Sie unter App → Protokoll-Panel die Option „Debug- und Info-Daten in die Protokolldatei schreiben“, reproduzieren Sie das Problem und klicken Sie dann auf „Exportieren“. Support-Exporte enthalten immer das vollständige Protokoll auf dem Datenträger. Geben Sie alle mcL####-Codes an, wenn Sie ein Problem melden.",
     "reachCheckSection": "Reach check",
     "clearAllLocalDataConfirmEveryProfile": "Dadurch werden ALLE lokalen Nachrichten in jedem Mesh-Profil sowie Knoten, Wardriving-Sitzungen und zwischengespeicherte Sitzungsdaten dauerhaft gelöscht. Diese Aktion kann NICHT rückgängig gemacht werden.",
-    "memoryProfileConstrainedNote": "Das eingeschränkte Speicherprofil ist aktiv (hohe Arbeitssatzschätzung, Hinweis auf niedrigen Gerätespeicher oder Support-Überschreibung). Nomad und Wetter-Caches verwenden ein weicheres Relief; Die Obergrenzen könnten in einer zukünftigen Version verschärft werden."
+    "memoryProfileConstrainedNote": "Das eingeschränkte Speicherprofil ist aktiv (hohe Arbeitssatzschätzung, Hinweis auf niedrigen Gerätespeicher oder Support-Überschreibung). Nomad und Wetter-Caches verwenden ein weicheres Relief; Die Obergrenzen könnten in einer zukünftigen Version verschärft werden.",
+    "notifyOnLinkUp": "Verbindungsalarmton"
   },
   "aria": {
     "closeDialog": "Schließen Dialog",
@@ -7622,7 +7623,8 @@
     "previewFailed": "Dieser Sound konnte nicht abgespielt werden. Versuchen Sie es mit einer anderen Datei oder setzen Sie sie auf den ursprünglichen Ton zurück.",
     "connectionLost": "Richtfunkverbindung",
     "batteryLow": "Niedriger Akkustand",
-    "diagnosticError": "Diagnosefehler"
+    "diagnosticError": "Diagnosefehler",
+    "connectionGained": "Funkverbindung wiederhergestellt"
   },
   "operationalAlerts": {
     "batteryLowTitle": "{{name}} Akku schwach",
@@ -7630,7 +7632,9 @@
     "silenceEscalationTitle": "{{name}} noch stumm",
     "silenceEscalationBody": "{{minutes}} Minuten lang nicht gehört",
     "linkDownTitle": "{{protocol}} Link nach unten",
-    "linkDownBody": "Funkverbindung abgebrochen und erneute Verbindung fehlgeschlagen"
+    "linkDownBody": "Funkverbindung abgebrochen und erneute Verbindung fehlgeschlagen",
+    "linkUpTitle": "{{protocol}}-Link wiederhergestellt",
+    "linkUpBody": "Die Funkverbindung ist wieder online"
   },
   "incidentPanel": {
     "title": "NOT-HALT Vorkommnisse",

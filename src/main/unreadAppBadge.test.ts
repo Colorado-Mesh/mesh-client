@@ -75,4 +75,27 @@ describe('updateUnreadAppBadge', () => {
     updateUnreadAppBadge(4, host);
     expect(host.setDockBadge).toHaveBeenCalledWith('4');
   });
+
+  it('shows a dock "!" when unread is 0 but connection attention is set on darwin', () => {
+    const host = createHost('darwin');
+    updateUnreadAppBadge(0, host, { connectionAttention: true });
+    expect(host.initializeNotifications).toHaveBeenCalled();
+    expect(host.setDockBadge).toHaveBeenCalledWith('!');
+    updateUnreadAppBadge(0, host, { connectionAttention: false });
+    expect(host.setDockBadge).toHaveBeenLastCalledWith('');
+  });
+
+  it('keeps the numeric dock badge when unread and attention are both set', () => {
+    const host = createHost('darwin');
+    updateUnreadAppBadge(2, host, { connectionAttention: true });
+    expect(host.setDockBadge).toHaveBeenCalledWith('2');
+  });
+
+  it('shows the Windows taskbar overlay for attention-only', () => {
+    const host = createHost('win32');
+    updateUnreadAppBadge(0, host, { connectionAttention: true });
+    expect(host.setTaskbarBadge).toHaveBeenCalledWith(1);
+    updateUnreadAppBadge(0, host, { connectionAttention: false });
+    expect(host.setTaskbarBadge).toHaveBeenLastCalledWith(0);
+  });
 });

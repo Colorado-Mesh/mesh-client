@@ -27,6 +27,17 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     expect(body).toMatch(
       /if \(!opts\?\.preserveReconnectState\) \{[\s\S]*?rfReconnectRef\.current\.cancel\(\);[\s\S]*?reconnectAttemptRef\.current = 0;/,
     );
+    // Preserve path must keep ZapOff armed (not plain connecting with cleared loss).
+    expect(body).toContain("opts?.preserveReconnectState ? 'reconnecting' : 'connecting'");
+  });
+
+  it('handleConnectionLost wires unexpected drop to attemptReconnect with attention flags', () => {
+    const body = extractUseCallbackBody(RUNTIME_SOURCE, 'handleConnectionLost');
+    expect(body).not.toBe('');
+    expect(body).toContain('attemptReconnect()');
+    expect(body).toMatch(/status: 'reconnecting'/);
+    expect(body).toMatch(/connectionLoss: true/);
+    expect(RUNTIME_SOURCE).toContain('handleConnectionLostRef.current = handleConnectionLost');
   });
 
   it('serial connectAutomatic disables the Web Serial port picker', () => {

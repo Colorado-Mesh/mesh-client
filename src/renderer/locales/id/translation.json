@@ -542,7 +542,8 @@
     "verboseLoggingSupportHint": "Untuk bug yang sulit direproduksi, aktifkan Tulis debug dan info ke file log di panel Aplikasi → Log, reproduksi masalahnya, lalu Ekspor. Ekspor dukungan selalu menyertakan log lengkap di disk. Sebutkan kode mcL#### saat melaporkan masalah.",
     "reachCheckSection": "Reach check",
     "clearAllLocalDataConfirmEveryProfile": "Ini akan menghapus SEMUA pesan lokal secara permanen di setiap profil mesh, serta node, sesi wardrive, dan data sesi yang di-cache. Tindakan ini TIDAK DAPAT dibatalkan.",
-    "memoryProfileConstrainedNote": "Profil memori terbatas aktif (perkiraan set kerja tinggi, petunjuk memori perangkat rendah, atau Penggantian dukungan). Nomad dan cache cuaca menggunakan relief yang lebih lembut; batasannya mungkin akan semakin ketat di rilis mendatang."
+    "memoryProfileConstrainedNote": "Profil memori terbatas aktif (perkiraan set kerja tinggi, petunjuk memori perangkat rendah, atau Penggantian dukungan). Nomad dan cache cuaca menggunakan relief yang lebih lembut; batasannya mungkin akan semakin ketat di rilis mendatang.",
+    "notifyOnLinkUp": "Suara peringatan koneksi"
   },
   "aria": {
     "closeDialog": "Tutup dialog",
@@ -7622,7 +7623,8 @@
     "previewFailed": "Tidak dapat memutar suara ini. Coba file lain atau atur ulang ke nada asli.",
     "connectionLost": "Tautan radio hilang",
     "batteryLow": "Baterai node lemah",
-    "diagnosticError": "Kesalahan diagnostik"
+    "diagnosticError": "Kesalahan diagnostik",
+    "connectionGained": "Tautan radio dipulihkan"
   },
   "operationalAlerts": {
     "batteryLowTitle": "{{name}} baterai lemah",
@@ -7630,7 +7632,9 @@
     "silenceEscalationTitle": "{{name}} masih diam",
     "silenceEscalationBody": "Tidak terdengar selama {{minutes}} menit",
     "linkDownTitle": "{{protocol}} tautan turun",
-    "linkDownBody": "Koneksi radio terputus dan tersambung kembali tidak berhasil"
+    "linkDownBody": "Koneksi radio terputus dan tersambung kembali tidak berhasil",
+    "linkUpTitle": "Tautan {{protocol}} dipulihkan",
+    "linkUpBody": "Koneksi radio kembali online"
   },
   "incidentPanel": {
     "title": "Insiden darurat",

@@ -542,7 +542,8 @@
     "verboseLoggingSupportHint": "Para bugs difíceis de reproduzir, ative Gravar depuração e informações no arquivo de log em Aplicativo → Painel de log, reproduza o problema e, em seguida, clique em Exportar. As exportações de suporte sempre incluem o log completo no disco. Mencione todos os códigos mcL#### ao relatar um problema.",
     "reachCheckSection": "Reach check",
     "clearAllLocalDataConfirmEveryProfile": "Isso excluirá permanentemente TODAS as mensagens locais em todos os perfis de mesh, além de nós, sessões de wardriving e dados de sessão armazenados em cache. Esta ação NÃO PODE ser desfeita.",
-    "memoryProfileConstrainedNote": "O perfil de memória restrito está ativo (estimativa de conjunto de trabalho alto, dica de pouca memória do dispositivo ou substituição de suporte). Nomad e caches meteorológicos usam relevo mais suave; os limites podem ser apertados em uma versão futura."
+    "memoryProfileConstrainedNote": "O perfil de memória restrito está ativo (estimativa de conjunto de trabalho alto, dica de pouca memória do dispositivo ou substituição de suporte). Nomad e caches meteorológicos usam relevo mais suave; os limites podem ser apertados em uma versão futura.",
+    "notifyOnLinkUp": "Som de alerta de conexão"
   },
   "aria": {
     "closeDialog": "Fechar janela",
@@ -7622,7 +7623,8 @@
     "previewFailed": "Não foi possível reproduzir este som. Tente outro arquivo ou redefina para o tom original.",
     "connectionLost": "LINK DE RÁDIO",
     "batteryLow": "Bateria fraca.",
-    "diagnosticError": "Erro de diagnóstico"
+    "diagnosticError": "Erro de diagnóstico",
+    "connectionGained": "Link de rádio restaurado"
   },
   "operationalAlerts": {
     "batteryLowTitle": "{{name}} bateria fraca",
@@ -7630,7 +7632,9 @@
     "silenceEscalationTitle": "{{name}} ainda silencioso",
     "silenceEscalationBody": "Não foi ouvido por {{minutes}} minutos",
     "linkDownTitle": "{{protocol}} link para baixo",
-    "linkDownBody": "A conexão de rádio perdida e a reconexão não foram bem-sucedidas"
+    "linkDownBody": "A conexão de rádio perdida e a reconexão não foram bem-sucedidas",
+    "linkUpTitle": "{{protocol}} link restaurado",
+    "linkUpBody": "A conexão de rádio está online novamente"
   },
   "incidentPanel": {
     "title": "Incidentes de emergência",

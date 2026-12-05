@@ -23,6 +23,7 @@ const baseSettings: OperationalAlertSettings = {
   nodeSilenceAlertMinutes: null,
   nodeBatteryLowThreshold: 10,
   notifyOnLinkDown: true,
+  notifyOnLinkUp: true,
   notifyOnDiagnosticErrors: false,
   mecpStandingAlertEnabled: false,
   mecpRepeatAlertMinutes: null,

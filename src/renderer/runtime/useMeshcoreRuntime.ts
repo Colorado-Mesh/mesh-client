@@ -4470,11 +4470,12 @@ export function useMeshcoreRuntime() {
       } else {
         // Keep pathHashMode so the adopt effect can compare prior vs radio mode and clear
         // path history only when the companion width actually changes (not on every reconnect).
+        // Reconnect preserve keeps connectionLoss armed (MeshCom / ops-alert latch parity).
         setState((s) => ({
-          status: 'connecting',
+          status: opts?.preserveReconnectState ? 'reconnecting' : 'connecting',
           myNodeNum: 0,
           connectionType: type === 'tcp' ? 'http' : type,
-          connectionLoss: false,
+          connectionLoss: opts?.preserveReconnectState === true,
           serialNeedsReselect: false,
           ...(isMeshcorePathHashMode(s.pathHashMode) ? { pathHashMode: s.pathHashMode } : {}),
         }));

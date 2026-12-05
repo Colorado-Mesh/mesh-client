@@ -390,13 +390,14 @@ describe('useReticulumRuntime outbound delivery persistence', () => {
 
   it('guards queueStatus updates with queueRefreshGeneration across disconnect', () => {
     expect(SOURCE).toContain('queueRefreshGenerationRef');
+    // Each refresh takes a new monotonic id so only the latest write may land.
     expect(SOURCE).toMatch(
-      /const refreshLocalInterfacesFromSidecar = useCallback\(async \(\) => \{[\s\S]*?const generation = queueRefreshGenerationRef\.current;[\s\S]*?if \(generation !== queueRefreshGenerationRef\.current\)/,
+      /const refreshLocalInterfacesFromSidecar = useCallback\(async \(\) => \{[\s\S]*?const generation = \+\+queueRefreshGenerationRef\.current;[\s\S]*?if \(generation !== queueRefreshGenerationRef\.current\)/,
     );
     expect(SOURCE).toMatch(
-      /const generation = queueRefreshGenerationRef\.current;[\s\S]*?if \(cancelled \|\| generation !== queueRefreshGenerationRef\.current\)/,
+      /const generation = \+\+queueRefreshGenerationRef\.current;[\s\S]*?if \(cancelled\) return;[\s\S]*?generation !== queueRefreshGenerationRef\.current[\s\S]*?scheduleNextPoll/,
     );
-    // Disconnect + tearDown bump generation before clearing queue state.
+    // Disconnect + tearDown also bump generation before clearing queue state.
     const bumps = SOURCE.match(/queueRefreshGenerationRef\.current \+= 1/g) ?? [];
     expect(bumps.length).toBeGreaterThanOrEqual(2);
     const disconnectBody = extractUseCallbackBody(SOURCE, 'disconnect');

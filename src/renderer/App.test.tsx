@@ -659,6 +659,7 @@ vi.mock('./lib/appSettingsStorage', () => ({
     nodeSilenceAlertMinutes: null,
     nodeBatteryLowThreshold: 20,
     notifyOnLinkDown: true,
+    notifyOnLinkUp: true,
     notifyOnDiagnosticErrors: false,
     mecpStandingAlertEnabled: false,
     mecpRepeatAlertMinutes: null,
@@ -824,7 +825,7 @@ describe('map navigation sessions', () => {
     expect(meshtasticMap).toHaveAttribute('data-active', 'false');
     expect(meshtasticMap).not.toBeVisible();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Switch to MeshCore' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Switch to MeshCore/ }));
     openPanel(/^Map/);
     const meshcoreMap = await screen.findByTestId('map-panel-meshcore');
     const meshcoreNodes = mapPanelPropsByProtocol.get('meshcore')?.nodes;
@@ -851,7 +852,7 @@ describe('map navigation sessions', () => {
     openPanel(/^Chat/);
     expect(screen.getByTestId('map-panel-meshcore')).toBe(meshcoreMap);
     expect(meshcoreMap).toHaveAttribute('data-active', 'false');
-    fireEvent.click(screen.getByRole('radio', { name: 'Switch to Meshtastic' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Switch to Meshtastic/ }));
     openPanel(/^Map/);
     expect(screen.getByTestId('map-panel-meshtastic')).toBe(meshtasticMap);
     expect(meshtasticMap).toHaveAttribute('data-active', 'true');
@@ -882,7 +883,7 @@ describe('map navigation sessions', () => {
     renderApp();
     openPanel(/^Map/);
     await screen.findByTestId('map-panel-meshtastic');
-    fireEvent.click(screen.getByRole('radio', { name: 'Switch to MeshCore' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Switch to MeshCore/ }));
     openPanel(/^Map/);
     await screen.findByTestId('map-panel-meshcore');
     const windowNodeClick = (protocol: string) =>
@@ -902,7 +903,7 @@ describe('map navigation sessions', () => {
       windowNodeClick('meshtastic')(0x1234);
     });
     await waitFor(() => {
-      expect(screen.getByRole('radio', { name: 'Switch to Meshtastic' })).toHaveAttribute(
+      expect(screen.getByRole('radio', { name: /Switch to Meshtastic/ })).toHaveAttribute(
         'aria-checked',
         'true',
       );
@@ -918,7 +919,7 @@ describe('map navigation sessions', () => {
       windowNodeClick('meshcore')(0x33);
     });
     await waitFor(() => {
-      expect(screen.getByRole('radio', { name: 'Switch to MeshCore' })).toHaveAttribute(
+      expect(screen.getByRole('radio', { name: /Switch to MeshCore/ })).toHaveAttribute(
         'aria-checked',
         'true',
       );
@@ -949,9 +950,9 @@ describe('Rooms tab keep-alive', () => {
     });
     renderApp();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Switch to MeshCore' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Switch to MeshCore/ }));
     await waitFor(() => {
-      expect(screen.getByRole('radio', { name: 'Switch to MeshCore' })).toHaveAttribute(
+      expect(screen.getByRole('radio', { name: /Switch to MeshCore/ })).toHaveAttribute(
         'aria-checked',
         'true',
       );
@@ -962,9 +963,9 @@ describe('Rooms tab keep-alive', () => {
     fireEvent.click(screen.getByRole('button', { name: 'test-open-room' }));
     expect(screen.getByTestId('rooms-open-room')).toHaveTextContent('51');
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Switch to Meshtastic' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Switch to Meshtastic/ }));
     await waitFor(() => {
-      expect(screen.getByRole('radio', { name: 'Switch to Meshtastic' })).toHaveAttribute(
+      expect(screen.getByRole('radio', { name: /Switch to Meshtastic/ })).toHaveAttribute(
         'aria-checked',
         'true',
       );
@@ -978,9 +979,9 @@ describe('Rooms tab keep-alive', () => {
     expect(screen.getByTestId('rooms-panel-mock')).toBe(rooms);
     expect(screen.getByTestId('rooms-open-room')).toHaveTextContent('51');
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Switch to MeshCore' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Switch to MeshCore/ }));
     await waitFor(() => {
-      expect(screen.getByRole('radio', { name: 'Switch to MeshCore' })).toHaveAttribute(
+      expect(screen.getByRole('radio', { name: /Switch to MeshCore/ })).toHaveAttribute(
         'aria-checked',
         'true',
       );
@@ -1985,7 +1986,7 @@ describe('App accessibility', () => {
       expect(lastNodeDetailModalProps.current?.protocol).toBe('meshcore');
     });
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Switch to Meshtastic' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Switch to Meshtastic/ }));
 
     await waitFor(() => {
       expect(lastNodeDetailModalProps.current).not.toBeNull();
@@ -2239,7 +2240,9 @@ describe('App accessibility', () => {
     renderApp();
 
     await waitFor(() => {
-      expect(window.electronAPI.setTrayUnread).toHaveBeenCalledWith(1);
+      expect(window.electronAPI.setTrayUnread).toHaveBeenCalledWith(
+        expect.objectContaining({ unread: 1 }),
+      );
     });
     expect(localStorage.getItem('mesh-client:meshcoreRoomsUnread')).toBe('1');
     expect(localStorage.getItem('mesh-client:meshcoreChatUnread')).toBe('0');
@@ -2311,7 +2314,9 @@ describe('App accessibility', () => {
     renderApp();
 
     await waitFor(() => {
-      expect(window.electronAPI.setTrayUnread).toHaveBeenCalledWith(3);
+      expect(window.electronAPI.setTrayUnread).toHaveBeenCalledWith(
+        expect.objectContaining({ unread: 3 }),
+      );
     });
   });
 
@@ -2860,7 +2865,7 @@ describe('App phone layout (bottom bar)', () => {
     fireEvent.change(search(), { target: { value: 'ridge' } });
     expect(within(sheet).getByRole('button', { name: /Ridge Fox/ })).toBeInTheDocument();
 
-    fireEvent.click(within(sheet).getByRole('radio', { name: 'Switch to MeshCore' }));
+    fireEvent.click(within(sheet).getByRole('radio', { name: /Switch to MeshCore/ }));
     fireEvent.change(search(), { target: { value: 'ridge' } });
     expect(within(sheet).queryByRole('button', { name: /Ridge Fox/ })).toBeNull();
     expect(within(sheet).getByRole('button', { name: /Ridge Relay/ })).toBeInTheDocument();

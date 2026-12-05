@@ -263,6 +263,7 @@ interface AppSettings {
   nodeSilenceAlertMinutes: number | null;
   nodeBatteryLowThreshold: number;
   notifyOnLinkDown: boolean;
+  notifyOnLinkUp: boolean;
   notifyOnDiagnosticErrors: boolean;
   mecpStandingAlertEnabled: boolean;
   mecpRepeatAlertMinutes: number | null;
@@ -2029,6 +2030,36 @@ function AppPanel({
         <div data-setting-anchor="app.notifications.mode">
           <ChatNotificationPolicySettings />
         </div>
+        <div data-setting-anchor="app.notifications.linkDown" className="flex items-center gap-3">
+          <input
+            type="checkbox"
+            id="notifyOnLinkDownSound"
+            checked={settings.notifyOnLinkDown}
+            onChange={(e) => {
+              updateSetting('notifyOnLinkDown', e.target.checked);
+            }}
+            aria-label={t('appPanel.notifyOnLinkDown')}
+            className="accent-brand-green h-4 w-4 rounded"
+          />
+          <label htmlFor="notifyOnLinkDownSound" className="text-ink-300 cursor-pointer text-sm">
+            {t('appPanel.notifyOnLinkDown')}
+          </label>
+        </div>
+        <div data-setting-anchor="app.notifications.linkUp" className="flex items-center gap-3">
+          <input
+            type="checkbox"
+            id="notifyOnLinkUpSound"
+            checked={settings.notifyOnLinkUp}
+            onChange={(e) => {
+              updateSetting('notifyOnLinkUp', e.target.checked);
+            }}
+            aria-label={t('appPanel.notifyOnLinkUp')}
+            className="accent-brand-green h-4 w-4 rounded"
+          />
+          <label htmlFor="notifyOnLinkUpSound" className="text-ink-300 cursor-pointer text-sm">
+            {t('appPanel.notifyOnLinkUp')}
+          </label>
+        </div>
         <div data-setting-anchor="app.notifications.sounds">
           <NotificationSoundSettings />
         </div>
@@ -2088,21 +2119,6 @@ function AppPanel({
               }}
               className={`${INPUT_BOX_CLASS} w-40`}
             />
-          </div>
-          <div data-setting-anchor="app.notifications.linkDown" className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              id="notifyOnLinkDown"
-              checked={settings.notifyOnLinkDown}
-              onChange={(e) => {
-                updateSetting('notifyOnLinkDown', e.target.checked);
-              }}
-              aria-label={t('appPanel.notifyOnLinkDown')}
-              className="accent-brand-green h-4 w-4 rounded"
-            />
-            <label htmlFor="notifyOnLinkDown" className="text-ink-300 cursor-pointer text-sm">
-              {t('appPanel.notifyOnLinkDown')}
-            </label>
           </div>
           <div
             data-setting-anchor="app.notifications.diagnosticErrors"

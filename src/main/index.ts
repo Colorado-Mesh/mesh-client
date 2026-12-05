@@ -614,6 +614,8 @@ let shutdownDone = false;
 let quitMainInFlight = false;
 /** Last tray unread count for Dock/taskbar badge. */
 let lastTrayUnreadCount = 0;
+/** Last connection-attention latch for tray / dock chrome (ZapOff aggregate). */
+let lastTrayConnectionAttention = false;
 
 /**
  * Graceful main-process exit used by app:quit / app:relaunch.
@@ -2899,31 +2901,39 @@ let _cachedTrayIconRead: Electron.NativeImage | null = null;
 let _lastTrayUnreadVariant: boolean | null = null;
 function refreshUnreadAppBadge(): void {
   try {
-    updateUnreadAppBadge(lastTrayUnreadCount, {
-      platform: process.platform,
-      initializeNotifications: () => {
-        // OS-specific: Electron 44 initializes UNUserNotificationCenter and requests
-        // badge authorization here. setBadge alone does not request permission.
-        // https://github.com/electron/electron/blob/v44.1.1/shell/browser/notifications/mac/notification_presenter_mac.mm
-        Notification.isSupported();
+    updateUnreadAppBadge(
+      lastTrayUnreadCount,
+      {
+        platform: process.platform,
+        initializeNotifications: () => {
+          // OS-specific: Electron 44 initializes UNUserNotificationCenter and requests
+          // badge authorization here. setBadge alone does not request permission.
+          // https://github.com/electron/electron/blob/v44.1.1/shell/browser/notifications/mac/notification_presenter_mac.mm
+          Notification.isSupported();
+        },
+        suppressDockBadge: () => false,
+        setDockBadge: (text) => {
+          app.dock?.setBadge(text);
+        },
+        setLauncherBadge: (count) => {
+          app.setBadgeCount(count);
+        },
+        setTaskbarBadge: (count) => {
+          if (!mainWindow || mainWindow.isDestroyed()) return;
+          if (count > 0) {
+            _cachedBadgeIcon ??= nativeImage.createFromBuffer(buildBadgePng());
+            const description =
+              lastTrayUnreadCount > 0
+                ? `${lastTrayUnreadCount} unread messages`
+                : 'Connection needs attention';
+            mainWindow.setOverlayIcon(_cachedBadgeIcon, description);
+          } else {
+            mainWindow.setOverlayIcon(null, '');
+          }
+        },
       },
-      suppressDockBadge: () => false,
-      setDockBadge: (text) => {
-        app.dock?.setBadge(text);
-      },
-      setLauncherBadge: (count) => {
-        app.setBadgeCount(count);
-      },
-      setTaskbarBadge: (count) => {
-        if (!mainWindow || mainWindow.isDestroyed()) return;
-        if (count > 0) {
-          _cachedBadgeIcon ??= nativeImage.createFromBuffer(buildBadgePng());
-          mainWindow.setOverlayIcon(_cachedBadgeIcon, `${count} unread messages`);
-        } else {
-          mainWindow.setOverlayIcon(null, '');
-        }
-      },
-    });
+      { connectionAttention: lastTrayConnectionAttention },
+    );
   } catch (e) {
     console.error(
       'mcL0068 [main] app unread badge update failed:',
@@ -2932,20 +2942,39 @@ function refreshUnreadAppBadge(): void {
   }
 }
 
-ipcMain.on('set-tray-unread', (event, count: unknown) => {
+function parseTrayUnreadPayload(payload: unknown): {
+  unread: number;
+  connectionAttention: boolean;
+} {
+  if (payload != null && typeof payload === 'object' && !Array.isArray(payload)) {
+    const record = payload as { unread?: unknown; connectionAttention?: unknown };
+    const unread = Math.max(0, Math.min(Math.floor(Number(record.unread)) || 0, 99999));
+    return {
+      unread,
+      connectionAttention: record.connectionAttention === true,
+    };
+  }
+  return {
+    unread: Math.max(0, Math.min(Math.floor(Number(payload)) || 0, 99999)),
+    connectionAttention: false,
+  };
+}
+
+ipcMain.on('set-tray-unread', (event, payload: unknown) => {
   if (!validateIpcSender(event)) {
     console.warn('mcL0069 [IPC] set-tray-unread: unauthorized sender');
     return;
   }
   try {
-    const n = Math.max(0, Math.min(Math.floor(Number(count)) || 0, 99999));
+    const { unread: n, connectionAttention } = parseTrayUnreadPayload(payload);
     lastTrayUnreadCount = n;
+    lastTrayConnectionAttention = connectionAttention;
     refreshUnreadAppBadge();
-    const hasUnread = n > 0;
-    if (_lastTrayUnreadVariant !== hasUnread) {
-      _lastTrayUnreadVariant = hasUnread;
+    const showDot = n > 0 || connectionAttention;
+    if (_lastTrayUnreadVariant !== showDot) {
+      _lastTrayUnreadVariant = showDot;
       let img: NativeImage;
-      if (hasUnread) {
+      if (showDot) {
         _cachedTrayIconUnread ??= buildTrayIcon(true);
         img = _cachedTrayIconUnread;
       } else {
@@ -2954,7 +2983,15 @@ ipcMain.on('set-tray-unread', (event, count: unknown) => {
       }
       tray?.setImage(img);
     }
-    tray?.setToolTip(hasUnread ? `Mesh-Client (${n} unread)` : 'Mesh-Client');
+    let tooltip = 'Mesh-Client';
+    if (n > 0 && connectionAttention) {
+      tooltip = `Mesh-Client (${n} unread, connection needs attention)`;
+    } else if (n > 0) {
+      tooltip = `Mesh-Client (${n} unread)`;
+    } else if (connectionAttention) {
+      tooltip = 'Mesh-Client (connection needs attention)';
+    }
+    tray?.setToolTip(tooltip);
   } catch (e) {
     console.error(
       'mcL0070 [main] tray unread update failed:',

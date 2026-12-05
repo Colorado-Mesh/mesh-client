@@ -550,7 +550,8 @@
     "verboseLoggingSupportHint": "V případě chyb, které je obtížné reprodukovat, zapněte možnost Zapsat ladění a informace do souboru protokolu na panelu Aplikace → Protokol, reprodukujte problém a poté vyberte možnost Exportovat. Exporty podpory vždy obsahují úplný protokol na disku. Při hlášení problému uveďte všechny kódy mcL####.",
     "reachCheckSection": "Reach check",
     "clearAllLocalDataConfirmEveryProfile": "Tímto krokem trvale smažete VŠECHNY místní zprávy ve všech profilech sítě, stejně jako uzly, relace wardrivingu a data relací uložená v mezipaměti. Tuto akci NELZE vrátit zpět.",
-    "memoryProfileConstrainedNote": "Je aktivní profil omezené paměti (vysoký odhad pracovní sady, nápověda pro nedostatek paměti zařízení nebo přepsání podpory). Nomad a mezipaměti počasí používají měkčí reliéf; uzávěry se mohou v budoucí verzi utáhnout."
+    "memoryProfileConstrainedNote": "Je aktivní profil omezené paměti (vysoký odhad pracovní sady, nápověda pro nedostatek paměti zařízení nebo přepsání podpory). Nomad a mezipaměti počasí používají měkčí reliéf; uzávěry se mohou v budoucí verzi utáhnout.",
+    "notifyOnLinkUp": "Zvuk upozornění na připojení"
   },
   "aria": {
     "closeDialog": "Zavřít dialog",
@@ -7689,7 +7690,8 @@
     "previewFailed": "Tento zvuk nelze přehrát. Zkuste jiný soubor nebo obnovte původní tón.",
     "connectionLost": "Ztráta rádiového spojení",
     "batteryLow": "Slabá baterie",
-    "diagnosticError": "Chyba diagnostiky"
+    "diagnosticError": "Chyba diagnostiky",
+    "connectionGained": "Rádiové spojení obnoveno"
   },
   "operationalAlerts": {
     "batteryLowTitle": "{{name}} vybitá baterie",
@@ -7697,7 +7699,9 @@
     "silenceEscalationTitle": "{{name}} stále mlčí",
     "silenceEscalationBody": "Neslyšel/a po dobu {{minutes}} minut",
     "linkDownTitle": "{{protocol}} odkaz dolů",
-    "linkDownBody": "Ztráta rádiového spojení a opětovné připojení se nezdařilo"
+    "linkDownBody": "Ztráta rádiového spojení a opětovné připojení se nezdařilo",
+    "linkUpTitle": "Odkaz {{protocol}} byl obnoven",
+    "linkUpBody": "Rádiové připojení je opět online"
   },
   "incidentPanel": {
     "title": "Nouzové události",

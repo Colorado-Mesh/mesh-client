@@ -76,6 +76,7 @@ export type ChatNotificationType =
   /** US EAS-style attention signal (853+960 Hz) for MECP severity 1 URGENT. */
   | 'mecpEas'
   | 'connectionLost'
+  | 'connectionGained'
   | 'batteryLow'
   /** New error-severity diagnostic row (opt-in via App → ops alerts). */
   | 'diagnosticError';
@@ -169,6 +170,8 @@ const SOUND_PROFILES: Record<ChatNotificationType, SoundProfile> = {
   mecpEas: { kind: 'eas', freqs: [853, 960], dur: 5, gain: 0.4 },
   // Falling pair (inverse of the DM rise) so a dropped link does not read as a new message.
   connectionLost: { kind: 'dual', pulse1Freq: 783.99, pulse2Freq: 523.25, dur: 0.12, gap: 0.06 },
+  // Rising inverse of connectionLost (E5 → G5 style) for successful reconnect / link-up.
+  connectionGained: { kind: 'dual', pulse1Freq: 523.25, pulse2Freq: 783.99, dur: 0.12, gap: 0.06 },
   batteryLow: { kind: 'dual', pulse1Freq: 440, pulse2Freq: 440, dur: 0.1, gap: 0.12 },
   // Rising triple (same shape as the alert preset) so diagnostics cut through chat tones.
   diagnosticError: {

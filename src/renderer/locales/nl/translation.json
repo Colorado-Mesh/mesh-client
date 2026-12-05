@@ -542,7 +542,8 @@
     "verboseLoggingSupportHint": "Voor moeilijk te reproduceren bugs schakelt u Debuggen en informatie naar het logbestand schrijven in onder App → Logvenster, reproduceert u het probleem en vervolgens Exporteren. Supportexports bevatten altijd het volledige logbestand op de schijf. Vermeld eventuele mcL####-codes wanneer u een probleem meldt.",
     "reachCheckSection": "Reach check",
     "clearAllLocalDataConfirmEveryProfile": "Hiermee worden ALLE lokale berichten in elk mesh-profiel permanent verwijderd, evenals knooppunten, wardrive-sessies en in de cache opgeslagen sessiegegevens. Deze actie kan NIET ongedaan worden gemaakt.",
-    "memoryProfileConstrainedNote": "Beperkt geheugenprofiel is actief (schatting hoge werkset, hint laag apparaatgeheugen of onderdrukking van ondersteuning). Nomad en weercaches gebruiken zachter reliëf; De doppen kunnen in een toekomstige release strakker worden."
+    "memoryProfileConstrainedNote": "Beperkt geheugenprofiel is actief (schatting hoge werkset, hint laag apparaatgeheugen of onderdrukking van ondersteuning). Nomad en weercaches gebruiken zachter reliëf; De doppen kunnen in een toekomstige release strakker worden.",
+    "notifyOnLinkUp": "Verbindingswaarschuwingsgeluid"
   },
   "aria": {
     "closeDialog": "Dialoogvenster sluiten",
@@ -7622,7 +7623,8 @@
     "previewFailed": "Kan dit geluid niet afspelen. Probeer een ander bestand of zet de oorspronkelijke toon terug.",
     "connectionLost": "straalverbinding",
     "batteryLow": "LAGE BATTERIJ",
-    "diagnosticError": "Diagnostische fout"
+    "diagnosticError": "Diagnostische fout",
+    "connectionGained": "Radioverbinding hersteld"
   },
   "operationalAlerts": {
     "batteryLowTitle": "{{name}} batterij bijna leeg",
@@ -7630,7 +7632,9 @@
     "silenceEscalationTitle": "{{name}} nog steeds stil",
     "silenceEscalationBody": "{{minutes}} minuten niet gehoord",
     "linkDownTitle": "{{protocol}} link omlaag",
-    "linkDownBody": "Radioverbinding verbroken en opnieuw verbinden is niet gelukt"
+    "linkDownBody": "Radioverbinding verbroken en opnieuw verbinden is niet gelukt",
+    "linkUpTitle": "{{protocol}} link hersteld",
+    "linkUpBody": "De radioverbinding is weer online"
   },
   "incidentPanel": {
     "title": "Calamiteiten",
