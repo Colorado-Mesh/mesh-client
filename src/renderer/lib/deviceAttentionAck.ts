@@ -55,7 +55,8 @@ export function syncDeviceAttentionRawTransitions(
   let cleared = false;
   for (const protocol of REGISTERED_MESH_PROTOCOLS) {
     const raw = rawByProtocol[protocol];
-    if (!raw && lastRawByProtocol[protocol]) {
+    // Healthy / no episode must not retain an ack that would hide the next loss.
+    if (!raw && acknowledgedByProtocol[protocol]) {
       acknowledgedByProtocol[protocol] = false;
       cleared = true;
     }
@@ -94,6 +95,8 @@ export function anyDeviceAttentionVisible(
 
 /** Call when the user arrives on Device for the given protocol. */
 export function acknowledgeDeviceAttention(protocol: MeshProtocol): void {
+  // No live attention episode — do not create an ack that hides the next loss.
+  if (!lastRawByProtocol[protocol]) return;
   if (acknowledgedByProtocol[protocol]) return;
   acknowledgedByProtocol[protocol] = true;
   bumpAckVersion();

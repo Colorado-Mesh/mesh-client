@@ -393,6 +393,50 @@ describe('useOperationalAlerts', () => {
       expect(playMessageNotification).not.toHaveBeenCalledWith('connectionGained');
     });
 
+    it('keeps an armed latch across other-protocol churn while reconnecting', () => {
+      const meshcore = (
+        status: ConnectionStatus,
+        connectionLoss?: boolean,
+      ): OperationalLinkState => ({
+        key: 'meshcore',
+        label: 'MeshCore',
+        status,
+        connectionLoss,
+      });
+      const meshtastic = (
+        status: ConnectionStatus,
+        connectionLoss?: boolean,
+      ): OperationalLinkState => ({
+        key: 'meshtastic',
+        label: 'Meshtastic',
+        status,
+        connectionLoss,
+      });
+      const { rerender } = setup({
+        links: [meshcore('configured', false), meshtastic('configured', false)],
+      });
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: [meshcore('reconnecting', true), meshtastic('configured', false)],
+        settings: defaults,
+      });
+      // MeshCore stays reconnecting (possibly with loss cleared mid-open); Meshtastic churns.
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: [meshcore('connecting', false), meshtastic('disconnected', true)],
+        settings: defaults,
+      });
+      rerender({
+        nodes: new Map(),
+        capabilities: caps,
+        links: [meshcore('configured', false), meshtastic('disconnected', true)],
+        settings: defaults,
+      });
+      expect(playMessageNotification).toHaveBeenCalledWith('connectionGained');
+    });
+
     it('still plays link-up after unexpected drop when notifyOnLinkDown is off', () => {
       const settings = { ...defaults, notifyOnLinkDown: false };
       const { rerender } = setup({ links: link('configured', false), settings });

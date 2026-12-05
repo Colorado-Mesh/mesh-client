@@ -365,6 +365,13 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             );
             return;
           }
+          // Match GATT listener: mid-open / HELLO cleanup must not restart the reconnect cycle.
+          if (reconnectOpenInFlightRef.current) {
+            console.debug(
+              '[useMeshcomRuntime] device_status disconnected — skip (reconnect open in flight)',
+            );
+            return;
+          }
           handleConnectionLostRef.current();
         },
       );

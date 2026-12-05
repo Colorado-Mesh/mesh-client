@@ -178,9 +178,10 @@ export function useOperationalAlerts({
     for (const link of links) {
       const previous = prevStatus.get(link.key);
       if (previous === link.status) {
-        // Manual disconnect can clear connectionLoss without a status change — drop the
-        // recovery latch so a later intentional reconnect does not play link-up.
-        if (!isLinkUp(link.status) && link.connectionLoss !== true) {
+        // Only a settled manual disconnect clears the recovery latch. Do not clear while
+        // reconnecting/connecting — other protocols' status churn re-runs this effect and
+        // must not drop an armed MeshCore/MeshCom latch mid-automatic reconnect.
+        if (link.status === 'disconnected' && link.connectionLoss !== true) {
           needsUpSound.set(link.key, false);
         }
         continue;

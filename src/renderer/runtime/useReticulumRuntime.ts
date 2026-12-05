@@ -2694,7 +2694,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
             fetchReticulumInterfaces({ propagateRateLimit: true }),
             fetchReticulumSerialPorts({ propagateRateLimit: true }),
           ]);
-          if (cancelled || generation !== queueRefreshGenerationRef.current) {
+          if (cancelled) return;
+          // Superseded by a newer refresh: keep polling, but do not apply this response.
+          if (generation !== queueRefreshGenerationRef.current) {
+            scheduleNextPoll(scaleReticulumBackgroundIntervalMs(RETICULUM_LOCAL_HEALTH_POLL_MS));
             return;
           }
           localInterfacesRef.current = interfaces;

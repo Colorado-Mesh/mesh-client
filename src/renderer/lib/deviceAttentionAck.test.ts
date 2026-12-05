@@ -16,12 +16,24 @@ describe('deviceAttentionAck', () => {
   });
 
   it('shows ZapOff when raw attention is true and not acknowledged', () => {
+    syncDeviceAttentionRawTransitions({
+      meshtastic: false,
+      meshcore: false,
+      reticulum: false,
+      meshcom: true,
+    });
     expect(deviceAttentionVisible('meshcom', false)).toBe(false);
     expect(deviceAttentionVisible('meshcom', true)).toBe(true);
     expect(isDeviceAttentionAcknowledgedForTests('meshcom')).toBe(false);
   });
 
   it('clears ZapOff for one protocol after Device visit while loss remains', () => {
+    syncDeviceAttentionRawTransitions({
+      meshtastic: true,
+      meshcore: false,
+      reticulum: false,
+      meshcom: true,
+    });
     expect(deviceAttentionVisible('meshcom', true)).toBe(true);
     expect(deviceAttentionVisible('meshtastic', true)).toBe(true);
     acknowledgeDeviceAttention('meshcom');
@@ -67,6 +79,24 @@ describe('deviceAttentionAck', () => {
       meshcom: false,
     });
     expect(isDeviceAttentionAcknowledgedForTests('meshcom')).toBe(false);
+  });
+
+  it('does not ack when there is no live attention episode', () => {
+    syncDeviceAttentionRawTransitions({
+      meshtastic: false,
+      meshcore: false,
+      reticulum: false,
+      meshcom: false,
+    });
+    acknowledgeDeviceAttention('meshcom');
+    expect(isDeviceAttentionAcknowledgedForTests('meshcom')).toBe(false);
+    syncDeviceAttentionRawTransitions({
+      meshtastic: false,
+      meshcore: false,
+      reticulum: false,
+      meshcom: true,
+    });
+    expect(deviceAttentionVisible('meshcom', true)).toBe(true);
   });
 
   it('aggregates any visible attention for tray', () => {

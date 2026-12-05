@@ -37,6 +37,7 @@ describe('useMeshcomRuntime reconnect hardening (regression)', () => {
       /attachTypedPacketListener\(\s*identityId,\s*'device_status'[\s\S]*?payload\.status !== 'disconnected'[\s\S]*?handleConnectionLostRef\.current\(\)/,
     );
     expect(SOURCE).toMatch(/device_status disconnected — skip reconnect \(user disconnect\)/);
+    expect(SOURCE).toMatch(/device_status disconnected — skip \(reconnect open in flight\)/);
   });
 
   it('handleConnectionLost arms reconnecting + connectionLoss then attemptReconnect', () => {
