@@ -7,15 +7,11 @@
 .DS_Store
 .aider*
 .claude/
-# Keep Cursor debug logs / local state out of git; share always-on agent rules.
-.cursor/*
-!.cursor/rules/
-!.cursor/rules/**
-.cursor/rules/use-i18n-no-hardcoded-english.mdc
-.claudeignore
-.cursorignore
+# Keep Cursor debug logs / local state / IDE rules out of git.
+# Always-on agent policy lives in AGENTS.md only (do not commit .cursor/rules/).
+# Shared AI ignore globs (.cursorignore / .claudeignore / .geminiignore) are tracked — see AGENTS.md §9.
+.cursor/
 .cursorrules
-.geminiignore
 .windsurfrules
 Thumbs.db
 dist-electron/

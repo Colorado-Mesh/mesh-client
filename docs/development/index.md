@@ -1,6 +1,6 @@
 # Subsystem reference
 
-File-level developer notes for each subsystem, for human contributors and coding agents alike. Repo-wide rules (workflow, security, style, testing) live in [`AGENTS.md`](../../AGENTS.md); project layout lives in [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
+File-level developer notes for each subsystem, for human contributors and coding agents alike. This table is the **canonical subsystem routing map** (AGENTS.md §8 links here instead of duplicating it). Repo-wide always-on rules live in [`AGENTS.md`](../../AGENTS.md); project layout lives in [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
 
 | When working on…                                                                                                                                                       | Read                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -40,5 +40,6 @@ File-level developer notes for each subsystem, for human contributors and coding
 | Site / coverage planner (map tool, link budget, overlay)                                                                                                               | [site-planner.md](site-planner.md)                                                      |
 | Wardrive sessions (track, sniff tags, export)                                                                                                                          | [wardrive.md](wardrive.md)                                                              |
 | Hobbyist gaps pack (identity DB, profiles, backup, Local API, wardrive, site planner)                                                                                  | [hobbyist-gaps.md](hobbyist-gaps.md)                                                    |
+| Published docs site (mkdocs nav, landing/install pages, in-app doc links)                                                                                              | `mkdocs.yml`, `src/shared/docsSite.ts`                                                  |
 
 For user-facing guides, see [reticulum.md](../reticulum.md), [emcomm.md](../emcomm.md), [troubleshooting.md](../troubleshooting.md), [troubleshooting-meshcore.md](../troubleshooting-meshcore.md), [troubleshooting-reticulum.md](../troubleshooting-reticulum.md), and [meshcore-meshtastic-parity.md](../meshcore-meshtastic-parity.md).

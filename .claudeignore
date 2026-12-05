@@ -1,0 +1,21 @@
+# Claude Code indexing exclusions (see AGENTS.md §9 — AI indexing & ignore files).
+# Keep in sync with .cursorignore / .geminiignore.
+
+dist/
+dist-electron/
+release/
+coverage/
+.next/
+reticulum-sidecar/target/
+test-results/
+node_modules/
+
+.cursor/debug*.log
+.cursor/plans/
+.claude/
+*.db
+.DS_Store
+.aider*
+
+Thumbs.db
+CLAUDE.md

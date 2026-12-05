@@ -71,7 +71,7 @@ Translations are bundled as static JSON files within the application. Unlike man
 
 ## Maintainer workflow
 
-For contributors changing UI text. English (`src/renderer/locales/en/translation.json`) is the source of truth; every other locale is filled from it.
+For contributors changing UI text. English (`src/renderer/locales/en/translation.json`) is the source of truth; every other locale is filled from it. Always-on agent rules (no hardcoded UI English, `t()` / `i18n.t()`, exceptions, `check:i18n`) live in [`AGENTS.md` §4 — UI copy (i18n)](../AGENTS.md#ui-copy-i18n); this section is the detailed maintainer workflow.
 
 ### Adding strings
 

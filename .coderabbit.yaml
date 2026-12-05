@@ -30,7 +30,7 @@ reviews:
         Skip style/formatting (Prettier/ESLint/Clippy own that).
         Do not request cognitive-complexity or Sonar-style refactors.
         Prefer minimal diffs; do not suggest drive-by cleanups outside the PR scope.
-        This repo follows AGENTS.md multi-protocol and i18n rules.
+        This repo follows AGENTS.md (multi-protocol parity, UI i18n via t()/i18n.t(), logging/security).
     - path: 'src/renderer/locales/**'
       instructions: Skip — generated/translated locale JSON.
     - path: '**/*.test.ts'

@@ -1,0 +1,24 @@
+# Cursor indexing exclusions (see AGENTS.md §9 — AI indexing & ignore files).
+# Mirror the same globs in .claudeignore / .geminiignore when those files exist.
+
+# Build / packaging / deps
+dist/
+dist-electron/
+release/
+coverage/
+.next/
+reticulum-sidecar/target/
+test-results/
+node_modules/
+
+# IDE / agent noise
+.cursor/debug*.log
+.cursor/plans/
+.claude/
+*.db
+.DS_Store
+.aider*
+
+# Other local tooling
+Thumbs.db
+CLAUDE.md
