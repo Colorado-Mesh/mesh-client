@@ -95,5 +95,17 @@ describe('useBotSenderDetection', () => {
 
     rerender({ m: { ...initial, meshcore: [msg(2, 7, BOT_REPLY)] } });
     expect(useBotSendersStore.getState().senders.meshcore.has(7)).toBe(true);
+
+    // Same length+tail: a new messages object identity alone must not force another scan.
+    const before = useBotSendersStore.getState().senders.meshtastic.size;
+    rerender({
+      m: {
+        meshtastic: [...initial.meshtastic],
+        meshcore: [msg(2, 7, BOT_REPLY)],
+        reticulum: [],
+        meshcom: [],
+      },
+    });
+    expect(useBotSendersStore.getState().senders.meshtastic.size).toBe(before);
   });
 });

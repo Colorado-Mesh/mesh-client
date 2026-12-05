@@ -43,6 +43,8 @@ export class BergamotWorkerRuntime {
   private detector?: InstanceType<FastTextModule['FastText']>;
   private service?: NativeService;
   private readonly models = new Map<string, NativeHandle>();
+  /** Thread setting used when each cached model was constructed (`cpu-threads` is load-time only). */
+  private readonly modelCpuThreads = new Map<string, number>();
 
   async run(job: TranslationWorkerJob): Promise<TranslationWorkerReply> {
     if (!job.models) return { id: job.id, detection: await this.detect(job) };
@@ -53,12 +55,22 @@ export class BergamotWorkerRuntime {
       if (!requested.has(id)) {
         model.delete();
         this.models.delete(id);
+        this.modelCpuThreads.delete(id);
       }
     }
     const cpuThreads = job.memoryConstrained ? 1 : 0;
-    for (const files of job.models)
-      if (!this.models.has(files.id))
-        this.models.set(files.id, await this.loadModel(files, cpuThreads));
+    for (const files of job.models) {
+      const cachedThreads = this.modelCpuThreads.get(files.id);
+      if (this.models.has(files.id) && cachedThreads === cpuThreads) continue;
+      const stale = this.models.get(files.id);
+      if (stale) {
+        stale.delete();
+        this.models.delete(files.id);
+        this.modelCpuThreads.delete(files.id);
+      }
+      this.models.set(files.id, await this.loadModel(files, cpuThreads));
+      this.modelCpuThreads.set(files.id, cpuThreads);
+    }
     const messages = new engine.VectorString();
     const options = new engine.VectorResponseOptions();
     let responses: NativeVector<NativeResponse> | undefined;
@@ -194,6 +206,7 @@ export class BergamotWorkerRuntime {
   dispose(): void {
     for (const model of this.models.values()) model.delete();
     this.models.clear();
+    this.modelCpuThreads.clear();
     this.service?.delete();
     this.detector?.delete();
     this.service = undefined;

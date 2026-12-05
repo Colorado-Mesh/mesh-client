@@ -154,4 +154,39 @@ describe('native translation resource lifetime', () => {
     runtime.dispose();
     for (const handle of native.handles) expect(handle.delete).toHaveBeenCalledTimes(1);
   });
+
+  it('reloads a cached model when memoryConstrained changes cpu-threads', async () => {
+    const file = path.join(directory, 'data');
+    const engine = { wasm: file, fasttext: file, lid: file };
+    const files: WorkerModelFiles = {
+      id: 'en-fr',
+      source: 'en',
+      target: 'fr',
+      precision: 'int8shiftAlphaAll',
+      model: file,
+      lex: file,
+      vocabs: [file],
+    };
+    const runtime = new BergamotWorkerRuntime();
+    await runtime.run({ id: 1, text: 'Hi', engine, models: [files] });
+    expect(native.modelArguments).toHaveLength(1);
+    expect(String(native.modelArguments[0]?.[2])).toContain('cpu-threads: 0');
+
+    await runtime.run({ id: 2, text: 'Hi', engine, models: [files], memoryConstrained: true });
+    expect(native.modelArguments).toHaveLength(2);
+    expect(String(native.modelArguments[1]?.[2])).toContain('cpu-threads: 1');
+
+    const firstModel = native.handles.find((item) => item.kind === 'model');
+    expect(firstModel?.delete).toHaveBeenCalledTimes(1);
+
+    await runtime.run({
+      id: 3,
+      text: 'Hi again',
+      engine,
+      models: [files],
+      memoryConstrained: true,
+    });
+    expect(native.modelArguments).toHaveLength(2);
+    runtime.dispose();
+  });
 });

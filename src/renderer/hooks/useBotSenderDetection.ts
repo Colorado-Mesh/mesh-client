@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { isBotReplyText } from '../lib/firmwareBotReplyParse';
 import { type ChatMessage, type MeshProtocol, REGISTERED_MESH_PROTOCOLS } from '../lib/types';
@@ -42,6 +42,12 @@ export function useBotSenderDetection(
     MeshProtocol,
     Set<string>
   >;
+  const messagesRef = useRef(messagesByProtocol);
+  const selfRef = useRef(selfNodeIdByProtocol);
+  useLayoutEffect(() => {
+    messagesRef.current = messagesByProtocol;
+    selfRef.current = selfNodeIdByProtocol;
+  });
 
   // Depend on per-protocol length + tail key so a new array identity alone does not rescan.
   const scanSignature = PROTOCOLS.map((protocol) => {
@@ -55,16 +61,13 @@ export function useBotSenderDetection(
   useEffect(() => {
     const seen = seenRef.current;
     if (!seen) return;
+    const messages = messagesRef.current;
+    const selfIds = selfRef.current;
     const { markBotSender } = useBotSendersStore.getState();
     for (const protocol of PROTOCOLS) {
-      scanForBotSenders(
-        messagesByProtocol[protocol],
-        seen[protocol],
-        selfNodeIdByProtocol[protocol],
-        (senderId) => {
-          markBotSender(protocol, senderId);
-        },
-      );
+      scanForBotSenders(messages[protocol], seen[protocol], selfIds[protocol], (senderId) => {
+        markBotSender(protocol, senderId);
+      });
     }
-  }, [scanSignature, selfSignature, messagesByProtocol, selfNodeIdByProtocol]);
+  }, [scanSignature, selfSignature]);
 }
