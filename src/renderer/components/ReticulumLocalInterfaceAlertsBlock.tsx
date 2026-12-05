@@ -17,6 +17,8 @@ export interface ReticulumLocalInterfaceAlertsBlockProps {
   availablePorts: string[];
   /** Interface display names with CoreBluetooth "Peer removed pairing information". */
   bleBondRemovedNames?: readonly string[];
+  /** Interface display names that dropped during an open OS PIN dialog. */
+  blePairingInterruptedNames?: readonly string[];
   onRefreshPorts?: () => void;
   onRestartStack?: () => void | Promise<void>;
   compact?: boolean;
@@ -35,6 +37,7 @@ export function ReticulumLocalInterfaceAlertsBlock({
   alerts,
   availablePorts,
   bleBondRemovedNames,
+  blePairingInterruptedNames,
   onRefreshPorts,
   onRestartStack,
   compact = false,
@@ -97,6 +100,11 @@ export function ReticulumLocalInterfaceAlertsBlock({
                             if (ifaceHasBleBondRemoved(alert.iface.name, bleBondRemovedNames)) {
                               return t(
                                 'connectionPanel.reticulumLocalInterfaces.offlineHintBleBondStale',
+                              );
+                            }
+                            if (blePairingInterruptedNames?.includes(alert.iface.name)) {
+                              return t(
+                                'connectionPanel.reticulumLocalInterfaces.offlineHintBlePairingInterrupted',
                               );
                             }
                             return t('connectionPanel.reticulumLocalInterfaces.offlineHintBle');

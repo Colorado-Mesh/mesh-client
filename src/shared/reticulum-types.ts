@@ -87,6 +87,12 @@ export interface ReticulumInterfaceIssueAlert {
    * passkey (TX-char read / SMP) after connect.
    */
   blePairingTimedOut: string[];
+  /**
+   * BLE RNode interface names where connect dropped while the OS PIN dialog
+   * was open (`BLE pairing in progress`). A stack restart is enough; the
+   * interface and OS bond should stay.
+   */
+  blePairingInterrupted?: string[];
   /** Incremented when LXMF path requests fail with transport channel full. */
   transportSaturatedCount: number;
   slowTransportQueryCount: number;

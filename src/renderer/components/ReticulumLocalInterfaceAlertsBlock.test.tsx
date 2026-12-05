@@ -49,6 +49,41 @@ describe('ReticulumLocalInterfaceAlertsBlock', () => {
     ).toBeInTheDocument();
   });
 
+  it('tells the user to restart after a PIN-dialog disconnect without removing the interface', () => {
+    render(
+      <ReticulumLocalInterfaceAlertsBlock
+        alerts={[
+          {
+            reason: 'enabled_down',
+            iface: {
+              id: 'rnode-ble',
+              name: 'RNode 41F4',
+              type: 'rnode',
+              enabled: true,
+              status: 'down',
+              serial_port: 'ble://eccf2847-e1fd-3f5f-0811-064db1639a3d',
+            },
+          },
+        ]}
+        availablePorts={[]}
+        blePairingInterruptedNames={['RNode 41F4']}
+        onRestartStack={() => undefined}
+      />,
+    );
+
+    expect(
+      screen.getByText('connectionPanel.reticulumLocalInterfaces.offlineHintBlePairingInterrupted'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('connectionPanel.reticulumLocalInterfaces.offlineHintBle'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'connectionPanel.reticulumLocalInterfaces.restartStackAria',
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('shows stale-bond BLE hint when the name is flagged', () => {
     render(
       <ReticulumLocalInterfaceAlertsBlock
@@ -119,6 +154,11 @@ describe('Reticulum BLE offline hint copy', () => {
     const hint = en.connectionPanel.reticulumLocalInterfaces.offlineHintBle;
     expect(hint).toMatch(/remove this interface and add it back/i);
     expect(hint).toMatch(/Pick device/);
+    const interrupted =
+      en.connectionPanel.reticulumLocalInterfaces.offlineHintBlePairingInterrupted;
+    expect(interrupted).toMatch(/Restart the stack/i);
+    expect(interrupted).toMatch(/Leave this interface in place/i);
+    expect(interrupted).not.toMatch(/remove this interface/i);
     const stale = en.connectionPanel.reticulumLocalInterfaces.offlineHintBleBondStale;
     expect(stale).toMatch(/Forget this RNode/i);
     expect(stale).toMatch(/Reticulum Admin/);
