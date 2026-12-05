@@ -2951,6 +2951,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="2. App / shell audit (fallthroughs)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-shared-surfaces-that-still-hard-code-older-protocols-post-meshcom-traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 Shared surfaces that still hard-code older protocols (post-MeshCom traps)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3580,6 +3597,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="2. App / shell audit (fallthroughs)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-shared-surfaces-that-still-hard-code-older-protocols-post-meshcom-traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 Shared surfaces that still hard-code older protocols (post-MeshCom traps)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3809,7 +3843,7 @@
 <h1 id="adding-a-meshprotocol">Adding a MeshProtocol<a class="headerlink" href="#adding-a-meshprotocol" title="Permanent link">&para;</a></h1>
 <p>One-pass checklist and <strong>lessons from MeshCom (CM)</strong> for registering a fifth (or later) RF protocol. Repo-wide rules: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md"><code>AGENTS.md</code></a> (§1 Protocol parity). MeshCom-specific wire detail: <a href="../meshcom/">meshcom.md</a>.</p>
 <p>MeshCom went from first transport to full parity across PRs <a href="https://github.com/Colorado-Mesh/mesh-client/pulls?q=is%3Apr+meshcom">#1527–#1584</a>. Most follow-ups were <strong>not</strong> wire bugs. They were shared surfaces that still defaulted to Meshtastic/MeshCore, helpers that needed one more id, and identity/persistence assumptions that only break after a restart. This page is that week distilled so the next protocol lands in <strong>one pass</strong> instead of compiling-yet-blank.</p>
-<p><strong>Default:</strong> shared Chat / Contacts / Map / Connection / Diagnostics / TAK / MECP surfaces apply to <strong>all</strong> registered protocols unless you document a justified exception. Gate with <code>ProtocolCapabilities</code> / <code>useRadioProvider(protocol)</code> — never <code>protocol === 'meshcore'</code> (or the new id) as the primary feature switch.</p>
+<p><strong>Default:</strong> shared Chat / Contacts / Map / Connection / Diagnostics / TAK / MECP surfaces apply to <strong>all</strong> ids in <code>REGISTERED_MESH_PROTOCOLS</code> (currently four: Meshtastic, MeshCore, Reticulum, MeshCom) unless you document a justified exception. Gate with <code>ProtocolCapabilities</code> / <code>useRadioProvider(protocol)</code> — never <code>protocol === 'meshcore'</code> (or the new id) as the primary feature switch. <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md"><code>AGENTS.md</code></a> §1 Protocol parity must stay aligned with that registry (older “three protocols” wording was stale after MeshCom).</p>
 <h2 id="0-one-pass-order">0. One-pass order<a class="headerlink" href="#0-one-pass-order" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3958,6 +3992,54 @@
 <li><strong>Hide / stop</strong> — unchecking the protocol must remove it from the switcher, skip auto-connect, disconnect the active session, <strong>disconnect its MQTT adapter</strong>, and latch explicit-disconnect so power-wake does not revive it.</li>
 <li><strong>String gates</strong> — add the new id to <code>PATTERNS</code> in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/scripts/check-protocol-string-gates.mjs"><code>scripts/check-protocol-string-gates.mjs</code></a> so <code>protocol === '&lt;new&gt;'</code> cannot spread through components; allowlist only with a reason.</li>
 </ul>
+<h3 id="21-shared-surfaces-that-still-hard-code-older-protocols-post-meshcom-traps">2.1 Shared surfaces that still hard-code older protocols (post-MeshCom traps)<a class="headerlink" href="#21-shared-surfaces-that-still-hard-code-older-protocols-post-meshcom-traps" title="Permanent link">&para;</a></h3>
+<p>These compiled and looked “done” for MeshCom until a four-protocol parity pass. Grep and extend them <strong>before</strong> claiming shell parity:</p>
+<table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Where it broke</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Clear All Local Data</strong></td>
+<td><a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/components/AppPanel.tsx"><code>AppPanel.tsx</code></a> + <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/database.ts"><code>clearAllProfilesChatHistoryOn</code></a> used a Meshtastic/MeshCore ternary; MeshCom/Reticulum wiped the wrong tables</td>
+<td>Accept <code>MeshProtocol</code> / <code>isMeshProtocol</code>; delete this protocol’s message (+ contact/destination) tables for <strong>every</strong> profile; never fall through to Meshtastic</td>
+</tr>
+<tr>
+<td><strong>Conversation mute</strong></td>
+<td><a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/conversationMuteStorage.ts"><code>conversationMuteStorage.ts</code></a> allowlist, device-signature regex, and channel-key binding</td>
+<td>Include the new id in <code>isMeshProtocol</code> filtering; accept its finalized identity signatures; bind channels/DMs by view id / callsign / hash when there is no PSK map</td>
+</tr>
+<tr>
+<td><strong>AI chat history</strong></td>
+<td><a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/ai/validation.ts"><code>validation.ts</code></a> <code>CHAT_PROTOCOLS</code> + <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/ai/history.ts"><code>history.ts</code></a> query builder</td>
+<td>Log analysis can already be four-wide while chat history still rejects the new id — add table/surface query path (channel + DM at minimum)</td>
+</tr>
+<tr>
+<td><strong><code>protocolRecord(...)</code> args</strong></td>
+<td>Three-arg call sites default the next protocol to MeshCore (<a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/appProtocolSelect.ts"><code>appProtocolSelect.ts</code></a>)</td>
+<td>Grep App for omitted fourth/fifth args (message counts, unread, device logs); pass an explicit value</td>
+</tr>
+<tr>
+<td><strong>Host-link meter</strong></td>
+<td><a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/hooks/useHostLinkMeter.ts"><code>useHostLinkMeter.ts</code></a> / <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/hostLinkQuality.ts"><code>isLiveTcpSession</code></a></td>
+<td>BLE session id alone is not enough — include the new id in live-TCP / netconsole RTT probe allowlists when the TCP bridge owns a session meter</td>
+</tr>
+<tr>
+<td><strong>Team roster</strong></td>
+<td><a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/shared/teamRosterTypes.ts"><code>normalizeTeamDurableKey</code></a>, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/teamRoster/durableKey.ts"><code>teamLinkFromLoraNode</code></a>, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/teamRoster/useTeamRosterLiveData.ts"><code>useTeamRosterLiveData</code></a>, NodeDetailModal Suggest</td>
+<td>Identity scheme: node id vs pubkey vs callsign vs LXMF hash; live node map + Suggest row</td>
+</tr>
+<tr>
+<td><strong>LoRa blocklist / PacketRouter</strong></td>
+<td><a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/loraBlocklist.ts"><code>loraBlocklist.ts</code></a></td>
+<td>Wire ingest filtering for the new stack <strong>or</strong> document as intentional MT/MC-only in the subsystem page</td>
+</tr>
+</tbody>
+</table>
 <h2 id="3-contacts-graph-and-favorites">3. Contacts, Graph, and favorites<a class="headerlink" href="#3-contacts-graph-and-favorites" title="Permanent link">&para;</a></h2>
 <p>Shared list already shows a star column for Contacts layouts. Lessons:</p>
 <ol>
@@ -4159,6 +4241,36 @@
 <td>Switcher, auto-connect, latch, wake, MQTT disconnect</td>
 <td>Opt-in protocols default hidden</td>
 </tr>
+<tr>
+<td>Clear All Local Data</td>
+<td>Active-tab protocol deletes <strong>its</strong> profile history tables only</td>
+<td>See §2.1 — never fall through to Meshtastic</td>
+</tr>
+<tr>
+<td>Conversation mute</td>
+<td>Bell binds and survives reconnect for this identity scheme</td>
+<td>See §2.1</td>
+</tr>
+<tr>
+<td>AI conversation history</td>
+<td>Catch-up / summary can page SQLite history for channel + DM</td>
+<td>Log analysis ≠ chat history; both must list the new id</td>
+</tr>
+<tr>
+<td>Team roster Suggest / link</td>
+<td>Detail modal Suggest + durable key + live presence</td>
+<td>Callsign / hash / node-id rules in <code>normalizeTeamDurableKey</code></td>
+</tr>
+<tr>
+<td>Host-link TCP RTT</td>
+<td>Connection Signal meter for claimed TCP/KISS/NET sessions</td>
+<td>Session meter protocol allowlist + <code>isLiveTcpSession</code></td>
+</tr>
+<tr>
+<td>Debug / support counts</td>
+<td><code>protocolRecord</code> message counts and snapshot fields are per-protocol</td>
+<td>Omitting an arg copies MeshCore onto the new id</td>
+</tr>
 </tbody>
 </table>
 <p>Document justified exceptions in the protocol’s <code>docs/development/*.md</code> and inline <code>// Protocol-specific: …</code> where you gate.</p>
@@ -4260,7 +4372,9 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Radio: read-on-connect prefills values; every catalog section applies; firmware-variant gates behave; country/legal gate is honest; settings search finds the controls.</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Map / Stats / Sniffer / RF / live traffic either work from this protocol's own buffers or are capability-off — never another protocol's data.</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> TAK / MECP / EMCOMM / notifications / firmware update check include the protocol where shared.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> §2.1 traps checked: Clear All Local Data, mute, AI history, <code>protocolRecord</code> args, host-link RTT, team roster, blocklist exception documented.</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Support export contains the protocol bucket, tagged log lines, and identity/MQTT/RF state; README and troubleshooting name it.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Grep for three-protocol allowlists (<code>['meshtastic','meshcore','reticulum']</code>, <code>CHAT_PROTOCOLS</code>, mute filters, <code>clearAllProfilesChatHistory</code> unions) and for <code>it.each([...])</code> matrices that omit the new id on <strong>shared</strong> behavior; extend or document capability-gated omissions.</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>pnpm run check:pr</code>, <code>check:main-bundle</code>, first-run E2E, and the docs/nav link tests are green.</li>
 </ul>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
@@ -4292,7 +4406,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 27, 2026 18:50:40 UTC">November 27, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 17:45:10 UTC">December 5, 2026</span>
   </span>
 
     
