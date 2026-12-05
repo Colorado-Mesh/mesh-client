@@ -30,7 +30,7 @@ Under **Overlays** you can toggle:
 - **Movement trails** — recent position history
 - **Waypoints** — Meshtastic waypoints when the protocol provides them. Create via the Map control or right-click on the map (`WaypointEditorDialog` → `onSendWaypoint`); edit unlocked owned waypoints from the marker popup.
 - **Traceroute overlay** — Node Detail **Show traceroute on map** stores hop ids in `mapTraceRouteStore` and draws polyline/markers via `buildTraceRouteOverlay` (empty-state when hops lack positions).
-- **Emergency incidents** — open MECP rows with coordinates (all three protocols)
+- **Emergency incidents** — open MECP rows with coordinates (all registered protocols)
 - **MGRS grid** — search-and-rescue grid (off by default)
 - **Weather forecasts** — parsed forecast circles from marked weather bots
 - **Sensors** — temperature / humidity / pressure from telemetry

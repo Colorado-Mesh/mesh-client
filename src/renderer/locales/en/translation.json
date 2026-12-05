@@ -8790,7 +8790,7 @@
     "exportLogFailed": "Failed to export MECP log",
     "exportLogEmpty": "No MECP messages in the received log yet",
     "section": {
-      "title": "MECP",
+      "title": "Mesh Emergency Communications Protocol (MECP)",
       "hint": "Mesh Emergency Communication Protocol — compose reports from Chat, bridge RF between Meshtastic and MeshCore here, and export the durable received audit log.",
       "protocolVersion": "Adheres to MECP {{version}}",
       "learnMore": "How MECP works (site & video)",

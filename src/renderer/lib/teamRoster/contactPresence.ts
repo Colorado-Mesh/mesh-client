@@ -1,5 +1,7 @@
+import { callsignToNodeId } from '@/renderer/lib/meshcom/meshcomCallsign';
 import { getNodeStatus, type NodeStatus } from '@/renderer/lib/nodeStatus';
 import {
+  MESHCOM_CAPABILITIES,
   MESHCORE_CAPABILITIES,
   MESHTASTIC_CAPABILITIES,
   RETICULUM_CAPABILITIES,
@@ -50,7 +52,9 @@ function thresholdsFor(protocol: MeshProtocol): { stale: number; offline: number
       ? MESHCORE_CAPABILITIES
       : protocol === 'reticulum'
         ? RETICULUM_CAPABILITIES
-        : MESHTASTIC_CAPABILITIES;
+        : protocol === 'meshcom'
+          ? MESHCOM_CAPABILITIES
+          : MESHTASTIC_CAPABILITIES;
   return { stale: caps.nodeStaleThresholdMs, offline: caps.nodeOfflineThresholdMs };
 }
 
@@ -80,6 +84,27 @@ function resolveMeshcoreNodeId(
   return null;
 }
 
+/** Resolve a MeshCom node id from link nodeId or callsign match on long/short name. */
+function resolveMeshcomNodeId(
+  link: TeamMemberLink,
+  nodes: ReadonlyMap<number, MeshNode> | undefined,
+): number | null {
+  if (link.nodeId != null && Number.isInteger(link.nodeId) && link.nodeId >= 0) {
+    return link.nodeId >>> 0;
+  }
+  if (!nodes) return null;
+  const want = link.durableKey.toUpperCase();
+  for (const node of nodes.values()) {
+    const long = node.long_name.trim().toUpperCase();
+    const short = node.short_name.trim().toUpperCase();
+    if (long === want || short === want) return node.node_id >>> 0;
+  }
+  // Durable key is the callsign — look up the hashed store key when names have not caught up.
+  const hashed = callsignToNodeId(want);
+  if (hashed > 0 && nodes.has(hashed)) return hashed;
+  return null;
+}
+
 /** Resolve presence for one link from live node/peer maps. */
 /** Compute live presence for one linked device. */
 export function resolveLinkPresence(
@@ -102,6 +127,14 @@ export function resolveLinkPresence(
   } else if (link.protocol === 'meshcore') {
     const nodes = nodesByProtocol.meshcore;
     peerNodeId = resolveMeshcoreNodeId(link, nodes);
+    const node = peerNodeId != null ? nodes?.get(peerNodeId) : undefined;
+    lastHeardMs = node?.last_heard ?? 0;
+    displayName = node
+      ? node.long_name.trim() || node.short_name.trim() || displayName
+      : displayName;
+  } else if (link.protocol === 'meshcom') {
+    const nodes = nodesByProtocol.meshcom;
+    peerNodeId = resolveMeshcomNodeId(link, nodes);
     const node = peerNodeId != null ? nodes?.get(peerNodeId) : undefined;
     lastHeardMs = node?.last_heard ?? 0;
     displayName = node

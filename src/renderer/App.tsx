@@ -119,6 +119,7 @@ import {
   subscribeMeshcomGrcLocalChannels,
 } from '@/renderer/lib/meshcom/meshcomGrcLocalChannels';
 import { setMeshcomListenGroupIds } from '@/renderer/lib/meshcom/meshcomListenGroups';
+import { meshcomPersistIdentityId } from '@/renderer/lib/meshcom/meshcomPersistIdentity';
 import {
   readMeshcoreAutoOffloadWhenFull,
   readMeshcoreContactsFullAlarmDismissed,
@@ -1254,6 +1255,20 @@ function AppContent() {
   const meshtasticStoreMessages = useMessages(meshtasticIdentityId);
   const meshcoreStoreMessages = useMessages(meshcoreIdentityId);
   const reticulumStoreMessages = useMessages(reticulumIdentityId);
+  // Persist slot holds hydrated history; ConnectionDriver may also write live rows under id-*.
+  const meshcomPersistId = meshcomPersistIdentityId();
+  const meshcomPersistStoreMessages = useMessages(meshcomPersistId);
+  const meshcomLiveStoreMessages = useMessages(
+    meshcomIdentityId && meshcomIdentityId !== meshcomPersistId ? meshcomIdentityId : null,
+  );
+  const meshcomStoreMessages = useMemo(() => {
+    if (meshcomLiveStoreMessages.length === 0) return meshcomPersistStoreMessages;
+    if (meshcomPersistStoreMessages.length === 0) return meshcomLiveStoreMessages;
+    const byId = new Map<string, (typeof meshcomPersistStoreMessages)[number]>();
+    for (const msg of meshcomPersistStoreMessages) byId.set(msg.id, msg);
+    for (const msg of meshcomLiveStoreMessages) byId.set(msg.id, msg);
+    return [...byId.values()];
+  }, [meshcomPersistStoreMessages, meshcomLiveStoreMessages]);
   const meshtasticChannelKeyByIndex = useMemo(
     () => buildMeshtasticChannelKeyByIndex(meshtasticRuntime.channelConfigs),
     [meshtasticRuntime.channelConfigs],
@@ -1739,6 +1754,7 @@ function AppContent() {
   const meshtasticMessageCount = useMessageCount(meshtasticIdentityId);
   const meshcoreMessageCount = useMessageCount(meshcoreIdentityId);
   const reticulumMessageCount = useMessageCount(reticulumIdentityId);
+  const meshcomMessageCount = useMessageCount(meshcomIdentityId);
   const { displayTabLabels, tabSlotIds, tabIndexToPanelIndex } = selectByProtocol(
     tabsByProtocol,
     protocol,
@@ -2016,7 +2032,24 @@ function AppContent() {
     }),
     [reticulumStoreMessages, reticulumOwnNodeIdSet, reticulumRuntime.state.myNodeNum],
   );
-  useMecpAlertWatcher(mecpMeshtasticSlice, mecpMeshcoreSlice, mecpReticulumSlice);
+  const mecpMeshcomSlice = useMemo(() => {
+    const selfNum = asNumericNodeId(meshcomRuntime.selfNodeId, meshcomRuntime.state.myNodeNum);
+    return {
+      protocol: 'meshcom' as const,
+      messages: meshcomStoreMessages,
+      ownNodeIds: meshcomOwnNodeIdSet,
+      // Keep a positive self id when known; never publish 0 as ownSenderId (remote from:0).
+      ownSenderId: selfNum > 0 ? selfNum : null,
+      // Local sends stamp senderName even when from stays 0 until callsign repair.
+      zeroFromNamedSenderIsOwn: true,
+    };
+  }, [
+    meshcomStoreMessages,
+    meshcomOwnNodeIdSet,
+    meshcomRuntime.selfNodeId,
+    meshcomRuntime.state.myNodeNum,
+  ]);
+  useMecpAlertWatcher(mecpMeshtasticSlice, mecpMeshcoreSlice, mecpReticulumSlice, mecpMeshcomSlice);
 
   useEffect(() => {
     if (!reticulumIdentityId || reticulumLastReadSanitizedRef.current) return;
@@ -2677,8 +2710,14 @@ function AppContent() {
   ]);
   const chatUnread = Math.max(0, chatUnreadTotal - friendsUnread);
   const storeMessageCountByProtocol = useMemo(
-    () => protocolRecord(meshtasticMessageCount, meshcoreMessageCount, reticulumMessageCount),
-    [meshtasticMessageCount, meshcoreMessageCount, reticulumMessageCount],
+    () =>
+      protocolRecord(
+        meshtasticMessageCount,
+        meshcoreMessageCount,
+        reticulumMessageCount,
+        meshcomMessageCount,
+      ),
+    [meshtasticMessageCount, meshcoreMessageCount, reticulumMessageCount, meshcomMessageCount],
   );
   const meshtasticOwnNodeIdsForChat = useMemo(
     () =>

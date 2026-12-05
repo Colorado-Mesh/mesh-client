@@ -2004,7 +2004,7 @@ describe('AppPanel: clears without a protocol identity', () => {
     );
   }
 
-  it.each(['meshcore', 'meshtastic'] as const)(
+  it.each(['meshcore', 'meshtastic', 'meshcom', 'reticulum'] as const)(
     "Clear All Local Data clears every profile's %s history and the wardrive tables first",
     async (protocol) => {
       const api = window.electronAPI;

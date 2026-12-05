@@ -107,6 +107,7 @@ import { formatShortRelativeAgo } from '@/renderer/lib/formatShortRelativeAgo';
 import { useIconTrigger, useParentIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 import { isMeshcomAckChatPayload } from '@/renderer/lib/meshcom/meshcomAckPayload';
 import { meshcomCallForNodeId } from '@/renderer/lib/meshcom/meshcomCallRegistry';
+import { meshcomPersistIdentityId } from '@/renderer/lib/meshcom/meshcomPersistIdentity';
 import { meshcomTransportBadgeText } from '@/renderer/lib/meshcom/meshcomTransportBadge';
 import { meshcomBodyBudgetForChat } from '@/renderer/lib/meshcom/meshcomWireLimits';
 import { hasMeshcoreDestinationPubKey } from '@/renderer/lib/meshcore/meshcoreDestinationPubKey';
@@ -3485,16 +3486,24 @@ function ChatPanel({
   const summaryMessages = useMemo(
     () =>
       aiEnabled
-        ? viewMessages.map((m) => ({
-            at: m.timestamp,
-            // Catch up picks "since last read" lines by arrival, like the read mark, and skips the
-            // rows the unread counts skip.
-            order: chatSummaryOrderMs(m),
-            sender: m.sender_name.slice(0, 120),
-            body: m.payload,
-          }))
+        ? viewMessages.map((m) => {
+            // MeshCom history merge keys on full from_call — prefer registry callsign over any
+            // short_name-style display (never collapse distinct calls to a 4-char prefix).
+            const meshcomSender =
+              protocol === 'meshcom'
+                ? meshcomCallForNodeId(m.sender_id) || m.sender_name || ''
+                : m.sender_name;
+            return {
+              at: m.timestamp,
+              // Catch up picks "since last read" lines by arrival, like the read mark, and skips the
+              // rows the unread counts skip.
+              order: chatSummaryOrderMs(m),
+              sender: meshcomSender.slice(0, 120),
+              body: m.payload,
+            };
+          })
         : [],
-    [aiEnabled, viewMessages],
+    [aiEnabled, protocol, viewMessages],
   );
   const summary = useConversationSummary({
     key: `${identityId ?? protocol}:${protocol}:${viewKey}:${viewMode === 'channels' && (protocol === 'meshtastic' || protocol === 'meshcore') ? (getLiveChannelKey(protocol, channel) ?? '') : ''}`,
@@ -3523,8 +3532,14 @@ function ChatPanel({
         (protocol === 'meshtastic' || protocol === 'meshcore') && myNodeNum > 0
           ? myNodeNum
           : undefined,
-      identityId: identityId ?? undefined,
-      peerHash: reticulumDmDestinationHash ?? undefined,
+      identityId: protocol === 'meshcom' ? meshcomPersistIdentityId() : (identityId ?? undefined),
+      peerHash:
+        reticulumDmDestinationHash ??
+        (protocol === 'meshcom' && viewMode === 'dm' && activeDmNode != null
+          ? meshcomCallForNodeId(activeDmNode) ||
+            nodes.get(activeDmNode)?.long_name?.trim() ||
+            undefined
+          : undefined),
       channelKey:
         viewMode === 'channels' && (protocol === 'meshtastic' || protocol === 'meshcore')
           ? (getLiveChannelKey(protocol, channel) ?? undefined)

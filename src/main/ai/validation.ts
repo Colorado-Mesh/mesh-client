@@ -24,7 +24,7 @@ const text = (value: unknown, cap: number): value is string =>
   typeof value === 'string' && value.length <= cap;
 const PASS_MODES: AiSummaryPassMode[] = ['map', 'reduce', 'final'];
 const CONTEXT_KINDS: AiFollowUpContextKind[] = ['transcript', 'digests', 'none'];
-const CHAT_PROTOCOLS = new Set(['meshtastic', 'meshcore', 'reticulum']);
+const CHAT_PROTOCOLS = new Set(['meshtastic', 'meshcore', 'reticulum', 'meshcom']);
 const LOG_PROTOCOLS = new Set(['meshtastic', 'meshcore', 'reticulum', 'meshcom']);
 const CHAT_SURFACES = new Set(['channel', 'dm', 'room', 'rrc']);
 

@@ -304,13 +304,10 @@ export async function executeMecpRebroadcast(
   const targets = resolveMecpRebroadcastTargets(candidate, rules);
   if (targets.length === 0) return targets;
 
-  const fromProtocol: 'meshtastic' | 'meshcore' | 'reticulum' =
-    candidate.protocol === 'meshcore' || candidate.protocol === 'reticulum'
-      ? candidate.protocol
-      : 'meshtastic';
   const notice = formatMecpRebroadcastNotice({
     senderLabel: candidate.senderLabel ?? 'unknown',
-    fromProtocol,
+    // Preserve MeshCom (and every other candidate protocol) in the bridge notice label.
+    fromProtocol: candidate.protocol,
     fromChannelName: candidate.sourceChannelName ?? 'unnamed',
   });
 

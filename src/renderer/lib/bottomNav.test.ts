@@ -27,7 +27,7 @@ function sectionsFor(protocol: MeshProtocol) {
 }
 
 describe('splitBottomNavSections', () => {
-  it.each(['meshtastic', 'meshcore', 'reticulum'] as const)(
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const)(
     'keeps every %s section reachable: bottom bar plus More',
     (protocol) => {
       const sections = sectionsFor(protocol);

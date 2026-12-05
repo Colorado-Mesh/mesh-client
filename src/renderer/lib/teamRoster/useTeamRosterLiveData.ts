@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { getIdentityIdForProtocol } from '@/renderer/lib/identityByProtocol';
 import { getOfflineIdentityIdForProtocol } from '@/renderer/lib/offlineProtocolIdentities';
 import type { MeshNode } from '@/renderer/lib/types';
+import { useIdentityStore } from '@/renderer/stores/identityStore';
 import { type NodeRecord, useNodeStore } from '@/renderer/stores/nodeStore';
 import { useReticulumPeerStore } from '@/renderer/stores/reticulumPeerStore';
 import type { MeshProtocol } from '@/shared/meshProtocol';
@@ -15,9 +16,12 @@ type NodeBuckets = Readonly<Record<string, Readonly<Record<string, NodeRecord>>>
 function nodesMapForProtocol(
   protocol: MeshProtocol,
   nodeBuckets: NodeBuckets,
+  identityOverride?: string | null,
 ): Map<number, MeshNode> {
   const identityId =
-    getIdentityIdForProtocol(protocol) ?? getOfflineIdentityIdForProtocol(protocol);
+    identityOverride ??
+    getIdentityIdForProtocol(protocol) ??
+    getOfflineIdentityIdForProtocol(protocol);
   const byId = nodeBuckets[identityId] ?? {};
   const map = new Map<number, MeshNode>();
   for (const [idStr, rec] of Object.entries(byId)) {
@@ -50,12 +54,19 @@ export function useTeamRosterLiveData(): {
   const peers = useReticulumPeerStore((s) => s.peers);
   const contacts = useReticulumPeerStore((s) => s.contacts);
   const history = useReticulumPeerStore((s) => s.history);
+  // MeshCom identity selection can change without node/RNS store updates — refresh the map.
+  // Subscribe so we recompute when the shared resolver’s inputs change (active / createdAt).
+  useIdentityStore((s) => s.activeIdentityId);
+  useIdentityStore((s) => s.identities);
+  const meshcomIdentityId =
+    getIdentityIdForProtocol('meshcom') ?? getOfflineIdentityIdForProtocol('meshcom');
 
   return useMemo(() => {
     const nodesByProtocol: NodesByProtocol = {
       meshtastic: nodesMapForProtocol('meshtastic', nodeBuckets),
       meshcore: nodesMapForProtocol('meshcore', nodeBuckets),
       reticulum: nodesMapForProtocol('reticulum', nodeBuckets),
+      meshcom: nodesMapForProtocol('meshcom', nodeBuckets, meshcomIdentityId),
     };
     const reticulumByHash = new Map<string, { lastHeardMs: number; displayName?: string | null }>();
     const ingest = (
@@ -96,5 +107,5 @@ export function useTeamRosterLiveData(): {
       );
     }
     return { nodesByProtocol, reticulumByHash };
-  }, [nodeBuckets, peers, contacts, history]);
+  }, [nodeBuckets, peers, contacts, history, meshcomIdentityId]);
 }

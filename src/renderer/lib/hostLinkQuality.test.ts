@@ -62,9 +62,13 @@ describe('isLiveTcpSession', () => {
   it.each([
     ['meshtastic', 'tcp', true],
     ['meshcore', 'http', true],
+    ['meshcom', 'http', true],
+    ['meshcom', 'tcp', true],
+    ['meshcom', 'netconsole', true],
     ['meshtastic', 'http', false],
     ['meshcore', 'tcp', false],
     ['meshcore', 'ble', false],
+    ['meshcom', 'ble', false],
     ['reticulum', 'ble', false],
     ['reticulum', 'http', false],
     ['meshtastic', null, false],

@@ -85,6 +85,8 @@ import {
   setReachCheckPreferredChannel,
 } from '../lib/reachCheck/reachCheckPreferredChannel';
 import { writeReduceMotion } from '../lib/reduceMotionPreference';
+import { advanceReticulumInboundCatchUpWatermark } from '../lib/reticulum/reticulumInboundLxmfDiagnostics';
+import { isReticulumSidecarNotRunningError } from '../lib/reticulum/reticulumSidecarReads';
 import { getActiveSavedLocation, useSavedLocations } from '../lib/savedLocations';
 import { SCHEDULED_BROADCASTS_ENABLED_SETTING } from '../lib/scheduledBroadcasts/constants';
 import { nodeRecordsToMeshNodeMap } from '../lib/storeRecordAdapters';
@@ -3745,10 +3747,34 @@ function AppPanel({
                   messagesMode: 'replace',
                 },
                 action: async () => {
+                  // Reticulum: clear sidecar LXMF contacts (same delete as clearAllContacts)
+                  // before SQLite wipe. Stopped sidecar → continue local wipe (nothing to clear
+                  // remotely). Any other sidecar failure aborts so sources stay aligned.
+                  if (protocol === 'reticulum') {
+                    try {
+                      await clearAllReticulumContacts();
+                    } catch (err) {
+                      if (isReticulumSidecarNotRunningError(err)) {
+                        console.warn(
+                          'mcL1563 [AppPanel] clearAllLocalData: sidecar not running; ' +
+                            'continuing local reticulum wipe ' +
+                            errLikeToLogString(err),
+                        );
+                      } else {
+                        console.warn(
+                          'mcL1563 [AppPanel] clearAllLocalData: reticulum contacts not cleared ' +
+                            errLikeToLogString(err),
+                        );
+                        throw err;
+                      }
+                    }
+                  }
                   // Every mesh profile's history, not only the profile shown now.
-                  await window.electronAPI.db.clearAllProfilesChatHistory(
-                    protocol === 'meshcore' ? 'meshcore' : 'meshtastic',
-                  );
+                  await window.electronAPI.db.clearAllProfilesChatHistory(protocol);
+                  // Fence catch-up so Start cannot replay cleared LXMF; later receipts still ingest.
+                  if (protocol === 'reticulum') {
+                    advanceReticulumInboundCatchUpWatermark(Date.now());
+                  }
                   await window.electronAPI.db.clearNodes();
                   // Before clearSessionData, which fences IPC. Wardrive is optional: when its
                   // handlers failed to load, the reset still runs and the failure is logged.

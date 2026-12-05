@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { AiHistoryQuery } from '../../shared/ai-history';
+import { meshcomCallsignToNodeId } from '../../shared/meshcomCallsignNodeId';
 import { NodeSqliteDB } from '../db-compat';
 import { runSchemaUpgrade } from '../db-schema-sync';
 import { querySummaryHistory, validateHistoryQuery } from './history';
@@ -27,6 +28,101 @@ describe('AI history conversation boundaries', () => {
         untilMs: 200,
       }),
     ).toEqual([{ at: 100, id: 1, sender: 'Unknown', senderId: null, body: 'WX: Morning report' }]);
+  });
+
+  it('filters MeshCom channel and DM history by identity and callsign', () => {
+    db.prepareOnce(
+      `INSERT INTO meshcom_contacts (callsign, identity_id, node_id) VALUES ('N0PEER', 'offline-meshcom', 42)`,
+    ).run();
+    for (const [from, to, channel, at, text, identity] of [
+      ['N0PEER', '*', 0, 100, 'all', 'offline-meshcom'],
+      ['N0PEER', 'N0ME', -1, 150, 'dm-in', 'offline-meshcom'],
+      ['N0ME', 'N0PEER', -1, 160, 'dm-out', 'offline-meshcom'],
+      ['N0OTHER', 'N0ME', -1, 170, 'other-dm', 'offline-meshcom'],
+      ['N0PEER', '*', 0, 180, 'other-id', 'other'],
+      ['N0PEER', '*', 7, 190, 'grc', 'offline-meshcom'],
+    ] as const) {
+      db.prepareOnce(
+        `INSERT INTO meshcom_messages
+           (identity_id, from_call, to_call_or_group, text, channel_idx, timestamp)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      ).run(identity, from, to, text, channel, at);
+    }
+    expect(
+      querySummaryHistory(db, {
+        protocol: 'meshcom',
+        surface: 'channel',
+        channel: 0,
+        identityId: 'offline-meshcom',
+        sinceMs: 0,
+        untilMs: 400,
+      }).map((m) => m.body),
+    ).toEqual(['all']);
+    expect(
+      querySummaryHistory(db, {
+        protocol: 'meshcom',
+        surface: 'dm',
+        peerId: 42,
+        peerHash: 'N0PEER',
+        identityId: 'offline-meshcom',
+        sinceMs: 0,
+        untilMs: 400,
+      }).map((m) => m.body),
+    ).toEqual(['dm-in', 'dm-out']);
+  });
+
+  it('uses offline-meshcom persist identity when the live session id differs', () => {
+    db.prepareOnce(
+      `INSERT INTO meshcom_contacts (callsign, identity_id, node_id) VALUES ('N0PEER', 'offline-meshcom', 42)`,
+    ).run();
+    db.prepareOnce(
+      `INSERT INTO meshcom_messages
+         (identity_id, from_call, to_call_or_group, text, channel_idx, timestamp)
+       VALUES ('offline-meshcom', 'N0PEER', '*', 'persisted', 0, 100)`,
+    ).run();
+    db.prepareOnce(
+      `INSERT INTO meshcom_messages
+         (identity_id, from_call, to_call_or_group, text, channel_idx, timestamp)
+       VALUES ('id-live-session', 'N0PEER', '*', 'wrong-bucket', 0, 110)`,
+    ).run();
+    const rows = querySummaryHistory(db, {
+      protocol: 'meshcom',
+      surface: 'channel',
+      channel: 0,
+      identityId: 'id-live-session',
+      sinceMs: 0,
+      untilMs: 400,
+    });
+    expect(rows.map((m) => m.body)).toEqual(['persisted']);
+    expect(rows[0]?.sender).toBe('N0PEER');
+    expect(rows[0]?.senderId).toBe(meshcomCallsignToNodeId('N0PEER'));
+  });
+
+  it('excludes MeshCom ACK/REJ before the collection limit', () => {
+    for (const [at, text] of [
+      [100, 'hello'],
+      [110, 'ack001'],
+      [120, 'N0PEER:ack002'],
+      [130, 'world'],
+      [140, 'rej003'],
+    ] as const) {
+      db.prepareOnce(
+        `INSERT INTO meshcom_messages
+           (identity_id, from_call, to_call_or_group, text, channel_idx, timestamp)
+         VALUES ('offline-meshcom', 'N0PEER', '*', ?, 0, ?)`,
+      ).run(text, at);
+    }
+    expect(
+      querySummaryHistory(db, {
+        protocol: 'meshcom',
+        surface: 'channel',
+        channel: 0,
+        identityId: 'offline-meshcom',
+        sinceMs: 0,
+        untilMs: 400,
+        limit: 2,
+      }).map((m) => m.body),
+    ).toEqual(['hello', 'world']);
   });
 
   it.each(['meshtastic', 'meshcore'] as const)(
@@ -254,6 +350,23 @@ describe('AI history by arrival', () => {
           )
           .run(body, hub, body, timestamp, receivedAt),
       query: { protocol: 'reticulum', surface: 'rrc', hubHash: hub, room: 'lobby' },
+    },
+    {
+      name: 'MeshCom channel',
+      insert: (body, timestamp, receivedAt) =>
+        db
+          .prepareOnce(
+            `INSERT INTO meshcom_messages
+               (identity_id, from_call, to_call_or_group, text, channel_idx, timestamp, received_at)
+             VALUES ('offline-meshcom', 'N0PEER', '*', ?, 0, ?, ?)`,
+          )
+          .run(body, timestamp, receivedAt),
+      query: {
+        protocol: 'meshcom',
+        surface: 'channel',
+        channel: 0,
+        identityId: 'offline-meshcom',
+      },
     },
   ];
 

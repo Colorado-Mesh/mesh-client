@@ -227,16 +227,16 @@ MeshCore MQTT-only caveat: a MeshCore connection that is MQTT-only has no radio 
 
 Hover or focus a message to reveal its action row (or turn on **Always show message actions** under **App → Appearance**). Which buttons appear depends on the protocol and the message.
 
-| Action                 | Where it applies                                                                                    |
-| ---------------------- | --------------------------------------------------------------------------------------------------- |
-| **Reply**              | Quotes the message and sends your text as a reply (requires the message's packet id on Meshtastic). |
-| **React**              | Emoji reaction (tapback) on all three protocols.                                                    |
-| **Copy message**       | Copies the text.                                                                                    |
-| **Star message**       | Adds to Starred.                                                                                    |
-| **Filter by sender**   | Filters the conversation to that sender.                                                            |
-| **Resend message**     | Retries a message that failed.                                                                      |
-| **Send signal report** | Replies with reception stats for messages heard over RF or Bluetooth; unavailable otherwise.        |
-| Translate              | Appears when offline translation is enabled in **App → Translation**.                               |
+| Action                 | Where it applies                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Reply**              | Quotes the message and sends your text as a reply (requires the message's packet id on Meshtastic).            |
+| **React**              | Emoji reaction (tapback) on Meshtastic, MeshCore, and Reticulum (`hasTapbackReactions`; MeshCom is text-only). |
+| **Copy message**       | Copies the text.                                                                                               |
+| **Star message**       | Adds to Starred.                                                                                               |
+| **Filter by sender**   | Filters the conversation to that sender.                                                                       |
+| **Resend message**     | Retries a message that failed.                                                                                 |
+| **Send signal report** | Replies with reception stats for messages heard over RF or Bluetooth; unavailable otherwise.                   |
+| Translate              | Appears when offline translation is enabled in **App → Translation**.                                          |
 
 Other bubble features: hop badges, link previews (HTTPS only), inline images, structured cards for signal reports, and weather posts. A toolbar toggle shows only weather posts in the selected channel, and its inline settings can hide them from the normal channel view, add a pattern, or mark a sender as a weather sender. Hidden weather posts do not add unread badges or play sounds. DMs are never filtered, and Reticulum (DM-only) has no weather view.
 
@@ -314,7 +314,7 @@ Only public `https://` servers are accepted. Reach check is MeshCore only, becau
 | Extra composer features | Share location                       | Share location; Giphy GIF with **MeshCore Open compatibility** | Attach file or photo, voice memo, paper messages  |
 | MQTT-only sending       | Allowed                              | Not sent (no RF path); queued and scheduled messages wait      | Not applicable                                    |
 
-Pin, archive, mute, star, search, the unified inbox, macros, and scheduled send are available on all three.
+Pin, archive, mute, star, search, the unified inbox, macros, and scheduled send are available on all registered protocols (Meshtastic, MeshCore, Reticulum, MeshCom).
 
 ---
 

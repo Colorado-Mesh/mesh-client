@@ -39,6 +39,11 @@ export interface MecpWatcherProtocolSlice {
   messages: readonly MessageRecord[];
   ownNodeIds: ReadonlySet<number>;
   ownSenderId?: number | null;
+  /**
+   * MeshCom: treat `from === 0` with a non-empty senderName as own (local send before/without
+   * callsign→node-id repair). Remote rows without from_call typically lack senderName.
+   */
+  zeroFromNamedSenderIsOwn?: boolean;
   /** Optional last-known position lookup for the message sender (map pins without GPS in freetext). */
   resolveLastKnown?: (senderId: string) => { lat: number; lon: number } | null;
 }
@@ -86,12 +91,23 @@ function isOwnMessage(
   msg: MessageRecord,
   ownNodeIds: ReadonlySet<number>,
   ownSenderId?: number | null,
+  zeroFromNamedSenderIsOwn = false,
 ): boolean {
   // Persisted rows are stamped 'acked', including other stations.
   // Only in-flight or failed local sends are own by status.
   if (msg.status === 'sending' || msg.status === 'failed') return true;
   if (ownSenderId != null && msg.from === ownSenderId) return true;
-  if (ownNodeIds.has(msg.from)) return true;
+  if (msg.from !== 0 && ownNodeIds.has(msg.from)) return true;
+  // MeshCom local bubble: from stays 0 until callsign hashing repairs sender; senderName was
+  // stamped on send. Do not treat bare from:0 (remote, no from_call) as own.
+  if (
+    zeroFromNamedSenderIsOwn &&
+    msg.from === 0 &&
+    typeof msg.senderName === 'string' &&
+    msg.senderName.trim().length > 0
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -122,9 +138,14 @@ function seedIncidentFromHistory(slice: MecpWatcherProtocolSlice, msg: MessageRe
   }
   const parsed = tryParseMecp(msg.payload);
   if (!parsed) return;
-  const own = isOwnMessage(msg, slice.ownNodeIds, slice.ownSenderId);
+  const own = isOwnMessage(
+    msg,
+    slice.ownNodeIds,
+    slice.ownSenderId,
+    slice.zeroFromNamedSenderIsOwn,
+  );
   if (shouldSkipMecpInboundHandling(msg, parsed, own)) {
-    // Keep a recent own beacon so the originator can still cancel it.
+    // Keep a recent own beacon so the originator can still cancel it (incl. from:0 local).
     if (isOwnBeaconControl(parsed, own) && !msg.tapback && !msg.viaStoreForward) {
       upsertIncidentFromMessage(slice, msg, { fromSeed: true, localOrigin: true });
     }
@@ -218,7 +239,12 @@ async function processNewMessages(
       continue;
     }
 
-    const own = isOwnMessage(msg, slice.ownNodeIds, slice.ownSenderId);
+    const own = isOwnMessage(
+      msg,
+      slice.ownNodeIds,
+      slice.ownSenderId,
+      slice.zeroFromNamedSenderIsOwn,
+    );
     if (shouldSkipMecpInboundHandling(msg, parsed, own)) {
       // Record our own beacon so Resolve can transmit B03. History/S&F/tapback stay skipped.
       if (
@@ -331,6 +357,12 @@ async function processNewMessages(
   }
 }
 
+const EMPTY_MESHCOM_MECP_SLICE: MecpWatcherProtocolSlice = {
+  protocol: 'meshcom',
+  messages: [],
+  ownNodeIds: new Set(),
+};
+
 /**
  * Mount once from App. Watches per-protocol message stores for new inbound MECP:
  * audit log, severity-aware alerts, optional RF rebroadcast.
@@ -339,6 +371,7 @@ export function useMecpAlertWatcher(
   meshtastic: MecpWatcherProtocolSlice,
   meshcore: MecpWatcherProtocolSlice,
   reticulum: MecpWatcherProtocolSlice,
+  meshcom: MecpWatcherProtocolSlice = EMPTY_MESHCOM_MECP_SLICE,
 ): void {
   const seenRef = useRef<Set<string> | null>(null);
   const alertedRef = useRef<Set<string>>(new Set());
@@ -350,7 +383,7 @@ export function useMecpAlertWatcher(
   useEffect(() => {
     if (seededRef.current) return;
     const seed = new Set<string>();
-    for (const slice of [meshtastic, meshcore, reticulum]) {
+    for (const slice of [meshtastic, meshcore, reticulum, meshcom]) {
       for (const msg of slice.messages) {
         seed.add(messageDedupKey(slice.protocol, msg.id));
         seedIncidentFromHistory(slice, msg);
@@ -358,7 +391,7 @@ export function useMecpAlertWatcher(
     }
     seenRef.current = seed;
     seededRef.current = true;
-  }, [meshtastic, meshcore, reticulum]);
+  }, [meshtastic, meshcore, reticulum, meshcom]);
 
   useEffect(() => {
     const seen = seenRef.current;
@@ -369,6 +402,16 @@ export function useMecpAlertWatcher(
       await processNewMessages(seen, alerted, inFlight, meshtastic);
       await processNewMessages(seen, alerted, inFlight, meshcore);
       await processNewMessages(seen, alerted, inFlight, reticulum);
+      await processNewMessages(seen, alerted, inFlight, meshcom);
     })();
-  }, [meshtastic.messages, meshcore.messages, reticulum.messages, meshtastic, meshcore, reticulum]);
+  }, [
+    meshtastic.messages,
+    meshcore.messages,
+    reticulum.messages,
+    meshcom.messages,
+    meshtastic,
+    meshcore,
+    reticulum,
+    meshcom,
+  ]);
 }

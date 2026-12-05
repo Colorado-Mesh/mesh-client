@@ -36,7 +36,7 @@ describe('chat display order', () => {
     expect(reconcileChatOrder(items, ['3', '3', 'gone', '2'])).toEqual(['3', '2', '1']);
     expect(reconcileChatOrder([], ['2'])).toEqual([]);
   });
-  it.each(['meshtastic', 'meshcore', 'reticulum'])(
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'])(
     'persists %s order across remount and temporary disappearance',
     (protocol) => {
       const { result, rerender, unmount } = renderHook(

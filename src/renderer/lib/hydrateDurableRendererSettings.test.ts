@@ -55,7 +55,7 @@ describe('durable renderer startup hydration', () => {
     expect(useReticulumPeerStore.getState().dismissedContactHashes.has(hash)).toBe(true);
   });
 
-  it.each(['meshtastic', 'meshcore', 'reticulum'] as const)(
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const)(
     'seeds and restores %s chat reads, then persists advancing and clearing them',
     async (protocol) => {
       localStorage.setItem(`mesh-client:lastRead:${protocol}`, '{"ch:0":123,"dm:7":456}');
@@ -127,7 +127,7 @@ describe('durable renderer startup hydration', () => {
     });
   });
 
-  it.each(['meshtastic', 'meshcore', 'reticulum'] as const)(
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const)(
     'seeds %s MECP blocks and restores them after local storage is wiped',
     async (protocol) => {
       const blockKey = `${protocol}:7`;
@@ -252,7 +252,7 @@ describe('durable renderer startup hydration', () => {
     warn.restore();
   });
 
-  it.each(['meshtastic', 'meshcore', 'reticulum'] as const)(
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const)(
     'retries a transient startup read and merges pending %s changes with SQLite',
     async (protocol) => {
       const warn = mockConsoleWarn();

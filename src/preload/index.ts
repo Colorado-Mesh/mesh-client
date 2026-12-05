@@ -828,7 +828,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('db:clearMeshcoreDmMessages', identityId, peerNodeId, ownNodeIds),
     clearMeshcoreContacts: (identityId: string) =>
       ipcRenderer.invoke('db:clearMeshcoreContacts', identityId),
-    clearAllProfilesChatHistory: (protocol: 'meshtastic' | 'meshcore') =>
+    clearAllProfilesChatHistory: (protocol: MeshProtocol) =>
       ipcRenderer.invoke('db:clearAllProfilesChatHistory', protocol),
     deleteMeshcoreContactsNeverAdvertised: () =>
       ipcRenderer.invoke('db:deleteMeshcoreContactsNeverAdvertised'),

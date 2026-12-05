@@ -254,7 +254,7 @@ describe('fresh location transmission consent', () => {
   beforeEach(() => {
     localStorage.clear();
   });
-  it.each(['meshtastic', 'meshcore', 'reticulum'] as const)(
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const)(
     'requires explicit opt-in for %s, retaining it across reads',
     (protocol) => {
       expect(isShareMyLocationEnabled()).toBe(false);

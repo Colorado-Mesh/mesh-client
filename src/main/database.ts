@@ -13,6 +13,7 @@ import {
   MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT,
   MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT,
 } from '../shared/meshcorePathHistoryLimits';
+import type { MeshProtocol } from '../shared/meshProtocol';
 import {
   OFFLINE_MESHCORE_IDENTITY_ID,
   OFFLINE_MESHTASTIC_IDENTITY_ID,
@@ -807,21 +808,37 @@ export function markAllMeshcoreContactsOffRadioOn(
 }
 
 /**
- * Clear All Local Data: delete every mesh profile's chat history for one protocol (Meshtastic
- * messages; MeshCore messages and contacts) in one transaction (IPC
- * `db:clearAllProfilesChatHistory`). The per-profile clears are `db:clearMessages` and friends.
+ * Clear All Local Data: delete every mesh profile's chat history for one protocol in one
+ * transaction (IPC `db:clearAllProfilesChatHistory`). Meshtastic → `messages`; MeshCore →
+ * messages+contacts; MeshCom → messages+contacts; Reticulum → LXMF + RRC messages and
+ * destinations. The per-profile clears are `db:clearMessages` and friends.
+ *
+ * Reticulum callers must also clear the sidecar LXMF contact list (same delete as
+ * `clearAllContacts`) and advance the inbound catch-up watermark before/around this wipe
+ * so Start cannot restore cleared mail — see AppPanel clearAllLocalData.
  */
 export function clearAllProfilesChatHistoryOn(
   d: NodeSqliteDB,
-  protocol: 'meshtastic' | 'meshcore',
+  protocol: MeshProtocol,
 ): { changes: number } {
   return d.transaction(() => {
     if (protocol === 'meshtastic') {
       return { changes: Number(d.prepareOnce('DELETE FROM messages').run().changes) };
     }
-    const messages = Number(d.prepareOnce('DELETE FROM meshcore_messages').run().changes);
-    const contacts = Number(d.prepareOnce('DELETE FROM meshcore_contacts').run().changes);
-    return { changes: messages + contacts };
+    if (protocol === 'meshcore') {
+      const messages = Number(d.prepareOnce('DELETE FROM meshcore_messages').run().changes);
+      const contacts = Number(d.prepareOnce('DELETE FROM meshcore_contacts').run().changes);
+      return { changes: messages + contacts };
+    }
+    if (protocol === 'meshcom') {
+      const messages = Number(d.prepareOnce('DELETE FROM meshcom_messages').run().changes);
+      const contacts = Number(d.prepareOnce('DELETE FROM meshcom_contacts').run().changes);
+      return { changes: messages + contacts };
+    }
+    const messages = Number(d.prepareOnce('DELETE FROM reticulum_messages').run().changes);
+    const rrc = Number(d.prepareOnce('DELETE FROM rrc_messages').run().changes);
+    const destinations = Number(d.prepareOnce('DELETE FROM reticulum_destinations').run().changes);
+    return { changes: messages + rrc + destinations };
   })();
 }
 

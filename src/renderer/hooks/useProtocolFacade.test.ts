@@ -179,7 +179,7 @@ describe('useProtocolFacade', () => {
     ).toBe(meshtasticActions.setConfig);
   });
 
-  it.each(['meshtastic', 'meshcore', 'reticulum'] as const)(
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const)(
     'resolves focused and per-protocol identity IDs for %s',
     (protocol) => {
       for (const p of ['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const) {

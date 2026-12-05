@@ -35,6 +35,7 @@ import { useMeshcoreRepeaterRemoteAuth } from '../hooks/useMeshcoreRepeaterRemot
 import { formatCoordPair } from '../lib/coordUtils';
 import { downloadBlob } from '../lib/downloadBlob';
 import { meshtasticHwModelDisplay } from '../lib/hardwareModels';
+import { meshcomCallForNodeId } from '../lib/meshcom/meshcomCallRegistry';
 import { meshcomHwDisplay } from '../lib/meshcom/meshcomHwIds';
 import {
   getMeshcoreRadioMaxContacts,
@@ -1340,7 +1341,7 @@ export default function NodeDetailModal({
   );
   // Contact Cards linking stays available for the local radio node (RF actions above do not).
   const teamSuggestRow =
-    protocol === 'meshtastic' || protocol === 'meshcore' ? (
+    protocol === 'meshtastic' || protocol === 'meshcore' || protocol === 'meshcom' ? (
       <div
         className={`border-ink-800 flex flex-wrap items-center gap-2 px-5 py-3 ${
           variant === 'pane' ? 'border-b' : actionsRow ? '' : 'border-t'
@@ -1349,7 +1350,12 @@ export default function NodeDetailModal({
         <button
           type="button"
           onClick={() => {
-            const loraProtocol = protocol === 'meshcore' ? 'meshcore' : 'meshtastic';
+            const loraProtocol =
+              protocol === 'meshcore'
+                ? 'meshcore'
+                : protocol === 'meshcom'
+                  ? 'meshcom'
+                  : 'meshtastic';
             const pubkeyHex =
               contactPubkey ??
               node.public_key_hex ??
@@ -1362,6 +1368,10 @@ export default function NodeDetailModal({
                   longName: node.long_name,
                   shortName: node.short_name,
                   publicKeyHex: pubkeyHex,
+                  callsign:
+                    loraProtocol === 'meshcom'
+                      ? meshcomCallForNodeId(node.node_id) || node.long_name || node.short_name
+                      : undefined,
                   identityId: getIdentityIdForProtocol(loraProtocol),
                 });
                 if (!candidate) {

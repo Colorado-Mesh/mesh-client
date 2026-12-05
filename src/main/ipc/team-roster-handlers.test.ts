@@ -193,6 +193,56 @@ describe('team roster IPC boundary', () => {
     expect(listed[0].links.every((l) => l.onRoster)).toBe(true);
   });
 
+  it('migrates team_member_links CHECK to allow meshcom without losing links', () => {
+    db.close();
+    db = new NodeSqliteDB(':memory:');
+    runSchemaUpgrade(db);
+    db.execScript(`
+      CREATE TABLE team_members (
+        unit_id INTEGER PRIMARY KEY CHECK (unit_id BETWEEN 1 AND 65535),
+        callsign TEXT NOT NULL,
+        role TEXT,
+        is_self INTEGER NOT NULL DEFAULT 0 CHECK (is_self IN (0, 1)),
+        on_roster INTEGER NOT NULL DEFAULT 0 CHECK (on_roster IN (0, 1)),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE team_member_links (
+        unit_id INTEGER NOT NULL REFERENCES team_members(unit_id) ON DELETE CASCADE,
+        protocol TEXT NOT NULL CHECK (protocol IN ('meshtastic','meshcore','reticulum')),
+        durable_key TEXT NOT NULL,
+        node_id INTEGER,
+        long_name TEXT,
+        identity_id TEXT,
+        on_roster INTEGER NOT NULL DEFAULT 0 CHECK (on_roster IN (0, 1)),
+        PRIMARY KEY (unit_id, protocol, durable_key),
+        UNIQUE (protocol, durable_key)
+      );
+      INSERT INTO team_members (unit_id, callsign, is_self, on_roster, created_at, updated_at)
+        VALUES (1, 'Ops', 0, 1, 1, 1);
+      INSERT INTO team_member_links (unit_id, protocol, durable_key, on_roster)
+        VALUES (1, 'meshtastic', '7', 1);
+    `);
+    getDatabase.mockReturnValue(db);
+    handlers.clear();
+    registerTeamRosterIpcHandlers({ ipcMain, assertIpcSender, getDatabase });
+
+    handlers.get('db:setTeamMemberLink')!(event, {
+      unitId: 1,
+      protocol: 'meshcom',
+      durableKey: 'N0PEER-1',
+      nodeId: 99,
+      longName: 'N0PEER-1',
+    });
+    const listed = handlers.get('db:listTeamMembers')!(event) as {
+      links: { protocol: string; durableKey: string }[];
+    }[];
+    expect(listed[0].links.map((l) => [l.protocol, l.durableKey]).sort()).toEqual([
+      ['meshcom', 'N0PEER-1'],
+      ['meshtastic', '7'],
+    ]);
+  });
+
   it('enforces a single isSelf member', () => {
     handlers.get('db:upsertTeamMember')!(event, {
       unitId: 1,

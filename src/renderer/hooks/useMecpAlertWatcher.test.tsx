@@ -168,6 +168,11 @@ describe('useMecpAlertWatcher', () => {
           ownNodeIds: own,
         },
         { protocol: 'reticulum', messages: [], ownNodeIds: own },
+        {
+          protocol: 'meshcom',
+          messages: [msg({ id: 'h4', payload: 'MECP/2/D01 M01', from: 5 })],
+          ownNodeIds: own,
+        },
       );
     });
 
@@ -175,6 +180,7 @@ describe('useMecpAlertWatcher', () => {
     expect(open.map((i) => [i.protocol, i.severity, i.senderId])).toEqual([
       ['meshtastic', 0, '9'],
       ['meshcore', 1, '7'],
+      ['meshcom', 2, '5'],
     ]);
     expect(open[0]?.senderName).toBe('Ada');
     expect(open[0]?.messageIds).toEqual(['h1']);
@@ -406,6 +412,62 @@ describe('useMecpAlertWatcher', () => {
     });
     expect(triggerMecpAlert).not.toHaveBeenCalled();
     expect(appendReceived).not.toHaveBeenCalled();
+  });
+
+  it('treats MeshCom from:0 with senderName as own (localOrigin) without treating bare from:0 as own', async () => {
+    const empty = new Set<number>();
+    const ownBeacon = msg({
+      id: 'mc-own-b01',
+      payload: 'MECP/0/B01 M01',
+      from: 0,
+      to: 15,
+      senderName: 'N0CALL',
+    });
+    const remoteZero = msg({
+      id: 'mc-remote-0',
+      payload: 'MECP/0/M01 trapped',
+      from: 0,
+      senderName: undefined,
+    });
+    const { rerender } = renderHook(
+      ({ messages }: { messages: MessageRecord[] }) => {
+        useMecpAlertWatcher(
+          { protocol: 'meshtastic', messages: [], ownNodeIds: empty },
+          { protocol: 'meshcore', messages: [], ownNodeIds: empty },
+          { protocol: 'reticulum', messages: [], ownNodeIds: empty },
+          {
+            protocol: 'meshcom',
+            messages,
+            ownNodeIds: empty,
+            ownSenderId: null,
+            zeroFromNamedSenderIsOwn: true,
+          },
+        );
+      },
+      { initialProps: { messages: [] as MessageRecord[] } },
+    );
+    rerender({ messages: [ownBeacon, remoteZero] });
+
+    await vi.waitFor(() => {
+      expect(selectOpenIncidentsSorted(useIncidentStore.getState()).length).toBeGreaterThanOrEqual(
+        1,
+      );
+    });
+    const open = selectOpenIncidentsSorted(useIncidentStore.getState());
+    expect(open.find((i) => i.messageIds.includes(ownBeacon.id))).toMatchObject({
+      protocol: 'meshcom',
+      localOrigin: true,
+      beaconActive: true,
+    });
+    const remoteIncident = open.find((i) => i.messageIds.includes(remoteZero.id));
+    expect(remoteIncident?.protocol).toBe('meshcom');
+    expect(remoteIncident?.localOrigin).toBeUndefined();
+    expect(triggerMecpAlert).toHaveBeenCalledTimes(1);
+    expect(executeMecpRebroadcast).toHaveBeenCalledTimes(1);
+    expect(executeMecpRebroadcast.mock.calls[0]?.[0]).toMatchObject({
+      protocol: 'meshcom',
+      isOwn: false,
+    });
   });
 
   it('applies an own B03 to the originated beacon without alerting', async () => {

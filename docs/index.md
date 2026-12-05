@@ -63,7 +63,7 @@ A bundled Reticulum stack with TCP, I2P, Auto, and RNode interfaces. LXMF direct
 - **Chat and messaging:** channels, DMs, search, unified inbox, scheduled send, and pin/archive. See the [Chat guide](chat.md).
 - **Maps that work offline:** basemaps, custom XYZ/MBTiles sources, and region download for field use. See the [Maps guide](maps.md) and [Troubleshooting: Map tab without internet](troubleshooting.md#map-tab-without-internet-offline--no-wan).
 - **Live packet traffic:** watch local Meshtastic or MeshCore traffic, or connect to a regional MeshCore feed anywhere in the world. See the [Live traffic map guide](live-traffic-map.md).
-- **Emergency communications:** MECP emergency reports, Incident Command, and TAK (Cursor-on-Target) on all three protocols. See the [EMCOMM guide](emcomm.md) and [TAK gateway](tak.md).
+- **Emergency communications:** MECP emergency reports, Incident Command, and TAK (Cursor-on-Target) on all registered protocols (Meshtastic, MeshCore, Reticulum, MeshCom). See the [EMCOMM guide](emcomm.md) and [TAK gateway](tak.md).
 - **Firmware and device maintenance:** USB flash for Meshtastic and MeshCore radios. See the [Firmware guide](firmware.md).
 - **Settings and shortcuts:** launcher, settings search, and keyboard shortcuts. See [Settings and shortcuts](settings.md).
 - **Your language:** the interface is available in 16 languages and works fully offline. See [Localization](localization.md).
