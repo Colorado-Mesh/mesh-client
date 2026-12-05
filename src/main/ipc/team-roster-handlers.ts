@@ -28,9 +28,11 @@ export interface TeamRosterIpcDeps {
   getDatabase: () => NodeSqliteDB;
 }
 
+const LINKS_PROTOCOL_CHECK = "protocol IN ('meshtastic','meshcore','reticulum','meshcom')";
+
 const LINKS_CREATE_SQL = `CREATE TABLE IF NOT EXISTS team_member_links (
       unit_id INTEGER NOT NULL REFERENCES team_members(unit_id) ON DELETE CASCADE,
-      protocol TEXT NOT NULL CHECK (protocol IN ('meshtastic','meshcore','reticulum')),
+      protocol TEXT NOT NULL CHECK (${LINKS_PROTOCOL_CHECK}),
       durable_key TEXT NOT NULL,
       node_id INTEGER,
       long_name TEXT,
@@ -79,7 +81,7 @@ function migrateTeamMemberLinksPk(db: NodeSqliteDB): void {
       DROP TABLE IF EXISTS team_member_links_new;
       CREATE TABLE team_member_links_new (
         unit_id INTEGER NOT NULL REFERENCES team_members(unit_id) ON DELETE CASCADE,
-        protocol TEXT NOT NULL CHECK (protocol IN ('meshtastic','meshcore','reticulum')),
+        protocol TEXT NOT NULL CHECK (${LINKS_PROTOCOL_CHECK}),
         durable_key TEXT NOT NULL,
         node_id INTEGER,
         long_name TEXT,
@@ -93,6 +95,38 @@ function migrateTeamMemberLinksPk(db: NodeSqliteDB): void {
         SELECT l.unit_id, l.protocol, l.durable_key, l.node_id, l.long_name, l.identity_id,
           ${onRosterSelect}
         ${fromClause};
+      DROP TABLE team_member_links;
+      ALTER TABLE team_member_links_new RENAME TO team_member_links;
+    `);
+  })();
+}
+
+/** Allow MeshCom links on DBs created before meshcom was in the protocol CHECK. */
+function migrateTeamMemberLinksMeshcomProtocol(db: NodeSqliteDB): void {
+  const row = db
+    .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'team_member_links'`)
+    .get() as { sql: string } | undefined;
+  if (!row?.sql) return;
+  if (row.sql.includes("'meshcom'")) return;
+
+  db.transaction(() => {
+    db.execScript(`
+      DROP TABLE IF EXISTS team_member_links_new;
+      CREATE TABLE team_member_links_new (
+        unit_id INTEGER NOT NULL REFERENCES team_members(unit_id) ON DELETE CASCADE,
+        protocol TEXT NOT NULL CHECK (${LINKS_PROTOCOL_CHECK}),
+        durable_key TEXT NOT NULL,
+        node_id INTEGER,
+        long_name TEXT,
+        identity_id TEXT,
+        on_roster INTEGER NOT NULL DEFAULT 0 CHECK (on_roster IN (0, 1)),
+        PRIMARY KEY (unit_id, protocol, durable_key),
+        UNIQUE (protocol, durable_key)
+      );
+      INSERT INTO team_member_links_new
+        (unit_id, protocol, durable_key, node_id, long_name, identity_id, on_roster)
+        SELECT unit_id, protocol, durable_key, node_id, long_name, identity_id, on_roster
+        FROM team_member_links;
       DROP TABLE team_member_links;
       ALTER TABLE team_member_links_new RENAME TO team_member_links;
     `);
@@ -135,6 +169,7 @@ export function ensureTeamRosterTables(db: NodeSqliteDB): void {
   migrateDropColorColumn(db);
   migrateTeamMemberLinksPk(db);
   migrateLinkOnRosterColumn(db);
+  migrateTeamMemberLinksMeshcomProtocol(db);
 }
 
 interface MemberDbRow {

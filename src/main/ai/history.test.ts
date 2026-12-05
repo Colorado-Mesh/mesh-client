@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { AiHistoryQuery } from '../../shared/ai-history';
+import { meshcomCallsignToNodeId } from '../../shared/meshcomCallsignNodeId';
 import { NodeSqliteDB } from '../db-compat';
 import { runSchemaUpgrade } from '../db-schema-sync';
 import { querySummaryHistory, validateHistoryQuery } from './history';
@@ -68,6 +69,60 @@ describe('AI history conversation boundaries', () => {
         untilMs: 400,
       }).map((m) => m.body),
     ).toEqual(['dm-in', 'dm-out']);
+  });
+
+  it('uses offline-meshcom persist identity when the live session id differs', () => {
+    db.prepareOnce(
+      `INSERT INTO meshcom_contacts (callsign, identity_id, node_id) VALUES ('N0PEER', 'offline-meshcom', 42)`,
+    ).run();
+    db.prepareOnce(
+      `INSERT INTO meshcom_messages
+         (identity_id, from_call, to_call_or_group, text, channel_idx, timestamp)
+       VALUES ('offline-meshcom', 'N0PEER', '*', 'persisted', 0, 100)`,
+    ).run();
+    db.prepareOnce(
+      `INSERT INTO meshcom_messages
+         (identity_id, from_call, to_call_or_group, text, channel_idx, timestamp)
+       VALUES ('id-live-session', 'N0PEER', '*', 'wrong-bucket', 0, 110)`,
+    ).run();
+    const rows = querySummaryHistory(db, {
+      protocol: 'meshcom',
+      surface: 'channel',
+      channel: 0,
+      identityId: 'id-live-session',
+      sinceMs: 0,
+      untilMs: 400,
+    });
+    expect(rows.map((m) => m.body)).toEqual(['persisted']);
+    expect(rows[0]?.sender).toBe('N0PEER');
+    expect(rows[0]?.senderId).toBe(meshcomCallsignToNodeId('N0PEER'));
+  });
+
+  it('excludes MeshCom ACK/REJ before the collection limit', () => {
+    for (const [at, text] of [
+      [100, 'hello'],
+      [110, 'ack001'],
+      [120, 'N0PEER:ack002'],
+      [130, 'world'],
+      [140, 'rej003'],
+    ] as const) {
+      db.prepareOnce(
+        `INSERT INTO meshcom_messages
+           (identity_id, from_call, to_call_or_group, text, channel_idx, timestamp)
+         VALUES ('offline-meshcom', 'N0PEER', '*', ?, 0, ?)`,
+      ).run(text, at);
+    }
+    expect(
+      querySummaryHistory(db, {
+        protocol: 'meshcom',
+        surface: 'channel',
+        channel: 0,
+        identityId: 'offline-meshcom',
+        sinceMs: 0,
+        untilMs: 400,
+        limit: 2,
+      }).map((m) => m.body),
+    ).toEqual(['hello', 'world']);
   });
 
   it.each(['meshtastic', 'meshcore'] as const)(

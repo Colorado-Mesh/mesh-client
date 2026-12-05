@@ -168,6 +168,11 @@ describe('useMecpAlertWatcher', () => {
           ownNodeIds: own,
         },
         { protocol: 'reticulum', messages: [], ownNodeIds: own },
+        {
+          protocol: 'meshcom',
+          messages: [msg({ id: 'h4', payload: 'MECP/2/D01 M01', from: 5 })],
+          ownNodeIds: own,
+        },
       );
     });
 
@@ -175,6 +180,7 @@ describe('useMecpAlertWatcher', () => {
     expect(open.map((i) => [i.protocol, i.severity, i.senderId])).toEqual([
       ['meshtastic', 0, '9'],
       ['meshcore', 1, '7'],
+      ['meshcom', 2, '5'],
     ]);
     expect(open[0]?.senderName).toBe('Ada');
     expect(open[0]?.messageIds).toEqual(['h1']);

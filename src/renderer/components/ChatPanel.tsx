@@ -107,6 +107,7 @@ import { formatShortRelativeAgo } from '@/renderer/lib/formatShortRelativeAgo';
 import { useIconTrigger, useParentIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 import { isMeshcomAckChatPayload } from '@/renderer/lib/meshcom/meshcomAckPayload';
 import { meshcomCallForNodeId } from '@/renderer/lib/meshcom/meshcomCallRegistry';
+import { meshcomPersistIdentityId } from '@/renderer/lib/meshcom/meshcomPersistIdentity';
 import { meshcomTransportBadgeText } from '@/renderer/lib/meshcom/meshcomTransportBadge';
 import { meshcomBodyBudgetForChat } from '@/renderer/lib/meshcom/meshcomWireLimits';
 import { hasMeshcoreDestinationPubKey } from '@/renderer/lib/meshcore/meshcoreDestinationPubKey';
@@ -3523,7 +3524,7 @@ function ChatPanel({
         (protocol === 'meshtastic' || protocol === 'meshcore') && myNodeNum > 0
           ? myNodeNum
           : undefined,
-      identityId: identityId ?? undefined,
+      identityId: protocol === 'meshcom' ? meshcomPersistIdentityId() : (identityId ?? undefined),
       peerHash:
         reticulumDmDestinationHash ??
         (protocol === 'meshcom' && viewMode === 'dm' && activeDmNode != null

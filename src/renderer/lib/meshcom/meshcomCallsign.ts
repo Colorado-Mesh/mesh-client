@@ -1,3 +1,5 @@
+import { meshcomCallsignToNodeId } from '@/shared/meshcomCallsignNodeId';
+
 /** Soft callsign normalize + stable node-id hash for MeshCom (no hard ITU reject). */
 
 /** Wire length for callsign+SSID (hyphen included); EXTUDP `dst` is tighter (1–9). */
@@ -79,14 +81,7 @@ export function meshcomCallsignSoftWarn(callsign: string): boolean {
  * Avoids 0 (often used as unset / broadcast sentinel).
  */
 export function callsignToNodeId(callsign: string): number {
-  const key = normalizeMeshcomCallsign(callsign);
-  if (!key) return 0;
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < key.length; i++) {
-    hash ^= key.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash === 0 ? 1 : hash;
+  return meshcomCallsignToNodeId(normalizeMeshcomCallsign(callsign));
 }
 
 export interface MeshcomPathParse {

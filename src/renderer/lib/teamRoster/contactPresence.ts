@@ -1,3 +1,4 @@
+import { callsignToNodeId } from '@/renderer/lib/meshcom/meshcomCallsign';
 import { getNodeStatus, type NodeStatus } from '@/renderer/lib/nodeStatus';
 import {
   MESHCOM_CAPABILITIES,
@@ -98,6 +99,9 @@ function resolveMeshcomNodeId(
     const short = node.short_name.trim().toUpperCase();
     if (long === want || short === want) return node.node_id >>> 0;
   }
+  // Durable key is the callsign — look up the hashed store key when names have not caught up.
+  const hashed = callsignToNodeId(want);
+  if (hashed > 0 && nodes.has(hashed)) return hashed;
   return null;
 }
 

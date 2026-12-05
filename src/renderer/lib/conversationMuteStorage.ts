@@ -182,8 +182,10 @@ function resolveBindingTarget(
           ? node.shortName
           : '';
     const call = normalizeMeshcomCallsign(fromRegistry ?? fromNode);
-    // Callsign is the wire address; fall back to node id while the registry is cold.
-    return call || id;
+    // Wait for a callsign so saves hit "Conversation identity is not ready" and
+    // waitingForPeer keeps existing callsign-bound mutes applied. Numeric targets
+    // already on disk are handled in shouldApplyProjectedView.
+    return call || null;
   }
   const publicKeyHex = node?.publicKeyHex;
   if (publicKeyHex && /^[0-9a-f]{64}$/i.test(publicKeyHex)) return publicKeyHex;
@@ -270,7 +272,18 @@ function shouldApplyProjectedView(entry: MuteEntry, view: string, protocol: Mesh
   // exists, verify it so an id collision cannot inherit another peer's preference.
   const waitingForPeer =
     !current && /^(dm|room):/.test(view) && notificationDeviceSignature(protocol) === entry.device;
-  return waitingForPeer || (current != null && sameBinding(current, entry));
+  if (waitingForPeer || (current != null && sameBinding(current, entry))) return true;
+  // MeshCom: mute saved as dm:<nodeId> before callsign registration — keep applying
+  // to that view after the binding resolves to a callsign.
+  if (
+    protocol === 'meshcom' &&
+    entry.view === view &&
+    notificationDeviceSignature(protocol) === entry.device &&
+    /^(dm|room):\d+$/i.test(entry.target)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function projectMuteEntry(result: Set<string>, entry: MuteEntry, protocol: MeshProtocol): void {

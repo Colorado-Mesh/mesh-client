@@ -812,6 +812,10 @@ export function markAllMeshcoreContactsOffRadioOn(
  * transaction (IPC `db:clearAllProfilesChatHistory`). Meshtastic → `messages`; MeshCore →
  * messages+contacts; MeshCom → messages+contacts; Reticulum → LXMF + RRC messages and
  * destinations. The per-profile clears are `db:clearMessages` and friends.
+ *
+ * Reticulum callers must also clear the sidecar LXMF contact list (same delete as
+ * `clearAllContacts`) and advance the inbound catch-up watermark before/around this wipe
+ * so Start cannot restore cleared mail — see AppPanel clearAllLocalData.
  */
 export function clearAllProfilesChatHistoryOn(
   d: NodeSqliteDB,

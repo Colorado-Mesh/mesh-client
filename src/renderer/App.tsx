@@ -119,6 +119,7 @@ import {
   subscribeMeshcomGrcLocalChannels,
 } from '@/renderer/lib/meshcom/meshcomGrcLocalChannels';
 import { setMeshcomListenGroupIds } from '@/renderer/lib/meshcom/meshcomListenGroups';
+import { meshcomPersistIdentityId } from '@/renderer/lib/meshcom/meshcomPersistIdentity';
 import {
   readMeshcoreAutoOffloadWhenFull,
   readMeshcoreContactsFullAlarmDismissed,
@@ -1254,6 +1255,8 @@ function AppContent() {
   const meshtasticStoreMessages = useMessages(meshtasticIdentityId);
   const meshcoreStoreMessages = useMessages(meshcoreIdentityId);
   const reticulumStoreMessages = useMessages(reticulumIdentityId);
+  // MeshCom chat/MECP rows live under the offline persist slot even when the session id differs.
+  const meshcomStoreMessages = useMessages(meshcomPersistIdentityId());
   const meshtasticChannelKeyByIndex = useMemo(
     () => buildMeshtasticChannelKeyByIndex(meshtasticRuntime.channelConfigs),
     [meshtasticRuntime.channelConfigs],
@@ -2017,7 +2020,22 @@ function AppContent() {
     }),
     [reticulumStoreMessages, reticulumOwnNodeIdSet, reticulumRuntime.state.myNodeNum],
   );
-  useMecpAlertWatcher(mecpMeshtasticSlice, mecpMeshcoreSlice, mecpReticulumSlice);
+  const mecpMeshcomSlice = useMemo(
+    () => ({
+      protocol: 'meshcom' as const,
+      messages: meshcomStoreMessages,
+      ownNodeIds: meshcomOwnNodeIdSet,
+      ownSenderId:
+        asNumericNodeId(meshcomRuntime.selfNodeId, meshcomRuntime.state.myNodeNum) || null,
+    }),
+    [
+      meshcomStoreMessages,
+      meshcomOwnNodeIdSet,
+      meshcomRuntime.selfNodeId,
+      meshcomRuntime.state.myNodeNum,
+    ],
+  );
+  useMecpAlertWatcher(mecpMeshtasticSlice, mecpMeshcoreSlice, mecpReticulumSlice, mecpMeshcomSlice);
 
   useEffect(() => {
     if (!reticulumIdentityId || reticulumLastReadSanitizedRef.current) return;

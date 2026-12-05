@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { callsignToNodeId } from '@/renderer/lib/meshcom/meshcomCallsign';
 import type { MeshNode } from '@/renderer/lib/types';
 import type { TeamMember } from '@/shared/teamRosterTypes';
 
@@ -35,6 +36,24 @@ describe('contactPresence', () => {
     expect(snap.status).toBe('online');
     expect(snap.peerNodeId).toBe(42);
     expect(snap.displayName).toBe('Alpha');
+  });
+
+  it('resolves meshcom by callsignToNodeId when names do not match', () => {
+    const now = Date.now();
+    const call = 'N0HASH';
+    const nodeId = callsignToNodeId(call);
+    const snap = resolveLinkPresence(
+      { protocol: 'meshcom', durableKey: call, onRoster: false },
+      {
+        meshcom: new Map([
+          [nodeId, node({ node_id: nodeId, last_heard: now - 1000, long_name: 'Other' })],
+        ]),
+      },
+      new Map(),
+      now,
+    );
+    expect(snap.peerNodeId).toBe(nodeId);
+    expect(snap.status).toBe('online');
   });
 
   it('resolves meshcore by pubkey when nodeId is missing', () => {

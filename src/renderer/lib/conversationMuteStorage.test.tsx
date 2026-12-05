@@ -539,6 +539,69 @@ describe('stable conversation mutes', () => {
     expect(loadMutedViews('meshcom').size).toBe(0);
   });
 
+  it('refuses MeshCom DM mute saves until the callsign resolves', () => {
+    clearMeshcomCallRegistry();
+    const peerNodeId = callsignToNodeId('N0WAIT');
+    useIdentityStore.setState({
+      activeIdentityId: 'offline-meshcom',
+      identities: {
+        'offline-meshcom': {
+          id: 'offline-meshcom',
+          protocol: meshcomProtocol,
+          signature: 'meshcom:serial:usb-1',
+          transports: [],
+          createdAt: 1,
+          lastSeenAt: 1,
+        },
+      },
+    });
+    useNodeStore.setState({ nodes: { 'offline-meshcom': {} } });
+    expect(saveConversationMutes('meshcom', new Set(), new Set([`dm:${peerNodeId}`]))).toBe(false);
+  });
+
+  it('keeps a MeshCom DM mute saved before callsign registration after registration', () => {
+    clearMeshcomCallRegistry();
+    const peerCall = 'N0LATE';
+    const peerNodeId = callsignToNodeId(peerCall);
+    const device = 'meshcom:serial:usb-1';
+    useIdentityStore.setState({
+      activeIdentityId: 'offline-meshcom',
+      identities: {
+        'offline-meshcom': {
+          id: 'offline-meshcom',
+          protocol: meshcomProtocol,
+          signature: device,
+          transports: [],
+          createdAt: 1,
+          lastSeenAt: 1,
+        },
+      },
+    });
+    useNodeStore.setState({ nodes: { 'offline-meshcom': {} } });
+    localStorage.setItem(
+      CONVERSATION_MUTES_KEY,
+      JSON.stringify([
+        {
+          protocol: 'meshcom',
+          device,
+          view: `dm:${peerNodeId}`,
+          target: `dm:${peerNodeId}`,
+          muted: true,
+        },
+      ]),
+    );
+    expect(loadMutedViews('meshcom')).toEqual(new Set([`dm:${peerNodeId}`]));
+    registerMeshcomCallsign(peerCall);
+    useNodeStore.setState({
+      nodes: {
+        'offline-meshcom': {
+          [peerNodeId]: { nodeId: peerNodeId, longName: peerCall },
+        },
+      },
+    });
+    expect(loadMutedViews('meshcom')).toEqual(new Set([`dm:${peerNodeId}`]));
+  });
+
   it('uses the real Reticulum local LXMF identity with its offline store bucket', () => {
     useIdentityStore.setState({
       activeIdentityId: 'offline-reticulum',

@@ -114,7 +114,7 @@ Macros can insert or send slot text in the visible Chat composer, or jump to a M
 
 ## Contact groups
 
-User-managed **Contact Groups** work on **Meshtastic**, **MeshCore**, and **Reticulum** (`hasUserManagedContactGroups`). Open **Manage contact groups** from the Nodes / Contacts / Peers toolbar (All list). Create, rename, delete groups and add or remove members. Creating a group needs a known self node id — connect a radio (or start the Reticulum stack) first.
+User-managed **Contact Groups** work on **Meshtastic**, **MeshCore**, **Reticulum**, and **MeshCom** (`hasUserManagedContactGroups`). Open **Manage contact groups** from the Nodes / Contacts / Peers toolbar (All list). Create, rename, delete groups and add or remove members. Creating a group needs a known self node id — connect a radio (or start the Reticulum stack) first.
 
 **Built-in filters** (not editable groups):
 

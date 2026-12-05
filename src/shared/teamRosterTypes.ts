@@ -75,10 +75,6 @@ export interface TeamMemberLinkRosterInput {
 const MESHCORE_PUBKEY_RE = /^[0-9a-fA-F]{64}$/;
 const RETICULUM_HASH_RE = /^[0-9a-fA-F]{32}$/;
 const MESHTASTIC_NODE_RE = /^\d+$/;
-/** Soft MeshCom callsign (base + optional SSID); wire address is the durable key. */
-// eslint-disable-next-line security/detect-unsafe-regex -- bounded callsign lengths (≤7 + optional ≤2 digit SSID)
-const MESHCOM_CALLSIGN_RE = /^[A-Z0-9]{1,7}(?:-[0-9]{1,2})?$/;
-
 /** True when value is an integer Unit ID in range. */
 export function isValidTeamUnitId(value: unknown): value is number {
   return (
@@ -114,7 +110,9 @@ export function normalizeTeamDurableKey(protocol: MeshProtocol, raw: string): st
   }
   if (protocol === 'meshcom') {
     const call = trimmed.toUpperCase().replace(/[^A-Z0-9-]/g, '');
-    if (!MESHCOM_CALLSIGN_RE.test(call)) return null;
+    if (!call) return null;
+    // Soft ITU-style callsign pattern is advisory only — accept wire addresses like
+    // ABCDEFGH while still normalizing N0PEER-1 (matches contact importer / normalizer).
     return call;
   }
   // reticulum
