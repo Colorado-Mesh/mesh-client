@@ -56,6 +56,7 @@ export function useTeamRosterLiveData(): {
       meshtastic: nodesMapForProtocol('meshtastic', nodeBuckets),
       meshcore: nodesMapForProtocol('meshcore', nodeBuckets),
       reticulum: nodesMapForProtocol('reticulum', nodeBuckets),
+      meshcom: nodesMapForProtocol('meshcom', nodeBuckets),
     };
     const reticulumByHash = new Map<string, { lastHeardMs: number; displayName?: string | null }>();
     const ingest = (

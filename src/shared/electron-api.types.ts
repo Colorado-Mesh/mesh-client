@@ -1092,11 +1092,10 @@ export interface ElectronAPI {
     clearMeshcoreContacts: (identityId: string) => Promise<void>;
     /**
      * Clear All Local Data: every mesh profile's chat history for one protocol (Meshtastic
-     * messages; MeshCore messages and contacts). Per-profile clears use the identity-scoped calls.
+     * messages; MeshCore/MeshCom messages and contacts; Reticulum LXMF/RRC + destinations).
+     * Per-profile clears use the identity-scoped calls.
      */
-    clearAllProfilesChatHistory: (
-      protocol: 'meshtastic' | 'meshcore',
-    ) => Promise<{ changes: number }>;
+    clearAllProfilesChatHistory: (protocol: MeshProtocol) => Promise<{ changes: number }>;
     deleteMeshcoreContactsNeverAdvertised: () => Promise<void>;
     deleteMeshcoreContactsByAge: (days: number) => Promise<void>;
     pruneMeshcoreContactsByCount: (maxCount: number) => Promise<DbPruneResult>;

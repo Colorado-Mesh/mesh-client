@@ -61,6 +61,8 @@ The Connection MQTT block is wrapped in a **collapsed** `SettingsCollapsible` un
 
 Connect uses `mqttTransportProtocol: 'meshcom'` and a dedicated main-process adapter instance (same MQTT.js stack as MeshCore) so operators can point at a **custom broker for tooling**. MeshCom has **no MQTT chat/broker service as part of the protocol**, so Mesh-Client does **not** implement MeshCom MQTT chat ingest and will not treat that as a client parity gap. Ingest stays out of scope until MeshCom developers define and authorize a client-facing MQTT contract. Device-side gateway commands (`--gateway`, …) remain under Radio → Device Configuration.
 
+**LoRa blocklist** (`loraBlocklist.ts` / App → blocked nodes) stays **Meshtastic and MeshCore only**. MeshCom does not use `PacketRouter` for ingest, so callsign block-at-router is an intentional non-goal until a MeshCom-side filter exists.
+
 ## Device configuration (Radio panel)
 
 Capability `hasMeshcomDeviceCommands` also unlocks the **Radio** tab (`TAB_CAPABILITY_REQUIREMENTS` — MeshCom has neither `hasChannelConfig` nor MeshCore `hasJsonRadioConfigImport`). MeshCom has **no** Meshtastic protobuf config slices — every ICSSW [node command](https://icssw.org/en/meshcom-kommandos-cl-gw/) is applied as a `--` console line over Serial/BLE.

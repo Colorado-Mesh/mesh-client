@@ -88,7 +88,7 @@ describe('notifyInactiveChat / notifyInactiveRrc', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(['meshtastic', 'meshcore', 'reticulum'] as const)(
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const)(
     'DM on %s: DM title, per-conversation tag, click focuses and opens the DM',
     (protocol) => {
       const onOpen = vi.fn();

@@ -4,7 +4,7 @@ One-pass checklist and **lessons from MeshCom (CM)** for registering a fifth (or
 
 MeshCom went from first transport to full parity across PRs [#1527–#1584](https://github.com/Colorado-Mesh/mesh-client/pulls?q=is%3Apr+meshcom). Most follow-ups were **not** wire bugs. They were shared surfaces that still defaulted to Meshtastic/MeshCore, helpers that needed one more id, and identity/persistence assumptions that only break after a restart. This page is that week distilled so the next protocol lands in **one pass** instead of compiling-yet-blank.
 
-**Default:** shared Chat / Contacts / Map / Connection / Diagnostics / TAK / MECP surfaces apply to **all** registered protocols unless you document a justified exception. Gate with `ProtocolCapabilities` / `useRadioProvider(protocol)` — never `protocol === 'meshcore'` (or the new id) as the primary feature switch.
+**Default:** shared Chat / Contacts / Map / Connection / Diagnostics / TAK / MECP surfaces apply to **all** ids in `REGISTERED_MESH_PROTOCOLS` (currently four: Meshtastic, MeshCore, Reticulum, MeshCom) unless you document a justified exception. Gate with `ProtocolCapabilities` / `useRadioProvider(protocol)` — never `protocol === 'meshcore'` (or the new id) as the primary feature switch. [`AGENTS.md`](../../AGENTS.md) §1 Protocol parity must stay aligned with that registry (older “three protocols” wording was stale after MeshCom).
 
 ## 0. One-pass order
 
@@ -69,6 +69,20 @@ MeshCom repeatedly broke when a shared control still selected Meshtastic or Mesh
 - **Protocol switch** — panels that must stay mounted across switches (MeshCore Rooms) use [`protocolSwitchCommit.ts`](../../src/renderer/lib/protocolSwitchCommit.ts); a new protocol must not remount peers or drop their state on switch.
 - **Hide / stop** — unchecking the protocol must remove it from the switcher, skip auto-connect, disconnect the active session, **disconnect its MQTT adapter**, and latch explicit-disconnect so power-wake does not revive it.
 - **String gates** — add the new id to `PATTERNS` in [`scripts/check-protocol-string-gates.mjs`](../../scripts/check-protocol-string-gates.mjs) so `protocol === '<new>'` cannot spread through components; allowlist only with a reason.
+
+### 2.1 Shared surfaces that still hard-code older protocols (post-MeshCom traps)
+
+These compiled and looked “done” for MeshCom until a four-protocol parity pass. Grep and extend them **before** claiming shell parity:
+
+| Surface                           | Where it broke                                                                                                                                                                                                                                              | What to do                                                                                                                                                          |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Clear All Local Data**          | [`AppPanel.tsx`](../../src/renderer/components/AppPanel.tsx) + [`clearAllProfilesChatHistoryOn`](../../src/main/database.ts) used a Meshtastic/MeshCore ternary; MeshCom/Reticulum wiped the wrong tables                                                   | Accept `MeshProtocol` / `isMeshProtocol`; delete this protocol’s message (+ contact/destination) tables for **every** profile; never fall through to Meshtastic     |
+| **Conversation mute**             | [`conversationMuteStorage.ts`](../../src/renderer/lib/conversationMuteStorage.ts) allowlist, device-signature regex, and channel-key binding                                                                                                                | Include the new id in `isMeshProtocol` filtering; accept its finalized identity signatures; bind channels/DMs by view id / callsign / hash when there is no PSK map |
+| **AI chat history**               | [`validation.ts`](../../src/main/ai/validation.ts) `CHAT_PROTOCOLS` + [`history.ts`](../../src/main/ai/history.ts) query builder                                                                                                                            | Log analysis can already be four-wide while chat history still rejects the new id — add table/surface query path (channel + DM at minimum)                          |
+| **`protocolRecord(...)` args**    | Three-arg call sites default the next protocol to MeshCore ([`appProtocolSelect.ts`](../../src/renderer/lib/appProtocolSelect.ts))                                                                                                                          | Grep App for omitted fourth/fifth args (message counts, unread, device logs); pass an explicit value                                                                |
+| **Host-link meter**               | [`useHostLinkMeter.ts`](../../src/renderer/hooks/useHostLinkMeter.ts) / [`isLiveTcpSession`](../../src/renderer/lib/hostLinkQuality.ts)                                                                                                                     | BLE session id alone is not enough — include the new id in live-TCP / netconsole RTT probe allowlists when the TCP bridge owns a session meter                      |
+| **Team roster**                   | [`normalizeTeamDurableKey`](../../src/shared/teamRosterTypes.ts), [`teamLinkFromLoraNode`](../../src/renderer/lib/teamRoster/durableKey.ts), [`useTeamRosterLiveData`](../../src/renderer/lib/teamRoster/useTeamRosterLiveData.ts), NodeDetailModal Suggest | Identity scheme: node id vs pubkey vs callsign vs LXMF hash; live node map + Suggest row                                                                            |
+| **LoRa blocklist / PacketRouter** | [`loraBlocklist.ts`](../../src/renderer/lib/loraBlocklist.ts)                                                                                                                                                                                               | Wire ingest filtering for the new stack **or** document as intentional MT/MC-only in the subsystem page                                                             |
 
 ## 3. Contacts, Graph, and favorites
 
@@ -198,6 +212,12 @@ Before shipping “protocol X is done,” walk shared surfaces with a matrix (at
 | TAK / MECP / EMCOMM        | CoT feed, structured reports, rebroadcast endpoint, callsign rules               | Shared path must include the new protocol                      |
 | Firmware                   | Installed version, update check, release link, optional flash                    | `hasDeviceFirmwareFlash: false` with upstream instructions     |
 | Hide / stop / power resume | Switcher, auto-connect, latch, wake, MQTT disconnect                             | Opt-in protocols default hidden                                |
+| Clear All Local Data       | Active-tab protocol deletes **its** profile history tables only                  | See §2.1 — never fall through to Meshtastic                    |
+| Conversation mute          | Bell binds and survives reconnect for this identity scheme                       | See §2.1                                                       |
+| AI conversation history    | Catch-up / summary can page SQLite history for channel + DM                      | Log analysis ≠ chat history; both must list the new id         |
+| Team roster Suggest / link | Detail modal Suggest + durable key + live presence                               | Callsign / hash / node-id rules in `normalizeTeamDurableKey`   |
+| Host-link TCP RTT          | Connection Signal meter for claimed TCP/KISS/NET sessions                        | Session meter protocol allowlist + `isLiveTcpSession`          |
+| Debug / support counts     | `protocolRecord` message counts and snapshot fields are per-protocol             | Omitting an arg copies MeshCore onto the new id                |
 
 Document justified exceptions in the protocol’s `docs/development/*.md` and inline `// Protocol-specific: …` where you gate.
 
@@ -304,7 +324,9 @@ A protocol is done when all of these are true on a **fresh profile** and after a
 - [ ] Radio: read-on-connect prefills values; every catalog section applies; firmware-variant gates behave; country/legal gate is honest; settings search finds the controls.
 - [ ] Map / Stats / Sniffer / RF / live traffic either work from this protocol's own buffers or are capability-off — never another protocol's data.
 - [ ] TAK / MECP / EMCOMM / notifications / firmware update check include the protocol where shared.
+- [ ] §2.1 traps checked: Clear All Local Data, mute, AI history, `protocolRecord` args, host-link RTT, team roster, blocklist exception documented.
 - [ ] Support export contains the protocol bucket, tagged log lines, and identity/MQTT/RF state; README and troubleshooting name it.
+- [ ] Grep for three-protocol allowlists (`['meshtastic','meshcore','reticulum']`, `CHAT_PROTOCOLS`, mute filters, `clearAllProfilesChatHistory` unions) and for `it.each([...])` matrices that omit the new id on **shared** behavior; extend or document capability-gated omissions.
 - [ ] `pnpm run check:pr`, `check:main-bundle`, first-run E2E, and the docs/nav link tests are green.
 
 ## See also

@@ -12,7 +12,10 @@ const TEAM_DURABLE_KEY_MAX = 128;
 
 export interface TeamMemberLink {
   protocol: MeshProtocol;
-  /** Meshtastic: decimal node num string; MeshCore: 64-hex pubkey; Reticulum: 32-hex dest hash. */
+  /**
+   * Meshtastic: decimal node num string; MeshCore: 64-hex pubkey (or decimal node id);
+   * MeshCom: normalized callsign; Reticulum: 32-hex dest hash.
+   */
   durableKey: string;
   nodeId?: number | null;
   longName?: string | null;
@@ -72,6 +75,9 @@ export interface TeamMemberLinkRosterInput {
 const MESHCORE_PUBKEY_RE = /^[0-9a-fA-F]{64}$/;
 const RETICULUM_HASH_RE = /^[0-9a-fA-F]{32}$/;
 const MESHTASTIC_NODE_RE = /^\d+$/;
+/** Soft MeshCom callsign (base + optional SSID); wire address is the durable key. */
+// eslint-disable-next-line security/detect-unsafe-regex -- bounded callsign lengths (≤7 + optional ≤2 digit SSID)
+const MESHCOM_CALLSIGN_RE = /^[A-Z0-9]{1,7}(?:-[0-9]{1,2})?$/;
 
 /** True when value is an integer Unit ID in range. */
 export function isValidTeamUnitId(value: unknown): value is number {
@@ -106,6 +112,11 @@ export function normalizeTeamDurableKey(protocol: MeshProtocol, raw: string): st
     if (trimmed.length > 1 && trimmed.startsWith('0')) return null;
     return trimmed;
   }
+  if (protocol === 'meshcom') {
+    const call = trimmed.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if (!MESHCOM_CALLSIGN_RE.test(call)) return null;
+    return call;
+  }
   // reticulum
   if (!RETICULUM_HASH_RE.test(trimmed)) return null;
   return trimmed.toLowerCase();
@@ -114,7 +125,7 @@ export function normalizeTeamDurableKey(protocol: MeshProtocol, raw: string): st
 /** Narrow unknown input to a supported MeshProtocol. */
 export function assertTeamProtocol(value: unknown): MeshProtocol {
   if (typeof value !== 'string' || !isMeshProtocol(value)) {
-    throw new TypeError('protocol must be meshtastic, meshcore, or reticulum');
+    throw new TypeError('protocol must be meshtastic, meshcore, reticulum, or meshcom');
   }
   return value;
 }

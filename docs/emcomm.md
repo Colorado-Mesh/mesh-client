@@ -35,7 +35,7 @@ Every report goes through the **emergency outbox**. It is sent right away when t
 
 ## Incident tab
 
-The **Incident** tab is always visible on all three protocols, at the bottom of the rail next to **App**. Its red badge counts every open row on the tab (any severity, drills included), so you notice them even if you rarely open the tab.
+The **Incident** tab is always visible on all registered protocols, at the bottom of the rail next to **App**. Its red badge counts every open row on the tab (any severity, drills included), so you notice them even if you rarely open the tab.
 
 Each row shows severity, sender, MECP codes, free text, ACK count, which protocols heard the report, and whether a distress **beacon** is active. The same report heard on several protocols (for example bridged from Meshtastic to MeshCore) appears once.
 

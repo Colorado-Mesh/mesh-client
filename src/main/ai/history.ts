@@ -16,7 +16,7 @@ function isHistoryStringValue(value: string | undefined): boolean {
 }
 
 function assertHistoryProtocolAndRange(q: AiHistoryQuery): void {
-  const protocolOk = ['meshtastic', 'meshcore', 'reticulum'].includes(q.protocol);
+  const protocolOk = ['meshtastic', 'meshcore', 'reticulum', 'meshcom'].includes(q.protocol);
   const surfaceOk = ['channel', 'dm', 'room', 'rrc'].includes(q.surface);
   const rangeOk =
     Number.isFinite(q.sinceMs) &&
@@ -183,6 +183,64 @@ function applyAiHistoryLoraQuery(q: AiHistoryQuery, parts: AiHistoryQueryParts, 
   }
 }
 
+/** Resolve MeshCom callsigns for node ids from the contacts table (wire address is callsign). */
+function meshcomCallsignsForNodeIds(
+  db: NodeSqliteDB,
+  identityId: string,
+  nodeIds: readonly number[],
+): string[] {
+  if (nodeIds.length === 0) return [];
+  const marks = nodeIds.map(() => '?').join(',');
+  const rows = db
+    .prepareOnce(
+      `SELECT DISTINCT UPPER(TRIM(callsign)) AS callsign FROM meshcom_contacts
+       WHERE (identity_id = ? OR identity_id = '*') AND node_id IN (${marks})`,
+    )
+    .all(identityId, ...nodeIds) as { callsign: string }[];
+  return rows.map((row) => row.callsign).filter((call) => call.length > 0 && call !== '*');
+}
+
+function applyAiHistoryMeshcomQuery(
+  db: NodeSqliteDB,
+  q: AiHistoryQuery,
+  parts: AiHistoryQueryParts,
+): void {
+  if (!q.identityId) throw new Error('Invalid AI conversation');
+  parts.table = 'meshcom_messages';
+  parts.body = 'text';
+  parts.sender = "COALESCE(from_call, '')";
+  parts.where.push("(identity_id = ? OR identity_id = '*')");
+  parts.args.push(q.identityId);
+  if (q.surface === 'channel') {
+    if (q.channel === undefined) throw new Error('Invalid AI channel');
+    parts.where.push('channel_idx = ?');
+    parts.args.push(q.channel);
+    return;
+  }
+  if (q.surface !== 'dm') throw new Error('Invalid AI conversation');
+  // Prefer an explicit peer callsign (`peerHash` reused as the MeshCom wire address);
+  // fall back to contacts lookup by `peerId`.
+  const peerCalls = new Set<string>();
+  if (q.peerHash && q.peerHash.length <= 256) {
+    const call = q.peerHash.trim().toUpperCase();
+    if (call && call !== '*') peerCalls.add(call);
+  }
+  if (q.peerId !== undefined) {
+    for (const call of meshcomCallsignsForNodeIds(db, q.identityId, [q.peerId])) {
+      peerCalls.add(call);
+    }
+  }
+  if (peerCalls.size === 0) throw new Error('Invalid AI DM');
+  const marks = [...peerCalls].map(() => '?').join(',');
+  parts.where.push(
+    `channel_idx = -1 AND (
+       UPPER(TRIM(COALESCE(from_call, ''))) IN (${marks})
+       OR UPPER(TRIM(COALESCE(to_call_or_group, ''))) IN (${marks})
+     )`,
+  );
+  parts.args.push(...peerCalls, ...peerCalls);
+}
+
 export function querySummaryHistory(
   db: NodeSqliteDB,
   q: AiHistoryQuery,
@@ -202,6 +260,8 @@ export function querySummaryHistory(
     buildAiRrcDmQuery(q, parts);
   } else if (q.protocol === 'meshtastic' || q.protocol === 'meshcore') {
     applyAiHistoryLoraQuery(q, parts, now);
+  } else if (q.protocol === 'meshcom') {
+    applyAiHistoryMeshcomQuery(db, q, parts);
   } else {
     throw new Error('Invalid AI conversation');
   }

@@ -76,7 +76,10 @@ export function useHostLinkMeter(opts: {
     (isConnectedStatus(status) ||
       // DeviceConfiguring maps to connecting — still show BLE host RSSI while NodeDB dumps.
       (status === 'connecting' && connectionType === 'ble')) &&
-    (connectionType === 'ble' || connectionType === 'http' || connectionType === 'tcp');
+    (connectionType === 'ble' ||
+      connectionType === 'http' ||
+      connectionType === 'tcp' ||
+      connectionType === 'netconsole');
 
   const liveTcp = isLiveTcpSession(protocol, connectionType);
   const meshtasticHttp = protocol === 'meshtastic' && connectionType === 'http';
@@ -130,7 +133,10 @@ export function useHostLinkMeter(opts: {
       probeGeneration += 1;
       const generation = probeGeneration;
       let next: number | null = null;
-      if (liveTcp && (protocol === 'meshtastic' || protocol === 'meshcore')) {
+      if (
+        liveTcp &&
+        (protocol === 'meshtastic' || protocol === 'meshcore' || protocol === 'meshcom')
+      ) {
         next = await probeSessionMeter(protocol);
       } else if (meshtasticHttp) {
         next = await probeHttpLinkRttMs(httpAddress);
@@ -161,7 +167,7 @@ export function useHostLinkMeter(opts: {
     return { kind: 'ble-rssi', rssi: displayRssi, rttMs: null, level: null };
   }
 
-  if (connectionType === 'http' || connectionType === 'tcp') {
+  if (connectionType === 'http' || connectionType === 'tcp' || connectionType === 'netconsole') {
     const level = rttMs != null ? rttToSignalLevel(rttMs) : null;
     return { kind: 'ip-rtt', rssi: null, rttMs, level };
   }

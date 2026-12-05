@@ -57,7 +57,7 @@ import {
 import { MESHCORE_CONTACTS_BATCH_MAX } from '../shared/meshcoreContactsBatchLimit';
 import { meshcoreMessageChannelIndex } from '../shared/meshcoreMessageChannel';
 import type { MeshProtocol } from '../shared/meshProtocol';
-import { MESH_PROTOCOL_SET } from '../shared/meshProtocol';
+import { isMeshProtocol, MESH_PROTOCOL_SET } from '../shared/meshProtocol';
 import { effectiveMessageTimestampMs } from '../shared/messageTimestampSkew';
 import {
   DEFAULT_POWER_SAVE_MODE,
@@ -6698,7 +6698,7 @@ ipcMain.handle('db:clearAllProfilesChatHistory', (event, protocol: unknown) => {
     throw new Error('db:clearAllProfilesChatHistory: unauthorized sender');
   }
   try {
-    if (protocol !== 'meshtastic' && protocol !== 'meshcore') {
+    if (typeof protocol !== 'string' || !isMeshProtocol(protocol)) {
       throw new Error('db:clearAllProfilesChatHistory: invalid protocol');
     }
     const db = getDbForIpc('db:clearAllProfilesChatHistory');

@@ -1,3 +1,5 @@
+import { isMeshProtocol } from '@/shared/meshProtocol';
+
 import { useConnectionStore } from '../stores/connectionStore';
 import { useIdentityStore } from '../stores/identityStore';
 import { getLiveChannelKeys } from '../stores/liveChannelKeyStore';
@@ -5,12 +7,17 @@ import { useNodeStore } from '../stores/nodeStore';
 import { useReticulumIdentityStore } from '../stores/reticulumIdentityStore';
 import { getNotificationIdentity } from './chatNotificationPolicy';
 import { resolvePrimaryIdentityIdForProtocol } from './identityByProtocol';
+import { meshcomCallForNodeId } from './meshcom/meshcomCallRegistry';
+import { normalizeMeshcomCallsign } from './meshcom/meshcomCallsign';
 import { getMeshcorePubKey } from './meshcore/meshcorePubKeyRegistry';
 import { pubkeyToNodeId } from './meshcoreUtils';
 import { notificationMqttChannelKeys } from './notificationMqttChannelKeys';
 import { resolveReticulumDestinationHash } from './reticulum/destHash';
 import { rrcRoomMatchKey, rrcRoomsMatch } from './rrcRoomName';
 import type { MeshProtocol } from './types';
+
+/** Finalized MeshCom transport signatures from `meshcomIdentitySignature`. */
+const MESHCOM_DEVICE_SIGNATURE_RE = /^meshcom:(?:udp|serial|ble|tcp|http|netconsole|mqtt):.+$/i;
 
 export const CONVERSATION_MUTES_KEY = 'mesh-client:conversationMutes:v1';
 const mqttClientIds = new Map<MeshProtocol, string>();
@@ -60,7 +67,8 @@ function readEntries(): MuteEntry[] {
     if (!entry || typeof entry !== 'object') return false;
     const e = entry as Partial<MuteEntry>;
     return (
-      ['meshtastic', 'meshcore', 'reticulum'].includes(e.protocol ?? '') &&
+      typeof e.protocol === 'string' &&
+      isMeshProtocol(e.protocol) &&
       typeof e.device === 'string' &&
       typeof e.view === 'string' &&
       typeof e.target === 'string' &&
@@ -76,12 +84,19 @@ function notificationDeviceSignature(protocol: MeshProtocol): string {
   const { identities, activeIdentityId } = useIdentityStore.getState();
   const id = resolvePrimaryIdentityIdForProtocol(identities, activeIdentityId, protocol);
   const signature = id ? identities[id].signature : '';
-  const ready = protocol === 'meshtastic' ? /^meshtastic:node:\d+$/ : /^meshcore:pk:[0-9a-f]{64}$/i;
+  const ready =
+    protocol === 'meshtastic'
+      ? /^meshtastic:node:\d+$/
+      : protocol === 'meshcom'
+        ? MESHCOM_DEVICE_SIGNATURE_RE
+        : /^meshcore:pk:[0-9a-f]{64}$/i;
   const primaryConnection = id ? useConnectionStore.getState().connections[id] : undefined;
   const connection = notificationConnection(protocol);
   // The MQTT namespace is for sessions with no confirmed radio. Once a radio has finalized
   // its signature, its mutes keep applying to MQTT traffic after the radio disconnects.
+  // MeshCom MQTT is tooling-only (no chat ingest), so do not invent an MQTT mute namespace.
   if (
+    protocol !== 'meshcom' &&
     connection?.status === 'disconnected' &&
     connection.mqttStatus === 'connected' &&
     !signature &&
@@ -157,6 +172,19 @@ function resolveBindingTarget(
   if (protocol === 'reticulum') {
     return resolveReticulumDestinationHash(Number(id), node?.reticulumDestinationHash) ?? null;
   }
+  if (protocol === 'meshcom') {
+    const nodeId = Number(id);
+    const fromRegistry = Number.isFinite(nodeId) ? meshcomCallForNodeId(nodeId) : undefined;
+    const fromNode =
+      typeof node?.longName === 'string'
+        ? node.longName
+        : typeof node?.shortName === 'string'
+          ? node.shortName
+          : '';
+    const call = normalizeMeshcomCallsign(fromRegistry ?? fromNode);
+    // Callsign is the wire address; fall back to node id while the registry is cold.
+    return call || id;
+  }
   const publicKeyHex = node?.publicKeyHex;
   if (publicKeyHex && /^[0-9a-f]{64}$/i.test(publicKeyHex)) return publicKeyHex;
   const publicKey = node?.publicKey ?? getMeshcorePubKey(Number(id));
@@ -174,6 +202,12 @@ function binding(protocol: MeshProtocol, view: string): Omit<MuteEntry, 'muted'>
   const device = notificationDeviceSignature(protocol);
   if (!device) return null;
   if (view.startsWith('ch:')) {
+    // MeshCom has no channel PSK map — bind by stable channel index (ALL=0, GRC id, …).
+    if (protocol === 'meshcom') {
+      const idx = view.slice(3);
+      if (!/^-?\d+$/.test(idx)) return null;
+      return { protocol, device, view, target: `ch:${idx}` };
+    }
     const target = keys?.[Number(view.slice(3))];
     return target ? { protocol, device, view, target } : null;
   }
@@ -210,7 +244,9 @@ function removeProjectedLegacyViews(
 }
 
 function viewsForEntry(entry: MuteEntry, protocol: MeshProtocol): string[] {
-  if (!entry.view.startsWith('ch:') || protocol === 'reticulum') return [entry.view];
+  if (!entry.view.startsWith('ch:') || protocol === 'reticulum' || protocol === 'meshcom') {
+    return [entry.view];
+  }
   const keys = notificationChannelKeys(protocol);
   if (!keys) return [entry.view];
   return Object.entries(keys)

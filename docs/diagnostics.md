@@ -12,7 +12,7 @@ This document is the authoritative reference for every diagnostic output in Mesh
 - **RF Histograms panel**: SNR, RSSI, and hop-count bar charts across all nodes
 - **Peer Graph panel**: SVG force-directed graph of mesh peers with hop filters — **Meshtastic and MeshCore only**; Reticulum uses the **Topology** tab instead (same 1000 visible-node cap)
 
-All three protocols share one **Diagnostics** tab in the Monitor section; sections differ by `ProtocolCapabilities` (see **Multi-protocol tab scoping** below).
+All four protocols share one **Diagnostics** tab in the Monitor section; sections differ by `ProtocolCapabilities` (see **Multi-protocol tab scoping** below).
 
 ---
 

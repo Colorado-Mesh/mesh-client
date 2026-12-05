@@ -1739,6 +1739,7 @@ function AppContent() {
   const meshtasticMessageCount = useMessageCount(meshtasticIdentityId);
   const meshcoreMessageCount = useMessageCount(meshcoreIdentityId);
   const reticulumMessageCount = useMessageCount(reticulumIdentityId);
+  const meshcomMessageCount = useMessageCount(meshcomIdentityId);
   const { displayTabLabels, tabSlotIds, tabIndexToPanelIndex } = selectByProtocol(
     tabsByProtocol,
     protocol,
@@ -2677,8 +2678,14 @@ function AppContent() {
   ]);
   const chatUnread = Math.max(0, chatUnreadTotal - friendsUnread);
   const storeMessageCountByProtocol = useMemo(
-    () => protocolRecord(meshtasticMessageCount, meshcoreMessageCount, reticulumMessageCount),
-    [meshtasticMessageCount, meshcoreMessageCount, reticulumMessageCount],
+    () =>
+      protocolRecord(
+        meshtasticMessageCount,
+        meshcoreMessageCount,
+        reticulumMessageCount,
+        meshcomMessageCount,
+      ),
+    [meshtasticMessageCount, meshcoreMessageCount, reticulumMessageCount, meshcomMessageCount],
   );
   const meshtasticOwnNodeIdsForChat = useMemo(
     () =>

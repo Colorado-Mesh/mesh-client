@@ -24,14 +24,14 @@ This file is the **only** repo-owned, tool-agnostic instruction bundle for codin
 
 ### Protocol parity
 
-- **Default:** feature and UI changes — especially **chat panel** and other shared UI — apply to **all three protocols (Meshtastic, MeshCore, Reticulum)** unless there is a documented, justified protocol-specific exception.
-- Gate with `ProtocolCapabilities` / `useRadioProvider(protocol)` — never `protocol === 'meshcore'`.
-- **Document exceptions** inline or in the PR for genuinely protocol-specific features.
-- **Tests:** cover all three protocols when behavior is shared.
+- **Default:** feature and UI changes — especially **chat panel** and other shared UI — apply to **all registered protocols** in `REGISTERED_MESH_PROTOCOLS` (**Meshtastic, MeshCore, Reticulum, MeshCom**) unless there is a documented, justified protocol-specific exception.
+- Gate with `ProtocolCapabilities` / `useRadioProvider(protocol)` — never `protocol === 'meshcore'` (or any other id) as the primary feature switch.
+- **Document exceptions** inline or in the PR for genuinely protocol-specific features (MeshCom is opt-in / often capability-off for MT-only modules).
+- **Tests:** cover all registered protocols when behavior is shared (`it.each([...REGISTERED_MESH_PROTOCOLS])` or an explicit four-id list). Capability-gated features may omit protocols that advertise the capability as false.
 
 ## 2. Architecture & Domain
 
-Electron: `src/main/` (Node, SQLite, BLE, MQTT), `src/preload/` (bridge), `src/renderer/` (React 19, Vite, Zustand). **Multi-protocol:** Meshtastic, MeshCore, and Reticulum; gate UI with `ProtocolCapabilities` and `useRadioProvider(protocol)`. **pnpm** only. **Never** add cryptocurrency tech or dependencies.
+Electron: `src/main/` (Node, SQLite, BLE, MQTT), `src/preload/` (bridge), `src/renderer/` (React 19, Vite, Zustand). **Multi-protocol:** Meshtastic, MeshCore, Reticulum, and MeshCom (opt-in); gate UI with `ProtocolCapabilities` and `useRadioProvider(protocol)`. **pnpm** only. **Never** add cryptocurrency tech or dependencies.
 
 **Colors:** Tailwind utilities; neutrals are the **ink** scale (`--color-ink-*`; `slate-*` / `zinc-*` / `gray-*` rejected by source-policy); protocol scales emerald / cyan / yellow (`lib/protocolTheme.ts`); status green / orange / red / indigo. Theme tokens via CSS custom properties in `styles.css`. Avoid inline hex in JSX. Shell/copy rules: [`docs/style-guide.md`](docs/style-guide.md).
 

@@ -48,6 +48,30 @@ describe('team roster durable keys', () => {
     ).toBe('ab'.repeat(32));
   });
 
+  it('builds a MeshCom link from callsign', () => {
+    expect(
+      teamLinkFromLoraNode({
+        protocol: 'meshcom',
+        nodeId: 99,
+        callsign: 'n0peer-1',
+        longName: 'N0PEER-1',
+      }),
+    ).toEqual({
+      protocol: 'meshcom',
+      durableKey: 'N0PEER-1',
+      nodeId: 99,
+      longName: 'N0PEER-1',
+      identityId: null,
+    });
+    expect(
+      teamLinkFromLoraNode({
+        protocol: 'meshcom',
+        nodeId: 1,
+        longName: '!!!',
+      }),
+    ).toBeNull();
+  });
+
   it('canonicalizes reticulum destination hashes', () => {
     expect(
       teamLinkFromReticulumPeer({

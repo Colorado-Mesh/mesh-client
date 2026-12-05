@@ -3746,9 +3746,7 @@ function AppPanel({
                 },
                 action: async () => {
                   // Every mesh profile's history, not only the profile shown now.
-                  await window.electronAPI.db.clearAllProfilesChatHistory(
-                    protocol === 'meshcore' ? 'meshcore' : 'meshtastic',
-                  );
+                  await window.electronAPI.db.clearAllProfilesChatHistory(protocol);
                   await window.electronAPI.db.clearNodes();
                   // Before clearSessionData, which fences IPC. Wardrive is optional: when its
                   // handlers failed to load, the reset still runs and the failure is logged.

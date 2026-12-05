@@ -192,6 +192,46 @@ describe('MeshCore contact and message updates stay inside one mesh profile', ()
     expect(mtCount()).toBe(1);
     expect(clearAllProfilesChatHistoryOn(db, 'meshtastic').changes).toBe(1);
     expect(mtCount()).toBe(0);
+
+    db.prepareOnce(
+      `INSERT INTO meshcom_messages (identity_id, text, channel_idx, timestamp)
+       VALUES ('offline-meshcom', 'ALL', 0, 1), ('other-meshcom', 'DM', -1, 2)`,
+    ).run();
+    db.prepareOnce(
+      `INSERT INTO meshcom_contacts (callsign, identity_id, node_id)
+       VALUES ('N0CALL', 'offline-meshcom', 1), ('N0PEER', 'other-meshcom', 2)`,
+    ).run();
+    expect(clearAllProfilesChatHistoryOn(db, 'meshcom').changes).toBe(4);
+    expect(
+      (db.prepareOnce('SELECT COUNT(*) AS n FROM meshcom_messages').get() as { n: number }).n,
+    ).toBe(0);
+    expect(
+      (db.prepareOnce('SELECT COUNT(*) AS n FROM meshcom_contacts').get() as { n: number }).n,
+    ).toBe(0);
+
+    db.prepareOnce(
+      `INSERT INTO reticulum_messages
+         (identity_id, sender_id, sender_name, payload, timestamp, message_hash)
+       VALUES ('rns-a', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'a', 'hi', 1, 'h1')`,
+    ).run();
+    db.prepareOnce(
+      `INSERT INTO rrc_messages (message_id, hub_hash, room, body, timestamp, kind)
+       VALUES ('m1', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'lobby', 'yo', 1, 'msg')`,
+    ).run();
+    db.prepareOnce(
+      `INSERT INTO reticulum_destinations (destination_hash, display_name, last_heard, favorited)
+       VALUES ('cccccccccccccccccccccccccccccccc', 'Peer', 1, 0)`,
+    ).run();
+    expect(clearAllProfilesChatHistoryOn(db, 'reticulum').changes).toBe(3);
+    expect(
+      (db.prepareOnce('SELECT COUNT(*) AS n FROM reticulum_messages').get() as { n: number }).n,
+    ).toBe(0);
+    expect(
+      (db.prepareOnce('SELECT COUNT(*) AS n FROM rrc_messages').get() as { n: number }).n,
+    ).toBe(0);
+    expect(
+      (db.prepareOnce('SELECT COUNT(*) AS n FROM reticulum_destinations').get() as { n: number }).n,
+    ).toBe(0);
   });
 
   it('updates Home rows saved before identities existed when the identity is Home', () => {

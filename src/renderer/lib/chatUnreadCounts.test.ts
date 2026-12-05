@@ -887,7 +887,7 @@ describe('unread by arrival', () => {
   // The read mark is the arrival time of the last line the user read.
   const readAt = now - 10 * 60_000;
 
-  it.each(['meshtastic', 'meshcore', 'reticulum'] as const)(
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const)(
     'counts a %s channel line from a slow clock that arrived after the read mark',
     (protocol) => {
       const counts = computeChannelUnreadCounts(

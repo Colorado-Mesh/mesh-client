@@ -3524,7 +3524,13 @@ function ChatPanel({
           ? myNodeNum
           : undefined,
       identityId: identityId ?? undefined,
-      peerHash: reticulumDmDestinationHash ?? undefined,
+      peerHash:
+        reticulumDmDestinationHash ??
+        (protocol === 'meshcom' && viewMode === 'dm' && activeDmNode != null
+          ? meshcomCallForNodeId(activeDmNode) ||
+            nodes.get(activeDmNode)?.long_name?.trim() ||
+            undefined
+          : undefined),
       channelKey:
         viewMode === 'channels' && (protocol === 'meshtastic' || protocol === 'meshcore')
           ? (getLiveChannelKey(protocol, channel) ?? undefined)
