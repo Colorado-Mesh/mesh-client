@@ -1823,6 +1823,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Environment check">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#code-intelligence-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code intelligence (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2090,6 +2107,17 @@
     <span class="md-ellipsis">
       
         Lifecycle (automatic)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#update-upstream-watches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Update upstream watches
       
     </span>
   </a>
@@ -4237,6 +4265,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Environment check">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#code-intelligence-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code intelligence (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -4504,6 +4549,17 @@
     <span class="md-ellipsis">
       
         Lifecycle (automatic)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#update-upstream-watches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Update upstream watches
       
     </span>
   </a>
@@ -5134,8 +5190,15 @@
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>pnpm<span class="w"> </span>run<span class="w"> </span>dev
 </code></pre></div>
 <p><strong>Required</strong> checks (must pass): Git, Node.js, pnpm, <code>node_modules</code>, platform-native build tools (Xcode CLT on macOS, <code>g++</code>/<code>make</code> on Linux, MSVC <code>cl</code> on Windows), <strong>Semgrep</strong>, <strong>yamllint</strong>, <strong>Rust/<code>cargo</code></strong>, and <strong>cargo clippy</strong>. Semgrep App login / <code>SEMGREP_APP_TOKEN</code> are <strong>not</strong> required (registry network access is needed for the public rule packs).</p>
-<p><strong>Optional</strong> checks (warnings only): Python/pip, <code>cargo llvm-cov</code>, actionlint (provided by <code>pnpm install</code> via <code>github-actionlint</code>), a Docker-compatible container engine (Podman preferred), act, Playwright, and Linux <code>dialout</code> group membership. For local CI you can use <strong>container mode</strong> (<code>pnpm run act:ci</code> — act + Podman/Docker) or <strong>host mode</strong> (<code>pnpm run act:ci:native</code> — no container engine). Fix optional items when you need docs builds, workflow linting, local CI parity, sidecar coverage reports, or USB serial on Linux.</p>
+<p><strong>Optional</strong> checks (warnings only): Python/pip, <code>cargo llvm-cov</code>, actionlint (provided by <code>pnpm install</code> via <code>github-actionlint</code>), a Docker-compatible container engine (Podman preferred), act, Playwright, Linux <code>dialout</code> group membership, and code-intel CLIs (<code>ast-grep</code> / <code>codegraph</code> via <code>pnpm exec</code>, optional Graphify, local <code>.codegraph/</code> older-engine hint). For local CI you can use <strong>container mode</strong> (<code>pnpm run act:ci</code> — act + Podman/Docker) or <strong>host mode</strong> (<code>pnpm run act:ci:native</code> — no container engine). Fix optional items when you need docs builds, workflow linting, local CI parity, sidecar coverage reports, USB serial on Linux, or graph/AST tooling.</p>
 <p>Use the printed <code>→</code> hints and <code>setup:*</code> scripts (<code>setup:dev</code>, <code>setup:semgrep</code>, <code>setup:yamllint</code>, <code>setup:build-deps</code>, <code>setup:dialout</code>) to fix failures. See <a href="#8-helper-scripts-auto-install-where-possible">Helper scripts (auto-install where possible)</a> below.</p>
+<h4 id="code-intelligence-optional">Code intelligence (optional)<a class="headerlink" href="#code-intelligence-optional" title="Permanent link">&para;</a></h4>
+<p>Lockfile-pinned project CLIs arrive with <code>pnpm install</code> (<code>@ast-grep/cli</code>, <code>@colbymchenry/codegraph</code>). Prefer <code>pnpm exec ast-grep</code> / <code>pnpm exec codegraph</code> (and <code>pnpm ast:*</code> / <code>pnpm graph:*</code>) over Homebrew globals so versions match the repo. If tools are missing after a pull → run <code>pnpm install</code> first.</p>
+<ul>
+<li><strong>ast-grep:</strong> rules in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/rules"><code>rules/</code></a>, tests in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/rule-tests"><code>rule-tests/</code></a>, config <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/sgconfig.yml"><code>sgconfig.yml</code></a>. Edit loop: change YAML → <code>pnpm ast:test</code> → <code>pnpm ast:scan</code>. LSP: <code>pnpm ast:lsp</code> (VS Code <code>astGrep.serverPath</code> points at <code>./node_modules/.bin/ast-grep</code>).</li>
+<li><strong>codegraph:</strong> one-time local index with <code>pnpm graph:index</code> (creates <code>.codegraph/</code>, gitignored). After pulls, sync explicitly with <code>pnpm graph:sync</code> (no post-merge/post-checkout hooks — those would execute worktree scripts on untrusted checkouts). Full rebuild only when the CLI warns about an older engine (<code>pnpm graph:index</code>).</li>
+<li><strong>graphify:</strong> optional and <strong>manual</strong> (<code>uv tool install "graphifyy[mcp]"</code>). <code>prepare</code> only warns if missing — it never network-installs PyPI packages (CI/release runners must not pull unconstrained Graphify during <code>pnpm install</code>). Build with <code>pnpm graphify:build</code> (<code>graphify extract . --code-only</code>) → <code>graphify-out/graph.json</code> (gitignored). <strong>Never</strong> run <code>graphify install --platform …</code> for any AI/IDE — policy stays in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md">AGENTS.md</a>.</li>
+</ul>
 <h3 id="mkdocs-documentation-tooling">MkDocs (documentation) tooling<a class="headerlink" href="#mkdocs-documentation-tooling" title="Permanent link">&para;</a></h3>
 <p>Docs are built with MkDocs Material.</p>
 <ol>
@@ -5952,7 +6015,7 @@ to verify each mode.</p>
 </tr>
 <tr>
 <td><code>prepare</code></td>
-<td>Enable git hooks (<code>core.hooksPath = .githooks</code>)</td>
+<td>Soft <code>scripts/setup-dev-tools.mjs</code>: hooksPath in Node; optional Bash warn helper (no PyPI installs)</td>
 </tr>
 <tr>
 <td><code>predist</code></td>
@@ -5960,8 +6023,14 @@ to verify each mode.</p>
 </tr>
 </tbody>
 </table>
-<p><code>postinstall</code> runs <code>scripts/rebuild-native.mjs</code> for Electron native addons and applies <code>patchedDependencies</code> from <code>pnpm-workspace.yaml</code> (Meshtastic JSR transports, MeshCore, <code>readable-stream</code>, <code>usb</code>, etc.). When bumping patched packages, update hashes under <code>patches/</code> and keep <code>WATCH_ENTRIES</code> in <code>scripts/update.sh</code> in sync — see <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md#6-commands--ci-checks">AGENTS.md</a>.</p>
+<p><code>postinstall</code> runs <code>scripts/rebuild-native.mjs</code> for Electron native addons and applies <code>patchedDependencies</code> from <code>pnpm-workspace.yaml</code> (Meshtastic JSR transports, MeshCore, <code>readable-stream</code>, <code>usb</code>, etc.). When bumping patched packages, update hashes under <code>patches/</code> and keep <code>WATCH_ENTRIES</code> in <code>scripts/update.sh</code> in sync — see <a href="#update-upstream-watches">Update upstream watches</a> and <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md#6-commands--ci-checks">AGENTS.md §6</a>.</p>
 <p><code>pnpm run update</code> also runs <code>check_pinned_majors</code> (<code>scripts/check-pinned-majors.mjs</code>), which enforces the dependency policy: <strong>every package runs the latest published major, the latest minor inside it, and the latest patch inside that.</strong> It fails (exit 10) when an un-scoped <code>overrides</code> entry in <code>pnpm-workspace.yaml</code> caps a package below its latest major, or when a direct dependency range in <code>package.json</code> excludes it. A stale <code>undici: ^7.29.0</code> floor once withheld an upstream main-process crash fix, which is why this is now a policy check instead of a warning.</p>
+<h4 id="update-upstream-watches">Update upstream watches<a class="headerlink" href="#update-upstream-watches" title="Permanent link">&para;</a></h4>
+<p>Hard rules for agents (process every warning in the same PR; prefer latest resolvable versions): <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md#update-script-sync">AGENTS.md §6 — Update script sync</a>. Detail below.</p>
+<p>After <code>pnpm run update</code>, <strong>always process every upstream watch warning in the same change/PR</strong> — do not skip or defer Ratspeak / MECP / MeshCom / new-org-repo warnings. Re-vendor or bump <code>reviewed-ref</code> / <code>RATSPEAK_KNOWN_ORG_REPOS</code> until a clean re-run of the watch checks is quiet (or document a genuine intent conflict for the user).</p>
+<p>When adding or removing packages from <code>patchedDependencies</code> in <code>pnpm-workspace.yaml</code>, keep <code>WATCH_ENTRIES</code> in <code>scripts/update.sh</code> in sync so the script warns on version changes to every patched dependency. When adding or removing Ratspeak overlays under <code>reticulum-sidecar/patches/</code>, keep <code>RATSPEAK_PATCH_ENTRIES</code> in <code>scripts/update.sh</code> (<code>check_ratspeak_patches</code>) in sync — <code>pnpm run update</code> queries upstream PRs (rsReticulum / rsLXMF) and warns when a local overlay can be removed. Open upstream feature work (e.g. <a href="https://github.com/ratspeak/rsReticulum/pull/26">rsReticulum#26</a> ReplyFile, <a href="https://github.com/ratspeak/rsLXMF/pull/7">rsLXMF#7</a> multi-file attachments) is carried as overlays on floated <code>origin/main</code> — never as committed SHA pins.</p>
+<p>It also runs <code>check_ratspeak_upstream</code> (watched <strong>published</strong> releases for rsLXST / lrgp-rs / Ratspeak vs <code>reviewed-ref</code> pins, plus new <code>ratspeak</code> org repos) — keep <code>RATSPEAK_RELEASE_WATCH_ENTRIES</code> / <code>RATSPEAK_KNOWN_ORG_REPOS</code> in sync when adopting libs. LXMFace is not a published-release watch: its baseline is a vendored-file commit (<code>file:js/lxmface.js@&lt;sha&gt;</code>) compared with the latest GitHub commit that touched that file. Vendored <strong>MECP</strong> protocol packs (<a href="https://github.com/mecp-org/MECP">mecp-org/MECP</a>) and reference engine (<a href="https://github.com/mecp-org/mecp-app">mecp-org/mecp-app</a>) are watched the same way via <code>MECP_UPSTREAM_WATCH_ENTRIES</code> / <code>check_mecp_upstream</code> (<code>file:engine/src@&lt;sha&gt;</code>, <code>file:languages@&lt;sha&gt;</code>, and <code>file:freetext@&lt;sha&gt;</code> vs <code>src/renderer/lib/mecp/</code>). Open MECP language-pack PRs carried locally ahead of the pin are tracked in <code>MECP_PR_WATCH_ENTRIES</code> / <code>check_mecp_prs</code> (warn on merge to re-vendor and bump the languages SHA). <strong>MeshCom</strong> has no npm SDK — <code>pnpm run update</code> tracks <a href="https://github.com/icssw-org/MeshCom-Firmware">icssw-org/MeshCom-Firmware</a> published releases via <code>MESHCOM_UPSTREAM_WATCH_ENTRIES</code> / <code>check_meshcom_upstream</code> (bump <code>reviewed-ref</code> after reviewing EXTUDP/BLE/serial wire + <code>meshcomCountryProfiles.ts</code>).</p>
+<p><code>scripts/clone-ratspeak-stack.sh</code> floats <strong>rsReticulum</strong> / <strong>rsLXMF</strong> / <strong>rsNomad</strong> / <strong>rsLXST</strong> / <strong>lrgp-rs</strong> to <code>origin/main</code> (override with <code>RS_RETICULUM_REF</code> / <code>RS_LXMF_REF</code> / <code>RS_NOMAD_REF</code> / <code>RS_LXST_REF</code> / <code>RS_LRGP_REF</code> for bisect only); overlays must apply or the clone fails. The repo-root <strong><code>flake.nix</code></strong> (Nix build for NixOS / Linux / Apple-silicon macOS) reads the same <code>reticulum-sidecar/ratspeak-stack-pins.env</code> and <code>scripts/lib/ratspeak-overlay-apply-list.sh</code>, so pin bumps and new overlays need no flake edit. Its nixpkgs <code>electron_N</code> / <code>pnpm_N</code> / <code>nodejs_N</code> attributes must match the <code>package.json</code> majors (<code>devDependencies.electron</code>, <code>packageManager</code>, <code>engines.node</code>); <code>scripts/flake-stack-pins.test.mjs</code> enforces this and is path-gated in <code>scripts/precommit-tests.mjs</code>. Ratspeak release watch uses stub-kind <code>games-parity</code> to nudge Games tab review when a published release is newer than the pin (<code>docs/reticulum-games-parity.md</code>). Peer default avatars use vendored <strong>LXMFace</strong> (<code>src/renderer/lib/reticulum/lxmface.ts</code>). <code>pnpm run update</code> also runs <code>rustup update</code> (or Homebrew <code>rust</code> on macOS without rustup) and <code>cargo build</code> in <code>reticulum-sidecar/</code> when <code>cargo</code> is on <code>PATH</code> (full-feature build includes <code>nomad-core</code> / rsNomad).</p>
 <p>Version floors for known-vulnerable releases must be <strong>scoped</strong> (<code>name@&lt;known-vulnerable: ^patched</code>); a scoped floor never caps the package, so it is reported as a floor and never blocks the newer major. The only accepted reasons to stay behind are recorded in <code>BLOCKED_UPSTREAM_MAJORS</code> with the blocking consumer (a dependency-chain issue, e.g. <code>typescript</code> while <code>typescript-eslint</code> peers <code>&lt;6.1.0</code>) or an unfixed security problem; a stale entry (the block is gone, or a newer major appeared past the recorded <code>latest</code>) fails the check so it cannot rot. The check needs network access, so it is called from <code>pnpm run update</code> rather than pre-commit/<code>check:pr</code>.</p>
 <p>It then runs <code>check_audit_ignores</code> (<code>scripts/check-audit-ignores.mjs</code>, also <code>pnpm run check:audit-ignores</code>), which looks up each advisory in <code>pnpm-workspace.yaml</code> → <code>auditConfig.ignoreGhsas</code> on the GitHub advisory API and warns once a patched release exists (or the advisory is withdrawn), so the exception can be backed out. Every ignore must carry an inline comment saying why it is unreachable. Like the pinned-majors check it is network-dependent and warn-only; set <code>GITHUB_TOKEN</code> / <code>GH_TOKEN</code> to avoid the unauthenticated rate limit.</p>
 <h3 id="dependabot-dependency-updates">Dependabot dependency updates<a class="headerlink" href="#dependabot-dependency-updates" title="Permanent link">&para;</a></h3>
@@ -6127,7 +6196,8 @@ developer explicitly asks (agents must prompt — see <a href="https://github.co
 <li>Minification effectiveness</li>
 </ul>
 <h3 id="6-git-hooks-and-pre-commit-behavior">6) Git hooks and pre-commit behavior<a class="headerlink" href="#6-git-hooks-and-pre-commit-behavior" title="Permanent link">&para;</a></h3>
-<p>After <code>pnpm install</code>, repo hooks are enabled via <code>core.hooksPath</code> (see the <code>prepare</code> script in <code>package.json</code>). The pre-commit hook runs on every commit. Typical commits run <strong>staged-related Vitest only</strong> (<code>pnpm run test:staged</code> → <code>vitest related</code> on staged source/test files, optionally narrowed to matching Vitest projects). Unstaged WIP is ignored. Full typecheck still runs every commit; ESLint runs on staged JS/TS with <code>--cache</code> (CI still runs full-tree lint), oxlint runs on staged JS/TS using <code>.oxlintrc.json</code>, and <code>fallow audit --type-aware --staged</code> checks the change for introduced dead code/complexity/debt. Path-gated <code>typecheck:strict-shared</code> runs when <code>src/shared/</code> (or <code>tsconfig.strict.json</code>) is staged. Several expensive <code>check:*</code> steps and <code>pnpm audit</code> / full-feature sidecar builds are <strong>path-gated</strong>.</p>
+<p>After <code>pnpm install</code>, repo hooks are enabled via <code>core.hooksPath</code> <strong>when</strong> the soft <code>prepare</code> entrypoint (<a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/scripts/setup-dev-tools.mjs"><code>scripts/setup-dev-tools.mjs</code></a>) can set it. That script always exits 0: it configures hooks in Node, then optionally runs <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/scripts/setup-dev-tools.sh"><code>scripts/setup-dev-tools.sh</code></a> for Graphify/codegraph warn-only checks when Bash is available (warns and skips the helper if Bash is missing). It never network-installs PyPI packages and never runs a full reindex. If hooks setup fails or there is no <code>.git</code> directory, prepare prints a warning — use the manual fallback <code>git config core.hooksPath .githooks</code>. The pre-commit hook runs on every commit. Typical commits run <strong>staged-related Vitest only</strong> (<code>pnpm run test:staged</code> → <code>vitest related</code> on staged source/test files, optionally narrowed to matching Vitest projects). Unstaged WIP is ignored. Full typecheck still runs every commit; ESLint runs on staged JS/TS with <code>--cache</code> (CI still runs full-tree lint), oxlint runs on staged JS/TS using <code>.oxlintrc.json</code>, and <code>fallow audit --type-aware --staged</code> checks the change for introduced dead code/complexity/debt. Path-gated <code>typecheck:strict-shared</code> runs when <code>src/shared/</code> (or <code>tsconfig.strict.json</code>) is staged. Several expensive <code>check:*</code> steps and <code>pnpm audit</code> / full-feature sidecar builds are <strong>path-gated</strong>.</p>
+<p><strong>CodeGraph sync after pull:</strong> When a local <code>.codegraph/</code> index exists, run <code>pnpm graph:sync</code> yourself after pull/merge/branch switches. There are no post-merge/post-checkout auto hooks (those would execute worktree content when checking out untrusted branches). If the CLI warns the index engine is older than the package, run <code>pnpm graph:index</code> when convenient.</p>
 <p>ESLint: production <code>src/**</code> enforces <code>no-unsafe-*</code>; test files keep those off. <code>no-unnecessary-condition</code> is enforced for <code>src/shared/**</code> and <code>src/renderer/lib/**</code> only.</p>
 <p>Green pre-commit does <strong>not</strong> replace PR CI: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/workflows/tests.yaml"><code>.github/workflows/tests.yaml</code></a> runs merge-base-related tests on pull requests and fails closed to full Vitest when scoping is unsafe. The merge queue always reruns full Vitest with coverage. Use <code>pnpm run check:pr</code> for a comprehensive local gate before opening a PR.</p>
 <p>Hook order (authoritative source: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.githooks/pre-commit"><code>.githooks/pre-commit</code></a>):</p>
@@ -6532,7 +6602,7 @@ never tracked, per worktree — and is only written after a passing run.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 4, 2026 04:09:12 UTC">December 4, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 14:41:03 UTC">December 5, 2026</span>
   </span>
 
     

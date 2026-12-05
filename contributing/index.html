@@ -3503,7 +3503,7 @@
 <h2 id="pr-process">PR process<a class="headerlink" href="#pr-process" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Describe your changes and what you tested</li>
-<li>Update docs if needed. <strong>New user-facing pages</strong> need all three: a README feature bullet (when the change is user-visible), a section or link in the matching top-level user guide under <code>docs/</code>, and a <code>mkdocs.yml</code> nav entry (plus <code>src/shared/docsSite.ts</code> when in-app doc links apply). Prefer editing an existing guide over adding a new top-level page. Developer notes go under <code>docs/development/</code> and a matching row in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md#8-subsystem-quick-reference"><code>AGENTS.md</code> §8</a> / <a href="../development/"><code>docs/development/index.md</code></a>.</li>
+<li>Update docs if needed. <strong>New user-facing pages</strong> need all three: a README feature bullet (when the change is user-visible), a section or link in the matching top-level user guide under <code>docs/</code>, and a <code>mkdocs.yml</code> nav entry (plus <code>src/shared/docsSite.ts</code> when in-app doc links apply). Prefer editing an existing guide over adding a new top-level page. Developer notes go under <code>docs/development/</code> with a matching row in <a href="../development/"><code>docs/development/index.md</code></a> (AGENTS.md §8 points agents there — do not duplicate the full table in AGENTS).</li>
 <li>Run the checks you need before review — at minimum the <a href="../development-environment/#4-test-harness-setup-and-local-quality-checks">local quality checks</a> and what the <a href="../development-environment/#6-git-hooks-and-pre-commit-behavior">pre-commit hook</a> runs</li>
 <li>Keep PR scope tight</li>
 <li>Open the PR as a <strong>draft</strong> while you are still working, and mark it <strong>Ready for review</strong> when it is done. <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/CODEOWNERS"><code>.github/CODEOWNERS</code></a> then requests a review from the maintainers team, so marking it ready is the signal that it needs a look. A PR opened as ready requests them straight away.</li>
@@ -3511,7 +3511,7 @@
 </ol>
 <h2 id="ai-assisted-contributions">AI-assisted contributions<a class="headerlink" href="#ai-assisted-contributions" title="Permanent link">&para;</a></h2>
 <p>Follow <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md">AGENTS.md</a> for mesh-specific and security expectations, and this file for code style and testing conventions. Review every line of AI-generated code before merging. Do not accept AI-generated IPC or preload changes without understanding them (Electron IPC is a common weak spot). You may note briefly in the PR if you used an AI tool.</p>
-<p>Avoid duplicating always-on Cursor or editor rules with this repo's docs; merge overlaps and prefer <strong>requestable</strong> rules over always-on where possible to reduce fixed context size.</p>
+<p>Do <strong>not</strong> duplicate AGENTS.md in always-on IDE rule files (<code>.cursor/rules</code>, Claude/Gemini project rules, User Rules). AGENTS.md is the single portable contract; IDE ignore files (<code>.cursorignore</code> / <code>.claudeignore</code> / <code>.geminiignore</code>) only wrap the globs in AGENTS §9.</p>
 <hr />
 <p>By contributing, you agree to license under the <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/LICENSE">GPL-3.0-or-later License</a>.</p>
 

@@ -3702,7 +3702,7 @@
 <p>Translations are bundled as static JSON files within the application. Unlike many web apps, Mesh-Client <strong>does not make network calls</strong> to fetch translations at runtime. This ensures that the interface remains in your preferred language even when you are operating off-grid or in environments with no internet access.</p>
 <hr />
 <h2 id="maintainer-workflow">Maintainer workflow<a class="headerlink" href="#maintainer-workflow" title="Permanent link">&para;</a></h2>
-<p>For contributors changing UI text. English (<code>src/renderer/locales/en/translation.json</code>) is the source of truth; every other locale is filled from it.</p>
+<p>For contributors changing UI text. English (<code>src/renderer/locales/en/translation.json</code>) is the source of truth; every other locale is filled from it. Always-on agent rules (no hardcoded UI English, <code>t()</code> / <code>i18n.t()</code>, exceptions, <code>check:i18n</code>) live in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md#ui-copy-i18n"><code>AGENTS.md</code> §4 — UI copy (i18n)</a>; this section is the detailed maintainer workflow.</p>
 <h3 id="adding-strings">Adding strings<a class="headerlink" href="#adding-strings" title="Permanent link">&para;</a></h3>
 <p>Add the key to <code>en/translation.json</code> and use <code>t('your.key')</code> in components. <code>pnpm run check:i18n</code> enforces that every call site resolves to an English key, and <strong>fails on unused English keys</strong> (a key with no static <code>t()</code> call, registered dynamic prefix, quoted literal in <code>src/</code>, or <code>tabs.*</code> entry from <code>TAB_SLOT_IDS</code>).</p>
 <h3 id="removing-strings">Removing strings<a class="headerlink" href="#removing-strings" title="Permanent link">&para;</a></h3>
@@ -3791,7 +3791,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 13, 2026 02:12:28 UTC">November 13, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 14:41:03 UTC">December 5, 2026</span>
   </span>
 
     
