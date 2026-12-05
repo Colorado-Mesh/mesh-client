@@ -46,6 +46,9 @@
     "dpkg-deb",
     "pipx",
     "zig",
+    // Optional Graphify CLI (PyPI graphifyy[mcp] via prepare/setup-dev-tools; not an npm dep).
+    "graphify",
+    "graphify-mcp",
   ],
   // RNode command methods are invoked through runWithRNode() callbacks in
   // RNodeFlasherSection; the type-aware resolver currently reports no confirmed use, so

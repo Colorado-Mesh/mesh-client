@@ -33,6 +33,7 @@ engineStrict: true
 pmOnFail: ignore
 
 allowBuilds:
+  '@ast-grep/cli': true
   '@meshtastic/core': true
   '@meshtastic/transport-http': true
   '@meshtastic/transport-web-serial': true

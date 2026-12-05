@@ -1,0 +1,17 @@
+ruleDirs:
+  - rules
+testConfigs:
+  - testDir: rule-tests
+utilDirs:
+  - utils
+# TypeScript rules should also scan .tsx (default language map is .ts-only).
+languageGlobs:
+  TypeScript:
+    - '*.ts'
+    - '*.mts'
+    - '*.cts'
+    - '*.tsx'
+  JavaScript:
+    - '*.js'
+    - '*.mjs'
+    - '*.cjs'

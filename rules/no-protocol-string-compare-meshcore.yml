@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: no-protocol-string-compare-meshcore
+language: TypeScript
+severity: error
+message: >-
+  Do not compare protocol === 'meshcore'.
+  Gate with ProtocolCapabilities / useRadioProvider(protocol).
+note: >-
+  AGENTS.md protocol parity. Complements check:protocol-string-gates
+  (renderer components). Message-only; no unsafe auto-rewrite.
+rule:
+  any:
+    - pattern: protocol === 'meshcore'
+    - pattern: protocol === "meshcore"
+files:
+  - 'src/renderer/components/**/*.{ts,tsx}'
+ignores:
+  - '**/*.{test,spec}.{ts,tsx}'
+  - '**/__tests__/**'
+  # Same allowlist as scripts/check-protocol-string-gates.mjs (wire/storage routing).
+  - 'src/renderer/components/AppPanel.tsx'
+  - 'src/renderer/components/ChatComposer.tsx'
+  - 'src/renderer/components/ChatPanel.tsx'
+  - 'src/renderer/components/ConnectionPanel.tsx'
+  - 'src/renderer/components/DiagnosticsPanel.tsx'
+  - 'src/renderer/components/KeyBackupRestoreSection.tsx'
+  - 'src/renderer/components/MapPanel.tsx'
+  - 'src/renderer/components/NodeDetailModal.tsx'
+  - 'src/renderer/components/NodeInfoBody.tsx'
+  - 'src/renderer/components/SecurityPanel.tsx'
+  - 'src/renderer/components/LogPanel.tsx'

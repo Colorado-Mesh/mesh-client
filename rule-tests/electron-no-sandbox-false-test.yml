@@ -1,0 +1,9 @@
+id: electron-no-sandbox-false
+valid:
+  - |
+    const opts = { webPreferences: { sandbox: true } };
+  - |
+    const sandbox = false;
+invalid:
+  - |
+    const opts = { webPreferences: { sandbox: false } };

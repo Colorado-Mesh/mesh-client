@@ -1,0 +1,18 @@
+id: electron-no-context-isolation-false
+snapshots:
+  "const opts = { webPreferences: { contextIsolation: false } };\n":
+    fixed: |
+      const opts = { webPreferences: { contextIsolation: true } };
+    labels:
+      - source: 'contextIsolation: false'
+        style: primary
+        start: 33
+        end: 56
+      - source: contextIsolation
+        style: secondary
+        start: 33
+        end: 49
+      - source: 'false'
+        style: secondary
+        start: 51
+        end: 56

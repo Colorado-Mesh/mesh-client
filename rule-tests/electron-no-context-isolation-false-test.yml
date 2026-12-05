@@ -1,0 +1,9 @@
+id: electron-no-context-isolation-false
+valid:
+  - |
+    const opts = { webPreferences: { contextIsolation: true } };
+  - |
+    const contextIsolation = false;
+invalid:
+  - |
+    const opts = { webPreferences: { contextIsolation: false } };

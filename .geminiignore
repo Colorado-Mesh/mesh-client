@@ -1,0 +1,25 @@
+# Optional indexing exclude globs (see AGENTS.md §9).
+# Mirror the same globs in .cursorignore / .claudeignore when those files exist.
+# @ file attachments may be blocked when a path matches; paste excerpts or adjust this file if needed.
+
+dist/
+dist-electron/
+release/
+coverage/
+.next/
+reticulum-sidecar/target/
+test-results/
+node_modules/
+
+.cursor/debug*.log
+.cursor/plans/
+.claude/
+*.db
+.DS_Store
+.aider*
+
+Thumbs.db
+
+# Local code-intel indexes
+graphify-out/
+.codegraph/

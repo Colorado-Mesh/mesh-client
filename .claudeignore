@@ -1,0 +1,25 @@
+# Optional indexing exclude globs (see AGENTS.md §9).
+# Mirrored with .cursorignore / .geminiignore for tools that read these files.
+# Not a Claude Code access-control mechanism — do not treat this as enforcing Claude exclusions.
+
+dist/
+dist-electron/
+release/
+coverage/
+.next/
+reticulum-sidecar/target/
+test-results/
+node_modules/
+
+.cursor/debug*.log
+.cursor/plans/
+.claude/
+*.db
+.DS_Store
+.aider*
+
+Thumbs.db
+
+# Local code-intel indexes
+graphify-out/
+.codegraph/

@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: no-bare-console-log
+language: TypeScript
+severity: warning
+message: 'Prefer console.debug / console.warn / console.error over bare console.log.'
+note: 'AGENTS.md logging — no bare console.log in app code.'
+rule:
+  pattern: console.log($$$ARGS)
+fix: console.debug($$$ARGS)
+files:
+  - 'src/**/*.{ts,tsx}'
+ignores:
+  - '**/*.{test,spec}.{ts,tsx}'
+  - '**/__tests__/**'
+  - '**/locales/**'

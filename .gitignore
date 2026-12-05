@@ -7,15 +7,13 @@
 .DS_Store
 .aider*
 .claude/
-# Keep Cursor debug logs / local state out of git; share always-on agent rules.
+# Keep Cursor debug logs / local state / IDE rules out of git.
+# Always-on agent policy lives in AGENTS.md only (do not commit .cursor/rules/).
+# Shared AI ignore globs (.cursorignore / .claudeignore / .geminiignore) are tracked — see AGENTS.md §9.
+# Ignore Cursor local state; keep tracked MCP wiring for the repo.
 .cursor/*
-!.cursor/rules/
-!.cursor/rules/**
-.cursor/rules/use-i18n-no-hardcoded-english.mdc
-.claudeignore
-.cursorignore
+!.cursor/mcp.json
 .cursorrules
-.geminiignore
 .windsurfrules
 Thumbs.db
 dist-electron/
@@ -75,14 +73,8 @@ native/ai/windows/obj/
 .swiftpm/
 Package.resolved
 
-# Local CodeGraph index
+# Local CodeGraph / Graphify indexes (never commit)
 .codegraph/
+graphify-out/
 
-# Local ast-grep project (sg init)
-/sgconfig.yml
-/rules/
-/rule-tests/
-/utils/
-
-# Local OpenCode config
-/opencode.json
+# Tracked: sgconfig.yml, rules/, rule-tests/, utils/, opencode.json (code-intel tooling)

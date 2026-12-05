@@ -1,0 +1,9 @@
+id: electron-no-node-integration-true
+valid:
+  - |
+    const opts = { webPreferences: { nodeIntegration: false } };
+  - |
+    const nodeIntegration = true;
+invalid:
+  - |
+    const opts = { webPreferences: { nodeIntegration: true } };
