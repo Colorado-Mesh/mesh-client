@@ -136,15 +136,29 @@ function resolveOutboundRowForRoutingAck(
     return { messageId: candidates[0].messageId, row: candidates[0].row };
   }
 
-  // A suffix-shared wire id (`42` failed, `42-2` in flight) must settle the live send: an ACK
-  // from the peer only arrives once, and it cannot belong to the older failed row.
-  const pending = candidates.filter((c) => c.row.status === 'sending');
-  if (pending.length > 0) {
-    let newest = pending[0];
-    for (const candidate of pending) {
+  const newestByTimestamp = <T extends { row: { timestamp?: number } }>(rows: T[]): T => {
+    let newest = rows[0];
+    for (const candidate of rows) {
       if ((candidate.row.timestamp ?? 0) > (newest.row.timestamp ?? 0)) newest = candidate;
     }
-    return { messageId: newest.messageId, row: newest.row };
+    return newest;
+  };
+
+  // Prefer settle-eligible (sending/failed) over already-acked coverage-only rows so an older
+  // acked exact-id cannot block a late ACK from settling a newer failed/sending peer row.
+  const settleEligible = candidates.filter(
+    (c) => c.row.status === 'sending' || c.row.status === 'failed',
+  );
+  if (settleEligible.length > 0) {
+    const pending = settleEligible.filter((c) => c.row.status === 'sending');
+    if (pending.length > 0) {
+      const newest = newestByTimestamp(pending);
+      return { messageId: newest.messageId, row: newest.row };
+    }
+    const exactFailed = settleEligible.find((c) => c.exactStorageId);
+    if (exactFailed) return { messageId: exactFailed.messageId, row: exactFailed.row };
+    const newestFailed = newestByTimestamp(settleEligible);
+    return { messageId: newestFailed.messageId, row: newestFailed.row };
   }
 
   const exact = candidates.find((c) => c.exactStorageId);

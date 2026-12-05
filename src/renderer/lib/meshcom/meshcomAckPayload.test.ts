@@ -37,13 +37,21 @@ describe('parseMeshcomAckPayload', () => {
     });
   });
 
-  it.each(['hello', 'hello{01', 'ack: SNR 12.2', 'ack', 'ack425{01', 'OE1ABC-1 hello'])(
-    'returns null for non-ACK text %j',
-    (text) => {
-      expect(parseMeshcomAckPayload(text)).toBeNull();
-      expect(isMeshcomAckChatPayload(text)).toBe(false);
-    },
-  );
+  it.each([
+    'hello',
+    'hello{01',
+    'ack: SNR 12.2',
+    'ack',
+    'ack425{01',
+    'OE1ABC-1 hello',
+    // Ordinary chat with `:ackNN` — not a callsign-prefixed ACK.
+    'see log:ack42',
+    'note: ack42',
+    'CALL:MID:ack01',
+  ])('returns null for non-ACK text %j', (text) => {
+    expect(parseMeshcomAckPayload(text)).toBeNull();
+    expect(isMeshcomAckChatPayload(text)).toBe(false);
+  });
 
   it('isMeshcomAckChatPayload is true for ACK shapes', () => {
     expect(isMeshcomAckChatPayload('ack425')).toBe(true);

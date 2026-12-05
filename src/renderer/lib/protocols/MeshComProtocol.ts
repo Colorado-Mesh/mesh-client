@@ -476,9 +476,28 @@ function emitMeshcomRx(emit: (event: DomainEvent) => void, entry: MeshcomRxEvent
   });
 }
 
+function localMeshcomOperatorCallsign(handle: MeshComDeviceHandle): string {
+  return (
+    normalizeMeshcomCallsign(handle.operatorCallsign) ||
+    normalizeMeshcomCallsign(handle.deviceSettings.call ?? '')
+  );
+}
+
+/** True when `destRaw` is this node's operator callsign (DM delivery ACK addressed to us). */
+function isLocalMeshcomDeliveryDestination(
+  handle: MeshComDeviceHandle,
+  destRaw: string | undefined,
+): boolean {
+  const dest = normalizeMeshcomCallsign(destRaw ?? '');
+  if (!dest || dest === '*') return false;
+  const local = localMeshcomOperatorCallsign(handle);
+  return local.length > 0 && local === dest;
+}
+
 /**
- * Divert MeshCom ACK/REJ chat text into routing_ack (no text_message bubble).
- * `fromCall` / `fromNodeId` are the ACK sender (peer), not the padded addressee in `CALL:ackNN`.
+ * Divert MeshCom ACK/REJ chat text (no text_message bubble).
+ * `fromCall` / `fromNodeId` are the ACK sender (peer).
+ * `destCall` is the frame addressee; delivery `meshtastic_routing_ack` emits only when it is us.
  */
 function emitMeshcomTextAckIfPresent(
   handle: MeshComDeviceHandle,
@@ -487,6 +506,8 @@ function emitMeshcomTextAckIfPresent(
     text: string;
     fromCall?: string;
     fromNodeId?: number;
+    /** Frame / APRS addressee (who the ACK is for). */
+    destCall?: string;
     transport: MeshcomRxEvent['transport'];
     digis?: string[];
     hopsAway?: number;
@@ -533,17 +554,21 @@ function emitMeshcomTextAckIfPresent(
     viaServer: opts.viaServer,
     raw: opts.raw ?? new Uint8Array(),
   });
-  emit({
-    type: 'meshtastic_routing_ack',
-    payload: {
-      requestId: Number.isFinite(requestId) ? requestId : 0,
-      // MeshCom APRS ack/rej is not Meshtastic cryptographic proof.
-      ackProofStatus: 0,
-      isAck,
-      ...(from != null ? { from } : {}),
-      ...(sourceCall ? { attributionCall: sourceCall } : {}),
-    },
-  });
+  // Delivery settle only for ACKs addressed to this operator (frame dest or body CALLPAD).
+  const deliveryDest = opts.destCall ?? ack.attributionCall;
+  if (isLocalMeshcomDeliveryDestination(handle, deliveryDest)) {
+    emit({
+      type: 'meshtastic_routing_ack',
+      payload: {
+        requestId: Number.isFinite(requestId) ? requestId : 0,
+        // MeshCom APRS ack/rej is not Meshtastic cryptographic proof.
+        ackProofStatus: 0,
+        isAck,
+        ...(from != null ? { from } : {}),
+        ...(sourceCall ? { attributionCall: sourceCall } : {}),
+      },
+    });
+  }
   return true;
 }
 
@@ -618,6 +643,7 @@ function emitPhoneAprsEvents(
       emitMeshcomTextAckIfPresent(handle, emit, {
         text: parsed.text,
         fromCall: parsed.sourceCall,
+        destCall: parsed.destCall,
         transport: 'ble',
         digis: parsed.digis,
         hopsAway: parsed.hopCount,
@@ -740,6 +766,7 @@ function emitExtUdpEvents(
       emitMeshcomTextAckIfPresent(handle, emit, {
         text: parsed.msg,
         fromCall: sourceCall,
+        destCall: parsed.dst,
         transport,
         digis,
         hopsAway: hopCount,
@@ -946,6 +973,8 @@ function emitConsoleTextLine(
       emitMeshcomTextAckIfPresent(handle, emit, {
         text,
         fromCall,
+        // Brace form is peer→us DM; delivery dest is this operator when known.
+        destCall: localMeshcomOperatorCallsign(handle) || undefined,
         transport: consoleTransport,
         now,
       })
@@ -994,6 +1023,8 @@ function emitConsoleTextLine(
     if (
       emitMeshcomTextAckIfPresent(handle, emit, {
         text,
+        // ALL inject — not a DM delivery ACK addressed to this operator.
+        destCall: '*',
         transport: consoleTransport,
         now,
       })
@@ -1069,6 +1100,7 @@ function emitKissEvents(
           text: info.text,
           fromCall: frame.src,
           fromNodeId: from,
+          destCall: info.addressee,
           transport: 'kiss',
           digis: frame.digis,
           hopsAway: hopCount,

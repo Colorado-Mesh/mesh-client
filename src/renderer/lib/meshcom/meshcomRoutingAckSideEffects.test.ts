@@ -170,6 +170,51 @@ describe('attachMeshcomRoutingAckSideEffects', () => {
     detach();
   });
 
+  it('settles a newer failed row even when an older acked exact-id row shares the wire id', () => {
+    const identityId = 'meshcom:acked-blocks-failed';
+    upsertMessage(identityId, {
+      id: '42',
+      from: 1,
+      to: 2,
+      payload: 'already acked',
+      channelIndex: -1,
+      timestamp: 1,
+      status: 'acked',
+    });
+    upsertMessage(identityId, {
+      id: '42-2',
+      from: 1,
+      to: 2,
+      payload: 'late retry failed',
+      channelIndex: -1,
+      timestamp: 2,
+      status: 'failed',
+    });
+    const detach = attachMeshcomRoutingAckSideEffects(identityId);
+    packetRouter.dispatch(
+      {
+        type: 'meshtastic_routing_ack',
+        payload: {
+          requestId: 42,
+          ackProofStatus: 0,
+          isAck: true,
+          from: 2,
+          attributionCall: 'OE1PEER-1',
+        },
+      },
+      identityId,
+    );
+    const bucket = useMessageStore.getState().messages[identityId];
+    expect(bucket['42-2'].status).toBe('acked');
+    expect(bucket['42'].status).toBe('acked');
+    expect(updateMeshcomMessageStatus).toHaveBeenCalledWith({
+      identity_id: 'offline-meshcom',
+      msg_id: '42-2',
+      status: 'acked',
+    });
+    detach();
+  });
+
   it('ignores sender-less BLE ACK for DMs without peer attribution', () => {
     const identityId = 'meshcom:ble-no-src';
     upsertMessage(identityId, {

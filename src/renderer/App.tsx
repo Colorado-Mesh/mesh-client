@@ -5555,7 +5555,9 @@ function AppContent() {
         caps: reticulumCapabilities,
       },
     ] as const;
+    // Radio/MQTT: only enabled protocols (incl. background). TAK is shared — check once.
     for (const { view, runtime, caps } of protocols) {
+      if (!enabledProtocols.includes(caps.protocol)) continue;
       if (
         connectionSurfaceNeedsAttention({
           deviceStatus: view.state.status,
@@ -5563,17 +5565,27 @@ function AppContent() {
           hasMqtt: caps.hasMqttConnectionPanel,
           mqttStatus: view.mqttStatus ?? 'disconnected',
           mqttConnectionLoss: asMqttConnectionLoss(runtime.mqttConnectionLoss),
-          hasTak: caps.hasTakPanel,
-          takRunning: takStatus.running,
-          takServerError,
-          takClientLoss,
         })
       ) {
         return true;
       }
     }
+    if (
+      connectionSurfaceNeedsAttention({
+        deviceStatus: 'disconnected',
+        deviceConnectionLoss: false,
+        hasTak: true,
+        takRunning: takStatus.running,
+        takServerError,
+        takClientLoss,
+        takRemoteStatus,
+      })
+    ) {
+      return true;
+    }
     return false;
   }, [
+    enabledProtocols,
     meshtasticConnectionView,
     meshcoreConnectionView,
     meshcomConnectionView,
@@ -5589,6 +5601,7 @@ function AppContent() {
     takStatus.running,
     takServerError,
     takClientLoss,
+    takRemoteStatus,
   ]);
   const legacyQueue = activeRuntime.queueStatus;
   const activeQueue =

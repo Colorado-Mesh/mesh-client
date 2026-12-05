@@ -70,6 +70,8 @@ export function connectionSurfaceNeedsAttention(opts: {
   takRunning?: boolean;
   takServerError?: boolean;
   takClientLoss?: boolean;
+  /** Remote TAK relay — error/retry counts; bare `connecting` without error does not. */
+  takRemoteStatus?: Pick<TAKRemoteStatus, 'state' | 'error'> | null;
 }): boolean {
   if (
     isDeviceErrorDisconnect(opts.deviceStatus, opts.deviceConnectionLoss) ||
@@ -85,11 +87,12 @@ export function connectionSurfaceNeedsAttention(opts: {
   }
   if (
     opts.hasTak &&
-    isTakErrorDisconnect(
+    (isTakErrorDisconnect(
       opts.takRunning ?? false,
       opts.takServerError ?? false,
       opts.takClientLoss ?? false,
-    )
+    ) ||
+      (opts.takRemoteStatus != null && isTakRemoteError(opts.takRemoteStatus)))
   ) {
     return true;
   }

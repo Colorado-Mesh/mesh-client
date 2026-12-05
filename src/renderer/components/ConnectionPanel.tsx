@@ -1009,20 +1009,21 @@ function LoraConnectionPanelImpl({
     return window.electronAPI.mqtt.onError(({ error, protocol: mqttProtocol, connectionId }) => {
       if (mqttProtocol !== protocol) return;
       if (connectionId) markMeshcoreDirty(connectionId);
-      // Analyzer feeds have their own error surface — do not paint the chat MQTT card.
+      const meshcoreHint =
+        protocol === 'meshcore'
+          ? translateMeshcoreUserMessage(t, meshcoreMqttUserFacingHint(error))
+          : null;
+      // Analyzer feeds: feed-list error surface + dirty reconnect — not the chat MQTT card.
       if (
         protocol === 'meshcore' &&
         connectionId != null &&
         connectionId !== MESHCORE_MQTT_CHAT_CONNECTION_ID
       ) {
+        if (meshcoreHint) setMeshcoreFeedError(meshcoreHint);
         return;
       }
       setMqttError(
-        protocol === 'meshcore'
-          ? translateMeshcoreUserMessage(t, meshcoreMqttUserFacingHint(error))
-          : protocol === 'meshcom'
-            ? error
-            : meshtasticMqttErrorUserHint(error, t),
+        meshcoreHint ?? (protocol === 'meshcom' ? error : meshtasticMqttErrorUserHint(error, t)),
       );
     });
   }, [protocol, t, markMeshcoreDirty]);

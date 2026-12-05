@@ -25,6 +25,45 @@ function parseAckBody(body: string): Omit<MeshcomAckPayload, 'attributionCall'> 
   return { kind, seq, ackNumber };
 }
 
+function isAckAlnumChar(ch: string): boolean {
+  const c = ch.charCodeAt(0);
+  return (
+    (c >= 48 && c <= 57) || // 0-9
+    (c >= 65 && c <= 90) || // A-Z
+    (c >= 97 && c <= 122) // a-z
+  );
+}
+
+/**
+ * APRS-style callsign before `:ackNN`: 1–7 alnum, optional `-` + 1–2 digits.
+ * No internal spaces/colons (firmware `%-9.9s` pad spaces are trimmed first).
+ */
+function isAckCallsignPrefix(prefix: string): boolean {
+  if (!prefix || prefix.length > 9) return false;
+  if (prefix.includes(' ') || prefix.includes(':')) return false;
+  const dash = prefix.indexOf('-');
+  if (dash < 0) {
+    if (prefix.length < 1 || prefix.length > 7) return false;
+    for (const ch of prefix) {
+      if (!isAckAlnumChar(ch)) return false;
+    }
+    return true;
+  }
+  if (dash < 1 || dash > 7) return false;
+  const base = prefix.slice(0, dash);
+  const ssid = prefix.slice(dash + 1);
+  if (ssid.length < 1 || ssid.length > 2) return false;
+  if (ssid.includes('-')) return false;
+  for (const ch of base) {
+    if (!isAckAlnumChar(ch)) return false;
+  }
+  for (const ch of ssid) {
+    const c = ch.charCodeAt(0);
+    if (c < 48 || c > 57) return false;
+  }
+  return true;
+}
+
 /**
  * Parse a chat / APRS text body as a MeshCom ACK or REJ.
  * Returns null for ordinary message text.
@@ -45,8 +84,12 @@ export function parseMeshcomAckPayload(text: string): MeshcomAckPayload | null {
   // Firmware `%-9.9s:ack%03i` or trimmed `CALL:ackNN` (callsign before final `:ack`).
   const colon = trimmed.lastIndexOf(':');
   if (colon <= 0) return null;
-  const prefix = trimmed.slice(0, colon).trim();
-  if (!prefix || prefix.length > 9) return null;
+  // Keep raw slice length ≤9 (firmware pad), then trim trailing pad spaces.
+  const rawPrefix = trimmed.slice(0, colon);
+  if (rawPrefix.length === 0 || rawPrefix.length > 9) return null;
+  if (rawPrefix.includes(':')) return null;
+  const prefix = rawPrefix.trim();
+  if (!isAckCallsignPrefix(prefix)) return null;
   const after = parseAckBody(trimmed.slice(colon + 1));
   if (!after) return null;
   return { ...after, attributionCall: prefix.toUpperCase() };

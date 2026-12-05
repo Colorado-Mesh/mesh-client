@@ -446,6 +446,26 @@ describe('MeshComProtocol serial/BLE', () => {
     unsub();
   });
 
+  it('EXTUDP ACK for another destination suppresses chat but skips delivery routing_ack', () => {
+    const { conn } = mockConnection('serial');
+    const handle = makeHandle('serial', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    const msg = `${JSON.stringify({
+      type: 'msg',
+      src: 'OE1PEER-1',
+      dst: 'W1AW-1',
+      msg: 'W1AW-1   :ack099',
+      msg_id: 'a2',
+    })}\r\n`;
+    conn.onData?.(new TextEncoder().encode(msg));
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    expect(events.filter((e) => e.type === 'meshtastic_routing_ack')).toHaveLength(0);
+    expect(events.some((e) => e.type === 'meshcom_rx' && e.payload.kind === 'ack')).toBe(true);
+    unsub();
+  });
+
   it('serial brace ACK emits routing_ack and no text_message', () => {
     const { conn } = mockConnection('serial');
     const handle = makeHandle('serial', conn);

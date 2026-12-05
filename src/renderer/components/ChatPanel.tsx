@@ -2627,10 +2627,15 @@ function ChatPanel({
     if (viewMode === 'starred') return;
     if (viewMode === 'dm' && activeDmNode == null) return;
 
-    const latest = latestChatReadMs(viewMessages);
+    // Same row set as unread badges: exclude MeshCom ACK/REJ-shaped payloads.
+    const readable =
+      protocol === 'meshcom'
+        ? viewMessages.filter((m) => !isMeshcomAckChatPayload(m.payload))
+        : viewMessages;
+    const latest = latestChatReadMs(readable);
     if (latest === 0) return;
     setPersistedLastRead((prev) => mergeReadWatermarks(prev, [[readKey, latest]]));
-  }, [activeDmNode, readKey, viewMessages, viewMode]);
+  }, [activeDmNode, protocol, readKey, viewMessages, viewMode]);
 
   // On view switch: snapshot lastRead for divider + arm scroll trigger
   useEffect(() => {

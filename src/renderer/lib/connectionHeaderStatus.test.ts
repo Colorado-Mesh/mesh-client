@@ -250,5 +250,30 @@ describe('connectionHeaderStatus', () => {
         }),
       ).toBe(true);
     });
+
+    it('is true for remote TAK error, but not bare remote connecting', () => {
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'configured',
+          deviceConnectionLoss: false,
+          hasTak: true,
+          takRunning: true,
+          takServerError: false,
+          takClientLoss: false,
+          takRemoteStatus: { state: 'connecting', error: 'relay failed' },
+        }),
+      ).toBe(true);
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'configured',
+          deviceConnectionLoss: false,
+          hasTak: true,
+          takRunning: true,
+          takServerError: false,
+          takClientLoss: false,
+          takRemoteStatus: { state: 'connecting' },
+        }),
+      ).toBe(false);
+    });
   });
 });
