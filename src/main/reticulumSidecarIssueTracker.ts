@@ -320,6 +320,8 @@ export class ReticulumSidecarInterfaceIssueTracker {
     const blePairingTimedOutIface = parseBlePairingTimedOutIface(line);
     if (blePairingTimedOutIface && this.allowsInterface(blePairingTimedOutIface)) {
       this.blePairingTimedOut.set(blePairingTimedOutIface, nowMs);
+      // Timeout supersedes a prior PIN-dialog disconnect for this interface.
+      this.blePairingInterrupted.delete(blePairingTimedOutIface);
     }
     const blePairingInterruptedIface = parseBlePairingInterruptedIface(line);
     if (blePairingInterruptedIface && this.allowsInterface(blePairingInterruptedIface)) {

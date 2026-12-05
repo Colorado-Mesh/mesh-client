@@ -139,6 +139,7 @@ describe('ReticulumSidecarInterfaceIssueTracker', () => {
     tracker.recordLine(BLE_PAIRING_TIMED_OUT_LINE, 1_000);
     const alert = tracker.getAlert(1_500);
     expect(alert?.blePairingTimedOut).toEqual(['RNode D5E7']);
+    expect(alert?.blePairingInterrupted).toEqual([]);
     expect(alert?.bleBondRemoved).toEqual([]);
     expect(alert?.lastAtMs).toBe(1_000);
   });
