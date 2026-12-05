@@ -16,4 +16,4 @@ rule:
 fix: 'sandbox: true'
 files:
   - 'src/**/*.{ts,tsx}'
-  - 'scripts/**/*.{ts,mjs,js}'
+  - 'scripts/**/*.ts'

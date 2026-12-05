@@ -58,7 +58,7 @@ Lockfile-pinned project CLIs arrive with `pnpm install` (`@ast-grep/cli`, `@colb
 
 - **ast-grep:** rules in [`rules/`](../rules/), tests in [`rule-tests/`](../rule-tests/), config [`sgconfig.yml`](../sgconfig.yml). Edit loop: change YAML → `pnpm ast:test` → `pnpm ast:scan`. LSP: `pnpm ast:lsp` (VS Code `astGrep.serverPath` points at `./node_modules/.bin/ast-grep`).
 - **codegraph:** one-time local index with `pnpm graph:index` (creates `.codegraph/`, gitignored). After pulls, sync explicitly with `pnpm graph:sync` (no post-merge/post-checkout hooks — those would execute worktree scripts on untrusted checkouts). Full rebuild only when the CLI warns about an older engine (`pnpm graph:index`).
-- **graphify:** optional and **manual** (`uv tool install "graphifyy[mcp]"`). `prepare` only warns if missing — it never network-installs PyPI packages (CI/release runners must not pull unconstrained Graphify during `pnpm install`). Build with `pnpm graphify:build` → `graphify-out/` (gitignored). **Never** run `graphify install --platform …` for any AI/IDE — policy stays in [AGENTS.md](../AGENTS.md).
+- **graphify:** optional and **manual** (`uv tool install "graphifyy[mcp]"`). `prepare` only warns if missing — it never network-installs PyPI packages (CI/release runners must not pull unconstrained Graphify during `pnpm install`). Build with `pnpm graphify:build` (`graphify extract . --code-only`) → `graphify-out/graph.json` (gitignored). **Never** run `graphify install --platform …` for any AI/IDE — policy stays in [AGENTS.md](../AGENTS.md).
 
 ### MkDocs (documentation) tooling
 
@@ -550,12 +550,12 @@ flatpak run --command=flatpak-builder-lint org.freedesktop.Sdk \
 
 #### Lifecycle (automatic)
 
-| Script        | Description                                                                                           |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| `preinstall`  | Require pnpm 12+ (`check-package-manager.mjs`) then `only-allow pnpm`                                 |
-| `postinstall` | Rebuild native Node modules for Electron + apply pnpm patches                                         |
-| `prepare`     | Soft `scripts/setup-dev-tools.sh`: hooksPath + warn-only Graphify/codegraph checks (no PyPI installs) |
-| `predist`     | Run `dedupe:dist` before `dist` packaging                                                             |
+| Script        | Description                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| `preinstall`  | Require pnpm 12+ (`check-package-manager.mjs`) then `only-allow pnpm`                               |
+| `postinstall` | Rebuild native Node modules for Electron + apply pnpm patches                                       |
+| `prepare`     | Soft `scripts/setup-dev-tools.mjs`: hooksPath in Node; optional Bash warn helper (no PyPI installs) |
+| `predist`     | Run `dedupe:dist` before `dist` packaging                                                           |
 
 `postinstall` runs `scripts/rebuild-native.mjs` for Electron native addons and applies `patchedDependencies` from `pnpm-workspace.yaml` (Meshtastic JSR transports, MeshCore, `readable-stream`, `usb`, etc.). When bumping patched packages, update hashes under `patches/` and keep `WATCH_ENTRIES` in `scripts/update.sh` in sync — see [Update upstream watches](#update-upstream-watches) and [AGENTS.md §6](../AGENTS.md#6-commands--ci-checks).
 
@@ -745,7 +745,7 @@ This generates `dist-electron/main/meta.json`. Upload this file to [esbuild's on
 
 ### 6) Git hooks and pre-commit behavior
 
-After `pnpm install`, repo hooks are enabled via `core.hooksPath` (the soft `prepare` script [`scripts/setup-dev-tools.sh`](../scripts/setup-dev-tools.sh) sets hooksPath and may warn if Graphify is missing or a local CodeGraph index was built by an older engine — it never network-installs PyPI packages and never runs a full reindex). The pre-commit hook runs on every commit. Typical commits run **staged-related Vitest only** (`pnpm run test:staged` → `vitest related` on staged source/test files, optionally narrowed to matching Vitest projects). Unstaged WIP is ignored. Full typecheck still runs every commit; ESLint runs on staged JS/TS with `--cache` (CI still runs full-tree lint), oxlint runs on staged JS/TS using `.oxlintrc.json`, and `fallow audit --type-aware --staged` checks the change for introduced dead code/complexity/debt. Path-gated `typecheck:strict-shared` runs when `src/shared/` (or `tsconfig.strict.json`) is staged. Several expensive `check:*` steps and `pnpm audit` / full-feature sidecar builds are **path-gated**.
+After `pnpm install`, repo hooks are enabled via `core.hooksPath` **when** the soft `prepare` entrypoint ([`scripts/setup-dev-tools.mjs`](../scripts/setup-dev-tools.mjs)) can set it. That script always exits 0: it configures hooks in Node, then optionally runs [`scripts/setup-dev-tools.sh`](../scripts/setup-dev-tools.sh) for Graphify/codegraph warn-only checks when Bash is available (warns and skips the helper if Bash is missing). It never network-installs PyPI packages and never runs a full reindex. If hooks setup fails or there is no `.git` directory, prepare prints a warning — use the manual fallback `git config core.hooksPath .githooks`. The pre-commit hook runs on every commit. Typical commits run **staged-related Vitest only** (`pnpm run test:staged` → `vitest related` on staged source/test files, optionally narrowed to matching Vitest projects). Unstaged WIP is ignored. Full typecheck still runs every commit; ESLint runs on staged JS/TS with `--cache` (CI still runs full-tree lint), oxlint runs on staged JS/TS using `.oxlintrc.json`, and `fallow audit --type-aware --staged` checks the change for introduced dead code/complexity/debt. Path-gated `typecheck:strict-shared` runs when `src/shared/` (or `tsconfig.strict.json`) is staged. Several expensive `check:*` steps and `pnpm audit` / full-feature sidecar builds are **path-gated**.
 
 **CodeGraph sync after pull:** When a local `.codegraph/` index exists, run `pnpm graph:sync` yourself after pull/merge/branch switches. There are no post-merge/post-checkout auto hooks (those would execute worktree content when checking out untrusted branches). If the CLI warns the index engine is older than the package, run `pnpm graph:index` when convenient.
 

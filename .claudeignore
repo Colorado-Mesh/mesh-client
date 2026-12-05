@@ -1,5 +1,6 @@
-# Claude Code indexing exclusions (see AGENTS.md §9 — AI indexing & ignore files).
-# Keep in sync with .cursorignore / .geminiignore.
+# Optional indexing exclude globs (see AGENTS.md §9).
+# Mirrored with .cursorignore / .geminiignore for tools that read these files.
+# Not a Claude Code access-control mechanism — do not treat this as enforcing Claude exclusions.
 
 dist/
 dist-electron/
@@ -18,7 +19,6 @@ node_modules/
 .aider*
 
 Thumbs.db
-CLAUDE.md
 
 # Local code-intel indexes
 graphify-out/

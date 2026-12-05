@@ -1,5 +1,6 @@
-# Gemini / other-AI indexing exclusions (see AGENTS.md §9 — AI indexing & ignore files).
-# Keep in sync with .cursorignore / .claudeignore.
+# Optional indexing exclude globs (see AGENTS.md §9).
+# Mirror the same globs in .cursorignore / .claudeignore when those files exist.
+# @ file attachments may be blocked when a path matches; paste excerpts or adjust this file if needed.
 
 dist/
 dist-electron/
@@ -18,7 +19,6 @@ node_modules/
 .aider*
 
 Thumbs.db
-CLAUDE.md
 
 # Local code-intel indexes
 graphify-out/

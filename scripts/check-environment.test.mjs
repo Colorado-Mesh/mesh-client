@@ -10,6 +10,7 @@ import {
   evaluateGraphifyCheck,
   evaluatePlaywrightCheck,
   evaluateProjectCodeIntelCliCheck,
+  commandOnPath,
   evaluateRustCheck,
   evaluateRustClippyCheck,
   evaluateSemgrepCheck,
@@ -572,6 +573,12 @@ describe('check-environment evaluateProjectCodeIntelCliCheck', () => {
       label: 'ast-grep',
       detail: 'ast-grep 0.51.3',
     });
+  });
+});
+
+describe('check-environment commandOnPath', () => {
+  it('is exported for platform-aware PATH probes', () => {
+    expect(typeof commandOnPath).toBe('function');
   });
 });
 

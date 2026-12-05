@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# Soft prepare helper: hooksPath + warn-only Graphify/codegraph checks.
-# Always exits 0 — never fails pnpm install / prepare.
-#
-# Security: do NOT network-install Python packages here (or from any pnpm
-# lifecycle script). Unconstrained PyPI installs during prepare can run on CI
-# release runners. Graphify stays opt-in: see docs / check:environment hints.
+# Optional prepare helper (warn-only Graphify/codegraph checks).
+# Invoked by scripts/setup-dev-tools.mjs when Bash is available.
+# Always exits 0. Never network-installs PyPI packages.
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,18 +15,7 @@ info() {
   printf 'setup-dev-tools: %s\n' "$*"
 }
 
-# 1) Preserve hooks (same as historical prepare)
-if [[ -d .git ]] || git rev-parse --git-dir > /dev/null 2>&1; then
-  if git config core.hooksPath .githooks > /dev/null 2>&1; then
-    info "core.hooksPath=.githooks"
-  else
-    warn "could not set core.hooksPath=.githooks (continuing)"
-  fi
-else
-  info "no .git — skipping hooksPath"
-fi
-
-# 2) Graphify presence check only (never install from prepare)
+# Graphify presence check only (never install from prepare)
 if command -v graphify > /dev/null 2>&1 && command -v graphify-mcp > /dev/null 2>&1; then
   info "graphify + graphify-mcp on PATH"
 else
@@ -38,7 +24,7 @@ else
   warn "Do not add Graphify network installs to prepare/CI lifecycle scripts"
 fi
 
-# 3) Codegraph older-engine warn only (never full index)
+# Codegraph older-engine warn only (never full index)
 resolve_codegraph() {
   if [[ -d node_modules ]] && command -v pnpm > /dev/null 2>&1; then
     if pnpm exec codegraph --version > /dev/null 2>&1; then

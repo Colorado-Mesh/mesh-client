@@ -1,7 +1,6 @@
-# Cursor indexing exclusions (see AGENTS.md §9 — AI indexing & ignore files).
+# Optional indexing exclude globs (see AGENTS.md §9).
 # Mirror the same globs in .claudeignore / .geminiignore when those files exist.
 
-# Build / packaging / deps
 dist/
 dist-electron/
 release/
@@ -21,7 +20,6 @@ node_modules/
 
 # Other local tooling
 Thumbs.db
-CLAUDE.md
 
 # Local code-intel indexes
 graphify-out/

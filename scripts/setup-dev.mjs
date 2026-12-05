@@ -201,10 +201,12 @@ function main() {
 
   console.log('── setup-dev-tools (soft) ──');
   {
-    const tools = run('bash', [join(repoRoot, 'scripts/setup-dev-tools.sh')], { inherit: true });
+    const tools = run(process.execPath, [join(repoRoot, 'scripts/setup-dev-tools.mjs')], {
+      inherit: true,
+    });
     if (tools.status !== 0) {
-      // setup-dev-tools.sh is documented to always exit 0; treat nonzero as non-fatal.
-      console.warn('setup-dev: setup-dev-tools.sh exited non-zero (continuing; soft step).');
+      // setup-dev-tools.mjs is documented to always exit 0; treat nonzero as non-fatal.
+      console.warn('setup-dev: setup-dev-tools.mjs exited non-zero (continuing; soft step).');
     }
   }
   console.log('');

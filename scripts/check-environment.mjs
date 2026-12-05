@@ -92,6 +92,20 @@ function commandOk(command, args) {
   return res.status === 0;
 }
 
+/**
+ * Platform-aware PATH probe (which on Unix; where.exe on Windows).
+ *
+ * @param {string} binary
+ * @param {NodeJS.Platform} [platform]
+ * @returns {boolean}
+ */
+export function commandOnPath(binary, platform = process.platform) {
+  if (platform === 'win32') {
+    return Boolean(commandOutput('where.exe', [binary]));
+  }
+  return Boolean(commandOutput('which', [binary]));
+}
+
 function readEngines() {
   const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
   return {
@@ -987,7 +1001,7 @@ function checkCodeIntelOptional() {
   results.push(
     evaluateGraphifyCheck({
       graphifyOk: commandOk('graphify', ['--help']),
-      graphifyMcpOk: Boolean(commandOutput('which', ['graphify-mcp'])),
+      graphifyMcpOk: commandOnPath('graphify-mcp'),
     }),
   );
 

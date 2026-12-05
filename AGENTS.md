@@ -161,14 +161,14 @@ Deep subsystem notes load **on demand** — do not expect them in always-on cont
 
 ## 9. AI indexing & ignore files
 
-Keep build artifacts, dependencies, and IDE debug noise out of default index/context. Optional local ignore files (`.cursorignore`, `.claudeignore`, `.geminiignore` — listed in `.gitignore`; any given one may not exist in a working tree) should **mirror the same globs**:
+Keep build artifacts, dependencies, and IDE debug noise out of default index/context. Optional local ignore files (`.cursorignore`, `.claudeignore`, `.geminiignore` — listed in `.gitignore`; any given one may not exist in a working tree) should **mirror the same globs** for tools that read them. They are syntax wrappers for indexing exclude lists — **not** a Claude Code (or other IDE) access-control mechanism; do not treat `.claudeignore` as enforcing Claude exclusions.
 
 - Build / deps: `dist/`, `dist-electron/`, `release/`, `coverage/`, `node_modules/`, `reticulum-sidecar/target/`, `test-results/`
 - IDE noise: `.cursor/debug*.log`, `.cursor/plans/`, `.claude/`, `*.db`
 - Local indexes: `.codegraph/`, `graphify-out/`
 - Other: `.DS_Store`, `.aider*`, `.next/`
 
-Ignored paths may still be opened via an explicit path, paste, or `@` reference in chat. Do **not** duplicate this policy in always-on IDE rule files — AGENTS.md is canonical; ignore files are syntax wrappers only. Never run `graphify install --platform …` for any AI/IDE (writes duplicate always-on rules).
+Paste excerpts of ignored paths directly into chat when needed. `@` file attachments may still be excluded by tool-specific ignore files (e.g. `.geminiignore`) — adjust that ignore configuration when you need to attach an excluded file. Do **not** duplicate always-on policy in IDE rule files — AGENTS.md is canonical. Never run `graphify install --platform …` for any AI/IDE (writes duplicate always-on rules).
 
 ## 10. Code Intelligence, LSP & Search Policy
 
@@ -179,5 +179,5 @@ Ignored paths may still be opened via an explicit path, paste, or `@` reference 
 - **Grep/Read remain OK** for exact strings (log IDs, config keys, error text) and when graph tools are unavailable — say so, then fall back.
 - **Install source of truth:** Project CLIs (`@ast-grep/cli`, `@colbymchenry/codegraph`) are lockfile-pinned. If missing or wrong version → `pnpm install` (not more Homebrew packages). Prefer `pnpm exec …` / `pnpm ast:*` / `pnpm graph:*` over global binaries. Graphify is optional and **manual only** (`uv tool install "graphifyy[mcp]"`) — never network-installed from `prepare` / CI lifecycle scripts.
 - **Index lifecycle:** Do **not** full-reindex every turn or every pull. After pulls, run `pnpm graph:sync` when a local `.codegraph/` index exists (explicit; no post-merge/post-checkout auto-exec). Run `pnpm graph:index` when the CLI warns the index was built by an older engine, when the index is missing and graphs are needed, or when the user asks. Same for optional `pnpm graphify:build`. Never auto-run full `codegraph index` from prepare or git hooks.
-- **Tooling layers:** `prepare` → soft `scripts/setup-dev-tools.sh` (hooksPath + warn-only Graphify/codegraph checks; no PyPI installs). `pnpm run setup:dev` installs required contributor tools and calls that helper, then `check:environment`. `pnpm run check:environment` is read-only (optional warn-only code-intel checks; never required for exit 0).
+- **Tooling layers:** `prepare` → soft `scripts/setup-dev-tools.mjs` (hooksPath in Node; optional Bash warn helper; no PyPI installs). `pnpm run setup:dev` installs required contributor tools and calls that helper, then `check:environment`. `pnpm run check:environment` is read-only (optional warn-only code-intel checks; never required for exit 0).
 - **Rule edits:** Change `rules/<id>.yml` + `rule-tests/<id>-test.yml`, then `pnpm ast:test` → `pnpm ast:scan`.
