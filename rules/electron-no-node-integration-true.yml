@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: electron-no-node-integration-true
+language: TypeScript
+severity: error
+message: 'Do not enable nodeIntegration. Prefer nodeIntegration: false with contextIsolation and preload.'
+note: 'Complements scripts/check-electron-security.mjs; keep BrowserWindow webPreferences locked down.'
+rule:
+  kind: pair
+  all:
+    - has:
+        kind: property_identifier
+        regex: '^nodeIntegration$'
+    - has:
+        kind: 'true'
+fix: 'nodeIntegration: false'
+files:
+  - 'src/**/*.{ts,tsx}'
+  - 'scripts/**/*.{ts,mjs,js}'

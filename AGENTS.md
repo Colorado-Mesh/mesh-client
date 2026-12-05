@@ -165,12 +165,19 @@ Keep build artifacts, dependencies, and IDE debug noise out of default index/con
 
 - Build / deps: `dist/`, `dist-electron/`, `release/`, `coverage/`, `node_modules/`, `reticulum-sidecar/target/`, `test-results/`
 - IDE noise: `.cursor/debug*.log`, `.cursor/plans/`, `.claude/`, `*.db`
+- Local indexes: `.codegraph/`, `graphify-out/`
 - Other: `.DS_Store`, `.aider*`, `.next/`
 
-Ignored paths may still be opened via an explicit path, paste, or `@` reference in chat. Do **not** duplicate this policy in always-on IDE rule files — AGENTS.md is canonical; ignore files are syntax wrappers only.
+Ignored paths may still be opened via an explicit path, paste, or `@` reference in chat. Do **not** duplicate this policy in always-on IDE rule files — AGENTS.md is canonical; ignore files are syntax wrappers only. Never run `graphify install --platform …` for any AI/IDE (writes duplicate always-on rules).
 
-## 10. Context Management & Code Exploration
+## 10. Code Intelligence, LSP & Search Policy
 
 - **Read/Glob Hygiene:** When reading files larger than 100 lines or performing wide directory globs, provide a concise summary of findings.
 - **Cold Storage Transition:** After 10 turns, if a previously read file is not the current focus, refer to it by summary or path; do not re-read unless a specific logic change is required.
-- **Code exploration:** For architecture, call paths, or blast radius, prefer an **indexed code graph** when the project has one; for AST-shaped matches/rewrites prefer **ast-grep** (`sg` / `sgconfig.yml` when present); use Grep/Glob/Read for exact text and filenames. Do not skip structured tools when they are available; fall back or combine when one misses. Do not run indexing yourself unless asked.
+- **Prefer graphs first:** For architecture, callers, IPC boundaries, or blast radius across main / preload / renderer / sidecar, prefer **codegraph** and **graphify** before plain Grep / multi-file Read.
+- **Prefer ast-grep for structure:** Use `pnpm exec ast-grep` / `pnpm ast:scan` (and `ast-grep lsp` diagnostics) for AST-shaped search and codemods over regex find-replace. After non-trivial structural edits, run `pnpm ast:scan` alongside oxlint / fallow / Semgrep expectations.
+- **Grep/Read remain OK** for exact strings (log IDs, config keys, error text) and when graph tools are unavailable — say so, then fall back.
+- **Install source of truth:** Project CLIs (`@ast-grep/cli`, `@colbymchenry/codegraph`) are lockfile-pinned. If missing or wrong version → `pnpm install` (not more Homebrew packages). Prefer `pnpm exec …` / `pnpm ast:*` / `pnpm graph:*` over global binaries. Graphify is optional (`uv tool install "graphifyy[mcp]"` / prepare soft path).
+- **Index lifecycle:** Do **not** full-reindex every turn or every pull. Soft `post-merge` / `post-checkout` hooks run `codegraph sync -q` only when `.codegraph/` exists. Run `pnpm graph:index` when the CLI warns the index was built by an older engine, when the index is missing and graphs are needed, or when the user asks. Same for optional `pnpm graphify:build`. Never auto-run full `codegraph index` from prepare or git hooks.
+- **Tooling layers:** `prepare` → soft `scripts/setup-dev-tools.sh` (hooks + optional Graphify + engine warn). `pnpm run setup:dev` installs required contributor tools and calls that helper, then `check:environment`. `pnpm run check:environment` is read-only (optional warn-only code-intel checks; never required for exit 0).
+- **Rule edits:** Change `rules/<id>.yml` + `rule-tests/<id>-test.yml`, then `pnpm ast:test` → `pnpm ast:scan`.

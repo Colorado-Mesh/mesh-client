@@ -870,6 +870,142 @@ function checkLinuxDialout() {
   };
 }
 
+/** @type {RegExp} */
+export const CODEGRAPH_OLDER_ENGINE_RE =
+  /older CodeGraph engine|Index was built by|re-index to pick up|reindex recommended/i;
+
+/**
+ * Optional project CLI readiness (ast-grep / codegraph via pnpm exec).
+ *
+ * @param {{
+ *   tool: 'ast-grep' | 'codegraph',
+ *   nodeModulesPresent: boolean,
+ *   versionOutput: string | null,
+ * }} input
+ * @returns {CheckResult | null}
+ */
+export function evaluateProjectCodeIntelCliCheck(input) {
+  if (!input.nodeModulesPresent) {
+    return null;
+  }
+  if (!input.versionOutput) {
+    return {
+      status: 'warn',
+      severity: 'optional',
+      label: `${input.tool} not found (optional)`,
+      hint: 'pnpm install — project CLIs are lockfile-pinned (@ast-grep/cli / @colbymchenry/codegraph)',
+    };
+  }
+  return {
+    status: 'pass',
+    severity: 'optional',
+    label: input.tool,
+    detail: input.versionOutput.split('\n')[0],
+  };
+}
+
+/**
+ * Optional Graphify CLI readiness.
+ *
+ * @param {{ graphifyOk: boolean, graphifyMcpOk: boolean }} input
+ * @returns {CheckResult}
+ */
+export function evaluateGraphifyCheck(input) {
+  if (input.graphifyOk && input.graphifyMcpOk) {
+    return {
+      status: 'pass',
+      severity: 'optional',
+      label: 'graphify',
+      detail: 'graphify + graphify-mcp on PATH',
+    };
+  }
+  return {
+    status: 'warn',
+    severity: 'optional',
+    label: 'graphify not found (optional)',
+    hint: 'uv tool install "graphifyy[mcp]" (or re-run pnpm install / pnpm run setup:dev). Never: graphify install --platform …',
+  };
+}
+
+/**
+ * Optional older-engine index hint when a local .codegraph/ exists.
+ *
+ * @param {{
+ *   indexPresent: boolean,
+ *   statusOutput: string | null,
+ * }} input
+ * @returns {CheckResult | null}
+ */
+export function evaluateCodegraphIndexCheck(input) {
+  if (!input.indexPresent) {
+    return null;
+  }
+  const out = input.statusOutput || '';
+  if (CODEGRAPH_OLDER_ENGINE_RE.test(out)) {
+    return {
+      status: 'warn',
+      severity: 'optional',
+      label: 'codegraph index engine (optional)',
+      detail: 'index may be older than CLI',
+      hint: 'pnpm graph:index when convenient (pull hooks only run codegraph sync)',
+    };
+  }
+  return {
+    status: 'pass',
+    severity: 'optional',
+    label: 'codegraph index',
+    detail: '.codegraph/ present',
+  };
+}
+
+/**
+ * @returns {CheckResult[]}
+ */
+function checkCodeIntelOptional() {
+  const nodeModulesPresent = existsSync(join(repoRoot, 'node_modules'));
+  /** @type {CheckResult[]} */
+  const results = [];
+
+  const astGrep = evaluateProjectCodeIntelCliCheck({
+    tool: 'ast-grep',
+    nodeModulesPresent,
+    versionOutput: nodeModulesPresent
+      ? commandOutput(pnpmExecutable(), ['exec', 'ast-grep', '--version'])
+      : null,
+  });
+  if (astGrep) results.push(astGrep);
+
+  const codegraph = evaluateProjectCodeIntelCliCheck({
+    tool: 'codegraph',
+    nodeModulesPresent,
+    versionOutput: nodeModulesPresent
+      ? commandOutput(pnpmExecutable(), ['exec', 'codegraph', '--version'])
+      : null,
+  });
+  if (codegraph) results.push(codegraph);
+
+  results.push(
+    evaluateGraphifyCheck({
+      graphifyOk: commandOk('graphify', ['--help']),
+      graphifyMcpOk: Boolean(commandOutput('which', ['graphify-mcp'])),
+    }),
+  );
+
+  const indexPresent = existsSync(join(repoRoot, '.codegraph'));
+  const indexCheck = evaluateCodegraphIndexCheck({
+    indexPresent,
+    statusOutput:
+      indexPresent && nodeModulesPresent
+        ? commandOutput(pnpmExecutable(), ['exec', 'codegraph', 'status'])
+        : indexPresent
+          ? commandOutput('codegraph', ['status'])
+          : null,
+  });
+  if (indexCheck) results.push(indexCheck);
+
+  return results;
+}
+
 /**
  * @param {string[]} argv
  * @returns {{ skipNodeModules: boolean }}
@@ -905,6 +1041,7 @@ export function runChecks(options = {}) {
     checkAct(),
     ...checkPlaywright(),
     checkLinuxDialout(),
+    ...checkCodeIntelOptional(),
   ].filter(Boolean);
 
   return checks;

@@ -1,0 +1,14 @@
+id: no-protocol-string-compare-meshcore
+snapshots:
+  "if (protocol === \"meshcore\") {}\n":
+    labels:
+      - source: protocol === "meshcore"
+        style: primary
+        start: 4
+        end: 27
+  "if (protocol === 'meshcore') {}\n":
+    labels:
+      - source: protocol === 'meshcore'
+        style: primary
+        start: 4
+        end: 27

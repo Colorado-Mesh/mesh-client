@@ -1,0 +1,18 @@
+id: no-bare-console-log
+snapshots:
+  "console.log('a', 1, { x: true });\n":
+    fixed: |
+      console.debug('a', 1, { x: true });
+    labels:
+      - source: "console.log('a', 1, { x: true })"
+        style: primary
+        start: 0
+        end: 32
+  "console.log('bad');\n":
+    fixed: |
+      console.debug('bad');
+    labels:
+      - source: console.log('bad')
+        style: primary
+        start: 0
+        end: 18

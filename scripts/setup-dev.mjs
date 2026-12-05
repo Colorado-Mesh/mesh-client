@@ -199,6 +199,16 @@ function main() {
   }
   console.log('');
 
+  console.log('── setup-dev-tools (soft) ──');
+  {
+    const tools = run('bash', [join(repoRoot, 'scripts/setup-dev-tools.sh')], { inherit: true });
+    if (tools.status !== 0) {
+      // setup-dev-tools.sh is documented to always exit 0; treat nonzero as non-fatal.
+      console.warn('setup-dev: setup-dev-tools.sh exited non-zero (continuing; soft step).');
+    }
+  }
+  console.log('');
+
   const nodeModules = existsSync(join(repoRoot, 'node_modules'));
   if (!nodeModules) {
     console.log(

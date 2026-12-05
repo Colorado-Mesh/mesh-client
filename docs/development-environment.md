@@ -48,9 +48,17 @@ pnpm run dev
 
 **Required** checks (must pass): Git, Node.js, pnpm, `node_modules`, platform-native build tools (Xcode CLT on macOS, `g++`/`make` on Linux, MSVC `cl` on Windows), **Semgrep**, **yamllint**, **Rust/`cargo`**, and **cargo clippy**. Semgrep App login / `SEMGREP_APP_TOKEN` are **not** required (registry network access is needed for the public rule packs).
 
-**Optional** checks (warnings only): Python/pip, `cargo llvm-cov`, actionlint (provided by `pnpm install` via `github-actionlint`), a Docker-compatible container engine (Podman preferred), act, Playwright, and Linux `dialout` group membership. For local CI you can use **container mode** (`pnpm run act:ci` — act + Podman/Docker) or **host mode** (`pnpm run act:ci:native` — no container engine). Fix optional items when you need docs builds, workflow linting, local CI parity, sidecar coverage reports, or USB serial on Linux.
+**Optional** checks (warnings only): Python/pip, `cargo llvm-cov`, actionlint (provided by `pnpm install` via `github-actionlint`), a Docker-compatible container engine (Podman preferred), act, Playwright, Linux `dialout` group membership, and code-intel CLIs (`ast-grep` / `codegraph` via `pnpm exec`, optional Graphify, local `.codegraph/` older-engine hint). For local CI you can use **container mode** (`pnpm run act:ci` — act + Podman/Docker) or **host mode** (`pnpm run act:ci:native` — no container engine). Fix optional items when you need docs builds, workflow linting, local CI parity, sidecar coverage reports, USB serial on Linux, or graph/AST tooling.
 
 Use the printed `→` hints and `setup:*` scripts (`setup:dev`, `setup:semgrep`, `setup:yamllint`, `setup:build-deps`, `setup:dialout`) to fix failures. See [Helper scripts (auto-install where possible)](#8-helper-scripts-auto-install-where-possible) below.
+
+#### Code intelligence (optional)
+
+Lockfile-pinned project CLIs arrive with `pnpm install` (`@ast-grep/cli`, `@colbymchenry/codegraph`). Prefer `pnpm exec ast-grep` / `pnpm exec codegraph` (and `pnpm ast:*` / `pnpm graph:*`) over Homebrew globals so versions match the repo. If tools are missing after a pull → run `pnpm install` first.
+
+- **ast-grep:** rules in [`rules/`](../rules/), tests in [`rule-tests/`](../rule-tests/), config [`sgconfig.yml`](../sgconfig.yml). Edit loop: change YAML → `pnpm ast:test` → `pnpm ast:scan`. LSP: `pnpm ast:lsp` (VS Code `astGrep.serverPath` points at `./node_modules/.bin/ast-grep`).
+- **codegraph:** one-time local index with `pnpm graph:index` (creates `.codegraph/`, gitignored). Pulls sync via soft git hooks (`pnpm graph:sync`). Full rebuild only when the CLI warns about an older engine (`pnpm graph:index`).
+- **graphify:** optional; soft-installed by `prepare` / `setup:dev` when `uv`/`pipx`/`pip` exist (`graphifyy[mcp]`). Build with `pnpm graphify:build` → `graphify-out/` (gitignored). **Never** run `graphify install --platform …` for any AI/IDE — policy stays in [AGENTS.md](../AGENTS.md).
 
 ### MkDocs (documentation) tooling
 
@@ -542,12 +550,12 @@ flatpak run --command=flatpak-builder-lint org.freedesktop.Sdk \
 
 #### Lifecycle (automatic)
 
-| Script        | Description                                                           |
-| ------------- | --------------------------------------------------------------------- |
-| `preinstall`  | Require pnpm 12+ (`check-package-manager.mjs`) then `only-allow pnpm` |
-| `postinstall` | Rebuild native Node modules for Electron + apply pnpm patches         |
-| `prepare`     | Enable git hooks (`core.hooksPath = .githooks`)                       |
-| `predist`     | Run `dedupe:dist` before `dist` packaging                             |
+| Script        | Description                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| `preinstall`  | Require pnpm 12+ (`check-package-manager.mjs`) then `only-allow pnpm`                    |
+| `postinstall` | Rebuild native Node modules for Electron + apply pnpm patches                            |
+| `prepare`     | Soft `scripts/setup-dev-tools.sh`: hooksPath + optional Graphify + codegraph engine warn |
+| `predist`     | Run `dedupe:dist` before `dist` packaging                                                |
 
 `postinstall` runs `scripts/rebuild-native.mjs` for Electron native addons and applies `patchedDependencies` from `pnpm-workspace.yaml` (Meshtastic JSR transports, MeshCore, `readable-stream`, `usb`, etc.). When bumping patched packages, update hashes under `patches/` and keep `WATCH_ENTRIES` in `scripts/update.sh` in sync — see [Update upstream watches](#update-upstream-watches) and [AGENTS.md §6](../AGENTS.md#6-commands--ci-checks).
 
@@ -737,7 +745,9 @@ This generates `dist-electron/main/meta.json`. Upload this file to [esbuild's on
 
 ### 6) Git hooks and pre-commit behavior
 
-After `pnpm install`, repo hooks are enabled via `core.hooksPath` (see the `prepare` script in `package.json`). The pre-commit hook runs on every commit. Typical commits run **staged-related Vitest only** (`pnpm run test:staged` → `vitest related` on staged source/test files, optionally narrowed to matching Vitest projects). Unstaged WIP is ignored. Full typecheck still runs every commit; ESLint runs on staged JS/TS with `--cache` (CI still runs full-tree lint), oxlint runs on staged JS/TS using `.oxlintrc.json`, and `fallow audit --type-aware --staged` checks the change for introduced dead code/complexity/debt. Path-gated `typecheck:strict-shared` runs when `src/shared/` (or `tsconfig.strict.json`) is staged. Several expensive `check:*` steps and `pnpm audit` / full-feature sidecar builds are **path-gated**.
+After `pnpm install`, repo hooks are enabled via `core.hooksPath` (the soft `prepare` script [`scripts/setup-dev-tools.sh`](../scripts/setup-dev-tools.sh) also optionally provisions Graphify and may warn if a local CodeGraph index was built by an older engine — it never runs a full reindex). The pre-commit hook runs on every commit. Typical commits run **staged-related Vitest only** (`pnpm run test:staged` → `vitest related` on staged source/test files, optionally narrowed to matching Vitest projects). Unstaged WIP is ignored. Full typecheck still runs every commit; ESLint runs on staged JS/TS with `--cache` (CI still runs full-tree lint), oxlint runs on staged JS/TS using `.oxlintrc.json`, and `fallow audit --type-aware --staged` checks the change for introduced dead code/complexity/debt. Path-gated `typecheck:strict-shared` runs when `src/shared/` (or `tsconfig.strict.json`) is staged. Several expensive `check:*` steps and `pnpm audit` / full-feature sidecar builds are **path-gated**.
+
+**Soft CodeGraph sync (post-merge / post-checkout):** When a local `.codegraph/` index exists, [`.githooks/post-merge`](../.githooks/post-merge) and [`.githooks/post-checkout`](../.githooks/post-checkout) run `codegraph sync -q` via [`scripts/codegraph-after-git.sh`](../scripts/codegraph-after-git.sh). They never block git and never run `codegraph index`. If the CLI warns the index engine is older than the package, run `pnpm graph:index` manually when convenient.
 
 ESLint: production `src/**` enforces `no-unsafe-*`; test files keep those off. `no-unnecessary-condition` is enforced for `src/shared/**` and `src/renderer/lib/**` only.
 

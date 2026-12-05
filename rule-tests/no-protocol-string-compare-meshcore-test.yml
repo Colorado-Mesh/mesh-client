@@ -1,0 +1,11 @@
+id: no-protocol-string-compare-meshcore
+valid:
+  - |
+    const capabilities = useRadioProvider(protocol);
+  - |
+    if (protocol === 'meshtastic') {}
+invalid:
+  - |
+    if (protocol === 'meshcore') {}
+  - |
+    if (protocol === "meshcore") {}

@@ -1,0 +1,18 @@
+id: electron-no-sandbox-false
+snapshots:
+  "const opts = { webPreferences: { sandbox: false } };\n":
+    fixed: |
+      const opts = { webPreferences: { sandbox: true } };
+    labels:
+      - source: 'sandbox: false'
+        style: primary
+        start: 33
+        end: 47
+      - source: sandbox
+        style: secondary
+        start: 33
+        end: 40
+      - source: 'false'
+        style: secondary
+        start: 42
+        end: 47

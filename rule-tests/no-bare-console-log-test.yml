@@ -1,0 +1,13 @@
+id: no-bare-console-log
+valid:
+  - |
+    console.debug('ok');
+  - |
+    console.warn('warn');
+  - |
+    console.error('err');
+invalid:
+  - |
+    console.log('bad');
+  - |
+    console.log('a', 1, { x: true });

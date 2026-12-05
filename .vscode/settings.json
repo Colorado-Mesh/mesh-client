@@ -1,4 +1,5 @@
 {
+  "astGrep.serverPath": "./node_modules/.bin/ast-grep",
   "typescript.tsdk": "node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": true,
   "editor.defaultFormatter": "esbenp.prettier-vscode",

@@ -5,8 +5,11 @@ import {
   formatCheckResult,
   formatLocalActDockerNote,
   evaluateActionlintCheck,
+  evaluateCodegraphIndexCheck,
   evaluateContainerEngineCheck,
+  evaluateGraphifyCheck,
   evaluatePlaywrightCheck,
+  evaluateProjectCodeIntelCliCheck,
   evaluateRustCheck,
   evaluateRustClippyCheck,
   evaluateSemgrepCheck,
@@ -526,6 +529,102 @@ describe('check-environment evaluateRustClippyCheck', () => {
       severity: 'required',
       label: 'cargo clippy not ready',
       hint: expect.stringContaining('clippy'),
+    });
+  });
+});
+
+describe('check-environment evaluateProjectCodeIntelCliCheck', () => {
+  it('returns null when node_modules is missing', () => {
+    expect(
+      evaluateProjectCodeIntelCliCheck({
+        tool: 'ast-grep',
+        nodeModulesPresent: false,
+        versionOutput: null,
+      }),
+    ).toBeNull();
+  });
+
+  it('warns with pnpm install hint when CLI is missing', () => {
+    expect(
+      evaluateProjectCodeIntelCliCheck({
+        tool: 'codegraph',
+        nodeModulesPresent: true,
+        versionOutput: null,
+      }),
+    ).toMatchObject({
+      status: 'warn',
+      severity: 'optional',
+      label: 'codegraph not found (optional)',
+      hint: expect.stringContaining('pnpm install'),
+    });
+  });
+
+  it('passes when version output is present', () => {
+    expect(
+      evaluateProjectCodeIntelCliCheck({
+        tool: 'ast-grep',
+        nodeModulesPresent: true,
+        versionOutput: 'ast-grep 0.51.3',
+      }),
+    ).toMatchObject({
+      status: 'pass',
+      severity: 'optional',
+      label: 'ast-grep',
+      detail: 'ast-grep 0.51.3',
+    });
+  });
+});
+
+describe('check-environment evaluateGraphifyCheck', () => {
+  it('passes when both binaries are present', () => {
+    expect(evaluateGraphifyCheck({ graphifyOk: true, graphifyMcpOk: true })).toMatchObject({
+      status: 'pass',
+      severity: 'optional',
+      label: 'graphify',
+    });
+  });
+
+  it('warns without suggesting --platform', () => {
+    expect(evaluateGraphifyCheck({ graphifyOk: false, graphifyMcpOk: false })).toMatchObject({
+      status: 'warn',
+      severity: 'optional',
+      hint: expect.stringContaining('graphifyy[mcp]'),
+    });
+    expect(evaluateGraphifyCheck({ graphifyOk: false, graphifyMcpOk: false }).hint).toContain(
+      'Never: graphify install --platform',
+    );
+  });
+});
+
+describe('check-environment evaluateCodegraphIndexCheck', () => {
+  it('returns null when no local index', () => {
+    expect(evaluateCodegraphIndexCheck({ indexPresent: false, statusOutput: null })).toBeNull();
+  });
+
+  it('warns on older-engine status text', () => {
+    expect(
+      evaluateCodegraphIndexCheck({
+        indexPresent: true,
+        statusOutput:
+          'This index was built by an older CodeGraph engine, and sync only re-reads changed files.',
+      }),
+    ).toMatchObject({
+      status: 'warn',
+      severity: 'optional',
+      hint: expect.stringContaining('pnpm graph:index'),
+    });
+  });
+
+  it('passes when index is present without older-engine warning', () => {
+    expect(
+      evaluateCodegraphIndexCheck({
+        indexPresent: true,
+        statusOutput: '✓ Index is up to date',
+      }),
+    ).toMatchObject({
+      status: 'pass',
+      severity: 'optional',
+      label: 'codegraph index',
     });
   });
 });

@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: electron-no-sandbox-false
+language: TypeScript
+severity: error
+message: 'Do not disable sandbox. Prefer sandbox: true for BrowserWindow webPreferences.'
+note: 'Complements scripts/check-electron-security.mjs.'
+rule:
+  kind: pair
+  all:
+    - has:
+        kind: property_identifier
+        regex: '^sandbox$'
+    - has:
+        kind: 'false'
+fix: 'sandbox: true'
+files:
+  - 'src/**/*.{ts,tsx}'
+  - 'scripts/**/*.{ts,mjs,js}'

@@ -22,3 +22,7 @@ node_modules/
 # Other local tooling
 Thumbs.db
 CLAUDE.md
+
+# Local code-intel indexes
+graphify-out/
+.codegraph/

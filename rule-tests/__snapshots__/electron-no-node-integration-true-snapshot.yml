@@ -1,0 +1,18 @@
+id: electron-no-node-integration-true
+snapshots:
+  "const opts = { webPreferences: { nodeIntegration: true } };\n":
+    fixed: |
+      const opts = { webPreferences: { nodeIntegration: false } };
+    labels:
+      - source: 'nodeIntegration: true'
+        style: primary
+        start: 33
+        end: 54
+      - source: nodeIntegration
+        style: secondary
+        start: 33
+        end: 48
+      - source: 'true'
+        style: secondary
+        start: 50
+        end: 54

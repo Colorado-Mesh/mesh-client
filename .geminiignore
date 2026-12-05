@@ -19,3 +19,7 @@ node_modules/
 
 Thumbs.db
 CLAUDE.md
+
+# Local code-intel indexes
+graphify-out/
+.codegraph/

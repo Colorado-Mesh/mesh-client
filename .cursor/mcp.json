@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "codegraph": {
+      "command": "pnpm",
+      "args": ["exec", "codegraph", "serve", "--mcp", "--path", "${workspaceFolder}"]
+    },
+    "graphify": {
+      "command": "graphify-mcp",
+      "args": ["${workspaceFolder}/graphify-out/graph.json"]
+    }
+  }
+}

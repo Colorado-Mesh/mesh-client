@@ -1,0 +1,5 @@
+#!/bin/sh
+# Soft: sync local codegraph index after merge/pull. Never blocks; never full-indexes.
+ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
+bash "$ROOT/scripts/codegraph-after-git.sh" || true
+exit 0

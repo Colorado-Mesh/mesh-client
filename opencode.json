@@ -1,0 +1,21 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "lsp": {
+    "ast-grep": {
+      "command": ["pnpm", "exec", "ast-grep", "lsp"],
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]
+    }
+  },
+  "mcp": {
+    "codegraph": {
+      "type": "local",
+      "command": ["pnpm", "exec", "codegraph", "serve", "--mcp", "--path", "."],
+      "enabled": true
+    },
+    "graphify": {
+      "type": "local",
+      "command": ["graphify-mcp", "graphify-out/graph.json"],
+      "enabled": true
+    }
+  }
+}
