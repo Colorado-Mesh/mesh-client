@@ -8,12 +8,14 @@ vi.mock('./serialPortClaim', async (importOriginal) => {
 });
 
 import {
+  buildMeshcomConnectionParamsFromLastConnection,
   buildMeshcoreConnectionParamsFromLastConnection,
   buildMeshtasticConnectionParamsFromLastConnection,
   isMeshcomMeshtasticOnlyTcpLastConnection,
   type LastConnection,
   loadLastBleDeviceId,
   loadLastConnection,
+  rehydrateMeshcomConnectionParamsFromStorage,
   rehydrateMeshcoreConnectionParamsFromStorage,
   rehydrateMeshtasticConnectionParamsFromStorage,
   resolveLastBlePeripheralId,
@@ -151,6 +153,44 @@ describe('lastConnectionStorage reconnect rehydrate', () => {
       type: 'ble',
       blePeripheralId: '7b2a14115e0c24275b50f7c2ee8f6f9e',
       serialPort: null,
+    });
+  });
+
+  it('builds and rehydrates MeshCom BLE/serial/KISS params from last connection', () => {
+    expect(
+      buildMeshcomConnectionParamsFromLastConnection({
+        type: 'ble',
+        bleDeviceId: 'aabbccddeeff00112233445566778899',
+      }),
+    ).toEqual({
+      rfType: 'ble',
+      blePeripheralId: 'aabbccddeeff00112233445566778899',
+    });
+    expect(
+      buildMeshcomConnectionParamsFromLastConnection({
+        type: 'serial',
+        serialPortId: 'cu.usbserial-meshcom',
+      }),
+    ).toEqual({
+      rfType: 'serial',
+      serialPortId: 'cu.usbserial-meshcom',
+    });
+    expect(
+      buildMeshcomConnectionParamsFromLastConnection({
+        type: 'http',
+        httpAddress: '192.168.1.20:8001',
+      }),
+    ).toEqual({
+      rfType: 'http',
+      httpAddress: '192.168.1.20:8001',
+    });
+    localStorage.setItem(
+      'mesh-client:lastConnection:meshcom',
+      JSON.stringify({ type: 'ble', bleDeviceId: 'aabbccddeeff00112233445566778899' }),
+    );
+    expect(rehydrateMeshcomConnectionParamsFromStorage()).toEqual({
+      rfType: 'ble',
+      blePeripheralId: 'aabbccddeeff00112233445566778899',
     });
   });
 

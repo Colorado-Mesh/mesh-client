@@ -80,6 +80,8 @@ export function connectionSurfaceNeedsAttention(opts: {
   takClientLoss?: boolean;
   /** Remote TAK relay — error/retry counts; bare `connecting` without error does not. */
   takRemoteStatus?: Pick<TAKRemoteStatus, 'state' | 'error'> | null;
+  /** Reticulum enabled local/remote interface down/stale alerts. */
+  reticulumInterfaceAttention?: boolean;
 }): boolean {
   if (
     isDeviceErrorDisconnect(opts.deviceStatus, opts.deviceConnectionLoss) ||
@@ -102,6 +104,9 @@ export function connectionSurfaceNeedsAttention(opts: {
       opts.takRemoteStatus,
     )
   ) {
+    return true;
+  }
+  if (opts.reticulumInterfaceAttention === true) {
     return true;
   }
   return false;

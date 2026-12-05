@@ -391,6 +391,7 @@ import {
 import { statusBarTransportLabel, takStatusBarLabels } from './lib/connectionPanelLabels';
 import { DEFAULT_APP_SETTINGS_SHARED } from './lib/defaultAppSettings';
 import { resolveDetailModalProtocol } from './lib/detailModalProtocol';
+import { acknowledgeDeviceAttention, deviceAttentionVisible } from './lib/deviceAttentionAck';
 import { connectionDriver } from './lib/drivers/ConnectionDriver';
 import {
   enabledProtocolsFrom,
@@ -2924,6 +2925,8 @@ function AppContent() {
       if (protocolSwitchPending) return;
       const section = navSections.find((s) => s.id === id);
       if (!section) return;
+      // Visiting Device clears ZapOff until the next attention episode (Incident markAllSeen parity).
+      if (id === 'device') acknowledgeDeviceAttention();
       setActiveTab(
         resolveSectionTargetTab(section, lastPanelBySectionRef.current.get(`${protocol}:${id}`)),
       );
@@ -5648,7 +5651,8 @@ function AppContent() {
         caps: reticulumCapabilities,
       },
     ] as const;
-    // Radio/MQTT: only enabled protocols (incl. background). TAK is shared — check once.
+    let raw = false;
+    // Radio/MQTT/Reticulum interfaces: only enabled protocols (incl. background). TAK once.
     for (const { view, runtime, caps } of protocols) {
       if (!enabledProtocols.includes(caps.protocol)) continue;
       if (
@@ -5658,12 +5662,18 @@ function AppContent() {
           hasMqtt: caps.hasMqttConnectionPanel,
           mqttStatus: view.mqttStatus ?? 'disconnected',
           mqttConnectionLoss: asMqttConnectionLoss(runtime.mqttConnectionLoss),
+          reticulumInterfaceAttention:
+            caps.protocol === 'reticulum'
+              ? reticulumRuntime.localInterfaceNeedsAttention === true
+              : false,
         })
       ) {
-        return true;
+        raw = true;
+        break;
       }
     }
     if (
+      !raw &&
       connectionSurfaceNeedsAttention({
         deviceStatus: 'disconnected',
         deviceConnectionLoss: false,
@@ -5674,9 +5684,9 @@ function AppContent() {
         takRemoteStatus,
       })
     ) {
-      return true;
+      raw = true;
     }
-    return false;
+    return deviceAttentionVisible(raw);
   }, [
     enabledProtocols,
     meshtasticConnectionView,

@@ -286,5 +286,22 @@ describe('connectionHeaderStatus', () => {
         }),
       ).toBe(false);
     });
+
+    it('is true for Reticulum local/remote interface attention', () => {
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'configured',
+          deviceConnectionLoss: false,
+          reticulumInterfaceAttention: true,
+        }),
+      ).toBe(true);
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'configured',
+          deviceConnectionLoss: false,
+          reticulumInterfaceAttention: false,
+        }),
+      ).toBe(false);
+    });
   });
 });

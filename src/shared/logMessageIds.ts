@@ -1578,6 +1578,9 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1567: 'src/renderer/runtime/useMeshtasticRuntime.ts:clearBrokerRawInterest',
   mcL1568: 'src/renderer/lib/ingest/coalescedMeshcoreMessageWrites.ts:perRow',
   mcL1569: 'src/main/index.ts:db:saveMeshcoreMessagesSync',
+  mcL1570: 'src/renderer/runtime/useMeshcomRuntime.ts:connectionLost',
+  mcL1571: 'src/renderer/runtime/useMeshcomRuntime.ts:connectionLostDuringReconnect',
+  mcL1572: 'src/renderer/runtime/useMeshcomRuntime.ts:gattDisconnected',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

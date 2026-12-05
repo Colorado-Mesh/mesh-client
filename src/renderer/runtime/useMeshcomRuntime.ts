@@ -19,7 +19,11 @@ import {
 } from '../lib/gpsSource';
 import { hydrateIdentityStoresFromDb } from '../lib/hydrateIdentityStoresFromDb';
 import { getIdentityNodeMap } from '../lib/identityStoreReads';
-import { resolveLastSerialPortId, saveLastConnection } from '../lib/lastConnectionStorage';
+import {
+  rehydrateMeshcomConnectionParamsFromStorage,
+  resolveLastSerialPortId,
+  saveLastConnection,
+} from '../lib/lastConnectionStorage';
 import { canTransmitLocation } from '../lib/locationTransmit';
 import { applyMeshcomMheardStations } from '../lib/meshcom/applyMeshcomMheardStations';
 import { meshcomCallForNodeId, registerMeshcomCallsign } from '../lib/meshcom/meshcomCallRegistry';
@@ -227,6 +231,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   } | null>(null);
   const reconnectAttemptRef = useRef(0);
   const isReconnectingRef = useRef(false);
+  /** True while a reconnect owner is inside openMeshComTransport / attach. */
+  const reconnectOpenInFlightRef = useRef(false);
   const serialNeedsReselectRef = useRef(false);
   /** Bumped to invalidate in-flight opens so a failed open cannot tear down a newer session. */
   const rfOpenGenerationRef = useRef(0);
@@ -342,6 +348,22 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         setRawPackets,
         rawPacketsRef,
       });
+      // Unexpected transport drop (BLE/TCP/UDP/serial) emits device_status disconnected —
+      // bridge to rfReconnect (MeshCore meshcoreConnSideEffects parity).
+      const detachDeviceStatus = attachTypedPacketListener(
+        identityId,
+        'device_status',
+        (payload) => {
+          if (payload.status !== 'disconnected') return;
+          if (explicitDisconnectRef.current) {
+            console.debug(
+              '[useMeshcomRuntime] device_status disconnected — skip reconnect (user disconnect)',
+            );
+            return;
+          }
+          handleConnectionLostRef.current();
+        },
+      );
       const prevTelemetryDetach = telemetryDetachRef.current;
       telemetryDetachRef.current = () => {
         prevTelemetryDetach?.();
@@ -349,6 +371,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         detachSelfInfo();
         detachRoutingAck();
         detachRawPackets();
+        detachDeviceStatus();
       };
     },
     [detachIngest, pushEnvTelemetry, pushLocalTelemetry, state.myNodeNum],
@@ -363,17 +386,21 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         isReconnectingRef.current = false;
         serialNeedsReselectRef.current = false;
       }
+      // Reconnect preserve keeps ZapOff armed (`reconnecting` + connectionLoss); fresh connect clears.
+      const status = opts?.preserveReconnectState ? 'reconnecting' : 'connecting';
+      const connectionLoss = opts?.preserveReconnectState === true;
       setState((prev) => ({
         ...prev,
-        status: 'connecting',
+        status,
         connectionType: toUiConnectionType(type),
-        connectionLoss: false,
+        connectionLoss,
         // Manual / fresh connect clears reselect; reconnect preserve keeps the latch until success.
         serialNeedsReselect: opts?.preserveReconnectState ? prev.serialNeedsReselect : false,
       }));
       setConnection(resolveIdentityId(), {
-        status: 'connecting',
+        status,
         connectionType: toUiConnectionType(type),
+        connectionLoss,
         ...(opts?.preserveReconnectState ? {} : { serialNeedsReselect: false }),
       });
     },
@@ -406,12 +433,14 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         connectionType: null,
         firmwareVersion: undefined,
         serialNeedsReselect: false,
+        connectionLoss: false,
       });
       setConnection(resolveIdentityId(), {
         status: 'disconnected',
         connectionType: null,
         firmwareVersion: undefined,
         serialNeedsReselect: false,
+        connectionLoss: false,
       });
     },
     [detachIngest, resolveIdentityId],
@@ -959,6 +988,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         rfReconnectRef.current.beginAttempt(attempt);
         const run = async () => {
           rfReconnectRef.current.beginOpening();
+          reconnectOpenInFlightRef.current = true;
           let openedTransportId: string | undefined;
           const openGen = ++rfOpenGenerationRef.current;
           try {
@@ -1030,6 +1060,17 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
               } else {
                 isReconnectingRef.current = false;
                 rfReconnectRef.current.markExhausted();
+                setState((prev) => ({
+                  ...prev,
+                  status: 'disconnected',
+                  connectionLoss: true,
+                  connectionType: toUiConnectionType(params.rfType),
+                }));
+                setConnection(resolveIdentityId(), {
+                  status: 'disconnected',
+                  connectionLoss: true,
+                  connectionType: toUiConnectionType(params.rfType),
+                });
               }
               return;
             }
@@ -1047,6 +1088,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
                 Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5)),
               );
             }
+          } finally {
+            reconnectOpenInFlightRef.current = false;
           }
         };
         void run();
@@ -1056,9 +1099,51 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     const lost = rfReconnectRef.current.onLinkLost();
     if (!lost.shouldStartOwner) return;
     scheduleReconnectOwner();
-  }, [attachRfSession, markSerialNeedsReselectExhausted, prepareRfConnect]);
+  }, [attachRfSession, markSerialNeedsReselectExhausted, prepareRfConnect, resolveIdentityId]);
 
-  handleConnectionLostRef.current = attemptReconnect;
+  const handleConnectionLost = useCallback(() => {
+    if (explicitDisconnectRef.current) {
+      console.debug('[useMeshcomRuntime] skip reconnect (user disconnect)');
+      return;
+    }
+    if (!connectionParamsRef.current) {
+      const rehydrated = rehydrateMeshcomConnectionParamsFromStorage();
+      if (!rehydrated) {
+        console.debug('[useMeshcomRuntime] skip reconnect (no stored session)');
+        return;
+      }
+      connectionParamsRef.current = rehydrated;
+      console.debug('[useMeshcomRuntime] rehydrated reconnect params from storage');
+    }
+    const params = connectionParamsRef.current;
+    if (!params) return;
+    if (params.rfType === 'serial' && serialNeedsReselectRef.current) return;
+
+    const wasReconnecting = isReconnectingRef.current;
+    if (!wasReconnecting) {
+      console.warn('mcL1570 [useMeshcomRuntime] Connection lost — initiating reconnect');
+    } else {
+      console.warn(
+        'mcL1571 [useMeshcomRuntime] Connection lost during reconnect — restarting reconnect cycle',
+      );
+    }
+    isReconnectingRef.current = true;
+    setState((prev) => ({
+      ...prev,
+      status: 'reconnecting',
+      connectionLoss: true,
+      connectionType: toUiConnectionType(params.rfType),
+    }));
+    setConnection(resolveIdentityId(), {
+      status: 'reconnecting',
+      connectionLoss: true,
+      connectionType: toUiConnectionType(params.rfType),
+      reconnectAttempt: reconnectAttemptRef.current,
+    });
+    attemptReconnect();
+  }, [attemptReconnect, resolveIdentityId]);
+
+  handleConnectionLostRef.current = handleConnectionLost;
 
   const onPowerSuspend = useCallback(() => {
     rfReconnectRef.current.cancel();
@@ -1123,6 +1208,51 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       stopMeshcomSerialWatchdog();
     };
   }, [stopMeshcomSerialWatchdog]);
+
+  // Noble/sidecar GATT drop — Meshtastic/MeshCore parity. Transport also emits device_status;
+  // rfReconnectController coalesces double entry via onLinkLost dirty.
+  useEffect(() => {
+    return window.electronAPI.onGattDisconnected((sessionId) => {
+      if (sessionId !== 'meshcom') return;
+      const liveRfType = connectionParamsRef.current?.rfType;
+      if (liveRfType != null && liveRfType !== 'ble') {
+        console.debug(
+          `[useMeshcomRuntime] Noble BLE disconnected — skip (connectType=${liveRfType})`,
+        );
+        return;
+      }
+      // Reconnect owner tearing down / backing off: this GATT drop is its own disconnectGatt,
+      // not a new link loss — re-entering would restart the cycle (Meshtastic #1142 parity).
+      // While reconnectOpenInFlightRef is true, an unexpected drop should dirty via lost handler.
+      if (isReconnectingRef.current && !reconnectOpenInFlightRef.current) {
+        console.debug(
+          '[useMeshcomRuntime] Noble BLE disconnected — skip (reconnect owner teardown in progress)',
+        );
+        return;
+      }
+      if (!connectionParamsRef.current) {
+        if (explicitDisconnectRef.current) {
+          console.debug(
+            '[useMeshcomRuntime] Noble BLE disconnected — skip reconnect (user disconnect)',
+          );
+          return;
+        }
+        const rehydrated = rehydrateMeshcomConnectionParamsFromStorage();
+        if (rehydrated?.rfType !== 'ble') {
+          console.debug(
+            '[useMeshcomRuntime] Noble BLE disconnected — skip reconnect (no stored session)',
+          );
+          return;
+        }
+        connectionParamsRef.current = rehydrated;
+        console.debug(
+          '[useMeshcomRuntime] Noble BLE disconnected — rehydrated reconnect params from storage',
+        );
+      }
+      console.warn('mcL1572 [useMeshcomRuntime] Noble BLE disconnected');
+      handleConnectionLostRef.current();
+    });
+  }, []);
 
   useLayoutEffect(() => {
     registerMeshcomSession({

@@ -102,6 +102,7 @@ import {
   markLinkTimeoutDestProcessed,
   shouldSkipLinkTimeoutDest,
 } from '@/renderer/lib/reticulum/reticulumLinkTimeoutBridgeDedup';
+import { collectReticulumInterfaceAlerts } from '@/renderer/lib/reticulum/reticulumLocalInterfaceHealth';
 import {
   logReticulumInterfaceStateEvent,
   logReticulumLocalInterfaceHealthChanges,
@@ -590,6 +591,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
   const [selfLxmfHash, setSelfLxmfHash] = useState<string | null>(null);
   const [rawPackets, setRawPackets] = useState<ReticulumRawPacketEntry[]>([]);
   const [queueStatus, setQueueStatusState] = useState<ProtocolRuntime['queueStatus']>(null);
+  const [localInterfaceNeedsAttention, setLocalInterfaceNeedsAttention] = useState(false);
   const lastQueueStatusRef = useRef<ProtocolRuntime['queueStatus']>(null);
   const setQueueStatus = useCallback((next: ProtocolRuntime['queueStatus']) => {
     if (queueStatusEqual(lastQueueStatusRef.current, next)) return;
@@ -819,6 +821,9 @@ export function useReticulumRuntime(): ProtocolRuntime {
       void clearReticulumBleBondIssuesForOnlineInterfaces(newlyOnlineBle);
     }
     setQueueStatus(aggregateReticulumLocalRfTxQueue(interfaces));
+    setLocalInterfaceNeedsAttention(
+      collectReticulumInterfaceAlerts(interfaces, osSerialPorts).length > 0,
+    );
     return { interfaces, osSerialPorts };
   }, [setQueueStatus]);
 
@@ -2025,6 +2030,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     localInterfacesRef.current = [];
     queueRefreshGenerationRef.current += 1;
     setQueueStatus(null);
+    setLocalInterfaceNeedsAttention(false);
     setSelfLxmfHash(null);
     rawPacketAppenderRef.current?.clearPending();
     setRawPackets([]);
@@ -2396,6 +2402,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     localInterfacesRef.current = [];
     queueRefreshGenerationRef.current += 1;
     setQueueStatus(null);
+    setLocalInterfaceNeedsAttention(false);
     setSelfLxmfHash(null);
     rawPacketAppenderRef.current?.clearPending();
     setRawPackets([]);
@@ -2690,6 +2697,9 @@ export function useReticulumRuntime(): ProtocolRuntime {
           }
           const queueAgg = aggregateReticulumLocalRfTxQueue(interfaces);
           setQueueStatus(queueAgg);
+          setLocalInterfaceNeedsAttention(
+            collectReticulumInterfaceAlerts(interfaces, osSerialPorts).length > 0,
+          );
           const health = { interfaces, osSerialPorts };
           const peerCount = useReticulumPeerStore.getState().peers.size;
           // Large meshes: rely on WS-debounced diagnostics; avoid pairing a heavy
@@ -3065,6 +3075,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
       selfNodeId,
       mqttStatus: null,
       mqttConnectionLoss: null,
+      localInterfaceNeedsAttention,
       messages: [],
       nodes,
       deviceOwner: null,
@@ -3115,6 +3126,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
       state,
       identityId,
       selfNodeId,
+      localInterfaceNeedsAttention,
       nodes,
       connect,
       connectAutomatic,
