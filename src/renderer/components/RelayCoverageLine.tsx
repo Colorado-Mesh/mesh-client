@@ -84,6 +84,32 @@ function MeshtasticHeardLine({ coverage }: { coverage: RelayCoverage }): ReactEl
   return null;
 }
 
+function MeshcomAckLine({ coverage }: { coverage: RelayCoverage }): ReactElement | null {
+  const { t } = useTranslation();
+  const heard = coverage.heardRepeaters ?? [];
+  if (heard.length === 0) return null;
+
+  const fallback = (r: HeardRepeater) =>
+    r.name?.trim() || t('chatPanel.acknowledgedByNodeFallback', { nodeId: r.nodeId });
+  const names = heard
+    .map((r) => {
+      const label = fallback(r);
+      return r.snr != null ? `${label} (${r.snr} dB)` : label;
+    })
+    .join('; ');
+  const label = t('chatPanel.acknowledgedBy', { count: heard.length });
+  const detailLabel = t('chatPanel.acknowledgedByDetail', {
+    count: heard.length,
+    names,
+  });
+
+  return (
+    <span className="text-xs text-green-400" aria-label={detailLabel} title={detailLabel}>
+      {label}
+    </span>
+  );
+}
+
 function ReticulumRouteLine({ coverage }: { coverage: RelayCoverage }): ReactElement | null {
   const { t } = useTranslation();
   const hop = coverage.predictedFirstHop?.trim().slice(0, 6) ?? '';
@@ -159,6 +185,9 @@ export function RelayCoverageLine({
   }
   if (coverage.mode === 'predicted') {
     return <ReticulumRouteLine coverage={coverage} />;
+  }
+  if (coverage.mode === 'peer-ack') {
+    return <MeshcomAckLine coverage={coverage} />;
   }
   return null;
 }

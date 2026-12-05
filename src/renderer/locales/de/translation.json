@@ -1044,7 +1044,12 @@
     "clearDmMessages": "Nachrichten löschen",
     "clearDmMessagesTitle": "Nachrichten mit {{name}} löschen?",
     "clearDmMessagesMessage": "Löscht alle gespeicherten Direktnachrichten mit {{name}} von diesem Computer. Es werden weiterhin neue Nachrichten eingehen.",
-    "clearDmMessagesFailed": "Nachrichten mit {{name}} konnten nicht gelöscht werden: {{message}}"
+    "clearDmMessagesFailed": "Nachrichten mit {{name}} konnten nicht gelöscht werden: {{message}}",
+    "acknowledgedBy_one": "Bestätigt von {{count}}",
+    "acknowledgedBy_other": "Bestätigt von {{count}}",
+    "acknowledgedByDetail_one": "Bestätigt von {{count}}: {{names}}",
+    "acknowledgedByDetail_other": "Bestätigt von {{count}}: {{names}}",
+    "acknowledgedByNodeFallback": "Knoten {{nodeId}}"
   },
   "chatPayload": {
     "mention": "Erwähne {{label}}",
@@ -2017,7 +2022,8 @@
       "disconnectAll": "Alle trennen",
       "done": "Erledigt",
       "cancelAria": "{{name}} abbrechen",
-      "duplicateWarning": "Eine weitere aktivierte Verbindung zielt auf denselben Broker (Server und Port) ab, sodass Pakete zweimal veröffentlicht werden."
+      "duplicateWarning": "Eine weitere aktivierte Verbindung zielt auf denselben Broker (Server und Port) ab, sodass Pakete zweimal veröffentlicht werden.",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "Gebiet IATA",
@@ -7665,7 +7671,8 @@
   "shell": {
     "section": {
       "monitor": "Monitor",
-      "device": "Gerät"
+      "device": "Gerät",
+      "deviceNeedsAttention": "Verbindung braucht Aufmerksamkeit"
     },
     "sectionPanelsAria": "Panels in {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -9454,7 +9461,8 @@
     "importNoContactRows": "Die Datei enthält keine Kontaktliste.",
     "importCsvEmpty": "Die CSV-Datei enthält keine Kontaktzeilen.",
     "importSkippedCallsign": "„{{callsign}}“ übersprungen: Ungültiges Rufzeichen.",
-    "importSaveFailed": "„{{callsign}}“ konnte nicht in der Datenbank gespeichert werden."
+    "importSaveFailed": "„{{callsign}}“ konnte nicht in der Datenbank gespeichert werden.",
+    "kissTcpConnectedHint": "KISS/TCP ist eine begrenzte Punkt-zu-Punkt-Modemverbindung zwischen KISS-fähigen Karten. Bevorzugen Sie die serielle, BLE- oder NET-Konsole für vollständige MeshCom-Nachrichtenübermittlung und Gerätekonfiguration."
   },
   "meshcomDeviceCommands": {
     "description": "Senden Sie ICSSW-Knotenbefehle (--help, --settime, --setctry, …) über Serial oder BLE. Für die App geeignete Befehle stimmen mit der offiziellen MeshCom-App überein; Befehle, die nur über die serielle Schnittstelle ausgeführt werden können, benötigen eine USB-Konsolenverbindung.",

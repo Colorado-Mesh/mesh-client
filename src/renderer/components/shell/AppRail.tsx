@@ -1,7 +1,8 @@
-import { PARENT_HOVER_ATTR } from 'lucide-react-motion';
+import { PARENT_HOVER_ATTR, ZapOff } from 'lucide-react-motion';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { CONNECTION_HEADER_PULSE_RED_TEXT } from '@/renderer/lib/connectionHeaderStatus';
 import { NavSectionIcon, TabIcon } from '@/renderer/lib/icons/tabIcons';
 import {
   formatBadgeCount,
@@ -34,6 +35,8 @@ export interface AppRailProps {
   sections: readonly NavSection[];
   activeSectionId: NavSectionId | undefined;
   badgeCounts: NavBadgeCounts;
+  /** Any protocol Connection radio/MQTT/transport needs attention. */
+  deviceAttention?: boolean;
   onSectionSelect: (id: NavSectionId) => void;
   pins?: readonly AppRailPin[];
   activeTabIndex?: number;
@@ -49,6 +52,7 @@ export function AppRail({
   sections,
   activeSectionId,
   badgeCounts,
+  deviceAttention = false,
   onSectionSelect,
   pins = [],
   activeTabIndex,
@@ -64,12 +68,20 @@ export function AppRail({
     const visibleLabel = railLabelKey ? t(railLabelKey) : label;
     const isActive = section.id === activeSectionId;
     const badge = sectionBadge(section, badgeCounts);
+    const showDeviceAttention = section.id === 'device' && deviceAttention;
+    const baseAria = navBadgeAriaLabel(t, label, badge);
+    const ariaLabel = showDeviceAttention
+      ? t('shell.navBadgeDetail', {
+          label: baseAria,
+          detail: t('shell.section.deviceNeedsAttention'),
+        })
+      : baseAria;
     return (
       <button
         key={section.id}
         type="button"
         aria-current={isActive ? 'page' : undefined}
-        aria-label={navBadgeAriaLabel(t, label, badge)}
+        aria-label={ariaLabel}
         title={label}
         data-nav-section={section.id}
         {...{ [PARENT_HOVER_ATTR]: '' }}
@@ -86,6 +98,15 @@ export function AppRail({
         <span className="text-label max-w-full truncate px-1 leading-none font-medium">
           {visibleLabel}
         </span>
+        {showDeviceAttention ? (
+          <span
+            aria-hidden
+            data-device-attention=""
+            className={`absolute start-1.5 top-1 ${CONNECTION_HEADER_PULSE_RED_TEXT}`}
+          >
+            <ZapOff size={12} strokeWidth={2.5} />
+          </span>
+        ) : null}
         {badge && (
           <span
             className={`text-label absolute end-1.5 top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1.25 font-mono leading-none font-medium text-white ${NAV_BADGE_FILL_CLASS[badge.tone]}`}

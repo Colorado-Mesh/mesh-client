@@ -456,9 +456,14 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         } else {
           console.warn('mcL1519 [MeshCore MQTT] Network error (will reconnect):', sanitized);
         }
-      } else {
-        console.error('mcL0234 [MeshCore MQTT] client error', sanitized);
+        // Match Meshtastic mqtt-manager: transient blips reconnect via 'close' — do not
+        // forward to the renderer (sticky ConnectionPanel mqttError banner).
+        if (this.status === 'connecting') {
+          this.setStatus('disconnected');
+        }
+        return;
       }
+      console.error('mcL0234 [MeshCore MQTT] client error', sanitized);
       this.emit('error', message);
       // Unblock the UI immediately — 'close' may arrive many seconds later.
       if (this.status === 'connecting') {

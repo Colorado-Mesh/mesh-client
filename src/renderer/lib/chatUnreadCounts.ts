@@ -26,8 +26,9 @@ import { isHiddenByWordFilter } from '@/renderer/stores/wordFilterStore';
 import { isMeshtasticBroadcastNodeNum } from '@/shared/nodeNameUtils';
 
 import { getChatNotificationMode, mentionsLocalChatIdentity } from './chatNotificationPolicy';
+import { isMeshcomAckChatPayload } from './meshcom/meshcomAckPayload';
 
-/** Chat rows used for unread badges (excludes tapbacks and MeshCore room-server traffic). */
+/** Chat rows used for unread badges (excludes tapbacks, MeshCore rooms, MeshCom ACK/REJ). */
 export function filterRegularChatMessages(
   messages: readonly ChatMessage[],
   protocol: MeshProtocol,
@@ -36,6 +37,7 @@ export function filterRegularChatMessages(
   for (const msg of messages) {
     if (protocol === 'meshcore' && isMeshcoreRoomChatMessage(msg)) continue;
     if (reactionParentKeyFromChatMessage(msg) !== undefined) continue;
+    if (protocol === 'meshcom' && isMeshcomAckChatPayload(msg.payload)) continue;
     regular.push(msg);
   }
   return regular;

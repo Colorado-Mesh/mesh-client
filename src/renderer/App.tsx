@@ -373,6 +373,7 @@ import { meshcoreMessageReceptionStats } from './lib/chatSignalReport';
 import { startCoiMemorySampler } from './lib/coiMemorySampler';
 import {
   type ConnectionHeaderVariant,
+  connectionSurfaceNeedsAttention,
   deviceHeaderVariant,
   headerDotClass,
   headerIconClass,
@@ -5531,6 +5532,77 @@ function AppContent() {
     takClientLoss,
     takRemoteStatus,
   );
+  const deviceAttention = useMemo(() => {
+    const protocols = [
+      {
+        view: meshtasticConnectionView,
+        runtime: meshtasticRuntime,
+        caps: meshtasticCapabilities,
+      },
+      {
+        view: meshcoreConnectionView,
+        runtime: meshcoreRuntime,
+        caps: meshcoreCapabilities,
+      },
+      {
+        view: meshcomConnectionView,
+        runtime: meshcomRuntime,
+        caps: meshcomCapabilities,
+      },
+      {
+        view: reticulumConnectionView,
+        runtime: reticulumRuntime,
+        caps: reticulumCapabilities,
+      },
+    ] as const;
+    // Radio/MQTT: only enabled protocols (incl. background). TAK is shared — check once.
+    for (const { view, runtime, caps } of protocols) {
+      if (!enabledProtocols.includes(caps.protocol)) continue;
+      if (
+        connectionSurfaceNeedsAttention({
+          deviceStatus: view.state.status,
+          deviceConnectionLoss: view.state.connectionLoss ?? false,
+          hasMqtt: caps.hasMqttConnectionPanel,
+          mqttStatus: view.mqttStatus ?? 'disconnected',
+          mqttConnectionLoss: asMqttConnectionLoss(runtime.mqttConnectionLoss),
+        })
+      ) {
+        return true;
+      }
+    }
+    if (
+      connectionSurfaceNeedsAttention({
+        deviceStatus: 'disconnected',
+        deviceConnectionLoss: false,
+        hasTak: true,
+        takRunning: takStatus.running,
+        takServerError,
+        takClientLoss,
+        takRemoteStatus,
+      })
+    ) {
+      return true;
+    }
+    return false;
+  }, [
+    enabledProtocols,
+    meshtasticConnectionView,
+    meshcoreConnectionView,
+    meshcomConnectionView,
+    reticulumConnectionView,
+    meshtasticRuntime,
+    meshcoreRuntime,
+    meshcomRuntime,
+    reticulumRuntime,
+    meshtasticCapabilities,
+    meshcoreCapabilities,
+    meshcomCapabilities,
+    reticulumCapabilities,
+    takStatus.running,
+    takServerError,
+    takClientLoss,
+    takRemoteStatus,
+  ]);
   const legacyQueue = activeRuntime.queueStatus;
   const activeQueue =
     activeQueueFromStore ??
@@ -6571,6 +6643,7 @@ function AppContent() {
               sections={navSections}
               activeSectionId={activeNavSection?.id}
               badgeCounts={navBadgeCounts}
+              deviceAttention={deviceAttention}
               onSectionSelect={handleNavSectionSelect}
               pins={railPins}
               activeTabIndex={activeTab}
@@ -8763,6 +8836,7 @@ function AppContent() {
             sections={navSections}
             activeSectionId={activeNavSection?.id}
             badgeCounts={navBadgeCounts}
+            deviceAttention={deviceAttention}
             onSectionSelect={handleNavSectionSelect}
             moreOpen={launcherOpen}
             onMore={toggleLauncher}

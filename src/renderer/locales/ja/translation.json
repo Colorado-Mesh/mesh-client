@@ -1044,7 +1044,12 @@
     "clearDmMessages": "メッセージを消去",
     "clearDmMessagesTitle": "{{name}}さんとのメッセージを消去しますか？",
     "clearDmMessagesMessage": "このコンピュータから{{name}}との保存されたダイレクトメッセージをすべて削除します。新しいメッセージは引き続き届きます。",
-    "clearDmMessagesFailed": "{{name}}とのメッセージを消去できませんでした：{{message}}"
+    "clearDmMessagesFailed": "{{name}}とのメッセージを消去できませんでした：{{message}}",
+    "acknowledgedBy_one": "{{count}} によって承認されました",
+    "acknowledgedBy_other": "{{count}} によって承認されました",
+    "acknowledgedByDetail_one": "{{count}}: {{names}} によって承認されました",
+    "acknowledgedByDetail_other": "{{count}}: {{names}} によって承認されました",
+    "acknowledgedByNodeFallback": "ノード{{nodeId}}"
   },
   "chatPayload": {
     "mention": "{{label}} について言及してください",
@@ -2017,7 +2022,8 @@
       "disconnectAll": "すべて切断",
       "done": "完了",
       "cancelAria": "{{name}}をキャンセル",
-      "duplicateWarning": "別の有効な接続が同じブローカー（サーバーとポート）をターゲットにしているため、パケットが2回パブリッシュされます。"
+      "duplicateWarning": "別の有効な接続が同じブローカー（サーバーとポート）をターゲットにしているため、パケットが2回パブリッシュされます。",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "エリアIATA",
@@ -7665,7 +7671,8 @@
   "shell": {
     "section": {
       "monitor": "モニター",
-      "device": "デバイス"
+      "device": "デバイス",
+      "deviceNeedsAttention": "接続には注意が必要です"
     },
     "sectionPanelsAria": "{{section}}のパネル",
     "navBadgeDetail": "{{label}}、{{detail}}",
@@ -9454,7 +9461,8 @@
     "importNoContactRows": "ファイルに連絡先リストが含まれていません。",
     "importCsvEmpty": "CSVファイルに連絡先の行がありません。",
     "importSkippedCallsign": "「{{callsign}}」をスキップしました：無効なコールサインです。",
-    "importSaveFailed": "「{{callsign}}」をデータベースに保存できませんでした。"
+    "importSaveFailed": "「{{callsign}}」をデータベースに保存できませんでした。",
+    "kissTcpConnectedHint": "KISS/TCP は、KISS 対応ボード間の限定されたポイントツーポイント モデム リンクです。完全な MeshCom メッセージングとデバイス構成には、シリアル、BLE、または NET コンソールを優先します。"
   },
   "meshcomDeviceCommands": {
     "description": "ICSSWノードコマンド（--help、--settime、--setctry、…）をシリアルまたはBLE経由で送信します。アプリ対応コマンドは、公式のMeshComアプリと一致します。シリアル専用コマンドには、USBコンソールリンクが必要です。",

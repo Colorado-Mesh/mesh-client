@@ -36,12 +36,20 @@ export function isDeviceErrorDisconnect(
   return connectionLoss || status === 'reconnecting';
 }
 
+/** Remote TAK relay is failing: retrying after an error, or stopped for good with one. */
+function isTakRemoteError(remote: Pick<TAKRemoteStatus, 'state' | 'error'>): boolean {
+  return remote.state !== 'connected' && Boolean(remote.error);
+}
+
 export function isTakErrorDisconnect(
   running: boolean,
   serverError: boolean,
   clientLoss: boolean,
+  remote?: Pick<TAKRemoteStatus, 'state' | 'error'> | null,
 ): boolean {
-  return (!running && serverError) || (running && clientLoss);
+  if ((!running && serverError) || (running && clientLoss)) return true;
+  // Healthy remote `connecting` / `connected` without error must not raise attention.
+  return remote != null && isTakRemoteError(remote);
 }
 
 export type ConnectionHeaderVariant = 'ok' | 'warn' | 'error' | 'idle' | 'connected' | 'muted';
@@ -56,6 +64,49 @@ export function mqttHeaderVariant(
   return 'idle';
 }
 
+/**
+ * Whether the Connection surface needs rail/nav attention (radio, MQTT, or TAK).
+ * Does not treat normal `connecting` as attention — only error/stale/loss.
+ */
+export function connectionSurfaceNeedsAttention(opts: {
+  deviceStatus: DeviceState['status'];
+  deviceConnectionLoss: boolean;
+  hasMqtt?: boolean;
+  mqttStatus?: MQTTStatus | null;
+  mqttConnectionLoss?: boolean;
+  hasTak?: boolean;
+  takRunning?: boolean;
+  takServerError?: boolean;
+  takClientLoss?: boolean;
+  /** Remote TAK relay — error/retry counts; bare `connecting` without error does not. */
+  takRemoteStatus?: Pick<TAKRemoteStatus, 'state' | 'error'> | null;
+}): boolean {
+  if (
+    isDeviceErrorDisconnect(opts.deviceStatus, opts.deviceConnectionLoss) ||
+    opts.deviceStatus === 'stale'
+  ) {
+    return true;
+  }
+  if (
+    opts.hasMqtt &&
+    isMqttErrorDisconnect(opts.mqttStatus ?? 'disconnected', opts.mqttConnectionLoss ?? false)
+  ) {
+    return true;
+  }
+  if (
+    opts.hasTak &&
+    isTakErrorDisconnect(
+      opts.takRunning ?? false,
+      opts.takServerError ?? false,
+      opts.takClientLoss ?? false,
+      opts.takRemoteStatus,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function deviceHeaderVariant(
   status: DeviceState['status'],
   connectionLoss: boolean,
@@ -67,11 +118,6 @@ export function deviceHeaderVariant(
   return 'idle';
 }
 
-/** Remote TAK relay is failing: retrying after an error, or stopped for good with one. */
-function isTakRemoteError(remote: Pick<TAKRemoteStatus, 'state' | 'error'>): boolean {
-  return remote.state !== 'connected' && Boolean(remote.error);
-}
-
 /** One TAK status combining the local server and, when given, the remote relay. */
 export function takHeaderVariant(
   running: boolean,
@@ -79,8 +125,7 @@ export function takHeaderVariant(
   clientLoss: boolean,
   remote?: Pick<TAKRemoteStatus, 'state' | 'error'>,
 ): ConnectionHeaderVariant {
-  if (isTakErrorDisconnect(running, serverError, clientLoss)) return 'error';
-  if (remote && isTakRemoteError(remote)) return 'error';
+  if (isTakErrorDisconnect(running, serverError, clientLoss, remote)) return 'error';
   if (remote?.state === 'connecting') return 'warn';
   if (running || remote?.state === 'connected') return 'ok';
   return 'idle';

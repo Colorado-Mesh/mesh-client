@@ -1,8 +1,9 @@
-import { Ellipsis, PARENT_HOVER_ATTR } from 'lucide-react-motion';
+import { Ellipsis, PARENT_HOVER_ATTR, ZapOff } from 'lucide-react-motion';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { splitBottomNavSections } from '@/renderer/lib/bottomNav';
+import { CONNECTION_HEADER_PULSE_RED_TEXT } from '@/renderer/lib/connectionHeaderStatus';
 import { ICON_LG } from '@/renderer/lib/icons/iconClass';
 import { NavSectionIcon } from '@/renderer/lib/icons/tabIcons';
 import {
@@ -24,6 +25,8 @@ export interface BottomNavProps {
   sections: readonly NavSection[];
   activeSectionId: NavSectionId | undefined;
   badgeCounts: NavBadgeCounts;
+  /** Any protocol Connection radio/MQTT/transport needs attention. */
+  deviceAttention?: boolean;
   onSectionSelect: (id: NavSectionId) => void;
   /** More opens the launcher as a sheet (every panel, the protocol switcher). */
   moreOpen: boolean;
@@ -38,6 +41,7 @@ export function BottomNav({
   sections,
   activeSectionId,
   badgeCounts,
+  deviceAttention = false,
   onSectionSelect,
   moreOpen,
   onMore,
@@ -46,6 +50,8 @@ export function BottomNav({
   const { primary, overflow } = splitBottomNavSections(sections);
   const moreActive = overflow.some((section) => section.id === activeSectionId);
   const moreBadge = sumNavBadges(overflow.map((section) => sectionBadge(section, badgeCounts)));
+  const deviceInOverflow = overflow.some((section) => section.id === 'device');
+  const moreNeedsDeviceAttention = deviceAttention && deviceInOverflow;
 
   return (
     <nav
@@ -56,13 +62,22 @@ export function BottomNav({
         const label = t(NAV_SECTION_LABEL_KEYS[section.id]);
         const badge = sectionBadge(section, badgeCounts);
         const isActive = section.id === activeSectionId;
+        const showDeviceAttention = section.id === 'device' && deviceAttention;
+        const baseAria = navBadgeAriaLabel(t, label, badge);
+        const ariaLabel = showDeviceAttention
+          ? t('shell.navBadgeDetail', {
+              label: baseAria,
+              detail: t('shell.section.deviceNeedsAttention'),
+            })
+          : baseAria;
         return (
           <BottomNavItem
             key={section.id}
             label={label}
-            ariaLabel={navBadgeAriaLabel(t, label, badge)}
+            ariaLabel={ariaLabel}
             icon={<NavSectionIcon id={section.id} />}
             badge={badge}
+            attention={showDeviceAttention}
             active={isActive}
             dataSection={section.id}
             ariaCurrent={isActive ? 'page' : undefined}
@@ -74,9 +89,17 @@ export function BottomNav({
       })}
       <BottomNavItem
         label={t('shell.more')}
-        ariaLabel={navBadgeAriaLabel(t, t('shell.more'), moreBadge)}
+        ariaLabel={
+          moreNeedsDeviceAttention
+            ? t('shell.navBadgeDetail', {
+                label: navBadgeAriaLabel(t, t('shell.more'), moreBadge),
+                detail: t('shell.section.deviceNeedsAttention'),
+              })
+            : navBadgeAriaLabel(t, t('shell.more'), moreBadge)
+        }
         icon={<Ellipsis aria-hidden className={ICON_LG} size={20} />}
         badge={moreBadge}
+        attention={moreNeedsDeviceAttention}
         active={moreActive || moreOpen}
         dataSection="more"
         ariaCurrent={moreActive ? 'page' : undefined}
@@ -93,6 +116,7 @@ function BottomNavItem({
   ariaLabel,
   icon,
   badge,
+  attention = false,
   active,
   dataSection,
   ariaCurrent,
@@ -104,6 +128,7 @@ function BottomNavItem({
   ariaLabel: string;
   icon: ReactNode;
   badge: NavBadge | null;
+  attention?: boolean;
   active: boolean;
   dataSection: string;
   ariaCurrent?: 'page';
@@ -133,6 +158,15 @@ function BottomNavItem({
         {icon}
       </span>
       <span className="text-label max-w-full truncate px-1 leading-none font-medium">{label}</span>
+      {attention ? (
+        <span
+          aria-hidden
+          data-device-attention=""
+          className={`absolute start-1.5 top-1 ${CONNECTION_HEADER_PULSE_RED_TEXT}`}
+        >
+          <ZapOff size={12} strokeWidth={2.5} />
+        </span>
+      ) : null}
       {badge && (
         <span
           className={`text-label absolute start-1/2 top-1 ms-2 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1.25 font-mono leading-none font-medium text-white ${NAV_BADGE_FILL_CLASS[badge.tone]}`}

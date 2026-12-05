@@ -1080,7 +1080,16 @@
     "clearDmMessages": "Wyczyść wiadomości",
     "clearDmMessagesTitle": "Usunąć wiadomości z użytkownikiem {{name}}?",
     "clearDmMessagesMessage": "Usuwa z tego komputera wszystkie zapisane wiadomości bezpośrednie wymieniane z użytkownikiem {{name}}. Nowe wiadomości będą nadal napływać.",
-    "clearDmMessagesFailed": "Nie udało się usunąć wiadomości z {{name}}: {{message}}"
+    "clearDmMessagesFailed": "Nie udało się usunąć wiadomości z {{name}}: {{message}}",
+    "acknowledgedBy_one": "Potwierdzone przez {{count}}",
+    "acknowledgedBy_other": "Potwierdzone przez {{count}}",
+    "acknowledgedBy_few": "Potwierdzone przez {{count}}",
+    "acknowledgedBy_many": "Potwierdzone przez {{count}}",
+    "acknowledgedByDetail_one": "Potwierdzone przez {{count}}: {{names}}",
+    "acknowledgedByDetail_other": "Potwierdzone przez {{count}}: {{names}}",
+    "acknowledgedByDetail_few": "Potwierdzone przez {{count}}: {{names}}",
+    "acknowledgedByDetail_many": "Potwierdzone przez {{count}}: {{names}}",
+    "acknowledgedByNodeFallback": "Węzeł {{nodeId}}"
   },
   "chatPayload": {
     "mention": "Wspomnij o {{label}}",
@@ -2057,7 +2066,8 @@
       "disconnectAll": "Rozłącz wszystkie",
       "done": "Gotowe",
       "cancelAria": "Anuluj {{name}}",
-      "duplicateWarning": "Inne włączone połączenie jest skierowane do tego samego brokera (serwer i port), więc pakiety byłyby publikowane dwukrotnie."
+      "duplicateWarning": "Inne włączone połączenie jest skierowane do tego samego brokera (serwer i port), więc pakiety byłyby publikowane dwukrotnie.",
+      "brokerError": "{{name}}: {{reason}}"
     },
     "iataPicklist": {
       "label": "Obszar IATA",
@@ -7781,7 +7791,8 @@
   "shell": {
     "section": {
       "monitor": "Wyświetlacz",
-      "device": "Urządzenie"
+      "device": "Urządzenie",
+      "deviceNeedsAttention": "Połączenie wymaga uwagi"
     },
     "sectionPanelsAria": "Panele sekcji {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -9598,7 +9609,8 @@
     "importNoContactRows": "Plik nie zawiera listy kontaktów.",
     "importCsvEmpty": "Plik CSV nie zawiera wierszy z danymi kontaktowymi.",
     "importSkippedCallsign": "Pominięto „{{callsign}}”: nieprawidłowy znak wywoławczy.",
-    "importSaveFailed": "Nie udało się zapisać „{{callsign}}” w bazie danych."
+    "importSaveFailed": "Nie udało się zapisać „{{callsign}}” w bazie danych.",
+    "kissTcpConnectedHint": "KISS/TCP to ograniczone łącze modemowe typu punkt-punkt pomiędzy płytami obsługującymi KISS. Preferuj konsolę szeregową, BLE lub NET, aby uzyskać pełną komunikację MeshCom i konfigurację urządzenia."
   },
   "meshcomDeviceCommands": {
     "description": "Wysyłaj polecenia węzła ICSSW (--help, --settime, --setctry, …) przez port szeregowy lub BLE. Polecenia obsługiwane przez aplikację są zgodne z oficjalną aplikacją MeshCom; polecenia dostępne tylko przez port szeregowy wymagają połączenia z konsolą USB.",

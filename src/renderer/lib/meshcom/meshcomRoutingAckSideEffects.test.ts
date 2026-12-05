@@ -10,6 +10,7 @@ import {
   MESHCOM_DM_ACK_TIMEOUT_MS,
   scheduleMeshcomDmAckTimeout,
 } from '@/renderer/lib/meshcom/meshcomRoutingAckSideEffects';
+import { useRelayCoverageStore } from '@/renderer/lib/relayCoverage/relayCoverageStore';
 import { upsertMessage, useMessageStore } from '@/renderer/stores/messageStore';
 
 describe('attachMeshcomRoutingAckSideEffects', () => {
@@ -17,6 +18,7 @@ describe('attachMeshcomRoutingAckSideEffects', () => {
 
   beforeEach(() => {
     useMessageStore.setState({ messages: {} });
+    useRelayCoverageStore.setState({ coverage: {} });
     clearAllMeshcomDmAckTimeouts();
     updateMeshcomMessageStatus.mockClear();
     window.electronAPI = {
@@ -45,7 +47,13 @@ describe('attachMeshcomRoutingAckSideEffects', () => {
     packetRouter.dispatch(
       {
         type: 'meshtastic_routing_ack',
-        payload: { requestId: 42, ackProofStatus: 1, isAck: true, from: 2 },
+        payload: {
+          requestId: 42,
+          ackProofStatus: 1,
+          isAck: true,
+          from: 2,
+          attributionCall: 'OE1PEER-1',
+        },
       },
       identityId,
     );
@@ -58,6 +66,45 @@ describe('attachMeshcomRoutingAckSideEffects', () => {
       msg_id: '42',
       status: 'acked',
     });
+    const coverage = useRelayCoverageStore.getState().coverageFor(identityId, '42');
+    expect(coverage).toMatchObject({
+      protocol: 'meshcom',
+      mode: 'peer-ack',
+      heardRepeaters: [{ nodeId: 2, name: 'OE1PEER-1' }],
+    });
+    detach();
+  });
+
+  it('records a second peer ACK name after the row is already acked', () => {
+    const identityId = 'meshcom:second-ack';
+    upsertMessage(identityId, {
+      id: '42',
+      from: 1,
+      to: 2,
+      payload: 'hi',
+      channelIndex: -1,
+      timestamp: 1,
+      status: 'acked',
+    });
+    const detach = attachMeshcomRoutingAckSideEffects(identityId);
+    packetRouter.dispatch(
+      {
+        type: 'meshtastic_routing_ack',
+        payload: {
+          requestId: 42,
+          ackProofStatus: 0,
+          isAck: true,
+          from: 2,
+          attributionCall: 'OE1PEER-1',
+        },
+      },
+      identityId,
+    );
+    expect(useMessageStore.getState().messages[identityId]['42'].status).toBe('acked');
+    expect(updateMeshcomMessageStatus).not.toHaveBeenCalled();
+    expect(useRelayCoverageStore.getState().coverageFor(identityId, '42')?.heardRepeaters).toEqual([
+      { nodeId: 2, name: 'OE1PEER-1' },
+    ]);
     detach();
   });
 
@@ -120,6 +167,51 @@ describe('attachMeshcomRoutingAckSideEffects', () => {
     const bucket = useMessageStore.getState().messages[identityId];
     expect(bucket['42-2'].status).toBe('acked');
     expect(bucket['42'].status).toBe('failed');
+    detach();
+  });
+
+  it('settles a newer failed row even when an older acked exact-id row shares the wire id', () => {
+    const identityId = 'meshcom:acked-blocks-failed';
+    upsertMessage(identityId, {
+      id: '42',
+      from: 1,
+      to: 2,
+      payload: 'already acked',
+      channelIndex: -1,
+      timestamp: 1,
+      status: 'acked',
+    });
+    upsertMessage(identityId, {
+      id: '42-2',
+      from: 1,
+      to: 2,
+      payload: 'late retry failed',
+      channelIndex: -1,
+      timestamp: 2,
+      status: 'failed',
+    });
+    const detach = attachMeshcomRoutingAckSideEffects(identityId);
+    packetRouter.dispatch(
+      {
+        type: 'meshtastic_routing_ack',
+        payload: {
+          requestId: 42,
+          ackProofStatus: 0,
+          isAck: true,
+          from: 2,
+          attributionCall: 'OE1PEER-1',
+        },
+      },
+      identityId,
+    );
+    const bucket = useMessageStore.getState().messages[identityId];
+    expect(bucket['42-2'].status).toBe('acked');
+    expect(bucket['42'].status).toBe('acked');
+    expect(updateMeshcomMessageStatus).toHaveBeenCalledWith({
+      identity_id: 'offline-meshcom',
+      msg_id: '42-2',
+      status: 'acked',
+    });
     detach();
   });
 

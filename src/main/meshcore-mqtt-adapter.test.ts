@@ -579,7 +579,8 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
   describe('transient client errors', () => {
     async function emitClientError(message: string, code?: string) {
       const mqttMod = await import('mqtt');
-      adapter.on('error', () => {});
+      const onError = vi.fn();
+      adapter.on('error', onError);
       adapter.connect({ ...BASE_SETTINGS, tokenExpiresAt: Date.now() + 60 * 60 * 1000 });
       const client = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
         on: ReturnType<typeof vi.fn>;
@@ -590,45 +591,50 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
       ) => void;
       const err = Object.assign(new Error(message), code ? { code } : {});
       errorFn(err);
+      return onError;
     }
 
     it('demotes Keepalive timeout to warn (mcL1518), not error', async () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      await emitClientError('Keepalive timeout');
+      const onError = await emitClientError('Keepalive timeout');
       expect(warnSpy).toHaveBeenCalledWith(
         'mcL1518 [MeshCore MQTT] Connection timeout (will reconnect):',
         'Keepalive timeout',
       );
       expect(errorSpy.mock.calls.some((c) => String(c[0]).includes('mcL0234'))).toBe(false);
+      expect(onError).not.toHaveBeenCalled();
     });
 
     it('demotes connack timeout to warn (mcL1518)', async () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      await emitClientError('connack timeout');
+      const onError = await emitClientError('connack timeout');
       expect(warnSpy).toHaveBeenCalledWith(
         'mcL1518 [MeshCore MQTT] Connection timeout (will reconnect):',
         'connack timeout',
       );
       expect(errorSpy.mock.calls.some((c) => String(c[0]).includes('mcL0234'))).toBe(false);
+      expect(onError).not.toHaveBeenCalled();
     });
 
     it('demotes coded network errors to warn (mcL1519)', async () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      await emitClientError('read ETIMEDOUT', 'ETIMEDOUT');
+      const onError = await emitClientError('read ETIMEDOUT', 'ETIMEDOUT');
       expect(warnSpy).toHaveBeenCalledWith(
         'mcL1519 [MeshCore MQTT] Network error (will reconnect):',
         'read ETIMEDOUT',
       );
       expect(errorSpy.mock.calls.some((c) => String(c[0]).includes('mcL0234'))).toBe(false);
+      expect(onError).not.toHaveBeenCalled();
     });
 
     it('keeps non-transient failures as error (mcL0234)', async () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      await emitClientError('Not authorized');
+      const onError = await emitClientError('Not authorized');
+      expect(onError).toHaveBeenCalledWith('Not authorized');
       expect(errorSpy).toHaveBeenCalledWith(
         'mcL0234 [MeshCore MQTT] client error',
         'Not authorized',

@@ -1044,7 +1044,12 @@
     "clearDmMessages": "Effacer les messages",
     "clearDmMessagesTitle": "Effacer les messages avec {{name}} ?",
     "clearDmMessagesMessage": "Supprime tous les messages directs enregistrés échangés avec {{name}} sur cet ordinateur. De nouveaux messages continueront d'arriver.",
-    "clearDmMessagesFailed": "Impossible de supprimer les messages avec {{name}} : {{message}}"
+    "clearDmMessagesFailed": "Impossible de supprimer les messages avec {{name}} : {{message}}",
+    "acknowledgedBy_one": "Accusé de réception par {{count}}",
+    "acknowledgedBy_other": "Accusé de réception par {{count}}",
+    "acknowledgedByDetail_one": "Accusé de réception par {{count}} : {{names}}",
+    "acknowledgedByDetail_other": "Accusé de réception par {{count}} : {{names}}",
+    "acknowledgedByNodeFallback": "Nœud {{nodeId}}"
   },
   "chatPayload": {
     "mention": "Mention {{label}}",
@@ -2017,7 +2022,8 @@
       "disconnectAll": "Tout déconnecter",
       "done": "Effectué",
       "cancelAria": "Annuler {{name}}",
-      "duplicateWarning": "Une autre connexion activée cible le même broker (serveur et port), de sorte que les paquets seraient publiés deux fois."
+      "duplicateWarning": "Une autre connexion activée cible le même broker (serveur et port), de sorte que les paquets seraient publiés deux fois.",
+      "brokerError": "{{name}} : {{reason}}"
     },
     "iataPicklist": {
       "label": "Zone IATA",
@@ -7665,7 +7671,8 @@
   "shell": {
     "section": {
       "monitor": "Suivi",
-      "device": "Appareil"
+      "device": "Appareil",
+      "deviceNeedsAttention": "La connexion nécessite une attention particulière"
     },
     "sectionPanelsAria": "Panneaux de la section {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -9454,7 +9461,8 @@
     "importNoContactRows": "Le fichier ne contient pas de liste de contacts.",
     "importCsvEmpty": "Le fichier CSV ne contient aucune ligne de contact.",
     "importSkippedCallsign": "« {{callsign}} » ignoré : indicatif d’appel non valide.",
-    "importSaveFailed": "Impossible d’enregistrer « {{callsign}} » dans la base de données."
+    "importSaveFailed": "Impossible d’enregistrer « {{callsign}} » dans la base de données.",
+    "kissTcpConnectedHint": "KISS/TCP est une liaison modem point à point limitée entre les cartes compatibles KISS. Préférez la console série, BLE ou NET pour la configuration complète de la messagerie et des appareils MeshCom."
   },
   "meshcomDeviceCommands": {
     "description": "Envoyez les commandes du nœud ICSSW (--help, --settime, --setctry, …) via la liaison série ou BLE. Les commandes compatibles avec l’application correspondent à celles de l’application officielle MeshCom ; les commandes uniquement série nécessitent un lien vers la console USB.",

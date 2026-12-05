@@ -70,6 +70,21 @@ describe('chatUnreadCounts', () => {
     expect(counts.size).toBe(0);
   });
 
+  it('excludes MeshCom ACK/REJ-shaped rows from unread counts', () => {
+    const counts = computeChannelUnreadCounts(
+      [
+        msg({ channel: 0, timestamp: 2000, payload: 'hello' }),
+        msg({ channel: 0, timestamp: 3000, payload: 'ack425' }),
+        msg({ channel: 0, timestamp: 4000, payload: 'OE1ABC-1 :ack042' }),
+        msg({ channel: 0, timestamp: 5000, payload: 'see log:ack42' }),
+      ],
+      {},
+      ownNodes,
+      'meshcom',
+    );
+    expect(counts.get(0)).toBe(2);
+  });
+
   it('ignores broadcast unread on channels not configured on the connected radio', () => {
     const counts = computeChannelUnreadCounts(
       [msg({ channel: 0, timestamp: 2000 }), msg({ channel: 1, timestamp: 3000 })],

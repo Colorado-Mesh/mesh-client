@@ -6,6 +6,7 @@ import {
   CONNECTION_HEADER_PULSE_RED_DOT,
   CONNECTION_HEADER_PULSE_RED_ICON,
   CONNECTION_HEADER_PULSE_RED_TEXT,
+  connectionSurfaceNeedsAttention,
   deviceHeaderVariant,
   headerDotClass,
   headerIconClass,
@@ -64,6 +65,17 @@ describe('connectionHeaderStatus', () => {
 
     it('is false when manually stopped', () => {
       expect(isTakErrorDisconnect(false, false, false)).toBe(false);
+    });
+
+    it('is true for remote TAK error, not bare remote connecting', () => {
+      expect(
+        isTakErrorDisconnect(true, false, false, {
+          state: 'connecting',
+          error: 'relay failed',
+        }),
+      ).toBe(true);
+      expect(isTakErrorDisconnect(true, false, false, { state: 'connecting' })).toBe(false);
+      expect(isTakErrorDisconnect(true, false, false, { state: 'connected' })).toBe(false);
     });
   });
 
@@ -155,6 +167,124 @@ describe('connectionHeaderStatus', () => {
       ['muted', 'off', false],
     ] as const)('maps %s to a %s dot (pulse %s)', (variant, tone, pulse) => {
       expect(headerVariantDot(variant)).toEqual({ tone, pulse });
+    });
+  });
+
+  describe('connectionSurfaceNeedsAttention', () => {
+    it('is false for healthy radio and idle MQTT', () => {
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'configured',
+          deviceConnectionLoss: false,
+          hasMqtt: true,
+          mqttStatus: 'connected',
+          mqttConnectionLoss: false,
+        }),
+      ).toBe(false);
+    });
+
+    it('is false for normal connecting (warn)', () => {
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'connecting',
+          deviceConnectionLoss: false,
+          hasMqtt: true,
+          mqttStatus: 'connecting',
+          mqttConnectionLoss: false,
+        }),
+      ).toBe(false);
+    });
+
+    it('is true for radio reconnecting / connection loss / stale', () => {
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'reconnecting',
+          deviceConnectionLoss: false,
+        }),
+      ).toBe(true);
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'disconnected',
+          deviceConnectionLoss: true,
+        }),
+      ).toBe(true);
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'stale',
+          deviceConnectionLoss: false,
+        }),
+      ).toBe(true);
+    });
+
+    it('is true for MQTT error / loss when MQTT panel is present', () => {
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'configured',
+          deviceConnectionLoss: false,
+          hasMqtt: true,
+          mqttStatus: 'error',
+          mqttConnectionLoss: false,
+        }),
+      ).toBe(true);
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'configured',
+          deviceConnectionLoss: false,
+          hasMqtt: true,
+          mqttStatus: 'disconnected',
+          mqttConnectionLoss: true,
+        }),
+      ).toBe(true);
+    });
+
+    it('ignores MQTT errors when the protocol has no MQTT panel', () => {
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'configured',
+          deviceConnectionLoss: false,
+          hasMqtt: false,
+          mqttStatus: 'error',
+          mqttConnectionLoss: true,
+        }),
+      ).toBe(false);
+    });
+
+    it('is true for TAK failure when TAK panel is present', () => {
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'configured',
+          deviceConnectionLoss: false,
+          hasTak: true,
+          takRunning: false,
+          takServerError: true,
+          takClientLoss: false,
+        }),
+      ).toBe(true);
+    });
+
+    it('is true for remote TAK error, but not bare remote connecting', () => {
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'configured',
+          deviceConnectionLoss: false,
+          hasTak: true,
+          takRunning: true,
+          takServerError: false,
+          takClientLoss: false,
+          takRemoteStatus: { state: 'connecting', error: 'relay failed' },
+        }),
+      ).toBe(true);
+      expect(
+        connectionSurfaceNeedsAttention({
+          deviceStatus: 'configured',
+          deviceConnectionLoss: false,
+          hasTak: true,
+          takRunning: true,
+          takServerError: false,
+          takClientLoss: false,
+          takRemoteStatus: { state: 'connecting' },
+        }),
+      ).toBe(false);
     });
   });
 });
