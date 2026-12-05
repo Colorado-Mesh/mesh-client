@@ -186,7 +186,7 @@ describe('NodeListPanel accessibility', () => {
     for (let i = 1; i <= IDENTITY_HYDRATION_INITIAL_NODE_LIMIT; i += 1) {
       nodes.set(i, makeNode({ node_id: i, long_name: `N${i}`, last_heard: i }));
     }
-    vi.mocked(window.electronAPI.db.countNodes).mockResolvedValue(
+    vi.mocked(window.electronAPI.db.countNodeListRows).mockResolvedValue(
       IDENTITY_HYDRATION_INITIAL_NODE_LIMIT + 50,
     );
     render(

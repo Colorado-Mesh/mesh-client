@@ -548,6 +548,14 @@ export interface ElectronAPI {
     getNodes: (limit?: number) => Promise<SavedNode[]>;
     /** Cheap `COUNT(*)` for Support scaleSummary — not a full table read. */
     countNodes: () => Promise<number>;
+    /**
+     * Rows the Nodes/Contacts list can load for this protocol (Meshtastic excludes
+     * MeshCore contact-type `hw_model` labels; MeshCore counts `meshcore_contacts`).
+     */
+    countNodeListRows: (
+      protocol: 'meshtastic' | 'meshcore',
+      identityId?: string,
+    ) => Promise<number>;
     getNodeById: (nodeId: number) => Promise<SavedNode | null>;
     getNodesByIds: (nodeIds: number[]) => Promise<SavedNode[]>;
     clearMessages: (identityId: string) => Promise<void>;

@@ -369,6 +369,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     getNodes: (limit?: number) => ipcRenderer.invoke('db:getNodes', limit),
     countNodes: () => ipcRenderer.invoke('db:countNodes'),
+    countNodeListRows: (protocol: 'meshtastic' | 'meshcore', identityId?: string) =>
+      ipcRenderer.invoke('db:countNodeListRows', protocol, identityId),
     getNodeById: (nodeId: number) => ipcRenderer.invoke('db:getNodeById', nodeId),
     getNodesByIds: (nodeIds: number[]) => ipcRenderer.invoke('db:getNodesByIds', nodeIds),
 

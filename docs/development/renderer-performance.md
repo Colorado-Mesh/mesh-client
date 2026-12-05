@@ -108,7 +108,7 @@ Map density: `MAP_NODE_MARKER_DENSITY_CAP` (2500) keeps self + favorites; UI sho
 
 ### Staged node hydrate (large meshes)
 
-Cold identity hydrate loads the newest `IDENTITY_HYDRATION_INITIAL_NODE_LIMIT` (2000) nodes by `last_heard`, always merging favourited + MeshCore-sourced rows. Opening node detail for a miss calls `ensureNodeRecordFromDb`. The Nodes list search/filters only see the in-memory working set; when SQLite has more rows than that set, NodeList shows a banner with **Load older** (`nodeHydrationLimit` up to `IDENTITY_HYDRATION_NODE_LIMIT_MAX`).
+Cold identity hydrate loads the newest `IDENTITY_HYDRATION_INITIAL_NODE_LIMIT` (2000) nodes by `last_heard`, always merging favourited + MeshCore-sourced rows. Opening node detail for a miss calls `ensureNodeRecordFromDb`. The Nodes list search/filters only see the in-memory working set; when SQLite has more **listable** rows than that set (`db:countNodeListRows` — Meshtastic excludes MeshCore contact-type `hw_model` labels; MeshCore counts `meshcore_contacts`), NodeList shows a banner with **Load older** (`nodeHydrationLimit` up to `IDENTITY_HYDRATION_NODE_LIMIT_MAX`).
 
 ### Source contract tests
 

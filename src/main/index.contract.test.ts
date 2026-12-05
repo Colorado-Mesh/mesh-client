@@ -157,12 +157,21 @@ describe('IPC payload size limits (source contract)', () => {
     expect(INDEX_SOURCE).toContain('getMqttBrokerRawInterest() <= 0');
     expect(INDEX_SOURCE).toContain("ipcMain.handle('log:setLineInterest'");
     expect(INDEX_SOURCE).toContain('if (data instanceof Uint8Array)');
-    // Reset interest before the new page mounts (+1), not on did-finish-load (races restored panels).
-    expect(INDEX_SOURCE).toContain("win.webContents.on('did-start-navigation'");
-    expect(INDEX_SOURCE).toContain('resetLogLineInterest()');
-    expect(INDEX_SOURCE).toContain('resetMqttBrokerRawInterest()');
+    // Reset after committed main-frame navigation (not did-start-navigation — cancelable).
+    expect(INDEX_SOURCE).toContain("win.webContents.on('did-navigate'");
+    expect(INDEX_SOURCE).toMatch(
+      /win\.webContents\.on\('did-navigate'[\s\S]{0,200}resetLogLineInterest\(\)/,
+    );
+    expect(INDEX_SOURCE).toMatch(
+      /win\.webContents\.on\('did-navigate'[\s\S]{0,200}resetMqttBrokerRawInterest\(\)/,
+    );
+    expect(INDEX_SOURCE).not.toMatch(
+      /win\.webContents\.on\('did-start-navigation'[\s\S]{0,200}resetLogLineInterest\(\)/,
+    );
     expect(INDEX_SOURCE).toContain("ipcMain.on('db:saveMeshcoreMessagesSync'");
     expect(PRELOAD_SOURCE).toContain("ipcRenderer.sendSync('db:saveMeshcoreMessagesSync'");
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('db:countNodeListRows'");
+    expect(PRELOAD_SOURCE).toContain("ipcRenderer.invoke('db:countNodeListRows'");
   });
 });
 

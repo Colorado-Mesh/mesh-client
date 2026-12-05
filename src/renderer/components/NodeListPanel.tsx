@@ -538,19 +538,27 @@ function NodeListPanel({
     }
     let cancelled = false;
     void window.electronAPI.db
-      .countNodes()
+      .countNodeListRows(mode, identityId)
       .then((count) => {
         if (!cancelled && typeof count === 'number' && Number.isFinite(count)) {
           setDbNodeCount(count);
         }
       })
       .catch((e: unknown) => {
-        console.debug('[NodeListPanel] countNodes failed ' + errLikeToLogString(e));
+        console.debug('[NodeListPanel] countNodeListRows failed ' + errLikeToLogString(e));
       });
     return () => {
       cancelled = true;
     };
-  }, [active, supportsStagedNodeHydrate, listTab, nodes.size, dbHydrationRevision]);
+  }, [
+    active,
+    supportsStagedNodeHydrate,
+    listTab,
+    mode,
+    identityId,
+    nodes.size,
+    dbHydrationRevision,
+  ]);
   const ownNodeIdSet = useMemo(() => new Set([myNodeNum >>> 0]), [myNodeNum]);
   const meshcoreExcludedDmPeerIds = useMemo(() => {
     if (mode !== 'meshcore') return null;

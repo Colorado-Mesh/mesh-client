@@ -107,6 +107,7 @@ import {
   formatChatExportLinesWithTotalCap,
 } from './chatExportFormat';
 import { outboxIdentityIdForInsert } from './chatOutboxIdentity';
+import { countNodeListRows } from './countNodeListRows';
 import { showCrashReportDialog } from './crash-report-dialog';
 import {
   addContactToGroup,
@@ -2279,13 +2280,12 @@ function createWindow() {
   });
 
   configureRendererSpellcheck(win.webContents.session);
-  // Reset interest before the new page mounts subscribers (did-finish-load races restored
-  // LogPanel / wire-effect +1). Same-document navigations must not clear live interest.
-  win.webContents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument) {
-      resetLogLineInterest();
-      resetMqttBrokerRawInterest();
-    }
+  // Reset after a committed main-frame navigation. did-start-navigation also fires for
+  // navigations that are later cancelled; did-navigate only runs once the load commits.
+  // Same-document hash changes use did-navigate-in-page and do not clear interest.
+  win.webContents.on('did-navigate', () => {
+    resetLogLineInterest();
+    resetMqttBrokerRawInterest();
   });
   win.webContents.on('did-finish-load', () => {
     retryRendererSpellcheck(win.webContents.session);
@@ -4870,6 +4870,25 @@ ipcMain.handle('db:countNodes', (event) => {
     return typeof row?.count === 'number' ? row.count : 0;
   } catch (err) {
     finishDbIpcHandler('db:countNodes', err);
+  }
+});
+
+/** Protocol-scoped COUNT for the Nodes/Contacts partial-hydrate banner (not Support scaleSummary). */
+ipcMain.handle('db:countNodeListRows', (event, protocol: unknown, identityId: unknown) => {
+  try {
+    assertIpcSender(event, 'db:countNodeListRows');
+    if (protocol !== 'meshtastic' && protocol !== 'meshcore') {
+      throw new Error('db:countNodeListRows: protocol must be meshtastic or meshcore');
+    }
+    const db = getDbForIpc('db:countNodeListRows');
+    if (!db) return 0;
+    const identity =
+      protocol === 'meshcore'
+        ? resolvePersistedMtMcIdentityId(identityId, 'db:countNodeListRows')
+        : undefined;
+    return countNodeListRows(db, protocol, identity);
+  } catch (err) {
+    finishDbIpcHandler('db:countNodeListRows', err);
   }
 });
 

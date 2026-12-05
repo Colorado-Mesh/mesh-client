@@ -167,6 +167,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       saveNodePath: noopAsync,
       getNodes: async () => [],
       countNodes: async () => 0,
+      countNodeListRows: async () => 0,
       getNodeById: async () => null,
       getNodesByIds: async () => [],
       clearMessages: noopAsync,

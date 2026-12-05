@@ -262,6 +262,7 @@ export function createElectronAPIMock(): ElectronAPI {
       migrateMeshtasticNodeNum: vi.fn().mockResolvedValue({ migrated: false, messagesUpdated: 0 }),
       getNodes: vi.fn().mockResolvedValue([]),
       countNodes: vi.fn().mockResolvedValue(0),
+      countNodeListRows: vi.fn().mockResolvedValue(0),
       getNodeById: vi.fn().mockResolvedValue(null),
       getNodesByIds: vi.fn().mockResolvedValue([]),
       clearMessages: vi.fn().mockResolvedValue(undefined),
