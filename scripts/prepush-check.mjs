@@ -279,6 +279,29 @@ export function runEslintOnChangedFiles(files, opts = {}) {
 }
 
 /**
+ * Fast oxlint pass on changed JS/TS (mirrors pre-commit). Failures are errors.
+ * @param {string[]} files
+ * @param {{ cwd?: string, spawnSyncFn?: typeof spawnSync }} [opts]
+ * @returns {number}
+ */
+export function runOxlintOnChangedFiles(files, opts = {}) {
+  const cwd = opts.cwd ?? ROOT;
+  const spawnSyncFn = opts.spawnSyncFn ?? spawnSync;
+  const lintTargets = files.filter((file) => JS_TS_RE.test(file));
+  if (lintTargets.length === 0) {
+    console.error('check:changed: skip oxlint (no changed JS/TS files)');
+    return 0;
+  }
+
+  const result = spawnSyncFn('pnpm', ['exec', 'oxlint', '--quiet', '--', ...lintTargets], {
+    cwd,
+    stdio: 'inherit',
+    shell: false,
+  });
+  return spawnExitCode(result.status, result.signal);
+}
+
+/**
  * @param {string[]} files
  * @param {{ cwd?: string, spawnSyncFn?: typeof spawnSync }} [opts]
  * @returns {number}
@@ -344,6 +367,9 @@ export function runCheckChanged(opts = {}) {
   if (code !== 0) return code;
 
   code = runEslintOnChangedFiles(files, { cwd, spawnSyncFn });
+  if (code !== 0) return code;
+
+  code = runOxlintOnChangedFiles(files, { cwd, spawnSyncFn });
   if (code !== 0) return code;
 
   const typecheck = spawnSyncFn('pnpm', ['run', 'typecheck'], {

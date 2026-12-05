@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/refs -- parked map freeze latch: hold last active nodes for marker prep */
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
@@ -28,6 +29,7 @@ import {
   latestPositionHistoryPoint,
   resolveNodeMapPosition,
 } from '../lib/coordUtils';
+import { setDebugSnapshotUiContext } from '../lib/debugSnapshotUiContext';
 import {
   filterDiagnosticRowsForProtocol,
   getRoutingRowForNode,
@@ -39,6 +41,10 @@ import type { OurPosition } from '../lib/gpsSource';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { homeCoordsForDistanceFilter } from '../lib/locationTrust';
 import { isMapChromeClick } from '../lib/map/isMapChromeClick';
+import {
+  applyMapNodeMarkerDensityCap,
+  MAP_NODE_MARKER_DENSITY_CAP,
+} from '../lib/map/mapNodeMarkerDensityCap';
 import { getMapOverlayColors } from '../lib/mapBasemapUtils';
 import { buildTraceRouteOverlay } from '../lib/mapTraceRouteOverlay';
 import type { RxPacketEntry } from '../lib/meshcore/meshcoreHookTypes';
@@ -646,7 +652,7 @@ function MapPanel(props: MapPanelProps) {
     props.meshcorePackets !== undefined ||
     props.meshtasticPackets !== undefined ||
     props.meshcomPackets !== undefined;
-  if (!supportsTraffic) return active ? <OverviewMapPanel {...props} showMapsDocs /> : null;
+  if (!supportsTraffic) return <OverviewMapPanel {...props} active={active} showMapsDocs />;
   const liveMapProtocol =
     props.meshcorePackets !== undefined
       ? 'meshcore'
@@ -695,7 +701,7 @@ function MapPanel(props: MapPanelProps) {
             onWindowNodeClick={props.onLiveWindowNodeClick}
           />
         )}
-        {active && !traffic && <OverviewMapPanel {...props} showMapsDocs={false} />}
+        {!traffic && <OverviewMapPanel {...props} active={active} showMapsDocs={false} />}
       </div>
     </div>
   );
@@ -718,6 +724,7 @@ function OverviewMapPanel({
   useFahrenheit = false,
   showMapsDocs = true,
   onSendPositionOnAir,
+  active = true,
 }: MapPanelProps & { showMapsDocs?: boolean }) {
   const { t } = useTranslation();
   const [sendPosBusy, setSendPosBusy] = useState(false);
@@ -968,15 +975,21 @@ function OverviewMapPanel({
 
   const ourPositionReference = useDiagnosticsStore((s) => s.ourPositionReference);
 
+  const liveNodesRef = useRef(nodes);
+  if (active) {
+    liveNodesRef.current = nodes;
+  }
+  const nodesForMapPrep = active ? nodes : liveNodesRef.current;
+
   const nodesWithPosition = useMemo(() => {
-    const homeNode = myNodeNum ? nodes.get(myNodeNum) : undefined;
+    const homeNode = myNodeNum ? nodesForMapPrep.get(myNodeNum) : undefined;
     const homeCoords = homeCoordsForDistanceFilter(homeNode, ourPositionReference, ourPosition);
     const maxKm =
       locationFilter.unit === 'miles'
         ? locationFilter.maxDistance * 1.60934
         : locationFilter.maxDistance;
 
-    return Array.from(nodes.values())
+    return Array.from(nodesForMapPrep.values())
       .flatMap((n) => {
         const displayPos =
           n.node_id === myNodeNum && ourPosition?.source === 'static'
@@ -1006,7 +1019,7 @@ function OverviewMapPanel({
       })
       .sort((a, b) => a.node_id - b.node_id);
   }, [
-    nodes,
+    nodesForMapPrep,
     myNodeNum,
     locationFilter,
     excludeMeshcoreContactTypesInMeshtastic,
@@ -1014,12 +1027,12 @@ function OverviewMapPanel({
     ourPosition,
     ourPositionReference,
   ]);
-  const nodesToRender = useMemo(() => {
+  const computedNodesToRender = useMemo(() => {
     const idSet = new Set(nodesWithPosition.map((n) => n.node_id));
     const out: MeshNode[] = [...nodesWithPosition];
     for (const nodeId of routingNodeIds) {
       if (idSet.has(nodeId)) continue;
-      const node = nodes.get(nodeId);
+      const node = nodesForMapPrep.get(nodeId);
       if (
         excludeMeshcoreContactTypesInMeshtastic &&
         meshcoreHwModelIsContactTypeLabel(node?.hw_model)
@@ -1033,14 +1046,17 @@ function OverviewMapPanel({
       idSet.add(nodeId);
       out.push({ ...node, latitude: displayPos.lat, longitude: displayPos.lon });
     }
-    return out.sort((a, b) => a.node_id - b.node_id);
+    out.sort((a, b) => a.node_id - b.node_id);
+    return applyMapNodeMarkerDensityCap(out, myNodeNum, MAP_NODE_MARKER_DENSITY_CAP);
   }, [
     nodesWithPosition,
     routingNodeIds,
-    nodes,
+    nodesForMapPrep,
     excludeMeshcoreContactTypesInMeshtastic,
     positionHistory,
+    myNodeNum,
   ]);
+  const nodesToRender = computedNodesToRender;
 
   const nodesWithStatus = useMemo(
     () =>
@@ -1159,6 +1175,11 @@ function OverviewMapPanel({
   }, [nodesToRender, nodeStaleThresholdMs, nodeOfflineThresholdMs]);
 
   const denseMapMarkers = nodesToRender.length > 200;
+  const mapMarkersHidden = Math.max(0, nodesWithPosition.length - nodesToRender.length);
+  useEffect(() => {
+    // OverviewMapPanel only mounts / stays interactive while the map is active.
+    setDebugSnapshotUiContext({ mapMarkersRendered: nodesToRender.length });
+  }, [nodesToRender.length]);
 
   const iconCreateFunction = useCallback(
     (cluster: { getChildCount(): number }) => {
@@ -1221,6 +1242,20 @@ function OverviewMapPanel({
               <span className="bg-ink-700 inline-block h-2 w-2 rounded-full" />
               {statusCounts.offline}
             </span>
+            {mapMarkersHidden > 0 ? (
+              <span
+                className="text-muted"
+                title={t('mapPanel.markersDensityCappedTitle', {
+                  shown: nodesToRender.length,
+                  total: nodesWithPosition.length,
+                })}
+              >
+                {t('mapPanel.markersDensityCapped', {
+                  shown: nodesToRender.length,
+                  total: nodesWithPosition.length,
+                })}
+              </span>
+            ) : null}
           </div>
         }
         controlsAfter={

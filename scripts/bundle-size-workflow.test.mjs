@@ -355,6 +355,19 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          const mqttNodeUpdateCoalescePad = 'x'.repeat(200);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/mqttNodeUpdateCoalesce.ts'),
+            [
+              'export const MQTT_NODE_UPDATE_COALESCE_MS = 75;',
+              'export function isMqttLastHeardOnlyCoalescable() { return false; }',
+              'export function forwardMqttNodeUpdateCoalesced() {}',
+              'export function flushMqttNodeUpdateCoalesce() {',
+              `  return 'mqtt-node-update-coalesce ${mqttNodeUpdateCoalescePad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
           // Mozilla translation CDN pins sibling — keep measured-index exclusion assertion happy.
           const translationManifestPad = 'x'.repeat(12_000);
           fs.writeFileSync(

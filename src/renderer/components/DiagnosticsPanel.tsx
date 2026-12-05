@@ -18,12 +18,7 @@ import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { formatRelativeOrIsoDate } from '@/renderer/lib/formatRelativeOrIsoDate';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 import { SpinnerIcon } from '@/renderer/lib/icons/spinnerIcon';
-import {
-  FOREIGN_LORA_WINDOW_MS,
-  type ForeignLoraDetection,
-  isRfForeignLoraHeard,
-  useDiagnosticsStore,
-} from '@/renderer/stores/diagnosticsStore';
+import { type ForeignLoraDetection, useDiagnosticsStore } from '@/renderer/stores/diagnosticsStore';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 import { DIAGNOSTICS_DOCS_URL } from '@/shared/docsSite';
 import { formatIsoDateTime } from '@/shared/formatIsoDate';
@@ -44,6 +39,10 @@ import {
   translateRoutingAnomalyType,
   translateRoutingRowDescription,
 } from '../lib/diagnostics/diagnosticsLabels';
+import {
+  capForeignLoraDiagnosticsDisplayList,
+  foreignLoraDiagnosticsListFromBySender,
+} from '../lib/diagnostics/foreignLoraDiagnosticsList';
 import {
   meshCongestionDetailLines,
   summarizeMeshCongestionAttribution,
@@ -72,19 +71,6 @@ import SetLocationCard from './SetLocationCard';
 import { CopyButton } from './ui/CopyButton';
 import { INPUT_BOX_CLASS } from './ui/formClasses';
 import { SettingsSection } from './ui/SettingsSection';
-
-function foreignLoraListFromBySender(
-  bySender: Map<string, ForeignLoraDetection> | undefined,
-  match: (d: ForeignLoraDetection) => boolean,
-): ForeignLoraDetection[] {
-  if (!bySender) return [];
-  const cutoff = Date.now() - FOREIGN_LORA_WINDOW_MS;
-  const list = [...bySender.values()].filter(
-    (d) => d.detectedAt >= cutoff && isRfForeignLoraHeard(d) && match(d),
-  );
-  list.sort((a, b) => b.detectedAt - a.detectedAt);
-  return list;
-}
 
 function isForeignLoraRfRow(r: DiagnosticRow): boolean {
   return r.kind === 'rf' && FOREIGN_LORA_RF_CONDITIONS.has(r.condition);
@@ -736,14 +722,22 @@ export default function DiagnosticsPanel({
   );
   const meshcoreHeardList = useMemo(
     () =>
-      foreignLoraListFromBySender(foreignLoraBySender, (d) => {
-        if (d.packetClass !== 'meshcore') return false;
-        return d.proximity === 'very-close' || d.proximity === 'nearby';
-      }),
+      capForeignLoraDiagnosticsDisplayList(
+        foreignLoraDiagnosticsListFromBySender(foreignLoraBySender, (d) => {
+          if (d.packetClass !== 'meshcore') return false;
+          return d.proximity === 'very-close' || d.proximity === 'nearby';
+        }),
+      ),
     [foreignLoraBySender],
   );
   const otherForeignList = useMemo(
-    () => foreignLoraListFromBySender(foreignLoraBySender, (d) => d.packetClass !== 'meshcore'),
+    () =>
+      capForeignLoraDiagnosticsDisplayList(
+        foreignLoraDiagnosticsListFromBySender(
+          foreignLoraBySender,
+          (d) => d.packetClass !== 'meshcore',
+        ),
+      ),
     [foreignLoraBySender],
   );
   const meshcoreRepeaterConflict = useDiagnosticsStore((s) =>
@@ -1692,7 +1686,9 @@ export default function DiagnosticsPanel({
         />
       )}
 
-      {/* Anomaly Table — LoRa mesh only; Reticulum-only rows live in ReticulumDiagnosticsSection */}
+      {/* Anomaly Table — LoRa mesh only; Reticulum-only rows live in ReticulumDiagnosticsSection.
+          Rows are age-pruned in diagnosticsStore (`pruneDiagnosticRowsByAge`); foreign LoRa tables
+          use a hot-recent window + FOREIGN_LORA_DIAGNOSTICS_DISPLAY_ROW_CAP for DOM safety. */}
       {showLoRaMeshDiagnostics && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">

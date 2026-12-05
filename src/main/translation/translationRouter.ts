@@ -121,6 +121,7 @@ export class TranslationRouter {
         text: request.text,
         engine: this.engineFiles(),
         models,
+        memoryConstrained: request.memoryConstrained === true,
       });
       if (!this.current(generation)) return { ok: false, reason: 'disabled' };
       if (typeof result.text !== 'string' || result.text.length > 32_768)

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import fs, { readFileSync } from 'fs';
 import { join } from 'path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ─── Source contract tests ────────────────────────────────────────────────────
 // These verify structural invariants that runtime mocking cannot easily cover
@@ -68,6 +68,14 @@ describe('log-service source contracts', () => {
     const broadcastIdx = LOG_SERVICE_SOURCE.indexOf('function broadcastLine(');
     const body = LOG_SERVICE_SOURCE.slice(broadcastIdx, broadcastIdx + 800);
     expect(body).toContain('isDestroyed()');
+  });
+
+  it('broadcastLine gates on log line interest and verbose-only levels', () => {
+    expect(LOG_SERVICE_SOURCE).toContain('function shouldBroadcastLogLineToRenderer(');
+    expect(LOG_SERVICE_SOURCE).toContain('getLogLineInterest() <= 0');
+    const broadcastIdx = LOG_SERVICE_SOURCE.indexOf('function broadcastLine(');
+    const body = LOG_SERVICE_SOURCE.slice(broadcastIdx, broadcastIdx + 400);
+    expect(body).toContain('shouldBroadcastLogLineToRenderer(level)');
   });
 
   it('rotateLogIfNeeded uses fs.promises.rename (not appendFile) for rotation', () => {
@@ -253,6 +261,58 @@ describe('formatLine proto token (source contract)', () => {
     // Channel heuristics only — full LOG_TAG_SCOPE stays out of the measured main bundle.
     expect(LOG_SERVICE_SOURCE).toContain('resolveLogProtocolFromChannel');
     expect(LOG_SERVICE_SOURCE).not.toContain('logProtocolScope');
+  });
+});
+
+describe('log line IPC interest', () => {
+  const send = vi.fn();
+  const mockWin = {
+    isDestroyed: () => false,
+    webContents: { send },
+  };
+
+  beforeEach(async () => {
+    send.mockClear();
+    const { resetLogLineInterestForTests } = await import('./logLineInterest');
+    resetLogLineInterestForTests();
+    const { setMainWindow, setVerboseLoggingEnabled } = await import('./log-service');
+    setMainWindow(mockWin as never);
+    setVerboseLoggingEnabled(true);
+    send.mockClear();
+  });
+
+  afterEach(async () => {
+    const { resetLogLineInterestForTests } = await import('./logLineInterest');
+    resetLogLineInterestForTests();
+    const { setMainWindow } = await import('./log-service');
+    setMainWindow(null);
+  });
+
+  it('does not send log:line when no renderer interest', async () => {
+    const { appendLine } = await import('./log-service');
+    appendLine('warn', 'test', 'hidden');
+    expect(send).not.toHaveBeenCalledWith('log:line', expect.anything());
+  });
+
+  it('sends warn when renderer registered interest', async () => {
+    const { adjustLogLineInterest } = await import('./logLineInterest');
+    const { appendLine } = await import('./log-service');
+    adjustLogLineInterest(1);
+    appendLine('warn', 'test', 'visible warn');
+    expect(send).toHaveBeenCalledWith(
+      'log:line',
+      expect.objectContaining({ level: 'warn', message: 'visible warn' }),
+    );
+  });
+
+  it('skips debug IPC when verbose is off even with interest', async () => {
+    const { adjustLogLineInterest } = await import('./logLineInterest');
+    const { appendLine, setVerboseLoggingEnabled } = await import('./log-service');
+    adjustLogLineInterest(1);
+    setVerboseLoggingEnabled(false);
+    send.mockClear();
+    appendLine('debug', 'test', 'verbose gated');
+    expect(send).not.toHaveBeenCalledWith('log:line', expect.anything());
   });
 });
 

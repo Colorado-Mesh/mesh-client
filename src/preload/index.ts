@@ -350,8 +350,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     getMessages: (identityId: string, channel?: number, limit?: number) =>
       ipcRenderer.invoke('db:getMessages', identityId, channel, limit),
-    getMeshtasticIdentityHydration: (identityId: string, messageLimit?: number) =>
-      ipcRenderer.invoke('db:getMeshtasticIdentityHydration', identityId, messageLimit),
+    getMeshtasticIdentityHydration: (
+      identityId: string,
+      messageLimit?: number,
+      nodeLimit?: number,
+    ) =>
+      ipcRenderer.invoke('db:getMeshtasticIdentityHydration', identityId, messageLimit, nodeLimit),
     claimLegacyMtMcIdentity: (protocol: 'meshtastic' | 'meshcore', identityId: string) =>
       ipcRenderer.invoke('db:claimLegacyMtMcIdentity', protocol, identityId),
     listMeshtasticDmPeers: (ownNodeId: number, limit?: number) =>
@@ -363,7 +367,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     saveNodePath: (nodeId: number, lastHeard: number, buffer: Buffer) =>
       ipcRenderer.invoke('db:saveNodePath', nodeId, lastHeard, buffer),
 
-    getNodes: () => ipcRenderer.invoke('db:getNodes'),
+    getNodes: (limit?: number) => ipcRenderer.invoke('db:getNodes', limit),
+    countNodes: () => ipcRenderer.invoke('db:countNodes'),
+    countNodeListRows: (protocol: 'meshtastic' | 'meshcore', identityId?: string) =>
+      ipcRenderer.invoke('db:countNodeListRows', protocol, identityId),
+    getNodeById: (nodeId: number) => ipcRenderer.invoke('db:getNodeById', nodeId),
+    getNodesByIds: (nodeIds: number[]) => ipcRenderer.invoke('db:getNodesByIds', nodeIds),
 
     clearMessages: (identityId: string) => ipcRenderer.invoke('db:clearMessages', identityId),
     clearNodes: () => ipcRenderer.invoke('db:clearNodes'),
@@ -586,6 +595,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
       rx_hops?: number | null;
       room_server_id?: number | null;
     }) => ipcRenderer.invoke('db:saveMeshcoreMessage', message),
+    saveMeshcoreMessages: (messages: Parameters<ElectronAPI['db']['saveMeshcoreMessages']>[0]) =>
+      ipcRenderer.invoke('db:saveMeshcoreMessages', messages),
+    saveMeshcoreMessagesSync: (
+      messages: Parameters<ElectronAPI['db']['saveMeshcoreMessagesSync']>[0],
+    ) =>
+      ipcRenderer.sendSync('db:saveMeshcoreMessagesSync', messages) as {
+        changes: number;
+      },
     getReticulumMessages: (identityId: string, limit?: number) =>
       ipcRenderer.invoke('db:getReticulumMessages', identityId, limit),
     searchReticulumMessages: (identityId: string, query: string, limit?: number) =>
@@ -620,6 +637,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     markStaleReticulumOutbound: (identityId: string, staleAfterMs?: number) =>
       ipcRenderer.invoke('db:markStaleReticulumOutbound', identityId, staleAfterMs),
     vacuumReticulumTables: () => ipcRenderer.invoke('db:vacuumReticulumTables'),
+    runMaintenance: () => ipcRenderer.invoke('db:runMaintenance'),
     getReticulumDestinations: () => ipcRenderer.invoke('db:getReticulumDestinations'),
     deleteReticulumDestination: (destinationHash: string) =>
       ipcRenderer.invoke('db:deleteReticulumDestination', destinationHash),
@@ -1117,6 +1135,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     getClientId: (protocol?: MeshProtocol, connectionId?: string): Promise<string> =>
       ipcRenderer.invoke('mqtt:getClientId', protocol, connectionId),
+    setBrokerRawInterest: (delta: 1 | -1) => ipcRenderer.invoke('mqtt:setBrokerRawInterest', delta),
     getCachedNodes: () => ipcRenderer.invoke('mqtt:getCachedNodes'),
     getChannelNameToIndex: () => ipcRenderer.invoke('mqtt:getChannelNameToIndex'),
     updateChannelKeys: (args: {
@@ -1788,7 +1807,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('http:preflight', host, tls),
     connect: (host: string, tls: boolean): Promise<void> =>
       ipcRenderer.invoke('http:connect', host, tls),
-    write: (bytes: number[]): Promise<void> => ipcRenderer.invoke('http:write', bytes),
+    write: (bytes: number[] | Uint8Array): Promise<void> => ipcRenderer.invoke('http:write', bytes),
     disconnect: (): Promise<void> => ipcRenderer.invoke('http:disconnect'),
     onData: (cb: (bytes: Uint8Array) => void): (() => void) => {
       const handler = (_: unknown, bytes: Uint8Array) => {
@@ -2366,6 +2385,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       return () => ipcRenderer.off('log:line', handler);
     },
     isVerboseEnabled: (): Promise<boolean> => ipcRenderer.invoke('log:isVerboseEnabled'),
+    setLineInterest: (delta: 1 | -1): Promise<number> =>
+      ipcRenderer.invoke('log:setLineInterest', delta),
     onVerboseChanged: (cb: (enabled: boolean) => void) => {
       const handler = (_: unknown, payload: { enabled?: boolean }) => {
         cb(payload?.enabled === true);

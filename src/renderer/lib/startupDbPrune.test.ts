@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   afterStartupDbPrune,
+  resetDbMaintenanceScheduleForTests,
   resetReticulumVacuumScheduleForTests,
   resetStartupDbPruneForTests,
   runSessionDbPrune,
   runStartupDbPrune,
+  scheduleDbMaintenanceIfNeeded,
   scheduleReticulumVacuumIfNeeded,
 } from './startupDbPrune';
 import { MESH_PROTOCOL_STORAGE_KEY } from './storedMeshProtocol';
@@ -222,6 +224,30 @@ describe('runStartupDbPrune', () => {
     await runSessionDbPrune({ exemptNodeIds: [] });
 
     expect(prunePosition.mock.calls[0]).toEqual([5]);
+  });
+});
+
+describe('scheduleDbMaintenanceIfNeeded', () => {
+  beforeEach(() => {
+    resetDbMaintenanceScheduleForTests();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    resetDbMaintenanceScheduleForTests();
+    vi.useRealTimers();
+  });
+
+  it('schedules idle maintenance once per session', async () => {
+    const runMaintenance = vi.fn().mockResolvedValue({ ok: true, durationMs: 1 });
+    vi.mocked(window.electronAPI.db).runMaintenance = runMaintenance;
+
+    scheduleDbMaintenanceIfNeeded();
+    scheduleDbMaintenanceIfNeeded();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await Promise.resolve();
+
+    expect(runMaintenance).toHaveBeenCalledTimes(1);
   });
 });
 

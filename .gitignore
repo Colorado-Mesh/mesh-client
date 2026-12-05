@@ -29,6 +29,7 @@ coverage/
 coverage-json/
 .vitest-reports/
 .eslintcache
+.cache/
 .context-os
 .hermes/
 .ori/

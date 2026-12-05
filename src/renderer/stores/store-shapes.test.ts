@@ -227,6 +227,7 @@ describe('store shape contracts', () => {
       expect(data).toMatchInlineSnapshot(`
         [
           "messages",
+          "orderedMessageIds",
         ]
       `);
     });

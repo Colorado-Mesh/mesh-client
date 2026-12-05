@@ -5,6 +5,7 @@ import { mergeAppSetting } from '../lib/appSettingsStorage';
 import { nextChatReceivedAt, resetChatReceiptClockForTests } from '../lib/chatReceiveOrder';
 import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import { packetRouter } from '../lib/drivers/PacketRouter';
+import { resetCoalescedMeshcoreMessageWritesForTests } from '../lib/ingest/coalescedMeshcoreMessageWrites';
 import { attachMeshcoreIngest } from '../lib/ingest/meshcoreIngest';
 import { resetHeardRepeatWindowsForTests } from '../lib/meshcore/heardRepeatTracker';
 import { armMeshcoreDmAckPending } from '../lib/meshcore/meshcoreDmAckRuntime';
@@ -212,8 +213,18 @@ describe('useSendMessage', () => {
     useNodeStore.setState({ nodes: {} });
     useRelayCoverageStore.setState({ coverage: {} });
     resetHeardRepeatWindowsForTests();
+    resetCoalescedMeshcoreMessageWritesForTests();
     vi.mocked(connectionDriver.getHandle).mockReturnValue(null);
-    vi.spyOn(window.electronAPI.db, 'saveMeshcoreMessage').mockResolvedValue(undefined);
+    const saveMeshcoreMessage = vi
+      .spyOn(window.electronAPI.db, 'saveMeshcoreMessage')
+      .mockResolvedValue(undefined);
+    // Vitest coalesce path prefers saveMeshcoreMessages; fan out so existing single-row asserts hold.
+    vi.spyOn(window.electronAPI.db, 'saveMeshcoreMessages').mockImplementation(async (rows) => {
+      for (const row of rows) {
+        await saveMeshcoreMessage(row);
+      }
+      return { changes: rows.length };
+    });
   });
 
   it.each(['linux', 'darwin', 'win32'] as const)(
@@ -1403,8 +1414,17 @@ describe('own MeshCore sends save their receipt', () => {
     useMessageStore.setState({ messages: {} });
     useNodeStore.setState({ nodes: {} });
     setMeshcoreDmAckPendingImpl(() => undefined);
+    resetCoalescedMeshcoreMessageWritesForTests();
     vi.mocked(connectionDriver.getHandle).mockReturnValue({ kind: 'rf' });
-    vi.spyOn(window.electronAPI.db, 'saveMeshcoreMessage').mockResolvedValue(undefined);
+    const saveMeshcoreMessage = vi
+      .spyOn(window.electronAPI.db, 'saveMeshcoreMessage')
+      .mockResolvedValue(undefined);
+    vi.spyOn(window.electronAPI.db, 'saveMeshcoreMessages').mockImplementation(async (rows) => {
+      for (const row of rows) {
+        await saveMeshcoreMessage(row);
+      }
+      return { changes: rows.length };
+    });
     // Receipts run ahead of the wall clock after a set-back (or a same-millisecond backlog), so
     // a saved stamp of Date.now() would not hold the place the live row has.
     nextChatReceivedAt(Date.now() + HOUR);
@@ -1412,6 +1432,7 @@ describe('own MeshCore sends save their receipt', () => {
 
   afterEach(() => {
     resetChatReceiptClockForTests();
+    resetCoalescedMeshcoreMessageWritesForTests();
     vi.mocked(connectionDriver.getHandle).mockReturnValue(null);
   });
 

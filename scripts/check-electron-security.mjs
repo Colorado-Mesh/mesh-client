@@ -88,8 +88,9 @@ function checkFile(filePath) {
       }
     }
 
-    // Check for will-navigate handler (look at full handler block)
-    if (line.includes('will-navigate')) {
+    // Check for will-navigate handler (look at full handler block).
+    // Require the event registration form so comments / did-navigate do not match.
+    if (/on\(\s*['"]will-navigate['"]/.test(line)) {
       const block = lines.slice(i, i + 5).join('\n');
       if (!block.includes('preventDefault')) {
         warn('will-navigate handler should call preventDefault()', lineNum);

@@ -158,6 +158,12 @@ describe('run-dev', () => {
       [],
       'translationmanifest',
     ],
+    [
+      'src/main/mqttNodeUpdateCoalesce.ts',
+      'mqtt-node-update-coalesce.js',
+      ['electron'],
+      'mqttcoalesce',
+    ],
   ])(
     'builds %s beside index.js with the same externals as the packaged build',
     (entry, outfile, externals, name) => {

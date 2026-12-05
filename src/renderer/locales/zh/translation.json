@@ -541,7 +541,8 @@
     "verboseLoggingDesc": "默认情况下处于关闭状态，因此导出文件保持较小。开启，重现问题，然后导出为GitHub。提交问题时，请引用日志中的任何 mcL#### 代码。",
     "verboseLoggingSupportHint": "对于难以重现的错误，请在“应用”→“日志”面板下启用“将调试和信息写入日志文件”，重现问题，然后“导出”。支持导出始终包含完整的磁盘日志。在提交问题时，请引用所有 mcL#### 代码。",
     "reachCheckSection": "Reach check",
-    "clearAllLocalDataConfirmEveryProfile": "这将永久删除每个网状网络配置文件中的所有本地消息，以及节点、无线网络探测会话和缓存的会话数据。此操作无法撤消。"
+    "clearAllLocalDataConfirmEveryProfile": "这将永久删除每个网状网络配置文件中的所有本地消息，以及节点、无线网络探测会话和缓存的会话数据。此操作无法撤消。",
+    "memoryProfileConstrainedNote": "受限内存配置文件处于活动状态（高工作集估计、低设备内存提示或支持覆盖）。 Nomad 和天气缓存使用较柔和的地形；上限可能会在未来版本中收紧。"
   },
   "aria": {
     "closeDialog": "关闭对话框",
@@ -3055,7 +3056,9 @@
     "meshcomSendPositionAria": "通过无线电向网关和 MeshMap 发送 MeshCom 位置",
     "meshcomSendPositionHint": "将已知坐标推送至节点（如果可用），并发送--sendpos，以便网关可以上传至MeshMap。",
     "meshcomSendPositionSent": "位置指令已发送至MeshCom节点。",
-    "meshcomSendPositionFailed": "无法发送位置：{{message}}"
+    "meshcomSendPositionFailed": "无法发送位置：{{message}}",
+    "markersDensityCapped": "{{total}} 的 {{shown}}",
+    "markersDensityCappedTitle": "显示 {{total}} 定位节点的 {{shown}}（密度上限；保留自身和收藏夹）"
   },
   "meshCongestion": {
     "blockTitle": "为什么您会看到重复的流量",
@@ -4275,7 +4278,11 @@
     "buttonExport": "导出",
     "exportMenuLabel": "导出格式",
     "youBadge": "你",
-    "meshcomHardwareType": "MeshCom 硬件（来自空中 hw_id）"
+    "meshcomHardwareType": "MeshCom 硬件（来自空中 hw_id）",
+    "partialHydrateBanner": "显示 {{total}} 已保存节点的 {{loaded}}（最新的在前，加上收藏夹）。搜索和过滤器适用于加载的集合。",
+    "loadOlderNodes": "从数据库加载旧节点",
+    "buttonLoadOlderNodes": "加载较旧的",
+    "loadOlderNodesFailed": "无法从数据库加载旧节点。"
   },
   "nomadNetwork": {
     "showBrowser": "显示浏览器",

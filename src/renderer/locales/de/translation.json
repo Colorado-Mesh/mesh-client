@@ -541,7 +541,8 @@
     "verboseLoggingDesc": "Standardmäßig deaktiviert, damit die Exporte klein bleiben. Aktivieren Sie die Option, reproduzieren Sie das Problem und exportieren Sie dann für GitHub. Geben Sie beim Melden eines Problems alle mcL####-Codes aus dem Protokoll an.",
     "verboseLoggingSupportHint": "Bei schwer zu reproduzierenden Fehlern aktivieren Sie unter App → Protokoll-Panel die Option „Debug- und Info-Daten in die Protokolldatei schreiben“, reproduzieren Sie das Problem und klicken Sie dann auf „Exportieren“. Support-Exporte enthalten immer das vollständige Protokoll auf dem Datenträger. Geben Sie alle mcL####-Codes an, wenn Sie ein Problem melden.",
     "reachCheckSection": "Reach check",
-    "clearAllLocalDataConfirmEveryProfile": "Dadurch werden ALLE lokalen Nachrichten in jedem Mesh-Profil sowie Knoten, Wardriving-Sitzungen und zwischengespeicherte Sitzungsdaten dauerhaft gelöscht. Diese Aktion kann NICHT rückgängig gemacht werden."
+    "clearAllLocalDataConfirmEveryProfile": "Dadurch werden ALLE lokalen Nachrichten in jedem Mesh-Profil sowie Knoten, Wardriving-Sitzungen und zwischengespeicherte Sitzungsdaten dauerhaft gelöscht. Diese Aktion kann NICHT rückgängig gemacht werden.",
+    "memoryProfileConstrainedNote": "Das eingeschränkte Speicherprofil ist aktiv (hohe Arbeitssatzschätzung, Hinweis auf niedrigen Gerätespeicher oder Support-Überschreibung). Nomad und Wetter-Caches verwenden ein weicheres Relief; Die Obergrenzen könnten in einer zukünftigen Version verschärft werden."
   },
   "aria": {
     "closeDialog": "Schließen Dialog",
@@ -3055,7 +3056,9 @@
     "meshcomSendPositionAria": "Senden Sie die MeshCom-Position über Funk an Gateways und MeshMap",
     "meshcomSendPositionHint": "Überträgt bekannte Koordinaten an den Knoten (sofern verfügbar) und sendet --sendpos, damit ein Gateway sie auf MeshMap hochladen kann.",
     "meshcomSendPositionSent": "Positionsbefehl an den MeshCom-Knoten gesendet.",
-    "meshcomSendPositionFailed": "Position konnte nicht gesendet werden: {{message}}"
+    "meshcomSendPositionFailed": "Position konnte nicht gesendet werden: {{message}}",
+    "markersDensityCapped": "{{shown}} von {{total}}",
+    "markersDensityCappedTitle": "Zeigt {{shown}} von {{total}} positionierten Knoten (Dichteobergrenze; ​​selbst und Favoriten bleiben erhalten)"
   },
   "meshCongestion": {
     "blockTitle": "Warum Sie doppelten Traffic sehen",
@@ -4275,7 +4278,11 @@
     "buttonExport": "Exportieren",
     "exportMenuLabel": "Exportformate",
     "youBadge": "Du",
-    "meshcomHardwareType": "MeshCom-Hardware (von on-air hw_id)"
+    "meshcomHardwareType": "MeshCom-Hardware (von on-air hw_id)",
+    "partialHydrateBanner": "Zeigt {{loaded}} von {{total}} gespeicherten Knoten (neueste zuerst, plus Favoriten). Suche und Filter gelten für den geladenen Satz.",
+    "loadOlderNodes": "Laden Sie ältere Knoten aus der Datenbank",
+    "buttonLoadOlderNodes": "Ältere laden",
+    "loadOlderNodesFailed": "Ältere Knoten konnten nicht aus der Datenbank geladen werden."
   },
   "nomadNetwork": {
     "showBrowser": "Browser anzeigen",

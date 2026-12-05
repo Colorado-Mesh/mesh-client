@@ -28,6 +28,7 @@ describe('renderer origin cutover (source contract)', () => {
     expect(privileges).not.toContain('bypassCSP');
     const ready = INDEX_SOURCE.slice(INDEX_SOURCE.indexOf('void app\n  .whenReady()'));
     expect(ready.indexOf('initDatabase()')).toBeLessThan(ready.indexOf('protocol.handle('));
+    expect(ready.indexOf('initDatabase()')).toBeLessThan(ready.indexOf('createWindow()'));
     expect(ready.indexOf('createRendererOriginProtocolHandler')).toBeLessThan(
       ready.indexOf('createWindow()'),
     );
@@ -151,6 +152,37 @@ describe('IPC payload size limits (source contract)', () => {
     expect(TCP_BRIDGE_SOURCE).toMatch(/bytes\.length > TCP_BRIDGE_WRITE_MAX_BYTES/);
     expect(INDEX_SOURCE).toMatch(/data\.length > HTTP_WRITE_TO_RADIO_MAX_BYTES/);
     expect(INDEX_SOURCE).toMatch(/http:write: byte values must be integers 0-255/);
+    expect(INDEX_SOURCE).toContain('normalizeHttpWritePayload');
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('mqtt:setBrokerRawInterest'");
+    expect(INDEX_SOURCE).toContain('getMqttBrokerRawInterest() <= 0');
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('log:setLineInterest'");
+    expect(INDEX_SOURCE).toContain('if (data instanceof Uint8Array)');
+    // Reset after committed main-frame navigation (not did-start-navigation — cancelable).
+    expect(INDEX_SOURCE).toContain("win.webContents.on('did-navigate'");
+    expect(INDEX_SOURCE).toMatch(
+      /win\.webContents\.on\('did-navigate'[\s\S]{0,200}resetLogLineInterest\(\)/,
+    );
+    expect(INDEX_SOURCE).toMatch(
+      /win\.webContents\.on\('did-navigate'[\s\S]{0,200}resetMqttBrokerRawInterest\(\)/,
+    );
+    expect(INDEX_SOURCE).not.toMatch(
+      /win\.webContents\.on\('did-start-navigation'[\s\S]{0,200}resetLogLineInterest\(\)/,
+    );
+    expect(INDEX_SOURCE).toContain("ipcMain.on('db:saveMeshcoreMessagesSync'");
+    expect(PRELOAD_SOURCE).toContain("ipcRenderer.sendSync('db:saveMeshcoreMessagesSync'");
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('db:countNodeListRows'");
+    expect(PRELOAD_SOURCE).toContain("ipcRenderer.invoke('db:countNodeListRows'");
+  });
+});
+
+describe('MQTT renderer fan-out (source contract)', () => {
+  it('forwards mqtt:message 1:1 without interest gating', () => {
+    const handlerIdx = INDEX_SOURCE.indexOf("mqttManager.on('message',");
+    expect(handlerIdx).toBeGreaterThan(-1);
+    const body = INDEX_SOURCE.slice(handlerIdx, handlerIdx + 220);
+    expect(body).toContain("webContents.send('mqtt:message', m)");
+    expect(body).not.toContain('getMqttBrokerRawInterest');
+    expect(body).not.toContain('forwardMqttNodeUpdateCoalesced');
   });
 });
 
@@ -1201,6 +1233,25 @@ describe('Native crash observability (source contract)', () => {
 });
 
 describe('Long-session maintenance (source contract)', () => {
+  it('registers idle db maintenance IPC', () => {
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('db:runMaintenance'");
+    expect(INDEX_SOURCE).toContain("assertIpcSender(event, 'db:runMaintenance')");
+    expect(INDEX_SOURCE).toContain('runDatabaseMaintenance(db)');
+  });
+
+  it('registers staged node hydrate + lazy lookup IPC', () => {
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('db:getNodeById'");
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('db:getNodesByIds'");
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('db:countNodes'");
+    expect(INDEX_SOURCE).toContain('SELECT COUNT(*) AS count FROM nodes');
+  });
+
+  it('gates mqtt:brokerRaw on renderer interest refcount', () => {
+    expect(INDEX_SOURCE).toContain("mqttManager.on('brokerRaw'");
+    expect(INDEX_SOURCE).toContain('getMqttBrokerRawInterest()');
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('mqtt:setBrokerRawInterest'");
+  });
+
   it('exposes process uptime IPC for restart nudge', () => {
     expect(INDEX_SOURCE).toContain("'app:getProcessUptimeSec'");
   });

@@ -960,6 +960,10 @@ export function attachMeshtasticRuntimeWireEffects(
   // Device log records → deviceStore via protocol; foreign-LoRa and SDK routing
   // error parsing run from the PacketRouter `device_log` listener attached above.
   // Main-process log lines are not a protocol event, so they stay subscribed here.
+  // Keep log:line interest while this subscriber is live (LogPanel alone is not enough).
+  void window.electronAPI.log.setLineInterest(1).catch((e: unknown) => {
+    console.debug('[meshtasticRuntimeWireEffects] setLineInterest failed ' + errLikeToLogString(e));
+  });
   const unsubForeignLoraLogLine = window.electronAPI.log.onLine((entry) => {
     if (isForeignLoraLogCandidate(entry.message)) {
       applyMeshtasticForeignLoraFromLog(entry.message);
@@ -967,7 +971,14 @@ export function attachMeshtasticRuntimeWireEffects(
     applySdkRoutingErrorFromLog(entry.message);
   });
   unsubscribesRef.current.push(
-    unsubForeignLoraLogLine,
+    () => {
+      unsubForeignLoraLogLine();
+      void window.electronAPI.log.setLineInterest(-1).catch((e: unknown) => {
+        console.debug(
+          '[meshtasticRuntimeWireEffects] clearLineInterest failed ' + errLikeToLogString(e),
+        );
+      });
+    },
     installMeshtasticSdkRoutingErrorConsoleHook(applySdkRoutingErrorFromLog),
     installMeshtasticSdkRoutingErrorUnhandledRejectionHandler(applySdkRoutingErrorFromRejection),
   );

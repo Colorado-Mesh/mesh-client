@@ -55,6 +55,9 @@ export function validateTranslationRequest(value: unknown): TranslationRequest {
     mode: value.mode === 'auto' ? 'auto' : 'manual',
     ...('source' in value && isTranslationLanguage(value.source) ? { source: value.source } : {}),
     ...('provider' in value && value.provider === 'libre' ? { provider: 'libre' as const } : {}),
+    ...('memoryConstrained' in value && value.memoryConstrained === true
+      ? { memoryConstrained: true as const }
+      : {}),
   };
 }
 

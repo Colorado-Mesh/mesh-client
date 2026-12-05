@@ -11,6 +11,8 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "sourceMap": true,
+    "incremental": true,
+    "tsBuildInfoFile": ".cache/tsconfig.main.tsbuildinfo",
     "outDir": "dist",
     "baseUrl": ".",
     "paths": {

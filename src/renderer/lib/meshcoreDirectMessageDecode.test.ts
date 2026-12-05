@@ -1,9 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { addIdentity } from '../stores/identityStore';
 import { useMessageStore } from '../stores/messageStore';
 import { useNodeStore } from '../stores/nodeStore';
 import { packetRouter } from './drivers/PacketRouter';
+import {
+  flushMeshcoreMessageWrites,
+  resetCoalescedMeshcoreMessageWritesForTests,
+} from './ingest/coalescedMeshcoreMessageWrites';
 import { attachMeshcoreIngest } from './ingest/meshcoreIngest';
 import { registerMeshcorePubKey } from './meshcore/meshcorePubKeyRegistry';
 import {
@@ -190,10 +194,16 @@ describe('decodeMeshcoreDirectMessageEvents', () => {
 
 describe('dispatchMeshcoreWaitingContactMessage', () => {
   const saveMeshcoreMessage = vi.fn().mockResolvedValue(undefined);
+  const saveMeshcoreMessages = vi.fn().mockResolvedValue({ changes: 0 });
 
   beforeEach(() => {
+    resetCoalescedMeshcoreMessageWritesForTests();
     vi.spyOn(window.electronAPI.db, 'saveMeshcoreMessage').mockImplementation(saveMeshcoreMessage);
+    vi.spyOn(window.electronAPI.db, 'saveMeshcoreMessages').mockImplementation(
+      saveMeshcoreMessages,
+    );
     saveMeshcoreMessage.mockClear();
+    saveMeshcoreMessages.mockClear();
     useMessageStore.setState({ messages: {} });
     useNodeStore.setState({ nodes: {}, traceRoutes: {}, waypoints: {}, neighborInfo: {} });
     addIdentity({
@@ -206,7 +216,22 @@ describe('dispatchMeshcoreWaitingContactMessage', () => {
     });
   });
 
-  it('persists event-131 room backlog through PacketRouter when identity is bound', () => {
+  afterEach(async () => {
+    await flushMeshcoreMessageWrites();
+    resetCoalescedMeshcoreMessageWritesForTests();
+  });
+
+  function persistedPayloads(): string[] {
+    const fromBatch = saveMeshcoreMessages.mock.calls.flatMap((call) =>
+      (call[0] as { payload?: string }[]).map((row) => row.payload ?? ''),
+    );
+    const fromSingle = saveMeshcoreMessage.mock.calls.map(
+      (call) => (call[0] as { payload?: string }).payload ?? '',
+    );
+    return [...fromBatch, ...fromSingle];
+  }
+
+  it('persists event-131 room backlog through PacketRouter when identity is bound', async () => {
     const roomPubKey = Uint8Array.from({ length: 32 }, (_, i) => i + 30);
     const authorPubKey = Uint8Array.from({ length: 32 }, (_, i) => i + 40);
     const roomId = pubkeyToNodeId(roomPubKey);
@@ -266,13 +291,17 @@ describe('dispatchMeshcoreWaitingContactMessage', () => {
 
     const storeId = meshcoreRoomMessageId(roomId, 1_700_000_200, authorId, 'Sync replay post');
     expect(useMessageStore.getState().messages[ID][storeId].payload).toBe('Sync replay post');
-    expect(saveMeshcoreMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        room_server_id: roomId,
-        channel_idx: -2,
-        payload: 'Sync replay post',
-      }),
+    await flushMeshcoreMessageWrites();
+    expect(persistedPayloads()).toContain('Sync replay post');
+    const rows = saveMeshcoreMessages.mock.calls.flatMap(
+      (call) => call[0] as { room_server_id?: number; channel_idx?: number; payload?: string }[],
     );
+    expect(
+      rows.some(
+        (r) =>
+          r.payload === 'Sync replay post' && r.room_server_id === roomId && r.channel_idx === -2,
+      ),
+    ).toBe(true);
   });
 
   it('strips binary prefix on event-131 replay without txtType (official app path)', () => {
@@ -373,7 +402,7 @@ describe('dispatchMeshcoreWaitingContactMessage', () => {
       .map((m) => ({ payload: m.payload, rxHops: m.rxHops }));
   }
 
-  it('keeps two different DMs from one contact in the same second as two rows', () => {
+  it('keeps two different DMs from one contact in the same second as two rows', async () => {
     const sender = dmSender(60);
     deliverDms(sender, [
       { text: 'first of two', senderTimestamp: 1_700_000_400, pathLen: 1 },
@@ -384,12 +413,8 @@ describe('dispatchMeshcoreWaitingContactMessage', () => {
       { payload: 'first of two', rxHops: meshcoreCompanionRxPathLenToHopCount(1) },
       { payload: 'second of two', rxHops: meshcoreCompanionRxPathLenToHopCount(3) },
     ]);
-    expect(saveMeshcoreMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ payload: 'first of two' }),
-    );
-    expect(saveMeshcoreMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ payload: 'second of two' }),
-    );
+    await flushMeshcoreMessageWrites();
+    expect(persistedPayloads()).toEqual(expect.arrayContaining(['first of two', 'second of two']));
   });
 
   it('merges a repeat delivery of the same DM into one row', () => {

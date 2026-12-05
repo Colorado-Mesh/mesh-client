@@ -123,11 +123,16 @@ export interface MessageRecord {
 
 interface MessageStoreState {
   messages: Record<IdentityId, Record<string, MessageRecord>>;
+  /** Per-identity message ids in {@link compareChatReceiveOrderLocalIdTie} order (chat display). */
+  orderedMessageIds: Record<IdentityId, string[]>;
 }
 
 const defaultState: MessageStoreState = {
   messages: {},
+  orderedMessageIds: {},
 };
+
+const EMPTY_ORDERED_MESSAGE_IDS: string[] = [];
 
 export const useMessageStore = create<MessageStoreState>()(() => defaultState);
 
@@ -226,15 +231,118 @@ function messageRecordFieldsEqual(a: MessageRecord, b: MessageRecord): boolean {
   return true;
 }
 
+function buildOrderedMessageIds(bucket: Record<string, MessageRecord>): string[] {
+  return Object.values(bucket)
+    .sort(compareChatReceiveOrderLocalIdTie)
+    .map((message) => message.id);
+}
+
+function orderedMessageIdsNeedRebuild(
+  orderedIds: string[] | undefined,
+  bucket: Record<string, MessageRecord>,
+): boolean {
+  if (!orderedIds) return true;
+  const keys = Object.keys(bucket);
+  if (orderedIds.length !== keys.length) return true;
+  for (const id of orderedIds) {
+    if (!Object.hasOwn(bucket, id)) return true;
+  }
+  return false;
+}
+
+function priorOrderedMessageIds(
+  state: MessageStoreState,
+  identityId: IdentityId,
+  bucket: Record<string, MessageRecord>,
+): string[] {
+  const cached = state.orderedMessageIds[identityId];
+  if (cached && !orderedMessageIdsNeedRebuild(cached, bucket)) return cached;
+  return buildOrderedMessageIds(bucket);
+}
+
+function messageReceiveOrderKeysEqual(a: MessageRecord, b: MessageRecord): boolean {
+  return (
+    a.id === b.id &&
+    a.receivedAt === b.receivedAt &&
+    a.timestamp === b.timestamp &&
+    a.localOrder === b.localOrder
+  );
+}
+
+function insertMessageIdInReceiveOrder(
+  orderedIds: string[],
+  id: string,
+  bucket: Record<string, MessageRecord>,
+): string[] {
+  const record = bucket[id];
+  if (!record) return orderedIds;
+  let lo = 0;
+  let hi = orderedIds.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const other = bucket[orderedIds[mid]];
+    if (!other || compareChatReceiveOrderLocalIdTie(record, other) > 0) lo = mid + 1;
+    else hi = mid;
+  }
+  const next = orderedIds.slice();
+  next.splice(lo, 0, id);
+  return next;
+}
+
+function removeIdsFromOrderedMessageIds(
+  orderedIds: string[],
+  removedIds: readonly string[],
+): string[] {
+  if (removedIds.length === 0) return orderedIds;
+  const removed = new Set(removedIds);
+  const next = orderedIds.filter((id) => !removed.has(id));
+  return next.length === orderedIds.length ? orderedIds : next;
+}
+
+function orderedMessageIdsAfterInPlaceUpdate(
+  state: MessageStoreState,
+  identityId: IdentityId,
+  existing: MessageRecord,
+  nextRecord: MessageRecord,
+  nextBucket: Record<string, MessageRecord>,
+): string[] {
+  const prevOrdered = state.orderedMessageIds[identityId];
+  if (
+    messageReceiveOrderKeysEqual(existing, nextRecord) &&
+    prevOrdered &&
+    !orderedMessageIdsNeedRebuild(prevOrdered, nextBucket)
+  ) {
+    return prevOrdered;
+  }
+  const base = priorOrderedMessageIds(state, identityId, state.messages[identityId] ?? {});
+  const without = base.filter((id) => id !== nextRecord.id);
+  return insertMessageIdInReceiveOrder(without, nextRecord.id, nextBucket);
+}
+
 function mergeIdentityMessages(
   state: MessageStoreState,
   identityId: IdentityId,
   nextBucket: Record<string, MessageRecord>,
+  nextOrderedIds: string[],
 ): MessageStoreState {
-  if (state.messages[identityId] === nextBucket) return state;
+  const prevBucket = state.messages[identityId];
+  const prevOrdered = state.orderedMessageIds[identityId];
+  if (prevBucket === nextBucket && prevOrdered === nextOrderedIds) return state;
   return {
     messages: Object.assign({}, state.messages, { [identityId]: nextBucket }),
+    orderedMessageIds: Object.assign({}, state.orderedMessageIds, { [identityId]: nextOrderedIds }),
   };
+}
+
+/** Hook helper: use store cache when valid; otherwise sort once in `useMemo` (not in a store selector). */
+export function resolveOrderedMessageIdsForDisplay(
+  bucket: Record<string, MessageRecord> | undefined,
+  cached: string[] | undefined,
+): readonly string[] {
+  if (!bucket) return EMPTY_ORDERED_MESSAGE_IDS;
+  if (Object.keys(bucket).length === 0) return EMPTY_ORDERED_MESSAGE_IDS;
+  if (cached && !orderedMessageIdsNeedRebuild(cached, bucket)) return cached;
+  return buildOrderedMessageIds(bucket);
 }
 
 export function isGroupChannelRecord(
@@ -447,15 +555,31 @@ export function addMessage(identityId: IdentityId, incoming: MessageRecord): voi
     const grown = { ...byIdentity, [message.id]: message };
     if (!existing) {
       inserted = message;
+      let nextOrdered = insertMessageIdInReceiveOrder(
+        priorOrderedMessageIds(s, identityId, byIdentity),
+        message.id,
+        grown,
+      );
       const trimmed = trimIdentityBucketToNewest(
         grown,
         resolveLiveMessageCap(identityId),
         getIdentity(identityId)?.protocol.type,
       );
       evictedIds = trimmed.evictedIds;
-      return mergeIdentityMessages(s, identityId, trimmed.next);
+      nextOrdered = removeIdsFromOrderedMessageIds(nextOrdered, evictedIds);
+      if (orderedMessageIdsNeedRebuild(nextOrdered, trimmed.next)) {
+        nextOrdered = buildOrderedMessageIds(trimmed.next);
+      }
+      return mergeIdentityMessages(s, identityId, trimmed.next, nextOrdered);
     }
-    return mergeIdentityMessages(s, identityId, grown);
+    const nextOrdered = orderedMessageIdsAfterInPlaceUpdate(
+      s,
+      identityId,
+      existing,
+      message,
+      grown,
+    );
+    return mergeIdentityMessages(s, identityId, grown, nextOrdered);
   });
   cleanupEvictedLiveMessages(identityId, evictedIds);
   if (inserted && useMessageStore.getState().messages[identityId]?.[inserted.id]) {
@@ -495,15 +619,25 @@ export function upsertMessage(
     const grown = { ...byIdentity, [message.id]: merged };
     if (!existing) {
       inserted = merged;
+      let nextOrdered = insertMessageIdInReceiveOrder(
+        priorOrderedMessageIds(s, identityId, byIdentity),
+        message.id,
+        grown,
+      );
       const trimmed = trimIdentityBucketToNewest(
         grown,
         resolveLiveMessageCap(identityId),
         getIdentity(identityId)?.protocol.type,
       );
       evictedIds = trimmed.evictedIds;
-      return mergeIdentityMessages(s, identityId, trimmed.next);
+      nextOrdered = removeIdsFromOrderedMessageIds(nextOrdered, evictedIds);
+      if (orderedMessageIdsNeedRebuild(nextOrdered, trimmed.next)) {
+        nextOrdered = buildOrderedMessageIds(trimmed.next);
+      }
+      return mergeIdentityMessages(s, identityId, trimmed.next, nextOrdered);
     }
-    return mergeIdentityMessages(s, identityId, grown);
+    const nextOrdered = orderedMessageIdsAfterInPlaceUpdate(s, identityId, existing, merged, grown);
+    return mergeIdentityMessages(s, identityId, grown, nextOrdered);
   });
   cleanupEvictedLiveMessages(identityId, evictedIds);
   if (inserted && useMessageStore.getState().messages[identityId]?.[inserted.id]) {
@@ -561,7 +695,7 @@ export function upsertMessageRecordsForIdentity(
       changed = true;
     }
     if (!changed) return s;
-    return mergeIdentityMessages(s, identityId, byIdentity);
+    return mergeIdentityMessages(s, identityId, byIdentity, buildOrderedMessageIds(byIdentity));
   });
 }
 
@@ -597,7 +731,7 @@ export function replaceMessageRecordsForIdentity(
         if (identical) return s;
       }
     }
-    return mergeIdentityMessages(s, identityId, byIdentity);
+    return mergeIdentityMessages(s, identityId, byIdentity, buildOrderedMessageIds(byIdentity));
   });
 }
 
@@ -630,7 +764,7 @@ export function mergeMessageRecordsFromDbForIdentity(
       }
     }
     if (!changed) return s;
-    return mergeIdentityMessages(s, identityId, byIdentity);
+    return mergeIdentityMessages(s, identityId, byIdentity, buildOrderedMessageIds(byIdentity));
   });
 }
 
@@ -652,7 +786,15 @@ export function pruneMessageRecordsForIdentityByChannel(
       next[id] = message;
     }
     if (!removed) return s;
-    return mergeIdentityMessages(s, identityId, next);
+    const prevOrdered = s.orderedMessageIds[identityId];
+    const nextOrdered =
+      prevOrdered && !orderedMessageIdsNeedRebuild(prevOrdered, next)
+        ? removeIdsFromOrderedMessageIds(
+            prevOrdered,
+            Object.keys(byIdentity).filter((id) => !Object.hasOwn(next, id)),
+          )
+        : buildOrderedMessageIds(next);
+    return mergeIdentityMessages(s, identityId, next, nextOrdered);
   });
 }
 
@@ -677,7 +819,13 @@ export function renameMessageId(identityId: IdentityId, fromId: string, toId: st
     if (fromId === toId) {
       const updated = { ...existing, id: toId };
       if (messageRecordFieldsEqual(existing, updated)) return s;
-      return mergeIdentityMessages(s, identityId, { ...byIdentity, [toId]: updated });
+      const nextBucket = { ...byIdentity, [toId]: updated };
+      return mergeIdentityMessages(
+        s,
+        identityId,
+        nextBucket,
+        orderedMessageIdsAfterInPlaceUpdate(s, identityId, existing, updated, nextBucket),
+      );
     }
     const rest = omitRecordKey(byIdentity, fromId);
     const target = byIdentity[toId];
@@ -709,11 +857,30 @@ export function renameMessageId(identityId: IdentityId, fromId: string, toId: st
           : {}),
       };
       if (messageRecordFieldsEqual(target, merged)) {
-        return mergeIdentityMessages(s, identityId, rest);
+        const prevOrdered = s.orderedMessageIds[identityId];
+        const nextOrdered =
+          prevOrdered && !orderedMessageIdsNeedRebuild(prevOrdered, byIdentity)
+            ? removeIdsFromOrderedMessageIds(prevOrdered, [fromId])
+            : buildOrderedMessageIds(rest);
+        return mergeIdentityMessages(s, identityId, rest, nextOrdered);
       }
-      return mergeIdentityMessages(s, identityId, { ...rest, [toId]: merged });
+      const nextBucket = { ...rest, [toId]: merged };
+      const withoutFrom = removeIdsFromOrderedMessageIds(
+        priorOrderedMessageIds(s, identityId, byIdentity),
+        [fromId],
+      );
+      const withoutTo = withoutFrom.filter((id) => id !== toId);
+      const nextOrdered = insertMessageIdInReceiveOrder(withoutTo, toId, nextBucket);
+      return mergeIdentityMessages(s, identityId, nextBucket, nextOrdered);
     }
-    return mergeIdentityMessages(s, identityId, { ...rest, [toId]: { ...existing, id: toId } });
+    const renamed = { ...existing, id: toId };
+    const nextBucket = { ...rest, [toId]: renamed };
+    const baseOrdered = removeIdsFromOrderedMessageIds(
+      priorOrderedMessageIds(s, identityId, byIdentity),
+      [fromId],
+    );
+    const nextOrdered = insertMessageIdInReceiveOrder(baseOrdered, toId, nextBucket);
+    return mergeIdentityMessages(s, identityId, nextBucket, nextOrdered);
   });
 
   // Keep in-memory relay coverage keyed to the same bubble id ChatPanel looks up.
@@ -784,7 +951,13 @@ export function updateMessageStatus(
       updated.error = undefined;
     }
     if (messageRecordFieldsEqual(existing, updated)) return s;
-    return mergeIdentityMessages(s, identityId, { ...byIdentity, [messageId]: updated });
+    const nextBucket = { ...byIdentity, [messageId]: updated };
+    return mergeIdentityMessages(
+      s,
+      identityId,
+      nextBucket,
+      orderedMessageIdsAfterInPlaceUpdate(s, identityId, existing, updated, nextBucket),
+    );
   });
   // A reach check of a failed send has nothing to wait for. Ending it here, rather than in the
   // chat row, stops its polling even when the row is not mounted.
@@ -806,7 +979,13 @@ export function updateMessageMqttStatus(
     if (!existing) return s;
     const updated = { ...existing, mqttStatus };
     if (messageRecordFieldsEqual(existing, updated)) return s;
-    return mergeIdentityMessages(s, identityId, { ...byIdentity, [messageId]: updated });
+    const nextBucket = { ...byIdentity, [messageId]: updated };
+    return mergeIdentityMessages(
+      s,
+      identityId,
+      nextBucket,
+      orderedMessageIdsAfterInPlaceUpdate(s, identityId, existing, updated, nextBucket),
+    );
   });
 }
 
@@ -835,7 +1014,13 @@ export function updateMeshtasticDeliveryMeta(
     }
     if (patch.sfppPhase !== undefined) updated.sfppPhase = patch.sfppPhase;
     if (messageRecordFieldsEqual(existing, updated)) return s;
-    return mergeIdentityMessages(s, identityId, { ...byIdentity, [messageId]: updated });
+    const nextBucket = { ...byIdentity, [messageId]: updated };
+    return mergeIdentityMessages(
+      s,
+      identityId,
+      nextBucket,
+      orderedMessageIdsAfterInPlaceUpdate(s, identityId, existing, updated, nextBucket),
+    );
   });
 }
 
@@ -843,7 +1028,13 @@ export function deleteMessage(identityId: IdentityId, messageId: string): void {
   useMessageStore.setState((s) => {
     const byIdentity = s.messages[identityId];
     if (!byIdentity?.[messageId]) return s;
-    return mergeIdentityMessages(s, identityId, omitRecordKey(byIdentity, messageId));
+    const nextBucket = omitRecordKey(byIdentity, messageId);
+    const prevOrdered = s.orderedMessageIds[identityId];
+    const nextOrdered =
+      prevOrdered && !orderedMessageIdsNeedRebuild(prevOrdered, byIdentity)
+        ? removeIdsFromOrderedMessageIds(prevOrdered, [messageId])
+        : buildOrderedMessageIds(nextBucket);
+    return mergeIdentityMessages(s, identityId, nextBucket, nextOrdered);
   });
 }
 
@@ -873,12 +1064,19 @@ export function remapMessageNodeId(
         ...(message.radioNodeId === fromNodeId ? { radioNodeId: toNodeId } : {}),
       };
     }
-    return next ? mergeIdentityMessages(s, identityId, next) : s;
+    if (!next) return s;
+    const prevOrdered = s.orderedMessageIds[identityId];
+    const nextOrdered =
+      prevOrdered && !orderedMessageIdsNeedRebuild(prevOrdered, byIdentity)
+        ? prevOrdered
+        : buildOrderedMessageIds(next);
+    return mergeIdentityMessages(s, identityId, next, nextOrdered);
   });
 }
 
 export function clearMessageIdentity(identityId: IdentityId): void {
   useMessageStore.setState((s) => ({
     messages: omitRecordKey(s.messages, identityId),
+    orderedMessageIds: omitRecordKey(s.orderedMessageIds, identityId),
   }));
 }

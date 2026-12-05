@@ -148,6 +148,11 @@ version = "0.32"
 features = ["bundled"]
 optional = true
 
+# Faster local `cargo test` / clippy compile; release profile stays default.
+[profile.dev]
+incremental = true
+split-debuginfo = "unpacked"
+
 [lints.rust]
 unsafe_code = "forbid"
 

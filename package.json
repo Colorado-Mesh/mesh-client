@@ -52,6 +52,7 @@
     "ast:lsp": "ast-grep lsp",
     "ast:scan": "ast-grep scan",
     "ast:test": "ast-grep test",
+    "bench:scale": "MESH_PERF=1 pnpm exec vitest run --project renderer-logic --coverage.enabled=false src/renderer/lib/replyPreview.bench.test.ts src/renderer/lib/nodeListPrepare.bench.test.ts src/renderer/lib/nodeRetentionPolicy.bench.test.ts src/renderer/lib/map/mapNodeMarkerDensityCap.bench.test.ts",
     "build": "pnpm run build:main:prod && pnpm run build:preload && pnpm run build:renderer",
     "build:main": "node scripts/esbuild-main-build.mjs",
     "build:main:meta": "node scripts/esbuild-main-build.mjs --metafile=dist-electron/main/metafile.json",

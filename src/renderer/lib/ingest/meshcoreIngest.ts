@@ -19,7 +19,6 @@ import {
   useNodeStore,
 } from '../../stores/nodeStore';
 import { packetRouter, type PacketRouterListener } from '../drivers/PacketRouter';
-import { errLikeToLogString } from '../errLikeToLogString';
 import { ensureMeshcoreChatSenderInNodeStore } from '../meshcore/meshcoreChatSenderNode';
 import {
   persistMeshcoreNodeInfoAfterAdvert,
@@ -60,6 +59,7 @@ import { relayMeshcoreChannelToTak } from '../tak/takChannelRelay';
 import { relayDirectMessageToTak } from '../tak/takDirectMessages';
 import type { TakReplyContext } from '../tak/takReplyText';
 import type { ChatMessage, IdentityId } from '../types';
+import { enqueueMeshcoreMessageWrite } from './coalescedMeshcoreMessageWrites';
 
 export interface MeshcoreIngestOptions {
   /** Runtime hook for path-updated side effects (outPath refresh, ping-route epoch). */
@@ -516,13 +516,7 @@ function handleMeshcoreRoomIngest(ctx: MeshcoreRoomIngestContext): void {
     });
   }
   if (inserted && !isEcho) {
-    void window.electronAPI.db
-      .saveMeshcoreMessage(messageToDbRow(stored, myNodeNum, identityId))
-      .catch((e: unknown) => {
-        console.warn(
-          'mcL0850 [meshcoreIngest] saveMeshcoreMessage failed ' + errLikeToLogString(e),
-        );
-      });
+    enqueueMeshcoreMessageWrite(messageToDbRow(stored, myNodeNum, identityId));
   }
 }
 
@@ -692,13 +686,7 @@ function handleTextMessage(
   const replyUpgraded = isMeshcoreIngestReplyUpgraded(stored, priorReply);
   // PacketRouter already inserts plain DMs; they still need their first local order saved.
   if (shouldPersistMeshcoreIngestRow(inserted, storeUpdated, replyUpgraded, isDm, isEcho)) {
-    void window.electronAPI.db
-      .saveMeshcoreMessage(messageToDbRow(stored, myNodeNum, identityId))
-      .catch((e: unknown) => {
-        console.warn(
-          'mcL0851 [meshcoreIngest] saveMeshcoreMessage failed ' + errLikeToLogString(e),
-        );
-      });
+    enqueueMeshcoreMessageWrite(messageToDbRow(stored, myNodeNum, identityId));
   }
 }
 

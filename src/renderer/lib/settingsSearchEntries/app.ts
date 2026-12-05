@@ -1099,6 +1099,8 @@ export const appSurface: SettingsSearchSurface = {
     'appPanel.memoryEmpty': 'empty state of the indexed memory section',
     'appPanel.memoryHistory': 'history disclosure in the indexed memory section',
     'appPanel.memoryProcessOnly': 'scope note under the indexed memory section',
+    'appPanel.memoryProfileConstrainedNote':
+      'status note when constrained memory profile is active; parent memory section is indexed',
     'appPanel.coiCapabilityIsolated': 'status line under the indexed COI capability card',
     'appPanel.coiCapabilitySab': 'status line under the indexed COI capability card',
     'appPanel.coiCapabilityThreads': 'status line under the indexed COI capability card',

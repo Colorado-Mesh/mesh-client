@@ -541,7 +541,8 @@
     "verboseLoggingDesc": "Disattivata per impostazione predefinita, in modo che le esportazioni rimangano di dimensioni ridotte. Attiva, riproduci il problema, quindi esporta per GitHub. Quando segnali un problema, cita tutti i codici mcL#### presenti nel registro.",
     "verboseLoggingSupportHint": "Per i bug difficili da riprodurre, attiva l'opzione Scrivi debug e informazioni nel file di registro nel pannello App → Registro, riproduci il problema, quindi seleziona Esporta. Le esportazioni di assistenza includono sempre il registro completo su disco. Quando segnali un problema, riporta tutti i codici mcL####.",
     "reachCheckSection": "Reach check",
-    "clearAllLocalDataConfirmEveryProfile": "Questa operazione eliminerà definitivamente TUTTI i messaggi locali in ogni profilo mesh, nonché i nodi, le sessioni di wardriving e i dati delle sessioni memorizzati nella cache. Questa azione NON può essere annullata."
+    "clearAllLocalDataConfirmEveryProfile": "Questa operazione eliminerà definitivamente TUTTI i messaggi locali in ogni profilo mesh, nonché i nodi, le sessioni di wardriving e i dati delle sessioni memorizzati nella cache. Questa azione NON può essere annullata.",
+    "memoryProfileConstrainedNote": "Il profilo di memoria vincolata è attivo (stima del set di lavoro elevato, suggerimento di memoria del dispositivo insufficiente o esclusione del supporto). Nomad e le cache meteo utilizzano rilievi più morbidi; i limiti potrebbero essere rafforzati in una versione futura."
   },
   "aria": {
     "closeDialog": "Chiudi finestra",
@@ -3055,7 +3056,9 @@
     "meshcomSendPositionAria": "Inviare la posizione MeshCom via etere per gateway e MeshMap",
     "meshcomSendPositionHint": "Invia le coordinate note al nodo (quando disponibili) e invia --sendpos in modo che un gateway possa caricare su MeshMap.",
     "meshcomSendPositionSent": "Comando di posizione inviato al nodo MeshCom.",
-    "meshcomSendPositionFailed": "Impossibile inviare la posizione: {{message}}"
+    "meshcomSendPositionFailed": "Impossibile inviare la posizione: {{message}}",
+    "markersDensityCapped": "{{shown}} di {{total}}",
+    "markersDensityCappedTitle": "Visualizzazione di {{shown}} di {{total}} nodi posizionati (limite di densità; sé stesso e preferiti mantenuti)"
   },
   "meshCongestion": {
     "blockTitle": "Perché vedi traffico duplicato",
@@ -4275,7 +4278,11 @@
     "buttonExport": "Esporta",
     "exportMenuLabel": "Formati di esportazione",
     "youBadge": "Tu",
-    "meshcomHardwareType": "Hardware MeshCom (da hw_id in onda)"
+    "meshcomHardwareType": "Hardware MeshCom (da hw_id in onda)",
+    "partialHydrateBanner": "Vengono visualizzati {{loaded}} di {{total}} nodi salvati (prima i più recenti, più i preferiti). La ricerca e i filtri si applicano al set caricato.",
+    "loadOlderNodes": "Carica i nodi più vecchi dal database",
+    "buttonLoadOlderNodes": "Carica più vecchio",
+    "loadOlderNodesFailed": "Impossibile caricare i nodi più vecchi dal database."
   },
   "nomadNetwork": {
     "showBrowser": "Mostra browser",

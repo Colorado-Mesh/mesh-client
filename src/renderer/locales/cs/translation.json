@@ -549,7 +549,8 @@
     "verboseLoggingDesc": "Ve výchozím nastavení je vypnuto, aby exporty zůstaly malé. Zapněte, reprodukujte problém a poté exportujte pro GitHub. Při hlášení problému uveďte všechny kódy mcL#### ze záznamu.",
     "verboseLoggingSupportHint": "V případě chyb, které je obtížné reprodukovat, zapněte možnost Zapsat ladění a informace do souboru protokolu na panelu Aplikace → Protokol, reprodukujte problém a poté vyberte možnost Exportovat. Exporty podpory vždy obsahují úplný protokol na disku. Při hlášení problému uveďte všechny kódy mcL####.",
     "reachCheckSection": "Reach check",
-    "clearAllLocalDataConfirmEveryProfile": "Tímto krokem trvale smažete VŠECHNY místní zprávy ve všech profilech sítě, stejně jako uzly, relace wardrivingu a data relací uložená v mezipaměti. Tuto akci NELZE vrátit zpět."
+    "clearAllLocalDataConfirmEveryProfile": "Tímto krokem trvale smažete VŠECHNY místní zprávy ve všech profilech sítě, stejně jako uzly, relace wardrivingu a data relací uložená v mezipaměti. Tuto akci NELZE vrátit zpět.",
+    "memoryProfileConstrainedNote": "Je aktivní profil omezené paměti (vysoký odhad pracovní sady, nápověda pro nedostatek paměti zařízení nebo přepsání podpory). Nomad a mezipaměti počasí používají měkčí reliéf; uzávěry se mohou v budoucí verzi utáhnout."
   },
   "aria": {
     "closeDialog": "Zavřít dialog",
@@ -3088,7 +3089,9 @@
     "meshcomSendPositionAria": "Odeslat polohu MeshComu vzduchem pro brány a MeshMap",
     "meshcomSendPositionHint": "Přenáší známé souřadnice do uzlu (pokud jsou k dispozici) a odesílá --sendpos, aby je mohla brána nahrát do MeshMapu.",
     "meshcomSendPositionSent": "Příkaz polohy odeslaný do uzlu MeshCom.",
-    "meshcomSendPositionFailed": "Polohu se nepodařilo odeslat: {{message}}"
+    "meshcomSendPositionFailed": "Polohu se nepodařilo odeslat: {{message}}",
+    "markersDensityCapped": "{{shown}} z {{total}}",
+    "markersDensityCappedTitle": "Zobrazuje se {{shown}} z {{total}} umístěných uzlů (limit hustoty; vlastní a oblíbené jsou zachovány)"
   },
   "meshCongestion": {
     "blockTitle": "Proč vidíte duplicitní provoz",
@@ -4317,7 +4320,11 @@
     "buttonExport": "Exportovat",
     "exportMenuLabel": "Formáty exportu",
     "youBadge": "Vy",
-    "meshcomHardwareType": "Hardware MeshCom (z hw_id vysílání)"
+    "meshcomHardwareType": "Hardware MeshCom (z hw_id vysílání)",
+    "partialHydrateBanner": "Zobrazuje se {{loaded}} z {{total}} uložených uzlů (od nejnovějších, plus oblíbené). Vyhledávání a filtry se vztahují na načtenou sadu.",
+    "loadOlderNodes": "Načtěte starší uzly z databáze",
+    "buttonLoadOlderNodes": "Načíst starší",
+    "loadOlderNodesFailed": "Nelze načíst starší uzly z databáze."
   },
   "nomadNetwork": {
     "showBrowser": "Zobrazit prohlížeč",

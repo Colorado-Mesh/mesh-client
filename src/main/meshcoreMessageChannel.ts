@@ -138,3 +138,20 @@ export function persistMeshcoreMessage(db: NodeSqliteDB, params: MeshcoreMessage
     )
     .run({ ...rowParams, radio_node_id: radioNodeId });
 }
+
+/** Persist in caller order (one transaction). */
+export function persistMeshcoreMessagesBatch(
+  db: NodeSqliteDB,
+  rows: MeshcoreMessageRowParams[],
+): { changes: number } {
+  let changes = 0;
+  const run = () => {
+    for (const row of rows) {
+      changes += Number(persistMeshcoreMessage(db, row).changes);
+    }
+  };
+  if (rows.length === 0) return { changes: 0 };
+  const txn = db.transaction(run);
+  txn();
+  return { changes };
+}

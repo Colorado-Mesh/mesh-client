@@ -6,11 +6,13 @@ import { DEFAULT_APP_SETTINGS_SHARED } from './defaultAppSettings';
 import { errLikeToLogString } from './errLikeToLogString';
 import { fetchMessageRetention, RRC_MESSAGE_RETENTION_DEFAULT_AGE_DAYS } from './messageRetention';
 import { parseStoredJson } from './parseStoredJson';
+import { measureRendererTimingAsync } from './rendererTimings';
 import { MAX_MESH_ENTITY_CAP, SESSION_DB_PRUNE_INTERVAL_MS } from './sessionMemoryCaps';
 
 let startupDbPrunePromise: Promise<void> | null = null;
 let sessionDbPrunePromise: Promise<void> | null = null;
 let reticulumVacuumScheduled = false;
+let dbMaintenanceScheduled = false;
 
 export { SESSION_DB_PRUNE_INTERVAL_MS };
 
@@ -70,6 +72,41 @@ export function scheduleReticulumVacuumIfNeeded(): void {
 /** @internal Vitest only */
 export function resetReticulumVacuumScheduleForTests(): void {
   reticulumVacuumScheduled = false;
+}
+
+/**
+ * Schedule conservative SQLite maintenance after first paint / idle — not on the cold-start
+ * prune path. Single-flight per session.
+ */
+export function scheduleDbMaintenanceIfNeeded(): void {
+  if (dbMaintenanceScheduled) return;
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard for stub/missing API.
+  if (typeof window === 'undefined' || !window.electronAPI.db.runMaintenance) return;
+
+  dbMaintenanceScheduled = true;
+  const run = (): void => {
+    void measureRendererTimingAsync('maintenance:run', () =>
+      window.electronAPI.db.runMaintenance(),
+    ).catch((e: unknown) => {
+      console.debug('[renderer/lib/startupDbPrune] runMaintenance failed:', e);
+    });
+  };
+
+  const ric = (
+    window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    }
+  ).requestIdleCallback;
+  if (typeof ric === 'function') {
+    ric(run, { timeout: 60_000 });
+  } else {
+    setTimeout(run, 30_000);
+  }
+}
+
+/** @internal Vitest only */
+export function resetDbMaintenanceScheduleForTests(): void {
+  dbMaintenanceScheduled = false;
 }
 
 export interface DbPruneOptions {

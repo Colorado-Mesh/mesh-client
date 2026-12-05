@@ -9,6 +9,7 @@ import {
   subscribeCoiMemorySnapshot,
 } from '@/renderer/lib/coiMemorySampler';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
+import { resolveMemoryProfile } from '@/renderer/lib/memoryProfile';
 import { buildRendererMemorySparklineSegments } from '@/renderer/lib/rendererMemorySparkline';
 import { getRendererTimingsSnapshot } from '@/renderer/lib/rendererTimings';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
@@ -39,6 +40,7 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
   const samples = memory.samples.filter((sample) => (sample.source ?? 'user-agent') === source);
   const canSample = memory.supported && !memory.sampling;
   const timings = getRendererTimingsSnapshot();
+  const memoryProfile = resolveMemoryProfile();
   const threadBudget = bundledWllamaThreadCount();
   const sabAvailable = typeof SharedArrayBuffer === 'function';
   const formatMemory = (bytes: number) =>
@@ -158,6 +160,11 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
             ? t('appPanel.memoryRendererProcess')
             : t('appPanel.memoryDescription')}
         </p>
+        {memoryProfile === 'constrained' && (
+          <p className="text-muted text-xs" role="note">
+            {t('appPanel.memoryProfileConstrainedNote')}
+          </p>
+        )}
         {!memory.crossOriginIsolated && source === 'renderer-process' && (
           <p className="text-muted text-xs">{t('appPanel.memoryProcessOnly')}</p>
         )}

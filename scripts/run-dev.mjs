@@ -63,6 +63,8 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/notificationSoundPlayWav.ts --bundle --platform=node --outfile=dist-electron/main/notification-sound-play-wav.js --format=cjs --watch';
   const nodeUpsertBuild =
     'esbuild src/main/nodeUpsert.ts --bundle --platform=node --outfile=dist-electron/main/node-upsert.js --external:electron --format=cjs --watch';
+  const mqttNodeUpdateCoalesceBuild =
+    'esbuild src/main/mqttNodeUpdateCoalesce.ts --bundle --platform=node --outfile=dist-electron/main/mqtt-node-update-coalesce.js --external:electron --format=cjs --watch';
   const meshcomDbBuild =
     'esbuild src/main/ipc/meshcom-db-handlers.ts --bundle --platform=node --outfile=dist-electron/main/meshcom-db-handlers.js --external:electron --format=cjs --watch';
   const meshcomDbFallbackBuild =
@@ -94,7 +96,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,beacon,traydot,schedbc,mqttwp,mcpool,notifwav,nodeupsert,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,beacon,traydot,schedbc,mqttwp,mcpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -116,6 +118,7 @@ export function buildDevConcurrentlyArgs() {
     meshcoreMqttPoolBuild,
     notificationSoundPlayWavBuild,
     nodeUpsertBuild,
+    mqttNodeUpdateCoalesceBuild,
     meshcomDbBuild,
     meshcomDbFallbackBuild,
     reticulumDbBuild,

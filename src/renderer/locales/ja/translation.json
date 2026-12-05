@@ -541,7 +541,8 @@
     "verboseLoggingDesc": "デフォルトではオフになっているため、エクスポートのサイズは小さくなります。オンにして問題を再現し、GitHub用にエクスポートします。問題を報告する際は、ログからmcL####コードを引用してください。",
     "verboseLoggingSupportHint": "再現が難しいバグの場合は、[アプリ] → [ログ]パネルで[デバッグと情報をログファイルに書き込む]をオンにし、問題を再現してから[エクスポート]します。サポートのエクスポートには、常にディスク上のログ全体が含まれます。問題を報告する際は、mcL####コードを記載してください。",
     "reachCheckSection": "Reach check",
-    "clearAllLocalDataConfirmEveryProfile": "これにより、すべてのメッシュプロファイル内のすべてのローカルメッセージ、およびノード、ウォー​​ドライブセッション、キャッシュされたセッションデータが完全に削除されます。この操作は元に戻せません。"
+    "clearAllLocalDataConfirmEveryProfile": "これにより、すべてのメッシュプロファイル内のすべてのローカルメッセージ、およびノード、ウォー​​ドライブセッション、キャッシュされたセッションデータが完全に削除されます。この操作は元に戻せません。",
+    "memoryProfileConstrainedNote": "制約付きメモリ プロファイルがアクティブです (ワーキング セットの推定値が高い、デバイス メモリのヒントが低い、またはサポート オーバーライド)。 Nomad と天気キャッシュでは、よりソフトなレリーフが使用されます。将来のリリースではキャップが厳しくなる可能性があります。"
   },
   "aria": {
     "closeDialog": "ダイアログを閉じる",
@@ -3055,7 +3056,9 @@
     "meshcomSendPositionAria": "ゲートウェイとMeshMap向けにMeshComの位置情報を無線で送信",
     "meshcomSendPositionHint": "既知の座標をノードにプッシュし（利用可能な場合）、--sendposを送信して、ゲートウェイがMeshMapにアップロードできるようにします。",
     "meshcomSendPositionSent": "位置コマンドがMeshComノードに送信されました。",
-    "meshcomSendPositionFailed": "位置情報を送信できませんでした：{{message}}"
+    "meshcomSendPositionFailed": "位置情報を送信できませんでした：{{message}}",
+    "markersDensityCapped": "{{shown}}/{{total}}",
+    "markersDensityCappedTitle": "{{total}} 配置ノードの {{shown}} を表示 (密度上限、自己とお気に入りは保持)"
   },
   "meshCongestion": {
     "blockTitle": "重複したトラフィックが表示される理由",
@@ -4275,7 +4278,11 @@
     "buttonExport": "エクスポート",
     "exportMenuLabel": "エクスポート形式",
     "youBadge": "自分",
-    "meshcomHardwareType": "MeshComハードウェア（オンエアのhw_idから）"
+    "meshcomHardwareType": "MeshComハードウェア（オンエアのhw_idから）",
+    "partialHydrateBanner": "保存されたノードのうち {{total}} 件中 {{loaded}} 件を表示します (最新のものから順に、お気に入りを加えたもの)。検索とフィルターはロードされたセットに適用されます。",
+    "loadOlderNodes": "データベースから古いノードをロードする",
+    "buttonLoadOlderNodes": "古いものをロードする",
+    "loadOlderNodesFailed": "データベースから古いノードをロードできませんでした。"
   },
   "nomadNetwork": {
     "showBrowser": "ブラウザーを表示",

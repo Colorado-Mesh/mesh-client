@@ -15,9 +15,14 @@ import {
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { setDebugSnapshotUiContext } from '@/renderer/lib/debugSnapshotUiContext';
 import { ICON_MD, ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 import { panelDocsUrl } from '@/shared/docsSite';
+import {
+  IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
+  IDENTITY_HYDRATION_NODE_LIMIT_MAX,
+} from '@/shared/identityNodeHydrationLimits';
 
 import type { ContactGroup } from '../../shared/electron-api.types';
 import { meshcoreContactDisplayName } from '../../shared/meshcoreContactSanitize';
@@ -55,6 +60,7 @@ import { downloadBlob } from '../lib/downloadBlob';
 import { errLikeToLogString } from '../lib/errLikeToLogString';
 import { EXPORT_FORMAT_VERSION, nodesToCsv, TOPOLOGY_EXPORT_FORMAT } from '../lib/exportFormats';
 import { formatRelativeOrIsoDate } from '../lib/formatRelativeOrIsoDate';
+import { hydrateIdentityStoresFromDb } from '../lib/hydrateIdentityStoresFromDb';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { homeCoordsForDistanceFilter, type OurPositionReference } from '../lib/locationTrust';
 import { meshcomCallForNodeId } from '../lib/meshcom/meshcomCallRegistry';
@@ -499,18 +505,60 @@ function NodeListPanel({
   const [sortField, setSortField] = useState<SortField>('last_heard');
   const [sortAsc, setSortAsc] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<NodeStatusFilter>('all');
   const [importLoading, setImportLoading] = useState(false);
   const [refreshLoading, setRefreshLoading] = useState(false);
+  const [dbNodeCount, setDbNodeCount] = useState<number | null>(null);
+  const [loadOlderLoading, setLoadOlderLoading] = useState(false);
   /**
    * Session sticky DM peers seen in the live in-memory window. Avoids dropping History
    * entries after MAX_IN_MEMORY eviction without re-querying SQLite on every insert.
    */
   const sessionDmPeersRef = useRef<Map<number, ChatDmPeerDbRow>>(new Map());
 
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 250);
+    return () => {
+      window.clearTimeout(id);
+    };
+  }, [searchQuery]);
+
   const identityId = getIdentityIdForProtocol(mode) ?? getOfflineIdentityIdForProtocol(mode);
   const identityMessages = useMessages(identityId);
   const dbHydrationRevision = useDbHydrationRevision();
+  const supportsStagedNodeHydrate = mode === 'meshtastic' || mode === 'meshcore';
+
+  useEffect(() => {
+    if (!active || !supportsStagedNodeHydrate || listTab !== 'all') {
+      setDbNodeCount(null);
+      return;
+    }
+    let cancelled = false;
+    void window.electronAPI.db
+      .countNodeListRows(mode, identityId)
+      .then((count) => {
+        if (!cancelled && typeof count === 'number' && Number.isFinite(count)) {
+          setDbNodeCount(count);
+        }
+      })
+      .catch((e: unknown) => {
+        console.debug('[NodeListPanel] countNodeListRows failed ' + errLikeToLogString(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    active,
+    supportsStagedNodeHydrate,
+    listTab,
+    mode,
+    identityId,
+    nodes.size,
+    dbHydrationRevision,
+  ]);
   const ownNodeIdSet = useMemo(() => new Set([myNodeNum >>> 0]), [myNodeNum]);
   const meshcoreExcludedDmPeerIds = useMemo(() => {
     if (mode !== 'meshcore') return null;
@@ -759,7 +807,7 @@ function NodeListPanel({
 
   const baseNodeList = useMemo(() => {
     const { list, historyActivity } = buildNodeListBase({ nodes, dmPeerIndex, mode, listTab });
-    let filtered = filterNodeListBySearch(list, searchQuery, mode);
+    let filtered = filterNodeListBySearch(list, debouncedSearchQuery, mode);
     filtered = filterNodeListByGroup({
       list: filtered,
       listTab,
@@ -795,7 +843,7 @@ function NodeListPanel({
     nodes,
     sortField,
     sortAsc,
-    searchQuery,
+    debouncedSearchQuery,
     myNodeNum,
     locationFilter,
     nodeRedundancy,
@@ -839,6 +887,10 @@ function NodeListPanel({
   const nodeTableScrollRef = useRef<HTMLDivElement>(null);
   const nodeTableColSpan = (contactsLayout ? 11 : 19) - (coordinateFormat === 'mgrs' ? 1 : 0);
   const shouldVirtualizeNodeRows = nodeList.length > 100;
+  useEffect(() => {
+    if (!active) return;
+    setDebugSnapshotUiContext({ virtualizingNodeList: shouldVirtualizeNodeRows });
+  }, [active, shouldVirtualizeNodeRows]);
   const nodeRowVirtualizer = useVirtualizer({
     count: nodeList.length,
     getScrollElement: () => nodeTableScrollRef.current,
@@ -847,17 +899,17 @@ function NodeListPanel({
     enabled: shouldVirtualizeNodeRows,
   });
   const virtualNodeRows = nodeRowVirtualizer.getVirtualItems();
-  const rowsForRender =
-    shouldVirtualizeNodeRows && virtualNodeRows.length > 0
-      ? virtualNodeRows
-      : nodeList.map((node, index) => ({
-          index,
-          start: index * 44,
-          end: (index + 1) * 44,
-          size: 44,
-          key: node.node_id,
-          lane: 0 as const,
-        }));
+  // Never fall back to mounting the full list while virtualizing (would hang on large meshes).
+  const rowsForRender = shouldVirtualizeNodeRows
+    ? virtualNodeRows
+    : nodeList.map((node, index) => ({
+        index,
+        start: index * 44,
+        end: (index + 1) * 44,
+        size: 44,
+        key: node.node_id,
+        lane: 0 as const,
+      }));
 
   const filterStatus = useMemo(() => {
     if (listTab === 'history' || !locationFilter.enabled) return null;
@@ -884,6 +936,29 @@ function NodeListPanel({
     visibleNodeCount === totalNodeCount
       ? `${visibleNodeCount}`
       : `${visibleNodeCount} of ${totalNodeCount}`;
+  const showPartialHydrateNote =
+    supportsStagedNodeHydrate &&
+    listTab === 'all' &&
+    dbNodeCount != null &&
+    dbNodeCount > nodes.size &&
+    nodes.size >= IDENTITY_HYDRATION_INITIAL_NODE_LIMIT;
+
+  const handleLoadOlderNodes = useCallback(async () => {
+    if (!identityId || loadOlderLoading) return;
+    setLoadOlderLoading(true);
+    try {
+      await hydrateIdentityStoresFromDb(mode, identityId, {
+        nodesMode: 'upsert',
+        messages: false,
+        nodeHydrationLimit: IDENTITY_HYDRATION_NODE_LIMIT_MAX,
+      });
+    } catch (e: unknown) {
+      console.debug('[NodeListPanel] load older nodes failed ' + errLikeToLogString(e));
+      addToast(t('nodeListPanel.loadOlderNodesFailed'), 'error');
+    } finally {
+      setLoadOlderLoading(false);
+    }
+  }, [addToast, identityId, loadOlderLoading, mode, t]);
 
   function formatTime(ts: number): string {
     return formatRelativeOrIsoDate(ts, t, normalizeLastHeardMs);
@@ -1211,6 +1286,34 @@ function NodeListPanel({
           })}
         </div>
       )}
+      {showPartialHydrateNote && dbNodeCount != null ? (
+        <div className={`flex shrink-0 flex-wrap items-center gap-2 ${NOTICE_CLASS.info}`}>
+          <span>
+            {t('nodeListPanel.partialHydrateBanner', {
+              loaded: nodes.size,
+              total: dbNodeCount,
+            })}
+          </span>
+          <Button
+            size="sm"
+            onClick={() => {
+              void handleLoadOlderNodes();
+            }}
+            disabled={loadOlderLoading}
+            data-setting-anchor="nodes.hydrate.loadOlder"
+            aria-label={t('nodeListPanel.loadOlderNodes')}
+            icon={
+              loadOlderLoading ? (
+                smallSpinner
+              ) : (
+                <Download aria-hidden className={ICON_SM_PLUS} size={14} />
+              )
+            }
+          >
+            {t('nodeListPanel.buttonLoadOlderNodes')}
+          </Button>
+        </div>
+      ) : null}
 
       <div
         ref={nodeTableScrollRef}
@@ -1493,6 +1596,16 @@ function NodeListPanel({
             </tr>
           </thead>
           <tbody className="divide-ink-800 divide-y">
+            {shouldVirtualizeNodeRows &&
+            virtualNodeRows.length > 0 &&
+            virtualNodeRows[0].start > 0 ? (
+              <tr>
+                <td
+                  colSpan={nodeTableColSpan}
+                  style={{ height: virtualNodeRows[0].start, padding: 0, border: 0 }}
+                />
+              </tr>
+            ) : null}
             {nodeList.length === 0 ? (
               <tr>
                 <td colSpan={nodeTableColSpan} className="text-muted py-8 text-center">
@@ -1503,18 +1616,19 @@ function NodeListPanel({
                       : t('nodeListPanel.emptyNoNodesYet')}
                 </td>
               </tr>
+            ) : shouldVirtualizeNodeRows && virtualNodeRows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={nodeTableColSpan}
+                  style={{
+                    height: nodeRowVirtualizer.getTotalSize() || nodeList.length * 44,
+                    padding: 0,
+                    border: 0,
+                  }}
+                />
+              </tr>
             ) : (
               <>
-                {shouldVirtualizeNodeRows &&
-                  virtualNodeRows.length > 0 &&
-                  virtualNodeRows[0].start > 0 && (
-                    <tr>
-                      <td
-                        colSpan={nodeTableColSpan}
-                        style={{ height: virtualNodeRows[0].start, padding: 0, border: 0 }}
-                      />
-                    </tr>
-                  )}
                 {rowsForRender.map((virtualRow) => {
                   const node = nodeList[virtualRow.index];
                   if (!node) return null;
@@ -1956,20 +2070,20 @@ function NodeListPanel({
                     </tr>
                   );
                 })}
-                {shouldVirtualizeNodeRows && virtualNodeRows.length > 0 && (
+                {shouldVirtualizeNodeRows && virtualNodeRows.length > 0 ? (
                   <tr>
                     <td
                       colSpan={nodeTableColSpan}
                       style={{
                         height:
                           nodeRowVirtualizer.getTotalSize() -
-                          virtualNodeRows[virtualNodeRows.length - 1].end,
+                          (virtualNodeRows[virtualNodeRows.length - 1]?.end ?? 0),
                         padding: 0,
                         border: 0,
                       }}
                     />
                   </tr>
-                )}
+                ) : null}
               </>
             )}
           </tbody>

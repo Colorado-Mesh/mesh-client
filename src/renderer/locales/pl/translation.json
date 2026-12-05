@@ -557,7 +557,8 @@
     "verboseLoggingDesc": "Domyślnie wyłączone, aby eksporty pozostawały niewielkie. Włącz, odtwórz problem, a następnie wyeksportuj dla GitHub. Podczas zgłaszania problemu podaj wszelkie kody mcL#### z dziennika.",
     "verboseLoggingSupportHint": "W przypadku błędów, które trudno odtworzyć, włącz opcję Zapisuj informacje debugowania i inne informacje w pliku dziennika w sekcji Aplikacja → Panel dziennika, odtwórz problem, a następnie wybierz Eksportuj. Eksporty pomocy technicznej zawsze zawierają pełny dziennik na dysku. Podczas zgłaszania problemu podaj wszelkie kody mcL####.",
     "reachCheckSection": "Reach check",
-    "clearAllLocalDataConfirmEveryProfile": "Spowoduje to trwałe usunięcie WSZYSTKICH lokalnych wiadomości w każdym profilu sieci mesh, a także węzłów, sesji wardrivingu i danych sesji zapisanych w pamięci podręcznej. Tego działania NIE MOŻNA cofnąć."
+    "clearAllLocalDataConfirmEveryProfile": "Spowoduje to trwałe usunięcie WSZYSTKICH lokalnych wiadomości w każdym profilu sieci mesh, a także węzłów, sesji wardrivingu i danych sesji zapisanych w pamięci podręcznej. Tego działania NIE MOŻNA cofnąć.",
+    "memoryProfileConstrainedNote": "Profil ograniczonej pamięci jest aktywny (oszacowanie wysokiego zestawu roboczego, wskazówka dotycząca małej pamięci urządzenia lub obejście wsparcia). Nomad i skrytki pogodowe korzystają z łagodniejszego reliefu; ograniczenia mogą zostać zaostrzone w przyszłej wersji."
   },
   "aria": {
     "closeDialog": "Zamknij okno dialogowe",
@@ -3113,7 +3114,9 @@
     "meshcomSendPositionAria": "Wysyłanie pozycji MeshCom przez eter dla bramek i MeshMap",
     "meshcomSendPositionHint": "Przesyła znane współrzędne do węzła (jeśli są dostępne) i wysyła polecenie --sendpos, aby brama mogła przesłać je do MeshMap.",
     "meshcomSendPositionSent": "Polecenie dotyczące pozycji wysłane do węzła MeshCom.",
-    "meshcomSendPositionFailed": "Nie udało się wysłać pozycji: {{message}}"
+    "meshcomSendPositionFailed": "Nie udało się wysłać pozycji: {{message}}",
+    "markersDensityCapped": "{{shown}} z {{total}}",
+    "markersDensityCappedTitle": "Wyświetlanie {{shown}} z {{total}} pozycjonowanych węzłów (ograniczenie gęstości; zachowane własne i ulubione)"
   },
   "meshCongestion": {
     "blockTitle": "Dlaczego widzisz zduplikowany ruch",
@@ -4351,7 +4354,11 @@
     "buttonExport": "Eksportuj",
     "exportMenuLabel": "Formaty eksportu",
     "youBadge": "Ty",
-    "meshcomHardwareType": "Sprzęt MeshCom (z hw_id nadawanego)"
+    "meshcomHardwareType": "Sprzęt MeshCom (z hw_id nadawanego)",
+    "partialHydrateBanner": "Wyświetlanie {{loaded}} z {{total}} zapisanych węzłów (najpierw najnowsze i ulubione). Wyszukiwanie i filtry dotyczą załadowanego zestawu.",
+    "loadOlderNodes": "Załaduj starsze węzły z bazy danych",
+    "buttonLoadOlderNodes": "Załaduj starsze",
+    "loadOlderNodesFailed": "Nie można załadować starszych węzłów z bazy danych."
   },
   "nomadNetwork": {
     "showBrowser": "Pokaż przeglądarkę",

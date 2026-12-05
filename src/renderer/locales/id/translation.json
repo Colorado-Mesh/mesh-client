@@ -541,7 +541,8 @@
     "verboseLoggingDesc": "Nonaktif secara default agar ekspor tetap berukuran kecil. Aktifkan, reproduksi masalah, lalu Ekspor untuk GitHub. Sebutkan kode mcL#### apa pun dari log saat melaporkan masalah.",
     "verboseLoggingSupportHint": "Untuk bug yang sulit direproduksi, aktifkan Tulis debug dan info ke file log di panel Aplikasi → Log, reproduksi masalahnya, lalu Ekspor. Ekspor dukungan selalu menyertakan log lengkap di disk. Sebutkan kode mcL#### saat melaporkan masalah.",
     "reachCheckSection": "Reach check",
-    "clearAllLocalDataConfirmEveryProfile": "Ini akan menghapus SEMUA pesan lokal secara permanen di setiap profil mesh, serta node, sesi wardrive, dan data sesi yang di-cache. Tindakan ini TIDAK DAPAT dibatalkan."
+    "clearAllLocalDataConfirmEveryProfile": "Ini akan menghapus SEMUA pesan lokal secara permanen di setiap profil mesh, serta node, sesi wardrive, dan data sesi yang di-cache. Tindakan ini TIDAK DAPAT dibatalkan.",
+    "memoryProfileConstrainedNote": "Profil memori terbatas aktif (perkiraan set kerja tinggi, petunjuk memori perangkat rendah, atau Penggantian dukungan). Nomad dan cache cuaca menggunakan relief yang lebih lembut; batasannya mungkin akan semakin ketat di rilis mendatang."
   },
   "aria": {
     "closeDialog": "Tutup dialog",
@@ -3055,7 +3056,9 @@
     "meshcomSendPositionAria": "Kirim posisi MeshCom melalui udara untuk gateway dan MeshMap",
     "meshcomSendPositionHint": "Mendorong koordinat yang diketahui ke node (jika tersedia) dan mengirim --sendpos sehingga gateway dapat mengunggah ke MeshMap.",
     "meshcomSendPositionSent": "Perintah posisi dikirim ke node MeshCom.",
-    "meshcomSendPositionFailed": "Tidak dapat mengirim posisi: {{message}}"
+    "meshcomSendPositionFailed": "Tidak dapat mengirim posisi: {{message}}",
+    "markersDensityCapped": "{{shown}} dari {{total}}",
+    "markersDensityCappedTitle": "Menampilkan {{shown}} dari {{total}} node yang diposisikan (batas kepadatan; mandiri dan favorit disimpan)"
   },
   "meshCongestion": {
     "blockTitle": "Mengapa Anda melihat lalu lintas duplikat",
@@ -4275,7 +4278,11 @@
     "buttonExport": "Ekspor",
     "exportMenuLabel": "Format ekspor",
     "youBadge": "Anda",
-    "meshcomHardwareType": "Perangkat keras MeshCom (dari hw_id on-air)"
+    "meshcomHardwareType": "Perangkat keras MeshCom (dari hw_id on-air)",
+    "partialHydrateBanner": "Menampilkan {{loaded}} dari {{total}} node yang disimpan (yang terbaru terlebih dahulu, ditambah favorit). Pencarian dan filter berlaku untuk set yang dimuat.",
+    "loadOlderNodes": "Muat node lama dari database",
+    "buttonLoadOlderNodes": "Muat lebih tua",
+    "loadOlderNodesFailed": "Tidak dapat memuat node lama dari database."
   },
   "nomadNetwork": {
     "showBrowser": "Tampilkan browser",

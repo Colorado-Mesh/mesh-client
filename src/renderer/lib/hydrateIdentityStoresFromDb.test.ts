@@ -999,4 +999,14 @@ describe('hydrateIdentityStoresFromDb', () => {
     expect(byId[1].hwModel).toBe('Repeater');
     expect(byId[2].hwModel).toBe('Chat');
   });
+
+  it('records hydrate:* renderer timing sample', async () => {
+    const { clearRendererTimings, getRendererTimingsSnapshot } = await import('./rendererTimings');
+    clearRendererTimings();
+    vi.spyOn(window.electronAPI.db, 'getNodes').mockResolvedValue([]);
+    await hydrateIdentityStoresFromDb('meshtastic', ID_MT, { messages: false });
+    expect(getRendererTimingsSnapshot().samples.some((s) => s.name === 'hydrate:meshtastic')).toBe(
+      true,
+    );
+  });
 });

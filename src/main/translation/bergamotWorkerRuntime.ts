@@ -28,6 +28,7 @@ export interface TranslationWorkerJob {
   text: string;
   engine: { wasm: string; fasttext: string; lid: string };
   models?: WorkerModelFiles[];
+  memoryConstrained?: boolean;
 }
 export interface TranslationWorkerReply {
   id: number;
@@ -42,6 +43,8 @@ export class BergamotWorkerRuntime {
   private detector?: InstanceType<FastTextModule['FastText']>;
   private service?: NativeService;
   private readonly models = new Map<string, NativeHandle>();
+  /** Thread setting used when each cached model was constructed (`cpu-threads` is load-time only). */
+  private readonly modelCpuThreads = new Map<string, number>();
 
   async run(job: TranslationWorkerJob): Promise<TranslationWorkerReply> {
     if (!job.models) return { id: job.id, detection: await this.detect(job) };
@@ -52,10 +55,22 @@ export class BergamotWorkerRuntime {
       if (!requested.has(id)) {
         model.delete();
         this.models.delete(id);
+        this.modelCpuThreads.delete(id);
       }
     }
-    for (const files of job.models)
-      if (!this.models.has(files.id)) this.models.set(files.id, await this.loadModel(files));
+    const cpuThreads = job.memoryConstrained ? 1 : 0;
+    for (const files of job.models) {
+      const cachedThreads = this.modelCpuThreads.get(files.id);
+      if (this.models.has(files.id) && cachedThreads === cpuThreads) continue;
+      const stale = this.models.get(files.id);
+      if (stale) {
+        stale.delete();
+        this.models.delete(files.id);
+        this.modelCpuThreads.delete(files.id);
+      }
+      this.models.set(files.id, await this.loadModel(files, cpuThreads));
+      this.modelCpuThreads.set(files.id, cpuThreads);
+    }
     const messages = new engine.VectorString();
     const options = new engine.VectorResponseOptions();
     let responses: NativeVector<NativeResponse> | undefined;
@@ -103,7 +118,7 @@ export class BergamotWorkerRuntime {
     this.service = new this.engine.BlockingService({ cacheSize: 0 });
   }
 
-  private async loadModel(files: WorkerModelFiles): Promise<NativeHandle> {
+  private async loadModel(files: WorkerModelFiles, cpuThreads: number): Promise<NativeHandle> {
     const engine = this.engine!;
     const allocated: AlignedMemory[] = [];
     const vocabs = new engine.AlignedMemoryList();
@@ -129,7 +144,7 @@ export class BergamotWorkerRuntime {
           workspace: 128,
           'max-length-factor': '2.0',
           'skip-cost': 'true',
-          'cpu-threads': 0,
+          'cpu-threads': cpuThreads,
           quiet: 'true',
           'quiet-translation': 'true',
           'gemm-precision': files.precision,
@@ -191,6 +206,7 @@ export class BergamotWorkerRuntime {
   dispose(): void {
     for (const model of this.models.values()) model.delete();
     this.models.clear();
+    this.modelCpuThreads.clear();
     this.service?.delete();
     this.detector?.delete();
     this.service = undefined;

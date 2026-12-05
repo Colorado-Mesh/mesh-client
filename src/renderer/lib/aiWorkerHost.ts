@@ -5,6 +5,7 @@ import { AI_MAX_OUTPUT_TOKENS } from '@/shared/ai-types';
 
 import { hasRepetitiveAiOutput, RepetitiveAiOutputError } from './aiSummaryOutput';
 import { getCoiMemorySnapshot } from './coiMemorySampler';
+import { type MemoryProfile, resolveMemoryProfile } from './memoryProfile';
 
 export type AiWorkerPhase = 'loadingModel' | 'readingMessages';
 
@@ -37,7 +38,11 @@ export const AI_BUNDLED_N_CTX = 8192;
 export function bundledWllamaThreadCount(
   cores: number = typeof navigator !== 'undefined' ? Math.max(1, navigator.hardwareConcurrency) : 1,
   isolated: boolean = typeof crossOriginIsolated === 'boolean' ? crossOriginIsolated : false,
+  memoryProfile?: MemoryProfile,
 ): number {
+  const profile =
+    memoryProfile ?? (typeof localStorage !== 'undefined' ? resolveMemoryProfile() : 'default');
+  if (profile === 'constrained') return 1;
   if (!isolated) return 1;
   const half = Math.floor(Math.max(1, cores) / 2);
   return Math.max(1, Math.min(8, half));
