@@ -1,4 +1,28 @@
 {
+  "language": "zh-cn",
+  "language_name": "简体中文",
+  "language_name_en": "Simplified Chinese",
+  "language_name_latin": "Jiantizi Zhongwen",
+  "flag_emoji": "🇨🇳",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "求救",
+      "label": "MAYDAY / 危及生命"
+    },
+    "1": {
+      "local": "紧急",
+      "label": "URGENT / 时间紧迫"
+    },
+    "2": {
+      "local": "安全",
+      "label": "SAFETY / 重要"
+    },
+    "3": {
+      "local": "常规",
+      "label": "ROUTINE / 正常"
+    }
+  },
   "categories": {
     "M": {
       "name": "医疗",
@@ -170,5 +194,9 @@
     "B01": "自动遇险信标启动中 — 发送者可能无法回应",
     "B02": "信标已确认 — 降低发送频率",
     "B03": "取消信标 — 我没事"
-  }
+  },
+  "ui": {
+    "unknown_code": "未知代码"
+  },
+  "deprecations": {}
 }

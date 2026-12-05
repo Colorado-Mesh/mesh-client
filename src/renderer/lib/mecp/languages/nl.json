@@ -1,4 +1,28 @@
 {
+  "language": "nl",
+  "language_name": "Nederlands",
+  "language_name_en": "Dutch",
+  "language_name_latin": "Nederlands",
+  "flag_emoji": "🇳🇱",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "MAYDAY",
+      "label": "MAYDAY / Levensbedreigend"
+    },
+    "1": {
+      "local": "DRINGEND",
+      "label": "DRINGEND / Tijdkritiek"
+    },
+    "2": {
+      "local": "VEILIGHEID",
+      "label": "VEILIGHEID / Belangrijk"
+    },
+    "3": {
+      "local": "ROUTINE",
+      "label": "ROUTINE / Normaal"
+    }
+  },
   "categories": {
     "M": {
       "name": "Medisch",
@@ -170,5 +194,9 @@
     "B01": "Automatisch noodbaken actief — afzender reageert mogelijk niet",
     "B02": "Baken bevestigd — zendfrequentie verlagen",
     "B03": "Baken annuleren — het gaat goed met mij"
-  }
+  },
+  "ui": {
+    "unknown_code": "Onbekende code"
+  },
+  "deprecations": {}
 }

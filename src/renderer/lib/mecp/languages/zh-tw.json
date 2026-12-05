@@ -1,4 +1,28 @@
 {
+  "language": "zh-tw",
+  "language_name": "繁體中文",
+  "language_name_en": "Traditional Chinese",
+  "language_name_latin": "Fantizi Zhongwen",
+  "flag_emoji": "🇹🇼",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "求救",
+      "label": "MAYDAY / 危及生命"
+    },
+    "1": {
+      "local": "緊急",
+      "label": "URGENT / 時間緊迫"
+    },
+    "2": {
+      "local": "安全",
+      "label": "SAFETY / 重要"
+    },
+    "3": {
+      "local": "一般",
+      "label": "ROUTINE / 正常"
+    }
+  },
   "categories": {
     "M": {
       "name": "醫療",
@@ -170,5 +194,9 @@
     "B01": "自動遇險信標啟動中 — 發送者可能無法回應",
     "B02": "信標已確認 — 降低發送頻率",
     "B03": "取消信標 — 我沒事"
-  }
+  },
+  "ui": {
+    "unknown_code": "未知代碼"
+  },
+  "deprecations": {}
 }

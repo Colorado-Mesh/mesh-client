@@ -1,4 +1,28 @@
 {
+  "language": "ru",
+  "language_name": "Русский",
+  "language_name_en": "Russian",
+  "language_name_latin": "Russkiy",
+  "flag_emoji": "🇷🇺",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "БЕДСТВИЕ",
+      "label": "MAYDAY / Угроза жизни"
+    },
+    "1": {
+      "local": "СРОЧНО",
+      "label": "URGENT / Срочно"
+    },
+    "2": {
+      "local": "БЕЗОПАСНОСТЬ",
+      "label": "SAFETY / Важно"
+    },
+    "3": {
+      "local": "ОБЫЧНОЕ",
+      "label": "ROUTINE / Обычное"
+    }
+  },
   "categories": {
     "M": {
       "name": "Медицина",
@@ -170,5 +194,9 @@
     "B01": "Автоматический аварийный маяк активен — отправитель может не отвечать",
     "B02": "Маяк подтверждён — снизить частоту передачи",
     "B03": "Отменить маяк — я в порядке"
-  }
+  },
+  "ui": {
+    "unknown_code": "Неизвестный код"
+  },
+  "deprecations": {}
 }

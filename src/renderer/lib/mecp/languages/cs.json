@@ -1,4 +1,28 @@
 {
+  "language": "cs",
+  "language_name": "Čeština",
+  "language_name_en": "Czech",
+  "language_name_latin": "Čeština",
+  "flag_emoji": "🇨🇿",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "MAYDAY",
+      "label": "MAYDAY / Ohrožení života"
+    },
+    "1": {
+      "local": "NALÉHAVÉ",
+      "label": "NALÉHAVÉ / Časově kritické"
+    },
+    "2": {
+      "local": "BEZPEČNOST",
+      "label": "BEZPEČNOST / Důležité"
+    },
+    "3": {
+      "local": "BĚŽNÉ",
+      "label": "BĚŽNÉ / Normální"
+    }
+  },
   "categories": {
     "M": {
       "name": "Zdravotní",
@@ -170,5 +194,9 @@
     "B01": "Automatický nouzový maják aktivní — odesílatel nemusí reagovat",
     "B02": "Maják potvrzen — snížit frekvenci vysílání",
     "B03": "Zrušit maják — jsem v pořádku"
-  }
+  },
+  "ui": {
+    "unknown_code": "Neznámý kód"
+  },
+  "deprecations": {}
 }

@@ -47,13 +47,26 @@ function loaderKeysFromSource(src: string): string[] {
   return keys;
 }
 
+/** MECP 1.5.0 pack metadata keys (beyond categories/codes) from mecp-org/MECP. */
+const PACK_META_KEYS = [
+  'deprecations',
+  'flag_emoji',
+  'language',
+  'language_name',
+  'language_name_en',
+  'language_name_latin',
+  'severities',
+  'text_direction',
+  'ui',
+] as const;
+
 function assertPackShape(filePath: string): void {
   const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
   expect(parsed).toEqual(expect.any(Object));
   if (typeof parsed !== 'object' || parsed === null) {
     throw new Error(`${filePath} is not an object`);
   }
-  expect(Object.keys(parsed).sort()).toEqual(['categories', 'codes']);
+  expect(Object.keys(parsed).sort()).toEqual(['categories', 'codes', ...PACK_META_KEYS].sort());
   const categories: unknown = Reflect.get(parsed, 'categories');
   const codes: unknown = Reflect.get(parsed, 'codes');
   expect(categories).toEqual(expect.any(Object));
@@ -103,7 +116,7 @@ describe('MECP language pack contract', () => {
     expect(loaderKeys).not.toContain('en');
   });
 
-  it('ships codes and categories and nothing else', async () => {
+  it('ships codes, categories, and MECP 1.5.0 pack metadata', async () => {
     const files = readdirSync(LANG_DIR)
       .filter((name) => name.endsWith('.json'))
       .sort();

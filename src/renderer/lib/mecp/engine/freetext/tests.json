@@ -45,6 +45,26 @@
     "expect": { "reference": "basecamp" }
   },
   {
+    "title": "Reference: decodes lowercase with `_` as `-`",
+    "input": "MECP/2/C08 #Base_Camp",
+    "expect": { "reference": "base-camp" }
+  },
+  {
+    "title": "Reference: a separator run normalises to one -",
+    "input": "MECP/2/C08 #day--2",
+    "expect": { "reference": "day-2" }
+  },
+  {
+    "title": "Reference: a leading separator is not a reference",
+    "input": "MECP/2/C08 #_hut",
+    "expect": { "reference": null }
+  },
+  {
+    "title": "Reference: a trailing separator is not a reference",
+    "input": "MECP/2/C08 #hut_",
+    "expect": { "reference": null }
+  },
+  {
     "title": "Reference: an ideographic space (U+3000) is a boundary",
     "input": "MECP/2/C08 #hut\u3000ok",
     "expect": { "reference": "hut" }
@@ -215,6 +235,26 @@
     "expect": { "pax": null }
   },
   {
+    "title": "Pax: a decimal fraction with a leading zero is not a person count",
+    "input": "MECP/1/S01 1.05pax",
+    "expect": { "pax": null }
+  },
+  {
+    "title": "Pax: a second decimal fraction with a leading zero is not a person count",
+    "input": "MECP/1/S01 2.05pax",
+    "expect": { "pax": null }
+  },
+  {
+    "title": "Pax: zero-padded clock minutes without @ are not a person count",
+    "input": "MECP/1/S01 14:05 pax",
+    "expect": { "pax": null }
+  },
+  {
+    "title": "Pax: a coordinate-like fraction with a leading zero is not a person count",
+    "input": "MECP/1/S01 8.05417 pax",
+    "expect": { "pax": null }
+  },
+  {
     "title": "App designator: ETA-shaped first token with U is a designator, not a duration",
     "input": "MECP/2/U04 R03 eta 45",
     "expect": { "appDesignator": "eta", "duration": null }
@@ -262,6 +302,21 @@
   {
     "title": "Callsign: an APRS/AX.25 SSID is not decoded, and the message is still valid",
     "input": "MECP/3/L20 ~W1AW-9",
+    "expect": { "callsign": null }
+  },
+  {
+    "title": "Callsign: an empty leading slash segment is not a callsign",
+    "input": "MECP/3/L20 ~/OK1ABC",
+    "expect": { "callsign": null }
+  },
+  {
+    "title": "Callsign: an empty trailing slash segment is not a callsign",
+    "input": "MECP/3/L20 ~OK1ABC/",
+    "expect": { "callsign": null }
+  },
+  {
+    "title": "Callsign: an empty middle slash segment is not a callsign",
+    "input": "MECP/3/L20 ~A//B",
     "expect": { "callsign": null }
   },
   {

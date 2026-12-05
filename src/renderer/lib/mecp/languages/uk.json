@@ -1,4 +1,28 @@
 {
+  "language": "uk",
+  "language_name": "Українська",
+  "language_name_en": "Ukrainian",
+  "language_name_latin": "Ukrainska",
+  "flag_emoji": "🇺🇦",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "ЛИХО",
+      "label": "MAYDAY / Загроза життю"
+    },
+    "1": {
+      "local": "ТЕРМІНОВО",
+      "label": "URGENT / Терміново"
+    },
+    "2": {
+      "local": "БЕЗПЕКА",
+      "label": "SAFETY / Важливо"
+    },
+    "3": {
+      "local": "ЗВИЧАЙНЕ",
+      "label": "ROUTINE / Звичайне"
+    }
+  },
   "categories": {
     "M": {
       "name": "Медичне",
@@ -170,5 +194,9 @@
     "B01": "Автоматичний аварійний маяк активний — відправник може не відповідати",
     "B02": "Маяк підтверджено — зменшити частоту передачі",
     "B03": "Скасувати маяк — я в порядку"
-  }
+  },
+  "ui": {
+    "unknown_code": "Невідомий код"
+  },
+  "deprecations": {}
 }

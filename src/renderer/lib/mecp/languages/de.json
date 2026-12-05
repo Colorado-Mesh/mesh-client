@@ -1,4 +1,28 @@
 {
+  "language": "de",
+  "language_name": "Deutsch",
+  "language_name_en": "German",
+  "language_name_latin": "Deutsch",
+  "flag_emoji": "🇩🇪",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "MAYDAY",
+      "label": "MAYDAY / Lebensbedrohlich"
+    },
+    "1": {
+      "local": "DRINGEND",
+      "label": "DRINGEND / Zeitkritisch"
+    },
+    "2": {
+      "local": "SICHERHEIT",
+      "label": "SICHERHEIT / Wichtig"
+    },
+    "3": {
+      "local": "ROUTINE",
+      "label": "ROUTINE / Normal"
+    }
+  },
   "categories": {
     "M": {
       "name": "Medizin",
@@ -170,5 +194,9 @@
     "B01": "Automatisches Notsignal aktiv — Absender möglicherweise nicht ansprechbar",
     "B02": "Leuchtfeuer bestätigt — Senderate reduzieren",
     "B03": "Leuchtfeuer abbrechen — mir geht es gut"
-  }
+  },
+  "ui": {
+    "unknown_code": "Unbekannter Code"
+  },
+  "deprecations": {}
 }

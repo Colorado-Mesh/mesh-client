@@ -649,8 +649,8 @@ RATSPEAK_RELEASE_WATCH_ENTRIES=(
 # MECP 1.4.1 §6.1 patterns (R03 decimal-fraction rejection + envelope); bump the engine pin when re-syncing from mecp-app.
 MECP_UPSTREAM_WATCH_ENTRIES=(
   'mecp-org/mecp-app||MECP engine (vendored in renderer)|file:engine/src@59090c8d157754216261018aba1bdae61c28184d'
-  'mecp-org/MECP||MECP language packs (vendored in renderer)|file:languages@6ff3deaf13425a58c2a296df6814d1612cd168a0'
-  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@0b6b26c54b692c4b398966edb579dd3778a8a4f8'
+  'mecp-org/MECP||MECP language packs (vendored in renderer)|file:languages@c69da17cc8c9dd6bd70f5abefd690cf3682cf2a9'
+  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@d9105ab538e9f66c3651d65ce30d00e66b3f159d'
 )
 
 # MeshCom firmware wire contract (no npm SDK). Format matches RATSPEAK_RELEASE_WATCH_ENTRIES.

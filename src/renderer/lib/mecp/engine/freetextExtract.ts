@@ -1,5 +1,5 @@
 /**
- * MECP 1.4.1 §6.1 freetext convention extraction.
+ * MECP 1.5.0 §6.1 freetext convention extraction.
  * Patterns and semantics from https://github.com/mecp-org/MECP (freetext/patterns.json,
  * scripts/check-freetext.mjs). Additional Validation failures are ignored; freetext is preserved.
  * Decode order and token claiming follow §6.1 rule 5 (claimed ranges; later overlaps fail).
@@ -116,7 +116,32 @@ function validateGps(m: RegExpMatch): boolean {
 }
 
 function validateCallsign(m: RegExpMatch): boolean {
-  return m[1].length <= 12;
+  const maxLength =
+    (PATTERNS.callsign as { limits?: { maxLength?: number } }).limits?.maxLength ?? 12;
+  return m[1].length <= maxLength;
+}
+
+/** §6.1 reference identity: case-insensitive, each run of `_` and `-` is one `-`. */
+function normaliseReference(tag: string): string {
+  return tag.toLowerCase().replace(/[_-]+/g, '-');
+}
+
+/** True when every `-`-separated segment is non-empty `[a-z0-9]+` (encode alphabet). */
+function referenceMatchesEncodeAlphabet(normalised: string): boolean {
+  if (!normalised) return false;
+  const segments = normalised.split('-');
+  for (const segment of segments) {
+    if (!segment || !/^[a-z0-9]+$/.test(segment)) return false;
+  }
+  return true;
+}
+
+/** After Identity normalisation the tag must match the §6.1 encode alphabet. */
+function validateReference(m: RegExpMatch): boolean {
+  const limits = (PATTERNS.reference as { limits?: { normalisedMustMatchEncode?: boolean } })
+    .limits;
+  if (!limits?.normalisedMustMatchEncode) return true;
+  return referenceMatchesEncodeAlphabet(normaliseReference(m[1]));
 }
 
 /** True when group 1 is the fractional part of a decimal (digit + .|, before it). */
@@ -139,9 +164,30 @@ function isColonClockMinutes(freetext: string, group1Start: number, digits: stri
 function validatePax(m: RegExpMatch, ctx: MatchValidateContext): boolean {
   const indices = m.indices;
   if (!indices?.[1]) return false;
-  const group1Start = ctx.pos + indices[1][0];
-  if (isDecimalFraction(ctx.freetext, group1Start)) return false;
-  if (isColonClockMinutes(ctx.freetext, group1Start, m[1])) return false;
+  const limits = (
+    PATTERNS.pax as {
+      limits?: {
+        includeLeadingZerosInGuards?: boolean;
+        rejectDecimalFraction?: boolean;
+        rejectColonClockMinutes?: boolean;
+      };
+    }
+  ).limits;
+  // Guards apply to the whole number: decode `0*` sits outside group 1.
+  let numberStart = ctx.pos + indices[1][0];
+  if (limits?.includeLeadingZerosInGuards) {
+    while (ctx.freetext[numberStart - 1] === '0') numberStart -= 1;
+  }
+  const number = ctx.freetext.slice(numberStart, ctx.pos + indices[1][1]);
+  if (limits?.rejectDecimalFraction !== false && isDecimalFraction(ctx.freetext, numberStart)) {
+    return false;
+  }
+  if (
+    limits?.rejectColonClockMinutes !== false &&
+    isColonClockMinutes(ctx.freetext, numberStart, number)
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -320,9 +366,11 @@ function decodeConvention(
       ? validateGps
       : spec.validate === 'callsign'
         ? validateCallsign
-        : spec.validate === 'pax'
-          ? validatePax
-          : null;
+        : spec.validate === 'reference'
+          ? validateReference
+          : spec.validate === 'pax'
+            ? validatePax
+            : null;
 
   const found = firstValidMatch(decodePat, freetext, validate, claimed);
   if (!found) return null;
@@ -347,7 +395,7 @@ function decodeConvention(
       value = { callsign: found.match[1].toUpperCase() };
       break;
     case 'reference':
-      value = { reference: found.match[1] };
+      value = { reference: normaliseReference(found.match[1]) };
       break;
     default:
       return null;

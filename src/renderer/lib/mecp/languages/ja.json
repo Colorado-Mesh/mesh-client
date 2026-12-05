@@ -1,4 +1,28 @@
 {
+  "language": "ja",
+  "language_name": "日本語",
+  "language_name_en": "Japanese",
+  "language_name_latin": "Nihongo",
+  "flag_emoji": "🇯🇵",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "メーデー",
+      "label": "MAYDAY / 生命の危険"
+    },
+    "1": {
+      "local": "緊急",
+      "label": "URGENT / 時間緊迫"
+    },
+    "2": {
+      "local": "安全",
+      "label": "SAFETY / 重要"
+    },
+    "3": {
+      "local": "通常",
+      "label": "ROUTINE / 通常"
+    }
+  },
   "categories": {
     "M": {
       "name": "医療",
@@ -170,5 +194,9 @@
     "B01": "自動遭難ビーコン作動中 — 送信者が応答できない可能性",
     "B02": "ビーコン受信確認 — 送信頻度を下げる",
     "B03": "ビーコン解除 — 無事です"
-  }
+  },
+  "ui": {
+    "unknown_code": "不明なコード"
+  },
+  "deprecations": {}
 }

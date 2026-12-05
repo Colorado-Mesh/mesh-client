@@ -1,4 +1,28 @@
 {
+  "language": "pl",
+  "language_name": "Polski",
+  "language_name_en": "Polish",
+  "language_name_latin": "Polski",
+  "flag_emoji": "🇵🇱",
+  "text_direction": "ltr",
+  "severities": {
+    "0": {
+      "local": "MAYDAY",
+      "label": "MAYDAY / Zagrożenie życia"
+    },
+    "1": {
+      "local": "PILNE",
+      "label": "PILNE / Czas krytyczny"
+    },
+    "2": {
+      "local": "BEZPIECZEŃSTWO",
+      "label": "BEZPIECZEŃSTWO / Ważne"
+    },
+    "3": {
+      "local": "RUTYNA",
+      "label": "RUTYNA / Normalne"
+    }
+  },
   "categories": {
     "M": {
       "name": "Medyczne",
@@ -170,5 +194,9 @@
     "B01": "Automatyczny sygnał alarmowy aktywny — nadawca może nie odpowiadać",
     "B02": "Sygnał potwierdzony — zmniejszyć częstotliwość nadawania",
     "B03": "Anuluj sygnał — wszystko w porządku"
-  }
+  },
+  "ui": {
+    "unknown_code": "Nieznany kod"
+  },
+  "deprecations": {}
 }
