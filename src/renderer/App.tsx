@@ -371,7 +371,11 @@ import {
 import { protocolMqttProvidesChatSend } from './lib/chatMqttHybridSend';
 import { playMessageNotification } from './lib/chatNotifications';
 import { meshcoreMessageReceptionStats } from './lib/chatSignalReport';
-import { startCoiMemorySampler } from './lib/coiMemorySampler';
+import {
+  getCoiMemorySnapshot,
+  startCoiMemorySampler,
+  subscribeCoiMemorySnapshot,
+} from './lib/coiMemorySampler';
 import {
   type ConnectionHeaderVariant,
   connectionSurfaceNeedsAttention,
@@ -417,6 +421,7 @@ import type {
 } from './lib/launcherDestinations';
 import { generateLetsMeshAuthToken, readMeshcoreIdentityAsync } from './lib/letsMeshJwt';
 import { hydrateLoraBlocklists } from './lib/loraBlocklist';
+import { memoryRelief, resolveMemoryProfile } from './lib/memoryProfile';
 import { loadMeshcomCallsignWatchlist } from './lib/meshcom/meshcomCallsignWatchlist';
 import { meshcoreRoomServerIdsFromNodes } from './lib/meshcoreDbCacheHydration';
 import { initNobleBleDualRadioStartup } from './lib/meshcoreDualNobleBleInit';
@@ -506,7 +511,10 @@ import { sendReticulumVoiceMemo } from './lib/reticulum/sendReticulumVoiceMemo';
 import { logRfReconnectFailure, reconnectRfFromLastConnection } from './lib/rfReconnectHelper';
 import { buildSettingSearchItems, type SettingSearchEntry } from './lib/settingsSearch';
 import { loadSettingSearchEntries } from './lib/settingsSearchEntriesLoader';
-import { scheduleReticulumVacuumIfNeeded } from './lib/startupDbPrune';
+import {
+  scheduleDbMaintenanceIfNeeded,
+  scheduleReticulumVacuumIfNeeded,
+} from './lib/startupDbPrune';
 import { MESH_PROTOCOL_STORAGE_KEY } from './lib/storedMeshProtocol';
 import { nodeRecordsToMeshNodeMap } from './lib/storeRecordAdapters';
 import { TAB_SLOT_IDS, type TabSlotId } from './lib/tabSlotIds';
@@ -844,6 +852,22 @@ function AppContent() {
   const nodeDetailPaneFits = useMediaQuery(NODE_DETAIL_PANE_MEDIA_QUERY);
   /** Phones and very narrow windows: bottom bar instead of the rail (future mobile builds). */
   const shellCompact = useMediaQuery(SHELL_COMPACT_QUERY);
+  const coiMemorySnapshot = useSyncExternalStore(subscribeCoiMemorySnapshot, getCoiMemorySnapshot);
+  const memoryProfile = useMemo(
+    () =>
+      resolveMemoryProfile({
+        latestWorkingSetBytes: coiMemorySnapshot.samples.at(-1)?.bytes ?? null,
+      }),
+    [coiMemorySnapshot],
+  );
+  const releaseHeavyPanelsWhenParked = memoryProfile === 'constrained' && shellCompact;
+  const prevMemoryProfileRef = useRef(memoryProfile);
+  useEffect(() => {
+    if (prevMemoryProfileRef.current !== 'constrained' && memoryProfile === 'constrained') {
+      void memoryRelief();
+    }
+    prevMemoryProfileRef.current = memoryProfile;
+  }, [memoryProfile]);
   const [selectedPeerHash, setSelectedPeerHashState] = useState<string | null>(null);
   /** Same rule as nodes: picked from the Peers list or the map on a wide window shows in a pane. */
   const [peerDetailPaneHost, setPeerDetailPaneHost] = useState<DetailPaneHost | null>(null);
@@ -1483,6 +1507,7 @@ function AppContent() {
       markLaunchMilestone('pruneDone');
       setStartupPruneDone(true);
       scheduleReticulumVacuumIfNeeded();
+      scheduleDbMaintenanceIfNeeded();
     }, []),
   );
 
@@ -6623,7 +6648,8 @@ function AppContent() {
   const showReticulumMapPanel =
     reticulumEnabled &&
     reticulumCapabilities.hasReticulumDiscoveryMap &&
-    (activeOnReticulumMap || visitedMapProtocols.has('reticulum'));
+    (activeOnReticulumMap ||
+      (visitedMapProtocols.has('reticulum') && !releaseHeavyPanelsWhenParked));
 
   return (
     <>
@@ -7178,7 +7204,7 @@ function AppContent() {
                         {reticulumEnabled &&
                           reticulumCapabilities.hasLrgpGames &&
                           ((activePanelIndex === GAMES_PANEL_INDEX && capabilities.hasLrgpGames) ||
-                            gamesTabVisited) && (
+                            (gamesTabVisited && !releaseHeavyPanelsWhenParked)) && (
                             <ErrorBoundary>
                               <Suspense fallback={<PanelSkeleton />}>
                                 <div
@@ -7493,9 +7519,12 @@ function AppContent() {
                                       const active =
                                         activePanelIndex === MAP_TAB_PANEL_INDEX &&
                                         protocol === mapProtocol;
+                                      const mapParkedKeepAlive =
+                                        visitedMapProtocols.has(mapProtocol) &&
+                                        !releaseHeavyPanelsWhenParked;
                                       if (
                                         !enabledProtocols.includes(mapProtocol) ||
-                                        (!active && !visitedMapProtocols.has(mapProtocol)) ||
+                                        (!active && !mapParkedKeepAlive) ||
                                         !(
                                           mapCapabilities.hasFullPositionConfig ||
                                           mapCapabilities.nodeListTabUsesContactsLabel

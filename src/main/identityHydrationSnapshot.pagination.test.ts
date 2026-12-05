@@ -1,0 +1,72 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
+  IDENTITY_HYDRATION_NODE_LIMIT_MAX,
+} from '../shared/identityNodeHydrationLimits';
+import { NodeSqliteDB } from './db-compat';
+import { runSchemaUpgrade } from './db-schema-sync';
+import {
+  readMeshcoreIdentityHydration,
+  readMeshtasticIdentityHydration,
+  readNodesTableForHydration,
+} from './identityHydrationSnapshot';
+
+describe('identity hydration node pagination', () => {
+  let db: NodeSqliteDB | undefined;
+
+  afterEach(() => {
+    db?.close();
+    db = undefined;
+  });
+
+  function openDb(): NodeSqliteDB {
+    db = new NodeSqliteDB(':memory:');
+    runSchemaUpgrade(db);
+    return db;
+  }
+
+  function seedNodes(d: NodeSqliteDB, count: number): void {
+    const insert = d.prepareOnce(
+      `INSERT INTO nodes (node_id, long_name, short_name, hw_model, battery, snr, last_heard, favorited, source)
+       VALUES (@node_id, 'N', 'n', 'T', 50, 0, @last_heard, 0, 'rf')`,
+    );
+    for (let i = 1; i <= count; i++) {
+      insert.run({ node_id: i, last_heard: i });
+    }
+  }
+
+  it('applies IDENTITY_HYDRATION_INITIAL_NODE_LIMIT when nodeLimit is omitted', () => {
+    const d = openDb();
+    const overDefault = IDENTITY_HYDRATION_INITIAL_NODE_LIMIT + 25;
+    seedNodes(d, overDefault);
+    const rows = readNodesTableForHydration(d, undefined) as { node_id: number }[];
+    expect(rows).toHaveLength(IDENTITY_HYDRATION_INITIAL_NODE_LIMIT);
+    expect(rows[0]?.node_id).toBe(overDefault);
+    expect(rows.at(-1)?.node_id).toBe(overDefault - IDENTITY_HYDRATION_INITIAL_NODE_LIMIT + 1);
+  });
+
+  it('orders by last_heard DESC and honors an explicit nodeLimit', () => {
+    const d = openDb();
+    seedNodes(d, 12);
+    const rows = readNodesTableForHydration(d, 3) as { node_id: number; last_heard: number }[];
+    expect(rows.map((r) => r.node_id)).toEqual([12, 11, 10]);
+  });
+
+  it('clamps nodeLimit to IDENTITY_HYDRATION_NODE_LIMIT_MAX', () => {
+    const d = openDb();
+    seedNodes(d, 5);
+    const rows = readNodesTableForHydration(d, IDENTITY_HYDRATION_NODE_LIMIT_MAX + 999);
+    expect(rows).toHaveLength(5);
+  });
+
+  it('passes nodeLimit through Meshtastic and MeshCore identity hydration snapshots', () => {
+    const d = openDb();
+    seedNodes(d, 8);
+    const mt = readMeshtasticIdentityHydration(d, 'offline-meshtastic', 1, 2);
+    expect(mt.nodes).toHaveLength(2);
+    const mc = readMeshcoreIdentityHydration(d, 'offline-meshcore', { nodeLimit: 4 });
+    expect(mc.nodes).toHaveLength(4);
+  });
+});

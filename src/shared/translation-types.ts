@@ -18,6 +18,8 @@ export interface TranslationRequest {
   mode: 'manual' | 'auto';
   /** Online transmission always requires this explicit manual choice. */
   provider?: 'offline' | 'libre';
+  /** Renderer hint: cap Bergamot CPU threads when memory profile is constrained. */
+  memoryConstrained?: boolean;
 }
 export type TranslationResult =
   | { ok: true; text: string; detectedLang: string; provider: 'offline' | 'libre' }

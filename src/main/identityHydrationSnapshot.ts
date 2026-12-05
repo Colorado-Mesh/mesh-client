@@ -6,6 +6,10 @@
 import type { IpcMain } from 'electron';
 
 import { clampQueryLimit } from '../shared/clampQueryLimit';
+import {
+  IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
+  IDENTITY_HYDRATION_NODE_LIMIT_MAX,
+} from '../shared/identityNodeHydrationLimits';
 import { effectiveMessageTimestampMs } from '../shared/messageTimestampSkew';
 import {
   OFFLINE_MESHCORE_IDENTITY_ID,
@@ -78,17 +82,30 @@ export function readMeshtasticMessages(
   return rows.map(mapMeshtasticMessageRow);
 }
 
+/**
+ * Newest rows from `nodes`, optional LIMIT. Later pages should upsert into the store (not replace)
+ * so live RF rows and protected nodes are preserved until a full reload.
+ */
+export function readNodesTableForHydration(db: NodeSqliteDB, nodeLimit?: unknown): unknown[] {
+  const limit = clampQueryLimit(nodeLimit, {
+    default: IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
+    max: IDENTITY_HYDRATION_NODE_LIMIT_MAX,
+  });
+  return db.prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC LIMIT @limit').all({ limit });
+}
+
 /** One-shot Meshtastic cold hydrate: nodes + MeshCore contact hops + newest messages. */
 export function readMeshtasticIdentityHydration(
   db: NodeSqliteDB,
   identityId: string,
   messageLimit?: number,
+  nodeLimit?: unknown,
 ): {
   nodes: unknown[];
   meshcoreContacts: unknown[];
   messages: unknown[];
 } {
-  const nodes = db.prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC').all();
+  const nodes = readNodesTableForHydration(db, nodeLimit);
   // Hop-overlay contacts are stored under the MeshCore identity bucket (paired offline slots).
   const meshcoreContacts = db
     .prepareOnce(`SELECT * FROM meshcore_contacts WHERE ${mtMcIdentityMatchSql()}`)
@@ -111,6 +128,7 @@ export function readMeshcoreIdentityHydration(
     globalLimit?: number;
     perChannelLimit?: number;
     roomLimit?: number;
+    nodeLimit?: number;
   },
 ): {
   contacts: unknown[];
@@ -124,7 +142,7 @@ export function readMeshcoreIdentityHydration(
       identity_id: identityId,
       offline_identity_id: OFFLINE_MESHCORE_IDENTITY_ID,
     });
-  const nodes = db.prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC').all();
+  const nodes = readNodesTableForHydration(db, limits?.nodeLimit);
   const hopHistory = db.prepareOnce('SELECT * FROM meshcore_hop_history').all();
   const rows = selectMeshcoreMessagesForHydration(db, identityId, {
     globalLimit: clampQueryLimit(limits?.globalLimit, { default: 500, max: 10000 }),
@@ -179,13 +197,13 @@ export function registerIdentityHydrationIpcHandlers(deps: IdentityHydrationIpcD
 
   ipcMain.handle(
     'db:getMeshtasticIdentityHydration',
-    (event, identityId: unknown, messageLimit?: number) => {
+    (event, identityId: unknown, messageLimit?: number, nodeLimit?: number) => {
       try {
         assertIpcSender(event, 'db:getMeshtasticIdentityHydration');
         const db = getDbForIpc('db:getMeshtasticIdentityHydration');
         if (!db) return { nodes: [], meshcoreContacts: [], messages: [] };
         const identity = requireMtMcIdentityId(identityId, 'db:getMeshtasticIdentityHydration');
-        return readMeshtasticIdentityHydration(db, identity, messageLimit);
+        return readMeshtasticIdentityHydration(db, identity, messageLimit, nodeLimit);
       } catch (err) {
         finishDbIpcHandler('db:getMeshtasticIdentityHydration', err);
       }
@@ -201,6 +219,7 @@ export function registerIdentityHydrationIpcHandlers(deps: IdentityHydrationIpcD
         globalLimit?: number;
         perChannelLimit?: number;
         roomLimit?: number;
+        nodeLimit?: number;
       },
     ) => {
       try {

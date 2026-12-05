@@ -8,6 +8,7 @@ import type { LogEntry } from '../shared/electron-api.types';
 import { formatLogFileTimestamp } from '../shared/formatLogTimestamp';
 import { resolveLogProtocolFromChannel } from '../shared/logProtocolChannelResolve';
 import type { MeshProtocol } from '../shared/meshProtocol';
+import { getLogLineInterest } from './logLineInterest';
 import { resolveOsReleaseTag } from './osReleaseTag';
 import {
   sanitizeForConsoleEcho,
@@ -309,6 +310,12 @@ async function rotateLogIfNeeded(): Promise<void> {
   }
 }
 
+function shouldBroadcastLogLineToRenderer(level: LogLevel): boolean {
+  if (getLogLineInterest() <= 0) return false;
+  if (isVerboseOnlyLevel(level) && !verboseLoggingEnabled) return false;
+  return true;
+}
+
 function broadcastLine(
   ts: number,
   level: LogLevel,
@@ -316,6 +323,7 @@ function broadcastLine(
   message: string,
   protocol?: MeshProtocol,
 ): void {
+  if (!shouldBroadcastLogLineToRenderer(level)) return;
   const win = mainWindowRef;
   if (!win || win.isDestroyed()) return;
   let msg = message;

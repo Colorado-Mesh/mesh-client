@@ -1572,6 +1572,10 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1561: 'src/renderer/stores/reticulumPeerStore.ts:saveContact',
   mcL1562: 'src/renderer/components/MeshcoreRepeaterPasswordControls.tsx:promptReadOnlyPassword',
   mcL1563: 'src/renderer/components/AppPanel.tsx:clearAllLocalData.reticulumContacts',
+  mcL1564: 'src/renderer/lib/ingest/coalescedMeshcoreMessageWrites.ts:cap',
+  mcL1565: 'src/renderer/lib/ingest/coalescedMeshcoreMessageWrites.ts:flush',
+  mcL1566: 'src/renderer/runtime/useMeshtasticRuntime.ts:setBrokerRawInterest',
+  mcL1567: 'src/renderer/runtime/useMeshtasticRuntime.ts:clearBrokerRawInterest',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

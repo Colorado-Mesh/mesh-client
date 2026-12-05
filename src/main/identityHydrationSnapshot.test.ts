@@ -2,12 +2,14 @@
 import type { IpcMain } from 'electron';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { IDENTITY_HYDRATION_INITIAL_NODE_LIMIT } from '../shared/identityNodeHydrationLimits';
 import { NodeSqliteDB } from './db-compat';
 import { runSchemaUpgrade } from './db-schema-sync';
 import {
   readMeshcoreIdentityHydration,
   readMeshtasticIdentityHydration,
   readMeshtasticMessages,
+  readNodesTableForHydration,
   registerIdentityHydrationIpcHandlers,
 } from './identityHydrationSnapshot';
 
@@ -146,6 +148,23 @@ describe('identityHydrationSnapshot', () => {
       payload: string;
     }[];
     expect(rows.map((row) => row.payload)).toEqual(['received today']);
+  });
+
+  it('limits nodes table hydration to newest last_heard rows', () => {
+    const d = openDb();
+    const insert = d.prepareOnce(
+      `INSERT INTO nodes (node_id, long_name, short_name, hw_model, battery, snr, last_heard, favorited, source)
+       VALUES (@node_id, 'N', 'n', 'T', 50, 0, @last_heard, 0, 'rf')`,
+    );
+    for (let i = 1; i <= 5; i++) {
+      insert.run({ node_id: i, last_heard: i });
+    }
+    const rows = readNodesTableForHydration(d, 2) as { node_id: number; last_heard: number }[];
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.node_id)).toEqual([5, 4]);
+    const full = readNodesTableForHydration(d, undefined);
+    expect(full).toHaveLength(5);
+    expect(IDENTITY_HYDRATION_INITIAL_NODE_LIMIT).toBe(2000);
   });
 
   it('reads MeshCore contacts + hops + messages in one snapshot', () => {

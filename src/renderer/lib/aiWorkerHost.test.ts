@@ -62,6 +62,10 @@ describe('bundledWllamaThreadCount', () => {
     expect(bundledWllamaThreadCount(2, true)).toBe(1);
     expect(bundledWllamaThreadCount(32, true)).toBe(8);
   });
+
+  it('forces one thread when memory profile is constrained', () => {
+    expect(bundledWllamaThreadCount(12, true, 'constrained')).toBe(1);
+  });
 });
 
 describe('isBundledWllamaThreadBudgetLow', () => {

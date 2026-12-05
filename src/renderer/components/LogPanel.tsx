@@ -167,6 +167,9 @@ export default function LogPanel({
     let offLine: (() => void) | null = null;
     let offVerbose: (() => void) | null = null;
     let cancelled = false;
+    void window.electronAPI.log.setLineInterest(1).catch((e: unknown) => {
+      console.debug('[LogPanel] setLineInterest failed: ' + errLikeToLogString(e));
+    });
     void (async () => {
       try {
         const recent = await window.electronAPI.log.getRecentLines();
@@ -199,6 +202,9 @@ export default function LogPanel({
       cancelled = true;
       offLine?.();
       offVerbose?.();
+      void window.electronAPI.log.setLineInterest(-1).catch((e: unknown) => {
+        console.debug('[LogPanel] clearLineInterest failed: ' + errLikeToLogString(e));
+      });
     };
   }, []);
 

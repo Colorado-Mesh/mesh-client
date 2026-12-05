@@ -541,7 +541,8 @@
     "verboseLoggingDesc": "Désactivé par défaut afin que les exportations restent de petite taille. Activez, reproduisez le problème, puis exportez pour GitHub. Indiquez tous les codes mcL#### du journal lorsque vous signalez un problème.",
     "verboseLoggingSupportHint": "Pour les bugs difficiles à reproduire, activez l'option Écrire le débogage et les informations dans le fichier journal sous Application → Panneau Journal, reproduisez le problème, puis cliquez sur Exporter. Les exportations d'assistance incluent toujours le journal complet sur le disque. Indiquez tous les codes mcL#### lorsque vous signalez un problème.",
     "reachCheckSection": "Reach check",
-    "clearAllLocalDataConfirmEveryProfile": "Cette action supprimera définitivement TOUS les messages locaux de chaque profil mesh, ainsi que les nœuds, les sessions de wardriving et les données de session mises en cache. Cette action NE PEUT PAS être annulée."
+    "clearAllLocalDataConfirmEveryProfile": "Cette action supprimera définitivement TOUS les messages locaux de chaque profil mesh, ainsi que les nœuds, les sessions de wardriving et les données de session mises en cache. Cette action NE PEUT PAS être annulée.",
+    "memoryProfileConstrainedNote": "Le profil de mémoire contrainte est actif (estimation de la plage de travail élevée, indice de mémoire de périphérique faible ou remplacement du support). Nomad et les caches météo utilisent un relief plus doux ; les plafonds pourraient se resserrer dans une version ultérieure."
   },
   "aria": {
     "closeDialog": "Fermer la boîte de dialogue",
@@ -3055,7 +3056,9 @@
     "meshcomSendPositionAria": "Envoyer la position MeshCom par voie hertzienne pour les passerelles et MeshMap",
     "meshcomSendPositionHint": "Transmet les coordonnées connues au nœud (lorsqu’elles sont disponibles) et envoie --sendpos afin qu’une passerelle puisse les télécharger sur MeshMap.",
     "meshcomSendPositionSent": "Commande de position envoyée au nœud MeshCom.",
-    "meshcomSendPositionFailed": "Impossible d’envoyer la position : {{message}}"
+    "meshcomSendPositionFailed": "Impossible d’envoyer la position : {{message}}",
+    "markersDensityCapped": "{{shown}} de {{total}}",
+    "markersDensityCappedTitle": "Affichage de {{shown}} des nœuds positionnés {{total}} (plafond de densité ; soi et favoris conservés)"
   },
   "meshCongestion": {
     "blockTitle": "Pourquoi voyez-vous du trafic en double ?",

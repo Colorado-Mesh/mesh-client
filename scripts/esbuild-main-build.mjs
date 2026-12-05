@@ -352,6 +352,18 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
+  // Meshtastic MQTT last_heard node-update coalesce — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/mqttNodeUpdateCoalesce.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'mqtt-node-update-coalesce.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
   // Mozilla translation CDN pins — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,

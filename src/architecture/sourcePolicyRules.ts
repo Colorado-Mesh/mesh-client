@@ -209,6 +209,21 @@ export const SOURCE_POLICY_RULES: SourcePolicyRule[] = [
       'Store→ChatMessage pipeline belongs in useProtocolChatMessages / ChatSurface — not inline in App.tsx',
   },
   {
+    id: 'node-list-no-full-list-virtualize-fallback',
+    include: ['src/renderer/components/NodeListPanel.tsx'],
+    require: /Never fall back to mounting the full list while virtualizing/,
+    forbid: /shouldVirtualizeNodeRows && virtualNodeRows\.length > 0\s*\?\s*virtualNodeRows/,
+    message:
+      'When virtualizing NodeList rows, render virtual rows only — never mount the full prepared list as a DOM fallback',
+  },
+  {
+    id: 'nodelist-no-full-dom-fallback-when-virtualizing',
+    include: ['src/renderer/components/NodeListPanel.tsx'],
+    forbid: /shouldVirtualizeNodeRows[\s\S]{0,400}?filteredSortedNodes\.map\s*\(\s*\(?\s*node/,
+    message:
+      'When NodeList virtualizes, do not also .map() the full filtered list into DOM (Reticulum-style virtualizer only)',
+  },
+  {
     id: 'e2e-no-bare-app-close',
     include: ['e2e/**/*.ts'],
     exclude: ['e2e/electronApp.ts'],

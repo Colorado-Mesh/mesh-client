@@ -755,12 +755,64 @@ describe('messageStore live trim keeps sending rows', () => {
   });
 });
 
+describe('messageStore ordered message ids', () => {
+  const ID = 'identity-ordered-ids';
+
+  beforeEach(() => {
+    useMessageStore.setState({ messages: {}, orderedMessageIds: {} });
+  });
+
+  it('inserts new ids in receive order', () => {
+    upsertMessage(ID, { ...sampleRecord('b'), timestamp: 2, receivedAt: 2 });
+    upsertMessage(ID, { ...sampleRecord('a'), timestamp: 1, receivedAt: 1 });
+    expect(useMessageStore.getState().orderedMessageIds[ID]).toEqual(['a', 'b']);
+  });
+
+  it('keeps ordered ids stable when an existing row is updated in place', () => {
+    upsertMessage(ID, { ...sampleRecord('a'), timestamp: 1, receivedAt: 1 });
+    upsertMessage(ID, { ...sampleRecord('b'), timestamp: 2, receivedAt: 2 });
+    const before = useMessageStore.getState().orderedMessageIds[ID];
+    upsertMessage(ID, { ...sampleRecord('a'), timestamp: 1, receivedAt: 1, payload: 'edited' });
+    const after = useMessageStore.getState().orderedMessageIds[ID];
+    expect(after).toEqual(['a', 'b']);
+    expect(after).toBe(before);
+  });
+
+  it('keeps sending rows in ordered ids when live trim runs', () => {
+    const TRIM_ID = 'identity-ordered-trim';
+    useMessageStore.setState({ messages: {}, orderedMessageIds: {} });
+    vi.spyOn(meshtasticMessageLoadLimit, 'getMeshtasticMessageLoadLimit').mockReturnValue(2);
+    addIdentity({
+      id: TRIM_ID,
+      protocol: { type: 'meshtastic' } as unknown as Protocol,
+      signature: '',
+      transports: [],
+      createdAt: 0,
+      lastSeenAt: 0,
+    });
+    try {
+      addMessage(TRIM_ID, {
+        ...sampleRecord('old'),
+        timestamp: 1,
+        status: 'sending',
+        receivedAt: 1,
+      });
+      addMessage(TRIM_ID, { ...sampleRecord('mid'), timestamp: 2, receivedAt: 2 });
+      addMessage(TRIM_ID, { ...sampleRecord('new'), timestamp: 3, receivedAt: 3 });
+      expect(useMessageStore.getState().orderedMessageIds[TRIM_ID]).toEqual(['old', 'new']);
+    } finally {
+      removeIdentity(TRIM_ID);
+      vi.restoreAllMocks();
+    }
+  });
+});
+
 describe('messageStore receipt times', () => {
   const ID = 'identity-receipts';
   const stored = (id: string) => useMessageStore.getState().messages[ID]?.[id];
 
   beforeEach(() => {
-    useMessageStore.setState({ messages: {} });
+    useMessageStore.setState({ messages: {}, orderedMessageIds: {} });
   });
 
   it('stamps a first sighting and keeps that receipt when the message arrives again', () => {

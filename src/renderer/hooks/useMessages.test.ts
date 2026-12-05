@@ -9,6 +9,7 @@ import {
   hydrateMeshtasticMessagesFromDb,
   meshcoreHydratedMessageRecords,
 } from '../lib/hydrateIdentityStoresFromDb';
+import { resetCoalescedMeshcoreMessageWritesForTests } from '../lib/ingest/coalescedMeshcoreMessageWrites';
 import { attachMeshcoreIngest } from '../lib/ingest/meshcoreIngest';
 import { attachMeshtasticIngest } from '../lib/ingest/meshtasticIngest';
 import {
@@ -105,16 +106,25 @@ function meshcoreChannelEvent(text: string, senderTimestampSec: number) {
 
 beforeEach(() => {
   now = RECEIVED;
+  resetCoalescedMeshcoreMessageWritesForTests();
   vi.spyOn(Date, 'now').mockImplementation(() => now);
   for (const save of ['saveMeshcoreMessage', 'saveMessage', 'saveReticulumMessage'] as const) {
     vi.spyOn(window.electronAPI.db, save).mockClear().mockResolvedValue(undefined);
   }
-  useMessageStore.setState({ messages: {} });
+  // Vitest coalesce path prefers saveMeshcoreMessages; fan out so single-row asserts hold.
+  vi.spyOn(window.electronAPI.db, 'saveMeshcoreMessages').mockImplementation(async (rows) => {
+    for (const row of rows) {
+      await window.electronAPI.db.saveMeshcoreMessage(row);
+    }
+    return { changes: rows.length };
+  });
+  useMessageStore.setState({ messages: {}, orderedMessageIds: {} });
   useNodeStore.setState({ nodes: {}, traceRoutes: {}, waypoints: {}, neighborInfo: {} });
 });
 
 afterEach(() => {
-  useMessageStore.setState({ messages: {} });
+  resetCoalescedMeshcoreMessageWritesForTests();
+  useMessageStore.setState({ messages: {}, orderedMessageIds: {} });
   useNodeStore.setState({ nodes: {}, traceRoutes: {}, waypoints: {}, neighborInfo: {} });
   vi.restoreAllMocks();
 });

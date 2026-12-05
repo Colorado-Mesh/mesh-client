@@ -43,6 +43,15 @@ export function useBotSenderDetection(
     Set<string>
   >;
 
+  // Depend on per-protocol length + tail key so a new array identity alone does not rescan.
+  const scanSignature = PROTOCOLS.map((protocol) => {
+    const list = messagesByProtocol[protocol];
+    const last = list.length > 0 ? list[list.length - 1] : undefined;
+    const tail = last ? messageScanKey(last) : '';
+    return `${protocol}:${list.length}:${tail}`;
+  }).join('|');
+  const selfSignature = PROTOCOLS.map((p) => `${p}:${selfNodeIdByProtocol[p] ?? ''}`).join('|');
+
   useEffect(() => {
     const seen = seenRef.current;
     if (!seen) return;
@@ -57,5 +66,5 @@ export function useBotSenderDetection(
         },
       );
     }
-  }, [messagesByProtocol, selfNodeIdByProtocol]);
+  }, [scanSignature, selfSignature, messagesByProtocol, selfNodeIdByProtocol]);
 }

@@ -167,4 +167,6 @@ export const DEFAULT_APP_SETTINGS_SHARED = {
   mapWeatherRadarCoverage: false,
   mapWeatherWindUnit: 'kmh' as 'kmh' | 'mph' | 'ms' | 'kn',
   mapWeatherPrecipUnit: 'mm' as 'mm' | 'in',
+  /** Optional Support override for adaptive memory profile (`default` | `constrained`). */
+  memoryProfileOverride: null as null | 'default' | 'constrained',
 };

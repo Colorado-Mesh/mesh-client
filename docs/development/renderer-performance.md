@@ -9,6 +9,12 @@ Incoming chat traffic can re-render the App shell and parked panels. Use this re
 3. Stop and inspect commits for `AppContent`, `MapPanel`, `NodeListPanel`, and `ChatPanel`.
 4. Use “Why did this render?” on each. After the pipeline is owned by chat surfaces (not App), message inserts should **not** commit `AppContent` / parked maps / nodes.
 
+### Parked panels (manual)
+
+1. Two protocols: chat on A, switch to B, traffic on A — parked `ChatPanel` for A should not commit.
+2. Map on A, switch away, node churn on A — parked map should skip marker prep until return.
+3. Below 768px (`shellCompact`) with `memoryProfile === 'constrained'`: visited Map/Games may **unmount** when parked; Chat and Peers keep-alive stay mounted.
+
 ## Opt-in span tracing
 
 ```js
@@ -34,27 +40,77 @@ Disable with `localStorage.removeItem('mesh-client:perf')` and reload.
 
 `startLongTaskProbe()` runs from `main.tsx` (no perf flag). Samples export in Support / debug snapshots as `rendererTimings`:
 
-| Name                           | Meaning                            |
-| ------------------------------ | ---------------------------------- |
-| `longTask`                     | Browser Long Task ≥ 200 ms         |
-| `protocolSwitch:urgent`        | Click → sync rail / handler return |
-| `protocolSwitch:commit`        | Click → transition body ran        |
-| `protocolSwitch:paint`         | Click → double-rAF after paint     |
-| `reticulumRefresh:peers`       | Full peer/contact sidecar refresh  |
-| `reticulumApplyContacts`       | Contact/history → node-store merge |
-| `reticulumPoll:interfaces`     | Local interface health poll tick   |
-| `reticulumRefresh:diagnostics` | Diagnostics sync from sidecar      |
+| Name                                                                                | Meaning                                                         |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `longTask`                                                                          | Browser Long Task ≥ 200 ms                                      |
+| `protocolSwitch:urgent`                                                             | Click → sync rail / handler return                              |
+| `protocolSwitch:commit`                                                             | Click → transition body ran                                     |
+| `protocolSwitch:paint`                                                              | Click → double-rAF after paint                                  |
+| `hydrate:*`                                                                         | Per-protocol SQLite → store hydrate                             |
+| `reticulumRefresh:peers`                                                            | Full peer/contact sidecar refresh                               |
+| `reticulumApplyContacts`                                                            | Contact/history → node-store merge                              |
+| `reticulumPoll:interfaces`                                                          | Local interface health poll tick                                |
+| `reticulumRefresh:diagnostics`                                                      | Diagnostics sync from sidecar                                   |
+| `hydrate:meshtastic` / `hydrate:meshcore` / `hydrate:reticulum` / `hydrate:meshcom` | SQLite → identity-scoped stores (`hydrateIdentityStoresFromDb`) |
+
+Export-time **`scaleSummary`** (Support / developer bundles only): `nodesInMemory`, `peersInMemory`, `messagesInMemory`, `mapMarkersRendered` (`0` when unknown), `memoryProfile`, optional `virtualizingNodeList` when the Nodes tab is active.
 
 Long tasks over 1 s also emit a rate-limited `console.debug` so they appear in normal logs.
 
-## Vitest micro-benchmark (not CI)
+## Vitest micro-benchmarks (not CI)
+
+Opt-in only (`MESH_PERF=1`). Never required for PR merge or pre-commit.
 
 ```bash
+# Reply-preview repair curve (1k–10k synthetic rows)
 MESH_PERF=1 pnpm exec vitest run --project renderer-logic \
   src/renderer/lib/replyPreview.bench.test.ts --coverage.enabled=false
+
+# Node-list prepare/sort curve (1k–100k) + reply-preview
+pnpm run bench:scale
 ```
 
-Records average repair cost at 1k / 2k / 5k / 10k synthetic rows. Live in-memory chat is hard-capped at `MAX_IN_MEMORY_CHAT_MESSAGES` (2000); larger sizes are for scaling curves only.
+Live in-memory chat is hard-capped at `MAX_IN_MEMORY_CHAT_MESSAGES` (2000); larger reply-preview sizes are for scaling curves only. Entity benches may go to `MAX_MESH_ENTITY_CAP` (100k).
+
+Optional SQLite seed helper for local hydrate experiments: `node scripts/perf/seed-scale-fixture.mjs` (writes under a `mkdtemp` dir; not committed).
+
+## Baselines (2026-05-05, local Phase 0)
+
+| Signal                  | Value                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| Main `index.js`         | 815752 bytes (796.6 KiB); under 819 KiB budget (`check:main-bundle` green)                             |
+| `replyPreview.bench`    | n=1000 avgMs≈0.16; n=2000≈0.19; n=5000≈0.71; n=10000≈0.69                                              |
+| Support                 | Reuse existing `rendererTimings` / `rendererMemory` / durable samples on export (no plan-only metrics) |
+| Profiler / `__meshPerf` | Record manually after a parked-chat burst when validating `perf:` PRs                                  |
+
+## Support scale triage
+
+Debug snapshots may include export-time `scaleSummary` (in-memory/DB counts, memory profile) and named `rendererTimings` such as `hydrate:*` / `maintenance:run` / `nodeList:prepare` — counts and durations only, no message bodies. Prefer these over opt-in `__meshPerf` dumps when filing Support bundles.
+
+`scaleSummary` fields (export-time): `nodesInMemory`, optional `nodesInDb` (cheap `db:countNodes`), `peersInMemory`, `messagesInMemory`, `mapMarkersRendered`, `memoryProfile`, optional `virtualizingNodeList`.
+
+### Manual checklist after scale PRs
+
+- Opt-in perf burst (`mesh-client:perf=1`) on parked chat + busy MQTT/node hears.
+- Support → export / Copy Debug Snapshot: confirm `scaleSummary` + `rendererTimings` names.
+- Flatpak software-GPU scroll smoke if NodeList/Map virtualization or density caps changed.
+- Never raise `MAIN_BUNDLE_SIZE_BUDGET_BYTES` without an explicit ask.
+
+### Memory profile (mobile prep)
+
+`resolveMemoryProfile()` (`src/renderer/lib/memoryProfile.ts`) uses working-set / COI samples plus an optional Support override (`memoryProfileOverride`). Soft `memoryRelief()` clears Nomad/weather **caches only** — never SQLite/WAL; App calls it on transition to `constrained`.
+
+**Window width:** Electron `minWidth: 900` (`src/main/index.ts`). Renderer `shellCompact` is `max-width: 767px` (`SHELL_COMPACT_QUERY`). Future mobile may be narrower than 900px; compact + constrained release of Map/Games keep-alive are the narrow-host mitigations until dedicated mobile chrome exists.
+
+**Thread caps when constrained:** `bundledWllamaThreadCount()` → 1; Bergamot offline translate passes `memoryConstrained` (worker `cpu-threads: 1`).
+
+Map density: `MAP_NODE_MARKER_DENSITY_CAP` (2500) keeps self + favorites; UI shows “shown of total” when capped. Local curve: `pnpm run bench:scale` (`mapNodeMarkerDensityCap.bench.test.ts`).
+
+### Source contract tests
+
+- `App.chat-pipeline.contract.test.ts` — ChatSurface freeze; App `useProtocolChatMessages` + `useMessageCount`
+- `App.memory-profile.contract.test.ts` — constrained compact release vs chat/peers keep-alive
+- `App.peers-keepalive.test.ts` — Reticulum peers / map visit flags
 
 ## Related code
 
@@ -65,7 +121,13 @@ Records average repair cost at 1k / 2k / 5k / 10k synthetic rows. Live in-memory
 - `src/renderer/lib/mainThreadLagProbe.ts` — opt-in 100 ms event-loop lag probe
 - `src/renderer/lib/replyPreview.ts` — Meshtastic reply parent index / repair
 - `src/renderer/hooks/useProtocolChatMessages.ts` — per-protocol store→UI pipeline
-- `src/renderer/components/ChatSurface.tsx` — Chat panel owns its message list via the hook
+- `src/renderer/components/ChatSurface.tsx` — freezes `messages` while parked so memo can skip ChatPanel
+- `src/renderer/components/MapPanel.tsx` — freezes node/marker prep while `active` is false
 - `src/renderer/hooks/useHasSendingMessage.ts` / `useMessageCount.ts` — scalar store selectors
 - `src/renderer/lib/dbHydrationRevision.ts` — NodeList DM-peer IPC refresh token
 - `src/renderer/lib/chatInMemoryBuffer.ts` — in-memory cap (2000)
+- `src/renderer/stores/messageStore.ts` — `orderedMessageIds` avoids sort-on-every-read
+- `src/renderer/lib/nodeRetentionPolicy.ts` — protected / recent / evictable working-set trim
+- `src/renderer/lib/memoryProfile.ts` — constrained profile + cache-only relief
+- `src/main/dbMaintenance.ts` — idle `db:runMaintenance`
+- `src/main/mqttBrokerRawInterest.ts` / `mqttNodeUpdateCoalesce.ts` — brokerRaw gate + last_heard coalesce

@@ -771,7 +771,9 @@ Hook order (authoritative source: [`.githooks/pre-commit`](../.githooks/pre-comm
 
 `.githooks/pre-push` runs `pnpm run check:changed` (`scripts/prepush-check.mjs`) over the union of
 `origin/main…HEAD`, staged, and unstaged paths: Prettier `--check`, ESLint with the **CI shard/config**
-(`scripts/ci-eslint-shard.mjs`), full `typecheck`, and `vitest related` for the whole branch diff.
+(`scripts/ci-eslint-shard.mjs`), **oxlint** on changed JS/TS (mirrors pre-commit), full `typecheck`, and
+`vitest related` for the whole branch diff. Local typecheck uses `incremental` + `.cache/*.tsbuildinfo`
+(gitignored) for faster repeats; prefer `pnpm run check:oxlint` before full `lint` when iterating.
 
 It deliberately repeats work pre-commit already did, because the two gates answer different questions:
 

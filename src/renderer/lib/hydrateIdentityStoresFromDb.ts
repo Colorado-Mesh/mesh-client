@@ -1,3 +1,4 @@
+import { IDENTITY_HYDRATION_INITIAL_NODE_LIMIT } from '@/shared/identityNodeHydrationLimits';
 import {
   MESHCORE_DB_MESSAGE_LOAD_LIMIT,
   MESHCORE_DB_PER_CHANNEL_MESSAGE_LOAD_LIMIT,
@@ -12,6 +13,7 @@ import {
   type MeshcoreSavedNodeHopRow,
   persistMeshcoreMessageSenderRepairs,
 } from '../hooks/meshcore/meshcoreHookPreamble';
+import { getConnection } from '../stores/connectionStore';
 import {
   replaceMessageRecordsForIdentity,
   upsertMessageRecordsForIdentity,
@@ -43,8 +45,11 @@ import {
   savedMessageToChatMessage,
 } from './meshtasticDbCacheHydration';
 import { getMeshtasticMessageLoadLimit } from './meshtasticMessageLoadLimit';
+import { trimNodeStoreWorkingSet } from './nodeRetentionPolicy';
 import { lastHeardToUnixSeconds } from './nodeStatus';
+import { measureRendererTimingAsync } from './rendererTimings';
 import { registerReticulumDestinationHash, reticulumHashToNodeId } from './reticulum/destHash';
+import { MAX_MESH_ENTITY_CAP } from './sessionMemoryCaps';
 import {
   chatMessageToMessageRecord,
   meshNodeToNodeRecord,
@@ -125,6 +130,12 @@ export interface HydrateIdentityStoresOptions {
   messagesMode?: 'upsert' | 'replace';
   /** `replace` reloads the node bucket from SQLite (post-delete); default upserts only. */
   nodesMode?: 'upsert' | 'replace';
+  /** Staged hydrate: newest `last_heard` rows from SQLite (see `db:getNodeById` for misses). */
+  nodeHydrationLimit?: number;
+  /** Trim in-memory node bucket after bulk node hydrate (never deletes SQLite). Default true. */
+  trimNodeWorkingSet?: boolean;
+  /** Selected node detail/list id to keep during working-set trim. */
+  retentionSelectedNodeId?: number | null;
 }
 
 /** Options for post-delete message refresh (runtime + store). */
@@ -178,8 +189,9 @@ export async function hydrateMeshtasticNodesFromDb(
   identityId: IdentityId,
   nodesMode: 'upsert' | 'replace' = 'upsert',
   isCurrent?: () => boolean,
+  nodeHydrationLimit: number = IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
 ): Promise<void> {
-  const nodeMap = await loadMeshtasticNodeMapFromDb();
+  const nodeMap = await loadMeshtasticNodeMapFromDb(nodeHydrationLimit);
   if (isCurrent && !isCurrent()) return;
   if (nodesMode === 'replace') {
     replaceNodesMapInIdentityStore(identityId, nodeMap);
@@ -239,7 +251,10 @@ function meshcoreSavedHopRowsFromHydrationParts(
 }
 
 /** Fetch MeshCore contacts, hops, and fair message window in one IPC round-trip. */
-export async function loadMeshcoreIdentityHydrationSnapshot(identityId: IdentityId): Promise<{
+export async function loadMeshcoreIdentityHydrationSnapshot(
+  identityId: IdentityId,
+  nodeHydrationLimit: number = IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
+): Promise<{
   contacts: MeshcoreContactDbRow[];
   savedNodes: MeshcoreSavedNodeHopRow[];
   messages: MeshcoreMessageDbRow[];
@@ -248,6 +263,7 @@ export async function loadMeshcoreIdentityHydrationSnapshot(identityId: Identity
     globalLimit: MESHCORE_DB_MESSAGE_LOAD_LIMIT,
     perChannelLimit: MESHCORE_DB_PER_CHANNEL_MESSAGE_LOAD_LIMIT,
     roomLimit: MESHCORE_DB_ROOM_MESSAGE_LOAD_LIMIT,
+    nodeLimit: nodeHydrationLimit,
   });
   return {
     contacts: snap.contacts as MeshcoreContactDbRow[],
@@ -356,6 +372,23 @@ export async function hydrateMeshcoreMessagesFromDb(
   applyMeshcoreMessagesFromSnapshot(identityId, snap.messages, snap.contacts, messagesMode);
 }
 
+function maybeTrimIdentityNodeWorkingSet(
+  identityId: IdentityId,
+  selectedNodeId?: number | null,
+): void {
+  const bucket = useNodeStore.getState().nodes[identityId] ?? {};
+  if (Object.keys(bucket).length === 0) return;
+  const trimmed = trimNodeStoreWorkingSet(bucket, {
+    selfNodeId: getConnection(identityId)?.myNodeNum ?? null,
+    selectedNodeId: selectedNodeId ?? null,
+    maxNodes: MAX_MESH_ENTITY_CAP,
+  });
+  if (Object.keys(trimmed).length === Object.keys(bucket).length) return;
+  useNodeStore.setState((s) => ({
+    nodes: { ...s.nodes, [identityId]: trimmed },
+  }));
+}
+
 type IdentityHydratorFn = (
   identityId: IdentityId,
   opts: HydrateIdentityStoresOptions,
@@ -372,10 +405,12 @@ async function hydrateMeshtasticIdentity(
   const loadMessages = opts.messages !== false;
   const messagesMode = opts.messagesMode ?? 'upsert';
   const nodesMode = opts.nodesMode ?? 'upsert';
+  const nodeHydrationLimit = opts.nodeHydrationLimit ?? IDENTITY_HYDRATION_INITIAL_NODE_LIMIT;
   if (loadNodes && loadMessages) {
     const snap = await window.electronAPI.db.getMeshtasticIdentityHydration(
       identityId,
       getMeshtasticMessageLoadLimit(),
+      nodeHydrationLimit,
     );
     if (!isCurrent()) return;
     applyMeshtasticNodesFromRows(
@@ -387,7 +422,7 @@ async function hydrateMeshtasticIdentity(
     if (!isCurrent()) return;
     applyMeshtasticMessagesFromRows(identityId, snap.messages, messagesMode);
   } else if (loadNodes) {
-    await hydrateMeshtasticNodesFromDb(identityId, nodesMode, isCurrent);
+    await hydrateMeshtasticNodesFromDb(identityId, nodesMode, isCurrent, nodeHydrationLimit);
   } else if (loadMessages) {
     await hydrateMeshtasticMessagesFromDb(identityId, messagesMode, isCurrent);
   }
@@ -403,8 +438,9 @@ async function hydrateMeshcoreIdentity(
   const loadMessages = opts.messages !== false;
   const messagesMode = opts.messagesMode ?? 'upsert';
   const nodesMode = opts.nodesMode ?? 'upsert';
+  const nodeHydrationLimit = opts.nodeHydrationLimit ?? IDENTITY_HYDRATION_INITIAL_NODE_LIMIT;
   if (loadNodes || loadMessages) {
-    const snap = await loadMeshcoreIdentityHydrationSnapshot(identityId);
+    const snap = await loadMeshcoreIdentityHydrationSnapshot(identityId, nodeHydrationLimit);
     if (!isCurrent()) return;
     if (loadNodes) {
       const mapped = mapMeshcoreDbRowsToChatMessages(snap.messages);
@@ -549,8 +585,17 @@ export async function hydrateIdentityStoresFromDb(
 
   const isCurrent = beginIdentityHydration(protocol, identityId);
   try {
-    await hydrator(identityId, opts, isCurrent);
+    await measureRendererTimingAsync(`hydrate:${protocol}`, () =>
+      hydrator(identityId, opts, isCurrent),
+    );
     if (!isCurrent()) return;
+    if (
+      loadNodes &&
+      opts.trimNodeWorkingSet !== false &&
+      (protocol === 'meshtastic' || protocol === 'meshcore')
+    ) {
+      maybeTrimIdentityNodeWorkingSet(identityId, opts.retentionSelectedNodeId);
+    }
     bumpDbHydrationRevision();
   } catch (e) {
     if (!isCurrent()) return;

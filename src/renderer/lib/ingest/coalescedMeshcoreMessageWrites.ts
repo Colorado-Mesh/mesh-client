@@ -1,0 +1,97 @@
+/**
+ * Coalesce MeshCore chat SQLite persists from high-rate ingest (~250ms window).
+ * Enqueue order is preserved on flush; rows are not collapsed.
+ */
+
+import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+
+export const MESHCORE_MESSAGE_WRITE_COALESCE_MS = 250;
+const MESHCORE_MESSAGE_WRITE_FLUSH_MAX_PENDING = 200;
+const MAX_PENDING_MESHCORE_MESSAGE_WRITES = 2000;
+
+type MeshcoreMessageWriteRow = Parameters<typeof window.electronAPI.db.saveMeshcoreMessage>[0];
+
+const pending: MeshcoreMessageWriteRow[] = [];
+let coalesceTimer: ReturnType<typeof setTimeout> | undefined;
+let flushing = false;
+let capWarned = false;
+
+function armTimer(): void {
+  if (coalesceTimer != null || flushing) return;
+  coalesceTimer = setTimeout(() => {
+    coalesceTimer = undefined;
+    void flushMeshcoreMessageWrites();
+  }, MESHCORE_MESSAGE_WRITE_COALESCE_MS);
+}
+
+function clearTimer(): void {
+  if (coalesceTimer == null) return;
+  clearTimeout(coalesceTimer);
+  coalesceTimer = undefined;
+}
+
+export function enqueueMeshcoreMessageWrite(
+  row: Parameters<typeof window.electronAPI.db.saveMeshcoreMessage>[0],
+): void {
+  // Vitest: persist synchronously so ingest tests do not timer-drain.
+  if (process.env.VITEST === 'true') {
+    void persistBatch([row]);
+    return;
+  }
+  pending.push(row);
+  if (pending.length > MAX_PENDING_MESHCORE_MESSAGE_WRITES) {
+    if (!capWarned) {
+      capWarned = true;
+      console.warn(
+        `mcL1564 [coalescedMeshcoreMessageWrites] pending cap ${MAX_PENDING_MESHCORE_MESSAGE_WRITES} exceeded; forcing flush`,
+      );
+    }
+    clearTimer();
+    void flushMeshcoreMessageWrites();
+    return;
+  }
+  if (pending.length >= MESHCORE_MESSAGE_WRITE_FLUSH_MAX_PENDING) {
+    clearTimer();
+    void flushMeshcoreMessageWrites();
+    return;
+  }
+  armTimer();
+}
+
+async function persistBatch(rows: MeshcoreMessageWriteRow[]): Promise<void> {
+  if (rows.length === 0) return;
+  const batch = window.electronAPI.db.saveMeshcoreMessages;
+  if (typeof batch === 'function') {
+    await batch(rows);
+    return;
+  }
+  for (const row of rows) {
+    await window.electronAPI.db.saveMeshcoreMessage(row);
+  }
+}
+
+export async function flushMeshcoreMessageWrites(): Promise<void> {
+  if (flushing || pending.length === 0) return;
+  flushing = true;
+  clearTimer();
+  while (pending.length > 0) {
+    const slice = pending.splice(0, MESHCORE_MESSAGE_WRITE_FLUSH_MAX_PENDING);
+    try {
+      await persistBatch(slice);
+    } catch (e: unknown) {
+      console.warn(
+        'mcL1565 [coalescedMeshcoreMessageWrites] flush failed ' + errLikeToLogString(e),
+      );
+    }
+  }
+  flushing = false;
+  if (pending.length > 0) armTimer();
+}
+
+/** @internal */
+export function resetCoalescedMeshcoreMessageWritesForTests(): void {
+  clearTimer();
+  pending.length = 0;
+  flushing = false;
+  capWarned = false;
+}

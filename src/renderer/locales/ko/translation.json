@@ -541,7 +541,8 @@
     "verboseLoggingDesc": "내보내기 파일 크기가 작게 유지되도록 기본적으로 꺼져 있습니다. 기능을 켠 후 문제를 재현한 다음 GitHub용으로 내보내세요. 문제를 신고할 때 로그에 있는 mcL#### 코드를 모두 인용하세요.",
     "verboseLoggingSupportHint": "재현하기 어려운 버그의 경우, 앱 → 로그 패널에서 '로그 파일에 디버그 및 정보 기록'을 켜고 문제를 재현한 다음 '내보내기'를 선택하세요. 지원 내보내기에는 항상 디스크의 전체 로그가 포함됩니다. 문제를 신고할 때 mcL#### 코드를 인용하세요.",
     "reachCheckSection": "Reach check",
-    "clearAllLocalDataConfirmEveryProfile": "이렇게 하면 모든 메시 프로필의 모든 로컬 메시지뿐만 아니라 노드, 워드라이브 세션 및 캐시된 세션 데이터도 영구적으로 삭제됩니다. 이 작업은 취소할 수 없습니다."
+    "clearAllLocalDataConfirmEveryProfile": "이렇게 하면 모든 메시 프로필의 모든 로컬 메시지뿐만 아니라 노드, 워드라이브 세션 및 캐시된 세션 데이터도 영구적으로 삭제됩니다. 이 작업은 취소할 수 없습니다.",
+    "memoryProfileConstrainedNote": "제한된 메모리 프로필이 활성화되었습니다(높은 작업 세트 추정치, 낮은 장치 메모리 힌트 또는 지원 재정의). Nomad 및 날씨 캐시는 더 부드러운 릴리프를 사용합니다. 향후 릴리스에서는 캡이 조여질 수 있습니다."
   },
   "aria": {
     "closeDialog": "대화상자 닫기",
@@ -3055,7 +3056,9 @@
     "meshcomSendPositionAria": "게이트웨이 및 MeshMap에 대한 MeshCom 위치를 무선으로 전송",
     "meshcomSendPositionHint": "알려진 좌표를 노드로 푸시하고(사용 가능한 경우) --sendpos를 전송하여 게이트웨이가 MeshMap에 업로드할 수 있도록 합니다.",
     "meshcomSendPositionSent": "MeshCom 노드로 위치 명령이 전송되었습니다.",
-    "meshcomSendPositionFailed": "위치를 전송할 수 없습니다. {{message}}"
+    "meshcomSendPositionFailed": "위치를 전송할 수 없습니다. {{message}}",
+    "markersDensityCapped": "{{total}} 중 {{shown}}",
+    "markersDensityCappedTitle": "{{total}} 위치 노드 중 {{shown}} 표시(밀도 제한, 자체 및 즐겨찾기 유지)"
   },
   "meshCongestion": {
     "blockTitle": "중복된 트래픽이 표시되는 이유",

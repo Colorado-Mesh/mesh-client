@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { getAppSettingsRaw, mergeAppSettingsPartial } from '@/renderer/lib/appSettingsStorage';
+import { resolveMemoryProfile } from '@/renderer/lib/memoryProfile';
 import { parseStoredJson } from '@/renderer/lib/parseStoredJson';
 import { translationCacheKey } from '@/renderer/lib/translation/helpers';
 import type { TranslationResult, TranslationStatus } from '@/shared/translation-types';
@@ -173,7 +174,14 @@ export function translateMessage(
       const cached = useTranslationStore.getState().cache.get(cacheKey);
       const result =
         cached ??
-        (await window.electronAPI.translation.translate({ text, target, source, mode, provider }));
+        (await window.electronAPI.translation.translate({
+          text,
+          target,
+          source,
+          mode,
+          provider,
+          memoryConstrained: resolveMemoryProfile() === 'constrained',
+        }));
       const latest = useTranslationStore.getState();
       if (latest.generation !== generation) return;
       if (result.ok) {

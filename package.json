@@ -158,6 +158,7 @@
     "test:e2e": "playwright test",
     "test:e2e:build": "pnpm run build && playwright test",
     "test:e2e:headed": "playwright test --headed",
+    "bench:scale": "MESH_PERF=1 pnpm exec vitest run --project renderer-logic --coverage.enabled=false src/renderer/lib/replyPreview.bench.test.ts src/renderer/lib/nodeListPrepare.bench.test.ts src/renderer/lib/nodeRetentionPolicy.bench.test.ts src/renderer/lib/map/mapNodeMarkerDensityCap.bench.test.ts",
     "test:logic": "vitest run --project renderer-logic",
     "test:main": "vitest run --project main",
     "test:run": "vitest run",

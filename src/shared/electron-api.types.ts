@@ -529,6 +529,7 @@ export interface ElectronAPI {
     getMeshtasticIdentityHydration: (
       identityId: string,
       messageLimit?: number,
+      nodeLimit?: number,
     ) => Promise<{
       nodes: SavedNode[];
       meshcoreContacts: unknown[];
@@ -543,7 +544,12 @@ export interface ElectronAPI {
 
     saveNodePath: (nodeId: number, lastHeard: number, buffer: Buffer) => Promise<void>;
 
-    getNodes: () => Promise<SavedNode[]>;
+    /** When `limit` is set, returns newest rows by `last_heard` (staged hydrate first page). */
+    getNodes: (limit?: number) => Promise<SavedNode[]>;
+    /** Cheap `COUNT(*)` for Support scaleSummary — not a full table read. */
+    countNodes: () => Promise<number>;
+    getNodeById: (nodeId: number) => Promise<SavedNode | null>;
+    getNodesByIds: (nodeIds: number[]) => Promise<SavedNode[]>;
     clearMessages: (identityId: string) => Promise<void>;
     clearNodes: () => Promise<void>;
     deleteNode: (nodeId: number) => Promise<void>;
@@ -737,6 +743,7 @@ export interface ElectronAPI {
         globalLimit?: number;
         perChannelLimit?: number;
         roomLimit?: number;
+        nodeLimit?: number;
       },
     ) => Promise<{
       contacts: unknown[];
@@ -873,6 +880,8 @@ export interface ElectronAPI {
       staleAfterMs?: number,
     ) => Promise<{ changes?: number }>;
     vacuumReticulumTables: () => Promise<{ ok?: boolean }>;
+    /** Idle post-paint maintenance (PRAGMA optimize, diagnostics prune). */
+    runMaintenance: () => Promise<{ ok: boolean; durationMs?: number }>;
     getReticulumDestinations: () => Promise<unknown[]>;
     deleteReticulumDestination: (destinationHash: string) => Promise<{ changes: number }>;
     upsertReticulumDestination: (row: {
@@ -980,6 +989,32 @@ export interface ElectronAPI {
       /** First local receipt in ms; stored when the row is first inserted only. */
       received_at?: number | null;
     }) => Promise<void>;
+    saveMeshcoreMessages: (
+      messages: {
+        identity_id?: string;
+        sender_id?: number | null;
+        sender_name?: string | null;
+        payload: string;
+        channel_idx?: number;
+        local_order?: number | null;
+        timestamp: number;
+        status?: string;
+        packet_id?: number | null;
+        emoji?: number | null;
+        reply_id?: number | null;
+        to_node?: number | null;
+        received_via?: string | null;
+        rx_packet_fingerprint?: string | null;
+        reply_preview_text?: string | null;
+        reply_preview_sender?: string | null;
+        rx_hops?: number | null;
+        rx_path_hash_bytes?: number | null;
+        room_server_id?: number | null;
+        radio_node_id?: number | null;
+        channel_key?: string | null;
+        received_at?: number | null;
+      }[],
+    ) => Promise<{ changes: number }>;
     saveMeshcoreContact: (contact: {
       /** Mesh-profile bucket (required: main refuses a contact without one). */
       identity_id: string;
@@ -1325,6 +1360,8 @@ export interface ElectronAPI {
       }) => void,
     ) => () => void;
     getClientId: (protocol?: MeshProtocol, connectionId?: string) => Promise<string>;
+    /** Renderer MQTT client proxy: increment/decrement broker raw downlink interest. */
+    setBrokerRawInterest: (delta: 1 | -1) => Promise<number>;
     getCachedNodes: () => Promise<unknown>;
     getChannelNameToIndex: () => Promise<Record<string, number>>;
     updateChannelKeys: (args: {
@@ -1753,7 +1790,7 @@ export interface ElectronAPI {
   http: {
     preflight: (host: string, tls: boolean) => Promise<void>;
     connect: (host: string, tls: boolean) => Promise<void>;
-    write: (bytes: number[]) => Promise<void>;
+    write: (bytes: number[] | Uint8Array) => Promise<void>;
     disconnect: () => Promise<void>;
     onData: (cb: (bytes: Uint8Array) => void) => () => void;
   };
@@ -2150,6 +2187,8 @@ export interface ElectronAPI {
     onLine: (cb: (entry: LogEntry) => void) => () => void;
     /** Whether debug/info/log are persisted (warn/error always are). */
     isVerboseEnabled: () => Promise<boolean>;
+    /** Refcount live `log:line` IPC while the Log panel listens. */
+    setLineInterest: (delta: 1 | -1) => Promise<number>;
     onVerboseChanged: (cb: (enabled: boolean) => void) => () => void;
     /** Main-process log line: `[Connection] …` + runtime tag (sanitized in main). */
     logDeviceConnection: (detail: string) => Promise<void>;

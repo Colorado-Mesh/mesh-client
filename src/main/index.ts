@@ -48,6 +48,10 @@ import {
 import { parseConnectHostPort } from '../shared/connectHost';
 import { docsSitePageUrl } from '../shared/docsSite';
 import { HOBBYIST_SETTING_KEYS } from '../shared/hobbyistGapsContracts';
+import {
+  IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
+  IDENTITY_HYDRATION_NODE_LIMIT_MAX,
+} from '../shared/identityNodeHydrationLimits';
 import { NODES_LAST_HEARD_SEC_SQL, normalizeLastHeardToUnixSec } from '../shared/lastHeardUnits';
 import { findLxmUrlInArgv, isForwardableMeshClientOpenUrl } from '../shared/meshClientDeepLink';
 import {
@@ -176,6 +180,7 @@ import {
   wasDatabaseCreatedThisLaunch,
 } from './database';
 import { finishDbIpcHandler, finishDbIpcReadHandler, getDbForIpc } from './db-ipc-lifecycle';
+import { runDatabaseMaintenance } from './dbMaintenance';
 import {
   clearMeshcoreDmMessages,
   clearMeshtasticDmMessages,
@@ -230,6 +235,10 @@ import { createIpcRateLimiter } from './ipcRateLimit';
 import { listMeshcoreDmPeersFromDb, listMeshtasticDmPeersFromDb } from './listDmPeers';
 import { snapshotLiveSessionMeter } from './live-session-meter';
 import { loadMeshcoreMqttAdapterClass, loadMeshcoreMqttPoolClass } from './loadMeshcoreMqttPool';
+import {
+  flushMqttNodeUpdateCoalesceViaSibling,
+  forwardMqttNodeUpdateCoalescedViaSibling,
+} from './loadMqttNodeUpdateCoalesce';
 import { loadValidateMqttPublishWaypointArgs } from './loadMqttPublishWaypointValidation';
 import { loadPaintTrayUnreadDot } from './loadTrayUnreadDot';
 import {
@@ -249,6 +258,7 @@ import {
   setVerboseLoggingEnabled,
   VERBOSE_LOGGING_SETTING_KEY,
 } from './log-service';
+import { adjustLogLineInterest } from './logLineInterest';
 import {
   appendMecpReceivedLog,
   isValidMecpAppendPayload,
@@ -276,6 +286,7 @@ import {
   clearMeshcoreMessagesByChannel,
   MESHCORE_MESSAGE_CHANNEL_SQL,
   persistMeshcoreMessage,
+  persistMeshcoreMessagesBatch,
   validateMeshcoreMessageLocalOrder,
 } from './meshcoreMessageChannel';
 import {
@@ -291,6 +302,7 @@ import { ensureMicrophoneAccess, isAllowedMicrophonePrivacySettingsUrl } from '.
 import { resolveMqttBrokerClientId } from './mqtt-broker-client-id';
 import { type CachedNode, MQTTManager, parsePsk } from './mqtt-manager';
 import { isPublishProxyDataWithinLimit } from './mqtt-packet-limits';
+import { adjustMqttBrokerRawInterest, getMqttBrokerRawInterest } from './mqttBrokerRawInterest';
 import { CustomMapSourceStore } from './offline-maps/custom-sources';
 import { CustomMapSourcesService } from './offline-maps/custom-sources-service';
 import { createMeshTilesProtocolHandler } from './offline-maps/protocol';
@@ -673,6 +685,16 @@ async function shutdownAppResources(): Promise<void> {
   } catch (err) {
     console.debug(
       '[main] Reticulum sidecar stop during shutdown (ignored):',
+      err instanceof Error ? err.message : err,
+    ); // log-injection-ok internal cleanup
+  }
+  try {
+    flushMqttNodeUpdateCoalesceViaSibling((update) => {
+      deliverMeshtasticMqttNodeUpdate(update);
+    });
+  } catch (err) {
+    console.debug(
+      '[main] MQTT node-update coalesce flush during shutdown (ignored):',
       err instanceof Error ? err.message : err,
     ); // log-injection-ok internal cleanup
   }
@@ -3348,6 +3370,27 @@ registerGattPairingIpcHandlers({
 });
 
 // ─── MQTT: Forward manager events to renderer ───────────────────────
+
+const MAX_SAVE_MESHCORE_MESSAGES_BATCH = 200;
+
+function deliverMeshtasticMqttNodeUpdate(n: Record<string, unknown> & { node_id: number }): void {
+  if (mainWindow) {
+    mainWindow.webContents.send('mqtt:node-update', {
+      ...n,
+      protocol: 'meshtastic' as const,
+    });
+  } else {
+    console.debug('[main] mqtt:node-update dropped (mainWindow not ready)');
+  }
+  const altitude = typeof n.altitude === 'number' || n.altitude === null ? n.altitude : undefined;
+  takServerManager?.onNodeUpdate({
+    ...n,
+    altitude: altitude ?? undefined,
+    protocol: 'meshtastic',
+    source: 'mqtt',
+  });
+}
+
 mqttManager.on('status', (s: string) => {
   syncPowerSaveBlocker();
   if (mainWindow) mainWindow.webContents.send('mqtt:status', { status: s, protocol: 'meshtastic' });
@@ -3363,15 +3406,10 @@ mqttManager.on('clientId', (id: string) => {
   else console.debug('[main] mqtt:clientId dropped (mainWindow not ready)', sanitizeLogMessage(id));
 });
 mqttManager.on('nodeUpdate', (n: CachedNode) => {
-  if (mainWindow)
-    mainWindow.webContents.send('mqtt:node-update', { ...n, protocol: 'meshtastic' as const });
-  else console.debug('[main] mqtt:node-update dropped (mainWindow not ready)');
-  takServerManager?.onNodeUpdate({
-    ...n,
-    altitude: n.altitude ?? undefined,
-    protocol: 'meshtastic',
-    source: 'mqtt',
-  });
+  forwardMqttNodeUpdateCoalescedViaSibling(
+    n as unknown as Record<string, unknown> & { node_id: number },
+    deliverMeshtasticMqttNodeUpdate,
+  );
 });
 mqttManager.on(
   'traceRouteReply',
@@ -3389,6 +3427,7 @@ mqttManager.on('message', (m) => {
   else console.debug('[main] mqtt:message dropped (mainWindow not ready)');
 });
 mqttManager.on('brokerRaw', (payload: { topic: string; payload: Buffer; retained: boolean }) => {
+  if (getMqttBrokerRawInterest() <= 0) return;
   if (mainWindow) {
     mainWindow.webContents.send('mqtt:brokerRaw', {
       topic: payload.topic,
@@ -3809,6 +3848,14 @@ ipcMain.handle('mqtt:publishProxy', (event, args) => {
     );
     throw err;
   }
+});
+
+ipcMain.handle('mqtt:setBrokerRawInterest', (event, delta: unknown) => {
+  assertIpcSender(event, 'mqtt:setBrokerRawInterest');
+  if (delta !== 1 && delta !== -1) {
+    throw new Error('mqtt:setBrokerRawInterest: delta must be 1 or -1');
+  }
+  return adjustMqttBrokerRawInterest(delta);
 });
 
 ipcMain.handle('mqtt:publishMeshcore', (event, args) => {
@@ -4744,6 +4791,17 @@ ipcMain.handle(
   },
 );
 
+ipcMain.handle('db:runMaintenance', (event) => {
+  try {
+    assertIpcSender(event, 'db:runMaintenance');
+    const db = getDbForIpc('db:runMaintenance');
+    if (!db) return { ok: false };
+    return runDatabaseMaintenance(db);
+  } catch (err) {
+    finishDbIpcHandler('db:runMaintenance', err);
+  }
+});
+
 ipcMain.handle('db:getRendererMemorySampleSummary', (event) => {
   if (!validateIpcSender(event)) {
     throw new Error('db:getRendererMemorySampleSummary: unauthorized sender');
@@ -4767,14 +4825,69 @@ ipcMain.handle('db:getRendererMemorySampleSummary', (event) => {
   }
 });
 
-ipcMain.handle('db:getNodes', (event) => {
+ipcMain.handle('db:getNodes', (event, limit?: unknown) => {
   try {
     assertIpcSender(event, 'db:getNodes');
     const db = getDbForIpc('db:getNodes');
     if (!db) return [];
-    return db.prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC').all();
+    if (limit === undefined) {
+      return db.prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC').all();
+    }
+    const safeLimit = clampQueryLimit(limit, {
+      default: IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
+      max: IDENTITY_HYDRATION_NODE_LIMIT_MAX,
+    });
+    return db
+      .prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC LIMIT @limit')
+      .all({ limit: safeLimit });
   } catch (err) {
     finishDbIpcHandler('db:getNodes', err);
+  }
+});
+
+ipcMain.handle('db:countNodes', (event) => {
+  try {
+    assertIpcSender(event, 'db:countNodes');
+    const db = getDbForIpc('db:countNodes');
+    if (!db) return 0;
+    const row = db.prepareOnce('SELECT COUNT(*) AS count FROM nodes').get() as
+      { count: number } | undefined;
+    return typeof row?.count === 'number' ? row.count : 0;
+  } catch (err) {
+    finishDbIpcHandler('db:countNodes', err);
+  }
+});
+
+ipcMain.handle('db:getNodeById', (event, nodeId: unknown) => {
+  try {
+    assertIpcSender(event, 'db:getNodeById');
+    const db = getDbForIpc('db:getNodeById');
+    if (!db) return null;
+    const id = safeNonNegativeInt(nodeId);
+    return db.prepareOnce('SELECT * FROM nodes WHERE node_id = ?').get(id) ?? null;
+  } catch (err) {
+    finishDbIpcHandler('db:getNodeById', err);
+  }
+});
+
+ipcMain.handle('db:getNodesByIds', (event, nodeIds: unknown) => {
+  try {
+    assertIpcSender(event, 'db:getNodesByIds');
+    const db = getDbForIpc('db:getNodesByIds');
+    if (!db) return [];
+    if (!Array.isArray(nodeIds) || nodeIds.length === 0) return [];
+    const safe: number[] = [];
+    for (const id of nodeIds) {
+      if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) continue;
+      safe.push(id);
+      if (safe.length >= 10_000) break;
+    }
+    if (safe.length === 0) return [];
+    const placeholders = safe.map(() => '?').join(', ');
+    const stmt = db.prepareOnce(`SELECT * FROM nodes WHERE node_id IN (${placeholders})`);
+    return stmt.all(...safe);
+  } catch (err) {
+    finishDbIpcHandler('db:getNodesByIds', err);
   }
 });
 
@@ -5446,6 +5559,14 @@ ipcMain.handle('log:getRecentLines', (event) => {
 ipcMain.handle('log:isVerboseEnabled', (event) => {
   assertIpcSender(event, 'log:isVerboseEnabled');
   return isVerboseLoggingEnabled();
+});
+
+ipcMain.handle('log:setLineInterest', (event, delta: unknown) => {
+  assertIpcSender(event, 'log:setLineInterest');
+  if (delta !== 1 && delta !== -1) {
+    throw new Error('log:setLineInterest: delta must be 1 or -1');
+  }
+  return adjustLogLineInterest(delta);
 });
 
 ipcMain.handle('log:clear', (event) => {
@@ -6254,6 +6375,30 @@ ipcMain.handle('db:saveMeshcoreMessage', (event, message) => {
     return persistMeshcoreMessage(db, rowParams);
   } catch (err) {
     finishDbIpcHandler('db:saveMeshcoreMessage', err);
+  }
+});
+
+ipcMain.handle('db:saveMeshcoreMessages', (event, messages) => {
+  if (!validateIpcSender(event)) throw new Error('db:saveMeshcoreMessages: unauthorized sender');
+  try {
+    if (!Array.isArray(messages)) {
+      throw new Error('db:saveMeshcoreMessages: messages must be an array');
+    }
+    if (messages.length > MAX_SAVE_MESHCORE_MESSAGES_BATCH) {
+      throw new Error(
+        `db:saveMeshcoreMessages: array exceeds ${MAX_SAVE_MESHCORE_MESSAGES_BATCH} rows`,
+      );
+    }
+    const db = getDbForIpc('db:saveMeshcoreMessages');
+    if (!db) return { changes: 0 };
+    const rowParams: Parameters<typeof persistMeshcoreMessagesBatch>[1] = [];
+    for (const message of messages) {
+      validateSaveMeshcoreMessage(message);
+      rowParams.push(buildMeshcoreMessageRowParams(message));
+    }
+    return persistMeshcoreMessagesBatch(db, rowParams);
+  } catch (err) {
+    finishDbIpcHandler('db:saveMeshcoreMessages', err);
   }
 });
 
@@ -7494,10 +7639,23 @@ ipcMain.handle('http:connect', async (event, host: unknown, tls: unknown) => {
   );
 });
 
-ipcMain.handle('http:write', async (event, data: number[]) => {
-  assertIpcSender(event, 'http:write');
-  if (!httpDevice) {
-    throw new Error('http:write: no active connection');
+function normalizeHttpWritePayload(data: unknown): Uint8Array {
+  if (data instanceof Uint8Array) {
+    if (data.length > HTTP_WRITE_TO_RADIO_MAX_BYTES) {
+      throw new Error(
+        `http:write: invalid or oversized payload (max ${HTTP_WRITE_TO_RADIO_MAX_BYTES} bytes)`,
+      );
+    }
+    return data;
+  }
+  if (ArrayBuffer.isView(data)) {
+    const view = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    if (view.length > HTTP_WRITE_TO_RADIO_MAX_BYTES) {
+      throw new Error(
+        `http:write: invalid or oversized payload (max ${HTTP_WRITE_TO_RADIO_MAX_BYTES} bytes)`,
+      );
+    }
+    return view;
   }
   if (!Array.isArray(data) || data.length > HTTP_WRITE_TO_RADIO_MAX_BYTES) {
     throw new Error(
@@ -7507,7 +7665,16 @@ ipcMain.handle('http:write', async (event, data: number[]) => {
   if (!data.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)) {
     throw new Error('http:write: byte values must be integers 0-255');
   }
-  await httpWriteToRadio(httpDevice.host, httpDevice.tls, new Uint8Array(data));
+  return new Uint8Array(data);
+}
+
+ipcMain.handle('http:write', async (event, data: unknown) => {
+  assertIpcSender(event, 'http:write');
+  if (!httpDevice) {
+    throw new Error('http:write: no active connection');
+  }
+  const bytes = normalizeHttpWritePayload(data);
+  await httpWriteToRadio(httpDevice.host, httpDevice.tls, bytes);
 });
 
 ipcMain.handle('http:disconnect', (event) => {

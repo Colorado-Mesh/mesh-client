@@ -26,6 +26,14 @@ function makeOutboxMockRow(entry: OutboxEntryInput): OutboxEntry {
 /** Full typed electronAPI stub for renderer-ui tests (extracted from setup for reuse). */
 export function createElectronAPIMock(): ElectronAPI {
   const secureSecrets = new Map<string, string>();
+  const saveMeshcoreMessage = vi.fn().mockResolvedValue(undefined);
+  // Coalesced Vitest path prefers the batch IPC; fan out so single-row asserts keep working.
+  const saveMeshcoreMessages = vi.fn().mockImplementation(async (rows: unknown[]) => {
+    for (const row of rows) {
+      await saveMeshcoreMessage(row);
+    }
+    return { changes: rows.length };
+  });
   return {
     beacon: {
       connect: vi.fn().mockResolvedValue({ ok: true }),
@@ -247,6 +255,9 @@ export function createElectronAPIMock(): ElectronAPI {
       saveNodePath: vi.fn().mockResolvedValue(undefined),
       migrateMeshtasticNodeNum: vi.fn().mockResolvedValue({ migrated: false, messagesUpdated: 0 }),
       getNodes: vi.fn().mockResolvedValue([]),
+      countNodes: vi.fn().mockResolvedValue(0),
+      getNodeById: vi.fn().mockResolvedValue(null),
+      getNodesByIds: vi.fn().mockResolvedValue([]),
       clearMessages: vi.fn().mockResolvedValue(undefined),
       clearNodes: vi.fn().mockResolvedValue(undefined),
       deleteNode: vi.fn().mockResolvedValue(undefined),
@@ -316,6 +327,7 @@ export function createElectronAPIMock(): ElectronAPI {
       saveReticulumMessage: vi.fn().mockResolvedValue(undefined),
       markStaleReticulumOutbound: vi.fn().mockResolvedValue({ changes: 0 }),
       vacuumReticulumTables: vi.fn().mockResolvedValue({ ok: true }),
+      runMaintenance: vi.fn().mockResolvedValue({ ok: true, durationMs: 0 }),
       getReticulumDestinations: vi.fn().mockResolvedValue([]),
       setReticulumDestinationVerified: vi.fn().mockResolvedValue({ changes: 1 }),
       deleteReticulumDestination: vi.fn().mockResolvedValue({ changes: 1 }),
@@ -351,7 +363,8 @@ export function createElectronAPIMock(): ElectronAPI {
       saveMeshcomContact: vi.fn().mockResolvedValue({ changes: 1 }),
       deleteMeshcomContact: vi.fn().mockResolvedValue({ changes: 1 }),
       clearMeshcomContacts: vi.fn().mockResolvedValue({ changes: 0 }),
-      saveMeshcoreMessage: vi.fn().mockResolvedValue(undefined),
+      saveMeshcoreMessage,
+      saveMeshcoreMessages,
       updateMeshcoreMessageSender: vi.fn().mockResolvedValue(undefined),
       saveMeshcoreContact: vi.fn().mockResolvedValue(undefined),
       saveMeshcoreContactsBatch: vi.fn().mockResolvedValue(0),
@@ -427,6 +440,7 @@ export function createElectronAPIMock(): ElectronAPI {
       onTraceRouteReply: vi.fn().mockReturnValue(() => {}),
       onClientId: vi.fn().mockReturnValue(() => {}),
       getClientId: vi.fn().mockResolvedValue(''),
+      setBrokerRawInterest: vi.fn().mockResolvedValue(0),
       getCachedNodes: vi.fn().mockResolvedValue([]),
       getChannelNameToIndex: vi.fn().mockResolvedValue({}),
       updateChannelKeys: vi.fn().mockResolvedValue(undefined),
@@ -735,6 +749,7 @@ export function createElectronAPIMock(): ElectronAPI {
       export: vi.fn().mockResolvedValue(null),
       onLine: vi.fn().mockReturnValue(() => {}),
       isVerboseEnabled: vi.fn().mockResolvedValue(false),
+      setLineInterest: vi.fn().mockResolvedValue(0),
       onVerboseChanged: vi.fn().mockReturnValue(() => {}),
       logDeviceConnection: vi.fn().mockResolvedValue(undefined),
     },

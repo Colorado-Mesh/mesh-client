@@ -34,7 +34,10 @@ describe('App Peers tab keep-alive (regression)', () => {
   });
 
   it('keeps ReticulumMapPanel mounted once visited and scopes Reticulum peer-count subscription', () => {
-    expect(SOURCE).toContain("activeOnReticulumMap || visitedMapProtocols.has('reticulum')");
+    expect(SOURCE).toContain('activeOnReticulumMap ||');
+    expect(SOURCE).toContain(
+      "visitedMapProtocols.has('reticulum') && !releaseHeavyPanelsWhenParked",
+    );
     expect(SOURCE).toContain('isActive={activeOnReticulumMap}');
     expect(SOURCE).toMatch(
       /useReticulumPeerStore\(\(s\) =>\s*protocol === 'reticulum' \? s\.peers\.size : 0,?\s*\)/,

@@ -1473,6 +1473,22 @@ export function useMeshtasticRuntime() {
   }, []);
 
   useEffect(() => {
+    if (!isMeshtasticMqttProxyActive(moduleConfigs)) return undefined;
+    void window.electronAPI.mqtt.setBrokerRawInterest(1).catch((e: unknown) => {
+      console.warn(
+        'mcL1566 [useMeshtasticRuntime] setBrokerRawInterest failed ' + errLikeToLogString(e),
+      );
+    });
+    return () => {
+      void window.electronAPI.mqtt.setBrokerRawInterest(-1).catch((e: unknown) => {
+        console.warn(
+          'mcL1567 [useMeshtasticRuntime] clearBrokerRawInterest failed ' + errLikeToLogString(e),
+        );
+      });
+    };
+  }, [moduleConfigs]);
+
+  useEffect(() => {
     if (!isMeshtasticMqttProxyActive(moduleConfigs)) return;
     if (!deviceRef.current || state.status !== 'configured') return;
     const settings = mqttSettingsFromMeshtasticModuleConfig(moduleConfigs);

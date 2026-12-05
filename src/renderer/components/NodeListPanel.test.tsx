@@ -963,7 +963,12 @@ describe('NodeListPanel toolbar', () => {
 
 describe('NodeListPanel search', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     positionHistoryStoreState.history = new Map();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('filters MeshCore contacts by node_id hex fragment', () => {
@@ -982,6 +987,9 @@ describe('NodeListPanel search', () => {
       />,
     );
     fireEvent.change(screen.getByLabelText('Search contacts'), { target: { value: 'f6' } });
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
     expect(screen.getByText('Repeater Alpha')).toBeInTheDocument();
     expect(screen.queryByText('Other Node')).not.toBeInTheDocument();
   });
@@ -1161,6 +1169,28 @@ describe('NodeListPanel virtualization', () => {
     expect(source).toContain('useVirtualizer');
     expect(source).toContain('shouldVirtualizeNodeRows');
     expect(source).toMatch(/nodeList\.length\s*>\s*100/);
+  });
+
+  it('does not map the full node list while virtualizing', () => {
+    const source = readFileSync(join(__dirname, 'NodeListPanel.tsx'), 'utf8');
+    expect(source).toMatch(/const rowsForRender = shouldVirtualizeNodeRows\s*\?\s*virtualNodeRows/);
+    expect(source).not.toMatch(
+      /shouldVirtualizeNodeRows && virtualNodeRows\.length > 0\s*\?\s*virtualNodeRows/,
+    );
+  });
+
+  it('shows a skeleton spacer until the virtualizer returns rows', () => {
+    const source = readFileSync(join(__dirname, 'NodeListPanel.tsx'), 'utf8');
+    expect(source).toContain('shouldVirtualizeNodeRows && virtualNodeRows.length === 0');
+  });
+});
+
+describe('NodeListPanel search debounce', () => {
+  it('debounces node list search by 250ms', () => {
+    const source = readFileSync(join(__dirname, 'NodeListPanel.tsx'), 'utf8');
+    expect(source).toContain('debouncedSearchQuery');
+    expect(source).toMatch(/setDebouncedSearchQuery\(searchQuery\)[\s\S]*?250/);
+    expect(source).toContain('filterNodeListBySearch(list, debouncedSearchQuery');
   });
 });
 
@@ -1565,10 +1595,15 @@ describe('NodeListPanel History tab', () => {
       expect(screen.getByText('Alice')).toBeInTheDocument();
     });
     fireEvent.change(screen.getByLabelText('Search nodes'), { target: { value: 'bob' } });
-    expect(screen.getByText('Bob')).toBeInTheDocument();
-    expect(screen.queryByText('Alice')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Bob')).toBeInTheDocument();
+      expect(screen.queryByText('Alice')).not.toBeInTheDocument();
+    });
 
     fireEvent.change(screen.getByLabelText('Search nodes'), { target: { value: '' } });
+    await waitFor(() => {
+      expect(screen.getByText('Alice')).toBeInTheDocument();
+    });
     await user.click(screen.getByRole('radio', { name: 'All' }));
     expect(screen.getByText('NeverMessaged')).toBeInTheDocument();
     expect(screen.getByText('Alice')).toBeInTheDocument();

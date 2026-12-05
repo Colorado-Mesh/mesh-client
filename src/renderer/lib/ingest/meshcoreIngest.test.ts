@@ -49,6 +49,7 @@ import { messageRecordToChatMessage } from '../storeRecordAdapters';
 import { resetTakRelayedChannelLines } from '../tak/takChannelRelay';
 import { resetTakRelayedDirectMessages } from '../tak/takDirectMessages';
 import { rememberTakSend, resetTakEchoForTests } from '../tak/takEchoGuard';
+import { resetCoalescedMeshcoreMessageWritesForTests } from './coalescedMeshcoreMessageWrites';
 import {
   attachMeshcoreIngest,
   meshcoreIngestHandleTextMessage,
@@ -62,8 +63,15 @@ describe('attachMeshcoreIngest', () => {
   const saveMeshcoreMessage = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
+    resetCoalescedMeshcoreMessageWritesForTests();
     vi.spyOn(window.electronAPI.db, 'saveNode').mockImplementation(saveNode);
     vi.spyOn(window.electronAPI.db, 'saveMeshcoreMessage').mockImplementation(saveMeshcoreMessage);
+    vi.spyOn(window.electronAPI.db, 'saveMeshcoreMessages').mockImplementation(async (rows) => {
+      for (const row of rows) {
+        await saveMeshcoreMessage(row);
+      }
+      return { changes: rows.length };
+    });
     saveNode.mockClear();
     saveMeshcoreMessage.mockClear();
     useMessageStore.setState({ messages: {} });
@@ -1126,7 +1134,14 @@ describe('meshcoreIngest hop correlation (driver path)', () => {
   const dmMsgId = 'dm:abc:1700000001';
 
   beforeEach(() => {
+    resetCoalescedMeshcoreMessageWritesForTests();
     vi.spyOn(window.electronAPI.db, 'saveMeshcoreMessage').mockImplementation(saveMeshcoreMessage);
+    vi.spyOn(window.electronAPI.db, 'saveMeshcoreMessages').mockImplementation(async (rows) => {
+      for (const row of rows) {
+        await saveMeshcoreMessage(row);
+      }
+      return { changes: rows.length };
+    });
     saveMeshcoreMessage.mockClear();
     useMessageStore.setState({ messages: {} });
     addIdentity({

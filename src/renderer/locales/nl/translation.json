@@ -541,7 +541,8 @@
     "verboseLoggingDesc": "Standaard uitgeschakeld, zodat exporten klein blijven. Schakel in, reproduceer het probleem en exporteer vervolgens voor GitHub. Vermeld eventuele mcL####-codes uit het logboek wanneer u een probleem meldt.",
     "verboseLoggingSupportHint": "Voor moeilijk te reproduceren bugs schakelt u Debuggen en informatie naar het logbestand schrijven in onder App → Logvenster, reproduceert u het probleem en vervolgens Exporteren. Supportexports bevatten altijd het volledige logbestand op de schijf. Vermeld eventuele mcL####-codes wanneer u een probleem meldt.",
     "reachCheckSection": "Reach check",
-    "clearAllLocalDataConfirmEveryProfile": "Hiermee worden ALLE lokale berichten in elk mesh-profiel permanent verwijderd, evenals knooppunten, wardrive-sessies en in de cache opgeslagen sessiegegevens. Deze actie kan NIET ongedaan worden gemaakt."
+    "clearAllLocalDataConfirmEveryProfile": "Hiermee worden ALLE lokale berichten in elk mesh-profiel permanent verwijderd, evenals knooppunten, wardrive-sessies en in de cache opgeslagen sessiegegevens. Deze actie kan NIET ongedaan worden gemaakt.",
+    "memoryProfileConstrainedNote": "Beperkt geheugenprofiel is actief (schatting hoge werkset, hint laag apparaatgeheugen of onderdrukking van ondersteuning). Nomad en weercaches gebruiken zachter reliëf; De doppen kunnen in een toekomstige release strakker worden."
   },
   "aria": {
     "closeDialog": "Dialoogvenster sluiten",
@@ -3055,7 +3056,9 @@
     "meshcomSendPositionAria": "MeshCom-positie over de ether verzenden voor gateways en MeshMap",
     "meshcomSendPositionHint": "Stuurt bekende coördinaten naar het knooppunt (indien beschikbaar) en verzendt --sendpos zodat een gateway kan uploaden naar MeshMap.",
     "meshcomSendPositionSent": "Positiecommando verzonden naar de MeshCom-node.",
-    "meshcomSendPositionFailed": "Kon positie niet verzenden: {{message}}"
+    "meshcomSendPositionFailed": "Kon positie niet verzenden: {{message}}",
+    "markersDensityCapped": "{{shown}} van {{total}}",
+    "markersDensityCappedTitle": "Toont {{shown}} van {{total}} gepositioneerde knooppunten (dichtheidslimiet; zelf en favorieten behouden)"
   },
   "meshCongestion": {
     "blockTitle": "Waarom u dubbel verkeer ziet",

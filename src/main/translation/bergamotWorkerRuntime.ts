@@ -28,6 +28,7 @@ export interface TranslationWorkerJob {
   text: string;
   engine: { wasm: string; fasttext: string; lid: string };
   models?: WorkerModelFiles[];
+  memoryConstrained?: boolean;
 }
 export interface TranslationWorkerReply {
   id: number;
@@ -54,8 +55,10 @@ export class BergamotWorkerRuntime {
         this.models.delete(id);
       }
     }
+    const cpuThreads = job.memoryConstrained ? 1 : 0;
     for (const files of job.models)
-      if (!this.models.has(files.id)) this.models.set(files.id, await this.loadModel(files));
+      if (!this.models.has(files.id))
+        this.models.set(files.id, await this.loadModel(files, cpuThreads));
     const messages = new engine.VectorString();
     const options = new engine.VectorResponseOptions();
     let responses: NativeVector<NativeResponse> | undefined;
@@ -103,7 +106,7 @@ export class BergamotWorkerRuntime {
     this.service = new this.engine.BlockingService({ cacheSize: 0 });
   }
 
-  private async loadModel(files: WorkerModelFiles): Promise<NativeHandle> {
+  private async loadModel(files: WorkerModelFiles, cpuThreads: number): Promise<NativeHandle> {
     const engine = this.engine!;
     const allocated: AlignedMemory[] = [];
     const vocabs = new engine.AlignedMemoryList();
@@ -129,7 +132,7 @@ export class BergamotWorkerRuntime {
           workspace: 128,
           'max-length-factor': '2.0',
           'skip-cost': 'true',
-          'cpu-threads': 0,
+          'cpu-threads': cpuThreads,
           quiet: 'true',
           'quiet-translation': 'true',
           'gemm-precision': files.precision,

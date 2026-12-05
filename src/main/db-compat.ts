@@ -184,6 +184,7 @@ export class NodeSqliteDB {
       'user_version',
       'foreign_keys',
       'mmap_size',
+      'optimize',
     ]);
     const eqIdx = str.indexOf('=');
     if (eqIdx !== -1) {

@@ -541,7 +541,8 @@
     "verboseLoggingDesc": "Varsayılan olarak kapalıdır, böylece dışa aktarımlar küçük kalır. Açın, sorunu yeniden oluşturun, ardından GitHub için dışa aktarın. Bir sorun bildirirken günlükten herhangi bir mcL#### kodunu belirtin.",
     "verboseLoggingSupportHint": "Yeniden oluşturulması zor hatalar için Uygulama → Günlük paneli altında Günlük dosyasına hata ayıklama ve bilgi yaz seçeneğini açın, sorunu yeniden oluşturun ve ardından Dışa aktar seçeneğini kullanın. Destek dışa aktarımları her zaman diske kaydedilen günlüğün tamamını içerir. Bir sorun bildirirken mcL#### kodlarını belirtin.",
     "reachCheckSection": "Reach check",
-    "clearAllLocalDataConfirmEveryProfile": "Bu işlem, her bir mesh profilindeki TÜM yerel mesajların yanı sıra düğümleri, wardrive oturumlarını ve önbelleğe alınmış oturum verilerini kalıcı olarak silecektir. Bu işlem GERİ ALINAMAZ."
+    "clearAllLocalDataConfirmEveryProfile": "Bu işlem, her bir mesh profilindeki TÜM yerel mesajların yanı sıra düğümleri, wardrive oturumlarını ve önbelleğe alınmış oturum verilerini kalıcı olarak silecektir. Bu işlem GERİ ALINAMAZ.",
+    "memoryProfileConstrainedNote": "Kısıtlanmış bellek profili etkin (yüksek çalışma kümesi tahmini, düşük cihaz belleği ipucu veya Destek geçersiz kılma). Nomad ve hava durumu önbellekleri daha yumuşak rahatlama kullanır; kapaklar gelecekteki bir sürümde sıkılabilir."
   },
   "aria": {
     "closeDialog": "İletişim kutusunu kapat",
@@ -3055,7 +3056,9 @@
     "meshcomSendPositionAria": "Ağ geçitleri ve MeshMap için MeshCom konumunu yayına gönderin",
     "meshcomSendPositionHint": "Bilinen koordinatları düğüme iletir (varsa) ve --sendpos komutunu gönderir, böylece bir ağ geçidi MeshMap'e yükleme yapabilir.",
     "meshcomSendPositionSent": "Konum komutu MeshCom düğümüne gönderildi.",
-    "meshcomSendPositionFailed": "Konum gönderilemedi: {{message}}"
+    "meshcomSendPositionFailed": "Konum gönderilemedi: {{message}}",
+    "markersDensityCapped": "{{shown}} / {{total}}",
+    "markersDensityCappedTitle": "{{total}} konumlandırılmış düğümlerden {{shown}} gösteriliyor (yoğunluk sınırı; kişisel ve favoriler tutuldu)"
   },
   "meshCongestion": {
     "blockTitle": "Neden yinelenen trafik görüyorsunuz?",

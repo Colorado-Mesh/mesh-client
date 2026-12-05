@@ -13,6 +13,7 @@ import {
   mergeMeshtasticLivePacketLastHeard,
   mergeMeshtasticUserPacketLastHeard,
 } from '../lib/meshtasticLastHeard';
+import { trimNodeStoreWorkingSet } from '../lib/nodeRetentionPolicy';
 import { mergeMeshcoreLastHeardFromAdvert } from '../lib/nodeStatus';
 import type {
   CliEntry,
@@ -29,6 +30,7 @@ import type {
 } from '../lib/protocols/Protocol';
 import { isPlausibleNoiseFloorDbm } from '../lib/rfNoiseFloor';
 import {
+  MAX_MESH_ENTITY_CAP,
   MAX_MESHCORE_CLI_HISTORY_ENTRIES,
   MAX_TRACE_ROUTES_PER_IDENTITY,
   trimArrayTail,
@@ -308,6 +310,14 @@ export function upsertNodeRecordsForIdentity(identityId: IdentityId, records: No
 }
 
 /** Replace the full node bucket for an identity (post-delete DB reload). Empty clears nodes only. */
+function nodeRetentionContextForIdentity(identityId: IdentityId): {
+  selfNodeId?: number | null;
+  maxNodes: number;
+} {
+  const selfNodeId = getConnection(identityId)?.myNodeNum ?? null;
+  return { selfNodeId, maxNodes: MAX_MESH_ENTITY_CAP };
+}
+
 export function replaceNodeRecordsForIdentity(identityId: IdentityId, records: NodeRecord[]): void {
   useNodeStore.setState((s) => {
     const prior = s.nodes[identityId] ?? {};
@@ -316,10 +326,11 @@ export function replaceNodeRecordsForIdentity(identityId: IdentityId, records: N
       const { nodeId, ...patch } = record;
       byId[nodeId] = mergeNode(prior[nodeId], nodeId, patch);
     }
+    const trimmed = trimNodeStoreWorkingSet(byId, nodeRetentionContextForIdentity(identityId));
     return {
       nodes: {
         ...s.nodes,
-        [identityId]: byId,
+        [identityId]: trimmed,
       },
     };
   });

@@ -295,6 +295,11 @@ describe('esbuild-main-build', () => {
       expect(nodeUpsertBytes.toString('utf8')).not.toContain('path.txt');
       expect(nodeUpsertBytes.toString('utf8')).not.toContain('Downloading Electron');
       expect(nodeUpsertBytes.toString('utf8')).not.toContain('install.js');
+      const mqttNodeCoalesceBytes = fs.readFileSync(
+        path.join(tempDir, 'mqtt-node-update-coalesce.js'),
+      );
+      expect(mqttNodeCoalesceBytes.length).toBeGreaterThan(200);
+      expect(mqttNodeCoalesceBytes.toString('utf8')).toContain('isMqttLastHeardOnlyCoalescable');
       const meshcomDbBytes = fs.readFileSync(path.join(tempDir, 'meshcom-db-handlers.js'));
       expect(meshcomDbBytes.length).toBeGreaterThan(500);
       expect(meshcomDbBytes.toString('utf8')).toContain('registerMeshcomDbIpcHandlers');

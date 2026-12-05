@@ -283,11 +283,26 @@ it('requires the nodes upsert chunk before launching Electron', () => {
   ).toBe(false);
 });
 
+it('requires the MQTT node-update coalesce chunk before launching Electron', () => {
+  expect(DEV_ELECTRON_BUNDLE_PATHS.mqttNodeUpdateCoalesce).toContain(
+    'mqtt-node-update-coalesce.js',
+  );
+  expect(
+    areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
+      if (file.endsWith('mqtt-node-update-coalesce.js')) {
+        throw new Error('not built');
+      }
+      return { isFile: () => true, size: 1 };
+    }),
+  ).toBe(false);
+});
+
 it('waits for every sibling bundle main/index.ts loads beside itself', () => {
   const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const sources = [
     fs.readFileSync(path.join(repoRoot, 'src/main/index.ts'), 'utf8'),
     fs.readFileSync(path.join(repoRoot, 'src/main/translation/loadTranslationManifest.ts'), 'utf8'),
+    fs.readFileSync(path.join(repoRoot, 'src/main/loadMqttNodeUpdateCoalesce.ts'), 'utf8'),
   ];
   const loaded = [
     ...new Set(

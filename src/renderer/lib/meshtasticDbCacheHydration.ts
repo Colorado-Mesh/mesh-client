@@ -1,4 +1,5 @@
 import type { SavedMessage } from '@/shared/electron-api.types';
+import { IDENTITY_HYDRATION_INITIAL_NODE_LIMIT } from '@/shared/identityNodeHydrationLimits';
 
 import { isChannelIdentityKey } from '../../shared/channelIdentityKey';
 import { MESHTASTIC_ORPHAN_SENDING_WINDOW_MS } from '../../shared/meshtasticOrphanSendingWindow';
@@ -115,9 +116,11 @@ export function buildMeshtasticNodeMapFromDbRows(
 }
 
 /** Loads persisted nodes for connect-time UI cache (before `configure()` completes). */
-export async function loadMeshtasticNodeMapFromDb(): Promise<Map<number, MeshNode>> {
+export async function loadMeshtasticNodeMapFromDb(
+  nodeHydrationLimit: number = IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
+): Promise<Map<number, MeshNode>> {
   const [savedNodes, meshcoreContacts] = await Promise.all([
-    window.electronAPI.db.getNodes(),
+    window.electronAPI.db.getNodes(nodeHydrationLimit),
     window.electronAPI.db.getMeshcoreContacts(OFFLINE_MESHCORE_IDENTITY_ID),
   ]);
   return buildMeshtasticNodeMapFromDbRows(savedNodes, meshcoreContacts as MeshcoreContactHopRow[]);

@@ -541,7 +541,8 @@
     "verboseLoggingDesc": "Desativado por padrão para que as exportações permaneçam pequenas. Ative, reproduza o problema e, em seguida, exporte para GitHub. Cite todos os códigos mcL#### do registro ao relatar um problema.",
     "verboseLoggingSupportHint": "Para bugs difíceis de reproduzir, ative Gravar depuração e informações no arquivo de log em Aplicativo → Painel de log, reproduza o problema e, em seguida, clique em Exportar. As exportações de suporte sempre incluem o log completo no disco. Mencione todos os códigos mcL#### ao relatar um problema.",
     "reachCheckSection": "Reach check",
-    "clearAllLocalDataConfirmEveryProfile": "Isso excluirá permanentemente TODAS as mensagens locais em todos os perfis de mesh, além de nós, sessões de wardriving e dados de sessão armazenados em cache. Esta ação NÃO PODE ser desfeita."
+    "clearAllLocalDataConfirmEveryProfile": "Isso excluirá permanentemente TODAS as mensagens locais em todos os perfis de mesh, além de nós, sessões de wardriving e dados de sessão armazenados em cache. Esta ação NÃO PODE ser desfeita.",
+    "memoryProfileConstrainedNote": "O perfil de memória restrito está ativo (estimativa de conjunto de trabalho alto, dica de pouca memória do dispositivo ou substituição de suporte). Nomad e caches meteorológicos usam relevo mais suave; os limites podem ser apertados em uma versão futura."
   },
   "aria": {
     "closeDialog": "Fechar janela",
@@ -3055,7 +3056,9 @@
     "meshcomSendPositionAria": "Enviar posição do MeshCom pelo ar para gateways e MeshMap",
     "meshcomSendPositionHint": "Envia as coordenadas conhecidas para o nó (quando disponíveis) e envia --sendpos para que um gateway possa fazer upload para o MeshMap.",
     "meshcomSendPositionSent": "Comando de posição enviado para o nó MeshCom.",
-    "meshcomSendPositionFailed": "Não foi possível enviar a posição: {{message}}"
+    "meshcomSendPositionFailed": "Não foi possível enviar a posição: {{message}}",
+    "markersDensityCapped": "{{shown}} de {{total}}",
+    "markersDensityCappedTitle": "Mostrando {{shown}} de nós posicionados {{total}} (limite de densidade; próprios e favoritos mantidos)"
   },
   "meshCongestion": {
     "blockTitle": "Por que você está vendo tráfego duplicado",

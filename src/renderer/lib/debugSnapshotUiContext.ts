@@ -24,6 +24,10 @@ export interface DebugSnapshotUiContext {
   waitingMessagesSilentDrainActive: boolean;
   waitingMessagesDrainDeferred: boolean;
   meshcoreDrain?: DebugSnapshotMeshcoreDrainContext;
+  /** Map panel marker count when the map is mounted and active; omitted when unknown. */
+  mapMarkersRendered?: number;
+  /** Node list row virtualization when the nodes panel is active; omitted when unknown. */
+  virtualizingNodeList?: boolean;
 }
 
 const defaultMeshcoreDrainContext: DebugSnapshotMeshcoreDrainContext = {

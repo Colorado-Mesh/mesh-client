@@ -89,6 +89,7 @@ import { advanceReticulumInboundCatchUpWatermark } from '../lib/reticulum/reticu
 import { isReticulumSidecarNotRunningError } from '../lib/reticulum/reticulumSidecarReads';
 import { getActiveSavedLocation, useSavedLocations } from '../lib/savedLocations';
 import { SCHEDULED_BROADCASTS_ENABLED_SETTING } from '../lib/scheduledBroadcasts/constants';
+import { MAX_MESH_ENTITY_CAP } from '../lib/sessionMemoryCaps';
 import { nodeRecordsToMeshNodeMap } from '../lib/storeRecordAdapters';
 import {
   applyThemeColors,
@@ -2328,9 +2329,13 @@ function AppPanel({
                   id="apppanel-node-cap-count"
                   type="number"
                   min={1}
+                  max={MAX_MESH_ENTITY_CAP}
                   value={settings.nodeCapCount}
                   onChange={(e) => {
-                    updateSetting('nodeCapCount', Math.max(1, parseInt(e.target.value) || 1));
+                    updateSetting(
+                      'nodeCapCount',
+                      Math.max(1, Math.min(MAX_MESH_ENTITY_CAP, parseInt(e.target.value) || 1)),
+                    );
                   }}
                   disabled={!settings.nodeCapEnabled}
                   aria-labelledby="apppanel-node-cap-label"
@@ -2487,12 +2492,12 @@ function AppPanel({
                   id="apppanel-meshcore-contact-cap-count"
                   type="number"
                   min={1}
-                  max={10000}
+                  max={MAX_MESH_ENTITY_CAP}
                   value={settings.meshcoreContactCapCount}
                   onChange={(e) => {
                     updateSetting(
                       'meshcoreContactCapCount',
-                      Math.max(1, Math.min(10000, parseInt(e.target.value) || 1)),
+                      Math.max(1, Math.min(MAX_MESH_ENTITY_CAP, parseInt(e.target.value) || 1)),
                     );
                   }}
                   disabled={!settings.meshcoreContactCapEnabled}
