@@ -26,7 +26,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | electron-updater           | MIT                           | ^6.8.11         | 6.8.11            | git+https://github.com/electron-userland/electron-builder.git |
 | emoji-picker-element       | Apache-2.0                    | ^1.30.0         | 1.30.0            | git+https://github.com/nolanlawson/emoji-picker-element.git   |
 | esptool-js                 | Apache-2.0                    | ^0.7.1          | 0.7.1             | git+https://github.com/espressif/esptool-js.git               |
-| i18next                    | MIT                           | ^27.2.10        | 27.2.10           | git+https://github.com/i18next/i18next.git                    |
+| i18next                    | MIT                           | ^27.2.11        | 27.2.11           | git+https://github.com/i18next/i18next.git                    |
 | js-md5                     | MIT                           | ^0.11.0         | 0.11.0            | git+https://github.com/emn178/js-md5.git                      |
 | jsqr                       | Apache-2.0                    | ^1.4.0          | 1.4.0             | git+https://github.com/cozmo/jsQR.git                         |
 | jszip                      | (MIT OR GPL-3.0-or-later)     | ^3.10.2         | 3.10.2            | git+https://github.com/Stuk/jszip.git                         |
@@ -42,7 +42,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | readable-stream            | MIT                           | ^4.8.0          | 4.8.0             | git+https://github.com/nodejs/readable-stream.git             |
 | semver                     | ISC                           | ^7.8.6          | 7.8.6             | git+https://github.com/npm/node-semver.git                    |
 | systeminformation          | MIT                           | ^5.33.31        | 5.33.31           | git+https://github.com/sebhildebrandt/systeminformation.git   |
-| undici                     | MIT                           | ^8.14.0         | 8.14.0            | git+https://github.com/nodejs/undici.git                      |
+| undici                     | MIT                           | ^8.14.1         | 8.14.1            | git+https://github.com/nodejs/undici.git                      |
 | ws                         | MIT                           | ^8.21.0         | 8.23.1            | git+https://github.com/websockets/ws.git                      |
 
 ## Development dependencies
