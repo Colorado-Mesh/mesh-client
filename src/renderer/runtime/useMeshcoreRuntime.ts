@@ -284,6 +284,7 @@ import {
   yieldToMeshcoreTcpUserTxSends,
 } from '../lib/meshcore/meshcoreTcpInitBurst';
 import type { MeshcoreLppChannelEntry } from '../lib/meshcore/meshcoreTelemetryPush';
+import { rememberMqttPlaceholderSaved } from '../lib/meshcore/mqttPlaceholderSavedSet';
 import { type MeshcoreAnonBasicEntry, meshcoreAnonBasicFromParsed } from '../lib/meshcoreAnonBasic';
 import {
   runMeshcoreAnonBasicRequest,
@@ -2516,6 +2517,7 @@ export function useMeshcoreRuntime() {
       if (connRef.current || meshcoreDriverConnectedRef.current) return;
       meshcoreIdentityIdRef.current = detail.meshcore;
       setMeshcoreIdentityId(detail.meshcore);
+      mqttPlaceholderSavedRef.current.clear();
     };
     window.addEventListener(MESH_PROFILE_HISTORY_IDENTITY_EVENT, onHistoryIdentity);
     return () => {
@@ -2581,9 +2583,8 @@ export function useMeshcoreRuntime() {
         shouldApplyMeshcoreContact(resolvedId) &&
         !meshcoreIsChatStubNodeId(resolvedId) &&
         !pubKeyMapRef.current.has(resolvedId) &&
-        !mqttPlaceholderSavedRef.current.has(resolvedId)
+        rememberMqttPlaceholderSaved(mqttPlaceholderSavedRef.current, resolvedId)
       ) {
-        mqttPlaceholderSavedRef.current.add(resolvedId);
         const existingLongName = readMeshcoreNodes().get(resolvedId)?.long_name;
         const shouldProtectExistingName =
           typeof existingLongName === 'string' &&
@@ -4684,6 +4685,7 @@ export function useMeshcoreRuntime() {
       outPathMapRef.current.clear();
       radioContactPathLenByNodeRef.current.clear();
       nicknameMapRef.current.clear();
+      mqttPlaceholderSavedRef.current.clear();
       setMessages([]);
       try {
         await reloadMeshcoreNodesFromDb({ hydrateMessages: false });

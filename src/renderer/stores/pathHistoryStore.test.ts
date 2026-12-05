@@ -5,6 +5,7 @@ import {
   computePathHash,
   computeScore,
   getWeightedPaths,
+  trimPathRecordsForNode,
   usePathHistoryStore,
 } from './pathHistoryStore';
 
@@ -182,6 +183,38 @@ describe('recordPathUpdated', () => {
     expect(records![0].wasFloodDiscovery).toBe(true);
     expect(records![0].routeWeight).toBeCloseTo(0.8);
     expect(records![0].successCount).toBe(0);
+  });
+});
+
+describe('trimPathRecordsForNode', () => {
+  it('keeps the newest routes when over the per-node limit', () => {
+    const records = [
+      makeRecord({ pathHash: 'aa', pathBytes: [0xaa], updatedAt: 1, createdAt: 1 }),
+      makeRecord({ pathHash: 'bb', pathBytes: [0xbb], updatedAt: 3, createdAt: 2 }),
+      makeRecord({ pathHash: 'cc', pathBytes: [0xcc], updatedAt: 2, createdAt: 3 }),
+    ];
+    const trimmed = trimPathRecordsForNode(records, 2);
+    expect(trimmed).toHaveLength(2);
+    expect(trimmed.map((r) => r.pathHash)).toEqual(['bb', 'cc']);
+  });
+
+  it('returns a copy when already within the limit', () => {
+    const records = [makeRecord({ pathHash: 'aa', pathBytes: [0xaa] })];
+    const trimmed = trimPathRecordsForNode(records, 2);
+    expect(trimmed).toHaveLength(1);
+    expect(trimmed).not.toBe(records);
+    expect(trimmed[0].pathHash).toBe('aa');
+  });
+});
+
+describe('recordPathUpdated per-node route cap', () => {
+  it('wires trimPathRecordsForNode into recordPathUpdated and hydrate paths', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const source = readFileSync(join(__dirname, 'pathHistoryStore.ts'), 'utf-8');
+    expect(source).toMatch(/newRecords\.set\(nodeId, trimPathRecordsForNode\(updated\)\)/);
+    expect(source).toMatch(/newRecords\.set\(nodeId, trimPathRecordsForNode\(parsed\)\)/);
+    expect(source).toMatch(/records\.set\(id, trimPathRecordsForNode\(list\)\)/);
   });
 });
 

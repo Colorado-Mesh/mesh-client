@@ -544,4 +544,20 @@ describe('meshcore_path_history bounded reads', () => {
     );
     expect(DB_SOURCE).toContain('MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT');
   });
+
+  it('upsertMeshcorePathHistory prunes per-node and global excess after insert', () => {
+    const upsert =
+      /export function upsertMeshcorePathHistory[\s\S]*?(?=export function recordMeshcorePathOutcome)/.exec(
+        DB_SOURCE,
+      );
+    expect(upsert).not.toBeNull();
+    const body = upsert![0];
+    expect(body).toMatch(
+      /DELETE FROM meshcore_path_history[\s\S]*?WHERE node_id = \?[\s\S]*?ORDER BY updated_at DESC, id DESC[\s\S]*?LIMIT \?/,
+    );
+    expect(body).toContain('MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT');
+    expect(body).toMatch(
+      /DELETE FROM meshcore_path_history[\s\S]*?ORDER BY updated_at DESC, id DESC[\s\S]*?LIMIT \?[\s\S]*?MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT/,
+    );
+  });
 });

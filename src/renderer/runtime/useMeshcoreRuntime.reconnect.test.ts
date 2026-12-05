@@ -539,10 +539,21 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     expect(finalizeBody).toContain('meshcoreReconnectGenerationRef.current += 1');
     expect(finalizeBody).toContain('meshcoreRfReconnectRef.current.cancel()');
     expect(finalizeBody).toContain('meshcoreEverConfiguredRef.current = false');
+    expect(finalizeBody).toContain('mqttPlaceholderSavedRef.current.clear()');
     const teardownIndex = finalizeBody.indexOf('teardownMeshcoreConnEventListeners');
     const explicitIndex = finalizeBody.indexOf('meshcoreExplicitDisconnectRef.current = true');
     expect(explicitIndex).toBeGreaterThanOrEqual(0);
     expect(teardownIndex).toBeGreaterThan(explicitIndex);
+  });
+
+  it('bounds MQTT placeholder saves and clears them on profile history rebind', () => {
+    expect(RUNTIME_SOURCE).toContain('rememberMqttPlaceholderSaved');
+    expect(RUNTIME_SOURCE).toMatch(
+      /rememberMqttPlaceholderSaved\(mqttPlaceholderSavedRef\.current, resolvedId\)/,
+    );
+    expect(RUNTIME_SOURCE).toMatch(
+      /setMeshcoreIdentityId\(detail\.meshcore\);\s*mqttPlaceholderSavedRef\.current\.clear\(\);/,
+    );
   });
 
   it('disconnect delegates to finalizeDriverDisconnect (Connection panel path)', () => {

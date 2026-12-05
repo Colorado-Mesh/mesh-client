@@ -1593,6 +1593,25 @@ export function upsertMeshcorePathHistory(
     now,
     now,
   );
+  // Keep only the newest per-node / global budgets so long-uptime meshes cannot grow unbounded.
+  d.prepareOnce(
+    `DELETE FROM meshcore_path_history
+     WHERE node_id = ?
+       AND id NOT IN (
+         SELECT id FROM meshcore_path_history
+         WHERE node_id = ?
+         ORDER BY updated_at DESC, id DESC
+         LIMIT ?
+       )`,
+  ).run(nodeId, nodeId, MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT);
+  d.prepareOnce(
+    `DELETE FROM meshcore_path_history
+     WHERE id NOT IN (
+       SELECT id FROM meshcore_path_history
+       ORDER BY updated_at DESC, id DESC
+       LIMIT ?
+     )`,
+  ).run(MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT);
 }
 
 export function recordMeshcorePathOutcome(

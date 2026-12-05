@@ -727,6 +727,7 @@ function capDiagnosticsNodeMaps<
     cuHistory: Map<number, CuSample[]>;
     packetStats: Map<number, { total: number; duplicates: number }>;
     pathUpdatedTimestamps: Map<number, number[]>;
+    noiseRateStats: Map<number, Map<number, number[]>>;
   },
 >(maps: T, keepNodeIds: Iterable<number>): T {
   return {
@@ -747,7 +748,32 @@ function capDiagnosticsNodeMaps<
       MAX_DIAGNOSTICS_TRACKED_NODES,
       keepNodeIds,
     ),
+    noiseRateStats: trimMapToMaxSizeKeeping(
+      maps.noiseRateStats,
+      MAX_DIAGNOSTICS_TRACKED_NODES,
+      keepNodeIds,
+    ),
   };
+}
+
+/**
+ * Drop expired timestamps / empty port maps / empty senders from noiseRateStats.
+ * Exported for unit tests.
+ */
+export function pruneNoiseRateStatsMap(
+  noiseRateStats: Map<number, Map<number, number[]>>,
+  cutoff: number,
+): Map<number, Map<number, number[]>> {
+  const next = new Map<number, Map<number, number[]>>();
+  for (const [nodeId, byPortnum] of noiseRateStats) {
+    const prunedPorts = new Map<number, number[]>();
+    for (const [portnum, timestamps] of byPortnum) {
+      const inWindow = timestamps.filter((t) => t >= cutoff);
+      if (inWindow.length > 0) prunedPorts.set(portnum, inWindow);
+    }
+    if (prunedPorts.size > 0) next.set(nodeId, prunedPorts);
+  }
+  return next;
 }
 
 /** Test-only: clear debounce state to prevent timer leakage across vitest cases. */
@@ -1072,6 +1098,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
           cuHistory: newCuHistory,
           packetStats: newPacketStats,
           pathUpdatedTimestamps: state.pathUpdatedTimestamps,
+          noiseRateStats: state.noiseRateStats,
         },
         [node.node_id],
       );
@@ -1239,9 +1266,15 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       pruned.push(now);
       const newByPortnum = new Map(byPortnum);
       newByPortnum.set(portnum, pruned);
-      const newMap = new Map(state.noiseRateStats);
-      newMap.set(fromNodeId, newByPortnum);
-      return { noiseRateStats: newMap };
+      const withSender = new Map(state.noiseRateStats);
+      withSender.set(fromNodeId, newByPortnum);
+      // Drop departed senders whose entire 1h window has expired, then hard-cap map size.
+      const noiseRateStats = trimMapToMaxSizeKeeping(
+        pruneNoiseRateStatsMap(withSender, cutoff),
+        MAX_DIAGNOSTICS_TRACKED_NODES,
+        [fromNodeId],
+      );
+      return { noiseRateStats };
     });
   },
 
@@ -1804,6 +1837,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       meshcoreHopHistory: new Map(),
       meshcoreTraceHistory: new Map(),
       pathUpdatedTimestamps: new Map(),
+      noiseRateStats: new Map(),
     });
   },
 

@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MESHCORE_NOISY_PORTS } from '../lib/diagnostics/RoutingDiagnosticEngine';
 import { RETICULUM_CAPABILITIES } from '../lib/radio/BaseRadioProvider';
 import type { MeshNode } from '../lib/types';
 import {
   computeCuStats24h,
+  pruneNoiseRateStatsMap,
   resetDiagnosticsDebounceStateForTests,
   useDiagnosticsStore,
 } from './diagnosticsStore';
@@ -65,6 +67,15 @@ describe('diagnosticsStore clearing behavior', () => {
     const state = useDiagnosticsStore.getState();
     expect(state.diagnosticRows).toEqual([]);
     expect(state.foreignLoraDetections.get(42)?.size).toBe(1);
+  });
+
+  it('clearDiagnostics clears noiseRateStats', () => {
+    useDiagnosticsStore.getState().recordNoisePort(11, MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD);
+    expect(useDiagnosticsStore.getState().noiseRateStats.size).toBe(1);
+
+    useDiagnosticsStore.getState().clearDiagnostics();
+
+    expect(useDiagnosticsStore.getState().noiseRateStats.size).toBe(0);
   });
 
   it('clearDiagnosticRowsSnapshot cancels pending snapshot persistence timer', () => {
@@ -493,5 +504,41 @@ describe('computeCuStats24h', () => {
     expect(result).not.toBeNull();
     expect(result!.spanMs).toBe(0);
     expect(result!.sampleCount).toBe(1);
+  });
+});
+
+describe('noiseRateStats retention', () => {
+  beforeEach(() => {
+    useDiagnosticsStore.getState().clearDiagnostics();
+  });
+
+  afterEach(() => {
+    resetDiagnosticsDebounceStateForTests();
+    useDiagnosticsStore.getState().clearDiagnostics();
+  });
+
+  it('pruneNoiseRateStatsMap drops departed senders whose window has expired', () => {
+    const now = Date.now();
+    const cutoff = now - 60 * 60 * 1000;
+    const map = new Map<number, Map<number, number[]>>([
+      [1, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, [cutoff - 1]]])],
+      [2, new Map([[MESHCORE_NOISY_PORTS.ROOM_ADVERT, [now]]])],
+    ]);
+    const pruned = pruneNoiseRateStatsMap(map, cutoff);
+    expect(pruned.has(1)).toBe(false);
+    expect(pruned.get(2)?.get(MESHCORE_NOISY_PORTS.ROOM_ADVERT)).toEqual([now]);
+  });
+
+  it('recordNoisePort drops fully expired senders on the next write', () => {
+    const stale = Date.now() - 2 * 60 * 60 * 1000;
+    useDiagnosticsStore.setState({
+      noiseRateStats: new Map([[99, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, [stale]]])]]),
+    });
+
+    useDiagnosticsStore.getState().recordNoisePort(7, MESHCORE_NOISY_PORTS.FLOOD_REQUEST);
+
+    const stats = useDiagnosticsStore.getState().noiseRateStats;
+    expect(stats.has(99)).toBe(false);
+    expect(stats.get(7)?.get(MESHCORE_NOISY_PORTS.FLOOD_REQUEST)?.length).toBe(1);
   });
 });
