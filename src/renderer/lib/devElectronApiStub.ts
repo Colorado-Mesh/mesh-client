@@ -494,6 +494,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
         connect: noopAsync,
         write: noopAsync,
         disconnect: noopAsync,
+        getLinkMeter: async () => ({ rttMs: null }),
         onData: noopUnsub,
         onDisconnected: noopUnsub,
       },

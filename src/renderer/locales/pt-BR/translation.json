@@ -2046,7 +2046,18 @@
     "savedDevicesConnectedAria": "{{name}} é a conexão ativa",
     "blePickerEmpty": "Nenhum dispositivo BLE encontrado. Tente conectar novamente ou verifique se o rádio está ligado e anunciando.",
     "model": "Modelo",
-    "txQueue": "Fila de transmissão"
+    "txQueue": "Fila de transmissão",
+    "savedDevicesLastUsed": "Última utilização {{when}}",
+    "savedDevicesRssi": "Último sinal {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Progresso da conexão",
+      "done": "Feito:",
+      "scanning": "Encontrar dispositivo",
+      "connecting": "Abrir link",
+      "pairing": "Par",
+      "configuring": "Configurar"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Falha ao carregar membros: {{message}}",

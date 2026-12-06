@@ -2046,7 +2046,18 @@
     "savedDevicesConnectedAria": "{{name}} ist die aktive Verbindung",
     "blePickerEmpty": "Keine BLE-Geräte gefunden. Versuchen Sie erneut zu verbinden oder prüfen Sie, ob das Funkgerät eingeschaltet ist und sendet.",
     "model": "Modell",
-    "txQueue": "TX-Warteschlange"
+    "txQueue": "TX-Warteschlange",
+    "savedDevicesLastUsed": "Zuletzt verwendet {{when}}",
+    "savedDevicesRssi": "Letztes Signal {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Verbindungsfortschritt",
+      "done": "Erledigt:",
+      "scanning": "Gerät finden",
+      "connecting": "Link öffnen",
+      "pairing": "Paar",
+      "configuring": "Konfigurieren"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Mitglieder konnten nicht geladen werden: {{message}}",

@@ -2046,7 +2046,18 @@
     "savedDevicesConnectedAria": "{{name}}がアクティブな接続です",
     "blePickerEmpty": "BLE デバイスが見つかりません。もう一度接続するか、無線機の電源とアドバタイズを確認してください。",
     "model": "モデル",
-    "txQueue": "送信キュー"
+    "txQueue": "送信キュー",
+    "savedDevicesLastUsed": "最後に使用したのは {{when}}",
+    "savedDevicesRssi": "最後の信号 {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "接続の進行状況",
+      "done": "終わり：",
+      "scanning": "デバイスの検索",
+      "connecting": "リンクを開く",
+      "pairing": "ペア",
+      "configuring": "設定する"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "メンバーのロードに失敗しました: {{message}}",

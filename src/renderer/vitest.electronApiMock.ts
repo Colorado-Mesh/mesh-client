@@ -664,6 +664,7 @@ export function createElectronAPIMock(): ElectronAPI {
         connect: vi.fn().mockResolvedValue(undefined),
         write: vi.fn().mockResolvedValue(undefined),
         disconnect: vi.fn().mockResolvedValue(undefined),
+        getLinkMeter: vi.fn().mockResolvedValue({ rttMs: null }),
         onData: vi.fn().mockReturnValue(() => {}),
         onDisconnected: vi.fn().mockReturnValue(() => {}),
       },

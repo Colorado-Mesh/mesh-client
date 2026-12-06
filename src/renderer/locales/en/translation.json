@@ -2198,7 +2198,18 @@
     "savedDevicesConnected": "Connected",
     "savedDevicesConnectedAria": "{{name}} is the active connection",
     "savedDevicesDeleteAria": "Delete saved device {{name}}",
-    "mqttPacketTooLarge": "Broker sent an MQTT packet larger than the {{limit}}-byte safety limit; automatic reconnect is disabled."
+    "mqttPacketTooLarge": "Broker sent an MQTT packet larger than the {{limit}}-byte safety limit; automatic reconnect is disabled.",
+    "savedDevicesLastUsed": "Last used {{when}}",
+    "savedDevicesRssi": "Last signal {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Connection progress",
+      "done": "Done:",
+      "scanning": "Find device",
+      "connecting": "Open link",
+      "pairing": "Pair",
+      "configuring": "Configure"
+    }
   },
   "contactGroupsModal": {
     "title": "Contact Groups",

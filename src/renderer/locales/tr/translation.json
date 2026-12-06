@@ -2046,7 +2046,18 @@
     "savedDevicesConnectedAria": "{{name}} aktif bağlantıdır",
     "blePickerEmpty": "BLE cihazı bulunamadı. Yeniden bağlanmayı deneyin veya telsizin açık ve yayında olduğunu kontrol edin.",
     "model": "Modeli",
-    "txQueue": "Gönderim kuyruğu"
+    "txQueue": "Gönderim kuyruğu",
+    "savedDevicesLastUsed": "Son kullanılan {{when}}",
+    "savedDevicesRssi": "Son sinyal {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Bağlantı ilerlemesi",
+      "done": "Tamamlamak:",
+      "scanning": "Cihazı bul",
+      "connecting": "Bağlantıyı aç",
+      "pairing": "Çift",
+      "configuring": "Yapılandır"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Üyeler yüklenemedi: {{message}}",

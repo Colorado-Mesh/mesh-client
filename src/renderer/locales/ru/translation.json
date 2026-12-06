@@ -2090,7 +2090,18 @@
     "savedDevicesConnectedAria": "{{name}} — активное соединение",
     "blePickerEmpty": "Устройства BLE не найдены. Попробуйте подключиться снова или проверьте, включена ли радиостанция и передаёт ли она.",
     "model": "Модель",
-    "txQueue": "очередь передачи"
+    "txQueue": "очередь передачи",
+    "savedDevicesLastUsed": "Последнее использование {{when}}",
+    "savedDevicesRssi": "Последний сигнал {{rssi}} дБм",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Ход подключения",
+      "done": "Сделанный:",
+      "scanning": "Найти устройство",
+      "connecting": "Открыть ссылку",
+      "pairing": "Пара",
+      "configuring": "Настроить"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Не удалось загрузить участников: {{message}}.",

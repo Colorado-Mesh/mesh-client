@@ -2046,7 +2046,18 @@
     "savedDevicesConnectedAria": "{{name}} is de actieve verbinding",
     "blePickerEmpty": "Geen BLE-apparaten gevonden. Probeer opnieuw te verbinden of controleer of de radio aan staat en uitzendt.",
     "model": "Model",
-    "txQueue": "TX-wachtrij"
+    "txQueue": "TX-wachtrij",
+    "savedDevicesLastUsed": "Laatst gebruikt {{when}}",
+    "savedDevicesRssi": "Laatste signaal {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Verbindingsvoortgang",
+      "done": "Klaar:",
+      "scanning": "Zoek apparaat",
+      "connecting": "Link openen",
+      "pairing": "Paar",
+      "configuring": "Configureer"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Kan leden niet laden: {{message}}",

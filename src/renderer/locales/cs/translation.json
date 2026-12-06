@@ -2072,7 +2072,18 @@
     "savedDevicesConnectedAria": "{{name}} je aktivní připojení",
     "blePickerEmpty": "Nebyla nalezena žádná zařízení BLE. Zkuste se připojit znovu nebo zkontrolujte, že je rádio zapnuté a vysílá.",
     "model": "Model",
-    "txQueue": "TX fronta"
+    "txQueue": "TX fronta",
+    "savedDevicesLastUsed": "Naposledy použito {{when}}",
+    "savedDevicesRssi": "Poslední signál {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Průběh připojení",
+      "done": "Hotovo:",
+      "scanning": "Najít zařízení",
+      "connecting": "Otevřít odkaz",
+      "pairing": "Pár",
+      "configuring": "Konfigurovat"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nepodařilo se načíst členy: {{message}}",

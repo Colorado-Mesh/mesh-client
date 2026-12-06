@@ -2046,7 +2046,18 @@
     "savedDevicesConnectedAria": "{{name}}是活动连接",
     "blePickerEmpty": "未找到 BLE 设备。请重试连接，或检查电台是否已开机并在广播。",
     "model": "模型",
-    "txQueue": "发送队列"
+    "txQueue": "发送队列",
+    "savedDevicesLastUsed": "最后使用 {{when}}",
+    "savedDevicesRssi": "最后一个信号 {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "连接进度",
+      "done": "完毕：",
+      "scanning": "查找设备",
+      "connecting": "打开链接",
+      "pairing": "一对",
+      "configuring": "配置"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "无法加载会员： {{message}}",

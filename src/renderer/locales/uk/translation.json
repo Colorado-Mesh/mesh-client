@@ -2090,7 +2090,18 @@
     "savedDevicesConnectedAria": "{{name}} – це активне з'єднання",
     "blePickerEmpty": "Пристроїв BLE не знайдено. Спробуйте підключитися ще раз або перевірте, чи радіостанція ввімкнена й передає.",
     "model": "Модель",
-    "txQueue": "TX черга"
+    "txQueue": "TX черга",
+    "savedDevicesLastUsed": "Останнє використання {{when}}",
+    "savedDevicesRssi": "Останній сигнал {{rssi}} дБм",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Прогрес підключення",
+      "done": "Готово:",
+      "scanning": "Знайти пристрій",
+      "connecting": "Відкрити посилання",
+      "pairing": "Пара",
+      "configuring": "Налаштувати"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Не вдалося завантажити учасників: {{message}}",

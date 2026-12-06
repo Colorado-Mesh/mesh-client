@@ -1799,6 +1799,8 @@ export interface ElectronAPI {
       connect: (host: string) => Promise<void>;
       write: (bytes: number[]) => Promise<void>;
       disconnect: () => Promise<void>;
+      /** Passive write→first-datagram latency from the EXTUDP bridge (null until a reply is seen). */
+      getLinkMeter: () => Promise<{ rttMs: number | null }>;
       onData: (cb: (bytes: Uint8Array) => void) => () => void;
       onDisconnected: (cb: () => void) => () => void;
     };

@@ -108,6 +108,7 @@ import {
   runConnectionPanelStorageMigrations,
 } from '../lib/connectionPanelStorageMigrations';
 import { reconnectProgressForTile } from '../lib/connectionReconnectProgress';
+import { connectStageIdFromKey } from '../lib/connectStages';
 import type { FirmwareCheckResult } from '../lib/firmwareCheck';
 import {
   BLE_SELECTION_CLEARED_EVENT,
@@ -217,6 +218,7 @@ import {
   sortPickerItems,
   useDebouncedPickerSort,
 } from '../lib/pickerListSort';
+import { savedConnectionMetaParts } from '../lib/savedConnectionMeta';
 import {
   loadSerialDeassertControlLines,
   saveSerialDeassertControlLines,
@@ -242,11 +244,13 @@ import {
   unpairWindowsBle,
   windowsPairingFailureMessage,
 } from '../lib/windowsBlePairing';
+import { setConnectStage } from '../stores/connectionDiagnosticsStore';
 import { useDeviceStore } from '../stores/deviceStore';
 import { useMeshcoreMqttFeedStatusStore } from '../stores/meshcoreMqttFeedStatusStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
 import { BleWeakSignalBanner } from './BleWeakSignalBanner';
 import { ConfirmModal } from './ConfirmModal';
+import { ConnectingStepper } from './ConnectingStepper';
 import {
   ConnectionStatusTiles,
   type ConnectionTakSummary,
@@ -296,6 +300,9 @@ interface LastConnection {
   /** Last known BLE host RSSI (dBm) for Connection panel seed after reconnect. */
   bleRssi?: number;
   serialPortId?: string;
+  manufacturerModel?: string;
+  usbVendorId?: number;
+  usbProductId?: number;
 }
 
 function lastBleDeviceKey(p: MeshProtocol) {
@@ -651,6 +658,12 @@ function LoraConnectionPanelImpl({
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [connectionStage, setConnectionStage] = useState('');
+  const activeConnectStage = connectStageIdFromKey(connectionStage);
+  // Mirror the panel's connect stage into the diagnostics store so the trace, the troubleshooter,
+  // and the stepper agree on where a stalled connect stopped. Cleared when the attempt ends.
+  useEffect(() => {
+    setConnectStage(protocol, activeConnectStage);
+  }, [protocol, activeConnectStage]);
   const [showRePairButton, setShowRePairButton] = useState(false);
   const [showPinPrompt, setShowPinPrompt] = useState(false);
   const [manualPairingFallback, setManualPairingFallback] = useState(false);
@@ -1849,6 +1862,50 @@ function LoraConnectionPanelImpl({
     setConnectionHistory,
   ]);
 
+  // Backfill hardware identity (radio model; USB ids for serial) on the saved endpoint once the
+  // radio is configured. Display-only, so it never changes which endpoint a row reconnects to.
+  // Same MRU identity gate as the name backfill above.
+  const liveManufacturerModel = state.manufacturerModel?.trim() || undefined;
+  useEffect(() => {
+    if (state.status !== 'configured') return;
+    if (protocol !== 'meshtastic' && protocol !== 'meshcore' && protocol !== 'meshcom') return;
+    const current = lastConnectionRef.current;
+    if (!current) return;
+    const liveType: ConnectionType | null =
+      protocol === 'meshcom' && state.connectionType === 'tcp' ? 'http' : state.connectionType;
+    if (liveType != null && current.type !== liveType) return;
+    const storedMru = loadLastConnection(protocol);
+    const currentKey = connectionHistoryIdentityKey(current, protocol);
+    const storedKey = storedMru ? connectionHistoryIdentityKey(storedMru, protocol) : null;
+    if (!currentKey || !storedKey || currentKey !== storedKey) return;
+    const usbInfo =
+      current.type === 'serial' ? peekLastSerialClaimPort(protocol)?.getInfo() : undefined;
+    const usbVendorId = usbInfo?.usbVendorId;
+    const usbProductId = usbInfo?.usbProductId;
+    const hasUsb = usbVendorId != null && usbProductId != null;
+    const modelChanged =
+      liveManufacturerModel !== undefined && current.manufacturerModel !== liveManufacturerModel;
+    const usbChanged =
+      hasUsb && (current.usbVendorId !== usbVendorId || current.usbProductId !== usbProductId);
+    if (!modelChanged && !usbChanged) return;
+    const next = upsertConnectionHistory(protocol, {
+      ...current,
+      ...(liveManufacturerModel !== undefined ? { manufacturerModel: liveManufacturerModel } : {}),
+      ...(hasUsb ? { usbVendorId, usbProductId } : {}),
+    });
+    if (!next) return;
+    setConnectionHistory(next);
+    setLastConnection(loadLastConnection(protocol));
+  }, [
+    liveManufacturerModel,
+    protocol,
+    state.status,
+    state.connectionType,
+    lastConnection,
+    setLastConnection,
+    setConnectionHistory,
+  ]);
+
   // Persist live / scan BLE RSSI onto lastConnection so reconnect can seed the host meter.
   // Pending reconnect RSSI stays in UI state only — do not promote to MRU before configure.
   useEffect(() => {
@@ -3034,6 +3091,7 @@ function LoraConnectionPanelImpl({
             >
               {resolveConnectionStageText(connectionStage, autoConnectBleTarget, t)}
             </p>
+            <ConnectingStepper activeStage={activeConnectStage} />
             <p className="text-muted/80 mt-1 text-xs">{t('connectionPanel.stayOnTab')}</p>
             {(() => {
               const pendingId = pendingBleReconnect
@@ -4807,6 +4865,11 @@ function LoraConnectionPanelImpl({
           const savedRowShowsConnected =
             (state.status === 'connected' || state.status === 'configured') &&
             isActiveSavedConnection(entry, liveSessionEndpoint, protocol);
+          // Live badge: the active endpoint is mid-reconnect (shared runner "attempt X of N").
+          const savedRowReconnecting =
+            reconnectProgress != null &&
+            isActiveSavedConnection(entry, liveSessionEndpoint, protocol);
+          const metaParts = savedConnectionMetaParts(entry, t);
           return (
             <li
               key={entry.id}
@@ -4824,6 +4887,18 @@ function LoraConnectionPanelImpl({
                     {connectionPanelConnectionTypeLabel(t, entry.type, protocol)}
                   </p>
                 )}
+                {metaParts.length > 0 ? (
+                  <p className="text-ink-300 text-xs">{metaParts.join(' · ')}</p>
+                ) : null}
+                {savedRowReconnecting && reconnectTileDetail ? (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className="text-xs font-medium text-orange-300"
+                  >
+                    {reconnectTileDetail}
+                  </p>
+                ) : null}
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {savedRowShowsConnected ? (

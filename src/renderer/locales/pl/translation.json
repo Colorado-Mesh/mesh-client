@@ -2090,7 +2090,18 @@
     "savedDevicesConnectedAria": "{{name}} to aktywne połączenie",
     "blePickerEmpty": "Nie znaleziono urządzeń BLE. Spróbuj połączyć ponownie lub sprawdź, czy radio jest włączone i nadaje.",
     "model": "Model",
-    "txQueue": "Kolejka TX"
+    "txQueue": "Kolejka TX",
+    "savedDevicesLastUsed": "Ostatnio używane {{when}}",
+    "savedDevicesRssi": "Ostatni sygnał {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Postęp połączenia",
+      "done": "Zrobione:",
+      "scanning": "Znajdź urządzenie",
+      "connecting": "Otwórz łącze",
+      "pairing": "Para",
+      "configuring": "Skonfiguruj"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nie udało się załadować członków: {{message}}",

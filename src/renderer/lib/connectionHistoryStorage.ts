@@ -172,9 +172,11 @@ function isStoredSavedConnection(v: unknown): v is SavedConnection {
     'bleDeviceName',
     'bleMac',
     'serialPortId',
+    'manufacturerModel',
   ] as const;
   if (!optionalStrings.every((key) => isOptionalString(c[key]))) return false;
   if (!isOptionalNumber(c.bleRssi)) return false;
+  if (!isOptionalNumber(c.usbVendorId) || !isOptionalNumber(c.usbProductId)) return false;
   return connectionHistoryIdentityKey(c as unknown as LastConnection) != null;
 }
 
@@ -187,6 +189,9 @@ function pickLastConnectionFields(conn: LastConnection): LastConnection {
   if (conn.bleMac !== undefined) next.bleMac = conn.bleMac;
   if (conn.bleRssi !== undefined) next.bleRssi = conn.bleRssi;
   if (conn.serialPortId !== undefined) next.serialPortId = conn.serialPortId;
+  if (conn.manufacturerModel !== undefined) next.manufacturerModel = conn.manufacturerModel;
+  if (conn.usbVendorId !== undefined) next.usbVendorId = conn.usbVendorId;
+  if (conn.usbProductId !== undefined) next.usbProductId = conn.usbProductId;
   return next;
 }
 
@@ -297,6 +302,16 @@ export function upsertConnectionHistory(
     // Keep a previously saved radio name when this write has none (panel and recorder
     // can upsert the same endpoint from different call sites).
     deviceName: fields.deviceName ?? existing?.deviceName,
+    // Same rule for hardware identity: a write without it must not erase what we learned.
+    ...((fields.manufacturerModel ?? existing?.manufacturerModel)
+      ? { manufacturerModel: fields.manufacturerModel ?? existing?.manufacturerModel }
+      : {}),
+    ...((fields.usbVendorId ?? existing?.usbVendorId) !== undefined
+      ? {
+          usbVendorId: fields.usbVendorId ?? existing?.usbVendorId,
+          usbProductId: fields.usbProductId ?? existing?.usbProductId,
+        }
+      : {}),
     id: existing?.id ?? id,
     lastUsedAt: nowMs,
   };

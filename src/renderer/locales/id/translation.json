@@ -2046,7 +2046,18 @@
     "savedDevicesConnectedAria": "{{name}} adalah koneksi aktif",
     "blePickerEmpty": "Tidak ada perangkat BLE yang ditemukan. Coba sambungkan lagi, atau pastikan radio menyala dan sedang mengiklankan.",
     "model": "Model",
-    "txQueue": "antrian TX"
+    "txQueue": "antrian TX",
+    "savedDevicesLastUsed": "Terakhir digunakan {{when}}",
+    "savedDevicesRssi": "Sinyal terakhir {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Kemajuan koneksi",
+      "done": "Selesai:",
+      "scanning": "Temukan perangkat",
+      "connecting": "Buka tautan",
+      "pairing": "Pasangan",
+      "configuring": "Konfigurasikan"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Gagal memuat anggota: {{message}}",

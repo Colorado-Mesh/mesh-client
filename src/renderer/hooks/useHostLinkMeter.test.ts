@@ -116,6 +116,46 @@ describe('useHostLinkMeter', () => {
   );
 
   it.each(['linux', 'darwin', 'win32'] as const)(
+    'returns ip-rtt for MeshCom EXTUDP via the UDP link meter on %s',
+    async (platform) => {
+      vi.mocked(window.electronAPI.meshcom.udp.getLinkMeter).mockResolvedValue({ rttMs: 40 });
+      const { result } = renderHook(() =>
+        useHostLinkMeter({
+          protocol: 'meshcom',
+          connectionType: 'udp',
+          status: 'configured',
+          hostAddress: '192.168.1.20',
+          platform,
+        }),
+      );
+      expect(result.current.kind).toBe('ip-rtt');
+      await waitFor(() => {
+        expect(result.current.rttMs).toBe(40);
+      });
+      expect(window.electronAPI.meshcom.udp.getLinkMeter).toHaveBeenCalled();
+      expect(window.electronAPI.hostLink.getSessionMeter).not.toHaveBeenCalled();
+      expect(window.electronAPI.hostLink.probeTcpRtt).not.toHaveBeenCalled();
+    },
+  );
+
+  it('shows no RTT (unavailable) for EXTUDP until the bridge has a sample', async () => {
+    vi.mocked(window.electronAPI.meshcom.udp.getLinkMeter).mockResolvedValue({ rttMs: null });
+    const { result } = renderHook(() =>
+      useHostLinkMeter({
+        protocol: 'meshcom',
+        connectionType: 'udp',
+        status: 'configured',
+        hostAddress: '192.168.1.20',
+        platform: 'linux',
+      }),
+    );
+    await waitFor(() => {
+      expect(window.electronAPI.meshcom.udp.getLinkMeter).toHaveBeenCalled();
+    });
+    expect(result.current).toMatchObject({ kind: 'ip-rtt', rttMs: null, level: null });
+  });
+
+  it.each(['linux', 'darwin', 'win32'] as const)(
     'returns ip-rtt for MeshCore TCP/IP via getSessionMeter on %s',
     async (platform) => {
       const { result } = renderHook(() =>

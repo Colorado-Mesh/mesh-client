@@ -2046,7 +2046,18 @@
     "savedDevicesConnectedAria": "{{name}} est la connexion active",
     "blePickerEmpty": "Aucun appareil BLE trouvé. Réessayez de vous connecter ou vérifiez que la radio est allumée et émet.",
     "model": "Modèle",
-    "txQueue": "File d'attente d'émission"
+    "txQueue": "File d'attente d'émission",
+    "savedDevicesLastUsed": "Dernière utilisation {{when}}",
+    "savedDevicesRssi": "Dernier signal {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}} :{{pid}}",
+    "stepper": {
+      "aria": "Progression de la connexion",
+      "done": "Fait:",
+      "scanning": "Rechercher un appareil",
+      "connecting": "Ouvrir le lien",
+      "pairing": "Paire",
+      "configuring": "Configurer"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Échec du chargement des membres : {{message}}",

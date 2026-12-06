@@ -94,6 +94,34 @@ export function isLiveTcpSession(
   return false;
 }
 
+/**
+ * True for the MeshCom EXTUDP companion link (connectionless datagrams to the node on :1799).
+ * The main-process bridge keeps a passive write→first-datagram meter for it.
+ */
+export function isLiveUdpSession(
+  protocol: MeshProtocol,
+  connectionType: ConnectionType | null,
+): boolean {
+  return protocol === 'meshcom' && connectionType === 'udp';
+}
+
+/** Read the passive write→datagram latency from the MeshCom EXTUDP bridge in main. */
+export async function probeUdpLinkMeter(): Promise<number | null> {
+  const api = window.electronAPI.meshcom.udp.getLinkMeter;
+  if (typeof api !== 'function') return null;
+  try {
+    const snap = await api();
+    const rtt = snap.rttMs;
+    return typeof rtt === 'number' && Number.isFinite(rtt) ? rtt : null;
+  } catch (err) {
+    console.debug(
+      '[hostLinkQuality] UDP link meter read failed:',
+      err instanceof Error ? err.message : String(err),
+    );
+    return null;
+  }
+}
+
 /** Probe Meshtastic HTTP `/json/report` RTT via main process. */
 export async function probeHttpLinkRttMs(httpAddress: string): Promise<number | null> {
   const target = parseHttpProbeTarget(httpAddress);

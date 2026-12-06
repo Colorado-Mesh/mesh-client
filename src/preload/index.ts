@@ -1778,6 +1778,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       connect: (host: string) => ipcRenderer.invoke('meshcom:udp-connect', host),
       write: (bytes: number[]) => ipcRenderer.invoke('meshcom:udp-write', bytes),
       disconnect: () => ipcRenderer.invoke('meshcom:udp-disconnect'),
+      getLinkMeter: (): Promise<{ rttMs: number | null }> =>
+        ipcRenderer.invoke('meshcom:udp-link-meter'),
       onData: (cb: (bytes: Uint8Array) => void) => {
         const handler = (_: unknown, bytes: number[] | Uint8Array) => {
           cb(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));

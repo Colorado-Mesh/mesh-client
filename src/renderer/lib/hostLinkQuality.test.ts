@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isLiveTcpSession,
+  isLiveUdpSession,
   parseHttpProbeTarget,
   parseTcpProbeTarget,
   rttToSignalLevel,
@@ -56,6 +57,23 @@ describe('parseTcpProbeTarget', () => {
       port: 5000,
     });
   });
+});
+
+describe('isLiveUdpSession', () => {
+  it.each([
+    ['meshcom', 'udp', true],
+    ['meshcom', 'tcp', false],
+    ['meshcom', 'http', false],
+    ['meshtastic', 'udp', false],
+    ['meshcore', 'udp', false],
+    ['reticulum', 'udp', false],
+    ['meshcom', null, false],
+  ] as const satisfies readonly (readonly [MeshProtocol, ConnectionType | null, boolean])[])(
+    '%s + %s → %s',
+    (protocol, connectionType, expected) => {
+      expect(isLiveUdpSession(protocol, connectionType)).toBe(expected);
+    },
+  );
 });
 
 describe('isLiveTcpSession', () => {

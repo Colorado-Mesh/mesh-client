@@ -202,6 +202,39 @@ describe('ConnectionPanel accessibility', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it.each(['meshtastic', 'meshcore', 'meshcom'] as const)(
+    'shows model, USB id, and last-used detail on a saved serial row (%s)',
+    async (protocol) => {
+      localStorage.setItem(
+        `mesh-client:connectionHistory:${protocol}`,
+        JSON.stringify([
+          {
+            id: 'serial-meta',
+            lastUsedAt: Date.now() - 5 * 60_000,
+            type: 'serial',
+            serialPortId: 'usb:10c4:ea60',
+            manufacturerModel: 'T-Beam',
+            usbVendorId: 0x10c4,
+            usbProductId: 0xea60,
+          },
+        ]),
+      );
+      const { container } = render(
+        <ConnectionPanel
+          state={disconnectedState}
+          onConnect={vi.fn().mockResolvedValue(undefined)}
+          onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+          onDisconnect={vi.fn().mockResolvedValue(undefined)}
+          mqttStatus="disconnected"
+          protocol={protocol}
+        />,
+      );
+      expect(screen.getByText(/T-Beam · USB 10c4:ea60 · Last used 5m ago/)).toBeInTheDocument();
+      hydrateAxeThemeColors(container);
+      expect(await axe(container)).toHaveNoViolations();
+    },
+  );
+
   it('shows Connected instead of Reconnect for the active saved TCP endpoint', async () => {
     localStorage.setItem(
       'mesh-client:lastConnection:meshcore',
