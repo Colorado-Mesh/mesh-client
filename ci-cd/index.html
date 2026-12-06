@@ -4840,6 +4840,7 @@ inaccurate only after confirming the resolved version against the lockfile and
 <h2 id="packaging-smoke-builds-buildyaml--flatpakyaml--releaseyaml">Packaging smoke builds (<code>build.yaml</code> / <code>flatpak.yaml</code> / <code>release.yaml</code>)<a class="headerlink" href="#packaging-smoke-builds-buildyaml--flatpakyaml--releaseyaml" title="Permanent link">&para;</a></h2>
 <p><code>build.yaml</code> and <code>release.yaml</code> call <code>packaging-sidecars.yaml</code> to build the x64 and ARM64 Reticulum sidecars in parallel on separate runners (job UI: <strong>Stage Reticulum</strong>). Each OS runs the full-feature host tests once in its native architecture job. Release platform selection applies to both the sidecar and Electron matrices. Packaging starts after the selected sidecars succeed, so a failed build or test blocks the installers.</p>
 <p>The sidecars reach the packaging jobs as tar archives from the same workflow run (<code>ci-reticulum-staged-{platform}-{arch}</code> — internal handoff only; not installer downloads). Tar preserves Unix executable permissions; each architecture also carries its own <code>RESOLVED_SHAS.txt</code> for the freshly cloned Ratspeak sources. The download action verifies that both platform binaries are staged before Electron packaging. Installer names, signing, updater metadata, and the four packaging smoke jobs remain the same. The existing <code>reticulum-sidecar.yaml</code> checks remain independent.</p>
+<p>On Linux, <code>build.yaml</code> also runs the packaged connection smoke right after <code>dist:linux</code>: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/e2e/packaged-artifact.spec.ts"><code>e2e/packaged-artifact.spec.ts</code></a> (<code>--grep 'connects to a fake TCP radio'</code>) launches the unpacked x64 bundle under <code>xvfb</code>, connects to a fake TCP radio, drops it, restarts it on the same port, and checks a manual disconnect stays down. Run it locally against any packaged app with <code>MESH_PACKAGED_EXECUTABLE=&lt;path to executable&gt;</code>.</p>
 <p><strong>Actions artifact names (installer downloads):</strong></p>
 <table>
 <thead>
@@ -5035,7 +5036,7 @@ inaccurate only after confirming the resolved version against the lockfile and
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 4, 2026 17:36:09 UTC">December 4, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 6, 2026 22:40:13 UTC">December 6, 2026</span>
   </span>
 
     

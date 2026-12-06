@@ -3048,6 +3048,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#46-reconnect-and-self-healing-shared-lora-stack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.6 Reconnect and self-healing (shared LoRa stack)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#47-connection-telemetry-troubleshooter-and-issue-capture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.7 Connection telemetry, troubleshooter, and issue capture
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3694,6 +3716,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#46-reconnect-and-self-healing-shared-lora-stack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.6 Reconnect and self-healing (shared LoRa stack)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#47-connection-telemetry-troubleshooter-and-issue-capture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.7 Connection telemetry, troubleshooter, and issue capture
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3872,7 +3916,7 @@
 <tr>
 <td>4</td>
 <td>Transports + saved devices + wake (§4)</td>
-<td>Serial, BLE, and claimed network transports connect, reconnect, and survive sleep</td>
+<td>Serial, BLE, and claimed network transports connect, reconnect (shared runner, §4.6), survive sleep, and a failed connect shows a cause (§4.7)</td>
 </tr>
 <tr>
 <td>5</td>
@@ -4038,6 +4082,16 @@
 <td><a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/loraBlocklist.ts"><code>loraBlocklist.ts</code></a></td>
 <td>Wire ingest filtering for the new stack <strong>or</strong> document as intentional MT/MC-only in the subsystem page</td>
 </tr>
+<tr>
+<td><strong>Reconnect / self-healing</strong></td>
+<td>MeshCom shipped a custom reconnect loop without the shared runner, BLE exhaust latch, serial rediscovery, or watchdogs (<a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/runtime/useMeshcomRuntime.ts"><code>useMeshcomRuntime.ts</code></a>)</td>
+<td>Route reconnect through <code>runLoraRfReconnectAttempt</code> and meet the §4.6 table; do not write a custom loop</td>
+</tr>
+<tr>
+<td><strong>Connection items / troubleshooter</strong></td>
+<td>Saved-row, stage, and failure text was per-protocol strings; causes were not mapped from stable codes</td>
+<td>Feed <code>connectionDiagnosticsStore</code>, map codes in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/connectionTroubleshooter.ts"><code>connectionTroubleshooter.ts</code></a>, and declare preflight ports (§4.7)</td>
+</tr>
 </tbody>
 </table>
 <h2 id="3-contacts-graph-and-favorites">3. Contacts, Graph, and favorites<a class="headerlink" href="#3-contacts-graph-and-favorites" title="Permanent link">&para;</a></h2>
@@ -4131,6 +4185,88 @@
 <li><strong>Serial path case</strong> — preserve <code>serialPath</code> casing when saving and reusing history; endpoints are compared by signature, not raw string equality.</li>
 <li><strong>Tests</strong> — two saved endpoints, reconnect the older one, delete one without touching the other, failed attempt does not overwrite MRU, BLE clear removes only that row, stale reconnect does not complete.</li>
 </ol>
+<h3 id="46-reconnect-and-self-healing-shared-lora-stack">4.6 Reconnect and self-healing (shared LoRa stack)<a class="headerlink" href="#46-reconnect-and-self-healing-shared-lora-stack" title="Permanent link">&para;</a></h3>
+<p>Required for every RF protocol. <strong>Do not write a custom loop.</strong> MeshCom's custom loop compiled and connected but lacked the shared runner, exhaust latch, rediscovery, and watchdogs. The parity registry in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/connectionParityMatrix.ts"><code>connectionParityMatrix.ts</code></a> records the current decision for each mechanism. Read it before you start.</p>
+<table>
+<thead>
+<tr>
+<th>Transport</th>
+<th>Mechanism</th>
+<th>Required?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All RF</td>
+<td><code>createRfReconnectController</code> + <code>runLoraRfReconnectAttempt</code>, with per-attempt budgets (<code>rfMaxReconnectAttemptsForTransport</code>, <code>raceWithDeadline</code>)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>All RF</td>
+<td>Manual-disconnect latch honoured by every automatic path (<code>consumeMqttUserDisconnect</code> pattern)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>BLE</td>
+<td><code>bleReconnectExhaustLatch</code>: cleared only by user Connect, power resume, adapter <code>poweredOn</code>, or coexistence release</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>BLE</td>
+<td><code>reconnectBleWithScan</code> (discovery first) + <code>connectGattWithScanBusyRetry</code> keyed on the <strong>session</strong> id</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>BLE (Windows)</td>
+<td>Pair-state skip in the reconnect path (<code>windowsBlePairing.ts</code>); RNode bond-recovery skip</td>
+<td>Yes when the transport uses GATT</td>
+</tr>
+<tr>
+<td>Serial</td>
+<td>Post-exhaust <code>startSerialRediscovery</code>; mid-reconnect USB signature re-match (an ambiguous match opens the picker); post-wake untrusted probe (§4.2)</td>
+<td>Yes when the protocol claims USB serial</td>
+</tr>
+<tr>
+<td>UDP / TCP / KISS / NET console / HTTP</td>
+<td>Silence watchdog only where silence proves a dead link (the device answers a poll or sends a heartbeat); otherwise rely on TCP keepalive or transport disconnect events, since a quiet mesh is normal and a UDP reopen cannot prove liveness. Retire the lost slot before a reopen. Progress-aware configure stall watchdog that counts every received frame</td>
+<td>Yes when claimed</td>
+</tr>
+<tr>
+<td>MQTT</td>
+<td>Liveness watchdog that honours <code>consumeMqttUserDisconnect</code>; half-open detection only where MQTT PINGREQ/PINGRESP actually flows (not with rescheduled WebSocket keepalive); cleared on disconnect and suspend</td>
+<td>Yes when the protocol uses MQTT</td>
+</tr>
+<tr>
+<td>Coexistence</td>
+<td>Event-driven reconnect nudge on coexistence lease release (not only polling <code>scan_busy</code>)</td>
+<td>Yes when BLE and another radio share the adapter</td>
+</tr>
+<tr>
+<td>Sidecar-owned</td>
+<td>Reticulum: the sidecar owns retries and the hung-process watchdog (<code>healthy</code> / <code>unhealthySince</code>); the UI mirrors its state (<code>reticulumSidecarDiagnosticsFeed</code>)</td>
+<td>n/a or mirrored, with the decision in the registry (AGENTS.md: connect = sidecar start)</td>
+</tr>
+</tbody>
+</table>
+<p>Checklist for a new RF runtime:</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Reconnect calls <code>runLoraRfReconnectAttempt({ ..., protocol: '&lt;id&gt;' })</code>, so attempts and exhaustion reach the diagnostics store.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> A user Connect clears the exhaust latch; a manual disconnect does not auto-reconnect.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Serial and BLE paths have rediscovery and the BLE latch, or the registry says n/a with a reason.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> A per-runtime <code>*.reconnect-hardening.test.ts</code> covers manual disconnect, exhaust latch, and rediscovery.</li>
+</ul>
+<h3 id="47-connection-telemetry-troubleshooter-and-issue-capture">4.7 Connection telemetry, troubleshooter, and issue capture<a class="headerlink" href="#47-connection-telemetry-troubleshooter-and-issue-capture" title="Permanent link">&para;</a></h3>
+<p>Every protocol must:</p>
+<ol>
+<li><strong>Feed <code>connectionDiagnosticsStore</code></strong> (<a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/stores/connectionDiagnosticsStore.ts"><code>connectionDiagnosticsStore.ts</code></a>): connect stages, reconnect attempts with <code>nextRetryAtMs</code>, exhaust reason, last failure, and GATT issues. The store is memory-only and bounded, and it is keyed by protocol.</li>
+<li><strong>Map stable codes to causes</strong> in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/connectionTroubleshooter.ts"><code>connectionTroubleshooter.ts</code></a>: add the protocol's failure codes to the lookup tables, and add a copy entry with translated keys for each new cause. Causes never show raw English from the runtime.</li>
+<li><strong>Declare preflight ports and transports</strong> in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/shared/connectionPreflight.ts"><code>connectionPreflight.ts</code></a> (<code>PREFLIGHT_SIBLING_TCP_PORTS</code>, default UDP/TCP ports). Preflight probes are read-only; they never start a sidecar.</li>
+<li><strong>Expose saved-device row fields and a host-link meter</strong> for every claimed transport, including UDP (see §4.5 and <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/hooks/useHostLinkMeter.ts"><code>useHostLinkMeter.ts</code></a>). Saved rows show model, USB VID:PID, last BLE signal, and last-used time (<a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/savedConnectionMeta.ts"><code>savedConnectionMeta.ts</code></a>); the connecting stepper (<a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/connectStages.ts"><code>connectStages.ts</code></a>) maps the panel stage to the diagnostics store. MeshCom EXTUDP reads a passive write-to-datagram latency from the bridge (<code>meshcom:udp-link-meter</code>); with no replies it shows "unavailable" rather than a guess.</li>
+<li><strong>Report MQTT stats</strong> (RX/TX publishes, TLS, zero-RX hint) if the protocol has an MQTT path: attach <code>attachMqttLinkStats</code> to the client (<a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/mqtt-link-stats.ts"><code>mqtt-link-stats.ts</code></a>), expose it through <code>mqtt:getLinkStats</code>, and render with <code>MqttLinkActivity</code>. Publish-only feeds pass <code>expectsInbound={false}</code> so they never raise the zero-RX hint. The last broker error already reaches the panel through <code>mqtt.onError</code>.</li>
+<li><strong>Add connection log tags</strong> that match <code>isConnectionLogLine</code> in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/shared/connectionDebugCapture.ts"><code>connectionDebugCapture.ts</code></a>. The connection debug window persists only those lines, and only for 10 minutes by default. Do not change <code>verboseLogging</code> defaults for this.</li>
+<li><strong>Appear in the trace snapshot.</strong> The renderer debug snapshot carries a bounded <code>connectionTrace</code> bucket per registered protocol (<code>buildConnectionTraceForSnapshot</code>). It and Copy Discord summary export each event's kind, code, stage, and attempt counts only, never free-text messages; an MQTT error is exported as its classified cause.</li>
+</ol>
+<p>The troubleshooter is protocol-neutral: <code>ConnectionTroubleshooterCard</code> mounts once in <code>ConnectionPanel</code> and reads the trace for the active protocol. A new protocol gets it for free once steps 1–3 are done.</p>
 <h2 id="5-mqtt">5. MQTT<a class="headerlink" href="#5-mqtt" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Prefer <strong>protocol-scoped storage</strong> (<code>mqttSettings:&lt;id&gt;</code>, <code>mqttProfiles:&lt;id&gt;</code>, secure <code>mqtt:&lt;id&gt;</code> / <code>mqtt:profiles:&lt;id&gt;</code>) — do not overload Meshtastic’s legacy unscoped keys. Strip legacy Meshtastic <code>channelPsks</code> from anything new you write.</li>
@@ -4175,6 +4311,26 @@
 <td>Saved devices</td>
 <td>Per-protocol history, reconnect, delete, display name, MRU for cold auto-connect</td>
 <td>Display name only; identity stays endpoint-based (see §4.5)</td>
+</tr>
+<tr>
+<td>Reconnect / self-healing</td>
+<td>Shared runner, exhaust latch, rediscovery, and watchdogs (§4.6)</td>
+<td><code>n/a</code> with a reason in <code>connectionParityMatrix.ts</code> (sidecar-owned stacks)</td>
+</tr>
+<tr>
+<td>Connection item richness</td>
+<td>Stage, attempt X/N, last failure, and link meter on the saved row and card (§4.7)</td>
+<td>Say so in the item when a transport has no meter</td>
+</tr>
+<tr>
+<td>Troubleshooter</td>
+<td>Inline cause card and on-demand checks mapped from stable codes (§4.7)</td>
+<td>Off when the protocol has no transport to check</td>
+</tr>
+<tr>
+<td>Issue-report capture</td>
+<td>Connection tags in the debug window; trace bucket in the snapshot (§4.7, §11)</td>
+<td>Add protocol-specific tags to <code>connectionDebugCapture.ts</code></td>
 </tr>
 <tr>
 <td>Chat destinations</td>
@@ -4331,6 +4487,15 @@
 <li>ACK settle/timeout and blocked-vs-failed sends</li>
 <li>serial claim/no-match/ambiguous picker; saved-device history; BLE RSSI seeding</li>
 <li><code>logProtocolScope.test.ts</code>, <code>check:log-panel-filter</code></li>
+<li><code>connectionParityMatrix.test.ts</code> (every registered protocol has a decision; implemented symbols exist; the pinned gap list matches). Run it with <code>pnpm run check:connection-parity</code>, which pre-commit runs when runtimes or the connection panel are staged.</li>
+<li>Per-runtime <code>*.reconnect-hardening.test.ts</code>, <code>loraRfReconnectParity.contract.test.ts</code> (shared runner used, no custom loop)</li>
+<li><code>connectionTroubleshooter.test.ts</code>, <code>ConnectionTroubleshooterCard.test.tsx</code>, and <code>connectionDebugCapture.test.ts</code>, all with <code>it.each([...REGISTERED_MESH_PROTOCOLS])</code> where the behaviour is shared</li>
+<li><strong>Connection test tiers</strong> (cheapest first; add the new protocol to each tier it can reach):</li>
+<li>Unit and contract tests above (runs in <code>check:pr</code> and pre-commit).</li>
+<li>Loopback integration: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/ipc/tcp-bridge-loopback.test.ts"><code>tcp-bridge-loopback.test.ts</code></a> drives the real main-process TCP bridge against a local socket, and <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/ipc/udp-bridge-loopback.test.ts"><code>udp-bridge-loopback.test.ts</code></a> drives the MeshCom EXTUDP bridge over real loopback datagrams (bind, write, inbound, link meter, same-port restart). Run by the normal Vitest suite.</li>
+<li>Electron connection smoke: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/e2e/connection-smoke.spec.ts"><code>e2e/connection-smoke.spec.ts</code></a> connects, drops the radio, checks the attempt counter, restarts the fake on the same port, and checks a manual disconnect stays disconnected. It uses <code>dropConnections()</code>, <code>stopListening()</code> and <code>resumeListening()</code> from the fake-radio fixtures (<code>e2e/fixtures/meshtastic-tcp-radio.ts</code>, <code>meshcore-radio.ts</code>) and has a path-gated PR job, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/workflows/e2e-connection-smoke.yaml"><code>e2e-connection-smoke.yaml</code></a>. Add a fixture and a scenario when the protocol has a TCP-reachable fake. Reticulum (sidecar) and MeshCom (UDP/serial/BLE) have no Electron fake yet; MeshCom EXTUDP is covered by the tier 2 loopback test, and the rest by tier 1 and the manual checklist below.</li>
+<li>Packaged smoke: <code>e2e/packaged-artifact.spec.ts</code> runs the same drop-and-recover journey against a packaged build when <code>MESH_PACKAGED_EXECUTABLE</code> is set (see <a href="../renderer-origin-coi/#test-an-actual-packaged-artifact">renderer-origin-coi.md</a>). The Linux job in <code>build.yaml</code> (Build Binaries) runs the connection test against the unpacked x64 bundle after <code>dist:linux</code>; run Build Binaries before a release. <code>release-preflight</code> itself does not build a package.</li>
+<li>Manual only (no CI can cover it): BLE bond/pairing and OS permission prompts, physical USB unplug/replug and sleep/wake, a real radio rebooting, EXTUDP on a real LAN node, a real <code>rnsd</code> on the host. Record the device and OS for each in the PR.</li>
 <li>Path-gated pre-commit: staging <code>src/main/</code> runs <code>check:main-bundle</code>; staging English locale runs <code>i18n:auto-translate</code>; staging <code>src/shared/</code> runs <code>typecheck:strict-shared</code>.</li>
 <li>Do not leave <code>setNodeFavorited: async () =&gt; {}</code> (or similar) stubs in the shipped runtime return object.</li>
 <li>Add the protocol to the first-run E2E (<code>launchApp({ firstRun: true })</code>) and the packaged-artifact skip step.</li>
@@ -4357,7 +4522,12 @@
 <li><strong>Issue templates</strong> — add a checkbox under Protocol / Protocol relevance in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/ISSUE_TEMPLATE/bug_report.md"><code>.github/ISSUE_TEMPLATE/bug_report.md</code></a> and <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/ISSUE_TEMPLATE/feature_request.md"><code>feature_request.md</code></a>.</li>
 <li><strong>Debug snapshot</strong> — include a <code>sessionSummary.&lt;id&gt;</code> entry and a top-level protocol bucket in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/debugSnapshot.ts"><code>debugSnapshot.ts</code></a> so Export for GitHub / Developer zips expose identity/MQTT/RF triage for the new stack (not only Meshtastic/MeshCore/Reticulum).</li>
 <li><strong>Log ownership</strong> — see §10.6; shared MQTT adapters need a distinct <code>logTag</code> (see MeshCom’s <code>[MeshCom MQTT]</code>).</li>
-<li><strong>Support-bundle README</strong> — mention the new protocol in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/support-bundle.ts"><code>support-bundle.ts</code></a> GitHub/Developer README text and in <a href="../../troubleshooting/#reporting-bugs-export-for-github-app-tab">troubleshooting.md</a> when documenting what maintainers read first.</li>
+<li>
+<p><strong>Support-bundle README</strong> — mention the new protocol in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/support-bundle.ts"><code>support-bundle.ts</code></a> GitHub/Developer README text and in <a href="../../troubleshooting/#reporting-bugs-export-for-github-app-tab">troubleshooting.md</a> when documenting what maintainers read first.</p>
+</li>
+<li>
+<p><strong>Connection triage</strong> — tag the protocol's connection log sources so <code>isConnectionLogLine</code> matches them, and keep the debug-snapshot <code>connectionTrace</code> bucket populated. The bug-report template asks reporters to capture connection debug first; the support manifest records <code>connectionDebugCapture</code> (active, deadline, lines captured), <code>verboseLogging</code>, and <code>logTailDebugInfoLines</code> so triage can tell whether the log has the connection lines. The GitHub export prompts for a capture when the session recorded a connection failure outside any capture window.</p>
+</li>
 </ol>
 <p>App logs (<code>mesh-client.log</code> / <code>.1</code>) already ship in every support zip; ownership tags and the debug-snapshot bucket are what make MeshCom (or a fifth protocol) triageable without grepping shared lines.</p>
 <h2 id="12-definition-of-done">12. Definition of done<a class="headerlink" href="#12-definition-of-done" title="Permanent link">&para;</a></h2>
@@ -4375,6 +4545,11 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> §2.1 traps checked: Clear All Local Data, mute, AI history, <code>protocolRecord</code> args, host-link RTT, team roster, blocklist exception documented.</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Support export contains the protocol bucket, tagged log lines, and identity/MQTT/RF state; README and troubleshooting name it.</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Grep for three-protocol allowlists (<code>['meshtastic','meshcore','reticulum']</code>, <code>CHAT_PROTOCOLS</code>, mute filters, <code>clearAllProfilesChatHistory</code> unions) and for <code>it.each([...])</code> matrices that omit the new id on <strong>shared</strong> behavior; extend or document capability-gated omissions.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Reconnect uses <code>runLoraRfReconnectAttempt</code> with the exhaust latch and serial rediscovery, or the registry marks each mechanism n/a with a reason (§4.6).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Every claimed transport has a silence or liveness watchdog, and manual disconnect stays disconnected.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Connection telemetry feeds <code>connectionDiagnosticsStore</code> (stages, attempts, last failure) and the troubleshooter maps the protocol's codes (§4.7).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Preflight ports are declared, capture tags match <code>isConnectionLogLine</code>, and the snapshot carries <code>connectionTrace</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>pnpm run check:connection-parity</code> is green; any gap you close is removed from <code>EXPECTED_PENDING_GAPS</code> in the same change.</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>pnpm run check:pr</code>, <code>check:main-bundle</code>, first-run E2E, and the docs/nav link tests are green.</li>
 </ul>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
@@ -4406,7 +4581,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 17:45:10 UTC">December 5, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 6, 2026 22:40:13 UTC">December 6, 2026</span>
   </span>
 
     
