@@ -9,6 +9,7 @@ import {
   setReticulumAutoResendOnAnnounceEnabled,
 } from '@/renderer/lib/appSettingsStorage';
 import type { ConnectionHeaderVariant } from '@/renderer/lib/connectionHeaderStatus';
+import { registerTroubleshooterActions } from '@/renderer/lib/connectionTroubleshooterActions';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { formatRelativeOrIsoDate } from '@/renderer/lib/formatRelativeOrIsoDate';
 import { ICON_LG, ICON_MD } from '@/renderer/lib/icons/iconClass';
@@ -273,6 +274,15 @@ export const ReticulumStackPanel = memo(function ReticulumStackPanel({
       );
     }
   }, [beginBleConnectGrace, refresh, t]);
+
+  // Troubleshooter "Restart Reticulum stack" reuses the soft restart (LoRa GATT stays up).
+  useEffect(
+    () =>
+      registerTroubleshooterActions('reticulum', {
+        restart_reticulum_stack: handleRestartStack,
+      }),
+    [handleRestartStack],
+  );
 
   const tcpRttById = useReticulumTcpLinkQualityMap(interfaces, sidecarApiReady, isActive);
   useReticulumTcpInterfaceRecovery({

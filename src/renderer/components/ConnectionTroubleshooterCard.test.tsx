@@ -9,6 +9,7 @@ import type {
 import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
+import { registerTroubleshooterActions } from '../lib/connectionTroubleshooterActions';
 import {
   recordGattIssue,
   resetProtocolConnectionDiagnostics,
@@ -29,6 +30,21 @@ function installPreflight(result: ConnectionPreflightResult): Mock {
   const runPreflight = vi.fn().mockResolvedValue(result);
   window.electronAPI = {
     connectionPreflight: { runPreflight },
+    getPlatform: () => 'linux',
+    bleCoexistence: { getState: vi.fn().mockResolvedValue({ scanOwner: null }) },
+    reticulum: {
+      detectSystemInstance: vi.fn().mockResolvedValue({ running: false, serialPorts: [] }),
+    },
+    log: {
+      getRecentLines: vi.fn().mockResolvedValue([]),
+      getConnectionDebugCaptureStatus: vi.fn().mockResolvedValue({
+        active: false,
+        startedAtMs: null,
+        untilMs: null,
+        linesCaptured: 0,
+      }),
+    },
+    clearGattBondRecoveryExclusive: vi.fn().mockResolvedValue(undefined),
   } as unknown as typeof window.electronAPI;
   return runPreflight;
 }
@@ -47,12 +63,13 @@ describe('ConnectionTroubleshooterCard', () => {
   });
 
   it.each(REGISTERED_MESH_PROTOCOLS)(
-    'stays hidden when %s is connected with no causes',
+    'shows only the compact Troubleshoot entry when %s is connected with no causes',
     (protocol) => {
-      const { container } = render(
-        <ConnectionTroubleshooterCard protocol={protocol} connected target={null} />,
-      );
-      expect(container).toBeEmptyDOMElement();
+      render(<ConnectionTroubleshooterCard protocol={protocol} connected target={null} />);
+      expect(screen.queryByRole('heading')).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Open connection troubleshooter' }),
+      ).toBeInTheDocument();
     },
   );
 
@@ -85,10 +102,9 @@ describe('ConnectionTroubleshooterCard', () => {
 
   it('does not show a stale trace cause while connected', () => {
     recordGattIssue('meshcore', 'pairing_required', 'bond needed');
-    const { container } = render(
-      <ConnectionTroubleshooterCard protocol="meshcore" connected target={null} />,
-    );
-    expect(container).toBeEmptyDOMElement();
+    render(<ConnectionTroubleshooterCard protocol="meshcore" connected target={null} />);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByText('The radio needs to be paired first')).toBeNull();
   });
 
   it('keeps the trace isolated per protocol', () => {
@@ -148,6 +164,7 @@ describe('ConnectionTroubleshooterCard', () => {
     };
     const startConnectionDebugCapture = vi.fn().mockResolvedValue(active);
     window.electronAPI = {
+      getPlatform: () => 'linux',
       connectionPreflight: {
         runPreflight: vi.fn().mockResolvedValue({ ok: true, report: CHECKED }),
       },
@@ -224,5 +241,89 @@ describe('ConnectionTroubleshooterCard', () => {
     });
     hydrateAxeThemeColors(document.body);
     expect(await axe(document.body)).toHaveNoViolations();
+  });
+
+  it('offers the one-click fix only when its handler is registered, and runs it', async () => {
+    recordGattIssue('meshcore', 'pairing_required', 'bond needed');
+    render(<ConnectionTroubleshooterCard protocol="meshcore" connected={false} target={null} />);
+    expect(screen.queryByRole('button', { name: 'Remove and re-pair this radio' })).toBeNull();
+    cleanup();
+
+    const repair = vi.fn();
+    const off = registerTroubleshooterActions('meshcore', { repair_device: repair });
+    try {
+      render(<ConnectionTroubleshooterCard protocol="meshcore" connected={false} target={null} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove and re-pair this radio' }));
+      await waitFor(() => {
+        expect(repair).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      off();
+    }
+  });
+
+  it('tells the user when a one-click fix throws', async () => {
+    recordGattIssue('meshcore', 'pairing_required', 'bond needed');
+    const off = registerTroubleshooterActions('meshcore', {
+      repair_device: () => {
+        throw new Error('nope');
+      },
+    });
+    try {
+      render(<ConnectionTroubleshooterCard protocol="meshcore" connected={false} target={null} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove and re-pair this radio' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('That fix did not work');
+    } finally {
+      off();
+    }
+  });
+
+  it('names the protocol holding the serial port from host facts', async () => {
+    const holders = await import('../lib/serialPortClaim');
+    vi.spyOn(holders, 'listAnyInAppSerialHolders').mockReturnValue(['meshtastic']);
+    render(
+      <ConnectionTroubleshooterCard
+        protocol="meshcore"
+        connected={false}
+        target={{ transport: 'serial' }}
+      />,
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'meshtastic is using the USB serial port' }),
+    ).toBeInTheDocument();
+  });
+
+  it('does not touch the BLE adapter for host facts until a failure or reconnect exists', async () => {
+    const getState = vi.fn().mockResolvedValue({ scanOwner: null });
+    window.electronAPI = {
+      ...window.electronAPI,
+      bleCoexistence: { getState },
+    } as unknown as typeof window.electronAPI;
+    const { rerender } = render(
+      <ConnectionTroubleshooterCard
+        protocol="meshtastic"
+        connected={false}
+        target={{ transport: 'ble' }}
+      />,
+    );
+    await Promise.resolve();
+    expect(getState).not.toHaveBeenCalled();
+
+    setReconnectProgress('meshtastic', {
+      attempt: 1,
+      maxAttempts: 8,
+      nextRetryAtMs: null,
+      exhaustedReason: null,
+    });
+    rerender(
+      <ConnectionTroubleshooterCard
+        protocol="meshtastic"
+        connected={false}
+        target={{ transport: 'ble' }}
+      />,
+    );
+    await waitFor(() => {
+      expect(getState).toHaveBeenCalled();
+    });
   });
 });

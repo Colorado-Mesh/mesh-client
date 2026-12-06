@@ -2205,6 +2205,14 @@
     "savedDevicesLastUsed": "Last used {{when}}",
     "savedDevicesRssi": "Last signal {{rssi}} dBm",
     "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "savedDevicesBadge": {
+      "inUse": "In use by {{protocols}}",
+      "windowsUnpaired": "Not paired in Windows. Pair the radio again to reconnect.",
+      "windowsNeedsRepair": "Windows needs to pair this radio again before it can reconnect.",
+      "reconnectingRetry": "Reconnecting · attempt {{attempt}} of {{max}} · next in {{seconds}} s",
+      "exhausted": "Stopped after {{max}} attempts. Check the radio is powered and in range, then press Reconnect.",
+      "lastFailure": "Last attempt failed: {{message}}"
+    },
     "stepper": {
       "aria": "Connection progress",
       "done": "Done:",
@@ -6551,7 +6559,9 @@
       "done": "Captured {{count}} connection debug lines. Attach the support bundle to your report.",
       "start": "Capture connection debug (10 min)",
       "startAria": "Start 10 minute connection debug capture",
-      "failed": "Could not start connection debug capture."
+      "failed": "Could not start connection debug capture.",
+      "extend": "Extend capture by 10 min",
+      "extendAria": "Extend connection debug capture by 10 minutes"
     },
     "checksHeading": "Checks",
     "running": "Checking...",
@@ -6571,7 +6581,9 @@
       "tcpPort": "Network port",
       "tcpSiblingPorts": "Other ports on this host",
       "udpPortBind": "UDP port",
-      "bleAdapter": "Bluetooth adapter"
+      "bleAdapter": "Bluetooth adapter",
+      "serialGroupMembership": "USB serial group",
+      "bleDbus": "Bluetooth service (D-Bus)"
     },
     "status": {
       "ok": "OK",
@@ -6651,7 +6663,51 @@
       "reconnectExhausted": {
         "title": "Automatic reconnect gave up",
         "fix": "Check the radio, then choose Connect to start a new attempt."
+      },
+      "bleDbusUnreachable": {
+        "title": "The Bluetooth service is not reachable",
+        "fix": "Start the Bluetooth service (for example systemctl start bluetooth) and check that this app may talk to the system bus."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} is using the USB serial port",
+        "fix": "Disconnect the other protocol first, or switch to it. One USB radio can only be open in one place."
+      },
+      "serialDualPort": {
+        "title": "This adapter shows two serial ports",
+        "fix": "Pick the radio's data port. If it is the wrong one, choose the other port in the serial list."
+      },
+      "rnsdExternalRunning": {
+        "title": "Another Reticulum program is running on this computer",
+        "fix": "Stop the system rnsd or share its instance, so it does not hold the network or serial ports Mesh Client needs."
       }
+    },
+    "actionFailed": "That fix did not work. Try the steps above manually.",
+    "actions": {
+      "repairDevice": "Remove and re-pair this radio",
+      "clearBleHold": "Clear the Bluetooth repair hold",
+      "switchToSiblingPort": "Use the port that answers",
+      "reselectSerial": "Choose a USB serial port",
+      "switchProtocolTab": "Go to the protocol using the port",
+      "restartReticulumStack": "Restart the Reticulum stack"
+    },
+    "host": {
+      "logSummary": "Recent log: {{errors}} errors and {{warnings}} warnings. Open the Log panel and choose Analyze for details.",
+      "snapshotWarnings": "Support snapshot flagged issues: {{count}}. Include a support bundle in your report."
+    },
+    "report": {
+      "heading": "Report this problem",
+      "stepCapture": "Start the connection debug capture above.",
+      "stepReproduce": "Reproduce the problem while the capture is on.",
+      "stepExport": "Export for GitHub from App, Support.",
+      "stepAttach": "Attach the zip to your report and paste the Discord summary."
+    },
+    "exportPrompt": {
+      "title": "This export may not include connection debug",
+      "body": "Connection issues need a debug capture: start a 10-minute capture, reproduce the problem, then export again.",
+      "startCapture": "Start capture",
+      "startCaptureAria": "Start 10 minute connection debug capture before exporting",
+      "exportAnyway": "Export anyway",
+      "exportAnywayAria": "Export the support bundle without a connection debug capture"
     }
   },
   "reachCheck": {

@@ -2070,7 +2070,15 @@
       "zeroRxAdvisory": "ブローカーに接続しましたが、メッセージがまだ到着していません。トピックのプレフィックス、ブローカーの認証情報と権限、およびリージョンまたはチャネルにアクティブなトラフィックがあることを確認してください。"
     },
     "reticulumSidecarUnresponsive": "Reticulum スタックが応答していません。",
-    "reticulumSidecarUnresponsiveSince": "Reticulum スタックは {{when}} 以来応答していません。"
+    "reticulumSidecarUnresponsiveSince": "Reticulum スタックは {{when}} 以来応答していません。",
+    "savedDevicesBadge": {
+      "inUse": "{{protocols}} が使用中",
+      "windowsUnpaired": "Windows ではペアリングされていません。無線を再度ペアリングして再接続します。",
+      "windowsNeedsRepair": "Windows は、再接続する前にこの無線を再度ペアリングする必要があります。",
+      "reconnectingRetry": "再接続中 · {{max}} の {{attempt}} を試行 · 次は {{seconds}} 秒以内",
+      "exhausted": "{{max}} 回の試行後に停止しました。無線に電力が供給され、通信範囲内にあることを確認し、[再接続] を押します。",
+      "lastFailure": "最後の試行は失敗しました: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "メンバーのロードに失敗しました: {{message}}",
@@ -9833,7 +9841,9 @@
       "done": "{{count}} 接続のデバッグ行をキャプチャしました。サポート バンドルをレポートに添付します。",
       "start": "キャプチャ接続デバッグ (10 分)",
       "startAria": "10 分間の接続デバッグ キャプチャを開始します",
-      "failed": "接続デバッグ キャプチャを開始できませんでした。"
+      "failed": "接続デバッグ キャプチャを開始できませんでした。",
+      "extend": "キャプチャを 10 分延長します",
+      "extendAria": "接続デバッグ キャプチャを 10 分延長します"
     },
     "checksHeading": "小切手",
     "running": "チェック中...",
@@ -9853,7 +9863,9 @@
       "tcpPort": "ネットワークポート",
       "tcpSiblingPorts": "このホスト上の他のポート",
       "udpPortBind": "UDP ポート",
-      "bleAdapter": "Bluetoothアダプター"
+      "bleAdapter": "Bluetoothアダプター",
+      "serialGroupMembership": "USB シリアル グループ",
+      "bleDbus": "Bluetooth サービス (D-Bus)"
     },
     "status": {
       "ok": "わかりました",
@@ -9933,7 +9945,51 @@
       "reconnectExhausted": {
         "title": "自動再接続は諦めた",
         "fix": "無線を確認し、[接続] を選択して新しい試行を開始します。"
+      },
+      "bleDbusUnreachable": {
+        "title": "Bluetooth サービスにアクセスできません",
+        "fix": "Bluetooth サービス (systemctl start bluetooth など) を開始し、このアプリがシステム バスと通信できることを確認します。"
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} は USB シリアル ポートを使用しています",
+        "fix": "最初に他のプロトコルを切断するか、それに切り替えてください。 1 つの USB 無線は 1 つの場所でのみ開くことができます。"
+      },
+      "serialDualPort": {
+        "title": "このアダプタには 2 つのシリアル ポートが表示されます",
+        "fix": "無線のデータ ポートを選択します。間違っている場合は、シリアル リストで別のポートを選択します。"
+      },
+      "rnsdExternalRunning": {
+        "title": "別の Reticulum プログラムがこのコンピューターで実行されています",
+        "fix": "システム rnsd を停止するか、そのインスタンスを共有して、メッシュ クライアントが必要とするネットワークまたはシリアル ポートを保持しないようにします。"
       }
+    },
+    "actionFailed": "その修正は機能しませんでした。上記の手順を手動で試してください。",
+    "actions": {
+      "repairDevice": "この無線機を取り外して再度ペアリングします",
+      "clearBleHold": "Bluetooth 修復保留をクリアする",
+      "switchToSiblingPort": "応答したポートを使用する",
+      "reselectSerial": "USB シリアル ポートを選択してください",
+      "switchProtocolTab": "ポートを使用してプロトコルに移動します",
+      "restartReticulumStack": "Reticulum スタックを再起動します"
+    },
+    "host": {
+      "logSummary": "最近のログ: {{errors}} エラーと {{warnings}} 警告。 [ログ]パネルを開き、[分析]を選択して詳細を確認します。",
+      "snapshotWarnings": "スナップショットのフラグが立てられた問題をサポートします: {{count}}。レポートにサポート バンドルを含めます。"
+    },
+    "report": {
+      "heading": "この問題を報告する",
+      "stepCapture": "上記の接続デバッグ キャプチャを開始します。",
+      "stepReproduce": "キャプチャがオンになっているときに問題を再現します。",
+      "stepExport": "アプリ、サポートから GitHub 用にエクスポートします。",
+      "stepAttach": "zip をレポートに添付し、Discord の概要を貼り付けます。"
+    },
+    "exportPrompt": {
+      "title": "このエクスポートには接続デバッグが含まれない可能性があります",
+      "body": "接続の問題にはデバッグ キャプチャが必要です。10 分間のキャプチャを開始し、問題を再現してから、再度エクスポートします。",
+      "startCapture": "キャプチャの開始",
+      "startCaptureAria": "エクスポートする前に 10 分間の接続デバッグ キャプチャを開始します",
+      "exportAnyway": "とにかくエクスポートする",
+      "exportAnywayAria": "接続デバッグ キャプチャを使用せずにサポート バンドルをエクスポートする"
     }
   }
 }

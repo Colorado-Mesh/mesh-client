@@ -2070,7 +2070,15 @@
       "zeroRxAdvisory": "Aracıya bağlanıldı ancak henüz mesaj ulaşmadı. Konu önekini, aracı kimlik bilgilerini ve izinlerini ve bölgenizin veya kanalınızın etkin trafiğe sahip olup olmadığını kontrol edin."
     },
     "reticulumSidecarUnresponsive": "Reticulum yığını yanıt vermiyor.",
-    "reticulumSidecarUnresponsiveSince": "Reticulum yığını {{when}}'dan beri yanıt vermiyor."
+    "reticulumSidecarUnresponsiveSince": "Reticulum yığını {{when}}'dan beri yanıt vermiyor.",
+    "savedDevicesBadge": {
+      "inUse": "{{protocols}} tarafından kullanılıyor",
+      "windowsUnpaired": "Windows ile eşleştirilmedi. Yeniden bağlanmak için radyoyu tekrar eşleştirin.",
+      "windowsNeedsRepair": "Windows'in yeniden bağlanabilmesi için bu radyoyu tekrar eşleştirmesi gerekiyor.",
+      "reconnectingRetry": "Yeniden bağlanılıyor · {{attempt}} / {{max}} denemesi · {{seconds}} saniye sonra bir sonraki deneme",
+      "exhausted": "{{max}} denemeden sonra durduruldu. Telsize güç verildiğini ve kapsama alanı içinde olduğunu kontrol edin ve ardından Yeniden Bağlan'a basın.",
+      "lastFailure": "Son deneme başarısız oldu: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Üyeler yüklenemedi: {{message}}",
@@ -9833,7 +9841,9 @@
       "done": "{{count}} bağlantı hata ayıklama satırları yakalandı. Destek paketini raporunuza ekleyin.",
       "start": "Bağlantı hata ayıklamasını yakala (10 dk)",
       "startAria": "10 dakikalık bağlantı hata ayıklama yakalamasını başlatın",
-      "failed": "Bağlantı hata ayıklama yakalaması başlatılamadı."
+      "failed": "Bağlantı hata ayıklama yakalaması başlatılamadı.",
+      "extend": "Yakalamayı 10 dakika uzatın",
+      "extendAria": "Bağlantı hata ayıklama yakalamasını 10 dakika uzatın"
     },
     "checksHeading": "Çekler",
     "running": "Kontrol ediliyor...",
@@ -9853,7 +9863,9 @@
       "tcpPort": "Ağ bağlantı noktası",
       "tcpSiblingPorts": "Bu ana bilgisayardaki diğer bağlantı noktaları",
       "udpPortBind": "UDP bağlantı noktası",
-      "bleAdapter": "Bluetooth adaptörü"
+      "bleAdapter": "Bluetooth adaptörü",
+      "serialGroupMembership": "USB seri grubu",
+      "bleDbus": "Bluetooth hizmeti (D-Bus)"
     },
     "status": {
       "ok": "TAMAM",
@@ -9933,7 +9945,51 @@
       "reconnectExhausted": {
         "title": "Otomatik yeniden bağlanmadan vazgeçildi",
         "fix": "Radyoyu kontrol edin ve yeni bir deneme başlatmak için Bağlan'ı seçin."
+      },
+      "bleDbusUnreachable": {
+        "title": "Bluetooth hizmetine ulaşılamıyor",
+        "fix": "Bluetooth hizmetini başlatın (örneğin systemctl start bluetooth) ve bu uygulamanın sistem veri yolu ile konuşabildiğini kontrol edin."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}}, USB seri bağlantı noktasını kullanıyor",
+        "fix": "Önce diğer protokolün bağlantısını kesin veya ona geçin. Bir USB radyo yalnızca tek bir yerde açılabilir."
+      },
+      "serialDualPort": {
+        "title": "Bu adaptör iki seri bağlantı noktasını gösterir",
+        "fix": "Radyonun veri portunu seçin. Yanlış ise seri listesinden diğer portu seçin."
+      },
+      "rnsdExternalRunning": {
+        "title": "Bu bilgisayarda başka bir Reticulum programı çalışıyor",
+        "fix": "Sistem rnsd'sini durdurun veya örneğini paylaşın, böylece Mesh Client'ın ihtiyaç duyduğu ağı veya seri bağlantı noktalarını tutmaz."
       }
+    },
+    "actionFailed": "Bu düzeltme işe yaramadı. Yukarıdaki adımları manuel olarak deneyin.",
+    "actions": {
+      "repairDevice": "Bu radyoyu çıkarıp yeniden eşleştirin",
+      "clearBleHold": "Bluetooth onarım bekletmesini temizle",
+      "switchToSiblingPort": "Yanıt veren bağlantı noktasını kullanın",
+      "reselectSerial": "Bir USB seri bağlantı noktası seçin",
+      "switchProtocolTab": "Bağlantı noktasını kullanarak protokole gidin",
+      "restartReticulumStack": "Reticulum yığınını yeniden başlatın"
+    },
+    "host": {
+      "logSummary": "Son günlük: {{errors}} hataları ve {{warnings}} uyarıları. Günlük panelini açın ve ayrıntılar için Analiz Et'i seçin.",
+      "snapshotWarnings": "Anlık görüntü işaretli sorunları destekleyin: {{count}}. Raporunuza bir destek paketi ekleyin."
+    },
+    "report": {
+      "heading": "Bu sorunu bildirin",
+      "stepCapture": "Yukarıdaki bağlantı hata ayıklama yakalamasını başlatın.",
+      "stepReproduce": "Yakalama açıkken sorunu yeniden oluşturun.",
+      "stepExport": "GitHub için Uygulama, Destek'ten dışa aktarın.",
+      "stepAttach": "Zip'i raporunuza ekleyin ve Discord özetini yapıştırın."
+    },
+    "exportPrompt": {
+      "title": "Bu dışa aktarma, bağlantı hata ayıklamasını içermeyebilir",
+      "body": "Bağlantı sorunları için bir hata ayıklama yakalaması gerekir: 10 dakikalık bir yakalama başlatın, sorunu yeniden oluşturun ve ardından tekrar dışa aktarın.",
+      "startCapture": "Yakalamayı başlat",
+      "startCaptureAria": "Dışa aktarmadan önce 10 dakikalık bağlantı hata ayıklama yakalamasını başlatın",
+      "exportAnyway": "Yine de dışa aktar",
+      "exportAnywayAria": "Bağlantı hata ayıklama yakalaması olmadan destek paketini dışa aktarın"
     }
   }
 }

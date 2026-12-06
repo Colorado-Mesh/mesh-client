@@ -2096,7 +2096,15 @@
       "zeroRxAdvisory": "Připojeno k brokerovi, ale zatím nepřišly žádné zprávy. Zkontrolujte předponu tématu, přihlašovací údaje a oprávnění zprostředkovatele a zda má váš region nebo kanál aktivní provoz."
     },
     "reticulumSidecarUnresponsive": "Zásobník Reticulum neodpovídá.",
-    "reticulumSidecarUnresponsiveSince": "Zásobník Reticulum neodpovídá od {{when}}."
+    "reticulumSidecarUnresponsiveSince": "Zásobník Reticulum neodpovídá od {{when}}.",
+    "savedDevicesBadge": {
+      "inUse": "Používá se {{protocols}}",
+      "windowsUnpaired": "Nespárováno v Windows. Pro opětovné připojení rádio znovu spárujte.",
+      "windowsNeedsRepair": "Windows potřebuje toto rádio znovu spárovat, než se bude moci znovu připojit.",
+      "reconnectingRetry": "Opětovné připojení · pokus o {{attempt}} z {{max}} · další za {{seconds}} s",
+      "exhausted": "Zastaveno po {{max}} pokusech. Zkontrolujte, zda je rádio napájené a v dosahu, a poté stiskněte Znovu připojit.",
+      "lastFailure": "Poslední pokus se nezdařil: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nepodařilo se načíst členy: {{message}}",
@@ -9922,7 +9930,9 @@
       "done": "Zachyceno {{count}} řádků ladění připojení. Ke zprávě připojte balíček podpory.",
       "start": "Zachytit ladění připojení (10 min)",
       "startAria": "Spusťte 10minutové zachycení ladění připojení",
-      "failed": "Nelze spustit zachycení ladění připojení."
+      "failed": "Nelze spustit zachycení ladění připojení.",
+      "extend": "Prodloužit záběr o 10 min",
+      "extendAria": "Prodlužte zachycení ladění připojení o 10 minut"
     },
     "checksHeading": "Kontroly",
     "running": "Kontrola...",
@@ -9942,7 +9952,9 @@
       "tcpPort": "Síťový port",
       "tcpSiblingPorts": "Jiné porty na tomto hostiteli",
       "udpPortBind": "UDP port",
-      "bleAdapter": "Bluetooth adaptér"
+      "bleAdapter": "Bluetooth adaptér",
+      "serialGroupMembership": "USB sériová skupina",
+      "bleDbus": "Služba Bluetooth (D-Bus)"
     },
     "status": {
       "ok": "OK",
@@ -10022,7 +10034,51 @@
       "reconnectExhausted": {
         "title": "Automatické opětovné připojení se vzdalo",
         "fix": "Zkontrolujte rádio a poté zvolte Připojit pro zahájení nového pokusu."
+      },
+      "bleDbusUnreachable": {
+        "title": "Služba Bluetooth není dostupná",
+        "fix": "Spusťte službu Bluetooth (například systemctl start bluetooth) a zkontrolujte, zda tato aplikace může komunikovat se systémovou sběrnicí."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} používá sériový port USB",
+        "fix": "Nejprve odpojte druhý protokol nebo na něj přejděte. Jedno rádio USB lze otevřít pouze na jednom místě."
+      },
+      "serialDualPort": {
+        "title": "Tento adaptér má dva sériové porty",
+        "fix": "Vyberte datový port rádia. Pokud je to nesprávný, vyberte jiný port ze seznamu sériového portu."
+      },
+      "rnsdExternalRunning": {
+        "title": "V tomto počítači je spuštěn jiný program Reticulum",
+        "fix": "Zastavte systém rnsd nebo sdílejte jeho instanci, aby neobsahoval síťové nebo sériové porty, které Mesh Client potřebuje."
       }
+    },
+    "actionFailed": "Ta oprava nefungovala. Zkuste výše uvedené kroky ručně.",
+    "actions": {
+      "repairDevice": "Odeberte a znovu spárujte toto rádio",
+      "clearBleHold": "Vymažte blokování opravy Bluetooth",
+      "switchToSiblingPort": "Použijte port, který odpovídá",
+      "reselectSerial": "Vyberte sériový port USB",
+      "switchProtocolTab": "Přejděte na protokol pomocí portu",
+      "restartReticulumStack": "Restartujte zásobník Reticulum"
+    },
+    "host": {
+      "logSummary": "Nedávný protokol: {{errors}} chyb a {{warnings}} varování. Otevřete panel Protokol a zvolte Analyzovat pro podrobnosti.",
+      "snapshotWarnings": "Problémy označené pomocí snímku podpory: {{count}}. Zahrňte do zprávy balíček podpory."
+    },
+    "report": {
+      "heading": "Nahlaste tento problém",
+      "stepCapture": "Spusťte zachycení ladění připojení výše.",
+      "stepReproduce": "Zopakujte problém při zapnutém snímání.",
+      "stepExport": "Exportovat pro GitHub z aplikace, podpora.",
+      "stepAttach": "Připojte zip ke zprávě a vložte souhrn Discord."
+    },
+    "exportPrompt": {
+      "title": "Tento export nemusí zahrnovat ladění připojení",
+      "body": "Problémy s připojením vyžadují zachycení ladění: spusťte 10minutový záznam, zopakujte problém a poté znovu exportujte.",
+      "startCapture": "Spusťte snímání",
+      "startCaptureAria": "Před exportem spusťte 10minutové zachycení ladění připojení",
+      "exportAnyway": "Každopádně exportovat",
+      "exportAnywayAria": "Exportujte balíček podpory bez zachycení ladění připojení"
     }
   }
 }

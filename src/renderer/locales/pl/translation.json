@@ -2114,7 +2114,15 @@
       "zeroRxAdvisory": "Połączono z brokerem, ale jeszcze nie dotarły żadne wiadomości. Sprawdź prefiks tematu, poświadczenia i uprawnienia brokera oraz czy w Twoim regionie lub kanale występuje aktywny ruch."
     },
     "reticulumSidecarUnresponsive": "Stos Reticulum nie odpowiada.",
-    "reticulumSidecarUnresponsiveSince": "Stos Reticulum nie odpowiedział od {{when}}."
+    "reticulumSidecarUnresponsiveSince": "Stos Reticulum nie odpowiedział od {{when}}.",
+    "savedDevicesBadge": {
+      "inUse": "Używany przez {{protocols}}",
+      "windowsUnpaired": "Niesparowane w Windows. Aby ponownie nawiązać połączenie, sparuj radio ponownie.",
+      "windowsNeedsRepair": "Windows musi ponownie sparować to radio, zanim będzie mogło ponownie się połączyć.",
+      "reconnectingRetry": "Ponowne łączenie · próba {{attempt}} z {{max}} · następna za {{seconds}} s",
+      "exhausted": "Zatrzymano po {{max}} próbach. Sprawdź, czy radio jest zasilane i znajduje się w zasięgu, a następnie naciśnij Połącz ponownie.",
+      "lastFailure": "Ostatnia próba nie powiodła się: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nie udało się załadować członków: {{message}}",
@@ -9985,7 +9993,9 @@
       "done": "Przechwycono linie debugowania połączenia {{count}}. Dołącz pakiet wsparcia do swojego raportu.",
       "start": "Debugowanie przechwytywania połączenia (10 min)",
       "startAria": "Rozpocznij 10-minutowe przechwytywanie debugowania połączenia",
-      "failed": "Nie można rozpocząć przechwytywania debugowania połączenia."
+      "failed": "Nie można rozpocząć przechwytywania debugowania połączenia.",
+      "extend": "Przedłuż przechwytywanie o 10 minut",
+      "extendAria": "Wydłuż przechwytywanie debugowania połączenia o 10 minut"
     },
     "checksHeading": "Kontrole",
     "running": "Kontrola...",
@@ -10005,7 +10015,9 @@
       "tcpPort": "Port sieciowy",
       "tcpSiblingPorts": "Inne porty na tym hoście",
       "udpPortBind": "UDP portu",
-      "bleAdapter": "Adapter Bluetooth"
+      "bleAdapter": "Adapter Bluetooth",
+      "serialGroupMembership": "USB grupa szeregowa",
+      "bleDbus": "Usługa Bluetooth (D-Bus)"
     },
     "status": {
       "ok": "OK",
@@ -10085,7 +10097,51 @@
       "reconnectExhausted": {
         "title": "Automatyczne ponowne połączenie zrezygnowało",
         "fix": "Sprawdź radio, a następnie wybierz Połącz, aby rozpocząć nową próbę."
+      },
+      "bleDbusUnreachable": {
+        "title": "Usługa Bluetooth jest nieosiągalna",
+        "fix": "Uruchom usługę Bluetooth (na przykład systemctl start bluetooth) i sprawdź, czy ta aplikacja może komunikować się z magistralą systemową."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} używa portu szeregowego USB",
+        "fix": "Najpierw odłącz drugi protokół lub przełącz się na niego. Jedno radio USB może być otwarte tylko w jednym miejscu."
+      },
+      "serialDualPort": {
+        "title": "Ten adapter obsługuje dwa porty szeregowe",
+        "fix": "Wybierz port danych radia. Jeśli jest nieprawidłowy, wybierz inny port z listy portów szeregowych."
+      },
+      "rnsdExternalRunning": {
+        "title": "Na tym komputerze działa inny program Reticulum",
+        "fix": "Zatrzymaj rnsd systemu lub udostępnij jego instancję, aby nie zawierała sieci ani portów szeregowych, których potrzebuje Mesh Client."
       }
+    },
+    "actionFailed": "Ta poprawka nie zadziałała. Wypróbuj powyższe kroki ręcznie.",
+    "actions": {
+      "repairDevice": "Usuń i ponownie sparuj to radio",
+      "clearBleHold": "Usuń wstrzymanie naprawy Bluetooth",
+      "switchToSiblingPort": "Użyj portu, który odpowiada",
+      "reselectSerial": "Wybierz port szeregowy USB",
+      "switchProtocolTab": "Przejdź do protokołu za pomocą portu",
+      "restartReticulumStack": "Uruchom ponownie stos Reticulum"
+    },
+    "host": {
+      "logSummary": "Ostatni dziennik: {{errors}} błędy i {{warnings}} ostrzeżenia. Otwórz panel Dziennik i wybierz opcję Analizuj, aby uzyskać szczegółowe informacje.",
+      "snapshotWarnings": "Pomoc techniczna dotycząca problemów z flagą migawki: {{count}}. Dołącz pakiet wsparcia do swojego raportu."
+    },
+    "report": {
+      "heading": "Zgłoś ten problem",
+      "stepCapture": "Rozpocznij przechwytywanie debugowania połączenia powyżej.",
+      "stepReproduce": "Odtwórz problem, gdy przechwytywanie jest włączone.",
+      "stepExport": "Eksportuj dla GitHub z aplikacji, pomocy technicznej.",
+      "stepAttach": "Dołącz plik zip do swojego raportu i wklej podsumowanie Discord."
+    },
+    "exportPrompt": {
+      "title": "Ten eksport może nie obejmować debugowania połączenia",
+      "body": "Problemy z połączeniem wymagają przechwytywania debugowania: rozpocznij przechwytywanie 10-minutowe, odtwórz problem, a następnie wyeksportuj ponownie.",
+      "startCapture": "Rozpocznij przechwytywanie",
+      "startCaptureAria": "Rozpocznij 10-minutowe przechwytywanie debugowania połączenia przed eksportem",
+      "exportAnyway": "Eksportuj mimo to",
+      "exportAnywayAria": "Wyeksportuj pakiet pomocy technicznej bez przechwytywania debugowania połączenia"
     }
   }
 }

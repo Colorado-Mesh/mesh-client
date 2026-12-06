@@ -2070,7 +2070,15 @@
       "zeroRxAdvisory": "Verbonden met de makelaar, maar er zijn nog geen berichten binnengekomen. Controleer het onderwerpvoorvoegsel, de inloggegevens en machtigingen van de makelaar, en of uw regio of kanaal actief verkeer heeft."
     },
     "reticulumSidecarUnresponsive": "Reticulum stapel reageert niet.",
-    "reticulumSidecarUnresponsiveSince": "Reticulum stapel heeft niet gereageerd sinds {{when}}."
+    "reticulumSidecarUnresponsiveSince": "Reticulum stapel heeft niet gereageerd sinds {{when}}.",
+    "savedDevicesBadge": {
+      "inUse": "In gebruik door {{protocols}}",
+      "windowsUnpaired": "Niet gekoppeld in Windows. Koppel de radio opnieuw om opnieuw verbinding te maken.",
+      "windowsNeedsRepair": "Windows moet deze radio opnieuw koppelen voordat deze opnieuw verbinding kan maken.",
+      "reconnectingRetry": "Opnieuw verbinding maken · probeer {{attempt}} van {{max}} · volgende over {{seconds}} s",
+      "exhausted": "Gestopt na {{max}} pogingen. Controleer of de radio is ingeschakeld en binnen bereik is en druk vervolgens op Opnieuw verbinden.",
+      "lastFailure": "Laatste poging mislukt: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Kan leden niet laden: {{message}}",
@@ -9833,7 +9841,9 @@
       "done": "Foutopsporingsregels voor de verbinding {{count}} vastgelegd. Voeg de ondersteuningsbundel toe aan uw rapport.",
       "start": "Foutopsporing bij verbinding vastleggen (10 min.)",
       "startAria": "Start het vastleggen van verbindingsfoutopsporing gedurende 10 minuten",
-      "failed": "Kan het vastleggen van foutopsporing voor verbindingen niet starten."
+      "failed": "Kan het vastleggen van foutopsporing voor verbindingen niet starten.",
+      "extend": "Verleng de opname met 10 minuten",
+      "extendAria": "Verleng het vastleggen van foutopsporing bij verbindingen met 10 minuten"
     },
     "checksHeading": "Cheques",
     "running": "Controleren...",
@@ -9853,7 +9863,9 @@
       "tcpPort": "Netwerk poort",
       "tcpSiblingPorts": "Andere poorten op deze host",
       "udpPortBind": "UDP-poort",
-      "bleAdapter": "Bluetooth-adapter"
+      "bleAdapter": "Bluetooth-adapter",
+      "serialGroupMembership": "USB seriële groep",
+      "bleDbus": "Bluetooth-service (D-Bus)"
     },
     "status": {
       "ok": "OK",
@@ -9933,7 +9945,51 @@
       "reconnectExhausted": {
         "title": "Automatisch opnieuw verbinden stopte",
         "fix": "Controleer de radio en kies vervolgens Verbinden om een ​​nieuwe poging te starten."
+      },
+      "bleDbusUnreachable": {
+        "title": "De Bluetooth-service is niet bereikbaar",
+        "fix": "Start de Bluetooth-service (bijvoorbeeld systemctl start bluetooth) en controleer of deze app met de systeembus mag praten."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} gebruikt de seriële poort USB",
+        "fix": "Ontkoppel eerst het andere protocol of schakel hiernaar over. Eén USB-radio kan slechts op één plaats geopend zijn."
+      },
+      "serialDualPort": {
+        "title": "Deze adapter heeft twee seriële poorten",
+        "fix": "Kies de datapoort van de radio. Als dit de verkeerde is, kiest u de andere poort in de seriële lijst."
+      },
+      "rnsdExternalRunning": {
+        "title": "Er wordt een ander Reticulum-programma op deze computer uitgevoerd",
+        "fix": "Stop het systeem rnsd of deel zijn exemplaar, zodat het niet over de netwerk- of seriële poorten beschikt die Mesh Client nodig heeft."
       }
+    },
+    "actionFailed": "Die correctie werkte niet. Probeer de bovenstaande stappen handmatig.",
+    "actions": {
+      "repairDevice": "Verwijder deze radio en koppel deze opnieuw",
+      "clearBleHold": "Wis de Bluetooth-reparatiewachtstand",
+      "switchToSiblingPort": "Gebruik de poort die antwoordt",
+      "reselectSerial": "Kies een USB seriële poort",
+      "switchProtocolTab": "Ga naar het protocol via de poort",
+      "restartReticulumStack": "Start de stapel Reticulum opnieuw"
+    },
+    "host": {
+      "logSummary": "Recent logboek: {{errors}} fouten en {{warnings}} waarschuwingen. Open het paneel Logboek en kies Analyseren voor meer informatie.",
+      "snapshotWarnings": "Ondersteuning van momentopname gemarkeerde problemen: {{count}}. Voeg een ondersteuningsbundel toe aan uw rapport."
+    },
+    "report": {
+      "heading": "Rapporteer dit probleem",
+      "stepCapture": "Start de foutopsporingsopname van de verbinding hierboven.",
+      "stepReproduce": "Reproduceer het probleem terwijl het vastleggen is ingeschakeld.",
+      "stepExport": "Exporteer voor GitHub vanuit App, Ondersteuning.",
+      "stepAttach": "Voeg de zip toe aan uw rapport en plak de samenvatting Discord."
+    },
+    "exportPrompt": {
+      "title": "Deze export bevat mogelijk geen verbindingsfoutopsporing",
+      "body": "Verbindingsproblemen vereisen een foutopsporingsopname: start een opname van 10 minuten, reproduceer het probleem en exporteer vervolgens opnieuw.",
+      "startCapture": "Begin met vastleggen",
+      "startCaptureAria": "Start het vastleggen van verbindingsfoutopsporing gedurende 10 minuten voordat u exporteert",
+      "exportAnyway": "Toch exporteren",
+      "exportAnywayAria": "Exporteer de ondersteuningsbundel zonder vastlegging van verbindingsfoutopsporing"
     }
   }
 }

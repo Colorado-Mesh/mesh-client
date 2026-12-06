@@ -1,13 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
-import { diagnoseConnection } from '../lib/connectionTroubleshooter';
+import { useTroubleshooterActions } from '../hooks/useTroubleshooterActions';
+import {
+  collectConnectionHostContext,
+  type ConnectionHostContext,
+} from '../lib/connectionHostContext';
+import {
+  actionDetail,
+  actionForFinding,
+  diagnoseConnection,
+  findingTitleParams,
+} from '../lib/connectionTroubleshooter';
 import {
   selectProtocolConnectionDiagnostics,
   useConnectionDiagnosticsStore,
 } from '../stores/connectionDiagnosticsStore';
+import { ConnectionFindingAction } from './ConnectionFindingAction';
 import {
   type ConnectionPreflightTarget,
   ConnectionTroubleshooterModal,
@@ -24,8 +35,9 @@ export interface ConnectionTroubleshooterCardProps {
 
 /**
  * Inline root-cause card for the connection panel. Shows the most severe likely cause from the
- * in-memory trace and reconnect state. It renders nothing when there is no cause, so healthy
- * connections see no change. "Troubleshoot" opens the on-demand modal with host checks.
+ * in-memory trace, reconnect state, and host facts, with a one-click fix when the app can do it.
+ * While connected with no cause only the compact "Troubleshoot" entry shows, so healthy
+ * connections stay quiet. "Troubleshoot" opens the on-demand modal with host checks.
  */
 export function ConnectionTroubleshooterCard({
   protocol,
@@ -37,10 +49,37 @@ export function ConnectionTroubleshooterCard({
   const diagnostics = useConnectionDiagnosticsStore((s) =>
     selectProtocolConnectionDiagnostics(s, protocol),
   );
+  const actions = useTroubleshooterActions(protocol);
   const [open, setOpen] = useState(false);
+  const [host, setHost] = useState<ConnectionHostContext | null>(null);
+  const [actionFailed, setActionFailed] = useState(false);
+
+  // Host facts are only worth reading while there is a problem to explain.
+  const targetTransport = target?.transport ?? null;
+  const targetPeripheralId = target?.peripheralId;
+  // Serial/network host facts are cheap local reads, so they run up front; BLE facts talk to the
+  // adapter (coexistence, WinRT pair state), so they wait until a failure or reconnect exists.
+  const hasProblemToExplain =
+    targetTransport !== 'ble' || diagnostics.lastFailure !== null || diagnostics.reconnect !== null;
+  useEffect(() => {
+    if (connected || !hasProblemToExplain) return undefined;
+    let cancelled = false;
+    void collectConnectionHostContext({
+      protocol,
+      transport: targetTransport,
+      platform: window.electronAPI.getPlatform(),
+      peripheralId: targetPeripheralId,
+    }).then((ctx) => {
+      if (!cancelled) setHost(ctx);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [protocol, connected, hasProblemToExplain, targetTransport, targetPeripheralId]);
+
   const findings = useMemo(
-    () => diagnoseConnection({ diagnostics, connected }),
-    [diagnostics, connected],
+    () => diagnoseConnection({ diagnostics, connected, host: connected ? null : host }),
+    [diagnostics, connected, host],
   );
   const top = findings[0];
   const reconnect = diagnostics.reconnect;
@@ -53,10 +92,33 @@ export function ConnectionTroubleshooterCard({
         })
       : null;
 
-  // Connected with no cause: stay out of the way. Disconnected always offers the checks.
-  if (connected && !top && !open) return null;
+  const runTopAction = useCallback(async (): Promise<void> => {
+    if (!top) return;
+    const id = actionForFinding(top, protocol);
+    const handler = id ? actions[id] : undefined;
+    if (!handler) return;
+    setActionFailed(false);
+    try {
+      await handler(actionDetail(top));
+    } catch (err) {
+      console.debug('[renderer/components/ConnectionTroubleshooterCard] action failed:', err);
+      setActionFailed(true);
+    }
+  }, [top, protocol, actions]);
 
   const headingId = `connection-troubleshooter-card-${protocol}`;
+  const openButton = (
+    <button
+      type="button"
+      className={buttonClassName(connected && !top ? 'ghost' : 'secondary')}
+      onClick={() => {
+        setOpen(true);
+      }}
+      aria-label={t('connectionTroubleshooter.openAria')}
+    >
+      {t('connectionTroubleshooter.open')}
+    </button>
+  );
 
   return (
     <>
@@ -68,7 +130,7 @@ export function ConnectionTroubleshooterCard({
           <div className="min-w-0 space-y-1">
             <h3 id={headingId} className="text-ink-200 text-sm font-semibold">
               {top
-                ? t(top.titleKey, top.id === 'sibling_port_open' ? { ports: top.detail ?? '' } : {})
+                ? t(top.titleKey, findingTitleParams(top))
                 : t('connectionTroubleshooter.idleTitle')}
             </h3>
             <p className="text-ink-400 text-sm">
@@ -79,19 +141,25 @@ export function ConnectionTroubleshooterCard({
                 {reconnectLine}
               </p>
             ) : null}
+            {top ? (
+              <ConnectionFindingAction
+                finding={top}
+                protocol={protocol}
+                actions={actions}
+                onRun={() => void runTopAction()}
+              />
+            ) : null}
+            {actionFailed ? (
+              <p role="alert" className="text-ink-400 text-sm">
+                {t('connectionTroubleshooter.actionFailed')}
+              </p>
+            ) : null}
           </div>
-          <button
-            type="button"
-            className={buttonClassName('secondary')}
-            onClick={() => {
-              setOpen(true);
-            }}
-            aria-label={t('connectionTroubleshooter.openAria')}
-          >
-            {t('connectionTroubleshooter.open')}
-          </button>
+          {openButton}
         </section>
-      ) : null}
+      ) : (
+        <div className="flex justify-end">{openButton}</div>
+      )}
       {open ? (
         <ConnectionTroubleshooterModal
           protocol={protocol}

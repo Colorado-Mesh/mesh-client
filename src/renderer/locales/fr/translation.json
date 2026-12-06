@@ -2070,7 +2070,15 @@
       "zeroRxAdvisory": "Connecté au courtier mais aucun message n'est encore arrivé. Vérifiez le préfixe du sujet, les informations d'identification et les autorisations du courtier, et assurez-vous que votre région ou votre canal dispose d'un trafic actif."
     },
     "reticulumSidecarUnresponsive": "La pile Reticulum ne répond pas.",
-    "reticulumSidecarUnresponsiveSince": "La pile Reticulum n'a pas répondu depuis {{when}}."
+    "reticulumSidecarUnresponsiveSince": "La pile Reticulum n'a pas répondu depuis {{when}}.",
+    "savedDevicesBadge": {
+      "inUse": "Utilisé par {{protocols}}",
+      "windowsUnpaired": "Non associé à Windows. Associez à nouveau la radio pour vous reconnecter.",
+      "windowsNeedsRepair": "Windows doit à nouveau coupler cette radio avant de pouvoir se reconnecter.",
+      "reconnectingRetry": "Reconnexion · tentative {{attempt}} de {{max}} · suivante dans {{seconds}} s",
+      "exhausted": "Arrêté après {{max}} tentatives. Vérifiez que la radio est alimentée et à portée, puis appuyez sur Reconnecter.",
+      "lastFailure": "Échec de la dernière tentative : {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Échec du chargement des membres : {{message}}",
@@ -9833,7 +9841,9 @@
       "done": "Lignes de débogage de connexion {{count}} capturées. Joignez le package de support à votre rapport.",
       "start": "Débogage de la connexion de capture (10 min)",
       "startAria": "Démarrer la capture de débogage de connexion de 10 minutes",
-      "failed": "Impossible de démarrer la capture de débogage de connexion."
+      "failed": "Impossible de démarrer la capture de débogage de connexion.",
+      "extend": "Prolonger la capture de 10 minutes",
+      "extendAria": "Prolonger la capture de débogage de connexion de 10 minutes"
     },
     "checksHeading": "Chèques",
     "running": "Vérification...",
@@ -9853,7 +9863,9 @@
       "tcpPort": "Port réseau",
       "tcpSiblingPorts": "Autres ports sur cet hôte",
       "udpPortBind": "Port UDP",
-      "bleAdapter": "Adaptateur Bluetooth"
+      "bleAdapter": "Adaptateur Bluetooth",
+      "serialGroupMembership": "Groupe série USB",
+      "bleDbus": "Service Bluetooth (D-Bus)"
     },
     "status": {
       "ok": "D'ACCORD",
@@ -9933,7 +9945,51 @@
       "reconnectExhausted": {
         "title": "Reconnexion automatique abandonnée",
         "fix": "Vérifiez la radio, puis choisissez Connecter pour lancer une nouvelle tentative."
+      },
+      "bleDbusUnreachable": {
+        "title": "Le service Bluetooth n'est pas accessible",
+        "fix": "Démarrez le service Bluetooth (par exemple systemctl start bluetooth) et vérifiez que cette application peut communiquer avec le bus système."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} utilise le port série USB",
+        "fix": "Déconnectez d’abord l’autre protocole ou passez-y. Une radio USB ne peut être ouverte qu'à un seul endroit."
+      },
+      "serialDualPort": {
+        "title": "Cet adaptateur affiche deux ports série",
+        "fix": "Choisissez le port de données de la radio. Si ce n'est pas le bon, choisissez l'autre port dans la liste série."
+      },
+      "rnsdExternalRunning": {
+        "title": "Un autre programme Reticulum est en cours d'exécution sur cet ordinateur",
+        "fix": "Arrêtez le système rnsd ou partagez son instance afin qu'il ne contienne pas les ports réseau ou série dont Mesh Client a besoin."
       }
+    },
+    "actionFailed": "Ce correctif n'a pas fonctionné. Essayez les étapes ci-dessus manuellement.",
+    "actions": {
+      "repairDevice": "Retirez et réappairez cette radio",
+      "clearBleHold": "Supprimer la attente de réparation Bluetooth",
+      "switchToSiblingPort": "Utilisez le port qui répond",
+      "reselectSerial": "Choisissez un port série USB",
+      "switchProtocolTab": "Accédez au protocole en utilisant le port",
+      "restartReticulumStack": "Redémarrez la pile Reticulum"
+    },
+    "host": {
+      "logSummary": "Journal récent : erreurs {{errors}} et avertissements {{warnings}}. Ouvrez le panneau Journal et choisissez Analyser pour plus de détails.",
+      "snapshotWarnings": "Problèmes signalés par les instantanés de prise en charge : {{count}}. Incluez un ensemble de support dans votre rapport."
+    },
+    "report": {
+      "heading": "Signaler ce problème",
+      "stepCapture": "Démarrez la capture de débogage de connexion ci-dessus.",
+      "stepReproduce": "Reproduisez le problème pendant que la capture est activée.",
+      "stepExport": "Exportez pour GitHub depuis l’application, support.",
+      "stepAttach": "Joignez le zip à votre rapport et collez le résumé Discord."
+    },
+    "exportPrompt": {
+      "title": "Cette exportation peut ne pas inclure le débogage de connexion",
+      "body": "Les problèmes de connexion nécessitent une capture de débogage : démarrez une capture de 10 minutes, reproduisez le problème, puis exportez à nouveau.",
+      "startCapture": "Démarrer la capture",
+      "startCaptureAria": "Démarrez la capture de débogage de connexion pendant 10 minutes avant d'exporter",
+      "exportAnyway": "Exporter quand même",
+      "exportAnywayAria": "Exporter le bundle de support sans capture de débogage de connexion"
     }
   }
 }

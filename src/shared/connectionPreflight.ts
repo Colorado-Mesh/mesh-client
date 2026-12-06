@@ -13,11 +13,16 @@ export type PreflightTransport = (typeof PREFLIGHT_TRANSPORTS)[number];
 
 export type PreflightCheckId =
   | 'serial_device_access'
+  | 'serial_group_membership'
   | 'mdns_resolve'
   | 'tcp_port'
   | 'tcp_sibling_ports'
   | 'udp_port_bind'
-  | 'ble_adapter';
+  | 'ble_adapter'
+  | 'ble_dbus';
+
+/** Linux groups that normally grant USB serial access (distro-dependent). */
+export const PREFLIGHT_SERIAL_GROUPS = ['dialout', 'uucp', 'plugdev', 'tty'] as const;
 
 export type PreflightStatus = 'ok' | 'warn' | 'fail' | 'skipped';
 

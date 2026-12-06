@@ -5,6 +5,12 @@ import { axe } from 'vitest-axe';
 import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
 import type { CoiMemorySnapshot } from '@/renderer/lib/coiMemorySampler';
 import i18n from '@/renderer/lib/i18n';
+import {
+  recordConnectionFailure,
+  resetProtocolConnectionDiagnostics,
+} from '@/renderer/stores/connectionDiagnosticsStore';
+import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
+import type { SupportBundleMode } from '@/shared/support-bundle.types';
 
 import { AppSupportSection } from './AppSupportSection';
 
@@ -232,5 +238,102 @@ describe('App Support memory diagnostics', () => {
     const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  describe('connection debug capture prompt on GitHub export', () => {
+    const closedWindow = (startedAtMs: number, untilMs: number) => ({
+      active: false,
+      startedAtMs,
+      untilMs,
+      linesCaptured: 4,
+    });
+
+    afterEach(() => {
+      for (const protocol of REGISTERED_MESH_PROTOCOLS)
+        resetProtocolConnectionDiagnostics(protocol);
+    });
+
+    function openAndClickGithub(onExport: (mode: SupportBundleMode) => Promise<void>) {
+      const { container } = render(<AppSupportSection exporting={null} onExport={onExport} />);
+      const details = container.querySelector('details');
+      if (details instanceof HTMLDetailsElement) details.open = true;
+      fireEvent.click(screen.getByRole('button', { name: 'Export support bundle for GitHub' }));
+      return container;
+    }
+
+    it.each([...REGISTERED_MESH_PROTOCOLS])(
+      'prompts instead of exporting when %s failed outside any capture window',
+      async (protocol) => {
+        recordConnectionFailure(protocol, 'connect_failed', 'boom');
+        vi.mocked(window.electronAPI.log.getConnectionDebugCaptureStatus).mockResolvedValue(
+          closedWindow(1, 2),
+        );
+        const onExport = vi.fn().mockResolvedValue(undefined);
+        openAndClickGithub(onExport);
+        expect(
+          await screen.findByRole('group', { name: /may not include connection debug/i }),
+        ).toBeVisible();
+        expect(onExport).not.toHaveBeenCalled();
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Export the support bundle without a connection debug capture',
+          }),
+        );
+        expect(onExport).toHaveBeenCalledWith('github');
+      },
+    );
+
+    it('start capture from the prompt opens a window and hides the prompt', async () => {
+      recordConnectionFailure('meshtastic', 'connect_failed', 'boom');
+      vi.mocked(window.electronAPI.log.getConnectionDebugCaptureStatus).mockResolvedValue(
+        closedWindow(1, 2),
+      );
+      const onExport = vi.fn().mockResolvedValue(undefined);
+      openAndClickGithub(onExport);
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Start 10 minute connection debug capture before exporting',
+        }),
+      );
+      await vi.waitFor(() => {
+        expect(window.electronAPI.log.startConnectionDebugCapture).toHaveBeenCalled();
+        expect(
+          screen.queryByRole('group', { name: /may not include connection debug/i }),
+        ).toBeNull();
+      });
+      expect(onExport).not.toHaveBeenCalled();
+    });
+
+    it('exports straight away when a capture window covers the failure', async () => {
+      recordConnectionFailure('meshcore', 'connect_failed', 'boom');
+      const now = Date.now();
+      vi.mocked(window.electronAPI.log.getConnectionDebugCaptureStatus).mockResolvedValue(
+        closedWindow(now - 60_000, now + 60_000),
+      );
+      const onExport = vi.fn().mockResolvedValue(undefined);
+      openAndClickGithub(onExport);
+      await vi.waitFor(() => {
+        expect(onExport).toHaveBeenCalledWith('github');
+      });
+      expect(screen.queryByRole('group', { name: /may not include connection debug/i })).toBeNull();
+    });
+
+    it('does not prompt when no connection failure was recorded', () => {
+      const onExport = vi.fn().mockResolvedValue(undefined);
+      openAndClickGithub(onExport);
+      expect(onExport).toHaveBeenCalledWith('github');
+    });
+
+    it('has no axe violations while the prompt is shown', async () => {
+      recordConnectionFailure('reticulum', 'connect_failed', 'boom');
+      vi.mocked(window.electronAPI.log.getConnectionDebugCaptureStatus).mockResolvedValue(
+        closedWindow(1, 2),
+      );
+      const container = openAndClickGithub(vi.fn().mockResolvedValue(undefined));
+      await screen.findByRole('group', { name: /may not include connection debug/i });
+      hydrateAxeThemeColors(container);
+      expect(await axe(container)).toHaveNoViolations();
+    });
   });
 });

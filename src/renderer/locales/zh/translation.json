@@ -2070,7 +2070,15 @@
       "zeroRxAdvisory": "已连接到代理，但尚未收到消息。检查主题前缀、代理凭证和权限，以及您的区域或频道是否有活跃流量。"
     },
     "reticulumSidecarUnresponsive": "Reticulum 堆栈没有响应。",
-    "reticulumSidecarUnresponsiveSince": "自 {{when}} 以来，Reticulum 堆栈尚未响应。"
+    "reticulumSidecarUnresponsiveSince": "自 {{when}} 以来，Reticulum 堆栈尚未响应。",
+    "savedDevicesBadge": {
+      "inUse": "正在由 {{protocols}} 使用",
+      "windowsUnpaired": "未在 Windows 中配对。再次配对无线电以重新连接。",
+      "windowsNeedsRepair": "Windows 需要再次配对此无线电才能重新连接。",
+      "reconnectingRetry": "重新连接 · 尝试 {{max}} 的 {{attempt}} · 接下来在 {{seconds}} 秒内",
+      "exhausted": "在 {{max}} 次尝试后停止。检查无线电是否已通电且在范围内，然后按“重新连接”。",
+      "lastFailure": "上次尝试失败：{{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "无法加载会员： {{message}}",
@@ -9833,7 +9841,9 @@
       "done": "捕获 {{count}} 连接调试线。将支持包附加到您的报告中。",
       "start": "捕获连接调试（10 分钟）",
       "startAria": "开始 10 分钟连接调试捕获",
-      "failed": "无法启动连接调试捕获。"
+      "failed": "无法启动连接调试捕获。",
+      "extend": "将捕获时间延长 10 分钟",
+      "extendAria": "将连接调试捕获时间延长 10 分钟"
     },
     "checksHeading": "支票",
     "running": "检查...",
@@ -9853,7 +9863,9 @@
       "tcpPort": "网络端口",
       "tcpSiblingPorts": "该主机上的其他端口",
       "udpPortBind": "UDP 端口",
-      "bleAdapter": "蓝牙适配器"
+      "bleAdapter": "蓝牙适配器",
+      "serialGroupMembership": "USB 序列组",
+      "bleDbus": "蓝牙服务（D-Bus）"
     },
     "status": {
       "ok": "好的",
@@ -9933,7 +9945,51 @@
       "reconnectExhausted": {
         "title": "自动重连放弃",
         "fix": "检查无线电，然后选择“连接”以开始新的尝试。"
+      },
+      "bleDbusUnreachable": {
+        "title": "蓝牙服务无法访问",
+        "fix": "启动蓝牙服务（例如 systemctl start bluetooth）并检查该应用程序是否可以与系统总线通信。"
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} 正在使用 USB 串口",
+        "fix": "首先断开其他协议的连接，或切换到它。一台 USB 收音机只能在一处打开。"
+      },
+      "serialDualPort": {
+        "title": "该适配器显示两个串行端口",
+        "fix": "选择无线电的数据端口。如果错误，请选择串行列表中的其他端口。"
+      },
+      "rnsdExternalRunning": {
+        "title": "另一个 Reticulum 程序正在该计算机上运行",
+        "fix": "停止系统 rnsd 或共享其实例，因此它不保留 Mesh Client 所需的网络或串行端口。"
       }
+    },
+    "actionFailed": "该修复不起作用。手动尝试上述步骤。",
+    "actions": {
+      "repairDevice": "删除并重新配对此无线电",
+      "clearBleHold": "清除蓝牙维修保留",
+      "switchToSiblingPort": "使用应答的端口",
+      "reselectSerial": "选择 USB 串口",
+      "switchProtocolTab": "使用端口转至协议",
+      "restartReticulumStack": "重新启动 Reticulum 堆栈"
+    },
+    "host": {
+      "logSummary": "最近的日志：{{errors}} 错误和 {{warnings}} 警告。打开“日志”面板并选择“分析”以获取详细信息。",
+      "snapshotWarnings": "支持快照标记的问题：{{count}}。在您的报告中包含支持包。"
+    },
+    "report": {
+      "heading": "报告此问题",
+      "stepCapture": "启动上面的连接调试捕获。",
+      "stepReproduce": "在捕获打开时重现问题。",
+      "stepExport": "从应用程序、支持导出 GitHub。",
+      "stepAttach": "将 zip 附加到您的报告并粘贴 Discord 摘要。"
+    },
+    "exportPrompt": {
+      "title": "此导出可能不包括连接调试",
+      "body": "连接问题需要调试捕获：开始 10 分钟捕获，重现问题，然后再次导出。",
+      "startCapture": "开始捕捉",
+      "startCaptureAria": "导出前开始 10 分钟的连接调试捕获",
+      "exportAnyway": "无论如何都要导出",
+      "exportAnywayAria": "导出支持包，无需连接调试捕获"
     }
   }
 }

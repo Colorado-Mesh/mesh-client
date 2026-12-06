@@ -390,6 +390,7 @@ import {
   takHeaderVariant,
 } from './lib/connectionHeaderStatus';
 import { statusBarTransportLabel, takStatusBarLabels } from './lib/connectionPanelLabels';
+import { registerGlobalTroubleshooterActions } from './lib/connectionTroubleshooterActions';
 import { DEFAULT_APP_SETTINGS_SHARED } from './lib/defaultAppSettings';
 import { resolveDetailModalProtocol } from './lib/detailModalProtocol';
 import {
@@ -3412,6 +3413,19 @@ function AppContent() {
 
     handleProtocolChange(fallback);
   }, [enabledProtocols, protocol, handleProtocolChange]);
+
+  // Troubleshooter "switch to the protocol that holds the port": the finding detail is the
+  // holding protocol id. Only enabled protocols are valid targets.
+  useEffect(
+    () =>
+      registerGlobalTroubleshooterActions({
+        switch_protocol_tab: (target) => {
+          const next = REGISTERED_MESH_PROTOCOLS.find((p) => p === target);
+          if (next && enabledProtocols.includes(next)) handleProtocolChange(next);
+        },
+      }),
+    [enabledProtocols, handleProtocolChange],
+  );
 
   // ─── First-run wizard (issue #1542) ───────────────────────────────────────
   const firstRunPickerOpen = useFirstRunWizardStore((s) => s.pickerOpen);

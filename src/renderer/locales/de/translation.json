@@ -2070,7 +2070,15 @@
       "zeroRxAdvisory": "Mit dem Broker verbunden, aber es sind noch keine Nachrichten eingetroffen. Überprüfen Sie das Themenpräfix, die Anmeldeinformationen und Berechtigungen des Brokers und stellen Sie sicher, dass in Ihrer Region oder Ihrem Kanal aktiver Datenverkehr vorhanden ist."
     },
     "reticulumSidecarUnresponsive": "Reticulum-Stapel antwortet nicht.",
-    "reticulumSidecarUnresponsiveSince": "Reticulum-Stapel hat seit {{when}} nicht geantwortet."
+    "reticulumSidecarUnresponsiveSince": "Reticulum-Stapel hat seit {{when}} nicht geantwortet.",
+    "savedDevicesBadge": {
+      "inUse": "Wird verwendet von {{protocols}}",
+      "windowsUnpaired": "Nicht gepaart in Windows. Koppeln Sie das Radio erneut, um die Verbindung wiederherzustellen.",
+      "windowsNeedsRepair": "Windows muss dieses Radio erneut koppeln, bevor es erneut eine Verbindung herstellen kann.",
+      "reconnectingRetry": "Erneut verbinden · Versuch {{attempt}} von {{max}} · Nächster in {{seconds}} s",
+      "exhausted": "Nach {{max}} Versuchen gestoppt. Überprüfen Sie, ob das Funkgerät mit Strom versorgt wird und sich in Reichweite befindet, und drücken Sie dann auf „Erneut verbinden“.",
+      "lastFailure": "Letzter Versuch fehlgeschlagen: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Mitglieder konnten nicht geladen werden: {{message}}",
@@ -9833,7 +9841,9 @@
       "done": "Erfasste {{count}}-Verbindungs-Debugzeilen. Fügen Sie das Support-Paket Ihrem Bericht bei.",
       "start": "Verbindungsdebug erfassen (10 Min.)",
       "startAria": "Starten Sie die 10-minütige Verbindungs-Debug-Erfassung",
-      "failed": "Die Verbindungs-Debug-Erfassung konnte nicht gestartet werden."
+      "failed": "Die Verbindungs-Debug-Erfassung konnte nicht gestartet werden.",
+      "extend": "Erfassung um 10 Minuten verlängern",
+      "extendAria": "Verlängern Sie die Verbindungs-Debug-Erfassung um 10 Minuten"
     },
     "checksHeading": "Schecks",
     "running": "Überprüfung...",
@@ -9853,7 +9863,9 @@
       "tcpPort": "Netzwerkport",
       "tcpSiblingPorts": "Andere Ports auf diesem Host",
       "udpPortBind": "UDP-Port",
-      "bleAdapter": "Bluetooth-Adapter"
+      "bleAdapter": "Bluetooth-Adapter",
+      "serialGroupMembership": "USB Seriengruppe",
+      "bleDbus": "Bluetooth-Dienst (D-Bus)"
     },
     "status": {
       "ok": "OK",
@@ -9933,7 +9945,51 @@
       "reconnectExhausted": {
         "title": "Die automatische Wiederherstellung der Verbindung wurde aufgegeben",
         "fix": "Überprüfen Sie das Funkgerät und wählen Sie dann „Verbinden“, um einen neuen Versuch zu starten."
+      },
+      "bleDbusUnreachable": {
+        "title": "Der Bluetooth-Dienst ist nicht erreichbar",
+        "fix": "Starten Sie den Bluetooth-Dienst (z. B. systemctl start bluetooth) und prüfen Sie, ob diese App mit dem Systembus kommunizieren kann."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} verwendet den seriellen Port USB",
+        "fix": "Trennen Sie zuerst das andere Protokoll oder wechseln Sie zu diesem. Ein USB-Radio kann nur an einer Stelle geöffnet sein."
+      },
+      "serialDualPort": {
+        "title": "Dieser Adapter verfügt über zwei serielle Ports",
+        "fix": "Wählen Sie den Datenanschluss des Radios. Wenn es der falsche ist, wählen Sie den anderen Port in der seriellen Liste."
+      },
+      "rnsdExternalRunning": {
+        "title": "Auf diesem Computer wird ein anderes Reticulum-Programm ausgeführt",
+        "fix": "Stoppen Sie den System-RNSD oder geben Sie seine Instanz frei, damit er nicht über die Netzwerk- oder seriellen Ports verfügt, die der Mesh-Client benötigt."
       }
+    },
+    "actionFailed": "Dieser Fix hat nicht funktioniert. Probieren Sie die oben genannten Schritte manuell aus.",
+    "actions": {
+      "repairDevice": "Entfernen Sie dieses Radio und koppeln Sie es erneut",
+      "clearBleHold": "Löschen Sie die Bluetooth-Reparatursperre",
+      "switchToSiblingPort": "Benutzen Sie den Port, der antwortet",
+      "reselectSerial": "Wählen Sie einen seriellen Port USB",
+      "switchProtocolTab": "Gehen Sie über den Port zum Protokoll",
+      "restartReticulumStack": "Starten Sie den Reticulum-Stack neu"
+    },
+    "host": {
+      "logSummary": "Aktuelles Protokoll: {{errors}} Fehler und {{warnings}} Warnungen. Öffnen Sie den Bereich „Protokoll“ und wählen Sie „Analysieren“, um Einzelheiten anzuzeigen.",
+      "snapshotWarnings": "Support-Snapshot-gekennzeichnete Probleme: {{count}}. Fügen Sie Ihrem Bericht ein Support-Paket hinzu."
+    },
+    "report": {
+      "heading": "Melden Sie dieses Problem",
+      "stepCapture": "Starten Sie die Verbindungs-Debug-Erfassung oben.",
+      "stepReproduce": "Reproduzieren Sie das Problem, während die Erfassung aktiviert ist.",
+      "stepExport": "Export für GitHub aus App, Support.",
+      "stepAttach": "Hängen Sie die ZIP-Datei an Ihren Bericht an und fügen Sie die Discord-Zusammenfassung ein."
+    },
+    "exportPrompt": {
+      "title": "Dieser Export beinhaltet möglicherweise kein Verbindungsdebug",
+      "body": "Verbindungsprobleme erfordern eine Debug-Erfassung: Starten Sie eine 10-minütige Erfassung, reproduzieren Sie das Problem und exportieren Sie dann erneut.",
+      "startCapture": "Starten Sie die Aufnahme",
+      "startCaptureAria": "Beginnen Sie vor dem Export mit der 10-minütigen Verbindungs-Debug-Erfassung",
+      "exportAnyway": "Exportieren Sie trotzdem",
+      "exportAnywayAria": "Exportieren Sie das Support-Paket ohne eine Verbindungs-Debug-Erfassung"
     }
   }
 }

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { bundledWllamaThreadCount } from '@/renderer/lib/aiWorkerHost';
@@ -8,10 +8,15 @@ import {
   sampleCoiMemoryNow,
   subscribeCoiMemorySnapshot,
 } from '@/renderer/lib/coiMemorySampler';
+import {
+  latestConnectionFailureAt,
+  shouldPromptForConnectionCapture,
+} from '@/renderer/lib/connectionCapturePrompt';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { resolveMemoryProfile } from '@/renderer/lib/memoryProfile';
 import { buildRendererMemorySparklineSegments } from '@/renderer/lib/rendererMemorySparkline';
 import { getRendererTimingsSnapshot } from '@/renderer/lib/rendererTimings';
+import { useConnectionDiagnosticsStore } from '@/renderer/stores/connectionDiagnosticsStore';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 import type { SupportBundleMode } from '@/shared/support-bundle.types';
 
@@ -32,6 +37,38 @@ function formatSignedMemory(bytes: number, formatMemory: (bytes: number) => stri
 
 export function AppSupportSection({ exporting, onExport }: AppSupportSectionProps) {
   const { t, i18n } = useTranslation();
+  const [capturePrompt, setCapturePrompt] = useState(false);
+
+  const handleExportGithub = useCallback(async (): Promise<void> => {
+    let promptNeeded = false;
+    try {
+      const failureAt = latestConnectionFailureAt(
+        useConnectionDiagnosticsStore.getState().byProtocol,
+      );
+      if (failureAt !== null) {
+        const capture = await window.electronAPI.log.getConnectionDebugCaptureStatus();
+        promptNeeded = shouldPromptForConnectionCapture(failureAt, capture, Date.now());
+      }
+    } catch (err) {
+      // Never block an export on the capture check.
+      console.debug('[AppSupportSection] capture check failed:', err);
+    }
+    if (promptNeeded) {
+      setCapturePrompt(true);
+      return;
+    }
+    await onExport('github');
+  }, [onExport]);
+
+  const handleStartCaptureFromPrompt = useCallback(async (): Promise<void> => {
+    try {
+      await window.electronAPI.log.startConnectionDebugCapture();
+    } catch (err) {
+      console.debug('[AppSupportSection] start capture failed:', err);
+    }
+    setCapturePrompt(false);
+  }, []);
+
   const memory = useSyncExternalStore(subscribeCoiMemorySnapshot, getCoiMemorySnapshot);
   const use24Hour = useTimeFormatStore((state) => state.use24HourTime);
   const latest = memory.samples.at(-1);
@@ -87,12 +124,47 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
               type="button"
               aria-label={t('appPanel.exportForGitHub')}
               disabled={exporting !== null}
-              onClick={() => void onExport('github')}
+              onClick={() => void handleExportGithub()}
               className={buttonClassName('primary', 'md')}
             >
               {exporting === 'github' ? t('common.loading') : t('appPanel.exportForGitHubButton')}
             </button>
             <p className="text-muted text-xs">{t('appPanel.exportForGitHubDesc')}</p>
+            {capturePrompt ? (
+              <div
+                role="group"
+                aria-label={t('connectionTroubleshooter.exportPrompt.title')}
+                className="border-ink-700 rounded-card space-y-2 border p-3"
+              >
+                <p className="text-ink-200 text-xs font-semibold">
+                  {t('connectionTroubleshooter.exportPrompt.title')}
+                </p>
+                <p className="text-muted text-xs">
+                  {t('connectionTroubleshooter.exportPrompt.body')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={buttonClassName('primary', 'sm')}
+                    aria-label={t('connectionTroubleshooter.exportPrompt.startCaptureAria')}
+                    onClick={() => void handleStartCaptureFromPrompt()}
+                  >
+                    {t('connectionTroubleshooter.exportPrompt.startCapture')}
+                  </button>
+                  <button
+                    type="button"
+                    className={buttonClassName('secondary', 'sm')}
+                    aria-label={t('connectionTroubleshooter.exportPrompt.exportAnywayAria')}
+                    onClick={() => {
+                      setCapturePrompt(false);
+                      void onExport('github');
+                    }}
+                  >
+                    {t('connectionTroubleshooter.exportPrompt.exportAnyway')}
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
           <div data-setting-anchor="app.support.exportForDeveloper" className="space-y-2">
             <button

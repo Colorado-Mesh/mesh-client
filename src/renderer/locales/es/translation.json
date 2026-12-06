@@ -2070,7 +2070,15 @@
       "zeroRxAdvisory": "Conectado con el corredor pero aún no han llegado mensajes. Verifique el prefijo del tema, las credenciales y permisos del corredor y que su región o canal tenga tráfico activo."
     },
     "reticulumSidecarUnresponsive": "La pila Reticulum no responde.",
-    "reticulumSidecarUnresponsiveSince": "La pila Reticulum no ha respondido desde {{when}}."
+    "reticulumSidecarUnresponsiveSince": "La pila Reticulum no ha respondido desde {{when}}.",
+    "savedDevicesBadge": {
+      "inUse": "En uso por {{protocols}}",
+      "windowsUnpaired": "No emparejado en Windows. Empareje la radio nuevamente para volver a conectarla.",
+      "windowsNeedsRepair": "Windows necesita emparejar esta radio nuevamente antes de poder volver a conectarse.",
+      "reconnectingRetry": "Reconectando · intento {{attempt}} de {{max}} · siguiente en {{seconds}} s",
+      "exhausted": "Se detuvo después de {{max}} intentos. Verifique que la radio esté encendida y dentro del alcance, luego presione Reconectar.",
+      "lastFailure": "Último intento fallido: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "No se han podido cargar los miembros: {{message}}",
@@ -9833,7 +9841,9 @@
       "done": "Líneas de depuración de conexión {{count}} capturadas. Adjunte el paquete de soporte a su informe.",
       "start": "Capturar depuración de conexión (10 min)",
       "startAria": "Iniciar captura de depuración de conexión de 10 minutos",
-      "failed": "No se pudo iniciar la captura de depuración de la conexión."
+      "failed": "No se pudo iniciar la captura de depuración de la conexión.",
+      "extend": "Ampliar la captura 10 min.",
+      "extendAria": "Ampliar la captura de depuración de conexión en 10 minutos"
     },
     "checksHeading": "cheques",
     "running": "De cheques...",
@@ -9853,7 +9863,9 @@
       "tcpPort": "Puerto de red",
       "tcpSiblingPorts": "Otros puertos en este host",
       "udpPortBind": "Puerto UDP",
-      "bleAdapter": "adaptador bluetooth"
+      "bleAdapter": "adaptador bluetooth",
+      "serialGroupMembership": "USB grupo de serie",
+      "bleDbus": "Servicio Bluetooth (D-Bus)"
     },
     "status": {
       "ok": "DE ACUERDO",
@@ -9933,7 +9945,51 @@
       "reconnectExhausted": {
         "title": "La reconexión automática se rindió",
         "fix": "Verifique la radio, luego elija Conectar para iniciar un nuevo intento."
+      },
+      "bleDbusUnreachable": {
+        "title": "El servicio Bluetooth no es accesible.",
+        "fix": "Inicie el servicio Bluetooth (por ejemplo systemctl start bluetooth) y verifique que esta aplicación pueda comunicarse con el bus del sistema."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} está usando el puerto serie USB",
+        "fix": "Primero desconecte el otro protocolo o cámbielo. Una radio USB solo puede estar abierta en un lugar."
+      },
+      "serialDualPort": {
+        "title": "Este adaptador muestra dos puertos serie.",
+        "fix": "Elija el puerto de datos de la radio. Si es el incorrecto, elija el otro puerto en la lista de serie."
+      },
+      "rnsdExternalRunning": {
+        "title": "Otro programa Reticulum se está ejecutando en esta computadora",
+        "fix": "Detenga el rnsd del sistema o comparta su instancia, para que no contenga la red o los puertos serie que Mesh Client necesita."
       }
+    },
+    "actionFailed": "Esa solución no funcionó. Pruebe los pasos anteriores manualmente.",
+    "actions": {
+      "repairDevice": "Retire y vuelva a emparejar esta radio",
+      "clearBleHold": "Borrar la retención de reparación de Bluetooth",
+      "switchToSiblingPort": "Utilice el puerto que responde",
+      "reselectSerial": "Elija un puerto serie USB",
+      "switchProtocolTab": "Ir al protocolo usando el puerto.",
+      "restartReticulumStack": "Reinicie la pila Reticulum"
+    },
+    "host": {
+      "logSummary": "Registro reciente: {{errors}} errores y {{warnings}} advertencias. Abra el panel Registro y elija Analizar para obtener más detalles.",
+      "snapshotWarnings": "Problemas marcados con instantáneas de soporte: {{count}}. Incluya un paquete de soporte en su informe."
+    },
+    "report": {
+      "heading": "Reportar este problema",
+      "stepCapture": "Inicie la captura de depuración de conexión anterior.",
+      "stepReproduce": "Reproduzca el problema mientras la captura está activa.",
+      "stepExport": "Exportar para GitHub desde la aplicación, soporte.",
+      "stepAttach": "Adjunte el zip a su informe y pegue el resumen Discord."
+    },
+    "exportPrompt": {
+      "title": "Es posible que esta exportación no incluya la depuración de la conexión.",
+      "body": "Los problemas de conexión requieren una captura de depuración: inicie una captura de 10 minutos, reproduzca el problema y luego exporte nuevamente.",
+      "startCapture": "Iniciar captura",
+      "startCaptureAria": "Inicie la captura de depuración de conexión de 10 minutos antes de exportar",
+      "exportAnyway": "Exportar de todos modos",
+      "exportAnywayAria": "Exportar el paquete de soporte sin una captura de depuración de conexión"
     }
   }
 }

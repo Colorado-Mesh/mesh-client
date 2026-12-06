@@ -108,6 +108,7 @@ import {
   runConnectionPanelStorageMigrations,
 } from '../lib/connectionPanelStorageMigrations';
 import { reconnectProgressForTile } from '../lib/connectionReconnectProgress';
+import { registerTroubleshooterActions } from '../lib/connectionTroubleshooterActions';
 import { connectStageIdFromKey } from '../lib/connectStages';
 import type { FirmwareCheckResult } from '../lib/firmwareCheck';
 import {
@@ -255,6 +256,7 @@ import {
   ConnectionStatusTiles,
   type ConnectionTakSummary,
 } from './connection/ConnectionStatusTiles';
+import { SavedDeviceLiveBadge } from './connection/SavedDeviceLiveBadge';
 import ConnectionBatteryGauge from './ConnectionBatteryGauge';
 import ConnectionLinkMeter from './ConnectionLinkMeter';
 import { ConnectionTroubleshooterCard } from './ConnectionTroubleshooterCard';
@@ -415,6 +417,7 @@ function resolveTroubleshooterTarget(protocol: MeshProtocol): ConnectionPrefligh
   if (!last) return null;
   switch (last.type) {
     case 'ble':
+      return { transport: 'ble', ...(last.bleDeviceId ? { peripheralId: last.bleDeviceId } : {}) };
     case 'serial':
     case 'udp':
       return { transport: last.type };
@@ -2030,6 +2033,37 @@ function LoraConnectionPanelImpl({
     setConnectionStage('connectionPanel.stageEnterPinPair');
     console.debug('[ConnectionPanel] handleRePair END');
   }, [protocol, t]);
+
+  // One-click fixes the troubleshooter can offer for this protocol tab (see
+  // `connectionTroubleshooterActions.ts`). Each one reuses an existing panel behavior.
+  useEffect(
+    () =>
+      registerTroubleshooterActions(protocol, {
+        repair_device: () => {
+          handleRePair();
+        },
+        reselect_serial: () => {
+          setConnectionType('serial');
+        },
+        switch_to_sibling_port: (portText) => {
+          const port = clampTcpPort(portText ?? '', 0);
+          if (!port) return;
+          if (protocol === 'meshtastic') {
+            const host = parseTcpAddress(connectionType === 'tcp' ? tcpAddress : httpAddress).host;
+            if (port === 80) {
+              setHttpAddress(host);
+              setConnectionType('http');
+            } else {
+              setTcpAddress(`${host}:${port}`);
+              setConnectionType('tcp');
+            }
+            return;
+          }
+          setTcpPortStr(String(port));
+        },
+      }),
+    [protocol, handleRePair, connectionType, tcpAddress, httpAddress],
+  );
 
   const connectSelectedBleDevice = useCallback(
     async (deviceId: string) => {
@@ -4848,6 +4882,10 @@ function LoraConnectionPanelImpl({
   // disconnected view so Reconnect is not duplicated under the spinner.
   const showSavedDevices =
     connectionHistory.length > 0 && (isConnected || (!connecting && !isAutoConnecting));
+  const mostRecentSavedId = connectionHistory.reduce<SavedConnection | null>(
+    (best, entry) => (best === null || entry.lastUsedAt > best.lastUsedAt ? entry : best),
+    null,
+  )?.id;
   const savedDevicesSection = showSavedDevices ? (
     <div
       data-setting-anchor="connection.savedDevices"
@@ -4901,15 +4939,15 @@ function LoraConnectionPanelImpl({
                 {metaParts.length > 0 ? (
                   <p className="text-ink-300 text-xs">{metaParts.join(' · ')}</p>
                 ) : null}
-                {savedRowReconnecting && reconnectTileDetail ? (
-                  <p
-                    role="status"
-                    aria-live="polite"
-                    className="text-xs font-medium text-orange-300"
-                  >
-                    {reconnectTileDetail}
-                  </p>
-                ) : null}
+                <SavedDeviceLiveBadge
+                  protocol={protocol}
+                  entryType={entry.type}
+                  bleConnectId={entry.type === 'ble' ? resolveSavedBleConnectId(entry) : null}
+                  isActive={isActiveSavedConnection(entry, liveSessionEndpoint, protocol)}
+                  isMostRecent={entry.id === mostRecentSavedId}
+                  connected={state.status === 'connected' || state.status === 'configured'}
+                  fallbackReconnectDetail={savedRowReconnecting ? reconnectTileDetail : null}
+                />
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {savedRowShowsConnected ? (

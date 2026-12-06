@@ -11,6 +11,7 @@ import {
   type ConnectionPreflightRequest,
   type ConnectionPreflightResult,
   PREFLIGHT_DEFAULT_UDP_PORT,
+  PREFLIGHT_SERIAL_GROUPS,
   PREFLIGHT_SIBLING_TCP_PORTS,
   type PreflightCheck,
   type PreflightTransport,
@@ -44,6 +45,10 @@ export interface ConnectionPreflightProbes {
   probeTcp: (host: string, port: number, timeoutMs: number) => Promise<TcpProbeOutcome>;
   /** `free` when the UDP port can be bound; `in_use` on EADDRINUSE. */
   probeUdpBind: (port: number) => Promise<'free' | 'in_use' | 'error'>;
+  /** Names of the groups this process belongs to (Linux). Omitted → group check is skipped. */
+  listUserGroups?: () => string[];
+  /** True when the path exists (Linux system D-Bus socket). Omitted → D-Bus check is skipped. */
+  pathExists?: (target: string) => boolean;
   /** Optional BLE adapter check (wired to the GATT sidecar). Omitted → skipped. */
   probeBleAdapter?: () => Promise<{ ok: boolean; code: string }>;
 }
@@ -90,6 +95,44 @@ function checkSerial(probes: ConnectionPreflightProbes): PreflightCheck {
     code: 'serial_device_accessible',
     detail: String(readable.length),
   };
+}
+
+/**
+ * Linux only, and only worth asking when the device nodes were not accessible: tells a missing
+ * group (`usermod -aG dialout`) apart from a Flatpak sandbox or udev rule problem.
+ */
+function checkSerialGroups(probes: ConnectionPreflightProbes): PreflightCheck | null {
+  if (probes.platform !== 'linux' || !probes.listUserGroups) return null;
+  if (probes.env.FLATPAK_ID) {
+    return { id: 'serial_group_membership', status: 'skipped', code: 'flatpak_sandbox' };
+  }
+  const groups = probes.listUserGroups();
+  const member = PREFLIGHT_SERIAL_GROUPS.filter((g) => groups.includes(g));
+  if (member.length > 0) {
+    return {
+      id: 'serial_group_membership',
+      status: 'ok',
+      code: 'serial_group_member',
+      detail: member.join(','),
+    };
+  }
+  return {
+    id: 'serial_group_membership',
+    status: 'fail',
+    code: 'serial_group_missing',
+    detail: PREFLIGHT_SERIAL_GROUPS.join('/'),
+  };
+}
+
+/** The BlueZ stack is reached over the system D-Bus; no socket means GATT cannot work. */
+const LINUX_SYSTEM_DBUS_SOCKET = '/var/run/dbus/system_bus_socket';
+
+function checkLinuxDbus(probes: ConnectionPreflightProbes): PreflightCheck | null {
+  if (probes.platform !== 'linux' || !probes.pathExists) return null;
+  if (probes.env.DBUS_SYSTEM_BUS_ADDRESS || probes.pathExists(LINUX_SYSTEM_DBUS_SOCKET)) {
+    return { id: 'ble_dbus', status: 'ok', code: 'dbus_reachable' };
+  }
+  return { id: 'ble_dbus', status: 'fail', code: 'dbus_unreachable' };
 }
 
 async function checkMdns(
@@ -196,9 +239,16 @@ export async function runConnectionPreflight(
   const port = request.port ?? defaultPort(protocol, transport);
 
   if (transport === 'serial') {
-    checks.push(checkSerial(probes));
+    const serial = checkSerial(probes);
+    checks.push(serial);
+    if (serial.status === 'fail') {
+      const groups = checkSerialGroups(probes);
+      if (groups) checks.push(groups);
+    }
   }
   if (transport === 'ble') {
+    const dbus = checkLinuxDbus(probes);
+    if (dbus) checks.push(dbus);
     checks.push(await checkBle(probes));
   }
   if (transport === 'udp' && port !== undefined) {
@@ -218,6 +268,16 @@ export async function runConnectionPreflight(
   return { platform: probes.platform, checkedAt: now(), checks };
 }
 
+/** Group names (from `/etc/group` text) for the numeric ids this process belongs to. */
+export function userGroupNames(etcGroup: string, gids: readonly number[]): string[] {
+  const names: string[] = [];
+  for (const line of etcGroup.split('\n')) {
+    const [name, , gid] = line.split(':');
+    if (name && gid !== undefined && gids.includes(Number(gid))) names.push(name);
+  }
+  return names;
+}
+
 /** Default probes backed by the real OS. Exported for the IPC wiring and for tests of defaults. */
 export function createDefaultConnectionPreflightProbes(
   deps: {
@@ -230,6 +290,15 @@ export function createDefaultConnectionPreflightProbes(
     platform: deps.platform ?? process.platform,
     env: deps.env ?? process.env,
     probeBleAdapter: deps.probeBleAdapter,
+    pathExists: (target) => fs.existsSync(target),
+    listUserGroups: () => {
+      try {
+        return userGroupNames(fs.readFileSync('/etc/group', 'utf8'), process.getgroups?.() ?? []);
+      } catch (err) {
+        logCaughtDebug('connection-preflight list groups', err);
+        return [];
+      }
+    },
     listSerialDevices: () => {
       try {
         return fs

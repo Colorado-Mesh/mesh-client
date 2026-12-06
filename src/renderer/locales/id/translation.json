@@ -2070,7 +2070,15 @@
       "zeroRxAdvisory": "Terhubung ke broker tetapi belum ada pesan yang masuk. Periksa awalan topik, kredensial dan izin broker, dan apakah wilayah atau saluran Anda memiliki lalu lintas aktif."
     },
     "reticulumSidecarUnresponsive": "Reticulum tumpukan tidak merespons.",
-    "reticulumSidecarUnresponsiveSince": "Reticulum tumpukan belum merespons sejak {{when}}."
+    "reticulumSidecarUnresponsiveSince": "Reticulum tumpukan belum merespons sejak {{when}}.",
+    "savedDevicesBadge": {
+      "inUse": "Sedang digunakan oleh {{protocols}}",
+      "windowsUnpaired": "Tidak dipasangkan di Windows. Pasangkan kembali radio untuk menyambung kembali.",
+      "windowsNeedsRepair": "Windows perlu memasangkan radio ini lagi sebelum dapat tersambung kembali.",
+      "reconnectingRetry": "Menyambungkan kembali · coba {{attempt}} dari {{max}} · berikutnya dalam {{seconds}} dtk",
+      "exhausted": "Berhenti setelah {{max}} upaya. Periksa apakah radio sudah menyala dan berada dalam jangkauan, lalu tekan Sambungkan Kembali.",
+      "lastFailure": "Upaya terakhir gagal: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Gagal memuat anggota: {{message}}",
@@ -9839,7 +9847,9 @@
       "done": "Jalur debug koneksi {{count}} diambil. Lampirkan paket dukungan ke laporan Anda.",
       "start": "Tangkap debug koneksi (10 mnt)",
       "startAria": "Mulai pengambilan debug koneksi 10 menit",
-      "failed": "Tidak dapat memulai pengambilan debug koneksi."
+      "failed": "Tidak dapat memulai pengambilan debug koneksi.",
+      "extend": "Perpanjang pengambilan 10 menit",
+      "extendAria": "Perpanjang pengambilan debug koneksi selama 10 menit"
     },
     "checksHeading": "Cek",
     "running": "Memeriksa...",
@@ -9859,7 +9869,9 @@
       "tcpPort": "Pelabuhan jaringan",
       "tcpSiblingPorts": "Port lain di host ini",
       "udpPortBind": "pelabuhan UDP",
-      "bleAdapter": "Adaptor Bluetooth"
+      "bleAdapter": "Adaptor Bluetooth",
+      "serialGroupMembership": "USB grup serial",
+      "bleDbus": "Layanan Bluetooth (D-Bus)"
     },
     "status": {
       "ok": "OKE",
@@ -9939,7 +9951,51 @@
       "reconnectExhausted": {
         "title": "Sambungan ulang otomatis menyerah",
         "fix": "Periksa radio, lalu pilih Hubungkan untuk memulai upaya baru."
+      },
+      "bleDbusUnreachable": {
+        "title": "Layanan Bluetooth tidak dapat dijangkau",
+        "fix": "Mulai layanan Bluetooth (misalnya systemctl mulai bluetooth) dan periksa apakah aplikasi ini dapat berbicara dengan bus sistem."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} menggunakan port serial USB",
+        "fix": "Putuskan sambungan protokol lain terlebih dahulu, atau alihkan ke protokol tersebut. Satu radio USB hanya dapat dibuka di satu tempat."
+      },
+      "serialDualPort": {
+        "title": "Adaptor ini menunjukkan dua port serial",
+        "fix": "Pilih port data radio. Jika salah, pilih port lain di daftar serial."
+      },
+      "rnsdExternalRunning": {
+        "title": "Program Reticulum lain sedang berjalan di komputer ini",
+        "fix": "Hentikan rnsd sistem atau bagikan instance-nya, sehingga tidak menampung jaringan atau port serial yang dibutuhkan Klien Mesh."
       }
+    },
+    "actionFailed": "Perbaikan itu tidak berhasil. Coba langkah di atas secara manual.",
+    "actions": {
+      "repairDevice": "Lepas dan pasangkan kembali radio ini",
+      "clearBleHold": "Hapus penahan perbaikan Bluetooth",
+      "switchToSiblingPort": "Gunakan port yang menjawab",
+      "reselectSerial": "Pilih port serial USB",
+      "switchProtocolTab": "Buka protokol menggunakan port",
+      "restartReticulumStack": "Mulai ulang tumpukan Reticulum"
+    },
+    "host": {
+      "logSummary": "Log terkini: kesalahan {{errors}} dan peringatan {{warnings}}. Buka panel Log dan pilih Analisis untuk detailnya.",
+      "snapshotWarnings": "Mendukung masalah yang ditandai dengan snapshot: {{count}}. Sertakan paket dukungan dalam laporan Anda."
+    },
+    "report": {
+      "heading": "Laporkan masalah ini",
+      "stepCapture": "Mulai pengambilan debug koneksi di atas.",
+      "stepReproduce": "Reproduksi masalah saat pengambilan gambar aktif.",
+      "stepExport": "Ekspor untuk GitHub dari Aplikasi, Dukungan.",
+      "stepAttach": "Lampirkan zip ke laporan Anda dan tempelkan ringkasan Discord."
+    },
+    "exportPrompt": {
+      "title": "Ekspor ini mungkin tidak menyertakan debug koneksi",
+      "body": "Masalah koneksi memerlukan rekaman debug: mulai rekaman 10 menit, ulangi masalahnya, lalu ekspor lagi.",
+      "startCapture": "Mulai menangkap",
+      "startCaptureAria": "Mulai pengambilan debug koneksi 10 menit sebelum mengekspor",
+      "exportAnyway": "Tetap ekspor",
+      "exportAnywayAria": "Ekspor paket dukungan tanpa pengambilan debug koneksi"
     }
   }
 }

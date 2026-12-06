@@ -8,16 +8,16 @@ MeshCom went from first transport to full parity across PRs [#1527–#1584](http
 
 ## 0. One-pass order
 
-| Phase | What lands together                                             | Exit check                                                                                              |
-| ----- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 1     | Upstream audit + non-goals (§7.1)                               | Every destination class, command, ACK, beacon, hardware id is in scope or written as non-goal           |
-| 2     | Registration spine (§1)                                         | App paints with the protocol enabled **and** with a live runtime; no first-paint crash                  |
-| 3     | Shell routing: tabs, detail modal, first-run, switcher (§2–3)   | Every shared control reaches the new protocol's actions, not another protocol's fallback                |
-| 4     | Transports + saved devices + wake (§4)                          | Serial, BLE, and claimed network transports connect, reconnect (shared runner, §4.6), and survive sleep |
-| 5     | Identity, destinations, persistence, outbound (§6)              | Restart preserves history, destinations, self ownership, favorites, and settled delivery state          |
-| 6     | Product parity: chat, radio, telemetry, map, diagnostics (§7–8) | Capability matrix walked; nothing is capability-on with dead UI behind it                               |
-| 7     | Ops, triage, docs, packaging (§9–11)                            | Hide/stop, firmware check, labels, support export, docs/nav, package metadata                           |
-| 8     | Gates and smoke (§12)                                           | `check:pr`, bundle budget, first-run E2E, and the support-export drill                                  |
+| Phase | What lands together                                             | Exit check                                                                                                                                     |
+| ----- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Upstream audit + non-goals (§7.1)                               | Every destination class, command, ACK, beacon, hardware id is in scope or written as non-goal                                                  |
+| 2     | Registration spine (§1)                                         | App paints with the protocol enabled **and** with a live runtime; no first-paint crash                                                         |
+| 3     | Shell routing: tabs, detail modal, first-run, switcher (§2–3)   | Every shared control reaches the new protocol's actions, not another protocol's fallback                                                       |
+| 4     | Transports + saved devices + wake (§4)                          | Serial, BLE, and claimed network transports connect, reconnect (shared runner, §4.6), survive sleep, and a failed connect shows a cause (§4.7) |
+| 5     | Identity, destinations, persistence, outbound (§6)              | Restart preserves history, destinations, self ownership, favorites, and settled delivery state                                                 |
+| 6     | Product parity: chat, radio, telemetry, map, diagnostics (§7–8) | Capability matrix walked; nothing is capability-on with dead UI behind it                                                                      |
+| 7     | Ops, triage, docs, packaging (§9–11)                            | Hide/stop, firmware check, labels, support export, docs/nav, package metadata                                                                  |
+| 8     | Gates and smoke (§12)                                           | `check:pr`, bundle budget, first-run E2E, and the support-export drill                                                                         |
 
 Prefer **one branch / one PR**. If you must stack, the registration spine must not merge before shell routing — TypeScript will accept a half-registered protocol, and the app will silently route to another stack.
 
@@ -329,8 +329,8 @@ Transport + codec parity is necessary but not sufficient. A protocol can decode 
   - `connectionTroubleshooter.test.ts`, `ConnectionTroubleshooterCard.test.tsx`, and `connectionDebugCapture.test.ts`, all with `it.each([...REGISTERED_MESH_PROTOCOLS])` where the behaviour is shared
 - **Connection test tiers** (cheapest first; add the new protocol to each tier it can reach):
   1. Unit and contract tests above (runs in `check:pr` and pre-commit).
-  2. Loopback TCP integration: [`tcp-bridge-loopback.test.ts`](../../src/main/ipc/tcp-bridge-loopback.test.ts) drives the real main-process bridge against a local socket. Run by the normal Vitest suite.
-  3. Electron connection smoke: [`e2e/connection-smoke.spec.ts`](../../e2e/connection-smoke.spec.ts) connects, drops the radio, checks the attempt counter, restarts the fake on the same port, and checks a manual disconnect stays disconnected. It uses `dropConnections()`, `stopListening()` and `resumeListening()` from the fake-radio fixtures (`e2e/fixtures/meshtastic-tcp-radio.ts`, `meshcore-radio.ts`) and has a path-gated PR job, [`e2e-connection-smoke.yaml`](../../.github/workflows/e2e-connection-smoke.yaml). Add a fixture and a scenario when the protocol has a TCP-reachable fake. Reticulum (sidecar) and MeshCom (UDP/serial/BLE) have none yet; their reconnect is covered by tiers 1-2 and the manual checklist below.
+  2. Loopback integration: [`tcp-bridge-loopback.test.ts`](../../src/main/ipc/tcp-bridge-loopback.test.ts) drives the real main-process TCP bridge against a local socket, and [`udp-bridge-loopback.test.ts`](../../src/main/ipc/udp-bridge-loopback.test.ts) drives the MeshCom EXTUDP bridge over real loopback datagrams (bind, write, inbound, link meter, same-port restart). Run by the normal Vitest suite.
+  3. Electron connection smoke: [`e2e/connection-smoke.spec.ts`](../../e2e/connection-smoke.spec.ts) connects, drops the radio, checks the attempt counter, restarts the fake on the same port, and checks a manual disconnect stays disconnected. It uses `dropConnections()`, `stopListening()` and `resumeListening()` from the fake-radio fixtures (`e2e/fixtures/meshtastic-tcp-radio.ts`, `meshcore-radio.ts`) and has a path-gated PR job, [`e2e-connection-smoke.yaml`](../../.github/workflows/e2e-connection-smoke.yaml). Add a fixture and a scenario when the protocol has a TCP-reachable fake. Reticulum (sidecar) and MeshCom (UDP/serial/BLE) have no Electron fake yet; MeshCom EXTUDP is covered by the tier 2 loopback test, and the rest by tier 1 and the manual checklist below.
   4. Packaged smoke: `e2e/packaged-artifact.spec.ts` runs the same drop-and-recover journey against a packaged build when `MESH_PACKAGED_EXECUTABLE` is set (see [renderer-origin-coi.md](renderer-origin-coi.md#test-an-actual-packaged-artifact)). Run it before a release on at least one OS; `release-preflight` does not build a package.
   5. Manual only (no CI can cover it): BLE bond/pairing and OS permission prompts, physical USB unplug/replug and sleep/wake, a real radio rebooting, EXTUDP on a real LAN node, a real `rnsd` on the host. Record the device and OS for each in the PR.
 - Path-gated pre-commit: staging `src/main/` runs `check:main-bundle`; staging English locale runs `i18n:auto-translate`; staging `src/shared/` runs `typecheck:strict-shared`.
@@ -362,7 +362,7 @@ Maintainers triage by protocol label and by **Export for GitHub** bundles. When 
 5. **Log ownership** — see §10.6; shared MQTT adapters need a distinct `logTag` (see MeshCom’s `[MeshCom MQTT]`).
 6. **Support-bundle README** — mention the new protocol in [`support-bundle.ts`](../../src/main/support-bundle.ts) GitHub/Developer README text and in [troubleshooting.md](../troubleshooting.md#reporting-bugs-export-for-github-app-tab) when documenting what maintainers read first.
 
-7. **Connection triage** — tag the protocol's connection log sources so `isConnectionLogLine` matches them, and keep the debug-snapshot `connectionTrace` bucket populated. The bug-report template asks reporters to capture connection debug first; the support manifest records `connectionDebugCapture` (active, deadline, lines captured) so triage can tell whether the log has the connection lines.
+7. **Connection triage** — tag the protocol's connection log sources so `isConnectionLogLine` matches them, and keep the debug-snapshot `connectionTrace` bucket populated. The bug-report template asks reporters to capture connection debug first; the support manifest records `connectionDebugCapture` (active, deadline, lines captured), `verboseLogging`, and `logTailDebugInfoLines` so triage can tell whether the log has the connection lines. The GitHub export prompts for a capture when the session recorded a connection failure outside any capture window.
 
 App logs (`mesh-client.log` / `.1`) already ship in every support zip; ownership tags and the debug-snapshot bucket are what make MeshCom (or a fifth protocol) triageable without grepping shared lines.
 

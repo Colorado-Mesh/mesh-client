@@ -897,6 +897,8 @@ export const appSurface: SettingsSearchSurface = {
     { path: 'src/renderer/components/MeshProfileSwitcher.tsx', sweepAllKeys: true },
   ],
   exempt: {
+    'connectionTroubleshooter.exportPrompt.*':
+      'Transient prompt shown when exporting a GitHub bundle after a connection failure; the export action is indexed',
     'aiSummary.bundledEngine': 'AI setting help, option, status or child action; parent is indexed',
     'aiSummary.cancel': 'AI setting help, option, status or child action; parent is indexed',
     'aiSummary.capacityHintChooseEngine':

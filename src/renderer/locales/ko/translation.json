@@ -2070,7 +2070,15 @@
       "zeroRxAdvisory": "브로커에 연결되었지만 아직 메시지가 도착하지 않았습니다. 주제 접두사, 브로커 자격 증명 및 권한을 확인하고 지역이나 채널에 활성 트래픽이 있는지 확인하세요."
     },
     "reticulumSidecarUnresponsive": "Reticulum 스택이 응답하지 않습니다.",
-    "reticulumSidecarUnresponsiveSince": "Reticulum 스택이 {{when}} 이후 응답하지 않았습니다."
+    "reticulumSidecarUnresponsiveSince": "Reticulum 스택이 {{when}} 이후 응답하지 않았습니다.",
+    "savedDevicesBadge": {
+      "inUse": "{{protocols}}에서 사용 중",
+      "windowsUnpaired": "Windows에서 페어링되지 않았습니다. 다시 연결하려면 라디오를 다시 페어링하세요.",
+      "windowsNeedsRepair": "Windows이 라디오를 다시 연결하려면 다시 페어링해야 합니다.",
+      "reconnectingRetry": "다시 연결 중 · {{max}} 중 {{attempt}} 시도 · {{seconds}}초 후에 다음 시도",
+      "exhausted": "{{max}} 시도 후에 중지되었습니다. 라디오에 전원이 켜져 있고 범위 내에 있는지 확인한 다음 다시 연결을 누릅니다.",
+      "lastFailure": "마지막 시도 실패: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "멤버를 로드하지 못했습니다: {{message}}",
@@ -9833,7 +9841,9 @@
       "done": "{{count}} 연결 디버그 라인을 캡처했습니다. 보고서에 지원 번들을 첨부하세요.",
       "start": "연결 디버그 캡처(10분)",
       "startAria": "10분 연결 디버그 캡처 시작",
-      "failed": "연결 디버그 캡처를 시작할 수 없습니다."
+      "failed": "연결 디버그 캡처를 시작할 수 없습니다.",
+      "extend": "캡처를 10분 연장",
+      "extendAria": "연결 디버그 캡처를 10분 연장"
     },
     "checksHeading": "체크 무늬",
     "running": "확인 중...",
@@ -9853,7 +9863,9 @@
       "tcpPort": "네트워크 포트",
       "tcpSiblingPorts": "이 호스트의 다른 포트",
       "udpPortBind": "UDP 포트",
-      "bleAdapter": "블루투스 어댑터"
+      "bleAdapter": "블루투스 어댑터",
+      "serialGroupMembership": "USB 연속 그룹",
+      "bleDbus": "블루투스 서비스(D-Bus)"
     },
     "status": {
       "ok": "좋아요",
@@ -9933,7 +9945,51 @@
       "reconnectExhausted": {
         "title": "자동 재연결이 포기되었습니다",
         "fix": "라디오를 확인한 다음 연결을 선택하여 새로운 시도를 시작하세요."
+      },
+      "bleDbusUnreachable": {
+        "title": "블루투스 서비스에 연결할 수 없습니다.",
+        "fix": "Bluetooth 서비스(예: systemctl start bluetooth)를 시작하고 이 앱이 시스템 버스와 통신할 수 있는지 확인하세요."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}}은(는) USB 직렬 포트를 사용하고 있습니다.",
+        "fix": "먼저 다른 프로토콜의 연결을 끊거나 해당 프로토콜로 전환하십시오. 하나의 USB 라디오는 한 장소에서만 열 수 있습니다."
+      },
+      "serialDualPort": {
+        "title": "이 어댑터에는 두 개의 직렬 포트가 표시됩니다.",
+        "fix": "라디오의 데이터 포트를 선택합니다. 잘못된 포트인 경우 직렬 목록에서 다른 포트를 선택하십시오."
+      },
+      "rnsdExternalRunning": {
+        "title": "이 컴퓨터에서 다른 Reticulum 프로그램이 실행 중입니다.",
+        "fix": "시스템 rnsd를 중지하거나 해당 인스턴스를 공유하여 Mesh Client에 필요한 네트워크 또는 직렬 포트를 보유하지 않도록 하십시오."
       }
+    },
+    "actionFailed": "그 수정은 작동하지 않았습니다. 위의 단계를 수동으로 시도해 보세요.",
+    "actions": {
+      "repairDevice": "이 라디오를 제거하고 다시 페어링하세요",
+      "clearBleHold": "Bluetooth 수리 보류 해제",
+      "switchToSiblingPort": "응답하는 포트를 사용하십시오.",
+      "reselectSerial": "USB 직렬 포트를 선택하세요.",
+      "switchProtocolTab": "포트를 사용하여 프로토콜로 이동",
+      "restartReticulumStack": "Reticulum 스택을 다시 시작합니다."
+    },
+    "host": {
+      "logSummary": "최근 로그: {{errors}} 오류 및 {{warnings}} 경고. 로그 패널을 열고 분석을 선택하여 자세한 내용을 확인하세요.",
+      "snapshotWarnings": "스냅샷 플래그가 지정된 문제 지원: {{count}}. 보고서에 지원 번들을 포함하세요."
+    },
+    "report": {
+      "heading": "이 문제를 신고하세요",
+      "stepCapture": "위에서 연결 디버그 캡처를 시작합니다.",
+      "stepReproduce": "캡처가 켜져 있는 동안 문제를 재현합니다.",
+      "stepExport": "앱, 지원에서 GitHub로 내보냅니다.",
+      "stepAttach": "보고서에 zip을 첨부하고 Discord 요약을 붙여넣으세요."
+    },
+    "exportPrompt": {
+      "title": "이 내보내기에는 연결 디버그가 포함되지 않을 수 있습니다.",
+      "body": "연결 문제에는 디버그 캡처가 필요합니다. 10분 캡처를 시작하고 문제를 재현한 다음 다시 내보냅니다.",
+      "startCapture": "캡처 시작",
+      "startCaptureAria": "내보내기 전에 10분간 연결 디버그 캡처를 시작하세요.",
+      "exportAnyway": "무시하고 내보내기",
+      "exportAnywayAria": "연결 디버그 캡처 없이 지원 번들 내보내기"
     }
   }
 }

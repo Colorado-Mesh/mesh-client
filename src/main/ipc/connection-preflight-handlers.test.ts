@@ -6,6 +6,7 @@ import {
   type ConnectionPreflightProbes,
   registerConnectionPreflightIpcHandlers,
   runConnectionPreflight,
+  userGroupNames,
 } from './connection-preflight-handlers';
 
 function baseProbes(overrides: Partial<ConnectionPreflightProbes> = {}): ConnectionPreflightProbes {
@@ -273,5 +274,100 @@ describe('registerConnectionPreflightIpcHandlers', () => {
     expect(result).toEqual({ ok: false, error: 'failed' });
     expect(debug).toHaveBeenCalled();
     debug.mockRestore();
+  });
+});
+
+describe('runConnectionPreflight Linux serial groups and BLE D-Bus', () => {
+  const noAccess = { listSerialDevices: () => ['/dev/ttyACM0'], canReadWrite: () => false };
+
+  it('explains a missing serial group when the device nodes are not accessible', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshtastic', transport: 'serial' },
+      baseProbes({ platform: 'linux', ...noAccess, listUserGroups: () => ['users', 'wheel'] }),
+    );
+    expect(report.checks.map((c) => `${c.id}:${c.code}`)).toEqual([
+      'serial_device_access:serial_device_not_accessible',
+      'serial_group_membership:serial_group_missing',
+    ]);
+  });
+
+  it('reports group membership when the user is already in dialout', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcom', transport: 'serial' },
+      baseProbes({ platform: 'linux', ...noAccess, listUserGroups: () => ['dialout'] }),
+    );
+    expect(report.checks[1]).toMatchObject({
+      id: 'serial_group_membership',
+      status: 'ok',
+      code: 'serial_group_member',
+      detail: 'dialout',
+    });
+  });
+
+  it('does not blame groups inside a Flatpak sandbox', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'serial' },
+      baseProbes({
+        platform: 'linux',
+        env: { FLATPAK_ID: 'org.coloradomesh.MeshClient' },
+        ...noAccess,
+        listUserGroups: () => [],
+      }),
+    );
+    expect(report.checks[1]).toMatchObject({ status: 'skipped', code: 'flatpak_sandbox' });
+  });
+
+  it('skips the group check when serial access works', async () => {
+    const listUserGroups = vi.fn(() => []);
+    const report = await runConnectionPreflight(
+      { protocol: 'meshtastic', transport: 'serial' },
+      baseProbes({
+        platform: 'linux',
+        listSerialDevices: () => ['/dev/ttyACM0'],
+        canReadWrite: () => true,
+        listUserGroups,
+      }),
+    );
+    expect(report.checks).toHaveLength(1);
+    expect(listUserGroups).not.toHaveBeenCalled();
+  });
+
+  it('checks the system D-Bus socket for Linux BLE and warns when it is missing', async () => {
+    const missing = await runConnectionPreflight(
+      { protocol: 'meshtastic', transport: 'ble' },
+      baseProbes({ platform: 'linux', pathExists: () => false }),
+    );
+    expect(missing.checks[0]).toMatchObject({
+      id: 'ble_dbus',
+      status: 'fail',
+      code: 'dbus_unreachable',
+    });
+    const present = await runConnectionPreflight(
+      { protocol: 'meshtastic', transport: 'ble' },
+      baseProbes({ platform: 'linux', pathExists: () => true }),
+    );
+    expect(present.checks[0]).toMatchObject({ id: 'ble_dbus', status: 'ok' });
+  });
+
+  it.each(['darwin', 'win32'])('never runs Linux-only checks on %s', async (platform) => {
+    const serial = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'serial' },
+      baseProbes({ platform, listUserGroups: vi.fn(() => []) }),
+    );
+    expect(serial.checks.map((c) => c.id)).toEqual(['serial_device_access']);
+    const ble = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'ble' },
+      baseProbes({ platform, pathExists: vi.fn(() => false) }),
+    );
+    expect(ble.checks.map((c) => c.id)).toEqual(['ble_adapter']);
+  });
+});
+
+describe('userGroupNames', () => {
+  it('maps numeric group ids to names from /etc/group text', () => {
+    const etcGroup = 'root:x:0:\ndialout:x:20:joey\nusers:x:100:\n';
+    expect(userGroupNames(etcGroup, [20, 100])).toEqual(['dialout', 'users']);
+    expect(userGroupNames(etcGroup, [999])).toEqual([]);
+    expect(userGroupNames('', [0])).toEqual([]);
   });
 });

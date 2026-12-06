@@ -7,7 +7,10 @@ import {
   createEmptyProtocolDiagnostics,
   type ProtocolConnectionDiagnostics,
 } from '../stores/connectionDiagnosticsStore';
+import type { ConnectionHostContext } from './connectionHostContext';
 import {
+  actionDetail,
+  actionForFinding,
   buildConnectionDiscordSummary,
   diagnoseConnection,
   redactSummaryText,
@@ -185,5 +188,152 @@ describe('redactSummaryText', () => {
     expect(redactSummaryText('peer 10.1.2.3 mac 00-11-22-33-44-55 code scan_busy')).toBe(
       'peer [ip] mac [mac] code scan_busy',
     );
+  });
+});
+
+describe('host-context findings and one-click actions', () => {
+  const host = (patch: Partial<ConnectionHostContext> = {}): ConnectionHostContext => ({
+    serialHolders: [],
+    bleScanOwner: null,
+    windowsPairState: null,
+    externalRnsd: null,
+    dualSerialPorts: false,
+    logErrors: 0,
+    logWarnings: 0,
+    snapshotWarningCodes: [],
+    ...patch,
+  });
+
+  it('names the protocol that holds the serial port and offers to switch to it', () => {
+    const findings = diagnoseConnection({
+      connected: false,
+      diagnostics: diagnostics(),
+      host: host({ serialHolders: ['meshcore'] }),
+    });
+    expect(findings[0]).toMatchObject({
+      id: 'serial_held_by_other_protocol',
+      source: 'host',
+      detail: 'meshcore',
+    });
+    expect(actionForFinding(findings[0], 'meshtastic')).toBe('switch_protocol_tab');
+    expect(actionDetail(findings[0])).toBe('meshcore');
+  });
+
+  it.each(['unpaired', 'blocked'] as const)('maps a Windows %s pair state to re-pair', (state) => {
+    const findings = diagnoseConnection({
+      connected: false,
+      diagnostics: diagnostics(),
+      host: host({ windowsPairState: state }),
+    });
+    expect(findings[0]?.id).toBe('ble_pairing_required');
+    expect(actionForFinding(findings[0], 'meshcore')).toBe('repair_device');
+  });
+
+  it('flags a busy BLE scan owner, dual serial ports, and a running system rnsd', () => {
+    const findings = diagnoseConnection({
+      connected: false,
+      diagnostics: diagnostics(),
+      host: host({
+        bleScanOwner: 'reticulum',
+        dualSerialPorts: true,
+        externalRnsd: { running: true, serialPorts: ['/dev/ttyACM0'] },
+      }),
+    });
+    expect(findings.map((f) => f.id).sort()).toEqual([
+      'ble_scan_busy',
+      'rnsd_external_running',
+      'serial_dual_port',
+    ]);
+    expect(findings.find((f) => f.id === 'rnsd_external_running')?.detail).toBe('serial');
+  });
+
+  it('ignores an idle host', () => {
+    expect(
+      diagnoseConnection({ connected: false, diagnostics: diagnostics(), host: host() }),
+    ).toEqual([]);
+  });
+
+  it('offers the sibling port, re-select, and clear-hold actions for their causes', () => {
+    const sibling = diagnoseConnection({
+      connected: false,
+      diagnostics: diagnostics(),
+      preflight: report([
+        { id: 'tcp_sibling_ports', status: 'warn', code: 'sibling_port_open', openPorts: [4403] },
+      ]),
+    })[0];
+    expect(actionForFinding(sibling, 'meshtastic')).toBe('switch_to_sibling_port');
+    expect(actionDetail(sibling)).toBe('4403');
+
+    const serial = diagnoseConnection({
+      connected: false,
+      diagnostics: diagnostics(),
+      preflight: report([
+        { id: 'serial_device_access', status: 'fail', code: 'serial_device_not_accessible' },
+      ]),
+    })[0];
+    expect(actionForFinding(serial, 'meshcom')).toBe('reselect_serial');
+
+    const hold = diagnoseConnection({
+      connected: false,
+      diagnostics: diagnostics({
+        lastFailure: { code: 'rnode_bond_recovery', message: 'x', at: 1 },
+      }),
+    })[0];
+    expect(actionForFinding(hold, 'meshcore')).toBe('clear_ble_hold');
+  });
+
+  it('uses the soft stack restart for Reticulum and no radio re-pair', () => {
+    const exhausted = diagnoseConnection({
+      connected: false,
+      diagnostics: diagnostics({
+        reconnect: { attempt: 5, maxAttempts: 5, nextRetryAtMs: null, exhaustedReason: 'budget' },
+      }),
+    })[0];
+    expect(actionForFinding(exhausted, 'reticulum')).toBe('restart_reticulum_stack');
+    expect(actionForFinding(exhausted, 'meshtastic')).toBeNull();
+  });
+
+  it('reads the Linux group and D-Bus preflight codes as likely causes', () => {
+    const findings = diagnoseConnection({
+      connected: false,
+      diagnostics: diagnostics(),
+      preflight: report([
+        { id: 'serial_group_membership', status: 'fail', code: 'serial_group_missing' },
+        { id: 'ble_dbus', status: 'fail', code: 'dbus_unreachable' },
+      ]),
+    });
+    expect(findings.map((f) => f.id).sort()).toEqual(['ble_dbus_unreachable', 'serial_permission']);
+  });
+
+  it('adds capture status, trace size, and host facts to the Discord summary', () => {
+    const base = {
+      protocol: 'meshcore' as const,
+      connected: false,
+      diagnostics: diagnostics(),
+      findings: [],
+      nowMs: Date.UTC(2026, 11, 6),
+    };
+    expect(buildConnectionDiscordSummary(base)).toContain('Debug capture: none');
+    expect(
+      buildConnectionDiscordSummary({
+        ...base,
+        capture: { active: true, startedAtMs: 1, untilMs: 2, linesCaptured: 4 },
+      }),
+    ).toContain('Debug capture: active');
+    const ended = buildConnectionDiscordSummary({
+      ...base,
+      capture: { active: false, startedAtMs: 1, untilMs: 5000, linesCaptured: 4 },
+      host: host({
+        serialHolders: ['meshtastic'],
+        logErrors: 3,
+        logWarnings: 1,
+        snapshotWarningCodes: ['sidecarNotRunning'],
+      }),
+    });
+    expect(ended).toContain('Debug capture: ended at 1970-01-01T00:00:05.000Z');
+    expect(ended).toContain('Trace events: 0');
+    expect(ended).toContain('Serial held by: meshtastic');
+    expect(ended).toContain('Recent log: errors=3 warnings=1');
+    expect(ended).toContain('Snapshot warnings: sidecarNotRunning');
   });
 });

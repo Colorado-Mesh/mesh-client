@@ -1,0 +1,155 @@
+import type { LogEntry } from '@/shared/electron-api.types';
+import type { MeshProtocol } from '@/shared/meshProtocol';
+
+import { buildDebugSnapshot } from './debugSnapshot';
+import { analyzeLogs } from './logAnalyzer';
+import { listAnyInAppSerialHolders } from './serialPortClaim';
+import { getWindowsBlePairState } from './windowsBlePairing';
+
+/**
+ * Renderer-side host facts for the troubleshooter that the main-process preflight cannot see:
+ * in-app serial claims, the BLE scan owner, Windows pair state, an external `rnsd`, dual-port USB
+ * adapters, and the log/snapshot analyzers. Every field is read-only and optional; a probe that
+ * fails leaves its field at the "unknown" value so one bad IPC never hides the other causes.
+ */
+export interface ConnectionHostContext {
+  /** Other protocols in this app that hold (or are claiming) the USB serial port. */
+  serialHolders: MeshProtocol[];
+  /** Current BLE scan owner (null when the adapter is free or the target is not BLE). */
+  bleScanOwner: string | null;
+  /** Windows WinRT pair state of the target peripheral; null when not applicable/unknown. */
+  windowsPairState: 'paired' | 'unpaired' | 'blocked' | null;
+  /** Reticulum only: a system `rnsd` that may own the shared instance or the serial port. */
+  externalRnsd: { running: boolean; serialPorts: string[] } | null;
+  /** Two or more granted serial ports share one USB vendor/product id (dual-CDC adapters). */
+  dualSerialPorts: boolean;
+  /** Recent-log analyzer counts for this protocol. */
+  logErrors: number;
+  logWarnings: number;
+  /** Debug-snapshot warning codes that apply to this protocol (or are not protocol-scoped). */
+  snapshotWarningCodes: string[];
+}
+
+function emptyConnectionHostContext(): ConnectionHostContext {
+  return {
+    serialHolders: [],
+    bleScanOwner: null,
+    windowsPairState: null,
+    externalRnsd: null,
+    dualSerialPorts: false,
+    logErrors: 0,
+    logWarnings: 0,
+    snapshotWarningCodes: [],
+  };
+}
+
+export interface CollectHostContextInput {
+  protocol: MeshProtocol;
+  transport: 'serial' | 'ble' | 'tcp' | 'http' | 'udp' | null;
+  platform: string;
+  /** Saved BLE peripheral id for the Windows pair-state probe. */
+  peripheralId?: string | null;
+}
+
+/** True when at least two ports report the same non-zero vendor/product pair. */
+export function hasDualSerialPorts(
+  infos: readonly { usbVendorId?: number; usbProductId?: number }[],
+): boolean {
+  const seen = new Set<string>();
+  for (const info of infos) {
+    if (info.usbVendorId === undefined || info.usbProductId === undefined) continue;
+    const key = `${info.usbVendorId}:${info.usbProductId}`;
+    if (seen.has(key)) return true;
+    seen.add(key);
+  }
+  return false;
+}
+
+async function probe<T>(label: string, run: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    console.debug(
+      `[connectionHostContext] ${label} failed:`,
+      err instanceof Error ? err.message : '',
+    );
+    return fallback;
+  }
+}
+
+export async function collectConnectionHostContext(
+  input: CollectHostContextInput,
+): Promise<ConnectionHostContext> {
+  const ctx = emptyConnectionHostContext();
+  const { protocol, transport } = input;
+
+  if (transport === 'serial') {
+    ctx.serialHolders = listAnyInAppSerialHolders(protocol);
+    ctx.dualSerialPorts = await probe(
+      'serial ports',
+      async () => {
+        const serial = (
+          navigator as Navigator & { serial?: { getPorts: () => Promise<SerialPort[]> } }
+        ).serial;
+        if (!serial) return false;
+        const ports = await serial.getPorts();
+        return hasDualSerialPorts(ports.map((p) => p.getInfo()));
+      },
+      false,
+    );
+  }
+
+  if (transport === 'ble') {
+    ctx.bleScanOwner = await probe(
+      'ble coexistence',
+      async () => (await window.electronAPI.bleCoexistence.getState()).scanOwner,
+      null,
+    );
+    if (input.platform === 'win32' && input.peripheralId) {
+      const peripheralId = input.peripheralId;
+      ctx.windowsPairState = await probe(
+        'windows pair state',
+        async () => {
+          const state = await getWindowsBlePairState(peripheralId);
+          return state === 'paired' || state === 'unpaired' || state === 'blocked' ? state : null;
+        },
+        null,
+      );
+    }
+  }
+
+  if (protocol === 'reticulum') {
+    ctx.externalRnsd = await probe(
+      'system rnsd',
+      async () => {
+        const instance = await window.electronAPI.reticulum.detectSystemInstance();
+        return { running: instance.running, serialPorts: instance.serialPorts };
+      },
+      null,
+    );
+  }
+
+  const entries = await probe<LogEntry[]>(
+    'recent log lines',
+    () => window.electronAPI.log.getRecentLines(),
+    [],
+  );
+  if (entries.length > 0) {
+    const analysis = analyzeLogs(entries, protocol);
+    ctx.logErrors = analysis.errorCount;
+    ctx.logWarnings = analysis.warningCount;
+  }
+
+  try {
+    ctx.snapshotWarningCodes = buildDebugSnapshot()
+      .warnings.filter((w) => w.protocol === undefined || w.protocol === protocol)
+      .map((w) => w.code);
+  } catch (err) {
+    console.debug(
+      '[connectionHostContext] snapshot analysis failed:',
+      err instanceof Error ? err.message : '',
+    );
+  }
+
+  return ctx;
+}

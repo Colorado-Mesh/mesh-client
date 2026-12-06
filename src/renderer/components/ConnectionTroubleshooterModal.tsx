@@ -2,7 +2,6 @@ import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { ConnectionDebugCaptureStatus } from '@/shared/connectionDebugCapture';
 import type {
   ConnectionPreflightReport,
   ConnectionPreflightResult,
@@ -13,14 +12,24 @@ import type {
 } from '@/shared/connectionPreflight';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { useConnectionDebugCapture } from '../hooks/useConnectionDebugCapture';
 import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
+import { useTroubleshooterActions } from '../hooks/useTroubleshooterActions';
 import {
+  collectConnectionHostContext,
+  type ConnectionHostContext,
+} from '../lib/connectionHostContext';
+import {
+  actionDetail,
+  actionForFinding,
   buildConnectionDiscordSummary,
   diagnoseConnection,
+  findingTitleParams,
   type TroubleshooterFinding,
 } from '../lib/connectionTroubleshooter';
 import { writeClipboardText } from '../lib/writeClipboardText';
 import type { ProtocolConnectionDiagnostics } from '../stores/connectionDiagnosticsStore';
+import { ConnectionFindingAction } from './ConnectionFindingAction';
 import { buttonClassName } from './ui/Button';
 
 /** Where the read-only host checks point: the last connection target for this protocol. */
@@ -28,6 +37,8 @@ export interface ConnectionPreflightTarget {
   transport: PreflightTransport;
   host?: string;
   port?: number;
+  /** Saved BLE peripheral id, for the Windows pair-state check. */
+  peripheralId?: string;
 }
 
 export interface ConnectionTroubleshooterModalProps {
@@ -41,11 +52,13 @@ export interface ConnectionTroubleshooterModalProps {
 
 const CHECK_LABEL_KEYS: Record<PreflightCheckId, string> = {
   serial_device_access: 'connectionTroubleshooter.checks.serialDeviceAccess',
+  serial_group_membership: 'connectionTroubleshooter.checks.serialGroupMembership',
   mdns_resolve: 'connectionTroubleshooter.checks.mdnsResolve',
   tcp_port: 'connectionTroubleshooter.checks.tcpPort',
   tcp_sibling_ports: 'connectionTroubleshooter.checks.tcpSiblingPorts',
   udp_port_bind: 'connectionTroubleshooter.checks.udpPortBind',
   ble_adapter: 'connectionTroubleshooter.checks.bleAdapter',
+  ble_dbus: 'connectionTroubleshooter.checks.bleDbus',
 };
 
 const STATUS_KEYS: Record<PreflightStatus, string> = {
@@ -54,10 +67,6 @@ const STATUS_KEYS: Record<PreflightStatus, string> = {
   fail: 'connectionTroubleshooter.status.fail',
   skipped: 'connectionTroubleshooter.status.skipped',
 };
-
-function findingTitle(t: TFunction, f: TroubleshooterFinding): string {
-  return f.id === 'sibling_port_open' ? t(f.titleKey, { ports: f.detail ?? '' }) : t(f.titleKey);
-}
 
 function checkLine(t: TFunction, c: PreflightCheck): string {
   const status = t(STATUS_KEYS[c.status]);
@@ -85,9 +94,11 @@ export function ConnectionTroubleshooterModal({
     target ? 'running' : 'idle',
   );
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const [capture, setCapture] = useState<ConnectionDebugCaptureStatus | null>(null);
-  const [captureFailed, setCaptureFailed] = useState(false);
+  const { capture, failed: captureFailed, start: startCapture } = useConnectionDebugCapture();
   const [runId, setRunId] = useState(0);
+  const [host, setHost] = useState<ConnectionHostContext | null>(null);
+  const [actionFailed, setActionFailed] = useState(false);
+  const actions = useTroubleshooterActions(protocol);
 
   useModalFocusTrap(panelRef, onClose);
 
@@ -132,44 +143,44 @@ export function ConnectionTroubleshooterModal({
     };
   }, [protocol, targetTransport, targetHost, targetPort, runId]);
 
+  const targetPeripheralId = target?.peripheralId;
   useEffect(() => {
     let cancelled = false;
-    void (async (): Promise<void> => {
-      try {
-        const status = await window.electronAPI.log.getConnectionDebugCaptureStatus();
-        if (!cancelled) setCapture(status);
-      } catch (err) {
-        console.debug(
-          '[renderer/components/ConnectionTroubleshooterModal] capture status failed:',
-          err,
-        );
-        if (!cancelled) setCapture(null);
-      }
-    })();
+    void collectConnectionHostContext({
+      protocol,
+      transport: targetTransport ?? null,
+      platform: window.electronAPI.getPlatform(),
+      peripheralId: targetPeripheralId,
+    }).then((ctx) => {
+      if (!cancelled) setHost(ctx);
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  const startCapture = useCallback(async (): Promise<void> => {
-    setCaptureFailed(false);
-    try {
-      setCapture(await window.electronAPI.log.startConnectionDebugCapture());
-    } catch (err) {
-      console.debug(
-        '[renderer/components/ConnectionTroubleshooterModal] start capture failed:',
-        err,
-      );
-      setCaptureFailed(true);
-    }
-  }, []);
+  }, [protocol, targetTransport, targetPeripheralId, runId]);
 
   const rerunChecks = useCallback((): void => {
     setPreflightState('running');
     setRunId((n) => n + 1);
   }, []);
 
-  const findings = diagnoseConnection({ diagnostics, connected, preflight });
+  const findings = diagnoseConnection({ diagnostics, connected, preflight, host });
+
+  const runAction = useCallback(
+    async (finding: TroubleshooterFinding): Promise<void> => {
+      const id = actionForFinding(finding, protocol);
+      const handler = id ? actions[id] : undefined;
+      if (!handler) return;
+      setActionFailed(false);
+      try {
+        await handler(actionDetail(finding));
+      } catch (err) {
+        console.debug('[renderer/components/ConnectionTroubleshooterModal] action failed:', err);
+        setActionFailed(true);
+      }
+    },
+    [actions, protocol],
+  );
 
   const copySummary = useCallback(async (): Promise<void> => {
     const text = buildConnectionDiscordSummary({
@@ -180,6 +191,8 @@ export function ConnectionTroubleshooterModal({
       preflight,
       nowMs: Date.now(),
       appVersion,
+      capture,
+      host,
     });
     try {
       await writeClipboardText(text);
@@ -191,7 +204,7 @@ export function ConnectionTroubleshooterModal({
       );
       setCopyStatus('failed');
     }
-  }, [protocol, connected, diagnostics, findings, preflight, appVersion]);
+  }, [protocol, connected, diagnostics, findings, preflight, appVersion, capture, host]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
@@ -224,12 +237,40 @@ export function ConnectionTroubleshooterModal({
             <ul className="space-y-2">
               {findings.map((f) => (
                 <li key={f.id} className="border-ink-700 rounded-card border p-3">
-                  <p className="text-ink-200 text-sm font-medium">{findingTitle(t, f)}</p>
+                  <p className="text-ink-200 text-sm font-medium">
+                    {t(f.titleKey, findingTitleParams(f))}
+                  </p>
                   <p className="text-ink-400 mt-1 text-sm">{t(f.fixKey)}</p>
+                  <ConnectionFindingAction
+                    finding={f}
+                    protocol={protocol}
+                    actions={actions}
+                    onRun={() => void runAction(f)}
+                  />
                 </li>
               ))}
             </ul>
           )}
+          {actionFailed ? (
+            <p role="alert" className="text-ink-400 text-sm">
+              {t('connectionTroubleshooter.actionFailed')}
+            </p>
+          ) : null}
+          {host && (host.logErrors > 0 || host.logWarnings > 0) ? (
+            <p className="text-ink-400 text-sm">
+              {t('connectionTroubleshooter.host.logSummary', {
+                errors: host.logErrors,
+                warnings: host.logWarnings,
+              })}
+            </p>
+          ) : null}
+          {host && host.snapshotWarningCodes.length > 0 ? (
+            <p className="text-ink-400 text-sm">
+              {t('connectionTroubleshooter.host.snapshotWarnings', {
+                count: host.snapshotWarningCodes.length,
+              })}
+            </p>
+          ) : null}
         </section>
 
         <section aria-labelledby={`${titleId}-capture`} className="space-y-2">
@@ -258,6 +299,18 @@ export function ConnectionTroubleshooterModal({
               {t('connectionTroubleshooter.capture.failed')}
             </p>
           ) : null}
+        </section>
+
+        <section aria-labelledby={`${titleId}-report`} className="space-y-2">
+          <h4 id={`${titleId}-report`} className="text-ink-200 text-sm font-semibold">
+            {t('connectionTroubleshooter.report.heading')}
+          </h4>
+          <ol className="text-ink-300 list-decimal space-y-1 pl-5 text-sm">
+            <li>{t('connectionTroubleshooter.report.stepCapture')}</li>
+            <li>{t('connectionTroubleshooter.report.stepReproduce')}</li>
+            <li>{t('connectionTroubleshooter.report.stepExport')}</li>
+            <li>{t('connectionTroubleshooter.report.stepAttach')}</li>
+          </ol>
         </section>
 
         <section aria-labelledby={`${titleId}-checks`} className="space-y-2">

@@ -31,6 +31,7 @@ vi.mock('electron', () => ({
 vi.mock('./log-service', () => ({
   flushLogBeforeQuit,
   getLogPath,
+  isVerboseLoggingEnabled: () => false,
   getConnectionDebugCaptureStatus: () => ({
     active: false,
     startedAtMs: null,
@@ -47,6 +48,7 @@ import { app } from 'electron';
 
 import {
   buildSupportBundleZip,
+  countDebugInfoLogLines,
   defaultSupportBundleFilename,
   extractLxmfOutboundLogSlice,
   isSupportBundleMode,
@@ -580,5 +582,47 @@ describe('buildSupportBundleZip', () => {
 
     const readme = await zip.file('README.txt')!.async('string');
     expect(readme).toContain('Build channel: local');
+  });
+
+  it('manifest records capture status, verbose logging, and debug/info lines in the log tail', async () => {
+    const logPath = path.join(workDir, 'capture.log');
+    await fs.promises.writeFile(
+      logPath,
+      [
+        '2026-12-06 11:00:00 [warn] [main] mcL0001 problem',
+        '2026-12-06 11:00:01 [debug] [Connection] stage=scanning',
+        '2026-12-06 11:00:02 [info] [GATT] connect',
+        '',
+      ].join('\n'),
+    );
+    getLogPath.mockReturnValue(logPath);
+    const dest = path.join(workDir, 'capture.zip');
+    await buildSupportBundleZip(dest, 'github', '{"ok":true}');
+    const zip = await JSZip.loadAsync(await fs.promises.readFile(dest));
+    const manifest = JSON.parse(await zip.file('manifest.json')!.async('string')) as {
+      connectionDebugCapture: {
+        active: boolean;
+        startedAtMs: number | null;
+        linesCaptured: number;
+      };
+      verboseLogging: boolean;
+      logTailDebugInfoLines: number;
+    };
+    expect(manifest.connectionDebugCapture).toEqual({
+      active: false,
+      startedAtMs: null,
+      untilMs: null,
+      linesCaptured: 0,
+    });
+    expect(manifest.verboseLogging).toBe(false);
+    expect(manifest.logTailDebugInfoLines).toBe(2);
+  });
+
+  it('counts only debug and info lines', () => {
+    expect(
+      countDebugInfoLogLines(
+        Buffer.from('a [debug] x\nb [info] y\nc [warn] z\nd [error] w\n[debug]nospace\n'),
+      ),
+    ).toBe(2);
   });
 });

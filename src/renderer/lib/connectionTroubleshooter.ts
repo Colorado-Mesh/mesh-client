@@ -1,7 +1,10 @@
+import type { ConnectionDebugCaptureStatus } from '@/shared/connectionDebugCapture';
 import type { ConnectionPreflightReport, PreflightCheck } from '@/shared/connectionPreflight';
 import { type MeshProtocol, REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 
 import type { ProtocolConnectionDiagnostics } from '../stores/connectionDiagnosticsStore';
+import type { ConnectionHostContext } from './connectionHostContext';
+import type { TroubleshooterActionId } from './connectionTroubleshooterActions';
 
 /**
  * Connection troubleshooter engine. Pure: maps stable codes from the connection trace,
@@ -21,6 +24,7 @@ export type TroubleshooterCauseId =
   | 'ble_mac_conflict'
   | 'ble_bond_recovery'
   | 'ble_unsupported'
+  | 'ble_dbus_unreachable'
   | 'pairing_failed'
   | 'connect_timeout'
   | 'serial_permission'
@@ -30,6 +34,9 @@ export type TroubleshooterCauseId =
   | 'mdns_unresolved'
   | 'sibling_port_open'
   | 'udp_port_in_use'
+  | 'serial_held_by_other_protocol'
+  | 'serial_dual_port'
+  | 'rnsd_external_running'
   | 'reconnect_exhausted';
 
 export interface TroubleshooterCauseCopy {
@@ -74,6 +81,11 @@ export const TROUBLESHOOTER_CAUSE_COPY: Record<TroubleshooterCauseId, Troublesho
     severity: 'warning',
     titleKey: 'connectionTroubleshooter.causes.bleBondRecovery.title',
     fixKey: 'connectionTroubleshooter.causes.bleBondRecovery.fix',
+  },
+  ble_dbus_unreachable: {
+    severity: 'error',
+    titleKey: 'connectionTroubleshooter.causes.bleDbusUnreachable.title',
+    fixKey: 'connectionTroubleshooter.causes.bleDbusUnreachable.fix',
   },
   ble_unsupported: {
     severity: 'info',
@@ -125,6 +137,21 @@ export const TROUBLESHOOTER_CAUSE_COPY: Record<TroubleshooterCauseId, Troublesho
     titleKey: 'connectionTroubleshooter.causes.udpPortInUse.title',
     fixKey: 'connectionTroubleshooter.causes.udpPortInUse.fix',
   },
+  serial_held_by_other_protocol: {
+    severity: 'error',
+    titleKey: 'connectionTroubleshooter.causes.serialHeldByOtherProtocol.title',
+    fixKey: 'connectionTroubleshooter.causes.serialHeldByOtherProtocol.fix',
+  },
+  serial_dual_port: {
+    severity: 'warning',
+    titleKey: 'connectionTroubleshooter.causes.serialDualPort.title',
+    fixKey: 'connectionTroubleshooter.causes.serialDualPort.fix',
+  },
+  rnsd_external_running: {
+    severity: 'warning',
+    titleKey: 'connectionTroubleshooter.causes.rnsdExternalRunning.title',
+    fixKey: 'connectionTroubleshooter.causes.rnsdExternalRunning.fix',
+  },
   reconnect_exhausted: {
     severity: 'error',
     titleKey: 'connectionTroubleshooter.causes.reconnectExhausted.title',
@@ -150,6 +177,8 @@ const GATT_CODE_CAUSE: Readonly<Partial<Record<string, TroubleshooterCauseId>>> 
 /** Preflight check codes (`src/shared/connectionPreflight.ts`) → cause ids. */
 const PREFLIGHT_CODE_CAUSE: Readonly<Partial<Record<string, TroubleshooterCauseId>>> = {
   serial_device_not_accessible: 'serial_permission',
+  serial_group_missing: 'serial_permission',
+  dbus_unreachable: 'ble_dbus_unreachable',
   no_serial_devices: 'serial_no_device',
   tcp_port_refused: 'tcp_port_refused',
   tcp_host_unreachable: 'tcp_host_unreachable',
@@ -169,7 +198,7 @@ export interface TroubleshooterFinding {
   severity: TroubleshooterSeverity;
   titleKey: string;
   fixKey: string;
-  source: 'trace' | 'reconnect' | 'preflight';
+  source: 'trace' | 'reconnect' | 'preflight' | 'host';
   /** Short technical detail (port numbers, `dialout`/`flatpak`). Never user input. */
   detail?: string;
 }
@@ -178,6 +207,50 @@ export interface DiagnoseConnectionInput {
   diagnostics: ProtocolConnectionDiagnostics;
   connected: boolean;
   preflight?: ConnectionPreflightReport | null;
+  /** Renderer-side host facts (serial claims, pair state, rnsd, ...). Omitted → not consulted. */
+  host?: ConnectionHostContext | null;
+}
+
+/** Cause → one-click fix. Causes without an entry need the user to act outside the app. */
+const CAUSE_ACTION: Readonly<Partial<Record<TroubleshooterCauseId, TroubleshooterActionId>>> = {
+  ble_pairing_required: 'repair_device',
+  pairing_failed: 'repair_device',
+  ble_bond_recovery: 'clear_ble_hold',
+  sibling_port_open: 'switch_to_sibling_port',
+  serial_permission: 'reselect_serial',
+  serial_no_device: 'reselect_serial',
+  serial_dual_port: 'reselect_serial',
+  serial_held_by_other_protocol: 'switch_protocol_tab',
+};
+
+/**
+ * The action to offer for a finding. Reticulum has no radio to re-pair; a stuck connect or an
+ * exhausted reconnect there is fixed by a soft stack restart.
+ */
+export function actionForFinding(
+  finding: TroubleshooterFinding,
+  protocol: MeshProtocol | undefined,
+): TroubleshooterActionId | null {
+  if (protocol === 'reticulum') {
+    if (finding.id === 'reconnect_exhausted' || finding.id === 'connect_timeout') {
+      return 'restart_reticulum_stack';
+    }
+    return null;
+  }
+  return CAUSE_ACTION[finding.id] ?? null;
+}
+
+/** Interpolation values for a finding's translated title (ports, holding protocol). */
+export function findingTitleParams(finding: TroubleshooterFinding): {
+  ports: string;
+  holders: string;
+} {
+  return { ports: finding.detail ?? '', holders: finding.detail ?? '' };
+}
+
+/** First usable detail for an action (an open port number, or the holding protocol id). */
+export function actionDetail(finding: TroubleshooterFinding): string | undefined {
+  return finding.detail?.split(/[,\s]+/)[0] || undefined;
 }
 
 const MAX_FINDINGS = 6;
@@ -232,6 +305,27 @@ export function diagnoseConnection(input: DiagnoseConnectionInput): Troubleshoot
 
   for (const check of input.preflight?.checks ?? []) {
     add(findingFromPreflight(check));
+  }
+
+  const host = input.host;
+  if (host) {
+    if (host.serialHolders.length > 0) {
+      add(causeFinding('serial_held_by_other_protocol', 'host', host.serialHolders.join(', ')));
+    }
+    if (host.windowsPairState === 'unpaired' || host.windowsPairState === 'blocked') {
+      add(causeFinding('ble_pairing_required', 'host', host.windowsPairState));
+    }
+    if (host.bleScanOwner) add(causeFinding('ble_scan_busy', 'host', host.bleScanOwner));
+    if (host.dualSerialPorts) add(causeFinding('serial_dual_port', 'host'));
+    if (host.externalRnsd?.running) {
+      add(
+        causeFinding(
+          'rnsd_external_running',
+          'host',
+          host.externalRnsd.serialPorts.length > 0 ? 'serial' : undefined,
+        ),
+      );
+    }
   }
 
   return [...found.values()]
@@ -295,6 +389,9 @@ export interface DiscordSummaryInput {
   /** Epoch ms; injected for deterministic tests. */
   nowMs: number;
   appVersion?: string;
+  /** Connection debug capture status, so triage knows whether the log has the connection lines. */
+  capture?: ConnectionDebugCaptureStatus | null;
+  host?: ConnectionHostContext | null;
 }
 
 /** How many trace events the Discord summary includes (newest last). */
@@ -329,6 +426,16 @@ export function redactSummaryText(text: string): string {
     .join('');
 }
 
+function describeCapture(
+  capture: ConnectionDebugCaptureStatus | null | undefined,
+  nowMs: number,
+): string {
+  if (capture?.startedAtMs == null) return 'none';
+  if (capture.active) return 'active';
+  const end = capture.untilMs ?? nowMs;
+  return `ended at ${new Date(end).toISOString()}`;
+}
+
 /**
  * Plain-text summary for pasting into a support thread. Contains stable codes and the bounded
  * trace only: no hostnames, IP addresses, PINs, keys, or log-file contents.
@@ -350,6 +457,26 @@ export function buildConnectionDiscordSummary(input: DiscordSummaryInput): strin
         reconnect.exhaustedReason ? ` (exhausted: ${reconnect.exhaustedReason})` : ''
       }`,
     );
+  }
+
+  lines.push(`Debug capture: ${describeCapture(input.capture, input.nowMs)}`);
+  lines.push(`Trace events: ${input.diagnostics.trace.length}`);
+  const host = input.host;
+  if (host) {
+    if (host.serialHolders.length > 0)
+      lines.push(`Serial held by: ${host.serialHolders.join(', ')}`);
+    if (host.windowsPairState) lines.push(`Windows pair state: ${host.windowsPairState}`);
+    if (host.externalRnsd) {
+      lines.push(
+        `System rnsd: ${host.externalRnsd.running ? 'running' : 'not running'}${
+          host.externalRnsd.serialPorts.length > 0 ? ' (uses serial)' : ''
+        }`,
+      );
+    }
+    lines.push(`Recent log: errors=${host.logErrors} warnings=${host.logWarnings}`);
+    if (host.snapshotWarningCodes.length > 0) {
+      lines.push(`Snapshot warnings: ${host.snapshotWarningCodes.join(', ')}`);
+    }
   }
 
   if (input.findings.length > 0) {
