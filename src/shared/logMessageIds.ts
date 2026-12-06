@@ -1583,6 +1583,9 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1572: 'src/renderer/runtime/useMeshcomRuntime.ts:gattDisconnected',
   mcL1573: 'src/main/index.ts:connectionPreflightIpcRegisterFailed',
   mcL1574: 'src/main/mqtt-manager.ts:brokerLivenessWatchdog',
+  mcL1575: 'src/renderer/runtime/useMeshcoreRuntime.ts:configureStallWatchdog',
+  mcL1576: 'src/renderer/runtime/useMeshcoreRuntime.ts:idleLinkProbeDead',
+  mcL1577: 'src/renderer/runtime/useMeshcomRuntime.ts:networkSilenceWatchdog',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

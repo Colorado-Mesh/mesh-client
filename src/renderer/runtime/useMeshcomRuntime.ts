@@ -28,6 +28,7 @@ import {
   resolveLastSerialPortId,
   saveLastConnection,
 } from '../lib/lastConnectionStorage';
+import { createInboundSilenceWatchdog, type LinkWatchdog } from '../lib/linkWatchdogs';
 import { canTransmitLocation } from '../lib/locationTransmit';
 import { runLoraRfReconnectAttempt } from '../lib/loraRfReconnectAttempt';
 import { applyMeshcomMheardStations } from '../lib/meshcom/applyMeshcomMheardStations';
@@ -97,7 +98,11 @@ import {
 } from '../lib/sessions/meshcomSession';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';
 import { messageRecordsToChatMessages, nodeRecordsToMeshNodeMap } from '../lib/storeRecordAdapters';
-import { MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS } from '../lib/timeConstants';
+import {
+  MESHCOM_NETWORK_SILENCE_DEAD_MS,
+  MESHCOM_NETWORK_WATCHDOG_CHECK_MS,
+  MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS,
+} from '../lib/timeConstants';
 import type {
   ConnectionType,
   DeviceState,
@@ -628,11 +633,44 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const serialWatchdogRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const serialLastDataRef = useRef(0);
 
+  /** Network-transport (UDP/KISS/TCP/NET console/HTTP) inbound-silence watchdog. */
+  const networkSilenceWatchdogRef = useRef<LinkWatchdog | null>(null);
+
+  /** Stops every MeshCom link watchdog (serial interval + network silence). */
   const stopMeshcomSerialWatchdog = useCallback(() => {
     if (serialWatchdogRef.current != null) {
       clearInterval(serialWatchdogRef.current);
       serialWatchdogRef.current = null;
     }
+    networkSilenceWatchdogRef.current?.stop();
+    networkSilenceWatchdogRef.current = null;
+  }, []);
+
+  const startMeshcomNetworkSilenceWatchdog = useCallback((driverIdentityId: string) => {
+    networkSilenceWatchdogRef.current?.stop();
+    const watchdog = createInboundSilenceWatchdog({
+      stallMs: MESHCOM_NETWORK_SILENCE_DEAD_MS,
+      checkMs: MESHCOM_NETWORK_WATCHDOG_CHECK_MS,
+      // Unknown driver activity counts as progress so an unattributable link never stalls.
+      getLastDataAt: () =>
+        connectionDriver.getLastDataAtForIdentity(driverIdentityId) ?? Date.now(),
+      onStall: (silentMs) => {
+        // A reconnect or a newer session owns the link now; its attach restarts this watchdog.
+        if (
+          explicitDisconnectRef.current ||
+          isReconnectingRef.current ||
+          driverIdentityIdRef.current !== driverIdentityId
+        ) {
+          return;
+        }
+        console.warn(
+          `mcL1577 [useMeshcomRuntime] watchdog: ${connectionParamsRef.current?.rfType ?? 'network'} silent for ${silentMs}ms, triggering reconnect`,
+        );
+        handleConnectionLostRef.current();
+      },
+    });
+    networkSilenceWatchdogRef.current = watchdog;
+    watchdog.start();
   }, []);
 
   const markSerialNeedsReselectExhausted = useCallback(() => {
@@ -838,6 +876,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         }
       } else {
         stopMeshcomSerialWatchdog();
+        // BLE: GATT disconnect events are authoritative, so a quiet mesh must not reconnect.
+        if (type !== 'ble') startMeshcomNetworkSilenceWatchdog(driverIdentityId);
       }
     },
     [
@@ -845,6 +885,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       markMeshcomReconnectSuccess,
       maybeAutoSettime,
       releaseSerialReconnectOwnerProvisional,
+      startMeshcomNetworkSilenceWatchdog,
       startMeshcomSerialWatchdog,
       stopMeshcomSerialWatchdog,
     ],

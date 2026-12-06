@@ -78,8 +78,9 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
       file: 'runtime:useMeshtasticRuntime.ts',
     },
     silenceWatchdog: {
-      status: 'pending',
-      reason: 'Per-transport silence watchdog is not centralized (ws3-cross-protocol-self-healing)',
+      status: 'implemented',
+      symbol: 'startWatchdog',
+      file: 'runtime:useMeshtasticRuntime.ts',
     },
     manualDisconnectLatch: {
       status: 'implemented',
@@ -129,8 +130,9 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
       file: 'runtime:useMeshcoreRuntime.ts',
     },
     silenceWatchdog: {
-      status: 'pending',
-      reason: 'Configure and idle watchdogs are not centralized (ws3-cross-protocol-self-healing)',
+      status: 'implemented',
+      symbol: 'createInboundSilenceWatchdog',
+      file: 'runtime:useMeshcoreRuntime.ts',
     },
     manualDisconnectLatch: {
       status: 'implemented',
@@ -180,8 +182,9 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
       file: 'runtime:useMeshcomRuntime.ts',
     },
     silenceWatchdog: {
-      status: 'pending',
-      reason: 'UDP/KISS/TCP silence watchdog missing (ws3-meshcom-reconnect-parity)',
+      status: 'implemented',
+      symbol: 'createInboundSilenceWatchdog',
+      file: 'runtime:useMeshcomRuntime.ts',
     },
     manualDisconnectLatch: {
       status: 'implemented',
@@ -259,9 +262,6 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
 
 /** The pinned gap list. Changing a cell from `pending` must update this list in the same change. */
 export const EXPECTED_PENDING_GAPS: readonly string[] = [
-  'meshtastic:silenceWatchdog',
-  'meshcore:silenceWatchdog',
-  'meshcom:silenceWatchdog',
   'reticulum:silenceWatchdog',
   'reticulum:telemetryFeed',
 ];

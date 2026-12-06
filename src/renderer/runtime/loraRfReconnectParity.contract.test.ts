@@ -147,6 +147,44 @@ describe('LoRa GATT disconnect parity (Meshtastic + MeshCore + MeshCom)', () => 
     },
   );
 
+  it('MeshCore runs a progress-aware configure stall watchdog and a guarded idle-link probe', () => {
+    expect(MESHCORE).toContain('createInboundSilenceWatchdog');
+    expect(MESHCORE).toContain('createIdleLinkProbe');
+    expect(MESHCORE).toContain('mcL1575');
+    expect(MESHCORE).toContain('mcL1576');
+    // Stall teardown aborts the wedged initConn before entering the reconnect path.
+    expect(MESHCORE).toMatch(
+      /mcL1575[\s\S]*?meshcoreSetupGenerationRef\.current \+= 1;[\s\S]*?handleMeshcoreConnectionLostRef\.current\(\)/,
+    );
+    // The probe must stay off whenever another owner holds the radio.
+    for (const guard of [
+      'meshcoreInitConnInFlightRef.current',
+      'meshcoreTcpContactsDumpInFlightRef.current',
+      'roomSyncSchedulerInFlightRef.current',
+      'repeaterRemoteRpcRef.current.pendingCount() > 0',
+      'meshcoreStatsInFlightConnRef.current != null',
+      'meshcoreIsReconnectingRef.current',
+    ]) {
+      expect(MESHCORE).toContain(guard);
+    }
+    // Serial keeps its own watchdog; the probe is BLE/TCP only.
+    expect(MESHCORE).toContain("transport !== 'ble' && transport !== 'tcp'");
+  });
+
+  it('MeshCom watches network transports for silence but never BLE', () => {
+    expect(MESHCOM).toContain('createInboundSilenceWatchdog');
+    expect(MESHCOM).toContain('mcL1577');
+    expect(MESHCOM).toContain("if (type !== 'ble') startMeshcomNetworkSilenceWatchdog(");
+    // A reconnect already in progress owns the link; the watchdog must not restart the cycle.
+    expect(MESHCOM).toMatch(
+      /onStall:[\s\S]*?isReconnectingRef\.current \|\|[\s\S]*?return;[\s\S]*?mcL1577/,
+    );
+    // Every teardown path that stops the serial watchdog also stops the network one.
+    expect(MESHCOM).toMatch(
+      /const stopMeshcomSerialWatchdog = useCallback\(\(\) => \{[\s\S]*?networkSilenceWatchdogRef\.current\?\.stop\(\)/,
+    );
+  });
+
   it('MeshCom honours the BLE exhaust latch and serial rediscovery', () => {
     expect(MESHCOM).toContain('createBleReconnectExhaustLatch');
     expect(MESHCOM).toContain('shouldSkipBleReconnectAfterExhaustion');

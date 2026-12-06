@@ -63,6 +63,17 @@ export const MESHCOM_SERIAL_COMMAND_WRITE_MS = MS_PER_SECOND;
  * `--mheard` (each a write plus {@link MESHCOM_SERIAL_WX_COLLECT_MS}).
  * A shorter budget marks a healthy slow board as link death while refresh is still running.
  */
+/**
+ * MeshCom network transports (UDP/KISS/TCP/NET console): no inbound bytes for this long on a
+ * configured link rebinds the socket. Deliberately long — a quiet mesh is normal — and cheap to
+ * get wrong, since the reconnect only reopens a socket. BLE is excluded (GATT disconnect events
+ * are authoritative) and serial has its own tighter watchdog.
+ */
+export const MESHCOM_NETWORK_SILENCE_DEAD_MS = 15 * MS_PER_MINUTE;
+
+/** Sampling interval for the MeshCom network silence watchdog. */
+export const MESHCOM_NETWORK_WATCHDOG_CHECK_MS = 30 * MS_PER_SECOND;
+
 export const MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS =
   MESHCOM_SERIAL_POST_OPEN_SETTLE_MS +
   Math.floor(MESHCOM_SERIAL_INFO_BUDGET_MS / MESHCOM_SERIAL_INFO_COLLECT_MS) *
@@ -326,6 +337,24 @@ export const MESHCORE_STATS_POLL_MS = 30_000;
  * Well under {@link MESHCORE_STATS_POLL_MS} so the next tick finds the poll released.
  */
 export const MESHCORE_STATS_RPC_TIMEOUT_MS = 10 * MS_PER_SECOND;
+
+/**
+ * Configure/handshake stall: no inbound bytes for this long while `initConn` runs means the
+ * link wedged (the clock restarts on every frame, so a long contacts dump keeps it alive).
+ */
+export const MESHCORE_CONFIGURE_STALL_MS = 60 * MS_PER_SECOND;
+
+/** How often the configure stall watchdog and the idle-link probe sample driver activity. */
+export const MESHCORE_LINK_WATCHDOG_CHECK_MS = 10 * MS_PER_SECOND;
+
+/**
+ * Configured BLE/TCP link silent this long (no inbound bytes) triggers one `getSelfInfo` probe.
+ * Well above {@link MESHCORE_STATS_POLL_MS}: a healthy link answers stats polls and never idles.
+ */
+export const MESHCORE_IDLE_LINK_PROBE_AFTER_MS = 2 * MS_PER_MINUTE;
+
+/** Deadline for the idle-link `getSelfInfo` probe before the link is declared dead. */
+export const MESHCORE_IDLE_LINK_PROBE_TIMEOUT_MS = 8 * MS_PER_SECOND;
 
 /**
  * Remote Status refresh for MeshCore noise-floor trend while a node detail panel is open
