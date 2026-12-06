@@ -41,7 +41,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | react-leaflet-cluster      | SEE LICENSE IN LICENSE        | ^4.1.3          | 4.1.3             | git+https://github.com/akursat/react-leaflet-cluster.git      |
 | readable-stream            | MIT                           | ^4.8.0          | 4.8.0             | git+https://github.com/nodejs/readable-stream.git             |
 | semver                     | ISC                           | ^7.8.6          | 7.8.6             | git+https://github.com/npm/node-semver.git                    |
-| systeminformation          | MIT                           | ^5.33.31        | 5.33.31           | git+https://github.com/sebhildebrandt/systeminformation.git   |
+| systeminformation          | MIT                           | ^5.33.32        | 5.33.32           | git+https://github.com/sebhildebrandt/systeminformation.git   |
 | undici                     | MIT                           | ^8.14.1         | 8.14.1            | git+https://github.com/nodejs/undici.git                      |
 | ws                         | MIT                           | ^8.21.0         | 8.23.1            | git+https://github.com/websockets/ws.git                      |
 
@@ -93,7 +93,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | eslint-plugin-react-hooks             | MIT             | ^7.1.1          | 7.1.1             | git+https://github.com/facebook/react.git                                            |
 | eslint-plugin-security                | Apache-2.0      | ^4.2.1          | 4.2.1             | git+https://github.com/eslint-community/eslint-plugin-security.git                   |
 | eslint-plugin-simple-import-sort      | MIT             | ^14.0.0         | 14.0.0            | git+https://github.com/lydell/eslint-plugin-simple-import-sort.git                   |
-| fake-indexeddb                        | Apache-2.0      | ^6.2.8          | 6.2.8             | git://github.com/dumbmatter/fakeIndexedDB.git                                        |
+| fake-indexeddb                        | Apache-2.0      | ^6.2.9          | 6.2.9             | git://github.com/dumbmatter/fakeIndexedDB.git                                        |
 | fallow                                | MIT             | ^3.53.0         | 3.53.0            | git+https://github.com/fallow-rs/fallow.git                                          |
 | fallow-type-aware                     | MIT             | ^3.53.0         | 3.53.0            | git+https://github.com/fallow-rs/fallow.git                                          |
 | github-actionlint                     | MIT             | ^1.7.12         | 1.7.12            | git+https://github.com/judeallred/github-actionlint.git                              |
