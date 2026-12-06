@@ -62,6 +62,14 @@ describe('run-dev', () => {
           arg.includes('--external:mqtt'),
       ),
     ).toBe(true);
+    expect(
+      args.some(
+        (arg) =>
+          arg.startsWith('esbuild src/main/meshtastic-mqtt-feed-pool.ts') &&
+          arg.includes('--external:electron') &&
+          arg.includes('--external:mqtt'),
+      ),
+    ).toBe(true);
     expect(args.some((arg) => arg.startsWith('esbuild src/main/notificationSoundPlayWav.ts'))).toBe(
       true,
     );
@@ -143,6 +151,12 @@ describe('run-dev', () => {
       'wardrive-handlers-fallback.js',
       ['electron'],
       'wardrivefb',
+    ],
+    [
+      'src/main/ipc/heap-snapshot-handlers.ts',
+      'heap-snapshot-handlers.js',
+      ['electron'],
+      'heapsnap',
     ],
     ['src/main/ipc/mesh-profile-handlers.ts', 'mesh-profile-handlers.js', [], 'meshprofile'],
     ['src/main/ipc/local-api-handlers.ts', 'local-api-handlers.js', ['electron', 'ws'], 'localapi'],

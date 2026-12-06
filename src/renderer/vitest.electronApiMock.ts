@@ -301,6 +301,7 @@ export function createElectronAPIMock(): ElectronAPI {
       getNodeNote: vi.fn().mockResolvedValue(null),
       setNodeNote: vi.fn().mockResolvedValue(undefined),
       recordRendererMemorySample: vi.fn().mockResolvedValue(undefined),
+      annotateRendererMemorySample: vi.fn().mockResolvedValue(undefined),
       getRendererMemorySampleSummary: vi.fn().mockResolvedValue({
         count: 0,
         firstAt: null,
@@ -647,6 +648,10 @@ export function createElectronAPIMock(): ElectronAPI {
       }),
       focusWindow: vi.fn().mockResolvedValue(undefined),
       requestAttention: vi.fn().mockResolvedValue(undefined),
+      captureRendererHeapSnapshot: vi
+        .fn()
+        .mockResolvedValue({ ok: false, reason: 'unavailable' as const }),
+      revealRendererHeapSnapshot: vi.fn().mockResolvedValue(false),
     },
     onSpellcheckReplace: vi.fn().mockReturnValue(() => {}),
     meshcore: {

@@ -54,6 +54,7 @@ import {
   IDENTITY_HYDRATION_NODE_LIMIT_MAX,
 } from '../shared/identityNodeHydrationLimits';
 import { NODES_LAST_HEARD_SEC_SQL, normalizeLastHeardToUnixSec } from '../shared/lastHeardUnits';
+import { sanitizeMemoryGauges } from '../shared/memoryGauges';
 import { findLxmUrlInArgv, isForwardableMeshClientOpenUrl } from '../shared/meshClientDeepLink';
 import {
   sanitizeMeshcoreAdvLatLonForDb,
@@ -63,6 +64,10 @@ import { MESHCORE_CONTACTS_BATCH_MAX } from '../shared/meshcoreContactsBatchLimi
 import { meshcoreMessageChannelIndex } from '../shared/meshcoreMessageChannel';
 import type { MeshProtocol } from '../shared/meshProtocol';
 import { isMeshProtocol, MESH_PROTOCOL_SET } from '../shared/meshProtocol';
+import {
+  normalizeOptionalMeshtasticConnectionId,
+  resolveMeshtasticConnectTarget,
+} from '../shared/meshtasticMqttConnections';
 import { effectiveMessageTimestampMs } from '../shared/messageTimestampSkew';
 import {
   DEFAULT_POWER_SAVE_MODE,
@@ -237,6 +242,7 @@ import { createIpcRateLimiter } from './ipcRateLimit';
 import { listMeshcoreDmPeersFromDb, listMeshtasticDmPeersFromDb } from './listDmPeers';
 import { snapshotLiveSessionMeter } from './live-session-meter';
 import { loadMeshcoreMqttAdapterClass, loadMeshcoreMqttPoolClass } from './loadMeshcoreMqttPool';
+import { loadMeshtasticFeedPoolClass } from './loadMeshtasticFeedPool';
 import {
   flushMqttNodeUpdateCoalesceViaSibling,
   forwardMqttNodeUpdateCoalescedViaSibling,
@@ -293,6 +299,11 @@ import {
   persistMeshcoreMessagesBatch,
   validateMeshcoreMessageLocalOrder,
 } from './meshcoreMessageChannel';
+import type {
+  MeshtasticFeedClientIdEvent,
+  MeshtasticFeedErrorEvent,
+  MeshtasticFeedStatusEvent,
+} from './meshtastic-mqtt-feed-pool';
 import {
   deleteFailedMeshtasticOutboundOn,
   deleteMeshtasticMessageByPacketIdOn,
@@ -318,7 +329,11 @@ import { createTileCache, type TileCache } from './offline-maps/tile-cache';
 import { PermissionDecisionLogger } from './permissionDecisionLog';
 import { readFileUpTo } from './readFileUpTo';
 import { createRendererMemoryAutoSampler } from './renderer-memory-auto-sampler';
-import { exportRendererMemorySamples, insertRendererMemorySample } from './renderer-memory-samples';
+import {
+  annotateRendererMemorySample,
+  exportRendererMemorySamples,
+  insertRendererMemorySample,
+} from './renderer-memory-samples';
 import { createRendererHeartbeatWatchdog } from './rendererHeartbeatWatchdog';
 import {
   isAllowedRendererDeviceOrigin,
@@ -441,6 +456,8 @@ const HELP_URL_DISCORD = 'https://discord.com/invite/McChKR5NpS';
 const WINDOW_STATE_PATH = path.join(app.getPath('userData'), 'window-state.json');
 
 const mqttManager = new MQTTManager();
+/** Publish-only Meshtastic uplink feeds (e.g. Liam's map); the primary stays `mqttManager`. */
+const meshtasticFeedPool = new (loadMeshtasticFeedPoolClass())();
 /** Chat connection + publish-only analyzer feeds (N brokers). */
 const meshcoreMqttPool = new (loadMeshcoreMqttPoolClass())();
 /** MeshCom uses the same generic MQTT.js adapter; envelopes are MeshCore-specific and ignored. */
@@ -550,6 +567,7 @@ const MESHTASTIC_XMODEM_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
 function isAnyMqttConnected(): boolean {
   return (
     mqttManager.getStatus() === 'connected' ||
+    meshtasticFeedPool.isAnyConnected() ||
     meshcoreMqttPool.isAnyConnected() ||
     meshcomMqttAdapter.getStatus() === 'connected'
   );
@@ -710,6 +728,7 @@ async function shutdownAppResources(): Promise<void> {
   }
   try {
     mqttManager.disconnect();
+    meshtasticFeedPool.disconnect();
     meshcoreMqttPool.disconnect();
     meshcomMqttAdapter.disconnect();
   } catch (err) {
@@ -1403,6 +1422,7 @@ function validateMqttSettings(settings: unknown): void {
     s.meshcorePacketLoggerEnabled,
     'mqtt:connect: meshcorePacketLoggerEnabled must be a boolean',
   );
+  assertOptionalBoolean(s.publishJsonMirror, 'mqtt:connect: publishJsonMirror must be a boolean');
   assertOptionalString(s.connectionId, 'mqtt:connect: connectionId must be a string');
   if (typeof s.connectionId === 'string' && s.connectionId.length > 64) {
     throw new Error('mqtt:connect: connectionId too long');
@@ -1714,6 +1734,7 @@ function setupTray(window: BrowserWindow) {
         click: () => {
           isQuitting = true;
           mqttManager.disconnect();
+          meshtasticFeedPool.disconnect();
           meshcoreMqttPool.disconnect();
           meshcomMqttAdapter.disconnect();
           meshtasticDeviceConnected = false;
@@ -2000,6 +2021,7 @@ function setupAppMenu() {
             click: () => {
               isQuitting = true;
               mqttManager.disconnect();
+              meshtasticFeedPool.disconnect();
               meshcoreMqttPool.disconnect();
               meshcomMqttAdapter.disconnect();
               app.quit();
@@ -2026,6 +2048,7 @@ function setupAppMenu() {
             click: () => {
               isQuitting = true;
               mqttManager.disconnect();
+              meshtasticFeedPool.disconnect();
               meshcoreMqttPool.disconnect();
               meshcomMqttAdapter.disconnect();
               app.quit();
@@ -3551,6 +3574,51 @@ function attachMqttAdapterUiEvents(
 
 attachMqttAdapterUiEvents(meshcomMqttAdapter, 'meshcom');
 
+// Meshtastic feeds are publish-only brokers; their events carry the feed's connection id so the
+// renderer never confuses them with the primary broker.
+meshtasticFeedPool.on('status', ({ status, connectionId }: MeshtasticFeedStatusEvent) => {
+  syncPowerSaveBlocker();
+  if (mainWindow) {
+    mainWindow.webContents.send('mqtt:status', {
+      status,
+      protocol: 'meshtastic',
+      connectionId,
+      role: 'feed',
+    });
+  } else {
+    console.debug(
+      '[main] mqtt:status (meshtastic feed %s/%s) dropped (mainWindow not ready)',
+      sanitizeLogMessage(connectionId),
+      sanitizeLogMessage(status),
+    );
+  }
+});
+meshtasticFeedPool.on('error', ({ error, connectionId }: MeshtasticFeedErrorEvent) => {
+  if (mainWindow) {
+    mainWindow.webContents.send('mqtt:error', {
+      error,
+      protocol: 'meshtastic',
+      connectionId,
+      role: 'feed',
+    });
+  } else {
+    console.debug(
+      '[main] mqtt:error (meshtastic feed %s) dropped (mainWindow not ready)',
+      sanitizeLogMessage(connectionId),
+    );
+  }
+});
+meshtasticFeedPool.on('clientId', ({ clientId, connectionId }: MeshtasticFeedClientIdEvent) => {
+  if (mainWindow) {
+    mainWindow.webContents.send('mqtt:clientId', {
+      clientId,
+      protocol: 'meshtastic',
+      connectionId,
+      role: 'feed',
+    });
+  }
+});
+
 // MeshCore has N connections (chat + analyzer feeds); each event carries its connection id.
 meshcoreMqttPool.on('status', ({ status, connectionId, role }: MeshcoreMqttStatusEvent) => {
   syncPowerSaveBlocker();
@@ -3668,6 +3736,29 @@ ipcMain.handle('mqtt:connect', (event, settings) => {
         { ...mqttSettings, clientId },
         { role, publishOnly: role === 'feed' },
       );
+    } else if (mode === 'meshtastic' && s.connectionId !== undefined) {
+      // Publish-only uplink feed. Omitting `connectionId` keeps the legacy primary connection.
+      const { connectionId, role } = resolveMeshtasticConnectTarget(s.connectionId, s.role);
+      if (role === 'feed') {
+        if (/[+#]/.test(mqttSettings.topicPrefix ?? '')) {
+          throw new Error('mqtt:connect: feed topicPrefix must not contain wildcards');
+        }
+        const clientId = resolveMqttBrokerClientId(mode, mqttSettings, connectionId);
+        meshtasticFeedPool.connect(
+          connectionId,
+          { ...mqttSettings, clientId },
+          {
+            publishJsonMirror:
+              (settings as { publishJsonMirror?: unknown }).publishJsonMirror === true,
+          },
+        );
+      } else {
+        mqttManager.disconnect();
+        mqttManager.connect({
+          ...mqttSettings,
+          clientId: resolveMqttBrokerClientId(mode, mqttSettings),
+        });
+      }
     } else {
       const clientId = resolveMqttBrokerClientId(mode, mqttSettings);
       const settingsWithClientId: MQTTSettings = { ...mqttSettings, clientId };
@@ -3696,7 +3787,21 @@ ipcMain.handle('mqtt:disconnect', (event, protocol?: MeshProtocol, connectionId?
       protocol ?? 'all',
       targetId ? sanitizeLogMessage(targetId) : '',
     );
-    if (!protocol || protocol === 'meshtastic') mqttManager.disconnect();
+    if (!protocol || protocol === 'meshtastic') {
+      // A targeted Meshtastic disconnect closes one feed; `primary`/omitted closes the primary.
+      const meshtasticTarget = normalizeOptionalMeshtasticConnectionId(
+        connectionId,
+        'mqtt:disconnect',
+      );
+      if (meshtasticTarget && meshtasticTarget !== 'primary') {
+        meshtasticFeedPool.disconnect(meshtasticTarget);
+      } else {
+        mqttManager.disconnect();
+        // An all-protocol disconnect also closes every uplink feed; a Meshtastic-only one leaves
+        // them running (feeds are independent of the primary broker).
+        if (!protocol) meshtasticFeedPool.disconnect();
+      }
+    }
     if (!protocol || protocol === 'meshcore') {
       if (targetId) meshcoreMqttPool.disconnect(targetId);
       else meshcoreMqttPool.disconnect();
@@ -3715,6 +3820,7 @@ ipcMain.handle('mqtt:powerResume', (event) => {
   try {
     console.debug('[IPC] mqtt:powerResume');
     mqttManager.handlePowerResume();
+    meshtasticFeedPool.handlePowerResume();
     meshcoreMqttPool.handlePowerResume();
     meshcomMqttAdapter.handlePowerResume();
   } catch (err) {
@@ -3730,6 +3836,7 @@ ipcMain.handle('mqtt:powerSuspend', (event) => {
   try {
     console.debug('[IPC] mqtt:powerSuspend');
     mqttManager.handlePowerSuspend();
+    meshtasticFeedPool.handlePowerSuspend();
     meshcoreMqttPool.handlePowerSuspend();
     meshcomMqttAdapter.handlePowerSuspend();
   } catch (err) {
@@ -3865,6 +3972,44 @@ ipcMain.handle('mqtt:updateTopicPrefix', (event, args) => {
     throw err;
   }
 });
+/**
+ * Meshtastic uplink fan-out shared by the publish handlers: primary first (its packet id wins),
+ * then every connected publish-only feed with that id. A failing primary never blocks feeds, and
+ * with no feed connected this is exactly the legacy primary-only path (including its errors).
+ */
+function publishWithMeshtasticFeeds(
+  channelName: string,
+  pskBase64: string | undefined,
+  feedsOnly: boolean,
+  publishPrimary: () => number,
+  publishFeeds: (route: { psk: Buffer; packetId?: number }) => {
+    published: number;
+    packetId: number;
+  },
+): number {
+  if (!meshtasticFeedPool.isAnyConnected()) {
+    if (feedsOnly) throw new Error('MQTT not connected');
+    return publishPrimary();
+  }
+  let packetId: number | undefined;
+  let primaryError: unknown;
+  if (!feedsOnly && mqttManager.getStatus() === 'connected') {
+    try {
+      packetId = publishPrimary();
+    } catch (err) {
+      // catch-no-log-ok kept in primaryError and rethrown below when no feed published
+      primaryError = err;
+    }
+  }
+  const feeds = publishFeeds({
+    psk: mqttManager.resolveUplinkPsk(channelName, pskBase64),
+    packetId,
+  });
+  if (packetId !== undefined) return packetId;
+  if (feeds.published > 0) return feeds.packetId;
+  throw primaryError instanceof Error ? primaryError : new Error('MQTT not connected');
+}
+
 ipcMain.handle('mqtt:publish', (event, args) => {
   assertIpcSender(event, 'mqtt:publish');
   try {
@@ -3881,17 +4026,35 @@ ipcMain.handle('mqtt:publish', (event, args) => {
       replyId?: number;
       publishJsonMirror: boolean;
     };
-    return mqttManager.publish({
-      text: a.text,
-      from: a.from,
-      channel: a.channel,
-      destination: a.destination,
-      channelName: a.channelName,
-      pskBase64: a.pskBase64,
-      emoji: a.emoji,
-      replyId: a.replyId,
-      publishJsonMirror: a.publishJsonMirror,
-    });
+    const channelName = a.channelName ?? 'LongFast';
+    return publishWithMeshtasticFeeds(
+      channelName,
+      a.pskBase64,
+      false,
+      () =>
+        mqttManager.publish({
+          text: a.text,
+          from: a.from,
+          channel: a.channel,
+          destination: a.destination,
+          channelName: a.channelName,
+          pskBase64: a.pskBase64,
+          emoji: a.emoji,
+          replyId: a.replyId,
+          publishJsonMirror: a.publishJsonMirror,
+        }),
+      (route) =>
+        meshtasticFeedPool.publishText({
+          ...route,
+          text: a.text,
+          from: a.from,
+          destination: a.destination,
+          channelName,
+          emoji: a.emoji,
+          replyId: a.replyId,
+          publishJsonMirror: a.publishJsonMirror,
+        }),
+    );
   } catch (err) {
     console.error(
       'mcL0097 [IPC] mqtt:publish failed:',
@@ -4036,6 +4199,7 @@ ipcMain.handle('mqtt:publishNodeInfo', (event, args) => {
       hwModel?: number;
       pskBase64?: string;
       publishJsonMirror: boolean;
+      feedsOnly?: boolean;
     };
     if (
       typeof a.from !== 'number' ||
@@ -4048,14 +4212,31 @@ ipcMain.handle('mqtt:publishNodeInfo', (event, args) => {
       );
     }
     validateOptionalPskBase64(a.pskBase64, 'mqtt:publishNodeInfo');
-    return mqttManager.publishNodeInfo(
-      a.from,
-      a.longName,
-      a.shortName,
-      a.channelName ?? 'LongFast',
-      a.hwModel,
-      a.publishJsonMirror,
+    const channelName = a.channelName ?? 'LongFast';
+    return publishWithMeshtasticFeeds(
+      channelName,
       a.pskBase64,
+      a.feedsOnly === true,
+      () =>
+        mqttManager.publishNodeInfo(
+          a.from,
+          a.longName,
+          a.shortName,
+          channelName,
+          a.hwModel,
+          a.publishJsonMirror,
+          a.pskBase64,
+        ),
+      (route) =>
+        meshtasticFeedPool.publishNodeInfo({
+          ...route,
+          from: a.from,
+          longName: a.longName,
+          shortName: a.shortName,
+          hwModel: a.hwModel,
+          channelName,
+          publishJsonMirror: a.publishJsonMirror,
+        }),
     );
   } catch (err) {
     // Presence broadcast is fire-and-forget; silently ignore if MQTT just disconnected
@@ -4081,6 +4262,7 @@ ipcMain.handle('mqtt:publishPosition', (event, args) => {
       altitude?: number;
       pskBase64?: string;
       publishJsonMirror: boolean;
+      feedsOnly?: boolean;
     };
     if (
       typeof a.from !== 'number' ||
@@ -4095,17 +4277,35 @@ ipcMain.handle('mqtt:publishPosition', (event, args) => {
       );
     }
     validateOptionalPskBase64(a.pskBase64, 'mqtt:publishPosition');
-    return mqttManager.publishPosition(
-      a.from,
-      a.channel,
+    return publishWithMeshtasticFeeds(
       a.channelName,
-      a.latitudeI,
-      a.longitudeI,
-      a.altitude,
-      a.publishJsonMirror,
       a.pskBase64,
+      a.feedsOnly === true,
+      () =>
+        mqttManager.publishPosition(
+          a.from,
+          a.channel,
+          a.channelName,
+          a.latitudeI,
+          a.longitudeI,
+          a.altitude,
+          a.publishJsonMirror,
+          a.pskBase64,
+        ),
+      (route) =>
+        meshtasticFeedPool.publishPosition({
+          ...route,
+          from: a.from,
+          latitudeI: a.latitudeI,
+          longitudeI: a.longitudeI,
+          altitude: a.altitude,
+          channelName: a.channelName,
+          publishJsonMirror: a.publishJsonMirror,
+        }),
     );
   } catch (err) {
+    // Feed presence is fire-and-forget; a feed that just disconnected is not an error.
+    if (err instanceof Error && err.message === 'MQTT not connected') return null;
     console.error(
       'mcL0104 [IPC] mqtt:publishPosition failed:',
       sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
@@ -4149,14 +4349,29 @@ ipcMain.handle('mqtt:publishWaypoint', (event, args) => {
       };
     };
     validateOptionalPskBase64(a.pskBase64, 'mqtt:publishWaypoint');
-    return mqttManager.publishWaypoint(
-      a.from,
-      a.to,
-      a.channel,
+    return publishWithMeshtasticFeeds(
       a.channelName,
-      a.waypoint,
-      a.publishJsonMirror,
       a.pskBase64,
+      false,
+      () =>
+        mqttManager.publishWaypoint(
+          a.from,
+          a.to,
+          a.channel,
+          a.channelName,
+          a.waypoint,
+          a.publishJsonMirror,
+          a.pskBase64,
+        ),
+      (route) =>
+        meshtasticFeedPool.publishWaypoint({
+          ...route,
+          from: a.from,
+          to: a.to,
+          waypoint: a.waypoint,
+          channelName: a.channelName,
+          publishJsonMirror: a.publishJsonMirror,
+        }),
     );
   } catch (err) {
     console.error(
@@ -4834,6 +5049,7 @@ ipcMain.handle(
       jsHeapBytes?: unknown;
       totalJsHeapBytes?: unknown;
       domNodes?: unknown;
+      gauges?: unknown;
     },
   ) => {
     if (!validateIpcSender(event)) {
@@ -4861,9 +5077,42 @@ ipcMain.handle(
         js_heap_bytes: optionalNonNegativeSafeInteger(sample?.jsHeapBytes),
         total_js_heap_bytes: optionalNonNegativeSafeInteger(sample?.totalJsHeapBytes),
         dom_nodes: optionalNonNegativeSafeInteger(sample?.domNodes),
+        gauges: sanitizeMemoryGauges(sample?.gauges),
       });
     } catch (err) {
       finishDbIpcHandler('db:recordRendererMemorySample', err);
+    }
+  },
+);
+
+/** Fill JS heap / DOM / gauges on a main-owned auto sample row (renderer-only diagnostics). */
+ipcMain.handle(
+  'db:annotateRendererMemorySample',
+  (
+    event,
+    sample: {
+      capturedAt?: unknown;
+      jsHeapBytes?: unknown;
+      totalJsHeapBytes?: unknown;
+      domNodes?: unknown;
+      gauges?: unknown;
+    },
+  ) => {
+    if (!validateIpcSender(event)) {
+      throw new Error('db:annotateRendererMemorySample: unauthorized sender');
+    }
+    try {
+      const capturedAt = safeNonNegativeSafeInteger(sample?.capturedAt);
+      const db = getDbForIpc('db:annotateRendererMemorySample');
+      if (!db) return;
+      annotateRendererMemorySample(db, capturedAt, {
+        js_heap_bytes: optionalNonNegativeSafeInteger(sample?.jsHeapBytes),
+        total_js_heap_bytes: optionalNonNegativeSafeInteger(sample?.totalJsHeapBytes),
+        dom_nodes: optionalNonNegativeSafeInteger(sample?.domNodes),
+        gauges: sanitizeMemoryGauges(sample?.gauges),
+      });
+    } catch (err) {
+      finishDbIpcHandler('db:annotateRendererMemorySample', err);
     }
   },
 );
@@ -8173,6 +8422,43 @@ async function registerConnectionPreflightIpc(): Promise<void> {
   }
 }
 
+/**
+ * Renderer heap snapshot (Support memory card). Ships as sibling `heap-snapshot-handlers.js`.
+ * A load failure only disables the capture button; the invoke rejects and Support shows it.
+ */
+async function registerHeapSnapshotIpc(): Promise<void> {
+  try {
+    const mod = (
+      process.env.VITEST
+        ? await import('./ipc/heap-snapshot-handlers')
+        : await import(pathToFileURL(path.join(__dirname, 'heap-snapshot-handlers.js')).href)
+    ) as {
+      registerHeapSnapshotIpcHandlers: (deps: {
+        ipcMain: typeof ipcMain;
+        assertIpcSender: typeof assertIpcSender;
+        getUserDataPath: () => string;
+        getRendererMemoryBytes: (webContents: Electron.WebContents) => number | undefined;
+        showItemInFolder: (fullPath: string) => void;
+      }) => void;
+    };
+    mod.registerHeapSnapshotIpcHandlers({
+      ipcMain,
+      assertIpcSender,
+      getUserDataPath: () => app.getPath('userData'),
+      getRendererMemoryBytes: (webContents) =>
+        rendererProcessMemoryBytes(app.getAppMetrics(), webContents.getOSProcessId()),
+      showItemInFolder: (fullPath) => {
+        shell.showItemInFolder(fullPath);
+      },
+    });
+  } catch (err: unknown) {
+    console.error(
+      'mcL1578 [main] heap snapshot IPC registration failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+  }
+}
+
 async function registerReachCheckIpc(): Promise<void> {
   // Production ships `reach-check-handlers.js` beside index.js (out of measured budget). No fallback:
   // if it fails to load, renderer invokes reject and the reach check reports the server unreachable.
@@ -8296,6 +8582,7 @@ void app
       await registerReachCheckIpc();
       await registerConnectionPreflightIpc();
       await registerBeaconIpc();
+      await registerHeapSnapshotIpc();
       const coldStartUrl = registerLxmProtocolClient();
       if (coldStartUrl) pendingOpenUrl = coldStartUrl;
       registerIncidentIpcHandlers();
@@ -8415,6 +8702,7 @@ void app
         console.debug('[main] System suspending');
         rendererHeartbeatWatchdog.clearResumeWatchdog();
         mqttManager.handlePowerSuspend();
+        meshtasticFeedPool.handlePowerSuspend();
         meshcoreMqttPool.handlePowerSuspend();
         meshcomMqttAdapter.handlePowerSuspend();
         mainWindow?.webContents.send('power:suspend');
@@ -8547,6 +8835,7 @@ app.on('will-quit', (event) => {
     }
     try {
       mqttManager.disconnect();
+      meshtasticFeedPool.disconnect();
       meshcoreMqttPool.disconnect();
       meshcomMqttAdapter.disconnect();
     } catch (err) {

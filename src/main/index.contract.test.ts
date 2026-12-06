@@ -1090,6 +1090,15 @@ describe('Reticulum sidecar IPC handlers (source contract)', () => {
     // Connection troubleshooter preflight ships as sibling `connection-preflight-handlers.js`.
     expect(INDEX_SOURCE).toContain('connection-preflight-handlers.js');
     expect(INDEX_SOURCE).toContain('registerConnectionPreflightIpcHandlers');
+    // Renderer heap snapshot ships as sibling `heap-snapshot-handlers.js` (outside the budget).
+    expect(INDEX_SOURCE).toContain('heap-snapshot-handlers.js');
+    expect(INDEX_SOURCE).toContain('registerHeapSnapshotIpcHandlers');
+    expect(INDEX_SOURCE).toContain('mcL1578 [main] heap snapshot IPC registration failed:');
+    // Meshtastic publish-only MQTT uplink feeds ship as sibling `meshtastic-mqtt-feed-pool.js`.
+    expect(INDEX_SOURCE).toContain('loadMeshtasticFeedPoolClass');
+    expect(INDEX_SOURCE).toMatch(/import type \{[^}]*\} from '\.\/meshtastic-mqtt-feed-pool'/);
+    expect(INDEX_SOURCE).toContain('meshtasticFeedPool.publishText');
+    expect(INDEX_SOURCE).toContain('resolveMeshtasticConnectTarget');
     expect(INDEX_SOURCE).toContain(
       "'mcL1573 [main] connection preflight IPC registration failed:'",
     );

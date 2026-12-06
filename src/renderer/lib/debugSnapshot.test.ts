@@ -862,6 +862,7 @@ describe('capRendererMemoryDurableSamples', () => {
         jsHeapBytes: null,
         totalJsHeapBytes: null,
         domNodes: null,
+        gauges: null,
       })),
     };
     const capped = capRendererMemoryDurableSamples(durable);

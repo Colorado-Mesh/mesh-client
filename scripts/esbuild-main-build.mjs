@@ -259,6 +259,19 @@ export async function buildMainProcess(opts = {}) {
     logLevel: 'info',
   });
 
+  // Renderer heap snapshot (CDP HeapProfiler) IPC — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/heap-snapshot-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'heap-snapshot-handlers.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+
   // MeshCore reach check IPC + HTTPS client — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,
@@ -328,6 +341,18 @@ export async function buildMainProcess(opts = {}) {
     fs.mkdirSync(path.dirname(poolMetaPath), { recursive: true });
     fs.writeFileSync(poolMetaPath, JSON.stringify(meshcoreMqttPoolResult.metafile));
   }
+  // Meshtastic publish-only MQTT uplink feeds (mqtt.meshtastic.liamcottle.net, etc.) — keep out of `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/meshtastic-mqtt-feed-pool.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'meshtastic-mqtt-feed-pool.js'),
+    external: [...MAIN_ESBUILD_EXTERNALS],
+    minify,
+    logLevel: 'info',
+  });
   // MQTT publishWaypoint arg validation (incl. 2.8 geofence) — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,

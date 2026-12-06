@@ -1585,6 +1585,17 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1574: 'src/main/mqtt-manager.ts:brokerLivenessWatchdog',
   mcL1575: 'src/renderer/runtime/useMeshcoreRuntime.ts:configureStallWatchdog',
   mcL1576: 'src/renderer/runtime/useMeshcoreRuntime.ts:idleLinkProbeDead',
+  mcL1577: 'src/main/ipc/heap-snapshot-handlers.ts:captureFailed',
+  mcL1578: 'src/main/index.ts:heapSnapshotIpcRegisterFailed',
+  mcL1579: 'src/renderer/lib/meshtasticMqttFeeds.ts:rollbackFailed',
+  mcL1581: 'src/main/meshtastic-mqtt-feed-pool.ts:networkError',
+  mcL1582: 'src/main/meshtastic-mqtt-feed-pool.ts:fatalError',
+  mcL1583: 'src/main/meshtastic-mqtt-feed-pool.ts:reconnecting',
+  mcL1584: 'src/main/meshtastic-mqtt-feed-pool.ts:connectAckTimeout',
+  mcL1585: 'src/main/meshtastic-mqtt-feed-pool.ts:publishFailed',
+  mcL1586: 'src/main/meshtastic-mqtt-feed-pool.ts:retriesExhausted',
+  mcL1587: 'src/renderer/lib/meshtasticMqttFeedConnect.ts:feedConnectFailed',
+  mcL1588: 'src/renderer/lib/mqttAutoLaunch.ts:meshtasticFeedAutoLaunchFailed',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

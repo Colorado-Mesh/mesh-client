@@ -33,6 +33,7 @@ import {
   MAX_MESH_ENTITY_CAP,
   MAX_MESHCORE_CLI_HISTORY_ENTRIES,
   MAX_TRACE_ROUTES_PER_IDENTITY,
+  NODE_STORE_TRIM_SLACK,
   trimArrayTail,
 } from '../lib/sessionMemoryCaps';
 import type { IdentityId, MeshCoreLocalStats, MeshNeighbor } from '../lib/types';
@@ -200,6 +201,22 @@ function nodeIdentityPatch(
   return patch;
 }
 
+/**
+ * Live upserts only grow a bucket; trim back to the cap once it exceeds cap + slack so the sort in
+ * `trimNodeStoreWorkingSet` is amortized instead of running per packet. Only checked when the
+ * upsert introduced a new node id.
+ */
+function trimBucketIfOverCap(
+  identityId: IdentityId,
+  byId: Record<number, NodeRecord>,
+  addedNewNode: boolean,
+): Record<number, NodeRecord> {
+  if (!addedNewNode) return byId;
+  const ctx = nodeRetentionContextForIdentity(identityId);
+  if (Object.keys(byId).length <= ctx.maxNodes + NODE_STORE_TRIM_SLACK) return byId;
+  return trimNodeStoreWorkingSet(byId, ctx);
+}
+
 export function upsertNode(identityId: IdentityId, event: NodeInfoEvent): void {
   useNodeStore.setState((s) => {
     const byId = s.nodes[identityId] ?? {};
@@ -255,20 +272,21 @@ export function upsertNode(identityId: IdentityId, event: NodeInfoEvent): void {
       protocolType === 'meshcore' || protocolType === 'meshtastic' ? protocolType : undefined,
     );
 
+    const nextById = {
+      ...byId,
+      [nodeId]: mergeNode(existing, nodeId, {
+        ...identityFields,
+        macAddr,
+        isLicensed,
+        role,
+        lastHeardAt,
+        ...(publicKey ? { publicKey } : {}),
+      }),
+    };
     return {
       nodes: {
         ...s.nodes,
-        [identityId]: {
-          ...byId,
-          [nodeId]: mergeNode(existing, nodeId, {
-            ...identityFields,
-            macAddr,
-            isLicensed,
-            role,
-            lastHeardAt,
-            ...(publicKey ? { publicKey } : {}),
-          }),
-        },
+        [identityId]: trimBucketIfOverCap(identityId, nextById, existing === undefined),
       },
     };
   });
@@ -279,13 +297,11 @@ export function upsertNodeRecord(identityId: IdentityId, record: NodeRecord): vo
   useNodeStore.setState((s) => {
     const byId = s.nodes[identityId] ?? {};
     const { nodeId, ...patch } = record;
+    const nextById = { ...byId, [nodeId]: mergeNode(byId[nodeId], nodeId, patch) };
     return {
       nodes: {
         ...s.nodes,
-        [identityId]: {
-          ...byId,
-          [nodeId]: mergeNode(byId[nodeId], nodeId, patch),
-        },
+        [identityId]: trimBucketIfOverCap(identityId, nextById, byId[nodeId] === undefined),
       },
     };
   });
@@ -296,14 +312,16 @@ export function upsertNodeRecordsForIdentity(identityId: IdentityId, records: No
   if (records.length === 0) return;
   useNodeStore.setState((s) => {
     const byId = { ...s.nodes[identityId] };
+    let addedNewNode = false;
     for (const record of records) {
       const { nodeId, ...patch } = record;
+      if (byId[nodeId] === undefined) addedNewNode = true;
       byId[nodeId] = mergeNode(byId[nodeId], nodeId, patch);
     }
     return {
       nodes: {
         ...s.nodes,
-        [identityId]: byId,
+        [identityId]: trimBucketIfOverCap(identityId, byId, addedNewNode),
       },
     };
   });

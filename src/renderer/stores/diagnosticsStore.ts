@@ -36,9 +36,13 @@ import { homeNodeForDistanceChecks, type OurPositionReference } from '../lib/loc
 import { parseStoredJson } from '../lib/parseStoredJson';
 import type { ProtocolCapabilities } from '../lib/radio/BaseRadioProvider';
 import {
+  HOP_HISTORY_MIN_INTERVAL_MS,
   LARGE_MESH_DIAGNOSTICS_REANALYSIS_DELAY_MS,
   LARGE_MESH_NODE_THRESHOLD,
+  MAX_CU_SAMPLES_PER_NODE,
   MAX_DIAGNOSTICS_TRACKED_NODES,
+  MAX_HOP_HISTORY_POINTS_PER_NODE,
+  MAX_PATHS_PER_CACHED_PACKET,
   trimMapToMaxSizeKeeping,
 } from '../lib/sessionMemoryCaps';
 import type {
@@ -1076,7 +1080,13 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       const existing = state.hopHistory.get(node.node_id) ?? [];
       const pruned = existing.filter((p) => p.t > now - TWENTY_FOUR_HOURS);
       if (node.hops_away !== undefined) {
-        pruned.push({ t: now, h: node.hops_away });
+        const last = pruned.at(-1);
+        // Unchanged hop count seen moments ago adds no information; skip to bound growth.
+        const redundant = last?.h === node.hops_away && now - last.t < HOP_HISTORY_MIN_INTERVAL_MS;
+        if (!redundant) pruned.push({ t: now, h: node.hops_away });
+      }
+      if (pruned.length > MAX_HOP_HISTORY_POINTS_PER_NODE) {
+        pruned.splice(0, pruned.length - MAX_HOP_HISTORY_POINTS_PER_NODE);
       }
       const newHopHistory = new Map(state.hopHistory);
       newHopHistory.set(node.node_id, pruned);
@@ -1087,6 +1097,9 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
         const cuExisting = state.cuHistory.get(node.node_id) ?? [];
         const cuPruned = cuExisting.filter((s) => s.t > now - TWENTY_FOUR_HOURS);
         cuPruned.push({ t: now, cu: node.channel_utilization });
+        if (cuPruned.length > MAX_CU_SAMPLES_PER_NODE) {
+          cuPruned.splice(0, cuPruned.length - MAX_CU_SAMPLES_PER_NODE);
+        }
         newCuHistory.set(node.node_id, cuPruned);
       }
 
@@ -1451,7 +1464,11 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       if (!existing || now - existing.firstSeen > FIFTEEN_MIN) {
         record = { packetId, fromNodeId, firstSeen: now, lastSeen: now, paths: [path] };
       } else {
-        record = { ...existing, lastSeen: now, paths: [...existing.paths, path] };
+        const paths = [...existing.paths, path];
+        if (paths.length > MAX_PATHS_PER_CACHED_PACKET) {
+          paths.splice(0, paths.length - MAX_PATHS_PER_CACHED_PACKET);
+        }
+        record = { ...existing, lastSeen: now, paths };
       }
       newPacketCache.set(packetId, record);
 

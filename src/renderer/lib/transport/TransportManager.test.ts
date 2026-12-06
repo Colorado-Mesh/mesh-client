@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/renderer/lib/i18n', () => ({
   default: { t: (key: string) => key },
 }));
 
+import { useMeshtasticMqttFeedStatusStore } from '@/renderer/stores/meshtasticMqttFeedStatusStore';
 import { MESHTASTIC_CHANNEL_ROLE } from '@/shared/meshtasticUrlEncoder';
 import { MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG } from '@/shared/reactionEmoji';
 
@@ -283,5 +284,53 @@ describe('TransportManager', () => {
       }),
     );
     warnSpy.mockRestore();
+  });
+
+  describe('publish-only uplink feeds', () => {
+    function build(opts: { primary: string; withDevice: boolean }) {
+      const publish = vi.fn().mockResolvedValue(1234);
+      window.electronAPI = { mqtt: { publish } } as unknown as typeof window.electronAPI;
+      const manager = new TransportManager({
+        deviceRef: {
+          current: opts.withDevice ? { sendText: vi.fn().mockResolvedValue(1) } : null,
+        } as never,
+        myNodeNumRef: { current: 0x11111111 },
+        mqttStatusRef: { current: opts.primary },
+        channelConfigsRef: {
+          current: [
+            {
+              index: 0,
+              name: 'LongFast',
+              role: MESHTASTIC_CHANNEL_ROLE.PRIMARY,
+              uplinkEnabled: true,
+              psk: new Uint8Array([1]),
+            },
+          ],
+        },
+        isDuplicate: vi.fn(),
+        onStatusUpdateRef: { current: vi.fn() },
+      });
+      manager.sendMessage('hi', 0, undefined, undefined, 1, 0x11111111);
+      return publish;
+    }
+
+    afterEach(() => {
+      useMeshtasticMqttFeedStatusStore.getState().reset();
+    });
+
+    it('uplinks through a connected feed when the primary broker is down and a radio is attached', () => {
+      useMeshtasticMqttFeedStatusStore.getState().setStatus('feed-a', 'connected');
+      expect(build({ primary: 'disconnected', withDevice: true })).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not treat a feed as an MQTT-only session without a radio', () => {
+      useMeshtasticMqttFeedStatusStore.getState().setStatus('feed-a', 'connected');
+      expect(build({ primary: 'disconnected', withDevice: false })).not.toHaveBeenCalled();
+    });
+
+    it('does not uplink when neither the primary nor any feed is connected', () => {
+      useMeshtasticMqttFeedStatusStore.getState().setStatus('feed-a', 'connecting');
+      expect(build({ primary: 'disconnected', withDevice: true })).not.toHaveBeenCalled();
+    });
   });
 });

@@ -10,6 +10,7 @@
  * chat ingest, which has already been persisted by `PacketRouter` + `meshtasticIngest`.
  * OS chat notifications are raised by the App.tsx inactive-chat watchers.
  */
+import { isMeshtasticMqttUplinkAvailable } from '../../stores/meshtasticMqttFeedStatusStore';
 import { attachTypedPacketListeners } from '../drivers/attachTypedPacketListener';
 import { errLikeToLogString } from '../errLikeToLogString';
 import {
@@ -55,7 +56,7 @@ function resolveMqttUplink(
   channelIndex: number,
   deps: MeshtasticRouterSideEffectsDeps,
 ): ReturnType<typeof resolveMeshtasticMqttPublishFieldsForChannel> | undefined {
-  if (deps.getMqttStatus() !== 'connected') return undefined;
+  if (!isMeshtasticMqttUplinkAvailable(deps.getMqttStatus(), deps.hasRfDevice())) return undefined;
   const channelConfigs = deps.getChannelConfigs();
   if (!channelConfigs.find((config) => config.index === channelIndex)?.uplinkEnabled) {
     return undefined;

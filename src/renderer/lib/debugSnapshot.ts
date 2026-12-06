@@ -235,6 +235,8 @@ export interface DebugSnapshot {
       jsHeapBytes: number | null;
       totalJsHeapBytes: number | null;
       domNodes: number | null;
+      /** Count-only gauges for retained renderer collections (see memoryGaugeRegistry). */
+      gauges: Record<string, number> | null;
     }[];
   } | null;
   /** MeshCore SQLite contact hops + best path history bytes (redacted pubkeys). */

@@ -52,6 +52,14 @@ const modulesEntries: readonly SettingSearchEntry[] = [
     visible: hasModulePanel,
   },
   {
+    id: 'modules.mqttRelay.liamPreset',
+    slot: 'Modules',
+    labelKey: 'modulePanel.fields.applyLiamMapSettings',
+    sectionKey: 'modulePanel.sectionMqttRelay',
+    keywords: ['mqtt', 'liam', 'map', 'uplink', 'preset'],
+    visible: hasModulePanel,
+  },
+  {
     id: 'modules.mqttRelay.tls',
     slot: 'Modules',
     labelKey: 'modulePanel.fields.tlsEnabled',

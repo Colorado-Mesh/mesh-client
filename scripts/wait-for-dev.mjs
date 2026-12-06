@@ -40,6 +40,7 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
     'dist-electron/main/connection-preflight-handlers.js',
   ),
   beacon: path.join(projectRoot, 'dist-electron/main/beacon-handlers.js'),
+  heapSnapshot: path.join(projectRoot, 'dist-electron/main/heap-snapshot-handlers.js'),
   trayUnreadDot: path.join(projectRoot, 'dist-electron/main/tray-unread-dot.js'),
   scheduledBroadcastsRebuild: path.join(
     projectRoot,
@@ -50,6 +51,7 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
     'dist-electron/main/mqtt-publish-waypoint-validation.js',
   ),
   meshcoreMqttPool: path.join(projectRoot, 'dist-electron/main/meshcore-mqtt-pool.js'),
+  meshtasticFeedPool: path.join(projectRoot, 'dist-electron/main/meshtastic-mqtt-feed-pool.js'),
   notificationSoundPlayWav: path.join(
     projectRoot,
     'dist-electron/main/notification-sound-play-wav.js',

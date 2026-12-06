@@ -36,6 +36,7 @@ export const LOG_TAG_SCOPE: Readonly<Record<string, LogScope>> = Object.freeze({
   '[meshtasticNodeRenumber]': { protocol: 'meshtastic', surface: 'device' },
   '[meshtasticRawPacketSideEffects]': { protocol: 'meshtastic', surface: 'device' },
   '[meshtasticRouterSideEffects]': { protocol: 'meshtastic', surface: 'device' },
+  '[meshtasticFeedPresence]': { protocol: 'meshtastic', surface: 'device' },
   '[meshtasticPhoneApiDisconnect]': { protocol: 'meshtastic', surface: 'device' },
   '[meshtasticStoreForwardPlusPlus]': { protocol: 'meshtastic', surface: 'device' },
   '[meshtasticStoreForwardSideEffects]': { protocol: 'meshtastic', surface: 'device' },

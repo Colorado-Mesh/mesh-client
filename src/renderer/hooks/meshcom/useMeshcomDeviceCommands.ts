@@ -5,6 +5,7 @@ import { sanitizeLogMessage } from '@/main/sanitize-log-message';
 import { connectionDriver } from '../../lib/drivers/ConnectionDriver';
 import { errLikeToLogString } from '../../lib/errLikeToLogString';
 import type { MeshcomDeviceSettingsSnapshot } from '../../lib/meshcom/meshcomDeviceSettings';
+import { isMeshcomLinkUsable } from '../../lib/meshcom/meshcomLinkUsable';
 import type { MeshComDeviceHandle } from '../../lib/protocols/MeshComProtocol';
 import type { IdentityId } from '../../lib/types';
 
@@ -133,6 +134,11 @@ export function useMeshcomDeviceCommands(
       });
       return null;
     }
+    // Link already lost / reconnecting: a settings read would only fail; the reconnect re-reads.
+    if (!isMeshcomLinkUsable(refreshIdentityId)) {
+      console.debug('[useMeshcomDeviceCommands] settings refresh skipped — link not connected');
+      return null;
+    }
     const startedTransport = handle.transport;
     const startedKey = connectionSettingsKey(refreshIdentityId, startedTransport);
     try {
@@ -165,6 +171,14 @@ export function useMeshcomDeviceCommands(
       );
       return snap;
     } catch (e) {
+      if (!isMeshcomLinkUsable(refreshIdentityId)) {
+        // The link dropped while the read was in flight; reconnect handles recovery.
+        console.debug(
+          '[useMeshcomDeviceCommands] settings refresh aborted by link loss ' +
+            errLikeToLogString(e),
+        );
+        return null;
+      }
       console.warn(
         'mcL0700 [useMeshcomDeviceCommands] settings refresh failed ' + errLikeToLogString(e),
       );

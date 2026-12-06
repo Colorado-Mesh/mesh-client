@@ -1,3 +1,4 @@
+import { type MemoryGauges, parseMemoryGaugesJson } from '../shared/memoryGauges';
 import { MS_PER_DAY } from '../shared/timeConstants';
 import type { NodeSqliteDB } from './db-compat';
 
@@ -15,6 +16,7 @@ export interface RendererMemorySampleRow {
   js_heap_bytes?: number | null;
   total_js_heap_bytes?: number | null;
   dom_nodes?: number | null;
+  gauges?: MemoryGauges | null;
 }
 
 export interface RendererMemorySampleSummary {
@@ -33,8 +35,8 @@ export function insertRendererMemorySample(
   db.prepare(
     `INSERT INTO renderer_memory_samples (
        captured_at, bytes, source, app_version, session_id,
-       js_heap_bytes, total_js_heap_bytes, dom_nodes
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       js_heap_bytes, total_js_heap_bytes, dom_nodes, gauges_json
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     sample.captured_at,
     sample.bytes,
@@ -44,8 +46,43 @@ export function insertRendererMemorySample(
     sample.js_heap_bytes ?? null,
     sample.total_js_heap_bytes ?? null,
     sample.dom_nodes ?? null,
+    sample.gauges ? JSON.stringify(sample.gauges) : null,
   );
   pruneRendererMemorySamples(db, Date.now());
+}
+
+export interface RendererMemorySampleDiagnostics {
+  js_heap_bytes?: number | null;
+  total_js_heap_bytes?: number | null;
+  dom_nodes?: number | null;
+  gauges?: MemoryGauges | null;
+}
+
+/**
+ * Attach renderer-only diagnostics (JS heap, DOM, collection gauges) to a main-owned auto sample.
+ * Only fills rows that have no diagnostics yet, so a late or repeated call never overwrites data.
+ * Returns the number of rows updated.
+ */
+export function annotateRendererMemorySample(
+  db: NodeSqliteDB,
+  capturedAt: number,
+  diagnostics: RendererMemorySampleDiagnostics,
+): number {
+  const result = db
+    .prepare(
+      `UPDATE renderer_memory_samples
+         SET js_heap_bytes = ?, total_js_heap_bytes = ?, dom_nodes = ?, gauges_json = ?
+       WHERE captured_at = ? AND source = 'renderer-process'
+         AND js_heap_bytes IS NULL AND gauges_json IS NULL`,
+    )
+    .run(
+      diagnostics.js_heap_bytes ?? null,
+      diagnostics.total_js_heap_bytes ?? null,
+      diagnostics.dom_nodes ?? null,
+      diagnostics.gauges ? JSON.stringify(diagnostics.gauges) : null,
+      capturedAt,
+    );
+  return Number(result.changes);
 }
 
 export function pruneRendererMemorySamples(db: NodeSqliteDB, now: number): void {
@@ -101,6 +138,7 @@ export interface RendererMemorySampleListItem {
   jsHeapBytes: number | null;
   totalJsHeapBytes: number | null;
   domNodes: number | null;
+  gauges: MemoryGauges | null;
 }
 
 /** Newest `limit` rows, returned oldest→newest for sparkline / export time series. */
@@ -122,7 +160,8 @@ export function listRendererMemorySamples(
               session_id AS sessionId,
               js_heap_bytes AS jsHeapBytes,
               total_js_heap_bytes AS totalJsHeapBytes,
-              dom_nodes AS domNodes
+              dom_nodes AS domNodes,
+              gauges_json AS gaugesJson
        FROM renderer_memory_samples
        ORDER BY captured_at DESC
        LIMIT ?`,
@@ -136,9 +175,13 @@ export function listRendererMemorySamples(
     jsHeapBytes: number | null;
     totalJsHeapBytes: number | null;
     domNodes: number | null;
+    gaugesJson: string | null;
   }[];
   rows.reverse();
-  return rows;
+  return rows.map(({ gaugesJson, ...row }) => ({
+    ...row,
+    gauges: parseMemoryGaugesJson(gaugesJson),
+  }));
 }
 
 export interface RendererMemorySampleExport extends RendererMemorySampleSummary {

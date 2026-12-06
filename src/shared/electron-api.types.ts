@@ -34,6 +34,7 @@ import type {
   GamesStatusResponse,
 } from './games-types';
 import type { GeoResolvedPlace, GeoResolvePlaceRequest } from './geoPlace';
+import type { HeapSnapshotResult } from './heapSnapshot';
 import type {
   LocalApiCredentialsInput,
   LocalApiFocus,
@@ -681,6 +682,18 @@ export interface ElectronAPI {
       jsHeapBytes?: number;
       totalJsHeapBytes?: number;
       domNodes?: number;
+      gauges?: Record<string, number>;
+    }) => Promise<void>;
+    /**
+     * Fill JS heap / DOM / collection gauges on a main-owned auto sample (matched by `capturedAt`).
+     * Never overwrites a row that already has diagnostics.
+     */
+    annotateRendererMemorySample: (sample: {
+      capturedAt: number;
+      jsHeapBytes?: number;
+      totalJsHeapBytes?: number;
+      domNodes?: number;
+      gauges?: Record<string, number>;
     }) => Promise<void>;
     /**
      * Summary plus retention-bounded timestamped rows for Support / debug exports
@@ -702,6 +715,7 @@ export interface ElectronAPI {
         jsHeapBytes: number | null;
         totalJsHeapBytes: number | null;
         domNodes: number | null;
+        gauges: Record<string, number> | null;
       }[];
     }>;
     /** Main-owned start + 2h process working-set samples (already persisted in SQLite). */
@@ -1323,6 +1337,8 @@ export interface ElectronAPI {
       settings: MQTTSettings & {
         connectionId?: string;
         role?: MeshcoreMqttConnectionRole;
+        /** Meshtastic publish-only feeds: also publish the cleartext JSON mirror. */
+        publishJsonMirror?: boolean;
       },
     ) => Promise<void>;
     disconnect: (protocol?: MeshProtocol, connectionId?: string) => Promise<void>;
@@ -1409,7 +1425,9 @@ export interface ElectronAPI {
       hwModel?: number;
       pskBase64?: string;
       publishJsonMirror: boolean;
-    }) => Promise<number>;
+      /** Publish only to Meshtastic uplink feeds (skip the primary broker). */
+      feedsOnly?: boolean;
+    }) => Promise<number | null>;
     publishPosition: (args: {
       from: number;
       channel: number;
@@ -1419,7 +1437,9 @@ export interface ElectronAPI {
       altitude?: number;
       pskBase64?: string;
       publishJsonMirror: boolean;
-    }) => Promise<number>;
+      /** Publish only to Meshtastic uplink feeds (skip the primary broker). */
+      feedsOnly?: boolean;
+    }) => Promise<number | null>;
     publishWaypoint: (args: {
       from: number;
       to: number;
@@ -1784,6 +1804,13 @@ export interface ElectronAPI {
     focusWindow: () => Promise<void>;
     /** Flash the taskbar / bounce the dock until the window is focused (unseen MAYDAY/URGENT). */
     requestAttention: () => Promise<void>;
+    /**
+     * Capture a V8 heap snapshot of this renderer into `userData/diagnostics/` (pauses the UI for
+     * the duration; the file contains in-memory message text). Refused while DevTools is open.
+     */
+    captureRendererHeapSnapshot: () => Promise<HeapSnapshotResult>;
+    /** Reveal the last snapshot this session wrote in the OS file manager; false when none. */
+    revealRendererHeapSnapshot: () => Promise<boolean>;
   };
 
   // ─── MeshCore TCP bridge ─────────────────────────────────────────────────────

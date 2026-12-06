@@ -687,6 +687,48 @@ describe('ModulePanel', () => {
     });
   });
 
+  it("fills Liam's map uplink settings into the MQTT relay form and applies them", async () => {
+    const user = userEvent.setup();
+    const onSetModuleConfig = vi.fn().mockResolvedValue(undefined);
+    renderWithToast(
+      <ModulePanel
+        {...baseProps}
+        moduleConfigs={{
+          ...baseProps.moduleConfigs,
+          mqtt: { enabled: false, address: '', jsonEnabled: true, tlsEnabled: true },
+        }}
+        onSetModuleConfig={onSetModuleConfig}
+      />,
+    );
+    const mqttDetails = [...document.querySelectorAll('details')].find((d) => {
+      const span = d.querySelector(':scope > summary > span');
+      return span?.textContent?.trim() === 'MQTT Relay (Device-Side)';
+    });
+    expect(mqttDetails).toBeDefined();
+    await user.click(mqttDetails!.querySelector('summary')!);
+    await user.click(
+      screen.getByRole('button', { name: "Fill MQTT relay fields with Liam's map settings" }),
+    );
+    expect(onSetModuleConfig).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Apply MQTT Relay (Device-Side)' }));
+    await waitFor(() => {
+      expect(onSetModuleConfig).toHaveBeenCalledWith({
+        payloadVariant: {
+          case: 'mqtt',
+          value: expect.objectContaining({
+            enabled: true,
+            address: 'mqtt.meshtastic.liamcottle.net',
+            username: 'uplink',
+            password: 'uplink',
+            encryptionEnabled: true,
+            jsonEnabled: false,
+            tlsEnabled: false,
+          }),
+        },
+      });
+    });
+  });
+
   it('requires MQTT broker address when enabling relay', async () => {
     const user = userEvent.setup();
     const onSetModuleConfig = vi.fn();

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  MAX_ACTIVITY_ASPECTS_PER_DESTINATION,
   parseAnnounceActivityRows,
   resetReticulumIdentityActivityBatchForTests,
   setReticulumAnnounceBusPressureActive,
@@ -239,5 +240,76 @@ describe('announce-bus pressure activity gate', () => {
         .getActivity(dest)
         .map((r) => r.aspect),
     ).toEqual(['lxmf.delivery']);
+  });
+});
+
+describe('activity store publish batching', () => {
+  afterEach(() => {
+    resetReticulumIdentityActivityBatchForTests();
+    useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function stubDb() {
+    vi.stubGlobal('window', {
+      electronAPI: {
+        db: {
+          upsertReticulumIdentityActivityBatch: vi.fn().mockResolvedValue(undefined),
+          upsertReticulumIdentityActivity: vi.fn().mockResolvedValue(undefined),
+        },
+      },
+    });
+  }
+
+  it('clones the destination Map once per publish window, not once per row', async () => {
+    vi.useFakeTimers();
+    stubDb();
+    let publishes = 0;
+    const unsubscribe = useReticulumIdentityActivityStore.subscribe(() => {
+      publishes += 1;
+    });
+    try {
+      const store = useReticulumIdentityActivityStore.getState();
+      for (let i = 0; i < 40; i += 1) {
+        await store.upsertActivity({
+          destination_hash: `dest${i}`,
+          aspect: 'lxmf.delivery',
+          last_seen: i,
+        });
+      }
+      expect(publishes).toBe(0);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(publishes).toBe(1);
+      expect(useReticulumIdentityActivityStore.getState().byDestination.size).toBe(40);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('keeps getActivity read-your-writes before the publish fires', async () => {
+    vi.useFakeTimers();
+    stubDb();
+    const store = useReticulumIdentityActivityStore.getState();
+    await store.upsertActivity({ destination_hash: 'abcd', aspect: 'unknown', last_seen: 1 });
+    await store.upsertActivity({ destination_hash: 'abcd', aspect: 'lxmf.delivery', last_seen: 2 });
+    expect(useReticulumIdentityActivityStore.getState().byDestination.size).toBe(0);
+    // Named aspect replaces the unknown placeholder even before publish.
+    expect(store.getActivity('abcd').map((r) => r.aspect)).toEqual(['lxmf.delivery']);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(useReticulumIdentityActivityStore.getState().getActivity('abcd')).toHaveLength(1);
+  });
+
+  it('caps aspects retained per destination, newest first', async () => {
+    vi.useFakeTimers();
+    stubDb();
+    const store = useReticulumIdentityActivityStore.getState();
+    const total = MAX_ACTIVITY_ASPECTS_PER_DESTINATION + 8;
+    for (let i = 0; i < total; i += 1) {
+      await store.upsertActivity({ destination_hash: 'feed', aspect: `a${i}`, last_seen: i });
+    }
+    const rows = store.getActivity('feed');
+    expect(rows).toHaveLength(MAX_ACTIVITY_ASPECTS_PER_DESTINATION);
+    expect(rows[0]?.aspect).toBe(`a${total - 1}`);
   });
 });

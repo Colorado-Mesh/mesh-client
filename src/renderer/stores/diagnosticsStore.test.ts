@@ -2,6 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MESHCORE_NOISY_PORTS } from '../lib/diagnostics/RoutingDiagnosticEngine';
 import { RETICULUM_CAPABILITIES } from '../lib/radio/BaseRadioProvider';
+import {
+  HOP_HISTORY_MIN_INTERVAL_MS,
+  MAX_CU_SAMPLES_PER_NODE,
+  MAX_HOP_HISTORY_POINTS_PER_NODE,
+  MAX_PATHS_PER_CACHED_PACKET,
+} from '../lib/sessionMemoryCaps';
 import type { MeshNode } from '../lib/types';
 import {
   computeCuStats24h,
@@ -460,6 +466,86 @@ describe('recordPacketPath redundancy', () => {
     expect(redundancy!.recentPackets.some((p) => p.packetId === 1025)).toBe(true);
     expect(redundancy!.maxPaths).toBeGreaterThanOrEqual(2);
     expect(redundancy!.score).toBeGreaterThan(0);
+  });
+});
+
+describe('diagnosticsStore history caps', () => {
+  function sampleNode(nodeId: number): MeshNode {
+    return {
+      node_id: nodeId,
+      long_name: `Node ${nodeId}`,
+      short_name: `N${nodeId}`,
+      hw_model: 'TBEAM',
+      snr: 5,
+      battery: 100,
+      last_heard: Date.now(),
+      latitude: null,
+      longitude: null,
+      hops_away: 2,
+    };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-15T12:00:00.000Z'));
+    useDiagnosticsStore.getState().clearDiagnostics();
+  });
+
+  afterEach(() => {
+    resetDiagnosticsDebounceStateForTests();
+    useDiagnosticsStore.getState().clearDiagnostics();
+    vi.useRealTimers();
+  });
+
+  it('skips an unchanged hop count seen within the min interval, but records changes', () => {
+    const store = useDiagnosticsStore.getState();
+    const node = { ...sampleNode(5), hops_away: 2 };
+    store.processNodeUpdate(node, null);
+    vi.advanceTimersByTime(1_000);
+    store.processNodeUpdate(node, null);
+    expect(useDiagnosticsStore.getState().hopHistory.get(5)).toHaveLength(1);
+    vi.advanceTimersByTime(1_000);
+    store.processNodeUpdate({ ...node, hops_away: 3 }, null);
+    expect(useDiagnosticsStore.getState().hopHistory.get(5)).toHaveLength(2);
+    vi.advanceTimersByTime(HOP_HISTORY_MIN_INTERVAL_MS);
+    store.processNodeUpdate({ ...node, hops_away: 3 }, null);
+    expect(useDiagnosticsStore.getState().hopHistory.get(5)).toHaveLength(3);
+  });
+
+  it('caps hop-history points per node, keeping the newest', () => {
+    const store = useDiagnosticsStore.getState();
+    const total = MAX_HOP_HISTORY_POINTS_PER_NODE + 20;
+    for (let i = 0; i < total; i += 1) {
+      // Alternate hops so no sample is redundant.
+      store.processNodeUpdate({ ...sampleNode(6), hops_away: i % 2 }, null);
+      vi.advanceTimersByTime(10);
+    }
+    const points = useDiagnosticsStore.getState().hopHistory.get(6) ?? [];
+    expect(points).toHaveLength(MAX_HOP_HISTORY_POINTS_PER_NODE);
+    expect(points.at(-1)?.h).toBe((total - 1) % 2);
+  });
+
+  it('caps channel-utilization samples per node', () => {
+    const store = useDiagnosticsStore.getState();
+    const total = MAX_CU_SAMPLES_PER_NODE + 10;
+    for (let i = 0; i < total; i += 1) {
+      store.processNodeUpdate({ ...sampleNode(8), channel_utilization: i }, null);
+      vi.advanceTimersByTime(10);
+    }
+    const samples = useDiagnosticsStore.getState().cuHistory.get(8) ?? [];
+    expect(samples).toHaveLength(MAX_CU_SAMPLES_PER_NODE);
+    expect(samples.at(-1)?.cu).toBe(total - 1);
+  });
+
+  it('caps paths retained per cached packet', () => {
+    const store = useDiagnosticsStore.getState();
+    const total = MAX_PATHS_PER_CACHED_PACKET + 10;
+    for (let i = 0; i < total; i += 1) {
+      store.recordPacketPath(777, 42, { transport: 'rf', timestamp: i, snr: i });
+    }
+    const record = useDiagnosticsStore.getState().packetCache.get(777);
+    expect(record?.paths).toHaveLength(MAX_PATHS_PER_CACHED_PACKET);
+    expect(record?.paths.at(-1)?.snr).toBe(total - 1);
   });
 });
 

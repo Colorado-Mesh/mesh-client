@@ -6,6 +6,7 @@ import { setTakChannels, useTakChannelStore } from '../../stores/takChannelStore
 import { useTakRelayPrefsStore } from '../../stores/takRelayPrefsStore';
 import { setTakSinkActive } from '../../stores/takSinkStore';
 import { packetRouter } from '../drivers/PacketRouter';
+import { MAX_SEEN_PACKET_IDS } from '../sessionMemoryCaps';
 import { messageRecordToChatMessage } from '../storeRecordAdapters';
 import { attachMeshtasticIngest } from './meshtasticIngest';
 
@@ -180,6 +181,40 @@ describe('attachMeshtasticIngest', () => {
     expect(session.isDuplicatePacket(2, 5)).toBe(false);
 
     session.detach();
+  });
+
+  it('hard-caps remembered packet ids and keeps recent ones deduplicated', () => {
+    const session = attachMeshtasticIngest(ID, {
+      getIsConfiguring: () => false,
+      getMyNodeNum: () => 0,
+    });
+    const total = MAX_SEEN_PACKET_IDS + 50;
+    for (let i = 1; i <= total; i += 1) session.isDuplicatePacket(1, i);
+    // Newest still known; oldest evicted (so seen as fresh again).
+    expect(session.isDuplicatePacket(1, total)).toBe(true);
+    expect(session.isDuplicatePacket(1, 1)).toBe(false);
+    session.detach();
+  });
+
+  it('expires packet ids past the TTL without scanning live entries', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      const session = attachMeshtasticIngest(ID, {
+        getIsConfiguring: () => false,
+        getMyNodeNum: () => 0,
+      });
+      expect(session.isDuplicatePacket(1, 10)).toBe(false);
+      vi.advanceTimersByTime(5 * 60 * 1000);
+      expect(session.isDuplicatePacket(1, 11)).toBe(false);
+      vi.advanceTimersByTime(6 * 60 * 1000);
+      // 10 is 11 min old (expired); 11 is 6 min old (still live).
+      expect(session.isDuplicatePacket(1, 10)).toBe(false);
+      expect(session.isDuplicatePacket(1, 11)).toBe(true);
+      session.detach();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('exposes per-packet RF measurements through the store adapter round-trip', () => {

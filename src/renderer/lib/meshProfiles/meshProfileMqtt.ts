@@ -6,6 +6,8 @@ import {
   MESHCORE_MQTT_SETTINGS_STORAGE_KEY,
 } from '@/renderer/lib/meshcoreMqttDefaults';
 import { MESHCORE_MQTT_PRESET_STORAGE_KEY } from '@/renderer/lib/meshcoreMqttPresets';
+import { loadMeshtasticMqttFeeds } from '@/renderer/lib/meshtasticMqttFeeds';
+import { MESHTASTIC_MQTT_FEEDS_STORAGE_KEY } from '@/renderer/lib/meshtasticMqttFeedStorageKey';
 import { MESHTASTIC_MQTT_SETTINGS_KEY } from '@/renderer/lib/meshtasticMqttSettingsStorage';
 import { tryAutoLaunchMqtt } from '@/renderer/lib/mqttAutoLaunch';
 import { markMqttUserDisconnect } from '@/renderer/lib/mqttDisconnectIntent';
@@ -16,11 +18,13 @@ import {
   MESHCOM_MQTT_SECRET_KEY,
   MESHCORE_MQTT_FEEDS_SECRET_KEY,
   MESHCORE_MQTT_SECRET_KEY,
+  MESHTASTIC_MQTT_FEEDS_SECRET_KEY,
   MESHTASTIC_MQTT_SECRET_KEY,
   MQTT_PROFILES_SECRET_KEY,
   removeSecureSecret,
   setSecureSecret,
 } from '@/renderer/lib/secureSecretStorage';
+import { useMeshtasticMqttFeedStatusStore } from '@/renderer/stores/meshtasticMqttFeedStatusStore';
 import type { MeshProfileId } from '@/shared/hobbyistGapsContracts';
 
 /** Ask ConnectionPanel to flush debounced MQTT edits before a profile switch. */
@@ -46,6 +50,8 @@ const MQTT_LIVE_BUNDLES: readonly MqttLiveBundle[] = [
     secretKey: MESHTASTIC_MQTT_SECRET_KEY,
     profilesKey: MQTT_PROFILES_STORAGE_KEY,
     profilesSecretKey: MQTT_PROFILES_SECRET_KEY,
+    feedsKey: MESHTASTIC_MQTT_FEEDS_STORAGE_KEY,
+    feedsSecretKey: MESHTASTIC_MQTT_FEEDS_SECRET_KEY,
   },
   {
     settingsKey: MESHCORE_MQTT_SETTINGS_STORAGE_KEY,
@@ -178,7 +184,14 @@ export async function restoreMqttForProfile(profileId: MeshProfileId): Promise<v
 
 async function disconnectAllMqttForProfileSwitch(): Promise<void> {
   markMqttUserDisconnect();
+  // A Meshtastic-only disconnect leaves publish-only feeds running, so close each by id. The
+  // outgoing profile's feeds are still the live ones here (restore happens afterwards).
+  const feedIds = new Set([
+    ...loadMeshtasticMqttFeeds().map((feed) => feed.id),
+    ...Object.keys(useMeshtasticMqttFeedStatusStore.getState().statuses),
+  ]);
   await Promise.allSettled([
+    ...[...feedIds].map((id) => window.electronAPI.mqtt.disconnect('meshtastic', id)),
     window.electronAPI.mqtt.disconnect('meshtastic'),
     window.electronAPI.mqtt.disconnect('meshcore'),
     window.electronAPI.mqtt.disconnect('meshcom'),
@@ -190,7 +203,7 @@ function dispatchMqttUiEvent(name: string): void {
 }
 
 /** Flush ConnectionPanel debounced MQTT writes, then wait a tick for handlers. */
-export async function flushMeshProfileMqttUi(): Promise<void> {
+async function flushMeshProfileMqttUi(): Promise<void> {
   dispatchMqttUiEvent(MESH_PROFILE_MQTT_FLUSH_EVENT);
   await Promise.resolve();
   await new Promise<void>((resolve) => {
@@ -200,7 +213,7 @@ export async function flushMeshProfileMqttUi(): Promise<void> {
   });
 }
 
-export function notifyMeshProfileMqttRebound(): void {
+function notifyMeshProfileMqttRebound(): void {
   dispatchMqttUiEvent(MESH_PROFILE_MQTT_REBOUND_EVENT);
 }
 

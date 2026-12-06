@@ -5,6 +5,10 @@ import {
   MESHCORE_MQTT_FEEDS_STORAGE_KEY,
   MESHCORE_MQTT_SETTINGS_STORAGE_KEY,
 } from '@/renderer/lib/meshcoreMqttDefaults';
+import {
+  MESHTASTIC_MQTT_FEEDS_SECRET_KEY,
+  MESHTASTIC_MQTT_FEEDS_STORAGE_KEY,
+} from '@/renderer/lib/meshtasticMqttFeeds';
 import { MESHTASTIC_MQTT_SETTINGS_KEY } from '@/renderer/lib/meshtasticMqttSettingsStorage';
 import {
   getCachedSecureSecret,
@@ -13,10 +17,12 @@ import {
   resetSecureSecretCacheForTests,
   setSecureSecret,
 } from '@/renderer/lib/secureSecretStorage';
+import { useMeshtasticMqttFeedStatusStore } from '@/renderer/stores/meshtasticMqttFeedStatusStore';
 
 import {
   meshProfileScopedLocalKey,
   meshProfileScopedSecretKey,
+  prepareMqttForMeshProfileSwitch,
   restoreMqttForProfile,
   stashMqttForProfile,
 } from './meshProfileMqtt';
@@ -95,5 +101,59 @@ describe('meshProfileMqtt', () => {
     await restoreMqttForProfile('home');
     expect(localStorage.getItem(MESHTASTIC_MQTT_SETTINGS_KEY)).toContain('home-broker');
     expect(getCachedSecureSecret(MESHTASTIC_MQTT_SECRET_KEY)).toContain('home-pass');
+  });
+
+  it('stashes and restores Meshtastic uplink feeds (metadata and passwords) per profile', async () => {
+    localStorage.setItem(
+      MESHTASTIC_MQTT_FEEDS_STORAGE_KEY,
+      JSON.stringify({ version: 1, feeds: [{ id: 'feed-a' }] }),
+    );
+    await setSecureSecret(
+      MESHTASTIC_MQTT_FEEDS_SECRET_KEY,
+      JSON.stringify({ 'feed-a': { password: 'uplink' } }),
+    );
+    await stashMqttForProfile('home');
+    expect(
+      localStorage.getItem(meshProfileScopedLocalKey(MESHTASTIC_MQTT_FEEDS_STORAGE_KEY, 'home')),
+    ).toContain('feed-a');
+    expect(
+      getCachedSecureSecret(meshProfileScopedSecretKey(MESHTASTIC_MQTT_FEEDS_SECRET_KEY, 'home')),
+    ).toContain('uplink');
+
+    await restoreMqttForProfile('travel-uuid-1');
+    expect(localStorage.getItem(MESHTASTIC_MQTT_FEEDS_STORAGE_KEY)).toBeNull();
+    expect(getCachedSecureSecret(MESHTASTIC_MQTT_FEEDS_SECRET_KEY)).toBeNull();
+  });
+
+  it('closes every Meshtastic uplink feed before a profile switch', async () => {
+    localStorage.setItem(
+      MESHTASTIC_MQTT_FEEDS_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        feeds: [
+          {
+            id: 'feed-a',
+            name: 'A',
+            preset: 'liam',
+            enabled: true,
+            publishJsonMirror: false,
+            settings: {
+              server: 'mqtt.meshtastic.liamcottle.net',
+              port: 1883,
+              topicPrefix: 'msh/US/',
+            },
+          },
+        ],
+      }),
+    );
+    useMeshtasticMqttFeedStatusStore.getState().setStatus('feed-b', 'connected');
+    const disconnect = vi.mocked(window.electronAPI.mqtt.disconnect);
+    disconnect.mockReset().mockResolvedValue(undefined);
+
+    await prepareMqttForMeshProfileSwitch(null, 'travel-uuid-1');
+
+    expect(disconnect).toHaveBeenCalledWith('meshtastic', 'feed-a');
+    expect(disconnect).toHaveBeenCalledWith('meshtastic', 'feed-b');
+    useMeshtasticMqttFeedStatusStore.getState().reset();
   });
 });

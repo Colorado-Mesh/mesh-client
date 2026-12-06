@@ -79,4 +79,16 @@ describe('resolveMqttBrokerClientId', () => {
     const id2 = resolveMqttBrokerClientId('meshcom', settings);
     expect(id2).toBe(id1);
   });
+
+  it('gives each Meshtastic uplink feed its own stable clientId, distinct from the primary', () => {
+    const primary = resolveMqttBrokerClientId('meshtastic', settings);
+    const feedA = resolveMqttBrokerClientId('meshtastic', settings, 'feed-a');
+    const feedB = resolveMqttBrokerClientId('meshtastic', settings, 'feed-b');
+    expect(feedA).toMatch(/^meshtastic-electron-[0-9a-f]{16}$/);
+    expect(new Set([primary, feedA, feedB]).size).toBe(3);
+    expect(resolveMqttBrokerClientId('meshtastic', settings, 'feed-a')).toBe(feedA);
+    expect(store.get('meshtasticMqttClientId:feed-a')).toBe(feedA);
+    // The explicit primary id keeps the legacy single-id behavior.
+    expect(resolveMqttBrokerClientId('meshtastic', settings, 'primary')).toBe(primary);
+  });
 });

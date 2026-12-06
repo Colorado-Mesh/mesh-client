@@ -175,6 +175,10 @@ import { setMeshtasticRemoteConfigTarget } from '../lib/meshtastic/meshtasticCon
 import { setMeshtasticConfigurePhase } from '../lib/meshtastic/meshtasticConfigurePhase';
 import { configureMeshtasticDeviceWithRetry } from '../lib/meshtastic/meshtasticConfigureRetry';
 import {
+  MESHTASTIC_FEED_PRESENCE_INTERVAL_MS,
+  publishMeshtasticFeedPresence,
+} from '../lib/meshtastic/meshtasticFeedPresence';
+import {
   applyMeshtasticBroadcastTransportStatus,
   isMeshtasticBroadcastDestination,
   markMeshtasticBroadcastPending,
@@ -292,6 +296,7 @@ import {
   SERIAL_STALE_THRESHOLD_MS,
 } from '../lib/serialPortRecovery';
 import { loadLastSerialPortId, persistSerialPortIdentity } from '../lib/serialPortSignature';
+import { MAX_OUTBOUND_TEMP_ID_ENTRIES, setWithMaxSize } from '../lib/sessionMemoryCaps';
 import {
   clearMeshtasticOutboundTempId,
   registerMeshtasticSession,
@@ -338,6 +343,10 @@ import { setConnection, useConnectionStore } from '../stores/connectionStore';
 import { useDeviceStore } from '../stores/deviceStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
 import { recordEnvironmentReading } from '../stores/environmentTelemetryStore';
+import {
+  isMeshtasticMqttUplinkAvailable,
+  useMeshtasticMqttFeedStatusStore,
+} from '../stores/meshtasticMqttFeedStatusStore';
 import {
   addMessage,
   renameMessageId,
@@ -1022,6 +1031,37 @@ export function useMeshtasticRuntime() {
     persistMeshtasticNode(created);
   }, []);
 
+  // Announce this radio to publish-only uplink feeds (e.g. Liam's map) while one is connected.
+  const meshtasticFeedUplinkConnected = useMeshtasticMqttFeedStatusStore((s) =>
+    Object.values(s.statuses).includes('connected'),
+  );
+  useEffect(() => {
+    if (!meshtasticFeedUplinkConnected || state.status !== 'configured') return;
+    const announce = () => {
+      if (!deviceRef.current) return;
+      const nodeNum = myNodeNumRef.current;
+      const self = getIdentityNode(meshtasticIdentityIdRef.current, nodeNum);
+      if (!self) return;
+      void publishMeshtasticFeedPresence({
+        self: {
+          nodeNum,
+          longName: self.long_name,
+          shortName: self.short_name,
+          latitude: self.latitude,
+          longitude: self.longitude,
+          altitude: self.altitude,
+        },
+        channelConfigs: channelConfigsRef.current,
+        manualPsks: loadMeshtasticMqttManualChannelPsks(),
+      });
+    };
+    announce();
+    const timer = setInterval(announce, MESHTASTIC_FEED_PRESENCE_INTERVAL_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [meshtasticFeedUplinkConnected, state.status]);
+
   const pushMqttChannelKeys = useCallback(() => {
     if (mqttStatusRef.current !== 'connected') return;
     const radioSessionId =
@@ -1616,8 +1656,13 @@ export function useMeshtasticRuntime() {
       setMeshtasticIdentityId(offlineMeshtasticId);
     }
 
-    const unsubStatus = api.mqtt.onStatus(({ status: s, protocol }) => {
+    const unsubStatus = api.mqtt.onStatus(({ status: s, protocol, connectionId, role }) => {
       if (protocol !== 'meshtastic') return;
+      // Publish-only uplink feeds never touch the primary broker's connection state or chat flow.
+      if (role === 'feed' && connectionId) {
+        useMeshtasticMqttFeedStatusStore.getState().setStatus(connectionId, s);
+        return;
+      }
       const prev = mqttStatusRef.current;
       mqttStatusRef.current = s;
       setMqttStatus(s);
@@ -3574,7 +3619,13 @@ export function useMeshtasticRuntime() {
           isDuplicate(myNodeNumRef.current, resolvedPid);
         }
         if (resolvedPid !== tempId) {
-          ackMeshPacketIdByTempIdRef.current.set(tempId, resolvedPid);
+          // Kept for a later MQTT status on the same send; bounded for device-only sends.
+          setWithMaxSize(
+            ackMeshPacketIdByTempIdRef.current,
+            tempId,
+            resolvedPid,
+            MAX_OUTBOUND_TEMP_ID_ENTRIES,
+          );
         }
         const resolvedIdStr = String(resolvedPid);
         const storeKeyBeforeAck = resolveMeshtasticOutboundStoreKey(tempId, tempIdStr);
@@ -3655,6 +3706,7 @@ export function useMeshtasticRuntime() {
             });
         }
         outboundSendByTempIdRef.current.delete(tempId);
+        ackMeshPacketIdByTempIdRef.current.delete(tempId);
       };
 
       const applyMqttTransportStatus = (): void => {
@@ -3681,6 +3733,10 @@ export function useMeshtasticRuntime() {
           if (status === 'acked' || status === 'failed') {
             clearMeshtasticOutboundTempId(tempId);
           }
+        }
+        // MQTT is the last transport to report; nothing reads the wire-id mapping after this.
+        if (status === 'acked' || status === 'failed') {
+          ackMeshPacketIdByTempIdRef.current.delete(tempId);
         }
       };
 
@@ -4578,7 +4634,11 @@ export function useMeshtasticRuntime() {
         lastRfSelfNodeId: lastRfSelfNodeIdRef.current,
         virtualNodeId: virtualNodeIdRef.current,
       });
-      if (mqttStatusRef.current === 'connected' && fromNum > 0 && chCfg?.uplinkEnabled) {
+      if (
+        isMeshtasticMqttUplinkAvailable(mqttStatusRef.current, deviceRef.current != null) &&
+        fromNum > 0 &&
+        chCfg?.uplinkEnabled
+      ) {
         const sendWpMqtt = resolveMeshtasticMqttPublishFieldsForChannel(
           channel,
           channelConfigsRef.current,
@@ -4636,7 +4696,11 @@ export function useMeshtasticRuntime() {
       lastRfSelfNodeId: lastRfSelfNodeIdRef.current,
       virtualNodeId: virtualNodeIdRef.current,
     });
-    if (mqttStatusRef.current === 'connected' && fromNum > 0 && chCfg?.uplinkEnabled) {
+    if (
+      isMeshtasticMqttUplinkAvailable(mqttStatusRef.current, deviceRef.current != null) &&
+      fromNum > 0 &&
+      chCfg?.uplinkEnabled
+    ) {
       const delWpMqtt = resolveMeshtasticMqttPublishFieldsForChannel(
         0,
         channelConfigsRef.current,

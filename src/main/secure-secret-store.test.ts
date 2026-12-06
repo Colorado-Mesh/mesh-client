@@ -499,6 +499,13 @@ describe('SecureSecretStore', () => {
       await expect(
         store.set('mqtt:meshcore:feeds:meshProfile:travel-1', '{"feeds":{}}'),
       ).resolves.toMatchObject({ verified: true });
+      await expect(
+        store.set('mqtt:meshtastic:feeds', '{"feed-1":{"password":"pw"}}'),
+      ).resolves.toMatchObject({ verified: true });
+      await expect(store.set('mqtt:meshtastic:feeds:feed-1', 'pw')).rejects.toThrow(/invalid key/);
+      await expect(
+        store.set('mqtt:meshtastic:feeds:meshProfile:travel-1', '{"feeds":{}}'),
+      ).resolves.toMatchObject({ verified: true });
     } finally {
       db.close();
     }

@@ -10,7 +10,7 @@ use lxmf_core::constants::{
 use lxmf_core::link_delivery::{
     DeliveryResult, LinkDeliveryManager, is_retryable_link_delivery_failure,
 };
-use lxmf_core::message::LxMessage;
+use lxmf_core::message::{LxMessage, MessageError};
 use lxmf_core::propagation_node::PropagationNode;
 use lxmf_core::propagation_send::{
     AdvertisedNodePolicy, EncryptionBinding, PreparedNode, PropagationEnvelope,
@@ -133,6 +133,39 @@ impl PathRequestGate {
 /// Cap on distinct message hashes retained in `pn_cascade_tried` (memory bound under
 /// announce/outbound floods — eviction prefers keys not in pending deposit/target maps).
 const PN_CASCADE_TRIED_MAX: usize = 256;
+/// After a PN-level pack failure (stamp generation for that PN's cost), skip the PN for later
+/// messages for this long instead of re-failing each one.
+const PN_PACK_COOLDOWN_SECS: f64 = 300.0;
+const PN_PACK_COOLDOWN_MAX: usize = 64;
+
+/// Why [`LxmfOutboundDriver::pack_for_propagation`] could not build a propagation wrapper.
+#[derive(Debug)]
+enum PackPropagationError {
+    /// Recipient identity key unknown — specific to this message's destination.
+    NoRecipientKey,
+    /// Envelope construction failed (encrypt / size / signature) — specific to this message.
+    Envelope(MessageError),
+    /// Packing for this PN failed (stamp generation at the PN's cost) — PN-level.
+    Pack(MessageError),
+}
+
+impl PackPropagationError {
+    /// True when the failure is about the PN (not this message), so other messages would fail
+    /// against the same PN too.
+    fn is_pn_level(&self) -> bool {
+        matches!(self, Self::Pack(_))
+    }
+}
+
+impl std::fmt::Display for PackPropagationError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NoRecipientKey => write!(f, "no recipient identity key"),
+            Self::Envelope(e) => write!(f, "propagation envelope build failed: {e}"),
+            Self::Pack(e) => write!(f, "pack for propagation node failed: {e}"),
+        }
+    }
+}
 /// After this many sync/pending PN-link deferrals, advance to the next cascade PN so a
 /// busy preferred PN cannot storm-defer the same deposit forever.
 const PN_DEPOSIT_DEFER_ADVANCE_AFTER: u32 = 8;
@@ -214,6 +247,8 @@ pub struct LxmfOutboundDriver {
     path_request_gate: PathRequestGate,
     /// Per-message PN hashes already tried in the Direct→Propagated cascade.
     pn_cascade_tried: HashMap<[u8; 32], HashSet<[u8; 16]>>,
+    /// PNs that failed packing at PN level → unix-seconds until which the cascade skips them.
+    pn_pack_cooldown_until: HashMap<[u8; 16], f64>,
     /// Message hashes whose current cascade step is a local-prop (offline) deposit.
     pn_cascade_local: HashSet<[u8; 32]>,
     /// Enabled PN candidates + preferred hash for cascade ordering.
@@ -267,6 +302,7 @@ impl LxmfOutboundDriver {
             auto_delivery_degraded_until: 0.0,
             path_request_gate: PathRequestGate::new(),
             pn_cascade_tried: HashMap::new(),
+            pn_pack_cooldown_until: HashMap::new(),
             pn_cascade_local: HashSet::new(),
             pn_cascade_candidates: Vec::new(),
             preferred_pn_hash: None,
@@ -652,9 +688,13 @@ impl LxmfOutboundDriver {
         for action in actions {
             match action {
                 OutboundAction::Failed(msg) => {
-                    tracing::warn!(
+                    // Per-action detail only: a terminal failure is warned once (with `msg`) by
+                    // `emit_outbound_failed`; this step may still advance the PN cascade.
+                    tracing::debug!(
+                        target: "lxmf-outbound",
                         dest = %hex::encode(msg.destination_hash()),
-                        "LXMF outbound message failed"
+                        msg = %hex::encode(msg.message_id()),
+                        "LXMF outbound message failed — trying cascade or terminal fail"
                     );
                     self.fail_outbound_message(router, event_tx, msg);
                 }
@@ -868,26 +908,50 @@ impl LxmfOutboundDriver {
         } else {
             router.get_stamp_cost(&prop_hash).unwrap_or(0.0)
         };
-        let Some((packed, transient_id)) =
-            self.pack_for_propagation(&message, prop_hash, target_cost)
-        else {
-            tracing::warn!(
-                prop = %prop_hex,
-                dest = %hex::encode(message.destination_hash()),
-                "DeliverPropagated: pack_for_propagation failed — advancing PN cascade"
-            );
-            {
-                let hash = message.message_id();
-                self.mark_pn_tried(hash, prop_hash);
-            }
-            match self.try_advance_pn_cascade(router, event_tx, message) {
-                Ok(()) => return,
-                Err(message) => {
-                    self.emit_outbound_failed(router, event_tx, *message);
-                    return;
+        let (packed, transient_id) =
+            match self.pack_for_propagation(&message, prop_hash, target_cost) {
+                Ok(packed) => packed,
+                Err(err) => {
+                    // Warn on the first failing step or a PN-level failure; later cascade steps
+                    // for the same message log at debug so one message is one correlated warn.
+                    let first_attempt = self
+                        .pn_cascade_tried
+                        .get(&message.message_id())
+                        .is_none_or(HashSet::is_empty);
+                    if first_attempt || err.is_pn_level() {
+                        tracing::warn!(
+                            prop = %prop_hex,
+                            dest = %hex::encode(message.destination_hash()),
+                            msg = %hex::encode(message.message_id()),
+                            error = %err,
+                            pn_level = err.is_pn_level(),
+                            "DeliverPropagated: pack_for_propagation failed — advancing PN cascade"
+                        );
+                    } else {
+                        tracing::debug!(
+                            prop = %prop_hex,
+                            dest = %hex::encode(message.destination_hash()),
+                            msg = %hex::encode(message.message_id()),
+                            error = %err,
+                            "DeliverPropagated: pack_for_propagation failed — advancing PN cascade"
+                        );
+                    }
+                    if err.is_pn_level() {
+                        self.start_pn_pack_cooldown(prop_hash, now_f64());
+                    }
+                    {
+                        let hash = message.message_id();
+                        self.mark_pn_tried(hash, prop_hash);
+                    }
+                    match self.try_advance_pn_cascade(router, event_tx, message) {
+                        Ok(()) => return,
+                        Err(message) => {
+                            self.emit_outbound_failed(router, event_tx, *message);
+                            return;
+                        }
+                    }
                 }
-            }
-        };
+            };
         // Preflight vs PN max_message_size — rsLXMF rejects oversized deposits silently;
         // surface a distinct terminal error so the UI never treats this as a PN outage.
         let limit = self.propagation_max_message_size;
@@ -1322,9 +1386,11 @@ impl LxmfOutboundDriver {
         let method = Some(message.message_id())
             .map(|h| self.cascade_wire_delivery_method(h))
             .unwrap_or(owner_method);
+        // The single correlated warn per terminal failure (log analyzers match this text).
         tracing::warn!(
             target: "lxmf-outbound",
             dest = %hex::encode(message.destination_hash()),
+            msg = %hex::encode(message.message_id()),
             method,
             attempts = message.delivery_attempts,
             "LXMF outbound delivery failed"
@@ -1374,6 +1440,7 @@ impl LxmfOutboundDriver {
         tracing::warn!(
             target: "lxmf-outbound",
             dest = %hex::encode(message.destination_hash()),
+            msg = %hex::encode(message.message_id()),
             method,
             limit_bytes,
             size_bytes,
@@ -1410,6 +1477,27 @@ impl LxmfOutboundDriver {
 
     fn ordered_pn_cascade(&self) -> Vec<PnCascadeCandidate> {
         build_pn_cascade_order(&self.pn_cascade_candidates, self.preferred_pn_hash)
+    }
+
+    /// Skip `pn_hash` in later cascades until the cool-down lapses (PN-level pack failure).
+    fn start_pn_pack_cooldown(&mut self, pn_hash: [u8; 16], now: f64) {
+        self.pn_pack_cooldown_until.retain(|_, until| *until > now);
+        if self.pn_pack_cooldown_until.len() >= PN_PACK_COOLDOWN_MAX
+            && !self.pn_pack_cooldown_until.contains_key(&pn_hash)
+        {
+            return;
+        }
+        self.pn_pack_cooldown_until
+            .insert(pn_hash, now + PN_PACK_COOLDOWN_SECS);
+    }
+
+    /// PNs currently cooling down after a PN-level pack failure.
+    fn pn_pack_cooldown_active(&self, now: f64) -> Vec<[u8; 16]> {
+        self.pn_pack_cooldown_until
+            .iter()
+            .filter(|(_, until)| **until > now)
+            .map(|(pn, _)| *pn)
+            .collect()
     }
 
     fn mark_pn_tried(&mut self, msg_hash: [u8; 32], pn_hash: [u8; 16]) {
@@ -1611,13 +1699,16 @@ impl LxmfOutboundDriver {
             return Err(Box::new(message));
         }
         let ordered = self.ordered_pn_cascade();
-        let tried = self
+        let mut tried = self
             .pn_cascade_tried
             .get(&msg_hash)
             .cloned()
             .unwrap_or_default();
+        // PNs in pack cool-down count as tried so later messages skip them (not persisted).
+        tried.extend(self.pn_pack_cooldown_active(now_f64()));
         if !cascade_has_capacity(&ordered, &tried) {
-            tracing::warn!(
+            // Exhaustion is followed by `emit_outbound_failed` (the one terminal warn).
+            tracing::debug!(
                 target: "lxmf-outbound",
                 dest = %hex::encode(message.destination_hash()),
                 msg = %hex::encode(msg_hash),
@@ -1678,9 +1769,11 @@ impl LxmfOutboundDriver {
         message: &LxMessage,
         prop_hash: [u8; 16],
         target_cost: f64,
-    ) -> Option<(Vec<u8>, [u8; 32])> {
+    ) -> Result<(Vec<u8>, [u8; 32]), PackPropagationError> {
         let dest_hex = hex::encode(message.destination_hash());
-        let public_key = self.public_key_for(&dest_hex)?;
+        let public_key = self
+            .public_key_for(&dest_hex)
+            .ok_or(PackPropagationError::NoRecipientKey)?;
         let encryption_binding = EncryptionBinding::for_recipient(&public_key, None);
         // lxmd parity: stamp against the *propagation node* cost, not the DM peer.
         let mut envelope = PropagationEnvelope::new(
@@ -1696,7 +1789,7 @@ impl LxmfOutboundDriver {
                     })
             },
         )
-        .ok()?;
+        .map_err(PackPropagationError::Envelope)?;
         let stamp_value = envelope.stamp_value();
         let transient_id = envelope.transient_id();
         // The PN transfer limit is enforced by the caller's preflight
@@ -1714,7 +1807,7 @@ impl LxmfOutboundDriver {
                 },
                 now_f64(),
             )
-            .ok()?;
+            .map_err(PackPropagationError::Pack)?;
         tracing::debug!(
             dest = %dest_hex,
             prop = %hex::encode(prop_hash),
@@ -1723,7 +1816,7 @@ impl LxmfOutboundDriver {
             packed_len = packed.len(),
             "prepared propagation wrapper"
         );
-        Some((packed, transient_id))
+        Ok((packed, transient_id))
     }
 
     /// Encrypt plaintext to a known peer destination identity (Direct/PN/paper).
@@ -3218,6 +3311,104 @@ mod tests {
     }
 
     #[test]
+    fn pack_error_classifies_pn_level_and_formats_reason() {
+        let no_key = PackPropagationError::NoRecipientKey;
+        let envelope = PackPropagationError::Envelope(MessageError::PackFailed("enc".into()));
+        let pack = PackPropagationError::Pack(MessageError::PackFailed("stamp".into()));
+        assert!(
+            !no_key.is_pn_level(),
+            "missing recipient key is per-message"
+        );
+        assert!(!envelope.is_pn_level(), "envelope build is per-message");
+        assert!(pack.is_pn_level(), "pack-for-PN failure is PN-level");
+        assert_eq!(no_key.to_string(), "no recipient identity key");
+        assert!(envelope.to_string().contains("envelope build failed"));
+        assert!(envelope.to_string().contains("enc"));
+        assert!(
+            pack.to_string()
+                .contains("pack for propagation node failed")
+        );
+        assert!(pack.to_string().contains("stamp"));
+    }
+
+    #[test]
+    fn pack_failure_without_recipient_key_reports_typed_reason() {
+        use lxmf_core::constants::DeliveryMethod;
+
+        let identity = Identity::new();
+        let (tx, _rx) = mpsc::channel(32);
+        let driver = LxmfOutboundDriver::new(tx, &identity, &"aabb".repeat(8));
+        let msg =
+            lxmf_compose::test_support::fixed_message(dest(0xcd), "hi", DeliveryMethod::Propagated);
+        let err = driver
+            .pack_for_propagation(&msg, [0x11u8; 16], 0.0)
+            .expect_err("destination key unknown");
+        assert!(matches!(err, PackPropagationError::NoRecipientKey), "{err}");
+    }
+
+    #[test]
+    fn pn_pack_cooldown_skips_pn_in_cascade_until_it_lapses() {
+        use lxmf_core::constants::DeliveryMethod;
+        use lxmf_core::router::{LxmRouter, RouterConfig};
+        use tokio::sync::broadcast;
+
+        let identity = Identity::new();
+        let (tx, _rx) = mpsc::channel(32);
+        let mut driver = LxmfOutboundDriver::new(tx, &identity, &"aabb".repeat(8));
+        let bad_pn = [0x11u8; 16];
+        let good_pn = [0x22u8; 16];
+        let dest_hash = dest(0xcd);
+        let make =
+            || lxmf_compose::test_support::fixed_message(dest_hash, "hi", DeliveryMethod::Direct);
+        let msg_hash = make().message_id();
+        let mut router = LxmRouter::new(RouterConfig::default());
+        let (event_tx, _event_rx) = broadcast::channel(8);
+        driver.set_propagation_node(&mut router, Some(bad_pn));
+        driver.set_pn_cascade_candidates(vec![
+            PnCascadeCandidate {
+                hash: bad_pn,
+                is_local: false,
+                is_discovered: false,
+                hops: Some(1),
+                medium: None,
+                id: "pn-bad".into(),
+            },
+            PnCascadeCandidate {
+                hash: good_pn,
+                is_local: false,
+                is_discovered: false,
+                hops: Some(2),
+                medium: None,
+                id: "pn-good".into(),
+            },
+        ]);
+
+        driver.start_pn_pack_cooldown(bad_pn, now_f64());
+        assert_eq!(driver.pn_pack_cooldown_active(now_f64()), vec![bad_pn]);
+        assert!(
+            driver
+                .try_advance_pn_cascade(&mut router, &event_tx, make())
+                .is_ok()
+        );
+        assert_eq!(
+            driver.pending_pn_targets.get(&msg_hash),
+            Some(&good_pn),
+            "cooling-down PN is skipped even though it is preferred"
+        );
+
+        // After the cool-down lapses the PN is eligible again.
+        assert_eq!(
+            driver.pn_pack_cooldown_active(now_f64() + PN_PACK_COOLDOWN_SECS + 1.0),
+            Vec::<[u8; 16]>::new()
+        );
+        driver.start_pn_pack_cooldown([0x33u8; 16], now_f64() + PN_PACK_COOLDOWN_SECS + 10.0);
+        assert!(
+            !driver.pn_pack_cooldown_until.contains_key(&bad_pn),
+            "expired entries are pruned on the next cool-down insert"
+        );
+    }
+
+    #[test]
     fn pn_cascade_source_contract_replaces_one_shot_fallback() {
         let src = include_str!("lxmf_outbound.rs");
         assert!(
@@ -3243,6 +3434,15 @@ mod tests {
         assert!(
             src.contains("pack_for_propagation failed — advancing PN cascade"),
             "pack failure must advance cascade instead of bare requeue"
+        );
+        assert!(
+            src.contains("\"LXMF outbound delivery failed\"")
+                && src.contains("msg = %hex::encode(message.message_id())"),
+            "terminal outbound failure warn must carry the message hash"
+        );
+        assert!(
+            src.contains("error = %err") && src.contains("start_pn_pack_cooldown"),
+            "pack failure must log the typed reason and cool down PN-level failures"
         );
         assert!(
             src.contains("propagated delivery attempt budget reached — advancing PN cascade"),

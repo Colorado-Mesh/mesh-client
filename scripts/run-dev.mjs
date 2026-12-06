@@ -53,6 +53,8 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/ipc/connection-preflight-handlers.ts --bundle --platform=node --outfile=dist-electron/main/connection-preflight-handlers.js --external:electron --format=cjs --watch';
   const beaconBuild =
     'esbuild src/main/ipc/beacon-handlers.ts --bundle --platform=node --outfile=dist-electron/main/beacon-handlers.js --external:electron --external:ws --format=cjs --watch';
+  const heapSnapshotBuild =
+    'esbuild src/main/ipc/heap-snapshot-handlers.ts --bundle --platform=node --outfile=dist-electron/main/heap-snapshot-handlers.js --external:electron --format=cjs --watch';
   const trayUnreadDotBuild =
     'esbuild src/main/trayUnreadDot.ts --bundle --platform=node --outfile=dist-electron/main/tray-unread-dot.js --format=cjs --watch';
   const scheduledBroadcastsRebuildBuild =
@@ -61,6 +63,8 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/mqttPublishWaypointValidation.ts --bundle --platform=node --outfile=dist-electron/main/mqtt-publish-waypoint-validation.js --format=cjs --watch';
   const meshcoreMqttPoolBuild =
     'esbuild src/main/meshcore-mqtt-pool.ts --bundle --platform=node --outfile=dist-electron/main/meshcore-mqtt-pool.js --external:electron --external:mqtt --format=cjs --watch';
+  const meshtasticFeedPoolBuild =
+    'esbuild src/main/meshtastic-mqtt-feed-pool.ts --bundle --platform=node --outfile=dist-electron/main/meshtastic-mqtt-feed-pool.js --external:electron --external:mqtt --format=cjs --watch';
   const notificationSoundPlayWavBuild =
     'esbuild src/main/notificationSoundPlayWav.ts --bundle --platform=node --outfile=dist-electron/main/notification-sound-play-wav.js --format=cjs --watch';
   const nodeUpsertBuild =
@@ -98,7 +102,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,beacon,traydot,schedbc,mqttwp,mcpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,beacon,heapsnap,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -115,10 +119,12 @@ export function buildDevConcurrentlyArgs() {
     reachCheckBuild,
     connectionPreflightBuild,
     beaconBuild,
+    heapSnapshotBuild,
     trayUnreadDotBuild,
     scheduledBroadcastsRebuildBuild,
     mqttWaypointValidationBuild,
     meshcoreMqttPoolBuild,
+    meshtasticFeedPoolBuild,
     notificationSoundPlayWavBuild,
     nodeUpsertBuild,
     mqttNodeUpdateCoalesceBuild,

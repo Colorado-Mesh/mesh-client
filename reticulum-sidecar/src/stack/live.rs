@@ -60,6 +60,7 @@ use super::lxmf_delivery::{
     LXMF_APP, PROPAGATION_SYNC_ANNOUNCE_SETTLE, send_lxmf_delivery_announce,
     spawn_lxmf_announce_loop, spawn_lxmf_inbound_receiver, spawn_lxmf_outbound_backchannel,
 };
+use super::lxmf_inbound_log::InboundPushOutcome;
 use super::lxmf_reception::{LxmfReception, refresh_ble_peer_reception_interfaces};
 use super::lxmf_resumable_store::LxmfResumableStore;
 use super::nomad_file::{nomad_file_name_from_metadata_or_path, nomad_file_name_from_path};
@@ -590,8 +591,22 @@ impl LiveBridge {
             }
             // Buffer before WS emit so lag/reconnect can catch up via GET /api/v1/lxmf/recent.
             // Stamp `ring_seq` on accepted rows so live watermark and catch-up share a cursor.
-            // Deduped / lock-failed pushes return None — still emit the original payload.
-            let payload = inbound_lxmf_cb.push(payload.clone()).unwrap_or(payload);
+            // Duplicate (redelivery already buffered/emitted): suppress emit + receipt warn.
+            // Unavailable (poisoned lock): still emit the original payload.
+            let payload = match inbound_lxmf_cb.push(payload.clone()) {
+                InboundPushOutcome::Accepted(stamped) => stamped,
+                InboundPushOutcome::Duplicate => {
+                    tracing::debug!(
+                        message_hash = %payload
+                            .get("message_hash")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or(""),
+                        "duplicate inbound LXMF suppressed"
+                    );
+                    return;
+                }
+                InboundPushOutcome::Unavailable => payload,
+            };
             let message_hash = payload
                 .get("message_hash")
                 .and_then(|v| v.as_str())
@@ -794,7 +809,8 @@ impl LiveBridge {
                 "propagation mode off — no outbound propagation node armed at stack start"
             );
         } else {
-            tracing::warn!(
+            // Normal on a fresh install / before a PN is chosen; not actionable as a warning.
+            tracing::info!(
                 target: "lxmf-outbound",
                 "no preferred propagation destination_hash at stack start — Direct→PN cascade remotes may be empty"
             );

@@ -8,6 +8,7 @@ import {
   loadMeshtasticMqttManualChannelPsks,
   resolveMeshtasticMqttPublishFieldsForChannel,
 } from '@/renderer/lib/meshtasticMqttPublish';
+import { isMeshtasticMqttUplinkAvailable } from '@/renderer/stores/meshtasticMqttFeedStatusStore';
 import { MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG } from '@/shared/reactionEmoji';
 
 import type { StatusUpdateEvent } from './types';
@@ -59,7 +60,9 @@ export class TransportManager {
       deviceRef.current ? undefined : { preferManualOverRadio: true },
     );
     const mqttReady =
-      from > 0 && mqttStatusRef.current === 'connected' && Boolean(mqttFields.channelName);
+      from > 0 &&
+      isMeshtasticMqttUplinkAvailable(mqttStatusRef.current, deviceRef.current != null) &&
+      Boolean(mqttFields.channelName);
     const shouldMqtt = mqttReady && (Boolean(chCfg?.uplinkEnabled) || !deviceRef.current);
     // ── MQTT transport (path 1) ──────────────────────────────────────────────
     if (shouldMqtt) {
