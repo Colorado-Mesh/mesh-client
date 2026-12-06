@@ -5,6 +5,8 @@ import { sanitizeForConsoleEcho } from '../../src/main/sanitize-log-message';
 /** Local companion protocol fixture: real Electron TCP/SDK/DB path, no radio or RF. */
 export async function startMeshcoreRadio(selfId = 171) {
   const sockets = new Set<Socket>();
+  let acceptedConnections = 0;
+  let listening = false;
   const commands: number[] = [];
   const channelCapacity = 40;
   let channels = ['Zulu', 'Alpha', 'Beta'];
@@ -41,6 +43,7 @@ export async function startMeshcoreRadio(selfId = 171) {
     Buffer.from('Test Radio'),
   ]);
   const server = createServer((socket) => {
+    acceptedConnections += 1;
     sockets.add(socket);
     socket.on('error', (err: NodeJS.ErrnoException) => {
       const code = err.code;
@@ -183,15 +186,54 @@ export async function startMeshcoreRadio(selfId = 171) {
       }
     });
   });
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
-  });
+  const listenOn = (port: number) =>
+    new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(port, '127.0.0.1', () => {
+        server.off('error', reject);
+        listening = true;
+        resolve();
+      });
+    });
+  await listenOn(0);
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Fixture failed to listen');
+  const stopListening = async () => {
+    if (!listening) return;
+    listening = false;
+    await new Promise<void>((resolve) =>
+      server.close(() => {
+        resolve();
+      }),
+    );
+  };
   return {
     port: address.port,
     commands,
+    /** Sockets accepted so far, across drops and restarts (reconnect assertions). */
+    get acceptedConnections() {
+      return acceptedConnections;
+    },
+    /** Live client sockets right now. */
+    get openConnections() {
+      return sockets.size;
+    },
+    /** Abruptly drop every client socket; the listener keeps accepting new connections. */
+    dropConnections() {
+      for (const socket of sockets) socket.destroy();
+      sockets.clear();
+    },
+    /** Stop accepting (and drop clients) so a reconnect sees ECONNREFUSED until `resumeListening`. */
+    async stopListening() {
+      for (const socket of sockets) socket.destroy();
+      sockets.clear();
+      await stopListening();
+    },
+    /** Re-listen on the same port after `stopListening` (same-port restart). */
+    async resumeListening() {
+      if (listening) return;
+      await listenOn(address.port);
+    },
     receiveChannel: (channel: number, body: string, timestamp = Math.floor(Date.now() / 1000)) => {
       const payload = Buffer.concat([
         Buffer.from([8, channel, 0xff, 0]),
@@ -248,11 +290,7 @@ export async function startMeshcoreRadio(selfId = 171) {
       for (const socket of sockets) {
         socket.destroy();
       }
-      await new Promise<void>((resolve) =>
-        server.close(() => {
-          resolve();
-        }),
-      );
+      await stopListening();
     },
   };
 }
