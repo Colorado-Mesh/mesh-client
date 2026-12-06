@@ -15,7 +15,6 @@ import {
   buildConnectionTraceForSnapshot,
   diagnoseConnection,
   mqttCauseForError,
-  redactSummaryText,
   TROUBLESHOOTER_CAUSE_COPY,
 } from './connectionTroubleshooter';
 
@@ -158,8 +157,7 @@ describe('buildConnectionDiscordSummary', () => {
     expect(text).toContain('Last failure: connect_timeout');
     expect(text).not.toContain('192.168.1.20');
     expect(text).not.toContain('AA:BB:CC:DD:EE:FF');
-    expect(text).toContain('[ip]');
-    expect(text).toContain('[mac]');
+    expect(text).toContain('gatt_issue | connect_timeout');
   });
 
   it('lists causes and preflight results in order', () => {
@@ -185,32 +183,63 @@ describe('buildConnectionDiscordSummary', () => {
   });
 });
 
-describe('redactSummaryText', () => {
-  it('masks MAC and IPv4 addresses but keeps stable codes', () => {
-    expect(redactSummaryText('peer 10.1.2.3 mac 00-11-22-33-44-55 code scan_busy')).toBe(
-      'peer [ip] mac [mac] code scan_busy',
-    );
-  });
+describe('trace export leaves free text in the app', () => {
+  const leakyMessages = [
+    'TCPClientInterface[Testnet/amsterdam.example.net:4965] could not connect',
+    'could not open broker.example.org:8883/mqtt',
+    'connect ECONNREFUSED 2001:db8:85a3::8a2e:370:7334:4965',
+    'failed to read /Users/alice/Library/Application Support/mesh-client/reticulum/config',
+  ];
 
-  it.each([
-    ['getaddrinfo EAI_AGAIN mqtt.example-club.org', 'getaddrinfo EAI_AGAIN [host]'],
-    [
-      "Hostname/IP does not match certificate's altnames: Host: broker.example-club.org. is not in the cert's altnames",
-      "Hostname/IP does not match certificate's altnames: Host: [host] is not in the cert's altnames",
-    ],
-    ['connect to 192.168.1.50:8883 failed', 'connect to [ip]:8883 failed'],
-    ['wss://mqtt.example.org:443/mqtt', 'wss://[host]:443/mqtt'],
-    ['mqtts://user:secret@10.0.0.9:8883 refused', 'mqtts://[host]:8883 refused'],
-    ['broker mqtt.example.org:1883 closed', 'broker [host]:1883 closed'],
-  ])('masks host names and addresses with ports: %s', (input, expected) => {
-    expect(redactSummaryText(input)).toBe(expected);
-  });
+  it.each(['failure', 'gatt_issue'] as const)(
+    'exports %s events by code only, in both the summary and the snapshot',
+    (kind) => {
+      const diag = diagnostics({
+        lastFailure: { code: 'sidecar_error', message: leakyMessages[0] ?? '', at: 1 },
+        trace: [
+          ...leakyMessages.map((message, i) => ({
+            at: i + 1,
+            kind,
+            code: 'sidecar_error',
+            message,
+          })),
+          {
+            at: 9,
+            kind: 'reconnect_exhausted' as const,
+            attempt: 8,
+            maxAttempts: 8,
+            message: 'Gave up after 8 attempts',
+          },
+        ],
+      });
+      const summary = buildConnectionDiscordSummary({
+        protocol: 'reticulum',
+        connected: false,
+        diagnostics: diag,
+        findings: [],
+        nowMs: 10,
+      });
+      const byProtocol = Object.fromEntries(
+        REGISTERED_MESH_PROTOCOLS.map((p) => [p, p === 'reticulum' ? diag : diagnostics()]),
+      ) as Record<(typeof REGISTERED_MESH_PROTOCOLS)[number], ProtocolConnectionDiagnostics>;
+      const snapshot = buildConnectionTraceForSnapshot(byProtocol).byProtocol.reticulum;
 
-  it('keeps stable codes, versions and plain words', () => {
-    expect(redactSummaryText('code=scan_busy attempt 2 v4.41a ECONNRESET')).toBe(
-      'code=scan_busy attempt 2 v4.41a ECONNRESET',
-    );
-  });
+      expect(summary).toContain(`${kind} | sidecar_error`);
+      expect(summary).toContain('reconnect_exhausted | attempt=8/8');
+      expect(snapshot.trace[0]).toEqual({
+        at: new Date(1).toISOString(),
+        kind,
+        code: 'sidecar_error',
+      });
+      expect(snapshot.trace.at(-1)).toMatchObject({ attempt: 8, maxAttempts: 8 });
+      const snapshotText = JSON.stringify(snapshot);
+      for (const out of [summary, snapshotText]) {
+        for (const secret of ['amsterdam', 'example.org', '2001:db8', 'alice', 'Gave up']) {
+          expect(out).not.toContain(secret);
+        }
+      }
+    },
+  );
 });
 
 describe('host-context findings and one-click actions', () => {

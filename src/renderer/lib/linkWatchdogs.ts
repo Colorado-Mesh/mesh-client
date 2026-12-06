@@ -3,8 +3,8 @@
  * frame counts as progress. Protocol-agnostic; runtimes supply thresholds and busy guards.
  *
  * - Inbound silence: no inbound bytes for `stallMs` fires once. MeshCore uses it as the configure
- *   stall watchdog (resets on every frame); MeshCom uses a long threshold on its network
- *   transports (UDP/KISS/TCP/NET console) where a dead socket never raises a close event.
+ *   stall watchdog (resets on every frame, including RPC replies). Not used for links where
+ *   silence is normal (a quiet mesh), such as MeshCom's network transports.
  * - Idle-link probe: a configured link that has gone silent gets one round-trip probe. It never
  *   runs while a Room login/sync, repeater RPC/CLI, or contacts dump owns the radio.
  */
