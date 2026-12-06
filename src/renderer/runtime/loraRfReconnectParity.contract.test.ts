@@ -119,4 +119,23 @@ describe('LoRa GATT disconnect parity (Meshtastic + MeshCore + MeshCom)', () => 
     expect(MESHCOM).toContain('createRfReconnectController');
     expect(MESHCOM).toContain('shouldStartOwner');
   });
+
+  it('MeshCom reconnect runs through the shared runner (no custom loop)', () => {
+    expect(MESHCOM).toContain('runLoraRfReconnectAttempt');
+    expect(MESHCOM).toContain("protocol: 'meshcom'");
+    expect(MESHCOM).toContain('getBlePeripheralId:');
+    expect(MESHCOM).toContain('scheduleAttempt:');
+    expect(MESHCOM).toContain('onAttemptError:');
+    // The hand-rolled backoff and per-attempt open owner were the parity gap.
+    expect(MESHCOM).not.toContain('reconnectOpenOwnerGenRef');
+    expect(MESHCOM).not.toContain('MESHCOM_RECONNECT_MAX_ATTEMPTS');
+    expect(MESHCOM).not.toMatch(/Math\.min\(30_000, 1000 \* 2 \*\* /);
+  });
+
+  it('MeshCom honours the BLE exhaust latch and serial rediscovery', () => {
+    expect(MESHCOM).toContain('createBleReconnectExhaustLatch');
+    expect(MESHCOM).toContain('shouldSkipBleReconnectAfterExhaustion');
+    expect(MESHCOM).toContain('startSerialRediscovery');
+    expect(MESHCOM).toMatch(/markSerialNeedsReselectExhausted\(\);\s*serialRediscoveryStopRef/);
+  });
 });

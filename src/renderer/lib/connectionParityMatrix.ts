@@ -53,9 +53,6 @@ export const PARITY_MECHANISMS: readonly ParityMechanism[] = [
   'preflightPorts',
 ] as const;
 
-const SHARED_BLE_ROTATION_PENDING =
-  'Not on the shared runner yet (ws3-meshcom-reconnect-parity); custom reconnect loop';
-
 export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechanism, ParityCell>> = {
   meshtastic: {
     sharedRunner: {
@@ -150,9 +147,21 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
     },
   },
   meshcom: {
-    sharedRunner: { status: 'pending', reason: SHARED_BLE_ROTATION_PENDING },
-    exhaustLatch: { status: 'pending', reason: SHARED_BLE_ROTATION_PENDING },
-    serialRediscovery: { status: 'pending', reason: SHARED_BLE_ROTATION_PENDING },
+    sharedRunner: {
+      status: 'implemented',
+      symbol: 'runLoraRfReconnectAttempt',
+      file: 'runtime:useMeshcomRuntime.ts',
+    },
+    exhaustLatch: {
+      status: 'implemented',
+      symbol: 'bleReconnectExhaustLatch',
+      file: 'runtime:useMeshcomRuntime.ts',
+    },
+    serialRediscovery: {
+      status: 'implemented',
+      symbol: 'startSerialRediscovery',
+      file: 'runtime:useMeshcomRuntime.ts',
+    },
     silenceWatchdog: {
       status: 'pending',
       reason: 'UDP/KISS/TCP silence watchdog missing (ws3-meshcom-reconnect-parity)',
@@ -163,8 +172,9 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
       file: 'runtime:useMeshcomRuntime.ts',
     },
     telemetryFeed: {
-      status: 'pending',
-      reason: 'Runtime does not pass protocol to the shared runner yet (ws2-lora-connection-items)',
+      status: 'implemented',
+      symbol: "protocol: 'meshcom'",
+      file: 'runtime:useMeshcomRuntime.ts',
     },
     troubleshooterRules: {
       status: 'implemented',
@@ -230,11 +240,7 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
 export const EXPECTED_PENDING_GAPS: readonly string[] = [
   'meshtastic:silenceWatchdog',
   'meshcore:silenceWatchdog',
-  'meshcom:sharedRunner',
-  'meshcom:exhaustLatch',
-  'meshcom:serialRediscovery',
   'meshcom:silenceWatchdog',
-  'meshcom:telemetryFeed',
   'reticulum:silenceWatchdog',
   'reticulum:telemetryFeed',
 ];

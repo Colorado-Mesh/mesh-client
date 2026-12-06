@@ -65,13 +65,12 @@ describe('useMeshcomRuntime reconnect hardening (regression)', () => {
   });
 
   it('retires the lost BLE transport before reconnect open and owns in-flight clear', () => {
-    const body = extractUseCallbackBody(SOURCE, 'attemptReconnect');
+    const body = extractUseCallbackBody(SOURCE, 'attemptMeshcomReconnect');
     expect(body).toMatch(
       /params\.rfType === 'ble'[\s\S]*?disconnectTransport\(lostTransportId\)[\s\S]*?openMeshComTransport/,
     );
-    expect(body).toMatch(
-      /reconnectOpenOwnerGenRef\.current === openGen[\s\S]*?reconnectOpenInFlightRef\.current = false/,
-    );
+    // The runner clears the shared in-flight marker in its finally.
+    expect(body).toMatch(/connectInFlight:[\s\S]*?reconnectOpenInFlightRef\.current = v/);
   });
 
   it('prepareRfConnect preserve keeps ZapOff armed (reconnecting + connectionLoss)', () => {
@@ -82,8 +81,10 @@ describe('useMeshcomRuntime reconnect hardening (regression)', () => {
   });
 
   it('exhaust keeps connectionLoss for non-serial so ZapOff stays until dismiss/recover', () => {
-    const body = extractUseCallbackBody(SOURCE, 'attemptReconnect');
-    expect(body).toMatch(/rfReconnectRef\.current\.markExhausted\(\);[\s\S]*?connectionLoss: true/);
+    const body = extractUseCallbackBody(SOURCE, 'attemptMeshcomReconnect');
+    expect(body).toMatch(
+      /onExhausted: async[\s\S]*?status: 'disconnected',[\s\S]*?connectionLoss: true/,
+    );
   });
 
   it('exports power suspend/resume and skips resume on explicit disconnect', () => {
