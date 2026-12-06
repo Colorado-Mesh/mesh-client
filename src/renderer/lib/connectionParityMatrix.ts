@@ -229,19 +229,21 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
       status: 'notApplicable',
       reason: 'Reticulum has no USB serial transport in the UI runtime',
     },
+    // The main-process sidecar manager owns the hung-process watchdog (`healthy` /
+    // `unhealthySince`); the runtime surfaces it to diagnostics and the troubleshooter.
     silenceWatchdog: {
-      status: 'pending',
-      reason:
-        'Sidecar liveness is polled, not watched per transport (ws3-cross-protocol-self-healing)',
+      status: 'implemented',
+      symbol: 'sidecarUnhealthySince',
+      file: 'runtime:useReticulumRuntime.ts',
     },
     manualDisconnectLatch: {
       status: 'notApplicable',
       reason: 'Stack stop is explicit in ReticulumStackPanel; no automatic reconnect path to latch',
     },
     telemetryFeed: {
-      status: 'pending',
-      reason:
-        'Sidecar state is not written to connectionDiagnosticsStore yet (ws2-mqtt-reticulum-items)',
+      status: 'implemented',
+      symbol: 'reticulumSidecarDiagnosticsFeed',
+      file: 'runtime:useReticulumRuntime.ts',
     },
     troubleshooterRules: {
       status: 'implemented',
@@ -261,10 +263,7 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
 };
 
 /** The pinned gap list. Changing a cell from `pending` must update this list in the same change. */
-export const EXPECTED_PENDING_GAPS: readonly string[] = [
-  'reticulum:silenceWatchdog',
-  'reticulum:telemetryFeed',
-];
+export const EXPECTED_PENDING_GAPS: readonly string[] = [];
 
 export function listPendingParityGaps(
   matrix: Record<MeshProtocol, Record<ParityMechanism, ParityCell>> = CONNECTION_PARITY_MATRIX,

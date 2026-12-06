@@ -451,6 +451,7 @@ export function createElectronAPIMock(): ElectronAPI {
       onTraceRouteReply: vi.fn().mockReturnValue(() => {}),
       onClientId: vi.fn().mockReturnValue(() => {}),
       getClientId: vi.fn().mockResolvedValue(''),
+      getLinkStats: vi.fn().mockResolvedValue(null),
       setBrokerRawInterest: vi.fn().mockResolvedValue(0),
       getCachedNodes: vi.fn().mockResolvedValue([]),
       getChannelNameToIndex: vi.fn().mockResolvedValue({}),

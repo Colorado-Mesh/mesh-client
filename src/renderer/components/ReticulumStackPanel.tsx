@@ -10,6 +10,7 @@ import {
 } from '@/renderer/lib/appSettingsStorage';
 import type { ConnectionHeaderVariant } from '@/renderer/lib/connectionHeaderStatus';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { formatRelativeOrIsoDate } from '@/renderer/lib/formatRelativeOrIsoDate';
 import { ICON_LG, ICON_MD } from '@/renderer/lib/icons/iconClass';
 import { restartReticulumStack } from '@/renderer/lib/reticulum/restartReticulumStack';
 import {
@@ -417,6 +418,15 @@ export const ReticulumStackPanel = memo(function ReticulumStackPanel({
           {restartError ? (
             <p className={NOTICE_CLASS.error} role="alert">
               {restartError}
+            </p>
+          ) : null}
+          {sidecarStatus.running && sidecarStatus.healthy === false ? (
+            <p className={NOTICE_CLASS.warn} role="status">
+              {sidecarStatus.unhealthySince
+                ? t('connectionPanel.reticulumSidecarUnresponsiveSince', {
+                    when: formatRelativeOrIsoDate(sidecarStatus.unhealthySince, t),
+                  })
+                : t('connectionPanel.reticulumSidecarUnresponsive')}
             </p>
           ) : null}
           {sidecarUiRunning && sidecarStatus.port > 0 ? (

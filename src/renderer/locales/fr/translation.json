@@ -1729,7 +1729,10 @@
       "profilesDelete": "Effacer",
       "profilesRenameAria": "Renommer le profil {{name}}",
       "bootstrapOnly": "(bootstrap uniquement)",
-      "bootstrapOnlyHint": "Détachez cette interface une fois que suffisamment de serveurs Backbone/TCP découverts se connectent automatiquement (nécessite une limite d'→autoconnexion réseau > 0)."
+      "bootstrapOnlyHint": "Détachez cette interface une fois que suffisamment de serveurs Backbone/TCP découverts se connectent automatiquement (nécessite une limite d'→autoconnexion réseau > 0).",
+      "rfBitrate": "Débit binaire ≈ {{rate}}",
+      "rfTxQueue": "File d'attente d'émission {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "File d'attente TX {{used}}/{{max}} (presque pleine)"
     },
     "reticulumPeers": {
       "hops": "Sauts",
@@ -2057,7 +2060,17 @@
       "connecting": "Ouvrir le lien",
       "pairing": "Paire",
       "configuring": "Configurer"
-    }
+    },
+    "mqttActivity": {
+      "rx": "Reçu {{count}}",
+      "tx": "Envoyé {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Pas de TLS",
+      "lastRx": "dernier message {{when}}",
+      "zeroRxAdvisory": "Connecté au courtier mais aucun message n'est encore arrivé. Vérifiez le préfixe du sujet, les informations d'identification et les autorisations du courtier, et assurez-vous que votre région ou votre canal dispose d'un trafic actif."
+    },
+    "reticulumSidecarUnresponsive": "La pile Reticulum ne répond pas.",
+    "reticulumSidecarUnresponsiveSince": "La pile Reticulum n'a pas répondu depuis {{when}}."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Échec du chargement des membres : {{message}}",

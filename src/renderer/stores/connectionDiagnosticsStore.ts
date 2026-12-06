@@ -18,7 +18,12 @@ export const CONNECTION_TRACE_MAX_EVENTS = 200;
 export const CONNECTION_TRACE_MESSAGE_MAX_CHARS = 300;
 
 export type ConnectionTraceKind =
-  'gatt_issue' | 'stage' | 'reconnect_attempt' | 'reconnect_exhausted' | 'reconnect_cleared';
+  | 'gatt_issue'
+  | 'failure'
+  | 'stage'
+  | 'reconnect_attempt'
+  | 'reconnect_exhausted'
+  | 'reconnect_cleared';
 
 export interface ConnectionTraceEvent {
   /** Epoch milliseconds. */
@@ -101,6 +106,22 @@ function patchProtocol(
   }));
 }
 
+function recordFailureEvent(
+  protocol: MeshProtocol,
+  kind: 'gatt_issue' | 'failure',
+  code: string,
+  message: string,
+  at: number,
+): void {
+  const safeCode = truncateTraceMessage(code).slice(0, 64);
+  const safeMessage = truncateTraceMessage(message);
+  patchProtocol(protocol, (current) => ({
+    ...current,
+    trace: appendTraceEvent(current.trace, { at, kind, code: safeCode, message: safeMessage }),
+    lastFailure: { code: safeCode, message: safeMessage, at },
+  }));
+}
+
 /** Record a sidecar GATT issue for one protocol session and remember it as the last failure. */
 export function recordGattIssue(
   protocol: MeshProtocol,
@@ -108,18 +129,20 @@ export function recordGattIssue(
   message: string,
   at: number = Date.now(),
 ): void {
-  const safeCode = truncateTraceMessage(code).slice(0, 64);
-  const safeMessage = truncateTraceMessage(message);
-  patchProtocol(protocol, (current) => ({
-    ...current,
-    trace: appendTraceEvent(current.trace, {
-      at,
-      kind: 'gatt_issue',
-      code: safeCode,
-      message: safeMessage,
-    }),
-    lastFailure: { code: safeCode, message: safeMessage, at },
-  }));
+  recordFailureEvent(protocol, 'gatt_issue', code, message, at);
+}
+
+/**
+ * Record a non-GATT connection failure (for example a Reticulum sidecar error or hung-sidecar
+ * detection) and remember it as the last failure. Same truncation as {@link recordGattIssue}.
+ */
+export function recordConnectionFailure(
+  protocol: MeshProtocol,
+  code: string,
+  message: string,
+  at: number = Date.now(),
+): void {
+  recordFailureEvent(protocol, 'failure', code, message, at);
 }
 
 /** Set (or clear with null) the current connect stage for a protocol. */

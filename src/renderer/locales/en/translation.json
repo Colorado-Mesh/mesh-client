@@ -1914,7 +1914,10 @@
           "E": "Even",
           "O": "Odd"
         }
-      }
+      },
+      "rfBitrate": "Bitrate ≈ {{rate}}",
+      "rfTxQueue": "TX queue {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "TX queue {{used}}/{{max}} (nearly full)"
     },
     "reticulumRmap": {
       "publishingOf": "RMAP v4: publishing {{current}} of {{total}}",
@@ -2209,7 +2212,17 @@
       "connecting": "Open link",
       "pairing": "Pair",
       "configuring": "Configure"
-    }
+    },
+    "mqttActivity": {
+      "rx": "Received {{count}}",
+      "tx": "Sent {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "No TLS",
+      "lastRx": "last message {{when}}",
+      "zeroRxAdvisory": "Connected to the broker but no messages have arrived yet. Check the topic prefix, the broker credentials and permissions, and that your region or channel has active traffic."
+    },
+    "reticulumSidecarUnresponsive": "Reticulum stack is not responding.",
+    "reticulumSidecarUnresponsiveSince": "Reticulum stack has not responded since {{when}}."
   },
   "contactGroupsModal": {
     "title": "Contact Groups",

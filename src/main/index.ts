@@ -3760,6 +3760,17 @@ ipcMain.handle('mqtt:getClientId', (event, protocol?: MeshProtocol, connectionId
     throw err;
   }
 });
+/** Per-session MQTT publish counters for the Connection panel (never throws; null when idle). */
+ipcMain.handle('mqtt:getLinkStats', (event, protocol?: MeshProtocol, connectionId?: string) => {
+  assertIpcSender(event, 'mqtt:getLinkStats');
+  const targetId = normalizeOptionalMeshcoreConnectionId(connectionId, 'mqtt:getLinkStats');
+  if (protocol === 'meshcore') {
+    return meshcoreMqttPool.getLinkStats(targetId ?? undefined);
+  }
+  if (protocol === 'meshcom') return meshcomMqttAdapter.getLinkStats();
+  if (protocol === 'meshtastic') return mqttManager.getLinkStats();
+  return null;
+});
 const MQTT_MESHCORE_TOKEN_MAX_LENGTH = 8192;
 
 function assertMeshcoreConnectionId(connectionId: unknown, channel: string): string {

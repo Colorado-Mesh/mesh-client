@@ -1730,7 +1730,10 @@
       "profilesDelete": "Eliminar",
       "profilesRenameAria": "Cambiar el nombre del perfil {{name}}",
       "bootstrapOnly": "Solo Bootstrap",
-      "bootstrapOnlyHint": "Desconecte esta interfaz una vez que haya descubierto suficiente conexión automática de los servidores Backbone/TCP (requiere un límite de conexión → automática de red > 0)."
+      "bootstrapOnlyHint": "Desconecte esta interfaz una vez que haya descubierto suficiente conexión automática de los servidores Backbone/TCP (requiere un límite de conexión → automática de red > 0).",
+      "rfBitrate": "Velocidad de bits ≈ {{rate}}",
+      "rfTxQueue": "Cola TX {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "Cola TX {{used}}/{{max}} (casi llena)"
     },
     "reticulumPeers": {
       "hops": "Saltos",
@@ -2057,7 +2060,17 @@
       "connecting": "Abrir enlace",
       "pairing": "Par",
       "configuring": "Configurar"
-    }
+    },
+    "mqttActivity": {
+      "rx": "Recibido {{count}}",
+      "tx": "Enviado {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Sin TLS",
+      "lastRx": "último mensaje {{when}}",
+      "zeroRxAdvisory": "Conectado con el corredor pero aún no han llegado mensajes. Verifique el prefijo del tema, las credenciales y permisos del corredor y que su región o canal tenga tráfico activo."
+    },
+    "reticulumSidecarUnresponsive": "La pila Reticulum no responde.",
+    "reticulumSidecarUnresponsiveSince": "La pila Reticulum no ha respondido desde {{when}}."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "No se han podido cargar los miembros: {{message}}",

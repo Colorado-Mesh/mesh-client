@@ -134,6 +134,7 @@ import {
   resolveReticulumSelfFullLabel,
   resolveReticulumSelfHeaderLabel,
 } from '@/renderer/lib/reticulum/reticulumSelfNodeLabel';
+import { createReticulumSidecarDiagnosticsFeed } from '@/renderer/lib/reticulum/reticulumSidecarDiagnosticsFeed';
 import {
   peersUpdatedRequiresFullRefresh,
   RETICULUM_PEER_REFRESH_STORM_COALESCE_MS,
@@ -583,6 +584,9 @@ function deliverRrcInboundMessage({
   });
 }
 
+/** Edge-triggered mirror of sidecar status into connectionDiagnosticsStore (one runtime mounted). */
+const reticulumSidecarDiagnosticsFeed = createReticulumSidecarDiagnosticsFeed();
+
 export function useReticulumRuntime(): ProtocolRuntime {
   const identityId =
     useIdentityStore(() => getIdentityIdForProtocol('reticulum')) ??
@@ -856,6 +860,8 @@ export function useReticulumRuntime(): ProtocolRuntime {
             }),
           ]);
           const { interfaces, osSerialPorts } = health;
+          // Mirror sidecar errors / hung-sidecar detection into the shared connection trace.
+          reticulumSidecarDiagnosticsFeed.observe(sidecarStatus);
           const selfNodeId = selfLxmfHash ? reticulumHashToNodeId(selfLxmfHash) : 0;
           const shareInstanceEnabled =
             stackRaw != null ? parseReticulumStackSettingsPayload(stackRaw).share_instance : false;
@@ -2049,6 +2055,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     bondRecoveryHoldAppliedRef.current = false;
     bondRecoveryGenerationRef.current += 1;
     setReticulumAnnounceBusPressureActive(false);
+    reticulumSidecarDiagnosticsFeed.reset();
     setState(INITIAL_STATE);
     syncConnectionStore(INITIAL_STATE);
   }, [setQueueStatus, syncConnectionStore]);
@@ -2421,6 +2428,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     bondRecoveryHoldAppliedRef.current = false;
     bondRecoveryGenerationRef.current += 1;
     setReticulumAnnounceBusPressureActive(false);
+    reticulumSidecarDiagnosticsFeed.reset();
     setState(INITIAL_STATE);
     syncConnectionStore(INITIAL_STATE);
   }, [setQueueStatus, syncConnectionStore]);

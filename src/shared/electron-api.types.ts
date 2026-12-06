@@ -48,6 +48,7 @@ import type { LiveMapWindowApi } from './liveMapWindow';
 import type { MapOverlayImportResult } from './mapOverlays/types';
 import type { MeshcoreMqttConnectionRole } from './meshcoreMqttConnections';
 import type { MeshProtocol } from './meshProtocol';
+import type { MqttLinkStatsSnapshot } from './mqttLinkStats';
 import type { NotificationSoundsApi } from './notificationSounds';
 import type { MapSourceId, OfflineMapBasemapId } from './offlineMaps/basemapRegistry';
 import type {
@@ -1375,6 +1376,11 @@ export interface ElectronAPI {
       }) => void,
     ) => () => void;
     getClientId: (protocol?: MeshProtocol, connectionId?: string) => Promise<string>;
+    /** Per-session publish counters; null when no session exists for that protocol/feed. */
+    getLinkStats: (
+      protocol?: MeshProtocol,
+      connectionId?: string,
+    ) => Promise<MqttLinkStatsSnapshot | null>;
     /** Renderer MQTT client proxy: increment/decrement broker raw downlink interest. */
     setBrokerRawInterest: (delta: 1 | -1) => Promise<number>;
     getCachedNodes: () => Promise<unknown>;

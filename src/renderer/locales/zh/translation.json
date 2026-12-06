@@ -1730,7 +1730,10 @@
       "profilesDelete": "删除",
       "profilesRenameAria": "重命名个人资料{{name}}",
       "bootstrapOnly": "仅Bootstrap",
-      "bootstrapOnlyHint": "断开此接口，一旦发现足够多的骨干/TCP服务器自动连接（需要网络→自动连接限制> 0 ）。"
+      "bootstrapOnlyHint": "断开此接口，一旦发现足够多的骨干/TCP服务器自动连接（需要网络→自动连接限制> 0 ）。",
+      "rfBitrate": "比特率 ≈ {{rate}}",
+      "rfTxQueue": "发送队列 {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "TX 队列 {{used}}/{{max}}（即将满）"
     },
     "reticulumPeers": {
       "hops": "跳数",
@@ -2057,7 +2060,17 @@
       "connecting": "打开链接",
       "pairing": "一对",
       "configuring": "配置"
-    }
+    },
+    "mqttActivity": {
+      "rx": "收到{{count}}",
+      "tx": "已发送 {{count}}",
+      "tlsOn": "传输层安全协议",
+      "tlsOff": "无 TLS",
+      "lastRx": "最后一条消息 {{when}}",
+      "zeroRxAdvisory": "已连接到代理，但尚未收到消息。检查主题前缀、代理凭证和权限，以及您的区域或频道是否有活跃流量。"
+    },
+    "reticulumSidecarUnresponsive": "Reticulum 堆栈没有响应。",
+    "reticulumSidecarUnresponsiveSince": "自 {{when}} 以来，Reticulum 堆栈尚未响应。"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "无法加载会员： {{message}}",

@@ -1774,7 +1774,10 @@
       "profilesDelete": "Видалити",
       "profilesRenameAria": "Перейменувати профіль {{name}}",
       "bootstrapOnly": "Лише Bootstrap",
-      "bootstrapOnlyHint": "Від'єднайте цей інтерфейс після автоматичного підключення достатньої кількості виявлених серверів магістралі/TCP (потрібен ліміт → автоматичного підключення до мережі > 0)."
+      "bootstrapOnlyHint": "Від'єднайте цей інтерфейс після автоматичного підключення достатньої кількості виявлених серверів магістралі/TCP (потрібен ліміт → автоматичного підключення до мережі > 0).",
+      "rfBitrate": "Бітрейт ≈ {{rate}}",
+      "rfTxQueue": "Черга передачі {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "Черга передачі {{used}}/{{max}} (майже заповнена)"
     },
     "reticulumPeers": {
       "hops": "Хопи",
@@ -2101,7 +2104,17 @@
       "connecting": "Відкрити посилання",
       "pairing": "Пара",
       "configuring": "Налаштувати"
-    }
+    },
+    "mqttActivity": {
+      "rx": "Отримано {{count}}",
+      "tx": "Надіслано {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Без TLS",
+      "lastRx": "останнє повідомлення {{when}}",
+      "zeroRxAdvisory": "Підключився до брокера, але повідомлення ще не надходять. Перевірте префікс теми, облікові дані та дозволи брокера, а також чи має ваш регіон чи канал активний трафік."
+    },
+    "reticulumSidecarUnresponsive": "Стек Reticulum не відповідає.",
+    "reticulumSidecarUnresponsiveSince": "Стек Reticulum не відповідає з {{when}}."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Не вдалося завантажити учасників: {{message}}",

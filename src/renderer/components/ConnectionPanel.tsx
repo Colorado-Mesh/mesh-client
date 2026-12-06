@@ -263,6 +263,7 @@ import FirmwareStatusIndicator from './FirmwareStatusIndicator';
 import { HelpTooltip } from './HelpTooltip';
 import { MeshComConnectionHints } from './MeshComConnectionHints';
 import { MeshcoreMqttIataSelect } from './MeshcoreMqttIataSelect';
+import { MqttLinkActivity } from './MqttLinkActivity';
 import { MqttNetworkPresetSelect } from './MqttNetworkPresetSelect';
 import { MqttProfileControls } from './MqttProfileControls';
 import { PickerSortControls } from './PickerSortControls';
@@ -3592,6 +3593,13 @@ function LoraConnectionPanelImpl({
             <span className="text-muted text-2xs mt-0.5 block truncate">
               {settings.server}:{settings.port} · {topic}
             </span>
+            <MqttLinkActivity
+              compact
+              protocol="meshcore"
+              connectionId={id}
+              active={status === 'connected'}
+              expectsInbound={isChat}
+            />
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-3">
@@ -4301,6 +4309,9 @@ function LoraConnectionPanelImpl({
               {mqttSummaryTopic}
             </LabelValue>
           </LabelValueGrid>
+          {protocol !== 'meshcore' ? (
+            <MqttLinkActivity protocol={protocol} active expectsInbound />
+          ) : null}
           {meshcoreBrokerEditor}
           {protocol === 'meshtastic' && mqttProfiles.length > 0 ? (
             <div data-setting-anchor="connection.mqtt.switchProfile" className="space-y-1">

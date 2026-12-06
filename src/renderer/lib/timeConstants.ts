@@ -601,3 +601,9 @@ export const TAK_CONTACT_LOCAL_PRUNE_MS = 30 * MS_PER_SECOND;
  * Covers tab switch + destination composer mount; stale applies must not fire later.
  */
 export const ROOM_MACRO_TEXT_APPLY_TTL_MS = 30 * MS_PER_SECOND;
+
+/** Poll cadence for MQTT session publish counters on the Connection panel. */
+export const MQTT_LINK_STATS_POLL_MS = 5 * MS_PER_SECOND;
+
+/** Connected this long with zero inbound publishes → show the "no messages yet" hint. */
+export const MQTT_LINK_STATS_ADVISORY_MS = 2 * MS_PER_MINUTE;

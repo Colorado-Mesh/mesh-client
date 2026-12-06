@@ -1729,7 +1729,10 @@
       "profilesDelete": "Verwijderen",
       "profilesRenameAria": "Naam profiel {{name}} wijzigen",
       "bootstrapOnly": "Alleen bootstrap",
-      "bootstrapOnlyHint": "Koppel deze interface los zodra er voldoende ontdekt is dat Backbone/TCP-servers automatisch verbinding maken (vereist Netwerk → Autoconnect limiet > 0)."
+      "bootstrapOnlyHint": "Koppel deze interface los zodra er voldoende ontdekt is dat Backbone/TCP-servers automatisch verbinding maken (vereist Netwerk → Autoconnect limiet > 0).",
+      "rfBitrate": "Bitsnelheid ≈ {{rate}}",
+      "rfTxQueue": "TX-wachtrij {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "TX-wachtrij {{used}}/{{max}} (bijna vol)"
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -2057,7 +2060,17 @@
       "connecting": "Link openen",
       "pairing": "Paar",
       "configuring": "Configureer"
-    }
+    },
+    "mqttActivity": {
+      "rx": "Ontvangen {{count}}",
+      "tx": "Verzonden {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Geen TLS",
+      "lastRx": "laatste bericht {{when}}",
+      "zeroRxAdvisory": "Verbonden met de makelaar, maar er zijn nog geen berichten binnengekomen. Controleer het onderwerpvoorvoegsel, de inloggegevens en machtigingen van de makelaar, en of uw regio of kanaal actief verkeer heeft."
+    },
+    "reticulumSidecarUnresponsive": "Reticulum stapel reageert niet.",
+    "reticulumSidecarUnresponsiveSince": "Reticulum stapel heeft niet gereageerd sinds {{when}}."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Kan leden niet laden: {{message}}",

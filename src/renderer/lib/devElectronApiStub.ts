@@ -331,6 +331,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       onTraceRouteReply: noopUnsub,
       onClientId: noopUnsub,
       getClientId: async () => '',
+      getLinkStats: async () => null,
       setBrokerRawInterest: async () => 0,
       getCachedNodes: async () => [],
       getChannelNameToIndex: async () => ({}),

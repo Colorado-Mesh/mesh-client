@@ -1730,7 +1730,10 @@
       "profilesDelete": "삭제",
       "profilesRenameAria": "프로필 이름 바꾸기 {{name}}",
       "bootstrapOnly": "부트스트랩만 해당",
-      "bootstrapOnlyHint": "백본/TCP 서버 자동 연결이 충분히 발견되면 이 인터페이스를 분리합니다 (네트워크 자동 → 연결 제한 > 0 필요)."
+      "bootstrapOnlyHint": "백본/TCP 서버 자동 연결이 충분히 발견되면 이 인터페이스를 분리합니다 (네트워크 자동 → 연결 제한 > 0 필요).",
+      "rfBitrate": "비트레이트 ≒ {{rate}}",
+      "rfTxQueue": "송신 대기열 {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "TX 대기열 {{used}}/{{max}}(거의 꽉 찼음)"
     },
     "reticulumPeers": {
       "hops": "홉",
@@ -2057,7 +2060,17 @@
       "connecting": "링크 열기",
       "pairing": "쌍",
       "configuring": "구성"
-    }
+    },
+    "mqttActivity": {
+      "rx": "{{count}}을(를) 받았습니다.",
+      "tx": "{{count}}에 보냄",
+      "tlsOn": "TLS",
+      "tlsOff": "TLS 없음",
+      "lastRx": "마지막 메시지 {{when}}",
+      "zeroRxAdvisory": "브로커에 연결되었지만 아직 메시지가 도착하지 않았습니다. 주제 접두사, 브로커 자격 증명 및 권한을 확인하고 지역이나 채널에 활성 트래픽이 있는지 확인하세요."
+    },
+    "reticulumSidecarUnresponsive": "Reticulum 스택이 응답하지 않습니다.",
+    "reticulumSidecarUnresponsiveSince": "Reticulum 스택이 {{when}} 이후 응답하지 않았습니다."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "멤버를 로드하지 못했습니다: {{message}}",

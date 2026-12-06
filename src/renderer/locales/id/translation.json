@@ -1730,7 +1730,10 @@
       "profilesDelete": "Hapus",
       "profilesRenameAria": "Ubah nama profil {{name}}",
       "bootstrapOnly": "Bootstrap saja",
-      "bootstrapOnlyHint": "Lepaskan antarmuka ini setelah cukup menemukan koneksi otomatis server Backbone/TCP (memerlukan batas → Koneksi Otomatis Jaringan > 0)."
+      "bootstrapOnlyHint": "Lepaskan antarmuka ini setelah cukup menemukan koneksi otomatis server Backbone/TCP (memerlukan batas → Koneksi Otomatis Jaringan > 0).",
+      "rfBitrate": "Kecepatan bit ≈ {{rate}}",
+      "rfTxQueue": "Antrean TX {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "Antrian TX {{used}}/{{max}} (hampir penuh)"
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -2057,7 +2060,17 @@
       "connecting": "Buka tautan",
       "pairing": "Pasangan",
       "configuring": "Konfigurasikan"
-    }
+    },
+    "mqttActivity": {
+      "rx": "Menerima {{count}}",
+      "tx": "Dikirim {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Tidak ada TLS",
+      "lastRx": "pesan terakhir {{when}}",
+      "zeroRxAdvisory": "Terhubung ke broker tetapi belum ada pesan yang masuk. Periksa awalan topik, kredensial dan izin broker, dan apakah wilayah atau saluran Anda memiliki lalu lintas aktif."
+    },
+    "reticulumSidecarUnresponsive": "Reticulum tumpukan tidak merespons.",
+    "reticulumSidecarUnresponsiveSince": "Reticulum tumpukan belum merespons sejak {{when}}."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Gagal memuat anggota: {{message}}",

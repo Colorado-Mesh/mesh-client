@@ -1755,7 +1755,10 @@
       "profilesDelete": "Odstranit",
       "profilesRenameAria": "Přejmenovat profil {{name}}",
       "bootstrapOnly": "Pouze bootstrap",
-      "bootstrapOnlyHint": "Odpojte toto rozhraní, jakmile bude dostatek objevených páteřních/TCP serverů pro automatické připojení (vyžaduje limit → automatického připojení k síti > 0)."
+      "bootstrapOnlyHint": "Odpojte toto rozhraní, jakmile bude dostatek objevených páteřních/TCP serverů pro automatické připojení (vyžaduje limit → automatického připojení k síti > 0).",
+      "rfBitrate": "Přenosová rychlost ≈ {{rate}}",
+      "rfTxQueue": "Fronta TX {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "Fronta TX {{used}}/{{max}} (téměř plná)"
     },
     "reticulumPeers": {
       "hops": "Skoky",
@@ -2083,7 +2086,17 @@
       "connecting": "Otevřít odkaz",
       "pairing": "Pár",
       "configuring": "Konfigurovat"
-    }
+    },
+    "mqttActivity": {
+      "rx": "Přijato {{count}}",
+      "tx": "Odesláno {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Žádné TLS",
+      "lastRx": "poslední zpráva {{when}}",
+      "zeroRxAdvisory": "Připojeno k brokerovi, ale zatím nepřišly žádné zprávy. Zkontrolujte předponu tématu, přihlašovací údaje a oprávnění zprostředkovatele a zda má váš region nebo kanál aktivní provoz."
+    },
+    "reticulumSidecarUnresponsive": "Zásobník Reticulum neodpovídá.",
+    "reticulumSidecarUnresponsiveSince": "Zásobník Reticulum neodpovídá od {{when}}."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nepodařilo se načíst členy: {{message}}",

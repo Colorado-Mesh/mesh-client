@@ -1730,7 +1730,10 @@
       "profilesDelete": "Excluir",
       "profilesRenameAria": "Renomear perfil {{name}}",
       "bootstrapOnly": "Apenas bootstrap",
-      "bootstrapOnlyHint": "Desconecte esta interface assim que descobrir a conexão automática dos servidores Backbone/TCP (requer limite de → Conexão Automática de Rede > 0)."
+      "bootstrapOnlyHint": "Desconecte esta interface assim que descobrir a conexão automática dos servidores Backbone/TCP (requer limite de → Conexão Automática de Rede > 0).",
+      "rfBitrate": "Taxa de bits ≈ {{rate}}",
+      "rfTxQueue": "Fila TX {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "Fila TX {{used}}/{{max}} (quase cheia)"
     },
     "reticulumPeers": {
       "hops": "Saltos",
@@ -2057,7 +2060,17 @@
       "connecting": "Abrir link",
       "pairing": "Par",
       "configuring": "Configurar"
-    }
+    },
+    "mqttActivity": {
+      "rx": "Recebido {{count}}",
+      "tx": "Enviado {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Sem TLS",
+      "lastRx": "última mensagem {{when}}",
+      "zeroRxAdvisory": "Conectado ao corretor, mas nenhuma mensagem chegou ainda. Verifique o prefixo do tópico, as credenciais e permissões do corretor e se sua região ou canal possui tráfego ativo."
+    },
+    "reticulumSidecarUnresponsive": "A pilha Reticulum não está respondendo.",
+    "reticulumSidecarUnresponsiveSince": "A pilha Reticulum não respondeu desde {{when}}."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Falha ao carregar membros: {{message}}",

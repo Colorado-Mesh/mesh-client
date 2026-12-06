@@ -8,6 +8,7 @@ import {
   type MeshcoreMqttConnectionRole,
 } from '../shared/meshcoreMqttConnections';
 import type { MeshcoreMqttChatEnvelopeV1 } from '../shared/meshcoreMqttEnvelope';
+import type { MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
 import { mqttUsesTls } from '../shared/mqttTls';
 import { sanitizeLogMessage } from './log-service';
 import {
@@ -231,6 +232,12 @@ export class MeshcoreMqttPool extends EventEmitter {
 
   getStatus(connectionId: string): MQTTStatus {
     return this.entries.get(connectionId)?.adapter.getStatus() ?? 'disconnected';
+  }
+
+  /** Activity counters for one feed (the chat connection when omitted); null when unknown. */
+  getLinkStats(connectionId?: string): MqttLinkStatsSnapshot | null {
+    const id = connectionId ?? MESHCORE_MQTT_CHAT_CONNECTION_ID;
+    return this.entries.get(id)?.adapter.getLinkStats() ?? null;
   }
 
   getStatuses(): Record<string, MQTTStatus> {

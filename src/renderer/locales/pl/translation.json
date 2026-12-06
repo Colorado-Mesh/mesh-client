@@ -1772,7 +1772,10 @@
       "profilesDelete": "Delete",
       "profilesRenameAria": "Zmień nazwę profilu {{name}}",
       "bootstrapOnly": "Tylko bootstrap",
-      "bootstrapOnlyHint": "Odłącz ten interfejs, gdy wystarczająco dużo odkrytych serwerów szkieletowych/TCP automatycznie się połączy (wymaga limitu → sieciowego automatycznego połączenia > 0)."
+      "bootstrapOnlyHint": "Odłącz ten interfejs, gdy wystarczająco dużo odkrytych serwerów szkieletowych/TCP automatycznie się połączy (wymaga limitu → sieciowego automatycznego połączenia > 0).",
+      "rfBitrate": "Szybkość transmisji ≈ {{rate}}",
+      "rfTxQueue": "Kolejka TX {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "Kolejka TX {{used}}/{{max}} (prawie pełna)"
     },
     "reticulumPeers": {
       "hops": "Skoki",
@@ -2101,7 +2104,17 @@
       "connecting": "Otwórz łącze",
       "pairing": "Para",
       "configuring": "Skonfiguruj"
-    }
+    },
+    "mqttActivity": {
+      "rx": "Otrzymano {{count}}",
+      "tx": "Wysłano {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Brak TLS-a",
+      "lastRx": "ostatnia wiadomość {{when}}",
+      "zeroRxAdvisory": "Połączono z brokerem, ale jeszcze nie dotarły żadne wiadomości. Sprawdź prefiks tematu, poświadczenia i uprawnienia brokera oraz czy w Twoim regionie lub kanale występuje aktywny ruch."
+    },
+    "reticulumSidecarUnresponsive": "Stos Reticulum nie odpowiada.",
+    "reticulumSidecarUnresponsiveSince": "Stos Reticulum nie odpowiedział od {{when}}."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nie udało się załadować członków: {{message}}",

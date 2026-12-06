@@ -34,6 +34,7 @@ import {
   isLikelyReadableChatText,
   resolveMeshtasticTextMessagePayload,
 } from '../shared/meshtasticTextMessagePayload';
+import type { MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
 import { computeMqttReconnectDelayMs } from '../shared/mqttReconnectSchedule';
 import { mqttUsesTls } from '../shared/mqttTls';
 import { isTransientNetworkError } from '../shared/networkTransientErrors';
@@ -44,6 +45,7 @@ import {
 import { MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG } from '../shared/reactionEmoji';
 import { sanitizeLogMessage } from './log-service';
 import { forceEndMqttClient } from './mqtt-client-teardown';
+import { attachMqttLinkStats, createMqttLinkStats } from './mqtt-link-stats';
 import {
   isMqttPacketTooLargeError,
   MQTT_MAX_PACKET_BYTES,
@@ -435,6 +437,8 @@ interface SampledDebugLogState {
 export class MQTTManager extends EventEmitter {
   private client: mqtt.MqttClient | null = null;
   private status: MQTTStatus = 'disconnected';
+  /** RX/TX publish counters for the Connection panel (display-only). */
+  private readonly linkStats = createMqttLinkStats();
   private seenPacketIds = new Map<number, number>(); // packetId → expiry timestamp
   private nodeCache = new Map<number, CachedNode>();
   private retryCount = 0;
@@ -495,6 +499,7 @@ export class MQTTManager extends EventEmitter {
     // Disconnect any existing connection first
     this.disconnect();
 
+    this.linkStats.beginSession(mqttUsesTls(settings));
     this.currentSettings = settings;
     this.channelKeysByName.clear();
     this.channelNameToIndex.clear();
@@ -880,6 +885,7 @@ export class MQTTManager extends EventEmitter {
     // on an error sink surviving end(true).
     const client = this.client;
     const isCurrentClient = () => this.client === client;
+    attachMqttLinkStats(client, this.linkStats, isCurrentClient);
 
     client.on('error', (err: Error & { code?: string | number }) => {
       if (!isCurrentClient()) return;
@@ -1545,6 +1551,10 @@ export class MQTTManager extends EventEmitter {
     return this.status;
   }
 
+  getLinkStats(): MqttLinkStatsSnapshot {
+    return this.linkStats.snapshot();
+  }
+
   /** Sanitized topic channel name → local slot (0–7) for debug triage — no PSKs. */
   getChannelNameToIndex(): Record<string, number> {
     const out: Record<string, number> = {};
@@ -1596,11 +1606,13 @@ export class MQTTManager extends EventEmitter {
 
   private setStatus(s: MQTTStatus): void {
     this.status = s;
+    if (s !== 'connected') this.linkStats.noteDisconnected();
     this.emit('status', s);
   }
 
   private setError(message: string): void {
     this.status = 'error';
+    this.linkStats.noteDisconnected();
     this.emit('status', 'error');
     this.emit('error', message);
   }

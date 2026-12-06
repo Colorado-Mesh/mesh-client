@@ -10,11 +10,13 @@ import {
   MQTT_DEFAULT_RECONNECT_ATTEMPTS,
   MQTT_MAX_RECONNECT_ATTEMPTS,
 } from '../shared/meshtasticMqttReconnect';
+import type { MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
 import { computeMqttReconnectDelayMs } from '../shared/mqttReconnectSchedule';
 import { mqttUsesTls } from '../shared/mqttTls';
 import { isTransientNetworkError } from '../shared/networkTransientErrors';
 import { sanitizeLogMessage } from './log-service';
 import { forceEndMqttClient } from './mqtt-client-teardown';
+import { attachMqttLinkStats, createMqttLinkStats } from './mqtt-link-stats';
 import {
   isMqttPacketTooLargeError,
   MQTT_MAX_PACKET_BYTES,
@@ -118,6 +120,8 @@ export class MeshcoreMqttAdapter extends EventEmitter {
   private client: mqtt.MqttClient | null = null;
   private status: MQTTStatus = 'disconnected';
   private clientIdStr = '';
+  /** RX/TX publish counters for the Connection panel (display-only). */
+  private readonly linkStats = createMqttLinkStats();
   private lastSettings: MQTTSettings | null = null;
   /** Packet-analyzer feeds never subscribe or ingest chat — publish-only like v1_ brokers. */
   private publishOnly = false;
@@ -293,6 +297,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
 
   private setError(message: string): void {
     this.status = 'error';
+    this.linkStats.noteDisconnected();
     this.emit('status', 'error');
     this.emit('error', message);
   }
@@ -341,6 +346,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     this.disconnect();
     this.publishOnly = options?.publishOnly === true;
     this.lastSettings = settings;
+    this.linkStats.beginSession(mqttUsesTls(settings));
     this.retryCount = 0;
     this._doConnect(settings);
   }
@@ -436,6 +442,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     // — mqtt.js can still emit after end() — cannot touch lastPacketReceivedAt or consume
     // the new session's first-ping logs.
     const sessionClient = this.client;
+    attachMqttLinkStats(sessionClient, this.linkStats, () => this.client === sessionClient);
     sessionClient.on('error', (err: Error & { code?: unknown }) => {
       if (this.client !== sessionClient) return;
       if (isMqttPacketTooLargeError(err)) {
@@ -726,7 +733,12 @@ export class MeshcoreMqttAdapter extends EventEmitter {
 
   private setStatus(s: MQTTStatus): void {
     this.status = s;
+    if (s !== 'connected') this.linkStats.noteDisconnected();
     this.emit('status', s);
+  }
+
+  getLinkStats(): MqttLinkStatsSnapshot {
+    return this.linkStats.snapshot();
   }
 
   publishChat(envelope: MeshcoreMqttChatEnvelopeV1): void {

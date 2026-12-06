@@ -1728,7 +1728,10 @@
       "profilesDelete": "Löschen",
       "profilesRenameAria": "Profil umbenennen {{name}}",
       "bootstrapOnly": "Nur Bootstrap",
-      "bootstrapOnlyHint": "Trennen Sie diese Schnittstelle, sobald genügend erkannte Backbone-/TCP-Server automatisch verbunden sind (→Netzwerkautoverbindungslimit > 0 erforderlich)."
+      "bootstrapOnlyHint": "Trennen Sie diese Schnittstelle, sobald genügend erkannte Backbone-/TCP-Server automatisch verbunden sind (→Netzwerkautoverbindungslimit > 0 erforderlich).",
+      "rfBitrate": "Bitrate ≈ {{rate}}",
+      "rfTxQueue": "TX-Warteschlange {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "TX-Warteschlange {{used}}/{{max}} (fast voll)"
     },
     "reticulumPeers": {
       "hops": "Hops",
@@ -2057,7 +2060,17 @@
       "connecting": "Link öffnen",
       "pairing": "Paar",
       "configuring": "Konfigurieren"
-    }
+    },
+    "mqttActivity": {
+      "rx": "{{count}} erhalten",
+      "tx": "Gesendet {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Kein TLS",
+      "lastRx": "letzte Nachricht {{when}}",
+      "zeroRxAdvisory": "Mit dem Broker verbunden, aber es sind noch keine Nachrichten eingetroffen. Überprüfen Sie das Themenpräfix, die Anmeldeinformationen und Berechtigungen des Brokers und stellen Sie sicher, dass in Ihrer Region oder Ihrem Kanal aktiver Datenverkehr vorhanden ist."
+    },
+    "reticulumSidecarUnresponsive": "Reticulum-Stapel antwortet nicht.",
+    "reticulumSidecarUnresponsiveSince": "Reticulum-Stapel hat seit {{when}} nicht geantwortet."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Mitglieder konnten nicht geladen werden: {{message}}",

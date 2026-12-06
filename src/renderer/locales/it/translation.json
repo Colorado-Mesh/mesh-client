@@ -1728,7 +1728,10 @@
       "profilesDelete": "Elimina",
       "profilesRenameAria": "Rinomina profilo {{name}}",
       "bootstrapOnly": "Solo bootstrap",
-      "bootstrapOnlyHint": "Scollega questa interfaccia una volta rilevato un numero sufficiente di server Backbone/TCP con connessione automatica (richiede il limite di → connessione automatica di rete > 0)."
+      "bootstrapOnlyHint": "Scollega questa interfaccia una volta rilevato un numero sufficiente di server Backbone/TCP con connessione automatica (richiede il limite di → connessione automatica di rete > 0).",
+      "rfBitrate": "Velocità in bit ≈ {{rate}}",
+      "rfTxQueue": "Coda TX {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "Coda TX {{used}}/{{max}} (quasi piena)"
     },
     "reticulumPeers": {
       "hops": "Salti",
@@ -2057,7 +2060,17 @@
       "connecting": "Apri collegamento",
       "pairing": "Paio",
       "configuring": "Configura"
-    }
+    },
+    "mqttActivity": {
+      "rx": "Ricevuto {{count}}",
+      "tx": "Inviato {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Niente TLS",
+      "lastRx": "ultimo messaggio {{when}}",
+      "zeroRxAdvisory": "Connesso al broker ma non è ancora arrivato alcun messaggio. Controlla il prefisso dell'argomento, le credenziali e le autorizzazioni del broker e che la tua regione o canale abbia traffico attivo."
+    },
+    "reticulumSidecarUnresponsive": "Lo stack Reticulum non risponde.",
+    "reticulumSidecarUnresponsiveSince": "Lo stack Reticulum non ha risposto da {{when}}."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Impossibile caricare i membri: {{message}}",

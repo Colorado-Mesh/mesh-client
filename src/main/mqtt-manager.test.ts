@@ -3967,3 +3967,61 @@ describe('MQTTManager stale client isolation', () => {
     expect(vi.mocked(mqtt.connect).mock.calls.length).toBeGreaterThan(1);
   });
 });
+
+describe('MQTTManager link stats (Connection panel counters)', () => {
+  const settings: MQTTSettings = {
+    server: 'localhost',
+    port: 8883,
+    username: '',
+    password: '',
+    topicPrefix: 'msh/US/',
+    autoLaunch: false,
+    maxRetries: 3,
+  };
+  const emitAll = (client: { on: ReturnType<typeof vi.fn> }, name: string, ...args: unknown[]) => {
+    for (const call of client.on.mock.calls) {
+      if (call[0] === name) (call[1] as (...a: unknown[]) => void)(...args);
+    }
+  };
+
+  beforeEach(() => {
+    vi.mocked(mqtt.connect).mockClear();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('counts inbound/outbound PUBLISH packets only and reports TLS and connect time', () => {
+    const manager = new MQTTManager();
+    manager.connect(settings);
+    const client = getLastMockMqttClient();
+    expect(manager.getLinkStats()).toMatchObject({ rxPublishes: 0, txPublishes: 0, tls: true });
+
+    emitAll(client, 'connect');
+    emitAll(client, 'packetreceive', { cmd: 'publish' });
+    emitAll(client, 'packetreceive', { cmd: 'publish' });
+    emitAll(client, 'packetreceive', { cmd: 'pingresp' });
+    emitAll(client, 'packetsend', { cmd: 'publish' });
+    emitAll(client, 'packetsend', { cmd: 'pingreq' });
+
+    const snap = manager.getLinkStats();
+    expect(snap).toMatchObject({ rxPublishes: 2, txPublishes: 1 });
+    expect(snap.connectedAt).not.toBeNull();
+    expect(snap.lastRxAt).not.toBeNull();
+  });
+
+  it('clears connectedAt on disconnect but restarts counters on the next connect', () => {
+    const manager = new MQTTManager();
+    manager.connect(settings);
+    emitAll(getLastMockMqttClient(), 'connect');
+    emitAll(getLastMockMqttClient(), 'packetreceive', { cmd: 'publish' });
+    manager.disconnect();
+    expect(manager.getLinkStats()).toMatchObject({ rxPublishes: 1, connectedAt: null });
+
+    manager.connect({ ...settings, port: 1883 });
+    expect(manager.getLinkStats()).toMatchObject({ rxPublishes: 0, tls: false });
+  });
+});

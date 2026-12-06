@@ -69,6 +69,7 @@ import type {
   LiveMapWindowState,
 } from '../shared/liveMapWindow';
 import type { MapOverlayImportResult } from '../shared/mapOverlays/types';
+import type { MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
 import type {
   NotificationSoundEvent,
   NotificationSoundImport,
@@ -1144,6 +1145,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     getClientId: (protocol?: MeshProtocol, connectionId?: string): Promise<string> =>
       ipcRenderer.invoke('mqtt:getClientId', protocol, connectionId),
+    getLinkStats: (
+      protocol?: MeshProtocol,
+      connectionId?: string,
+    ): Promise<MqttLinkStatsSnapshot | null> =>
+      ipcRenderer.invoke('mqtt:getLinkStats', protocol, connectionId),
     setBrokerRawInterest: (delta: 1 | -1) => ipcRenderer.invoke('mqtt:setBrokerRawInterest', delta),
     getCachedNodes: () => ipcRenderer.invoke('mqtt:getCachedNodes'),
     getChannelNameToIndex: () => ipcRenderer.invoke('mqtt:getChannelNameToIndex'),

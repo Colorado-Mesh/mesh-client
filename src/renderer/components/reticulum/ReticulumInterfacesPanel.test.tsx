@@ -141,6 +141,49 @@ describe('ReticulumInterfacesPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows bitrate and host TX queue fill on RF rows only, flagging a nearly full queue', async () => {
+    const { container } = render(
+      <ReticulumInterfacesPanel
+        {...defaultProps}
+        interfaces={[
+          {
+            id: 'rnode-rf',
+            name: 'My RNode',
+            type: 'rnode',
+            enabled: true,
+            status: 'up',
+            serial_port: '/dev/ttyUSB0',
+            bandwidth: 125_000,
+            spreading_factor: 7,
+            coding_rate: 5,
+            tx_queue_used: 60,
+            tx_queue_max: 64,
+          },
+          {
+            id: 'tcp-hub',
+            name: 'Hub',
+            type: 'tcp',
+            enabled: true,
+            status: 'up',
+            host: 'hub.example.org',
+            port: 4965,
+            tx_queue_used: 1,
+            tx_queue_max: 64,
+          },
+        ]}
+      />,
+    );
+    const detail = screen.getByTestId('reticulum-rf-detail-rnode-rf');
+    expect(
+      within(detail).getByText('connectionPanel.reticulumInterfaces.rfBitrate'),
+    ).toBeInTheDocument();
+    expect(
+      within(detail).getByText('connectionPanel.reticulumInterfaces.rfTxQueueNearlyFull'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('reticulum-rf-detail-tcp-hub')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   it('links to the Reticulum backbone directory in the Interfaces body (not nested in summary)', async () => {
     const { container } = render(<ReticulumInterfacesPanel {...defaultProps} />);
     const link = screen.getByRole('link', {

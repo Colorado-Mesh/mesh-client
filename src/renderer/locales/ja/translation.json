@@ -1730,7 +1730,10 @@
       "profilesDelete": "削除",
       "profilesRenameAria": "プロファイル{{name}}の名前を変更",
       "bootstrapOnly": "ブートストラップのみ",
-      "bootstrapOnlyHint": "十分に検出されたバックボーン/TCPサーバーを自動接続すると、このインターフェイスを切り離します（ネットワーク→自動接続制限> 0が必要です）。"
+      "bootstrapOnlyHint": "十分に検出されたバックボーン/TCPサーバーを自動接続すると、このインターフェイスを切り離します（ネットワーク→自動接続制限> 0が必要です）。",
+      "rfBitrate": "ビットレート ≈ {{rate}}",
+      "rfTxQueue": "TX キュー {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "TX キュー {{used}}/{{max}} (ほぼ満杯)"
     },
     "reticulumPeers": {
       "hops": "ホップ",
@@ -2057,7 +2060,17 @@
       "connecting": "リンクを開く",
       "pairing": "ペア",
       "configuring": "設定する"
-    }
+    },
+    "mqttActivity": {
+      "rx": "{{count}}を受け取りました",
+      "tx": "{{count}} を送信しました",
+      "tlsOn": "TLS",
+      "tlsOff": "TLSなし",
+      "lastRx": "最後のメッセージ {{when}}",
+      "zeroRxAdvisory": "ブローカーに接続しましたが、メッセージがまだ到着していません。トピックのプレフィックス、ブローカーの認証情報と権限、およびリージョンまたはチャネルにアクティブなトラフィックがあることを確認してください。"
+    },
+    "reticulumSidecarUnresponsive": "Reticulum スタックが応答していません。",
+    "reticulumSidecarUnresponsiveSince": "Reticulum スタックは {{when}} 以来応答していません。"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "メンバーのロードに失敗しました: {{message}}",

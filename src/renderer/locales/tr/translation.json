@@ -1730,7 +1730,10 @@
       "profilesDelete": "Sil",
       "profilesRenameAria": "Profili yeniden adlandır {{name}}",
       "bootstrapOnly": "Yalnızca önyükleme",
-      "bootstrapOnlyHint": "Omurga/TCP sunucularının otomatik olarak bağlanması (Ağ → Otomatik Bağlantı sınırının > 0 olması gerekir) yeterli sayıda keşfedildiğinde bu arayüzü çıkarın."
+      "bootstrapOnlyHint": "Omurga/TCP sunucularının otomatik olarak bağlanması (Ağ → Otomatik Bağlantı sınırının > 0 olması gerekir) yeterli sayıda keşfedildiğinde bu arayüzü çıkarın.",
+      "rfBitrate": "Bit hızı ≈ {{rate}}",
+      "rfTxQueue": "İletim kuyruğu {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "TX kuyruğu {{used}}/{{max}} (neredeyse dolu)"
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -2057,7 +2060,17 @@
       "connecting": "Bağlantıyı aç",
       "pairing": "Çift",
       "configuring": "Yapılandır"
-    }
+    },
+    "mqttActivity": {
+      "rx": "{{count}} alındı",
+      "tx": "{{count}} gönderildi",
+      "tlsOn": "TLS",
+      "tlsOff": "TLS yok",
+      "lastRx": "son mesaj {{when}}",
+      "zeroRxAdvisory": "Aracıya bağlanıldı ancak henüz mesaj ulaşmadı. Konu önekini, aracı kimlik bilgilerini ve izinlerini ve bölgenizin veya kanalınızın etkin trafiğe sahip olup olmadığını kontrol edin."
+    },
+    "reticulumSidecarUnresponsive": "Reticulum yığını yanıt vermiyor.",
+    "reticulumSidecarUnresponsiveSince": "Reticulum yığını {{when}}'dan beri yanıt vermiyor."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Üyeler yüklenemedi: {{message}}",
