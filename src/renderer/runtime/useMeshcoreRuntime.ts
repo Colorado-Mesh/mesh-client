@@ -1574,7 +1574,7 @@ export function useMeshcoreRuntime() {
   const meshcoreDeferredReconnectRef = useRef(false);
   /** Single-owner reconnect scheduler (shared MeshCore/Meshtastic invariant). */
   const meshcoreRfReconnectRef = useRef(
-    createRfReconnectController({ logTag: 'useMeshcoreRuntime' }),
+    createRfReconnectController({ logTag: 'useMeshcoreRuntime', protocol: 'meshcore' }),
   );
   /** After one BLE 8-attempt cycle, block auto-reconnect until user/power clears. */
   const meshcoreBleReconnectExhaustedRef = useRef(createBleReconnectExhaustLatch());

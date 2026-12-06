@@ -268,7 +268,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const serialNeedsReselectRef = useRef(false);
   /** Bumped to invalidate in-flight opens so a failed open cannot tear down a newer session. */
   const rfOpenGenerationRef = useRef(0);
-  const rfReconnectRef = useRef(createRfReconnectController({ logTag: 'useMeshcomRuntime' }));
+  const rfReconnectRef = useRef(
+    createRfReconnectController({ logTag: 'useMeshcomRuntime', protocol: 'meshcom' }),
+  );
   const handleConnectionLostRef = useRef<() => void>(() => {});
   const refreshOurPositionGenerationRef = useRef(0);
   const refreshOurPositionRef = useRef<() => Promise<OurPosition | null>>(async () => null);

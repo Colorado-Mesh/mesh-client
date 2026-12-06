@@ -187,6 +187,12 @@ export function setReconnectProgress(
   progress: ReconnectProgress | null,
   at: number = Date.now(),
 ): void {
+  if (
+    progress == null &&
+    useConnectionDiagnosticsStore.getState().byProtocol[protocol].reconnect == null
+  ) {
+    return;
+  }
   patchProtocol(protocol, (current) => {
     let kind: ConnectionTraceKind | null = null;
     if (progress?.exhaustedReason) kind = 'reconnect_exhausted';

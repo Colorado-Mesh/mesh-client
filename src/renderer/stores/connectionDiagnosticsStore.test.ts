@@ -95,6 +95,12 @@ describe('connectionDiagnosticsStore', () => {
     ]);
   });
 
+  it('clearing reconnect progress that is already clear changes nothing', () => {
+    const before = snapshot();
+    setReconnectProgress('meshtastic', null);
+    expect(snapshot()).toBe(before);
+  });
+
   it('truncates and flattens long multi-line messages', () => {
     const long = `line one\nline two\t${'x'.repeat(CONNECTION_TRACE_MESSAGE_MAX_CHARS)}`;
     const out = truncateTraceMessage(long);

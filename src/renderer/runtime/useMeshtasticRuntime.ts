@@ -731,7 +731,7 @@ export function useMeshtasticRuntime() {
   const meshtasticDeferredReconnectRef = useRef(false);
   /** Single-owner reconnect scheduler (shared MeshCore/Meshtastic invariant). */
   const meshtasticRfReconnectRef = useRef(
-    createRfReconnectController({ logTag: 'useMeshtasticRuntime' }),
+    createRfReconnectController({ logTag: 'useMeshtasticRuntime', protocol: 'meshtastic' }),
   );
   /** After one BLE reconnect budget cycle, stop auto-reconnect until user/power clears. */
   const meshtasticBleReconnectExhaustedRef = useRef(createBleReconnectExhaustLatch());

@@ -58,7 +58,7 @@ export function resolveSavedDeviceLiveBadge(
   if (reconnect?.exhaustedReason && !input.connected && isTargetRow(input.attemptTargetKey)) {
     return { kind: 'exhausted', max: reconnect.maxAttempts };
   }
-  if (reconnect && input.isActive) {
+  if (reconnect && input.isActive && !input.connected) {
     const retryInSec =
       reconnect.nextRetryAtMs != null && input.nowMs > 0
         ? Math.max(0, Math.ceil((reconnect.nextRetryAtMs - input.nowMs) / 1000))

@@ -60,6 +60,18 @@ describe('resolveSavedDeviceLiveBadge', () => {
     ).toEqual({ kind: 'reconnecting', attempt: 3, max: 8, retryInSec: 4 });
   });
 
+  it('drops the reconnecting badge once the link is back up, even if progress lingers', () => {
+    expect(
+      resolveSavedDeviceLiveBadge(
+        input({
+          isActive: true,
+          connected: true,
+          reconnect: { attempt: 1, maxAttempts: 5, nextRetryAtMs: 9_000, exhaustedReason: null },
+        }),
+      ),
+    ).toBeNull();
+  });
+
   it('omits the countdown while an attempt is in flight', () => {
     expect(
       resolveSavedDeviceLiveBadge(
