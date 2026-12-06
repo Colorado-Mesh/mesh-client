@@ -9,6 +9,8 @@ function input(over: Partial<SavedDeviceLiveBadgeInput> = {}): SavedDeviceLiveBa
   return {
     entryType: 'ble',
     isActive: false,
+    entryKey: null,
+    attemptTargetKey: null,
     isMostRecent: false,
     serialHolders: [],
     windowsSkip: null,
@@ -94,6 +96,35 @@ describe('resolveSavedDeviceLiveBadge', () => {
     expect(resolveSavedDeviceLiveBadge(input({ lastFailure }))).toBeNull();
     expect(
       resolveSavedDeviceLiveBadge(input({ isMostRecent: true, lastFailure, connected: true })),
+    ).toBeNull();
+  });
+
+  it('puts a failure on the row its attempt targeted, not the most recent row', () => {
+    const lastFailure = { code: 'timeout', message: 'timed out', at: 1, targetKey: 'ble:aa' };
+    expect(
+      resolveSavedDeviceLiveBadge(input({ entryKey: 'ble:aa', isMostRecent: false, lastFailure })),
+    ).toEqual({ kind: 'last_failure', message: 'timed out' });
+    expect(
+      resolveSavedDeviceLiveBadge(input({ entryKey: 'tcp:host', isMostRecent: true, lastFailure })),
+    ).toBeNull();
+  });
+
+  it('puts an exhausted budget on the current attempt target', () => {
+    const reconnect = {
+      attempt: 8,
+      maxAttempts: 8,
+      nextRetryAtMs: null,
+      exhaustedReason: 'Gave up after 8 attempts',
+    };
+    expect(
+      resolveSavedDeviceLiveBadge(
+        input({ entryKey: 'serial:1', attemptTargetKey: 'serial:1', reconnect }),
+      ),
+    ).toEqual({ kind: 'exhausted', max: 8 });
+    expect(
+      resolveSavedDeviceLiveBadge(
+        input({ entryKey: 'ble:aa', attemptTargetKey: 'serial:1', isMostRecent: true, reconnect }),
+      ),
     ).toBeNull();
   });
 });

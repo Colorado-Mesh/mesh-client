@@ -4,13 +4,17 @@ import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 
 import {
   appendTraceEvent,
+  clearMqttError,
   CONNECTION_TRACE_MAX_EVENTS,
   CONNECTION_TRACE_MESSAGE_MAX_CHARS,
   type ConnectionTraceEvent,
   protocolForGattSession,
+  recordConnectionFailure,
   recordGattIssue,
+  recordMqttError,
   resetProtocolConnectionDiagnostics,
   selectProtocolConnectionDiagnostics,
+  setConnectionAttemptTarget,
   setConnectStage,
   setReconnectProgress,
   truncateTraceMessage,
@@ -35,6 +39,7 @@ describe('connectionDiagnosticsStore', () => {
       code: 'connect_timeout',
       message: 'connect timed out',
       at: 1000,
+      targetKey: null,
     });
     expect(diag.trace).toEqual([
       { at: 1000, kind: 'gatt_issue', code: 'connect_timeout', message: 'connect timed out' },
@@ -109,5 +114,44 @@ describe('connectionDiagnosticsStore', () => {
     expect(protocolForGattSession('reticulum')).toBe('reticulum');
     expect(protocolForGattSession('rnode')).toBeNull();
     expect(protocolForGattSession(undefined)).toBeNull();
+  });
+});
+
+describe('connectionDiagnosticsStore attribution and MQTT', () => {
+  beforeEach(() => {
+    for (const protocol of REGISTERED_MESH_PROTOCOLS) {
+      resetProtocolConnectionDiagnostics(protocol);
+    }
+  });
+
+  it.each(REGISTERED_MESH_PROTOCOLS)(
+    'stamps the current attempt target on failures for %s',
+    (protocol) => {
+      recordConnectionFailure(protocol, 'early', 'before any target', 1);
+      expect(snapshot().byProtocol[protocol].lastFailure?.targetKey).toBeNull();
+      setConnectionAttemptTarget(protocol, 'ble:aa');
+      recordGattIssue(protocol, 'connect_timeout', 'timed out', 2);
+      expect(snapshot().byProtocol[protocol].lastFailure).toMatchObject({
+        code: 'connect_timeout',
+        targetKey: 'ble:aa',
+      });
+    },
+  );
+
+  it('does not re-render when the same target is set again', () => {
+    setConnectionAttemptTarget('meshcore', 'serial:1');
+    const before = snapshot().byProtocol;
+    setConnectionAttemptTarget('meshcore', 'serial:1');
+    expect(snapshot().byProtocol).toBe(before);
+  });
+
+  it('records MQTT errors in the trace and clears them on reconnect', () => {
+    recordMqttError('meshcom', 'Not authorized\nsecond line', 5);
+    const d = snapshot().byProtocol.meshcom;
+    expect(d.lastMqttError).toEqual({ message: 'Not authorized second line', at: 5 });
+    expect(d.trace.at(-1)).toMatchObject({ kind: 'mqtt_error', at: 5 });
+    expect(d.lastFailure).toBeNull();
+    clearMqttError('meshcom');
+    expect(snapshot().byProtocol.meshcom.lastMqttError).toBeNull();
   });
 });

@@ -10050,6 +10050,22 @@
       "rnsdExternalRunning": {
         "title": "V tomto počítači je spuštěn jiný program Reticulum",
         "fix": "Zastavte systém rnsd nebo sdílejte jeho instanci, aby neobsahoval síťové nebo sériové porty, které Mesh Client potřebuje."
+      },
+      "mqttAuthFailed": {
+        "title": "MQTT broker odmítl přihlášení",
+        "fix": "Zkontrolujte uživatelské jméno a heslo MQTT v nastavení MQTT. Veřejné brokery často vyžadují konkrétní uživatelské jméno, nebo žádné."
+      },
+      "mqttTlsFailed": {
+        "title": "Zabezpečené (TLS) připojení k MQTT brokeru selhalo",
+        "fix": "Ověřte, že TLS je zapnuté jen tehdy, když port brokeru TLS podporuje (obvykle 8883), a že certifikát brokeru je platný."
+      },
+      "mqttBrokerUnreachable": {
+        "title": "MQTT broker není dostupný",
+        "fix": "Zkontrolujte adresu a port brokeru a že je tento počítač online. MQTT může blokovat i firewall nebo VPN."
+      },
+      "mqttBrokerError": {
+        "title": "MQTT broker nahlásil chybu",
+        "fix": "Zprávu brokeru najdete v panelu Log. Odpojte a znovu připojte MQTT a zkontrolujte nastavení brokeru."
       }
     },
     "actionFailed": "Ta oprava nefungovala. Zkuste výše uvedené kroky ručně.",

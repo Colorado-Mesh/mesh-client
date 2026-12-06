@@ -18,6 +18,7 @@ export interface SavedDeviceLiveBadgeProps {
   /** Connect id used by the Windows pair-state skip (BLE rows only). */
   bleConnectId: string | null;
   isActive: boolean;
+  entryKey: string | null;
   isMostRecent: boolean;
   connected: boolean;
   /** Plain "attempt X of N" text from the panel; shown when the store has no progress yet. */
@@ -32,6 +33,7 @@ export function SavedDeviceLiveBadge({
   entryType,
   bleConnectId,
   isActive,
+  entryKey,
   isMostRecent,
   connected,
   fallbackReconnectDetail,
@@ -56,6 +58,8 @@ export function SavedDeviceLiveBadge({
   const badge = resolveSavedDeviceLiveBadge({
     entryType,
     isActive,
+    entryKey,
+    attemptTargetKey: diagnostics.attemptTargetKey ?? null,
     isMostRecent,
     serialHolders,
     windowsSkip: windowsSkip?.state ?? null,

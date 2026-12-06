@@ -22,6 +22,7 @@ const base = {
   entryType: 'ble',
   bleConnectId: null,
   isActive: false,
+  entryKey: null,
   isMostRecent: false,
   connected: false,
   fallbackReconnectDetail: null,

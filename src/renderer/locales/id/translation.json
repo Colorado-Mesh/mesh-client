@@ -9967,6 +9967,22 @@
       "rnsdExternalRunning": {
         "title": "Program Reticulum lain sedang berjalan di komputer ini",
         "fix": "Hentikan rnsd sistem atau bagikan instance-nya, sehingga tidak menampung jaringan atau port serial yang dibutuhkan Klien Mesh."
+      },
+      "mqttAuthFailed": {
+        "title": "Broker MQTT menolak login",
+        "fix": "Periksa nama pengguna dan kata sandi MQTT di pengaturan MQTT. Broker publik sering memerlukan nama pengguna tertentu, atau tanpa nama pengguna sama sekali."
+      },
+      "mqttTlsFailed": {
+        "title": "Koneksi aman (TLS) ke broker MQTT gagal",
+        "fix": "Pastikan TLS hanya aktif jika port broker mendukungnya (biasanya 8883), dan sertifikat broker valid."
+      },
+      "mqttBrokerUnreachable": {
+        "title": "Broker MQTT tidak dapat dijangkau",
+        "fix": "Periksa alamat dan port broker, serta pastikan komputer ini online. Firewall atau VPN juga dapat memblokir MQTT."
+      },
+      "mqttBrokerError": {
+        "title": "Broker MQTT melaporkan kesalahan",
+        "fix": "Buka panel Log untuk melihat pesan dari broker. Putuskan lalu sambungkan kembali MQTT, dan periksa pengaturan broker."
       }
     },
     "actionFailed": "Perbaikan itu tidak berhasil. Coba langkah di atas secara manual.",

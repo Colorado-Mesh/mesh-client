@@ -13,6 +13,7 @@ import {
   actionForFinding,
   buildConnectionDiscordSummary,
   diagnoseConnection,
+  mqttCauseForError,
   redactSummaryText,
   TROUBLESHOOTER_CAUSE_COPY,
 } from './connectionTroubleshooter';
@@ -335,5 +336,49 @@ describe('host-context findings and one-click actions', () => {
     expect(ended).toContain('Serial held by: meshtastic');
     expect(ended).toContain('Recent log: errors=3 warnings=1');
     expect(ended).toContain('Snapshot warnings: sidecarNotRunning');
+  });
+});
+
+describe('MQTT broker errors', () => {
+  it.each([
+    ['Connection refused: Not authorized', 'mqtt_auth_failed'],
+    ['Connection refused: Bad username or password', 'mqtt_auth_failed'],
+    ['self-signed certificate in certificate chain', 'mqtt_tls_failed'],
+    ['getaddrinfo ENOTFOUND broker.example', 'mqtt_broker_unreachable'],
+    ['connect ECONNREFUSED 10.0.0.2:1883', 'mqtt_broker_unreachable'],
+    ['Keepalive timeout', 'mqtt_broker_unreachable'],
+    ['client disconnecting', 'mqtt_broker_error'],
+  ] as const)('classifies "%s" as %s', (message, cause) => {
+    expect(mqttCauseForError(message)).toBe(cause);
+  });
+
+  it.each(REGISTERED_MESH_PROTOCOLS)(
+    'reports the MQTT cause for %s whether or not the radio is connected',
+    (protocol) => {
+      expect(protocol).toBeTruthy();
+      for (const connected of [false, true]) {
+        const findings = diagnoseConnection({
+          connected,
+          diagnostics: diagnostics({
+            lastMqttError: { message: 'Connection refused: Not authorized', at: 1 },
+          }),
+        });
+        expect(findings.map((f) => f.id)).toEqual(['mqtt_auth_failed']);
+      }
+    },
+  );
+
+  it('adds the MQTT cause code, never the broker text, to the Discord summary', () => {
+    const text = buildConnectionDiscordSummary({
+      protocol: 'meshtastic',
+      connected: true,
+      diagnostics: diagnostics({
+        lastMqttError: { message: 'getaddrinfo ENOTFOUND 10.1.2.3', at: 1 },
+      }),
+      findings: [],
+      nowMs: 2,
+    });
+    expect(text).toContain('MQTT: mqtt_broker_unreachable');
+    expect(text).not.toContain('10.1.2.3');
   });
 });

@@ -6679,6 +6679,22 @@
       "rnsdExternalRunning": {
         "title": "Another Reticulum program is running on this computer",
         "fix": "Stop the system rnsd or share its instance, so it does not hold the network or serial ports Mesh Client needs."
+      },
+      "mqttAuthFailed": {
+        "title": "The MQTT broker rejected the login",
+        "fix": "Check the MQTT username and password in the MQTT settings. Public brokers often need a specific username, or none at all."
+      },
+      "mqttTlsFailed": {
+        "title": "The secure (TLS) connection to the MQTT broker failed",
+        "fix": "Check that TLS is on only when the broker port supports it (usually 8883), and that the broker's certificate is valid."
+      },
+      "mqttBrokerUnreachable": {
+        "title": "The MQTT broker cannot be reached",
+        "fix": "Check the broker address and port, and that this computer is online. A firewall or VPN can also block MQTT."
+      },
+      "mqttBrokerError": {
+        "title": "The MQTT broker reported an error",
+        "fix": "Open the Log panel for the broker's message. Disconnect and connect MQTT again, and check the broker settings."
       }
     },
     "actionFailed": "That fix did not work. Try the steps above manually.",

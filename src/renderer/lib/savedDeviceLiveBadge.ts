@@ -17,7 +17,11 @@ export interface SavedDeviceLiveBadgeInput {
   entryType: string;
   /** This row is the endpoint of the live session (connected or reconnecting). */
   isActive: boolean;
-  /** This row is the most recently used saved device (last-failure attribution fallback). */
+  /** This row's `connectionHistoryIdentityKey`, or null when it has none. */
+  entryKey: string | null;
+  /** Key of the current or most recent attempt target (store), or null when unknown. */
+  attemptTargetKey: string | null;
+  /** This row is the most recently used saved device (fallback when no target is known). */
   isMostRecent: boolean;
   /** Other in-app protocols holding the serial port (serial rows only). */
   serialHolders: readonly MeshProtocol[];
@@ -33,9 +37,9 @@ export interface SavedDeviceLiveBadgeInput {
 /**
  * Picks the one live status badge to show on a saved-device row. Priority is the cause the user
  * can act on first: another protocol owning the port, the Windows pair state, an exhausted
- * reconnect budget, an in-flight reconnect, then the last failure. The store has no per-endpoint
- * attribution, so the failure/exhaustion shows on the live endpoint or, while disconnected, the
- * most recently used saved device.
+ * reconnect budget, an in-flight reconnect, then the last failure. A failure shows on the row its
+ * attempt targeted (`lastFailure.targetKey`); exhaustion on the current attempt target. With no
+ * recorded target (older state), both fall back to the most recently used saved device.
  */
 export function resolveSavedDeviceLiveBadge(
   input: SavedDeviceLiveBadgeInput,
@@ -48,10 +52,10 @@ export function resolveSavedDeviceLiveBadge(
       ? { kind: 'windows_unpaired' }
       : { kind: 'windows_needs_repair' };
   }
-  const owner = input.isActive || (!input.connected && input.isMostRecent);
-  if (!owner) return null;
+  const isTargetRow = (key: string | null | undefined): boolean =>
+    key ? input.entryKey === key : input.isMostRecent;
   const reconnect = input.reconnect;
-  if (reconnect?.exhaustedReason) {
+  if (reconnect?.exhaustedReason && !input.connected && isTargetRow(input.attemptTargetKey)) {
     return { kind: 'exhausted', max: reconnect.maxAttempts };
   }
   if (reconnect && input.isActive) {
@@ -66,7 +70,7 @@ export function resolveSavedDeviceLiveBadge(
       retryInSec,
     };
   }
-  if (!input.connected && input.lastFailure) {
+  if (!input.connected && input.lastFailure && isTargetRow(input.lastFailure.targetKey)) {
     return { kind: 'last_failure', message: input.lastFailure.message };
   }
   return null;

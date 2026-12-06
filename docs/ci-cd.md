@@ -537,6 +537,8 @@ CI focuses on lint, typecheck, build, cheap always-on policy scanners, Flatpak m
 
 The sidecars reach the packaging jobs as tar archives from the same workflow run (`ci-reticulum-staged-{platform}-{arch}` — internal handoff only; not installer downloads). Tar preserves Unix executable permissions; each architecture also carries its own `RESOLVED_SHAS.txt` for the freshly cloned Ratspeak sources. The download action verifies that both platform binaries are staged before Electron packaging. Installer names, signing, updater metadata, and the four packaging smoke jobs remain the same. The existing `reticulum-sidecar.yaml` checks remain independent.
 
+On Linux, `build.yaml` also runs the packaged connection smoke right after `dist:linux`: [`e2e/packaged-artifact.spec.ts`](../e2e/packaged-artifact.spec.ts) (`--grep 'connects to a fake TCP radio'`) launches the unpacked x64 bundle under `xvfb`, connects to a fake TCP radio, drops it, restarts it on the same port, and checks a manual disconnect stays down. Run it locally against any packaged app with `MESH_PACKAGED_EXECUTABLE=<path to executable>`.
+
 **Actions artifact names (installer downloads):**
 
 | Surface                        | Artifact name                                                   | Notes                                                                                                                        |

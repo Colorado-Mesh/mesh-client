@@ -9961,6 +9961,22 @@
       "rnsdExternalRunning": {
         "title": "Auf diesem Computer wird ein anderes Reticulum-Programm ausgeführt",
         "fix": "Stoppen Sie den System-RNSD oder geben Sie seine Instanz frei, damit er nicht über die Netzwerk- oder seriellen Ports verfügt, die der Mesh-Client benötigt."
+      },
+      "mqttAuthFailed": {
+        "title": "Der MQTT-Broker hat die Anmeldung abgelehnt",
+        "fix": "Prüfe den MQTT-Benutzernamen und das Passwort in den MQTT-Einstellungen. Öffentliche Broker verlangen oft einen bestimmten Benutzernamen oder gar keinen."
+      },
+      "mqttTlsFailed": {
+        "title": "Die sichere (TLS-)Verbindung zum MQTT-Broker ist fehlgeschlagen",
+        "fix": "Prüfe, dass TLS nur aktiv ist, wenn der Broker-Port es unterstützt (meist 8883), und dass das Zertifikat des Brokers gültig ist."
+      },
+      "mqttBrokerUnreachable": {
+        "title": "Der MQTT-Broker ist nicht erreichbar",
+        "fix": "Prüfe Adresse und Port des Brokers und ob dieser Computer online ist. Auch eine Firewall oder ein VPN kann MQTT blockieren."
+      },
+      "mqttBrokerError": {
+        "title": "Der MQTT-Broker hat einen Fehler gemeldet",
+        "fix": "Öffne das Log-Panel, um die Meldung des Brokers zu sehen. Trenne MQTT, verbinde es erneut und prüfe die Broker-Einstellungen."
       }
     },
     "actionFailed": "Dieser Fix hat nicht funktioniert. Probieren Sie die oben genannten Schritte manuell aus.",

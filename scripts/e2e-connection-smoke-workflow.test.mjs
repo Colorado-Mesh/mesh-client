@@ -10,6 +10,7 @@ const SPEC_PATH = 'e2e/connection-smoke.spec.ts';
 
 const workflow = load(readFileSync(WORKFLOW_PATH, 'utf8'));
 const dailyE2e = load(readFileSync('.github/workflows/e2e.yaml', 'utf8'));
+const buildBinaries = load(readFileSync('.github/workflows/build.yaml', 'utf8'));
 const paths = workflow.on.pull_request.paths;
 const included = paths.filter((pattern) => !pattern.startsWith('!'));
 const excluded = paths.filter((pattern) => pattern.startsWith('!')).map((p) => p.slice(1));
@@ -97,5 +98,32 @@ describe('Connection smoke E2E PR workflow', () => {
   it('is not a merge queue gate, so it cannot be a required check', () => {
     expect(Object.keys(workflow.on).sort()).toEqual(['pull_request', 'workflow_dispatch']);
     expect(workflow.permissions).toEqual({ contents: 'read' });
+  });
+});
+
+describe('Packaged connection smoke in Build Binaries', () => {
+  const steps = buildBinaries.jobs.build.steps;
+  const names = steps.map((s) => s.name);
+  const smoke = steps.find((s) => s.name === 'Packaged connection smoke (Linux x64)');
+
+  it('runs the packaged connection test on Linux after dist and before renaming installers', () => {
+    expect(smoke).toBeDefined();
+    expect(smoke.if).toBe("matrix.os == 'ubuntu-latest'");
+    expect(names.indexOf('Build')).toBeLessThan(names.indexOf(smoke.name));
+    expect(names.indexOf(smoke.name)).toBeLessThan(
+      names.indexOf('Rename test-build installers with run number'),
+    );
+  });
+
+  it('launches the unpacked bundle under xvfb and greps the connection test', () => {
+    expect(smoke.run).toContain('release/linux-unpacked');
+    expect(smoke.run).toContain('MESH_PACKAGED_EXECUTABLE=');
+    expect(smoke.run).toContain(
+      'xvfb-run -a pnpm exec playwright test e2e/packaged-artifact.spec.ts',
+    );
+    expect(smoke.run).toContain("--grep 'connects to a fake TCP radio'");
+    expect(readFileSync('e2e/packaged-artifact.spec.ts', 'utf8')).toContain(
+      'packaged app connects to a fake TCP radio',
+    );
   });
 });

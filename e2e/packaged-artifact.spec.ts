@@ -69,9 +69,12 @@ test.describe('actual packaged renderer artifact', () => {
     ])
       Reflect.deleteProperty(env, key);
     Object.assign(env, extraEnv);
+    const args = [`--user-data-dir=${profile}`];
+    // OS-specific: Chromium setuid sandbox is unreliable in headless/CI Linux; match launchApp.
+    if (process.platform === 'linux') args.push('--disable-setuid-sandbox');
     app = await electron.launch({
       executablePath: executablePath!,
-      args: [`--user-data-dir=${profile}`],
+      args,
       cwd: repoRoot,
       env: env as Record<string, string>,
     });

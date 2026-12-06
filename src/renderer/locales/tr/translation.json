@@ -9961,6 +9961,22 @@
       "rnsdExternalRunning": {
         "title": "Bu bilgisayarda başka bir Reticulum programı çalışıyor",
         "fix": "Sistem rnsd'sini durdurun veya örneğini paylaşın, böylece Mesh Client'ın ihtiyaç duyduğu ağı veya seri bağlantı noktalarını tutmaz."
+      },
+      "mqttAuthFailed": {
+        "title": "MQTT aracısı oturum açmayı reddetti",
+        "fix": "MQTT ayarlarındaki MQTT kullanıcı adını ve parolasını kontrol edin. Herkese açık aracılar çoğu zaman belirli bir kullanıcı adı ister ya da hiç istemez."
+      },
+      "mqttTlsFailed": {
+        "title": "MQTT aracısıyla güvenli (TLS) bağlantı başarısız oldu",
+        "fix": "TLS’nin yalnızca aracı bağlantı noktası destekliyorsa (genellikle 8883) açık olduğunu ve aracının sertifikasının geçerli olduğunu kontrol edin."
+      },
+      "mqttBrokerUnreachable": {
+        "title": "MQTT aracısına ulaşılamıyor",
+        "fix": "Aracı adresini ve bağlantı noktasını, ayrıca bu bilgisayarın çevrimiçi olduğunu kontrol edin. Bir güvenlik duvarı veya VPN de MQTT’yi engelleyebilir."
+      },
+      "mqttBrokerError": {
+        "title": "MQTT aracısı bir hata bildirdi",
+        "fix": "Aracının mesajını görmek için Günlük panelini açın. MQTT bağlantısını kesip yeniden bağlanın ve aracı ayarlarını kontrol edin."
       }
     },
     "actionFailed": "Bu düzeltme işe yaramadı. Yukarıdaki adımları manuel olarak deneyin.",

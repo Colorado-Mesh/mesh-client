@@ -37,7 +37,11 @@ export type TroubleshooterCauseId =
   | 'serial_held_by_other_protocol'
   | 'serial_dual_port'
   | 'rnsd_external_running'
-  | 'reconnect_exhausted';
+  | 'reconnect_exhausted'
+  | 'mqtt_auth_failed'
+  | 'mqtt_tls_failed'
+  | 'mqtt_broker_unreachable'
+  | 'mqtt_broker_error';
 
 export interface TroubleshooterCauseCopy {
   severity: TroubleshooterSeverity;
@@ -157,7 +161,41 @@ export const TROUBLESHOOTER_CAUSE_COPY: Record<TroubleshooterCauseId, Troublesho
     titleKey: 'connectionTroubleshooter.causes.reconnectExhausted.title',
     fixKey: 'connectionTroubleshooter.causes.reconnectExhausted.fix',
   },
+  mqtt_auth_failed: {
+    severity: 'warning',
+    titleKey: 'connectionTroubleshooter.causes.mqttAuthFailed.title',
+    fixKey: 'connectionTroubleshooter.causes.mqttAuthFailed.fix',
+  },
+  mqtt_tls_failed: {
+    severity: 'warning',
+    titleKey: 'connectionTroubleshooter.causes.mqttTlsFailed.title',
+    fixKey: 'connectionTroubleshooter.causes.mqttTlsFailed.fix',
+  },
+  mqtt_broker_unreachable: {
+    severity: 'warning',
+    titleKey: 'connectionTroubleshooter.causes.mqttBrokerUnreachable.title',
+    fixKey: 'connectionTroubleshooter.causes.mqttBrokerUnreachable.fix',
+  },
+  mqtt_broker_error: {
+    severity: 'info',
+    titleKey: 'connectionTroubleshooter.causes.mqttBrokerError.title',
+    fixKey: 'connectionTroubleshooter.causes.mqttBrokerError.fix',
+  },
 };
+
+const MQTT_AUTH_RE =
+  /not authori[sz]ed|bad user ?name or password|authentication|connack.*\b[45]\b/i;
+const MQTT_TLS_RE = /certificate|self[- ]signed|\btls\b|\bssl\b|handshake/i;
+const MQTT_UNREACHABLE_RE =
+  /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|getaddrinfo|timed out|timeout/i;
+
+/** Classify a broker error message (mqtt.js / Node socket text) into an MQTT cause id. */
+export function mqttCauseForError(message: string): TroubleshooterCauseId {
+  if (MQTT_AUTH_RE.test(message)) return 'mqtt_auth_failed';
+  if (MQTT_TLS_RE.test(message)) return 'mqtt_tls_failed';
+  if (MQTT_UNREACHABLE_RE.test(message)) return 'mqtt_broker_unreachable';
+  return 'mqtt_broker_error';
+}
 
 /** Sidecar GATT codes (`src/main/gatt-sidecar-proxy.ts`) → cause ids. */
 const GATT_CODE_CAUSE: Readonly<Partial<Record<string, TroubleshooterCauseId>>> = {
@@ -303,6 +341,10 @@ export function diagnoseConnection(input: DiagnoseConnectionInput): Troubleshoot
     add(causeFinding('reconnect_exhausted', 'reconnect'));
   }
 
+  // MQTT is independent of the radio link, so its error counts whether or not RF is up.
+  const mqttError = input.diagnostics.lastMqttError;
+  if (mqttError) add(causeFinding(mqttCauseForError(mqttError.message), 'trace'));
+
   for (const check of input.preflight?.checks ?? []) {
     add(findingFromPreflight(check));
   }
@@ -339,6 +381,7 @@ const DEBUG_SNAPSHOT_TRACE_EVENTS = 50;
 export interface ConnectionTraceSnapshotProtocol {
   stage: string | null;
   lastFailureCode: string | null;
+  lastMqttErrorCode: string | null;
   reconnect: { attempt: number; maxAttempts: number; exhaustedReason: string | null } | null;
   trace: { at: string; kind: string; code?: string; stage?: string; message?: string }[];
 }
@@ -361,6 +404,7 @@ export function buildConnectionTraceForSnapshot(
     out[protocol] = {
       stage: d.stage,
       lastFailureCode: d.lastFailure?.code ?? null,
+      lastMqttErrorCode: d.lastMqttError ? mqttCauseForError(d.lastMqttError.message) : null,
       reconnect: d.reconnect
         ? {
             attempt: d.reconnect.attempt,
@@ -449,6 +493,9 @@ export function buildConnectionDiscordSummary(input: DiscordSummaryInput): strin
   if (input.diagnostics.stage) lines.push(`Stage: ${input.diagnostics.stage}`);
   if (input.diagnostics.lastFailure) {
     lines.push(`Last failure: ${input.diagnostics.lastFailure.code}`);
+  }
+  if (input.diagnostics.lastMqttError) {
+    lines.push(`MQTT: ${mqttCauseForError(input.diagnostics.lastMqttError.message)}`);
   }
   const reconnect = input.diagnostics.reconnect;
   if (reconnect) {

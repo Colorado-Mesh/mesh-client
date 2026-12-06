@@ -23,7 +23,8 @@ export type ConnectionTraceKind =
   | 'stage'
   | 'reconnect_attempt'
   | 'reconnect_exhausted'
-  | 'reconnect_cleared';
+  | 'reconnect_cleared'
+  | 'mqtt_error';
 
 export interface ConnectionTraceEvent {
   /** Epoch milliseconds. */
@@ -39,6 +40,13 @@ export interface ConnectionTraceEvent {
 
 export interface ConnectionFailureSummary {
   code: string;
+  message: string;
+  at: number;
+  /** Saved-device identity key the attempt was aimed at when this failure was recorded. */
+  targetKey?: string | null;
+}
+
+export interface MqttErrorSummary {
   message: string;
   at: number;
 }
@@ -58,6 +66,13 @@ export interface ProtocolConnectionDiagnostics {
   /** Current connect stage id (for example `scanning`, `discovering_services`). */
   stage: string | null;
   reconnect: ReconnectProgress | null;
+  /**
+   * Saved-device identity key (`connectionHistoryIdentityKey`) of the current or most recent
+   * connect/reconnect attempt. Kept after the attempt ends so a late failure is still attributed.
+   */
+  attemptTargetKey?: string | null;
+  /** Most recent MQTT broker error for this protocol; cleared when MQTT connects again. */
+  lastMqttError?: MqttErrorSummary | null;
 }
 
 export interface ConnectionDiagnosticsState {
@@ -118,7 +133,12 @@ function recordFailureEvent(
   patchProtocol(protocol, (current) => ({
     ...current,
     trace: appendTraceEvent(current.trace, { at, kind, code: safeCode, message: safeMessage }),
-    lastFailure: { code: safeCode, message: safeMessage, at },
+    lastFailure: {
+      code: safeCode,
+      message: safeMessage,
+      at,
+      targetKey: current.attemptTargetKey ?? null,
+    },
   }));
 }
 
@@ -186,6 +206,36 @@ export function setReconnectProgress(
           });
     return { ...current, reconnect: progress, trace };
   });
+}
+
+/** Remember which saved endpoint the current connect/reconnect attempt targets (null = unknown). */
+export function setConnectionAttemptTarget(protocol: MeshProtocol, key: string | null): void {
+  if (
+    (useConnectionDiagnosticsStore.getState().byProtocol[protocol].attemptTargetKey ?? null) === key
+  ) {
+    return;
+  }
+  patchProtocol(protocol, (current) => ({ ...current, attemptTargetKey: key }));
+}
+
+/** Record an MQTT broker error for a protocol (trace + last MQTT error). */
+export function recordMqttError(
+  protocol: MeshProtocol,
+  message: string,
+  at: number = Date.now(),
+): void {
+  const safeMessage = truncateTraceMessage(message);
+  patchProtocol(protocol, (current) => ({
+    ...current,
+    trace: appendTraceEvent(current.trace, { at, kind: 'mqtt_error', message: safeMessage }),
+    lastMqttError: { message: safeMessage, at },
+  }));
+}
+
+/** Forget the last MQTT error once the broker connection is healthy again. */
+export function clearMqttError(protocol: MeshProtocol): void {
+  if (useConnectionDiagnosticsStore.getState().byProtocol[protocol].lastMqttError == null) return;
+  patchProtocol(protocol, (current) => ({ ...current, lastMqttError: null }));
 }
 
 /** Clear one protocol's trace and summaries (for example after a user Connect). */

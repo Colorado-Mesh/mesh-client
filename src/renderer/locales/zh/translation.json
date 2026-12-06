@@ -9961,6 +9961,22 @@
       "rnsdExternalRunning": {
         "title": "另一个 Reticulum 程序正在该计算机上运行",
         "fix": "停止系统 rnsd 或共享其实例，因此它不保留 Mesh Client 所需的网络或串行端口。"
+      },
+      "mqttAuthFailed": {
+        "title": "MQTT 代理拒绝了登录",
+        "fix": "请在 MQTT 设置中检查 MQTT 用户名和密码。公共代理通常需要特定的用户名，或者根本不需要用户名。"
+      },
+      "mqttTlsFailed": {
+        "title": "与 MQTT 代理的安全 (TLS) 连接失败",
+        "fix": "请确认仅在代理端口支持 TLS 时（通常为 8883）才开启 TLS，并确认代理的证书有效。"
+      },
+      "mqttBrokerUnreachable": {
+        "title": "无法连接到 MQTT 代理",
+        "fix": "请检查代理地址和端口，并确认这台电脑已联网。防火墙或 VPN 也可能阻止 MQTT。"
+      },
+      "mqttBrokerError": {
+        "title": "MQTT 代理报告了错误",
+        "fix": "打开日志面板查看代理的消息。断开并重新连接 MQTT，并检查代理设置。"
       }
     },
     "actionFailed": "该修复不起作用。手动尝试上述步骤。",

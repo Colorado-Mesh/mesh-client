@@ -245,7 +245,7 @@ import {
   unpairWindowsBle,
   windowsPairingFailureMessage,
 } from '../lib/windowsBlePairing';
-import { setConnectStage } from '../stores/connectionDiagnosticsStore';
+import { setConnectionAttemptTarget, setConnectStage } from '../stores/connectionDiagnosticsStore';
 import { useDeviceStore } from '../stores/deviceStore';
 import { useMeshcoreMqttFeedStatusStore } from '../stores/meshcoreMqttFeedStatusStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
@@ -1485,6 +1485,18 @@ function LoraConnectionPanelImpl({
   deviceStateRef.current = state;
   const lastConnectionRef = useRef(lastConnection);
   lastConnectionRef.current = lastConnection;
+  // Attribute failures to a saved device: while an attempt or live session exists, publish its
+  // identity key. Keep the last key afterwards so a late failure still lands on the right row.
+  const attemptInFlight = connecting || isAutoConnecting || state.status !== 'disconnected';
+  const attemptTargetKey = attemptInFlight
+    ? (() => {
+        const endpoint = pendingBleReconnect ?? liveSessionEndpoint ?? lastConnection;
+        return endpoint ? connectionHistoryIdentityKey(endpoint, protocol) : null;
+      })()
+    : null;
+  useEffect(() => {
+    if (attemptTargetKey) setConnectionAttemptTarget(protocol, attemptTargetKey);
+  }, [protocol, attemptTargetKey]);
   /** Latest radio name; the configure effect stays status-keyed but captures the current name. */
   const myNodeNameRef = useRef(myNodeName);
   myNodeNameRef.current = myNodeName;
@@ -4944,6 +4956,7 @@ function LoraConnectionPanelImpl({
                   entryType={entry.type}
                   bleConnectId={entry.type === 'ble' ? resolveSavedBleConnectId(entry) : null}
                   isActive={isActiveSavedConnection(entry, liveSessionEndpoint, protocol)}
+                  entryKey={connectionHistoryIdentityKey(entry, protocol)}
                   isMostRecent={entry.id === mostRecentSavedId}
                   connected={state.status === 'connected' || state.status === 'configured'}
                   fallbackReconnectDetail={savedRowReconnecting ? reconnectTileDetail : null}

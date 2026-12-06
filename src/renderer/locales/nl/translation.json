@@ -9961,6 +9961,22 @@
       "rnsdExternalRunning": {
         "title": "Er wordt een ander Reticulum-programma op deze computer uitgevoerd",
         "fix": "Stop het systeem rnsd of deel zijn exemplaar, zodat het niet over de netwerk- of seriële poorten beschikt die Mesh Client nodig heeft."
+      },
+      "mqttAuthFailed": {
+        "title": "De MQTT-broker heeft de aanmelding geweigerd",
+        "fix": "Controleer de MQTT-gebruikersnaam en het wachtwoord in de MQTT-instellingen. Openbare brokers vereisen vaak een specifieke gebruikersnaam, of helemaal geen."
+      },
+      "mqttTlsFailed": {
+        "title": "De beveiligde (TLS-)verbinding met de MQTT-broker is mislukt",
+        "fix": "Controleer of TLS alleen aan staat als de brokerpoort dit ondersteunt (meestal 8883) en of het certificaat van de broker geldig is."
+      },
+      "mqttBrokerUnreachable": {
+        "title": "De MQTT-broker is niet bereikbaar",
+        "fix": "Controleer het adres en de poort van de broker en of deze computer online is. Een firewall of VPN kan MQTT ook blokkeren."
+      },
+      "mqttBrokerError": {
+        "title": "De MQTT-broker heeft een fout gemeld",
+        "fix": "Open het logpaneel voor het bericht van de broker. Verbreek de MQTT-verbinding, maak opnieuw verbinding en controleer de brokerinstellingen."
       }
     },
     "actionFailed": "Die correctie werkte niet. Probeer de bovenstaande stappen handmatig.",
