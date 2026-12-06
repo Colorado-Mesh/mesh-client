@@ -3196,6 +3196,17 @@ gattSidecarProxy.on(
     mainWindow?.webContents.send('gatt:issue', payload);
   },
 );
+// Event-driven BLE coexistence: a Reticulum scan lease or RNode bond recovery releasing the
+// adapter wakes busy-retrying reconnects immediately (no blind poll wait).
+const sendBleCoexistenceReleased = (reason: 'scan' | 'rnode-bond-recovery'): void => {
+  mainWindow?.webContents.send('bleCoexistence:released', { reason });
+};
+bleCoexistenceCoordinator.onScanReleased(() => {
+  sendBleCoexistenceReleased('scan');
+});
+gattSidecarProxy.on('rnodeBondRecoveryCleared', () => {
+  sendBleCoexistenceReleased('rnode-bond-recovery');
+});
 
 // ─── GATT BLE: IPC command handlers ─────────────────────────────────
 const BLE_PERIPHERAL_OWNERS = new Set<BlePeripheralOwner>([

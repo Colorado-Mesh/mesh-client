@@ -34,9 +34,27 @@ function gattStartScanBusyMessage(owner: string): string {
   return `Bluetooth scan in progress (${owner})`;
 }
 
-function sleep(ms: number): Promise<void> {
+/**
+ * Wait out a scan_busy retry interval, but return as soon as the main process reports the adapter
+ * was released (`bleCoexistence:released`). Subscribes only for the duration of this wait. The
+ * caller re-checks its own state after waking, so an early wake is harmless.
+ */
+function waitForBleAdapterRetry(ms: number): Promise<void> {
   return new Promise((resolve) => {
-    setTimeout(resolve, ms);
+    let unsubscribe: (() => void) | undefined;
+    const finish = (): void => {
+      clearTimeout(timer);
+      unsubscribe?.();
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    // Partial: some non-Electron harnesses (and older test mocks) do not expose the push API.
+    const subscribe = (window as Partial<Window>).electronAPI?.onBleCoexistenceReleased;
+    if (typeof subscribe === 'function') {
+      unsubscribe = subscribe(() => {
+        finish();
+      });
+    }
   });
 }
 
@@ -83,7 +101,7 @@ export async function startGattScanningWithRetry(
       console.debug(
         `[bleReconnectHelper] scan busy (owner=${result.owner}) — retrying in ${retryIntervalMs}ms`,
       );
-      await sleep(retryIntervalMs);
+      await waitForBleAdapterRetry(retryIntervalMs);
       continue;
     }
     if ('error' in result) {
@@ -130,7 +148,7 @@ export async function connectGattWithScanBusyRetry(
     console.debug(
       `[bleReconnectHelper] connect scan busy — retrying in ${retryIntervalMs}ms (${message})`,
     );
-    await sleep(retryIntervalMs);
+    await waitForBleAdapterRetry(retryIntervalMs);
   }
 
   throw new Error(lastError);

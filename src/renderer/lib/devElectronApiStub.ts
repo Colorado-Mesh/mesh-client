@@ -355,6 +355,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
     onGattDisconnected: noopUnsub,
     onGattConnectAborted: noopUnsub,
     onGattIssue: noopUnsub,
+    onBleCoexistenceReleased: noopUnsub,
     onGattFromRadio: noopUnsub,
     startGattScanning: async () => ({ ok: true as const }),
     stopGattScanning: noopAsync,

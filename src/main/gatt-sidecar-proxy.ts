@@ -208,6 +208,7 @@ export class GattSidecarProxy extends EventEmitter {
       clearTimeout(this.rnodeBondRecoveryExclusiveTimer);
       this.rnodeBondRecoveryExclusiveTimer = null;
     }
+    const wasExclusive = this.rnodeBondRecoveryExclusive;
     this.rnodeBondRecoveryExclusive = active;
     if (active) {
       this.rnodeBondRecoveryExclusiveTimer = setTimeout(() => {
@@ -215,9 +216,11 @@ export class GattSidecarProxy extends EventEmitter {
         this.rnodeBondRecoveryExclusive = false;
         void this.clearSidecarBondRecoveryHold();
         console.debug('[GATT] rnodeBondRecoveryExclusive auto-cleared after 10m');
+        this.emit('rnodeBondRecoveryCleared');
       }, 10 * 60_000);
     } else {
       void this.clearSidecarBondRecoveryHold();
+      if (wasExclusive) this.emit('rnodeBondRecoveryCleared');
     }
   }
 

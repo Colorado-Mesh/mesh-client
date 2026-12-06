@@ -1507,6 +1507,10 @@ export interface ElectronAPI {
     cb: (payload: { sessionId: GattBleSessionId; bytes: Uint8Array }) => void,
   ) => () => void;
   onGattIssue: (cb: (payload: GattBleIssuePayload) => void) => () => void;
+  /** Adapter lease released (Reticulum scan ended or RNode bond recovery cleared). */
+  onBleCoexistenceReleased: (
+    cb: (payload: { reason: 'scan' | 'rnode-bond-recovery' }) => void,
+  ) => () => void;
   startGattScanning: (
     sessionId: GattBleSessionId,
     opts?: { timeoutSecs?: number },

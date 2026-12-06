@@ -475,6 +475,7 @@ export function createElectronAPIMock(): ElectronAPI {
     onGattDisconnected: vi.fn().mockReturnValue(() => {}),
     onGattConnectAborted: vi.fn().mockReturnValue(() => {}),
     onGattIssue: vi.fn().mockReturnValue(() => {}),
+    onBleCoexistenceReleased: vi.fn().mockReturnValue(() => {}),
     onGattFromRadio: vi.fn().mockReturnValue(() => {}),
     startGattScanning: vi.fn().mockResolvedValue({ ok: true }),
     stopGattScanning: vi.fn().mockResolvedValue(undefined),

@@ -1339,6 +1339,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('gatt:issue', handler);
     return () => ipcRenderer.off('gatt:issue', handler);
   },
+  onBleCoexistenceReleased: (cb: (payload: { reason: 'scan' | 'rnode-bond-recovery' }) => void) => {
+    const handler = (_: unknown, payload: { reason: 'scan' | 'rnode-bond-recovery' }) => {
+      cb(payload);
+    };
+    ipcRenderer.on('bleCoexistence:released', handler);
+    return () => ipcRenderer.off('bleCoexistence:released', handler);
+  },
   startGattScanning: (sessionId: GattBleSessionId, opts?: { timeoutSecs?: number }) =>
     ipcRenderer.invoke('gatt:start-scan', sessionId, opts),
   stopGattScanning: (sessionId: GattBleSessionId): Promise<void> =>
