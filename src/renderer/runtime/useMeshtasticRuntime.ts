@@ -2614,6 +2614,7 @@ export function useMeshtasticRuntime() {
     let openedDriverIdentityId: string | undefined;
     await runLoraRfReconnectAttempt({
       logTag: 'useMeshtasticRuntime',
+      protocol: 'meshtastic',
       controller: meshtasticRfReconnectRef.current,
       getParams: () => connectionParamsRef.current,
       getTransportType: (p) => p.type,

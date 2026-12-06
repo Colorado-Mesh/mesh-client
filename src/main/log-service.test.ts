@@ -812,3 +812,66 @@ describe('formatRuntimeLogTag', () => {
     expect(tag).toContain('buildChannel=local');
   });
 });
+
+describe('connection debug capture window', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-06T12:00:00Z'));
+    const { setVerboseLoggingEnabled } = await import('./log-service');
+    setVerboseLoggingEnabled(false);
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    const { setVerboseLoggingEnabled } = await import('./log-service');
+    setVerboseLoggingEnabled(true);
+  });
+
+  it('persists debug/info lines from connection sources only while the window is open', async () => {
+    const {
+      appendLine,
+      getRecentLines,
+      getConnectionDebugCaptureStatus,
+      startConnectionDebugCapture,
+    } = await import('./log-service');
+    startConnectionDebugCapture(60_000);
+    const before = getRecentLines().length;
+
+    appendLine('debug', '[GATT]', 'connect attempt peripheral');
+    appendLine('info', 'mqtt', 'broker reconnect scheduled');
+    appendLine('debug', 'ui', 'button hovered');
+
+    const messages = getRecentLines()
+      .slice(before)
+      .map((l) => l.message);
+    expect(messages).toEqual(['connect attempt peripheral', 'broker reconnect scheduled']);
+    expect(getConnectionDebugCaptureStatus().linesCaptured).toBe(2);
+    expect(getConnectionDebugCaptureStatus().active).toBe(true);
+  });
+
+  it('stops capturing by itself after the deadline', async () => {
+    const {
+      appendLine,
+      getRecentLines,
+      getConnectionDebugCaptureStatus,
+      startConnectionDebugCapture,
+    } = await import('./log-service');
+    startConnectionDebugCapture(60_000);
+    vi.setSystemTime(new Date('2026-12-06T12:01:01Z'));
+    const before = getRecentLines().length;
+
+    appendLine('debug', '[GATT]', 'late connect line');
+
+    expect(getRecentLines().length).toBe(before);
+    expect(getConnectionDebugCaptureStatus().active).toBe(false);
+  });
+
+  it('never persists debug lines from non-connection sources, even while open', async () => {
+    const { appendLine, getRecentLines, startConnectionDebugCapture } =
+      await import('./log-service');
+    startConnectionDebugCapture(60_000);
+    const before = getRecentLines().length;
+    appendLine('debug', 'chat', 'rendered 40 messages');
+    expect(getRecentLines().length).toBe(before);
+  });
+});

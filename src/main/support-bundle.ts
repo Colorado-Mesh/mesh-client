@@ -11,7 +11,7 @@ import {
 } from '../shared/meshcoreCliSecrets';
 import type { SupportBundleMode } from '../shared/support-bundle.types';
 import { exportDatabase } from './database';
-import { flushLogBeforeQuit, getLogPath } from './log-service';
+import { flushLogBeforeQuit, getConnectionDebugCaptureStatus, getLogPath } from './log-service';
 import { resolveOsReleaseObservation } from './osReleaseTag';
 import { readUtf8FileBounded } from './reticulum-config-read';
 import { sanitizeLogMessage } from './sanitize-log-message';
@@ -137,6 +137,9 @@ function buildManifest(mode: SupportBundleMode): Record<string, unknown> {
   if (typeof flatpakId === 'string' && flatpakId.length > 0) {
     manifest.flatpakId = flatpakId;
   }
+  // Export-time check: did the user capture connection debug before reproducing? Triage reads
+  // this to decide whether the log has debug lines for the connection problem.
+  manifest.connectionDebugCapture = getConnectionDebugCaptureStatus();
   return manifest;
 }
 

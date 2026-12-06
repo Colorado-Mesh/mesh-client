@@ -69,3 +69,7 @@ show other nearby devices; connection still requires the expected NUS characteri
 and RNode keep their service filters. A generic service-discovery failure does not establish a
 pairing problem: the UI suggests closing another connected app, restarting/scanning the radio,
 and checking companion firmware. Authentication failures retain the explicit pairing flow.
+
+## Reconnect parity
+
+BLE and serial reconnect follow the shared LoRa stack. See [Adding a protocol §4.6](adding-a-protocol.md#46-reconnect-and-self-healing-shared-lora-stack) for the required mechanisms (exhaust latch, scan-first reconnect, Windows pair-state skip, serial rediscovery) and the parity registry in `src/renderer/lib/connectionParityMatrix.ts`.

@@ -9938,5 +9938,127 @@
     "receiveHint": "Pobierz plik z udziału rncp tego peera.",
     "noDestination": "Dla {{name}} nie zapisano jeszcze adresu odbioru rncp. Wklej go w Remote → Transfer lub poproś o udostępnienie w czacie.",
     "panelUnavailable": "Reticulum Remote jest niedostępny. Włącz Reticulum i jego panel Remote w App → Protocols."
+  },
+  "connectionTroubleshooter": {
+    "open": "Rozwiązywanie problemów",
+    "openAria": "Otwórz narzędzie do rozwiązywania problemów z połączeniem",
+    "idleTitle": "Masz problemy z połączeniem?",
+    "idleBody": "Uruchom sprawdzanie tylko do odczytu na tym komputerze i skopiuj podsumowanie, aby uzyskać pomoc.",
+    "modalTitle": "Narzędzie do rozwiązywania problemów z połączeniem",
+    "modalIntro": "Te kontrole umożliwiają jedynie odczyt stanu tego komputera. Nic nie jest nigdzie zmieniane ani wysyłane.",
+    "causesHeading": "Prawdopodobne przyczyny",
+    "noCauses": "Nie znaleziono prawdopodobnych przyczyn.",
+    "reconnect": {
+      "attempt": "Ponowne łączenie: próba {{attempt}} z {{max}}"
+    },
+    "capture": {
+      "heading": "Przechwytywanie debugowania",
+      "idle": "Zanim odtworzysz problem z połączeniem, przechwytuj debugowanie połączenia przez 10 minut. Tylko szczegóły połączenia trafiają do pliku dziennika, a przechwytywanie zatrzymuje się samoczynnie.",
+      "active": "Przechwytywanie debugowania połączenia jest włączone do {{time}}. Odtwórz teraz problem, a następnie wyeksportuj pakiet wsparcia.",
+      "done": "Przechwycono linie debugowania połączenia {{count}}. Dołącz pakiet wsparcia do swojego raportu.",
+      "start": "Debugowanie przechwytywania połączenia (10 min)",
+      "startAria": "Rozpocznij 10-minutowe przechwytywanie debugowania połączenia",
+      "failed": "Nie można rozpocząć przechwytywania debugowania połączenia."
+    },
+    "checksHeading": "Kontrole",
+    "running": "Kontrola...",
+    "preflightUnavailable": "Sprawdzanie hosta jest obecnie niedostępne.",
+    "noTarget": "Podłącz się raz do tego radia, żeby kontrole wiedziały, gdzie szukać.",
+    "runChecks": "Uruchom ponownie kontrole",
+    "runChecksAria": "Uruchom ponownie sprawdzanie połączenia",
+    "copySummary": "Skopiuj podsumowanie Discord",
+    "copySummaryAria": "Skopiuj podsumowanie połączenia w celu uzyskania pomocy",
+    "copied": "Podsumowanie skopiowane. Wklej go do wiadomości pomocy technicznej.",
+    "copyFailed": "Nie udało się skopiować podsumowania.",
+    "close": "Zamknąć",
+    "closeAria": "Zamknij narzędzie do rozwiązywania problemów z połączeniem",
+    "checks": {
+      "serialDeviceAccess": "USB dostęp szeregowy",
+      "mdnsResolve": "Wyszukiwanie nazwy hosta",
+      "tcpPort": "Port sieciowy",
+      "tcpSiblingPorts": "Inne porty na tym hoście",
+      "udpPortBind": "UDP portu",
+      "bleAdapter": "Adapter Bluetooth"
+    },
+    "status": {
+      "ok": "OK",
+      "warn": "Ostrzeżenie",
+      "fail": "Przegrany",
+      "skipped": "Niesprawdzone"
+    },
+    "causes": {
+      "bleAdapterMissing": {
+        "title": "Brak dostępnego adaptera Bluetooth",
+        "fix": "Włącz Bluetooth, sprawdź, czy ten komputer ma adapter i zezwól na dostęp Bluetooth dla klienta Mesh."
+      },
+      "bleHelperUnavailable": {
+        "title": "Pomocnik Bluetooth nie jest uruchomiony",
+        "fix": "Uruchom ponownie klienta siatki. Jeśli problem będzie się powtarzał, zainstaluj ponownie lub zaktualizuj aplikację."
+      },
+      "blePairingRequired": {
+        "title": "Najpierw należy sparować radio",
+        "fix": "Sparuj radio w ustawieniach Bluetooth systemu, a następnie połącz się ponownie."
+      },
+      "blePeripheralInUse": {
+        "title": "Radio jest podłączone do innego urządzenia",
+        "fix": "Odłącz radio od telefonu lub innych aplikacji i spróbuj ponownie."
+      },
+      "bleScanBusy": {
+        "title": "Kolejne skanowanie Bluetooth nadal trwa",
+        "fix": "Poczekaj kilka sekund na zakończenie skanowania, a następnie skanuj ponownie."
+      },
+      "bleMacConflict": {
+        "title": "Dwa zapisane radia mają ten sam adres",
+        "fix": "Usuń zduplikowane zapisane radio i połącz się z tym, które chcesz."
+      },
+      "bleBondRecovery": {
+        "title": "Trwa naprawianie połączenia Bluetooth",
+        "fix": "Poczekaj na zakończenie naprawy. Jeśli się zawiesza, rozparuj radio w ustawieniach systemowych i sparuj ponownie."
+      },
+      "bleUnsupported": {
+        "title": "W tej wersji Bluetooth nie jest obsługiwany",
+        "fix": "Użyj USB lub połączenia sieciowego albo zainstaluj kompilację obsługującą technologię Bluetooth."
+      },
+      "pairingFailed": {
+        "title": "Kod PIN lub klucz parowania został odrzucony",
+        "fix": "Sprawdź PIN w radiu i spróbuj ponownie. Jeśli nadal się to nie powiedzie, rozparuj i sparuj od początku."
+      },
+      "connectTimeout": {
+        "title": "Radio nie odpowiedziało na czas",
+        "fix": "Podejdź bliżej radia, upewnij się, że jest włączone i spróbuj ponownie."
+      },
+      "serialPermission": {
+        "title": "Ten komputer nie może otworzyć portu szeregowego USB",
+        "fix": "Na Linux dodaj użytkownika do grupy dialout, wyloguj się i zaloguj ponownie. W Flatpak przyznaj dostęp do urządzenia szeregowego i uruchom ponownie aplikację."
+      },
+      "serialNoDevice": {
+        "title": "Nie podłączono żadnego urządzenia szeregowego USB",
+        "fix": "Sprawdź kabel USB i czy radio jest włączone. Niektóre kable tylko ładują i nie przenoszą danych."
+      },
+      "tcpPortRefused": {
+        "title": "Radio odmówiło połączenia",
+        "fix": "Sprawdź numer portu. Radio może znajdować się na innym porcie lub usługa może być wyłączona."
+      },
+      "tcpHostUnreachable": {
+        "title": "Adres radia nie odpowiedział",
+        "fix": "Sprawdź, czy radio i ten komputer znajdują się w tej samej sieci i czy adres jest poprawny."
+      },
+      "mdnsUnresolved": {
+        "title": "Nazwa .local nie została rozwiązana",
+        "fix": "Zamiast tego użyj adresu IP radia lub zainstaluj Bonjour (Windows) lub Avahi (Linux) dla nazw .local."
+      },
+      "siblingPortOpen": {
+        "title": "Zamiast tego radio odpowiada na porcie {{ports}}",
+        "fix": "Zmień port w ustawieniach połączenia na ten, który odpowiada, a następnie połącz się ponownie."
+      },
+      "udpPortInUse": {
+        "title": "Port UDP jest już używany",
+        "fix": "Zamknij inne aplikacje lub usługi korzystające z tego portu UDP. Własny słuchacz Mesh Client może również pokazać się tutaj."
+      },
+      "reconnectExhausted": {
+        "title": "Automatyczne ponowne połączenie zrezygnowało",
+        "fix": "Sprawdź radio, a następnie wybierz Połącz, aby rozpocząć nową próbę."
+      }
+    }
   }
 }

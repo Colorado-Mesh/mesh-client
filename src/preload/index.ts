@@ -11,6 +11,11 @@ import type {
   AiSummaryRequest,
 } from '../shared/ai-types';
 import type { BeaconConnectRequest, BeaconConnectResult, BeaconFeedUpdate } from '../shared/beacon';
+import type { ConnectionDebugCaptureStatus } from '../shared/connectionDebugCapture';
+import type {
+  ConnectionPreflightRequest,
+  ConnectionPreflightResult,
+} from '../shared/connectionPreflight';
 import type {
   BlePeripheralOwner,
   BleScanOwner,
@@ -155,6 +160,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('beacon:update', handler);
       return () => ipcRenderer.removeListener('beacon:update', handler);
     },
+  },
+  connectionPreflight: {
+    runPreflight: (request: ConnectionPreflightRequest) =>
+      ipcRenderer.invoke('connDiag:runPreflight', request) as Promise<ConnectionPreflightResult>,
   },
   reachCheck: {
     bootstrap: (origin: string) =>
@@ -2385,6 +2394,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
       return () => ipcRenderer.off('log:line', handler);
     },
     isVerboseEnabled: (): Promise<boolean> => ipcRenderer.invoke('log:isVerboseEnabled'),
+    startConnectionDebugCapture: (durationMs?: number): Promise<ConnectionDebugCaptureStatus> =>
+      ipcRenderer.invoke('log:startConnectionDebugCapture', durationMs),
+    getConnectionDebugCaptureStatus: (): Promise<ConnectionDebugCaptureStatus> =>
+      ipcRenderer.invoke('log:getConnectionDebugCaptureStatus'),
     setLineInterest: (delta: 1 | -1): Promise<number> =>
       ipcRenderer.invoke('log:setLineInterest', delta),
     onVerboseChanged: (cb: (enabled: boolean) => void) => {

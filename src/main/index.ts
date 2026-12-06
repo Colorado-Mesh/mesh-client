@@ -46,6 +46,7 @@ import {
   resolveWindowCloseAction,
 } from '../shared/closeToTray';
 import { parseConnectHostPort } from '../shared/connectHost';
+import { clampConnectionDebugCaptureMs } from '../shared/connectionDebugCapture';
 import { docsSitePageUrl } from '../shared/docsSite';
 import { HOBBYIST_SETTING_KEYS } from '../shared/hobbyistGapsContracts';
 import {
@@ -248,6 +249,7 @@ import {
   flushLogBeforeQuit,
   formatRuntimeLogTag,
   forwardRendererConsoleMessage,
+  getConnectionDebugCaptureStatus,
   getLogPath,
   getRecentLines,
   initLogFile,
@@ -257,6 +259,7 @@ import {
   sanitizeLogMessage,
   setMainWindow,
   setVerboseLoggingEnabled,
+  startConnectionDebugCapture,
   VERBOSE_LOGGING_SETTING_KEY,
 } from './log-service';
 import { adjustLogLineInterest, resetLogLineInterest } from './logLineInterest';
@@ -5632,6 +5635,19 @@ ipcMain.handle('log:isVerboseEnabled', (event) => {
   return isVerboseLoggingEnabled();
 });
 
+// Connection-only debug window: file-only, auto-reverting, does not change verboseLogging.
+ipcMain.handle('log:startConnectionDebugCapture', (event, durationMs: unknown) => {
+  assertIpcSender(event, 'log:startConnectionDebugCapture');
+  const ms = clampConnectionDebugCaptureMs(durationMs);
+  if (ms === null) throw new Error('log:startConnectionDebugCapture: durationMs must be a number');
+  startConnectionDebugCapture(ms);
+  return getConnectionDebugCaptureStatus();
+});
+ipcMain.handle('log:getConnectionDebugCaptureStatus', (event) => {
+  assertIpcSender(event, 'log:getConnectionDebugCaptureStatus');
+  return getConnectionDebugCaptureStatus();
+});
+
 ipcMain.handle('log:setLineInterest', (event, delta: unknown) => {
   assertIpcSender(event, 'log:setLineInterest');
   if (delta !== 1 && delta !== -1) {
@@ -8104,6 +8120,37 @@ async function registerBeaconIpc(): Promise<void> {
   }
 }
 
+/**
+ * Connection troubleshooter preflight (read-only probes). Ships as sibling
+ * `connection-preflight-handlers.js`. A load failure only disables the on-demand probes;
+ * the renderer reports the preflight as unavailable and the inline causes still show.
+ */
+async function registerConnectionPreflightIpc(): Promise<void> {
+  try {
+    const mod = (
+      process.env.VITEST
+        ? await import('./ipc/connection-preflight-handlers')
+        : await import(pathToFileURL(path.join(__dirname, 'connection-preflight-handlers.js')).href)
+    ) as {
+      registerConnectionPreflightIpcHandlers: (deps: {
+        ipcMain: typeof ipcMain;
+        assertIpcSender: typeof assertIpcSender;
+        probeBleAdapter: () => Promise<{ ok: boolean; code: string }>;
+      }) => void;
+    };
+    mod.registerConnectionPreflightIpcHandlers({
+      ipcMain,
+      assertIpcSender,
+      probeBleAdapter: () => gattSidecarProxy.adapterAvailability(),
+    });
+  } catch (err: unknown) {
+    console.error(
+      'mcL1573 [main] connection preflight IPC registration failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+  }
+}
+
 async function registerReachCheckIpc(): Promise<void> {
   // Production ships `reach-check-handlers.js` beside index.js (out of measured budget). No fallback:
   // if it fails to load, renderer invokes reject and the reach check reports the server unreachable.
@@ -8225,6 +8272,7 @@ void app
       await registerMeshcomDbIpcWithFallback();
       await registerReticulumDbIpcWithFallback();
       await registerReachCheckIpc();
+      await registerConnectionPreflightIpc();
       await registerBeaconIpc();
       const coldStartUrl = registerLxmProtocolClient();
       if (coldStartUrl) pendingOpenUrl = coldStartUrl;

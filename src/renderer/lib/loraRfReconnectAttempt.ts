@@ -9,6 +9,9 @@
  * link-lost / begin–end; this module owns one attempt body.
  */
 
+import type { MeshProtocol } from '@/shared/meshProtocol';
+
+import { setReconnectProgress } from '../stores/connectionDiagnosticsStore';
 import { raceWithDeadline } from './bleReconnectHelper';
 import { createBleReconnectTransportCleanup } from './bleReconnectLateTransport';
 import { errLikeToLogString } from './errLikeToLogString';
@@ -41,6 +44,8 @@ export interface LoraRfReconnectOpenContext {
 
 export interface LoraRfReconnectAttemptDeps<TParams> {
   logTag: string;
+  /** When set, attempt / backoff / exhaustion progress is mirrored to the connection diagnostics store. */
+  protocol?: MeshProtocol;
   controller: RfReconnectController;
 
   getParams: () => TParams | null;
@@ -95,6 +100,13 @@ export interface LoraRfReconnectAttemptDeps<TParams> {
 
 const DEFAULT_MAX_DELAY_MS = 32_000;
 
+function reportReconnectProgress<TParams>(
+  deps: LoraRfReconnectAttemptDeps<TParams>,
+  progress: Parameters<typeof setReconnectProgress>[1],
+): void {
+  if (deps.protocol) setReconnectProgress(deps.protocol, progress);
+}
+
 function shouldAbortDelay<TParams>(
   deps: LoraRfReconnectAttemptDeps<TParams>,
   generation: number,
@@ -138,6 +150,12 @@ export async function runLoraRfReconnectAttempt<TParams>(
   const maxReconnectAttempts = rfMaxReconnectAttemptsForTransport(transportType);
   if (deps.attemptCounter.get() >= maxReconnectAttempts) {
     deps.isReconnecting.set(false);
+    reportReconnectProgress(deps, {
+      attempt: deps.attemptCounter.get(),
+      maxAttempts: maxReconnectAttempts,
+      nextRetryAtMs: null,
+      exhaustedReason: `Gave up after ${maxReconnectAttempts} attempts`,
+    });
     deps.attemptCounter.set(0);
     deps.controller.markExhausted();
     await deps.onExhausted(params);
@@ -157,6 +175,12 @@ export async function runLoraRfReconnectAttempt<TParams>(
   console.debug(
     `[${deps.logTag}] reconnect: waiting ${delay}ms before attempt ${attemptNumber}/${maxReconnectAttempts}`,
   );
+  reportReconnectProgress(deps, {
+    attempt: attemptNumber,
+    maxAttempts: maxReconnectAttempts,
+    nextRetryAtMs: Date.now() + delay,
+    exhaustedReason: null,
+  });
   const delayResult = await delayUnlessSuspended(delay, () => shouldAbortDelay(deps, generation));
 
   if (delayResult === 'aborted') {
@@ -303,6 +327,9 @@ export async function runLoraRfReconnectAttempt<TParams>(
     const settled = deps.controller.endAttempt({
       keepReconnecting: deps.isReconnecting.get(),
     });
+    // Success (or a user cancel) ends the cycle; a failed attempt keeps reconnecting and keeps
+    // its progress visible.
+    if (!deps.controller.isReconnecting) reportReconnectProgress(deps, null);
     if (deps.deferredReconnect.get() || settled.shouldSchedule) {
       deps.deferredReconnect.set(false);
       if (deps.isReconnecting.get()) {

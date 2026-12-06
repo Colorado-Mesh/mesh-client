@@ -1087,6 +1087,12 @@ describe('Reticulum sidecar IPC handlers (source contract)', () => {
     expect(INDEX_SOURCE).toContain('reach-check-handlers.js');
     expect(INDEX_SOURCE).toContain('registerReachCheckIpcHandlers');
     expect(INDEX_SOURCE).toContain("'mcL1548 [main] reach check IPC registration failed:'");
+    // Connection troubleshooter preflight ships as sibling `connection-preflight-handlers.js`.
+    expect(INDEX_SOURCE).toContain('connection-preflight-handlers.js');
+    expect(INDEX_SOURCE).toContain('registerConnectionPreflightIpcHandlers');
+    expect(INDEX_SOURCE).toContain(
+      "'mcL1573 [main] connection preflight IPC registration failed:'",
+    );
     // Regional map (Beacon/CoreScope) IPC ships as sibling `beacon-handlers.js`, loaded before the
     // window opens, with the shared sender check passed in (its data-reset fence lives in index.js).
     expect(INDEX_SOURCE).toContain('beacon-handlers.js');

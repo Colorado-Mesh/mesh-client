@@ -9792,5 +9792,127 @@
     "receiveHint": "Ambil file dari berbagi rncp peer ini.",
     "noDestination": "Belum ada alamat penerimaan rncp yang disimpan untuk {{name}}. Tempelkan di Remote → Transfer, atau minta mereka membagikannya di chat.",
     "panelUnavailable": "Reticulum Remote tidak tersedia. Aktifkan Reticulum dan panel Remote-nya di App → Protocols."
+  },
+  "connectionTroubleshooter": {
+    "open": "Memecahkan masalah",
+    "openAria": "Buka pemecah masalah koneksi",
+    "idleTitle": "Mengalami masalah saat menyambung?",
+    "idleBody": "Jalankan pemeriksaan hanya baca di komputer ini dan salin ringkasan dukungan.",
+    "modalTitle": "Pemecah masalah koneksi",
+    "modalIntro": "Pemeriksaan ini hanya membaca status komputer ini. Tidak ada yang diubah atau dikirim ke mana pun.",
+    "causesHeading": "Kemungkinan penyebabnya",
+    "noCauses": "Kemungkinan penyebabnya tidak ditemukan.",
+    "reconnect": {
+      "attempt": "Menghubungkan kembali: coba {{attempt}} dari {{max}}"
+    },
+    "capture": {
+      "heading": "Penangkapan debug",
+      "idle": "Sebelum Anda mereproduksi masalah koneksi, rekam debug koneksi selama 10 menit. Hanya detail koneksi yang masuk ke file log, dan pengambilan berhenti dengan sendirinya.",
+      "active": "Pengambilan debug koneksi aktif hingga {{time}}. Reproduksi masalahnya sekarang, lalu ekspor paket dukungan.",
+      "done": "Jalur debug koneksi {{count}} diambil. Lampirkan paket dukungan ke laporan Anda.",
+      "start": "Tangkap debug koneksi (10 mnt)",
+      "startAria": "Mulai pengambilan debug koneksi 10 menit",
+      "failed": "Tidak dapat memulai pengambilan debug koneksi."
+    },
+    "checksHeading": "Cek",
+    "running": "Memeriksa...",
+    "preflightUnavailable": "Pemeriksaan tuan rumah tidak tersedia saat ini.",
+    "noTarget": "Hubungkan ke radio ini satu kali sehingga pengecekannya tahu di mana mencarinya.",
+    "runChecks": "Jalankan pemeriksaan lagi",
+    "runChecksAria": "Jalankan pemeriksaan koneksi lagi",
+    "copySummary": "Salin ringkasan Discord",
+    "copySummaryAria": "Salin ringkasan koneksi untuk dukungan",
+    "copied": "Ringkasan disalin. Tempelkan ke dalam pesan dukungan Anda.",
+    "copyFailed": "Tidak dapat menyalin ringkasan.",
+    "close": "Menutup",
+    "closeAria": "Tutup pemecah masalah koneksi",
+    "checks": {
+      "serialDeviceAccess": "USB akses serial",
+      "mdnsResolve": "Pencarian nama host",
+      "tcpPort": "Pelabuhan jaringan",
+      "tcpSiblingPorts": "Port lain di host ini",
+      "udpPortBind": "pelabuhan UDP",
+      "bleAdapter": "Adaptor Bluetooth"
+    },
+    "status": {
+      "ok": "OKE",
+      "warn": "Peringatan",
+      "fail": "Gagal",
+      "skipped": "Tidak diperiksa"
+    },
+    "causes": {
+      "bleAdapterMissing": {
+        "title": "Tidak ada adaptor Bluetooth yang tersedia",
+        "fix": "Aktifkan Bluetooth, periksa apakah komputer ini memiliki adaptor, dan izinkan akses Bluetooth untuk Mesh Client."
+      },
+      "bleHelperUnavailable": {
+        "title": "Pembantu Bluetooth tidak berjalan",
+        "fix": "Mulai ulang Klien Mesh. Jika masalah ini terus terjadi, instal ulang atau perbarui aplikasi."
+      },
+      "blePairingRequired": {
+        "title": "Radio perlu dipasangkan terlebih dahulu",
+        "fix": "Pasangkan radio di pengaturan Bluetooth sistem Anda, lalu sambungkan kembali."
+      },
+      "blePeripheralInUse": {
+        "title": "Radio terhubung ke perangkat lain",
+        "fix": "Putuskan sambungan radio dari ponsel atau aplikasi lain, lalu coba lagi."
+      },
+      "bleScanBusy": {
+        "title": "Pemindaian Bluetooth lainnya masih berjalan",
+        "fix": "Tunggu beberapa detik hingga pemindaian selesai, lalu pindai lagi."
+      },
+      "bleMacConflict": {
+        "title": "Dua radio yang disimpan berbagi alamat yang sama",
+        "fix": "Hapus duplikat radio yang disimpan dan sambungkan ke radio yang Anda inginkan."
+      },
+      "bleBondRecovery": {
+        "title": "Ikatan Bluetooth sedang diperbaiki",
+        "fix": "Tunggu hingga perbaikan selesai. Jika terhenti, putuskan pemasangan radio di pengaturan sistem dan pasangkan kembali."
+      },
+      "bleUnsupported": {
+        "title": "Bluetooth tidak didukung dalam versi ini",
+        "fix": "Gunakan USB atau koneksi jaringan, atau instal build yang menyertakan dukungan Bluetooth."
+      },
+      "pairingFailed": {
+        "title": "PIN atau kunci penyandingan ditolak",
+        "fix": "Periksa PIN di radio dan coba lagi. Jika masih gagal, unpair dan pairing dari awal."
+      },
+      "connectTimeout": {
+        "title": "Radio tidak menjawab tepat waktu",
+        "fix": "Mendekatlah ke radio, pastikan radio dihidupkan, dan coba lagi."
+      },
+      "serialPermission": {
+        "title": "Komputer ini tidak dapat membuka port serial USB",
+        "fix": "Di Linux, tambahkan pengguna Anda ke grup dialout dan keluar lalu masuk kembali. Di Flatpak, berikan akses perangkat serial dan mulai ulang aplikasi."
+      },
+      "serialNoDevice": {
+        "title": "Tidak ada perangkat serial USB yang terpasang",
+        "fix": "Periksa kabel USB dan apakah radio sudah menyala. Beberapa kabel hanya mengisi daya dan tidak membawa data."
+      },
+      "tcpPortRefused": {
+        "title": "Radio menolak sambungan",
+        "fix": "Periksa nomor port. Radio mungkin berada di port yang berbeda atau layanan mungkin dimatikan."
+      },
+      "tcpHostUnreachable": {
+        "title": "Alamat radio tidak merespons",
+        "fix": "Periksa apakah radio dan komputer ini berada di jaringan yang sama dan alamatnya benar."
+      },
+      "mdnsUnresolved": {
+        "title": "Nama .local tidak terselesaikan",
+        "fix": "Gunakan alamat IP radio, atau instal Bonjour (Windows) atau Avahi (Linux) untuk nama .local."
+      },
+      "siblingPortOpen": {
+        "title": "Radio menjawab pada port {{ports}} sebagai gantinya",
+        "fix": "Ubah port pada pengaturan koneksi ke yang menjawab, lalu sambungkan kembali."
+      },
+      "udpPortInUse": {
+        "title": "Port UDP sudah digunakan",
+        "fix": "Tutup aplikasi atau layanan lain yang menggunakan port UDP ini. Pendengar Mesh Client sendiri juga dapat ditampilkan di sini."
+      },
+      "reconnectExhausted": {
+        "title": "Sambungan ulang otomatis menyerah",
+        "fix": "Periksa radio, lalu pilih Hubungkan untuk memulai upaya baru."
+      }
+    }
   }
 }

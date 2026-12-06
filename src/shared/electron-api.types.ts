@@ -2,6 +2,8 @@
 import type { MeshNode, MQTTSettings, MQTTStatus } from '../renderer/lib/types';
 import type { AiAPI } from './ai-types';
 import type { BeaconFeedApi } from './beacon';
+import type { ConnectionDebugCaptureStatus } from './connectionDebugCapture';
+import type { ConnectionPreflightApi } from './connectionPreflight';
 import type {
   DeviceBackupExportDialogResult,
   DeviceBackupExportRequest,
@@ -457,6 +459,7 @@ export type BleCoexistenceAcquireScanResult =
 export interface ElectronAPI {
   beacon: BeaconFeedApi;
   reachCheck: ReachCheckApi;
+  connectionPreflight: ConnectionPreflightApi;
   liveMap: LiveMapWindowApi;
   translation: TranslationAPI;
   ai: AiAPI;
@@ -2205,6 +2208,9 @@ export interface ElectronAPI {
     onLine: (cb: (entry: LogEntry) => void) => () => void;
     /** Whether debug/info/log are persisted (warn/error always are). */
     isVerboseEnabled: () => Promise<boolean>;
+    /** Opens the connection-only debug window (file-only; auto-reverts). Default 10 minutes. */
+    startConnectionDebugCapture: (durationMs?: number) => Promise<ConnectionDebugCaptureStatus>;
+    getConnectionDebugCaptureStatus: () => Promise<ConnectionDebugCaptureStatus>;
     /** Refcount live `log:line` IPC while the Log panel listens. */
     setLineInterest: (delta: 1 | -1) => Promise<number>;
     onVerboseChanged: (cb: (enabled: boolean) => void) => () => void;

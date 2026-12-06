@@ -1581,6 +1581,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1570: 'src/renderer/runtime/useMeshcomRuntime.ts:connectionLost',
   mcL1571: 'src/renderer/runtime/useMeshcomRuntime.ts:connectionLostDuringReconnect',
   mcL1572: 'src/renderer/runtime/useMeshcomRuntime.ts:gattDisconnected',
+  mcL1573: 'src/main/index.ts:connectionPreflightIpcRegisterFailed',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

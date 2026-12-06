@@ -49,6 +49,12 @@ Describe any troubleshooting steps you've already attempted.
 
 Attach the zip from **App → Support / Bug reports → Export for GitHub** (includes debug snapshot + logs). See [Troubleshooting — Reporting bugs](https://github.com/Colorado-Mesh/mesh-client/blob/main/docs/troubleshooting.md#reporting-bugs-export-for-github-app-tab).
 
+**Connection problems: capture connection debug first**
+
+If this is a connection problem, open **Connection troubleshooter → Capture connection debug (10 min)**, reproduce the problem, then export the bundle. Capture logs connection details only and stops by itself; debug logging is not turned on for everyone.
+
+- [ ] I captured connection debug and reproduced the problem while the capture was on (or this is not a connection problem)
+
 **Do not** attach **Export for Developer** or `mesh-client.db` to this public issue — the database may contain saved passwords. Share the developer bundle only via a private channel if a maintainer requests it.
 
 **Additional context**

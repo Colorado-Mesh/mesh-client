@@ -225,6 +225,7 @@ import { useAppStartupDbPrune } from './hooks/useAppStartupDbPrune';
 import { useAppTrayUnreadSync } from './hooks/useAppTrayUnreadSync';
 import { useBotSenderDetection } from './hooks/useBotSenderDetection';
 import { useChatMacroShortcuts } from './hooks/useChatMacroShortcuts';
+import { useConnectionDiagnosticsRecorder } from './hooks/useConnectionDiagnosticsRecorder';
 import { useConnectionHistoryRecorder } from './hooks/useConnectionHistoryRecorder';
 import { useConnectionView } from './hooks/useConnectionView';
 import { useContactGroups } from './hooks/useContactGroups';
@@ -1237,6 +1238,7 @@ function AppContent() {
   });
   useRendererHeartbeat();
   useConnectionHistoryRecorder();
+  useConnectionDiagnosticsRecorder();
   useFirstRunWizardLauncher();
   useConversationMuteMqttIdentity();
   useEffect(() => startCoiMemorySampler(), []);

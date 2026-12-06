@@ -321,6 +321,9 @@ if [ "$manifest_only" -eq 0 ]; then
   pnpm run check:url-hostname-sanitization || fail 'pnpm run check:url-hostname-sanitization'
   pnpm run check:xss-patterns || fail 'pnpm run check:xss-patterns'
   pnpm run check:protocol-string-gates || fail 'pnpm run check:protocol-string-gates'
+  if staged_match 'src/renderer/(lib/(connectionParityMatrix|loraRfReconnect|rfReconnect)|runtime/use(Meshtastic|Meshcore|Meshcom|Reticulum)Runtime|components/ConnectionPanel)'; then
+    pnpm run check:connection-parity || fail 'pnpm run check:connection-parity'
+  fi
   pnpm run check:log-panel-filter || fail 'pnpm run check:log-panel-filter'
   if staged_match 'src/renderer/locales/en/translation\.json'; then
     pnpm run check:i18n || fail 'pnpm run check:i18n'
@@ -329,7 +332,7 @@ if [ "$manifest_only" -eq 0 ]; then
   fi
   pnpm exec fallow audit --type-aware --staged --quiet || fail 'fallow audit'
 else
-  skip_manifest_only 'check:console-log, check:silent-catches, check:log-ids, check:semgrep, check:url-hostname-sanitization, check:xss-patterns, check:protocol-string-gates, check:log-panel-filter, check:i18n:branch, fallow'
+  skip_manifest_only 'check:console-log, check:silent-catches, check:log-ids, check:semgrep, check:url-hostname-sanitization, check:xss-patterns, check:protocol-string-gates, check:connection-parity, check:log-panel-filter, check:i18n:branch, fallow'
 fi
 pnpm run check:licenses || fail 'pnpm run check:licenses'
 

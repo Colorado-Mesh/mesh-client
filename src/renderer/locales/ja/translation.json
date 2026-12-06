@@ -9786,5 +9786,127 @@
     "receiveHint": "このピアの rncp 共有からファイルを取得します。",
     "noDestination": "{{name}} の rncp 受信アドレスはまだ保存されていません。Remote → Transfer に貼り付けるか、チャットで共有してもらってください。",
     "panelUnavailable": "Reticulum Remote は利用できません。App → Protocols で Reticulum と Remote パネルを有効にしてください。"
+  },
+  "connectionTroubleshooter": {
+    "open": "トラブルシューティング",
+    "openAria": "オープン接続のトラブルシューティング ツール",
+    "idleTitle": "接続に問題がありますか?",
+    "idleBody": "このコンピュータで読み取り専用チェックを実行し、サポートのために概要をコピーします。",
+    "modalTitle": "接続のトラブルシューティングツール",
+    "modalIntro": "これらのチェックは、このコンピュータの状態のみを読み取ります。何も変更されず、どこにも送信されません。",
+    "causesHeading": "考えられる原因",
+    "noCauses": "考えられる原因は見つかりませんでした。",
+    "reconnect": {
+      "attempt": "再接続中: {{attempt}}/{{max}} を試行します"
+    },
+    "capture": {
+      "heading": "デバッグキャプチャ",
+      "idle": "接続の問題を再現する前に、10 分間接続デバッグをキャプチャします。接続の詳細のみがログ ファイルに記録され、キャプチャは自動的に停止します。",
+      "active": "接続デバッグ キャプチャは {{time}} までオンになります。今すぐ問題を再現してから、サポート バンドルをエクスポートしてください。",
+      "done": "{{count}} 接続のデバッグ行をキャプチャしました。サポート バンドルをレポートに添付します。",
+      "start": "キャプチャ接続デバッグ (10 分)",
+      "startAria": "10 分間の接続デバッグ キャプチャを開始します",
+      "failed": "接続デバッグ キャプチャを開始できませんでした。"
+    },
+    "checksHeading": "小切手",
+    "running": "チェック中...",
+    "preflightUnavailable": "現在、ホストチェックは利用できません。",
+    "noTarget": "この無線に一度接続すると、チェックがどこを調べればよいのかがわかります。",
+    "runChecks": "チェックを再度実行する",
+    "runChecksAria": "接続チェックを再度実行します",
+    "copySummary": "Discord の概要をコピー",
+    "copySummaryAria": "サポートのために接続概要をコピーする",
+    "copied": "概要をコピーしました。それをサポートメッセージに貼り付けてください。",
+    "copyFailed": "概要をコピーできませんでした。",
+    "close": "近い",
+    "closeAria": "接続を閉じるトラブルシューティング",
+    "checks": {
+      "serialDeviceAccess": "USB シリアル アクセス",
+      "mdnsResolve": "ホスト名の検索",
+      "tcpPort": "ネットワークポート",
+      "tcpSiblingPorts": "このホスト上の他のポート",
+      "udpPortBind": "UDP ポート",
+      "bleAdapter": "Bluetoothアダプター"
+    },
+    "status": {
+      "ok": "わかりました",
+      "warn": "警告",
+      "fail": "失敗した",
+      "skipped": "未チェック"
+    },
+    "causes": {
+      "bleAdapterMissing": {
+        "title": "利用可能な Bluetooth アダプターがありません",
+        "fix": "Bluetooth をオンにし、このコンピュータにアダプタがあることを確認して、メッシュ クライアントの Bluetooth アクセスを許可します。"
+      },
+      "bleHelperUnavailable": {
+        "title": "Bluetooth ヘルパーが実行されていません",
+        "fix": "メッシュクライアントを再起動します。引き続き発生する場合は、アプリを再インストールまたは更新してください。"
+      },
+      "blePairingRequired": {
+        "title": "最初にラジオをペアリングする必要があります",
+        "fix": "システムの Bluetooth 設定で無線をペアリングし、再度接続します。"
+      },
+      "blePeripheralInUse": {
+        "title": "ラジオが別のデバイスに接続されています",
+        "fix": "携帯電話または他のアプリから無線を切断して、もう一度試してください。"
+      },
+      "bleScanBusy": {
+        "title": "別の Bluetooth スキャンがまだ実行中です",
+        "fix": "スキャンが完了するまで数秒待ってから、再度スキャンします。"
+      },
+      "bleMacConflict": {
+        "title": "保存された 2 つの無線が同じアドレスを共有します",
+        "fix": "重複して保存された無線を削除し、必要な無線に接続します。"
+      },
+      "bleBondRecovery": {
+        "title": "Bluetooth ボンディングを修復中です",
+        "fix": "修復が完了するまで待ちます。停止した場合は、システム設定で無線のペアリングを解除し、再度ペアリングします。"
+      },
+      "bleUnsupported": {
+        "title": "このビルドでは Bluetooth はサポートされていません",
+        "fix": "USB またはネットワーク接続を使用するか、Bluetooth サポートを含むビルドをインストールします。"
+      },
+      "pairingFailed": {
+        "title": "ペアリング PIN またはキーが拒否されました",
+        "fix": "無線で PIN を確認し、再試行してください。それでも失敗する場合は、ペアリングを解除して最初からペアリングしてください。"
+      },
+      "connectTimeout": {
+        "title": "ラジオは時間内に応答しませんでした",
+        "fix": "ラジオに近づき、電源が入っていることを確認して、もう一度試してください。"
+      },
+      "serialPermission": {
+        "title": "このコンピュータは USB シリアル ポートを開くことができません",
+        "fix": "Linux で、ユーザーをダイヤルアウト グループに追加し、サインアウトしてから再度サインインします。Flatpak で、シリアル デバイス アクセスを許可し、アプリを再起動します。"
+      },
+      "serialNoDevice": {
+        "title": "USB シリアル デバイスが接続されていません",
+        "fix": "USB ケーブルと無線の電源が入っていることを確認してください。一部のケーブルは充電のみでデータを伝送しません。"
+      },
+      "tcpPortRefused": {
+        "title": "無線機が接続を拒否しました",
+        "fix": "ポート番号を確認してください。無線が別のポートにあるか、サービスがオフになっている可能性があります。"
+      },
+      "tcpHostUnreachable": {
+        "title": "ラジオのアドレスが応答しませんでした",
+        "fix": "無線機とこのコンピュータが同じネットワーク上にあること、およびアドレスが正しいことを確認してください。"
+      },
+      "mdnsUnresolved": {
+        "title": ".local 名が解決されませんでした",
+        "fix": "代わりに無線の IP アドレスを使用するか、.local 名として Bonjour (Windows) または Avahi (Linux) をインストールします。"
+      },
+      "siblingPortOpen": {
+        "title": "無線は代わりにポート {{ports}} で応答します",
+        "fix": "接続設定のポートを応答するポートに変更して、再度接続してください。"
+      },
+      "udpPortInUse": {
+        "title": "UDP ポートはすでに使用されています",
+        "fix": "この UDP ポートを使用する他のアプリまたはサービスを閉じます。 Mesh Client 自身のリスナーもここに表示できます。"
+      },
+      "reconnectExhausted": {
+        "title": "自動再接続は諦めた",
+        "fix": "無線を確認し、[接続] を選択して新しい試行を開始します。"
+      }
+    }
   }
 }

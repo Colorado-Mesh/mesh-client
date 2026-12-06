@@ -38,6 +38,9 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       disconnect: noopAsync,
       onUpdate: noopUnsub,
     },
+    connectionPreflight: {
+      runPreflight: async () => ({ ok: false, error: 'failed' }),
+    },
     reachCheck: {
       bootstrap: async () => ({ ok: false, error: 'network' }),
       createSession: async () => ({ ok: false, error: 'network' }),
@@ -559,6 +562,18 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       onLine: noopUnsub,
       setLineInterest: async () => 0,
       isVerboseEnabled: async () => false,
+      startConnectionDebugCapture: async () => ({
+        active: false,
+        startedAtMs: null,
+        untilMs: null,
+        linesCaptured: 0,
+      }),
+      getConnectionDebugCaptureStatus: async () => ({
+        active: false,
+        startedAtMs: null,
+        untilMs: null,
+        linesCaptured: 0,
+      }),
       onVerboseChanged: noopUnsub,
       logDeviceConnection: noopAsync,
     },

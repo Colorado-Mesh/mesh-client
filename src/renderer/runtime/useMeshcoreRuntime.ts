@@ -4749,6 +4749,7 @@ export function useMeshcoreRuntime() {
     let openedDriverIdentityId: string | undefined;
     await runLoraRfReconnectAttempt({
       logTag: 'useMeshcoreRuntime',
+      protocol: 'meshcore',
       controller: meshcoreRfReconnectRef.current,
       getParams: () => meshcoreConnectionParamsRef.current,
       getTransportType: (p) => p.rfType,

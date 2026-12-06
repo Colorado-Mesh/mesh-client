@@ -20,3 +20,7 @@ The welcome picker/tour is **not** SQLite-backed. Progress lives in renderer `lo
 | `done`    | Finished or skipped; never shown again.                                                     |
 
 `useFirstRunWizardLauncher` (mounted from `App.tsx`) decides when to surface the wizard. It opens when status is `pending`, or when status is `unseen` **and** `window.electronAPI.db.wasCreatedThisLaunch` is strictly `true` (fresh SQLite on this boot). IPC/read failures are intentionally **fail-open** — a broken `wasCreatedThisLaunch` call must not block startup. See `firstRunWizardStore.ts` and [renderer-storage.md](renderer-storage.md) for durable vs ephemeral storage boundaries.
+
+## Troubleshooter and debug capture
+
+The connection panel shows an inline troubleshooter card for the active protocol. It lists the most likely cause from the connection trace, and "Troubleshoot" opens read-only host checks and the **Copy Discord summary** action. The modal also starts a 10-minute connection-only debug capture. See [Adding a protocol §4.7](adding-a-protocol.md#47-connection-telemetry-troubleshooter-and-issue-capture) for the rules every protocol must follow.

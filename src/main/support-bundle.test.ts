@@ -31,6 +31,12 @@ vi.mock('electron', () => ({
 vi.mock('./log-service', () => ({
   flushLogBeforeQuit,
   getLogPath,
+  getConnectionDebugCaptureStatus: () => ({
+    active: false,
+    startedAtMs: null,
+    untilMs: null,
+    linesCaptured: 0,
+  }),
 }));
 
 vi.mock('./database', () => ({

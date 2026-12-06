@@ -46,6 +46,9 @@ export function createElectronAPIMock(): ElectronAPI {
       disconnect: vi.fn().mockResolvedValue(undefined),
       onUpdate: vi.fn().mockReturnValue(() => {}),
     },
+    connectionPreflight: {
+      runPreflight: vi.fn().mockResolvedValue({ ok: false, error: 'failed' }),
+    },
     reachCheck: {
       bootstrap: vi.fn().mockResolvedValue({ ok: false, error: 'network' }),
       createSession: vi.fn().mockResolvedValue({ ok: false, error: 'network' }),
@@ -757,6 +760,18 @@ export function createElectronAPIMock(): ElectronAPI {
       export: vi.fn().mockResolvedValue(null),
       onLine: vi.fn().mockReturnValue(() => {}),
       isVerboseEnabled: vi.fn().mockResolvedValue(false),
+      startConnectionDebugCapture: vi.fn().mockResolvedValue({
+        active: false,
+        startedAtMs: null,
+        untilMs: null,
+        linesCaptured: 0,
+      }),
+      getConnectionDebugCaptureStatus: vi.fn().mockResolvedValue({
+        active: false,
+        startedAtMs: null,
+        untilMs: null,
+        linesCaptured: 0,
+      }),
       setLineInterest: vi.fn().mockResolvedValue(0),
       onVerboseChanged: vi.fn().mockReturnValue(() => {}),
       logDeviceConnection: vi.fn().mockResolvedValue(undefined),

@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  resetProtocolConnectionDiagnostics,
+  selectProtocolConnectionDiagnostics,
+  useConnectionDiagnosticsStore,
+} from '../stores/connectionDiagnosticsStore';
 import { raceWithDeadline } from './bleReconnectHelper';
 import {
   type LoraRfReconnectAttemptDeps,
@@ -169,6 +174,34 @@ describe('runLoraRfReconnectAttempt', () => {
     expect(isReconnecting.get()).toBe(false);
     expect(runOpenAndAttach).not.toHaveBeenCalled();
     expect(onExhausted).not.toHaveBeenCalled();
+  });
+
+  it('mirrors attempt, backoff, and exhaustion progress to the diagnostics store when protocol is set', async () => {
+    resetProtocolConnectionDiagnostics('meshtastic');
+    const promise = runLoraRfReconnectAttempt(buildDeps({ protocol: 'meshtastic' }));
+    await vi.advanceTimersByTimeAsync(10);
+    const during = selectProtocolConnectionDiagnostics(
+      useConnectionDiagnosticsStore.getState(),
+      'meshtastic',
+    ).reconnect;
+    expect(during).toMatchObject({ attempt: 1, maxAttempts: 5, exhaustedReason: null });
+    expect(during?.nextRetryAtMs).toBeGreaterThan(Date.now());
+    await vi.advanceTimersByTimeAsync(2_500);
+    await promise;
+    // Attempt succeeded only if the controller ended the cycle; the mock runOpenAndAttach keeps
+    // it reconnecting, so progress stays set for the next attempt.
+    expect(
+      selectProtocolConnectionDiagnostics(useConnectionDiagnosticsStore.getState(), 'meshtastic')
+        .reconnect,
+    ).not.toBeNull();
+
+    attemptCounter.set(5);
+    await runLoraRfReconnectAttempt(buildDeps({ protocol: 'meshtastic' }));
+    expect(
+      selectProtocolConnectionDiagnostics(useConnectionDiagnosticsStore.getState(), 'meshtastic')
+        .reconnect,
+    ).toMatchObject({ attempt: 5, nextRetryAtMs: null });
+    resetProtocolConnectionDiagnostics('meshtastic');
   });
 
   it('marks exhausted and calls onExhausted when attempt budget is spent', async () => {

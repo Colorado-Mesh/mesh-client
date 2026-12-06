@@ -9875,5 +9875,127 @@
     "receiveHint": "Načtěte soubor ze sdílené složky rncp tohoto peera.",
     "noDestination": "Pro {{name}} zatím není uložena žádná přijímací adresa rncp. Vložte ji v Remote → Transfer nebo je požádejte, aby ji sdíleli v chatu.",
     "panelUnavailable": "Reticulum Remote není k dispozici. Zapněte Reticulum a jeho panel Remote v App → Protocols."
+  },
+  "connectionTroubleshooter": {
+    "open": "Odstraňte problémy",
+    "openAria": "Otevřete nástroj pro odstraňování problémů s připojením",
+    "idleTitle": "Máte potíže s připojením?",
+    "idleBody": "Spusťte v tomto počítači kontroly pouze pro čtení a zkopírujte souhrn pro podporu.",
+    "modalTitle": "Poradce při potížích s připojením",
+    "modalIntro": "Tyto kontroly čtou pouze stav tohoto počítače. Nic se nikam nemění ani neposílá.",
+    "causesHeading": "Pravděpodobné příčiny",
+    "noCauses": "Nebyly nalezeny žádné pravděpodobné příčiny.",
+    "reconnect": {
+      "attempt": "Opětovné připojení: pokus {{attempt}} z {{max}}"
+    },
+    "capture": {
+      "heading": "Debug zachycení",
+      "idle": "Před reprodukováním problému s připojením zachyťte ladění připojení po dobu 10 minut. Do souboru protokolu jdou pouze podrobnosti o připojení a zachycování se samo zastaví.",
+      "active": "Zachycování ladění připojení je zapnuté do {{time}}. Zopakujte problém nyní a poté exportujte balíček podpory.",
+      "done": "Zachyceno {{count}} řádků ladění připojení. Ke zprávě připojte balíček podpory.",
+      "start": "Zachytit ladění připojení (10 min)",
+      "startAria": "Spusťte 10minutové zachycení ladění připojení",
+      "failed": "Nelze spustit zachycení ladění připojení."
+    },
+    "checksHeading": "Kontroly",
+    "running": "Kontrola...",
+    "preflightUnavailable": "Kontroly hostitele jsou momentálně nedostupné.",
+    "noTarget": "Připojte se k tomuto rádiu jednou, aby kontroloři věděli, kde hledat.",
+    "runChecks": "Spusťte znovu kontroly",
+    "runChecksAria": "Spusťte znovu kontrolu připojení",
+    "copySummary": "Zkopírujte souhrn Discord",
+    "copySummaryAria": "Zkopírujte souhrn připojení pro podporu",
+    "copied": "Souhrn zkopírován. Vložte jej do zprávy podpory.",
+    "copyFailed": "Souhrn se nepodařilo zkopírovat.",
+    "close": "Blízko",
+    "closeAria": "Zavřete nástroj pro odstraňování problémů s připojením",
+    "checks": {
+      "serialDeviceAccess": "USB sériový přístup",
+      "mdnsResolve": "Vyhledání názvu hostitele",
+      "tcpPort": "Síťový port",
+      "tcpSiblingPorts": "Jiné porty na tomto hostiteli",
+      "udpPortBind": "UDP port",
+      "bleAdapter": "Bluetooth adaptér"
+    },
+    "status": {
+      "ok": "OK",
+      "warn": "Varování",
+      "fail": "Nepodařilo se",
+      "skipped": "Nekontrolováno"
+    },
+    "causes": {
+      "bleAdapterMissing": {
+        "title": "Není k dispozici žádný adaptér Bluetooth",
+        "fix": "Zapněte Bluetooth, zkontrolujte, zda má tento počítač adaptér, a povolte přístup Bluetooth pro Mesh Client."
+      },
+      "bleHelperUnavailable": {
+        "title": "Pomocník Bluetooth neběží",
+        "fix": "Restartujte klienta Mesh. Pokud se to opakuje, přeinstalujte nebo aktualizujte aplikaci."
+      },
+      "blePairingRequired": {
+        "title": "Rádio je potřeba nejprve spárovat",
+        "fix": "Spárujte rádio v nastavení Bluetooth systému a poté se znovu připojte."
+      },
+      "blePeripheralInUse": {
+        "title": "Rádio je připojeno k jinému zařízení",
+        "fix": "Odpojte rádio od telefonu nebo jiných aplikací a zkuste to znovu."
+      },
+      "bleScanBusy": {
+        "title": "Stále probíhá další skenování Bluetooth",
+        "fix": "Počkejte několik sekund, než se skenování dokončí, a poté skenujte znovu."
+      },
+      "bleMacConflict": {
+        "title": "Dvě uložená rádia sdílejí stejnou adresu",
+        "fix": "Odstraňte duplicitní uložené rádio a připojte se k požadovanému."
+      },
+      "bleBondRecovery": {
+        "title": "Probíhá oprava propojení Bluetooth",
+        "fix": "Počkejte na dokončení opravy. Pokud se zablokuje, zrušte spárování rádia v nastavení systému a znovu spárujte."
+      },
+      "bleUnsupported": {
+        "title": "Bluetooth není v tomto sestavení podporováno",
+        "fix": "Použijte USB nebo síťové připojení, nebo nainstalujte sestavení, které zahrnuje podporu Bluetooth."
+      },
+      "pairingFailed": {
+        "title": "Párovací PIN nebo klíč byl odmítnut",
+        "fix": "Zkontrolujte PIN na rádiu a zkuste to znovu. Pokud stále selže, zrušte párování a spárujte od začátku."
+      },
+      "connectTimeout": {
+        "title": "Rádio neodpovědělo včas",
+        "fix": "Přesuňte se blíže k rádiu, ujistěte se, že je zapnuté, a zkuste to znovu."
+      },
+      "serialPermission": {
+        "title": "Tento počítač nemůže otevřít sériový port USB",
+        "fix": "Na Linux přidejte svého uživatele do vytáčecí skupiny a odhlaste se a znovu se přihlaste. V Flatpak udělte přístup k sériovému zařízení a restartujte aplikaci."
+      },
+      "serialNoDevice": {
+        "title": "Není připojeno žádné sériové zařízení USB",
+        "fix": "Zkontrolujte kabel USB a zda je rádio zapnuté. Některé kabely se pouze nabíjejí a nepřenášejí data."
+      },
+      "tcpPortRefused": {
+        "title": "Rádio odmítlo spojení",
+        "fix": "Zkontrolujte číslo portu. Rádio může být na jiném portu nebo může být služba vypnutá."
+      },
+      "tcpHostUnreachable": {
+        "title": "Adresa rádia nereagovala",
+        "fix": "Zkontrolujte, zda jsou rádio a tento počítač ve stejné síti a zda je adresa správná."
+      },
+      "mdnsUnresolved": {
+        "title": "Název .local nebyl vyřešen",
+        "fix": "Použijte místo toho IP adresu rádia nebo si nainstalujte Bonjour (Windows) nebo Avahi (Linux) pro názvy .local."
+      },
+      "siblingPortOpen": {
+        "title": "Rádio místo toho odpovídá na portu {{ports}}",
+        "fix": "Změňte port v nastavení připojení na ten, který odpovídá, a poté se znovu připojte."
+      },
+      "udpPortInUse": {
+        "title": "Port UDP se již používá",
+        "fix": "Zavřete ostatní aplikace nebo služby, které používají tento port UDP. Zde se také může zobrazit vlastní posluchač Mesh Client."
+      },
+      "reconnectExhausted": {
+        "title": "Automatické opětovné připojení se vzdalo",
+        "fix": "Zkontrolujte rádio a poté zvolte Připojit pro zahájení nového pokusu."
+      }
+    }
   }
 }

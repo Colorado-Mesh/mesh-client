@@ -4,6 +4,11 @@ import fs from 'fs';
 import path from 'path';
 
 import { formatBuildInfoLogFragment } from '../shared/buildInfo';
+import {
+  type ConnectionDebugCaptureStatus,
+  isConnectionDebugCaptureActive,
+  isConnectionLogLine,
+} from '../shared/connectionDebugCapture';
 import type { LogEntry } from '../shared/electron-api.types';
 import { formatLogFileTimestamp } from '../shared/formatLogTimestamp';
 import { resolveLogProtocolFromChannel } from '../shared/logProtocolChannelResolve';
@@ -103,6 +108,33 @@ export function setVerboseLoggingEnabled(enabled: boolean): void {
 
 function isVerboseOnlyLevel(level: LogLevel): boolean {
   return level === 'debug' || level === 'info' || level === 'log';
+}
+
+/**
+ * Connection-only debug capture window (see `src/shared/connectionDebugCapture.ts`). While open,
+ * debug/info lines from connection sources are persisted even though `verboseLogging` is off.
+ * Auto-reverts when the deadline passes; nothing is changed for other lines.
+ */
+let connectionDebugCaptureUntilMs = 0;
+let connectionDebugCaptureStartedMs = 0;
+let connectionDebugLinesCaptured = 0;
+
+/** Opens (or extends) the capture window. Returns the deadline in epoch ms. */
+export function startConnectionDebugCapture(durationMs: number, nowMs = Date.now()): number {
+  connectionDebugCaptureStartedMs = nowMs;
+  connectionDebugCaptureUntilMs = nowMs + durationMs;
+  connectionDebugLinesCaptured = 0;
+  return connectionDebugCaptureUntilMs;
+}
+
+export function getConnectionDebugCaptureStatus(nowMs = Date.now()): ConnectionDebugCaptureStatus {
+  const active = isConnectionDebugCaptureActive(connectionDebugCaptureUntilMs, nowMs);
+  return {
+    active,
+    startedAtMs: connectionDebugCaptureStartedMs > 0 ? connectionDebugCaptureStartedMs : null,
+    untilMs: connectionDebugCaptureStartedMs > 0 ? connectionDebugCaptureUntilMs : null,
+    linesCaptured: connectionDebugLinesCaptured,
+  };
 }
 
 /** Packaged launch smokes read these from mesh-client.log even when verbose logging is off. */
@@ -253,18 +285,25 @@ export function appendLine(
   message: string,
   protocol?: MeshProtocol,
 ): void {
+  const ts = Date.now();
+  // Source is embedded in the log line; sanitize so the whole line is control-char-free.
+  source = sanitizeLogMessage(source);
+  message = sanitizeLogMessage(message);
+  const inConnectionCapture =
+    isVerboseOnlyLevel(level) &&
+    !verboseLoggingEnabled &&
+    isConnectionDebugCaptureActive(connectionDebugCaptureUntilMs, ts) &&
+    isConnectionLogLine(source, message);
   if (
     isVerboseOnlyLevel(level) &&
     !verboseLoggingEnabled &&
+    !inConnectionCapture &&
     !isAlwaysPersistedLogMessage(message)
   ) {
     return;
   }
-  message = sanitizeLogMessage(message);
-  // Source is embedded in the log line; sanitize so the whole line is control-char-free.
-  source = sanitizeLogMessage(source);
+  if (inConnectionCapture) connectionDebugLinesCaptured += 1;
   const resolved = protocol ?? resolveLogProtocolFromChannel({ source, message });
-  const ts = Date.now();
   pushRecent(ts, level, source, message, resolved);
   const line = formatLine(ts, level, source, message, resolved);
 

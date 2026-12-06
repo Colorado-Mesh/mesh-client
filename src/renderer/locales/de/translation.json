@@ -9786,5 +9786,127 @@
     "receiveHint": "Laden Sie eine Datei aus der rncp-Freigabe dieses Peers.",
     "noDestination": "Für {{name}} ist noch keine rncp-Empfangsadresse gespeichert. Fügen Sie sie unter Remote → Transfer ein oder lassen Sie sie im Chat teilen.",
     "panelUnavailable": "Reticulum Remote ist nicht verfügbar. Aktivieren Sie Reticulum und das Remote-Panel unter App → Protocols."
+  },
+  "connectionTroubleshooter": {
+    "open": "Fehlerbehebung",
+    "openAria": "Öffnen Sie die Verbindungsproblembehandlung",
+    "idleTitle": "Haben Sie Probleme beim Herstellen einer Verbindung?",
+    "idleBody": "Führen Sie schreibgeschützte Prüfungen auf diesem Computer durch und kopieren Sie eine Zusammenfassung für den Support.",
+    "modalTitle": "Fehlerbehebung bei Verbindungsproblemen",
+    "modalIntro": "Diese Prüfungen lesen nur den Status dieses Computers. Es wird nichts verändert oder irgendwo hingeschickt.",
+    "causesHeading": "Wahrscheinliche Ursachen",
+    "noCauses": "Keine wahrscheinlichen Ursachen gefunden.",
+    "reconnect": {
+      "attempt": "Erneute Verbindung: Versuch {{attempt}} von {{max}}"
+    },
+    "capture": {
+      "heading": "Debug-Erfassung",
+      "idle": "Bevor Sie ein Verbindungsproblem reproduzieren, erfassen Sie das Verbindungsdebug 10 Minuten lang. Nur Verbindungsdetails werden in die Protokolldatei aufgenommen und die Erfassung stoppt von selbst.",
+      "active": "Die Verbindungs-Debug-Erfassung ist bis {{time}} aktiviert. Reproduzieren Sie das Problem jetzt und exportieren Sie dann ein Support-Paket.",
+      "done": "Erfasste {{count}}-Verbindungs-Debugzeilen. Fügen Sie das Support-Paket Ihrem Bericht bei.",
+      "start": "Verbindungsdebug erfassen (10 Min.)",
+      "startAria": "Starten Sie die 10-minütige Verbindungs-Debug-Erfassung",
+      "failed": "Die Verbindungs-Debug-Erfassung konnte nicht gestartet werden."
+    },
+    "checksHeading": "Schecks",
+    "running": "Überprüfung...",
+    "preflightUnavailable": "Host-Überprüfungen sind derzeit nicht verfügbar.",
+    "noTarget": "Stellen Sie einmal eine Verbindung zu diesem Radio her, damit die Kontrolleure wissen, wo sie suchen müssen.",
+    "runChecks": "Führen Sie die Überprüfungen erneut durch",
+    "runChecksAria": "Führen Sie die Verbindungsprüfungen erneut durch",
+    "copySummary": "Kopieren Sie die Zusammenfassung von Discord",
+    "copySummaryAria": "Kopieren Sie die Verbindungszusammenfassung für den Support",
+    "copied": "Zusammenfassung kopiert. Fügen Sie es in Ihre Support-Nachricht ein.",
+    "copyFailed": "Die Zusammenfassung konnte nicht kopiert werden.",
+    "close": "Schließen",
+    "closeAria": "Schließen Sie die Fehlerbehebung für die Verbindung",
+    "checks": {
+      "serialDeviceAccess": "USB serieller Zugriff",
+      "mdnsResolve": "Suche nach Hostnamen",
+      "tcpPort": "Netzwerkport",
+      "tcpSiblingPorts": "Andere Ports auf diesem Host",
+      "udpPortBind": "UDP-Port",
+      "bleAdapter": "Bluetooth-Adapter"
+    },
+    "status": {
+      "ok": "OK",
+      "warn": "Warnung",
+      "fail": "Fehlgeschlagen",
+      "skipped": "Nicht überprüft"
+    },
+    "causes": {
+      "bleAdapterMissing": {
+        "title": "Es ist kein Bluetooth-Adapter verfügbar",
+        "fix": "Schalten Sie Bluetooth ein, überprüfen Sie, ob dieser Computer über einen Adapter verfügt, und erlauben Sie den Bluetooth-Zugriff für Mesh Client."
+      },
+      "bleHelperUnavailable": {
+        "title": "Der Bluetooth-Helfer läuft nicht",
+        "fix": "Starten Sie den Mesh-Client neu. Wenn das Problem weiterhin auftritt, installieren oder aktualisieren Sie die App neu."
+      },
+      "blePairingRequired": {
+        "title": "Das Radio muss zuerst gekoppelt werden",
+        "fix": "Koppeln Sie das Radio in den Bluetooth-Einstellungen Ihres Systems und stellen Sie dann erneut eine Verbindung her."
+      },
+      "blePeripheralInUse": {
+        "title": "Das Radio ist mit einem anderen Gerät verbunden",
+        "fix": "Trennen Sie das Radio von Ihrem Telefon oder anderen Apps und versuchen Sie es dann erneut."
+      },
+      "bleScanBusy": {
+        "title": "Es läuft noch ein weiterer Bluetooth-Scan",
+        "fix": "Warten Sie einige Sekunden, bis der Scan abgeschlossen ist, und scannen Sie dann erneut."
+      },
+      "bleMacConflict": {
+        "title": "Zwei gespeicherte Funkgeräte haben dieselbe Adresse",
+        "fix": "Entfernen Sie das doppelt gespeicherte Radio und verbinden Sie es mit dem gewünschten."
+      },
+      "bleBondRecovery": {
+        "title": "Die Bluetooth-Verbindung wird repariert",
+        "fix": "Warten Sie, bis die Reparatur abgeschlossen ist. Wenn es blockiert, entkoppeln Sie das Radio in den Systemeinstellungen und koppeln Sie es erneut."
+      },
+      "bleUnsupported": {
+        "title": "Bluetooth wird in diesem Build nicht unterstützt",
+        "fix": "Verwenden Sie eine USB- oder Netzwerkverbindung oder installieren Sie einen Build, der Bluetooth-Unterstützung bietet."
+      },
+      "pairingFailed": {
+        "title": "Die Kopplungs-PIN oder der Kopplungsschlüssel wurde abgelehnt",
+        "fix": "Überprüfen Sie die PIN am Radio und versuchen Sie es erneut. Wenn es immer noch fehlschlägt, entkoppeln Sie es erneut und koppeln Sie es erneut."
+      },
+      "connectTimeout": {
+        "title": "Das Funkgerät antwortete nicht rechtzeitig",
+        "fix": "Gehen Sie näher an das Radio heran, stellen Sie sicher, dass es eingeschaltet ist, und versuchen Sie es erneut."
+      },
+      "serialPermission": {
+        "title": "Dieser Computer kann den seriellen Port USB nicht öffnen",
+        "fix": "Fügen Sie am Linux Ihren Benutzer zur Dialout-Gruppe hinzu und melden Sie sich ab und wieder an. Gewähren Sie in Flatpak den Zugriff auf serielle Geräte und starten Sie die App neu."
+      },
+      "serialNoDevice": {
+        "title": "Es ist kein serielles USB-Gerät angeschlossen",
+        "fix": "Überprüfen Sie das USB-Kabel und ob das Radio eingeschaltet ist. Einige Kabel laden nur auf und übertragen keine Daten."
+      },
+      "tcpPortRefused": {
+        "title": "Das Radio verweigerte die Verbindung",
+        "fix": "Überprüfen Sie die Portnummer. Das Radio befindet sich möglicherweise an einem anderen Port oder der Dienst ist möglicherweise ausgeschaltet."
+      },
+      "tcpHostUnreachable": {
+        "title": "Die Adresse des Radios antwortete nicht",
+        "fix": "Überprüfen Sie, ob sich das Radio und dieser Computer im selben Netzwerk befinden und ob die Adresse korrekt ist."
+      },
+      "mdnsUnresolved": {
+        "title": "Der .local-Name wurde nicht aufgelöst",
+        "fix": "Verwenden Sie stattdessen die IP-Adresse des Radios oder installieren Sie Bonjour (Windows) oder Avahi (Linux) für .local-Namen."
+      },
+      "siblingPortOpen": {
+        "title": "Das Funkgerät antwortet stattdessen auf Port {{ports}}",
+        "fix": "Ändern Sie den Port in den Verbindungseinstellungen auf den Port, der antwortet, und stellen Sie dann erneut eine Verbindung her."
+      },
+      "udpPortInUse": {
+        "title": "Der UDP-Port wird bereits verwendet",
+        "fix": "Schließen Sie andere Apps oder Dienste, die diesen UDP-Port verwenden. Hier kann auch der eigene Listener des Mesh-Clients angezeigt werden."
+      },
+      "reconnectExhausted": {
+        "title": "Die automatische Wiederherstellung der Verbindung wurde aufgegeben",
+        "fix": "Überprüfen Sie das Funkgerät und wählen Sie dann „Verbinden“, um einen neuen Versuch zu starten."
+      }
+    }
   }
 }

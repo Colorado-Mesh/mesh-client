@@ -8,16 +8,16 @@ MeshCom went from first transport to full parity across PRs [#1527–#1584](http
 
 ## 0. One-pass order
 
-| Phase | What lands together                                             | Exit check                                                                                     |
-| ----- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 1     | Upstream audit + non-goals (§7.1)                               | Every destination class, command, ACK, beacon, hardware id is in scope or written as non-goal  |
-| 2     | Registration spine (§1)                                         | App paints with the protocol enabled **and** with a live runtime; no first-paint crash         |
-| 3     | Shell routing: tabs, detail modal, first-run, switcher (§2–3)   | Every shared control reaches the new protocol's actions, not another protocol's fallback       |
-| 4     | Transports + saved devices + wake (§4)                          | Serial, BLE, and claimed network transports connect, reconnect, and survive sleep              |
-| 5     | Identity, destinations, persistence, outbound (§6)              | Restart preserves history, destinations, self ownership, favorites, and settled delivery state |
-| 6     | Product parity: chat, radio, telemetry, map, diagnostics (§7–8) | Capability matrix walked; nothing is capability-on with dead UI behind it                      |
-| 7     | Ops, triage, docs, packaging (§9–11)                            | Hide/stop, firmware check, labels, support export, docs/nav, package metadata                  |
-| 8     | Gates and smoke (§12)                                           | `check:pr`, bundle budget, first-run E2E, and the support-export drill                         |
+| Phase | What lands together                                             | Exit check                                                                                              |
+| ----- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 1     | Upstream audit + non-goals (§7.1)                               | Every destination class, command, ACK, beacon, hardware id is in scope or written as non-goal           |
+| 2     | Registration spine (§1)                                         | App paints with the protocol enabled **and** with a live runtime; no first-paint crash                  |
+| 3     | Shell routing: tabs, detail modal, first-run, switcher (§2–3)   | Every shared control reaches the new protocol's actions, not another protocol's fallback                |
+| 4     | Transports + saved devices + wake (§4)                          | Serial, BLE, and claimed network transports connect, reconnect (shared runner, §4.6), and survive sleep |
+| 5     | Identity, destinations, persistence, outbound (§6)              | Restart preserves history, destinations, self ownership, favorites, and settled delivery state          |
+| 6     | Product parity: chat, radio, telemetry, map, diagnostics (§7–8) | Capability matrix walked; nothing is capability-on with dead UI behind it                               |
+| 7     | Ops, triage, docs, packaging (§9–11)                            | Hide/stop, firmware check, labels, support export, docs/nav, package metadata                           |
+| 8     | Gates and smoke (§12)                                           | `check:pr`, bundle budget, first-run E2E, and the support-export drill                                  |
 
 Prefer **one branch / one PR**. If you must stack, the registration spine must not merge before shell routing — TypeScript will accept a half-registered protocol, and the app will silently route to another stack.
 
@@ -74,15 +74,17 @@ MeshCom repeatedly broke when a shared control still selected Meshtastic or Mesh
 
 These compiled and looked “done” for MeshCom until a four-protocol parity pass. Grep and extend them **before** claiming shell parity:
 
-| Surface                           | Where it broke                                                                                                                                                                                                                                              | What to do                                                                                                                                                          |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Clear All Local Data**          | [`AppPanel.tsx`](../../src/renderer/components/AppPanel.tsx) + [`clearAllProfilesChatHistoryOn`](../../src/main/database.ts) used a Meshtastic/MeshCore ternary; MeshCom/Reticulum wiped the wrong tables                                                   | Accept `MeshProtocol` / `isMeshProtocol`; delete this protocol’s message (+ contact/destination) tables for **every** profile; never fall through to Meshtastic     |
-| **Conversation mute**             | [`conversationMuteStorage.ts`](../../src/renderer/lib/conversationMuteStorage.ts) allowlist, device-signature regex, and channel-key binding                                                                                                                | Include the new id in `isMeshProtocol` filtering; accept its finalized identity signatures; bind channels/DMs by view id / callsign / hash when there is no PSK map |
-| **AI chat history**               | [`validation.ts`](../../src/main/ai/validation.ts) `CHAT_PROTOCOLS` + [`history.ts`](../../src/main/ai/history.ts) query builder                                                                                                                            | Log analysis can already be four-wide while chat history still rejects the new id — add table/surface query path (channel + DM at minimum)                          |
-| **`protocolRecord(...)` args**    | Three-arg call sites default the next protocol to MeshCore ([`appProtocolSelect.ts`](../../src/renderer/lib/appProtocolSelect.ts))                                                                                                                          | Grep App for omitted fourth/fifth args (message counts, unread, device logs); pass an explicit value                                                                |
-| **Host-link meter**               | [`useHostLinkMeter.ts`](../../src/renderer/hooks/useHostLinkMeter.ts) / [`isLiveTcpSession`](../../src/renderer/lib/hostLinkQuality.ts)                                                                                                                     | BLE session id alone is not enough — include the new id in live-TCP / netconsole RTT probe allowlists when the TCP bridge owns a session meter                      |
-| **Team roster**                   | [`normalizeTeamDurableKey`](../../src/shared/teamRosterTypes.ts), [`teamLinkFromLoraNode`](../../src/renderer/lib/teamRoster/durableKey.ts), [`useTeamRosterLiveData`](../../src/renderer/lib/teamRoster/useTeamRosterLiveData.ts), NodeDetailModal Suggest | Identity scheme: node id vs pubkey vs callsign vs LXMF hash; live node map + Suggest row                                                                            |
-| **LoRa blocklist / PacketRouter** | [`loraBlocklist.ts`](../../src/renderer/lib/loraBlocklist.ts)                                                                                                                                                                                               | Wire ingest filtering for the new stack **or** document as intentional MT/MC-only in the subsystem page                                                             |
+| Surface                               | Where it broke                                                                                                                                                                                                                                              | What to do                                                                                                                                                              |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Clear All Local Data**              | [`AppPanel.tsx`](../../src/renderer/components/AppPanel.tsx) + [`clearAllProfilesChatHistoryOn`](../../src/main/database.ts) used a Meshtastic/MeshCore ternary; MeshCom/Reticulum wiped the wrong tables                                                   | Accept `MeshProtocol` / `isMeshProtocol`; delete this protocol’s message (+ contact/destination) tables for **every** profile; never fall through to Meshtastic         |
+| **Conversation mute**                 | [`conversationMuteStorage.ts`](../../src/renderer/lib/conversationMuteStorage.ts) allowlist, device-signature regex, and channel-key binding                                                                                                                | Include the new id in `isMeshProtocol` filtering; accept its finalized identity signatures; bind channels/DMs by view id / callsign / hash when there is no PSK map     |
+| **AI chat history**                   | [`validation.ts`](../../src/main/ai/validation.ts) `CHAT_PROTOCOLS` + [`history.ts`](../../src/main/ai/history.ts) query builder                                                                                                                            | Log analysis can already be four-wide while chat history still rejects the new id — add table/surface query path (channel + DM at minimum)                              |
+| **`protocolRecord(...)` args**        | Three-arg call sites default the next protocol to MeshCore ([`appProtocolSelect.ts`](../../src/renderer/lib/appProtocolSelect.ts))                                                                                                                          | Grep App for omitted fourth/fifth args (message counts, unread, device logs); pass an explicit value                                                                    |
+| **Host-link meter**                   | [`useHostLinkMeter.ts`](../../src/renderer/hooks/useHostLinkMeter.ts) / [`isLiveTcpSession`](../../src/renderer/lib/hostLinkQuality.ts)                                                                                                                     | BLE session id alone is not enough — include the new id in live-TCP / netconsole RTT probe allowlists when the TCP bridge owns a session meter                          |
+| **Team roster**                       | [`normalizeTeamDurableKey`](../../src/shared/teamRosterTypes.ts), [`teamLinkFromLoraNode`](../../src/renderer/lib/teamRoster/durableKey.ts), [`useTeamRosterLiveData`](../../src/renderer/lib/teamRoster/useTeamRosterLiveData.ts), NodeDetailModal Suggest | Identity scheme: node id vs pubkey vs callsign vs LXMF hash; live node map + Suggest row                                                                                |
+| **LoRa blocklist / PacketRouter**     | [`loraBlocklist.ts`](../../src/renderer/lib/loraBlocklist.ts)                                                                                                                                                                                               | Wire ingest filtering for the new stack **or** document as intentional MT/MC-only in the subsystem page                                                                 |
+| **Reconnect / self-healing**          | MeshCom shipped a custom reconnect loop without the shared runner, BLE exhaust latch, serial rediscovery, or watchdogs ([`useMeshcomRuntime.ts`](../../src/renderer/runtime/useMeshcomRuntime.ts))                                                          | Route reconnect through `runLoraRfReconnectAttempt` and meet the §4.6 table; do not write a custom loop                                                                 |
+| **Connection items / troubleshooter** | Saved-row, stage, and failure text was per-protocol strings; causes were not mapped from stable codes                                                                                                                                                       | Feed `connectionDiagnosticsStore`, map codes in [`connectionTroubleshooter.ts`](../../src/renderer/lib/connectionTroubleshooter.ts), and declare preflight ports (§4.7) |
 
 ## 3. Contacts, Graph, and favorites
 
@@ -167,6 +169,44 @@ Shared meter: [`useHostLinkMeter`](../../src/renderer/hooks/useHostLinkMeter.ts)
 5. **Serial path case** — preserve `serialPath` casing when saving and reusing history; endpoints are compared by signature, not raw string equality.
 6. **Tests** — two saved endpoints, reconnect the older one, delete one without touching the other, failed attempt does not overwrite MRU, BLE clear removes only that row, stale reconnect does not complete.
 
+### 4.6 Reconnect and self-healing (shared LoRa stack)
+
+Required for every RF protocol. **Do not write a custom loop.** MeshCom's custom loop compiled and connected but lacked the shared runner, exhaust latch, rediscovery, and watchdogs. The parity registry in [`connectionParityMatrix.ts`](../../src/renderer/lib/connectionParityMatrix.ts) records the current decision for each mechanism. Read it before you start.
+
+| Transport                             | Mechanism                                                                                                                                           | Required?                                                              |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| All RF                                | `createRfReconnectController` + `runLoraRfReconnectAttempt`, with per-attempt budgets (`rfMaxReconnectAttemptsForTransport`, `raceWithDeadline`)    | Yes                                                                    |
+| All RF                                | Manual-disconnect latch honoured by every automatic path (`consumeMqttUserDisconnect` pattern)                                                      | Yes                                                                    |
+| BLE                                   | `bleReconnectExhaustLatch`: cleared only by user Connect, power resume, adapter `poweredOn`, or coexistence release                                 | Yes                                                                    |
+| BLE                                   | `reconnectBleWithScan` (discovery first) + `connectGattWithScanBusyRetry` keyed on the **session** id                                               | Yes                                                                    |
+| BLE (Windows)                         | Pair-state skip in the reconnect path (`windowsBlePairing.ts`); RNode bond-recovery skip                                                            | Yes when the transport uses GATT                                       |
+| Serial                                | Post-exhaust `startSerialRediscovery`; mid-reconnect USB signature re-match (an ambiguous match opens the picker); post-wake untrusted probe (§4.2) | Yes when the protocol claims USB serial                                |
+| UDP / TCP / KISS / NET console / HTTP | Configured-link silence watchdog per transport, with a guard for known long operations; progress-aware configure stall watchdog                     | Yes when claimed                                                       |
+| MQTT                                  | Liveness watchdog that honours `consumeMqttUserDisconnect`; half-open detection                                                                     | Yes when the protocol uses MQTT                                        |
+| Coexistence                           | Event-driven reconnect nudge on coexistence lease release (not only polling `scan_busy`)                                                            | Yes when BLE and another radio share the adapter                       |
+| Sidecar-owned                         | Reticulum: the sidecar owns retries; the UI reflects its state                                                                                      | n/a with a reason in the registry (AGENTS.md: connect = sidecar start) |
+
+Checklist for a new RF runtime:
+
+- [ ] Reconnect calls `runLoraRfReconnectAttempt({ ..., protocol: '<id>' })`, so attempts and exhaustion reach the diagnostics store.
+- [ ] A user Connect clears the exhaust latch; a manual disconnect does not auto-reconnect.
+- [ ] Serial and BLE paths have rediscovery and the BLE latch, or the registry says n/a with a reason.
+- [ ] A per-runtime `*.reconnect-hardening.test.ts` covers manual disconnect, exhaust latch, and rediscovery.
+
+### 4.7 Connection telemetry, troubleshooter, and issue capture
+
+Every protocol must:
+
+1. **Feed `connectionDiagnosticsStore`** ([`connectionDiagnosticsStore.ts`](../../src/renderer/stores/connectionDiagnosticsStore.ts)): connect stages, reconnect attempts with `nextRetryAtMs`, exhaust reason, last failure, and GATT issues. The store is memory-only and bounded, and it is keyed by protocol.
+2. **Map stable codes to causes** in [`connectionTroubleshooter.ts`](../../src/renderer/lib/connectionTroubleshooter.ts): add the protocol's failure codes to the lookup tables, and add a copy entry with translated keys for each new cause. Causes never show raw English from the runtime.
+3. **Declare preflight ports and transports** in [`connectionPreflight.ts`](../../src/shared/connectionPreflight.ts) (`PREFLIGHT_SIBLING_TCP_PORTS`, default UDP/TCP ports). Preflight probes are read-only; they never start a sidecar.
+4. **Expose saved-device row fields and a host-link meter** for every claimed transport, including UDP (see §4.5 and [`useHostLinkMeter.ts`](../../src/renderer/hooks/useHostLinkMeter.ts)).
+5. **Report MQTT stats** (RX/TX, TLS, last error) if the protocol has an MQTT path.
+6. **Add connection log tags** that match `isConnectionLogLine` in [`connectionDebugCapture.ts`](../../src/shared/connectionDebugCapture.ts). The connection debug window persists only those lines, and only for 10 minutes by default. Do not change `verboseLogging` defaults for this.
+7. **Appear in the trace snapshot.** The renderer debug snapshot carries a bounded, redacted `connectionTrace` bucket per registered protocol (`buildConnectionTraceForSnapshot`).
+
+The troubleshooter is protocol-neutral: `ConnectionTroubleshooterCard` mounts once in `ConnectionPanel` and reads the trace for the active protocol. A new protocol gets it for free once steps 1–3 are done.
+
 ## 5. MQTT
 
 - Prefer **protocol-scoped storage** (`mqttSettings:<id>`, `mqttProfiles:<id>`, secure `mqtt:<id>` / `mqtt:profiles:<id>`) — do not overload Meshtastic’s legacy unscoped keys. Strip legacy Meshtastic `channelPsks` from anything new you write.
@@ -195,29 +235,33 @@ Shared meter: [`useHostLinkMeter`](../../src/renderer/hooks/useHostLinkMeter.ts)
 
 Before shipping “protocol X is done,” walk shared surfaces with a matrix (at least smoke):
 
-| Surface                    | Minimum to claim it                                                              | Common exception / off-switch                                  |
-| -------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Connection                 | BLE / serial / TCP / UDP / HTTP matrix you actually support                      | Capability off for transports you do not implement             |
-| Saved devices              | Per-protocol history, reconnect, delete, display name, MRU for cold auto-connect | Display name only; identity stays endpoint-based (see §4.5)    |
-| Chat destinations          | Every class the firmware knows: ALL, groups, rooms, DMs, digipeater paths        | Named catalog instead of raw numbers                           |
-| Delivery status            | ACK / NACK / timeout mapped onto outbound rows                                   | `hasChannelDeliveryAck: false` only when the wire has none     |
-| Contacts                   | List + detail + favorite + delete + import/export as applicable                  | Separate import flag from MeshCore QR/pubkey/offload           |
-| Graph / MHEARD / neighbors | Path, hops, VIA hubs, on-demand status if available                              | `hasNeighborInfo: false` when the firmware has no neighbor API |
-| Map                        | Positions; live local traffic if the sniffer can feed it                         | Overview-only or external map link when no local RF stream     |
-| Radio / device config      | Config sections, read-on-connect, apply, feature-gain gates                      | Explicit “out of scope” list per command class                 |
-| Telemetry                  | Battery / environment from each transport you claim                              | Per-source table in the subsystem page                         |
-| Diagnostics                | Diagnostics rows, Stats/Sniffer packet ring, RF histograms                       | Turn the capability off; never reuse another protocol’s buffer |
-| Notifications              | Callsign / identity watchlist, system beacons, cooldowns                         | Capability-gated settings section                              |
-| MQTT                       | Custom broker or documented single-session exception                             | `hasMqttConnectionPanel: false`                                |
-| TAK / MECP / EMCOMM        | CoT feed, structured reports, rebroadcast endpoint, callsign rules               | Shared path must include the new protocol                      |
-| Firmware                   | Installed version, update check, release link, optional flash                    | `hasDeviceFirmwareFlash: false` with upstream instructions     |
-| Hide / stop / power resume | Switcher, auto-connect, latch, wake, MQTT disconnect                             | Opt-in protocols default hidden                                |
-| Clear All Local Data       | Active-tab protocol deletes **its** profile history tables only                  | See §2.1 — never fall through to Meshtastic                    |
-| Conversation mute          | Bell binds and survives reconnect for this identity scheme                       | See §2.1                                                       |
-| AI conversation history    | Catch-up / summary can page SQLite history for channel + DM                      | Log analysis ≠ chat history; both must list the new id         |
-| Team roster Suggest / link | Detail modal Suggest + durable key + live presence                               | Callsign / hash / node-id rules in `normalizeTeamDurableKey`   |
-| Host-link TCP RTT          | Connection Signal meter for claimed TCP/KISS/NET sessions                        | Session meter protocol allowlist + `isLiveTcpSession`          |
-| Debug / support counts     | `protocolRecord` message counts and snapshot fields are per-protocol             | Omitting an arg copies MeshCore onto the new id                |
+| Surface                    | Minimum to claim it                                                               | Common exception / off-switch                                             |
+| -------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Connection                 | BLE / serial / TCP / UDP / HTTP matrix you actually support                       | Capability off for transports you do not implement                        |
+| Saved devices              | Per-protocol history, reconnect, delete, display name, MRU for cold auto-connect  | Display name only; identity stays endpoint-based (see §4.5)               |
+| Reconnect / self-healing   | Shared runner, exhaust latch, rediscovery, and watchdogs (§4.6)                   | `n/a` with a reason in `connectionParityMatrix.ts` (sidecar-owned stacks) |
+| Connection item richness   | Stage, attempt X/N, last failure, and link meter on the saved row and card (§4.7) | Say so in the item when a transport has no meter                          |
+| Troubleshooter             | Inline cause card and on-demand checks mapped from stable codes (§4.7)            | Off when the protocol has no transport to check                           |
+| Issue-report capture       | Connection tags in the debug window; trace bucket in the snapshot (§4.7, §11)     | Add protocol-specific tags to `connectionDebugCapture.ts`                 |
+| Chat destinations          | Every class the firmware knows: ALL, groups, rooms, DMs, digipeater paths         | Named catalog instead of raw numbers                                      |
+| Delivery status            | ACK / NACK / timeout mapped onto outbound rows                                    | `hasChannelDeliveryAck: false` only when the wire has none                |
+| Contacts                   | List + detail + favorite + delete + import/export as applicable                   | Separate import flag from MeshCore QR/pubkey/offload                      |
+| Graph / MHEARD / neighbors | Path, hops, VIA hubs, on-demand status if available                               | `hasNeighborInfo: false` when the firmware has no neighbor API            |
+| Map                        | Positions; live local traffic if the sniffer can feed it                          | Overview-only or external map link when no local RF stream                |
+| Radio / device config      | Config sections, read-on-connect, apply, feature-gain gates                       | Explicit “out of scope” list per command class                            |
+| Telemetry                  | Battery / environment from each transport you claim                               | Per-source table in the subsystem page                                    |
+| Diagnostics                | Diagnostics rows, Stats/Sniffer packet ring, RF histograms                        | Turn the capability off; never reuse another protocol’s buffer            |
+| Notifications              | Callsign / identity watchlist, system beacons, cooldowns                          | Capability-gated settings section                                         |
+| MQTT                       | Custom broker or documented single-session exception                              | `hasMqttConnectionPanel: false`                                           |
+| TAK / MECP / EMCOMM        | CoT feed, structured reports, rebroadcast endpoint, callsign rules                | Shared path must include the new protocol                                 |
+| Firmware                   | Installed version, update check, release link, optional flash                     | `hasDeviceFirmwareFlash: false` with upstream instructions                |
+| Hide / stop / power resume | Switcher, auto-connect, latch, wake, MQTT disconnect                              | Opt-in protocols default hidden                                           |
+| Clear All Local Data       | Active-tab protocol deletes **its** profile history tables only                   | See §2.1 — never fall through to Meshtastic                               |
+| Conversation mute          | Bell binds and survives reconnect for this identity scheme                        | See §2.1                                                                  |
+| AI conversation history    | Catch-up / summary can page SQLite history for channel + DM                       | Log analysis ≠ chat history; both must list the new id                    |
+| Team roster Suggest / link | Detail modal Suggest + durable key + live presence                                | Callsign / hash / node-id rules in `normalizeTeamDurableKey`              |
+| Host-link TCP RTT          | Connection Signal meter for claimed TCP/KISS/NET sessions                         | Session meter protocol allowlist + `isLiveTcpSession`                     |
+| Debug / support counts     | `protocolRecord` message counts and snapshot fields are per-protocol              | Omitting an arg copies MeshCore onto the new id                           |
 
 Document justified exceptions in the protocol’s `docs/development/*.md` and inline `// Protocol-specific: …` where you gate.
 
@@ -280,6 +324,9 @@ Transport + codec parity is necessary but not sufficient. A protocol can decode 
   - ACK settle/timeout and blocked-vs-failed sends
   - serial claim/no-match/ambiguous picker; saved-device history; BLE RSSI seeding
   - `logProtocolScope.test.ts`, `check:log-panel-filter`
+  - `connectionParityMatrix.test.ts` (every registered protocol has a decision; implemented symbols exist; the pinned gap list matches). Run it with `pnpm run check:connection-parity`, which pre-commit runs when runtimes or the connection panel are staged.
+  - Per-runtime `*.reconnect-hardening.test.ts`, `loraRfReconnectParity.contract.test.ts` (shared runner used, no custom loop)
+  - `connectionTroubleshooter.test.ts`, `ConnectionTroubleshooterCard.test.tsx`, and `connectionDebugCapture.test.ts`, all with `it.each([...REGISTERED_MESH_PROTOCOLS])` where the behaviour is shared
 - Path-gated pre-commit: staging `src/main/` runs `check:main-bundle`; staging English locale runs `i18n:auto-translate`; staging `src/shared/` runs `typecheck:strict-shared`.
 - Do not leave `setNodeFavorited: async () => {}` (or similar) stubs in the shipped runtime return object.
 - Add the protocol to the first-run E2E (`launchApp({ firstRun: true })`) and the packaged-artifact skip step.
@@ -309,6 +356,8 @@ Maintainers triage by protocol label and by **Export for GitHub** bundles. When 
 5. **Log ownership** — see §10.6; shared MQTT adapters need a distinct `logTag` (see MeshCom’s `[MeshCom MQTT]`).
 6. **Support-bundle README** — mention the new protocol in [`support-bundle.ts`](../../src/main/support-bundle.ts) GitHub/Developer README text and in [troubleshooting.md](../troubleshooting.md#reporting-bugs-export-for-github-app-tab) when documenting what maintainers read first.
 
+7. **Connection triage** — tag the protocol's connection log sources so `isConnectionLogLine` matches them, and keep the debug-snapshot `connectionTrace` bucket populated. The bug-report template asks reporters to capture connection debug first; the support manifest records `connectionDebugCapture` (active, deadline, lines captured) so triage can tell whether the log has the connection lines.
+
 App logs (`mesh-client.log` / `.1`) already ship in every support zip; ownership tags and the debug-snapshot bucket are what make MeshCom (or a fifth protocol) triageable without grepping shared lines.
 
 ## 12. Definition of done
@@ -327,6 +376,11 @@ A protocol is done when all of these are true on a **fresh profile** and after a
 - [ ] §2.1 traps checked: Clear All Local Data, mute, AI history, `protocolRecord` args, host-link RTT, team roster, blocklist exception documented.
 - [ ] Support export contains the protocol bucket, tagged log lines, and identity/MQTT/RF state; README and troubleshooting name it.
 - [ ] Grep for three-protocol allowlists (`['meshtastic','meshcore','reticulum']`, `CHAT_PROTOCOLS`, mute filters, `clearAllProfilesChatHistory` unions) and for `it.each([...])` matrices that omit the new id on **shared** behavior; extend or document capability-gated omissions.
+- [ ] Reconnect uses `runLoraRfReconnectAttempt` with the exhaust latch and serial rediscovery, or the registry marks each mechanism n/a with a reason (§4.6).
+- [ ] Every claimed transport has a silence or liveness watchdog, and manual disconnect stays disconnected.
+- [ ] Connection telemetry feeds `connectionDiagnosticsStore` (stages, attempts, last failure) and the troubleshooter maps the protocol's codes (§4.7).
+- [ ] Preflight ports are declared, capture tags match `isConnectionLogLine`, and the snapshot carries `connectionTrace`.
+- [ ] `pnpm run check:connection-parity` is green; any gap you close is removed from `EXPECTED_PENDING_GAPS` in the same change.
 - [ ] `pnpm run check:pr`, `check:main-bundle`, first-run E2E, and the docs/nav link tests are green.
 
 ## See also

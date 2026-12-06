@@ -9786,5 +9786,127 @@
     "receiveHint": "Bu eşin rncp paylaşımından bir dosya alın.",
     "noDestination": "{{name}} için henüz kayıtlı bir rncp alım adresi yok. Remote → Transfer içine yapıştırın veya sohbette paylaşmalarını isteyin.",
     "panelUnavailable": "Reticulum Remote kullanılamıyor. App → Protocols bölümünde Reticulum ve Remote panelini etkinleştirin."
+  },
+  "connectionTroubleshooter": {
+    "open": "Sorun giderme",
+    "openAria": "Bağlantı sorun gidericisini aç",
+    "idleTitle": "Bağlanmakta sorun mu yaşıyorsunuz?",
+    "idleBody": "Bu bilgisayarda salt okunur denetimler çalıştırın ve destek için bir özeti kopyalayın.",
+    "modalTitle": "Bağlantı sorun gidericisi",
+    "modalIntro": "Bu kontroller yalnızca bu bilgisayarın durumunu okur. Hiçbir şey değiştirilmez veya hiçbir yere gönderilmez.",
+    "causesHeading": "Muhtemel nedenler",
+    "noCauses": "Muhtemel bir neden bulunamadı.",
+    "reconnect": {
+      "attempt": "Yeniden bağlanılıyor: {{attempt}} / {{max}} denemesi"
+    },
+    "capture": {
+      "heading": "Hata ayıklama yakalama",
+      "idle": "Bir bağlantı sorununu yeniden oluşturmadan önce, bağlantı hata ayıklamasını 10 dakika boyunca yakalayın. Yalnızca bağlantı ayrıntıları günlük dosyasına gider ve yakalama kendiliğinden durur.",
+      "active": "Bağlantı hata ayıklama yakalama {{time}} tarihine kadar açık. Sorunu şimdi yeniden oluşturun ve ardından bir destek paketini dışarı aktarın.",
+      "done": "{{count}} bağlantı hata ayıklama satırları yakalandı. Destek paketini raporunuza ekleyin.",
+      "start": "Bağlantı hata ayıklamasını yakala (10 dk)",
+      "startAria": "10 dakikalık bağlantı hata ayıklama yakalamasını başlatın",
+      "failed": "Bağlantı hata ayıklama yakalaması başlatılamadı."
+    },
+    "checksHeading": "Çekler",
+    "running": "Kontrol ediliyor...",
+    "preflightUnavailable": "Toplantı sahibi kontrolleri şu anda kullanılamıyor.",
+    "noTarget": "Kontrollerin nereye bakacağını bilmesi için bu radyoya bir kez bağlanın.",
+    "runChecks": "Kontrolleri tekrar çalıştır",
+    "runChecksAria": "Bağlantı kontrollerini tekrar çalıştırın",
+    "copySummary": "Discord özetini kopyala",
+    "copySummaryAria": "Destek için bağlantı özetini kopyalayın",
+    "copied": "Özet kopyalandı. Bunu destek mesajınıza yapıştırın.",
+    "copyFailed": "Özet kopyalanamadı.",
+    "close": "Kapalı",
+    "closeAria": "Bağlantı sorun gidericisini kapat",
+    "checks": {
+      "serialDeviceAccess": "USB seri erişim",
+      "mdnsResolve": "Ana makine adı araması",
+      "tcpPort": "Ağ bağlantı noktası",
+      "tcpSiblingPorts": "Bu ana bilgisayardaki diğer bağlantı noktaları",
+      "udpPortBind": "UDP bağlantı noktası",
+      "bleAdapter": "Bluetooth adaptörü"
+    },
+    "status": {
+      "ok": "TAMAM",
+      "warn": "Uyarı",
+      "fail": "Arızalı",
+      "skipped": "İşaretlenmedi"
+    },
+    "causes": {
+      "bleAdapterMissing": {
+        "title": "Bluetooth adaptörü mevcut değil",
+        "fix": "Bluetooth'u açın, bu bilgisayarın bir adaptörü olup olmadığını kontrol edin ve Mesh Client için Bluetooth erişimine izin verin."
+      },
+      "bleHelperUnavailable": {
+        "title": "Bluetooth yardımcısı çalışmıyor",
+        "fix": "Mesh Client'ı yeniden başlatın. Bu durum devam ederse uygulamayı yeniden yükleyin veya güncelleyin."
+      },
+      "blePairingRequired": {
+        "title": "Önce radyonun eşleştirilmesi gerekiyor",
+        "fix": "Radyoyu sisteminizin Bluetooth ayarlarında eşleştirin ve ardından tekrar bağlanın."
+      },
+      "blePeripheralInUse": {
+        "title": "Radyo başka bir cihaza bağlı",
+        "fix": "Radyonun telefonunuzdan veya diğer uygulamalardan bağlantısını kesin ve tekrar deneyin."
+      },
+      "bleScanBusy": {
+        "title": "Başka bir Bluetooth taraması hâlâ çalışıyor",
+        "fix": "Taramanın bitmesi için birkaç saniye bekleyin, ardından tekrar tarayın."
+      },
+      "bleMacConflict": {
+        "title": "Kaydedilen iki radyo aynı adresi paylaşıyor",
+        "fix": "Kaydedilen yinelenen radyoyu kaldırın ve istediğiniz radyoya bağlanın."
+      },
+      "bleBondRecovery": {
+        "title": "Bluetooth bağlantısı onarılıyor",
+        "fix": "Onarımın bitmesini bekleyin. Durursa sistem ayarlarında radyonun eşleştirmesini kaldırın ve tekrar eşleştirin."
+      },
+      "bleUnsupported": {
+        "title": "Bu yapıda Bluetooth desteklenmiyor",
+        "fix": "USB veya ağ bağlantısı kullanın ya da Bluetooth desteği içeren bir yapı yükleyin."
+      },
+      "pairingFailed": {
+        "title": "Eşleştirme PIN'i veya anahtarı reddedildi",
+        "fix": "Telsizdeki PIN'i kontrol edin ve tekrar deneyin. Hala başarısız olursa, eşleştirmeyi kaldırın ve en baştan eşleştirin."
+      },
+      "connectTimeout": {
+        "title": "Radyo zamanında cevap vermedi",
+        "fix": "Radyoya yaklaşın, açık olduğundan emin olun ve tekrar deneyin."
+      },
+      "serialPermission": {
+        "title": "Bu bilgisayar USB seri bağlantı noktasını açamıyor",
+        "fix": "Linux tarihinde kullanıcınızı arama grubuna ekleyin ve oturumu kapatıp tekrar açın. Flatpak'te seri cihaz erişimine izin verin ve uygulamayı yeniden başlatın."
+      },
+      "serialNoDevice": {
+        "title": "Hiçbir USB seri cihazı takılı değil",
+        "fix": "USB kablosunu ve radyonun açık olup olmadığını kontrol edin. Bazı kablolar yalnızca şarj eder ve veri taşımaz."
+      },
+      "tcpPortRefused": {
+        "title": "Radyo bağlantıyı reddetti",
+        "fix": "Bağlantı noktası numarasını kontrol edin. Radyo farklı bir bağlantı noktasında olabilir veya hizmet kapatılmış olabilir."
+      },
+      "tcpHostUnreachable": {
+        "title": "Radyonun adresi yanıt vermedi",
+        "fix": "Radyonun ve bu bilgisayarın aynı ağda olduğunu ve adresin doğru olduğunu kontrol edin."
+      },
+      "mdnsUnresolved": {
+        "title": ".local adı çözümlenmedi",
+        "fix": "Bunun yerine radyonun IP adresini kullanın veya .local adları için Bonjour (Windows) veya Avahi (Linux) yükleyin."
+      },
+      "siblingPortOpen": {
+        "title": "Radyo bunun yerine {{ports}} bağlantı noktasından yanıt verir",
+        "fix": "Bağlantı ayarlarındaki bağlantı noktasını yanıt veren bağlantı noktasıyla değiştirin ve ardından yeniden bağlanın."
+      },
+      "udpPortInUse": {
+        "title": "UDP bağlantı noktası zaten kullanımda",
+        "fix": "Bu UDP bağlantı noktasını kullanan diğer uygulamaları veya hizmetleri kapatın. Mesh Client'ın kendi dinleyicisi de burada gösterilebilir."
+      },
+      "reconnectExhausted": {
+        "title": "Otomatik yeniden bağlanmadan vazgeçildi",
+        "fix": "Radyoyu kontrol edin ve yeni bir deneme başlatmak için Bağlan'ı seçin."
+      }
+    }
   }
 }

@@ -252,6 +252,8 @@ import {
 } from './connection/ConnectionStatusTiles';
 import ConnectionBatteryGauge from './ConnectionBatteryGauge';
 import ConnectionLinkMeter from './ConnectionLinkMeter';
+import { ConnectionTroubleshooterCard } from './ConnectionTroubleshooterCard';
+import type { ConnectionPreflightTarget } from './ConnectionTroubleshooterModal';
 import FirmwareStatusIndicator from './FirmwareStatusIndicator';
 import { HelpTooltip } from './HelpTooltip';
 import { MeshComConnectionHints } from './MeshComConnectionHints';
@@ -396,6 +398,26 @@ function loadLastConnection(p: MeshProtocol): LastConnection | null {
     localStorage.getItem(lastConnectionKey(p)),
     'ConnectionPanel loadLastConnection',
   );
+}
+
+/** Target for the troubleshooter's read-only host checks, from the last saved connection. */
+function resolveTroubleshooterTarget(protocol: MeshProtocol): ConnectionPreflightTarget | null {
+  const last = loadLastConnection(protocol);
+  if (!last) return null;
+  switch (last.type) {
+    case 'ble':
+    case 'serial':
+    case 'udp':
+      return { transport: last.type };
+    case 'http':
+    case 'tcp': {
+      if (!last.httpAddress) return null;
+      const { host, port } = parseTcpAddress(last.httpAddress);
+      return { transport: last.type, host, port };
+    }
+    default:
+      return null;
+  }
 }
 
 function saveLastConnection(p: MeshProtocol, c: LastConnection) {
@@ -5364,8 +5386,16 @@ export default function ConnectionPanel(props: Props) {
   const loraProps = isReticulum ? lastLoraPropsRef.current : props;
   const retProps = isReticulum ? props : lastReticulumPropsRef.current;
 
+  const troubleshooterConnected =
+    props.state.status === 'connected' || props.state.status === 'configured';
+
   return (
     <>
+      <ConnectionTroubleshooterCard
+        protocol={protocol}
+        connected={troubleshooterConnected}
+        target={resolveTroubleshooterTarget(protocol)}
+      />
       {showLoraConnection && loraProps ? (
         <div hidden={isReticulum} className="w-full">
           <LoraConnectionPanel {...loraProps} hidden={isReticulum} />

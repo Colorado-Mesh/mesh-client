@@ -6505,6 +6505,128 @@
     "floodScopeDiscoverStale": "Last discovered {{when}}",
     "floodScopeDiscoverError": "Region discovery failed. Try again or check the Repeaters tab."
   },
+  "connectionTroubleshooter": {
+    "open": "Troubleshoot",
+    "openAria": "Open connection troubleshooter",
+    "idleTitle": "Having trouble connecting?",
+    "idleBody": "Run read-only checks on this computer and copy a summary for support.",
+    "modalTitle": "Connection troubleshooter",
+    "modalIntro": "These checks only read this computer's state. Nothing is changed or sent anywhere.",
+    "causesHeading": "Likely causes",
+    "noCauses": "No likely causes found.",
+    "reconnect": {
+      "attempt": "Reconnecting: attempt {{attempt}} of {{max}}"
+    },
+    "capture": {
+      "heading": "Debug capture",
+      "idle": "Before you reproduce a connection problem, capture connection debug for 10 minutes. Only connection details go to the log file, and capture stops by itself.",
+      "active": "Connection debug capture is on until {{time}}. Reproduce the problem now, then export a support bundle.",
+      "done": "Captured {{count}} connection debug lines. Attach the support bundle to your report.",
+      "start": "Capture connection debug (10 min)",
+      "startAria": "Start 10 minute connection debug capture",
+      "failed": "Could not start connection debug capture."
+    },
+    "checksHeading": "Checks",
+    "running": "Checking...",
+    "preflightUnavailable": "Host checks are unavailable right now.",
+    "noTarget": "Connect to this radio once so the checks know where to look.",
+    "runChecks": "Run checks again",
+    "runChecksAria": "Run connection checks again",
+    "copySummary": "Copy Discord summary",
+    "copySummaryAria": "Copy connection summary for support",
+    "copied": "Summary copied. Paste it into your support message.",
+    "copyFailed": "Could not copy the summary.",
+    "close": "Close",
+    "closeAria": "Close connection troubleshooter",
+    "checks": {
+      "serialDeviceAccess": "USB serial access",
+      "mdnsResolve": "Host name lookup",
+      "tcpPort": "Network port",
+      "tcpSiblingPorts": "Other ports on this host",
+      "udpPortBind": "UDP port",
+      "bleAdapter": "Bluetooth adapter"
+    },
+    "status": {
+      "ok": "OK",
+      "warn": "Warning",
+      "fail": "Failed",
+      "skipped": "Not checked"
+    },
+    "causes": {
+      "bleAdapterMissing": {
+        "title": "No Bluetooth adapter is available",
+        "fix": "Turn Bluetooth on, check that this computer has an adapter, and allow Bluetooth access for Mesh Client."
+      },
+      "bleHelperUnavailable": {
+        "title": "The Bluetooth helper is not running",
+        "fix": "Restart Mesh Client. If it keeps happening, reinstall or update the app."
+      },
+      "blePairingRequired": {
+        "title": "The radio needs to be paired first",
+        "fix": "Pair the radio in your system Bluetooth settings, then connect again."
+      },
+      "blePeripheralInUse": {
+        "title": "The radio is connected to another device",
+        "fix": "Disconnect the radio from your phone or other apps, then try again."
+      },
+      "bleScanBusy": {
+        "title": "Another Bluetooth scan is still running",
+        "fix": "Wait a few seconds for the scan to finish, then scan again."
+      },
+      "bleMacConflict": {
+        "title": "Two saved radios share the same address",
+        "fix": "Remove the duplicate saved radio and connect to the one you want."
+      },
+      "bleBondRecovery": {
+        "title": "Bluetooth bonding is being repaired",
+        "fix": "Wait for the repair to finish. If it stalls, unpair the radio in system settings and pair again."
+      },
+      "bleUnsupported": {
+        "title": "Bluetooth is not supported in this build",
+        "fix": "Use a USB or network connection, or install a build that includes Bluetooth support."
+      },
+      "pairingFailed": {
+        "title": "The pairing PIN or key was rejected",
+        "fix": "Check the PIN on the radio and try again. If it still fails, unpair and pair from the start."
+      },
+      "connectTimeout": {
+        "title": "The radio did not answer in time",
+        "fix": "Move closer to the radio, make sure it is powered on, and try again."
+      },
+      "serialPermission": {
+        "title": "This computer cannot open the USB serial port",
+        "fix": "On Linux, add your user to the dialout group and sign out and back in. In Flatpak, grant serial device access and restart the app."
+      },
+      "serialNoDevice": {
+        "title": "No USB serial device is plugged in",
+        "fix": "Check the USB cable and that the radio is powered on. Some cables only charge and do not carry data."
+      },
+      "tcpPortRefused": {
+        "title": "The radio refused the connection",
+        "fix": "Check the port number. The radio may be on a different port or the service may be turned off."
+      },
+      "tcpHostUnreachable": {
+        "title": "The radio's address did not respond",
+        "fix": "Check that the radio and this computer are on the same network and that the address is correct."
+      },
+      "mdnsUnresolved": {
+        "title": "The .local name did not resolve",
+        "fix": "Use the radio's IP address instead, or install Bonjour (Windows) or Avahi (Linux) for .local names."
+      },
+      "siblingPortOpen": {
+        "title": "The radio answers on port {{ports}} instead",
+        "fix": "Change the port in the connection settings to the one that answers, then connect again."
+      },
+      "udpPortInUse": {
+        "title": "UDP port is already in use",
+        "fix": "Close other apps or services that use this UDP port. Mesh Client's own listener can also show here."
+      },
+      "reconnectExhausted": {
+        "title": "Automatic reconnect gave up",
+        "fix": "Check the radio, then choose Connect to start a new attempt."
+      }
+    }
+  },
   "reachCheck": {
     "serverLabel": "Reach check server",
     "serverPlaceholder": "https://healthcheck.example.org",

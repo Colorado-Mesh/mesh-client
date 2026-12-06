@@ -1,0 +1,277 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { validateConnectionPreflightRequest } from '../../shared/connectionPreflight';
+import { REGISTERED_MESH_PROTOCOLS } from '../../shared/meshProtocol';
+import {
+  type ConnectionPreflightProbes,
+  registerConnectionPreflightIpcHandlers,
+  runConnectionPreflight,
+} from './connection-preflight-handlers';
+
+function baseProbes(overrides: Partial<ConnectionPreflightProbes> = {}): ConnectionPreflightProbes {
+  return {
+    platform: 'darwin',
+    env: {},
+    listSerialDevices: () => [],
+    canReadWrite: () => true,
+    lookupHost: vi.fn().mockResolvedValue(undefined),
+    probeTcp: vi.fn().mockResolvedValue('open'),
+    probeUdpBind: vi.fn().mockResolvedValue('free'),
+    ...overrides,
+  };
+}
+
+describe('validateConnectionPreflightRequest', () => {
+  it.each(REGISTERED_MESH_PROTOCOLS)('accepts a tcp target for %s', (protocol) => {
+    expect(
+      validateConnectionPreflightRequest({
+        protocol,
+        transport: 'tcp',
+        host: '10.0.0.5',
+        port: 4403,
+      }),
+    ).toEqual({ protocol, transport: 'tcp', host: '10.0.0.5', port: 4403 });
+  });
+
+  it('rejects unknown protocols, transports, and malformed hosts', () => {
+    expect(validateConnectionPreflightRequest({ protocol: 'nope', transport: 'tcp' })).toBeNull();
+    expect(
+      validateConnectionPreflightRequest({ protocol: 'meshcore', transport: 'carrier-pigeon' }),
+    ).toBeNull();
+    expect(
+      validateConnectionPreflightRequest({
+        protocol: 'meshcore',
+        transport: 'tcp',
+        host: 'evil host; rm -rf',
+      }),
+    ).toBeNull();
+    expect(validateConnectionPreflightRequest(null)).toBeNull();
+  });
+
+  it('treats a blank host as absent', () => {
+    expect(
+      validateConnectionPreflightRequest({ protocol: 'meshcom', transport: 'serial', host: '  ' }),
+    ).toEqual({ protocol: 'meshcom', transport: 'serial', host: undefined, port: undefined });
+  });
+});
+
+describe('runConnectionPreflight serial access', () => {
+  it('skips serial checks off Linux', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshtastic', transport: 'serial' },
+      baseProbes({ platform: 'win32' }),
+    );
+    expect(report.checks).toEqual([
+      { id: 'serial_device_access', status: 'skipped', code: 'not_applicable' },
+    ]);
+  });
+
+  it('warns when no USB serial device is present on Linux', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshtastic', transport: 'serial' },
+      baseProbes({ platform: 'linux' }),
+    );
+    expect(report.checks[0]).toMatchObject({ status: 'warn', code: 'no_serial_devices' });
+  });
+
+  it('fails with the dialout hint when devices exist but cannot be opened', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'serial' },
+      baseProbes({
+        platform: 'linux',
+        listSerialDevices: () => ['/dev/ttyACM0'],
+        canReadWrite: () => false,
+      }),
+    );
+    expect(report.checks[0]).toMatchObject({
+      status: 'fail',
+      code: 'serial_device_not_accessible',
+      detail: 'dialout',
+    });
+  });
+
+  it('uses the flatpak hint inside a Flatpak sandbox', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'serial' },
+      baseProbes({
+        platform: 'linux',
+        env: { FLATPAK_ID: 'org.coloradomesh.MeshClient' },
+        listSerialDevices: () => ['/dev/ttyUSB0'],
+        canReadWrite: () => false,
+      }),
+    );
+    expect(report.checks[0]).toMatchObject({ detail: 'flatpak' });
+  });
+});
+
+describe('runConnectionPreflight network targets', () => {
+  it.each(REGISTERED_MESH_PROTOCOLS)('reports an open port for %s', async (protocol) => {
+    const report = await runConnectionPreflight(
+      { protocol, transport: 'tcp', host: '10.0.0.5', port: 9000 },
+      baseProbes(),
+    );
+    expect(report.checks.find((c) => c.id === 'tcp_port')).toMatchObject({
+      status: 'ok',
+      code: 'tcp_port_open',
+      detail: '9000',
+    });
+  });
+
+  it('fails with a refused code when the port rejects the connection', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'tcp', host: '10.0.0.5', port: 5000 },
+      baseProbes({ probeTcp: vi.fn().mockResolvedValue('refused') }),
+    );
+    expect(report.checks.find((c) => c.id === 'tcp_port')).toMatchObject({
+      status: 'fail',
+      code: 'tcp_port_refused',
+    });
+  });
+
+  it('maps a timeout to host unreachable', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'tcp', host: '10.0.0.5', port: 5000 },
+      baseProbes({ probeTcp: vi.fn().mockResolvedValue('timeout') }),
+    );
+    expect(report.checks.find((c) => c.id === 'tcp_port')).toMatchObject({
+      code: 'tcp_host_unreachable',
+    });
+  });
+
+  it('suggests a sibling Meshtastic port when the chosen one is closed', async () => {
+    const probeTcp = vi.fn((_h: string, port: number) =>
+      Promise.resolve(port === 80 ? ('open' as const) : ('refused' as const)),
+    );
+    const report = await runConnectionPreflight(
+      { protocol: 'meshtastic', transport: 'tcp', host: '10.0.0.5', port: 4403 },
+      baseProbes({ probeTcp }),
+    );
+    expect(report.checks.find((c) => c.id === 'tcp_sibling_ports')).toMatchObject({
+      status: 'warn',
+      code: 'sibling_port_open',
+      openPorts: [80],
+    });
+  });
+
+  it('flags a .local host that does not resolve', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshtastic', transport: 'http', host: 'meshtastic.local' },
+      baseProbes({
+        platform: 'win32',
+        lookupHost: vi.fn().mockRejectedValue(new Error('ENOTFOUND')),
+      }),
+    );
+    expect(report.checks.find((c) => c.id === 'mdns_resolve')).toMatchObject({
+      status: 'fail',
+      code: 'mdns_unresolved',
+      detail: 'win32',
+    });
+  });
+
+  it('skips the mDNS check for plain IP hosts', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshtastic', transport: 'http', host: '192.168.1.20' },
+      baseProbes(),
+    );
+    expect(report.checks.find((c) => c.id === 'mdns_resolve')).toMatchObject({ status: 'skipped' });
+  });
+});
+
+describe('runConnectionPreflight UDP and BLE', () => {
+  it('warns that EXTUDP port 1799 is in use (possibly by this app)', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcom', transport: 'udp' },
+      baseProbes({ probeUdpBind: vi.fn().mockResolvedValue('in_use') }),
+    );
+    expect(report.checks[0]).toMatchObject({
+      id: 'udp_port_bind',
+      status: 'warn',
+      code: 'udp_port_in_use',
+      detail: '1799',
+    });
+  });
+
+  it('reports BLE readiness from the injected sidecar probe', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshtastic', transport: 'ble' },
+      baseProbes({
+        probeBleAdapter: vi.fn().mockResolvedValue({ ok: false, code: 'adapter_missing' }),
+      }),
+    );
+    expect(report.checks[0]).toEqual({
+      id: 'ble_adapter',
+      status: 'fail',
+      code: 'adapter_missing',
+    });
+  });
+
+  it('skips BLE when no adapter probe is wired', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'ble' },
+      baseProbes(),
+    );
+    expect(report.checks[0]).toMatchObject({ status: 'skipped', code: 'not_available' });
+  });
+});
+
+describe('registerConnectionPreflightIpcHandlers', () => {
+  function setup(probes: ConnectionPreflightProbes = baseProbes()) {
+    const handlers = new Map<string, (...args: unknown[]) => unknown>();
+    const assertIpcSender = vi.fn();
+    registerConnectionPreflightIpcHandlers({
+      ipcMain: {
+        handle: (channel, listener) => {
+          handlers.set(channel, listener as (...args: unknown[]) => unknown);
+        },
+      },
+      assertIpcSender,
+      createProbes: () => probes,
+      now: () => 1_700_000_000_000,
+    });
+    const invoke = handlers.get('connDiag:runPreflight');
+    if (!invoke) throw new Error('handler not registered');
+    return { invoke, assertIpcSender };
+  }
+
+  it('checks the sender and returns a report for a valid request', async () => {
+    const { invoke, assertIpcSender } = setup();
+    const result = await invoke(
+      {},
+      {
+        protocol: 'meshcore',
+        transport: 'tcp',
+        host: '10.0.0.5',
+        port: 5000,
+      },
+    );
+    expect(assertIpcSender).toHaveBeenCalledWith({}, 'connDiag:runPreflight');
+    expect(result).toMatchObject({ ok: true, report: { checkedAt: 1_700_000_000_000 } });
+  });
+
+  it('rejects invalid requests without running probes', async () => {
+    const probes = baseProbes();
+    const { invoke } = setup(probes);
+    const result = await invoke({}, { protocol: 'bogus', transport: 'tcp' });
+    expect(result).toEqual({ ok: false, error: 'invalid_request' });
+    expect(probes.probeTcp).not.toHaveBeenCalled();
+  });
+
+  it('returns a generic failure when a probe throws', async () => {
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    const { invoke } = setup(
+      baseProbes({ probeTcp: vi.fn().mockRejectedValue(new Error('boom')) }),
+    );
+    const result = await invoke(
+      {},
+      {
+        protocol: 'meshtastic',
+        transport: 'http',
+        host: '10.0.0.5',
+        port: 80,
+      },
+    );
+    expect(result).toEqual({ ok: false, error: 'failed' });
+    expect(debug).toHaveBeenCalled();
+    debug.mockRestore();
+  });
+});

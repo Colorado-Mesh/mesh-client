@@ -271,6 +271,18 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
+  // Connection preflight (read-only OS/host probes for the troubleshooter) — keep out of `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/connection-preflight-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'connection-preflight-handlers.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
   // Tray unread BGRA overlay — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,
