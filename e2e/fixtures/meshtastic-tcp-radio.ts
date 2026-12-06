@@ -15,6 +15,8 @@ export async function startMeshtasticTcpRadio(opts?: {
   const longName = opts?.longName ?? 'E2E Meshtastic';
   const shortName = opts?.shortName ?? 'E2E';
   const sockets = new Set<Socket>();
+  let acceptedConnections = 0;
+  let listening = false;
   const outboundTexts: string[] = [];
   let fromRadioId = 1;
   let lastWantConfigId: number | null = null;
@@ -146,6 +148,7 @@ export async function startMeshtasticTcpRadio(opts?: {
   };
 
   const server = createServer((socket) => {
+    acceptedConnections += 1;
     sockets.add(socket);
     socket.on('error', (err: NodeJS.ErrnoException) => {
       const code = err.code;
@@ -173,16 +176,30 @@ export async function startMeshtasticTcpRadio(opts?: {
     });
   });
 
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      resolve();
+  const listenOn = (port: number) =>
+    new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(port, '127.0.0.1', () => {
+        server.off('error', reject);
+        listening = true;
+        resolve();
+      });
     });
-  });
+  await listenOn(0);
   const addr = server.address();
   if (!addr || typeof addr === 'string') {
     throw new Error('meshtastic tcp radio: missing listen address');
   }
+  const stopListening = async () => {
+    if (!listening) return;
+    listening = false;
+    await new Promise<void>((resolve, reject) => {
+      server.close((err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+  };
 
   return {
     port: addr.port,
@@ -191,6 +208,30 @@ export async function startMeshtasticTcpRadio(opts?: {
     outboundTexts,
     get lastWantConfigId() {
       return lastWantConfigId;
+    },
+    /** Sockets accepted so far, across drops and restarts (reconnect assertions). */
+    get acceptedConnections() {
+      return acceptedConnections;
+    },
+    /** Live client sockets right now. */
+    get openConnections() {
+      return sockets.size;
+    },
+    /** Abruptly drop every client socket; the listener keeps accepting new connections. */
+    dropConnections() {
+      for (const s of sockets) s.destroy();
+      sockets.clear();
+    },
+    /** Stop accepting (and drop clients) so a reconnect sees ECONNREFUSED until `resumeListening`. */
+    async stopListening() {
+      for (const s of sockets) s.destroy();
+      sockets.clear();
+      await stopListening();
+    },
+    /** Re-listen on the same port after `stopListening` (same-port restart). */
+    async resumeListening() {
+      if (listening) return;
+      await listenOn(addr.port);
     },
     /** Test-only: fire the accepted-socket error handler (log sanitization / swallow checks). */
     emitSocketErrorForTests(err: NodeJS.ErrnoException) {
@@ -201,12 +242,7 @@ export async function startMeshtasticTcpRadio(opts?: {
     async close() {
       for (const s of sockets) s.destroy();
       sockets.clear();
-      await new Promise<void>((resolve, reject) => {
-        server.close((err) => {
-          if (err) reject(err);
-          else resolve();
-        });
-      });
+      await stopListening();
     },
   };
 }

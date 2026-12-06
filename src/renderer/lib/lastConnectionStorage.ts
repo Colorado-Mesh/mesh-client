@@ -30,6 +30,11 @@ export interface LastConnection {
    */
   bleRssi?: number;
   serialPortId?: string;
+  /** Radio hardware model from the last successful configure (display-only). */
+  manufacturerModel?: string;
+  /** USB identity of the serial port (display-only; reconnect keys off `serialPortId`). */
+  usbVendorId?: number;
+  usbProductId?: number;
 }
 
 function lastConnectionKey(protocol: MeshProtocol): string {

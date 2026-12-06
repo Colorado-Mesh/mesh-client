@@ -298,6 +298,16 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          const connectionPreflightPad = 'x'.repeat(600);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/connection-preflight-handlers.ts'),
+            [
+              'export function registerConnectionPreflightIpcHandlers() {',
+              `  return 'connDiag:bootstrap ${connectionPreflightPad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
           const trayUnreadPad = 'x'.repeat(200);
           fs.writeFileSync(
             path.join(fixture, 'src/main/trayUnreadDot.ts'),

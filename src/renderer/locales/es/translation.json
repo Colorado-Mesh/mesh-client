@@ -1730,7 +1730,10 @@
       "profilesDelete": "Eliminar",
       "profilesRenameAria": "Cambiar el nombre del perfil {{name}}",
       "bootstrapOnly": "Solo Bootstrap",
-      "bootstrapOnlyHint": "Desconecte esta interfaz una vez que haya descubierto suficiente conexión automática de los servidores Backbone/TCP (requiere un límite de conexión → automática de red > 0)."
+      "bootstrapOnlyHint": "Desconecte esta interfaz una vez que haya descubierto suficiente conexión automática de los servidores Backbone/TCP (requiere un límite de conexión → automática de red > 0).",
+      "rfBitrate": "Velocidad de bits ≈ {{rate}}",
+      "rfTxQueue": "Cola TX {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "Cola TX {{used}}/{{max}} (casi llena)"
     },
     "reticulumPeers": {
       "hops": "Saltos",
@@ -1965,7 +1968,8 @@
       "takRemoteWithHost": "{{state}} ({{host}})",
       "meshcomNetworkTime": "Hora de la red {{time}} ({{age}})",
       "meshcomNetworkTimeJustNow": "ahora mismo",
-      "meshcomNetworkTimeAgeMinutes": "Hace {{count}} min"
+      "meshcomNetworkTimeAgeMinutes": "Hace {{count}} min",
+      "reconnectAttempt": "Reconectando · intento {{attempt}} de {{max}}"
     },
     "disconnectAll": "Desconectar radio y MQTT",
     "disconnectRadioGroup": "Desconectar radio",
@@ -2043,7 +2047,38 @@
     "coloradoServerNote": "Colorado Mesh es para los usuarios de la red mesh de la zona de Colorado. Elige a continuación el código IATA de tu aeropuerto local para el prefijo del tema MQTT.",
     "savedDevicesConnected": "Conectado",
     "savedDevicesConnectedAria": "{{name}} es la conexión activa",
-    "blePickerEmpty": "No se encontraron dispositivos BLE. Vuelve a intentar la conexión o comprueba que la radio esté encendida y anunciándose."
+    "blePickerEmpty": "No se encontraron dispositivos BLE. Vuelve a intentar la conexión o comprueba que la radio esté encendida y anunciándose.",
+    "model": "Modelo",
+    "txQueue": "cola de transmisión",
+    "savedDevicesLastUsed": "Usado por última vez {{when}}",
+    "savedDevicesRssi": "Última señal {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Progreso de la conexión",
+      "done": "Hecho:",
+      "scanning": "encontrar dispositivo",
+      "connecting": "Abrir enlace",
+      "pairing": "Par",
+      "configuring": "Configurar"
+    },
+    "mqttActivity": {
+      "rx": "Recibido {{count}}",
+      "tx": "Enviado {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Sin TLS",
+      "lastRx": "último mensaje {{when}}",
+      "zeroRxAdvisory": "Conectado con el corredor pero aún no han llegado mensajes. Verifique el prefijo del tema, las credenciales y permisos del corredor y que su región o canal tenga tráfico activo."
+    },
+    "reticulumSidecarUnresponsive": "La pila Reticulum no responde.",
+    "reticulumSidecarUnresponsiveSince": "La pila Reticulum no ha respondido desde {{when}}.",
+    "savedDevicesBadge": {
+      "inUse": "En uso por {{protocols}}",
+      "windowsUnpaired": "No emparejado en Windows. Empareje la radio nuevamente para volver a conectarla.",
+      "windowsNeedsRepair": "Windows necesita emparejar esta radio nuevamente antes de poder volver a conectarse.",
+      "reconnectingRetry": "Reconectando · intento {{attempt}} de {{max}} · siguiente en {{seconds}} s",
+      "exhausted": "Se detuvo después de {{max}} intentos. Verifique que la radio esté encendida y dentro del alcance, luego presione Reconectar.",
+      "lastFailure": "Último intento fallido: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "No se han podido cargar los miembros: {{message}}",
@@ -9786,5 +9821,191 @@
     "receiveHint": "Obtén un archivo desde la carpeta compartida rncp de este peer.",
     "noDestination": "Aún no hay una dirección de recepción rncp guardada para {{name}}. Pégala en Remote → Transfer o pídeles que la compartan en el chat.",
     "panelUnavailable": "Reticulum Remote no está disponible. Activa Reticulum y su panel Remote en App → Protocols."
+  },
+  "connectionTroubleshooter": {
+    "open": "Solucionar problemas",
+    "openAria": "Solucionador de problemas de conexión abierta",
+    "idleTitle": "¿Tienes problemas para conectarte?",
+    "idleBody": "Ejecute comprobaciones de solo lectura en esta computadora y copie un resumen para obtener asistencia.",
+    "modalTitle": "Solucionador de problemas de conexión",
+    "modalIntro": "Estas comprobaciones solo leen el estado de esta computadora. No se cambia ni se envía nada a ninguna parte.",
+    "causesHeading": "Causas probables",
+    "noCauses": "No se encontraron causas probables.",
+    "reconnect": {
+      "attempt": "Reconectando: intente {{attempt}} de {{max}}"
+    },
+    "capture": {
+      "heading": "Captura de depuración",
+      "idle": "Antes de reproducir un problema de conexión, capture la depuración de la conexión durante 10 minutos. Sólo los detalles de la conexión van al archivo de registro y la captura se detiene por sí sola.",
+      "active": "La captura de depuración de la conexión está activa hasta el {{time}}. Reproduzca el problema ahora y luego exporte un paquete de soporte.",
+      "done": "Líneas de depuración de conexión {{count}} capturadas. Adjunte el paquete de soporte a su informe.",
+      "start": "Capturar depuración de conexión (10 min)",
+      "startAria": "Iniciar captura de depuración de conexión de 10 minutos",
+      "failed": "No se pudo iniciar la captura de depuración de la conexión.",
+      "extend": "Ampliar la captura 10 min.",
+      "extendAria": "Ampliar la captura de depuración de conexión en 10 minutos"
+    },
+    "checksHeading": "cheques",
+    "running": "De cheques...",
+    "preflightUnavailable": "Las comprobaciones de anfitrión no están disponibles en este momento.",
+    "noTarget": "Conéctese a esta radio una vez para que los controles sepan dónde buscar.",
+    "runChecks": "Ejecutar comprobaciones nuevamente",
+    "runChecksAria": "Ejecute comprobaciones de conexión nuevamente",
+    "copySummary": "Copiar resumen Discord",
+    "copySummaryAria": "Copie el resumen de conexión para obtener soporte",
+    "copied": "Resumen copiado. Pégalo en tu mensaje de soporte.",
+    "copyFailed": "No se pudo copiar el resumen.",
+    "close": "Cerca",
+    "closeAria": "Cerrar solucionador de problemas de conexión",
+    "checks": {
+      "serialDeviceAccess": "USB acceso serie",
+      "mdnsResolve": "Búsqueda de nombre de host",
+      "tcpPort": "Puerto de red",
+      "tcpSiblingPorts": "Otros puertos en este host",
+      "udpPortBind": "Puerto UDP",
+      "bleAdapter": "adaptador bluetooth",
+      "serialGroupMembership": "USB grupo de serie",
+      "bleDbus": "Servicio Bluetooth (D-Bus)"
+    },
+    "status": {
+      "ok": "DE ACUERDO",
+      "warn": "Advertencia",
+      "fail": "Fallido",
+      "skipped": "No comprobado"
+    },
+    "causes": {
+      "bleAdapterMissing": {
+        "title": "No hay adaptador Bluetooth disponible",
+        "fix": "Encienda Bluetooth, verifique que esta computadora tenga un adaptador y permita el acceso de Bluetooth para Mesh Client."
+      },
+      "bleHelperUnavailable": {
+        "title": "El asistente de Bluetooth no se está ejecutando",
+        "fix": "Reinicie el cliente Mesh. Si sigue sucediendo, reinstale o actualice la aplicación."
+      },
+      "blePairingRequired": {
+        "title": "La radio debe emparejarse primero",
+        "fix": "Empareje la radio en la configuración Bluetooth de su sistema y luego conéctela nuevamente."
+      },
+      "blePeripheralInUse": {
+        "title": "La radio está conectada a otro dispositivo.",
+        "fix": "Desconecta la radio de tu teléfono u otras aplicaciones y vuelve a intentarlo."
+      },
+      "bleScanBusy": {
+        "title": "Todavía se está ejecutando otro escaneo de Bluetooth",
+        "fix": "Espere unos segundos hasta que finalice el escaneo y luego escanee nuevamente."
+      },
+      "bleMacConflict": {
+        "title": "Dos radios guardadas comparten la misma dirección",
+        "fix": "Elimine la radio guardada duplicada y conéctese a la que desee."
+      },
+      "bleBondRecovery": {
+        "title": "Se está reparando la vinculación de Bluetooth",
+        "fix": "Espere a que finalice la reparación. Si se bloquea, desempareje la radio en la configuración del sistema y vuelva a vincularla."
+      },
+      "bleUnsupported": {
+        "title": "Bluetooth no es compatible con esta compilación",
+        "fix": "Utilice un USB o una conexión de red, o instale una compilación que incluya soporte para Bluetooth."
+      },
+      "pairingFailed": {
+        "title": "El PIN o clave de emparejamiento fue rechazado",
+        "fix": "Verifique el PIN en la radio y vuelva a intentarlo. Si aún falla, desempareje y empareje desde el principio."
+      },
+      "connectTimeout": {
+        "title": "La radio no respondió a tiempo.",
+        "fix": "Acérquese a la radio, asegúrese de que esté encendida y vuelva a intentarlo."
+      },
+      "serialPermission": {
+        "title": "Esta computadora no puede abrir el puerto serie USB",
+        "fix": "En Linux, agregue su usuario al grupo de acceso telefónico, cierre sesión y vuelva a iniciar sesión. En Flatpak, otorgue acceso al dispositivo serie y reinicie la aplicación."
+      },
+      "serialNoDevice": {
+        "title": "No hay ningún dispositivo serie USB conectado",
+        "fix": "Verifique el cable USB y que la radio esté encendida. Algunos cables sólo cargan y no transportan datos."
+      },
+      "tcpPortRefused": {
+        "title": "La radio rechazó la conexión.",
+        "fix": "Verifique el número de puerto. Es posible que la radio esté en un puerto diferente o que el servicio esté apagado."
+      },
+      "tcpHostUnreachable": {
+        "title": "La dirección de la radio no respondió.",
+        "fix": "Verifique que la radio y esta computadora estén en la misma red y que la dirección sea correcta."
+      },
+      "mdnsUnresolved": {
+        "title": "El nombre .local no se resolvió",
+        "fix": "Utilice la dirección IP de la radio en su lugar o instale Bonjour (Windows) o Avahi (Linux) para nombres .local."
+      },
+      "siblingPortOpen": {
+        "title": "La radio responde en el puerto {{ports}} en su lugar.",
+        "fix": "Cambie el puerto en la configuración de conexión al que responda, luego conéctese nuevamente."
+      },
+      "udpPortInUse": {
+        "title": "El puerto UDP ya está en uso",
+        "fix": "Cierre otras aplicaciones o servicios que utilicen este puerto UDP. El propio oyente de Mesh Client también puede mostrarse aquí."
+      },
+      "reconnectExhausted": {
+        "title": "La reconexión automática se rindió",
+        "fix": "Verifique la radio, luego elija Conectar para iniciar un nuevo intento."
+      },
+      "bleDbusUnreachable": {
+        "title": "El servicio Bluetooth no es accesible.",
+        "fix": "Inicie el servicio Bluetooth (por ejemplo systemctl start bluetooth) y verifique que esta aplicación pueda comunicarse con el bus del sistema."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} está usando el puerto serie USB",
+        "fix": "Primero desconecte el otro protocolo o cámbielo. Una radio USB solo puede estar abierta en un lugar."
+      },
+      "serialDualPort": {
+        "title": "Este adaptador muestra dos puertos serie.",
+        "fix": "Elija el puerto de datos de la radio. Si es el incorrecto, elija el otro puerto en la lista de serie."
+      },
+      "rnsdExternalRunning": {
+        "title": "Otro programa Reticulum se está ejecutando en esta computadora",
+        "fix": "Detenga el rnsd del sistema o comparta su instancia, para que no contenga la red o los puertos serie que Mesh Client necesita."
+      },
+      "mqttAuthFailed": {
+        "title": "El broker MQTT rechazó el inicio de sesión",
+        "fix": "Revisa el usuario y la contraseña de MQTT en los ajustes de MQTT. Los brokers públicos suelen requerir un usuario concreto, o ninguno."
+      },
+      "mqttTlsFailed": {
+        "title": "Falló la conexión segura (TLS) con el broker MQTT",
+        "fix": "Comprueba que TLS esté activado solo si el puerto del broker lo admite (normalmente 8883) y que el certificado del broker sea válido."
+      },
+      "mqttBrokerUnreachable": {
+        "title": "No se puede contactar con el broker MQTT",
+        "fix": "Revisa la dirección y el puerto del broker, y que este equipo tenga conexión. Un firewall o una VPN también pueden bloquear MQTT."
+      },
+      "mqttBrokerError": {
+        "title": "El broker MQTT informó de un error",
+        "fix": "Abre el panel de registro para ver el mensaje del broker. Desconecta y vuelve a conectar MQTT, y revisa los ajustes del broker."
+      }
+    },
+    "actionFailed": "Esa solución no funcionó. Pruebe los pasos anteriores manualmente.",
+    "actions": {
+      "repairDevice": "Retire y vuelva a emparejar esta radio",
+      "clearBleHold": "Borrar la retención de reparación de Bluetooth",
+      "switchToSiblingPort": "Utilice el puerto que responde",
+      "reselectSerial": "Elija un puerto serie USB",
+      "switchProtocolTab": "Ir al protocolo usando el puerto.",
+      "restartReticulumStack": "Reinicie la pila Reticulum"
+    },
+    "host": {
+      "logSummary": "Registro reciente: {{errors}} errores y {{warnings}} advertencias. Abra el panel Registro y elija Analizar para obtener más detalles.",
+      "snapshotWarnings": "Problemas marcados con instantáneas de soporte: {{count}}. Incluya un paquete de soporte en su informe."
+    },
+    "report": {
+      "heading": "Reportar este problema",
+      "stepCapture": "Inicie la captura de depuración de conexión anterior.",
+      "stepReproduce": "Reproduzca el problema mientras la captura está activa.",
+      "stepExport": "Exportar para GitHub desde la aplicación, soporte.",
+      "stepAttach": "Adjunte el zip a su informe y pegue el resumen Discord."
+    },
+    "exportPrompt": {
+      "title": "Es posible que esta exportación no incluya la depuración de la conexión.",
+      "body": "Los problemas de conexión requieren una captura de depuración: inicie una captura de 10 minutos, reproduzca el problema y luego exporte nuevamente.",
+      "startCapture": "Iniciar captura",
+      "startCaptureAria": "Inicie la captura de depuración de conexión de 10 minutos antes de exportar",
+      "exportAnyway": "Exportar de todos modos",
+      "exportAnywayAria": "Exportar el paquete de soporte sin una captura de depuración de conexión"
+    }
   }
 }

@@ -366,6 +366,8 @@ export const connectionSurface: SettingsSearchSurface = {
       'read-only active-endpoint label on a saved-devices row while connected',
     'connectionPanel.battery': 'read-only connected-radio value',
     'connectionPanel.firmware': 'read-only connected-radio value',
+    'connectionPanel.model': 'read-only connected-radio value',
+    'connectionPanel.txQueue': 'read-only connected-radio value',
     'connectionPanel.lastData': 'read-only connected-radio value',
     'connectionPanel.myNode': 'read-only connected-radio value',
     'connectionPanel.from': 'read-only connected-MQTT value',

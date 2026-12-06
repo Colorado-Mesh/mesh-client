@@ -281,6 +281,7 @@ import {
 import { registerMeshtasticSerialDisconnectTarget } from '../lib/serialDisconnectRouter';
 import {
   captureSerialIdentityForRediscovery,
+  startSerialBackoffNudge,
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import { getSerialOpenHold, releasePublishedSerialOpenHold } from '../lib/serialPortClaim';
@@ -730,7 +731,7 @@ export function useMeshtasticRuntime() {
   const meshtasticDeferredReconnectRef = useRef(false);
   /** Single-owner reconnect scheduler (shared MeshCore/Meshtastic invariant). */
   const meshtasticRfReconnectRef = useRef(
-    createRfReconnectController({ logTag: 'useMeshtasticRuntime' }),
+    createRfReconnectController({ logTag: 'useMeshtasticRuntime', protocol: 'meshtastic' }),
   );
   /** After one BLE reconnect budget cycle, stop auto-reconnect until user/power clears. */
   const meshtasticBleReconnectExhaustedRef = useRef(createBleReconnectExhaustLatch());
@@ -2614,6 +2615,7 @@ export function useMeshtasticRuntime() {
     let openedDriverIdentityId: string | undefined;
     await runLoraRfReconnectAttempt({
       logTag: 'useMeshtasticRuntime',
+      protocol: 'meshtastic',
       controller: meshtasticRfReconnectRef.current,
       getParams: () => connectionParamsRef.current,
       getTransportType: (p) => p.type,
@@ -2674,6 +2676,15 @@ export function useMeshtasticRuntime() {
           connectionLoss: true,
         }));
       },
+      // USB radio re-enumerated mid-backoff: run the attempt now instead of waiting it out.
+      onBackoffStart: ({ params, wake }) =>
+        params.type === 'serial'
+          ? startSerialBackoffNudge({
+              port: params.serialPort ?? null,
+              portId: params.lastSerialPortId,
+              onReappeared: wake,
+            })
+          : undefined,
       overlapCheck: 'beforeOpening',
       disconnectIdentity: (identityId) => connectionDriver.disconnect(identityId),
       onMissingParams: () => {

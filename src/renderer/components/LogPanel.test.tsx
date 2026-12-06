@@ -57,6 +57,45 @@ describe('LogPanel accessibility', () => {
   });
 });
 
+describe('LogPanel connection debug capture', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(window.electronAPI.log.getRecentLines).mockResolvedValue([]);
+    vi.mocked(window.electronAPI.log.onLine).mockReturnValue(() => {});
+  });
+
+  it('starts a 10 minute capture from the Log panel', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.electronAPI.log.getConnectionDebugCaptureStatus).mockResolvedValue({
+      active: false,
+      startedAtMs: null,
+      untilMs: null,
+      linesCaptured: 0,
+    });
+    render(<LogPanel />);
+    await act(async () => {});
+    await user.click(
+      screen.getByRole('button', { name: 'Start 10 minute connection debug capture' }),
+    );
+    expect(window.electronAPI.log.startConnectionDebugCapture).toHaveBeenCalled();
+  });
+
+  it('shows the remaining window and offers to extend it while active', async () => {
+    vi.mocked(window.electronAPI.log.getConnectionDebugCaptureStatus).mockResolvedValue({
+      active: true,
+      startedAtMs: Date.now(),
+      untilMs: Date.now() + 600_000,
+      linesCaptured: 0,
+    });
+    render(<LogPanel />);
+    await act(async () => {});
+    expect(
+      await screen.findByRole('button', { name: 'Extend connection debug capture by 10 minutes' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/capture is on until/i)).toBeInTheDocument();
+  });
+});
+
 describe('LogPanel filtering / resize / virtualization', () => {
   beforeEach(() => {
     localStorage.clear();

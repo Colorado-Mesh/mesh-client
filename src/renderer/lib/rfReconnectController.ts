@@ -10,12 +10,21 @@
  * scheduled attempt N+1 (~30ms later).
  */
 
+import type { MeshProtocol } from '@/shared/meshProtocol';
+
+import { setReconnectProgress } from '../stores/connectionDiagnosticsStore';
+
 export type RfReconnectPhase = 'idle' | 'backoff' | 'opening';
 export interface RfReconnectControllerOptions {
   /** Prefix for console.debug lines (e.g. useMeshcoreRuntime). */
   logTag: string;
   /** Optional inject for tests (default queueMicrotask). */
   scheduleMicrotask?: (fn: () => void) => void;
+  /**
+   * Clears this protocol's reconnect progress in the diagnostics store when the cycle ends by
+   * success or cancel. Exhaustion keeps it (the "gave up" badge reads it).
+   */
+  protocol?: MeshProtocol;
 }
 
 export interface RfReconnectLinkLostResult {
@@ -82,6 +91,9 @@ export function createRfReconnectController(
 ): RfReconnectController {
   const logTag = options.logTag;
   const scheduleMicrotask = options.scheduleMicrotask ?? queueMicrotask;
+  const clearProgress = (): void => {
+    if (options.protocol) setReconnectProgress(options.protocol, null);
+  };
 
   let phase: RfReconnectPhase = 'idle';
   let generation = 0;
@@ -134,6 +146,7 @@ export function createRfReconnectController(
       attempt = 0;
       phase = 'idle';
       schedulePending = false;
+      clearProgress();
     },
 
     markSuccess(): void {
@@ -142,6 +155,7 @@ export function createRfReconnectController(
       attemptActive = false;
       attempt = 0;
       phase = 'idle';
+      clearProgress();
     },
 
     markExhausted(): void {

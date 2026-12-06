@@ -136,7 +136,7 @@ Named catalog: [`meshcomGrcGroups.ts`](../../src/renderer/lib/meshcom/meshcomGrc
 
 **Transport badges:** Incoming MeshCom bubbles show text **RF** or **GW** (not Meshtastic Wifi/Globe icons). GW comes from phone APRS `viaServer` (hop bit `0x80`) or KISS RX meta `gatewayRelay` (`snr===0 && rssi===99`), stored as `receivedVia: 'network'`; otherwise `'rf'`. Tooltips: “Received via RF” / “Received via gateway”.
 
-**DM delivery:** `hasChannelDeliveryAck: true`. On transports that can emit peer delivery ACKs (**BLE** phone `0x41`, **KISS/TCP** `ackNN`), outbound DMs stay `sending` until `meshcomRoutingAckSideEffects` settles the row or a ~6 minute timeout. **EXTUDP** and **USB serial** have no peer-delivery ACK on the wire — DMs ack on wire accept there. Firmware message ids are `((gwId & 0x3FFFFF) << 10) | (node_msgid & 0x3FF)` (`loop_functions.cpp` / `msgid_counter.h`); KISS returns the assigned id in `TX_RESULT`, BLE ACKs reference the full id or the low `{NNN}` suffix. ALL/GRC ack on wire accept on every transport.
+**DM delivery:** `hasChannelDeliveryAck: true`. On transports that can emit peer delivery ACKs (**BLE** phone `0x41`, **KISS/TCP** `ackNN`), outbound DMs stay `sending` until `meshcomRoutingAckSideEffects` settles the row or a ~6 minute timeout. **EXTUDP** and **USB serial** have no peer-delivery ACK the client consumes — DMs ack on wire accept there. Firmware `v4.41a` adds EXTUDP `{"type":"msgid",…}` (id assigned to a sent `msg`) and `{"type":"ack","msg_id","status",…}` datagrams; `parseMeshcomExtUdp` drops them (unknown type) until EXTUDP delivery tracking is wired. Firmware message ids are `((gwId & 0x3FFFFF) << 10) | (node_msgid & 0x3FF)` (`loop_functions.cpp` / `msgid_counter.h`); KISS returns the assigned id in `TX_RESULT`, BLE ACKs reference the full id or the low `{NNN}` suffix. ALL/GRC ack on wire accept on every transport.
 
 ## MHEARD
 
@@ -148,7 +148,15 @@ BLE HELLO `TYP` **MH** JSON and serial `--mheard` rows parse into `node_info` / 
 
 ## Firmware release watch
 
-`pnpm run update` runs `check_meshcom_upstream` against [icssw-org/MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware) published releases (`MESHCOM_UPSTREAM_WATCH_ENTRIES` in `scripts/update.sh`). On a newer tag, review EXTUDP/BLE/serial wire sources and country profiles, then bump `reviewed-ref` (and [`MESHCOM_FIRMWARE_REVIEWED_REF`](../../src/shared/meshcomConstants.ts)). That pin is for maintainers only — it does not drive the in-app “latest” fetch.
+`pnpm run update` runs `check_meshcom_upstream` against [icssw-org/MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware) published releases (`MESHCOM_UPSTREAM_WATCH_ENTRIES` in `scripts/update.sh`). On a newer tag, review EXTUDP/BLE/serial wire sources and country profiles, then bump `reviewed-ref`. That pin is for maintainers only — it does not drive the in-app “latest” fetch.
+
+**Reviewed at `v4.41a`** (wire-compatible; no client changes required):
+
+- **Serial:** the console ignores UART input while the node transmits on LoRa and discards what arrived at TX end; lines with control bytes or invalid UTF-8 are dropped whole (`SER-JUNK-01`, `serial_line_guard.h`). Client lines (printable/UTF-8 + CRLF) pass, but a command sent during a beacon/relay TX can be lost — refresh paths (`--info` / `--wx`) already tolerate a missing reply.
+- **Phone session:** one phone session at a time across BLE and the new LAN **AppLink** WebSocket; the newest authenticated session wins and the other transport is closed (`phone_link.h`). A MeshCom phone app on AppLink can bump a mesh-client BLE session and vice versa.
+- **BLE phone frames:** layout unchanged (`phone_frame.h`); malformed or truncated frames are now dropped instead of over-read.
+- **Country:** `EU` (0) is retired and runs as `EU8` (same freq/SF/BW). UK/UK8 nRF52 CR and the EA preamble changed — neither is modeled in `meshcomCountryProfiles.ts`.
+- **EXTUDP:** `msg` cap still 150 bytes; new `ack` / `msgid` / `reg` datagrams (see DM delivery).
 
 **Connection firmware line:** BLE companion JSON reports spaced `FWVER` (`4.40 a`) plus TYP `IS1` `BDATE` (`YYYYMMDD-HHMMSS`); serial `--info` prints `--MeshCom 4.40a (build: …)`. [`formatMeshcomInstalledFirmware`](../../src/renderer/lib/meshcom/meshcomHwIds.ts) maps those into the same shape as [MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware/releases) tags (`4.40a.11.22`), not the raw BDATE stamp.
 

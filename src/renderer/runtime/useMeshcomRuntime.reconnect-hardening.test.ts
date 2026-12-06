@@ -65,13 +65,12 @@ describe('useMeshcomRuntime reconnect hardening (regression)', () => {
   });
 
   it('retires the lost BLE transport before reconnect open and owns in-flight clear', () => {
-    const body = extractUseCallbackBody(SOURCE, 'attemptReconnect');
+    const body = extractUseCallbackBody(SOURCE, 'attemptMeshcomReconnect');
     expect(body).toMatch(
       /params\.rfType === 'ble'[\s\S]*?disconnectTransport\(lostTransportId\)[\s\S]*?openMeshComTransport/,
     );
-    expect(body).toMatch(
-      /reconnectOpenOwnerGenRef\.current === openGen[\s\S]*?reconnectOpenInFlightRef\.current = false/,
-    );
+    // The runner clears the shared in-flight marker in its finally.
+    expect(body).toMatch(/connectInFlight:[\s\S]*?reconnectOpenInFlightRef\.current = v/);
   });
 
   it('prepareRfConnect preserve keeps ZapOff armed (reconnecting + connectionLoss)', () => {
@@ -82,8 +81,10 @@ describe('useMeshcomRuntime reconnect hardening (regression)', () => {
   });
 
   it('exhaust keeps connectionLoss for non-serial so ZapOff stays until dismiss/recover', () => {
-    const body = extractUseCallbackBody(SOURCE, 'attemptReconnect');
-    expect(body).toMatch(/rfReconnectRef\.current\.markExhausted\(\);[\s\S]*?connectionLoss: true/);
+    const body = extractUseCallbackBody(SOURCE, 'attemptMeshcomReconnect');
+    expect(body).toMatch(
+      /onExhausted: async[\s\S]*?status: 'disconnected',[\s\S]*?connectionLoss: true/,
+    );
   });
 
   it('exports power suspend/resume and skips resume on explicit disconnect', () => {
@@ -98,5 +99,36 @@ describe('useMeshcomRuntime reconnect hardening (regression)', () => {
     expect(SOURCE).toContain('shouldStartOwner');
     const attemptBody = extractUseCallbackBody(SOURCE, 'attemptReconnect');
     expect(attemptBody).toContain('onLinkLost()');
+  });
+
+  it('records the opened serial port on connect, auto-connect, and reconnect', () => {
+    const connectBody = extractUseCallbackBody(SOURCE, 'connect');
+    expect(connectBody).toMatch(
+      /lastOpenedSerialPortRef\.current =\s*type === 'serial' \? openedMeshcomSerialPort\(opened\.handle\) : null/,
+    );
+    const autoBody = extractUseCallbackBody(SOURCE, 'connectAutomatic');
+    expect(autoBody).toContain(
+      'lastOpenedSerialPortRef.current = openedMeshcomSerialPort(opened.handle)',
+    );
+    expect(
+      SOURCE.match(/lastOpenedSerialPortRef\.current = openedMeshcomSerialPort\(/g)?.length,
+    ).toBe(2);
+  });
+
+  it('stops serial rediscovery and forgets the port on fresh connect, disconnect, and unmount', () => {
+    const prepareBody = extractUseCallbackBody(SOURCE, 'prepareRfConnect');
+    expect(prepareBody).toMatch(
+      /if \(!opts\?\.preserveReconnectState\) \{[\s\S]*?stopSerialRediscovery\(\);[\s\S]*?lastOpenedSerialPortRef\.current = null;/,
+    );
+    const finalizeBody = extractUseCallbackBody(SOURCE, 'finalizeDriverDisconnect');
+    expect(finalizeBody).toContain('stopSerialRediscovery();');
+    expect(finalizeBody).toContain('lastOpenedSerialPortRef.current = null;');
+    expect(SOURCE).toContain('useEffect(() => stopSerialRediscovery, [stopSerialRediscovery]);');
+  });
+
+  it('ignores a rediscovered port once the session has moved on', () => {
+    expect(SOURCE).toMatch(
+      /onFound: \(port\) => \{\s*serialRediscoveryStopRef\.current = null;[\s\S]*?explicitDisconnectRef\.current \|\|[\s\S]*?connectionParamsRef\.current\?\.rfType !== 'serial'[\s\S]*?return;[\s\S]*?persistSerialPortIdentity\(port\)/,
+    );
   });
 });

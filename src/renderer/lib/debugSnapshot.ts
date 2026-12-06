@@ -1,6 +1,7 @@
 import type { RendererLivenessSnapshot } from '@/shared/electron-api.types';
 
 import { isMeshcoreRoomChatMessage } from '../hooks/meshcore/meshcoreHookPreamble';
+import { useConnectionDiagnosticsStore } from '../stores/connectionDiagnosticsStore';
 import type { ConnectionStatus } from '../stores/connectionStore';
 import { getConnection } from '../stores/connectionStore';
 import { useIdentityStore } from '../stores/identityStore';
@@ -17,6 +18,10 @@ import {
 import { chatReadOrderMs, isChatReadOrderPoisoned } from './chatReceiveOrder';
 import { computeChannelUnreadCounts, filterRegularChatMessages } from './chatUnreadCounts';
 import { type CoiMemorySnapshot, getCoiMemorySnapshot } from './coiMemorySampler';
+import {
+  buildConnectionTraceForSnapshot,
+  type ConnectionTraceSnapshot,
+} from './connectionTroubleshooter';
 import {
   type DebugSnapshotMeshcoreRadioContext,
   getDebugSnapshotMeshcoreRadioContext,
@@ -189,6 +194,8 @@ export interface DebugSnapshotWarning {
 export interface DebugSnapshot {
   capturedAt: string;
   legend: string;
+  /** Bounded connection trace per protocol; see `connectionTroubleshooter.ts`. Absent in older snapshots. */
+  connectionTrace?: ConnectionTraceSnapshot;
   sessionSummary: {
     meshtastic: DebugSessionSummary;
     meshcore: DebugSessionSummary;
@@ -705,6 +712,9 @@ function buildDebugSnapshotBase(
   return {
     capturedAt: new Date().toISOString(),
     legend: DEBUG_SNAPSHOT_ID_LEGEND,
+    connectionTrace: buildConnectionTraceForSnapshot(
+      useConnectionDiagnosticsStore.getState().byProtocol,
+    ),
     sessionSummary: {
       meshtastic: toSessionSummary(meshtastic),
       meshcore: toSessionSummary(meshcore),

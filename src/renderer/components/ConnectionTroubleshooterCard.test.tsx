@@ -1,0 +1,329 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { axe } from 'vitest-axe';
+
+import type {
+  ConnectionPreflightReport,
+  ConnectionPreflightResult,
+} from '@/shared/connectionPreflight';
+import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
+
+import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
+import { registerTroubleshooterActions } from '../lib/connectionTroubleshooterActions';
+import {
+  recordGattIssue,
+  resetProtocolConnectionDiagnostics,
+  setReconnectProgress,
+} from '../stores/connectionDiagnosticsStore';
+import { ConnectionTroubleshooterCard } from './ConnectionTroubleshooterCard';
+
+const CHECKED: ConnectionPreflightReport = {
+  platform: 'linux',
+  checkedAt: 1,
+  checks: [
+    { id: 'serial_device_access', status: 'warn', code: 'no_serial_devices' },
+    { id: 'tcp_port', status: 'skipped', code: 'not_applicable' },
+  ],
+};
+
+function installPreflight(result: ConnectionPreflightResult): Mock {
+  const runPreflight = vi.fn().mockResolvedValue(result);
+  window.electronAPI = {
+    connectionPreflight: { runPreflight },
+    getPlatform: () => 'linux',
+    bleCoexistence: { getState: vi.fn().mockResolvedValue({ scanOwner: null }) },
+    reticulum: {
+      detectSystemInstance: vi.fn().mockResolvedValue({ running: false, serialPorts: [] }),
+    },
+    log: {
+      getRecentLines: vi.fn().mockResolvedValue([]),
+      getConnectionDebugCaptureStatus: vi.fn().mockResolvedValue({
+        active: false,
+        startedAtMs: null,
+        untilMs: null,
+        linesCaptured: 0,
+      }),
+    },
+    clearGattBondRecoveryExclusive: vi.fn().mockResolvedValue(undefined),
+  } as unknown as typeof window.electronAPI;
+  return runPreflight;
+}
+
+describe('ConnectionTroubleshooterCard', () => {
+  beforeEach(() => {
+    for (const p of REGISTERED_MESH_PROTOCOLS) resetProtocolConnectionDiagnostics(p);
+    installPreflight({ ok: true, report: CHECKED });
+  });
+
+  afterEach(() => {
+    // Unmount before resetting the store so the card does not re-render mid-reset.
+    cleanup();
+    for (const p of REGISTERED_MESH_PROTOCOLS) resetProtocolConnectionDiagnostics(p);
+    vi.restoreAllMocks();
+  });
+
+  it.each(REGISTERED_MESH_PROTOCOLS)(
+    'shows only the compact Troubleshoot entry when %s is connected with no causes',
+    (protocol) => {
+      render(<ConnectionTroubleshooterCard protocol={protocol} connected target={null} />);
+      expect(screen.queryByRole('heading')).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Open connection troubleshooter' }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it.each(REGISTERED_MESH_PROTOCOLS)('offers the checks while %s is disconnected', (protocol) => {
+    render(<ConnectionTroubleshooterCard protocol={protocol} connected={false} target={null} />);
+    expect(screen.getByRole('heading', { name: 'Having trouble connecting?' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Open connection troubleshooter' }),
+    ).toBeInTheDocument();
+  });
+
+  it.each(REGISTERED_MESH_PROTOCOLS)('shows the top cause from the trace for %s', (protocol) => {
+    recordGattIssue(protocol, 'pairing_required', 'bond needed');
+    render(<ConnectionTroubleshooterCard protocol={protocol} connected={false} target={null} />);
+    expect(
+      screen.getByRole('heading', { name: 'The radio needs to be paired first' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows attempt X of N while the shared reconnect runner is retrying', () => {
+    setReconnectProgress('meshtastic', {
+      attempt: 2,
+      maxAttempts: 5,
+      nextRetryAtMs: null,
+      exhaustedReason: null,
+    });
+    render(<ConnectionTroubleshooterCard protocol="meshtastic" connected={false} target={null} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Reconnecting: attempt 2 of 5');
+  });
+
+  it('does not show a stale trace cause while connected', () => {
+    recordGattIssue('meshcore', 'pairing_required', 'bond needed');
+    render(<ConnectionTroubleshooterCard protocol="meshcore" connected target={null} />);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByText('The radio needs to be paired first')).toBeNull();
+  });
+
+  it('keeps the trace isolated per protocol', () => {
+    recordGattIssue('meshtastic', 'scan_busy', 'busy');
+    const { container } = render(
+      <ConnectionTroubleshooterCard protocol="reticulum" connected={false} target={null} />,
+    );
+    expect(screen.queryByText('Another Bluetooth scan is still running')).toBeNull();
+    expect(container).not.toBeEmptyDOMElement();
+  });
+
+  it('opens the modal, runs read-only checks, and copies a summary', async () => {
+    const runPreflight = installPreflight({ ok: true, report: CHECKED });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    window.electronAPI.clipboard = { writeText };
+    recordGattIssue('meshcom', 'connect_timeout', 'no answer');
+
+    render(
+      <ConnectionTroubleshooterCard
+        protocol="meshcom"
+        connected={false}
+        target={{ transport: 'udp' }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open connection troubleshooter' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Connection troubleshooter' });
+    expect(dialog).toBeInTheDocument();
+    await waitFor(() => {
+      expect(runPreflight).toHaveBeenCalledTimes(1);
+    });
+    expect(runPreflight).toHaveBeenCalledWith({
+      protocol: 'meshcom',
+      transport: 'udp',
+      host: undefined,
+      port: undefined,
+    });
+    expect(await screen.findByText('USB serial access: Warning')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy connection summary for support' }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const copied = String(writeText.mock.calls[0]?.[0]);
+    expect(copied).toContain('Connection summary (meshcom)');
+    expect(copied).toContain('- connect_timeout');
+    expect(await screen.findByText(/Summary copied/)).toBeInTheDocument();
+  });
+
+  it('starts a time-boxed connection debug capture from the modal', async () => {
+    const idle = { active: false, startedAtMs: null, untilMs: null, linesCaptured: 0 };
+    const active = {
+      active: true,
+      startedAtMs: Date.now(),
+      untilMs: Date.now() + 600_000,
+      linesCaptured: 0,
+    };
+    const startConnectionDebugCapture = vi.fn().mockResolvedValue(active);
+    window.electronAPI = {
+      getPlatform: () => 'linux',
+      connectionPreflight: {
+        runPreflight: vi.fn().mockResolvedValue({ ok: true, report: CHECKED }),
+      },
+      log: {
+        getConnectionDebugCaptureStatus: vi.fn().mockResolvedValue(idle),
+        startConnectionDebugCapture,
+      },
+    } as unknown as typeof window.electronAPI;
+
+    render(<ConnectionTroubleshooterCard protocol="meshcore" connected={false} target={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open connection troubleshooter' }));
+    await screen.findByRole('dialog');
+    expect(
+      await screen.findByText(/only connection details go to the log file/i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Start 10 minute connection debug capture' }),
+    );
+    await waitFor(() => {
+      expect(startConnectionDebugCapture).toHaveBeenCalledTimes(1);
+    });
+    expect(await screen.findByText(/Connection debug capture is on until/)).toBeInTheDocument();
+  });
+
+  it('explains when there is no connection target yet', () => {
+    const runPreflight = installPreflight({ ok: true, report: CHECKED });
+    render(<ConnectionTroubleshooterCard protocol="meshtastic" connected={false} target={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open connection troubleshooter' }));
+    expect(
+      screen.getByText('Connect to this radio once so the checks know where to look.'),
+    ).toBeInTheDocument();
+    expect(runPreflight).not.toHaveBeenCalled();
+  });
+
+  it('shows the unavailable message when the preflight IPC fails', async () => {
+    installPreflight({ ok: false, error: 'failed' });
+    render(
+      <ConnectionTroubleshooterCard
+        protocol="meshtastic"
+        connected={false}
+        target={{ transport: 'tcp', host: '10.0.0.5', port: 4403 }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open connection troubleshooter' }));
+    expect(await screen.findByText('Host checks are unavailable right now.')).toBeInTheDocument();
+  });
+
+  it('closes the modal on Escape', async () => {
+    render(<ConnectionTroubleshooterCard protocol="meshcore" connected={false} target={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open connection troubleshooter' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText('Checking...')).toBeNull();
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('has no axe violations in the card or the open modal', async () => {
+    recordGattIssue('reticulum', 'connect_timeout', 'no answer');
+    const { container } = render(
+      <ConnectionTroubleshooterCard protocol="reticulum" connected={false} target={null} />,
+    );
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open connection troubleshooter' }));
+    await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(screen.queryByText('Checking...')).toBeNull();
+    });
+    hydrateAxeThemeColors(document.body);
+    expect(await axe(document.body)).toHaveNoViolations();
+  });
+
+  it('offers the one-click fix only when its handler is registered, and runs it', async () => {
+    recordGattIssue('meshcore', 'pairing_required', 'bond needed');
+    render(<ConnectionTroubleshooterCard protocol="meshcore" connected={false} target={null} />);
+    expect(screen.queryByRole('button', { name: 'Remove and re-pair this radio' })).toBeNull();
+    cleanup();
+
+    const repair = vi.fn();
+    const off = registerTroubleshooterActions('meshcore', { repair_device: repair });
+    try {
+      render(<ConnectionTroubleshooterCard protocol="meshcore" connected={false} target={null} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove and re-pair this radio' }));
+      await waitFor(() => {
+        expect(repair).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      off();
+    }
+  });
+
+  it('tells the user when a one-click fix throws', async () => {
+    recordGattIssue('meshcore', 'pairing_required', 'bond needed');
+    const off = registerTroubleshooterActions('meshcore', {
+      repair_device: () => {
+        throw new Error('nope');
+      },
+    });
+    try {
+      render(<ConnectionTroubleshooterCard protocol="meshcore" connected={false} target={null} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove and re-pair this radio' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('That fix did not work');
+    } finally {
+      off();
+    }
+  });
+
+  it('names the protocol holding the serial port from host facts', async () => {
+    const holders = await import('../lib/serialPortClaim');
+    vi.spyOn(holders, 'listAnyInAppSerialHolders').mockReturnValue(['meshtastic']);
+    render(
+      <ConnectionTroubleshooterCard
+        protocol="meshcore"
+        connected={false}
+        target={{ transport: 'serial' }}
+      />,
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'meshtastic is using the USB serial port' }),
+    ).toBeInTheDocument();
+  });
+
+  it('does not touch the BLE adapter for host facts until a failure or reconnect exists', async () => {
+    const getState = vi.fn().mockResolvedValue({ scanOwner: null });
+    window.electronAPI = {
+      ...window.electronAPI,
+      bleCoexistence: { getState },
+    } as unknown as typeof window.electronAPI;
+    const { rerender } = render(
+      <ConnectionTroubleshooterCard
+        protocol="meshtastic"
+        connected={false}
+        target={{ transport: 'ble' }}
+      />,
+    );
+    await Promise.resolve();
+    expect(getState).not.toHaveBeenCalled();
+
+    setReconnectProgress('meshtastic', {
+      attempt: 1,
+      maxAttempts: 8,
+      nextRetryAtMs: null,
+      exhaustedReason: null,
+    });
+    rerender(
+      <ConnectionTroubleshooterCard
+        protocol="meshtastic"
+        connected={false}
+        target={{ transport: 'ble' }}
+      />,
+    );
+    await waitFor(() => {
+      expect(getState).toHaveBeenCalled();
+    });
+  });
+});

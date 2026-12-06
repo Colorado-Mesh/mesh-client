@@ -34,6 +34,7 @@ import {
   isLikelyReadableChatText,
   resolveMeshtasticTextMessagePayload,
 } from '../shared/meshtasticTextMessagePayload';
+import type { MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
 import { computeMqttReconnectDelayMs } from '../shared/mqttReconnectSchedule';
 import { mqttUsesTls } from '../shared/mqttTls';
 import { isTransientNetworkError } from '../shared/networkTransientErrors';
@@ -44,6 +45,7 @@ import {
 import { MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG } from '../shared/reactionEmoji';
 import { sanitizeLogMessage } from './log-service';
 import { forceEndMqttClient } from './mqtt-client-teardown';
+import { attachMqttLinkStats, createMqttLinkStats } from './mqtt-link-stats';
 import {
   isMqttPacketTooLargeError,
   MQTT_MAX_PACKET_BYTES,
@@ -416,6 +418,14 @@ const MESHTASTIC_MQTT_WSS_PING_MS = 25_000;
  * on proxied WSS paths (LetsMesh broker).
  */
 const MESHTASTIC_MQTT_RESCHEDULE_MS = 30_000;
+/** MQTT keepalive we request from the broker (seconds). The liveness watchdog keys off it. */
+const MESHTASTIC_MQTT_KEEPALIVE_SEC = 60;
+/**
+ * Half-open detection: no inbound broker packet for 1.5x keepalive means the path is silently dead
+ * (NAT / carrier drop with no FIN). Mirrors the MeshCore adapter's connection watchdog.
+ */
+const MESHTASTIC_MQTT_LIVENESS_MULTIPLIER = 1.5;
+const MESHTASTIC_MQTT_LIVENESS_CHECK_MS = 15_000;
 const NOISY_DEBUG_LOG_INTERVAL_MS = 60_000;
 const BAD_ENVELOPE_SIGNATURE_TTL_MS = 10 * 60 * 1000;
 
@@ -427,6 +437,8 @@ interface SampledDebugLogState {
 export class MQTTManager extends EventEmitter {
   private client: mqtt.MqttClient | null = null;
   private status: MQTTStatus = 'disconnected';
+  /** RX/TX publish counters for the Connection panel (display-only). */
+  private readonly linkStats = createMqttLinkStats();
   private seenPacketIds = new Map<number, number>(); // packetId → expiry timestamp
   private nodeCache = new Map<number, CachedNode>();
   private retryCount = 0;
@@ -462,6 +474,9 @@ export class MQTTManager extends EventEmitter {
   private allDecryptKeys: Buffer[] = [DEFAULT_PSK];
   private wssPingTimer: ReturnType<typeof setInterval> | null = null;
   private keepaliveRescheduleTimer: ReturnType<typeof setInterval> | null = null;
+  private brokerLivenessTimer: ReturnType<typeof setInterval> | null = null;
+  /** Last inbound broker packet (any packet, including PINGRESP) on the current client. */
+  private lastBrokerPacketAt = 0;
   private sampledDebugLogs = new Map<string, SampledDebugLogState>();
   private badEnvelopeSignatures = new Map<string, number>(); // signature -> expiry timestamp
   /** Last wildcard topic subscribed (`{prefix}#`); cleared on disconnect. */
@@ -484,6 +499,7 @@ export class MQTTManager extends EventEmitter {
     // Disconnect any existing connection first
     this.disconnect();
 
+    this.linkStats.beginSession(mqttUsesTls(settings));
     this.currentSettings = settings;
     this.channelKeysByName.clear();
     this.channelNameToIndex.clear();
@@ -833,7 +849,7 @@ export class MQTTManager extends EventEmitter {
         username: settings.username || undefined,
         password: settings.password || undefined,
         clean: true,
-        keepalive: 60,
+        keepalive: MESHTASTIC_MQTT_KEEPALIVE_SEC,
         connectTimeout: MESHTASTIC_MQTT_CONNECT_ACK_MS,
         reconnectPeriod: 0,
         protocolVersion: 4, // force MQTT 3.1.1; avoids v5 negotiation issues
@@ -853,7 +869,7 @@ export class MQTTManager extends EventEmitter {
         username: settings.username || undefined,
         password: settings.password || undefined,
         clean: true,
-        keepalive: 60,
+        keepalive: MESHTASTIC_MQTT_KEEPALIVE_SEC,
         connectTimeout: MESHTASTIC_MQTT_CONNECT_ACK_MS,
         reconnectPeriod: 0,
         rejectUnauthorized,
@@ -869,6 +885,7 @@ export class MQTTManager extends EventEmitter {
     // on an error sink surviving end(true).
     const client = this.client;
     const isCurrentClient = () => this.client === client;
+    attachMqttLinkStats(client, this.linkStats, isCurrentClient);
 
     client.on('error', (err: Error & { code?: string | number }) => {
       if (!isCurrentClient()) return;
@@ -926,6 +943,9 @@ export class MQTTManager extends EventEmitter {
         `${Date.now() - this.meshtasticConnectT0}ms`,
       ); // log-filter-ok Meshtastic MQTT logs → App log panel
       this.setStatus('connected');
+      // WebSocket mode reschedules mqtt.js keepalive (below), so no PINGREQ/PINGRESP flows and a
+      // quiet topic would look dead. Liveness there is left to the WSS ping frames and the socket.
+      if (!settings.useWebSocket) this.startBrokerLivenessWatchdog();
       this.emit('clientId', this.clientId);
 
       // Guard: only subscribe if still connected
@@ -956,11 +976,18 @@ export class MQTTManager extends EventEmitter {
       this.onMessage(topic, payload, packet);
     });
 
+    // Every inbound packet (PUBLISH, PINGRESP, SUBACK, ...) counts as broker liveness.
+    client.on('packetreceive', () => {
+      if (!isCurrentClient()) return;
+      this.lastBrokerPacketAt = Date.now();
+    });
+
     client.on('close', () => {
       if (!isCurrentClient()) return;
       this.clearConnectAckTimer();
       this.clearWssPing();
       this.clearKeepaliveReschedule();
+      this.clearBrokerLivenessWatchdog();
       if (this.reconnectTimer) {
         clearTimeout(this.reconnectTimer);
         this.reconnectTimer = null;
@@ -1025,6 +1052,33 @@ export class MQTTManager extends EventEmitter {
       clearInterval(this.keepaliveRescheduleTimer);
       this.keepaliveRescheduleTimer = null;
     }
+  }
+
+  private clearBrokerLivenessWatchdog(): void {
+    if (this.brokerLivenessTimer) {
+      clearInterval(this.brokerLivenessTimer);
+      this.brokerLivenessTimer = null;
+    }
+  }
+
+  /**
+   * Force a reconnect when the broker goes silent for 1.5x keepalive while connected. Ending the
+   * client routes through the normal `close` handler, so the existing retry budget applies. A user
+   * disconnect sets status to `disconnected` first, so the watchdog never revives it.
+   */
+  private startBrokerLivenessWatchdog(): void {
+    this.clearBrokerLivenessWatchdog();
+    this.lastBrokerPacketAt = Date.now();
+    const timeoutMs = MESHTASTIC_MQTT_KEEPALIVE_SEC * MESHTASTIC_MQTT_LIVENESS_MULTIPLIER * 1000;
+    this.brokerLivenessTimer = setInterval(() => {
+      if (this.status !== 'connected' || !this.client) return;
+      const silentMs = Date.now() - this.lastBrokerPacketAt;
+      if (silentMs <= timeoutMs) return;
+      console.warn(
+        `mcL1574 [Meshtastic MQTT] liveness watchdog: no broker packets for ${Math.round(silentMs / 1000)}s, forcing reconnect`,
+      );
+      this.client.end(true);
+    }, MESHTASTIC_MQTT_LIVENESS_CHECK_MS);
   }
 
   private startKeepaliveReschedule(): void {
@@ -1485,6 +1539,7 @@ export class MQTTManager extends EventEmitter {
     }
     this.clearWssPing();
     this.clearKeepaliveReschedule();
+    this.clearBrokerLivenessWatchdog();
     this.subscribedWildcardTopic = null;
     this.currentSettings = null;
     this.retryCount = 0;
@@ -1497,6 +1552,10 @@ export class MQTTManager extends EventEmitter {
 
   getStatus(): MQTTStatus {
     return this.status;
+  }
+
+  getLinkStats(): MqttLinkStatsSnapshot {
+    return this.linkStats.snapshot();
   }
 
   /** Sanitized topic channel name → local slot (0–7) for debug triage — no PSKs. */
@@ -1521,6 +1580,7 @@ export class MQTTManager extends EventEmitter {
     this.clearConnectAckTimer();
     this.clearWssPing();
     this.clearKeepaliveReschedule();
+    this.clearBrokerLivenessWatchdog();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -1546,15 +1606,18 @@ export class MQTTManager extends EventEmitter {
     }
     this.clearWssPing();
     this.clearKeepaliveReschedule();
+    this.clearBrokerLivenessWatchdog();
   }
 
   private setStatus(s: MQTTStatus): void {
     this.status = s;
+    if (s !== 'connected') this.linkStats.noteDisconnected();
     this.emit('status', s);
   }
 
   private setError(message: string): void {
     this.status = 'error';
+    this.linkStats.noteDisconnected();
     this.emit('status', 'error');
     this.emit('error', message);
   }

@@ -182,6 +182,56 @@ describe('ConnectionDriver', () => {
     await connectionDriver.disconnect(identityId);
   });
 
+  it('counts a reply-only MeshCore frame (no domain event) as inbound activity', async () => {
+    const params: TransportParams = { type: 'tcp', host: `rx-activity-${Date.now()}` };
+    const handlers = new Map<string, (data: unknown) => void>();
+    const bus = {
+      on: (event: string, fn: (data: unknown) => void) => handlers.set(event, fn),
+      off: (event: string) => handlers.delete(event),
+    } as unknown as Connection;
+    vi.spyOn(meshcoreProtocol, 'createDevice').mockResolvedValue(bus);
+    vi.spyOn(meshcoreProtocol, 'destroyDevice').mockResolvedValue(undefined);
+
+    const { identityId } = await connectionDriver.connect('meshcore', params, {
+      skipDiscoverSelf: true,
+    });
+    const before = connectionDriver.getLastDataAtForIdentity(identityId) ?? 0;
+    vi.spyOn(Date, 'now').mockReturnValue(before + 60_000);
+
+    // A self-info style reply: decodeRx yields no domain event for it.
+    handlers.get('rx')?.(new Uint8Array([0x05, 0x01, 0x02]));
+
+    expect(connectionDriver.getLastDataAtForIdentity(identityId)).toBe(before + 60_000);
+    await connectionDriver.disconnect(identityId);
+  });
+
+  it('noteInboundActivity moves lastDataAt for an externally registered transport', () => {
+    const identityId = `external-activity-${Date.now()}`;
+    addIdentity({
+      id: identityId,
+      protocol: meshcoreProtocol,
+      signature: `meshcore:test:${identityId}`,
+      transports: [],
+      createdAt: Date.now(),
+      lastSeenAt: Date.now(),
+    });
+    const handle = { kind: 'external-meshcore' };
+    const detach = connectionDriver.registerExternalTransport(
+      identityId,
+      meshcoreProtocol,
+      handle,
+      'tcp',
+      { type: 'tcp', host: 'h' },
+      () => {},
+    );
+    const before = connectionDriver.getLastDataAtForIdentity(identityId) ?? 0;
+    vi.spyOn(Date, 'now').mockReturnValue(before + 5_000);
+    connectionDriver.noteInboundActivity(handle);
+    connectionDriver.noteInboundActivity({ kind: 'unknown' });
+    expect(connectionDriver.getLastDataAtForIdentity(identityId)).toBe(before + 5_000);
+    detach();
+  });
+
   it('connect maps a tcp transport to a tcp connectionType, not null', async () => {
     const host = `tcp-host-${Date.now()}`;
     const params: TransportParams = { type: 'tcp', host };

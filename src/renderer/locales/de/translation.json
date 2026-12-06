@@ -1728,7 +1728,10 @@
       "profilesDelete": "Löschen",
       "profilesRenameAria": "Profil umbenennen {{name}}",
       "bootstrapOnly": "Nur Bootstrap",
-      "bootstrapOnlyHint": "Trennen Sie diese Schnittstelle, sobald genügend erkannte Backbone-/TCP-Server automatisch verbunden sind (→Netzwerkautoverbindungslimit > 0 erforderlich)."
+      "bootstrapOnlyHint": "Trennen Sie diese Schnittstelle, sobald genügend erkannte Backbone-/TCP-Server automatisch verbunden sind (→Netzwerkautoverbindungslimit > 0 erforderlich).",
+      "rfBitrate": "Bitrate ≈ {{rate}}",
+      "rfTxQueue": "TX-Warteschlange {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "TX-Warteschlange {{used}}/{{max}} (fast voll)"
     },
     "reticulumPeers": {
       "hops": "Hops",
@@ -1965,7 +1968,8 @@
       "takRemoteWithHost": "{{state}} ({{host}})",
       "meshcomNetworkTime": "Netzwerkzeit {{time}} ({{age}})",
       "meshcomNetworkTimeJustNow": "gerade eben",
-      "meshcomNetworkTimeAgeMinutes": "Vor {{count}} Min."
+      "meshcomNetworkTimeAgeMinutes": "Vor {{count}} Min.",
+      "reconnectAttempt": "Verbindung wird wiederhergestellt · Versuch {{attempt}} von {{max}}"
     },
     "disconnectAll": "Funkgerät und MQTT trennen",
     "disconnectRadioGroup": "Funkgerät trennen",
@@ -2043,7 +2047,38 @@
     "coloradoServerNote": "Colorado Mesh ist für Mesh-Nutzer im Raum Colorado. Wählen Sie unten den IATA-Code Ihres lokalen Flughafens für das Themenpräfix MQTT aus.",
     "savedDevicesConnected": "Verbunden",
     "savedDevicesConnectedAria": "{{name}} ist die aktive Verbindung",
-    "blePickerEmpty": "Keine BLE-Geräte gefunden. Versuchen Sie erneut zu verbinden oder prüfen Sie, ob das Funkgerät eingeschaltet ist und sendet."
+    "blePickerEmpty": "Keine BLE-Geräte gefunden. Versuchen Sie erneut zu verbinden oder prüfen Sie, ob das Funkgerät eingeschaltet ist und sendet.",
+    "model": "Modell",
+    "txQueue": "TX-Warteschlange",
+    "savedDevicesLastUsed": "Zuletzt verwendet {{when}}",
+    "savedDevicesRssi": "Letztes Signal {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Verbindungsfortschritt",
+      "done": "Erledigt:",
+      "scanning": "Gerät finden",
+      "connecting": "Link öffnen",
+      "pairing": "Paar",
+      "configuring": "Konfigurieren"
+    },
+    "mqttActivity": {
+      "rx": "{{count}} erhalten",
+      "tx": "Gesendet {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Kein TLS",
+      "lastRx": "letzte Nachricht {{when}}",
+      "zeroRxAdvisory": "Mit dem Broker verbunden, aber es sind noch keine Nachrichten eingetroffen. Überprüfen Sie das Themenpräfix, die Anmeldeinformationen und Berechtigungen des Brokers und stellen Sie sicher, dass in Ihrer Region oder Ihrem Kanal aktiver Datenverkehr vorhanden ist."
+    },
+    "reticulumSidecarUnresponsive": "Reticulum-Stapel antwortet nicht.",
+    "reticulumSidecarUnresponsiveSince": "Reticulum-Stapel hat seit {{when}} nicht geantwortet.",
+    "savedDevicesBadge": {
+      "inUse": "Wird verwendet von {{protocols}}",
+      "windowsUnpaired": "Nicht gepaart in Windows. Koppeln Sie das Radio erneut, um die Verbindung wiederherzustellen.",
+      "windowsNeedsRepair": "Windows muss dieses Radio erneut koppeln, bevor es erneut eine Verbindung herstellen kann.",
+      "reconnectingRetry": "Erneut verbinden · Versuch {{attempt}} von {{max}} · Nächster in {{seconds}} s",
+      "exhausted": "Nach {{max}} Versuchen gestoppt. Überprüfen Sie, ob das Funkgerät mit Strom versorgt wird und sich in Reichweite befindet, und drücken Sie dann auf „Erneut verbinden“.",
+      "lastFailure": "Letzter Versuch fehlgeschlagen: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Mitglieder konnten nicht geladen werden: {{message}}",
@@ -9786,5 +9821,191 @@
     "receiveHint": "Laden Sie eine Datei aus der rncp-Freigabe dieses Peers.",
     "noDestination": "Für {{name}} ist noch keine rncp-Empfangsadresse gespeichert. Fügen Sie sie unter Remote → Transfer ein oder lassen Sie sie im Chat teilen.",
     "panelUnavailable": "Reticulum Remote ist nicht verfügbar. Aktivieren Sie Reticulum und das Remote-Panel unter App → Protocols."
+  },
+  "connectionTroubleshooter": {
+    "open": "Fehlerbehebung",
+    "openAria": "Öffnen Sie die Verbindungsproblembehandlung",
+    "idleTitle": "Haben Sie Probleme beim Herstellen einer Verbindung?",
+    "idleBody": "Führen Sie schreibgeschützte Prüfungen auf diesem Computer durch und kopieren Sie eine Zusammenfassung für den Support.",
+    "modalTitle": "Fehlerbehebung bei Verbindungsproblemen",
+    "modalIntro": "Diese Prüfungen lesen nur den Status dieses Computers. Es wird nichts verändert oder irgendwo hingeschickt.",
+    "causesHeading": "Wahrscheinliche Ursachen",
+    "noCauses": "Keine wahrscheinlichen Ursachen gefunden.",
+    "reconnect": {
+      "attempt": "Erneute Verbindung: Versuch {{attempt}} von {{max}}"
+    },
+    "capture": {
+      "heading": "Debug-Erfassung",
+      "idle": "Bevor Sie ein Verbindungsproblem reproduzieren, erfassen Sie das Verbindungsdebug 10 Minuten lang. Nur Verbindungsdetails werden in die Protokolldatei aufgenommen und die Erfassung stoppt von selbst.",
+      "active": "Die Verbindungs-Debug-Erfassung ist bis {{time}} aktiviert. Reproduzieren Sie das Problem jetzt und exportieren Sie dann ein Support-Paket.",
+      "done": "Erfasste {{count}}-Verbindungs-Debugzeilen. Fügen Sie das Support-Paket Ihrem Bericht bei.",
+      "start": "Verbindungsdebug erfassen (10 Min.)",
+      "startAria": "Starten Sie die 10-minütige Verbindungs-Debug-Erfassung",
+      "failed": "Die Verbindungs-Debug-Erfassung konnte nicht gestartet werden.",
+      "extend": "Erfassung um 10 Minuten verlängern",
+      "extendAria": "Verlängern Sie die Verbindungs-Debug-Erfassung um 10 Minuten"
+    },
+    "checksHeading": "Schecks",
+    "running": "Überprüfung...",
+    "preflightUnavailable": "Host-Überprüfungen sind derzeit nicht verfügbar.",
+    "noTarget": "Stellen Sie einmal eine Verbindung zu diesem Radio her, damit die Kontrolleure wissen, wo sie suchen müssen.",
+    "runChecks": "Führen Sie die Überprüfungen erneut durch",
+    "runChecksAria": "Führen Sie die Verbindungsprüfungen erneut durch",
+    "copySummary": "Kopieren Sie die Zusammenfassung von Discord",
+    "copySummaryAria": "Kopieren Sie die Verbindungszusammenfassung für den Support",
+    "copied": "Zusammenfassung kopiert. Fügen Sie es in Ihre Support-Nachricht ein.",
+    "copyFailed": "Die Zusammenfassung konnte nicht kopiert werden.",
+    "close": "Schließen",
+    "closeAria": "Schließen Sie die Fehlerbehebung für die Verbindung",
+    "checks": {
+      "serialDeviceAccess": "USB serieller Zugriff",
+      "mdnsResolve": "Suche nach Hostnamen",
+      "tcpPort": "Netzwerkport",
+      "tcpSiblingPorts": "Andere Ports auf diesem Host",
+      "udpPortBind": "UDP-Port",
+      "bleAdapter": "Bluetooth-Adapter",
+      "serialGroupMembership": "USB Seriengruppe",
+      "bleDbus": "Bluetooth-Dienst (D-Bus)"
+    },
+    "status": {
+      "ok": "OK",
+      "warn": "Warnung",
+      "fail": "Fehlgeschlagen",
+      "skipped": "Nicht überprüft"
+    },
+    "causes": {
+      "bleAdapterMissing": {
+        "title": "Es ist kein Bluetooth-Adapter verfügbar",
+        "fix": "Schalten Sie Bluetooth ein, überprüfen Sie, ob dieser Computer über einen Adapter verfügt, und erlauben Sie den Bluetooth-Zugriff für Mesh Client."
+      },
+      "bleHelperUnavailable": {
+        "title": "Der Bluetooth-Helfer läuft nicht",
+        "fix": "Starten Sie den Mesh-Client neu. Wenn das Problem weiterhin auftritt, installieren oder aktualisieren Sie die App neu."
+      },
+      "blePairingRequired": {
+        "title": "Das Radio muss zuerst gekoppelt werden",
+        "fix": "Koppeln Sie das Radio in den Bluetooth-Einstellungen Ihres Systems und stellen Sie dann erneut eine Verbindung her."
+      },
+      "blePeripheralInUse": {
+        "title": "Das Radio ist mit einem anderen Gerät verbunden",
+        "fix": "Trennen Sie das Radio von Ihrem Telefon oder anderen Apps und versuchen Sie es dann erneut."
+      },
+      "bleScanBusy": {
+        "title": "Es läuft noch ein weiterer Bluetooth-Scan",
+        "fix": "Warten Sie einige Sekunden, bis der Scan abgeschlossen ist, und scannen Sie dann erneut."
+      },
+      "bleMacConflict": {
+        "title": "Zwei gespeicherte Funkgeräte haben dieselbe Adresse",
+        "fix": "Entfernen Sie das doppelt gespeicherte Radio und verbinden Sie es mit dem gewünschten."
+      },
+      "bleBondRecovery": {
+        "title": "Die Bluetooth-Verbindung wird repariert",
+        "fix": "Warten Sie, bis die Reparatur abgeschlossen ist. Wenn es blockiert, entkoppeln Sie das Radio in den Systemeinstellungen und koppeln Sie es erneut."
+      },
+      "bleUnsupported": {
+        "title": "Bluetooth wird in diesem Build nicht unterstützt",
+        "fix": "Verwenden Sie eine USB- oder Netzwerkverbindung oder installieren Sie einen Build, der Bluetooth-Unterstützung bietet."
+      },
+      "pairingFailed": {
+        "title": "Die Kopplungs-PIN oder der Kopplungsschlüssel wurde abgelehnt",
+        "fix": "Überprüfen Sie die PIN am Radio und versuchen Sie es erneut. Wenn es immer noch fehlschlägt, entkoppeln Sie es erneut und koppeln Sie es erneut."
+      },
+      "connectTimeout": {
+        "title": "Das Funkgerät antwortete nicht rechtzeitig",
+        "fix": "Gehen Sie näher an das Radio heran, stellen Sie sicher, dass es eingeschaltet ist, und versuchen Sie es erneut."
+      },
+      "serialPermission": {
+        "title": "Dieser Computer kann den seriellen Port USB nicht öffnen",
+        "fix": "Fügen Sie am Linux Ihren Benutzer zur Dialout-Gruppe hinzu und melden Sie sich ab und wieder an. Gewähren Sie in Flatpak den Zugriff auf serielle Geräte und starten Sie die App neu."
+      },
+      "serialNoDevice": {
+        "title": "Es ist kein serielles USB-Gerät angeschlossen",
+        "fix": "Überprüfen Sie das USB-Kabel und ob das Radio eingeschaltet ist. Einige Kabel laden nur auf und übertragen keine Daten."
+      },
+      "tcpPortRefused": {
+        "title": "Das Radio verweigerte die Verbindung",
+        "fix": "Überprüfen Sie die Portnummer. Das Radio befindet sich möglicherweise an einem anderen Port oder der Dienst ist möglicherweise ausgeschaltet."
+      },
+      "tcpHostUnreachable": {
+        "title": "Die Adresse des Radios antwortete nicht",
+        "fix": "Überprüfen Sie, ob sich das Radio und dieser Computer im selben Netzwerk befinden und ob die Adresse korrekt ist."
+      },
+      "mdnsUnresolved": {
+        "title": "Der .local-Name wurde nicht aufgelöst",
+        "fix": "Verwenden Sie stattdessen die IP-Adresse des Radios oder installieren Sie Bonjour (Windows) oder Avahi (Linux) für .local-Namen."
+      },
+      "siblingPortOpen": {
+        "title": "Das Funkgerät antwortet stattdessen auf Port {{ports}}",
+        "fix": "Ändern Sie den Port in den Verbindungseinstellungen auf den Port, der antwortet, und stellen Sie dann erneut eine Verbindung her."
+      },
+      "udpPortInUse": {
+        "title": "Der UDP-Port wird bereits verwendet",
+        "fix": "Schließen Sie andere Apps oder Dienste, die diesen UDP-Port verwenden. Hier kann auch der eigene Listener des Mesh-Clients angezeigt werden."
+      },
+      "reconnectExhausted": {
+        "title": "Die automatische Wiederherstellung der Verbindung wurde aufgegeben",
+        "fix": "Überprüfen Sie das Funkgerät und wählen Sie dann „Verbinden“, um einen neuen Versuch zu starten."
+      },
+      "bleDbusUnreachable": {
+        "title": "Der Bluetooth-Dienst ist nicht erreichbar",
+        "fix": "Starten Sie den Bluetooth-Dienst (z. B. systemctl start bluetooth) und prüfen Sie, ob diese App mit dem Systembus kommunizieren kann."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} verwendet den seriellen Port USB",
+        "fix": "Trennen Sie zuerst das andere Protokoll oder wechseln Sie zu diesem. Ein USB-Radio kann nur an einer Stelle geöffnet sein."
+      },
+      "serialDualPort": {
+        "title": "Dieser Adapter verfügt über zwei serielle Ports",
+        "fix": "Wählen Sie den Datenanschluss des Radios. Wenn es der falsche ist, wählen Sie den anderen Port in der seriellen Liste."
+      },
+      "rnsdExternalRunning": {
+        "title": "Auf diesem Computer wird ein anderes Reticulum-Programm ausgeführt",
+        "fix": "Stoppen Sie den System-RNSD oder geben Sie seine Instanz frei, damit er nicht über die Netzwerk- oder seriellen Ports verfügt, die der Mesh-Client benötigt."
+      },
+      "mqttAuthFailed": {
+        "title": "Der MQTT-Broker hat die Anmeldung abgelehnt",
+        "fix": "Prüfe den MQTT-Benutzernamen und das Passwort in den MQTT-Einstellungen. Öffentliche Broker verlangen oft einen bestimmten Benutzernamen oder gar keinen."
+      },
+      "mqttTlsFailed": {
+        "title": "Die sichere (TLS-)Verbindung zum MQTT-Broker ist fehlgeschlagen",
+        "fix": "Prüfe, dass TLS nur aktiv ist, wenn der Broker-Port es unterstützt (meist 8883), und dass das Zertifikat des Brokers gültig ist."
+      },
+      "mqttBrokerUnreachable": {
+        "title": "Der MQTT-Broker ist nicht erreichbar",
+        "fix": "Prüfe Adresse und Port des Brokers und ob dieser Computer online ist. Auch eine Firewall oder ein VPN kann MQTT blockieren."
+      },
+      "mqttBrokerError": {
+        "title": "Der MQTT-Broker hat einen Fehler gemeldet",
+        "fix": "Öffne das Log-Panel, um die Meldung des Brokers zu sehen. Trenne MQTT, verbinde es erneut und prüfe die Broker-Einstellungen."
+      }
+    },
+    "actionFailed": "Dieser Fix hat nicht funktioniert. Probieren Sie die oben genannten Schritte manuell aus.",
+    "actions": {
+      "repairDevice": "Entfernen Sie dieses Radio und koppeln Sie es erneut",
+      "clearBleHold": "Löschen Sie die Bluetooth-Reparatursperre",
+      "switchToSiblingPort": "Benutzen Sie den Port, der antwortet",
+      "reselectSerial": "Wählen Sie einen seriellen Port USB",
+      "switchProtocolTab": "Gehen Sie über den Port zum Protokoll",
+      "restartReticulumStack": "Starten Sie den Reticulum-Stack neu"
+    },
+    "host": {
+      "logSummary": "Aktuelles Protokoll: {{errors}} Fehler und {{warnings}} Warnungen. Öffnen Sie den Bereich „Protokoll“ und wählen Sie „Analysieren“, um Einzelheiten anzuzeigen.",
+      "snapshotWarnings": "Support-Snapshot-gekennzeichnete Probleme: {{count}}. Fügen Sie Ihrem Bericht ein Support-Paket hinzu."
+    },
+    "report": {
+      "heading": "Melden Sie dieses Problem",
+      "stepCapture": "Starten Sie die Verbindungs-Debug-Erfassung oben.",
+      "stepReproduce": "Reproduzieren Sie das Problem, während die Erfassung aktiviert ist.",
+      "stepExport": "Export für GitHub aus App, Support.",
+      "stepAttach": "Hängen Sie die ZIP-Datei an Ihren Bericht an und fügen Sie die Discord-Zusammenfassung ein."
+    },
+    "exportPrompt": {
+      "title": "Dieser Export beinhaltet möglicherweise kein Verbindungsdebug",
+      "body": "Verbindungsprobleme erfordern eine Debug-Erfassung: Starten Sie eine 10-minütige Erfassung, reproduzieren Sie das Problem und exportieren Sie dann erneut.",
+      "startCapture": "Starten Sie die Aufnahme",
+      "startCaptureAria": "Beginnen Sie vor dem Export mit der 10-minütigen Verbindungs-Debug-Erfassung",
+      "exportAnyway": "Exportieren Sie trotzdem",
+      "exportAnywayAria": "Exportieren Sie das Support-Paket ohne eine Verbindungs-Debug-Erfassung"
+    }
   }
 }

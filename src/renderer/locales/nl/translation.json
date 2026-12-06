@@ -1729,7 +1729,10 @@
       "profilesDelete": "Verwijderen",
       "profilesRenameAria": "Naam profiel {{name}} wijzigen",
       "bootstrapOnly": "Alleen bootstrap",
-      "bootstrapOnlyHint": "Koppel deze interface los zodra er voldoende ontdekt is dat Backbone/TCP-servers automatisch verbinding maken (vereist Netwerk → Autoconnect limiet > 0)."
+      "bootstrapOnlyHint": "Koppel deze interface los zodra er voldoende ontdekt is dat Backbone/TCP-servers automatisch verbinding maken (vereist Netwerk → Autoconnect limiet > 0).",
+      "rfBitrate": "Bitsnelheid ≈ {{rate}}",
+      "rfTxQueue": "TX-wachtrij {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "TX-wachtrij {{used}}/{{max}} (bijna vol)"
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -1965,7 +1968,8 @@
       "takRemoteWithHost": "{{state}} ({{host}})",
       "meshcomNetworkTime": "Netwerktijd {{time}} ({{age}})",
       "meshcomNetworkTimeJustNow": "op dit moment",
-      "meshcomNetworkTimeAgeMinutes": "{{count}} min geleden"
+      "meshcomNetworkTimeAgeMinutes": "{{count}} min geleden",
+      "reconnectAttempt": "Opnieuw verbinding maken · poging {{attempt}} van {{max}}"
     },
     "disconnectAll": "Radio en MQTT loskoppelen",
     "disconnectRadioGroup": "Radio loskoppelen",
@@ -2043,7 +2047,38 @@
     "coloradoServerNote": "Colorado Mesh is voor mesh-gebruikers in de regio Colorado. Kies hieronder de IATA-code van je lokale luchthaven voor het onderwerpvoorvoegsel MQTT.",
     "savedDevicesConnected": "Verbonden",
     "savedDevicesConnectedAria": "{{name}} is de actieve verbinding",
-    "blePickerEmpty": "Geen BLE-apparaten gevonden. Probeer opnieuw te verbinden of controleer of de radio aan staat en uitzendt."
+    "blePickerEmpty": "Geen BLE-apparaten gevonden. Probeer opnieuw te verbinden of controleer of de radio aan staat en uitzendt.",
+    "model": "Model",
+    "txQueue": "TX-wachtrij",
+    "savedDevicesLastUsed": "Laatst gebruikt {{when}}",
+    "savedDevicesRssi": "Laatste signaal {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Verbindingsvoortgang",
+      "done": "Klaar:",
+      "scanning": "Zoek apparaat",
+      "connecting": "Link openen",
+      "pairing": "Paar",
+      "configuring": "Configureer"
+    },
+    "mqttActivity": {
+      "rx": "Ontvangen {{count}}",
+      "tx": "Verzonden {{count}}",
+      "tlsOn": "TLS",
+      "tlsOff": "Geen TLS",
+      "lastRx": "laatste bericht {{when}}",
+      "zeroRxAdvisory": "Verbonden met de makelaar, maar er zijn nog geen berichten binnengekomen. Controleer het onderwerpvoorvoegsel, de inloggegevens en machtigingen van de makelaar, en of uw regio of kanaal actief verkeer heeft."
+    },
+    "reticulumSidecarUnresponsive": "Reticulum stapel reageert niet.",
+    "reticulumSidecarUnresponsiveSince": "Reticulum stapel heeft niet gereageerd sinds {{when}}.",
+    "savedDevicesBadge": {
+      "inUse": "In gebruik door {{protocols}}",
+      "windowsUnpaired": "Niet gekoppeld in Windows. Koppel de radio opnieuw om opnieuw verbinding te maken.",
+      "windowsNeedsRepair": "Windows moet deze radio opnieuw koppelen voordat deze opnieuw verbinding kan maken.",
+      "reconnectingRetry": "Opnieuw verbinding maken · probeer {{attempt}} van {{max}} · volgende over {{seconds}} s",
+      "exhausted": "Gestopt na {{max}} pogingen. Controleer of de radio is ingeschakeld en binnen bereik is en druk vervolgens op Opnieuw verbinden.",
+      "lastFailure": "Laatste poging mislukt: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Kan leden niet laden: {{message}}",
@@ -9786,5 +9821,191 @@
     "receiveHint": "Haal een bestand op uit de rncp-share van deze peer.",
     "noDestination": "Er is nog geen rncp-ontvangstadres opgeslagen voor {{name}}. Plak het in Remote → Transfer of laat hen het in de chat delen.",
     "panelUnavailable": "Reticulum Remote is niet beschikbaar. Schakel Reticulum en het Remote-paneel in via App → Protocols."
+  },
+  "connectionTroubleshooter": {
+    "open": "Problemen oplossen",
+    "openAria": "Open de probleemoplosser voor verbindingen",
+    "idleTitle": "Problemen met verbinden?",
+    "idleBody": "Voer alleen-lezen-controles uit op deze computer en kopieer een samenvatting voor ondersteuning.",
+    "modalTitle": "Probleemoplosser voor verbindingen",
+    "modalIntro": "Deze controles lezen alleen de status van deze computer. Er wordt niets gewijzigd of ergens naartoe verzonden.",
+    "causesHeading": "Waarschijnlijke oorzaken",
+    "noCauses": "Geen waarschijnlijke oorzaken gevonden.",
+    "reconnect": {
+      "attempt": "Opnieuw verbinding maken: poging {{attempt}} van {{max}}"
+    },
+    "capture": {
+      "heading": "Foutopsporing vastleggen",
+      "idle": "Voordat u een verbindingsprobleem reproduceert, moet u de foutopsporing in de verbinding gedurende 10 minuten vastleggen. Alleen verbindingsgegevens gaan naar het logbestand en het vastleggen stopt vanzelf.",
+      "active": "Het vastleggen van foutopsporing voor verbindingen is ingeschakeld tot {{time}}. Reproduceer het probleem nu en exporteer vervolgens een ondersteuningsbundel.",
+      "done": "Foutopsporingsregels voor de verbinding {{count}} vastgelegd. Voeg de ondersteuningsbundel toe aan uw rapport.",
+      "start": "Foutopsporing bij verbinding vastleggen (10 min.)",
+      "startAria": "Start het vastleggen van verbindingsfoutopsporing gedurende 10 minuten",
+      "failed": "Kan het vastleggen van foutopsporing voor verbindingen niet starten.",
+      "extend": "Verleng de opname met 10 minuten",
+      "extendAria": "Verleng het vastleggen van foutopsporing bij verbindingen met 10 minuten"
+    },
+    "checksHeading": "Cheques",
+    "running": "Controleren...",
+    "preflightUnavailable": "Hostcontroles zijn momenteel niet beschikbaar.",
+    "noTarget": "Maak eenmalig verbinding met deze radio zodat de cheques weten waar ze moeten zoeken.",
+    "runChecks": "Voer opnieuw controles uit",
+    "runChecksAria": "Voer de verbindingscontroles opnieuw uit",
+    "copySummary": "Kopieer Discord samenvatting",
+    "copySummaryAria": "Kopieer het verbindingsoverzicht voor ondersteuning",
+    "copied": "Samenvatting gekopieerd. Plak het in uw ondersteuningsbericht.",
+    "copyFailed": "Kan de samenvatting niet kopiëren.",
+    "close": "Dichtbij",
+    "closeAria": "Probleemoplosser voor verbinding sluiten",
+    "checks": {
+      "serialDeviceAccess": "USB seriële toegang",
+      "mdnsResolve": "Hostnaam opzoeken",
+      "tcpPort": "Netwerk poort",
+      "tcpSiblingPorts": "Andere poorten op deze host",
+      "udpPortBind": "UDP-poort",
+      "bleAdapter": "Bluetooth-adapter",
+      "serialGroupMembership": "USB seriële groep",
+      "bleDbus": "Bluetooth-service (D-Bus)"
+    },
+    "status": {
+      "ok": "OK",
+      "warn": "Waarschuwing",
+      "fail": "Mislukt",
+      "skipped": "Niet gecontroleerd"
+    },
+    "causes": {
+      "bleAdapterMissing": {
+        "title": "Er is geen Bluetooth-adapter beschikbaar",
+        "fix": "Schakel Bluetooth in, controleer of deze computer een adapter heeft en sta Bluetooth-toegang toe voor Mesh Client."
+      },
+      "bleHelperUnavailable": {
+        "title": "De Bluetooth-helper is niet actief",
+        "fix": "Start de Mesh-client opnieuw. Als het probleem blijft optreden, installeer of update de app dan opnieuw."
+      },
+      "blePairingRequired": {
+        "title": "De radio moet eerst worden gekoppeld",
+        "fix": "Koppel de radio in de Bluetooth-instellingen van uw systeem en maak vervolgens opnieuw verbinding."
+      },
+      "blePeripheralInUse": {
+        "title": "De radio is verbonden met een ander apparaat",
+        "fix": "Koppel de radio los van uw telefoon of andere apps en probeer het opnieuw."
+      },
+      "bleScanBusy": {
+        "title": "Er wordt nog een Bluetooth-scan uitgevoerd",
+        "fix": "Wacht een paar seconden totdat de scan is voltooid en scan vervolgens opnieuw."
+      },
+      "bleMacConflict": {
+        "title": "Twee opgeslagen radio's delen hetzelfde adres",
+        "fix": "Verwijder de dubbel opgeslagen radio en maak verbinding met de gewenste radio."
+      },
+      "bleBondRecovery": {
+        "title": "Bluetooth-verbinding wordt gerepareerd",
+        "fix": "Wacht tot de reparatie is voltooid. Als de radio blijft hangen, koppelt u de radio los in de systeeminstellingen en koppelt u opnieuw."
+      },
+      "bleUnsupported": {
+        "title": "Bluetooth wordt niet ondersteund in deze build",
+        "fix": "Gebruik een USB- of netwerkverbinding, of installeer een build die Bluetooth-ondersteuning biedt."
+      },
+      "pairingFailed": {
+        "title": "De koppelingspincode of -sleutel is afgewezen",
+        "fix": "Controleer de pincode op de radio en probeer het opnieuw. Als het nog steeds niet lukt, ontkoppel en koppel dan vanaf het begin."
+      },
+      "connectTimeout": {
+        "title": "De radio antwoordde niet op tijd",
+        "fix": "Ga dichter bij de radio staan, zorg ervoor dat deze is ingeschakeld en probeer het opnieuw."
+      },
+      "serialPermission": {
+        "title": "Deze computer kan de USB seriële poort niet openen",
+        "fix": "Voeg op Linux uw gebruiker toe aan de uitbelgroep en log uit en weer in. Verleen in Flatpak seriële apparaattoegang en start de app opnieuw."
+      },
+      "serialNoDevice": {
+        "title": "Er is geen USB serieel apparaat aangesloten",
+        "fix": "Controleer de USB-kabel en of de radio is ingeschakeld. Sommige kabels laden alleen op en dragen geen gegevens over."
+      },
+      "tcpPortRefused": {
+        "title": "De radio weigerde de verbinding",
+        "fix": "Controleer het poortnummer. De radio staat mogelijk op een andere poort of de service is mogelijk uitgeschakeld."
+      },
+      "tcpHostUnreachable": {
+        "title": "Het adres van de radio reageerde niet",
+        "fix": "Controleer of de radio en deze computer zich op hetzelfde netwerk bevinden en of het adres correct is."
+      },
+      "mdnsUnresolved": {
+        "title": "De .local-naam is niet opgelost",
+        "fix": "Gebruik in plaats daarvan het IP-adres van de radio of installeer Bonjour (Windows) of Avahi (Linux) voor .local-namen."
+      },
+      "siblingPortOpen": {
+        "title": "De radio antwoordt in plaats daarvan op poort {{ports}}",
+        "fix": "Wijzig de poort in de verbindingsinstellingen naar de poort die antwoordt en maak vervolgens opnieuw verbinding."
+      },
+      "udpPortInUse": {
+        "title": "De UDP-poort is al in gebruik",
+        "fix": "Sluit andere apps of services die deze UDP-poort gebruiken. De eigen luisteraar van Mesh Client kan hier ook worden weergegeven."
+      },
+      "reconnectExhausted": {
+        "title": "Automatisch opnieuw verbinden stopte",
+        "fix": "Controleer de radio en kies vervolgens Verbinden om een ​​nieuwe poging te starten."
+      },
+      "bleDbusUnreachable": {
+        "title": "De Bluetooth-service is niet bereikbaar",
+        "fix": "Start de Bluetooth-service (bijvoorbeeld systemctl start bluetooth) en controleer of deze app met de systeembus mag praten."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} gebruikt de seriële poort USB",
+        "fix": "Ontkoppel eerst het andere protocol of schakel hiernaar over. Eén USB-radio kan slechts op één plaats geopend zijn."
+      },
+      "serialDualPort": {
+        "title": "Deze adapter heeft twee seriële poorten",
+        "fix": "Kies de datapoort van de radio. Als dit de verkeerde is, kiest u de andere poort in de seriële lijst."
+      },
+      "rnsdExternalRunning": {
+        "title": "Er wordt een ander Reticulum-programma op deze computer uitgevoerd",
+        "fix": "Stop het systeem rnsd of deel zijn exemplaar, zodat het niet over de netwerk- of seriële poorten beschikt die Mesh Client nodig heeft."
+      },
+      "mqttAuthFailed": {
+        "title": "De MQTT-broker heeft de aanmelding geweigerd",
+        "fix": "Controleer de MQTT-gebruikersnaam en het wachtwoord in de MQTT-instellingen. Openbare brokers vereisen vaak een specifieke gebruikersnaam, of helemaal geen."
+      },
+      "mqttTlsFailed": {
+        "title": "De beveiligde (TLS-)verbinding met de MQTT-broker is mislukt",
+        "fix": "Controleer of TLS alleen aan staat als de brokerpoort dit ondersteunt (meestal 8883) en of het certificaat van de broker geldig is."
+      },
+      "mqttBrokerUnreachable": {
+        "title": "De MQTT-broker is niet bereikbaar",
+        "fix": "Controleer het adres en de poort van de broker en of deze computer online is. Een firewall of VPN kan MQTT ook blokkeren."
+      },
+      "mqttBrokerError": {
+        "title": "De MQTT-broker heeft een fout gemeld",
+        "fix": "Open het logpaneel voor het bericht van de broker. Verbreek de MQTT-verbinding, maak opnieuw verbinding en controleer de brokerinstellingen."
+      }
+    },
+    "actionFailed": "Die correctie werkte niet. Probeer de bovenstaande stappen handmatig.",
+    "actions": {
+      "repairDevice": "Verwijder deze radio en koppel deze opnieuw",
+      "clearBleHold": "Wis de Bluetooth-reparatiewachtstand",
+      "switchToSiblingPort": "Gebruik de poort die antwoordt",
+      "reselectSerial": "Kies een USB seriële poort",
+      "switchProtocolTab": "Ga naar het protocol via de poort",
+      "restartReticulumStack": "Start de stapel Reticulum opnieuw"
+    },
+    "host": {
+      "logSummary": "Recent logboek: {{errors}} fouten en {{warnings}} waarschuwingen. Open het paneel Logboek en kies Analyseren voor meer informatie.",
+      "snapshotWarnings": "Ondersteuning van momentopname gemarkeerde problemen: {{count}}. Voeg een ondersteuningsbundel toe aan uw rapport."
+    },
+    "report": {
+      "heading": "Rapporteer dit probleem",
+      "stepCapture": "Start de foutopsporingsopname van de verbinding hierboven.",
+      "stepReproduce": "Reproduceer het probleem terwijl het vastleggen is ingeschakeld.",
+      "stepExport": "Exporteer voor GitHub vanuit App, Ondersteuning.",
+      "stepAttach": "Voeg de zip toe aan uw rapport en plak de samenvatting Discord."
+    },
+    "exportPrompt": {
+      "title": "Deze export bevat mogelijk geen verbindingsfoutopsporing",
+      "body": "Verbindingsproblemen vereisen een foutopsporingsopname: start een opname van 10 minuten, reproduceer het probleem en exporteer vervolgens opnieuw.",
+      "startCapture": "Begin met vastleggen",
+      "startCaptureAria": "Start het vastleggen van verbindingsfoutopsporing gedurende 10 minuten voordat u exporteert",
+      "exportAnyway": "Toch exporteren",
+      "exportAnywayAria": "Exporteer de ondersteuningsbundel zonder vastlegging van verbindingsfoutopsporing"
+    }
   }
 }

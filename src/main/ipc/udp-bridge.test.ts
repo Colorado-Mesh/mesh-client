@@ -329,6 +329,65 @@ describe('createUdpBridge', () => {
   });
 });
 
+describe('createUdpBridge link meter', () => {
+  beforeEach(() => {
+    sockets.length = 0;
+    vi.mocked(assertIpcSender).mockClear();
+  });
+
+  const makeBridge = () =>
+    createUdpBridge({
+      getMainWindow: () => ({ webContents: { send: vi.fn() } }) as never,
+      validateHost,
+    });
+  const peer = { address: '192.168.1.20', port: MESHCOM_EXTUDP_PORT };
+
+  it('reports null before any connect and checks the IPC sender', () => {
+    const bridge = makeBridge();
+    expect(bridge.linkMeter(event)).toEqual({ rttMs: null });
+    expect(assertIpcSender).toHaveBeenCalledWith(event, 'meshcom:udp-link-meter');
+  });
+
+  it('samples write→first-datagram latency, then clears on disconnect', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(1_700_000_000_000);
+      const bridge = makeBridge();
+      await bridge.connect(event, 'radio.local');
+      expect(bridge.linkMeter(event)).toEqual({ rttMs: null });
+
+      await bridge.write(event, [0x7b, 0x7d]);
+      vi.advanceTimersByTime(120);
+      sockets[0].emit('message', Buffer.from('{}'), peer);
+      expect(bridge.linkMeter(event).rttMs).toBe(120);
+
+      bridge.disconnect(event);
+      expect(bridge.linkMeter(event)).toEqual({ rttMs: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never reports a stale sample from a previous session after reconnect', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(1_700_000_000_000);
+      const bridge = makeBridge();
+      await bridge.connect(event, 'radio.local');
+      await bridge.write(event, [1]);
+      vi.advanceTimersByTime(50);
+      sockets[0].emit('message', Buffer.from('{}'), peer);
+      expect(bridge.linkMeter(event).rttMs).toBe(50);
+      bridge.disconnect(event);
+
+      await bridge.connect(event, 'radio.local');
+      expect(bridge.linkMeter(event)).toEqual({ rttMs: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('registerUdpBridgeIpcHandlers', () => {
   it('registers meshcom udp channel literals', () => {
     vi.mocked(ipcMain.handle).mockClear();
@@ -341,6 +400,7 @@ describe('registerUdpBridgeIpcHandlers', () => {
       'meshcom:udp-connect',
       'meshcom:udp-write',
       'meshcom:udp-disconnect',
+      'meshcom:udp-link-meter',
     ]);
   });
 });

@@ -160,6 +160,7 @@ import {
   meshcoreIdentityHasFullKeyPair,
   tryPersistMeshcorePublicKeyFromRadio,
 } from '../lib/letsMeshJwt';
+import { createIdleLinkProbe, createInboundSilenceWatchdog } from '../lib/linkWatchdogs';
 import { canTransmitLocation } from '../lib/locationTransmit';
 import { runLoraRfReconnectAttempt } from '../lib/loraRfReconnectAttempt';
 import {
@@ -640,6 +641,7 @@ import {
 import { registerMeshcoreSerialDisconnectTarget } from '../lib/serialDisconnectRouter';
 import {
   captureSerialIdentityForRediscovery,
+  startSerialBackoffNudge,
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import {
@@ -661,6 +663,10 @@ import { messageRecordsToChatMessages, nodeRecordsToMeshNodeMap } from '../lib/s
 import {
   computeMeshcoreDmAckWaitMs,
   computeRoomPostTotalTimeoutMs,
+  MESHCORE_CONFIGURE_STALL_MS,
+  MESHCORE_IDLE_LINK_PROBE_AFTER_MS,
+  MESHCORE_IDLE_LINK_PROBE_TIMEOUT_MS,
+  MESHCORE_LINK_WATCHDOG_CHECK_MS,
   MESHCORE_MAX_RECONNECT_DELAY_MS,
   MESHCORE_PLANNED_REBOOT_RECONNECT_DELAY_MS,
   MESHCORE_POST_CONNECT_SELF_TELEMETRY_DRAIN_WAIT_MS,
@@ -1568,7 +1574,7 @@ export function useMeshcoreRuntime() {
   const meshcoreDeferredReconnectRef = useRef(false);
   /** Single-owner reconnect scheduler (shared MeshCore/Meshtastic invariant). */
   const meshcoreRfReconnectRef = useRef(
-    createRfReconnectController({ logTag: 'useMeshcoreRuntime' }),
+    createRfReconnectController({ logTag: 'useMeshcoreRuntime', protocol: 'meshcore' }),
   );
   /** After one BLE 8-attempt cycle, block auto-reconnect until user/power clears. */
   const meshcoreBleReconnectExhaustedRef = useRef(createBleReconnectExhaustLatch());
@@ -2144,6 +2150,50 @@ export function useMeshcoreRuntime() {
       }
     };
   }, [state.status, state.myNodeNum, fetchAndUpdateLocalStats]);
+
+  // Idle-link probe (BLE/TCP): a configured link with no inbound bytes for a while gets one
+  // getSelfInfo round trip. Serial has its own watchdog. Skipped whenever Room login/sync, a
+  // repeater RPC/CLI, the contacts dump, stats, or a reconnect already owns the radio.
+  useEffect(() => {
+    if (state.status !== 'configured') return;
+    const transport = meshcoreConnectTypeRef.current;
+    if (transport !== 'ble' && transport !== 'tcp') return;
+    const probe = createIdleLinkProbe({
+      idleMs: MESHCORE_IDLE_LINK_PROBE_AFTER_MS,
+      checkMs: MESHCORE_LINK_WATCHDOG_CHECK_MS,
+      probeTimeoutMs: MESHCORE_IDLE_LINK_PROBE_TIMEOUT_MS,
+      getLastDataAt: () => {
+        const driverId = meshcorePendingDriverIdentityRef.current ?? meshcoreIdentityIdRef.current;
+        return driverId ? connectionDriver.getLastDataAtForIdentity(driverId) : null;
+      },
+      isBusy: () =>
+        !meshcoreHookMountedRef.current ||
+        meshcoreInitConnInFlightRef.current ||
+        meshcoreTcpContactsDumpInFlightRef.current ||
+        meshcoreOpenHopUserTxReopenInFlightRef.current ||
+        meshcoreIsReconnectingRef.current ||
+        roomSyncSchedulerInFlightRef.current ||
+        repeaterRemoteRpcRef.current.pendingCount() > 0 ||
+        meshcoreStatsInFlightConnRef.current != null ||
+        meshcoreTcpBridgeDeadRef.current ||
+        isMeshcoreTcpOpenHopDeadAccepted(),
+      probe: () => {
+        const conn = connRef.current;
+        if (!conn) return Promise.reject(new Error('no MeshCore connection'));
+        return conn.getSelfInfo(MESHCORE_IDLE_LINK_PROBE_TIMEOUT_MS);
+      },
+      onDead: (silentMs) => {
+        console.warn(
+          `mcL1576 [useMeshcoreRuntime] idle ${transport} link unresponsive after ${silentMs}ms — reconnecting`,
+        );
+        handleMeshcoreConnectionLostRef.current();
+      },
+    });
+    probe.start();
+    return () => {
+      probe.stop();
+    };
+  }, [state.status]);
 
   useEffect(() => {
     if (state.status !== 'configured') return;
@@ -3388,6 +3438,27 @@ export function useMeshcoreRuntime() {
       meshcoreInitConnInFlightRef.current = true;
       meshcoreDeviceReportedPathHashModeRef.current = false;
       meshcoreInitConnInFlightSetupGenRef.current = setupGen;
+      // Progress-aware configure stall watchdog: any inbound frame restarts the clock, so a long
+      // contacts dump stays alive while a wedged handshake tears down into the reconnect path.
+      const configureStallWatchdog = createInboundSilenceWatchdog({
+        stallMs: MESHCORE_CONFIGURE_STALL_MS,
+        checkMs: MESHCORE_LINK_WATCHDOG_CHECK_MS,
+        getLastDataAt: () => {
+          const driverId = opts?.driverIdentityId ?? meshcorePendingDriverIdentityRef.current;
+          // Unknown driver identity: report "progress now" so an unattributable link never stalls.
+          return driverId ? connectionDriver.getLastDataAtForIdentity(driverId) : Date.now();
+        },
+        onStall: (silentMs) => {
+          if (meshcoreSetupGenerationRef.current !== setupGen) return;
+          console.warn(
+            `mcL1575 [useMeshcoreRuntime] configure stalled — no inbound data for ${silentMs}ms; reconnecting`,
+          );
+          // Bump first so the wedged initConn rejects as a setup abort instead of timing out later.
+          meshcoreSetupGenerationRef.current += 1;
+          handleMeshcoreConnectionLostRef.current();
+        },
+      });
+      configureStallWatchdog.start();
       try {
         connRef.current = conn;
         meshcoreConnEventListenersTeardownRef.current?.();
@@ -4328,6 +4399,7 @@ export function useMeshcoreRuntime() {
         }
         meshcoreEverConfiguredRef.current = true;
       } finally {
+        configureStallWatchdog.stop();
         if (meshcoreInitConnInFlightSetupGenRef.current === setupGen) {
           meshcoreInitConnInFlightRef.current = false;
           meshcoreInitConnInFlightSetupGenRef.current = null;
@@ -4749,6 +4821,7 @@ export function useMeshcoreRuntime() {
     let openedDriverIdentityId: string | undefined;
     await runLoraRfReconnectAttempt({
       logTag: 'useMeshcoreRuntime',
+      protocol: 'meshcore',
       controller: meshcoreRfReconnectRef.current,
       getParams: () => meshcoreConnectionParamsRef.current,
       getTransportType: (p) => p.rfType,
@@ -4816,6 +4889,15 @@ export function useMeshcoreRuntime() {
       maxDelayMs: MESHCORE_MAX_RECONNECT_DELAY_MS,
       firstAttemptMinDelayMs: () =>
         meshcorePlannedRebootRef.current ? MESHCORE_PLANNED_REBOOT_RECONNECT_DELAY_MS : null,
+      // USB radio re-enumerated mid-backoff: run the attempt now instead of waiting it out.
+      onBackoffStart: ({ params, wake }) =>
+        params.rfType === 'serial'
+          ? startSerialBackoffNudge({
+              port: params.serialPort ?? null,
+              portId: params.serialPortId,
+              onReappeared: wake,
+            })
+          : undefined,
       overlapCheck: 'afterOpening',
       disconnectIdentity: (identityId) => connectionDriver.disconnect(identityId),
       onExhausted: async (params) => {

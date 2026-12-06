@@ -154,4 +154,13 @@ describe('meshcomExtUdpCodec', () => {
     expect(parseMeshcomExtUdp('not-json')).toBeNull();
     expect(parseMeshcomExtUdp('{"type":"msg"}')).toBeNull();
   });
+
+  it.each([
+    '{"type":"ack","msg_id":"0A1B2C3D","status":1,"from":"OE1ABC-1","via":"udp"}',
+    '{"type":"ack","msg_id":"0A1B2C3D","status":0,"via":"udp"}',
+    '{"type":"msgid","msg_id":"0A1B2C3D","dst":"OE1ABC","ref":"r1"}',
+    '{"type":"reg","q":"SN"}',
+  ])('ignores v4.41a status/register datagrams it does not consume: %s', (raw) => {
+    expect(parseMeshcomExtUdp(raw)).toBeNull();
+  });
 });

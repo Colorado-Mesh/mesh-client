@@ -94,6 +94,47 @@ describe('ReticulumStackPanel', () => {
     vi.useRealTimers();
   });
 
+  it('shows an unresponsive-stack notice with the time since, and none when healthy', async () => {
+    vi.mocked(window.electronAPI.reticulum.getStatus).mockResolvedValue({
+      running: true,
+      port: 19437,
+      pid: 1,
+      healthy: false,
+      unhealthySince: Date.now() - 5 * 60_000,
+      interfaceIssueAlert: null,
+    });
+    const { container, unmount } = render(
+      <ReticulumStackPanel
+        connecting={false}
+        onStartStack={async () => {}}
+        onStopStack={async () => {}}
+      />,
+    );
+    expect(
+      await screen.findByText('connectionPanel.reticulumSidecarUnresponsiveSince'),
+    ).toBeInTheDocument();
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+    unmount();
+
+    vi.mocked(window.electronAPI.reticulum.getStatus).mockResolvedValue({
+      running: true,
+      port: 19437,
+      pid: 1,
+      healthy: true,
+      interfaceIssueAlert: null,
+    });
+    render(
+      <ReticulumStackPanel
+        connecting={false}
+        onStartStack={async () => {}}
+        onStopStack={async () => {}}
+      />,
+    );
+    await screen.findByText('127.0.0.1:19437');
+    expect(screen.queryByText(/reticulumSidecarUnresponsive/)).toBeNull();
+  });
+
   it('uses accessible colors for the disconnected status and start action', async () => {
     vi.mocked(window.electronAPI.reticulum.getStatus).mockResolvedValue({
       running: false,

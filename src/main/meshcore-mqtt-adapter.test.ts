@@ -904,3 +904,56 @@ describe('MeshcoreMqttAdapter power resume after a hidden-protocol disconnect', 
     expect(mqtt.connect).not.toHaveBeenCalled();
   });
 });
+
+describe('MeshcoreMqttAdapter link stats (Connection panel counters)', () => {
+  let adapter: MeshcoreMqttAdapter;
+
+  beforeEach(async () => {
+    const mqtt = await import('mqtt');
+    vi.mocked(mqtt.connect).mockClear();
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+    adapter = new MeshcoreMqttAdapter();
+  });
+
+  afterEach(() => {
+    adapter.disconnect();
+    vi.restoreAllMocks();
+  });
+
+  const emitAll = (client: { on: ReturnType<typeof vi.fn> }, name: string, ...args: unknown[]) => {
+    for (const call of client.on.mock.calls) {
+      if (call[0] === name) (call[1] as (...a: unknown[]) => void)(...args);
+    }
+  };
+
+  it('counts PUBLISH packets for the session and resets on a new connect', async () => {
+    const mqttMod = await import('mqtt');
+    adapter.connect({ ...BASE_SETTINGS });
+    const client = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
+      on: ReturnType<typeof vi.fn>;
+    };
+    emitAll(client, 'connect');
+    emitAll(client, 'packetreceive', { cmd: 'publish' });
+    emitAll(client, 'packetreceive', { cmd: 'pingresp' });
+    emitAll(client, 'packetsend', { cmd: 'publish' });
+    emitAll(client, 'packetsend', { cmd: 'publish' });
+    expect(adapter.getLinkStats()).toMatchObject({ rxPublishes: 1, txPublishes: 2 });
+    expect(adapter.getLinkStats().connectedAt).not.toBeNull();
+
+    adapter.disconnect();
+    expect(adapter.getLinkStats()).toMatchObject({ txPublishes: 2, connectedAt: null });
+    adapter.connect({ ...BASE_SETTINGS });
+    expect(adapter.getLinkStats()).toMatchObject({ rxPublishes: 0, txPublishes: 0 });
+  });
+
+  it('ignores packets from a replaced client', async () => {
+    const mqttMod = await import('mqtt');
+    adapter.connect({ ...BASE_SETTINGS });
+    const stale = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
+      on: ReturnType<typeof vi.fn>;
+    };
+    adapter.connect({ ...BASE_SETTINGS });
+    emitAll(stale, 'packetreceive', { cmd: 'publish' });
+    expect(adapter.getLinkStats().rxPublishes).toBe(0);
+  });
+});

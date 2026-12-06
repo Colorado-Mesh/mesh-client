@@ -268,9 +268,9 @@ jobs:
           code=$?
           set -e
           printf '%s\n' "$out"
-          echo "$out" | grep -q 'mesh-client: missing' && exit 1
-          echo "$out" | grep -qi 'No usable sandbox' && exit 1
-          echo "$out" | grep -qi 'zypak-wrapper: line' && exit 1
+          grep -q 'mesh-client: missing' <<<"$out" && exit 1
+          grep -qi 'No usable sandbox' <<<"$out" && exit 1
+          grep -qi 'zypak-wrapper: line' <<<"$out" && exit 1
           # 124 = timeout (app stayed alive long enough); other exits may occur on teardown
           if [ "$code" -eq 124 ]; then
             exit 0

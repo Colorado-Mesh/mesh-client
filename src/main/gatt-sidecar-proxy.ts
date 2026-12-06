@@ -208,6 +208,7 @@ export class GattSidecarProxy extends EventEmitter {
       clearTimeout(this.rnodeBondRecoveryExclusiveTimer);
       this.rnodeBondRecoveryExclusiveTimer = null;
     }
+    const wasExclusive = this.rnodeBondRecoveryExclusive;
     this.rnodeBondRecoveryExclusive = active;
     if (active) {
       this.rnodeBondRecoveryExclusiveTimer = setTimeout(() => {
@@ -215,9 +216,11 @@ export class GattSidecarProxy extends EventEmitter {
         this.rnodeBondRecoveryExclusive = false;
         void this.clearSidecarBondRecoveryHold();
         console.debug('[GATT] rnodeBondRecoveryExclusive auto-cleared after 10m');
+        this.emit('rnodeBondRecoveryCleared');
       }, 10 * 60_000);
     } else {
       void this.clearSidecarBondRecoveryHold();
+      if (wasExclusive) this.emit('rnodeBondRecoveryCleared');
     }
   }
 
@@ -557,6 +560,32 @@ export class GattSidecarProxy extends EventEmitter {
       code: typeof body.code === 'string' ? sanitizeForLogSink(body.code) : 'internal',
       error: sanitizeForLogSink(unknownMessage(body.error, fallback)),
     };
+  }
+
+  /**
+   * Read-only BLE adapter probe for the connection troubleshooter. Never starts the sidecar:
+   * when none is running it reports `sidecar_not_running` instead of spawning one.
+   */
+  async adapterAvailability(): Promise<{ ok: boolean; code: string }> {
+    if (this.port <= 0) return { ok: false, code: 'sidecar_not_running' };
+    try {
+      const { status, body } = await this.jsonFetch('/api/v1/gatt/availability', undefined, {
+        timeoutMs: GATT_HTTP_PAIR_STATE_TIMEOUT_MS,
+      });
+      if (status >= 200 && status < 300 && body.available === true) {
+        return { ok: true, code: 'ble_adapter_ready' };
+      }
+      return {
+        ok: false,
+        code: typeof body.code === 'string' ? body.code : 'ble_adapter_unavailable',
+      };
+    } catch (err) {
+      console.debug(
+        '[main/gatt-sidecar-proxy] adapter availability failed: %s',
+        sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+      );
+      return { ok: false, code: 'sidecar_unavailable' };
+    }
   }
 
   /** Windows in-app pairing: does the OS hold a bond for this radio? */

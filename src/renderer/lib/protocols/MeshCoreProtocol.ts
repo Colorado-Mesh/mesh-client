@@ -102,7 +102,11 @@ class MeshCoreProtocol implements Protocol {
     }
   }
 
-  subscribe(handle: unknown, emit: (event: DomainEvent) => void): () => void {
+  subscribe(
+    handle: unknown,
+    emit: (event: DomainEvent) => void,
+    onActivity?: () => void,
+  ): () => void {
     const conn = handle as Connection;
     const bus = conn as unknown as MeshCoreEventBus;
 
@@ -139,7 +143,9 @@ class MeshCoreProtocol implements Protocol {
     const onPathUpdated = (data: unknown) => {
       this.decodePathUpdated(data).forEach(emit);
     };
+    // EVENT_RX carries every inbound frame (RPC replies included), not just domain events.
     const onRx = (data: unknown) => {
+      onActivity?.();
       this.decodeRx(data).forEach(emit);
     };
     const onDmAck = (data: unknown) => {

@@ -24,3 +24,14 @@ describe('log-service disk writes (sanitization contract)', () => {
     );
   });
 });
+
+describe('log-service appendLine filter ordering', () => {
+  it('drops gated debug/info lines before paying for sanitizeLogMessage', () => {
+    const start = LOG_SERVICE_SOURCE.indexOf('export function appendLine(');
+    const body = LOG_SERVICE_SOURCE.slice(start, LOG_SERVICE_SOURCE.indexOf('\n}\n', start));
+    const gateReturn = body.search(/isAlwaysPersistedLogMessage\(message\)\)\s*return;/);
+    const firstSanitize = body.indexOf('sanitizeLogMessage(');
+    expect(gateReturn).toBeGreaterThan(-1);
+    expect(firstSanitize).toBeGreaterThan(gateReturn);
+  });
+});

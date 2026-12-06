@@ -477,4 +477,42 @@ describe('connectionHistoryStorage', () => {
     expect(loadLastConnection('meshtastic')?.httpAddress).toBe('10.0.0.2:4403');
     warn.mockRestore();
   });
+  describe('hardware identity (model, USB ids)', () => {
+    it('stores model and USB ids and keeps them when a later write omits them', () => {
+      upsertConnectionHistory('meshtastic', {
+        type: 'serial',
+        serialPortId: 'usb:10c4:ea60',
+        manufacturerModel: 'T-Beam',
+        usbVendorId: 0x10c4,
+        usbProductId: 0xea60,
+      });
+      const next = upsertConnectionHistory('meshtastic', {
+        type: 'serial',
+        serialPortId: 'usb:10c4:ea60',
+        deviceName: 'Base',
+      });
+      expect(next).toHaveLength(1);
+      expect(next?.[0]).toMatchObject({
+        manufacturerModel: 'T-Beam',
+        usbVendorId: 0x10c4,
+        usbProductId: 0xea60,
+        deviceName: 'Base',
+      });
+      expect(loadConnectionHistory('meshtastic')[0]).toMatchObject({ manufacturerModel: 'T-Beam' });
+    });
+
+    it('replaces the model when a newer value arrives', () => {
+      upsertConnectionHistory('meshcore', {
+        type: 'http',
+        httpAddress: '192.168.1.5',
+        manufacturerModel: 'Old',
+      });
+      const next = upsertConnectionHistory('meshcore', {
+        type: 'http',
+        httpAddress: '192.168.1.5',
+        manufacturerModel: 'New',
+      });
+      expect(next?.[0]?.manufacturerModel).toBe('New');
+    });
+  });
 });

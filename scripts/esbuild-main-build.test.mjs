@@ -249,6 +249,13 @@ describe('esbuild-main-build', () => {
       const reachCheckBytes = fs.readFileSync(path.join(tempDir, 'reach-check-handlers.js'));
       expect(reachCheckBytes.length).toBeGreaterThan(500);
       expect(reachCheckBytes.toString('utf8')).toContain('registerReachCheckIpcHandlers');
+      const connectionPreflightBytes = fs.readFileSync(
+        path.join(tempDir, 'connection-preflight-handlers.js'),
+      );
+      expect(connectionPreflightBytes.length).toBeGreaterThan(500);
+      expect(connectionPreflightBytes.toString('utf8')).toContain(
+        'registerConnectionPreflightIpcHandlers',
+      );
       const beaconBytes = fs.readFileSync(path.join(tempDir, 'beacon-handlers.js'));
       expect(beaconBytes.length).toBeGreaterThan(500);
       expect(beaconBytes.toString('utf8')).toContain('registerBeaconIpcHandlers');

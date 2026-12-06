@@ -328,6 +328,24 @@ export const MESHCORE_STATS_POLL_MS = 30_000;
 export const MESHCORE_STATS_RPC_TIMEOUT_MS = 10 * MS_PER_SECOND;
 
 /**
+ * Configure/handshake stall: no inbound bytes for this long while `initConn` runs means the
+ * link wedged (the clock restarts on every frame, so a long contacts dump keeps it alive).
+ */
+export const MESHCORE_CONFIGURE_STALL_MS = 60 * MS_PER_SECOND;
+
+/** How often the configure stall watchdog and the idle-link probe sample driver activity. */
+export const MESHCORE_LINK_WATCHDOG_CHECK_MS = 10 * MS_PER_SECOND;
+
+/**
+ * Configured BLE/TCP link silent this long (no inbound bytes) triggers one `getSelfInfo` probe.
+ * Well above {@link MESHCORE_STATS_POLL_MS}: a healthy link answers stats polls and never idles.
+ */
+export const MESHCORE_IDLE_LINK_PROBE_AFTER_MS = 2 * MS_PER_MINUTE;
+
+/** Deadline for the idle-link `getSelfInfo` probe before the link is declared dead. */
+export const MESHCORE_IDLE_LINK_PROBE_TIMEOUT_MS = 8 * MS_PER_SECOND;
+
+/**
  * Remote Status refresh for MeshCore noise-floor trend while a node detail panel is open
  * and visible (not a global always-on poll).
  */
@@ -572,3 +590,9 @@ export const TAK_CONTACT_LOCAL_PRUNE_MS = 30 * MS_PER_SECOND;
  * Covers tab switch + destination composer mount; stale applies must not fire later.
  */
 export const ROOM_MACRO_TEXT_APPLY_TTL_MS = 30 * MS_PER_SECOND;
+
+/** Poll cadence for MQTT session publish counters on the Connection panel. */
+export const MQTT_LINK_STATS_POLL_MS = 5 * MS_PER_SECOND;
+
+/** Connected this long with zero inbound publishes → show the "no messages yet" hint. */
+export const MQTT_LINK_STATS_ADVISORY_MS = 2 * MS_PER_MINUTE;

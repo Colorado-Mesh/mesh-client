@@ -134,6 +134,7 @@ import {
   resolveReticulumSelfFullLabel,
   resolveReticulumSelfHeaderLabel,
 } from '@/renderer/lib/reticulum/reticulumSelfNodeLabel';
+import { createReticulumSidecarDiagnosticsFeed } from '@/renderer/lib/reticulum/reticulumSidecarDiagnosticsFeed';
 import {
   peersUpdatedRequiresFullRefresh,
   RETICULUM_PEER_REFRESH_STORM_COALESCE_MS,
@@ -583,6 +584,9 @@ function deliverRrcInboundMessage({
   });
 }
 
+/** Edge-triggered mirror of sidecar status into connectionDiagnosticsStore (one runtime mounted). */
+const reticulumSidecarDiagnosticsFeed = createReticulumSidecarDiagnosticsFeed();
+
 export function useReticulumRuntime(): ProtocolRuntime {
   const identityId =
     useIdentityStore(() => getIdentityIdForProtocol('reticulum')) ??
@@ -838,6 +842,13 @@ export function useReticulumRuntime(): ProtocolRuntime {
     async (prefetchedHealth?: Awaited<ReturnType<typeof refreshLocalInterfacesFromSidecar>>) => {
       await measureRendererTimingAsync('reticulumRefresh:diagnostics', async () => {
         try {
+          // Mirror sidecar errors / hung-sidecar detection into the shared connection trace as soon
+          // as status arrives: the proxied reads below reject while the helper is down, which is
+          // exactly when `lastError` is set.
+          const statusPromise = window.electronAPI.reticulum.getStatus().then((status) => {
+            reticulumSidecarDiagnosticsFeed.observe(status);
+            return status;
+          });
           const [snapshot, health, auditIssues, sidecarStatus, stackRaw] = await Promise.all([
             window.electronAPI.reticulum.proxyGet('/api/v1/diagnostics') as Promise<
               Parameters<typeof buildReticulumDiagnosticRows>[0]
@@ -849,7 +860,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
               console.debug('[useReticulumRuntime] config audit failed ' + String(e));
               return [];
             }),
-            window.electronAPI.reticulum.getStatus(),
+            statusPromise,
             window.electronAPI.reticulum.proxyGet('/api/v1/stack/settings').catch((e: unknown) => {
               console.debug('[renderer/runtime/useReticulumRuntime] catch:', e);
               return null;
@@ -2049,6 +2060,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     bondRecoveryHoldAppliedRef.current = false;
     bondRecoveryGenerationRef.current += 1;
     setReticulumAnnounceBusPressureActive(false);
+    reticulumSidecarDiagnosticsFeed.reset();
     setState(INITIAL_STATE);
     syncConnectionStore(INITIAL_STATE);
   }, [setQueueStatus, syncConnectionStore]);
@@ -2421,6 +2433,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     bondRecoveryHoldAppliedRef.current = false;
     bondRecoveryGenerationRef.current += 1;
     setReticulumAnnounceBusPressureActive(false);
+    reticulumSidecarDiagnosticsFeed.reset();
     setState(INITIAL_STATE);
     syncConnectionStore(INITIAL_STATE);
   }, [setQueueStatus, syncConnectionStore]);

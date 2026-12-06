@@ -616,7 +616,15 @@ export interface Protocol {
   // --- SDK bootstrap (ConnectionDriver calls these) ---
   createDevice(params: TransportParams): Promise<unknown>;
   destroyDevice(handle: unknown): Promise<void>;
-  subscribe(handle: unknown, emit: (event: DomainEvent) => void): () => void;
+  /**
+   * `onActivity` (optional) fires for every frame received from the device, including RPC replies
+   * that produce no domain event, so link watchdogs see real inbound traffic.
+   */
+  subscribe(
+    handle: unknown,
+    emit: (event: DomainEvent) => void,
+    onActivity?: () => void,
+  ): () => void;
   /**
    * Optional RPC discovery hook. Protocols that need an active call to learn
    * the device pubkey / nodeNum (MeshCore) implement this; protocols that

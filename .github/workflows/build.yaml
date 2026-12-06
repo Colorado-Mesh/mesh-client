@@ -161,6 +161,28 @@ jobs:
           # ── macOS notarization ─────────────────────────────────────────────
         run: ${{ matrix.build_script }}
 
+      # Drop-and-recover connection journey against the real packaged app: connect to a fake TCP
+      # radio, drop it, restart it on the same port, and check a manual disconnect stays down.
+      # Uses the unpacked x64 bundle that dist:linux leaves next to the installers.
+      - name: Packaged connection smoke (Linux x64)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/ci-install-linux-appimage-smoke-deps.sh
+          exe=""
+          for name in mesh-client Mesh-client; do
+            if [ -x "release/linux-unpacked/$name" ]; then exe="$PWD/release/linux-unpacked/$name"; fi
+          done
+          if [ -z "$exe" ]; then
+            echo "::error::No executable in release/linux-unpacked"
+            ls release/linux-unpacked || true
+            exit 1
+          fi
+          MESH_PACKAGED_EXECUTABLE="$exe" \
+            xvfb-run -a pnpm exec playwright test e2e/packaged-artifact.spec.ts \
+            --grep 'connects to a fake TCP radio'
+
       # Stamp downloadable installer basenames with -run{N} so same-semver test
       # builds do not overwrite each other after unzip. Runs after dist:* verify
       # (unstamped names) and before upload (packaging-smoke downloads stamped names).

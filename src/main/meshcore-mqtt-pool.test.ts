@@ -126,6 +126,18 @@ describe('MeshcoreMqttPool', () => {
     }
   });
 
+  it('exposes per-feed link stats, defaulting to chat, and null for unknown ids', () => {
+    pool.connect(MESHCORE_MQTT_CHAT_CONNECTION_ID, { ...BASE, username: 'user' }, { role: 'chat' });
+    pool.connect(
+      'feed-1',
+      { ...BASE, server: 'analyzer.local', password: 'x' },
+      { role: 'feed', publishOnly: true },
+    );
+    expect(pool.getLinkStats()).toMatchObject({ rxPublishes: 0, txPublishes: 0, tls: true });
+    expect(pool.getLinkStats('feed-1')).toMatchObject({ rxPublishes: 0 });
+    expect(pool.getLinkStats('missing')).toBeNull();
+  });
+
   it('reports per-connection status and an aggregate', () => {
     pool.connect(
       'feed-1',

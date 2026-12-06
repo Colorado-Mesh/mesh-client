@@ -225,6 +225,7 @@ import { useAppStartupDbPrune } from './hooks/useAppStartupDbPrune';
 import { useAppTrayUnreadSync } from './hooks/useAppTrayUnreadSync';
 import { useBotSenderDetection } from './hooks/useBotSenderDetection';
 import { useChatMacroShortcuts } from './hooks/useChatMacroShortcuts';
+import { useConnectionDiagnosticsRecorder } from './hooks/useConnectionDiagnosticsRecorder';
 import { useConnectionHistoryRecorder } from './hooks/useConnectionHistoryRecorder';
 import { useConnectionView } from './hooks/useConnectionView';
 import { useContactGroups } from './hooks/useContactGroups';
@@ -389,6 +390,7 @@ import {
   takHeaderVariant,
 } from './lib/connectionHeaderStatus';
 import { statusBarTransportLabel, takStatusBarLabels } from './lib/connectionPanelLabels';
+import { registerGlobalTroubleshooterActions } from './lib/connectionTroubleshooterActions';
 import { DEFAULT_APP_SETTINGS_SHARED } from './lib/defaultAppSettings';
 import { resolveDetailModalProtocol } from './lib/detailModalProtocol';
 import {
@@ -1237,6 +1239,7 @@ function AppContent() {
   });
   useRendererHeartbeat();
   useConnectionHistoryRecorder();
+  useConnectionDiagnosticsRecorder();
   useFirstRunWizardLauncher();
   useConversationMuteMqttIdentity();
   useEffect(() => startCoiMemorySampler(), []);
@@ -3410,6 +3413,19 @@ function AppContent() {
 
     handleProtocolChange(fallback);
   }, [enabledProtocols, protocol, handleProtocolChange]);
+
+  // Troubleshooter "switch to the protocol that holds the port": the finding detail is the
+  // holding protocol id. Only enabled protocols are valid targets.
+  useEffect(
+    () =>
+      registerGlobalTroubleshooterActions({
+        switch_protocol_tab: (target) => {
+          const next = REGISTERED_MESH_PROTOCOLS.find((p) => p === target);
+          if (next && enabledProtocols.includes(next)) handleProtocolChange(next);
+        },
+      }),
+    [enabledProtocols, handleProtocolChange],
+  );
 
   // ─── First-run wizard (issue #1542) ───────────────────────────────────────
   const firstRunPickerOpen = useFirstRunWizardStore((s) => s.pickerOpen);

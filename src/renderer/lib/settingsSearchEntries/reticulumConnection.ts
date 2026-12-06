@@ -101,6 +101,8 @@ export const reticulumConnectionSurface: SettingsSearchSurface = {
     'connectionPanel.reticulumInterfaces.*Required': 'add-interface validation error',
     'connectionPanel.reticulumInterfaces.invalid*': 'add/edit interface validation error',
     'connectionPanel.reticulumInterfaces.localOfflineRow*': 'per-row offline status text',
+    'connectionPanel.reticulumInterfaces.rf*': 'per-row RF bitrate / TX queue status text',
+    'connectionPanel.reticulumSidecarUnresponsive*': 'stack health notice, not a control',
     'connectionPanel.reticulumInterfaces.backbone*':
       'guidance and directory link beside the indexed Add default backbones button',
     'connectionPanel.reticulumInterfaces.rfProfile.*': 'per-row RF profile badge',

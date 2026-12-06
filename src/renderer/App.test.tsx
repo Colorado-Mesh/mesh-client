@@ -773,6 +773,7 @@ vi.mock('../preload', () => ({
       onGattDisconnected: vi.fn(),
       onGattDeviceDiscovered: vi.fn(),
       onGattLinkRssi: vi.fn(),
+      onGattIssue: vi.fn().mockReturnValue(() => {}),
       startGattScanning: vi.fn(),
       onSerialPortsDiscovered: vi.fn(),
     },

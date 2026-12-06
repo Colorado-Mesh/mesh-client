@@ -11,6 +11,11 @@ import type {
   AiSummaryRequest,
 } from '../shared/ai-types';
 import type { BeaconConnectRequest, BeaconConnectResult, BeaconFeedUpdate } from '../shared/beacon';
+import type { ConnectionDebugCaptureStatus } from '../shared/connectionDebugCapture';
+import type {
+  ConnectionPreflightRequest,
+  ConnectionPreflightResult,
+} from '../shared/connectionPreflight';
 import type {
   BlePeripheralOwner,
   BleScanOwner,
@@ -64,6 +69,7 @@ import type {
   LiveMapWindowState,
 } from '../shared/liveMapWindow';
 import type { MapOverlayImportResult } from '../shared/mapOverlays/types';
+import type { MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
 import type {
   NotificationSoundEvent,
   NotificationSoundImport,
@@ -155,6 +161,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('beacon:update', handler);
       return () => ipcRenderer.removeListener('beacon:update', handler);
     },
+  },
+  connectionPreflight: {
+    runPreflight: (request: ConnectionPreflightRequest) =>
+      ipcRenderer.invoke('connDiag:runPreflight', request) as Promise<ConnectionPreflightResult>,
   },
   reachCheck: {
     bootstrap: (origin: string) =>
@@ -1135,6 +1145,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     getClientId: (protocol?: MeshProtocol, connectionId?: string): Promise<string> =>
       ipcRenderer.invoke('mqtt:getClientId', protocol, connectionId),
+    getLinkStats: (
+      protocol?: MeshProtocol,
+      connectionId?: string,
+    ): Promise<MqttLinkStatsSnapshot | null> =>
+      ipcRenderer.invoke('mqtt:getLinkStats', protocol, connectionId),
     setBrokerRawInterest: (delta: 1 | -1) => ipcRenderer.invoke('mqtt:setBrokerRawInterest', delta),
     getCachedNodes: () => ipcRenderer.invoke('mqtt:getCachedNodes'),
     getChannelNameToIndex: () => ipcRenderer.invoke('mqtt:getChannelNameToIndex'),
@@ -1329,6 +1344,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     };
     ipcRenderer.on('gatt:issue', handler);
     return () => ipcRenderer.off('gatt:issue', handler);
+  },
+  onBleCoexistenceReleased: (cb: (payload: { reason: 'scan' | 'rnode-bond-recovery' }) => void) => {
+    const handler = (_: unknown, payload: { reason: 'scan' | 'rnode-bond-recovery' }) => {
+      cb(payload);
+    };
+    ipcRenderer.on('bleCoexistence:released', handler);
+    return () => ipcRenderer.off('bleCoexistence:released', handler);
   },
   startGattScanning: (sessionId: GattBleSessionId, opts?: { timeoutSecs?: number }) =>
     ipcRenderer.invoke('gatt:start-scan', sessionId, opts),
@@ -1762,6 +1784,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       connect: (host: string) => ipcRenderer.invoke('meshcom:udp-connect', host),
       write: (bytes: number[]) => ipcRenderer.invoke('meshcom:udp-write', bytes),
       disconnect: () => ipcRenderer.invoke('meshcom:udp-disconnect'),
+      getLinkMeter: (): Promise<{ rttMs: number | null }> =>
+        ipcRenderer.invoke('meshcom:udp-link-meter'),
       onData: (cb: (bytes: Uint8Array) => void) => {
         const handler = (_: unknown, bytes: number[] | Uint8Array) => {
           cb(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
@@ -2385,6 +2409,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
       return () => ipcRenderer.off('log:line', handler);
     },
     isVerboseEnabled: (): Promise<boolean> => ipcRenderer.invoke('log:isVerboseEnabled'),
+    startConnectionDebugCapture: (durationMs?: number): Promise<ConnectionDebugCaptureStatus> =>
+      ipcRenderer.invoke('log:startConnectionDebugCapture', durationMs),
+    getConnectionDebugCaptureStatus: (): Promise<ConnectionDebugCaptureStatus> =>
+      ipcRenderer.invoke('log:getConnectionDebugCaptureStatus'),
     setLineInterest: (delta: 1 | -1): Promise<number> =>
       ipcRenderer.invoke('log:setLineInterest', delta),
     onVerboseChanged: (cb: (enabled: boolean) => void) => {

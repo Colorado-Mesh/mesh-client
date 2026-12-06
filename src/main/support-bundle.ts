@@ -11,7 +11,12 @@ import {
 } from '../shared/meshcoreCliSecrets';
 import type { SupportBundleMode } from '../shared/support-bundle.types';
 import { exportDatabase } from './database';
-import { flushLogBeforeQuit, getLogPath } from './log-service';
+import {
+  flushLogBeforeQuit,
+  getConnectionDebugCaptureStatus,
+  getLogPath,
+  isVerboseLoggingEnabled,
+} from './log-service';
 import { resolveOsReleaseObservation } from './osReleaseTag';
 import { readUtf8FileBounded } from './reticulum-config-read';
 import { sanitizeLogMessage } from './sanitize-log-message';
@@ -108,7 +113,19 @@ export function validateDebugSnapshotJson(debugSnapshotJson: string): Record<str
   return parsed as Record<string, unknown>;
 }
 
-function buildManifest(mode: SupportBundleMode): Record<string, unknown> {
+/** Counts debug and info lines (`[debug]` / `[info]`) in a log tail, for the export manifest. */
+export function countDebugInfoLogLines(log: Buffer): number {
+  let count = 0;
+  for (const line of log.toString('utf8').split('\n')) {
+    if (line.includes(' [debug] ') || line.includes(' [info] ')) count += 1;
+  }
+  return count;
+}
+
+function buildManifest(
+  mode: SupportBundleMode,
+  logTailDebugInfoLines: number,
+): Record<string, unknown> {
   const kind = mode === 'github' ? 'mesh-client-github-report' : 'mesh-client-developer-bundle';
   const stamped = buildInfoForManifest(getBuildInfo());
   const osObservation = resolveOsReleaseObservation();
@@ -137,6 +154,11 @@ function buildManifest(mode: SupportBundleMode): Record<string, unknown> {
   if (typeof flatpakId === 'string' && flatpakId.length > 0) {
     manifest.flatpakId = flatpakId;
   }
+  // Export-time check: did the user capture connection debug before reproducing? Triage reads
+  // this to decide whether the log has debug lines for the connection problem.
+  manifest.connectionDebugCapture = getConnectionDebugCaptureStatus();
+  manifest.verboseLogging = isVerboseLoggingEnabled();
+  manifest.logTailDebugInfoLines = logTailDebugInfoLines;
   return manifest;
 }
 
@@ -392,7 +414,9 @@ export async function buildSupportBundleZip(
     zip.file(LOG_BACKUP_FILENAME, backupLog);
   }
 
-  zip.file('manifest.json', JSON.stringify(buildManifest(mode)));
+  const logTailDebugInfoLines =
+    countDebugInfoLogLines(currentLog) + countDebugInfoLogLines(backupLog);
+  zip.file('manifest.json', JSON.stringify(buildManifest(mode, logTailDebugInfoLines)));
   zip.file('README.txt', buildReadme(mode));
 
   if (mode === 'developer') {

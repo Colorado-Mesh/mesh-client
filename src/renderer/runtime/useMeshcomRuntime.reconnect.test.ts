@@ -7,17 +7,17 @@ const RUNTIME_SOURCE = loadRuntimeSource('useMeshcomRuntime.ts');
 
 describe('useMeshcomRuntime serial reconnect (regression)', () => {
   it('preserves reconnect state when preparing an auto-reconnect open', () => {
-    const body = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptReconnect');
+    const body = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptMeshcomReconnect');
     expect(body).not.toBe('');
+    expect(RUNTIME_SOURCE).toContain('runLoraRfReconnectAttempt({');
     expect(body).toContain('prepareRfConnect(params.rfType, { preserveReconnectState: true })');
     expect(body).toContain("allowPortPicker: params.rfType === 'serial' ? false : undefined");
     expect(body).toContain('isMeshcomSerialNeedsReselectError');
     expect(body).toContain('markSerialNeedsReselectExhausted');
-    expect(body).toContain('MESHCOM_RECONNECT_MAX_ATTEMPTS');
-    expect(body).toContain('isReconnectingRef.current = true');
-    // Failed opens must scheduleOwner again — not attemptReconnect→onLinkLost (strands).
-    expect(body).toContain('scheduleReconnectOwner');
-    expect(body).toMatch(/settled\.shouldSchedule\) \{\s*scheduleReconnectOwner\(\);/);
+    // Retries go back through the owner (scheduleAttempt), never attemptReconnect→onLinkLost.
+    expect(body).toContain('scheduleAttempt:');
+    expect(body).toContain('scheduleMeshcomReconnectAttemptRef.current()');
+    expect(body).not.toContain('MESHCOM_RECONNECT_MAX_ATTEMPTS');
   });
 
   it('prepareRfConnect only resets reconnect budget when not preserving', () => {
@@ -135,8 +135,10 @@ describe('useMeshcomRuntime BLE reconnect latch (regression)', () => {
     expect(failure).not.toContain('driverIdentityId ?? driverIdentityIdRef.current');
     expect(failure).toContain('connectionDriver.getHandle(retained)');
     expect(failure).toContain('disconnectTransport(failedTransportId)');
-    const reconnect = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptReconnect');
-    expect(reconnect).toContain('const openGen = ++rfOpenGenerationRef.current');
+    // The shared runner owns generation capture: each attempt reads rfOpenGenerationRef, and a
+    // newer connect or power resume makes the attempt's open superseded.
+    const reconnect = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptMeshcomReconnect');
+    expect(reconnect).toContain('rfOpenGenerationRef.current !== generation');
     expect(reconnect).toContain('disconnectTransport');
   });
 });

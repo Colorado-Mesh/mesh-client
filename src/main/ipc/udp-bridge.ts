@@ -19,6 +19,7 @@ import {
 } from '../../shared/connectHost';
 import { MESHCOM_EXTUDP_PORT } from '../../shared/meshcomConstants';
 import { MS_PER_SECOND } from '../../shared/timeConstants';
+import { createLiveSessionMeter, type LiveSessionMeterSnapshot } from '../live-session-meter';
 import { sanitizeLogMessage } from '../log-service';
 import { assertIpcSender } from '../validate-ipc-sender';
 
@@ -67,6 +68,7 @@ export interface UdpBridgeHandlers {
   connect: (event: IpcMainInvokeEvent, host: string) => Promise<void>;
   write: (event: IpcMainInvokeEvent, bytes: number[]) => Promise<void>;
   disconnect: (event: IpcMainInvokeEvent) => void;
+  linkMeter: (event: IpcMainInvokeEvent) => LiveSessionMeterSnapshot;
   destroyForQuit: (logLabel: string) => void;
 }
 
@@ -75,11 +77,16 @@ const WRITE_CHANNEL = 'meshcom:udp-write';
 const DISCONNECT_CHANNEL = 'meshcom:udp-disconnect';
 const DATA_CHANNEL = 'meshcom:udp-data';
 const DISCONNECTED_CHANNEL = 'meshcom:udp-disconnected';
+const LINK_METER_CHANNEL = 'meshcom:udp-link-meter';
 
 export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
   const { getMainWindow } = deps;
   const validateHost: (host: unknown) => asserts host is string = deps.validateHost;
   let activeSocket: dgram.Socket | null = null;
+  // Passive write→first-datagram latency (EWMA) for the Connection panel link meter. This bridge
+  // ships as its own bundle, so it keeps a private meter instead of the main-process registry.
+  // UDP has no handshake: with no replies the snapshot stays null ("unavailable"), never a guess.
+  const linkMeter = createLiveSessionMeter();
   let remoteHost: string | null = null;
   /** True after successful `socket.connect()` — write must omit dest (Node ERR_SOCKET_DGRAM_IS_CONNECTED). */
   let peerConnected = false;
@@ -108,6 +115,7 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
     activeSocket = null;
     remoteHost = null;
     peerConnected = false;
+    linkMeter.clear();
     resetInboundRateWindow();
     try {
       prev.close();
@@ -238,6 +246,7 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
           return;
         }
         inboundWindowCount += 1;
+        linkMeter.noteData();
         // Compact typed array (not number[]) — same pattern as meshcore TCP bridge.
         getMainWindow()?.webContents.send(DATA_CHANNEL, new Uint8Array(msg));
       });
@@ -247,6 +256,7 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
           activeSocket = null;
           remoteHost = null;
           peerConnected = false;
+          linkMeter.clear();
           getMainWindow()?.webContents.send(DISCONNECTED_CHANNEL);
         }
       });
@@ -295,6 +305,7 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
             MESHCOM_EXTUDP_PORT,
             sanitizeLogMessage(remoteHost ?? host),
           );
+          linkMeter.reset();
           resolve();
         });
       })();
@@ -327,6 +338,7 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
           console.error('mcL0225 [IPC]', WRITE_CHANNEL, 'error:', sanitizeLogMessage(err.message));
           reject(err);
         } else {
+          linkMeter.noteWrite();
           resolve();
         }
       };
@@ -349,6 +361,7 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
       activeSocket = null;
       remoteHost = null;
       peerConnected = false;
+      linkMeter.clear();
       resetInboundRateWindow();
       try {
         prev.close();
@@ -376,7 +389,12 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
     }
   };
 
-  return { connect, write, disconnect, destroyForQuit };
+  const getLinkMeter = (event: IpcMainInvokeEvent): LiveSessionMeterSnapshot => {
+    assertIpcSender(event, LINK_METER_CHANNEL);
+    return activeSocket ? linkMeter.snapshot() : { rttMs: null };
+  };
+
+  return { connect, write, disconnect, linkMeter: getLinkMeter, destroyForQuit };
 }
 
 let registeredBridge: UdpBridgeHandlers | null = null;
@@ -386,6 +404,7 @@ export function registerUdpBridgeIpcHandlers(deps: UdpBridgeDeps): void {
   ipcMain.handle('meshcom:udp-connect', bridge.connect);
   ipcMain.handle('meshcom:udp-write', bridge.write);
   ipcMain.handle('meshcom:udp-disconnect', bridge.disconnect);
+  ipcMain.handle('meshcom:udp-link-meter', bridge.linkMeter);
   registeredBridge = bridge;
 }
 

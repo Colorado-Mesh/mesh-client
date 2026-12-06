@@ -2,6 +2,8 @@
 import type { MeshNode, MQTTSettings, MQTTStatus } from '../renderer/lib/types';
 import type { AiAPI } from './ai-types';
 import type { BeaconFeedApi } from './beacon';
+import type { ConnectionDebugCaptureStatus } from './connectionDebugCapture';
+import type { ConnectionPreflightApi } from './connectionPreflight';
 import type {
   DeviceBackupExportDialogResult,
   DeviceBackupExportRequest,
@@ -46,6 +48,7 @@ import type { LiveMapWindowApi } from './liveMapWindow';
 import type { MapOverlayImportResult } from './mapOverlays/types';
 import type { MeshcoreMqttConnectionRole } from './meshcoreMqttConnections';
 import type { MeshProtocol } from './meshProtocol';
+import type { MqttLinkStatsSnapshot } from './mqttLinkStats';
 import type { NotificationSoundsApi } from './notificationSounds';
 import type { MapSourceId, OfflineMapBasemapId } from './offlineMaps/basemapRegistry';
 import type {
@@ -457,6 +460,7 @@ export type BleCoexistenceAcquireScanResult =
 export interface ElectronAPI {
   beacon: BeaconFeedApi;
   reachCheck: ReachCheckApi;
+  connectionPreflight: ConnectionPreflightApi;
   liveMap: LiveMapWindowApi;
   translation: TranslationAPI;
   ai: AiAPI;
@@ -1372,6 +1376,11 @@ export interface ElectronAPI {
       }) => void,
     ) => () => void;
     getClientId: (protocol?: MeshProtocol, connectionId?: string) => Promise<string>;
+    /** Per-session publish counters; null when no session exists for that protocol/feed. */
+    getLinkStats: (
+      protocol?: MeshProtocol,
+      connectionId?: string,
+    ) => Promise<MqttLinkStatsSnapshot | null>;
     /** Renderer MQTT client proxy: increment/decrement broker raw downlink interest. */
     setBrokerRawInterest: (delta: 1 | -1) => Promise<number>;
     getCachedNodes: () => Promise<unknown>;
@@ -1504,6 +1513,10 @@ export interface ElectronAPI {
     cb: (payload: { sessionId: GattBleSessionId; bytes: Uint8Array }) => void,
   ) => () => void;
   onGattIssue: (cb: (payload: GattBleIssuePayload) => void) => () => void;
+  /** Adapter lease released (Reticulum scan ended or RNode bond recovery cleared). */
+  onBleCoexistenceReleased: (
+    cb: (payload: { reason: 'scan' | 'rnode-bond-recovery' }) => void,
+  ) => () => void;
   startGattScanning: (
     sessionId: GattBleSessionId,
     opts?: { timeoutSecs?: number },
@@ -1792,6 +1805,8 @@ export interface ElectronAPI {
       connect: (host: string) => Promise<void>;
       write: (bytes: number[]) => Promise<void>;
       disconnect: () => Promise<void>;
+      /** Passive write→first-datagram latency from the EXTUDP bridge (null until a reply is seen). */
+      getLinkMeter: () => Promise<{ rttMs: number | null }>;
       onData: (cb: (bytes: Uint8Array) => void) => () => void;
       onDisconnected: (cb: () => void) => () => void;
     };
@@ -2205,6 +2220,9 @@ export interface ElectronAPI {
     onLine: (cb: (entry: LogEntry) => void) => () => void;
     /** Whether debug/info/log are persisted (warn/error always are). */
     isVerboseEnabled: () => Promise<boolean>;
+    /** Opens the connection-only debug window (file-only; auto-reverts). Default 10 minutes. */
+    startConnectionDebugCapture: (durationMs?: number) => Promise<ConnectionDebugCaptureStatus>;
+    getConnectionDebugCaptureStatus: () => Promise<ConnectionDebugCaptureStatus>;
     /** Refcount live `log:line` IPC while the Log panel listens. */
     setLineInterest: (delta: 1 | -1) => Promise<number>;
     onVerboseChanged: (cb: (enabled: boolean) => void) => () => void;

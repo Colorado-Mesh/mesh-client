@@ -1730,7 +1730,10 @@
       "profilesDelete": "Sil",
       "profilesRenameAria": "Profili yeniden adlandır {{name}}",
       "bootstrapOnly": "Yalnızca önyükleme",
-      "bootstrapOnlyHint": "Omurga/TCP sunucularının otomatik olarak bağlanması (Ağ → Otomatik Bağlantı sınırının > 0 olması gerekir) yeterli sayıda keşfedildiğinde bu arayüzü çıkarın."
+      "bootstrapOnlyHint": "Omurga/TCP sunucularının otomatik olarak bağlanması (Ağ → Otomatik Bağlantı sınırının > 0 olması gerekir) yeterli sayıda keşfedildiğinde bu arayüzü çıkarın.",
+      "rfBitrate": "Bit hızı ≈ {{rate}}",
+      "rfTxQueue": "İletim kuyruğu {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "TX kuyruğu {{used}}/{{max}} (neredeyse dolu)"
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -1965,7 +1968,8 @@
       "takRemoteWithHost": "{{state}} ({{host}})",
       "meshcomNetworkTime": "Ağ saati {{time}} ({{age}})",
       "meshcomNetworkTimeJustNow": "az önce",
-      "meshcomNetworkTimeAgeMinutes": "{{count}} dk. önce"
+      "meshcomNetworkTimeAgeMinutes": "{{count}} dk. önce",
+      "reconnectAttempt": "Yeniden bağlanılıyor · {{attempt}} / {{max}} denemesi"
     },
     "disconnectAll": "Radyo ve MQTT bağlantısını kes",
     "disconnectRadioGroup": "Radyo bağlantısını kes",
@@ -2043,7 +2047,38 @@
     "coloradoServerNote": "Colorado Mesh, Colorado bölgesindeki mesh kullanıcıları içindir. MQTT konu ön eki için aşağıdan yerel havalimanınızın IATA kodunu seçin.",
     "savedDevicesConnected": "Bağlandı",
     "savedDevicesConnectedAria": "{{name}} aktif bağlantıdır",
-    "blePickerEmpty": "BLE cihazı bulunamadı. Yeniden bağlanmayı deneyin veya telsizin açık ve yayında olduğunu kontrol edin."
+    "blePickerEmpty": "BLE cihazı bulunamadı. Yeniden bağlanmayı deneyin veya telsizin açık ve yayında olduğunu kontrol edin.",
+    "model": "Modeli",
+    "txQueue": "Gönderim kuyruğu",
+    "savedDevicesLastUsed": "Son kullanılan {{when}}",
+    "savedDevicesRssi": "Son sinyal {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "Bağlantı ilerlemesi",
+      "done": "Tamamlamak:",
+      "scanning": "Cihazı bul",
+      "connecting": "Bağlantıyı aç",
+      "pairing": "Çift",
+      "configuring": "Yapılandır"
+    },
+    "mqttActivity": {
+      "rx": "{{count}} alındı",
+      "tx": "{{count}} gönderildi",
+      "tlsOn": "TLS",
+      "tlsOff": "TLS yok",
+      "lastRx": "son mesaj {{when}}",
+      "zeroRxAdvisory": "Aracıya bağlanıldı ancak henüz mesaj ulaşmadı. Konu önekini, aracı kimlik bilgilerini ve izinlerini ve bölgenizin veya kanalınızın etkin trafiğe sahip olup olmadığını kontrol edin."
+    },
+    "reticulumSidecarUnresponsive": "Reticulum yığını yanıt vermiyor.",
+    "reticulumSidecarUnresponsiveSince": "Reticulum yığını {{when}}'dan beri yanıt vermiyor.",
+    "savedDevicesBadge": {
+      "inUse": "{{protocols}} tarafından kullanılıyor",
+      "windowsUnpaired": "Windows ile eşleştirilmedi. Yeniden bağlanmak için radyoyu tekrar eşleştirin.",
+      "windowsNeedsRepair": "Windows'in yeniden bağlanabilmesi için bu radyoyu tekrar eşleştirmesi gerekiyor.",
+      "reconnectingRetry": "Yeniden bağlanılıyor · {{attempt}} / {{max}} denemesi · {{seconds}} saniye sonra bir sonraki deneme",
+      "exhausted": "{{max}} denemeden sonra durduruldu. Telsize güç verildiğini ve kapsama alanı içinde olduğunu kontrol edin ve ardından Yeniden Bağlan'a basın.",
+      "lastFailure": "Son deneme başarısız oldu: {{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Üyeler yüklenemedi: {{message}}",
@@ -9786,5 +9821,191 @@
     "receiveHint": "Bu eşin rncp paylaşımından bir dosya alın.",
     "noDestination": "{{name}} için henüz kayıtlı bir rncp alım adresi yok. Remote → Transfer içine yapıştırın veya sohbette paylaşmalarını isteyin.",
     "panelUnavailable": "Reticulum Remote kullanılamıyor. App → Protocols bölümünde Reticulum ve Remote panelini etkinleştirin."
+  },
+  "connectionTroubleshooter": {
+    "open": "Sorun giderme",
+    "openAria": "Bağlantı sorun gidericisini aç",
+    "idleTitle": "Bağlanmakta sorun mu yaşıyorsunuz?",
+    "idleBody": "Bu bilgisayarda salt okunur denetimler çalıştırın ve destek için bir özeti kopyalayın.",
+    "modalTitle": "Bağlantı sorun gidericisi",
+    "modalIntro": "Bu kontroller yalnızca bu bilgisayarın durumunu okur. Hiçbir şey değiştirilmez veya hiçbir yere gönderilmez.",
+    "causesHeading": "Muhtemel nedenler",
+    "noCauses": "Muhtemel bir neden bulunamadı.",
+    "reconnect": {
+      "attempt": "Yeniden bağlanılıyor: {{attempt}} / {{max}} denemesi"
+    },
+    "capture": {
+      "heading": "Hata ayıklama yakalama",
+      "idle": "Bir bağlantı sorununu yeniden oluşturmadan önce, bağlantı hata ayıklamasını 10 dakika boyunca yakalayın. Yalnızca bağlantı ayrıntıları günlük dosyasına gider ve yakalama kendiliğinden durur.",
+      "active": "Bağlantı hata ayıklama yakalama {{time}} tarihine kadar açık. Sorunu şimdi yeniden oluşturun ve ardından bir destek paketini dışarı aktarın.",
+      "done": "{{count}} bağlantı hata ayıklama satırları yakalandı. Destek paketini raporunuza ekleyin.",
+      "start": "Bağlantı hata ayıklamasını yakala (10 dk)",
+      "startAria": "10 dakikalık bağlantı hata ayıklama yakalamasını başlatın",
+      "failed": "Bağlantı hata ayıklama yakalaması başlatılamadı.",
+      "extend": "Yakalamayı 10 dakika uzatın",
+      "extendAria": "Bağlantı hata ayıklama yakalamasını 10 dakika uzatın"
+    },
+    "checksHeading": "Çekler",
+    "running": "Kontrol ediliyor...",
+    "preflightUnavailable": "Toplantı sahibi kontrolleri şu anda kullanılamıyor.",
+    "noTarget": "Kontrollerin nereye bakacağını bilmesi için bu radyoya bir kez bağlanın.",
+    "runChecks": "Kontrolleri tekrar çalıştır",
+    "runChecksAria": "Bağlantı kontrollerini tekrar çalıştırın",
+    "copySummary": "Discord özetini kopyala",
+    "copySummaryAria": "Destek için bağlantı özetini kopyalayın",
+    "copied": "Özet kopyalandı. Bunu destek mesajınıza yapıştırın.",
+    "copyFailed": "Özet kopyalanamadı.",
+    "close": "Kapalı",
+    "closeAria": "Bağlantı sorun gidericisini kapat",
+    "checks": {
+      "serialDeviceAccess": "USB seri erişim",
+      "mdnsResolve": "Ana makine adı araması",
+      "tcpPort": "Ağ bağlantı noktası",
+      "tcpSiblingPorts": "Bu ana bilgisayardaki diğer bağlantı noktaları",
+      "udpPortBind": "UDP bağlantı noktası",
+      "bleAdapter": "Bluetooth adaptörü",
+      "serialGroupMembership": "USB seri grubu",
+      "bleDbus": "Bluetooth hizmeti (D-Bus)"
+    },
+    "status": {
+      "ok": "TAMAM",
+      "warn": "Uyarı",
+      "fail": "Arızalı",
+      "skipped": "İşaretlenmedi"
+    },
+    "causes": {
+      "bleAdapterMissing": {
+        "title": "Bluetooth adaptörü mevcut değil",
+        "fix": "Bluetooth'u açın, bu bilgisayarın bir adaptörü olup olmadığını kontrol edin ve Mesh Client için Bluetooth erişimine izin verin."
+      },
+      "bleHelperUnavailable": {
+        "title": "Bluetooth yardımcısı çalışmıyor",
+        "fix": "Mesh Client'ı yeniden başlatın. Bu durum devam ederse uygulamayı yeniden yükleyin veya güncelleyin."
+      },
+      "blePairingRequired": {
+        "title": "Önce radyonun eşleştirilmesi gerekiyor",
+        "fix": "Radyoyu sisteminizin Bluetooth ayarlarında eşleştirin ve ardından tekrar bağlanın."
+      },
+      "blePeripheralInUse": {
+        "title": "Radyo başka bir cihaza bağlı",
+        "fix": "Radyonun telefonunuzdan veya diğer uygulamalardan bağlantısını kesin ve tekrar deneyin."
+      },
+      "bleScanBusy": {
+        "title": "Başka bir Bluetooth taraması hâlâ çalışıyor",
+        "fix": "Taramanın bitmesi için birkaç saniye bekleyin, ardından tekrar tarayın."
+      },
+      "bleMacConflict": {
+        "title": "Kaydedilen iki radyo aynı adresi paylaşıyor",
+        "fix": "Kaydedilen yinelenen radyoyu kaldırın ve istediğiniz radyoya bağlanın."
+      },
+      "bleBondRecovery": {
+        "title": "Bluetooth bağlantısı onarılıyor",
+        "fix": "Onarımın bitmesini bekleyin. Durursa sistem ayarlarında radyonun eşleştirmesini kaldırın ve tekrar eşleştirin."
+      },
+      "bleUnsupported": {
+        "title": "Bu yapıda Bluetooth desteklenmiyor",
+        "fix": "USB veya ağ bağlantısı kullanın ya da Bluetooth desteği içeren bir yapı yükleyin."
+      },
+      "pairingFailed": {
+        "title": "Eşleştirme PIN'i veya anahtarı reddedildi",
+        "fix": "Telsizdeki PIN'i kontrol edin ve tekrar deneyin. Hala başarısız olursa, eşleştirmeyi kaldırın ve en baştan eşleştirin."
+      },
+      "connectTimeout": {
+        "title": "Radyo zamanında cevap vermedi",
+        "fix": "Radyoya yaklaşın, açık olduğundan emin olun ve tekrar deneyin."
+      },
+      "serialPermission": {
+        "title": "Bu bilgisayar USB seri bağlantı noktasını açamıyor",
+        "fix": "Linux tarihinde kullanıcınızı arama grubuna ekleyin ve oturumu kapatıp tekrar açın. Flatpak'te seri cihaz erişimine izin verin ve uygulamayı yeniden başlatın."
+      },
+      "serialNoDevice": {
+        "title": "Hiçbir USB seri cihazı takılı değil",
+        "fix": "USB kablosunu ve radyonun açık olup olmadığını kontrol edin. Bazı kablolar yalnızca şarj eder ve veri taşımaz."
+      },
+      "tcpPortRefused": {
+        "title": "Radyo bağlantıyı reddetti",
+        "fix": "Bağlantı noktası numarasını kontrol edin. Radyo farklı bir bağlantı noktasında olabilir veya hizmet kapatılmış olabilir."
+      },
+      "tcpHostUnreachable": {
+        "title": "Radyonun adresi yanıt vermedi",
+        "fix": "Radyonun ve bu bilgisayarın aynı ağda olduğunu ve adresin doğru olduğunu kontrol edin."
+      },
+      "mdnsUnresolved": {
+        "title": ".local adı çözümlenmedi",
+        "fix": "Bunun yerine radyonun IP adresini kullanın veya .local adları için Bonjour (Windows) veya Avahi (Linux) yükleyin."
+      },
+      "siblingPortOpen": {
+        "title": "Radyo bunun yerine {{ports}} bağlantı noktasından yanıt verir",
+        "fix": "Bağlantı ayarlarındaki bağlantı noktasını yanıt veren bağlantı noktasıyla değiştirin ve ardından yeniden bağlanın."
+      },
+      "udpPortInUse": {
+        "title": "UDP bağlantı noktası zaten kullanımda",
+        "fix": "Bu UDP bağlantı noktasını kullanan diğer uygulamaları veya hizmetleri kapatın. Mesh Client'ın kendi dinleyicisi de burada gösterilebilir."
+      },
+      "reconnectExhausted": {
+        "title": "Otomatik yeniden bağlanmadan vazgeçildi",
+        "fix": "Radyoyu kontrol edin ve yeni bir deneme başlatmak için Bağlan'ı seçin."
+      },
+      "bleDbusUnreachable": {
+        "title": "Bluetooth hizmetine ulaşılamıyor",
+        "fix": "Bluetooth hizmetini başlatın (örneğin systemctl start bluetooth) ve bu uygulamanın sistem veri yolu ile konuşabildiğini kontrol edin."
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}}, USB seri bağlantı noktasını kullanıyor",
+        "fix": "Önce diğer protokolün bağlantısını kesin veya ona geçin. Bir USB radyo yalnızca tek bir yerde açılabilir."
+      },
+      "serialDualPort": {
+        "title": "Bu adaptör iki seri bağlantı noktasını gösterir",
+        "fix": "Radyonun veri portunu seçin. Yanlış ise seri listesinden diğer portu seçin."
+      },
+      "rnsdExternalRunning": {
+        "title": "Bu bilgisayarda başka bir Reticulum programı çalışıyor",
+        "fix": "Sistem rnsd'sini durdurun veya örneğini paylaşın, böylece Mesh Client'ın ihtiyaç duyduğu ağı veya seri bağlantı noktalarını tutmaz."
+      },
+      "mqttAuthFailed": {
+        "title": "MQTT aracısı oturum açmayı reddetti",
+        "fix": "MQTT ayarlarındaki MQTT kullanıcı adını ve parolasını kontrol edin. Herkese açık aracılar çoğu zaman belirli bir kullanıcı adı ister ya da hiç istemez."
+      },
+      "mqttTlsFailed": {
+        "title": "MQTT aracısıyla güvenli (TLS) bağlantı başarısız oldu",
+        "fix": "TLS’nin yalnızca aracı bağlantı noktası destekliyorsa (genellikle 8883) açık olduğunu ve aracının sertifikasının geçerli olduğunu kontrol edin."
+      },
+      "mqttBrokerUnreachable": {
+        "title": "MQTT aracısına ulaşılamıyor",
+        "fix": "Aracı adresini ve bağlantı noktasını, ayrıca bu bilgisayarın çevrimiçi olduğunu kontrol edin. Bir güvenlik duvarı veya VPN de MQTT’yi engelleyebilir."
+      },
+      "mqttBrokerError": {
+        "title": "MQTT aracısı bir hata bildirdi",
+        "fix": "Aracının mesajını görmek için Günlük panelini açın. MQTT bağlantısını kesip yeniden bağlanın ve aracı ayarlarını kontrol edin."
+      }
+    },
+    "actionFailed": "Bu düzeltme işe yaramadı. Yukarıdaki adımları manuel olarak deneyin.",
+    "actions": {
+      "repairDevice": "Bu radyoyu çıkarıp yeniden eşleştirin",
+      "clearBleHold": "Bluetooth onarım bekletmesini temizle",
+      "switchToSiblingPort": "Yanıt veren bağlantı noktasını kullanın",
+      "reselectSerial": "Bir USB seri bağlantı noktası seçin",
+      "switchProtocolTab": "Bağlantı noktasını kullanarak protokole gidin",
+      "restartReticulumStack": "Reticulum yığınını yeniden başlatın"
+    },
+    "host": {
+      "logSummary": "Son günlük: {{errors}} hataları ve {{warnings}} uyarıları. Günlük panelini açın ve ayrıntılar için Analiz Et'i seçin.",
+      "snapshotWarnings": "Anlık görüntü işaretli sorunları destekleyin: {{count}}. Raporunuza bir destek paketi ekleyin."
+    },
+    "report": {
+      "heading": "Bu sorunu bildirin",
+      "stepCapture": "Yukarıdaki bağlantı hata ayıklama yakalamasını başlatın.",
+      "stepReproduce": "Yakalama açıkken sorunu yeniden oluşturun.",
+      "stepExport": "GitHub için Uygulama, Destek'ten dışa aktarın.",
+      "stepAttach": "Zip'i raporunuza ekleyin ve Discord özetini yapıştırın."
+    },
+    "exportPrompt": {
+      "title": "Bu dışa aktarma, bağlantı hata ayıklamasını içermeyebilir",
+      "body": "Bağlantı sorunları için bir hata ayıklama yakalaması gerekir: 10 dakikalık bir yakalama başlatın, sorunu yeniden oluşturun ve ardından tekrar dışa aktarın.",
+      "startCapture": "Yakalamayı başlat",
+      "startCaptureAria": "Dışa aktarmadan önce 10 dakikalık bağlantı hata ayıklama yakalamasını başlatın",
+      "exportAnyway": "Yine de dışa aktar",
+      "exportAnywayAria": "Bağlantı hata ayıklama yakalaması olmadan destek paketini dışa aktarın"
+    }
   }
 }

@@ -119,4 +119,76 @@ describe('LoRa GATT disconnect parity (Meshtastic + MeshCore + MeshCom)', () => 
     expect(MESHCOM).toContain('createRfReconnectController');
     expect(MESHCOM).toContain('shouldStartOwner');
   });
+
+  it('MeshCom reconnect runs through the shared runner (no custom loop)', () => {
+    expect(MESHCOM).toContain('runLoraRfReconnectAttempt');
+    expect(MESHCOM).toContain("protocol: 'meshcom'");
+    expect(MESHCOM).toContain('getBlePeripheralId:');
+    expect(MESHCOM).toContain('scheduleAttempt:');
+    expect(MESHCOM).toContain('onAttemptError:');
+    // The hand-rolled backoff and per-attempt open owner were the parity gap.
+    expect(MESHCOM).not.toContain('reconnectOpenOwnerGenRef');
+    expect(MESHCOM).not.toContain('MESHCOM_RECONNECT_MAX_ATTEMPTS');
+    expect(MESHCOM).not.toMatch(/Math\.min\(30_000, 1000 \* 2 \*\* /);
+  });
+
+  it.each([
+    { label: 'Meshtastic', source: MESHTASTIC },
+    { label: 'MeshCore', source: MESHCORE },
+    { label: 'MeshCom', source: MESHCOM },
+  ] as const)(
+    '$label cuts serial backoff short when the USB radio re-enumerates mid-reconnect',
+    ({ source }) => {
+      expect(source).toContain('onBackoffStart:');
+      expect(source).toContain('startSerialBackoffNudge');
+      expect(source).toMatch(
+        /onBackoffStart:[\s\S]*?startSerialBackoffNudge\([\s\S]*?onReappeared: wake/,
+      );
+    },
+  );
+
+  it('MeshCore runs a progress-aware configure stall watchdog and a guarded idle-link probe', () => {
+    expect(MESHCORE).toContain('createInboundSilenceWatchdog');
+    expect(MESHCORE).toContain('createIdleLinkProbe');
+    expect(MESHCORE).toContain('mcL1575');
+    expect(MESHCORE).toContain('mcL1576');
+    // Stall teardown aborts the wedged initConn before entering the reconnect path.
+    expect(MESHCORE).toMatch(
+      /mcL1575[\s\S]*?meshcoreSetupGenerationRef\.current \+= 1;[\s\S]*?handleMeshcoreConnectionLostRef\.current\(\)/,
+    );
+    // The probe must stay off whenever another owner holds the radio.
+    for (const guard of [
+      'meshcoreInitConnInFlightRef.current',
+      'meshcoreTcpContactsDumpInFlightRef.current',
+      'roomSyncSchedulerInFlightRef.current',
+      'repeaterRemoteRpcRef.current.pendingCount() > 0',
+      'meshcoreStatsInFlightConnRef.current != null',
+      'meshcoreIsReconnectingRef.current',
+    ]) {
+      expect(MESHCORE).toContain(guard);
+    }
+    // Serial keeps its own watchdog; the probe is BLE/TCP only.
+    expect(MESHCORE).toContain("transport !== 'ble' && transport !== 'tcp'");
+  });
+
+  it('MeshCom has no inbound-silence watchdog on network transports (quiet mesh is normal)', () => {
+    expect(MESHCOM).not.toContain('createInboundSilenceWatchdog');
+    expect(MESHCOM).not.toContain('networkSilenceWatchdogRef');
+    expect(MESHCOM).toContain('startMeshcomSerialWatchdog');
+  });
+
+  it('MeshCom retires the lost network or BLE slot before a reconnect reopens', () => {
+    expect(MESHCOM).toMatch(
+      /if \(params\.rfType !== 'serial'\) \{\s*const lostTransportId = lastRfTransportIdRef\.current;[\s\S]*?connectionDriver\.disconnectTransport\(lostTransportId\)/,
+    );
+  });
+
+  it('MeshCom honours the BLE exhaust latch and serial rediscovery', () => {
+    expect(MESHCOM).toContain('createBleReconnectExhaustLatch');
+    expect(MESHCOM).toContain('shouldSkipBleReconnectAfterExhaustion');
+    expect(MESHCOM).toContain('startSerialRediscovery');
+    expect(MESHCOM).toMatch(
+      /markSerialNeedsReselectExhausted\(\);\s*stopSerialRediscovery\(\);\s*serialRediscoveryStopRef\.current = startSerialRediscovery/,
+    );
+  });
 });

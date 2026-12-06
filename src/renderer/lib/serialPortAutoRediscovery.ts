@@ -4,6 +4,18 @@ import { getPortSignature, type SerialPortSignature, signaturesEqual } from './s
 
 export const SERIAL_REDISCOVERY_TIMEOUT_MS = 60_000;
 export const SERIAL_REDISCOVERY_POLL_MS = 5 * MS_PER_SECOND;
+/** Poll cadence while a reconnect attempt is backing off (faster than post-exhaust rediscovery). */
+export const SERIAL_BACKOFF_NUDGE_POLL_MS = 1.5 * MS_PER_SECOND;
+
+function grantedPortMatches(
+  port: SerialPort,
+  signature: SerialPortSignature | null,
+  portId: string | null,
+): boolean {
+  const id = (port as SerialPort & { portId?: string }).portId;
+  if (portId && id && id === portId) return true;
+  return signature != null && signaturesEqual(signature, getPortSignature(port));
+}
 
 export interface StartSerialRediscoveryOptions {
   /** Signature captured before escalate clears persisted identity. */
@@ -67,12 +79,7 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
       // reconnect to a stale port.
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
       if (cleaned) return;
-      const match = ports.find((port) => {
-        const id = (port as SerialPort & { portId?: string }).portId;
-        if (portId && id && id === portId) return true;
-        if (signature && signaturesEqual(signature, getPortSignature(port))) return true;
-        return false;
-      });
+      const match = ports.find((port) => grantedPortMatches(port, signature, portId));
       if (match) {
         cleanup();
         onFound(match);
@@ -115,4 +122,69 @@ export function captureSerialIdentityForRediscovery(port: SerialPort | null | un
 
     return { signature: null, portId: null };
   }
+}
+
+export interface StartSerialBackoffNudgeOptions {
+  /** The port that dropped (its USB signature is matched against `getPorts()`). */
+  port?: SerialPort | null;
+  /** Chromium portId from the last selection, when known. */
+  portId?: string | null;
+  /** Called once when the radio re-enumerates while the reconnect is still backing off. */
+  onReappeared: () => void;
+  pollIntervalMs?: number;
+}
+
+/**
+ * While a serial reconnect attempt is in its backoff delay, watch `getPorts()` for the radio
+ * re-enumerating (USB replug, board reset) so the attempt can run right away instead of waiting
+ * out the remaining backoff. Fires only on an absent → present transition: a port that never left
+ * keeps the normal backoff (e.g. the planned-reboot settle floor). An ambiguous match (dual-CDC
+ * boards share one signature) never fires — the attempt itself opens the picker and keeps its
+ * ambiguous-match hint. Returns a cleanup function.
+ */
+export function startSerialBackoffNudge(opts: StartSerialBackoffNudgeOptions): () => void {
+  const { onReappeared, pollIntervalMs = SERIAL_BACKOFF_NUDGE_POLL_MS } = opts;
+  const captured = captureSerialIdentityForRediscovery(opts.port);
+  const signature = captured.signature;
+  const portId = opts.portId ?? captured.portId;
+  if (!signature && !portId) return () => {};
+  const serial = typeof navigator !== 'undefined' ? navigator.serial : undefined;
+  if (!serial?.getPorts) return () => {};
+
+  let cleaned = false;
+  let sawAbsent = false;
+  let inFlight = false;
+  const cleanup = () => {
+    cleaned = true;
+    clearInterval(timer);
+  };
+  const poll = async () => {
+    if (cleaned || inFlight) return;
+    inFlight = true;
+    try {
+      const ports = await serial.getPorts();
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- cleanup may run while getPorts is in flight
+      if (cleaned) return;
+      const matches = ports.filter((port) => grantedPortMatches(port, signature, portId));
+      if (matches.length === 0) {
+        sawAbsent = true;
+      } else if (matches.length > 1) {
+        console.debug('[serialPortAutoRediscovery] backoff nudge skipped — ambiguous port match');
+      } else if (sawAbsent) {
+        cleanup();
+        onReappeared();
+      }
+    } catch (e) {
+      console.debug(
+        `[serialPortAutoRediscovery] backoff nudge getPorts failed ${e instanceof Error ? e.message : String(e)}`,
+      );
+    } finally {
+      inFlight = false;
+    }
+  };
+  const timer = setInterval(() => {
+    void poll();
+  }, pollIntervalMs);
+  void poll();
+  return cleanup;
 }

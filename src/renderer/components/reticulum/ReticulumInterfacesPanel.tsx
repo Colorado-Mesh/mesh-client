@@ -75,6 +75,10 @@ import {
   deriveReticulumInterfaceName,
   isReticulumRnodeCallsignType,
 } from '@/renderer/lib/reticulum/reticulumInterfaceName';
+import {
+  formatBitrate,
+  reticulumInterfaceRfDetail,
+} from '@/renderer/lib/reticulum/reticulumInterfaceRfDetail';
 import { reticulumInterfaceChangeRequiresStackRestart } from '@/renderer/lib/reticulum/reticulumInterfaceStackRestart';
 import {
   classifyReticulumLocalInterface,
@@ -2920,6 +2924,44 @@ function InterfacesSection({
                                 })}
                               </span>
                             ) : null}
+                            {(() => {
+                              const rfDetail = reticulumInterfaceRfDetail(iface);
+                              if (!rfDetail) return null;
+                              return (
+                                <span
+                                  className="text-muted text-2xs mt-0.5 flex flex-wrap gap-x-3"
+                                  data-testid={`reticulum-rf-detail-${iface.id}`}
+                                >
+                                  {rfDetail.bitrateBps != null ? (
+                                    <span>
+                                      {t('connectionPanel.reticulumInterfaces.rfBitrate', {
+                                        rate: formatBitrate(rfDetail.bitrateBps),
+                                      })}
+                                    </span>
+                                  ) : null}
+                                  {rfDetail.txQueue ? (
+                                    <span
+                                      className={
+                                        rfDetail.txQueue.nearlyFull ? 'text-orange-300' : undefined
+                                      }
+                                    >
+                                      {rfDetail.txQueue.nearlyFull
+                                        ? t(
+                                            'connectionPanel.reticulumInterfaces.rfTxQueueNearlyFull',
+                                            {
+                                              used: rfDetail.txQueue.used,
+                                              max: rfDetail.txQueue.max,
+                                            },
+                                          )
+                                        : t('connectionPanel.reticulumInterfaces.rfTxQueue', {
+                                            used: rfDetail.txQueue.used,
+                                            max: rfDetail.txQueue.max,
+                                          })}
+                                    </span>
+                                  ) : null}
+                                </span>
+                              );
+                            })()}
                             {rowReason ? (
                               <span className="mt-0.5 block text-xs text-red-300/90">
                                 {rowReason}

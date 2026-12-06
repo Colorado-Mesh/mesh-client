@@ -134,7 +134,7 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.stdout).not.toContain('xiang-dev-1/MECP|5|M16 medical supply drop|');
     expect(result.stdout).toContain('MESHCOM_UPSTREAM_WATCH_ENTRIES:');
     expect(result.stdout).toContain(
-      'icssw-org/MeshCom-Firmware||MeshCom firmware (EXTUDP/BLE/serial wire)|v4.40a.11.22',
+      'icssw-org/MeshCom-Firmware||MeshCom firmware (EXTUDP/BLE/serial wire)|v4.41a',
     );
     expect(result.stdout).toContain('MESHCORE_UPSTREAM_WATCH_ENTRIES:');
     expect(result.stdout).toContain(

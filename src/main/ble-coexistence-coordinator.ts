@@ -1,4 +1,5 @@
 import type { GattSidecarProxy } from './gatt-sidecar-proxy';
+import { sanitizeLogMessage } from './sanitize-log-message';
 
 export type BlePeripheralOwner = 'gatt:meshtastic' | 'gatt:meshcore' | 'gatt:meshcom' | 'reticulum';
 
@@ -55,6 +56,8 @@ export class BleCoexistenceCoordinator {
   private scanAcquireInFlight: Promise<void> | null = null;
   private gattProxy: Pick<GattSidecarProxy, 'getConnections' | 'setConnectionGuard'> | null = null;
   private nobleYieldDecisionPending = false;
+  /** Fired when the scan lease is fully released (depth back to 0). */
+  private scanReleaseListeners = new Set<() => void>();
 
   setGattProxy(proxy: Pick<GattSidecarProxy, 'getConnections' | 'setConnectionGuard'>): void {
     this.gattProxy = proxy;
@@ -163,6 +166,31 @@ export class BleCoexistenceCoordinator {
     }
     this.scanOwnerDepth = 0;
     this.scanOwner = null;
+    this.notifyScanReleased();
+  }
+
+  /**
+   * Subscribe to full scan-lease release. BLE reconnects that are waiting out a scan_busy window
+   * wake immediately instead of burning their retry interval. Returns an unsubscribe function.
+   */
+  onScanReleased(listener: () => void): () => void {
+    this.scanReleaseListeners.add(listener);
+    return () => {
+      this.scanReleaseListeners.delete(listener);
+    };
+  }
+
+  private notifyScanReleased(): void {
+    for (const listener of [...this.scanReleaseListeners]) {
+      try {
+        listener();
+      } catch (err) {
+        console.debug(
+          '[ble-coexistence] scan-release listener failed',
+          sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+        );
+      }
+    }
   }
 
   /**

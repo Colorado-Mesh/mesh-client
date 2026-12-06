@@ -5,8 +5,10 @@ import {
   type ConnectionLinkMeterKind,
   HOST_LINK_QUALITY_POLL_MS,
   isLiveTcpSession,
+  isLiveUdpSession,
   probeHttpLinkRttMs,
   probeSessionMeter,
+  probeUdpLinkMeter,
   rttToSignalLevel,
   type SignalBarLevel,
 } from '../lib/hostLinkQuality';
@@ -79,9 +81,11 @@ export function useHostLinkMeter(opts: {
     (connectionType === 'ble' ||
       connectionType === 'http' ||
       connectionType === 'tcp' ||
+      connectionType === 'udp' ||
       connectionType === 'netconsole');
 
   const liveTcp = isLiveTcpSession(protocol, connectionType);
+  const liveUdp = isLiveUdpSession(protocol, connectionType);
   const meshtasticHttp = protocol === 'meshtastic' && connectionType === 'http';
 
   // BLE RSSI via sidecar GATT
@@ -115,7 +119,7 @@ export function useHostLinkMeter(opts: {
 
   // HTTP probe or live-TCP session meter
   useEffect(() => {
-    if (!active || (!liveTcp && !meshtasticHttp)) {
+    if (!active || (!liveTcp && !liveUdp && !meshtasticHttp)) {
       setRttMs(null);
       return;
     }
@@ -138,6 +142,8 @@ export function useHostLinkMeter(opts: {
         (protocol === 'meshtastic' || protocol === 'meshcore' || protocol === 'meshcom')
       ) {
         next = await probeSessionMeter(protocol);
+      } else if (liveUdp) {
+        next = await probeUdpLinkMeter();
       } else if (meshtasticHttp) {
         next = await probeHttpLinkRttMs(httpAddress);
       }
@@ -156,7 +162,7 @@ export function useHostLinkMeter(opts: {
       if (timer) clearInterval(timer);
       setRttMs(null);
     };
-  }, [active, hostAddress, liveTcp, meshtasticHttp, protocol]);
+  }, [active, hostAddress, liveTcp, liveUdp, meshtasticHttp, protocol]);
 
   if (!active || !connectionType) return IDLE;
 
@@ -167,7 +173,12 @@ export function useHostLinkMeter(opts: {
     return { kind: 'ble-rssi', rssi: displayRssi, rttMs: null, level: null };
   }
 
-  if (connectionType === 'http' || connectionType === 'tcp' || connectionType === 'netconsole') {
+  if (
+    connectionType === 'http' ||
+    connectionType === 'tcp' ||
+    connectionType === 'udp' ||
+    connectionType === 'netconsole'
+  ) {
     const level = rttMs != null ? rttToSignalLevel(rttMs) : null;
     return { kind: 'ip-rtt', rssi: null, rttMs, level };
   }

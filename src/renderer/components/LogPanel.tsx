@@ -17,6 +17,7 @@ import { formatLogTimeOfDay } from '../../shared/formatLogTimestamp';
 import { isAppLogLine, isDeviceLogLine, isOwnedByOther } from '../../shared/logProtocolScope';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import type { MeshProtocol } from '../lib/types';
+import { ConnectionDebugCaptureControl } from './ConnectionDebugCaptureControl';
 import LogAnalyzeModal from './LogAnalyzeModal';
 
 const LOG_LEVEL_FILTERS_KEY = 'mesh-client:logLevelFilters';
@@ -398,6 +399,7 @@ export default function LogPanel({
               {t('logPanel.verboseLoggingOn')}
             </p>
           ) : null}
+          <ConnectionDebugCaptureControl />
         </div>
         <div className="border-ink-700 flex items-center gap-2 border-t pt-2">
           <span className="text-muted text-2xs">{t('logPanel.source')}</span>

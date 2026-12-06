@@ -107,6 +107,9 @@ import {
   meshcoreMqttNeedsColoradoRegionAck,
   runConnectionPanelStorageMigrations,
 } from '../lib/connectionPanelStorageMigrations';
+import { reconnectProgressForTile } from '../lib/connectionReconnectProgress';
+import { registerTroubleshooterActions } from '../lib/connectionTroubleshooterActions';
+import { connectStageIdFromKey } from '../lib/connectStages';
 import type { FirmwareCheckResult } from '../lib/firmwareCheck';
 import {
   BLE_SELECTION_CLEARED_EVENT,
@@ -216,6 +219,7 @@ import {
   sortPickerItems,
   useDebouncedPickerSort,
 } from '../lib/pickerListSort';
+import { savedConnectionMetaParts } from '../lib/savedConnectionMeta';
 import {
   loadSerialDeassertControlLines,
   saveSerialDeassertControlLines,
@@ -241,21 +245,27 @@ import {
   unpairWindowsBle,
   windowsPairingFailureMessage,
 } from '../lib/windowsBlePairing';
+import { setConnectionAttemptTarget, setConnectStage } from '../stores/connectionDiagnosticsStore';
 import { useDeviceStore } from '../stores/deviceStore';
 import { useMeshcoreMqttFeedStatusStore } from '../stores/meshcoreMqttFeedStatusStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
 import { BleWeakSignalBanner } from './BleWeakSignalBanner';
 import { ConfirmModal } from './ConfirmModal';
+import { ConnectingStepper } from './ConnectingStepper';
 import {
   ConnectionStatusTiles,
   type ConnectionTakSummary,
 } from './connection/ConnectionStatusTiles';
+import { SavedDeviceLiveBadge } from './connection/SavedDeviceLiveBadge';
 import ConnectionBatteryGauge from './ConnectionBatteryGauge';
 import ConnectionLinkMeter from './ConnectionLinkMeter';
+import { ConnectionTroubleshooterCard } from './ConnectionTroubleshooterCard';
+import type { ConnectionPreflightTarget } from './ConnectionTroubleshooterModal';
 import FirmwareStatusIndicator from './FirmwareStatusIndicator';
 import { HelpTooltip } from './HelpTooltip';
 import { MeshComConnectionHints } from './MeshComConnectionHints';
 import { MeshcoreMqttIataSelect } from './MeshcoreMqttIataSelect';
+import { MqttLinkActivity } from './MqttLinkActivity';
 import { MqttNetworkPresetSelect } from './MqttNetworkPresetSelect';
 import { MqttProfileControls } from './MqttProfileControls';
 import { PickerSortControls } from './PickerSortControls';
@@ -293,6 +303,9 @@ interface LastConnection {
   /** Last known BLE host RSSI (dBm) for Connection panel seed after reconnect. */
   bleRssi?: number;
   serialPortId?: string;
+  manufacturerModel?: string;
+  usbVendorId?: number;
+  usbProductId?: number;
 }
 
 function lastBleDeviceKey(p: MeshProtocol) {
@@ -396,6 +409,27 @@ function loadLastConnection(p: MeshProtocol): LastConnection | null {
     localStorage.getItem(lastConnectionKey(p)),
     'ConnectionPanel loadLastConnection',
   );
+}
+
+/** Target for the troubleshooter's read-only host checks, from the last saved connection. */
+function resolveTroubleshooterTarget(protocol: MeshProtocol): ConnectionPreflightTarget | null {
+  const last = loadLastConnection(protocol);
+  if (!last) return null;
+  switch (last.type) {
+    case 'ble':
+      return { transport: 'ble', ...(last.bleDeviceId ? { peripheralId: last.bleDeviceId } : {}) };
+    case 'serial':
+    case 'udp':
+      return { transport: last.type };
+    case 'http':
+    case 'tcp': {
+      if (!last.httpAddress) return null;
+      const { host, port } = parseTcpAddress(last.httpAddress);
+      return { transport: last.type, host, port };
+    }
+    default:
+      return null;
+  }
 }
 
 function saveLastConnection(p: MeshProtocol, c: LastConnection) {
@@ -628,6 +662,12 @@ function LoraConnectionPanelImpl({
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [connectionStage, setConnectionStage] = useState('');
+  const activeConnectStage = connectStageIdFromKey(connectionStage);
+  // Mirror the panel's connect stage into the diagnostics store so the trace, the troubleshooter,
+  // and the stepper agree on where a stalled connect stopped. Cleared when the attempt ends.
+  useEffect(() => {
+    setConnectStage(protocol, activeConnectStage);
+  }, [protocol, activeConnectStage]);
   const [showRePairButton, setShowRePairButton] = useState(false);
   const [showPinPrompt, setShowPinPrompt] = useState(false);
   const [manualPairingFallback, setManualPairingFallback] = useState(false);
@@ -1445,6 +1485,18 @@ function LoraConnectionPanelImpl({
   deviceStateRef.current = state;
   const lastConnectionRef = useRef(lastConnection);
   lastConnectionRef.current = lastConnection;
+  // Attribute failures to a saved device: while an attempt or live session exists, publish its
+  // identity key. Keep the last key afterwards so a late failure still lands on the right row.
+  const attemptInFlight = connecting || isAutoConnecting || state.status !== 'disconnected';
+  const attemptTargetKey = attemptInFlight
+    ? (() => {
+        const endpoint = pendingBleReconnect ?? liveSessionEndpoint ?? lastConnection;
+        return endpoint ? connectionHistoryIdentityKey(endpoint, protocol) : null;
+      })()
+    : null;
+  useEffect(() => {
+    if (attemptTargetKey) setConnectionAttemptTarget(protocol, attemptTargetKey);
+  }, [protocol, attemptTargetKey]);
   /** Latest radio name; the configure effect stays status-keyed but captures the current name. */
   const myNodeNameRef = useRef(myNodeName);
   myNodeNameRef.current = myNodeName;
@@ -1826,6 +1878,50 @@ function LoraConnectionPanelImpl({
     setConnectionHistory,
   ]);
 
+  // Backfill hardware identity (radio model; USB ids for serial) on the saved endpoint once the
+  // radio is configured. Display-only, so it never changes which endpoint a row reconnects to.
+  // Same MRU identity gate as the name backfill above.
+  const liveManufacturerModel = state.manufacturerModel?.trim() || undefined;
+  useEffect(() => {
+    if (state.status !== 'configured') return;
+    if (protocol !== 'meshtastic' && protocol !== 'meshcore' && protocol !== 'meshcom') return;
+    const current = lastConnectionRef.current;
+    if (!current) return;
+    const liveType: ConnectionType | null =
+      protocol === 'meshcom' && state.connectionType === 'tcp' ? 'http' : state.connectionType;
+    if (liveType != null && current.type !== liveType) return;
+    const storedMru = loadLastConnection(protocol);
+    const currentKey = connectionHistoryIdentityKey(current, protocol);
+    const storedKey = storedMru ? connectionHistoryIdentityKey(storedMru, protocol) : null;
+    if (!currentKey || !storedKey || currentKey !== storedKey) return;
+    const usbInfo =
+      current.type === 'serial' ? peekLastSerialClaimPort(protocol)?.getInfo() : undefined;
+    const usbVendorId = usbInfo?.usbVendorId;
+    const usbProductId = usbInfo?.usbProductId;
+    const hasUsb = usbVendorId != null && usbProductId != null;
+    const modelChanged =
+      liveManufacturerModel !== undefined && current.manufacturerModel !== liveManufacturerModel;
+    const usbChanged =
+      hasUsb && (current.usbVendorId !== usbVendorId || current.usbProductId !== usbProductId);
+    if (!modelChanged && !usbChanged) return;
+    const next = upsertConnectionHistory(protocol, {
+      ...current,
+      ...(liveManufacturerModel !== undefined ? { manufacturerModel: liveManufacturerModel } : {}),
+      ...(hasUsb ? { usbVendorId, usbProductId } : {}),
+    });
+    if (!next) return;
+    setConnectionHistory(next);
+    setLastConnection(loadLastConnection(protocol));
+  }, [
+    liveManufacturerModel,
+    protocol,
+    state.status,
+    state.connectionType,
+    lastConnection,
+    setLastConnection,
+    setConnectionHistory,
+  ]);
+
   // Persist live / scan BLE RSSI onto lastConnection so reconnect can seed the host meter.
   // Pending reconnect RSSI stays in UI state only — do not promote to MRU before configure.
   useEffect(() => {
@@ -1949,6 +2045,37 @@ function LoraConnectionPanelImpl({
     setConnectionStage('connectionPanel.stageEnterPinPair');
     console.debug('[ConnectionPanel] handleRePair END');
   }, [protocol, t]);
+
+  // One-click fixes the troubleshooter can offer for this protocol tab (see
+  // `connectionTroubleshooterActions.ts`). Each one reuses an existing panel behavior.
+  useEffect(
+    () =>
+      registerTroubleshooterActions(protocol, {
+        repair_device: () => {
+          handleRePair();
+        },
+        reselect_serial: () => {
+          setConnectionType('serial');
+        },
+        switch_to_sibling_port: (portText) => {
+          const port = clampTcpPort(portText ?? '', 0);
+          if (!port) return;
+          if (protocol === 'meshtastic') {
+            const host = parseTcpAddress(connectionType === 'tcp' ? tcpAddress : httpAddress).host;
+            if (port === 80) {
+              setHttpAddress(host);
+              setConnectionType('http');
+            } else {
+              setTcpAddress(`${host}:${port}`);
+              setConnectionType('tcp');
+            }
+            return;
+          }
+          setTcpPortStr(String(port));
+        },
+      }),
+    [protocol, handleRePair, connectionType, tcpAddress, httpAddress],
+  );
 
   const connectSelectedBleDevice = useCallback(
     async (deviceId: string) => {
@@ -3011,6 +3138,7 @@ function LoraConnectionPanelImpl({
             >
               {resolveConnectionStageText(connectionStage, autoConnectBleTarget, t)}
             </p>
+            <ConnectingStepper activeStage={activeConnectStage} />
             <p className="text-muted/80 mt-1 text-xs">{t('connectionPanel.stayOnTab')}</p>
             {(() => {
               const pendingId = pendingBleReconnect
@@ -3511,6 +3639,13 @@ function LoraConnectionPanelImpl({
             <span className="text-muted text-2xs mt-0.5 block truncate">
               {settings.server}:{settings.port} · {topic}
             </span>
+            <MqttLinkActivity
+              compact
+              protocol="meshcore"
+              connectionId={id}
+              active={status === 'connected'}
+              expectsInbound={isChat}
+            />
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-3">
@@ -4220,6 +4355,9 @@ function LoraConnectionPanelImpl({
               {mqttSummaryTopic}
             </LabelValue>
           </LabelValueGrid>
+          {protocol !== 'meshcore' ? (
+            <MqttLinkActivity protocol={protocol} active expectsInbound />
+          ) : null}
           {meshcoreBrokerEditor}
           {protocol === 'meshtastic' && mqttProfiles.length > 0 ? (
             <div data-setting-anchor="connection.mqtt.switchProfile" className="space-y-1">
@@ -4663,6 +4801,19 @@ function LoraConnectionPanelImpl({
           });
         })()
       : null;
+  // Shared LoRa reconnect runner publishes `reconnectAttempt`; show "attempt X of N" while it retries.
+  const reconnectProgress = reconnectProgressForTile({
+    connected: isConnected,
+    status: state.status,
+    reconnectAttempt: state.reconnectAttempt,
+    transport: state.connectionType ?? connectionType,
+  });
+  const reconnectTileDetail = reconnectProgress
+    ? t('connectionPanel.tiles.reconnectAttempt', {
+        attempt: reconnectProgress.attempt,
+        max: reconnectProgress.max,
+      })
+    : null;
   const radioTileDetail = isConnected
     ? [
         state.connectionType
@@ -4678,7 +4829,9 @@ function LoraConnectionPanelImpl({
       ]
         .filter((part): part is string => !!part)
         .join(' · ')
-    : (meshcomNetworkTimeDetail ?? '');
+    : [reconnectTileDetail, meshcomNetworkTimeDetail]
+        .filter((part): part is string => !!part)
+        .join(' · ');
   const statusTiles = (
     <ConnectionStatusTiles
       link={{
@@ -4741,6 +4894,10 @@ function LoraConnectionPanelImpl({
   // disconnected view so Reconnect is not duplicated under the spinner.
   const showSavedDevices =
     connectionHistory.length > 0 && (isConnected || (!connecting && !isAutoConnecting));
+  const mostRecentSavedId = connectionHistory.reduce<SavedConnection | null>(
+    (best, entry) => (best === null || entry.lastUsedAt > best.lastUsedAt ? entry : best),
+    null,
+  )?.id;
   const savedDevicesSection = showSavedDevices ? (
     <div
       data-setting-anchor="connection.savedDevices"
@@ -4769,6 +4926,11 @@ function LoraConnectionPanelImpl({
           const savedRowShowsConnected =
             (state.status === 'connected' || state.status === 'configured') &&
             isActiveSavedConnection(entry, liveSessionEndpoint, protocol);
+          // Live badge: the active endpoint is mid-reconnect (shared runner "attempt X of N").
+          const savedRowReconnecting =
+            reconnectProgress != null &&
+            isActiveSavedConnection(entry, liveSessionEndpoint, protocol);
+          const metaParts = savedConnectionMetaParts(entry, t);
           return (
             <li
               key={entry.id}
@@ -4786,6 +4948,19 @@ function LoraConnectionPanelImpl({
                     {connectionPanelConnectionTypeLabel(t, entry.type, protocol)}
                   </p>
                 )}
+                {metaParts.length > 0 ? (
+                  <p className="text-ink-300 text-xs">{metaParts.join(' · ')}</p>
+                ) : null}
+                <SavedDeviceLiveBadge
+                  protocol={protocol}
+                  entryType={entry.type}
+                  bleConnectId={entry.type === 'ble' ? resolveSavedBleConnectId(entry) : null}
+                  isActive={isActiveSavedConnection(entry, liveSessionEndpoint, protocol)}
+                  entryKey={connectionHistoryIdentityKey(entry, protocol)}
+                  isMostRecent={entry.id === mostRecentSavedId}
+                  connected={state.status === 'connected' || state.status === 'configured'}
+                  fallbackReconnectDetail={savedRowReconnecting ? reconnectTileDetail : null}
+                />
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {savedRowShowsConnected ? (
@@ -4918,6 +5093,18 @@ function LoraConnectionPanelImpl({
                       percent={state.batteryPercent}
                       charging={state.batteryCharging === true}
                     />
+                  </LabelValue>
+                )}
+                {state.manufacturerModel && (
+                  <LabelValue label={t('connectionPanel.model')}>
+                    <span className="text-body-lg">{state.manufacturerModel}</span>
+                  </LabelValue>
+                )}
+                {state.queueMax !== undefined && state.queueMax > 0 && (
+                  <LabelValue label={t('connectionPanel.txQueue')}>
+                    <span className="text-body-lg font-mono">
+                      {`${state.queueFree ?? 0} / ${state.queueMax}`}
+                    </span>
                   </LabelValue>
                 )}
                 {state.firmwareVersion && (
@@ -5364,8 +5551,16 @@ export default function ConnectionPanel(props: Props) {
   const loraProps = isReticulum ? lastLoraPropsRef.current : props;
   const retProps = isReticulum ? props : lastReticulumPropsRef.current;
 
+  const troubleshooterConnected =
+    props.state.status === 'connected' || props.state.status === 'configured';
+
   return (
     <>
+      <ConnectionTroubleshooterCard
+        protocol={protocol}
+        connected={troubleshooterConnected}
+        target={resolveTroubleshooterTarget(protocol)}
+      />
       {showLoraConnection && loraProps ? (
         <div hidden={isReticulum} className="w-full">
           <LoraConnectionPanel {...loraProps} hidden={isReticulum} />

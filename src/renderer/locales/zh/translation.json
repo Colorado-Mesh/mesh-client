@@ -1730,7 +1730,10 @@
       "profilesDelete": "删除",
       "profilesRenameAria": "重命名个人资料{{name}}",
       "bootstrapOnly": "仅Bootstrap",
-      "bootstrapOnlyHint": "断开此接口，一旦发现足够多的骨干/TCP服务器自动连接（需要网络→自动连接限制> 0 ）。"
+      "bootstrapOnlyHint": "断开此接口，一旦发现足够多的骨干/TCP服务器自动连接（需要网络→自动连接限制> 0 ）。",
+      "rfBitrate": "比特率 ≈ {{rate}}",
+      "rfTxQueue": "发送队列 {{used}}/{{max}}",
+      "rfTxQueueNearlyFull": "TX 队列 {{used}}/{{max}}（即将满）"
     },
     "reticulumPeers": {
       "hops": "跳数",
@@ -1965,7 +1968,8 @@
       "takRemoteWithHost": "{{state}} ({{host}})",
       "meshcomNetworkTime": "网络时间 {{time}} ({{age}})",
       "meshcomNetworkTimeJustNow": "刚刚",
-      "meshcomNetworkTimeAgeMinutes": "{{count}}分钟前"
+      "meshcomNetworkTimeAgeMinutes": "{{count}}分钟前",
+      "reconnectAttempt": "正在重新连接 · 尝试 {{attempt}} 或 {{max}}"
     },
     "disconnectAll": "断开无线电和 MQTT",
     "disconnectRadioGroup": "断开无线电",
@@ -2043,7 +2047,38 @@
     "coloradoServerNote": "Colorado Mesh 适用于科罗拉多地区的 Mesh 网络用户。请在下方选择您所在地的机场 IATA 代码，作为MQTT主题前缀。",
     "savedDevicesConnected": "已連線",
     "savedDevicesConnectedAria": "{{name}}是活动连接",
-    "blePickerEmpty": "未找到 BLE 设备。请重试连接，或检查电台是否已开机并在广播。"
+    "blePickerEmpty": "未找到 BLE 设备。请重试连接，或检查电台是否已开机并在广播。",
+    "model": "模型",
+    "txQueue": "发送队列",
+    "savedDevicesLastUsed": "最后使用 {{when}}",
+    "savedDevicesRssi": "最后一个信号 {{rssi}} dBm",
+    "savedDevicesUsb": "USB {{vid}}:{{pid}}",
+    "stepper": {
+      "aria": "连接进度",
+      "done": "完毕：",
+      "scanning": "查找设备",
+      "connecting": "打开链接",
+      "pairing": "一对",
+      "configuring": "配置"
+    },
+    "mqttActivity": {
+      "rx": "收到{{count}}",
+      "tx": "已发送 {{count}}",
+      "tlsOn": "传输层安全协议",
+      "tlsOff": "无 TLS",
+      "lastRx": "最后一条消息 {{when}}",
+      "zeroRxAdvisory": "已连接到代理，但尚未收到消息。检查主题前缀、代理凭证和权限，以及您的区域或频道是否有活跃流量。"
+    },
+    "reticulumSidecarUnresponsive": "Reticulum 堆栈没有响应。",
+    "reticulumSidecarUnresponsiveSince": "自 {{when}} 以来，Reticulum 堆栈尚未响应。",
+    "savedDevicesBadge": {
+      "inUse": "正在由 {{protocols}} 使用",
+      "windowsUnpaired": "未在 Windows 中配对。再次配对无线电以重新连接。",
+      "windowsNeedsRepair": "Windows 需要再次配对此无线电才能重新连接。",
+      "reconnectingRetry": "重新连接 · 尝试 {{max}} 的 {{attempt}} · 接下来在 {{seconds}} 秒内",
+      "exhausted": "在 {{max}} 次尝试后停止。检查无线电是否已通电且在范围内，然后按“重新连接”。",
+      "lastFailure": "上次尝试失败：{{message}}"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "无法加载会员： {{message}}",
@@ -9786,5 +9821,191 @@
     "receiveHint": "从此对端的 rncp 共享中获取文件。",
     "noDestination": "尚未为 {{name}} 保存 rncp 接收地址。请将其粘贴到 Remote → Transfer，或让他们在聊天中分享。",
     "panelUnavailable": "Reticulum Remote 不可用。请在 App → Protocols 中启用 Reticulum 及其 Remote 面板。"
+  },
+  "connectionTroubleshooter": {
+    "open": "故障排除",
+    "openAria": "打开连接疑难解答",
+    "idleTitle": "连接时遇到问题？",
+    "idleBody": "在此计算机上运行只读检查并复制摘要以获取支持。",
+    "modalTitle": "连接疑难解答",
+    "modalIntro": "这些检查仅读取该计算机的状态。没有任何内容被更改或发送到任何地方。",
+    "causesHeading": "可能的原因",
+    "noCauses": "没有发现可能的原因。",
+    "reconnect": {
+      "attempt": "重新连接：尝试 {{attempt}} 或 {{max}}"
+    },
+    "capture": {
+      "heading": "调试捕获",
+      "idle": "在重现连接问题之前，请捕获 10 分钟的连接调试。只有连接详细信息会写入日志文件，并且捕获会自行停止。",
+      "active": "连接调试捕获一直打开，直到 {{time}}。现在重现问题，然后导出支持包。",
+      "done": "捕获 {{count}} 连接调试线。将支持包附加到您的报告中。",
+      "start": "捕获连接调试（10 分钟）",
+      "startAria": "开始 10 分钟连接调试捕获",
+      "failed": "无法启动连接调试捕获。",
+      "extend": "将捕获时间延长 10 分钟",
+      "extendAria": "将连接调试捕获时间延长 10 分钟"
+    },
+    "checksHeading": "支票",
+    "running": "检查...",
+    "preflightUnavailable": "主机检查目前不可用。",
+    "noTarget": "连接到此收音机一次，以便检查人员知道要查找的位置。",
+    "runChecks": "再次运行检查",
+    "runChecksAria": "再次运行连接检查",
+    "copySummary": "复制 Discord 摘要",
+    "copySummaryAria": "复制连接摘要以获取支持",
+    "copied": "摘要已复制。将其粘贴到您的支持消息中。",
+    "copyFailed": "无法复制摘要。",
+    "close": "关闭",
+    "closeAria": "关闭连接疑难解答",
+    "checks": {
+      "serialDeviceAccess": "USB 串行访问",
+      "mdnsResolve": "主机名查找",
+      "tcpPort": "网络端口",
+      "tcpSiblingPorts": "该主机上的其他端口",
+      "udpPortBind": "UDP 端口",
+      "bleAdapter": "蓝牙适配器",
+      "serialGroupMembership": "USB 序列组",
+      "bleDbus": "蓝牙服务（D-Bus）"
+    },
+    "status": {
+      "ok": "好的",
+      "warn": "警告",
+      "fail": "失败的",
+      "skipped": "未检查"
+    },
+    "causes": {
+      "bleAdapterMissing": {
+        "title": "没有可用的蓝牙适配器",
+        "fix": "打开蓝牙，检查该计算机是否有适配器，并允许 Mesh Client 进行蓝牙访问。"
+      },
+      "bleHelperUnavailable": {
+        "title": "蓝牙助手未运行",
+        "fix": "重新启动网格客户端。如果这种情况持续发生，请重新安装或更新应用程序。"
+      },
+      "blePairingRequired": {
+        "title": "收音机需要先配对",
+        "fix": "在系统蓝牙设置中将收音机配对，然后再次连接。"
+      },
+      "blePeripheralInUse": {
+        "title": "收音机已连接到另一台设备",
+        "fix": "断开收音机与手机或其他应用程序的连接，然后重试。"
+      },
+      "bleScanBusy": {
+        "title": "另一个蓝牙扫描仍在运行",
+        "fix": "等待几秒钟扫描完成，然后再次扫描。"
+      },
+      "bleMacConflict": {
+        "title": "两个已保存的无线电共享相同的地址",
+        "fix": "删除重复保存的收音机并连接到您想要的收音机。"
+      },
+      "bleBondRecovery": {
+        "title": "蓝牙绑定正在修复",
+        "fix": "等待修复完成。如果停止，请在系统设置中取消无线电配对，然后重新配对。"
+      },
+      "bleUnsupported": {
+        "title": "此版本不支持蓝牙",
+        "fix": "使用 USB 或网络连接，或安装包含蓝牙支持的版本。"
+      },
+      "pairingFailed": {
+        "title": "配对 PIN 码或密钥被拒绝",
+        "fix": "检查收音机上的 PIN 码，然后重试。如果仍然失败，请取消配对并从头开始配对。"
+      },
+      "connectTimeout": {
+        "title": "收音机没有及时应答",
+        "fix": "靠近收音机，确保其已打开，然后重试。"
+      },
+      "serialPermission": {
+        "title": "此计算机无法打开 USB 串口",
+        "fix": "在 Linux 上，将您的用户添加到 dialout 组并注销并重新登录。在 Flatpak 中，授予串行设备访问权限并重新启动应用程序。"
+      },
+      "serialNoDevice": {
+        "title": "未插入 USB 串行设备",
+        "fix": "检查 USB 电缆以及无线电是否已打开。有些电缆只充电，不传输数据。"
+      },
+      "tcpPortRefused": {
+        "title": "收音机拒绝连接",
+        "fix": "检查端口号。无线电可能位于不同的端口，或者服务可能已关闭。"
+      },
+      "tcpHostUnreachable": {
+        "title": "电台地址没有回应",
+        "fix": "检查收音机和这台计算机是否位于同一网络并且地址是否正确。"
+      },
+      "mdnsUnresolved": {
+        "title": ".local 名称未解析",
+        "fix": "请改用无线电的 IP 地址，或安装 Bonjour (Windows) 或 Avahi (Linux) 作为 .local 名称。"
+      },
+      "siblingPortOpen": {
+        "title": "无线电在端口 {{ports}} 上应答",
+        "fix": "将连接设置中的端口更改为应答的端口，然后重新连接。"
+      },
+      "udpPortInUse": {
+        "title": "UDP 端口已被使用",
+        "fix": "关闭使用此 UDP 端口的其他应用程序或服务。 Mesh Client 自己的监听器也可以在这里显示。"
+      },
+      "reconnectExhausted": {
+        "title": "自动重连放弃",
+        "fix": "检查无线电，然后选择“连接”以开始新的尝试。"
+      },
+      "bleDbusUnreachable": {
+        "title": "蓝牙服务无法访问",
+        "fix": "启动蓝牙服务（例如 systemctl start bluetooth）并检查该应用程序是否可以与系统总线通信。"
+      },
+      "serialHeldByOtherProtocol": {
+        "title": "{{holders}} 正在使用 USB 串口",
+        "fix": "首先断开其他协议的连接，或切换到它。一台 USB 收音机只能在一处打开。"
+      },
+      "serialDualPort": {
+        "title": "该适配器显示两个串行端口",
+        "fix": "选择无线电的数据端口。如果错误，请选择串行列表中的其他端口。"
+      },
+      "rnsdExternalRunning": {
+        "title": "另一个 Reticulum 程序正在该计算机上运行",
+        "fix": "停止系统 rnsd 或共享其实例，因此它不保留 Mesh Client 所需的网络或串行端口。"
+      },
+      "mqttAuthFailed": {
+        "title": "MQTT 代理拒绝了登录",
+        "fix": "请在 MQTT 设置中检查 MQTT 用户名和密码。公共代理通常需要特定的用户名，或者根本不需要用户名。"
+      },
+      "mqttTlsFailed": {
+        "title": "与 MQTT 代理的安全 (TLS) 连接失败",
+        "fix": "请确认仅在代理端口支持 TLS 时（通常为 8883）才开启 TLS，并确认代理的证书有效。"
+      },
+      "mqttBrokerUnreachable": {
+        "title": "无法连接到 MQTT 代理",
+        "fix": "请检查代理地址和端口，并确认这台电脑已联网。防火墙或 VPN 也可能阻止 MQTT。"
+      },
+      "mqttBrokerError": {
+        "title": "MQTT 代理报告了错误",
+        "fix": "打开日志面板查看代理的消息。断开并重新连接 MQTT，并检查代理设置。"
+      }
+    },
+    "actionFailed": "该修复不起作用。手动尝试上述步骤。",
+    "actions": {
+      "repairDevice": "删除并重新配对此无线电",
+      "clearBleHold": "清除蓝牙维修保留",
+      "switchToSiblingPort": "使用应答的端口",
+      "reselectSerial": "选择 USB 串口",
+      "switchProtocolTab": "使用端口转至协议",
+      "restartReticulumStack": "重新启动 Reticulum 堆栈"
+    },
+    "host": {
+      "logSummary": "最近的日志：{{errors}} 错误和 {{warnings}} 警告。打开“日志”面板并选择“分析”以获取详细信息。",
+      "snapshotWarnings": "支持快照标记的问题：{{count}}。在您的报告中包含支持包。"
+    },
+    "report": {
+      "heading": "报告此问题",
+      "stepCapture": "启动上面的连接调试捕获。",
+      "stepReproduce": "在捕获打开时重现问题。",
+      "stepExport": "从应用程序、支持导出 GitHub。",
+      "stepAttach": "将 zip 附加到您的报告并粘贴 Discord 摘要。"
+    },
+    "exportPrompt": {
+      "title": "此导出可能不包括连接调试",
+      "body": "连接问题需要调试捕获：开始 10 分钟捕获，重现问题，然后再次导出。",
+      "startCapture": "开始捕捉",
+      "startCaptureAria": "导出前开始 10 分钟的连接调试捕获",
+      "exportAnyway": "无论如何都要导出",
+      "exportAnywayAria": "导出支持包，无需连接调试捕获"
+    }
   }
 }

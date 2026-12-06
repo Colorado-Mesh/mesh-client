@@ -14,6 +14,7 @@ const UDP_CHANNELS = [
   'meshcom:udp-connect',
   'meshcom:udp-write',
   'meshcom:udp-disconnect',
+  'meshcom:udp-link-meter',
 ] as const;
 
 export interface UdpBridgeFallbackDeps {
@@ -27,6 +28,7 @@ export function registerUdpBridgeIpcFallbackHandlers(deps: UdpBridgeFallbackDeps
     ipcMain.handle(channel, (event: IpcMainInvokeEvent) => {
       assertSender(event, channel);
       if (channel === 'meshcom:udp-disconnect') return;
+      if (channel === 'meshcom:udp-link-meter') return { rttMs: null };
       return Promise.reject(new Error(LOAD_ERROR));
     });
   }

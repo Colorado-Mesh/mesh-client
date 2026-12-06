@@ -3689,6 +3689,104 @@ describe('MQTTManager reconnect backoff + connect watchdog', () => {
   });
 });
 
+describe('MQTTManager broker liveness watchdog (half-open detection)', () => {
+  const settings: MQTTSettings = {
+    server: 'localhost',
+    port: 1883,
+    username: '',
+    password: '',
+    topicPrefix: 'msh/US/',
+    autoLaunch: false,
+    maxRetries: 3,
+  };
+  /** 1.5 x the 60 s keepalive the manager requests, plus one 15 s check interval of slack. */
+  const SILENCE_PAST_TIMEOUT_MS = 105_000;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(mqtt.connect).mockClear();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('forces a reconnect after 1.5x keepalive of broker silence', () => {
+    const manager = new MQTTManager();
+    manager.connect(settings);
+    const client = getLastMockMqttClient();
+    lastHandler(client, 'connect')();
+    expect(manager.getStatus()).toBe('connected');
+    client.end.mockClear();
+
+    vi.advanceTimersByTime(SILENCE_PAST_TIMEOUT_MS);
+
+    expect(client.end).toHaveBeenCalledWith(true);
+  });
+
+  it('keeps the link alive while inbound packets (e.g. PINGRESP) keep arriving', () => {
+    const manager = new MQTTManager();
+    manager.connect(settings);
+    const client = getLastMockMqttClient();
+    lastHandler(client, 'connect')();
+    client.end.mockClear();
+
+    for (let i = 0; i < 12; i++) {
+      vi.advanceTimersByTime(15_000);
+      lastHandler(client, 'packetreceive')({});
+    }
+
+    expect(client.end).not.toHaveBeenCalled();
+    expect(manager.getStatus()).toBe('connected');
+  });
+
+  it('does not revive a user disconnect', () => {
+    const manager = new MQTTManager();
+    manager.connect(settings);
+    const client = getLastMockMqttClient();
+    lastHandler(client, 'connect')();
+    manager.disconnect();
+    expect(manager.getStatus()).toBe('disconnected');
+    client.end.mockClear();
+
+    vi.advanceTimersByTime(SILENCE_PAST_TIMEOUT_MS * 2);
+
+    expect(client.end).not.toHaveBeenCalledWith(true);
+    expect(vi.mocked(mqtt.connect)).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays off in WebSocket mode, where rescheduled keepalive sends no PINGREQ', () => {
+    const manager = new MQTTManager();
+    manager.connect({ ...settings, useWebSocket: true });
+    const client = getLastMockMqttClient();
+    lastHandler(client, 'connect')();
+    client.end.mockClear();
+
+    vi.advanceTimersByTime(SILENCE_PAST_TIMEOUT_MS * 3);
+
+    expect(client.end).not.toHaveBeenCalledWith(true);
+    expect(manager.getStatus()).toBe('connected');
+  });
+
+  it.each(['disconnect', 'handlePowerSuspend'] as const)(
+    'clears the watchdog timer on %s',
+    (method) => {
+      const manager = new MQTTManager();
+      manager.connect(settings);
+      lastHandler(getLastMockMqttClient(), 'connect')();
+      const before = vi.getTimerCount();
+      manager[method]();
+      expect(vi.getTimerCount()).toBeLessThan(before);
+      expect(
+        (manager as unknown as { brokerLivenessTimer: unknown }).brokerLivenessTimer,
+      ).toBeNull();
+    },
+  );
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // handleJsonText — packetId coercion and dedup
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3895,5 +3993,63 @@ describe('MQTTManager stale client isolation', () => {
     vi.advanceTimersByTime(300_000);
 
     expect(vi.mocked(mqtt.connect).mock.calls.length).toBeGreaterThan(1);
+  });
+});
+
+describe('MQTTManager link stats (Connection panel counters)', () => {
+  const settings: MQTTSettings = {
+    server: 'localhost',
+    port: 8883,
+    username: '',
+    password: '',
+    topicPrefix: 'msh/US/',
+    autoLaunch: false,
+    maxRetries: 3,
+  };
+  const emitAll = (client: { on: ReturnType<typeof vi.fn> }, name: string, ...args: unknown[]) => {
+    for (const call of client.on.mock.calls) {
+      if (call[0] === name) (call[1] as (...a: unknown[]) => void)(...args);
+    }
+  };
+
+  beforeEach(() => {
+    vi.mocked(mqtt.connect).mockClear();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('counts inbound/outbound PUBLISH packets only and reports TLS and connect time', () => {
+    const manager = new MQTTManager();
+    manager.connect(settings);
+    const client = getLastMockMqttClient();
+    expect(manager.getLinkStats()).toMatchObject({ rxPublishes: 0, txPublishes: 0, tls: true });
+
+    emitAll(client, 'connect');
+    emitAll(client, 'packetreceive', { cmd: 'publish' });
+    emitAll(client, 'packetreceive', { cmd: 'publish' });
+    emitAll(client, 'packetreceive', { cmd: 'pingresp' });
+    emitAll(client, 'packetsend', { cmd: 'publish' });
+    emitAll(client, 'packetsend', { cmd: 'pingreq' });
+
+    const snap = manager.getLinkStats();
+    expect(snap).toMatchObject({ rxPublishes: 2, txPublishes: 1 });
+    expect(snap.connectedAt).not.toBeNull();
+    expect(snap.lastRxAt).not.toBeNull();
+  });
+
+  it('clears connectedAt on disconnect but restarts counters on the next connect', () => {
+    const manager = new MQTTManager();
+    manager.connect(settings);
+    emitAll(getLastMockMqttClient(), 'connect');
+    emitAll(getLastMockMqttClient(), 'packetreceive', { cmd: 'publish' });
+    manager.disconnect();
+    expect(manager.getLinkStats()).toMatchObject({ rxPublishes: 1, connectedAt: null });
+
+    manager.connect({ ...settings, port: 1883 });
+    expect(manager.getLinkStats()).toMatchObject({ rxPublishes: 0, tls: false });
   });
 });
