@@ -116,6 +116,7 @@ describe('Packaged connection smoke in Build Binaries', () => {
   });
 
   it('launches the unpacked bundle under xvfb and greps the connection test', () => {
+    expect(smoke.run).toContain('bash scripts/ci-install-linux-appimage-smoke-deps.sh');
     expect(smoke.run).toContain('release/linux-unpacked');
     expect(smoke.run).toContain('MESH_PACKAGED_EXECUTABLE=');
     expect(smoke.run).toContain(

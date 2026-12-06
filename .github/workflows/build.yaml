@@ -169,7 +169,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get install -y xvfb libgbm1 libgtk-3-0t64 libasound2t64 libatk-bridge2.0-0t64
+          bash scripts/ci-install-linux-appimage-smoke-deps.sh
           exe=""
           for name in mesh-client Mesh-client; do
             if [ -x "release/linux-unpacked/$name" ]; then exe="$PWD/release/linux-unpacked/$name"; fi
