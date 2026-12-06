@@ -32,6 +32,10 @@ Start here for log analysis, bug reports, and general connection debugging.
 
 Open the **Log** panel (right rail), enable **debug** if needed, reproduce the problem, then click **Analyze**. The app scans recent buffered log lines for patterns (BLE, serial, TCP, MQTT, handshake timeouts, etc.) and lists **suggested next steps**. This complements export/delete: use it before filing an issue so you have concrete log context. Analysis is **heuristic**; treat recommendations as hints, not guarantees. Expand **View evidence** on a finding to inspect its timestamped log lines. **Copy troubleshooting report** copies the findings, specific advice, and recent samples for a support request; review the samples before sharing. See [Log analysis](log-analysis.md) for scope and limitations.
 
+### Connection troubleshooter (Connection panel)
+
+When a radio will not connect, the **Connection** panel shows a troubleshooter card with the most likely cause from the recent connection trace (BLE, serial, TCP, UDP, MQTT, or Reticulum). **Troubleshoot** opens read-only host checks (serial port visible, BLE adapter, port reachable, mDNS, `rnsd` conflict) and **Copy Discord summary** for a support post. It also starts a 10-minute connection-only debug capture that turns itself off, so you do not need to enable global debug first. Developer notes: [Connection panel](development/connection-panel.md#troubleshooter-and-debug-capture).
+
 ### Electron DevTools (packaged app)
 
 Chromium DevTools work in downloaded / packaged builds as well as local `pnpm run dev`. Focus the Mesh Client window, then:
