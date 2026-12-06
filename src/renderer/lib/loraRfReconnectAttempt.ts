@@ -74,6 +74,16 @@ export interface LoraRfReconnectAttemptDeps<TParams> {
    * re-advertise before the first open). Null/undefined keeps the normal 2s first delay.
    */
   firstAttemptMinDelayMs?: () => number | null | undefined;
+  /**
+   * Called when a backoff delay starts. Return a cleanup (run when the delay ends). Call `wake()`
+   * to cut the delay short and run the attempt now (e.g. a USB radio re-enumerated). Ignored when
+   * the cycle was cancelled or superseded in the meantime.
+   */
+  onBackoffStart?: (info: {
+    params: TParams;
+    attempt: number;
+    wake: () => void;
+  }) => (() => void) | undefined;
   /** Meshtastic checks overlapping open before beginOpening; MeshCore after. */
   overlapCheck: LoraRfReconnectOverlapCheck;
 
@@ -181,9 +191,31 @@ export async function runLoraRfReconnectAttempt<TParams>(
     nextRetryAtMs: Date.now() + delay,
     exhaustedReason: null,
   });
-  const delayResult = await delayUnlessSuspended(delay, () => shouldAbortDelay(deps, generation));
+  const backoffWake = { woke: false };
+  const stopBackoffHook = deps.onBackoffStart?.({
+    params,
+    attempt: attemptNumber,
+    wake: () => {
+      backoffWake.woke = true;
+    },
+  });
+  let delayResult: Awaited<ReturnType<typeof delayUnlessSuspended>>;
+  try {
+    delayResult = await delayUnlessSuspended(
+      delay,
+      () => backoffWake.woke || shouldAbortDelay(deps, generation),
+    );
+  } finally {
+    stopBackoffHook?.();
+  }
+  // A wake while the cycle is still current is not a cancel: run the attempt now.
+  const wokeEarly =
+    delayResult === 'aborted' && backoffWake.woke && !shouldAbortDelay(deps, generation);
+  if (wokeEarly) {
+    console.debug(`[${deps.logTag}] reconnect: backoff cut short — radio re-appeared`);
+  }
 
-  if (delayResult === 'aborted') {
+  if (delayResult === 'aborted' && !wokeEarly) {
     // Generation bump during backoff (or cancel) aborted this delay. If a deferred restart was
     // requested, schedule the next attempt — do not leave isReconnecting true with no work
     // (MeshCore #795 / n7eal TCP parity).

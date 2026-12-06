@@ -132,6 +132,21 @@ describe('LoRa GATT disconnect parity (Meshtastic + MeshCore + MeshCom)', () => 
     expect(MESHCOM).not.toMatch(/Math\.min\(30_000, 1000 \* 2 \*\* /);
   });
 
+  it.each([
+    { label: 'Meshtastic', source: MESHTASTIC },
+    { label: 'MeshCore', source: MESHCORE },
+    { label: 'MeshCom', source: MESHCOM },
+  ] as const)(
+    '$label cuts serial backoff short when the USB radio re-enumerates mid-reconnect',
+    ({ source }) => {
+      expect(source).toContain('onBackoffStart:');
+      expect(source).toContain('startSerialBackoffNudge');
+      expect(source).toMatch(
+        /onBackoffStart:[\s\S]*?startSerialBackoffNudge\([\s\S]*?onReappeared: wake/,
+      );
+    },
+  );
+
   it('MeshCom honours the BLE exhaust latch and serial rediscovery', () => {
     expect(MESHCOM).toContain('createBleReconnectExhaustLatch');
     expect(MESHCOM).toContain('shouldSkipBleReconnectAfterExhaustion');

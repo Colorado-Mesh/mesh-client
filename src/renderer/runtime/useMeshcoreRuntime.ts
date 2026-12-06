@@ -640,6 +640,7 @@ import {
 import { registerMeshcoreSerialDisconnectTarget } from '../lib/serialDisconnectRouter';
 import {
   captureSerialIdentityForRediscovery,
+  startSerialBackoffNudge,
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import {
@@ -4817,6 +4818,15 @@ export function useMeshcoreRuntime() {
       maxDelayMs: MESHCORE_MAX_RECONNECT_DELAY_MS,
       firstAttemptMinDelayMs: () =>
         meshcorePlannedRebootRef.current ? MESHCORE_PLANNED_REBOOT_RECONNECT_DELAY_MS : null,
+      // USB radio re-enumerated mid-backoff: run the attempt now instead of waiting it out.
+      onBackoffStart: ({ params, wake }) =>
+        params.rfType === 'serial'
+          ? startSerialBackoffNudge({
+              port: params.serialPort ?? null,
+              portId: params.serialPortId,
+              onReappeared: wake,
+            })
+          : undefined,
       overlapCheck: 'afterOpening',
       disconnectIdentity: (identityId) => connectionDriver.disconnect(identityId),
       onExhausted: async (params) => {

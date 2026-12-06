@@ -17,6 +17,7 @@ export type ParityMechanism =
   | 'sharedRunner'
   | 'exhaustLatch'
   | 'serialRediscovery'
+  | 'serialReenumeration'
   | 'silenceWatchdog'
   | 'manualDisconnectLatch'
   | 'telemetryFeed'
@@ -45,6 +46,7 @@ export const PARITY_MECHANISMS: readonly ParityMechanism[] = [
   'sharedRunner',
   'exhaustLatch',
   'serialRediscovery',
+  'serialReenumeration',
   'silenceWatchdog',
   'manualDisconnectLatch',
   'telemetryFeed',
@@ -68,6 +70,11 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
     serialRediscovery: {
       status: 'implemented',
       symbol: 'startSerialRediscovery',
+      file: 'runtime:useMeshtasticRuntime.ts',
+    },
+    serialReenumeration: {
+      status: 'implemented',
+      symbol: 'startSerialBackoffNudge',
       file: 'runtime:useMeshtasticRuntime.ts',
     },
     silenceWatchdog: {
@@ -116,6 +123,11 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
       symbol: 'startSerialRediscovery',
       file: 'runtime:useMeshcoreRuntime.ts',
     },
+    serialReenumeration: {
+      status: 'implemented',
+      symbol: 'startSerialBackoffNudge',
+      file: 'runtime:useMeshcoreRuntime.ts',
+    },
     silenceWatchdog: {
       status: 'pending',
       reason: 'Configure and idle watchdogs are not centralized (ws3-cross-protocol-self-healing)',
@@ -162,6 +174,11 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
       symbol: 'startSerialRediscovery',
       file: 'runtime:useMeshcomRuntime.ts',
     },
+    serialReenumeration: {
+      status: 'implemented',
+      symbol: 'startSerialBackoffNudge',
+      file: 'runtime:useMeshcomRuntime.ts',
+    },
     silenceWatchdog: {
       status: 'pending',
       reason: 'UDP/KISS/TCP silence watchdog missing (ws3-meshcom-reconnect-parity)',
@@ -202,6 +219,10 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
       reason: 'No RF BLE reconnect loop in the UI; the sidecar owns retries',
     },
     serialRediscovery: {
+      status: 'notApplicable',
+      reason: 'Reticulum has no USB serial transport in the UI runtime',
+    },
+    serialReenumeration: {
       status: 'notApplicable',
       reason: 'Reticulum has no USB serial transport in the UI runtime',
     },

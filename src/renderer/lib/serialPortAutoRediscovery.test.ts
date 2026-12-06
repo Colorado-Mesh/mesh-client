@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   captureSerialIdentityForRediscovery,
+  SERIAL_BACKOFF_NUDGE_POLL_MS,
   SERIAL_REDISCOVERY_POLL_MS,
   SERIAL_REDISCOVERY_TIMEOUT_MS,
+  startSerialBackoffNudge,
   startSerialRediscovery,
 } from './serialPortAutoRediscovery';
 
@@ -140,5 +142,89 @@ describe('serialPortAutoRediscovery', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(onFound).not.toHaveBeenCalled();
+  });
+});
+
+describe('startSerialBackoffNudge', () => {
+  const dropped = mockPort({ portId: 'p1', usbVendorId: 0x10c4, usbProductId: 0xea60 });
+  const sibling = mockPort({ portId: 'p2', usbVendorId: 0x10c4, usbProductId: 0xea60 });
+
+  function stubPorts(getPorts: () => Promise<SerialPort[]>) {
+    Object.defineProperty(navigator, 'serial', {
+      value: { getPorts },
+      configurable: true,
+      writable: true,
+    });
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    Object.defineProperty(navigator, 'serial', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  it('fires once when the port goes absent and then re-enumerates', async () => {
+    const seen: SerialPort[][] = [[], [], [dropped]];
+    stubPorts(() => Promise.resolve(seen.shift() ?? [dropped]));
+    const onReappeared = vi.fn();
+    const stop = startSerialBackoffNudge({ port: dropped, onReappeared });
+    await vi.advanceTimersByTimeAsync(SERIAL_BACKOFF_NUDGE_POLL_MS * 4);
+    expect(onReappeared).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('does not fire for a port that never left (normal backoff stays)', async () => {
+    stubPorts(() => Promise.resolve([dropped]));
+    const onReappeared = vi.fn();
+    const stop = startSerialBackoffNudge({ port: dropped, onReappeared });
+    await vi.advanceTimersByTimeAsync(SERIAL_BACKOFF_NUDGE_POLL_MS * 5);
+    expect(onReappeared).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('never fires on an ambiguous match (dual-CDC boards share a signature)', async () => {
+    const seen: SerialPort[][] = [[], [dropped, sibling]];
+    stubPorts(() => Promise.resolve(seen.shift() ?? [dropped, sibling]));
+    const onReappeared = vi.fn();
+    const stop = startSerialBackoffNudge({ port: dropped, onReappeared });
+    await vi.advanceTimersByTimeAsync(SERIAL_BACKOFF_NUDGE_POLL_MS * 5);
+    expect(onReappeared).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('stops polling after cleanup and tolerates getPorts failures', async () => {
+    const getPorts = vi.fn().mockRejectedValue(new Error('denied'));
+    stubPorts(getPorts);
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+    const onReappeared = vi.fn();
+    const stop = startSerialBackoffNudge({ port: dropped, onReappeared });
+    await vi.advanceTimersByTimeAsync(SERIAL_BACKOFF_NUDGE_POLL_MS * 2);
+    stop();
+    const calls = getPorts.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(SERIAL_BACKOFF_NUDGE_POLL_MS * 4);
+    expect(getPorts.mock.calls.length).toBe(calls);
+    expect(onReappeared).not.toHaveBeenCalled();
+  });
+
+  it('is a no-op without an identity or Web Serial', () => {
+    stubPorts(() => Promise.resolve([]));
+    expect(() => {
+      startSerialBackoffNudge({ port: null, onReappeared: vi.fn() })();
+    }).not.toThrow();
+    Object.defineProperty(navigator, 'serial', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    expect(() => {
+      startSerialBackoffNudge({ port: dropped, onReappeared: vi.fn() })();
+    }).not.toThrow();
   });
 });

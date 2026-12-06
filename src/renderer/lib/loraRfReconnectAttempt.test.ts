@@ -466,6 +466,111 @@ describe('runLoraRfReconnectAttempt', () => {
   });
 });
 
+describe('runLoraRfReconnectAttempt backoff wake', () => {
+  function makeDeps(
+    overrides: Partial<LoraRfReconnectAttemptDeps<{ type: 'serial' }>>,
+  ): LoraRfReconnectAttemptDeps<{ type: 'serial' }> {
+    const bool = (initial: boolean) => {
+      let v = initial;
+      return { get: () => v, set: (n: boolean) => void (v = n) };
+    };
+    const num = (initial: number) => {
+      let v = initial;
+      return { get: () => v, set: (n: number) => void (v = n) };
+    };
+    const controller = createRfReconnectController({
+      logTag: 'test',
+      scheduleMicrotask: (fn) => {
+        fn();
+      },
+    });
+    controller.onLinkLost();
+    return {
+      logTag: 'test',
+      controller,
+      getParams: () => ({ type: 'serial' }),
+      getTransportType: (p) => p.type,
+      isBle: () => false,
+      isExplicitDisconnect: () => false,
+      isReconnecting: bool(true),
+      generation: num(controller.generation),
+      attemptCounter: num(0),
+      deferredReconnect: bool(false),
+      connectInFlight: bool(false),
+      scheduleAttempt: vi.fn(),
+      setReconnectingUi: vi.fn(),
+      setDisconnectedUi: vi.fn(),
+      overlapCheck: 'beforeOpening',
+      disconnectIdentity: vi.fn().mockResolvedValue(undefined),
+      onExhausted: vi.fn().mockResolvedValue(undefined),
+      runOpenAndAttach: vi.fn().mockResolvedValue(undefined),
+      onAttemptError: vi.fn().mockResolvedValue('retry'),
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    setSystemSuspended(false);
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+    vi.mocked(raceWithDeadline).mockImplementation((work) => Promise.resolve(work));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('runs the open immediately when the hook wakes the backoff, and cleans the hook up', async () => {
+    const cleanup = vi.fn();
+    const runOpenAndAttach = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      runOpenAndAttach,
+      onBackoffStart: ({ wake, attempt }) => {
+        expect(attempt).toBe(1);
+        setTimeout(wake, 600);
+        return cleanup;
+      },
+    });
+    const promise = runLoraRfReconnectAttempt(deps);
+    // Attempt 1 backs off 2s; the wake fires at 600ms and the 500ms slices notice by 1.1s.
+    await vi.advanceTimersByTimeAsync(1_200);
+    await promise;
+    expect(runOpenAndAttach).toHaveBeenCalledTimes(1);
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(deps.setDisconnectedUi).not.toHaveBeenCalled();
+  });
+
+  it('does not open on a wake once the cycle was cancelled mid-backoff', async () => {
+    const runOpenAndAttach = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      runOpenAndAttach,
+      onBackoffStart: ({ wake }) => {
+        setTimeout(() => {
+          deps.isReconnecting.set(false);
+          wake();
+        }, 600);
+      },
+    });
+    const promise = runLoraRfReconnectAttempt(deps);
+    await vi.advanceTimersByTimeAsync(2_500);
+    await promise;
+    expect(runOpenAndAttach).not.toHaveBeenCalled();
+    expect(deps.setDisconnectedUi).toHaveBeenCalledWith({ connectionLoss: true });
+  });
+
+  it('keeps the full backoff when the hook never wakes', async () => {
+    const runOpenAndAttach = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({ runOpenAndAttach, onBackoffStart: () => () => {} });
+    const promise = runLoraRfReconnectAttempt(deps);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(runOpenAndAttach).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_500);
+    await promise;
+    expect(runOpenAndAttach).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('loraRfReconnectAttempt source contracts', () => {
   it('owns raceWithDeadline budget and finally schedule flush', () => {
     const source = loadRendererLibSource('loraRfReconnectAttempt.ts');
@@ -480,5 +585,6 @@ describe('loraRfReconnectAttempt source contracts', () => {
     expect(source).toMatch(
       /delayResult === 'aborted'[\s\S]*?flushDeferredOrEnd[\s\S]*?setDisconnectedUi/,
     );
+    expect(source).toContain('onBackoffStart');
   });
 });

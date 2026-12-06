@@ -79,6 +79,7 @@ import {
 import { registerMeshcomSerialDisconnectTarget } from '../lib/serialDisconnectRouter';
 import {
   captureSerialIdentityForRediscovery,
+  startSerialBackoffNudge,
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import { getSerialOpenHold, releasePublishedSerialOpenHold } from '../lib/serialPortClaim';
@@ -1079,6 +1080,15 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         setState((s) => ({ ...s, status: 'disconnected', connectionLoss: true }));
         setConnection(resolveIdentityId(), { status: 'disconnected', connectionLoss: true });
       },
+      // USB radio re-enumerated mid-backoff: run the attempt now instead of waiting it out.
+      onBackoffStart: ({ params, wake }) =>
+        params.rfType === 'serial'
+          ? startSerialBackoffNudge({
+              port: lastOpenedSerialPortRef.current,
+              portId: params.serialPortId,
+              onReappeared: wake,
+            })
+          : undefined,
       overlapCheck: 'beforeOpening',
       disconnectIdentity: (identityId) => connectionDriver.disconnect(identityId),
       onExhausted: async (params) => {
