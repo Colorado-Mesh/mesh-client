@@ -12,6 +12,7 @@ import {
   actionDetail,
   actionForFinding,
   buildConnectionDiscordSummary,
+  buildConnectionTraceForSnapshot,
   diagnoseConnection,
   mqttCauseForError,
   redactSummaryText,
@@ -188,6 +189,26 @@ describe('redactSummaryText', () => {
   it('masks MAC and IPv4 addresses but keeps stable codes', () => {
     expect(redactSummaryText('peer 10.1.2.3 mac 00-11-22-33-44-55 code scan_busy')).toBe(
       'peer [ip] mac [mac] code scan_busy',
+    );
+  });
+
+  it.each([
+    ['getaddrinfo EAI_AGAIN mqtt.example-club.org', 'getaddrinfo EAI_AGAIN [host]'],
+    [
+      "Hostname/IP does not match certificate's altnames: Host: broker.example-club.org. is not in the cert's altnames",
+      "Hostname/IP does not match certificate's altnames: Host: [host] is not in the cert's altnames",
+    ],
+    ['connect to 192.168.1.50:8883 failed', 'connect to [ip]:8883 failed'],
+    ['wss://mqtt.example.org:443/mqtt', 'wss://[host]:443/mqtt'],
+    ['mqtts://user:secret@10.0.0.9:8883 refused', 'mqtts://[host]:8883 refused'],
+    ['broker mqtt.example.org:1883 closed', 'broker [host]:1883 closed'],
+  ])('masks host names and addresses with ports: %s', (input, expected) => {
+    expect(redactSummaryText(input)).toBe(expected);
+  });
+
+  it('keeps stable codes, versions and plain words', () => {
+    expect(redactSummaryText('code=scan_busy attempt 2 v4.41a ECONNRESET')).toBe(
+      'code=scan_busy attempt 2 v4.41a ECONNRESET',
     );
   });
 });
@@ -381,4 +402,39 @@ describe('MQTT broker errors', () => {
     expect(text).toContain('MQTT: mqtt_broker_unreachable');
     expect(text).not.toContain('10.1.2.3');
   });
+
+  const leakyBrokerErrors = [
+    'getaddrinfo EAI_AGAIN mqtt.example-club.org',
+    "Hostname/IP does not match certificate's altnames: Host: broker.example-club.org. is not in the cert's altnames",
+    'read ECONNRESET 192.168.1.50:8883',
+    'Connection refused: Not authorized (user k0abc@private-broker)',
+  ];
+
+  it.each(leakyBrokerErrors)(
+    'replaces trace MQTT error text with its cause in the summary and snapshot: %s',
+    (message) => {
+      const diag = diagnostics({
+        lastMqttError: { message, at: 1 },
+        trace: [{ at: 1, kind: 'mqtt_error', message }],
+      });
+      const summary = buildConnectionDiscordSummary({
+        protocol: 'meshtastic',
+        connected: true,
+        diagnostics: diag,
+        findings: [],
+        nowMs: 2,
+      });
+      const byProtocol = Object.fromEntries(
+        REGISTERED_MESH_PROTOCOLS.map((p) => [p, p === 'meshtastic' ? diag : diagnostics()]),
+      ) as Record<(typeof REGISTERED_MESH_PROTOCOLS)[number], ProtocolConnectionDiagnostics>;
+      const snapshot = JSON.stringify(buildConnectionTraceForSnapshot(byProtocol));
+      const cause = mqttCauseForError(message);
+      for (const out of [summary, snapshot]) {
+        expect(out).toContain(cause);
+        for (const secret of ['example-club', '192.168.1.50', 'private-broker', 'k0abc']) {
+          expect(out).not.toContain(secret);
+        }
+      }
+    },
+  );
 });

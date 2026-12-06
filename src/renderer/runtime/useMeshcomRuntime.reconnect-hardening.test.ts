@@ -100,4 +100,35 @@ describe('useMeshcomRuntime reconnect hardening (regression)', () => {
     const attemptBody = extractUseCallbackBody(SOURCE, 'attemptReconnect');
     expect(attemptBody).toContain('onLinkLost()');
   });
+
+  it('records the opened serial port on connect, auto-connect, and reconnect', () => {
+    const connectBody = extractUseCallbackBody(SOURCE, 'connect');
+    expect(connectBody).toMatch(
+      /lastOpenedSerialPortRef\.current =\s*type === 'serial' \? openedMeshcomSerialPort\(opened\.handle\) : null/,
+    );
+    const autoBody = extractUseCallbackBody(SOURCE, 'connectAutomatic');
+    expect(autoBody).toContain(
+      'lastOpenedSerialPortRef.current = openedMeshcomSerialPort(opened.handle)',
+    );
+    expect(
+      SOURCE.match(/lastOpenedSerialPortRef\.current = openedMeshcomSerialPort\(/g)?.length,
+    ).toBe(2);
+  });
+
+  it('stops serial rediscovery and forgets the port on fresh connect, disconnect, and unmount', () => {
+    const prepareBody = extractUseCallbackBody(SOURCE, 'prepareRfConnect');
+    expect(prepareBody).toMatch(
+      /if \(!opts\?\.preserveReconnectState\) \{[\s\S]*?stopSerialRediscovery\(\);[\s\S]*?lastOpenedSerialPortRef\.current = null;/,
+    );
+    const finalizeBody = extractUseCallbackBody(SOURCE, 'finalizeDriverDisconnect');
+    expect(finalizeBody).toContain('stopSerialRediscovery();');
+    expect(finalizeBody).toContain('lastOpenedSerialPortRef.current = null;');
+    expect(SOURCE).toContain('useEffect(() => stopSerialRediscovery, [stopSerialRediscovery]);');
+  });
+
+  it('ignores a rediscovered port once the session has moved on', () => {
+    expect(SOURCE).toMatch(
+      /onFound: \(port\) => \{\s*serialRediscoveryStopRef\.current = null;[\s\S]*?explicitDisconnectRef\.current \|\|[\s\S]*?connectionParamsRef\.current\?\.rfType !== 'serial'[\s\S]*?return;[\s\S]*?persistSerialPortIdentity\(port\)/,
+    );
+  });
 });

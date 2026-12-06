@@ -63,17 +63,6 @@ export const MESHCOM_SERIAL_COMMAND_WRITE_MS = MS_PER_SECOND;
  * `--mheard` (each a write plus {@link MESHCOM_SERIAL_WX_COLLECT_MS}).
  * A shorter budget marks a healthy slow board as link death while refresh is still running.
  */
-/**
- * MeshCom network transports (UDP/KISS/TCP/NET console): no inbound bytes for this long on a
- * configured link rebinds the socket. Deliberately long — a quiet mesh is normal — and cheap to
- * get wrong, since the reconnect only reopens a socket. BLE is excluded (GATT disconnect events
- * are authoritative) and serial has its own tighter watchdog.
- */
-export const MESHCOM_NETWORK_SILENCE_DEAD_MS = 15 * MS_PER_MINUTE;
-
-/** Sampling interval for the MeshCom network silence watchdog. */
-export const MESHCOM_NETWORK_WATCHDOG_CHECK_MS = 30 * MS_PER_SECOND;
-
 export const MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS =
   MESHCOM_SERIAL_POST_OPEN_SETTLE_MS +
   Math.floor(MESHCOM_SERIAL_INFO_BUDGET_MS / MESHCOM_SERIAL_INFO_COLLECT_MS) *

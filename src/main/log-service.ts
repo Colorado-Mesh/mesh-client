@@ -286,23 +286,18 @@ export function appendLine(
   protocol?: MeshProtocol,
 ): void {
   const ts = Date.now();
-  // Source is embedded in the log line; sanitize so the whole line is control-char-free.
-  source = sanitizeLogMessage(source);
-  message = sanitizeLogMessage(message);
-  const inConnectionCapture =
-    isVerboseOnlyLevel(level) &&
-    !verboseLoggingEnabled &&
-    isConnectionDebugCaptureActive(connectionDebugCaptureUntilMs, ts) &&
-    isConnectionLogLine(source, message);
-  if (
-    isVerboseOnlyLevel(level) &&
-    !verboseLoggingEnabled &&
-    !inConnectionCapture &&
-    !isAlwaysPersistedLogMessage(message)
-  ) {
-    return;
+  // Decide on the raw text before sanitizing, so dropped debug/info lines cost nothing extra.
+  let inConnectionCapture = false;
+  if (isVerboseOnlyLevel(level) && !verboseLoggingEnabled) {
+    inConnectionCapture =
+      isConnectionDebugCaptureActive(connectionDebugCaptureUntilMs, ts) &&
+      isConnectionLogLine(source, message);
+    if (!inConnectionCapture && !isAlwaysPersistedLogMessage(message)) return;
   }
   if (inConnectionCapture) connectionDebugLinesCaptured += 1;
+  message = sanitizeLogMessage(message);
+  // Source is embedded in the log line; sanitize so the whole line is control-char-free.
+  source = sanitizeLogMessage(source);
   const resolved = protocol ?? resolveLogProtocolFromChannel({ source, message });
   pushRecent(ts, level, source, message, resolved);
   const line = formatLine(ts, level, source, message, resolved);

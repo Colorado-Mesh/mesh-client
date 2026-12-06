@@ -279,18 +279,25 @@ class ConnectionDriver {
 
       const transportId = randomPrefixedId('t');
       const resolvedIdentityId = identityId;
-      const teardown = protocol.subscribe(handle, (event: DomainEvent) => {
+      const touch = () => {
         const slot = this.slots.get(transportId);
         if (slot) slot.lastDataAt = Date.now();
-        try {
-          packetRouter.dispatch(event, resolvedIdentityId);
-        } catch (err) {
-          console.error(
-            'mcL0821 [ConnectionDriver] packetRouter.dispatch failed:',
-            err instanceof Error ? err.message : String(err),
-          );
-        }
-      });
+      };
+      const teardown = protocol.subscribe(
+        handle,
+        (event: DomainEvent) => {
+          touch();
+          try {
+            packetRouter.dispatch(event, resolvedIdentityId);
+          } catch (err) {
+            console.error(
+              'mcL0821 [ConnectionDriver] packetRouter.dispatch failed:',
+              err instanceof Error ? err.message : String(err),
+            );
+          }
+        },
+        touch,
+      );
 
       const transportRef: TransportRef = {
         transportId,
@@ -605,6 +612,20 @@ class ConnectionDriver {
       if (slot.handle === handle) return slot.transportId;
     }
     return null;
+  }
+
+  /**
+   * Record inbound traffic on the slot holding `handle` (transports registered with
+   * {@link registerExternalTransport} subscribe outside the driver). A no-op for unknown handles.
+   */
+  noteInboundActivity(handle: unknown): void {
+    if (handle == null) return;
+    for (const slot of this.slots.values()) {
+      if (slot.handle === handle) {
+        slot.lastDataAt = Date.now();
+        return;
+      }
+    }
   }
 
   /** Latest inbound activity timestamp for an identity's RF transport (excludes MQTT). */

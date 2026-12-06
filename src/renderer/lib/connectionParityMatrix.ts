@@ -181,9 +181,11 @@ export const CONNECTION_PARITY_MATRIX: Record<MeshProtocol, Record<ParityMechani
       symbol: 'startSerialBackoffNudge',
       file: 'runtime:useMeshcomRuntime.ts',
     },
+    // Serial only: a quiet mesh is normal on the network transports. BLE has GATT disconnects,
+    // KISS/NET console ride the TCP bridge keepalive, and a UDP reopen cannot prove liveness.
     silenceWatchdog: {
       status: 'implemented',
-      symbol: 'createInboundSilenceWatchdog',
+      symbol: 'startMeshcomSerialWatchdog',
       file: 'runtime:useMeshcomRuntime.ts',
     },
     manualDisconnectLatch: {

@@ -119,6 +119,9 @@ describe('Packaged connection smoke in Build Binaries', () => {
     expect(smoke.run).toContain('bash scripts/ci-install-linux-appimage-smoke-deps.sh');
     expect(smoke.run).toContain('release/linux-unpacked');
     expect(smoke.run).toContain('MESH_PACKAGED_EXECUTABLE=');
+    // `exit 1` on its own line: inside an `&&` list a failing `ls` would skip it under `set -e`.
+    expect(smoke.run).toMatch(/^\s*exit 1$/m);
+    expect(smoke.run).not.toMatch(/&& exit 1/);
     expect(smoke.run).toContain(
       'xvfb-run -a pnpm exec playwright test e2e/packaged-artifact.spec.ts',
     );

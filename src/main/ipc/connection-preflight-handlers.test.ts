@@ -154,6 +154,17 @@ describe('runConnectionPreflight network targets', () => {
     });
   });
 
+  it('does not suggest a sibling port when the chosen port is open too', async () => {
+    const probeTcp = vi.fn(() => Promise.resolve('open' as const));
+    const report = await runConnectionPreflight(
+      { protocol: 'meshtastic', transport: 'tcp', host: '10.0.0.5', port: 4403 },
+      baseProbes({ probeTcp }),
+    );
+    expect(report.checks.find((c) => c.id === 'tcp_port')).toMatchObject({ status: 'ok' });
+    expect(report.checks.find((c) => c.id === 'tcp_sibling_ports')).toBeUndefined();
+    expect(probeTcp).toHaveBeenCalledTimes(1);
+  });
+
   it('flags a .local host that does not resolve', async () => {
     const report = await runConnectionPreflight(
       { protocol: 'meshtastic', transport: 'http', host: 'meshtastic.local' },

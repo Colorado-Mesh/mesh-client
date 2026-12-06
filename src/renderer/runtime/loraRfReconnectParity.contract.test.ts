@@ -171,17 +171,15 @@ describe('LoRa GATT disconnect parity (Meshtastic + MeshCore + MeshCom)', () => 
     expect(MESHCORE).toContain("transport !== 'ble' && transport !== 'tcp'");
   });
 
-  it('MeshCom watches network transports for silence but never BLE', () => {
-    expect(MESHCOM).toContain('createInboundSilenceWatchdog');
-    expect(MESHCOM).toContain('mcL1577');
-    expect(MESHCOM).toContain("if (type !== 'ble') startMeshcomNetworkSilenceWatchdog(");
-    // A reconnect already in progress owns the link; the watchdog must not restart the cycle.
+  it('MeshCom has no inbound-silence watchdog on network transports (quiet mesh is normal)', () => {
+    expect(MESHCOM).not.toContain('createInboundSilenceWatchdog');
+    expect(MESHCOM).not.toContain('networkSilenceWatchdogRef');
+    expect(MESHCOM).toContain('startMeshcomSerialWatchdog');
+  });
+
+  it('MeshCom retires the lost network or BLE slot before a reconnect reopens', () => {
     expect(MESHCOM).toMatch(
-      /onStall:[\s\S]*?isReconnectingRef\.current \|\|[\s\S]*?return;[\s\S]*?mcL1577/,
-    );
-    // Every teardown path that stops the serial watchdog also stops the network one.
-    expect(MESHCOM).toMatch(
-      /const stopMeshcomSerialWatchdog = useCallback\(\(\) => \{[\s\S]*?networkSilenceWatchdogRef\.current\?\.stop\(\)/,
+      /if \(params\.rfType !== 'serial'\) \{\s*const lostTransportId = lastRfTransportIdRef\.current;[\s\S]*?connectionDriver\.disconnectTransport\(lostTransportId\)/,
     );
   });
 
@@ -189,6 +187,8 @@ describe('LoRa GATT disconnect parity (Meshtastic + MeshCore + MeshCom)', () => 
     expect(MESHCOM).toContain('createBleReconnectExhaustLatch');
     expect(MESHCOM).toContain('shouldSkipBleReconnectAfterExhaustion');
     expect(MESHCOM).toContain('startSerialRediscovery');
-    expect(MESHCOM).toMatch(/markSerialNeedsReselectExhausted\(\);\s*serialRediscoveryStopRef/);
+    expect(MESHCOM).toMatch(
+      /markSerialNeedsReselectExhausted\(\);\s*stopSerialRediscovery\(\);\s*serialRediscoveryStopRef\.current = startSerialRediscovery/,
+    );
   });
 });

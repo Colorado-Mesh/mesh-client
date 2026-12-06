@@ -943,7 +943,9 @@ export class MQTTManager extends EventEmitter {
         `${Date.now() - this.meshtasticConnectT0}ms`,
       ); // log-filter-ok Meshtastic MQTT logs → App log panel
       this.setStatus('connected');
-      this.startBrokerLivenessWatchdog();
+      // WebSocket mode reschedules mqtt.js keepalive (below), so no PINGREQ/PINGRESP flows and a
+      // quiet topic would look dead. Liveness there is left to the WSS ping frames and the socket.
+      if (!settings.useWebSocket) this.startBrokerLivenessWatchdog();
       this.emit('clientId', this.clientId);
 
       // Guard: only subscribe if still connected
@@ -1537,6 +1539,7 @@ export class MQTTManager extends EventEmitter {
     }
     this.clearWssPing();
     this.clearKeepaliveReschedule();
+    this.clearBrokerLivenessWatchdog();
     this.subscribedWildcardTopic = null;
     this.currentSettings = null;
     this.retryCount = 0;
@@ -1577,6 +1580,7 @@ export class MQTTManager extends EventEmitter {
     this.clearConnectAckTimer();
     this.clearWssPing();
     this.clearKeepaliveReschedule();
+    this.clearBrokerLivenessWatchdog();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -1602,6 +1606,7 @@ export class MQTTManager extends EventEmitter {
     }
     this.clearWssPing();
     this.clearKeepaliveReschedule();
+    this.clearBrokerLivenessWatchdog();
   }
 
   private setStatus(s: MQTTStatus): void {

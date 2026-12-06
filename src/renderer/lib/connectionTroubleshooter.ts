@@ -2,7 +2,10 @@ import type { ConnectionDebugCaptureStatus } from '@/shared/connectionDebugCaptu
 import type { ConnectionPreflightReport, PreflightCheck } from '@/shared/connectionPreflight';
 import { type MeshProtocol, REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 
-import type { ProtocolConnectionDiagnostics } from '../stores/connectionDiagnosticsStore';
+import type {
+  ConnectionTraceEvent,
+  ProtocolConnectionDiagnostics,
+} from '../stores/connectionDiagnosticsStore';
 import type { ConnectionHostContext } from './connectionHostContext';
 import type { TroubleshooterActionId } from './connectionTroubleshooterActions';
 
@@ -417,7 +420,7 @@ export function buildConnectionTraceForSnapshot(
         kind: e.kind,
         ...(e.code ? { code: e.code } : {}),
         ...(e.stage ? { stage: e.stage } : {}),
-        ...(e.message ? { message: redactSummaryText(e.message) } : {}),
+        ...(e.message ? { message: traceEventMessageForExport(e) } : {}),
       })),
     };
   }
@@ -443,6 +446,9 @@ const DISCORD_SUMMARY_TRACE_EVENTS = 20;
 
 const HEX_BYTE_RE = /^[0-9A-Fa-f]{2}$/;
 const DECIMAL_OCTET_RE = /^\d{1,3}$/;
+const PORT_RE = /^\d{1,5}$/;
+const HOST_LABEL_RE = /^[A-Za-z0-9-]{1,63}$/;
+const TLD_RE = /^[A-Za-z]{2,63}$/;
 
 function isMacToken(token: string): boolean {
   const parts = token.split(/[:-]/);
@@ -454,20 +460,58 @@ function isIpv4Token(token: string): boolean {
   return parts.length === 4 && parts.every((p) => DECIMAL_OCTET_RE.test(p));
 }
 
+/** `name.example.org` (optionally with a trailing dot): dotted labels ending in a letters-only TLD. */
+function isHostToken(token: string): boolean {
+  const labels = (token.endsWith('.') ? token.slice(0, -1) : token).split('.');
+  if (labels.length < 2) return false;
+  const tld = labels[labels.length - 1] ?? '';
+  return TLD_RE.test(tld) && labels.every((l) => HOST_LABEL_RE.test(l));
+}
+
+/** `wss://user:pw@host:443/path` → `wss://[host]:443/path` (credentials dropped). */
+function redactUrlToken(token: string): string | null {
+  const sep = token.indexOf('://');
+  if (sep <= 0) return null;
+  const rest = token.slice(sep + 3);
+  const slash = rest.indexOf('/');
+  const authority = slash === -1 ? rest : rest.slice(0, slash);
+  const hostPort = authority.slice(authority.lastIndexOf('@') + 1);
+  if (!hostPort) return null;
+  const colon = hostPort.lastIndexOf(':');
+  const port = colon > 0 && PORT_RE.test(hostPort.slice(colon + 1)) ? hostPort.slice(colon) : '';
+  return `${token.slice(0, sep)}://[host]${port}${slash === -1 ? '' : rest.slice(slash)}`;
+}
+
+function redactAddressToken(token: string): string {
+  if (isMacToken(token)) return '[mac]';
+  const url = redactUrlToken(token);
+  if (url != null) return url;
+  const colon = token.lastIndexOf(':');
+  const hasPort = colon > 0 && PORT_RE.test(token.slice(colon + 1));
+  const base = hasPort ? token.slice(0, colon) : token;
+  const suffix = hasPort ? token.slice(colon) : '';
+  if (isIpv4Token(base)) return `[ip]${suffix}`;
+  if (isHostToken(base)) return `[host]${suffix}`;
+  return token;
+}
+
 /**
- * Masks BLE MAC addresses and IPv4 addresses that can appear in sidecar/runtime messages.
- * Splits on whitespace and common punctuation first, so addresses next to commas or brackets
- * are still caught. Plain token checks avoid nested-quantifier regexes.
+ * Masks BLE MAC addresses, IPv4 addresses, and host names (each optionally with `:port`) that can
+ * appear in sidecar/runtime/broker messages. Splits on whitespace and common punctuation first, so
+ * addresses next to commas or brackets are still caught. Plain token checks avoid nested-quantifier
+ * regexes.
  */
 export function redactSummaryText(text: string): string {
   return text
     .split(/([\s,;()[\]"'=]+)/)
-    .map((token) => {
-      if (isMacToken(token)) return '[mac]';
-      if (isIpv4Token(token)) return '[ip]';
-      return token;
-    })
+    .map(redactAddressToken)
     .join('');
+}
+
+/** MQTT broker text never leaves the app; its classified cause stands in for it. */
+function traceEventMessageForExport(e: ConnectionTraceEvent): string {
+  if (e.kind === 'mqtt_error' && e.message) return mqttCauseForError(e.message);
+  return redactSummaryText(e.message ?? '');
 }
 
 function describeCapture(
@@ -554,7 +598,7 @@ export function buildConnectionDiscordSummary(input: DiscordSummaryInput): strin
         e.code,
         e.stage,
         e.attempt !== undefined ? `attempt=${e.attempt}/${e.maxAttempts ?? '?'}` : undefined,
-        e.message ? redactSummaryText(e.message) : undefined,
+        e.message ? traceEventMessageForExport(e) : undefined,
       ].filter((p): p is string => typeof p === 'string' && p.length > 0);
       lines.push(`- ${parts.join(' | ')}`);
     }

@@ -257,9 +257,13 @@ export async function runConnectionPreflight(
   if ((transport === 'tcp' || transport === 'http') && request.host) {
     checks.push(await checkMdns(probes, request.host));
     if (port !== undefined) {
-      checks.push(await checkTcpTarget(probes, request.host, port));
-      const sibling = await checkSiblingPorts(probes, protocol, request.host, port);
-      if (sibling) checks.push(sibling);
+      const target = await checkTcpTarget(probes, request.host, port);
+      checks.push(target);
+      // Siblings only explain a closed chosen port; an open one needs no "try port N instead".
+      if (target.status !== 'ok') {
+        const sibling = await checkSiblingPorts(probes, protocol, request.host, port);
+        if (sibling) checks.push(sibling);
+      }
     }
   } else if (transport === 'tcp' || transport === 'http') {
     checks.push({ id: 'tcp_port', status: 'skipped', code: 'no_host' });

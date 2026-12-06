@@ -28,7 +28,6 @@ import {
   resolveLastSerialPortId,
   saveLastConnection,
 } from '../lib/lastConnectionStorage';
-import { createInboundSilenceWatchdog, type LinkWatchdog } from '../lib/linkWatchdogs';
 import { canTransmitLocation } from '../lib/locationTransmit';
 import { runLoraRfReconnectAttempt } from '../lib/loraRfReconnectAttempt';
 import { applyMeshcomMheardStations } from '../lib/meshcom/applyMeshcomMheardStations';
@@ -98,11 +97,7 @@ import {
 } from '../lib/sessions/meshcomSession';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';
 import { messageRecordsToChatMessages, nodeRecordsToMeshNodeMap } from '../lib/storeRecordAdapters';
-import {
-  MESHCOM_NETWORK_SILENCE_DEAD_MS,
-  MESHCOM_NETWORK_WATCHDOG_CHECK_MS,
-  MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS,
-} from '../lib/timeConstants';
+import { MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS } from '../lib/timeConstants';
 import type {
   ConnectionType,
   DeviceState,
@@ -190,12 +185,16 @@ function resolveHost(httpAddress?: string): string {
   return trimmed && trimmed.length > 0 ? trimmed : '127.0.0.1';
 }
 
+function openedMeshcomSerialPort(handle: unknown): SerialPort | null {
+  return (handle as MeshComDeviceHandle | null)?.connection.getSerialPort?.() ?? null;
+}
+
 /** Persist the opened Web Serial port as MeshCom last-connection; return its id for reconnect. */
 function persistOpenedMeshcomSerialPort(
   handle: unknown,
   fallbackPortId?: string | null,
 ): string | undefined {
-  const port = (handle as MeshComDeviceHandle | null)?.connection.getSerialPort?.() ?? null;
+  const port = openedMeshcomSerialPort(handle);
   const openedId = (port as (SerialPort & { portId?: string }) | null)?.portId?.trim() || null;
   if (openedId) {
     saveLastConnection('meshcom', { type: 'serial', serialPortId: openedId });
@@ -259,7 +258,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   /** BLE exhaust latch: cleared by user connect, power resume, or a successful reconnect. */
   const meshcomBleReconnectExhaustedRef = useRef(createBleReconnectExhaustLatch());
   const serialRediscoveryStopRef = useRef<(() => void) | null>(null);
-  /** Last serial port object opened by a reconnect attempt (exhaustion captures its signature). */
+  /** Serial port of the live session (connect, auto-connect, or reconnect); exhaustion captures it. */
   const lastOpenedSerialPortRef = useRef<SerialPort | null>(null);
   const attemptMeshcomReconnectRef = useRef<() => Promise<void>>(async () => {});
   const scheduleMeshcomReconnectAttemptRef = useRef<() => void>(() => {});
@@ -418,6 +417,11 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     [detachIngest, pushEnvTelemetry, pushLocalTelemetry, state.myNodeNum],
   );
 
+  const stopSerialRediscovery = useCallback(() => {
+    serialRediscoveryStopRef.current?.();
+    serialRediscoveryStopRef.current = null;
+  }, []);
+
   const prepareRfConnect = useCallback(
     async (type: MeshcomRfTransportType, opts?: { preserveReconnectState?: boolean }) => {
       explicitDisconnectRef.current = false;
@@ -428,6 +432,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         serialNeedsReselectRef.current = false;
         deferredReconnectRef.current = false;
         meshcomBleReconnectExhaustedRef.current.clear();
+        stopSerialRediscovery();
+        lastOpenedSerialPortRef.current = null;
       }
       // Reconnect preserve keeps ZapOff armed (`reconnecting` + connectionLoss); fresh connect clears.
       const status = opts?.preserveReconnectState ? 'reconnecting' : 'connecting';
@@ -447,7 +453,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         ...(opts?.preserveReconnectState ? {} : { serialNeedsReselect: false }),
       });
     },
-    [resolveIdentityId],
+    [resolveIdentityId, stopSerialRediscovery],
   );
 
   const finalizeDriverDisconnect = useCallback(
@@ -455,6 +461,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       explicitDisconnectRef.current = true;
       rfReconnectRef.current.cancel();
       reconnectAttemptRef.current = 0;
+      stopSerialRediscovery();
+      lastOpenedSerialPortRef.current = null;
       detachIngest();
       const driverId = driverIdentityIdRef.current;
       driverIdentityIdRef.current = null;
@@ -487,7 +495,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         connectionLoss: false,
       });
     },
-    [detachIngest, resolveIdentityId],
+    [detachIngest, resolveIdentityId, stopSerialRediscovery],
   );
 
   const handleRfConnectFailure = useCallback(
@@ -635,44 +643,12 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const serialWatchdogRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const serialLastDataRef = useRef(0);
 
-  /** Network-transport (UDP/KISS/TCP/NET console/HTTP) inbound-silence watchdog. */
-  const networkSilenceWatchdogRef = useRef<LinkWatchdog | null>(null);
-
-  /** Stops every MeshCom link watchdog (serial interval + network silence). */
+  /** Stops the MeshCom serial link watchdog. */
   const stopMeshcomSerialWatchdog = useCallback(() => {
     if (serialWatchdogRef.current != null) {
       clearInterval(serialWatchdogRef.current);
       serialWatchdogRef.current = null;
     }
-    networkSilenceWatchdogRef.current?.stop();
-    networkSilenceWatchdogRef.current = null;
-  }, []);
-
-  const startMeshcomNetworkSilenceWatchdog = useCallback((driverIdentityId: string) => {
-    networkSilenceWatchdogRef.current?.stop();
-    const watchdog = createInboundSilenceWatchdog({
-      stallMs: MESHCOM_NETWORK_SILENCE_DEAD_MS,
-      checkMs: MESHCOM_NETWORK_WATCHDOG_CHECK_MS,
-      // Unknown driver activity counts as progress so an unattributable link never stalls.
-      getLastDataAt: () =>
-        connectionDriver.getLastDataAtForIdentity(driverIdentityId) ?? Date.now(),
-      onStall: (silentMs) => {
-        // A reconnect or a newer session owns the link now; its attach restarts this watchdog.
-        if (
-          explicitDisconnectRef.current ||
-          isReconnectingRef.current ||
-          driverIdentityIdRef.current !== driverIdentityId
-        ) {
-          return;
-        }
-        console.warn(
-          `mcL1577 [useMeshcomRuntime] watchdog: ${connectionParamsRef.current?.rfType ?? 'network'} silent for ${silentMs}ms, triggering reconnect`,
-        );
-        handleConnectionLostRef.current();
-      },
-    });
-    networkSilenceWatchdogRef.current = watchdog;
-    watchdog.start();
   }, []);
 
   const markSerialNeedsReselectExhausted = useCallback(() => {
@@ -877,9 +853,10 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           });
         }
       } else {
+        // No inbound-silence watchdog off serial: a quiet mesh is normal. BLE has GATT disconnect
+        // events, KISS/NET console ride the TCP bridge's OS keepalive, and a UDP reopen cannot
+        // tell a dead peer from a quiet one.
         stopMeshcomSerialWatchdog();
-        // BLE: GATT disconnect events are authoritative, so a quiet mesh must not reconnect.
-        if (type !== 'ble') startMeshcomNetworkSilenceWatchdog(driverIdentityId);
       }
     },
     [
@@ -887,7 +864,6 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       markMeshcomReconnectSuccess,
       maybeAutoSettime,
       releaseSerialReconnectOwnerProvisional,
-      startMeshcomNetworkSilenceWatchdog,
       startMeshcomSerialWatchdog,
       stopMeshcomSerialWatchdog,
     ],
@@ -953,6 +929,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           blePeripheralId: type === 'ble' ? blePeripheralId : undefined,
           serialPortId: selectedSerialPortId,
         };
+        lastOpenedSerialPortRef.current =
+          type === 'serial' ? openedMeshcomSerialPort(opened.handle) : null;
         lastRfTransportIdRef.current = opened.transportId;
         await attachRfSession(opened.driverIdentityId, type);
       } catch (err) {
@@ -1024,6 +1002,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             rfType: 'serial',
             serialPortId: persistOpenedMeshcomSerialPort(opened.handle, lastSerialPortId),
           };
+          lastOpenedSerialPortRef.current = openedMeshcomSerialPort(opened.handle);
           lastRfTransportIdRef.current = opened.transportId;
           await attachRfSession(opened.driverIdentityId, 'serial');
         } catch (err) {
@@ -1143,11 +1122,19 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           // Latch serial needs-reselect before rediscovery starts so the owner stays parked
           // until onFound re-enters the controller.
           markSerialNeedsReselectExhausted();
-          serialRediscoveryStopRef.current?.();
+          stopSerialRediscovery();
           serialRediscoveryStopRef.current = startSerialRediscovery({
             signature: captured.signature,
             portId: captured.portId,
             onFound: (port) => {
+              serialRediscoveryStopRef.current = null;
+              // A disconnect or a connect on another transport since exhaustion owns the session now.
+              if (
+                explicitDisconnectRef.current ||
+                connectionParamsRef.current?.rfType !== 'serial'
+              ) {
+                return;
+              }
               persistSerialPortIdentity(port);
               lastOpenedSerialPortRef.current = port;
               const current = connectionParamsRef.current;
@@ -1206,18 +1193,20 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         if (rfOpenGenerationRef.current !== generation) {
           throw new Error('MeshCom reconnect superseded before open');
         }
-        // Retire the lost BLE slot before opening a replacement so HELLO/connectGatt is not racing
-        // a zombie GATT session. Scope to that transport id only.
-        if (params.rfType === 'ble') {
+        // Retire the lost slot before opening a replacement: BLE so HELLO/connectGatt is not racing
+        // a zombie GATT session; network transports so the old connection's data listener does not
+        // stay registered beside the new one (UDP swaps the socket without a disconnected event).
+        // Serial keeps its own port handling. Scope to that transport id only.
+        if (params.rfType !== 'serial') {
           const lostTransportId = lastRfTransportIdRef.current;
           lastRfTransportIdRef.current = null;
           if (lostTransportId) {
             await connectionDriver.disconnectTransport(lostTransportId).catch((e: unknown) => {
-              console.debug('[useMeshcomRuntime] lost BLE slot retire ' + errLikeToLogString(e));
+              console.debug('[useMeshcomRuntime] lost RF slot retire ' + errLikeToLogString(e));
             });
           }
           if (rfOpenGenerationRef.current !== generation) {
-            throw new Error('MeshCom reconnect superseded before BLE open');
+            throw new Error('MeshCom reconnect superseded before open');
           }
         }
         const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
@@ -1245,8 +1234,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             ...params,
             serialPortId: persistOpenedMeshcomSerialPort(opened.handle, params.serialPortId),
           };
-          lastOpenedSerialPortRef.current =
-            (opened.handle as MeshComDeviceHandle | null)?.connection.getSerialPort?.() ?? null;
+          lastOpenedSerialPortRef.current = openedMeshcomSerialPort(opened.handle);
         }
         lastRfTransportIdRef.current = opened.transportId;
         await attachRfSession(opened.driverIdentityId, params.rfType);
@@ -1297,6 +1285,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     prepareRfConnect,
     resolveIdentityId,
     stopMeshcomSerialWatchdog,
+    stopSerialRediscovery,
   ]);
   attemptMeshcomReconnectRef.current = attemptMeshcomReconnect;
 
@@ -1529,6 +1518,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       detachIngest();
     };
   }, [attachIngestForIdentity, detachIngest, resolveIdentityId]);
+
+  useEffect(() => stopSerialRediscovery, [stopSerialRediscovery]);
 
   const getNodes = useCallback(() => {
     const map = getIdentityNodeMap(resolveIdentityId());

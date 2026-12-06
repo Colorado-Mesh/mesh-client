@@ -175,7 +175,9 @@ jobs:
             if [ -x "release/linux-unpacked/$name" ]; then exe="$PWD/release/linux-unpacked/$name"; fi
           done
           if [ -z "$exe" ]; then
-            echo "::error::No executable in release/linux-unpacked" && ls release/linux-unpacked && exit 1
+            echo "::error::No executable in release/linux-unpacked"
+            ls release/linux-unpacked || true
+            exit 1
           fi
           MESH_PACKAGED_EXECUTABLE="$exe" \
             xvfb-run -a pnpm exec playwright test e2e/packaged-artifact.spec.ts \

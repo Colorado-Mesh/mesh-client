@@ -3757,6 +3757,34 @@ describe('MQTTManager broker liveness watchdog (half-open detection)', () => {
     expect(client.end).not.toHaveBeenCalledWith(true);
     expect(vi.mocked(mqtt.connect)).toHaveBeenCalledTimes(1);
   });
+
+  it('stays off in WebSocket mode, where rescheduled keepalive sends no PINGREQ', () => {
+    const manager = new MQTTManager();
+    manager.connect({ ...settings, useWebSocket: true });
+    const client = getLastMockMqttClient();
+    lastHandler(client, 'connect')();
+    client.end.mockClear();
+
+    vi.advanceTimersByTime(SILENCE_PAST_TIMEOUT_MS * 3);
+
+    expect(client.end).not.toHaveBeenCalledWith(true);
+    expect(manager.getStatus()).toBe('connected');
+  });
+
+  it.each(['disconnect', 'handlePowerSuspend'] as const)(
+    'clears the watchdog timer on %s',
+    (method) => {
+      const manager = new MQTTManager();
+      manager.connect(settings);
+      lastHandler(getLastMockMqttClient(), 'connect')();
+      const before = vi.getTimerCount();
+      manager[method]();
+      expect(vi.getTimerCount()).toBeLessThan(before);
+      expect(
+        (manager as unknown as { brokerLivenessTimer: unknown }).brokerLivenessTimer,
+      ).toBeNull();
+    },
+  );
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

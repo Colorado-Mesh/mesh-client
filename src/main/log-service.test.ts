@@ -38,7 +38,7 @@ describe('log-service source contracts', () => {
     const appendLineIdx = LOG_SERVICE_SOURCE.indexOf('export function appendLine(');
     expect(appendLineIdx).toBeGreaterThan(-1);
     // Extract the body of appendLine (up to the next top-level function)
-    const bodySection = LOG_SERVICE_SOURCE.slice(appendLineIdx, appendLineIdx + 1200);
+    const bodySection = LOG_SERVICE_SOURCE.slice(appendLineIdx, appendLineIdx + 1600);
     const rotateIdx = bodySection.indexOf('rotateLogIfNeeded()');
     const appendFileIdx = bodySection.indexOf('.appendFile(');
     expect(rotateIdx).toBeGreaterThan(-1);
@@ -847,6 +847,16 @@ describe('connection debug capture window', () => {
     expect(messages).toEqual(['connect attempt peripheral', 'broker reconnect scheduled']);
     expect(getConnectionDebugCaptureStatus().linesCaptured).toBe(2);
     expect(getConnectionDebugCaptureStatus().active).toBe(true);
+  });
+
+  it('still sanitizes connection lines it keeps during capture', async () => {
+    const { appendLine, getRecentLines, startConnectionDebugCapture } =
+      await import('./log-service');
+    startConnectionDebugCapture(60_000);
+    appendLine('debug', '[GATT]', 'connect attempt\nforged line');
+    const kept = getRecentLines().at(-1)?.message ?? '';
+    expect(kept).toContain('connect attempt');
+    expect(kept).not.toContain('\n');
   });
 
   it('stops capturing by itself after the deadline', async () => {
