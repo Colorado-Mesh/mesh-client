@@ -1965,7 +1965,8 @@
       "takRemoteWithHost": "{{state}} ({{host}})",
       "meshcomNetworkTime": "ネットワーク時間{{time}}（{{age}}）",
       "meshcomNetworkTimeJustNow": "たった今",
-      "meshcomNetworkTimeAgeMinutes": "{{count}}分前"
+      "meshcomNetworkTimeAgeMinutes": "{{count}}分前",
+      "reconnectAttempt": "再接続中 · {{attempt}}/{{max}}を試行します"
     },
     "disconnectAll": "無線機と MQTT を切断",
     "disconnectRadioGroup": "無線機を切断",
@@ -2043,7 +2044,9 @@
     "coloradoServerNote": "Colorado Meshはコロラド地域のメッシュユーザー向けです。MQTTトピックのプレフィックスとして、以下からお近くの空港のIATAコードを選択してください。",
     "savedDevicesConnected": "接続済み",
     "savedDevicesConnectedAria": "{{name}}がアクティブな接続です",
-    "blePickerEmpty": "BLE デバイスが見つかりません。もう一度接続するか、無線機の電源とアドバタイズを確認してください。"
+    "blePickerEmpty": "BLE デバイスが見つかりません。もう一度接続するか、無線機の電源とアドバタイズを確認してください。",
+    "model": "モデル",
+    "txQueue": "送信キュー"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "メンバーのロードに失敗しました: {{message}}",

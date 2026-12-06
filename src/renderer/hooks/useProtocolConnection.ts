@@ -33,6 +33,8 @@ function deviceStateFromConnection(conn: ReturnType<typeof useConnectionByProtoc
     myNodeNum: conn.myNodeNum,
     connectionType: conn.connectionType,
     reconnectAttempt: conn.reconnectAttempt,
+    queueFree: conn.queueFree,
+    queueMax: conn.queueMax,
     lastDataReceived: conn.lastDataReceivedAt?.getTime(),
     firmwareVersion: conn.firmwareVersion,
     manufacturerModel: conn.manufacturerModel,

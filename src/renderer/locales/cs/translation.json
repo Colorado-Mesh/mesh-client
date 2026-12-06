@@ -1991,7 +1991,8 @@
       "takRemoteWithHost": "{{state}} ({{host}})",
       "meshcomNetworkTime": "Síťový čas {{time}} ({{age}})",
       "meshcomNetworkTimeJustNow": "právě teď",
-      "meshcomNetworkTimeAgeMinutes": "Před {{count}} min."
+      "meshcomNetworkTimeAgeMinutes": "Před {{count}} min.",
+      "reconnectAttempt": "Opětovné připojení · pokus {{attempt}} z {{max}}"
     },
     "disconnectAll": "Odpojit rádio a MQTT",
     "disconnectRadioGroup": "Odpojit rádio",
@@ -2069,7 +2070,9 @@
     "coloradoServerNote": "Colorado Mesh je určeno pro uživatele sítě v oblasti Colorada. Níže vyberte kód IATA místního letiště pro předponu tématu MQTT.",
     "savedDevicesConnected": "Připojeno",
     "savedDevicesConnectedAria": "{{name}} je aktivní připojení",
-    "blePickerEmpty": "Nebyla nalezena žádná zařízení BLE. Zkuste se připojit znovu nebo zkontrolujte, že je rádio zapnuté a vysílá."
+    "blePickerEmpty": "Nebyla nalezena žádná zařízení BLE. Zkuste se připojit znovu nebo zkontrolujte, že je rádio zapnuté a vysílá.",
+    "model": "Model",
+    "txQueue": "TX fronta"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nepodařilo se načíst členy: {{message}}",

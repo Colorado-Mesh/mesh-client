@@ -2009,7 +2009,8 @@
       "takRemoteWithHost": "{{state}} ({{host}})",
       "meshcomNetworkTime": "Сетевое время {{time}} ({{age}})",
       "meshcomNetworkTimeJustNow": "прямо сейчас",
-      "meshcomNetworkTimeAgeMinutes": "{{count}} мин. назад"
+      "meshcomNetworkTimeAgeMinutes": "{{count}} мин. назад",
+      "reconnectAttempt": "Повторное подключение · попытка {{attempt}} из {{max}}"
     },
     "disconnectAll": "Отключить радио и MQTT",
     "disconnectRadioGroup": "Отключить радио",
@@ -2087,7 +2088,9 @@
     "coloradoServerNote": "Colorado Mesh предназначена для пользователей сети Mesh в районе Колорадо. Выберите код IATA вашего местного аэропорта ниже для префикса темы MQTT.",
     "savedDevicesConnected": "Подключено",
     "savedDevicesConnectedAria": "{{name}} — активное соединение",
-    "blePickerEmpty": "Устройства BLE не найдены. Попробуйте подключиться снова или проверьте, включена ли радиостанция и передаёт ли она."
+    "blePickerEmpty": "Устройства BLE не найдены. Попробуйте подключиться снова или проверьте, включена ли радиостанция и передаёт ли она.",
+    "model": "Модель",
+    "txQueue": "очередь передачи"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Не удалось загрузить участников: {{message}}.",

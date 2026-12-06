@@ -107,6 +107,7 @@ import {
   meshcoreMqttNeedsColoradoRegionAck,
   runConnectionPanelStorageMigrations,
 } from '../lib/connectionPanelStorageMigrations';
+import { reconnectProgressForTile } from '../lib/connectionReconnectProgress';
 import type { FirmwareCheckResult } from '../lib/firmwareCheck';
 import {
   BLE_SELECTION_CLEARED_EVENT,
@@ -4685,6 +4686,19 @@ function LoraConnectionPanelImpl({
           });
         })()
       : null;
+  // Shared LoRa reconnect runner publishes `reconnectAttempt`; show "attempt X of N" while it retries.
+  const reconnectProgress = reconnectProgressForTile({
+    connected: isConnected,
+    status: state.status,
+    reconnectAttempt: state.reconnectAttempt,
+    transport: state.connectionType ?? connectionType,
+  });
+  const reconnectTileDetail = reconnectProgress
+    ? t('connectionPanel.tiles.reconnectAttempt', {
+        attempt: reconnectProgress.attempt,
+        max: reconnectProgress.max,
+      })
+    : null;
   const radioTileDetail = isConnected
     ? [
         state.connectionType
@@ -4700,7 +4714,9 @@ function LoraConnectionPanelImpl({
       ]
         .filter((part): part is string => !!part)
         .join(' · ')
-    : (meshcomNetworkTimeDetail ?? '');
+    : [reconnectTileDetail, meshcomNetworkTimeDetail]
+        .filter((part): part is string => !!part)
+        .join(' · ');
   const statusTiles = (
     <ConnectionStatusTiles
       link={{
@@ -4940,6 +4956,18 @@ function LoraConnectionPanelImpl({
                       percent={state.batteryPercent}
                       charging={state.batteryCharging === true}
                     />
+                  </LabelValue>
+                )}
+                {state.manufacturerModel && (
+                  <LabelValue label={t('connectionPanel.model')}>
+                    <span className="text-body-lg">{state.manufacturerModel}</span>
+                  </LabelValue>
+                )}
+                {state.queueMax !== undefined && state.queueMax > 0 && (
+                  <LabelValue label={t('connectionPanel.txQueue')}>
+                    <span className="text-body-lg font-mono">
+                      {`${state.queueFree ?? 0} / ${state.queueMax}`}
+                    </span>
                   </LabelValue>
                 )}
                 {state.firmwareVersion && (

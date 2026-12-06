@@ -1965,7 +1965,8 @@
       "takRemoteWithHost": "{{state}} ({{host}})",
       "meshcomNetworkTime": "Heure réseau {{time}} ({{age}})",
       "meshcomNetworkTimeJustNow": "juste maintenant",
-      "meshcomNetworkTimeAgeMinutes": "Il y a {{count}} min"
+      "meshcomNetworkTimeAgeMinutes": "Il y a {{count}} min",
+      "reconnectAttempt": "Reconnexion · tentative {{attempt}} de {{max}}"
     },
     "disconnectAll": "Déconnecter la radio et MQTT",
     "disconnectRadioGroup": "Déconnecter la radio",
@@ -2043,7 +2044,9 @@
     "coloradoServerNote": "Colorado Mesh est destiné aux utilisateurs du réseau maillé de la région du Colorado. Choisissez ci-dessous le code IATA de votre aéroport local pour le préfixe du sujet MQTT.",
     "savedDevicesConnected": "Connecté",
     "savedDevicesConnectedAria": "{{name}} est la connexion active",
-    "blePickerEmpty": "Aucun appareil BLE trouvé. Réessayez de vous connecter ou vérifiez que la radio est allumée et émet."
+    "blePickerEmpty": "Aucun appareil BLE trouvé. Réessayez de vous connecter ou vérifiez que la radio est allumée et émet.",
+    "model": "Modèle",
+    "txQueue": "File d'attente d'émission"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Échec du chargement des membres : {{message}}",

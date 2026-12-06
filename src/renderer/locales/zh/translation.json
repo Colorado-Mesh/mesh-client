@@ -1965,7 +1965,8 @@
       "takRemoteWithHost": "{{state}} ({{host}})",
       "meshcomNetworkTime": "网络时间 {{time}} ({{age}})",
       "meshcomNetworkTimeJustNow": "刚刚",
-      "meshcomNetworkTimeAgeMinutes": "{{count}}分钟前"
+      "meshcomNetworkTimeAgeMinutes": "{{count}}分钟前",
+      "reconnectAttempt": "正在重新连接 · 尝试 {{attempt}} 或 {{max}}"
     },
     "disconnectAll": "断开无线电和 MQTT",
     "disconnectRadioGroup": "断开无线电",
@@ -2043,7 +2044,9 @@
     "coloradoServerNote": "Colorado Mesh 适用于科罗拉多地区的 Mesh 网络用户。请在下方选择您所在地的机场 IATA 代码，作为MQTT主题前缀。",
     "savedDevicesConnected": "已連線",
     "savedDevicesConnectedAria": "{{name}}是活动连接",
-    "blePickerEmpty": "未找到 BLE 设备。请重试连接，或检查电台是否已开机并在广播。"
+    "blePickerEmpty": "未找到 BLE 设备。请重试连接，或检查电台是否已开机并在广播。",
+    "model": "模型",
+    "txQueue": "发送队列"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "无法加载会员： {{message}}",

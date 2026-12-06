@@ -558,6 +558,9 @@ export interface DeviceState {
   myNodeNum: number;
   connectionType: ConnectionType | null;
   reconnectAttempt?: number;
+  /** Radio TX queue free slots and capacity, when the firmware reports them (Meshtastic / MeshCore). */
+  queueFree?: number;
+  queueMax?: number;
   lastDataReceived?: number;
   firmwareVersion?: string;
   /** Meshtastic: native Wi-Fi reported in DeviceMetadata. */

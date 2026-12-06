@@ -1944,6 +1944,8 @@
     "myNode": "My Node",
     "battery": "Battery",
     "firmware": "Firmware",
+    "model": "Model",
+    "txQueue": "Transmit queue",
     "lastData": "Last Data",
     "disconnectRadio": "Disconnect",
     "manualContactApproval": "Manual Contact Approval",
@@ -2184,7 +2186,8 @@
       "openTak": "Open TAK",
       "meshcomNetworkTime": "Network time {{time}} ({{age}})",
       "meshcomNetworkTimeJustNow": "just now",
-      "meshcomNetworkTimeAgeMinutes": "{{count}} min ago"
+      "meshcomNetworkTimeAgeMinutes": "{{count}} min ago",
+      "reconnectAttempt": "Reconnecting · attempt {{attempt}} of {{max}}"
     },
     "disconnectAll": "Disconnect radio and MQTT",
     "disconnectRadioGroup": "Disconnect radio",

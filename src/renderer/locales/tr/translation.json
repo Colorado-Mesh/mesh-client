@@ -1965,7 +1965,8 @@
       "takRemoteWithHost": "{{state}} ({{host}})",
       "meshcomNetworkTime": "Ağ saati {{time}} ({{age}})",
       "meshcomNetworkTimeJustNow": "az önce",
-      "meshcomNetworkTimeAgeMinutes": "{{count}} dk. önce"
+      "meshcomNetworkTimeAgeMinutes": "{{count}} dk. önce",
+      "reconnectAttempt": "Yeniden bağlanılıyor · {{attempt}} / {{max}} denemesi"
     },
     "disconnectAll": "Radyo ve MQTT bağlantısını kes",
     "disconnectRadioGroup": "Radyo bağlantısını kes",
@@ -2043,7 +2044,9 @@
     "coloradoServerNote": "Colorado Mesh, Colorado bölgesindeki mesh kullanıcıları içindir. MQTT konu ön eki için aşağıdan yerel havalimanınızın IATA kodunu seçin.",
     "savedDevicesConnected": "Bağlandı",
     "savedDevicesConnectedAria": "{{name}} aktif bağlantıdır",
-    "blePickerEmpty": "BLE cihazı bulunamadı. Yeniden bağlanmayı deneyin veya telsizin açık ve yayında olduğunu kontrol edin."
+    "blePickerEmpty": "BLE cihazı bulunamadı. Yeniden bağlanmayı deneyin veya telsizin açık ve yayında olduğunu kontrol edin.",
+    "model": "Modeli",
+    "txQueue": "Gönderim kuyruğu"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Üyeler yüklenemedi: {{message}}",

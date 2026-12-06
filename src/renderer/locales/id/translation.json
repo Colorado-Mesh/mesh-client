@@ -1965,7 +1965,8 @@
       "takRemoteWithHost": "{{state}} ({{host}})",
       "meshcomNetworkTime": "Waktu jaringan {{time}} ({{age}})",
       "meshcomNetworkTimeJustNow": "Baru saja",
-      "meshcomNetworkTimeAgeMinutes": "{{count}} menit yang lalu"
+      "meshcomNetworkTimeAgeMinutes": "{{count}} menit yang lalu",
+      "reconnectAttempt": "Menyambungkan kembali · mencoba {{attempt}} dari {{max}}"
     },
     "disconnectAll": "Putuskan radio dan MQTT",
     "disconnectRadioGroup": "Putuskan radio",
@@ -2043,7 +2044,9 @@
     "coloradoServerNote": "Colorado Mesh diperuntukkan bagi pengguna mesh di wilayah Colorado. Pilih kode IATA bandara lokal Anda di bawah ini untuk awalan topik MQTT.",
     "savedDevicesConnected": "Tersambung",
     "savedDevicesConnectedAria": "{{name}} adalah koneksi aktif",
-    "blePickerEmpty": "Tidak ada perangkat BLE yang ditemukan. Coba sambungkan lagi, atau pastikan radio menyala dan sedang mengiklankan."
+    "blePickerEmpty": "Tidak ada perangkat BLE yang ditemukan. Coba sambungkan lagi, atau pastikan radio menyala dan sedang mengiklankan.",
+    "model": "Model",
+    "txQueue": "antrian TX"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Gagal memuat anggota: {{message}}",
