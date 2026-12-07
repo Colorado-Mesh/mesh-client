@@ -42,6 +42,11 @@ export interface ProtocolRuntime {
    * Other protocols leave this undefined/false.
    */
   localInterfaceNeedsAttention?: boolean;
+  /**
+   * Reticulum: a sidecar issue or shared-instance conflict banner is showing on Connection, so
+   * Device ZapOff attention applies. Other protocols leave this undefined/false.
+   */
+  sidecarIssueNeedsAttention?: boolean;
   messages: ChatMessage[];
   nodes: Map<number, MeshNode>;
   deviceOwner: ProtocolRuntimeDeviceOwner | null;

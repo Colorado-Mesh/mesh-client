@@ -578,6 +578,7 @@
     "switchToReticulumWithUnread": "Schakel over naar Reticulum, {{count}} ongelezen",
     "tabWithUnread": "{{label}}, {{count}} ongelezen",
     "tabWithOpenIncidents": "{{label}}, {{count}} open MAYDAY of DRINGENDE INCIDENTEN",
+    "tabWithNotice": "{{label}}, update beschikbaar",
     "switchToMeshCom": "Overschakelen naar MeshCom",
     "switchToMeshComWithUnread": "Overschakelen naar MeshCom, {{count}} ongelezen"
   },

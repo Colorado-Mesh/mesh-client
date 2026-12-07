@@ -578,6 +578,7 @@
     "switchToReticulumWithUnread": "Cambiar a Reticulum, {{count}} sin leer",
     "tabWithUnread": "{{label}}, {{count}} sin leer",
     "tabWithOpenIncidents": "{{label}}, {{count}} abierto MAYDAY o incidentes URGENTES",
+    "tabWithNotice": "{{label}}, actualización disponible",
     "switchToMeshCom": "Cambiar a MeshCom",
     "switchToMeshComWithUnread": "Cambiar a MeshCom, {{count}} sin leer"
   },

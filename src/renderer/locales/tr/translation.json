@@ -578,6 +578,7 @@
     "switchToReticulumWithUnread": "Reticulum'a geç, {{count}} okunmadı",
     "tabWithUnread": "{{label}}, {{count}} okunmamış",
     "tabWithOpenIncidents": "{{label}}, {{count}} açık İMDAT veya ACİL OLAYLAR",
+    "tabWithNotice": "{{label}}, güncelleme mevcut",
     "switchToMeshCom": "MeshCom'a geç",
     "switchToMeshComWithUnread": "MeshCom'a geç, {{count}} okunmamış"
   },

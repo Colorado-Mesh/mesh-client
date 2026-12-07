@@ -578,6 +578,7 @@
     "switchToReticulumWithUnread": "Reticulum に切り替え、{{count}} 未読",
     "tabWithUnread": "{{label}}、{{count}}未読",
     "tabWithOpenIncidents": "{{label}}、{{count}} OPEN MAYDAYまたは緊急事態",
+    "tabWithNotice": "{{label}}、アップデートがあります",
     "switchToMeshCom": "MeshComに切り替える",
     "switchToMeshComWithUnread": "MeshComに切り替える、{{count}}件の未読"
   },

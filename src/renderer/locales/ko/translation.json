@@ -578,6 +578,7 @@
     "switchToReticulumWithUnread": "Reticulum으로 전환, {{count}} 읽지 않음",
     "tabWithUnread": "{{label}}, {{count}} 읽지 않음",
     "tabWithOpenIncidents": "{{label}}, {{count}} 오픈 메이데이 또는 긴급 사건",
+    "tabWithNotice": "{{label}}, 업데이트 가능",
     "switchToMeshCom": "MeshCom으로 전환",
     "switchToMeshComWithUnread": "MeshCom으로 전환, {{count}}개 미독"
   },

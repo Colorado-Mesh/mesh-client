@@ -586,6 +586,7 @@
     "switchToReticulumWithUnread": "Přepnout na Reticulum, {{count}} nepřečteno",
     "tabWithUnread": "{{label}}, {{count}} nepřečteno",
     "tabWithOpenIncidents": "{{label}}, {{count}} otevřené MAYDAY nebo NALÉHAVÉ INCIDENTY",
+    "tabWithNotice": "{{label}}, dostupná aktualizace",
     "switchToMeshCom": "Přepnout na MeshCom",
     "switchToMeshComWithUnread": "Přepnout na MeshCom, {{count}} nepřečtených"
   },

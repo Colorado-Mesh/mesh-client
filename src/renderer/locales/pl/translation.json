@@ -594,6 +594,7 @@
     "switchToReticulumWithUnread": "Przełącz na Reticulum, {{count}} nieprzeczytane",
     "tabWithUnread": "{{label}}, {{count}} nieprzeczytane",
     "tabWithOpenIncidents": "{{label}}, {{count}} otwarte MAYDAY lub PILNE INCYDENTY",
+    "tabWithNotice": "{{label}}, dostępna aktualizacja",
     "switchToMeshCom": "Przełącz na MeshCom",
     "switchToMeshComWithUnread": "Przełącz na MeshCom, {{count}} nieprzeczytanych"
   },

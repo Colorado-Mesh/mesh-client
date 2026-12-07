@@ -8,6 +8,7 @@ import {
   resetProtocolSwitchUiForTests,
   setPendingProtocolSelection,
 } from '@/renderer/lib/protocolSwitchUiStore';
+import { REGISTERED_MESH_PROTOCOLS } from '@/renderer/lib/types';
 
 import { ProtocolSwitcher } from './ProtocolSwitcher';
 
@@ -119,6 +120,28 @@ describe('ProtocolSwitcher', () => {
       'MeshCom',
     ]);
   });
+
+  it.each(REGISTERED_MESH_PROTOCOLS)(
+    'shows ZapOff on %s while another protocol is active (e.g. Reticulum sidecar problem)',
+    (needy) => {
+      const active = REGISTERED_MESH_PROTOCOLS.find((p) => p !== needy) ?? 'meshtastic';
+      const attention = { meshtastic: false, meshcore: false, reticulum: false, meshcom: false };
+      attention[needy] = true;
+      const { container } = render(
+        <ProtocolSwitcher
+          protocol={active}
+          unreadByProtocol={{ meshtastic: 0, meshcore: 0, reticulum: 0, meshcom: 0 }}
+          attentionByProtocol={attention}
+          onProtocolChange={() => {}}
+        />,
+      );
+      const marked = container.querySelectorAll('[data-protocol-attention]');
+      expect(marked).toHaveLength(1);
+      expect(marked[0]?.closest('[role="radio"]')?.getAttribute('aria-label')).toMatch(
+        /Connection needs attention/,
+      );
+    },
+  );
 
   it('includes unread count in inactive protocol aria-label', () => {
     render(

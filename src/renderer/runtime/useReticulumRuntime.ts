@@ -94,6 +94,7 @@ import {
   noteReticulumEventsLagged,
   noteReticulumInboundCatchUp,
 } from '@/renderer/lib/reticulum/reticulumInboundLxmfDiagnostics';
+import { fetchReticulumInstanceStatus } from '@/renderer/lib/reticulum/reticulumInstanceStatus';
 import {
   isReticulumIpcSendTimeout,
   withReticulumIpcSendDeadline,
@@ -135,6 +136,7 @@ import {
   resolveReticulumSelfHeaderLabel,
 } from '@/renderer/lib/reticulum/reticulumSelfNodeLabel';
 import { createReticulumSidecarDiagnosticsFeed } from '@/renderer/lib/reticulum/reticulumSidecarDiagnosticsFeed';
+import { reticulumSidecarProblemNeedsAttention } from '@/renderer/lib/reticulum/reticulumSidecarIssues';
 import {
   peersUpdatedRequiresFullRefresh,
   RETICULUM_PEER_REFRESH_STORM_COALESCE_MS,
@@ -597,6 +599,8 @@ export function useReticulumRuntime(): ProtocolRuntime {
   const [rawPackets, setRawPackets] = useState<ReticulumRawPacketEntry[]>([]);
   const [queueStatus, setQueueStatusState] = useState<ProtocolRuntime['queueStatus']>(null);
   const [localInterfaceNeedsAttention, setLocalInterfaceNeedsAttention] = useState(false);
+  /** Sidecar issue or shared-instance conflict banner is showing on Connection (Device ZapOff). */
+  const [sidecarIssueNeedsAttention, setSidecarIssueNeedsAttention] = useState(false);
   const lastQueueStatusRef = useRef<ProtocolRuntime['queueStatus']>(null);
   const setQueueStatus = useCallback((next: ProtocolRuntime['queueStatus']) => {
     if (queueStatusEqual(lastQueueStatusRef.current, next)) return;
@@ -864,6 +868,24 @@ export function useReticulumRuntime(): ProtocolRuntime {
             }),
           ]);
           const { interfaces, osSerialPorts } = health;
+          if (!sidecarStatus.running) {
+            setSidecarIssueNeedsAttention(false);
+          } else {
+            // Failure keeps the last value: a missed read must not hide an active conflict.
+            const instanceStatus = await fetchReticulumInstanceStatus().catch((e: unknown) => {
+              console.debug('[useReticulumRuntime] instance status ' + errLikeToLogString(e));
+              return null;
+            });
+            if (instanceStatus != null) {
+              setSidecarIssueNeedsAttention(
+                reticulumSidecarProblemNeedsAttention({
+                  alert: sidecarStatus.interfaceIssueAlert,
+                  interfaces,
+                  sharedInstanceConflict: instanceStatus.sharedInstanceConflict,
+                }),
+              );
+            }
+          }
           const selfNodeId = selfLxmfHash ? reticulumHashToNodeId(selfLxmfHash) : 0;
           const shareInstanceEnabled =
             stackRaw != null ? parseReticulumStackSettingsPayload(stackRaw).share_instance : false;
@@ -2048,6 +2070,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     queueRefreshGenerationRef.current += 1;
     setQueueStatus(null);
     setLocalInterfaceNeedsAttention(false);
+    setSidecarIssueNeedsAttention(false);
     setSelfLxmfHash(null);
     rawPacketAppenderRef.current?.clearPending();
     setRawPackets([]);
@@ -2423,6 +2446,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     queueRefreshGenerationRef.current += 1;
     setQueueStatus(null);
     setLocalInterfaceNeedsAttention(false);
+    setSidecarIssueNeedsAttention(false);
     setSelfLxmfHash(null);
     rawPacketAppenderRef.current?.clearPending();
     setRawPackets([]);
@@ -3104,6 +3128,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
       mqttStatus: null,
       mqttConnectionLoss: null,
       localInterfaceNeedsAttention,
+      sidecarIssueNeedsAttention,
       messages: [],
       nodes,
       deviceOwner: null,
@@ -3155,6 +3180,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
       identityId,
       selfNodeId,
       localInterfaceNeedsAttention,
+      sidecarIssueNeedsAttention,
       nodes,
       connect,
       connectAutomatic,

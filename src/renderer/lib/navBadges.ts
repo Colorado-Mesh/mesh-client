@@ -3,8 +3,11 @@ import type { TFunction } from 'i18next';
 import type { NavSection } from './navSections';
 import type { TabSlotId } from './tabSlotIds';
 
-/** `unread` messages, `pending` rncp offers (Remote), `incident` open Incident-panel rows. */
-export type NavBadgeTone = 'unread' | 'pending' | 'incident';
+/**
+ * `unread` messages, `pending` rncp offers (Remote), `incident` open Incident-panel rows,
+ * `notice` something to act on that is not broken (firmware update on Connection).
+ */
+export type NavBadgeTone = 'unread' | 'pending' | 'incident' | 'notice';
 
 export interface NavBadge {
   count: number;
@@ -17,6 +20,7 @@ export type NavBadgeCounts = Partial<Record<TabSlotId, number>>;
 const SLOT_TONE: Partial<Record<TabSlotId, NavBadgeTone>> = {
   Remote: 'pending',
   Incident: 'incident',
+  Connection: 'notice',
 };
 
 /** Badge fills; white text on each passes 4.5:1 (see navBadges.test.ts). */
@@ -24,6 +28,8 @@ export const NAV_BADGE_FILL_CLASS: Record<NavBadgeTone, string> = {
   unread: 'bg-red-600',
   pending: 'bg-orange-800',
   incident: 'bg-red-600',
+  // Orange, not red: red means broken. Same step as pending offers (white text clears 4.5:1).
+  notice: 'bg-orange-800',
 };
 
 export function slotBadge(slot: TabSlotId, counts: NavBadgeCounts): NavBadge | null {
@@ -34,7 +40,7 @@ export function slotBadge(slot: TabSlotId, counts: NavBadgeCounts): NavBadge | n
 
 /**
  * Sum of several badges. Unread wins the tone so a nav item stays red while any message is waiting,
- * then incidents, then pending file offers.
+ * then incidents, then notices, then pending file offers.
  */
 export function sumNavBadges(badges: readonly (NavBadge | null)[]): NavBadge | null {
   let total = 0;
@@ -49,7 +55,9 @@ export function sumNavBadges(badges: readonly (NavBadge | null)[]): NavBadge | n
     ? 'unread'
     : tones.has('incident')
       ? 'incident'
-      : 'pending';
+      : tones.has('notice')
+        ? 'notice'
+        : 'pending';
   return { count: total, tone };
 }
 
@@ -69,6 +77,8 @@ export function navBadgeAriaLabel(t: TFunction, label: string, badge: NavBadge |
   switch (badge.tone) {
     case 'incident':
       return t('aria.tabWithOpenIncidents', { label, count });
+    case 'notice':
+      return t('aria.tabWithNotice', { label, count });
     case 'pending':
       return t('shell.navBadgeDetail', {
         label,

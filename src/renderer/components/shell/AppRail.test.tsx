@@ -91,6 +91,50 @@ describe('AppRail', () => {
     expect(screen.getByRole('button', { name: 'Chat' })).not.toHaveAttribute('aria-current');
   });
 
+  it('rolls a Connection firmware notice up to the Device rail item, beside ZapOff', () => {
+    const { container, rerender } = render(
+      <AppRail
+        sections={meshcoreSections}
+        activeSectionId="chat"
+        badgeCounts={{ Connection: 1 }}
+        onSectionSelect={vi.fn()}
+      />,
+    );
+    const device = container.querySelector('[data-nav-section="device"]');
+    expect(device?.querySelector('[data-device-attention]')).toBeNull();
+    expect(device?.textContent).toContain('1');
+    expect(device?.querySelector('span.bg-orange-800')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Device, update available/i })).toBeTruthy();
+
+    rerender(
+      <AppRail
+        sections={meshcoreSections}
+        activeSectionId="chat"
+        badgeCounts={{ Connection: 1 }}
+        deviceAttention
+        onSectionSelect={vi.fn()}
+      />,
+    );
+    const both = container.querySelector('[data-nav-section="device"]');
+    expect(both?.querySelector('[data-device-attention]')).not.toBeNull();
+    expect(both?.querySelector('span.bg-orange-800')).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: /update available.*Connection needs attention/i }),
+    ).toBeTruthy();
+  });
+
+  it('shows no firmware notice on Reticulum when nothing is counted', () => {
+    const { container } = render(
+      <AppRail
+        sections={reticulumSections}
+        activeSectionId="chat"
+        badgeCounts={{}}
+        onSectionSelect={vi.fn()}
+      />,
+    );
+    expect(container.querySelector('[data-nav-section="device"] span.bg-orange-800')).toBeNull();
+  });
+
   it('shows a ZapOff attention marker on Device when deviceAttention is set', () => {
     const { container, rerender } = render(
       <AppRail

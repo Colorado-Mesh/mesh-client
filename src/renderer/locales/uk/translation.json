@@ -594,6 +594,7 @@
     "switchToReticulumWithUnread": "Переключитися на Reticulum, {{count}} непрочитано",
     "tabWithUnread": "{{label}}, {{count}} непрочитано",
     "tabWithOpenIncidents": "{{label}}, {{count}} відкриті травневі або ТЕРМІНОВІ ІНЦИДЕНТИ",
+    "tabWithNotice": "{{label}}, доступне оновлення",
     "switchToMeshCom": "Перейти на MeshCom",
     "switchToMeshComWithUnread": "Перейти до MeshCom, {{count}} непрочитаних"
   },
