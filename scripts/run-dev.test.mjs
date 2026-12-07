@@ -178,6 +178,12 @@ describe('run-dev', () => {
       ['electron'],
       'mqttcoalesce',
     ],
+    [
+      'src/main/reticulum-sidecar-dev-ensure.ts',
+      'reticulum-sidecar-dev-ensure.js',
+      ['electron'],
+      'retdevensure',
+    ],
   ])(
     'builds %s beside index.js with the same externals as the packaged build',
     (entry, outfile, externals, name) => {

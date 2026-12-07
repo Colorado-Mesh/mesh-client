@@ -13,8 +13,9 @@ import { useNodeStore } from '../stores/nodeStore';
 import { peekPendingNodeRecord, pendingNodeRecordMergeFields } from './ingest/coalescedNodeWrites';
 import {
   messageRecordsToChatMessages,
-  nodeRecordsToMeshNodeMap,
+  nodeRecordBucketToMeshNodeMap,
   nodeRecordToMeshNode,
+  nodeRecordToMeshNodeCached,
 } from './storeRecordAdapters';
 import type { ChatMessage, MeshNode } from './types';
 
@@ -22,15 +23,15 @@ const EMPTY_NODES: ReadonlyMap<number, MeshNode> = new Map();
 const EMPTY_MESSAGES: readonly ChatMessage[] = [];
 
 /**
- * Full node map for an identity. `nodeRecordsToMeshNodeMap` memoizes the export,
- * so repeated calls on unchanged store state reuse the previous map.
+ * Full node map for an identity. `nodeRecordBucketToMeshNodeMap` memoizes by bucket WeakMap,
+ * so repeated calls on unchanged store state reuse the previous map in O(1).
  */
 export function getIdentityNodeMap(identityId: string | null | undefined): Map<number, MeshNode> {
   if (!identityId) return new Map(EMPTY_NODES);
   const byId = useNodeStore.getState().nodes[identityId];
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
   if (!byId) return new Map(EMPTY_NODES);
-  return nodeRecordsToMeshNodeMap(Object.values(byId));
+  return nodeRecordBucketToMeshNodeMap(byId);
 }
 
 /**
@@ -52,10 +53,10 @@ export function getIdentityNode(
     if (record) {
       return nodeRecordToMeshNode({ ...record, ...pendingNodeRecordMergeFields(pending), nodeId });
     }
-    return nodeRecordToMeshNode(pending);
+    return nodeRecordToMeshNodeCached(pending);
   }
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
-  return record ? nodeRecordToMeshNode(record) : undefined;
+  return record ? nodeRecordToMeshNodeCached(record) : undefined;
 }
 
 /** Chat rows for an identity, in the shape UI and dedup helpers expect. */

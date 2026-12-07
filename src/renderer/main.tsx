@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import './styles.css';
 
-import { lazy, Suspense } from 'react';
+import { type ComponentType, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 
@@ -33,8 +33,17 @@ import { hydrateReticulumDismissedContacts } from './stores/reticulumPeerStore';
 import { hydrateScheduledBroadcastsStore } from './stores/scheduledBroadcastsStore';
 import { hydrateWeatherFilterPreferences } from './stores/weatherFilterStore';
 
+let appModulePromise: Promise<{ default: ComponentType }> | null = null;
+function loadAppModule(): Promise<{ default: ComponentType }> {
+  appModulePromise ??= import('./App').catch((err: unknown) => {
+    appModulePromise = null;
+    throw err;
+  });
+  return appModulePromise;
+}
+
 /** Shell-first: paint splash while App + protocol runtimes chunk loads in parallel. */
-const App = lazy(() => import('./App'));
+const App = lazy(loadAppModule);
 
 function AppBootSplash() {
   return (
@@ -62,6 +71,9 @@ async function prepareRendererStorage(): Promise<void> {
 
 async function finishRendererStorage(): Promise<void> {
   await finalizeRendererPreferences();
+  // Durable localStorage keys are now populated for Zustand persist stores; overlap App chunk
+  // load/parse with locale and read-mark initialization.
+  void loadAppModule().catch(() => undefined);
   hydrateWeatherFilterPreferences();
   hydrateReticulumDismissedContacts();
   const language = resolveAppLocale(

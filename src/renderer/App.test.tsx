@@ -564,6 +564,7 @@ function RoomsPanelProbe() {
 }
 
 vi.mock('./lazyTabPanels', () => ({
+  preloadAppPanel: () => Promise.resolve(),
   AppPanel: (props: Record<string, unknown>) => {
     lastAppPanelProps.current = props;
     return (

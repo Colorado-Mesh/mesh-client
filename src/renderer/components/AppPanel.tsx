@@ -90,7 +90,7 @@ import { isReticulumSidecarNotRunningError } from '../lib/reticulum/reticulumSid
 import { getActiveSavedLocation, useSavedLocations } from '../lib/savedLocations';
 import { SCHEDULED_BROADCASTS_ENABLED_SETTING } from '../lib/scheduledBroadcasts/constants';
 import { MAX_MESH_ENTITY_CAP } from '../lib/sessionMemoryCaps';
-import { nodeRecordsToMeshNodeMap } from '../lib/storeRecordAdapters';
+import { nodeRecordBucketToMeshNodeMap } from '../lib/storeRecordAdapters';
 import {
   applyThemeColors,
   DEFAULT_THEME_COLORS,
@@ -189,8 +189,7 @@ const MESSAGE_PRUNE_ACTIONS: DangerActionId[] = ['clearMessages', 'clearAllData'
 function readNodesMapForProtocol(protocol: MeshProtocol): Map<number, MeshNode> {
   const identityId = getIdentityIdForProtocol(protocol);
   if (!identityId) return new Map();
-  const byId = useNodeStore.getState().nodes[identityId] ?? {};
-  return nodeRecordsToMeshNodeMap(Object.values(byId));
+  return nodeRecordBucketToMeshNodeMap(useNodeStore.getState().nodes[identityId]);
 }
 
 function gpsIntervalLabel(t: (key: string) => string, secs: number): string {
@@ -628,6 +627,7 @@ function AppPanel({
   const preventSleepTouchedRef = useRef(false);
   const [themeColors, setThemeColors] = useState<Record<ThemeColorKey, string>>(loadThemeColors);
   const [themeSurfaceId, setThemeSurfaceId] = useState<ThemeSurfaceId>(loadThemeSurfaceId);
+  const [localApiSectionOpen, setLocalApiSectionOpen] = useState(false);
   const [hasSavedThemeSnapshot, setHasSavedThemeSnapshot] = useState<boolean>(hasThemeSnapshot);
   const [messageActionsBarBgVisible, setMessageActionsBarBgVisibleState] = useState<boolean>(
     isMessageActionsBarBgVisible(),
@@ -1678,8 +1678,12 @@ function AppPanel({
           </button>
         </div>
       </SettingsCollapsible>
-      <SettingsCollapsible title={t('localApi.sectionTitle')} docsHref={LOCAL_API_DOCS_URL}>
-        <LocalApiSettingsSection />
+      <SettingsCollapsible
+        title={t('localApi.sectionTitle')}
+        docsHref={LOCAL_API_DOCS_URL}
+        onToggle={setLocalApiSectionOpen}
+      >
+        <LocalApiSettingsSection open={localApiSectionOpen} />
       </SettingsCollapsible>
       <SettingsCollapsible title={t('appPanel.logPanelSection')} docsHref={LOG_ANALYSIS_DOCS_URL}>
         {onLogPanelVisibleChange && (

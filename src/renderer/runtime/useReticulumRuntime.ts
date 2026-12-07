@@ -186,7 +186,7 @@ import {
 } from '@/renderer/lib/sessionMemoryCaps';
 import { registerReticulumSession } from '@/renderer/lib/sessions/reticulumSession';
 import {
-  nodeRecordsToMeshNodeMap,
+  nodeRecordBucketToMeshNodeMap,
   reticulumDbRowToMessageRecord,
 } from '@/renderer/lib/storeRecordAdapters';
 import {
@@ -218,7 +218,7 @@ import {
   parseRrcTopicNotice,
 } from '../lib/rrcNoticeParsers';
 import { rrcRoomsMatch } from '../lib/rrcRoomName';
-import type { DeviceState, MeshNode } from '../lib/types';
+import type { DeviceState } from '../lib/types';
 import { useBlockStore } from '../stores/blockStore';
 import { setConnection, useConnectionStore } from '../stores/connectionStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
@@ -688,10 +688,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     [selfLxmfHash],
   );
 
-  const nodes = useMemo(() => {
-    if (!nodeStoreSlice) return new Map<number, MeshNode>();
-    return nodeRecordsToMeshNodeMap(Object.values(nodeStoreSlice));
-  }, [nodeStoreSlice]);
+  const nodes = useMemo(() => nodeRecordBucketToMeshNodeMap(nodeStoreSlice), [nodeStoreSlice]);
 
   const syncConnectionStore = useCallback(
     (patch: Partial<DeviceState>) => {
@@ -2339,21 +2336,23 @@ export function useReticulumRuntime(): ProtocolRuntime {
         window.dispatchEvent(new CustomEvent(RETICULUM_CONFIGURED_EVENT));
         void (async () => {
           try {
-            await refreshContactsFromSidecar();
+            await Promise.all([
+              refreshContactsFromSidecar(),
+              refreshLocalInterfacesFromSidecar().then((health) =>
+                resumeGenerationRef.current === generation
+                  ? syncDiagnosticsFromSidecar(health)
+                  : undefined,
+              ),
+              hydrateRawPackets(),
+              (async () => {
+                if (!identityId) return;
+                await markStaleReticulumOutboundMessages(identityId, RETICULUM_STALE_OUTBOUND_MS);
+                if (resumeGenerationRef.current !== generation) return;
+                markStaleReticulumOutboundInStore(identityId, RETICULUM_STALE_OUTBOUND_MS);
+                await loadMessagesFromDb('merge');
+              })(),
+            ]);
             if (resumeGenerationRef.current !== generation) return;
-            await refreshLocalInterfacesFromSidecar();
-            if (resumeGenerationRef.current !== generation) return;
-            await syncDiagnosticsFromSidecar();
-            if (resumeGenerationRef.current !== generation) return;
-            await hydrateRawPackets();
-            if (resumeGenerationRef.current !== generation) return;
-            if (identityId) {
-              await markStaleReticulumOutboundMessages(identityId, RETICULUM_STALE_OUTBOUND_MS);
-              if (resumeGenerationRef.current !== generation) return;
-              markStaleReticulumOutboundInStore(identityId, RETICULUM_STALE_OUTBOUND_MS);
-              await loadMessagesFromDb('merge');
-              if (resumeGenerationRef.current !== generation) return;
-            }
             await catchUpRecentInboundLxmf({ reason: 'connect' });
           } catch (e: unknown) {
             console.debug(

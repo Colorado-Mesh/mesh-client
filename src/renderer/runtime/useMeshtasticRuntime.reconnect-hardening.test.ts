@@ -496,6 +496,16 @@ describe('useMeshtasticRuntime reconnect hardening (regression)', () => {
     );
   });
 
+  it('coalesces identity-bound MQTT onNodeUpdate writes instead of rebuilding full node maps per packet', () => {
+    const start = SOURCE.indexOf('window.electronAPI.mqtt.onNodeUpdate(');
+    expect(start).toBeGreaterThan(-1);
+    const body = SOURCE.slice(start, SOURCE.indexOf('window.electronAPI.mqtt.onMessage(', start));
+    expect(body).toContain('getIdentityNode(mqttIdentityId, nodeUpdate.node_id)');
+    expect(body).toContain(
+      'enqueueNodeWrite(mqttIdentityId, meshNodeToNodeRecord(node), { persist: true })',
+    );
+  });
+
   it('refreshNodesFromDb guards identity and reconnect generation before applying', () => {
     const refreshBody = extractUseCallbackBody(SOURCE, 'refreshNodesFromDb');
     expect(refreshBody).toContain('storeIdAtStart');

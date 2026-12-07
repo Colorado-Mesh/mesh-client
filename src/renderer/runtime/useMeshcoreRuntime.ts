@@ -304,7 +304,10 @@ import {
   resolveMeshcoreChannelMessageSender,
   resolveMeshcoreOutboundWireText,
 } from '../lib/meshcoreChannelText';
-import { markMeshcoreColdStoreHydrated } from '../lib/meshcoreColdStoreHydration';
+import {
+  markMeshcoreColdStoreHydrated,
+  trackMeshcoreColdStoreHydration,
+} from '../lib/meshcoreColdStoreHydration';
 import {
   buildSetAutoaddConfigFrame,
   fetchMeshcoreAutoaddConfigFromConn,
@@ -659,7 +662,10 @@ import { LAST_SERIAL_PORT_KEY, persistSerialPortIdentity } from '../lib/serialPo
 import { registerMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { afterStartupDbPrune } from '../lib/startupDbPrune';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';
-import { messageRecordsToChatMessages, nodeRecordsToMeshNodeMap } from '../lib/storeRecordAdapters';
+import {
+  messageRecordsToChatMessages,
+  nodeRecordBucketToMeshNodeMap,
+} from '../lib/storeRecordAdapters';
 import {
   computeMeshcoreDmAckWaitMs,
   computeRoomPostTotalTimeoutMs,
@@ -2341,18 +2347,21 @@ export function useMeshcoreRuntime() {
   );
 
   useEffect(() => {
-    queueMicrotask(() => {
-      void reloadMeshcoreNodesFromDb({
+    const initialId =
+      resolveMeshcoreStoreIdentityId() ?? meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
+    const mountReload = Promise.resolve().then(() =>
+      reloadMeshcoreNodesFromDb({
         hydrateMessages: true,
         beforeCommit: () =>
           !skipMountDbHydrationCommitRef.current && !meshcoreNodesAppliedRef.current,
-      }).catch((e: unknown) => {
-        console.warn(
-          'mcL1194 [useMeshcoreRuntime] initial db reload failed ' + errLikeToLogString(e),
-        );
-      });
+      }),
+    );
+    void trackMeshcoreColdStoreHydration(initialId, mountReload).catch((e: unknown) => {
+      console.warn(
+        'mcL1194 [useMeshcoreRuntime] initial db reload failed ' + errLikeToLogString(e),
+      );
     });
-  }, [reloadMeshcoreNodesFromDb]);
+  }, [reloadMeshcoreNodesFromDb, resolveMeshcoreStoreIdentityId]);
 
   // Mirror self radio battery into the home MeshNode (node list + node detail); refreshContacts rebuilds from selfInfo
   useEffect(() => {
@@ -11584,7 +11593,7 @@ export function useMeshcoreRuntime() {
   const resolvedNodes = useMemo(() => {
     if (!meshcoreIdentityId) return nodes;
     if (!meshcoreNodesFromStore) return nodes;
-    const fromStore = nodeRecordsToMeshNodeMap(Object.values(meshcoreNodesFromStore));
+    const fromStore = nodeRecordBucketToMeshNodeMap(meshcoreNodesFromStore);
     return fromStore.size > 0 ? fromStore : nodes;
   }, [meshcoreIdentityId, nodes, meshcoreNodesFromStore]);
 

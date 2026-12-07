@@ -121,6 +121,16 @@ describe('LocalApiSettingsSection', () => {
     ).toBeInTheDocument();
   });
 
+  it('defers initial getStatus IPC while collapsed and fetches once opened', async () => {
+    const { rerender } = render(<LocalApiSettingsSection open={false} />);
+    expect(window.electronAPI.localApi.getStatus).not.toHaveBeenCalled();
+
+    rerender(<LocalApiSettingsSection open={true} />);
+    await waitFor(() => {
+      expect(window.electronAPI.localApi.getStatus).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('has no axe violations with the not-listening warning shown', async () => {
     vi.mocked(window.electronAPI.localApi.getStatus).mockResolvedValue(
       status({ enabled: true, listening: false }),

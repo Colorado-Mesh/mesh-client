@@ -1,7 +1,14 @@
 import { lazy } from 'react';
 
+const loadAppPanel = () => import('./components/AppPanel');
+
+/** Warm the AppPanel chunk in the background so clicking App renders without Suspense skeleton hang. */
+export function preloadAppPanel(): Promise<unknown> {
+  return loadAppPanel();
+}
+
 export const AdminPanel = lazy(() => import('./components/AdminPanel'));
-export const AppPanel = lazy(() => import('./components/AppPanel'));
+export const AppPanel = lazy(loadAppPanel);
 export const TakServerPanel = lazy(() => import('./components/TakServerPanel'));
 export const DiagnosticsPanel = lazy(() => import('./components/DiagnosticsPanel'));
 export const MapPanel = lazy(() => import('./components/MapPanel'));

@@ -70,6 +70,26 @@ export function switchMeshProfile(
   return run;
 }
 
+async function hydrateMeshProfileMtMcStores(ids: {
+  meshtastic: string;
+  meshcore: string;
+}): Promise<void> {
+  await Promise.all([
+    hydrateIdentityStoresFromDb('meshtastic', ids.meshtastic, {
+      nodes: true,
+      messages: true,
+      nodesMode: 'replace',
+      messagesMode: 'replace',
+    }),
+    hydrateIdentityStoresFromDb('meshcore', ids.meshcore, {
+      nodes: true,
+      messages: true,
+      nodesMode: 'replace',
+      messagesMode: 'replace',
+    }),
+  ]);
+}
+
 async function performMeshProfileSwitch(
   nextId: MeshProfileId,
   opts?: { fromProfileId?: MeshProfileId | null },
@@ -86,18 +106,7 @@ async function performMeshProfileSwitch(
   setMeshProfileState({ activeProfileId: nextId });
   ensureMeshProfileIdentitiesForProfile(nextId);
   const ids = meshProfileMtMcIdentityIds(nextId);
-  await hydrateIdentityStoresFromDb('meshtastic', ids.meshtastic, {
-    nodes: true,
-    messages: true,
-    nodesMode: 'replace',
-    messagesMode: 'replace',
-  });
-  await hydrateIdentityStoresFromDb('meshcore', ids.meshcore, {
-    nodes: true,
-    messages: true,
-    nodesMode: 'replace',
-    messagesMode: 'replace',
-  });
+  await hydrateMeshProfileMtMcStores(ids);
   notifyMeshProfileHistoryIdentity({
     meshtastic: ids.meshtastic,
     meshcore: ids.meshcore,
@@ -131,18 +140,7 @@ export async function bootstrapMeshProfiles(): Promise<void> {
     // Home's ids are the offline identities the runtimes start on.
     if (id === MESH_PROFILE_DEFAULT_ID) return;
     const ids = meshProfileMtMcIdentityIds(id);
-    await hydrateIdentityStoresFromDb('meshtastic', ids.meshtastic, {
-      nodes: true,
-      messages: true,
-      nodesMode: 'replace',
-      messagesMode: 'replace',
-    });
-    await hydrateIdentityStoresFromDb('meshcore', ids.meshcore, {
-      nodes: true,
-      messages: true,
-      nodesMode: 'replace',
-      messagesMode: 'replace',
-    });
+    await hydrateMeshProfileMtMcStores(ids);
     notifyMeshProfileHistoryIdentity({ meshtastic: ids.meshtastic, meshcore: ids.meshcore });
   } catch (err) {
     console.warn('mcL1525 [meshProfiles] bootstrap failed ' + errLikeToLogString(err));

@@ -3,6 +3,7 @@ import { useLayoutEffect } from 'react';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { nodesExemptFromPositionPrune } from '@/renderer/lib/incidentTrackExemption';
 import {
+  afterStartupDbPrune,
   type DbPruneOptions,
   runSessionDbPrune,
   runStartupDbPrune,
@@ -26,11 +27,15 @@ export function useAppStartupDbPrune(onAfterPrune: () => void): void {
   // flight by the time a runtime mount load (declared earlier in App) asks to wait for it via
   // afterStartupDbPrune. Starting it only queues IPC, so this does not delay the first paint.
   useLayoutEffect(() => {
+    let unmounted = false;
     // floating-ok: runStartupDbPrune swallows per-op IPC errors; catch covers unexpected throws.
-    void runStartupDbPrune(incidentPruneOptions())
+    const prune = runStartupDbPrune(incidentPruneOptions());
+    void afterStartupDbPrune().then(() => {
+      if (!unmounted) onAfterPrune();
+    });
+    void prune
       .then(() => {
-        onAfterPrune();
-        // Hydrate after prune so expired sensor rows are never loaded into memory.
+        // Hydrate after retention prune so expired sensor rows are never loaded into memory.
         return useEnvironmentTelemetryStore.getState().loadFromDb();
       })
       .catch((e: unknown) => {
@@ -47,6 +52,7 @@ export function useAppStartupDbPrune(onAfterPrune: () => void): void {
       });
     }, SESSION_DB_PRUNE_INTERVAL_MS);
     return () => {
+      unmounted = true;
       clearInterval(intervalId);
     };
   }, [onAfterPrune]);

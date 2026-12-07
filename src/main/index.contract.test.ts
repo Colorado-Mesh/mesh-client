@@ -1120,9 +1120,11 @@ describe('Reticulum sidecar IPC handlers (source contract)', () => {
       /registerBeaconIpcHandlers\(\{\s*ipcMain,\s*assertIpcSender\s*\}\)/,
     );
     const readyAt = INDEX_SOURCE.indexOf('.whenReady()');
-    const beaconLoadAt = INDEX_SOURCE.indexOf('await registerBeaconIpc();', readyAt);
+    const parallelIpcAt = INDEX_SOURCE.indexOf('await Promise.all([', readyAt);
+    const beaconLoadAt = INDEX_SOURCE.indexOf('registerBeaconIpc(),', parallelIpcAt);
     expect(readyAt).toBeGreaterThan(-1);
-    expect(beaconLoadAt).toBeGreaterThan(readyAt);
+    expect(parallelIpcAt).toBeGreaterThan(readyAt);
+    expect(beaconLoadAt).toBeGreaterThan(parallelIpcAt);
     expect(beaconLoadAt).toBeLessThan(INDEX_SOURCE.indexOf('createWindow();', readyAt));
     expect(INDEX_SOURCE).toContain('registerTeamRosterIpcFallbackHandlers');
     expect(INDEX_SOURCE).toContain('meshcom-db-handlers.js');
