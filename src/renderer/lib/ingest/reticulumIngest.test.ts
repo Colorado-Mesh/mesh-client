@@ -11,6 +11,7 @@ import {
   persistReticulumHistoryFromPayload,
   persistReticulumOutboundRecord,
   reticulumContactDisplayNameFromPayload,
+  type ReticulumLxmfPayload,
 } from './reticulumIngest';
 
 const upsertMessage = vi.fn();
@@ -444,6 +445,43 @@ describe('reticulumIngest blocked senders', () => {
       direction: 'inbound',
     });
     expect(ingested).toBe(true);
+  });
+
+  it('leaves no peer icon, DB row, or history stamp for a blocked sender', () => {
+    const payload: ReticulumLxmfPayload = {
+      sender_hash: 'deadbeef1234567890deadbeef12345678',
+      text: 'hello',
+      direction: 'inbound',
+      timestamp: 1_700_000_000,
+      icon_appearance: {
+        icon_name: 'rocket',
+        foreground_rgb: [1, 2, 3],
+        background_rgb: [4, 5, 6],
+      },
+    };
+    const ingested = ingestReticulumLxmfPayloadWithSideEffects('id-1', payload);
+    expect(ingested).toBe(false);
+    expect(upsertReticulumDestination).not.toHaveBeenCalled();
+    expect(saveReticulumMessage).not.toHaveBeenCalled();
+    expect(stampHistoryPeer).not.toHaveBeenCalled();
+  });
+
+  it('still persists the icon for a non-blocked sender with the same payload', () => {
+    const payload: ReticulumLxmfPayload = {
+      sender_hash: 'allowedhash1234567890allowedhash12',
+      text: 'hello',
+      direction: 'inbound',
+      timestamp: 1_700_000_000,
+      icon_appearance: {
+        icon_name: 'rocket',
+        foreground_rgb: [1, 2, 3],
+        background_rgb: [4, 5, 6],
+      },
+    };
+    ingestReticulumLxmfPayloadWithSideEffects('id-1', payload);
+    expect(upsertReticulumDestination).toHaveBeenCalledWith(
+      expect.objectContaining({ destination_hash: 'allowedhash1234567890allowedhash12' }),
+    );
   });
 });
 

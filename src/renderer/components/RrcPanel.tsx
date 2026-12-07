@@ -41,6 +41,7 @@ import {
 import { reconcileRrcHubAfterDeadSend } from '@/renderer/lib/reconcileRrcSessionsFromSnapshot';
 import { isReticulumSidecarRunning } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import { rrcSendBounded, type RrcSendResult } from '@/renderer/lib/rrc/rrcSendBounded';
+import { filterBlockedRrcMessages } from '@/renderer/lib/rrcBlocklist';
 import {
   isRrcDmRoom,
   parseRrcDmRoomKey,
@@ -95,6 +96,7 @@ import {
 } from '@/renderer/lib/rrcSlashCommands';
 import { RRC_WHO_REPLY_TIMEOUT_MS } from '@/renderer/lib/timeConstants';
 import { useAiSummaryStore } from '@/renderer/stores/aiSummaryStore';
+import { useBlockStore, useReticulumBlocklistIdentityId } from '@/renderer/stores/blockStore';
 import { useRrcHubStore } from '@/renderer/stores/rrcHubStore';
 import {
   MAX_RRC_HUB_SESSIONS,
@@ -539,8 +541,16 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
     return { connected, favourites, discovered };
   }, [hubs, hubSearch, sessionsByHub]);
 
+  // Subscribed before `roomList` (it reads the set during render). A block swaps the Set.
+  const reticulumBlockedHashes = useBlockStore((s) => s.byProtocol.reticulum?.hashes);
+
   const roomList = useMemo(() => {
-    const list = [...rooms.values()];
+    // Open-DM rows for blocked RRC identities are hidden; the rooms stay in the store, so an
+    // unblock brings them back.
+    const list = [...rooms.values()].filter((r) => {
+      const peer = parseRrcDmRoomKey(r.name);
+      return !(peer && reticulumBlockedHashes?.has(peer));
+    });
     const keys = new Set(list.map((r) => rrcRoomMatchKey(r.name)));
     const ensureSynthetic = (name: string) => {
       if (keys.has(rrcRoomMatchKey(name))) return;
@@ -556,7 +566,7 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
     // Per-peer DMs live in `rooms` via openDm; only ensure hub stream synthetically.
     ensureSynthetic(RRC_HUB_STREAM_ROOM);
     return list;
-  }, [rooms, unreadByRoom, activeRoom]);
+  }, [rooms, unreadByRoom, activeRoom, reticulumBlockedHashes]);
 
   const dmRoomLabels = useMemo(() => {
     const map = new Map<string, string>();
@@ -589,7 +599,13 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
     [recentRooms, joinedKeys, listedRooms],
   );
 
-  const activeMessages = useRrcSessionStore(selectRrcActiveRoomMessages);
+  const storedActiveMessages = useRrcSessionStore(selectRrcActiveRoomMessages);
+  const reticulumBlockIdentityId = useReticulumBlocklistIdentityId();
+  // Lines from blocked RRC identities are hidden here, so the chat view, AI and reactions agree.
+  const activeMessages = useMemo(
+    () => filterBlockedRrcMessages(storedActiveMessages, localIdentityHash, reticulumBlockedHashes),
+    [storedActiveMessages, localIdentityHash, reticulumBlockedHashes],
+  );
   /** All transcripts for this hub — the fallback source for hash-only nicklist rows. */
   const hubMessages = useRrcSessionStore((s) => s.messages);
   const cachedHubNicks = useRrcSessionStore(selectRrcFocusedHubNicks);
@@ -1829,6 +1845,8 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
                 const label = member.nickname || member.identity_hash.slice(0, 8);
                 setComposeSeed({ text: `/msg ${label} `, token: Date.now() });
               }}
+              localIdentityHash={localIdentityHash}
+              blockIdentityId={reticulumBlockIdentityId}
               onClose={() => {
                 setMembersOpen(false);
               }}

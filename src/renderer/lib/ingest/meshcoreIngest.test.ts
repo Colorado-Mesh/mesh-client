@@ -5,6 +5,7 @@ import {
   mapMeshcoreDbRowsToChatMessages,
   messageToDbRow,
 } from '../../hooks/meshcore/meshcoreHookPreamble';
+import { useBlockStore } from '../../stores/blockStore';
 import { setConnection, useConnectionStore } from '../../stores/connectionStore';
 import { addIdentity } from '../../stores/identityStore';
 import {
@@ -27,6 +28,7 @@ import {
   hydrateMeshcoreMessagesFromDb,
   meshcoreHydratedMessageRecords,
 } from '../hydrateIdentityStoresFromDb';
+import { LORA_BLOCKLIST_SCOPE_ID } from '../loraBlocklist';
 import {
   clearMeshcorePubKeyRegistry,
   registerMeshcorePubKey,
@@ -488,6 +490,7 @@ describe('attachMeshcoreIngest', () => {
       clearMeshcorePubKeyRegistry();
       clearMeshcoreDedupeIndex(ID);
       useConnectionStore.setState({ connections: {} });
+      useBlockStore.setState({ byProtocol: {} });
     });
 
     function pubKeyStartingWith(first4: readonly number[]): Uint8Array {
@@ -652,6 +655,27 @@ describe('attachMeshcoreIngest', () => {
       detach();
       expect(roomRows()).toEqual([
         { sender_id: knownAuthorId, sender_name: 'Bob Ascii', payload: 'hello from bob' },
+      ]);
+    });
+
+    it('drops a room post from a blocked author and keeps other authors', () => {
+      seedRoomAndKnownAuthor();
+      useBlockStore.setState({
+        byProtocol: {
+          meshcore: {
+            identityId: LORA_BLOCKLIST_SCOPE_ID,
+            hashes: new Set([String(knownAuthorId)]),
+            entries: [],
+            loaded: true,
+          },
+        },
+      });
+      const detach = attachMeshcoreIngest(ID);
+      deliverRoomPost('ABCDhello from bob');
+      deliverRoomPost('zyxwhello from a stranger');
+      detach();
+      expect(roomRows()).toEqual([
+        { sender_id: 0, sender_name: 'Unknown', payload: 'hello from a stranger' },
       ]);
     });
 

@@ -4,6 +4,7 @@ import { getAppSettingsRaw } from '@/renderer/lib/appSettingsStorage';
 import { loadMutedViews } from '@/renderer/lib/chatPanelProtocolStorage';
 import { chatViewKeyForMessage } from '@/renderer/lib/chatUnreadCounts';
 import i18n from '@/renderer/lib/i18n';
+import { isChatMessageSenderBlocked } from '@/renderer/lib/loraBlocklist';
 import { beaconCancelToNodeForMessage } from '@/renderer/lib/mecp/beaconCancel';
 import { isBeacon, isBeaconCancel } from '@/renderer/lib/mecp/engine';
 import { notifyMecpAlertsSuppressed, triggerMecpAlert } from '@/renderer/lib/mecp/mecpAlert';
@@ -152,8 +153,27 @@ function seedIncidentFromHistory(slice: MecpWatcherProtocolSlice, msg: MessageRe
     }
     return;
   }
-  if (isMecpSenderBlocked(slice.protocol, String(msg.from))) return;
+  if (isMecpSenderBlocked(slice.protocol, String(msg.from)) || isFullyBlockedRecord(slice, msg)) {
+    return;
+  }
   upsertIncidentFromMessage(slice, msg, { fromSeed: true });
+}
+
+/**
+ * A fully blocked sender (Block from Node Detail / Reticulum contacts) is treated like an
+ * MECP-blocked one. Rows that reached the store before the block still get no incident.
+ */
+function isFullyBlockedRecord(slice: MecpWatcherProtocolSlice, msg: MessageRecord): boolean {
+  return isChatMessageSenderBlocked(
+    slice.protocol,
+    {
+      sender_id: msg.from,
+      sender_name: msg.senderName,
+      channel: msg.channelIndex,
+      reticulum_sender_hash: msg.reticulumSenderHash,
+    },
+    slice.ownSenderId ?? undefined,
+  );
 }
 
 function loadRules() {
@@ -265,7 +285,8 @@ async function processNewMessages(
     const senderId = String(msg.from);
     const senderLabel = msg.senderName ?? senderId;
     // Blocked senders are audited only: no incident, alert, or rebroadcast.
-    const blocked = isMecpSenderBlocked(slice.protocol, senderId);
+    const blocked =
+      isMecpSenderBlocked(slice.protocol, senderId) || isFullyBlockedRecord(slice, msg);
 
     // Claim before any await so concurrent effect runs cannot double-process.
     inFlight.add(key);

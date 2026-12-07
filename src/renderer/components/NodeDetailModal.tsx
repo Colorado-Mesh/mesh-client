@@ -1561,6 +1561,7 @@ export default function NodeDetailModal({
               protocol={protocol}
               nodeId={node.node_id}
               nodeName={node.long_name || node.short_name || String(node.node_id)}
+              longName={node.long_name}
               publicKeyHex={
                 storeContactPublicKey
                   ? meshcorePublicKeyToHex(storeContactPublicKey)

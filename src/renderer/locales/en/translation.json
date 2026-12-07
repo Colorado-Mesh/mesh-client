@@ -200,14 +200,14 @@
     "requiresGpsFix": "Note: Requires your device to have a valid GPS fix.",
     "loraBlocklist": {
       "title": "Blocked nodes",
-      "description": "Messages from blocked nodes are dropped before they reach Chat, so they cannot raise MECP alerts either. Block a node from its Node Detail. Node IDs can be spoofed, so this stops casual abuse, not a determined attacker.",
+      "description": "Messages from blocked nodes are hidden from Chat, and they cannot raise MECP alerts. Block a node from its Node Detail. Channel messages carry no node ID, so a MeshCore block also matches the sender's display name: a renamed sender gets through, and other senders with the same name are blocked too. Node IDs can be spoofed, so this stops casual abuse, not a determined attacker.",
       "empty": "No blocked nodes.",
       "unblockAria": "Unblock {{node}}",
       "unblockFailed": "Could not unblock that node."
     },
     "reticulumBlocklist": {
       "title": "Blocked contacts",
-      "description": "Blocked senders are dropped before their LXMF messages reach your inbox. Export the list to move it to another install, or import a list to block many senders at once.",
+      "description": "Blocked senders are hidden from your LXMF inbox and from RRC rooms, and their messages do not raise alerts. The list covers LXMF contacts and RRC hub identities. Export the list to move it to another install, or import a list to block many senders at once.",
       "exportButton": "Export blocklist",
       "exportAria": "Export blocked contacts",
       "importButton": "Import blocklist",
@@ -8026,6 +8026,11 @@
     "members": "Members",
     "refreshWho": "Refresh members (/who)",
     "msgNick": "Message {{name}}",
+    "blockMember": "Block",
+    "unblockMember": "Unblock",
+    "blockMemberAria": "Block {{name}}",
+    "unblockMemberAria": "Unblock {{name}}",
+    "blockMemberFailed": "Could not update the block for that member.",
     "noMembers": "No full member list from hub (busy rooms may exceed link size). Names appear as people join or chat.",
     "whoReplyMissing": "No member list from the hub for {{room}} (reply may exceed link size). Names will appear as people join or chat.",
     "hubSession": {

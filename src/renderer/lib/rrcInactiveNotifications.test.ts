@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { useBlockStore } from '@/renderer/stores/blockStore';
 
 import {
   newestRrcMessagesByArrival,
@@ -63,6 +65,66 @@ describe('resolveInactiveRrcNotification', () => {
       ],
     });
     expect(result).toBeNull();
+  });
+});
+
+describe('resolveInactiveRrcNotification with blocked senders', () => {
+  const BLOCKED = 'a'.repeat(32);
+  const FRIEND = 'b'.repeat(32);
+
+  afterEach(() => {
+    useBlockStore.setState({ byProtocol: {} });
+  });
+
+  it('raises no notification for a blocked sender and falls back to a visible line', () => {
+    useBlockStore.setState({
+      byProtocol: {
+        reticulum: {
+          identityId: 'rns-1',
+          hashes: new Set([BLOCKED]),
+          entries: [],
+          loaded: true,
+        },
+      },
+    });
+    const base = {
+      nickname: 'nv0n',
+      hubDestHash: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      mutedViews: new Set<string>(),
+      notifGloballyMuted: false,
+      localIdentityHash: null,
+      notifyMode: 'all' as const,
+    };
+    const onlyBlocked = resolveInactiveRrcNotification({
+      ...base,
+      newMessages: [
+        {
+          id: '1',
+          room: '#lobby',
+          kind: 'msg',
+          body: 'buy now',
+          timestamp: 1,
+          sender_hash: BLOCKED,
+        },
+      ],
+    });
+    expect(onlyBlocked).toBeNull();
+
+    const mixed = resolveInactiveRrcNotification({
+      ...base,
+      newMessages: [
+        {
+          id: '1',
+          room: '#lobby',
+          kind: 'msg',
+          body: 'buy now',
+          timestamp: 2,
+          sender_hash: BLOCKED,
+        },
+        { id: '2', room: '#lobby', kind: 'msg', body: 'hello', timestamp: 1, sender_hash: FRIEND },
+      ],
+    });
+    expect(mixed?.message.id).toBe('2');
   });
 });
 

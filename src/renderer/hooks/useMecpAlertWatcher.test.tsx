@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mapMeshcoreDbRowsToChatMessages } from '@/renderer/hooks/meshcore/meshcoreHookPreamble';
+import { LORA_BLOCKLIST_SCOPE_ID } from '@/renderer/lib/loraBlocklist';
 import {
   MECP_ALERT_THROTTLE_MAX,
   resetMecpAlertThrottleForTests,
@@ -12,6 +13,7 @@ import {
   chatMessageToMessageRecord,
   reticulumDbRowToMessageRecord,
 } from '@/renderer/lib/storeRecordAdapters';
+import { useBlockStore } from '@/renderer/stores/blockStore';
 import {
   selectOpenIncidentsSorted,
   selectUnseenCriticalIncidents,
@@ -665,6 +667,37 @@ describe('useMecpAlertWatcher', () => {
       );
     });
     expect(Object.keys(useIncidentStore.getState().incidents)).toHaveLength(0);
+  });
+
+  it('does not seed hydrated incidents from a fully blocked sender (Node Detail block)', () => {
+    useBlockStore.setState({
+      byProtocol: {
+        meshtastic: {
+          identityId: LORA_BLOCKLIST_SCOPE_ID,
+          hashes: new Set(['9']),
+          entries: [],
+          loaded: true,
+        },
+      },
+    });
+    try {
+      const own = new Set<number>([1]);
+      renderHook(() => {
+        useMecpAlertWatcher(
+          {
+            protocol: 'meshtastic',
+            messages: [msg({ id: 'fb1', payload: 'MECP/0/M01 old', from: 9 })],
+            ownNodeIds: own,
+            ownSenderId: 1,
+          },
+          { protocol: 'meshcore', messages: [], ownNodeIds: own },
+          { protocol: 'reticulum', messages: [], ownNodeIds: own },
+        );
+      });
+      expect(Object.keys(useIncidentStore.getState().incidents)).toHaveLength(0);
+    } finally {
+      useBlockStore.setState({ byProtocol: {} });
+    }
   });
 
   it('throttles repeated alerts from one sender but still records each incident quietly', async () => {

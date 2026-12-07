@@ -61,7 +61,7 @@ The Connection MQTT block is wrapped in a **collapsed** `SettingsCollapsible` un
 
 Connect uses `mqttTransportProtocol: 'meshcom'` and a dedicated main-process adapter instance (same MQTT.js stack as MeshCore) so operators can point at a **custom broker for tooling**. MeshCom has **no MQTT chat/broker service as part of the protocol**, so Mesh-Client does **not** implement MeshCom MQTT chat ingest and will not treat that as a client parity gap. Ingest stays out of scope until MeshCom developers define and authorize a client-facing MQTT contract. Device-side gateway commands (`--gateway`, …) remain under Radio → Device Configuration.
 
-**LoRa blocklist** (`loraBlocklist.ts` / App → blocked nodes) stays **Meshtastic and MeshCore only**. ConnectionDriver still dispatches MeshCom events through `PacketRouter`, and `attachMeshcomIngest` registers the MeshCom listener there — but callsign block-at-router remains an intentional non-goal for MeshCom (no MeshCom entries on the LoRa blocklist).
+**LoRa blocklist** (`loraBlocklist.ts` / App → blocked nodes) covers **Meshtastic, MeshCore, and MeshCom**, gated by the `senderBlocklist: 'lora-node'` capability. Block a MeshCom station from its Node Detail. ConnectionDriver dispatches MeshCom events through `PacketRouter`, and `attachMeshcomIngest` registers the MeshCom listener there, so the router drops a blocked callsign's text by its callsign-derived node id, which is stable across connects.
 
 ## Device configuration (Radio panel)
 

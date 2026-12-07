@@ -210,14 +210,18 @@ function payloadToMessageRecord(
   };
 }
 
+/** LXMF sender hash on the Reticulum contact blocklist (Peer details / Settings). */
+export function isReticulumLxmfSenderBlocked(senderHash: string | null | undefined): boolean {
+  if (!senderHash) return false;
+  return useBlockStore.getState().isBlocked(senderHash, 'reticulum');
+}
+
 export function ingestReticulumLxmfPayload(
   identityId: IdentityId,
   p: ReticulumLxmfPayload,
   ctx: ReticulumIngestMergeContext = {},
 ): boolean {
-  if (p.sender_hash && useBlockStore.getState().isBlocked(p.sender_hash, 'reticulum')) {
-    return false;
-  }
+  if (isReticulumLxmfSenderBlocked(p.sender_hash)) return false;
   const record = payloadToMessageRecord(p, identityId);
   if (!record) return false;
   // Either level can miss: no messages yet for the identity, or none with this id.
@@ -388,6 +392,8 @@ export function ingestReticulumLxmfPayloadWithSideEffects(
 ): boolean {
   // The sidecar always sends `timestamp`. A payload without one gets a single time here, so the
   // stored row and the saved row share one hash and the store's receipt.
+  // A blocked sender leaves no trace: no peer icon, DB row, or history stamp.
+  if (isReticulumLxmfSenderBlocked(payload.sender_hash)) return false;
   const p = payload.timestamp == null ? { ...payload, timestamp: Date.now() } : payload;
   void persistReticulumIconFromPayload(p);
   const ingested = ingestReticulumLxmfPayload(identityId, p, ctx);

@@ -24,6 +24,7 @@ import i18n from '@/renderer/lib/i18n';
 import { flushNodeWrites } from '@/renderer/lib/ingest/coalescedNodeWrites';
 import {
   ingestReticulumLxmfPayloadWithSideEffects,
+  isReticulumLxmfSenderBlocked,
   type ReticulumLxmfPayload,
 } from '@/renderer/lib/ingest/reticulumIngest';
 import { handleRrcMecpInbound } from '@/renderer/lib/mecp/rrcMecpInbound';
@@ -167,6 +168,7 @@ import {
   tryReserveRncpLxmfControlHandled,
 } from '@/renderer/lib/rncpLxmfControlSideEffectDedup';
 import { consumeRncpReceiveDestSharePending } from '@/renderer/lib/rncpReceiveDestSharePending';
+import { isBlockedRrcInbound } from '@/renderer/lib/rrcBlocklist';
 import { applyRrcDirectMessageRoom } from '@/renderer/lib/rrcDirectMessageRoute';
 import {
   clearRrcHubAutoJoinBackoff,
@@ -1102,9 +1104,12 @@ export function useReticulumRuntime(): ProtocolRuntime {
             typeof p.ring_seq === 'number' ? p.ring_seq : null,
           );
         }
+        // A blocked LXMF peer gets no RNCP enable prompt or receive-dest share (its row is not stored).
+        const senderBlocked = isReticulumLxmfSenderBlocked(p.sender_hash);
         if (
           p.direction !== 'outbound' &&
           p.sender_hash &&
+          !senderBlocked &&
           lxmfBodyContainsRncpRequestEnable(p.text)
         ) {
           // Catch-up / WS duplicates must not re-open the enable modal or auto-share.
@@ -1120,7 +1125,12 @@ export function useReticulumRuntime(): ProtocolRuntime {
             });
           }
         }
-        if (p.direction !== 'outbound' && p.sender_hash && parseRncpReceiveDestShare(p.text)) {
+        if (
+          p.direction !== 'outbound' &&
+          p.sender_hash &&
+          !senderBlocked &&
+          parseRncpReceiveDestShare(p.text)
+        ) {
           // Hydrated rows already in messageStore must not re-apply after cold start (empty
           // dedup map). upsert_failed releases leave a one-shot retry token so catch-up can
           // still re-apply even though ingest already stored the chat row.
@@ -1692,6 +1702,18 @@ export function useReticulumRuntime(): ProtocolRuntime {
           const view = resolveRrcHubView(hubDestHash);
           const session = useRrcSessionStore.getState();
           const kind = normalizeRrcInboundKind(p.kind);
+          // Blocked RRC identity: dropped first, so a blocked sender's notice cannot drive room
+          // routing (who/topic/moderation state) and nothing is stored, counted, notified, or
+          // handed to MECP.
+          if (
+            isBlockedRrcInbound({
+              kind,
+              senderHash: p.sender_hash,
+              localIdentityHash: session.localIdentityHash,
+            })
+          ) {
+            return;
+          }
           const isDirect = Boolean(p.dst_hash);
           const room = resolveRrcInboundMessageRoom({ p, session, view, hubDestHash, isDirect });
           const routedRoom = applyRrcInboundRoomRouting({

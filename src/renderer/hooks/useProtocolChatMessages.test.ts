@@ -1,15 +1,18 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   MESHCORE_ROOM_MESSAGE_CHANNEL,
   MESHCORE_ROOM_STALE_SENDING_MS,
 } from '@/shared/meshcoreContactHwLabels';
+import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { LORA_BLOCKLIST_SCOPE_ID } from '../lib/loraBlocklist';
 import {
   OFFLINE_MESHCORE_IDENTITY_ID,
   OFFLINE_MESHTASTIC_IDENTITY_ID,
 } from '../lib/offlineProtocolIdentities';
+import { useBlockStore } from '../stores/blockStore';
 import { addMessage, useMessageStore } from '../stores/messageStore';
 import { upsertNode, useNodeStore } from '../stores/nodeStore';
 import { useProtocolChatMessages } from './useProtocolChatMessages';
@@ -179,5 +182,78 @@ describe('useProtocolChatMessages', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('blocked senders', () => {
+    const BAD_HASH = 'a'.repeat(32);
+    const OK_HASH = 'b'.repeat(32);
+
+    afterEach(() => {
+      useBlockStore.setState({ byProtocol: {} });
+    });
+
+    function seedBlocklist(protocol: MeshProtocol, identityId: string, hashes: string[]): void {
+      useBlockStore.setState({
+        byProtocol: {
+          [protocol]: {
+            identityId: protocol === 'reticulum' ? identityId : LORA_BLOCKLIST_SCOPE_ID,
+            hashes: new Set(hashes),
+            entries: [],
+            loaded: true,
+          },
+        },
+      });
+    }
+
+    it.each(['meshtastic', 'meshcom', 'meshcore'] as const)(
+      'hides %s rows from a fully blocked node but keeps other senders',
+      (protocol) => {
+        const identityId = `hide-${protocol}`;
+        const base = {
+          senderName: 'Node',
+          to: 0,
+          channelIndex: -1,
+          timestamp: 100,
+          status: 'acked' as const,
+        };
+        addMessage(identityId, { ...base, id: 'bad', from: 77, payload: 'spam' });
+        addMessage(identityId, { ...base, id: 'ok', from: 78, payload: 'hello', timestamp: 101 });
+        addMessage(identityId, { ...base, id: 'mine', from: 1, payload: 'mine', timestamp: 102 });
+        seedBlocklist(protocol, identityId, ['77']);
+
+        const { result } = renderHook(() => useProtocolChatMessages(protocol, identityId));
+        expect(result.current.map((m) => m.payload)).toEqual(['hello', 'mine']);
+      },
+    );
+
+    it('hides Reticulum rows from a blocked LXMF sender hash', () => {
+      const identityId = 'hide-reticulum';
+      addMessage(identityId, {
+        id: 'bad',
+        from: 0,
+        senderName: 'Spam',
+        to: 0,
+        payload: 'spam',
+        channelIndex: -1,
+        timestamp: 100,
+        status: 'acked',
+        reticulumSenderHash: BAD_HASH,
+      });
+      addMessage(identityId, {
+        id: 'ok',
+        from: 0,
+        senderName: 'Friend',
+        to: 0,
+        payload: 'hello',
+        channelIndex: -1,
+        timestamp: 101,
+        status: 'acked',
+        reticulumSenderHash: OK_HASH,
+      });
+      seedBlocklist('reticulum', identityId, [BAD_HASH]);
+
+      const { result } = renderHook(() => useProtocolChatMessages('reticulum', identityId));
+      expect(result.current.map((m) => m.payload)).toEqual(['hello']);
+    });
   });
 });

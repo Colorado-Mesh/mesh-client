@@ -627,6 +627,7 @@ function RoutingDiagnosticTableRow({
               protocol={ctx.protocol}
               nodeId={anomaly.nodeId}
               nodeName={displayName}
+              longName={displayName}
             />
           ) : undefined
         }

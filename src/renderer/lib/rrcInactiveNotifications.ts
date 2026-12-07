@@ -1,4 +1,5 @@
 import type { ChatNotificationType } from '@/renderer/lib/chatNotifications';
+import { isBlockedRrcInbound } from '@/renderer/lib/rrcBlocklist';
 import { isRrcRoomMuted, resolveRrcAlertType, type RrcNotifyMode } from '@/renderer/lib/rrcMention';
 import type { RrcChatMessage } from '@/shared/rrc-types';
 
@@ -73,6 +74,16 @@ export function resolveInactiveRrcNotification(
   let best: RrcNotification | null = null;
   for (const msg of args.newMessages) {
     if (isSelfRrcMessage(msg, args.localIdentityHash, args.nickname)) continue;
+    // A blocked sender's line raises no sound or desktop alert (matches the live drop).
+    if (
+      isBlockedRrcInbound({
+        kind: msg.kind,
+        senderHash: msg.sender_hash,
+        localIdentityHash: args.localIdentityHash,
+      })
+    ) {
+      continue;
+    }
     const room = msg.room.trim() || '[hub]';
     const muted = args.hubDestHash
       ? isRrcRoomMuted(args.hubDestHash, room, args.mutedViews)

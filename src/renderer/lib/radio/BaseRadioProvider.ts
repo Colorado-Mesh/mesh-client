@@ -244,10 +244,19 @@ export interface ProtocolCapabilities {
   hasLxmfPaper: boolean;
   /** DM composer payload limit (Reticulum LXMF only) */
   lxmfPayloadLimit?: number;
+  /**
+   * Which sender block list applies on this protocol. `lora-node`: node id / pubkey / channel
+   * display-name blocks checked at ingest (`lib/loraBlocklist.ts`). `reticulum-lxmf`: Reticulum
+   * identity hash blocks (LXMF and RRC hub identities). `none`: no sender blocking.
+   */
+  senderBlocklist: SenderBlocklistKind;
 }
+
+export type SenderBlocklistKind = 'lora-node' | 'reticulum-lxmf' | 'none';
 
 export const MESHTASTIC_CAPABILITIES: ProtocolCapabilities = {
   protocol: 'meshtastic',
+  senderBlocklist: 'lora-node',
   hasTapbackReactions: true,
   composerMaxChunks: 9,
   hasHopCount: true,
@@ -342,6 +351,7 @@ export const MESHTASTIC_CAPABILITIES: ProtocolCapabilities = {
 
 export const MESHCORE_CAPABILITIES: ProtocolCapabilities = {
   protocol: 'meshcore',
+  senderBlocklist: 'lora-node',
   hasTapbackReactions: true,
   composerMaxChunks: 1,
   hasHopCount: true,
@@ -443,6 +453,7 @@ export const MESHCORE_CAPABILITIES: ProtocolCapabilities = {
  */
 export const MESHCOM_CAPABILITIES: ProtocolCapabilities = {
   protocol: 'meshcom',
+  senderBlocklist: 'lora-node',
   hasTapbackReactions: false,
   // App-level `[i/N]` splits (same as Meshtastic/Reticulum). MeshCore stays at 1 —
   // its busy-repeater drop issue is not known for MeshCom.
@@ -545,6 +556,7 @@ export const MESHCOM_CAPABILITIES: ProtocolCapabilities = {
 
 export const RETICULUM_CAPABILITIES: ProtocolCapabilities = {
   protocol: 'reticulum',
+  senderBlocklist: 'reticulum-lxmf',
   hasTapbackReactions: true,
   composerMaxChunks: 9,
   hasHopCount: false,

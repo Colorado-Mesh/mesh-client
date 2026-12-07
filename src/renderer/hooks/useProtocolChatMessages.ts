@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { MESHCORE_ROOM_STALE_SENDING_MS } from '@/shared/meshcoreContactHwLabels';
 
+import { isChatMessageSenderBlocked } from '../lib/loraBlocklist';
 import { meshcoreChatMessagesForDisplay } from '../lib/meshcoreChannelText';
 import { repairMeshcoreHydratedMessages } from '../lib/meshcoreDbCacheHydration';
 import { syncMeshcoreDisplayReplyRepairs } from '../lib/meshcoreStoreDedup';
@@ -13,6 +14,8 @@ import {
 import { repairMeshtasticReplyPreviews } from '../lib/replyPreview';
 import { messageRecordsToChatMessages } from '../lib/storeRecordAdapters';
 import type { ChatMessage, IdentityId, MeshProtocol } from '../lib/types';
+import { useBlockStore } from '../stores/blockStore';
+import { getConnection } from '../stores/connectionStore';
 import { useNodeStore } from '../stores/nodeStore';
 import { isMeshcoreRoomChatMessage } from './meshcore/meshcoreHookPreamble';
 import { useMessages } from './useMessages';
@@ -33,6 +36,8 @@ export function useProtocolChatMessages(
   options?: UseProtocolChatMessagesOptions,
 ): ChatMessage[] {
   const storeMessages = useMessages(identityId);
+  // Subscribed for re-render; the filter below reads the store. A block/unblock swaps the Set.
+  const blockedHashes = useBlockStore((s) => s.byProtocol[protocol]?.hashes);
   const remap = options?.remap ?? null;
   const meshcoreSelfNodeId = options?.meshcoreSelfNodeId ?? 0;
   // Subscribe only to the sorted set of MeshCore Room node ids (primitive string | null) so
@@ -102,7 +107,7 @@ export function useProtocolChatMessages(
     };
   }, [protocol, identityId, storeMessages, meshcoreRepaired]);
 
-  return useMemo(() => {
+  const chatMessages = useMemo(() => {
     if (protocol === 'meshtastic') {
       return perfSpanSync('store->chat:meshtastic', () =>
         remapChannelMessagesToLiveSlots(
@@ -116,4 +121,12 @@ export function useProtocolChatMessages(
     }
     return perfSpanSync('store->chat:reticulum', () => messageRecordsToChatMessages(storeMessages));
   }, [protocol, storeMessages, remap, meshcoreRepaired]);
+
+  // Rows from blocked senders are hidden, not deleted, so unblocking brings them back. Own rows
+  // are never hidden, and nothing is filtered while the blocklist is empty or not yet loaded.
+  return useMemo(() => {
+    if (!blockedHashes || blockedHashes.size === 0) return chatMessages;
+    const selfNodeId = identityId ? (getConnection(identityId)?.myNodeNum ?? 0) : 0;
+    return chatMessages.filter((m) => !isChatMessageSenderBlocked(protocol, m, selfNodeId));
+  }, [chatMessages, blockedHashes, identityId, protocol]);
 }

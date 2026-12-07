@@ -16,6 +16,8 @@ export interface LoraBlockButtonProps {
   nodeName: string;
   /** MeshCore contact pubkey hex when the caller already has it; registry fallback otherwise. */
   publicKeyHex?: string;
+  /** Long name, so MeshCore channel posts from this name are blocked too (placeholders ignored). */
+  longName?: string;
 }
 
 /**
@@ -27,11 +29,14 @@ export function LoraBlockButton({
   nodeId,
   nodeName,
   publicKeyHex,
+  longName,
 }: LoraBlockButtonProps) {
   const { t } = useTranslation();
   const { addToast } = useToast();
   const identityId = protocol && isLoraBlocklistProtocol(protocol) ? LORA_BLOCKLIST_SCOPE_ID : null;
-  const blockHashes = protocol ? loraBlockHashesForNode(protocol, nodeId, publicKeyHex) : [];
+  const blockHashes = protocol
+    ? loraBlockHashesForNode(protocol, nodeId, publicKeyHex, longName)
+    : [];
   const isBlocked = useBlockStore((s) =>
     identityId && protocol ? blockHashes.some((hash) => s.isBlocked(hash, protocol)) : false,
   );

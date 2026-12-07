@@ -1,5 +1,6 @@
 import { packetRouter } from '@/renderer/lib/drivers/PacketRouter';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { isLoraSenderBlocked, isMeshcoreChannelSenderBlocked } from '@/renderer/lib/loraBlocklist';
 import {
   MESHCORE_TXT_TYPE_CLI_COMMAND,
   MESHCORE_TXT_TYPE_CLI_DATA,
@@ -80,6 +81,8 @@ export function processMeshcoreWaitingMessageItem(
       if (isMeshcoreTransportStatusChatLine(d.text)) {
         deps.logTransportLineAsDevice(d.text);
       }
+    } else if (isLoraSenderBlocked('meshcore', senderId)) {
+      // Blocked contact: no node, last-heard, or message update (matches the live router drop).
     } else {
       const sender = deps.workingNodes.get(senderId);
       if (sender) {
@@ -161,6 +164,15 @@ export function processMeshcoreWaitingMessageItem(
         rawText: d.text,
         nodes: deps.workingNodes,
       });
+      // Channel is the last section of this item, so a blocked sender returns the state so far.
+      if (
+        isMeshcoreChannelSenderBlocked({
+          senderId: resolved.senderId,
+          displayName: resolved.displayName,
+        })
+      ) {
+        return { nodesDirty, updatedNodeIds, pendingMessages, roomDispatched };
+      }
       if (resolved.senderId !== 0) {
         const existing = deps.workingNodes.get(resolved.senderId);
         deps.workingNodes.set(

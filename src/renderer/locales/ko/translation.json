@@ -415,7 +415,7 @@
     "shareMyLocationOffInfo": "위치 공유가 꺼져 있음 — 호스트 GPS 새로 고침 및 메시 전송이 비활성화되었습니다. 자동 새로 고침을 사용하거나 위치를 보내려면 위의 내 위치 공유를 활성화하십시오.",
     "shareMyLocationHint": "활성화되면 이 앱이 이 컴퓨터에서 사용자의 위치를 검색하여 Meshtastic, MeshCore 또는 Reticulum (채팅 공유, 라디오 푸시, RMAP) 을 통해 전송할 수 있습니다. 비활성화되면 호스트 GPS 조회 및 앱 전송이 꺼집니다. 정적 좌표는 현지 지도에서만 작동합니다. 자체 GPS가 있는 라디오는 여전히 로컬에서 위치를 표시할 수 있습니다. 라디오 또는 모듈 설정을 조정할 때까지 장치 펌웨어가 계속 브로드캐스트될 수 있습니다.",
     "reticulumBlocklist": {
-      "description": "차단된 발신자는 LXMF 메시지가 수신함에 도착하기 전에 삭제됩니다. 목록을 내보내 다른 설치로 이동하거나 목록을 가져와 한 번에 많은 발신자를 차단합니다.",
+      "description": "차단된 발신자는 LXMF 받은 편지함과 RRC 방에서 숨겨지며 메시지는 알림을 발생시키지 않습니다. 목록에는 LXMF 연락처와 RRC 허브 ID가 포함됩니다. 목록을 내보내 다른 설치로 옮기거나, 목록을 가져와 여러 발신자를 한 번에 차단할 수 있습니다.",
       "exportButton": "차단 목록 내보내기",
       "exportAria": "차단된 연락처 내보내기",
       "importButton": "차단 목록 가져오기",
@@ -477,7 +477,7 @@
     "mecpRepeatAlertMinutesHint": "무인 스테이션의 경우. 누군가가 사고 탭을 열거나 표시된 경고를 표시할 때까지 이 간격으로 경고음을 다시 재생합니다. 한 번 경고하려면 비워 둡니다.",
     "loraBlocklist": {
       "title": "차단된 노드",
-      "description": "차단된 노드의 메시지는 채팅에 도달하기 전에 드롭되므로 MECP 경고도 표시할 수 없습니다. 노드 세부 정보에서 노드를 차단합니다. 노드 ID는 스푸핑될 수 있으므로 결정된 공격자가 아닌 일상적인 악용을 중지합니다.",
+      "description": "차단된 노드의 메시지는 채팅에서 숨겨지며 MECP 알림도 발생시키지 않습니다. 노드 상세 정보에서 노드를 차단하세요. 채널 메시지에는 노드 ID가 없으므로 MeshCore 차단은 발신자의 표시 이름과도 일치합니다. 이름을 바꾼 발신자는 통과하고, 같은 이름의 다른 발신자도 차단됩니다. 노드 ID는 위조될 수 있어 일상적인 악용은 막지만 집요한 공격자는 막지 못합니다.",
       "empty": "차단된 노드가 없습니다.",
       "unblockAria": "{{node}} 차단 해제",
       "unblockFailed": "해당 노드의 차단을 해제할 수 없습니다."
@@ -7014,7 +7014,12 @@
       "collapse_one": "{{count}} 허브 알림 숨기기",
       "collapse_other": "{{count}} 허브 알림 숨기기"
     },
-    "replyToUser": "{{nickname}}에게 답장"
+    "replyToUser": "{{nickname}}에게 답장",
+    "blockMember": "차단",
+    "unblockMember": "차단 해제",
+    "blockMemberAria": "{{name}} 차단",
+    "unblockMemberAria": "{{name}} 차단 해제",
+    "blockMemberFailed": "해당 구성원의 차단을 업데이트할 수 없습니다."
   },
   "signalMeter": {
     "rssi": "RSSI",

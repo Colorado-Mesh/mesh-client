@@ -415,7 +415,7 @@
     "shareMyLocationOffInfo": "El uso compartido de la ubicación está desactivado: la actualización del GPS del anfitrión y el envío en malla están desactivados. Habilite Compartir mi ubicación arriba para usar la actualización automática o enviar su posición.",
     "shareMyLocationHint": "Cuando está habilitada, esta aplicación puede buscar tu ubicación en este ordenador y enviarla a través de Meshtastic, MeshCore o Reticulum (chat compartido, radio push, RMAP). Cuando está desactivado, las búsquedas de GPS del anfitrión y el envío de aplicaciones están desactivados; las coordenadas estáticas siguen funcionando solo para tu mapa local. Una radio con su propio GPS aún puede mostrar su posición localmente. El firmware del dispositivo aún puede transmitirse hasta que ajuste la configuración de Radio o Módulos.",
     "reticulumBlocklist": {
-      "description": "Los remitentes bloqueados se eliminan antes de que sus mensajes LXMF lleguen a su bandeja de entrada. Exporte la lista para moverla a otra instalación o importe una lista para bloquear varios remitentes a la vez.",
+      "description": "Los remitentes bloqueados se ocultan de tu bandeja de entrada LXMF y de las salas RRC, y sus mensajes no generan alertas. La lista incluye contactos LXMF e identidades de hubs RRC. Exporta la lista para llevarla a otra instalación, o importa una lista para bloquear muchos remitentes a la vez.",
       "exportButton": "Exportar lista de bloqueo",
       "exportAria": "Exportar contactos bloqueados",
       "importButton": "Importar lista de bloqueo",
@@ -477,7 +477,7 @@
     "mecpRepeatAlertMinutesHint": "Para estaciones desatendidas. Reproduce el tono de alerta en este intervalo hasta que alguien abre la pestaña Incidencia o marca la alerta vista. Dejar en blanco para alertar una vez.",
     "loraBlocklist": {
       "title": "Nodos bloqueados",
-      "description": "Los mensajes de los nodos bloqueados se eliminan antes de que lleguen al chat, por lo que tampoco pueden generar alertas MECP. Bloquear un nodo desde su detalle de nodo. Los ID de nodo se pueden falsificar, por lo que esto detiene el abuso casual, no un atacante determinado.",
+      "description": "Los mensajes de nodos bloqueados se ocultan en el Chat y no pueden generar alertas MECP. Bloquee un nodo desde su detalle de nodo. Los mensajes de canal no contienen ID de nodo, por lo que un bloqueo de MeshCore también coincide con el nombre visible del remitente: un remitente renombrado pasa, y otros remitentes con el mismo nombre también quedan bloqueados. Los ID de nodo pueden falsificarse, así que esto frena el abuso casual, no a un atacante decidido.",
       "empty": "No hay nodos bloqueados.",
       "unblockAria": "Desbloquea {{node}}",
       "unblockFailed": "No se ha podido desbloquear ese nodo."
@@ -7014,7 +7014,12 @@
       "collapse_one": "Ocultar aviso del centro {{count}}",
       "collapse_other": "Ocultar avisos del centro {{count}}"
     },
-    "replyToUser": "Responder a {{nickname}}"
+    "replyToUser": "Responder a {{nickname}}",
+    "blockMember": "Bloquear",
+    "unblockMember": "Desbloquear",
+    "blockMemberAria": "Bloquear a {{name}}",
+    "unblockMemberAria": "Desbloquear a {{name}}",
+    "blockMemberFailed": "No se pudo actualizar el bloqueo de ese miembro."
   },
   "signalMeter": {
     "rssi": "RSSI",

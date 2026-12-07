@@ -415,7 +415,7 @@
     "shareMyLocationOffInfo": "Konum paylaşımı kapalı — ana bilgisayar GPS yenileme ve mesh gönderme devre dışı. Otomatik yenilemeyi kullanmak veya konumunuzu göndermek için yukarıdaki Konumumu paylaş'ı etkinleştirin.",
     "shareMyLocationHint": "Etkinleştirildiğinde, bu uygulama bu bilgisayardaki konumunuzu arayabilir ve Meshtastic, MeshCore veya Reticulum (sohbet paylaşımı, radyo iletisi, RMAP) üzerinden gönderebilir. Devre dışı bırakıldığında, ev sahibi GPS aramaları ve uygulama gönderme kapalıdır; statik koordinatlar yalnızca yerel haritanız için çalışmaya devam eder. Kendi GPS'ine sahip bir radyo yine de konumunuzu yerel olarak gösterebilir. Radyo veya Modül ayarlarını yapana kadar cihaz bellenimi yayınlanmaya devam edebilir.",
     "reticulumBlocklist": {
-      "description": "Engellenen gönderenler, LXMF mesajları gelen kutunuza ulaşmadan önce bırakılır. Başka bir yüklemeye taşımak için listeyi dışa aktarın veya aynı anda birçok göndereni engellemek için bir listeyi içe aktarın.",
+      "description": "Engellenen gönderenler LXMF gelen kutunuzdan ve RRC odalarından gizlenir, mesajları uyarı oluşturmaz. Liste LXMF kişilerini ve RRC hub kimliklerini kapsar. Listeyi başka bir kuruluma taşımak için dışa aktarın ya da birçok göndereni bir kerede engellemek için bir liste içe aktarın.",
       "exportButton": "Engel listesini dışa aktar",
       "exportAria": "Engellenen kişileri dışa aktar",
       "importButton": "Engel listesini içe aktar",
@@ -477,7 +477,7 @@
     "mecpRepeatAlertMinutesHint": "Katılımsız istasyonlar için. Birisi Olay sekmesini açana veya görülen uyarıyı işaretleyene kadar bu aralıkta uyarı tonunu tekrar çalar. Bir kez uyarmak için boş bırakın.",
     "loraBlocklist": {
       "title": "Engellenen düğümler",
-      "description": "Engellenen düğümlerden gelen mesajlar Sohbete ulaşmadan önce bırakılır, bu nedenle MECP uyarılarını da yükseltemezler. Bir düğümü Düğüm Ayrıntısından engelle. Düğüm kimlikleri taklit edilebilir, bu nedenle bu, kararlı bir saldırganı değil, gündelik istismarı durdurur.",
+      "description": "Engellenen düğümlerden gelen mesajlar Sohbet'te gizlenir ve MECP uyarılarını tetikleyemez. Bir düğümü, düğüm ayrıntısından engelleyin. Kanal mesajları düğüm kimliği içermez, bu yüzden bir MeshCore engeli gönderenin görünen adıyla da eşleşir: adını değiştiren gönderen geçer, aynı ada sahip diğer gönderenler ise engellenir. Düğüm kimlikleri sahtelenebilir; bu yüzden bu, kararlı bir saldırganı değil, gündelik kötüye kullanımı durdurur.",
       "empty": "Engellenmiş düğüm yok.",
       "unblockAria": "{{node}} engelini kaldır",
       "unblockFailed": "Bu düğümün engeli kaldırılamadı."
@@ -7014,7 +7014,12 @@
       "collapse_one": "{{count}} hub bildirimini gizle",
       "collapse_other": "{{count}} hub bildirimlerini gizle"
     },
-    "replyToUser": "{{nickname}} kullanıcısına yanıt ver"
+    "replyToUser": "{{nickname}} kullanıcısına yanıt ver",
+    "blockMember": "Engelle",
+    "unblockMember": "Engeli kaldır",
+    "blockMemberAria": "{{name}} kişisini engelle",
+    "unblockMemberAria": "{{name}} kişisinin engelini kaldır",
+    "blockMemberFailed": "Bu üyenin engel durumu güncellenemedi."
   },
   "signalMeter": {
     "rssi": "RSSI",
