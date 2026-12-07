@@ -24,6 +24,8 @@ import { joinUnderRoot } from './lib/path-under-root.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
+const TRANSLATION_PACKS_PATH = '.cache/translation-packs';
+
 /** Tier 1 — build dists, test output, caches. Safe to remove with deps + sidecar intact. */
 const TIER1_PATHS = [
   'dist',
@@ -34,6 +36,8 @@ const TIER1_PATHS = [
   'test-results',
   'playwright-report',
   '.eslintcache',
+  // Esbuild bundle of the Bergamot runtime used by i18n scripts; rebuilt on demand.
+  '.cache/translation-runtime',
 ].map((name) => ({ name, tier: 1 }));
 
 /** Tier 2 — dependency install + sidecar build output (recreated by `--full`). */
@@ -43,6 +47,8 @@ const TIER2_PATHS = [
   'resources/reticulum-sidecar/staged',
   'resources/reticulum-sidecar/mesh-client-reticulum',
   'resources/reticulum-sidecar/mesh-client-reticulum.exe',
+  // ~400 MB of downloaded Bergamot packs; `--full` re-downloads them (setup:translation-packs).
+  TRANSLATION_PACKS_PATH,
 ].map((name) => ({ name, tier: 2 }));
 
 const ALL_PATHS = [...TIER1_PATHS, ...TIER2_PATHS];
@@ -122,10 +128,15 @@ export function filterPaths(full, resolved) {
  * @param {boolean} full @param {ReturnType<typeof resolvePaths>} resolved */
 export function planReinstall(full, resolved) {
   const tier2Present = resolved.some((e) => e.tier === 2 && pathExists(e.abs));
-  return { install: full && tier2Present, sidecar: full && tier2Present };
+  const packsPresent = resolved.some((e) => e.name === TRANSLATION_PACKS_PATH && pathExists(e.abs));
+  return {
+    install: full && tier2Present,
+    sidecar: full && tier2Present,
+    packs: full && tier2Present && packsPresent,
+  };
 }
 
-/** @param {NodeJS.WriteStream} out @param {boolean} full @param {Array<{name: string}>} removals @param {{install: boolean; sidecar: boolean}} reinstall */
+/** @param {NodeJS.WriteStream} out @param {boolean} full @param {Array<{name: string}>} removals @param {{install: boolean; sidecar: boolean; packs?: boolean}} reinstall */
 export function printPlan(out, full, removals, reinstall) {
   out.write(
     full
@@ -136,6 +147,7 @@ export function printPlan(out, full, removals, reinstall) {
   if (reinstall.install) {
     out.write('After removal, a working environment will be restored:\n');
     if (reinstall.sidecar) out.write('  - pnpm install\n');
+    if (reinstall.packs) out.write('  - pnpm run setup:translation-packs\n');
     if (reinstall.sidecar) out.write('  - pnpm run reticulum:sidecar:build\n');
   }
 }
@@ -224,6 +236,16 @@ export async function runClean(rootDir = repoRoot, argv = process.argv.slice(2),
         'clean-build: `pnpm install` failed — dependencies not restored.',
         removed,
       );
+    }
+    if (reinstall.packs) {
+      // Soft: the packs only serve i18n:auto-translate and may need network, so a failure here
+      // must not block the sidecar rebuild. `pnpm run check:environment` reports them missing.
+      const packsOk = run(['pnpm', 'run', 'setup:translation-packs'], rootDir) === 0;
+      if (!packsOk) {
+        stdout.write(
+          'Warning: translation packs were not restored — run `pnpm run setup:translation-packs` when online.\n',
+        );
+      }
     }
     let sidecarOk = true;
     if (reinstall.sidecar) {

@@ -3,11 +3,11 @@ import {
   filterMissingKeysToTranslate,
   mapWithConcurrency,
   matchesKeyPrefix,
-  nextDelayAfterRateLimit,
   normalizeMachineTranslation,
   parseKeyPrefixes,
-  resolveTranslateConcurrency,
-  resolveTranslateDelayMs,
+  resolveTranslateJobs,
+  translationGateIssues,
+  EXTRA_SHIELD_TERMS,
   restorePlaceholders,
   sanitizeLocaleTranslationJsonFileBodyForDisk,
   setDeepLocaleValue,
@@ -22,7 +22,7 @@ describe('stripPlaceholders / restorePlaceholders', () => {
     expect(restorePlaceholders(stripped, placeholders)).toBe(en);
   });
 
-  it('restores spaced MyMemory __ PH n __ tokens', () => {
+  it('restores spaced __ PH n __ tokens', () => {
     const en = 'Removing {{current}} of {{total}}…';
     const { placeholders } = stripPlaceholders(en);
     expect(restorePlaceholders('Removing __ PH0 __ of __ PH 1 __…', placeholders)).toBe(en);
@@ -280,10 +280,29 @@ describe('normalizeMachineTranslation', () => {
     );
   });
 
-  it('strips CAT XML residue and trims whitespace for every locale', () => {
-    expect(normalizeMachineTranslation('Mayday!<ex id="_1"/> ', 'id')).toBe('Mayday!');
-    expect(normalizeMachineTranslation(' <g id="1">Ping</g> ', 'id')).toBe('Ping');
+  it('trims whitespace and leaves other locales untouched', () => {
+    expect(normalizeMachineTranslation(' Mayday! ', 'id')).toBe('Mayday!');
     expect(normalizeMachineTranslation("l 'appareil", 'fr')).toBe("l 'appareil");
+  });
+});
+
+describe('restorePlaceholders stray underscores', () => {
+  it('consumes a single leftover underscore engines leave beside a token', () => {
+    const en = 'Block the name {{name}} now';
+    const { placeholders } = stripPlaceholders(en);
+    expect(restorePlaceholders('Blokovat název _PH0__ hned', placeholders)).toBe(
+      'Blokovat název {{name}} hned',
+    );
+    expect(restorePlaceholders('Blokuj _PH0 teraz', placeholders)).toBe('Blokuj {{name}} teraz');
+    expect(restorePlaceholders('İsim PH0__ şimdi', placeholders)).toBe('İsim {{name}} şimdi');
+    // Real Bergamot output: an extra underscore on one side of the token.
+    expect(restorePlaceholders('jménem ___PH0__', placeholders)).toBe('jménem {{name}}');
+    expect(restorePlaceholders('filtresi: __PH0___', placeholders)).toBe('filtresi: {{name}}');
+  });
+
+  it('does not touch PH inside ordinary words', () => {
+    const { placeholders } = stripPlaceholders('{{n}}');
+    expect(restorePlaceholders('ALPH0 and PH0x', placeholders)).toBe('ALPH0 and PH0x');
   });
 });
 
@@ -329,39 +348,93 @@ describe('parseKeyPrefixes / matchesKeyPrefix', () => {
   });
 });
 
-describe('resolveTranslateDelayMs', () => {
-  it('defaults to 300ms without LibreTranslate', () => {
-    expect(resolveTranslateDelayMs('', undefined)).toBe(300);
+describe('resolveTranslateJobs', () => {
+  it('defaults to min(4, cpus - 1) and never below 1', () => {
+    expect(resolveTranslateJobs([], undefined, 16)).toBe(4);
+    expect(resolveTranslateJobs([], undefined, 4)).toBe(3);
+    expect(resolveTranslateJobs([], undefined, 1)).toBe(1);
+    expect(resolveTranslateJobs([], '', 8)).toBe(4);
   });
 
-  it('defaults to 0 with LibreTranslate when env unset', () => {
-    expect(resolveTranslateDelayMs('http://localhost:5000', undefined)).toBe(0);
+  it('prefers --jobs over I18N_TRANSLATE_JOBS over the default, in both flag forms', () => {
+    expect(resolveTranslateJobs(['--jobs', '2'], '3', 16)).toBe(2);
+    expect(resolveTranslateJobs(['--jobs=6'], undefined, 16)).toBe(6);
+    expect(resolveTranslateJobs([], '3', 16)).toBe(3);
   });
 
-  it('honors I18N_TRANSLATE_DELAY_MS override', () => {
-    expect(resolveTranslateDelayMs('', '150')).toBe(150);
-    expect(resolveTranslateDelayMs('http://localhost:5000', '0')).toBe(0);
+  it('caps absurd values', () => {
+    expect(resolveTranslateJobs(['--jobs', '999'], undefined, 4)).toBe(15);
+  });
+
+  it('fails closed on a missing, option-like, or non-positive operand', () => {
+    expect(() => resolveTranslateJobs(['--jobs'], undefined, 4)).toThrow(/--jobs requires/);
+    expect(() => resolveTranslateJobs(['--jobs', '--audit'], undefined, 4)).toThrow(
+      /--jobs requires/,
+    );
+    expect(() => resolveTranslateJobs(['--jobs=0'], undefined, 4)).toThrow(/positive integer/);
+    expect(() => resolveTranslateJobs([], 'abc', 4)).toThrow(/positive integer/);
   });
 });
 
-describe('resolveTranslateConcurrency', () => {
-  it('defaults to 1 without LibreTranslate', () => {
-    expect(resolveTranslateConcurrency('', undefined)).toBe(1);
-  });
-
-  it('defaults to 3 with LibreTranslate when env unset', () => {
-    expect(resolveTranslateConcurrency('http://localhost:5000', undefined)).toBe(3);
-  });
-
-  it('honors I18N_TRANSLATE_CONCURRENCY override', () => {
-    expect(resolveTranslateConcurrency('', '2')).toBe(2);
+describe('EXTRA_SHIELD_TERMS', () => {
+  it('keeps Flood Advert verbatim through stripPlaceholders (longest first)', () => {
+    const en = 'Send a Flood Advert (flood routing) to all adverts.';
+    const { stripped, placeholders } = stripPlaceholders(en, EXTRA_SHIELD_TERMS);
+    expect(stripped).not.toMatch(/Flood Advert|flood|adverts/);
+    expect(restorePlaceholders(stripped, placeholders)).toBe(en);
   });
 });
 
-describe('nextDelayAfterRateLimit', () => {
-  it('doubles delay up to cap', () => {
-    expect(nextDelayAfterRateLimit(300)).toBe(600);
-    expect(nextDelayAfterRateLimit(4000)).toBe(5000);
+describe('translationGateIssues', () => {
+  const args = { locale: 'de', flatKey: 'a.b', val: 'Hallo {{name}}', enVal: 'Hello {{name}}' };
+  const clean = {
+    localeStringQualityIssues: () => [],
+    interpolationPlaceholderIssues: () => [],
+    localeValueParityIssues: () => [],
+  };
+
+  it('passes a translation that clears both injected checks', () => {
+    expect(translationGateIssues(args, clean)).toEqual([]);
+  });
+
+  it('withholds empty / whitespace output without consulting the checks', () => {
+    const boom = {
+      localeStringQualityIssues: () => {
+        throw new Error('must not run');
+      },
+      interpolationPlaceholderIssues: () => [],
+      localeValueParityIssues: () => [],
+    };
+    expect(translationGateIssues({ ...args, val: '   ' }, boom)).toEqual(['empty translation']);
+  });
+
+  it('withholds an underscore glued to a placeholder unless English has it too', () => {
+    expect(translationGateIssues({ ...args, val: 'Hallo _{{name}}' }, clean)).toEqual([
+      'stray underscore next to a {{placeholder}}',
+    ]);
+    expect(translationGateIssues({ ...args, val: 'Hallo {{name}}_' }, clean)).toEqual([
+      'stray underscore next to a {{placeholder}}',
+    ]);
+    expect(
+      translationGateIssues({ ...args, enVal: 'Hello _{{name}}', val: 'Hallo _{{name}}' }, clean),
+    ).toEqual([]);
+  });
+
+  it('collects issues from both checks and flags unrestored __PHn__ tokens', () => {
+    const issues = translationGateIssues(
+      { ...args, val: 'Hallo __PH0__' },
+      {
+        localeStringQualityIssues: () => ['false friend'],
+        interpolationPlaceholderIssues: () => ['missing {{name}}'],
+        localeValueParityIssues: () => ['brand missing'],
+      },
+    );
+    expect(issues).toEqual([
+      'false friend',
+      'missing {{name}}',
+      'brand missing',
+      'unrestored __PHn__ placeholder token',
+    ]);
   });
 });
 

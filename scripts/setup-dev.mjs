@@ -170,6 +170,27 @@ function ensureRust() {
   return 1;
 }
 
+/**
+ * Download the Bergamot engine + locale packs (~400 MB, verified, one-time) that
+ * `pnpm run i18n:auto-translate` uses. Soft step: offline setup must not fail, because the
+ * pre-commit auto-translate downloads whatever is missing on first use.
+ *
+ * @returns {0}
+ */
+function ensureTranslationPacks() {
+  if (!existsSync(join(repoRoot, 'node_modules'))) {
+    console.log('setup-dev: node_modules missing — skipping translation packs (run pnpm install).');
+    return 0;
+  }
+  const code = runNodeScript('scripts/setup-translation-packs.mjs');
+  if (code !== 0) {
+    console.warn(
+      'setup-dev: translation packs not downloaded (soft step). Retry later with: pnpm run setup:translation-packs',
+    );
+  }
+  return 0;
+}
+
 function main() {
   console.log('Mesh Client setup:dev — installing required contributor tooling\n');
 
@@ -178,6 +199,7 @@ function main() {
     { name: 'semgrep', run: () => runNodeScript('scripts/setup-semgrep.mjs') },
     { name: 'yamllint', run: () => runNodeScript('scripts/setup-yamllint.mjs') },
     { name: 'rust', run: () => ensureRust() },
+    { name: 'translation-packs', run: () => ensureTranslationPacks() },
   ];
 
   /** @type {string[]} */

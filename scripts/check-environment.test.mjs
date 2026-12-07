@@ -14,6 +14,7 @@ import {
   evaluateRustCheck,
   evaluateRustClippyCheck,
   evaluateSemgrepCheck,
+  evaluateTranslationPacksCheck,
   checkSemgrep,
   evaluateWindowsBuildDepsCheck,
   evaluateYamllintCheck,
@@ -497,6 +498,31 @@ describe('check-environment evaluateRustCheck', () => {
       label: 'Rust/cargo not found',
       hint: expect.stringContaining('rustup.rs'),
     });
+  });
+});
+
+describe('check-environment evaluateTranslationPacksCheck', () => {
+  const expectedIds = ['engine', 'en-de', 'en-fr'];
+
+  it('passes when every pack is present', () => {
+    expect(
+      evaluateTranslationPacksCheck({ packDir: '/cache', expectedIds, installedIds: expectedIds }),
+    ).toMatchObject({ status: 'pass', severity: 'optional' });
+  });
+
+  it('warns (never fails) and points at setup when packs are missing', () => {
+    const result = evaluateTranslationPacksCheck({
+      packDir: '/cache',
+      expectedIds,
+      installedIds: ['engine'],
+    });
+    expect(result).toMatchObject({
+      status: 'warn',
+      severity: 'optional',
+      detail: '2 of 3 not in /cache',
+      hint: expect.stringContaining('pnpm run setup:translation-packs'),
+    });
+    expect(resolveExitCode([result])).toBe(0);
   });
 });
 

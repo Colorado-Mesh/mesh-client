@@ -90,7 +90,7 @@ const MQTT_PROXY_LEGAL_FALSE_FRIENDS = [
 /** English toggle label left in localized mqttProxyRequired error text. */
 const MQTT_PROXY_EN_LABEL_RE = /Proxy to client/i;
 
-/** MyMemory/CAT often inserts spaces inside Wi-Fi. */
+/** Machine translation often inserts spaces inside Wi-Fi. */
 const WIFI_SPACED_RE = /Wi\s+-\s*Fi/i;
 
 /** CJK in locales that are not Chinese, Japanese, or Korean. */
@@ -495,7 +495,7 @@ const RNODE_TIMEOUT_BAD_UNPLUG_RE = new Map([
   ['cs', /\bpomocí portu/i],
 ]);
 
-/** MyMemory/CAT padding with dot runs in short UI labels. */
+/** Machine translation padding with dot runs in short UI labels. */
 const CAT_DOT_PADDING_RE = /\.{4,}/;
 
 /** Protocol enum names that must stay verbatim when English includes them. */
@@ -579,7 +579,7 @@ const DEBUG_SNAPSHOT_MIXED_EN_SNAPSHOT_RES = {
 /** German debugSnapshotFailed must match Debug-Snapshot term used elsewhere. */
 const DE_DEBUG_SNAPSHOT_FAILED_WRONG_TERM_RE = /Fehlerbehebungs/i;
 
-/** MyMemory often inserts spaces in the Mesh-Client product name. */
+/** Machine translation often inserts spaces in the Mesh-Client product name. */
 const MESH_CLIENT_SPACED_RE = /Mesh\s+-\s+Client/;
 
 /** Lowercase mesh-client product name with CAT spaces around the hyphen. */
@@ -965,7 +965,7 @@ function isReticulumIdenticalEnglishOk(flatKey, leafKey, val, enVal) {
 
 const RETICULUM_SIDECAR_BUILD_CMD = 'pnpm run reticulum:sidecar:build';
 
-/** MyMemory often breaks npm script colons or translates Rust/cargo as common nouns. */
+/** Machine translation often breaks npm script colons or translates Rust/cargo as common nouns. */
 const RETICULUM_SIDECAR_BUILD_SPACED_RE = /reticulum\s*:\s*sidecar\s*:\s*build/i;
 
 const RETICULUM_STACK_HINT_PROTOCOL_TOKENS = ['LXMF', 'TCP', 'Auto'];
@@ -2056,7 +2056,7 @@ const CHAT_PANEL_OUTBOX_UI_LEAF_KEYS = new Set([
 ]);
 
 /**
- * MyMemory often mistranslates chat outbox status and chat date dividers.
+ * Machine translation often mistranslates chat outbox status and chat date dividers.
  * Matched on chatPanel.* keys listed in CHAT_PANEL_OUTBOX_UI_LEAF_KEYS.
  */
 const CHAT_PANEL_OUTBOX_UI_FALSE_FRIENDS = {
@@ -2405,7 +2405,7 @@ const LOCALE_ARTIFACT_RES = [
 /** HTML numeric entities leaked from CAT export (e.g. &#10; line feed). */
 const HTML_ENTITY_RESIDUE_RE = /&#\d+;/;
 
-/** Bracket placeholders from CAT/MyMemory (e.g. [Data] dostarczenia). */
+/** Bracket placeholders from CAT tooling and machine translation (e.g. [Data] dostarczenia). */
 const BRACKET_CAT_PLACEHOLDER_RE = /\[(?:Data|Date|Time)\]/i;
 
 /** peerDetailModal probe toast keys — same probe wording rules as reticulumPeers.probe. */
@@ -2532,7 +2532,7 @@ const MESHTASTIC_CYRILLIC_TRANSLIT_RE = /мештаст/i;
 
 const ZH_CAT_GARBAGE_RE = /%\s*\d+.*文件夹|文件夹.*%\s*\d+/;
 
-/** MyMemory/CAT often leaks Qt plural-form notes into short labels. */
+/** Machine translation / CAT tooling often leaks Qt plural-form notes into short labels. */
 const CAT_PLURAL_FORM_RESIDUE_RE = /plural form:|&apos;/i;
 
 /** MeshCore path-hash UI — CLI token in meshcorePathHashModeHint must stay verbatim. */
@@ -5822,6 +5822,88 @@ export function roomsSidebarMarkerCrossKeyIssues(localeFlat, enFlat) {
     session !== legend
   ) {
     issues.push('statusLoggedInSession must match legendLoggedIn');
+  }
+  return issues;
+}
+
+// These are protocol terms / acronyms intentionally displayed in English across all locales.
+// Checked by leaf key name so nesting differences don't matter.
+export const VERBATIM_KEY_NAMES = new Set([
+  'floodAdvertButton', // "Flood Advert" — mesh routing protocol term, not a water-flood advertisement
+  'floodAdvertSection', // same
+  'buttonFloodAdvert', // same
+  'sendButtonDm', // "DM" — direct-message abbreviation, used verbatim internationally
+  'pinPlaceholder', // numeric pairing-code input placeholder — "PIN" the acronym, not a sewing/hair pin
+  'channelPsksPlaceholder', // MQTT ChannelName@index= syntax sample — must match English exactly
+]);
+
+// "Hops" in mesh routing keeps tripping auto-translators into the brewing
+// ingredient. If any of these tokens appear in a locale value, fail with a
+// pointer to use the routing term instead. Substring match (no \b) because
+// non-ASCII letters don't participate in JS regex word boundaries.
+export const FORBIDDEN_HOP_TOKENS = [
+  // de
+  'Hopfen',
+  'hopfen',
+  // es / pt-BR
+  'Lúpulo',
+  'lúpulo',
+  // fr
+  'Houblon',
+  'houblon',
+  // it (include plural, MT sometimes emits "luppoli" instead of singular)
+  'Luppolo',
+  'luppolo',
+  'Luppoli',
+  'luppoli',
+  // tr (include the commonly mistyped two-word spacing "Şerbetçi otu")
+  'Şerbetçiotu',
+  'Şerbetçi otu',
+  'şerbetçiotu',
+  'şerbetçi otu',
+  // ru / uk / pl / cs (include declined forms that stem-only checks miss)
+  'Хмель',
+  'хмель',
+  'хмелю', // dative/locative of both ru хмель and uk хміль
+  'Хміль',
+  'хміль',
+  'Chmiel',
+  'chmiel',
+  // cs (Czech beer-hop plant "chmel", distinct from Polish "Chmiel" — substring
+  // match also catches declined forms: chmele, chmelu, chmelů, chmeli, chmelem)
+  'Chmel',
+  'chmel',
+  // zh: 酒花 = beer hops; 链路数目 (number of links) is the correct routing term.
+  '酒花',
+];
+
+/**
+ * Per-value checks that `check:i18n` applies besides {@link localeStringQualityIssues} and
+ * {@link interpolationPlaceholderIssues}: BOM / leading / trailing whitespace and newline parity
+ * with English, protected brands, brewing-hops false friends, and verbatim keys. Used by
+ * `i18n:auto-translate` so its gate withholds exactly what `check:i18n` would reject (the lists
+ * above are shared with `check-i18n.mjs`; keep the two in sync when adding a rule).
+ *
+ * @param {{ locale: string, flatKey: string, val: string, enVal: string }} args
+ * @returns {string[]}
+ */
+export function localeValueParityIssues({ flatKey, val, enVal }) {
+  const issues = [];
+  if (val.includes('\uFEFF') && !enVal.includes('\uFEFF')) issues.push('stray BOM (U+FEFF)');
+  if (val !== val.trimStart() && enVal === enVal.trimStart()) issues.push('leading whitespace');
+  if (val !== val.trimEnd() && enVal === enVal.trimEnd()) issues.push('trailing whitespace');
+  const enNewlines = (enVal.match(/\n/g) ?? []).length;
+  const locNewlines = (val.match(/\n/g) ?? []).length;
+  if (enNewlines !== locNewlines) {
+    issues.push(`newline count ${locNewlines} (English has ${enNewlines})`);
+  }
+  issues.push(...protectedBrandIssues(enVal, val));
+  for (const tok of FORBIDDEN_HOP_TOKENS) {
+    if (val.includes(tok)) issues.push(`brewing-hops false friend "${tok}"`);
+  }
+  const leafKey = flatKey.split('.').pop();
+  if (VERBATIM_KEY_NAMES.has(leafKey) && val !== enVal) {
+    issues.push('verbatim key must equal the English value');
   }
   return issues;
 }

@@ -2,68 +2,22 @@
  * Pure helpers for i18n-auto-translate.mjs (unit-tested).
  */
 
-/** MyMemory/CAT often spaces out __PHn__ tokens (e.g. __ PH0 __, __ PH 1 __). */
-const MT_PLACEHOLDER_TOKEN_RE = /__\s*PH\s*(\d+)\s*__/gi;
+/**
+ * MT engines can space out __PHn__ tokens (e.g. __ PH0 __, __ PH 1 __) or add an extra
+ * underscore on one side (Bergamot emits `___PH0__` / `__PH0___`); restore consumes all of it.
+ */
+const MT_PLACEHOLDER_TOKEN_RE = /_{2,}\s*PH\s*(\d+)\s*_{2,}/gi;
 
 /**
- * When MT drops the underscores entirely (whole-string brand shields → "PH0" / "Ph0").
- * Only used when a matching placeholder index exists — avoids rewriting prose "PH".
+ * When MT drops or mangles the underscores (whole-string brand shields → "PH0" / "Ph0", or a
+ * single stray "_" left on one side such as "_PH0__"), the leftovers are consumed with the token
+ * so they cannot end up glued to the restored term. Only used when a matching placeholder index
+ * exists — avoids rewriting prose "PH".
  */
-const MT_BARE_PH_TOKEN_RE = /\bPH\s*(\d+)\b/gi;
+const MT_BARE_PH_TOKEN_RE = /(?<![A-Za-z0-9])_*PH\s*(\d+)(?![A-Za-z0-9])_*/gi;
 
-/**
- * Strip CAT / XLIFF / Memsource tags that sometimes leak into free-API MT output.
- * Linear scan — avoids nested-quantifier regex (eslint security/detect-unsafe-regex).
- * @param {string} text
- * @returns {string}
- */
-function stripCatXmlTags(text) {
-  const names = new Set([
-    'ph',
-    'g',
-    'x',
-    'bx',
-    'ex',
-    'bpt',
-    'ept',
-    'it',
-    'mrk',
-    'primary',
-    'secondary',
-  ]);
-  let out = '';
-  for (let i = 0; i < text.length;) {
-    if (text[i] !== '<') {
-      out += text[i];
-      i += 1;
-      continue;
-    }
-    const close = text.indexOf('>', i + 1);
-    if (close === -1) {
-      out += text.slice(i);
-      break;
-    }
-    const inner = text.slice(i + 1, close).trim();
-    let tagScan = inner.startsWith('/') ? inner.slice(1).trimStart() : inner;
-    let tagName = '';
-    if (/^[A-Za-z]/.test(tagScan)) {
-      tagName = tagScan[0];
-      tagScan = tagScan.slice(1);
-      while (tagScan.length > 0 && /^[A-Za-z0-9]/.test(tagScan[0])) {
-        tagName += tagScan[0];
-        tagScan = tagScan.slice(1);
-      }
-    }
-    const name = tagName.toLowerCase();
-    if (name && names.has(name)) {
-      i = close + 1;
-      continue;
-    }
-    out += text.slice(i, close + 1);
-    i = close + 1;
-  }
-  return out;
-}
+/** Underscore glued to a restored `{{placeholder}}` — never legitimate in UI copy. */
+const STRAY_PLACEHOLDER_UNDERSCORE_RE = /_\{\{|\}\}_/;
 
 /**
  * @param {string[]} terms
@@ -104,15 +58,14 @@ export function stripPlaceholders(str, protectedTerms = []) {
 const UK_SPLIT_APOSTROPHE_RE = /([а-яіїєґА-ЯІЇЄҐ])\s*['\u2019\u02bc]\s*([а-яіїєґА-ЯІЇЄҐ])/g;
 
 /**
- * Locale-specific cleanup of MT output before it is saved.
- * Also strips CAT/XLIFF tag residue and trims whitespace MT often appends.
+ * Locale-specific cleanup of MT output before it is saved (trims surrounding whitespace).
  *
  * @param {string} text
  * @param {string} localeDir
  * @returns {string}
  */
 export function normalizeMachineTranslation(text, localeDir) {
-  let out = stripCatXmlTags(String(text)).trim();
+  let out = String(text).trim();
   if (localeDir === 'uk') out = out.replace(UK_SPLIT_APOSTROPHE_RE, "$1'$2");
   return out;
 }
@@ -401,43 +354,94 @@ export function matchesKeyPrefix(key, prefixes) {
   });
 }
 
-const DEFAULT_TRANSLATE_DELAY_MS = 300;
-const DEFAULT_LT_CONCURRENCY = 3;
-const MAX_TRANSLATE_DELAY_MS = 5000;
-const MAX_TRANSLATE_CONCURRENCY = 10;
+const MAX_TRANSLATE_JOBS = 15;
+const DEFAULT_MAX_TRANSLATE_JOBS = 4;
 
 /**
- * @param {string | undefined} ltUrl
- * @param {string | undefined} envDelayMs
+ * Read `--jobs N` (or `--jobs=N`) from argv. Returns undefined when absent; fails closed on a
+ * missing or option-like operand.
+ * @param {string[]} argv
+ * @returns {string | undefined}
  */
-export function resolveTranslateDelayMs(ltUrl, envDelayMs) {
-  if (envDelayMs !== undefined && envDelayMs !== '') {
-    const parsed = Number(envDelayMs);
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_TRANSLATE_DELAY_MS;
+function parseJobsFlag(argv) {
+  const idx = argv.findIndex((a) => a === '--jobs' || a.startsWith('--jobs='));
+  if (idx === -1) return undefined;
+  const raw = argv[idx].startsWith('--jobs=') ? argv[idx].slice('--jobs='.length) : argv[idx + 1];
+  if (raw === undefined || raw === '' || raw.startsWith('-')) {
+    throw new Error('--jobs requires a positive integer');
   }
-  return ltUrl ? 0 : DEFAULT_TRANSLATE_DELAY_MS;
+  return raw;
 }
 
 /**
- * @param {string | undefined} ltUrl
- * @param {string | undefined} envConcurrency
+ * How many locales translate in parallel (each worker owns one single-threaded WASM runtime).
+ * `--jobs N` beats `I18N_TRANSLATE_JOBS`, which beats `min(4, cpuCount - 1)` (at least 1).
+ *
+ * @param {string[]} argv
+ * @param {string | undefined} envJobs
+ * @param {number} cpuCount
+ * @returns {number}
  */
-export function resolveTranslateConcurrency(ltUrl, envConcurrency) {
-  if (envConcurrency !== undefined && envConcurrency !== '') {
-    const parsed = Number(envConcurrency);
-    if (Number.isFinite(parsed) && parsed >= 1) {
-      return Math.min(MAX_TRANSLATE_CONCURRENCY, Math.floor(parsed));
+export function resolveTranslateJobs(argv, envJobs, cpuCount) {
+  const raw =
+    parseJobsFlag(argv) ?? (envJobs !== undefined && envJobs !== '' ? envJobs : undefined);
+  if (raw !== undefined) {
+    const parsed = Number(raw);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      throw new Error('--jobs / I18N_TRANSLATE_JOBS must be a positive integer');
     }
+    return Math.min(MAX_TRANSLATE_JOBS, parsed);
   }
-  return ltUrl ? DEFAULT_LT_CONCURRENCY : 1;
+  return Math.max(1, Math.min(DEFAULT_MAX_TRANSLATE_JOBS, cpuCount - 1));
 }
 
-/** Increase delay after Google/MyMemory rate-limit responses (cap at MAX_TRANSLATE_DELAY_MS). */
-export function nextDelayAfterRateLimit(currentDelayMs) {
-  const base = Math.max(currentDelayMs, DEFAULT_TRANSLATE_DELAY_MS);
-  return Math.min(MAX_TRANSLATE_DELAY_MS, base * 2);
-}
+/**
+ * Protocol terms that `check:i18n` quality rules need verbatim and that Bergamot turns into
+ * false friends when it sees them as plain English (Flood -> water, advert -> commercial).
+ * Shielded like brands before translation. Verified against a real run: without this,
+ * "Flood Advert" came back as "Hochwasserwerbung" and failed the quality rules.
+ */
+export const EXTRA_SHIELD_TERMS = [
+  'Flood Advert',
+  'Flood advert',
+  'flood advert',
+  'Flood',
+  'flood',
+  'Advert',
+  'advert',
+  'Adverts',
+  'adverts',
+];
 
+/**
+ * Quality gate for one machine translation. An output that fails any check is withheld (not
+ * written): `check:i18n` reports quality violations as errors, so saving one would block the
+ * commit, while a missing key only warns and falls back to English at runtime.
+ *
+ * @param {{ locale: string, flatKey: string, val: string, enVal: string }} args
+ * @param {{
+ *   localeStringQualityIssues: (a: { locale: string, flatKey: string, val: string, enVal: string }) => string[],
+ *   interpolationPlaceholderIssues: (enVal: string, val: string) => string[],
+ *   localeValueParityIssues: (a: { locale: string, flatKey: string, val: string, enVal: string }) => string[],
+ * }} checks injected so this module stays dependency-free
+ * @returns {string[]} human-readable reasons; empty when the translation may be written
+ */
+export function translationGateIssues(args, checks) {
+  const { val, enVal } = args;
+  if (typeof val !== 'string' || val.trim() === '') return ['empty translation'];
+  const issues = [
+    ...checks.localeStringQualityIssues(args),
+    ...checks.interpolationPlaceholderIssues(enVal, val),
+    ...checks.localeValueParityIssues(args),
+  ];
+  // `search` ignores the global flag's lastIndex, so the shared regex stays stateless.
+  if (val.search(MT_PLACEHOLDER_TOKEN_RE) !== -1)
+    issues.push('unrestored __PHn__ placeholder token');
+  if (STRAY_PLACEHOLDER_UNDERSCORE_RE.test(val) && !STRAY_PLACEHOLDER_UNDERSCORE_RE.test(enVal)) {
+    issues.push('stray underscore next to a {{placeholder}}');
+  }
+  return issues;
+}
 /**
  * Run async jobs with bounded concurrency.
  * @template T

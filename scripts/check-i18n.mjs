@@ -55,6 +55,8 @@ import {
   interpolationPlaceholderIssues,
   localeStringQualityIssues,
   protectedBrandIssues,
+  FORBIDDEN_HOP_TOKENS,
+  VERBATIM_KEY_NAMES,
   nodeListPanelConnectionCrossKeyIssues,
   reticulumDefaultHubsCrossKeyIssues,
   roomsSavedPasswordsCrossKeyIssues,
@@ -464,57 +466,6 @@ for (const dir of localeDirs) {
     errors++;
   }
 }
-
-// These are protocol terms / acronyms intentionally displayed in English across all locales.
-// Checked by leaf key name so nesting differences don't matter.
-const VERBATIM_KEY_NAMES = new Set([
-  'floodAdvertButton', // "Flood Advert" — mesh routing protocol term, not a water-flood advertisement
-  'floodAdvertSection', // same
-  'buttonFloodAdvert', // same
-  'sendButtonDm', // "DM" — direct-message abbreviation, used verbatim internationally
-  'pinPlaceholder', // numeric pairing-code input placeholder — "PIN" the acronym, not a sewing/hair pin
-  'channelPsksPlaceholder', // MQTT ChannelName@index= syntax sample — must match English exactly
-]);
-
-// "Hops" in mesh routing keeps tripping auto-translators into the brewing
-// ingredient. If any of these tokens appear in a locale value, fail with a
-// pointer to use the routing term instead. Substring match (no \b) because
-// non-ASCII letters don't participate in JS regex word boundaries.
-const FORBIDDEN_HOP_TOKENS = [
-  // de
-  'Hopfen',
-  'hopfen',
-  // es / pt-BR
-  'Lúpulo',
-  'lúpulo',
-  // fr
-  'Houblon',
-  'houblon',
-  // it (include plural, MT sometimes emits "luppoli" instead of singular)
-  'Luppolo',
-  'luppolo',
-  'Luppoli',
-  'luppoli',
-  // tr (include the commonly mistyped two-word spacing "Şerbetçi otu")
-  'Şerbetçiotu',
-  'Şerbetçi otu',
-  'şerbetçiotu',
-  'şerbetçi otu',
-  // ru / uk / pl / cs (include declined forms that stem-only checks miss)
-  'Хмель',
-  'хмель',
-  'хмелю', // dative/locative of both ru хмель and uk хміль
-  'Хміль',
-  'хміль',
-  'Chmiel',
-  'chmiel',
-  // cs (Czech beer-hop plant "chmel", distinct from Polish "Chmiel" — substring
-  // match also catches declined forms: chmele, chmelu, chmelů, chmeli, chmelem)
-  'Chmel',
-  'chmel',
-  // zh: 酒花 = beer hops; 链路数目 (number of links) is the correct routing term.
-  '酒花',
-];
 
 // ── 4. Locale string quality: no CAT/XML artifacts; {{name}} sets match English;
 //      no leading/trailing whitespace or BOM that English lacks; brand names preserved.

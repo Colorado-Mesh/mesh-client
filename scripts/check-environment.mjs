@@ -14,6 +14,12 @@ import { resolveDockerSocket } from './run-act.mjs';
 import { formatPnpmPrepareHint, parseEngineFloor } from './check-package-manager.mjs';
 import { pnpmExecutable } from './ci-verify-pnpm.mjs';
 import { resolvePnpmExeFromCmdShim } from './ci-prefer-windows-pnpm-exe.mjs';
+import {
+  ENGINE_PACK_ID,
+  installedPackIds,
+  packIdsForLocales,
+  resolvePackDir,
+} from './lib/bergamot-runtime.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '..');
@@ -485,6 +491,55 @@ export function evaluateRustClippyCheck(input) {
     label: 'cargo clippy not ready',
     hint: 'rustup component add clippy — or cd reticulum-sidecar once (rust-toolchain.toml installs clippy/rustfmt); pnpm run setup:dev',
   };
+}
+
+/**
+ * Pure evaluator for the optional Bergamot pack cache used by `i18n:auto-translate`
+ * (unit-tested). Optional on purpose: the pre-commit auto-translate downloads whatever is
+ * missing on first use, and contributors who never touch locale files do not need the packs.
+ *
+ * @param {{ packDir: string, expectedIds: string[], installedIds: string[] }} input
+ * @returns {CheckResult}
+ */
+export function evaluateTranslationPacksCheck(input) {
+  const have = new Set(input.installedIds);
+  const missing = input.expectedIds.filter((id) => !have.has(id));
+  if (missing.length === 0) {
+    return {
+      status: 'pass',
+      severity: 'optional',
+      label: 'Translation packs (i18n:auto-translate)',
+      detail: `${input.expectedIds.length} present in ${input.packDir}`,
+    };
+  }
+  return {
+    status: 'warn',
+    severity: 'optional',
+    label: 'Translation packs missing (optional)',
+    detail: `${missing.length} of ${input.expectedIds.length} not in ${input.packDir}`,
+    hint: 'pnpm run setup:translation-packs (~400 MB, one-time). Skipping is fine: pre-commit i18n:auto-translate downloads what it needs',
+  };
+}
+
+function checkTranslationPacks() {
+  let packDir;
+  try {
+    packDir = resolvePackDir();
+  } catch (err) {
+    return {
+      status: 'warn',
+      severity: 'optional',
+      label: 'Translation packs directory invalid (optional)',
+      detail: err instanceof Error ? err.message : String(err),
+      hint: 'Fix or unset MESH_TRANSLATION_PACK_DIR',
+    };
+  }
+  const expectedIds = [ENGINE_PACK_ID, ...packIdsForLocales(null)];
+  return evaluateTranslationPacksCheck({
+    packDir,
+    expectedIds,
+    installedIds: installedPackIds(packDir, expectedIds),
+  });
 }
 
 function checkRustClippy() {
@@ -1047,6 +1102,7 @@ export function runChecks(options = {}) {
     checkPip(),
     checkRust(),
     checkRustClippy(),
+    checkTranslationPacks(),
     checkCargoLlvmCov(),
     checkActionlint(),
     checkYamllint(),
