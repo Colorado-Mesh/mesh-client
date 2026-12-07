@@ -363,37 +363,41 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
             <p className="text-orange-300">{t('appPanel.memoryFailed')}</p>
           ) : latest ? (
             <>
-              <p className="font-mono tabular-nums">
-                {t('appPanel.memoryLatest', { value: formatMemory(latest.bytes) })}
-              </p>
-              {latest.jsHeapBytes != null && (
-                <p className="text-muted font-mono text-xs tabular-nums">
-                  {t('appPanel.memoryJsHeap', { value: formatMemory(latest.jsHeapBytes) })}
+              <div className="border-ink-800 bg-ink-900/40 space-y-1 rounded-lg border p-2">
+                <p className="font-mono tabular-nums">
+                  {t('appPanel.memoryLatest', { value: formatMemory(latest.bytes) })}
                 </p>
-              )}
-              {workingSetDelta != null && (
-                <p className="text-muted font-mono text-xs tabular-nums">
-                  {t('appPanel.memoryDeltaWorkingSet', {
-                    value: formatSignedMemory(workingSetDelta, formatMemory),
-                  })}
-                </p>
-              )}
-              {jsHeapDelta != null && (
-                <p className="text-muted font-mono text-xs tabular-nums">
-                  {t('appPanel.memoryDeltaJsHeap', {
-                    value: formatSignedMemory(jsHeapDelta, formatMemory),
-                  })}
-                </p>
-              )}
-              {latest.domNodes != null && (
-                <p className="text-muted text-xs">
-                  {t('appPanel.memoryDomNodes', { count: latest.domNodes })}
-                </p>
-              )}
+                {latest.jsHeapBytes != null && (
+                  <p className="text-muted font-mono text-xs tabular-nums">
+                    {t('appPanel.memoryJsHeap', { value: formatMemory(latest.jsHeapBytes) })}
+                  </p>
+                )}
+                {workingSetDelta != null && (
+                  <p className="text-muted font-mono text-xs tabular-nums">
+                    {t('appPanel.memoryDeltaWorkingSet', {
+                      value: formatSignedMemory(workingSetDelta, formatMemory),
+                    })}
+                  </p>
+                )}
+                {jsHeapDelta != null && (
+                  <p className="text-muted font-mono text-xs tabular-nums">
+                    {t('appPanel.memoryDeltaJsHeap', {
+                      value: formatSignedMemory(jsHeapDelta, formatMemory),
+                    })}
+                  </p>
+                )}
+                {latest.domNodes != null && (
+                  <p className="text-muted text-xs">
+                    {t('appPanel.memoryDomNodes', { count: latest.domNodes })}
+                  </p>
+                )}
+              </div>
               {gaugeRows.length > 0 && (
-                <div className="text-muted text-xs">
-                  <p>{t('appPanel.memoryGaugesTitle')}</p>
-                  <ul className="mt-1 space-y-0.5 font-mono tabular-nums">
+                <div className="border-ink-800 bg-ink-900/40 space-y-1 rounded-lg border p-2">
+                  <p className="text-ink-200 text-xs font-medium">
+                    {t('appPanel.memoryGaugesTitle')}
+                  </p>
+                  <ul className="text-muted mt-1 space-y-0.5 font-mono text-xs tabular-nums">
                     {gaugeRows.map((row) => (
                       <li key={row.key}>
                         {row.delta === undefined
