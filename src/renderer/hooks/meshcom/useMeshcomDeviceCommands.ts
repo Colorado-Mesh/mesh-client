@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { sanitizeLogMessage } from '@/main/sanitize-log-message';
 
@@ -62,6 +62,9 @@ export function useMeshcomDeviceCommands(
     handle: null,
     snap: null,
   });
+  // Bumped on successful `run` so an in-flight settings read that started before a
+  // mutating command (e.g. `--setgrc`) cannot commit a stale snapshot afterward.
+  const settingsGenerationRef = useRef(0);
 
   const transport = useMemo((): MeshComDeviceHandle['transport'] | null => {
     if (
@@ -100,6 +103,7 @@ export function useMeshcomDeviceCommands(
         await import('../../lib/meshcom/meshcomDeviceCommands');
       try {
         const result = await sendMeshcomDeviceCommand(handle, command);
+        settingsGenerationRef.current += 1;
         console.debug(
           '[useMeshcomDeviceCommands] sent ' +
             sanitizeLogMessage(formatMeshcomDeviceCommandForLog(result.command)),
@@ -141,6 +145,7 @@ export function useMeshcomDeviceCommands(
     }
     const startedTransport = handle.transport;
     const startedKey = connectionSettingsKey(refreshIdentityId, startedTransport);
+    const startedGeneration = settingsGenerationRef.current;
     try {
       const { refreshMeshcomDeviceSettings } =
         await import('../../lib/meshcom/refreshMeshcomDeviceSettings');
@@ -161,6 +166,14 @@ export function useMeshcomDeviceCommands(
             snap: null,
           });
         }
+        return null;
+      }
+      // A successful device command ran while this read was in flight — keep the
+      // published listen list / UI until a refresh that started after that command.
+      if (settingsGenerationRef.current !== startedGeneration) {
+        console.debug(
+          '[useMeshcomDeviceCommands] settings refresh discarded — superseded by device command',
+        );
         return null;
       }
       setSettingsByConnection({ key: startedKey, handle, snap });
