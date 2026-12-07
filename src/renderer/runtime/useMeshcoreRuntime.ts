@@ -146,6 +146,7 @@ import {
   getIdentityNode,
   getIdentityNodeMap,
 } from '../lib/identityStoreReads';
+import { discardNodeWrites } from '../lib/ingest/coalescedNodeWrites';
 import {
   attachMeshcoreIngest,
   relayInsertedMeshcoreMqttChannel,
@@ -304,7 +305,10 @@ import {
   resolveMeshcoreChannelMessageSender,
   resolveMeshcoreOutboundWireText,
 } from '../lib/meshcoreChannelText';
-import { markMeshcoreColdStoreHydrated } from '../lib/meshcoreColdStoreHydration';
+import {
+  markMeshcoreColdStoreHydrated,
+  trackMeshcoreColdStoreHydration,
+} from '../lib/meshcoreColdStoreHydration';
 import {
   buildSetAutoaddConfigFrame,
   fetchMeshcoreAutoaddConfigFromConn,
@@ -604,7 +608,10 @@ import {
   lastHeardToUnixSeconds,
   mergeMeshcoreLastHeardFromAdvert,
 } from '../lib/nodeStatus';
-import { getOfflineIdentityIdForProtocol } from '../lib/offlineProtocolIdentities';
+import {
+  claimLegacyMtMcIdentity,
+  getOfflineIdentityIdForProtocol,
+} from '../lib/offlineProtocolIdentities';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import {
@@ -659,7 +666,10 @@ import { LAST_SERIAL_PORT_KEY, persistSerialPortIdentity } from '../lib/serialPo
 import { registerMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { afterStartupDbPrune } from '../lib/startupDbPrune';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';
-import { messageRecordsToChatMessages, nodeRecordsToMeshNodeMap } from '../lib/storeRecordAdapters';
+import {
+  messageRecordsToChatMessages,
+  nodeRecordBucketToMeshNodeMap,
+} from '../lib/storeRecordAdapters';
 import {
   computeMeshcoreDmAckWaitMs,
   computeRoomPostTotalTimeoutMs,
@@ -2284,6 +2294,10 @@ export function useMeshcoreRuntime() {
       await afterStartupDbPrune();
       const hydrateId =
         resolveMeshcoreStoreIdentityId() ?? meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
+      // App skips its own claim+hydrate when this mount snapshot lands, so attribute legacy rows first.
+      const legacyClaimed = opts?.hydrateMessages
+        ? await claimLegacyMtMcIdentity('meshcore', hydrateId)
+        : true;
       const snap = await loadMeshcoreIdentityHydrationSnapshot(hydrateId);
       if (opts?.beforeCommit && !opts.beforeCommit()) return;
 
@@ -2332,8 +2346,9 @@ export function useMeshcoreRuntime() {
           );
         }
       }
-      if (opts?.hydrateMessages && storeId) {
-        // App post-prune MeshCore refresh skips only for this identity bucket.
+      if (opts?.hydrateMessages && storeId && legacyClaimed) {
+        // App post-prune MeshCore refresh skips only for this identity bucket. A failed legacy
+        // claim leaves it unmarked so App retries the claim and hydrates.
         markMeshcoreColdStoreHydrated(storeId);
       }
     },
@@ -2341,18 +2356,21 @@ export function useMeshcoreRuntime() {
   );
 
   useEffect(() => {
-    queueMicrotask(() => {
-      void reloadMeshcoreNodesFromDb({
+    const initialId =
+      resolveMeshcoreStoreIdentityId() ?? meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
+    const mountReload = Promise.resolve().then(() =>
+      reloadMeshcoreNodesFromDb({
         hydrateMessages: true,
         beforeCommit: () =>
           !skipMountDbHydrationCommitRef.current && !meshcoreNodesAppliedRef.current,
-      }).catch((e: unknown) => {
-        console.warn(
-          'mcL1194 [useMeshcoreRuntime] initial db reload failed ' + errLikeToLogString(e),
-        );
-      });
+      }),
+    );
+    void trackMeshcoreColdStoreHydration(initialId, mountReload).catch((e: unknown) => {
+      console.warn(
+        'mcL1194 [useMeshcoreRuntime] initial db reload failed ' + errLikeToLogString(e),
+      );
     });
-  }, [reloadMeshcoreNodesFromDb]);
+  }, [reloadMeshcoreNodesFromDb, resolveMeshcoreStoreIdentityId]);
 
   // Mirror self radio battery into the home MeshNode (node list + node detail); refreshContacts rebuilds from selfInfo
   useEffect(() => {
@@ -6542,6 +6560,8 @@ export function useMeshcoreRuntime() {
       const storeId = resolveMeshcoreStoreIdentityId();
       if (storeId) {
         removeNode(storeId, nodeId);
+        // Drop queued RF writes first so a flush cannot recreate the contact after the row is deleted.
+        discardNodeWrites(storeId, nodeId);
       }
       try {
         await window.electronAPI.db.deleteMeshcoreContact(meshcoreDbIdentityId(storeId), nodeId);
@@ -11584,7 +11604,7 @@ export function useMeshcoreRuntime() {
   const resolvedNodes = useMemo(() => {
     if (!meshcoreIdentityId) return nodes;
     if (!meshcoreNodesFromStore) return nodes;
-    const fromStore = nodeRecordsToMeshNodeMap(Object.values(meshcoreNodesFromStore));
+    const fromStore = nodeRecordBucketToMeshNodeMap(meshcoreNodesFromStore);
     return fromStore.size > 0 ? fromStore : nodes;
   }, [meshcoreIdentityId, nodes, meshcoreNodesFromStore]);
 

@@ -27,6 +27,18 @@ describe('useReticulumRuntime inbound LXMF catch-up wiring (source contract)', (
     expect(restartBody).toContain("await catchUpRecentInboundLxmf({ reason: 'restartStack' })");
   });
 
+  it('hydrateRawPackets drops the list update when the resume generation changed mid-fetch', () => {
+    const body = extractUseCallbackBody(SOURCE, 'hydrateRawPackets');
+    const captureAt = body.indexOf('const generation = resumeGenerationRef.current');
+    const fetchAt = body.indexOf('await useReticulumPacketStore.getState().hydrateFromSidecar()');
+    const guardAt = body.indexOf('if (resumeGenerationRef.current !== generation) return;');
+    const setAt = body.indexOf('setRawPackets(');
+    expect(captureAt).toBeGreaterThan(-1);
+    expect(captureAt).toBeLessThan(fetchAt);
+    expect(fetchAt).toBeLessThan(guardAt);
+    expect(guardAt).toBeLessThan(setAt);
+  });
+
   it('restartStack soft-restarts via proxyPost without stop/start SIGTERM', () => {
     const restartBody = extractUseCallbackBody(SOURCE, 'restartStackOnce');
     expect(restartBody).toContain("proxyPost('/api/v1/stack/restart'");

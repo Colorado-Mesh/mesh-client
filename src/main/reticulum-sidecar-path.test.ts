@@ -1,4 +1,3 @@
-import { spawnSync } from 'child_process';
 import { app } from 'electron';
 import { EventEmitter } from 'events';
 import fs from 'fs';
@@ -22,7 +21,6 @@ const spawnMock = vi.fn();
 
 vi.mock('child_process', () => ({
   spawn: (...args: unknown[]) => spawnMock(...args),
-  spawnSync: vi.fn(() => ({ status: 0, stdout: '', stderr: '' })),
 }));
 
 import {
@@ -32,6 +30,7 @@ import {
   formatReticulumCargoBuildError,
   hasRsstackWorkspace,
   newestReticulumSidecarSourceMtimeMs,
+  resetSidecarBinaryFeatureCacheForTests,
   resolveSidecarBinaryPath,
   RETICULUM_SIDECAR_CARGO_BUILD_TIMEOUT_MS,
   reticulumCargoStderrMissingPacketTap,
@@ -48,6 +47,8 @@ describe('reticulum-sidecar-path', () => {
 
   afterEach(() => {
     spawnMock.mockReset();
+    resetSidecarBinaryFeatureCacheForTests();
+    vi.restoreAllMocks();
     vi.mocked(app.getAppPath).mockReturnValue('/virtual/app');
     vi.useRealTimers();
     if (tmpDir) {
@@ -87,7 +88,7 @@ describe('reticulum-sidecar-path', () => {
     expect(resolveSidecarBinaryPath()).toBe(bundled);
   });
 
-  it('sidecarBinaryIsStale returns true when Rust source is newer than binary', () => {
+  it('sidecarBinaryIsStale returns true when Rust source is newer than binary', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-reticulum-stale-'));
     const projectDir = path.join(tmpDir, 'reticulum-sidecar');
     const srcDir = path.join(projectDir, 'src');
@@ -103,8 +104,8 @@ describe('reticulum-sidecar-path', () => {
     const future = Date.now() + 60_000;
     fs.utimesSync(path.join(srcDir, 'main.rs'), future / 1000, future / 1000);
 
-    expect(sidecarBinaryIsStale(binary, projectDir)).toBe(true);
-    expect(newestReticulumSidecarSourceMtimeMs(projectDir)).toBeGreaterThan(
+    await expect(sidecarBinaryIsStale(binary, projectDir)).resolves.toBe(true);
+    await expect(newestReticulumSidecarSourceMtimeMs(projectDir)).resolves.toBeGreaterThan(
       fs.statSync(binary).mtimeMs,
     );
   });
@@ -140,7 +141,7 @@ describe('reticulum-sidecar-path', () => {
     expect(sidecarCargoBuildArgs(projectDir)).toEqual(['build']);
   });
 
-  it('ensureRsReticulumPatches runs the patch script through bash (works without +x and on Windows)', () => {
+  it('ensureRsReticulumPatches runs the patch script asynchronously through bash (works without +x and on Windows)', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-reticulum-patches-'));
     const meshRoot = path.join(tmpDir, 'mesh-client');
     const projectDir = path.join(meshRoot, 'reticulum-sidecar');
@@ -154,31 +155,84 @@ describe('reticulum-sidecar-path', () => {
     fs.mkdirSync(path.dirname(scriptPath), { recursive: true });
     // Deliberately not executable: the old direct spawn needed +x.
     fs.writeFileSync(scriptPath, 'exit 0\n', { mode: 0o644 });
-    vi.mocked(spawnSync).mockClear();
 
-    ensureRsReticulumPatches(projectDir);
+    spawnMock.mockImplementationOnce(() => {
+      const proc = new EventEmitter() as EventEmitter & {
+        stdout: EventEmitter;
+        stderr: EventEmitter;
+      };
+      proc.stdout = new EventEmitter();
+      proc.stderr = new EventEmitter();
+      setImmediate(() => {
+        proc.emit('exit', 0);
+      });
+      return proc;
+    });
 
-    expect(spawnSync).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(spawnSync).mock.calls[0]?.[0]).toBe('bash');
-    expect(vi.mocked(spawnSync).mock.calls[0]?.[1]).toEqual([path.resolve(scriptPath)]);
+    await ensureRsReticulumPatches(projectDir);
+
+    expect(spawnMock).toHaveBeenCalledTimes(1);
+    expect(spawnMock.mock.calls[0]?.[0]).toBe('bash');
+    expect(spawnMock.mock.calls[0]?.[1]).toEqual([path.resolve(scriptPath)]);
   });
 
-  it('sidecarBinaryLacksRnsBle detects sidecars built without rns-ble', () => {
+  it('ensureRsReticulumPatches prefixes spawn errors and keeps the original as cause', async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-reticulum-patches-err-'));
+    const meshRoot = path.join(tmpDir, 'mesh-client');
+    const projectDir = path.join(meshRoot, 'reticulum-sidecar');
+    const stackRoot = path.join(meshRoot, '.rsstack');
+    fs.mkdirSync(path.join(stackRoot, 'rsReticulum', 'crates', 'rns-runtime'), { recursive: true });
+    fs.mkdirSync(path.join(stackRoot, 'rsLXMF', 'crates', 'lxmf-core'), { recursive: true });
+    fs.writeFileSync(path.join(stackRoot, 'rsReticulum/crates/rns-runtime/Cargo.toml'), '');
+    fs.writeFileSync(path.join(stackRoot, 'rsLXMF/crates/lxmf-core/Cargo.toml'), '');
+    fs.mkdirSync(projectDir, { recursive: true });
+    const scriptPath = path.join(meshRoot, 'scripts', 'ensure-rsReticulum-patches.sh');
+    fs.mkdirSync(path.dirname(scriptPath), { recursive: true });
+    fs.writeFileSync(scriptPath, 'exit 0\n');
+
+    const spawnErr = Object.assign(new Error('spawn bash ENOENT'), { code: 'ENOENT' });
+    spawnMock.mockImplementationOnce(() => {
+      const proc = new EventEmitter() as EventEmitter & {
+        stdout: EventEmitter;
+        stderr: EventEmitter;
+      };
+      proc.stdout = new EventEmitter();
+      proc.stderr = new EventEmitter();
+      setImmediate(() => {
+        proc.emit('error', spawnErr);
+      });
+      return proc;
+    });
+
+    const err = await ensureRsReticulumPatches(projectDir).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe('RETICULUM_RNS_PATCH_APPLY_FAILED: spawn bash ENOENT');
+    expect((err as Error).cause).toBe(spawnErr);
+  });
+
+  it('sidecarBinaryLacksRnsBle detects sidecars built without rns-ble', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-reticulum-ble-'));
     const binary = path.join(tmpDir, sidecarBinaryName());
     fs.writeFileSync(binary, 'rns-ble feature not enabled in this build');
-    expect(sidecarBinaryLacksRnsBle(binary)).toBe(true);
+    await expect(sidecarBinaryLacksRnsBle(binary)).resolves.toBe(true);
     fs.writeFileSync(binary, 'ble_peer runtime linked');
-    expect(sidecarBinaryLacksRnsBle(binary)).toBe(false);
+    await expect(sidecarBinaryLacksRnsBle(binary)).resolves.toBe(false);
   });
 
-  it('sidecarBinaryLacksRnsStack detects stub-only binaries', () => {
+  it('sidecarBinaryLacksRnsStack detects stub-only binaries and memoizes unchanged stat', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-reticulum-stub-'));
     const binary = path.join(tmpDir, sidecarBinaryName());
     fs.writeFileSync(binary, 'stub-sidecar-no-network-stack');
-    expect(sidecarBinaryLacksRnsStack(binary)).toBe(true);
+    await expect(sidecarBinaryLacksRnsStack(binary)).resolves.toBe(true);
+
     fs.writeFileSync(binary, 'stub-sidecar-with-rns_runtime-linked');
-    expect(sidecarBinaryLacksRnsStack(binary)).toBe(false);
+    const createReadStreamSpy = vi.spyOn(fs, 'createReadStream');
+    await expect(sidecarBinaryLacksRnsStack(binary)).resolves.toBe(false);
+    await expect(sidecarBinaryLacksRnsBle(binary)).resolves.toBe(false);
+    expect(createReadStreamSpy).toHaveBeenCalledTimes(1);
   });
 
   it('reticulumCargoStderrMissingPacketTap detects register_packet_tap build failures', () => {
@@ -248,8 +302,9 @@ describe('reticulum-sidecar-path', () => {
       },
     });
 
-    await Promise.resolve();
-    expect(buildStarted).toBe(true);
+    await vi.waitFor(() => {
+      expect(buildStarted).toBe(true);
+    });
     const pending = await Promise.race([
       ensurePromise.then(() => 'done' as const),
       new Promise<'pending'>((resolve) =>

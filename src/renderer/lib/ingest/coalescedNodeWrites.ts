@@ -43,6 +43,11 @@ interface IdentityPending {
 const pendingByIdentity = new Map<IdentityId, IdentityPending>();
 /** Drained buckets still applying to the store / DB — readable until flushSnapshot finishes. */
 const inFlightByIdentity = new Map<IdentityId, IdentityPending>();
+/**
+ * Nodes deleted locally. Their queued and in-flight snapshots must not recreate them in the store
+ * or SQLite. Cleared when a new write for the same node arrives (packets after deletion are kept).
+ */
+const discardedByIdentity = new Map<IdentityId, Set<number>>();
 let coalesceTimer: ReturnTimeout | undefined;
 let flushing = false;
 let capWarned = false;
@@ -79,6 +84,34 @@ function clearTimer(): void {
   coalesceTimer = undefined;
 }
 
+function clearDiscarded(identityId: IdentityId, nodeId: number): void {
+  discardedByIdentity.get(identityId)?.delete(nodeId);
+}
+
+function isDiscarded(identityId: IdentityId, nodeId: number): boolean {
+  return discardedByIdentity.get(identityId)?.has(nodeId) === true;
+}
+
+/**
+ * Drop every queued and in-flight write for `nodeId` and block any snapshot already drained from
+ * flushing it. Call before deleting the node from SQLite; a later enqueue or commit for the same
+ * node clears the block.
+ */
+export function discardNodeWrites(identityId: IdentityId, nodeId: number): void {
+  for (const bucket of [pendingByIdentity.get(identityId), inFlightByIdentity.get(identityId)]) {
+    if (!bucket) continue;
+    bucket.records.delete(nodeId);
+    bucket.persistTodos.delete(nodeId);
+    bucket.onFlushByNode.delete(nodeId);
+  }
+  let set = discardedByIdentity.get(identityId);
+  if (!set) {
+    set = new Set();
+    discardedByIdentity.set(identityId, set);
+  }
+  set.add(nodeId);
+}
+
 /** Queue a full NodeRecord for `identityId`/`record.nodeId`. Last write wins for that key. */
 export function enqueueNodeWrite(
   identityId: IdentityId,
@@ -87,6 +120,7 @@ export function enqueueNodeWrite(
 ): void {
   const persist = opts?.persist !== false;
   const bucket = ensureBucket(identityId);
+  clearDiscarded(identityId, record.nodeId);
   bucket.records.set(record.nodeId, record);
   if (persist) bucket.persistTodos.add(record.nodeId);
   if (opts?.onFlushNode) bucket.onFlushByNode.set(record.nodeId, opts.onFlushNode);
@@ -120,6 +154,19 @@ export function peekPendingNodeRecord(
     pendingByIdentity.get(identityId)?.records.get(nodeId) ??
     inFlightByIdentity.get(identityId)?.records.get(nodeId)
   );
+}
+
+/**
+ * Apply `record` to the store now. A queued or in-flight snapshot for the same node predates
+ * this commit, so `record` is re-queued behind it — otherwise that flush would revert the commit.
+ * Persistence stays with the caller.
+ */
+export function commitNodeRecordNow(identityId: IdentityId, record: NodeRecord): void {
+  clearDiscarded(identityId, record.nodeId);
+  upsertNodeRecordsForIdentity(identityId, [record]);
+  if (peekPendingNodeRecord(identityId, record.nodeId)) {
+    enqueueNodeWrite(identityId, record, { persist: false });
+  }
 }
 
 /** True when a persist flush is queued or still applying for this node. */
@@ -201,6 +248,7 @@ function reconcilePendingRecordWithStore(identityId: IdentityId, pending: NodeRe
 function buildPersistMeshNodes(identityId: IdentityId, nodeIds: readonly number[]): MeshNode[] {
   const meshNodes: MeshNode[] = [];
   for (const nodeId of nodeIds) {
+    if (isDiscarded(identityId, nodeId)) continue;
     const pending = peekPendingNodeRecord(identityId, nodeId);
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- identity bucket may be absent at runtime
     const storeRecord = useNodeStore.getState().nodes[identityId]?.[nodeId];
@@ -258,6 +306,7 @@ async function flushSnapshot(snapshot: Map<IdentityId, IdentityPending>): Promis
   for (const [identityId, bucket] of snapshot) {
     const reconciledByNode = new Map<number, NodeRecord>();
     for (const record of bucket.records.values()) {
+      if (isDiscarded(identityId, record.nodeId)) continue;
       reconciledByNode.set(record.nodeId, reconcilePendingRecordWithStore(identityId, record));
     }
     const records = [...reconciledByNode.values()];
@@ -271,7 +320,7 @@ async function flushSnapshot(snapshot: Map<IdentityId, IdentityPending>): Promis
       onFlush(nodeRecordToMeshNode(record));
     }
 
-    const persistIds = [...bucket.persistTodos];
+    const persistIds = [...bucket.persistTodos].filter((id) => !isDiscarded(identityId, id));
     if (persistIds.length === 0) continue;
     for (let i = 0; i < persistIds.length; i += NODE_BATCH_IPC_CHUNK_ROWS) {
       const chunkIds = persistIds.slice(i, i + NODE_BATCH_IPC_CHUNK_ROWS);
@@ -310,6 +359,7 @@ export function resetCoalescedNodeWritesForTests(): void {
   clearTimer();
   pendingByIdentity.clear();
   inFlightByIdentity.clear();
+  discardedByIdentity.clear();
   flushing = false;
   capWarned = false;
   persistDropWarned = false;

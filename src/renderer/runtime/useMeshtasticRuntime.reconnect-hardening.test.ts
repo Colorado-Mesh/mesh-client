@@ -496,6 +496,26 @@ describe('useMeshtasticRuntime reconnect hardening (regression)', () => {
     );
   });
 
+  it('commits identity-bound MQTT onNodeUpdate as one record without a deferred snapshot queue', () => {
+    const start = SOURCE.indexOf('window.electronAPI.mqtt.onNodeUpdate(');
+    expect(start).toBeGreaterThan(-1);
+    const body = SOURCE.slice(start, SOURCE.indexOf('window.electronAPI.mqtt.onMessage(', start));
+    expect(body).toContain('getIdentityNode(mqttIdentityId, nodeUpdate.node_id)');
+    // Behavior (pending RF snapshot cannot revert the commit) is covered in coalescedNodeWrites.test.ts.
+    expect(body).toContain('commitNodeRecordNow(mqttIdentityId, meshNodeToNodeRecord(node))');
+    // A queued full-record snapshot can clobber later RF fields or resurrect deleted nodes.
+    expect(body).not.toContain('enqueueNodeWrite(');
+  });
+
+  it('discards queued node writes before deleting the row in deleteNode', () => {
+    // Behavior (queued and drained snapshots cannot recreate the node) is covered in
+    // coalescedNodeWrites.test.ts; this pins the ordering in the runtime.
+    const body = extractUseCallbackBody(SOURCE, 'deleteNode');
+    const discardIdx = body.indexOf('discardNodeWrites(storeId, nodeId)');
+    expect(discardIdx).toBeGreaterThan(-1);
+    expect(discardIdx).toBeLessThan(body.indexOf('window.electronAPI.db.deleteNode(nodeId)'));
+  });
+
   it('refreshNodesFromDb guards identity and reconnect generation before applying', () => {
     const refreshBody = extractUseCallbackBody(SOURCE, 'refreshNodesFromDb');
     expect(refreshBody).toContain('storeIdAtStart');

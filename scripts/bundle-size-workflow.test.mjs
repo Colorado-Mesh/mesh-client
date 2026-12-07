@@ -454,6 +454,10 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/reticulum-sidecar-dev-ensure.ts'),
+            ['export async function ensureDevSidecarBinaryImpl() {}', ''].join('\n'),
+          );
           const meshcoreAdapterPad = 'x'.repeat(400);
           fs.writeFileSync(
             path.join(fixture, 'src/main/meshcore-mqtt-adapter.ts'),

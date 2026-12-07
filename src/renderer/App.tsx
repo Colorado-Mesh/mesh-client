@@ -129,7 +129,10 @@ import {
   writeMeshcoreContactsFullAlarmDismissed,
 } from '@/renderer/lib/meshcore/meshcoreContactCapacityPush';
 import { isMeshcoreTcpOpenHopDeadAccepted } from '@/renderer/lib/meshcore/meshcoreTcpInitBurst';
-import { hasMeshcoreColdStoreHydrated } from '@/renderer/lib/meshcoreColdStoreHydration';
+import {
+  awaitMeshcoreColdStoreHydrationIfInFlight,
+  hasMeshcoreColdStoreHydrated,
+} from '@/renderer/lib/meshcoreColdStoreHydration';
 import { meshcoreConfiguredChannelIndexSet } from '@/renderer/lib/meshcoreConfiguredChatChannels';
 import { persistMeshcoreSelfNodeId } from '@/renderer/lib/meshcoreLastSelfNodeId';
 import { resolveMeshcoreOwnNodeIdSet } from '@/renderer/lib/meshcoreOwnNodeIds';
@@ -300,6 +303,7 @@ import {
   NomadNetworkPanel,
   PacketDistributionPanel,
   PeerGraphPanel,
+  preloadAppPanel,
   RadioPanel,
   RawPacketLogPanel,
   RepeatersPanel,
@@ -527,18 +531,12 @@ import {
   scheduleReticulumVacuumIfNeeded,
 } from './lib/startupDbPrune';
 import { MESH_PROTOCOL_STORAGE_KEY } from './lib/storedMeshProtocol';
-import { nodeRecordsToMeshNodeMap } from './lib/storeRecordAdapters';
+import { nodeRecordBucketToMeshNodeMap } from './lib/storeRecordAdapters';
 import { TAB_SLOT_IDS, type TabSlotId } from './lib/tabSlotIds';
 import { applyThemeColors, consumeThemeColorResetNotice, loadThemeColors } from './lib/themeColors';
 import { applyThemeSurface, loadThemeSurfaceId } from './lib/themePresets';
 import { RETICULUM_NO_PROPAGATION_TOAST_DURATION_MS } from './lib/timeConstants';
-import type {
-  ChatMessage,
-  ConfigTargetContext,
-  DeviceState,
-  MeshNode,
-  MeshProtocol,
-} from './lib/types';
+import type { ChatMessage, ConfigTargetContext, DeviceState, MeshProtocol } from './lib/types';
 import { REGISTERED_MESH_PROTOCOLS } from './lib/types';
 import { isUnifiedInboxShortcut } from './lib/unifiedInbox';
 import { setVisibleMeshProtocol } from './lib/visibleMeshProtocolStore';
@@ -1352,18 +1350,18 @@ function AppContent() {
   });
   const reticulumUiMessages = useProtocolChatMessages('reticulum', reticulumIdentityId);
   const meshcomUiMessages = useProtocolChatMessages('meshcom', meshcomIdentityId);
-  const meshtasticUiNodes = useMemo(() => {
-    if (!meshtasticNodesById) return new Map<number, MeshNode>();
-    return nodeRecordsToMeshNodeMap(Object.values(meshtasticNodesById));
-  }, [meshtasticNodesById]);
-  const meshcoreUiNodes = useMemo(() => {
-    if (!meshcoreNodesById) return new Map<number, MeshNode>();
-    return nodeRecordsToMeshNodeMap(Object.values(meshcoreNodesById));
-  }, [meshcoreNodesById]);
-  const meshcomUiNodes = useMemo(() => {
-    if (!meshcomNodesById) return new Map<number, MeshNode>();
-    return nodeRecordsToMeshNodeMap(Object.values(meshcomNodesById));
-  }, [meshcomNodesById]);
+  const meshtasticUiNodes = useMemo(
+    () => nodeRecordBucketToMeshNodeMap(meshtasticNodesById),
+    [meshtasticNodesById],
+  );
+  const meshcoreUiNodes = useMemo(
+    () => nodeRecordBucketToMeshNodeMap(meshcoreNodesById),
+    [meshcoreNodesById],
+  );
+  const meshcomUiNodes = useMemo(
+    () => nodeRecordBucketToMeshNodeMap(meshcomNodesById),
+    [meshcomNodesById],
+  );
   const meshcoreRadioSignature = useIdentityStore((s) =>
     meshcoreIdentityId ? s.identities[meshcoreIdentityId]?.signature : undefined,
   );
@@ -1483,10 +1481,10 @@ function AppContent() {
   const reticulumNodesById = useNodeStore((s) =>
     reticulumIdentityId ? s.nodes[reticulumIdentityId] : undefined,
   );
-  const reticulumUiNodes = useMemo(() => {
-    if (!reticulumNodesById) return new Map<number, MeshNode>();
-    return nodeRecordsToMeshNodeMap(Object.values(reticulumNodesById));
-  }, [reticulumNodesById]);
+  const reticulumUiNodes = useMemo(
+    () => nodeRecordBucketToMeshNodeMap(reticulumNodesById),
+    [reticulumNodesById],
+  );
   const reticulumPathPeerCount = useReticulumPeerStore((s) =>
     protocol === 'reticulum' ? s.peers.size : 0,
   );
@@ -1563,6 +1561,11 @@ function AppContent() {
       if (cancelled || shouldSkipProtocol(p)) return false;
       const id = identityByProtocol[p];
       if (!id) return false;
+      if (p === 'meshcore' && (await awaitMeshcoreColdStoreHydrationIfInFlight(id))) {
+        hydratedProtocolsRef.current.add(p);
+        return false;
+      }
+      if (cancelled || shouldSkipProtocol(p)) return false;
       hydratedProtocolsRef.current.add(p);
       try {
         await refreshByProtocol[p]();
@@ -1587,6 +1590,15 @@ function AppContent() {
       idleTimeout = setTimeout(run, 0);
     };
 
+    const waitIdle = (): Promise<void> =>
+      new Promise((resolve) => {
+        scheduleIdle(() => {
+          idleId = undefined;
+          idleTimeout = undefined;
+          resolve();
+        });
+      });
+
     void (async () => {
       const activeProtocol = hydrateActiveProtocolRef.current;
       const others = REGISTERED_MESH_PROTOCOLS.filter((p) => p !== activeProtocol);
@@ -1596,15 +1608,14 @@ function AppContent() {
       if (didActive) {
         markLaunchMilestone('activeHydrateDone');
       }
-      scheduleIdle(() => {
-        void (async () => {
-          for (const p of others) {
-            if (cancelled) return;
-            await hydrateOne(p);
-          }
-          if (!cancelled) markLaunchMilestone('inactiveHydrateDone');
-        })();
-      });
+      for (const p of others) {
+        if (cancelled) return;
+        if (shouldSkipProtocol(p) || !identityByProtocol[p]) continue;
+        await waitIdle();
+        if (cancelled) return;
+        await hydrateOne(p);
+      }
+      if (!cancelled) markLaunchMilestone('inactiveHydrateDone');
     })();
     return () => {
       cancelled = true;
@@ -3019,6 +3030,13 @@ function AppContent() {
   const [settingSearchEntries, setSettingSearchEntries] = useState<
     readonly SettingSearchEntry[] | null
   >(null);
+  // Warm AppPanel right after first paint so opening App settings during radio startup never hangs on chunk Suspense.
+  useEffect(() => {
+    void preloadAppPanel().catch((err: unknown) => {
+      console.debug('[App] AppPanel preload ' + errLikeToLogString(err));
+    });
+  }, []);
+
   // Loads on mount; a failed chunk load retries the next time the launcher opens.
   useEffect(() => {
     if (settingSearchEntries) return;

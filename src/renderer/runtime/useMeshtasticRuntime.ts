@@ -161,6 +161,7 @@ import {
   getIdentityNode,
   getIdentityNodeMap,
 } from '../lib/identityStoreReads';
+import { commitNodeRecordNow, discardNodeWrites } from '../lib/ingest/coalescedNodeWrites';
 import type { MeshtasticIngestSession } from '../lib/ingest/meshtasticIngest';
 import { rehydrateMeshtasticConnectionParamsFromStorage } from '../lib/lastConnectionStorage';
 import { isLoraSenderBlocked } from '../lib/loraBlocklist';
@@ -310,7 +311,7 @@ import {
   messageRecordsToChatMessages,
   messageRecordToChatMessage,
   neighborInfoEventsToRecordMap,
-  nodeRecordsToMeshNodeMap,
+  nodeRecordBucketToMeshNodeMap,
   traceRouteEventsToResultsMap,
   waypointEventsToMeshWaypointMap,
 } from '../lib/storeRecordAdapters';
@@ -1882,10 +1883,12 @@ export function useMeshtasticRuntime() {
         });
       }
 
-      let mqttNodeToPersist: MeshNode | undefined;
-      updateNodes((prev) => {
-        const existing = prev.get(nodeUpdate.node_id) ?? emptyNode(nodeUpdate.node_id);
-        const updated = new Map(prev);
+      const mqttIdentityId =
+        meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
+      let updatedMqttNode: MeshNode | undefined;
+      if (mqttIdentityId) {
+        const existing =
+          getIdentityNode(mqttIdentityId, nodeUpdate.node_id) ?? emptyNode(nodeUpdate.node_id);
         const node = buildMeshtasticMqttNode({
           existing,
           update: nodeUpdate,
@@ -1893,12 +1896,30 @@ export function useMeshtasticRuntime() {
           isActiveVirtualIdentity:
             !deviceRef.current && nodeUpdate.node_id === virtualNodeIdRef.current,
         });
-        updated.set(nodeUpdate.node_id, node);
-        mqttNodeToPersist = node;
-        return updated;
-      });
-      if (mqttNodeToPersist) persistMeshtasticNode(mqttNodeToPersist);
-      const updatedMqttNode = getIdentityNode(meshtasticIdentityIdRef.current, nodeUpdate.node_id);
+        // Commit now rather than via the coalesced queue: a deferred full-record snapshot would
+        // overwrite newer RF fields at flush and could resurrect a node deleted in the window.
+        commitNodeRecordNow(mqttIdentityId, meshNodeToNodeRecord(node));
+        persistMeshtasticNode(node);
+        updatedMqttNode = node;
+      } else {
+        let mqttNodeToPersist: MeshNode | undefined;
+        updateNodes((prev) => {
+          const existing = prev.get(nodeUpdate.node_id) ?? emptyNode(nodeUpdate.node_id);
+          const updated = new Map(prev);
+          const node = buildMeshtasticMqttNode({
+            existing,
+            update: nodeUpdate,
+            heardViaRF: rfHeardNodeIds.current.has(nodeUpdate.node_id),
+            isActiveVirtualIdentity:
+              !deviceRef.current && nodeUpdate.node_id === virtualNodeIdRef.current,
+          });
+          updated.set(nodeUpdate.node_id, node);
+          mqttNodeToPersist = node;
+          updatedMqttNode = node;
+          return updated;
+        });
+        if (mqttNodeToPersist) persistMeshtasticNode(mqttNodeToPersist);
+      }
       if (updatedMqttNode && getStoredMeshProtocol() === 'meshtastic') {
         useDiagnosticsStore
           .getState()
@@ -4842,11 +4863,13 @@ export function useMeshtasticRuntime() {
       clearVirtualNodeId();
       virtualNodeIdRef.current = getOrCreateVirtualNodeId();
     }
+    const storeId = meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
+    // Drop queued radio and MQTT writes before the row is deleted, so a flush cannot recreate it.
+    if (storeId) discardNodeWrites(storeId, nodeId);
     await window.electronAPI.db.deleteNode(nodeId);
     console.debug(
       `[useMeshtasticRuntime] deleteNode: removed 0x${nodeId.toString(16).toUpperCase()} from memory`,
     );
-    const storeId = meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
     if (storeId) {
       removeNode(storeId, nodeId);
     } else {
@@ -5326,7 +5349,7 @@ export function useMeshtasticRuntime() {
     if (!meshtasticIdentityId) return nodes;
     if (!meshtasticNodesFromStore) return nodes;
     // Empty store is valid (e.g. after delete); do not fall back to stale hook-local Map.
-    return nodeRecordsToMeshNodeMap(Object.values(meshtasticNodesFromStore));
+    return nodeRecordBucketToMeshNodeMap(meshtasticNodesFromStore);
   }, [meshtasticIdentityId, nodes, meshtasticNodesFromStore]);
 
   const resolvedTraceRouteResults = useMemo(() => {

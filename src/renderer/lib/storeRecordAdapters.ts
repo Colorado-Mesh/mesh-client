@@ -277,9 +277,22 @@ export function nodeRecordToMeshNode(record: NodeRecord): MeshNode {
   };
 }
 
-/** Module cache for structural sharing across consecutive exports (App.tsx node map). */
-let prevNodeMapExport: Map<number, MeshNode> | null = null;
-let prevNodeRecordSnapshot: Map<number, NodeRecord> | null = null;
+/**
+ * `NodeRecord` objects and identity buckets (`Record<number, NodeRecord>`) are immutable once
+ * written to `nodeStore` (every upsert spreads a fresh record and a fresh identity bucket).
+ * WeakMaps turn repeated multi-protocol exports from O(n) into O(1) for unchanged buckets and
+ * O(changed rows) when a single node updates, while a bounded multi-slot snapshot ring preserves
+ * shallow-equal structural sharing across all 4 protocols without cross-protocol eviction.
+ */
+let meshNodeByRecord = new WeakMap<NodeRecord, MeshNode>();
+let meshNodeMapByBucket = new WeakMap<Record<number, NodeRecord>, Map<number, MeshNode>>();
+
+const MAX_NODE_MAP_EXPORT_SLOTS = 8;
+interface NodeMapExportSlot {
+  map: Map<number, MeshNode>;
+  snapshot: Map<number, NodeRecord>;
+}
+let nodeMapExportSlots: NodeMapExportSlot[] = [];
 
 /** Scalar fields that participate in structural sharing for the App node map. */
 const NODE_RECORD_COMPARE_KEYS = [
@@ -348,19 +361,51 @@ const NODE_RECORD_COMPARE_KEYS = [
 ] as const satisfies readonly (keyof NodeRecord)[];
 
 function nodeRecordsShallowEqual(a: NodeRecord, b: NodeRecord): boolean {
+  if (a === b) return true;
   return NODE_RECORD_COMPARE_KEYS.every((key) => a[key] === b[key]);
+}
+
+export function nodeRecordToMeshNodeCached(record: NodeRecord): MeshNode {
+  const cached = meshNodeByRecord.get(record);
+  if (cached) return cached;
+  const node = nodeRecordToMeshNode(record);
+  meshNodeByRecord.set(record, node);
+  return node;
 }
 
 /** Reset export cache (tests only). */
 export function resetNodeRecordsToMeshNodeMapCacheForTests(): void {
-  prevNodeMapExport = null;
-  prevNodeRecordSnapshot = null;
+  meshNodeByRecord = new WeakMap<NodeRecord, MeshNode>();
+  meshNodeMapByBucket = new WeakMap<Record<number, NodeRecord>, Map<number, MeshNode>>();
+  nodeMapExportSlots = [];
+}
+
+function findMatchingNodeMapSlot(records: readonly NodeRecord[]): number {
+  for (let i = 0; i < nodeMapExportSlots.length; i++) {
+    const slot = nodeMapExportSlots[i];
+    if (slot.map.size !== records.length) continue;
+    if (records.length === 0 || slot.snapshot.has(records[0].nodeId)) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function rememberNodeMapSlot(slotIndex: number, slot: NodeMapExportSlot): void {
+  if (slotIndex >= 0) {
+    nodeMapExportSlots.splice(slotIndex, 1);
+  } else if (nodeMapExportSlots.length >= MAX_NODE_MAP_EXPORT_SLOTS) {
+    nodeMapExportSlots.pop();
+  }
+  nodeMapExportSlots.unshift(slot);
 }
 
 export function nodeRecordsToMeshNodeMap(records: NodeRecord[]): Map<number, MeshNode> {
-  const prevMap = prevNodeMapExport;
-  const prevSnapshot = prevNodeRecordSnapshot;
-  if (prevMap && prevSnapshot && prevMap.size === records.length) {
+  const slotIndex = findMatchingNodeMapSlot(records);
+  if (slotIndex >= 0) {
+    const slot = nodeMapExportSlots[slotIndex];
+    const prevMap = slot.map;
+    const prevSnapshot = slot.snapshot;
     let reuseEntireMap = true;
     const next = new Map<number, MeshNode>();
     for (const record of records) {
@@ -370,23 +415,45 @@ export function nodeRecordsToMeshNodeMap(records: NodeRecord[]): Map<number, Mes
         next.set(record.nodeId, prevNode);
       } else {
         reuseEntireMap = false;
-        next.set(record.nodeId, nodeRecordToMeshNode(record));
+        next.set(record.nodeId, nodeRecordToMeshNodeCached(record));
       }
     }
     if (reuseEntireMap) {
+      if (slotIndex > 0) {
+        rememberNodeMapSlot(slotIndex, slot);
+      }
       return prevMap;
     }
-    prevNodeMapExport = next;
-    prevNodeRecordSnapshot = new Map(records.map((r) => [r.nodeId, r]));
+    rememberNodeMapSlot(slotIndex, {
+      map: next,
+      snapshot: new Map(records.map((r) => [r.nodeId, r])),
+    });
     return next;
   }
   const map = new Map<number, MeshNode>();
   for (const record of records) {
-    map.set(record.nodeId, nodeRecordToMeshNode(record));
+    map.set(record.nodeId, nodeRecordToMeshNodeCached(record));
   }
-  prevNodeMapExport = map;
-  prevNodeRecordSnapshot = new Map(records.map((r) => [r.nodeId, r]));
+  rememberNodeMapSlot(-1, {
+    map,
+    snapshot: new Map(records.map((r) => [r.nodeId, r])),
+  });
   return map;
+}
+
+/**
+ * O(1) cached export for an immutable `nodeStore` identity bucket (`s.nodes[identityId]`).
+ * Avoids `Object.values(byId)` and per-node scans whenever the bucket reference is unchanged.
+ */
+export function nodeRecordBucketToMeshNodeMap(
+  byId: Record<number, NodeRecord> | undefined,
+): Map<number, MeshNode> {
+  if (!byId) return new Map<number, MeshNode>();
+  const cached = meshNodeMapByBucket.get(byId);
+  if (cached) return cached;
+  const next = nodeRecordsToMeshNodeMap(Object.values(byId));
+  meshNodeMapByBucket.set(byId, next);
+  return next;
 }
 
 export function meshNodeToNodeRecord(node: MeshNode): NodeRecord {

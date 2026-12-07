@@ -19,10 +19,18 @@ function errorMessageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export default function LocalApiSettingsSection() {
+export interface LocalApiSettingsSectionProps {
+  /** When false (collapsed in AppPanel), defer initial `localApi.getStatus()` until opened. */
+  open?: boolean;
+}
+
+export default function LocalApiSettingsSection({
+  open = true,
+}: LocalApiSettingsSectionProps = {}) {
   const { t } = useTranslation();
   const id = useId();
   const [status, setStatus] = useState<LocalApiStatus | null>(null);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [busy, setBusy] = useState(false);
   const [portInput, setPortInput] = useState(String(LOCAL_API_DEFAULT_PORT));
   const [userId, setUserId] = useState('');
@@ -32,6 +40,7 @@ export default function LocalApiSettingsSection() {
   const refresh = useCallback(async () => {
     try {
       const next = await window.electronAPI.localApi.getStatus();
+      setHasLoadedOnce(true);
       setStatus(next);
       setPortInput(String(next.port));
       if (next.userId) setUserId(next.userId);
@@ -41,11 +50,13 @@ export default function LocalApiSettingsSection() {
   }, []);
 
   useEffect(() => {
+    if (!open || hasLoadedOnce) return;
     let cancelled = false;
     void (async () => {
       try {
         const next = await window.electronAPI.localApi.getStatus();
         if (cancelled) return;
+        setHasLoadedOnce(true);
         setStatus(next);
         setPortInput(String(next.port));
         if (next.userId) setUserId(next.userId);
@@ -56,7 +67,7 @@ export default function LocalApiSettingsSection() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [open, hasLoadedOnce]);
 
   const portNum = clampTcpPort(portInput, LOCAL_API_DEFAULT_PORT);
   const portValid = portNum >= TCP_PORT_MIN && portNum <= TCP_PORT_MAX;

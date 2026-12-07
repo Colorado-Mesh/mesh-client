@@ -72,6 +72,7 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
   wardriveFallback: path.join(projectRoot, 'dist-electron/main/wardrive-handlers-fallback.js'),
   meshProfile: path.join(projectRoot, 'dist-electron/main/mesh-profile-handlers.js'),
   localApi: path.join(projectRoot, 'dist-electron/main/local-api-handlers.js'),
+  reticulumDevEnsure: path.join(projectRoot, 'dist-electron/main/reticulum-sidecar-dev-ensure.js'),
 };
 
 /** @param {Record<string, string>} paths @param {typeof fs.statSync} [statSync] */

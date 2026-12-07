@@ -133,6 +133,30 @@ describe('bootstrapMeshProfiles', () => {
     await expect(whenMeshProfilesBootstrapped()).resolves.toBeUndefined();
   });
 
+  it('hydrates Meshtastic and MeshCore travel stores concurrently at launch', async () => {
+    vi.mocked(window.electronAPI.appSettings.getAll).mockResolvedValue({
+      'meshProfiles.activeId': 'travel',
+    });
+    let releaseMt!: () => void;
+    const mtGate = new Promise<void>((resolve) => {
+      releaseMt = resolve;
+    });
+    vi.mocked(hydrateIdentityStoresFromDb).mockImplementation((protocol) => {
+      if (protocol === 'meshtastic') return mtGate;
+      return Promise.resolve();
+    });
+
+    const bootPromise = bootstrapMeshProfiles();
+    await vi.waitFor(() => {
+      expect(hydrateIdentityStoresFromDb).toHaveBeenCalledTimes(2);
+    });
+    expect(notifyMeshProfileHistoryIdentity).not.toHaveBeenCalled();
+
+    releaseMt();
+    await bootPromise;
+    expect(notifyMeshProfileHistoryIdentity).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves Home on the offline identities the runtimes already use', async () => {
     vi.mocked(window.electronAPI.appSettings.getAll).mockResolvedValue({
       'meshProfiles.activeId': 'home',

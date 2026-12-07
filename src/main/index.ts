@@ -8553,37 +8553,42 @@ void app
 
       initDatabase();
       loadVerboseLoggingSetting();
-      await registerLocalApiIpcWithFallback();
-      await registerMeshProfileIpcWithFallback();
-      await registerTeamRosterIpcWithFallback();
-      await registerWardriveIpcWithFallback();
-      await registerEnvironmentTelemetryIpcWithFallback();
-      await registerMeshcomDbIpcWithFallback();
-      await registerReticulumDbIpcWithFallback();
-      await registerReachCheckIpc();
-      await registerConnectionPreflightIpc();
-      await registerBeaconIpc();
-      await registerHeapSnapshotIpc();
+      await Promise.all([
+        registerLocalApiIpcWithFallback(),
+        registerMeshProfileIpcWithFallback(),
+        registerTeamRosterIpcWithFallback(),
+        registerWardriveIpcWithFallback(),
+        registerEnvironmentTelemetryIpcWithFallback(),
+        registerMeshcomDbIpcWithFallback(),
+        registerReticulumDbIpcWithFallback(),
+        registerReachCheckIpc(),
+        registerConnectionPreflightIpc(),
+        registerBeaconIpc(),
+        registerHeapSnapshotIpc(),
+        (
+          (process.env.VITEST
+            ? import('./ipc/loadMeshcomUdpBridge')
+            : import(
+                pathToFileURL(path.join(__dirname, 'loadMeshcomUdpBridge.js')).href
+              )) as Promise<{
+            loadMeshcomUdpBridge: (deps: {
+              dirname: string;
+              getMainWindow: () => BrowserWindow | null;
+              validateHost: typeof validateHttpHost;
+            }) => Promise<((reason: string) => void) | null>;
+          }>
+        ).then(async (loadUdpBridgeMod) => {
+          destroyRegisteredUdpBridgeSocketsRef = await loadUdpBridgeMod.loadMeshcomUdpBridge({
+            dirname: __dirname,
+            getMainWindow: () => mainWindow,
+            validateHost: validateHttpHost,
+          });
+        }),
+      ]);
       const coldStartUrl = registerLxmProtocolClient();
       if (coldStartUrl) pendingOpenUrl = coldStartUrl;
       registerIncidentIpcHandlers();
       registerScheduledBroadcastIpcHandlers();
-      const loadUdpBridgeMod = (
-        process.env.VITEST
-          ? await import('./ipc/loadMeshcomUdpBridge')
-          : await import(pathToFileURL(path.join(__dirname, 'loadMeshcomUdpBridge.js')).href)
-      ) as {
-        loadMeshcomUdpBridge: (deps: {
-          dirname: string;
-          getMainWindow: () => BrowserWindow | null;
-          validateHost: typeof validateHttpHost;
-        }) => Promise<((reason: string) => void) | null>;
-      };
-      destroyRegisteredUdpBridgeSocketsRef = await loadUdpBridgeMod.loadMeshcomUdpBridge({
-        dirname: __dirname,
-        getMainWindow: () => mainWindow,
-        validateHost: validateHttpHost,
-      });
       protocol.handle(
         RENDERER_SCHEME,
         createRendererOriginProtocolHandler({

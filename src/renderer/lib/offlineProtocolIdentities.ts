@@ -96,17 +96,20 @@ export {
 
 /**
  * One-time attribution of legacy Meshtastic/MeshCore rows (`identity_id = ''`) to `identityId`.
+ * Resolves false (never rejects) when the claim IPC failed.
  */
 export async function claimLegacyMtMcIdentity(
   protocol: 'meshtastic' | 'meshcore',
   identityId: IdentityId,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await window.electronAPI.db.claimLegacyMtMcIdentity(protocol, identityId);
+    return true;
   } catch (err) {
     console.debug(
       '[offlineProtocolIdentities] claimLegacyMtMcIdentity failed',
       err instanceof Error ? err.message : String(err),
     );
+    return false;
   }
 }

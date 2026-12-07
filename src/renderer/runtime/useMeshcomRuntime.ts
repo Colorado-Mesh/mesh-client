@@ -98,7 +98,10 @@ import {
   registerMeshcomSession,
 } from '../lib/sessions/meshcomSession';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';
-import { messageRecordsToChatMessages, nodeRecordsToMeshNodeMap } from '../lib/storeRecordAdapters';
+import {
+  messageRecordsToChatMessages,
+  nodeRecordBucketToMeshNodeMap,
+} from '../lib/storeRecordAdapters';
 import { MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS } from '../lib/timeConstants';
 import type {
   ConnectionType,
@@ -1912,10 +1915,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     () => messageRecordsToChatMessages(Object.values(messagesFromStore ?? {})),
     [messagesFromStore],
   );
-  const nodes = useMemo(
-    () => nodeRecordsToMeshNodeMap(Object.values(nodesFromStore ?? {})),
-    [nodesFromStore],
-  );
+  const nodes = useMemo(() => nodeRecordBucketToMeshNodeMap(nodesFromStore), [nodesFromStore]);
 
   return useMemo(() => {
     const runtimeConnect = async (

@@ -327,6 +327,49 @@ describe('afterStartupDbPrune', () => {
     expect(waited).toBe(true);
   });
 
+  it('unblocks afterStartupDbPrune after entity and message retention without waiting for history prunes', async () => {
+    localStorage.setItem(
+      'mesh-client:appSettings',
+      JSON.stringify({
+        nodeCapEnabled: true,
+        pruneEmptyNamesEnabled: true,
+        meshcoreAutoPruneEnabled: true,
+        positionHistoryPruneEnabled: true,
+      }),
+    );
+    vi.mocked(window.electronAPI.appSettings.getAll).mockResolvedValue({});
+    vi.mocked(window.electronAPI.db.pruneNodesByCount).mockClear();
+    vi.mocked(window.electronAPI.db.deleteMeshcoreContactsByAge).mockClear();
+    vi.mocked(window.electronAPI.db.pruneMessagesByCount).mockClear();
+    vi.mocked(window.electronAPI.db.pruneMeshcoreMessagesByCount).mockClear();
+    vi.mocked(window.electronAPI.db.prunePositionHistory).mockClear();
+    let releaseHistory: () => void = () => undefined;
+    vi.mocked(window.electronAPI.db.pruneEnvironmentTelemetry).mockReturnValueOnce(
+      new Promise<number>((resolve) => {
+        releaseHistory = () => {
+          resolve(0);
+        };
+      }),
+    );
+
+    const fullPrune = runStartupDbPrune();
+    await expect(afterStartupDbPrune()).resolves.toBeUndefined();
+    // Hydrations read these tables, so their retention must land before the barrier opens.
+    expect(window.electronAPI.db.pruneNodesByCount).toHaveBeenCalledTimes(1);
+    expect(window.electronAPI.db.deleteMeshcoreContactsByAge).toHaveBeenCalledTimes(1);
+    // Message hydration must not load rows the count prune is about to delete.
+    expect(window.electronAPI.db.pruneMessagesByCount).toHaveBeenCalledTimes(1);
+    expect(window.electronAPI.db.pruneMeshcoreMessagesByCount).toHaveBeenCalledTimes(1);
+    expect(window.electronAPI.db.pruneEnvironmentTelemetry).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => {
+      expect(window.electronAPI.db.pruneEnvironmentTelemetry).toHaveBeenCalled();
+    });
+    releaseHistory();
+    await fullPrune;
+    expect(window.electronAPI.db.prunePositionHistory).toHaveBeenCalledTimes(1);
+  });
+
   it('resolves when the startup prune fails', async () => {
     const warn = mockConsoleWarn();
     vi.mocked(window.electronAPI.db.migrateRfStubNodes).mockImplementation(() => {

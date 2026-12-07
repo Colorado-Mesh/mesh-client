@@ -37,6 +37,27 @@ describe('useAppStartupDbPrune', () => {
     view.unmount();
     warn.restore();
   });
+
+  it('logs and swallows a throw from onAfterPrune instead of leaving it unhandled', async () => {
+    const warn = mockConsoleWarn();
+    const onAfterPrune = vi.fn(() => {
+      throw new Error('identity bootstrap failed');
+    });
+    const view = render(
+      createElement(function Probe() {
+        useAppStartupDbPrune(onAfterPrune);
+        return null;
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(onAfterPrune).toHaveBeenCalledTimes(1);
+      expect(warn.spy).toHaveBeenCalledWith(
+        expect.stringContaining('mcL1589 [useAppStartupDbPrune] post-prune callback failed'),
+      );
+    });
+    view.unmount();
+    warn.restore();
+  });
 });
 
 function incident(id: string, senderId: string, status: EmergencyIncident['status']) {

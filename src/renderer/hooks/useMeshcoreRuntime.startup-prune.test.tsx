@@ -26,6 +26,10 @@ vi.mock('@liamcottle/meshcore.js', () => ({
   },
 }));
 
+import {
+  hasMeshcoreColdStoreHydrated,
+  resetMeshcoreColdStoreHydratedForTests,
+} from '../lib/meshcoreColdStoreHydration';
 import { resetStartupDbPruneForTests, runStartupDbPrune } from '../lib/startupDbPrune';
 import { type ConsoleWarnMock, mockConsoleWarn } from '../lib/vitestConsoleMock';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
@@ -38,6 +42,7 @@ describe('useMeshcoreRuntime mount load and the startup prune', () => {
     warn = mockConsoleWarn();
     resetMeshcoreRuntimeElectronMocks();
     resetStartupDbPruneForTests();
+    resetMeshcoreColdStoreHydratedForTests();
     vi.mocked(window.electronAPI.db.migrateRfStubNodes).mockResolvedValue(0);
   });
 
@@ -82,5 +87,43 @@ describe('useMeshcoreRuntime mount load and the startup prune', () => {
     await act(async () => {});
 
     expect(window.electronAPI.db.getMeshcoreIdentityHydration).toHaveBeenCalled();
+  });
+
+  it('claims legacy MeshCore rows for the mount identity before reading its snapshot', async () => {
+    vi.mocked(window.electronAPI.db.claimLegacyMtMcIdentity).mockClear();
+    renderHook(() => useMeshcoreRuntime());
+    await act(async () => {});
+
+    const claim = vi.mocked(window.electronAPI.db.claimLegacyMtMcIdentity);
+    const snapshot = vi.mocked(window.electronAPI.db.getMeshcoreIdentityHydration);
+    expect(claim).toHaveBeenCalled();
+    expect(claim.mock.calls[0]?.[0]).toBe('meshcore');
+    // App skips its claim+hydrate when the mount snapshot lands, so the claim must come first.
+    expect(claim.mock.calls[0]?.[1]).toBe(snapshot.mock.calls[0]?.[0]);
+    expect(claim.mock.invocationCallOrder[0]).toBeLessThan(snapshot.mock.invocationCallOrder[0]);
+  });
+
+  it('marks the mount identity cold-hydrated only after a successful legacy claim', async () => {
+    vi.mocked(window.electronAPI.db.claimLegacyMtMcIdentity).mockResolvedValue({
+      messages: 0,
+      contacts: 0,
+    });
+    renderHook(() => useMeshcoreRuntime());
+    await act(async () => {});
+
+    const id = vi.mocked(window.electronAPI.db.getMeshcoreIdentityHydration).mock.calls[0]?.[0];
+    expect(hasMeshcoreColdStoreHydrated(id)).toBe(true);
+  });
+
+  it('leaves the mount identity unmarked when the legacy claim fails so App falls back', async () => {
+    vi.mocked(window.electronAPI.db.claimLegacyMtMcIdentity).mockRejectedValueOnce(
+      new Error('db busy'),
+    );
+    renderHook(() => useMeshcoreRuntime());
+    await act(async () => {});
+
+    const snapshot = vi.mocked(window.electronAPI.db.getMeshcoreIdentityHydration);
+    expect(snapshot).toHaveBeenCalled();
+    expect(hasMeshcoreColdStoreHydrated(snapshot.mock.calls[0]?.[0])).toBe(false);
   });
 });
