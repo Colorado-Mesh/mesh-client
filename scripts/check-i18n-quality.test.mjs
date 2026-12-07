@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   interpolationPlaceholderIssues,
   localeStringQualityIssues,
+  localeValueParityIssues,
   nodeListPanelConnectionCrossKeyIssues,
   placeholderNameSet,
   protectedBrandIssues,
@@ -2744,5 +2745,54 @@ describe('audit locale guards', () => {
         },
       ).join('\n'),
     ).toContain('status.missed');
+  });
+});
+
+describe('localeValueParityIssues (auto-translate gate parity with check:i18n)', () => {
+  const base = {
+    locale: 'de',
+    flatKey: 'a.b',
+    enVal: 'Open MeshCore\nnow',
+    val: 'MeshCore öffnen\njetzt',
+  };
+
+  it('accepts a clean translation', () => {
+    expect(localeValueParityIssues(base)).toEqual([]);
+  });
+
+  it('flags a brand glued to a stray underscore (the Bergamot residue case)', () => {
+    expectIssue(
+      localeValueParityIssues({ ...base, val: 'MeshCore_ öffnen\njetzt' }),
+      'Brand "MeshCore"',
+    );
+  });
+
+  it('flags BOM, edge whitespace, and newline-count drift that English lacks', () => {
+    expectIssue(localeValueParityIssues({ ...base, val: '\uFEFFMeshCore\njetzt' }), 'BOM');
+    expectIssue(
+      localeValueParityIssues({ ...base, val: ' MeshCore\njetzt' }),
+      'leading whitespace',
+    );
+    expectIssue(
+      localeValueParityIssues({ ...base, val: 'MeshCore\njetzt ' }),
+      'trailing whitespace',
+    );
+    expectIssue(localeValueParityIssues({ ...base, val: 'MeshCore jetzt' }), 'newline count');
+  });
+
+  it('flags the brewing-hops false friend and verbatim-key drift', () => {
+    expectIssue(
+      localeValueParityIssues({ ...base, enVal: 'Hops', val: 'Hopfen', flatKey: 'x.y' }),
+      'hops',
+    );
+    expectIssue(
+      localeValueParityIssues({
+        ...base,
+        flatKey: 'x.floodAdvertButton',
+        enVal: 'Flood Advert',
+        val: 'Hochwasserwerbung',
+      }),
+      'verbatim',
+    );
   });
 });

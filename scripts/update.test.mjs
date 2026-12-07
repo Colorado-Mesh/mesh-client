@@ -442,6 +442,33 @@ exit 1
     expect(patchesCall).toBeGreaterThan(auditCall);
   });
 
+  it('wires check_translation_upstream after the audit-ignores check', () => {
+    expect(updateScript).toContain('check_translation_upstream()');
+    expect(updateScript).toContain('node scripts/check-translation-upstream.mjs --fail-on-drift');
+    const auditCall = updateScript.lastIndexOf('\ncheck_audit_ignores\n');
+    const translationCall = updateScript.lastIndexOf('\ncheck_translation_upstream\n');
+    const patchesCall = updateScript.lastIndexOf('\ncheck_ratspeak_patches\n');
+    expect(translationCall).toBeGreaterThan(auditCall);
+    expect(patchesCall).toBeGreaterThan(translationCall);
+  });
+
+  it.each([
+    { exit: 10, expected: '1', label: 'drift' },
+    { exit: 0, expected: '0', label: 'clean' },
+    { exit: 1, expected: '0', label: 'inconclusive' },
+  ])(
+    'maps check-translation-upstream $label exit to HAS_WARNING=$expected',
+    ({ exit, expected }) => {
+      const fixture = prepareStubNodeFixture(exit);
+      const result = runUpdate([], {
+        UPDATE_SH_TEST_HOOK: 'translation-upstream-only',
+        PATH: `${fixture.binDir}:${process.env.PATH ?? ''}`,
+      });
+      expect(result.status, result.stderr || result.stdout).toBe(0);
+      expect(result.stdout).toContain(`HAS_WARNING=${expected}`);
+    },
+  );
+
   it.each([
     { exit: 10, expected: '1', label: 'removable' },
     { exit: 0, expected: '0', label: 'clean' },

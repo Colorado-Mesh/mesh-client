@@ -179,7 +179,13 @@ describe('EMCOMM safety invariants (source contracts)', () => {
 
   it('S18: blocked MECP senders are audited but skip incident, alert, and rebroadcast', () => {
     const watcher = readSrc('renderer/hooks/useMecpAlertWatcher.ts');
-    expect(watcher).toMatch(/const blocked = isMecpSenderBlocked\(/);
+    // Blocked = MECP-blocked sender OR a fully blocked node/contact (App → Blocked nodes).
+    expect(watcher).toMatch(
+      /const blocked =\s*isMecpSenderBlocked\([^)]*\)\s*\|\|\s*isFullyBlockedRecord\(slice, msg\);/,
+    );
+    expect(watcher).toMatch(
+      /function isFullyBlockedRecord\([^)]*\)[^{]*\{\s*return isChatMessageSenderBlocked\(/,
+    );
     expect(watcher).toMatch(/if \(!blocked && !alerted\.has\(key\)\)/);
     expect(watcher).toMatch(/\.\.\.\(blocked \? \{ blocked: true \} : \{\}\)/);
     expect(watcher).toMatch(/if \(!blocked\) \{\s*void executeMecpRebroadcast\(/);

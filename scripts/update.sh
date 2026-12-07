@@ -304,6 +304,37 @@ if [ "${UPDATE_SH_TEST_HOOK:-}" = 'audit-ignores-only' ]; then
   exit 0
 fi
 
+# Warn when a pinned Mozilla Firefox Translations (Bergamot) model or the WASM engine in
+# src/main/translation/translationManifest.ts is behind Mozilla Remote Settings. Warn-only:
+# --fail-on-drift makes the script exit 10 on drift; anything else (including offline) is
+# treated as clean. See scripts/check-translation-upstream.mjs.
+check_translation_upstream() {
+  if ! command -v node > /dev/null 2>&1; then
+    echo ''
+    echo 'Checking pinned translation models against Mozilla Remote Settings... node missing — skip.'
+    return 0
+  fi
+
+  echo ''
+  echo 'Checking pinned translation models against Mozilla Remote Settings...'
+  local status=0
+  node scripts/check-translation-upstream.mjs --fail-on-drift || status=$?
+  if [ "${status}" -eq 10 ]; then
+    HAS_WARNING=1
+  elif [ "${status}" -ne 0 ]; then
+    echo -e "  ${YELLOW}check-translation-upstream exited ${status} — treating as inconclusive.${NC}"
+  fi
+  return 0
+}
+
+# Test hook: exercise check_translation_upstream without running the rest of the update.
+if [ "${UPDATE_SH_TEST_HOOK:-}" = 'translation-upstream-only' ]; then
+  HAS_WARNING=0
+  check_translation_upstream
+  printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
+  exit 0
+fi
+
 # Warn when local Ratspeak overlays may be obsolete after upstream merges.
 # Keep patch basenames in sync with scripts/lib/ratspeak-overlay-apply-list.sh
 # and reticulum-sidecar/patches/*.patch / patches/README.md.
@@ -1218,6 +1249,7 @@ done
 
 check_pinned_majors
 check_audit_ignores
+check_translation_upstream
 check_ratspeak_patches
 check_ratspeak_upstream
 check_mecp_upstream

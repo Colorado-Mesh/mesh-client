@@ -1312,7 +1312,7 @@ Click the **globe icon** in the header to select from the 16 supported languages
 
 **A translation is incorrect or missing.**
 
-Translations are machine-generated using MyMemory and may contain errors. If you find a mistake, please open a [Translation Error issue](https://github.com/Colorado-Mesh/mesh-client/issues/new?assignees=&labels=translation&template=translation-error.md&title=Translation+Error) on GitHub with the correct text.
+Translations are machine-generated offline with Mozilla's Firefox Translations (Bergamot) models and may contain errors. If you find a mistake, please open a [Translation Error issue](https://github.com/Colorado-Mesh/mesh-client/issues/new?assignees=&labels=translation&template=translation-error.md&title=Translation+Error) on GitHub with the correct text.
 
 **Why are some strings still in English?**
 

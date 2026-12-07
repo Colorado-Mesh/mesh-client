@@ -477,10 +477,11 @@
     "mecpRepeatAlertMinutesHint": "Per le stazioni non presidiate. Riproduce il tono di avviso a questo intervallo fino a quando qualcuno non apre la scheda Incidente o contrassegna l'avviso visualizzato. Lasciare vuoto per avvisare una volta.",
     "loraBlocklist": {
       "title": "Nodi bloccati",
-      "description": "I messaggi dai nodi bloccati sono nascosti in Chat e non possono generare avvisi MECP. Blocca un nodo dal suo dettaglio. I messaggi di canale non contengono un ID nodo, quindi un blocco MeshCore corrisponde anche al nome visualizzato del mittente: un mittente rinominato passa, e anche altri mittenti con lo stesso nome vengono bloccati. Gli ID nodo possono essere falsificati, quindi questo ferma gli abusi occasionali, non un aggressore determinato.",
       "empty": "Nessun nodo bloccato.",
       "unblockAria": "Sblocca {{node}}",
-      "unblockFailed": "Impossibile sbloccare quel nodo."
+      "unblockFailed": "Impossibile sbloccare quel nodo.",
+      "nameFilterLabel": "Filtro nome: {{name}}",
+      "description": "I messaggi dei nodi bloccati sono nascosti da Chat e non possono alzare gli avvisi MECP. Blocca un nodo dal suo dettaglio del nodo. I documenti d'identità del nodo possono essere falsificati, quindi questo ferma l'abuso casuale, non un aggressore determinato. I messaggi di canale MeshCore non portano un ID no nodo, quindi Node Detail offre anche un pulsante Blocco separato di questo nome: nasconde i post di canale da chiunque utilizzi quel nome visualizzato, incluse altre persone, e un mittente rinominato passa."
     },
     "updatesSection": "Aggiornamenti",
     "autoUpdateDownload": "Scarica automaticamente gli aggiornamenti",
@@ -4187,7 +4188,12 @@
       "cadTimeout": "Trasmissione in un canale occupato",
       "startRxTimeout": "La radio non era in modalità di ricezione",
       "invalidText": "Testo con codifica non valida rifiutato"
-    }
+    },
+    "blockSenderName": "Blocca questo nome",
+    "unblockSenderName": "Sblocca questo nome",
+    "blockSenderNameAria": "Blocca i post di canale da chiunque si chiami {{name}}",
+    "unblockSenderNameAria": "Sblocca i post di canale da chiunque si chiami {{name}}",
+    "blockSenderNameHint": "Nascole MeshCore post di canale da chiunque utilizzi il nome \"{{name}}\", comprese altre persone. I nomi non vengono verificati, quindi la ridenominazione aggira questo filtro."
   },
   "nodeInfoBody": {
     "longName": "Nome lungo",

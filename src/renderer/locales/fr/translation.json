@@ -477,10 +477,11 @@
     "mecpRepeatAlertMinutesHint": "Pour les stations sans surveillance. Rejoue la tonalité d'alerte à cet intervalle jusqu'à ce que quelqu'un ouvre l'onglet Incident ou marque l'alerte vue. Laissez vide pour alerter une fois.",
     "loraBlocklist": {
       "title": "Noeuds bloqués",
-      "description": "Les messages des nœuds bloqués sont masqués dans le Chat et ne peuvent pas déclencher d'alertes MECP. Bloquez un nœud depuis son détail. Les messages de canal ne contiennent pas d'ID de nœud : un blocage MeshCore correspond donc aussi au nom affiché de l'expéditeur. Un expéditeur renommé passe, et d'autres expéditeurs portant le même nom sont bloqués aussi. Les ID de nœud peuvent être usurpés, ce qui limite les abus occasionnels, pas un attaquant déterminé.",
       "empty": "Aucun nœud bloqué.",
       "unblockAria": "Débloquer {{node}}",
-      "unblockFailed": "Impossible de débloquer ce nœud."
+      "unblockFailed": "Impossible de débloquer ce nœud.",
+      "nameFilterLabel": "Filtre de nom: {{name}}",
+      "description": "Les messages des nœuds bloqués sont cachés à Chat, et ils ne peuvent pas augmenter les alertes MECP. Bloquer un nœud de son Node Detail. Les identifiants de nœud peuvent être usurpés, donc cela arrête les abus occasionnels, pas un agresseur déterminé. MeshCore les messages de canal ne portent aucun ID de nœud, donc Node Detail offre également un bouton Bloquer ce nom séparé: il cache les messages de canal de toute personne qui utilise ce nom d'affichage, y compris d'autres personnes, et un expéditeur renommé passe."
     },
     "updatesSection": "Mises à jour",
     "autoUpdateDownload": "Télécharger automatiquement les mises à jour",
@@ -4187,7 +4188,12 @@
       "cadTimeout": "Transmis sur un canal occupé",
       "startRxTimeout": "La radio n’était pas en mode réception",
       "invalidText": "Rejet d'un texte avec un encodage non valide"
-    }
+    },
+    "blockSenderName": "Bloquer ce nom",
+    "unblockSenderName": "Débloquer ce nom",
+    "blockSenderNameAria": "Bloquer les messages de canal de toute personne nommée {{name}}",
+    "unblockSenderNameAria": "Débloquer les messages de canal de toute personne nommée {{name}}",
+    "blockSenderNameHint": "Masse MeshCore chaînes de messages de toute personne qui utilise le nom \"{{name}}\", y compris d'autres personnes. Les noms ne sont pas vérifiés, donc le renommage fait le tour de ce filtre."
   },
   "nodeInfoBody": {
     "longName": "Nom long",

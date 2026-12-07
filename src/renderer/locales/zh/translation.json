@@ -477,10 +477,11 @@
     "mecpRepeatAlertMinutesHint": "对于无人值守的站点。以此间隔重播警报音，直到有人打开事件选项卡或标记看到的警报。留空以提醒一次。",
     "loraBlocklist": {
       "title": "已阻止的节点",
-      "description": "来自被屏蔽节点的消息会在聊天中隐藏，且不会触发MECP警报。请从节点详情屏蔽节点。频道消息不包含节点ID，因此MeshCore屏蔽也会匹配发送者的显示名称：更改名称的发送者仍可通过，而其他同名发送者也会被屏蔽。节点ID可以被伪造，因此这只能阻止随意的滥用，无法阻止有意的攻击者。",
       "empty": "没有被阻止的节点。",
       "unblockAria": "取消屏蔽{{node}}",
-      "unblockFailed": "无法取消阻止该节点。"
+      "unblockFailed": "无法取消阻止该节点。",
+      "nameFilterLabel": "名称筛选:{{name}}",
+      "description": "被屏蔽节点的消息在聊天中被隐藏,无法发出MECP警报。从其节点细节中屏蔽一个节点。节点ID可能被欺骗,因此这可以阻止随意的滥用行为,而不是坚定的攻击者。MeshCore 通道消息不包含节点 ID,因此 Node Detail 还提供了一个独立的 Block 此名称按钮:它会向使用该显示名称(包括其他人)的任何人隐藏频道帖子,并通过重新命名的发送方。"
     },
     "updatesSection": "更新",
     "autoUpdateDownload": "自动下载更新",
@@ -4187,7 +4188,12 @@
       "cadTimeout": "已传输至繁忙频道",
       "invalidText": "已拒绝包含无效编码的文本",
       "startRxTimeout": "无线电未处于接收模式"
-    }
+    },
+    "blockSenderName": "屏蔽此名称",
+    "unblockSenderName": "取消屏蔽此名称",
+    "blockSenderNameAria": "屏蔽所有名为 {{name}} 的人的频道帖子",
+    "unblockSenderNameAria": "取消屏蔽所有名为 {{name}} 的人的频道帖子",
+    "blockSenderNameHint": "将MeshCore频道的帖子从使用“{{name}}”这个名字的人中隐藏起来,包括其他人。名称未被验证,因此此筛选器会进行更名。"
   },
   "nodeInfoBody": {
     "longName": "长名称",

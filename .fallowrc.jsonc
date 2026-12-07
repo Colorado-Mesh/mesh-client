@@ -14,6 +14,8 @@
     "e2e/fixtures/**",
     // Invoked by path (spawn/manual) rather than imported.
     "scripts/i18n-auto-translate-write-subprocess.mjs",
+    // worker_threads entry loaded by path from i18n-auto-translate.mjs.
+    "scripts/lib/bergamot-translate-worker.mjs",
     "scripts/consolidate-github-release-duplicates.mjs",
     "scripts/translation-smoke.mjs",
     "scripts/backfill-log-ids.mjs",

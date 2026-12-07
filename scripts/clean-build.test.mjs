@@ -103,11 +103,24 @@ describe('clean-build', () => {
 
   it('planReinstall only triggers when a tier-2 path exists', () => {
     const none = resolvePaths(makeTempRoot(), RAW_TIERS);
-    expect(planReinstall(true, none)).toEqual({ install: false, sidecar: false });
+    expect(planReinstall(true, none)).toEqual({ install: false, sidecar: false, packs: false });
 
     mkdirSync(join(makeTempRoot(), 'node_modules'), { recursive: true });
     const present = resolvePaths(tempRoots[tempRoots.length - 1], RAW_TIERS);
-    expect(planReinstall(true, present)).toEqual({ install: true, sidecar: true });
+    expect(planReinstall(true, present)).toEqual({ install: true, sidecar: true, packs: false });
+  });
+
+  it('planReinstall restores translation packs only when the pack cache existed', () => {
+    const root = makeTempRoot();
+    mkdirSync(join(root, 'node_modules'), { recursive: true });
+    mkdirSync(join(root, '.cache/translation-packs'), { recursive: true });
+    const raw = [...RAW_TIERS, { name: '.cache/translation-packs', tier: 2 }];
+    expect(planReinstall(true, resolvePaths(root, raw))).toEqual({
+      install: true,
+      sidecar: true,
+      packs: true,
+    });
+    expect(planReinstall(false, resolvePaths(root, raw)).packs).toBe(false);
   });
 
   it('planReinstall treats a dangling tier-2 symlink as present', () => {
@@ -128,7 +141,8 @@ describe('clean-build', () => {
         lines.push(s);
       },
     };
-    printPlan(out, true, [{ name: 'node_modules' }], { install: true, sidecar: true });
+    printPlan(out, true, [{ name: 'node_modules' }], { install: true, sidecar: true, packs: true });
+    expect(lines.join('')).toContain('  - pnpm run setup:translation-packs');
     expect(lines.join('')).toContain('This will remove:');
     expect(lines.join('')).toContain('  - node_modules');
     expect(lines.join('')).toContain('  - pnpm run reticulum:sidecar:build');
@@ -226,6 +240,65 @@ describe('clean-build', () => {
     expect(result.reinstalled).toBe(true);
     expect(result.removed.sort()).toEqual(['dist', 'node_modules']);
     expect(calls).toEqual(['pnpm install', 'pnpm run reticulum:sidecar:build']);
+  });
+
+  it('shallow clean removes the translation runtime bundle but keeps the downloaded packs', async () => {
+    const root = makeTempDir();
+    mkdirSync(join(root, '.cache/translation-runtime'), { recursive: true });
+    mkdirSync(join(root, '.cache/translation-packs'), { recursive: true });
+    const run = () => {
+      throw new Error('no reinstall expected');
+    };
+    const result = await runClean(root, ['-y'], { stdin: process.stdin, stdout: silent, run });
+    expect(result.removed).toEqual(['.cache/translation-runtime']);
+    expect(existsSync(join(root, '.cache/translation-packs'))).toBe(true);
+  });
+
+  it('full clean removes the packs and re-downloads them after pnpm install', async () => {
+    const root = makeTempDir();
+    mkdirSync(join(root, 'node_modules'), { recursive: true });
+    mkdirSync(join(root, '.cache/translation-packs'), { recursive: true });
+    mkdirSync(join(root, '.cache/translation-runtime'), { recursive: true });
+    const calls = [];
+    const run = (cmd) => {
+      calls.push(cmd.join(' '));
+      return 0;
+    };
+    const result = await runClean(root, ['--full', '-y'], {
+      stdin: process.stdin,
+      stdout: silent,
+      run,
+    });
+    expect(result.removed.sort()).toEqual([
+      '.cache/translation-packs',
+      '.cache/translation-runtime',
+      'node_modules',
+    ]);
+    expect(calls).toEqual([
+      'pnpm install',
+      'pnpm run setup:translation-packs',
+      'pnpm run reticulum:sidecar:build',
+    ]);
+  });
+
+  it('a failed pack re-download warns but still rebuilds the sidecar', async () => {
+    const root = makeTempDir();
+    mkdirSync(join(root, 'node_modules'), { recursive: true });
+    mkdirSync(join(root, '.cache/translation-packs'), { recursive: true });
+    const calls = [];
+    const run = (cmd) => {
+      calls.push(cmd.join(' '));
+      return cmd[2] === 'setup:translation-packs' ? 1 : 0;
+    };
+    const out = [];
+    const result = await runClean(root, ['--full', '-y'], {
+      stdin: process.stdin,
+      stdout: { write: (s) => out.push(s) },
+      run,
+    });
+    expect(result.reinstalled).toBe(true);
+    expect(calls).toContain('pnpm run reticulum:sidecar:build');
+    expect(out.join('')).toContain('translation packs were not restored');
   });
 
   it('full clean throws RESTORE_FAILED when pnpm install fails, preserving removed state', async () => {

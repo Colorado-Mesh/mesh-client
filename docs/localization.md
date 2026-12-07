@@ -43,7 +43,7 @@ If a stored locale value is no longer a supported language code, the app loads *
 
 ## Contributing Translations
 
-Most translations in Mesh-Client are initially machine-generated using [MyMemory](https://mymemory.translated.net/). We rely on community contributions to improve translation quality and accuracy.
+Most translations in Mesh-Client are initially machine-generated offline with [Mozilla's Firefox Translations (Bergamot)](https://github.com/mozilla/firefox-translations-models) models. We rely on community contributions to improve translation quality and accuracy.
 
 ### Reporting an Error
 
@@ -83,7 +83,9 @@ Delete the key from `en/translation.json`, then run `pnpm run i18n:prune-unused 
 
 ### Auto-translate
 
-`pnpm run i18n:auto-translate` uses MyMemory by default, or LibreTranslate when `LIBRETRANSLATE_URL` is set. Existing translations are never overwritten.
+`pnpm run i18n:auto-translate` translates offline with Mozilla's Bergamot (Firefox Translations) WASM engine: no network calls at translate time, no API keys, and no rate limits. Existing translations are never overwritten.
+
+**One-time setup:** `pnpm run setup:translation-packs` downloads the engine and the 15 `en→X` model packs (~400 MB, sha256-verified from the pinned manifest in `src/main/translation/translationManifest.ts`) into `.cache/translation-packs`. `pnpm run setup:dev` runs it, `pnpm run check:environment` reports whether the packs are present (optional check; a missing cache only warns), and the pre-commit `i18n:auto-translate` downloads anything missing on first use. Set `MESH_TRANSLATION_PACK_DIR` (absolute path) to keep the cache elsewhere. Packs need Node 22.15+ (zstd). `pnpm run clean:build:full` removes the packs and re-downloads them; `clean:build` only removes the small runtime bundle in `.cache/translation-runtime`.
 
 | Mode                   | How to run                                                     | What it fills                                                                                                   |
 | ---------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -91,10 +93,13 @@ Delete the key from `en/translation.json`, then run `pnpm run i18n:prune-unused 
 | Backfill               | `pnpm run i18n:auto-translate --all` or `I18N_TRANSLATE_ALL=1` | Every key missing from a locale                                                                                 |
 | Audit                  | add `--audit` or `I18N_AUDIT=1`                                | Also retranslates keys whose locale value is still identical to English                                         |
 | Limit to a key subtree | add `--prefix a.b,c.d` (or `--prefix=a.b`)                     | Only keys equal to, or nested under, a prefix (`modulePanel` matches `modulePanel.foo`, not `modulePanelExtra`) |
+| Parallelism            | add `--jobs N` or `I18N_TRANSLATE_JOBS=N`                      | Locales translated in parallel (default `min(4, cpus − 1)`); each worker thread owns one WASM runtime           |
 
 `--audit` skips values that are legitimately identical (brands / protocol loanwords via `hasTranslatableContent`), technical samples (MACs, hex digests, path/URI placeholders — not token pairs like `WiFi/HTTP`), and keep-English prefixes (radio region/modem/OLED codes, theme palette names, MeshCore network presets, routing-port identifiers). Locale JSON is written by a subprocess that stages beside the target file then renames, so a partial write cannot truncate an existing locale.
 
-MyMemory sends the contact `info@coloradomesh.org` by default for its 50k words/day quota; override with `MYMEMORY_EMAIL`.
+**Protected terms and the quality gate.** Brands, protocol tokens, and `Flood` / `Advert` terms are shielded from the engine (it would otherwise render `Flood Advert` as water-related advertising). Every output is then checked with the same rules `check:i18n` enforces (locale quality rules, `{{placeholder}}` parity, protected brands, whitespace / newline parity, and the hops and verbatim-key rules). These are per-value checks only: the gate never compares one key against another, so cross-key rules (for example `stopAutoLogin` must not duplicate `badgeAutoLogin`) are not applied, and you should run `pnpm run check:i18n` to validate them. An output that fails is **withheld, not written**: the run prints the key and reason and still exits 0, because `check:i18n` only warns about a missing key (English at runtime) but errors on a bad string. A withheld key is left as it was: missing (English at runtime), or, under `--audit`, still identical to English. Fill withheld keys by hand or with a coding agent, or retry them with the engine: `--all --prefix <key>` for a key left missing, `--audit --prefix <key>` for one left identical to English (plain `--prefix` only retries keys new in English vs `HEAD`). A key whose path cannot be written (invalid or unsafe) is reported and skipped without stopping the rest of the locale, and the run exits 1. Engine errors exit 1; a locale is saved as soon as it finishes and in-flight locales are checkpointed on Ctrl-C.
+
+**Finding newer Mozilla models.** The pinned manifest does not update itself. `pnpm run check:translation-upstream` (also run by `pnpm run update`) compares each pin with the newest stable record set in Mozilla Remote Settings and lists packs that are behind (it ignores pre-release versions such as `3.0a1`). `-- --emit-manifest` prints candidate manifest entries for review; it never edits files. After updating the manifest run `pnpm run setup:translation-packs` to download and verify the new packs.
 
 ### Key and quality check
 
