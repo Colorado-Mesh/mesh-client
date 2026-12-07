@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { useBlockStore } from '@/renderer/stores/blockStore';
+import { normalizeBlockedHash } from '@/shared/blockedContactHash';
 import { bytesToHex } from '@/shared/hexBytes';
 import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 
@@ -16,6 +17,7 @@ import {
   senderBlocklistKind,
 } from './loraBlocklist';
 import { registerMeshcorePubKey } from './meshcore/meshcorePubKeyRegistry';
+import { meshcoreChatStubNodeIdFromDisplayName } from './meshcoreUtils';
 
 type Protocol = (typeof REGISTERED_MESH_PROTOCOLS)[number];
 
@@ -99,8 +101,35 @@ describe('meshcoreChannelNameBlockKey', () => {
     expect(meshcoreChannelNameBlockKey('Unknown')).toBeNull();
   });
 
-  it('is a decimal id so normalizeBlockedHash keeps it intact', () => {
-    expect(nameKey('Alice')).toMatch(/^\d+$/);
+  it('is namespaced and survives normalizeBlockedHash unchanged', () => {
+    const key = nameKey('Alice');
+    expect(key).toMatch(/^ace\d+$/);
+    expect(normalizeBlockedHash(key)).toBe(key);
+  });
+
+  it('can never equal a node-id key (digits only) or a pubkey key (64 hex)', () => {
+    const key = nameKey('Alice');
+    expect(key).not.toMatch(/^\d+$/);
+    expect(key.length).toBeLessThan(64);
+  });
+});
+
+describe('name keys do not collide with real MeshCore node ids', () => {
+  // The stub range overlaps real node ids, so a crafted name can map to a real contact's id.
+  const stubId = meshcoreChatStubNodeIdFromDisplayName('Alice');
+
+  it('does not treat a contact whose node id equals a blocked name stub as blocked', () => {
+    setBlocked('meshcore', [nameKey('Alice')]);
+    expect(isLoraSenderBlocked('meshcore', stubId)).toBe(false);
+    expect(
+      isLoraTextSenderBlocked('meshcore', { from: stubId, rawText: 'hi', isChannel: false }),
+    ).toBe(false);
+    expect(isChatMessageSenderBlocked('meshcore', { sender_id: stubId, channel: -1 })).toBe(false);
+  });
+
+  it('still blocks that contact once its node id is blocked explicitly', () => {
+    setBlocked('meshcore', [String(stubId)]);
+    expect(isLoraSenderBlocked('meshcore', stubId)).toBe(true);
   });
 });
 

@@ -54,15 +54,24 @@ const LORA_BLOCKLIST_PROTOCOLS = (
 ).filter((p): p is LoraBlocklistProtocol => isLoraBlocklistProtocol(p));
 
 /**
+ * Domain separator for name keys. `normalizeBlockedHash` strips everything outside `[0-9a-f]`, so
+ * a readable `name:` prefix would be corrupted; hex letters survive. Node-id keys are digits only
+ * and pubkey keys are exactly 64 hex characters, so no other key in the bucket can equal a name
+ * key. Without it a crafted name whose stub id equals a real contact's node id (the stub range
+ * overlaps real ids) would block that unrelated contact.
+ */
+const MESHCORE_NAME_KEY_PREFIX = 'ace';
+
+/**
  * Block key for a MeshCore channel sender known only by display name. Channel frames carry no
- * sender id, so the stored sender is the name-derived stub id; the key is that id in decimal
- * (`normalizeBlockedHash` strips non-hex characters, so a prefixed key would be corrupted).
+ * sender id, so the sender is matched by the name-derived stub id, namespaced with
+ * {@link MESHCORE_NAME_KEY_PREFIX}. Only channel matching consults it (never `from` ids).
  * Returns null for empty names and the shared `Unknown` bucket, which must never be blocked.
  */
 export function meshcoreChannelNameBlockKey(displayName: string | null | undefined): string | null {
   const name = displayName?.trim() ?? '';
   if (!name || name === 'Unknown') return null;
-  return String(meshcoreChatStubNodeIdFromDisplayName(name));
+  return `${MESHCORE_NAME_KEY_PREFIX}${meshcoreChatStubNodeIdFromDisplayName(name)}`;
 }
 
 /** Name block key for the sender of a raw MeshCore channel line (`Name: body`), or null. */
