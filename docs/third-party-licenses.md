@@ -29,7 +29,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | leaflet.markercluster      | MIT                           | ^1.5.3          | 1.5.3             | git+https://github.com/Leaflet/Leaflet.markercluster.git      |
 | lucide-react-motion        | MIT                           | ^0.5.1          | 0.5.1             | git+https://github.com/Aadil1505/Lucide-React-Motion.git      |
 | mgrs                       | MIT                           | ^2.2.0          | 2.2.0             | git://github.com/proj4js/mgrs.git                             |
-| motion                     | MIT                           | ^14.14.0        | 14.14.0           | git+https://github.com/motiondivision/motion.git              |
+| motion                     | MIT                           | ^15.0.1         | 15.0.1            | git+https://github.com/motiondivision/motion.git              |
 | mqtt                       | MIT                           | ^5.17.0         | 5.17.0            | git://github.com/mqttjs/MQTT.js.git                           |
 | node-forge                 | (BSD-3-Clause OR GPL-2.0)     | ^1.4.3          | 1.4.4             | git+https://github.com/digitalbazaar/forge.git                |
 | qr                         | (MIT OR Apache-2.0)           | ^0.7.2          | 0.7.2             | git+https://github.com/paulmillr/qr.git                       |
