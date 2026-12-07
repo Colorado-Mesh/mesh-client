@@ -6233,9 +6233,13 @@ function AppContent() {
     [meshcomSelfNodeNum],
   );
   const handleMeshcomBookGrc = useCallback(async (ids: readonly number[]) => {
-    const arg = formatMeshcomGrcListenList(ids.slice(0, MESHCOM_GRC_MAX_SLOTS));
+    const booked = ids.slice(0, MESHCOM_GRC_MAX_SLOTS);
+    const arg = formatMeshcomGrcListenList(booked);
     const line = arg ? `--setgrc ${arg}` : '--setgrc';
     await meshcomDeviceCommandsRef.current.run(line);
+    // Publish before settings snapshot refresh so ExtUDP/KISS chat gating
+    // does not drop the newly booked GRC during the stale-cache window.
+    setMeshcomListenGroupIds(booked);
     await meshcomDeviceCommandsRef.current.refreshSettings();
   }, []);
   const handleRemoveMeshcomGrc = useCallback(
@@ -6278,6 +6282,7 @@ function AppContent() {
       const arg = formatMeshcomGrcListenList(next.slice(0, MESHCOM_GRC_MAX_SLOTS));
       const line = arg ? `--setgrc ${arg}` : '--setgrc';
       await meshcomDeviceCommandsRef.current.run(line);
+      setMeshcomListenGroupIds(next);
       await meshcomDeviceCommandsRef.current.refreshSettings();
     },
     [addToast, t],

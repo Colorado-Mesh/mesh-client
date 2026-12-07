@@ -20,6 +20,7 @@ import {
   parseMeshcomGrcListenList,
 } from '../lib/meshcom/meshcomGrcGroups';
 import { addMeshcomGrcLocalChannel } from '../lib/meshcom/meshcomGrcLocalChannels';
+import { setMeshcomListenGroupIds } from '../lib/meshcom/meshcomListenGroups';
 import {
   classifyMeshcomFirmware,
   isMeshcomRmOnlyCommandLine,
@@ -174,6 +175,9 @@ export default function MeshComDeviceCommandsSection({
       const ok = await sendNow(line);
       if (!ok) return false;
       setArgById((prev) => ({ ...prev, setgrc: arg }));
+      // Same publish as App handleMeshcomBookGrc — avoid ExtUDP/KISS chat gating
+      // dropping newly booked groups before settings snapshot refresh.
+      setMeshcomListenGroupIds(ids);
       void commands.refreshSettings();
       return true;
     },
