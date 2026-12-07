@@ -16,7 +16,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | @bufbuild/protobuf         | (Apache-2.0 AND BSD-3-Clause) | ^2.17.0         | 2.17.0            | git+https://github.com/bufbuild/protobuf-es.git               |
 | @jsr/meshtastic__protobufs | n/a                           | ^2.8.3          | 2.8.3             | n/a                                                           |
 | @noble/ciphers             | MIT                           | ^2.4.0          | 2.4.0             | git+https://github.com/paulmillr/noble-ciphers.git            |
-| @noble/hashes              | MIT                           | ^2.4.0          | 2.4.0             | git+https://github.com/paulmillr/noble-hashes.git             |
+| @noble/hashes              | MIT                           | ^2.5.0          | 2.5.0             | git+https://github.com/paulmillr/noble-hashes.git             |
 | @xterm/addon-fit           | MIT                           | ^0.11.0         | 0.11.0            | git+https://github.com/xtermjs/xterm.js.git#master            |
 | @xterm/xterm               | MIT                           | ^6.0.0          | 6.0.0             | git+https://github.com/xtermjs/xterm.js.git                   |
 | @zip.js/zip.js             | BSD-3-Clause                  | ^2.25.1         | 2.25.1            | git+https://github.com/gildas-lormeau/zip.js.git              |
@@ -94,10 +94,10 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | eslint-plugin-security                | Apache-2.0      | ^4.2.1          | 4.2.1             | git+https://github.com/eslint-community/eslint-plugin-security.git                   |
 | eslint-plugin-simple-import-sort      | MIT             | ^14.0.0         | 14.0.0            | git+https://github.com/lydell/eslint-plugin-simple-import-sort.git                   |
 | fake-indexeddb                        | Apache-2.0      | ^6.2.9          | 6.2.9             | git://github.com/dumbmatter/fakeIndexedDB.git                                        |
-| fallow                                | MIT             | ^3.53.0         | 3.53.0            | git+https://github.com/fallow-rs/fallow.git                                          |
-| fallow-type-aware                     | MIT             | ^3.53.0         | 3.53.0            | git+https://github.com/fallow-rs/fallow.git                                          |
+| fallow                                | MIT             | ^3.54.0         | 3.54.0            | git+https://github.com/fallow-rs/fallow.git                                          |
+| fallow-type-aware                     | MIT             | ^3.54.0         | 3.54.0            | git+https://github.com/fallow-rs/fallow.git                                          |
 | github-actionlint                     | MIT             | ^1.7.12         | 1.7.12            | git+https://github.com/judeallred/github-actionlint.git                              |
-| js-yaml                               | MIT             | ^5.5.0          | 5.5.0             | git+https://github.com/nodeca/js-yaml.git                                            |
+| js-yaml                               | MIT             | ^5.5.1          | 5.5.1             | git+https://github.com/nodeca/js-yaml.git                                            |
 | jsdom                                 | MIT             | ^31.0.1         | 31.0.1            | git+https://github.com/jsdom/jsdom.git                                               |
 | leaflet                               | BSD-2-Clause    | ^1.9.4          | 1.9.4             | git://github.com/Leaflet/Leaflet.git                                                 |
 | markdownlint-cli2                     | MIT             | ^0.24.2         | 0.24.2            | git+https://github.com/DavidAnson/markdownlint-cli2.git                              |
