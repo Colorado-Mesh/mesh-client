@@ -3,10 +3,14 @@
  * identity-scoped node store has not been populated yet (mount hydration vs initConn race).
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { touch } from '@/shared/touch';
 
+import {
+  rememberedMeshcoreLiveAdvertName,
+  resetMeshcoreLiveAdvertNamesForTests,
+} from '../lib/meshcore/meshcoreLiveContactPersist';
 import { pubkeyToNodeId } from '../lib/meshcoreUtils';
 import { useMessageStore } from '../stores/messageStore';
 import { useNodeStore } from '../stores/nodeStore';
@@ -377,5 +381,158 @@ describe('useMeshcoreRuntime buildNodesFromContacts merges nodes-table hops when
     });
 
     expect(result.current.nodes.get(REMOTE_NODE_ID)?.hops_away).toBe(7);
+  });
+});
+
+/**
+ * Regression: initConn shows saved contacts from SQLite before the radio contact dump, and a
+ * contact with a nickname is shown under that nickname. The rebuild from the radio's contacts
+ * must still know which name the contact advertises, or it saves the nickname as `adv_name`.
+ * A quick connect at launch reaches this before the mount load has read SQLite.
+ */
+describe('useMeshcoreRuntime initConn keeps the advertised name of a nicknamed contact', () => {
+  const NICKNAMED_CONTACT_ROW = {
+    node_id: REMOTE_NODE_ID,
+    public_key: REMOTE_PUBKEY_HEX,
+    adv_name: 'RemoteInit',
+    contact_type: 2,
+    last_advert: 1_700_000_000,
+    adv_lat: null,
+    adv_lon: null,
+    last_snr: 0,
+    last_rssi: 0,
+    favorited: 0,
+    nickname: 'Pest',
+    hops_away: null,
+    on_radio: 1,
+    last_synced_from_radio: null,
+  };
+  const HYDRATION_SNAPSHOT = {
+    contacts: [NICKNAMED_CONTACT_ROW],
+    nodes: [],
+    hopHistory: [],
+    messages: [],
+  };
+
+  /** `adv_name` of every row saved for the remote contact, in save order. */
+  function savedRemoteAdvNames(): (string | null | undefined)[] {
+    return vi
+      .mocked(window.electronAPI.db.saveMeshcoreContactsBatch)
+      .mock.calls.flatMap(([rows]) => rows)
+      .filter((row) => row.node_id === REMOTE_NODE_ID)
+      .map((row) => row.adv_name);
+  }
+
+  function installSerialPort(): void {
+    const port = makeMockSerialPort();
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: { requestPort: vi.fn().mockResolvedValue(port) },
+    });
+  }
+
+  beforeEach(() => {
+    capturedConn = null;
+    resetIdentityStores();
+    resetMeshcoreLiveAdvertNamesForTests();
+    vi.mocked(window.electronAPI.db.saveMeshcoreContactsBatch).mockClear();
+    vi.mocked(window.electronAPI.db.getMeshcoreContacts).mockResolvedValue([NICKNAMED_CONTACT_ROW]);
+    vi.mocked(window.electronAPI.db.getMeshcoreIdentityHydration).mockResolvedValue(
+      HYDRATION_SNAPSHOT,
+    );
+    getSelfInfoMock.mockResolvedValue({
+      name: 'SelfRadio',
+      publicKey: SELF_PUBKEY,
+      type: 1,
+      txPower: 22,
+      radioFreq: 902_000_000,
+    });
+  });
+
+  afterEach(() => {
+    vi.mocked(window.electronAPI.db.getMeshcoreContacts).mockResolvedValue([]);
+    resetMeshcoreLiveAdvertNamesForTests();
+  });
+
+  it('saves the advertised name when connect runs before the mount load has read SQLite', async () => {
+    let releaseMountLoad: () => void = () => undefined;
+    vi.mocked(window.electronAPI.db.getMeshcoreIdentityHydration).mockReturnValue(
+      new Promise((resolve) => {
+        releaseMountLoad = () => {
+          resolve(HYDRATION_SNAPSHOT);
+        };
+      }),
+    );
+    installSerialPort();
+
+    const { result } = renderHook(() => useMeshcoreRuntime());
+    await act(async () => {
+      await result.current.connect('serial');
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe('configured');
+    });
+
+    const saved = savedRemoteAdvNames();
+    expect(saved.length).toBeGreaterThan(0);
+    expect(saved).toEqual(saved.map(() => 'RemoteInit'));
+    expect(rememberedMeshcoreLiveAdvertName(REMOTE_NODE_ID)).toBe('RemoteInit');
+    expect(result.current.nodes.get(REMOTE_NODE_ID)?.long_name).toBe('Pest');
+
+    releaseMountLoad();
+    await act(async () => {});
+
+    // The late mount load must not undo it either.
+    expect(savedRemoteAdvNames()).toEqual(saved);
+    expect(rememberedMeshcoreLiveAdvertName(REMOTE_NODE_ID)).toBe('RemoteInit');
+    expect(result.current.nodes.get(REMOTE_NODE_ID)?.long_name).toBe('Pest');
+  });
+
+  it('keeps a newer saved advertised name over the radio contact dump', async () => {
+    // A heard advert renamed the contact; companion firmware often still reports the old name.
+    const renamedRow = { ...NICKNAMED_CONTACT_ROW, adv_name: 'RenamedLive' };
+    vi.mocked(window.electronAPI.db.getMeshcoreContacts).mockResolvedValue([renamedRow]);
+    vi.mocked(window.electronAPI.db.getMeshcoreIdentityHydration).mockReturnValue(
+      new Promise(() => undefined),
+    );
+    installSerialPort();
+
+    const { result } = renderHook(() => useMeshcoreRuntime());
+    await act(async () => {
+      await result.current.connect('serial');
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe('configured');
+    });
+
+    const saved = savedRemoteAdvNames();
+    expect(saved.length).toBeGreaterThan(0);
+    expect(saved).toEqual(saved.map(() => 'RenamedLive'));
+    expect(rememberedMeshcoreLiveAdvertName(REMOTE_NODE_ID)).toBe('RenamedLive');
+    expect(result.current.nodes.get(REMOTE_NODE_ID)?.long_name).toBe('Pest');
+  });
+
+  it('saves the advertised name when the mount load finished before connect', async () => {
+    installSerialPort();
+
+    const { result } = renderHook(() => useMeshcoreRuntime());
+    await waitFor(() => {
+      expect(result.current.nodes.get(REMOTE_NODE_ID)?.long_name).toBe('Pest');
+    });
+    // The mount load seeds the names by itself, for sessions that never connect a radio.
+    expect(rememberedMeshcoreLiveAdvertName(REMOTE_NODE_ID)).toBe('RemoteInit');
+
+    await act(async () => {
+      await result.current.connect('serial');
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe('configured');
+    });
+
+    const saved = savedRemoteAdvNames();
+    expect(saved.length).toBeGreaterThan(0);
+    expect(saved).toEqual(saved.map(() => 'RemoteInit'));
+    expect(rememberedMeshcoreLiveAdvertName(REMOTE_NODE_ID)).toBe('RemoteInit');
+    expect(result.current.nodes.get(REMOTE_NODE_ID)?.long_name).toBe('Pest');
   });
 });
