@@ -2590,6 +2590,9 @@ function LoraConnectionPanelImpl({
 
   const reconnectFromSaved = useCallback(
     (target: LastConnection) => {
+      // Advance before transport branches so a pending BLE pair-state probe cannot clear state
+      // belonging to this Reconnect (including non-BLE http/tcp/serial).
+      connectOwnershipRef.current = ++connectOwnershipSeqRef.current;
       // Same cancel as handleConnect — Reconnect must not race deferred ProtocolAutoConnectCoordinator
       // BLE/serial auto-connect (orphan socket / connectType flip).
       if (target.type === 'serial') {
@@ -2625,6 +2628,8 @@ function LoraConnectionPanelImpl({
         setLastConnection(target);
       }
 
+      connectOwnershipRef.current = ++connectOwnershipSeqRef.current;
+
       if (target.type === 'ble') {
         void (async () => {
           const bleConnectId = resolveSavedBleConnectId(target);
@@ -2651,8 +2656,8 @@ function LoraConnectionPanelImpl({
           lastSelectedBleAddressRef.current = knownMac;
           lastSelectedBleMacRef.current = bleConnectId;
           const attempt = {};
-          const ownership = ++connectOwnershipSeqRef.current;
-          connectOwnershipRef.current = ownership;
+          // Ownership already advanced at reconnect entry; capture for the pair-state probe.
+          const ownership = connectOwnershipRef.current;
           windowsReconnectAttemptRef.current = attempt;
           if (usesInAppBlePairing) {
             // OS-specific: skip a doomed WinRT connect (wedges for ~41s) when the bond is gone.

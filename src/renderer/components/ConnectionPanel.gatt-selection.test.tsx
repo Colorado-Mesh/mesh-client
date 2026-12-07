@@ -572,6 +572,62 @@ describe('ConnectionPanel manual GATT selection', () => {
       });
     });
 
+    it('a saved HTTP Reconnect survives a superseded BLE pair-state probe', async () => {
+      const httpAddr = '192.168.12.12:8000';
+      localStorage.setItem(
+        'mesh-client:connectionHistory:meshcore',
+        JSON.stringify([
+          {
+            id: 'ble-row',
+            lastUsedAt: 3000,
+            type: 'ble',
+            bleDeviceId: device.deviceId,
+            bleDeviceName: 'Test Radio',
+          },
+          {
+            id: 'http-row',
+            lastUsedAt: 1000,
+            type: 'http',
+            httpAddress: httpAddr,
+          },
+        ]),
+      );
+      let resolveBlePairState: (value: { ok: true; paired: boolean }) => void = () => {};
+      vi.mocked(window.electronAPI.gattPairState).mockReturnValue(
+        new Promise((resolve) => {
+          resolveBlePairState = resolve;
+        }),
+      );
+      const onConnect = vi.fn().mockResolvedValue(undefined);
+      render(
+        <ConnectionPanel
+          state={disconnectedState}
+          protocol="meshcore"
+          mqttStatus="disconnected"
+          onConnect={onConnect}
+          onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+          onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        />,
+      );
+      const bleReconnect = screen.getByRole('button', { name: /Reconnect to Test Radio/i });
+      const httpReconnect = screen.getByRole('button', { name: `Reconnect to ${httpAddr}` });
+      const fastUser = userEvent.setup({ delay: null });
+      // Queue both clicks before the BLE async marks connecting and hides saved devices.
+      void fastUser.click(bleReconnect);
+      await fastUser.click(httpReconnect);
+      await waitFor(() => {
+        expect(screen.getByText('Please wait…')).toBeInTheDocument();
+      });
+      await act(async () => {
+        resolveBlePairState({ ok: true, paired: true });
+        await Promise.resolve();
+      });
+      expect(screen.getByText('Please wait…')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(onConnect).toHaveBeenCalledExactlyOnceWith('http', httpAddr);
+      });
+    });
+
     it('shows a translated pairing error and keeps the sidecar English in the log', async () => {
       const user = userEvent.setup();
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

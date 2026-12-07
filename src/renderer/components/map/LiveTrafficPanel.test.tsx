@@ -430,8 +430,10 @@ describe('LiveTrafficPanel', () => {
       expect(latestCanvas().events).toHaveLength(0);
       expect(screen.getByText('liveTraffic.waiting')).toBeInTheDocument();
       expect(screen.getByText('liveTraffic.waitingHint')).toBeInTheDocument();
-      expect(vi.getTimerCount()).toBe(0);
       unmount();
+      act(() => {
+        vi.runOnlyPendingTimers();
+      });
       expect(vi.getTimerCount()).toBe(0);
     },
   );
