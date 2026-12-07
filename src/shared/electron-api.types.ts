@@ -49,6 +49,7 @@ import type { LiveMapWindowApi } from './liveMapWindow';
 import type { MapOverlayImportResult } from './mapOverlays/types';
 import type { MeshcoreMqttConnectionRole } from './meshcoreMqttConnections';
 import type { MeshProtocol } from './meshProtocol';
+import type { MeshtasticWaypointInput } from './meshtasticMqttWaypoint';
 import type { MqttLinkStatsSnapshot } from './mqttLinkStats';
 import type { NotificationSoundsApi } from './notificationSounds';
 import type { MapSourceId, OfflineMapBasemapId } from './offlineMaps/basemapRegistry';
@@ -1447,26 +1448,7 @@ export interface ElectronAPI {
       channelName: string;
       pskBase64?: string;
       publishJsonMirror: boolean;
-      waypoint: {
-        id: number;
-        latitudeI: number;
-        longitudeI: number;
-        name: string;
-        description?: string;
-        icon?: number;
-        lockedTo?: number;
-        expire?: number;
-        geofenceRadius?: number;
-        boundingBox?: {
-          longitudeWestI: number;
-          latitudeSouthI: number;
-          longitudeEastI: number;
-          latitudeNorthI: number;
-        };
-        notifyOnEnter?: boolean;
-        notifyOnExit?: boolean;
-        notifyFavoritesOnly?: boolean;
-      };
+      waypoint: MeshtasticWaypointInput;
     }) => Promise<number>;
     publishProxy: (args: {
       topic: string;

@@ -1,38 +1,7 @@
-import { create } from 'zustand';
-
-import type { MQTTStatus } from '../lib/types';
+import { createMqttFeedStatusStore } from './mqttFeedStatusStore';
 
 /** Per-feed Meshtastic MQTT status (publish-only uplink feeds), keyed by connection id. */
-export interface MeshtasticMqttFeedStatusState {
-  statuses: Record<string, MQTTStatus>;
-  setStatus: (connectionId: string, status: MQTTStatus) => void;
-  clear: (connectionId: string) => void;
-  reset: () => void;
-}
-
-export const useMeshtasticMqttFeedStatusStore = create<MeshtasticMqttFeedStatusState>((set) => ({
-  statuses: {},
-  setStatus: (connectionId, status) => {
-    set((state) =>
-      state.statuses[connectionId] === status
-        ? state
-        : { statuses: { ...state.statuses, [connectionId]: status } },
-    );
-  },
-  clear: (connectionId) => {
-    set((state) => {
-      if (!(connectionId in state.statuses)) return state;
-      return {
-        statuses: Object.fromEntries(
-          Object.entries(state.statuses).filter(([id]) => id !== connectionId),
-        ),
-      };
-    });
-  },
-  reset: () => {
-    set({ statuses: {} });
-  },
-}));
+export const useMeshtasticMqttFeedStatusStore = createMqttFeedStatusStore();
 
 /** True when any uplink feed is connected and can accept packet publishes. */
 export function isMeshtasticMqttFeedUplinkConnected(): boolean {

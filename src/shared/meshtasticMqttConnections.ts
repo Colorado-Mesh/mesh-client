@@ -6,6 +6,8 @@
  * so they cannot ingest, echo, or loop traffic. Limits live here so main and renderer agree.
  */
 
+import { normalizeOptionalMqttConnectionId, resolveMqttConnectTarget } from './mqttConnectionId';
+
 export type MeshtasticMqttConnectionRole = 'primary' | 'feed';
 
 /** Synthetic connection id for the single primary broker. */
@@ -28,14 +30,11 @@ export function normalizeOptionalMeshtasticConnectionId(
   value: unknown,
   channel: string,
 ): string | null {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== 'string') throw new Error(`${channel}: connectionId must be a string`);
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  if (trimmed.length > MESHTASTIC_MQTT_CONNECTION_ID_MAX_LENGTH) {
-    throw new Error(`${channel}: connectionId too long`);
-  }
-  return trimmed;
+  return normalizeOptionalMqttConnectionId(
+    value,
+    channel,
+    MESHTASTIC_MQTT_CONNECTION_ID_MAX_LENGTH,
+  );
 }
 
 /**
@@ -46,15 +45,9 @@ export function resolveMeshtasticConnectTarget(
   value: unknown,
   role: unknown,
 ): { connectionId: string; role: MeshtasticMqttConnectionRole } {
-  const connectionId =
-    normalizeOptionalMeshtasticConnectionId(value, 'mqtt:connect') ??
-    MESHTASTIC_MQTT_PRIMARY_CONNECTION_ID;
-  const resolvedRole: MeshtasticMqttConnectionRole = role === 'feed' ? 'feed' : 'primary';
-  if (resolvedRole === 'feed' && connectionId === MESHTASTIC_MQTT_PRIMARY_CONNECTION_ID) {
-    throw new Error("mqtt:connect: role 'feed' requires a non-primary connectionId");
-  }
-  if (resolvedRole === 'primary' && connectionId !== MESHTASTIC_MQTT_PRIMARY_CONNECTION_ID) {
-    throw new Error("mqtt:connect: role 'primary' requires the primary connectionId");
-  }
-  return { connectionId, role: resolvedRole };
+  return resolveMqttConnectTarget<'primary'>(value, role, {
+    defaultId: MESHTASTIC_MQTT_PRIMARY_CONNECTION_ID,
+    defaultRole: 'primary',
+    maxLength: MESHTASTIC_MQTT_CONNECTION_ID_MAX_LENGTH,
+  });
 }

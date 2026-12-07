@@ -6,19 +6,29 @@ import {
 import { errLikeToLogString } from './errLikeToLogString';
 import { MESHCORE_MQTT_DEFAULTS, MESHCORE_MQTT_FEEDS_STORAGE_KEY } from './meshcoreMqttDefaults';
 import type { MeshcoreMqttPreset } from './meshcoreMqttPresets';
-import { parseStoredJson } from './parseStoredJson';
 import {
-  getCachedSecureSecret,
-  MESHCORE_MQTT_FEEDS_SECRET_KEY,
-  removeSecureSecret,
-  setSecureSecret,
-} from './secureSecretStorage';
+  canEnableMqttFeed,
+  createMqttFeedSaveQueue,
+  isRecord,
+  isStoredMqttFeedBase,
+  loadMqttFeedPasswords,
+  mergeMqttFeedSettings,
+  MQTT_FEED_NAME_MAX_LENGTH,
+  mqttFeedOverrideWarning,
+  normalizeMqttFeedName,
+  patchMqttFeedInList,
+  removeMqttFeedFromList,
+  saveMqttFeedsAtomically,
+  toStoredMqttFeed,
+} from './mqttFeedStorage';
+import { parseStoredJson } from './parseStoredJson';
+import { MESHCORE_MQTT_FEEDS_SECRET_KEY } from './secureSecretStorage';
 
 export { MESHCORE_MQTT_FEEDS_SECRET_KEY };
 import type { MQTTSettings } from './types';
 
 export { MESHCORE_MQTT_FEEDS_STORAGE_KEY };
-export const MESHCORE_MQTT_FEED_NAME_MAX_LENGTH = 60;
+export const MESHCORE_MQTT_FEED_NAME_MAX_LENGTH = MQTT_FEED_NAME_MAX_LENGTH;
 
 /** Publish-only packet-analyzer broker. The bidirectional chat broker stays in MQTT settings. */
 export interface MeshcoreMqttFeed {
@@ -45,7 +55,7 @@ interface MeshcoreMqttFeedsDocument {
 }
 
 const FEEDS_DOCUMENT_VERSION = 1;
-const KNOWN_PRESETS = new Set<MeshcoreMqttPreset>([
+const KNOWN_PRESETS = new Set<string>([
   'letsmesh',
   'coloradomesh',
   'meshmapper',
@@ -57,15 +67,7 @@ const KNOWN_PRESETS = new Set<MeshcoreMqttPreset>([
   'custom',
 ]);
 
-let pendingSave: Promise<void> | null = null;
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
-}
-
-function normalizeFeedName(name: string): string {
-  return name.trim().slice(0, MESHCORE_MQTT_FEED_NAME_MAX_LENGTH);
-}
+const saveQueue = createMqttFeedSaveQueue();
 
 function readStoredDocument(): MeshcoreMqttFeedsDocument | null {
   const parsed = parseStoredJson<unknown>(
@@ -85,31 +87,8 @@ export function loadMeshcoreMqttChatName(): string {
   return readStoredDocument()?.chatName ?? '';
 }
 
-function normalizeChatName(name: string): string {
-  return name.trim().slice(0, MESHCORE_MQTT_FEED_NAME_MAX_LENGTH);
-}
-
 function isStoredFeed(v: unknown): v is StoredMeshcoreMqttFeed {
-  if (!isRecord(v)) return false;
-  if (typeof v.id !== 'string' || v.id.length === 0 || v.id.length > 64) return false;
-  if (typeof v.name !== 'string') return false;
-  if (typeof v.enabled !== 'boolean') return false;
-  if (typeof v.preset !== 'string' || !KNOWN_PRESETS.has(v.preset as MeshcoreMqttPreset)) {
-    return false;
-  }
-  if (!isRecord(v.settings)) return false;
-  const s = v.settings;
-  return (
-    typeof s.server === 'string' &&
-    typeof s.port === 'number' &&
-    Number.isInteger(s.port) &&
-    typeof s.topicPrefix === 'string' &&
-    (s.username === undefined || typeof s.username === 'string')
-  );
-}
-
-function mergeFeedSettings(stored: Omit<MQTTSettings, 'password'>, password: string): MQTTSettings {
-  return { ...MESHCORE_MQTT_DEFAULTS, ...stored, password };
+  return isStoredMqttFeedBase(v, { knownPresets: KNOWN_PRESETS });
 }
 
 /** Feeds with their saved credentials merged in. Missing/invalid rows are dropped. */
@@ -117,17 +96,20 @@ export function loadMeshcoreMqttFeeds(): MeshcoreMqttFeed[] {
   try {
     const doc = readStoredDocument();
     if (!doc) return [];
-    const secrets =
-      parseStoredJson<Record<string, { password?: string } | undefined>>(
-        getCachedSecureSecret(MESHCORE_MQTT_FEEDS_SECRET_KEY),
-        'loadMeshcoreMqttFeeds secrets',
-      ) ?? {};
+    const secrets = loadMqttFeedPasswords(
+      MESHCORE_MQTT_FEEDS_SECRET_KEY,
+      'loadMeshcoreMqttFeeds secrets',
+    );
     return doc.feeds
       .filter(isStoredFeed)
       .slice(0, MAX_MESHCORE_MQTT_PUBLISH_FEEDS)
       .map((feed) => ({
         ...feed,
-        settings: mergeFeedSettings(feed.settings, secrets[feed.id]?.password ?? ''),
+        settings: mergeMqttFeedSettings(
+          MESHCORE_MQTT_DEFAULTS,
+          feed.settings,
+          secrets[feed.id]?.password ?? '',
+        ),
       }));
   } catch (e) {
     console.debug('[meshcoreMqttFeeds] load failed ' + errLikeToLogString(e));
@@ -135,43 +117,21 @@ export function loadMeshcoreMqttFeeds(): MeshcoreMqttFeed[] {
   }
 }
 
-function toStored(feed: MeshcoreMqttFeed): StoredMeshcoreMqttFeed {
-  const settings: Partial<MQTTSettings> = { ...feed.settings };
-  // Credential material never belongs in plaintext metadata. `channelPsks` is Meshtastic-only
-  // but can survive a legacy cross-protocol migration, so strip it as well as the password.
-  delete settings.password;
-  delete settings.channelPsks;
-  return { ...feed, settings: settings as Omit<MQTTSettings, 'password'> };
-}
-
-async function saveNow(
+function saveNow(
   feeds: readonly MeshcoreMqttFeed[],
   document: MeshcoreMqttFeedsDocument,
 ): Promise<void> {
-  const previousMetadata = localStorage.getItem(MESHCORE_MQTT_FEEDS_STORAGE_KEY);
-  const previousSecrets = getCachedSecureSecret(MESHCORE_MQTT_FEEDS_SECRET_KEY);
-  const passwords: Record<string, { password: string }> = {};
-  for (const feed of feeds) passwords[feed.id] = { password: feed.settings.password };
-
-  try {
-    // Credentials first: metadata must never point at credentials that were not written.
-    if (feeds.length === 0) await removeSecureSecret(MESHCORE_MQTT_FEEDS_SECRET_KEY);
-    else await setSecureSecret(MESHCORE_MQTT_FEEDS_SECRET_KEY, JSON.stringify(passwords));
-    localStorage.setItem(MESHCORE_MQTT_FEEDS_STORAGE_KEY, JSON.stringify(document));
-  } catch (e) {
-    // Restore both halves so a failed write leaves the last saved list intact.
-    try {
-      if (previousSecrets == null) await removeSecureSecret(MESHCORE_MQTT_FEEDS_SECRET_KEY);
-      else await setSecureSecret(MESHCORE_MQTT_FEEDS_SECRET_KEY, previousSecrets);
-      if (previousMetadata == null) localStorage.removeItem(MESHCORE_MQTT_FEEDS_STORAGE_KEY);
-      else localStorage.setItem(MESHCORE_MQTT_FEEDS_STORAGE_KEY, previousMetadata);
-    } catch (rollbackError) {
+  return saveMqttFeedsAtomically({
+    metadataKey: MESHCORE_MQTT_FEEDS_STORAGE_KEY,
+    secretKey: MESHCORE_MQTT_FEEDS_SECRET_KEY,
+    feeds,
+    metadata: document,
+    onRollbackFailed: (rollbackError) => {
       console.warn(
         'mcL1513 [meshcoreMqttFeeds] rollback failed ' + errLikeToLogString(rollbackError),
       );
-    }
-    throw e instanceof Error ? e : new Error(String(e));
-  }
+    },
+  });
 }
 
 /**
@@ -185,30 +145,23 @@ export function persistMeshcoreMqttFeeds(
 ): Promise<void> {
   const limited = feeds.slice(0, MAX_MESHCORE_MQTT_PUBLISH_FEEDS);
   const storedChatName =
-    chatName === undefined ? readStoredDocument()?.chatName : normalizeChatName(chatName);
+    chatName === undefined ? readStoredDocument()?.chatName : normalizeMqttFeedName(chatName);
   const document: MeshcoreMqttFeedsDocument = {
     version: FEEDS_DOCUMENT_VERSION,
     ...(storedChatName ? { chatName: storedChatName } : {}),
-    feeds: limited.map(toStored),
+    feeds: limited.map((feed) => toStoredMqttFeed(feed)),
   };
-  const previous = pendingSave ?? Promise.resolve();
-  const run = previous.catch(() => undefined).then(() => saveNow(limited, document));
-  const tracked = run.finally(() => {
-    // A newer save may have replaced this one; only clear our own reference.
-    if (pendingSave === tracked) pendingSave = null;
-  });
-  pendingSave = tracked;
-  return tracked;
+  return saveQueue.enqueue(() => saveNow(limited, document));
 }
 
 /** Resolves once the latest credential write settles (tests / shutdown); rejects on failure. */
-export async function flushMeshcoreMqttFeedsSave(): Promise<void> {
-  await pendingSave;
+export function flushMeshcoreMqttFeedsSave(): Promise<void> {
+  return saveQueue.flush();
 }
 
 /** Enabled feeds are bounded because each one holds a live socket. */
 export function canEnableMeshcoreMqttFeed(feeds: readonly MeshcoreMqttFeed[]): boolean {
-  return feeds.filter((feed) => feed.enabled).length < MAX_MESHCORE_MQTT_ENABLED_PUBLISH_FEEDS;
+  return canEnableMqttFeed(feeds, MAX_MESHCORE_MQTT_ENABLED_PUBLISH_FEEDS);
 }
 
 export function createMeshcoreMqttFeed(args: {
@@ -217,7 +170,7 @@ export function createMeshcoreMqttFeed(args: {
   settings: MQTTSettings;
   id?: string;
 }): MeshcoreMqttFeed | null {
-  const name = normalizeFeedName(args.name);
+  const name = normalizeMqttFeedName(args.name);
   if (!name) return null;
   return {
     id: args.id ?? crypto.randomUUID(),
@@ -233,22 +186,14 @@ export function updateMeshcoreMqttFeed(
   id: string,
   patch: Partial<Pick<MeshcoreMqttFeed, 'name' | 'preset' | 'settings' | 'enabled'>>,
 ): MeshcoreMqttFeed[] {
-  return feeds.map((feed) => {
-    if (feed.id !== id) return feed;
-    // Keep raw input (including trailing spaces) while the user is typing; trim on blur.
-    const name =
-      patch.name !== undefined
-        ? patch.name.slice(0, MESHCORE_MQTT_FEED_NAME_MAX_LENGTH)
-        : feed.name;
-    return { ...feed, ...patch, name };
-  });
+  return patchMqttFeedInList<MeshcoreMqttFeed>(feeds, id, patch);
 }
 
 export function deleteMeshcoreMqttFeed(
   feeds: readonly MeshcoreMqttFeed[],
   id: string,
 ): MeshcoreMqttFeed[] {
-  return feeds.filter((feed) => feed.id !== id);
+  return removeMqttFeedFromList(feeds, id);
 }
 
 /** Packet-analyzer topic an adapter publishes to (used to warn on duplicate feeds). */
@@ -268,13 +213,5 @@ export function meshcoreFeedOverrideWarning(
   feeds: readonly MeshcoreMqttFeed[],
   candidate: Pick<MeshcoreMqttFeed, 'id' | 'enabled' | 'settings'>,
 ): boolean {
-  if (!candidate.enabled) return false;
-  return feeds.some(
-    (feed) =>
-      feed.id !== candidate.id &&
-      feed.enabled &&
-      feed.settings.server.trim().toLowerCase() ===
-        candidate.settings.server.trim().toLowerCase() &&
-      feed.settings.port === candidate.settings.port,
-  );
+  return mqttFeedOverrideWarning(feeds, candidate);
 }

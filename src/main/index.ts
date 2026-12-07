@@ -68,6 +68,7 @@ import {
   normalizeOptionalMeshtasticConnectionId,
   resolveMeshtasticConnectTarget,
 } from '../shared/meshtasticMqttConnections';
+import type { MeshtasticWaypointInput } from '../shared/meshtasticMqttWaypoint';
 import { effectiveMessageTimestampMs } from '../shared/messageTimestampSkew';
 import {
   DEFAULT_POWER_SAVE_MODE,
@@ -4327,26 +4328,7 @@ ipcMain.handle('mqtt:publishWaypoint', (event, args) => {
       channelName: string;
       pskBase64?: string;
       publishJsonMirror: boolean;
-      waypoint: {
-        id: number;
-        latitudeI: number;
-        longitudeI: number;
-        name: string;
-        description?: string;
-        icon?: number;
-        lockedTo?: number;
-        expire?: number;
-        geofenceRadius?: number;
-        boundingBox?: {
-          longitudeWestI: number;
-          latitudeSouthI: number;
-          longitudeEastI: number;
-          latitudeNorthI: number;
-        };
-        notifyOnEnter?: boolean;
-        notifyOnExit?: boolean;
-        notifyFavoritesOnly?: boolean;
-      };
+      waypoint: MeshtasticWaypointInput;
     };
     validateOptionalPskBase64(a.pskBase64, 'mqtt:publishWaypoint');
     return publishWithMeshtasticFeeds(

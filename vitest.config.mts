@@ -182,6 +182,7 @@ const RENDERER_LOGIC_EXCLUDE = [
   'src/renderer/lib/meshcoreMqttSettingsStorage.test.ts',
   'src/renderer/lib/meshcoreMqttFeeds.test.ts',
   'src/renderer/lib/meshtasticMqttFeeds.test.ts',
+  'src/renderer/lib/mqttFeedStorage.test.ts',
   'src/renderer/lib/meshtasticMqttFeedConnect.test.ts',
   'src/renderer/lib/meshcoreMqttConnect.test.ts',
   'src/renderer/lib/meshcoreContactAutoAdd.test.ts',

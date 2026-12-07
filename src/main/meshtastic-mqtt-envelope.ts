@@ -5,6 +5,7 @@ import { createCipheriv, randomInt } from 'crypto';
 import { computeMeshtasticChannelHash } from '../shared/meshtasticChannelHash';
 import { MESHTASTIC_DEFAULT_PUBLIC_PSK_BYTES } from '../shared/meshtasticDefaultPublicPsk';
 import { truncateMeshtasticLongName } from '../shared/meshtasticLongNameLimits';
+import type { MeshtasticWaypointInput } from '../shared/meshtasticMqttWaypoint';
 import { formatMeshtasticNodeId } from '../shared/nodeNameUtils';
 import { MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG } from '../shared/reactionEmoji';
 import { sanitizeLogMessage } from './sanitize-log-message';
@@ -110,26 +111,7 @@ export function buildPositionDataBytes(args: {
   );
 }
 
-export interface MeshtasticWaypointInput {
-  id: number;
-  latitudeI: number;
-  longitudeI: number;
-  name: string;
-  description?: string;
-  icon?: number;
-  lockedTo?: number;
-  expire?: number;
-  geofenceRadius?: number;
-  boundingBox?: {
-    longitudeWestI: number;
-    latitudeSouthI: number;
-    longitudeEastI: number;
-    latitudeNorthI: number;
-  };
-  notifyOnEnter?: boolean;
-  notifyOnExit?: boolean;
-  notifyFavoritesOnly?: boolean;
-}
+export type { MeshtasticWaypointInput };
 
 export function buildWaypointDataBytes(waypoint: MeshtasticWaypointInput): Uint8Array {
   const wp = create(WaypointSchema, {
