@@ -122,6 +122,18 @@ export function peekPendingNodeRecord(
   );
 }
 
+/**
+ * Apply `record` to the store now. A queued or in-flight snapshot for the same node predates
+ * this commit, so `record` is re-queued behind it — otherwise that flush would revert the commit.
+ * Persistence stays with the caller.
+ */
+export function commitNodeRecordNow(identityId: IdentityId, record: NodeRecord): void {
+  upsertNodeRecordsForIdentity(identityId, [record]);
+  if (peekPendingNodeRecord(identityId, record.nodeId)) {
+    enqueueNodeWrite(identityId, record, { persist: false });
+  }
+}
+
 /** True when a persist flush is queued or still applying for this node. */
 export function hasPendingNodePersist(identityId: IdentityId, nodeId: number): boolean {
   return (

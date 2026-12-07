@@ -2294,7 +2294,9 @@ export function useMeshcoreRuntime() {
       const hydrateId =
         resolveMeshcoreStoreIdentityId() ?? meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
       // App skips its own claim+hydrate when this mount snapshot lands, so attribute legacy rows first.
-      if (opts?.hydrateMessages) await claimLegacyMtMcIdentity('meshcore', hydrateId);
+      const legacyClaimed = opts?.hydrateMessages
+        ? await claimLegacyMtMcIdentity('meshcore', hydrateId)
+        : true;
       const snap = await loadMeshcoreIdentityHydrationSnapshot(hydrateId);
       if (opts?.beforeCommit && !opts.beforeCommit()) return;
 
@@ -2343,8 +2345,9 @@ export function useMeshcoreRuntime() {
           );
         }
       }
-      if (opts?.hydrateMessages && storeId) {
-        // App post-prune MeshCore refresh skips only for this identity bucket.
+      if (opts?.hydrateMessages && storeId && legacyClaimed) {
+        // App post-prune MeshCore refresh skips only for this identity bucket. A failed legacy
+        // claim leaves it unmarked so App retries the claim and hydrates.
         markMeshcoreColdStoreHydrated(storeId);
       }
     },

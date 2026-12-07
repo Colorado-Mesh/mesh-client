@@ -5,6 +5,7 @@ import { type NodeRecord, upsertNodeRecord, useNodeStore } from '../../stores/no
 import { getIdentityNode } from '../identityStoreReads';
 import type { MeshNode } from '../types';
 import {
+  commitNodeRecordNow,
   enqueueNodeWrite,
   flushNodeWrites,
   MAX_PENDING_NODE_WRITES,
@@ -60,6 +61,40 @@ describe('coalescedNodeWrites', () => {
     expect(notifications).toBe(1);
     expect(window.electronAPI.db.saveNodes).toHaveBeenCalledTimes(1);
     expect(getIdentityNode(ID_A, 7)?.snr).toBe(4);
+  });
+
+  it('keeps a direct commit when a pending RF snapshot for the node flushes later', async () => {
+    upsertNodeRecord(ID_A, record(9, { longName: 'Alpha' }));
+    enqueueNodeWrite(ID_A, record(9, { longName: 'Alpha', snr: 5 }));
+    const rfPending = peekPendingNodeRecord(ID_A, 9);
+    expect(rfPending).toBeDefined();
+
+    commitNodeRecordNow(ID_A, { ...rfPending!, longName: 'Bravo' });
+    expect(peekPendingNodeRecord(ID_A, 9)?.longName).toBe('Bravo');
+
+    await vi.advanceTimersByTimeAsync(NODE_WRITE_COALESCE_MS);
+    await flushNodeWrites();
+    expect(getIdentityNode(ID_A, 9)?.long_name).toBe('Bravo');
+    expect(getIdentityNode(ID_A, 9)?.snr).toBe(5);
+  });
+
+  it('keeps a direct commit made while an older RF snapshot is still flushing', async () => {
+    upsertNodeRecord(ID_A, record(10, { longName: 'Alpha' }));
+    enqueueNodeWrite(ID_A, record(10, { longName: 'Alpha' }));
+    const flushing = flushNodeWrites();
+    commitNodeRecordNow(ID_A, record(10, { longName: 'Bravo' }));
+    expect(peekPendingNodeRecord(ID_A, 10)?.longName).toBe('Bravo');
+
+    await flushing;
+    await vi.advanceTimersByTimeAsync(NODE_WRITE_COALESCE_MS);
+    await flushNodeWrites();
+    expect(getIdentityNode(ID_A, 10)?.long_name).toBe('Bravo');
+  });
+
+  it('commits directly without queueing when nothing is pending for the node', () => {
+    commitNodeRecordNow(ID_A, record(11, { longName: 'Bravo' }));
+    expect(peekPendingNodeRecord(ID_A, 11)).toBeUndefined();
+    expect(getIdentityNode(ID_A, 11)?.long_name).toBe('Bravo');
   });
 
   it('batches 3 distinct nodes into one saveNodes invoke', async () => {

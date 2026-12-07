@@ -161,6 +161,7 @@ import {
   getIdentityNode,
   getIdentityNodeMap,
 } from '../lib/identityStoreReads';
+import { commitNodeRecordNow } from '../lib/ingest/coalescedNodeWrites';
 import type { MeshtasticIngestSession } from '../lib/ingest/meshtasticIngest';
 import { rehydrateMeshtasticConnectionParamsFromStorage } from '../lib/lastConnectionStorage';
 import { isLoraSenderBlocked } from '../lib/loraBlocklist';
@@ -1897,7 +1898,7 @@ export function useMeshtasticRuntime() {
         });
         // Commit now rather than via the coalesced queue: a deferred full-record snapshot would
         // overwrite newer RF fields at flush and could resurrect a node deleted in the window.
-        upsertNodeRecord(mqttIdentityId, meshNodeToNodeRecord(node));
+        commitNodeRecordNow(mqttIdentityId, meshNodeToNodeRecord(node));
         persistMeshtasticNode(node);
         updatedMqttNode = node;
       } else {

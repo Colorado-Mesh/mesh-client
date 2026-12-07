@@ -163,9 +163,9 @@ export function runStartupDbPrune(opts?: DbPruneOptions): Promise<void> {
 }
 
 /**
- * Resolves once pre-hydrate cleanup (stub migration plus node/contact/destination retention) has
- * settled, so protocol hydrations never load rows retention is about to delete, without waiting
- * on the deferred history/telemetry/message prunes.
+ * Resolves once pre-hydrate cleanup (stub migration plus node/contact/destination/message
+ * retention) has settled, so protocol hydrations never load rows retention is about to delete,
+ * without waiting on the deferred position-history/telemetry prunes.
  * Resolves at once when no startup prune has started (tests, or code running before App mounts),
  * and resolves rather than rejects when the prune failed: `useAppStartupDbPrune` logs that.
  */
@@ -206,7 +206,7 @@ async function executeCriticalPreHydratePrune(label: 'startup' | 'session'): Pro
   await migrate;
   await neverHeard;
   await yieldMacrotask();
-  await runPacedPruneTasks(buildEntityRetentionTasks(label, readPruneSettings()));
+  await runPacedPruneTasks(buildPreHydrateRetentionTasks(label, readPruneSettings()));
 }
 
 function readPruneSettings(): typeof DEFAULT_APP_SETTINGS_SHARED {
@@ -215,8 +215,8 @@ function readPruneSettings(): typeof DEFAULT_APP_SETTINGS_SHARED {
   return { ...DEFAULT_APP_SETTINGS_SHARED, ...raw };
 }
 
-/** Node / contact / destination tables that protocol hydrations read into the node maps. */
-function buildEntityRetentionTasks(
+/** Node / contact / destination / message tables that protocol hydrations load into memory. */
+function buildPreHydrateRetentionTasks(
   label: 'startup' | 'session',
   s: typeof DEFAULT_APP_SETTINGS_SHARED,
 ): (() => Promise<unknown>)[] {
@@ -334,53 +334,6 @@ function buildEntityRetentionTasks(
         );
       }),
   );
-  return tasks;
-}
-
-/** Position history, telemetry, and message tables — safe to prune after hydration starts. */
-async function executeRetentionDbPrune(
-  label: 'startup' | 'session',
-  opts?: DbPruneOptions,
-): Promise<void> {
-  const s = readPruneSettings();
-  const tasks: (() => Promise<unknown>)[] = [];
-
-  if (s.positionHistoryPruneEnabled) {
-    const days =
-      typeof s.positionHistoryPruneDays === 'number' && s.positionHistoryPruneDays > 0
-        ? s.positionHistoryPruneDays
-        : 30;
-    const exempt = opts?.exemptNodeIds ? [...opts.exemptNodeIds] : [];
-    tasks.push(
-      () =>
-        (exempt.length > 0
-          ? window.electronAPI.db.prunePositionHistory(days, exempt)
-          : window.electronAPI.db.prunePositionHistory(days)
-        ).catch((e: unknown) => {
-          console.warn(
-            `mcL1148 [App] ${label} prunePositionHistory failed ` + errLikeToLogString(e),
-          );
-        }),
-      () =>
-        (exempt.length > 0
-          ? window.electronAPI.db.prunePositionHistoryPerNode(2000, exempt)
-          : window.electronAPI.db.prunePositionHistoryPerNode(2000)
-        ).catch((e: unknown) => {
-          console.warn(
-            `mcL1149 [App] ${label} prunePositionHistoryPerNode failed ` + errLikeToLogString(e),
-          );
-        }),
-    );
-  }
-
-  tasks.push(() =>
-    window.electronAPI.db.pruneEnvironmentTelemetry().catch((e: unknown) => {
-      console.warn(
-        `mcL1150 [App] ${label} pruneEnvironmentTelemetry failed ` + errLikeToLogString(e),
-      );
-    }),
-  );
-
   tasks.push(() =>
     fetchMessageRetention()
       .then(async (r) => {
@@ -455,6 +408,52 @@ async function executeRetentionDbPrune(
           `mcL1164 [App] ${label} message retention prune failed ` + errLikeToLogString(e),
         );
       }),
+  );
+  return tasks;
+}
+
+/** Position history and telemetry — not loaded by startup hydration, so pruned afterward. */
+async function executeRetentionDbPrune(
+  label: 'startup' | 'session',
+  opts?: DbPruneOptions,
+): Promise<void> {
+  const s = readPruneSettings();
+  const tasks: (() => Promise<unknown>)[] = [];
+
+  if (s.positionHistoryPruneEnabled) {
+    const days =
+      typeof s.positionHistoryPruneDays === 'number' && s.positionHistoryPruneDays > 0
+        ? s.positionHistoryPruneDays
+        : 30;
+    const exempt = opts?.exemptNodeIds ? [...opts.exemptNodeIds] : [];
+    tasks.push(
+      () =>
+        (exempt.length > 0
+          ? window.electronAPI.db.prunePositionHistory(days, exempt)
+          : window.electronAPI.db.prunePositionHistory(days)
+        ).catch((e: unknown) => {
+          console.warn(
+            `mcL1148 [App] ${label} prunePositionHistory failed ` + errLikeToLogString(e),
+          );
+        }),
+      () =>
+        (exempt.length > 0
+          ? window.electronAPI.db.prunePositionHistoryPerNode(2000, exempt)
+          : window.electronAPI.db.prunePositionHistoryPerNode(2000)
+        ).catch((e: unknown) => {
+          console.warn(
+            `mcL1149 [App] ${label} prunePositionHistoryPerNode failed ` + errLikeToLogString(e),
+          );
+        }),
+    );
+  }
+
+  tasks.push(() =>
+    window.electronAPI.db.pruneEnvironmentTelemetry().catch((e: unknown) => {
+      console.warn(
+        `mcL1150 [App] ${label} pruneEnvironmentTelemetry failed ` + errLikeToLogString(e),
+      );
+    }),
   );
 
   if (tasks.length > 0) {
