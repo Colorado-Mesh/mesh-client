@@ -109,6 +109,7 @@ const REQUIRED_CAPABILITY_KEYS: (keyof ProtocolCapabilities)[] = [
   'hasLxmfPaper',
   'hasDiagnosticsPanel',
   'showsNodeNumHexId',
+  'senderBlocklist',
   'nodeStaleThresholdMs',
   'nodeOfflineThresholdMs',
 ];
@@ -237,6 +238,7 @@ describe('ProtocolCapabilities contract', () => {
         "prefersDeviceDeliveryStatusOverMqtt": true,
         "prefersDeviceOwnerLongNameInHeader": true,
         "protocol": "meshcom",
+        "senderBlocklist": "lora-node",
         "showsNodeNumHexId": false,
       }
     `);
@@ -338,6 +340,7 @@ describe('ProtocolCapabilities contract', () => {
         "prefersDeviceDeliveryStatusOverMqtt": false,
         "prefersDeviceOwnerLongNameInHeader": false,
         "protocol": "meshtastic",
+        "senderBlocklist": "lora-node",
         "showsNodeNumHexId": true,
       }
     `);
@@ -439,6 +442,7 @@ describe('ProtocolCapabilities contract', () => {
         "prefersDeviceDeliveryStatusOverMqtt": true,
         "prefersDeviceOwnerLongNameInHeader": true,
         "protocol": "meshcore",
+        "senderBlocklist": "lora-node",
         "showsNodeNumHexId": false,
       }
     `);
@@ -547,6 +551,7 @@ describe('ProtocolCapabilities contract', () => {
         "prefersDeviceDeliveryStatusOverMqtt": false,
         "prefersDeviceOwnerLongNameInHeader": false,
         "protocol": "reticulum",
+        "senderBlocklist": "reticulum-lxmf",
         "showsNodeNumHexId": false,
       }
     `);

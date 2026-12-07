@@ -33,6 +33,7 @@ import { hydrateRrcRoomMessages, resetRrcRoomHistoryForTests } from '@/renderer/
 import { applyRrcWhoInboundNotice } from '@/renderer/lib/rrcWhoInbound';
 import { RRC_WHO_REPLY_TIMEOUT_MS } from '@/renderer/lib/timeConstants';
 import { disposeAiSummaries, useAiSummaryStore } from '@/renderer/stores/aiSummaryStore';
+import { useBlockStore } from '@/renderer/stores/blockStore';
 import { useRrcHubStore } from '@/renderer/stores/rrcHubStore';
 import {
   resetRrcRememberedRoomForTests,
@@ -64,6 +65,8 @@ function whoSendCalls(): unknown[][] {
 
 describe('RrcPanel', () => {
   beforeEach(() => {
+    // A leaked Reticulum block would add Block buttons to every roster row.
+    useBlockStore.setState({ byProtocol: {} });
     useRrcSessionStore.getState().clearSession();
     clearRrcActiveRoom(hubA);
     clearRrcActiveRoom(hubB);

@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useBlockStore } from '@/renderer/stores/blockStore';
 
 import { packetRouter } from './drivers/PacketRouter';
+import { LORA_BLOCKLIST_SCOPE_ID, meshcoreChannelNameBlockKey } from './loraBlocklist';
 import {
   MESHCORE_TXT_TYPE_CLI_COMMAND,
   MESHCORE_TXT_TYPE_CLI_DATA,
@@ -366,6 +369,78 @@ describe('processMeshcoreWaitingMessageItem', () => {
     expect(result.pendingMessages).toHaveLength(0);
     expect(dispatchSpy).toHaveBeenCalled();
     dispatchSpy.mockRestore();
+  });
+
+  describe('blocked senders', () => {
+    function blockKeys(keys: string[]): void {
+      useBlockStore.setState({
+        byProtocol: {
+          meshcore: {
+            identityId: LORA_BLOCKLIST_SCOPE_ID,
+            hashes: new Set(keys),
+            entries: [],
+            loaded: true,
+          },
+        },
+      });
+    }
+
+    afterEach(() => {
+      useBlockStore.setState({ byProtocol: {} });
+    });
+
+    it('drops DM history from a blocked contact before it is queued', () => {
+      const pubKey = makePubKey(21);
+      const prefixBytes = pubKey.slice(0, 6);
+      const senderId = pubkeyToNodeId(pubKey);
+      blockKeys([String(senderId)]);
+      const deps = baseDeps({
+        pubKeyPrefixMap: new Map([[prefixHexFromBytes(prefixBytes), senderId]]),
+      });
+
+      const result = processMeshcoreWaitingMessageItem(
+        {
+          contactMessage: {
+            pubKeyPrefix: prefixBytes,
+            text: 'buy now',
+            senderTimestamp: 1_700_000_200,
+          },
+        },
+        deps,
+      );
+
+      expect(result.pendingMessages).toHaveLength(0);
+    });
+
+    it('drops channel posts from a name-blocked sender and keeps other senders', () => {
+      blockKeys([meshcoreChannelNameBlockKey('Spammer') ?? 'missing']);
+      const deps = baseDeps();
+
+      const spam = processMeshcoreWaitingMessageItem(
+        {
+          channelMessage: {
+            channelIdx: 0,
+            text: 'Spammer: buy now',
+            senderTimestamp: 1_700_000_600,
+          },
+        },
+        deps,
+      );
+      const friend = processMeshcoreWaitingMessageItem(
+        {
+          channelMessage: {
+            channelIdx: 0,
+            text: 'Friend: hi',
+            senderTimestamp: 1_700_000_601,
+          },
+        },
+        deps,
+      );
+
+      expect(spam.pendingMessages).toHaveLength(0);
+      expect(friend.pendingMessages).toHaveLength(1);
+      expect(friend.pendingMessages[0]?.payload).toBe('hi');
+    });
   });
 
   it('queues channel messages with isHistory', () => {

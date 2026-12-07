@@ -415,7 +415,7 @@
     "shareMyLocationOffInfo": "Berbagi lokasi tidak aktif — penyegaran GPS host dan pengiriman jala dinonaktifkan. Aktifkan Bagikan lokasi saya di atas untuk menggunakan penyegaran otomatis atau kirim posisi Anda.",
     "shareMyLocationHint": "Saat diaktifkan, aplikasi ini dapat mencari lokasi Anda di komputer ini dan mengirimkannya melalui Meshtastic, MeshCore, atau Reticulum (berbagi obrolan, push radio, RMAP). Saat dinonaktifkan, pencarian GPS tuan rumah dan pengiriman aplikasi tidak aktif; koordinat statis masih berfungsi untuk peta lokal Anda saja. Radio dengan GPS sendiri mungkin masih menunjukkan posisi Anda secara lokal. Firmware perangkat mungkin masih disiarkan sampai Anda menyesuaikan pengaturan Radio atau Modul.",
     "reticulumBlocklist": {
-      "description": "Pengirim yang diblokir dijatuhkan sebelum pesan LXMF mereka mencapai kotak masuk Anda. Ekspor daftar untuk memindahkannya ke instalasi lain, atau impor daftar untuk memblokir banyak pengirim sekaligus.",
+      "description": "Pengirim yang diblokir disembunyikan dari kotak masuk LXMF dan dari ruang RRC, dan pesannya tidak memicu peringatan. Daftar ini mencakup kontak LXMF dan identitas hub RRC. Ekspor daftar untuk dipindahkan ke instalasi lain, atau impor daftar untuk memblokir banyak pengirim sekaligus.",
       "exportButton": "Ekspor daftar blokir",
       "exportAria": "Ekspor kontak yang diblokir",
       "importButton": "Impor daftar blokir",
@@ -477,7 +477,7 @@
     "mecpRepeatAlertMinutesHint": "Untuk stasiun tanpa pengawasan. Putar ulang nada peringatan pada interval ini sampai seseorang membuka tab Insiden atau menandai peringatan yang terlihat. Biarkan kosong untuk memperingatkan satu kali.",
     "loraBlocklist": {
       "title": "Node yang diblokir",
-      "description": "Pesan dari node yang diblokir dijatuhkan sebelum mencapai Obrolan, jadi mereka juga tidak dapat menaikkan peringatan MECP. Blokir node dari Detail Node - nya. ID Node dapat dipalsukan, jadi ini menghentikan penyalahgunaan biasa, bukan penyerang yang pasti.",
+      "description": "Pesan dari node yang diblokir disembunyikan di Obrolan dan tidak dapat memicu peringatan MECP. Blokir node dari detail node-nya. Pesan saluran tidak memuat ID node, jadi blokir MeshCore juga cocok dengan nama tampilan pengirim: pengirim yang mengganti nama tetap lolos, dan pengirim lain dengan nama sama ikut diblokir. ID node dapat dipalsukan, jadi ini hanya menghentikan penyalahgunaan iseng, bukan penyerang yang gigih.",
       "empty": "Tidak ada node yang diblokir.",
       "unblockAria": "Buka blokiran {{node}}",
       "unblockFailed": "Tidak dapat membuka blokir simpul itu."
@@ -7014,7 +7014,12 @@
       "collapse_one": "Sembunyikan pemberitahuan hub {{count}}",
       "collapse_other": "Sembunyikan pemberitahuan hub {{count}}"
     },
-    "replyToUser": "Balas {{nickname}}"
+    "replyToUser": "Balas {{nickname}}",
+    "blockMember": "Blokir",
+    "unblockMember": "Buka blokir",
+    "blockMemberAria": "Blokir {{name}}",
+    "unblockMemberAria": "Buka blokir {{name}}",
+    "blockMemberFailed": "Tidak dapat memperbarui pemblokiran untuk anggota tersebut."
   },
   "signalMeter": {
     "rssi": "RSSI",

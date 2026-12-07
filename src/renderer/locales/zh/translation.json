@@ -415,7 +415,7 @@
     "shareMyLocationOffInfo": "位置共享已关闭—主机GPS刷新和网格发送已禁用。启用在上方分享我的位置，以使用自动刷新或发送您的位置。",
     "shareMyLocationHint": "启用后，此应用可能会在此计算机上查找您的位置，并通过Meshtastic、MeshCore或Reticulum （聊天共享、无线电推送、RMAP ）发送。禁用后，主机GPS查找和应用程序发送将关闭；静态坐标仍然仅适用于您的本地地图。带有GPS的收音机可能仍会在本地显示您的位置。在您调整收音机或模块设置之前，设备固件仍可能进行广播。",
     "reticulumBlocklist": {
-      "description": "被阻止的发件人将在其LXMF消息到达您的收件箱之前被删除。导出列表以将其移动到另一个安装，或导入列表以一次阻止多个发件人。",
+      "description": "被屏蔽的发送者会从你的LXMF收件箱和RRC房间中隐藏，其消息不会触发提醒。该列表涵盖LXMF联系人和RRC中枢身份。你可以导出列表以迁移到其他安装，或导入列表以一次屏蔽多个发送者。",
       "exportButton": "导出阻止列表",
       "exportAria": "导出被阻止的联系人",
       "importButton": "导入阻止列表",
@@ -477,7 +477,7 @@
     "mecpRepeatAlertMinutesHint": "对于无人值守的站点。以此间隔重播警报音，直到有人打开事件选项卡或标记看到的警报。留空以提醒一次。",
     "loraBlocklist": {
       "title": "已阻止的节点",
-      "description": "来自被阻止节点的消息在到达聊天室之前被丢弃，因此它们也无法发出MECP警报。从节点详细信息中阻止节点。节点ID可以被欺骗，因此这可以阻止偶然的滥用，而不是一个坚定的攻击者。",
+      "description": "来自被屏蔽节点的消息会在聊天中隐藏，且不会触发MECP警报。请从节点详情屏蔽节点。频道消息不包含节点ID，因此MeshCore屏蔽也会匹配发送者的显示名称：更改名称的发送者仍可通过，而其他同名发送者也会被屏蔽。节点ID可以被伪造，因此这只能阻止随意的滥用，无法阻止有意的攻击者。",
       "empty": "没有被阻止的节点。",
       "unblockAria": "取消屏蔽{{node}}",
       "unblockFailed": "无法取消阻止该节点。"
@@ -7014,7 +7014,12 @@
       "collapse_one": "隐藏 {{count}} 中心通知",
       "collapse_other": "隐藏 {{count}} 中心通知"
     },
-    "replyToUser": "回复 {{nickname}}"
+    "replyToUser": "回复 {{nickname}}",
+    "blockMember": "屏蔽",
+    "unblockMember": "取消屏蔽",
+    "blockMemberAria": "屏蔽{{name}}",
+    "unblockMemberAria": "取消屏蔽{{name}}",
+    "blockMemberFailed": "无法更新该成员的屏蔽状态。"
   },
   "signalMeter": {
     "rssi": "RSSI",

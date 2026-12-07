@@ -415,7 +415,7 @@
     "shareMyLocationOffInfo": "Le partage de localisation est désactivé — l'actualisation du GPS de l'hôte et l'envoi de maillage sont désactivés. Activez Partager ma position ci-dessus pour utiliser l'actualisation automatique ou envoyer votre position.",
     "shareMyLocationHint": "Lorsqu'elle est activée, cette application peut rechercher votre position sur cet ordinateur et l'envoyer via Meshtastic, MeshCore ou Reticulum (partage de chat, push radio, RMAP). Lorsqu'elles sont désactivées, les recherches GPS de l'hôte et l'envoi d'applications sont désactivés ; les coordonnées statiques ne fonctionnent toujours que pour votre carte locale. Une radio avec son propre GPS peut toujours afficher votre position localement. Le micrologiciel de l'appareil peut continuer à diffuser jusqu'à ce que vous régliez les paramètres Radio ou Modules.",
     "reticulumBlocklist": {
-      "description": "Les expéditeurs bloqués sont déposés avant que leurs messages LXMF n'atteignent votre boîte de réception. Exportez la liste pour la déplacer vers une autre installation, ou importez une liste pour bloquer plusieurs expéditeurs à la fois.",
+      "description": "Les expéditeurs bloqués sont masqués de votre boîte de réception LXMF et des salons RRC, et leurs messages ne déclenchent pas d'alertes. La liste couvre les contacts LXMF et les identités de hubs RRC. Exportez la liste pour la transférer vers une autre installation, ou importez une liste pour bloquer plusieurs expéditeurs à la fois.",
       "exportButton": "Exporter la blocklist",
       "exportAria": "Exporter les contacts bloqués",
       "importButton": "Importer une liste de blocage",
@@ -477,7 +477,7 @@
     "mecpRepeatAlertMinutesHint": "Pour les stations sans surveillance. Rejoue la tonalité d'alerte à cet intervalle jusqu'à ce que quelqu'un ouvre l'onglet Incident ou marque l'alerte vue. Laissez vide pour alerter une fois.",
     "loraBlocklist": {
       "title": "Noeuds bloqués",
-      "description": "Les messages des nœuds bloqués sont supprimés avant qu'ils n'atteignent le Chat, de sorte qu'ils ne peuvent pas non plus déclencher d'alertes MECP. Bloquer un nœud à partir de ses détails de nœud. Les ID de nœud peuvent être usurpés, ce qui empêche les abus occasionnels, et non un attaquant déterminé.",
+      "description": "Les messages des nœuds bloqués sont masqués dans le Chat et ne peuvent pas déclencher d'alertes MECP. Bloquez un nœud depuis son détail. Les messages de canal ne contiennent pas d'ID de nœud : un blocage MeshCore correspond donc aussi au nom affiché de l'expéditeur. Un expéditeur renommé passe, et d'autres expéditeurs portant le même nom sont bloqués aussi. Les ID de nœud peuvent être usurpés, ce qui limite les abus occasionnels, pas un attaquant déterminé.",
       "empty": "Aucun nœud bloqué.",
       "unblockAria": "Débloquer {{node}}",
       "unblockFailed": "Impossible de débloquer ce nœud."
@@ -7014,7 +7014,12 @@
       "collapse_one": "Masquer {{count}} avis du hub",
       "collapse_other": "Masquer {{count}} avis du hub"
     },
-    "replyToUser": "Répondre à {{nickname}}"
+    "replyToUser": "Répondre à {{nickname}}",
+    "blockMember": "Bloquer",
+    "unblockMember": "Débloquer",
+    "blockMemberAria": "Bloquer {{name}}",
+    "unblockMemberAria": "Débloquer {{name}}",
+    "blockMemberFailed": "Impossible de mettre à jour le blocage de ce membre."
   },
   "signalMeter": {
     "rssi": "RSSI",

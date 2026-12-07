@@ -33,7 +33,7 @@ import {
 } from '../../stores/nodeStore';
 import { getConnectedMeshcoreBleMac } from '../connectedMeshcoreBleMac';
 import { errLikeToLogString } from '../errLikeToLogString';
-import { isLoraSenderBlocked } from '../loraBlocklist';
+import { isLoraTextSenderBlocked } from '../loraBlocklist';
 import { meshcomIncomingStoreId } from '../meshcom/meshcomMessageId';
 import { noteMeshcomNetworkTimeFromText } from '../meshcom/meshcomNetworkTime';
 import { shouldSuppressMeshtasticNodeHear } from '../meshcoreBleMacMeshtasticNodeId';
@@ -406,7 +406,16 @@ class PacketRouter {
     const protocolType = getIdentity(identityId)?.protocol.type;
     const isMeshtastic = protocolType === 'meshtastic';
     // Fully blocked LoRa sender: never stored, persisted, alerted, or seen by MECP.
-    if (protocolType && isLoraSenderBlocked(protocolType, event.payload.from)) return true;
+    if (
+      protocolType &&
+      isLoraTextSenderBlocked(protocolType, {
+        from: event.payload.from,
+        rawText: event.payload.payload,
+        isChannel: event.payload.channelIndex >= 0,
+      })
+    ) {
+      return true;
+    }
     if (protocolType === 'meshcom' && noteMeshcomNetworkTimeFromText(event.payload.payload)) {
       return true;
     }

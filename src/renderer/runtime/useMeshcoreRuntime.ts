@@ -163,6 +163,7 @@ import {
 } from '../lib/letsMeshJwt';
 import { createIdleLinkProbe, createInboundSilenceWatchdog } from '../lib/linkWatchdogs';
 import { canTransmitLocation } from '../lib/locationTransmit';
+import { isMeshcoreChannelSenderBlocked } from '../lib/loraBlocklist';
 import { runLoraRfReconnectAttempt } from '../lib/loraRfReconnectAttempt';
 import {
   clearHeardRepeatWindow,
@@ -2618,6 +2619,8 @@ export function useMeshcoreRuntime() {
       });
       const resolvedId = resolved.senderId;
       const displayName = resolved.displayName;
+      // Blocked sender (id, pubkey, or channel name): same drop as the RF router, before any write.
+      if (isMeshcoreChannelSenderBlocked({ senderId: resolvedId, displayName })) return;
       const storeId = meshcoreIdentityIdRef.current;
       if (resolvedId !== 0 && shouldApplyMeshcoreContact(resolvedId)) {
         if (storeId) {

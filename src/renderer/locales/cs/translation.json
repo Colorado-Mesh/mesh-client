@@ -415,7 +415,7 @@
     "shareMyLocationOffInfo": "Sdílení polohy je vypnuto — aktualizace GPS hostitele a odesílání sítě jsou zakázány. Povolte možnost Sdílet moji polohu výše a použijte automatické obnovení nebo odešlete svou pozici.",
     "shareMyLocationHint": "Pokud je tato aplikace povolena, může vyhledat vaši polohu v tomto počítači a odeslat ji přes Meshtastic, MeshCore nebo Reticulum (sdílení chatu, rádio push, RMAP). Po vypnutí jsou vyhledávání GPS hostitele a odesílání aplikací vypnuté; statické souřadnice stále fungují pouze pro vaši místní mapu. Rádio s vlastní GPS může stále zobrazovat vaši polohu lokálně. Firmware zařízení se může vysílat, dokud neupravíte nastavení rádia nebo modulů.",
     "reticulumBlocklist": {
-      "description": "Blokovaní odesílatelé jsou vysazeni dříve, než se jejich zprávy LXMF dostanou do vaší doručené pošty. Exportujte seznam a přesuňte jej do jiné instalace nebo importujte seznam a zablokujte více odesílatelů najednou.",
+      "description": "Blokovaní odesílatelé jsou skryti z vaší doručené pošty LXMF a z místností RRC a jejich zprávy nespouštějí upozornění. Seznam zahrnuje kontakty LXMF i identity hubů RRC. Seznam můžete exportovat do jiné instalace nebo importovat a zablokovat tak více odesílatelů najednou.",
       "exportButton": "Exportovat seznam blokovaných položek",
       "exportAria": "Exportovat blokované kontakty",
       "importButton": "Importovat seznam blokovaných položek",
@@ -485,7 +485,7 @@
     "mecpRepeatAlertMinutesHint": "Pro stanice bez dozoru. Přehrává výstražný tón v tomto intervalu, dokud někdo neotevře kartu Incident (Incident) nebo neoznačí zobrazené výstrahy. Ponechte prázdné pro upozornění jednou.",
     "loraBlocklist": {
       "title": "Blokované uzly",
-      "description": "Zprávy z blokovaných uzlů jsou vypuštěny dříve, než se dostanou do chatu, takže také nemohou vyvolat výstrahy MECP. Blokuje uzel z jeho detailu uzlu. ID uzlů lze zfalšovat, takže to zastaví příležitostné zneužití, nikoli odhodlaného útočníka.",
+      "description": "Zprávy z blokovaných uzlů se v chatu skrývají a nemohou spustit upozornění MECP. Uzel zablokujete z jeho detailu. Kanálové zprávy neobsahují ID uzlu, takže blokování v MeshCore se shoduje také se zobrazovaným jménem odesílatele: přejmenovaný odesílatel projde a blokovaní jsou i ostatní se stejným jménem. ID uzlů lze zfalšovat, takže to zastaví běžné zneužití, ne cíleného útočníka.",
       "empty": "Žádné blokované uzly.",
       "unblockAria": "Odblokovat {{node}}",
       "unblockFailed": "Nelze odblokovat tento uzel."
@@ -7077,7 +7077,12 @@
       "collapse_few": "Skrýt {{count}} oznámení hubu",
       "collapse_many": "Skrýt {{count}} oznámení hubu"
     },
-    "replyToUser": "Odpovědět uživateli {{nickname}}"
+    "replyToUser": "Odpovědět uživateli {{nickname}}",
+    "blockMember": "Blokovat",
+    "unblockMember": "Odblokovat",
+    "blockMemberAria": "Blokovat {{name}}",
+    "unblockMemberAria": "Odblokovat {{name}}",
+    "blockMemberFailed": "Blokování tohoto člena se nepodařilo aktualizovat."
   },
   "signalMeter": {
     "rssi": "\"RSSI\"",

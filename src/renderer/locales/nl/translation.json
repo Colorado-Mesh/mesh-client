@@ -415,7 +415,7 @@
     "shareMyLocationOffInfo": "Locatie delen is uitgeschakeld — host GPS verversen en mesh verzenden zijn uitgeschakeld. Schakel Mijn locatie hierboven delen in om automatisch vernieuwen te gebruiken of uw positie te verzenden.",
     "shareMyLocationHint": "Indien ingeschakeld, kan deze app uw locatie op deze computer opzoeken en deze via Meshtastic, MeshCore of Reticulum verzenden (chat share, radio push, RMAP). Wanneer uitgeschakeld, zijn de GPS-zoekopdrachten van de host en het verzenden van de app uitgeschakeld; statische coördinaten werken nog steeds alleen voor je lokale kaart. Een radio met een eigen GPS kan uw positie nog steeds lokaal weergeven. Apparaatfirmware kan nog steeds uitzenden totdat u de radio- of module-instellingen aanpast.",
     "reticulumBlocklist": {
-      "description": "Geblokkeerde afzenders worden verwijderd voordat hun LXMF-berichten je inbox bereiken. Exporteer de lijst om deze naar een andere installatie te verplaatsen, of importeer een lijst om veel afzenders tegelijk te blokkeren.",
+      "description": "Geblokkeerde afzenders worden verborgen in je LXMF-inbox en in RRC-ruimtes, en hun berichten veroorzaken geen meldingen. De lijst omvat LXMF-contacten en RRC-hubidentiteiten. Exporteer de lijst om die naar een andere installatie te verplaatsen, of importeer een lijst om veel afzenders tegelijk te blokkeren.",
       "exportButton": "Blokkeerlijst exporteren",
       "exportAria": "Geblokkeerde contacten exporteren",
       "importButton": "Blokkeerlijst importeren",
@@ -477,7 +477,7 @@
     "mecpRepeatAlertMinutesHint": "Voor onbeheerde stations. Herhaalt de waarschuwingstoon op dit interval totdat iemand het tabblad Incident opent of de waarschuwing ziet. Laat leeg om een keer te waarschuwen.",
     "loraBlocklist": {
       "title": "Geblokkeerde knooppunten",
-      "description": "Berichten van geblokkeerde knooppunten worden verwijderd voordat ze Chat bereiken, dus ze kunnen ook geen MECP-waarschuwingen genereren. Blokkeer een knooppunt van het knooppuntdetail. Node-ID's kunnen worden vervalst, dus dit stopt incidenteel misbruik, niet een vastberaden aanvaller.",
+      "description": "Berichten van geblokkeerde knooppunten worden in Chat verborgen en kunnen geen MECP-meldingen veroorzaken. Blokkeer een knooppunt vanuit de knooppuntdetails. Kanaalberichten bevatten geen knooppunt-ID, dus een MeshCore-blokkade komt ook overeen met de weergavenaam van de afzender: een hernoemde afzender komt erdoor, en andere afzenders met dezelfde naam worden ook geblokkeerd. Knooppunt-ID's kunnen worden vervalst, dus dit stopt gelegenheidsmisbruik, niet een vastberaden aanvaller.",
       "empty": "Geen geblokkeerde knooppunten.",
       "unblockAria": "Deblokkeer {{node}}",
       "unblockFailed": "Kon dat knooppunt niet deblokkeren."
@@ -7014,7 +7014,12 @@
       "collapse_one": "Verberg {{count}} hubmelding",
       "collapse_other": "Verberg {{count}} hub-meldingen"
     },
-    "replyToUser": "Reageren op {{nickname}}"
+    "replyToUser": "Reageren op {{nickname}}",
+    "blockMember": "Blokkeren",
+    "unblockMember": "Deblokkeren",
+    "blockMemberAria": "{{name}} blokkeren",
+    "unblockMemberAria": "{{name}} deblokkeren",
+    "blockMemberFailed": "Kon de blokkade voor dat lid niet bijwerken."
   },
   "signalMeter": {
     "rssi": "RSSI",

@@ -415,7 +415,7 @@
     "shareMyLocationOffInfo": "Udostępnianie lokalizacji jest wyłączone — odświeżanie GPS hosta i wysyłanie siatki są wyłączone. Włącz opcję Udostępnij moją lokalizację powyżej, aby użyć automatycznego odświeżania lub wysłać swoją pozycję.",
     "shareMyLocationHint": "Po włączeniu ta aplikacja może wyszukać Twoją lokalizację na tym komputerze i wysłać ją przez Meshtastic, MeshCore lub Reticulum (udostępnianie czatu, push radiowy, RMAP). Gdy ta opcja jest wyłączona, wyszukiwanie GPS hosta i wysyłanie aplikacji są wyłączone; współrzędne statyczne nadal działają tylko dla Twojej lokalnej mapy. Radio z własnym GPS może nadal lokalnie pokazywać Twoją pozycję. Oprogramowanie sprzętowe urządzenia może nadal nadawać, dopóki nie dostosujesz ustawień radia lub modułów.",
     "reticulumBlocklist": {
-      "description": "Zablokowani nadawcy są usuwani, zanim ich wiadomości LXMF dotrą do Twojej skrzynki odbiorczej. Wyeksportuj listę, aby przenieść ją do innej instalacji, lub zaimportuj listę, aby zablokować wielu nadawców jednocześnie.",
+      "description": "Zablokowani nadawcy są ukrywani w twojej skrzynce LXMF i w pokojach RRC, a ich wiadomości nie wywołują alertów. Lista obejmuje kontakty LXMF i tożsamości hubów RRC. Wyeksportuj listę, aby przenieść ją do innej instalacji, lub zaimportuj listę, aby zablokować wielu nadawców naraz.",
       "exportButton": "Eksportuj listę blokad",
       "exportAria": "Eksportuj zablokowane kontakty",
       "importButton": "Importuj listę blokad",
@@ -493,7 +493,7 @@
     "mecpRepeatAlertMinutesHint": "W przypadku stacji nienadzorowanych. Powtarza dźwięk alertu w tym odstępie czasu, dopóki ktoś nie otworzy karty incydentu lub nie oznaczy wyświetlonego alertu. Pozostaw puste, aby powiadomić raz.",
     "loraBlocklist": {
       "title": "Zablokowane węzły",
-      "description": "Wiadomości z zablokowanych węzłów są usuwane przed dotarciem do czatu, więc nie mogą również zgłaszać alertów MECP. Zablokuj węzeł z jego szczegółów. Identyfikatory węzłów mogą być fałszowane, więc zapobiega to przypadkowym nadużyciom, a nie zdeterminowanemu atakującemu.",
+      "description": "Wiadomości z zablokowanych węzłów są ukrywane w Czacie i nie mogą wywoływać alertów MECP. Zablokuj węzeł z jego szczegółów. Wiadomości kanałowe nie zawierają ID węzła, więc blokada MeshCore pasuje także do wyświetlanej nazwy nadawcy: nadawca, który zmienił nazwę, przejdzie, a inni nadawcy o tej samej nazwie zostaną zablokowani. ID węzłów można podrobić, więc to powstrzymuje przypadkowe nadużycia, ale nie zdeterminowanego atakującego.",
       "empty": "Brak zablokowanych węzłów.",
       "unblockAria": "Odblokuj {{node}}",
       "unblockFailed": "Nie można odblokować tego węzła."
@@ -7122,7 +7122,12 @@
       "collapse_few": "Ukryj {{count}} komunikaty huba",
       "collapse_many": "Ukryj {{count}} komunikatów huba"
     },
-    "replyToUser": "Odpowiedz użytkownikowi {{nickname}}"
+    "replyToUser": "Odpowiedz użytkownikowi {{nickname}}",
+    "blockMember": "Zablokuj",
+    "unblockMember": "Odblokuj",
+    "blockMemberAria": "Zablokuj {{name}}",
+    "unblockMemberAria": "Odblokuj {{name}}",
+    "blockMemberFailed": "Nie udało się zaktualizować blokady dla tego członka."
   },
   "signalMeter": {
     "rssi": "RSSI",
