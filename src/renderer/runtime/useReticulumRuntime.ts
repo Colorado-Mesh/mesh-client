@@ -651,6 +651,8 @@ export function useReticulumRuntime(): ProtocolRuntime {
   const resumeGenerationRef = useRef(0);
   /** Bumped on disconnect/teardown so delayed interface refreshes cannot stamp stale queueStatus. */
   const queueRefreshGenerationRef = useRef(0);
+  /** Bumped on sidecar stop and disconnect so an in-flight instance-status read cannot re-arm attention. */
+  const sidecarLifecycleGenerationRef = useRef(0);
   const peerRefreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backgroundResumeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const diagnosticsRefreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -871,12 +873,17 @@ export function useReticulumRuntime(): ProtocolRuntime {
           if (!sidecarStatus.running) {
             setSidecarIssueNeedsAttention(false);
           } else {
+            const lifecycleGeneration = sidecarLifecycleGenerationRef.current;
             // Failure keeps the last value: a missed read must not hide an active conflict.
             const instanceStatus = await fetchReticulumInstanceStatus().catch((e: unknown) => {
               console.debug('[useReticulumRuntime] instance status ' + errLikeToLogString(e));
               return null;
             });
-            if (instanceStatus != null) {
+            // Stop or disconnect during the read already cleared attention; drop the stale reply.
+            if (
+              instanceStatus != null &&
+              lifecycleGeneration === sidecarLifecycleGenerationRef.current
+            ) {
               setSidecarIssueNeedsAttention(
                 reticulumSidecarProblemNeedsAttention({
                   alert: sidecarStatus.interfaceIssueAlert,
@@ -2070,6 +2077,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     queueRefreshGenerationRef.current += 1;
     setQueueStatus(null);
     setLocalInterfaceNeedsAttention(false);
+    sidecarLifecycleGenerationRef.current += 1;
     setSidecarIssueNeedsAttention(false);
     setSelfLxmfHash(null);
     rawPacketAppenderRef.current?.clearPending();
@@ -2446,6 +2454,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     queueRefreshGenerationRef.current += 1;
     setQueueStatus(null);
     setLocalInterfaceNeedsAttention(false);
+    sidecarLifecycleGenerationRef.current += 1;
     setSidecarIssueNeedsAttention(false);
     setSelfLxmfHash(null);
     rawPacketAppenderRef.current?.clearPending();

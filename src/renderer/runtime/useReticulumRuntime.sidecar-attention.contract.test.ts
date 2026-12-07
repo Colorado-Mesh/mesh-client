@@ -24,7 +24,27 @@ describe('useReticulumRuntime sidecar issue attention (Device ZapOff)', () => {
 
   it('keeps the last value when the instance status read fails', () => {
     // A missed read must not hide an active conflict: the setter is skipped on null.
-    expect(body).toMatch(/if \(instanceStatus != null\) \{\s*setSidecarIssueNeedsAttention\(/);
+    expect(body).toMatch(
+      /instanceStatus != null &&[\s\S]*?\) \{\s*setSidecarIssueNeedsAttention\(/,
+    );
+  });
+
+  it('drops an instance-status reply that lands after stop or disconnect', () => {
+    const captureIdx = body.indexOf(
+      'const lifecycleGeneration = sidecarLifecycleGenerationRef.current',
+    );
+    const fetchIdx = body.indexOf('await fetchReticulumInstanceStatus()');
+    expect(captureIdx).toBeGreaterThan(-1);
+    expect(captureIdx).toBeLessThan(fetchIdx);
+    expect(body).toMatch(
+      /lifecycleGeneration === sidecarLifecycleGenerationRef\.current[\s\S]*?setSidecarIssueNeedsAttention\(/,
+    );
+    // Both teardown paths bump the generation before clearing attention.
+    expect(
+      SOURCE.match(
+        /sidecarLifecycleGenerationRef\.current \+= 1;\s*setSidecarIssueNeedsAttention\(false\)/g,
+      ),
+    ).toHaveLength(2);
   });
 
   it('resets on both sidecar-stop teardown and manual disconnect', () => {

@@ -27,11 +27,15 @@ export function getFirmwareDismissVersion(): number {
 
 /** The firmware release the user asked not to be reminded about for this protocol, if any. */
 export function readDismissedFirmwareVersion(protocol: MeshProtocol): string | null {
+  // The session entry exists only when the latest write failed, so it is newer than whatever
+  // storage still holds and must win. A successful write removes it, keeping storage authoritative.
+  const sessionValue = sessionDismissed.get(protocol);
+  if (sessionValue != null) return sessionValue;
   try {
-    return localStorage.getItem(KEY_PREFIX + protocol) ?? sessionDismissed.get(protocol) ?? null;
+    return localStorage.getItem(KEY_PREFIX + protocol);
   } catch (e) {
     console.debug('[firmwareUpdateDismiss] read failed ' + errLikeToLogString(e));
-    return sessionDismissed.get(protocol) ?? null;
+    return null;
   }
 }
 

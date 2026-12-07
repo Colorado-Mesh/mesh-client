@@ -56,6 +56,19 @@ describe('firmwareUpdateDismiss', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it('prefers a newer session dismissal over an older stored one when the write fails', () => {
+    dismissFirmwareVersion('meshtastic', '1.0.0');
+    expect(readDismissedFirmwareVersion('meshtastic')).toBe('1.0.0');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+    dismissFirmwareVersion('meshtastic', '1.1.0');
+    // Storage still holds 1.0.0; the failed newer write must not be hidden behind it.
+    expect(localStorage.getItem('mesh-client:firmwareUpdateDismissed:meshtastic')).toBe('1.0.0');
+    expect(readDismissedFirmwareVersion('meshtastic')).toBe('1.1.0');
+  });
+
   it('drops the session fallback once a write succeeds so storage is the source of truth', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
       throw new Error('quota');
