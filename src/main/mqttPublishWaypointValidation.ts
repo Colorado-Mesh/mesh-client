@@ -32,6 +32,9 @@ function assertPublishWaypointBaseFields(a: Record<string, unknown>): void {
   if (typeof a.publishJsonMirror !== 'boolean') {
     throw new Error('mqtt:publishWaypoint: publishJsonMirror must be a boolean');
   }
+  if (a.primaryOnly !== undefined && typeof a.primaryOnly !== 'boolean') {
+    throw new Error('mqtt:publishWaypoint: primaryOnly must be a boolean');
+  }
   const from = Number(a.from);
   if (!Number.isFinite(from) || from <= 0) {
     throw new Error('mqtt:publishWaypoint: from must be a positive node id');

@@ -1417,6 +1417,8 @@ export interface ElectronAPI {
       emoji?: number;
       replyId?: number;
       publishJsonMirror: boolean;
+      /** Publish only to the primary broker (relayed RF packets never go to uplink feeds). */
+      primaryOnly?: boolean;
     }) => Promise<number>;
     publishNodeInfo: (args: {
       from: number;
@@ -1449,6 +1451,8 @@ export interface ElectronAPI {
       pskBase64?: string;
       publishJsonMirror: boolean;
       waypoint: MeshtasticWaypointInput;
+      /** Publish only to the primary broker (relayed RF packets never go to uplink feeds). */
+      primaryOnly?: boolean;
     }) => Promise<number>;
     publishProxy: (args: {
       topic: string;

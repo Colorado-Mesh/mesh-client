@@ -1032,11 +1032,17 @@ export function useMeshtasticRuntime() {
   }, []);
 
   // Announce this radio to publish-only uplink feeds (e.g. Liam's map) while one is connected.
-  const meshtasticFeedUplinkConnected = useMeshtasticMqttFeedStatusStore((s) =>
-    Object.values(s.statuses).includes('connected'),
+  // Keyed on the connected feed ids (not just "any feed") so a feed that connects or reconnects
+  // later, while another stays up, is announced right away instead of at the next interval tick.
+  const meshtasticFeedUplinkConnectedIds = useMeshtasticMqttFeedStatusStore((s) =>
+    Object.entries(s.statuses)
+      .filter(([, status]) => status === 'connected')
+      .map(([id]) => id)
+      .sort()
+      .join(','),
   );
   useEffect(() => {
-    if (!meshtasticFeedUplinkConnected || state.status !== 'configured') return;
+    if (meshtasticFeedUplinkConnectedIds === '' || state.status !== 'configured') return;
     const announce = () => {
       if (!deviceRef.current) return;
       const nodeNum = myNodeNumRef.current;
@@ -1060,7 +1066,7 @@ export function useMeshtasticRuntime() {
     return () => {
       clearInterval(timer);
     };
-  }, [meshtasticFeedUplinkConnected, state.status]);
+  }, [meshtasticFeedUplinkConnectedIds, state.status]);
 
   const pushMqttChannelKeys = useCallback(() => {
     if (mqttStatusRef.current !== 'connected') return;
@@ -4635,7 +4641,7 @@ export function useMeshtasticRuntime() {
         virtualNodeId: virtualNodeIdRef.current,
       });
       if (
-        isMeshtasticMqttUplinkAvailable(mqttStatusRef.current, deviceRef.current != null) &&
+        isMeshtasticMqttUplinkAvailable(mqttStatusRef.current, deviceRef.current != null, dest) &&
         fromNum > 0 &&
         chCfg?.uplinkEnabled
       ) {

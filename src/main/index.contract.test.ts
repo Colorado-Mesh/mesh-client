@@ -997,6 +997,15 @@ describe('MQTT IPC handlers (source contract)', () => {
     expect(INDEX_SOURCE).toContain('mqtt:publishProxy: data too long');
   });
 
+  it("keeps primaryOnly relays (other nodes' RF packets) off the Meshtastic uplink feeds", () => {
+    expect(INDEX_SOURCE).toContain('mqtt:publish: primaryOnly must be a boolean');
+    const matches = INDEX_SOURCE.match(
+      /if \(a\.primaryOnly === true\) return publishPrimary\(\);\s+return publishWithMeshtasticFeeds\(/g,
+    );
+    // mqtt:publish and mqtt:publishWaypoint both short-circuit before the feed fan-out.
+    expect(matches).toHaveLength(2);
+  });
+
   it('registers meshtastic XMODEM file IPC handlers', () => {
     expect(INDEX_SOURCE).toContain("ipcMain.handle('meshtastic:xmodemPickUpload'");
     expect(INDEX_SOURCE).toContain("ipcMain.handle('meshtastic:xmodemSaveDownload'");

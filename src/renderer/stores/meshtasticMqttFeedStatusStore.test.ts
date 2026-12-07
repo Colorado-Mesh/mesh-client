@@ -38,4 +38,14 @@ describe('meshtasticMqttFeedStatusStore', () => {
     expect(isMeshtasticMqttUplinkAvailable('disconnected', true)).toBe(true);
     expect(isMeshtasticMqttUplinkAvailable('disconnected', false)).toBe(false);
   });
+
+  it('never counts a feed as an uplink for a directed (non-broadcast) destination', () => {
+    const { setStatus } = useMeshtasticMqttFeedStatusStore.getState();
+    setStatus('a', 'connected');
+    expect(isMeshtasticMqttUplinkAvailable('disconnected', true, 0xffffffff)).toBe(true);
+    expect(isMeshtasticMqttUplinkAvailable('disconnected', true, undefined)).toBe(true);
+    expect(isMeshtasticMqttUplinkAvailable('disconnected', true, 0x1234abcd)).toBe(false);
+    // The primary broker still carries directed sends.
+    expect(isMeshtasticMqttUplinkAvailable('connected', true, 0x1234abcd)).toBe(true);
+  });
 });

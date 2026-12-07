@@ -287,7 +287,7 @@ describe('TransportManager', () => {
   });
 
   describe('publish-only uplink feeds', () => {
-    function build(opts: { primary: string; withDevice: boolean }) {
+    function build(opts: { primary: string; withDevice: boolean; destination?: number }) {
       const publish = vi.fn().mockResolvedValue(1234);
       window.electronAPI = { mqtt: { publish } } as unknown as typeof window.electronAPI;
       const manager = new TransportManager({
@@ -310,7 +310,7 @@ describe('TransportManager', () => {
         isDuplicate: vi.fn(),
         onStatusUpdateRef: { current: vi.fn() },
       });
-      manager.sendMessage('hi', 0, undefined, undefined, 1, 0x11111111);
+      manager.sendMessage('hi', 0, opts.destination, undefined, 1, 0x11111111);
       return publish;
     }
 
@@ -321,6 +321,20 @@ describe('TransportManager', () => {
     it('uplinks through a connected feed when the primary broker is down and a radio is attached', () => {
       useMeshtasticMqttFeedStatusStore.getState().setStatus('feed-a', 'connected');
       expect(build({ primary: 'disconnected', withDevice: true })).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not attempt MQTT for a direct message when only a feed is connected', () => {
+      useMeshtasticMqttFeedStatusStore.getState().setStatus('feed-a', 'connected');
+      expect(
+        build({ primary: 'disconnected', withDevice: true, destination: 0x22222222 }),
+      ).not.toHaveBeenCalled();
+    });
+
+    it('still publishes a direct message to the primary broker when it is connected', () => {
+      useMeshtasticMqttFeedStatusStore.getState().setStatus('feed-a', 'connected');
+      expect(
+        build({ primary: 'connected', withDevice: true, destination: 0x22222222 }),
+      ).toHaveBeenCalledWith(expect.objectContaining({ destination: 0x22222222 }));
     });
 
     it('does not treat a feed as an MQTT-only session without a radio', () => {

@@ -1588,6 +1588,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1577: 'src/main/ipc/heap-snapshot-handlers.ts:captureFailed',
   mcL1578: 'src/main/index.ts:heapSnapshotIpcRegisterFailed',
   mcL1579: 'src/renderer/lib/meshtasticMqttFeeds.ts:rollbackFailed',
+  mcL1580: 'src/renderer/components/MeshtasticMqttFeedsSection.tsx:disconnectFailed',
   mcL1581: 'src/main/meshtastic-mqtt-feed-pool.ts:networkError',
   mcL1582: 'src/main/meshtastic-mqtt-feed-pool.ts:fatalError',
   mcL1583: 'src/main/meshtastic-mqtt-feed-pool.ts:reconnecting',

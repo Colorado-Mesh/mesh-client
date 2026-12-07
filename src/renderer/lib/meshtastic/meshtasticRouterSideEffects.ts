@@ -10,7 +10,6 @@
  * chat ingest, which has already been persisted by `PacketRouter` + `meshtasticIngest`.
  * OS chat notifications are raised by the App.tsx inactive-chat watchers.
  */
-import { isMeshtasticMqttUplinkAvailable } from '../../stores/meshtasticMqttFeedStatusStore';
 import { attachTypedPacketListeners } from '../drivers/attachTypedPacketListener';
 import { errLikeToLogString } from '../errLikeToLogString';
 import {
@@ -56,7 +55,9 @@ function resolveMqttUplink(
   channelIndex: number,
   deps: MeshtasticRouterSideEffectsDeps,
 ): ReturnType<typeof resolveMeshtasticMqttPublishFieldsForChannel> | undefined {
-  if (!isMeshtasticMqttUplinkAvailable(deps.getMqttStatus(), deps.hasRfDevice())) return undefined;
+  // Relaying other nodes' RF packets stays on the primary broker: publish-only feeds are public-map
+  // endpoints and only ever receive this node's own packets (see `primaryOnly` below).
+  if (deps.getMqttStatus() !== 'connected') return undefined;
   const channelConfigs = deps.getChannelConfigs();
   if (!channelConfigs.find((config) => config.index === channelIndex)?.uplinkEnabled) {
     return undefined;
@@ -88,6 +89,7 @@ function uplinkTextToMqtt(
       channelName: uplink.channelName,
       pskBase64: uplink.pskBase64,
       publishJsonMirror: uplink.publishJsonMirror,
+      primaryOnly: true,
     })
     .then((packetId) => {
       deps.registerMqttEchoPacketId(message.from, packetId);
@@ -148,6 +150,7 @@ function uplinkWaypointToMqtt(
       channelName: uplink.channelName,
       pskBase64: uplink.pskBase64,
       publishJsonMirror: uplink.publishJsonMirror,
+      primaryOnly: true,
       waypoint: {
         id: waypoint.id,
         latitudeI: waypoint.latitudeI ?? 0,

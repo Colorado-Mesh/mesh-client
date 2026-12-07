@@ -61,7 +61,11 @@ export class TransportManager {
     );
     const mqttReady =
       from > 0 &&
-      isMeshtasticMqttUplinkAvailable(mqttStatusRef.current, deviceRef.current != null) &&
+      isMeshtasticMqttUplinkAvailable(
+        mqttStatusRef.current,
+        deviceRef.current != null,
+        destination,
+      ) &&
       Boolean(mqttFields.channelName);
     const shouldMqtt = mqttReady && (Boolean(chCfg?.uplinkEnabled) || !deviceRef.current);
     // ── MQTT transport (path 1) ──────────────────────────────────────────────

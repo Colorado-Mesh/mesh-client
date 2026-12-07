@@ -1184,6 +1184,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       emoji?: number;
       replyId?: number;
       publishJsonMirror: boolean;
+      primaryOnly?: boolean;
     }) => ipcRenderer.invoke('mqtt:publish', args),
     publishProxy: (args: { topic: string; data?: Uint8Array; text?: string; retained?: boolean }) =>
       ipcRenderer.invoke('mqtt:publishProxy', args),
@@ -1216,6 +1217,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       pskBase64?: string;
       publishJsonMirror: boolean;
       waypoint: MeshtasticWaypointInput;
+      primaryOnly?: boolean;
     }) => ipcRenderer.invoke('mqtt:publishWaypoint', args),
     publishMeshcore: (args: {
       text: string;

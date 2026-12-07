@@ -365,9 +365,12 @@ const EMPTY_MESHCOM_MECP_SLICE: MecpWatcherProtocolSlice = {
 };
 
 /**
- * Bound the watcher's dedup sets. Once `seen` passes `max`, keep only keys whose message is still
- * in a live slice (anything evicted from memory cannot re-enter as a live message; bulk-loaded
- * history is ignored via `wasMessageBulkLoaded`), then hard-cap by evicting the oldest.
+ * Bound the watcher's dedup sets. Once either set passes `max`, keep only keys whose message is
+ * still in a live slice (anything evicted from memory cannot re-enter as a live message;
+ * bulk-loaded history is ignored via `wasMessageBulkLoaded`). There is deliberately no further
+ * hard cap: every remaining key is live and already bounded by the per-store in-memory caps, and
+ * evicting a live key would make the watcher treat that message as new (duplicate audit row and
+ * rebroadcast).
  */
 export function pruneMecpDedupSets(
   seen: Set<string>,
@@ -379,11 +382,6 @@ export function pruneMecpDedupSets(
   for (const set of [seen, alerted]) {
     for (const key of set) {
       if (!liveKeys.has(key)) set.delete(key);
-    }
-    while (set.size > max) {
-      const oldest = set.values().next();
-      if (oldest.done) break;
-      set.delete(oldest.value);
     }
   }
 }
@@ -402,6 +400,9 @@ export function useMecpAlertWatcher(
   const alertedRef = useRef<Set<string>>(new Set());
   const inFlightRef = useRef<Set<string>>(new Set());
   const seededRef = useRef(false);
+  // Prune trigger. Starts at the base cap; after a prune it moves above the live set so a legitimately
+  // large live set (several busy protocols) is not rescanned on every store update.
+  const pruneAtRef = useRef(MAX_MECP_SEEN_KEYS);
 
   // Seed once from the current snapshot so hydration does not alert/audit.
   // Still upsert recent non-own incidents silently so the Incident tab has a COP on cold start (S4).
@@ -428,13 +429,17 @@ export function useMecpAlertWatcher(
       await processNewMessages(seen, alerted, inFlight, meshcore);
       await processNewMessages(seen, alerted, inFlight, reticulum);
       await processNewMessages(seen, alerted, inFlight, meshcom);
-      if (seen.size > MAX_MECP_SEEN_KEYS || alerted.size > MAX_MECP_SEEN_KEYS) {
+      if (seen.size > pruneAtRef.current || alerted.size > pruneAtRef.current) {
         const liveKeys = new Set<string>();
         for (const slice of [meshtastic, meshcore, reticulum, meshcom]) {
           for (const msg of slice.messages) liveKeys.add(messageDedupKey(slice.protocol, msg.id));
         }
         for (const key of inFlight) liveKeys.add(key);
-        pruneMecpDedupSets(seen, alerted, liveKeys);
+        pruneMecpDedupSets(seen, alerted, liveKeys, pruneAtRef.current);
+        pruneAtRef.current = Math.max(
+          MAX_MECP_SEEN_KEYS,
+          Math.max(seen.size, alerted.size) + MAX_MECP_SEEN_KEYS / 2,
+        );
       }
     })();
   }, [

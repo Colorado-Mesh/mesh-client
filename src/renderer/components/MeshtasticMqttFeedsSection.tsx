@@ -170,7 +170,7 @@ export function MeshtasticMqttFeedsSection({ primarySettings }: MeshtasticMqttFe
     setDirty((prev) => ({ ...prev, [id]: false }));
     disconnectMeshtasticMqttFeed(id).catch((e: unknown) => {
       console.warn(
-        'mcL1512 [MeshtasticMqttFeedsSection] disconnect failed ' + errLikeToLogString(e),
+        'mcL1580 [MeshtasticMqttFeedsSection] disconnect failed ' + errLikeToLogString(e),
       );
     });
   };

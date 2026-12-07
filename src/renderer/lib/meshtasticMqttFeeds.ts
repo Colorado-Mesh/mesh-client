@@ -37,8 +37,9 @@ export const MESHTASTIC_MQTT_FEED_NAME_MAX_LENGTH = MQTT_FEED_NAME_MAX_LENGTH;
 
 /**
  * Publish-only Meshtastic uplink broker. The bidirectional primary broker stays in MQTT settings.
- * `enabled` doubles as auto-connect (same as MeshCore feeds): enabled feeds connect on launch and
- * on radio connect; disabled feeds stay saved but idle.
+ * `enabled` doubles as auto-connect (same as MeshCore feeds): enabled feeds connect on launch, on
+ * switching to the Meshtastic tab, and on mesh profile restore (`tryAutoLaunchMqtt('meshtastic')`),
+ * not on radio connect; disabled feeds stay saved but idle.
  */
 export interface MeshtasticMqttFeed {
   id: string;

@@ -1593,6 +1593,7 @@ function validateMqttPublishArgs(args: unknown): void {
   if (typeof a.publishJsonMirror !== 'boolean') {
     throw new Error('mqtt:publish: publishJsonMirror must be a boolean');
   }
+  assertOptionalBoolean(a.primaryOnly, 'mqtt:publish: primaryOnly must be a boolean');
   validateOptionalPskBase64(a.pskBase64, 'mqtt:publish');
 }
 
@@ -4026,35 +4027,34 @@ ipcMain.handle('mqtt:publish', (event, args) => {
       emoji?: number;
       replyId?: number;
       publishJsonMirror: boolean;
+      primaryOnly?: boolean;
     };
     const channelName = a.channelName ?? 'LongFast';
-    return publishWithMeshtasticFeeds(
-      channelName,
-      a.pskBase64,
-      false,
-      () =>
-        mqttManager.publish({
-          text: a.text,
-          from: a.from,
-          channel: a.channel,
-          destination: a.destination,
-          channelName: a.channelName,
-          pskBase64: a.pskBase64,
-          emoji: a.emoji,
-          replyId: a.replyId,
-          publishJsonMirror: a.publishJsonMirror,
-        }),
-      (route) =>
-        meshtasticFeedPool.publishText({
-          ...route,
-          text: a.text,
-          from: a.from,
-          destination: a.destination,
-          channelName,
-          emoji: a.emoji,
-          replyId: a.replyId,
-          publishJsonMirror: a.publishJsonMirror,
-        }),
+    const publishPrimary = (): number =>
+      mqttManager.publish({
+        text: a.text,
+        from: a.from,
+        channel: a.channel,
+        destination: a.destination,
+        channelName: a.channelName,
+        pskBase64: a.pskBase64,
+        emoji: a.emoji,
+        replyId: a.replyId,
+        publishJsonMirror: a.publishJsonMirror,
+      });
+    // Relayed RF packets (other nodes' text) stay on the primary broker, never uplink feeds.
+    if (a.primaryOnly === true) return publishPrimary();
+    return publishWithMeshtasticFeeds(channelName, a.pskBase64, false, publishPrimary, (route) =>
+      meshtasticFeedPool.publishText({
+        ...route,
+        text: a.text,
+        from: a.from,
+        destination: a.destination,
+        channelName,
+        emoji: a.emoji,
+        replyId: a.replyId,
+        publishJsonMirror: a.publishJsonMirror,
+      }),
     );
   } catch (err) {
     console.error(
@@ -4329,31 +4329,30 @@ ipcMain.handle('mqtt:publishWaypoint', (event, args) => {
       pskBase64?: string;
       publishJsonMirror: boolean;
       waypoint: MeshtasticWaypointInput;
+      primaryOnly?: boolean;
     };
     validateOptionalPskBase64(a.pskBase64, 'mqtt:publishWaypoint');
-    return publishWithMeshtasticFeeds(
-      a.channelName,
-      a.pskBase64,
-      false,
-      () =>
-        mqttManager.publishWaypoint(
-          a.from,
-          a.to,
-          a.channel,
-          a.channelName,
-          a.waypoint,
-          a.publishJsonMirror,
-          a.pskBase64,
-        ),
-      (route) =>
-        meshtasticFeedPool.publishWaypoint({
-          ...route,
-          from: a.from,
-          to: a.to,
-          waypoint: a.waypoint,
-          channelName: a.channelName,
-          publishJsonMirror: a.publishJsonMirror,
-        }),
+    const publishPrimary = (): number =>
+      mqttManager.publishWaypoint(
+        a.from,
+        a.to,
+        a.channel,
+        a.channelName,
+        a.waypoint,
+        a.publishJsonMirror,
+        a.pskBase64,
+      );
+    // Relayed RF waypoints from other nodes stay on the primary broker, never uplink feeds.
+    if (a.primaryOnly === true) return publishPrimary();
+    return publishWithMeshtasticFeeds(a.channelName, a.pskBase64, false, publishPrimary, (route) =>
+      meshtasticFeedPool.publishWaypoint({
+        ...route,
+        from: a.from,
+        to: a.to,
+        waypoint: a.waypoint,
+        channelName: a.channelName,
+        publishJsonMirror: a.publishJsonMirror,
+      }),
     );
   } catch (err) {
     console.error(

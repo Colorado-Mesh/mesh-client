@@ -712,9 +712,12 @@ describe('pruneMecpDedupSets', () => {
     expect([...alerted]).toEqual(['d']);
   });
 
-  it('hard-caps by evicting the oldest when every key is still live', () => {
-    const seen = new Set(['a', 'b', 'c', 'd', 'e']);
-    pruneMecpDedupSets(seen, new Set(), new Set(['a', 'b', 'c', 'd', 'e']), 3);
-    expect([...seen]).toEqual(['c', 'd', 'e']);
+  it('never evicts a key whose message is still live, even above the cap', () => {
+    const live = new Set(['a', 'b', 'c', 'd', 'e']);
+    const seen = new Set(live);
+    const alerted = new Set(['a', 'e']);
+    pruneMecpDedupSets(seen, alerted, live, 3);
+    expect([...seen]).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect([...alerted]).toEqual(['a', 'e']);
   });
 });

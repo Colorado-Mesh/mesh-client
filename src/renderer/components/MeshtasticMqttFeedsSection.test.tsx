@@ -105,7 +105,7 @@ describe('MeshtasticMqttFeedsSection', () => {
     render(<MeshtasticMqttFeedsSection primarySettings={PRIMARY} />);
     await user.click(
       screen.getByRole('checkbox', {
-        name: `Connect Liam f${MAX_MESHTASTIC_MQTT_ENABLED_FEEDS} on launch and with the radio`,
+        name: `Connect Liam f${MAX_MESHTASTIC_MQTT_ENABLED_FEEDS} on launch`,
       }),
     );
     expect(screen.getByRole('status')).toHaveTextContent(/at most 3/);
