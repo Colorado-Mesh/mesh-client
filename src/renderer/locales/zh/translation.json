@@ -578,6 +578,7 @@
     "switchToReticulumWithUnread": "切换到 Reticulum，{{count}} 未读",
     "tabWithUnread": "{{label}}, {{count}}未读",
     "tabWithOpenIncidents": "{{label}}, {{count}} OPEN MAYDAY或紧急事件",
+    "tabWithNotice": "{{label}}, 有可用更新",
     "switchToMeshCom": "切换到 MeshCom",
     "switchToMeshComWithUnread": "切换到MeshCom，{{count}}条未读消息"
   },

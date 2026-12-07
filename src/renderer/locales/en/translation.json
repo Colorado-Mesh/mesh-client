@@ -621,6 +621,7 @@
     "switchToMeshComWithUnread": "Switch to MeshCom, {{count}} unread",
     "tabWithUnread": "{{label}}, {{count}} unread",
     "tabWithOpenIncidents": "{{label}}, {{count}} open incidents",
+    "tabWithNotice": "{{label}}, update available",
     "backToTop": "Back to top"
   },
   "battery": {

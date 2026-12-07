@@ -418,6 +418,13 @@ import {
   MESHCORE_FIRMWARE_RELEASES_URL,
   MESHTASTIC_FIRMWARE_RELEASES_URL,
 } from './lib/firmwareCheck';
+import {
+  dismissFirmwareVersion,
+  getFirmwareDismissVersion,
+  readDismissedFirmwareVersion,
+  subscribeFirmwareDismiss,
+} from './lib/firmwareUpdateDismiss';
+import { firmwareUpdateNoticeCount } from './lib/firmwareUpdateNotice';
 import { hiddenProtocolsForSelection, tourProtocolsForSelection } from './lib/firstRunWizard';
 import { buildDetectedFlashDevice } from './lib/flasher/deviceFirmwareBoards';
 import { applyFontScale, loadFontScale } from './lib/fontScale';
@@ -2933,6 +2940,20 @@ function AppContent() {
     [activeTabMappings, capabilities],
   );
   const activeNavSection = findNavSectionForTab(navSections, activeTab);
+  // Re-renders when a firmware dismissal is written (localStorage itself is not reactive).
+  const firmwareDismissVersion = useSyncExternalStore(
+    subscribeFirmwareDismiss,
+    getFirmwareDismissVersion,
+  );
+  // Active protocol only: the firmware check runs for the active protocol's radio.
+  const firmwareNoticeCount =
+    firmwareDismissVersion >= 0
+      ? firmwareUpdateNoticeCount({
+          supported: capabilities.hasFirmwareUpdateCheck,
+          result: firmwareCheckByProtocol[protocol],
+          dismissedVersion: readDismissedFirmwareVersion(protocol),
+        })
+      : 0;
   const navBadgeCounts = useMemo<NavBadgeCounts>(
     () => ({
       Chat: chatUnread,
@@ -2942,6 +2963,7 @@ function AppContent() {
       Games: capabilities.hasLrgpGames ? gamesUnread : 0,
       Remote: capabilities.hasReticulumRemotePanel ? remotePendingOffers : 0,
       Incident: incidentBadgeCount,
+      Connection: firmwareNoticeCount,
     }),
     [
       chatUnread,
@@ -2953,8 +2975,20 @@ function AppContent() {
       capabilities.hasReticulumRemotePanel,
       remotePendingOffers,
       incidentBadgeCount,
+      firmwareNoticeCount,
     ],
   );
+
+  // Opening Connection is "looking at it": the firmware panel indicator is right there, so mark
+  // the release dismissed (same store the toast reads). A newer release brings the badge back.
+  const activeSlot = TAB_SLOT_IDS[activePanelIndex];
+  useEffect(() => {
+    if (activeSlot !== 'Connection' || !capabilities.hasFirmwareUpdateCheck) return;
+    const result = firmwareCheckByProtocol[protocol];
+    if (result?.phase !== 'update-available' || !result.latestVersion) return;
+    if (readDismissedFirmwareVersion(protocol) === result.latestVersion) return;
+    dismissFirmwareVersion(protocol, result.latestVersion);
+  }, [activeSlot, capabilities.hasFirmwareUpdateCheck, firmwareCheckByProtocol, protocol]);
 
   useEffect(() => {
     if (!activeNavSection) return;
@@ -5739,7 +5773,9 @@ function AppContent() {
             mqttStatus: reticulumConnectionView.mqttStatus ?? 'disconnected',
             mqttConnectionLoss: asMqttConnectionLoss(reticulumRuntime.mqttConnectionLoss),
             hasTak: reticulumCapabilities.hasTakPanel,
-            reticulumInterfaceAttention: reticulumRuntime.localInterfaceNeedsAttention === true,
+            reticulumInterfaceAttention:
+              reticulumRuntime.localInterfaceNeedsAttention === true ||
+              reticulumRuntime.sidecarIssueNeedsAttention === true,
           },
         ],
         takRunning: takStatus.running,

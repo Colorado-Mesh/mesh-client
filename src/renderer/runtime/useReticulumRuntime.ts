@@ -94,6 +94,7 @@ import {
   noteReticulumEventsLagged,
   noteReticulumInboundCatchUp,
 } from '@/renderer/lib/reticulum/reticulumInboundLxmfDiagnostics';
+import { fetchReticulumInstanceStatus } from '@/renderer/lib/reticulum/reticulumInstanceStatus';
 import {
   isReticulumIpcSendTimeout,
   withReticulumIpcSendDeadline,
@@ -135,6 +136,7 @@ import {
   resolveReticulumSelfHeaderLabel,
 } from '@/renderer/lib/reticulum/reticulumSelfNodeLabel';
 import { createReticulumSidecarDiagnosticsFeed } from '@/renderer/lib/reticulum/reticulumSidecarDiagnosticsFeed';
+import { reticulumSidecarProblemNeedsAttention } from '@/renderer/lib/reticulum/reticulumSidecarIssues';
 import {
   peersUpdatedRequiresFullRefresh,
   RETICULUM_PEER_REFRESH_STORM_COALESCE_MS,
@@ -597,6 +599,8 @@ export function useReticulumRuntime(): ProtocolRuntime {
   const [rawPackets, setRawPackets] = useState<ReticulumRawPacketEntry[]>([]);
   const [queueStatus, setQueueStatusState] = useState<ProtocolRuntime['queueStatus']>(null);
   const [localInterfaceNeedsAttention, setLocalInterfaceNeedsAttention] = useState(false);
+  /** Sidecar issue or shared-instance conflict banner is showing on Connection (Device ZapOff). */
+  const [sidecarIssueNeedsAttention, setSidecarIssueNeedsAttention] = useState(false);
   const lastQueueStatusRef = useRef<ProtocolRuntime['queueStatus']>(null);
   const setQueueStatus = useCallback((next: ProtocolRuntime['queueStatus']) => {
     if (queueStatusEqual(lastQueueStatusRef.current, next)) return;
@@ -647,6 +651,9 @@ export function useReticulumRuntime(): ProtocolRuntime {
   const resumeGenerationRef = useRef(0);
   /** Bumped on disconnect/teardown so delayed interface refreshes cannot stamp stale queueStatus. */
   const queueRefreshGenerationRef = useRef(0);
+  /** Bumped on sidecar stop and disconnect so an in-flight instance-status read cannot re-arm attention. */
+  const sidecarLifecycleGenerationRef = useRef(0);
+  const sidecarDiagnosticsSyncSeqRef = useRef(0);
   const peerRefreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backgroundResumeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const diagnosticsRefreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -837,6 +844,13 @@ export function useReticulumRuntime(): ProtocolRuntime {
 
   const syncDiagnosticsFromSidecar = useCallback(
     async (prefetchedHealth?: Awaited<ReturnType<typeof refreshLocalInterfacesFromSidecar>>) => {
+      // Captured before any await: a stop/disconnect (generation) or a newer sync (sequence)
+      // during the diagnostics bundle or instance-status read makes this sync's attention stale.
+      const lifecycleGeneration = sidecarLifecycleGenerationRef.current;
+      const syncSequence = ++sidecarDiagnosticsSyncSeqRef.current;
+      const isCurrentAttentionSync = () =>
+        lifecycleGeneration === sidecarLifecycleGenerationRef.current &&
+        syncSequence === sidecarDiagnosticsSyncSeqRef.current;
       await measureRendererTimingAsync('reticulumRefresh:diagnostics', async () => {
         try {
           // Mirror sidecar errors / hung-sidecar detection into the shared connection trace as soon
@@ -864,6 +878,25 @@ export function useReticulumRuntime(): ProtocolRuntime {
             }),
           ]);
           const { interfaces, osSerialPorts } = health;
+          if (!sidecarStatus.running) {
+            if (isCurrentAttentionSync()) setSidecarIssueNeedsAttention(false);
+          } else {
+            // Failure keeps the last value: a missed read must not hide an active conflict.
+            const instanceStatus = await fetchReticulumInstanceStatus().catch((e: unknown) => {
+              console.debug('[useReticulumRuntime] instance status ' + errLikeToLogString(e));
+              return null;
+            });
+            // Stop/disconnect already cleared attention and a newer sync owns the result; drop stale replies.
+            if (instanceStatus != null && isCurrentAttentionSync()) {
+              setSidecarIssueNeedsAttention(
+                reticulumSidecarProblemNeedsAttention({
+                  alert: sidecarStatus.interfaceIssueAlert,
+                  interfaces,
+                  sharedInstanceConflict: instanceStatus.sharedInstanceConflict,
+                }),
+              );
+            }
+          }
           const selfNodeId = selfLxmfHash ? reticulumHashToNodeId(selfLxmfHash) : 0;
           const shareInstanceEnabled =
             stackRaw != null ? parseReticulumStackSettingsPayload(stackRaw).share_instance : false;
@@ -2048,6 +2081,8 @@ export function useReticulumRuntime(): ProtocolRuntime {
     queueRefreshGenerationRef.current += 1;
     setQueueStatus(null);
     setLocalInterfaceNeedsAttention(false);
+    sidecarLifecycleGenerationRef.current += 1;
+    setSidecarIssueNeedsAttention(false);
     setSelfLxmfHash(null);
     rawPacketAppenderRef.current?.clearPending();
     setRawPackets([]);
@@ -2423,6 +2458,8 @@ export function useReticulumRuntime(): ProtocolRuntime {
     queueRefreshGenerationRef.current += 1;
     setQueueStatus(null);
     setLocalInterfaceNeedsAttention(false);
+    sidecarLifecycleGenerationRef.current += 1;
+    setSidecarIssueNeedsAttention(false);
     setSelfLxmfHash(null);
     rawPacketAppenderRef.current?.clearPending();
     setRawPackets([]);
@@ -3104,6 +3141,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
       mqttStatus: null,
       mqttConnectionLoss: null,
       localInterfaceNeedsAttention,
+      sidecarIssueNeedsAttention,
       messages: [],
       nodes,
       deviceOwner: null,
@@ -3155,6 +3193,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
       identityId,
       selfNodeId,
       localInterfaceNeedsAttention,
+      sidecarIssueNeedsAttention,
       nodes,
       connect,
       connectAutomatic,

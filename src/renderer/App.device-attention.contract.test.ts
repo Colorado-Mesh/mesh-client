@@ -39,6 +39,21 @@ describe('App device attention ZapOff wiring (source contract)', () => {
     expect(APP_SOURCE).toContain('localInterfaceNeedsAttention');
   });
 
+  it('folds the Reticulum sidecar issue / shared-instance conflict into Reticulum attention', () => {
+    expect(APP_SOURCE).toMatch(
+      /reticulumInterfaceAttention:\s*reticulumRuntime\.localInterfaceNeedsAttention === true \|\|\s*reticulumRuntime\.sidecarIssueNeedsAttention === true/,
+    );
+  });
+
+  it('counts a firmware update on Connection and clears it when Connection opens', () => {
+    expect(APP_SOURCE).toContain("from './lib/firmwareUpdateNotice'");
+    expect(APP_SOURCE).toMatch(/Connection:\s*firmwareNoticeCount/);
+    expect(APP_SOURCE).toMatch(/supported:\s*capabilities\.hasFirmwareUpdateCheck/);
+    expect(APP_SOURCE).toMatch(
+      /activeSlot !== 'Connection'[\s\S]*?dismissFirmwareVersion\(protocol, result\.latestVersion\)/,
+    );
+  });
+
   it('passes attentionByProtocol into ProtocolSwitcher', () => {
     expect(APP_SOURCE).toMatch(/attentionByProtocol=\{attentionByProtocol\}/);
   });

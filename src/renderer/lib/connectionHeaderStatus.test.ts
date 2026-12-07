@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { TAKRemoteStatus } from '@/shared/tak-types';
 
@@ -20,6 +20,12 @@ import {
   reconnectBannerMaxAttempts,
   takHeaderVariant,
 } from './connectionHeaderStatus';
+import {
+  acknowledgeDeviceAttention,
+  anyDeviceAttentionVisible,
+  resetDeviceAttentionAckForTests,
+  visibleDeviceAttentionByProtocol,
+} from './deviceAttentionAck';
 import {
   RF_MAX_RECONNECT_ATTEMPTS,
   RF_MAX_RECONNECT_ATTEMPTS_BLE,
@@ -350,6 +356,56 @@ describe('connectionHeaderStatus', () => {
       // Disabled even though entry would need attention.
       expect(map.meshcore).toBe(false);
       expect(map.reticulum).toBe(false);
+    });
+
+    describe('Reticulum sidecar problem (issue or shared-instance conflict)', () => {
+      const build = (sidecarProblem: boolean, active: 'meshtastic' | 'meshcom' = 'meshtastic') =>
+        buildDeviceAttentionByProtocol({
+          enabledProtocols: [active, 'reticulum'],
+          entries: [
+            {
+              protocol: active,
+              deviceStatus: 'configured',
+              deviceConnectionLoss: false,
+              hasMqtt: false,
+              hasTak: false,
+            },
+            {
+              protocol: 'reticulum',
+              deviceStatus: 'configured',
+              deviceConnectionLoss: false,
+              hasMqtt: false,
+              hasTak: false,
+              reticulumInterfaceAttention: sidecarProblem,
+            },
+          ],
+          takRunning: false,
+          takServerError: false,
+          takClientLoss: false,
+        });
+
+      beforeEach(() => {
+        resetDeviceAttentionAckForTests();
+      });
+
+      it.each(['meshtastic', 'meshcom'] as const)(
+        'shows on Reticulum while %s is the healthy active protocol',
+        (active) => {
+          const visible = visibleDeviceAttentionByProtocol(build(true, active));
+          expect(visible.reticulum).toBe(true);
+          expect(visible[active]).toBe(false);
+          expect(anyDeviceAttentionVisible(visible)).toBe(true);
+        },
+      );
+
+      it('clears when Device is opened, and re-arms when the problem returns', () => {
+        expect(visibleDeviceAttentionByProtocol(build(true)).reticulum).toBe(true);
+        acknowledgeDeviceAttention('reticulum');
+        expect(visibleDeviceAttentionByProtocol(build(true)).reticulum).toBe(false);
+        // Problem resolves, then returns: a new episode must show again.
+        expect(visibleDeviceAttentionByProtocol(build(false)).reticulum).toBe(false);
+        expect(visibleDeviceAttentionByProtocol(build(true)).reticulum).toBe(true);
+      });
     });
   });
 });

@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  extractUseCallbackBody,
+  loadRuntimeSource,
+} from '@/renderer/lib/sourceContractTestHelpers';
+
+const SOURCE = loadRuntimeSource('useReticulumRuntime.ts');
+
+describe('useReticulumRuntime sidecar issue attention (Device ZapOff)', () => {
+  const body = extractUseCallbackBody(SOURCE, 'syncDiagnosticsFromSidecar');
+
+  it('derives attention from the sidecar alert, enabled interfaces and the instance conflict', () => {
+    expect(body).toMatch(/reticulumSidecarProblemNeedsAttention\(\{/);
+    expect(body).toMatch(/alert:\s*sidecarStatus\.interfaceIssueAlert/);
+    expect(body).toMatch(/sharedInstanceConflict:\s*instanceStatus\.sharedInstanceConflict/);
+  });
+
+  it('clears when the sidecar is not running', () => {
+    expect(body).toMatch(
+      /if \(!sidecarStatus\.running\) \{\s*if \(isCurrentAttentionSync\(\)\) setSidecarIssueNeedsAttention\(false\)/,
+    );
+  });
+
+  it('keeps the last value when the instance status read fails', () => {
+    // A missed read must not hide an active conflict: the setter is skipped on null.
+    expect(body).toMatch(
+      /instanceStatus != null && isCurrentAttentionSync\(\)\) \{\s*setSidecarIssueNeedsAttention\(/,
+    );
+  });
+
+  it('captures the generation and a sync sequence before the diagnostics bundle starts', () => {
+    const generationIdx = body.indexOf(
+      'const lifecycleGeneration = sidecarLifecycleGenerationRef.current',
+    );
+    const sequenceIdx = body.indexOf('++sidecarDiagnosticsSyncSeqRef.current');
+    const bundleIdx = body.indexOf('Promise.all([');
+    const fetchIdx = body.indexOf('await fetchReticulumInstanceStatus()');
+    expect(generationIdx).toBeGreaterThan(-1);
+    expect(sequenceIdx).toBeGreaterThan(-1);
+    expect(generationIdx).toBeLessThan(bundleIdx);
+    expect(sequenceIdx).toBeLessThan(bundleIdx);
+    expect(bundleIdx).toBeLessThan(fetchIdx);
+  });
+
+  it('only the latest sync in the current lifecycle may write attention', () => {
+    expect(body).toMatch(
+      /isCurrentAttentionSync = \(\) =>\s*lifecycleGeneration === sidecarLifecycleGenerationRef\.current &&\s*syncSequence === sidecarDiagnosticsSyncSeqRef\.current/,
+    );
+    // Every attention write in the callback is behind the guard.
+    expect(body.match(/setSidecarIssueNeedsAttention\(/g)).toHaveLength(2);
+    expect(body.match(/isCurrentAttentionSync\(\)/g)).toHaveLength(2);
+  });
+
+  it('bumps the generation in both teardown paths before clearing attention', () => {
+    expect(
+      SOURCE.match(
+        /sidecarLifecycleGenerationRef\.current \+= 1;\s*setSidecarIssueNeedsAttention\(false\)/g,
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('resets on both sidecar-stop teardown and manual disconnect', () => {
+    expect(SOURCE.match(/setSidecarIssueNeedsAttention\(false\)/g)?.length).toBeGreaterThanOrEqual(
+      3,
+    );
+    expect(SOURCE).toMatch(
+      /localInterfaceNeedsAttention,\s*sidecarIssueNeedsAttention,\s*messages/,
+    );
+  });
+});

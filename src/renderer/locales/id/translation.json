@@ -578,6 +578,7 @@
     "switchToReticulumWithUnread": "Beralih ke Reticulum, {{count}} belum dibaca",
     "tabWithUnread": "{{label}}, {{count}} belum dibaca",
     "tabWithOpenIncidents": "{{label}}, {{count}} buka MAYDAY atau insiden MENDESAK",
+    "tabWithNotice": "{{label}}, pembaruan tersedia",
     "switchToMeshCom": "Beralih ke MeshCom",
     "switchToMeshComWithUnread": "Beralih ke MeshCom, {{count}} belum dibaca"
   },

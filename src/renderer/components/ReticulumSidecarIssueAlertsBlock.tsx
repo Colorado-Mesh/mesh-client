@@ -5,6 +5,7 @@ import {
   type ReticulumLocalInterfaceInput,
   reticulumTxDropConnectionHintKey,
 } from '@/renderer/lib/reticulum/reticulumLocalInterfaceHealth';
+import { countSidecarInterfaceIssues } from '@/renderer/lib/reticulum/reticulumSidecarIssues';
 import type { ReticulumInterfaceIssueAlert } from '@/shared/reticulum-types';
 
 export interface ReticulumSidecarIssueAlertsBlockProps {
@@ -18,20 +19,6 @@ export interface ReticulumSidecarIssueAlertsBlockProps {
   >[];
   onStopStack?: () => void | Promise<void>;
   onOpenAdminBluetooth?: () => void;
-}
-
-/** Stack-health issues for Connection; per-peer link timeouts stay in Diagnostics/Chat. */
-function countSidecarInterfaceIssues(alert: ReticulumInterfaceIssueAlert): number {
-  return (
-    alert.tcpConnectFailed.length +
-    (alert.tcpResetByPeer?.length ?? 0) +
-    (alert.tcpReadEof?.length ?? 0) +
-    alert.txQueueDrops.length +
-    (alert.bleBondRemoved?.length ?? 0) +
-    (alert.blePairingTimedOut?.length ?? 0) +
-    (alert.transportSaturatedCount > 0 ? 1 : 0) +
-    (alert.slowTransportQueryCount > 0 ? 1 : 0)
-  );
 }
 
 /** Sidecar stderr/stdout issues: unreachable TCP hubs, TX queue drops, and transport health. */
