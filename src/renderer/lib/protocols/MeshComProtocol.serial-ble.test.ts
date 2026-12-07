@@ -19,6 +19,7 @@ import { MESHCOM_MAX_TEXT_LEN } from '@/shared/meshcomConstants';
 import { kissSlipEncode } from '../meshcom/kissSlip';
 import { buildAx25UiFrame, formatAprsAddressee } from '../meshcom/meshcomAx25';
 import { encodeMeshcomBleCommand } from '../meshcom/meshcomBleFrame';
+import { callsignToNodeId } from '../meshcom/meshcomCallsign';
 import { emptyMeshcomDeviceSettingsAccum } from '../meshcom/meshcomDeviceSettings';
 import { composeMeshcomFirmwareMsgId } from '../meshcom/meshcomFwMsgId';
 import {
@@ -426,6 +427,121 @@ describe('MeshComProtocol serial/BLE', () => {
     conn.onData?.(new TextEncoder().encode(msg));
     const texts = events.filter((e) => e.type === 'text_message');
     expect(texts[0]?.payload.channelIndex).toBe(232);
+    unsub();
+  });
+
+  // A sender with `--via on` routes through a digipeater, so `dst` arrives as `VIA,<dest>`.
+  it.each([
+    ['DB0XXX-12,262', 262],
+    ['DB0XXX-12,*', 0],
+  ])('EXTUDP msg routed via a digipeater (dst %s) keeps channelIndex %i', (dst, channelIndex) => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({ type: 'msg', src: 'OE1AAA-1', dst, msg: 'hallo', msg_id: 'v1' }),
+      ),
+    );
+    const texts = events.filter((e) => e.type === 'text_message');
+    expect(texts).toHaveLength(1);
+    expect(texts[0]?.payload.channelIndex).toBe(channelIndex);
+    expect(texts[0]?.payload.to).toBe(0xffffffff);
+    unsub();
+  });
+
+  it('EXTUDP DM routed via a digipeater is addressed to the callsign after the route', () => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'OE1AAA-1',
+          dst: 'DB0XXX-12,N0CALL-1',
+          msg: 'hallo',
+          msg_id: 'v2',
+        }),
+      ),
+    );
+    const texts = events.filter((e) => e.type === 'text_message');
+    expect(texts).toHaveLength(1);
+    expect(texts[0]?.payload.channelIndex).toBe(-1);
+    expect(texts[0]?.payload.to).toBe(callsignToNodeId('N0CALL-1'));
+    unsub();
+  });
+
+  it('EXTUDP ACK routed via a digipeater still settles a DM sent by this operator', () => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'OE1PEER-1',
+          dst: 'DB0XXX-12,N0CALL-1',
+          msg: 'N0CALL-1 :ack425',
+          msg_id: 'v3',
+        }),
+      ),
+    );
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    const acks = events.filter((e) => e.type === 'meshtastic_routing_ack');
+    expect(acks).toHaveLength(1);
+    expect(acks[0]?.payload).toMatchObject({ requestId: 425, isAck: true });
+    unsub();
+  });
+
+  it('EXTUDP echo of an own group send routed via a digipeater clears its send record', () => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    handle.recentOutbound = [{ dst: '262', msg: 'cq gruppe', at: Date.now() }];
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src_type: 'node',
+          src: 'N0CALL-1',
+          dst: 'DB0XXX-12,262',
+          msg: 'cq gruppe',
+          msg_id: 'v4',
+        }),
+      ),
+    );
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    expect(handle.recentOutbound).toHaveLength(0);
+    unsub();
+  });
+
+  it('serial JSON line routed via a digipeater keeps the group channelIndex', () => {
+    const { conn } = mockConnection('serial');
+    const handle = makeHandle('serial', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    const line = `${JSON.stringify({
+      type: 'msg',
+      src: 'OE1AAA-1',
+      dst: 'DB0XXX-12,262',
+      msg: 'hallo',
+      msg_id: 'v5',
+    })}\r\n`;
+    conn.onData?.(new TextEncoder().encode(line));
+    const texts = events.filter((e) => e.type === 'text_message');
+    expect(texts).toHaveLength(1);
+    expect(texts[0]?.payload.channelIndex).toBe(262);
+    expect(texts[0]?.payload.to).toBe(0xffffffff);
     unsub();
   });
 

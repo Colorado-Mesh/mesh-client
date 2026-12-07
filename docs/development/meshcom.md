@@ -128,6 +128,8 @@ Firmware prepends `0x40` to LoRa APRS buffers for the APP (`ble_phone_frame.h`).
 
 Send honors `SendMessageOptions.channelIndex` for groups ([`meshcomChannel.ts`](../../src/renderer/lib/meshcom/meshcomChannel.ts)). When a DM peer `destination` is set, that callsign wins over a stale positive GRC `channelIndex` (Chat keeps the last group pill when opening a DM tab). SQLite `channel_idx` allows **-1..99999** (GRC ids, not Meshtastic 0–255 slots).
 
+**Routed destinations (`--via`):** a sender with `--via on` and a via call transmits its destination as `VIA,...,<dest>` (firmware `checkVia()`), and EXTUDP `dst` carries that whole path. The addressee is the text after the last comma (firmware `decodeAPRS`, `msg_destination_call`), and [`parseMeshcomExtUdp`](../../src/renderer/lib/meshcom/meshcomExtUdpCodec.ts) reads it that way for EXTUDP datagrams and serial / NET Console JSON lines, so a routed ALL or GRC message stays in its channel and a routed DM keeps its real addressee.
+
 ### GRC groups (ICSSW)
 
 Named catalog: [`meshcomGrcGroups.ts`](../../src/renderer/lib/meshcom/meshcomGrcGroups.ts) (from [ICSSW GRC Gruppen](https://icssw.org/en/meshcom-grc-gruppen/)). Firmware listen filter is up to **six** ids via `--setgrc a;b;…` (first = master); bare `--setgrc` clears. Empty filter shows all GRCs; with ≥1 booking, only matching groups reach the APP. Group **9** (LOC) is HF-cloud only.
