@@ -557,7 +557,7 @@
       "classic": "Classic green"
     },
     "pruneNoFixNodesTitle": "Prune No-Fix / Zero Island Nodes",
-    "memoryTitle": "Renderer memory",
+    "memoryTitle": "Renderer Performance & Metrics",
     "memorySampleNow": "Sample now",
     "memorySampling": "Sampling…",
     "memoryDescription": "On-demand browser estimates via Sample now. Automatic process working-set samples take one snapshot shortly after start, then about every two hours in the background. Values can change between app versions.",
@@ -572,7 +572,7 @@
     "memoryDeltaWorkingSet": "Working set Δ: {{value}}",
     "memoryDeltaJsHeap": "JS heap Δ: {{value}}",
     "memoryDomNodes": "DOM nodes: {{count}}",
-    "memoryGaugesTitle": "Largest collections (change since previous sample)",
+    "memoryGaugesTitle": "Metrics (change since previous sample)",
     "memoryGaugeRow": "{{name}}: {{value}}",
     "memoryGaugeRowDelta": "{{name}}: {{value}} (Δ {{delta}})",
     "heapSnapshotButton": "Capture heap snapshot…",
