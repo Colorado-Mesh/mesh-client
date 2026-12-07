@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,10 +8,12 @@ import {
   LOCALE_PACKS,
   PACK_DIR_ENV,
   REPO_ROOT,
+  SPLIT_VOCAB_PACK_IDS,
   ensurePacks,
   installedPackIds,
   packIdForLocale,
   packIdsForLocales,
+  requiredPackFiles,
   resolvePackDir,
   runtimeBundlePath,
 } from './bergamot-runtime.mjs';
@@ -81,19 +83,96 @@ describe('installedPackIds', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  /** Write every file `requiredPackFiles(id)` lists, except those named in `omit`. */
+  function writePack(id, omit = []) {
+    mkdirSync(path.join(dir, id), { recursive: true });
+    for (const file of requiredPackFiles(id)) {
+      if (!omit.includes(file)) writeFileSync(path.join(dir, id, file), 'x');
+    }
+  }
+
   it('reports only complete pack directories', () => {
-    mkdirSync(path.join(dir, 'engine'));
-    writeFileSync(path.join(dir, 'engine', 'engine.wasm'), 'x');
-    mkdirSync(path.join(dir, 'en-de'));
-    writeFileSync(path.join(dir, 'en-de', 'model.bin'), 'x');
-    writeFileSync(path.join(dir, 'en-de', 'lex.bin'), 'x');
-    mkdirSync(path.join(dir, 'en-fr'));
-    writeFileSync(path.join(dir, 'en-fr', 'model.bin'), 'x'); // lex.bin missing
+    writePack('engine');
+    writePack('en-de');
+    writePack('en-fr', ['lex.bin']);
     expect(installedPackIds(dir)).toEqual(['engine', 'en-de']);
   });
 
   it('is empty for a missing directory', () => {
     expect(installedPackIds(path.join(dir, 'nope'))).toEqual([]);
+  });
+
+  it.each(['engine.wasm', 'fasttext.wasm', 'lid.ftz'])(
+    'rejects an engine pack missing %s',
+    (missing) => {
+      writePack('engine', [missing]);
+      expect(installedPackIds(dir, [ENGINE_PACK_ID])).toEqual([]);
+    },
+  );
+
+  it.each(['model.bin', 'lex.bin', 'vocab.spm'])(
+    'rejects a shared-vocab model pack missing %s',
+    (missing) => {
+      writePack('en-de', [missing]);
+      expect(installedPackIds(dir, ['en-de'])).toEqual([]);
+    },
+  );
+
+  it.each(['en-zh', 'en-ja', 'en-ko'])('requires both vocabularies for %s', (id) => {
+    writePack(id);
+    expect(installedPackIds(dir, [id])).toEqual([id]);
+    for (const missing of ['srcvocab.spm', 'trgvocab.spm', 'model.bin', 'lex.bin']) {
+      rmSync(path.join(dir, id), { recursive: true, force: true });
+      writePack(id, [missing]);
+      expect(installedPackIds(dir, [id])).toEqual([]);
+    }
+  });
+
+  it('does not accept a split-vocab pack that only has a shared vocab.spm', () => {
+    mkdirSync(path.join(dir, 'en-ko'));
+    for (const file of ['model.bin', 'lex.bin', 'vocab.spm']) {
+      writeFileSync(path.join(dir, 'en-ko', file), 'x');
+    }
+    expect(installedPackIds(dir, ['en-ko'])).toEqual([]);
+  });
+});
+
+describe('requiredPackFiles', () => {
+  /** Asset file names per pack id, read from the pinned manifest source. */
+  function manifestFiles() {
+    const source = readFileSync(
+      path.join(REPO_ROOT, 'src', 'main', 'translation', 'translationManifest.ts'),
+      'utf8',
+    );
+    const byId = new Map();
+    let current = null;
+    for (const line of source.split('\n')) {
+      const id = /^\s*id:\s*'([^']+)'/.exec(line);
+      if (id) {
+        current = [];
+        byId.set(id[1], current);
+        continue;
+      }
+      const file = /file:\s*'([^']+)'/.exec(line);
+      if (file && current) current.push(file[1]);
+    }
+    return byId;
+  }
+
+  it('matches the pinned manifest for the engine and every locale pack', () => {
+    const files = manifestFiles();
+    for (const id of [ENGINE_PACK_ID, ...packIdsForLocales(null)]) {
+      expect(files.has(id), `${id} missing from manifest`).toBe(true);
+      expect([...requiredPackFiles(id)].sort(), id).toEqual([...files.get(id)].sort());
+    }
+  });
+
+  it('lists exactly the manifest packs that use split vocabularies', () => {
+    const split = [...manifestFiles()]
+      .filter(([, files]) => files.includes('srcvocab.spm'))
+      .map(([id]) => id)
+      .sort();
+    expect([...SPLIT_VOCAB_PACK_IDS].sort()).toEqual(split);
   });
 });
 

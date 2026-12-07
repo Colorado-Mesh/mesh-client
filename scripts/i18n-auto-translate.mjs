@@ -24,8 +24,10 @@
  * enforces per value (locale quality rules, interpolation placeholders, brands, whitespace and
  * newline parity, hops / verbatim-key rules). A failing output is withheld and
  * reported (key + reason) instead of written, because `check:i18n` fails on bad strings but only
- * warns on missing ones. Withheld keys stay missing (English at runtime); fill them by hand or
- * with a coding agent. A run that only withholds keys still exits 0; engine errors exit 1.
+ * warns on missing ones. A withheld key stays as it was: missing (English at runtime), or, under
+ * --audit, still identical to English. Fill them by hand or with a coding agent, or retry with
+ * `--all --prefix <key>` (missing) / `--audit --prefix <key>` (identical). A run that only
+ * withholds keys still exits 0; engine errors, and keys that cannot be written, exit 1.
  *
  * Each locale is saved as soon as it finishes, and in-flight locales are saved on SIGINT/SIGTERM.
  */
@@ -46,15 +48,17 @@ import {
 } from './check-i18n-quality.mjs';
 import {
   EXTRA_SHIELD_TERMS,
-  filterMissingKeysToTranslate,
+  eligibleKeysForLocale,
   isKeepEnglishKey,
   mapWithConcurrency,
   matchesKeyPrefix,
   parseKeyPrefixes,
   resolveTranslateJobs,
   sanitizeLocaleTranslationJsonFileBodyForDisk,
-  setDeepLocaleValue,
   translationGateIssues,
+  trySetLocaleValue,
+  WITHHELD_RETRY_HINT,
+  withheldHeadline,
 } from './i18n-auto-translate-lib.mjs';
 import {
   ENGINE_PACK_ID,
@@ -219,21 +223,31 @@ async function main() {
     }
   }
 
+  /**
+   * What this run would machine-translate for a locale whose current flat values are `existing`.
+   * Used when planning and again when a locale is loaded for translation, so a key that was
+   * filled in the meantime (pack download can take minutes) is not overwritten.
+   */
+  const eligibleKeysFor = (existing) =>
+    eligibleKeysForLocale(
+      {
+        enKeys,
+        enFlat,
+        addedEnglishKeysSet,
+        addedEnglishKeysOrdered,
+        translateAllGaps,
+        hasGitBaseline,
+        auditIdentical,
+      },
+      existing,
+    );
+
   /** Per-locale work: keys that this run will machine-translate. */
   const plans = [];
   for (const lang of LANG_CODES) {
     const existing = flatten(readJson(join(LOCALES_DIR, `${lang.dir}/translation.json`)));
-    const missing = filterMissingKeysToTranslate(enKeys, existing, addedEnglishKeysSet, {
-      translateAllGaps,
-      hasGitBaseline,
-      auditIdentical,
-      enFlat,
-    });
+    const { missing, keys } = eligibleKeysFor(existing);
     if (missing.length === 0) continue;
-    const keys =
-      !translateAllGaps && !auditIdentical && addedEnglishKeysOrdered.length > 0
-        ? addedEnglishKeysOrdered.filter((k) => !(k in existing) && typeof enFlat[k] === 'string')
-        : missing.filter((k) => typeof enFlat[k] === 'string');
     plans.push({ lang, missingTotal: missing.length, keys });
   }
 
@@ -298,22 +312,40 @@ async function main() {
   let completedJobs = 0;
   const truncateKey = (k) => (k.length > 64 ? `${k.slice(0, 61)}…` : k);
 
-  await mapWithConcurrency(plans, workers, async ({ lang, missingTotal, keys }) => {
-    const workTotal = keys.length;
+  await mapWithConcurrency(plans, workers, async ({ lang, missingTotal, keys: plannedKeys }) => {
     const q = `[${lang.dir}]`;
-    if (workTotal === 0) {
+    if (plannedKeys.length === 0) {
       console.log(`${q} 0 jobs (skip)`);
       return;
     }
-    if (missingTotal > workTotal) {
-      console.log(`${q} note: ${missingTotal - workTotal} non-string missing paths skipped`);
+    if (missingTotal > plannedKeys.length) {
+      console.log(
+        `${q} note: ${missingTotal - plannedKeys.length} non-string missing paths skipped`,
+      );
     }
 
+    // Re-apply the mode's eligibility to what is on disk now: the plan was made before the packs
+    // were prepared, and a key filled since then must not be overwritten.
     const target = readJson(join(LOCALES_DIR, `${lang.dir}/translation.json`));
+    const targetFlat = flatten(target);
+    const stillEligible = new Set(eligibleKeysFor(targetFlat).keys);
+    const keys = plannedKeys.filter((k) => stillEligible.has(k));
+    const alreadyFilled = plannedKeys.length - keys.length;
+    if (alreadyFilled > 0) {
+      completedJobs += alreadyFilled;
+      console.log(`${q} note: ${alreadyFilled} key(s) were filled since planning — skipped`);
+    }
+    const workTotal = keys.length;
+    if (workTotal === 0) {
+      console.log(`${q} 0 jobs left (skip)`);
+      return;
+    }
     inFlight.set(lang.dir, { target });
 
     let saved = 0;
     let failed = 0;
+    let rejected = 0;
+    /** @type {{ key: string, issues: string[], hadValue: boolean }[]} */
     const withheld = [];
     let done = 0;
     let received = 0;
@@ -325,12 +357,21 @@ async function main() {
         console.log(`  ${q} ${done}/${workTotal} · ${truncateKey(key)}`);
       }
     };
+    // A bad key path must cost only that key: report it, count it, keep going.
+    const saveValue = (key, value) => {
+      const result = trySetLocaleValue(target, key, value);
+      if (result.ok) {
+        saved++;
+      } else {
+        rejected++;
+        console.error(`  ${q} could not write key "${key}": ${result.message}`);
+      }
+    };
 
     const toTranslate = [];
     for (const key of keys) {
       if (isKeepEnglishKey(key)) {
-        setDeepLocaleValue(target, key, enFlat[key]);
-        saved++;
+        saveValue(key, enFlat[key]);
         note(key);
       } else {
         toTranslate.push({ key, text: enFlat[key] });
@@ -363,10 +404,11 @@ async function main() {
               },
             );
             if (issues.length > 0) {
-              withheld.push({ key: msg.key, issues });
+              // `hadValue`: --audit retranslates a key that is present (identical to English); a
+              // rejected output leaves that value as is, while a missing key stays missing.
+              withheld.push({ key: msg.key, issues, hadValue: msg.key in targetFlat });
             } else {
-              setDeepLocaleValue(target, msg.key, msg.text);
-              saved++;
+              saveValue(msg.key, msg.text);
             }
             note(msg.key);
           },
@@ -389,11 +431,15 @@ async function main() {
         `  ${failed} missing key(s) in locale ${lang.dir} could not be machine-translated — run again to retry only failed keys (already-filled keys stay saved).`,
       );
     }
+    if (rejected > 0) {
+      anyKeysFailed = true;
+      console.error(
+        `  ${rejected} key(s) in locale ${lang.dir} were rejected (invalid or unsafe key path) and not written; the other keys were saved.`,
+      );
+    }
     if (withheld.length > 0) {
       totalWithheld += withheld.length;
-      console.warn(
-        `  ${q} withheld ${withheld.length} translation(s) that fail check:i18n quality rules (left missing → English at runtime):`,
-      );
+      console.warn(`  ${withheldHeadline(q, withheld)}`);
       for (const { key, issues } of withheld.slice(0, WITHHELD_PRINT_LIMIT)) {
         console.warn(`    ${key}: ${issues.join('; ')}`);
       }
@@ -405,10 +451,7 @@ async function main() {
   });
 
   if (totalWithheld > 0) {
-    console.warn(
-      `${totalWithheld} translation(s) withheld in total — translate those keys by hand or with a coding agent, ` +
-        'then re-run with --prefix <key> if you want the engine to retry them.',
-    );
+    console.warn(`${totalWithheld} translation(s) withheld in total — ${WITHHELD_RETRY_HINT}`);
   }
   if (anyKeysFailed) {
     console.error('Done with failures (exit 1).');

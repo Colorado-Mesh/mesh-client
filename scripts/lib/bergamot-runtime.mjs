@@ -90,9 +90,33 @@ export function hasZstdSupport() {
   return typeof zlib.zstdDecompress === 'function';
 }
 
+/** Files the Bergamot engine pack must contain (mirrors `TRANSLATION_ENGINE` assets). */
+const ENGINE_PACK_FILES = Object.freeze(['engine.wasm', 'fasttext.wasm', 'lid.ftz']);
+
+/**
+ * Model packs that ship separate source and target vocabularies (CJK pairs); every other pack
+ * has one shared `vocab.spm`. This file cannot import the TypeScript manifest (see the header),
+ * so `bergamot-runtime.test.mjs` asserts this list matches `translationManifest.ts`.
+ */
+export const SPLIT_VOCAB_PACK_IDS = Object.freeze(['en-zh', 'en-ja', 'en-ko']);
+
+/**
+ * Every file a pack needs on disk, per the pinned manifest.
+ *
+ * @param {string} id pack id (`engine` or a model pack such as `en-de`)
+ * @returns {string[]}
+ */
+export function requiredPackFiles(id) {
+  if (id === ENGINE_PACK_ID) return [...ENGINE_PACK_FILES];
+  const vocabs = SPLIT_VOCAB_PACK_IDS.includes(id)
+    ? ['srcvocab.spm', 'trgvocab.spm']
+    : ['vocab.spm'];
+  return ['model.bin', 'lex.bin', ...vocabs];
+}
+
 /**
  * Cheap on-disk check (no hashing): packs are published by one atomic directory rename, so a
- * pack directory holding its model and lexicon is a complete install. Full SHA-256
+ * pack directory holding every asset the manifest lists is a complete install. Full SHA-256
  * verification happens in {@link ensurePacks}.
  *
  * @param {string} packDir
@@ -101,10 +125,7 @@ export function hasZstdSupport() {
  */
 export function installedPackIds(packDir, ids = [ENGINE_PACK_ID, ...packIdsForLocales(null)]) {
   return ids.filter((id) =>
-    id === ENGINE_PACK_ID
-      ? existsSync(path.join(packDir, id, 'engine.wasm'))
-      : existsSync(path.join(packDir, id, 'model.bin')) &&
-        existsSync(path.join(packDir, id, 'lex.bin')),
+    requiredPackFiles(id).every((file) => existsSync(path.join(packDir, id, file))),
   );
 }
 

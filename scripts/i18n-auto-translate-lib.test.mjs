@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  eligibleKeysForLocale,
   filterMissingKeysToTranslate,
   mapWithConcurrency,
   matchesKeyPrefix,
@@ -7,6 +8,9 @@ import {
   parseKeyPrefixes,
   resolveTranslateJobs,
   translationGateIssues,
+  trySetLocaleValue,
+  WITHHELD_RETRY_HINT,
+  withheldHeadline,
   EXTRA_SHIELD_TERMS,
   restorePlaceholders,
   sanitizeLocaleTranslationJsonFileBodyForDisk,
@@ -303,6 +307,201 @@ describe('restorePlaceholders stray underscores', () => {
   it('does not touch PH inside ordinary words', () => {
     const { placeholders } = stripPlaceholders('{{n}}');
     expect(restorePlaceholders('ALPH0 and PH0x', placeholders)).toBe('ALPH0 and PH0x');
+  });
+});
+
+describe('eligibleKeysForLocale (re-applied after the locale is loaded)', () => {
+  const enFlat = { 'a.one': 'One option', 'a.two': 'Two options', 'a.three': 'Three options' };
+  const enKeys = Object.keys(enFlat);
+  const base = {
+    enKeys,
+    enFlat,
+    addedEnglishKeysSet: null,
+    addedEnglishKeysOrdered: [],
+    translateAllGaps: false,
+    hasGitBaseline: true,
+    auditIdentical: false,
+  };
+
+  it('incremental: schedules new English keys still missing and skips ones filled since', () => {
+    const ctx = {
+      ...base,
+      addedEnglishKeysSet: new Set(['a.one', 'a.two']),
+      addedEnglishKeysOrdered: ['a.one', 'a.two'],
+    };
+    const planned = eligibleKeysForLocale(ctx, {}).keys;
+    expect(planned).toEqual(['a.one', 'a.two']);
+    const onDisk = eligibleKeysForLocale(ctx, { 'a.one': 'Eine Option' }).keys;
+    expect(onDisk).toEqual(['a.two']);
+    expect(planned.filter((k) => onDisk.includes(k))).toEqual(['a.two']);
+  });
+
+  it('--all: skips a filled key, keeps one that is still missing', () => {
+    const ctx = { ...base, translateAllGaps: true };
+    expect(eligibleKeysForLocale(ctx, { 'a.two': 'Zwei Optionen' }).keys).toEqual([
+      'a.one',
+      'a.three',
+    ]);
+  });
+
+  it('--audit: a value no longer identical to English is skipped, an identical one stays', () => {
+    const ctx = { ...base, auditIdentical: true, translateAllGaps: true };
+    const before = { 'a.one': 'One option', 'a.two': 'Two options', 'a.three': 'Drei Optionen' };
+    expect(eligibleKeysForLocale(ctx, before).keys).toEqual(['a.one', 'a.two']);
+    const after = { ...before, 'a.one': 'Eine Option' };
+    expect(eligibleKeysForLocale(ctx, after).keys).toEqual(['a.two']);
+  });
+
+  it('reports every eligible path in `missing` but only string values in `keys`', () => {
+    const ctx = { ...base, translateAllGaps: true };
+    const mixed = {
+      ...base,
+      translateAllGaps: true,
+      enKeys: [...enKeys, 'a.obj'],
+      enFlat: { ...enFlat, 'a.obj': 7 },
+    };
+    expect(eligibleKeysForLocale(ctx, {}).missing).toHaveLength(3);
+    const res = eligibleKeysForLocale(mixed, {});
+    expect(res.missing).toContain('a.obj');
+    expect(res.keys).not.toContain('a.obj');
+  });
+});
+
+describe('trySetLocaleValue', () => {
+  it('writes a valid key and reports ok', () => {
+    const obj = {};
+    expect(trySetLocaleValue(obj, 'tabs.chat', 'Chat')).toEqual({ ok: true });
+    expect(obj).toEqual({ tabs: { chat: 'Chat' } });
+  });
+
+  it('reports a rejected key instead of throwing and leaves the rest writable', () => {
+    const obj = {};
+    for (const bad of ['__proto__.x', 'a..b', 'constructor.y']) {
+      const res = trySetLocaleValue(obj, bad, 'v');
+      expect(res.ok, bad).toBe(false);
+      expect(res.message, bad).toMatch(/Unsafe locale key|empty segment/);
+    }
+    expect(trySetLocaleValue(obj, 'good.key', 'ok')).toEqual({ ok: true });
+    expect(obj).toEqual({ good: { key: 'ok' } });
+    expect(Object.prototype).not.toHaveProperty('x');
+  });
+});
+
+describe('withheld reporting', () => {
+  it('says "left missing" for keys that had no value', () => {
+    expect(withheldHeadline('[de]', [{ hadValue: false }, { hadValue: false }])).toBe(
+      '[de] withheld 2 translation(s) that fail check:i18n quality rules (2 left missing → English at runtime):',
+    );
+  });
+
+  it('says "left unchanged" for --audit keys that keep their English value', () => {
+    const line = withheldHeadline('[fr]', [{ hadValue: true }]);
+    expect(line).toContain('1 left unchanged, still identical to English');
+    expect(line).not.toContain('left missing');
+  });
+
+  it('splits a mixed set', () => {
+    expect(withheldHeadline('[ja]', [{ hadValue: false }, { hadValue: true }])).toContain(
+      '1 left missing → English at runtime; 1 left unchanged, still identical to English',
+    );
+  });
+
+  it('retry hint names --all for missing keys and --audit for identical ones', () => {
+    expect(WITHHELD_RETRY_HINT).toContain('`--all --prefix <key>` for a key left missing');
+    expect(WITHHELD_RETRY_HINT).toContain('`--audit --prefix <key>` for a key left identical');
+  });
+});
+
+describe('restorePlaceholders source-owned underscores', () => {
+  it('records the underscores the source had around each placeholder', () => {
+    expect(stripPlaceholders('foo_{{a}}').underscores).toEqual([{ lead: 1, trail: 0 }]);
+    expect(stripPlaceholders('{{a}}_bar').underscores).toEqual([{ lead: 0, trail: 1 }]);
+    expect(stripPlaceholders('__{{a}}_').underscores).toEqual([{ lead: 2, trail: 1 }]);
+    expect(stripPlaceholders('plain {{a}} text').underscores).toEqual([{ lead: 0, trail: 0 }]);
+  });
+
+  it('gives an underscore shared by adjacent placeholders to the earlier one only', () => {
+    expect(stripPlaceholders('{{a}}_{{b}}').underscores).toEqual([
+      { lead: 0, trail: 1 },
+      { lead: 0, trail: 0 },
+    ]);
+    expect(stripPlaceholders('{{a}}x_{{b}}').underscores).toEqual([
+      { lead: 0, trail: 0 },
+      { lead: 1, trail: 0 },
+    ]);
+  });
+
+  it.each([
+    ['leading', 'foo_{{name}}'],
+    ['trailing', '{{name}}_bar'],
+    ['both sides', '_{{name}}_ ok'],
+    ['several', 'a__{{name}}___b'],
+    ['between placeholders', '{{a}}_{{b}}'],
+    ['around a protected term', 'x_Nomad_y'],
+  ])('round-trips %s source underscores unchanged', (_label, en) => {
+    const { stripped, placeholders, underscores } = stripPlaceholders(en, ['Nomad']);
+    expect(restorePlaceholders(stripped, placeholders, underscores)).toBe(en);
+  });
+
+  it('keeps source underscores while still removing engine-added residue', () => {
+    const en = 'foo_{{name}}';
+    const { placeholders, underscores } = stripPlaceholders(en);
+    // Engine echoes the shield unchanged, or adds an extra underscore on either side.
+    for (const out of ['foo___PH0__', 'foo____PH0__', 'foo___PH0___', 'foo_PH0__']) {
+      expect(restorePlaceholders(out, placeholders, underscores), out).toBe(en);
+    }
+  });
+
+  it('keeps trailing source underscores while removing engine-added residue', () => {
+    const en = '{{name}}_bar';
+    const { placeholders, underscores } = stripPlaceholders(en);
+    for (const out of ['__PH0___bar', '__PH0____bar', '___PH0___bar']) {
+      expect(restorePlaceholders(out, placeholders, underscores), out).toBe(en);
+    }
+  });
+
+  it('still removes all residue when the source had none (no underscores argument)', () => {
+    const { placeholders, underscores } = stripPlaceholders('Block {{name}} now');
+    expect(restorePlaceholders('Block ___PH0__ now', placeholders, underscores)).toBe(
+      'Block {{name}} now',
+    );
+    expect(restorePlaceholders('Block ___PH0__ now', placeholders)).toBe('Block {{name}} now');
+  });
+
+  it('does not let a bare-PH match swallow an underscore restored for the previous token', () => {
+    const en = '{{a}}_{{b}}';
+    const { placeholders, underscores } = stripPlaceholders(en);
+    expect(restorePlaceholders('__PH0_____PH1__', placeholders, underscores)).toBe(en);
+    expect(restorePlaceholders('__PH0___PH1__', placeholders, underscores)).toBe(en);
+  });
+});
+
+describe('restorePlaceholders unknown tokens', () => {
+  const clean = {
+    localeStringQualityIssues: () => [],
+    interpolationPlaceholderIssues: () => [],
+    localeValueParityIssues: () => [],
+  };
+
+  it('leaves a token with no matching placeholder in the text instead of dropping it', () => {
+    expect(restorePlaceholders('hello __PH5__ world', ['{{a}}'])).toBe('hello __PH5__ world');
+    expect(restorePlaceholders('hello ___ PH 5 ___ world', ['{{a}}'])).toBe(
+      'hello ___ PH 5 ___ world',
+    );
+  });
+
+  it('still restores valid indices, including spaced variants, next to an unknown one', () => {
+    expect(restorePlaceholders('__ PH0 __ und __PH7__ und __ PH 1 __', ['{{a}}', '{{b}}'])).toBe(
+      '{{a}} und __PH7__ und {{b}}',
+    );
+  });
+
+  it('lets the quality gate reject a translation holding an unknown shield token', () => {
+    const { placeholders, underscores } = stripPlaceholders('Hello {{name}}');
+    const val = restorePlaceholders('Hallo __PH0__ und __PH9__', placeholders, underscores);
+    expect(
+      translationGateIssues({ locale: 'de', flatKey: 'a.b', val, enVal: 'Hello {{name}}' }, clean),
+    ).toEqual(['unrestored __PHn__ placeholder token']);
   });
 });
 

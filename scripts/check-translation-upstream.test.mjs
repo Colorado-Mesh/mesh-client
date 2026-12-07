@@ -251,6 +251,57 @@ describe('fetchCollectionRecords / runUpstreamCheck', () => {
     expect(calls[1]).toBe('https://example.test/page2');
   });
 
+  function endlessPages() {
+    const calls = [];
+    const fetchImpl = async (url) => {
+      calls.push(String(url));
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => `https://example.test/page${calls.length + 1}` },
+        json: async () => ({ data: [{ n: calls.length }] }),
+      };
+    };
+    return { calls, fetchImpl };
+  }
+
+  it('finishes on exactly the 20th page without error', async () => {
+    const calls = [];
+    const fetchImpl = async (url) => {
+      calls.push(String(url));
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => (calls.length < 20 ? `https://example.test/p${calls.length}` : '') },
+        json: async () => ({ data: [{ n: calls.length }] }),
+      };
+    };
+    const records = await fetchCollectionRecords('translations-models-v2', fetchImpl);
+    expect(records).toHaveLength(20);
+  });
+
+  it('throws naming the collection when a Next-Page link remains after the page cap', async () => {
+    const { calls, fetchImpl } = endlessPages();
+    await expect(fetchCollectionRecords('translations-models-v2', fetchImpl)).rejects.toThrow(
+      /translations-models-v2: more than 20 pages/,
+    );
+    expect(calls).toHaveLength(20);
+  });
+
+  it('reports a truncated collection as inconclusive, never as current', async () => {
+    const { fetchImpl } = endlessPages();
+    const lines = [];
+    const code = await runUpstreamCheck({
+      argv: ['--fail-on-drift'],
+      manifest,
+      fetchImpl,
+      log: (line) => lines.push(line),
+    });
+    expect(code).toBe(0);
+    expect(lines.join('\n')).toMatch(/inconclusive/);
+    expect(lines.join('\n')).toMatch(/record set incomplete/);
+  });
+
   it('exits 0 on drift by default and 10 with --fail-on-drift', async () => {
     const fetchImpl = fakeFetch(
       [...set('en', 'de', '3.0'), ...set('en', 'de', '3.1')],

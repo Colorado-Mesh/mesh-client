@@ -23,12 +23,15 @@ const translator = createTranslator(lib, createPackManager(lib, packDir));
 try {
   for (const { key, text } of jobs) {
     try {
-      const { stripped, placeholders } = stripPlaceholders(text, protectedTerms);
+      const { stripped, placeholders, underscores } = stripPlaceholders(text, protectedTerms);
       const raw = await translator.translate(packId, stripped);
       parentPort.postMessage({
         type: 'result',
         key,
-        text: normalizeMachineTranslation(restorePlaceholders(raw, placeholders), localeDir),
+        text: normalizeMachineTranslation(
+          restorePlaceholders(raw, placeholders, underscores),
+          localeDir,
+        ),
       });
     } catch (err) {
       parentPort.postMessage({

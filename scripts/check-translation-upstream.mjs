@@ -33,6 +33,8 @@ const REMOTE_SETTINGS_COLLECTIONS =
   'https://firefox.settings.services.mozilla.com/v1/buckets/main/collections';
 const ATTACHMENT_CDN = 'https://firefox-settings-attachments.cdn.mozilla.net/';
 const FETCH_TIMEOUT_MS = 15_000;
+/** Upper bound on `Next-Page` hops per collection; exceeding it is an error, not a truncation. */
+const MAX_COLLECTION_PAGES = 20;
 const ENGINE_RECORD_NAME = 'bergamot-translator';
 
 /** Pinned manifest file name -> Remote Settings `fileType`. */
@@ -354,13 +356,20 @@ export function emitCandidateManifest(manifest, remote, results) {
 export async function fetchCollectionRecords(collection, fetchImpl = fetch) {
   const records = [];
   let url = `${REMOTE_SETTINGS_COLLECTIONS}/${collection}/records`;
-  for (let page = 0; url && page < 20; page++) {
+  for (let page = 0; url && page < MAX_COLLECTION_PAGES; page++) {
     const res = await fetchImpl(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`${collection}: HTTP ${res.status}`);
     const body = await res.json();
     if (!Array.isArray(body?.data)) throw new Error(`${collection}: unexpected response shape`);
     records.push(...body.data);
     url = res.headers?.get?.('Next-Page') || '';
+  }
+  // A partial record set would make packs look "newest" when a newer version sits on a later
+  // page, so fail (the caller reports the check as inconclusive) instead of returning it.
+  if (url) {
+    throw new Error(
+      `${collection}: more than ${MAX_COLLECTION_PAGES} pages, record set incomplete`,
+    );
   }
   return records;
 }

@@ -5,16 +5,20 @@
 /**
  * MT engines can space out __PHn__ tokens (e.g. __ PH0 __, __ PH 1 __) or add an extra
  * underscore on one side (Bergamot emits `___PH0__` / `__PH0___`); restore consumes all of it.
+ * Also used by the quality gate to spot a token that was never restored.
  */
 const MT_PLACEHOLDER_TOKEN_RE = /_{2,}\s*PH\s*(\d+)\s*_{2,}/gi;
 
 /**
- * When MT drops or mangles the underscores (whole-string brand shields → "PH0" / "Ph0", or a
- * single stray "_" left on one side such as "_PH0__"), the leftovers are consumed with the token
- * so they cannot end up glued to the restored term. Only used when a matching placeholder index
- * exists — avoids rewriting prose "PH".
+ * Restoration regex: the token shape above, plus bare residue. When MT drops or mangles the
+ * underscores (whole-string brand shields → "PH0" / "Ph0", or a single stray "_" left on one
+ * side such as "_PH0__"), the leftovers are consumed with the token so they cannot end up glued
+ * to the restored term. The bare form is only rewritten when a matching placeholder index
+ * exists — avoids rewriting prose "PH". One regex means one left-to-right pass.
+ * Groups: 1 = spaced token index, 2 = bare index.
  */
-const MT_BARE_PH_TOKEN_RE = /(?<![A-Za-z0-9])_*PH\s*(\d+)(?![A-Za-z0-9])_*/gi;
+const MT_ANY_PH_TOKEN_RE =
+  /_{2,}\s*PH\s*(\d+)\s*_{2,}|_*(?<![A-Za-z0-9])PH\s*(\d+)(?![A-Za-z0-9])_*/gi;
 
 /** Underscore glued to a restored `{{placeholder}}` — never legitimate in UI copy. */
 const STRAY_PLACEHOLDER_UNDERSCORE_RE = /_\{\{|\}\}_/;
@@ -37,9 +41,15 @@ function buildProtectedTermRe(terms) {
  * Replace i18next {{name}} tokens — and any `protectedTerms` (brand / protocol names
  * check:i18n requires verbatim) — with opaque __PHn__ markers before MT.
  *
+ * `underscores[i]` records how many underscores the *source* text had directly before and after
+ * placeholder `i`. They sit next to the shield's own `__` and are indistinguishable from the
+ * extra underscore the engine sometimes adds, so {@link restorePlaceholders} re-adds exactly
+ * this many instead of guessing. An underscore shared by two adjacent placeholders belongs to
+ * the earlier one's `trail`.
+ *
  * @param {string} str
  * @param {string[]} [protectedTerms]
- * @returns {{ stripped: string; placeholders: string[] }}
+ * @returns {{ stripped: string; placeholders: string[]; underscores: { lead: number; trail: number }[] }}
  */
 export function stripPlaceholders(str, protectedTerms = []) {
   const placeholders = [];
@@ -51,7 +61,53 @@ export function stripPlaceholders(str, protectedTerms = []) {
   let stripped = str.replace(/\{\{[^}]+\}\}/g, shield);
   const termRe = buildProtectedTermRe(protectedTerms);
   if (termRe) stripped = stripped.replace(termRe, shield);
-  return { stripped, placeholders };
+  return { stripped, placeholders, underscores: sourceUnderscores(stripped, placeholders.length) };
+}
+
+/** @param {string} s */
+function leadingUnderscores(s) {
+  let n = 0;
+  while (n < s.length && s[n] === '_') n++;
+  return n;
+}
+
+/** @param {string} s */
+function trailingUnderscores(s) {
+  let n = 0;
+  while (n < s.length && s[s.length - 1 - n] === '_') n++;
+  return n;
+}
+
+/**
+ * Source-owned underscores around each shield token in `stripped` (the text between tokens, not
+ * the shield's own `__` pairs).
+ *
+ * @param {string} stripped
+ * @param {number} count
+ * @returns {{ lead: number; trail: number }[]}
+ */
+function sourceUnderscores(stripped, count) {
+  const out = Array.from({ length: count }, () => ({ lead: 0, trail: 0 }));
+  let prev = null;
+  let prevEnd = 0;
+  for (const m of stripped.matchAll(/__PH(\d+)__/g)) {
+    const cur = out[Number(m[1])];
+    if (!cur) continue;
+    const gap = stripped.slice(prevEnd, m.index);
+    const run = leadingUnderscores(gap);
+    if (run === gap.length) {
+      // Only underscores between the tokens: they hug the earlier token.
+      if (prev) prev.trail = run;
+      else cur.lead = run;
+    } else {
+      if (prev) prev.trail = run;
+      cur.lead = trailingUnderscores(gap);
+    }
+    prev = cur;
+    prevEnd = m.index + m[0].length;
+  }
+  if (prev) prev.trail = leadingUnderscores(stripped.slice(prevEnd));
+  return out;
 }
 
 /** Ukrainian apostrophe words MT splits with spaces (з 'єднання, зв' язку). */
@@ -74,19 +130,28 @@ export function normalizeMachineTranslation(text, localeDir) {
  * Restore i18next placeholders after MT, tolerating spaced __ PH n __ variants
  * and bare PH n residue when the engine drops the underscores.
  *
+ * A token whose index has no placeholder is left in the text on purpose, so the parent's
+ * unrestored-token quality gate (`translationGateIssues`) can reject the translation instead of
+ * the text silently losing words.
+ *
+ * Every underscore touching a token is consumed (engine residue included) and only the
+ * `underscores` the source text really had are written back.
+ *
  * @param {string} str
  * @param {string[]} placeholders
+ * @param {{ lead: number; trail: number }[]} [underscores] from {@link stripPlaceholders}
  * @returns {string}
  */
-export function restorePlaceholders(str, placeholders) {
-  const withUnderscores = str.replace(
-    MT_PLACEHOLDER_TOKEN_RE,
-    (_, idx) => placeholders[Number(idx)] ?? '',
-  );
-  if (placeholders.length === 0) return withUnderscores;
-  return withUnderscores.replace(MT_BARE_PH_TOKEN_RE, (match, idx) => {
-    const replacement = placeholders[Number(idx)];
-    return replacement === undefined ? match : replacement;
+export function restorePlaceholders(str, placeholders, underscores = []) {
+  if (placeholders.length === 0) return str;
+  // One pass over the original text: restored text (and the source underscores re-added with it)
+  // is never rescanned, so a later bare-PH match cannot swallow an underscore we just restored.
+  return str.replace(MT_ANY_PH_TOKEN_RE, (match, spacedIdx, bareIdx) => {
+    const idx = Number(spacedIdx ?? bareIdx);
+    const placeholder = placeholders[idx];
+    if (placeholder === undefined) return match;
+    const own = underscores[idx];
+    return `${'_'.repeat(own?.lead ?? 0)}${placeholder}${'_'.repeat(own?.trail ?? 0)}`;
   });
 }
 
@@ -316,6 +381,58 @@ export function filterMissingKeysToTranslate(enKeys, existingFlat, addedEnglishK
 }
 
 /**
+ * What a run would machine-translate for one locale given its current flat values: `missing` is
+ * every eligible path, `keys` the string-valued subset in work order (new English keys in
+ * incremental mode). Call it again with the locale as loaded for translation to drop keys that
+ * were filled since the plan was made.
+ *
+ * @param {{
+ *   enKeys: string[],
+ *   enFlat: Record<string, unknown>,
+ *   addedEnglishKeysSet: Set<string> | null,
+ *   addedEnglishKeysOrdered: string[],
+ *   translateAllGaps: boolean,
+ *   hasGitBaseline: boolean,
+ *   auditIdentical: boolean,
+ * }} ctx
+ * @param {Record<string, unknown>} existingFlat
+ * @returns {{ missing: string[], keys: string[] }}
+ */
+export function eligibleKeysForLocale(ctx, existingFlat) {
+  const { enKeys, enFlat, addedEnglishKeysSet, addedEnglishKeysOrdered } = ctx;
+  const { translateAllGaps, hasGitBaseline, auditIdentical } = ctx;
+  const missing = filterMissingKeysToTranslate(enKeys, existingFlat, addedEnglishKeysSet, {
+    translateAllGaps,
+    hasGitBaseline,
+    auditIdentical,
+    enFlat,
+  });
+  const keys =
+    !translateAllGaps && !auditIdentical && addedEnglishKeysOrdered.length > 0
+      ? addedEnglishKeysOrdered.filter((k) => !(k in existingFlat) && typeof enFlat[k] === 'string')
+      : missing.filter((k) => typeof enFlat[k] === 'string');
+  return { missing, keys };
+}
+
+/**
+ * `setDeepLocaleValue` that reports a rejected key instead of throwing, so one bad key path
+ * cannot abort the rest of a locale.
+ *
+ * @param {Record<string, unknown>} obj
+ * @param {string} dotKey
+ * @param {string} value
+ * @returns {{ ok: true } | { ok: false, message: string }}
+ */
+export function trySetLocaleValue(obj, dotKey, value) {
+  try {
+    setDeepLocaleValue(obj, dotKey, value);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
  * Read `--prefix a.b,c.d` (or `--prefix=a.b,c.d`) from argv. Returns null when absent.
  * @param {string[]} argv
  * @returns {string[] | null}
@@ -442,6 +559,32 @@ export function translationGateIssues(args, checks) {
   }
   return issues;
 }
+/**
+ * First line of a locale's withheld-output report. A key that was missing stays missing (English
+ * at runtime); an `--audit` key keeps the English value it already had.
+ *
+ * @param {string} tag e.g. `[de]`
+ * @param {{ hadValue: boolean }[]} withheld
+ * @returns {string}
+ */
+export function withheldHeadline(tag, withheld) {
+  const unchanged = withheld.filter((w) => w.hadValue).length;
+  const missing = withheld.length - unchanged;
+  const states = [];
+  if (missing > 0) states.push(`${missing} left missing → English at runtime`);
+  if (unchanged > 0) states.push(`${unchanged} left unchanged, still identical to English`);
+  return `${tag} withheld ${withheld.length} translation(s) that fail check:i18n quality rules (${states.join('; ')}):`;
+}
+
+/**
+ * How to retry a withheld key with the engine. Plain `--prefix` is not enough: the default mode
+ * only translates keys new in English vs HEAD, so a committed key needs `--all` (missing) or
+ * `--audit` (present but still identical to English).
+ */
+export const WITHHELD_RETRY_HINT =
+  'translate those keys by hand or with a coding agent, or retry them with the engine: ' +
+  '`--all --prefix <key>` for a key left missing, `--audit --prefix <key>` for a key left identical to English.';
+
 /**
  * Run async jobs with bounded concurrency.
  * @template T
