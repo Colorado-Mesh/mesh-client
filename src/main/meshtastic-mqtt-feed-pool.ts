@@ -174,9 +174,14 @@ export class MeshtasticFeedPool extends EventEmitter {
   /**
    * Publish one packet to every connected feed using each feed's own topic prefix. Feeds that are
    * connecting, reconnecting, or errored are skipped (publishing is best-effort uplink).
+   *
+   * Privacy: feeds are public-map endpoints (often plaintext MQTT with the public default channel
+   * key), so only broadcast packets are uplinked. Direct messages (and any other non-broadcast
+   * destination) are never fanned out; they reach only the primary broker.
    */
   publish(args: MeshtasticFeedPublishArgs): MeshtasticFeedPublishResult {
     const packetId = args.packetId ?? randomInt(0, 0x100000000);
+    if (args.to >>> 0 !== MESHTASTIC_MQTT_BROADCAST_ID) return { published: 0, packetId };
     const shared = { ...args, packetId };
     let published = 0;
     for (const feed of this.feeds.values()) {

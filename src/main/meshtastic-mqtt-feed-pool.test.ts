@@ -166,6 +166,24 @@ describe('MeshtasticFeedPool', () => {
     expect(typedClients[0].publish).not.toHaveBeenCalled();
   });
 
+  it('never fans direct messages or directed waypoints out to feeds', () => {
+    pool.connect('feed-a', liam, { publishJsonMirror: true });
+    connectClient(typedClients[0]);
+
+    const dm = pool.publishText(textArgs({ destination: 0x1234abcd, publishJsonMirror: true }));
+    expect(dm.published).toBe(0);
+    const wp = pool.publishWaypoint({
+      ...textArgs(),
+      to: 0x1234abcd,
+      waypoint: { id: 5, latitudeI: 1, longitudeI: 2, name: 'wp' },
+    });
+    expect(wp.published).toBe(0);
+    expect(typedClients[0].publish).not.toHaveBeenCalled();
+
+    expect(pool.publishText(textArgs({ destination: 0xffffffff })).published).toBe(1);
+    expect(typedClients[0].publish).toHaveBeenCalled();
+  });
+
   it('only mirrors JSON when both the feed and the packet policy allow it', () => {
     pool.connect('feed-a', liam, { publishJsonMirror: true });
     pool.connect('feed-b', liam, { publishJsonMirror: false });
