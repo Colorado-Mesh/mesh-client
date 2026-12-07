@@ -3733,7 +3733,7 @@
 <li><strong>Image rules (<code>deviceFirmwareImage.ts</code>).</strong></li>
 <li>Meshtastic ESP32: <code>firmware-&lt;slug&gt;-&lt;version&gt;.factory.bin</code>. Meshtastic nRF52: <code>firmware-&lt;slug&gt;-&lt;version&gt;.zip</code>, with an optional <code>-ota</code> suffix.</li>
 <li>MeshCore: <code>&lt;prefix&gt;_companion_radio_…</code>, <code>-merged.bin</code> for ESP32 and <code>.zip</code> for nRF52. Non-companion MeshCore assets are refused (<code>IMAGE_NOT_COMPANION</code>).</li>
-<li>Zips are read with zip.js (<code>readZipEntries</code>). Entry CRC-32 verification is <strong>not</strong> enabled in the reader; integrity beyond filename/header checks relies on optional expected SHA-256 and, for nRF52 DFU packages, the init-packet CRC16 check against the application bytes. An archive that has more than one match is <code>IMAGE_AMBIGUOUS</code>.</li>
+<li>Zips are read with fflate (<code>readZipEntries</code>, sync API: entries are listed up front and inflated lazily in <code>read()</code>). Entry CRC-32 verification is <strong>not</strong> performed by the reader; integrity beyond filename/header checks relies on optional expected SHA-256 and, for nRF52 DFU packages, the init-packet CRC16 check against the application bytes. An archive that has more than one match is <code>IMAGE_AMBIGUOUS</code>.</li>
 <li>ESP32: the extended image header must start with the ESP magic (<code>0xE9</code>) and carry the board's <code>chip_id</code> (<code>ESP_IMAGE_CHIP_ID</code>: <code>esp32</code> 0x0000, <code>esp32s3</code> 0x0009), the image must not exceed <code>flashBytes</code>, and it must reach <code>MIN_ESP32_FULL_IMAGE_BYTES</code> (0x20000). Classic ESP32 images carry the bootloader at 0x1000, S3 at 0x0. Full images are written at address 0.</li>
 <li>nRF52: legacy serial-DFU package, application-only manifest, safe entry names (no absolute path or <code>..</code>), no duplicate entries, and the init packet's CRC16 must equal the firmware CRC16 (<code>nrf52DfuCrc16</code>).</li>
 <li><code>fileSha256</code> and <code>payloadSha256</code> are both computed. An optional expected digest must be a 64-character hex string and is compared with the file hash (<code>CHECKSUM_INVALID</code>, <code>CHECKSUM_MISMATCH</code>).</li>
@@ -3868,7 +3868,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 4, 2026 17:36:09 UTC">December 4, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 7, 2026 21:49:41 UTC">December 7, 2026</span>
   </span>
 
     

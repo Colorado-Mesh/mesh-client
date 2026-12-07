@@ -3706,7 +3706,7 @@
 <li>The device must be <strong>flashed as Companion Bluetooth</strong> (the default BLE flashing mode).</li>
 <li>The device must be <strong>paired</strong> with your computer before connecting:</li>
 <li><strong>Windows</strong>: Do <strong>not</strong> pair in Windows Settings. Select the radio in mesh-client. If Windows has no bond for it, mesh-client asks for the <strong>PIN shown on the radio's screen</strong> (radios without a screen use the firmware's fixed PIN) and pairs it for you, the same way the MeshCore web app does in Chrome. A radio that is already paired connects without a prompt.</li>
-<li><strong>Linux</strong>: Use <strong><code>bluetoothctl pair &lt;MAC&gt;</code></strong> first, or let the app handle the pairing prompt. See <a href="../troubleshooting/#ble-known-issues">BLE known issues</a> for detailed steps.</li>
+<li><strong>Linux</strong>: Use <strong><code>bluetoothctl pair &lt;MAC&gt;</code></strong> first, or let the app handle the pairing prompt (enter the PIN in the Connection panel). See <a href="../troubleshooting/#ble-known-issues">BLE known issues</a> for detailed steps.</li>
 <li><strong>Only one app can be connected at a time.</strong> MeshCore companion firmware accepts a single BLE connection and stops advertising while a phone app (for example the MeshCore iOS/Android app) is connected. The iOS Control Center Bluetooth toggle does not fully turn Bluetooth off, so force-quit the phone app and use <strong>Settings → Bluetooth → Forget This Device</strong> on the phone before pairing with the computer.</li>
 <li><strong>Windows shows "Connected" for about 1 second, then "Not connected" (never "Paired")</strong>, or mesh-client logs <code>connect timed out: Bluetooth stack unresponsive</code> followed by <code>scan refused: Bluetooth stack unresponsive (… earlier call(s) still stuck)</code>: Windows pairing did not finish, and the Bluetooth stack is stuck on the half-paired device. mesh-client refuses further scans and connects until that stuck call returns.</li>
 <li>On the phone: force-quit the MeshCore app and forget the radio in Bluetooth settings.</li>
@@ -3833,7 +3833,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 07:55:52 UTC">November 30, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 7, 2026 21:49:41 UTC">December 7, 2026</span>
   </span>
 
     
