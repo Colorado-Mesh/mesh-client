@@ -619,6 +619,37 @@ describe('translationGateIssues', () => {
     ).toEqual([]);
   });
 
+  it.each([
+    ['a bare unknown index', 'Hallo {{name}} PH9'],
+    ['a single leading underscore', 'Hallo {{name}} _PH9'],
+    ['a single trailing underscore', 'Hallo {{name}} PH9_'],
+    ['a letter-glued token', 'Hallo {{name}}xPH9'],
+    ['mixed case', 'Hallo {{name}} Ph9'],
+  ])('withholds unrestored bare PHn residue: %s', (_label, val) => {
+    const issues = translationGateIssues({ ...args, val }, clean);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatch(/^unrestored PHn placeholder residue \(/);
+  });
+
+  it('keeps rejecting __PHn__ tokens with the original message only', () => {
+    expect(translationGateIssues({ ...args, val: 'Hallo {{name}} __PH9__' }, clean)).toEqual([
+      'unrestored __PHn__ placeholder token',
+    ]);
+  });
+
+  it('allows a PHn run that the English source itself contains', () => {
+    const val = 'Sondenwert PH7 {{name}}';
+    expect(translationGateIssues({ ...args, enVal: 'Probe PH7 {{name}}', val }, clean)).toEqual([]);
+    expect(translationGateIssues({ ...args, enVal: 'Probe ph7 {{name}}', val }, clean)).toEqual([]);
+    expect(translationGateIssues({ ...args, enVal: 'Probe {{name}}', val }, clean)).toHaveLength(1);
+  });
+
+  it('does not flag ordinary text without digits after PH', () => {
+    expect(translationGateIssues({ ...args, val: 'Photo PHOTO Phase {{name}}' }, clean)).toEqual(
+      [],
+    );
+  });
+
   it('collects issues from both checks and flags unrestored __PHn__ tokens', () => {
     const issues = translationGateIssues(
       { ...args, val: 'Hallo __PH0__' },

@@ -20,6 +20,15 @@ const MT_PLACEHOLDER_TOKEN_RE = /_{2,}\s*PH\s*(\d+)\s*_{2,}/gi;
 const MT_ANY_PH_TOKEN_RE =
   /_{2,}\s*PH\s*(\d+)\s*_{2,}|_*(?<![A-Za-z0-9])PH\s*(\d+)(?![A-Za-z0-9])_*/gi;
 
+/**
+ * Any `PH<digits>` run, with no boundary rules, so residue glued to letters or single underscores
+ * is found too. The gate only reports tokens the English source lacks.
+ */
+const MT_BARE_PH_RESIDUE_RE = /PH\d+/gi;
+
+/** @param {string} s */
+const lowerCase = (s) => s.toLowerCase();
+
 /** Underscore glued to a restored `{{placeholder}}` — never legitimate in UI copy. */
 const STRAY_PLACEHOLDER_UNDERSCORE_RE = /_\{\{|\}\}_/;
 
@@ -552,8 +561,20 @@ export function translationGateIssues(args, checks) {
     ...checks.localeValueParityIssues(args),
   ];
   // `search` ignores the global flag's lastIndex, so the shared regex stays stateless.
-  if (val.search(MT_PLACEHOLDER_TOKEN_RE) !== -1)
+  if (val.search(MT_PLACEHOLDER_TOKEN_RE) !== -1) {
     issues.push('unrestored __PHn__ placeholder token');
+  } else {
+    // Bare residue (`PH3`, `_PH3`, `xPH3`) that restoration left behind: it only rewrites a known
+    // index and never one glued to a letter. Anything the English source does not itself contain
+    // is shield residue, not copy.
+    const sourceTokens = new Set((enVal.match(MT_BARE_PH_RESIDUE_RE) ?? []).map(lowerCase));
+    const stray = (val.match(MT_BARE_PH_RESIDUE_RE) ?? []).filter(
+      (token) => !sourceTokens.has(lowerCase(token)),
+    );
+    if (stray.length > 0) {
+      issues.push(`unrestored PHn placeholder residue (${[...new Set(stray)].join(', ')})`);
+    }
+  }
   if (STRAY_PLACEHOLDER_UNDERSCORE_RE.test(val) && !STRAY_PLACEHOLDER_UNDERSCORE_RE.test(enVal)) {
     issues.push('stray underscore next to a {{placeholder}}');
   }
