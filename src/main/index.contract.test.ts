@@ -325,11 +325,11 @@ describe('MQTT forwarder dropped-event logs (source contract)', () => {
     );
   });
 
-  it('sanitizes Linux BlueZ bluetooth IPC error log paths', () => {
-    const linuxBt = readFileSync(join(__dirname, 'ipc/linux-bluetooth-handlers.ts'), 'utf-8');
-    expect(linuxBt).toMatch(/bluetooth-unpair error:',\s*sanitizeLogMessage\(msg\)/);
-    expect(linuxBt).toMatch(/bluetooth-start-scan error:',\s*sanitizeLogMessage\(msg\)/);
-    expect(linuxBt).toMatch(/bluetooth-connect error:',\s*sanitizeLogMessage\(msg\)/);
+  it('sanitizes GATT pairing IPC error log paths', () => {
+    const pairing = readFileSync(join(__dirname, 'ipc/gatt-pairing-handlers.ts'), 'utf-8');
+    expect(pairing).toMatch(/const message = sanitizeLogMessage\(/);
+    expect(pairing).toContain('peripheral=${sanitizeLogMessage(peripheralId)}');
+    expect(pairing).toContain('peripheral=${sanitizeLogMessage(id)}');
   });
 });
 
@@ -1249,13 +1249,6 @@ describe('Native crash observability (source contract)', () => {
     expect(INDEX_SOURCE).toContain('flushLogBeforeQuit()');
     expect(INDEX_SOURCE).toContain('will-quit userInitiated=');
   });
-
-  it('uses shared Meshtastic Bluetooth PIN helpers in bluetooth-pair IPC', () => {
-    const linuxBt = readFileSync(join(__dirname, 'ipc/linux-bluetooth-handlers.ts'), 'utf-8');
-    expect(linuxBt).toContain("from '../../shared/meshtasticBluetoothPin'");
-    expect(linuxBt).toContain('formatMeshtasticBluetoothPin');
-    expect(linuxBt).toContain('parseMeshtasticBluetoothPin');
-  });
 });
 
 describe('Long-session maintenance (source contract)', () => {
@@ -1426,13 +1419,11 @@ describe('Native Electron call guards (source contract)', () => {
     expect(INDEX_SOURCE).toContain('await clipboard.writeText(text)');
   });
 
-  it('bounds bluetooth-start-scan with a 15 s timeout via BlueZ D-Bus', () => {
-    const linuxBt = readFileSync(join(__dirname, 'ipc/linux-bluetooth-handlers.ts'), 'utf-8');
-    const bluezClient = readFileSync(join(__dirname, 'linux-bluez/client.ts'), 'utf-8');
-    expect(INDEX_SOURCE).toContain('registerLinuxBluetoothIpcHandlers()');
-    expect(linuxBt).toContain("ipcMain.handle('bluetooth-start-scan'");
-    expect(bluezClient).toContain("'bluetooth-start-scan'");
-    expect(bluezClient).toContain('15_000');
+  it('wires GATT pairing IPC for Windows (WinRT) and Linux (BlueZ via sidecar)', () => {
+    const pairing = readFileSync(join(__dirname, 'ipc/gatt-pairing-handlers.ts'), 'utf-8');
+    expect(INDEX_SOURCE).toContain('registerGattPairingIpcHandlers({');
+    expect(pairing).toContain("ipcMain.handle('gatt:pair'");
+    expect(pairing).toContain("current !== 'win32' && current !== 'linux'");
   });
 
   it('reads meshcore import JSON via fs.promises.readFile', () => {

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { dialog } from 'electron';
-import JSZip from 'jszip';
+import { strToU8 } from 'fflate';
 
 import { WARDRIVE_IPC, type WardriveSessionSummary } from '../../shared/hobbyistGapsContracts';
 import { isMeshProtocol } from '../../shared/meshProtocol';
@@ -35,6 +35,7 @@ import {
   wardriveTrackToCsv,
   wardriveTrackToGpx,
 } from '../wardrive-export';
+import { zipEntriesToBuffer } from '../zip-async';
 
 export interface WardriveHandlerDeps {
   getDatabase: () => NodeSqliteDB;
@@ -250,12 +251,12 @@ export function registerWardriveHandlers(ipcMain: IpcMain, deps: WardriveHandler
             `${wardriveSessionsToCsv([session])}\n` + `# track\n${wardriveTrackToCsv(points)}\n`;
           await fs.promises.writeFile(save.filePath, body, 'utf8');
         } else {
-          const zip = new JSZip();
-          zip.file(`${base}.gpx`, wardriveTrackToGpx(session, points));
-          zip.file(`${base}.geojson`, wardriveToGeoJson(session, points, packets));
-          zip.file(`${base}-sessions.csv`, wardriveSessionsToCsv([session]));
-          zip.file(`${base}-track.csv`, wardriveTrackToCsv(points));
-          const buf = await zip.generateAsync({ type: 'nodebuffer' });
+          const buf = await zipEntriesToBuffer({
+            [`${base}.gpx`]: strToU8(wardriveTrackToGpx(session, points)),
+            [`${base}.geojson`]: strToU8(wardriveToGeoJson(session, points, packets)),
+            [`${base}-sessions.csv`]: strToU8(wardriveSessionsToCsv([session])),
+            [`${base}-track.csv`]: strToU8(wardriveTrackToCsv(points)),
+          });
           await fs.promises.writeFile(save.filePath, buf);
         }
         return { cancelled: false, path: save.filePath };

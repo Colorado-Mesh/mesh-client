@@ -10,8 +10,8 @@
 //!
 //! Calls run on `spawn_blocking` (windows 0.58 `IAsyncOperation` needs `.get()`),
 //! never on the isolated btleplug runtime, so a wedged connect cannot block repair.
-//! Other platforms return `Unsupported`: Linux pairs via bluetoothctl in Electron
-//! and macOS CoreBluetooth shows its own pairing dialog.
+//! Linux pairs through BlueZ (`linux_pairing.rs`); callers go through `pairing.rs`. macOS
+//! returns `Unsupported` because CoreBluetooth shows its own pairing dialog.
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
@@ -32,16 +32,25 @@ pub struct PairState {
     pub paired: bool,
 }
 
-/// 48-bit Bluetooth address from a MAC-style id (any punctuation), e.g. `ef:4f:4f:1c:23:73`.
+/// 48-bit Bluetooth address from a MAC-style id (`:` / `-` / bare hex only).
+/// Dotted forms like `aa.bb.cc.dd.ee.ff` are rejected so reservation keys stay aligned with
+/// `normalize_address` (and with the old Linux BlueZ IPC `isMacAddress` check).
 pub fn ble_address_u64(id: &str) -> Option<u64> {
-    let hex: String = id.chars().filter(char::is_ascii_hexdigit).collect();
+    let trimmed = id.trim();
+    if !trimmed
+        .chars()
+        .all(|c| c.is_ascii_hexdigit() || matches!(c, ':' | '-'))
+    {
+        return None;
+    }
+    let hex: String = trimmed.chars().filter(char::is_ascii_hexdigit).collect();
     if hex.len() != 12 {
         return None;
     }
     u64::from_str_radix(&hex, 16).ok()
 }
 
-fn require_address(address: &str) -> Result<u64, GattError> {
+pub(super) fn require_address(address: &str) -> Result<u64, GattError> {
     ble_address_u64(address).ok_or_else(|| {
         GattError::new(
             GattErrorCode::InvalidAddress,
@@ -200,6 +209,7 @@ where
 }
 
 #[cfg_attr(not(target_os = "windows"), allow(clippy::unused_async))]
+#[cfg_attr(target_os = "linux", allow(dead_code))] // Linux dispatches via `pairing.rs`
 pub async fn pair_state(address: &str) -> Result<PairState, GattError> {
     let addr = require_address(address)?;
     #[cfg(target_os = "windows")]
@@ -241,6 +251,7 @@ pub async fn os_connected(address: &str) -> Option<bool> {
 
 /// `hold` is dropped only once the WinRT call returns (even after a timeout).
 #[cfg_attr(not(target_os = "windows"), allow(clippy::unused_async))]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub async fn pair_with_pin<H: Send + 'static>(
     address: &str,
     pin: &str,
@@ -264,6 +275,7 @@ pub async fn pair_with_pin<H: Send + 'static>(
 
 /// `hold` is dropped only once the WinRT call returns (even after a timeout).
 #[cfg_attr(not(target_os = "windows"), allow(clippy::unused_async))]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub async fn unpair<H: Send + 'static>(address: &str, hold: H) -> Result<(), GattError> {
     let addr = require_address(address)?;
     #[cfg(target_os = "windows")]
@@ -281,10 +293,11 @@ pub async fn unpair<H: Send + 'static>(address: &str, hold: H) -> Result<(), Gat
 }
 
 #[cfg(not(target_os = "windows"))]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 fn unsupported() -> GattError {
     GattError::new(
         GattErrorCode::Unsupported,
-        "in-app Bluetooth pairing is only implemented on Windows",
+        "in-app Bluetooth pairing is only implemented on Windows and Linux",
     )
 }
 
@@ -431,11 +444,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_mac_with_any_punctuation() {
+    fn parses_mac_with_colon_dash_or_bare_hex() {
         assert_eq!(ble_address_u64("ef:4f:4f:1c:23:73"), Some(0xef4f_4f1c_2373));
         assert_eq!(ble_address_u64("EF-4F-4F-1C-23-73"), Some(0xef4f_4f1c_2373));
         assert_eq!(ble_address_u64("ef4f4f1c2373"), Some(0xef4f_4f1c_2373));
         assert_eq!(ble_address_u64("ef:4f:4f:1c:23"), None);
+        assert_eq!(
+            ble_address_u64("aa.bb.cc.dd.ee.ff"),
+            None,
+            "dotted MACs rejected"
+        );
         assert_eq!(
             ble_address_u64("6e400001-b5a3-f393-e0a9-e50e24dcca9e"),
             None,

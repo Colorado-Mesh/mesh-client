@@ -57,8 +57,8 @@ describe('gatt-pairing-handlers', () => {
     expect(() => get('gatt:unpair')).not.toThrow();
   });
 
-  it.each(['linux', 'darwin'] as const)('returns unsupported on %s', async (platform) => {
-    const { proxy, get } = setup(platform);
+  it('returns unsupported on darwin', async () => {
+    const { proxy, get } = setup('darwin');
     for (const [ch, args] of [
       ['gatt:pair-state', ['ef:4f:4f:1c:23:73']],
       ['gatt:pair', ['ef:4f:4f:1c:23:73', '123456']],
@@ -75,21 +75,24 @@ describe('gatt-pairing-handlers', () => {
     expect(proxy.unpair).not.toHaveBeenCalled();
   });
 
-  it('forwards on win32 through the GATT scan lock', async () => {
-    const { proxy, withGattScan, get } = setup('win32');
-    await expect(get('gatt:pair-state')({}, 'ef:4f:4f:1c:23:73')).resolves.toEqual({
-      ok: true,
-      paired: true,
-    });
-    await expect(get('gatt:pair')({}, 'ef:4f:4f:1c:23:73', '123456')).resolves.toEqual({
-      ok: true,
-    });
-    await expect(get('gatt:unpair')({}, 'ef:4f:4f:1c:23:73')).resolves.toEqual({ ok: true });
-    expect(proxy.pairState).toHaveBeenCalledWith('ef:4f:4f:1c:23:73');
-    expect(proxy.pair).toHaveBeenCalledWith('ef:4f:4f:1c:23:73', '123456');
-    expect(proxy.unpair).toHaveBeenCalledWith('ef:4f:4f:1c:23:73');
-    expect(withGattScan).toHaveBeenCalledTimes(3);
-  });
+  it.each(['win32', 'linux'] as const)(
+    'forwards on %s through the GATT scan lock',
+    async (platform) => {
+      const { proxy, withGattScan, get } = setup(platform);
+      await expect(get('gatt:pair-state')({}, 'ef:4f:4f:1c:23:73')).resolves.toEqual({
+        ok: true,
+        paired: true,
+      });
+      await expect(get('gatt:pair')({}, 'ef:4f:4f:1c:23:73', '123456')).resolves.toEqual({
+        ok: true,
+      });
+      await expect(get('gatt:unpair')({}, 'ef:4f:4f:1c:23:73')).resolves.toEqual({ ok: true });
+      expect(proxy.pairState).toHaveBeenCalledWith('ef:4f:4f:1c:23:73');
+      expect(proxy.pair).toHaveBeenCalledWith('ef:4f:4f:1c:23:73', '123456');
+      expect(proxy.unpair).toHaveBeenCalledWith('ef:4f:4f:1c:23:73');
+      expect(withGattScan).toHaveBeenCalledTimes(3);
+    },
+  );
 
   it('rejects a bad sender before touching the proxy', async () => {
     const { proxy, get } = setup('win32');
@@ -102,22 +105,26 @@ describe('gatt-pairing-handlers', () => {
     expect(proxy.pair).not.toHaveBeenCalled();
   });
 
-  it('validates peripheral id and PIN', async () => {
-    const { proxy, get } = setup('win32');
-    await expect(get('gatt:pair-state')({}, 42)).rejects.toThrow(/peripheralId/);
-    await expect(get('gatt:unpair')({}, '')).rejects.toThrow(/peripheralId/);
-    for (const pin of ['12', '1234567', '12a456', 123456]) {
-      await expect(get('gatt:pair')({}, 'ef:4f:4f:1c:23:73', pin)).resolves.toMatchObject({
-        ok: false,
-        code: 'invalid_pin',
-      });
-    }
-    expect(proxy.pair).not.toHaveBeenCalled();
-  });
+  it.each(['win32', 'linux'] as const)(
+    'validates peripheral id and PIN on %s',
+    async (platform) => {
+      const { proxy, get } = setup(platform);
+      await expect(get('gatt:pair-state')({}, 42)).rejects.toThrow(/peripheralId/);
+      await expect(get('gatt:unpair')({}, '')).rejects.toThrow(/peripheralId/);
+      await expect(get('gatt:unpair')({}, 'aa.bb.cc.dd.ee.ff')).rejects.toThrow(/peripheralId/);
+      for (const pin of ['12', '1234567', '12a456', 123456]) {
+        await expect(get('gatt:pair')({}, 'ef:4f:4f:1c:23:73', pin)).resolves.toMatchObject({
+          ok: false,
+          code: 'invalid_pin',
+        });
+      }
+      expect(proxy.pair).not.toHaveBeenCalled();
+    },
+  );
 
-  it('never logs the PIN', async () => {
+  it.each(['win32', 'linux'] as const)('never logs the PIN on %s', async (platform) => {
     const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
-    const { get } = setup('win32');
+    const { get } = setup(platform);
     await get('gatt:pair')({}, 'ef:4f:4f:1c:23:73', '987654');
     expect(JSON.stringify(debug.mock.calls)).not.toContain('987654');
   });

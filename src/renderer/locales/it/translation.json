@@ -1331,7 +1331,6 @@
     "stageScanning": "Scansione: seleziona il tuo dispositivo quando appare di seguito",
     "stageEnterPin": "Inserisci il PIN mostrato sul tuo dispositivo",
     "stageEnterPinPair": "Inserisci il PIN per associare il dispositivo",
-    "stagePairingBluetooth": "Associazione con PIN (bluetoothctl)...",
     "stageRemoving": "Rimozione del dispositivo…",
     "stagePairingPin": "Associazione con PIN...",
     "stagePairingFailed": "Associazione non riuscita. Riassocia il tuo dispositivo.",
@@ -1392,9 +1391,7 @@
     "error": {
       "noMacRePair": "Nessun indirizzo MAC del dispositivo disponibile per la riassociazione",
       "pinFormat": "Il PIN deve essere composto da 1 a 6 cifre (utilizza il codice visualizzato sul dispositivo).",
-      "pairingFailed": "Associazione non riuscita: {{msg}}",
       "pinPairingFailed": "Associazione PIN non riuscita: {{msg}}",
-      "pinAcceptedNext": "PIN accettato. Associazione completata. Premi Connetti e seleziona il tuo dispositivo per completare la connessione.",
       "connectionFailed": "Connessione non riuscita",
       "windowsPinRejected": "Windows ha rifiutato quel PIN. Controllare il PIN visualizzato sullo schermo della radio e riprovare (le radio senza schermo utilizzano il PIN fisso del firmware).",
       "windowsPairStateBlocked": "Impossibile verificare se questa radio è accoppiata. La connessione è stata interrotta in modo che il Bluetooth di Windows non si blocchi. Usa Rimuovere e riassociare il dispositivo.",

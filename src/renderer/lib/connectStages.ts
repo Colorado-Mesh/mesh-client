@@ -26,7 +26,6 @@ const STAGE_KEY_TO_ID: Readonly<Record<string, ConnectStageId>> = {
   'connectionPanel.stageEnterPinPair': 'pairing',
   'connectionPanel.stageEnterPinLinux': 'pairing',
   'connectionPanel.stageEnterPinWindows': 'pairing',
-  'connectionPanel.stagePairingBluetooth': 'pairing',
   'connectionPanel.stagePairingPin': 'pairing',
   'connectionPanel.stagePairingWindows': 'pairing',
   'connectionPanel.stageConfiguring': 'configuring',

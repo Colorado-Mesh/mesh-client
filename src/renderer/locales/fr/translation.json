@@ -1332,7 +1332,6 @@
     "stageScanning": "Numérisation : sélectionnez votre appareil lorsqu'il apparaît ci-dessous",
     "stageEnterPin": "Entrez le code PIN affiché sur votre appareil",
     "stageEnterPinPair": "Entrez le code PIN pour associer l'appareil",
-    "stagePairingBluetooth": "Couplage avec code PIN (bluetoothctl)…",
     "stageRemoving": "Suppression de l'appareil…",
     "stagePairingPin": "Couplage avec le code PIN…",
     "stagePairingFailed": "Le couplage a échoué. Veuillez réassocier votre appareil.",
@@ -1393,9 +1392,7 @@
     "error": {
       "noMacRePair": "Aucune adresse MAC de périphérique disponible pour le ré-appairage",
       "pinFormat": "Le code PIN doit comporter de 1 à 6 chiffres (utilisez le code affiché sur l’appareil).",
-      "pairingFailed": "Échec du couplage : {{msg}}",
       "pinPairingFailed": "Échec de l'association du code PIN : {{msg}}",
-      "pinAcceptedNext": "Code PIN accepté. Appairage terminé. Appuyez sur Connecter et sélectionnez votre appareil pour terminer la connexion.",
       "connectionFailed": "La connexion a échoué",
       "windowsPinRejected": "Windows a rejeté ce CODE PIN. Vérifiez le CODE PIN affiché sur l'écran de la radio et réessayez (les radios sans écran utilisent le CODE PIN fixe du micrologiciel).",
       "windowsPairStateBlocked": "Impossible de vérifier si cette radio est jumelée. La connexion a été arrêtée afin que Windows Bluetooth ne se bloque pas. Utilisez Supprimer et réassocier l'appareil.",

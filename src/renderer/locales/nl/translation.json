@@ -1332,7 +1332,6 @@
     "stageScanning": "Scannen — selecteer uw apparaat wanneer het hieronder verschijnt",
     "stageEnterPin": "Voer de pincode in die op uw apparaat wordt weergegeven",
     "stageEnterPinPair": "Voer de pincode in om het apparaat te koppelen",
-    "stagePairingBluetooth": "Koppelen met pincode (Bluetoothctl)…",
     "stageRemoving": "Apparaat verwijderen…",
     "stagePairingPin": "Koppelen met pincode…",
     "stagePairingFailed": "Koppelen is mislukt. Koppel uw apparaat opnieuw.",
@@ -1393,9 +1392,7 @@
     "error": {
       "noMacRePair": "Er is geen MAC-adres van het apparaat beschikbaar voor opnieuw koppelen",
       "pinFormat": "De pincode moet uit 1–6 cijfers bestaan ​​(gebruik de code die op het apparaat wordt weergegeven).",
-      "pairingFailed": "Koppelen mislukt: {{msg}}",
       "pinPairingFailed": "PIN-koppeling mislukt: {{msg}}",
-      "pinAcceptedNext": "Pincode geaccepteerd. Koppelen voltooid. Druk op Verbinden en selecteer uw apparaat om de verbinding te voltooien.",
       "connectionFailed": "Verbinding mislukt",
       "windowsPinRejected": "Windows heeft die PINCODE geweigerd. Controleer de PINCODE op het scherm van de radio en probeer het opnieuw (radio's zonder scherm gebruiken de vaste PINCODE van de firmware).",
       "windowsPairStateBlocked": "Kan niet controleren of deze radio is gekoppeld. De verbinding is gestopt, zodat Windows Bluetooth niet bevriest. Gebruik Apparaat verwijderen en opnieuw koppelen.",

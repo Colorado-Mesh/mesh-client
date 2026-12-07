@@ -6,7 +6,7 @@
  * the flasher, or throw a {@link DeviceFirmwareError}. Anything ambiguous is refused.
  */
 import { sha256 } from '@noble/hashes/sha2.js';
-import { Uint8ArrayReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
+import { unzipSync } from 'fflate';
 
 import { bytesToHex } from '@/shared/hexBytes';
 
@@ -194,20 +194,35 @@ function isZipBytes(bytes: Uint8Array): boolean {
   return bytes[0] === 0x50 && bytes[1] === 0x4b && (bytes[2] === 0x03 || bytes[2] === 0x05);
 }
 
-/** Read every file entry of a zip with zip.js (entry CRC-32 checks are not enabled). */
-export const readZipEntries: ReadZipEntries = async (bytes) => {
-  const reader = new ZipReader(new Uint8ArrayReader(bytes));
-  const entries = await reader.getEntries();
-  const files: FirmwareFileEntry[] = [];
-  for (const entry of entries) {
-    if (entry.directory) continue;
-    files.push({
-      name: entry.filename,
-      read: async () => entry.getData(new Uint8ArrayWriter()),
+/**
+ * List the file entries of a zip with fflate. Entry data is inflated lazily in `read()` so a large
+ * release archive is not fully decompressed just to find one image. CRC-32 is not verified.
+ * Uses the sync API: fflate's async path spawns blob: Workers for large entries (unavailable in
+ * jsdom), and firmware archives are small enough that one sync inflate per entry is fine.
+ */
+export const readZipEntries: ReadZipEntries = (bytes) =>
+  // Promise executor: a thrown fflate error (corrupt zip) becomes a rejection.
+  new Promise((resolve) => {
+    const names: string[] = [];
+    unzipSync(bytes, {
+      filter: (file) => {
+        if (!file.name.endsWith('/')) names.push(file.name);
+        return false;
+      },
     });
-  }
-  return files;
-};
+    resolve(
+      names.map((name) => ({
+        name,
+        read: () =>
+          new Promise<Uint8Array>((resolveRead) => {
+            const files = unzipSync(bytes, { filter: (file) => file.name === name });
+            const data = files[name] as Uint8Array | undefined;
+            if (!data) throw new Error(`${name} not found in zip`);
+            resolveRead(data);
+          }),
+      })),
+    );
+  });
 
 /** Hex SHA-256 of `bytes` (lowercase). */
 export function sha256Hex(bytes: Uint8Array): string {

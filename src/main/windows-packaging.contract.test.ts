@@ -94,10 +94,7 @@ describe('Windows packaging (contract)', () => {
     expect(yml).toMatch(/beforeBuild:\s*scripts\/electron-builder-before-build\.mjs/);
     expect(yml).toMatch(/beforePack:\s*scripts\/electron-builder-before-pack\.mjs/);
 
-    const workspaceYaml = readFileSync(join(REPO_ROOT, 'pnpm-workspace.yaml'), 'utf-8');
-    // usocket is excluded at install time now; beforeBuild stays as the pack-time backstop.
-    expect(workspaceYaml).toMatch(/ignoredOptionalDependencies:\n {2}- usocket\n/);
-
+    // dbus-next (the only usocket consumer) is gone; beforeBuild stays as the pack-time backstop.
     const beforeBuild = readFileSync(
       join(REPO_ROOT, 'scripts', 'electron-builder-before-build.mjs'),
       'utf-8',

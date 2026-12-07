@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { generateKeyPair, randomBytes } from 'node:crypto';
 
 import { app } from 'electron';
 import fs from 'fs';
@@ -71,12 +71,33 @@ function buildServerAltNames(identity: TakServerIdentity): ForgeAltName[] {
   return altNames;
 }
 
+// Native OpenSSL keygen (fast, off the main thread via libuv) instead of pure-JS forge keygen.
+// PEMs are re-parsed into forge keys because X.509/CSR/PKCS#12 building still uses node-forge.
 function generateKeyPairAsync(): Promise<forge.pki.rsa.KeyPair> {
   return new Promise((resolve, reject) => {
-    forge.pki.rsa.generateKeyPair({ bits: 2048, workers: -1 }, (err, keypair) => {
-      if (err) reject(err);
-      else resolve(keypair);
-    });
+    generateKeyPair(
+      'rsa',
+      {
+        modulusLength: 2048,
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      },
+      (err, publicKeyPem, privateKeyPem) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+        try {
+          resolve({
+            publicKey: forge.pki.publicKeyFromPem(publicKeyPem),
+            privateKey: forge.pki.privateKeyFromPem(privateKeyPem),
+          });
+        } catch (parseErr) {
+          // catch-no-log-ok forwarded to the caller through reject()
+          reject(parseErr instanceof Error ? parseErr : new Error(String(parseErr)));
+        }
+      },
+    );
   });
 }
 

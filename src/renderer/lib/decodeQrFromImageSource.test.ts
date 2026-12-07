@@ -1,13 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
+import { encodeQR } from 'qr';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const jsQrMock = vi.hoisted(() => vi.fn());
-
-vi.mock('jsqr', () => ({
-  default: jsQrMock,
-}));
 
 import {
   decodeQrFromBlob,
@@ -15,36 +10,58 @@ import {
   QR_DECODE_MAX_BYTES,
 } from './decodeQrFromImageSource';
 
-function fakeImageData(width: number, height: number): ImageData {
+function fakeImageData(
+  width: number,
+  height: number,
+  data?: Uint8ClampedArray<ArrayBuffer>,
+): ImageData {
   return {
-    data: new Uint8ClampedArray(width * height * 4),
+    data: data ?? new Uint8ClampedArray(width * height * 4),
     width,
     height,
     colorSpace: 'srgb',
   };
 }
 
+/** Render a real QR as RGBA pixels (`scale` px per module, 4-module quiet zone). */
+function qrImageData(text: string, options: { inverted?: boolean } = {}): ImageData {
+  const modules = encodeQR(text, 'raw', { ecc: 'medium', border: 4 });
+  const scale = 6;
+  const size = modules.length * scale;
+  const data = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dark = modules[Math.floor(y / scale)][Math.floor(x / scale)];
+      const value = dark !== (options.inverted === true) ? 0 : 255;
+      const i = (y * size + x) * 4;
+      data[i] = value;
+      data[i + 1] = value;
+      data[i + 2] = value;
+      data[i + 3] = 255;
+    }
+  }
+  return fakeImageData(size, size, data);
+}
+
 describe('decodeQrFromImageData', () => {
-  afterEach(() => {
-    jsQrMock.mockReset();
+  it('decodes a real QR code and trims the payload', () => {
+    expect(decodeQrFromImageData(qrImageData('  lxm://contact/abcd  '))).toBe('lxm://contact/abcd');
   });
 
-  it('returns trimmed payload when jsQR finds a code', () => {
-    jsQrMock.mockReturnValue({ data: '  lxm://contact/abcd  ' });
-    const data = fakeImageData(2, 2);
-    expect(decodeQrFromImageData(data)).toBe('lxm://contact/abcd');
-    expect(jsQrMock).toHaveBeenCalledWith(data.data, 2, 2, { inversionAttempts: 'attemptBoth' });
+  it('decodes an inverted-polarity (light on dark) QR code', () => {
+    expect(decodeQrFromImageData(qrImageData('meshcore://channel/add', { inverted: true }))).toBe(
+      'meshcore://channel/add',
+    );
   });
 
-  it('returns null when no code is present', () => {
-    jsQrMock.mockReturnValue(null);
+  it('returns null for blank and tiny frames instead of throwing', () => {
+    expect(decodeQrFromImageData(fakeImageData(64, 64))).toBeNull();
     expect(decodeQrFromImageData(fakeImageData(1, 1))).toBeNull();
   });
 });
 
 describe('decodeQrFromBlob', () => {
   afterEach(() => {
-    jsQrMock.mockReset();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -55,10 +72,10 @@ describe('decodeQrFromBlob', () => {
   });
 
   it('decodes via createImageBitmap and closes the bitmap', async () => {
-    jsQrMock.mockReturnValue({ data: 'ok' });
     const close = vi.fn();
     vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 4, height: 4, close }));
-    const getImageData = vi.fn().mockReturnValue(fakeImageData(4, 4));
+    const qr = qrImageData('ok');
+    const getImageData = vi.fn().mockReturnValue(qr);
     const drawImage = vi.fn();
     const getContext = vi.fn().mockReturnValue({ drawImage, getImageData });
     vi.spyOn(document, 'createElement').mockReturnValue({

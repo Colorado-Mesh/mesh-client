@@ -15,9 +15,12 @@ pub enum GattErrorCode {
     GattDiscoverFailed,
     PairingRequired,
     /// OS rejected the pairing PIN / ceremony (wrong PIN, timeout, or refused).
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg_attr(
+        not(any(target_os = "windows", all(target_os = "linux", feature = "gatt-ble"))),
+        allow(dead_code)
+    )]
     AuthenticationFailed,
-    /// Operation is not implemented on this platform (e.g. in-app pairing off Windows).
+    /// Operation is not implemented on this platform (e.g. in-app pairing on macOS).
     Unsupported,
     /// Peer bond was removed mid-session (surfaced when platforms report it).
     #[allow(dead_code)]

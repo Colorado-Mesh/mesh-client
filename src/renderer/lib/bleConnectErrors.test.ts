@@ -4,6 +4,7 @@ import {
   classifyMeshcoreBleTimeoutStage,
   extractGattBleErrorCode,
   gattBleErrorI18nKey,
+  isBlePairingError,
   isMeshcoreMissingServicesErrorMessage,
   isMeshcoreRetryableBleErrorMessage,
   isMeshcoreSetupAbortError,
@@ -191,5 +192,16 @@ describe('isMeshcoreRetryableBleErrorMessage', () => {
 
   it('does not treat unrelated adapter errors as GATT discovery flakes', () => {
     expect(isMeshcoreRetryableBleErrorMessage('Bluetooth adapter is not available')).toBe(false);
+  });
+});
+
+describe('isBlePairingError', () => {
+  it('treats in-app pairing authentication_failed as a pairing error', () => {
+    expect(isBlePairingError({ code: 'authentication_failed' })).toBe(true);
+    expect(isBlePairingError(new Error('authentication_failed: BlueZ rejected the PIN'))).toBe(
+      true,
+    );
+    expect(isBlePairingError(new Error('pairing_required: not paired'))).toBe(true);
+    expect(isBlePairingError(new Error('write_failed: boom'))).toBe(false);
   });
 });

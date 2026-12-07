@@ -43,17 +43,6 @@ allowBuilds:
   esbuild: true
   usb: true
 
-# dbus-next's optional `usocket` helper is only needed for abstract Unix sockets, which
-# mesh-client rejects (src/main/linux-bluez/systemBus.ts): Flatpak and the dbus-next
-# default use unix:path=…, where dbus-next falls back to net.createConnection. Excluding
-# it at install time also drops the node-gyp@7 -> request chain (GHSA-72xf-g2v4-qvf3,
-# GHSA-6rw7-vpxm-498p, GHSA-4mjr-xmp4-gh2g, GHSA-p8p7-x288-28g6, GHSA-w5hq-g745-h8pq)
-# and usocket's native build, which fails on Linux without sys/ioctl.h. The
-# electron-builder beforeBuild strip stays as a defense in depth if it ever reappears
-# transitively.
-ignoredOptionalDependencies:
-  - usocket
-
 peerDependencyRules:
   allowedVersions:
     eslint: '10'
@@ -65,8 +54,6 @@ overrides:
   cross-spawn@<7.1.2: ^7.1.2
   cacheable-request@<10.2.14: ^10.2.14
   form-data: ^4.0.6
-  # dbus-next → xml2js ^0.4.17 (GHSA-776f-qx25-q3cc / CVE-2023-0842). Floor ≥0.5.0.
-  'dbus-next>xml2js': ^0.6.2
   # github-actionlint → adm-zip <0.6.1 (GHSA-xcpc-8h2w-3j85 / GHSA-7q85-xj36-vmfc /
   # GHSA-rcw4-f5rp-g42v / GHSA-j5f4-cc29-5x44 / GHSA-8238-w5pm-2374). Floor ≥0.6.1.
   'github-actionlint>adm-zip': ^0.6.1
@@ -188,6 +175,10 @@ auditConfig:
     # node-tar DoS via maxDecompressionRatio bypass (unbounded memory). Same
     # tar <8.0.0 / no 7.x backport constraint; only reaches trusted build extracts.
     - GHSA-9239-v992-p74f
+    # node-tar async-extract symlink linkpath quadratic getDirs DoS. Same tar <8.0.0 / no 7.x
+    # backport constraint; only reaches trusted build-tooling extracts.
+    - GHSA-5qxq-cgm8-6j7r
+    - GHSA-343g-5v7x-x325
 permissions:
   fallow:
     skills: false

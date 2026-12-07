@@ -1331,7 +1331,6 @@
     "stageScanning": "Scannen – Wählen Sie Ihr Gerät aus, wenn es unten angezeigt wird",
     "stageEnterPin": "Geben Sie die auf Ihrem Gerät angezeigte PIN ein",
     "stageEnterPinPair": "Geben Sie die PIN ein, um das Gerät zu koppeln",
-    "stagePairingBluetooth": "Kopplung mit PIN (bluetoothctl)…",
     "stageRemoving": "Gerät wird entfernt…",
     "stagePairingPin": "Mit PIN koppeln…",
     "stagePairingFailed": "Die Kopplung ist fehlgeschlagen. Bitte koppeln Sie Ihr Gerät erneut.",
@@ -1392,9 +1391,7 @@
     "error": {
       "noMacRePair": "Keine Geräte-MAC-Adresse für erneutes Pairing verfügbar",
       "pinFormat": "Die PIN muss 1–6 Ziffern lang sein (verwenden Sie den auf dem Gerät angezeigten Code).",
-      "pairingFailed": "Kopplung fehlgeschlagen: {{msg}}",
       "pinPairingFailed": "PIN-Kopplung fehlgeschlagen: {{msg}}",
-      "pinAcceptedNext": "PIN akzeptiert. Kopplung abgeschlossen. Drücken Sie auf „Verbinden“ und wählen Sie Ihr Gerät aus, um die Verbindung abzuschließen.",
       "connectionFailed": "Verbindung fehlgeschlagen",
       "windowsPinRejected": "Windows hat diese PIN abgelehnt. Überprüfen Sie die auf dem Bildschirm des Radios angezeigte PIN und versuchen Sie es erneut (Radios ohne Bildschirm verwenden die feste PIN der Firmware).",
       "windowsPairStateBlocked": "Es konnte nicht überprüft werden, ob dieses Funkgerät gekoppelt ist. Die Verbindung wurde gestoppt, damit Windows Bluetooth nicht einfriert. Gerät entfernen und erneut koppeln.",

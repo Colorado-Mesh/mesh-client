@@ -161,9 +161,22 @@ const BLUEZ_PAIRING_ERROR_RE =
 
 const CHROME_PAIRING_ERROR_NAMES = new Set(['SecurityError', 'NetworkError']);
 
+/**
+ * Sidecar in-app pairing `authentication_failed` (wrong PIN / refused). It is not a connect-time
+ * `GattBleErrorCode` (no `connectionPanel.errors.ble.*` copy), so match the raw code.
+ */
+function isAuthenticationFailedError(err: unknown): boolean {
+  if (err && typeof err === 'object' && 'code' in err && err.code === 'authentication_failed') {
+    return true;
+  }
+  const msg = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  return /^authentication_failed\s*:/.test(msg);
+}
+
 /** True when an error looks like OS-level BLE pairing/auth failure. */
 export function isBlePairingError(err: unknown): boolean {
   if (extractGattBleErrorCode(err) === 'pairing_required') return true;
+  if (isAuthenticationFailedError(err)) return true;
   if (err instanceof DOMException) {
     if (CHROME_PAIRING_ERROR_NAMES.has(err.name)) return true;
     if (BLUEZ_PAIRING_ERROR_RE.test(err.message)) return true;

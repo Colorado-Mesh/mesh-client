@@ -1375,7 +1375,6 @@
     "stageScanning": "Skanowanie — wybierz swoje urządzenie, gdy pojawi się poniżej",
     "stageEnterPin": "Wprowadź kod PIN wyświetlony na urządzeniu",
     "stageEnterPinPair": "Wprowadź PIN, aby sparować urządzenie",
-    "stagePairingBluetooth": "Parowanie z PIN-em (bluetoothctl)…",
     "stageRemoving": "Usuwam urządzenie…",
     "stagePairingPin": "Parowanie z PIN-em…",
     "stagePairingFailed": "Parowanie nie powiodło się. Proszę ponownie sparować urządzenie.",
@@ -1436,9 +1435,7 @@
     "error": {
       "noMacRePair": "Brak adresu MAC urządzenia do ponownego sparowania",
       "pinFormat": "PIN musi składać się z 1–6 cyfr (użyj kodu widocznego na urządzeniu).",
-      "pairingFailed": "Parowanie nie powiodło się: {{msg}}",
       "pinPairingFailed": "Parowanie PIN-u nie powiodło się: {{msg}}",
-      "pinAcceptedNext": "PIN zaakceptowany. Parowanie zakończone. Naciśnij Połącz i wybierz urządzenie, aby zakończyć połączenie.",
       "connectionFailed": "Połączenie nie powiodło się",
       "windowsPinRejected": "Windows odrzucił ten PIN. Sprawdź KOD PIN pokazany na ekranie radia i spróbuj ponownie (radia bez ekranu używają stałego KODU PIN oprogramowania sprzętowego).",
       "windowsPairStateBlocked": "Nie można sprawdzić, czy to radio jest sparowane. Połączenie zostało zatrzymane, aby Bluetooth w systemie Windows nie zawieszał się. Użyj funkcji Usuń i ponownie sparuj urządzenie.",

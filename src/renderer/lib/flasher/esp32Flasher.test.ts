@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { touch } from '@/shared/touch';
-
 const { readFlashMock, readFlashIdMock, transportReadMock } = vi.hoisted(() => ({
   readFlashMock: vi.fn(),
   readFlashIdMock: vi.fn(() => Promise.resolve(0x164020)),
@@ -42,26 +40,8 @@ vi.mock('./prepareEsp32PortForFlash', () => ({
   prepareEsp32PortForFlash: vi.fn(() => Promise.resolve()),
 }));
 
-vi.mock('@zip.js/zip.js', () => ({
-  BlobReader: vi.fn(function BlobReader(_blob: unknown) {
-    touch(_blob);
-  }),
-  BlobWriter: vi.fn(function BlobWriter(this: { mimeType: string }, mimeType: string) {
-    this.mimeType = mimeType;
-  }),
-  ZipReader: vi.fn(function ZipReader() {
-    return {
-      getEntries: () =>
-        Promise.resolve([
-          {
-            directory: false,
-            filename: 'firmware.bin',
-            getData: () => Promise.resolve(new Blob([new Uint8Array([0x00, 0x80, 0xff, 0x01])])),
-          },
-        ]),
-      close: () => Promise.resolve(),
-    };
-  }),
+vi.mock('fflate', () => ({
+  unzipSync: vi.fn(() => ({ 'firmware.bin': new Uint8Array([0x00, 0x80, 0xff, 0x01]) })),
 }));
 
 vi.mock('esptool-js', () => ({

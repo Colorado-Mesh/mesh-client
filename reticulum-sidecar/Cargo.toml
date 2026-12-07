@@ -37,7 +37,7 @@ rns-serial = ["rns-runtime/serial"]
 rns-ble = ["rns-runtime/ble", "dep:rns-interface", "rns-interface/ble", "gatt-ble"]
 rns-rnode-tcp = ["rns-runtime/rnode-tcp"]
 # App-wide Meshtastic/MeshCore GATT via btleplug (also pulled in by rns-ble).
-gatt-ble = ["dep:btleplug", "dep:btleplug_win"]
+gatt-ble = ["dep:btleplug", "dep:btleplug_win", "dep:bluer"]
 
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
@@ -180,6 +180,12 @@ case_sensitive_file_extension_comparisons = "allow"
 [target.'cfg(not(target_os = "windows"))'.dependencies]
 btleplug = { version = "0.11", optional = true }
 libc = "0.2"
+
+# Linux in-app pairing + unbond over BlueZ D-Bus (Flatpak-safe; no bluetoothctl). Same
+# version/features rns-interface already uses for `rns-ble`; only built with `gatt-ble`, so the
+# stub build (no libdbus-1-dev) never links it.
+[target.'cfg(target_os = "linux")'.dependencies]
+bluer = { version = "0.17", features = ["bluetoothd"], optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 btleplug_win = { package = "btleplug", version = "0.13.5", optional = true }

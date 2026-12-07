@@ -1,4 +1,4 @@
-import { md5 } from 'js-md5';
+import { md5 } from '@noble/hashes/legacy.js';
 
 import { bytesToHex } from '@/shared/hexBytes';
 
@@ -15,7 +15,10 @@ export function meshcoreChannelScopeKey(
   if (!radioSignature || !/^meshcore:pk:[0-9a-f]{64}$/i.test(radioSignature)) return null;
   if (!channel || channel.secret?.length !== 16) return null;
   // A content fingerprint, not authentication. Keep the PSK out of localStorage keys.
-  const fingerprint = md5(JSON.stringify([channel.name, bytesToHex(channel.secret)]));
+  // UTF-8 encoding must stay identical to the former js-md5 string hashing: this feeds persisted keys.
+  const fingerprint = bytesToHex(
+    md5(new TextEncoder().encode(JSON.stringify([channel.name, bytesToHex(channel.secret)]))),
+  );
   return `channel:${radioSignature}:${channel.index}:${fingerprint}`;
 }
 

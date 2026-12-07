@@ -1,4 +1,4 @@
-import jsQR from 'jsqr';
+import { decodeQR } from 'qr/decode.js';
 
 /** Reject blobs larger than this before decode (compressed image bomb guard). */
 export const QR_DECODE_MAX_BYTES = 12 * 1024 * 1024;
@@ -6,15 +6,36 @@ export const QR_DECODE_MAX_BYTES = 12 * 1024 * 1024;
 /** Cap decoded bitmap dimensions before getImageData. */
 const QR_DECODE_MAX_DIMENSION = 2048;
 
+/** `decodeQR` throws (not returns null) when a frame holds no readable QR; treat that as "none". */
+function tryDecodeRgba(width: number, height: number, data: Uint8ClampedArray): string | null {
+  try {
+    return decodeQR({ width, height, data }).trim() || null;
+  } catch {
+    // catch-no-log-ok expected on every camera frame without a QR code; logging would flood.
+    return null;
+  }
+}
+
+/** Copy of an RGBA buffer with R, G and B inverted (alpha untouched) for light-on-dark codes. */
+function invertRgb(data: Uint8ClampedArray): Uint8ClampedArray {
+  const inverted = new Uint8ClampedArray(data.length);
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    inverted[i] = 255 - data[i];
+    inverted[i + 1] = 255 - data[i + 1];
+    inverted[i + 2] = 255 - data[i + 2];
+    inverted[i + 3] = data[i + 3]!;
+  }
+  return inverted;
+}
+
 /**
  * Decode a QR payload from ImageData (canvas / video frame).
- * Returns null when no code is found (expected while scanning).
+ * Returns null when no code is found (expected while scanning). Tries the frame as-is, then an
+ * RGB-inverted copy so dark-mode / inverted-polarity codes still scan.
  */
 export function decodeQrFromImageData(imageData: ImageData): string | null {
-  const code = jsQR(imageData.data, imageData.width, imageData.height, {
-    inversionAttempts: 'attemptBoth',
-  });
-  return code?.data.trim() || null;
+  const { width, height, data } = imageData;
+  return tryDecodeRgba(width, height, data) ?? tryDecodeRgba(width, height, invertRgb(data));
 }
 
 function assertDecodableBlob(blob: Blob): void {

@@ -11,7 +11,8 @@ pub enum BleBondError {
     #[error("BLE unbond is not supported on this platform build")]
     #[allow(dead_code)] // used on non linux/macos/windows cfgs
     Unsupported,
-    /// Constructed on macOS (`blueutil`) and Linux (`bluetoothctl`) when the helper is absent.
+    /// Constructed on macOS (`blueutil`), on Linux stub builds (`bluetoothctl`), and on Linux
+    /// `gatt-ble` builds when BlueZ is not reachable over D-Bus.
     #[error("BLE unbond tool missing: {0}")]
     #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
     ToolMissing(String),
@@ -110,16 +111,35 @@ pub async fn unbond_device_named(
     }
 }
 
-#[cfg(target_os = "linux")]
+/// Linux with `gatt-ble`: drop the bond over BlueZ D-Bus (works in Flatpak, no `bluetoothctl`).
+#[cfg(all(target_os = "linux", feature = "gatt-ble"))]
 async fn unbond_linux(id: &str) -> Result<(), BleBondError> {
-    // Prefer bluetoothctl over bluer so stub Linux CI builds do not need libdbus-1-dev.
+    crate::gatt::linux_pairing::unbond_address(id)
+        .await
+        .map_err(|e| {
+            if e.message.contains("BlueZ D-Bus unavailable") {
+                BleBondError::ToolMissing(format!(
+                    "{} — Forget the device in system Bluetooth settings",
+                    e.message
+                ))
+            } else {
+                BleBondError::Failed(e.to_string())
+            }
+        })?;
+    tracing::warn!(%id, "ble: BlueZ remove device ok (LTK desync recovery)");
+    Ok(())
+}
+
+/// Linux stub builds (no `gatt-ble`, no `libdbus-1-dev`): shell out to `bluetoothctl`.
+#[cfg(all(target_os = "linux", not(feature = "gatt-ble")))]
+async fn unbond_linux(id: &str) -> Result<(), BleBondError> {
     let id_owned = id.to_string();
     tokio::task::spawn_blocking(move || run_bluetoothctl_remove(&id_owned))
         .await
         .map_err(|e| BleBondError::Failed(format!("bluetoothctl join: {e}")))?
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(feature = "gatt-ble")))]
 fn run_bluetoothctl_remove(id: &str) -> Result<(), BleBondError> {
     use std::process::Command;
 

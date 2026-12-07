@@ -1333,7 +1333,6 @@
     "stageScanning": "Memindai — pilih perangkat Anda ketika muncul di bawah",
     "stageEnterPin": "Masukkan PIN yang ditampilkan pada perangkat Anda",
     "stageEnterPinPair": "Masukkan PIN untuk memasangkan perangkat",
-    "stagePairingBluetooth": "Memasangkan dengan PIN (bluetoothctl)…",
     "stageRemoving": "Menghapus perangkat…",
     "stagePairingPin": "Memasangkan dengan PIN…",
     "stagePairingFailed": "Penyandingan gagal. Harap pasangkan kembali perangkat Anda.",
@@ -1394,9 +1393,7 @@
     "error": {
       "noMacRePair": "Tidak ada alamat MAC perangkat yang tersedia untuk dipasangkan ulang",
       "pinFormat": "PIN harus terdiri dari 1–6 digit (gunakan kode yang tertera pada perangkat).",
-      "pairingFailed": "Gagal memasangkan: {{msg}}",
       "pinPairingFailed": "Gagal memasangkan PIN: {{msg}}",
-      "pinAcceptedNext": "PIN diterima. Penyandingan selesai. Tekan Hubungkan dan pilih perangkat Anda untuk menyelesaikan koneksi.",
       "connectionFailed": "Koneksi gagal",
       "windowsPinRejected": "Windows menolak PIN tersebut. Periksa PIN yang ditampilkan di layar radio dan coba lagi (radio tanpa layar menggunakan PIN tetap firmware).",
       "windowsPairStateBlocked": "Tidak dapat memeriksa apakah radio ini dipasangkan. Koneksi dihentikan sehingga Bluetooth Windows tidak membeku. Gunakan Hapus & Pasangkan Ulang Perangkat.",

@@ -1395,58 +1395,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.send('serial-port-cancelled');
   },
 
-  // ─── Bluetooth pairing (Linux BlueZ D-Bus) ──────────────────────────
-  // Unpair a device via BlueZ RemoveDevice
-  bluetoothUnpair: (macAddress: string): Promise<void> =>
-    ipcRenderer.invoke('bluetooth-unpair', macAddress),
-
-  // Start BLE scan
-  bluetoothStartScan: (): Promise<void> => ipcRenderer.invoke('bluetooth-start-scan'),
-
-  // Stop BLE scan
-  bluetoothStopScan: (): Promise<void> => ipcRenderer.invoke('bluetooth-stop-scan'),
-
-  // Pair a device
-  bluetoothPair: (macAddress: string, pin?: string): Promise<void> =>
-    ipcRenderer.invoke('bluetooth-pair', macAddress, pin),
-
-  // Connect to a paired device
-  bluetoothConnect: (macAddress: string): Promise<void> =>
-    ipcRenderer.invoke('bluetooth-connect', macAddress),
-
-  // Untrust a device (best-effort, ignore failures)
-  bluetoothUntrust: (macAddress: string): Promise<void> =>
-    ipcRenderer.invoke('bluetooth-untrust', macAddress),
-
-  bluetoothGetInfo: (macAddress: string): Promise<string> =>
-    ipcRenderer.invoke('bluetooth-get-info', macAddress),
-
-  // Listen for PIN required event from main process
-  onBluetoothPinRequired: (callback: (data: { deviceId: string }) => void) => {
-    const handler = (_event: unknown, data: { deviceId: string }) => {
-      callback(data);
-    };
-    ipcRenderer.on('bluetooth-pin-required', handler);
-    return () => {
-      ipcRenderer.removeListener('bluetooth-pin-required', handler);
-    };
-  },
-
-  // Provide PIN for pairing
-  provideBluetoothPin: (pin: string) => {
-    ipcRenderer.send('bluetooth-provide-pin', pin);
-  },
-
-  // Cancel pending pairing
-  cancelBluetoothPairing: () => {
-    ipcRenderer.send('bluetooth-cancel-pairing');
-  },
-
-  // Reset pairing retry count (call before starting a new BLE connection)
-  resetBlePairingRetryCount: (sessionKind?: MeshProtocol) => {
-    ipcRenderer.send('ble-reset-pairing-retry-count', sessionKind ?? 'meshtastic');
-  },
-
   // ─── Session management ────────────────────────────────────────
   clearSessionData: () => ipcRenderer.invoke('session:clearData'),
 

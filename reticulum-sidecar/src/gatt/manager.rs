@@ -14,9 +14,9 @@ use super::backend::{BackendConnId, BackendEvent, BleBackend, ScannedDevice};
 use super::error::{GattError, GattErrorCode};
 use super::events::GattSessionEvent;
 use super::fake::FakeBleBackend;
+use super::pairing::{self, PairState};
 use super::profile::{GattProfile, normalize_address};
 use super::registry::GattRegistry;
-use super::windows_pairing::{self, PairState};
 
 #[cfg(feature = "gatt-ble")]
 use super::LazyBtleplugBackend;
@@ -707,17 +707,17 @@ impl GattManager {
     }
 
     pub async fn pair_state(&self, address: &str) -> Result<PairState, GattError> {
-        windows_pairing::pair_state(address).await
+        pairing::pair_state(address).await
     }
 
     pub async fn pair_with_pin(&self, address: &str, pin: &str) -> Result<(), GattError> {
         let hold = self.reserve_idle_address(address).await?;
-        windows_pairing::pair_with_pin(address, pin, hold).await
+        pairing::pair_with_pin(address, pin, hold).await
     }
 
     pub async fn unpair(&self, address: &str) -> Result<(), GattError> {
         let hold = self.reserve_idle_address(address).await?;
-        windows_pairing::unpair(address, hold).await
+        pairing::unpair(address, hold).await
     }
 
     pub async fn write(&self, session_id: &str, payload: &[u8]) -> Result<(), GattError> {
@@ -1064,14 +1064,24 @@ mod tests {
             GattErrorCode::MacConflict
         );
         mgr.disconnect(&sid).await.unwrap();
-        // Off Windows the idle path reaches the platform stub; on Windows it would hit WinRT.
-        #[cfg(not(target_os = "windows"))]
+        // The idle path reaches the platform pairing backend. macOS has none (`Unsupported`); a
+        // stub Linux build reports `FeatureDisabled`. Windows (WinRT) and Linux with `gatt-ble`
+        // (BlueZ D-Bus) would touch real hardware, so they are not exercised here.
+        #[cfg(target_os = "macos")]
         assert_eq!(
             mgr.pair_with_pin("ef:4f:4f:1c:23:73", "123456")
                 .await
                 .unwrap_err()
                 .code,
             GattErrorCode::Unsupported
+        );
+        #[cfg(all(target_os = "linux", not(feature = "gatt-ble")))]
+        assert_eq!(
+            mgr.pair_with_pin("ef:4f:4f:1c:23:73", "123456")
+                .await
+                .unwrap_err()
+                .code,
+            GattErrorCode::FeatureDisabled
         );
         // The pairing reservation is released on failure, so connect works again.
         let (sid, _) = mgr

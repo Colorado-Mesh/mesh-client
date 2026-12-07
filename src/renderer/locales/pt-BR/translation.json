@@ -1333,7 +1333,6 @@
     "stageScanning": "Digitalizando – selecione seu dispositivo quando ele aparecer abaixo",
     "stageEnterPin": "Digite o PIN mostrado no seu dispositivo",
     "stageEnterPinPair": "Digite o PIN para emparelhar o dispositivo",
-    "stagePairingBluetooth": "Emparelhando com PIN (bluetoothctl)…",
     "stageRemoving": "Removendo dispositivo…",
     "stagePairingPin": "Emparelhando com PIN…",
     "stagePairingFailed": "O emparelhamento falhou. Por favor, emparelhe novamente o seu dispositivo.",
@@ -1394,9 +1393,7 @@
     "error": {
       "noMacRePair": "Nenhum endereço MAC do dispositivo disponível para reemparelhamento",
       "pinFormat": "O PIN deve ter de 1 a 6 dígitos (use o código mostrado no dispositivo).",
-      "pairingFailed": "Falha no emparelhamento: {{msg}}",
       "pinPairingFailed": "Falha no emparelhamento do PIN: {{msg}}",
-      "pinAcceptedNext": "PIN aceito. Emparelhamento concluído. Pressione Conectar e selecione seu dispositivo para finalizar a conexão.",
       "connectionFailed": "Falha na conexão",
       "windowsPinRejected": "O Windows rejeitou esse PIN. Verifique o PIN mostrado na tela do rádio e tente novamente (os rádios sem tela usam o PIN fixo do firmware).",
       "windowsPairStateBlocked": "Não foi possível verificar se este rádio está emparelhado. A conexão foi interrompida para que o Bluetooth do Windows não congele. Use Remover e emparelhar novamente o dispositivo.",

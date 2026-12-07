@@ -35,8 +35,6 @@ describe('ConnectionPanel manual GATT selection', () => {
     });
     vi.mocked(window.electronAPI.startGattScanning).mockReset().mockResolvedValue({ ok: true });
     vi.mocked(window.electronAPI.stopGattScanning).mockClear();
-    vi.mocked(window.electronAPI.bluetoothGetInfo).mockResolvedValue('Paired: yes');
-    vi.mocked(window.electronAPI.bluetoothPair).mockReset().mockResolvedValue(undefined);
     vi.mocked(window.electronAPI.gattPairState)
       .mockReset()
       .mockResolvedValue({ ok: false, code: 'unsupported', error: 'mock' });
@@ -237,7 +235,7 @@ describe('ConnectionPanel manual GATT selection', () => {
     async (protocol) => {
       const user = userEvent.setup();
       vi.mocked(window.electronAPI.getPlatform).mockReturnValue('linux');
-      vi.mocked(window.electronAPI.bluetoothGetInfo).mockResolvedValue('Paired: no');
+      vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: false });
       const onConnect = vi.fn().mockResolvedValue(undefined);
       render(
         <ConnectionPanel
@@ -259,7 +257,7 @@ describe('ConnectionPanel manual GATT selection', () => {
       expect(onConnect).not.toHaveBeenCalled();
       await user.click(screen.getByRole('button', { name: 'Submit' }));
       await waitFor(() => {
-        expect(window.electronAPI.bluetoothPair).toHaveBeenCalledWith(device.deviceId, '3456');
+        expect(window.electronAPI.gattPair).toHaveBeenCalledWith(device.deviceId, '3456');
         expect(onConnect).toHaveBeenCalledExactlyOnceWith('ble', undefined, device.deviceId);
       });
     },
@@ -324,7 +322,6 @@ describe('ConnectionPanel manual GATT selection', () => {
           expect(onConnect).toHaveBeenCalledExactlyOnceWith('ble', undefined, device.deviceId);
         });
         expect(window.electronAPI.gattUnpair).not.toHaveBeenCalled();
-        expect(window.electronAPI.bluetoothPair).not.toHaveBeenCalled();
       },
     );
 
@@ -575,6 +572,62 @@ describe('ConnectionPanel manual GATT selection', () => {
       });
     });
 
+    it('a saved HTTP Reconnect survives a superseded BLE pair-state probe', async () => {
+      const httpAddr = '192.168.12.12:8000';
+      localStorage.setItem(
+        'mesh-client:connectionHistory:meshcore',
+        JSON.stringify([
+          {
+            id: 'ble-row',
+            lastUsedAt: 3000,
+            type: 'ble',
+            bleDeviceId: device.deviceId,
+            bleDeviceName: 'Test Radio',
+          },
+          {
+            id: 'http-row',
+            lastUsedAt: 1000,
+            type: 'http',
+            httpAddress: httpAddr,
+          },
+        ]),
+      );
+      let resolveBlePairState: (value: { ok: true; paired: boolean }) => void = () => {};
+      vi.mocked(window.electronAPI.gattPairState).mockReturnValue(
+        new Promise((resolve) => {
+          resolveBlePairState = resolve;
+        }),
+      );
+      const onConnect = vi.fn().mockResolvedValue(undefined);
+      render(
+        <ConnectionPanel
+          state={disconnectedState}
+          protocol="meshcore"
+          mqttStatus="disconnected"
+          onConnect={onConnect}
+          onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+          onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        />,
+      );
+      const bleReconnect = screen.getByRole('button', { name: /Reconnect to Test Radio/i });
+      const httpReconnect = screen.getByRole('button', { name: `Reconnect to ${httpAddr}` });
+      const fastUser = userEvent.setup({ delay: null });
+      // Queue both clicks before the BLE async marks connecting and hides saved devices.
+      void fastUser.click(bleReconnect);
+      await fastUser.click(httpReconnect);
+      await waitFor(() => {
+        expect(screen.getByText('Please wait…')).toBeInTheDocument();
+      });
+      await act(async () => {
+        resolveBlePairState({ ok: true, paired: true });
+        await Promise.resolve();
+      });
+      expect(screen.getByText('Please wait…')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(onConnect).toHaveBeenCalledExactlyOnceWith('http', httpAddr);
+      });
+    });
+
     it('shows a translated pairing error and keeps the sidecar English in the log', async () => {
       const user = userEvent.setup();
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -651,30 +704,110 @@ describe('ConnectionPanel manual GATT selection', () => {
       });
     });
 
-    it.each(['linux', 'darwin'] as const)(
-      'never queries Windows pairing on %s',
-      async (platform) => {
+    it('never queries in-app pairing on darwin', async () => {
+      const user = userEvent.setup();
+      vi.mocked(window.electronAPI.getPlatform).mockReturnValue('darwin');
+      const onConnect = renderPanel('meshcore', vi.fn().mockResolvedValue(undefined));
+      await selectRadio(user);
+      await waitFor(() => {
+        expect(onConnect).toHaveBeenCalledOnce();
+      });
+      expect(window.electronAPI.gattPairState).not.toHaveBeenCalled();
+      expect(window.electronAPI.gattPair).not.toHaveBeenCalled();
+    });
+
+    describe('Linux', () => {
+      beforeEach(() => {
+        vi.mocked(window.electronAPI.getPlatform).mockReturnValue('linux');
+      });
+
+      it('shows Linux-neutral copy when BlueZ rejects the PIN', async () => {
         const user = userEvent.setup();
-        vi.mocked(window.electronAPI.getPlatform).mockReturnValue(platform);
+        vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: false });
+        vi.mocked(window.electronAPI.gattPair).mockResolvedValueOnce({
+          ok: false,
+          code: 'authentication_failed',
+          error: 'BlueZ rejected the pairing PIN',
+        });
         const onConnect = renderPanel('meshcore', vi.fn().mockResolvedValue(undefined));
         await selectRadio(user);
-        await waitFor(() => {
-          expect(onConnect).toHaveBeenCalledOnce();
-        });
-        expect(window.electronAPI.gattPairState).not.toHaveBeenCalled();
+        await user.type(await screen.findByPlaceholderText('PIN'), '000000');
+        await user.click(screen.getByRole('button', { name: 'Submit' }));
+        expect(await screen.findByText(/PIN pairing failed/)).toBeInTheDocument();
+        expect(screen.queryByText(/Windows rejected/)).not.toBeInTheDocument();
+        expect(onConnect).not.toHaveBeenCalled();
+      });
+
+      it('retries unpair on the next Submit when Remove & Re-pair removal fails', async () => {
+        const user = userEvent.setup();
+        vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: true });
+        vi.mocked(window.electronAPI.gattUnpair)
+          .mockResolvedValueOnce({
+            ok: false,
+            code: 'internal',
+            error: 'BlueZ remove failed',
+          })
+          .mockResolvedValue({ ok: true });
+        const onConnect = renderPanel(
+          'meshcore',
+          vi
+            .fn()
+            .mockRejectedValueOnce(new Error('pairing_required: subscribe: access denied'))
+            .mockResolvedValue(undefined),
+        );
+        await selectRadio(user);
+        await user.click(await screen.findByRole('button', { name: 'Remove & Re-pair Device' }));
+        await user.type(await screen.findByPlaceholderText('PIN'), '112233');
+        await user.click(screen.getByRole('button', { name: 'Submit' }));
+        expect(
+          await screen.findByText(/PIN pairing failed|BlueZ remove|in-app pairing|Pairing/i),
+        ).toBeTruthy();
+        expect(window.electronAPI.gattUnpair).toHaveBeenCalledTimes(1);
         expect(window.electronAPI.gattPair).not.toHaveBeenCalled();
-      },
-    );
+        await user.click(screen.getByRole('button', { name: 'Submit' }));
+        await waitFor(() => {
+          expect(window.electronAPI.gattUnpair).toHaveBeenCalledTimes(2);
+          expect(window.electronAPI.gattPair).toHaveBeenCalledWith(device.deviceId, '112233');
+          expect(onConnect).toHaveBeenCalledTimes(2);
+        });
+      });
+
+      it('Remove & Re-pair unpairs, pairs, then connects', async () => {
+        const user = userEvent.setup();
+        vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: true });
+        const onConnect = renderPanel(
+          'meshcore',
+          vi
+            .fn()
+            .mockRejectedValueOnce(new Error('pairing_required: subscribe: access denied'))
+            .mockResolvedValue(undefined),
+        );
+        await selectRadio(user);
+        await user.click(await screen.findByRole('button', { name: 'Remove & Re-pair Device' }));
+        await user.type(await screen.findByPlaceholderText('PIN'), '112233');
+        await user.click(screen.getByRole('button', { name: 'Submit' }));
+        await waitFor(() => {
+          expect(window.electronAPI.gattUnpair).toHaveBeenCalledWith(device.deviceId);
+          expect(window.electronAPI.gattPair).toHaveBeenCalledWith(device.deviceId, '112233');
+          expect(onConnect).toHaveBeenCalledTimes(2);
+        });
+        const unpairOrder = vi.mocked(window.electronAPI.gattUnpair).mock.invocationCallOrder[0];
+        const pairOrder = vi.mocked(window.electronAPI.gattPair).mock.invocationCallOrder[0];
+        expect(unpairOrder).toBeLessThan(pairOrder);
+      });
+    });
   });
 
   it('does not resume cancelled Linux pairing when the same radio is selected again', async () => {
     const user = userEvent.setup();
     vi.mocked(window.electronAPI.getPlatform).mockReturnValue('linux');
-    vi.mocked(window.electronAPI.bluetoothGetInfo).mockResolvedValue('Paired: no');
+    vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: false });
     let finishPair!: () => void;
-    vi.mocked(window.electronAPI.bluetoothPair).mockReturnValue(
-      new Promise<void>((resolve) => {
-        finishPair = resolve;
+    vi.mocked(window.electronAPI.gattPair).mockReturnValue(
+      new Promise((resolve) => {
+        finishPair = () => {
+          resolve({ ok: true });
+        };
       }),
     );
     const onConnect = vi.fn().mockResolvedValue(undefined);

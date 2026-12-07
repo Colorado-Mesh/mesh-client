@@ -1,6 +1,12 @@
 /**
  * Stable log message IDs (`mcL####`) for production `console.warn` / `console.error`.
  * Allocate the next free ID here; never reuse. Grep the token in a support zip to find the call site.
+ * Retired IDs are removed from the registry and must stay unallocated (numeric part only, so the
+ * log-id scanner does not treat these as call sites):
+ *   0037 (gps inetChecksite preflight, removed with systeminformation).
+ *   0063, 0064, 0076-0079 (Chromium Bluetooth pairing handler / PIN IPC in main).
+ *   0159-0163 (Linux BlueZ D-Bus bluetooth-* IPC; pairing now runs in the sidecar).
+ *   0404-0406 (ConnectionPanel Linux bluetooth-pair / start-scan / manual pair).
  *
  * @see scripts/check-log-ids.mjs
  */
@@ -51,7 +57,6 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL0034: 'src/main/geo/placeCache.ts:62',
   mcL0035: 'src/main/geo/placeCache.ts:113',
   mcL0036: 'src/main/geo/resolvePlace.ts:50',
-  mcL0037: 'src/main/gps.ts:139',
   mcL0038: 'src/main/gps.ts:177',
   mcL0039: 'src/main/index.ts:311',
   mcL0040: 'src/main/index.ts:566',
@@ -77,8 +82,6 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL0060: 'src/main/index.ts:1805',
   mcL0061: 'src/main/index.ts:1971',
   mcL0062: 'src/main/index.ts:1983',
-  mcL0063: 'src/main/index.ts:2056',
-  mcL0064: 'src/main/index.ts:2063',
   mcL0065: 'src/main/index.ts:2158',
   mcL0066: 'src/main/index.ts:2181',
   mcL0067: 'src/main/index.ts:2332',
@@ -90,10 +93,6 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL0073: 'src/main/index.ts:2530',
   mcL0074: 'src/main/index.ts:2536',
   mcL0075: 'src/main/index.ts:2561',
-  mcL0076: 'src/main/index.ts:2578',
-  mcL0077: 'src/main/index.ts:2582',
-  mcL0078: 'src/main/index.ts:2596',
-  mcL0079: 'src/main/index.ts:2612',
   mcL0080: 'src/main/index.ts:2622',
   mcL0081: 'src/main/index.ts:2638',
   mcL0082: 'src/main/index.ts:2757',
@@ -173,11 +172,6 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL0156: 'src/main/ipc/gatt-pairing-handlers.ts:65',
   mcL0157: 'src/main/ipc/geo-handlers.ts:36',
   mcL0158: 'src/main/ipc/gps-handlers.ts:14',
-  mcL0159: 'src/main/ipc/linux-bluetooth-handlers.ts:41',
-  mcL0160: 'src/main/ipc/linux-bluetooth-handlers.ts:54',
-  mcL0161: 'src/main/ipc/linux-bluetooth-handlers.ts:66',
-  mcL0162: 'src/main/ipc/linux-bluetooth-handlers.ts:98',
-  mcL0163: 'src/main/ipc/linux-bluetooth-handlers.ts:117',
   mcL0164: 'src/main/ipc/live-map-handlers.ts:123',
   mcL0165: 'src/main/ipc/live-map-handlers.ts:200',
   mcL0166: 'src/main/ipc/live-map-handlers.ts:266',
@@ -418,9 +412,6 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL0401: 'src/renderer/components/ConnectionPanel.tsx:676',
   mcL0402: 'src/renderer/components/ConnectionPanel.tsx:1445',
   mcL0403: 'src/renderer/components/ConnectionPanel.tsx:1565',
-  mcL0404: 'src/renderer/components/ConnectionPanel.tsx:1618',
-  mcL0405: 'src/renderer/components/ConnectionPanel.tsx:1644',
-  mcL0406: 'src/renderer/components/ConnectionPanel.tsx:1662',
   mcL0407: 'src/renderer/components/ConnectionPanel.tsx:1768',
   mcL0408: 'src/renderer/components/ConnectionPanel.tsx:1789',
   mcL0409: 'src/renderer/components/ConnectionPanel.tsx:2510',

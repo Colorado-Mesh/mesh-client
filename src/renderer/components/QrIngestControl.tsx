@@ -78,7 +78,7 @@ export function resetQrIngestPasteOwnershipForTests(): void {
 }
 
 /**
- * Paste image / choose image file / optional camera scan → jsQR decode.
+ * Paste image / choose image file / optional camera scan → `qr` (paulmillr) decode.
  * Also accepts pasted deep-link text when focused / marked active.
  * Camera absence or permission denial is a localized soft failure.
  */

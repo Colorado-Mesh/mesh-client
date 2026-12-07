@@ -1,4 +1,4 @@
-import { BlobReader, BlobWriter, type FileEntry, ZipWriter } from '@zip.js/zip.js';
+import { unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
 import { blobToUint8Array, parseFlashAddress } from '../binaryUtils';
@@ -26,27 +26,12 @@ describe('blobToUint8Array', () => {
     expect(Array.from(result)).toEqual([0x00, 0x80, 0xff, 0x42]);
   });
 
-  it('round-trips ZIP entry blobs without corrupting binary firmware bytes', async () => {
+  it('round-trips ZIP entry bytes without corrupting binary firmware bytes', async () => {
     const firmwareBytes = new Uint8Array([0x00, 0x80, 0xff, 0x01, 0x00, 0xfe]);
-    const zipBlob = await (async () => {
-      const zipWriter = new ZipWriter(new BlobWriter('application/zip'));
-      await zipWriter.add('firmware.bin', new BlobReader(new Blob([firmwareBytes])));
-      return zipWriter.close();
-    })();
+    const zipBlob = new Blob([zipSync({ 'firmware.bin': firmwareBytes })]);
 
-    const { ZipReader } = await import('@zip.js/zip.js');
-    const zipReader = new ZipReader(new BlobReader(zipBlob));
-    try {
-      const entries = await zipReader.getEntries();
-      expect(entries).toHaveLength(1);
-      const entry = entries[0];
-      expect(entry.directory).toBe(false);
-      const fileEntry = entry as FileEntry;
-      const entryBlob = await fileEntry.getData(new BlobWriter('application/octet-stream'));
-      const extracted = await blobToUint8Array(entryBlob);
-      expect(Array.from(extracted)).toEqual(Array.from(firmwareBytes));
-    } finally {
-      await zipReader.close();
-    }
+    const entries = unzipSync(await blobToUint8Array(zipBlob));
+    expect(Object.keys(entries)).toEqual(['firmware.bin']);
+    expect(Array.from(entries['firmware.bin'])).toEqual(Array.from(firmwareBytes));
   });
 });

@@ -1358,7 +1358,6 @@
     "stageScanning": "Skenování – vyberte své zařízení, když se zobrazí níže",
     "stageEnterPin": "Zadejte PIN zobrazený na vašem zařízení",
     "stageEnterPinPair": "Pro spárování zařízení zadejte PIN",
-    "stagePairingBluetooth": "Párování pomocí PIN (bluetoothctl)…",
     "stageRemoving": "Odebírání zařízení…",
     "stagePairingPin": "Párování s PIN…",
     "stagePairingFailed": "Párování se nezdařilo. Prosím znovu spárujte své zařízení.",
@@ -1419,9 +1418,7 @@
     "error": {
       "noMacRePair": "Není k dispozici žádná MAC adresa zařízení pro opětovné spárování",
       "pinFormat": "PIN musí mít 1–6 číslic (použijte kód zobrazený na zařízení).",
-      "pairingFailed": "Párování se nezdařilo: {{msg}}",
       "pinPairingFailed": "Párování PIN se nezdařilo: {{msg}}",
-      "pinAcceptedNext": "PIN přijat. Párování dokončeno. Stiskněte Připojit a dokončete připojení výběrem zařízení.",
       "connectionFailed": "Připojení se nezdařilo",
       "windowsPinRejected": "Systém Windows tento PIN odmítl. Zkontrolujte PIN zobrazený na obrazovce rádia a zkuste to znovu (rádia bez obrazovky používají pevný PIN firmwaru).",
       "windowsPairStateBlocked": "Nelze zkontrolovat, zda je toto rádio spárováno. Připojování bylo zastaveno, takže Bluetooth systému Windows nezmrzne. Použijte Odebrat a znovu spárovat zařízení.",

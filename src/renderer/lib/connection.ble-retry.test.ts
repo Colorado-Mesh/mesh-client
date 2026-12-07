@@ -33,7 +33,6 @@ describe('createBleConnection retry behavior', () => {
     vi.mocked(MeshDevice).mockClear();
     vi.mocked(window.electronAPI.connectGatt).mockClear();
     vi.mocked(window.electronAPI.connectGatt).mockResolvedValue({ ok: true });
-    vi.mocked(window.electronAPI.resetBlePairingRetryCount).mockImplementation(() => {});
   });
 
   it('retries once on main-process BLE timeout errors', async () => {

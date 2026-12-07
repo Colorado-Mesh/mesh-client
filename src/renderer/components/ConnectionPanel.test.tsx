@@ -1060,7 +1060,7 @@ describe('ConnectionPanel Linux BLE path', () => {
   beforeEach(() => {
     vi.mocked(window.electronAPI.getPlatform).mockReturnValue('linux');
     vi.mocked(window.electronAPI.startGattScanning).mockReset().mockResolvedValue({ ok: true });
-    vi.mocked(window.electronAPI.bluetoothGetInfo).mockResolvedValue('Paired: yes');
+    vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: true });
     vi.mocked(window.electronAPI.onGattDeviceDiscovered).mockImplementation((cb) => {
       discovered = cb;
       return () => {};

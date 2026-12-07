@@ -1333,7 +1333,6 @@
     "stageScanning": "スキャン中 — 下に表示されたらデバイスを選択します",
     "stageEnterPin": "デバイスに表示されている PIN を入力してください",
     "stageEnterPinPair": "PINを入力してデバイスをペアリングします",
-    "stagePairingBluetooth": "PIN (bluetoothctl) でペアリング中…",
     "stageRemoving": "デバイスを削除しています…",
     "stagePairingPin": "PIN でペアリング中…",
     "stagePairingFailed": "ペアリングに失敗しました。デバイスを再度ペアリングしてください。",
@@ -1394,9 +1393,7 @@
     "error": {
       "noMacRePair": "再ペアリングに使用できるデバイスの MAC アドレスがありません",
       "pinFormat": "PIN は 1 ～ 6 桁である必要があります (デバイスに表示されているコードを使用してください)。",
-      "pairingFailed": "ペアリングに失敗しました: {{msg}}",
       "pinPairingFailed": "PIN のペアリングに失敗しました: {{msg}}",
-      "pinAcceptedNext": "PIN が受け入れられました。ペアリング完了。 「接続」を押してデバイスを選択し、接続を完了します。",
       "connectionFailed": "接続に失敗しました",
       "windowsPinRejected": "WindowsはそのPINを拒否しました。ラジオ画面に表示されているピンを確認して、もう一度やり直してください（画面のないラジオは、ファームウェアの固定ピンを使用してください）。",
       "windowsPairStateBlocked": "このラジオがペアリングされているかどうかを確認できませんでした。Windows Bluetoothがフリーズしないように、接続が停止しました。[デバイスの削除と再ペアリング]を使用します。",
