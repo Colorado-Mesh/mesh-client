@@ -117,6 +117,37 @@ describe('meshcomExtUdpCodec', () => {
     });
   });
 
+  // A node with `--via on` sends a routed destination (`VIA,...,<dest>`), and the firmware puts
+  // that whole path in `dst`. The addressee is the text after the last comma (firmware
+  // `decodeAPRS`: `msg_destination_call`).
+  it.each([
+    ['DB0XXX-12,262', '262'],
+    ['DB0XXX-12,*', '*'],
+    ['DB0XXX-12,OE1BBB-2', 'OE1BBB-2'],
+    ['DB0XXX-12,DB0YYY-10,262', '262'],
+    ['DB0XXX-12, 262', '262'],
+  ])('reads the addressee of a via-routed dst %s as %s', (dst, addressee) => {
+    const parsed = parseMeshcomExtUdp(
+      JSON.stringify({ type: 'msg', src: 'OE1AAA-1', dst, msg: 'hi' }),
+    );
+    expect(parsed).toMatchObject({ type: 'msg', dst: addressee });
+  });
+
+  it.each(['*', '262', 'OE1BBB-2'])('keeps a dst without a via route as it is: %s', (dst) => {
+    const parsed = parseMeshcomExtUdp(
+      JSON.stringify({ type: 'msg', src: 'OE1AAA-1', dst, msg: 'hi' }),
+    );
+    expect(parsed).toMatchObject({ type: 'msg', dst });
+  });
+
+  it('drops a msg whose via-routed dst names no addressee', () => {
+    expect(
+      parseMeshcomExtUdp(
+        JSON.stringify({ type: 'msg', src: 'OE1AAA-1', dst: 'DB0XXX-12,', msg: 'hi' }),
+      ),
+    ).toBeNull();
+  });
+
   it('clamps oversized msg fields on inbound parse', () => {
     const longMsg = 'x'.repeat(200);
     const parsed = parseMeshcomExtUdp(

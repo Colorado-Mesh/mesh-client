@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/shared/meshcomConstants', async (importOriginal) => {
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- vi.importOriginal needs typeof import()
@@ -17,8 +17,9 @@ vi.mock('@/shared/meshcomConstants', async (importOriginal) => {
 import { MESHCOM_MAX_TEXT_LEN } from '@/shared/meshcomConstants';
 
 import { kissSlipEncode } from '../meshcom/kissSlip';
-import { buildAx25UiFrame } from '../meshcom/meshcomAx25';
+import { buildAx25UiFrame, formatAprsAddressee } from '../meshcom/meshcomAx25';
 import { encodeMeshcomBleCommand } from '../meshcom/meshcomBleFrame';
+import { callsignToNodeId } from '../meshcom/meshcomCallsign';
 import { emptyMeshcomDeviceSettingsAccum } from '../meshcom/meshcomDeviceSettings';
 import { composeMeshcomFirmwareMsgId } from '../meshcom/meshcomFwMsgId';
 import {
@@ -27,6 +28,10 @@ import {
   MESHCOM_KISS_TYPE_TX_RESULT,
   MeshcomKissSession,
 } from '../meshcom/meshcomKissCodec';
+import {
+  resetMeshcomListenGroupIdsForTests,
+  setMeshcomListenGroupIds,
+} from '../meshcom/meshcomListenGroups';
 import type { MeshComConnection } from './meshcom/MeshComTransport';
 import { type MeshComDeviceHandle, meshcomProtocol } from './MeshComProtocol';
 import type { DomainEvent } from './Protocol';
@@ -79,6 +84,10 @@ function makeHandle(
 }
 
 describe('MeshComProtocol serial/BLE', () => {
+  beforeEach(() => {
+    resetMeshcomListenGroupIdsForTests();
+  });
+
   it('serial subscribe parses EXTUDP JSON lines and brace-directed text', () => {
     const { conn } = mockConnection('serial');
     const handle = makeHandle('serial', conn);
@@ -337,7 +346,7 @@ describe('MeshComProtocol serial/BLE', () => {
     const ax25 = buildAx25UiFrame({
       dest: 'APRSMC',
       src: 'OE1GW-1',
-      info: ':ALL      :via gateway',
+      info: `:${formatAprsAddressee('*')}:via gateway`,
     });
     conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_DATA, ax25));
     conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_RX_META, new Uint8Array([0, 0x63, 0x00])));
@@ -418,6 +427,121 @@ describe('MeshComProtocol serial/BLE', () => {
     conn.onData?.(new TextEncoder().encode(msg));
     const texts = events.filter((e) => e.type === 'text_message');
     expect(texts[0]?.payload.channelIndex).toBe(232);
+    unsub();
+  });
+
+  // A sender with `--via on` routes through a digipeater, so `dst` arrives as `VIA,<dest>`.
+  it.each([
+    ['DB0XXX-12,262', 262],
+    ['DB0XXX-12,*', 0],
+  ])('EXTUDP msg routed via a digipeater (dst %s) keeps channelIndex %i', (dst, channelIndex) => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({ type: 'msg', src: 'OE1AAA-1', dst, msg: 'hallo', msg_id: 'v1' }),
+      ),
+    );
+    const texts = events.filter((e) => e.type === 'text_message');
+    expect(texts).toHaveLength(1);
+    expect(texts[0]?.payload.channelIndex).toBe(channelIndex);
+    expect(texts[0]?.payload.to).toBe(0xffffffff);
+    unsub();
+  });
+
+  it('EXTUDP DM routed via a digipeater is addressed to the callsign after the route', () => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'OE1AAA-1',
+          dst: 'DB0XXX-12,N0CALL-1',
+          msg: 'hallo',
+          msg_id: 'v2',
+        }),
+      ),
+    );
+    const texts = events.filter((e) => e.type === 'text_message');
+    expect(texts).toHaveLength(1);
+    expect(texts[0]?.payload.channelIndex).toBe(-1);
+    expect(texts[0]?.payload.to).toBe(callsignToNodeId('N0CALL-1'));
+    unsub();
+  });
+
+  it('EXTUDP ACK routed via a digipeater still settles a DM sent by this operator', () => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'OE1PEER-1',
+          dst: 'DB0XXX-12,N0CALL-1',
+          msg: 'N0CALL-1 :ack425',
+          msg_id: 'v3',
+        }),
+      ),
+    );
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    const acks = events.filter((e) => e.type === 'meshtastic_routing_ack');
+    expect(acks).toHaveLength(1);
+    expect(acks[0]?.payload).toMatchObject({ requestId: 425, isAck: true });
+    unsub();
+  });
+
+  it('EXTUDP echo of an own group send routed via a digipeater clears its send record', () => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    handle.recentOutbound = [{ dst: '262', msg: 'cq gruppe', at: Date.now() }];
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src_type: 'node',
+          src: 'N0CALL-1',
+          dst: 'DB0XXX-12,262',
+          msg: 'cq gruppe',
+          msg_id: 'v4',
+        }),
+      ),
+    );
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    expect(handle.recentOutbound).toHaveLength(0);
+    unsub();
+  });
+
+  it('serial JSON line routed via a digipeater keeps the group channelIndex', () => {
+    const { conn } = mockConnection('serial');
+    const handle = makeHandle('serial', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    const line = `${JSON.stringify({
+      type: 'msg',
+      src: 'OE1AAA-1',
+      dst: 'DB0XXX-12,262',
+      msg: 'hallo',
+      msg_id: 'v5',
+    })}\r\n`;
+    conn.onData?.(new TextEncoder().encode(line));
+    const texts = events.filter((e) => e.type === 'text_message');
+    expect(texts).toHaveLength(1);
+    expect(texts[0]?.payload.channelIndex).toBe(262);
+    expect(texts[0]?.payload.to).toBe(0xffffffff);
     unsub();
   });
 
@@ -717,6 +841,118 @@ describe('MeshComProtocol serial/BLE', () => {
     const texts = events.filter((e) => e.type === 'text_message');
     expect(texts).toHaveLength(1);
     expect(texts[0]?.payload.payload).toBe('hello peer');
+    unsub();
+  });
+
+  it('drops EXTUDP foreign DM chat but keeps sniffer meshcom_rx', () => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'DL5RAZ-14',
+          dst: 'OTHER-1',
+          msg: 'Hallo de dl5raz',
+        }),
+      ),
+    );
+
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    expect(events.some((e) => e.type === 'meshcom_rx')).toBe(true);
+    unsub();
+  });
+
+  it('keeps EXTUDP DM addressed to the local operator', () => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'DL5RAZ-14',
+          dst: 'N0CALL-1',
+          msg: 'direct to me',
+        }),
+      ),
+    );
+
+    const texts = events.filter((e) => e.type === 'text_message');
+    expect(texts).toHaveLength(1);
+    expect(texts[0]?.payload.channelIndex).toBe(-1);
+    expect(texts[0]?.payload.payload).toBe('direct to me');
+    unsub();
+  });
+
+  it('keeps EXTUDP group msg when listen filter is empty', () => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'DL5RAZ-14',
+          dst: '262',
+          msg: 'group traffic',
+        }),
+      ),
+    );
+
+    const texts = events.filter((e) => e.type === 'text_message');
+    expect(texts).toHaveLength(1);
+    expect(texts[0]?.payload.channelIndex).toBe(262);
+    unsub();
+  });
+
+  it('drops EXTUDP group msg not in the booked listen filter', () => {
+    setMeshcomListenGroupIds([20]);
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'DL5RAZ-14',
+          dst: '262',
+          msg: 'other group',
+        }),
+      ),
+    );
+
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    expect(events.some((e) => e.type === 'meshcom_rx')).toBe(true);
+    unsub();
+  });
+
+  it('drops KISS message with foreign addressee from chat', () => {
+    const { conn } = mockConnection('tcp');
+    const handle = makeHandle('tcp', conn);
+    handle.kissSession = new MeshcomKissSession();
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    const ax25 = buildAx25UiFrame({
+      dest: 'APRSMC',
+      src: 'DL5RAZ-14',
+      info: `:${formatAprsAddressee('OTHER-1')}:overheard dm`,
+    });
+    conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_DATA, ax25));
+    conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_RX_META, new Uint8Array([0x0c, 0xc4, 0xff])));
+
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    expect(events.some((e) => e.type === 'meshcom_rx')).toBe(true);
     unsub();
   });
 

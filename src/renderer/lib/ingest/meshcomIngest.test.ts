@@ -7,10 +7,12 @@ import {
 import { addIdentity } from '../../stores/identityStore';
 import { upsertMessage, useMessageStore } from '../../stores/messageStore';
 import { useNodeStore } from '../../stores/nodeStore';
+import { resolveChatDmPeer } from '../chatUnreadCounts';
 import { packetRouter } from '../drivers/PacketRouter';
 import { clearMeshcomCallRegistry, registerMeshcomCallsign } from '../meshcom/meshcomCallRegistry';
 import { callsignToNodeId } from '../meshcom/meshcomCallsign';
 import * as meshcomCallsignWatchlist from '../meshcom/meshcomCallsignWatchlist';
+import { emptyMeshcomDeviceSettingsAccum } from '../meshcom/meshcomDeviceSettings';
 import {
   clearAllMeshcomLocallyDeletedContactsForTests,
   markMeshcomLocallyDeletedContact,
@@ -19,9 +21,11 @@ import {
   getMeshcomNetworkTime,
   resetMeshcomNetworkTimeForTests,
 } from '../meshcom/meshcomNetworkTime';
-import { meshcomProtocol } from '../protocols/MeshComProtocol';
+import type { MeshComConnection } from '../protocols/meshcom/MeshComTransport';
+import { type MeshComDeviceHandle, meshcomProtocol } from '../protocols/MeshComProtocol';
 import { clearRadioSelfPosition, readRadioSelfPosition } from '../radioSelfPosition';
-import { chatMessageToMessageRecord } from '../storeRecordAdapters';
+import { chatMessageToMessageRecord, messageRecordToChatMessage } from '../storeRecordAdapters';
+import type { ChatMessage } from '../types';
 import { attachMeshcomIngest, meshcomIngestHandleTextMessage } from './meshcomIngest';
 
 vi.mock('../dbPersistRetry', () => ({
@@ -653,5 +657,119 @@ describe('meshcomIngest', () => {
       expect.objectContaining({ callsign: call, batt: 66 }),
     );
     detach();
+  });
+
+  // A sender with `--via on` routes through a digipeater, and the node then reports the
+  // destination to UDP clients as `VIA,<dest>`. Each case follows one datagram from the wire to
+  // the chat's DM rule and to the saved row.
+  describe('UDP destination routed via a digipeater', () => {
+    const VIA_ID = 'meshcom-via-route';
+    const OPERATOR = 'N0CALL-1';
+
+    function receive(datagram: Record<string, unknown>): { lines: ChatMessage[]; me: number } {
+      const me = registerMeshcomCallsign(OPERATOR);
+      const connection: MeshComConnection = {
+        transport: 'udp',
+        onData: null,
+        onDisconnected: null,
+        write: vi.fn(() => Promise.resolve()),
+        close: vi.fn(() => Promise.resolve()),
+      };
+      const handle: MeshComDeviceHandle = {
+        connection,
+        transport: 'udp',
+        operatorCallsign: OPERATOR,
+        callsignByNodeId: new Map(),
+        kissSession: null,
+        nextMsgNumber: 1,
+        firmwareMsgSeq: 1,
+        firmwareGwIdPrefix: null,
+        kissTxWaiters: new Map(),
+        deviceSettings: emptyMeshcomDeviceSettingsAccum(),
+        deviceSettingsWaiters: [],
+        mheardInFlight: null,
+        recentOutbound: [],
+      };
+      const unsubscribe = meshcomProtocol.subscribe(handle, (event) => {
+        packetRouter.dispatch(event, VIA_ID);
+      });
+      const detach = attachMeshcomIngest(VIA_ID, { getMyNodeNum: () => me });
+      connection.onData?.(new TextEncoder().encode(JSON.stringify(datagram)));
+      detach();
+      unsubscribe();
+      const lines = Object.values(useMessageStore.getState().messages[VIA_ID] ?? {}).map(
+        messageRecordToChatMessage,
+      );
+      return { lines, me };
+    }
+
+    beforeEach(() => {
+      addIdentity({
+        id: VIA_ID,
+        protocol: meshcomProtocol,
+        signature: 'sig',
+        transports: [],
+        createdAt: 1,
+        lastSeenAt: 1,
+      });
+    });
+
+    it('files a group message under its group, not as a DM from the sender', () => {
+      const { lines, me } = receive({
+        type: 'msg',
+        src: 'OE1AAA-1',
+        dst: 'DB0XXX-12,262',
+        msg: 'hallo gruppe',
+        msg_id: 'A1B2C3D4',
+      });
+
+      expect(lines).toHaveLength(1);
+      expect(lines[0].channel).toBe(262);
+      expect(resolveChatDmPeer(lines[0], new Set([me]), 'meshcom')).toBeUndefined();
+      expect(window.electronAPI.db.saveMeshcomMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          from_call: 'OE1AAA-1',
+          to_call_or_group: '262',
+          channel_idx: 262,
+        }),
+      );
+    });
+
+    it('files a message to all under ALL, not as a DM from the sender', () => {
+      const { lines, me } = receive({
+        type: 'msg',
+        src: 'OE1AAA-1',
+        dst: 'DB0XXX-12,*',
+        msg: 'cq cq',
+        msg_id: 'A1B2C3D5',
+      });
+
+      expect(lines).toHaveLength(1);
+      expect(lines[0].channel).toBe(0);
+      expect(resolveChatDmPeer(lines[0], new Set([me]), 'meshcom')).toBeUndefined();
+      expect(window.electronAPI.db.saveMeshcomMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ to_call_or_group: '*', channel_idx: 0 }),
+      );
+    });
+
+    it('keeps a DM to this operator as a DM from its sender', () => {
+      const { lines, me } = receive({
+        type: 'msg',
+        src: 'OE1AAA-1',
+        dst: `DB0XXX-12,${OPERATOR}`,
+        msg: 'nur fuer dich',
+        msg_id: 'A1B2C3D6',
+      });
+
+      expect(lines).toHaveLength(1);
+      expect(lines[0].channel).toBe(-1);
+      expect(lines[0].to).toBe(me);
+      expect(resolveChatDmPeer(lines[0], new Set([me]), 'meshcom')).toBe(
+        registerMeshcomCallsign('OE1AAA-1'),
+      );
+      expect(window.electronAPI.db.saveMeshcomMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ to_call_or_group: OPERATOR, channel_idx: -1 }),
+      );
+    });
   });
 });
