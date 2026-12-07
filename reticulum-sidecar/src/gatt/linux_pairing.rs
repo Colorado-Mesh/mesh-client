@@ -135,14 +135,33 @@ fn map_error(op: &'static str, e: &bluer::Error) -> GattError {
     }
 }
 
-/// Open a system-bus session and the default adapter.
-async fn open_adapter() -> Result<(Session, Adapter), GattError> {
+/// Open a system-bus session and the adapter that already owns `addr` (if any).
+///
+/// `default_adapter()` prefers `hci0`. The GATT btleplug backend takes the first adapter from an
+/// unsorted list, so with multiple controllers the radio's bond may live on a non-default
+/// adapter. Search every adapter's device list first; only fall back to the default when none
+/// already know the radio (cold pair / first discovery).
+async fn open_adapter_for(addr: Address) -> Result<(Session, Adapter), GattError> {
     let session = Session::new().await.map_err(|e| {
         GattError::new(
             GattErrorCode::Internal,
             format!("BlueZ D-Bus unavailable: {e}"),
         )
     })?;
+    let names = session
+        .adapter_names()
+        .await
+        .map_err(|e| map_error("adapter list", &e))?;
+    for name in &names {
+        let Ok(adapter) = session.adapter(name) else {
+            continue;
+        };
+        match adapter.device_addresses().await {
+            Ok(known) if known.contains(&addr) => return Ok((session, adapter)),
+            // Skip adapters that have no device list yet or transient errors; try the rest.
+            _ => {}
+        }
+    }
     let adapter = session.default_adapter().await.map_err(|e| {
         if matches!(e.kind, ErrorKind::NotFound) {
             GattError::new(
@@ -248,7 +267,7 @@ pub async fn pair_state(address: &str) -> Result<PairState, GattError> {
     let _permit = acquire(addr, "pair-state", STATE_TIMEOUT).await?;
     let target = bluer_address(addr);
     within("pair-state", STATE_TIMEOUT, async move {
-        let (_session, adapter) = open_adapter().await?;
+        let (_session, adapter) = open_adapter_for(target).await?;
         let known = adapter
             .device_addresses()
             .await
@@ -284,7 +303,7 @@ pub async fn pair_with_pin<H: Send + 'static>(
     let _permit = acquire(addr, "pair", PAIR_TIMEOUT + DISCOVERY_TIMEOUT).await?;
     let target = bluer_address(addr);
 
-    let (session, adapter) = within("pair", STATE_TIMEOUT, open_adapter()).await?;
+    let (session, adapter) = within("pair", STATE_TIMEOUT, open_adapter_for(target)).await?;
     ensure_device_known(&adapter, target).await?;
     let device = adapter
         .device(target)
@@ -341,7 +360,7 @@ pub async fn unpair<H: Send + 'static>(address: &str, hold: H) -> Result<(), Gat
     let _permit = acquire(addr, "unpair", STATE_TIMEOUT).await?;
     let target = bluer_address(addr);
     within("unpair", STATE_TIMEOUT, async move {
-        let (_session, adapter) = open_adapter().await?;
+        let (_session, adapter) = open_adapter_for(target).await?;
         match adapter.remove_device(target).await {
             Ok(()) => {
                 tracing::info!(target: "gatt", "gatt: linux unpair ok");

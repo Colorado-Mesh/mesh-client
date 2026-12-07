@@ -22,6 +22,47 @@ function zipWith(entries: Record<string, string | Buffer>): Buffer {
 }
 
 /** Overwrite the uncompressed-size field of every central-directory record (forged header). */
+
+/** Append empty local-file headers before the central directory without updating EOCD counts. */
+function injectLocalOnlyEntries(zip: Buffer, extraNames: string[]): Buffer {
+  // Find end of central directory (signature 0x06054b50), then central-directory offset.
+  let eocd = -1;
+  for (let i = zip.length - 22; i >= 0; i -= 1) {
+    if (zip.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error('EOCD not found');
+  const cdOffset = zip.readUInt32LE(eocd + 16);
+  const locals = Buffer.concat(
+    extraNames.map((name) => {
+      const nameBuf = Buffer.from(name, 'utf8');
+      const local = Buffer.alloc(30 + nameBuf.length);
+      local.writeUInt32LE(0x04034b50, 0); // local file header
+      local.writeUInt16LE(20, 4); // version needed
+      local.writeUInt16LE(0, 6); // flags
+      local.writeUInt16LE(0, 8); // stored
+      local.writeUInt16LE(0, 10); // time
+      local.writeUInt16LE(0, 12); // date
+      local.writeUInt32LE(0, 14); // crc
+      local.writeUInt32LE(0, 18); // compressed size
+      local.writeUInt32LE(0, 22); // uncompressed size
+      local.writeUInt16LE(nameBuf.length, 26);
+      local.writeUInt16LE(0, 28); // extra len
+      nameBuf.copy(local, 30);
+      return local;
+    }),
+  );
+  const beforeCd = zip.subarray(0, cdOffset);
+  const fromCd = zip.subarray(cdOffset);
+  const out = Buffer.concat([beforeCd, locals, fromCd]);
+  // Patch EOCD central-directory offset to account for inserted locals.
+  const newEocd = eocd + locals.length;
+  out.writeUInt32LE(cdOffset + locals.length, newEocd + 16);
+  return out;
+}
+
 function forgeCentralDirectorySizes(zip: Buffer, declaredSize: number): Buffer {
   const forged = Buffer.from(zip);
   for (let i = 0; i + 46 <= forged.length; i += 1) {
@@ -85,6 +126,15 @@ describe('extractKmlTextFromKmz', () => {
     });
     expect(buf.byteLength).toBeLessThan(MAP_OVERLAY_MAX_BYTES);
     await expect(extractKmlTextFromKmz(buf)).rejects.toMatchObject({ code: 'too_large' });
+  });
+
+  it('rejects local-only entries that exceed the entry limit despite a small central directory', async () => {
+    const base = zipWith({
+      'doc.kml': `<kml><Placemark><Point><coordinates>1,2</coordinates></Point></Placemark></kml>`,
+    });
+    const extras = Array.from({ length: MAP_OVERLAY_KMZ_MAX_ENTRIES }, (_, i) => `x${i}.txt`);
+    const forged = injectLocalOnlyEntries(base, extras);
+    await expect(extractKmlTextFromKmz(forged)).rejects.toMatchObject({ code: 'unsafe_zip' });
   });
 
   it('stops inflating when central-directory sizes under-report a zip bomb', async () => {

@@ -1474,6 +1474,13 @@ function LoraConnectionPanelImpl({
    */
   const pendingPairBleDeviceRef = useRef<{ deviceId: string } | null>(null);
   const windowsReconnectAttemptRef = useRef<object | null>(null);
+  /**
+   * Ownership generation for any connect attempt (manual Connect, Reconnect, Cancel). Advanced so a
+   * stale BLE pairing probe cannot clear `connecting` / pending state after a later attempt —
+   * including non-BLE connects that never touch `windowsReconnectAttemptRef`.
+   */
+  const connectOwnershipSeqRef = useRef(0);
+  const connectOwnershipRef = useRef(0);
   /** Saved-devices row id chosen for reconnect — configure updates that row instead of duplicating. */
   const pendingHistoryRowIdRef = useRef<string | null>(null);
   const clearPendingHistoryReplace = useCallback(() => {
@@ -2195,6 +2202,9 @@ function LoraConnectionPanelImpl({
     async (deviceId: string, pin: string, unpairFirst: boolean) => {
       const pendingDevice = { deviceId };
       pendingPairBleDeviceRef.current = pendingDevice;
+      // Track whether removal finished so a failed unpair keeps `manualPairingFallback` set for
+      // the next Submit, while a failed PIN after a successful unpair retries pair-only.
+      let removed = !unpairFirst;
       try {
         setError(null);
         setConnecting(true);
@@ -2202,6 +2212,7 @@ function LoraConnectionPanelImpl({
           setShowPinPrompt(false);
           setConnectionStage('connectionPanel.stageRemoving');
           await unpairWindowsBle(deviceId);
+          removed = true;
           if (pendingPairBleDeviceRef.current !== pendingDevice) return;
         }
         setConnectionStage(
@@ -2220,7 +2231,7 @@ function LoraConnectionPanelImpl({
         if (pendingPairBleDeviceRef.current !== pendingDevice) return;
         console.warn('mcL0403 [ConnectionPanel] in-app pairing failed: ' + errLikeToLogString(err));
         setError(windowsPairingFailureMessage(err, t, window.electronAPI.getPlatform()));
-        setManualPairingFallback(false);
+        setManualPairingFallback(unpairFirst && !removed);
         setShowPinPrompt(true);
         setConnectionStage(
           isLinux ? 'connectionPanel.stageEnterPinLinux' : 'connectionPanel.stageEnterPinWindows',
@@ -2295,6 +2306,7 @@ function LoraConnectionPanelImpl({
   }, [isAutoConnecting, lastConnection, protocol]);
 
   const handleConnect = useCallback(async () => {
+    connectOwnershipRef.current = ++connectOwnershipSeqRef.current;
     clearPendingHistoryReplace();
     // Cancel deferred dual-Noble BLE auto-connect so it cannot race prepareRfConnect against
     // a manual TCP/serial/HTTP connect (orphan TCP socket + connectType flip).
@@ -2425,6 +2437,7 @@ function LoraConnectionPanelImpl({
   ]);
 
   const handleCancelConnection = useCallback(() => {
+    connectOwnershipRef.current = ++connectOwnershipSeqRef.current;
     cancelProtocolRfAutoConnect(protocol);
     isAutoConnectingRef.current = false;
     setIsAutoConnecting(false);
@@ -2638,21 +2651,32 @@ function LoraConnectionPanelImpl({
           lastSelectedBleAddressRef.current = knownMac;
           lastSelectedBleMacRef.current = bleConnectId;
           const attempt = {};
+          const ownership = ++connectOwnershipSeqRef.current;
+          connectOwnershipRef.current = ownership;
           windowsReconnectAttemptRef.current = attempt;
           if (usesInAppBlePairing) {
             // OS-specific: skip a doomed WinRT connect (wedges for ~41s) when the bond is gone.
             setConnectionStage('connectionPanel.stageCheckingPairing');
             const pairState = await getWindowsBlePairState(bleConnectId);
             // Cancel, manual connect, protocol change, or a newer Reconnect superseded this attempt.
-            if (windowsReconnectAttemptRef.current !== attempt || !isAutoConnectingRef.current) {
-              // Flags were set just before this await. A newer Reconnect or a manual scan
-              // already owns them; clearing would stick that attempt. Otherwise this
-              // return left Connecting on (the panel is not remounted on protocol change).
+            if (
+              windowsReconnectAttemptRef.current !== attempt ||
+              !isAutoConnectingRef.current ||
+              connectOwnershipRef.current !== ownership
+            ) {
+              // Flags were set just before this await. A newer Reconnect, manual Connect (any
+              // transport), or Cancel already owns them; clearing would stick that attempt.
+              // Otherwise this return left Connecting on (panel is not remounted on protocol change).
               const supersededByNewerReconnect =
                 isAutoConnectingRef.current &&
                 windowsReconnectAttemptRef.current !== null &&
                 windowsReconnectAttemptRef.current !== attempt;
-              if (!supersededByNewerReconnect && manualBleScanAttemptRef.current === 0) {
+              const supersededByLaterConnect = connectOwnershipRef.current !== ownership;
+              if (
+                !supersededByNewerReconnect &&
+                !supersededByLaterConnect &&
+                manualBleScanAttemptRef.current === 0
+              ) {
                 isAutoConnectingRef.current = false;
                 setIsAutoConnecting(false);
                 setConnecting(false);

@@ -682,6 +682,40 @@ describe('ConnectionPanel manual GATT selection', () => {
         expect(onConnect).not.toHaveBeenCalled();
       });
 
+      it('retries unpair on the next Submit when Remove & Re-pair removal fails', async () => {
+        const user = userEvent.setup();
+        vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: true });
+        vi.mocked(window.electronAPI.gattUnpair)
+          .mockResolvedValueOnce({
+            ok: false,
+            code: 'internal',
+            error: 'BlueZ remove failed',
+          })
+          .mockResolvedValue({ ok: true });
+        const onConnect = renderPanel(
+          'meshcore',
+          vi
+            .fn()
+            .mockRejectedValueOnce(new Error('pairing_required: subscribe: access denied'))
+            .mockResolvedValue(undefined),
+        );
+        await selectRadio(user);
+        await user.click(await screen.findByRole('button', { name: 'Remove & Re-pair Device' }));
+        await user.type(await screen.findByPlaceholderText('PIN'), '112233');
+        await user.click(screen.getByRole('button', { name: 'Submit' }));
+        expect(
+          await screen.findByText(/PIN pairing failed|BlueZ remove|in-app pairing|Pairing/i),
+        ).toBeTruthy();
+        expect(window.electronAPI.gattUnpair).toHaveBeenCalledTimes(1);
+        expect(window.electronAPI.gattPair).not.toHaveBeenCalled();
+        await user.click(screen.getByRole('button', { name: 'Submit' }));
+        await waitFor(() => {
+          expect(window.electronAPI.gattUnpair).toHaveBeenCalledTimes(2);
+          expect(window.electronAPI.gattPair).toHaveBeenCalledWith(device.deviceId, '112233');
+          expect(onConnect).toHaveBeenCalledTimes(2);
+        });
+      });
+
       it('Remove & Re-pair unpairs, pairs, then connects', async () => {
         const user = userEvent.setup();
         vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: true });

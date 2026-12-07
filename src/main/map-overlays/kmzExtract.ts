@@ -159,6 +159,12 @@ function inflateKmzEntriesWithBudget(kmzBytes: Uint8Array, dir: string): Map<str
       state.failure = e instanceof KmzExtractError ? e : new KmzExtractError('unsafe_zip');
       return;
     }
+    // Local headers need not match the central directory. Count streamed entries and reject
+    // duplicates so a forged EOCD cannot force unbounded mkdir/writeFile work.
+    if (files.has(dest) || files.size >= MAP_OVERLAY_KMZ_MAX_ENTRIES) {
+      state.failure = new KmzExtractError('unsafe_zip', 'KMZ has too many or duplicate entries');
+      return;
+    }
     const chunks: Uint8Array[] = [];
     files.set(dest, chunks);
     file.ondata = (err, chunk) => {

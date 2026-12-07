@@ -27,7 +27,24 @@ function failure(code: string, error: string): Failure {
 }
 
 function validPeripheralId(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= MAX_PERIPHERAL_ID_LENGTH;
+  if (typeof value !== 'string' || value.length === 0 || value.length > MAX_PERIPHERAL_ID_LENGTH) {
+    return false;
+  }
+  // Hex with optional `:` / `-` only. Reject dotted MACs (`aa.bb…`) so reservation keys match
+  // the sidecar MAC parser (and the old Linux BlueZ `isMacAddress` check).
+  for (const ch of value) {
+    if (
+      (ch >= '0' && ch <= '9') ||
+      (ch >= 'a' && ch <= 'f') ||
+      (ch >= 'A' && ch <= 'F') ||
+      ch === ':' ||
+      ch === '-'
+    ) {
+      continue;
+    }
+    return false;
+  }
+  return true;
 }
 
 /**

@@ -99,11 +99,18 @@ pub fn normalize_address(raw: &str) -> Result<String, GattError> {
         ));
     }
     let compact = ble_id_match_key(trimmed);
-    if matches!(compact.len(), 12 | 32)
-        && trimmed
+    if matches!(compact.len(), 12 | 32) {
+        // Reject unsupported punctuation (e.g. dotted MACs) so reservation keys match
+        // `require_address` / BlueZ MAC parsing instead of keeping the raw dotted string.
+        if !trimmed
             .chars()
             .all(|c| c.is_ascii_hexdigit() || matches!(c, ':' | '-'))
-    {
+        {
+            return Err(GattError::new(
+                GattErrorCode::InvalidAddress,
+                "ble address uses unsupported punctuation",
+            ));
+        }
         return Ok(compact);
     }
     Ok(trimmed.to_ascii_lowercase())
@@ -163,6 +170,16 @@ mod tests {
         assert_eq!(
             normalize_address("FF92959F-D78B-E6F0-0937-6829A4D6EFDC").unwrap(),
             normalize_address("ff92959fd78be6f009376829a4d6efdc").unwrap()
+        );
+    }
+
+    #[test]
+    fn rejects_dotted_mac_addresses() {
+        assert_eq!(
+            normalize_address("aa.bb.cc.dd.ee.ff")
+                .expect_err("dotted")
+                .code,
+            GattErrorCode::InvalidAddress
         );
     }
 }

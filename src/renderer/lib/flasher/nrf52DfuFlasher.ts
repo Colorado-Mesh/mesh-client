@@ -29,6 +29,13 @@ export interface Nrf52FlashOptions {
   signal?: AbortSignal;
 }
 
+/** Own-property Uint8Array lookup so inherited names like `__proto__` cannot pass. */
+function zipEntryBytes(zipFiles: Record<string, Uint8Array>, name: string): Uint8Array | undefined {
+  if (!Object.prototype.hasOwnProperty.call(zipFiles, name)) return undefined;
+  const value = zipFiles[name];
+  return value instanceof Uint8Array ? value : undefined;
+}
+
 export class Nrf52DfuFlasher {
   static readonly DFU_TOUCH_BAUD = 1200;
   static readonly SERIAL_PORT_OPEN_WAIT_TIME = 0.1;
@@ -79,9 +86,13 @@ export class Nrf52DfuFlasher {
     if (this.signal?.aborted) {
       throw new Error('NRF52_DFU_CANCELLED');
     }
-    const zipFiles = unzipSync(await blobToUint8Array(firmwareZipBlob));
-
-    const manifestFile = zipFiles['manifest.json'] as Uint8Array | undefined;
+    const bytes = await blobToUint8Array(firmwareZipBlob);
+    // Inflate the manifest alone first so an unrelated compressed bomb in the archive is never
+    // expanded on the renderer thread (validateNrf52DfuPackage already checked the three files).
+    const manifestZip = unzipSync(bytes, {
+      filter: (file) => file.name === 'manifest.json',
+    });
+    const manifestFile = zipEntryBytes(manifestZip, 'manifest.json');
     if (!manifestFile) {
       throw new Error('manifest.json not found in firmware file');
     }
@@ -92,6 +103,11 @@ export class Nrf52DfuFlasher {
     const manifest = json.manifest;
 
     if (manifest.application) {
+      const { bin_file, dat_file } = manifest.application;
+      const wanted = new Set([bin_file, dat_file]);
+      const zipFiles = unzipSync(bytes, {
+        filter: (file) => !file.name.endsWith('/') && wanted.has(file.name),
+      });
       await this.dfuSendImage(
         Nrf52DfuFlasher.HEX_TYPE_APPLICATION,
         zipFiles,
@@ -113,12 +129,12 @@ export class Nrf52DfuFlasher {
     const softdeviceSize = 0;
     const bootloaderSize = 0;
 
-    const firmware = zipFiles[firmwareManifest.bin_file] as Uint8Array | undefined;
+    const firmware = zipEntryBytes(zipFiles, firmwareManifest.bin_file);
     if (!firmware) {
       throw new Error(`${firmwareManifest.bin_file} not found in firmware zip`);
     }
 
-    const initPacket = zipFiles[firmwareManifest.dat_file] as Uint8Array | undefined;
+    const initPacket = zipEntryBytes(zipFiles, firmwareManifest.dat_file);
     if (!initPacket) {
       throw new Error(`${firmwareManifest.dat_file} not found in firmware zip`);
     }

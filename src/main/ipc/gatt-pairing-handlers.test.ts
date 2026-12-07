@@ -111,6 +111,7 @@ describe('gatt-pairing-handlers', () => {
       const { proxy, get } = setup(platform);
       await expect(get('gatt:pair-state')({}, 42)).rejects.toThrow(/peripheralId/);
       await expect(get('gatt:unpair')({}, '')).rejects.toThrow(/peripheralId/);
+      await expect(get('gatt:unpair')({}, 'aa.bb.cc.dd.ee.ff')).rejects.toThrow(/peripheralId/);
       for (const pin of ['12', '1234567', '12a456', 123456]) {
         await expect(get('gatt:pair')({}, 'ef:4f:4f:1c:23:73', pin)).resolves.toMatchObject({
           ok: false,

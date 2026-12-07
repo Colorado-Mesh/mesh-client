@@ -32,9 +32,18 @@ pub struct PairState {
     pub paired: bool,
 }
 
-/// 48-bit Bluetooth address from a MAC-style id (any punctuation), e.g. `ef:4f:4f:1c:23:73`.
+/// 48-bit Bluetooth address from a MAC-style id (`:` / `-` / bare hex only).
+/// Dotted forms like `aa.bb.cc.dd.ee.ff` are rejected so reservation keys stay aligned with
+/// `normalize_address` (and with the old Linux BlueZ IPC `isMacAddress` check).
 pub fn ble_address_u64(id: &str) -> Option<u64> {
-    let hex: String = id.chars().filter(char::is_ascii_hexdigit).collect();
+    let trimmed = id.trim();
+    if !trimmed
+        .chars()
+        .all(|c| c.is_ascii_hexdigit() || matches!(c, ':' | '-'))
+    {
+        return None;
+    }
+    let hex: String = trimmed.chars().filter(char::is_ascii_hexdigit).collect();
     if hex.len() != 12 {
         return None;
     }
@@ -435,11 +444,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_mac_with_any_punctuation() {
+    fn parses_mac_with_colon_dash_or_bare_hex() {
         assert_eq!(ble_address_u64("ef:4f:4f:1c:23:73"), Some(0xef4f_4f1c_2373));
         assert_eq!(ble_address_u64("EF-4F-4F-1C-23-73"), Some(0xef4f_4f1c_2373));
         assert_eq!(ble_address_u64("ef4f4f1c2373"), Some(0xef4f_4f1c_2373));
         assert_eq!(ble_address_u64("ef:4f:4f:1c:23"), None);
+        assert_eq!(
+            ble_address_u64("aa.bb.cc.dd.ee.ff"),
+            None,
+            "dotted MACs rejected"
+        );
         assert_eq!(
             ble_address_u64("6e400001-b5a3-f393-e0a9-e50e24dcca9e"),
             None,
