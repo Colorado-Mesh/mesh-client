@@ -1136,6 +1136,21 @@ interface MeshcoreContactKeyRow {
   public_key: string;
 }
 
+/**
+ * Records each saved contact's nickname and the name it advertises. Nodes built from these rows
+ * show the nickname as `long_name`, so a rebuild from the radio's contacts needs both to tell the
+ * nickname from the name on air; without them it saves the nickname as `adv_name`.
+ */
+function seedMeshcoreContactNamesFromRows(
+  rows: readonly Pick<MeshcoreContactKeyRow, 'node_id' | 'nickname' | 'adv_name'>[],
+  nicknameMap: Map<number, string>,
+): void {
+  for (const row of rows) {
+    if (row.nickname) nicknameMap.set(row.node_id, row.nickname);
+    rememberMeshcoreLiveAdvertName(row.node_id, row.adv_name);
+  }
+}
+
 /** Registers DB contact public keys/prefixes and returns full 64-hex keys by node id. */
 function populateMeshcorePubKeyMapsFromRows(
   rows: readonly MeshcoreContactKeyRow[],
@@ -1144,9 +1159,8 @@ function populateMeshcorePubKeyMapsFromRows(
   prefixMap: Map<string, number>,
 ): Map<number, string> {
   const dbPubKeyHexByNodeId = new Map<number, string>();
+  seedMeshcoreContactNamesFromRows(rows, nicknameMap);
   for (const row of rows) {
-    if (row.nickname) nicknameMap.set(row.node_id, row.nickname);
-    rememberMeshcoreLiveAdvertName(row.node_id, row.adv_name);
     const hex = row.public_key.replace(/\s/g, '').toLowerCase();
     if (meshcoreIsSyntheticPlaceholderPubKeyHex(hex) || hex.length < 12) continue;
     const pairs = hex.match(/.{2}/g);
@@ -3630,6 +3644,9 @@ export function useMeshcoreRuntime() {
               window.electronAPI.db.getNodes(),
             ]);
             const contactRows = rows as MeshcoreContactDbRow[];
+            // The nodes applied below show nicknames, and applying them makes a mount load that
+            // is still reading SQLite skip its own seeding, so the names have to be known here.
+            seedMeshcoreContactNamesFromRows(contactRows, nicknameMapRef.current);
             registerMeshcorePubKeysFromContactDbRows(contactRows);
             copyMeshcorePubKeyRegistryToRefs(pubKeyMapRef.current, pubKeyPrefixMapRef.current);
             const mapped = repairMeshcoreHydratedMessages(
