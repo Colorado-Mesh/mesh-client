@@ -653,6 +653,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
   const queueRefreshGenerationRef = useRef(0);
   /** Bumped on sidecar stop and disconnect so an in-flight instance-status read cannot re-arm attention. */
   const sidecarLifecycleGenerationRef = useRef(0);
+  const sidecarDiagnosticsSyncSeqRef = useRef(0);
   const peerRefreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backgroundResumeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const diagnosticsRefreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -843,6 +844,13 @@ export function useReticulumRuntime(): ProtocolRuntime {
 
   const syncDiagnosticsFromSidecar = useCallback(
     async (prefetchedHealth?: Awaited<ReturnType<typeof refreshLocalInterfacesFromSidecar>>) => {
+      // Captured before any await: a stop/disconnect (generation) or a newer sync (sequence)
+      // during the diagnostics bundle or instance-status read makes this sync's attention stale.
+      const lifecycleGeneration = sidecarLifecycleGenerationRef.current;
+      const syncSequence = ++sidecarDiagnosticsSyncSeqRef.current;
+      const isCurrentAttentionSync = () =>
+        lifecycleGeneration === sidecarLifecycleGenerationRef.current &&
+        syncSequence === sidecarDiagnosticsSyncSeqRef.current;
       await measureRendererTimingAsync('reticulumRefresh:diagnostics', async () => {
         try {
           // Mirror sidecar errors / hung-sidecar detection into the shared connection trace as soon
@@ -871,19 +879,15 @@ export function useReticulumRuntime(): ProtocolRuntime {
           ]);
           const { interfaces, osSerialPorts } = health;
           if (!sidecarStatus.running) {
-            setSidecarIssueNeedsAttention(false);
+            if (isCurrentAttentionSync()) setSidecarIssueNeedsAttention(false);
           } else {
-            const lifecycleGeneration = sidecarLifecycleGenerationRef.current;
             // Failure keeps the last value: a missed read must not hide an active conflict.
             const instanceStatus = await fetchReticulumInstanceStatus().catch((e: unknown) => {
               console.debug('[useReticulumRuntime] instance status ' + errLikeToLogString(e));
               return null;
             });
-            // Stop or disconnect during the read already cleared attention; drop the stale reply.
-            if (
-              instanceStatus != null &&
-              lifecycleGeneration === sidecarLifecycleGenerationRef.current
-            ) {
+            // Stop/disconnect already cleared attention and a newer sync owns the result; drop stale replies.
+            if (instanceStatus != null && isCurrentAttentionSync()) {
               setSidecarIssueNeedsAttention(
                 reticulumSidecarProblemNeedsAttention({
                   alert: sidecarStatus.interfaceIssueAlert,

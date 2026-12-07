@@ -18,28 +18,41 @@ describe('useReticulumRuntime sidecar issue attention (Device ZapOff)', () => {
 
   it('clears when the sidecar is not running', () => {
     expect(body).toMatch(
-      /if \(!sidecarStatus\.running\) \{\s*setSidecarIssueNeedsAttention\(false\)/,
+      /if \(!sidecarStatus\.running\) \{\s*if \(isCurrentAttentionSync\(\)\) setSidecarIssueNeedsAttention\(false\)/,
     );
   });
 
   it('keeps the last value when the instance status read fails', () => {
     // A missed read must not hide an active conflict: the setter is skipped on null.
     expect(body).toMatch(
-      /instanceStatus != null &&[\s\S]*?\) \{\s*setSidecarIssueNeedsAttention\(/,
+      /instanceStatus != null && isCurrentAttentionSync\(\)\) \{\s*setSidecarIssueNeedsAttention\(/,
     );
   });
 
-  it('drops an instance-status reply that lands after stop or disconnect', () => {
-    const captureIdx = body.indexOf(
+  it('captures the generation and a sync sequence before the diagnostics bundle starts', () => {
+    const generationIdx = body.indexOf(
       'const lifecycleGeneration = sidecarLifecycleGenerationRef.current',
     );
+    const sequenceIdx = body.indexOf('++sidecarDiagnosticsSyncSeqRef.current');
+    const bundleIdx = body.indexOf('Promise.all([');
     const fetchIdx = body.indexOf('await fetchReticulumInstanceStatus()');
-    expect(captureIdx).toBeGreaterThan(-1);
-    expect(captureIdx).toBeLessThan(fetchIdx);
+    expect(generationIdx).toBeGreaterThan(-1);
+    expect(sequenceIdx).toBeGreaterThan(-1);
+    expect(generationIdx).toBeLessThan(bundleIdx);
+    expect(sequenceIdx).toBeLessThan(bundleIdx);
+    expect(bundleIdx).toBeLessThan(fetchIdx);
+  });
+
+  it('only the latest sync in the current lifecycle may write attention', () => {
     expect(body).toMatch(
-      /lifecycleGeneration === sidecarLifecycleGenerationRef\.current[\s\S]*?setSidecarIssueNeedsAttention\(/,
+      /isCurrentAttentionSync = \(\) =>\s*lifecycleGeneration === sidecarLifecycleGenerationRef\.current &&\s*syncSequence === sidecarDiagnosticsSyncSeqRef\.current/,
     );
-    // Both teardown paths bump the generation before clearing attention.
+    // Every attention write in the callback is behind the guard.
+    expect(body.match(/setSidecarIssueNeedsAttention\(/g)).toHaveLength(2);
+    expect(body.match(/isCurrentAttentionSync\(\)/g)).toHaveLength(2);
+  });
+
+  it('bumps the generation in both teardown paths before clearing attention', () => {
     expect(
       SOURCE.match(
         /sidecarLifecycleGenerationRef\.current \+= 1;\s*setSidecarIssueNeedsAttention\(false\)/g,
