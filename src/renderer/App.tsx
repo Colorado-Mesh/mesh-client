@@ -502,6 +502,7 @@ import { queueBadgeColorClass } from './lib/queueBadgeColors';
 import { useRadioProvider } from './lib/radio/providerFactory';
 import { usableRadioLongName } from './lib/radioSelfName';
 import type { MeshcomRawPacketEntry, ReticulumRawPacketEntry } from './lib/rawPacketLogConstants';
+import { registerStoreMemoryGauges } from './lib/registerStoreMemoryGauges';
 import { buildResendArgs } from './lib/reticulum/buildResendArgs';
 import { reticulumHashToNodeId } from './lib/reticulum/destHash';
 import {
@@ -1242,7 +1243,10 @@ function AppContent() {
   useConnectionDiagnosticsRecorder();
   useFirstRunWizardLauncher();
   useConversationMuteMqttIdentity();
-  useEffect(() => startCoiMemorySampler(), []);
+  useEffect(() => {
+    registerStoreMemoryGauges();
+    return startCoiMemorySampler();
+  }, []);
   useWeatherForecastIngest();
   const serviceAnnouncements = useServiceAnnouncements();
   useSerialServiceListeners();

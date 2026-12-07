@@ -1,4 +1,4 @@
-import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
+import { fromBinary } from '@bufbuild/protobuf';
 import {
   Mesh,
   Mqtt,
@@ -7,7 +7,7 @@ import {
   Portnums,
   Telemetry,
 } from '@meshtastic/protobufs';
-import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt } from 'crypto';
+import { createDecipheriv, createHash, randomBytes, randomInt } from 'crypto';
 import { EventEmitter } from 'events';
 import * as mqtt from 'mqtt';
 
@@ -18,14 +18,11 @@ import {
   environmentReadingFromSnakeCase,
   sanitizeEnvironmentReading,
 } from '../shared/environmentTelemetry';
-import { computeMeshtasticChannelHash } from '../shared/meshtasticChannelHash';
 import { splitChannelPskLine } from '../shared/meshtasticChannelPskLine';
 import {
   expandMeshtasticPskAlias,
   isMeshtasticDefaultPublicPsk,
-  MESHTASTIC_DEFAULT_PUBLIC_PSK_BYTES,
 } from '../shared/meshtasticDefaultPublicPsk';
-import { truncateMeshtasticLongName } from '../shared/meshtasticLongNameLimits';
 import {
   MQTT_DEFAULT_RECONNECT_ATTEMPTS,
   MQTT_MAX_RECONNECT_ATTEMPTS,
@@ -44,6 +41,19 @@ import {
 } from '../shared/nodeNameUtils';
 import { MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG } from '../shared/reactionEmoji';
 import { sanitizeLogMessage } from './log-service';
+import {
+  buildDecodedJsonMirror,
+  buildEncryptedEnvelope,
+  buildNodeInfoDataBytes,
+  buildPositionDataBytes,
+  buildTextDataBytes,
+  buildWaypointDataBytes,
+  cipherForKey,
+  MESHTASTIC_DEFAULT_PSK,
+  MESHTASTIC_MQTT_BROADCAST_ID,
+  type MeshtasticWaypointInput,
+  portNumEnumToProtoName,
+} from './meshtastic-mqtt-envelope';
 import { forceEndMqttClient } from './mqtt-client-teardown';
 import { attachMqttLinkStats, createMqttLinkStats } from './mqtt-link-stats';
 import {
@@ -55,23 +65,8 @@ import {
 } from './mqtt-packet-limits';
 
 const { ServiceEnvelopeSchema } = MqttProto;
-const {
-  UserSchema,
-  PositionSchema,
-  DataSchema,
-  MeshPacketSchema,
-  RoutingSchema,
-  RouteDiscoverySchema,
-  WaypointSchema,
-} = Mesh;
+const { UserSchema, PositionSchema, DataSchema, RoutingSchema, RouteDiscoverySchema } = Mesh;
 const { PortNum } = Portnums;
-
-/** Static PortNum enum name lookup (built once; used for JSON mirror publishes). */
-const PORT_NUM_TO_PROTO_NAME = new Map<number, string>(
-  (Object.entries(PortNum).filter(([, v]) => typeof v === 'number') as [string, number][]).map(
-    ([name, value]) => [value, name],
-  ),
-);
 
 // Extended schema constants for additional portnum decoding
 const TelemetrySchema =
@@ -109,7 +104,7 @@ const CANDIDATE_PORTNUM_PREDICATES: Partial<Record<number, (payload: Uint8Array)
   [PortNum.DETECTION_SENSOR_APP]: (payload) => isLikelyReadableChatText(payload),
 };
 
-const DEFAULT_PSK = Buffer.from(MESHTASTIC_DEFAULT_PUBLIC_PSK_BYTES);
+const DEFAULT_PSK = MESHTASTIC_DEFAULT_PSK;
 
 /**
  * Parse a base64-encoded PSK for Meshtastic MQTT (AES-128-CTR or AES-256-CTR).
@@ -145,12 +140,7 @@ export function parsePsk(b64: string): Buffer | null {
   return null;
 }
 
-/** Meshtastic firmware: 16-byte PSK → AES-128-CTR, 32-byte → AES-256-CTR. */
-export function cipherForKey(key: Buffer): 'aes-128-ctr' | 'aes-256-ctr' {
-  if (key.length === 16) return 'aes-128-ctr';
-  if (key.length === 32) return 'aes-256-ctr';
-  throw new Error(`Invalid PSK length: ${key.length}`);
-}
+export { cipherForKey, portNumEnumToProtoName };
 
 /** Parse `ChannelName=base64`, `ChannelName@index=base64`, or bare base64 for manual MQTT channel PSK lines. */
 export function parseChannelPskLine(
@@ -203,11 +193,6 @@ export function parseMeshtasticMqttEncryptedTopicGatewayId(topic: string): strin
   if (slash === -1) return undefined;
   const gatewayId = rest.slice(slash + 1);
   return gatewayId.length > 0 ? gatewayId : undefined;
-}
-
-/** Map numeric PortNum to protobuf enum name string (e.g. TEXT_MESSAGE_APP). */
-export function portNumEnumToProtoName(portnum: number): string {
-  return PORT_NUM_TO_PROTO_NAME.get(portnum) ?? 'UNKNOWN_APP';
 }
 
 /** True when `keys` already contains `key` (constant-time Buffer compare). */
@@ -407,7 +392,7 @@ function coordWarning(lat: number, lon: number): string | null {
   return null;
 }
 
-const BROADCAST_ID = 0xffffffff >>> 0;
+const BROADCAST_ID = MESHTASTIC_MQTT_BROADCAST_ID;
 
 /** TCP/TLS/WSS + MQTT CONNACK window — shorter than MeshCore so bad brokers fail fast in UI. */
 const MESHTASTIC_MQTT_CONNECT_ACK_MS = 12_000;
@@ -687,6 +672,16 @@ export class MQTTManager extends EventEmitter {
     for (const k of this.channelKeysByName.values()) add(k);
     for (const k of this.decryptOnlyPsks) add(k);
     this.allDecryptKeys = keys;
+  }
+
+  /**
+   * PSK for publish-only feed fan-out: the explicit publish PSK, else the radio/manual channel map,
+   * else the default key. Works while the primary broker is disconnected (maps persist until the
+   * next primary `connect`).
+   */
+  resolveUplinkPsk(channelName: string, pskBase64?: string): Buffer {
+    const explicit = pskBase64 ? parsePsk(pskBase64) : null;
+    return this.resolvePskForChannel(channelName, explicit ?? undefined);
   }
 
   private resolvePskForChannel(channelName: string, explicit?: Buffer): Buffer {
@@ -1117,51 +1112,31 @@ export class MQTTManager extends EventEmitter {
     const packetId = randomInt(0, 0x100000000);
     this.seenPacketIds.set(packetId, Date.now() + DEDUP_TTL_MS);
 
-    const fromId = from >>> 0;
-    const toId = to >>> 0;
     const channelId = channel >>> 0;
-
-    const nonce = Buffer.alloc(16, 0);
-    nonce.writeUInt32LE(packetId >>> 0, 0);
-    nonce.writeUInt32LE(fromId >>> 0, 8); // firmware: fromNode at byte offset 8 (after 64-bit packetId)
     const psk = this.resolvePskForChannel(channelName, explicitPsk);
-    const cipher = createCipheriv(cipherForKey(psk), psk, nonce);
-    const encrypted = Buffer.concat([cipher.update(Buffer.from(dataBytes)), cipher.final()]);
-    const channelHash = computeMeshtasticChannelHash(channelName, psk);
-
-    const packet = create(MeshPacketSchema, {
-      from: fromId,
-      to: toId,
-      id: packetId,
-      channel: channelHash,
-      hopLimit: 3,
-      payloadVariant: { case: 'encrypted', value: encrypted },
+    const built = buildEncryptedEnvelope({
+      from,
+      to,
+      channelName,
+      psk,
+      dataBytes,
+      topicPrefix: this.currentSettings.topicPrefix,
+      packetId,
     });
-    const gatewayId = formatMeshtasticNodeId(fromId);
-    const envelope = create(ServiceEnvelopeSchema, {
-      packet,
-      channelId: channelName,
-      gatewayId,
-    });
-    const prefix = this.currentSettings.topicPrefix.endsWith('/')
-      ? this.currentSettings.topicPrefix
-      : `${this.currentSettings.topicPrefix}/`;
-    const publishTopic = `${prefix}2/e/${channelName}/${gatewayId}`;
-    const publishPayload = Buffer.from(toBinary(ServiceEnvelopeSchema, envelope));
     this.logSampledDebug(
       `mqtt-publish:${channelName}`,
-      `[Meshtastic MQTT] Publish channel="${sanitizeLogMessage(channelName)}" localSlot=${channelId} hash=${channelHash} pskBytes=${psk.length} dataBytes=${dataBytes.length} jsonMirror=${publishJsonMirror} encryptedBytes=${encrypted.length} topic="${sanitizeLogMessage(publishTopic)}"`,
+      `[Meshtastic MQTT] Publish channel="${sanitizeLogMessage(channelName)}" localSlot=${channelId} hash=${built.channelHash} pskBytes=${built.pskBytes} dataBytes=${dataBytes.length} jsonMirror=${publishJsonMirror} encryptedBytes=${built.encryptedBytes} topic="${sanitizeLogMessage(built.topic)}"`,
     );
-    this.client.publish(publishTopic, publishPayload);
+    this.client.publish(built.topic, built.payload);
 
     if (publishJsonMirror) {
       try {
         this.publishDecodedJsonMirror(
-          fromId,
-          toId,
-          channelHash,
+          from >>> 0,
+          to >>> 0,
+          built.channelHash,
           channelName,
-          gatewayId,
+          built.gatewayId,
           packetId,
           dataBytes,
         );
@@ -1180,102 +1155,6 @@ export class MQTTManager extends EventEmitter {
    * Firmware-style JSON on `/2/json/...` for MQTT monitors (cleartext — gated by publishJsonMirror).
    * Failure point: malformed decoded protobuf — skip mirror only; encrypted uplink already sent.
    */
-  private buildTextJsonMirrorPayload(
-    body: Record<string, unknown>,
-    portnum: (typeof PortNum)[keyof typeof PortNum],
-    rawData: { payload?: Uint8Array; emoji?: number; replyId?: number },
-  ): void {
-    body.type = portnum === PortNum.ALERT_APP ? 'alert' : 'text';
-    const textBytes = rawData.payload ?? new Uint8Array();
-    const textStr = new TextDecoder().decode(textBytes);
-    body.payload = this.parseDecodedJsonMirrorText(textStr);
-    if (rawData.emoji != null && rawData.emoji !== 0) body.emoji = rawData.emoji;
-    if (rawData.replyId != null && rawData.replyId !== 0) body.replyId = rawData.replyId;
-  }
-
-  private buildNodeInfoJsonMirrorPayload(body: Record<string, unknown>, payload: Uint8Array): void {
-    body.type = 'nodeinfo';
-    const user = fromBinary(UserSchema, payload);
-    body.payload = {
-      id: user.id ?? '',
-      longname: user.longName ?? '',
-      shortname: user.shortName ?? '',
-      hardware: user.hwModel ?? 0,
-      role: user.role ?? 0,
-    };
-  }
-
-  private buildPositionJsonMirrorPayload(body: Record<string, unknown>, payload: Uint8Array): void {
-    body.type = 'position';
-    const pos = fromBinary(PositionSchema, payload);
-    const p: Record<string, unknown> = {
-      latitude_i: pos.latitudeI ?? 0,
-      longitude_i: pos.longitudeI ?? 0,
-    };
-    if (pos.altitude != null) p.altitude = pos.altitude;
-    if (pos.time != null) p.time = pos.time;
-    body.payload = p;
-  }
-
-  private buildWaypointJsonMirrorPayload(body: Record<string, unknown>, payload: Uint8Array): void {
-    body.type = 'waypoint';
-    const wp = fromBinary(WaypointSchema, payload);
-    body.payload = {
-      id: wp.id ?? 0,
-      name: wp.name ?? '',
-      description: wp.description ?? '',
-      expire: wp.expire ?? 0,
-      locked_to: wp.lockedTo ?? 0,
-      latitude_i: wp.latitudeI ?? 0,
-      longitude_i: wp.longitudeI ?? 0,
-    };
-  }
-
-  private buildDecodedJsonMirrorPayload(
-    body: Record<string, unknown>,
-    portnum: (typeof PortNum)[keyof typeof PortNum],
-    rawData: {
-      portnum?: (typeof PortNum)[keyof typeof PortNum];
-      payload?: Uint8Array;
-      emoji?: number;
-      replyId?: number;
-    },
-  ): boolean {
-    if (portnum === PortNum.TEXT_MESSAGE_APP || portnum === PortNum.ALERT_APP) {
-      this.buildTextJsonMirrorPayload(body, portnum, rawData);
-      return true;
-    }
-    const payload = rawData.payload;
-    if (!payload?.length) return false;
-    if (portnum === PortNum.NODEINFO_APP) {
-      this.buildNodeInfoJsonMirrorPayload(body, payload);
-      return true;
-    }
-    if (portnum === PortNum.POSITION_APP) {
-      this.buildPositionJsonMirrorPayload(body, payload);
-      return true;
-    }
-    if (portnum === PortNum.WAYPOINT_APP) {
-      this.buildWaypointJsonMirrorPayload(body, payload);
-      return true;
-    }
-    return false;
-  }
-
-  private parseDecodedJsonMirrorText(textStr: string): unknown {
-    try {
-      const parsed: unknown = JSON.parse(textStr);
-      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) return parsed;
-      return { text: textStr };
-    } catch (e: unknown) {
-      console.debug(
-        '[main/mqtt-manager] catch:',
-        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-      );
-      return { text: textStr };
-    }
-  }
-
   private publishDecodedJsonMirror(
     fromId: number,
     toId: number,
@@ -1286,39 +1165,19 @@ export class MQTTManager extends EventEmitter {
     dataBytes: Uint8Array,
   ): void {
     if (!this.client?.connected || !this.currentSettings) return;
-
-    let rawData;
     try {
-      rawData = fromBinary(DataSchema, dataBytes);
-    } catch (e: unknown) {
-      console.debug(
-        '[main/mqtt-manager] catch:',
-        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-      );
-
-      return;
-    }
-
-    const portnum = rawData.portnum ?? PortNum.UNKNOWN_APP;
-    const prefix = this.currentSettings.topicPrefix.endsWith('/')
-      ? this.currentSettings.topicPrefix
-      : `${this.currentSettings.topicPrefix}/`;
-    const topicJson = `${prefix}2/json/${channelName}/${gatewayId}`;
-    const ts = Math.floor(Date.now() / 1000);
-
-    const body: Record<string, unknown> = {
-      id: packetId >>> 0,
-      timestamp: ts,
-      to: toId >>> 0,
-      from: fromId >>> 0,
-      channel: channelHash >>> 0,
-      sender: gatewayId,
-      portnum: portNumEnumToProtoName(portnum),
-    };
-
-    try {
-      if (!this.buildDecodedJsonMirrorPayload(body, portnum, rawData)) return;
-      this.client.publish(topicJson, JSON.stringify(body), { qos: 0 });
+      const mirror = buildDecodedJsonMirror({
+        fromId,
+        toId,
+        channelHash,
+        channelName,
+        gatewayId,
+        packetId,
+        dataBytes,
+        topicPrefix: this.currentSettings.topicPrefix,
+      });
+      if (!mirror) return;
+      this.client.publish(mirror.topic, mirror.payload, { qos: 0 });
     } catch (e) {
       console.warn(
         'mcL0252 [Meshtastic MQTT] JSON mirror encode failed:',
@@ -1350,20 +1209,13 @@ export class MQTTManager extends EventEmitter {
     const destId = destination >>> 0;
     const channelId = channel >>> 0;
 
-    const hasTapback = replyId != null && emoji != null && emoji !== 0;
-    const payloadText = hasTapback && text.trim().length === 0 ? String.fromCodePoint(emoji) : text;
-    const data = create(DataSchema, {
-      portnum: PortNum.TEXT_MESSAGE_APP,
-      payload: new TextEncoder().encode(payloadText),
-      ...(hasTapback ? { emoji: MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG } : {}),
-      ...(replyId ? { replyId } : {}),
-    });
+    const dataBytes = buildTextDataBytes({ text, emoji, replyId });
     return this.publishEncryptedData(
       fromId,
       destId,
       channelId,
       channelName,
-      toBinary(DataSchema, data),
+      dataBytes,
       publishJsonMirror,
       explicitPsk ?? undefined,
     );
@@ -1383,23 +1235,13 @@ export class MQTTManager extends EventEmitter {
     pskBase64?: string,
   ): number {
     const explicitPsk = pskBase64 ? parsePsk(pskBase64) : undefined;
-    const user = create(UserSchema, {
-      id: formatMeshtasticNodeId(from),
-      longName: truncateMeshtasticLongName(longName),
-      shortName,
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- proto3 enums are open; hardware models newer than our protobufs must pass through
-      ...(hwModel !== undefined ? { hwModel } : {}),
-    });
-    const data = create(DataSchema, {
-      portnum: PortNum.NODEINFO_APP,
-      payload: toBinary(UserSchema, user),
-    });
+    const dataBytes = buildNodeInfoDataBytes({ from, longName, shortName, hwModel });
     return this.publishEncryptedData(
       from,
       BROADCAST_ID,
       0,
       channelName,
-      toBinary(DataSchema, data),
+      dataBytes,
       publishJsonMirror,
       explicitPsk ?? undefined,
     );
@@ -1447,21 +1289,13 @@ export class MQTTManager extends EventEmitter {
     pskBase64?: string,
   ): number {
     const explicitPsk = pskBase64 ? parsePsk(pskBase64) : undefined;
-    const position = create(PositionSchema, {
-      latitudeI,
-      longitudeI,
-      ...(altitude !== undefined ? { altitude } : {}),
-    });
-    const data = create(DataSchema, {
-      portnum: PortNum.POSITION_APP,
-      payload: toBinary(PositionSchema, position),
-    });
+    const dataBytes = buildPositionDataBytes({ latitudeI, longitudeI, altitude });
     return this.publishEncryptedData(
       from,
       BROADCAST_ID,
       channel,
       channelName,
-      toBinary(DataSchema, data),
+      dataBytes,
       publishJsonMirror,
       explicitPsk ?? undefined,
     );
@@ -1475,56 +1309,18 @@ export class MQTTManager extends EventEmitter {
     to: number,
     channel: number,
     channelName: string,
-    waypoint: {
-      id: number;
-      latitudeI: number;
-      longitudeI: number;
-      name: string;
-      description?: string;
-      icon?: number;
-      lockedTo?: number;
-      expire?: number;
-      geofenceRadius?: number;
-      boundingBox?: {
-        longitudeWestI: number;
-        latitudeSouthI: number;
-        longitudeEastI: number;
-        latitudeNorthI: number;
-      };
-      notifyOnEnter?: boolean;
-      notifyOnExit?: boolean;
-      notifyFavoritesOnly?: boolean;
-    },
+    waypoint: MeshtasticWaypointInput,
     publishJsonMirror: boolean,
     pskBase64?: string,
   ): number {
     const explicitPsk = pskBase64 ? parsePsk(pskBase64) : undefined;
-    const wp = create(WaypointSchema, {
-      id: waypoint.id,
-      latitudeI: waypoint.latitudeI,
-      longitudeI: waypoint.longitudeI,
-      name: waypoint.name,
-      description: waypoint.description ?? '',
-      icon: waypoint.icon ?? 0,
-      lockedTo: waypoint.lockedTo ?? 0,
-      expire: waypoint.expire ?? 0,
-      geofenceRadius: waypoint.geofenceRadius ?? 0,
-      // Nested MessageInit — avoid importing BoundingBoxSchema into the main bundle.
-      ...(waypoint.boundingBox ? { boundingBox: waypoint.boundingBox } : {}),
-      notifyOnEnter: waypoint.notifyOnEnter === true,
-      notifyOnExit: waypoint.notifyOnExit === true,
-      notifyFavoritesOnly: waypoint.notifyFavoritesOnly === true,
-    });
-    const data = create(DataSchema, {
-      portnum: PortNum.WAYPOINT_APP,
-      payload: toBinary(WaypointSchema, wp),
-    });
+    const dataBytes = buildWaypointDataBytes(waypoint);
     return this.publishEncryptedData(
       from >>> 0,
       to >>> 0,
       channel >>> 0,
       channelName,
-      toBinary(DataSchema, data),
+      dataBytes,
       publishJsonMirror,
       explicitPsk ?? undefined,
     );

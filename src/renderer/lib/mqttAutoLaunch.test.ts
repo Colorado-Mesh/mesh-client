@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useMeshtasticMqttFeedStatusStore } from '../stores/meshtasticMqttFeedStatusStore';
 import { APP_SETTINGS_STORAGE_KEY } from './appSettingsStorage';
 import { COLORADO_MQTT_REGION_ACK_KEY } from './connectionPanelStorageMigrations';
 import { MESHCORE_IDENTITY_STORAGE_KEY, WAEV_HOST } from './letsMeshJwt';
@@ -13,6 +14,8 @@ describe('tryAutoLaunchMqtt', () => {
     localStorage.removeItem('mesh-client:mqttSettings:meshcore');
     localStorage.removeItem('mesh-client:mqttPreset:meshcore');
     localStorage.removeItem('mesh-client:mqttFeeds:meshcore');
+    localStorage.removeItem('mesh-client:mqttFeeds:meshtastic');
+    useMeshtasticMqttFeedStatusStore.getState().reset();
     localStorage.removeItem(COLORADO_MQTT_REGION_ACK_KEY);
     localStorage.removeItem(APP_SETTINGS_STORAGE_KEY);
     vi.restoreAllMocks();
@@ -47,6 +50,79 @@ describe('tryAutoLaunchMqtt', () => {
       MESHTASTIC_MQTT_SETTINGS_KEY,
       JSON.stringify({ autoLaunch: false, server: 'mqtt.meshtastic.org' }),
     );
+    const connect = vi.mocked(window.electronAPI.mqtt.connect);
+    connect.mockReset().mockResolvedValue(undefined);
+
+    await tryAutoLaunchMqtt('meshtastic');
+
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  const seedMeshtasticFeeds = (enabled: boolean[]): void => {
+    localStorage.setItem(
+      'mesh-client:mqttFeeds:meshtastic',
+      JSON.stringify({
+        version: 1,
+        feeds: enabled.map((on, i) => ({
+          id: `feed-${i}`,
+          name: `Feed ${i}`,
+          preset: 'liam',
+          enabled: on,
+          publishJsonMirror: false,
+          settings: {
+            server: 'mqtt.meshtastic.liamcottle.net',
+            port: 1883,
+            username: 'uplink',
+            topicPrefix: 'msh/US/',
+            tlsEnabled: false,
+          },
+        })),
+      }),
+    );
+  };
+
+  it('connects enabled Meshtastic feeds as publish-only even when the primary autoLaunch is off', async () => {
+    seedMeshtasticFeeds([true, false]);
+    localStorage.setItem(
+      MESHTASTIC_MQTT_SETTINGS_KEY,
+      JSON.stringify({ autoLaunch: false, server: 'mqtt.meshtastic.org' }),
+    );
+    const connect = vi.mocked(window.electronAPI.mqtt.connect);
+    connect.mockReset().mockResolvedValue(undefined);
+
+    await tryAutoLaunchMqtt('meshtastic');
+
+    expect(connect).toHaveBeenCalledOnce();
+    expect(connect.mock.calls[0][0]).toMatchObject({
+      connectionId: 'feed-0',
+      role: 'feed',
+      mqttTransportProtocol: 'meshtastic',
+      publishJsonMirror: false,
+      autoLaunch: false,
+    });
+  });
+
+  it('still starts Meshtastic feeds when the primary connect fails', async () => {
+    seedMeshtasticFeeds([true]);
+    localStorage.setItem(
+      MESHTASTIC_MQTT_SETTINGS_KEY,
+      JSON.stringify({ autoLaunch: true, server: 'mqtt.meshtastic.org' }),
+    );
+    const connect = vi.mocked(window.electronAPI.mqtt.connect);
+    connect
+      .mockReset()
+      .mockRejectedValueOnce(new Error('primary down'))
+      .mockResolvedValue(undefined);
+
+    await expect(tryAutoLaunchMqtt('meshtastic')).rejects.toThrow('primary down');
+
+    expect(connect).toHaveBeenCalledTimes(2);
+    expect(connect.mock.calls[1][0]).toMatchObject({ connectionId: 'feed-0', role: 'feed' });
+  });
+
+  it('does not replace live Meshtastic feed sessions at startup', async () => {
+    seedMeshtasticFeeds([true]);
+    useMeshtasticMqttFeedStatusStore.getState().setStatus('feed-0', 'connected');
     const connect = vi.mocked(window.electronAPI.mqtt.connect);
     connect.mockReset().mockResolvedValue(undefined);
 

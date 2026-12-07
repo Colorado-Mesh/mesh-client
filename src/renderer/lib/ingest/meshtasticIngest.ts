@@ -21,6 +21,7 @@ import {
   normalizeMeshtasticPacketId,
 } from '../meshtasticMessageDedup';
 import type { DomainEvent } from '../protocols/Protocol';
+import { MAX_SEEN_PACKET_IDS } from '../sessionMemoryCaps';
 import {
   chatMessageToMessageRecord,
   messageRecordsToChatMessages,
@@ -47,9 +48,19 @@ export interface MeshtasticIngestSession {
   isDuplicatePacket: (senderId: number, packetId: number) => boolean;
 }
 
+/**
+ * Entries are inserted once and never refreshed, so Map insertion order is timestamp order:
+ * stop at the first live entry (O(expired), not O(size) per packet) and hard-cap the size.
+ */
 function pruneSeenPackets(seen: Map<string, number>, now: number): void {
   for (const [key, ts] of seen) {
-    if (now - ts > SEEN_PACKET_TTL_MS) seen.delete(key);
+    if (now - ts <= SEEN_PACKET_TTL_MS) break;
+    seen.delete(key);
+  }
+  while (seen.size > MAX_SEEN_PACKET_IDS) {
+    const oldest = seen.keys().next();
+    if (oldest.done) break;
+    seen.delete(oldest.value);
   }
 }
 

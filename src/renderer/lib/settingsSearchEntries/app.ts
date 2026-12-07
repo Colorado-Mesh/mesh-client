@@ -1107,6 +1107,12 @@ export const appSurface: SettingsSearchSurface = {
     'appPanel.memoryHistoryDelta': 'delta fragment in indexed memory history rows',
     'appPanel.memoryEmpty': 'empty state of the indexed memory section',
     'appPanel.memoryHistory': 'history disclosure in the indexed memory section',
+    'appPanel.heapSnapshotButton': 'child action of the indexed renderer memory section',
+    'appPanel.heapSnapshotCapturing': 'busy status of the indexed heap snapshot action',
+    'appPanel.heapSnapshotDone': 'result line of the indexed heap snapshot action',
+    'appPanel.heapSnapshotReveal': 'reveal-in-folder action of the indexed heap snapshot result',
+    'appPanel.memoryGaugeRow': 'collection gauge row in the indexed memory section',
+    'appPanel.memoryGaugeRowDelta': 'collection gauge delta row in the indexed memory section',
     'appPanel.memoryProcessOnly': 'scope note under the indexed memory section',
     'appPanel.memoryProfileConstrainedNote':
       'status note when constrained memory profile is active; parent memory section is indexed',

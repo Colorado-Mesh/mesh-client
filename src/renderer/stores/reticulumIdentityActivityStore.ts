@@ -28,6 +28,17 @@ function normalizeHash(hash: string): string {
 }
 
 const ACTIVITY_BATCH_FLUSH_MS = 500;
+/** Max activity rows (one per aspect) kept per destination. */
+export const MAX_ACTIVITY_ASPECTS_PER_DESTINATION = 16;
+/** Coalesce zustand publishes: one Map clone per window instead of one per announce row. */
+const ACTIVITY_STORE_PUBLISH_MS = 250;
+
+/**
+ * Rows updated since the last publish. `getActivity` reads through this overlay so callers keep
+ * read-your-writes consistency while the (~50k entry) `byDestination` Map is cloned once per flush.
+ */
+const pendingStoreRows = new Map<string, ReticulumIdentityActivityRow[]>();
+let storePublishTimer: ReturnType<typeof setTimeout> | null = null;
 const ACTIVITY_BATCH_MAX = 50;
 /** Cap pending unknown-aspect rows while announce-bus pressure is active. */
 const ACTIVITY_STORM_UNKNOWN_PENDING_MAX = 20;
@@ -57,6 +68,48 @@ export function setReticulumAnnounceBusPressureActive(active: boolean): void {
     unknownKept += 1;
   }
   pendingActivityByKey = next;
+}
+
+/** Latest rows for a destination: unpublished overlay first, then the published store. */
+function currentRowsFor(key: string): ReticulumIdentityActivityRow[] {
+  return (
+    pendingStoreRows.get(key) ??
+    useReticulumIdentityActivityStore.getState().byDestination.get(key) ??
+    []
+  );
+}
+
+/** Merge one row into a destination list: newest first, named aspects replace `unknown`, capped. */
+function mergeActivityRow(
+  prev: readonly ReticulumIdentityActivityRow[],
+  normalized: ReticulumIdentityActivityRow,
+): ReticulumIdentityActivityRow[] {
+  const dropUnknown = normalized.aspect !== 'unknown';
+  const filtered = prev.filter(
+    (r) => r.aspect !== normalized.aspect && !(dropUnknown && r.aspect === 'unknown'),
+  );
+  return [normalized, ...filtered].slice(0, MAX_ACTIVITY_ASPECTS_PER_DESTINATION);
+}
+
+/** Publish all overlay rows to zustand in a single Map clone. */
+function publishPendingStoreRows(): void {
+  if (storePublishTimer != null) {
+    clearTimeout(storePublishTimer);
+    storePublishTimer = null;
+  }
+  if (pendingStoreRows.size === 0) return;
+  const updates = [...pendingStoreRows];
+  pendingStoreRows.clear();
+  useReticulumIdentityActivityStore.setState((s) => {
+    const next = new Map(s.byDestination);
+    for (const [key, rows] of updates) next.set(key, rows);
+    return { byDestination: trimMapToMaxSize(next, MAX_RETICULUM_IDENTITY_DESTINATIONS) };
+  });
+}
+
+function schedulePublishStoreRows(): void {
+  if (storePublishTimer != null) return;
+  storePublishTimer = setTimeout(publishPendingStoreRows, ACTIVITY_STORE_PUBLISH_MS);
 }
 
 function activityBatchKey(row: ReticulumIdentityActivityRow): string {
@@ -97,6 +150,11 @@ export function resetReticulumIdentityActivityBatchForTests(): void {
     clearTimeout(activityFlushTimer);
     activityFlushTimer = null;
   }
+  pendingStoreRows.clear();
+  if (storePublishTimer != null) {
+    clearTimeout(storePublishTimer);
+    storePublishTimer = null;
+  }
 }
 
 export const useReticulumIdentityActivityStore = create<ReticulumIdentityActivityStoreState>(
@@ -109,9 +167,10 @@ export const useReticulumIdentityActivityStore = create<ReticulumIdentityActivit
         const rows = (await window.electronAPI.db.getReticulumIdentityActivity(
           key,
         )) as ReticulumIdentityActivityRow[];
+        publishPendingStoreRows();
         set((s) => {
           const next = new Map(s.byDestination);
-          next.set(key, rows);
+          next.set(key, rows.slice(0, MAX_ACTIVITY_ASPECTS_PER_DESTINATION));
           return { byDestination: trimMapToMaxSize(next, MAX_RETICULUM_IDENTITY_DESTINATIONS) };
         });
         return rows;
@@ -128,6 +187,7 @@ export const useReticulumIdentityActivityStore = create<ReticulumIdentityActivit
         const rows = (await window.electronAPI.db.getReticulumIdentityActivityByIdentity(
           id,
         )) as ReticulumIdentityActivityRow[];
+        publishPendingStoreRows();
         set((s) => {
           const next = new Map(s.byDestination);
           for (const row of rows) {
@@ -147,11 +207,7 @@ export const useReticulumIdentityActivityStore = create<ReticulumIdentityActivit
             if (normalized.aspect === 'unknown' && hasNamedAspect) {
               continue;
             }
-            const dropUnknown = normalized.aspect !== 'unknown';
-            const filtered = prev.filter(
-              (r) => r.aspect !== normalized.aspect && !(dropUnknown && r.aspect === 'unknown'),
-            );
-            next.set(dest, [normalized, ...filtered]);
+            next.set(dest, mergeActivityRow(prev, normalized));
           }
           return { byDestination: trimMapToMaxSize(next, MAX_RETICULUM_IDENTITY_DESTINATIONS) };
         });
@@ -179,15 +235,13 @@ export const useReticulumIdentityActivityStore = create<ReticulumIdentityActivit
         destination_hash: key,
         aspect: row.aspect.slice(0, 128),
       };
+      const applyToStore = (): void => {
+        pendingStoreRows.set(key, mergeActivityRow(currentRowsFor(key), normalized));
+        schedulePublishStoreRows();
+      };
       // Announce storms: skip unknown-aspect SQLite writes; keep named aspects.
       if (announceBusPressureActive && normalized.aspect === 'unknown') {
-        set((s) => {
-          const next = new Map(s.byDestination);
-          const prev = next.get(key) ?? [];
-          const filtered = prev.filter((r) => r.aspect !== normalized.aspect);
-          next.set(key, [normalized, ...filtered]);
-          return { byDestination: trimMapToMaxSize(next, MAX_RETICULUM_IDENTITY_DESTINATIONS) };
-        });
+        applyToStore();
         return Promise.resolve();
       }
       pendingActivityByKey.set(activityBatchKey(normalized), normalized);
@@ -200,22 +254,12 @@ export const useReticulumIdentityActivityStore = create<ReticulumIdentityActivit
       } else {
         scheduleActivityFlush();
       }
-      set((s) => {
-        const next = new Map(s.byDestination);
-        const prev = next.get(key) ?? [];
-        // Named aspects replace the legacy "unknown" placeholder for this destination.
-        const dropUnknown = normalized.aspect !== 'unknown';
-        const filtered = prev.filter(
-          (r) => r.aspect !== normalized.aspect && !(dropUnknown && r.aspect === 'unknown'),
-        );
-        next.set(key, [normalized, ...filtered]);
-        return { byDestination: trimMapToMaxSize(next, MAX_RETICULUM_IDENTITY_DESTINATIONS) };
-      });
+      applyToStore();
       return Promise.resolve();
     },
 
     getActivity: (destinationHash) => {
-      return get().byDestination.get(normalizeHash(destinationHash)) ?? [];
+      return currentRowsFor(normalizeHash(destinationHash));
     },
   }),
 );

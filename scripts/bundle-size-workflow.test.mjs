@@ -308,6 +308,16 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          const heapSnapshotPad = 'x'.repeat(600);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/heap-snapshot-handlers.ts'),
+            [
+              'export function registerHeapSnapshotIpcHandlers() {',
+              `  return 'app:captureRendererHeapSnapshot ${heapSnapshotPad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
           const trayUnreadPad = 'x'.repeat(200);
           fs.writeFileSync(
             path.join(fixture, 'src/main/trayUnreadDot.ts'),
@@ -466,6 +476,17 @@ describe('always-on bundle workflow', () => {
               'export class MeshcoreMqttPool {',
               '  publishPacketPayload() {',
               `    return 'MeshcoreMqttPool publishPacketPayload ${meshcorePoolPad}';`,
+              '  }',
+              '}',
+              '',
+            ].join('\n'),
+          );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/meshtastic-mqtt-feed-pool.ts'),
+            [
+              'export class MeshtasticFeedPool {',
+              '  publish() {',
+              "    return 'MeshtasticFeedPool publish';",
               '  }',
               '}',
               '',

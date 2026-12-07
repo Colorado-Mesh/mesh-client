@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { NodeSqliteDB } from './db-compat';
 import {
+  annotateRendererMemorySample,
   exportRendererMemorySamples,
   insertRendererMemorySample,
   listRendererMemorySamples,
@@ -35,7 +36,8 @@ describe('renderer-memory-samples', () => {
         session_id TEXT,
         js_heap_bytes INTEGER,
         total_js_heap_bytes INTEGER,
-        dom_nodes INTEGER
+        dom_nodes INTEGER,
+        gauges_json TEXT
       );
     `);
     return db;
@@ -79,6 +81,7 @@ describe('renderer-memory-samples', () => {
         jsHeapBytes: null,
         totalJsHeapBytes: null,
         domNodes: null,
+        gauges: null,
       },
       {
         capturedAt: base + 1_000,
@@ -89,6 +92,7 @@ describe('renderer-memory-samples', () => {
         jsHeapBytes: 5,
         totalJsHeapBytes: 8,
         domNodes: 100,
+        gauges: null,
       },
     ]);
   });
@@ -146,6 +150,7 @@ describe('renderer-memory-samples', () => {
         jsHeapBytes: null,
         totalJsHeapBytes: null,
         domNodes: null,
+        gauges: null,
       },
       {
         capturedAt: base + 3,
@@ -156,6 +161,7 @@ describe('renderer-memory-samples', () => {
         jsHeapBytes: null,
         totalJsHeapBytes: null,
         domNodes: null,
+        gauges: null,
       },
       {
         capturedAt: base + 4,
@@ -166,6 +172,7 @@ describe('renderer-memory-samples', () => {
         jsHeapBytes: null,
         totalJsHeapBytes: null,
         domNodes: null,
+        gauges: null,
       },
     ]);
     const exported = exportRendererMemorySamples(db);
@@ -173,5 +180,51 @@ describe('renderer-memory-samples', () => {
     expect(exported.samples).toHaveLength(5);
     expect(exported.samples[0]?.bytes).toBe(100);
     expect(exported.samples.at(-1)?.bytes).toBe(104);
+  });
+
+  it('persists and returns gauges, dropping malformed persisted JSON', () => {
+    openDb();
+    const base = Date.now();
+    insertRendererMemorySample(db, {
+      captured_at: base,
+      bytes: 1,
+      source: 'user-agent',
+      app_version: null,
+      session_id: null,
+      gauges: { 'node.total': 12, 'diag.hopPoints': 340 },
+    });
+    db.prepare(
+      `INSERT INTO renderer_memory_samples (captured_at, bytes, source, gauges_json) VALUES (?, ?, ?, ?)`,
+    ).run(base + 1, 2, 'user-agent', '{not json');
+    const rows = listRendererMemorySamples(db);
+    expect(rows[0]?.gauges).toEqual({ 'node.total': 12, 'diag.hopPoints': 340 });
+    expect(rows[1]?.gauges).toBeNull();
+  });
+
+  it('annotates a main-owned auto sample once and never overwrites diagnostics', () => {
+    openDb();
+    const at = Date.now();
+    insertRendererMemorySample(db, {
+      captured_at: at,
+      bytes: 500,
+      source: 'renderer-process',
+      app_version: null,
+      session_id: null,
+    });
+    expect(
+      annotateRendererMemorySample(db, at, {
+        js_heap_bytes: 7,
+        total_js_heap_bytes: 9,
+        dom_nodes: 11,
+        gauges: { 'msg.total': 3 },
+      }),
+    ).toBe(1);
+    expect(
+      annotateRendererMemorySample(db, at, { js_heap_bytes: 99, gauges: { 'msg.total': 99 } }),
+    ).toBe(0);
+    expect(annotateRendererMemorySample(db, at + 1, { js_heap_bytes: 1 })).toBe(0);
+    const [row] = listRendererMemorySamples(db);
+    expect(row).toMatchObject({ jsHeapBytes: 7, totalJsHeapBytes: 9, domNodes: 11 });
+    expect(row?.gauges).toEqual({ 'msg.total': 3 });
   });
 });

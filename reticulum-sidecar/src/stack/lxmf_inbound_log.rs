@@ -6,6 +6,17 @@ use std::sync::Mutex;
 /// Cap for recent inbound LXMF payloads retained for catch-up.
 pub const MAX_LXMF_INBOUND_LOG: usize = 200;
 
+/// Result of [`LxmfInboundBuffer::push`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum InboundPushOutcome {
+    /// Stored; carries the payload stamped with `ring_seq`.
+    Accepted(serde_json::Value),
+    /// `message_hash` already in the ring — a redelivery the clients already received.
+    Duplicate,
+    /// A buffer lock was poisoned; the row was not stored (callers should still emit it).
+    Unavailable,
+}
+
 #[derive(Debug)]
 pub struct LxmfInboundBuffer {
     max: usize,
@@ -25,10 +36,11 @@ impl LxmfInboundBuffer {
 
     /// Push an inbound `lxmf_message` payload. Dedupes by `message_hash` when present.
     /// Stamps a monotonic opaque `ring_seq` on accepted rows for catch-up cursors.
-    /// Returns the stamped payload when accepted, or `None` when deduped / lock failed.
-    pub fn push(&self, mut payload: serde_json::Value) -> Option<serde_json::Value> {
+    /// Returns [`InboundPushOutcome::Accepted`] with the stamped payload, `Duplicate` when the
+    /// hash is already buffered, or `Unavailable` when a lock was poisoned.
+    pub fn push(&self, mut payload: serde_json::Value) -> InboundPushOutcome {
         let Ok(mut buf) = self.inner.lock() else {
-            return None;
+            return InboundPushOutcome::Unavailable;
         };
         if let Some(hash) = payload
             .get("message_hash")
@@ -40,10 +52,10 @@ impl LxmfInboundBuffer {
                     .is_some_and(|h| h.eq_ignore_ascii_case(hash))
             })
         {
-            return None;
+            return InboundPushOutcome::Duplicate;
         }
         let Ok(mut next) = self.next_seq.lock() else {
-            return None;
+            return InboundPushOutcome::Unavailable;
         };
         let seq = *next;
         *next = next.saturating_add(1);
@@ -55,7 +67,7 @@ impl LxmfInboundBuffer {
             buf.pop_front();
         }
         buf.push_back(payload.clone());
-        Some(payload)
+        InboundPushOutcome::Accepted(payload)
     }
 
     pub fn len(&self) -> usize {
@@ -133,6 +145,13 @@ fn after_catch_up_cursor(
 mod tests {
     use super::*;
 
+    fn accepted(outcome: InboundPushOutcome) -> serde_json::Value {
+        match outcome {
+            InboundPushOutcome::Accepted(row) => row,
+            other => panic!("expected Accepted, got {other:?}"),
+        }
+    }
+
     fn msg(hash: &str, ts: i64, text: &str) -> serde_json::Value {
         serde_json::json!({
             "message_hash": hash,
@@ -146,10 +165,22 @@ mod tests {
     #[test]
     fn ring_evicts_oldest_and_dedupes_hash() {
         let buf = LxmfInboundBuffer::new(2);
-        assert!(buf.push(msg("h1", 1, "a")).is_some());
-        assert!(buf.push(msg("h2", 2, "b")).is_some());
-        assert!(buf.push(msg("h1", 1, "a-dup")).is_none());
-        assert!(buf.push(msg("h3", 3, "c")).is_some());
+        assert!(matches!(
+            buf.push(msg("h1", 1, "a")),
+            InboundPushOutcome::Accepted(_)
+        ));
+        assert!(matches!(
+            buf.push(msg("h2", 2, "b")),
+            InboundPushOutcome::Accepted(_)
+        ));
+        assert_eq!(
+            buf.push(msg("h1", 1, "a-dup")),
+            InboundPushOutcome::Duplicate
+        );
+        assert!(matches!(
+            buf.push(msg("h3", 3, "c")),
+            InboundPushOutcome::Accepted(_)
+        ));
         let rows = buf.snapshot(None, None, 10);
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0]["message_hash"], "h2");
@@ -191,8 +222,8 @@ mod tests {
     #[test]
     fn same_ms_twins_recoverable_via_ring_seq_cursor() {
         let buf = LxmfInboundBuffer::new(10);
-        let a = buf.push(msg("h_a", 200, "a")).expect("accepted");
-        let b = buf.push(msg("h_b", 200, "b")).expect("accepted");
+        let a = accepted(buf.push(msg("h_a", 200, "a")));
+        let b = accepted(buf.push(msg("h_b", 200, "b")));
         let seq_a = a["ring_seq"].as_u64().expect("seq a");
         let seq_b = b["ring_seq"].as_u64().expect("seq b");
         assert!(seq_b > seq_a);
@@ -215,9 +246,43 @@ mod tests {
     #[test]
     fn push_stamps_monotonic_ring_seq_on_accepted_rows() {
         let buf = LxmfInboundBuffer::new(10);
-        let a = buf.push(msg("h1", 1, "a")).expect("a");
-        let b = buf.push(msg("h2", 2, "b")).expect("b");
+        let a = accepted(buf.push(msg("h1", 1, "a")));
+        let b = accepted(buf.push(msg("h2", 2, "b")));
         assert_eq!(a["ring_seq"], 1);
         assert_eq!(b["ring_seq"], 2);
+    }
+
+    #[test]
+    fn duplicate_hash_match_is_case_insensitive_and_does_not_consume_a_seq() {
+        let buf = LxmfInboundBuffer::new(10);
+        accepted(buf.push(msg("AbCd", 1, "a")));
+        assert_eq!(
+            buf.push(msg("abcd", 2, "again")),
+            InboundPushOutcome::Duplicate
+        );
+        let next = accepted(buf.push(msg("h2", 3, "b")));
+        assert_eq!(next["ring_seq"], 2);
+        assert_eq!(buf.len(), 2);
+    }
+
+    #[test]
+    fn rows_without_a_hash_are_never_duplicates() {
+        let buf = LxmfInboundBuffer::new(10);
+        let no_hash = serde_json::json!({ "timestamp": 1, "text": "x" });
+        accepted(buf.push(no_hash.clone()));
+        accepted(buf.push(no_hash));
+        assert_eq!(buf.len(), 2);
+    }
+
+    #[test]
+    fn poisoned_lock_reports_unavailable() {
+        let buf = std::sync::Arc::new(LxmfInboundBuffer::new(10));
+        let poisoner = std::sync::Arc::clone(&buf);
+        let _ = std::thread::spawn(move || {
+            let _guard = poisoner.inner.lock().expect("lock");
+            panic!("poison");
+        })
+        .join();
+        assert_eq!(buf.push(msg("h1", 1, "a")), InboundPushOutcome::Unavailable);
     }
 }

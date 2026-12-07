@@ -12,6 +12,7 @@ import {
   createBleReconnectExhaustLatch,
   shouldSkipBleReconnectAfterExhaustion,
 } from '../lib/bleReconnectExhaustLatch';
+import { reconnectBleWithScan } from '../lib/bleReconnectHelper';
 import { attachTypedPacketListener } from '../lib/drivers/attachTypedPacketListener';
 import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import { errLikeToLogString } from '../lib/errLikeToLogString';
@@ -37,6 +38,7 @@ import { resolveMeshcomContactIdentity } from '../lib/meshcom/meshcomContactIden
 import { parseMeshcomContactsImport } from '../lib/meshcom/meshcomContactImport';
 import type { MeshcomDeviceSettingsSnapshot } from '../lib/meshcom/meshcomDeviceSettings';
 import { meshcomHwLabel } from '../lib/meshcom/meshcomHwIds';
+import { isMeshcomLinkUsable } from '../lib/meshcom/meshcomLinkUsable';
 import {
   clearMeshcomLocallyDeletedContact,
   markMeshcomLocallyDeletedContact,
@@ -543,12 +545,22 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     if ((type !== 'serial' && type !== 'ble') || !isMeshcomAutoSettimeEnabled()) return;
     const handle = connectionDriver.getHandle(identityIdRef.current) as MeshComDeviceHandle | null;
     if (!handle) return;
+    if (!isMeshcomLinkUsable(identityIdRef.current)) {
+      console.debug('[useMeshcomRuntime] auto settime skipped — link not connected');
+      return;
+    }
     try {
       const { buildMeshcomSettimeCommand, sendMeshcomDeviceCommand } =
         await import('../lib/meshcom/meshcomDeviceCommands');
       const result = await sendMeshcomDeviceCommand(handle, buildMeshcomSettimeCommand());
       console.debug('[useMeshcomRuntime] auto settime ' + result.command);
     } catch (e) {
+      if (!isMeshcomLinkUsable(identityIdRef.current)) {
+        console.debug(
+          '[useMeshcomRuntime] auto settime aborted by link loss ' + errLikeToLogString(e),
+        );
+        return;
+      }
       console.warn('mcL1179 [useMeshcomRuntime] auto settime failed ' + errLikeToLogString(e));
     }
   }, []);
@@ -1213,18 +1225,33 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         if (rfOpenGenerationRef.current !== generation) {
           throw new Error('MeshCom reconnect superseded before open');
         }
-        const opened = await openMeshComTransport(params.rfType, {
-          blePeripheralId: params.blePeripheralId,
-          host:
-            params.rfType === 'udp' ||
-            params.rfType === 'tcp' ||
-            params.rfType === 'http' ||
-            params.rfType === 'netconsole'
-              ? resolveHost(params.httpAddress)
-              : undefined,
-          portSignature: params.rfType === 'serial' ? params.serialPortId : undefined,
-          allowPortPicker: params.rfType === 'serial' ? false : undefined,
-        });
+        const openTransport = (blePeripheralId?: string) =>
+          openMeshComTransport(params.rfType, {
+            blePeripheralId,
+            host:
+              params.rfType === 'udp' ||
+              params.rfType === 'tcp' ||
+              params.rfType === 'http' ||
+              params.rfType === 'netconsole'
+                ? resolveHost(params.httpAddress)
+                : undefined,
+            portSignature: params.rfType === 'serial' ? params.serialPortId : undefined,
+            allowPortPicker: params.rfType === 'serial' ? false : undefined,
+          });
+        let opened: Awaited<ReturnType<typeof openTransport>>;
+        const storedBleId = params.blePeripheralId;
+        if (params.rfType === 'ble' && storedBleId) {
+          // Same BLE reconnect path as MeshCore/Meshtastic: discovery-first scan, then rescan when
+          // the peripheral is "not found - scan first" instead of burning the attempt budget.
+          const bleResult: { opened?: Awaited<ReturnType<typeof openTransport>> } = {};
+          await reconnectBleWithScan('meshcom', storedBleId, async (resolvedId) => {
+            bleResult.opened = await openTransport(resolvedId ?? storedBleId);
+          });
+          if (!bleResult.opened) throw new Error('MeshCom BLE reconnect produced no transport');
+          opened = bleResult.opened;
+        } else {
+          opened = await openTransport(params.blePeripheralId);
+        }
         openedTransportId = opened.transportId;
         if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
           throw new Error('MeshCom reconnect superseded after open');

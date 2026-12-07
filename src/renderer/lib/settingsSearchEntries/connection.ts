@@ -245,6 +245,14 @@ const connectionEntries: readonly SettingSearchEntry[] = [
     visible: hasMeshcoreMqtt,
   },
   {
+    id: 'connection.mqtt.meshtasticFeeds',
+    slot: 'Connection',
+    labelKey: 'connectionPanel.mqttFeeds.title',
+    sectionKey: MQTT,
+    keywords: ['mqtt', 'liam', 'map', 'uplink', 'feed', 'broker', 'multiple brokers', 'publish'],
+    visible: hasMeshtasticMqtt,
+  },
+  {
     id: 'connection.mqtt.meshcoreFeedName',
     slot: 'Connection',
     labelKey: 'connectionPanel.meshcoreFeeds.nameLabel',
@@ -320,7 +328,10 @@ const connectionEntries: readonly SettingSearchEntry[] = [
 
 export const connectionSurface: SettingsSearchSurface = {
   entries: connectionEntries,
-  files: [{ path: 'src/renderer/components/ConnectionPanel.tsx', sweepAllKeys: true }],
+  files: [
+    { path: 'src/renderer/components/ConnectionPanel.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/MeshtasticMqttFeedsSection.tsx', sweepAllKeys: true },
+  ],
   exempt: {
     'meshcom.extUdpHint': 'help text under the indexed MeshCom host field',
     'meshcom.kissTcpHint': 'help text under the indexed MeshCom host field',
@@ -397,6 +408,8 @@ export const connectionSurface: SettingsSearchSurface = {
     'connectionPanel.meshcoreMqttIdentity.*': 'MQTT signing identity status and errors',
     'connectionPanel.meshcoreFeeds.*':
       'feed list status/action labels and accessible names of the indexed feed editor',
+    'connectionPanel.mqttFeeds.*':
+      'publish-only feed list status/action labels and editor fields under the indexed feeds section',
     'connectionPanel.wsRequired': 'suffix note on the indexed WebSocket toggle',
     'connectionPanel.windowsMdnsNote': 'Windows note under the indexed device address',
     'mqttProfiles.noneSelected': 'option label of the indexed saved-profile select',

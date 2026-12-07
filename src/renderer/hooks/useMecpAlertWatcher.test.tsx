@@ -26,7 +26,7 @@ import {
 } from '@/renderer/stores/messageStore';
 import type { SavedMessage } from '@/shared/electron-api.types';
 
-import { useMecpAlertWatcher } from './useMecpAlertWatcher';
+import { pruneMecpDedupSets, useMecpAlertWatcher } from './useMecpAlertWatcher';
 
 const appendReceived = vi.fn().mockResolvedValue({ ok: true });
 const triggerMecpAlert = vi.fn();
@@ -692,5 +692,32 @@ describe('useMecpAlertWatcher', () => {
     const onBlock = notifyMecpAlertsSuppressed.mock.calls[0]?.[2] as () => void;
     onBlock();
     expect(useMecpBlockStore.getState().blocked['meshtastic:9']).toBeDefined();
+  });
+});
+
+describe('pruneMecpDedupSets', () => {
+  it('is a no-op while under the cap', () => {
+    const seen = new Set(['a', 'b']);
+    const alerted = new Set(['a']);
+    pruneMecpDedupSets(seen, alerted, new Set(), 10);
+    expect([...seen]).toEqual(['a', 'b']);
+    expect([...alerted]).toEqual(['a']);
+  });
+
+  it('drops keys whose message left memory once over the cap, keeping live ones', () => {
+    const seen = new Set(['a', 'b', 'c', 'd']);
+    const alerted = new Set(['a', 'd']);
+    pruneMecpDedupSets(seen, alerted, new Set(['c', 'd']), 3);
+    expect([...seen]).toEqual(['c', 'd']);
+    expect([...alerted]).toEqual(['d']);
+  });
+
+  it('never evicts a key whose message is still live, even above the cap', () => {
+    const live = new Set(['a', 'b', 'c', 'd', 'e']);
+    const seen = new Set(live);
+    const alerted = new Set(['a', 'e']);
+    pruneMecpDedupSets(seen, alerted, live, 3);
+    expect([...seen]).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect([...alerted]).toEqual(['a', 'e']);
   });
 });

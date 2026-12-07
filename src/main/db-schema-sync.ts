@@ -429,7 +429,8 @@ export const CANONICAL_TABLES_DDL = `
         session_id TEXT,
         js_heap_bytes INTEGER,
         total_js_heap_bytes INTEGER,
-        dom_nodes INTEGER
+        dom_nodes INTEGER,
+        gauges_json TEXT
       );
 
       CREATE TABLE IF NOT EXISTS wardrive_sessions (
@@ -803,6 +804,7 @@ export const DESIRED_COLUMNS: Readonly<Record<string, Readonly<Record<string, st
     js_heap_bytes: 'INTEGER',
     total_js_heap_bytes: 'INTEGER',
     dom_nodes: 'INTEGER',
+    gauges_json: 'TEXT',
   },
   scheduled_broadcasts: {
     label: "TEXT NOT NULL DEFAULT ''",

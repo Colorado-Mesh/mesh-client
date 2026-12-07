@@ -55,6 +55,8 @@ function resolveMqttUplink(
   channelIndex: number,
   deps: MeshtasticRouterSideEffectsDeps,
 ): ReturnType<typeof resolveMeshtasticMqttPublishFieldsForChannel> | undefined {
+  // Relaying other nodes' RF packets stays on the primary broker: publish-only feeds are public-map
+  // endpoints and only ever receive this node's own packets (see `primaryOnly` below).
   if (deps.getMqttStatus() !== 'connected') return undefined;
   const channelConfigs = deps.getChannelConfigs();
   if (!channelConfigs.find((config) => config.index === channelIndex)?.uplinkEnabled) {
@@ -87,6 +89,7 @@ function uplinkTextToMqtt(
       channelName: uplink.channelName,
       pskBase64: uplink.pskBase64,
       publishJsonMirror: uplink.publishJsonMirror,
+      primaryOnly: true,
     })
     .then((packetId) => {
       deps.registerMqttEchoPacketId(message.from, packetId);
@@ -147,6 +150,7 @@ function uplinkWaypointToMqtt(
       channelName: uplink.channelName,
       pskBase64: uplink.pskBase64,
       publishJsonMirror: uplink.publishJsonMirror,
+      primaryOnly: true,
       waypoint: {
         id: waypoint.id,
         latitudeI: waypoint.latitudeI ?? 0,

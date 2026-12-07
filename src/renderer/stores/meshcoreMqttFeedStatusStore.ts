@@ -1,38 +1,8 @@
-import { create } from 'zustand';
-
 import type { MQTTStatus } from '../lib/types';
+import { createMqttFeedStatusStore } from './mqttFeedStatusStore';
 
 /** Per-connection MeshCore MQTT status (chat + analyzer feeds), keyed by connection id. */
-export interface MeshcoreMqttFeedStatusState {
-  statuses: Record<string, MQTTStatus>;
-  setStatus: (connectionId: string, status: MQTTStatus) => void;
-  clear: (connectionId: string) => void;
-  reset: () => void;
-}
-
-export const useMeshcoreMqttFeedStatusStore = create<MeshcoreMqttFeedStatusState>((set) => ({
-  statuses: {},
-  setStatus: (connectionId, status) => {
-    set((state) =>
-      state.statuses[connectionId] === status
-        ? state
-        : { statuses: { ...state.statuses, [connectionId]: status } },
-    );
-  },
-  clear: (connectionId) => {
-    set((state) => {
-      if (!(connectionId in state.statuses)) return state;
-      return {
-        statuses: Object.fromEntries(
-          Object.entries(state.statuses).filter(([id]) => id !== connectionId),
-        ),
-      };
-    });
-  },
-  reset: () => {
-    set({ statuses: {} });
-  },
-}));
+export const useMeshcoreMqttFeedStatusStore = createMqttFeedStatusStore();
 
 /**
  * Status-bar aggregate: connected if any broker is up, then connecting, then error. Chat send

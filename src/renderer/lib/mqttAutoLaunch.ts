@@ -1,6 +1,7 @@
 import { MESHCORE_MQTT_CHAT_CONNECTION_ID } from '@/shared/meshcoreMqttConnections';
 
 import { useMeshcoreMqttFeedStatusStore } from '../stores/meshcoreMqttFeedStatusStore';
+import { useMeshtasticMqttFeedStatusStore } from '../stores/meshtasticMqttFeedStatusStore';
 import { meshcoreMqttNeedsColoradoRegionAck } from './connectionPanelStorageMigrations';
 import { loadHiddenProtocols } from './enabledProtocols';
 import { errLikeToLogString } from './errLikeToLogString';
@@ -9,6 +10,7 @@ import { readMeshcomMqttSettingsFromStorage } from './meshcomMqttSettingsStorage
 import { hasEnabledMeshcoreMqttFeed } from './meshcoreMqttFeedFlags';
 import { readStoredMeshcoreMqttPreset, usesMeshcoreDeviceSigningMqtt } from './meshcoreMqttPresets';
 import { readMeshcoreMqttSettingsFromStorage } from './meshcoreMqttSettingsStorage';
+import { hasEnabledMeshtasticMqttFeed } from './meshtasticMqttFeedFlags';
 import { readMeshtasticMqttSettingsFromStorage } from './meshtasticMqttSettingsStorage';
 import { MESHTASTIC_OFFICIAL_PRESET_DEFAULTS } from './meshtasticMqttTlsMigration';
 import type { MeshProtocol, MQTTSettings } from './types';
@@ -33,6 +35,25 @@ export function shouldAutoLaunchMeshcoreMqttAtStartup(): boolean {
   return Boolean(settings.password.trim());
 }
 
+/** Connect enabled Meshtastic publish-only feeds. Modules load lazily to stay out of the App chunk. */
+async function startEnabledMeshtasticFeeds(): Promise<void> {
+  if (!hasEnabledMeshtasticMqttFeed()) return;
+  const [{ connectEnabledMeshtasticMqttFeeds }, { loadMeshtasticMqttFeeds }] = await Promise.all([
+    import('./meshtasticMqttFeedConnect'),
+    import('./meshtasticMqttFeeds'),
+  ]);
+  const statuses = useMeshtasticMqttFeedStatusStore.getState().statuses;
+  // Do not replace live sessions during startup; error/disconnected feeds still get a try.
+  const pending = loadMeshtasticMqttFeeds().filter(
+    (feed) =>
+      feed.enabled && statuses[feed.id] !== 'connected' && statuses[feed.id] !== 'connecting',
+  );
+  const { failures } = await connectEnabledMeshtasticMqttFeeds(pending);
+  if (failures.length > 0) {
+    console.warn(`mcL1588 [App] ${failures.length} Meshtastic MQTT feed(s) failed to auto-launch`);
+  }
+}
+
 /** Connect MQTT for `prot` when `autoLaunch` is enabled in persisted settings. */
 export async function tryAutoLaunchMqtt(prot: MeshProtocol): Promise<void> {
   if (prot === 'reticulum') return;
@@ -42,18 +63,24 @@ export async function tryAutoLaunchMqtt(prot: MeshProtocol): Promise<void> {
   }
 
   if (prot !== 'meshcore') {
-    const settings =
-      prot === 'meshcom'
-        ? readMeshcomMqttSettingsFromStorage()
-        : readMeshtasticMqttSettingsFromStorage();
-    if (!settings.autoLaunch) return;
-    const base =
-      prot === 'meshtastic' ? { ...MESHTASTIC_OFFICIAL_PRESET_DEFAULTS, ...settings } : settings;
-    const connectSettings: MQTTSettings = {
-      ...base,
-      mqttTransportProtocol: prot === 'meshcom' ? 'meshcom' : 'meshtastic',
-    };
-    await window.electronAPI.mqtt.connect(connectSettings);
+    try {
+      const settings =
+        prot === 'meshcom'
+          ? readMeshcomMqttSettingsFromStorage()
+          : readMeshtasticMqttSettingsFromStorage();
+      if (!settings.autoLaunch) return;
+      const base =
+        prot === 'meshtastic' ? { ...MESHTASTIC_OFFICIAL_PRESET_DEFAULTS, ...settings } : settings;
+      const connectSettings: MQTTSettings = {
+        ...base,
+        mqttTransportProtocol: prot === 'meshcom' ? 'meshcom' : 'meshtastic',
+      };
+      await window.electronAPI.mqtt.connect(connectSettings);
+    } finally {
+      // Meshtastic uplink feeds start independently of the primary broker's auto-launch toggle
+      // (`enabled` is their auto-connect switch), so a primary failure never blocks them.
+      if (prot === 'meshtastic') await startEnabledMeshtasticFeeds();
+    }
     return;
   }
 

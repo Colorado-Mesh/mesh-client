@@ -37,6 +37,7 @@ import {
   validateMeshtasticMqttModuleApply,
 } from '@/renderer/lib/meshtastic/meshtasticMqttModuleApply';
 import { validateMeshtasticSerialModuleApply } from '@/renderer/lib/meshtastic/meshtasticSerialModuleApply';
+import { MESHTASTIC_LIAM_1883 } from '@/renderer/lib/meshtasticMqttFeedPresets';
 import type { ConfigTargetContext } from '@/renderer/lib/types';
 import { useTemperatureUnitStore } from '@/renderer/stores/temperatureUnitStore';
 import { MESHTASTIC_MODULES_DOCS_URL } from '@/shared/docsSite';
@@ -62,6 +63,7 @@ import {
   StatusOnlySection,
 } from './moduleConfigControls';
 import { useToast } from './Toast';
+import { Button } from './ui/Button';
 import { DocsSiteLink } from './ui/DocsSiteLink';
 import { SELECT_BOX_CLASS, TEXTAREA_BOX_SM_CLASS } from './ui/formClasses';
 
@@ -793,6 +795,17 @@ export default function ModulePanel({
     });
   };
 
+  /** Fills the form with Liam Cottle's map uplink settings; nothing is sent until Apply. */
+  const applyLiamMapMqttSettings = () => {
+    setMqttEnabled(true);
+    setMqttAddress(MESHTASTIC_LIAM_1883.server);
+    setMqttUsername(MESHTASTIC_LIAM_1883.username ?? '');
+    setMqttPassword(MESHTASTIC_LIAM_1883.password);
+    setMqttEncryption(true);
+    setMqttJson(false);
+    setMqttTls(false);
+  };
+
   const validateMqttRelayBeforeApply = (): string | null => {
     const merged = buildMeshtasticMqttModuleApplyValue(mqttCfg, buildMqttUiValues(), deviceNetwork);
     return validateMeshtasticMqttModuleApply(merged, t, deviceNetwork);
@@ -916,6 +929,17 @@ export default function ModulePanel({
           onChange={setMqttTls}
           disabled={disabled || !mqttEnabled}
         />
+        <div className="space-y-1" data-setting-anchor="modules.mqttRelay.liamPreset">
+          <Button
+            size="sm"
+            disabled={disabled}
+            aria-label={t('modulePanel.fields.applyLiamMapSettingsAria')}
+            onClick={applyLiamMapMqttSettings}
+          >
+            {t('modulePanel.fields.applyLiamMapSettings')}
+          </Button>
+          <p className="text-muted text-xs">{t('modulePanel.fields.applyLiamMapSettingsDesc')}</p>
+        </div>
       </ModuleSection>
 
       {/* ═══ Map Report (MQTT module fields) ═══ */}

@@ -256,6 +256,9 @@ describe('esbuild-main-build', () => {
       expect(connectionPreflightBytes.toString('utf8')).toContain(
         'registerConnectionPreflightIpcHandlers',
       );
+      const heapSnapshotBytes = fs.readFileSync(path.join(tempDir, 'heap-snapshot-handlers.js'));
+      expect(heapSnapshotBytes.length).toBeGreaterThan(500);
+      expect(heapSnapshotBytes.toString('utf8')).toContain('registerHeapSnapshotIpcHandlers');
       const beaconBytes = fs.readFileSync(path.join(tempDir, 'beacon-handlers.js'));
       expect(beaconBytes.length).toBeGreaterThan(500);
       expect(beaconBytes.toString('utf8')).toContain('registerBeaconIpcHandlers');
@@ -334,6 +337,11 @@ describe('esbuild-main-build', () => {
       expect(meshcoreMqttPoolBytes.length).toBeGreaterThan(500);
       expect(meshcoreMqttPoolBytes.toString('utf8')).toContain('MeshcoreMqttPool');
       expect(meshcoreMqttPoolBytes.toString('utf8')).toContain('publishPacketPayload');
+      const meshtasticFeedPoolBytes = fs.readFileSync(
+        path.join(tempDir, 'meshtastic-mqtt-feed-pool.js'),
+      );
+      expect(meshtasticFeedPoolBytes.length).toBeGreaterThan(200);
+      expect(meshtasticFeedPoolBytes.toString('utf8')).toContain('MeshtasticFeedPool');
       // Adapter (+ MeshCom MQTT) contributes bytes to the sibling metafile, not index.js.
       const poolMeta = JSON.parse(
         fs.readFileSync(path.join(tempDir, 'meshcore-mqtt-pool.meta.json'), 'utf8'),

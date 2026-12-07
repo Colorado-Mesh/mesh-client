@@ -10,6 +10,7 @@ function setup({
   visible = true,
   jsHeap,
   domNodes,
+  gauges,
 }: {
   isolated?: boolean;
   supported?: boolean;
@@ -17,6 +18,7 @@ function setup({
   visible?: boolean;
   jsHeap?: { used: number; total: number };
   domNodes?: number;
+  gauges?: Record<string, number>;
 } = {}) {
   const measure = vi.fn<() => Promise<{ bytes: number }>>().mockResolvedValue({ bytes: 100 });
   const measureProcess = vi
@@ -31,6 +33,7 @@ function setup({
     getProcessMeasure: () => (processSupported ? measureProcess : undefined),
     getJsHeap: jsHeap ? () => jsHeap : undefined,
     getDomNodeCount: domNodes != null ? () => domNodes : undefined,
+    getGauges: gauges ? () => gauges : undefined,
     isVisible: () => visible,
     onAutoSample: (listener) => {
       onAuto = listener;
@@ -336,5 +339,22 @@ describe('COI renderer memory sampler', () => {
       expect(await sampler.sampleNow()).toBeNull();
       expect(sampler.getSnapshot()).toMatchObject({ failed: true, samples: [] });
     });
+  });
+
+  it('attaches collection gauges to manual and main auto samples', async () => {
+    const gauges = { 'node.total': 12, 'diag.hopPoints': 340 };
+    const { sampler, pushAuto } = setup({ gauges });
+    const stop = sampler.start();
+    const manual = await sampler.sampleNow();
+    expect(manual?.gauges).toEqual(gauges);
+    pushAuto({ at: 5_000, bytes: 2048, source: 'renderer-process' });
+    expect(sampler.getSnapshot().samples.at(-1)?.gauges).toEqual(gauges);
+    stop();
+  });
+
+  it('omits gauges when none are registered', async () => {
+    const { sampler } = setup({ gauges: {} });
+    const manual = await sampler.sampleNow();
+    expect(manual?.gauges).toBeUndefined();
   });
 });

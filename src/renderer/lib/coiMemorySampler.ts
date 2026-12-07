@@ -1,6 +1,7 @@
 import type { ElectronAPI } from '@/shared/electron-api.types';
 
 import { errLikeToLogString } from './errLikeToLogString';
+import { collectMemoryGauges } from './memoryGaugeRegistry';
 
 export const COI_MEMORY_MAX_SAMPLES = 24;
 
@@ -11,6 +12,8 @@ export interface CoiMemorySample {
   jsHeapBytes?: number;
   totalJsHeapBytes?: number;
   domNodes?: number;
+  /** Count-only gauges for retained collections (see memoryGaugeRegistry). */
+  gauges?: Record<string, number>;
 }
 
 export interface CoiMemorySnapshot {
@@ -35,6 +38,7 @@ export interface MemorySamplerEnvironment {
   getProcessMeasure?: () => (() => Promise<{ bytes: number }>) | undefined;
   getJsHeap?: () => { used: number; total: number } | undefined;
   getDomNodeCount?: () => number;
+  getGauges?: () => Record<string, number>;
   isVisible: () => boolean;
   /** Main-owned start + 2h process samples; do not re-persist (main already wrote SQLite). */
   onAutoSample?: (listener: (sample: CoiMemorySample) => void) => () => void;
@@ -74,6 +78,7 @@ export function createCoiMemorySampler(environment: MemorySamplerEnvironment) {
   function attachDiagnostics(sample: CoiMemorySample): CoiMemorySample {
     const heap = environment.getJsHeap?.();
     const domNodes = environment.getDomNodeCount?.();
+    const gauges = environment.getGauges?.();
     const next: CoiMemorySample = { ...sample };
     if (
       heap &&
@@ -87,6 +92,9 @@ export function createCoiMemorySampler(environment: MemorySamplerEnvironment) {
     }
     if (typeof domNodes === 'number' && Number.isFinite(domNodes) && domNodes >= 0) {
       next.domNodes = Math.trunc(domNodes);
+    }
+    if (gauges && Object.keys(gauges).length > 0) {
+      next.gauges = gauges;
     }
     return next;
   }
@@ -111,13 +119,14 @@ export function createCoiMemorySampler(environment: MemorySamplerEnvironment) {
     ) {
       return;
     }
-    appendSample(
-      attachDiagnostics({
-        at: sample.at,
-        bytes: sample.bytes,
-        source: sample.source ?? 'renderer-process',
-      }),
-    );
+    const enriched = attachDiagnostics({
+      at: sample.at,
+      bytes: sample.bytes,
+      source: sample.source ?? 'renderer-process',
+    });
+    appendSample(enriched);
+    // Main persisted the working set only; add JS heap / DOM / gauges to that row.
+    annotatePersistedSample(enriched);
   }
 
   function sampleNow(): Promise<CoiMemorySample | null> {
@@ -247,8 +256,27 @@ function persistRendererMemorySample(sample: CoiMemorySample): void {
     jsHeapBytes: sample.jsHeapBytes,
     totalJsHeapBytes: sample.totalJsHeapBytes,
     domNodes: sample.domNodes,
+    gauges: sample.gauges,
   }).catch((error: unknown) => {
     console.warn('mcL0803 [coiMemorySampler] persist failed ' + errLikeToLogString(error));
+  });
+}
+
+/** Attach renderer-only diagnostics to a row main already persisted (auto samples). */
+function annotatePersistedSample(sample: CoiMemorySample): void {
+  if (typeof window === 'undefined') return;
+  const annotate = (window as { electronAPI?: ElectronAPI }).electronAPI?.db
+    .annotateRendererMemorySample;
+  if (!annotate) return;
+  if (sample.jsHeapBytes === undefined && sample.gauges === undefined) return;
+  void annotate({
+    capturedAt: sample.at,
+    jsHeapBytes: sample.jsHeapBytes,
+    totalJsHeapBytes: sample.totalJsHeapBytes,
+    domNodes: sample.domNodes,
+    gauges: sample.gauges,
+  }).catch((error: unknown) => {
+    console.debug('[coiMemorySampler] annotate failed ' + errLikeToLogString(error));
   });
 }
 
@@ -295,6 +323,7 @@ const sampler = createCoiMemorySampler({
     if (typeof document === 'undefined') return 0;
     return document.querySelectorAll('*').length;
   },
+  getGauges: collectMemoryGauges,
   isVisible: () => !document.hidden,
   onAutoSample: subscribeMainAutoSamples,
   now: () => Date.now(),

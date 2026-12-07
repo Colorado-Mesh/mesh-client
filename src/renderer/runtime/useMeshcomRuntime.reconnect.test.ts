@@ -20,6 +20,23 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     expect(body).not.toContain('MESHCOM_RECONNECT_MAX_ATTEMPTS');
   });
 
+  it('routes BLE reconnect opens through reconnectBleWithScan (MeshCore/Meshtastic parity)', () => {
+    const body = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptMeshcomReconnect');
+    expect(body).toMatch(
+      /params\.rfType === 'ble' && storedBleId[\s\S]*?reconnectBleWithScan\('meshcom', storedBleId,[\s\S]*?openTransport\(resolvedId \?\? storedBleId\)/,
+    );
+    // Non-BLE transports keep the direct open.
+    expect(body).toContain('opened = await openTransport(params.blePeripheralId)');
+  });
+
+  it('gates post-connect auto settime on a usable link and downgrades link-loss failures', () => {
+    const body = extractUseCallbackBody(RUNTIME_SOURCE, 'maybeAutoSettime');
+    expect(body).toContain('isMeshcomLinkUsable(identityIdRef.current)');
+    expect(body).toMatch(/auto settime skipped/);
+    expect(body).toMatch(/auto settime aborted by link loss/);
+    expect(body).toContain('mcL1179');
+  });
+
   it('prepareRfConnect only resets reconnect budget when not preserving', () => {
     const body = extractUseCallbackBody(RUNTIME_SOURCE, 'prepareRfConnect');
     expect(body).not.toBe('');

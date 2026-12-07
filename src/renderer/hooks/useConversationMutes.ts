@@ -49,8 +49,10 @@ export function useConversationMuteMqttIdentity() {
       migrateLegacyConversationMutes(protocol);
       notifyMutedViewsChanged(protocol);
     };
-    const unsubscribe = window.electronAPI.mqtt.onClientId(({ protocol, clientId }) => {
+    const unsubscribe = window.electronAPI.mqtt.onClientId(({ protocol, clientId, role }) => {
       if (disposed) return;
+      // Publish-only feeds have their own broker session id; mutes key off the primary broker's.
+      if (role === 'feed') return;
       revisions.set(protocol, (revisions.get(protocol) ?? 0) + 1);
       update(protocol, clientId);
     });

@@ -8,6 +8,7 @@ import {
   MAX_RMAP_DISCOVERED_ROWS,
   MEGA_MESH_FULL_PEER_REFRESH_MAX_AGE_MS,
   MEGA_MESH_NODE_THRESHOLD,
+  setWithMaxSize,
   trimArrayTail,
   trimMapToMaxSize,
   trimMapToMaxSizeKeeping,
@@ -46,5 +47,25 @@ describe('sessionMemoryCaps', () => {
     ]);
     const trimmed = trimMapToMaxSizeKeeping(map, 2, [1, 4]);
     expect([...trimmed.keys()].sort()).toEqual([1, 4]);
+  });
+});
+
+describe('setWithMaxSize', () => {
+  it('evicts the oldest entries in place once over max', () => {
+    const map = new Map<number, string>();
+    for (let i = 0; i < 5; i += 1) setWithMaxSize(map, i, `v${i}`, 3);
+    expect([...map.keys()]).toEqual([2, 3, 4]);
+  });
+
+  it('refreshes position when a key is re-set', () => {
+    const map = new Map<number, string>();
+    setWithMaxSize(map, 1, 'a', 2);
+    setWithMaxSize(map, 2, 'b', 2);
+    setWithMaxSize(map, 1, 'a2', 2);
+    setWithMaxSize(map, 3, 'c', 2);
+    expect([...map.entries()]).toEqual([
+      [1, 'a2'],
+      [3, 'c'],
+    ]);
   });
 });

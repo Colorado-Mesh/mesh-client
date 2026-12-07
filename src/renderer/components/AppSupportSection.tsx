@@ -13,11 +13,13 @@ import {
   shouldPromptForConnectionCapture,
 } from '@/renderer/lib/connectionCapturePrompt';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
+import { largestMemoryGauges } from '@/renderer/lib/memoryGaugeDeltas';
 import { resolveMemoryProfile } from '@/renderer/lib/memoryProfile';
 import { buildRendererMemorySparklineSegments } from '@/renderer/lib/rendererMemorySparkline';
 import { getRendererTimingsSnapshot } from '@/renderer/lib/rendererTimings';
 import { useConnectionDiagnosticsStore } from '@/renderer/stores/connectionDiagnosticsStore';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
+import type { HeapSnapshotFailureReason } from '@/shared/heapSnapshot';
 import type { SupportBundleMode } from '@/shared/support-bundle.types';
 
 import { buttonClassName } from './ui/Button';
@@ -34,6 +36,15 @@ function formatSignedMemory(bytes: number, formatMemory: (bytes: number) => stri
   if (bytes < 0) return `−${abs}`;
   return abs;
 }
+
+type HeapSnapshotUiState =
+  | { phase: 'idle' }
+  | { phase: 'confirm' }
+  | { phase: 'capturing' }
+  | { phase: 'done'; filePath: string; bytes: number }
+  | { phase: 'failed'; reason: HeapSnapshotFailureReason };
+
+const IDLE_HEAP_SNAPSHOT: HeapSnapshotUiState = { phase: 'idle' };
 
 export function AppSupportSection({ exporting, onExport }: AppSupportSectionProps) {
   const { t, i18n } = useTranslation();
@@ -69,6 +80,31 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
     setCapturePrompt(false);
   }, []);
 
+  const [heapSnapshot, setHeapSnapshot] = useState<HeapSnapshotUiState>(IDLE_HEAP_SNAPSHOT);
+
+  const handleCaptureHeapSnapshot = useCallback(async (): Promise<void> => {
+    setHeapSnapshot({ phase: 'capturing' });
+    try {
+      const result = await window.electronAPI.app.captureRendererHeapSnapshot();
+      setHeapSnapshot(
+        result.ok
+          ? { phase: 'done', filePath: result.filePath, bytes: result.bytes }
+          : { phase: 'failed', reason: result.reason },
+      );
+    } catch (err) {
+      console.debug('[AppSupportSection] heap snapshot failed:', err);
+      setHeapSnapshot({ phase: 'failed', reason: 'unavailable' });
+    }
+  }, []);
+
+  const handleRevealHeapSnapshot = useCallback(async (): Promise<void> => {
+    try {
+      await window.electronAPI.app.revealRendererHeapSnapshot();
+    } catch (err) {
+      console.debug('[AppSupportSection] reveal heap snapshot failed:', err);
+    }
+  }, []);
+
   const memory = useSyncExternalStore(subscribeCoiMemorySnapshot, getCoiMemorySnapshot);
   const use24Hour = useTimeFormatStore((state) => state.use24HourTime);
   const latest = memory.samples.at(-1);
@@ -86,6 +122,9 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
       unit: 'megabyte',
       maximumFractionDigits: 1,
     }).format(bytes / 1_000_000);
+  const formatCount = (n: number) => new Intl.NumberFormat(i18n.resolvedLanguage).format(n);
+  const formatSignedCount = (n: number) => (n > 0 ? `+${formatCount(n)}` : formatCount(n));
+  const gaugeRows = largestMemoryGauges(latest?.gauges, previous?.gauges);
   const sparklineSegments = buildRendererMemorySparklineSegments(samples);
   const workingSetDelta = latest && previous ? latest.bytes - previous.bytes : undefined;
   const jsHeapDelta =
@@ -198,6 +237,77 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
           >
             {memory.sampling ? t('appPanel.memorySampling') : t('appPanel.memorySampleNow')}
           </button>
+          <button
+            type="button"
+            aria-label={t('appPanel.heapSnapshotButton')}
+            disabled={heapSnapshot.phase === 'capturing'}
+            onClick={() => {
+              setHeapSnapshot({ phase: 'confirm' });
+            }}
+            className={buttonClassName('secondary', 'sm')}
+          >
+            {t('appPanel.heapSnapshotButton')}
+          </button>
+        </div>
+        {heapSnapshot.phase === 'confirm' ? (
+          <div
+            role="group"
+            aria-label={t('appPanel.heapSnapshotConfirmTitle')}
+            className="border-ink-700 rounded-card space-y-2 border p-3"
+          >
+            <p className="text-ink-200 text-xs font-semibold">
+              {t('appPanel.heapSnapshotConfirmTitle')}
+            </p>
+            <p className="text-muted text-xs">{t('appPanel.heapSnapshotConfirmBody')}</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={buttonClassName('primary', 'sm')}
+                aria-label={t('appPanel.heapSnapshotConfirmStart')}
+                onClick={() => void handleCaptureHeapSnapshot()}
+              >
+                {t('appPanel.heapSnapshotConfirmStart')}
+              </button>
+              <button
+                type="button"
+                className={buttonClassName('secondary', 'sm')}
+                aria-label={t('common.cancel')}
+                onClick={() => {
+                  setHeapSnapshot(IDLE_HEAP_SNAPSHOT);
+                }}
+              >
+                {t('common.cancel')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        <div aria-live="polite" className="space-y-1">
+          {heapSnapshot.phase === 'capturing' ? (
+            <p className="text-muted text-xs">{t('appPanel.heapSnapshotCapturing')}</p>
+          ) : null}
+          {heapSnapshot.phase === 'failed' ? (
+            <p className="text-xs text-orange-300">
+              {t(`appPanel.heapSnapshotFailed.${heapSnapshot.reason}`)}
+            </p>
+          ) : null}
+          {heapSnapshot.phase === 'done' ? (
+            <>
+              <p className="text-muted text-xs break-all">
+                {t('appPanel.heapSnapshotDone', {
+                  size: formatMemory(heapSnapshot.bytes),
+                  path: heapSnapshot.filePath,
+                })}
+              </p>
+              <button
+                type="button"
+                className={buttonClassName('secondary', 'sm')}
+                aria-label={t('appPanel.heapSnapshotReveal')}
+                onClick={() => void handleRevealHeapSnapshot()}
+              >
+                {t('appPanel.heapSnapshotReveal')}
+              </button>
+            </>
+          ) : null}
         </div>
         <div
           className="border-ink-800 bg-ink-900/40 space-y-1 rounded-lg border p-2"
@@ -253,32 +363,57 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
             <p className="text-orange-300">{t('appPanel.memoryFailed')}</p>
           ) : latest ? (
             <>
-              <p className="font-mono tabular-nums">
-                {t('appPanel.memoryLatest', { value: formatMemory(latest.bytes) })}
-              </p>
-              {latest.jsHeapBytes != null && (
-                <p className="text-muted font-mono text-xs tabular-nums">
-                  {t('appPanel.memoryJsHeap', { value: formatMemory(latest.jsHeapBytes) })}
+              <div className="border-ink-800 bg-ink-900/40 space-y-1 rounded-lg border p-2">
+                <p className="font-mono tabular-nums">
+                  {t('appPanel.memoryLatest', { value: formatMemory(latest.bytes) })}
                 </p>
-              )}
-              {workingSetDelta != null && (
-                <p className="text-muted font-mono text-xs tabular-nums">
-                  {t('appPanel.memoryDeltaWorkingSet', {
-                    value: formatSignedMemory(workingSetDelta, formatMemory),
-                  })}
-                </p>
-              )}
-              {jsHeapDelta != null && (
-                <p className="text-muted font-mono text-xs tabular-nums">
-                  {t('appPanel.memoryDeltaJsHeap', {
-                    value: formatSignedMemory(jsHeapDelta, formatMemory),
-                  })}
-                </p>
-              )}
-              {latest.domNodes != null && (
-                <p className="text-muted text-xs">
-                  {t('appPanel.memoryDomNodes', { count: latest.domNodes })}
-                </p>
+                {latest.jsHeapBytes != null && (
+                  <p className="text-muted font-mono text-xs tabular-nums">
+                    {t('appPanel.memoryJsHeap', { value: formatMemory(latest.jsHeapBytes) })}
+                  </p>
+                )}
+                {workingSetDelta != null && (
+                  <p className="text-muted font-mono text-xs tabular-nums">
+                    {t('appPanel.memoryDeltaWorkingSet', {
+                      value: formatSignedMemory(workingSetDelta, formatMemory),
+                    })}
+                  </p>
+                )}
+                {jsHeapDelta != null && (
+                  <p className="text-muted font-mono text-xs tabular-nums">
+                    {t('appPanel.memoryDeltaJsHeap', {
+                      value: formatSignedMemory(jsHeapDelta, formatMemory),
+                    })}
+                  </p>
+                )}
+                {latest.domNodes != null && (
+                  <p className="text-muted text-xs">
+                    {t('appPanel.memoryDomNodes', { count: latest.domNodes })}
+                  </p>
+                )}
+              </div>
+              {gaugeRows.length > 0 && (
+                <div className="border-ink-800 bg-ink-900/40 space-y-1 rounded-lg border p-2">
+                  <p className="text-ink-200 text-xs font-medium">
+                    {t('appPanel.memoryGaugesTitle')}
+                  </p>
+                  <ul className="text-muted mt-1 space-y-0.5 font-mono text-xs tabular-nums">
+                    {gaugeRows.map((row) => (
+                      <li key={row.key}>
+                        {row.delta === undefined
+                          ? t('appPanel.memoryGaugeRow', {
+                              name: row.key,
+                              value: formatCount(row.value),
+                            })
+                          : t('appPanel.memoryGaugeRowDelta', {
+                              name: row.key,
+                              value: formatCount(row.value),
+                              delta: formatSignedCount(row.delta),
+                            })}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </>
           ) : memory.supported ? (

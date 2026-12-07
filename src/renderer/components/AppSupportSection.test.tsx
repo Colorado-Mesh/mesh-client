@@ -70,6 +70,66 @@ afterEach(() => {
   expect(memory.listeners.size).toBe(0);
 });
 
+describe('App Support heap snapshot', () => {
+  function renderOpen() {
+    const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);
+    openMemoryDetails(container);
+    return container;
+  }
+
+  it('asks for confirmation before capturing and lets the user cancel', () => {
+    renderOpen();
+    const capture = vi.mocked(window.electronAPI.app.captureRendererHeapSnapshot);
+    capture.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Capture heap snapshot…' }));
+    expect(screen.getByRole('group', { name: 'Capture a heap snapshot?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('group', { name: 'Capture a heap snapshot?' })).toBeNull();
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('captures, shows the saved path, and reveals it', async () => {
+    renderOpen();
+    const capture = vi.mocked(window.electronAPI.app.captureRendererHeapSnapshot);
+    capture.mockResolvedValueOnce({
+      ok: true,
+      filePath: '/tmp/x/renderer.heapsnapshot',
+      bytes: 5e6,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Capture heap snapshot…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Capture snapshot' }));
+    expect(await screen.findByText(/Saved 5 MB to \/tmp\/x\/renderer\.heapsnapshot/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Show in folder' }));
+    expect(window.electronAPI.app.revealRendererHeapSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['debugger-attached', /Close DevTools/],
+    ['insufficient-disk', /Not enough free disk space/],
+    ['busy', /already being captured/],
+    ['capture-failed', /snapshot failed/],
+  ] as const)('explains the %s failure', async (reason, text) => {
+    renderOpen();
+    vi.mocked(window.electronAPI.app.captureRendererHeapSnapshot).mockResolvedValueOnce({
+      ok: false,
+      reason,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Capture heap snapshot…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Capture snapshot' }));
+    expect(await screen.findByText(text)).toBeVisible();
+  });
+
+  it('treats an IPC rejection as unavailable', async () => {
+    renderOpen();
+    vi.mocked(window.electronAPI.app.captureRendererHeapSnapshot).mockRejectedValueOnce(
+      new Error('No handler registered'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Capture heap snapshot…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Capture snapshot' }));
+    expect(await screen.findByText(/unavailable right now/)).toBeVisible();
+  });
+});
+
 describe('App Support memory diagnostics', () => {
   it('shows an empty state, samples manually, and renders published results', () => {
     const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);

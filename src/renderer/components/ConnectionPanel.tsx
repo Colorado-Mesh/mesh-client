@@ -265,6 +265,7 @@ import FirmwareStatusIndicator from './FirmwareStatusIndicator';
 import { HelpTooltip } from './HelpTooltip';
 import { MeshComConnectionHints } from './MeshComConnectionHints';
 import { MeshcoreMqttIataSelect } from './MeshcoreMqttIataSelect';
+import { MeshtasticMqttFeedsSection } from './MeshtasticMqttFeedsSection';
 import { MqttLinkActivity } from './MqttLinkActivity';
 import { MqttNetworkPresetSelect } from './MqttNetworkPresetSelect';
 import { MqttProfileControls } from './MqttProfileControls';
@@ -1048,6 +1049,8 @@ function LoraConnectionPanelImpl({
   useEffect(() => {
     return window.electronAPI.mqtt.onError(({ error, protocol: mqttProtocol, connectionId }) => {
       if (mqttProtocol !== protocol) return;
+      // Meshtastic publish-only feed errors are shown by MeshtasticMqttFeedsSection.
+      if (protocol === 'meshtastic' && connectionId) return;
       if (connectionId) markMeshcoreDirty(connectionId);
       const meshcoreHint =
         protocol === 'meshcore'
@@ -1074,14 +1077,18 @@ function LoraConnectionPanelImpl({
     });
   }, [protocol, t, markMeshcoreDirty]);
   useEffect(() => {
-    return window.electronAPI.mqtt.onWarning(({ warning, protocol: mqttProtocol }) => {
-      if (mqttProtocol !== protocol) return;
-      setMqttWarning(
-        protocol === 'meshcore'
-          ? translateMeshcoreUserMessage(t, meshcoreMqttUserFacingHint(warning))
-          : warning,
-      );
-    });
+    return window.electronAPI.mqtt.onWarning(
+      ({ warning, protocol: mqttProtocol, connectionId }) => {
+        if (mqttProtocol !== protocol) return;
+        // Publish-only feed warnings must not appear on the primary broker card.
+        if (protocol === 'meshtastic' && connectionId) return;
+        setMqttWarning(
+          protocol === 'meshcore'
+            ? translateMeshcoreUserMessage(t, meshcoreMqttUserFacingHint(warning))
+            : warning,
+        );
+      },
+    );
   }, [protocol, t]);
 
   // Clear MQTT error on reconnect attempt / success; leave it visible on disconnect so the user can read it.
@@ -3792,6 +3799,11 @@ function LoraConnectionPanelImpl({
       </div>
     ) : null;
 
+  const meshtasticFeedsSection =
+    protocol === 'meshtastic' ? (
+      <MeshtasticMqttFeedsSection primarySettings={mqttSettings} />
+    ) : null;
+
   const meshcoreConnectionNameField =
     protocol === 'meshcore' ? (
       <div data-setting-anchor="connection.mqtt.meshcoreFeedName" className="space-y-1">
@@ -4359,6 +4371,7 @@ function LoraConnectionPanelImpl({
             <MqttLinkActivity protocol={protocol} active expectsInbound />
           ) : null}
           {meshcoreBrokerEditor}
+          {meshtasticFeedsSection}
           {protocol === 'meshtastic' && mqttProfiles.length > 0 ? (
             <div data-setting-anchor="connection.mqtt.switchProfile" className="space-y-1">
               <p id="conn-meshtastic-live-profile" className="text-muted text-xs">
@@ -4568,6 +4581,7 @@ function LoraConnectionPanelImpl({
           {meshcoreBrokersPanel}
           {meshcoreBrokerEditor}
           {protocol !== 'meshcore' && mqttConnectionFields}
+          {meshtasticFeedsSection}
           <div data-setting-anchor="connection.mqtt.maxRetries">
             <Stepper
               id="mqtt-max-retries"

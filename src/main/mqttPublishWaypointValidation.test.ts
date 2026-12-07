@@ -84,3 +84,17 @@ describe('validateMqttPublishWaypointArgs bounding box', () => {
     }).toThrow(/ordering invalid/);
   });
 });
+
+describe('validateMqttPublishWaypointArgs primaryOnly', () => {
+  it('accepts an optional boolean primaryOnly and rejects other types', () => {
+    expect(() => {
+      validateMqttPublishWaypointArgs({ ...baseArgs(), primaryOnly: true });
+    }).not.toThrow();
+    expect(() => {
+      validateMqttPublishWaypointArgs(baseArgs());
+    }).not.toThrow();
+    expect(() => {
+      validateMqttPublishWaypointArgs({ ...baseArgs(), primaryOnly: 'yes' });
+    }).toThrow('primaryOnly must be a boolean');
+  });
+});

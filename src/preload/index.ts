@@ -59,6 +59,7 @@ import type {
 } from '../shared/environmentTelemetry';
 import type { FirmwareBackupSaveResult } from '../shared/firmwareBackup';
 import type { GeoResolvedPlace, GeoResolvePlaceRequest } from '../shared/geoPlace';
+import type { HeapSnapshotResult } from '../shared/heapSnapshot';
 import type { LocalApiStatus } from '../shared/hobbyistGapsContracts';
 import type { IncidentSnapshot } from '../shared/incidentTypes';
 import type {
@@ -69,6 +70,7 @@ import type {
   LiveMapWindowState,
 } from '../shared/liveMapWindow';
 import type { MapOverlayImportResult } from '../shared/mapOverlays/types';
+import type { MeshtasticWaypointInput } from '../shared/meshtasticMqttWaypoint';
 import type { MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
 import type {
   NotificationSoundEvent,
@@ -488,7 +490,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
       jsHeapBytes?: number;
       totalJsHeapBytes?: number;
       domNodes?: number;
+      gauges?: Record<string, number>;
     }) => ipcRenderer.invoke('db:recordRendererMemorySample', sample),
+    annotateRendererMemorySample: (sample: {
+      capturedAt: number;
+      jsHeapBytes?: number;
+      totalJsHeapBytes?: number;
+      domNodes?: number;
+      gauges?: Record<string, number>;
+    }) => ipcRenderer.invoke('db:annotateRendererMemorySample', sample),
     getRendererMemorySampleSummary: () => ipcRenderer.invoke('db:getRendererMemorySampleSummary'),
     onRendererMemoryAutoSample: (callback: (sample: RendererMemoryAutoSamplePayload) => void) => {
       const handler = (
@@ -1003,8 +1013,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // ─── MQTT ──────────────────────────────────────────────────────
   mqtt: {
-    connect: (settings: MQTTSettings & { connectionId?: string; role?: 'chat' | 'feed' }) =>
-      ipcRenderer.invoke('mqtt:connect', settings),
+    connect: (
+      settings: MQTTSettings & {
+        connectionId?: string;
+        role?: 'chat' | 'feed';
+        publishJsonMirror?: boolean;
+      },
+    ) => ipcRenderer.invoke('mqtt:connect', settings),
     disconnect: (protocol?: MeshProtocol, connectionId?: string) =>
       ipcRenderer.invoke('mqtt:disconnect', protocol, connectionId),
     powerResume: () => ipcRenderer.invoke('mqtt:powerResume'),
@@ -1169,6 +1184,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       emoji?: number;
       replyId?: number;
       publishJsonMirror: boolean;
+      primaryOnly?: boolean;
     }) => ipcRenderer.invoke('mqtt:publish', args),
     publishProxy: (args: { topic: string; data?: Uint8Array; text?: string; retained?: boolean }) =>
       ipcRenderer.invoke('mqtt:publishProxy', args),
@@ -1180,6 +1196,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       hwModel?: number;
       pskBase64?: string;
       publishJsonMirror: boolean;
+      feedsOnly?: boolean;
     }) => ipcRenderer.invoke('mqtt:publishNodeInfo', args),
     publishPosition: (args: {
       from: number;
@@ -1190,6 +1207,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       altitude?: number;
       pskBase64?: string;
       publishJsonMirror: boolean;
+      feedsOnly?: boolean;
     }) => ipcRenderer.invoke('mqtt:publishPosition', args),
     publishWaypoint: (args: {
       from: number;
@@ -1198,26 +1216,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       channelName: string;
       pskBase64?: string;
       publishJsonMirror: boolean;
-      waypoint: {
-        id: number;
-        latitudeI: number;
-        longitudeI: number;
-        name: string;
-        description?: string;
-        icon?: number;
-        lockedTo?: number;
-        expire?: number;
-        geofenceRadius?: number;
-        boundingBox?: {
-          longitudeWestI: number;
-          latitudeSouthI: number;
-          longitudeEastI: number;
-          latitudeNorthI: number;
-        };
-        notifyOnEnter?: boolean;
-        notifyOnExit?: boolean;
-        notifyFavoritesOnly?: boolean;
-      };
+      waypoint: MeshtasticWaypointInput;
+      primaryOnly?: boolean;
     }) => ipcRenderer.invoke('mqtt:publishWaypoint', args),
     publishMeshcore: (args: {
       text: string;
@@ -1744,6 +1744,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getRendererLiveness: () => ipcRenderer.invoke('app:getRendererLiveness'),
     focusWindow: (): Promise<void> => ipcRenderer.invoke('app:focusWindow'),
     requestAttention: (): Promise<void> => ipcRenderer.invoke('app:requestAttention'),
+    captureRendererHeapSnapshot: (): Promise<HeapSnapshotResult> =>
+      ipcRenderer.invoke('app:captureRendererHeapSnapshot'),
+    revealRendererHeapSnapshot: (): Promise<boolean> =>
+      ipcRenderer.invoke('app:revealRendererHeapSnapshot'),
   },
   onSpellcheckReplace: (cb: (payload: SpellcheckReplacePayload) => void) => {
     const handler = (_: unknown, payload: SpellcheckReplacePayload) => {

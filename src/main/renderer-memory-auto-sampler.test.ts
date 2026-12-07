@@ -19,7 +19,8 @@ function openMemoryDb(): NodeSqliteDB {
       session_id TEXT,
       js_heap_bytes INTEGER,
       total_js_heap_bytes INTEGER,
-      dom_nodes INTEGER
+      dom_nodes INTEGER,
+      gauges_json TEXT
     );
   `);
   return db;

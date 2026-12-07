@@ -13,6 +13,7 @@ const MESHTASTIC_CLIENT_ID_PREFIX = 'meshtastic-electron-';
 const MESHCORE_CLIENT_ID_PREFIX = 'meshcore-mqtt-';
 const MESHCOM_CLIENT_ID_PREFIX = 'meshcom-mqtt-';
 const MESHCORE_FEED_CLIENT_ID_SETTING_PREFIX = 'meshcoreMqttClientId:';
+const MESHTASTIC_FEED_CLIENT_ID_SETTING_PREFIX = 'meshtasticMqttClientId:';
 const CLIENT_ID_HEX_BYTES = 8;
 /** Feed ids come from the renderer; bound the setting key they map to. */
 const MAX_CONNECTION_ID_LENGTH = 64;
@@ -97,6 +98,17 @@ export function resolveMqttBrokerClientId(
     const existing = readAppSetting(settingKey);
     if (existing && isValidMeshcoreClientId(existing)) return existing;
     const clientId = generateMeshcoreClientId();
+    writeAppSetting(settingKey, clientId);
+    return clientId;
+  }
+
+  if (protocol === 'meshtastic' && connectionId && connectionId !== 'primary') {
+    // Publish-only uplink feed: its own stable id so a feed never shares the primary's session id.
+    const safeId = connectionId.slice(0, MAX_CONNECTION_ID_LENGTH);
+    const settingKey = `${MESHTASTIC_FEED_CLIENT_ID_SETTING_PREFIX}${safeId}`;
+    const existing = readAppSetting(settingKey);
+    if (existing && isValidMeshtasticClientId(existing)) return existing;
+    const clientId = generateMeshtasticClientId();
     writeAppSetting(settingKey, clientId);
     return clientId;
   }

@@ -14,6 +14,16 @@ export const MAX_MESHTASTIC_TRACE_ROUTE_RESULTS = 100;
 export const MAX_TELEMETRY_POINTS = 50;
 export const MAX_DIAGNOSTICS_TRACKED_NODES = MAX_MESH_ENTITY_CAP;
 export const MAX_RETICULUM_IDENTITY_DESTINATIONS = MAX_MESH_ENTITY_CAP;
+/** Max hop-history points kept per node (24h rolling window is also applied). */
+export const MAX_HOP_HISTORY_POINTS_PER_NODE = 500;
+/** Skip a hop-history point when the hop count is unchanged and the last point is this recent. */
+export const HOP_HISTORY_MIN_INTERVAL_MS = 60_000;
+/** Max channel-utilization samples kept per node (24h rolling window is also applied). */
+export const MAX_CU_SAMPLES_PER_NODE = 1_000;
+/** Max retained observation paths per cached packet (redundancy score saturates at 4). */
+export const MAX_PATHS_PER_CACHED_PACKET = 32;
+/** Live node upserts may exceed {@link MAX_MESH_ENTITY_CAP} by this many rows before an amortized trim. */
+export const NODE_STORE_TRIM_SLACK = 1_000;
 /** In-memory cap for RMAP discovery rows mirrored from the sidecar DiscoveryStore. */
 export const MAX_RMAP_DISCOVERED_ROWS = 2_000;
 /** Soft caps for RRC session state (rooms / nicklists); messages use RRC_ROOM_HISTORY_LOAD_COUNT. */
@@ -51,6 +61,27 @@ export function appendToRingMap<K, V>(
   const updated = new Map(prev);
   updated.set(key, trimArrayTail([...(prev.get(key) ?? []), entry], max));
   return updated;
+}
+
+/** Max entries in the Meshtastic outbound temp-id → store-key / wire-id lookup tables. */
+export const MAX_OUTBOUND_TEMP_ID_ENTRIES = 500;
+/** Max sender-scoped packet ids remembered per identity for RF/MQTT duplicate suppression. */
+export const MAX_SEEN_PACKET_IDS = 20_000;
+/** MECP watcher `seen`/`alerted` sets are pruned to live message keys once they pass this size. */
+export const MAX_MECP_SEEN_KEYS = 5_000;
+
+/**
+ * `map.set` that evicts the oldest entries (insertion order) so the map never exceeds `max`.
+ * Re-setting an existing key refreshes its position. Mutates in place (no O(n) clone).
+ */
+export function setWithMaxSize<K, V>(map: Map<K, V>, key: K, value: V, max: number): void {
+  map.delete(key);
+  map.set(key, value);
+  while (map.size > max) {
+    const oldest = map.keys().next();
+    if (oldest.done) break;
+    map.delete(oldest.value);
+  }
 }
 
 /** Evict oldest Map keys when size exceeds max ( insertion order ). */

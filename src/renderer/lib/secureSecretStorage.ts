@@ -23,6 +23,7 @@ export const MESHCORE_IDENTITY_SECRET_KEY = 'meshcore:identity';
 export const MESHCORE_MQTT_SECRET_KEY = 'mqtt:meshcore';
 export const MESHCORE_MQTT_FEEDS_SECRET_KEY = 'mqtt:meshcore:feeds';
 export const MESHTASTIC_MQTT_SECRET_KEY = 'mqtt:meshtastic';
+export const MESHTASTIC_MQTT_FEEDS_SECRET_KEY = 'mqtt:meshtastic:feeds';
 export const MESHCOM_MQTT_SECRET_KEY = 'mqtt:meshcom';
 export const MQTT_PROFILES_SECRET_KEY = 'mqtt:profiles';
 export const MESHCOM_MQTT_PROFILES_SECRET_KEY = 'mqtt:profiles:meshcom';
@@ -39,10 +40,10 @@ const LEGACY_MESHTASTIC_BACKUP_PREFIX = 'mesh-client:meshtastic-dm-key-backup:';
 const COMPATIBILITY_CREDENTIAL_PREFIX = 'mesh-client:credentialCompatibility:';
 
 const COMPATIBILITY_CREDENTIAL_KEY_PATTERN =
-  /^(?:meshcore:identity|mqtt:(?:meshcore(?::feeds)?|meshtastic|meshcom|profiles(?::meshcom)?)|meshcore:(?:room|repeater):\d{1,10}|meshcom:node-passwd|meshcom:node-passwd:[a-f0-9]{64})$/;
+  /^(?:meshcore:identity|mqtt:(?:meshcore(?::feeds)?|meshtastic(?::feeds)?|meshcom|profiles(?::meshcom)?)|meshcore:(?:room|repeater):\d{1,10}|meshcom:node-passwd|meshcom:node-passwd:[a-f0-9]{64})$/;
 
 const COMPATIBILITY_MESH_PROFILE_MQTT_KEY_PATTERN =
-  /^mqtt:(?:meshcore(?::feeds)?|meshtastic|meshcom|profiles(?::meshcom)?):meshProfile:[A-Za-z0-9_-]{1,128}$/;
+  /^mqtt:(?:meshcore(?::feeds)?|meshtastic(?::feeds)?|meshcom|profiles(?::meshcom)?):meshProfile:[A-Za-z0-9_-]{1,128}$/;
 
 function compatibilityCredentialKey(key: string): boolean {
   return (

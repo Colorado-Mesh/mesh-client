@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { MAX_MESH_ENTITY_CAP, NODE_STORE_TRIM_SLACK } from '../lib/sessionMemoryCaps';
 import {
   addTraceRoute,
   appendMeshcoreCliEntry,
@@ -354,5 +355,62 @@ describe('nodeStore Meshtastic packet operations', () => {
     expect(state.traceRoutes[ID]).toBeUndefined();
     expect(state.waypoints[ID]).toBeUndefined();
     expect(state.neighborInfo[ID]).toBeUndefined();
+  });
+});
+
+describe('live upsert working-set trim', () => {
+  afterEach(() => {
+    useNodeStore.setState({ nodes: {}, traceRoutes: {}, waypoints: {}, neighborInfo: {} });
+  });
+
+  function seedBucket(count: number): void {
+    const bucket: Record<number, { nodeId: number; lastHeardAt: number }> = {};
+    for (let i = 1; i <= count; i += 1) bucket[i] = { nodeId: i, lastHeardAt: i };
+    useNodeStore.setState({
+      nodes: { [ID]: bucket },
+      traceRoutes: {},
+      waypoints: {},
+      neighborInfo: {},
+    });
+  }
+
+  const bucketSize = () => Object.keys(useNodeStore.getState().nodes[ID] ?? {}).length;
+
+  it.each([
+    [
+      'upsertNode',
+      (id: number) => {
+        upsertNode(ID, { nodeId: id, longName: 'x' });
+      },
+    ],
+    [
+      'upsertNodeRecord',
+      (id: number) => {
+        upsertNodeRecord(ID, { nodeId: id, longName: 'x' });
+      },
+    ],
+    [
+      'upsertNodeRecordsForIdentity',
+      (id: number) => {
+        upsertNodeRecordsForIdentity(ID, [{ nodeId: id, longName: 'x' }]);
+      },
+    ],
+  ])('%s trims back to the cap once cap + slack is exceeded', (_name, upsert) => {
+    seedBucket(MAX_MESH_ENTITY_CAP + NODE_STORE_TRIM_SLACK);
+    // Exactly at cap + slack: a new node pushes it over and triggers the trim.
+    upsert(9_000_001);
+    expect(bucketSize()).toBe(MAX_MESH_ENTITY_CAP);
+  });
+
+  it('does not trim within the slack window', () => {
+    seedBucket(MAX_MESH_ENTITY_CAP);
+    upsertNodeRecord(ID, { nodeId: 9_000_001, longName: 'x' });
+    expect(bucketSize()).toBe(MAX_MESH_ENTITY_CAP + 1);
+  });
+
+  it('does not rescan when an upsert only updates an existing node', () => {
+    seedBucket(MAX_MESH_ENTITY_CAP + NODE_STORE_TRIM_SLACK + 5);
+    upsertNodeRecord(ID, { nodeId: 1, longName: 'updated' });
+    expect(bucketSize()).toBe(MAX_MESH_ENTITY_CAP + NODE_STORE_TRIM_SLACK + 5);
   });
 });

@@ -219,6 +219,16 @@ it('requires the regional map (beacon) chunk before launching Electron', () => {
   ).toBe(false);
 });
 
+it('requires the heap snapshot chunk before launching Electron', () => {
+  expect(DEV_ELECTRON_BUNDLE_PATHS.heapSnapshot).toContain('heap-snapshot-handlers.js');
+  expect(
+    areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
+      if (file.endsWith('heap-snapshot-handlers.js')) throw new Error('not built');
+      return { isFile: () => true, size: 1 };
+    }),
+  ).toBe(false);
+});
+
 it('requires the tray unread-dot chunk before launching Electron', () => {
   expect(DEV_ELECTRON_BUNDLE_PATHS.trayUnreadDot).toContain('tray-unread-dot.js');
   expect(
@@ -323,6 +333,18 @@ it('requires the MeshCore MQTT pool chunk before launching Electron', () => {
   expect(
     areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
       if (file.endsWith('meshcore-mqtt-pool.js')) {
+        throw new Error('not built');
+      }
+      return { isFile: () => true, size: 1 };
+    }),
+  ).toBe(false);
+});
+
+it('requires the Meshtastic MQTT feed pool chunk before launching Electron', () => {
+  expect(DEV_ELECTRON_BUNDLE_PATHS.meshtasticFeedPool).toContain('meshtastic-mqtt-feed-pool.js');
+  expect(
+    areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
+      if (file.endsWith('meshtastic-mqtt-feed-pool.js')) {
         throw new Error('not built');
       }
       return { isFile: () => true, size: 1 };

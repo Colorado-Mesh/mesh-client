@@ -11,6 +11,8 @@ vi.mock('@/renderer/lib/i18n', () => ({
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useMeshtasticMqttFeedStatusStore } from '@/renderer/stores/meshtasticMqttFeedStatusStore';
+
 import { packetRouter } from '../drivers/PacketRouter';
 import {
   attachMeshtasticRouterSideEffects,
@@ -38,6 +40,7 @@ describe('attachMeshtasticRouterSideEffects', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    useMeshtasticMqttFeedStatusStore.getState().reset();
   });
 
   it('requests NodeInfo and uplinks broadcast text when MQTT uplink is enabled', () => {
@@ -80,9 +83,78 @@ describe('attachMeshtasticRouterSideEffects', () => {
       'mesh-id',
     );
     expect(requestNodeInfoForNode).toHaveBeenCalledWith(7);
-    expect(publish).toHaveBeenCalled();
+    expect(publish).toHaveBeenCalledWith(expect.objectContaining({ primaryOnly: true }));
     detach();
   });
+
+  it.each(['text_message', 'waypoint'] as const)(
+    "does not relay other nodes' %s packets when only an uplink feed is connected",
+    (type) => {
+      useMeshtasticMqttFeedStatusStore.getState().setStatus('feed-a', 'connected');
+      const publish = window.electronAPI.mqtt.publish as ReturnType<typeof vi.fn>;
+      const publishWaypoint = window.electronAPI.mqtt.publishWaypoint as ReturnType<typeof vi.fn>;
+      const deps: MeshtasticRouterSideEffectsDeps = {
+        getMyNodeNum: () => 1,
+        getMqttStatus: () => 'disconnected',
+        getChannelConfigs: () => [
+          {
+            index: 0,
+            name: 'LongFast',
+            role: 1,
+            psk: new Uint8Array(16),
+            uplinkEnabled: true,
+            downlinkEnabled: true,
+            positionPrecision: 0,
+          },
+        ],
+        hasRfDevice: () => true,
+        registerMqttEchoPacketId: vi.fn(),
+        requestNodeInfoForNode: vi.fn(),
+        applyForeignLoraFromLog: vi.fn(),
+        applyRoutingErrorFromLog: vi.fn(),
+        setFirmwareVersion: vi.fn(),
+      };
+      const detach = attachMeshtasticRouterSideEffects('mesh-id', deps);
+      if (type === 'text_message') {
+        packetRouter.dispatch(
+          {
+            type: 'text_message',
+            payload: {
+              id: '7:9',
+              from: 7,
+              to: 0xffffffff,
+              payload: 'hello feed',
+              channelIndex: 0,
+              timestamp: Date.now(),
+            },
+          },
+          'mesh-id',
+        );
+      } else {
+        packetRouter.dispatch(
+          {
+            type: 'waypoint',
+            payload: {
+              id: 43,
+              from: 9,
+              to: 0xffffffff,
+              channelIndex: 0,
+              latitude: 4,
+              longitude: -10.5,
+              latitudeI: 40_000_000,
+              longitudeI: -105_000_000,
+              name: 'Camp',
+              timestamp: Date.now(),
+            },
+          },
+          'mesh-id',
+        );
+      }
+      expect(publish).not.toHaveBeenCalled();
+      expect(publishWaypoint).not.toHaveBeenCalled();
+      detach();
+    },
+  );
 
   it('forwards device_log lines to foreign LoRa and routing-error helpers', () => {
     const applyForeignLoraFromLog = vi.fn();
@@ -166,6 +238,7 @@ describe('attachMeshtasticRouterSideEffects', () => {
           boundingBox: undefined,
           notifyOnEnter: true,
         }),
+        primaryOnly: true,
       }),
     );
     detach();

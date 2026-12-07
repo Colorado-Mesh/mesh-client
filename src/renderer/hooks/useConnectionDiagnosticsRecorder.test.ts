@@ -13,8 +13,8 @@ type Listener<T> = (payload: T) => void;
 
 describe('useConnectionDiagnosticsRecorder', () => {
   let onGatt: Listener<{ sessionId?: string; code: string; message: string }>;
-  let onMqttError: Listener<{ error: string; protocol: string }>;
-  let onMqttStatus: Listener<{ status: string; protocol: string }>;
+  let onMqttError: Listener<{ error: string; protocol: string; role?: string }>;
+  let onMqttStatus: Listener<{ status: string; protocol: string; role?: string }>;
 
   beforeEach(() => {
     for (const p of REGISTERED_MESH_PROTOCOLS) resetProtocolConnectionDiagnostics(p);
@@ -70,5 +70,17 @@ describe('useConnectionDiagnosticsRecorder', () => {
     });
     onMqttError({ error: 'boom', protocol: 'bogus' });
     for (const p of REGISTERED_MESH_PROTOCOLS) expect(state()[p].lastMqttError ?? null).toBeNull();
+  });
+
+  it('keeps Meshtastic publish-only feed events out of the primary link diagnostics', () => {
+    renderHook(() => {
+      useConnectionDiagnosticsRecorder();
+    });
+    onMqttError({ error: 'primary down', protocol: 'meshtastic' });
+    onMqttError({ error: 'feed down', protocol: 'meshtastic', role: 'feed' });
+    expect(state().meshtastic.lastMqttError?.message).toBe('primary down');
+    // A feed connecting must not clear the primary broker's error.
+    onMqttStatus({ status: 'connected', protocol: 'meshtastic', role: 'feed' });
+    expect(state().meshtastic.lastMqttError?.message).toBe('primary down');
   });
 });

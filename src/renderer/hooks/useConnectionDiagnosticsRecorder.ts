@@ -24,9 +24,12 @@ export function useConnectionDiagnosticsRecorder(): void {
     });
     const unsubscribeMqttError = window.electronAPI.mqtt.onError((payload) => {
       if (!isMeshProtocol(payload.protocol)) return;
+      // Meshtastic publish-only feeds report in their own list; they are not the primary link.
+      if (payload.protocol === 'meshtastic' && payload.role === 'feed') return;
       recordMqttError(payload.protocol, payload.error);
     });
     const unsubscribeMqttStatus = window.electronAPI.mqtt.onStatus((payload) => {
+      if (payload.protocol === 'meshtastic' && payload.role === 'feed') return;
       if (payload.status === 'connected' && isMeshProtocol(payload.protocol)) {
         clearMqttError(payload.protocol);
       }

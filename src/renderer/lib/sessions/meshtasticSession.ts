@@ -1,5 +1,6 @@
 import type { MeshDevice } from '@meshtastic/core';
 
+import { MAX_OUTBOUND_TEMP_ID_ENTRIES, setWithMaxSize } from '../sessionMemoryCaps';
 import type { ConnectionType } from '../types';
 
 /** RF session lifecycle API registered by the Meshtastic runtime mount ([#375]/[#377]). */
@@ -64,8 +65,17 @@ export function tryGetMeshtasticSession(): MeshtasticSessionApi | null {
 /** Maps TransportManager tempId → current messageStore row id (survives PacketRouter echo re-key). */
 const outboundStoreKeyByTempId = new Map<number, string>();
 
+/**
+ * Entries normally clear on terminal status; device-only sends never see an MQTT terminal, so the
+ * table is bounded (oldest evicted) rather than relying on every path clearing it.
+ */
 export function trackMeshtasticOutboundTempId(tempId: number, storeKey: string): void {
-  outboundStoreKeyByTempId.set(tempId >>> 0, storeKey);
+  setWithMaxSize(outboundStoreKeyByTempId, tempId >>> 0, storeKey, MAX_OUTBOUND_TEMP_ID_ENTRIES);
+}
+
+/** @internal gauge/test helper */
+export function meshtasticOutboundTempIdCount(): number {
+  return outboundStoreKeyByTempId.size;
 }
 
 export function retargetMeshtasticOutboundTempId(tempId: number, newStoreKey: string): void {
