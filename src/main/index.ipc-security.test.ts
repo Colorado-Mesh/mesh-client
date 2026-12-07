@@ -12,11 +12,10 @@ const SUPPORT_BUNDLE_SOURCE = readFileSync(join(__dirname, 'support-bundle.ts'),
 const TAK_IPC_SOURCE = readFileSync(join(__dirname, 'ipc/tak-handlers.ts'), 'utf-8');
 const GPS_IPC_SOURCE = readFileSync(join(__dirname, 'ipc/gps-handlers.ts'), 'utf-8');
 const TCP_BRIDGE_SOURCE = readFileSync(join(__dirname, 'ipc/tcp-bridge.ts'), 'utf-8');
-const LINUX_BLUETOOTH_IPC_SOURCE = readFileSync(
-  join(__dirname, 'ipc/linux-bluetooth-handlers.ts'),
+const GATT_PAIRING_IPC_SOURCE = readFileSync(
+  join(__dirname, 'ipc/gatt-pairing-handlers.ts'),
   'utf-8',
 );
-const LINUX_BLUEZ_MAC_SOURCE = readFileSync(join(__dirname, 'linux-bluez/mac.ts'), 'utf-8');
 const SERVICE_ANNOUNCEMENT_IPC_SOURCE = readFileSync(
   join(__dirname, 'ipc/service-announcement-handlers.ts'),
   'utf-8',
@@ -25,7 +24,7 @@ const SERVICE_ANNOUNCEMENT_IPC_SOURCE = readFileSync(
 function ipcHandlerBody(channel: string, span = 400): string {
   for (const src of [
     INDEX_SOURCE,
-    LINUX_BLUETOOTH_IPC_SOURCE,
+    GATT_PAIRING_IPC_SOURCE,
     TCP_BRIDGE_SOURCE,
     TAK_IPC_SOURCE,
     GPS_IPC_SOURCE,
@@ -216,52 +215,36 @@ describe('secure-secret IPC contract (source contract)', () => {
   });
 });
 
-// ─── bluetooth-pair input validation ───────────────────────────────
+// ─── gatt:pair / gatt:unpair / gatt:pair-state (Windows WinRT + Linux BlueZ) ───
 
-describe('bluetooth-pair input validation (source contract)', () => {
-  it('validates MAC address format with isMacAddress', () => {
-    expect(LINUX_BLUEZ_MAC_SOURCE).toContain(
-      'export function isMacAddress(value: string): boolean',
-    );
+describe('GATT pairing IPC (source contract)', () => {
+  const pairingChannels = ['gatt:pair-state', 'gatt:pair', 'gatt:unpair'] as const;
+
+  it('registers GATT pairing handlers from index', () => {
+    expect(INDEX_SOURCE).toContain('registerGattPairingIpcHandlers({');
   });
 
-  it('applies isMacAddress in bluetooth-pair handler', () => {
-    const handlerIdx = LINUX_BLUETOOTH_IPC_SOURCE.indexOf("ipcMain.handle('bluetooth-pair'");
+  it('no longer registers legacy Chromium / BlueZ D-Bus bluetooth-* IPC', () => {
+    expect(INDEX_SOURCE).not.toContain('registerLinuxBluetoothIpcHandlers');
+    expect(INDEX_SOURCE).not.toContain("'bluetooth-provide-pin'");
+    expect(INDEX_SOURCE).not.toContain("'bluetooth-cancel-pairing'");
+    expect(INDEX_SOURCE).not.toContain("'ble-reset-pairing-retry-count'");
+    expect(INDEX_SOURCE).not.toContain('setBluetoothPairingHandler');
+  });
+
+  it.each(pairingChannels)('%s calls assertIpcSender', (channel) => {
+    const handlerIdx = GATT_PAIRING_IPC_SOURCE.indexOf(`ipcMain.handle('${channel}'`);
     expect(handlerIdx).toBeGreaterThan(-1);
-    const body = LINUX_BLUETOOTH_IPC_SOURCE.slice(handlerIdx, handlerIdx + 600);
-    expect(body).toContain('isMacAddress(macAddress)');
-  });
-});
-
-// ─── H1: bluetooth-* IPC sender validation ──────────────────────────
-
-describe('bluetooth IPC sender validation (source contract, H1)', () => {
-  const bluetoothChannels = [
-    'bluetooth-unpair',
-    'bluetooth-start-scan',
-    'bluetooth-stop-scan',
-    'bluetooth-pair',
-    'bluetooth-connect',
-    'bluetooth-untrust',
-    'bluetooth-get-info',
-  ] as const;
-
-  it('registers linux bluetooth handlers from index', () => {
-    expect(INDEX_SOURCE).toContain('registerLinuxBluetoothIpcHandlers()');
-  });
-
-  it.each(bluetoothChannels)('%s calls assertIpcSender', (channel) => {
-    const handlerIdx = LINUX_BLUETOOTH_IPC_SOURCE.indexOf(`ipcMain.handle('${channel}'`);
-    expect(handlerIdx).toBeGreaterThan(-1);
-    const handlerBody = LINUX_BLUETOOTH_IPC_SOURCE.slice(handlerIdx, handlerIdx + 300);
+    const handlerBody = GATT_PAIRING_IPC_SOURCE.slice(handlerIdx, handlerIdx + 300);
     expect(handlerBody).toContain(`assertIpcSender(event, '${channel}')`);
   });
 
-  it('bluetooth-provide-pin validates IPC sender', () => {
-    const handlerIdx = INDEX_SOURCE.indexOf("ipcMain.on('bluetooth-provide-pin'");
-    expect(handlerIdx).toBeGreaterThan(-1);
-    const body = INDEX_SOURCE.slice(handlerIdx, handlerIdx + 400);
-    expect(body).toContain('validateIpcSender(event)');
+  it('allows Windows and Linux and never logs the PIN', () => {
+    expect(GATT_PAIRING_IPC_SOURCE).toContain("current !== 'win32' && current !== 'linux'");
+    expect(GATT_PAIRING_IPC_SOURCE).toContain('PAIRING_PIN_RE');
+    const pairIdx = GATT_PAIRING_IPC_SOURCE.indexOf("ipcMain.handle('gatt:pair'");
+    const body = GATT_PAIRING_IPC_SOURCE.slice(pairIdx, pairIdx + 900);
+    expect(body).not.toMatch(/console\.\w+\([^)]*\bpin\b/);
   });
 
   it('meshtastic:xmodemPickUpload uses a bounded descriptor read', () => {
@@ -292,33 +275,6 @@ describe('bluetooth IPC sender validation (source contract, H1)', () => {
     const body = INDEX_SOURCE.slice(handlerIdx, handlerIdx + 1800);
     expect(body).toContain('outboxIdentityIdForInsert(e.identityId)');
     expect(body).not.toContain('e.identityId.length <= 128');
-  });
-});
-
-// ─── H4: BlueZ D-Bus stop-scan / get-info hang guards ──────────────
-
-describe('BlueZ D-Bus timeout hardening (source contract, H4)', () => {
-  const CLIENT_SOURCE = readFileSync(join(__dirname, 'linux-bluez/client.ts'), 'utf-8');
-
-  it('defines short timeouts for info/remove and a longer pair budget', () => {
-    expect(CLIENT_SOURCE).toContain('const PAIR_TIMEOUT_MS = 45_000;');
-    expect(CLIENT_SOURCE).toContain('const SHORT_TIMEOUT_MS = 5_000;');
-  });
-
-  it('bluetooth-stop-scan does not reject on failure', () => {
-    const idx = LINUX_BLUETOOTH_IPC_SOURCE.indexOf("ipcMain.handle('bluetooth-stop-scan'");
-    expect(idx).toBeGreaterThan(-1);
-    const body = LINUX_BLUETOOTH_IPC_SOURCE.slice(idx, idx + 900);
-    expect(body).toContain('stopDiscovery');
-    expect(body).toContain("Don't reject — stop scan failure is not critical");
-  });
-
-  it('bluetooth-get-info resolves with sanitized text on failure', () => {
-    const idx = LINUX_BLUETOOTH_IPC_SOURCE.indexOf("ipcMain.handle('bluetooth-get-info'");
-    expect(idx).toBeGreaterThan(-1);
-    const body = LINUX_BLUETOOTH_IPC_SOURCE.slice(idx, idx + 900);
-    expect(body).toContain('getDeviceInfoText');
-    expect(body).toContain('sanitizeLogMessage(msg)');
   });
 });
 

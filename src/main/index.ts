@@ -221,7 +221,6 @@ import { registerGattPairingIpcHandlers } from './ipc/gatt-pairing-handlers';
 import { registerGeoIpcHandlers } from './ipc/geo-handlers';
 import { registerGpsIpcHandlers } from './ipc/gps-handlers';
 import { registerIncidentIpcHandlers } from './ipc/incident-handlers';
-import { registerLinuxBluetoothIpcHandlers } from './ipc/linux-bluetooth-handlers';
 import { registerLiveMapWindows } from './ipc/live-map-handlers';
 import { registerMapOverlayIpcHandlers } from './ipc/map-overlay-handlers';
 import {
@@ -835,19 +834,6 @@ function clearLastSerialPortDiscovery(): void {
   lastSerialPortIds.clear();
   lastSerialPortsById.clear();
 }
-
-// Bluetooth pairing state (Linux only — setBluetoothPairingHandler)
-// Electron's Response type requires confirmed: boolean, pin is optional
-interface BluetoothPairingResponse {
-  confirmed: boolean;
-  pin?: string;
-}
-let pendingPairingCallback: ((response: BluetoothPairingResponse) => void) | null = null;
-let pendingPairingRetryCount = 0;
-/** Which BLE stack is connecting; MeshCore must not auto-use Meshtastic default PIN on first pairing. */
-let blePairingSessionKind: MeshProtocol = 'meshtastic';
-
-// Noble BLE pairing state (Win32 — no Chromium pairing handler available)
 
 let hasInstalledOsmReferrerHook = false;
 const OSM_HTTP_REFERRER = 'https://meshtastic-client.app/';
@@ -2446,80 +2432,6 @@ function createWindow() {
     callback('');
   });
 
-  // ─── Legacy Chromium pairing callback ─────────────────────────────────
-  // Retained for compatibility; active LoRa GATT pairing uses the native sidecar.
-  mainWindow.webContents.session.setBluetoothPairingHandler((details, callback) => {
-    console.debug('[main] bluetooth-pairing-request:', details.pairingKind, details.deviceId);
-
-    if (details.pairingKind === 'providePin') {
-      // Meshtastic devices use fixed PIN 123456. MeshCore uses a random PIN shown on the device.
-      // Only auto-submit 123456 for Meshtastic; MeshCore must prompt on first PIN request.
-      if (blePairingSessionKind === 'meshtastic' && pendingPairingRetryCount === 0) {
-        console.debug(
-          '[main] bluetooth-pairing: auto-providing default PIN (Meshtastic attempt 1)',
-        );
-        pendingPairingRetryCount++;
-        callback({ pin: '123456', confirmed: true });
-        return;
-      }
-
-      console.debug(
-        '[main] bluetooth-pairing: prompting user for PIN',
-        blePairingSessionKind === 'meshcore'
-          ? '(MeshCore or Meshtastic retry)'
-          : '(Meshtastic retry)',
-      );
-
-      if (!mainWindow || mainWindow.isDestroyed() || winContents.isDestroyed()) {
-        console.warn('mcL0063 [main] bluetooth-pairing: mainWindow unavailable — aborting pairing');
-        callback({ confirmed: false });
-        return;
-      }
-
-      const pairingTimeoutId = setTimeout(() => {
-        if (pendingPairingCallback) {
-          console.warn(
-            'mcL0064 [main] bluetooth-pairing: PIN prompt timed out after 120s — aborting',
-          );
-          pendingPairingCallback({ pin: '', confirmed: false });
-          pendingPairingCallback = null;
-          pendingPairingRetryCount = 0;
-        }
-      }, 120_000);
-
-      pendingPairingCallback = (response: BluetoothPairingResponse) => {
-        clearTimeout(pairingTimeoutId);
-        callback(response);
-        pendingPairingCallback = null;
-      };
-      try {
-        winContents.send('bluetooth-pin-required', {
-          deviceId: details.deviceId,
-        });
-      } catch (e: unknown) {
-        console.debug(
-          '[main] bluetooth-pairing send failed ' +
-            sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-        );
-        clearTimeout(pairingTimeoutId);
-        pendingPairingCallback = null;
-        callback({ confirmed: false });
-      }
-    } else if (details.pairingKind === 'confirmPin') {
-      // Device shows a PIN, user must confirm it matches
-      console.debug('[main] bluetooth-pairing: confirming PIN match');
-      callback({ confirmed: true });
-    } else if (details.pairingKind === 'confirm') {
-      // Just confirm without PIN
-      console.debug('[main] bluetooth-pairing: confirming pairing');
-      callback({ confirmed: true });
-    } else {
-      // Unknown pairing kind - log and confirm
-      console.debug('[main] bluetooth-pairing: unknown kind, confirming', details.pairingKind);
-      callback({ confirmed: true });
-    }
-  });
-
   const permissionLog = new PermissionDecisionLogger();
   // Session-scoped handlers outlive this window. Read only captured values plus guarded
   // WebContents APIs; touching the window's webContents after close throws
@@ -2826,16 +2738,12 @@ function createWindow() {
       serialSession.setPermissionCheckHandler(null);
       serialSession.setPermissionRequestHandler(null);
       serialSession.setDevicePermissionHandler(null);
-      serialSession.setBluetoothPairingHandler(null);
     } catch (e: unknown) {
       console.debug(
         '[main] session handler cleanup failed ' +
           sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
       );
     }
-    pendingPairingCallback?.({ confirmed: false });
-    pendingPairingCallback = null;
-    pendingPairingRetryCount = 0;
     rendererMemoryAutoSampler?.stop();
     rendererMemoryAutoSampler = null;
     setMainWindow(null);
@@ -3102,53 +3010,6 @@ ipcMain.on('serial-port-cancelled', (event) => {
     pendingSerialCallback = null;
   }
   clearLastSerialPortDiscovery();
-});
-
-// ─── IPC: Linux BlueZ pairing (D-Bus; see ipc/linux-bluetooth-handlers.ts) ──
-registerLinuxBluetoothIpcHandlers();
-
-// ─── IPC: Provide Bluetooth PIN (Linux) ───────────────────────────────
-ipcMain.on('bluetooth-provide-pin', (event, pin: unknown) => {
-  if (!validateIpcSender(event)) {
-    console.warn('mcL0076 [IPC] bluetooth-provide-pin: unauthorized sender');
-    return;
-  }
-  if (!pendingPairingCallback) {
-    console.warn('mcL0077 [IPC] bluetooth-provide-pin: no pending pairing callback');
-    return;
-  }
-  const pinStr = typeof pin === 'string' ? pin : '';
-  console.debug('[IPC] bluetooth-provide-pin:', pinStr.length > 0 ? '****' : '(empty)');
-  pendingPairingCallback({ pin: pinStr, confirmed: pinStr.length > 0 });
-  pendingPairingCallback = null;
-  // Reset retry count so next pairing starts fresh
-  pendingPairingRetryCount = 0;
-});
-
-// ─── IPC: Cancel Bluetooth pairing (Linux) ────────────────────────────
-ipcMain.on('bluetooth-cancel-pairing', (event) => {
-  if (!validateIpcSender(event)) {
-    console.warn('mcL0078 [IPC] bluetooth-cancel-pairing: unauthorized sender');
-    return;
-  }
-  if (pendingPairingCallback) {
-    console.debug('[IPC] bluetooth-cancel-pairing: cancelling');
-    pendingPairingCallback({ pin: '', confirmed: false }); // confirmed: false cancels
-    pendingPairingCallback = null;
-  }
-  // Reset retry count so next pairing starts fresh
-  pendingPairingRetryCount = 0;
-});
-
-// ─── IPC: Reset BLE pairing retry count (Linux) ───────────────────────────
-// Called when starting a new BLE connection so the first pairing attempt uses the default PIN
-ipcMain.on('ble-reset-pairing-retry-count', (event, sessionKind?: unknown) => {
-  if (!validateIpcSender(event)) {
-    console.warn('mcL0079 [IPC] ble-reset-pairing-retry-count: unauthorized sender');
-    return;
-  }
-  pendingPairingRetryCount = 0;
-  blePairingSessionKind = sessionKind === 'meshcore' ? 'meshcore' : 'meshtastic';
 });
 
 // ─── IPC: Connection status tracking (module-scope, not per-window) ─

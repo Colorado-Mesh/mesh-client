@@ -31,17 +31,19 @@ function validPeripheralId(value: unknown): value is string {
 }
 
 /**
- * Register Windows in-app BLE pairing IPC (`gatt:pair-state`, `gatt:pair`, `gatt:unpair`).
- * The PIN is validated here and forwarded to the sidecar; it is never logged.
+ * Register in-app BLE pairing IPC (`gatt:pair-state`, `gatt:pair`, `gatt:unpair`) for Windows
+ * (WinRT) and Linux (BlueZ via the sidecar). The PIN is validated here and forwarded to the
+ * sidecar; it is never logged.
  */
 export function registerGattPairingIpcHandlers(deps: GattPairingIpcDeps): void {
   const platform = deps.platform ?? (() => process.platform);
 
   const precheck = (channel: string, peripheralId: unknown): Failure | null => {
-    // OS-specific: Linux pairs via BlueZ D-Bus (bluetooth-pair IPC) and macOS CoreBluetooth
-    // shows its own pairing dialog; only WinRT needs mesh-client to drive custom pairing.
-    if (platform() !== 'win32') {
-      return failure('unsupported', 'in-app Bluetooth pairing is only used on Windows');
+    // OS-specific: macOS CoreBluetooth shows its own pairing dialog; Windows (WinRT) and Linux
+    // (BlueZ agent in the sidecar) need mesh-client to drive PIN pairing.
+    const current = platform();
+    if (current !== 'win32' && current !== 'linux') {
+      return failure('unsupported', 'in-app Bluetooth pairing is only used on Windows and Linux');
     }
     if (!validPeripheralId(peripheralId)) {
       throw new Error(`${channel}: peripheralId must be a non-empty string`);

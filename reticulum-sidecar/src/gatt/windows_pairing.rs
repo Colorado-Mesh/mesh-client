@@ -10,8 +10,8 @@
 //!
 //! Calls run on `spawn_blocking` (windows 0.58 `IAsyncOperation` needs `.get()`),
 //! never on the isolated btleplug runtime, so a wedged connect cannot block repair.
-//! Other platforms return `Unsupported`: Linux pairs via bluetoothctl in Electron
-//! and macOS CoreBluetooth shows its own pairing dialog.
+//! Linux pairs through BlueZ (`linux_pairing.rs`); callers go through `pairing.rs`. macOS
+//! returns `Unsupported` because CoreBluetooth shows its own pairing dialog.
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
@@ -41,7 +41,7 @@ pub fn ble_address_u64(id: &str) -> Option<u64> {
     u64::from_str_radix(&hex, 16).ok()
 }
 
-fn require_address(address: &str) -> Result<u64, GattError> {
+pub(super) fn require_address(address: &str) -> Result<u64, GattError> {
     ble_address_u64(address).ok_or_else(|| {
         GattError::new(
             GattErrorCode::InvalidAddress,
@@ -200,6 +200,7 @@ where
 }
 
 #[cfg_attr(not(target_os = "windows"), allow(clippy::unused_async))]
+#[cfg_attr(target_os = "linux", allow(dead_code))] // Linux dispatches via `pairing.rs`
 pub async fn pair_state(address: &str) -> Result<PairState, GattError> {
     let addr = require_address(address)?;
     #[cfg(target_os = "windows")]
@@ -241,6 +242,7 @@ pub async fn os_connected(address: &str) -> Option<bool> {
 
 /// `hold` is dropped only once the WinRT call returns (even after a timeout).
 #[cfg_attr(not(target_os = "windows"), allow(clippy::unused_async))]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub async fn pair_with_pin<H: Send + 'static>(
     address: &str,
     pin: &str,
@@ -264,6 +266,7 @@ pub async fn pair_with_pin<H: Send + 'static>(
 
 /// `hold` is dropped only once the WinRT call returns (even after a timeout).
 #[cfg_attr(not(target_os = "windows"), allow(clippy::unused_async))]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub async fn unpair<H: Send + 'static>(address: &str, hold: H) -> Result<(), GattError> {
     let addr = require_address(address)?;
     #[cfg(target_os = "windows")]
@@ -281,10 +284,11 @@ pub async fn unpair<H: Send + 'static>(address: &str, hold: H) -> Result<(), Gat
 }
 
 #[cfg(not(target_os = "windows"))]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 fn unsupported() -> GattError {
     GattError::new(
         GattErrorCode::Unsupported,
-        "in-app Bluetooth pairing is only implemented on Windows",
+        "in-app Bluetooth pairing is only implemented on Windows and Linux",
     )
 }
 

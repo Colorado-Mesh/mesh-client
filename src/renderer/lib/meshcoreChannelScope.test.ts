@@ -31,6 +31,16 @@ describe('channel scope identity', () => {
     expect(key).not.toContain('0c'.repeat(16));
   });
 
+  it('keeps persisted key fingerprints stable for ASCII and multi-byte UTF-8 names', () => {
+    // Pinned from the former js-md5 implementation; changing these orphans saved scope overrides.
+    expect(meshcoreChannelScopeKey(radioA, channel)).toBe(
+      `channel:${radioA}:1:12e125c299ea85ff81d2ca6257abc07b`,
+    );
+    expect(meshcoreChannelScopeKey(radioA, { ...channel, name: 'Café 📡' })).toBe(
+      `channel:${radioA}:1:84438239ea57e9978add895121eaa109`,
+    );
+  });
+
   it('waits for full radio identity and valid channel key metadata', () => {
     expect(meshcoreChannelScopeKey(undefined, channel)).toBeNull();
     expect(meshcoreChannelScopeKey('meshcore:tcp:localhost', channel)).toBeNull();

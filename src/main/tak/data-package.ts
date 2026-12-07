@@ -1,11 +1,12 @@
 import { app, shell } from 'electron';
+import { strToU8 } from 'fflate';
 import fs from 'fs';
-import JSZip from 'jszip';
 import * as forge from 'node-forge';
 import path from 'path';
 
 import type { TAKSettings } from '../../shared/tak-types';
 import { sanitizeLogMessage } from '../sanitize-log-message';
+import { zipEntriesToBuffer } from '../zip-async';
 import type { CertBundle } from './certificate-manager';
 import { getLanIp } from './lan-ip';
 
@@ -84,13 +85,12 @@ export async function generateDataPackage(
   const p12Buffer = toP12Buffer(p12Asn1);
   const truststoreBuffer = buildTruststoreP12(caCert);
 
-  const zip = new JSZip();
-  zip.folder('MANIFEST')!.file('manifest.xml', buildManifestXml());
-  zip.folder('certs')!.file(TRUSTSTORE_FILE, truststoreBuffer);
-  zip.folder('certs')!.file(CLIENT_CERT_FILE, p12Buffer);
-  zip.file('connection.pref', buildPrefXml(ip, settings.port));
-
-  const buf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  const buf = await zipEntriesToBuffer({
+    'MANIFEST/manifest.xml': strToU8(buildManifestXml()),
+    [`certs/${TRUSTSTORE_FILE}`]: truststoreBuffer,
+    [`certs/${CLIENT_CERT_FILE}`]: p12Buffer,
+    'connection.pref': strToU8(buildPrefXml(ip, settings.port)),
+  });
   const outputPath = path.join(app.getPath('userData'), 'tak-package.zip');
   const tmpPath = outputPath + '.tmp';
   try {

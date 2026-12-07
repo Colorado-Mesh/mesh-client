@@ -1,5 +1,5 @@
-import QRCode from 'qrcode';
-import { useEffect, useState } from 'react';
+import { encodeQR } from 'qr';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export interface QrCodeImageProps {
@@ -11,53 +11,48 @@ export interface QrCodeImageProps {
 }
 
 interface QrRenderResult {
-  key: string;
   dataUrl: string | null;
-  error: boolean;
+  error: unknown;
+}
+
+/**
+ * The encoder's SVG has a transparent background; inject an opaque white backdrop right after the
+ * opening `<svg …>` tag so the quiet zone stays scannable on dark containers.
+ */
+function encodeQrSvgDataUrl(value: string): string {
+  const svg = encodeQR(value, 'svg', { ecc: 'medium', border: 1 });
+  const withBackground = svg.replace(
+    /^(<svg\b[^>]*>)/,
+    '$1<rect width="100%" height="100%" fill="#ffffff"/>',
+  );
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(withBackground)}`;
 }
 
 /** Render a QR code as a data-URL image (pure JS; all desktop arches). */
 export default function QrCodeImage({ value, size = 180, className, ariaLabel }: QrCodeImageProps) {
   const { t } = useTranslation();
-  const requestKey = `${size}:${value}`;
-  const [result, setResult] = useState<QrRenderResult>({
-    key: '',
-    dataUrl: null,
-    error: false,
-  });
+  const result = useMemo<QrRenderResult>(() => {
+    if (!value) return { dataUrl: null, error: null };
+    try {
+      return { dataUrl: encodeQrSvgDataUrl(value), error: null };
+    } catch (err: unknown) {
+      // catch-no-log-ok logged once by the mcL0506 effect below (not during render)
+      return { dataUrl: null, error: err ?? new Error('qr encode failed') };
+    }
+  }, [value]);
 
   useEffect(() => {
-    let cancelled = false;
-    if (!value) return undefined;
-    void QRCode.toDataURL(value, {
-      width: size,
-      margin: 1,
-      errorCorrectionLevel: 'M',
-    })
-      .then((url) => {
-        if (!cancelled) {
-          setResult({ key: requestKey, dataUrl: url, error: false });
-        }
-      })
-      .catch((err: unknown) => {
-        console.warn('mcL0506 [QrCodeImage] encode failed', err);
-        if (!cancelled) {
-          setResult({ key: requestKey, dataUrl: null, error: true });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [requestKey, size, value]);
+    if (result.error) console.warn('mcL0506 [QrCodeImage] encode failed', result.error);
+  }, [result.error]);
 
-  if (result.key === requestKey && result.error) {
+  if (result.error) {
     return (
       <p className="text-xs text-red-400" role="alert">
         {t('qrIngest.encodeFailed')}
       </p>
     );
   }
-  if (result.key !== requestKey || !result.dataUrl) {
+  if (!result.dataUrl) {
     return (
       <div className="bg-secondary-dark h-[180px] w-[180px] animate-pulse rounded" aria-hidden />
     );

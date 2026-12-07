@@ -408,7 +408,7 @@ describe('Web Serial window ownership', () => {
 
     const ipcStart = INDEX_SOURCE.indexOf('// ─── IPC: Serial port selected by user');
     const ipcEnd = INDEX_SOURCE.indexOf(
-      '// ─── IPC: Linux BlueZ pairing (D-Bus; see ipc/linux-bluetooth-handlers.ts)',
+      '// ─── IPC: Connection status tracking (module-scope',
       ipcStart,
     );
     expect(ipcStart).toBeGreaterThan(-1);

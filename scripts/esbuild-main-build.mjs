@@ -174,7 +174,7 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
-  // Wardrive IPC (+ JSZip export) — keep out of measured main `index.js`.
+  // Wardrive IPC (+ fflate zip export) — keep out of measured main `index.js`.
   // electron must stay external: bundling the npm launcher stub makes registration
   // throw "Electron failed to install correctly" and fall back to unavailable stubs.
   await esbuild.build({

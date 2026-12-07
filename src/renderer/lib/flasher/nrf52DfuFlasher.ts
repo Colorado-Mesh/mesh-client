@@ -2,12 +2,11 @@
  * nRF52 DFU serial transport — port of liamcottle/rnode-flasher nrf52_dfu_flasher.js
  * (adafruit-nrfutil dfu_transport_serial.py)
  */
-import type { FileEntry } from '@zip.js/zip.js';
-import { BlobReader, TextWriter, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
+import { strFromU8, unzipSync } from 'fflate';
 
 import { closeSerialPortIfOpen } from '@/renderer/lib/connection';
 
-import { sleepMillis } from './binaryUtils';
+import { blobToUint8Array, sleepMillis } from './binaryUtils';
 import type { FlashProgressCallback } from './types';
 
 /** Abort DFU when no packet progress (USB drop mid-transfer). */
@@ -80,44 +79,31 @@ export class Nrf52DfuFlasher {
     if (this.signal?.aborted) {
       throw new Error('NRF52_DFU_CANCELLED');
     }
-    const blobReader = new BlobReader(firmwareZipBlob);
-    const zipReader = new ZipReader(blobReader);
-    try {
-      const zipEntries = await zipReader.getEntries();
+    const zipFiles = unzipSync(await blobToUint8Array(firmwareZipBlob));
 
-      const manifestFile = zipEntries.find(
-        (entry): entry is FileEntry => !entry.directory && entry.filename === 'manifest.json',
+    const manifestFile = zipFiles['manifest.json'] as Uint8Array | undefined;
+    if (!manifestFile) {
+      throw new Error('manifest.json not found in firmware file');
+    }
+
+    const json = JSON.parse(strFromU8(manifestFile)) as {
+      manifest: { application?: { bin_file: string; dat_file: string } };
+    };
+    const manifest = json.manifest;
+
+    if (manifest.application) {
+      await this.dfuSendImage(
+        Nrf52DfuFlasher.HEX_TYPE_APPLICATION,
+        zipFiles,
+        manifest.application,
+        progressCallback,
       );
-      if (!manifestFile) {
-        throw new Error('manifest.json not found in firmware file');
-      }
-
-      const text = await manifestFile.getData(new TextWriter());
-      const json = JSON.parse(text) as {
-        manifest: { application?: { bin_file: string; dat_file: string } };
-      };
-      const manifest = json.manifest;
-
-      if (manifest.application) {
-        await this.dfuSendImage(
-          Nrf52DfuFlasher.HEX_TYPE_APPLICATION,
-          zipEntries,
-          manifest.application,
-          progressCallback,
-        );
-      }
-    } finally {
-      try {
-        await zipReader.close();
-      } catch (e: unknown) {
-        console.debug('[renderer/lib/flasher/nrf52DfuFlasher] catch:', e);
-      }
     }
   }
 
   private async dfuSendImage(
     programMode: number,
-    zipEntries: Awaited<ReturnType<ZipReader<BlobReader>['getEntries']>>,
+    zipFiles: Record<string, Uint8Array>,
     firmwareManifest: { bin_file: string; dat_file: string },
     progressCallback?: FlashProgressCallback,
   ): Promise<void> {
@@ -127,23 +113,15 @@ export class Nrf52DfuFlasher {
     const softdeviceSize = 0;
     const bootloaderSize = 0;
 
-    const binFile = zipEntries.find(
-      (entry): entry is FileEntry =>
-        !entry.directory && entry.filename === firmwareManifest.bin_file,
-    );
-    if (!binFile) {
+    const firmware = zipFiles[firmwareManifest.bin_file] as Uint8Array | undefined;
+    if (!firmware) {
       throw new Error(`${firmwareManifest.bin_file} not found in firmware zip`);
     }
-    const firmware = await binFile.getData(new Uint8ArrayWriter());
 
-    const datFile = zipEntries.find(
-      (entry): entry is FileEntry =>
-        !entry.directory && entry.filename === firmwareManifest.dat_file,
-    );
-    if (!datFile) {
+    const initPacket = zipFiles[firmwareManifest.dat_file] as Uint8Array | undefined;
+    if (!initPacket) {
       throw new Error(`${firmwareManifest.dat_file} not found in firmware zip`);
     }
-    const initPacket = await datFile.getData(new Uint8ArrayWriter());
 
     if (programMode !== Nrf52DfuFlasher.HEX_TYPE_APPLICATION) {
       throw new Error('Only application flashing is supported');

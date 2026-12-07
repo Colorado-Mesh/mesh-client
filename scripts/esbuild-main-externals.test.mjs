@@ -8,15 +8,13 @@ describe('esbuild-main-externals', () => {
       expect.arrayContaining([
         'electron',
         'electron-updater',
-        'systeminformation',
         'node-forge',
-        'jszip',
+        'fflate',
         'mqtt',
         '@bufbuild/protobuf',
         '@meshtastic/protobufs',
         'undici',
         'ws',
-        'dbus-next',
       ]),
     );
   });

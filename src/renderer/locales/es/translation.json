@@ -1333,7 +1333,6 @@
     "stageScanning": "Escaneando: seleccione su dispositivo cuando aparezca a continuación",
     "stageEnterPin": "Ingrese el PIN que se muestra en su dispositivo",
     "stageEnterPinPair": "Ingrese el PIN para emparejar el dispositivo",
-    "stagePairingBluetooth": "Emparejamiento con PIN (bluetoothctl)…",
     "stageRemoving": "Quitando dispositivo…",
     "stagePairingPin": "Emparejamiento con PIN…",
     "stagePairingFailed": "El emparejamiento falló. Vuelva a emparejar su dispositivo.",
@@ -1394,9 +1393,7 @@
     "error": {
       "noMacRePair": "No hay dirección MAC del dispositivo disponible para reparar",
       "pinFormat": "El PIN debe tener entre 1 y 6 dígitos (use el código que se muestra en el dispositivo).",
-      "pairingFailed": "Error de emparejamiento: {{msg}}",
       "pinPairingFailed": "Error al emparejar el PIN: {{msg}}",
-      "pinAcceptedNext": "PIN aceptado. Emparejamiento completado. Presione Conectar y seleccione su dispositivo para finalizar la conexión.",
       "connectionFailed": "La conexión falló",
       "windowsPinRejected": "Windows rechazó ese PIN. Compruebe el PIN que se muestra en la pantalla de la radio e inténtelo de nuevo (las radios sin pantalla utilizan el PIN fijo del firmware).",
       "windowsPairStateBlocked": "No se ha podido comprobar si esta radio está emparejada. La conexión se detuvo para que el Bluetooth de Windows no se congele. Utilice Quitar y reparar el dispositivo.",

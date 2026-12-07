@@ -1048,7 +1048,7 @@ LoRa BLE uses the reticulum-sidecar **btleplug** GATT stack on Linux (same as ma
 
 - Requires a working BlueZ stack (`systemctl status bluetooth`, `rfkill list`)
 - Flatpak builds need Bluetooth allowed (`--allow=bluetooth` + `--system-talk-name=org.bluez`)
-- In-app PIN pairing (Meshtastic / MeshCore) uses BlueZ D-Bus from Electron main (`src/main/linux-bluez/`), not `bluetoothctl`
+- In-app PIN pairing (Meshtastic / MeshCore) runs in the reticulum-sidecar over BlueZ D-Bus (`bluer`, `reticulum-sidecar/src/gatt/linux_pairing.rs`) via `gatt:pair-state` / `gatt:pair` / `gatt:unpair`, not `bluetoothctl`. Building the sidecar with `gatt-ble` on Linux needs `libdbus-1-dev` and `pkg-config`
 - ATT MTU / write sizing follows sidecar negotiation via `bleAttWriteLimit.ts` (spec min 23)
 
 Pairing failures and BlueZ steps: [BLE known issues](troubleshooting.md#ble-known-issues).

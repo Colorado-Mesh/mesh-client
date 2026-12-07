@@ -1,7 +1,6 @@
 import { net } from 'electron';
 import http from 'http';
 import https from 'https';
-import si from 'systeminformation';
 
 import { sanitizeForConsoleEcho, sanitizeLogMessage } from './sanitize-log-message';
 
@@ -114,51 +113,6 @@ async function getIpFix(): Promise<GpsFix> {
   });
 }
 
-// Keep the system check timeout aligned with the IP geolocation request timeout
-// to avoid delaying error responses with a longer pre-check.
-const GPS_SYSTEM_CHECK_TIMEOUT_MS = 5000;
-
-function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((resolve) =>
-      setTimeout(() => {
-        resolve(fallback);
-      }, ms),
-    ),
-  ]);
-}
-
-/** Whether to run si.wifiNetworks() as the GPS preflight (exported for tests). */
-export function shouldUseWifiNetworksPreflight(): boolean {
-  // Windows: systeminformation wifiNetworks() uses powerShell().then() internally;
-  // parse errors reject that inner chain, not the promise returned to callers, so
-  // .catch() on wifiNetworks() cannot prevent unhandled rejections (wifi.js ~493).
-  return process.platform !== 'win32';
-}
-
-async function inetChecksitePreflight(): Promise<void> {
-  try {
-    await withTimeout(si.inetChecksite('https://ipwho.is'), GPS_SYSTEM_CHECK_TIMEOUT_MS, undefined);
-  } catch (e) {
-    const msg = sanitizeForConsoleEcho(e instanceof Error ? e.message : String(e));
-    console.warn(`mcL0037 [gps] inetChecksite preflight failed: ${msg}`);
-  }
-}
-
-/** Lightweight connectivity check before IP geolocation (result discarded). */
-async function runGpsConnectivityPreflight(): Promise<void> {
-  if (!shouldUseWifiNetworksPreflight()) {
-    await inetChecksitePreflight();
-    return;
-  }
-
-  // WiFi scan verifies permissions / interfaces on macOS and Linux. Attach .catch()
-  // so a late rejection after the timeout race does not surface as unhandled.
-  const wifiPromise = si.wifiNetworks().catch(() => undefined);
-  await withTimeout(wifiPromise, GPS_SYSTEM_CHECK_TIMEOUT_MS, undefined);
-}
-
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 export async function getGpsFix(): Promise<GpsFixResult> {
@@ -169,8 +123,6 @@ export async function getGpsFix(): Promise<GpsFixResult> {
       code: 'OFFLINE',
     };
   }
-
-  await runGpsConnectivityPreflight();
 
   try {
     const fix = await getIpFix();

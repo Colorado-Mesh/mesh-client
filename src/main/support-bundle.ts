@@ -1,6 +1,6 @@
 import { app } from 'electron';
+import { strToU8 } from 'fflate';
 import fs from 'fs';
-import JSZip from 'jszip';
 import path from 'path';
 
 import { buildInfoForManifest, getBuildInfo } from '../shared/buildInfo';
@@ -20,6 +20,7 @@ import {
 import { resolveOsReleaseObservation } from './osReleaseTag';
 import { readUtf8FileBounded } from './reticulum-config-read';
 import { sanitizeLogMessage } from './sanitize-log-message';
+import { zipEntriesToBuffer } from './zip-async';
 
 export type { SupportBundleMode };
 
@@ -367,9 +368,9 @@ export function isSupportBundleMode(value: unknown): value is SupportBundleMode 
   return value === 'github' || value === 'developer';
 }
 
-function assertGitHubSupportBundleAllowlist(zip: JSZip): void {
-  for (const [name, entry] of Object.entries(zip.files)) {
-    if (!entry.dir && !GITHUB_SUPPORT_BUNDLE_ALLOWLIST.has(name)) {
+function assertGitHubSupportBundleAllowlist(entryNames: readonly string[]): void {
+  for (const name of entryNames) {
+    if (!GITHUB_SUPPORT_BUNDLE_ALLOWLIST.has(name)) {
       throw new Error(`GitHub support bundle contains non-public entry: ${name}`);
     }
   }
@@ -384,7 +385,10 @@ export async function buildSupportBundleZip(
   validateDebugSnapshotJson(debugSnapshotJson);
   await flushLogBeforeQuit();
 
-  const zip = new JSZip();
+  const entries: Record<string, Uint8Array> = {};
+  const addEntry = (name: string, data: string | Uint8Array): void => {
+    entries[name] = typeof data === 'string' ? strToU8(data) : data;
+  };
   // Re-compact after redaction so pretty-printed snapshots from older clients stay small.
   const redactedSnapshot = redactMeshcoreCliSecretsInJsonText(debugSnapshotJson);
   let snapshotForZip = redactedSnapshot;
@@ -396,14 +400,14 @@ export async function buildSupportBundleZip(
       sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
     );
   }
-  zip.file('debug-snapshot.json', snapshotForZip);
+  addEntry('debug-snapshot.json', snapshotForZip);
 
   const logPath = getLogPath();
   const logDir = path.dirname(logPath);
   const currentLog = redactMeshcoreCliSecretsInLog(
     await readFileTailOrEmpty(logPath, MAX_SUPPORT_BUNDLE_LOG_BYTES),
   );
-  zip.file('mesh-client.log', currentLog);
+  addEntry('mesh-client.log', currentLog);
 
   const backupPath = path.join(logDir, LOG_BACKUP_FILENAME);
   let backupLog: Buffer = Buffer.alloc(0);
@@ -411,23 +415,23 @@ export async function buildSupportBundleZip(
     backupLog = redactMeshcoreCliSecretsInLog(
       await readFileTailOrEmpty(backupPath, MAX_SUPPORT_BUNDLE_LOG_BYTES),
     );
-    zip.file(LOG_BACKUP_FILENAME, backupLog);
+    addEntry(LOG_BACKUP_FILENAME, backupLog);
   }
 
   const logTailDebugInfoLines =
     countDebugInfoLogLines(currentLog) + countDebugInfoLogLines(backupLog);
-  zip.file('manifest.json', JSON.stringify(buildManifest(mode, logTailDebugInfoLines)));
-  zip.file('README.txt', buildReadme(mode));
+  addEntry('manifest.json', JSON.stringify(buildManifest(mode, logTailDebugInfoLines)));
+  addEntry('README.txt', buildReadme(mode));
 
   if (mode === 'developer') {
     const mecpLogPath = path.join(logDir, 'mecp-received.log');
     const mecpLog = await readFileOrEmpty(mecpLogPath);
     if (mecpLog.length > 0) {
-      zip.file('mecp-received.log', mecpLog);
+      addEntry('mecp-received.log', mecpLog);
     }
     const mecpBackupPath = path.join(logDir, 'mecp-received.log.1');
     if (fs.existsSync(mecpBackupPath)) {
-      zip.file(
+      addEntry(
         'mecp-received.log.1',
         await readFileTailOrEmpty(mecpBackupPath, MAX_SUPPORT_BUNDLE_LOG_BYTES),
       );
@@ -439,18 +443,18 @@ export async function buildSupportBundleZip(
     const tempDbPath = path.join(tempDbDir, 'mesh-client.db');
     try {
       exportDatabase(tempDbPath);
-      zip.file('mesh-client.db', await fs.promises.readFile(tempDbPath));
+      addEntry('mesh-client.db', await fs.promises.readFile(tempDbPath));
     } finally {
       await fs.promises.rm(tempDbDir, { recursive: true, force: true });
     }
 
     const reticulumArtifacts = readReticulumDeveloperArtifacts();
     if (reticulumArtifacts.config) {
-      zip.file('reticulum/config', reticulumArtifacts.config);
+      addEntry('reticulum/config', reticulumArtifacts.config);
     }
     // Always include stack state so a missing PN preferred/config is unambiguous
     // (present-but-placeholder vs silently omitted, as in the w0rmt dump).
-    zip.file(
+    addEntry(
       'reticulum/mesh_client_stack.json',
       reticulumArtifacts.stackJson ??
         Buffer.from(
@@ -465,7 +469,7 @@ export async function buildSupportBundleZip(
     // Always include the cascade/outbound slice, even when empty, with a header note so
     // the absence of PN deposit lines is explicit rather than a missing file.
     const lxmfSlice = extractLxmfOutboundLogSlice(backupLog, currentLog);
-    zip.file(
+    addEntry(
       'reticulum/lxmf-outbound.log',
       lxmfSlice.length > 0
         ? lxmfSlice
@@ -475,9 +479,9 @@ export async function buildSupportBundleZip(
           ),
     );
   } else {
-    assertGitHubSupportBundleAllowlist(zip);
+    assertGitHubSupportBundleAllowlist(Object.keys(entries));
   }
 
-  const buf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  const buf = await zipEntriesToBuffer(entries, 6);
   await atomicWriteFile(destZipPath, buf);
 }

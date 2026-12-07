@@ -2,21 +2,13 @@
 import { EventEmitter } from 'events';
 import type { IncomingMessage } from 'http';
 import https from 'https';
-import si from 'systeminformation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getGpsFix, GpsHardwareError, shouldUseWifiNetworksPreflight } from './gps';
+import { getGpsFix, GpsHardwareError } from './gps';
 
 const harness = vi.hoisted(() => ({ isOnline: true }));
 
-// gps.ts uses `import https from 'https'` (default import) and `import si from 'systeminformation'`
-// Mocks must export a `default` to satisfy default imports.
-vi.mock('systeminformation', () => ({
-  default: {
-    wifiNetworks: vi.fn(),
-    inetChecksite: vi.fn(),
-  },
-}));
+// gps.ts uses `import https from 'https'` (default import); the mock must export a `default`.
 vi.mock('electron', () => ({
   net: {
     isOnline: () => harness.isOnline,
@@ -80,13 +72,6 @@ describe('getGpsFix', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     harness.isOnline = true;
-    vi.mocked(si.wifiNetworks).mockResolvedValue([]);
-    vi.mocked(si.inetChecksite).mockResolvedValue({
-      url: 'https://ipwho.is',
-      ok: true,
-      status: 200,
-      ms: 10,
-    });
   });
 
   afterEach(() => {
@@ -98,8 +83,6 @@ describe('getGpsFix', () => {
     const result = await getGpsFix();
     expect(result).toMatchObject({ status: 'error', code: 'OFFLINE' });
     expect(https.request).not.toHaveBeenCalled();
-    expect(si.wifiNetworks).not.toHaveBeenCalled();
-    expect(si.inetChecksite).not.toHaveBeenCalled();
   });
 
   it('returns GpsFix with lat/lon when IP geolocation succeeds', async () => {
@@ -124,24 +107,6 @@ describe('getGpsFix', () => {
     setupHttpsSuccess('not-json{{{');
     const result = await getGpsFix();
     expect(result).toMatchObject({ status: 'error' });
-  });
-
-  it('proceeds to IP check even when wifi scan rejects', async () => {
-    vi.mocked(si.wifiNetworks).mockRejectedValue(new Error('no wifi adapter'));
-    setupHttpsSuccess(JSON.stringify({ success: true, latitude: 51.5, longitude: -0.12 }));
-    const result = await getGpsFix();
-    expect(result).toMatchObject({ lat: 51.5, lon: -0.12, source: 'ip' });
-  });
-
-  it('on Windows skips wifiNetworks and uses inetChecksite preflight only', async () => {
-    const platformSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
-    setupHttpsSuccess(JSON.stringify({ success: true, latitude: 40.0, longitude: -105.0 }));
-    const result = await getGpsFix();
-    expect(shouldUseWifiNetworksPreflight()).toBe(false);
-    expect(si.wifiNetworks).not.toHaveBeenCalled();
-    expect(si.inetChecksite).toHaveBeenCalledWith('https://ipwho.is');
-    expect(result).toMatchObject({ lat: 40.0, lon: -105.0, source: 'ip' });
-    platformSpy.mockRestore();
   });
 
   it('returns GpsFixError for coordinates outside valid range', async () => {

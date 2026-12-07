@@ -2098,7 +2098,6 @@
     "stageScanning": "Scanning — select your device when it appears below",
     "stageEnterPin": "Enter the PIN shown on your device",
     "stageEnterPinPair": "Enter PIN to pair device",
-    "stagePairingBluetooth": "Pairing with PIN…",
     "stageRemoving": "Removing device…",
     "stagePairingPin": "Pairing with PIN…",
     "stagePairingFailed": "Pairing failed. Please re-pair your device.",
@@ -2163,9 +2162,7 @@
     "error": {
       "noMacRePair": "No device MAC address available for re-pairing",
       "pinFormat": "PIN must be 1–6 digits (use the code shown on the device).",
-      "pairingFailed": "Pairing failed: {{msg}}",
       "pinPairingFailed": "PIN pairing failed: {{msg}}",
-      "pinAcceptedNext": "PIN accepted. Pairing completed. Press Connect and select your device to finish connecting.",
       "windowsPinRejected": "Windows rejected that PIN. Check the PIN shown on the radio's screen and try again (radios without a screen use the firmware's fixed PIN).",
       "windowsPairStateBlocked": "Could not check whether this radio is paired. Connecting was stopped so Windows Bluetooth does not freeze. Use Remove & Re-pair Device.",
       "windowsPairingUnsupported": "In-app Bluetooth pairing is not available on this computer.",

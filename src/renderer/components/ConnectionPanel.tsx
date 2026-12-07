@@ -129,7 +129,6 @@ import {
   meshcoreIdentityHasPrivateKey,
   readMeshcoreIdentity,
 } from '../lib/letsMeshJwt';
-import { parseBluetoothctlPairedState } from '../lib/linuxBlePairingInfo';
 import { looksLikeRnodeBleName, meshcomBlePickerDisplayName } from '../lib/meshcom/meshcomBleName';
 import {
   getMeshcomNetworkTime,
@@ -1374,6 +1373,9 @@ function LoraConnectionPanelImpl({
   }, [protocol, sortedBleDevices]);
   const isLinux = window.electronAPI.getPlatform() === 'linux';
   const isWindows = window.electronAPI.getPlatform() === 'win32';
+  // OS-specific: Windows (WinRT) and Linux (BlueZ agent) pair in-app through the sidecar; macOS
+  // CoreBluetooth shows its own pairing dialog.
+  const usesInAppBlePairing = (isWindows || isLinux) && capabilities.hasGattBleScanning;
   const [serialDeassertControlLines, setSerialDeassertControlLines] = useState(() =>
     loadSerialDeassertControlLines(),
   );
@@ -2097,7 +2099,8 @@ function LoraConnectionPanelImpl({
         const bleErrMsg = humanizeBleError(err, t);
         if (bleErrMsg) setError(bleErrMsg);
         if (
-          (isLinux && shouldShowLinuxRePairFromBleError(err, bleErrMsg)) ||
+          (isLinux &&
+            (shouldShowLinuxRePairFromBleError(err, bleErrMsg) || shouldOfferWindowsRePair(err))) ||
           (isWindows && shouldOfferWindowsRePair(err))
         ) {
           setShowRePairButton(true);
@@ -2132,8 +2135,8 @@ function LoraConnectionPanelImpl({
     [t],
   );
 
-  /** Windows: show the in-app PIN prompt for a radio the OS has no bond for. */
-  const promptWindowsPairing = useCallback(
+  /** Windows/Linux: show the in-app PIN prompt for a radio the OS has no bond for. */
+  const promptBlePairing = useCallback(
     (deviceId: string) => {
       pendingPairBleDeviceRef.current = { deviceId };
       lastSelectedBleMacRef.current = deviceId;
@@ -2141,9 +2144,11 @@ function LoraConnectionPanelImpl({
       setPinInputValue(protocol === 'meshtastic' ? '123456' : '');
       setShowPinPrompt(true);
       setConnecting(false);
-      setConnectionStage('connectionPanel.stageEnterPinWindows');
+      setConnectionStage(
+        isLinux ? 'connectionPanel.stageEnterPinLinux' : 'connectionPanel.stageEnterPinWindows',
+      );
     },
-    [protocol],
+    [protocol, isLinux],
   );
 
   const surfaceWindowsAutoReconnectSkip = useCallback(
@@ -2153,12 +2158,12 @@ function LoraConnectionPanelImpl({
         isAutoConnectingRef.current = false;
         setIsAutoConnecting(false);
         setConnecting(false);
-        promptWindowsPairing(deviceId);
+        promptBlePairing(deviceId);
         return;
       }
       showWindowsPairStateBlocked(deviceId);
     },
-    [promptWindowsPairing, showWindowsPairStateBlocked],
+    [promptBlePairing, showWindowsPairStateBlocked],
   );
 
   useEffect(() => {
@@ -2185,8 +2190,8 @@ function LoraConnectionPanelImpl({
     return unsubscribe;
   }, [isWindows, capabilities.hasGattBleScanning, protocol, surfaceWindowsAutoReconnectSkip]);
 
-  /** Windows: pair in-app with the PIN, then connect. Wrong PIN keeps the prompt open. */
-  const pairWindowsThenConnect = useCallback(
+  /** Windows/Linux: pair in-app with the PIN, then connect. Wrong PIN keeps the prompt open. */
+  const pairBleThenConnect = useCallback(
     async (deviceId: string, pin: string, unpairFirst: boolean) => {
       const pendingDevice = { deviceId };
       pendingPairBleDeviceRef.current = pendingDevice;
@@ -2199,7 +2204,9 @@ function LoraConnectionPanelImpl({
           await unpairWindowsBle(deviceId);
           if (pendingPairBleDeviceRef.current !== pendingDevice) return;
         }
-        setConnectionStage('connectionPanel.stagePairingWindows');
+        setConnectionStage(
+          isLinux ? 'connectionPanel.stagePairingPin' : 'connectionPanel.stagePairingWindows',
+        );
         await pairWindowsBle(deviceId, pin);
         if (pendingPairBleDeviceRef.current !== pendingDevice) return;
         saveLastBleDevice(protocol, deviceId);
@@ -2211,17 +2218,17 @@ function LoraConnectionPanelImpl({
         await connectSelectedBleDevice(deviceId);
       } catch (err) {
         if (pendingPairBleDeviceRef.current !== pendingDevice) return;
-        console.warn(
-          'mcL0403 [ConnectionPanel] Windows in-app pairing failed: ' + errLikeToLogString(err),
-        );
-        setError(windowsPairingFailureMessage(err, t));
+        console.warn('mcL0403 [ConnectionPanel] in-app pairing failed: ' + errLikeToLogString(err));
+        setError(windowsPairingFailureMessage(err, t, window.electronAPI.getPlatform()));
         setManualPairingFallback(false);
         setShowPinPrompt(true);
-        setConnectionStage('connectionPanel.stageEnterPinWindows');
+        setConnectionStage(
+          isLinux ? 'connectionPanel.stageEnterPinLinux' : 'connectionPanel.stageEnterPinWindows',
+        );
         setConnecting(false);
       }
     },
-    [connectSelectedBleDevice, protocol, t],
+    [connectSelectedBleDevice, protocol, isLinux, t],
   );
 
   // Handle PIN submission for pairing
@@ -2232,8 +2239,8 @@ function LoraConnectionPanelImpl({
       return;
     }
     const pendingDevice = pendingPairBleDeviceRef.current;
-    if (isWindows && capabilities.hasGattBleScanning) {
-      // OS-specific: WinRT custom pairing via the sidecar (Settings pairing is unreliable).
+    if (usesInAppBlePairing) {
+      // OS-specific: WinRT (Windows) / BlueZ agent (Linux) PIN pairing via the sidecar.
       const deviceId = manualPairingFallback
         ? lastSelectedBleMacRef.current
         : pendingDevice?.deviceId;
@@ -2242,106 +2249,13 @@ function LoraConnectionPanelImpl({
           setError(t('connectionPanel.error.pinFormat'));
           return;
         }
-        await pairWindowsThenConnect(deviceId, normalizedPin, manualPairingFallback);
+        await pairBleThenConnect(deviceId, normalizedPin, manualPairingFallback);
         return;
-      }
-    }
-    if (pendingDevice && isLinux && !manualPairingFallback) {
-      try {
-        setError(null);
-        setConnecting(true);
-        setConnectionStage('connectionPanel.stagePairingBluetooth');
-        await window.electronAPI.bluetoothPair(pendingDevice.deviceId, normalizedPin);
-        try {
-          await window.electronAPI.bluetoothGetInfo(pendingDevice.deviceId);
-        } catch (e: unknown) {
-          console.debug('[renderer/components/ConnectionPanel] catch:', e);
-        }
-        if (pendingPairBleDeviceRef.current !== pendingDevice) return;
-        pendingPairBleDeviceRef.current = null;
-        setShowPinPrompt(false);
-        setPinInputValue('');
-        setConnectionStage('connectionPanel.stageConnecting');
-        await connectSelectedBleDevice(pendingDevice.deviceId);
-      } catch (err) {
-        if (pendingPairBleDeviceRef.current !== pendingDevice) return;
-        const msg = err instanceof Error ? err.message : String(err);
-        console.warn(
-          'mcL0404 [ConnectionPanel] BLE pre-connect pair failed: ' + errLikeToLogString(err),
-        );
-        setError(t('connectionPanel.error.pairingFailed', { msg }));
-        setConnectionStage('connectionPanel.stageEnterPin');
-        setConnecting(false);
-      }
-      return;
-    }
-    const manualMac = lastSelectedBleMacRef.current;
-    // Explicit "Remove & Re-pair" only (Linux). Normal Cancel / disconnect never hits this — it does not run on Win/macOS.
-    if (manualPairingFallback && isLinux && manualMac) {
-      let scanStarted = false;
-      try {
-        setError(null);
-        setShowPinPrompt(false);
-        setConnecting(true);
-        setConnectionStage('connectionPanel.stageRemoving');
-        await window.electronAPI.bluetoothUnpair(manualMac);
-        try {
-          await window.electronAPI.bluetoothUntrust(manualMac);
-        } catch (e: unknown) {
-          console.debug('[renderer/components/ConnectionPanel] catch:', e);
-        }
-        try {
-          await window.electronAPI.bluetoothStartScan();
-          scanStarted = true;
-        } catch (e) {
-          console.warn(
-            'mcL0405 [ConnectionPanel] bluetoothStartScan warning: ' + errLikeToLogString(e),
-          );
-        }
-        setConnectionStage('connectionPanel.stagePairingPin');
-        await window.electronAPI.bluetoothPair(manualMac, normalizedPin);
-        try {
-          await window.electronAPI.bluetoothGetInfo(manualMac);
-        } catch (e: unknown) {
-          console.debug('[renderer/components/ConnectionPanel] catch:', e);
-        }
-        setPinInputValue('');
-        setManualPairingFallback(false);
-        setShowRePairButton(false);
-        setConnecting(false);
-        setConnectionStage('');
-        setError(t('connectionPanel.error.pinAcceptedNext'));
-        return;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        console.warn('mcL0406 [ConnectionPanel] manual pair failed: ' + errLikeToLogString(err));
-        setError(t('connectionPanel.error.pinPairingFailed', { msg }));
-        setShowRePairButton(true);
-        setConnecting(false);
-        setConnectionStage('');
-        return;
-      } finally {
-        if (scanStarted) {
-          try {
-            await window.electronAPI.bluetoothStopScan();
-          } catch (e: unknown) {
-            console.debug('[renderer/components/ConnectionPanel] catch:', e);
-          }
-        }
       }
     }
     setShowPinPrompt(false);
     setPinInputValue('');
-  }, [
-    pinInputValue,
-    manualPairingFallback,
-    isLinux,
-    isWindows,
-    capabilities.hasGattBleScanning,
-    pairWindowsThenConnect,
-    connectSelectedBleDevice,
-    t,
-  ]);
+  }, [pinInputValue, manualPairingFallback, usesInAppBlePairing, pairBleThenConnect, t]);
 
   // Cancel also invalidates an in-flight OS pairing result.
   const handlePinCancel = useCallback(() => {
@@ -2597,35 +2511,9 @@ function LoraConnectionPanelImpl({
           console.debug('[ConnectionPanel] stopGattScanning failed ' + errLikeToLogString(e));
         });
       }
-      if (isLinux) {
-        // OS-specific: BlueZ D-Bus pairing uses the PIN entered in this panel.
-        const pendingDevice = { deviceId };
-        pendingPairBleDeviceRef.current = pendingDevice;
-        setConnectionStage('connectionPanel.stageCheckingPairing');
-        void (async () => {
-          try {
-            const info = await window.electronAPI.bluetoothGetInfo(deviceId);
-            if (pendingPairBleDeviceRef.current !== pendingDevice) return;
-            if (parseBluetoothctlPairedState(info) === 'yes') {
-              pendingPairBleDeviceRef.current = null;
-              await connectSelectedBleDevice(deviceId);
-              return;
-            }
-          } catch (err) {
-            console.debug(
-              '[ConnectionPanel] pairing status unavailable ' + errLikeToLogString(err),
-            );
-          }
-          if (pendingPairBleDeviceRef.current !== pendingDevice) return;
-          setManualPairingFallback(false);
-          setPinInputValue(protocol === 'meshtastic' ? '123456' : '');
-          setShowPinPrompt(true);
-          setConnectionStage('connectionPanel.stageEnterPinLinux');
-        })();
-        return;
-      }
-      if (isWindows && capabilities.hasGattBleScanning) {
-        // OS-specific: an unpaired radio can wedge btleplug's WinRT connect; pair in-app first.
+      if (usesInAppBlePairing) {
+        // OS-specific: an unpaired radio can wedge btleplug's WinRT connect and fails BlueZ
+        // connect without a bond; pair in-app first.
         const pendingDevice = { deviceId };
         pendingPairBleDeviceRef.current = pendingDevice;
         setConnectionStage('connectionPanel.stageCheckingPairing');
@@ -2633,7 +2521,7 @@ function LoraConnectionPanelImpl({
           const pairState = await getWindowsBlePairState(deviceId);
           if (pendingPairBleDeviceRef.current !== pendingDevice) return;
           if (pairState === 'unpaired') {
-            promptWindowsPairing(deviceId);
+            promptBlePairing(deviceId);
             return;
           }
           if (pairState === 'blocked') {
@@ -2650,9 +2538,9 @@ function LoraConnectionPanelImpl({
     [
       bleDevices,
       isLinux,
-      isWindows,
+      usesInAppBlePairing,
       connectSelectedBleDevice,
-      promptWindowsPairing,
+      promptBlePairing,
       showWindowsPairStateBlocked,
       protocol,
       capabilities.hasGattBleScanning,
@@ -2751,7 +2639,7 @@ function LoraConnectionPanelImpl({
           lastSelectedBleMacRef.current = bleConnectId;
           const attempt = {};
           windowsReconnectAttemptRef.current = attempt;
-          if (isWindows && capabilities.hasGattBleScanning) {
+          if (usesInAppBlePairing) {
             // OS-specific: skip a doomed WinRT connect (wedges for ~41s) when the bond is gone.
             setConnectionStage('connectionPanel.stageCheckingPairing');
             const pairState = await getWindowsBlePairState(bleConnectId);
@@ -2780,7 +2668,7 @@ function LoraConnectionPanelImpl({
               setIsAutoConnecting(false);
               setPendingBleReconnect(null);
               clearPendingHistoryReplace();
-              promptWindowsPairing(bleConnectId);
+              promptBlePairing(bleConnectId);
               return;
             }
             if (pairState === 'blocked') {
@@ -2840,7 +2728,7 @@ function LoraConnectionPanelImpl({
             if (bleErrMsg) setError(bleErrMsg);
             const isPairingRelatedError = isWindows
               ? shouldOfferWindowsRePair(err)
-              : shouldShowLinuxRePairFromBleError(err, bleErrMsg);
+              : shouldShowLinuxRePairFromBleError(err, bleErrMsg) || shouldOfferWindowsRePair(err);
             if ((isLinux || isWindows) && isPairingRelatedError) {
               setShowRePairButton(true);
               setShowBlePicker(false);
@@ -2965,8 +2853,8 @@ function LoraConnectionPanelImpl({
       tcpHost,
       isLinux,
       isWindows,
-      capabilities.hasGattBleScanning,
-      promptWindowsPairing,
+      usesInAppBlePairing,
+      promptBlePairing,
       showWindowsPairStateBlocked,
       clearMeshcoreBleSelectionOnMissingServices,
       t,

@@ -551,17 +551,18 @@ describe('checksum handling', () => {
   });
 });
 
-describe('readZipEntries (real zip.js round trip)', () => {
+describe('readZipEntries (real fflate round trip)', () => {
   it('lists files and reads their bytes, skipping directories', async () => {
-    const { Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } = await import('@zip.js/zip.js');
-    const writer = new ZipWriter(new Uint8ArrayWriter());
-    await writer.add('dir/a.bin', new Uint8ArrayReader(new Uint8Array([1, 2, 3])));
-    const zipBytes = await writer.close();
+    const { zipSync } = await import('fflate');
+    const zipBytes = zipSync({
+      'dir/': new Uint8Array(),
+      'dir/a.bin': new Uint8Array([1, 2, 3]),
+      'dir/b.bin': new Uint8Array([4, 5]),
+    });
 
     const entries = await readZipEntries(zipBytes);
-    expect(entries.map((entry) => entry.name)).toEqual(['dir/a.bin']);
-    expect(Array.from(await (entries[0]?.read() ?? Promise.resolve(new Uint8Array())))).toEqual([
-      1, 2, 3,
-    ]);
+    expect(entries.map((entry) => entry.name)).toEqual(['dir/a.bin', 'dir/b.bin']);
+    expect(Array.from(await entries[0].read())).toEqual([1, 2, 3]);
+    expect(Array.from(await entries[1].read())).toEqual([4, 5]);
   });
 });

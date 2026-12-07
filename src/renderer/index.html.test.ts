@@ -32,7 +32,7 @@ describe('index.html CSP', () => {
     expect(csp).toMatch(/img-src[^;]*\bmesh-weather:/);
   });
 
-  it('worker-src allows zip.js blob workers for RNode flasher', () => {
+  it('worker-src allows blob: workers (bundled local workers)', () => {
     const csp = readCspContent();
     expect(csp).toMatch(/worker-src[^;]*\bblob:/);
   });

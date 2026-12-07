@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import JSZip from 'jszip';
+import { strFromU8, unzipSync } from 'fflate';
 
 import {
   DEFAULT_OUT_PATH as OUT_PATH,
@@ -76,10 +76,12 @@ async function main() {
     download(`${GEONAMES_BASE}/admin1CodesASCII.txt`),
     download(`${GEONAMES_BASE}/cities15000.zip`),
   ]);
-  const zip = await JSZip.loadAsync(citiesZipBuf);
-  const entry = zip.file('cities15000.txt');
+  const files = unzipSync(new Uint8Array(citiesZipBuf), {
+    filter: (file) => file.name === 'cities15000.txt',
+  });
+  const entry = files['cities15000.txt'];
   if (!entry) throw new Error('cities15000.txt missing from zip');
-  const citiesText = await entry.async('string');
+  const citiesText = strFromU8(entry);
   const tsv = buildGazetteerTsv(admin1Buf.toString('utf8'), citiesText);
   const persist = spawnSync(process.execPath, [WRITE_SUBPROCESS], {
     input: tsv,

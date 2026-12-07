@@ -12,9 +12,7 @@ files:
   - dist-electron/**/*
   - node_modules/**/*
   - package.json
-asarUnpack:
-  - 'node_modules/systeminformation/**/*'
-  # Native BLE moved to reticulum-sidecar (btleplug); @stoprocent/noble removed.
+# Native BLE lives in reticulum-sidecar (btleplug); no native Node modules need asarUnpack.
 publish:
   provider: github
   owner: Colorado-Mesh

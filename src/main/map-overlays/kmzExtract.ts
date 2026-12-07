@@ -2,8 +2,8 @@
  * KMZ → temporary directory extract with zip-bomb / path-traversal guards.
  * Always uses `fs.mkdtempSync` under `os.tmpdir()` — never predictable temp paths.
  */
+import { Unzip, type UnzipFile, UnzipInflate, UnzipPassThrough, unzipSync } from 'fflate';
 import fs, { promises as fsp } from 'fs';
-import JSZip from 'jszip';
 import os from 'os';
 import path from 'path';
 
@@ -76,41 +76,130 @@ async function findKmlFile(dir: string): Promise<string> {
   return found;
 }
 
-/** Inflate one zip entry while stopping as soon as `budget` bytes would be exceeded. */
-async function readZipEntryWithBudget(entry: JSZip.JSZipObject, budget: number): Promise<Buffer> {
-  if (budget <= 0) {
-    throw new KmzExtractError('too_large', 'KMZ uncompressed size exceeds limit');
+/** ZIP compression methods this extractor accepts (stored, deflate). */
+const ZIP_METHOD_STORED = 0;
+const ZIP_METHOD_DEFLATE = 8;
+/**
+ * Compressed bytes fed to the streaming inflater per push. Deflate expands at most ~1032:1, so a
+ * small slice bounds the transient output of one push even when central-directory sizes lie.
+ */
+const KMZ_PUSH_SLICE_BYTES = 8 * 1024;
+
+function isZipDirectoryName(name: string): boolean {
+  return name.endsWith('/') || name.endsWith('\\');
+}
+
+/**
+ * Phase A: zero-inflate preflight over the central directory. `filter` returning false makes
+ * fflate parse headers only, so a declared bomb is rejected before any data is inflated.
+ * Returns the number of non-directory entries.
+ */
+function preflightKmzCentralDirectory(kmzBytes: Uint8Array, dir: string): number {
+  let entryCount = 0;
+  let declaredTotal = 0;
+  const state: { failure: KmzExtractError | null } = { failure: null };
+  try {
+    unzipSync(kmzBytes, {
+      filter: (info) => {
+        if (state.failure) return false;
+        try {
+          if (isZipDirectoryName(info.name)) {
+            // Directory entries carry no data; still validate the path they name.
+            const trimmed = info.name.replace(/[\\/]+$/, '');
+            if (trimmed) assertSafeZipEntryName(trimmed, dir);
+            return false;
+          }
+          entryCount += 1;
+          if (entryCount > MAP_OVERLAY_KMZ_MAX_ENTRIES) {
+            throw new KmzExtractError('unsafe_zip', 'KMZ has too many entries');
+          }
+          assertSafeZipEntryName(info.name, dir);
+          if (info.compression !== ZIP_METHOD_STORED && info.compression !== ZIP_METHOD_DEFLATE) {
+            throw new KmzExtractError('unsafe_zip', 'Unsupported zip compression method');
+          }
+          declaredTotal += info.originalSize;
+          if (declaredTotal > MAP_OVERLAY_KMZ_MAX_UNCOMPRESSED_BYTES) {
+            throw new KmzExtractError('too_large', 'KMZ uncompressed size exceeds limit');
+          }
+        } catch (e: unknown) {
+          // catch-no-log-ok recorded in state.failure and rethrown after the central-directory scan
+          state.failure = e instanceof KmzExtractError ? e : new KmzExtractError('unsafe_zip');
+        }
+        return false;
+      },
+    });
+  } catch (e: unknown) {
+    if (state.failure) throw state.failure;
+    console.debug(
+      '[main/map-overlays/kmzExtract] catch:',
+      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+    );
+    throw new KmzExtractError('unsafe_zip', 'Invalid KMZ / zip archive');
   }
-  return await new Promise<Buffer>((resolve, reject) => {
-    const stream = entry.nodeStream('nodebuffer');
-    const chunks: Buffer[] = [];
-    let size = 0;
-    let settled = false;
-    const fail = (err: Error) => {
-      if (settled) return;
-      settled = true;
-      // Stop further inflate chunks without relying on Node-only destroy typings.
-      if (typeof stream.pause === 'function') stream.pause();
-      reject(err);
-    };
-    stream.on('data', (chunk: Buffer | string) => {
-      const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
-      size += buf.byteLength;
-      if (size > budget) {
-        fail(new KmzExtractError('too_large', 'KMZ uncompressed size exceeds limit'));
+  if (state.failure) throw state.failure;
+  return entryCount;
+}
+
+/**
+ * Phase B: streaming bounded inflate. Central-directory sizes can be forged, so the real inflated
+ * byte count is enforced here and the entry is terminated the moment the budget is exceeded.
+ */
+function inflateKmzEntriesWithBudget(kmzBytes: Uint8Array, dir: string): Map<string, Uint8Array[]> {
+  const files = new Map<string, Uint8Array[]>();
+  let totalInflated = 0;
+  const state: { failure: KmzExtractError | null } = { failure: null };
+
+  const unzipper = new Unzip((file: UnzipFile) => {
+    if (state.failure || isZipDirectoryName(file.name)) return;
+    let dest: string;
+    try {
+      dest = assertSafeZipEntryName(file.name, dir);
+    } catch (e: unknown) {
+      // catch-no-log-ok recorded in state.failure and rethrown once inflate stops
+      state.failure = e instanceof KmzExtractError ? e : new KmzExtractError('unsafe_zip');
+      return;
+    }
+    const chunks: Uint8Array[] = [];
+    files.set(dest, chunks);
+    file.ondata = (err, chunk) => {
+      if (state.failure) return;
+      if (err) {
+        state.failure = new KmzExtractError('unsafe_zip', 'Invalid KMZ / zip archive');
+        file.terminate();
         return;
       }
-      chunks.push(buf);
-    });
-    stream.on('error', (err: Error) => {
-      fail(err instanceof Error ? err : new Error(String(err)));
-    });
-    stream.on('end', () => {
-      if (settled) return;
-      settled = true;
-      resolve(Buffer.concat(chunks));
-    });
+      totalInflated += chunk.byteLength;
+      if (totalInflated > MAP_OVERLAY_KMZ_MAX_UNCOMPRESSED_BYTES) {
+        state.failure = new KmzExtractError('too_large', 'KMZ uncompressed size exceeds limit');
+        file.terminate();
+        return;
+      }
+      chunks.push(chunk);
+    };
+    file.start();
   });
+  unzipper.register(UnzipPassThrough);
+  unzipper.register(UnzipInflate);
+
+  try {
+    for (
+      let offset = 0;
+      offset < kmzBytes.byteLength && !state.failure;
+      offset += KMZ_PUSH_SLICE_BYTES
+    ) {
+      const end = Math.min(offset + KMZ_PUSH_SLICE_BYTES, kmzBytes.byteLength);
+      unzipper.push(kmzBytes.subarray(offset, end), end >= kmzBytes.byteLength);
+    }
+  } catch (e: unknown) {
+    if (state.failure) throw state.failure;
+    console.debug(
+      '[main/map-overlays/kmzExtract] catch:',
+      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+    );
+    throw new KmzExtractError('unsafe_zip', 'Invalid KMZ / zip archive');
+  }
+  if (state.failure) throw state.failure;
+  return files;
 }
 
 /**
@@ -123,41 +212,15 @@ export async function extractKmlTextFromKmz(kmzBytes: Buffer): Promise<string> {
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-kmz-'));
   try {
-    let zip: JSZip;
-    try {
-      zip = await JSZip.loadAsync(kmzBytes);
-    } catch {
-      throw new KmzExtractError('unsafe_zip', 'Invalid KMZ / zip archive');
-    }
-
-    let entryCount = 0;
-    let uncompressed = 0;
-    for (const name of Object.keys(zip.files)) {
-      const entry = zip.files[name];
-      if (!entry || entry.dir) continue;
-      entryCount += 1;
-      if (entryCount > MAP_OVERLAY_KMZ_MAX_ENTRIES) {
-        throw new KmzExtractError('unsafe_zip', 'KMZ has too many entries');
-      }
-      const dest = assertSafeZipEntryName(name, dir);
-      // Prefer central-directory size when present so we fail before inflate.
-      const declared = (entry as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize;
-      if (typeof declared === 'number' && Number.isFinite(declared)) {
-        if (uncompressed + declared > MAP_OVERLAY_KMZ_MAX_UNCOMPRESSED_BYTES) {
-          throw new KmzExtractError('too_large', 'KMZ uncompressed size exceeds limit');
-        }
-      }
-      const remaining = MAP_OVERLAY_KMZ_MAX_UNCOMPRESSED_BYTES - uncompressed;
-      const data = await readZipEntryWithBudget(entry, remaining);
-      uncompressed += data.byteLength;
-      if (uncompressed > MAP_OVERLAY_KMZ_MAX_UNCOMPRESSED_BYTES) {
-        throw new KmzExtractError('too_large', 'KMZ uncompressed size exceeds limit');
-      }
-      await fsp.mkdir(path.dirname(dest), { recursive: true });
-      await fsp.writeFile(dest, data);
-    }
-
+    const bytes = new Uint8Array(kmzBytes.buffer, kmzBytes.byteOffset, kmzBytes.byteLength);
+    const entryCount = preflightKmzCentralDirectory(bytes, dir);
     if (entryCount === 0) throw new KmzExtractError('empty', 'KMZ has no files');
+
+    const inflated = inflateKmzEntriesWithBudget(bytes, dir);
+    for (const [dest, chunks] of inflated) {
+      await fsp.mkdir(path.dirname(dest), { recursive: true });
+      await fsp.writeFile(dest, Buffer.concat(chunks));
+    }
 
     const kmlPath = await findKmlFile(dir);
     const kmlText = await fsp.readFile(kmlPath, 'utf8');

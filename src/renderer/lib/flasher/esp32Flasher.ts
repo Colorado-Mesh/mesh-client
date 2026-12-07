@@ -1,7 +1,6 @@
-import type { FileEntry } from '@zip.js/zip.js';
-import { BlobReader, BlobWriter, ZipReader } from '@zip.js/zip.js';
 import type { FlashFreqValues, FlashModeValues, FlashSizeValues } from 'esptool-js';
 import { ESPLoader, Transport } from 'esptool-js';
+import { unzipSync } from 'fflate';
 
 import { closeSerialPortIfOpen } from '@/renderer/lib/connection';
 import { FIRMWARE_BACKUP_MAX_BYTES } from '@/shared/firmwareBackup';
@@ -115,35 +114,24 @@ export async function flashEsp32Firmware(
 ): Promise<void> {
   await closeSerialPortIfOpen(serialPort);
 
-  const blobReader = new BlobReader(firmwareZip);
-  const zipReader = new ZipReader(blobReader);
-  try {
-    const zipEntries = await zipReader.getEntries();
+  const wanted = new Set(Object.values(flashConfig.flash_files));
+  const zipFiles = unzipSync(await blobToUint8Array(firmwareZip), {
+    filter: (file) => !file.name.endsWith('/') && wanted.has(file.name),
+  });
 
-    const filesToFlash: { address: number; data: Uint8Array }[] = [];
-    for (const [address, filename] of Object.entries(flashConfig.flash_files)) {
-      const entry = zipEntries.find(
-        (zipEntry): zipEntry is FileEntry => !zipEntry.directory && zipEntry.filename === filename,
-      );
-      if (!entry) {
-        throw new Error(`${filename} not found in firmware file`);
-      }
-      const blob = await entry.getData(new BlobWriter('application/octet-stream'));
-      const data = await blobToUint8Array(blob);
-      filesToFlash.push({ address: parseFlashAddress(address), data });
+  const filesToFlash: { address: number; data: Uint8Array }[] = [];
+  for (const [address, filename] of Object.entries(flashConfig.flash_files)) {
+    const data = zipFiles[filename] as Uint8Array | undefined;
+    if (!data) {
+      throw new Error(`${filename} not found in firmware file`);
     }
-
-    await flashEsp32Images(serialPort, filesToFlash, {
-      flashSize: flashConfig.flash_size,
-      progressCallback,
-    });
-  } finally {
-    try {
-      await zipReader.close();
-    } catch (e: unknown) {
-      console.debug('[renderer/lib/flasher/esp32Flasher] catch:', e);
-    }
+    filesToFlash.push({ address: parseFlashAddress(address), data });
   }
+
+  await flashEsp32Images(serialPort, filesToFlash, {
+    flashSize: flashConfig.flash_size,
+    progressCallback,
+  });
 }
 
 export interface Esp32FlashImage {

@@ -1333,7 +1333,6 @@
     "stageScanning": "Taranıyor — aşağıda göründüğünde cihazınızı seçin",
     "stageEnterPin": "Cihazınızda gösterilen PIN'i girin",
     "stageEnterPinPair": "Cihazı eşleştirmek için PIN'i girin",
-    "stagePairingBluetooth": "PIN (bluetoothctl) ile eşleştiriliyor…",
     "stageRemoving": "Cihaz kaldırılıyor…",
     "stagePairingPin": "PIN ile eşleniyor…",
     "stagePairingFailed": "Eşleştirme başarısız oldu. Lütfen cihazınızı yeniden eşleştirin.",
@@ -1394,9 +1393,7 @@
     "error": {
       "noMacRePair": "Yeniden eşleştirme için cihazın MAC adresi yok",
       "pinFormat": "PIN 1-6 haneli olmalıdır (cihazda gösterilen kodu kullanın).",
-      "pairingFailed": "Eşleştirme başarısız oldu: {{msg}}",
       "pinPairingFailed": "PIN eşleştirme başarısız oldu: {{msg}}",
-      "pinAcceptedNext": "PIN kabul edildi. Eşleştirme tamamlandı. Bağlan'a basın ve bağlantıyı tamamlamak için cihazınızı seçin.",
       "connectionFailed": "Bağlantı başarısız oldu",
       "windowsPinRejected": "Windows bu PIN'İ reddetti. Radyonun ekranında gösterilen PIN'İ kontrol edin ve tekrar deneyin (ekransız radyolar ürün yazılımının sabit PIN'ini kullanır).",
       "windowsPairStateBlocked": "Bu radyonun eşleştirilip eşleştirilmediği kontrol edilemedi. Windows Bluetooth'un donmaması için bağlantı durduruldu. Cihazı Kaldır ve Yeniden Eşleştir'i kullanın.",

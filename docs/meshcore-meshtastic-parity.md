@@ -118,7 +118,7 @@ WinRT is much more reliable with a bonded device, so the app pairs the radio its
 
 ## Linux: MeshCore over BLE
 
-Linux MeshCore BLE uses the reticulum-sidecar **btleplug** GATT stack (the same path as macOS and Windows). After you pick a device in the in-app scanner, the client reads **`bluetoothctl info <MAC>`**. If the radio is **not** paired in BlueZ, the UI asks for the **PIN shown on the device** and runs **`bluetoothctl pair`** before the sidecar GATT connect. See [development-environment.md](development-environment.md#linux-bluetooth-ble) and [troubleshooting.md](troubleshooting.md#ble-known-issues).
+Linux MeshCore BLE uses the reticulum-sidecar **btleplug** GATT stack (the same path as macOS and Windows). After you pick a device in the in-app scanner, the client asks the sidecar for the BlueZ pair state (`gatt:pair-state`). If the radio is **not** paired in BlueZ, the UI asks for the **PIN shown on the device** and pairs in-app (a `KeyboardOnly` BlueZ agent in the sidecar, the same flow as Windows WinRT pairing) before the GATT connect. See [development-environment.md](development-environment.md#linux-bluetooth-ble) and [troubleshooting.md](troubleshooting.md#ble-known-issues).
 
 ## Chat mention tokens
 

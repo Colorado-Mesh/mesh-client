@@ -422,6 +422,8 @@ const PATTERN_CATEGORIES: PatternCategory[] = [
       /bluetooth-pair failed/i,
       /bluetooth-unpair failed/i,
       /\[IPC\] bluetooth-connect (?:failed|error):/i,
+      /\[main\] gatt:(?:pair|unpair|pair-state) failed:/i,
+      /in-app pairing failed:/i,
     ],
     severity: 'warning',
     requireWarnOrError: true,

@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import { strFromU8, unzipSync } from 'fflate';
 import * as forge from 'node-forge';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -57,7 +57,7 @@ function keyCount(p12: forge.pkcs12.Pkcs12Pfx): number {
   );
 }
 
-/** Real node-forge + JSZip: the package an EUD imports must hold a loadable truststore. */
+/** Real node-forge + fflate: the package an EUD imports must hold a loadable truststore. */
 describe('generateDataPackage truststore (round trip)', () => {
   it('packages the CA as a PKCS#12 truststore that ATAK can load', async () => {
     const pki = createTakTestPki();
@@ -73,11 +73,8 @@ describe('generateDataPackage truststore (round trip)', () => {
     await generateDataPackage(certs, SETTINGS);
 
     const written = vi.mocked(fs.writeFileSync).mock.calls[0]?.[1] as Buffer;
-    const zip = await JSZip.loadAsync(written);
-    const entries = Object.values(zip.files)
-      .filter((f) => !f.dir)
-      .map((f) => f.name)
-      .sort();
+    const zip = unzipSync(new Uint8Array(written));
+    const entries = Object.keys(zip).sort();
     expect(entries).toEqual([
       'MANIFEST/manifest.xml',
       'certs/client.p12',
@@ -85,20 +82,20 @@ describe('generateDataPackage truststore (round trip)', () => {
       'connection.pref',
     ]);
 
-    const truststore = readP12(await zip.file('certs/truststore.p12')!.async('uint8array'));
+    const truststore = readP12(zip['certs/truststore.p12']);
     expect(commonNames(truststore)).toEqual(['Test TAK CA']);
     expect(keyCount(truststore)).toBe(0);
 
-    const client = readP12(await zip.file('certs/client.p12')!.async('uint8array'));
+    const client = readP12(zip['certs/client.p12']);
     expect(commonNames(client)).toContain('atak-user');
     expect(keyCount(client)).toBe(1);
 
-    const manifest = await zip.file('MANIFEST/manifest.xml')!.async('string');
+    const manifest = strFromU8(zip['MANIFEST/manifest.xml']);
     expect(manifest).toContain('zipEntry="certs/truststore.p12"');
     expect(manifest).toContain('zipEntry="certs/client.p12"');
     expect(manifest).not.toContain('ca.pem');
 
-    const pref = await zip.file('connection.pref')!.async('string');
+    const pref = strFromU8(zip['connection.pref']);
     expect(pref).toContain('>cert/truststore.p12</entry>');
     expect(pref).toContain('>cert/client.p12</entry>');
     expect(pref).toContain('>192.168.1.10:8089:ssl</entry>');

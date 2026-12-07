@@ -1333,7 +1333,6 @@
     "stageScanning": "扫描 — 当下面出现时选择您的设备",
     "stageEnterPin": "输入您设备上显示的 PIN",
     "stageEnterPinPair": "输入 PIN 码以配对设备",
-    "stagePairingBluetooth": "与 PIN 码 (bluetoothctl) 配对...",
     "stageRemoving": "正在删除设备...",
     "stagePairingPin": "正在与 PIN 码配对...",
     "stagePairingFailed": "配对失败。请重新配对您的设备。",
@@ -1394,9 +1393,7 @@
     "error": {
       "noMacRePair": "没有可用于重新配对的设备 MAC 地址",
       "pinFormat": "PIN 码必须为 1-6 位数字（使用设备上显示的代码）。",
-      "pairingFailed": "配对失败：{{msg}}",
       "pinPairingFailed": "PIN 配对失败：{{msg}}",
-      "pinAcceptedNext": "PIN 码已接受。配对完成。按“连接”并选择您的设备以完成连接。",
       "connectionFailed": "连接失败",
       "windowsPinRejected": "Windows拒绝了该PIN。检查收音机屏幕上显示的PIN ，然后重试（没有屏幕的收音机使用固件的固定PIN ）。",
       "windowsPairStateBlocked": "无法检查此收音机是否已配对。连接已停止，因此Windows蓝牙不会冻结。使用“删除并修复设备”。",
