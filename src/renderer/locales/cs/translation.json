@@ -485,10 +485,11 @@
     "mecpRepeatAlertMinutesHint": "Pro stanice bez dozoru. Přehrává výstražný tón v tomto intervalu, dokud někdo neotevře kartu Incident (Incident) nebo neoznačí zobrazené výstrahy. Ponechte prázdné pro upozornění jednou.",
     "loraBlocklist": {
       "title": "Blokované uzly",
-      "description": "Zprávy z blokovaných uzlů se v chatu skrývají a nemohou spustit upozornění MECP. Uzel zablokujete z jeho detailu. Kanálové zprávy neobsahují ID uzlu, takže blokování v MeshCore se shoduje také se zobrazovaným jménem odesílatele: přejmenovaný odesílatel projde a blokovaní jsou i ostatní se stejným jménem. ID uzlů lze zfalšovat, takže to zastaví běžné zneužití, ne cíleného útočníka.",
       "empty": "Žádné blokované uzly.",
       "unblockAria": "Odblokovat {{node}}",
-      "unblockFailed": "Nelze odblokovat tento uzel."
+      "unblockFailed": "Nelze odblokovat tento uzel.",
+      "nameFilterLabel": "Filtr názvů: {{name}}",
+      "description": "Zprávy z blokovaných uzlů jsou skryty z Chatu a nemohou vyvolat upozornění MECP. Zablokovat uzel z detailu uzlu. ID uzlů mohou být zfalšovány, takže to zastaví příležitostné zneužívání, ne odhodlaný útočník. MeshCore kanálové zprávy nenesou žádné ID uzlu, takže Node Detail také nabízí samostatné tlačítko Blokovat tento název: skrývá příspěvky kanálů od každého, kdo používá toto zobrazované jméno, včetně jiných lidí, a přejmenovaný odesílatel se dostane přes."
     },
     "updatesSection": "Aktualizace",
     "autoUpdateDownload": "Automaticky stahovat aktualizace",
@@ -4224,7 +4225,12 @@
       "cadTimeout": "Přeneseno do zaneprázdněného kanálu",
       "startRxTimeout": "Rádio nebylo v režimu příjmu",
       "invalidText": "Odmítnut text s neplatným kódováním"
-    }
+    },
+    "blockSenderName": "Blokovat toto jméno",
+    "unblockSenderName": "Odblokovat toto jméno",
+    "blockSenderNameAria": "Blokovat příspěvky v kanálech od kohokoli se jménem {{name}}",
+    "unblockSenderNameAria": "Odblokovat příspěvky v kanálech od kohokoli se jménem {{name}}",
+    "blockSenderNameHint": "Skrývá příspěvky MeshCore kanálu od každého, kdo používá jméno \"{{name}}\", včetně jiných lidí. Názvy nejsou ověřeny, takže přejmenování se dostane kolem tohoto filtru."
   },
   "nodeInfoBody": {
     "longName": "Dlouhé jméno",

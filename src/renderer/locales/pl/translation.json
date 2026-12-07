@@ -493,10 +493,11 @@
     "mecpRepeatAlertMinutesHint": "W przypadku stacji nienadzorowanych. Powtarza dźwięk alertu w tym odstępie czasu, dopóki ktoś nie otworzy karty incydentu lub nie oznaczy wyświetlonego alertu. Pozostaw puste, aby powiadomić raz.",
     "loraBlocklist": {
       "title": "Zablokowane węzły",
-      "description": "Wiadomości z zablokowanych węzłów są ukrywane w Czacie i nie mogą wywoływać alertów MECP. Zablokuj węzeł z jego szczegółów. Wiadomości kanałowe nie zawierają ID węzła, więc blokada MeshCore pasuje także do wyświetlanej nazwy nadawcy: nadawca, który zmienił nazwę, przejdzie, a inni nadawcy o tej samej nazwie zostaną zablokowani. ID węzłów można podrobić, więc to powstrzymuje przypadkowe nadużycia, ale nie zdeterminowanego atakującego.",
       "empty": "Brak zablokowanych węzłów.",
       "unblockAria": "Odblokuj {{node}}",
-      "unblockFailed": "Nie można odblokować tego węzła."
+      "unblockFailed": "Nie można odblokować tego węzła.",
+      "nameFilterLabel": "Filtr nazwy: {{name}}",
+      "description": "Wiadomości z zablokowanych węzłów są ukryte przed czatem i nie mogą podnosić alertów MECP. Zablokuj węzeł z jego węzła. Identyfikatory węzłów mogą być sfałszowane, więc to powstrzymuje przypadkowe nadużycia, a nie zdeterminowany napastnik. Wiadomości kanałowe MeshCore nie mają identyfikatora węzła, więc Node Detail oferuje również osobny przycisk Blokuj tę nazwę: ukrywa posty kanałów przed każdym, kto używa tej nazwy wyświetlania, w tym innym osobom, a zremonowany nadawca przechodzi."
     },
     "updatesSection": "Aktualizacje",
     "autoUpdateDownload": "Pobieraj aktualizacje automatycznie",
@@ -4253,7 +4254,12 @@
       "cadTimeout": "Przesłano na zajęty kanał",
       "startRxTimeout": "Radio nie było w trybie odbioru",
       "invalidText": "Odrzucono tekst z nieprawidłowym kodowaniem"
-    }
+    },
+    "blockSenderName": "Zablokuj tę nazwę",
+    "unblockSenderName": "Odblokuj tę nazwę",
+    "blockSenderNameAria": "Zablokuj posty na kanałach od każdego o nazwie {{name}}",
+    "unblockSenderNameAria": "Odblokuj posty na kanałach od każdego o nazwie {{name}}",
+    "blockSenderNameHint": "Ukrywa posty kanałów MeshCore od każdego, kto używa nazwy \"{{name}}\", w tym innych osób. Nazwy nie są zweryfikowane, więc zmiany nazwy docierają do tego filtra."
   },
   "nodeInfoBody": {
     "longName": "Długie imię",

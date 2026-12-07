@@ -477,10 +477,11 @@
     "mecpRepeatAlertMinutesHint": "Untuk stasiun tanpa pengawasan. Putar ulang nada peringatan pada interval ini sampai seseorang membuka tab Insiden atau menandai peringatan yang terlihat. Biarkan kosong untuk memperingatkan satu kali.",
     "loraBlocklist": {
       "title": "Node yang diblokir",
-      "description": "Pesan dari node yang diblokir disembunyikan di Obrolan dan tidak dapat memicu peringatan MECP. Blokir node dari detail node-nya. Pesan saluran tidak memuat ID node, jadi blokir MeshCore juga cocok dengan nama tampilan pengirim: pengirim yang mengganti nama tetap lolos, dan pengirim lain dengan nama sama ikut diblokir. ID node dapat dipalsukan, jadi ini hanya menghentikan penyalahgunaan iseng, bukan penyerang yang gigih.",
       "empty": "Tidak ada node yang diblokir.",
       "unblockAria": "Buka blokiran {{node}}",
-      "unblockFailed": "Tidak dapat membuka blokir simpul itu."
+      "unblockFailed": "Tidak dapat membuka blokir simpul itu.",
+      "nameFilterLabel": "Nama filter: {{name}}",
+      "description": "Pesan dari node yang diblokir disembunyikan dari Obrolan, dan mereka tidak dapat meningkatkan peringatan MECP. Blokir simpul dari Node Detail-nya. Node ID dapat disempol, jadi ini menghentikan pelecehan biasa, bukan penyerang yang ditentukan. MeshCore pesan saluran tidak membawa ID node, jadi Node Detail juga menawarkan Blok terpisah tombol nama ini: menyembunyikan posting saluran dari siapa saja yang menggunakan nama tampilan, termasuk orang lain, dan pengirim yang berganti nama mendapat melalui."
     },
     "updatesSection": "Pembaruan",
     "autoUpdateDownload": "Unduh pembaruan secara otomatis",
@@ -4187,7 +4188,12 @@
       "cadTimeout": "Ditransmisikan ke saluran yang sibuk",
       "startRxTimeout": "Radio tidak dalam mode penerimaan",
       "invalidText": "Menolak teks dengan pengodean yang tidak valid"
-    }
+    },
+    "blockSenderName": "Blokir nama ini",
+    "unblockSenderName": "Buka blokir nama ini",
+    "blockSenderNameAria": "Blokir kiriman saluran dari siapa pun yang bernama {{name}}",
+    "unblockSenderNameAria": "Buka blokir kiriman saluran dari siapa pun yang bernama {{name}}",
+    "blockSenderNameHint": "Hides MeshCore posting saluran dari siapa saja yang menggunakan nama \"{{name}}\", termasuk orang lain. Nama tidak diverifikasi, jadi penggantian nama mendapatkan sekitar filter ini."
   },
   "nodeInfoBody": {
     "longName": "Nama Panjang",

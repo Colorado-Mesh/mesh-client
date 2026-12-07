@@ -77,7 +77,7 @@ When refreshing translation upstreams, review the pinned Firefox loader sources 
 `translations-models-v2` and identification collections together. Update the static manifest
 only after verifying checksums, model quality/version, native constructor compatibility and
 licenses, then rerun the real-model smoke. Do not automatically adopt a new CDN record or
-fetch a loader at runtime. Credits and license notices are in `docs/credits.md`.
+fetch a loader at runtime. `pnpm run check:translation-upstream` (also run by `pnpm run update`) reports which pins are behind Remote Settings; the same manifest feeds the dev-time `i18n:auto-translate` packs, so a pin change affects both. Credits and license notices are in `docs/credits.md`.
 
 ## Signal report quick replies
 

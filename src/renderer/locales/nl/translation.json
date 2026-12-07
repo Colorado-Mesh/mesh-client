@@ -477,10 +477,11 @@
     "mecpRepeatAlertMinutesHint": "Voor onbeheerde stations. Herhaalt de waarschuwingstoon op dit interval totdat iemand het tabblad Incident opent of de waarschuwing ziet. Laat leeg om een keer te waarschuwen.",
     "loraBlocklist": {
       "title": "Geblokkeerde knooppunten",
-      "description": "Berichten van geblokkeerde knooppunten worden in Chat verborgen en kunnen geen MECP-meldingen veroorzaken. Blokkeer een knooppunt vanuit de knooppuntdetails. Kanaalberichten bevatten geen knooppunt-ID, dus een MeshCore-blokkade komt ook overeen met de weergavenaam van de afzender: een hernoemde afzender komt erdoor, en andere afzenders met dezelfde naam worden ook geblokkeerd. Knooppunt-ID's kunnen worden vervalst, dus dit stopt gelegenheidsmisbruik, niet een vastberaden aanvaller.",
       "empty": "Geen geblokkeerde knooppunten.",
       "unblockAria": "Deblokkeer {{node}}",
-      "unblockFailed": "Kon dat knooppunt niet deblokkeren."
+      "unblockFailed": "Kon dat knooppunt niet deblokkeren.",
+      "nameFilterLabel": "Naam filter: {{name}}",
+      "description": "Berichten van geblokkeerde knooppunten zijn verborgen voor Chat en ze kunnen geen MECP-waarschuwingen verhogen. Blokkeer een knooppunt van zijn knooppuntdetail. Node ID's kunnen worden vervalst, dus dit stopt toevallig misbruik, niet een vastberaden aanvaller. MeshCore kanaalberichten bevatten geen knooppunt-ID, dus Node Detail biedt ook een aparte Block deze naamknop: het verbergt kanaalberichten van iedereen die die weergavenaam gebruikt, inclusief andere mensen, en een hernoemde afzender komt door."
     },
     "updatesSection": "Updates",
     "autoUpdateDownload": "Updates automatisch downloaden",
@@ -4187,7 +4188,12 @@
       "startRxTimeout": "De radio stond niet in de ontvangstmodus",
       "cadTimeout": "Verzonden naar een druk kanaal",
       "invalidText": "Een tekst met ongeldige codering afgewezen"
-    }
+    },
+    "blockSenderName": "Blokkeer deze naam",
+    "unblockSenderName": "Deblokkeer deze naam",
+    "blockSenderNameAria": "Blokkeer kanaalberichten van iedereen met de naam {{name}}",
+    "unblockSenderNameAria": "Deblokkeer kanaalberichten van iedereen met de naam {{name}}",
+    "blockSenderNameHint": "Verbergt MeshCore kanaalberichten van iedereen die de naam \"{{name}}\" gebruikt, inclusief andere mensen. Namen zijn niet geverifieerd, dus hernoemen komt rond dit filter."
   },
   "nodeInfoBody": {
     "longName": "Lange naam",

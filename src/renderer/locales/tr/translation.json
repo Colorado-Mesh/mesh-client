@@ -477,10 +477,11 @@
     "mecpRepeatAlertMinutesHint": "Katılımsız istasyonlar için. Birisi Olay sekmesini açana veya görülen uyarıyı işaretleyene kadar bu aralıkta uyarı tonunu tekrar çalar. Bir kez uyarmak için boş bırakın.",
     "loraBlocklist": {
       "title": "Engellenen düğümler",
-      "description": "Engellenen düğümlerden gelen mesajlar Sohbet'te gizlenir ve MECP uyarılarını tetikleyemez. Bir düğümü, düğüm ayrıntısından engelleyin. Kanal mesajları düğüm kimliği içermez, bu yüzden bir MeshCore engeli gönderenin görünen adıyla da eşleşir: adını değiştiren gönderen geçer, aynı ada sahip diğer gönderenler ise engellenir. Düğüm kimlikleri sahtelenebilir; bu yüzden bu, kararlı bir saldırganı değil, gündelik kötüye kullanımı durdurur.",
       "empty": "Engellenmiş düğüm yok.",
       "unblockAria": "{{node}} engelini kaldır",
-      "unblockFailed": "Bu düğümün engeli kaldırılamadı."
+      "unblockFailed": "Bu düğümün engeli kaldırılamadı.",
+      "nameFilterLabel": "İsim filtresi: {{name}}",
+      "description": "Engellenen düğümlerden gelen mesajlar Chat'ten gizlenmiş ve MECP uyarıları kaldıramazlar. Node Detayından bir düğüm bırak. Node kimlikleri sahte olabilir, bu yüzden bu gündelik istismarı durduruyor, kararlı bir saldırgan değil. MeshCore kanal mesajları düğüm kimliği taşımadan, bu nedenle Node Detayı ayrıca ayrı bir Blok bu isim düğmesi sunar: diğer insanlar da dahil olmak üzere bu görüntülenen adı kullanan herkesten kanal gönderilerini gizleer ve yeniden adlandırılan bir gönderen geçer."
     },
     "updatesSection": "Güncellemeler",
     "autoUpdateDownload": "~Güncellemeleri otomatik olarak indir",
@@ -4187,7 +4188,12 @@
       "cadTimeout": "Meşgul bir kanala iletildi",
       "startRxTimeout": "Telsiz alıcı modunda değildi",
       "invalidText": "Geçersiz kodlamaya sahip bir metin reddedildi"
-    }
+    },
+    "blockSenderName": "Bu adı engelle",
+    "unblockSenderName": "Bu adın engelini kaldır",
+    "blockSenderNameAria": "{{name}} adını kullanan herkesin kanal gönderilerini engelle",
+    "unblockSenderNameAria": "{{name}} adını kullanan herkesin kanal gönderilerinin engelini kaldır",
+    "blockSenderNameHint": "Hides MeshCore kanal gönderileri, diğer insanlar da dahil olmak üzere \"{{name}}\" adını kullanan herkesten. İsimler doğrulanmamış, bu nedenle yeniden adlandırma bu filtrenin etrafından geçer."
   },
   "nodeInfoBody": {
     "longName": "Uzun Ad",

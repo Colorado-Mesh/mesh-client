@@ -4,10 +4,7 @@ import type { MeshProtocol } from '@/shared/meshProtocol';
 
 import { getMeshcorePubKey } from './meshcore/meshcorePubKeyRegistry';
 import { resolveMeshcoreChannelMessageSender } from './meshcoreChannelText';
-import {
-  meshcoreChatStubNodeIdFromDisplayName,
-  meshcoreIsPlaceholderNodeLongName,
-} from './meshcoreUtils';
+import { meshcoreIsPlaceholderNodeLongName } from './meshcoreUtils';
 import {
   MESHCOM_CAPABILITIES,
   MESHCORE_CAPABILITIES,
@@ -57,21 +54,52 @@ const LORA_BLOCKLIST_PROTOCOLS = (
  * Domain separator for name keys. `normalizeBlockedHash` strips everything outside `[0-9a-f]`, so
  * a readable `name:` prefix would be corrupted; hex letters survive. Node-id keys are digits only
  * and pubkey keys are exactly 64 hex characters, so no other key in the bucket can equal a name
- * key. Without it a crafted name whose stub id equals a real contact's node id (the stub range
- * overlaps real ids) would block that unrelated contact.
+ * key: a name key is `ace` + an even number of hex digits, so it is always an odd length and
+ * contains letters.
  */
 const MESHCORE_NAME_KEY_PREFIX = 'ace';
 
+/** `db:blockContact` rejects hashes longer than this (see `src/main/index.ts`). */
+const MAX_BLOCK_KEY_LENGTH = 128;
+
 /**
- * Block key for a MeshCore channel sender known only by display name. Channel frames carry no
- * sender id, so the sender is matched by the name-derived stub id, namespaced with
- * {@link MESHCORE_NAME_KEY_PREFIX}. Only channel matching consults it (never `from` ids).
- * Returns null for empty names and the shared `Unknown` bucket, which must never be blocked.
+ * Block key for a MeshCore channel sender known only by display name: `ace` + lowercase hex of
+ * the trimmed UTF-8 name. The key is the name itself, not a hash of it, so two different names
+ * can never share a key (the earlier 28-bit FNV stub id could, which let a crafted name suppress
+ * an unrelated sender). Channel frames carry no sender id and no signature, so the name is
+ * unauthenticated: this key is created only by an explicit name-filter action, never as a side
+ * effect of blocking a node. Only channel matching consults it (never `from` ids).
+ *
+ * Returns null for empty names, the shared `Unknown` bucket (must never be blocked), and names
+ * whose key would not fit `db:blockContact`. A name is never truncated: a truncated key would
+ * block every sender sharing the prefix.
  */
 export function meshcoreChannelNameBlockKey(displayName: string | null | undefined): string | null {
   const name = displayName?.trim() ?? '';
   if (!name || name === 'Unknown') return null;
-  return `${MESHCORE_NAME_KEY_PREFIX}${meshcoreChatStubNodeIdFromDisplayName(name)}`;
+  const key = `${MESHCORE_NAME_KEY_PREFIX}${bytesToHex(new TextEncoder().encode(name))}`;
+  return key.length <= MAX_BLOCK_KEY_LENGTH ? key : null;
+}
+
+/**
+ * Inverse of {@link meshcoreChannelNameBlockKey}: the display name a key was built from, or null
+ * when `key` is not a name key (node id, pubkey, or malformed). Used to label rows in the list.
+ */
+export function decodeMeshcoreChannelNameBlockKey(key: string): string | null {
+  if (!key.startsWith(MESHCORE_NAME_KEY_PREFIX)) return null;
+  const hex = key.slice(MESHCORE_NAME_KEY_PREFIX.length);
+  if (hex.length === 0 || hex.length % 2 !== 0 || !/^[0-9a-f]+$/.test(hex)) return null;
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  try {
+    const name = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return name.trim() === name && name !== '' ? name : null;
+  } catch {
+    // catch-no-log-ok non-UTF-8 key is simply not a name key; the caller falls back to the raw hash
+    return null;
+  }
 }
 
 /** Name block key for the sender of a raw MeshCore channel line (`Name: body`), or null. */
@@ -130,19 +158,19 @@ export function isMeshcoreChannelSenderBlocked(args: {
 }
 
 /**
- * Blocklist keys that together mean "this LoRa sender is blocked".
- * Meshtastic uses the decimal node id. MeshCore can be blocked by node id, contact pubkey, or
- * (for channel posts) display name, so every present key is returned.
+ * Identity-bound blocklist keys that together mean "this LoRa node is blocked": the decimal node
+ * id, plus (MeshCore) the contact pubkey when known. Never includes a display-name key: a name
+ * is not an identity, so blocking a node must not silence other senders who share its name. Use
+ * {@link loraNameBlockHashForNode} for the separate, explicit name filter.
  */
 export function loraBlockHashesForNode(
   protocol: string,
   nodeId: number,
   publicKeyHex?: string,
-  longName?: string,
 ): string[] {
   if (!isLoraBlocklistProtocol(protocol)) return [];
   const hashes = new Set<string>([String(nodeId)]);
-  // protocol-specific: MeshCore identifies contacts by pubkey and channel senders by name.
+  // protocol-specific: MeshCore identifies contacts by pubkey (Meshtastic/MeshCom use the id only).
   if (protocol === 'meshcore') {
     const pubKeyHex =
       publicKeyHex ||
@@ -151,12 +179,25 @@ export function loraBlockHashesForNode(
         return pubKey ? bytesToHex(pubKey) : '';
       })();
     if (pubKeyHex) hashes.add(pubKeyHex);
-    if (longName && !meshcoreIsPlaceholderNodeLongName(longName, nodeId)) {
-      const nameKey = meshcoreChannelNameBlockKey(longName);
-      if (nameKey) hashes.add(nameKey);
-    }
   }
   return [...hashes];
+}
+
+/**
+ * Explicit name-filter key for a node, or null when none applies. Only MeshCore has one: its
+ * channel posts carry a display name but no sender id, so a name filter is the only way to hide
+ * a spammer who posts to a shared channel. Placeholder long names (`Node abcd`) are never
+ * filtered.
+ */
+export function loraNameBlockHashForNode(
+  protocol: string,
+  nodeId: number,
+  longName: string | null | undefined,
+): string | null {
+  // protocol-specific: only MeshCore channel text embeds an unauthenticated sender display name.
+  if (protocol !== 'meshcore' || !isLoraBlocklistProtocol(protocol)) return null;
+  if (!longName || meshcoreIsPlaceholderNodeLongName(longName, nodeId)) return null;
+  return meshcoreChannelNameBlockKey(longName);
 }
 
 /** Fields of a chat row that identify its sender for blocking. */

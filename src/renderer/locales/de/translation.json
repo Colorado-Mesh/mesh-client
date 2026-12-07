@@ -477,10 +477,11 @@
     "mecpRepeatAlertMinutesHint": "Für unbeaufsichtigte Sender. Wiederholt den Alarmton in diesem Intervall, bis jemand die Registerkarte Vorfall öffnet oder den Alarm markiert. Lassen Sie das Feld leer, um einmal zu warnen.",
     "loraBlocklist": {
       "title": "Blockierte Knoten",
-      "description": "Nachrichten von blockierten Knoten werden im Chat ausgeblendet und können keine MECP-Warnungen auslösen. Blockieren Sie einen Knoten über seine Knotendetails. Kanalnachrichten enthalten keine Knoten-ID, daher trifft eine MeshCore-Sperre auch den Anzeigenamen des Absenders: Ein umbenannter Absender kommt durch, und andere Absender mit demselben Namen werden ebenfalls blockiert. Knoten-IDs können gefälscht werden, daher stoppt dies gelegentlichen Missbrauch, nicht einen gezielten Angreifer.",
       "empty": "Keine blockierten Knoten.",
       "unblockAria": "Entsperren {{node}}",
-      "unblockFailed": "Die Blockierung dieses Knotens konnte nicht aufgehoben werden."
+      "unblockFailed": "Die Blockierung dieses Knotens konnte nicht aufgehoben werden.",
+      "nameFilterLabel": "Name filter: {{name}}",
+      "description": "Nachrichten von blockierten Knoten sind vor Chat versteckt, und sie können keine MECP-Alarme aufwerfen. Blockieren Sie einen Knoten aus seinem Knoten-Detail. Knoten-IDs können gefälscht werden, so dass dies gelegentlichen Missbrauch stoppt, kein entschlossener Angreifer. MeshCore Kanalnachrichten tragen keine Knoten-ID, so dass Node Detail auch eine separate Block-Taste dieses Namens bietet: Es versteckt Channel-Posts von jedem, der diesen Anzeigenamen verwendet, einschließlich anderer Personen, und ein umbenannter Absender kommt durch."
     },
     "updatesSection": "Updates",
     "autoUpdateDownload": "App-Updates automatisch downloaden",
@@ -4187,7 +4188,12 @@
       "cadTimeout": "In einen ausgelasteten Kanal übertragen",
       "invalidText": "Ein Text mit ungültiger Kodierung wurde abgelehnt",
       "startRxTimeout": "Das Funkgerät befand sich nicht im Empfangsmodus"
-    }
+    },
+    "blockSenderName": "Diesen Namen blockieren",
+    "unblockSenderName": "Diesen Namen entsperren",
+    "blockSenderNameAria": "Kanalbeiträge von allen mit dem Namen {{name}} blockieren",
+    "unblockSenderNameAria": "Kanalbeiträge von allen mit dem Namen {{name}} entsperren",
+    "blockSenderNameHint": "Verneidet MeshCore Kanalposts von jedem, der den Namen \"{{name}}\" verwendet, einschließlich anderer Personen. Namen werden nicht verifiziert, so dass die Umbenennung um diesen Filter herum geht."
   },
   "nodeInfoBody": {
     "longName": "Langer Name",

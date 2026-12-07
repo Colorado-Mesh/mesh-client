@@ -477,10 +477,11 @@
     "mecpRepeatAlertMinutesHint": "무인 스테이션의 경우. 누군가가 사고 탭을 열거나 표시된 경고를 표시할 때까지 이 간격으로 경고음을 다시 재생합니다. 한 번 경고하려면 비워 둡니다.",
     "loraBlocklist": {
       "title": "차단된 노드",
-      "description": "차단된 노드의 메시지는 채팅에서 숨겨지며 MECP 알림도 발생시키지 않습니다. 노드 상세 정보에서 노드를 차단하세요. 채널 메시지에는 노드 ID가 없으므로 MeshCore 차단은 발신자의 표시 이름과도 일치합니다. 이름을 바꾼 발신자는 통과하고, 같은 이름의 다른 발신자도 차단됩니다. 노드 ID는 위조될 수 있어 일상적인 악용은 막지만 집요한 공격자는 막지 못합니다.",
       "empty": "차단된 노드가 없습니다.",
       "unblockAria": "{{node}} 차단 해제",
-      "unblockFailed": "해당 노드의 차단을 해제할 수 없습니다."
+      "unblockFailed": "해당 노드의 차단을 해제할 수 없습니다.",
+      "nameFilterLabel": "이름 여과기: {{name}}",
+      "description": "차단된 노드의 메시지는 채팅에서 숨겨지으며 MECP 경고를 올릴 수 없습니다. 노드 세부 정보에서 노드를 차단합니다.Block a node from its Node Detail. 노드 ID는 스푸핑될 수 있으므로 결정된 공격자가 아닌 캐주얼 남용을 중지합니다. MeshCore 채널 메시지는 노드 ID를 가지고 있지 않으므로 노드 세부 정보는 별도의 이 이름 차단 버튼도 제공합니다. 다른 사람을 포함하여 해당 디스플레이 이름을 사용하는 모든 사람의 채널 게시물을 숨기고 이름 있는 발신자가 통과합니다."
     },
     "updatesSection": "업데이트",
     "autoUpdateDownload": "자동으로 업데이트 다운로드",
@@ -4187,7 +4188,12 @@
       "cadTimeout": "통화 중인 채널로 전송됨",
       "startRxTimeout": "라디오가 수신 모드가 아니었습니다.",
       "invalidText": "유효하지 않은 인코딩이 적용된 텍스트 거부됨"
-    }
+    },
+    "blockSenderName": "이 이름 차단",
+    "unblockSenderName": "이 이름 차단 해제",
+    "blockSenderNameAria": "{{name}}(이)라는 이름을 쓰는 모든 사람의 채널 게시물 차단",
+    "unblockSenderNameAria": "{{name}}(이)라는 이름을 쓰는 모든 사람의 채널 게시물 차단 해제",
+    "blockSenderNameHint": "다른 사람들을 포함하여 \"{{name}}\"이라는 이름을 사용하는 사람의 MeshCore 채널 게시물을 숨깁니다. 이름은 확인되지 않으므로 이름을 변경하면이 필터 주위에 이름이 지정됩니다."
   },
   "nodeInfoBody": {
     "longName": "긴 이름",

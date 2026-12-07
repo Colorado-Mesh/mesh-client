@@ -200,9 +200,10 @@
     "requiresGpsFix": "Note: Requires your device to have a valid GPS fix.",
     "loraBlocklist": {
       "title": "Blocked nodes",
-      "description": "Messages from blocked nodes are hidden from Chat, and they cannot raise MECP alerts. Block a node from its Node Detail. Channel messages carry no node ID, so a MeshCore block also matches the sender's display name: a renamed sender gets through, and other senders with the same name are blocked too. Node IDs can be spoofed, so this stops casual abuse, not a determined attacker.",
+      "description": "Messages from blocked nodes are hidden from Chat, and they cannot raise MECP alerts. Block a node from its Node Detail. Node IDs can be spoofed, so this stops casual abuse, not a determined attacker. MeshCore channel messages carry no node ID, so Node Detail also offers a separate Block this name button: it hides channel posts from anyone who uses that display name, including other people, and a renamed sender gets through.",
       "empty": "No blocked nodes.",
       "unblockAria": "Unblock {{node}}",
+      "nameFilterLabel": "Name filter: {{name}}",
       "unblockFailed": "Could not unblock that node."
     },
     "reticulumBlocklist": {
@@ -5098,6 +5099,11 @@
     "unwatchNode": "Watching",
     "blockContact": "Block",
     "unblockContact": "Unblock",
+    "blockSenderName": "Block this name",
+    "unblockSenderName": "Unblock this name",
+    "blockSenderNameAria": "Block channel posts from anyone named {{name}}",
+    "unblockSenderNameAria": "Unblock channel posts from anyone named {{name}}",
+    "blockSenderNameHint": "Hides MeshCore channel posts from anyone who uses the name \"{{name}}\", including other people. Names are not verified, so renaming gets around this filter.",
     "deleteNode": "Delete Node",
     "deleteNodeConfirm": "Remove this node from local database? It will reappear when it broadcasts again.",
     "forgetAdvert": "Forget last advert",

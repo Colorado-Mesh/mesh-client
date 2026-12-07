@@ -6,6 +6,7 @@ import { bytesToHex } from '@/shared/hexBytes';
 import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 
 import {
+  decodeMeshcoreChannelNameBlockKey,
   isChatMessageSenderBlocked,
   isLoraBlocklistProtocol,
   isLoraSenderBlocked,
@@ -13,6 +14,7 @@ import {
   isMeshcoreChannelSenderBlocked,
   LORA_BLOCKLIST_SCOPE_ID,
   loraBlockHashesForNode,
+  loraNameBlockHashForNode,
   meshcoreChannelNameBlockKey,
   senderBlocklistKind,
 } from './loraBlocklist';
@@ -71,25 +73,39 @@ describe('loraBlockHashesForNode', () => {
     expect(loraBlockHashesForNode('meshcore', 7, pubKeyHex)).toEqual(['7', pubKeyHex]);
   });
 
-  it('adds the display-name key for MeshCore when the long name is real', () => {
-    expect(loraBlockHashesForNode('meshcore', 7, undefined, 'Alice')).toEqual([
-      '7',
-      nameKey('Alice'),
-    ]);
-  });
-
-  it('ignores placeholder long names and empty names for MeshCore', () => {
-    expect(loraBlockHashesForNode('meshcore', 7, undefined, '')).toEqual(['7']);
-    expect(loraBlockHashesForNode('meshcore', 7, undefined, 'Unknown')).toEqual(['7']);
+  it('keeps node blocks identity-bound: never includes a display-name key', () => {
+    const pubKeyHex = 'ab'.repeat(32);
+    for (const p of REGISTERED_MESH_PROTOCOLS) {
+      for (const key of loraBlockHashesForNode(p, 7, pubKeyHex)) {
+        expect(decodeMeshcoreChannelNameBlockKey(key)).toBeNull();
+        expect(key).not.toBe(nameKey('Alice'));
+      }
+    }
   });
 
   it('uses only the node id for MeshCom callsign nodes', () => {
     expect(loraBlockHashesForNode('meshcom', 7)).toEqual(['7']);
-    expect(loraBlockHashesForNode('meshcom', 7, undefined, 'DL1ABC')).toEqual(['7']);
   });
 
   it('returns no keys for protocols without a LoRa blocklist', () => {
     expect(loraBlockHashesForNode('reticulum', 7)).toEqual([]);
+  });
+});
+
+describe('loraNameBlockHashForNode (explicit name filter)', () => {
+  it.each(REGISTERED_MESH_PROTOCOLS)('only MeshCore offers a name filter (%s)', (p) => {
+    expect(loraNameBlockHashForNode(p, 7, 'Alice')).toBe(
+      p === 'meshcore' ? nameKey('Alice') : null,
+    );
+  });
+
+  it('returns null for empty, Unknown, and placeholder long names', () => {
+    expect(loraNameBlockHashForNode('meshcore', 7, '')).toBeNull();
+    expect(loraNameBlockHashForNode('meshcore', 7, '   ')).toBeNull();
+    expect(loraNameBlockHashForNode('meshcore', 7, undefined)).toBeNull();
+    expect(loraNameBlockHashForNode('meshcore', 7, 'Unknown')).toBeNull();
+    // Default hex-derived labels (Node-<ID hex>) are not real identities.
+    expect(loraNameBlockHashForNode('meshcore', 0xabcd, 'Node-ABCD')).toBeNull();
   });
 });
 
@@ -101,16 +117,86 @@ describe('meshcoreChannelNameBlockKey', () => {
     expect(meshcoreChannelNameBlockKey('Unknown')).toBeNull();
   });
 
-  it('is namespaced and survives normalizeBlockedHash unchanged', () => {
-    const key = nameKey('Alice');
-    expect(key).toMatch(/^ace\d+$/);
-    expect(normalizeBlockedHash(key)).toBe(key);
+  it('is `ace` + hex of the trimmed UTF-8 name and survives normalizeBlockedHash unchanged', () => {
+    expect(nameKey('Alice')).toBe('ace416c696365');
+    expect(nameKey('  Alice  ')).toBe(nameKey('Alice'));
+    expect(normalizeBlockedHash(nameKey('Alice'))).toBe(nameKey('Alice'));
+    expect(nameKey('Zoë ✈')).toMatch(/^ace[0-9a-f]+$/);
+  });
+
+  it('gives two names with the same 28-bit stub id different keys', () => {
+    // FNV-1a over these two names collides in the low 28 bits, so the old stub-id key was shared.
+    const [a, b] = ['Relay29164', 'Relay68000'];
+    expect(meshcoreChatStubNodeIdFromDisplayName(a)).toBe(meshcoreChatStubNodeIdFromDisplayName(b));
+    expect(nameKey(a)).not.toBe(nameKey(b));
+  });
+
+  it('round-trips through decodeMeshcoreChannelNameBlockKey', () => {
+    for (const name of ['Alice', 'Zoë ✈', '山田 太郎', 'a b', 'x'.repeat(62)]) {
+      expect(decodeMeshcoreChannelNameBlockKey(nameKey(name))).toBe(name);
+    }
   });
 
   it('can never equal a node-id key (digits only) or a pubkey key (64 hex)', () => {
-    const key = nameKey('Alice');
-    expect(key).not.toMatch(/^\d+$/);
-    expect(key.length).toBeLessThan(64);
+    for (const name of ['Alice', 'x'.repeat(62), '0', '12345678']) {
+      const key = nameKey(name);
+      expect(key).not.toMatch(/^\d+$/);
+      expect(key.length % 2).toBe(1);
+      expect(key.length).not.toBe(64);
+    }
+  });
+
+  it('refuses names whose key would exceed the 128-char IPC limit instead of truncating', () => {
+    expect(nameKey('x'.repeat(62)).length).toBe(127);
+    expect(meshcoreChannelNameBlockKey('x'.repeat(63))).toBeNull();
+    expect(meshcoreChannelNameBlockKey('é'.repeat(32))).toBeNull(); // 64 UTF-8 bytes
+  });
+});
+
+describe('decodeMeshcoreChannelNameBlockKey', () => {
+  it('returns null for node ids, pubkeys, and malformed keys', () => {
+    expect(decodeMeshcoreChannelNameBlockKey('12345')).toBeNull();
+    expect(decodeMeshcoreChannelNameBlockKey('ab'.repeat(32))).toBeNull();
+    expect(decodeMeshcoreChannelNameBlockKey(`ace${'ab'.repeat(30)}c`)).toBeNull(); // 64 chars
+    expect(decodeMeshcoreChannelNameBlockKey('ace')).toBeNull();
+    expect(decodeMeshcoreChannelNameBlockKey('ace41g')).toBeNull();
+    expect(decodeMeshcoreChannelNameBlockKey('aceff')).toBeNull(); // invalid UTF-8
+    expect(decodeMeshcoreChannelNameBlockKey('ace20')).toBeNull(); // whitespace-only name
+  });
+});
+
+describe('name-filter spoofing (PR 1673 security review)', () => {
+  // Honest and attacker share a channel and a display name. Blocking the attacker's node must not
+  // silence the honest sender; only the explicit name filter does, and it is the user's choice.
+  const pubKey = new Uint8Array(32).map((_, i) => i + 9);
+  const attackerId = 0x31415926;
+  const channelLine = { from: 0, rawText: 'Relay: hello', isChannel: true } as const;
+
+  it('does not hide an honest sender who shares the blocked node display name', () => {
+    registerMeshcorePubKey(attackerId, pubKey);
+    setBlocked('meshcore', loraBlockHashesForNode('meshcore', attackerId));
+    expect(isLoraSenderBlocked('meshcore', attackerId)).toBe(true);
+    expect(isLoraTextSenderBlocked('meshcore', channelLine)).toBe(false);
+    expect(isMeshcoreChannelSenderBlocked({ senderId: 1234, displayName: 'Relay' })).toBe(false);
+    expect(
+      isChatMessageSenderBlocked('meshcore', { sender_id: 1234, sender_name: 'Relay', channel: 0 }),
+    ).toBe(false);
+  });
+
+  it('hides every sender using the name only after the explicit name filter is added', () => {
+    const filter = loraNameBlockHashForNode('meshcore', attackerId, 'Relay');
+    expect(filter).not.toBeNull();
+    setBlocked('meshcore', [filter ?? '']);
+    expect(isLoraTextSenderBlocked('meshcore', channelLine)).toBe(true);
+    expect(isMeshcoreChannelSenderBlocked({ senderId: 1234, displayName: 'Relay' })).toBe(true);
+    // A different name that collided under the old 28-bit stub id stays visible.
+    expect(isMeshcoreChannelSenderBlocked({ senderId: 1234, displayName: 'Relay2' })).toBe(false);
+  });
+
+  it('keeps a colliding name visible when a name filter exists for the other name', () => {
+    setBlocked('meshcore', [nameKey('Relay29164')]);
+    expect(isMeshcoreChannelSenderBlocked({ senderId: 1, displayName: 'Relay29164' })).toBe(true);
+    expect(isMeshcoreChannelSenderBlocked({ senderId: 1, displayName: 'Relay68000' })).toBe(false);
   });
 });
 
