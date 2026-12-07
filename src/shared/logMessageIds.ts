@@ -1597,6 +1597,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1586: 'src/main/meshtastic-mqtt-feed-pool.ts:retriesExhausted',
   mcL1587: 'src/renderer/lib/meshtasticMqttFeedConnect.ts:feedConnectFailed',
   mcL1588: 'src/renderer/lib/mqttAutoLaunch.ts:meshtasticFeedAutoLaunchFailed',
+  mcL1589: 'src/renderer/hooks/useAppStartupDbPrune.ts:onAfterPrune',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

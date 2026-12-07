@@ -1,11 +1,17 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type NodeRecord, upsertNodeRecord, useNodeStore } from '../../stores/nodeStore';
+import {
+  type NodeRecord,
+  removeNode,
+  upsertNodeRecord,
+  useNodeStore,
+} from '../../stores/nodeStore';
 import { getIdentityNode } from '../identityStoreReads';
 import type { MeshNode } from '../types';
 import {
   commitNodeRecordNow,
+  discardNodeWrites,
   enqueueNodeWrite,
   flushNodeWrites,
   MAX_PENDING_NODE_WRITES,
@@ -95,6 +101,40 @@ describe('coalescedNodeWrites', () => {
     commitNodeRecordNow(ID_A, record(11, { longName: 'Bravo' }));
     expect(peekPendingNodeRecord(ID_A, 11)).toBeUndefined();
     expect(getIdentityNode(ID_A, 11)?.long_name).toBe('Bravo');
+  });
+
+  it('drops a queued write for a deleted node so the flush cannot recreate it', async () => {
+    upsertNodeRecord(ID_A, record(12, { longName: 'Alpha' }));
+    enqueueNodeWrite(ID_A, record(12, { longName: 'Alpha', snr: 5 }));
+    discardNodeWrites(ID_A, 12);
+    removeNode(ID_A, 12);
+
+    await vi.advanceTimersByTimeAsync(NODE_WRITE_COALESCE_MS);
+    await flushNodeWrites();
+    expect(getIdentityNode(ID_A, 12)).toBeUndefined();
+    expect(window.electronAPI.db.saveNodes).not.toHaveBeenCalled();
+  });
+
+  it('blocks a snapshot already drained when its node is deleted', async () => {
+    upsertNodeRecord(ID_A, record(13, { longName: 'Alpha' }));
+    enqueueNodeWrite(ID_A, record(13, { longName: 'Alpha' }));
+    const flushing = flushNodeWrites();
+    discardNodeWrites(ID_A, 13);
+    removeNode(ID_A, 13);
+
+    await flushing;
+    expect(getIdentityNode(ID_A, 13)).toBeUndefined();
+    expect(window.electronAPI.db.saveNodes).not.toHaveBeenCalled();
+  });
+
+  it('keeps packets received after deletion', async () => {
+    discardNodeWrites(ID_A, 14);
+    enqueueNodeWrite(ID_A, record(14, { longName: 'Back' }));
+
+    await vi.advanceTimersByTimeAsync(NODE_WRITE_COALESCE_MS);
+    await flushNodeWrites();
+    expect(getIdentityNode(ID_A, 14)?.long_name).toBe('Back');
+    expect(window.electronAPI.db.saveNodes).toHaveBeenCalledTimes(1);
   });
 
   it('batches 3 distinct nodes into one saveNodes invoke', async () => {

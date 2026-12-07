@@ -30,9 +30,15 @@ export function useAppStartupDbPrune(onAfterPrune: () => void): void {
     let unmounted = false;
     // floating-ok: runStartupDbPrune swallows per-op IPC errors; catch covers unexpected throws.
     const prune = runStartupDbPrune(incidentPruneOptions());
-    void afterStartupDbPrune().then(() => {
-      if (!unmounted) onAfterPrune();
-    });
+    void afterStartupDbPrune()
+      .then(() => {
+        if (!unmounted) onAfterPrune();
+      })
+      .catch((e: unknown) => {
+        console.warn(
+          'mcL1589 [useAppStartupDbPrune] post-prune callback failed ' + errLikeToLogString(e),
+        );
+      });
     void prune
       .then(() => {
         // Hydrate after retention prune so expired sensor rows are never loaded into memory.

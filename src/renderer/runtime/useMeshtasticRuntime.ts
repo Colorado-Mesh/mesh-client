@@ -161,7 +161,7 @@ import {
   getIdentityNode,
   getIdentityNodeMap,
 } from '../lib/identityStoreReads';
-import { commitNodeRecordNow } from '../lib/ingest/coalescedNodeWrites';
+import { commitNodeRecordNow, discardNodeWrites } from '../lib/ingest/coalescedNodeWrites';
 import type { MeshtasticIngestSession } from '../lib/ingest/meshtasticIngest';
 import { rehydrateMeshtasticConnectionParamsFromStorage } from '../lib/lastConnectionStorage';
 import { isLoraSenderBlocked } from '../lib/loraBlocklist';
@@ -4863,11 +4863,13 @@ export function useMeshtasticRuntime() {
       clearVirtualNodeId();
       virtualNodeIdRef.current = getOrCreateVirtualNodeId();
     }
+    const storeId = meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
+    // Drop queued radio and MQTT writes before the row is deleted, so a flush cannot recreate it.
+    if (storeId) discardNodeWrites(storeId, nodeId);
     await window.electronAPI.db.deleteNode(nodeId);
     console.debug(
       `[useMeshtasticRuntime] deleteNode: removed 0x${nodeId.toString(16).toUpperCase()} from memory`,
     );
-    const storeId = meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
     if (storeId) {
       removeNode(storeId, nodeId);
     } else {

@@ -146,6 +146,7 @@ import {
   getIdentityNode,
   getIdentityNodeMap,
 } from '../lib/identityStoreReads';
+import { discardNodeWrites } from '../lib/ingest/coalescedNodeWrites';
 import {
   attachMeshcoreIngest,
   relayInsertedMeshcoreMqttChannel,
@@ -6559,6 +6560,8 @@ export function useMeshcoreRuntime() {
       const storeId = resolveMeshcoreStoreIdentityId();
       if (storeId) {
         removeNode(storeId, nodeId);
+        // Drop queued RF writes first so a flush cannot recreate the contact after the row is deleted.
+        discardNodeWrites(storeId, nodeId);
       }
       try {
         await window.electronAPI.db.deleteMeshcoreContact(meshcoreDbIdentityId(storeId), nodeId);
