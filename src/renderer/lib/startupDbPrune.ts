@@ -163,9 +163,9 @@ export function runStartupDbPrune(opts?: DbPruneOptions): Promise<void> {
 }
 
 /**
- * Resolves once pre-hydrate stub/never-heard cleanup has settled, so protocol mount/startup
- * hydrations do not block behind background age/count table prunes while still seeing
- * migrated RF stub rows.
+ * Resolves once pre-hydrate cleanup (stub migration plus node/contact/destination retention) has
+ * settled, so protocol hydrations never load rows retention is about to delete, without waiting
+ * on the deferred history/telemetry/message prunes.
  * Resolves at once when no startup prune has started (tests, or code running before App mounts),
  * and resolves rather than rejects when the prune failed: `useAppStartupDbPrune` logs that.
  */
@@ -205,15 +205,21 @@ async function executeCriticalPreHydratePrune(label: 'startup' | 'session'): Pro
   });
   await migrate;
   await neverHeard;
+  await yieldMacrotask();
+  await runPacedPruneTasks(buildEntityRetentionTasks(label, readPruneSettings()));
 }
 
-async function executeRetentionDbPrune(
-  label: 'startup' | 'session',
-  opts?: DbPruneOptions,
-): Promise<void> {
+function readPruneSettings(): typeof DEFAULT_APP_SETTINGS_SHARED {
   const raw =
     parseStoredJson<Record<string, unknown>>(getAppSettingsRaw(), 'App startup node pruning') ?? {};
-  const s = { ...DEFAULT_APP_SETTINGS_SHARED, ...raw };
+  return { ...DEFAULT_APP_SETTINGS_SHARED, ...raw };
+}
+
+/** Node / contact / destination tables that protocol hydrations read into the node maps. */
+function buildEntityRetentionTasks(
+  label: 'startup' | 'session',
+  s: typeof DEFAULT_APP_SETTINGS_SHARED,
+): (() => Promise<unknown>)[] {
   const tasks: (() => Promise<unknown>)[] = [];
 
   if (s.autoPruneEnabled) {
@@ -244,41 +250,6 @@ async function executeRetentionDbPrune(
       }),
     );
   }
-  if (s.positionHistoryPruneEnabled) {
-    const days =
-      typeof s.positionHistoryPruneDays === 'number' && s.positionHistoryPruneDays > 0
-        ? s.positionHistoryPruneDays
-        : 30;
-    const exempt = opts?.exemptNodeIds ? [...opts.exemptNodeIds] : [];
-    tasks.push(
-      () =>
-        (exempt.length > 0
-          ? window.electronAPI.db.prunePositionHistory(days, exempt)
-          : window.electronAPI.db.prunePositionHistory(days)
-        ).catch((e: unknown) => {
-          console.warn(
-            `mcL1148 [App] ${label} prunePositionHistory failed ` + errLikeToLogString(e),
-          );
-        }),
-      () =>
-        (exempt.length > 0
-          ? window.electronAPI.db.prunePositionHistoryPerNode(2000, exempt)
-          : window.electronAPI.db.prunePositionHistoryPerNode(2000)
-        ).catch((e: unknown) => {
-          console.warn(
-            `mcL1149 [App] ${label} prunePositionHistoryPerNode failed ` + errLikeToLogString(e),
-          );
-        }),
-    );
-  }
-
-  tasks.push(() =>
-    window.electronAPI.db.pruneEnvironmentTelemetry().catch((e: unknown) => {
-      console.warn(
-        `mcL1150 [App] ${label} pruneEnvironmentTelemetry failed ` + errLikeToLogString(e),
-      );
-    }),
-  );
 
   if (s.meshcoreDeleteNeverAdvertised) {
     tasks.push(() =>
@@ -353,6 +324,62 @@ async function executeRetentionDbPrune(
       }),
     );
   }
+  // Always bound MeshCom contacts (DoS: unique spoofed callsigns).
+  tasks.push(() =>
+    window.electronAPI.db
+      .pruneMeshcomContactsByCount(MESHCOM_CONTACT_CAP_DEFAULT)
+      .catch((e: unknown) => {
+        console.warn(
+          `mcL1160 [App] ${label} pruneMeshcomContactsByCount failed ` + errLikeToLogString(e),
+        );
+      }),
+  );
+  return tasks;
+}
+
+/** Position history, telemetry, and message tables — safe to prune after hydration starts. */
+async function executeRetentionDbPrune(
+  label: 'startup' | 'session',
+  opts?: DbPruneOptions,
+): Promise<void> {
+  const s = readPruneSettings();
+  const tasks: (() => Promise<unknown>)[] = [];
+
+  if (s.positionHistoryPruneEnabled) {
+    const days =
+      typeof s.positionHistoryPruneDays === 'number' && s.positionHistoryPruneDays > 0
+        ? s.positionHistoryPruneDays
+        : 30;
+    const exempt = opts?.exemptNodeIds ? [...opts.exemptNodeIds] : [];
+    tasks.push(
+      () =>
+        (exempt.length > 0
+          ? window.electronAPI.db.prunePositionHistory(days, exempt)
+          : window.electronAPI.db.prunePositionHistory(days)
+        ).catch((e: unknown) => {
+          console.warn(
+            `mcL1148 [App] ${label} prunePositionHistory failed ` + errLikeToLogString(e),
+          );
+        }),
+      () =>
+        (exempt.length > 0
+          ? window.electronAPI.db.prunePositionHistoryPerNode(2000, exempt)
+          : window.electronAPI.db.prunePositionHistoryPerNode(2000)
+        ).catch((e: unknown) => {
+          console.warn(
+            `mcL1149 [App] ${label} prunePositionHistoryPerNode failed ` + errLikeToLogString(e),
+          );
+        }),
+    );
+  }
+
+  tasks.push(() =>
+    window.electronAPI.db.pruneEnvironmentTelemetry().catch((e: unknown) => {
+      console.warn(
+        `mcL1150 [App] ${label} pruneEnvironmentTelemetry failed ` + errLikeToLogString(e),
+      );
+    }),
+  );
 
   tasks.push(() =>
     fetchMessageRetention()
@@ -391,17 +418,6 @@ async function executeRetentionDbPrune(
               }),
           );
         }
-        // Always bound MeshCom contacts (DoS: unique spoofed callsigns).
-        innerTasks.push(() =>
-          window.electronAPI.db
-            .pruneMeshcomContactsByCount(MESHCOM_CONTACT_CAP_DEFAULT)
-            .catch((e: unknown) => {
-              console.warn(
-                `mcL1160 [App] ${label} pruneMeshcomContactsByCount failed ` +
-                  errLikeToLogString(e),
-              );
-            }),
-        );
         if (r.reticulumEnabled) {
           innerTasks.push(() =>
             window.electronAPI.db

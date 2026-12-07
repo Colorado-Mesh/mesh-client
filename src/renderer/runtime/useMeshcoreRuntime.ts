@@ -607,7 +607,10 @@ import {
   lastHeardToUnixSeconds,
   mergeMeshcoreLastHeardFromAdvert,
 } from '../lib/nodeStatus';
-import { getOfflineIdentityIdForProtocol } from '../lib/offlineProtocolIdentities';
+import {
+  claimLegacyMtMcIdentity,
+  getOfflineIdentityIdForProtocol,
+} from '../lib/offlineProtocolIdentities';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import {
@@ -2290,6 +2293,8 @@ export function useMeshcoreRuntime() {
       await afterStartupDbPrune();
       const hydrateId =
         resolveMeshcoreStoreIdentityId() ?? meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
+      // App skips its own claim+hydrate when this mount snapshot lands, so attribute legacy rows first.
+      if (opts?.hydrateMessages) await claimLegacyMtMcIdentity('meshcore', hydrateId);
       const snap = await loadMeshcoreIdentityHydrationSnapshot(hydrateId);
       if (opts?.beforeCommit && !opts.beforeCommit()) return;
 

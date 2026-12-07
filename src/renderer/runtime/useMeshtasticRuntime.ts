@@ -161,7 +161,6 @@ import {
   getIdentityNode,
   getIdentityNodeMap,
 } from '../lib/identityStoreReads';
-import { enqueueNodeWrite } from '../lib/ingest/coalescedNodeWrites';
 import type { MeshtasticIngestSession } from '../lib/ingest/meshtasticIngest';
 import { rehydrateMeshtasticConnectionParamsFromStorage } from '../lib/lastConnectionStorage';
 import { isLoraSenderBlocked } from '../lib/loraBlocklist';
@@ -1896,7 +1895,10 @@ export function useMeshtasticRuntime() {
           isActiveVirtualIdentity:
             !deviceRef.current && nodeUpdate.node_id === virtualNodeIdRef.current,
         });
-        enqueueNodeWrite(mqttIdentityId, meshNodeToNodeRecord(node), { persist: true });
+        // Commit now rather than via the coalesced queue: a deferred full-record snapshot would
+        // overwrite newer RF fields at flush and could resurrect a node deleted in the window.
+        upsertNodeRecord(mqttIdentityId, meshNodeToNodeRecord(node));
+        persistMeshtasticNode(node);
         updatedMqttNode = node;
       } else {
         let mqttNodeToPersist: MeshNode | undefined;

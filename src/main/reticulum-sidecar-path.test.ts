@@ -176,6 +176,43 @@ describe('reticulum-sidecar-path', () => {
     expect(spawnMock.mock.calls[0]?.[1]).toEqual([path.resolve(scriptPath)]);
   });
 
+  it('ensureRsReticulumPatches prefixes spawn errors and keeps the original as cause', async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-reticulum-patches-err-'));
+    const meshRoot = path.join(tmpDir, 'mesh-client');
+    const projectDir = path.join(meshRoot, 'reticulum-sidecar');
+    const stackRoot = path.join(meshRoot, '.rsstack');
+    fs.mkdirSync(path.join(stackRoot, 'rsReticulum', 'crates', 'rns-runtime'), { recursive: true });
+    fs.mkdirSync(path.join(stackRoot, 'rsLXMF', 'crates', 'lxmf-core'), { recursive: true });
+    fs.writeFileSync(path.join(stackRoot, 'rsReticulum/crates/rns-runtime/Cargo.toml'), '');
+    fs.writeFileSync(path.join(stackRoot, 'rsLXMF/crates/lxmf-core/Cargo.toml'), '');
+    fs.mkdirSync(projectDir, { recursive: true });
+    const scriptPath = path.join(meshRoot, 'scripts', 'ensure-rsReticulum-patches.sh');
+    fs.mkdirSync(path.dirname(scriptPath), { recursive: true });
+    fs.writeFileSync(scriptPath, 'exit 0\n');
+
+    const spawnErr = Object.assign(new Error('spawn bash ENOENT'), { code: 'ENOENT' });
+    spawnMock.mockImplementationOnce(() => {
+      const proc = new EventEmitter() as EventEmitter & {
+        stdout: EventEmitter;
+        stderr: EventEmitter;
+      };
+      proc.stdout = new EventEmitter();
+      proc.stderr = new EventEmitter();
+      setImmediate(() => {
+        proc.emit('error', spawnErr);
+      });
+      return proc;
+    });
+
+    const err = await ensureRsReticulumPatches(projectDir).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe('RETICULUM_RNS_PATCH_APPLY_FAILED: spawn bash ENOENT');
+    expect((err as Error).cause).toBe(spawnErr);
+  });
+
   it('sidecarBinaryLacksRnsBle detects sidecars built without rns-ble', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-reticulum-ble-'));
     const binary = path.join(tmpDir, sidecarBinaryName());

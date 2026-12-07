@@ -83,4 +83,18 @@ describe('useMeshcoreRuntime mount load and the startup prune', () => {
 
     expect(window.electronAPI.db.getMeshcoreIdentityHydration).toHaveBeenCalled();
   });
+
+  it('claims legacy MeshCore rows for the mount identity before reading its snapshot', async () => {
+    vi.mocked(window.electronAPI.db.claimLegacyMtMcIdentity).mockClear();
+    renderHook(() => useMeshcoreRuntime());
+    await act(async () => {});
+
+    const claim = vi.mocked(window.electronAPI.db.claimLegacyMtMcIdentity);
+    const snapshot = vi.mocked(window.electronAPI.db.getMeshcoreIdentityHydration);
+    expect(claim).toHaveBeenCalled();
+    expect(claim.mock.calls[0]?.[0]).toBe('meshcore');
+    // App skips its claim+hydrate when the mount snapshot lands, so the claim must come first.
+    expect(claim.mock.calls[0]?.[1]).toBe(snapshot.mock.calls[0]?.[0]);
+    expect(claim.mock.invocationCallOrder[0]).toBeLessThan(snapshot.mock.invocationCallOrder[0]);
+  });
 });

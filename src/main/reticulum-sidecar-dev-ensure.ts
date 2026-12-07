@@ -199,7 +199,9 @@ export async function ensureRsReticulumPatches(projectDir: string): Promise<void
       proc.stderr?.on('data', (chunk: Buffer) => {
         stderr += chunk.toString('utf8');
       });
-      proc.on('error', reject);
+      proc.on('error', (err: Error) => {
+        reject(new Error(`RETICULUM_RNS_PATCH_APPLY_FAILED: ${err.message}`, { cause: err }));
+      });
       proc.on('exit', (code) => {
         resolve({ status: code, output: `${stdout}${stderr}`.trim() });
       });

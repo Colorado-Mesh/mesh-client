@@ -327,27 +327,41 @@ describe('afterStartupDbPrune', () => {
     expect(waited).toBe(true);
   });
 
-  it('unblocks afterStartupDbPrune once critical stub cleanup finishes without waiting for retention prunes', async () => {
+  it('unblocks afterStartupDbPrune after entity retention without waiting for history prunes', async () => {
     localStorage.setItem(
       'mesh-client:appSettings',
-      JSON.stringify({ nodeCapEnabled: true, pruneEmptyNamesEnabled: true }),
+      JSON.stringify({
+        nodeCapEnabled: true,
+        pruneEmptyNamesEnabled: true,
+        meshcoreAutoPruneEnabled: true,
+        positionHistoryPruneEnabled: true,
+      }),
     );
-    let releaseRetention: () => void = () => undefined;
-    vi.mocked(window.electronAPI.db.pruneNodesByCount).mockReturnValue(
-      new Promise<{ changes: number }>((resolve) => {
-        releaseRetention = () => {
-          resolve({ changes: 0 });
+    vi.mocked(window.electronAPI.db.pruneNodesByCount).mockClear();
+    vi.mocked(window.electronAPI.db.deleteMeshcoreContactsByAge).mockClear();
+    vi.mocked(window.electronAPI.db.prunePositionHistory).mockClear();
+    let releaseHistory: () => void = () => undefined;
+    vi.mocked(window.electronAPI.db.pruneEnvironmentTelemetry).mockReturnValueOnce(
+      new Promise<number>((resolve) => {
+        releaseHistory = () => {
+          resolve(0);
         };
       }),
     );
 
     const fullPrune = runStartupDbPrune();
     await expect(afterStartupDbPrune()).resolves.toBeUndefined();
-    expect(window.electronAPI.db.deleteNodesWithoutLongname).not.toHaveBeenCalled();
+    // Hydrations read these tables, so their retention must land before the barrier opens.
+    expect(window.electronAPI.db.pruneNodesByCount).toHaveBeenCalledTimes(1);
+    expect(window.electronAPI.db.deleteMeshcoreContactsByAge).toHaveBeenCalledTimes(1);
+    expect(window.electronAPI.db.pruneEnvironmentTelemetry).not.toHaveBeenCalled();
 
-    releaseRetention();
+    await vi.waitFor(() => {
+      expect(window.electronAPI.db.pruneEnvironmentTelemetry).toHaveBeenCalled();
+    });
+    releaseHistory();
     await fullPrune;
-    expect(window.electronAPI.db.deleteNodesWithoutLongname).toHaveBeenCalledTimes(1);
+    expect(window.electronAPI.db.prunePositionHistory).toHaveBeenCalledTimes(1);
   });
 
   it('resolves when the startup prune fails', async () => {

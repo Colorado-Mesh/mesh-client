@@ -496,14 +496,14 @@ describe('useMeshtasticRuntime reconnect hardening (regression)', () => {
     );
   });
 
-  it('coalesces identity-bound MQTT onNodeUpdate writes instead of rebuilding full node maps per packet', () => {
+  it('commits identity-bound MQTT onNodeUpdate as one record without a deferred snapshot queue', () => {
     const start = SOURCE.indexOf('window.electronAPI.mqtt.onNodeUpdate(');
     expect(start).toBeGreaterThan(-1);
     const body = SOURCE.slice(start, SOURCE.indexOf('window.electronAPI.mqtt.onMessage(', start));
     expect(body).toContain('getIdentityNode(mqttIdentityId, nodeUpdate.node_id)');
-    expect(body).toContain(
-      'enqueueNodeWrite(mqttIdentityId, meshNodeToNodeRecord(node), { persist: true })',
-    );
+    expect(body).toContain('upsertNodeRecord(mqttIdentityId, meshNodeToNodeRecord(node))');
+    // A queued full-record snapshot can clobber later RF fields or resurrect deleted nodes.
+    expect(body).not.toContain('enqueueNodeWrite(');
   });
 
   it('refreshNodesFromDb guards identity and reconnect generation before applying', () => {

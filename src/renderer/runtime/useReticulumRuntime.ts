@@ -996,8 +996,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
   }, []);
 
   const hydrateRawPackets = useCallback(async () => {
+    const generation = resumeGenerationRef.current;
     try {
       await useReticulumPacketStore.getState().hydrateFromSidecar();
+      if (resumeGenerationRef.current !== generation) return;
       const fromStore = useReticulumPacketStore.getState().packets;
       setRawPackets(fromStore.slice(-MAX_RAW_PACKET_LOG_ENTRIES));
     } catch (e) {
