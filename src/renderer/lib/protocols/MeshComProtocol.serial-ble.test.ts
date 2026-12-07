@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/shared/meshcomConstants', async (importOriginal) => {
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- vi.importOriginal needs typeof import()
@@ -17,7 +17,7 @@ vi.mock('@/shared/meshcomConstants', async (importOriginal) => {
 import { MESHCOM_MAX_TEXT_LEN } from '@/shared/meshcomConstants';
 
 import { kissSlipEncode } from '../meshcom/kissSlip';
-import { buildAx25UiFrame } from '../meshcom/meshcomAx25';
+import { buildAx25UiFrame, formatAprsAddressee } from '../meshcom/meshcomAx25';
 import { encodeMeshcomBleCommand } from '../meshcom/meshcomBleFrame';
 import { emptyMeshcomDeviceSettingsAccum } from '../meshcom/meshcomDeviceSettings';
 import { composeMeshcomFirmwareMsgId } from '../meshcom/meshcomFwMsgId';
@@ -27,6 +27,10 @@ import {
   MESHCOM_KISS_TYPE_TX_RESULT,
   MeshcomKissSession,
 } from '../meshcom/meshcomKissCodec';
+import {
+  resetMeshcomListenGroupIdsForTests,
+  setMeshcomListenGroupIds,
+} from '../meshcom/meshcomListenGroups';
 import type { MeshComConnection } from './meshcom/MeshComTransport';
 import { type MeshComDeviceHandle, meshcomProtocol } from './MeshComProtocol';
 import type { DomainEvent } from './Protocol';
@@ -79,6 +83,10 @@ function makeHandle(
 }
 
 describe('MeshComProtocol serial/BLE', () => {
+  beforeEach(() => {
+    resetMeshcomListenGroupIdsForTests();
+  });
+
   it('serial subscribe parses EXTUDP JSON lines and brace-directed text', () => {
     const { conn } = mockConnection('serial');
     const handle = makeHandle('serial', conn);
@@ -337,7 +345,7 @@ describe('MeshComProtocol serial/BLE', () => {
     const ax25 = buildAx25UiFrame({
       dest: 'APRSMC',
       src: 'OE1GW-1',
-      info: ':ALL      :via gateway',
+      info: `:${formatAprsAddressee('*')}:via gateway`,
     });
     conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_DATA, ax25));
     conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_RX_META, new Uint8Array([0, 0x63, 0x00])));
@@ -717,6 +725,118 @@ describe('MeshComProtocol serial/BLE', () => {
     const texts = events.filter((e) => e.type === 'text_message');
     expect(texts).toHaveLength(1);
     expect(texts[0]?.payload.payload).toBe('hello peer');
+    unsub();
+  });
+
+  it('drops EXTUDP foreign DM chat but keeps sniffer meshcom_rx', () => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'DL5RAZ-14',
+          dst: 'OTHER-1',
+          msg: 'Hallo de dl5raz',
+        }),
+      ),
+    );
+
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    expect(events.some((e) => e.type === 'meshcom_rx')).toBe(true);
+    unsub();
+  });
+
+  it('keeps EXTUDP DM addressed to the local operator', () => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'DL5RAZ-14',
+          dst: 'N0CALL-1',
+          msg: 'direct to me',
+        }),
+      ),
+    );
+
+    const texts = events.filter((e) => e.type === 'text_message');
+    expect(texts).toHaveLength(1);
+    expect(texts[0]?.payload.channelIndex).toBe(-1);
+    expect(texts[0]?.payload.payload).toBe('direct to me');
+    unsub();
+  });
+
+  it('keeps EXTUDP group msg when listen filter is empty', () => {
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'DL5RAZ-14',
+          dst: '262',
+          msg: 'group traffic',
+        }),
+      ),
+    );
+
+    const texts = events.filter((e) => e.type === 'text_message');
+    expect(texts).toHaveLength(1);
+    expect(texts[0]?.payload.channelIndex).toBe(262);
+    unsub();
+  });
+
+  it('drops EXTUDP group msg not in the booked listen filter', () => {
+    setMeshcomListenGroupIds([20]);
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'DL5RAZ-14',
+          dst: '262',
+          msg: 'other group',
+        }),
+      ),
+    );
+
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    expect(events.some((e) => e.type === 'meshcom_rx')).toBe(true);
+    unsub();
+  });
+
+  it('drops KISS message with foreign addressee from chat', () => {
+    const { conn } = mockConnection('tcp');
+    const handle = makeHandle('tcp', conn);
+    handle.kissSession = new MeshcomKissSession();
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    const ax25 = buildAx25UiFrame({
+      dest: 'APRSMC',
+      src: 'DL5RAZ-14',
+      info: `:${formatAprsAddressee('OTHER-1')}:overheard dm`,
+    });
+    conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_DATA, ax25));
+    conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_RX_META, new Uint8Array([0x0c, 0xc4, 0xff])));
+
+    expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+    expect(events.some((e) => e.type === 'meshcom_rx')).toBe(true);
     unsub();
   });
 

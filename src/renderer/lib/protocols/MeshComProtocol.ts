@@ -11,7 +11,11 @@ import {
 } from '../meshcom/meshcomBleFrame';
 import { registerMeshcomCallsign } from '../meshcom/meshcomCallRegistry';
 import { normalizeMeshcomCallsign, parseMeshcomSrcPath } from '../meshcom/meshcomCallsign';
-import { meshcomOutboundDest, resolveMeshcomDestination } from '../meshcom/meshcomChannel';
+import {
+  meshcomDestinationIsForNode,
+  meshcomOutboundDest,
+  resolveMeshcomDestination,
+} from '../meshcom/meshcomChannel';
 import {
   emptyMeshcomDeviceSettingsAccum,
   mergeMeshcomBleSettingsJson,
@@ -36,6 +40,7 @@ import {
   MeshcomKissSession,
   parseMeshcomInfoField,
 } from '../meshcom/meshcomKissCodec';
+import { getMeshcomListenGroupIds } from '../meshcom/meshcomListenGroups';
 import type { MeshcomMheardStation } from '../meshcom/meshcomMheard';
 import { parseMeshcomMhJson } from '../meshcom/meshcomMheard';
 import {
@@ -810,6 +815,15 @@ function emitExtUdpEvents(
         },
       });
     }
+    // ExtUDP floods all LoRa text; only create chat for ALL / listen GRC / DM to us.
+    if (
+      !meshcomDestinationIsForNode(parsed.dst, {
+        operatorCallsign: localMeshcomOperatorCallsign(handle),
+        listenGroupIds: getMeshcomListenGroupIds(),
+      })
+    ) {
+      return;
+    }
     emit({
       type: 'text_message',
       payload: {
@@ -1144,6 +1158,15 @@ function emitKissEvents(
           hopsAway: hopCount,
         },
       });
+      // KISS floods like ExtUDP; only create chat for ALL / listen GRC / DM to us.
+      if (
+        !meshcomDestinationIsForNode(info.addressee, {
+          operatorCallsign: localMeshcomOperatorCallsign(handle),
+          listenGroupIds: getMeshcomListenGroupIds(),
+        })
+      ) {
+        continue;
+      }
       emit({
         type: 'text_message',
         payload: {
