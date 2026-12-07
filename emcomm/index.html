@@ -3708,7 +3708,7 @@
 <ul>
 <li><strong>Repeat silencing:</strong> after 3 alerts from the same sender within 10 minutes, further reports from that sender stop sounding. They still appear in the Incident tab (without the banner), and a one-time notice offers <strong>Block sender</strong>. If many different stations send reports within a minute, further tones pause briefly as well.</li>
 <li><strong>Block alerts:</strong> each row in the Incident tab has <strong>Block alerts</strong>. Choose <strong>Block only</strong>, or <strong>Block and resolve</strong> to also close that sender's open incidents locally. Reports from a blocked sender no longer alert, open incidents, or get bridged by RF rebroadcast. They are still written to the audit log (marked blocked) and still show as text in Chat. Unblock in <strong>App → MECP → Blocked emergency senders</strong>.</li>
-<li><strong>Block a node completely (Meshtastic and MeshCore):</strong> <strong>Block</strong> in a node's detail view drops all of that node's messages before they reach Chat, so it cannot send MECP either. Unblock in <strong>App → Blocked nodes</strong>. Reticulum has its own blocklist in the Reticulum network settings.</li>
+<li><strong>Block a node completely (Meshtastic and MeshCore):</strong> <strong>Block</strong> in a node's detail view drops all of that node's messages that carry its node ID (or, for MeshCore, its public key) before they reach Chat, so it cannot send MECP that way. Unblock in <strong>App → Blocked nodes</strong>. <strong>Block only stops MeshCore channel posts that carry the sender's node ID</strong> (for example posts that arrive over MQTT with a sender node ID). Channel posts received over the radio usually carry only a display name inside the text, so they are not dropped by a node block and can still reach Chat and MECP. To stop those, also use the separate MeshCore <strong>Block this name</strong> button, which hides channel posts using that display name from everyone who uses it (names are not verified; a renamed sender gets through). <strong>Block this name</strong> is not offered for placeholder names (such as <code>Node abcd</code>), the shared <code>Unknown</code> name, or names longer than 62 UTF-8 bytes. Reticulum has its own blocklist in the Reticulum network settings.</li>
 </ul>
 <p>Node IDs can be spoofed, especially on Meshtastic, so blocking stops casual abuse but not a determined attacker. Only block a sender you are sure is abusing MECP.</p>
 <h2 id="durable-audit-log">Durable audit log<a class="headerlink" href="#durable-audit-log" title="Permanent link">&para;</a></h2>
@@ -3771,7 +3771,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 17:45:10 UTC">December 5, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 7, 2026 17:14:25 UTC">December 7, 2026</span>
   </span>
 
     

@@ -5174,7 +5174,7 @@
 <p>Use this short recipe on a fresh clone (agents: same order):</p>
 <ol>
 <li><code>node scripts/check-environment.mjs</code> (works before pnpm is installed).</li>
-<li>After Node/pnpm exist, prefer <code>pnpm run setup:dev</code> — installs Semgrep, yamllint, and native build deps; ensures Rust/<code>cargo</code> + clippy; sets <code>git config core.hooksPath .githooks</code>; re-runs <code>check:environment</code>; then smokes with <code>pnpm run typecheck</code> when <code>node_modules</code> exists. <code>actionlint</code> comes from the <code>github-actionlint</code> devDependency installed by <code>pnpm install</code>. Or follow printed <code>→</code> hints / individual <code>setup:*</code> scripts.</li>
+<li>After Node/pnpm exist, prefer <code>pnpm run setup:dev</code> — installs Semgrep, yamllint, and native build deps; ensures Rust/<code>cargo</code> + clippy; downloads the offline translation packs for <code>i18n:auto-translate</code> (soft step; offline setup still passes); sets <code>git config core.hooksPath .githooks</code>; re-runs <code>check:environment</code>; then smokes with <code>pnpm run typecheck</code> when <code>node_modules</code> exists. <code>actionlint</code> comes from the <code>github-actionlint</code> devDependency installed by <code>pnpm install</code>. Or follow printed <code>→</code> hints / individual <code>setup:*</code> scripts.</li>
 <li><code>pnpm install</code> (or <code>pnpm install --frozen-lockfile</code> on a clean clone).</li>
 <li><code>pnpm run setup:dev</code> again (or at least <code>pnpm run check:environment</code>) — must exit 0.</li>
 <li>Optional UI smoke: <code>pnpm run dev</code>.</li>
@@ -5384,8 +5384,8 @@ to verify each mode.</p>
 </code></pre></div>
 <p>Both <code>clean:build</code> and <code>clean:build:full</code> (cross-platform; see <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/scripts/clean-build.mjs"><code>scripts/clean-build.mjs</code></a>) print the full list of what will be removed and always confirm with a <code>Proceed? [y/N]</code> prompt before deleting anything (default <strong>N</strong>; pass <code>-y</code>/<code>--yes</code> to skip, in which case the plan is still printed). They never run when stdin is not a TTY and <code>-y</code> is absent, so they cannot hang in CI.</p>
 <ul>
-<li><strong><code>clean:build</code> (shallow)</strong> — removes build dists, test output, and caches (<code>dist</code>, <code>dist-electron</code>, <code>release</code>, <code>coverage</code>, <code>.vitest-reports</code>, <code>test-results</code>, <code>playwright-report</code>, <code>.eslintcache</code>). It <strong>keeps <code>node_modules/</code> and the Reticulum sidecar</strong>, so <code>pnpm run dev</code> / <code>pnpm start</code> and the sidecar keep working. Use it to force fresh rebuilds, clear stale or corrupt intermediate output, or free modest disk without re-installing.</li>
-<li><strong><code>clean:build:full</code></strong> — removes everything above <strong>plus</strong> <code>node_modules</code>, <code>reticulum-sidecar/target/</code>, and the bundled sidecar binary (<code>resources/reticulum-sidecar/</code>), then runs <code>pnpm install</code> and <code>pnpm run reticulum:sidecar:build</code> so the environment is left in a working state. Use it to fix a corrupt/drifted <code>node_modules</code>, clear stale Rust incremental state after toolchain or overlay-patch changes, or reclaim up to ~20G+ of disk while restoring a known-good environment. The reinstall is skipped if nothing in tier 2 was actually present.</li>
+<li><strong><code>clean:build</code> (shallow)</strong> — removes build dists, test output, and caches (<code>dist</code>, <code>dist-electron</code>, <code>release</code>, <code>coverage</code>, <code>.vitest-reports</code>, <code>test-results</code>, <code>playwright-report</code>, <code>.eslintcache</code>, <code>.cache/translation-runtime</code>). It <strong>keeps <code>node_modules/</code> and the Reticulum sidecar</strong>, so <code>pnpm run dev</code> / <code>pnpm start</code> and the sidecar keep working. Use it to force fresh rebuilds, clear stale or corrupt intermediate output, or free modest disk without re-installing.</li>
+<li><strong><code>clean:build:full</code></strong> — removes everything above <strong>plus</strong> <code>node_modules</code>, <code>reticulum-sidecar/target/</code>, and the bundled sidecar binary (<code>resources/reticulum-sidecar/</code>), and the downloaded translation packs (<code>.cache/translation-packs</code>, ~400 MB), then runs <code>pnpm install</code>, <code>pnpm run setup:translation-packs</code> (only if the packs existed; a failure there only warns), and <code>pnpm run reticulum:sidecar:build</code> so the environment is left in a working state. Use it to fix a corrupt/drifted <code>node_modules</code>, clear stale Rust incremental state after toolchain or overlay-patch changes, or reclaim up to ~20G+ of disk while restoring a known-good environment. The reinstall is skipped if nothing in tier 2 was actually present.</li>
 </ul>
 <p><code>clean:build</code> and <code>clean:build:full</code> are the cross-platform equivalents of <code>make clean</code>/deep clean; the repo's older Unix-only <code>clean</code> (<code>clean</code> above) remains for its narrower, <code>rm -rf</code>-style behaviour.</p>
 <h3 id="all-scripts-reference">All Scripts Reference<a class="headerlink" href="#all-scripts-reference" title="Permanent link">&para;</a></h3>
@@ -5774,6 +5774,10 @@ to verify each mode.</p>
 <td>Warn when a pinned override is behind a newer npm major (needs network)</td>
 </tr>
 <tr>
+<td><code>check:translation-upstream</code></td>
+<td>Report pinned Bergamot models/engine behind Mozilla Remote Settings (read-only; <code>-- --emit-manifest</code> prints candidates; needs network)</td>
+</tr>
+<tr>
 <td><code>check:protocol-string-gates</code></td>
 <td>Enforce protocol capability gates over string compares</td>
 </tr>
@@ -5924,7 +5928,7 @@ to verify each mode.</p>
 </tr>
 <tr>
 <td><code>i18n:auto-translate</code></td>
-<td>Machine-translate missing locale keys (MyMemory default)</td>
+<td>Machine-translate missing locale keys offline (Mozilla Bergamot; needs <code>setup:translation-packs</code>)</td>
 </tr>
 <tr>
 <td><code>i18n:prune-unused</code></td>
@@ -5979,6 +5983,10 @@ to verify each mode.</p>
 <td>First-run: required tools + hooksPath + <code>check:environment</code> + typecheck smoke</td>
 </tr>
 <tr>
+<td><code>setup:translation-packs</code></td>
+<td>Download + verify the Bergamot engine and 15 <code>en→X</code> packs into <code>.cache/translation-packs</code> (~400 MB; <code>--check</code>, <code>--locales de,fr</code>)</td>
+</tr>
+<tr>
 <td><code>setup:dialout</code></td>
 <td>Add user to dialout group for serial port access (Linux)</td>
 </tr>
@@ -6025,6 +6033,7 @@ to verify each mode.</p>
 </table>
 <p><code>postinstall</code> runs <code>scripts/rebuild-native.mjs</code> for Electron native addons and applies <code>patchedDependencies</code> from <code>pnpm-workspace.yaml</code> (Meshtastic JSR transports, MeshCore, <code>readable-stream</code>, <code>usb</code>, etc.). When bumping patched packages, update hashes under <code>patches/</code> and keep <code>WATCH_ENTRIES</code> in <code>scripts/update.sh</code> in sync — see <a href="#update-upstream-watches">Update upstream watches</a> and <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md#6-commands--ci-checks">AGENTS.md §6</a>.</p>
 <p><code>pnpm run update</code> also runs <code>check_pinned_majors</code> (<code>scripts/check-pinned-majors.mjs</code>), which enforces the dependency policy: <strong>every package runs the latest published major, the latest minor inside it, and the latest patch inside that.</strong> It fails (exit 10) when an un-scoped <code>overrides</code> entry in <code>pnpm-workspace.yaml</code> caps a package below its latest major, or when a direct dependency range in <code>package.json</code> excludes it. A stale <code>undici: ^7.29.0</code> floor once withheld an upstream main-process crash fix, which is why this is now a policy check instead of a warning.</p>
+<p><code>pnpm run update</code> also runs <code>check_translation_upstream</code> (<code>scripts/check-translation-upstream.mjs --fail-on-drift</code>), which compares the pinned Bergamot engine and model packs in <code>src/main/translation/translationManifest.ts</code> with the newest <strong>stable</strong> record set in Mozilla Remote Settings (<code>translations-models-v2</code>, <code>translations-wasm-v2</code>; pre-release versions are ignored). Drift counts as an upstream watch warning: refresh the pins in the same change (<code>pnpm run check:translation-upstream -- --emit-manifest</code> prints candidate entries; it never edits files), then run <code>pnpm run setup:translation-packs</code> to download and sha256-verify them. It is network-dependent and never fails offline.</p>
 <h4 id="update-upstream-watches">Update upstream watches<a class="headerlink" href="#update-upstream-watches" title="Permanent link">&para;</a></h4>
 <p>Hard rules for agents (process every warning in the same PR; prefer latest resolvable versions): <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md#update-script-sync">AGENTS.md §6 — Update script sync</a>. Detail below.</p>
 <p>After <code>pnpm run update</code>, <strong>always process every upstream watch warning in the same change/PR</strong> — do not skip or defer Ratspeak / MECP / MeshCom / new-org-repo warnings. Re-vendor or bump <code>reviewed-ref</code> / <code>RATSPEAK_KNOWN_ORG_REPOS</code> until a clean re-run of the watch checks is quiet (or document a genuine intent conflict for the user).</p>
@@ -6345,7 +6354,7 @@ never tracked, per worktree — and is only written after a passing run.</p>
 <li>Run <code>pnpm run check:i18n</code> to verify all keys are valid and accounted for.</li>
 <li><strong>Removing strings</strong>: delete the English key, then run <code>pnpm run i18n:prune-unused -- --write</code> (or remove manually from every locale).</li>
 </ul>
-<p>Auto-translation uses MyMemory by default. Incremental translations (new keys only) run automatically during the git pre-commit hook. Use <code>pnpm run i18n:auto-translate --all</code> to force a full re-scan of all missing keys. Use <code>pnpm run check:i18n:branch</code> before large doc-only PRs to lint keys changed vs <code>HEAD</code> without the full unused-key pass.</p>
+<p>Auto-translation runs offline on Mozilla's Bergamot engine (packs from <code>pnpm run setup:translation-packs</code>, run by <code>setup:dev</code>). Incremental translations (new keys only) run automatically during the git pre-commit hook. Use <code>pnpm run i18n:auto-translate --all</code> to force a full re-scan of all missing keys. Use <code>pnpm run check:i18n:branch</code> before large doc-only PRs to lint keys changed vs <code>HEAD</code> without the full unused-key pass.</p>
 <h3 id="10-optional-editortooling">10) Optional editor/tooling<a class="headerlink" href="#10-optional-editortooling" title="Permanent link">&para;</a></h3>
 <ul>
 <li>VS Code (or Cursor) with TypeScript + ESLint support</li>
@@ -6604,7 +6613,7 @@ never tracked, per worktree — and is only written after a passing run.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 21:03:31 UTC">December 5, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 7, 2026 17:14:25 UTC">December 7, 2026</span>
   </span>
 
     

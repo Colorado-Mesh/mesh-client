@@ -3682,7 +3682,7 @@
 <p>If a stored locale value is no longer a supported language code, the app loads <strong>English</strong> for the session immediately. The invalid value is left in storage until you pick a language again (or clear app data); it is not auto-rewritten on boot.</p>
 <hr />
 <h2 id="contributing-translations">Contributing Translations<a class="headerlink" href="#contributing-translations" title="Permanent link">&para;</a></h2>
-<p>Most translations in Mesh-Client are initially machine-generated using <a href="https://mymemory.translated.net/">MyMemory</a>. We rely on community contributions to improve translation quality and accuracy.</p>
+<p>Most translations in Mesh-Client are initially machine-generated offline with <a href="https://github.com/mozilla/firefox-translations-models">Mozilla's Firefox Translations (Bergamot)</a> models. We rely on community contributions to improve translation quality and accuracy.</p>
 <h3 id="reporting-an-error">Reporting an Error<a class="headerlink" href="#reporting-an-error" title="Permanent link">&para;</a></h3>
 <p>If you find a mistranslation or an awkward phrasing:</p>
 <ol>
@@ -3708,7 +3708,8 @@
 <h3 id="removing-strings">Removing strings<a class="headerlink" href="#removing-strings" title="Permanent link">&para;</a></h3>
 <p>Delete the key from <code>en/translation.json</code>, then run <code>pnpm run i18n:prune-unused -- --write</code> to drop it from every locale (or remove it by hand). <code>check:i18n</code> blocks orphaned English keys.</p>
 <h3 id="auto-translate">Auto-translate<a class="headerlink" href="#auto-translate" title="Permanent link">&para;</a></h3>
-<p><code>pnpm run i18n:auto-translate</code> uses MyMemory by default, or LibreTranslate when <code>LIBRETRANSLATE_URL</code> is set. Existing translations are never overwritten.</p>
+<p><code>pnpm run i18n:auto-translate</code> translates offline with Mozilla's Bergamot (Firefox Translations) WASM engine: no network calls at translate time, no API keys, and no rate limits. Existing translations are never overwritten.</p>
+<p><strong>One-time setup:</strong> <code>pnpm run setup:translation-packs</code> downloads the engine and the 15 <code>en→X</code> model packs (~400 MB, sha256-verified from the pinned manifest in <code>src/main/translation/translationManifest.ts</code>) into <code>.cache/translation-packs</code>. <code>pnpm run setup:dev</code> runs it, <code>pnpm run check:environment</code> reports whether the packs are present (optional check; a missing cache only warns), and the pre-commit <code>i18n:auto-translate</code> downloads anything missing on first use. Set <code>MESH_TRANSLATION_PACK_DIR</code> (absolute path) to keep the cache elsewhere. Packs need Node 22.15+ (zstd). <code>pnpm run clean:build:full</code> removes the packs and re-downloads them; <code>clean:build</code> only removes the small runtime bundle in <code>.cache/translation-runtime</code>.</p>
 <table>
 <thead>
 <tr>
@@ -3738,10 +3739,16 @@
 <td>add <code>--prefix a.b,c.d</code> (or <code>--prefix=a.b</code>)</td>
 <td>Only keys equal to, or nested under, a prefix (<code>modulePanel</code> matches <code>modulePanel.foo</code>, not <code>modulePanelExtra</code>)</td>
 </tr>
+<tr>
+<td>Parallelism</td>
+<td>add <code>--jobs N</code> or <code>I18N_TRANSLATE_JOBS=N</code></td>
+<td>Locales translated in parallel (default <code>min(4, cpus − 1)</code>); each worker thread owns one WASM runtime</td>
+</tr>
 </tbody>
 </table>
 <p><code>--audit</code> skips values that are legitimately identical (brands / protocol loanwords via <code>hasTranslatableContent</code>), technical samples (MACs, hex digests, path/URI placeholders — not token pairs like <code>WiFi/HTTP</code>), and keep-English prefixes (radio region/modem/OLED codes, theme palette names, MeshCore network presets, routing-port identifiers). Locale JSON is written by a subprocess that stages beside the target file then renames, so a partial write cannot truncate an existing locale.</p>
-<p>MyMemory sends the contact <code>info@coloradomesh.org</code> by default for its 50k words/day quota; override with <code>MYMEMORY_EMAIL</code>.</p>
+<p><strong>Protected terms and the quality gate.</strong> Brands, protocol tokens, and <code>Flood</code> / <code>Advert</code> terms are shielded from the engine (it would otherwise render <code>Flood Advert</code> as water-related advertising). Every output is then checked with the same rules <code>check:i18n</code> enforces (locale quality rules, <code>{{placeholder}}</code> parity, protected brands, whitespace / newline parity, and the hops and verbatim-key rules). These are per-value checks only: the gate never compares one key against another, so cross-key rules (for example <code>stopAutoLogin</code> must not duplicate <code>badgeAutoLogin</code>) are not applied, and you should run <code>pnpm run check:i18n</code> to validate them. An output that fails is <strong>withheld, not written</strong>: the run prints the key and reason and still exits 0, because <code>check:i18n</code> only warns about a missing key (English at runtime) but errors on a bad string. A withheld key is left as it was: missing (English at runtime), or, under <code>--audit</code>, still identical to English. Fill withheld keys by hand or with a coding agent, or retry them with the engine: <code>--all --prefix &lt;key&gt;</code> for a key left missing, <code>--audit --prefix &lt;key&gt;</code> for one left identical to English (plain <code>--prefix</code> only retries keys new in English vs <code>HEAD</code>). A key whose path cannot be written (invalid or unsafe) is reported and skipped without stopping the rest of the locale, and the run exits 1. Engine errors exit 1; a locale is saved as soon as it finishes and in-flight locales are checkpointed on Ctrl-C.</p>
+<p><strong>Finding newer Mozilla models.</strong> The pinned manifest does not update itself. <code>pnpm run check:translation-upstream</code> (also run by <code>pnpm run update</code>) compares each pin with the newest stable record set in Mozilla Remote Settings and lists packs that are behind (it ignores pre-release versions such as <code>3.0a1</code>). <code>-- --emit-manifest</code> prints candidate manifest entries for review; it never edits files. After updating the manifest run <code>pnpm run setup:translation-packs</code> to download and verify the new packs.</p>
 <h3 id="key-and-quality-check">Key and quality check<a class="headerlink" href="#key-and-quality-check" title="Permanent link">&para;</a></h3>
 <p><code>pnpm run check:i18n</code> hard-fails on missing or unused English keys. It warns (but does not fail) on incomplete locale coverage, so translation rate limits don't block commits. <code>pnpm run check:i18n:branch</code> skips the unused-key pass and only checks keys new or changed vs <code>HEAD</code>.</p>
 <p>CI does <strong>not</strong> run <code>check:i18n</code> as a standalone workflow step. Quality rules run via <strong>pre-commit</strong> and indirectly in CI through Vitest (<code>locale-quality.test.ts</code> runs it as a subprocess).</p>
@@ -3791,7 +3798,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 14:41:03 UTC">December 5, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 7, 2026 17:14:25 UTC">December 7, 2026</span>
   </span>
 
     
