@@ -10344,7 +10344,8 @@
       "add": "Voeg een dag toe",
       "date": "Datum (UTC)",
       "remove": "Verwijder gedateerd woord voor {{date}}",
-      "empty": "Geen gedateerde woorden"
+      "empty": "Geen gedateerde woorden",
+      "needDate": "Kies een geldige UTC-datum"
     },
     "share": {
       "title": "Aandeel / importeren",
@@ -10355,7 +10356,8 @@
       "importOk": "SARNEG woorden geïmporteerd",
       "importFailed": "Kon die deeltekst niet importeren",
       "qrAria": "QR-code voor SARNEG-deeltekst",
-      "hint": "Deel alleen face to face. Stuur het codewoord nooit over de mesh."
+      "hint": "Deel alleen face to face. Stuur het codewoord nooit over de mesh.",
+      "importSessionOnly": "SARNEG-woorden die alleen voor deze sessie worden geïmporteerd — OS-sleutelopslag is niet beschikbaar"
     },
     "options": {
       "title": "Opties",
@@ -10378,7 +10380,8 @@
       "clear": "Duidelijk referentiepunt",
       "none": "Geen referentiepunt ingesteld",
       "setOk": "SARDOT-referentie opgeslagen",
-      "needPosition": "Positie niet beschikbaar"
+      "needPosition": "Positie niet beschikbaar",
+      "invalidCoords": "Voer breedtegraad in (−90...90) en lengtegraad (−180...180)"
     },
     "dayChallenge": {
       "title": "Nummer en letter van de dag",
@@ -10405,6 +10408,8 @@
       "needSardot": "Stel eerst een SARDOT-referentiepunt in instellingen in",
       "needPosition": "Positie niet beschikbaar",
       "openSettings": "Open SARNEG-instellingen"
-    }
+    },
+    "forgetFailed": "Kon opgeslagen SARNEG-gegevens niet wissen — probeer het opnieuw",
+    "storageFailed": "Kon SARNEG-gegevens niet opslaan — probeer het opnieuw"
   }
 }

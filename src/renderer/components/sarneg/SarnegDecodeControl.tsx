@@ -7,6 +7,7 @@ import {
   clampSarnegTimestampMs,
   decodeSarneg,
   looksLikeUnmarkedSarneg,
+  resolveWordForTimestamp,
   stripSarnegTag,
 } from '@/renderer/lib/sarneg/codec';
 import { useSarnegStore } from '@/renderer/stores/sarnegStore';
@@ -43,11 +44,14 @@ export function SarnegDecodeControl({
   const isLicensedBlocked = useSarnegStore((s) => s.isLicensedBlocked);
   const decodeUnmarked = useSarnegStore((s) => s.decodeUnmarked);
   const sardotOrigin = useSarnegStore((s) => s.sardotOrigin);
-  const wordForTimestamp = useSarnegStore((s) => s.wordForTimestamp);
+  const primaryWord = useSarnegStore((s) => s.primaryWord);
+  const datedWords = useSarnegStore((s) => s.datedWords);
   const { tagged } = stripSarnegTag(payload);
   // Tagged messages do not need a word for visibility; avoid date resolution until needed.
   const needsWord = tagged || decodeUnmarked;
-  const word = needsWord ? wordForTimestamp(clampSarnegTimestampMs(messageTimestampMs)) : null;
+  const word = needsWord
+    ? resolveWordForTimestamp(primaryWord, datedWords, clampSarnegTimestampMs(messageTimestampMs))
+    : null;
   const visibility = shouldShowSarnegDecode(payload, word, decodeUnmarked);
 
   useEffect(() => {

@@ -28,4 +28,12 @@ describe('sarneg shareFormat', () => {
     expect(parseSarnegShare('SARNEG1:SHORT')).toBeNull();
     expect(parseSarnegShare('SARNEG1:BLACKHORSE;bad=ABCDEFGHJK')).toBeNull();
   });
+
+  it('rejects non-calendar UTC dates', () => {
+    expect(parseSarnegShare('SARNEG1:BLACKHORSE;2026-02-30=ABCDEFGHJK')).toBeNull();
+    expect(parseSarnegShare('SARNEG1:BLACKHORSE;2025-02-29=ABCDEFGHJK')).toBeNull();
+    expect(serializeSarnegShare('BLACKHORSE', [{ date: '2026-02-30', word: 'ABCDEFGHJK' }])).toBe(
+      'SARNEG1:BLACKHORSE',
+    );
+  });
 });

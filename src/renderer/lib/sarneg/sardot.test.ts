@@ -27,4 +27,12 @@ describe('sarneg sardot', () => {
       index: 5,
     });
   });
+
+  it('finds a later valid fragment after an invalid marker hit', () => {
+    expect(findSardotInText('sardot nope then SARDOT 045 2.35KM')).toEqual({
+      bearingDeg: 45,
+      distanceKm: 2.35,
+      index: 17,
+    });
+  });
 });

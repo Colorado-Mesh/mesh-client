@@ -22,9 +22,12 @@ function splitMgrsZonePrefix(plain: string): { prefix: string; rest: string } | 
   if (i >= plain.length) return null;
   const band = plain[i];
   if (!/[A-Za-z]/.test(band)) return null;
+  const rest = plain.slice(i + 1);
+  // Require a grid-shaped continuation (optional space + digit) so "5km away" encodes fully.
+  if (!/^\s*\d/.test(rest)) return null;
   return {
     prefix: `${plain.slice(0, i)}${band.toLowerCase()}`,
-    rest: plain.slice(i + 1),
+    rest,
   };
 }
 
@@ -76,7 +79,13 @@ export function stripSarnegTag(text: string): { tagged: boolean; body: string } 
     const after = trimmed.slice(SARNEG_TAG.length);
     return { tagged: true, body: after.replace(/^\s+/, '') };
   }
-  return { tagged: false, body: text };
+  // Mixed drafts may keep cleartext before an inserted tagged line.
+  const idx = text.indexOf(SARNEG_TAG);
+  if (idx < 0) return { tagged: false, body: text };
+  const afterStart = idx + SARNEG_TAG.length;
+  const lineEnd = text.indexOf('\n', afterStart);
+  const end = lineEnd < 0 ? text.length : lineEnd;
+  return { tagged: true, body: text.slice(afterStart, end).replace(/^\s+/, '') };
 }
 
 export function encodeSarneg(plain: string, opts: EncodeOptions): string {

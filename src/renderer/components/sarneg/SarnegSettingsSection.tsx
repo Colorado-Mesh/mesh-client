@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import QrCodeImage from '@/renderer/components/QrCodeImage';
@@ -8,9 +8,14 @@ import { INPUT_CLASS } from '@/renderer/components/ui/formClasses';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
 import { letterChallengeOk, replyForChallenge } from '@/renderer/lib/sarneg/dayChallenge';
+import { isValidUtcCalendarDate } from '@/renderer/lib/sarneg/shareFormat';
+import { isValidSarnegLatLon } from '@/renderer/lib/sarneg/types';
 import { isWeakSarnegWord, randomSarnegWord, validateSarnegWord } from '@/renderer/lib/sarneg/word';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useSarnegStore } from '@/renderer/stores/sarnegStore';
+
+/** Clipboard clear ownership — only the latest copy may clear its own value. */
+let sarnegShareClipboardEpoch = 0;
 
 export interface SarnegSettingsSectionProps {
   isLicensed: boolean;
@@ -53,20 +58,32 @@ export function SarnegSettingsSection({
   const [datedWord, setDatedWord] = useState('');
   const [sharePaste, setSharePaste] = useState('');
   const [coordsDraft, setCoordsDraft] = useState('');
-  const [dayNumberDraft, setDayNumberDraft] = useState(() =>
-    useSarnegStore.getState().dayNumber == null ? '' : String(useSarnegStore.getState().dayNumber),
-  );
-  const [dayLetterDraft, setDayLetterDraft] = useState(
-    () => useSarnegStore.getState().dayLetter ?? '',
-  );
+  const [dayNumberDraft, setDayNumberDraft] = useState('');
+  const [dayLetterDraft, setDayLetterDraft] = useState('');
   const [challengeDraft, setChallengeDraft] = useState('');
   const [offeredLetter, setOfferedLetter] = useState('');
-  const [burnDraft, setBurnDraft] = useState(() => useSarnegStore.getState().burnDate ?? '');
+  const [burnDraft, setBurnDraft] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const dayNumberTouchedRef = useRef(false);
+  const dayLetterTouchedRef = useRef(false);
+  const burnTouchedRef = useRef(false);
 
   useEffect(() => {
     if (!hydrated) void hydrate();
   }, [hydrate, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!dayNumberTouchedRef.current) {
+      setDayNumberDraft(dayNumber == null ? '' : String(dayNumber));
+    }
+    if (!dayLetterTouchedRef.current) {
+      setDayLetterDraft(dayLetter ?? '');
+    }
+    if (!burnTouchedRef.current) {
+      setBurnDraft(burnDate ?? '');
+    }
+  }, [burnDate, dayLetter, dayNumber, hydrated]);
 
   useEffect(() => {
     setLicensedBlocked(isLicensed);
@@ -210,10 +227,13 @@ export function SarnegSettingsSection({
                 className={buttonClassName('secondary', 'sm')}
                 aria-label={t('sarneg.share.copy')}
                 onClick={() => {
-                  void writeClipboardText(shareText)
+                  const copied = shareText;
+                  const epoch = ++sarnegShareClipboardEpoch;
+                  void writeClipboardText(copied)
                     .then(() => {
                       addToast(t('sarneg.share.copied'), 'success');
                       window.setTimeout(() => {
+                        if (epoch !== sarnegShareClipboardEpoch) return;
                         void writeClipboardText('').catch((err: unknown) => {
                           console.debug(
                             '[SarnegSettingsSection] clipboard clear catch: ' +
@@ -252,12 +272,25 @@ export function SarnegSettingsSection({
             disabled={disabled || sharePaste.trim() === ''}
             aria-label={t('sarneg.share.import')}
             onClick={() => {
-              void importShare(sharePaste).then((res) => {
-                if (res.ok) {
+              void importShare(sharePaste)
+                .then((res) => {
+                  if (!res.ok) {
+                    addToast(t('sarneg.share.importFailed'), 'error');
+                    return;
+                  }
                   setSharePaste('');
-                  addToast(t('sarneg.share.importOk'), 'success');
-                } else addToast(t('sarneg.share.importFailed'), 'error');
-              });
+                  if (!res.persistent) {
+                    addToast(t('sarneg.share.importSessionOnly'), 'warning');
+                  } else {
+                    addToast(t('sarneg.share.importOk'), 'success');
+                  }
+                })
+                .catch((err: unknown) => {
+                  console.debug(
+                    '[SarnegSettingsSection] importShare catch: ' + errLikeToLogString(err),
+                  );
+                  addToast(t('sarneg.share.importFailed'), 'error');
+                });
             }}
           >
             {t('sarneg.share.import')}
@@ -318,14 +351,26 @@ export function SarnegSettingsSection({
               disabled={disabled}
               aria-label={t('sarneg.dated.add')}
               onClick={() => {
+                if (!isValidUtcCalendarDate(datedDate)) {
+                  addToast(t('sarneg.dated.needDate'), 'error');
+                  return;
+                }
                 const v = validateSarnegWord(datedWord);
                 if (!v.ok) {
                   addToast(t(wordErrorKey(v.reason)), 'error');
                   return;
                 }
-                void addDatedWord(datedDate, v.word).then(() => {
-                  setDatedWord('');
-                });
+                void addDatedWord(datedDate, v.word)
+                  .then(() => {
+                    setDatedWord('');
+                    setDatedDate('');
+                  })
+                  .catch((err: unknown) => {
+                    console.debug(
+                      '[SarnegSettingsSection] addDatedWord catch: ' + errLikeToLogString(err),
+                    );
+                    addToast(t('sarneg.storageFailed'), 'error');
+                  });
               }}
             >
               {t('sarneg.dated.add')}
@@ -412,6 +457,7 @@ export function SarnegSettingsSection({
               value={burnDraft}
               aria-label={t('sarneg.options.burnDate')}
               onChange={(e) => {
+                burnTouchedRef.current = true;
                 setBurnDraft(e.target.value);
               }}
               className={INPUT_CLASS}
@@ -433,6 +479,7 @@ export function SarnegSettingsSection({
               disabled={disabled || burnDate == null}
               aria-label={t('sarneg.options.burnDateClear')}
               onClick={() => {
+                burnTouchedRef.current = true;
                 setBurnDraft('');
                 void setOptions({ burnDate: null });
               }}
@@ -512,13 +559,20 @@ export function SarnegSettingsSection({
                   .filter(Boolean);
                 const lat = Number(parts[0]);
                 const lon = Number(parts[1]);
-                if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-                  addToast(t('sarneg.sardot.needPosition'), 'warning');
+                if (!isValidSarnegLatLon(lat, lon)) {
+                  addToast(t('sarneg.sardot.invalidCoords'), 'warning');
                   return;
                 }
-                void setSardotOrigin({ lat, lon }).then(() => {
-                  addToast(t('sarneg.sardot.setOk'), 'success');
-                });
+                void setSardotOrigin({ lat, lon })
+                  .then(() => {
+                    addToast(t('sarneg.sardot.setOk'), 'success');
+                  })
+                  .catch((err: unknown) => {
+                    console.debug(
+                      '[SarnegSettingsSection] setSardotOrigin catch: ' + errLikeToLogString(err),
+                    );
+                    addToast(t('sarneg.storageFailed'), 'error');
+                  });
               }}
             >
               {t('sarneg.sardot.setTyped')}
@@ -536,6 +590,7 @@ export function SarnegSettingsSection({
               aria-label={t('sarneg.dayChallenge.number')}
               placeholder={t('sarneg.dayChallenge.number')}
               onChange={(e) => {
+                dayNumberTouchedRef.current = true;
                 setDayNumberDraft(e.target.value);
               }}
               className={`${INPUT_CLASS} w-28`}
@@ -548,6 +603,7 @@ export function SarnegSettingsSection({
               aria-label={t('sarneg.dayChallenge.letter')}
               placeholder={t('sarneg.dayChallenge.letter')}
               onChange={(e) => {
+                dayLetterTouchedRef.current = true;
                 setDayLetterDraft(e.target.value);
               }}
               className={`${INPUT_CLASS} w-16`}
@@ -621,14 +677,28 @@ export function SarnegSettingsSection({
             aria-label={t('sarneg.forget')}
             onClick={() => {
               if (!window.confirm(t('sarneg.forgetConfirm'))) return;
-              void forgetAll().then(() => {
-                setBurnDraft('');
-                setDayNumberDraft('');
-                setDayLetterDraft('');
-                setChallengeDraft('');
-                setOfferedLetter('');
-                addToast(t('sarneg.forgetDone'), 'info');
-              });
+              void forgetAll()
+                .then(() => {
+                  setBurnDraft('');
+                  setDayNumberDraft('');
+                  setDayLetterDraft('');
+                  setChallengeDraft('');
+                  setOfferedLetter('');
+                  setSharePaste('');
+                  setWordDraft('');
+                  setDatedWord('');
+                  setDatedDate('');
+                  dayNumberTouchedRef.current = false;
+                  dayLetterTouchedRef.current = false;
+                  burnTouchedRef.current = false;
+                  addToast(t('sarneg.forgetDone'), 'info');
+                })
+                .catch((err: unknown) => {
+                  console.debug(
+                    '[SarnegSettingsSection] forgetAll catch: ' + errLikeToLogString(err),
+                  );
+                  addToast(t('sarneg.forgetFailed'), 'error');
+                });
             }}
           >
             {t('sarneg.forget')}

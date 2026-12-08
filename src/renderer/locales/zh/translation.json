@@ -10341,7 +10341,8 @@
       "add": "添加一天",
       "date": "日期(UTC)",
       "remove": "删除 {{date}} 的过时单词",
-      "empty": "没有过时的话"
+      "empty": "没有过时的话",
+      "needDate": "选择有效的UTC日期"
     },
     "share": {
       "title": "分享/导入",
@@ -10352,7 +10353,8 @@
       "import": "导入",
       "importOk": "输入的SANEG词汇",
       "importFailed": "无法导入该共享文本",
-      "qrAria": "SARNEG 共享文本的二维码"
+      "qrAria": "SARNEG 共享文本的二维码",
+      "importSessionOnly": "仅为此会话导入的 SANEG 词——操作系统密钥存储不可用"
     },
     "options": {
       "title": "选项",
@@ -10375,7 +10377,8 @@
       "clear": "明确参考点",
       "none": "无参考点设置",
       "setOk": "保存了SARDOT参考",
-      "needPosition": "位置不可"
+      "needPosition": "位置不可",
+      "invalidCoords": "输入纬度(−90...90)和经度(−180...180)"
     },
     "dayChallenge": {
       "title": "当天的数字和信件",
@@ -10402,6 +10405,8 @@
       "needSardot": "先设置一个SARDOT参考点",
       "needPosition": "位置不可",
       "openSettings": "开放SANEG设置"
-    }
+    },
+    "forgetFailed": "无法清除存储的SANEG数据——重试",
+    "storageFailed": "无法保存SANEG数据——重试"
   }
 }

@@ -10344,7 +10344,8 @@
       "add": "Bir gün ekleyin",
       "date": "Tarih (UTC)",
       "remove": "{{date}} için tarihlendirilmiş kelimeyi kaldırın",
-      "empty": "Tarih yazan kelimeler yok"
+      "empty": "Tarih yazan kelimeler yok",
+      "needDate": "Geçerli bir UTC tarihi seçin"
     },
     "share": {
       "title": "Hisse / ithalat",
@@ -10355,7 +10356,8 @@
       "import": "İthalat",
       "importOk": "İthal edilen SARNEG sözleri",
       "importFailed": "Bu paylaşım metni içe aktaramadı",
-      "qrAria": "SARNEG hisse metni için QR kodu"
+      "qrAria": "SARNEG hisse metni için QR kodu",
+      "importSessionOnly": "Sadece bu oturum için ithal edilen SARNEG kelimeleri - OS anahtar depolaması kullanılamıyor"
     },
     "options": {
       "title": "Seçenekler",
@@ -10378,7 +10380,8 @@
       "clear": "Net referans noktası",
       "none": "Referans noktası set yok",
       "setOk": "SARDOT referansı kaydedildi",
-      "needPosition": "Pozisyon kullanılamıyor"
+      "needPosition": "Pozisyon kullanılamıyor",
+      "invalidCoords": "Latitude (−90...90) ve boylam girin (−180... 180)"
     },
     "dayChallenge": {
       "title": "Günün sayısı ve mektubu",
@@ -10405,6 +10408,8 @@
       "needSardot": "Önce ayarlarda bir SARDOT referans noktası ayarlayın",
       "needPosition": "Pozisyon kullanılamıyor",
       "openSettings": "SARNEG ayarlarını açın"
-    }
+    },
+    "forgetFailed": "Depolanan SARNEG verilerini silemedi - tekrar deneyin",
+    "storageFailed": "SARNEG verilerini kaydedemedi — tekrar deneyin"
   }
 }

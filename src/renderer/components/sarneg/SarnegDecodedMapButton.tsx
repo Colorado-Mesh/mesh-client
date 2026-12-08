@@ -5,6 +5,7 @@ import { buildOsmMapUrl, parseLocationMessage } from '@/renderer/lib/chatLocatio
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { findSardotInText, sardotToLatLon } from '@/renderer/lib/sarneg/sardot';
 import type { SarnegLatLon } from '@/renderer/lib/sarneg/types';
+import { isValidSarnegLatLon } from '@/renderer/lib/sarneg/types';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 
 export interface SarnegDecodedMapButtonProps {
@@ -27,7 +28,7 @@ function resolveCoords(
   if (m) {
     const lat = Number(m[1]);
     const lon = Number(m[2]);
-    if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
+    if (isValidSarnegLatLon(lat, lon)) return { lat, lon };
   }
   return null;
 }

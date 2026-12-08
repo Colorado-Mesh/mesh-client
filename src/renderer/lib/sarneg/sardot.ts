@@ -15,43 +15,65 @@ function formatDistanceKm(km: number): string {
 
 /**
  * Parse `sardot BBB D.DDkm` without nested-quantifier regex (Semgrep / detect-unsafe-regex).
+ * Searches case-insensitively; continues past invalid marker hits.
  */
 function parseSardotCore(
   text: string,
 ): { bearingDeg: number; distanceKm: number; index: number } | null {
-  const lower = text.toLowerCase();
   const marker = 'sardot';
-  const index = lower.indexOf(marker);
-  if (index < 0) return null;
-  let i = index + marker.length;
-  while (i < text.length && /\s/.test(text[i])) i += 1;
-  const bearingStart = i;
-  while (i < text.length && text[i] >= '0' && text[i] <= '9') i += 1;
-  if (i === bearingStart || i - bearingStart > 3) return null;
-  const bearingDeg = Number(text.slice(bearingStart, i));
-  while (i < text.length && /\s/.test(text[i])) i += 1;
-  const distStart = i;
-  let sawDot = false;
-  while (i < text.length) {
-    const ch = text[i];
-    if (ch >= '0' && ch <= '9') {
-      i += 1;
+  let searchFrom = 0;
+  while (searchFrom < text.length) {
+    const lowerFromHere = text.slice(searchFrom).toLowerCase();
+    const rel = lowerFromHere.indexOf(marker);
+    if (rel < 0) return null;
+    const index = searchFrom + rel;
+    let i = index + marker.length;
+    while (i < text.length && /\s/.test(text[i])) i += 1;
+    const bearingStart = i;
+    while (i < text.length && text[i] >= '0' && text[i] <= '9') i += 1;
+    if (i === bearingStart || i - bearingStart > 3) {
+      searchFrom = index + 1;
       continue;
     }
-    if (ch === '.' && !sawDot) {
-      sawDot = true;
-      i += 1;
+    const bearingDeg = Number(text.slice(bearingStart, i));
+    while (i < text.length && /\s/.test(text[i])) i += 1;
+    const distStart = i;
+    let sawDot = false;
+    while (i < text.length) {
+      const ch = text[i];
+      if (ch >= '0' && ch <= '9') {
+        i += 1;
+        continue;
+      }
+      if (ch === '.' && !sawDot) {
+        sawDot = true;
+        i += 1;
+        continue;
+      }
+      break;
+    }
+    if (i === distStart) {
+      searchFrom = index + 1;
       continue;
     }
-    break;
+    const distanceKm = Number(text.slice(distStart, i));
+    while (i < text.length && /\s/.test(text[i])) i += 1;
+    const unit = text.slice(i, i + 2).toLowerCase();
+    if (unit !== 'km') {
+      searchFrom = index + 1;
+      continue;
+    }
+    if (!Number.isFinite(bearingDeg) || bearingDeg < 0 || bearingDeg > 359) {
+      searchFrom = index + 1;
+      continue;
+    }
+    if (!Number.isFinite(distanceKm) || distanceKm < 0) {
+      searchFrom = index + 1;
+      continue;
+    }
+    return { bearingDeg, distanceKm, index };
   }
-  if (i === distStart) return null;
-  const distanceKm = Number(text.slice(distStart, i));
-  while (i < text.length && /\s/.test(text[i])) i += 1;
-  if (lower.slice(i, i + 2) !== 'km') return null;
-  if (!Number.isFinite(bearingDeg) || bearingDeg < 0 || bearingDeg > 359) return null;
-  if (!Number.isFinite(distanceKm) || distanceKm < 0) return null;
-  return { bearingDeg, distanceKm, index };
+  return null;
 }
 
 /** Plaintext SARDOT fragment: `sardot BBB D.DDkm` (true bearing, distance km). */

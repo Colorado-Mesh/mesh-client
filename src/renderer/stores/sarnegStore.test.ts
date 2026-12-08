@@ -6,9 +6,9 @@ import {
   useSarnegStore,
 } from './sarnegStore';
 
-const setSecureSecret = vi.fn<(key: string, value: string) => Promise<{ persistent: true }>>(() =>
-  Promise.resolve({ persistent: true }),
-);
+const setSecureSecret = vi.fn<
+  (key: string, value: string, requirePersistent?: boolean) => Promise<{ persistent: boolean }>
+>(() => Promise.resolve({ persistent: true }));
 const removeSecureSecret = vi.fn<(key: string) => Promise<void>>(() => Promise.resolve());
 const getCachedSecureSecret = vi.fn<(key: string) => string | null>(() => null);
 
@@ -43,7 +43,7 @@ describe('sarnegStore', () => {
     expect(share).toContain('SARNEG1:BLACKHORSE');
     __resetSarnegStoreForTests();
     const result = await useSarnegStore.getState().importShare(share!);
-    expect(result).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true, persistent: true });
     expect(useSarnegStore.getState().primaryWord).toBe('BLACKHORSE');
     expect(useSarnegStore.getState().datedWords).toEqual([
       { date: '2099-01-01', word: 'ABCDEFGHJK' },
@@ -55,6 +55,21 @@ describe('sarnegStore', () => {
     await useSarnegStore.getState().forgetAll();
     expect(useSarnegStore.getState().primaryWord).toBeNull();
     expect(removeSecureSecret).toHaveBeenCalledWith(SARNEG_BUNDLE_SECRET_KEY);
+  });
+
+  it('propagates forgetAll remove failures after clearing memory', async () => {
+    await useSarnegStore.getState().setPrimaryWord('BLACKHORSE');
+    removeSecureSecret.mockRejectedValueOnce(new Error('keyring down'));
+    await expect(useSarnegStore.getState().forgetAll()).rejects.toThrow('keyring down');
+    expect(useSarnegStore.getState().primaryWord).toBeNull();
+  });
+
+  it('does not publish primary word when persist fails', async () => {
+    setSecureSecret.mockRejectedValueOnce(new Error('persist failed'));
+    await expect(useSarnegStore.getState().setPrimaryWord('BLACKHORSE')).rejects.toThrow(
+      'persist failed',
+    );
+    expect(useSarnegStore.getState().primaryWord).toBeNull();
   });
 
   it('hydrates from cached secret and burns when past burnDate', async () => {

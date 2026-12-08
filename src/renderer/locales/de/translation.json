@@ -10343,7 +10343,8 @@
       "add": "Füge einen Tag hinzu",
       "date": "Datum (UTC)",
       "remove": "Entfernen datiertes Wort für {{date}}",
-      "empty": "Keine datierten Wörter"
+      "empty": "Keine datierten Wörter",
+      "needDate": "Wählen Sie ein gültiger UTC-Termin"
     },
     "share": {
       "title": "Teilen / Importieren",
@@ -10354,7 +10355,8 @@
       "import": "Importieren",
       "importOk": "SARNEG Wörter importiert",
       "importFailed": "Dieses Freigabetext konnte nicht importiert see",
-      "qrAria": "QR-Code für SARNEG teilen Text"
+      "qrAria": "QR-Code für SARNEG teilen Text",
+      "importSessionOnly": "SARNEG Wörter, die nur für diese Sitzung importiert werden – OS-Schlüsselspeicher ist nicht verfügbar"
     },
     "options": {
       "title": "Optionen",
@@ -10377,7 +10379,8 @@
       "clear": "Klarwiessbezugspunkt",
       "none": "Kein Referenzpunkt eingestellt",
       "setOk": "SARDOT-Wette",
-      "needPosition": "Position nicht verfügbar"
+      "needPosition": "Position nicht verfügbar",
+      "invalidCoords": "Eintritt in den Breitengrad (−90...90) und Längengrad (−180...180)"
     },
     "dayChallenge": {
       "title": "Zahl und Buchstabe des Tages",
@@ -10404,6 +10407,8 @@
       "needSardot": "Stellen Sie zuerst einen SARDOT-Wesenszeichen in den Einstellungen ein",
       "needPosition": "Position nicht verfügbar",
       "openSettings": "SARNEG-Einstellungen öffnen"
-    }
+    },
+    "forgetFailed": "Gespeicherte SARNEG-Daten konnten nicht gelöscht werden – erneut versuchen",
+    "storageFailed": "SARNEG-Daten nicht speichern – erneut versuchen"
   }
 }

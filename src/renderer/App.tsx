@@ -7370,7 +7370,8 @@ function AppContent() {
                                         : undefined
                                     }
                                     sarnegLicensedBlocked={
-                                      effectiveDeviceOwner?.isLicensed === true
+                                      asRadioDeviceOwner(chatRuntime.deviceOwner)?.isLicensed ===
+                                      true
                                     }
                                   />
                                 </div>
@@ -8694,7 +8695,10 @@ function AppContent() {
                                   reticulumSidecarReady={
                                     reticulumRuntime.state.status !== 'disconnected'
                                   }
-                                  isLicensed={effectiveDeviceOwner?.isLicensed === true}
+                                  isLicensed={
+                                    asRadioDeviceOwner(activeRuntime.deviceOwner)?.isLicensed ===
+                                    true
+                                  }
                                   resolveShareLocation={selectByProtocol(
                                     chatShareLocationByProtocol,
                                     protocol,

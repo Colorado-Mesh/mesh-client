@@ -3,6 +3,16 @@ import { validateSarnegWord } from './word';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Reject non-calendar UTC dates (e.g. 2026-02-30, 2025-02-29). */
+export function isValidUtcCalendarDate(date: string): boolean {
+  if (!DATE_RE.test(date)) return false;
+  const y = Number(date.slice(0, 4));
+  const m = Number(date.slice(5, 7));
+  const d = Number(date.slice(8, 10));
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
 /**
  * Serialize as `SARNEG1:WORD` or `SARNEG1:WORD;YYYY-MM-DD=OTHER;…`.
  */
@@ -14,7 +24,7 @@ export function serializeSarnegShare(primary: string, dated: readonly SarnegDate
   const parts = [`SARNEG1:${validated.word}`];
   const sorted = [...dated].sort((a, b) => a.date.localeCompare(b.date));
   for (const entry of sorted) {
-    if (!DATE_RE.test(entry.date)) continue;
+    if (!isValidUtcCalendarDate(entry.date)) continue;
     const w = validateSarnegWord(entry.word);
     if (!w.ok) continue;
     parts.push(`${entry.date}=${w.word}`);
@@ -40,7 +50,7 @@ export function parseSarnegShare(
   if (segments.length === 0) return null;
 
   const primaryRaw = segments[0];
-  // First segment may be bare WORD or (defensive) DATE=WORD — only bare word is valid primary.
+  // First segment may be bare WORD or (defensive) DATE=WORD — only bare word is primary.
   if (primaryRaw.includes('=')) return null;
   const primary = validateSarnegWord(primaryRaw);
   if (!primary.ok) return null;
@@ -51,7 +61,7 @@ export function parseSarnegShare(
     if (eq <= 0) return null;
     const date = seg.slice(0, eq).trim();
     const wordRaw = seg.slice(eq + 1).trim();
-    if (!DATE_RE.test(date)) return null;
+    if (!isValidUtcCalendarDate(date)) return null;
     const word = validateSarnegWord(wordRaw);
     if (!word.ok) return null;
     dated.push({ date, word: word.word });

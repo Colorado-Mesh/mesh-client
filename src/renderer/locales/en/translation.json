@@ -9409,6 +9409,7 @@
       "title": "Dated words",
       "add": "Add a day",
       "date": "Date (UTC)",
+      "needDate": "Choose a valid UTC date",
       "remove": "Remove dated word for {{date}}",
       "empty": "No dated words"
     },
@@ -9420,6 +9421,7 @@
       "paste": "Paste or import share text",
       "import": "Import",
       "importOk": "SARNEG words imported",
+      "importSessionOnly": "SARNEG words imported for this session only — OS key storage is unavailable",
       "importFailed": "Could not import that share text",
       "qrAria": "QR code for SARNEG share text"
     },
@@ -9444,7 +9446,8 @@
       "clear": "Clear reference point",
       "none": "No reference point set",
       "setOk": "SARDOT reference saved",
-      "needPosition": "Position unavailable"
+      "needPosition": "Position unavailable",
+      "invalidCoords": "Enter latitude (−90…90) and longitude (−180…180)"
     },
     "dayChallenge": {
       "title": "Number and letter of the day",
@@ -9460,6 +9463,8 @@
     "forget": "Forget all SARNEG data now",
     "forgetConfirm": "Wipe the code word, dated words, SARDOT point, day challenge, and options on this computer?",
     "forgetDone": "SARNEG data wiped",
+    "forgetFailed": "Could not wipe stored SARNEG data — try again",
+    "storageFailed": "Could not save SARNEG data — try again",
     "compose": {
       "title": "Encode with SARNEG",
       "plain": "Plain message (with numbers)",

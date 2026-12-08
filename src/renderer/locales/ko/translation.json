@@ -10344,7 +10344,8 @@
       "add": "하루 추가",
       "date": "날짜 (UTC)",
       "remove": "{{date}}에 대한 날짜 단어 제거",
-      "empty": "데이트 단어 없음"
+      "empty": "데이트 단어 없음",
+      "needDate": "유효한 UTC 날짜 선택"
     },
     "share": {
       "title": "공유 / 가져오기",
@@ -10355,7 +10356,8 @@
       "import": "가져오기",
       "importOk": "SARNEG 단어 가져오기",
       "importFailed": "그 공유 텍스트를 가져올 수 없습니다",
-      "qrAria": "SARNEG의 QR 코드 공유 텍스트"
+      "qrAria": "SARNEG의 QR 코드 공유 텍스트",
+      "importSessionOnly": "이 세션에서만 가져온 SARNEG 단어 — OS 키 저장소를 사용할 수 없습니다."
     },
     "options": {
       "title": "옵션",
@@ -10378,7 +10380,8 @@
       "clear": "명확한 기준점",
       "none": "기준점 설정 없음",
       "setOk": "SARDOT 참조 저장",
-      "needPosition": "위치 사용 불가"
+      "needPosition": "위치 사용 불가",
+      "invalidCoords": "위도(−90...90)와 경도(−180...180)로 진입"
     },
     "dayChallenge": {
       "title": "오늘의 번호와 편지",
@@ -10405,6 +10408,8 @@
       "needSardot": "먼저 설정에서 SARDOT 기준점 설정",
       "needPosition": "위치 사용 불가",
       "openSettings": "SARNEG 설정 열기"
-    }
+    },
+    "forgetFailed": "저장된 SARNEG 데이터를 닦을 수 없습니다. 다시 시도하십시오.",
+    "storageFailed": "SARNEG 데이터를 저장할 수 없습니다. 다시 시도하십시오."
   }
 }

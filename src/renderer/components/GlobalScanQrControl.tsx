@@ -94,13 +94,21 @@ export default function GlobalScanQrControl({
             return;
           }
           if (action.kind === 'sarnegShare') {
+            const store = useSarnegStore.getState();
+            if (!store.hydrated) {
+              await store.hydrate();
+            }
             const result = await useSarnegStore.getState().importShare(action.text);
             if (!result.ok) {
               addToast(t('sarneg.share.importFailed'), 'error');
               return;
             }
             requestOpenSetting({ slot: 'App', id: 'app.sarneg.word' });
-            addToast(t('sarneg.share.importOk'), 'success');
+            if (!result.persistent) {
+              addToast(t('sarneg.share.importSessionOnly'), 'warning');
+            } else {
+              addToast(t('sarneg.share.importOk'), 'success');
+            }
             onHandled?.();
             return;
           }

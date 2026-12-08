@@ -10344,7 +10344,8 @@
       "add": "Aggiungere un giorno",
       "date": "Data (UTC)",
       "remove": "Rimuovere la parola datata per {{date}}",
-      "empty": "Nessuna parola datata"
+      "empty": "Nessuna parola datata",
+      "needDate": "Scegli una data UTC valida"
     },
     "share": {
       "title": "Condividere / importare",
@@ -10355,7 +10356,8 @@
       "import": "Importazione",
       "importOk": "Parole SARNEG importate",
       "importFailed": "Impossitere tale testo di condivisione",
-      "qrAria": "Codice QR per il testo di condivisione SARNEG"
+      "qrAria": "Codice QR per il testo di condivisione SARNEG",
+      "importSessionOnly": "Parole SARNEG importate solo per questa sessione — Lo storage chiave del sistema operativo non è disponibile"
     },
     "options": {
       "title": "Opzioni",
@@ -10378,7 +10380,8 @@
       "clear": "Punto di riferimento chiaro",
       "none": "Nessun set di punti di riferimento",
       "setOk": "SARDOT riferimento salvato",
-      "needPosition": "Posizione non disponibile"
+      "needPosition": "Posizione non disponibile",
+      "invalidCoords": "Inserisci la latitudine (−90...90) e longitudine (−180...180)"
     },
     "dayChallenge": {
       "title": "Numero e lettera del giorno",
@@ -10405,6 +10408,8 @@
       "needSardot": "Impostare prima un punto di riferimento SARDOT nelle impostazioni",
       "needPosition": "Posizione non disponibile",
       "openSettings": "Apri le impostazioni di SARNEG"
-    }
+    },
+    "forgetFailed": "Impossito cancellare i dati SARNEG memorizzati — riprovare",
+    "storageFailed": "Impossito salvare i dati di SARNEG — riprovare"
   }
 }

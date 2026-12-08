@@ -33,6 +33,20 @@ describe('sarneg codec golden vectors', () => {
     );
   });
 
+  it('encodes ordinary distances fully when keepGridZoneInClear is on', () => {
+    expect(encodeSarneg('5km away', { word: WORD, keepGridZoneInClear: true })).toBe(
+      `${SARNEG_TAG} Hkm away`,
+    );
+  });
+
+  it('strips a mid-message SARNEG tag line for mixed drafts', () => {
+    expect(stripSarnegTag(`hello\n${SARNEG_TAG} LRs KSAC\nbye`)).toEqual({
+      tagged: true,
+      body: 'LRs KSAC',
+    });
+    expect(decodeSarneg(`hello\n${SARNEG_TAG} LRs KSAC\nbye`, WORD)).toBe('17s 4823');
+  });
+
   it('encodes without tag when includeTag is false', () => {
     expect(encodeSarneg('17S 4823', { word: WORD, includeTag: false })).toBe('LRs KSAC');
   });

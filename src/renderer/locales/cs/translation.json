@@ -10432,7 +10432,8 @@
       "add": "Přidat den",
       "date": "Datum (UTC)",
       "remove": "Odstranit datované slovo pro {{date}}",
-      "empty": "Žádná datovaná slova"
+      "empty": "Žádná datovaná slova",
+      "needDate": "Vyberte platné datum UTC"
     },
     "share": {
       "title": "Sdílet / import",
@@ -10443,7 +10444,8 @@
       "import": "Importovat",
       "importOk": "SARNEG slova importovány",
       "importFailed": "Nelze importovat tento text sdílení",
-      "qrAria": "QR kód pro SARNEG share text"
+      "qrAria": "QR kód pro SARNEG share text",
+      "importSessionOnly": "SARNEG slova importované pouze pro tuto relaci — úložiště klíčových OS není k dispozici"
     },
     "options": {
       "title": "Možnosti",
@@ -10466,7 +10468,8 @@
       "clear": "Jasu referenční bod",
       "none": "Žádná referenční bodová sada",
       "setOk": "Uložené odkaz na SARDOT",
-      "needPosition": "Pozice nedostupná"
+      "needPosition": "Pozice nedostupná",
+      "invalidCoords": "Vstupte do zeměpisné šířky (−90...90) a zeměpisná délka (−180...180)"
     },
     "dayChallenge": {
       "title": "Číslo a dopis dne",
@@ -10493,6 +10496,8 @@
       "needSardot": "Nejprve nastavte referenční bod SARDOT v nastavení",
       "needPosition": "Pozice nedostupná",
       "openSettings": "Otevřete nastavení SARNEG"
-    }
+    },
+    "forgetFailed": "Nelze vymazat uložená data SARNEG – zkuste to znovu",
+    "storageFailed": "Nelze uložit data SARNEG – zkuste to znovu"
   }
 }

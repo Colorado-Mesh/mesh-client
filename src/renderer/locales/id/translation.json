@@ -10350,7 +10350,8 @@
       "add": "Tambahkan satu hari",
       "date": "Tanggal (UTC)",
       "remove": "Hapus kata tanggal untuk {{date}}",
-      "empty": "Tidak ada kata-kata tanggal"
+      "empty": "Tidak ada kata-kata tanggal",
+      "needDate": "Pilih tanggal UTC yang valid"
     },
     "share": {
       "title": "Bagikan / impor",
@@ -10361,7 +10362,8 @@
       "import": "Impor",
       "importOk": "Kata-kata SARNEG yang diimpor",
       "importFailed": "Tidak bisa mengimpor teks saham itu",
-      "qrAria": "Kode QR untuk teks berbagi SARNEG"
+      "qrAria": "Kode QR untuk teks berbagi SARNEG",
+      "importSessionOnly": "Kata-kata SARNEG yang diimpor untuk sesi ini saja - penyimpanan kunci OS tidak tersedia"
     },
     "options": {
       "title": "Pilihan",
@@ -10384,7 +10386,8 @@
       "clear": "Titik referensi yang jelas",
       "none": "Tidak ada set titik referensi",
       "setOk": "Referensi SARDOT disimpan",
-      "needPosition": "Posisi tidak tersedia"
+      "needPosition": "Posisi tidak tersedia",
+      "invalidCoords": "Masukkan lintang (−90...90) dan longitude (−180... 180)"
     },
     "dayChallenge": {
       "title": "Nomor dan Huruf Hari",
@@ -10411,6 +10414,8 @@
       "needSardot": "Tetapkan titik referensi SARDOT dalam pengaturan terlebih dahulu",
       "needPosition": "Posisi tidak tersedia",
       "openSettings": "Pengaturan SARNEG Terbuka"
-    }
+    },
+    "forgetFailed": "Tidak bisa menghapus data SARNEG yang tersimpan - coba lagi",
+    "storageFailed": "Tidak bisa menyimpan data SARNEG - coba lagi"
   }
 }

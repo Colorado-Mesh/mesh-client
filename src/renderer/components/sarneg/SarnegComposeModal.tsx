@@ -1,16 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { buttonClassName } from '@/renderer/components/ui/Button';
 import { TEXTAREA_BOX_CLASS } from '@/renderer/components/ui/formClasses';
+import { useModalFocusTrap } from '@/renderer/hooks/useModalFocusTrap';
 import { formatLocationMessage } from '@/renderer/lib/chatLocationUtils';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { encodeSarneg } from '@/renderer/lib/sarneg/codec';
 import { formatSardotPlain } from '@/renderer/lib/sarneg/sardot';
 import { useSarnegStore } from '@/renderer/stores/sarnegStore';
-
-const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export interface SarnegComposeModalProps {
   open: boolean;
@@ -31,38 +29,12 @@ export function SarnegComposeModal({
   const { t } = useTranslation();
   const [plain, setPlain] = useState('');
   const panelRef = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
   const word = useSarnegStore((s) => s.wordForNow());
   const keepGridZoneInClear = useSarnegStore((s) => s.keepGridZoneInClear);
   const sendWithoutTag = useSarnegStore((s) => s.sendWithoutTag);
   const sardotOrigin = useSarnegStore((s) => s.sardotOrigin);
   const isLicensedBlocked = useSarnegStore((s) => s.isLicensedBlocked);
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    const panel = panelRef.current;
-    if (!panel) return;
-    const focusables = () =>
-      [...panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
-        (el) => el.offsetParent !== null || el === document.activeElement,
-      );
-    focusables()[0]?.focus();
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onCloseRef.current();
-      }
-    };
-    panel.addEventListener('keydown', onKeyDown);
-    return () => {
-      panel.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+  const { suppressRestoreFocus } = useModalFocusTrap(panelRef, onClose, { enabled: open });
 
   const preview = useMemo(() => {
     if (!word || plain.trim() === '') return '';
@@ -109,7 +81,10 @@ export function SarnegComposeModal({
                 type="button"
                 className={buttonClassName('secondary', 'sm')}
                 aria-label={t('sarneg.compose.openSettings')}
-                onClick={onOpenSettings}
+                onClick={() => {
+                  suppressRestoreFocus();
+                  onOpenSettings();
+                }}
               >
                 {t('sarneg.compose.openSettings')}
               </button>

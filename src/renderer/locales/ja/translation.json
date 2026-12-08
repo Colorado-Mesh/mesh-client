@@ -10343,7 +10343,8 @@
       "add": "1日追加",
       "date": "日付(UTC)",
       "remove": "{{date}} の日付付き単語を削除",
-      "empty": "日付付き語句なし"
+      "empty": "日付付き語句なし",
+      "needDate": "有効なUTC日付を選択してください"
     },
     "share": {
       "title": "共有/インポート",
@@ -10354,7 +10355,8 @@
       "import": "Import",
       "importOk": "SARNEG語がインポート",
       "importFailed": "その共有テキストをインポートできなかった",
-      "qrAria": "SARNEGのQRコード共有テキスト"
+      "qrAria": "SARNEGのQRコード共有テキスト",
+      "importSessionOnly": "このセッション用にのみインポートされるSARNEGの単語 — OSキーのストレージは利用できません"
     },
     "options": {
       "title": "オプション",
@@ -10377,7 +10379,8 @@
       "clear": "明確な参照点",
       "none": "基準点セットなし",
       "setOk": "保存されたSARDOTリファレンス",
-      "needPosition": "Po位が利用できません"
+      "needPosition": "Po位が利用できません",
+      "invalidCoords": "緯度(−90...90)と経度(−180...180)を入力してください"
     },
     "dayChallenge": {
       "title": "当日の番号と手紙",
@@ -10404,6 +10407,8 @@
       "needSardot": "設定でまずSARDOTの参照ポイントを設定する",
       "needPosition": "Po位が利用できません",
       "openSettings": "SARNEGの設定を開く"
-    }
+    },
+    "forgetFailed": "SARNEGの保存されたデータを消去できなかった――もう一度試してみてください",
+    "storageFailed": "SARNEGのデータを保存できなかった――もう一度試してみてください"
   }
 }
