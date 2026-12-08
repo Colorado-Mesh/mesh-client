@@ -11,6 +11,7 @@ import {
 import type { MeshtasticLoraConfig } from '@/shared/meshtasticUrlEncoder';
 
 import { keyBackupBytesToBase64 } from '../keyBackupBytes';
+import { isMeshcoreChannelSecretConfigured } from '../meshcoreConfiguredChatChannels';
 import { byteArrayToJson, secretToJson } from './bytesJson';
 import type { MeshcoreChannelSlot, MeshcoreContactSlot } from './meshcoreConflict';
 
@@ -36,11 +37,15 @@ export function buildMeshcoreCompanionJson(input: BuildMeshcoreBackupInput): Mes
     name: input.name,
     radio_settings: input.radioSettings,
     advert: input.advert,
-    channels: input.channels.map((c) => ({
-      index: c.index,
-      name: c.name,
-      secret: secretToJson(c.secret),
-    })),
+    // Omit unused slots (all-zero PSK / empty name). Import cannot setChannel("") and those
+    // secrets are not real channel keys — same idea as Meshtastic dropping DISABLED.
+    channels: input.channels
+      .filter((c) => isMeshcoreChannelSecretConfigured(c.secret) && c.name.trim() !== '')
+      .map((c) => ({
+        index: c.index,
+        name: c.name,
+        secret: secretToJson(c.secret),
+      })),
     contacts: input.contacts.map((c) => ({
       public_key: byteArrayToJson(c.publicKey),
       type: c.type,

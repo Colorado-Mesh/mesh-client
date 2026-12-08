@@ -1,3 +1,4 @@
+import { isMeshcoreChannelSecretConfigured } from '@/renderer/lib/meshcoreConfiguredChatChannels';
 import type {
   DeviceBackupConflictMode,
   MeshcoreChannelImportPlan,
@@ -34,8 +35,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** One backup channel entry as a radio slot, or null when the entry is not a valid channel. */
-function normalizeMeshcoreBackupChannel(raw: unknown): MeshcoreChannelSlot | null {
+/**
+ * One backup channel entry as a radio slot, or null when the entry is not a valid channel.
+ * All-zero PSK (unused slot) returns null with `unconfigured: true` so callers can drop it
+ * without counting it as invalidContents.
+ */
+function normalizeMeshcoreBackupChannel(
+  raw: unknown,
+): { slot: MeshcoreChannelSlot; unconfigured: boolean } | null {
   if (!isRecord(raw)) return null;
   const { index, name } = raw;
   if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index > 39) {
@@ -44,7 +51,11 @@ function normalizeMeshcoreBackupChannel(raw: unknown): MeshcoreChannelSlot | nul
   if (typeof name !== 'string') return null;
   const secret = jsonToByteArray(raw.secret);
   if (secret?.length !== 16) return null;
-  return { index, name, secret };
+  if (!isMeshcoreChannelSecretConfigured(secret)) {
+    return { slot: { index, name, secret }, unconfigured: true };
+  }
+  if (name.trim() === '') return null;
+  return { slot: { index, name, secret }, unconfigured: false };
 }
 
 interface NormalizedBackupContact {
@@ -64,12 +75,13 @@ function normalizeContact(raw: unknown): NormalizedBackupContact | null {
   const publicKey = parseMeshcorePublicKey(raw.public_key);
   if (!publicKey) return null;
   const pathBytes = jsonToByteArray(raw.out_path) ?? new Uint8Array(0);
-  const outPathLen =
-    typeof raw.out_path_len === 'number'
+  const pathHasRoute = pathBytes.some((b) => b !== 0);
+  // Firmware pads out_path to 64 bytes; a claimed length with no route bytes is flood, not a path.
+  const outPathLen = !pathHasRoute
+    ? MESHCORE_OUT_PATH_LEN_FLOOD
+    : typeof raw.out_path_len === 'number'
       ? raw.out_path_len
-      : pathBytes.length > 0
-        ? Math.min(pathBytes.length, MESHCORE_CONTACT_OUT_PATH_BYTES)
-        : MESHCORE_OUT_PATH_LEN_FLOOD;
+      : Math.min(pathBytes.length, MESHCORE_CONTACT_OUT_PATH_BYTES);
   return {
     slot: {
       publicKey,
@@ -98,12 +110,20 @@ export function planMeshcoreChannelImport(
   imported: readonly unknown[],
   mode: DeviceBackupConflictMode,
 ): MeshcoreChannelImportPlan {
-  const normalized = imported
-    .map(normalizeMeshcoreBackupChannel)
-    .filter((c): c is MeshcoreChannelSlot => !!c);
+  const normalized: MeshcoreChannelSlot[] = [];
+  let skipped = 0;
+  for (const raw of imported) {
+    const parsed = normalizeMeshcoreBackupChannel(raw);
+    if (!parsed) {
+      skipped++;
+      continue;
+    }
+    // Unused all-zero PSK slots are absent, not invalid — legacy full-slot exports must import.
+    if (parsed.unconfigured) continue;
+    normalized.push(parsed.slot);
+  }
   const existingByIndex = new Map(existing.map((c) => [c.index, c]));
   const toApply: MeshcoreChannelSlot[] = [];
-  let skipped = imported.length - normalized.length;
 
   if (mode === 'replace') {
     for (const ch of normalized) {
@@ -122,7 +142,7 @@ export function planMeshcoreChannelImport(
 
   for (const ch of normalized) {
     const slot = existingByIndex.get(ch.index);
-    if (!slot || slot.name.trim() === '' || slot.secret.every((b) => b === 0)) {
+    if (!slot || slot.name.trim() === '' || !isMeshcoreChannelSecretConfigured(slot.secret)) {
       toApply.push(ch);
     } else {
       skipped++;

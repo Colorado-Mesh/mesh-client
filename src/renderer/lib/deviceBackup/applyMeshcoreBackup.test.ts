@@ -275,13 +275,50 @@ describe('applyMeshcoreCompanionBackup round trip', () => {
     );
     const parsed = parseDeviceBackupJson(exported);
     expect(parsed.companion).not.toBeNull();
+    // Unused zero-PSK slot is omitted from export and must not be applied.
+    expect(parsed.companion?.channels?.map((c) => c.index)).toEqual([0, 2]);
     const radio = fakeRadio([], []);
     const summary = await applyMeshcoreCompanionBackup(parsed.companion!, 'replace', radio.hooks);
-    expect(summary).toMatchObject({ channelsApplied: 3, contactsApplied: 2, skipped: 0 });
+    expect(summary).toMatchObject({ channelsApplied: 2, contactsApplied: 2, skipped: 0 });
     expect(radio.written[0]).toMatchObject({ flags: 0x10, outPathLen: -1 });
     expect(radio.written[1]?.outPathLen).toBe(2);
     expect(Array.from(radio.written[1]?.outPath ?? [])).toEqual(Array.from(routed));
     expect(radio.calls).toContain('applyOwnerName:Ridge Relay');
+  });
+
+  it('imports a legacy file full of unused zero-PSK slots in replace', async () => {
+    const legacyChannels = [
+      { index: 0, name: 'Public', secret: Array.from(secretA) },
+      { index: 1, name: '#testing', secret: Array.from(secretB) },
+      ...Array.from({ length: 38 }, (_, i) => ({
+        index: i + 2,
+        name: '',
+        secret: 'AAAAAAAAAAAAAAAAAAAAAA==',
+      })),
+    ];
+    const radio = fakeRadio(
+      [
+        { index: 0, name: 'Public', secret: secretA },
+        { index: 5, name: 'Old', secret: secretB },
+      ],
+      [],
+    );
+    radio.hooks.setChannel = (index, name) => {
+      if (name.length === 0) throw new Error('Channel name must be a non-empty string');
+      radio.calls.push(`setChannel:${index}`);
+      return Promise.resolve();
+    };
+    const summary = await applyMeshcoreCompanionBackup(
+      asCompanion({ channels: legacyChannels }),
+      'replace',
+      radio.hooks,
+    );
+    expect(summary).toMatchObject({ channelsApplied: 2, skipped: 0 });
+    expect(radio.calls.filter((c) => c.startsWith('setChannel:'))).toEqual([
+      'setChannel:0',
+      'setChannel:1',
+    ]);
+    expect(radio.calls).toContain('deleteChannel:5');
   });
 });
 
