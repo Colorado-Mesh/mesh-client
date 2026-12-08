@@ -234,6 +234,33 @@ describe('buildMeasuredRfLinkEdges', () => {
     expect(edges).toHaveLength(2);
     expect(edges[0]?.toId).toBe(1);
   });
+
+  it('bounds directed work before merge under rotating MQTT neighbor floods', () => {
+    const nodes = new Map<number, MeshNode>();
+    const neighborInfo = new Map<
+      number,
+      { neighbors: { nodeId: number; snr: number; lastRxTime: number }[]; timestamp: number }
+    >();
+    for (let reporter = 1; reporter <= 200; reporter++) {
+      nodes.set(reporter, node(reporter, 40 + reporter * 0.001, -105));
+      const neighbors = [];
+      for (let i = 0; i < 400; i++) {
+        const peerId = 10_000 + reporter * 500 + i;
+        nodes.set(peerId, node(peerId, 41 + i * 0.0001, -106));
+        neighbors.push({ nodeId: peerId, snr: 1, lastRxTime: now - i });
+      }
+      neighborInfo.set(reporter, { neighbors, timestamp: now });
+    }
+    const edges = buildMeasuredRfLinkEdges({
+      nodes,
+      neighborInfo,
+      nowMs: now,
+      maxEdges: 100,
+      maxEdgeWork: 250,
+    });
+    expect(edges.length).toBeLessThanOrEqual(100);
+    expect(edges.length).toBeGreaterThan(0);
+  });
 });
 
 describe('mergeDirectedRfEdges', () => {

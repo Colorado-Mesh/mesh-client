@@ -5,6 +5,11 @@
 
 import { nodeHasDisplayablePosition } from '@/renderer/lib/coordUtils';
 import { MAP_NODE_MARKER_DENSITY_CAP } from '@/renderer/lib/map/mapNodeMarkerDensityCap';
+import {
+  capAndDedupeMeshNeighbors,
+  MAX_MEASURED_RF_EDGE_WORK,
+  MAX_MESH_NEIGHBOR_ENTRIES,
+} from '@/renderer/lib/meshNeighborLimits';
 import type { MeshNeighbor, MeshNode, NeighborInfoRecord } from '@/renderer/lib/types';
 import { MS_PER_HOUR, MS_PER_SECOND } from '@/shared/timeConstants';
 
@@ -47,6 +52,8 @@ export interface BuildMeasuredRfLinkEdgesInput {
   /** Keep edges with lastRxTime within this many hours (null = no filter). */
   maxAgeHours?: number | null;
   maxEdges?: number;
+  /** Max directed edges to materialize before merge (DoS budget). */
+  maxEdgeWork?: number;
 }
 
 function pairKey(a: number, b: number): string {
@@ -155,93 +162,80 @@ export function buildMeasuredRfLinkEdges(
   const nowMs = input.nowMs ?? Date.now();
   const maxAgeHours = input.maxAgeHours ?? null;
   const maxEdges = input.maxEdges ?? MAP_NODE_MARKER_DENSITY_CAP;
+  const workBudget = input.maxEdgeWork ?? Math.max(MAX_MEASURED_RF_EDGE_WORK, maxEdges * 2);
   const directed: MeasuredRfLinkEdge[] = [];
+
+  /** Returns false when the directed-edge work budget is exhausted. */
+  const pushBounded = (
+    fromId: number,
+    toId: number,
+    snr: number,
+    lastRxTimeRaw: number,
+    rssi: number | undefined,
+  ): boolean => {
+    if (directed.length >= workBudget) return false;
+    pushDirected(directed, fromId, toId, snr, lastRxTimeRaw, rssi, input.nodes, nowMs, maxAgeHours);
+    return directed.length < workBudget;
+  };
 
   if (input.neighborInfo) {
     for (const [reporterId, record] of input.neighborInfo) {
-      const neighbors = record.neighbors;
+      const neighbors = capAndDedupeMeshNeighbors(record.neighbors);
       for (const n of neighbors) {
-        pushDirected(
-          directed,
-          reporterId,
-          n.nodeId,
-          n.snr,
-          n.lastRxTime,
-          undefined,
-          input.nodes,
-          nowMs,
-          maxAgeHours,
-        );
+        if (!pushBounded(reporterId, n.nodeId, n.snr, n.lastRxTime, undefined)) break;
       }
+      if (directed.length >= workBudget) break;
     }
   }
 
-  if (input.meshcoreNeighbors) {
+  if (input.meshcoreNeighbors && directed.length < workBudget) {
     for (const [queriedId, result] of input.meshcoreNeighbors) {
       const fetchedAt = result.fetchedAt ?? nowMs;
+      const seen = new Set<number>();
+      let kept = 0;
       for (const n of result.neighbours) {
+        if (directed.length >= workBudget) break;
         const toId = n.resolvedNodeId;
-        if (toId == null || !Number.isFinite(toId)) continue;
+        if (toId == null || !Number.isFinite(toId) || toId === 0) continue;
+        if (seen.has(toId)) continue;
+        seen.add(toId);
+        kept += 1;
+        if (kept > MAX_MESH_NEIGHBOR_ENTRIES) break;
         const agoSec = n.heardSecondsAgo;
         const lastRxTime =
           agoSec != null && Number.isFinite(agoSec)
             ? fetchedAt - agoSec * MS_PER_SECOND
             : fetchedAt;
-        pushDirected(
-          directed,
-          queriedId,
-          toId,
-          n.snr,
-          lastRxTime,
-          undefined,
-          input.nodes,
-          nowMs,
-          maxAgeHours,
-        );
+        if (!pushBounded(queriedId, toId, n.snr, lastRxTime, undefined)) break;
       }
+      if (directed.length >= workBudget) break;
     }
   }
 
   // MeshCom (and any MQTT) neighbors stored on MeshNode
-  for (const node of input.nodes.values()) {
-    const neighbors = node.neighbors;
-    if (!neighbors?.length) continue;
-    for (const n of neighbors) {
-      pushDirected(
-        directed,
-        node.node_id,
-        n.nodeId,
-        n.snr,
-        n.lastRxTime,
-        undefined,
-        input.nodes,
-        nowMs,
-        maxAgeHours,
-      );
+  if (directed.length < workBudget) {
+    for (const node of input.nodes.values()) {
+      const neighbors = node.neighbors;
+      if (!neighbors?.length) continue;
+      for (const n of capAndDedupeMeshNeighbors(neighbors)) {
+        if (!pushBounded(node.node_id, n.nodeId, n.snr, n.lastRxTime, undefined)) break;
+      }
+      if (directed.length >= workBudget) break;
     }
   }
 
   // Direct 0-hop stations: self → node using the peer's measured SNR when NeighborInfo is empty.
   const selfId = input.selfNodeId;
-  if (selfId != null && selfId > 0 && hasGps(input.nodes, selfId)) {
+  if (directed.length < workBudget && selfId != null && selfId > 0 && hasGps(input.nodes, selfId)) {
     for (const node of input.nodes.values()) {
+      if (directed.length >= workBudget) break;
       if (node.node_id === selfId) continue;
       if (node.hops_away !== 0) continue;
       // MQTT-only peers are not local RF adjacency; keep explicit NeighborInfo reports above.
       if (node.heard_via_mqtt_only) continue;
       if (!Number.isFinite(node.snr)) continue;
       if (!nodeHasDisplayablePosition(node)) continue;
-      pushDirected(
-        directed,
-        selfId,
-        node.node_id,
-        node.snr,
-        node.last_heard,
-        node.rssi,
-        input.nodes,
-        nowMs,
-        maxAgeHours,
-      );
+      if (!pushBounded(selfId, node.node_id, node.snr, node.last_heard, node.rssi)) break;
     }
   }
 

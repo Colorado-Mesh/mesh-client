@@ -11,6 +11,11 @@ import {
   normalizeRfRxTimeMs,
 } from '@/renderer/lib/map/buildMeasuredRfLinkEdges';
 import { MAP_NODE_MARKER_DENSITY_CAP } from '@/renderer/lib/map/mapNodeMarkerDensityCap';
+import {
+  capAndDedupeMeshNeighbors,
+  MAX_MEASURED_RF_EDGE_WORK,
+  MAX_MESH_NEIGHBOR_ENTRIES,
+} from '@/renderer/lib/meshNeighborLimits';
 import type { MeshNode } from '@/renderer/lib/types';
 import { MS_PER_HOUR, MS_PER_SECOND } from '@/shared/timeConstants';
 
@@ -70,11 +75,13 @@ export function buildWhoCanHearMeEdges(input: BuildWhoCanHearMeEdgesInput): Meas
   const nowMs = input.nowMs ?? Date.now();
   const maxAgeHours = input.maxAgeHours ?? null;
   const maxEdges = input.maxEdges ?? MAP_NODE_MARKER_DENSITY_CAP;
+  const workBudget = input.maxEdgeWork ?? Math.max(MAX_MEASURED_RF_EDGE_WORK, maxEdges * 2);
   const directed: MeasuredRfLinkEdge[] = [];
 
   if (input.neighborInfo) {
     for (const [reporterId, record] of input.neighborInfo) {
-      for (const n of record.neighbors) {
+      if (directed.length >= workBudget) break;
+      for (const n of capAndDedupeMeshNeighbors(record.neighbors)) {
         if (n.nodeId !== selfId) continue;
         pushPeerHeardSelf(
           directed,
@@ -86,15 +93,20 @@ export function buildWhoCanHearMeEdges(input: BuildWhoCanHearMeEdgesInput): Meas
           nowMs,
           maxAgeHours,
         );
+        break;
       }
     }
   }
 
-  if (input.meshcoreNeighbors) {
+  if (input.meshcoreNeighbors && directed.length < workBudget) {
     for (const [queriedId, result] of input.meshcoreNeighbors) {
-      const fetchedAt = result.fetchedAt ?? nowMs;
+      if (directed.length >= workBudget) break;
+      let scanned = 0;
       for (const n of result.neighbours) {
+        scanned += 1;
+        if (scanned > MAX_MESH_NEIGHBOR_ENTRIES) break;
         if (n.resolvedNodeId !== selfId) continue;
+        const fetchedAt = result.fetchedAt ?? nowMs;
         const agoSec = n.heardSecondsAgo;
         const lastRxTime =
           agoSec != null && Number.isFinite(agoSec)
@@ -110,25 +122,30 @@ export function buildWhoCanHearMeEdges(input: BuildWhoCanHearMeEdgesInput): Meas
           nowMs,
           maxAgeHours,
         );
+        break;
       }
     }
   }
 
-  for (const node of input.nodes.values()) {
-    const neighbors = node.neighbors;
-    if (!neighbors?.length) continue;
-    for (const n of neighbors) {
-      if (n.nodeId !== selfId) continue;
-      pushPeerHeardSelf(
-        directed,
-        node.node_id,
-        selfId,
-        n.snr,
-        n.lastRxTime,
-        input.nodes,
-        nowMs,
-        maxAgeHours,
-      );
+  if (directed.length < workBudget) {
+    for (const node of input.nodes.values()) {
+      if (directed.length >= workBudget) break;
+      const neighbors = node.neighbors;
+      if (!neighbors?.length) continue;
+      for (const n of capAndDedupeMeshNeighbors(neighbors)) {
+        if (n.nodeId !== selfId) continue;
+        pushPeerHeardSelf(
+          directed,
+          node.node_id,
+          selfId,
+          n.snr,
+          n.lastRxTime,
+          input.nodes,
+          nowMs,
+          maxAgeHours,
+        );
+        break;
+      }
     }
   }
 

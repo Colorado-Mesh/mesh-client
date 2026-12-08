@@ -16,6 +16,7 @@ import {
 } from '../connection';
 import { createPacketDedupeRegistry } from '../drivers/packetDedupeRegistry';
 import { meshtasticHwModelName } from '../hardwareModels';
+import { capAndDedupeMeshNeighbors, MAX_MESH_NEIGHBOR_ENTRIES } from '../meshNeighborLimits';
 import {
   MESHTASTIC_PRIMARY_CHANNEL,
   toMeshtasticChannelNumber,
@@ -90,7 +91,7 @@ const TRACE_ROUTE_DEDUPE_MAX_ENTRIES = 256;
 const MAX_TRACE_ROUTE_HOPS = 32;
 
 /** NeighborInfo lists are firmware-capped well below this; bound the UI cost anyway. */
-const MAX_NEIGHBOR_ENTRIES = 256;
+const MAX_NEIGHBOR_ENTRIES = MAX_MESH_NEIGHBOR_ENTRIES;
 
 /** Meshtastic text payloads are limited to ~237 bytes; allow slack for MQTT replays. */
 const MAX_TEXT_MESSAGE_CHARS = 1024;
@@ -1398,11 +1399,14 @@ class MeshtasticProtocol implements Protocol {
     if (!nodeId) return [];
     const payload: NeighborInfoEvent = {
       nodeId,
-      neighbors: (data?.neighbors ?? []).slice(0, MAX_NEIGHBOR_ENTRIES).map((n) => ({
-        nodeId: normalizedNodeNum(n.nodeId) ?? 0,
-        snr: isFiniteNumber(n.snr) ? n.snr : 0,
-        lastRxTime: isFiniteNumber(n.lastRxTime) ? n.lastRxTime : 0,
-      })),
+      neighbors: capAndDedupeMeshNeighbors(
+        (data?.neighbors ?? []).map((n) => ({
+          nodeId: normalizedNodeNum(n.nodeId) ?? 0,
+          snr: isFiniteNumber(n.snr) ? n.snr : 0,
+          lastRxTime: isFiniteNumber(n.lastRxTime) ? n.lastRxTime : 0,
+        })),
+        MAX_NEIGHBOR_ENTRIES,
+      ),
       timestamp: Date.now(),
     };
     return [{ type: 'neighbor_info', payload }];
