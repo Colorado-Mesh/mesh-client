@@ -1,6 +1,12 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import {
+  extractSecureBackupRef,
+  hasKeyArchiveForNode,
+  hasKeyArchiveForRef,
+  parseSecureBackupRef,
+} from '@/renderer/lib/deviceBackup/deviceBackupKeys';
 import { parseDeviceBackupJson } from '@/renderer/lib/deviceBackup/parseDeviceBackup';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import type {
@@ -22,6 +28,14 @@ export interface DeviceBackupSectionProps {
     mode: DeviceBackupConflictMode,
   ) => Promise<DeviceBackupApplySummary | undefined>;
   addToast: (message: string, type: 'success' | 'error' | 'warning') => void;
+  /** Protocol for key-archive nudges (Meshtastic / MeshCore). */
+  keyBackupProtocol?: 'meshtastic' | 'meshcore';
+  localNodeKey?: number | null;
+  /** When false, export shows a missing-keys confirm before saving. */
+  hasLocalKeyArchive?: boolean;
+  onOpenBackupWizard?: () => void;
+  onOpenRestoreWizard?: () => void;
+  onRestoreLocalKeys?: () => Promise<void>;
 }
 
 export function DeviceBackupSection({
@@ -31,6 +45,12 @@ export function DeviceBackupSection({
   onExport,
   onImport,
   addToast,
+  keyBackupProtocol,
+  localNodeKey,
+  hasLocalKeyArchive,
+  onOpenBackupWizard,
+  onOpenRestoreWizard,
+  onRestoreLocalKeys,
 }: DeviceBackupSectionProps) {
   const { t } = useTranslation();
   const [exportBusy, setExportBusy] = useState(false);
@@ -40,8 +60,10 @@ export function DeviceBackupSection({
     mode: DeviceBackupConflictMode;
   } | null>(null);
   const [importMode, setImportMode] = useState<DeviceBackupConflictMode>('merge');
+  const [showExportKeysNudge, setShowExportKeysNudge] = useState(false);
+  const [showImportKeysNudge, setShowImportKeysNudge] = useState(false);
 
-  const handleExport = useCallback(async () => {
+  const runExport = useCallback(async () => {
     setExportBusy(true);
     try {
       const content = await onExport();
@@ -68,11 +90,21 @@ export function DeviceBackupSection({
     }
   }, [addToast, defaultFileName, onExport, t]);
 
+  const handleExport = useCallback(() => {
+    const missingKeys =
+      keyBackupProtocol != null && localNodeKey != null && hasLocalKeyArchive === false;
+    if (missingKeys) {
+      setShowExportKeysNudge(true);
+      return;
+    }
+    void runExport();
+  }, [keyBackupProtocol, localNodeKey, hasLocalKeyArchive, runExport]);
+
   const runImport = useCallback(
     async (raw: string, mode: DeviceBackupConflictMode) => {
       setImportBusy(true);
       try {
-        parseDeviceBackupJson(raw);
+        const parsed = parseDeviceBackupJson(raw);
         const summary = await onImport(raw, mode);
         if (!summary) {
           addToast(t('deviceBackup.importSuccess'), 'success');
@@ -96,6 +128,18 @@ export function DeviceBackupSection({
             'success',
           );
         }
+
+        const ref = parseSecureBackupRef(extractSecureBackupRef(parsed));
+        const localMatch =
+          keyBackupProtocol != null &&
+          (hasLocalKeyArchive === true || hasKeyArchiveForNode(keyBackupProtocol, localNodeKey));
+        const refMatch =
+          ref != null &&
+          (keyBackupProtocol == null || ref.protocol === keyBackupProtocol) &&
+          hasKeyArchiveForRef(ref);
+        if (localMatch || refMatch) {
+          setShowImportKeysNudge(true);
+        }
       } catch (e: unknown) {
         console.warn('mcL1534 [DeviceBackupSection] import apply failed ' + errLikeToLogString(e));
         const code = e instanceof Error ? e.message : '';
@@ -112,7 +156,7 @@ export function DeviceBackupSection({
         setPendingImport(null);
       }
     },
-    [addToast, onImport, t],
+    [addToast, onImport, t, keyBackupProtocol, hasLocalKeyArchive, localNodeKey],
   );
 
   const handleImportPick = useCallback(async () => {
@@ -146,7 +190,7 @@ export function DeviceBackupSection({
           aria-label={t('deviceBackup.exportAria')}
           className={buttonClassName('secondary', 'sm')}
           onClick={() => {
-            void handleExport();
+            handleExport();
           }}
         >
           {exportBusy ? t('deviceBackup.exporting') : t('deviceBackup.exportButton')}
@@ -207,6 +251,76 @@ export function DeviceBackupSection({
           }}
           onCancel={() => {
             setPendingImport(null);
+          }}
+        />
+      ) : null}
+
+      {showExportKeysNudge ? (
+        <ConfirmModal
+          title={t('deviceBackup.exportMissingKeysTitle')}
+          message={t('deviceBackup.exportMissingKeysBody')}
+          confirmLabel={
+            onOpenBackupWizard
+              ? t('deviceBackup.exportMissingKeysConfirm')
+              : t('deviceBackup.exportMissingKeysContinue')
+          }
+          altActionLabel={
+            onOpenBackupWizard ? t('deviceBackup.exportMissingKeysContinue') : undefined
+          }
+          onAltAction={
+            onOpenBackupWizard
+              ? () => {
+                  setShowExportKeysNudge(false);
+                  void runExport();
+                }
+              : undefined
+          }
+          onConfirm={() => {
+            setShowExportKeysNudge(false);
+            if (onOpenBackupWizard) {
+              onOpenBackupWizard();
+              return;
+            }
+            void runExport();
+          }}
+          onCancel={() => {
+            setShowExportKeysNudge(false);
+          }}
+        />
+      ) : null}
+
+      {showImportKeysNudge ? (
+        <ConfirmModal
+          title={t('deviceBackup.importRestoreKeysTitle')}
+          message={t('deviceBackup.importRestoreKeysBody')}
+          confirmLabel={
+            onRestoreLocalKeys
+              ? t('deviceBackup.importRestoreKeysConfirm')
+              : t('deviceBackup.importRestoreKeysOpenWizard')
+          }
+          altActionLabel={
+            onOpenRestoreWizard && onRestoreLocalKeys
+              ? t('deviceBackup.importRestoreKeysOpenWizard')
+              : undefined
+          }
+          onAltAction={
+            onOpenRestoreWizard && onRestoreLocalKeys
+              ? () => {
+                  setShowImportKeysNudge(false);
+                  onOpenRestoreWizard();
+                }
+              : undefined
+          }
+          onConfirm={() => {
+            setShowImportKeysNudge(false);
+            if (onRestoreLocalKeys) {
+              void onRestoreLocalKeys();
+              return;
+            }
+            onOpenRestoreWizard?.();
+          }}
+          onCancel={() => {
+            setShowImportKeysNudge(false);
           }}
         />
       ) : null}

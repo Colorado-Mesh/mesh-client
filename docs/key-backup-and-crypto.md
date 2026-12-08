@@ -4,7 +4,7 @@ Mesh-Client stores **different kinds of keys in different places**. Meshtastic a
 
 **Per-node archives are created only when you click Backup Keys** on that protocol’s **Admin** tab (**Key Backup / Restore**). Opening Admin or Security, connecting a radio, or importing Radio JSON updates the MeshCore **MQTT active cache** only — it does **not** create a per-node backup.
 
-**UI split:** **Security** keeps DM key display / regenerate (Meshtastic) and MeshCore sign / export / import private key. **Admin** holds Admin Keys, Administration Settings, **Key Backup / Restore**, and **Full device backup** (collapsed sections).
+**UI split:** **Security** keeps DM key display / regenerate (Meshtastic) and MeshCore sign / export / import private key. **Admin** holds Admin Keys, Administration Settings, **Key Backup / Restore**, and **Full device backup** (collapsed sections), plus guided **Backup this radio** / **Restore this radio** wizards that walk identity keys and the device JSON together (private keys still stay out of the file).
 
 See also [Meshtastic vs MeshCore feature parity](meshcore-meshtastic-parity.md), the README **Security** section, and [Database at-rest encryption decision](database-encryption-decision.md) (why `mesh-client.db` stays plaintext while credentials use `safeStorage`).
 
@@ -140,9 +140,18 @@ Flashing MeshCore firmware on hardware that previously ran Meshtastic **replaces
 - Does **not** migrate Meshtastic identity into MeshCore contacts — peers see a **new** public key after flash.
 - Does **not** replace MeshCore companion full JSON backup tools; use Admin **Backup Keys** for Mesh-Client per-node archives.
 
+### Guided wizards (recommended)
+
+**Where:** **Admin** (local radio only), above the Full device backup / Key Backup sections.
+
+- **Backup this radio…** — overview → **Backup Keys** to the keychain (skip only with a warning) → export `.mesh-backup.json` → done checklist.
+- **Restore this radio…** — overview → restore identity keys (or pick an archive) → import device JSON (merge/replace) → done summary. If you skipped keys and the file’s `secureBackupRef` points at an archive on this computer, the wizard offers a catch-up key restore before applying the file.
+
+Standalone **Export** / **Import** under Full device backup still work; export warns when no key archive exists for the connected node, and a successful import can offer **Restore identity keys next** when a matching archive is present.
+
 ### Full device backup (MeshCore + Meshtastic)
 
-**Where:** **Admin** → **Full device backup** (local radio only).
+**Where:** **Admin** → **Full device backup** (local radio only), or via **Backup / Restore this radio**.
 
 **The backup file holds channel secrets (MeshCore channel secrets, Meshtastic PSKs) in plain text.** Mesh-client writes it readable by the owner only (mode `0600` where the volume supports it); keep it somewhere private.
 
@@ -159,7 +168,7 @@ The result toast reports how many channels and contacts were written and how man
 
 **Meshtastic import** applies the channel pack through the same pipeline as pasted ChannelSet links. **Merge** adds the channels to free slots and keeps the owner and LoRa config; **Replace** overwrites the channel table and applies the file's owner and LoRa config. Channels, PSK sizes and owner names are checked before anything is written. A `device` slice in a file is ignored: it is never sent to the radio. Replace keeps each channel's slot index from the file (a sparse layout stays sparse), requires slot 0 (PRIMARY), and clears the slots the file does not name. An index outside 0–7 falls back to the channel's position in the file (the first entry is slot 0, the second slot 1, and so on).
 
-Implementation: [`deviceBackupTypes.ts`](../src/shared/deviceBackupTypes.ts), [`src/renderer/lib/deviceBackup/`](../src/renderer/lib/deviceBackup/), [`DeviceBackupSection.tsx`](../src/renderer/components/DeviceBackupSection.tsx), main file dialogs [`device-backup-file.ts`](../src/main/device-backup-file.ts).
+Implementation: [`deviceBackupTypes.ts`](../src/shared/deviceBackupTypes.ts), [`src/renderer/lib/deviceBackup/`](../src/renderer/lib/deviceBackup/), [`DeviceBackupSection.tsx`](../src/renderer/components/DeviceBackupSection.tsx), [`DeviceBackupRestoreWizard.tsx`](../src/renderer/components/DeviceBackupRestoreWizard.tsx), main file dialogs [`device-backup-file.ts`](../src/main/device-backup-file.ts).
 
 ---
 
@@ -167,11 +176,13 @@ Implementation: [`deviceBackupTypes.ts`](../src/shared/deviceBackupTypes.ts), [`
 
 | Goal                                             | Action                                                                         |
 | ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| Complete backup (keys + device file)             | **Admin** → **Backup this radio…**                                             |
+| Complete restore after factory reset             | **Admin** → **Restore this radio…** (keys, then device file)                   |
 | Save Meshtastic DM keys for this node            | Meshtastic → connect local radio → **Admin** → **Backup Keys**                 |
 | Save keys for **multiple** Meshtastic nodes      | Backup each node while connected; each `nodeNum` keeps its slot                |
 | Restore Meshtastic DM keys (same node)           | **Admin** → **Restore Keys**                                                   |
-| Restore after factory reset / different node num | **Admin** → **Restore from backup…** → confirm                                 |
+| Restore after factory reset / different node num | **Admin** → **Restore from backup…** → confirm, or **Restore this radio…**     |
 | Save MeshCore keys for this node                 | MeshCore → connect → **Admin** → **Backup Keys**                               |
-| Restore MeshCore archive to connected radio      | **Restore Keys** or **Restore from backup…**                                   |
+| Restore MeshCore archive to connected radio      | **Restore Keys**, **Restore from backup…**, or **Restore this radio…**         |
 | Cache MeshCore keys for MQTT only                | Connect radio, restore backup, or Radio JSON import (no per-node archive)      |
 | Administer a remote Meshtastic node              | `meshtasticRemoteAdminKey:<nodeNum>` via node detail (separate from DM backup) |

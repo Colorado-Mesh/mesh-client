@@ -72,6 +72,7 @@ import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoa
 import { readRadioSelfPosition } from '../lib/radioSelfPosition';
 import type { MeshcomRawPacketEntry } from '../lib/rawPacketLogConstants';
 import { createRfReconnectController } from '../lib/rfReconnectController';
+import { shouldPreferStaticOverDeviceGps } from '../lib/savedLocations';
 import { isSerialPostWakeUntrusted, noteSerialDeliveryFailure } from '../lib/serialDeliveryHealth';
 import {
   beginSerialPostWakeUntrustedWindow,
@@ -1838,7 +1839,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       const storedStatic = readStoredStaticGps();
       const staticLat = storedStatic?.lat;
       const staticLon = storedStatic?.lon;
-      const radioSelf = storedStatic != null ? null : readRadioSelfPosition('meshcom');
+      // Device GPS wins over static unless the active saved location opts into preferOverDevice.
+      const radioSelf = shouldPreferStaticOverDeviceGps() ? null : readRadioSelfPosition('meshcom');
       const pos = await resolveOurPosition(
         radioSelf?.lat,
         radioSelf?.lon,

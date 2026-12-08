@@ -1589,6 +1589,12 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1587: 'src/renderer/lib/meshtasticMqttFeedConnect.ts:feedConnectFailed',
   mcL1588: 'src/renderer/lib/mqttAutoLaunch.ts:meshtasticFeedAutoLaunchFailed',
   mcL1589: 'src/renderer/hooks/useAppStartupDbPrune.ts:onAfterPrune',
+  mcL1590: 'src/renderer/components/DeviceBackupRestoreWizard.tsx:backupKeys',
+  mcL1591: 'src/renderer/components/DeviceBackupRestoreWizard.tsx:restoreKeys',
+  mcL1592: 'src/renderer/components/DeviceBackupRestoreWizard.tsx:export',
+  mcL1593: 'src/renderer/components/DeviceBackupRestoreWizard.tsx:importApply',
+  mcL1594: 'src/renderer/components/DeviceBackupRestoreWizard.tsx:importPick',
+  mcL1595: 'src/renderer/components/AdminPanelDeviceSecuritySections.tsx:restoreLocalKeys',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

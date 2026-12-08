@@ -56,12 +56,12 @@ describe('AdminPanel', () => {
 
     const panel = document.querySelector('[data-panel-anchor="Admin"]');
     expect(panel).toBeTruthy();
-    const text = panel!.textContent ?? '';
-    const adminKeys = text.indexOf('Admin Keys');
-    const deviceBackup = text.indexOf('Full device backup');
-    const keyBackup = text.indexOf('Key Backup / Restore');
-    const deviceCommands = text.indexOf('Device Commands');
-    const dangerZone = text.indexOf('Danger Zone');
+    const headings = [...panel!.querySelectorAll('h3')].map((h) => h.textContent?.trim() ?? '');
+    const adminKeys = headings.indexOf('Admin Keys');
+    const deviceBackup = headings.indexOf('Full device backup');
+    const keyBackup = headings.indexOf('Key Backup / Restore');
+    const deviceCommands = headings.indexOf('Device Commands');
+    const dangerZone = headings.indexOf('Danger Zone');
     expect(adminKeys).toBeGreaterThanOrEqual(0);
     expect(deviceBackup).toBeGreaterThan(adminKeys);
     expect(keyBackup).toBeGreaterThan(deviceBackup);

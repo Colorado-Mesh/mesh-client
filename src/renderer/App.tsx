@@ -6997,6 +6997,7 @@ function AppContent() {
                   <StartupLocationPrompt
                     ourPosition={activeOurPosition}
                     enabled={capabilities.hasHopCount}
+                    radioConnected={isConnectedOrOperational}
                     onLocationChanged={refreshActiveOurPosition}
                   />
                 )}

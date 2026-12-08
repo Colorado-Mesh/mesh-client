@@ -22,6 +22,11 @@ export interface SavedLocation {
   lon: number;
   /** "This computer doesn't move": skip the launch confirmation for this location. */
   fixed?: boolean;
+  /**
+   * Always prefer this saved/static position over radio GPS (device malfunction, bad advert, …).
+   * Independent of {@link fixed}: does not by itself skip the launch confirm.
+   */
+  preferOverDevice?: boolean;
 }
 
 export interface SavedLocationsState {
@@ -129,6 +134,14 @@ export function getActiveSavedLocation(): SavedLocation | null {
   return state.locations.find((l) => l.id === state.activeId) ?? null;
 }
 
+/**
+ * When true, position refresh must not feed radioSelf into {@link resolveOurPosition} so the
+ * active saved/static location wins over a live (or hard-set) radio fix.
+ */
+export function shouldPreferStaticOverDeviceGps(): boolean {
+  return getActiveSavedLocation()?.preferOverDevice === true;
+}
+
 function commit(state: SavedLocationsState): void {
   writeRawState(state);
   const active = state.locations.find((l) => l.id === state.activeId);
@@ -143,7 +156,13 @@ function commit(state: SavedLocationsState): void {
 }
 
 export function saveNewLocation(
-  input: { name: string; lat: number; lon: number; fixed?: boolean },
+  input: {
+    name: string;
+    lat: number;
+    lon: number;
+    fixed?: boolean;
+    preferOverDevice?: boolean;
+  },
   opts?: { activate?: boolean },
 ): SavedLocation {
   const state = readSavedLocations();
@@ -153,6 +172,7 @@ export function saveNewLocation(
     lat: input.lat,
     lon: input.lon,
     ...(input.fixed ? { fixed: true } : {}),
+    ...(input.preferOverDevice ? { preferOverDevice: true } : {}),
   };
   const activate = opts?.activate !== false;
   commit({
@@ -172,7 +192,7 @@ export function activateSavedLocation(id: string): SavedLocation | null {
 
 export function updateSavedLocation(
   id: string,
-  patch: Partial<Pick<SavedLocation, 'name' | 'lat' | 'lon' | 'fixed'>>,
+  patch: Partial<Pick<SavedLocation, 'name' | 'lat' | 'lon' | 'fixed' | 'preferOverDevice'>>,
 ): void {
   const state = readSavedLocations();
   if (!state.locations.some((l) => l.id === id)) return;
@@ -183,6 +203,7 @@ export function updateSavedLocation(
       const next: SavedLocation = { ...l, ...patch };
       if (patch.name != null) next.name = patch.name.trim();
       if (!next.fixed) delete next.fixed;
+      if (!next.preferOverDevice) delete next.preferOverDevice;
       return next;
     }),
   });
