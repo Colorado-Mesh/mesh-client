@@ -7,6 +7,7 @@ import {
   resolveWordForTimestamp,
   SARNEG_TAG,
   stripSarnegTag,
+  utcDateString,
 } from './codec';
 
 const WORD = 'BLACKHORSE';
@@ -61,5 +62,13 @@ describe('sarneg codec golden vectors', () => {
     const at = Date.UTC(2026, 11, 1, 15, 0, 0);
     expect(resolveWordForTimestamp(WORD, dated, at)).toBe('QZWMXTRKVJ');
     expect(resolveWordForTimestamp(WORD, dated, Date.UTC(2026, 11, 2))).toBe(WORD);
+  });
+
+  it('utcDateString tolerates out-of-range and non-finite timestamps', () => {
+    const fallback = Date.UTC(2026, 11, 8, 12);
+    expect(utcDateString(Number.MAX_SAFE_INTEGER, fallback)).toBe('2026-12-08');
+    expect(utcDateString(Number.POSITIVE_INFINITY, fallback)).toBe('2026-12-08');
+    expect(utcDateString(Number.NaN, fallback)).toBe('2026-12-08');
+    expect(resolveWordForTimestamp(WORD, [], Number.MAX_SAFE_INTEGER)).toBe(WORD);
   });
 });

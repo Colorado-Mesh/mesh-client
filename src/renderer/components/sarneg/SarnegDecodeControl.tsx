@@ -3,7 +3,12 @@ import { useTranslation } from 'react-i18next';
 
 import { SarnegDecodedMapButton } from '@/renderer/components/sarneg/SarnegDecodedMapButton';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
-import { decodeSarneg, looksLikeUnmarkedSarneg, stripSarnegTag } from '@/renderer/lib/sarneg/codec';
+import {
+  clampSarnegTimestampMs,
+  decodeSarneg,
+  looksLikeUnmarkedSarneg,
+  stripSarnegTag,
+} from '@/renderer/lib/sarneg/codec';
 import { useSarnegStore } from '@/renderer/stores/sarnegStore';
 
 const HIDE_MS = 60_000;
@@ -39,7 +44,10 @@ export function SarnegDecodeControl({
   const decodeUnmarked = useSarnegStore((s) => s.decodeUnmarked);
   const sardotOrigin = useSarnegStore((s) => s.sardotOrigin);
   const wordForTimestamp = useSarnegStore((s) => s.wordForTimestamp);
-  const word = wordForTimestamp(messageTimestampMs);
+  const { tagged } = stripSarnegTag(payload);
+  // Tagged messages do not need a word for visibility; avoid date resolution until needed.
+  const needsWord = tagged || decodeUnmarked;
+  const word = needsWord ? wordForTimestamp(clampSarnegTimestampMs(messageTimestampMs)) : null;
   const visibility = shouldShowSarnegDecode(payload, word, decodeUnmarked);
 
   useEffect(() => {

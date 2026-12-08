@@ -49,4 +49,16 @@ describe('SarnegDecodeControl', () => {
     );
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('renders without throwing on out-of-range message timestamps', async () => {
+    const user = userEvent.setup();
+    render(
+      <SarnegDecodeControl
+        payload="[SARNEG] LRs KSAC"
+        messageTimestampMs={Number.MAX_SAFE_INTEGER}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'chatPanel.sarnegTapToDecode' }));
+    expect(screen.getByText('17s 4823')).toBeInTheDocument();
+  });
 });

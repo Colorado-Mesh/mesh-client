@@ -121,9 +121,21 @@ export function looksLikeUnmarkedSarneg(body: string, word: string): boolean {
   return false;
 }
 
+/**
+ * ECMAScript Time Clip absolute limit (±100_000_000 days). Finite values outside this
+ * still throw from `Date#toISOString` (e.g. unclamped LXMF / sidecar i64 timestamps).
+ */
+const SARNEG_MAX_DATE_MS = 8.64e15;
+
+/** Clamp to a Date-safe millisecond instant; non-finite → `fallbackMs`. */
+export function clampSarnegTimestampMs(atMs: number, fallbackMs: number = Date.now()): number {
+  if (!Number.isFinite(atMs) || Math.abs(atMs) > SARNEG_MAX_DATE_MS) return fallbackMs;
+  return atMs;
+}
+
 /** UTC calendar date `YYYY-MM-DD` for deterministic dated-word selection across machines. */
-export function utcDateString(atMs: number): string {
-  return new Date(atMs).toISOString().slice(0, 10);
+export function utcDateString(atMs: number, fallbackMs: number = Date.now()): string {
+  return new Date(clampSarnegTimestampMs(atMs, fallbackMs)).toISOString().slice(0, 10);
 }
 
 /**
