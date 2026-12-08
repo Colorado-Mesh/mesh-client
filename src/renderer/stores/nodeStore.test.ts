@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { MAX_MESH_NEIGHBOR_REPORTERS } from '../lib/meshNeighborLimits';
 import { MAX_MESH_ENTITY_CAP, NODE_STORE_TRIM_SLACK } from '../lib/sessionMemoryCaps';
 import {
   addTraceRoute,
@@ -325,6 +326,23 @@ describe('nodeStore Meshtastic packet operations', () => {
     expect(state.traceRoutes[ID][0].route).toEqual([7, 8]);
     expect(state.waypoints[ID][5].from).toBe(NODE);
     expect(state.neighborInfo[ID][NODE].neighbors[0].nodeId).toBe(43);
+  });
+
+  it('caps NeighborInfo reporters by freshness under rotating MQTT floods', () => {
+    for (let i = 1; i <= MAX_MESH_NEIGHBOR_REPORTERS + 25; i += 1) {
+      upsertNeighborInfo(ID, {
+        nodeId: i,
+        neighbors: [{ nodeId: 99, snr: 1, lastRxTime: i }],
+        timestamp: i,
+      });
+    }
+    const byReporter = useNodeStore.getState().neighborInfo[ID] ?? {};
+    const ids = Object.keys(byReporter)
+      .map(Number)
+      .sort((a, b) => a - b);
+    expect(ids).toHaveLength(MAX_MESH_NEIGHBOR_REPORTERS);
+    expect(ids[0]).toBe(26);
+    expect(ids[ids.length - 1]).toBe(MAX_MESH_NEIGHBOR_REPORTERS + 25);
   });
 
   it('clears every identity-scoped node collection together', () => {

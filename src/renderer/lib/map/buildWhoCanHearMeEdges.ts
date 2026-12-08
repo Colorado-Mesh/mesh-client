@@ -13,6 +13,7 @@ import {
 import { MAP_NODE_MARKER_DENSITY_CAP } from '@/renderer/lib/map/mapNodeMarkerDensityCap';
 import {
   capAndDedupeMeshNeighbors,
+  capNeighborInfoReporterMap,
   MAX_MEASURED_RF_EDGE_WORK,
   MAX_MESH_NEIGHBOR_ENTRIES,
 } from '@/renderer/lib/meshNeighborLimits';
@@ -77,11 +78,14 @@ export function buildWhoCanHearMeEdges(input: BuildWhoCanHearMeEdgesInput): Meas
   const maxEdges = input.maxEdges ?? MAP_NODE_MARKER_DENSITY_CAP;
   const workBudget = input.maxEdgeWork ?? Math.max(MAX_MEASURED_RF_EDGE_WORK, maxEdges * 2);
   const directed: MeasuredRfLinkEdge[] = [];
+  let inspected = 0;
 
   if (input.neighborInfo) {
-    for (const [reporterId, record] of input.neighborInfo) {
-      if (directed.length >= workBudget) break;
+    for (const [reporterId, record] of capNeighborInfoReporterMap(input.neighborInfo)) {
+      if (inspected >= workBudget) break;
       for (const n of capAndDedupeMeshNeighbors(record.neighbors)) {
+        if (inspected >= workBudget) break;
+        inspected += 1;
         if (n.nodeId !== selfId) continue;
         pushPeerHeardSelf(
           directed,
@@ -98,13 +102,15 @@ export function buildWhoCanHearMeEdges(input: BuildWhoCanHearMeEdgesInput): Meas
     }
   }
 
-  if (input.meshcoreNeighbors && directed.length < workBudget) {
+  if (input.meshcoreNeighbors && inspected < workBudget) {
     for (const [queriedId, result] of input.meshcoreNeighbors) {
-      if (directed.length >= workBudget) break;
+      if (inspected >= workBudget) break;
       let scanned = 0;
       for (const n of result.neighbours) {
         scanned += 1;
         if (scanned > MAX_MESH_NEIGHBOR_ENTRIES) break;
+        if (inspected >= workBudget) break;
+        inspected += 1;
         if (n.resolvedNodeId !== selfId) continue;
         const fetchedAt = result.fetchedAt ?? nowMs;
         const agoSec = n.heardSecondsAgo;
@@ -127,12 +133,14 @@ export function buildWhoCanHearMeEdges(input: BuildWhoCanHearMeEdgesInput): Meas
     }
   }
 
-  if (directed.length < workBudget) {
+  if (inspected < workBudget) {
     for (const node of input.nodes.values()) {
-      if (directed.length >= workBudget) break;
+      if (inspected >= workBudget) break;
       const neighbors = node.neighbors;
       if (!neighbors?.length) continue;
       for (const n of capAndDedupeMeshNeighbors(neighbors)) {
+        if (inspected >= workBudget) break;
+        inspected += 1;
         if (n.nodeId !== selfId) continue;
         pushPeerHeardSelf(
           directed,

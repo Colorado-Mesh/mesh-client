@@ -5,12 +5,14 @@ import { MESHTASTIC_BROADCAST_NODE_NUM } from '@/shared/nodeNameUtils';
 import type { MessageRecord } from '../stores/messageStore';
 import type { NodeRecord } from '../stores/nodeStore';
 import { nextChatReceivedAt, resetChatReceiptClockForTests } from './chatReceiveOrder';
+import { MAX_MESH_NEIGHBOR_ENTRIES, MAX_MESH_NEIGHBOR_REPORTERS } from './meshNeighborLimits';
 import {
   chatMessageToMessageRecord,
   groupChatReactionsByParentKey,
   meshNodeToNodeRecord,
   messageRecordsToChatMessages,
   messageRecordToChatMessage,
+  neighborInfoEventsToRecordMap,
   nodeRecordsToMeshNodeMap,
   nodeRecordToMeshNode,
   resetNodeRecordsToMeshNodeMapCacheForTests,
@@ -561,5 +563,42 @@ describe('nodeRecordsToMeshNodeMap cache invalidation', () => {
     const second = nodeRecordsToMeshNodeMap([{ ...baseRecord }]);
 
     expect(second.get(7)).toBe(first.get(7));
+  });
+});
+
+describe('neighbor truncation before storage', () => {
+  it('caps MeshNode.neighbors when adapting to and from NodeRecord', () => {
+    const flood = Array.from({ length: MAX_MESH_NEIGHBOR_ENTRIES + 80 }, (_, i) => ({
+      nodeId: i + 1,
+      snr: 1,
+      lastRxTime: i,
+    }));
+    const record = meshNodeToNodeRecord({
+      node_id: 9,
+      long_name: 'Relay',
+      short_name: 'RL',
+      hw_model: 'T-Beam',
+      snr: 0,
+      rssi: 0,
+      battery: 0,
+      last_heard: 1,
+      latitude: null,
+      longitude: null,
+      neighbors: flood,
+    });
+    expect(record.neighbors).toHaveLength(MAX_MESH_NEIGHBOR_ENTRIES);
+    const mesh = nodeRecordToMeshNode(record);
+    expect(mesh.neighbors).toHaveLength(MAX_MESH_NEIGHBOR_ENTRIES);
+  });
+
+  it('caps NeighborInfo reporters when building the record map', () => {
+    const byNode: Record<number, { nodeId: number; neighbors: []; timestamp: number }> = {};
+    for (let i = 1; i <= MAX_MESH_NEIGHBOR_REPORTERS + 30; i += 1) {
+      byNode[i] = { nodeId: i, neighbors: [], timestamp: i };
+    }
+    const map = neighborInfoEventsToRecordMap(byNode);
+    expect(map.size).toBe(MAX_MESH_NEIGHBOR_REPORTERS);
+    expect(map.has(1)).toBe(false);
+    expect(map.has(MAX_MESH_NEIGHBOR_REPORTERS + 30)).toBe(true);
   });
 });

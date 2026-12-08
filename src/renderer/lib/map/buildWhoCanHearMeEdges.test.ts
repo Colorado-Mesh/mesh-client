@@ -82,4 +82,51 @@ describe('buildWhoCanHearMeEdges', () => {
     ]);
     expect(buildWhoCanHearMeEdges({ nodes, selfNodeId: selfId })).toHaveLength(0);
   });
+
+  it('counts inspected neighbor rows against the work budget even when peers lack GPS', () => {
+    const selfId = 1;
+    const now = Date.now();
+    const validPeerId = 999;
+    const nodes = new Map([[selfId, gpsNode(selfId)]]);
+    const neighborInfo = new Map<
+      number,
+      { neighbors: { nodeId: number; snr: number; lastRxTime: number }[]; timestamp: number }
+    >();
+    // 80 GPS-less reporters listing self first: each burns one inspection then breaks.
+    for (let reporter = 2; reporter <= 81; reporter++) {
+      nodes.set(reporter, gpsNode(reporter, { latitude: null, longitude: null }));
+      neighborInfo.set(reporter, {
+        neighbors: [{ nodeId: selfId, snr: 1, lastRxTime: now }],
+        timestamp: now,
+      });
+    }
+    // GPS-valid reporter after the flood — only reachable if rejects do not consume budget.
+    nodes.set(validPeerId, gpsNode(validPeerId));
+    neighborInfo.set(validPeerId, {
+      neighbors: [{ nodeId: selfId, snr: 8, lastRxTime: now }],
+      timestamp: now + 1,
+    });
+
+    expect(
+      buildWhoCanHearMeEdges({
+        nodes,
+        selfNodeId: selfId,
+        neighborInfo,
+        nowMs: now,
+        maxEdges: 50,
+        maxEdgeWork: 80,
+      }),
+    ).toHaveLength(0);
+
+    const withBudget = buildWhoCanHearMeEdges({
+      nodes,
+      selfNodeId: selfId,
+      neighborInfo,
+      nowMs: now,
+      maxEdges: 50,
+      maxEdgeWork: 81,
+    });
+    expect(withBudget).toHaveLength(1);
+    expect(withBudget[0]).toMatchObject({ fromId: validPeerId, toId: selfId, snr: 8 });
+  });
 });

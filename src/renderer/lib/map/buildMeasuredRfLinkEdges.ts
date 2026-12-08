@@ -7,6 +7,7 @@ import { nodeHasDisplayablePosition } from '@/renderer/lib/coordUtils';
 import { MAP_NODE_MARKER_DENSITY_CAP } from '@/renderer/lib/map/mapNodeMarkerDensityCap';
 import {
   capAndDedupeMeshNeighbors,
+  capNeighborInfoReporterMap,
   MAX_MEASURED_RF_EDGE_WORK,
   MAX_MESH_NEIGHBOR_ENTRIES,
 } from '@/renderer/lib/meshNeighborLimits';
@@ -52,7 +53,7 @@ export interface BuildMeasuredRfLinkEdgesInput {
   /** Keep edges with lastRxTime within this many hours (null = no filter). */
   maxAgeHours?: number | null;
   maxEdges?: number;
-  /** Max directed edges to materialize before merge (DoS budget). */
+  /** Max neighbor rows inspected (accepted or rejected) before merge (DoS budget). */
   maxEdgeWork?: number;
 }
 
@@ -164,8 +165,9 @@ export function buildMeasuredRfLinkEdges(
   const maxEdges = input.maxEdges ?? MAP_NODE_MARKER_DENSITY_CAP;
   const workBudget = input.maxEdgeWork ?? Math.max(MAX_MEASURED_RF_EDGE_WORK, maxEdges * 2);
   const directed: MeasuredRfLinkEdge[] = [];
+  let inspected = 0;
 
-  /** Returns false when the directed-edge work budget is exhausted. */
+  /** Returns false when the inspected-row work budget is exhausted. */
   const pushBounded = (
     fromId: number,
     toId: number,
@@ -173,28 +175,31 @@ export function buildMeasuredRfLinkEdges(
     lastRxTimeRaw: number,
     rssi: number | undefined,
   ): boolean => {
-    if (directed.length >= workBudget) return false;
+    if (inspected >= workBudget) return false;
+    inspected += 1;
     pushDirected(directed, fromId, toId, snr, lastRxTimeRaw, rssi, input.nodes, nowMs, maxAgeHours);
-    return directed.length < workBudget;
+    return inspected < workBudget;
   };
 
   if (input.neighborInfo) {
-    for (const [reporterId, record] of input.neighborInfo) {
+    for (const [reporterId, record] of capNeighborInfoReporterMap(input.neighborInfo)) {
       const neighbors = capAndDedupeMeshNeighbors(record.neighbors);
       for (const n of neighbors) {
         if (!pushBounded(reporterId, n.nodeId, n.snr, n.lastRxTime, undefined)) break;
       }
-      if (directed.length >= workBudget) break;
+      if (inspected >= workBudget) break;
     }
   }
 
-  if (input.meshcoreNeighbors && directed.length < workBudget) {
+  if (input.meshcoreNeighbors && inspected < workBudget) {
     for (const [queriedId, result] of input.meshcoreNeighbors) {
       const fetchedAt = result.fetchedAt ?? nowMs;
       const seen = new Set<number>();
       let kept = 0;
       for (const n of result.neighbours) {
-        if (directed.length >= workBudget) break;
+        if (inspected >= workBudget) break;
+        // Charge every raw row (invalid / duplicate included); do not double-count via pushBounded.
+        inspected += 1;
         const toId = n.resolvedNodeId;
         if (toId == null || !Number.isFinite(toId) || toId === 0) continue;
         if (seen.has(toId)) continue;
@@ -206,29 +211,39 @@ export function buildMeasuredRfLinkEdges(
           agoSec != null && Number.isFinite(agoSec)
             ? fetchedAt - agoSec * MS_PER_SECOND
             : fetchedAt;
-        if (!pushBounded(queriedId, toId, n.snr, lastRxTime, undefined)) break;
+        pushDirected(
+          directed,
+          queriedId,
+          toId,
+          n.snr,
+          lastRxTime,
+          undefined,
+          input.nodes,
+          nowMs,
+          maxAgeHours,
+        );
       }
-      if (directed.length >= workBudget) break;
+      if (inspected >= workBudget) break;
     }
   }
 
   // MeshCom (and any MQTT) neighbors stored on MeshNode
-  if (directed.length < workBudget) {
+  if (inspected < workBudget) {
     for (const node of input.nodes.values()) {
       const neighbors = node.neighbors;
       if (!neighbors?.length) continue;
       for (const n of capAndDedupeMeshNeighbors(neighbors)) {
         if (!pushBounded(node.node_id, n.nodeId, n.snr, n.lastRxTime, undefined)) break;
       }
-      if (directed.length >= workBudget) break;
+      if (inspected >= workBudget) break;
     }
   }
 
   // Direct 0-hop stations: self → node using the peer's measured SNR when NeighborInfo is empty.
   const selfId = input.selfNodeId;
-  if (directed.length < workBudget && selfId != null && selfId > 0 && hasGps(input.nodes, selfId)) {
+  if (inspected < workBudget && selfId != null && selfId > 0 && hasGps(input.nodes, selfId)) {
     for (const node of input.nodes.values()) {
-      if (directed.length >= workBudget) break;
+      if (inspected >= workBudget) break;
       if (node.node_id === selfId) continue;
       if (node.hops_away !== 0) continue;
       // MQTT-only peers are not local RF adjacency; keep explicit NeighborInfo reports above.
