@@ -1070,7 +1070,16 @@
     "acknowledgedBy_other": "{{count}}에서 확인함",
     "acknowledgedByDetail_one": "{{count}}에서 확인함: {{names}}",
     "acknowledgedByDetail_other": "{{count}}에서 확인함: {{names}}",
-    "acknowledgedByNodeFallback": "노드 {{nodeId}}"
+    "acknowledgedByNodeFallback": "노드 {{nodeId}}",
+    "sarnegCompose": "SARNEG 인코딩",
+    "sarnegComposeHint": "보내기 전에 SARNEG 코드 단어로 번호를 인코딩하십시오.",
+    "sarnegTapToDecode": "SARNEG · 디코딩 탭",
+    "sarnegMaybe": "어쩌면 SARNEG · 디코딩을 누릅니다",
+    "sarnegHideDecode": "디코딩된 숫자 숨기기",
+    "sarnegNoWord": "코드 단어 집합 없음 — SARNEG 설정 열기",
+    "sarnegLicensedDisabled": "SARNEG는 라이센스 아마추어 모드가 켜져있는 동안 비활성화됩니다.",
+    "sarnegOpenMap": "지도에서 디코딩된 위치 열기",
+    "sarnegCopyCoords": "좌표 복사"
   },
   "chatPayload": {
     "mention": "{{label}}을(를) 언급하세요",
@@ -10305,5 +10314,97 @@
     "pieLegendAria": "차트 전설",
     "pieOther": "다른",
     "peerCount": "피어스"
+  },
+  "sarneg": {
+    "section": {
+      "title": "SARNEG / SARDOT는",
+      "hint": "그리드, 주파수 및 시간에 대한 필드 숫자 코드. 암호화가 아닌 - 실제 비밀을 위해 개인 채널을 사용합니다. 팀 인터옵스를 위한 NOTORYX와 동일한 와이어 형식."
+    },
+    "notEncryption": {
+      "title": "SARNEG는 암호화가 아닙니다.",
+      "body": "SARNEG는 공유 단어의 문자에 대해서만 숫자를 바꿉니다. 시간이나 그리드 영역을 추측하는 사람은 단어를 복구 할 수 있습니다. 중요한 모든 것에 대해 자체 키로 개인 채널을 선호하고 단어를 자주 변경하십시오. SARNEG는 여전히 공유 채널, 릴레이, 로그 및 스크린 샷을 지원합니다."
+    },
+    "licensedDisabled": "SARNEG는이 라디오가 라이센스가 부여 된 아마추어 모드에있는 동안 비활성화됩니다 (FCC 파트 97 / 유사한 규칙은 의미를 숨기는 코딩 된 메시지를 금지합니다).",
+    "word": {
+      "label": "코드 단어",
+      "placeholder": "10 독특한 글자",
+      "set": "단어 설정",
+      "random": "무작위 단어",
+      "show": "단어 표시",
+      "hide": "단어를 숨기기",
+      "weakWarning": "이 단어는 공개 SARNEG 가이드에 나타납니다. 누구나 시도 할 수 있습니다. 임의의 단어를 선호한다.",
+      "invalidLength": "정확히 10 글자 필요",
+      "invalidDuplicate": "각 문자가 한 번만 사용할 수 있습니다.",
+      "invalidNonLetter": "편지 A-Z 전용",
+      "noneSet": "코드 단어 집합 없음",
+      "saved": "코드 단어 저장"
+    },
+    "dated": {
+      "title": "날짜 단어",
+      "add": "하루 추가",
+      "date": "날짜 (UTC)",
+      "remove": "{{date}}에 대한 날짜 단어 제거",
+      "empty": "데이트 단어 없음"
+    },
+    "share": {
+      "title": "공유 / 가져오기",
+      "hint": "얼굴만 공유하세요. 코드 단어를 메시 위에 보내지 마십시오.",
+      "copy": "공유 텍스트 복사",
+      "copied": "복사된 텍스트 공유",
+      "paste": "붙여 넣기 또는 공유 텍스트 가져오기",
+      "import": "가져오기",
+      "importOk": "SARNEG 단어 가져오기",
+      "importFailed": "그 공유 텍스트를 가져올 수 없습니다",
+      "qrAria": "SARNEG의 QR 코드 공유 텍스트"
+    },
+    "options": {
+      "title": "옵션",
+      "keepGridZoneInClear": "MGRS 그리드 영역을 깨끗하게 유지",
+      "keepGridZoneInClearHint": "주요 영역(예: 17S)을 코딩 해제하여 청취자가 단어의 무료 문자를 얻지 않도록 합니다.",
+      "sendWithoutTag": "[SARNEG] 태그 없이 보내기",
+      "sendWithoutTagHint": "팀 동료는 표시되지 않은 메시지를 디코딩해야 합니다. NOTORYX Ops는 태그된 메시지만 디코딩합니다.",
+      "decodeUnmarked": "표시되지 않은 메시지 디코딩",
+      "decodeUnmarkedHint": "메시지에 오늘 단어의 문자 인 두 개 이상의 대문자가있을 때 디코드를 제공합니다.",
+      "burnDate": "(UTC 날짜) 이후 모든 단어 삭제",
+      "burnDateHint": "이 날이 지나면 모든 단어와 SARNEG 옵션이 자동으로 지워집니다.",
+      "burnDateClear": "명확한 화상 날짜"
+    },
+    "sardot": {
+      "title": "SARDOT 기준점",
+      "hint": "비밀의 기원은 이 컴퓨터에만 보관되어 있다. 베어링과 거리가 전송됩니다. 요점은 그렇지 않습니다.",
+      "setFromPosition": "내 위치에서 설정",
+      "setTyped": "입력된 좌표 설정",
+      "coords": "위도, 경도",
+      "clear": "명확한 기준점",
+      "none": "기준점 설정 없음",
+      "setOk": "SARDOT 참조 저장",
+      "needPosition": "위치 사용 불가"
+    },
+    "dayChallenge": {
+      "title": "오늘의 번호와 편지",
+      "number": "하루의 수",
+      "letter": "그날의 편지",
+      "challenge": "도전 번호",
+      "reply": "대답",
+      "letterCheck": "제공된 편지",
+      "letterOk": "편지 경기",
+      "letterBad": "편지는 일치하지 않는다",
+      "save": "Save Day Challenge"
+    },
+    "forget": "지금 모든 SARNEG 데이터를 잊어 버려",
+    "forgetConfirm": "이 컴퓨터에서 코드 단어, 날짜 단어, SARDOT 포인트, 데이 챌린지 및 옵션을 닦습니까?",
+    "forgetDone": "SARNEG 데이터 전멸",
+    "compose": {
+      "title": "SARNEG로 인코딩",
+      "plain": "일반 메시지(숫자 포함)",
+      "preview": "Goes 아웃 as",
+      "putInMessage": "메시지에 넣기",
+      "addPosition": "내 위치 추가",
+      "addSardot": "내 위치에서 SARDOT 추가",
+      "needWord": "앱에서 코드 단어 설정 → SARNEG 먼저",
+      "needSardot": "먼저 설정에서 SARDOT 기준점 설정",
+      "needPosition": "위치 사용 불가",
+      "openSettings": "SARNEG 설정 열기"
+    }
   }
 }

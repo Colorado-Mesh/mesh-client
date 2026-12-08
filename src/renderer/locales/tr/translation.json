@@ -1070,7 +1070,16 @@
     "acknowledgedBy_other": "{{count}} tarafından onaylandı",
     "acknowledgedByDetail_one": "{{count}} tarafından onaylandı: {{names}}",
     "acknowledgedByDetail_other": "{{count}} tarafından onaylandı: {{names}}",
-    "acknowledgedByNodeFallback": "Düğüm {{nodeId}}"
+    "acknowledgedByNodeFallback": "Düğüm {{nodeId}}",
+    "sarnegCompose": "SARNEG kod",
+    "sarnegComposeHint": "Göndermeden önce SARNEG kod kelimenizle numaraları kodla",
+    "sarnegTapToDecode": "SARNEG · kod çözmek için dokunun",
+    "sarnegMaybe": "Belki SARNEG · kod çözme için musluk",
+    "sarnegHideDecode": "Çözdd anın numara",
+    "sarnegNoWord": "Kod kelimesi seti yok — açık SARNEG ayarları",
+    "sarnegLicensedDisabled": "Lisanslı amatör moddayken SARNEG devre dışı",
+    "sarnegOpenMap": "Haritada kod çözdildi pozisyon açın",
+    "sarnegCopyCoords": "Kopya koordinatları"
   },
   "chatPayload": {
     "mention": "{{label}}'dan bahsedin",
@@ -10305,5 +10314,97 @@
     "pieLegendAria": "Grafik efsanesi",
     "pieOther": "Bir diğer",
     "peerCount": "Akciler"
+  },
+  "sarneg": {
+    "section": {
+      "title": "SARNEG / SARDOT",
+      "hint": "Şebekeler, frekanslar ve zamanlar için alan rakamı kodu. Şifreleme değil - gerçek gizlilik için özel bir kanal kullanın. Takım interop için NOTORYX ile aynı tel format."
+    },
+    "notEncryption": {
+      "title": "SARNEG şifreleme değil",
+      "body": "SARNEG sadece paylaşılan bir kelimenin harfleri için rakamları değiştirir. Bir zaman veya şebeke bölgesini tahmin eden biri kelimeyi geri kazanabilir. Önemli olan herhangi bir şey için kendi anahtarı olan özel bir kanalı tercih edin ve kelimeyi sık sık değiştirin. SARNEG hala paylaşılan kanallarda, rölelerde, günlüklerde ve ekran görüntülerine yardımcı olur."
+    },
+    "licensedDisabled": "SARNEG, bu radyo lisanslı amatör moddayken devre dışı bırakılır (FCC Part 97 / benzer kurallar, anlamı gizleyenin kodlı mesajları yasaklar).",
+    "word": {
+      "label": "Kod kelimesi",
+      "placeholder": "10 benzersiz harf",
+      "set": "Söz",
+      "random": "Rastges kelimesi",
+      "show": "Kelimeyi göster",
+      "hide": "Sözde saklan",
+      "weakWarning": "Bu kelime halka halka SARNEG rehberlerinde görünür - herkes deneyebilir. Rastgele bir kelimeyi tercih.",
+      "invalidLength": "Tam olarak 10 harf gerekir",
+      "invalidDuplicate": "Her harf sadece bir kez kullanılabilir",
+      "invalidNonLetter": "Mektuplar sadece A-Z",
+      "noneSet": "Kod kelimesi set yok",
+      "saved": "Kod kelimesi kaydedil"
+    },
+    "dated": {
+      "title": "Arkadaşlaştırılmış kelimeler",
+      "add": "Bir gün ekleyin",
+      "date": "Tarih (UTC)",
+      "remove": "{{date}} için tarihlendirilmiş kelimeyi kaldırın",
+      "empty": "Tarih yazan kelimeler yok"
+    },
+    "share": {
+      "title": "Hisse / ithalat",
+      "hint": "Yüz yüze sadece paylaş. Kod kelimesini asla örgü üzerinden gönderme.",
+      "copy": "Kopya paylaşım metni",
+      "copied": "Metinleri kopyalanan paylaşın",
+      "paste": "Hisse metni yapıştır veya ithalat",
+      "import": "İthalat",
+      "importOk": "İthal edilen SARNEG sözleri",
+      "importFailed": "Bu paylaşım metni içe aktaramadı",
+      "qrAria": "SARNEG hisse metni için QR kodu"
+    },
+    "options": {
+      "title": "Seçenekler",
+      "keepGridZoneInClear": "MGRS ızgara bölgesi açık tutun",
+      "keepGridZoneInClearHint": "Önde gelen bölgeyi (örneğin 17S) kodlanmamış bırakın, böylece dinleyiciler kelimenizin ücretsiz harflerini alamazlar.",
+      "sendWithoutTag": "[SARNEG] etiketi olmadan gönderin",
+      "sendWithoutTagHint": "Ekip arkadaşları, işaretsiz mesajların Decode'a olanak sağlaması gerekir. NOTORYX Ops sadece etiketli mesajları çöze.",
+      "decodeUnmarked": "İşaretsiz mesajların şifre çözülmesi",
+      "decodeUnmarkedHint": "Teklif, bir mesajın bugünün sözünün mektupları olan iki veya daha fazla sermayesi olduğunda çözün.",
+      "burnDate": "Tüm kelimeleri sonra silin (UTC tarihi)",
+      "burnDateHint": "Bu günden sonra her kelime ve SARNEG seçeneği otomatik olarak silin.",
+      "burnDateClear": "Berrak yanığı tarihi"
+    },
+    "sardot": {
+      "title": "SARDOT referans noktası",
+      "hint": "Sadece bu bilgisayarda gizli kökene tutulun. Rulman ve mesafe gönderilir; nokta değildir.",
+      "setFromPosition": "Benim pozisyonumdan ayar",
+      "setTyped": "Yaza typed koordinatlar",
+      "coords": "Latitude, boylam",
+      "clear": "Net referans noktası",
+      "none": "Referans noktası set yok",
+      "setOk": "SARDOT referansı kaydedildi",
+      "needPosition": "Pozisyon kullanılamıyor"
+    },
+    "dayChallenge": {
+      "title": "Günün sayısı ve mektubu",
+      "number": "Günün sayısı",
+      "letter": "Günün mektubu",
+      "challenge": "Me Me Me Me Me ve",
+      "reply": "Cevap",
+      "letterCheck": "Teklifli mektup",
+      "letterOk": "Mektup maçlar",
+      "letterBad": "Mektup uyuşmuyor",
+      "save": "Gün meydan okuma kaydedin"
+    },
+    "forget": "Tüm SARNEG verilerini şimdi unutun",
+    "forgetConfirm": "Kod kelimesini, tarihli kelimeleri, SARDOT noktası, gün mücadeleni ve bu bilgisayardaki seçenekleri silin?",
+    "forgetDone": "SARNEG verileri silin",
+    "compose": {
+      "title": "SARNEG ile kod",
+      "plain": "Düz mesaj (sayılarla)",
+      "preview": "Dışarı çıkıyor gibi",
+      "putInMessage": "Mesaj koyun",
+      "addPosition": "Benim pozisyonumu ekleyin",
+      "addSardot": "Benim pozisyonumdan SARDOT ekleyin",
+      "needWord": "Uygulamada kod kelimesi ayarlayın → Önce SARNEG",
+      "needSardot": "Önce ayarlarda bir SARDOT referans noktası ayarlayın",
+      "needPosition": "Pozisyon kullanılamıyor",
+      "openSettings": "SARNEG ayarlarını açın"
+    }
   }
 }

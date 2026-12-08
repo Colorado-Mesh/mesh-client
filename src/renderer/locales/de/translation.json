@@ -1070,7 +1070,16 @@
     "acknowledgedBy_other": "Bestätigt von {{count}}",
     "acknowledgedByDetail_one": "Bestätigt von {{count}}: {{names}}",
     "acknowledgedByDetail_other": "Bestätigt von {{count}}: {{names}}",
-    "acknowledgedByNodeFallback": "Knoten {{nodeId}}"
+    "acknowledgedByNodeFallback": "Knoten {{nodeId}}",
+    "sarnegCompose": "SARNEG-Code",
+    "sarnegComposeHint": "Kodieren Sie Zahlen mit Ihrem SARNEG-Codewort vor dem Senden",
+    "sarnegTapToDecode": "SARNEG · tippen Sie auf, um zu entschlüsseln",
+    "sarnegMaybe": "Vielleicht SARNEG · tippen Sie auf, um zu entschlüsseln",
+    "sarnegHideDecode": "Decodierte Zahlen ausblenden",
+    "sarnegNoWord": "Kein Codewort-Set — Öffnen Sie die SARNEG-Einstellungen",
+    "sarnegLicensedDisabled": "SARNEG ist deaktiviert, während der lizenzierte Amateurmodus aktiviert ist",
+    "sarnegOpenMap": "Dekodierte Position auf der Karte öffnen",
+    "sarnegCopyCoords": "Koordinaten kopieren"
   },
   "chatPayload": {
     "mention": "Erwähne {{label}}",
@@ -10304,5 +10313,97 @@
     "pieLegendAria": "Chart-Legende",
     "pieOther": "Andere",
     "peerCount": "Peers"
+  },
+  "sarneg": {
+    "section": {
+      "title": "SARNEG / SARDOT",
+      "hint": "Feldzifferncode für Raster, Frequenzen und Zeiten. Nicht Verschlüsselung - Verwenden Sie einen privaten Kanal für echte Geheimhaltung. Das gleiche Drahtformat wie NOTORYX für Team-Interop."
+    },
+    "notEncryption": {
+      "title": "SARNEG ist keine Verschlüsselung",
+      "body": "SARNEG tauscht nur Ziffern gegen Buchstaben eines gemeinsamen Wortes. Jemand, der eine Zeit- oder Rasterzone errät, kann das Wort wiederherstellen. Bevorzugen Sie einen privaten Kanal mit einem eigenen Schlüssel für alles, was wichtig ist, und ändern Sie das Wort oft. SARNEG hilft immer noch auf freigegebenen Kanälen, Relais, Protokollen und Screenshots."
+    },
+    "licensedDisabled": "SARNEG ist deaktiviert, während sich dieses Radio im lizenzierten Amateurmodus befindet (FCC Part 97 / ähnliche Regeln verbieten codierte Nachrichten, die Bedeutung verbergen).",
+    "word": {
+      "label": "Code Wort",
+      "placeholder": "10 einzigartige Buchstaben",
+      "set": "Wort setzen",
+      "random": "Zufälliges Wort",
+      "show": "Zeige das Wort",
+      "hide": "Versteck das Wort",
+      "weakWarning": "Dieses Wort erscheint in öffentlichen SARNEG-Guides - jeder kann es ausprobieren. Bevorzugen Sie ein zufälliges Wort.",
+      "invalidLength": "Benönnen Sie genau 10 Buchstaben",
+      "invalidDuplicate": "Jeder Buchstabe darf nur einmal verwendet werden",
+      "invalidNonLetter": "Nur Buchstaben A-Z",
+      "noneSet": "Kein Codewort eingestellt",
+      "saved": "Codewort gespeichert"
+    },
+    "dated": {
+      "title": "Verdierte Worte",
+      "add": "Füge einen Tag hinzu",
+      "date": "Datum (UTC)",
+      "remove": "Entfernen datiertes Wort für {{date}}",
+      "empty": "Keine datierten Wörter"
+    },
+    "share": {
+      "title": "Teilen / Importieren",
+      "hint": "Nur von Angesicht zu Angesicht teilen. Senden Sie das Codewort niemals über das Netz.",
+      "copy": "Text kopieren",
+      "copied": "Text kopieren teilen",
+      "paste": "Text einfügen oder importieren",
+      "import": "Importieren",
+      "importOk": "SARNEG Wörter importiert",
+      "importFailed": "Dieses Freigabetext konnte nicht importiert see",
+      "qrAria": "QR-Code für SARNEG teilen Text"
+    },
+    "options": {
+      "title": "Optionen",
+      "keepGridZoneInClear": "MGRS-Gitterzone im Klaren halten",
+      "keepGridZoneInClearHint": "Verlassen Sie die führende Zone (z. B. 17S) uncodiert, damit die Zuhörer keine freien Buchstaben Ihres Wortes erhalten.",
+      "sendWithoutTag": "Senden ohne das [SARNEG]-Tag",
+      "sendWithoutTagHint": "Teamkollegen müssen nicht markierte Nachrichten dekodieren. NOTORYX Ops decodiert nur markierte Nachrichten.",
+      "decodeUnmarked": "Unmarkierte Nachrichten entschlüsseln",
+      "decodeUnmarkedHint": "Bieten Sie Decodieren, wenn eine Nachricht zwei oder mehr Großbuchstaben hat, die Buchstaben des heutigen Wortes sind.",
+      "burnDate": "Löschen Sie alle Wörter nach (UTC Datum)",
+      "burnDateHint": "Nach diesem Tag wird jede Wort- und SARNEG-Option automatisch gelöscht.",
+      "burnDateClear": "Klarer Brenntermin"
+    },
+    "sardot": {
+      "title": "SARDOT Referenzpunkt",
+      "hint": "Geheime Herkunft nur auf diesem Computer gehalten. Lager und Distanz werden gesendet; der Punkt ist nicht.",
+      "setFromPosition": "Set aus meiner Position",
+      "setTyped": "Typierte Koordinaten festlegen",
+      "coords": "Breitengrad, Längengrad",
+      "clear": "Klarwiessbezugspunkt",
+      "none": "Kein Referenzpunkt eingestellt",
+      "setOk": "SARDOT-Wette",
+      "needPosition": "Position nicht verfügbar"
+    },
+    "dayChallenge": {
+      "title": "Zahl und Buchstabe des Tages",
+      "number": "Zahl des Tages",
+      "letter": "Brief des Tages",
+      "challenge": "Herausforderung Nummer",
+      "reply": "Antworten",
+      "letterCheck": "Angebotener Brief",
+      "letterOk": "Brief-Spiele",
+      "letterBad": "Buchstabe passt nicht zusammen",
+      "save": "Save Day Challenge auf den Tag"
+    },
+    "forget": "Vergessen Sie jetzt alle SARNEG-Daten",
+    "forgetConfirm": "Löschen Sie das Codewort, die datierten Wörter, den SARDOT-Punkt, die Tagesheranforderung und die Optionen auf diesem Computer?",
+    "forgetDone": "SARNEG Daten gelöscht",
+    "compose": {
+      "title": "Mit SARNEG kodieren",
+      "plain": "Einfache Nachricht (mit Zahlen)",
+      "preview": "Geht aus als",
+      "putInMessage": "In Nachricht setzen",
+      "addPosition": "Meine Position hinzufügen",
+      "addSardot": "SARDOT aus meiner Position hinzufügen",
+      "needWord": "Legen Sie zuerst ein Codewort in App → SARNEG",
+      "needSardot": "Stellen Sie zuerst einen SARDOT-Wesenszeichen in den Einstellungen ein",
+      "needPosition": "Position nicht verfügbar",
+      "openSettings": "SARNEG-Einstellungen öffnen"
+    }
   }
 }

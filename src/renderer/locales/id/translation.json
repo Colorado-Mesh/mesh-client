@@ -1070,7 +1070,16 @@
     "acknowledgedBy_other": "Diakui oleh {{count}}",
     "acknowledgedByDetail_one": "Diakui oleh {{count}}: {{names}}",
     "acknowledgedByDetail_other": "Diakui oleh {{count}}: {{names}}",
-    "acknowledgedByNodeFallback": "Simpul {{nodeId}}"
+    "acknowledgedByNodeFallback": "Simpul {{nodeId}}",
+    "sarnegCompose": "SARNEGE mengkodekan",
+    "sarnegComposeHint": "Nomor kode dengan kata kode SARNEG Anda sebelum mengirim",
+    "sarnegTapToDecode": "SARNEG · ketuk untuk memecahkan kode",
+    "sarnegMaybe": "Mungkin SARNEG · ketuk untuk memecahkan kode",
+    "sarnegHideDecode": "Menyembunyikan nomor yang diterjemahkan",
+    "sarnegNoWord": "Tidak ada kode word set - pengaturan SARNEG terbuka",
+    "sarnegLicensedDisabled": "SARNEG dinonaktifkan sementara mode amatir berlisensi sedang aktif",
+    "sarnegOpenMap": "Posisi terbuka didecoded pada peta",
+    "sarnegCopyCoords": "Salin koordinat"
   },
   "chatPayload": {
     "mention": "Sebutkan {{label}}",
@@ -10311,5 +10320,97 @@
     "pieLegendAria": "Legenda bagan",
     "pieOther": "Lainnya",
     "peerCount": "Peers"
+  },
+  "sarneg": {
+    "section": {
+      "title": "SARNEG / SARDOT",
+      "hint": "Kode digit lapangan untuk grid, frekuensi, dan waktu. Bukan enkripsi – gunakan saluran pribadi untuk kerahasiaan nyata. Format kawat yang sama dengan NOTORYX untuk tim interop."
+    },
+    "notEncryption": {
+      "title": "SARNEG Bukan Enkripsi",
+      "body": "SARNEG hanya menukar digit untuk huruf dari kata bersama. Seseorang yang menebak waktu atau zona grid dapat memulihkan kata. Lebih suka saluran pribadi dengan kunci sendiri untuk apa pun yang penting, dan mengubah kata sering. SARNEG masih membantu di saluran bersama, relay, log, dan tangkapan layar."
+    },
+    "licensedDisabled": "SARNEG dinonaktifkan sementara radio ini dalam mode amatir berlisensi (FCC Part 97 / aturan serupa melarang pesan berkode yang menyembunyikan makna).",
+    "word": {
+      "label": "Kata kode",
+      "placeholder": "10 huruf unik",
+      "set": "Mengatur kata",
+      "random": "Kata acak",
+      "show": "Tampilkan kata",
+      "hide": "Menyembunyikan kata",
+      "weakWarning": "Kata ini muncul di panduan SARNEG publik – siapa pun dapat mencobanya. Lebih suka kata acak.",
+      "invalidLength": "Perlu tepat 10 huruf",
+      "invalidDuplicate": "Setiap huruf dapat digunakan hanya sekali",
+      "invalidNonLetter": "Surat A-Z saja",
+      "noneSet": "Tidak ada kode kata set",
+      "saved": "Kode kata disimpan"
+    },
+    "dated": {
+      "title": "Kata-kata yang ketinggalan zaman",
+      "add": "Tambahkan satu hari",
+      "date": "Tanggal (UTC)",
+      "remove": "Hapus kata tanggal untuk {{date}}",
+      "empty": "Tidak ada kata-kata tanggal"
+    },
+    "share": {
+      "title": "Bagikan / impor",
+      "hint": "Bagikan secara langsung tatap muka. Jangan pernah mengirim kata kode di atas mesh.",
+      "copy": "Salinan berbagi teks",
+      "copied": "Berbagi teks disalin",
+      "paste": "Paste atau impor berbagi teks",
+      "import": "Impor",
+      "importOk": "Kata-kata SARNEG yang diimpor",
+      "importFailed": "Tidak bisa mengimpor teks saham itu",
+      "qrAria": "Kode QR untuk teks berbagi SARNEG"
+    },
+    "options": {
+      "title": "Pilihan",
+      "keepGridZoneInClear": "Pertahankan zona grid MGRS di jelas",
+      "keepGridZoneInClearHint": "Tinggalkan zona terdepan (misalnya 17S) uncoded sehingga pendengar tidak mendapatkan huruf gratis dari kata Anda.",
+      "sendWithoutTag": "Kirim tanpa tag [SARNEG]",
+      "sendWithoutTagHint": "Rekan satu tim harus mengaktifkan pesan tanpa tanda Decode. NOTORYX Ops hanya memecahkan kode pesan yang ditandai.",
+      "decodeUnmarked": "Decode pesan tanpa tanda",
+      "decodeUnmarkedHint": "Tawarkan decode ketika sebuah pesan memiliki dua atau lebih modal yang merupakan huruf dari kata hari ini.",
+      "burnDate": "Hapus semua kata setelah (tanggal UTC)",
+      "burnDateHint": "Setelah hari ini, setiap kata dan opsi SARNEG dihapus secara otomatis.",
+      "burnDateClear": "Tanggal pembakaran yang jelas"
+    },
+    "sardot": {
+      "title": "Titik referensi SARDOT",
+      "hint": "Asal-usul rahasia disimpan di komputer ini saja. Bantalan dan jarak dikirim; intinya tidak.",
+      "setFromPosition": "Set dari posisi saya",
+      "setTyped": "Mengatur koordinat yang diketik",
+      "coords": "Lintang, bujur",
+      "clear": "Titik referensi yang jelas",
+      "none": "Tidak ada set titik referensi",
+      "setOk": "Referensi SARDOT disimpan",
+      "needPosition": "Posisi tidak tersedia"
+    },
+    "dayChallenge": {
+      "title": "Nomor dan Huruf Hari",
+      "number": "Jumlah hari",
+      "letter": "Surat hari ini",
+      "challenge": "Nomor tantangan",
+      "reply": "Balasan",
+      "letterCheck": "Surat yang Ditawarkan",
+      "letterOk": "Surat pertandingan",
+      "letterBad": "Surat tidak cocok",
+      "save": "Simpan tantangan hari"
+    },
+    "forget": "Lupakan semua data SARNEG sekarang",
+    "forgetConfirm": "Bersihkan kata kode, kata-kata tanggal, titik SARDOT, tantangan hari, dan pilihan pada komputer ini?",
+    "forgetDone": "SARNEG data dihapus",
+    "compose": {
+      "title": "Kode dengan SARNEG",
+      "plain": "Pesan biasa (dengan angka)",
+      "preview": "Keluar sebagai",
+      "putInMessage": "Dimasukkan ke dalam pesan",
+      "addPosition": "Tambahkan posisi saya",
+      "addSardot": "Tambahkan SARDOT dari posisi saya",
+      "needWord": "Atur kata kode di App → SARNEG pertama",
+      "needSardot": "Tetapkan titik referensi SARDOT dalam pengaturan terlebih dahulu",
+      "needPosition": "Posisi tidak tersedia",
+      "openSettings": "Pengaturan SARNEG Terbuka"
+    }
   }
 }

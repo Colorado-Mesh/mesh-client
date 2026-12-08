@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { LoraBlockedNodesSection } from '@/renderer/components/LoraBlockedNodesSection';
 import { MecpBlockedSendersSection } from '@/renderer/components/mecp/MecpBlockedSendersSection';
 import { MecpRebroadcastSettings } from '@/renderer/components/mecp/MecpRebroadcastSettings';
+import { SarnegSettingsSection } from '@/renderer/components/sarneg/SarnegSettingsSection';
 import { copyDebugSnapshotToClipboard } from '@/renderer/lib/debugSnapshot';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { exportSupportBundleToDisk } from '@/renderer/lib/exportSupportBundle';
@@ -342,6 +343,10 @@ export interface Props {
   /** Reticulum LXMF identity for DM-only message clear in Danger Zone. */
   reticulumIdentityId?: string | null;
   reticulumSidecarReady?: boolean;
+  /** Licensed amateur mode — hard-disables SARNEG encode/decode tooling. */
+  isLicensed?: boolean;
+  /** App GPS waterfall for SARDOT reference / compose helpers. */
+  resolveShareLocation?: () => Promise<{ lat: number; lon: number } | null>;
 }
 
 interface PendingAction {
@@ -524,6 +529,8 @@ function AppPanel({
   onHiddenProtocolsChange,
   reticulumIdentityId = null,
   reticulumSidecarReady = false,
+  isLicensed = false,
+  resolveShareLocation,
 }: Props) {
   const [soundNotifEnabled, setSoundNotifEnabled] = useState(
     () => localStorage.getItem('mesh-client:notifMuted') !== '1',
@@ -2009,6 +2016,7 @@ function AppPanel({
           </div>
         </div>
       </details>
+      <SarnegSettingsSection isLicensed={isLicensed} resolveShareLocation={resolveShareLocation} />
       <SettingsCollapsible title={t('meshProfiles.sectionTitle')}>
         <MeshProfilesSection />
       </SettingsCollapsible>

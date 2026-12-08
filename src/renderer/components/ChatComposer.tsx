@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   CornerUpLeft,
+  Hash,
   Info,
   MapPin,
   Mic,
@@ -26,6 +27,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
+import { SarnegComposeModal } from '@/renderer/components/sarneg/SarnegComposeModal';
 import { useFloodScopeOverride } from '@/renderer/hooks/useFloodScopeOverride';
 import { BUNDLED_EMOJI_DATA_SOURCE } from '@/renderer/lib/bundledEmojiData';
 import {
@@ -38,6 +40,7 @@ import { translateChatSendError } from '@/renderer/lib/chatSendErrorI18n';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 import { nodeDisplayName } from '@/renderer/lib/nodeLongNameOrHex';
+import { requestOpenSetting } from '@/renderer/lib/openSettingRequest';
 import {
   navigateRoomMacroAndMaybeQueueText,
   resolveMeshcoreRoomNodeIdDefault,
@@ -54,6 +57,7 @@ import {
   useChatMacrosStore,
 } from '@/renderer/stores/chatMacrosStore';
 import { useReticulumVoiceMemoStore } from '@/renderer/stores/reticulumVoiceMemoStore';
+import { useSarnegStore } from '@/renderer/stores/sarnegStore';
 import type { OutboxEntry, OutboxEntryInput } from '@/shared/electron-api.types';
 import { touch } from '@/shared/touch';
 
@@ -245,6 +249,8 @@ export interface ChatComposerProps {
    * Omitted / no-op for MeshCore and Reticulum. Channel is closed over by ChatPanel.
    */
   onSendLocationWaypoint?: (lat: number, lon: number) => Promise<void>;
+  /** Licensed amateur mode — SARNEG compose is hard-disabled. */
+  sarnegLicensedBlocked?: boolean;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   /** When set, renders a mic button that triggers voice memo recording. */
   onVoiceMemo?: () => void;
@@ -338,6 +344,7 @@ export function ChatComposer({
   identityId,
   resolveShareLocation,
   onSendLocationWaypoint,
+  sarnegLicensedBlocked = false,
   textareaRef,
   onVoiceMemo,
   actionSlot,
@@ -373,6 +380,16 @@ export function ChatComposer({
   );
 
   const [input, setInput] = useState('');
+  const [sarnegComposeOpen, setSarnegComposeOpen] = useState(false);
+  const sarnegHydrated = useSarnegStore((s) => s.hydrated);
+  const sarnegHydrate = useSarnegStore((s) => s.hydrate);
+  const setSarnegLicensedBlocked = useSarnegStore((s) => s.setLicensedBlocked);
+  useEffect(() => {
+    if (!sarnegHydrated) void sarnegHydrate();
+  }, [sarnegHydrate, sarnegHydrated]);
+  useEffect(() => {
+    setSarnegLicensedBlocked(sarnegLicensedBlocked);
+  }, [sarnegLicensedBlocked, setSarnegLicensedBlocked]);
   const scopeKey = floodScopeStorageKey === undefined ? viewKey : floodScopeStorageKey;
   const floodScopeOverride = useFloodScopeOverride(
     protocol,
@@ -1850,6 +1867,25 @@ export function ChatComposer({
             </button>
           </HelpTooltip>
         )}
+        {variant === 'chat' ? (
+          <HelpTooltip text={t('chatPanel.sarnegComposeHint')}>
+            <button
+              type="button"
+              onClick={() => {
+                setSarnegComposeOpen(true);
+              }}
+              disabled={disabled || sending || sarnegLicensedBlocked}
+              aria-label={
+                sarnegLicensedBlocked
+                  ? t('chatPanel.sarnegLicensedDisabled')
+                  : t('chatPanel.sarnegCompose')
+              }
+              className={emojiButtonClass}
+            >
+              <Hash aria-hidden className="h-4 w-4" trigger={iconTrigger} size={16} />
+            </button>
+          </HelpTooltip>
+        ) : null}
         {actionSlot}
         {showSendSplit ? (
           <div className="flex items-center gap-1">
@@ -2260,6 +2296,27 @@ export function ChatComposer({
           </span>
         </ComposerAmberCallout>
       )}
+
+      {sarnegComposeOpen ? (
+        <SarnegComposeModal
+          key="sarneg-compose"
+          open
+          onClose={() => {
+            setSarnegComposeOpen(false);
+          }}
+          resolveShareLocation={resolveShareLocation}
+          onOpenSettings={() => {
+            setSarnegComposeOpen(false);
+            requestOpenSetting({ slot: 'App', id: 'app.sarneg.word' });
+          }}
+          onPutInMessage={(wire) => {
+            setInput((prev) => {
+              const trimmed = prev.trim();
+              return trimmed ? `${trimmed}\n${wire}` : wire;
+            });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

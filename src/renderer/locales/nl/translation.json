@@ -1070,7 +1070,16 @@
     "acknowledgedBy_other": "Erkend door {{count}}",
     "acknowledgedByDetail_one": "Bevestigd door {{count}}: {{names}}",
     "acknowledgedByDetail_other": "Bevestigd door {{count}}: {{names}}",
-    "acknowledgedByNodeFallback": "Knooppunt {{nodeId}}"
+    "acknowledgedByNodeFallback": "Knooppunt {{nodeId}}",
+    "sarnegCompose": "SARNEG coderen",
+    "sarnegComposeHint": "Codeer nummers met uw SARNEG-codewoord voordat u verzend",
+    "sarnegTapToDecode": "SARNEG · tik op om te decoderen",
+    "sarnegMaybe": "Misschien SARNEG · tik op om te decoderen",
+    "sarnegHideDecode": "Verberg gedecodeerde nummers",
+    "sarnegNoWord": "Geen codewoordset — open SARNEG-instellingen",
+    "sarnegLicensedDisabled": "SARNEG is uitgeschakeld terwijl de gelicentieerde amateurmodus is ingeschakeld",
+    "sarnegOpenMap": "Open gedecodeerde positie op de kaart",
+    "sarnegCopyCoords": "Kopieer coördinaten"
   },
   "chatPayload": {
     "mention": "Vermeld {{label}}",
@@ -10305,5 +10314,97 @@
     "pieLegendAria": "Grafieklegende",
     "pieOther": "Andere",
     "peerCount": "Peers"
+  },
+  "sarneg": {
+    "section": {
+      "title": "SARNEG / SARDOT",
+      "hint": "Veldcijfercode voor rasters, frequenties en tijden. Niet encryptie — gebruik een privékanaal voor echte geheimhouding. Hetzelfde draadformaat als NOTORYX voor teaminterop."
+    },
+    "notEncryption": {
+      "title": "SARNEG is geen encryptie",
+      "body": "SARNEG verwisselt alleen cijfers voor letters van een gedeeld woord. Iemand die een tijd- of rasterzone raadt, kan het woord herstellen. Geef de voorkeur aan een privékanaal met een eigen sleutel voor alles wat ertoe doet, en verander het woord vaak. SARNEG helpt nog steeds op gedeelde kanalen, relais, logs en screenshots."
+    },
+    "licensedDisabled": "SARNEG is uitgeschakeld terwijl deze radio in de gelicentieerde amateurmodus staat (FCC Deel 97 / vergelijkbare regels verbieden gecodeerde berichten die betekenis verbergen).",
+    "word": {
+      "label": "Code woord",
+      "placeholder": "10 unieke letters",
+      "set": "Woord instellen",
+      "random": "Willekeurigisme",
+      "show": "Toon het woord",
+      "hide": "Verberg het woord",
+      "weakWarning": "Dit woord verschijnt in openbare SARNEG-gidsen - iedereen kan het proberen. Geef de voorkeur aan een willekeurig woord.",
+      "invalidLength": "Precies 10 letters nodig",
+      "invalidDuplicate": "Elke letter mag slechts één keer worden gebruikt",
+      "invalidNonLetter": "Alleen brieven A–Z",
+      "noneSet": "Geen code woordset",
+      "saved": "Code woord opgeslagen"
+    },
+    "dated": {
+      "title": "Gedateerde woorden",
+      "add": "Voeg een dag toe",
+      "date": "Datum (UTC)",
+      "remove": "Verwijder gedateerd woord voor {{date}}",
+      "empty": "Geen gedateerde woorden"
+    },
+    "share": {
+      "title": "Aandeel / importeren",
+      "copy": "Tekst kopiëren delen",
+      "copied": "Deel tekst gekopieerd",
+      "paste": "Delentekst plakken of importeren",
+      "import": "Import",
+      "importOk": "SARNEG woorden geïmporteerd",
+      "importFailed": "Kon die deeltekst niet importeren",
+      "qrAria": "QR-code voor SARNEG-deeltekst",
+      "hint": "Deel alleen face to face. Stuur het codewoord nooit over de mesh."
+    },
+    "options": {
+      "title": "Opties",
+      "keepGridZoneInClear": "Houd MGRS-netzone in de doorzichtig",
+      "keepGridZoneInClearHint": "Laat de leidende zone (bijvoorbeeld 17S) ongecodeerd achter zodat luisteraars geen gratis letters van je woord krijgen.",
+      "sendWithoutTag": "Verzenden zonder de [SARNEG] tag",
+      "sendWithoutTagHint": "Teamgenoten moeten decodeer ongemarkeerde berichten inschakelen. NOTORYX Ops decodeert alleen getagde berichten.",
+      "decodeUnmarked": "Decodeer ongemarkeerde berichten",
+      "decodeUnmarkedHint": "Aanbieding decode wanneer een bericht twee of meer hoofdsteden heeft die letters zijn van het woord van vandaag.",
+      "burnDate": "Verwijder alle woorden na (UTC-datum)",
+      "burnDateHint": "Na deze dag wordt elke woord- en SARNEG-optie automatisch gewist.",
+      "burnDateClear": "Duidelijk branddatum"
+    },
+    "sardot": {
+      "title": "SARDOT referentiepunt",
+      "hint": "Geheime oorsprong alleen op deze computer bewaard. Lager en afstand worden verzonden; het punt is niet.",
+      "setFromPosition": "Stel vanuit mijn positie",
+      "setTyped": "Getypen coördinaten instellen",
+      "coords": "Breedtegraad, lengtegraad",
+      "clear": "Duidelijk referentiepunt",
+      "none": "Geen referentiepunt ingesteld",
+      "setOk": "SARDOT-referentie opgeslagen",
+      "needPosition": "Positie niet beschikbaar"
+    },
+    "dayChallenge": {
+      "title": "Nummer en letter van de dag",
+      "number": "Aantal van de dag",
+      "letter": "Brief van de dag",
+      "challenge": "Uitdagen nummer",
+      "reply": "Antwoord",
+      "letterCheck": "Aangeboden brief",
+      "letterOk": "Brief wedstrijden",
+      "letterBad": "Brief komt niet overeen",
+      "save": "Daguitdaging besparen"
+    },
+    "forget": "Vergeet nu alle SARNEG-gegevens",
+    "forgetConfirm": "Veeg het codewoord, de gedateerde woorden, SARDOT-punt, daguitdaging en opties op deze computer?",
+    "forgetDone": "SARNEG-gegevens gewist",
+    "compose": {
+      "title": "Coderen met SARNEG",
+      "plain": "Gewone boodschap (met cijfers)",
+      "preview": "Gaat uit als",
+      "putInMessage": "Boodschap inzetten",
+      "addPosition": "Voeg mijn positie toe",
+      "addSardot": "Voeg SARDOT toe vanuit mijn positie",
+      "needWord": "Stel eerst een codewoord in App → SARNEG",
+      "needSardot": "Stel eerst een SARDOT-referentiepunt in instellingen in",
+      "needPosition": "Positie niet beschikbaar",
+      "openSettings": "Open SARNEG-instellingen"
+    }
   }
 }

@@ -7369,6 +7369,9 @@ function AppContent() {
                                         ? handleSendMeshtasticLocationWaypoint
                                         : undefined
                                     }
+                                    sarnegLicensedBlocked={
+                                      effectiveDeviceOwner?.isLicensed === true
+                                    }
                                   />
                                 </div>
                               );
@@ -8691,6 +8694,11 @@ function AppContent() {
                                   reticulumSidecarReady={
                                     reticulumRuntime.state.status !== 'disconnected'
                                   }
+                                  isLicensed={effectiveDeviceOwner?.isLicensed === true}
+                                  resolveShareLocation={selectByProtocol(
+                                    chatShareLocationByProtocol,
+                                    protocol,
+                                  )}
                                 />
                                 <RetryableLazy
                                   loader={loadAppAboutSection}

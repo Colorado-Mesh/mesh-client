@@ -1070,7 +1070,16 @@
     "acknowledgedBy_other": "{{count}} によって承認されました",
     "acknowledgedByDetail_one": "{{count}}: {{names}} によって承認されました",
     "acknowledgedByDetail_other": "{{count}}: {{names}} によって承認されました",
-    "acknowledgedByNodeFallback": "ノード{{nodeId}}"
+    "acknowledgedByNodeFallback": "ノード{{nodeId}}",
+    "sarnegCompose": "SARNEGエンコード",
+    "sarnegComposeHint": "送信する前に、SARNEGコードワードで番号をエンコードしてください",
+    "sarnegTapToDecode": "SARNEG ・ タップして復号する",
+    "sarnegMaybe": "SARNEG · タップしてデコードするかもしれません",
+    "sarnegHideDecode": "デコードされた数値を非表示にする",
+    "sarnegNoWord": "コードワードセットなし — SARNEG設定を開く",
+    "sarnegLicensedDisabled": "SARNEGはライセンス済みのアマチュアモードがオンの間、無効になっています",
+    "sarnegOpenMap": "地図上で解解解された位置",
+    "sarnegCopyCoords": "座標をコピー"
   },
   "chatPayload": {
     "mention": "{{label}} について言及してください",
@@ -10304,5 +10313,97 @@
     "pieLegendAria": "図表伝説",
     "pieOther": "その他",
     "peerCount": "ピア"
+  },
+  "sarneg": {
+    "section": {
+      "title": "サーネグ/サードオット",
+      "hint": "グリッド、周波数、および時刻のフィールド桁コード。暗号化ではなく、プライベートチャネルを使用して真の秘密を守る。チームインターロップのNOトリークスと同じワイヤーフォーマット。"
+    },
+    "notEncryption": {
+      "title": "SARNEGは暗号化ではありません",
+      "body": "SARNEGは、共有された単語の文字とだけ差し替えます。時間やグリッドゾーンを推測する人は、その言葉を復元できる。重要なものすべてに対して独自の鍵を持つプライベートチャネルを優先し、頻繁に単語を変更します。SARNEGは、共有チャネル、リレー、ログ、スクリーンショットの配信を引き続き支援しています。"
+    },
+    "licensedDisabled": "SARNEGは、この無線機がアマチュアモードでライセンスされている間は無効になっています(FCC第97部/同様のルールにより、意味を隠すコードのメッセージは禁止されています)。",
+    "word": {
+      "label": "コデワード",
+      "placeholder": "10通 ユニークな文字",
+      "set": "「セットワード」",
+      "random": "無作為語",
+      "show": "単語を表示",
+      "hide": "単語を隠す",
+      "weakWarning": "この単語は公開されているSARNEGガイドに登場します。誰でも試すことができます。ランダムな単語を優先してください。",
+      "invalidLength": "正確に10文字が必要です",
+      "invalidDuplicate": "各文字は一度だけ使用できます",
+      "invalidNonLetter": "A〜Z 文字のみ",
+      "noneSet": "コードワードセットなし",
+      "saved": "Codeワードが保存されました"
+    },
+    "dated": {
+      "title": "日付付き単語",
+      "add": "1日追加",
+      "date": "日付(UTC)",
+      "remove": "{{date}} の日付付き単語を削除",
+      "empty": "日付付き語句なし"
+    },
+    "share": {
+      "title": "共有/インポート",
+      "hint": "顔を顔にだけ共有しましょう。コードワードをメッシュのオーバーに送信しないでください。",
+      "copy": "テキストをコピーして共有",
+      "copied": "本文のコピーを共有する",
+      "paste": "共有テキストを貼り付けまたはインポート",
+      "import": "Import",
+      "importOk": "SARNEG語がインポート",
+      "importFailed": "その共有テキストをインポートできなかった",
+      "qrAria": "SARNEGのQRコード共有テキスト"
+    },
+    "options": {
+      "title": "オプション",
+      "keepGridZoneInClear": "MGRSのグリッドゾーンを明確に保つ",
+      "keepGridZoneInClearHint": "リーディングゾーン(たとえば17S)をコード解除して、リスナーがあなたの単語の自由な文字を取得できないようにしてください。",
+      "sendWithoutTag": "[SARNEG]タグなしで送信",
+      "sendWithoutTagHint": "チームメートは、マークなしのメッセージをデコードで有効にする必要があります。NOトローX Opsはタグ付けされたメッセージのみをデコードしてした。",
+      "decodeUnmarked": "マークされていないメッセージをデコード",
+      "decodeUnmarkedHint": "メッセージに今日の単語の文字である2つ以上の文字がある場合、デコードを提供。",
+      "burnDate": "すべての単語をUTC日付後に削除してください",
+      "burnDateHint": "この日以降、すべての単語とSARNEGのオプションが自動的に消去されます。",
+      "burnDateClear": "明確な火傷日"
+    },
+    "sardot": {
+      "title": "SARDOTのリファレンスポイント",
+      "hint": "秘密の由来はこのコンピュータでのみ保存されています。ベアリングと距離は送られるが、ポイントは送られない。",
+      "setFromPosition": "私の立場から設定",
+      "setTyped": "タイプ座標を設定する",
+      "coords": "緯度、経度",
+      "clear": "明確な参照点",
+      "none": "基準点セットなし",
+      "setOk": "保存されたSARDOTリファレンス",
+      "needPosition": "Po位が利用できません"
+    },
+    "dayChallenge": {
+      "title": "当日の番号と手紙",
+      "number": "当日の日数",
+      "letter": "当日の手紙",
+      "challenge": "複数のチャレンジ番号",
+      "reply": "コメント",
+      "letterCheck": "申し出られた手紙",
+      "letterOk": "レターマッチ",
+      "letterBad": "文字は一致しません",
+      "save": "毎日の課題を節約"
+    },
+    "forget": "今すぐSARNEGのデータをすべて忘れてください",
+    "forgetConfirm": "このコンピュータで、コードワード、日付付き単語、SARDOTポイント、デイチャレンジ、オプションをワイプしますか?",
+    "forgetDone": "SARNEGのデータが消去された",
+    "compose": {
+      "title": "SARNEGでエンコード",
+      "plain": "プレーンメッセージ(数字付き)",
+      "preview": "のように外に出る",
+      "putInMessage": "メッセージを入れて",
+      "addPosition": "私の立場を追加してください",
+      "addSardot": "私のポジションからSARDOTを追加してください",
+      "needWord": "アプリでコードワードを設定する → SANNEG を最初に設定する",
+      "needSardot": "設定でまずSARDOTの参照ポイントを設定する",
+      "needPosition": "Po位が利用できません",
+      "openSettings": "SARNEGの設定を開く"
+    }
   }
 }

@@ -1,0 +1,87 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  __resetSarnegStoreForTests,
+  SARNEG_BUNDLE_SECRET_KEY,
+  useSarnegStore,
+} from './sarnegStore';
+
+const setSecureSecret = vi.fn<(key: string, value: string) => Promise<{ persistent: true }>>(() =>
+  Promise.resolve({ persistent: true }),
+);
+const removeSecureSecret = vi.fn<(key: string) => Promise<void>>(() => Promise.resolve());
+const getCachedSecureSecret = vi.fn<(key: string) => string | null>(() => null);
+
+vi.mock('@/renderer/lib/secureSecretStorage', () => ({
+  setSecureSecret: (...args: [string, string]) => setSecureSecret(...args),
+  removeSecureSecret: (...args: [string]) => removeSecureSecret(...args),
+  getCachedSecureSecret: (...args: [string]) => getCachedSecureSecret(...args),
+}));
+
+describe('sarnegStore', () => {
+  beforeEach(() => {
+    setSecureSecret.mockClear();
+    removeSecureSecret.mockClear();
+    getCachedSecureSecret.mockReset();
+    getCachedSecureSecret.mockReturnValue(null);
+    __resetSarnegStoreForTests();
+  });
+
+  it('sets primary word and persists bundle', async () => {
+    await useSarnegStore.getState().setPrimaryWord('BLACKHORSE');
+    expect(useSarnegStore.getState().primaryWord).toBe('BLACKHORSE');
+    expect(setSecureSecret).toHaveBeenCalledWith(
+      SARNEG_BUNDLE_SECRET_KEY,
+      expect.stringContaining('"primary":"BLACKHORSE"'),
+    );
+  });
+
+  it('exports and imports share blobs', async () => {
+    await useSarnegStore.getState().setPrimaryWord('BLACKHORSE');
+    await useSarnegStore.getState().addDatedWord('2099-01-01', 'ABCDEFGHJK');
+    const share = useSarnegStore.getState().exportShare();
+    expect(share).toContain('SARNEG1:BLACKHORSE');
+    __resetSarnegStoreForTests();
+    const result = await useSarnegStore.getState().importShare(share!);
+    expect(result).toEqual({ ok: true });
+    expect(useSarnegStore.getState().primaryWord).toBe('BLACKHORSE');
+    expect(useSarnegStore.getState().datedWords).toEqual([
+      { date: '2099-01-01', word: 'ABCDEFGHJK' },
+    ]);
+  });
+
+  it('forgetAll clears state and removes secret', async () => {
+    await useSarnegStore.getState().setPrimaryWord('BLACKHORSE');
+    await useSarnegStore.getState().forgetAll();
+    expect(useSarnegStore.getState().primaryWord).toBeNull();
+    expect(removeSecureSecret).toHaveBeenCalledWith(SARNEG_BUNDLE_SECRET_KEY);
+  });
+
+  it('hydrates from cached secret and burns when past burnDate', async () => {
+    getCachedSecureSecret.mockReturnValue(
+      JSON.stringify({
+        primary: 'BLACKHORSE',
+        dated: [],
+        burnDate: '2000-01-01',
+        keepGridZoneInClear: false,
+        sendWithoutTag: false,
+        decodeUnmarked: false,
+        sardot: null,
+        dayNumber: null,
+        dayLetter: null,
+      }),
+    );
+    await useSarnegStore.getState().hydrate();
+    expect(useSarnegStore.getState().primaryWord).toBeNull();
+    expect(removeSecureSecret).toHaveBeenCalled();
+  });
+
+  it('wordForTimestamp uses dated word', () => {
+    __resetSarnegStoreForTests({
+      primary: 'BLACKHORSE',
+      dated: [{ date: '2026-12-01', word: 'QZWMXTRKVJ' }],
+    });
+    const at = Date.UTC(2026, 11, 1, 12);
+    expect(useSarnegStore.getState().wordForTimestamp(at)).toBe('QZWMXTRKVJ');
+  });
+});

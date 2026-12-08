@@ -1035,6 +1035,15 @@
     "shareLocationHint": "Send your current GPS or static position as a chat message",
     "shareLocationUnavailable": "Location unavailable — check GPS settings",
     "shareLocationWaypointFailed": "Map pin (Waypoint) was not acknowledged — the location text may still have been sent.",
+    "sarnegCompose": "SARNEG encode",
+    "sarnegComposeHint": "Encode numbers with your SARNEG code word before sending",
+    "sarnegTapToDecode": "SARNEG · tap to decode",
+    "sarnegMaybe": "Maybe SARNEG · tap to decode",
+    "sarnegHideDecode": "Hide decoded numbers",
+    "sarnegNoWord": "No code word set — open SARNEG settings",
+    "sarnegLicensedDisabled": "SARNEG is disabled while licensed amateur mode is on",
+    "sarnegOpenMap": "Open decoded position on map",
+    "sarnegCopyCoords": "Copy coordinates",
     "meshcoreGifButton": "Insert Giphy GIF",
     "meshcoreGifButtonHint": "Send a Giphy GIF as MeshCore Open g: wire",
     "meshcoreGifTitle": "Send Giphy GIF",
@@ -9370,6 +9379,98 @@
       "reticulumRoom": "RRC room name",
       "reticulumRoomPlaceholder": "Room name",
       "hintReticulum": "Reticulum endpoints are an LXMF peer or an RRC hub room and need the Reticulum stack running. An LXMF source matches inbound DMs from that peer. An RRC source matches MECP heard in that hub room."
+    }
+  },
+  "sarneg": {
+    "section": {
+      "title": "SARNEG / SARDOT",
+      "hint": "Field digit code for grids, frequencies, and times. Not encryption — use a private channel for real secrecy. Same wire format as NOTORYX for team interop."
+    },
+    "notEncryption": {
+      "title": "SARNEG is not encryption",
+      "body": "SARNEG only swaps digits for letters of a shared word. Someone who guesses a time or grid zone can recover the word. Prefer a private channel with its own key for anything that matters, and change the word often. SARNEG still helps on shared channels, relays, logs, and screenshots."
+    },
+    "licensedDisabled": "SARNEG is disabled while this radio is in licensed amateur mode (FCC Part 97 / similar rules forbid coded messages that hide meaning).",
+    "word": {
+      "label": "Code word",
+      "placeholder": "10 unique letters",
+      "set": "Set word",
+      "random": "Random word",
+      "show": "Show the word",
+      "hide": "Hide the word",
+      "weakWarning": "This word appears in public SARNEG guides — anyone can try it. Prefer a random word.",
+      "invalidLength": "Need exactly 10 letters",
+      "invalidDuplicate": "Each letter may be used only once",
+      "invalidNonLetter": "Letters A–Z only",
+      "noneSet": "No code word set",
+      "saved": "Code word saved"
+    },
+    "dated": {
+      "title": "Dated words",
+      "add": "Add a day",
+      "date": "Date (UTC)",
+      "remove": "Remove dated word for {{date}}",
+      "empty": "No dated words"
+    },
+    "share": {
+      "title": "Share / import",
+      "hint": "Share face to face only. Never send the code word over the mesh.",
+      "copy": "Copy share text",
+      "copied": "Share text copied",
+      "paste": "Paste or import share text",
+      "import": "Import",
+      "importOk": "SARNEG words imported",
+      "importFailed": "Could not import that share text",
+      "qrAria": "QR code for SARNEG share text"
+    },
+    "options": {
+      "title": "Options",
+      "keepGridZoneInClear": "Keep MGRS grid zone in clear",
+      "keepGridZoneInClearHint": "Leave the leading zone (for example 17S) uncoded so listeners do not get free letters of your word.",
+      "sendWithoutTag": "Send without the [SARNEG] tag",
+      "sendWithoutTagHint": "Teammates must enable Decode unmarked messages. NOTORYX Ops only decodes tagged messages.",
+      "decodeUnmarked": "Decode unmarked messages",
+      "decodeUnmarkedHint": "Offer decode when a message has two or more capitals that are letters of today’s word.",
+      "burnDate": "Delete all words after (UTC date)",
+      "burnDateHint": "After this day, every word and SARNEG option is wiped automatically.",
+      "burnDateClear": "Clear burn date"
+    },
+    "sardot": {
+      "title": "SARDOT reference point",
+      "hint": "Secret origin kept on this computer only. Bearing and distance are sent; the point is not.",
+      "setFromPosition": "Set from my position",
+      "setTyped": "Set typed coordinates",
+      "coords": "Latitude, longitude",
+      "clear": "Clear reference point",
+      "none": "No reference point set",
+      "setOk": "SARDOT reference saved",
+      "needPosition": "Position unavailable"
+    },
+    "dayChallenge": {
+      "title": "Number and letter of the day",
+      "number": "Number of the day",
+      "letter": "Letter of the day",
+      "challenge": "Challenge number",
+      "reply": "Reply",
+      "letterCheck": "Offered letter",
+      "letterOk": "Letter matches",
+      "letterBad": "Letter does not match",
+      "save": "Save day challenge"
+    },
+    "forget": "Forget all SARNEG data now",
+    "forgetConfirm": "Wipe the code word, dated words, SARDOT point, day challenge, and options on this computer?",
+    "forgetDone": "SARNEG data wiped",
+    "compose": {
+      "title": "Encode with SARNEG",
+      "plain": "Plain message (with numbers)",
+      "preview": "Goes out as",
+      "putInMessage": "Put in message",
+      "addPosition": "Add my position",
+      "addSardot": "Add SARDOT from my position",
+      "needWord": "Set a code word in App → SARNEG first",
+      "needSardot": "Set a SARDOT reference point in settings first",
+      "needPosition": "Position unavailable",
+      "openSettings": "Open SARNEG settings"
     }
   },
   "notificationSounds": {
