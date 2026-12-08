@@ -3183,7 +3183,8 @@
         "io": "Nie można odczytać pliku",
         "not_found": "Nie znaleziono nakładki.",
         "quota": "Pamięć przeglądarki jest zapełniona; usuń nakładkę lub zwolnij miejsce na dysku."
-      }
+      },
+      "layerHint": "Pokaż lub ukryj tę importowaną nakładę wektora na mapie"
     },
     "waypointGeofenceRadiusLabel": "Promień strefy geofencing (w metrach, 0 = brak)",
     "waypointGeofenceRadiusHint": "Oprogramowanie sprzętowe w wersji 2.8 lub nowszej wysyła alerty, gdy węzły wchodzą do tego okręgu lub go opuszczają.",
@@ -3239,7 +3240,41 @@
       "exportLog": "Eksportuj dziennik alertów",
       "exportLogAria": "Rejestr sektora alertów eksportowych jako CSV"
     },
-    "hearabilityHint": "Zmierzona jakość RX z lokalnych pakietów (nie zasięg DEM)"
+    "hearabilityHint": "Zmierzona jakość RX z lokalnych pakietów (nie zasięg DEM)",
+    "layerNodesHint": "Pokaż lub ukryj znaczniki węzłów siatki na mapie",
+    "layerPathsHint": "Wyciągnij najnowsze szlaki ruchu GPS z historii pozycji",
+    "layerWaypointsHint": "Pokaż Meshtastic waypoints i udostępnione piny map",
+    "layerIncidentsHint": "Pokaż znaczniki emcom / incydenty z listy incydentów",
+    "layerMgrsGridHint": "Nakład na sieć Military Grid Reference System dla współrzędnych pola",
+    "layerWeatherForecastsHint": "Pokaż wspólne obszary pogodowe z sieci",
+    "layerTakContactsHint": "Pokaż Team Awareness Kit (TAK) pozycje kontaktowe na mapie",
+    "layerRouteWeightsHint": "MeshCore linii wagi ścieżki od ciebie w kierunku kontaktów (grubsza = lepsza ścieżka)",
+    "layerMeasuredRfLinksHint": "SNR / RSSI krawędzie sąsiada z NeighborInfo, MeshCore sąsiadów, MeshCom meheard lub 0-hop bezpośredni SNR; oba końce wymagają mapy GPS",
+    "layerBusyPathsHint": "Porogoważ zmierzone krawędzie RF, które przeniosły ostatni lokalny ruch RX",
+    "layerAlertSectorsHint": "narysuj strefy alarmowe po stronie klienta / strefy alarmowe z rejestrowaniem enter / exit (nie zmienia geoogrodzeń radiowych)",
+    "layerCrisisModeHint": "Chrom incydentu o wysokim kontraście i lokalny dziennik notatek kryzysowych — nie zmienia ustawień radiowych ani nie nadaje",
+    "measuredRfAgeHint": "Pokazuj tylko zmierzone krawędzie RF usłyszane w tym oknie czasowym",
+    "basemapAutoDayNight": "Auto dzień/noc",
+    "basemapAutoDayNightHint": "W przypadku map OSM zachowaj jedną pamięć podręczną płytek i włącz światło / ciemną stylizację przez lokalny zegar (7:00-19:00 dzień). Wybór mapy bazowej non-OSM to wyłącz.",
+    "layerWhoCanHearMe": "Kto mnie słyszy",
+    "layerWhoCanHearMeHint": "Pokaż rówieśników, którzy wymieniają radio jako sąsiada (wyświetlane tylko z NeighborInfo / MeshCore sąsiadów / 0-hop — bez sondy transmisyjnej)",
+    "watchedGlance": {
+      "chipLabel": "Moje kiemki",
+      "chipAria": "Oglądane węzły, {{count}} oglądane",
+      "chipHint": "Oglądane węzły: online/cichy status i pakiety wysłuchane dzisiaj na tej sesji",
+      "panelAria": "Lista obserwowanych kieł",
+      "empty": "Nie oglądanych jeszcze węzłów. Otwórz szczegół węzła i dotknij opcji Zegarek.",
+      "quietCount": "{{count}} cichy",
+      "packetsToday": "{{count}} dzisiaj",
+      "rowAria": "{{name}}, {{status}}, {{packets}} pakiety już dziś",
+      "status": {
+        "online": "Online",
+        "quiet": "Cichy",
+        "offline": "Offline"
+      }
+    },
+    "layerAnomalyHalosHint": "Wyróżnij węzły z trasami diagnostycznymi lub anomaliami RF",
+    "layerCongestionHalosHint": "Podświetl węzły z sygnałami wysokiego wykorzystania kanałów lub przeciążenia"
   },
   "meshCongestion": {
     "blockTitle": "Dlaczego widzisz zduplikowany ruch",
@@ -8077,7 +8112,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} m/s"
+    "valueWind": "{{value}} m/s",
+    "layerHint": "Pokaż odczyty czujników środowiska jako odznaki mapy na węzłach, które je zgłaszają",
+    "metricSelectHint": "Jakie czytanie środowiska pokazać na odznakach czujników"
   },
   "takContacts": {
     "affiliationFriend": "Przyjazny",
@@ -8398,7 +8435,8 @@
       "advert": "Adverty / pozycja",
       "telemetry": "Telemetria",
       "routing": "Routing",
-      "other": "Inne"
+      "other": "Inne",
+      "chatter": "Rozmowa"
     },
     "scoped": "Z zakresem",
     "speed": "Odtwarzanie",
@@ -8525,7 +8563,15 @@
     "scrub": "Powtórka",
     "scrubAria": "Scrub historia ruchu na żywo (ostatnie 24 godziny)",
     "scrubLive": "Ży",
-    "scrubTip": "Od {{time}}"
+    "scrubTip": "Od {{time}}",
+    "rateChip": "{{ppm}}/min · {{nodes}} węzły",
+    "rateChipAria": "{{ppm}} pakiety na minutę, {{nodes}} znane węzły",
+    "rateChipHint": "Pakiety w ostatniej chwili z bieżącego źródła ruchu na żywo (lokalne radio lub kanał regionalny) oraz znane węzły odwzorowane",
+    "watchNode": "Uważaj",
+    "unwatchNode": "Nie ogląda",
+    "watchNodeAria": "Obejrzyj {{name}}",
+    "unwatchNodeAria": "Przestań oglądać {{name}}",
+    "openNodeAria": "Otwórz {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Ustawienia urządzenia towarzyszącego",
@@ -9466,7 +9512,10 @@
       "thunderstormHail": "Burza z gradem",
       "thunderstormHeavyHail": "Burza z silnym gradem",
       "unknown": "Nieznane warunki"
-    }
+    },
+    "layerRadarHint": "Kafeliki radarowe opadowe dla bieżącego widoku mapy",
+    "layerTemperatureHint": "Siatka temperatury barwowej z Open-Meteo dla bieżącego widoku",
+    "layerWindHint": "Nakładka pola wiatru z Open-Meteo dla bieżącego widoku"
   },
   "diagnosticAlerts": {
     "title": "Błąd diagnostyki",

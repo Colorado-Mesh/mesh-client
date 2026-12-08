@@ -84,6 +84,7 @@ import { MapLayerRow } from './map/MapLayerControl';
 import { MeasuredRfLinksLayer } from './map/MeasuredRfLinksLayer';
 import { MeshMapShell } from './map/MeshMapShell';
 import { TakContactsLayer } from './map/takContactsLayer';
+import { WatchedNodesGlanceChrome } from './map/WatchedNodesGlanceChrome';
 import { WaypointEditorDialog } from './map/WaypointEditorDialog';
 import { useToast } from './Toast';
 import { buttonClassName } from './ui/Button';
@@ -502,6 +503,8 @@ function LoRaMapLayerRows({
   const setShowBusyPaths = useMapLayerStore((s) => s.setShowBusyPaths);
   const showHearability = useMapLayerStore((s) => s.showHearability);
   const setShowHearability = useMapLayerStore((s) => s.setShowHearability);
+  const showWhoCanHearMe = useMapLayerStore((s) => s.showWhoCanHearMe);
+  const setShowWhoCanHearMe = useMapLayerStore((s) => s.setShowWhoCanHearMe);
   const showAlertSectors = useMapLayerStore((s) => s.showAlertSectors);
   const setShowAlertSectors = useMapLayerStore((s) => s.setShowAlertSectors);
   const crisisMode = useMapLayerStore((s) => s.crisisMode);
@@ -517,18 +520,30 @@ function LoRaMapLayerRows({
 
   return (
     <>
-      <MapLayerRow label={t('mapPanel.layerNodes')} checked={showNodes} onChange={setShowNodes} />
-      <MapLayerRow label={t('mapPanel.layerPaths')} checked={showPaths} onChange={setShowPaths} />
+      <MapLayerRow
+        label={t('mapPanel.layerNodes')}
+        checked={showNodes}
+        onChange={setShowNodes}
+        title={t('mapPanel.layerNodesHint')}
+      />
+      <MapLayerRow
+        label={t('mapPanel.layerPaths')}
+        checked={showPaths}
+        onChange={setShowPaths}
+        title={t('mapPanel.layerPathsHint')}
+      />
       <MapLayerRow
         label={t('mapPanel.layerWaypoints')}
         checked={showWaypoints}
         onChange={setShowWaypoints}
+        title={t('mapPanel.layerWaypointsHint')}
       />
       {takSupported ? (
         <MapLayerRow
           label={t('mapPanel.layerTakContacts')}
           checked={showTakContacts}
           onChange={setShowTakContacts}
+          title={t('mapPanel.layerTakContactsHint')}
         />
       ) : null}
       {sensorsSupported ? (
@@ -536,11 +551,13 @@ function LoRaMapLayerRows({
           label={t('sensorLayer.layer')}
           checked={showSensors}
           onChange={setShowSensors}
+          title={t('sensorLayer.layerHint')}
         />
       ) : null}
       {sensorsSupported && showSensors ? (
         <select
           aria-label={t('sensorLayer.metricSelectAria')}
+          title={t('sensorLayer.metricSelectHint')}
           className={`${SELECT_BOX_SM_CLASS} w-full`}
           value={sensorMetric}
           onChange={(e) => {
@@ -563,16 +580,19 @@ function LoRaMapLayerRows({
           label={t('mapPanel.layerRouteWeights')}
           checked={showRouteWeights}
           onChange={onToggleRouteWeights}
+          title={t('mapPanel.layerRouteWeightsHint')}
         />
       ) : null}
       <MapLayerRow
         label={t('mapPanel.layerMeasuredRfLinks')}
         checked={showMeasuredRfLinks}
         onChange={setShowMeasuredRfLinks}
+        title={t('mapPanel.layerMeasuredRfLinksHint')}
       />
       {showMeasuredRfLinks ? (
         <select
           aria-label={t('mapPanel.measuredRfAgeAria')}
+          title={t('mapPanel.measuredRfAgeHint')}
           className={`${SELECT_BOX_SM_CLASS} w-full`}
           value={measuredRfMaxAgeHours == null ? 'all' : String(measuredRfMaxAgeHours)}
           onChange={(e) => {
@@ -591,6 +611,7 @@ function LoRaMapLayerRows({
         label={t('mapPanel.layerBusyPaths')}
         checked={showBusyPaths}
         onChange={setShowBusyPaths}
+        title={t('mapPanel.layerBusyPathsHint')}
       />
       <MapLayerRow
         label={t('mapPanel.layerHearability')}
@@ -599,24 +620,34 @@ function LoRaMapLayerRows({
         title={t('mapPanel.hearabilityHint')}
       />
       <MapLayerRow
+        label={t('mapPanel.layerWhoCanHearMe')}
+        checked={showWhoCanHearMe}
+        onChange={setShowWhoCanHearMe}
+        title={t('mapPanel.layerWhoCanHearMeHint')}
+      />
+      <MapLayerRow
         label={t('mapPanel.layerAlertSectors')}
         checked={showAlertSectors}
         onChange={setShowAlertSectors}
+        title={t('mapPanel.layerAlertSectorsHint')}
       />
       <MapLayerRow
         label={t('mapPanel.layerCrisisMode')}
         checked={crisisMode}
         onChange={setCrisisMode}
+        title={t('mapPanel.layerCrisisModeHint')}
       />
       <MapLayerRow
         label={t('mapPanel.layerAnomalyHalos')}
         checked={anomalyHalosEnabled}
         onChange={setAnomalyHalosEnabled}
+        title={t('mapPanel.layerAnomalyHalosHint')}
       />
       <MapLayerRow
         label={t('mapPanel.layerCongestionHalos')}
         checked={congestionHalosEnabled}
         onChange={setCongestionHalosEnabled}
+        title={t('mapPanel.layerCongestionHalosHint')}
       />
     </>
   );
@@ -1190,6 +1221,14 @@ function OverviewMapPanel({
     ];
   }, [nodesWithStatusAndHaloOffset, selfFallbackNode]);
 
+  /** Same resolved lat/lon as markers — NeighborInfo edges need GPS on both ends. */
+  const measuredRfNodesById = useMemo(() => {
+    const map = new Map<number, MeshNode>();
+    for (const n of nodesWithPosition) map.set(n.node_id, n);
+    if (selfFallbackNode) map.set(selfFallbackNode.node_id, selfFallbackNode);
+    return map;
+  }, [nodesWithPosition, selfFallbackNode]);
+
   const positions = useMemo<[number, number][]>(() => {
     const base = nodesToRender.map((n) => [n.latitude!, n.longitude!] as [number, number]);
     if (selfFallbackNode) base.push([selfFallbackNode.latitude!, selfFallbackNode.longitude!]);
@@ -1347,46 +1386,55 @@ function OverviewMapPanel({
         onLocateMe={onLocateMe}
         onForecastSenderClick={onForecastSenderClick}
         controlsBefore={
-          <div className={MAP_CHIP_CLASS}>
-            <span className="flex items-center gap-1">
-              <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
-              {statusCounts.online}
-            </span>
-            <span className="flex items-center gap-1">
-              <span
-                className="inline-block h-2 w-2 rounded-full"
-                style={{ backgroundColor: overlayColors.stale }}
-              />
-              {statusCounts.stale}
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="bg-ink-700 inline-block h-2 w-2 rounded-full" />
-              {statusCounts.offline}
-            </span>
-            {mapMarkersHidden > 0 ? (
-              <span
-                className="text-muted"
-                title={t('mapPanel.markersDensityCappedTitle', {
-                  shown: nodesToRender.length,
-                  total: nodesWithPosition.length,
-                })}
-              >
-                {t('mapPanel.markersDensityCapped', {
-                  shown: nodesToRender.length,
-                  total: nodesWithPosition.length,
-                })}
+          <>
+            <div className={MAP_CHIP_CLASS}>
+              <span className="flex items-center gap-1">
+                <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
+                {statusCounts.online}
               </span>
-            ) : null}
-            {unplottedCount > 0 ? (
-              <span
-                className="text-muted"
-                aria-label={t('mapPanel.unplottedChipAria', { count: unplottedCount })}
-                title={t('mapPanel.unplottedChipAria', { count: unplottedCount })}
-              >
-                {t('mapPanel.unplottedChip', { count: unplottedCount })}
+              <span className="flex items-center gap-1">
+                <span
+                  className="inline-block h-2 w-2 rounded-full"
+                  style={{ backgroundColor: overlayColors.stale }}
+                />
+                {statusCounts.stale}
               </span>
-            ) : null}
-          </div>
+              <span className="flex items-center gap-1">
+                <span className="bg-ink-700 inline-block h-2 w-2 rounded-full" />
+                {statusCounts.offline}
+              </span>
+              {mapMarkersHidden > 0 ? (
+                <span
+                  className="text-muted"
+                  title={t('mapPanel.markersDensityCappedTitle', {
+                    shown: nodesToRender.length,
+                    total: nodesWithPosition.length,
+                  })}
+                >
+                  {t('mapPanel.markersDensityCapped', {
+                    shown: nodesToRender.length,
+                    total: nodesWithPosition.length,
+                  })}
+                </span>
+              ) : null}
+              {unplottedCount > 0 ? (
+                <span
+                  className="text-muted"
+                  aria-label={t('mapPanel.unplottedChipAria', { count: unplottedCount })}
+                  title={t('mapPanel.unplottedChipAria', { count: unplottedCount })}
+                >
+                  {t('mapPanel.unplottedChip', { count: unplottedCount })}
+                </span>
+              ) : null}
+            </div>
+            <WatchedNodesGlanceChrome
+              nodes={nodes}
+              observations={hearabilityObservations}
+              staleThresholdMs={nodeStaleThresholdMs}
+              offlineThresholdMs={nodeOfflineThresholdMs}
+              onNodeClick={onNodeClick}
+            />
+          </>
         }
         controlsAfter={
           <>
@@ -1691,9 +1739,10 @@ function OverviewMapPanel({
           />
         ) : null}
         <MeasuredRfLinksLayer
-          nodes={nodes}
+          nodes={measuredRfNodesById}
           neighborInfo={neighborInfo}
           meshcoreNeighbors={meshcoreNeighbors}
+          selfNodeId={myNodeNum}
           hotSegments={hotSegments}
           hearabilityObservations={hearabilityObservations}
           onNodeClick={onNodeClick}

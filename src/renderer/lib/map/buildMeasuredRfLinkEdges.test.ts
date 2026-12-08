@@ -8,6 +8,7 @@ import {
   countUnplottedMapNodes,
   type MeasuredRfLinkEdge,
   mergeDirectedRfEdges,
+  normalizeRfRxTimeMs,
 } from './buildMeasuredRfLinkEdges';
 
 function node(
@@ -143,6 +144,43 @@ describe('buildMeasuredRfLinkEdges', () => {
     expect(edges).toEqual([]);
   });
 
+  it('keeps NeighborInfo edges when lastRxTime is unix seconds under an hours filter', () => {
+    const nowSec = Math.floor(now / 1000);
+    const edges = buildMeasuredRfLinkEdges({
+      nodes: new Map([
+        [1, node(1, 40, -105)],
+        [2, node(2, 41, -106)],
+      ]),
+      neighborInfo: new Map([
+        [
+          1,
+          {
+            neighbors: [{ nodeId: 2, snr: 7, lastRxTime: nowSec - 60 }],
+            timestamp: now,
+          },
+        ],
+      ]),
+      nowMs: now,
+      maxAgeHours: 1,
+    });
+    expect(edges).toHaveLength(1);
+    expect(edges[0]?.snr).toBe(7);
+  });
+
+  it('builds 0-hop self→peer edges from node SNR when NeighborInfo is empty', () => {
+    const edges = buildMeasuredRfLinkEdges({
+      nodes: new Map([
+        [1, node(1, 40, -105)],
+        [2, node(2, 41, -106, { hops_away: 0, snr: 9.5, last_heard: Math.floor(now / 1000) })],
+        [3, node(3, 42, -107, { hops_away: 2, snr: 4 })],
+      ]),
+      selfNodeId: 1,
+      nowMs: now,
+    });
+    expect(edges).toHaveLength(1);
+    expect(edges[0]).toMatchObject({ fromId: 1, toId: 2, snr: 9.5, directed: true });
+  });
+
   it('marks bidirectional pairs as directed=false', () => {
     const edges = buildMeasuredRfLinkEdges({
       nodes: new Map([
@@ -202,5 +240,17 @@ describe('countUnplottedMapNodes', () => {
       [3, node(3, 0, 0)],
     ]);
     expect(countUnplottedMapNodes(nodes)).toBe(2);
+  });
+});
+
+describe('normalizeRfRxTimeMs', () => {
+  const tip = 1_700_000_000_000;
+
+  it('scales unix seconds to milliseconds', () => {
+    expect(normalizeRfRxTimeMs(1_700_000_000, tip)).toBe(1_700_000_000_000);
+  });
+
+  it('leaves millisecond stamps unchanged', () => {
+    expect(normalizeRfRxTimeMs(tip - 5000, tip)).toBe(tip - 5000);
   });
 });

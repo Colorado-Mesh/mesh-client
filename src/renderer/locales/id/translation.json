@@ -3125,7 +3125,8 @@
         "io": "Tidak dapat membaca file tersebut.",
         "not_found": "Overlay tidak ditemukan.",
         "quota": "Penyimpanan browser penuh; hapus hamparan atau kosongkan ruang disk."
-      }
+      },
+      "layerHint": "Tampilkan atau sembunyikan overlay vektor impor ini di peta"
     },
     "waypointGeofenceRadiusLabel": "Radius batas geografis (meter, 0 = tidak ada)",
     "waypointGeofenceRadiusHint": "Firmware 2.8+ memberikan peringatan saat node memasuki atau meninggalkan lingkaran ini.",
@@ -3181,7 +3182,41 @@
       "exportLog": "Log peringatan ekspor",
       "exportLogAria": "Sektor peringatan ekspor log sebagai CSV"
     },
-    "hearabilityHint": "Kualitas RX yang diukur dari paket lokal (bukan cakupan DEM)"
+    "hearabilityHint": "Kualitas RX yang diukur dari paket lokal (bukan cakupan DEM)",
+    "layerNodesHint": "Tampilkan atau sembunyikan penanda simpul mesh pada peta",
+    "layerPathsHint": "Menarik jejak gerakan GPS baru-baru ini dari sejarah posisi",
+    "layerWaypointsHint": "Tampilkan Meshtastic waypoints dan pin peta bersama",
+    "layerIncidentsHint": "Tampilkan emkom / penanda insiden dari daftar insiden",
+    "layerMgrsGridHint": "Overlay grid Sistem Referensi Grid Militer untuk koordinat lapangan",
+    "layerWeatherForecastsHint": "Tampilkan area ramalan cuaca yang dibagikan mesh dari jaringan",
+    "layerTakContactsHint": "Tampilkan Team Awareness Kit (TAK) posisi kontak pada peta",
+    "layerRouteWeightsHint": "MeshCore garis-berat jalur dari Anda menuju kontak (thicker = jalur yang lebih baik)",
+    "layerMeasuredRfLinksHint": "SNR/RSSI tetangga tepi dari NeighborInfo, MeshCore tetangga, MeshCom mheard, atau 0-hop langsung SNR; kedua ujungnya perlu peta GPS",
+    "layerBusyPathsHint": "Menebal tepi RF yang diukur yang membawa lalu lintas RX lokal baru-baru ini",
+    "layerAlertSectorsHint": "Gambar zona peringatan lingkaran / sisi positif dengan login / keluar (tidak mengubah geofence radio)",
+    "layerCrisisModeHint": "Insiden krom kontras tinggi dan catatan krisis lokal - tidak mengubah pengaturan radio atau mengirimkan",
+    "measuredRfAgeHint": "Hanya menunjukkan tepi RF diukur didengar dalam jendela waktu ini",
+    "basemapAutoDayNight": "Auto siang/malam",
+    "basemapAutoDayNightHint": "Untuk peta OSM, simpan satu ubin cache dan saklar lampu / styling gelap dengan jam lokal (7:00-19:00 hari). Memilih peta dasar non-OSM mematikan ini.",
+    "layerWhoCanHearMe": "Siapa yang bisa mendengarku",
+    "layerWhoCanHearMeHint": "Tampilkan rekan-rekan yang mencantumkan radio Anda sebagai tetangga (display-only from NeighborInfo / MeshCore tetangga / 0-hop — tidak ada probe transmisi)",
+    "watchedGlance": {
+      "chipLabel": "Node saya",
+      "chipAria": "Melihat simpul melirik, {{count}} ditonton",
+      "chipHint": "Simpul yang ditonton: status dan paket online/tenang yang didengar hari ini sesi ini",
+      "panelAria": "Daftar node yang ditonton",
+      "empty": "Belum ada node yang ditonton. Buka detail node dan ketuk Watch.",
+      "quietCount": "{{count}} tenang",
+      "packetsToday": "{{count}} hari ini",
+      "rowAria": "{{name}}, {{status}}, paket {{packets}} hari ini",
+      "status": {
+        "online": "Secara online",
+        "quiet": "Tenang",
+        "offline": "Offline"
+      }
+    },
+    "layerAnomalyHalosHint": "Sorot node dengan routing diagnostik atau anomali RF",
+    "layerCongestionHalosHint": "Sorot node dengan pemanfaatan saluran tinggi atau sinyal kemacetan"
   },
   "meshCongestion": {
     "blockTitle": "Mengapa Anda melihat lalu lintas duplikat",
@@ -7955,7 +7990,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} m/s"
+    "valueWind": "{{value}} m/s",
+    "layerHint": "Menunjukkan pembacaan sensor lingkungan sebagai lencana peta pada node yang melaporkannya",
+    "metricSelectHint": "Pembacaan lingkungan mana yang harus ditunjukkan pada lencana sensor"
   },
   "takContacts": {
     "affiliationFriend": "Ramah",
@@ -8274,7 +8311,8 @@
       "advert": "Pengumuman node / posisi",
       "telemetry": "Telemetri",
       "routing": "Perutean",
-      "other": "Lainnya"
+      "other": "Lainnya",
+      "chatter": "Obrolan"
     },
     "packetType": "Jenis paket",
     "speedFast": "2×",
@@ -8393,7 +8431,15 @@
     "scrub": "Replay",
     "scrubAria": "Scrub riwayat lalu lintas hidup (24 jam terakhir)",
     "scrubLive": "Hidup",
-    "scrubTip": "Pada {{time}}"
+    "scrubTip": "Pada {{time}}",
+    "rateChip": "{{ppm}}/min · {{nodes}} node",
+    "rateChipAria": "{{ppm}} paket per menit, {{nodes}} node dikenal",
+    "rateChipHint": "Paket di menit terakhir dari sumber lalu lintas langsung saat ini (radio lokal atau umpan regional), ditambah node yang diketahui",
+    "watchNode": "Perhatikan",
+    "unwatchNode": "Unwatch",
+    "watchNodeAria": "Perhatikan {{name}}",
+    "unwatchNodeAria": "Berhenti menonton {{name}}",
+    "openNodeAria": "Buka {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Pengaturan perangkat pendamping",
@@ -9318,7 +9364,10 @@
       "thunderstormHail": "Badai petir dengan hujan es",
       "thunderstormHeavyHail": "Badai petir dengan hujan es lebat",
       "unknown": "Kondisi tidak diketahui"
-    }
+    },
+    "layerRadarHint": "Ubin radar curah hujan untuk tampilan peta saat ini",
+    "layerTemperatureHint": "Grid suhu warna dari Open-Meteo untuk tampilan saat ini",
+    "layerWindHint": "Lapang lapangan angin dari Open-Meteo untuk tampilan saat ini"
   },
   "diagnosticAlerts": {
     "title": "Kesalahan diagnostik",

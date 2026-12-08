@@ -3125,7 +3125,8 @@
         "io": "No se pudo leer el archivo.",
         "not_found": "Superposición no encontrada.",
         "quota": "El almacenamiento del navegador está lleno; elimina una superposición o libera espacio en el disco."
-      }
+      },
+      "layerHint": "Mostrar u ocultar esta superposición de vectores importados en el mapa"
     },
     "waypointGeofenceRadiusLabel": "Radio de la geocerca (metros, 0 = ninguno)",
     "waypointGeofenceRadiusHint": "El firmware 2.8 o superior avisa cuando los nodos entran o salen de este círculo.",
@@ -3181,7 +3182,41 @@
       "exportLog": "Registro de alerta de exportación",
       "exportLogAria": "Registro del sector de alertas de exportación como CSV"
     },
-    "hearabilityHint": "Calidad RX medida de paquetes locales (no cobertura DEM)"
+    "hearabilityHint": "Calidad RX medida de paquetes locales (no cobertura DEM)",
+    "layerNodesHint": "Mostrar u ocultar marcadores de nodo de malla en el mapa",
+    "layerPathsHint": "Dibujo recientes rastros de movimiento GPS de la historia de la posición",
+    "layerWaypointsHint": "Mostrar Meshtastic waypoints y pines de mapa compartidos",
+    "layerIncidentsHint": "Mostrar emcomm / marcadores de incidentes de la lista de incidentes",
+    "layerMgrsGridHint": "Superponer una cuadrícula del sistema de referencia de la red militar para las coordenadas de campo",
+    "layerWeatherForecastsHint": "Mostrar áreas de pronóstico del tiempo compartidas de malla de la red",
+    "layerTakContactsHint": "Mostrar las posiciones de contacto del kit de conciencia del equipo (TAK) en el mapa",
+    "layerRouteWeightsHint": "MeshCore líneas de peso de ruta desde usted hacia los contactos (más grueso = mejor camino)",
+    "layerMeasuredRfLinksHint": "Los bordes vecinos de SNR/RSSI de NeighborInfo, MeshCore vecinos, MeshCom escobe o 0-hop directo SNR; ambos extremos necesitan mapa GPS",
+    "layerBusyPathsHint": "Los bordes de RF medidos engrosados que transportan el tráfico local reciente de RX",
+    "layerAlertSectorsHint": "Dibuje zonas de alerta de círculo/polígono del lado del cliente con el registro de entrada/salida (no cambia las geocercas de radio)",
+    "layerCrisisModeHint": "Cromo de incidente de alto contraste y un registro de notas de crisis local: no cambia la configuración de la radio ni transmite",
+    "measuredRfAgeHint": "Solo muestran bordes de RF medidos escuchados dentro de esta ventana de tiempo",
+    "basemapAutoDayNight": "Día/noche de auto",
+    "basemapAutoDayNightHint": "Para los mapas OSM, mantenga una caché de azulejos y cambie el estilo de luz / oscuridad por el reloj local (7:00-19:00 día). La elección de un mapa base no OSM lo desactiva.",
+    "layerWhoCanHearMe": "¿Quién puede oírme",
+    "layerWhoCanHearMeHint": "Mostrar a los compañeros que enumeran su radio como un vecino (solo para pantallas de NeighborInfo / MeshCore vecinos / 0-hop — sin sonda de transmisión)",
+    "watchedGlance": {
+      "chipLabel": "Mis nodos",
+      "chipAria": "Miraron nodos, {{count}} mirado",
+      "chipHint": "Nodos vigilados: estado en línea/quiet y paquetes escuchados hoy en esta sesión",
+      "panelAria": "Lista de nodos vigilados",
+      "empty": "No hay nodos vigilados todavía. Abra un detalle de nodo y toque Reloj.",
+      "quietCount": "{{count}} tranquilo",
+      "packetsToday": "{{count}} hoy",
+      "rowAria": "{{name}}, {{status}}, {{packets}} paquetes hoy",
+      "status": {
+        "online": "En línea",
+        "quiet": "Trastéte",
+        "offline": "Fuera de línea"
+      }
+    },
+    "layerAnomalyHalosHint": "Resalte los nodos con enrutamiento de diagnóstico o anomalías de RF",
+    "layerCongestionHalosHint": "Resalte los nodos con alta utilización del canal o señales de congestión"
   },
   "meshCongestion": {
     "blockTitle": "Por qué ves tráfico duplicado",
@@ -7955,7 +7990,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} m/s"
+    "valueWind": "{{value}} m/s",
+    "layerHint": "Mostrar las lecturas de los sensores de entorno como insignias de mapa en los nodos que las reportan",
+    "metricSelectHint": "¿Qué ambiente de lectura mostrar en las insignias de los sensores"
   },
   "takContacts": {
     "affiliationFriend": "Amistoso",
@@ -8274,7 +8311,8 @@
       "advert": "Anuncios de nodo / posición",
       "telemetry": "Telemetría",
       "routing": "Enrutamiento",
-      "other": "Otros"
+      "other": "Otros",
+      "chatter": "Chartter"
     },
     "packetType": "Tipo de paquete",
     "speed": "Reproducción",
@@ -8393,7 +8431,15 @@
     "scrub": "Repetión",
     "scrubAria": "Historial de tráfico en vivo de Scrub (últimas 24 horas)",
     "scrubLive": "Vive",
-    "scrubTip": "A partir de {{time}}"
+    "scrubTip": "A partir de {{time}}",
+    "rateChip": "{{ppm}}/min · {{nodes}} nodos",
+    "rateChipAria": "{{ppm}} paquetes por minuto, {{nodes}} nodos conocidos",
+    "rateChipHint": "Paquetes en el último minuto de la fuente de tráfico en vivo actual (radio local o alimentación regional), además de nodos mapeados conocidos",
+    "watchNode": "Mira",
+    "unwatchNode": "Descus",
+    "watchNodeAria": "Ver {{name}}",
+    "unwatchNodeAria": "Deje de ver {{name}}",
+    "openNodeAria": "Abierto {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Configuración del dispositivo complementario",
@@ -9318,7 +9364,10 @@
       "thunderstormHail": "Tormenta con granizo",
       "thunderstormHeavyHail": "Tormenta con granizo fuerte",
       "unknown": "Condiciones desconocidas"
-    }
+    },
+    "layerRadarHint": "Azulejas de radar de precipitación para la vista de mapa actual",
+    "layerTemperatureHint": "Cuadrícula de temperatura de color de Open-Meteo para la vista actual",
+    "layerWindHint": "Repesión de campo de viento desde Open-Meteo para la vista actual"
   },
   "diagnosticAlerts": {
     "title": "Error de diagnóstico",

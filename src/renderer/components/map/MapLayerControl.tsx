@@ -7,6 +7,7 @@ import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
 import { useMapOverlayStore } from '@/renderer/stores/mapOverlayStore';
 import { useTemperatureUnitStore } from '@/renderer/stores/temperatureUnitStore';
 
+import { HelpTooltip } from '../HelpTooltip';
 import { SELECT_BOX_SM_CLASS } from '../ui/formClasses';
 import { MapBasemapSection, MapLayersPopover } from './MapBasemapControl';
 import { OfflineMapsSection } from './OfflineMapsSection';
@@ -20,10 +21,14 @@ export function MapLayerRow({
   label: string;
   checked: boolean;
   onChange: (enabled: boolean) => void;
+  /** Hover / focus explanation for the layer toggle. */
   title?: string;
 }) {
-  return (
-    <label className="text-muted flex cursor-pointer items-center gap-2 text-xs" title={title}>
+  const row = (
+    <label
+      className="text-muted flex w-full cursor-pointer items-center gap-2 text-xs"
+      title={title}
+    >
       <input
         type="checkbox"
         className="accent-brand-green"
@@ -34,6 +39,12 @@ export function MapLayerRow({
       />
       {label}
     </label>
+  );
+  if (!title) return row;
+  return (
+    <HelpTooltip text={title} ariaLabel={title} nonFocusableWrapper className="block w-full">
+      {row}
+    </HelpTooltip>
   );
 }
 
@@ -115,6 +126,7 @@ export function MapLayerControl({ extraRows }: { extraRows?: ReactNode }) {
           label={t('internetWeather.enable')}
           checked={weatherEnabled}
           onChange={setWeatherEnabled}
+          title={t('internetWeather.enableHint')}
         />
         <p className="text-muted text-2xs">{t('internetWeather.enableHint')}</p>
         {weatherEnabled ? (
@@ -123,16 +135,19 @@ export function MapLayerControl({ extraRows }: { extraRows?: ReactNode }) {
               label={t('internetWeather.layerRadar')}
               checked={showRadar}
               onChange={setShowRadar}
+              title={t('internetWeather.layerRadarHint')}
             />
             <MapLayerRow
               label={t('internetWeather.layerTemperature')}
               checked={showWeatherTemperature}
               onChange={setShowWeatherTemperature}
+              title={t('internetWeather.layerTemperatureHint')}
             />
             <MapLayerRow
               label={t('internetWeather.layerWind')}
               checked={showWeatherWind}
               onChange={setShowWeatherWind}
+              title={t('internetWeather.layerWindHint')}
             />
             {showRadar ? (
               <label className="text-muted flex flex-col gap-1 text-xs">
@@ -224,16 +239,19 @@ export function MapLayerControl({ extraRows }: { extraRows?: ReactNode }) {
           label={t('mapPanel.layerIncidents')}
           checked={showIncidents}
           onChange={setShowIncidents}
+          title={t('mapPanel.layerIncidentsHint')}
         />
         <MapLayerRow
           label={t('mapPanel.layerWeatherForecasts')}
           checked={showWeatherForecasts}
           onChange={setShowWeatherForecasts}
+          title={t('mapPanel.layerWeatherForecastsHint')}
         />
         <MapLayerRow
           label={t('mapPanel.layerMgrsGrid')}
           checked={showMgrsGrid}
           onChange={setShowMgrsGrid}
+          title={t('mapPanel.layerMgrsGridHint')}
         />
       </div>
 
@@ -268,6 +286,7 @@ export function MapLayerControl({ extraRows }: { extraRows?: ReactNode }) {
               onChange={(enabled) => {
                 setOverlayVisible(layer.id, enabled);
               }}
+              title={t('mapPanel.vectorOverlays.layerHint')}
             />
             <label className="text-muted flex flex-col gap-1 text-xs">
               <span>

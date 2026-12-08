@@ -3125,7 +3125,8 @@
         "io": "Dosya Okunamadı",
         "not_found": "Yer paylaşımı bulunamadı.",
         "quota": "Tarayıcı depolama alanı dolu; bir bindirmeyi kaldırın veya disk alanını boşaltın."
-      }
+      },
+      "layerHint": "Bu ithal vektör kaplaması haritada gösterin veya gizle"
     },
     "waypointGeofenceRadiusLabel": "Coğrafi sınır yarıçapı (metre, 0 = yok)",
     "waypointGeofenceRadiusHint": "Ürün yazılımı 2.8+, düğümler bu daireye girdiğinde veya daireden çıktığında uyarı verir.",
@@ -3181,7 +3182,41 @@
       "exportLog": "İhracat uyarı günlüğü",
       "exportLogAria": "CSV olarak ihracat uyarı sektörü günlüğü"
     },
-    "hearabilityHint": "Yerel paketlerden ölçülen RX kalitesi (DEM kapsamı değil)"
+    "hearabilityHint": "Yerel paketlerden ölçülen RX kalitesi (DEM kapsamı değil)",
+    "layerNodesHint": "Haritada örgü düğüm işaretleyicileri gösterin veya gizle",
+    "layerPathsHint": "Pozisyon tarihinden son GPS hareket izlerini çizin",
+    "layerWaypointsHint": "Meshtastic yol noktalarını ve paylaşılan harita pimlerini göster",
+    "layerIncidentsHint": "Olay listesinden emcomm / olay belirteçleri göster",
+    "layerMgrsGridHint": "Saha koordinatları için bir Askeri Şebeke Referans Sistemi ızgarası",
+    "layerWeatherForecastsHint": "Ağdan ağ paylaşımlı hava tahmin alanlarını gösterin",
+    "layerTakContactsHint": "Haritada Takım Farkındalık Kiti (TAK) iletişim pozisyonları göster",
+    "layerRouteWeightsHint": "MeshCore temaslara doğru yol ağırlığı hatları (daha iyi = daha iyi yol)",
+    "layerMeasuredRfLinksHint": "NeighborInfo, MeshCore komşularından SNR / RSSI komşu kenarları, MeshCom miheard veya 0-hop doğrudan SNR; Her iki uç da harita GPS'e ihtiyaç Duyar",
+    "layerBusyPathsHint": "Son yerel RX trafiği taşıyan kalın ölçülü RF kenarları",
+    "layerAlertSectorsHint": "Giriş / çıkışlı giriş ile istemci yan daire /poligon uyarı bölgeleri çizin (radyo coğrafilerini değiştirme",
+    "layerCrisisModeHint": "Yüksek kontrastlı olay krom ve yerel bir kriz not defteri - radyo ayarlarını değiştirme veya iletme",
+    "measuredRfAgeHint": "Sadece bu zaman penceresi içinde duyulan ölçülü RF kenarlarını göster",
+    "basemapAutoDayNight": "Otomatik gün / gece",
+    "basemapAutoDayNightHint": "OSM haritaları için, bir karo önbelleği tutmak ve yerel saate göre ışık / karanlık stili (7:00–19:00 gün). OSM olmayan bir basemap seçmek bunu kapatır.",
+    "layerWhoCanHearMe": "Kim beni duyabilir",
+    "layerWhoCanHearMeHint": "Radyonuzu bir komşu olarak listeleye gösteren akranları gösterin (yalnızlıkla Neighborinfo / MeshCore komşularından / 0-hop - iltirmeyi yok)",
+    "watchedGlance": {
+      "chipLabel": "Benim düğümlerim",
+      "chipAria": "İzlenen düğümler bakış, {{count}} izle",
+      "chipHint": "İzlenen düğümler: çevrimiçi / sessiz durum ve paketler bugün bu oturumda duyulun",
+      "panelAria": "İzlenen düğüm listesi",
+      "empty": "Henüz nodes izleyin. Bir düğüm detayı açın ve İzle'e dokunun.",
+      "quietCount": "{{count}} sessiz",
+      "packetsToday": "{{count}} Bugün",
+      "rowAria": "{{name}}, {{status}}, {{packets}} paketler",
+      "status": {
+        "online": "Online",
+        "quiet": "Sessiz",
+        "offline": "Çevrimdışı"
+      }
+    },
+    "layerAnomalyHalosHint": "Tanısal yönlendirme veya RF anomalileri ile düğümleri vurgula",
+    "layerCongestionHalosHint": "Yüksek kanal kullanımı veya tıkınış sinyalleri ile düğümleri vurgula"
   },
   "meshCongestion": {
     "blockTitle": "Neden yinelenen trafik görüyorsunuz?",
@@ -7955,7 +7990,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} m/s"
+    "valueWind": "{{value}} m/s",
+    "layerHint": "Çevre sensör okumalarını, onları bildirgenin düğümlerine harita rozetleri olarak gösterin",
+    "metricSelectHint": "Sensör rozetleri üzerinde hangi ortam okunacak"
   },
   "takContacts": {
     "affiliationFriend": "Arkadaş canlısı",
@@ -8393,7 +8430,15 @@
     "scrub": "Tekrar oynat",
     "scrubAria": "Canlı trafik geçmişini kırfın (24 saat)",
     "scrubLive": "Canlı yayın",
-    "scrubTip": "{{time}}"
+    "scrubTip": "{{time}}",
+    "rateChip": "{{ppm}}/min · {{nodes}} nodes",
+    "rateChipAria": "Dakika başına {{ppm}} paketler, {{nodes}} bilinen düğümler",
+    "rateChipHint": "Mevcut Canlı trafik kaynağından son dakikada paketler (yerel radyo veya bölgesel besleme), artı bilinen haritalı düğümler",
+    "watchNode": "İzle",
+    "unwatchNode": "İzleme",
+    "watchNodeAria": "İzle {{name}}",
+    "unwatchNodeAria": "İzlemeyi bırakın {{name}}",
+    "openNodeAria": "Açık {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Refakatçi cihaz ayarları",
@@ -9318,7 +9363,10 @@
       "thunderstormHail": "Gök gürültülü fırtına ve dolu",
       "thunderstormHeavyHail": "Gök gürültülü fırtına ve şiddetli dolu",
       "unknown": "Bilinmeyen durumlar"
-    }
+    },
+    "layerRadarHint": "Mevcut harita görünümü için yağış radar karoları",
+    "layerTemperatureHint": "Mevcut görünüm için Open-Meteo'dan renk sıcaklık ızgarası",
+    "layerWindHint": "Mevcut görüş için Open-Meteo'dan rüzgar alanı kaplama"
   },
   "diagnosticAlerts": {
     "title": "Tanılama hatası",

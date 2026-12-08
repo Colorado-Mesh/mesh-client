@@ -3125,7 +3125,8 @@
         "io": "Datei konnte nicht gelesen werden.",
         "not_found": "Overlay nicht gefunden.",
         "quota": "Der Browserspeicher ist voll. Entfernen Sie ein Overlay oder schaffen Sie Speicherplatz."
-      }
+      },
+      "layerHint": "Dieses importierte Vektor- Overlay auf der Karte ein- oder ausblenden"
     },
     "waypointGeofenceRadiusLabel": "Geofence-Radius (Meter, 0 = kein)",
     "waypointGeofenceRadiusHint": "Die Firmware 2.8+ warnt, wenn Knoten in diesen Kreis eintreten oder ihn verlassen.",
@@ -3181,7 +3182,41 @@
       "exportLog": "Exportalarmprotokoll",
       "exportLogAria": "Exportalarmsektorprotokoll als CSV"
     },
-    "hearabilityHint": "Mess-RX-Qualität aus lokalen Paketen (nicht DEM-Bedeckung)"
+    "hearabilityHint": "Mess-RX-Qualität aus lokalen Paketen (nicht DEM-Bedeckung)",
+    "layerNodesHint": "Ein- oder Abblenden von Mesh-Knotenmarkierungen auf der Karte",
+    "layerPathsHint": "Zeichnen sich die jüngsten GPS-Bewegungsspuren aus der Positions",
+    "layerWaypointsHint": "Anzeigen von Meshtastic-WeGpunkten und freigegebenen Kartenpins",
+    "layerIncidentsHint": "Emcomm / Incident-Marker aus der Incident-Liste anzeigen",
+    "layerMgrsGridHint": "Überlagern eines militärischen Netz-Sender-System-Rasters für Feldkoordinaten",
+    "layerWeatherForecastsHint": "Zeigen Sie Mesh-geteilte Wettervorhersagebereiche aus dem Netzwerk",
+    "layerTakContactsHint": "Team Awareness Kit (TAK) Kontaktpositionen auf der Karte anzeigen",
+    "layerRouteWeightsHint": "MeshCore Pfadgewichtslinien von Ihnen zu Kontakten (dicker = besserer Weg)",
+    "layerMeasuredRfLinksHint": "SNR/RSSI-Nachbarn grenzt von NeighborInfo, MeshCore Nachbarn, MeshCom mheard oder 0-hop direct SNR; beide Enden benötigen Karte GPS",
+    "layerBusyPathsHint": "Dicker gemessene HF-Kanten, die den aktuellen lokalen RX-Datenverkehr trugen",
+    "layerAlertSectorsHint": "Zeichnen Sie clientseitige Kreis-/Polygon-Alarmzonen mit Enter/Exit-Protokollierung (ändert keine Radio-Geofences)",
+    "layerCrisisModeHint": "Hochkontrast-Vorfallchrom und ein lokales Krisennotenprotokoll – ändert keine Funkeinstellungen oder Übertragung",
+    "measuredRfAgeHint": "Zeigen Sie nur gemessene HF- Kanten, die innerhalb dieses Zeitfensters zu hören sind",
+    "basemapAutoDayNight": "Auto Tag/Nacht",
+    "basemapAutoDayNightHint": "Für OSM-Karten, halten Sie einen Kachel-Cache und schalten Sie das Licht / Dunkel-Styling durch lokale Uhr (7:00-19:00 Tag). Die Wahl einer Nicht-OSM-Basiskarte schaltet dies aus.",
+    "layerWhoCanHearMe": "Wer kann mich hören",
+    "layerWhoCanHearMeHint": "Zeigen Sie Peers, die Ihr Radio als Nachbarn auflisten (nur Display von NeighborInfo / MeshCore Nachbarn / 0-hop — keine Sendesonde)",
+    "watchedGlance": {
+      "chipLabel": "Meine Knoten",
+      "chipAria": "Gesehener Knotenblick, {{count}} gesehen",
+      "chipHint": "Knoten gesehen: Online / ruhiger Status und Pakete heute in dieser Sitzung gehört",
+      "panelAria": "Liste der gesehenen Knoten",
+      "empty": "Noch keine zugesehenen Knoten. Öffnen Sie ein Knotendetail und tippen Sie auf Uhr.",
+      "quietCount": "{{count}} ruhig",
+      "packetsToday": "{{count}} heute",
+      "rowAria": "{{name}}, {{status}}, {{packets}} Pakete heute",
+      "status": {
+        "online": "Online-",
+        "quiet": "Ruhig",
+        "offline": "Offline"
+      }
+    },
+    "layerAnomalyHalosHint": "Markierte Knoten mit Diagnose- und HF-Anomalien",
+    "layerCongestionHalosHint": "Markierungsknoten mit hoher Kanalauslastung oder Stausignalen"
   },
   "meshCongestion": {
     "blockTitle": "Warum Sie doppelten Traffic sehen",
@@ -7955,7 +7990,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} m/s"
+    "valueWind": "{{value}} m/s",
+    "layerHint": "Umgebungssensor-Messwerte als Kartenabzeichen auf Knoten anzeigen, die sie melden",
+    "metricSelectHint": "Welche Umgebungsmessung auf Sensorabzeichen anzuzeigen"
   },
   "takContacts": {
     "affiliationFriend": "Verbündet",
@@ -8274,7 +8311,8 @@
       "advert": "Adverts / Position",
       "telemetry": "Telemetrie",
       "routing": "Routing",
-      "other": "Sonstige"
+      "other": "Sonstige",
+      "chatter": "Chattern"
     },
     "unscoped": "Ohne Scope",
     "speed": "Wiedergabe",
@@ -8393,7 +8431,15 @@
     "scrub": "Wiederholungen",
     "scrubAria": "Scrub Live-Verkehrshistorie (letzte 24 Stunden)",
     "scrubLive": "Leben",
-    "scrubTip": "Ab {{time}}"
+    "scrubTip": "Ab {{time}}",
+    "rateChip": "{{ppm}}/min · {{nodes}} Knoten",
+    "rateChipAria": "{{ppm}} Pakete pro Minute, {{nodes}} bekannte Knoten",
+    "rateChipHint": "Pakete in letzter Minute von der aktuellen Live-Datenverkehrsquelle (lokales Radio oder Regionalfeed) sowie bekannte Kartenknoten",
+    "watchNode": "Sieh dir",
+    "unwatchNode": "Unwatch",
+    "watchNodeAria": "{{name}} ansehen",
+    "unwatchNodeAria": "Hören Sie auf zu beobachten {{name}}",
+    "openNodeAria": "Öffnen {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Companion-Geräteeinstellungen",
@@ -9318,7 +9364,10 @@
       "thunderstormHail": "Gewitter mit Hagel",
       "thunderstormHeavyHail": "Gewitter mit starkem Hagel",
       "unknown": "Unbekannte Bedingungen"
-    }
+    },
+    "layerRadarHint": "Niederschlagsradarfliesen für die aktuelle Kartenansicht",
+    "layerTemperatureHint": "Farbtemperaturraster von Open-Meteo für die aktuelle Ansicht",
+    "layerWindHint": "Windfeld-Overlay von Open-Meteo für die aktuelle Ansicht"
   },
   "diagnosticAlerts": {
     "title": "Diagnosefehler",

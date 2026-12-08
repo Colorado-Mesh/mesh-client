@@ -249,6 +249,7 @@ describe('store shape contracts', () => {
       const { data } = stateKeys(useMapLayerStore.getState());
       expect(data).toMatchInlineSnapshot(`
         [
+          "basemapAutoDayNight",
           "basemapId",
           "crisisMode",
           "layersPanelOpen",
@@ -268,6 +269,7 @@ describe('store shape contracts', () => {
           "showWeatherForecasts",
           "showWeatherTemperature",
           "showWeatherWind",
+          "showWhoCanHearMe",
         ]
       `);
     });
@@ -277,6 +279,7 @@ describe('store shape contracts', () => {
       expect(fns).toMatchInlineSnapshot(`
         [
           "hydrateFromDatabase",
+          "setBasemapAutoDayNight",
           "setBasemapId",
           "setCrisisMode",
           "setLayersPanelOpen",
@@ -296,6 +299,7 @@ describe('store shape contracts', () => {
           "setShowWeatherForecasts",
           "setShowWeatherTemperature",
           "setShowWeatherWind",
+          "setShowWhoCanHearMe",
         ]
       `);
     });

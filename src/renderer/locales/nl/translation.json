@@ -3125,7 +3125,8 @@
         "io": "Kan bestand niet lezen",
         "not_found": "Overlay niet gevonden.",
         "quota": "De browseropslag is vol; verwijder een overlay of maak schijfruimte vrij."
-      }
+      },
+      "layerHint": "Toon of verberg deze geïmporteerde vectoroverlay op de kaart"
     },
     "waypointGeofenceRadiusLabel": "Geofence-radius (meters, 0 = geen)",
     "waypointGeofenceRadiusHint": "Firmware 2.8+ geeft een melding wanneer nodes deze cirkel binnenkomen of verlaten.",
@@ -3181,7 +3182,41 @@
       "exportLog": "Waarschuwing logboek exporteren",
       "exportLogAria": "Export alert sector log als CSV"
     },
-    "hearabilityHint": "Gemeten RX-kwaliteit van lokale pakketten (niet DEM-dekking)"
+    "hearabilityHint": "Gemeten RX-kwaliteit van lokale pakketten (niet DEM-dekking)",
+    "layerNodesHint": "Toon of verberg mesh knooppuntmarkeringen op de kaart",
+    "layerPathsHint": "Trek recente GPS-bewegingssporen uit de positiegeschiedenis",
+    "layerWaypointsHint": "Toon Meshtastic waypoints en gedeelde kaartpins",
+    "layerIncidentsHint": "Toon emcomm / incident markers uit de lijst met incidenten",
+    "layerMgrsGridHint": "Overlay een Military Grid Reference System grid voor veldcoördinaten",
+    "layerWeatherForecastsHint": "Toon mesh-gedeelde weersvoorspellingsgebieden van het netwerk",
+    "layerTakContactsHint": "Toon Team Awareness Kit (TAK) contactposities op de kaart",
+    "layerRouteWeightsHint": "MeshCore pad-gewicht lijnen van u in de richting van contacten (dikker = beter pad)",
+    "layerMeasuredRfLinksHint": "SNR/RSSI-buurranden van NeighborInfo, MeshCore buren, MeshCom-mheard of 0-hop directe SNR; beide uiteinden hebben een kaart GPS nodig",
+    "layerBusyPathsHint": "Verdikt gemeten RF-randen die recent lokaal RX-verkeer droegen",
+    "layerAlertSectorsHint": "Trek client-side cirkel/polygon waarschuwingszones met enter/exit logging (wijzigt niet radio geofences)",
+    "layerCrisisModeHint": "High-contrast incident chrome en een lokaal crisisnotitielogboek — verandert geen radio-instellingen of verzenden",
+    "measuredRfAgeHint": "Toon alleen gemeten RF-randen die binnen dit tijdvenster zijn gehoord",
+    "basemapAutoDayNight": "Auto dag/nacht",
+    "basemapAutoDayNightHint": "Houd voor OSM-kaarten één tegelcache en schakel licht/donker styling per lokale klok (7:00–19:00 dag). Het kiezen van een niet-OSM-basiskaart schakelt dit uit.",
+    "layerWhoCanHearMe": "Wie kan mij horen",
+    "layerWhoCanHearMeHint": "Toon leeftijdsgenoten die uw radio als een buurman vermelden (alleen weergeven van NeighborInfo / MeshCore buren / 0-hop — geen zendonderbenemer)",
+    "watchedGlance": {
+      "chipLabel": "Mijn knooppunten",
+      "chipAria": "Knoppen bekeken kijken, {{count}} bekeken",
+      "chipHint": "bekeken knooppunten: online/stille status en pakketten vandaag gehoord deze sessie",
+      "panelAria": "Bekeken knooppunten lijst",
+      "empty": "Nog geen gekekene knooppunten. Open een knooppuntdetail en tik op Watch.",
+      "quietCount": "{{count}} rustig",
+      "packetsToday": "{{count}} vandaag",
+      "rowAria": "{{name}}, {{status}}, {{packets}} pakketten vandaag",
+      "status": {
+        "online": "Online",
+        "quiet": "Rustig",
+        "offline": "Offline"
+      }
+    },
+    "layerAnomalyHalosHint": "Markeer knooppunten met diagnostische routering of RF-anomalieën",
+    "layerCongestionHalosHint": "Markeer knooppunten met hoge kanaalbenutting of congestiesignalen"
   },
   "meshCongestion": {
     "blockTitle": "Waarom u dubbel verkeer ziet",
@@ -7955,7 +7990,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} m/s"
+    "valueWind": "{{value}} m/s",
+    "layerHint": "Toon omgeving-sensor metingen als kaart badges op knooppunten die ze melden",
+    "metricSelectHint": "Welke omgevingsaflezing te tonen op sensorbadges"
   },
   "takContacts": {
     "affiliationFriend": "Vriendelijk",
@@ -8275,7 +8312,8 @@
       "routing": "Routering",
       "all": "Alle pakketten",
       "advert": "Adverts / positie",
-      "other": "Overige"
+      "other": "Overige",
+      "chatter": "Kletsen"
     },
     "speed": "Afspelen",
     "speedFast": "2×",
@@ -8393,7 +8431,15 @@
     "scrub": "Herspelen",
     "scrubAria": "Schrob live verkeersgeschiedenis (laatste 24 uur)",
     "scrubLive": "Leven",
-    "scrubTip": "Vanaf {{time}}"
+    "scrubTip": "Vanaf {{time}}",
+    "rateChip": "{{ppm}}/min · {{nodes}} knooppunten",
+    "rateChipAria": "{{ppm}} pakketten per minuut, {{nodes}} bekende knooppunten",
+    "rateChipHint": "Pakketten in de laatste minuut van de huidige Live verkeersbron (lokale radio of regionale feed), plus bekende in kaart gebrachte knooppunten",
+    "watchNode": "Kijk",
+    "unwatchNode": "Unwatch",
+    "watchNodeAria": "Bekijk {{name}}",
+    "unwatchNodeAria": "Stop met kijken naar {{name}}",
+    "openNodeAria": "Open {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Instellingen van begeleidende apparaten",
@@ -9318,7 +9364,10 @@
       "thunderstormHail": "Onweer met hagel",
       "thunderstormHeavyHail": "Onweer met zware hagel",
       "unknown": "Onbekende voorwaarden"
-    }
+    },
+    "layerRadarHint": "Neerslag radartegels voor de huidige kaartweergave",
+    "layerTemperatureHint": "Kleurtemperatuurrooster van Open-Meteo voor de huidige weergave",
+    "layerWindHint": "Windveldoverlay van Open-Meteo voor de huidige weergave"
   },
   "diagnosticAlerts": {
     "title": "Diagnostische fout",

@@ -3158,7 +3158,8 @@
         "io": "Tento soubor se nepodařilo přečíst.",
         "not_found": "Překryv nebyl nalezen.",
         "quota": "Úložiště prohlížeče je plné; odstraňte překryvný prvek nebo uvolněte místo na disku."
-      }
+      },
+      "layerHint": "Zobrazí nebo skryje tento importovaý vektorovej překrytí na mapě"
     },
     "waypointGeofenceRadiusLabel": "Poloměr geofencu (metry, 0 = žádný)",
     "waypointGeofenceRadiusHint": "Firmware 2.8+ upozorní, když uzly vstoupí do tohoto kruhu nebo jej opustí.",
@@ -3214,7 +3215,41 @@
       "exportLog": "Exportovat protokol upozornění",
       "exportLogAria": "Protokol exportního sektoru upozornění jako CSV"
     },
-    "hearabilityHint": "Měřená kvalita RX z lokálních paketů (ne pokrytí DEM)"
+    "hearabilityHint": "Měřená kvalita RX z lokálních paketů (ne pokrytí DEM)",
+    "layerNodesHint": "Zobrazit nebo skrýt značky uzlů ze síťoviny na mapě",
+    "layerPathsHint": "Nakreslit nedávné GPS pohybových stop z historie polohy",
+    "layerWaypointsHint": "Zobrazit Meshtastic waypoints a sdílené mapové piny",
+    "layerIncidentsHint": "Zobrazit emcomm / značky incidentů ze seznamu incidentů",
+    "layerMgrsGridHint": "Překrytí mřížky referenčního systému vojenské sítě pro souřadnice pole",
+    "layerWeatherForecastsHint": "Ukázat mesh-sdílená předpověď počasí ze sítě",
+    "layerTakContactsHint": "Zobrazit kontaktní pozice Team Awareness Kit (TAK) na mapě",
+    "layerRouteWeightsHint": "MeshCore linie hmotnosti cesty od vás směrem ke kontaktům (tousmější = lepší cesta)",
+    "layerMeasuredRfLinksHint": "SNR/RSSI sousedské hrany od NeifichInfo, MeshCore sousedé, MeshCom mheard, nebo 0-hop přímý SNR; oba konce potřebují mapu GPS",
+    "layerBusyPathsHint": "Zahušťující naměřené RF hrany, které nesly nedávný lokální provoz RX",
+    "layerAlertSectorsHint": "Nakreslete zóny upozornění na straně klienta/polygonu s protokolováním enter/exit (nemění rádiové geofence)",
+    "layerCrisisModeHint": "Vysokokontrastní incidentový chrom a místní protokol krizové poznámky – nemění nastavení rádia ani přenos",
+    "measuredRfAgeHint": "Pouze ukázat naměřené RF hrany slyšené v tomto časovém okně",
+    "basemapAutoDayNight": "Auto den/noc",
+    "basemapAutoDayNightHint": "Pro OSM mapy, ponechat jednu dlaždicovou mezipaměť a přepínat světlo / tmavý styl podle místních hodin (7:00–19:00 den). Výběr základní mapy, který není OSM, to vypne.",
+    "layerWhoCanHearMe": "Kdo mě slyší",
+    "layerWhoCanHearMeHint": "Zobrazte si kolegy, kteří uvádějí vaše rádio jako souseda (pouze z NeighborInfo / MeshCore sousedé / 0-hop — žádná přenosová sonda)",
+    "watchedGlance": {
+      "chipLabel": "Moje uzly",
+      "chipAria": "Díval se na pohled uzly, {{count}} sledoval",
+      "chipHint": "Sledované uzly: online / klidný stav a pakety, které dnes slyšeli tuto relaci",
+      "panelAria": "Seznam sledovaných uzlů",
+      "empty": "Zatím žádné sledované uzly. Otevřete detail uzlu a klepněte na Watch.",
+      "quietCount": "{{count}} tichý",
+      "packetsToday": "{{count}} dnes",
+      "rowAria": "{{name}}, {{status}}, {{packets}} pakety dnes",
+      "status": {
+        "online": "Online",
+        "quiet": "Tiché",
+        "offline": "Offline"
+      }
+    },
+    "layerAnomalyHalosHint": "Zvýraznit uzly pomocí diagnostického směrování nebo RF anomálií",
+    "layerCongestionHalosHint": "Zvýrazněte uzly pomocí signálů s vysokým využitím nebo přetížením kanálu"
   },
   "meshCongestion": {
     "blockTitle": "Proč vidíte duplicitní provoz",
@@ -8025,7 +8060,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} m/s"
+    "valueWind": "{{value}} m/s",
+    "layerHint": "Zobrazte údaje o senzorech prostředí jako mapové odznaky na uzlech, které je hlásí",
+    "metricSelectHint": "Které čtení prostředí ukázat na senzorových odznakech"
   },
   "takContacts": {
     "affiliationFriend": "Přátelský",
@@ -8346,7 +8383,8 @@
       "advert": "Adverty / poloha",
       "telemetry": "Telemetrie",
       "routing": "Směrování",
-      "other": "Ostatní"
+      "other": "Ostatní",
+      "chatter": "Tlachat"
     },
     "speed": "Přehrávání",
     "speedNormal": "1×",
@@ -8472,7 +8510,15 @@
     "scrub": "Přehrát",
     "scrubAria": "Vydrhněte živou dopravní historii (sužitečných 24 hodin)",
     "scrubLive": "Žij",
-    "scrubTip": "Od {{time}}"
+    "scrubTip": "Od {{time}}",
+    "rateChip": "{{ppm}}/min · {{nodes}} uzly",
+    "rateChipAria": "{{ppm}} pakety za minutu, {{nodes}} známé uzly",
+    "rateChipHint": "Pakety v poslední minutě ze současného zdroje živého provozu (místní rádio nebo regionální kanál) plus známé mapované uzly",
+    "watchNode": "Sledujte",
+    "unwatchNode": "Nedívejte",
+    "watchNodeAria": "Sledujte {{name}}",
+    "unwatchNodeAria": "Přestaňte se dívat na {{name}}",
+    "openNodeAria": "Otevřete {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Nastavení doprovodného zařízení",
@@ -9405,7 +9451,10 @@
       "thunderstormHail": "Bouřka s krupobitím",
       "thunderstormHeavyHail": "Bouřka s těžkým krupobitím",
       "unknown": "Neznámé podmínky"
-    }
+    },
+    "layerRadarHint": "Usrážení radarových dlaždic pro aktuální zobrazení mapy",
+    "layerTemperatureHint": "Barevná teplotní mřížka z Open-Meteo pro aktuální zobrazení",
+    "layerWindHint": "Překrytí větrných polí z Open-Meteo pro aktuální zobrazení"
   },
   "diagnosticAlerts": {
     "title": "Chyba diagnostiky",

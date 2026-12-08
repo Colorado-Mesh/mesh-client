@@ -17,6 +17,7 @@ import { parseStoredJson } from '../lib/parseStoredJson';
 
 interface MapLayerPersisted {
   mapBasemapId?: unknown;
+  mapBasemapAutoDayNight?: unknown;
   mapShowNodes?: unknown;
   mapShowWaypoints?: unknown;
   mapShowMgrsGrid?: unknown;
@@ -31,6 +32,7 @@ interface MapLayerPersisted {
   mapShowMeasuredRfLinks?: unknown;
   mapShowBusyPaths?: unknown;
   mapShowHearability?: unknown;
+  mapShowWhoCanHearMe?: unknown;
   mapShowAlertSectors?: unknown;
   mapCrisisMode?: unknown;
   mapMeasuredRfMaxAgeHours?: unknown;
@@ -48,6 +50,7 @@ function readPersistedHours(value: unknown, defaultValue: number | null): number
 
 function loadPersisted(): {
   basemapId: MapBasemapId;
+  basemapAutoDayNight: boolean;
   showNodes: boolean;
   showWaypoints: boolean;
   showMgrsGrid: boolean;
@@ -62,6 +65,7 @@ function loadPersisted(): {
   showMeasuredRfLinks: boolean;
   showBusyPaths: boolean;
   showHearability: boolean;
+  showWhoCanHearMe: boolean;
   showAlertSectors: boolean;
   crisisMode: boolean;
   measuredRfMaxAgeHours: number | null;
@@ -75,6 +79,7 @@ function loadPersisted(): {
       settings?.mapBasemapId != null && isValidMapBasemapId(settings.mapBasemapId)
         ? settings.mapBasemapId
         : DEFAULT_MAP_BASEMAP_ID,
+    basemapAutoDayNight: readPersistedBoolean(settings?.mapBasemapAutoDayNight, false),
     showNodes: readPersistedBoolean(settings?.mapShowNodes, true),
     showWaypoints: readPersistedBoolean(settings?.mapShowWaypoints, true),
     showMgrsGrid: readPersistedBoolean(settings?.mapShowMgrsGrid, false),
@@ -91,6 +96,7 @@ function loadPersisted(): {
     showMeasuredRfLinks: readPersistedBoolean(settings?.mapShowMeasuredRfLinks, false),
     showBusyPaths: readPersistedBoolean(settings?.mapShowBusyPaths, false),
     showHearability: readPersistedBoolean(settings?.mapShowHearability, false),
+    showWhoCanHearMe: readPersistedBoolean(settings?.mapShowWhoCanHearMe, false),
     showAlertSectors: readPersistedBoolean(settings?.mapShowAlertSectors, true),
     crisisMode: readPersistedBoolean(settings?.mapCrisisMode, false),
     measuredRfMaxAgeHours: readPersistedHours(settings?.mapMeasuredRfMaxAgeHours, null),
@@ -99,6 +105,8 @@ function loadPersisted(): {
 
 export interface MapLayerState {
   basemapId: MapBasemapId;
+  /** When true, OSM-family maps keep osm tile cache and toggle dark CSS by local clock. */
+  basemapAutoDayNight: boolean;
   showNodes: boolean;
   showWaypoints: boolean;
   showMgrsGrid: boolean;
@@ -113,6 +121,7 @@ export interface MapLayerState {
   showMeasuredRfLinks: boolean;
   showBusyPaths: boolean;
   showHearability: boolean;
+  showWhoCanHearMe: boolean;
   showAlertSectors: boolean;
   /** High-contrast crisis chrome; forces incidents on. No RF side effects. */
   crisisMode: boolean;
@@ -120,6 +129,7 @@ export interface MapLayerState {
   measuredRfMaxAgeHours: number | null;
   layersPanelOpen: boolean;
   setBasemapId: (id: MapBasemapId) => void;
+  setBasemapAutoDayNight: (enabled: boolean) => void;
   setShowNodes: (enabled: boolean) => void;
   setShowWaypoints: (enabled: boolean) => void;
   setShowMgrsGrid: (enabled: boolean) => void;
@@ -134,6 +144,7 @@ export interface MapLayerState {
   setShowMeasuredRfLinks: (enabled: boolean) => void;
   setShowBusyPaths: (enabled: boolean) => void;
   setShowHearability: (enabled: boolean) => void;
+  setShowWhoCanHearMe: (enabled: boolean) => void;
   setShowAlertSectors: (enabled: boolean) => void;
   setCrisisMode: (enabled: boolean) => void;
   setMeasuredRfMaxAgeHours: (hours: number | null) => void;
@@ -153,6 +164,7 @@ function persistBasemapToDatabase(basemapId: MapBasemapId): void {
 
 export const useMapLayerStore = create<MapLayerState>((set, get) => ({
   basemapId: initial.basemapId,
+  basemapAutoDayNight: initial.basemapAutoDayNight,
   showNodes: initial.showNodes,
   showWaypoints: initial.showWaypoints,
   showMgrsGrid: initial.showMgrsGrid,
@@ -167,6 +179,7 @@ export const useMapLayerStore = create<MapLayerState>((set, get) => ({
   showMeasuredRfLinks: initial.showMeasuredRfLinks,
   showBusyPaths: initial.showBusyPaths,
   showHearability: initial.showHearability,
+  showWhoCanHearMe: initial.showWhoCanHearMe,
   showAlertSectors: initial.showAlertSectors,
   crisisMode: initial.crisisMode,
   measuredRfMaxAgeHours: initial.measuredRfMaxAgeHours,
@@ -174,7 +187,22 @@ export const useMapLayerStore = create<MapLayerState>((set, get) => ({
   setBasemapId: (basemapId) => {
     mergeAppSetting('mapBasemapId', basemapId, 'mapLayerStore setBasemapId');
     persistBasemapToDatabase(basemapId);
+    // Non-OSM / custom picks win over auto day/night presentation.
+    const clearAuto = basemapId !== 'osm' && basemapId !== 'dark';
+    if (clearAuto && get().basemapAutoDayNight) {
+      mergeAppSetting('mapBasemapAutoDayNight', false, 'mapLayerStore setBasemapId clearAuto');
+      set({ basemapId, basemapAutoDayNight: false });
+      return;
+    }
     set({ basemapId });
+  },
+  setBasemapAutoDayNight: (basemapAutoDayNight) => {
+    mergeAppSetting(
+      'mapBasemapAutoDayNight',
+      basemapAutoDayNight,
+      'mapLayerStore setBasemapAutoDayNight',
+    );
+    set({ basemapAutoDayNight });
   },
   setShowNodes: (showNodes) => {
     mergeAppSetting('mapShowNodes', showNodes, 'mapLayerStore setShowNodes');
@@ -244,6 +272,10 @@ export const useMapLayerStore = create<MapLayerState>((set, get) => ({
     mergeAppSetting('mapShowHearability', showHearability, 'mapLayerStore setShowHearability');
     set({ showHearability });
   },
+  setShowWhoCanHearMe: (showWhoCanHearMe) => {
+    mergeAppSetting('mapShowWhoCanHearMe', showWhoCanHearMe, 'mapLayerStore setShowWhoCanHearMe');
+    set({ showWhoCanHearMe });
+  },
   setShowAlertSectors: (showAlertSectors) => {
     mergeAppSetting('mapShowAlertSectors', showAlertSectors, 'mapLayerStore setShowAlertSectors');
     set({ showAlertSectors });
@@ -294,13 +326,21 @@ if (typeof window !== 'undefined') {
       e.newValue ?? getAppSettingsRaw(),
       'mapLayerStore storage sync',
     );
+    const patch: Partial<MapLayerState> = {};
     const next = settings?.mapBasemapId;
     if (
       next != null &&
       isValidMapBasemapId(next) &&
       useMapLayerStore.getState().basemapId !== next
     ) {
-      useMapLayerStore.setState({ basemapId: next });
+      patch.basemapId = next;
     }
+    if (typeof settings?.mapBasemapAutoDayNight === 'boolean') {
+      const auto = settings.mapBasemapAutoDayNight;
+      if (useMapLayerStore.getState().basemapAutoDayNight !== auto) {
+        patch.basemapAutoDayNight = auto;
+      }
+    }
+    if (Object.keys(patch).length > 0) useMapLayerStore.setState(patch);
   });
 }

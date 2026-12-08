@@ -3125,7 +3125,8 @@
         "io": "Impossible de lire le fichier.",
         "not_found": "Superposition introuvable.",
         "quota": "L’espace de stockage du navigateur est saturé ; supprimez une superposition ou libérez de l’espace disque."
-      }
+      },
+      "layerHint": "Afficher ou masquer cette superposition de vecteur importé sur la carte"
     },
     "waypointGeofenceRadiusLabel": "Rayon du périmètre virtuel (mètres, 0 = aucun)",
     "waypointGeofenceRadiusHint": "Le micrologiciel 2.8+ émet des alertes lorsque des nœuds entrent dans ce cercle ou le quittent.",
@@ -3181,7 +3182,41 @@
       "exportLog": "Journal d'alerte d'exportation",
       "exportLogAria": "Journal du secteur des alertes à l'exportation en tant que CSV"
     },
-    "hearabilityHint": "Qualité RX mesurée à partir de paquets locaux (pas de couverture DEM)"
+    "hearabilityHint": "Qualité RX mesurée à partir de paquets locaux (pas de couverture DEM)",
+    "layerNodesHint": "Afficher ou masquer les marqueurs de nœuds de maillage sur la carte",
+    "layerPathsHint": "Trace des pistes de mouvement GPS récentes de l'historique des positions",
+    "layerWaypointsHint": "Afficher Meshtastic points de passage et pins de carte partagés",
+    "layerIncidentsHint": "Afficher les marqueurs emcomm / incidents de la liste des incidents",
+    "layerMgrsGridHint": "Superposition d'une grille de système de référence de grille militaire pour les coordonnées de terrain",
+    "layerWeatherForecastsHint": "Afficher les zones de prévisions météorologiques partagées en maille du réseau",
+    "layerTakContactsHint": "Afficher la trousse de sensibilisation de l'équipe (TAK) positions de contact sur la carte",
+    "layerRouteWeightsHint": "MeshCore lignes de poids de chemin de vous vers les contacts (épaisseur = meilleur chemin)",
+    "layerMeasuredRfLinksHint": "Les bords voisins SNR/RSSI de NeighborInfo, MeshCore voisins, MeshCom mheard, ou SNR direct 0-hop; les deux extrémités ont besoin de carte GPS",
+    "layerBusyPathsHint": "Épaissir les bords RF mesurés qui transportait le trafic RX local récent",
+    "layerAlertSectorsHint": "Tracer les zones d'alerte côté client/polygone avec l'enregistrement d'entrée/sortie (ne change pas de géofence radio)",
+    "layerCrisisModeHint": "Chrome incident à contraste élevé et un journal de notes de crise local — ne change pas les paramètres radio ou ne transmet pas",
+    "measuredRfAgeHint": "Il suffit d'afficher les bords RF mesurés entendus dans cette fenêtre temporelle",
+    "basemapAutoDayNight": "Auto jour/nuit",
+    "basemapAutoDayNightHint": "Pour les cartes OSM, gardez un cache de tuile et changez de style lumineux/sombre par horloge locale (7:00-19:00). Choisir une carte de base non OSM éteinte.",
+    "layerWhoCanHearMe": "Qui peut m'entendre",
+    "layerWhoCanHearMeHint": "Afficher les pairs qui listent votre radio en tant que voisin (affichage uniquement de NeighborInfo / MeshCore voisins / 0-hop — aucune sonde de transmission)",
+    "watchedGlance": {
+      "chipLabel": "Mes nœuds",
+      "chipAria": "Regarder les nœuds regarder, {{count}} regardé",
+      "chipHint": "Noeuds regardés: statut en ligne/silencieux et paquets entendus aujourd'hui cette session",
+      "panelAria": "Liste de nœuds regardés",
+      "empty": "Pas encore de nœuds observés. Ouvrez un détail de nœud et appuyez sur Watch.",
+      "quietCount": "{{count}} calme",
+      "packetsToday": "{{count}} aujourd'hui",
+      "rowAria": "{{name}}, {{status}}, {{packets}} paquets aujourd'hui",
+      "status": {
+        "online": "En ligne",
+        "quiet": "Tranqueste",
+        "offline": "Hors ligne"
+      }
+    },
+    "layerAnomalyHalosHint": "Mettre en évidence les nœuds avec le routage de diagnostic ou les anomalies RF",
+    "layerCongestionHalosHint": "Mettre en évidence les nœuds avec une utilisation élevée des canaux ou des signaux de congestion"
   },
   "meshCongestion": {
     "blockTitle": "Pourquoi voyez-vous du trafic en double ?",
@@ -7955,7 +7990,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} m/s"
+    "valueWind": "{{value}} m/s",
+    "layerHint": "Afficher les lectures environnement-capteur comme badges de carte sur les nœuds qui les signalent",
+    "metricSelectHint": "Quelle lecture de l'environnement montrer sur les badges de capteur"
   },
   "takContacts": {
     "affiliationFriend": "Amical",
@@ -8275,7 +8312,8 @@
       "advert": "Annonces de nœud / position",
       "telemetry": "Télémétrie",
       "routing": "Routage",
-      "other": "Autre"
+      "other": "Autre",
+      "chatter": "Chatter"
     },
     "speed": "Lecture",
     "speedNormal": "1×",
@@ -8393,7 +8431,15 @@
     "scrub": "Replay",
     "scrubAria": "Gommage de l'historique du trafic en direct (dernières 24 heures)",
     "scrubLive": "Vivre",
-    "scrubTip": "Depuis {{time}}"
+    "scrubTip": "Depuis {{time}}",
+    "rateChip": "{{ppm}}/min · {{nodes}} nœuds",
+    "rateChipAria": "{{ppm}} paquets par minute, {{nodes}} noeuds connus",
+    "rateChipHint": "Paquets dans la dernière minute à partir de la source de trafic Live actuelle (radio locale ou flux régional), plus des nœuds cartographiques connus",
+    "watchNode": "Regarde",
+    "unwatchNode": "Unwatch",
+    "watchNodeAria": "Regardez {{name}}",
+    "unwatchNodeAria": "Arrêtez de regarder {{name}}",
+    "openNodeAria": "Ouvert {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Paramètres de l'appareil compagnon",
@@ -9318,7 +9364,10 @@
       "thunderstormHail": "Orage avec la grêle",
       "thunderstormHeavyHail": "Orage avec forte grêle",
       "unknown": "Conditions inconnues"
-    }
+    },
+    "layerRadarHint": "Tuiles radar de précipitation pour la vue de carte actuelle",
+    "layerTemperatureHint": "Grille de température de couleur de Open-Meteo pour la vue actuelle",
+    "layerWindHint": "Surposition de champ de vent de Open-Meteo pour la vue actuelle"
   },
   "diagnosticAlerts": {
     "title": "Erreur de diagnostic",

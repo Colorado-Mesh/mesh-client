@@ -213,7 +213,7 @@ export function MeshMapShell({
         </MapLeftToolRail>
         {meshTilesAvailable() && (
           <TileLayer
-            key={basemapId}
+            key={basemap.id}
             url={basemap.url}
             attribution={basemap.attribution}
             className={basemap.tileClassName}

@@ -6,7 +6,7 @@
 import { nodeHasDisplayablePosition } from '@/renderer/lib/coordUtils';
 import { MAP_NODE_MARKER_DENSITY_CAP } from '@/renderer/lib/map/mapNodeMarkerDensityCap';
 import type { MeshNeighbor, MeshNode, NeighborInfoRecord } from '@/renderer/lib/types';
-import { MS_PER_HOUR } from '@/shared/timeConstants';
+import { MS_PER_HOUR, MS_PER_SECOND } from '@/shared/timeConstants';
 
 export interface MeasuredRfLinkEdge {
   fromId: number;
@@ -40,6 +40,8 @@ export interface BuildMeasuredRfLinkEdgesInput {
   >;
   /** MeshCore on-demand neighbor pages by queried node id. */
   meshcoreNeighbors?: ReadonlyMap<number, MeshCoreNeighborResultLike>;
+  /** Connected / self node — used for 0-hop SNR edges when NeighborInfo is sparse. */
+  selfNodeId?: number | null;
   /** Wall clock for hours filter / MeshCore heardSecondsAgo. */
   nowMs?: number;
   /** Keep edges with lastRxTime within this many hours (null = no filter). */
@@ -56,14 +58,30 @@ function hasGps(nodes: ReadonlyMap<number, MeshNode>, id: number): boolean {
   return node != null && nodeHasDisplayablePosition(node);
 }
 
+/**
+ * Meshtastic NeighborInfo `last_rx_time` and many `last_heard` fields are unix seconds;
+ * MeshCore fetchedAt / Date.now paths are ms. Normalize to ms for age filters.
+ */
+export function normalizeRfRxTimeMs(raw: number, nowMs: number = Date.now()): number {
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  // Seconds since epoch are ~1e9; ms are ~1e12. Values below ~3e9 stay seconds through 2065.
+  if (raw < 1e11) {
+    const asMs = raw * MS_PER_SECOND;
+    // Reject absurd future stamps after scaling.
+    if (asMs > nowMs + MS_PER_HOUR) return 0;
+    return asMs;
+  }
+  return raw;
+}
+
 function withinAge(
-  lastRxTime: number,
+  lastRxTimeMs: number,
   nowMs: number,
   maxAgeHours: number | null | undefined,
 ): boolean {
   if (maxAgeHours == null || !Number.isFinite(maxAgeHours) || maxAgeHours <= 0) return true;
-  if (!Number.isFinite(lastRxTime) || lastRxTime <= 0) return false;
-  return nowMs - lastRxTime <= maxAgeHours * MS_PER_HOUR;
+  if (!Number.isFinite(lastRxTimeMs) || lastRxTimeMs <= 0) return false;
+  return nowMs - lastRxTimeMs <= maxAgeHours * MS_PER_HOUR;
 }
 
 function pushDirected(
@@ -71,7 +89,7 @@ function pushDirected(
   fromId: number,
   toId: number,
   snr: number,
-  lastRxTime: number,
+  lastRxTimeRaw: number,
   rssi: number | undefined,
   nodes: ReadonlyMap<number, MeshNode>,
   nowMs: number,
@@ -79,6 +97,7 @@ function pushDirected(
 ): void {
   if (fromId === toId) return;
   if (!hasGps(nodes, fromId) || !hasGps(nodes, toId)) return;
+  const lastRxTime = normalizeRfRxTimeMs(lastRxTimeRaw, nowMs);
   if (!withinAge(lastRxTime, nowMs, maxAgeHours)) return;
   out.push({
     fromId,
@@ -165,7 +184,9 @@ export function buildMeasuredRfLinkEdges(
         if (toId == null || !Number.isFinite(toId)) continue;
         const agoSec = n.heardSecondsAgo;
         const lastRxTime =
-          agoSec != null && Number.isFinite(agoSec) ? fetchedAt - agoSec * 1000 : fetchedAt;
+          agoSec != null && Number.isFinite(agoSec)
+            ? fetchedAt - agoSec * MS_PER_SECOND
+            : fetchedAt;
         pushDirected(
           directed,
           queriedId,
@@ -198,14 +219,27 @@ export function buildMeasuredRfLinkEdges(
         maxAgeHours,
       );
     }
-    // Direct 0-hop stations: treat self→node with node.snr when hops_away === 0 and no neighbor list edge yet
-    if (
-      node.hops_away === 0 &&
-      Number.isFinite(node.snr) &&
-      nodeHasDisplayablePosition(node) &&
-      !neighbors.some((n) => n.nodeId === node.node_id)
-    ) {
-      // Skip self; only useful when we know a home/self id — callers can add via neighborInfo.
+  }
+
+  // Direct 0-hop stations: self → node using the peer's measured SNR when NeighborInfo is empty.
+  const selfId = input.selfNodeId;
+  if (selfId != null && selfId > 0 && hasGps(input.nodes, selfId)) {
+    for (const node of input.nodes.values()) {
+      if (node.node_id === selfId) continue;
+      if (node.hops_away !== 0) continue;
+      if (!Number.isFinite(node.snr)) continue;
+      if (!nodeHasDisplayablePosition(node)) continue;
+      pushDirected(
+        directed,
+        selfId,
+        node.node_id,
+        node.snr,
+        node.last_heard,
+        node.rssi,
+        input.nodes,
+        nowMs,
+        maxAgeHours,
+      );
     }
   }
 
