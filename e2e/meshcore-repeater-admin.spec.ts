@@ -158,7 +158,8 @@ async function chooseRouteMode(page: Page, mode: 'Auto' | 'Direct only' | 'Zero-
 }
 
 test('Direct only resends a lost status on the same route and never floods', async () => {
-  test.setTimeout(120_000);
+  // First reply window (poll to second lost) + second window (error UI) can each hit the 60s cap.
+  test.setTimeout(180_000);
   const page = await start((fixture) => {
     fixture.setRepeaterClient({ admin: true, returnPath: 'stale' });
   });
@@ -167,7 +168,8 @@ test('Direct only resends a lost status on the same route and never floods', asy
 
   const before = radio.events.length;
   await startRequest(page, 'Request status', 'none');
-  // Two receipt-floor waits (~15s each) plus settle/SENT overhead can exceed 60s on macOS/Windows CI.
+  // Fixture logs lost as soon as the second status is sent; the app still needs the reply window
+  // (up to the 60s admin cap, plus SENT/UI) before the row shows error.
   await expect
     .poll(() => trace(radio.events.slice(before)), {
       timeout: 120_000,
@@ -175,8 +177,16 @@ test('Direct only resends a lost status on the same route and never floods', asy
     })
     .toEqual(['status:direct', 'lost:direct', 'status:direct', 'lost:direct']);
   await page.getByRole('button', { name: `More actions for ${radio.repeaterName}` }).click();
-  await expect(page.getByRole('menuitem', { name: 'Request status' })).toContainText(/error/i);
+  await expect(page.getByRole('menuitem', { name: 'Request status' })).toContainText(/error/i, {
+    timeout: 60_000,
+  });
   await page.keyboard.press('Escape');
+  expect(trace(radio.events.slice(before))).toEqual([
+    'status:direct',
+    'lost:direct',
+    'status:direct',
+    'lost:direct',
+  ]);
   expect(radio.getContactPathLen()).toBe(0);
 });
 
