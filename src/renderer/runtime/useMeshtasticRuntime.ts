@@ -1874,11 +1874,16 @@ export function useMeshtasticRuntime() {
       if (nodeUpdate.neighbors && nodeUpdate.neighbors.length > 0) {
         setNeighborInfo((prev) => {
           const existing = prev.get(nodeUpdate.node_id);
-          // Only merge if no RF neighbor info exists
-          if (existing && existing.neighbors.length > 0) {
-            return prev;
-          }
           const updated = new Map(prev);
+          // Keep RF NeighborInfo neighbor rows; still refresh timestamp so active reporters
+          // win eviction under rotating MQTT floods (capNeighborInfoReporterMap ranks by freshness).
+          if (existing && existing.neighbors.length > 0) {
+            updated.set(nodeUpdate.node_id, {
+              ...existing,
+              timestamp: Date.now(),
+            });
+            return capNeighborInfoReporterMap(updated);
+          }
           updated.set(nodeUpdate.node_id, {
             nodeId: nodeUpdate.node_id,
             neighbors: capAndDedupeMeshNeighbors(nodeUpdate.neighbors ?? []),

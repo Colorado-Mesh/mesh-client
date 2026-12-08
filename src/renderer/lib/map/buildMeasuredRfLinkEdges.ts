@@ -198,6 +198,8 @@ export function buildMeasuredRfLinkEdges(
       let kept = 0;
       for (const n of result.neighbours) {
         if (inspected >= workBudget) break;
+        // Charge every raw row (invalid / duplicate included); do not double-count via pushBounded.
+        inspected += 1;
         const toId = n.resolvedNodeId;
         if (toId == null || !Number.isFinite(toId) || toId === 0) continue;
         if (seen.has(toId)) continue;
@@ -209,7 +211,17 @@ export function buildMeasuredRfLinkEdges(
           agoSec != null && Number.isFinite(agoSec)
             ? fetchedAt - agoSec * MS_PER_SECOND
             : fetchedAt;
-        if (!pushBounded(queriedId, toId, n.snr, lastRxTime, undefined)) break;
+        pushDirected(
+          directed,
+          queriedId,
+          toId,
+          n.snr,
+          lastRxTime,
+          undefined,
+          input.nodes,
+          nowMs,
+          maxAgeHours,
+        );
       }
       if (inspected >= workBudget) break;
     }

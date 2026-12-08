@@ -86,31 +86,47 @@ describe('buildWhoCanHearMeEdges', () => {
   it('counts inspected neighbor rows against the work budget even when peers lack GPS', () => {
     const selfId = 1;
     const now = Date.now();
+    const validPeerId = 999;
     const nodes = new Map([[selfId, gpsNode(selfId)]]);
     const neighborInfo = new Map<
       number,
       { neighbors: { nodeId: number; snr: number; lastRxTime: number }[]; timestamp: number }
     >();
-    for (let reporter = 2; reporter <= 120; reporter++) {
-      // Peers without GPS: pushPeerHeardSelf rejects, but each scanned row must still burn budget.
+    // 80 GPS-less reporters listing self first: each burns one inspection then breaks.
+    for (let reporter = 2; reporter <= 81; reporter++) {
       nodes.set(reporter, gpsNode(reporter, { latitude: null, longitude: null }));
       neighborInfo.set(reporter, {
-        neighbors: Array.from({ length: 40 }, (_, i) => ({
-          nodeId: i === 0 ? selfId : 10_000 + reporter * 50 + i,
-          snr: 1,
-          lastRxTime: now,
-        })),
+        neighbors: [{ nodeId: selfId, snr: 1, lastRxTime: now }],
         timestamp: now,
       });
     }
-    const edges = buildWhoCanHearMeEdges({
+    // GPS-valid reporter after the flood — only reachable if rejects do not consume budget.
+    nodes.set(validPeerId, gpsNode(validPeerId));
+    neighborInfo.set(validPeerId, {
+      neighbors: [{ nodeId: selfId, snr: 8, lastRxTime: now }],
+      timestamp: now + 1,
+    });
+
+    expect(
+      buildWhoCanHearMeEdges({
+        nodes,
+        selfNodeId: selfId,
+        neighborInfo,
+        nowMs: now,
+        maxEdges: 50,
+        maxEdgeWork: 80,
+      }),
+    ).toHaveLength(0);
+
+    const withBudget = buildWhoCanHearMeEdges({
       nodes,
       selfNodeId: selfId,
       neighborInfo,
       nowMs: now,
       maxEdges: 50,
-      maxEdgeWork: 80,
+      maxEdgeWork: 81,
     });
-    expect(edges).toHaveLength(0);
+    expect(withBudget).toHaveLength(1);
+    expect(withBudget[0]).toMatchObject({ fromId: validPeerId, toId: selfId, snr: 8 });
   });
 });

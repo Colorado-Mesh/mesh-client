@@ -302,6 +302,34 @@ describe('buildMeasuredRfLinkEdges', () => {
     });
     expect(edges).toHaveLength(0);
   });
+
+  it('counts invalid MeshCore neighbour rows against the work budget', () => {
+    const nodes = new Map<number, MeshNode>([
+      [1, node(1, 40, -105)],
+      [2, node(2, 41, -106)],
+    ]);
+    const junk = Array.from({ length: 120 }, () => ({
+      resolvedNodeId: null as number | null,
+      snr: 1,
+      heardSecondsAgo: 1,
+    }));
+    const edges = buildMeasuredRfLinkEdges({
+      nodes,
+      meshcoreNeighbors: new Map([
+        [
+          1,
+          {
+            neighbours: [...junk, { resolvedNodeId: 2, snr: 9, heardSecondsAgo: 0 }],
+            fetchedAt: now,
+          },
+        ],
+      ]),
+      nowMs: now,
+      maxEdges: 10,
+      maxEdgeWork: 50,
+    });
+    expect(edges).toHaveLength(0);
+  });
 });
 
 describe('mergeDirectedRfEdges', () => {
