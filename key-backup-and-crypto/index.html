@@ -1351,6 +1351,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#guided-wizards-recommended" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Guided wizards (recommended)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#full-device-backup-meshcore--meshtastic" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3540,6 +3551,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#guided-wizards-recommended" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Guided wizards (recommended)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#full-device-backup-meshcore--meshtastic" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3594,7 +3616,7 @@
 <h1 id="key-backup-and-cryptography">Key backup and cryptography<a class="headerlink" href="#key-backup-and-cryptography" title="Permanent link">&para;</a></h1>
 <p>Mesh-Client stores <strong>different kinds of keys in different places</strong>. Meshtastic and MeshCore each back up a <strong>full key pair</strong> (public + private) <strong>per node</strong>, indexed by <strong>node number</strong> (Meshtastic <code>nodeNum</code>, MeshCore <code>nodeId</code>). The <strong>private key</strong> restores mesh identity after factory reset; <strong>public key alone is not enough</strong>, but every backup payload includes both keys.</p>
 <p><strong>Per-node archives are created only when you click Backup Keys</strong> on that protocol’s <strong>Admin</strong> tab (<strong>Key Backup / Restore</strong>). Opening Admin or Security, connecting a radio, or importing Radio JSON updates the MeshCore <strong>MQTT active cache</strong> only — it does <strong>not</strong> create a per-node backup.</p>
-<p><strong>UI split:</strong> <strong>Security</strong> keeps DM key display / regenerate (Meshtastic) and MeshCore sign / export / import private key. <strong>Admin</strong> holds Admin Keys, Administration Settings, <strong>Key Backup / Restore</strong>, and <strong>Full device backup</strong> (collapsed sections).</p>
+<p><strong>UI split:</strong> <strong>Security</strong> keeps DM key display / regenerate (Meshtastic) and MeshCore sign / export / import private key. <strong>Admin</strong> holds Admin Keys, Administration Settings, <strong>Key Backup / Restore</strong>, and <strong>Full device backup</strong> (collapsed sections), plus guided <strong>Backup this radio</strong> / <strong>Restore this radio</strong> wizards that walk identity keys and the device JSON together (private keys still stay out of the file).</p>
 <p>See also <a href="../meshcore-meshtastic-parity/">Meshtastic vs MeshCore feature parity</a>, the README <strong>Security</strong> section, and <a href="../database-encryption-decision/">Database at-rest encryption decision</a> (why <code>mesh-client.db</code> stays plaintext while credentials use <code>safeStorage</code>).</p>
 <h2 id="what-a-backup-contains-both-protocols">What a backup contains (both protocols)<a class="headerlink" href="#what-a-backup-contains-both-protocols" title="Permanent link">&para;</a></h2>
 <p>Every encrypted backup stores:</p>
@@ -3782,8 +3804,15 @@
 <li>Does <strong>not</strong> migrate Meshtastic identity into MeshCore contacts — peers see a <strong>new</strong> public key after flash.</li>
 <li>Does <strong>not</strong> replace MeshCore companion full JSON backup tools; use Admin <strong>Backup Keys</strong> for Mesh-Client per-node archives.</li>
 </ul>
+<h3 id="guided-wizards-recommended">Guided wizards (recommended)<a class="headerlink" href="#guided-wizards-recommended" title="Permanent link">&para;</a></h3>
+<p><strong>Where:</strong> <strong>Admin</strong> (local radio only), above the Full device backup / Key Backup sections.</p>
+<ul>
+<li><strong>Backup this radio…</strong> — overview → <strong>Backup Keys</strong> to the keychain (skip only with a warning) → export <code>.mesh-backup.json</code> → done checklist.</li>
+<li><strong>Restore this radio…</strong> — overview → restore identity keys (or pick an archive) → import device JSON (merge/replace) → done summary. If you skipped keys and the file’s <code>secureBackupRef</code> points at an archive on this computer, the wizard offers a catch-up key restore before applying the file.</li>
+</ul>
+<p>Standalone <strong>Export</strong> / <strong>Import</strong> under Full device backup still work; export warns when no key archive exists for the connected node, and a successful import can offer <strong>Restore identity keys next</strong> when a matching archive is present.</p>
 <h3 id="full-device-backup-meshcore--meshtastic">Full device backup (MeshCore + Meshtastic)<a class="headerlink" href="#full-device-backup-meshcore--meshtastic" title="Permanent link">&para;</a></h3>
-<p><strong>Where:</strong> <strong>Admin</strong> → <strong>Full device backup</strong> (local radio only).</p>
+<p><strong>Where:</strong> <strong>Admin</strong> → <strong>Full device backup</strong> (local radio only), or via <strong>Backup / Restore this radio</strong>.</p>
 <p><strong>The backup file holds channel secrets (MeshCore channel secrets, Meshtastic PSKs) in plain text.</strong> Mesh-client writes it readable by the owner only (mode <code>0600</code> where the volume supports it); keep it somewhere private.</p>
 <p><strong>MeshCore export</strong> includes companion-shaped JSON: channels (with secrets), contacts, the node name, and the <strong>public key only</strong>. It does not include radio settings or the advert position. Private keys stay in <strong>Admin → Key Backup / Restore</strong> (<code>backup:meshcore:&lt;nodeId&gt;</code>); the export may include a <code>secureBackupRef</code> pointer to that archive, not plaintext key bytes.</p>
 <p><strong>MeshCore import</strong> accepts mesh-client <code>.mesh-backup.json</code> envelopes or legacy companion JSON. The whole file is read and checked before anything is written to the radio.</p>
@@ -3794,7 +3823,7 @@
 <p>The result toast reports how many channels and contacts were written and how many entries were skipped. <strong>Radio → Import config JSON</strong> still applies radio/name/key-cache fields from companion files, including ones that also hold channel and contact lists (those lists go through Merge).</p>
 <p><strong>Meshtastic export</strong> is a JSON pack beyond ChannelSet URLs: enabled channels (with PSKs), the owner (long/short name, licensed flag), the LoRa config, and public key metadata via the same secure-backup reference pattern (<code>backup:meshtastic:&lt;nodeNum&gt;</code>). It does not include the Device config.</p>
 <p><strong>Meshtastic import</strong> applies the channel pack through the same pipeline as pasted ChannelSet links. <strong>Merge</strong> adds the channels to free slots and keeps the owner and LoRa config; <strong>Replace</strong> overwrites the channel table and applies the file's owner and LoRa config. Channels, PSK sizes and owner names are checked before anything is written. A <code>device</code> slice in a file is ignored: it is never sent to the radio. Replace keeps each channel's slot index from the file (a sparse layout stays sparse), requires slot 0 (PRIMARY), and clears the slots the file does not name. An index outside 0–7 falls back to the channel's position in the file (the first entry is slot 0, the second slot 1, and so on).</p>
-<p>Implementation: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/shared/deviceBackupTypes.ts"><code>deviceBackupTypes.ts</code></a>, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/deviceBackup"><code>src/renderer/lib/deviceBackup/</code></a>, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/components/DeviceBackupSection.tsx"><code>DeviceBackupSection.tsx</code></a>, main file dialogs <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/device-backup-file.ts"><code>device-backup-file.ts</code></a>.</p>
+<p>Implementation: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/shared/deviceBackupTypes.ts"><code>deviceBackupTypes.ts</code></a>, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/deviceBackup"><code>src/renderer/lib/deviceBackup/</code></a>, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/components/DeviceBackupSection.tsx"><code>DeviceBackupSection.tsx</code></a>, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/components/DeviceBackupRestoreWizard.tsx"><code>DeviceBackupRestoreWizard.tsx</code></a>, main file dialogs <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/device-backup-file.ts"><code>device-backup-file.ts</code></a>.</p>
 <hr />
 <h2 id="quick-reference">Quick reference<a class="headerlink" href="#quick-reference" title="Permanent link">&para;</a></h2>
 <table>
@@ -3805,6 +3834,14 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>Complete backup (keys + device file)</td>
+<td><strong>Admin</strong> → <strong>Backup this radio…</strong></td>
+</tr>
+<tr>
+<td>Complete restore after factory reset</td>
+<td><strong>Admin</strong> → <strong>Restore this radio…</strong> (keys, then device file)</td>
+</tr>
 <tr>
 <td>Save Meshtastic DM keys for this node</td>
 <td>Meshtastic → connect local radio → <strong>Admin</strong> → <strong>Backup Keys</strong></td>
@@ -3819,7 +3856,7 @@
 </tr>
 <tr>
 <td>Restore after factory reset / different node num</td>
-<td><strong>Admin</strong> → <strong>Restore from backup…</strong> → confirm</td>
+<td><strong>Admin</strong> → <strong>Restore from backup…</strong> → confirm, or <strong>Restore this radio…</strong></td>
 </tr>
 <tr>
 <td>Save MeshCore keys for this node</td>
@@ -3827,7 +3864,7 @@
 </tr>
 <tr>
 <td>Restore MeshCore archive to connected radio</td>
-<td><strong>Restore Keys</strong> or <strong>Restore from backup…</strong></td>
+<td><strong>Restore Keys</strong>, <strong>Restore from backup…</strong>, or <strong>Restore this radio…</strong></td>
 </tr>
 <tr>
 <td>Cache MeshCore keys for MQTT only</td>
@@ -3859,7 +3896,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 04:58:44 UTC">December 1, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 8, 2026 14:32:09 UTC">December 8, 2026</span>
   </span>
 
     
