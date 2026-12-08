@@ -77,6 +77,7 @@ import {
 import {
   clampScrubTime,
   isLiveScrubTip,
+  mergeLiveTrafficEventHistory,
   observationsAsOf,
 } from '@/renderer/lib/map/liveTrafficScrub';
 import { useFloatingMapWindow } from '@/renderer/lib/map/useFloatingMapWindow';
@@ -580,23 +581,16 @@ export default function LiveTrafficPanel({
     const now = Date.now();
     const ring = observationRingRef.current;
     setEventHistory((prev) => {
-      const seen = new Set(prev.map((event) => event.id));
-      const fresh: LiveTrafficEvent[] = [];
+      const prevIds = new Set(prev.map((event) => event.id));
+      const next = mergeLiveTrafficEventHistory(prev, liveEvents, now);
+      // Keep the slim observation ring aligned (same age/count bounds as eventHistory).
       for (const event of liveEvents) {
-        if (seen.has(event.id)) continue;
-        seen.add(event.id);
-        fresh.push(event);
-        // Regional Beacon/CoreScope points often have null nodeId — still keep them for Replay.
+        if (prevIds.has(event.id)) continue;
         const nodeId = event.points.find((point) => point.nodeId != null)?.nodeId ?? 0;
         ring.push({ id: event.id, ts: event.ts, nodeId }, now);
       }
-      if (fresh.length === 0) {
-        ring.prune(now);
-        return prev;
-      }
       ring.prune(now);
-      const cutoff = now - LIVE_TRAFFIC_OBSERVATION_MAX_AGE_MS;
-      return [...prev, ...fresh].filter((event) => event.ts >= cutoff).sort((a, b) => a.ts - b.ts);
+      return next;
     });
   }, [active, liveEvents]);
 

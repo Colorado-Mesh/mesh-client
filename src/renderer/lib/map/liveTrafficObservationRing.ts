@@ -6,8 +6,8 @@
 import { MS_PER_HOUR } from '@/shared/timeConstants';
 
 export const LIVE_TRAFFIC_OBSERVATION_MAX_AGE_MS = 24 * MS_PER_HOUR;
-/** Hard cap so a busy mesh cannot grow without bound in one session. */
-const LIVE_TRAFFIC_OBSERVATION_MAX_COUNT = 20_000;
+/** Hard cap so a busy/hostile feed cannot grow session buffers without bound. */
+export const LIVE_TRAFFIC_OBSERVATION_MAX_COUNT = 20_000;
 
 export interface LiveTrafficObservationRow {
   id: string;
