@@ -21,9 +21,13 @@ vi.mock('leaflet', () => ({
   },
 }));
 
-vi.mock('lucide-react-motion', () => ({
-  CarFront: () => <span aria-hidden />,
-}));
+vi.mock('lucide-react-motion', async (importOriginal) => {
+  const actual = await importOriginal<object>();
+  return {
+    ...actual,
+    CarFront: () => <span aria-hidden />,
+  };
+});
 
 vi.mock('./WardriveTrackLayer', () => ({
   WardriveTrackLayer: () => null,

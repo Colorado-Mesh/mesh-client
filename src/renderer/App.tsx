@@ -299,6 +299,7 @@ import {
   GamesPanel,
   IncidentPanel,
   MapPanel,
+  MessageStatsCharts,
   ModulePanel,
   NomadNetworkPanel,
   PacketDistributionPanel,
@@ -8762,6 +8763,9 @@ function AppContent() {
                                   !capabilities.modulesTabUsesRepeatersLabel && (
                                     <ChannelUtilizationChart nodes={nodesForUi} />
                                   )}
+                                <MessageStatsCharts
+                                  messages={selectByProtocol(uiMessagesByProtocol, protocol)}
+                                />
                               </div>
                             </Suspense>
                           </ErrorBoundary>

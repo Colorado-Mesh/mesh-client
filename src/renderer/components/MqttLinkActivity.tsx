@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useMqttLinkStats } from '../hooks/useMqttLinkStats';
 import { summarizeMqttActivity } from '../lib/mqttLinkActivity';
 import type { MeshProtocol } from '../lib/types';
+import { MqttRateChart } from './charts/MqttRateChart';
+import { PersistedCollapsible } from './ui/PersistedCollapsible';
 
 /** Live RX/TX publish counts, TLS state, and a zero-RX hint for one MQTT session. */
 export function MqttLinkActivity({
@@ -22,9 +24,11 @@ export function MqttLinkActivity({
   compact?: boolean;
 }) {
   const { t } = useTranslation();
-  const reading = useMqttLinkStats({ protocol, connectionId, active });
+  const { reading, rateSamples } = useMqttLinkStats({ protocol, connectionId, active });
   if (!reading) return null;
   const summary = summarizeMqttActivity(reading.stats, reading.readAt, t, { expectsInbound });
+  // Compact feed rows stay a single line; the rate chart is the full activity block only.
+  const showRate = !compact && rateSamples.length > 0;
   return (
     <div
       className={compact ? 'mt-0.5' : 'space-y-1'}
@@ -37,6 +41,15 @@ export function MqttLinkActivity({
         <p role="status" className="text-xs text-orange-400">
           {t('connectionPanel.mqttActivity.zeroRxAdvisory')}
         </p>
+      ) : null}
+      {showRate ? (
+        <PersistedCollapsible
+          sectionId="mqtt.rate"
+          title={t('charts.mqttRateTitle')}
+          className="mt-1"
+        >
+          <MqttRateChart samples={rateSamples} />
+        </PersistedCollapsible>
       ) : null}
     </div>
   );

@@ -11,6 +11,7 @@ import {
   YAxis,
 } from 'recharts';
 
+import { useChartTheme } from '@/renderer/lib/charts';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { resolveIdentityIdForProtocol } from '@/renderer/lib/identityByProtocol';
 import { getIdentityNode } from '@/renderer/lib/identityStoreReads';
@@ -23,6 +24,8 @@ import {
 } from '@/renderer/stores/cayenneTelemetryStore';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
+
+import { PersistedCollapsible } from './ui/PersistedCollapsible';
 
 const SERIES_COLORS = ['#3b82f6', '#8b5cf6', '#f97316', '#22c55e', '#ef4444', '#eab308'] as const;
 const EMPTY_NODES: ReadonlyMap<number, CayenneNodeTelemetry> = new Map();
@@ -49,6 +52,7 @@ function seriesLabel(series: CayenneSeries): string {
 export default function CayenneTelemetrySection({ capabilities }: Props) {
   const { t } = useTranslation();
   const use24HourTime = useTimeFormatStore((s) => s.use24HourTime);
+  const { theme, tooltip, tick } = useChartTheme();
   const identityId = useIdentityStore((s) =>
     resolveIdentityIdForProtocol(s.identities, s.activeIdentityId, 'meshtastic'),
   );
@@ -118,46 +122,41 @@ export default function CayenneTelemetrySection({ capabilities }: Props) {
         });
         const unit = seriesList[0]?.unit ?? '';
         return (
-          <div key={kind} className="bg-deep-black rounded-lg p-4" data-testid={`cayenne-${kind}`}>
-            <h4 className="text-muted mb-3 text-sm font-medium">
-              {kindLabel}
-              {unit ? ` (${unit})` : ''}
-            </h4>
-            <div
-              role="img"
-              aria-label={t('telemetryPanel.cayenne.chartAria', {
-                kind: kindLabel,
-                count: data.length,
-              })}
+          <div key={kind} data-testid={`cayenne-${kind}`}>
+            <PersistedCollapsible
+              sectionId={`cayenne.${kind}`}
+              title={unit ? `${kindLabel} (${unit})` : kindLabel}
             >
-              <ResponsiveContainer width="100%" height={200}>
-                <LineChart data={data}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#364156" />
-                  <XAxis dataKey="time" stroke="#65738c" tick={{ fontSize: 11 }} />
-                  <YAxis stroke="#65738c" tick={{ fontSize: 11 }} />
-                  <Tooltip
-                    contentStyle={{
-                      background: '#19212d',
-                      border: '1px solid #364156',
-                      borderRadius: '8px',
-                    }}
-                  />
-                  {seriesList.length > 1 && <Legend />}
-                  {seriesList.map((s, i) => (
-                    <Line
-                      key={s.key}
-                      type="monotone"
-                      dataKey={s.key}
-                      name={seriesLabel(s)}
-                      stroke={SERIES_COLORS[i % SERIES_COLORS.length]}
-                      strokeWidth={2}
-                      dot={false}
-                      connectNulls
-                    />
-                  ))}
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+              <div
+                role="img"
+                aria-label={t('telemetryPanel.cayenne.chartAria', {
+                  kind: kindLabel,
+                  count: data.length,
+                })}
+              >
+                <ResponsiveContainer width="100%" height={200}>
+                  <LineChart data={data}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={theme.border} />
+                    <XAxis dataKey="time" stroke={theme.muted} tick={tick} />
+                    <YAxis stroke={theme.muted} tick={tick} />
+                    <Tooltip {...tooltip} />
+                    {seriesList.length > 1 && <Legend />}
+                    {seriesList.map((s, i) => (
+                      <Line
+                        key={s.key}
+                        type="monotone"
+                        dataKey={s.key}
+                        name={seriesLabel(s)}
+                        stroke={SERIES_COLORS[i % SERIES_COLORS.length]}
+                        strokeWidth={2}
+                        dot={false}
+                        connectNulls
+                      />
+                    ))}
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </PersistedCollapsible>
           </div>
         );
       })}
@@ -172,12 +171,13 @@ function CayenneGpsRow({ label, series }: { label: string; series: CayenneSeries
   const lon = latest('lon');
   const alt = latest('alt');
   return (
-    <div className="bg-deep-black text-ink-300 rounded-lg p-4 text-sm" data-testid="cayenne-gps">
-      <h4 className="text-muted mb-1 text-sm font-medium">{label}</h4>
-      <span className="font-mono">
-        {lat?.toFixed(4) ?? '—'}, {lon?.toFixed(4) ?? '—'}
-        {alt !== undefined ? ` · ${alt.toFixed(1)} m` : ''}
-      </span>
+    <div data-testid="cayenne-gps">
+      <PersistedCollapsible sectionId="cayenne.gps" title={label}>
+        <span className="text-ink-300 font-mono text-sm">
+          {lat?.toFixed(4) ?? '—'}, {lon?.toFixed(4) ?? '—'}
+          {alt !== undefined ? ` · ${alt.toFixed(1)} m` : ''}
+        </span>
+      </PersistedCollapsible>
     </div>
   );
 }

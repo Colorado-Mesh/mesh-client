@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 
+import { useChartTheme } from '@/renderer/lib/charts';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { formatRelativeOrIsoDate } from '@/renderer/lib/formatRelativeOrIsoDate';
@@ -70,6 +71,7 @@ import { ReticulumDiagnosticsSection } from './ReticulumDiagnosticsSection';
 import SetLocationCard from './SetLocationCard';
 import { CopyButton } from './ui/CopyButton';
 import { INPUT_BOX_CLASS } from './ui/formClasses';
+import { PersistedCollapsible } from './ui/PersistedCollapsible';
 import { SettingsSection } from './ui/SettingsSection';
 
 function isForeignLoraRfRow(r: DiagnosticRow): boolean {
@@ -657,6 +659,7 @@ export default function DiagnosticsPanel({
   const { t } = useTranslation();
   const locationTrust = useLocationTrust(ourPosition);
   const use24HourTime = useTimeFormatStore((s) => s.use24HourTime);
+  const { theme, tooltip, tick } = useChartTheme();
   const formatRowTime = useCallback(
     (ts: number) => {
       if (!ts) return t('common.emDash');
@@ -1236,49 +1239,39 @@ export default function DiagnosticsPanel({
                 }));
               if (chartData.length < 2) return null;
               return (
-                <div className="border-ink-700/60 bg-ink-800/40 mb-4 rounded-lg border p-4">
-                  <h3 className="text-ink-200 mb-3 text-sm font-semibold">
-                    {t('diagnosticsPanel.cuHistoryHeading')}
-                  </h3>
+                <PersistedCollapsible
+                  className="mb-4"
+                  sectionId="diagnostics.cu"
+                  title={t('diagnosticsPanel.cuHistoryHeading')}
+                >
                   <ResponsiveContainer height={140} width="100%">
                     <LineChart data={chartData} margin={{ top: 2, right: 8, left: -20, bottom: 0 }}>
-                      <CartesianGrid stroke="#364156" strokeDasharray="3 3" vertical={false} />
+                      <CartesianGrid stroke={theme.border} strokeDasharray="3 3" vertical={false} />
                       <XAxis
                         dataKey="time"
                         interval="preserveStartEnd"
-                        tick={{ fill: '#93a0b7', fontSize: 10 }}
+                        tick={tick}
                         tickLine={false}
                       />
-                      <YAxis
-                        domain={[0, 100]}
-                        tick={{ fill: '#93a0b7', fontSize: 10 }}
-                        tickLine={false}
-                        unit="%"
-                      />
+                      <YAxis domain={[0, 100]} tick={tick} tickLine={false} unit="%" />
                       <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#212d40',
-                          border: '1px solid #364156',
-                          borderRadius: '6px',
-                          fontSize: '12px',
-                        }}
+                        {...tooltip}
                         formatter={(v) => [`${v}%`, t('diagnosticsPanel.cuHistoryTooltipLabel')]}
-                        labelStyle={{ color: '#93a0b7' }}
                       />
                       <Line
                         dataKey="cu"
                         dot={false}
                         isAnimationActive={false}
-                        stroke="#34d399"
+                        stroke={theme.success}
                         strokeWidth={1.5}
                         type="monotone"
                       />
                     </LineChart>
                   </ResponsiveContainer>
-                  <p className="text-2xs text-muted mt-2">
+                  <p className="text-2xs text-muted">
                     {t('diagnosticsPanel.cuHistoryPersistedHint')}
                   </p>
-                </div>
+                </PersistedCollapsible>
               );
             })()}
         </>

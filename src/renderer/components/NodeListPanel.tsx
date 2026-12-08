@@ -111,6 +111,9 @@ import { useCoordFormatStore } from '../stores/coordFormatStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
 import { usePositionHistoryStore } from '../stores/positionHistoryStore';
 import { BotBadge } from './BotBadge';
+import { ListInsightsToggle } from './charts/ListInsightsToggle';
+import { ListWithInsights } from './charts/ListWithInsights';
+import { NodeListInsights } from './charts/NodeListInsights';
 import ScanQrDisclosure from './ScanQrDisclosure';
 import SignalBars from './SignalBars';
 import { useToast } from './Toast';
@@ -1016,1080 +1019,1137 @@ function NodeListPanel({
   );
 
   return (
-    <div data-panel-anchor="Nodes" className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="text-ink-200 text-base font-semibold">{listHeading}</h2>
-        <SegmentedControl
-          aria-label={t('nodeListPanel.listViewAria')}
-          value={listTab}
-          onChange={setListTab}
-          options={[
-            { value: 'all', label: t('nodeListPanel.tabAll') },
-            { value: 'history', label: t('nodeListPanel.tabHistory') },
-          ]}
-        />
-        <span data-list-count="" className="text-muted font-mono text-sm">
-          ({headerCountLabel})
-        </span>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <DocsSiteLink href={panelDocsUrl('nodes', mode)} />
-          {mode === 'meshcore' && meshcoreShowRefreshControl && onRefreshContacts ? (
-            <Button
-              size="sm"
-              onClick={() => {
-                void handleRefreshContacts();
-              }}
-              disabled={refreshLoading}
-              data-setting-anchor="nodes.contacts.refresh"
-              aria-label={t('nodeListPanel.refreshContacts')}
-              icon={
-                refreshLoading ? (
-                  smallSpinner
-                ) : (
-                  <RefreshCw aria-hidden className={ICON_SM_PLUS} size={14} />
-                )
-              }
-            >
-              {t('nodeListPanel.buttonRefresh')}
-            </Button>
-          ) : null}
-          {(mode === 'meshcore' || mode === 'meshcom') && onImportContacts ? (
-            <Button
-              size="sm"
-              onClick={handleImport}
-              data-setting-anchor="nodes.contacts.import"
-              disabled={importLoading}
-              icon={
-                importLoading ? (
-                  smallSpinner
-                ) : (
-                  <Upload aria-hidden className={ICON_SM_PLUS} size={14} />
-                )
-              }
-            >
-              {t('nodeListPanel.buttonImportContacts')}
-            </Button>
-          ) : null}
-          {capabilities.hasContactImportExport && onImportContactFromQr ? (
-            <ScanQrDisclosure
-              triggerStyle="toolbar"
-              anchorId="nodes.contacts.scanQr"
-              label={t('qrIngest.scanContactQr')}
-              triggerAriaLabel={t('qrIngest.scanContactQrAria')}
-              onDecoded={async (text) => {
-                const result = await onImportContactFromQr(text);
-                if (result.kind === 'channel' && result.channel) {
-                  requestOpenSetting({ slot: 'Radio', id: 'radio.channels.meshcoreScan' });
-                  const outcome = await offerMeshcoreChannelQr(result.channel);
-                  if (outcome === 'alreadyPending') {
-                    addToast(t('qrIngest.meshcoreChannelAlreadyPending'), 'info');
-                    return;
-                  }
-                  if (outcome === 'rejected') {
-                    addToast(t('qrIngest.meshcoreChannelImportFailed'), 'error');
-                    return;
-                  }
-                  if (outcome === 'deferred') {
-                    addToast(t('qrIngest.meshcoreChannelPending'), 'info');
-                  }
-                  return;
-                }
-                addToast(t(result.toastKey), result.ok ? 'success' : 'error');
-              }}
+    <ListWithInsights
+      detailPaneOpen={selectedNodeId != null}
+      insights={
+        <NodeListInsights nodes={baseNodeList} statusCounts={statusCounts} nowMs={statusNowMs} />
+      }
+      list={
+        <div data-panel-anchor="Nodes" className="flex h-full min-h-0 flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h2 className="text-ink-200 text-base font-semibold">{listHeading}</h2>
+            <SegmentedControl
+              aria-label={t('nodeListPanel.listViewAria')}
+              value={listTab}
+              onChange={setListTab}
+              options={[
+                { value: 'all', label: t('nodeListPanel.tabAll') },
+                { value: 'history', label: t('nodeListPanel.tabHistory') },
+              ]}
             />
-          ) : null}
-          <LabeledMenuButton
-            size="sm"
-            label={t('nodeListPanel.buttonExport')}
-            icon={<Download aria-hidden className={ICON_SM_PLUS} size={14} />}
-            menuLabel={t('nodeListPanel.exportMenuLabel')}
-            entries={[
-              { id: 'json', label: t('nodeListPanel.buttonExportJson'), onSelect: exportJson },
-              { id: 'csv', label: t('nodeListPanel.buttonExportCsv'), onSelect: exportCsv },
-            ]}
-          />
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div
-          data-setting-anchor="nodes.filters.searchContacts"
-          className="relative w-full max-w-[18rem] min-w-[10rem] flex-1"
-        >
-          <Search
-            aria-hidden
-            className={`${ICON_MD} text-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2`}
-            size={16}
-          />
-          <input
-            type="search"
-            data-setting-anchor="nodes.filters.searchNodes"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-            }}
-            placeholder={
-              mode === 'meshcore'
-                ? t('nodeListPanel.searchContactsPlaceholder')
-                : t('nodeListPanel.searchNodesPlaceholder')
-            }
-            aria-label={
-              mode === 'meshcore'
-                ? t('nodeListPanel.searchContactsAria')
-                : t('nodeListPanel.searchNodesAria')
-            }
-            className={`${INPUT_CLASS} pl-8`}
-          />
-        </div>
-        <SegmentedControl
-          aria-label={t('nodeListPanel.statusFilterAria')}
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={[
-            {
-              value: 'all',
-              label: t('nodeListPanel.statusFilterAll'),
-              count: baseNodeList.length,
-            },
-            {
-              value: 'online',
-              label: t('nodeListPanel.statusOnline'),
-              count: statusCounts.online,
-              dot: 'ok',
-            },
-            {
-              value: 'stale',
-              label: t('nodeListPanel.statusStale'),
-              count: statusCounts.stale,
-              dot: 'idle',
-            },
-            {
-              value: 'offline',
-              label: t('nodeListPanel.statusOffline'),
-              count: statusCounts.offline,
-              dot: 'off',
-            },
-          ]}
-        />
-        {listTab === 'all' && contactGroupsEnabled && onManageGroups && (
-          <div className="flex min-w-[12rem] items-center gap-1.5">
-            <select
-              data-setting-anchor="nodes.filters.contactGroup"
-              value={selectedGroupId ?? ''}
-              onChange={(e) => {
-                const val = e.target.value;
-                onGroupChange?.(val === '' ? null : Number(val));
-              }}
-              aria-label={t('nodeListPanel.filterByContactGroup')}
-              className={SELECT_CLASS}
-            >
-              <option value="">
-                {mode === 'meshcore'
-                  ? t('nodeListPanel.filterOptionAllContacts')
-                  : t('nodeListPanel.filterOptionAllNodes')}
-              </option>
-              {mode === 'meshcore'
-                ? BUILTIN_TYPE_FILTERS.map((f) => (
-                    <option key={f.group_id} value={f.group_id}>
-                      {t('nodeListPanel.filterTypePrefix', { label: t(f.typeKey) })}
-                    </option>
-                  ))
-                : MESHTASTIC_BUILTIN_CONTACT_GROUP_FILTERS.map((f) => (
-                    <option key={f.group_id} value={f.group_id}>
-                      {f.label}
-                    </option>
-                  ))}
-              {groups?.map((g) => (
-                <option key={g.group_id} value={g.group_id}>
-                  {t('nodeListPanel.filterGroupPrefix', {
-                    name: g.name,
-                    count: g.member_count,
-                  })}
-                </option>
-              ))}
-            </select>
-            <IconButton
-              onClick={onManageGroups}
-              data-setting-anchor="nodes.filters.manageGroups"
-              aria-label={t('nodeListPanel.manageContactGroups')}
-              title={t('nodeListPanel.manageGroups')}
-              icon={<Settings aria-hidden className={ICON_MD} size={16} />}
-            />
-          </div>
-        )}
-      </div>
-      {mode === 'meshcore' && (
-        <p className="text-muted max-w-2xl text-xs">{t('nodeListPanel.meshcoreImportedHint')}</p>
-      )}
-      {mode === 'meshcore' && summary.isWarning && (
-        <div className={`shrink-0 ${summary.isCritical ? NOTICE_CLASS.error : NOTICE_CLASS.warn}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {t('nodeDetailModal.radioCapacityTitle', {
-                current: contactCount ?? '?',
-                max: summary.max,
-              })}
+            <span data-list-count="" className="text-muted font-mono text-sm">
+              ({headerCountLabel})
             </span>
-            {contactCount !== null && contactCount > 0 ? (
-              offloadLoading ? (
-                <div
-                  className="flex items-center gap-2"
-                  role="status"
-                  aria-live="polite"
-                  aria-label={t('radioPanel.offloading')}
-                >
-                  <span className="inline-block h-3 w-3 animate-spin rounded-full border border-orange-300 border-t-transparent" />
-                  <span>
-                    {offloadProgress?.phase === 'removing' && offloadProgress.total > 0
-                      ? t('radioPanel.offloadingProgress', {
-                          current: offloadProgress.current,
-                          total: offloadProgress.total,
-                        })
-                      : t('radioPanel.offloading')}
-                  </span>
-                  <Button size="sm" onClick={cancelOffload} aria-label={t('common.cancel')}>
-                    {t('common.cancel')}
-                  </Button>
-                </div>
-              ) : (
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <ListInsightsToggle />
+              <DocsSiteLink href={panelDocsUrl('nodes', mode)} />
+              {mode === 'meshcore' && meshcoreShowRefreshControl && onRefreshContacts ? (
                 <Button
                   size="sm"
                   onClick={() => {
-                    void handleOffloadContacts();
+                    void handleRefreshContacts();
                   }}
-                  aria-label={t('radioPanel.offloadContacts')}
-                  data-setting-anchor="nodes.contacts.offload"
+                  disabled={refreshLoading}
+                  data-setting-anchor="nodes.contacts.refresh"
+                  aria-label={t('nodeListPanel.refreshContacts')}
+                  icon={
+                    refreshLoading ? (
+                      smallSpinner
+                    ) : (
+                      <RefreshCw aria-hidden className={ICON_SM_PLUS} size={14} />
+                    )
+                  }
                 >
-                  {t('radioPanel.offloadContacts')}
+                  {t('nodeListPanel.buttonRefresh')}
                 </Button>
-              )
-            ) : null}
+              ) : null}
+              {(mode === 'meshcore' || mode === 'meshcom') && onImportContacts ? (
+                <Button
+                  size="sm"
+                  onClick={handleImport}
+                  data-setting-anchor="nodes.contacts.import"
+                  disabled={importLoading}
+                  icon={
+                    importLoading ? (
+                      smallSpinner
+                    ) : (
+                      <Upload aria-hidden className={ICON_SM_PLUS} size={14} />
+                    )
+                  }
+                >
+                  {t('nodeListPanel.buttonImportContacts')}
+                </Button>
+              ) : null}
+              {capabilities.hasContactImportExport && onImportContactFromQr ? (
+                <ScanQrDisclosure
+                  triggerStyle="toolbar"
+                  anchorId="nodes.contacts.scanQr"
+                  label={t('qrIngest.scanContactQr')}
+                  triggerAriaLabel={t('qrIngest.scanContactQrAria')}
+                  onDecoded={async (text) => {
+                    const result = await onImportContactFromQr(text);
+                    if (result.kind === 'channel' && result.channel) {
+                      requestOpenSetting({ slot: 'Radio', id: 'radio.channels.meshcoreScan' });
+                      const outcome = await offerMeshcoreChannelQr(result.channel);
+                      if (outcome === 'alreadyPending') {
+                        addToast(t('qrIngest.meshcoreChannelAlreadyPending'), 'info');
+                        return;
+                      }
+                      if (outcome === 'rejected') {
+                        addToast(t('qrIngest.meshcoreChannelImportFailed'), 'error');
+                        return;
+                      }
+                      if (outcome === 'deferred') {
+                        addToast(t('qrIngest.meshcoreChannelPending'), 'info');
+                      }
+                      return;
+                    }
+                    addToast(t(result.toastKey), result.ok ? 'success' : 'error');
+                  }}
+                />
+              ) : null}
+              <LabeledMenuButton
+                size="sm"
+                label={t('nodeListPanel.buttonExport')}
+                icon={<Download aria-hidden className={ICON_SM_PLUS} size={14} />}
+                menuLabel={t('nodeListPanel.exportMenuLabel')}
+                entries={[
+                  { id: 'json', label: t('nodeListPanel.buttonExportJson'), onSelect: exportJson },
+                  { id: 'csv', label: t('nodeListPanel.buttonExportCsv'), onSelect: exportCsv },
+                ]}
+              />
+            </div>
           </div>
-        </div>
-      )}
 
-      {/* Distance filter status */}
-      {filterStatus === 'no-gps' && (
-        <div className={`shrink-0 ${NOTICE_CLASS.warn}`}>
-          {t('nodeListPanel.distanceFilterNoGpsBanner')}
-        </div>
-      )}
-      {filterStatus !== null && filterStatus !== 'no-gps' && filterStatus.hidden > 0 && (
-        <div className={`shrink-0 ${NOTICE_CLASS.info}`}>
-          {t('nodeListPanel.distanceFilterActiveBanner', {
-            count: filterStatus.hidden,
-            maxDistance: locationFilter.maxDistance,
-            unit:
-              locationFilter.unit === 'miles'
-                ? t('appPanel.distanceUnitMiles')
-                : t('appPanel.distanceUnitKm'),
-          })}
-        </div>
-      )}
-      {showPartialHydrateNote && dbNodeCount != null ? (
-        <div className={`flex shrink-0 flex-wrap items-center gap-2 ${NOTICE_CLASS.info}`}>
-          <span>
-            {t('nodeListPanel.partialHydrateBanner', {
-              loaded: nodes.size,
-              total: dbNodeCount,
-            })}
-          </span>
-          <Button
-            size="sm"
-            onClick={() => {
-              void handleLoadOlderNodes();
-            }}
-            disabled={loadOlderLoading}
-            data-setting-anchor="nodes.hydrate.loadOlder"
-            aria-label={t('nodeListPanel.loadOlderNodes')}
-            icon={
-              loadOlderLoading ? (
-                smallSpinner
-              ) : (
-                <Download aria-hidden className={ICON_SM_PLUS} size={14} />
-              )
-            }
-          >
-            {t('nodeListPanel.buttonLoadOlderNodes')}
-          </Button>
-        </div>
-      ) : null}
-
-      <div
-        ref={nodeTableScrollRef}
-        className="bg-deep-black border-ink-800 min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border"
-      >
-        <table
-          style={{ minWidth: contactsLayout ? '1000px' : '1600px' }}
-          className="text-sm whitespace-nowrap"
-        >
-          <caption className="sr-only">{t('nodeListPanel.tableCaptionMeshNodes')}</caption>
-          <thead>
-            <tr className="bg-deep-black text-muted border-ink-800 sticky top-0 z-10 border-b text-left text-xs whitespace-nowrap">
-              <th scope="col" className="w-16 px-3 py-2">
-                {t('nodeListPanel.columnHealth')}
-              </th>
-              <th scope="col" className="w-8 px-2 py-2" title={t('nodeListPanel.favoritesColumn')}>
-                <span className="sr-only">{t('nodeListPanel.columnFavorite')}</span>
-                <Star
-                  aria-hidden
-                  size={14}
-                  className={`${ICON_SM_PLUS} ${contactsLayout ? 'text-ink-400' : 'text-muted'}`}
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              data-setting-anchor="nodes.filters.searchContacts"
+              className="relative w-full max-w-[18rem] min-w-[10rem] flex-1"
+            >
+              <Search
+                aria-hidden
+                className={`${ICON_MD} text-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2`}
+                size={16}
+              />
+              <input
+                type="search"
+                data-setting-anchor="nodes.filters.searchNodes"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                }}
+                placeholder={
+                  mode === 'meshcore'
+                    ? t('nodeListPanel.searchContactsPlaceholder')
+                    : t('nodeListPanel.searchNodesPlaceholder')
+                }
+                aria-label={
+                  mode === 'meshcore'
+                    ? t('nodeListPanel.searchContactsAria')
+                    : t('nodeListPanel.searchNodesAria')
+                }
+                className={`${INPUT_CLASS} pl-8`}
+              />
+            </div>
+            <SegmentedControl
+              aria-label={t('nodeListPanel.statusFilterAria')}
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                {
+                  value: 'all',
+                  label: t('nodeListPanel.statusFilterAll'),
+                  count: baseNodeList.length,
+                },
+                {
+                  value: 'online',
+                  label: t('nodeListPanel.statusOnline'),
+                  count: statusCounts.online,
+                  dot: 'ok',
+                },
+                {
+                  value: 'stale',
+                  label: t('nodeListPanel.statusStale'),
+                  count: statusCounts.stale,
+                  dot: 'idle',
+                },
+                {
+                  value: 'offline',
+                  label: t('nodeListPanel.statusOffline'),
+                  count: statusCounts.offline,
+                  dot: 'off',
+                },
+              ]}
+            />
+            {listTab === 'all' && contactGroupsEnabled && onManageGroups && (
+              <div className="flex min-w-[12rem] items-center gap-1.5">
+                <select
+                  data-setting-anchor="nodes.filters.contactGroup"
+                  value={selectedGroupId ?? ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    onGroupChange?.(val === '' ? null : Number(val));
+                  }}
+                  aria-label={t('nodeListPanel.filterByContactGroup')}
+                  className={SELECT_CLASS}
+                >
+                  <option value="">
+                    {mode === 'meshcore'
+                      ? t('nodeListPanel.filterOptionAllContacts')
+                      : t('nodeListPanel.filterOptionAllNodes')}
+                  </option>
+                  {mode === 'meshcore'
+                    ? BUILTIN_TYPE_FILTERS.map((f) => (
+                        <option key={f.group_id} value={f.group_id}>
+                          {t('nodeListPanel.filterTypePrefix', { label: t(f.typeKey) })}
+                        </option>
+                      ))
+                    : MESHTASTIC_BUILTIN_CONTACT_GROUP_FILTERS.map((f) => (
+                        <option key={f.group_id} value={f.group_id}>
+                          {f.label}
+                        </option>
+                      ))}
+                  {groups?.map((g) => (
+                    <option key={g.group_id} value={g.group_id}>
+                      {t('nodeListPanel.filterGroupPrefix', {
+                        name: g.name,
+                        count: g.member_count,
+                      })}
+                    </option>
+                  ))}
+                </select>
+                <IconButton
+                  onClick={onManageGroups}
+                  data-setting-anchor="nodes.filters.manageGroups"
+                  aria-label={t('nodeListPanel.manageContactGroups')}
+                  title={t('nodeListPanel.manageGroups')}
+                  icon={<Settings aria-hidden className={ICON_MD} size={16} />}
                 />
-              </th>
-              {showNodeHexIdColumn && (
-                <th
-                  scope="col"
-                  aria-sort={
-                    sortField === 'node_id' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                  }
-                  className="hover:text-ink-200 cursor-pointer px-3 py-2 transition-colors select-none"
-                  onClick={() => {
-                    handleSort('node_id');
-                  }}
-                >
-                  {t('nodeListPanel.columnId')}{' '}
-                  <SortIcon field="node_id" sortField={sortField} sortAsc={sortAsc} />
-                </th>
-              )}
-              <th
-                scope="col"
-                aria-sort={
-                  sortField === 'long_name' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                }
-                className="hover:text-ink-200 cursor-pointer px-3 py-2 transition-colors select-none"
-                onClick={() => {
-                  handleSort('long_name');
-                }}
-              >
-                {t('nodeListPanel.columnLongName')}{' '}
-                <SortIcon field="long_name" sortField={sortField} sortAsc={sortAsc} />
-              </th>
-              {!contactsLayout && (
-                <th
-                  scope="col"
-                  aria-sort={
-                    sortField === 'short_name' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                  }
-                  className="hover:text-ink-200 cursor-pointer px-3 py-2 transition-colors select-none"
-                  onClick={() => {
-                    handleSort('short_name');
-                  }}
-                >
-                  {t('nodeListPanel.columnShort')}{' '}
-                  <SortIcon field="short_name" sortField={sortField} sortAsc={sortAsc} />
-                </th>
-              )}
-              <th
-                scope="col"
-                aria-sort={
-                  sortField === 'last_heard' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                }
-                className="hover:text-ink-200 cursor-pointer px-3 py-2 transition-colors select-none"
-                onClick={() => {
-                  handleSort('last_heard');
-                }}
-              >
-                {t('nodeListPanel.columnLastHeard')}{' '}
-                <SortIcon field="last_heard" sortField={sortField} sortAsc={sortAsc} />
-              </th>
-              {contactsLayout ? (
-                <th
-                  scope="col"
-                  aria-sort={
-                    sortField === 'hw_model' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                  }
-                  className="hover:text-ink-200 cursor-pointer px-3 py-2 transition-colors select-none"
-                  onClick={() => {
-                    handleSort('hw_model');
-                  }}
-                  title={
-                    mode === 'meshcom'
-                      ? t('nodeListPanel.meshcomHardwareType')
-                      : t('nodeListPanel.meshcoreContactType')
-                  }
-                >
-                  {t('nodeListPanel.columnType')}{' '}
-                  <SortIcon field="hw_model" sortField={sortField} sortAsc={sortAsc} />
-                </th>
-              ) : (
-                <th
-                  scope="col"
-                  aria-sort={sortField === 'role' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
-                  className="hover:text-ink-200 cursor-pointer px-3 py-2 transition-colors select-none"
-                  onClick={() => {
-                    handleSort('role');
-                  }}
-                >
-                  {t('nodeListPanel.columnRole')}{' '}
-                  <SortIcon field="role" sortField={sortField} sortAsc={sortAsc} />
-                </th>
-              )}
-              <th
-                scope="col"
-                aria-sort={
-                  sortField === 'hops_away' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                }
-                className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
-                onClick={() => {
-                  handleSort('hops_away');
-                }}
-              >
-                {t('nodeListPanel.columnHops')}{' '}
-                <SortIcon field="hops_away" sortField={sortField} sortAsc={sortAsc} />
-              </th>
-              {!contactsLayout && (
-                <th
-                  scope="col"
-                  aria-sort={
-                    sortField === 'via_mqtt' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                  }
-                  className="hover:text-ink-200 cursor-pointer px-3 py-2 text-center transition-colors select-none"
-                  onClick={() => {
-                    handleSort('via_mqtt');
-                  }}
-                >
-                  {t('nodeListPanel.columnMqtt')}{' '}
-                  <SortIcon field="via_mqtt" sortField={sortField} sortAsc={sortAsc} />
-                </th>
-              )}
-              <th
-                scope="col"
-                aria-sort={
-                  sortField === 'latitude' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                }
-                className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
-                onClick={() => {
-                  handleSort('latitude');
-                }}
-              >
-                {coordinateFormat === 'mgrs'
-                  ? t('nodeListPanel.columnMgrs')
-                  : t('nodeListPanel.columnLat')}{' '}
-                <SortIcon field="latitude" sortField={sortField} sortAsc={sortAsc} />
-              </th>
-              {coordinateFormat !== 'mgrs' && (
-                <th
-                  scope="col"
-                  aria-sort={
-                    sortField === 'longitude' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                  }
-                  className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
-                  onClick={() => {
-                    handleSort('longitude');
-                  }}
-                >
-                  {t('nodeListPanel.columnLon')}{' '}
-                  <SortIcon field="longitude" sortField={sortField} sortAsc={sortAsc} />
-                </th>
-              )}
-              <th
-                scope="col"
-                aria-sort={sortField === 'rssi' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
-                className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
-                onClick={() => {
-                  handleSort('rssi');
-                }}
-              >
-                {t('nodeListPanel.columnSignal')}{' '}
-                <SortIcon field="rssi" sortField={sortField} sortAsc={sortAsc} />
-              </th>
-              <th
-                scope="col"
-                aria-sort={sortField === 'snr' ? (sortAsc ? 'ascending' : 'descending') : 'none'}
-                className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
-                onClick={() => {
-                  handleSort('snr');
-                }}
-                title={t('nodeListPanel.snrTooltip')}
-              >
-                {t('nodeListPanel.columnSnr')}{' '}
-                <SortIcon field="snr" sortField={sortField} sortAsc={sortAsc} />
-              </th>
-              <th
-                scope="col"
-                aria-sort={
-                  sortField === 'battery' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                }
-                className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
-                onClick={() => {
-                  handleSort('battery');
-                }}
-              >
-                {t('nodeListPanel.columnBattery')}{' '}
-                <SortIcon field="battery" sortField={sortField} sortAsc={sortAsc} />
-              </th>
-              {!contactsLayout && (
-                <>
-                  <th
-                    scope="col"
-                    aria-sort={
-                      sortField === 'voltage' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                    }
-                    className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
-                    onClick={() => {
-                      handleSort('voltage');
-                    }}
-                  >
-                    {t('nodeListPanel.columnVoltage')}{' '}
-                    <SortIcon field="voltage" sortField={sortField} sortAsc={sortAsc} />
-                  </th>
-                  <th
-                    scope="col"
-                    aria-sort={
-                      sortField === 'channel_utilization'
-                        ? sortAsc
-                          ? 'ascending'
-                          : 'descending'
-                        : 'none'
-                    }
-                    className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
-                    onClick={() => {
-                      handleSort('channel_utilization');
-                    }}
-                  >
-                    {t('nodeListPanel.columnChUtil')}{' '}
-                    <SortIcon field="channel_utilization" sortField={sortField} sortAsc={sortAsc} />
-                  </th>
-                  <th
-                    scope="col"
-                    aria-sort={
-                      sortField === 'air_util_tx' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                    }
-                    className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
-                    onClick={() => {
-                      handleSort('air_util_tx');
-                    }}
-                  >
-                    {t('nodeListPanel.columnAirTx')}{' '}
-                    <SortIcon field="air_util_tx" sortField={sortField} sortAsc={sortAsc} />
-                  </th>
-                  <th
-                    scope="col"
-                    aria-sort={
-                      sortField === 'altitude' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                    }
-                    className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
-                    onClick={() => {
-                      handleSort('altitude');
-                    }}
-                  >
-                    {t('nodeListPanel.columnAlt')}{' '}
-                    <SortIcon field="altitude" sortField={sortField} sortAsc={sortAsc} />
-                  </th>
-                  <th
-                    scope="col"
-                    aria-sort={
-                      sortField === 'redundancy' ? (sortAsc ? 'ascending' : 'descending') : 'none'
-                    }
-                    className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
-                    onClick={() => {
-                      handleSort('redundancy');
-                    }}
-                    title={t('nodeListPanel.echoesTooltip')}
-                  >
-                    {t('nodeListPanel.columnRedund')}{' '}
-                    <SortIcon field="redundancy" sortField={sortField} sortAsc={sortAsc} />
-                  </th>
-                </>
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-ink-800 divide-y">
-            {shouldVirtualizeNodeRows &&
-            virtualNodeRows.length > 0 &&
-            virtualNodeRows[0].start > 0 ? (
-              <tr>
-                <td
-                  colSpan={nodeTableColSpan}
-                  style={{ height: virtualNodeRows[0].start, padding: 0, border: 0 }}
-                />
-              </tr>
-            ) : null}
-            {nodeList.length === 0 ? (
-              <tr>
-                <td colSpan={nodeTableColSpan} className="text-muted py-8 text-center">
-                  {searchQuery
-                    ? t('nodeListPanel.emptyNoSearchMatches')
-                    : listTab === 'history'
-                      ? t('nodeListPanel.emptyHistory')
-                      : t('nodeListPanel.emptyNoNodesYet')}
-                </td>
-              </tr>
-            ) : shouldVirtualizeNodeRows && virtualNodeRows.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={nodeTableColSpan}
-                  style={{
-                    height: nodeRowVirtualizer.getTotalSize() || nodeList.length * 44,
-                    padding: 0,
-                    border: 0,
-                  }}
-                />
-              </tr>
-            ) : (
-              <>
-                {rowsForRender.map((virtualRow) => {
-                  const node = nodeList[virtualRow.index];
-                  if (!node) return null;
-                  const isSelf = node.node_id === myNodeNum;
-                  const status = getNodeStatus(
-                    node.last_heard,
-                    nodeStaleThresholdMs,
-                    nodeOfflineThresholdMs,
-                  );
-                  const health = nodeHealthScore(node);
-                  const healthTier = nodeHealthTier(health.total);
-                  const isMqttOnlyDimmed = ignoreMqttEnabled && !!node.heard_via_mqtt_only;
-                  const isSelected = node.node_id === selectedNodeId;
-
-                  return (
-                    <tr
-                      key={node.node_id}
-                      data-index={shouldVirtualizeNodeRows ? virtualRow.index : undefined}
-                      ref={shouldVirtualizeNodeRows ? nodeRowVirtualizer.measureElement : undefined}
-                      onClick={() => {
-                        onNodeClick(node);
-                      }}
-                      data-selected={isSelected ? 'true' : undefined}
-                      className={`cursor-pointer transition-colors ${
-                        isSelected
-                          ? 'bg-sidebar-active-bg'
-                          : isSelf
-                            ? 'bg-brand-green/5 hover:bg-sidebar-active-bg/60'
-                            : 'hover:bg-sidebar-active-bg/60'
-                      }`}
+              </div>
+            )}
+          </div>
+          {mode === 'meshcore' && (
+            <p className="text-muted max-w-2xl text-xs">
+              {t('nodeListPanel.meshcoreImportedHint')}
+            </p>
+          )}
+          {mode === 'meshcore' && summary.isWarning && (
+            <div
+              className={`shrink-0 ${summary.isCritical ? NOTICE_CLASS.error : NOTICE_CLASS.warn}`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {t('nodeDetailModal.radioCapacityTitle', {
+                    current: contactCount ?? '?',
+                    max: summary.max,
+                  })}
+                </span>
+                {contactCount !== null && contactCount > 0 ? (
+                  offloadLoading ? (
+                    <div
+                      className="flex items-center gap-2"
+                      role="status"
+                      aria-live="polite"
+                      aria-label={t('radioPanel.offloading')}
                     >
-                      {/* Status indicator */}
-                      <td className="px-3 py-2">
-                        <div className="flex items-center gap-1">
-                          <span
-                            className="inline-flex"
-                            title={
-                              status === 'online'
-                                ? t('nodeListPanel.statusOnline')
-                                : status === 'stale'
-                                  ? t('nodeListPanel.statusStale')
-                                  : t('nodeListPanel.statusOffline')
-                            }
-                          >
-                            <StatusDot
-                              tone={
-                                status === 'online' ? 'ok' : status === 'stale' ? 'idle' : 'off'
-                              }
-                              label={
-                                status === 'online'
-                                  ? t('nodeListPanel.statusOnline')
-                                  : status === 'stale'
-                                    ? t('nodeListPanel.statusStale')
-                                    : t('nodeListPanel.statusOffline')
-                              }
-                            />
-                          </span>
-                          <span
-                            className={`text-3xs rounded px-1 leading-tight font-semibold ${
-                              healthTier === 'good'
-                                ? 'bg-green-900/60 text-green-400'
-                                : healthTier === 'warn'
-                                  ? 'bg-orange-900/60 text-orange-400'
-                                  : 'bg-red-900/60 text-red-400'
-                            }`}
-                            title={t('nodeListPanel.healthTooltip', {
-                              total: health.total,
-                              signal: health.signal,
-                              recency: health.recency,
-                              load: health.load,
-                              battery: health.battery,
-                            })}
-                            aria-label={t('nodeListPanel.healthAriaLabel', { total: health.total })}
-                          >
-                            {health.total}
-                          </span>
-                        </div>
-                      </td>
-                      {/* Favorite toggle */}
-                      <td
-                        className="px-2 py-2"
-                        onClick={(e) => {
-                          e.stopPropagation();
+                      <span className="inline-block h-3 w-3 animate-spin rounded-full border border-orange-300 border-t-transparent" />
+                      <span>
+                        {offloadProgress?.phase === 'removing' && offloadProgress.total > 0
+                          ? t('radioPanel.offloadingProgress', {
+                              current: offloadProgress.current,
+                              total: offloadProgress.total,
+                            })
+                          : t('radioPanel.offloading')}
+                      </span>
+                      <Button size="sm" onClick={cancelOffload} aria-label={t('common.cancel')}>
+                        {t('common.cancel')}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        void handleOffloadContacts();
+                      }}
+                      aria-label={t('radioPanel.offloadContacts')}
+                      data-setting-anchor="nodes.contacts.offload"
+                    >
+                      {t('radioPanel.offloadContacts')}
+                    </Button>
+                  )
+                ) : null}
+              </div>
+            </div>
+          )}
+
+          {/* Distance filter status */}
+          {filterStatus === 'no-gps' && (
+            <div className={`shrink-0 ${NOTICE_CLASS.warn}`}>
+              {t('nodeListPanel.distanceFilterNoGpsBanner')}
+            </div>
+          )}
+          {filterStatus !== null && filterStatus !== 'no-gps' && filterStatus.hidden > 0 && (
+            <div className={`shrink-0 ${NOTICE_CLASS.info}`}>
+              {t('nodeListPanel.distanceFilterActiveBanner', {
+                count: filterStatus.hidden,
+                maxDistance: locationFilter.maxDistance,
+                unit:
+                  locationFilter.unit === 'miles'
+                    ? t('appPanel.distanceUnitMiles')
+                    : t('appPanel.distanceUnitKm'),
+              })}
+            </div>
+          )}
+          {showPartialHydrateNote && dbNodeCount != null ? (
+            <div className={`flex shrink-0 flex-wrap items-center gap-2 ${NOTICE_CLASS.info}`}>
+              <span>
+                {t('nodeListPanel.partialHydrateBanner', {
+                  loaded: nodes.size,
+                  total: dbNodeCount,
+                })}
+              </span>
+              <Button
+                size="sm"
+                onClick={() => {
+                  void handleLoadOlderNodes();
+                }}
+                disabled={loadOlderLoading}
+                data-setting-anchor="nodes.hydrate.loadOlder"
+                aria-label={t('nodeListPanel.loadOlderNodes')}
+                icon={
+                  loadOlderLoading ? (
+                    smallSpinner
+                  ) : (
+                    <Download aria-hidden className={ICON_SM_PLUS} size={14} />
+                  )
+                }
+              >
+                {t('nodeListPanel.buttonLoadOlderNodes')}
+              </Button>
+            </div>
+          ) : null}
+
+          <div
+            ref={nodeTableScrollRef}
+            className="bg-deep-black border-ink-800 min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border"
+          >
+            <table
+              style={{ minWidth: contactsLayout ? '1000px' : '1600px' }}
+              className="text-sm whitespace-nowrap"
+            >
+              <caption className="sr-only">{t('nodeListPanel.tableCaptionMeshNodes')}</caption>
+              <thead>
+                <tr className="bg-deep-black text-muted border-ink-800 sticky top-0 z-10 border-b text-left text-xs whitespace-nowrap">
+                  <th scope="col" className="w-16 px-3 py-2">
+                    {t('nodeListPanel.columnHealth')}
+                  </th>
+                  <th
+                    scope="col"
+                    className="w-8 px-2 py-2"
+                    title={t('nodeListPanel.favoritesColumn')}
+                  >
+                    <span className="sr-only">{t('nodeListPanel.columnFavorite')}</span>
+                    <Star
+                      aria-hidden
+                      size={14}
+                      className={`${ICON_SM_PLUS} ${contactsLayout ? 'text-ink-400' : 'text-muted'}`}
+                    />
+                  </th>
+                  {showNodeHexIdColumn && (
+                    <th
+                      scope="col"
+                      aria-sort={
+                        sortField === 'node_id' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                      }
+                      className="hover:text-ink-200 cursor-pointer px-3 py-2 transition-colors select-none"
+                      onClick={() => {
+                        handleSort('node_id');
+                      }}
+                    >
+                      {t('nodeListPanel.columnId')}{' '}
+                      <SortIcon field="node_id" sortField={sortField} sortAsc={sortAsc} />
+                    </th>
+                  )}
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortField === 'long_name' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                    }
+                    className="hover:text-ink-200 cursor-pointer px-3 py-2 transition-colors select-none"
+                    onClick={() => {
+                      handleSort('long_name');
+                    }}
+                  >
+                    {t('nodeListPanel.columnLongName')}{' '}
+                    <SortIcon field="long_name" sortField={sortField} sortAsc={sortAsc} />
+                  </th>
+                  {!contactsLayout && (
+                    <th
+                      scope="col"
+                      aria-sort={
+                        sortField === 'short_name' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                      }
+                      className="hover:text-ink-200 cursor-pointer px-3 py-2 transition-colors select-none"
+                      onClick={() => {
+                        handleSort('short_name');
+                      }}
+                    >
+                      {t('nodeListPanel.columnShort')}{' '}
+                      <SortIcon field="short_name" sortField={sortField} sortAsc={sortAsc} />
+                    </th>
+                  )}
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortField === 'last_heard' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                    }
+                    className="hover:text-ink-200 cursor-pointer px-3 py-2 transition-colors select-none"
+                    onClick={() => {
+                      handleSort('last_heard');
+                    }}
+                  >
+                    {t('nodeListPanel.columnLastHeard')}{' '}
+                    <SortIcon field="last_heard" sortField={sortField} sortAsc={sortAsc} />
+                  </th>
+                  {contactsLayout ? (
+                    <th
+                      scope="col"
+                      aria-sort={
+                        sortField === 'hw_model' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                      }
+                      className="hover:text-ink-200 cursor-pointer px-3 py-2 transition-colors select-none"
+                      onClick={() => {
+                        handleSort('hw_model');
+                      }}
+                      title={
+                        mode === 'meshcom'
+                          ? t('nodeListPanel.meshcomHardwareType')
+                          : t('nodeListPanel.meshcoreContactType')
+                      }
+                    >
+                      {t('nodeListPanel.columnType')}{' '}
+                      <SortIcon field="hw_model" sortField={sortField} sortAsc={sortAsc} />
+                    </th>
+                  ) : (
+                    <th
+                      scope="col"
+                      aria-sort={
+                        sortField === 'role' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                      }
+                      className="hover:text-ink-200 cursor-pointer px-3 py-2 transition-colors select-none"
+                      onClick={() => {
+                        handleSort('role');
+                      }}
+                    >
+                      {t('nodeListPanel.columnRole')}{' '}
+                      <SortIcon field="role" sortField={sortField} sortAsc={sortAsc} />
+                    </th>
+                  )}
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortField === 'hops_away' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                    }
+                    className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
+                    onClick={() => {
+                      handleSort('hops_away');
+                    }}
+                  >
+                    {t('nodeListPanel.columnHops')}{' '}
+                    <SortIcon field="hops_away" sortField={sortField} sortAsc={sortAsc} />
+                  </th>
+                  {!contactsLayout && (
+                    <th
+                      scope="col"
+                      aria-sort={
+                        sortField === 'via_mqtt' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                      }
+                      className="hover:text-ink-200 cursor-pointer px-3 py-2 text-center transition-colors select-none"
+                      onClick={() => {
+                        handleSort('via_mqtt');
+                      }}
+                    >
+                      {t('nodeListPanel.columnMqtt')}{' '}
+                      <SortIcon field="via_mqtt" sortField={sortField} sortAsc={sortAsc} />
+                    </th>
+                  )}
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortField === 'latitude' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                    }
+                    className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
+                    onClick={() => {
+                      handleSort('latitude');
+                    }}
+                  >
+                    {coordinateFormat === 'mgrs'
+                      ? t('nodeListPanel.columnMgrs')
+                      : t('nodeListPanel.columnLat')}{' '}
+                    <SortIcon field="latitude" sortField={sortField} sortAsc={sortAsc} />
+                  </th>
+                  {coordinateFormat !== 'mgrs' && (
+                    <th
+                      scope="col"
+                      aria-sort={
+                        sortField === 'longitude' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                      }
+                      className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
+                      onClick={() => {
+                        handleSort('longitude');
+                      }}
+                    >
+                      {t('nodeListPanel.columnLon')}{' '}
+                      <SortIcon field="longitude" sortField={sortField} sortAsc={sortAsc} />
+                    </th>
+                  )}
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortField === 'rssi' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                    }
+                    className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
+                    onClick={() => {
+                      handleSort('rssi');
+                    }}
+                  >
+                    {t('nodeListPanel.columnSignal')}{' '}
+                    <SortIcon field="rssi" sortField={sortField} sortAsc={sortAsc} />
+                  </th>
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortField === 'snr' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                    }
+                    className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
+                    onClick={() => {
+                      handleSort('snr');
+                    }}
+                    title={t('nodeListPanel.snrTooltip')}
+                  >
+                    {t('nodeListPanel.columnSnr')}{' '}
+                    <SortIcon field="snr" sortField={sortField} sortAsc={sortAsc} />
+                  </th>
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortField === 'battery' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                    }
+                    className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
+                    onClick={() => {
+                      handleSort('battery');
+                    }}
+                  >
+                    {t('nodeListPanel.columnBattery')}{' '}
+                    <SortIcon field="battery" sortField={sortField} sortAsc={sortAsc} />
+                  </th>
+                  {!contactsLayout && (
+                    <>
+                      <th
+                        scope="col"
+                        aria-sort={
+                          sortField === 'voltage' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                        }
+                        className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
+                        onClick={() => {
+                          handleSort('voltage');
                         }}
                       >
-                        {!isSelf && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onToggleFavorite(node.node_id, !node.favorited);
-                            }}
-                            aria-label={
-                              node.favorited
-                                ? t('nodeListPanel.removeFromFavorites')
-                                : t('nodeListPanel.addToFavorites')
-                            }
-                            aria-pressed={node.favorited}
-                            title={
-                              node.favorited
-                                ? t('nodeListPanel.removeFromFavorites')
-                                : t('nodeListPanel.addToFavorites')
-                            }
-                          >
-                            <Star
-                              aria-hidden
-                              size={16}
-                              className={`${ICON_MD} ${
-                                node.favorited
-                                  ? 'fill-current text-yellow-400'
-                                  : contactsLayout
-                                    ? 'text-ink-400 hover:text-yellow-400'
-                                    : 'text-muted hover:text-yellow-400'
-                              }`}
-                            />
-                          </button>
-                        )}
-                      </td>
-                      {showNodeHexIdColumn && (
-                        <td className="text-muted px-3 py-2 font-mono text-xs">
-                          {formatMeshtasticNodeId(node.node_id)}
-                        </td>
-                      )}
-                      <td
-                        className={`px-3 py-2 ${isSelf ? 'text-bright-green font-medium' : 'text-ink-200'} ${isMqttOnlyDimmed ? 'line-through' : ''}`}
+                        {t('nodeListPanel.columnVoltage')}{' '}
+                        <SortIcon field="voltage" sortField={sortField} sortAsc={sortAsc} />
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={
+                          sortField === 'channel_utilization'
+                            ? sortAsc
+                              ? 'ascending'
+                              : 'descending'
+                            : 'none'
+                        }
+                        className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
+                        onClick={() => {
+                          handleSort('channel_utilization');
+                        }}
                       >
-                        <div className="flex min-w-0 flex-col gap-0.5">
-                          <span className="inline-flex min-w-0 items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onNodeClick(node);
-                              }}
-                              aria-current={isSelected ? 'true' : undefined}
-                              className={`focus-visible:outline-brand-green rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                                contactsLayout ? 'break-words whitespace-normal' : 'truncate'
-                              }`}
-                            >
-                              {mode === 'meshcore'
-                                ? meshcoreContactDisplayName(node.node_id, node.long_name)
-                                : node.long_name || '-'}
-                            </button>
-                            {isSelf && (
-                              <span
-                                className="bg-brand-green/12 text-bright-green text-label shrink-0 rounded px-1.5 py-px font-medium"
-                                title={t('nodeListPanel.yourNodeTooltip')}
-                              >
-                                {t('nodeListPanel.youBadge')}
-                              </span>
-                            )}
-                            {!isSelf && botSenders.has(node.node_id) && <BotBadge />}
-                            {mode === 'meshcore' &&
-                              meshcorePublicKeyHexByNodeId?.has(node.node_id) && (
-                                <span
-                                  role="img"
-                                  className="text-muted shrink-0"
-                                  aria-label={t('nodeListPanel.hasPublicKeyTitle')}
-                                  title={t('nodeListPanel.hasPublicKeyTitle')}
-                                >
-                                  <KeyRound aria-hidden className={ICON_SM_PLUS} size={14} />
-                                </span>
-                              )}
-                            {!isSelf &&
-                              (() => {
-                                const routingRow = getRoutingRowForNode(
-                                  protocolDiagnosticRows,
-                                  node.node_id,
-                                );
-                                if (!routingRow) return null;
-                                const routingDesc = translateRoutingRowDescription(t, routingRow);
-                                return (
-                                  <span role="img" title={routingDesc} aria-label={routingDesc}>
-                                    <TriangleAlert
-                                      aria-hidden
-                                      className={`h-4 w-4 shrink-0 ${
-                                        routingRow.severity === 'error'
-                                          ? 'text-red-400'
-                                          : routingRow.severity === 'info'
-                                            ? 'text-indigo-400'
-                                            : 'text-orange-400'
-                                      }`}
-                                      trigger={iconTrigger}
-                                      size={16}
-                                    />
-                                  </span>
-                                );
-                              })()}
-                          </span>
-                          {mode === 'meshcore' &&
-                            meshcoreShowPublicKeys &&
-                            meshcorePublicKeyHexByNodeId?.get(node.node_id) && (
-                              <span className="text-muted text-2xs font-mono break-all whitespace-normal">
-                                {meshcorePublicKeyHexByNodeId.get(node.node_id)}
-                              </span>
-                            )}
-                        </div>
-                      </td>
-                      {!contactsLayout && (
-                        <td
-                          className={`text-ink-300 px-3 py-2 ${isMqttOnlyDimmed ? 'line-through' : ''}`}
-                        >
-                          {node.short_name || '-'}
-                        </td>
-                      )}
-                      <td className="text-muted px-3 py-2">{formatTime(node.last_heard)}</td>
-                      <td className="px-3 py-2 text-xs">
-                        {contactsLayout ? (
-                          mode === 'meshcore' &&
-                          (node.hw_model === 'Repeater' || node.hw_model === 'Room') ? (
-                            <span className="text-ink-300 inline-flex items-center gap-1">
-                              <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24">
-                                <path d={getNodeTypeIcon(node.hw_model) ?? ''} />
-                              </svg>
-                              {meshcoreContactTypeLabel(t, node.hw_model)}
-                            </span>
-                          ) : node.hw_model === 'Chat' ? (
-                            <span className="text-ink-300 inline-flex items-center gap-1">
-                              <User
-                                aria-hidden
-                                className="h-3.5 w-3.5"
-                                trigger={iconTrigger}
-                                size={14}
-                              />
-                              {mode === 'meshcore'
-                                ? meshcoreContactTypeLabel(t, node.hw_model)
-                                : node.hw_model || '—'}
-                            </span>
-                          ) : (
-                            <span className="text-ink-300">
-                              {mode === 'meshcore'
-                                ? meshcoreContactTypeLabel(t, node.hw_model)
-                                : node.hw_model || '—'}
-                            </span>
-                          )
-                        ) : node.hw_model === 'Chat' ? (
-                          <span className="text-ink-400 inline-flex items-center gap-1 text-xs">
-                            <User
-                              aria-hidden
-                              className="h-3.5 w-3.5"
-                              trigger={iconTrigger}
-                              size={14}
-                            />
-                            {meshcoreContactTypeLabel(t, node.hw_model)}
-                          </span>
-                        ) : (
-                          <RoleDisplay role={node.role} />
-                        )}
-                      </td>
-                      <td
-                        className={`px-3 py-2 text-right text-xs ${(isSelf && (node.hops_away ?? 0)) === 0 ? 'text-bright-green' : 'text-ink-300'}`}
+                        {t('nodeListPanel.columnChUtil')}{' '}
+                        <SortIcon
+                          field="channel_utilization"
+                          sortField={sortField}
+                          sortAsc={sortAsc}
+                        />
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={
+                          sortField === 'air_util_tx'
+                            ? sortAsc
+                              ? 'ascending'
+                              : 'descending'
+                            : 'none'
+                        }
+                        className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
+                        onClick={() => {
+                          handleSort('air_util_tx');
+                        }}
                       >
-                        {node.heard_via_mqtt_only ? (
-                          <span className="text-muted">—</span>
-                        ) : (
-                          (node.hops_away ?? (isSelf ? 0 : '-'))
-                        )}
-                      </td>
-                      {!contactsLayout && (
-                        <td className="text-ink-300 px-3 py-2 text-xs">
-                          <div className="flex justify-center">
-                            {(() => {
-                              const pathBadge = resolveMeshtasticPathBadge({
-                                node,
-                                isSelf,
-                                mqttConnected,
-                                radioConnected,
-                              });
-                              if (pathBadge === 'mqttOnly') {
-                                const title = node.heard_via_mqtt_only
-                                  ? t('nodeListPanel.mqttHeardOnlyTooltip')
-                                  : isSelf
-                                    ? t('nodeListPanel.mqttConnectedTooltip')
-                                    : t('nodeListPanel.mqttHeardOnlyTooltip');
-                                return (
-                                  <MeshtasticMqttOnlyPathIcons title={title} ariaLabel={title} />
-                                );
-                              }
-                              if (pathBadge === 'hybrid') {
-                                const labels = meshtasticHybridPathLabels(
-                                  t,
-                                  isMeshtasticSelfHybridPath(isSelf, mqttConnected, radioConnected),
-                                );
-                                return (
-                                  <MeshtasticHybridPathIcons
-                                    title={labels.title}
-                                    ariaLabel={labels.ariaLabel}
-                                  />
-                                );
-                              }
-                              return '-';
-                            })()}
-                          </div>
-                        </td>
-                      )}
-                      {(() => {
-                        const mapPosition = resolveNodeMapPosition(
-                          node,
-                          latestPositionHistoryPoint(positionHistory.get(node.node_id)),
-                        );
-                        const { latCell, lonCell } = formatCoordColumns(
-                          mapPosition?.lat ?? node.latitude,
-                          mapPosition?.lon ?? node.longitude,
-                          coordinateFormat,
-                        );
-                        const canShowOnMap = onShowOnMap != null && mapPosition != null;
-                        return (
-                          <>
-                            <td className="text-muted px-3 py-2 text-right font-mono text-xs">
-                              <span className="inline-flex items-center justify-end gap-1">
-                                {latCell}
-                                {canShowOnMap && (
-                                  <button
-                                    type="button"
-                                    className="text-brand-green hover:text-bright-green rounded p-0.5 transition-colors"
-                                    aria-label={t('nodeListPanel.showOnMap')}
-                                    title={t('nodeListPanel.showOnMap')}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      if (mapPosition) {
-                                        onShowOnMap(node.node_id, mapPosition.lat, mapPosition.lon);
-                                      }
-                                    }}
-                                  >
-                                    <MapPin aria-hidden className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
-                              </span>
-                            </td>
-                            {coordinateFormat !== 'mgrs' && (
-                              <td className="text-muted px-3 py-2 text-right font-mono text-xs">
-                                {lonCell}
-                              </td>
-                            )}
-                          </>
-                        );
-                      })()}
-                      <td className="px-3 py-2 text-right">
-                        <div className="flex justify-end">
-                          {node.heard_via_mqtt_only ? (
-                            <span className="text-muted text-xs">—</span>
-                          ) : isSelf || snrMeaningfulForNodeDiagnostics(node, capabilities) ? (
-                            <SignalBars rssi={node.rssi} isSelf={isSelf} />
-                          ) : (
-                            <span
-                              className="text-muted text-xs"
-                              title={t('nodeListPanel.signalBarsTooltip')}
-                            >
-                              —
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="text-muted px-3 py-2 text-right font-mono text-xs">
-                        {node.heard_via_mqtt_only
-                          ? '—'
-                          : isSelf || snrMeaningfulForNodeDiagnostics(node, capabilities)
-                            ? node.snr != null && node.snr !== 0
-                              ? `${node.snr.toFixed(1)} dB`
-                              : '—'
-                            : '—'}
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {node.battery > 0 && (
-                            <div className="bg-secondary-dark h-1.5 w-10 overflow-hidden rounded-full">
-                              <div
-                                className={`h-full rounded-full ${
-                                  node.battery > 50
-                                    ? 'bg-brand-green'
-                                    : node.battery > 20
-                                      ? 'bg-orange-500'
-                                      : 'bg-red-500'
-                                }`}
-                                style={{
-                                  width: `${Math.min(node.battery, 100)}%`,
-                                }}
-                              />
-                            </div>
-                          )}
-                          <span
-                            className={
-                              node.battery > 50
-                                ? 'text-bright-green'
-                                : node.battery > 20
-                                  ? 'text-orange-400'
-                                  : node.battery > 0
-                                    ? 'text-red-400'
-                                    : 'text-muted'
-                            }
-                          >
-                            {node.battery > 0 ? `${node.battery}%` : '-'}
-                          </span>
-                        </div>
-                      </td>
-                      {!contactsLayout && (
-                        <>
-                          <td className="text-ink-300 px-3 py-2 text-right text-xs">
-                            {node.voltage != null ? `${node.voltage.toFixed(2)} V` : '-'}
-                          </td>
-                          <td className="text-ink-300 px-3 py-2 text-right text-xs">
-                            {node.channel_utilization != null
-                              ? `${node.channel_utilization.toFixed(1)}%`
-                              : '-'}
-                          </td>
-                          <td className="text-ink-300 px-3 py-2 text-right text-xs">
-                            {node.air_util_tx != null ? `${node.air_util_tx.toFixed(1)}%` : '-'}
-                          </td>
-                          <td className="text-ink-300 px-3 py-2 text-right text-xs">
-                            {node.altitude != null && node.altitude !== 0
-                              ? `${node.altitude} m`
-                              : '-'}
-                          </td>
-                          {(() => {
-                            const red = nodeRedundancy.get(node.node_id);
-                            const echoes = red ? red.maxPaths - 1 : 0;
-                            return (
-                              <td
-                                className={`px-3 py-2 text-right font-mono text-xs ${
-                                  echoes >= 3
-                                    ? 'text-lime-400'
-                                    : echoes > 0
-                                      ? 'text-ink-300'
-                                      : 'text-muted'
-                                }`}
-                                title={
-                                  red
-                                    ? t('nodeListPanel.echoesConnectionHealthTooltip', {
-                                        score: red.score,
-                                      })
-                                    : undefined
-                                }
-                              >
-                                {echoes > 0 ? `+${echoes}` : '-'}
-                              </td>
-                            );
-                          })()}
-                        </>
-                      )}
-                    </tr>
-                  );
-                })}
-                {shouldVirtualizeNodeRows && virtualNodeRows.length > 0 ? (
+                        {t('nodeListPanel.columnAirTx')}{' '}
+                        <SortIcon field="air_util_tx" sortField={sortField} sortAsc={sortAsc} />
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={
+                          sortField === 'altitude' ? (sortAsc ? 'ascending' : 'descending') : 'none'
+                        }
+                        className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
+                        onClick={() => {
+                          handleSort('altitude');
+                        }}
+                      >
+                        {t('nodeListPanel.columnAlt')}{' '}
+                        <SortIcon field="altitude" sortField={sortField} sortAsc={sortAsc} />
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={
+                          sortField === 'redundancy'
+                            ? sortAsc
+                              ? 'ascending'
+                              : 'descending'
+                            : 'none'
+                        }
+                        className="hover:text-ink-200 cursor-pointer px-3 py-2 text-right transition-colors select-none"
+                        onClick={() => {
+                          handleSort('redundancy');
+                        }}
+                        title={t('nodeListPanel.echoesTooltip')}
+                      >
+                        {t('nodeListPanel.columnRedund')}{' '}
+                        <SortIcon field="redundancy" sortField={sortField} sortAsc={sortAsc} />
+                      </th>
+                    </>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-ink-800 divide-y">
+                {shouldVirtualizeNodeRows &&
+                virtualNodeRows.length > 0 &&
+                virtualNodeRows[0].start > 0 ? (
+                  <tr>
+                    <td
+                      colSpan={nodeTableColSpan}
+                      style={{ height: virtualNodeRows[0].start, padding: 0, border: 0 }}
+                    />
+                  </tr>
+                ) : null}
+                {nodeList.length === 0 ? (
+                  <tr>
+                    <td colSpan={nodeTableColSpan} className="text-muted py-8 text-center">
+                      {searchQuery
+                        ? t('nodeListPanel.emptyNoSearchMatches')
+                        : listTab === 'history'
+                          ? t('nodeListPanel.emptyHistory')
+                          : t('nodeListPanel.emptyNoNodesYet')}
+                    </td>
+                  </tr>
+                ) : shouldVirtualizeNodeRows && virtualNodeRows.length === 0 ? (
                   <tr>
                     <td
                       colSpan={nodeTableColSpan}
                       style={{
-                        height:
-                          nodeRowVirtualizer.getTotalSize() -
-                          (virtualNodeRows[virtualNodeRows.length - 1]?.end ?? 0),
+                        height: nodeRowVirtualizer.getTotalSize() || nodeList.length * 44,
                         padding: 0,
                         border: 0,
                       }}
                     />
                   </tr>
-                ) : null}
-              </>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+                ) : (
+                  <>
+                    {rowsForRender.map((virtualRow) => {
+                      const node = nodeList[virtualRow.index];
+                      if (!node) return null;
+                      const isSelf = node.node_id === myNodeNum;
+                      const status = getNodeStatus(
+                        node.last_heard,
+                        nodeStaleThresholdMs,
+                        nodeOfflineThresholdMs,
+                      );
+                      const health = nodeHealthScore(node);
+                      const healthTier = nodeHealthTier(health.total);
+                      const isMqttOnlyDimmed = ignoreMqttEnabled && !!node.heard_via_mqtt_only;
+                      const isSelected = node.node_id === selectedNodeId;
+
+                      return (
+                        <tr
+                          key={node.node_id}
+                          data-index={shouldVirtualizeNodeRows ? virtualRow.index : undefined}
+                          ref={
+                            shouldVirtualizeNodeRows ? nodeRowVirtualizer.measureElement : undefined
+                          }
+                          onClick={() => {
+                            onNodeClick(node);
+                          }}
+                          data-selected={isSelected ? 'true' : undefined}
+                          className={`cursor-pointer transition-colors ${
+                            isSelected
+                              ? 'bg-sidebar-active-bg'
+                              : isSelf
+                                ? 'bg-brand-green/5 hover:bg-sidebar-active-bg/60'
+                                : 'hover:bg-sidebar-active-bg/60'
+                          }`}
+                        >
+                          {/* Status indicator */}
+                          <td className="px-3 py-2">
+                            <div className="flex items-center gap-1">
+                              <span
+                                className="inline-flex"
+                                title={
+                                  status === 'online'
+                                    ? t('nodeListPanel.statusOnline')
+                                    : status === 'stale'
+                                      ? t('nodeListPanel.statusStale')
+                                      : t('nodeListPanel.statusOffline')
+                                }
+                              >
+                                <StatusDot
+                                  tone={
+                                    status === 'online' ? 'ok' : status === 'stale' ? 'idle' : 'off'
+                                  }
+                                  label={
+                                    status === 'online'
+                                      ? t('nodeListPanel.statusOnline')
+                                      : status === 'stale'
+                                        ? t('nodeListPanel.statusStale')
+                                        : t('nodeListPanel.statusOffline')
+                                  }
+                                />
+                              </span>
+                              <span
+                                className={`text-3xs rounded px-1 leading-tight font-semibold ${
+                                  healthTier === 'good'
+                                    ? 'bg-green-900/60 text-green-400'
+                                    : healthTier === 'warn'
+                                      ? 'bg-orange-900/60 text-orange-400'
+                                      : 'bg-red-900/60 text-red-400'
+                                }`}
+                                title={t('nodeListPanel.healthTooltip', {
+                                  total: health.total,
+                                  signal: health.signal,
+                                  recency: health.recency,
+                                  load: health.load,
+                                  battery: health.battery,
+                                })}
+                                aria-label={t('nodeListPanel.healthAriaLabel', {
+                                  total: health.total,
+                                })}
+                              >
+                                {health.total}
+                              </span>
+                            </div>
+                          </td>
+                          {/* Favorite toggle */}
+                          <td
+                            className="px-2 py-2"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                            }}
+                          >
+                            {!isSelf && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onToggleFavorite(node.node_id, !node.favorited);
+                                }}
+                                aria-label={
+                                  node.favorited
+                                    ? t('nodeListPanel.removeFromFavorites')
+                                    : t('nodeListPanel.addToFavorites')
+                                }
+                                aria-pressed={node.favorited}
+                                title={
+                                  node.favorited
+                                    ? t('nodeListPanel.removeFromFavorites')
+                                    : t('nodeListPanel.addToFavorites')
+                                }
+                              >
+                                <Star
+                                  aria-hidden
+                                  size={16}
+                                  className={`${ICON_MD} ${
+                                    node.favorited
+                                      ? 'fill-current text-yellow-400'
+                                      : contactsLayout
+                                        ? 'text-ink-400 hover:text-yellow-400'
+                                        : 'text-muted hover:text-yellow-400'
+                                  }`}
+                                />
+                              </button>
+                            )}
+                          </td>
+                          {showNodeHexIdColumn && (
+                            <td className="text-muted px-3 py-2 font-mono text-xs">
+                              {formatMeshtasticNodeId(node.node_id)}
+                            </td>
+                          )}
+                          <td
+                            className={`px-3 py-2 ${isSelf ? 'text-bright-green font-medium' : 'text-ink-200'} ${isMqttOnlyDimmed ? 'line-through' : ''}`}
+                          >
+                            <div className="flex min-w-0 flex-col gap-0.5">
+                              <span className="inline-flex min-w-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onNodeClick(node);
+                                  }}
+                                  aria-current={isSelected ? 'true' : undefined}
+                                  className={`focus-visible:outline-brand-green rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                                    contactsLayout ? 'break-words whitespace-normal' : 'truncate'
+                                  }`}
+                                >
+                                  {mode === 'meshcore'
+                                    ? meshcoreContactDisplayName(node.node_id, node.long_name)
+                                    : node.long_name || '-'}
+                                </button>
+                                {isSelf && (
+                                  <span
+                                    className="bg-brand-green/12 text-bright-green text-label shrink-0 rounded px-1.5 py-px font-medium"
+                                    title={t('nodeListPanel.yourNodeTooltip')}
+                                  >
+                                    {t('nodeListPanel.youBadge')}
+                                  </span>
+                                )}
+                                {!isSelf && botSenders.has(node.node_id) && <BotBadge />}
+                                {mode === 'meshcore' &&
+                                  meshcorePublicKeyHexByNodeId?.has(node.node_id) && (
+                                    <span
+                                      role="img"
+                                      className="text-muted shrink-0"
+                                      aria-label={t('nodeListPanel.hasPublicKeyTitle')}
+                                      title={t('nodeListPanel.hasPublicKeyTitle')}
+                                    >
+                                      <KeyRound aria-hidden className={ICON_SM_PLUS} size={14} />
+                                    </span>
+                                  )}
+                                {!isSelf &&
+                                  (() => {
+                                    const routingRow = getRoutingRowForNode(
+                                      protocolDiagnosticRows,
+                                      node.node_id,
+                                    );
+                                    if (!routingRow) return null;
+                                    const routingDesc = translateRoutingRowDescription(
+                                      t,
+                                      routingRow,
+                                    );
+                                    return (
+                                      <span role="img" title={routingDesc} aria-label={routingDesc}>
+                                        <TriangleAlert
+                                          aria-hidden
+                                          className={`h-4 w-4 shrink-0 ${
+                                            routingRow.severity === 'error'
+                                              ? 'text-red-400'
+                                              : routingRow.severity === 'info'
+                                                ? 'text-indigo-400'
+                                                : 'text-orange-400'
+                                          }`}
+                                          trigger={iconTrigger}
+                                          size={16}
+                                        />
+                                      </span>
+                                    );
+                                  })()}
+                              </span>
+                              {mode === 'meshcore' &&
+                                meshcoreShowPublicKeys &&
+                                meshcorePublicKeyHexByNodeId?.get(node.node_id) && (
+                                  <span className="text-muted text-2xs font-mono break-all whitespace-normal">
+                                    {meshcorePublicKeyHexByNodeId.get(node.node_id)}
+                                  </span>
+                                )}
+                            </div>
+                          </td>
+                          {!contactsLayout && (
+                            <td
+                              className={`text-ink-300 px-3 py-2 ${isMqttOnlyDimmed ? 'line-through' : ''}`}
+                            >
+                              {node.short_name || '-'}
+                            </td>
+                          )}
+                          <td className="text-muted px-3 py-2">{formatTime(node.last_heard)}</td>
+                          <td className="px-3 py-2 text-xs">
+                            {contactsLayout ? (
+                              mode === 'meshcore' &&
+                              (node.hw_model === 'Repeater' || node.hw_model === 'Room') ? (
+                                <span className="text-ink-300 inline-flex items-center gap-1">
+                                  <svg
+                                    className="h-3.5 w-3.5"
+                                    fill="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path d={getNodeTypeIcon(node.hw_model) ?? ''} />
+                                  </svg>
+                                  {meshcoreContactTypeLabel(t, node.hw_model)}
+                                </span>
+                              ) : node.hw_model === 'Chat' ? (
+                                <span className="text-ink-300 inline-flex items-center gap-1">
+                                  <User
+                                    aria-hidden
+                                    className="h-3.5 w-3.5"
+                                    trigger={iconTrigger}
+                                    size={14}
+                                  />
+                                  {mode === 'meshcore'
+                                    ? meshcoreContactTypeLabel(t, node.hw_model)
+                                    : node.hw_model || '—'}
+                                </span>
+                              ) : (
+                                <span className="text-ink-300">
+                                  {mode === 'meshcore'
+                                    ? meshcoreContactTypeLabel(t, node.hw_model)
+                                    : node.hw_model || '—'}
+                                </span>
+                              )
+                            ) : node.hw_model === 'Chat' ? (
+                              <span className="text-ink-400 inline-flex items-center gap-1 text-xs">
+                                <User
+                                  aria-hidden
+                                  className="h-3.5 w-3.5"
+                                  trigger={iconTrigger}
+                                  size={14}
+                                />
+                                {meshcoreContactTypeLabel(t, node.hw_model)}
+                              </span>
+                            ) : (
+                              <RoleDisplay role={node.role} />
+                            )}
+                          </td>
+                          <td
+                            className={`px-3 py-2 text-right text-xs ${(isSelf && (node.hops_away ?? 0)) === 0 ? 'text-bright-green' : 'text-ink-300'}`}
+                          >
+                            {node.heard_via_mqtt_only ? (
+                              <span className="text-muted">—</span>
+                            ) : (
+                              (node.hops_away ?? (isSelf ? 0 : '-'))
+                            )}
+                          </td>
+                          {!contactsLayout && (
+                            <td className="text-ink-300 px-3 py-2 text-xs">
+                              <div className="flex justify-center">
+                                {(() => {
+                                  const pathBadge = resolveMeshtasticPathBadge({
+                                    node,
+                                    isSelf,
+                                    mqttConnected,
+                                    radioConnected,
+                                  });
+                                  if (pathBadge === 'mqttOnly') {
+                                    const title = node.heard_via_mqtt_only
+                                      ? t('nodeListPanel.mqttHeardOnlyTooltip')
+                                      : isSelf
+                                        ? t('nodeListPanel.mqttConnectedTooltip')
+                                        : t('nodeListPanel.mqttHeardOnlyTooltip');
+                                    return (
+                                      <MeshtasticMqttOnlyPathIcons
+                                        title={title}
+                                        ariaLabel={title}
+                                      />
+                                    );
+                                  }
+                                  if (pathBadge === 'hybrid') {
+                                    const labels = meshtasticHybridPathLabels(
+                                      t,
+                                      isMeshtasticSelfHybridPath(
+                                        isSelf,
+                                        mqttConnected,
+                                        radioConnected,
+                                      ),
+                                    );
+                                    return (
+                                      <MeshtasticHybridPathIcons
+                                        title={labels.title}
+                                        ariaLabel={labels.ariaLabel}
+                                      />
+                                    );
+                                  }
+                                  return '-';
+                                })()}
+                              </div>
+                            </td>
+                          )}
+                          {(() => {
+                            const mapPosition = resolveNodeMapPosition(
+                              node,
+                              latestPositionHistoryPoint(positionHistory.get(node.node_id)),
+                            );
+                            const { latCell, lonCell } = formatCoordColumns(
+                              mapPosition?.lat ?? node.latitude,
+                              mapPosition?.lon ?? node.longitude,
+                              coordinateFormat,
+                            );
+                            const canShowOnMap = onShowOnMap != null && mapPosition != null;
+                            return (
+                              <>
+                                <td className="text-muted px-3 py-2 text-right font-mono text-xs">
+                                  <span className="inline-flex items-center justify-end gap-1">
+                                    {latCell}
+                                    {canShowOnMap && (
+                                      <button
+                                        type="button"
+                                        className="text-brand-green hover:text-bright-green rounded p-0.5 transition-colors"
+                                        aria-label={t('nodeListPanel.showOnMap')}
+                                        title={t('nodeListPanel.showOnMap')}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          if (mapPosition) {
+                                            onShowOnMap(
+                                              node.node_id,
+                                              mapPosition.lat,
+                                              mapPosition.lon,
+                                            );
+                                          }
+                                        }}
+                                      >
+                                        <MapPin aria-hidden className="h-3.5 w-3.5" />
+                                      </button>
+                                    )}
+                                  </span>
+                                </td>
+                                {coordinateFormat !== 'mgrs' && (
+                                  <td className="text-muted px-3 py-2 text-right font-mono text-xs">
+                                    {lonCell}
+                                  </td>
+                                )}
+                              </>
+                            );
+                          })()}
+                          <td className="px-3 py-2 text-right">
+                            <div className="flex justify-end">
+                              {node.heard_via_mqtt_only ? (
+                                <span className="text-muted text-xs">—</span>
+                              ) : isSelf || snrMeaningfulForNodeDiagnostics(node, capabilities) ? (
+                                <SignalBars rssi={node.rssi} isSelf={isSelf} />
+                              ) : (
+                                <span
+                                  className="text-muted text-xs"
+                                  title={t('nodeListPanel.signalBarsTooltip')}
+                                >
+                                  —
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="text-muted px-3 py-2 text-right font-mono text-xs">
+                            {node.heard_via_mqtt_only
+                              ? '—'
+                              : isSelf || snrMeaningfulForNodeDiagnostics(node, capabilities)
+                                ? node.snr != null && node.snr !== 0
+                                  ? `${node.snr.toFixed(1)} dB`
+                                  : '—'
+                                : '—'}
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {node.battery > 0 && (
+                                <div className="bg-secondary-dark h-1.5 w-10 overflow-hidden rounded-full">
+                                  <div
+                                    className={`h-full rounded-full ${
+                                      node.battery > 50
+                                        ? 'bg-brand-green'
+                                        : node.battery > 20
+                                          ? 'bg-orange-500'
+                                          : 'bg-red-500'
+                                    }`}
+                                    style={{
+                                      width: `${Math.min(node.battery, 100)}%`,
+                                    }}
+                                  />
+                                </div>
+                              )}
+                              <span
+                                className={
+                                  node.battery > 50
+                                    ? 'text-bright-green'
+                                    : node.battery > 20
+                                      ? 'text-orange-400'
+                                      : node.battery > 0
+                                        ? 'text-red-400'
+                                        : 'text-muted'
+                                }
+                              >
+                                {node.battery > 0 ? `${node.battery}%` : '-'}
+                              </span>
+                            </div>
+                          </td>
+                          {!contactsLayout && (
+                            <>
+                              <td className="text-ink-300 px-3 py-2 text-right text-xs">
+                                {node.voltage != null ? `${node.voltage.toFixed(2)} V` : '-'}
+                              </td>
+                              <td className="text-ink-300 px-3 py-2 text-right text-xs">
+                                {node.channel_utilization != null
+                                  ? `${node.channel_utilization.toFixed(1)}%`
+                                  : '-'}
+                              </td>
+                              <td className="text-ink-300 px-3 py-2 text-right text-xs">
+                                {node.air_util_tx != null ? `${node.air_util_tx.toFixed(1)}%` : '-'}
+                              </td>
+                              <td className="text-ink-300 px-3 py-2 text-right text-xs">
+                                {node.altitude != null && node.altitude !== 0
+                                  ? `${node.altitude} m`
+                                  : '-'}
+                              </td>
+                              {(() => {
+                                const red = nodeRedundancy.get(node.node_id);
+                                const echoes = red ? red.maxPaths - 1 : 0;
+                                return (
+                                  <td
+                                    className={`px-3 py-2 text-right font-mono text-xs ${
+                                      echoes >= 3
+                                        ? 'text-lime-400'
+                                        : echoes > 0
+                                          ? 'text-ink-300'
+                                          : 'text-muted'
+                                    }`}
+                                    title={
+                                      red
+                                        ? t('nodeListPanel.echoesConnectionHealthTooltip', {
+                                            score: red.score,
+                                          })
+                                        : undefined
+                                    }
+                                  >
+                                    {echoes > 0 ? `+${echoes}` : '-'}
+                                  </td>
+                                );
+                              })()}
+                            </>
+                          )}
+                        </tr>
+                      );
+                    })}
+                    {shouldVirtualizeNodeRows && virtualNodeRows.length > 0 ? (
+                      <tr>
+                        <td
+                          colSpan={nodeTableColSpan}
+                          style={{
+                            height:
+                              nodeRowVirtualizer.getTotalSize() -
+                              (virtualNodeRows[virtualNodeRows.length - 1]?.end ?? 0),
+                            padding: 0,
+                            border: 0,
+                          }}
+                        />
+                      </tr>
+                    ) : null}
+                  </>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    />
   );
 }
 

@@ -15,6 +15,7 @@ import {
 } from 'recharts';
 
 import { useNowMs } from '@/renderer/hooks/useNowMs';
+import { useChartTheme } from '@/renderer/lib/charts';
 import {
   buildEnvironmentChartRows,
   chartRowsHaveField,
@@ -43,6 +44,8 @@ import {
   type EnvironmentTelemetryChartWindowId,
 } from '@/shared/environmentTelemetry';
 import type { MeshProtocol } from '@/shared/meshProtocol';
+
+import { PersistedCollapsible } from './ui/PersistedCollapsible';
 
 function latestDefinedNumber(
   rows: readonly Record<string, unknown>[],
@@ -89,6 +92,11 @@ interface MetricSeries {
  */
 const ENV_CHART_LEGEND_WRAPPER_STYLE = { maxHeight: 64, overflowY: 'auto' } as const;
 
+function useChartChrome() {
+  const { theme, tooltip, tick } = useChartTheme();
+  return { theme, tooltip, tick };
+}
+
 function expandMetricSeries(
   field: string,
   name: string,
@@ -127,6 +135,7 @@ export default function EnvironmentTelemetryCharts({
 }: Props) {
   const { t } = useTranslation();
   const use24HourTime = useTimeFormatStore((s) => s.use24HourTime);
+  const { theme, tooltip, tick } = useChartChrome();
   const nowMs = useNowMs();
   const identityId = useIdentityStore((s) =>
     resolveIdentityIdForProtocol(s.identities, s.activeIdentityId, protocol),
@@ -414,24 +423,25 @@ export default function EnvironmentTelemetryCharts({
 
       {hasTemp || hasHumidity ? (
         <ChartCard
+          sectionId="env.tempHumidity"
           title={t('telemetryPanel.sectionTemperatureHumidity')}
           aria={tempHumidityChartAria}
         >
           <LineChart data={envChartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#364156" />
+            <CartesianGrid strokeDasharray="3 3" stroke={theme.border} />
             <XAxis
               dataKey="t"
               type="number"
               domain={['dataMin', 'dataMax']}
               tickFormatter={tickFmt}
-              stroke="#65738c"
-              tick={{ fontSize: 11 }}
+              stroke={theme.muted}
+              tick={tick}
             />
             {hasTemp && (
               <YAxis
                 yAxisId="temp"
                 stroke="#f59e0b"
-                tick={{ fontSize: 11 }}
+                tick={tick}
                 label={{
                   value: useFahrenheit ? '°F' : '°C',
                   angle: -90,
@@ -446,7 +456,7 @@ export default function EnvironmentTelemetryCharts({
                 orientation="right"
                 domain={[0, 100]}
                 stroke="#06b6d4"
-                tick={{ fontSize: 11 }}
+                tick={tick}
                 label={{
                   value: '%',
                   angle: 90,
@@ -455,14 +465,7 @@ export default function EnvironmentTelemetryCharts({
                 }}
               />
             )}
-            <Tooltip
-              contentStyle={{
-                background: '#19212d',
-                border: '1px solid #364156',
-                borderRadius: '8px',
-              }}
-              labelFormatter={labelFmt}
-            />
+            <Tooltip {...tooltip} labelFormatter={labelFmt} />
             <Legend wrapperStyle={ENV_CHART_LEGEND_WRAPPER_STYLE} />
             {visibleLines(
               metric(
@@ -555,6 +558,7 @@ export default function EnvironmentTelemetryCharts({
 
       {hasPressure ? (
         <MultiKeyCard
+          sectionId="env.pressure"
           title={t('telemetryPanel.sectionBarometricPressure')}
           data={envChartData}
           series={metric('barometricPressure', t('telemetryPanel.seriesPressureHpa'), '#a78bfa')}
@@ -572,6 +576,7 @@ export default function EnvironmentTelemetryCharts({
 
       {hasIaq ? (
         <ChartCard
+          sectionId="env.airQuality"
           title={t('telemetryPanel.sectionAirQuality')}
           aria={t('telemetryPanel.chartAriaIaq', {
             iaq: formatChartValue(latestDefinedNumber(envChartData, 'iaq'), chartValueUnavailable),
@@ -579,27 +584,20 @@ export default function EnvironmentTelemetryCharts({
           })}
         >
           <LineChart data={envChartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#364156" />
+            <CartesianGrid strokeDasharray="3 3" stroke={theme.border} />
             <XAxis
               dataKey="t"
               type="number"
               domain={['dataMin', 'dataMax']}
               tickFormatter={tickFmt}
-              stroke="#65738c"
-              tick={{ fontSize: 11 }}
+              stroke={theme.muted}
+              tick={tick}
             />
-            <YAxis yAxisId="iaq" domain={[0, 500]} stroke="#34d399" tick={{ fontSize: 11 }} />
+            <YAxis yAxisId="iaq" domain={[0, 500]} stroke="#34d399" tick={tick} />
             {chartRowsHaveField(envChartData, 'gasResistance') ? (
-              <YAxis yAxisId="gas" orientation="right" stroke="#86efac" tick={{ fontSize: 11 }} />
+              <YAxis yAxisId="gas" orientation="right" stroke="#86efac" tick={tick} />
             ) : null}
-            <Tooltip
-              contentStyle={{
-                background: '#19212d',
-                border: '1px solid #364156',
-                borderRadius: '8px',
-              }}
-              labelFormatter={labelFmt}
-            />
+            <Tooltip {...tooltip} labelFormatter={labelFmt} />
             <Legend wrapperStyle={ENV_CHART_LEGEND_WRAPPER_STYLE} />
             {visibleLines(metric('iaq', t('telemetryPanel.seriesIaq'), '#34d399')).map((s) => (
               <Line
@@ -635,6 +633,7 @@ export default function EnvironmentTelemetryCharts({
 
       {hasPm ? (
         <ChartCard
+          sectionId="env.particulates"
           title={t('telemetryPanel.sectionParticulates')}
           aria={t('telemetryPanel.chartAriaParticulates', {
             pm25: formatChartValue(
@@ -646,25 +645,18 @@ export default function EnvironmentTelemetryCharts({
           })}
         >
           <LineChart data={envChartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#364156" />
+            <CartesianGrid strokeDasharray="3 3" stroke={theme.border} />
             <XAxis
               dataKey="t"
               type="number"
               domain={['dataMin', 'dataMax']}
               tickFormatter={tickFmt}
-              stroke="#65738c"
-              tick={{ fontSize: 11 }}
+              stroke={theme.muted}
+              tick={tick}
             />
-            <YAxis yAxisId="pm" stroke="#a78bfa" tick={{ fontSize: 11 }} />
-            <YAxis yAxisId="co2" orientation="right" stroke="#fbbf24" tick={{ fontSize: 11 }} />
-            <Tooltip
-              contentStyle={{
-                background: '#19212d',
-                border: '1px solid #364156',
-                borderRadius: '8px',
-              }}
-              labelFormatter={labelFmt}
-            />
+            <YAxis yAxisId="pm" stroke="#a78bfa" tick={tick} />
+            <YAxis yAxisId="co2" orientation="right" stroke="#fbbf24" tick={tick} />
+            <Tooltip {...tooltip} labelFormatter={labelFmt} />
             <Legend wrapperStyle={ENV_CHART_LEGEND_WRAPPER_STYLE} />
             {(
               [
@@ -707,6 +699,7 @@ export default function EnvironmentTelemetryCharts({
 
       {hasVoc ? (
         <MultiKeyCard
+          sectionId="env.voc"
           title={t('telemetryPanel.sectionVocNox')}
           data={envChartData}
           series={[
@@ -720,6 +713,7 @@ export default function EnvironmentTelemetryCharts({
 
       {hasLux ? (
         <MultiKeyCard
+          sectionId="env.light"
           title={t('telemetryPanel.sectionLight')}
           data={envChartData}
           series={metric('lux', t('telemetryPanel.seriesLux'), '#fde047')}
@@ -734,6 +728,7 @@ export default function EnvironmentTelemetryCharts({
 
       {hasWind ? (
         <MultiKeyCard
+          sectionId="env.wind"
           title={t('telemetryPanel.sectionWind')}
           data={envChartData}
           series={[
@@ -749,6 +744,7 @@ export default function EnvironmentTelemetryCharts({
 
       {hasRain ? (
         <MultiKeyCard
+          sectionId="env.rain"
           title={t('telemetryPanel.sectionRainWeight')}
           data={envChartData}
           series={[
@@ -763,6 +759,7 @@ export default function EnvironmentTelemetryCharts({
 
       {hasLightning ? (
         <MultiKeyCard
+          sectionId="env.lightning"
           title={t('telemetryPanel.sectionLightning')}
           data={envChartData}
           series={[
@@ -784,6 +781,7 @@ export default function EnvironmentTelemetryCharts({
 
       {hasAdc ? (
         <MultiKeyCard
+          sectionId="env.adc"
           title={t('telemetryPanel.sectionAdc')}
           data={envChartData}
           series={[0, 1, 2, 3, 4, 5, 6, 7].flatMap((ch) =>
@@ -800,6 +798,7 @@ export default function EnvironmentTelemetryCharts({
 
       {hasOneWire ? (
         <MultiKeyCard
+          sectionId="env.oneWire"
           title={t('telemetryPanel.sectionOneWire')}
           data={envChartData}
           series={[0, 1, 2, 3, 4, 5, 6, 7].flatMap((ch) =>
@@ -818,27 +817,29 @@ export default function EnvironmentTelemetryCharts({
 }
 
 function ChartCard({
+  sectionId,
   title,
   aria,
   children,
 }: {
+  sectionId: string;
   title: string;
   aria: string;
   children: ReactElement;
 }) {
   return (
-    <div className="bg-deep-black rounded-lg p-4">
-      <h3 className="text-muted mb-3 text-sm font-medium">{title}</h3>
+    <PersistedCollapsible sectionId={sectionId} title={title}>
       <div role="img" aria-label={aria}>
         <ResponsiveContainer width="100%" height={250}>
           {children}
         </ResponsiveContainer>
       </div>
-    </div>
+    </PersistedCollapsible>
   );
 }
 
 function MultiKeyCard({
+  sectionId,
   title,
   data,
   series,
@@ -846,6 +847,7 @@ function MultiKeyCard({
   multiDayWindow,
   aria,
 }: {
+  sectionId: string;
   title: string;
   data: readonly Record<string, unknown>[];
   series: readonly MetricSeries[];
@@ -853,32 +855,26 @@ function MultiKeyCard({
   multiDayWindow: boolean;
   aria?: string;
 }) {
+  const { theme, tooltip, tick } = useChartChrome();
   const visible = series.filter((s) => data.some((d) => typeof d[s.key] === 'number'));
   if (visible.length === 0) return null;
   const tickFmt = (v: unknown) =>
     typeof v === 'number' ? formatDisplayTime(v, { use24Hour: use24HourTime }) : '';
   const labelFmt = (v: unknown) => formatChartTooltipLabel(v, use24HourTime, multiDayWindow);
   return (
-    <ChartCard title={title} aria={aria ?? title}>
+    <ChartCard sectionId={sectionId} title={title} aria={aria ?? title}>
       <LineChart data={data}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#364156" />
+        <CartesianGrid strokeDasharray="3 3" stroke={theme.border} />
         <XAxis
           dataKey="t"
           type="number"
           domain={['dataMin', 'dataMax']}
           tickFormatter={tickFmt}
-          stroke="#65738c"
-          tick={{ fontSize: 11 }}
+          stroke={theme.muted}
+          tick={tick}
         />
-        <YAxis stroke="#65738c" tick={{ fontSize: 11 }} />
-        <Tooltip
-          contentStyle={{
-            background: '#19212d',
-            border: '1px solid #364156',
-            borderRadius: '8px',
-          }}
-          labelFormatter={labelFmt}
-        />
+        <YAxis stroke={theme.muted} tick={tick} />
+        <Tooltip {...tooltip} labelFormatter={labelFmt} />
         <Legend wrapperStyle={ENV_CHART_LEGEND_WRAPPER_STYLE} />
         {visible.map((s) => (
           <Line

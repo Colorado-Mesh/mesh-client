@@ -93,6 +93,9 @@ import { useMessageStore } from '../stores/messageStore';
 import { useNodeStore } from '../stores/nodeStore';
 import { usePathHistoryStore } from '../stores/pathHistoryStore';
 import { useRepeaterSignalStore } from '../stores/repeaterSignalStore';
+import { ListInsightsToggle } from './charts/ListInsightsToggle';
+import { ListWithInsights } from './charts/ListWithInsights';
+import { RepeaterFleetInsights } from './charts/RepeaterFleetInsights';
 import { ConfirmModal } from './ConfirmModal';
 import { HelpTooltip } from './HelpTooltip';
 import { MeshcoreInfraConfigPanel } from './MeshcoreInfraConfigPanel';
@@ -692,6 +695,20 @@ export default function RepeatersPanel({
     typeFilter,
   ]);
 
+  const fleetSamples = useMemo(
+    () =>
+      infraNodes.map((node) => ({
+        label: node.long_name.trim() || node.node_id.toString(16),
+        snr: resolveRepeaterSnr(
+          node,
+          meshcoreNodeStatus.get(node.node_id),
+          signalHistory.get(node.node_id),
+          meshcoreContactsDb,
+        ),
+      })),
+    [infraNodes, meshcoreContactsDb, meshcoreNodeStatus, signalHistory],
+  );
+
   useEffect(() => {
     if (pendingFocusNodeId == null) return;
     if (lastConsumedPendingFocusRef.current === pendingFocusNodeId) return;
@@ -1107,1089 +1124,1115 @@ export default function RepeatersPanel({
 
   return (
     <>
-      <div data-panel-anchor="Modules" className="flex h-full min-h-0 flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h2 className="text-ink-200 text-base font-semibold">{t('repeatersPanel.title')}</h2>
-          <SegmentedControl
-            aria-label={t('repeatersPanel.typeFilterAria')}
-            value={typeFilter}
-            onChange={setTypeFilter}
-            options={[
-              { value: 'all', label: t('repeatersPanel.filterAll') },
-              { value: 'repeater', label: t('repeatersPanel.filterRepeaters') },
-              { value: 'room', label: t('repeatersPanel.filterRooms') },
-            ]}
-          />
-          <div className="relative w-full max-w-[18rem] min-w-[10rem] flex-1">
-            <Search
-              aria-hidden
-              className={`${ICON_MD} text-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2`}
-              size={16}
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-              }}
-              placeholder={t('repeatersPanel.searchRepeatersPlaceholder')}
-              aria-label={t('repeatersPanel.searchRepeaters')}
-              className={`${INPUT_CLASS} pl-8`}
-            />
-          </div>
-          <DocsSiteLink href={MESHCORE_REPEATERS_DOCS_URL} />
-        </div>
-        <p className="text-muted max-w-2xl text-xs">{t('repeatersPanel.columnsDataHint')}</p>
+      <ListWithInsights
+        insights={<RepeaterFleetInsights samples={fleetSamples} />}
+        list={
+          <div data-panel-anchor="Modules" className="flex h-full min-h-0 flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h2 className="text-ink-200 text-base font-semibold">{t('repeatersPanel.title')}</h2>
+              <SegmentedControl
+                aria-label={t('repeatersPanel.typeFilterAria')}
+                value={typeFilter}
+                onChange={setTypeFilter}
+                options={[
+                  { value: 'all', label: t('repeatersPanel.filterAll') },
+                  { value: 'repeater', label: t('repeatersPanel.filterRepeaters') },
+                  { value: 'room', label: t('repeatersPanel.filterRooms') },
+                ]}
+              />
+              <div className="relative w-full max-w-[18rem] min-w-[10rem] flex-1">
+                <Search
+                  aria-hidden
+                  className={`${ICON_MD} text-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2`}
+                  size={16}
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                  }}
+                  placeholder={t('repeatersPanel.searchRepeatersPlaceholder')}
+                  aria-label={t('repeatersPanel.searchRepeaters')}
+                  className={`${INPUT_CLASS} pl-8`}
+                />
+              </div>
+              <ListInsightsToggle />
+              <DocsSiteLink href={MESHCORE_REPEATERS_DOCS_URL} />
+            </div>
+            <p className="text-muted max-w-2xl text-xs">{t('repeatersPanel.columnsDataHint')}</p>
 
-        {savedCredentialEntries.length > 0 && (
-          <div className="bg-deep-black border-ink-800 rounded-xl border">
-            <button
-              type="button"
-              onClick={() => {
-                setSavedPasswordsOpen((open) => !open);
-              }}
-              className="hover:bg-sidebar-active-bg/60 text-ink-300 flex w-full items-center gap-1.5 rounded-xl px-3 py-2 text-left text-xs font-medium"
-              aria-expanded={savedPasswordsOpen}
-            >
-              {savedPasswordsOpen ? (
-                <ChevronDown aria-hidden className={`${ICON_SM_PLUS} text-muted`} size={14} />
-              ) : (
-                <ChevronRight aria-hidden className={`${ICON_SM_PLUS} text-muted`} size={14} />
-              )}
-              {t('repeatersPanel.savedPasswordsCount', { count: savedCredentialEntries.length })}
-            </button>
-            {savedPasswordsOpen && (
-              <ul className="border-ink-800 max-h-40 overflow-y-auto border-t pb-1">
-                {savedCredentialEntries.map(({ nodeId, kind }) => (
-                  <li
-                    key={`${kind}:${nodeId}`}
-                    className="border-ink-800 flex items-center justify-between gap-2 border-b px-3 py-1.5 last:border-b-0"
-                  >
-                    <span className="text-ink-200 flex min-w-0 items-center gap-2 truncate text-xs">
-                      <span
-                        className={`text-2xs shrink-0 rounded px-1 py-0.5 font-medium ${
-                          kind === 'Room'
-                            ? 'bg-purple-900/50 text-purple-300'
-                            : 'bg-cyan-900/50 text-cyan-300'
-                        }`}
-                      >
-                        {kind === 'Room'
-                          ? t('nodeListPanel.meshcoreTypeRoom')
-                          : t('nodeListPanel.meshcoreTypeRepeater')}
-                      </span>
-                      <span className="truncate">{resolveNodeDisplayName(nodeId, kind)}</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void handleForgetSavedPassword(nodeId, kind);
-                      }}
-                      onBlur={() => {
-                        if (forgetConfirmKey === `${kind}:${nodeId}`) setForgetConfirmKey(null);
-                      }}
-                      className={buttonClassName('danger', 'sm')}
-                      aria-label={t('repeatersPanel.forgetPasswordAria')}
-                    >
-                      {forgetConfirmKey === `${kind}:${nodeId}`
-                        ? t('repeatersPanel.buttonConfirmRemove')
-                        : t('repeatersPanel.forgetPassword')}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
-        {infraNodes.length === 0 ? (
-          <div className="text-muted mt-8 text-center text-sm">
-            <p>{t('repeatersPanel.noRepeatersYet')}</p>
-            <p className="mt-1">
-              {t('repeatersPanel.noRepeatersHintPre')}
-              <strong>{t('repeatersPanel.importContacts')}</strong>
-              {t('repeatersPanel.noRepeatersHintMid')}
-              <strong>{t('repeatersPanel.nodesTabName')}</strong>
-              {t('repeatersPanel.noRepeatersHintSuffix')}
-            </p>
-          </div>
-        ) : repeatersFiltered.length === 0 ? (
-          <div className="text-muted mt-4 text-center text-sm">
-            {t('repeatersPanel.noRepeatersMatch')}
-          </div>
-        ) : (
-          <div
-            ref={repeaterTableScrollRef}
-            className="bg-deep-black border-ink-800 min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border"
-          >
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-deep-black text-muted border-ink-800 sticky top-0 z-10 border-b text-left text-xs">
-                  {(
-                    [
-                      ['status', 'repeatersPanel.columnStatus'],
-                      ['name', 'repeatersPanel.columnName'],
-                      ['lastHeard', 'repeatersPanel.columnLastHeard'],
-                      ['snr', 'repeatersPanel.columnSnr', 'repeatersPanel.snrDbTooltip'],
-                      ['rssi', 'repeatersPanel.columnRssi', 'repeatersPanel.rssiDbmTooltip'],
-                      ['hops', 'repeatersPanel.columnHops', 'repeatersPanel.hopCountTooltip'],
-                      ['uptime', 'repeatersPanel.columnUptime'],
-                      ['airPct', 'repeatersPanel.columnAirPct'],
-                      ['reliability', 'repeatersPanel.columnReliability'],
-                    ] as const
-                  ).map(([columnKey, labelKey, titleKey]) => (
-                    <RepeaterSortHeader
-                      key={columnKey}
-                      columnKey={columnKey}
-                      sortKey={sortKey}
-                      sortDir={sortDir}
-                      columnLabel={t(labelKey)}
-                      ariaLabel={t(
-                        repeaterSortAriaKey(
-                          columnKey,
-                          sortKey === columnKey ? sortDir : defaultRepeaterSortDir(columnKey),
-                        ),
-                      )}
-                      title={titleKey ? t(titleKey) : undefined}
-                      onSort={toggleRepeaterSort}
-                    />
-                  ))}
-                  <th className="py-2 pr-3 font-medium">{t('repeatersPanel.columnActions')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-ink-800 divide-y">
-                {shouldVirtualizeRepeaterRows &&
-                  virtualRepeaterRows.length > 0 &&
-                  virtualRepeaterRows[0].start > 0 && (
-                    <tr>
-                      <td
-                        colSpan={10}
-                        style={{ height: virtualRepeaterRows[0].start, padding: 0, border: 0 }}
-                      />
-                    </tr>
+            {savedCredentialEntries.length > 0 && (
+              <div className="bg-deep-black border-ink-800 rounded-xl border">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSavedPasswordsOpen((open) => !open);
+                  }}
+                  className="hover:bg-sidebar-active-bg/60 text-ink-300 flex w-full items-center gap-1.5 rounded-xl px-3 py-2 text-left text-xs font-medium"
+                  aria-expanded={savedPasswordsOpen}
+                >
+                  {savedPasswordsOpen ? (
+                    <ChevronDown aria-hidden className={`${ICON_SM_PLUS} text-muted`} size={14} />
+                  ) : (
+                    <ChevronRight aria-hidden className={`${ICON_SM_PLUS} text-muted`} size={14} />
                   )}
-                {repeaterRowsForRender.map((virtualRow) => {
-                  const node = repeatersFiltered[virtualRow.index];
-                  if (!node) return null;
-                  const status = meshcoreNodeStatus.get(node.node_id);
-                  const traceResult = meshcoreTraceResults.get(node.node_id);
-                  const repeaterStatus = getNodeStatus(
-                    node.last_heard,
-                    nodeStaleThresholdMs,
-                    nodeOfflineThresholdMs,
-                  );
-                  const history = signalHistory.get(node.node_id) ?? [];
-                  const paths = pathHistory.get(node.node_id) ?? [];
-                  const currentRoute = meshcoreDisplayRouteFromPathSelection(
-                    paths.length > 0
-                      ? usePathHistoryStore.getState().selectBestPath(node.node_id)
-                      : null,
-                  );
-                  const currentRouteSegments = currentRoute
-                    ? buildMeshcorePathChainSegments({
-                        pathBytes: currentRoute.pathBytes,
-                        hashSizeBytes: currentRoute.hashSizeBytes,
-                        getNodeLabel: pathResolution.getNodeLabel,
-                        pubKeyByNodeId: pathResolution.pubKeyByNodeId,
-                        candidates: pathResolution.candidates,
-                      })
-                    : [];
-                  const traceMatchesCurrentRoute =
-                    traceResult != null &&
-                    currentRoute != null &&
-                    meshcorePathBytesEqual(traceResult.pathHashes, currentRoute.pathBytes);
-                  const canExpandPath = traceResult != null || currentRoute != null;
-                  const traceHopRows =
-                    traceResult != null
-                      ? meshcoreTraceHopDisplayRows({
-                          pathHashes: traceResult.pathHashes ?? [],
-                          pathSnrs: Array.isArray(traceResult.pathSnrs) ? traceResult.pathSnrs : [],
-                          hashSizeBytes: traceResult.hashSizeBytes ?? 1,
-                          destNodeId: node.node_id,
-                          getNodeLabel: pathResolution.getNodeLabel,
-                          pubKeyByNodeId: pathResolution.pubKeyByNodeId,
-                          candidates: pathResolution.candidates,
-                        })
-                      : [];
-                  const reliabilityText = displayReliability(paths);
-                  const airPct = resolveRepeaterAirPct(status);
-                  const isStatusLoading = isRepeaterAdminRpcPending(
-                    meshcoreRepeaterRpcPending,
-                    node.node_id,
-                    'status',
-                  );
-                  const isPingLoading = isRepeaterAdminRpcPending(
-                    meshcoreRepeaterRpcPending,
-                    node.node_id,
-                    'ping',
-                  );
-                  const statusErrorRaw = meshcoreStatusErrors?.get(node.node_id);
-                  const pingErrorRaw = meshcorePingErrors?.get(node.node_id);
-                  const isDeleteLoading = deleteLoadingSet.has(node.node_id);
-                  const isDeleteConfirm = deleteConfirmId === node.node_id;
-                  const isNeighborsLoading =
-                    isRepeaterAdminRpcPending(
-                      meshcoreRepeaterRpcPending,
-                      node.node_id,
-                      'neighbors',
-                    ) || neighborsUiPending.has(node.node_id);
-                  const isTelemetryLoading = isRepeaterAdminRpcPending(
-                    meshcoreRepeaterRpcPending,
-                    node.node_id,
-                    'telemetry',
-                  );
-                  const isNeighborsExpanded = expandedNeighbors.has(node.node_id);
-                  const isTelemetryExpanded = expandedTelemetry.has(node.node_id);
-                  const isPathExpanded = expandedPath.has(node.node_id);
-                  const isCliExpanded = expandedCli.has(node.node_id);
-                  const routeModeKey = meshcoreRepeaterRouteModeKey(node.public_key_hex);
-                  const routeMode: MeshcoreRepeaterRouteMode = routeModeKey
-                    ? (routeModes[routeModeKey] ?? 'auto')
-                    : 'auto';
-                  const isCliLoading = isRepeaterAdminRpcPending(
-                    meshcoreRepeaterRpcPending,
-                    node.node_id,
-                    'cli',
-                  );
-                  const cliHistory = meshcoreCliHistories?.get(node.node_id) ?? [];
-                  const cliErrorRaw = meshcoreCliErrors?.get(node.node_id);
-                  const cliHopCount =
-                    traceResult != null
-                      ? meshcoreTracePathLenToHops(traceResult.pathLen)
-                      : (resolveCliHopsAway?.(node.node_id) ?? node.hops_away ?? 0);
-                  const showCliMultiHopHint = cliHopCount > 0 && traceResult == null;
-                  const neighborErrorRaw = meshcoreNeighborErrors?.get(node.node_id);
-                  const statusErrorText = statusErrorRaw
-                    ? translateMeshcoreUserMessage(t, statusErrorRaw)
-                    : undefined;
-                  const pingErrorText = pingErrorRaw
-                    ? translateMeshcoreUserMessage(t, pingErrorRaw)
-                    : undefined;
-                  const neighborErrorText = neighborErrorRaw
-                    ? translateMeshcoreUserMessage(t, neighborErrorRaw)
-                    : undefined;
-                  const cliErrorText = cliErrorRaw
-                    ? translateMeshcoreUserMessage(t, cliErrorRaw)
-                    : undefined;
-                  const renderCliQuickPill = (cmd: string) => {
-                    const label = CLI_QUICK_COMMAND_LABELS[cmd];
-                    const ariaLabel = label?.ariaKey ? t(label.ariaKey) : cmd;
-                    const title = label?.titleKey ? t(label.titleKey) : ariaLabel;
-                    return (
-                      <button
-                        key={cmd}
-                        type="button"
-                        onClick={() => void handleCliQuickCommand(node.node_id, cmd)}
-                        disabled={!isConnected || isCliLoading}
-                        title={title}
-                        aria-label={ariaLabel}
-                        className="bg-sidebar-active-bg border-secondary-dark hover:bg-secondary-dark text-meta text-ink-300 h-6 rounded-md border px-2 font-mono disabled:opacity-40"
+                  {t('repeatersPanel.savedPasswordsCount', {
+                    count: savedCredentialEntries.length,
+                  })}
+                </button>
+                {savedPasswordsOpen && (
+                  <ul className="border-ink-800 max-h-40 overflow-y-auto border-t pb-1">
+                    {savedCredentialEntries.map(({ nodeId, kind }) => (
+                      <li
+                        key={`${kind}:${nodeId}`}
+                        className="border-ink-800 flex items-center justify-between gap-2 border-b px-3 py-1.5 last:border-b-0"
                       >
-                        {label?.short ?? cmd}
-                      </button>
-                    );
-                  };
-                  const neighborData = meshcoreNeighbors?.get(node.node_id);
-                  const telemetryData = meshcoreTelemetry?.get(node.node_id);
-                  const telemetryErrorRaw = meshcoreTelemetryErrors?.get(node.node_id);
-                  const telemetryErrorText = telemetryErrorRaw
-                    ? translateMeshcoreUserMessage(t, telemetryErrorRaw)
-                    : undefined;
-                  const pingHardDisabled = !isConnected || isPingLoading;
-                  const anyPingPendingElsewhere =
-                    meshcoreRepeaterRpcPending &&
-                    [...meshcoreRepeaterRpcPending.entries()].some(
-                      ([id, kinds]) => kinds.has('ping') && id !== node.node_id,
-                    );
-                  const pingBlockReason = !isConnected
-                    ? t('repeatersPanel.connectRadioFirst')
-                    : isPingLoading && anyPingPendingElsewhere
-                      ? t('repeatersPanel.pingQueuedBehindOther')
-                      : isPingLoading
-                        ? t('repeatersPanel.pingInProgress')
-                        : null;
-                  const anyPingPending =
-                    meshcoreRepeaterRpcPending &&
-                    [...meshcoreRepeaterRpcPending.values()].some((kinds) => kinds.has('ping'));
-                  const neighborHopBlocked = isMeshcoreNeighborsHopBlocked(node);
-                  const rowDisplayName = resolveNodeDisplayName(
-                    node.node_id,
-                    node.hw_model === 'Room' ? 'Room' : 'Repeater',
-                  );
-                  return (
-                    <Fragment key={node.node_id}>
-                      <tr
-                        className="hover:bg-sidebar-active-bg/60 border-ink-800 text-ink-300 border-b"
-                        data-index={shouldVirtualizeRepeaterRows ? virtualRow.index : undefined}
-                        ref={
-                          shouldVirtualizeRepeaterRows
-                            ? repeaterRowVirtualizer.measureElement
-                            : undefined
-                        }
-                      >
-                        <td className="py-2 pr-4">
-                          <span className="flex items-center gap-1.5">
-                            <span
-                              className={`h-2 w-2 rounded-full ${
-                                repeaterStatus === 'online'
-                                  ? 'bg-green-500'
-                                  : repeaterStatus === 'stale'
-                                    ? 'bg-violet-900'
-                                    : 'bg-ink-700'
-                              }`}
-                            />
-                            <span
-                              className={
-                                repeaterStatus === 'online'
-                                  ? 'text-xs text-green-400'
-                                  : repeaterStatus === 'stale'
-                                    ? 'text-xs text-violet-400'
-                                    : 'text-ink-400 text-xs'
+                        <span className="text-ink-200 flex min-w-0 items-center gap-2 truncate text-xs">
+                          <span
+                            className={`text-2xs shrink-0 rounded px-1 py-0.5 font-medium ${
+                              kind === 'Room'
+                                ? 'bg-purple-900/50 text-purple-300'
+                                : 'bg-cyan-900/50 text-cyan-300'
+                            }`}
+                          >
+                            {kind === 'Room'
+                              ? t('nodeListPanel.meshcoreTypeRoom')
+                              : t('nodeListPanel.meshcoreTypeRepeater')}
+                          </span>
+                          <span className="truncate">{resolveNodeDisplayName(nodeId, kind)}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void handleForgetSavedPassword(nodeId, kind);
+                          }}
+                          onBlur={() => {
+                            if (forgetConfirmKey === `${kind}:${nodeId}`) setForgetConfirmKey(null);
+                          }}
+                          className={buttonClassName('danger', 'sm')}
+                          aria-label={t('repeatersPanel.forgetPasswordAria')}
+                        >
+                          {forgetConfirmKey === `${kind}:${nodeId}`
+                            ? t('repeatersPanel.buttonConfirmRemove')
+                            : t('repeatersPanel.forgetPassword')}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {infraNodes.length === 0 ? (
+              <div className="text-muted mt-8 text-center text-sm">
+                <p>{t('repeatersPanel.noRepeatersYet')}</p>
+                <p className="mt-1">
+                  {t('repeatersPanel.noRepeatersHintPre')}
+                  <strong>{t('repeatersPanel.importContacts')}</strong>
+                  {t('repeatersPanel.noRepeatersHintMid')}
+                  <strong>{t('repeatersPanel.nodesTabName')}</strong>
+                  {t('repeatersPanel.noRepeatersHintSuffix')}
+                </p>
+              </div>
+            ) : repeatersFiltered.length === 0 ? (
+              <div className="text-muted mt-4 text-center text-sm">
+                {t('repeatersPanel.noRepeatersMatch')}
+              </div>
+            ) : (
+              <div
+                ref={repeaterTableScrollRef}
+                className="bg-deep-black border-ink-800 min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border"
+              >
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-deep-black text-muted border-ink-800 sticky top-0 z-10 border-b text-left text-xs">
+                      {(
+                        [
+                          ['status', 'repeatersPanel.columnStatus'],
+                          ['name', 'repeatersPanel.columnName'],
+                          ['lastHeard', 'repeatersPanel.columnLastHeard'],
+                          ['snr', 'repeatersPanel.columnSnr', 'repeatersPanel.snrDbTooltip'],
+                          ['rssi', 'repeatersPanel.columnRssi', 'repeatersPanel.rssiDbmTooltip'],
+                          ['hops', 'repeatersPanel.columnHops', 'repeatersPanel.hopCountTooltip'],
+                          ['uptime', 'repeatersPanel.columnUptime'],
+                          ['airPct', 'repeatersPanel.columnAirPct'],
+                          ['reliability', 'repeatersPanel.columnReliability'],
+                        ] as const
+                      ).map(([columnKey, labelKey, titleKey]) => (
+                        <RepeaterSortHeader
+                          key={columnKey}
+                          columnKey={columnKey}
+                          sortKey={sortKey}
+                          sortDir={sortDir}
+                          columnLabel={t(labelKey)}
+                          ariaLabel={t(
+                            repeaterSortAriaKey(
+                              columnKey,
+                              sortKey === columnKey ? sortDir : defaultRepeaterSortDir(columnKey),
+                            ),
+                          )}
+                          title={titleKey ? t(titleKey) : undefined}
+                          onSort={toggleRepeaterSort}
+                        />
+                      ))}
+                      <th className="py-2 pr-3 font-medium">{t('repeatersPanel.columnActions')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-ink-800 divide-y">
+                    {shouldVirtualizeRepeaterRows &&
+                      virtualRepeaterRows.length > 0 &&
+                      virtualRepeaterRows[0].start > 0 && (
+                        <tr>
+                          <td
+                            colSpan={10}
+                            style={{ height: virtualRepeaterRows[0].start, padding: 0, border: 0 }}
+                          />
+                        </tr>
+                      )}
+                    {repeaterRowsForRender.map((virtualRow) => {
+                      const node = repeatersFiltered[virtualRow.index];
+                      if (!node) return null;
+                      const status = meshcoreNodeStatus.get(node.node_id);
+                      const traceResult = meshcoreTraceResults.get(node.node_id);
+                      const repeaterStatus = getNodeStatus(
+                        node.last_heard,
+                        nodeStaleThresholdMs,
+                        nodeOfflineThresholdMs,
+                      );
+                      const history = signalHistory.get(node.node_id) ?? [];
+                      const paths = pathHistory.get(node.node_id) ?? [];
+                      const currentRoute = meshcoreDisplayRouteFromPathSelection(
+                        paths.length > 0
+                          ? usePathHistoryStore.getState().selectBestPath(node.node_id)
+                          : null,
+                      );
+                      const currentRouteSegments = currentRoute
+                        ? buildMeshcorePathChainSegments({
+                            pathBytes: currentRoute.pathBytes,
+                            hashSizeBytes: currentRoute.hashSizeBytes,
+                            getNodeLabel: pathResolution.getNodeLabel,
+                            pubKeyByNodeId: pathResolution.pubKeyByNodeId,
+                            candidates: pathResolution.candidates,
+                          })
+                        : [];
+                      const traceMatchesCurrentRoute =
+                        traceResult != null &&
+                        currentRoute != null &&
+                        meshcorePathBytesEqual(traceResult.pathHashes, currentRoute.pathBytes);
+                      const canExpandPath = traceResult != null || currentRoute != null;
+                      const traceHopRows =
+                        traceResult != null
+                          ? meshcoreTraceHopDisplayRows({
+                              pathHashes: traceResult.pathHashes ?? [],
+                              pathSnrs: Array.isArray(traceResult.pathSnrs)
+                                ? traceResult.pathSnrs
+                                : [],
+                              hashSizeBytes: traceResult.hashSizeBytes ?? 1,
+                              destNodeId: node.node_id,
+                              getNodeLabel: pathResolution.getNodeLabel,
+                              pubKeyByNodeId: pathResolution.pubKeyByNodeId,
+                              candidates: pathResolution.candidates,
+                            })
+                          : [];
+                      const reliabilityText = displayReliability(paths);
+                      const airPct = resolveRepeaterAirPct(status);
+                      const isStatusLoading = isRepeaterAdminRpcPending(
+                        meshcoreRepeaterRpcPending,
+                        node.node_id,
+                        'status',
+                      );
+                      const isPingLoading = isRepeaterAdminRpcPending(
+                        meshcoreRepeaterRpcPending,
+                        node.node_id,
+                        'ping',
+                      );
+                      const statusErrorRaw = meshcoreStatusErrors?.get(node.node_id);
+                      const pingErrorRaw = meshcorePingErrors?.get(node.node_id);
+                      const isDeleteLoading = deleteLoadingSet.has(node.node_id);
+                      const isDeleteConfirm = deleteConfirmId === node.node_id;
+                      const isNeighborsLoading =
+                        isRepeaterAdminRpcPending(
+                          meshcoreRepeaterRpcPending,
+                          node.node_id,
+                          'neighbors',
+                        ) || neighborsUiPending.has(node.node_id);
+                      const isTelemetryLoading = isRepeaterAdminRpcPending(
+                        meshcoreRepeaterRpcPending,
+                        node.node_id,
+                        'telemetry',
+                      );
+                      const isNeighborsExpanded = expandedNeighbors.has(node.node_id);
+                      const isTelemetryExpanded = expandedTelemetry.has(node.node_id);
+                      const isPathExpanded = expandedPath.has(node.node_id);
+                      const isCliExpanded = expandedCli.has(node.node_id);
+                      const routeModeKey = meshcoreRepeaterRouteModeKey(node.public_key_hex);
+                      const routeMode: MeshcoreRepeaterRouteMode = routeModeKey
+                        ? (routeModes[routeModeKey] ?? 'auto')
+                        : 'auto';
+                      const isCliLoading = isRepeaterAdminRpcPending(
+                        meshcoreRepeaterRpcPending,
+                        node.node_id,
+                        'cli',
+                      );
+                      const cliHistory = meshcoreCliHistories?.get(node.node_id) ?? [];
+                      const cliErrorRaw = meshcoreCliErrors?.get(node.node_id);
+                      const cliHopCount =
+                        traceResult != null
+                          ? meshcoreTracePathLenToHops(traceResult.pathLen)
+                          : (resolveCliHopsAway?.(node.node_id) ?? node.hops_away ?? 0);
+                      const showCliMultiHopHint = cliHopCount > 0 && traceResult == null;
+                      const neighborErrorRaw = meshcoreNeighborErrors?.get(node.node_id);
+                      const statusErrorText = statusErrorRaw
+                        ? translateMeshcoreUserMessage(t, statusErrorRaw)
+                        : undefined;
+                      const pingErrorText = pingErrorRaw
+                        ? translateMeshcoreUserMessage(t, pingErrorRaw)
+                        : undefined;
+                      const neighborErrorText = neighborErrorRaw
+                        ? translateMeshcoreUserMessage(t, neighborErrorRaw)
+                        : undefined;
+                      const cliErrorText = cliErrorRaw
+                        ? translateMeshcoreUserMessage(t, cliErrorRaw)
+                        : undefined;
+                      const renderCliQuickPill = (cmd: string) => {
+                        const label = CLI_QUICK_COMMAND_LABELS[cmd];
+                        const ariaLabel = label?.ariaKey ? t(label.ariaKey) : cmd;
+                        const title = label?.titleKey ? t(label.titleKey) : ariaLabel;
+                        return (
+                          <button
+                            key={cmd}
+                            type="button"
+                            onClick={() => void handleCliQuickCommand(node.node_id, cmd)}
+                            disabled={!isConnected || isCliLoading}
+                            title={title}
+                            aria-label={ariaLabel}
+                            className="bg-sidebar-active-bg border-secondary-dark hover:bg-secondary-dark text-meta text-ink-300 h-6 rounded-md border px-2 font-mono disabled:opacity-40"
+                          >
+                            {label?.short ?? cmd}
+                          </button>
+                        );
+                      };
+                      const neighborData = meshcoreNeighbors?.get(node.node_id);
+                      const telemetryData = meshcoreTelemetry?.get(node.node_id);
+                      const telemetryErrorRaw = meshcoreTelemetryErrors?.get(node.node_id);
+                      const telemetryErrorText = telemetryErrorRaw
+                        ? translateMeshcoreUserMessage(t, telemetryErrorRaw)
+                        : undefined;
+                      const pingHardDisabled = !isConnected || isPingLoading;
+                      const anyPingPendingElsewhere =
+                        meshcoreRepeaterRpcPending &&
+                        [...meshcoreRepeaterRpcPending.entries()].some(
+                          ([id, kinds]) => kinds.has('ping') && id !== node.node_id,
+                        );
+                      const pingBlockReason = !isConnected
+                        ? t('repeatersPanel.connectRadioFirst')
+                        : isPingLoading && anyPingPendingElsewhere
+                          ? t('repeatersPanel.pingQueuedBehindOther')
+                          : isPingLoading
+                            ? t('repeatersPanel.pingInProgress')
+                            : null;
+                      const anyPingPending =
+                        meshcoreRepeaterRpcPending &&
+                        [...meshcoreRepeaterRpcPending.values()].some((kinds) => kinds.has('ping'));
+                      const neighborHopBlocked = isMeshcoreNeighborsHopBlocked(node);
+                      const rowDisplayName = resolveNodeDisplayName(
+                        node.node_id,
+                        node.hw_model === 'Room' ? 'Room' : 'Repeater',
+                      );
+                      return (
+                        <Fragment key={node.node_id}>
+                          <tr
+                            className="hover:bg-sidebar-active-bg/60 border-ink-800 text-ink-300 border-b"
+                            data-index={shouldVirtualizeRepeaterRows ? virtualRow.index : undefined}
+                            ref={
+                              shouldVirtualizeRepeaterRows
+                                ? repeaterRowVirtualizer.measureElement
+                                : undefined
+                            }
+                          >
+                            <td className="py-2 pr-4">
+                              <span className="flex items-center gap-1.5">
+                                <span
+                                  className={`h-2 w-2 rounded-full ${
+                                    repeaterStatus === 'online'
+                                      ? 'bg-green-500'
+                                      : repeaterStatus === 'stale'
+                                        ? 'bg-violet-900'
+                                        : 'bg-ink-700'
+                                  }`}
+                                />
+                                <span
+                                  className={
+                                    repeaterStatus === 'online'
+                                      ? 'text-xs text-green-400'
+                                      : repeaterStatus === 'stale'
+                                        ? 'text-xs text-violet-400'
+                                        : 'text-ink-400 text-xs'
+                                  }
+                                >
+                                  {repeaterStatus === 'online'
+                                    ? t('repeatersPanel.statusOnline')
+                                    : repeaterStatus === 'stale'
+                                      ? t('repeatersPanel.statusStale')
+                                      : t('repeatersPanel.statusOffline')}
+                                </span>
+                              </span>
+                            </td>
+                            <td className="py-2 pr-4 font-medium text-white">
+                              <span className="flex flex-wrap items-center gap-1">
+                                {onToggleFavorite ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onToggleFavorite(node.node_id, !node.favorited);
+                                    }}
+                                    className="leading-none text-yellow-400/70 hover:text-yellow-400"
+                                    aria-label={
+                                      node.favorited
+                                        ? t('repeatersPanel.unfavorite')
+                                        : t('repeatersPanel.favorite')
+                                    }
+                                    aria-pressed={node.favorited}
+                                  >
+                                    <Star
+                                      aria-hidden
+                                      className="h-4 w-4"
+                                      fill={node.favorited ? 'currentColor' : 'none'}
+                                    />
+                                  </button>
+                                ) : null}
+                                <span
+                                  className={`text-2xs shrink-0 rounded px-1 py-0.5 font-medium ${
+                                    node.hw_model === 'Room'
+                                      ? 'bg-purple-900/50 text-purple-300'
+                                      : 'bg-cyan-900/50 text-cyan-300'
+                                  }`}
+                                >
+                                  {node.hw_model === 'Room'
+                                    ? t('nodeListPanel.meshcoreTypeRoom')
+                                    : t('nodeListPanel.meshcoreTypeRepeater')}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectRepeater?.(node)}
+                                  aria-label={node.long_name}
+                                  className="hover:text-brand-green hover:decoration-brand-green/70 text-white underline decoration-transparent transition-colors disabled:no-underline"
+                                >
+                                  {node.long_name}
+                                </button>
+                                {savedCredentialEntries.some((e) => e.nodeId === node.node_id) ? (
+                                  <MeshcoreRepeaterSavedPasswordIndicator />
+                                ) : null}
+                              </span>
+                            </td>
+                            <td className="text-ink-400 py-2 pr-4 text-xs">
+                              {formatRelativeTime(t, node.last_heard)}
+                            </td>
+                            <td
+                              className="py-2 pr-4"
+                              title={
+                                status !== undefined
+                                  ? t('repeatersPanel.snrFromStatusTooltip')
+                                  : t('repeatersPanel.snrContactTooltip')
                               }
                             >
-                              {repeaterStatus === 'online'
-                                ? t('repeatersPanel.statusOnline')
-                                : repeaterStatus === 'stale'
-                                  ? t('repeatersPanel.statusStale')
-                                  : t('repeatersPanel.statusOffline')}
-                            </span>
-                          </span>
-                        </td>
-                        <td className="py-2 pr-4 font-medium text-white">
-                          <span className="flex flex-wrap items-center gap-1">
-                            {onToggleFavorite ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onToggleFavorite(node.node_id, !node.favorited);
-                                }}
-                                className="leading-none text-yellow-400/70 hover:text-yellow-400"
-                                aria-label={
-                                  node.favorited
-                                    ? t('repeatersPanel.unfavorite')
-                                    : t('repeatersPanel.favorite')
-                                }
-                                aria-pressed={node.favorited}
-                              >
-                                <Star
-                                  aria-hidden
-                                  className="h-4 w-4"
-                                  fill={node.favorited ? 'currentColor' : 'none'}
-                                />
-                              </button>
-                            ) : null}
-                            <span
-                              className={`text-2xs shrink-0 rounded px-1 py-0.5 font-medium ${
-                                node.hw_model === 'Room'
-                                  ? 'bg-purple-900/50 text-purple-300'
-                                  : 'bg-cyan-900/50 text-cyan-300'
-                              }`}
+                              {displayRepeaterSnr(node, status, history, meshcoreContactsDb)}
+                            </td>
+                            <td
+                              className="py-2 pr-4"
+                              title={
+                                status !== undefined
+                                  ? t('repeatersPanel.rssiFromStatusTooltip')
+                                  : t('repeatersPanel.rssiContactTooltip')
+                              }
                             >
-                              {node.hw_model === 'Room'
-                                ? t('nodeListPanel.meshcoreTypeRoom')
-                                : t('nodeListPanel.meshcoreTypeRepeater')}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => onSelectRepeater?.(node)}
-                              aria-label={node.long_name}
-                              className="hover:text-brand-green hover:decoration-brand-green/70 text-white underline decoration-transparent transition-colors disabled:no-underline"
+                              {displayRepeaterRssi(node, status, meshcoreContactsDb)}
+                            </td>
+                            <td className="py-2 pr-4">
+                              {canExpandPath ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    togglePath(node.node_id);
+                                  }}
+                                  className="text-left text-indigo-400 underline decoration-dotted hover:text-indigo-300"
+                                  title={t('repeatersPanel.hopCountTooltip')}
+                                  aria-label={t('repeatersPanel.hopCountTooltip')}
+                                >
+                                  {traceResult
+                                    ? meshcoreTracePathLenToHops(traceResult.pathLen)
+                                    : (currentRoute?.hopCount ?? node.hops_away ?? '—')}
+                                </button>
+                              ) : node.hops_away != null ? (
+                                <span className="text-ink-300">{node.hops_away}</span>
+                              ) : (
+                                <span className="text-muted">—</span>
+                              )}
+                              {routeMode !== 'auto' ? (
+                                <span
+                                  data-route-mode-badge
+                                  title={t('repeatersPanel.routeModeBadgeTitle', {
+                                    mode: t(ROUTE_MODE_LABEL_KEYS[routeMode]),
+                                  })}
+                                  className="text-2xs rounded-badge bg-ink-800 text-ink-200 ml-1.5 inline-block px-1 py-0.5 align-middle font-medium whitespace-nowrap"
+                                >
+                                  {t(ROUTE_MODE_LABEL_KEYS[routeMode])}
+                                </span>
+                              ) : null}
+                            </td>
+                            <td
+                              className="py-2 pr-4"
+                              title={
+                                status?.fetchedAt
+                                  ? t('repeatersPanel.uptimeFetchedAgo', {
+                                      time: formatRelativeTime(t, status.fetchedAt),
+                                    })
+                                  : undefined
+                              }
                             >
-                              {node.long_name}
-                            </button>
-                            {savedCredentialEntries.some((e) => e.nodeId === node.node_id) ? (
-                              <MeshcoreRepeaterSavedPasswordIndicator />
-                            ) : null}
-                          </span>
-                        </td>
-                        <td className="text-ink-400 py-2 pr-4 text-xs">
-                          {formatRelativeTime(t, node.last_heard)}
-                        </td>
-                        <td
-                          className="py-2 pr-4"
-                          title={
-                            status !== undefined
-                              ? t('repeatersPanel.snrFromStatusTooltip')
-                              : t('repeatersPanel.snrContactTooltip')
-                          }
-                        >
-                          {displayRepeaterSnr(node, status, history, meshcoreContactsDb)}
-                        </td>
-                        <td
-                          className="py-2 pr-4"
-                          title={
-                            status !== undefined
-                              ? t('repeatersPanel.rssiFromStatusTooltip')
-                              : t('repeatersPanel.rssiContactTooltip')
-                          }
-                        >
-                          {displayRepeaterRssi(node, status, meshcoreContactsDb)}
-                        </td>
-                        <td className="py-2 pr-4">
-                          {canExpandPath ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                togglePath(node.node_id);
-                              }}
-                              className="text-left text-indigo-400 underline decoration-dotted hover:text-indigo-300"
-                              title={t('repeatersPanel.hopCountTooltip')}
-                              aria-label={t('repeatersPanel.hopCountTooltip')}
-                            >
-                              {traceResult
-                                ? meshcoreTracePathLenToHops(traceResult.pathLen)
-                                : (currentRoute?.hopCount ?? node.hops_away ?? '—')}
-                            </button>
-                          ) : node.hops_away != null ? (
-                            <span className="text-ink-300">{node.hops_away}</span>
-                          ) : (
-                            <span className="text-muted">—</span>
-                          )}
-                          {routeMode !== 'auto' ? (
-                            <span
-                              data-route-mode-badge
-                              title={t('repeatersPanel.routeModeBadgeTitle', {
-                                mode: t(ROUTE_MODE_LABEL_KEYS[routeMode]),
-                              })}
-                              className="text-2xs rounded-badge bg-ink-800 text-ink-200 ml-1.5 inline-block px-1 py-0.5 align-middle font-medium whitespace-nowrap"
-                            >
-                              {t(ROUTE_MODE_LABEL_KEYS[routeMode])}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td
-                          className="py-2 pr-4"
-                          title={
-                            status?.fetchedAt
-                              ? t('repeatersPanel.uptimeFetchedAgo', {
-                                  time: formatRelativeTime(t, status.fetchedAt),
-                                })
-                              : undefined
-                          }
-                        >
-                          {formatUptime(t, status?.totalUpTimeSecs)}
-                          {status?.fetchedAt && status.totalUpTimeSecs ? (
-                            <span className="text-muted block text-xs">
-                              {t('repeatersPanel.uptimeFetchedAgo', {
-                                time: formatRelativeTime(t, status.fetchedAt),
-                              })}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="py-2 pr-4">
-                          {airPct != null ? `${airPct.toFixed(1)}%` : '—'}
-                        </td>
-                        <td className="py-2 pr-4">{reliabilityText}</td>
-                        <td className="py-2 pr-3">
-                          <div className="flex items-center gap-1.5">
-                            {pingErrorText ? (
-                              <HelpTooltip
-                                text={t('repeatersPanel.pingLastFailedTooltip', {
-                                  error: pingErrorText,
-                                })}
-                              >
-                                <span className="inline-flex">
-                                  <Button
-                                    variant="danger"
-                                    size="sm"
-                                    onClick={() => void handlePing(node.node_id)}
-                                    disabled={!isConnected || isPingLoading}
-                                    aria-label={t('repeatersPanel.pingError', {
+                              {formatUptime(t, status?.totalUpTimeSecs)}
+                              {status?.fetchedAt && status.totalUpTimeSecs ? (
+                                <span className="text-muted block text-xs">
+                                  {t('repeatersPanel.uptimeFetchedAgo', {
+                                    time: formatRelativeTime(t, status.fetchedAt),
+                                  })}
+                                </span>
+                              ) : null}
+                            </td>
+                            <td className="py-2 pr-4">
+                              {airPct != null ? `${airPct.toFixed(1)}%` : '—'}
+                            </td>
+                            <td className="py-2 pr-4">{reliabilityText}</td>
+                            <td className="py-2 pr-3">
+                              <div className="flex items-center gap-1.5">
+                                {pingErrorText ? (
+                                  <HelpTooltip
+                                    text={t('repeatersPanel.pingLastFailedTooltip', {
                                       error: pingErrorText,
                                     })}
                                   >
-                                    {isPingLoading
-                                      ? rowSpinner
-                                      : t('repeatersPanel.buttonErrorShort')}
-                                  </Button>
-                                </span>
-                              </HelpTooltip>
-                            ) : pingHardDisabled && pingBlockReason ? (
-                              <HelpTooltip text={pingBlockReason}>
-                                <span className="inline-flex">
+                                    <span className="inline-flex">
+                                      <Button
+                                        variant="danger"
+                                        size="sm"
+                                        onClick={() => void handlePing(node.node_id)}
+                                        disabled={!isConnected || isPingLoading}
+                                        aria-label={t('repeatersPanel.pingError', {
+                                          error: pingErrorText,
+                                        })}
+                                      >
+                                        {isPingLoading
+                                          ? rowSpinner
+                                          : t('repeatersPanel.buttonErrorShort')}
+                                      </Button>
+                                    </span>
+                                  </HelpTooltip>
+                                ) : pingHardDisabled && pingBlockReason ? (
+                                  <HelpTooltip text={pingBlockReason}>
+                                    <span className="inline-flex">
+                                      <Button
+                                        size="sm"
+                                        onClick={() => void handlePing(node.node_id)}
+                                        disabled
+                                        aria-label={t('repeatersPanel.pingTrace')}
+                                      >
+                                        {isPingLoading
+                                          ? rowSpinner
+                                          : t('repeatersPanel.buttonPing')}
+                                      </Button>
+                                    </span>
+                                  </HelpTooltip>
+                                ) : (
                                   <Button
                                     size="sm"
                                     onClick={() => void handlePing(node.node_id)}
-                                    disabled
                                     aria-label={t('repeatersPanel.pingTrace')}
                                   >
-                                    {isPingLoading ? rowSpinner : t('repeatersPanel.buttonPing')}
+                                    {t('repeatersPanel.buttonPing')}
                                   </Button>
-                                </span>
-                              </HelpTooltip>
-                            ) : (
-                              <Button
-                                size="sm"
-                                onClick={() => void handlePing(node.node_id)}
-                                aria-label={t('repeatersPanel.pingTrace')}
-                              >
-                                {t('repeatersPanel.buttonPing')}
-                              </Button>
-                            )}
-                            {onOpenRoom && node.hw_model === 'Room' ? (
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  onOpenRoom(node.node_id);
-                                }}
-                                disabled={!isConnected}
-                                aria-label={t('repeatersPanel.openRoom')}
-                              >
-                                {t('repeatersPanel.openRoom')}
-                              </Button>
-                            ) : null}
-                            {isDeleteConfirm ? (
-                              <Button
-                                ref={focusOnMount}
-                                variant="danger"
-                                size="sm"
-                                onClick={() => void handleDelete(node.node_id)}
-                                disabled={isDeleteLoading}
-                                onBlur={() => {
-                                  setDeleteConfirmId(null);
-                                }}
-                                aria-label={t('repeatersPanel.confirmRemoveAria', {
-                                  name: rowDisplayName,
-                                })}
-                              >
-                                {isDeleteLoading
-                                  ? rowSpinner
-                                  : t('repeatersPanel.buttonConfirmRemove')}
-                              </Button>
-                            ) : null}
-                            {isStatusLoading ||
-                            isNeighborsLoading ||
-                            isTelemetryLoading ||
-                            isCliLoading ||
-                            isDeleteLoading ? (
-                              <span
-                                role="status"
-                                aria-label={t('repeatersPanel.rowBusy', { name: rowDisplayName })}
-                                className="text-muted inline-flex"
-                              >
-                                {rowSpinner}
-                              </span>
-                            ) : null}
-                            <MenuButton
-                              size="sm"
-                              aria-label={t('repeatersPanel.moreActionsFor', {
-                                name: rowDisplayName,
-                              })}
-                              menuLabel={t('repeatersPanel.rowActionsMenu', {
-                                name: rowDisplayName,
-                              })}
-                              icon={<Ellipsis aria-hidden className={ICON_MD} size={16} />}
-                              entries={[
-                                {
-                                  id: 'status',
-                                  label: t('repeatersPanel.requestStatus'),
-                                  description:
-                                    isStatusLoading && anyPingPending
-                                      ? t('repeatersPanel.waitForPingBeforeStatus')
-                                      : statusErrorText && !isStatusLoading
-                                        ? t('repeatersPanel.statusError', {
-                                            error: statusErrorText,
-                                          })
-                                        : undefined,
-                                  tone: statusErrorText && !isStatusLoading ? 'danger' : undefined,
-                                  disabled: !isConnected || isStatusLoading,
-                                  onSelect: () => void handleStatus(node.node_id),
-                                },
-                                ...(onRequestNeighbors
-                                  ? [
-                                      {
-                                        id: 'neighbors',
-                                        label: t('repeatersPanel.repeaterNeighbors'),
-                                        description: neighborHopBlocked
-                                          ? t('repeatersPanel.neighborsHopTooFar', {
-                                              hops: MESHCORE_NEIGHBORS_MAX_RECOMMENDED_HOPS,
-                                            })
-                                          : neighborErrorText &&
+                                )}
+                                {onOpenRoom && node.hw_model === 'Room' ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => {
+                                      onOpenRoom(node.node_id);
+                                    }}
+                                    disabled={!isConnected}
+                                    aria-label={t('repeatersPanel.openRoom')}
+                                  >
+                                    {t('repeatersPanel.openRoom')}
+                                  </Button>
+                                ) : null}
+                                {isDeleteConfirm ? (
+                                  <Button
+                                    ref={focusOnMount}
+                                    variant="danger"
+                                    size="sm"
+                                    onClick={() => void handleDelete(node.node_id)}
+                                    disabled={isDeleteLoading}
+                                    onBlur={() => {
+                                      setDeleteConfirmId(null);
+                                    }}
+                                    aria-label={t('repeatersPanel.confirmRemoveAria', {
+                                      name: rowDisplayName,
+                                    })}
+                                  >
+                                    {isDeleteLoading
+                                      ? rowSpinner
+                                      : t('repeatersPanel.buttonConfirmRemove')}
+                                  </Button>
+                                ) : null}
+                                {isStatusLoading ||
+                                isNeighborsLoading ||
+                                isTelemetryLoading ||
+                                isCliLoading ||
+                                isDeleteLoading ? (
+                                  <span
+                                    role="status"
+                                    aria-label={t('repeatersPanel.rowBusy', {
+                                      name: rowDisplayName,
+                                    })}
+                                    className="text-muted inline-flex"
+                                  >
+                                    {rowSpinner}
+                                  </span>
+                                ) : null}
+                                <MenuButton
+                                  size="sm"
+                                  aria-label={t('repeatersPanel.moreActionsFor', {
+                                    name: rowDisplayName,
+                                  })}
+                                  menuLabel={t('repeatersPanel.rowActionsMenu', {
+                                    name: rowDisplayName,
+                                  })}
+                                  icon={<Ellipsis aria-hidden className={ICON_MD} size={16} />}
+                                  entries={[
+                                    {
+                                      id: 'status',
+                                      label: t('repeatersPanel.requestStatus'),
+                                      description:
+                                        isStatusLoading && anyPingPending
+                                          ? t('repeatersPanel.waitForPingBeforeStatus')
+                                          : statusErrorText && !isStatusLoading
+                                            ? t('repeatersPanel.statusError', {
+                                                error: statusErrorText,
+                                              })
+                                            : undefined,
+                                      tone:
+                                        statusErrorText && !isStatusLoading ? 'danger' : undefined,
+                                      disabled: !isConnected || isStatusLoading,
+                                      onSelect: () => void handleStatus(node.node_id),
+                                    },
+                                    ...(onRequestNeighbors
+                                      ? [
+                                          {
+                                            id: 'neighbors',
+                                            label: t('repeatersPanel.repeaterNeighbors'),
+                                            description: neighborHopBlocked
+                                              ? t('repeatersPanel.neighborsHopTooFar', {
+                                                  hops: MESHCORE_NEIGHBORS_MAX_RECOMMENDED_HOPS,
+                                                })
+                                              : neighborErrorText &&
+                                                  !isNeighborsExpanded &&
+                                                  !isNeighborsLoading
+                                                ? t('repeatersPanel.neighborsError', {
+                                                    error: neighborErrorText,
+                                                  })
+                                                : isNeighborsExpanded
+                                                  ? t('repeatersPanel.menuShownBelow')
+                                                  : undefined,
+                                            tone:
+                                              neighborErrorText &&
                                               !isNeighborsExpanded &&
                                               !isNeighborsLoading
-                                            ? t('repeatersPanel.neighborsError', {
-                                                error: neighborErrorText,
-                                              })
-                                            : isNeighborsExpanded
-                                              ? t('repeatersPanel.menuShownBelow')
-                                              : undefined,
-                                        tone:
-                                          neighborErrorText &&
-                                          !isNeighborsExpanded &&
-                                          !isNeighborsLoading
-                                            ? ('danger' as const)
+                                                ? ('danger' as const)
+                                                : undefined,
+                                            disabled:
+                                              !isConnected ||
+                                              isNeighborsLoading ||
+                                              neighborHopBlocked,
+                                            onSelect: () => void handleNeighbors(node.node_id),
+                                          },
+                                        ]
+                                      : []),
+                                    ...(onRequestTelemetry
+                                      ? [
+                                          {
+                                            id: 'telemetry',
+                                            label: t('repeatersPanel.sensorTelemetryLpp'),
+                                            description:
+                                              telemetryErrorText &&
+                                              !isTelemetryLoading &&
+                                              !isTelemetryExpanded
+                                                ? t('repeatersPanel.telemetryError', {
+                                                    error: telemetryErrorText,
+                                                  })
+                                                : isTelemetryExpanded
+                                                  ? t('repeatersPanel.menuShownBelow')
+                                                  : t('repeatersPanel.cayenneLppTooltip'),
+                                            tone:
+                                              telemetryErrorText &&
+                                              !isTelemetryLoading &&
+                                              !isTelemetryExpanded
+                                                ? ('danger' as const)
+                                                : undefined,
+                                            disabled: !isConnected || isTelemetryLoading,
+                                            onSelect: () => void handleTelemetry(node.node_id),
+                                          },
+                                        ]
+                                      : []),
+                                    ...(onSendCliCommand
+                                      ? [
+                                          {
+                                            id: 'configure',
+                                            label: t('infraConfig.configure'),
+                                            disabled: !isConnected || isCliLoading,
+                                            onSelect: () => {
+                                              setConfigNodeId(node.node_id);
+                                            },
+                                          },
+                                          {
+                                            id: 'cli',
+                                            label: t('repeatersPanel.cliInterface'),
+                                            description:
+                                              cliErrorText && !isCliExpanded
+                                                ? t('repeatersPanel.actionErrorCli', {
+                                                    error: cliErrorText,
+                                                  })
+                                                : isCliExpanded
+                                                  ? t('repeatersPanel.menuShownBelow')
+                                                  : undefined,
+                                            tone:
+                                              cliErrorText && !isCliExpanded
+                                                ? ('danger' as const)
+                                                : undefined,
+                                            disabled: !isConnected,
+                                            onSelect: () => {
+                                              toggleCli(node.node_id);
+                                            },
+                                          },
+                                        ]
+                                      : []),
+                                    'separator' as const,
+                                    {
+                                      id: 'route-mode',
+                                      label: t('repeatersPanel.routeModeGroup'),
+                                      items: ROUTE_MODES.map((mode) => ({
+                                        id: `route-mode-${mode}`,
+                                        label: t(ROUTE_MODE_LABEL_KEYS[mode]),
+                                        description: routeModeKey
+                                          ? t(ROUTE_MODE_HINT_KEYS[mode])
+                                          : mode === 'auto'
+                                            ? t('repeatersPanel.routeModeNeedsKey')
                                             : undefined,
-                                        disabled:
-                                          !isConnected || isNeighborsLoading || neighborHopBlocked,
-                                        onSelect: () => void handleNeighbors(node.node_id),
-                                      },
-                                    ]
-                                  : []),
-                                ...(onRequestTelemetry
-                                  ? [
-                                      {
-                                        id: 'telemetry',
-                                        label: t('repeatersPanel.sensorTelemetryLpp'),
-                                        description:
-                                          telemetryErrorText &&
-                                          !isTelemetryLoading &&
-                                          !isTelemetryExpanded
-                                            ? t('repeatersPanel.telemetryError', {
-                                                error: telemetryErrorText,
-                                              })
-                                            : isTelemetryExpanded
-                                              ? t('repeatersPanel.menuShownBelow')
-                                              : t('repeatersPanel.cayenneLppTooltip'),
-                                        tone:
-                                          telemetryErrorText &&
-                                          !isTelemetryLoading &&
-                                          !isTelemetryExpanded
-                                            ? ('danger' as const)
-                                            : undefined,
-                                        disabled: !isConnected || isTelemetryLoading,
-                                        onSelect: () => void handleTelemetry(node.node_id),
-                                      },
-                                    ]
-                                  : []),
-                                ...(onSendCliCommand
-                                  ? [
-                                      {
-                                        id: 'configure',
-                                        label: t('infraConfig.configure'),
-                                        disabled: !isConnected || isCliLoading,
+                                        checked: routeMode === mode,
+                                        disabled: !routeModeKey,
                                         onSelect: () => {
-                                          setConfigNodeId(node.node_id);
+                                          if (routeModeKey)
+                                            setMeshcoreRepeaterRouteMode(routeModeKey, mode);
                                         },
-                                      },
-                                      {
-                                        id: 'cli',
-                                        label: t('repeatersPanel.cliInterface'),
-                                        description:
-                                          cliErrorText && !isCliExpanded
-                                            ? t('repeatersPanel.actionErrorCli', {
-                                                error: cliErrorText,
-                                              })
-                                            : isCliExpanded
-                                              ? t('repeatersPanel.menuShownBelow')
-                                              : undefined,
-                                        tone:
-                                          cliErrorText && !isCliExpanded
-                                            ? ('danger' as const)
-                                            : undefined,
-                                        disabled: !isConnected,
-                                        onSelect: () => {
-                                          toggleCli(node.node_id);
-                                        },
-                                      },
-                                    ]
-                                  : []),
-                                'separator' as const,
-                                {
-                                  id: 'route-mode',
-                                  label: t('repeatersPanel.routeModeGroup'),
-                                  items: ROUTE_MODES.map((mode) => ({
-                                    id: `route-mode-${mode}`,
-                                    label: t(ROUTE_MODE_LABEL_KEYS[mode]),
-                                    description: routeModeKey
-                                      ? t(ROUTE_MODE_HINT_KEYS[mode])
-                                      : mode === 'auto'
-                                        ? t('repeatersPanel.routeModeNeedsKey')
-                                        : undefined,
-                                    checked: routeMode === mode,
-                                    disabled: !routeModeKey,
-                                    onSelect: () => {
-                                      if (routeModeKey)
-                                        setMeshcoreRepeaterRouteMode(routeModeKey, mode);
+                                      })),
                                     },
-                                  })),
-                                },
-                                'separator' as const,
-                                {
-                                  id: 'remove',
-                                  label: t('repeatersPanel.buttonRemove'),
-                                  icon: <Trash2 aria-hidden className={ICON_MD} size={16} />,
-                                  tone: 'danger' as const,
-                                  disabled: isDeleteLoading,
-                                  onSelect: () => void handleDelete(node.node_id),
-                                },
-                              ]}
-                            />
-                          </div>
-                          {pingErrorText ? (
-                            <p className="mt-1 max-w-[18rem] text-xs leading-snug text-red-400">
-                              {pingErrorText}
-                            </p>
-                          ) : null}
-                        </td>
-                      </tr>
-
-                      {/* Path / current-route detail row */}
-                      {isPathExpanded && canExpandPath && (
-                        <tr className="bg-app-bg/60 border-ink-800 border-b">
-                          <td colSpan={10} className="px-4 py-2">
-                            <div className="flex flex-col gap-2">
-                              {traceResult ? (
-                                <div className="flex flex-wrap items-center gap-1 text-xs">
-                                  <span className="text-ink-400 mr-1">
-                                    {t('repeatersPanel.pathLabel')}
-                                  </span>
-                                  <span className="text-brand-green">
-                                    {t('repeatersPanel.hopMe')}
-                                  </span>
-                                  {traceHopRows.map((hop, i) => (
-                                    <span key={i} className="flex items-center gap-1">
-                                      <span className="text-ink-600">→</span>
-                                      <span
-                                        className="rounded bg-indigo-900/40 px-1.5 py-0.5 font-mono text-indigo-300"
-                                        title={meshcoreHopSegmentTooltip(t, hop)}
-                                      >
-                                        {hop.label ||
-                                          `${hop.snr > 0 ? '+' : ''}${hop.snr.toFixed(2)} dB`}
-                                      </span>
-                                      <span className="text-muted">
-                                        {hop.snr > 0 ? '+' : ''}
-                                        {hop.snr.toFixed(2)} dB
-                                      </span>
-                                    </span>
-                                  ))}
-                                  <span className="text-ink-600">→</span>
-                                  <span className="bg-brand-green/20 text-brand-green rounded px-1.5 py-0.5 font-mono">
-                                    {traceResult.lastSnr > 0 ? '+' : ''}
-                                    {traceResult.lastSnr.toFixed(2)} dB
-                                  </span>
-                                  <span className="text-white">▣ {node.long_name}</span>
-                                  <CopyButton
-                                    size="sm"
-                                    className="ml-1"
-                                    label={t('common.copyRoute')}
-                                    text={() =>
-                                      formatMeshcoreTraceRoute({
-                                        hops: traceHopRows,
-                                        destLabel: node.long_name,
-                                        lastSnr: traceResult.lastSnr,
-                                      })
-                                    }
-                                  />
-                                </div>
-                              ) : null}
-                              {currentRoute && !traceMatchesCurrentRoute ? (
-                                <div className="flex flex-wrap items-center gap-1 text-xs">
-                                  <span className="text-ink-400 mr-1">
-                                    {t('repeatersPanel.currentRouteLabel')}
-                                  </span>
-                                  <MeshcoreRouteChain
-                                    segments={currentRouteSegments}
-                                    destLabel={node.long_name}
-                                  />
-                                </div>
-                              ) : null}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-
-                      {/* Neighbors detail row */}
-                      {isNeighborsExpanded && neighborData && (
-                        <tr className="bg-app-bg/60 border-ink-800 border-b">
-                          <td colSpan={10} className="px-4 py-2">
-                            <p className="text-ink-400 mb-1 text-xs">
-                              {t('repeatersPanel.neighborsHeading', {
-                                count: neighborData.totalNeighboursCount,
-                              })}
-                            </p>
-                            {neighborData.neighbours.length === 0 ? (
-                              <p className="text-ink-600 text-xs">
-                                {t('repeatersPanel.noNeighborsReported')}
-                              </p>
-                            ) : (
-                              <div className="flex flex-col gap-1">
-                                {neighborData.neighbours.map((nb, i) => {
-                                  const name = nb.resolvedNodeId
-                                    ? (nodes.get(nb.resolvedNodeId)?.long_name ?? nb.prefixHex)
-                                    : nb.prefixHex;
-                                  return (
-                                    <div key={i} className="flex items-center gap-3 text-xs">
-                                      <span className="text-muted font-mono">{nb.prefixHex}</span>
-                                      <span className="text-ink-300">[{name}]</span>
-                                      <SnrIndicator snr={nb.snr} />
-                                      <span className="text-muted">
-                                        {t('repeatersPanel.heardPrefix')}
-                                        {formatSecondsAgo(nb.heardSecondsAgo, t)}
-                                      </span>
-                                    </div>
-                                  );
-                                })}
-                                {neighborData.totalNeighboursCount >
-                                  neighborData.neighbours.length &&
-                                  neighborData.neighbours.length > 0 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => void handleNeighborsLoadMore(node.node_id)}
-                                      disabled={
-                                        !isConnected || isNeighborsLoading || neighborHopBlocked
-                                      }
-                                      aria-busy={isNeighborsLoading}
-                                      title={
-                                        neighborHopBlocked
-                                          ? t('repeatersPanel.neighborsHopTooFar', {
-                                              hops: MESHCORE_NEIGHBORS_MAX_RECOMMENDED_HOPS,
-                                            })
-                                          : undefined
-                                      }
-                                      aria-label={
-                                        isNeighborsLoading
-                                          ? t('repeatersPanel.neighborsLoadingMore')
-                                          : t('repeatersPanel.neighborsLoadMoreAria', {
-                                              loaded: neighborData.neighbours.length,
-                                              total: neighborData.totalNeighboursCount,
-                                            })
-                                      }
-                                      className="mt-1 self-start rounded border border-purple-700 bg-purple-900/40 px-2 py-0.5 text-xs font-medium text-purple-300 transition-colors hover:bg-purple-800/60 disabled:opacity-40"
-                                    >
-                                      {isNeighborsLoading
-                                        ? t('repeatersPanel.neighborsLoadingMore')
-                                        : t('repeatersPanel.neighborsLoadMore', {
-                                            loaded: neighborData.neighbours.length,
-                                            total: neighborData.totalNeighboursCount,
-                                          })}
-                                    </button>
-                                  )}
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      )}
-
-                      {/* Telemetry detail row */}
-                      {isTelemetryExpanded && (
-                        <tr className="bg-app-bg/60 border-ink-800 border-b">
-                          <td colSpan={10} className="px-4 py-2">
-                            {isTelemetryLoading ? (
-                              <p className="text-muted text-xs">
-                                {t('repeatersPanel.fetchingTelemetry')}
-                              </p>
-                            ) : telemetryData ? (
-                              <div className="flex flex-wrap items-center gap-4 text-xs">
-                                {telemetryData.voltage != null && (
-                                  <span className="text-orange-300">
-                                    {t('repeatersPanel.telemetryBattery', {
-                                      voltage: telemetryData.voltage.toFixed(2),
-                                    })}
-                                  </span>
-                                )}
-                                {telemetryData.temperature != null && (
-                                  <span className="text-indigo-300">
-                                    {t('repeatersPanel.telemetryTemp', {
-                                      temp: telemetryData.temperature.toFixed(1),
-                                    })}
-                                  </span>
-                                )}
-                                {telemetryData.relativeHumidity != null && (
-                                  <span className="text-cyan-300">
-                                    {t('repeatersPanel.telemetryHumidity', {
-                                      humidity: telemetryData.relativeHumidity.toFixed(0),
-                                    })}
-                                  </span>
-                                )}
-                                {telemetryData.barometricPressure != null && (
-                                  <span className="text-ink-300">
-                                    {t('repeatersPanel.telemetryPressure', {
-                                      pressure: telemetryData.barometricPressure.toFixed(1),
-                                    })}
-                                  </span>
-                                )}
-                                {telemetryData.gps && (
-                                  <span className="text-green-300">
-                                    {t('repeatersPanel.telemetryGps', {
-                                      coords: formatCoordPair(
-                                        telemetryData.gps.latitude,
-                                        telemetryData.gps.longitude,
-                                        coordinateFormat,
-                                      ),
-                                      alt: telemetryData.gps.altitude
-                                        ? t('repeatersPanel.telemetryGpsAlt', {
-                                            altitude: telemetryData.gps.altitude,
-                                          })
-                                        : '',
-                                    })}
-                                  </span>
-                                )}
-                                {telemetryData.voltage == null &&
-                                  telemetryData.temperature == null &&
-                                  telemetryData.relativeHumidity == null &&
-                                  telemetryData.barometricPressure == null &&
-                                  !telemetryData.gps && (
-                                    <div className="text-muted flex flex-col gap-1">
-                                      <span>{t('repeatersPanel.noLppData')}</span>
-                                      {node.latitude != null && node.longitude != null ? (
-                                        <span>{t('repeatersPanel.mapPositionFromAdvert')}</span>
-                                      ) : null}
-                                    </div>
-                                  )}
-                              </div>
-                            ) : (
-                              <div className="space-y-1 text-xs">
-                                {telemetryErrorRaw ? (
-                                  <p className="text-red-400">
-                                    {t('nodeDetailModal.telemetryFailed', {
-                                      message: translateMeshcoreUserMessage(t, telemetryErrorRaw),
-                                    })}
-                                  </p>
-                                ) : (
-                                  <p className="text-muted">
-                                    {t('repeatersPanel.noTelemetryResponse')}
-                                  </p>
-                                )}
-                                {node.latitude != null && node.longitude != null ? (
-                                  <p className="text-muted">
-                                    {t('repeatersPanel.mapPositionFromTelemetry')}
-                                  </p>
-                                ) : null}
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      )}
-
-                      {/* CLI detail row */}
-                      {isCliExpanded && onSendCliCommand && (
-                        <tr className="bg-app-bg/60 border-ink-800 border-b">
-                          <td colSpan={10} className="px-4 py-2">
-                            <div className="flex flex-col gap-2">
-                              <div className="flex items-center gap-2">
-                                <input
-                                  type="text"
-                                  value={cliInputValues.get(node.node_id) ?? ''}
-                                  onChange={(e) => {
-                                    setCliInputValues((prev) => {
-                                      const n = new Map(prev);
-                                      n.set(node.node_id, e.target.value);
-                                      return n;
-                                    });
-                                  }}
-                                  onKeyDown={(e) => {
-                                    handleCliKeyDown(e, node.node_id);
-                                  }}
-                                  placeholder={t('repeatersPanel.enterCommand')}
-                                  maxLength={REPEATER_CLI_MAX_COMMAND_LENGTH}
-                                  disabled={!isConnected || isCliLoading}
-                                  className="bg-app-bg border-secondary-dark placeholder:text-muted focus:border-brand-green text-body text-ink-200 h-8 min-w-50 flex-1 rounded-lg border px-2.5 font-mono focus:outline-none disabled:opacity-40"
-                                  aria-label={t('repeatersPanel.cliInput')}
+                                    'separator' as const,
+                                    {
+                                      id: 'remove',
+                                      label: t('repeatersPanel.buttonRemove'),
+                                      icon: <Trash2 aria-hidden className={ICON_MD} size={16} />,
+                                      tone: 'danger' as const,
+                                      disabled: isDeleteLoading,
+                                      onSelect: () => void handleDelete(node.node_id),
+                                    },
+                                  ]}
                                 />
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const cmd = cliInputValues.get(node.node_id) ?? '';
-                                    if (cmd.trim()) {
-                                      void handleCliCommand(node.node_id, cmd);
-                                      setCliInputValues((prev) => {
-                                        const n = new Map(prev);
-                                        n.delete(node.node_id);
-                                        return n;
-                                      });
-                                    }
-                                  }}
-                                  disabled={
-                                    !isConnected ||
-                                    isCliLoading ||
-                                    !cliInputValues.get(node.node_id)?.trim()
-                                  }
-                                  className={buttonClassName('primary', 'sm')}
-                                >
-                                  {isCliLoading ? rowSpinner : t('repeatersPanel.cliSend')}
-                                </button>
                               </div>
-                              <div className="flex flex-wrap gap-1">
-                                <span className="text-muted mr-1 text-xs">
-                                  {t('repeatersPanel.cliQuick')}
-                                </span>
-                                {[
-                                  ...SHARED_CLI_QUICK_COMMANDS,
-                                  ...(node.hw_model === 'Room' ? ROOM_CLI_QUICK_COMMANDS : []),
-                                ].map(renderCliQuickPill)}
-                              </div>
-                              <div className="flex flex-wrap gap-1">
-                                <span className="text-muted mr-1 text-xs">
-                                  {t('repeatersPanel.cliQuickRadio')}
-                                </span>
-                                {RADIO_CLI_QUICK_COMMANDS.map(renderCliQuickPill)}
-                              </div>
-                              {node.hw_model === 'Room' ? (
-                                <MeshcoreRoomAclControls
-                                  disabled={!isConnected || isCliLoading}
-                                  onApply={async (pubkeyHex, level) => {
-                                    await handleCliCommand(
-                                      node.node_id,
-                                      `setperm ${pubkeyHex} ${level}`,
-                                    );
-                                  }}
-                                />
-                              ) : null}
-                              {showCliMultiHopHint ? (
-                                <p className="text-xs text-orange-400/90">
-                                  {t('repeatersPanel.cliMultiHopHint')}
+                              {pingErrorText ? (
+                                <p className="mt-1 max-w-[18rem] text-xs leading-snug text-red-400">
+                                  {pingErrorText}
                                 </p>
                               ) : null}
-                              {cliErrorText ? (
-                                <p className="text-xs text-red-400">{cliErrorText}</p>
-                              ) : null}
-                              <div className="flex items-center gap-3">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    handleCliClear(node.node_id);
-                                  }}
-                                  className="text-muted hover:text-ink-300 text-xs underline"
-                                >
-                                  {t('repeatersPanel.cliClearHistory')}
-                                </button>
-                              </div>
-                              <div className="border-ink-700 bg-ink-950/50 max-h-40 overflow-y-auto rounded border">
-                                {cliHistory.length === 0 ? (
-                                  <div className="text-muted px-2 py-1 text-xs italic">
-                                    {t('repeatersPanel.cliNoCommandsYet')}
+                            </td>
+                          </tr>
+
+                          {/* Path / current-route detail row */}
+                          {isPathExpanded && canExpandPath && (
+                            <tr className="bg-app-bg/60 border-ink-800 border-b">
+                              <td colSpan={10} className="px-4 py-2">
+                                <div className="flex flex-col gap-2">
+                                  {traceResult ? (
+                                    <div className="flex flex-wrap items-center gap-1 text-xs">
+                                      <span className="text-ink-400 mr-1">
+                                        {t('repeatersPanel.pathLabel')}
+                                      </span>
+                                      <span className="text-brand-green">
+                                        {t('repeatersPanel.hopMe')}
+                                      </span>
+                                      {traceHopRows.map((hop, i) => (
+                                        <span key={i} className="flex items-center gap-1">
+                                          <span className="text-ink-600">→</span>
+                                          <span
+                                            className="rounded bg-indigo-900/40 px-1.5 py-0.5 font-mono text-indigo-300"
+                                            title={meshcoreHopSegmentTooltip(t, hop)}
+                                          >
+                                            {hop.label ||
+                                              `${hop.snr > 0 ? '+' : ''}${hop.snr.toFixed(2)} dB`}
+                                          </span>
+                                          <span className="text-muted">
+                                            {hop.snr > 0 ? '+' : ''}
+                                            {hop.snr.toFixed(2)} dB
+                                          </span>
+                                        </span>
+                                      ))}
+                                      <span className="text-ink-600">→</span>
+                                      <span className="bg-brand-green/20 text-brand-green rounded px-1.5 py-0.5 font-mono">
+                                        {traceResult.lastSnr > 0 ? '+' : ''}
+                                        {traceResult.lastSnr.toFixed(2)} dB
+                                      </span>
+                                      <span className="text-white">▣ {node.long_name}</span>
+                                      <CopyButton
+                                        size="sm"
+                                        className="ml-1"
+                                        label={t('common.copyRoute')}
+                                        text={() =>
+                                          formatMeshcoreTraceRoute({
+                                            hops: traceHopRows,
+                                            destLabel: node.long_name,
+                                            lastSnr: traceResult.lastSnr,
+                                          })
+                                        }
+                                      />
+                                    </div>
+                                  ) : null}
+                                  {currentRoute && !traceMatchesCurrentRoute ? (
+                                    <div className="flex flex-wrap items-center gap-1 text-xs">
+                                      <span className="text-ink-400 mr-1">
+                                        {t('repeatersPanel.currentRouteLabel')}
+                                      </span>
+                                      <MeshcoreRouteChain
+                                        segments={currentRouteSegments}
+                                        destLabel={node.long_name}
+                                      />
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+
+                          {/* Neighbors detail row */}
+                          {isNeighborsExpanded && neighborData && (
+                            <tr className="bg-app-bg/60 border-ink-800 border-b">
+                              <td colSpan={10} className="px-4 py-2">
+                                <p className="text-ink-400 mb-1 text-xs">
+                                  {t('repeatersPanel.neighborsHeading', {
+                                    count: neighborData.totalNeighboursCount,
+                                  })}
+                                </p>
+                                {neighborData.neighbours.length === 0 ? (
+                                  <p className="text-ink-600 text-xs">
+                                    {t('repeatersPanel.noNeighborsReported')}
+                                  </p>
+                                ) : (
+                                  <div className="flex flex-col gap-1">
+                                    {neighborData.neighbours.map((nb, i) => {
+                                      const name = nb.resolvedNodeId
+                                        ? (nodes.get(nb.resolvedNodeId)?.long_name ?? nb.prefixHex)
+                                        : nb.prefixHex;
+                                      return (
+                                        <div key={i} className="flex items-center gap-3 text-xs">
+                                          <span className="text-muted font-mono">
+                                            {nb.prefixHex}
+                                          </span>
+                                          <span className="text-ink-300">[{name}]</span>
+                                          <SnrIndicator snr={nb.snr} />
+                                          <span className="text-muted">
+                                            {t('repeatersPanel.heardPrefix')}
+                                            {formatSecondsAgo(nb.heardSecondsAgo, t)}
+                                          </span>
+                                        </div>
+                                      );
+                                    })}
+                                    {neighborData.totalNeighboursCount >
+                                      neighborData.neighbours.length &&
+                                      neighborData.neighbours.length > 0 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => void handleNeighborsLoadMore(node.node_id)}
+                                          disabled={
+                                            !isConnected || isNeighborsLoading || neighborHopBlocked
+                                          }
+                                          aria-busy={isNeighborsLoading}
+                                          title={
+                                            neighborHopBlocked
+                                              ? t('repeatersPanel.neighborsHopTooFar', {
+                                                  hops: MESHCORE_NEIGHBORS_MAX_RECOMMENDED_HOPS,
+                                                })
+                                              : undefined
+                                          }
+                                          aria-label={
+                                            isNeighborsLoading
+                                              ? t('repeatersPanel.neighborsLoadingMore')
+                                              : t('repeatersPanel.neighborsLoadMoreAria', {
+                                                  loaded: neighborData.neighbours.length,
+                                                  total: neighborData.totalNeighboursCount,
+                                                })
+                                          }
+                                          className="mt-1 self-start rounded border border-purple-700 bg-purple-900/40 px-2 py-0.5 text-xs font-medium text-purple-300 transition-colors hover:bg-purple-800/60 disabled:opacity-40"
+                                        >
+                                          {isNeighborsLoading
+                                            ? t('repeatersPanel.neighborsLoadingMore')
+                                            : t('repeatersPanel.neighborsLoadMore', {
+                                                loaded: neighborData.neighbours.length,
+                                                total: neighborData.totalNeighboursCount,
+                                              })}
+                                        </button>
+                                      )}
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          )}
+
+                          {/* Telemetry detail row */}
+                          {isTelemetryExpanded && (
+                            <tr className="bg-app-bg/60 border-ink-800 border-b">
+                              <td colSpan={10} className="px-4 py-2">
+                                {isTelemetryLoading ? (
+                                  <p className="text-muted text-xs">
+                                    {t('repeatersPanel.fetchingTelemetry')}
+                                  </p>
+                                ) : telemetryData ? (
+                                  <div className="flex flex-wrap items-center gap-4 text-xs">
+                                    {telemetryData.voltage != null && (
+                                      <span className="text-orange-300">
+                                        {t('repeatersPanel.telemetryBattery', {
+                                          voltage: telemetryData.voltage.toFixed(2),
+                                        })}
+                                      </span>
+                                    )}
+                                    {telemetryData.temperature != null && (
+                                      <span className="text-indigo-300">
+                                        {t('repeatersPanel.telemetryTemp', {
+                                          temp: telemetryData.temperature.toFixed(1),
+                                        })}
+                                      </span>
+                                    )}
+                                    {telemetryData.relativeHumidity != null && (
+                                      <span className="text-cyan-300">
+                                        {t('repeatersPanel.telemetryHumidity', {
+                                          humidity: telemetryData.relativeHumidity.toFixed(0),
+                                        })}
+                                      </span>
+                                    )}
+                                    {telemetryData.barometricPressure != null && (
+                                      <span className="text-ink-300">
+                                        {t('repeatersPanel.telemetryPressure', {
+                                          pressure: telemetryData.barometricPressure.toFixed(1),
+                                        })}
+                                      </span>
+                                    )}
+                                    {telemetryData.gps && (
+                                      <span className="text-green-300">
+                                        {t('repeatersPanel.telemetryGps', {
+                                          coords: formatCoordPair(
+                                            telemetryData.gps.latitude,
+                                            telemetryData.gps.longitude,
+                                            coordinateFormat,
+                                          ),
+                                          alt: telemetryData.gps.altitude
+                                            ? t('repeatersPanel.telemetryGpsAlt', {
+                                                altitude: telemetryData.gps.altitude,
+                                              })
+                                            : '',
+                                        })}
+                                      </span>
+                                    )}
+                                    {telemetryData.voltage == null &&
+                                      telemetryData.temperature == null &&
+                                      telemetryData.relativeHumidity == null &&
+                                      telemetryData.barometricPressure == null &&
+                                      !telemetryData.gps && (
+                                        <div className="text-muted flex flex-col gap-1">
+                                          <span>{t('repeatersPanel.noLppData')}</span>
+                                          {node.latitude != null && node.longitude != null ? (
+                                            <span>{t('repeatersPanel.mapPositionFromAdvert')}</span>
+                                          ) : null}
+                                        </div>
+                                      )}
                                   </div>
                                 ) : (
-                                  cliHistory.map((entry, idx) => (
-                                    <div
-                                      key={`${entry.timestamp}-${idx}`}
-                                      className={`px-2 py-0.5 font-mono text-xs ${
-                                        entry.type === 'sent' ? 'text-cyan-300' : 'text-ink-300'
-                                      }`}
-                                    >
-                                      {entry.type === 'sent' ? '>' : '<'}{' '}
-                                      {translateRepeaterCliHistoryText(t, entry.type, entry.text)}
-                                    </div>
-                                  ))
+                                  <div className="space-y-1 text-xs">
+                                    {telemetryErrorRaw ? (
+                                      <p className="text-red-400">
+                                        {t('nodeDetailModal.telemetryFailed', {
+                                          message: translateMeshcoreUserMessage(
+                                            t,
+                                            telemetryErrorRaw,
+                                          ),
+                                        })}
+                                      </p>
+                                    ) : (
+                                      <p className="text-muted">
+                                        {t('repeatersPanel.noTelemetryResponse')}
+                                      </p>
+                                    )}
+                                    {node.latitude != null && node.longitude != null ? (
+                                      <p className="text-muted">
+                                        {t('repeatersPanel.mapPositionFromTelemetry')}
+                                      </p>
+                                    ) : null}
+                                  </div>
                                 )}
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-                {shouldVirtualizeRepeaterRows && virtualRepeaterRows.length > 0 && (
-                  <tr>
-                    <td
-                      colSpan={10}
-                      style={{
-                        height: Math.max(
-                          0,
-                          repeaterRowVirtualizer.getTotalSize() -
-                            virtualRepeaterRows[virtualRepeaterRows.length - 1].end,
-                        ),
-                        padding: 0,
-                        border: 0,
-                      }}
-                    />
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                              </td>
+                            </tr>
+                          )}
+
+                          {/* CLI detail row */}
+                          {isCliExpanded && onSendCliCommand && (
+                            <tr className="bg-app-bg/60 border-ink-800 border-b">
+                              <td colSpan={10} className="px-4 py-2">
+                                <div className="flex flex-col gap-2">
+                                  <div className="flex items-center gap-2">
+                                    <input
+                                      type="text"
+                                      value={cliInputValues.get(node.node_id) ?? ''}
+                                      onChange={(e) => {
+                                        setCliInputValues((prev) => {
+                                          const n = new Map(prev);
+                                          n.set(node.node_id, e.target.value);
+                                          return n;
+                                        });
+                                      }}
+                                      onKeyDown={(e) => {
+                                        handleCliKeyDown(e, node.node_id);
+                                      }}
+                                      placeholder={t('repeatersPanel.enterCommand')}
+                                      maxLength={REPEATER_CLI_MAX_COMMAND_LENGTH}
+                                      disabled={!isConnected || isCliLoading}
+                                      className="bg-app-bg border-secondary-dark placeholder:text-muted focus:border-brand-green text-body text-ink-200 h-8 min-w-50 flex-1 rounded-lg border px-2.5 font-mono focus:outline-none disabled:opacity-40"
+                                      aria-label={t('repeatersPanel.cliInput')}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const cmd = cliInputValues.get(node.node_id) ?? '';
+                                        if (cmd.trim()) {
+                                          void handleCliCommand(node.node_id, cmd);
+                                          setCliInputValues((prev) => {
+                                            const n = new Map(prev);
+                                            n.delete(node.node_id);
+                                            return n;
+                                          });
+                                        }
+                                      }}
+                                      disabled={
+                                        !isConnected ||
+                                        isCliLoading ||
+                                        !cliInputValues.get(node.node_id)?.trim()
+                                      }
+                                      className={buttonClassName('primary', 'sm')}
+                                    >
+                                      {isCliLoading ? rowSpinner : t('repeatersPanel.cliSend')}
+                                    </button>
+                                  </div>
+                                  <div className="flex flex-wrap gap-1">
+                                    <span className="text-muted mr-1 text-xs">
+                                      {t('repeatersPanel.cliQuick')}
+                                    </span>
+                                    {[
+                                      ...SHARED_CLI_QUICK_COMMANDS,
+                                      ...(node.hw_model === 'Room' ? ROOM_CLI_QUICK_COMMANDS : []),
+                                    ].map(renderCliQuickPill)}
+                                  </div>
+                                  <div className="flex flex-wrap gap-1">
+                                    <span className="text-muted mr-1 text-xs">
+                                      {t('repeatersPanel.cliQuickRadio')}
+                                    </span>
+                                    {RADIO_CLI_QUICK_COMMANDS.map(renderCliQuickPill)}
+                                  </div>
+                                  {node.hw_model === 'Room' ? (
+                                    <MeshcoreRoomAclControls
+                                      disabled={!isConnected || isCliLoading}
+                                      onApply={async (pubkeyHex, level) => {
+                                        await handleCliCommand(
+                                          node.node_id,
+                                          `setperm ${pubkeyHex} ${level}`,
+                                        );
+                                      }}
+                                    />
+                                  ) : null}
+                                  {showCliMultiHopHint ? (
+                                    <p className="text-xs text-orange-400/90">
+                                      {t('repeatersPanel.cliMultiHopHint')}
+                                    </p>
+                                  ) : null}
+                                  {cliErrorText ? (
+                                    <p className="text-xs text-red-400">{cliErrorText}</p>
+                                  ) : null}
+                                  <div className="flex items-center gap-3">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        handleCliClear(node.node_id);
+                                      }}
+                                      className="text-muted hover:text-ink-300 text-xs underline"
+                                    >
+                                      {t('repeatersPanel.cliClearHistory')}
+                                    </button>
+                                  </div>
+                                  <div className="border-ink-700 bg-ink-950/50 max-h-40 overflow-y-auto rounded border">
+                                    {cliHistory.length === 0 ? (
+                                      <div className="text-muted px-2 py-1 text-xs italic">
+                                        {t('repeatersPanel.cliNoCommandsYet')}
+                                      </div>
+                                    ) : (
+                                      cliHistory.map((entry, idx) => (
+                                        <div
+                                          key={`${entry.timestamp}-${idx}`}
+                                          className={`px-2 py-0.5 font-mono text-xs ${
+                                            entry.type === 'sent' ? 'text-cyan-300' : 'text-ink-300'
+                                          }`}
+                                        >
+                                          {entry.type === 'sent' ? '>' : '<'}{' '}
+                                          {translateRepeaterCliHistoryText(
+                                            t,
+                                            entry.type,
+                                            entry.text,
+                                          )}
+                                        </div>
+                                      ))
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                    {shouldVirtualizeRepeaterRows && virtualRepeaterRows.length > 0 && (
+                      <tr>
+                        <td
+                          colSpan={10}
+                          style={{
+                            height: Math.max(
+                              0,
+                              repeaterRowVirtualizer.getTotalSize() -
+                                virtualRepeaterRows[virtualRepeaterRows.length - 1].end,
+                            ),
+                            padding: 0,
+                            border: 0,
+                          }}
+                        />
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        }
+      />
       {RemoteAuthModal}
       {cliDangerConfirm ? (
         <ConfirmModal

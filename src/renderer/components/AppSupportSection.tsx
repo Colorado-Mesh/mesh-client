@@ -2,6 +2,7 @@ import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { bundledWllamaThreadCount } from '@/renderer/lib/aiWorkerHost';
+import { memoryGaugeBars } from '@/renderer/lib/charts/memoryGaugeBars';
 import {
   type CoiMemorySample,
   getCoiMemorySnapshot,
@@ -22,6 +23,7 @@ import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 import type { HeapSnapshotFailureReason } from '@/shared/heapSnapshot';
 import type { SupportBundleMode } from '@/shared/support-bundle.types';
 
+import { MemoryGaugeChart } from './charts/MemoryGaugeChart';
 import { buttonClassName } from './ui/Button';
 import { SettingsCollapsible } from './ui/SettingsSection';
 
@@ -125,6 +127,7 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
   const formatCount = (n: number) => new Intl.NumberFormat(i18n.resolvedLanguage).format(n);
   const formatSignedCount = (n: number) => (n > 0 ? `+${formatCount(n)}` : formatCount(n));
   const gaugeRows = largestMemoryGauges(latest?.gauges, previous?.gauges);
+  const gaugeBars = memoryGaugeBars(gaugeRows);
   const sparklineSegments = buildRendererMemorySparklineSegments(samples);
   const workingSetDelta = latest && previous ? latest.bytes - previous.bytes : undefined;
   const jsHeapDelta =
@@ -420,7 +423,27 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
             <p className="text-muted text-xs">{t('appPanel.memoryEmpty')}</p>
           ) : null}
         </div>
-        {sparklineSegments.length > 0 && (
+        {sparklineSegments.length > 0 && gaugeBars.length > 0 ? (
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            <svg
+              viewBox="0 0 300 50"
+              preserveAspectRatio="none"
+              className="text-bright-green h-12 w-full"
+              aria-hidden="true"
+            >
+              {sparklineSegments.map((points) => (
+                <polyline
+                  key={points}
+                  points={points}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                />
+              ))}
+            </svg>
+            <MemoryGaugeChart rows={gaugeRows} />
+          </div>
+        ) : sparklineSegments.length > 0 ? (
           <svg
             viewBox="0 0 300 50"
             preserveAspectRatio="none"
@@ -437,7 +460,9 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
               />
             ))}
           </svg>
-        )}
+        ) : gaugeBars.length > 0 ? (
+          <MemoryGaugeChart rows={gaugeRows} />
+        ) : null}
         {latest && (
           <details className="text-muted text-xs">
             <summary className="cursor-pointer">{t('appPanel.memoryHistory')}</summary>

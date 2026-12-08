@@ -12,6 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 
+import { useChartTheme } from '@/renderer/lib/charts';
 import {
   environmentReadingCsvCells,
   environmentTelemetryCsvHeaders,
@@ -37,11 +38,13 @@ import type {
 } from '../lib/types';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
 import CayenneTelemetrySection from './CayenneTelemetrySection';
+import { PacketStatsCharts } from './charts/PacketStatsCharts';
 import EnvironmentTelemetryCharts from './EnvironmentTelemetryCharts';
 import { HelpTooltip } from './HelpTooltip';
 import RefreshButton from './RefreshButton';
 import SignalMeter from './SignalMeter';
 import { DocsSiteLink } from './ui/DocsSiteLink';
+import { PersistedCollapsible } from './ui/PersistedCollapsible';
 
 const SIGNAL_SNR_COLOR = 'var(--color-orange-400)';
 const SIGNAL_RSSI_COLOR = 'var(--color-blue-400)';
@@ -102,6 +105,7 @@ export default function TelemetryPanel({
   const { t } = useTranslation();
   const parentIconTrigger = useParentIconTrigger();
   const use24HourTime = useTimeFormatStore((s) => s.use24HourTime);
+  const { theme, tooltip, tick } = useChartTheme();
   const protocol = capabilities?.protocol ?? 'meshtastic';
   const showEnvironment = capabilities?.hasEnvironmentTelemetry !== false;
   const showPacketStats = capabilities?.hasRfStats === true && meshcorePacketStats != null;
@@ -265,20 +269,20 @@ export default function TelemetryPanel({
         <>
           {/* Battery / Voltage Chart */}
           {hasBatteryData && (
-            <div className="bg-deep-black rounded-lg p-4">
-              <h3 className="text-muted mb-3 text-sm font-medium">
-                {t('telemetryPanel.sectionBatteryVoltage')}
-              </h3>
+            <PersistedCollapsible
+              sectionId="telemetry.battery"
+              title={t('telemetryPanel.sectionBatteryVoltage')}
+            >
               <div role="img" aria-label={batteryChartAria}>
                 <ResponsiveContainer width="100%" height={250}>
                   <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#364156" />
-                    <XAxis dataKey="time" stroke="#65738c" tick={{ fontSize: 11 }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={theme.border} />
+                    <XAxis dataKey="time" stroke={theme.muted} tick={tick} />
                     <YAxis
                       yAxisId="battery"
                       domain={[0, 100]}
                       stroke="#3b82f6"
-                      tick={{ fontSize: 11 }}
+                      tick={tick}
                       label={{
                         value: '%',
                         angle: -90,
@@ -291,7 +295,7 @@ export default function TelemetryPanel({
                       orientation="right"
                       domain={[3.0, 4.5]}
                       stroke="#8b5cf6"
-                      tick={{ fontSize: 11 }}
+                      tick={tick}
                       label={{
                         value: 'V',
                         angle: 90,
@@ -299,13 +303,7 @@ export default function TelemetryPanel({
                         style: { fill: '#8b5cf6' },
                       }}
                     />
-                    <Tooltip
-                      contentStyle={{
-                        background: '#19212d',
-                        border: '1px solid #364156',
-                        borderRadius: '8px',
-                      }}
-                    />
+                    <Tooltip {...tooltip} />
                     <Legend />
                     <Line
                       yAxisId="battery"
@@ -330,24 +328,24 @@ export default function TelemetryPanel({
                   </LineChart>
                 </ResponsiveContainer>
               </div>
-            </div>
+            </PersistedCollapsible>
           )}
 
           {/* Signal Quality Chart */}
           {hasSignalData && (
-            <div className="bg-deep-black rounded-lg p-4">
-              <h3 className="text-muted mb-3 text-sm font-medium">
-                {t('telemetryPanel.sectionSignalQuality')}
-              </h3>
+            <PersistedCollapsible
+              sectionId="telemetry.signal"
+              title={t('telemetryPanel.sectionSignalQuality')}
+            >
               <div role="img" aria-label={signalChartAria}>
                 <ResponsiveContainer width="100%" height={250}>
                   <LineChart data={signalChartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#364156" />
-                    <XAxis dataKey="time" stroke="#65738c" tick={{ fontSize: 11 }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={theme.border} />
+                    <XAxis dataKey="time" stroke={theme.muted} tick={tick} />
                     <YAxis
                       yAxisId="snr"
                       stroke={SIGNAL_SNR_COLOR}
-                      tick={{ fontSize: 11 }}
+                      tick={tick}
                       label={{
                         value: 'dB',
                         angle: -90,
@@ -359,7 +357,7 @@ export default function TelemetryPanel({
                       yAxisId="rssi"
                       orientation="right"
                       stroke={SIGNAL_RSSI_COLOR}
-                      tick={{ fontSize: 11 }}
+                      tick={tick}
                       label={{
                         value: 'dBm',
                         angle: 90,
@@ -367,13 +365,7 @@ export default function TelemetryPanel({
                         style: { fill: SIGNAL_RSSI_COLOR },
                       }}
                     />
-                    <Tooltip
-                      contentStyle={{
-                        background: '#19212d',
-                        border: '1px solid #364156',
-                        borderRadius: '8px',
-                      }}
-                    />
+                    <Tooltip {...tooltip} />
                     <Legend />
                     <Line
                       yAxisId="snr"
@@ -398,7 +390,7 @@ export default function TelemetryPanel({
                   </LineChart>
                 </ResponsiveContainer>
               </div>
-            </div>
+            </PersistedCollapsible>
           )}
 
           {showEnvironment ? (
@@ -414,68 +406,29 @@ export default function TelemetryPanel({
           ) : null}
 
           {/* MeshCore Packet Stats Chart */}
-          {showPacketStats && (
+          {showPacketStats && meshcorePacketStats != null && (
             <div className="bg-deep-black rounded-lg p-4">
               <h3 className="text-muted mb-3 text-sm font-medium">
                 {t('telemetryPanel.sectionPacketsMeshCore')}
               </h3>
-              <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-                <div className="text-center">
-                  <div className="text-2xl font-semibold text-cyan-400">
-                    {meshcorePacketStats.sent}
+              <PacketStatsCharts stats={meshcorePacketStats} />
+              {(() => {
+                const floodPct = meshcoreFloodSendPercent(
+                  meshcorePacketStats.nSentFlood,
+                  meshcorePacketStats.nSentDirect,
+                );
+                if (floodPct === null) return null;
+                return (
+                  <div className="text-muted mt-2 inline-flex items-center gap-1 text-xs">
+                    <span className="text-ink-200 font-medium">{floodPct}%</span>
+                    <span>{t('telemetryPanel.statFloodPercent')}</span>
+                    <HelpTooltip
+                      text={t('telemetryPanel.statFloodPercentHint')}
+                      ariaLabel={t('telemetryPanel.statFloodPercentHintAria')}
+                    />
                   </div>
-                  <div className="text-muted text-xs">{t('telemetryPanel.statSent')}</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-2xl font-semibold text-purple-400">
-                    {meshcorePacketStats.recv}
-                  </div>
-                  <div className="text-muted text-xs">{t('telemetryPanel.statReceived')}</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-lg font-semibold text-cyan-600">
-                    {meshcorePacketStats.nSentFlood}
-                  </div>
-                  <div className="text-muted text-xs">{t('telemetryPanel.statFlood')}</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-lg font-semibold text-cyan-600">
-                    {meshcorePacketStats.nSentDirect}
-                  </div>
-                  <div className="text-muted text-xs">{t('telemetryPanel.statDirect')}</div>
-                </div>
-                {(() => {
-                  const floodPct = meshcoreFloodSendPercent(
-                    meshcorePacketStats.nSentFlood,
-                    meshcorePacketStats.nSentDirect,
-                  );
-                  if (floodPct === null) return null;
-                  return (
-                    <div className="text-center">
-                      <div className="text-lg font-semibold text-cyan-600">{floodPct}%</div>
-                      <div className="text-muted inline-flex items-center justify-center gap-1 text-xs">
-                        <span>{t('telemetryPanel.statFloodPercent')}</span>
-                        <HelpTooltip
-                          text={t('telemetryPanel.statFloodPercentHint')}
-                          ariaLabel={t('telemetryPanel.statFloodPercentHintAria')}
-                        />
-                      </div>
-                    </div>
-                  );
-                })()}
-                <div className="text-center">
-                  <div className="text-lg font-semibold text-purple-600">
-                    {meshcorePacketStats.nRecvFlood}
-                  </div>
-                  <div className="text-muted text-xs">{t('telemetryPanel.statFlood')}</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-lg font-semibold text-purple-600">
-                    {meshcorePacketStats.nRecvDirect}
-                  </div>
-                  <div className="text-muted text-xs">{t('telemetryPanel.statDirect')}</div>
-                </div>
-              </div>
+                );
+              })()}
             </div>
           )}
 

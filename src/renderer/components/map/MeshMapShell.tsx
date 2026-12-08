@@ -203,7 +203,9 @@ export function MeshMapShell({
           <MeasureControl />
           <TerrainProfileControl />
           <SitePlannerControls protocol={protocol} />
-          {wardriveIdentityId ? <WardriveMapControls identityId={wardriveIdentityId} /> : null}
+          {wardriveIdentityId ? (
+            <WardriveMapControls identityId={wardriveIdentityId} protocol={protocol} />
+          ) : null}
         </MapLeftToolRail>
         {meshTilesAvailable() && (
           <TileLayer

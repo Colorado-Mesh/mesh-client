@@ -461,15 +461,16 @@ test('header sync leaves every channel reachable at desktop, narrow and phone wi
       for (const section of ['Network', 'Monitor', 'Device']) {
         if (section === 'Network') await openPanel(page, section);
         else {
-          await page
+          // Badge-aware: More may be "More, update available" when Device/App overflow has notices.
+          const more = page
             .getByRole('navigation', { name: 'Application panels' })
-            .getByRole('button', { name: 'More', exact: true })
-            .click();
+            .locator('[data-nav-section="more"]');
+          await expect(more).toBeVisible();
+          await more.click();
           await page
             .getByRole('dialog')
             .getByRole('button', {
-              name: section === 'Monitor' ? 'Stats' : 'Connection',
-              exact: true,
+              name: navName(section === 'Monitor' ? 'Stats' : 'Connection'),
             })
             .click();
           await expect(page.getByRole('dialog')).toHaveCount(0);

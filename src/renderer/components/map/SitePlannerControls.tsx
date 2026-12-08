@@ -1,7 +1,7 @@
 import type { LeafletMouseEvent } from 'leaflet';
 import { DomEvent } from 'leaflet';
 import { RadioTower } from 'lucide-react-motion';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMap } from 'react-leaflet';
 
@@ -32,6 +32,7 @@ import type {
 import { estimateMaxRangeM, siteToLinkBudgetParams } from '@/shared/sitePlanner/linkBudget';
 import type { SitePlannerSite } from '@/shared/sitePlanner/types';
 
+import { SiteRangeChart } from '../charts/SiteRangeChart';
 import { MAP_CONTROL_CLASS, MAP_OVERLAY_PANEL_CLASS } from './mapControlClasses';
 import { MapLeftToolSlot } from './MapLeftToolRail';
 import { SitePlannerLayer } from './SitePlannerLayer';
@@ -92,6 +93,14 @@ export function SitePlannerControls({
   const activateProfileWithEndpoints = useMapToolStore((s) => s.activateProfileWithEndpoints);
 
   const sites = useSitePlannerStore((s) => s.sitesByProtocol[protocol] ?? []);
+  const rangeSites = useMemo(
+    () =>
+      sites.map((site) => ({
+        name: site.name,
+        rangeKm: estimateMaxRangeM(siteToLinkBudgetParams(site)) / 1000,
+      })),
+    [sites],
+  );
   const defaults = useSitePlannerStore((s) => s.defaultsByProtocol[protocol]);
   const setDefaults = useSitePlannerStore((s) => s.setDefaults);
   const addSite = useSitePlannerStore((s) => s.addSite);
@@ -398,6 +407,7 @@ export function SitePlannerControls({
                 ) : (
                   <p className="text-ink-400 text-2xs">{t('sitePlanner.emptySites')}</p>
                 )}
+                {rangeSites.length > 0 ? <SiteRangeChart sites={rangeSites} /> : null}
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button
                     type="button"

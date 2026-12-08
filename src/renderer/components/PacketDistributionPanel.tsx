@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 
 import { DIAGNOSTICS_STATS_DOCS_URL } from '../../shared/docsSite';
+import { chartTooltipStyles } from '../lib/charts';
 import type { RxPacketEntry } from '../lib/meshcore/meshcoreHookTypes';
 import type {
   MeshcomRawPacketEntry,
@@ -13,6 +14,7 @@ import type {
 import { formatReticulumWireEnumLabel } from '../lib/reticulum/reticulumRawPacketLog';
 import { DocsSiteLink } from './ui/DocsSiteLink';
 import { SELECT_BOX_SM_CLASS } from './ui/formClasses';
+import { PersistedCollapsible } from './ui/PersistedCollapsible';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -76,13 +78,9 @@ const OTHER_THRESHOLD = 0.02; // < 2% → "Other"
 
 const TIME_FILTER_VALUES: TimeFilter[] = ['hour', 'day', 'all'];
 
-const TOOLTIP_STYLE = {
-  backgroundColor: '#19212d',
-  border: '1px solid #364156',
-  borderRadius: '6px',
-  color: '#e3e8f0',
-  fontSize: '12px',
-};
+function packetPieTooltip() {
+  return chartTooltipStyles();
+}
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -269,7 +267,7 @@ function DonutChart({ title, slices }: DonutProps) {
                 strokeWidth={0}
               />
               <Tooltip
-                contentStyle={TOOLTIP_STYLE}
+                {...packetPieTooltip()}
                 formatter={(value) => tooltipFormatter(value, total)}
               />
             </PieChart>
@@ -477,63 +475,73 @@ export default function PacketDistributionPanel({
       </div>
 
       {/* ── Views ── */}
-      {mainView === 'overall' ? (
-        <div className="flex min-h-0 flex-1 flex-wrap gap-6">
-          <DonutChart title={t('packetDistribution.packetsByDevice')} slices={deviceSlices} />
-          <DonutChart title={t('packetDistribution.packetsByType')} slices={typeSlices} />
-        </div>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-4">
-          {effectiveType ? (
-            <>
-              <p className="text-ink-400 text-sm">
-                {t('packetDistribution.devicesTransmitting')}{' '}
-                <span className="text-ink-200 font-mono">{effectiveType}</span>
-                {' — '}
-                <span className="text-ink-300">
-                  {t('packetDistribution.packets', { count: typeDeviceTotal })}
-                </span>
-              </p>
-              <div className="flex flex-1 items-start justify-center">
-                <div className="flex flex-col items-center gap-4 md:flex-row md:items-start">
-                  <div className="h-64 w-64 shrink-0">
-                    <ResponsiveContainer width="100%" height={256}>
-                      <PieChart>
-                        <Pie
-                          data={typeDeviceSlices}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius="45%"
-                          outerRadius="80%"
-                          dataKey="value"
-                          strokeWidth={0}
+      <PersistedCollapsible
+        sectionId="stats.packetPie"
+        title={
+          mainView === 'overall'
+            ? t('packetDistribution.overallDistribution')
+            : t('packetDistribution.distributionByType')
+        }
+        summary={t('packetDistribution.packets', { count: filtered.length })}
+      >
+        {mainView === 'overall' ? (
+          <div className="flex min-h-0 flex-1 flex-wrap gap-6">
+            <DonutChart title={t('packetDistribution.packetsByDevice')} slices={deviceSlices} />
+            <DonutChart title={t('packetDistribution.packetsByType')} slices={typeSlices} />
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col gap-4">
+            {effectiveType ? (
+              <>
+                <p className="text-ink-400 text-sm">
+                  {t('packetDistribution.devicesTransmitting')}{' '}
+                  <span className="text-ink-200 font-mono">{effectiveType}</span>
+                  {' — '}
+                  <span className="text-ink-300">
+                    {t('packetDistribution.packets', { count: typeDeviceTotal })}
+                  </span>
+                </p>
+                <div className="flex flex-1 items-start justify-center">
+                  <div className="flex flex-col items-center gap-4 md:flex-row md:items-start">
+                    <div className="h-64 w-64 shrink-0">
+                      <ResponsiveContainer width="100%" height={256}>
+                        <PieChart>
+                          <Pie
+                            data={typeDeviceSlices}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius="45%"
+                            outerRadius="80%"
+                            dataKey="value"
+                            strokeWidth={0}
+                          />
+                          <Tooltip
+                            {...packetPieTooltip()}
+                            formatter={(value) => tooltipFormatter(value, typeDeviceTotal)}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="flex flex-col gap-1.5 overflow-auto pt-2">
+                      {typeDeviceSlices.map((s) => (
+                        <LegendEntry
+                          key={s.name}
+                          name={s.name}
+                          value={s.value}
+                          total={typeDeviceTotal}
+                          fill={s.fill}
                         />
-                        <Tooltip
-                          contentStyle={TOOLTIP_STYLE}
-                          formatter={(value) => tooltipFormatter(value, typeDeviceTotal)}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <div className="flex flex-col gap-1.5 overflow-auto pt-2">
-                    {typeDeviceSlices.map((s) => (
-                      <LegendEntry
-                        key={s.name}
-                        name={s.name}
-                        value={s.value}
-                        total={typeDeviceTotal}
-                        fill={s.fill}
-                      />
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </>
-          ) : (
-            <p className="text-ink-600 text-sm">{t('packetDistribution.noPacketsYet')}</p>
-          )}
-        </div>
-      )}
+              </>
+            ) : (
+              <p className="text-ink-600 text-sm">{t('packetDistribution.noPacketsYet')}</p>
+            )}
+          </div>
+        )}
+      </PersistedCollapsible>
     </div>
   );
 }

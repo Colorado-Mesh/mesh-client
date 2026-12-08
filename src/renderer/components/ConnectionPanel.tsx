@@ -249,6 +249,7 @@ import { useDeviceStore } from '../stores/deviceStore';
 import { useMeshcoreMqttFeedStatusStore } from '../stores/meshcoreMqttFeedStatusStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
 import { BleWeakSignalBanner } from './BleWeakSignalBanner';
+import { HostLinkChart } from './charts/HostLinkChart';
 import { ConfirmModal } from './ConfirmModal';
 import { ConnectingStepper } from './ConnectingStepper';
 import {
@@ -5059,12 +5060,15 @@ function LoraConnectionPanelImpl({
                 )}
               </LabelValueGrid>
               {hostLinkMeter.kind != null && (
-                <ConnectionLinkMeter
-                  kind={hostLinkMeter.kind}
-                  rssi={hostLinkMeter.rssi}
-                  rttMs={hostLinkMeter.rttMs}
-                  level={hostLinkMeter.level}
-                />
+                <>
+                  <ConnectionLinkMeter
+                    kind={hostLinkMeter.kind}
+                    rssi={hostLinkMeter.rssi}
+                    rttMs={hostLinkMeter.rttMs}
+                    level={hostLinkMeter.level}
+                  />
+                  <HostLinkChart samples={hostLinkMeter.samples} />
+                </>
               )}
               {onToggleManualContacts !== undefined && (
                 <div className="border-ink-800 border-t pt-4">

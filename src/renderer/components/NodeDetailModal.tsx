@@ -111,6 +111,8 @@ import { usePathHistoryStore } from '../stores/pathHistoryStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
 import { useWatchedNodesStore } from '../stores/watchedNodesStore';
 import { BotBadge } from './BotBadge';
+import { NeighborSnrChart } from './charts/NeighborSnrChart';
+import { TraceSnrChart } from './charts/TraceSnrChart';
 import { HelpTooltip } from './HelpTooltip';
 import { LoraBlockButton } from './LoraBlockButton';
 import MeshcoreRemoteCliSection from './MeshcoreRemoteCliSection';
@@ -563,6 +565,7 @@ export default function NodeDetailModal({
     nodeOfflineThresholdMs,
     protocol: activeProtocol,
     hasKeyVerification,
+    hasPerHopSnr,
     hasRepeaterStatus,
     showsNodeNumHexId,
   } = useRadioProvider(protocol ?? 'meshtastic');
@@ -1861,6 +1864,22 @@ export default function NodeDetailModal({
                   <SnrIndicator snr={meshcoreTraceResult.lastSnr} />
                 </div>
               </div>
+              {hasPerHopSnr ? (
+                <TraceSnrChart
+                  points={[
+                    ...traceHopRows.map((hop, i) => ({
+                      label: hop.label
+                        ? t('nodeDetailModal.hopNameLabel', { name: hop.label })
+                        : t('nodeDetailModal.hopNLabel', { n: i + 1 }),
+                      snr: hop.snr,
+                    })),
+                    {
+                      label: node.long_name || t('nodeDetailModal.destLabel'),
+                      snr: meshcoreTraceResult.lastSnr,
+                    },
+                  ]}
+                />
+              ) : null}
               {traceMatchesCurrentRoute && currentRouteSegments.length > 0 ? (
                 <div className="pt-1">
                   <MeshcoreRouteChain segments={currentRouteSegments} destLabel={node.long_name} />
@@ -1990,6 +2009,16 @@ export default function NodeDetailModal({
                     count: meshcoreNeighbors.totalNeighboursCount,
                   })}
                 </h4>
+                <NeighborSnrChart
+                  bars={meshcoreNeighbors.neighbours.map((nb) => ({
+                    label:
+                      nb.resolvedNodeId !== 0
+                        ? (nodes?.get(nb.resolvedNodeId)?.long_name ??
+                          formatMeshtasticNodeId(nb.resolvedNodeId))
+                        : nb.prefixHex,
+                    snr: nb.snr,
+                  }))}
+                />
                 <button
                   type="button"
                   onClick={() => {
@@ -2292,6 +2321,15 @@ export default function NodeDetailModal({
                   <h4 className="text-ink-300 text-xs font-semibold">
                     {t('nodeDetailModal.neighborsHeading', { count: record.neighbors.length })}
                   </h4>
+                  <NeighborSnrChart
+                    bars={record.neighbors.map((nb) => {
+                      const nbNode = nodes?.get(nb.nodeId);
+                      return {
+                        label: nbNode?.short_name || formatMeshtasticNodeId(nb.nodeId),
+                        snr: nb.snr,
+                      };
+                    })}
+                  />
                   <div className="space-y-1">
                     {record.neighbors.map((nb) => {
                       const nbNode = nodes?.get(nb.nodeId);
