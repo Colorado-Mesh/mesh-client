@@ -90,6 +90,12 @@ describe('BottomNav', () => {
     );
   });
 
+  it('shows firmware IconWarning on More when Device is overflowed', () => {
+    const { nav } = renderNav({ deviceFirmwareUpdate: true });
+    const more = within(nav).getByRole('button', { name: /Firmware update available/i });
+    expect(more.querySelector('[data-device-firmware-update]')).not.toBeNull();
+  });
+
   it('has no axe violations with badges', async () => {
     const { container } = renderNav({ badgeCounts: { Chat: 12, Incident: 1, Diagnostics: 1 } });
     hydrateAxeThemeColors(container);

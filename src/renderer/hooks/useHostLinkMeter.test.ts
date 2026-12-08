@@ -67,6 +67,7 @@ describe('useHostLinkMeter', () => {
     });
     await waitFor(() => {
       expect(result.current.rssi).toBe(-72);
+      expect(result.current.samples.some((sample) => sample.value.value === -72)).toBe(true);
     });
   });
 
@@ -86,6 +87,7 @@ describe('useHostLinkMeter', () => {
       await waitFor(() => {
         expect(result.current.rttMs).toBe(40);
         expect(result.current.level).toBe(4);
+        expect(result.current.samples.at(-1)?.value).toEqual({ kind: 'rtt', value: 40 });
       });
       expect(window.electronAPI.hostLink.probeHttpRtt).toHaveBeenCalled();
       expect(window.electronAPI.hostLink.getSessionMeter).not.toHaveBeenCalled();

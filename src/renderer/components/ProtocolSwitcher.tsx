@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { CONNECTION_HEADER_PULSE_RED_TEXT } from '@/renderer/lib/connectionHeaderStatus';
 import { emptyAttentionRecord } from '@/renderer/lib/deviceAttentionAck';
+import { IconWarning } from '@/renderer/lib/icons/statusIcons';
 import {
   getPendingProtocolSelection,
   subscribePendingProtocolSelection,
@@ -20,6 +21,8 @@ export interface ProtocolSwitcherProps {
   unreadByProtocol: Record<MeshProtocol, number>;
   /** Per-protocol Connection attention (ZapOff) for inactive protocols. */
   attentionByProtocol?: Record<MeshProtocol, boolean>;
+  /** Per-protocol firmware update available (IconWarning), including the active protocol. */
+  firmwareUpdateByProtocol?: Record<MeshProtocol, boolean>;
   onProtocolChange: (protocol: MeshProtocol) => void;
   /** Protocols to offer (App → Protocols); defaults to every registered protocol. */
   protocols?: readonly MeshProtocol[];
@@ -42,6 +45,7 @@ export function ProtocolSwitcher({
   protocol,
   unreadByProtocol,
   attentionByProtocol = emptyAttentionRecord(),
+  firmwareUpdateByProtocol = emptyAttentionRecord(),
   onProtocolChange,
   protocols = REGISTERED_MESH_PROTOCOLS,
   orientation = 'vertical',
@@ -90,15 +94,23 @@ export function ProtocolSwitcher({
           const unread = unreadByProtocol[proto] ?? 0;
           const showUnread = unread > 0 && !isActive;
           const showAttention = attentionByProtocol[proto] && !isActive;
+          const showFirmware = firmwareUpdateByProtocol[proto];
           const baseAria = showUnread
             ? t(theme.ariaSwitchWithUnreadKey, { count: unread })
             : t(theme.ariaSwitchKey);
-          const ariaLabel = showAttention
-            ? t('shell.navBadgeDetail', {
-                label: baseAria,
-                detail: t('shell.section.deviceNeedsAttention'),
-              })
-            : baseAria;
+          let ariaLabel = baseAria;
+          if (showAttention) {
+            ariaLabel = t('shell.navBadgeDetail', {
+              label: ariaLabel,
+              detail: t('shell.section.deviceNeedsAttention'),
+            });
+          }
+          if (showFirmware) {
+            ariaLabel = t('shell.navBadgeDetail', {
+              label: ariaLabel,
+              detail: t('shell.section.firmwareUpdateAvailable'),
+            });
+          }
           return (
             <button
               key={proto}
@@ -120,7 +132,7 @@ export function ProtocolSwitcher({
               className={`text-body relative flex h-10 shrink-0 items-center justify-center rounded-[10px] font-medium transition-colors ${
                 vertical ? 'w-10 font-mono' : 'px-3.5'
               } ${isActive ? theme.railActiveClass : RAIL_PROTOCOL_INACTIVE_CLASS}`}
-              {...(showAttention ? { [PARENT_HOVER_ATTR]: '' } : {})}
+              {...(showAttention || showFirmware ? { [PARENT_HOVER_ATTR]: '' } : {})}
             >
               <span aria-hidden="true">{vertical ? theme.monogram : theme.displayName}</span>
               {showAttention ? (
@@ -130,6 +142,15 @@ export function ProtocolSwitcher({
                   className={`absolute -bottom-1 -left-1.5 ${CONNECTION_HEADER_PULSE_RED_TEXT}`}
                 >
                   <ZapOff size={12} strokeWidth={2.5} />
+                </span>
+              ) : null}
+              {showFirmware ? (
+                <span
+                  aria-hidden="true"
+                  data-protocol-firmware-update=""
+                  className="absolute -top-1 -left-1.5 text-orange-500"
+                >
+                  <IconWarning className="h-3 w-3 shrink-0" />
                 </span>
               ) : null}
               {showUnread && (

@@ -324,6 +324,14 @@ const connectionEntries: readonly SettingSearchEntry[] = [
     keywords: ['mqtt', 'disconnect broker'],
     visible: hasMqtt,
   },
+  {
+    id: 'connection.mqtt.protocolRate',
+    slot: 'Connection',
+    labelKey: 'charts.mqttProtocolRateTitle',
+    sectionKey: MQTT,
+    keywords: ['mqtt', 'rate', 'chart', 'publish', 'rx', 'tx'],
+    visible: hasMqtt,
+  },
 ];
 
 export const connectionSurface: SettingsSearchSurface = {
@@ -331,6 +339,7 @@ export const connectionSurface: SettingsSearchSurface = {
   files: [
     { path: 'src/renderer/components/ConnectionPanel.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshtasticMqttFeedsSection.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/MqttProtocolRateSection.tsx', sweepAllKeys: true },
   ],
   exempt: {
     'meshcom.extUdpHint': 'help text under the indexed MeshCom host field',

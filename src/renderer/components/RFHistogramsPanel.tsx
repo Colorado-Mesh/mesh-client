@@ -1,9 +1,14 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { DIAGNOSTICS_RF_DOCS_URL } from '../../shared/docsSite';
 import { useRfNoiseFloorHistory } from '../hooks/useRfNoiseFloorHistory';
+import {
+  HOP_HISTOGRAM_BUCKETS,
+  RSSI_HISTOGRAM_BUCKETS,
+  SNR_HISTOGRAM_BUCKETS,
+  useChartTheme,
+} from '../lib/charts';
 import {
   collectEstimatedNoiseFloors,
   ESTIMATED_NOISE_FLOOR_BUCKETS,
@@ -12,8 +17,10 @@ import {
   readLocalNoiseFloorForProtocol,
 } from '../lib/rfNoiseFloor';
 import type { MeshNode, MeshProtocol } from '../lib/types';
+import { HistogramChart } from './charts/HistogramChart';
 import { RFNoiseFloorCard } from './RFNoiseFloorCard';
 import { DocsSiteLink } from './ui/DocsSiteLink';
+import { PersistedCollapsible } from './ui/PersistedCollapsible';
 
 export interface RFHistogramsPanelProps {
   nodes: Map<number, MeshNode>;
@@ -22,97 +29,9 @@ export interface RFHistogramsPanelProps {
   protocol?: MeshProtocol;
 }
 
-interface BucketDef {
-  label: string;
-  test: (v: number) => boolean;
-}
-
-function buildHistogram(
-  values: number[],
-  buckets: BucketDef[],
-): { label: string; count: number }[] {
-  const counts = new Array<number>(buckets.length).fill(0);
-  for (const v of values) {
-    for (let i = 0; i < buckets.length; i++) {
-      if (buckets[i].test(v)) {
-        counts[i]++;
-        break;
-      }
-    }
-  }
-  return buckets.map((b, i) => ({ label: b.label, count: counts[i] }));
-}
-
-const SNR_BUCKETS: BucketDef[] = [
-  { label: '<-10', test: (v) => v < -10 },
-  { label: '-10–-5', test: (v) => v >= -10 && v < -5 },
-  { label: '-5–0', test: (v) => v >= -5 && v < 0 },
-  { label: '0–5', test: (v) => v >= 0 && v < 5 },
-  { label: '5–10', test: (v) => v >= 5 && v < 10 },
-  { label: '≥10', test: (v) => v >= 10 },
-];
-
-const RSSI_BUCKETS: BucketDef[] = [
-  { label: '<-120', test: (v) => v < -120 },
-  { label: '-120–-110', test: (v) => v >= -120 && v < -110 },
-  { label: '-110–-100', test: (v) => v >= -110 && v < -100 },
-  { label: '-100–-90', test: (v) => v >= -100 && v < -90 },
-  { label: '-90–-80', test: (v) => v >= -90 && v < -80 },
-  { label: '≥-80', test: (v) => v >= -80 },
-];
-
-const HOP_BUCKETS: BucketDef[] = [
-  { label: '0', test: (v) => v === 0 },
-  { label: '1', test: (v) => v === 1 },
-  { label: '2', test: (v) => v === 2 },
-  { label: '3', test: (v) => v === 3 },
-  { label: '4', test: (v) => v === 4 },
-  { label: '5+', test: (v) => v >= 5 },
-];
-
-function HistogramChart({
-  data,
-  xlabel,
-  color,
-}: {
-  data: { label: string; count: number }[];
-  xlabel: string;
-  color: string;
-}) {
-  return (
-    <ResponsiveContainer width="100%" height={180}>
-      <BarChart data={data} margin={{ top: 4, right: 16, left: 0, bottom: 20 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#364156" />
-        <XAxis
-          dataKey="label"
-          tick={{ fill: '#93a0b7', fontSize: 11 }}
-          label={{
-            value: xlabel,
-            position: 'insideBottom',
-            offset: -12,
-            fill: '#93a0b7',
-            fontSize: 11,
-          }}
-        />
-        <YAxis tick={{ fill: '#93a0b7', fontSize: 11 }} allowDecimals={false} width={32} />
-        <Tooltip
-          contentStyle={{
-            backgroundColor: '#212d40',
-            border: '1px solid #364156',
-            borderRadius: 6,
-          }}
-          labelStyle={{ color: '#e3e8f0' }}
-          itemStyle={{ color: '#93a0b7' }}
-          formatter={(value) => [value as number, 'Nodes']}
-        />
-        <Bar dataKey="count" fill={color} radius={[3, 3, 0, 0]} />
-      </BarChart>
-    </ResponsiveContainer>
-  );
-}
-
 export default function RFHistogramsPanel({ nodes, myNodeId, protocol }: RFHistogramsPanelProps) {
   const { t } = useTranslation();
+  const { theme } = useChartTheme();
 
   const selfNode = myNodeId != null ? nodes.get(myNodeId) : undefined;
   const localReading = readLocalNoiseFloorForProtocol(selfNode, protocol);
@@ -124,33 +43,33 @@ export default function RFHistogramsPanel({ nodes, myNodeId, protocol }: RFHisto
   });
 
   const {
-    snrData,
-    rssiData,
-    hopData,
-    noiseFloorData,
+    snrVals,
+    rssiVals,
+    hopVals,
+    noiseFloorVals,
     noiseFloorEstimate,
     noiseFloorSamples,
     nodeCount,
   } = useMemo(() => {
-    const snrVals: number[] = [];
-    const rssiVals: number[] = [];
-    const hopVals: number[] = [];
+    const snr: number[] = [];
+    const rssi: number[] = [];
+    const hops: number[] = [];
 
     for (const node of nodes.values()) {
-      if (typeof node.snr === 'number' && node.snr !== 0) snrVals.push(node.snr);
-      if (typeof node.rssi === 'number' && node.rssi !== 0) rssiVals.push(node.rssi);
-      if (typeof node.hops_away === 'number') hopVals.push(node.hops_away);
+      if (typeof node.snr === 'number' && node.snr !== 0) snr.push(node.snr);
+      if (typeof node.rssi === 'number' && node.rssi !== 0) rssi.push(node.rssi);
+      if (typeof node.hops_away === 'number') hops.push(node.hops_away);
     }
-    const noiseFloorVals = collectEstimatedNoiseFloors(nodes.values());
-    const enough = noiseFloorVals.length >= NOISE_FLOOR_MIN_ESTIMATE_SAMPLES;
+    const noise = collectEstimatedNoiseFloors(nodes.values());
+    const enough = noise.length >= NOISE_FLOOR_MIN_ESTIMATE_SAMPLES;
 
     return {
-      snrData: buildHistogram(snrVals, SNR_BUCKETS),
-      rssiData: buildHistogram(rssiVals, RSSI_BUCKETS),
-      hopData: buildHistogram(hopVals, HOP_BUCKETS),
-      noiseFloorData: buildHistogram(noiseFloorVals, ESTIMATED_NOISE_FLOOR_BUCKETS),
-      noiseFloorEstimate: enough ? medianOf(noiseFloorVals) : null,
-      noiseFloorSamples: noiseFloorVals.length,
+      snrVals: snr,
+      rssiVals: rssi,
+      hopVals: hops,
+      noiseFloorVals: noise,
+      noiseFloorEstimate: enough ? medianOf(noise) : null,
+      noiseFloorSamples: noise.length,
       nodeCount: nodes.size,
     };
   }, [nodes]);
@@ -186,36 +105,53 @@ export default function RFHistogramsPanel({ nodes, myNodeId, protocol }: RFHisto
 
       {noiseFloorCard}
 
-      <section>
-        <h3 className="text-ink-300 mb-1 text-sm font-medium">{t('rfHistograms.snrTitle')}</h3>
-        <HistogramChart data={snrData} xlabel={t('rfHistograms.snrAxis')} color="#22c55e" />
-      </section>
+      <PersistedCollapsible sectionId="rf.snr" title={t('rfHistograms.snrTitle')}>
+        <HistogramChart
+          values={snrVals}
+          buckets={SNR_HISTOGRAM_BUCKETS}
+          ariaLabel={t('rfHistograms.snrTitle')}
+          xlabel={t('rfHistograms.snrAxis')}
+          color={theme.success}
+        />
+      </PersistedCollapsible>
 
-      <section>
-        <h3 className="text-ink-300 mb-1 text-sm font-medium">{t('rfHistograms.rssiTitle')}</h3>
-        <HistogramChart data={rssiData} xlabel={t('rfHistograms.rssiAxis')} color="#3b82f6" />
-      </section>
+      <PersistedCollapsible sectionId="rf.rssi" title={t('rfHistograms.rssiTitle')}>
+        <HistogramChart
+          values={rssiVals}
+          buckets={RSSI_HISTOGRAM_BUCKETS}
+          ariaLabel={t('rfHistograms.rssiTitle')}
+          xlabel={t('rfHistograms.rssiAxis')}
+          color={theme.indigo}
+        />
+      </PersistedCollapsible>
 
       {noiseFloorSamples > 0 ? (
-        <section>
-          <h3 className="text-ink-300 mb-1 text-sm font-medium">
-            {t('rfHistograms.noiseFloorEstimatedTitle')}
-          </h3>
+        <PersistedCollapsible
+          sectionId="rf.noiseEstimated"
+          title={t('rfHistograms.noiseFloorEstimatedTitle')}
+        >
           <p className="text-muted mb-1 text-xs">
             {t('rfHistograms.noiseFloorEstimatedSubtitle', { count: noiseFloorSamples })}
           </p>
           <HistogramChart
-            data={noiseFloorData}
+            values={noiseFloorVals}
+            buckets={ESTIMATED_NOISE_FLOOR_BUCKETS}
+            ariaLabel={t('rfHistograms.noiseFloorEstimatedTitle')}
             xlabel={t('rfHistograms.noiseFloorAxis')}
-            color="#a78bfa"
+            color={theme.indigo}
           />
-        </section>
+        </PersistedCollapsible>
       ) : null}
 
-      <section>
-        <h3 className="text-ink-300 mb-1 text-sm font-medium">{t('rfHistograms.hopTitle')}</h3>
-        <HistogramChart data={hopData} xlabel={t('rfHistograms.hopAxis')} color="#f59e0b" />
-      </section>
+      <PersistedCollapsible sectionId="rf.hops" title={t('rfHistograms.hopTitle')}>
+        <HistogramChart
+          values={hopVals}
+          buckets={HOP_HISTOGRAM_BUCKETS}
+          ariaLabel={t('rfHistograms.hopTitle')}
+          xlabel={t('rfHistograms.hopAxis')}
+          color={theme.warning}
+        />
+      </PersistedCollapsible>
     </div>
   );
 }

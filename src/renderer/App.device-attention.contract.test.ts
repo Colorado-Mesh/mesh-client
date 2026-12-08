@@ -45,17 +45,22 @@ describe('App device attention ZapOff wiring (source contract)', () => {
     );
   });
 
-  it('counts a firmware update on Connection and clears it when Connection opens', () => {
+  it('counts a firmware update on Connection and badges Device while update-available', () => {
     expect(APP_SOURCE).toContain("from './lib/firmwareUpdateNotice'");
     expect(APP_SOURCE).toMatch(/Connection:\s*firmwareNoticeCount/);
     expect(APP_SOURCE).toMatch(/supported:\s*capabilities\.hasFirmwareUpdateCheck/);
     expect(APP_SOURCE).toMatch(
+      /const deviceFirmwareUpdate =\s*firmwareDismissVersion >= 0 &&\s*capabilities\.hasFirmwareUpdateCheck &&\s*firmwareCheckByProtocol\[protocol\]\?\.phase === 'update-available' &&\s*readDismissedFirmwareVersion\(protocol\) !== firmwareCheckByProtocol\[protocol\]\?\.latestVersion/,
+    );
+    expect(APP_SOURCE).toMatch(/deviceFirmwareUpdate=\{deviceFirmwareUpdate\}/);
+    expect(APP_SOURCE).not.toMatch(
       /activeSlot !== 'Connection'[\s\S]*?dismissFirmwareVersion\(protocol, result\.latestVersion\)/,
     );
   });
 
-  it('passes attentionByProtocol into ProtocolSwitcher', () => {
+  it('passes attentionByProtocol and firmwareUpdateByProtocol into ProtocolSwitcher', () => {
     expect(APP_SOURCE).toMatch(/attentionByProtocol=\{attentionByProtocol\}/);
+    expect(APP_SOURCE).toMatch(/firmwareUpdateByProtocol=\{firmwareUpdateByProtocol\}/);
   });
 
   it('includes MeshCom and Reticulum in operationalLinks for connection sounds', () => {

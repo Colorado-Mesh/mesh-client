@@ -577,6 +577,7 @@ vi.mock('./lazyTabPanels', () => ({
   },
   DiagnosticsPanel: () => null,
   GamesPanel: () => <div data-testid="games-panel-mock">games</div>,
+  MessageStatsCharts: () => null,
   MapPanel: (props: Record<string, unknown>) => {
     lastMapPanelProps.current = props;
     mapPanelPropsByProtocol.set(String(props.protocol), props);

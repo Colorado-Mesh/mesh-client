@@ -31,8 +31,8 @@ vi.mock('@/renderer/lib/firmwareCheck', async (importOriginal) => {
   };
 });
 
-const DISMISS_KEY = 'mesh-client:firmwareUpdateDismissed:meshcore';
-const MESHCOM_DISMISS_KEY = 'mesh-client:firmwareUpdateDismissed:meshcom';
+const DISMISS_KEY = 'mesh-client:firmwareUpdateDismissed:v2:meshcore';
+const MESHCOM_DISMISS_KEY = 'mesh-client:firmwareUpdateDismissed:v2:meshcom';
 
 function renderNotifier(onResult = vi.fn()) {
   const idle = { status: 'disconnected' } as unknown as DeviceState;
@@ -143,7 +143,9 @@ describe('FirmwareUpdateNotifier', () => {
       </ToastProvider>,
     );
     await waitFor(() => {
-      expect(fetchMeshcoreRelease).toHaveBeenCalledTimes(2);
+      // Identity-stable switches must not re-fetch; toast comes from the cached result.
+      expect(fetchMeshcoreRelease).toHaveBeenCalledTimes(1);
+      expect(fetchMeshtasticRelease).toHaveBeenCalledTimes(1);
     });
     expect(screen.getAllByText('Firmware update available: v1.17.1')).toHaveLength(1);
   });
@@ -243,18 +245,17 @@ describe('FirmwareUpdateNotifier', () => {
       );
     });
 
+    expect(onResult).toHaveBeenCalledWith(
+      'meshtastic',
+      expect.objectContaining({ phase: 'update-available', latestVersion: '2.6.0' }),
+    );
     onResult.mockClear();
     rerender(
       <ToastProvider>
         <FirmwareUpdateNotifier {...shared} activeProtocol="meshtastic" />
       </ToastProvider>,
     );
-    await waitFor(() => {
-      expect(onResult).toHaveBeenCalledWith(
-        'meshtastic',
-        expect.objectContaining({ phase: 'update-available', latestVersion: '2.6.0' }),
-      );
-    });
-    expect(onResult.mock.calls.every(([p]) => p === 'meshtastic')).toBe(true);
+    // Active-protocol-only switches do not re-emit results for already-checked radios.
+    expect(onResult).not.toHaveBeenCalled();
   });
 });

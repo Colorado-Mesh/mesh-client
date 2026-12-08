@@ -247,8 +247,10 @@ import {
 import { setConnectionAttemptTarget, setConnectStage } from '../stores/connectionDiagnosticsStore';
 import { useDeviceStore } from '../stores/deviceStore';
 import { useMeshcoreMqttFeedStatusStore } from '../stores/meshcoreMqttFeedStatusStore';
+import { useMeshtasticMqttFeedStatusStore } from '../stores/meshtasticMqttFeedStatusStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
 import { BleWeakSignalBanner } from './BleWeakSignalBanner';
+import { HostLinkChart } from './charts/HostLinkChart';
 import { ConfirmModal } from './ConfirmModal';
 import { ConnectingStepper } from './ConnectingStepper';
 import {
@@ -268,6 +270,7 @@ import { MeshtasticMqttFeedsSection } from './MeshtasticMqttFeedsSection';
 import { MqttLinkActivity } from './MqttLinkActivity';
 import { MqttNetworkPresetSelect } from './MqttNetworkPresetSelect';
 import { MqttProfileControls } from './MqttProfileControls';
+import { MqttProtocolRateSection } from './MqttProtocolRateSection';
 import { PickerSortControls } from './PickerSortControls';
 import type { ReticulumSetupDestination } from './reticulum/ReticulumSetupGuide';
 import { ReticulumStackPanel } from './ReticulumStackPanel';
@@ -743,6 +746,7 @@ function LoraConnectionPanelImpl({
   const [meshcoreFeedError, setMeshcoreFeedError] = useState<string | null>(null);
   const [meshcoreEditorNonce, setMeshcoreEditorNonce] = useState(0);
   const meshcoreFeedStatuses = useMeshcoreMqttFeedStatusStore((s) => s.statuses);
+  const meshtasticFeedStatuses = useMeshtasticMqttFeedStatusStore((s) => s.statuses);
   // Reconnect applies edited settings, so only offer it when something actually changed.
   const [meshcoreDirtyConnections, setMeshcoreDirtyConnections] = useState<Record<string, boolean>>(
     {},
@@ -3334,6 +3338,19 @@ function LoraConnectionPanelImpl({
       ? mqttStatus
       : (meshcoreFeedStatuses[connectionId] ?? 'disconnected');
 
+  /** Any live MQTT session for this protocol (primary broker or publish-only feeds). */
+  const mqttRateActive =
+    mqttStatus === 'connected' ||
+    mqttStatus === 'connecting' ||
+    (protocol === 'meshcore' &&
+      Object.values(meshcoreFeedStatuses).some(
+        (status) => status === 'connected' || status === 'connecting',
+      )) ||
+    (protocol === 'meshtastic' &&
+      Object.values(meshtasticFeedStatuses).some(
+        (status) => status === 'connected' || status === 'connecting',
+      ));
+
   const meshcoreFeedStatusLabel = (status: MQTTStatus): string => {
     switch (status) {
       case 'connected':
@@ -4287,6 +4304,7 @@ function LoraConnectionPanelImpl({
           {protocol !== 'meshcore' ? (
             <MqttLinkActivity protocol={protocol} active expectsInbound />
           ) : null}
+          <MqttProtocolRateSection protocol={protocol} active={mqttRateActive} />
           {meshcoreBrokerEditor}
           {meshtasticFeedsSection}
           {protocol === 'meshtastic' && mqttProfiles.length > 0 ? (
@@ -4496,6 +4514,7 @@ function LoraConnectionPanelImpl({
             </div>
           )}
           {meshcoreBrokersPanel}
+          <MqttProtocolRateSection protocol={protocol} active={mqttRateActive} />
           {meshcoreBrokerEditor}
           {protocol !== 'meshcore' && mqttConnectionFields}
           {meshtasticFeedsSection}
@@ -5059,12 +5078,15 @@ function LoraConnectionPanelImpl({
                 )}
               </LabelValueGrid>
               {hostLinkMeter.kind != null && (
-                <ConnectionLinkMeter
-                  kind={hostLinkMeter.kind}
-                  rssi={hostLinkMeter.rssi}
-                  rttMs={hostLinkMeter.rttMs}
-                  level={hostLinkMeter.level}
-                />
+                <>
+                  <ConnectionLinkMeter
+                    kind={hostLinkMeter.kind}
+                    rssi={hostLinkMeter.rssi}
+                    rttMs={hostLinkMeter.rttMs}
+                    level={hostLinkMeter.level}
+                  />
+                  <HostLinkChart samples={hostLinkMeter.samples} />
+                </>
               )}
               {onToggleManualContacts !== undefined && (
                 <div className="border-ink-800 border-t pt-4">

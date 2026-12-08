@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, LabelList, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { formatMeshtasticNodeId } from '@/shared/nodeNameUtils';
 
+import { useChartTheme } from '../lib/charts';
 import type { MeshNode } from '../lib/types';
+import { ChartFrame } from './charts/ChartFrame';
+import { PersistedCollapsible } from './ui/PersistedCollapsible';
 
 export interface ChannelUtilizationChartProps {
   nodes: Map<number, MeshNode>;
@@ -12,6 +15,7 @@ export interface ChannelUtilizationChartProps {
 
 export default function ChannelUtilizationChart({ nodes }: ChannelUtilizationChartProps) {
   const { t } = useTranslation();
+  const { theme, tooltip, tick } = useChartTheme();
 
   const rows = useMemo(() => {
     const out: { name: string; pct: number }[] = [];
@@ -25,54 +29,37 @@ export default function ChannelUtilizationChart({ nodes }: ChannelUtilizationCha
     return out.toSorted((a, b) => b.pct - a.pct).slice(0, 30);
   }, [nodes]);
 
-  if (rows.length === 0) {
-    return (
-      <div className="border-ink-700 bg-ink-800/50 mt-6 rounded border p-4">
-        <h3 className="text-ink-300 mb-1 text-sm font-medium">{t('channelUtilization.title')}</h3>
-        <p className="text-muted text-xs">{t('channelUtilization.noData')}</p>
-      </div>
-    );
-  }
-
   const chartHeight = Math.max(160, rows.length * 28);
 
   return (
-    <div className="border-ink-700 bg-ink-800/50 mt-6 rounded border p-4">
-      <h3 className="text-ink-300 mb-1 text-sm font-medium">{t('channelUtilization.title')}</h3>
-      <ResponsiveContainer width="100%" height={chartHeight}>
+    <PersistedCollapsible
+      sectionId="stats.channelUtil"
+      title={t('channelUtilization.title')}
+      className="mt-6"
+    >
+      <ChartFrame
+        ariaLabel={t('channelUtilization.title')}
+        height={chartHeight}
+        empty={rows.length === 0}
+        emptyMessage={t('channelUtilization.noData')}
+      >
         <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 48, left: 0, bottom: 0 }}>
-          <XAxis
-            type="number"
-            domain={[0, 100]}
-            tick={{ fill: '#93a0b7', fontSize: 11 }}
-            tickFormatter={(v) => `${v}%`}
-          />
-          <YAxis
-            type="category"
-            dataKey="name"
-            width={120}
-            tick={{ fill: '#93a0b7', fontSize: 11 }}
-          />
+          <XAxis type="number" domain={[0, 100]} tick={tick} tickFormatter={(v) => `${v}%`} />
+          <YAxis type="category" dataKey="name" width={120} tick={tick} />
           <Tooltip
-            contentStyle={{
-              backgroundColor: '#212d40',
-              border: '1px solid #364156',
-              borderRadius: 6,
-            }}
-            labelStyle={{ color: '#e3e8f0' }}
-            itemStyle={{ color: '#93a0b7' }}
+            {...tooltip}
             formatter={(value) => [`${value}%`, t('channelUtilization.tooltipLabel')]}
           />
-          <Bar dataKey="pct" radius={[0, 3, 3, 0]} fill="#4ade80">
+          <Bar dataKey="pct" radius={[0, 3, 3, 0]} fill={theme.success}>
             <LabelList
               dataKey="pct"
               position="right"
-              style={{ fill: '#93a0b7', fontSize: 11 }}
+              style={{ fill: theme.muted, fontSize: 11 }}
               formatter={(v: unknown) => `${v}%`}
             />
           </Bar>
         </BarChart>
-      </ResponsiveContainer>
-    </div>
+      </ChartFrame>
+    </PersistedCollapsible>
   );
 }

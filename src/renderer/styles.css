@@ -571,3 +571,12 @@ html[data-reduce-motion='true'] [data-chat-message-flash] {
 .leaflet-tooltip-top.live-traffic-label::before {
   border-top-color: var(--color-ink-700);
 }
+
+/*
+ * List insights: below ~640px the host cannot spare a docked rail (Nomad's 288px list column,
+ * phone Nodes/Peers). JS unmounts the rail; hide the Show/Hide charts control so it cannot flip
+ * a preference with nothing visible changing.
+ */
+[data-list-insights-host][data-list-insights-narrow] [data-list-insights-toggle] {
+  display: none;
+}

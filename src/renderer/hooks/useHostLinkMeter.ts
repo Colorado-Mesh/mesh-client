@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect -- clear meter when inactive; async GATT/RTT probes update state */
 import { useEffect, useState } from 'react';
 
+import { appendHostLinkSample, type HostLinkPoint, type RingSample } from '../lib/charts';
 import {
   type ConnectionLinkMeterKind,
   HOST_LINK_QUALITY_POLL_MS,
@@ -19,6 +20,8 @@ export interface HostLinkMeterState {
   rssi: number | null;
   rttMs: number | null;
   level: SignalBarLevel | null;
+  /** Session series for the host-link chart. Empty when the meter is idle. */
+  samples: RingSample<HostLinkPoint>[];
 }
 
 const IDLE: HostLinkMeterState = {
@@ -26,6 +29,7 @@ const IDLE: HostLinkMeterState = {
   rssi: null,
   rttMs: null,
   level: null,
+  samples: [],
 };
 
 function isConnectedStatus(status: ConnectionStatus): boolean {
@@ -71,6 +75,7 @@ export function useHostLinkMeter(opts: {
   const [rssi, setRssi] = useState<number | null>(null);
   const [rttMs, setRttMs] = useState<number | null>(null);
   const [gattRssiSeen, setGattRssiSeen] = useState(false);
+  const [samples, setSamples] = useState<RingSample<HostLinkPoint>[]>([]);
 
   const active =
     enabled &&
@@ -87,6 +92,16 @@ export function useHostLinkMeter(opts: {
   const liveTcp = isLiveTcpSession(protocol, connectionType);
   const liveUdp = isLiveUdpSession(protocol, connectionType);
   const meshtasticHttp = protocol === 'meshtastic' && connectionType === 'http';
+  const sampleKind: HostLinkPoint['kind'] | null = !active
+    ? null
+    : connectionType === 'ble'
+      ? 'rssi'
+      : 'rtt';
+
+  // Drop the series when the meter goes idle or the unit changes (dBm vs ms).
+  useEffect(() => {
+    setSamples([]);
+  }, [sampleKind]);
 
   // BLE RSSI via sidecar GATT
   useEffect(() => {
@@ -104,11 +119,16 @@ export function useHostLinkMeter(opts: {
     setGattRssiSeen(false);
     if (bleSeedRssi != null && Number.isFinite(bleSeedRssi)) {
       setRssi(bleSeedRssi);
+      setSamples((prev) => appendHostLinkSample(prev, { kind: 'rssi', value: bleSeedRssi }));
     }
     const unsub = window.electronAPI.onGattLinkRssi((payload) => {
       if (payload.sessionId !== sessionId) return;
       setGattRssiSeen(true);
-      setRssi(payload.rssi != null && Number.isFinite(payload.rssi) ? payload.rssi : null);
+      const next = payload.rssi != null && Number.isFinite(payload.rssi) ? payload.rssi : null;
+      setRssi(next);
+      if (next != null) {
+        setSamples((prev) => appendHostLinkSample(prev, { kind: 'rssi', value: next }));
+      }
     });
     return () => {
       unsub();
@@ -147,7 +167,12 @@ export function useHostLinkMeter(opts: {
       } else if (meshtasticHttp) {
         next = await probeHttpLinkRttMs(httpAddress);
       }
-      if (!cancelled && generation === probeGeneration) setRttMs(next);
+      if (!cancelled && generation === probeGeneration) {
+        setRttMs(next);
+        if (next != null && Number.isFinite(next)) {
+          setSamples((prev) => appendHostLinkSample(prev, { kind: 'rtt', value: next }));
+        }
+      }
     };
 
     // Clear immediately on transport switch so a prior HTTP RTT cannot flash as TCP quality.
@@ -170,7 +195,7 @@ export function useHostLinkMeter(opts: {
     const displayRssi =
       rssi ??
       (!gattRssiSeen && bleSeedRssi != null && Number.isFinite(bleSeedRssi) ? bleSeedRssi : null);
-    return { kind: 'ble-rssi', rssi: displayRssi, rttMs: null, level: null };
+    return { kind: 'ble-rssi', rssi: displayRssi, rttMs: null, level: null, samples };
   }
 
   if (
@@ -180,7 +205,7 @@ export function useHostLinkMeter(opts: {
     connectionType === 'netconsole'
   ) {
     const level = rttMs != null ? rttToSignalLevel(rttMs) : null;
-    return { kind: 'ip-rtt', rssi: null, rttMs, level };
+    return { kind: 'ip-rtt', rssi: null, rttMs, level, samples };
   }
 
   return IDLE;

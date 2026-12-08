@@ -4,11 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { logCaughtDebug } from '@/renderer/lib/caughtErrorPolicy';
+import { useRadioProvider } from '@/renderer/lib/radio/providerFactory';
 import { useMapToolStore } from '@/renderer/stores/mapToolStore';
 import { useWardriveStore } from '@/renderer/stores/wardriveStore';
 import type { WardriveSessionSummary } from '@/shared/hobbyistGapsContracts';
+import type { MeshProtocol } from '@/shared/meshProtocol';
 import type { WardriveExportFormat } from '@/shared/wardriveTypes';
 
+import { WardriveSourceChart } from '../charts/WardriveSourceChart';
 import { MAP_CONTROL_CLASS, MAP_OVERLAY_PANEL_CLASS } from './mapControlClasses';
 import { MapLeftToolSlot } from './MapLeftToolRail';
 import { WardriveTrackLayer } from './WardriveTrackLayer';
@@ -38,10 +41,14 @@ async function safeRefreshTrack(sessionId: string): Promise<void> {
 /** Map tool: start/stop wardrive sessions and preview the GPS track layer. */
 export function WardriveMapControls({
   identityId,
+  protocol = 'meshtastic',
 }: {
   identityId: string | null;
+  /** Active map protocol. RF vs MQTT is shown when the protocol has an MQTT connection panel. */
+  protocol?: MeshProtocol;
 }): React.JSX.Element {
   const { t } = useTranslation();
+  const capabilities = useRadioProvider(protocol);
   const controlRef = useRef<HTMLDivElement>(null);
   const panelOpen = useMapToolStore((s) => s.wardrivePanelOpen);
   const setPanelOpen = useMapToolStore((s) => s.setWardrivePanelOpen);
@@ -262,6 +269,9 @@ export function WardriveMapControls({
                     ))
                   )}
                 </ul>
+                {capabilities.hasMqttConnectionPanel ? (
+                  <WardriveSourceChart sessions={sessions} />
+                ) : null}
               </div>
             ) : null}
           </div>

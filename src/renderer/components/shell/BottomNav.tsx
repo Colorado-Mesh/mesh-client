@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { splitBottomNavSections } from '@/renderer/lib/bottomNav';
 import { CONNECTION_HEADER_PULSE_RED_TEXT } from '@/renderer/lib/connectionHeaderStatus';
 import { ICON_LG } from '@/renderer/lib/icons/iconClass';
+import { IconWarning } from '@/renderer/lib/icons/statusIcons';
 import { NavSectionIcon } from '@/renderer/lib/icons/tabIcons';
 import {
   formatBadgeCount,
@@ -27,6 +28,8 @@ export interface BottomNavProps {
   badgeCounts: NavBadgeCounts;
   /** Any protocol Connection radio/MQTT/transport needs attention. */
   deviceAttention?: boolean;
+  /** Undismissed firmware update available for the active protocol. */
+  deviceFirmwareUpdate?: boolean;
   onSectionSelect: (id: NavSectionId) => void;
   /** More opens the launcher as a sheet (every panel, the protocol switcher). */
   moreOpen: boolean;
@@ -42,6 +45,7 @@ export function BottomNav({
   activeSectionId,
   badgeCounts,
   deviceAttention = false,
+  deviceFirmwareUpdate = false,
   onSectionSelect,
   moreOpen,
   onMore,
@@ -52,6 +56,7 @@ export function BottomNav({
   const moreBadge = sumNavBadges(overflow.map((section) => sectionBadge(section, badgeCounts)));
   const deviceInOverflow = overflow.some((section) => section.id === 'device');
   const moreNeedsDeviceAttention = deviceAttention && deviceInOverflow;
+  const moreNeedsFirmware = deviceFirmwareUpdate && deviceInOverflow;
 
   return (
     <nav
@@ -63,13 +68,21 @@ export function BottomNav({
         const badge = sectionBadge(section, badgeCounts);
         const isActive = section.id === activeSectionId;
         const showDeviceAttention = section.id === 'device' && deviceAttention;
+        const showDeviceFirmware = section.id === 'device' && deviceFirmwareUpdate;
         const baseAria = navBadgeAriaLabel(t, label, badge);
-        const ariaLabel = showDeviceAttention
-          ? t('shell.navBadgeDetail', {
-              label: baseAria,
-              detail: t('shell.section.deviceNeedsAttention'),
-            })
-          : baseAria;
+        let ariaLabel = baseAria;
+        if (showDeviceAttention) {
+          ariaLabel = t('shell.navBadgeDetail', {
+            label: ariaLabel,
+            detail: t('shell.section.deviceNeedsAttention'),
+          });
+        }
+        if (showDeviceFirmware) {
+          ariaLabel = t('shell.navBadgeDetail', {
+            label: ariaLabel,
+            detail: t('shell.section.firmwareUpdateAvailable'),
+          });
+        }
         return (
           <BottomNavItem
             key={section.id}
@@ -78,6 +91,7 @@ export function BottomNav({
             icon={<NavSectionIcon id={section.id} />}
             badge={badge}
             attention={showDeviceAttention}
+            firmwareUpdate={showDeviceFirmware}
             active={isActive}
             dataSection={section.id}
             ariaCurrent={isActive ? 'page' : undefined}
@@ -89,17 +103,26 @@ export function BottomNav({
       })}
       <BottomNavItem
         label={t('shell.more')}
-        ariaLabel={
-          moreNeedsDeviceAttention
-            ? t('shell.navBadgeDetail', {
-                label: navBadgeAriaLabel(t, t('shell.more'), moreBadge),
-                detail: t('shell.section.deviceNeedsAttention'),
-              })
-            : navBadgeAriaLabel(t, t('shell.more'), moreBadge)
-        }
+        ariaLabel={(() => {
+          let label = navBadgeAriaLabel(t, t('shell.more'), moreBadge);
+          if (moreNeedsDeviceAttention) {
+            label = t('shell.navBadgeDetail', {
+              label,
+              detail: t('shell.section.deviceNeedsAttention'),
+            });
+          }
+          if (moreNeedsFirmware) {
+            label = t('shell.navBadgeDetail', {
+              label,
+              detail: t('shell.section.firmwareUpdateAvailable'),
+            });
+          }
+          return label;
+        })()}
         icon={<Ellipsis aria-hidden className={ICON_LG} size={20} />}
         badge={moreBadge}
         attention={moreNeedsDeviceAttention}
+        firmwareUpdate={moreNeedsFirmware}
         active={moreActive || moreOpen}
         dataSection="more"
         ariaCurrent={moreActive ? 'page' : undefined}
@@ -117,6 +140,7 @@ function BottomNavItem({
   icon,
   badge,
   attention = false,
+  firmwareUpdate = false,
   active,
   dataSection,
   ariaCurrent,
@@ -129,6 +153,7 @@ function BottomNavItem({
   icon: ReactNode;
   badge: NavBadge | null;
   attention?: boolean;
+  firmwareUpdate?: boolean;
   active: boolean;
   dataSection: string;
   ariaCurrent?: 'page';
@@ -167,13 +192,22 @@ function BottomNavItem({
           <ZapOff size={12} strokeWidth={2.5} />
         </span>
       ) : null}
-      {badge && (
+      {firmwareUpdate ? (
+        <span
+          aria-hidden
+          data-device-firmware-update=""
+          className="absolute end-1.5 top-1 text-orange-500"
+        >
+          <IconWarning className="h-3 w-3 shrink-0" />
+        </span>
+      ) : null}
+      {badge && !firmwareUpdate ? (
         <span
           className={`text-label absolute start-1/2 top-1 ms-2 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1.25 font-mono leading-none font-medium text-white ${NAV_BADGE_FILL_CLASS[badge.tone]}`}
         >
           {formatBadgeCount(badge.count)}
         </span>
-      )}
+      ) : null}
     </button>
   );
 }

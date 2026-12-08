@@ -80,7 +80,10 @@ describe('TelemetryPanel', () => {
       />,
     );
     expect(screen.queryByTestId('env-telemetry-empty-hint')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Temperature & Humidity/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Temperature & Humidity/i })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     expect(
       screen.getByRole('img', { name: /Temperature and humidity chart/i }),
     ).toHaveAccessibleName(/21\.3/);
@@ -104,6 +107,10 @@ describe('TelemetryPanel', () => {
         isConnected
       />,
     );
+    expect(screen.getByRole('button', { name: /Battery & Voltage/i })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     expect(screen.getByRole('img', { name: /Battery and voltage chart/i })).toHaveAccessibleName(
       /78 percent.*3\.85 V/,
     );
@@ -122,6 +129,10 @@ describe('TelemetryPanel', () => {
         onRefresh={async () => {}}
         isConnected
       />,
+    );
+    expect(screen.getByRole('button', { name: /Signal Quality/i })).toHaveAttribute(
+      'aria-expanded',
+      'true',
     );
     const chart = screen.getByRole('img', { name: /Signal quality chart/i });
     expect(chart).toHaveAccessibleName(/5 dB.*-88 dBm/);
@@ -223,6 +234,8 @@ describe('TelemetryPanel', () => {
         }}
       />,
     );
+    expect(screen.getByRole('img', { name: 'Sent vs received' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Flood vs direct' })).toBeInTheDocument();
     expect(screen.getByText('95')).toBeInTheDocument();
     expect(screen.getByText('5')).toBeInTheDocument();
     expect(screen.getByText('95%')).toBeInTheDocument();

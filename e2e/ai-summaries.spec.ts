@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 
 import type { ElectronAPI } from '../src/shared/electron-api.types';
 import { OFFLINE_MESHTASTIC_IDENTITY_ID } from '../src/shared/offlineProtocolIdentityIds';
-import { launchApp, type LaunchedApp, openAppTab, teardownApp } from './electronApp';
+import { launchApp, type LaunchedApp, openAppTab, openPanel, teardownApp } from './electronApp';
 
 async function seed(launched: LaunchedApp) {
   await launched.page.evaluate(async (identityId) => {
@@ -42,7 +42,8 @@ async function openAiSettings(launched: LaunchedApp) {
   return section;
 }
 async function openChat(launched: LaunchedApp) {
-  await launched.page.getByRole('button', { name: 'Chat', exact: true }).first().click();
+  // Badge-aware: unread/notice suffixes change the accessible name (see navName / phone-layout).
+  await openPanel(launched.page, 'Chat');
   await expect(launched.page.getByRole('button', { name: 'Catch up', exact: true })).toBeVisible();
 }
 
@@ -110,7 +111,7 @@ test.describe('AI conversation summaries', () => {
       await launched.page.screenshot({ path: 'test-results/ai-summary.png' });
       await openAppTab(launched.page);
       await section.getByRole('checkbox', { name: 'Enable AI summaries', exact: true }).uncheck();
-      await launched.page.getByRole('button', { name: 'Chat', exact: true }).first().click();
+      await openPanel(launched.page, 'Chat');
       await expect(
         launched.page.getByRole('button', { name: 'Catch up', exact: true }),
       ).toHaveCount(0);

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useLatestTrackedPosition } from '@/renderer/hooks/useLatestTrackedPosition';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
+import { formatMeshtasticNodeId } from '@/shared/nodeNameUtils';
 
 import {
   formatCoordPair,
@@ -49,6 +50,7 @@ import {
   resolveMeshtasticPathBadge,
 } from '../lib/meshtasticSourceIcons';
 import { normalizeLastHeardMs } from '../lib/nodeStatus';
+import type { PathRecord } from '../lib/pathHistoryTypes';
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import { RoleDisplay } from '../lib/roleInfo';
 import { formatTraceRouteHops } from '../lib/traceRouteCopyText';
@@ -58,6 +60,9 @@ import { useCoordFormatStore } from '../stores/coordFormatStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
 import { usePathHistoryStore } from '../stores/pathHistoryStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
+import { NeighborSnrChart } from './charts/NeighborSnrChart';
+import { PathHistoryCharts } from './charts/PathHistoryCharts';
+import { TraceSnrChart } from './charts/TraceSnrChart';
 import { EnvironmentSparklines } from './map/EnvironmentSparklines';
 import MeshCongestionAttributionBlock from './MeshCongestionAttributionBlock';
 import SnrIndicator from './SnrIndicator';
@@ -722,6 +727,16 @@ function NodeMeshcorePathHistorySection({
   use24HourTime: boolean;
 }) {
   const { t } = useTranslation();
+  const { hasPerHopSnr } = useRadioProvider(protocol);
+  const traceSnrPoints = [
+    ...meshcoreTracePathSnrsSafe.map((snr, i) => ({
+      label: t('nodeInfoBody.hopN', { n: i + 1 }),
+      snr,
+    })),
+    ...(meshcoreTraceFirst?.lastSnr != null
+      ? [{ label: t('nodeInfoBody.dest'), snr: meshcoreTraceFirst.lastSnr }]
+      : []),
+  ];
   return (
     <>
       {/* MeshCore trace history from database */}
@@ -783,6 +798,7 @@ function NodeMeshcorePathHistorySection({
                     <SnrIndicator snr={meshcoreTraceFirst.lastSnr} className="text-2xs" />
                   </div>
                 )}
+                {hasPerHopSnr ? <TraceSnrChart points={traceSnrPoints} /> : null}
               </div>
             )}
         </div>
@@ -793,6 +809,7 @@ function NodeMeshcorePathHistorySection({
 
 function NodeEchoReliabilityCard({
   reliabilityProxy,
+  pathRecords,
 }: {
   reliabilityProxy:
     | {
@@ -804,6 +821,7 @@ function NodeEchoReliabilityCard({
       }
     | null
     | undefined;
+  pathRecords?: readonly PathRecord[];
 }) {
   const { t } = useTranslation();
   return (
@@ -847,6 +865,7 @@ function NodeEchoReliabilityCard({
           </p>
         </div>
       ) : null}
+      {pathRecords && pathRecords.length > 0 ? <PathHistoryCharts records={pathRecords} /> : null}
     </>
   );
 }
@@ -959,6 +978,7 @@ function NodeConnectionHealthSection({
 function NodeEchoPathSection({
   protocol,
   reliabilityProxy,
+  pathRecords,
   nodeRedundancy,
   showSnr,
   use24HourTime,
@@ -981,6 +1001,8 @@ function NodeEchoPathSection({
       }
     | null
     | undefined;
+  /** MeshCore path-history rows for the reliability and trip-time bars. */
+  pathRecords?: readonly PathRecord[];
   nodeRedundancy: NodeRedundancyEntry | undefined;
   showSnr: boolean;
   use24HourTime: boolean;
@@ -994,7 +1016,7 @@ function NodeEchoPathSection({
 }) {
   return (
     <>
-      <NodeEchoReliabilityCard reliabilityProxy={reliabilityProxy} />
+      <NodeEchoReliabilityCard reliabilityProxy={reliabilityProxy} pathRecords={pathRecords} />
       <NodeConnectionHealthSection
         nodeRedundancy={nodeRedundancy}
         showSnr={showSnr}
@@ -1370,6 +1392,7 @@ export default function NodeInfoBody({
         <NodeEchoPathSection
           protocol={protocol}
           reliabilityProxy={reliabilityProxy}
+          pathRecords={protocol === 'meshcore' ? meshcorePathRecords : undefined}
           nodeRedundancy={nodeRedundancy}
           showSnr={showSnr}
           use24HourTime={use24HourTime}
@@ -1387,6 +1410,20 @@ export default function NodeInfoBody({
         traceRouteHops={traceRouteHops}
         onShowTraceRouteOnMap={onShowTraceRouteOnMap}
       />
+
+      {node.neighbors && node.neighbors.length > 0 ? (
+        <div className="mt-3">
+          <NeighborSnrChart
+            bars={node.neighbors.map((nb) => {
+              const nbNode = nodes?.get(nb.nodeId);
+              return {
+                label: nbNode?.short_name || formatMeshtasticNodeId(nb.nodeId),
+                snr: nb.snr,
+              };
+            })}
+          />
+        </div>
+      ) : null}
 
       <NodeEnvironmentSection node={node} useFahrenheit={useFahrenheit} protocol={protocol} />
 

@@ -8,7 +8,7 @@ import {
   type MeshcoreMqttConnectionRole,
 } from '../shared/meshcoreMqttConnections';
 import type { MeshcoreMqttChatEnvelopeV1 } from '../shared/meshcoreMqttEnvelope';
-import type { MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
+import { aggregateMqttLinkStats, type MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
 import { mqttUsesTls } from '../shared/mqttTls';
 import { sanitizeLogMessage } from './log-service';
 import {
@@ -238,6 +238,13 @@ export class MeshcoreMqttPool extends EventEmitter {
   getLinkStats(connectionId?: string): MqttLinkStatsSnapshot | null {
     const id = connectionId ?? MESHCORE_MQTT_CHAT_CONNECTION_ID;
     return this.entries.get(id)?.adapter.getLinkStats() ?? null;
+  }
+
+  /** Sum of publish counters across every MeshCore MQTT session (chat + feeds). */
+  getAggregatedLinkStats(): MqttLinkStatsSnapshot | null {
+    return aggregateMqttLinkStats(
+      [...this.entries.values()].map((entry) => entry.adapter.getLinkStats()),
+    );
   }
 
   getStatuses(): Record<string, MQTTStatus> {

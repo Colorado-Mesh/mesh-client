@@ -299,6 +299,7 @@ import {
   GamesPanel,
   IncidentPanel,
   MapPanel,
+  MessageStatsCharts,
   ModulePanel,
   NomadNetworkPanel,
   PacketDistributionPanel,
@@ -400,6 +401,7 @@ import { resolveDetailModalProtocol } from './lib/detailModalProtocol';
 import {
   acknowledgeDeviceAttention,
   anyDeviceAttentionVisible,
+  emptyAttentionRecord,
   getDeviceAttentionAckVersion,
   subscribeDeviceAttentionAck,
   visibleDeviceAttentionByProtocol,
@@ -419,7 +421,6 @@ import {
   MESHTASTIC_FIRMWARE_RELEASES_URL,
 } from './lib/firmwareCheck';
 import {
-  dismissFirmwareVersion,
   getFirmwareDismissVersion,
   readDismissedFirmwareVersion,
   subscribeFirmwareDismiss,
@@ -979,7 +980,23 @@ function AppContent() {
     Partial<Record<MeshProtocol, FirmwareCheckResult>>
   >({});
   const handleFirmwareResult = useCallback((p: MeshProtocol, r: FirmwareCheckResult) => {
-    setFirmwareCheckByProtocol((prev) => ({ ...prev, [p]: r }));
+    setFirmwareCheckByProtocol((prev) => {
+      const cur = prev[p];
+      // Keep badges visible while a re-check is in flight.
+      if (r.phase === 'checking' && cur?.phase === 'update-available') return prev;
+      if (cur?.phase === r.phase) {
+        if (r.phase === 'idle' || r.phase === 'checking' || r.phase === 'error') return prev;
+        if (
+          (r.phase === 'up-to-date' || r.phase === 'update-available') &&
+          cur.phase === r.phase &&
+          cur.latestVersion === r.latestVersion &&
+          cur.releaseUrl === r.releaseUrl
+        ) {
+          return prev;
+        }
+      }
+      return { ...prev, [p]: r };
+    });
   }, []);
   const [telemetryNoticeDismissed, setTelemetryNoticeDismissed] = useState(false);
   const useFahrenheit = useTemperatureUnitStore((s) => s.useFahrenheit);
@@ -2979,16 +2996,24 @@ function AppContent() {
     ],
   );
 
-  // Opening Connection is "looking at it": the firmware panel indicator is right there, so mark
-  // the release dismissed (same store the toast reads). A newer release brings the badge back.
-  const activeSlot = TAB_SLOT_IDS[activePanelIndex];
-  useEffect(() => {
-    if (activeSlot !== 'Connection' || !capabilities.hasFirmwareUpdateCheck) return;
-    const result = firmwareCheckByProtocol[protocol];
-    if (result?.phase !== 'update-available' || !result.latestVersion) return;
-    if (readDismissedFirmwareVersion(protocol) === result.latestVersion) return;
-    dismissFirmwareVersion(protocol, result.latestVersion);
-  }, [activeSlot, capabilities.hasFirmwareUpdateCheck, firmwareCheckByProtocol, protocol]);
+  // Device triangle / protocol pills: undismissed update-available only. Toast dismiss clears
+  // these (and the Connection numeric notice); visiting Connection alone does not.
+  const deviceFirmwareUpdate =
+    firmwareDismissVersion >= 0 &&
+    capabilities.hasFirmwareUpdateCheck &&
+    firmwareCheckByProtocol[protocol]?.phase === 'update-available' &&
+    readDismissedFirmwareVersion(protocol) !== firmwareCheckByProtocol[protocol]?.latestVersion;
+  const firmwareUpdateByProtocol = useMemo(() => {
+    const out = emptyAttentionRecord();
+    if (firmwareDismissVersion < 0) return out;
+    for (const p of REGISTERED_MESH_PROTOCOLS) {
+      const result = firmwareCheckByProtocol[p];
+      out[p] =
+        result?.phase === 'update-available' &&
+        readDismissedFirmwareVersion(p) !== result.latestVersion;
+    }
+    return out;
+  }, [firmwareCheckByProtocol, firmwareDismissVersion]);
 
   useEffect(() => {
     if (!activeNavSection) return;
@@ -6856,6 +6881,7 @@ function AppContent() {
                     protocols={enabledProtocols}
                     unreadByProtocol={protocolSwitcherUnreadByProtocol}
                     attentionByProtocol={attentionByProtocol}
+                    firmwareUpdateByProtocol={firmwareUpdateByProtocol}
                     onProtocolChange={handleProtocolChange}
                   />
                 ) : undefined
@@ -6864,6 +6890,7 @@ function AppContent() {
               activeSectionId={activeNavSection?.id}
               badgeCounts={navBadgeCounts}
               deviceAttention={deviceAttention}
+              deviceFirmwareUpdate={deviceFirmwareUpdate}
               onSectionSelect={handleNavSectionSelect}
               pins={railPins}
               activeTabIndex={activeTab}
@@ -8762,6 +8789,9 @@ function AppContent() {
                                   !capabilities.modulesTabUsesRepeatersLabel && (
                                     <ChannelUtilizationChart nodes={nodesForUi} />
                                   )}
+                                <MessageStatsCharts
+                                  messages={selectByProtocol(uiMessagesByProtocol, protocol)}
+                                />
                               </div>
                             </Suspense>
                           </ErrorBoundary>
@@ -9060,6 +9090,7 @@ function AppContent() {
             activeSectionId={activeNavSection?.id}
             badgeCounts={navBadgeCounts}
             deviceAttention={deviceAttention}
+            deviceFirmwareUpdate={deviceFirmwareUpdate}
             onSectionSelect={handleNavSectionSelect}
             moreOpen={launcherOpen}
             onMore={toggleLauncher}
@@ -9118,6 +9149,7 @@ function AppContent() {
                     protocols={enabledProtocols}
                     unreadByProtocol={protocolSwitcherUnreadByProtocol}
                     attentionByProtocol={attentionByProtocol}
+                    firmwareUpdateByProtocol={firmwareUpdateByProtocol}
                     onProtocolChange={handleProtocolChange}
                   />
                 ) : undefined

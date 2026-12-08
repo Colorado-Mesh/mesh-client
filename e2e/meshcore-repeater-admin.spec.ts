@@ -399,7 +399,17 @@ for (const scenario of [
     const { sent, lost } = await pingRepeater(page);
     // One trace straight to the repeater; nothing sent through the old relays.
     expect(lost).toEqual([]);
-    expect(sent).toEqual([scenario.sent]);
+    if (scenario.contactPathLen === -1) {
+      // Unknown route may also try a full-key direct (pathLen=8 flags=3) before the reply
+      // lands; Windows CI sometimes records both. The first attempt must still be the
+      // hash-prefix direct, and leftover relays must not be used.
+      expect(sent[0]).toBe(scenario.sent);
+      expect(sent.every((line) => line === scenario.sent || line === 'pathLen=8 flags=3')).toBe(
+        true,
+      );
+    } else {
+      expect(sent).toEqual([scenario.sent]);
+    }
   });
 }
 

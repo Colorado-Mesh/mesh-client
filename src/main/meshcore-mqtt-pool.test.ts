@@ -136,6 +136,7 @@ describe('MeshcoreMqttPool', () => {
     expect(pool.getLinkStats()).toMatchObject({ rxPublishes: 0, txPublishes: 0, tls: true });
     expect(pool.getLinkStats('feed-1')).toMatchObject({ rxPublishes: 0 });
     expect(pool.getLinkStats('missing')).toBeNull();
+    expect(pool.getAggregatedLinkStats()).toMatchObject({ rxPublishes: 0, txPublishes: 0 });
   });
 
   it('reports per-connection status and an aggregate', () => {

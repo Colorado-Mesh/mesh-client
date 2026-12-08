@@ -22,9 +22,10 @@ export function MqttLinkActivity({
   compact?: boolean;
 }) {
   const { t } = useTranslation();
-  const reading = useMqttLinkStats({ protocol, connectionId, active });
+  const { reading } = useMqttLinkStats({ protocol, connectionId, active });
   if (!reading) return null;
   const summary = summarizeMqttActivity(reading.stats, reading.readAt, t, { expectsInbound });
+  // Rate charts live on MqttProtocolRateSection (all sessions for the protocol).
   return (
     <div
       className={compact ? 'mt-0.5' : 'space-y-1'}

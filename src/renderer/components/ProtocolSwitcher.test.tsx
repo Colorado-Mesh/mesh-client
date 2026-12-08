@@ -161,6 +161,29 @@ describe('ProtocolSwitcher', () => {
     );
   });
 
+  it('shows IconWarning on protocols with a firmware update, including the active one', () => {
+    const { container } = render(
+      <ProtocolSwitcher
+        protocol="meshcom"
+        unreadByProtocol={{ meshtastic: 0, meshcore: 0, reticulum: 0, meshcom: 0 }}
+        firmwareUpdateByProtocol={{
+          meshtastic: false,
+          meshcore: true,
+          reticulum: false,
+          meshcom: true,
+        }}
+        onProtocolChange={() => {}}
+      />,
+    );
+    expect(container.querySelectorAll('[data-protocol-firmware-update]')).toHaveLength(2);
+    expect(
+      screen.getByRole('radio', { name: /Switch to MeshCom.*Firmware update available/i }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('radio', { name: /Switch to MeshCore.*Firmware update available/i }),
+    ).toBeTruthy();
+  });
+
   it('shows ZapOff attention on inactive protocols that need it, not the healthy active one', () => {
     const { container, rerender } = render(
       <ProtocolSwitcher

@@ -1398,6 +1398,8 @@ export interface ElectronAPI {
       protocol?: MeshProtocol,
       connectionId?: string,
     ) => Promise<MqttLinkStatsSnapshot | null>;
+    /** Sum of publish counters across every MQTT session for one protocol. */
+    getAggregatedLinkStats: (protocol?: MeshProtocol) => Promise<MqttLinkStatsSnapshot | null>;
     /** Renderer MQTT client proxy: increment/decrement broker raw downlink interest. */
     setBrokerRawInterest: (delta: 1 | -1) => Promise<number>;
     getCachedNodes: () => Promise<unknown>;

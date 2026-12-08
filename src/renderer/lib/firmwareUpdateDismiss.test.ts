@@ -65,7 +65,7 @@ describe('firmwareUpdateDismiss', () => {
     vi.spyOn(console, 'debug').mockImplementation(() => {});
     dismissFirmwareVersion('meshtastic', '1.1.0');
     // Storage still holds 1.0.0; the failed newer write must not be hidden behind it.
-    expect(localStorage.getItem('mesh-client:firmwareUpdateDismissed:meshtastic')).toBe('1.0.0');
+    expect(localStorage.getItem('mesh-client:firmwareUpdateDismissed:v2:meshtastic')).toBe('1.0.0');
     expect(readDismissedFirmwareVersion('meshtastic')).toBe('1.1.0');
   });
 
