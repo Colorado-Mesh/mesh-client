@@ -19,6 +19,7 @@ import { MESHCOM_MAX_TEXT_LEN } from '@/shared/meshcomConstants';
 import { kissSlipEncode } from '../meshcom/kissSlip';
 import { buildAx25UiFrame, formatAprsAddressee } from '../meshcom/meshcomAx25';
 import { encodeMeshcomBleCommand } from '../meshcom/meshcomBleFrame';
+import { clearMeshcomCallRegistry, registerMeshcomCallsign } from '../meshcom/meshcomCallRegistry';
 import { callsignToNodeId } from '../meshcom/meshcomCallsign';
 import { emptyMeshcomDeviceSettingsAccum } from '../meshcom/meshcomDeviceSettings';
 import { composeMeshcomFirmwareMsgId } from '../meshcom/meshcomFwMsgId';
@@ -726,6 +727,54 @@ describe('MeshComProtocol serial/BLE', () => {
       destination: 42,
     });
     expect(new TextDecoder().decode(writes[0])).toBe('{W9GIL}dm hi\r\n');
+  });
+
+  it.each(['udp', 'serial', 'ble'] as const)(
+    '%s sendMessage resolves a DM peer that only the callsign registry knows',
+    async (transport) => {
+      clearMeshcomCallRegistry();
+      const peerId = registerMeshcomCallsign('OE1BBB-2');
+      const send = { text: 'dm after restart', destination: peerId };
+
+      // Reference: the frame written when this connection has heard the peer.
+      const heard = mockConnection(transport);
+      const heardHandle = makeHandle(transport, heard.conn);
+      heardHandle.callsignByNodeId.set(peerId, 'OE1BBB-2');
+      await meshcomProtocol.sendMessage(heardHandle, send);
+
+      // After a restart the connection has heard nobody; history filled the registry.
+      const fresh = mockConnection(transport);
+      const freshHandle = makeHandle(transport, fresh.conn);
+      await meshcomProtocol.sendMessage(freshHandle, send);
+
+      expect(heard.writes).toHaveLength(1);
+      expect(new TextDecoder().decode(heard.writes[0])).toContain('OE1BBB-2');
+      expect(fresh.writes).toEqual(heard.writes);
+      clearMeshcomCallRegistry();
+    },
+  );
+
+  it('sendMessage rejects a DM peer that neither the connection nor the registry knows', async () => {
+    clearMeshcomCallRegistry();
+    const { conn, writes } = mockConnection('udp');
+    const handle = makeHandle('udp', conn);
+
+    await expect(
+      meshcomProtocol.sendMessage(handle, { text: 'nobody home', destination: 4242 }),
+    ).rejects.toThrow('no callsign mapping');
+    expect(writes).toHaveLength(0);
+  });
+
+  it('sendMessage uses the callsign this connection heard before the registry entry', async () => {
+    clearMeshcomCallRegistry();
+    const peerId = registerMeshcomCallsign('OE1BBB-2');
+    const { conn, writes } = mockConnection('serial');
+    const handle = makeHandle('serial', conn);
+    handle.callsignByNodeId.set(peerId, 'OE9ZZZ-9');
+
+    await meshcomProtocol.sendMessage(handle, { text: 'dm hi', destination: peerId });
+    expect(new TextDecoder().decode(writes[0])).toBe('{OE9ZZZ-9}dm hi\r\n');
+    clearMeshcomCallRegistry();
   });
 
   it('BLE TYP MH updates a heard station node_info', () => {
