@@ -3152,7 +3152,36 @@
     "meshcomSendPositionSent": "Orden de posición enviada al nodo MeshCom.",
     "meshcomSendPositionFailed": "No se ha podido enviar la posición: {{message}}",
     "markersDensityCapped": "{{shown}} de {{total}}",
-    "markersDensityCappedTitle": "Mostrando {{shown}} de {{total}} nodos posicionados (límite de densidad; propio y favoritos mantenidos)"
+    "markersDensityCappedTitle": "Mostrando {{shown}} de {{total}} nodos posicionados (límite de densidad; propio y favoritos mantenidos)",
+    "layerMeasuredRfLinks": "Enlaces de RF medidos",
+    "layerBusyPaths": "Caminos ocupados",
+    "layerHearability": "Capacidad de escucha RX",
+    "layerAlertSectors": "Sectores de alerta",
+    "layerCrisisMode": "Mod del modo de crisis",
+    "measuredRfAgeAll": "Todas las edades",
+    "measuredRfAge1h": "Última 1 hora",
+    "measuredRfAge6h": "Últimas 6 horas",
+    "measuredRfAge24h": "Últimas 24 horas",
+    "measuredRfAgeAria": "Ventana de edad de enlace de RF medida",
+    "unplottedChip": "{{count}} no sido tramado",
+    "unplottedChipAria": "{{count}} nodos escuchados sin coordenadas de mapa",
+    "crisisBanner": "Modo de crisis: incidentes resaltados; configuración de radio sin cambios",
+    "crisisBannerAria": "Modo de crisis activo",
+    "crisisNotePlaceholder": "Agregue una nota de crisis...",
+    "crisisNoteAdd": "Añadir nota",
+    "crisisNoteAddAria": "Añadir nota de registro de crisis",
+    "crisisExport": "Registro de crisis de exportación",
+    "crisisExportAria": "Registro de crisis de exportación como JSON",
+    "alertSectors": {
+      "button": "Sector de alertas",
+      "startAria": "Dibujo un sector de alerta en el mapa",
+      "stopAria": "Deje de dibujar sectores de alerta",
+      "hintCircle": "Haga clic en el mapa para colocar un centro del sector circular",
+      "panelAria": "Herramientas del sector de alertas",
+      "exportLog": "Registro de alerta de exportación",
+      "exportLogAria": "Registro del sector de alertas de exportación como CSV"
+    },
+    "hearabilityHint": "Calidad RX medida de paquetes locales (no cobertura DEM)"
   },
   "meshCongestion": {
     "blockTitle": "Por qué ves tráfico duplicado",
@@ -8360,7 +8389,11 @@
     "retentionHint": "El tráfico local en vivo mantiene las observaciones durante un minuto. Las capturas más antiguas permanecen en Monitor → Sniffer.",
     "emptyFeedQuiet": "No hay comentarios en el último minuto. Los paquetes más antiguos permanecen en Monitor → Sniffer.",
     "hopTones": "Tonos de salto",
-    "hopTonesHint": "Reproduce un tono suave por cada salto animado. Los saltos más cortos suenan más agudos; los saltos más largos suenan más graves. Cada nota dura lo que dura el recorrido de ese salto en el mapa. Funciona para el tráfico local, Beacon y CoreScope."
+    "hopTonesHint": "Reproduce un tono suave por cada salto animado. Los saltos más cortos suenan más agudos; los saltos más largos suenan más graves. Cada nota dura lo que dura el recorrido de ese salto en el mapa. Funciona para el tráfico local, Beacon y CoreScope.",
+    "scrub": "Repetión",
+    "scrubAria": "Historial de tráfico en vivo de Scrub (últimas 24 horas)",
+    "scrubLive": "Vive",
+    "scrubTip": "A partir de {{time}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Configuración del dispositivo complementario",
@@ -9771,7 +9804,11 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
     "hintHorizon": "Haga clic en el mapa para añadir un sitio. Los anillos muestran el alcance en el espacio libre, limitado al horizonte radioeléctrico.",
     "hintPlanPair": "Planificar enlace abre un perfil del terreno entre estos dos sitios.",
-    "hintSelectPair": "Seleccione dos sitios en la lista y luego Planificar enlace."
+    "hintSelectPair": "Seleccione dos sitios en la lista y luego Planificar enlace.",
+    "terrainCoverage": "Cobertura de terreno",
+    "terrainCoverageAria": "Toggle desactivados polígonos de cobertura en sombra para sitios",
+    "terrainCoverageApproximate": "Aproximado (DEM dispersa)",
+    "terrainCoverageComputing": "Cobertura de terreno de computación..."
   },
   "deviceBackup": {
     "exportButton": "Exportar copia de seguridad del dispositivo...",

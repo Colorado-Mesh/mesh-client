@@ -3185,7 +3185,36 @@
     "meshcomSendPositionSent": "Příkaz polohy odeslaný do uzlu MeshCom.",
     "meshcomSendPositionFailed": "Polohu se nepodařilo odeslat: {{message}}",
     "markersDensityCapped": "{{shown}} z {{total}}",
-    "markersDensityCappedTitle": "Zobrazuje se {{shown}} z {{total}} umístěných uzlů (limit hustoty; vlastní a oblíbené jsou zachovány)"
+    "markersDensityCappedTitle": "Zobrazuje se {{shown}} z {{total}} umístěných uzlů (limit hustoty; vlastní a oblíbené jsou zachovány)",
+    "layerMeasuredRfLinks": "Měřidla RF odkazy",
+    "layerBusyPaths": "Rusejší cesty",
+    "layerHearability": "RX sluchu",
+    "layerAlertSectors": "Výstraha sektorů",
+    "layerCrisisMode": "Krizisového režimu",
+    "measuredRfAgeAll": "Všechny věkové kategorie",
+    "measuredRfAge1h": "Poslední 1 hodina",
+    "measuredRfAge6h": "Poslední 6 hodin",
+    "measuredRfAge24h": "Poslední 24 hodin",
+    "measuredRfAgeAria": "Měřené RF link věkové okno",
+    "unplottedChip": "{{count}} nezasazá",
+    "unplottedChipAria": "{{count}} slyšel uzly bez mapových souřadnic",
+    "crisisBanner": "Kriziový režim — zvýrazněny incidenty; nastavení rádia nezměněno",
+    "crisisBannerAria": "Krizi režim aktivní",
+    "crisisNotePlaceholder": "Přidat krizovou poznámku...",
+    "crisisNoteAdd": "Přidat poznámku",
+    "crisisNoteAddAria": "Přidat poznámku krizového protokolu",
+    "crisisExport": "Exportní krizová evidence",
+    "crisisExportAria": "Exportní krizová log jako JSON",
+    "alertSectors": {
+      "button": "Výstraha sektor",
+      "startAria": "Nakreslit na mapě sektor upozornění",
+      "stopAria": "Přestaňte čerparině čerpy",
+      "hintCircle": "Kliknutím na mapu umísťte sektoroví centrum kruhu",
+      "panelAria": "Upozorněte sektor nástroje",
+      "exportLog": "Exportovat protokol upozornění",
+      "exportLogAria": "Protokol exportního sektoru upozornění jako CSV"
+    },
+    "hearabilityHint": "Měřená kvalita RX z lokálních paketů (ne pokrytí DEM)"
   },
   "meshCongestion": {
     "blockTitle": "Proč vidíte duplicitní provoz",
@@ -8439,7 +8468,11 @@
     "retentionHint": "Místní živý provoz udržuje pozorování po dobu jedné minuty. Starší snímky zůstávají v nástroji Monitor → Sniffer.",
     "emptyFeedQuiet": "Žádné připomínky na poslední chvíli. Starší pakety zůstávají v nástroji Monitor → Sniffer.",
     "hopTones": "Tóny skoků",
-    "hopTonesHint": "Přehrát jemný tón pro každý animovaný skok. Kratší skoky zní výš; delší skoky zní níž. Každý tón trvá po dobu letu daného skoku na mapě. Funguje pro místní provoz, provoz Beacon a provoz CoreScope."
+    "hopTonesHint": "Přehrát jemný tón pro každý animovaný skok. Kratší skoky zní výš; delší skoky zní níž. Každý tón trvá po dobu letu daného skoku na mapě. Funguje pro místní provoz, provoz Beacon a provoz CoreScope.",
+    "scrub": "Přehrát",
+    "scrubAria": "Vydrhněte živou dopravní historii (sužitečných 24 hodin)",
+    "scrubLive": "Žij",
+    "scrubTip": "Od {{time}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Nastavení doprovodného zařízení",
@@ -9860,7 +9893,11 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
     "hintHorizon": "Kliknutím na mapu přidáte lokalitu. Kruhy ukazují dosah ve volném prostoru, omezený rádiovým horizontem.",
     "hintPlanPair": "Naplánovat spojení otevře terénní profil mezi těmito dvěma lokalitami.",
-    "hintSelectPair": "Vyberte dvě lokality v seznamu a poté Naplánovat spojení."
+    "hintSelectPair": "Vyberte dvě lokality v seznamu a poté Naplánovat spojení.",
+    "terrainCoverage": "Terrén pokrytí",
+    "terrainCoverageAria": "Přepnout polygony pokrytí stíněné DEM pro lokality",
+    "terrainCoverageApproximate": "Přibližné (sparse DEM)",
+    "terrainCoverageComputing": "Výpočetní pokrytí terénu..."
   },
   "deviceBackup": {
     "exportButton": "Exportovat zálohu zařízení…",

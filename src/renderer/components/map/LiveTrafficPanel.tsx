@@ -68,6 +68,7 @@ import {
   type LiveTrafficPoint,
   pointInLiveTrafficBounds,
 } from '@/renderer/lib/map/liveTrafficModel';
+import { LIVE_TRAFFIC_OBSERVATION_MAX_AGE_MS } from '@/renderer/lib/map/liveTrafficObservationRing';
 import { useFloatingMapWindow } from '@/renderer/lib/map/useFloatingMapWindow';
 import {
   getMapOverlayColors,
@@ -388,6 +389,8 @@ export default function LiveTrafficPanel({
   const [scope, setScope] = useState('');
   const [kind, setKind] = useState('all');
   const [speed, setSpeed] = useState(1);
+  const [scrubSlider, setScrubSlider] = useState(1000);
+  const [scrubTime, setScrubTime] = useState<number | null>(null);
   const [hopTonesEnabled, setHopTonesEnabled] = useState(readLiveTrafficHopTonesEnabled);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [savedViewport, setSavedViewport] = useState<MapViewport | null>(() =>
@@ -920,6 +923,39 @@ export default function LiveTrafficPanel({
               <option value="1">{t('liveTraffic.speedNormal')}</option>
               <option value="2">{t('liveTraffic.speedFast')}</option>
             </select>
+          </label>
+          <label className="text-muted flex min-w-[10rem] flex-col gap-1 text-xs">
+            {t('liveTraffic.scrub')}
+            <input
+              type="range"
+              min={0}
+              max={1000}
+              step={1}
+              aria-label={t('liveTraffic.scrubAria')}
+              className="w-full"
+              value={scrubSlider}
+              onChange={(event) => {
+                const v = Number(event.target.value);
+                setScrubSlider(v);
+                if (v >= 999) {
+                  setScrubTime(null);
+                  return;
+                }
+                const now = Date.now();
+                const ageMs = ((1000 - v) / 1000) * LIVE_TRAFFIC_OBSERVATION_MAX_AGE_MS;
+                setScrubTime(now - ageMs);
+                setPaused(true);
+                setFrozenEvents(liveEvents);
+                setPausedAt(now);
+              }}
+            />
+            <span className="text-2xs">
+              {scrubTime == null
+                ? t('liveTraffic.scrubLive')
+                : t('liveTraffic.scrubTip', {
+                    time: new Date(scrubTime).toLocaleTimeString(),
+                  })}
+            </span>
           </label>
         </div>
       )}

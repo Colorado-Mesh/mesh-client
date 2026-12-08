@@ -3152,7 +3152,36 @@
     "meshcomSendPositionSent": "Positionsbefehl an den MeshCom-Knoten gesendet.",
     "meshcomSendPositionFailed": "Position konnte nicht gesendet werden: {{message}}",
     "markersDensityCapped": "{{shown}} von {{total}}",
-    "markersDensityCappedTitle": "Zeigt {{shown}} von {{total}} positionierten Knoten (Dichteobergrenze; ​​selbst und Favoriten bleiben erhalten)"
+    "markersDensityCappedTitle": "Zeigt {{shown}} von {{total}} positionierten Knoten (Dichteobergrenze; ​​selbst und Favoriten bleiben erhalten)",
+    "layerMeasuredRfLinks": "Mess-HF-Links",
+    "layerBusyPaths": "Belebte Wege",
+    "layerHearability": "RX Hörbarkeit",
+    "layerAlertSectors": "Alarmsektoren",
+    "layerCrisisMode": "Krisenmodus",
+    "measuredRfAgeAll": "Alle Altersstufen",
+    "measuredRfAge1h": "Letzte 1 Stunde",
+    "measuredRfAge6h": "Letzte 6 Stunden",
+    "measuredRfAge24h": "Letzte 24 Stunden",
+    "measuredRfAgeAria": "Mess-HF-Link-Altersfenster",
+    "unplottedChip": "{{count}} unplottiert",
+    "unplottedChipAria": "{{count}} Gehörte Knoten ohne Kartenkoordinaten",
+    "crisisBanner": "Krisenmodus — Vorfälle hervorgehoben; Funkeinstellungen unverändert",
+    "crisisBannerAria": "Krisenmodus aktiv",
+    "crisisNotePlaceholder": "Fügen Sie eine Krisennotiz hinzu...",
+    "crisisNoteAdd": "Notiz hinzufügen",
+    "crisisNoteAddAria": "Hinzufügen von Krisenprotokollnotiz",
+    "crisisExport": "Export Krisenprotokoll",
+    "crisisExportAria": "Export-Krisenprotokoll als JSON",
+    "alertSectors": {
+      "button": "Alarmsektor",
+      "startAria": "Zeichnen Sie einen Alarmsektor auf der Karte",
+      "stopAria": "Hören Sie auf, Alarmsektoren zu zeichnen",
+      "hintCircle": "Klicken Sie auf die Karte, um ein Kreissektorzentrum zu platzieren",
+      "panelAria": "Alert Sektor-Tools",
+      "exportLog": "Exportalarmprotokoll",
+      "exportLogAria": "Exportalarmsektorprotokoll als CSV"
+    },
+    "hearabilityHint": "Mess-RX-Qualität aus lokalen Paketen (nicht DEM-Bedeckung)"
   },
   "meshCongestion": {
     "blockTitle": "Warum Sie doppelten Traffic sehen",
@@ -8360,7 +8389,11 @@
     "retentionHint": "Der lokale Live-Verkehr speichert Beobachtungen für eine Minute. Ältere Captures verbleiben im → Monitor-Sniffer.",
     "emptyFeedQuiet": "Keine Beobachtungen in letzter Minute. Ältere Pakete bleiben im → Monitor-Sniffer.",
     "hopTones": "Hop-Töne",
-    "hopTonesHint": "Spielen Sie für jeden animierten Hop einen leisen Ton ab. Kürzere Hops klingen höher; längere Hops klingen tiefer. Jeder Ton dauert so lange wie der Flug dieses Hops auf der Karte. Funktioniert für lokalen Verkehr sowie für Beacon- und CoreScope-Verkehr."
+    "hopTonesHint": "Spielen Sie für jeden animierten Hop einen leisen Ton ab. Kürzere Hops klingen höher; längere Hops klingen tiefer. Jeder Ton dauert so lange wie der Flug dieses Hops auf der Karte. Funktioniert für lokalen Verkehr sowie für Beacon- und CoreScope-Verkehr.",
+    "scrub": "Wiederholungen",
+    "scrubAria": "Scrub Live-Verkehrshistorie (letzte 24 Stunden)",
+    "scrubLive": "Leben",
+    "scrubTip": "Ab {{time}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Companion-Geräteeinstellungen",
@@ -9771,7 +9804,11 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
     "hintHorizon": "Klicken Sie auf die Karte, um einen Standort hinzuzufügen. Die Ringe zeigen die Freiraumreichweite an, die beim Funkhorizont begrenzt ist.",
     "hintPlanPair": "Link planen öffnet ein Geländeprofil zwischen diesen beiden Standorten.",
-    "hintSelectPair": "Wählen Sie zwei Standorte in der Liste und dann Link planen."
+    "hintSelectPair": "Wählen Sie zwei Standorte in der Liste und dann Link planen.",
+    "terrainCoverage": "Terrainabdeckung",
+    "terrainCoverageAria": "Kippen Sie DEM-schattige Abdeckung Polygone für Standorte",
+    "terrainCoverageApproximate": "Ungefähr (spärliche DEM)",
+    "terrainCoverageComputing": "Computergeländeabdeckung..."
   },
   "deviceBackup": {
     "exportButton": "Gerätesicherung exportieren …",

@@ -36,6 +36,13 @@ Under **Overlays** you can toggle:
 - **Sensors** — temperature / humidity / pressure from telemetry
 - **TAK units** — contacts from the local TAK gateway and remote relay
 - Diagnostic **Route weights**, **Anomaly halos**, and **Congestion halos** when those engines have data
+- **Measured RF links** — NeighborInfo / MeshCore neighbours / MeshCom mheard SNR edges (optional age window; weak links dashed)
+- **Busy paths** — recent local RX activity thickened on matching edges
+- **RX hearability** — measured RSSI/SNR circles from local packets (not DEM coverage)
+- **Alert sectors** — client-side circle sectors with enter/exit log (distinct from Meshtastic waypoint geofence fields)
+- **Crisis mode** — high-contrast incident-focused chrome and a local crisis note log (no radio settings change)
+
+An **unplotted** chip shows how many heard nodes lack map coordinates.
 
 Overlays are vector layers drawn on top of the basemap. If nodes have latitude/longitude from RF, MQTT, SQLite, or your session, markers and trails can still render when the basemap is blank or only partly cached.
 
@@ -53,7 +60,9 @@ Under **Imported overlays** you can load a **local** GeoJSON, KML, or KMZ file o
 
 v1 does **not** fetch remote KML URLs, apply full KML styling, or draw KMZ ground-overlay imagery.
 
-Use **Measure** to click a multi-point distance line on the map (`km` / `mi` total). Use **LOS profile** to pick two endpoints (map clicks or node markers) and plot a terrain cross-section with first Fresnel-zone clearance for 915 / 868 / 433 MHz. Elevation samples come from a cached Open-Meteo lookup, or from offline SRTM tiles if you downloaded them under **Layers → Offline maps → Offline elevation (DEM)**. **Show my location** recenters on your resolved position when one is available.
+Use **Measure** to click a multi-point distance line on the map (`km` / `mi` total). Use **LOS profile** to pick two endpoints (map clicks or node markers) and plot a terrain cross-section with first Fresnel-zone clearance for 915 / 868 / 433 MHz. Elevation samples come from a cached Open-Meteo lookup, or from offline SRTM tiles if you downloaded them under **Layers → Offline maps → Offline elevation (DEM)**. Site planner can toggle **Terrain coverage** for DEM-shadowed footprints (approximate when ground elevation is unknown). **Alert sector** on the left rail places client-watched circles. **Show my location** recenters on your resolved position when one is available.
+
+Live traffic includes a **Replay** scrubber over a session 24h observation buffer; the live window remains the short real-time feed.
 
 ---
 

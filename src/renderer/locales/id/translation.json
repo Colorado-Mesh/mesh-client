@@ -3152,7 +3152,36 @@
     "meshcomSendPositionSent": "Perintah posisi dikirim ke node MeshCom.",
     "meshcomSendPositionFailed": "Tidak dapat mengirim posisi: {{message}}",
     "markersDensityCapped": "{{shown}} dari {{total}}",
-    "markersDensityCappedTitle": "Menampilkan {{shown}} dari {{total}} node yang diposisikan (batas kepadatan; mandiri dan favorit disimpan)"
+    "markersDensityCappedTitle": "Menampilkan {{shown}} dari {{total}} node yang diposisikan (batas kepadatan; mandiri dan favorit disimpan)",
+    "layerMeasuredRfLinks": "Tautan RF yang diukur",
+    "layerBusyPaths": "Jalur yang sibuk",
+    "layerHearability": "Kemampuan jantung RX",
+    "layerAlertSectors": "Sektor peringatan",
+    "layerCrisisMode": "Mode krisis",
+    "measuredRfAgeAll": "Semua usia",
+    "measuredRfAge1h": "1 jam terakhir",
+    "measuredRfAge6h": "6 jam terakhir",
+    "measuredRfAge24h": "24 jam terakhir",
+    "measuredRfAgeAria": "Jendela usia tautan RF yang diukur",
+    "unplottedChip": "{{count}} tidak diplot",
+    "unplottedChipAria": "{{count}} didengar node tanpa koordinat peta",
+    "crisisBanner": "Mode krisis - insiden disorot; pengaturan radio tidak berubah",
+    "crisisBannerAria": "Mode krisis aktif",
+    "crisisNotePlaceholder": "Tambahkan catatan krisis...",
+    "crisisNoteAdd": "Tambahkan catatan",
+    "crisisNoteAddAria": "Tambahkan catatan log krisis",
+    "crisisExport": "Log krisis ekspor",
+    "crisisExportAria": "Log krisis ekspor sebagai JSON",
+    "alertSectors": {
+      "button": "Sektor peringatan",
+      "startAria": "Menarik sektor peringatan di peta",
+      "stopAria": "Berhenti menggambar sektor peringatan",
+      "hintCircle": "Klik peta untuk menempatkan pusat sektor lingkaran",
+      "panelAria": "Alat sektor peringatan",
+      "exportLog": "Log peringatan ekspor",
+      "exportLogAria": "Sektor peringatan ekspor log sebagai CSV"
+    },
+    "hearabilityHint": "Kualitas RX yang diukur dari paket lokal (bukan cakupan DEM)"
   },
   "meshCongestion": {
     "blockTitle": "Mengapa Anda melihat lalu lintas duplikat",
@@ -8360,7 +8389,11 @@
     "retentionHint": "Lalu lintas langsung lokal menyimpan pengamatan selama satu menit. Tangkapan yang lebih lama tetap berada di Monitor → Sniffer.",
     "emptyFeedQuiet": "Tidak ada pengamatan di menit terakhir. Paket yang lebih tua tetap berada di Monitor → Sniffer.",
     "hopTones": "Nada hop",
-    "hopTonesHint": "Putar nada lembut untuk setiap lompatan animasi. Hop yang lebih pendek terdengar lebih tinggi; hop yang lebih panjang terdengar lebih rendah. Setiap nada berdurasi selama perjalanan hop tersebut di peta. Berfungsi untuk lalu lintas lokal, Beacon, dan CoreScope."
+    "hopTonesHint": "Putar nada lembut untuk setiap lompatan animasi. Hop yang lebih pendek terdengar lebih tinggi; hop yang lebih panjang terdengar lebih rendah. Setiap nada berdurasi selama perjalanan hop tersebut di peta. Berfungsi untuk lalu lintas lokal, Beacon, dan CoreScope.",
+    "scrub": "Replay",
+    "scrubAria": "Scrub riwayat lalu lintas hidup (24 jam terakhir)",
+    "scrubLive": "Hidup",
+    "scrubTip": "Pada {{time}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Pengaturan perangkat pendamping",
@@ -9771,7 +9804,11 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
     "hintHorizon": "Klik peta untuk menambahkan lokasi. Lingkaran menunjukkan jangkauan ruang bebas, dibatasi pada cakrawala radio.",
     "hintPlanPair": "Rencanakan tautan membuka profil medan antara dua lokasi ini.",
-    "hintSelectPair": "Pilih dua lokasi di daftar, lalu Rencanakan tautan."
+    "hintSelectPair": "Pilih dua lokasi di daftar, lalu Rencanakan tautan.",
+    "terrainCoverage": "Cakupan medan",
+    "terrainCoverageAria": "Toggle DEM-shadowed liputan poligon untuk situs",
+    "terrainCoverageApproximate": "Perkiraan (Sparse DEM)",
+    "terrainCoverageComputing": "Cakupan medan komputasi ..."
   },
   "deviceBackup": {
     "exportButton": "Export device backup…",

@@ -3152,7 +3152,36 @@
     "meshcomSendPositionSent": "MeshCom 노드로 위치 명령이 전송되었습니다.",
     "meshcomSendPositionFailed": "위치를 전송할 수 없습니다. {{message}}",
     "markersDensityCapped": "{{total}} 중 {{shown}}",
-    "markersDensityCappedTitle": "{{total}} 위치 노드 중 {{shown}} 표시(밀도 제한, 자체 및 즐겨찾기 유지)"
+    "markersDensityCappedTitle": "{{total}} 위치 노드 중 {{shown}} 표시(밀도 제한, 자체 및 즐겨찾기 유지)",
+    "layerMeasuredRfLinks": "측정된 RF 링크",
+    "layerBusyPaths": "바쁜 길",
+    "layerHearability": "RX  hearability",
+    "layerAlertSectors": "경고 섹터",
+    "layerCrisisMode": "위기 모드",
+    "measuredRfAgeAll": "모든 연령대",
+    "measuredRfAge1h": "마지막 1 시간",
+    "measuredRfAge6h": "마지막 6 시간",
+    "measuredRfAge24h": "지난 24시간",
+    "measuredRfAgeAria": "측정된 RF 연결 나이 창",
+    "unplottedChip": "{{count}} unplotted",
+    "unplottedChipAria": "{{count}}지도 좌표없이 노드를 들었습니다.",
+    "crisisBanner": "위기 모드 — 사건 강조 표시; 라디오 설정 변경 없음",
+    "crisisBannerAria": "위기 모드 활성",
+    "crisisNotePlaceholder": "위기 메모 추가...",
+    "crisisNoteAdd": "메모 추가",
+    "crisisNoteAddAria": "위기 로그 노트 추가",
+    "crisisExport": "수출 위기 로그",
+    "crisisExportAria": "위기 로그를 JSON으로 내보내기",
+    "alertSectors": {
+      "button": "경보 분야",
+      "startAria": "지도에 경고 섹터 그리기",
+      "stopAria": "도면 경고 섹터 중지",
+      "hintCircle": "지도를 클릭하여 원 섹터 센터를 배치하십시오.",
+      "panelAria": "경고 섹터 도구",
+      "exportLog": "내보내기 경고 로그",
+      "exportLogAria": "경고 섹터 로그를 CSV로 내보내기"
+    },
+    "hearabilityHint": "로컬 패킷에서 측정된 RX 품질(DEM 적용 범위 제외)"
   },
   "meshCongestion": {
     "blockTitle": "중복된 트래픽이 표시되는 이유",
@@ -8360,7 +8389,11 @@
     "retentionHint": "현지 실시간 트래픽은 1분 동안 관찰을 유지합니다. 이전 캡처는 모니터 스니퍼에 남아 → 있습니다.",
     "emptyFeedQuiet": "마지막 순간에 관찰이 없습니다. 이전 패킷은 모니터 스니퍼에 남아 → 있습니다.",
     "hopTones": "홉 톤",
-    "hopTonesHint": "애니메이션으로 표시되는 각 홉마다 부드러운 음을 재생합니다. 홉이 짧을수록 소리가 높고, 홉이 길수록 소리가 낮습니다. 각 음은 지도에서 해당 홉의 이동 거리에 해당하는 시간 동안 지속됩니다. 로컬, Beacon 및 CoreScope 트래픽에 적용됩니다."
+    "hopTonesHint": "애니메이션으로 표시되는 각 홉마다 부드러운 음을 재생합니다. 홉이 짧을수록 소리가 높고, 홉이 길수록 소리가 낮습니다. 각 음은 지도에서 해당 홉의 이동 거리에 해당하는 시간 동안 지속됩니다. 로컬, Beacon 및 CoreScope 트래픽에 적용됩니다.",
+    "scrub": "재생",
+    "scrubAria": "스크럽 라이브 교통 기록 (마지막 24 시간)",
+    "scrubLive": "라이브",
+    "scrubTip": "{{time}}의"
   },
   "meshcoreCompanionCli": {
     "summary": "도우미 장치 설정",
@@ -9771,7 +9804,11 @@
     "meshcomFixedRf": "펌웨어: {{freq}}, SF{{sf}}, {{bw}}kHz",
     "hintHorizon": "지도를 클릭하여 사이트를 추가하세요. 원형은 무선 전파 수신 가능 범위(라디오 호라이즌)로 제한된 자유 공간 범위를 나타냅니다.",
     "hintPlanPair": "링크 계획은 이 두 사이트 사이의 지형 프로필을 엽니다.",
-    "hintSelectPair": "목록에서 사이트 두 개를 선택한 다음 링크 계획을 누르세요."
+    "hintSelectPair": "목록에서 사이트 두 개를 선택한 다음 링크 계획을 누르세요.",
+    "terrainCoverage": "지형 적용 범위",
+    "terrainCoverageAria": "사이트에 대한 DEM 그림자 커버리지 다각형 토글",
+    "terrainCoverageApproximate": "대략적인 (sparse DEM)",
+    "terrainCoverageComputing": "컴퓨팅 지형 적용 범위..."
   },
   "deviceBackup": {
     "exportButton": "장치 백업 내보내기...",

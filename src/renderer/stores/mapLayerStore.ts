@@ -28,10 +28,22 @@ interface MapLayerPersisted {
   mapShowRadar?: unknown;
   mapShowWeatherTemperature?: unknown;
   mapShowWeatherWind?: unknown;
+  mapShowMeasuredRfLinks?: unknown;
+  mapShowBusyPaths?: unknown;
+  mapShowHearability?: unknown;
+  mapShowAlertSectors?: unknown;
+  mapCrisisMode?: unknown;
+  mapMeasuredRfMaxAgeHours?: unknown;
 }
 
 export function readPersistedBoolean(value: unknown, defaultValue: boolean): boolean {
   return typeof value === 'boolean' ? value : defaultValue;
+}
+
+function readPersistedHours(value: unknown, defaultValue: number | null): number | null {
+  if (value === null) return null;
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
+  return defaultValue;
 }
 
 function loadPersisted(): {
@@ -47,6 +59,12 @@ function loadPersisted(): {
   showRadar: boolean;
   showWeatherTemperature: boolean;
   showWeatherWind: boolean;
+  showMeasuredRfLinks: boolean;
+  showBusyPaths: boolean;
+  showHearability: boolean;
+  showAlertSectors: boolean;
+  crisisMode: boolean;
+  measuredRfMaxAgeHours: number | null;
 } {
   const settings = parseStoredJson<MapLayerPersisted>(
     getAppSettingsRaw(),
@@ -70,6 +88,12 @@ function loadPersisted(): {
     showRadar: readPersistedBoolean(settings?.mapShowRadar, false),
     showWeatherTemperature: readPersistedBoolean(settings?.mapShowWeatherTemperature, false),
     showWeatherWind: readPersistedBoolean(settings?.mapShowWeatherWind, false),
+    showMeasuredRfLinks: readPersistedBoolean(settings?.mapShowMeasuredRfLinks, false),
+    showBusyPaths: readPersistedBoolean(settings?.mapShowBusyPaths, false),
+    showHearability: readPersistedBoolean(settings?.mapShowHearability, false),
+    showAlertSectors: readPersistedBoolean(settings?.mapShowAlertSectors, true),
+    crisisMode: readPersistedBoolean(settings?.mapCrisisMode, false),
+    measuredRfMaxAgeHours: readPersistedHours(settings?.mapMeasuredRfMaxAgeHours, null),
   };
 }
 
@@ -86,6 +110,14 @@ export interface MapLayerState {
   showRadar: boolean;
   showWeatherTemperature: boolean;
   showWeatherWind: boolean;
+  showMeasuredRfLinks: boolean;
+  showBusyPaths: boolean;
+  showHearability: boolean;
+  showAlertSectors: boolean;
+  /** High-contrast crisis chrome; forces incidents on. No RF side effects. */
+  crisisMode: boolean;
+  /** Hours window for measured RF edges; null = no age filter. */
+  measuredRfMaxAgeHours: number | null;
   layersPanelOpen: boolean;
   setBasemapId: (id: MapBasemapId) => void;
   setShowNodes: (enabled: boolean) => void;
@@ -99,6 +131,12 @@ export interface MapLayerState {
   setShowRadar: (enabled: boolean) => void;
   setShowWeatherTemperature: (enabled: boolean) => void;
   setShowWeatherWind: (enabled: boolean) => void;
+  setShowMeasuredRfLinks: (enabled: boolean) => void;
+  setShowBusyPaths: (enabled: boolean) => void;
+  setShowHearability: (enabled: boolean) => void;
+  setShowAlertSectors: (enabled: boolean) => void;
+  setCrisisMode: (enabled: boolean) => void;
+  setMeasuredRfMaxAgeHours: (hours: number | null) => void;
   setLayersPanelOpen: (open: boolean) => void;
   hydrateFromDatabase: () => Promise<void>;
 }
@@ -126,6 +164,12 @@ export const useMapLayerStore = create<MapLayerState>((set, get) => ({
   showRadar: initial.showRadar,
   showWeatherTemperature: initial.showWeatherTemperature,
   showWeatherWind: initial.showWeatherWind,
+  showMeasuredRfLinks: initial.showMeasuredRfLinks,
+  showBusyPaths: initial.showBusyPaths,
+  showHearability: initial.showHearability,
+  showAlertSectors: initial.showAlertSectors,
+  crisisMode: initial.crisisMode,
+  measuredRfMaxAgeHours: initial.measuredRfMaxAgeHours,
   layersPanelOpen: false,
   setBasemapId: (basemapId) => {
     mergeAppSetting('mapBasemapId', basemapId, 'mapLayerStore setBasemapId');
@@ -183,6 +227,43 @@ export const useMapLayerStore = create<MapLayerState>((set, get) => ({
   setShowWeatherWind: (showWeatherWind) => {
     mergeAppSetting('mapShowWeatherWind', showWeatherWind, 'mapLayerStore setShowWeatherWind');
     set({ showWeatherWind });
+  },
+  setShowMeasuredRfLinks: (showMeasuredRfLinks) => {
+    mergeAppSetting(
+      'mapShowMeasuredRfLinks',
+      showMeasuredRfLinks,
+      'mapLayerStore setShowMeasuredRfLinks',
+    );
+    set({ showMeasuredRfLinks });
+  },
+  setShowBusyPaths: (showBusyPaths) => {
+    mergeAppSetting('mapShowBusyPaths', showBusyPaths, 'mapLayerStore setShowBusyPaths');
+    set({ showBusyPaths });
+  },
+  setShowHearability: (showHearability) => {
+    mergeAppSetting('mapShowHearability', showHearability, 'mapLayerStore setShowHearability');
+    set({ showHearability });
+  },
+  setShowAlertSectors: (showAlertSectors) => {
+    mergeAppSetting('mapShowAlertSectors', showAlertSectors, 'mapLayerStore setShowAlertSectors');
+    set({ showAlertSectors });
+  },
+  setCrisisMode: (crisisMode) => {
+    mergeAppSetting('mapCrisisMode', crisisMode, 'mapLayerStore setCrisisMode');
+    if (crisisMode) {
+      mergeAppSetting('mapShowIncidents', true, 'mapLayerStore setCrisisMode incidents');
+      set({ crisisMode, showIncidents: true });
+      return;
+    }
+    set({ crisisMode });
+  },
+  setMeasuredRfMaxAgeHours: (measuredRfMaxAgeHours) => {
+    mergeAppSetting(
+      'mapMeasuredRfMaxAgeHours',
+      measuredRfMaxAgeHours,
+      'mapLayerStore setMeasuredRfMaxAgeHours',
+    );
+    set({ measuredRfMaxAgeHours });
   },
   setLayersPanelOpen: (layersPanelOpen) => {
     set({ layersPanelOpen });

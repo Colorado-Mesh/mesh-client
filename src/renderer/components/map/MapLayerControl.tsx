@@ -15,13 +15,15 @@ export function MapLayerRow({
   label,
   checked,
   onChange,
+  title,
 }: {
   label: string;
   checked: boolean;
   onChange: (enabled: boolean) => void;
+  title?: string;
 }) {
   return (
-    <label className="text-muted flex cursor-pointer items-center gap-2 text-xs">
+    <label className="text-muted flex cursor-pointer items-center gap-2 text-xs" title={title}>
       <input
         type="checkbox"
         className="accent-brand-green"

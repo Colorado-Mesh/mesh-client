@@ -30,6 +30,10 @@ import type {
   SitePlannerSpreadingFactor,
 } from '@/shared/sitePlanner/linkBudget';
 import { estimateMaxRangeM, siteToLinkBudgetParams } from '@/shared/sitePlanner/linkBudget';
+import {
+  computeTerrainCoveragePolygon,
+  type TerrainCoveragePolygonResult,
+} from '@/shared/sitePlanner/terrainCoveragePolygon';
 import type { SitePlannerSite } from '@/shared/sitePlanner/types';
 
 import { SiteRangeChart } from '../charts/SiteRangeChart';
@@ -85,6 +89,7 @@ export function SitePlannerControls({
   const showFreeFreqControls = !isMeshcom;
 
   const [meshcomCountryCode, setMeshcomCountryCode] = useState(readStoredMeshcomCountryCode);
+  const [terrainCoverage, setTerrainCoverage] = useState(false);
 
   const active = useMapToolStore((s) => s.sitePlannerActive);
   const setSitePlannerActive = useMapToolStore((s) => s.setSitePlannerActive);
@@ -101,6 +106,29 @@ export function SitePlannerControls({
       })),
     [sites],
   );
+  const terrainCoverageBySiteId = useMemo(() => {
+    const map = new Map<string, TerrainCoveragePolygonResult>();
+    if (!terrainCoverage) return map;
+    for (const site of sites) {
+      const maxRangeM = estimateMaxRangeM(siteToLinkBudgetParams(site));
+      const baseElev = site.groundElevationM;
+      const elevationAt = () => baseElev;
+      const result = computeTerrainCoveragePolygon(
+        {
+          lat: site.lat,
+          lon: site.lon,
+          antennaHeightM: site.antennaHeightM,
+          frequencyMhz: site.frequencyMhz,
+          maxRangeM,
+        },
+        elevationAt,
+        { rayCount: 24 },
+      );
+      if (baseElev == null) result.approximate = true;
+      map.set(site.id, result);
+    }
+    return map;
+  }, [terrainCoverage, sites]);
   const defaults = useSitePlannerStore((s) => s.defaultsByProtocol[protocol]);
   const setDefaults = useSitePlannerStore((s) => s.setDefaults);
   const addSite = useSitePlannerStore((s) => s.addSite);
@@ -408,6 +436,26 @@ export function SitePlannerControls({
                   <p className="text-ink-400 text-2xs">{t('sitePlanner.emptySites')}</p>
                 )}
                 {rangeSites.length > 0 ? <SiteRangeChart sites={rangeSites} /> : null}
+                <label
+                  className="text-ink-300 mt-2 flex items-center gap-2"
+                  title={t('sitePlanner.terrainCoverageComputing')}
+                >
+                  <input
+                    type="checkbox"
+                    checked={terrainCoverage}
+                    aria-label={t('sitePlanner.terrainCoverageAria')}
+                    onChange={(e) => {
+                      setTerrainCoverage(e.target.checked);
+                    }}
+                  />
+                  <span>{t('sitePlanner.terrainCoverage')}</span>
+                </label>
+                {terrainCoverage &&
+                Array.from(terrainCoverageBySiteId.values()).some((r) => r.approximate) ? (
+                  <p className="text-ink-400 text-2xs">
+                    {t('sitePlanner.terrainCoverageApproximate')}
+                  </p>
+                ) : null}
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button
                     type="button"
@@ -437,7 +485,11 @@ export function SitePlannerControls({
         }
       />
       {sites.length > 0 ? (
-        <SitePlannerLayer sites={sites} linkSelectionIds={linkSelectionIds} />
+        <SitePlannerLayer
+          sites={sites}
+          linkSelectionIds={linkSelectionIds}
+          terrainCoverageBySiteId={terrainCoverage ? terrainCoverageBySiteId : undefined}
+        />
       ) : null}
     </>
   );

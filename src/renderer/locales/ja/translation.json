@@ -3152,7 +3152,36 @@
     "meshcomSendPositionSent": "位置コマンドがMeshComノードに送信されました。",
     "meshcomSendPositionFailed": "位置情報を送信できませんでした：{{message}}",
     "markersDensityCapped": "{{shown}}/{{total}}",
-    "markersDensityCappedTitle": "{{total}} 配置ノードの {{shown}} を表示 (密度上限、自己とお気に入りは保持)"
+    "markersDensityCappedTitle": "{{total}} 配置ノードの {{shown}} を表示 (密度上限、自己とお気に入りは保持)",
+    "layerMeasuredRfLinks": "測定されたRFリンク",
+    "layerBusyPaths": "忙しい道",
+    "layerHearability": "RXの聴力",
+    "layerAlertSectors": "アラートセクター",
+    "layerCrisisMode": "クライシスモード",
+    "measuredRfAgeAll": "すべての年齢",
+    "measuredRfAge1h": "最後の1時間",
+    "measuredRfAge6h": "最後の6時間",
+    "measuredRfAge24h": "最後の24時間",
+    "measuredRfAgeAria": "測定されたRFリンク年齢期間",
+    "unplottedChip": "{{count}} 未プロット",
+    "unplottedChipAria": "{{count}} マップ座標のない音節",
+    "crisisBanner": "クライシスモード — インシデントが強調表示されており、ラジオの設定は変更されません",
+    "crisisBannerAria": "クライシスモードがアクティブ",
+    "crisisNotePlaceholder": "危機対応のメモを追加...",
+    "crisisNoteAdd": "メモを追加",
+    "crisisNoteAddAria": "危機ログメモを追加",
+    "crisisExport": "危機ログのエクスポート",
+    "crisisExportAria": "危機ログをJSONとしてエクスポート",
+    "alertSectors": {
+      "button": "アラートセクター",
+      "startAria": "地図上にアラートセクターを描画する",
+      "stopAria": "アラートセクターを描画しないでください",
+      "hintCircle": "地図をクリックしてサークルセクターセンターを場所として作成してください",
+      "panelAria": "アラートセクターツール",
+      "exportLog": "アラートログのエクスポート",
+      "exportLogAria": "アラートセクターログをCSVとしてエクスポート"
+    },
+    "hearabilityHint": "ローカルパケットから測定されたRX品質(DEMカバレッジではない)"
   },
   "meshCongestion": {
     "blockTitle": "重複したトラフィックが表示される理由",
@@ -8360,7 +8389,11 @@
     "retentionHint": "ローカルのライブトラフィックは、1分間観測を保持します。古いキャプチャはモニタースニッファーに→残ります。",
     "emptyFeedQuiet": "直前の観察はありません。古いパケットはMonitor → Snifferに残ります。",
     "hopTones": "ホップトーン",
-    "hopTonesHint": "アニメーション化された各ホップに対して柔らかな音を鳴らします。短いホップは高い音で、長いホップは低い音で鳴ります。各音符は、マップ上のそのホップの飛行時間と同じ長さです。ローカル、Beacon、およびCoreScopeのトラフィックで動作します。"
+    "hopTonesHint": "アニメーション化された各ホップに対して柔らかな音を鳴らします。短いホップは高い音で、長いホップは低い音で鳴ります。各音符は、マップ上のそのホップの飛行時間と同じ長さです。ローカル、Beacon、およびCoreScopeのトラフィックで動作します。",
+    "scrub": "リプレイ",
+    "scrubAria": "ライブトラフィック履歴(過去24時間)の履歴を削除",
+    "scrubLive": "リバリー",
+    "scrubTip": "{{time}} 時点で"
   },
   "meshcoreCompanionCli": {
     "summary": "コンパニオンデバイスの設定",
@@ -9771,7 +9804,11 @@
     "meshcomFixedRf": "ファームウェア: {{freq}}、SF{{sf}}、{{bw}} kHz",
     "hintHorizon": "マップをクリックしてサイトを追加します。リングは自由空間の範囲を示し、電波の地平線で上限が決まります。",
     "hintPlanPair": "リンクを計画すると、これら2つのサイト間の地形プロファイルが開きます。",
-    "hintSelectPair": "リストで2つのサイトを選択してから、「リンクを計画」を押してください。"
+    "hintSelectPair": "リストで2つのサイトを選択してから、「リンクを計画」を押してください。",
+    "terrainCoverage": "地形対応",
+    "terrainCoverageAria": "サイト向けにDEMシャドウカバーポリゴンを切り替え",
+    "terrainCoverageApproximate": "概算(スパースDEM)",
+    "terrainCoverageComputing": "コンピュータの地形カバレッジ..."
   },
   "deviceBackup": {
     "exportButton": "デバイスのバックアップをエクスポート…",

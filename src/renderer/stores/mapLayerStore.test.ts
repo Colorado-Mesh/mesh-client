@@ -76,6 +76,19 @@ describe('mapLayerStore', () => {
     expect(readPersistedBoolean(true, false)).toBe(true);
   });
 
+  it('toggles measured RF, hearability, and crisis mode (forces incidents)', () => {
+    useMapLayerStore.getState().setShowMeasuredRfLinks(true);
+    useMapLayerStore.getState().setShowBusyPaths(true);
+    useMapLayerStore.getState().setShowHearability(true);
+    useMapLayerStore.getState().setShowIncidents(false);
+    useMapLayerStore.getState().setCrisisMode(true);
+    expect(useMapLayerStore.getState().showMeasuredRfLinks).toBe(true);
+    expect(useMapLayerStore.getState().showBusyPaths).toBe(true);
+    expect(useMapLayerStore.getState().showHearability).toBe(true);
+    expect(useMapLayerStore.getState().crisisMode).toBe(true);
+    expect(useMapLayerStore.getState().showIncidents).toBe(true);
+  });
+
   it('seeds SQLite from current basemap when DB has no value', async () => {
     useMapLayerStore.setState({ basemapId: 'dark' });
     await useMapLayerStore.getState().hydrateFromDatabase();

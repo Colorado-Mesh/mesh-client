@@ -40,6 +40,9 @@ import { escapeSvgAttr } from '../lib/escapeSvg';
 import type { OurPosition } from '../lib/gpsSource';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { homeCoordsForDistanceFilter } from '../lib/locationTrust';
+import type { HearabilityObservation } from '../lib/map/buildHearabilityCircles';
+import type { MeshCoreNeighborResultLike } from '../lib/map/buildMeasuredRfLinkEdges';
+import { countUnplottedMapNodes } from '../lib/map/buildMeasuredRfLinkEdges';
 import { isMapChromeClick } from '../lib/map/isMapChromeClick';
 import {
   applyMapNodeMarkerDensityCap,
@@ -54,7 +57,14 @@ import { getNodeStatus, haversineDistanceKm } from '../lib/nodeStatus';
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import type { MeshcomRawPacketEntry, MeshtasticRawPacketEntry } from '../lib/rawPacketLogConstants';
 import { routeWeightToColor, routeWeightToStroke } from '../lib/routeWeightUtils';
-import type { IdentityId, MeshNode, MeshProtocol, MeshWaypoint, NodeAnomaly } from '../lib/types';
+import type {
+  IdentityId,
+  MeshNode,
+  MeshProtocol,
+  MeshWaypoint,
+  NeighborInfoRecord,
+  NodeAnomaly,
+} from '../lib/types';
 import { routingRowToNodeAnomaly } from '../lib/types';
 import { useCoordFormatStore } from '../stores/coordFormatStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
@@ -65,11 +75,13 @@ import { useMapViewportStore } from '../stores/mapViewportStore';
 import { getWeightedPaths, usePathHistoryStore } from '../stores/pathHistoryStore';
 import { usePositionHistoryStore } from '../stores/positionHistoryStore';
 import { useSitePlannerStore } from '../stores/sitePlannerStore';
+import { AlertSectorsLayer } from './map/AlertSectorsLayer';
 import { EnvironmentSensorLayer } from './map/environmentSensorLayer';
 import { ensureLoRaMapPanelStyles } from './map/leafletMapControls';
 import { LiveTrafficWindowSlot } from './map/LiveTrafficWindowSlot';
 import { MAP_CHIP_CLASS, MAP_CONTROL_CLASS } from './map/mapControlClasses';
 import { MapLayerRow } from './map/MapLayerControl';
+import { MeasuredRfLinksLayer } from './map/MeasuredRfLinksLayer';
 import { MeshMapShell } from './map/MeshMapShell';
 import { TakContactsLayer } from './map/takContactsLayer';
 import { WaypointEditorDialog } from './map/WaypointEditorDialog';
@@ -484,6 +496,18 @@ function LoRaMapLayerRows({
   const setSensorMetric = useMapLayerStore((s) => s.setSensorMetric);
   const showTakContacts = useMapLayerStore((s) => s.showTakContacts);
   const setShowTakContacts = useMapLayerStore((s) => s.setShowTakContacts);
+  const showMeasuredRfLinks = useMapLayerStore((s) => s.showMeasuredRfLinks);
+  const setShowMeasuredRfLinks = useMapLayerStore((s) => s.setShowMeasuredRfLinks);
+  const showBusyPaths = useMapLayerStore((s) => s.showBusyPaths);
+  const setShowBusyPaths = useMapLayerStore((s) => s.setShowBusyPaths);
+  const showHearability = useMapLayerStore((s) => s.showHearability);
+  const setShowHearability = useMapLayerStore((s) => s.setShowHearability);
+  const showAlertSectors = useMapLayerStore((s) => s.showAlertSectors);
+  const setShowAlertSectors = useMapLayerStore((s) => s.setShowAlertSectors);
+  const crisisMode = useMapLayerStore((s) => s.crisisMode);
+  const setCrisisMode = useMapLayerStore((s) => s.setCrisisMode);
+  const measuredRfMaxAgeHours = useMapLayerStore((s) => s.measuredRfMaxAgeHours);
+  const setMeasuredRfMaxAgeHours = useMapLayerStore((s) => s.setMeasuredRfMaxAgeHours);
   const showPaths = usePositionHistoryStore((s) => s.showPaths);
   const setShowPaths = usePositionHistoryStore((s) => s.setShowPaths);
   const anomalyHalosEnabled = useDiagnosticsStore((s) => s.anomalyHalosEnabled);
@@ -542,6 +566,49 @@ function LoRaMapLayerRows({
         />
       ) : null}
       <MapLayerRow
+        label={t('mapPanel.layerMeasuredRfLinks')}
+        checked={showMeasuredRfLinks}
+        onChange={setShowMeasuredRfLinks}
+      />
+      {showMeasuredRfLinks ? (
+        <select
+          aria-label={t('mapPanel.measuredRfAgeAria')}
+          className={`${SELECT_BOX_SM_CLASS} w-full`}
+          value={measuredRfMaxAgeHours == null ? 'all' : String(measuredRfMaxAgeHours)}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === 'all') setMeasuredRfMaxAgeHours(null);
+            else setMeasuredRfMaxAgeHours(Number(v));
+          }}
+        >
+          <option value="all">{t('mapPanel.measuredRfAgeAll')}</option>
+          <option value="1">{t('mapPanel.measuredRfAge1h')}</option>
+          <option value="6">{t('mapPanel.measuredRfAge6h')}</option>
+          <option value="24">{t('mapPanel.measuredRfAge24h')}</option>
+        </select>
+      ) : null}
+      <MapLayerRow
+        label={t('mapPanel.layerBusyPaths')}
+        checked={showBusyPaths}
+        onChange={setShowBusyPaths}
+      />
+      <MapLayerRow
+        label={t('mapPanel.layerHearability')}
+        checked={showHearability}
+        onChange={setShowHearability}
+        title={t('mapPanel.hearabilityHint')}
+      />
+      <MapLayerRow
+        label={t('mapPanel.layerAlertSectors')}
+        checked={showAlertSectors}
+        onChange={setShowAlertSectors}
+      />
+      <MapLayerRow
+        label={t('mapPanel.layerCrisisMode')}
+        checked={crisisMode}
+        onChange={setCrisisMode}
+      />
+      <MapLayerRow
         label={t('mapPanel.layerAnomalyHalos')}
         checked={anomalyHalosEnabled}
         onChange={setAnomalyHalosEnabled}
@@ -592,6 +659,10 @@ export interface MapPanelProps {
   meshtasticPackets?: readonly MeshtasticRawPacketEntry[];
   meshcomPackets?: readonly MeshcomRawPacketEntry[];
   pubKeyByNodeId?: ReadonlyMap<number, Uint8Array>;
+  /** Meshtastic NeighborInfo by reporter for measured RF links. */
+  neighborInfo?: ReadonlyMap<number, NeighborInfoRecord>;
+  /** MeshCore on-demand neighbor pages by queried node id. */
+  meshcoreNeighbors?: ReadonlyMap<number, MeshCoreNeighborResultLike>;
 }
 
 function selfFallbackNames(
@@ -725,6 +796,11 @@ function OverviewMapPanel({
   showMapsDocs = true,
   onSendPositionOnAir,
   active = true,
+  neighborInfo,
+  meshcoreNeighbors,
+  meshcorePackets,
+  meshtasticPackets,
+  meshcomPackets,
 }: MapPanelProps & { showMapsDocs?: boolean }) {
   const { t } = useTranslation();
   const [sendPosBusy, setSendPosBusy] = useState(false);
@@ -1176,6 +1252,51 @@ function OverviewMapPanel({
 
   const denseMapMarkers = nodesToRender.length > 200;
   const mapMarkersHidden = Math.max(0, nodesWithPosition.length - nodesToRender.length);
+  const unplottedCount = useMemo(() => countUnplottedMapNodes(nodes), [nodes]);
+  const showAlertSectors = useMapLayerStore((s) => s.showAlertSectors);
+  const hearabilityObservations = useMemo((): HearabilityObservation[] => {
+    const out: HearabilityObservation[] = [];
+    for (const p of meshcorePackets ?? []) {
+      if (p.fromNodeId == null) continue;
+      out.push({ nodeId: p.fromNodeId, ts: p.ts, rssi: p.rssi, snr: p.snr });
+    }
+    for (const p of meshtasticPackets ?? []) {
+      if (p.fromNodeId == null) continue;
+      out.push({ nodeId: p.fromNodeId, ts: p.ts, rssi: p.rssi, snr: p.snr });
+    }
+    for (const p of meshcomPackets ?? []) {
+      if (p.fromNodeId == null) continue;
+      out.push({
+        nodeId: p.fromNodeId,
+        ts: p.ts,
+        rssi: p.rssi ?? undefined,
+        snr: p.snr ?? undefined,
+      });
+    }
+    return out.slice(-500);
+  }, [meshcorePackets, meshtasticPackets, meshcomPackets]);
+  const hotSegments = useMemo(() => {
+    // Prefer pairs from recent hearability observations as busy-path hints.
+    // Use the newest observation timestamp as "now" so this memo stays pure.
+    let newest = 0;
+    for (const obs of hearabilityObservations) {
+      if (obs.ts > newest) newest = obs.ts;
+    }
+    const byPair = new Map<string, number>();
+    for (const obs of hearabilityObservations) {
+      if (newest - obs.ts > 10 * 60_000) continue;
+      // Self→node busy hint when myNodeNum is known
+      if (myNodeNum && obs.nodeId !== myNodeNum) {
+        const key =
+          myNodeNum < obs.nodeId ? `${myNodeNum}-${obs.nodeId}` : `${obs.nodeId}-${myNodeNum}`;
+        byPair.set(key, (byPair.get(key) ?? 0) + 1);
+      }
+    }
+    return [...byPair.entries()].map(([key]) => ({
+      key,
+      observedAt: newest,
+    }));
+  }, [hearabilityObservations, myNodeNum]);
   useEffect(() => {
     // OverviewMapPanel only mounts / stays interactive while the map is active.
     setDebugSnapshotUiContext({ mapMarkersRendered: nodesToRender.length });
@@ -1254,6 +1375,15 @@ function OverviewMapPanel({
                   shown: nodesToRender.length,
                   total: nodesWithPosition.length,
                 })}
+              </span>
+            ) : null}
+            {unplottedCount > 0 ? (
+              <span
+                className="text-muted"
+                aria-label={t('mapPanel.unplottedChipAria', { count: unplottedCount })}
+                title={t('mapPanel.unplottedChipAria', { count: unplottedCount })}
+              >
+                {t('mapPanel.unplottedChip', { count: unplottedCount })}
               </span>
             ) : null}
           </div>
@@ -1560,6 +1690,15 @@ function OverviewMapPanel({
             onNodeClick={onNodeClick}
           />
         ) : null}
+        <MeasuredRfLinksLayer
+          nodes={nodes}
+          neighborInfo={neighborInfo}
+          meshcoreNeighbors={meshcoreNeighbors}
+          hotSegments={hotSegments}
+          hearabilityObservations={hearabilityObservations}
+          onNodeClick={onNodeClick}
+        />
+        {showAlertSectors ? <AlertSectorsLayer /> : null}
       </MeshMapShell>
       {/* Outside MeshMapShell so map z-[1000] controls cannot cover the modal. */}
       {waypointEditor && onSendWaypoint ? (

@@ -878,6 +878,9 @@ export async function initializeSecureSecrets(
   await migrateBackupSlots(LEGACY_MESHCORE_BACKUP_PREFIX, 'meshcore');
   await migrateBackupSlots(LEGACY_MESHTASTIC_BACKUP_PREFIX, 'meshtastic');
   if (persistentStorageAvailable) {
+    // Dynamic import breaks the static cycle with encryptedKeyBackupStorage.
+    // Rolldown may warn INEFFECTIVE_DYNAMIC_IMPORT because Admin/DeviceBackup also
+    // statically import these modules — keep dynamic here for init-order safety.
     const { ensureMeshcoreKeyBackupIndex } = await import('./meshcoreKeyBackupStorage');
     const { ensureMeshtasticDmKeyBackupIndex } = await import('./meshtasticDmKeyBackupStorage');
     await ensureMeshcoreKeyBackupIndex();

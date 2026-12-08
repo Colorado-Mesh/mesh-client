@@ -14,6 +14,8 @@ import {
 } from '@/renderer/stores/temperatureUnitStore';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { AlertSectorControls } from './AlertSectorControls';
+import { CrisisModeChrome } from './CrisisModeChrome';
 import { IncidentMarkersLayer, MeasureControl, MgrsGridLayer } from './emcommMapLayers';
 import { ImportedOverlaysLayer } from './ImportedOverlaysLayer';
 import {
@@ -159,6 +161,7 @@ export function MeshMapShell({
   const showRadar = useMapLayerStore((s) => s.showRadar);
   const showWeatherTemperature = useMapLayerStore((s) => s.showWeatherTemperature);
   const showWeatherWind = useMapLayerStore((s) => s.showWeatherWind);
+  const crisisMode = useMapLayerStore((s) => s.crisisMode);
   const internetWeatherEnabled = useInternetWeatherStore((s) => s.enabled);
   const radarFrames = useInternetWeatherStore((s) => s.radarFrames);
   const weatherGrid = useInternetWeatherStore((s) => s.grid);
@@ -203,6 +206,7 @@ export function MeshMapShell({
           <MeasureControl />
           <TerrainProfileControl />
           <SitePlannerControls protocol={protocol} />
+          <AlertSectorControls />
           {wardriveIdentityId ? (
             <WardriveMapControls identityId={wardriveIdentityId} protocol={protocol} />
           ) : null}
@@ -218,32 +222,33 @@ export function MeshMapShell({
             updateWhenIdle
           />
         )}
-        {internetWeatherEnabled && showRadar && radarFrames ? (
+        {!crisisMode && internetWeatherEnabled && showRadar && radarFrames ? (
           <RadarLayer frames={radarFrames} />
         ) : null}
-        {internetWeatherEnabled && showWeatherTemperature && weatherGrid ? (
+        {!crisisMode && internetWeatherEnabled && showWeatherTemperature && weatherGrid ? (
           <TemperatureLayer grid={weatherGrid} unit={tempUnit} />
         ) : null}
-        {internetWeatherEnabled && showWeatherWind && weatherGrid ? (
+        {!crisisMode && internetWeatherEnabled && showWeatherWind && weatherGrid ? (
           <WindLayer grid={weatherGrid} unit={windUnit} />
         ) : null}
-        {internetWeatherEnabled ? <WeatherPopup /> : null}
-        {showMgrsGrid ? <MgrsGridLayer /> : null}
-        {showWeatherForecasts ? (
+        {!crisisMode && internetWeatherEnabled ? <WeatherPopup /> : null}
+        {showMgrsGrid || crisisMode ? <MgrsGridLayer /> : null}
+        {!crisisMode && showWeatherForecasts ? (
           <WeatherForecastLayer onSenderClick={onForecastSenderClick} />
         ) : null}
         <ImportedOverlaysLayer />
         {children}
-        {showIncidents ? <IncidentMarkersLayer /> : null}
+        {showIncidents || crisisMode ? <IncidentMarkersLayer /> : null}
       </MapContainer>
 
-      {internetWeatherEnabled ? (
+      {!crisisMode && internetWeatherEnabled ? (
         <div className="absolute bottom-8 left-3 z-[500] flex max-w-sm flex-col items-stretch gap-2">
           <WeatherLegend />
           {showRadar ? <WeatherOverlayBar /> : null}
         </div>
       ) : null}
       <TerrainProfileOverlay />
+      {crisisMode ? <CrisisModeChrome /> : null}
       {overlay}
     </div>
   );

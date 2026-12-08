@@ -274,6 +274,7 @@ export function nodeRecordToMeshNode(record: NodeRecord): MeshNode {
     ...(record.reticulumDestinationHash
       ? { reticulum_destination_hash: record.reticulumDestinationHash }
       : {}),
+    ...(record.neighbors?.length ? { neighbors: record.neighbors } : {}),
   };
 }
 
@@ -526,6 +527,7 @@ export function meshNodeToNodeRecord(node: MeshNode): NodeRecord {
     hasXeddsaSigned: node.has_xeddsa_signed,
     reticulumDestinationHash: node.reticulum_destination_hash,
     firmwareVersion: node.firmware_version,
+    ...(node.neighbors?.length ? { neighbors: node.neighbors } : {}),
   };
 }
 

@@ -3478,7 +3478,11 @@
     "planLinkAria": "Open terrain profile between the two selected sites",
     "clearSelection": "Clear",
     "clearSelectionAria": "Clear site selection for link planning",
-    "overlayName": "Site plan"
+    "overlayName": "Site plan",
+    "terrainCoverage": "Terrain coverage",
+    "terrainCoverageAria": "Toggle DEM-shadowed coverage polygons for sites",
+    "terrainCoverageApproximate": "Approximate (sparse DEM)",
+    "terrainCoverageComputing": "Computing terrain coverage…"
   },
   "sensorLayer": {
     "layer": "Sensors",
@@ -3576,6 +3580,35 @@
       "hgtCacheStats": "Elevation cache: {{count}} tiles ({{size}})"
     },
     "layerRouteWeights": "Route weights",
+    "layerMeasuredRfLinks": "Measured RF links",
+    "layerBusyPaths": "Busy paths",
+    "layerHearability": "RX hearability",
+    "layerAlertSectors": "Alert sectors",
+    "layerCrisisMode": "Crisis mode",
+    "measuredRfAgeAll": "All ages",
+    "measuredRfAge1h": "Last 1 hour",
+    "measuredRfAge6h": "Last 6 hours",
+    "measuredRfAge24h": "Last 24 hours",
+    "measuredRfAgeAria": "Measured RF link age window",
+    "unplottedChip": "{{count}} unplotted",
+    "unplottedChipAria": "{{count}} heard nodes without map coordinates",
+    "crisisBanner": "Crisis mode — incidents highlighted; radio settings unchanged",
+    "crisisBannerAria": "Crisis mode active",
+    "crisisNotePlaceholder": "Add a crisis note…",
+    "crisisNoteAdd": "Add note",
+    "crisisNoteAddAria": "Add crisis log note",
+    "crisisExport": "Export crisis log",
+    "crisisExportAria": "Export crisis log as JSON",
+    "alertSectors": {
+      "button": "Alert sector",
+      "startAria": "Draw an alert sector on the map",
+      "stopAria": "Stop drawing alert sectors",
+      "hintCircle": "Click the map to place a circle sector center",
+      "panelAria": "Alert sector tools",
+      "exportLog": "Export alert log",
+      "exportLogAria": "Export alert sector log as CSV"
+    },
+    "hearabilityHint": "Measured RX quality from local packets (not DEM coverage)",
     "layerAnomalyHalos": "Anomaly halos",
     "layerCongestionHalos": "Congestion halos",
     "offlineMaps": {
@@ -9573,6 +9606,10 @@
     "mapModes": "Map mode",
     "pause": "Pause",
     "resume": "Resume",
+    "scrub": "Replay",
+    "scrubAria": "Scrub live traffic history (last 24 hours)",
+    "scrubLive": "Live",
+    "scrubTip": "As of {{time}}",
     "region": "Map area",
     "regions": {
       "all": "All regions"

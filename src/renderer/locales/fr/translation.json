@@ -3152,7 +3152,36 @@
     "meshcomSendPositionSent": "Commande de position envoyée au nœud MeshCom.",
     "meshcomSendPositionFailed": "Impossible d’envoyer la position : {{message}}",
     "markersDensityCapped": "{{shown}} de {{total}}",
-    "markersDensityCappedTitle": "Affichage de {{shown}} des nœuds positionnés {{total}} (plafond de densité ; soi et favoris conservés)"
+    "markersDensityCappedTitle": "Affichage de {{shown}} des nœuds positionnés {{total}} (plafond de densité ; soi et favoris conservés)",
+    "layerMeasuredRfLinks": "Liens RF mesurés",
+    "layerBusyPaths": "Chemins occupés",
+    "layerHearability": "RX auditibilité",
+    "layerAlertSectors": "Secteurs d'alerte",
+    "layerCrisisMode": "Mode de crise",
+    "measuredRfAgeAll": "Tous les âges",
+    "measuredRfAge1h": "Dernière 1 heure",
+    "measuredRfAge6h": "6 dernières heures",
+    "measuredRfAge24h": "Dernières 24 heures",
+    "measuredRfAgeAria": "Fenêtre d'âge de lien RF mesurée",
+    "unplottedChip": "{{count}} non tracé",
+    "unplottedChipAria": "{{count}} nœuds entendus sans coordonnées cartographiques",
+    "crisisBanner": "Mode de crise — incidents mis en évidence; réglages radio inchangés",
+    "crisisBannerAria": "Mode de crise actif",
+    "crisisNotePlaceholder": "Ajouter une note de crise...",
+    "crisisNoteAdd": "Ajouter la note",
+    "crisisNoteAddAria": "Ajouter la note de journal de crise",
+    "crisisExport": "Journal de crise d'exportation",
+    "crisisExportAria": "Journal de crise d'exportation en tant que JSON",
+    "alertSectors": {
+      "button": "Secteur d'alerte",
+      "startAria": "Dessine un secteur d'alerte sur la carte",
+      "stopAria": "Arrêter de dessiner des secteurs d'alerte",
+      "hintCircle": "Cliquez sur la carte pour placer un centre de secteur de cercle",
+      "panelAria": "Outils du secteur d'alerte",
+      "exportLog": "Journal d'alerte d'exportation",
+      "exportLogAria": "Journal du secteur des alertes à l'exportation en tant que CSV"
+    },
+    "hearabilityHint": "Qualité RX mesurée à partir de paquets locaux (pas de couverture DEM)"
   },
   "meshCongestion": {
     "blockTitle": "Pourquoi voyez-vous du trafic en double ?",
@@ -8360,7 +8389,11 @@
     "retentionHint": "Le trafic local en direct conserve les observations pendant une minute. Les anciennes captures restent dans Monitor → Sniffer.",
     "emptyFeedQuiet": "Aucune observation à la dernière minute. Les paquets plus anciens restent dans Monitor → Sniffer.",
     "hopTones": "Tonalités de saut",
-    "hopTonesHint": "Faites retentir une note douce pour chaque saut animé. Les sauts plus courts ont un son plus aigu ; les sauts plus longs ont un son plus grave. Chaque note dure pendant le trajet de ce saut sur la carte. Fonctionne pour le trafic local, Beacon et CoreScope."
+    "hopTonesHint": "Faites retentir une note douce pour chaque saut animé. Les sauts plus courts ont un son plus aigu ; les sauts plus longs ont un son plus grave. Chaque note dure pendant le trajet de ce saut sur la carte. Fonctionne pour le trafic local, Beacon et CoreScope.",
+    "scrub": "Replay",
+    "scrubAria": "Gommage de l'historique du trafic en direct (dernières 24 heures)",
+    "scrubLive": "Vivre",
+    "scrubTip": "Depuis {{time}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Paramètres de l'appareil compagnon",
@@ -9771,7 +9804,11 @@
     "meshcomFixedRf": "Micrologiciel : {{freq}}, SF{{sf}}, {{bw}} kHz",
     "hintHorizon": "Cliquez sur la carte pour ajouter un site. Les cercles indiquent la portée en espace libre, limitée à l’horizon radio.",
     "hintPlanPair": "Planifier la liaison ouvre un profil de terrain entre ces deux sites.",
-    "hintSelectPair": "Sélectionnez deux sites dans la liste, puis Planifier la liaison."
+    "hintSelectPair": "Sélectionnez deux sites dans la liste, puis Planifier la liaison.",
+    "terrainCoverage": "La couverture de terrain",
+    "terrainCoverageAria": "Basculer les polygones de couverture à l'ombre DEM pour les sites",
+    "terrainCoverageApproximate": "Approximatif (d'épargne DEM)",
+    "terrainCoverageComputing": "Calcul de la couverture de terrain..."
   },
   "deviceBackup": {
     "exportButton": "Exporter la sauvegarde de l’appareil…",

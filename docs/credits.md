@@ -41,6 +41,8 @@ We were inspired by features from these projects:
 - [MeshcoreToTAK](https://github.com/CopIXus/MeshcoreToTAK): MeshCore-to-TAK gateway firmware; inspired role-based CoT styling, ordered unit-name filters, MeshCore channel to TAK GeoChat mirroring, and MIL-STD-2525 contact symbology
 - [MeshcomWebDesk](https://github.com/DH1FR/MeshcomWebDesk): MeshCom desktop companion; EXTUDP + KISS/TCP, NET Console, and HMAC challenge-response auth
 - [gomeshcom-client](https://github.com/logocomune/gomeshcom-client): MeshCom web companion; EXTUDP / serial / NETConsole protocol docs and transport behavior
+- [Live Mesh Map World](https://github.com/sauveteur71/live-mesh-map-world): Self-hosted Meshtastic/MeshCore live map; inspired measured RF links, hot corridors, terrain coverage, packet replay, alert sectors, and crisis map mode
+- [Meshpoint](https://github.com/KMX415/meshpoint): LoRa concentrator gateway dashboard; inspired Topology Links / weak-link styling, measured RSSI hearability circles, and unplotted-node map chrome
 
 ### Bundled binaries
 

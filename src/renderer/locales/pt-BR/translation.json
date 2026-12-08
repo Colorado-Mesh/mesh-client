@@ -3152,7 +3152,36 @@
     "meshcomSendPositionSent": "Comando de posição enviado para o nó MeshCom.",
     "meshcomSendPositionFailed": "Não foi possível enviar a posição: {{message}}",
     "markersDensityCapped": "{{shown}} de {{total}}",
-    "markersDensityCappedTitle": "Mostrando {{shown}} de nós posicionados {{total}} (limite de densidade; próprios e favoritos mantidos)"
+    "markersDensityCappedTitle": "Mostrando {{shown}} de nós posicionados {{total}} (limite de densidade; próprios e favoritos mantidos)",
+    "layerMeasuredRfLinks": "Ligações de RF medidas",
+    "layerBusyPaths": "Caminhos movimentados",
+    "layerHearability": "RX hearability",
+    "layerAlertSectors": "Sector de alerta",
+    "layerCrisisMode": "Modo de crise",
+    "measuredRfAgeAll": "Todas as idades",
+    "measuredRfAge1h": "Última 1 hora",
+    "measuredRfAge6h": "Últimas 6 horas",
+    "measuredRfAge24h": "Últimas 24 horas",
+    "measuredRfAgeAria": "Janela de idade medida de ligação RF",
+    "unplottedChip": "{{count}} não plotado",
+    "unplottedChipAria": "{{count}} nós ouvidos sem coordenadas de mapa",
+    "crisisBanner": "Modo de crise — incidentes destacados; configurações de rádio inalteradas",
+    "crisisBannerAria": "Modo de crise ativo",
+    "crisisNotePlaceholder": "Adicione uma nota de crise...",
+    "crisisNoteAdd": "Adicionar nota",
+    "crisisNoteAddAria": "Adicionar nota de log de crise",
+    "crisisExport": "Registro de crise de exportação",
+    "crisisExportAria": "Registro de crise de exportação como JSON",
+    "alertSectors": {
+      "button": "Setor de alerta",
+      "startAria": "Trae um setor de alerta no mapa",
+      "stopAria": "Para de desenhar setores de alerta",
+      "hintCircle": "Clique no mapa para colocar um centro do setor de círculos",
+      "panelAria": "Ferramentas do setor de alerta",
+      "exportLog": "Exportar registro de alerta",
+      "exportLogAria": "Registro do setor de alerta de exportação como CSV"
+    },
+    "hearabilityHint": "Qualidade RX medida de pacotes locais (não cobertura DEM)"
   },
   "meshCongestion": {
     "blockTitle": "Por que você está vendo tráfego duplicado",
@@ -8360,7 +8389,11 @@
     "retentionHint": "O tráfego local em tempo real mantém as observações por um minuto. As capturas mais antigas permanecem no Monitor → Sniffer.",
     "emptyFeedQuiet": "Nenhuma observação no último minuto. Pacotes mais antigos permanecem no Monitor → Sniffer.",
     "hopTones": "Tons de salto",
-    "hopTonesHint": "Reproduza um tom suave para cada salto animado. Saltos mais curtos têm um som mais agudo; saltos mais longos têm um som mais grave. Cada nota dura o tempo de deslocamento desse salto no mapa. Funciona para tráfego local, Beacon e CoreScope."
+    "hopTonesHint": "Reproduza um tom suave para cada salto animado. Saltos mais curtos têm um som mais agudo; saltos mais longos têm um som mais grave. Cada nota dura o tempo de deslocamento desse salto no mapa. Funciona para tráfego local, Beacon e CoreScope.",
+    "scrub": "Replay",
+    "scrubAria": "Esfregue o histórico de tráfego ao vivo (últimas 24 horas)",
+    "scrubLive": "A viver",
+    "scrubTip": "A partir de {{time}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Configurações do dispositivo complementar",
@@ -9771,7 +9804,11 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
     "hintHorizon": "Clique no mapa para adicionar um local. Os anéis mostram o alcance do espaço livre, limitado pelo horizonte de rádio.",
     "hintPlanPair": "Planejar enlace abre um perfil de terreno entre estes dois locais.",
-    "hintSelectPair": "Selecione dois locais na lista e depois Planejar enlace."
+    "hintSelectPair": "Selecione dois locais na lista e depois Planejar enlace.",
+    "terrainCoverage": "Cobertura de terreno",
+    "terrainCoverageAria": "Alternar polígonos de cobertura sombreados com DEM para sites",
+    "terrainCoverageApproximate": "Aproximado (esparso DEM)",
+    "terrainCoverageComputing": "Computação cobertura de terreno..."
   },
   "deviceBackup": {
     "exportButton": "Exportar backup do dispositivo…",
