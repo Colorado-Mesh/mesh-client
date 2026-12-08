@@ -2,9 +2,10 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { joinUnderRoot } from '../shared/pathUnderRoot';
+import { CHAT_RECEIPT_SEED_MAX_LEAD_MS } from '../shared/timeConstants';
 import { pruneMeshcoreMessagesByCountOn, pruneMessagesByCountOn } from './database';
 import { NodeSqliteDB } from './db-compat';
 import { runSchemaUpgrade } from './db-schema-sync';
@@ -24,6 +25,23 @@ describe('message retention receive time', () => {
     runSchemaUpgrade(db);
     return db;
   }
+
+  it('ignores a receipt past the host-clock bound and keeps the newly received row', () => {
+    const now = 1_700_000_000_000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    const db = openDb('mesh-mt-retention-bound-');
+    const insert = db.prepareOnce(
+      `INSERT INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp, received_at, status)
+       VALUES ('id', 1, 'x', ?, 0, ?, ?, 'acked')`,
+    );
+    insert.run('poisoned-clock', 1_000, now + CHAT_RECEIPT_SEED_MAX_LEAD_MS + 60_000);
+    insert.run('just-received', 2_000, now);
+    expect(pruneMessagesByCountOn(db, 1)).toBe(1);
+    const kept = db.prepareOnce('SELECT payload FROM messages').all() as { payload: string }[];
+    expect(kept.map((row) => row.payload)).toEqual(['just-received']);
+    vi.restoreAllMocks();
+    db.close();
+  });
 
   it('keeps a recently received Meshtastic row ahead of a stale clock', () => {
     const db = openDb('mesh-mt-retention-recv-');

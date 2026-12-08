@@ -144,23 +144,44 @@ async fn open_session() -> Result<Session, GattError> {
     })
 }
 
+struct AdapterHoldingScan {
+    adapters: Vec<Adapter>,
+    /// False when an adapter's device list could not be read. Callers must not treat that as "absent".
+    complete: bool,
+}
+
 /// Every adapter whose device list contains `addr` (paired bonds and the discovery cache).
-async fn adapters_holding(session: &Session, addr: Address) -> Result<Vec<Adapter>, GattError> {
+async fn adapters_holding(
+    session: &Session,
+    addr: Address,
+) -> Result<AdapterHoldingScan, GattError> {
     let names = session
         .adapter_names()
         .await
         .map_err(|e| map_error("adapter list", &e))?;
     let mut found = Vec::new();
+    let mut complete = true;
     for name in &names {
         let Ok(adapter) = session.adapter(name) else {
             continue;
         };
         match adapter.device_addresses().await {
             Ok(known) if known.contains(&addr) => found.push(adapter),
-            _ => {}
+            Ok(_) => {}
+            Err(_) => complete = false,
         }
     }
-    Ok(found)
+    Ok(AdapterHoldingScan {
+        adapters: found,
+        complete,
+    })
+}
+
+fn incomplete_scan() -> GattError {
+    GattError::new(
+        GattErrorCode::Internal,
+        "BlueZ adapter device list could not be read",
+    )
 }
 
 /// Open a system-bus session and the adapter that already owns `addr` (if any).
@@ -172,8 +193,11 @@ async fn adapters_holding(session: &Session, addr: Address) -> Result<Vec<Adapte
 async fn open_adapter_for(addr: Address) -> Result<(Session, Adapter), GattError> {
     let session = open_session().await?;
     // Pairing still uses the first adapter that lists the MAC, then the default adapter.
-    // Unpair and pair-state walk every adapter; this selection is unchanged.
-    if let Some(adapter) = adapters_holding(&session, addr).await?.into_iter().next() {
+    let scan = adapters_holding(&session, addr).await?;
+    if !scan.complete && scan.adapters.is_empty() {
+        return Err(incomplete_scan());
+    }
+    if let Some(adapter) = scan.adapters.into_iter().next() {
         return Ok((session, adapter));
     }
     let adapter = session.default_adapter().await.map_err(|e| {
@@ -282,13 +306,16 @@ pub async fn pair_state(address: &str) -> Result<PairState, GattError> {
     let target = bluer_address(addr);
     within("pair-state", STATE_TIMEOUT, async move {
         let session = open_session().await?;
-        let adapters = adapters_holding(&session, target).await?;
+        let scan = adapters_holding(&session, target).await?;
+        if !scan.complete {
+            return Err(incomplete_scan());
+        }
         // Not cached on any adapter means never paired on this host.
-        if adapters.is_empty() {
+        if scan.adapters.is_empty() {
             return Ok(PairState { paired: false });
         }
         let mut paired = false;
-        for adapter in adapters {
+        for adapter in scan.adapters {
             let device = adapter
                 .device(target)
                 .map_err(|e| map_error("device", &e))?;
@@ -375,15 +402,16 @@ pub async fn unpair<H: Send + 'static>(address: &str, hold: H) -> Result<(), Gat
     let target = bluer_address(addr);
     within("unpair", STATE_TIMEOUT, async move {
         let session = open_session().await?;
-        let adapters = adapters_holding(&session, target).await?;
+        let scan = adapters_holding(&session, target).await?;
         // A discovery-cache adapter can list the MAC without holding the bond.
-        // Remove the device on every adapter that knows it.
-        if adapters.is_empty() {
+        // Remove the device on every adapter that knows it. An unread device list
+        // is not "the radio is already gone".
+        if scan.adapters.is_empty() && scan.complete {
             return Ok(());
         }
         let mut removed = false;
         let mut failed: Option<GattError> = None;
-        for adapter in adapters {
+        for adapter in scan.adapters {
             match adapter.remove_device(target).await {
                 Ok(()) => removed = true,
                 Err(e) if is_missing(&e) => {}
@@ -392,6 +420,9 @@ pub async fn unpair<H: Send + 'static>(address: &str, hold: H) -> Result<(), Gat
         }
         if let Some(e) = failed {
             return Err(e);
+        }
+        if !scan.complete {
+            return Err(incomplete_scan());
         }
         if removed {
             tracing::info!(target: "gatt", "gatt: linux unpair ok");

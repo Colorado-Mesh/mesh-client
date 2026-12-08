@@ -10,6 +10,7 @@ import {
   resetSavedLocationsCacheForTests,
   SAVED_LOCATIONS_STORAGE_KEY,
   saveNewLocation,
+  updateSavedLocation,
 } from '../lib/savedLocations';
 import { LOCATION_PROMPT_DEVICE_GRACE_MS } from '../lib/timeConstants';
 import { useLocationPromptStore } from '../stores/locationPromptStore';
@@ -128,6 +129,30 @@ describe('SetLocationCard', () => {
       fixed: true,
       preferOverDevice: true,
     });
+  });
+
+  it('keeps a local checkbox edit until the saved flags change', () => {
+    const home = saveNewLocation({
+      name: 'Home',
+      lat: 39.7392,
+      lon: -104.9903,
+      preferOverDevice: true,
+    });
+    render(
+      <SetLocationCard
+        ourPosition={{ lat: 39.7392, lon: -104.9903, source: 'static' }}
+        trust="needsConfirm"
+        variant="startup"
+      />,
+    );
+    const prefer = screen.getByLabelText(/Always use this location over radio GPS/i);
+    fireEvent.click(prefer);
+    expect(prefer).not.toBeChecked();
+    act(() => {
+      updateSavedLocation(home.id, { fixed: true });
+    });
+    expect(screen.getByLabelText(/doesn't move \(don't ask each launch\)/i)).toBeChecked();
+    expect(prefer).toBeChecked();
   });
 
   it('needsConfirm: Yes with checkboxes persists fixed and preferOverDevice', () => {

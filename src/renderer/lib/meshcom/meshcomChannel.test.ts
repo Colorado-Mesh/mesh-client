@@ -74,5 +74,17 @@ describe('meshcomChannel', () => {
         listenGroupIds: [],
       }),
     ).toBe(false);
+    expect(
+      meshcomDestinationIsForNode('OE1ABCDE', {
+        operatorCallsign: 'OE1ABCDE-12',
+        listenGroupIds: [],
+      }),
+    ).toBe(true);
+    expect(
+      meshcomDestinationIsForNode('OE1ABCDE-', {
+        operatorCallsign: 'OE1ABCDE-12',
+        listenGroupIds: [],
+      }),
+    ).toBe(true);
   });
 });

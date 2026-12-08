@@ -22,15 +22,29 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 const MAIN_FILE = path.join(REPO_ROOT, 'src', 'main', 'index.ts');
 
+const REGEX_PRECEDER =
+  /(?:^|[^A-Za-z0-9_$\])'"'])(?:return|case|throw|void|typeof|delete|await|yield|else|do|in|of)\s*$/;
+
+/** True when a `/` at `index` starts a regex literal rather than a comment or division. */
+function isRegexStart(source, index) {
+  let j = index - 1;
+  while (j >= 0 && /\s/.test(source[j])) j -= 1;
+  if (j < 0) return true;
+  const prev = source[j];
+  if ('([{=,:;!&|?+-*%^~<>'.includes(prev)) return true;
+  return REGEX_PRECEDER.test(source.slice(Math.max(0, index - 24), index));
+}
+
 /**
  * Replace comments with spaces and keep newlines so later line numbers still match.
- * String and template literals are left intact.
+ * String, template, and regex literals are left intact so `/*` inside them is not a comment.
  * @param {string} source
  */
 export function stripJsComments(source) {
   let out = '';
   let i = 0;
   let state = 'code';
+  let regexClass = false;
   while (i < source.length) {
     const c = source[i];
     const n = source[i + 1];
@@ -39,6 +53,13 @@ export function stripJsComments(source) {
         state = 'line';
         out += '  ';
         i += 2;
+        continue;
+      }
+      if (c === '/' && isRegexStart(out, out.length)) {
+        state = 'regex';
+        regexClass = false;
+        out += c;
+        i += 1;
         continue;
       }
       if (c === '/' && n === '*') {
@@ -54,6 +75,19 @@ export function stripJsComments(source) {
         continue;
       }
       out += c;
+      i += 1;
+      continue;
+    }
+    if (state === 'regex') {
+      out += c;
+      if (c === '\\' && n != null) {
+        out += n;
+        i += 2;
+        continue;
+      }
+      if (c === '[') regexClass = true;
+      else if (c === ']') regexClass = false;
+      else if (c === '/' && !regexClass) state = 'code';
       i += 1;
       continue;
     }
@@ -93,9 +127,210 @@ export function stripJsComments(source) {
   return out;
 }
 
+/** Replace string and template bodies with spaces so names inside them are not calls. */
+function maskStringLiterals(source) {
+  let out = '';
+  let i = 0;
+  let state = 'code';
+  while (i < source.length) {
+    const c = source[i];
+    const n = source[i + 1];
+    if (state === 'code') {
+      if (c === "'" || c === '"' || c === '`') {
+        state = c;
+        out += c;
+        i += 1;
+        continue;
+      }
+      out += c;
+      i += 1;
+      continue;
+    }
+    if (c === '\\' && n != null) {
+      out += '  ';
+      i += 2;
+      continue;
+    }
+    if (c === state) {
+      state = 'code';
+      out += c;
+      i += 1;
+      continue;
+    }
+    out += c === '\n' ? '\n' : ' ';
+    i += 1;
+  }
+  return out;
+}
+
+const CONTROL_NAMES = new Set(['if', 'for', 'while', 'switch', 'catch', 'with']);
+
+function braceOpensFunction(before) {
+  if (/\bfunction\b[^}{]*$/.test(before) || /=>\s*$/.test(before)) return true;
+  const trimmed = before.trimEnd();
+  if (!trimmed.endsWith(')')) return false;
+  let depth = 0;
+  let paren = trimmed.length - 1;
+  for (; paren >= 0; paren -= 1) {
+    const ch = trimmed[paren];
+    if (ch === ')') depth += 1;
+    else if (ch === '(') {
+      depth -= 1;
+      if (depth === 0) break;
+    }
+  }
+  if (paren < 0 || depth !== 0) return false;
+  const head = trimmed.slice(0, paren).trimEnd();
+  const name = head.match(/([A-Za-z_$][\w$]*)$/);
+  return name != null && !CONTROL_NAMES.has(name[1]);
+}
+
+function endOfExpression(source, start) {
+  let depth = 0;
+  let state = 'code';
+  let i = start;
+  while (i < source.length) {
+    const c = source[i];
+    const n = source[i + 1];
+    if (state === 'code') {
+      if (c === '/' && n === '/') break;
+      if (c === '/' && isRegexStart(source, i)) {
+        state = 'regex';
+        i += 1;
+        continue;
+      }
+      if (c === '/' && n === '*') {
+        state = 'block';
+        i += 2;
+        continue;
+      }
+      if (c === "'" || c === '"' || c === '`') {
+        state = c;
+        i += 1;
+        continue;
+      }
+      if (c === '(' || c === '[' || c === '{') depth += 1;
+      else if (c === ')' || c === ']' || c === '}') {
+        if (depth === 0) return i;
+        depth -= 1;
+      } else if ((c === ';' || c === ',' || c === '\n') && depth === 0) {
+        return i;
+      }
+      i += 1;
+      continue;
+    }
+    if (state === 'regex') {
+      if (c === '\\') {
+        i += 2;
+        continue;
+      }
+      if (c === '/') state = 'code';
+      i += 1;
+      continue;
+    }
+    if (state === 'line') {
+      if (c === '\n') return i;
+      i += 1;
+      continue;
+    }
+    if (state === 'block') {
+      if (c === '*' && n === '/') {
+        state = 'code';
+        i += 2;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+    if (c === '\\') {
+      i += 2;
+      continue;
+    }
+    if (c === state) state = 'code';
+    i += 1;
+  }
+  return i;
+}
+
+function expressionArrowRanges(source) {
+  /** @type {{ start: number, end: number }[]} */
+  const ranges = [];
+  let i = 0;
+  let state = 'code';
+  while (i < source.length - 1) {
+    const c = source[i];
+    const n = source[i + 1];
+    if (state === 'code') {
+      if (c === '/' && n === '/') {
+        state = 'line';
+        i += 2;
+        continue;
+      }
+      if (c === '/' && isRegexStart(source, i)) {
+        state = 'regex';
+        i += 1;
+        continue;
+      }
+      if (c === '/' && n === '*') {
+        state = 'block';
+        i += 2;
+        continue;
+      }
+      if (c === "'" || c === '"' || c === '`') {
+        state = c;
+        i += 1;
+        continue;
+      }
+      if (c === '=' && n === '>') {
+        let j = i + 2;
+        while (j < source.length && /\s/.test(source[j])) j += 1;
+        if (source[j] !== '{') {
+          const end = endOfExpression(source, j);
+          if (end > j) ranges.push({ start: j, end });
+        }
+        i += 2;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+    if (state === 'regex') {
+      if (c === '\\') {
+        i += 2;
+        continue;
+      }
+      if (c === '/') state = 'code';
+      i += 1;
+      continue;
+    }
+    if (state === 'line') {
+      if (c === '\n') state = 'code';
+      i += 1;
+      continue;
+    }
+    if (state === 'block') {
+      if (c === '*' && n === '/') {
+        state = 'code';
+        i += 2;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+    if (c === '\\') {
+      i += 2;
+      continue;
+    }
+    if (c === state) state = 'code';
+    i += 1;
+  }
+  return ranges;
+}
+
 /**
- * Innermost function body that contains `offset`, or the whole source when none is found.
- * The slice stops at that function's closing brace so a later function cannot satisfy the check.
+ * Innermost function body that contains `offset`.
+ * Block functions, methods, and expression-bodied arrows count. An unresolved offset
+ * returns an empty string so a validator elsewhere in the file cannot pass the check.
  * @param {string} source
  * @param {number} offset
  */
@@ -127,10 +362,9 @@ export function enclosingFunctionBody(source, offset) {
         continue;
       }
       if (c === '{') {
-        const before = source.slice(Math.max(0, i - 80), i);
-        const isFunction = /\bfunction\b[^}{]*$/.test(before) || /=>\s*$/.test(before);
+        const before = source.slice(Math.max(0, i - 120), i);
         depth += 1;
-        if (isFunction) stack.push({ start: i, depth });
+        if (braceOpensFunction(before)) stack.push({ start: i, depth });
       } else if (c === '}') {
         depth -= 1;
         while (stack.length > 0 && stack[stack.length - 1].depth > depth) {
@@ -162,12 +396,13 @@ export function enclosingFunctionBody(source, offset) {
     if (c === state) state = 'code';
     i += 1;
   }
+  ranges.push(...expressionArrowRanges(source));
   let best = null;
   for (const range of ranges) {
     if (offset < range.start || offset >= range.end) continue;
     if (!best || range.end - range.start < best.end - best.start) best = range;
   }
-  return best ? source.slice(best.start, best.end) : source;
+  return best ? source.slice(best.start, best.end) : '';
 }
 
 /**
@@ -243,8 +478,9 @@ export function analyzeElectronSecurity(content) {
   }
 
   if (stripped.includes('experimentalFeatures: true')) {
-    const hasCheck = /setPermissionCheckHandler\s*\(/.test(stripped);
-    const hasRequest = /setPermissionRequestHandler\s*\(/.test(stripped);
+    const code = maskStringLiterals(stripped);
+    const hasCheck = /setPermissionCheckHandler\s*\(/.test(code);
+    const hasRequest = /setPermissionRequestHandler\s*\(/.test(code);
     if (!hasCheck || !hasRequest) {
       warn('experimentalFeatures enabled without permission handlers');
     }

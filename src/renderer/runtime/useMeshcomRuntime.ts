@@ -1259,11 +1259,16 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         }
         openedTransportId = opened.transportId;
         if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
-          await connectionDriver.disconnectTransport(opened.transportId).catch((e: unknown) => {
-            console.debug(
-              '[useMeshcomRuntime] superseded reconnect open disconnect ' + errLikeToLogString(e),
-            );
-          });
+          // Shared TCP/BLE sessions must not be destroyed under a newer retry's slot.
+          await connectionDriver
+            .retireOpenTransport(opened.transportId, {
+              sharedSession: params.rfType !== 'serial',
+            })
+            .catch((e: unknown) => {
+              console.debug(
+                '[useMeshcomRuntime] superseded reconnect open retire ' + errLikeToLogString(e),
+              );
+            });
           throw new Error('MeshCom reconnect superseded after open');
         }
         if (params.rfType === 'serial') {

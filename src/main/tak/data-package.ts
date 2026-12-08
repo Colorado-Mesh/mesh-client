@@ -94,9 +94,14 @@ export async function generateDataPackage(
   const outputPath = path.join(app.getPath('userData'), 'tak-package.zip');
   const tmpPath = outputPath + '.tmp';
   try {
-    fs.writeFileSync(tmpPath, buf, { mode: 0o600 });
+    fs.rmSync(tmpPath, { force: true });
+    fs.writeFileSync(tmpPath, buf, { mode: 0o600, flag: 'wx' });
+    fs.chmodSync(tmpPath, 0o600);
+    const mode = fs.statSync(tmpPath).mode & 0o777;
+    if (mode !== 0o600) {
+      throw new Error('TAK data package temp file is not mode 0600');
+    }
     fs.renameSync(tmpPath, outputPath);
-    fs.chmodSync(outputPath, 0o600);
   } catch (e) {
     try {
       fs.rmSync(tmpPath, { force: true });

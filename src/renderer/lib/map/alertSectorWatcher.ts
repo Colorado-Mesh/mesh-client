@@ -99,10 +99,14 @@ export class AlertSectorWatcher {
       }
       return alerts;
     }
-    st.lossLatched = false;
 
     const seenAt = observedAtMs != null && Number.isFinite(observedAtMs) ? observedAtMs : nowMs;
-    if (seenAt >= st.lastSeenAt) st.lastSeenAt = seenAt;
+    // A replay of the same or an older sample (the watcher re-feeds plotted nodes) must
+    // not clear a loss that already fired for this gap.
+    if (seenAt > st.lastSeenAt) {
+      st.lossLatched = false;
+      st.lastSeenAt = seenAt;
+    }
     const inside = pointInSector(position, sector.shape, margin);
 
     if (st.inside == null) {

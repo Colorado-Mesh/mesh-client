@@ -132,6 +132,56 @@ describe('AlertSectorWatcher', () => {
     expect(again[0]?.kind).toBe('loss');
   });
 
+  it('keeps a loss latch when an equal or older position is replayed', () => {
+    const w = new AlertSectorWatcher();
+    const now = 1_000_000;
+    w.update({
+      sector,
+      nodeId: 1,
+      position: { lat: 40, lon: -105 },
+      nowMs: now,
+      observedAtMs: now,
+    });
+    expect(
+      w.update({
+        sector,
+        nodeId: 1,
+        position: null,
+        nowMs: now + 6000,
+      })[0]?.kind,
+    ).toBe('loss');
+    w.update({
+      sector,
+      nodeId: 1,
+      position: { lat: 40, lon: -105 },
+      nowMs: now + 7000,
+      observedAtMs: now,
+    });
+    expect(
+      w.update({
+        sector,
+        nodeId: 1,
+        position: null,
+        nowMs: now + 20_000,
+      }),
+    ).toEqual([]);
+    w.update({
+      sector,
+      nodeId: 1,
+      position: { lat: 40, lon: -105 },
+      nowMs: now + 21_000,
+      observedAtMs: now + 21_000,
+    });
+    expect(
+      w.update({
+        sector,
+        nodeId: 1,
+        position: null,
+        nowMs: now + 30_000,
+      })[0]?.kind,
+    ).toBe('loss');
+  });
+
   it('rejects unmonitored nodes and stays linear over large watch lists', () => {
     const nodeIds = Array.from({ length: 8_000 }, (_, i) => i + 1);
     const largeSector = { ...sector, nodeIds, debounceSamples: 1, minAlertIntervalMs: 0 };

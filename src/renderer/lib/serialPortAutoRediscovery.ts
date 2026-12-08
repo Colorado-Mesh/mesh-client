@@ -21,25 +21,6 @@ function grantedPortMatches(
   return signature != null && signaturesEqual(signature, getPortSignature(port));
 }
 
-/**
- * Exact `portId` wins. Several signature matches and no exact id (dual-CDC, CP210x
- * without a serial number) is ambiguous — callers must not open the first hit.
- */
-function pickGrantedPort(
-  ports: SerialPort[],
-  signature: SerialPortSignature | null,
-  portId: string | null,
-): SerialPort | 'ambiguous' | null {
-  const matches = ports.filter((port) => grantedPortMatches(port, signature, portId));
-  if (matches.length === 0) return null;
-  if (portId) {
-    const exact = matches.find((port) => portIdOf(port) === portId);
-    if (exact) return exact;
-  }
-  if (matches.length > 1) return 'ambiguous';
-  return matches[0] ?? null;
-}
-
 export interface StartSerialRediscoveryOptions {
   /** Signature captured before escalate clears persisted identity. */
   signature: SerialPortSignature | null;
@@ -77,8 +58,10 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
   }
 
   let cleaned = false;
-  /** Ignore a port that is already granted until it leaves and comes back. */
-  let sawAbsent = false;
+  /** First poll is the baseline. An id in that poll stays ineligible until it is missing. */
+  let baselineCaptured = false;
+  const baselineIds = new Set<string>();
+  const missingIds = new Set<string>();
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -104,19 +87,33 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
       // reconnect to a stale port.
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
       if (cleaned) return;
-      const picked = pickGrantedPort(ports, signature, portId);
-      if (picked === null) {
-        sawAbsent = true;
+      const matches = ports.filter((port) => grantedPortMatches(port, signature, portId));
+      const presentIds = new Set(
+        matches.map((port) => portIdOf(port)).filter((id): id is string => id != null),
+      );
+      if (!baselineCaptured) {
+        baselineCaptured = true;
+        for (const id of presentIds) baselineIds.add(id);
         return;
       }
-      if (picked === 'ambiguous') {
+      for (const id of baselineIds) {
+        if (!presentIds.has(id)) missingIds.add(id);
+      }
+      const exact = portId != null ? matches.find((port) => portIdOf(port) === portId) : undefined;
+      if (matches.length > 1 && !exact) {
         console.debug('[serialPortAutoRediscovery] rediscovery skipped — ambiguous port match');
         return;
       }
-      // Same rule as the backoff nudge: a port present on the first poll never left.
-      if (!sawAbsent) return;
+      const chosen = exact ?? (matches.length === 1 ? matches[0] : undefined);
+      if (!chosen) return;
+      const chosenId = portIdOf(chosen);
+      const continuouslyPresent =
+        chosenId != null && baselineIds.has(chosenId) && !missingIds.has(chosenId);
+      if (continuouslyPresent) return;
+      // A signature sibling that never left is not the port that disappeared.
+      if (portId && chosenId !== portId && chosenId != null && !missingIds.has(chosenId)) return;
       cleanup();
-      onFound(picked);
+      onFound(chosen);
     } catch (e) {
       console.debug(
         `[serialPortAutoRediscovery] getPorts failed ${e instanceof Error ? e.message : String(e)}`,

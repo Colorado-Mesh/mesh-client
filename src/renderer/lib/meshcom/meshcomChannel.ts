@@ -67,9 +67,10 @@ export function meshcomDestinationIsForNode(
   }
   const local = normalizeMeshcomCallsign(opts.operatorCallsign);
   if (!local) return false;
-  // EXTUDP/KISS dst is at most 9 characters; a full callsign can be 11.
-  const wireLocal = local.slice(0, MESHCOM_EXTUDP_DST_MAX_LEN);
-  return resolved.wireDest === local || resolved.wireDest === wireLocal;
+  // Truncate to the 9-character EXTUDP dst, then normalize again the way the
+  // decoder does, so a cut SSID (`OE1ABCDE-`) becomes `OE1ABCDE`.
+  const wireLocal = normalizeMeshcomCallsign(local.slice(0, MESHCOM_EXTUDP_DST_MAX_LEN));
+  return resolved.wireDest === local || (wireLocal !== '' && resolved.wireDest === wireLocal);
 }
 
 /**

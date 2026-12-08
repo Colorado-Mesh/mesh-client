@@ -160,6 +160,36 @@ describe('serialPortAutoRediscovery', () => {
     stop();
   });
 
+  it('rediscovers an absent port while a signature sibling stays plugged in', async () => {
+    const target = mockPort({ portId: 'p1', usbVendorId: 1, usbProductId: 2 });
+    const sibling = mockPort({ portId: 'p2', usbVendorId: 1, usbProductId: 2 });
+    const seen: SerialPort[][] = [[target, sibling], [sibling], [target, sibling]];
+    const getPorts = vi.fn(() => Promise.resolve(seen.shift() ?? [target, sibling]));
+    Object.defineProperty(navigator, 'serial', {
+      value: { getPorts },
+      configurable: true,
+      writable: true,
+    });
+    const onFound = vi.fn();
+    const onTimeout = vi.fn();
+    const stop = startSerialRediscovery({
+      signature: { usbVendorId: 1, usbProductId: 2 },
+      portId: 'p1',
+      onFound,
+      onTimeout,
+      timeoutMs: SERIAL_REDISCOVERY_POLL_MS * 10,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onFound).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(SERIAL_REDISCOVERY_POLL_MS);
+    expect(onFound).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(SERIAL_REDISCOVERY_POLL_MS);
+    expect(onFound).toHaveBeenCalledTimes(1);
+    expect(onFound).toHaveBeenCalledWith(target);
+    expect(onTimeout).not.toHaveBeenCalled();
+    stop();
+  });
+
   it('prefers the exact portId when a signature sibling is also granted', async () => {
     const exact = mockPort({ portId: 'p1', usbVendorId: 1, usbProductId: 2 });
     const sibling = mockPort({ portId: 'p2', usbVendorId: 1, usbProductId: 2 });

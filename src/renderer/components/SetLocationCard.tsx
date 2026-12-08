@@ -213,16 +213,17 @@ export default function SetLocationCard({
   const coordinateFormat = useCoordFormatStore((s) => s.coordinateFormat);
   const active = saved.locations.find((l) => l.id === saved.activeId) ?? null;
   const [showForm, setShowForm] = useState(false);
-  const [flagSourceId, setFlagSourceId] = useState(active?.id ?? null);
-  const [confirmFixed, setConfirmFixed] = useState(() => active?.fixed === true);
-  const [confirmPreferOverDevice, setConfirmPreferOverDevice] = useState(
-    () => active?.preferOverDevice === true,
-  );
-  // Resync the confirm checkboxes when the active saved place changes, without an effect.
-  if ((active?.id ?? null) !== flagSourceId) {
-    setFlagSourceId(active?.id ?? null);
-    setConfirmFixed(active?.fixed === true);
-    setConfirmPreferOverDevice(active?.preferOverDevice === true);
+  const activeFixed = active?.fixed === true;
+  const activePrefer = active?.preferOverDevice === true;
+  const flagKey = `${active?.id ?? ''}:${activeFixed ? 1 : 0}:${activePrefer ? 1 : 0}`;
+  const [flagKeySeen, setFlagKeySeen] = useState(flagKey);
+  const [confirmFixed, setConfirmFixed] = useState(activeFixed);
+  const [confirmPreferOverDevice, setConfirmPreferOverDevice] = useState(activePrefer);
+  // Resync when the place or its saved flags change. Local toggles stay while the saved key is stable.
+  if (flagKey !== flagKeySeen) {
+    setFlagKeySeen(flagKey);
+    setConfirmFixed(activeFixed);
+    setConfirmPreferOverDevice(activePrefer);
   }
 
   if (trust === 'trusted') return null;

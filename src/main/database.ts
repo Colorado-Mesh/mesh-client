@@ -2,6 +2,7 @@ import { app } from 'electron';
 import fs from 'fs';
 import path from 'path';
 
+import { maxQueryableChatReceiptMs, SQL_CHAT_RECEIPT_ORDER_MS } from '../shared/chatReceiptDbOrder';
 import { normalizeLastHeardToUnixSec } from '../shared/lastHeardUnits';
 import { meshcoreContactsAgeCutoffSec } from '../shared/meshcoreContactAgeCutoff';
 import {
@@ -607,13 +608,13 @@ export function pruneMessagesByCountOn(d: NodeSqliteDB, cap: number): number {
              SELECT id,
                     ROW_NUMBER() OVER (
                       PARTITION BY identity_id
-                      ORDER BY COALESCE(received_at, timestamp) DESC, id DESC
+                      ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC
                     ) AS rn
              FROM messages
-           ) WHERE rn > ?
+           ) WHERE rn > @cap
          )`,
       )
-      .run(cap).changes,
+      .run({ max_receipt: maxQueryableChatReceiptMs(), cap }).changes,
   );
 }
 
@@ -635,11 +636,11 @@ export function pruneMeshcoreMessagesByCountOn(
           `DELETE FROM meshcore_messages WHERE ${poolSql} AND id IN (` +
             `SELECT id FROM (` +
             `SELECT id, ROW_NUMBER() OVER (` +
-            `PARTITION BY identity_id ORDER BY COALESCE(received_at, timestamp) DESC, id DESC` +
+            `PARTITION BY identity_id ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC` +
             `) AS rn FROM meshcore_messages WHERE ${poolSql}` +
-            `) WHERE rn > ?)`,
+            `) WHERE rn > @cap)`,
         )
-        .run(cap).changes,
+        .run({ max_receipt: maxQueryableChatReceiptMs(), cap }).changes,
     );
   return d.transaction(() => ({
     chat: prunePool(MESHCORE_CHAT_MESSAGE_SQL),

@@ -70,6 +70,78 @@ describe('check-electron-security', () => {
     expect(stripped.endsWith('b\nc')).toBe(true);
   });
 
+  it('does not treat handler names inside a string as registrations', () => {
+    const source = `
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        experimentalFeatures: true,
+      }
+      const note = "setPermissionCheckHandler( setPermissionRequestHandler(";
+      function openHelp(raw) {
+        parseHttpOrHttpsUrl(raw);
+        shell.openExternal(raw);
+      }
+    `;
+    const findings = analyzeElectronSecurity(source);
+    expect(findings.some((f) => f.includes('permission handlers'))).toBe(true);
+    expect(findings.some((f) => f.includes('nodeIntegration'))).toBe(false);
+  });
+
+  it('accepts a method body and an expression-bodied arrow that validate their own URL', () => {
+    const prefs = `
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+      }
+    `;
+    const method = `${prefs}
+      const api = {
+        open(url) {
+          const target = parseHttpOrHttpsUrl(url);
+          shell.openExternal(target.toString());
+        },
+      };
+    `;
+    const arrow = `${prefs}
+      const open = (url) => shell.openExternal(parseHttpOrHttpsUrl(url));
+    `;
+    expect(analyzeElectronSecurity(method).filter((f) => f.includes('openExternal'))).toEqual([]);
+    expect(analyzeElectronSecurity(arrow).filter((f) => f.includes('openExternal'))).toEqual([]);
+  });
+
+  it('does not let another function validate an expression-bodied arrow', () => {
+    const source = `
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+      }
+      const open = (url) => shell.openExternal(url);
+      function later(url) {
+        parseHttpOrHttpsUrl(url);
+      }
+    `;
+    expect(analyzeElectronSecurity(source).some((f) => f.includes('openExternal'))).toBe(true);
+  });
+
+  it('still reports openExternal when a regex contains a block-comment sequence', () => {
+    const source = `
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+      }
+      function leak(url) {
+        const re = /a\\/*b/;
+        shell.openExternal(url);
+      }
+    `;
+    expect(analyzeElectronSecurity(source).some((f) => f.includes('openExternal'))).toBe(true);
+  });
+
   it('accepts the production main process file', () => {
     const source = readFileSync(path.join(ROOT, 'src/main/index.ts'), 'utf8');
     expect(analyzeElectronSecurity(source)).toEqual([]);
