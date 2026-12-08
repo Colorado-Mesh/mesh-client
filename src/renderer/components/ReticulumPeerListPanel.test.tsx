@@ -214,7 +214,8 @@ describe('ReticulumPeerListPanel', () => {
       <ReticulumPeerListPanel isConnected={false} onPeerClick={vi.fn()} onSendMessage={vi.fn()} />,
     );
 
-    expect(screen.getByText('TCP')).toBeTruthy();
+    // Row badge + path-medium legend both name the medium.
+    expect(screen.getAllByText('TCP').length).toBeGreaterThanOrEqual(1);
   });
 
   it('opens a peer from its name button and marks the one shown in the pane', async () => {

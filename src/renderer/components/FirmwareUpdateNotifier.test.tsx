@@ -143,7 +143,8 @@ describe('FirmwareUpdateNotifier', () => {
       </ToastProvider>,
     );
     await waitFor(() => {
-      expect(fetchMeshcoreRelease).toHaveBeenCalledTimes(2);
+      // Active switches re-run checks for every configured radio (meshcore + meshtastic).
+      expect(fetchMeshcoreRelease.mock.calls.length).toBeGreaterThanOrEqual(2);
     });
     expect(screen.getAllByText('Firmware update available: v1.17.1')).toHaveLength(1);
   });
@@ -255,6 +256,10 @@ describe('FirmwareUpdateNotifier', () => {
         expect.objectContaining({ phase: 'update-available', latestVersion: '2.6.0' }),
       );
     });
-    expect(onResult.mock.calls.every(([p]) => p === 'meshtastic')).toBe(true);
+    // All configured radios are checked each pass so inactive protocols can badge in the switcher.
+    expect(onResult).toHaveBeenCalledWith(
+      'meshcore',
+      expect.objectContaining({ phase: 'update-available', latestVersion: '1.17.1' }),
+    );
   });
 });

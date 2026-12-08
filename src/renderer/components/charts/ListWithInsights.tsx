@@ -15,13 +15,16 @@ export interface ListWithInsightsProps {
   list: ReactNode;
   /** Chart sections for the rail (only mounted while the rail is shown). */
   insights: ReactNode;
-  /** When a node/peer detail pane owns the right column, the rail yields to a sheet. */
+  /**
+   * When a node/peer detail pane owns the right column, the docked rail yields space. Charts are
+   * hidden for that moment only — `railVisible` is left alone so they return when the detail closes.
+   */
   detailPaneOpen?: boolean;
 }
 
 /**
- * List | insights rail on wide windows. Sheet overlay when narrow or when a detail pane
- * already occupies the right column. Visibility is app-wide via listInsightsStore.
+ * List | insights rail on wide windows. Sheet overlay on narrow windows. Opening a detail pane
+ * temporarily hides charts without clearing the app-wide Show charts preference.
  */
 export function ListWithInsights({
   list,
@@ -32,8 +35,10 @@ export function ListWithInsights({
   const railVisible = useListInsightsStore((s) => s.railVisible);
   const setRailVisible = useListInsightsStore((s) => s.setRailVisible);
   const canDock = useMediaQuery(INSIGHTS_DOCK_QUERY);
+  // Detail pane gets the right column; do not promote charts to a sheet (backdrop would steal the
+  // selecting click and persist railVisible=false after the detail closes).
   const docked = railVisible && canDock && !detailPaneOpen;
-  const asSheet = railVisible && (!canDock || detailPaneOpen);
+  const asSheet = railVisible && !canDock && !detailPaneOpen;
   const sheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

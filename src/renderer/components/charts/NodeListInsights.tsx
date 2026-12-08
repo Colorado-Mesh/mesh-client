@@ -8,6 +8,7 @@ import type { MeshNode } from '@/renderer/lib/types';
 
 import { PersistedCollapsible } from '../ui/PersistedCollapsible';
 import { ChartFrame } from './ChartFrame';
+import { ChartPieLegend } from './ChartPieLegend';
 import { HistogramChart } from './HistogramChart';
 
 export interface NodeListInsightsProps {
@@ -123,6 +124,9 @@ export function NodeListInsights({ nodes, statusCounts, nowMs }: NodeListInsight
             <Tooltip {...tooltip} />
           </PieChart>
         </ChartFrame>
+        {statusTotal > 0 ? (
+          <ChartPieLegend items={statusData} ariaLabel={t('charts.pieLegendAria')} />
+        ) : null}
       </PersistedCollapsible>
 
       <PersistedCollapsible
@@ -148,6 +152,9 @@ export function NodeListInsights({ nodes, statusCounts, nowMs }: NodeListInsight
             <Tooltip {...tooltip} />
           </PieChart>
         </ChartFrame>
+        {roleData.length > 0 ? (
+          <ChartPieLegend items={roleData} ariaLabel={t('charts.pieLegendAria')} />
+        ) : null}
       </PersistedCollapsible>
 
       <PersistedCollapsible
@@ -169,6 +176,9 @@ export function NodeListInsights({ nodes, statusCounts, nowMs }: NodeListInsight
             <Tooltip {...tooltip} />
           </PieChart>
         </ChartFrame>
+        {hwData.length > 0 ? (
+          <ChartPieLegend items={hwData} ariaLabel={t('charts.pieLegendAria')} />
+        ) : null}
       </PersistedCollapsible>
 
       <PersistedCollapsible sectionId="fleet.health" title={t('charts.fleetHealthTitle')}>

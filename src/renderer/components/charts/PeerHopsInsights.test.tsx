@@ -8,6 +8,9 @@ describe('PeerHopsInsights', () => {
     render(<PeerHopsInsights hops={[0, 1, 2, 2]} mediums={['RF', 'TCP', 'RF']} />);
     expect(screen.getByText('Path medium')).toBeTruthy();
     expect(screen.getByLabelText('Active path medium across peers')).toBeTruthy();
+    expect(screen.getByLabelText('Chart legend')).toBeTruthy();
+    expect(screen.getByText('RF')).toBeTruthy();
+    expect(screen.getByText('TCP')).toBeTruthy();
   });
 
   it('omits path-medium section when mediums are empty', () => {

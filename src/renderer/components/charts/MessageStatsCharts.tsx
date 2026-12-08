@@ -28,6 +28,7 @@ import { MS_PER_HOUR } from '@/shared/timeConstants';
 
 import { PersistedCollapsible } from '../ui/PersistedCollapsible';
 import { ChartFrame } from './ChartFrame';
+import { ChartPieLegend } from './ChartPieLegend';
 
 export interface MessageStatsChartsProps {
   messages: readonly MessageStatsSample[];
@@ -192,6 +193,9 @@ export default function MessageStatsCharts({ messages }: MessageStatsChartsProps
             <Tooltip {...tooltip} />
           </PieChart>
         </ChartFrame>
+        {deliveryRows.length > 0 ? (
+          <ChartPieLegend items={deliveryRows} ariaLabel={t('charts.pieLegendAria')} />
+        ) : null}
       </PersistedCollapsible>
     </div>
   );

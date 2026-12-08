@@ -18,6 +18,7 @@ import {
 } from '@/renderer/lib/firmwareUpdateDismiss';
 import type { ProtocolCapabilities } from '@/renderer/lib/radio/BaseRadioProvider';
 import type { DeviceState, MeshProtocol } from '@/renderer/lib/types';
+import { REGISTERED_MESH_PROTOCOLS } from '@/renderer/lib/types';
 
 import { useToast } from './Toast';
 
@@ -54,7 +55,7 @@ export interface FirmwareUpdateNotifierProps {
   onResult: (protocol: MeshProtocol, r: FirmwareCheckResult) => void;
 }
 
-/** Check upstream firmware releases when the active protocol radio reaches configured. */
+/** Check upstream firmware for every configured radio; toast only for the active protocol. */
 export function FirmwareUpdateNotifier({
   deviceStateByProtocol,
   capabilitiesByProtocol,
@@ -65,24 +66,25 @@ export function FirmwareUpdateNotifier({
   const { addToast } = useToast();
   // One latch per protocol. A shared boolean let MeshCore's toast suppress Meshtastic's.
   const toastShownRef = useRef<Partial<Record<MeshProtocol, boolean>>>({});
-  const activeState = selectByProtocol(deviceStateByProtocol, activeProtocol);
-  const activeCapabilities = selectByProtocol(capabilitiesByProtocol, activeProtocol);
 
   useEffect(() => {
-    const { status, firmwareVersion } = activeState;
-    if (status !== 'configured' || !firmwareVersion || !activeCapabilities.hasFirmwareUpdateCheck) {
-      return;
-    }
-
-    onResult(activeProtocol, { phase: 'checking' });
     let cancelled = false;
 
-    void selectByProtocol(fetchLatestReleaseByProtocol, activeProtocol)()
-      .then((release) => {
+    const checkProtocol = async (proto: MeshProtocol) => {
+      const state = deviceStateByProtocol[proto];
+      const capabilities = capabilitiesByProtocol[proto];
+      const { status, firmwareVersion } = state;
+      if (status !== 'configured' || !firmwareVersion || !capabilities.hasFirmwareUpdateCheck) {
+        return;
+      }
+
+      onResult(proto, { phase: 'checking' });
+      try {
+        const release = await selectByProtocol(fetchLatestReleaseByProtocol, proto)();
         if (cancelled) return;
-        const updateAvailable = isUpdateAvailable(activeCapabilities, firmwareVersion, release);
+        const updateAvailable = isUpdateAvailable(capabilities, firmwareVersion, release);
         onResult(
-          activeProtocol,
+          proto,
           updateAvailable
             ? {
                 phase: 'update-available',
@@ -95,45 +97,55 @@ export function FirmwareUpdateNotifier({
                 releaseUrl: release.releaseUrl,
               },
         );
-        // A release the user dismissed stays quiet until a newer one ships. Custom builds that
-        // trail upstream (MeshCoMod 1.17.0.4 against 1.17.1, #1097) toasted on every launch.
+        // Toast only for the active protocol so switching radios still notifies without stacking
+        // toasts for every configured radio at once.
         if (
+          proto === activeProtocol &&
           updateAvailable &&
-          !toastShownRef.current[activeProtocol] &&
-          readDismissedFirmwareVersion(activeProtocol) !== release.version
+          !toastShownRef.current[proto] &&
+          readDismissedFirmwareVersion(proto) !== release.version
         ) {
-          toastShownRef.current[activeProtocol] = true;
+          toastShownRef.current[proto] = true;
           addToast(t('toasts.firmwareAvailable', { version: release.version }), 'warning', 8000, {
             action: {
               label: t('toasts.firmwareDismiss'),
               onClick: () => {
-                dismissFirmwareVersion(activeProtocol, release.version);
+                dismissFirmwareVersion(proto, release.version);
               },
             },
           });
         }
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
+      } catch (err: unknown) {
+        if (cancelled) {
+          // catch-no-log-ok unmounted before fetch settled
+          return;
+        }
         const log = isFirmwareCheckTimeoutError(err) ? console.debug : console.warn;
         log(
           '[FirmwareUpdateNotifier] check failed:',
           err instanceof Error ? err.message : String(err),
         );
-        onResult(activeProtocol, { phase: 'error' });
-      });
+        onResult(proto, { phase: 'error' });
+      }
+    };
+
+    for (const proto of REGISTERED_MESH_PROTOCOLS) {
+      void checkProtocol(proto);
+    }
 
     return () => {
       cancelled = true;
     };
-  }, [activeState, activeCapabilities, activeProtocol, onResult, addToast, t]);
+  }, [deviceStateByProtocol, capabilitiesByProtocol, activeProtocol, onResult, addToast, t]);
 
   useEffect(() => {
-    if (activeState.status === 'disconnected') {
-      onResult(activeProtocol, { phase: 'idle' });
-      toastShownRef.current[activeProtocol] = false;
+    for (const proto of REGISTERED_MESH_PROTOCOLS) {
+      if (deviceStateByProtocol[proto].status === 'disconnected') {
+        onResult(proto, { phase: 'idle' });
+        toastShownRef.current[proto] = false;
+      }
     }
-  }, [activeProtocol, activeState.status, onResult]);
+  }, [deviceStateByProtocol, onResult]);
 
   return null;
 }

@@ -616,6 +616,8 @@ function ReticulumPeerListPanel({
   const pathMediumLabels = useMemo(() => {
     const labels: string[] = [];
     for (const row of sortedRows) {
+      // Match hop histogram: only peers with a known hop count contribute to the medium pie.
+      if (row.hops < 0) continue;
       const iface = row.peer.interface?.trim();
       if (!iface) continue;
       labels.push(formatReticulumViaBadgeLabel(classifyReticulumVia(iface)));

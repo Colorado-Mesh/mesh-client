@@ -10240,6 +10240,7 @@
     "peerPathMediumTitle": "Střední cesta",
     "peerPathMediumAria": "Aktivní cesta média napříč vrstevníky",
     "mqttProtocolRateTitle": "MQTT zveřejňují sazbu (všichní makléři)",
-    "insightsHiddenHint": "Grafy jsou skryté. Pomocí Ukázat grafy otevřete posouvací lišu."
+    "insightsHiddenHint": "Grafy jsou skryté. Pomocí Ukázat grafy otevřete posouvací lišu.",
+    "pieLegendAria": "Legenda grafu"
   }
 }

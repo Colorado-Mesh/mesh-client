@@ -10302,6 +10302,7 @@
     "peerPathMediumTitle": "Path medium",
     "peerPathMediumAria": "Aktywność ścieżki medium dla rówieśników",
     "mqttProtocolRateTitle": "MQTT publikuj kurs (wszyscy brokerzy)",
-    "insightsHiddenHint": "Wykresy są ukryte. Użyj wykresów Pokaż, aby otworzyć kolej insightów."
+    "insightsHiddenHint": "Wykresy są ukryte. Użyj wykresów Pokaż, aby otworzyć kolej insightów.",
+    "pieLegendAria": "Legenda wykresu"
   }
 }

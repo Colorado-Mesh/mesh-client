@@ -58,8 +58,9 @@ describe('App device attention ZapOff wiring (source contract)', () => {
     );
   });
 
-  it('passes attentionByProtocol into ProtocolSwitcher', () => {
+  it('passes attentionByProtocol and firmwareUpdateByProtocol into ProtocolSwitcher', () => {
     expect(APP_SOURCE).toMatch(/attentionByProtocol=\{attentionByProtocol\}/);
+    expect(APP_SOURCE).toMatch(/firmwareUpdateByProtocol=\{firmwareUpdateByProtocol\}/);
   });
 
   it('includes MeshCom and Reticulum in operationalLinks for connection sounds', () => {

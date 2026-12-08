@@ -10158,6 +10158,7 @@
     "peerPathMediumTitle": "Jalur medium",
     "peerPathMediumAria": "Media jalur aktif melintasi rekan sejawat",
     "mqttProtocolRateTitle": "MQTT tingkat publikasi (semua broker)",
-    "insightsHiddenHint": "Grafik disembunyikan. Gunakan grafik Show untuk membuka rel wawasan."
+    "insightsHiddenHint": "Grafik disembunyikan. Gunakan grafik Show untuk membuka rel wawasan.",
+    "pieLegendAria": "Legenda bagan"
   }
 }

@@ -401,6 +401,7 @@ import { resolveDetailModalProtocol } from './lib/detailModalProtocol';
 import {
   acknowledgeDeviceAttention,
   anyDeviceAttentionVisible,
+  emptyAttentionRecord,
   getDeviceAttentionAckVersion,
   subscribeDeviceAttentionAck,
   visibleDeviceAttentionByProtocol,
@@ -2984,6 +2985,13 @@ function AppContent() {
   const deviceFirmwareUpdate =
     capabilities.hasFirmwareUpdateCheck &&
     firmwareCheckByProtocol[protocol]?.phase === 'update-available';
+  const firmwareUpdateByProtocol = useMemo(() => {
+    const out = emptyAttentionRecord();
+    for (const p of REGISTERED_MESH_PROTOCOLS) {
+      out[p] = firmwareCheckByProtocol[p]?.phase === 'update-available';
+    }
+    return out;
+  }, [firmwareCheckByProtocol]);
 
   useEffect(() => {
     if (!activeNavSection) return;
@@ -6851,6 +6859,7 @@ function AppContent() {
                     protocols={enabledProtocols}
                     unreadByProtocol={protocolSwitcherUnreadByProtocol}
                     attentionByProtocol={attentionByProtocol}
+                    firmwareUpdateByProtocol={firmwareUpdateByProtocol}
                     onProtocolChange={handleProtocolChange}
                   />
                 ) : undefined
@@ -9118,6 +9127,7 @@ function AppContent() {
                     protocols={enabledProtocols}
                     unreadByProtocol={protocolSwitcherUnreadByProtocol}
                     attentionByProtocol={attentionByProtocol}
+                    firmwareUpdateByProtocol={firmwareUpdateByProtocol}
                     onProtocolChange={handleProtocolChange}
                   />
                 ) : undefined

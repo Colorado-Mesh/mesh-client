@@ -6,6 +6,7 @@ import { HOP_HISTOGRAM_BUCKETS, useChartTheme } from '@/renderer/lib/charts';
 
 import { PersistedCollapsible } from '../ui/PersistedCollapsible';
 import { ChartFrame } from './ChartFrame';
+import { ChartPieLegend } from './ChartPieLegend';
 import { HistogramChart } from './HistogramChart';
 
 export interface PeerHopsInsightsProps {
@@ -75,6 +76,9 @@ export function PeerHopsInsights({ hops, mediums = [] }: PeerHopsInsightsProps) 
               <Tooltip {...tooltip} />
             </PieChart>
           </ChartFrame>
+          {mediumTotal > 0 ? (
+            <ChartPieLegend items={mediumData} ariaLabel={t('charts.pieLegendAria')} />
+          ) : null}
         </PersistedCollapsible>
       ) : null}
     </div>
