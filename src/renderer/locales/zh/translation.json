@@ -3125,7 +3125,8 @@
         "io": "无法读取文件。",
         "not_found": "未找到叠加层。",
         "quota": "浏览器存储空间已满；请移除一个叠加层或释放磁盘空间。"
-      }
+      },
+      "layerHint": "在地图上显示或隐藏此导入的矢量叠加"
     },
     "waypointGeofenceRadiusLabel": "地理围栏半径（米，0 = 无）",
     "waypointGeofenceRadiusHint": "固件版本 2.8 或更高版本会在节点进入或离开此圆圈时发出提醒。",
@@ -3152,7 +3153,75 @@
     "meshcomSendPositionSent": "位置指令已发送至MeshCom节点。",
     "meshcomSendPositionFailed": "无法发送位置：{{message}}",
     "markersDensityCapped": "{{total}} 的 {{shown}}",
-    "markersDensityCappedTitle": "显示 {{total}} 定位节点的 {{shown}}（密度上限；保留自身和收藏夹）"
+    "markersDensityCappedTitle": "显示 {{total}} 定位节点的 {{shown}}（密度上限；保留自身和收藏夹）",
+    "layerMeasuredRfLinks": "测量射频链接",
+    "layerBusyPaths": "繁忙的路径",
+    "layerHearability": "RX 可听性",
+    "layerAlertSectors": "警报行业",
+    "layerCrisisMode": "危机模式",
+    "measuredRfAgeAll": "所有年龄",
+    "measuredRfAge1h": "最后1小时",
+    "measuredRfAge6h": "最后6个小时",
+    "measuredRfAge24h": "最后24小时",
+    "measuredRfAgeAria": "测量射频连接时间窗口",
+    "unplottedChip": "{{count}} 未开发",
+    "unplottedChipAria": "{{count}} 听到节点没有映射坐标",
+    "crisisBanner": "危机模式——事件重点突出;无线电设置保持不变",
+    "crisisBannerAria": "危机模式活跃",
+    "crisisNotePlaceholder": "添加一个危机说明......",
+    "crisisNoteAdd": "添加注释",
+    "crisisNoteAddAria": "添加危机日志记录",
+    "crisisExport": "出口危机日志",
+    "crisisExportAria": "将危机日志导出为 JSON",
+    "alertSectors": {
+      "button": "警报行业",
+      "startAria": "在地图上绘制一个警报区",
+      "stopAria": "停止吸引警示板块",
+      "hintCircle": "点击地图以放置圆形扇区中心",
+      "panelAria": "警报行业工具",
+      "exportLog": "导出提醒日志",
+      "exportLogAria": "出口警示行业日志作为CSV",
+      "defaultName": "行业 {{n}}",
+      "sectorLimit": "警报行业限制已达。移除一个扇区以添加另一个。",
+      "sectorListAria": "地图上的警报板块",
+      "removeSectorAria": "删除警报扇区 {{name}}"
+    },
+    "hearabilityHint": "从本地数据包测量RX质量(非DEM覆盖范围)",
+    "layerNodesHint": "在地图上显示或隐藏网格节点标记",
+    "layerPathsHint": "从位置历史中汲取近期的GPS运动轨迹",
+    "layerWaypointsHint": "显示 Meshtastic 的 peralpoints 和 共享 地图 引脚",
+    "layerIncidentsHint": "显示事件列表中的 emcomm / 事件标记",
+    "layerMgrsGridHint": "覆盖一个用于场坐标的军用网格参考系统网格",
+    "layerWeatherForecastsHint": "显示网络显示网状共享天气预报区域",
+    "layerTakContactsHint": "显示地图上的团队意识工具包(TAK)联系位置",
+    "layerMeasuredRfLinksHint": "来自NeighborInfo、MeshCore邻居、MeshCom mheard或0-hop Direct SNR的SNR/RSSI邻居边缘;两端都需要地图GPS",
+    "layerBusyPathsHint": "浓密测量了最近本地RX流量的射频边缘",
+    "layerAlertSectorsHint": "绘制带有输入/退出日志记录的客户端圆形/多边形警报区域(不改变无线电地理围栏)",
+    "layerCrisisModeHint": "高对比度事件染色和局部危机记录日志——不更改无线电设置或传输",
+    "measuredRfAgeHint": "仅显示此时间窗口内听到的测量射频边缘",
+    "basemapAutoDayNight": "白天/晚上自动",
+    "basemapAutoDayNightHint": "对于OSM地图,请保留一个磁贴缓存,并按本地时钟切换灯光/暗色样式(7:00-19:00)。选择非OSM基图会关闭此设计。",
+    "layerWhoCanHearMe": "谁能听见我",
+    "layerWhoCanHearMeHint": "显示将你的收音机列为邻居的对等体(仅从NeighborInfo / MeshCore邻居/0-hop - 无传输探头)",
+    "watchedGlance": {
+      "chipLabel": "我的节点",
+      "chipAria": "观看节点一瞥,{{count}}",
+      "chipHint": "观看节点:当前会话在线/静默状态及数据包",
+      "panelAria": "观察节点列表",
+      "empty": "目前还没有受关注的节点。打开节点详情并点击手表。",
+      "packetsToday": "{{count}} 今天",
+      "rowAria": "{{name}},{{status}},{{packets}} 数据包",
+      "status": {
+        "online": "在线",
+        "quiet": "安静",
+        "offline": "离线"
+      }
+    },
+    "layerAnomalyHalosHint": "突出带有诊断路由或射频异常的节点",
+    "layerCongestionHalosHint": "突出信道利用率高或信号信号的节点",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "为什么您会看到重复的流量",
@@ -7926,7 +7995,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} 米/秒"
+    "valueWind": "{{value}} 米/秒",
+    "layerHint": "在报告这些节点的节点上显示环境传感器读数作为标记",
+    "metricSelectHint": "传感器徽章上要显示的环境读数"
   },
   "takContacts": {
     "affiliationFriend": "友好",
@@ -8246,7 +8317,8 @@
       "advert": "通告 / 位置",
       "telemetry": "遥测",
       "routing": "路由",
-      "other": "其他"
+      "other": "其他",
+      "chatter": "聊天"
     },
     "speed": "回放",
     "speedFast": "2×",
@@ -8360,7 +8432,18 @@
     "retentionHint": "本地实时交通保持观察一分钟。较早的捕获保留在监视器→嗅探器中。",
     "emptyFeedQuiet": "在最后一分钟没有观察到任何东西。较旧的数据包保留在监视器→嗅探器中。",
     "hopTones": "跳跃音调",
-    "hopTonesHint": "为每个动画跳跃播放一个柔和的音调。跳数越少，音调越高；跳数越多，音调越低。每个音符的持续时间与该跳跃在地图上的飞行时间相同。适用于本地、Beacon 和 CoreScope 流量。"
+    "hopTonesHint": "为每个动画跳跃播放一个柔和的音调。跳数越少，音调越高；跳数越多，音调越低。每个音符的持续时间与该跳跃在地图上的飞行时间相同。适用于本地、Beacon 和 CoreScope 流量。",
+    "scrub": "重放",
+    "scrubAria": "垃圾实时交通历史(最后24小时)",
+    "scrubLive": "实时",
+    "scrubTip": "至{{time}}",
+    "rateChip": "{{ppm}}/min · {{nodes}} 节点",
+    "rateChipHint": "当前实时流量源(本地无线电或区域源)的最后一分钟数据包,以及已知的映射节点",
+    "watchNode": "观看",
+    "unwatchNode": "不看",
+    "watchNodeAria": "观看 {{name}}",
+    "unwatchNodeAria": "停止观看 {{name}}",
+    "openNodeAria": "打开 {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "配套设备设置",
@@ -9285,7 +9368,10 @@
       "thunderstormHail": "冰雹雷雨",
       "thunderstormHeavyHail": "雷暴伴大冰雹",
       "unknown": "未知条件"
-    }
+    },
+    "layerRadarHint": "用于当前地图视图的降水雷达磁贴",
+    "layerTemperatureHint": "当前视图中的 Open-Meteo 颜色温度网格",
+    "layerWindHint": "用于当前视图的 Open-Meteo 风场叠加"
   },
   "diagnosticAlerts": {
     "title": "诊断错误",
@@ -9771,7 +9857,11 @@
     "meshcomFixedRf": "固件：{{freq}}、SF{{sf}}、{{bw}} kHz",
     "hintHorizon": "点击地图以添加站点。圆环显示自由空间范围，上限为无线电视距。",
     "hintPlanPair": "“规划链路”会打开这两个站点之间的地形剖面。",
-    "hintSelectPair": "在列表中选择两个站点，然后点击“规划链路”。"
+    "hintSelectPair": "在列表中选择两个站点，然后点击“规划链路”。",
+    "terrainCoverage": "地形覆盖",
+    "terrainCoverageAria": "切换用于站点的 DEM 遮蔽覆盖多边形",
+    "terrainCoverageApproximate": "近似(标准时)",
+    "terrainCoverageComputing": "计算地形覆盖......"
   },
   "deviceBackup": {
     "exportButton": "导出设备备份……",

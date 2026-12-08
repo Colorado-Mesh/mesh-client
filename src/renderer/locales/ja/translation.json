@@ -3125,7 +3125,8 @@
         "io": "読み込めません",
         "not_found": "オーバーレイが見つかりません。",
         "quota": "ブラウザのストレージがいっぱいです。オーバーレイを削除するか、ディスク領域を空けてください。"
-      }
+      },
+      "layerHint": "このインポートしたベクターオーバーレイを地図上に表示または非表示にしましょう"
     },
     "waypointGeofenceRadiusLabel": "ジオフェンス半径（メートル、0 = なし）",
     "waypointGeofenceRadiusHint": "ファームウェア2.8以降では、ノードがこの円内に入ったり出たりするとアラートが表示されます。",
@@ -3152,7 +3153,76 @@
     "meshcomSendPositionSent": "位置コマンドがMeshComノードに送信されました。",
     "meshcomSendPositionFailed": "位置情報を送信できませんでした：{{message}}",
     "markersDensityCapped": "{{shown}}/{{total}}",
-    "markersDensityCappedTitle": "{{total}} 配置ノードの {{shown}} を表示 (密度上限、自己とお気に入りは保持)"
+    "markersDensityCappedTitle": "{{total}} 配置ノードの {{shown}} を表示 (密度上限、自己とお気に入りは保持)",
+    "layerMeasuredRfLinks": "測定されたRFリンク",
+    "layerBusyPaths": "忙しい道",
+    "layerHearability": "RXの聴力",
+    "layerAlertSectors": "アラートセクター",
+    "layerCrisisMode": "クライシスモード",
+    "measuredRfAgeAll": "すべての年齢",
+    "measuredRfAge1h": "最後の1時間",
+    "measuredRfAge6h": "最後の6時間",
+    "measuredRfAge24h": "最後の24時間",
+    "measuredRfAgeAria": "測定されたRFリンク年齢期間",
+    "unplottedChip": "{{count}} 未プロット",
+    "unplottedChipAria": "{{count}} マップ座標のない音節",
+    "crisisBanner": "クライシスモード — インシデントが強調表示されており、ラジオの設定は変更されません",
+    "crisisBannerAria": "クライシスモードがアクティブ",
+    "crisisNotePlaceholder": "危機対応のメモを追加...",
+    "crisisNoteAdd": "メモを追加",
+    "crisisNoteAddAria": "危機ログメモを追加",
+    "crisisExport": "危機ログのエクスポート",
+    "crisisExportAria": "危機ログをJSONとしてエクスポート",
+    "alertSectors": {
+      "button": "アラートセクター",
+      "startAria": "地図上にアラートセクターを描画する",
+      "stopAria": "アラートセクターを描画しないでください",
+      "hintCircle": "地図をクリックしてサークルセクターセンターを場所として作成してください",
+      "panelAria": "アラートセクターツール",
+      "exportLog": "アラートログのエクスポート",
+      "exportLogAria": "アラートセクターログをCSVとしてエクスポート",
+      "defaultName": "セクター {{n}}",
+      "sectorLimit": "アラートセクターの上限に達しました。セクターを削除して、別のセクターを追加します。",
+      "sectorListAria": "地図上のアラートセクター",
+      "removeSectorAria": "アラートセクターを削除 {{name}}"
+    },
+    "hearabilityHint": "ローカルパケットから測定されたRX品質(DEMカバレッジではない)",
+    "layerNodesHint": "マップ上でメッシュノードマーカーを表示または非表示に",
+    "layerPathsHint": "位置履歴から最近のGPS移動の軌跡を描画",
+    "layerWaypointsHint": "Meshtastic のポイントと共有マップピンを表示",
+    "layerIncidentsHint": "インシデントリストからemcomm/インシデントマーカーを表示",
+    "layerMgrsGridHint": "Military Gridリファレンスシステムグリッドをフィールド座標にオーバーレイ",
+    "layerWeatherForecastsHint": "ネットワークからメッシュ共有の天気予報エリアを表示",
+    "layerTakContactsHint": "チーム認知キット(TAK)の連絡先を地図上に表示",
+    "layerRouteWeightsHint": "MeshCore コンタクトへのパスウェイトライン(より太い=より良いパス)",
+    "layerMeasuredRfLinksHint": "NeighborInfo、MeshCore 近隣、MeshCom mhered、または0-hop direct SNRのSNR/RSSI隣接端部。両端には地図GPSが必要です",
+    "layerBusyPathsHint": "局所RXトラフィックを最近運行した測定RFエッジを厚くする",
+    "layerAlertSectorsHint": "クライアント側の円/多対アラートゾーンを入力/出力ログで描画(無線ジオフェンスは変更しません)",
+    "layerCrisisModeHint": "高コントラストインシデントChromeおよびローカルの危機通報記録は、無線設定や送信を変更しません",
+    "measuredRfAgeHint": "この時間帯に聞こえる測定RFエッジのみを表示",
+    "basemapAutoDayNight": "自動車当日/夜間",
+    "basemapAutoDayNightHint": "OSMマップの場合、1つのタイルキャッシュを1つ保存し、ローカルクロックでライト/ダークのスタイリングを切り替えます(7:00〜1:00 日)。非OSMベースマップを選択すると、これがオフになります。",
+    "layerWhoCanHearMe": "誰が私の声が聞こえる",
+    "layerWhoCanHearMeHint": "ラジオを隣人としてリストしている同僚を表示する(ネイバーインフォ/ MeshCore 近隣の表示のみ、0-ホップ、送信プローブなし)",
+    "watchedGlance": {
+      "chipLabel": "私のノード",
+      "chipAria": "ノードを一瞥して、{{count}} が視聴しました",
+      "chipHint": "視聴済みノード:オンライン/静かなステータスと、本日このセッションでのパケットの公開",
+      "panelAria": "ウォッチドノード一覧",
+      "empty": "監視されたノードはまだありません。ノードの詳細を開き、ウォッチをタップします。",
+      "packetsToday": "{{count}} 今日",
+      "rowAria": "{{name}}、{{status}}、{{packets}} パケット",
+      "status": {
+        "online": "オンライン",
+        "quiet": "静か",
+        "offline": "Offline"
+      }
+    },
+    "layerAnomalyHalosHint": "診断ルーティングまたはRF異常を持つノードを強調表示",
+    "layerCongestionHalosHint": "高チャネル利用または混雑信号を持つノードを強調表示",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} ・ SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} ・ {{packetCount}} PKTS ・ RSSI {{rssi}} ・ SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "重複したトラフィックが表示される理由",
@@ -7926,7 +7996,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} m/s"
+    "valueWind": "{{value}} m/s",
+    "layerHint": "それらを報告するノードに、環境センサーの読み取り値をマップバッジとして表示してください",
+    "metricSelectHint": "どの環境の読み取りをセンサーバッジに示すのに"
   },
   "takContacts": {
     "affiliationFriend": "友好",
@@ -8246,7 +8318,8 @@
       "telemetry": "テレメトリー",
       "advert": "Advert / 位置",
       "routing": "ルーティング",
-      "other": "その他"
+      "other": "その他",
+      "chatter": "チャット"
     },
     "speed": "再生",
     "speedNormal": "1×",
@@ -8360,7 +8433,18 @@
     "retentionHint": "ローカルのライブトラフィックは、1分間観測を保持します。古いキャプチャはモニタースニッファーに→残ります。",
     "emptyFeedQuiet": "直前の観察はありません。古いパケットはMonitor → Snifferに残ります。",
     "hopTones": "ホップトーン",
-    "hopTonesHint": "アニメーション化された各ホップに対して柔らかな音を鳴らします。短いホップは高い音で、長いホップは低い音で鳴ります。各音符は、マップ上のそのホップの飛行時間と同じ長さです。ローカル、Beacon、およびCoreScopeのトラフィックで動作します。"
+    "hopTonesHint": "アニメーション化された各ホップに対して柔らかな音を鳴らします。短いホップは高い音で、長いホップは低い音で鳴ります。各音符は、マップ上のそのホップの飛行時間と同じ長さです。ローカル、Beacon、およびCoreScopeのトラフィックで動作します。",
+    "scrub": "リプレイ",
+    "scrubAria": "ライブトラフィック履歴(過去24時間)の履歴を削除",
+    "scrubLive": "リバリー",
+    "scrubTip": "{{time}} 時点で",
+    "rateChip": "{{ppm}}/min · {{nodes}} ノード",
+    "rateChipHint": "最新のライブトラフィックソース(ローカルラジオまたは地域フィード)からの最後の1か月のパケット、および既知のマップノード",
+    "watchNode": "ウォッチ",
+    "unwatchNode": "見ぬ",
+    "watchNodeAria": "{{name}} をご覧ください",
+    "unwatchNodeAria": "{{name}} を見る __PHP をやめろ",
+    "openNodeAria": "オープン {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "コンパニオンデバイスの設定",
@@ -9285,7 +9369,10 @@
       "thunderstormHail": "雷雨と雹",
       "thunderstormHeavyHail": "雷雨、大雹",
       "unknown": "不明な条件"
-    }
+    },
+    "layerRadarHint": "現在の地図表示用の降水レーダータイル",
+    "layerTemperatureHint": "オープンメテオからの色温度グリッドを現在の表示に",
+    "layerWindHint": "オープン・メテオからの風場オーバーレイで現在の表示を表示"
   },
   "diagnosticAlerts": {
     "title": "診断エラー",
@@ -9771,7 +9858,11 @@
     "meshcomFixedRf": "ファームウェア: {{freq}}、SF{{sf}}、{{bw}} kHz",
     "hintHorizon": "マップをクリックしてサイトを追加します。リングは自由空間の範囲を示し、電波の地平線で上限が決まります。",
     "hintPlanPair": "リンクを計画すると、これら2つのサイト間の地形プロファイルが開きます。",
-    "hintSelectPair": "リストで2つのサイトを選択してから、「リンクを計画」を押してください。"
+    "hintSelectPair": "リストで2つのサイトを選択してから、「リンクを計画」を押してください。",
+    "terrainCoverage": "地形対応",
+    "terrainCoverageAria": "サイト向けにDEMシャドウカバーポリゴンを切り替え",
+    "terrainCoverageApproximate": "概算(スパースDEM)",
+    "terrainCoverageComputing": "コンピュータの地形カバレッジ..."
   },
   "deviceBackup": {
     "exportButton": "デバイスのバックアップをエクスポート…",

@@ -4,6 +4,7 @@ import { preferNonEmptyTrimmedString } from '@/shared/nodeNameUtils';
 
 import { readStoredStaticGps, shouldPreserveStaticGpsForSelfNode } from '../lib/gpsSource';
 import { loadPersistedMeshcoreSelfNodeId } from '../lib/meshcoreLastSelfNodeId';
+import { capAndDedupeMeshNeighbors } from '../lib/meshNeighborLimits';
 import {
   getMeshtasticConfigurePhase,
   touchMeshtasticConfigureProgress,
@@ -589,12 +590,16 @@ export function upsertWaypoint(identityId: IdentityId, event: WaypointEvent): vo
 }
 
 export function upsertNeighborInfo(identityId: IdentityId, event: NeighborInfoEvent): void {
+  const capped: NeighborInfoEvent = {
+    ...event,
+    neighbors: capAndDedupeMeshNeighbors(event.neighbors),
+  };
   useNodeStore.setState((s) => ({
     neighborInfo: {
       ...s.neighborInfo,
       [identityId]: {
         ...s.neighborInfo[identityId],
-        [event.nodeId]: event,
+        [event.nodeId]: capped,
       },
     },
   }));

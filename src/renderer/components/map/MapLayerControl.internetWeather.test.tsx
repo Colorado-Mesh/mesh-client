@@ -40,6 +40,21 @@ describe('MapLayerControl internet weather', () => {
     expect(screen.getByText('internetWeather.layerWind')).toBeTruthy();
   });
 
+  it('exposes tooltip explanations on layer toggles', () => {
+    useInternetWeatherStore.setState({ enabled: true });
+    render(<MapLayerControl />);
+    expect(screen.getByLabelText('internetWeather.layerRadarHint')).toBeTruthy();
+    expect(screen.getByLabelText('mapPanel.layerIncidentsHint')).toBeTruthy();
+    expect(screen.getByLabelText('mapPanel.layerMgrsGridHint')).toBeTruthy();
+  });
+
+  it('gives the layer checkbox an accessible description from the title', () => {
+    useInternetWeatherStore.setState({ enabled: true });
+    render(<MapLayerControl />);
+    const checkbox = screen.getByRole('checkbox', { name: 'internetWeather.layerRadar' });
+    expect(checkbox).toHaveAccessibleDescription('internetWeather.layerRadarHint');
+  });
+
   it('has no axe violations with weather section expanded', async () => {
     useInternetWeatherStore.setState({ enabled: true });
     useMapLayerStore.setState({

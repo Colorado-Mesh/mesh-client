@@ -1082,6 +1082,47 @@ describe('LiveTrafficPanel', () => {
     expect(marker).toHaveBeenCalledTimes(renderedMarkers);
   });
 
+  it('shows the Replay scrubber without opening Filters', async () => {
+    const { container } = await renderPanel(
+      <LiveTrafficPanel nodes={nodes} myNodeNum={1} meshcorePackets={[]} />,
+    );
+    const scrubber = screen.getByRole('slider', { name: 'liveTraffic.scrubAria' });
+    expect(scrubber).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'liveTraffic.packetType' })).toBeNull();
+    hydrateAxeThemeColors(container);
+    expect(await axe(scrubber)).toHaveNoViolations();
+  });
+
+  it('shows a packets/min rate chip next to observation count', async () => {
+    await renderPanel(
+      <LiveTrafficPanel
+        nodes={nodes}
+        myNodeNum={1}
+        meshtasticPackets={[packet(Date.now()), packet(Date.now() - 1_000, 3)]}
+      />,
+    );
+    expect(screen.getByLabelText(/liveTraffic\.rateChipAria/)).toBeInTheDocument();
+  });
+
+  it('watches a hop location from the inspector', async () => {
+    const { useWatchedNodesStore } = await import('@/renderer/stores/watchedNodesStore');
+    useWatchedNodesStore.setState({ watchedNodeIds: new Set() });
+    await renderPanel(
+      <LiveTrafficPanel
+        nodes={nodes}
+        myNodeNum={1}
+        meshtasticPackets={[packet(Date.now(), 2)]}
+        onNodeClick={vi.fn()}
+      />,
+    );
+    fireEvent.click(packetRows()[0]);
+    const watchButtons = await screen.findAllByRole('button', {
+      name: /liveTraffic\.watchNodeAria/,
+    });
+    fireEvent.click(watchButtons[0]);
+    expect(useWatchedNodesStore.getState().watchedNodeIds.size).toBeGreaterThan(0);
+  });
+
   it('has labelled controls and an accessible live packet inspector', async () => {
     const { container } = await renderPanel(
       <LiveTrafficPanel

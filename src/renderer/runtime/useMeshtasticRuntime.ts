@@ -23,6 +23,7 @@ import { isDeviceChooserCancel } from '@/renderer/lib/deviceChooserCancel';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { canTransmitLocation } from '@/renderer/lib/locationTransmit';
 import { shouldSuppressMeshtasticNodeHear } from '@/renderer/lib/meshcoreBleMacMeshtasticNodeId';
+import { capAndDedupeMeshNeighbors } from '@/renderer/lib/meshNeighborLimits';
 import { meshtasticDbIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
 import {
   MESH_PROFILE_HISTORY_IDENTITY_EVENT,
@@ -1877,7 +1878,7 @@ export function useMeshtasticRuntime() {
           const updated = new Map(prev);
           updated.set(nodeUpdate.node_id, {
             nodeId: nodeUpdate.node_id,
-            neighbors: nodeUpdate.neighbors ?? [],
+            neighbors: capAndDedupeMeshNeighbors(nodeUpdate.neighbors ?? []),
             timestamp: Date.now(),
           });
           return updated;

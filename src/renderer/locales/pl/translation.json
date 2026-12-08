@@ -3183,7 +3183,8 @@
         "io": "Nie można odczytać pliku",
         "not_found": "Nie znaleziono nakładki.",
         "quota": "Pamięć przeglądarki jest zapełniona; usuń nakładkę lub zwolnij miejsce na dysku."
-      }
+      },
+      "layerHint": "Pokaż lub ukryj tę importowaną nakładę wektora na mapie"
     },
     "waypointGeofenceRadiusLabel": "Promień strefy geofencing (w metrach, 0 = brak)",
     "waypointGeofenceRadiusHint": "Oprogramowanie sprzętowe w wersji 2.8 lub nowszej wysyła alerty, gdy węzły wchodzą do tego okręgu lub go opuszczają.",
@@ -3210,7 +3211,77 @@
     "meshcomSendPositionSent": "Polecenie dotyczące pozycji wysłane do węzła MeshCom.",
     "meshcomSendPositionFailed": "Nie udało się wysłać pozycji: {{message}}",
     "markersDensityCapped": "{{shown}} z {{total}}",
-    "markersDensityCappedTitle": "Wyświetlanie {{shown}} z {{total}} pozycjonowanych węzłów (ograniczenie gęstości; zachowane własne i ulubione)"
+    "markersDensityCappedTitle": "Wyświetlanie {{shown}} z {{total}} pozycjonowanych węzłów (ograniczenie gęstości; zachowane własne i ulubione)",
+    "layerMeasuredRfLinks": "Mierzone linki RF",
+    "layerBusyPaths": "Zajęte ścieżki",
+    "layerHearability": "Słyszalność RX",
+    "layerAlertSectors": "Alert sektorów",
+    "layerCrisisMode": "Tryb kryzysowy",
+    "measuredRfAgeAll": "W każdym wieku",
+    "measuredRfAge1h": "Ostatnia 1 godzina",
+    "measuredRfAge6h": "Ostatnie 6 godzin",
+    "measuredRfAge24h": "Ostatnie 24 godziny",
+    "measuredRfAgeAria": "Ładowane okno wieku łącza RF",
+    "unplottedChip": "{{count}} niewykreślone",
+    "unplottedChipAria": "{{count}} słyszał węzły bez współrzędnych mapy",
+    "crisisBanner": "Tryb kryzysowy — podświetlone incydenty; ustawienia radiowe bez zmian",
+    "crisisBannerAria": "Tryb kryzysowy aktywny",
+    "crisisNotePlaceholder": "Dodaj notatkę kryzysom...",
+    "crisisNoteAdd": "Dodaj notatko",
+    "crisisNoteAddAria": "Dodaj notatkę dziennika kryzysowego",
+    "crisisExport": "Dziennik kryzysowy eksportu",
+    "crisisExportAria": "Dziennik kryzysowy eksportu jako JSON",
+    "alertSectors": {
+      "button": "Alert sektor",
+      "startAria": "Narysuj na mapie sektor alarmowy",
+      "stopAria": "Stop rysowaniu sektorów alarmowych",
+      "hintCircle": "Kliknij mapę, aby umieścić centrum sektorowe koła",
+      "panelAria": "Narzędzia sektora ostrzegania",
+      "exportLog": "Eksportuj dziennik alertów",
+      "exportLogAria": "Rejestr sektora alertów eksportowych jako CSV",
+      "defaultName": "Sektor {{n}}",
+      "sectorLimit": "Limit sektora alarmowego osiągnięty. Usuń sektor, aby dodać kolejny.",
+      "sectorListAria": "Alert sektorów na mapie",
+      "removeSectorAria": "Usuń sektor alarmowy {{name}}"
+    },
+    "hearabilityHint": "Zmierzona jakość RX z lokalnych pakietów (nie zasięg DEM)",
+    "layerNodesHint": "Pokaż lub ukryj znaczniki węzłów siatki na mapie",
+    "layerPathsHint": "Wyciągnij najnowsze szlaki ruchu GPS z historii pozycji",
+    "layerWaypointsHint": "Pokaż Meshtastic waypoints i udostępnione piny map",
+    "layerIncidentsHint": "Pokaż znaczniki emcom / incydenty z listy incydentów",
+    "layerMgrsGridHint": "Nakład na sieć Military Grid Reference System dla współrzędnych pola",
+    "layerWeatherForecastsHint": "Pokaż wspólne obszary pogodowe z sieci",
+    "layerTakContactsHint": "Pokaż Team Awareness Kit (TAK) pozycje kontaktowe na mapie",
+    "layerRouteWeightsHint": "MeshCore linii wagi ścieżki od ciebie w kierunku kontaktów (grubsza = lepsza ścieżka)",
+    "layerMeasuredRfLinksHint": "SNR / RSSI krawędzie sąsiada z NeighborInfo, MeshCore sąsiadów, MeshCom meheard lub 0-hop bezpośredni SNR; oba końce wymagają mapy GPS",
+    "layerBusyPathsHint": "Porogoważ zmierzone krawędzie RF, które przeniosły ostatni lokalny ruch RX",
+    "layerAlertSectorsHint": "narysuj strefy alarmowe po stronie klienta / strefy alarmowe z rejestrowaniem enter / exit (nie zmienia geoogrodzeń radiowych)",
+    "layerCrisisModeHint": "Chrom incydentu o wysokim kontraście i lokalny dziennik notatek kryzysowych — nie zmienia ustawień radiowych ani nie nadaje",
+    "measuredRfAgeHint": "Pokazuj tylko zmierzone krawędzie RF usłyszane w tym oknie czasowym",
+    "basemapAutoDayNight": "Auto dzień/noc",
+    "basemapAutoDayNightHint": "W przypadku map OSM zachowaj jedną pamięć podręczną płytek i włącz światło / ciemną stylizację przez lokalny zegar (7:00-19:00 dzień). Wybór mapy bazowej non-OSM to wyłącz.",
+    "layerWhoCanHearMe": "Kto mnie słyszy",
+    "layerWhoCanHearMeHint": "Pokaż rówieśników, którzy wymieniają radio jako sąsiada (wyświetlane tylko z NeighborInfo / MeshCore sąsiadów / 0-hop — bez sondy transmisyjnej)",
+    "watchedGlance": {
+      "chipLabel": "Moje kiemki",
+      "chipAria": "Oglądane węzły, {{count}} oglądane",
+      "chipHint": "Oglądane węzły: online/cichy status i pakiety wysłuchane dzisiaj na tej sesji",
+      "panelAria": "Lista obserwowanych kieł",
+      "empty": "Nie oglądanych jeszcze węzłów. Otwórz szczegół węzła i dotknij opcji Zegarek.",
+      "quietCount": "{{count}} cichy",
+      "packetsToday": "{{count}} dzisiaj",
+      "rowAria": "{{name}}, {{status}}, {{packets}} pakiety już dziś",
+      "status": {
+        "online": "Online",
+        "quiet": "Cichy",
+        "offline": "Offline"
+      }
+    },
+    "layerAnomalyHalosHint": "Wyróżnij węzły z trasami diagnostycznymi lub anomaliami RF",
+    "layerCongestionHalosHint": "Podświetl węzły z sygnałami wysokiego wykorzystania kanałów lub przeciążenia",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} opaski · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Dlaczego widzisz zduplikowany ruch",
@@ -8048,7 +8119,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} m/s"
+    "valueWind": "{{value}} m/s",
+    "layerHint": "Pokaż odczyty czujników środowiska jako odznaki mapy na węzłach, które je zgłaszają",
+    "metricSelectHint": "Jakie czytanie środowiska pokazać na odznakach czujników"
   },
   "takContacts": {
     "affiliationFriend": "Przyjazny",
@@ -8369,7 +8442,8 @@
       "advert": "Adverty / pozycja",
       "telemetry": "Telemetria",
       "routing": "Routing",
-      "other": "Inne"
+      "other": "Inne",
+      "chatter": "Rozmowa"
     },
     "scoped": "Z zakresem",
     "speed": "Odtwarzanie",
@@ -8492,7 +8566,19 @@
     "retentionHint": "Lokalny ruch na żywo przechowuje obserwacje przez jedną minutę. Starsze przechwyty pozostają w Monitor → Sniffer.",
     "emptyFeedQuiet": "Brak obserwacji w ostatniej chwili. Starsze pakiety pozostają w Monitor → Sniffer.",
     "hopTones": "Tony skoków",
-    "hopTonesHint": "Odtwórz cichy dźwięk przy każdym animowanym przeskoku. Krótsze przeskoki brzmią wyżej; dłuższe przeskoki brzmią niżej. Każdy dźwięk trwa tak długo, jak przelot danego odcinka na mapie. Działa w przypadku ruchu lokalnego, Beacon i CoreScope."
+    "hopTonesHint": "Odtwórz cichy dźwięk przy każdym animowanym przeskoku. Krótsze przeskoki brzmią wyżej; dłuższe przeskoki brzmią niżej. Każdy dźwięk trwa tak długo, jak przelot danego odcinka na mapie. Działa w przypadku ruchu lokalnego, Beacon i CoreScope.",
+    "scrub": "Powtórka",
+    "scrubAria": "Scrub historia ruchu na żywo (ostatnie 24 godziny)",
+    "scrubLive": "Ży",
+    "scrubTip": "Od {{time}}",
+    "rateChip": "{{ppm}}/min · {{nodes}} węzły",
+    "rateChipAria": "{{ppm}} pakiety na minutę, {{nodes}} znane węzły",
+    "rateChipHint": "Pakiety w ostatniej chwili z bieżącego źródła ruchu na żywo (lokalne radio lub kanał regionalny) oraz znane węzły odwzorowane",
+    "watchNode": "Uważaj",
+    "unwatchNode": "Nie ogląda",
+    "watchNodeAria": "Obejrzyj {{name}}",
+    "unwatchNodeAria": "Przestań oglądać {{name}}",
+    "openNodeAria": "Otwórz {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Ustawienia urządzenia towarzyszącego",
@@ -9433,7 +9519,10 @@
       "thunderstormHail": "Burza z gradem",
       "thunderstormHeavyHail": "Burza z silnym gradem",
       "unknown": "Nieznane warunki"
-    }
+    },
+    "layerRadarHint": "Kafeliki radarowe opadowe dla bieżącego widoku mapy",
+    "layerTemperatureHint": "Siatka temperatury barwowej z Open-Meteo dla bieżącego widoku",
+    "layerWindHint": "Nakładka pola wiatru z Open-Meteo dla bieżącego widoku"
   },
   "diagnosticAlerts": {
     "title": "Błąd diagnostyki",
@@ -9923,7 +10012,11 @@
     "meshcomFixedRf": "Oprogramowanie sprzętowe: {{freq}}, SF{{sf}}, {{bw}} kHz",
     "hintHorizon": "Kliknij mapę, aby dodać lokalizację. Okręgi pokazują zasięg w przestrzeni swobodnej, ograniczony do horyzontu radiowego.",
     "hintPlanPair": "Zaplanuj łącze otwiera profil terenu między tymi dwoma lokalizacjami.",
-    "hintSelectPair": "Wybierz dwie lokalizacje na liście, a następnie Zaplanuj łącze."
+    "hintSelectPair": "Wybierz dwie lokalizacje na liście, a następnie Zaplanuj łącze.",
+    "terrainCoverage": "Teren pokrycia",
+    "terrainCoverageAria": "Przełącz wielokąty pokrycia DEM dla witryn",
+    "terrainCoverageApproximate": "Przybliżony (rzadkie DEM)",
+    "terrainCoverageComputing": "Pokrycie terenu obliczeniowego..."
   },
   "deviceBackup": {
     "exportButton": "Eksportuj kopię zapasową urządzenia…",

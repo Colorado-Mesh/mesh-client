@@ -12,6 +12,7 @@ import type { MessageRecord, MessageTransport } from '../stores/messageStore';
 import type { NodeRecord } from '../stores/nodeStore';
 import { useReticulumIdentityStore } from '../stores/reticulumIdentityStore';
 import { observeSavedChatReceivedAt } from './chatReceiveOrder';
+import { capAndDedupeMeshNeighbors } from './meshNeighborLimits';
 import type { NeighborInfoEvent, TraceRouteEvent, WaypointEvent } from './protocols/Protocol';
 import {
   firstGraphemeCluster,
@@ -274,6 +275,7 @@ export function nodeRecordToMeshNode(record: NodeRecord): MeshNode {
     ...(record.reticulumDestinationHash
       ? { reticulum_destination_hash: record.reticulumDestinationHash }
       : {}),
+    ...(record.neighbors?.length ? { neighbors: record.neighbors } : {}),
   };
 }
 
@@ -526,6 +528,7 @@ export function meshNodeToNodeRecord(node: MeshNode): NodeRecord {
     hasXeddsaSigned: node.has_xeddsa_signed,
     reticulumDestinationHash: node.reticulum_destination_hash,
     firmwareVersion: node.firmware_version,
+    ...(node.neighbors?.length ? { neighbors: node.neighbors } : {}),
   };
 }
 
@@ -562,11 +565,13 @@ export function neighborInfoEventsToRecordMap(
   for (const event of Object.values(byNode)) {
     map.set(event.nodeId, {
       nodeId: event.nodeId,
-      neighbors: event.neighbors.map((n): MeshNeighbor => ({
-        nodeId: n.nodeId,
-        snr: n.snr,
-        lastRxTime: n.lastRxTime,
-      })),
+      neighbors: capAndDedupeMeshNeighbors(
+        event.neighbors.map((n): MeshNeighbor => ({
+          nodeId: n.nodeId,
+          snr: n.snr,
+          lastRxTime: n.lastRxTime,
+        })),
+      ),
       timestamp: event.timestamp,
     });
   }

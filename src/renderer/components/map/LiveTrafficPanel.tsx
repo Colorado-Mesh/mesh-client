@@ -45,6 +45,7 @@ import { useBeaconTraffic } from '@/renderer/hooks/useBeaconTraffic';
 import { useMapBasemap } from '@/renderer/hooks/useMapBasemap';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import type { OurPosition } from '@/renderer/lib/gpsSource';
+import { isLiveTrafficChatterEvent } from '@/renderer/lib/map/liveTrafficChatter';
 import { liveTrafficLocalEmptyCopy } from '@/renderer/lib/map/liveTrafficEmptyState';
 import { groupLiveTrafficEvents, liveTrafficPointKey } from '@/renderer/lib/map/liveTrafficGroups';
 import {
@@ -68,6 +69,17 @@ import {
   type LiveTrafficPoint,
   pointInLiveTrafficBounds,
 } from '@/renderer/lib/map/liveTrafficModel';
+import {
+  LIVE_TRAFFIC_OBSERVATION_MAX_AGE_MS,
+  LiveTrafficObservationRing,
+  type LiveTrafficObservationRow,
+} from '@/renderer/lib/map/liveTrafficObservationRing';
+import {
+  clampScrubTime,
+  isLiveScrubTip,
+  mergeLiveTrafficEventHistory,
+  observationsAsOf,
+} from '@/renderer/lib/map/liveTrafficScrub';
 import { useFloatingMapWindow } from '@/renderer/lib/map/useFloatingMapWindow';
 import {
   getMapOverlayColors,
@@ -84,9 +96,10 @@ import type {
 import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
 import type { MapViewport } from '@/renderer/stores/mapViewportStore';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
+import { useWatchedNodesStore } from '@/renderer/stores/watchedNodesStore';
 import type { RegionalFeedProvider } from '@/shared/beacon';
 import type { LiveMapView } from '@/shared/liveMapWindow';
-import { MS_PER_SECOND } from '@/shared/timeConstants';
+import { MS_PER_MINUTE, MS_PER_SECOND } from '@/shared/timeConstants';
 
 import { Button, IconButton } from '../ui/Button';
 import { CHECKBOX_CLASS, INPUT_BOX_SM_CLASS, SELECT_BOX_SM_CLASS } from '../ui/formClasses';
@@ -388,6 +401,8 @@ export default function LiveTrafficPanel({
   const [scope, setScope] = useState('');
   const [kind, setKind] = useState('all');
   const [speed, setSpeed] = useState(1);
+  const [scrubSlider, setScrubSlider] = useState(1000);
+  const [scrubTime, setScrubTime] = useState<number | null>(null);
   const [hopTonesEnabled, setHopTonesEnabled] = useState(readLiveTrafficHopTonesEnabled);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [savedViewport, setSavedViewport] = useState<MapViewport | null>(() =>
@@ -395,6 +410,8 @@ export default function LiveTrafficPanel({
   );
   const [viewport, setViewport] = useState<LiveTrafficBounds | null>(null);
   const [focusRevision, setFocusRevision] = useState(0);
+  const observationRingRef = useRef(new LiveTrafficObservationRing());
+  const [eventHistory, setEventHistory] = useState<readonly LiveTrafficEvent[]>([]);
   const appliedInitialBasemapRef = useRef(false);
   useEffect(() => {
     if (appliedInitialBasemapRef.current) return;
@@ -439,6 +456,12 @@ export default function LiveTrafficPanel({
     }
   }
   const [frozenEvents, setFrozenEvents] = useState<readonly LiveTrafficEvent[]>([]);
+  const resumeLive = useCallback(() => {
+    setPaused(false);
+    setScrubSlider(1000);
+    setScrubTime(null);
+    setFrozenEvents([]);
+  }, []);
   const [refreshTime, setRefreshTime] = useState(Date.now);
   useEffect(() => {
     if (!active || !sourceOpen || !regional) return;
@@ -547,7 +570,55 @@ export default function LiveTrafficPanel({
     };
   }, [active, paused, visible, liveEvents.length]);
 
-  const events = paused ? frozenEvents : liveEvents;
+  // Session 24h buffers for Replay — live display caps stay on LIVE_TRAFFIC_MAX_AGE_MS.
+  // Slider step across 24h is OBSERVATION_MAX/1000; selection window must cover that step.
+  const scrubSelectWindowMs = Math.max(
+    LIVE_TRAFFIC_MAX_AGE_MS,
+    Math.ceil(LIVE_TRAFFIC_OBSERVATION_MAX_AGE_MS / 1000),
+  );
+  useEffect(() => {
+    if (!active) return;
+    const now = Date.now();
+    const ring = observationRingRef.current;
+    setEventHistory((prev) => {
+      const prevIds = new Set(prev.map((event) => event.id));
+      const next = mergeLiveTrafficEventHistory(prev, liveEvents, now);
+      // Keep the slim observation ring aligned (same age/count bounds as eventHistory).
+      for (const event of liveEvents) {
+        if (prevIds.has(event.id)) continue;
+        const nodeId = event.points.find((point) => point.nodeId != null)?.nodeId ?? 0;
+        ring.push({ id: event.id, ts: event.ts, nodeId }, now);
+      }
+      ring.prune(now);
+      return next;
+    });
+  }, [active, liveEvents]);
+
+  const observationRows = useMemo((): LiveTrafficObservationRow[] => {
+    const rows: LiveTrafficObservationRow[] = [];
+    for (const event of eventHistory) {
+      const nodeId = event.points.find((point) => point.nodeId != null)?.nodeId ?? 0;
+      rows.push({ id: event.id, ts: event.ts, nodeId });
+    }
+    return rows;
+  }, [eventHistory]);
+
+  const scrubbedEvents = useMemo(() => {
+    if (scrubTime == null) return null;
+    const tip = clampScrubTime(scrubTime, refreshTime);
+    const tipIds = new Set(
+      observationsAsOf(observationRows, tip, scrubSelectWindowMs).map((row) => row.id),
+    );
+    return eventHistory.filter((event) => tipIds.has(event.id));
+  }, [scrubTime, eventHistory, observationRows, refreshTime, scrubSelectWindowMs]);
+
+  const events =
+    scrubTime != null && scrubbedEvents != null
+      ? scrubbedEvents
+      : paused
+        ? frozenEvents
+        : liveEvents;
+  const displayPausedAt = scrubTime != null ? clampScrubTime(scrubTime, refreshTime) : pausedAt;
   const localPacketLogCount = meshcom
     ? (meshcomPackets?.length ?? 0)
     : meshtastic
@@ -571,16 +642,37 @@ export default function LiveTrafficPanel({
           : /^(?:0x)?[0-9a-f]{1,8}$/i.test(scope)
             ? Number.parseInt(scope.replace(/^0x/i, ''), 16)
             : -1;
+  const kindFilter = regional && !localOnly ? kind : kind === 'chatter' ? 'all' : kind;
+  const matchesKind = useCallback(
+    (event: LiveTrafficEvent) => {
+      if (kindFilter === 'chatter') return isLiveTrafficChatterEvent(event);
+      return kindFilter === 'all' || packetCategory(event.kind) === kindFilter;
+    },
+    [kindFilter],
+  );
   const canvasEvents = useMemo(
     () =>
       groupLiveTrafficEvents(
         filterLiveTrafficEvents(liveEvents, {
           bounds,
           scope: localOnly || regional ? 'all' : parsedScope,
-        }).filter((event) => kind === 'all' || packetCategory(event.kind) === kind),
+        }).filter(matchesKind),
         refreshTime,
       ),
-    [liveEvents, bounds, localOnly, regional, parsedScope, kind, refreshTime],
+    [liveEvents, bounds, localOnly, regional, parsedScope, matchesKind, refreshTime],
+  );
+  const scrubbedGroups = useMemo(
+    () =>
+      scrubbedEvents == null
+        ? undefined
+        : groupLiveTrafficEvents(
+            filterLiveTrafficEvents(scrubbedEvents, {
+              bounds,
+              scope: localOnly || regional ? 'all' : parsedScope,
+            }).filter(matchesKind),
+            displayPausedAt,
+          ),
+    [scrubbedEvents, bounds, localOnly, regional, parsedScope, matchesKind, displayPausedAt],
   );
   const frozenGroups = useMemo(
     () =>
@@ -588,12 +680,30 @@ export default function LiveTrafficPanel({
         filterLiveTrafficEvents(frozenEvents, {
           bounds,
           scope: localOnly || regional ? 'all' : parsedScope,
-        }).filter((event) => kind === 'all' || packetCategory(event.kind) === kind),
+        }).filter(matchesKind),
         pausedAt,
       ),
-    [frozenEvents, bounds, localOnly, regional, parsedScope, kind, pausedAt],
+    [frozenEvents, bounds, localOnly, regional, parsedScope, matchesKind, pausedAt],
   );
-  const filteredEvents = paused ? frozenGroups : canvasEvents;
+  const filteredEvents =
+    scrubTime != null && scrubbedGroups != null
+      ? scrubbedGroups
+      : paused
+        ? frozenGroups
+        : canvasEvents;
+  const packetsPerMinute = useMemo(() => {
+    const source = events;
+    const now = scrubTime != null || paused ? displayPausedAt : refreshTime;
+    const cutoff = now - MS_PER_MINUTE;
+    let count = 0;
+    for (const event of source) {
+      if (event.ts >= cutoff && event.ts <= now) count += 1;
+    }
+    return count;
+  }, [events, scrubTime, paused, displayPausedAt, refreshTime]);
+  const knownNodeCount = points.length;
+  const watchedNodeIds = useWatchedNodesStore((s) => s.watchedNodeIds);
+  const toggleWatch = useWatchedNodesStore((s) => s.toggleWatch);
   const trafficFocusPoints = useMemo(
     () => [
       ...new Map(
@@ -661,13 +771,12 @@ export default function LiveTrafficPanel({
         closeSource();
         setRegionId('all');
         setSelectedId(null);
-        setPaused(false);
-        setFrozenEvents([]);
+        resumeLive();
         setFocusRevision((current) => current + 1);
       }
       return connected;
     },
-    [connectSource, closeSource],
+    [connectSource, closeSource, resumeLive],
   );
 
   // A session connected in the other window continues here without refitting the map.
@@ -771,10 +880,11 @@ export default function LiveTrafficPanel({
                         ? 'beacon'
                         : 'local';
                   setTrafficSource(nextSource);
-                  setPaused(false);
+                  resumeLive();
                   setSelectedId(null);
                   setScope('');
                   setRegionId('all');
+                  if (nextSource === 'local') setKind('all');
                   setSourceOpen(nextSource !== 'local');
                 }}
               >
@@ -845,11 +955,13 @@ export default function LiveTrafficPanel({
             aria-label={t(paused ? 'liveTraffic.resume' : 'liveTraffic.pause')}
             aria-pressed={paused}
             onClick={() => {
-              if (!paused) {
-                setFrozenEvents(events);
-                setPausedAt(Date.now());
+              if (paused) {
+                resumeLive();
+                return;
               }
-              setPaused(!paused);
+              setFrozenEvents(events);
+              setPausedAt(Date.now());
+              setPaused(true);
             }}
             icon={
               paused ? (
@@ -864,6 +976,42 @@ export default function LiveTrafficPanel({
           {windowActions}
         </div>
       </header>
+      <div className="border-ink-800 bg-app-bg flex flex-wrap items-center gap-3 border-b px-3 py-1.5">
+        <label className="text-muted flex min-w-[12rem] flex-1 items-center gap-2 text-xs sm:max-w-sm sm:flex-none">
+          <span className="shrink-0">{t('liveTraffic.scrub')}</span>
+          <input
+            type="range"
+            min={0}
+            max={1000}
+            step={1}
+            aria-label={t('liveTraffic.scrubAria')}
+            className="min-w-0 flex-1"
+            value={scrubSlider}
+            onChange={(event) => {
+              const v = Number(event.target.value);
+              setScrubSlider(v);
+              const now = Date.now();
+              if (
+                v >= 999 ||
+                isLiveScrubTip(now - ((1000 - v) / 1000) * LIVE_TRAFFIC_OBSERVATION_MAX_AGE_MS, now)
+              ) {
+                resumeLive();
+                return;
+              }
+              const ageMs = ((1000 - v) / 1000) * LIVE_TRAFFIC_OBSERVATION_MAX_AGE_MS;
+              setScrubTime(now - ageMs);
+              setPaused(true);
+            }}
+          />
+          <span className="text-2xs shrink-0">
+            {scrubTime == null
+              ? t('liveTraffic.scrubLive')
+              : t('liveTraffic.scrubTip', {
+                  time: new Date(scrubTime).toLocaleTimeString(),
+                })}
+          </span>
+        </label>
+      </div>
       {filtersOpen && (
         <div className="border-ink-700 bg-deep-black shadow-level-2 flex flex-wrap items-end gap-3 border-b px-4 py-3">
           {!localOnly && !regional && (
@@ -900,7 +1048,10 @@ export default function LiveTrafficPanel({
                 setKind(event.target.value);
               }}
             >
-              {['all', 'message', 'advert', 'telemetry', 'routing', 'other'].map((category) => (
+              {(regional && !localOnly
+                ? ['all', 'message', 'advert', 'telemetry', 'routing', 'other', 'chatter']
+                : ['all', 'message', 'advert', 'telemetry', 'routing', 'other']
+              ).map((category) => (
                 <option key={category} value={category}>
                   {t(`liveTraffic.kinds.${category}`)}
                 </option>
@@ -946,7 +1097,7 @@ export default function LiveTrafficPanel({
             >
               {(localTiles || previewTiles) && (
                 <TileLayer
-                  key={basemapId}
+                  key={`${basemap.id}:${basemap.tileClassName ?? ''}`}
                   url={tileUrl}
                   attribution={previewTiles ? MAP_BASEMAPS.dark.attribution : basemap.attribution}
                   maxNativeZoom={basemap.maxNativeZoom}
@@ -972,9 +1123,11 @@ export default function LiveTrafficPanel({
               <LiveTrafficCanvas
                 key={`${meshcom ? 'meshcom' : meshtastic ? 'meshtastic' : 'meshcore'}:${trafficSource}`}
                 skipInitialAnimation
-                events={canvasEvents}
-                inspectionEvents={paused ? frozenGroups : undefined}
-                paused={paused || !visible}
+                events={scrubTime != null ? (scrubbedGroups ?? canvasEvents) : canvasEvents}
+                inspectionEvents={
+                  scrubTime != null ? scrubbedGroups : paused ? frozenGroups : undefined
+                }
+                paused={paused || scrubTime != null || !visible}
                 selectedId={selectedId ?? undefined}
                 speed={speed}
                 hopTonesEnabled={hopTonesEnabled}
@@ -1026,6 +1179,19 @@ export default function LiveTrafficPanel({
               />
               <span className="bg-deep-black/85 text-muted rounded-control px-2 py-1 text-xs">
                 {t('liveTraffic.observationCount', { count: filteredEvents.length })}
+              </span>
+              <span
+                className="bg-deep-black/85 text-muted rounded-control px-2 py-1 text-xs"
+                title={t('liveTraffic.rateChipHint')}
+                aria-label={t('liveTraffic.rateChipAria', {
+                  ppm: packetsPerMinute,
+                  nodes: knownNodeCount,
+                })}
+              >
+                {t('liveTraffic.rateChip', {
+                  ppm: packetsPerMinute,
+                  nodes: knownNodeCount,
+                })}
               </span>
               {infoOpen && (
                 <div
@@ -1333,14 +1499,55 @@ export default function LiveTrafficPanel({
                         <div className="flex flex-wrap gap-1.5">
                           {selected.points
                             .slice(0, MAX_INSPECTOR_LOCATIONS)
-                            .map((point, position) => (
-                              <span
-                                key={`${point.nodeId}:${position}`}
-                                className="bg-ink-800 rounded-control px-2 py-1"
-                              >
-                                {point.label}
-                              </span>
-                            ))}
+                            .map((point, position) => {
+                              const nodeId = point.nodeId;
+                              const canWatch = !regional && nodeId != null && nodeId > 0;
+                              const watching = canWatch && watchedNodeIds.has(nodeId);
+                              return (
+                                <span
+                                  key={`${point.nodeId}:${position}`}
+                                  className="bg-ink-800 rounded-control inline-flex items-center gap-1 px-2 py-1"
+                                >
+                                  {canWatch && onNodeClick ? (
+                                    <button
+                                      type="button"
+                                      className="hover:text-bright-green truncate"
+                                      aria-label={t('liveTraffic.openNodeAria', {
+                                        name: point.label,
+                                      })}
+                                      onClick={() => {
+                                        onNodeClick(nodeId);
+                                      }}
+                                    >
+                                      {point.label}
+                                    </button>
+                                  ) : (
+                                    point.label
+                                  )}
+                                  {canWatch ? (
+                                    <button
+                                      type="button"
+                                      className="text-muted hover:text-bright-green shrink-0 underline-offset-2 hover:underline"
+                                      aria-label={t(
+                                        watching
+                                          ? 'liveTraffic.unwatchNodeAria'
+                                          : 'liveTraffic.watchNodeAria',
+                                        { name: point.label },
+                                      )}
+                                      onClick={() => {
+                                        toggleWatch(nodeId);
+                                      }}
+                                    >
+                                      {t(
+                                        watching
+                                          ? 'liveTraffic.unwatchNode'
+                                          : 'liveTraffic.watchNode',
+                                      )}
+                                    </button>
+                                  ) : null}
+                                </span>
+                              );
+                            })}
                         </div>
                         {selected.points.length > MAX_INSPECTOR_LOCATIONS && (
                           <p className="text-muted mt-2">

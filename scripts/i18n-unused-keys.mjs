@@ -25,6 +25,7 @@ export const DYNAMIC_T_PREFIXES = [
   { prefix: 'liveTraffic.connectionState.', leafKeys: true },
   { prefix: 'liveTraffic.kinds.', leafKeys: true },
   { prefix: 'liveTraffic.sources.', leafKeys: true },
+  { prefix: 'mapPanel.watchedGlance.status.', leafKeys: true },
   { prefix: 'appPanel.heapSnapshotFailed.', leafKeys: true },
   { prefix: 'liveTraffic.routeStatus.', leafKeys: true },
   { prefix: 'liveTraffic.beacon.status.', leafKeys: true },

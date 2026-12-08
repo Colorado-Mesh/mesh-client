@@ -3183,7 +3183,8 @@
         "io": "Ошибка чтения файла",
         "not_found": "Оверлей не найден.",
         "quota": "Хранилище браузера заполнено; удалите оверлей или освободите место на диске."
-      }
+      },
+      "layerHint": "Показать или скрыть эту импортную векторную накладывать на карту"
     },
     "waypointGeofenceRadiusLabel": "Радиус геозоны (метры, 0 = нет)",
     "waypointGeofenceRadiusHint": "Прошивка версии 2.8 и выше отправляет оповещения, когда узлы входят в эту зону или покидают ее.",
@@ -3210,7 +3211,77 @@
     "meshcomSendPositionSent": "Команда положения отправлена на узел MeshCom.",
     "meshcomSendPositionFailed": "Не удалось отправить данные о местоположении: {{message}}",
     "markersDensityCapped": "{{shown}} из {{total}}",
-    "markersDensityCappedTitle": "Показаны {{shown}} из {{total}} расположенных узлов (ограничение плотности; сохраняются я и избранное)"
+    "markersDensityCappedTitle": "Показаны {{shown}} из {{total}} расположенных узлов (ограничение плотности; сохраняются я и избранное)",
+    "layerMeasuredRfLinks": "измеряемые R R",
+    "layerBusyPaths": "Бьюзи-тропы",
+    "layerHearability": "RX слышимость",
+    "layerAlertSectors": "Сектора опавы",
+    "layerCrisisMode": "Кризисный режим",
+    "measuredRfAgeAll": "Все возрасты",
+    "measuredRfAge1h": "Последний 1 час",
+    "measuredRfAge6h": "Последние 6 часов",
+    "measuredRfAge24h": "Последние 24 часа",
+    "measuredRfAgeAria": "измеряемый RRF знаком возрастное окно",
+    "unplottedChip": "{{count}} Несная",
+    "unplottedChipAria": "{{count}} услышанные узлы без координат карты",
+    "crisisBanner": "Кризисный режим — выявленные инциденты; настройки радио без изменений",
+    "crisisBannerAria": "Кризисный режим активный",
+    "crisisNotePlaceholder": "Добавьте кризисную ноту...",
+    "crisisNoteAdd": "Добавить заметка",
+    "crisisNoteAddAria": "Добавить заметка журнала кризис",
+    "crisisExport": "Журнал экспортного кризиса",
+    "crisisExportAria": "Журнал экспортных кризисов как JSON",
+    "alertSectors": {
+      "button": "Сектор опасела",
+      "startAria": "Нарисуй сектор оповещения на карте",
+      "stopAria": "Прекратите рисовать сектора оповещения",
+      "hintCircle": "Нажмите на карту, чтобы разместить центр сектора круга",
+      "panelAria": "Инструменты сектора оповыша",
+      "exportLog": "Журнал оповещения о экспорте",
+      "exportLogAria": "Экспортный журнал оповещения в CSV",
+      "defaultName": "Сектор {{n}}",
+      "sectorLimit": "Долено ограничение сектора оповещения. Удалите сектор, чтобы добавить еще один.",
+      "sectorListAria": "Секторы оповещения на карте",
+      "removeSectorAria": "Удалить сектор {{name}}"
+    },
+    "hearabilityHint": "Измерено качество RX из местных пакетов (не покрытие DEM)",
+    "layerNodesHint": "Показать или скрыть маркеры сетчатого узла на карте",
+    "layerPathsHint": "Недавние следы движения GPS из истории позиций",
+    "layerWaypointsHint": "Показать Meshtastic points и общие штыки карты",
+    "layerIncidentsHint": "Показать эмкомм/маркеры инцидентов из списка инцидентов",
+    "layerMgrsGridHint": "Наложение сетки системы координат военной сетки для координат поля",
+    "layerWeatherForecastsHint": "Показать сетчатый прогноз погоды из сети",
+    "layerTakContactsHint": "Шоу Team Awareness Kit (TAK) контактные позиции на карте",
+    "layerRouteWeightsHint": "MeshCore Весовые линии от вас к контактам (толстый = лучший путь)",
+    "layerMeasuredRfLinksHint": "Сосед SNR/RSSI от NeighborInfo, MeshCore соседей, MeshCom mheard или 0-hop direct SNR; оба конца нуждаются в карте GPS",
+    "layerBusyPathsHint": "Толстые измеренные R R-края, которые несли недавний локальный трафик RX",
+    "layerAlertSectorsHint": "Рисуйте зоны оповещения на стороне клиента/полигона с входом/выездом журнала (не меняет радиозащиты)",
+    "layerCrisisModeHint": "Высококонтрастный хром и журнал заметок о местном кризисе — не меняет настройки радио и не передает",
+    "measuredRfAgeHint": "Только покажите измеренные R R. рёбра, слышные в этом временном окне",
+    "basemapAutoDayNight": "Авто день/ночь",
+    "basemapAutoDayNightHint": "Для карт OSM, сохраните один кэш плитки и переключите свет / темный стиль по местным часам (7:00-19:00 день). Выбор базовой карты без OSM отключает это.",
+    "layerWhoCanHearMe": "Кто меня слышит",
+    "layerWhoCanHearMeHint": "Показать коллег, которые перечисляет ваше радио в качестве соседа (только дисплей от NeighborInfo / MeshCore соседей / 0-hop — без передачи зонд)",
+    "watchedGlance": {
+      "chipLabel": "Мои узлы",
+      "chipAria": "Смотрели узлы, {{count}} смотреть",
+      "chipHint": "Смотрели узлы: онлайн/тиквиный статус и пакеты, услышаны сегодня на этой сессии",
+      "panelAria": "Список просмотров узлов",
+      "empty": "Пока никаких наблюдаемых узлов. Откройте деталь узлового и нажмите Watch.",
+      "quietCount": "{{count}} тихий",
+      "packetsToday": "{{count}} сегодня",
+      "rowAria": "{{name}}, {{status}}, {{packets}} пакеты сегодня",
+      "status": {
+        "online": "Онлайн",
+        "quiet": "Тише",
+        "offline": "Оффлайн"
+      }
+    },
+    "layerAnomalyHalosHint": "Выделите узлы с диагностической маршрутом или RF-аномалиями",
+    "layerCongestionHalosHint": "Выделение узлов с высокой загрузкой канала или сигналами заторов",
+    "measuredRfLinkTooltip": "{{fromId}}{{arrow}}{{toId}}{{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} ·{{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Почему вы видите дублирующийся трафик",
@@ -8048,7 +8119,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} m/s"
+    "valueWind": "{{value}} m/s",
+    "layerHint": "Показать показания датчиков окружающей среды как картографии значков на узлы, которые сообщают о них",
+    "metricSelectHint": "Какая среда читает, чтобы показать на сенсорных значки"
   },
   "takContacts": {
     "affiliationFriend": "Дружелюбие",
@@ -8365,7 +8438,8 @@
       "advert": "Объявления / координаты",
       "telemetry": "Телеметрия",
       "routing": "Маршрутизация",
-      "other": "Прочее"
+      "other": "Прочее",
+      "chatter": "Чаттер"
     },
     "speed": "Воспроизведение",
     "speedNormal": "1×",
@@ -8492,7 +8566,19 @@
     "retentionHint": "Местный трафик в реальном времени сохраняет наблюдения в течение одной минуты. Старые снимки остаются в Monitor → Sniffer.",
     "emptyFeedQuiet": "Никаких наблюдений в последнюю минуту. Старые пакеты остаются в Monitor → Sniffer.",
     "hopTones": "Тона хопов",
-    "hopTonesHint": "Воспроизводить тихий звук для каждого анимированного перехода. Звук более коротких переходов выше, а более длинных — ниже. Каждая нота длится столько, сколько длится переход на карте. Работает для локального трафика, трафика Beacon и CoreScope."
+    "hopTonesHint": "Воспроизводить тихий звук для каждого анимированного перехода. Звук более коротких переходов выше, а более длинных — ниже. Каждая нота длится столько, сколько длится переход на карте. Работает для локального трафика, трафика Beacon и CoreScope.",
+    "scrub": "Воспроизведение",
+    "scrubAria": "История движения Scrub live (последнее 24 часа)",
+    "scrubLive": "Живая",
+    "scrubTip": "По состоянию на {{time}}",
+    "rateChip": "{{ppm}}/мин · {{nodes}} узлы",
+    "rateChipAria": "{{ppm}}пакеты в минуту, {{nodes}} известные узлы",
+    "rateChipHint": "Пакеты в последнюю минуту из текущего источника движения в прямом эфире (местный радио или региональный канал), плюс известные отображеваемые узлы",
+    "watchNode": "Смотреть",
+    "unwatchNode": "Ненаблюдать",
+    "watchNodeAria": "Смотреть {{name}}",
+    "unwatchNodeAria": "Перестаньте смотреть {{name}}",
+    "openNodeAria": "Открыть {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Настройки сопутствующего устройства",
@@ -9433,7 +9519,10 @@
       "thunderstormHail": "Град с грозой",
       "thunderstormHeavyHail": "Гроза с сильным градом",
       "unknown": "Неизвестные условия"
-    }
+    },
+    "layerRadarHint": "Радиолокационные плитки осадков для текущего вида карты",
+    "layerTemperatureHint": "Цветовая температура сетки от Open-Meteo для текущего вида",
+    "layerWindHint": "Ветрополетная накладкой от Open-Meteo для текущего вида"
   },
   "diagnosticAlerts": {
     "title": "Ошибка диагностики",
@@ -9923,7 +10012,11 @@
     "meshcomFixedRf": "Прошивка: {{freq}}, SF{{sf}}, {{bw}} кГц",
     "hintHorizon": "Нажмите на карту, чтобы добавить объект. Кольца показывают диапазон свободного пространства, ограниченный радиовидимостью.",
     "hintPlanPair": "«Спланировать линию» открывает профиль местности между этими двумя объектами.",
-    "hintSelectPair": "Выберите два объекта в списке, затем «Спланировать линию»."
+    "hintSelectPair": "Выберите два объекта в списке, затем «Спланировать линию».",
+    "terrainCoverage": "Терринное покрытие",
+    "terrainCoverageAria": "Полигоны покрытия Toggle DEM-shadowed для сайтов",
+    "terrainCoverageApproximate": "Приблизительно (разрезный DEM)",
+    "terrainCoverageComputing": "Покрытие вычислительной местноста..."
   },
   "deviceBackup": {
     "exportButton": "Экспорт резервной копии устройства…",

@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 
+import { useAlertSectorStore } from '@/renderer/stores/alertSectorStore';
 import type { ElevationFrequencyMhz } from '@/shared/elevation/types';
+
+function clearAlertSectorDraw(): void {
+  useAlertSectorStore.getState().setDrawActive(false);
+}
 
 export interface MapProfileEndpoint {
   lat: number;
@@ -42,6 +47,7 @@ export const useMapToolStore = create<MapToolState>((set) => ({
   measureActive: false,
   setMeasureActive: (measureActive) => {
     if (measureActive) {
+      clearAlertSectorDraw();
       set({
         measureActive,
         profileActive: false,
@@ -55,6 +61,7 @@ export const useMapToolStore = create<MapToolState>((set) => ({
   sitePlannerActive: false,
   setSitePlannerActive: (sitePlannerActive) => {
     if (sitePlannerActive) {
+      clearAlertSectorDraw();
       set({
         sitePlannerActive,
         measureActive: false,
@@ -69,6 +76,7 @@ export const useMapToolStore = create<MapToolState>((set) => ({
   profileActive: false,
   setProfileActive: (profileActive) => {
     if (profileActive) {
+      clearAlertSectorDraw();
       set({
         profileActive,
         measureActive: false,
@@ -82,6 +90,7 @@ export const useMapToolStore = create<MapToolState>((set) => ({
   wardrivePanelOpen: false,
   setWardrivePanelOpen: (wardrivePanelOpen) => {
     if (wardrivePanelOpen) {
+      clearAlertSectorDraw();
       set({
         wardrivePanelOpen,
         measureActive: false,
@@ -109,6 +118,7 @@ export const useMapToolStore = create<MapToolState>((set) => ({
     set({ profileEndpoints: [] });
   },
   activateProfileWithEndpoints: (endpoints, frequencyMhz) => {
+    clearAlertSectorDraw();
     set({
       profileActive: true,
       measureActive: false,

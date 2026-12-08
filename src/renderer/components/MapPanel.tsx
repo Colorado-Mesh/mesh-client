@@ -40,6 +40,8 @@ import { escapeSvgAttr } from '../lib/escapeSvg';
 import type { OurPosition } from '../lib/gpsSource';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { homeCoordsForDistanceFilter } from '../lib/locationTrust';
+import type { HearabilityObservation } from '../lib/map/buildHearabilityCircles';
+import type { MeshCoreNeighborResultLike } from '../lib/map/buildMeasuredRfLinkEdges';
 import { isMapChromeClick } from '../lib/map/isMapChromeClick';
 import {
   applyMapNodeMarkerDensityCap,
@@ -50,11 +52,18 @@ import { buildTraceRouteOverlay } from '../lib/mapTraceRouteOverlay';
 import type { RxPacketEntry } from '../lib/meshcore/meshcoreHookTypes';
 import { meshcoreHwModelIsContactTypeLabel } from '../lib/meshcoreUtils';
 import { NODE_BADGE_PATHS } from '../lib/nodeIcons';
-import { getNodeStatus, haversineDistanceKm } from '../lib/nodeStatus';
+import { effectiveLastHeardMs, getNodeStatus, haversineDistanceKm } from '../lib/nodeStatus';
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import type { MeshcomRawPacketEntry, MeshtasticRawPacketEntry } from '../lib/rawPacketLogConstants';
 import { routeWeightToColor, routeWeightToStroke } from '../lib/routeWeightUtils';
-import type { IdentityId, MeshNode, MeshProtocol, MeshWaypoint, NodeAnomaly } from '../lib/types';
+import type {
+  IdentityId,
+  MeshNode,
+  MeshProtocol,
+  MeshWaypoint,
+  NeighborInfoRecord,
+  NodeAnomaly,
+} from '../lib/types';
 import { routingRowToNodeAnomaly } from '../lib/types';
 import { useCoordFormatStore } from '../stores/coordFormatStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
@@ -70,8 +79,10 @@ import { ensureLoRaMapPanelStyles } from './map/leafletMapControls';
 import { LiveTrafficWindowSlot } from './map/LiveTrafficWindowSlot';
 import { MAP_CHIP_CLASS, MAP_CONTROL_CLASS } from './map/mapControlClasses';
 import { MapLayerRow } from './map/MapLayerControl';
+import { MeasuredRfLinksLayer } from './map/MeasuredRfLinksLayer';
 import { MeshMapShell } from './map/MeshMapShell';
 import { TakContactsLayer } from './map/takContactsLayer';
+import { WatchedNodesGlanceChrome } from './map/WatchedNodesGlanceChrome';
 import { WaypointEditorDialog } from './map/WaypointEditorDialog';
 import { useToast } from './Toast';
 import { buttonClassName } from './ui/Button';
@@ -484,6 +495,20 @@ function LoRaMapLayerRows({
   const setSensorMetric = useMapLayerStore((s) => s.setSensorMetric);
   const showTakContacts = useMapLayerStore((s) => s.showTakContacts);
   const setShowTakContacts = useMapLayerStore((s) => s.setShowTakContacts);
+  const showMeasuredRfLinks = useMapLayerStore((s) => s.showMeasuredRfLinks);
+  const setShowMeasuredRfLinks = useMapLayerStore((s) => s.setShowMeasuredRfLinks);
+  const showBusyPaths = useMapLayerStore((s) => s.showBusyPaths);
+  const setShowBusyPaths = useMapLayerStore((s) => s.setShowBusyPaths);
+  const showHearability = useMapLayerStore((s) => s.showHearability);
+  const setShowHearability = useMapLayerStore((s) => s.setShowHearability);
+  const showWhoCanHearMe = useMapLayerStore((s) => s.showWhoCanHearMe);
+  const setShowWhoCanHearMe = useMapLayerStore((s) => s.setShowWhoCanHearMe);
+  const showAlertSectors = useMapLayerStore((s) => s.showAlertSectors);
+  const setShowAlertSectors = useMapLayerStore((s) => s.setShowAlertSectors);
+  const crisisMode = useMapLayerStore((s) => s.crisisMode);
+  const setCrisisMode = useMapLayerStore((s) => s.setCrisisMode);
+  const measuredRfMaxAgeHours = useMapLayerStore((s) => s.measuredRfMaxAgeHours);
+  const setMeasuredRfMaxAgeHours = useMapLayerStore((s) => s.setMeasuredRfMaxAgeHours);
   const showPaths = usePositionHistoryStore((s) => s.showPaths);
   const setShowPaths = usePositionHistoryStore((s) => s.setShowPaths);
   const anomalyHalosEnabled = useDiagnosticsStore((s) => s.anomalyHalosEnabled);
@@ -493,18 +518,30 @@ function LoRaMapLayerRows({
 
   return (
     <>
-      <MapLayerRow label={t('mapPanel.layerNodes')} checked={showNodes} onChange={setShowNodes} />
-      <MapLayerRow label={t('mapPanel.layerPaths')} checked={showPaths} onChange={setShowPaths} />
+      <MapLayerRow
+        label={t('mapPanel.layerNodes')}
+        checked={showNodes}
+        onChange={setShowNodes}
+        title={t('mapPanel.layerNodesHint')}
+      />
+      <MapLayerRow
+        label={t('mapPanel.layerPaths')}
+        checked={showPaths}
+        onChange={setShowPaths}
+        title={t('mapPanel.layerPathsHint')}
+      />
       <MapLayerRow
         label={t('mapPanel.layerWaypoints')}
         checked={showWaypoints}
         onChange={setShowWaypoints}
+        title={t('mapPanel.layerWaypointsHint')}
       />
       {takSupported ? (
         <MapLayerRow
           label={t('mapPanel.layerTakContacts')}
           checked={showTakContacts}
           onChange={setShowTakContacts}
+          title={t('mapPanel.layerTakContactsHint')}
         />
       ) : null}
       {sensorsSupported ? (
@@ -512,11 +549,13 @@ function LoRaMapLayerRows({
           label={t('sensorLayer.layer')}
           checked={showSensors}
           onChange={setShowSensors}
+          title={t('sensorLayer.layerHint')}
         />
       ) : null}
       {sensorsSupported && showSensors ? (
         <select
           aria-label={t('sensorLayer.metricSelectAria')}
+          title={t('sensorLayer.metricSelectHint')}
           className={`${SELECT_BOX_SM_CLASS} w-full`}
           value={sensorMetric}
           onChange={(e) => {
@@ -539,17 +578,74 @@ function LoRaMapLayerRows({
           label={t('mapPanel.layerRouteWeights')}
           checked={showRouteWeights}
           onChange={onToggleRouteWeights}
+          title={t('mapPanel.layerRouteWeightsHint')}
         />
       ) : null}
+      <MapLayerRow
+        label={t('mapPanel.layerMeasuredRfLinks')}
+        checked={showMeasuredRfLinks}
+        onChange={setShowMeasuredRfLinks}
+        title={t('mapPanel.layerMeasuredRfLinksHint')}
+      />
+      {showMeasuredRfLinks ? (
+        <select
+          aria-label={t('mapPanel.measuredRfAgeAria')}
+          title={t('mapPanel.measuredRfAgeHint')}
+          className={`${SELECT_BOX_SM_CLASS} w-full`}
+          value={measuredRfMaxAgeHours == null ? 'all' : String(measuredRfMaxAgeHours)}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === 'all') setMeasuredRfMaxAgeHours(null);
+            else setMeasuredRfMaxAgeHours(Number(v));
+          }}
+        >
+          <option value="all">{t('mapPanel.measuredRfAgeAll')}</option>
+          <option value="1">{t('mapPanel.measuredRfAge1h')}</option>
+          <option value="6">{t('mapPanel.measuredRfAge6h')}</option>
+          <option value="24">{t('mapPanel.measuredRfAge24h')}</option>
+        </select>
+      ) : null}
+      <MapLayerRow
+        label={t('mapPanel.layerBusyPaths')}
+        checked={showBusyPaths}
+        onChange={setShowBusyPaths}
+        title={t('mapPanel.layerBusyPathsHint')}
+      />
+      <MapLayerRow
+        label={t('mapPanel.layerHearability')}
+        checked={showHearability}
+        onChange={setShowHearability}
+        title={t('mapPanel.hearabilityHint')}
+      />
+      <MapLayerRow
+        label={t('mapPanel.layerWhoCanHearMe')}
+        checked={showWhoCanHearMe}
+        onChange={setShowWhoCanHearMe}
+        title={t('mapPanel.layerWhoCanHearMeHint')}
+      />
+      <MapLayerRow
+        label={t('mapPanel.layerAlertSectors')}
+        checked={showAlertSectors}
+        onChange={setShowAlertSectors}
+        title={t('mapPanel.layerAlertSectorsHint')}
+      />
+      <MapLayerRow
+        label={t('mapPanel.layerCrisisMode')}
+        checked={crisisMode}
+        onChange={setCrisisMode}
+        title={t('mapPanel.layerCrisisModeHint')}
+      />
       <MapLayerRow
         label={t('mapPanel.layerAnomalyHalos')}
         checked={anomalyHalosEnabled}
         onChange={setAnomalyHalosEnabled}
+        title={t('mapPanel.layerAnomalyHalosHint')}
       />
       <MapLayerRow
         label={t('mapPanel.layerCongestionHalos')}
         checked={congestionHalosEnabled}
         onChange={setCongestionHalosEnabled}
+        title={t('mapPanel.layerCongestionHalosHint')}
       />
     </>
   );
@@ -592,6 +688,10 @@ export interface MapPanelProps {
   meshtasticPackets?: readonly MeshtasticRawPacketEntry[];
   meshcomPackets?: readonly MeshcomRawPacketEntry[];
   pubKeyByNodeId?: ReadonlyMap<number, Uint8Array>;
+  /** Meshtastic NeighborInfo by reporter for measured RF links. */
+  neighborInfo?: ReadonlyMap<number, NeighborInfoRecord>;
+  /** MeshCore on-demand neighbor pages by queried node id. */
+  meshcoreNeighbors?: ReadonlyMap<number, MeshCoreNeighborResultLike>;
 }
 
 function selfFallbackNames(
@@ -725,6 +825,11 @@ function OverviewMapPanel({
   showMapsDocs = true,
   onSendPositionOnAir,
   active = true,
+  neighborInfo,
+  meshcoreNeighbors,
+  meshcorePackets,
+  meshtasticPackets,
+  meshcomPackets,
 }: MapPanelProps & { showMapsDocs?: boolean }) {
   const { t } = useTranslation();
   const [sendPosBusy, setSendPosBusy] = useState(false);
@@ -1114,6 +1219,14 @@ function OverviewMapPanel({
     ];
   }, [nodesWithStatusAndHaloOffset, selfFallbackNode]);
 
+  /** Same resolved lat/lon as markers — NeighborInfo edges need GPS on both ends. */
+  const measuredRfNodesById = useMemo(() => {
+    const map = new Map<number, MeshNode>();
+    for (const n of nodesWithPosition) map.set(n.node_id, n);
+    if (selfFallbackNode) map.set(selfFallbackNode.node_id, selfFallbackNode);
+    return map;
+  }, [nodesWithPosition, selfFallbackNode]);
+
   const positions = useMemo<[number, number][]>(() => {
     const base = nodesToRender.map((n) => [n.latitude!, n.longitude!] as [number, number]);
     if (selfFallbackNode) base.push([selfFallbackNode.latitude!, selfFallbackNode.longitude!]);
@@ -1176,6 +1289,99 @@ function OverviewMapPanel({
 
   const denseMapMarkers = nodesToRender.length > 200;
   const mapMarkersHidden = Math.max(0, nodesWithPosition.length - nodesToRender.length);
+  const unplottedCount = useMemo(() => {
+    let count = 0;
+    for (const n of nodes.values()) {
+      const tracked = latestPositionHistoryPoint(positionHistory.get(n.node_id));
+      const resolved =
+        n.node_id === myNodeNum && ourPosition?.source === 'static'
+          ? { lat: ourPosition.lat, lon: ourPosition.lon }
+          : resolveNodeMapPosition(n, tracked);
+      if (!resolved) count += 1;
+    }
+    return count;
+  }, [nodes, positionHistory, myNodeNum, ourPosition]);
+  const monitoredNodeIds = useMemo(() => {
+    const ids = nodesWithPosition.map((n) => n.node_id);
+    if (selfFallbackNode) ids.push(selfFallbackNode.node_id);
+    return ids;
+  }, [nodesWithPosition, selfFallbackNode]);
+
+  const plottedNodePositions = useMemo(() => {
+    const out = nodesWithPosition.map((n) => ({
+      nodeId: n.node_id,
+      lat: n.latitude!,
+      lon: n.longitude!,
+      observedAtMs: effectiveLastHeardMs(n.last_heard) || undefined,
+    }));
+    if (selfFallbackNode) {
+      out.push({
+        nodeId: selfFallbackNode.node_id,
+        lat: selfFallbackNode.latitude!,
+        lon: selfFallbackNode.longitude!,
+        observedAtMs: effectiveLastHeardMs(selfFallbackNode.last_heard) || undefined,
+      });
+    }
+    return out;
+  }, [nodesWithPosition, selfFallbackNode]);
+
+  // All-traffic observations for glance daily counts (uncapped session log).
+  const allTrafficObservations = useMemo(() => {
+    const out: { nodeId: number; ts: number }[] = [];
+    for (const p of meshcorePackets ?? []) {
+      if (p.fromNodeId == null) continue;
+      out.push({ nodeId: p.fromNodeId, ts: p.ts });
+    }
+    for (const p of meshtasticPackets ?? []) {
+      if (p.fromNodeId == null) continue;
+      out.push({ nodeId: p.fromNodeId, ts: p.ts });
+    }
+    for (const p of meshcomPackets ?? []) {
+      if (p.fromNodeId == null) continue;
+      out.push({ nodeId: p.fromNodeId, ts: p.ts });
+    }
+    return out;
+  }, [meshcorePackets, meshtasticPackets, meshcomPackets]);
+
+  // Verified local-RX only: exclude MQTT / relayed captures from hearability RSSI/SNR.
+  const hearabilityObservations = useMemo((): HearabilityObservation[] => {
+    const out: HearabilityObservation[] = [];
+    for (const p of meshcorePackets ?? []) {
+      if (p.fromNodeId == null) continue;
+      if (p.source === 'mqtt') continue;
+      if (p.hopCount !== 0) continue;
+      out.push({ nodeId: p.fromNodeId, ts: p.ts, rssi: p.rssi, snr: p.snr });
+    }
+    for (const p of meshtasticPackets ?? []) {
+      if (p.fromNodeId == null) continue;
+      if (p.viaMqtt) continue;
+      if (p.hopsAway != null && p.hopsAway !== 0) continue;
+      out.push({ nodeId: p.fromNodeId, ts: p.ts, rssi: p.rssi, snr: p.snr });
+    }
+    for (const p of meshcomPackets ?? []) {
+      if (p.fromNodeId == null) continue;
+      // Digipeated / server-relayed MeshCom frames are not direct local RX for the origin.
+      if (p.viaServer || p.hopsAway !== 0 || (p.digis?.length ?? 0) > 0) continue;
+      out.push({
+        nodeId: p.fromNodeId,
+        ts: p.ts,
+        rssi: p.rssi ?? undefined,
+        snr: p.snr ?? undefined,
+      });
+    }
+    return out.slice(-500);
+  }, [meshcorePackets, meshtasticPackets, meshcomPackets]);
+  const hotSegments = useMemo(() => {
+    // One busy-path tip per observation; each pair keeps its own observedAt.
+    const out: { key: string; observedAt: number }[] = [];
+    for (const obs of hearabilityObservations) {
+      if (!myNodeNum || obs.nodeId === myNodeNum) continue;
+      const key =
+        myNodeNum < obs.nodeId ? `${myNodeNum}-${obs.nodeId}` : `${obs.nodeId}-${myNodeNum}`;
+      out.push({ key, observedAt: obs.ts });
+    }
+    return out;
+  }, [hearabilityObservations, myNodeNum]);
   useEffect(() => {
     // OverviewMapPanel only mounts / stays interactive while the map is active.
     setDebugSnapshotUiContext({ mapMarkersRendered: nodesToRender.length });
@@ -1223,40 +1429,60 @@ function OverviewMapPanel({
         }}
         hasAnyPositions={positions.length > 0 || !!ourPosition}
         wardriveIdentityId={mapIdentityId}
+        monitoredNodeIds={monitoredNodeIds}
+        plottedNodePositions={plottedNodePositions}
         onLocateMe={onLocateMe}
         onForecastSenderClick={onForecastSenderClick}
         controlsBefore={
-          <div className={MAP_CHIP_CLASS}>
-            <span className="flex items-center gap-1">
-              <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
-              {statusCounts.online}
-            </span>
-            <span className="flex items-center gap-1">
-              <span
-                className="inline-block h-2 w-2 rounded-full"
-                style={{ backgroundColor: overlayColors.stale }}
-              />
-              {statusCounts.stale}
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="bg-ink-700 inline-block h-2 w-2 rounded-full" />
-              {statusCounts.offline}
-            </span>
-            {mapMarkersHidden > 0 ? (
-              <span
-                className="text-muted"
-                title={t('mapPanel.markersDensityCappedTitle', {
-                  shown: nodesToRender.length,
-                  total: nodesWithPosition.length,
-                })}
-              >
-                {t('mapPanel.markersDensityCapped', {
-                  shown: nodesToRender.length,
-                  total: nodesWithPosition.length,
-                })}
+          <>
+            <div className={MAP_CHIP_CLASS}>
+              <span className="flex items-center gap-1">
+                <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
+                {statusCounts.online}
               </span>
-            ) : null}
-          </div>
+              <span className="flex items-center gap-1">
+                <span
+                  className="inline-block h-2 w-2 rounded-full"
+                  style={{ backgroundColor: overlayColors.stale }}
+                />
+                {statusCounts.stale}
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="bg-ink-700 inline-block h-2 w-2 rounded-full" />
+                {statusCounts.offline}
+              </span>
+              {mapMarkersHidden > 0 ? (
+                <span
+                  className="text-muted"
+                  title={t('mapPanel.markersDensityCappedTitle', {
+                    shown: nodesToRender.length,
+                    total: nodesWithPosition.length,
+                  })}
+                >
+                  {t('mapPanel.markersDensityCapped', {
+                    shown: nodesToRender.length,
+                    total: nodesWithPosition.length,
+                  })}
+                </span>
+              ) : null}
+              {unplottedCount > 0 ? (
+                <span
+                  className="text-muted"
+                  aria-label={t('mapPanel.unplottedChipAria', { count: unplottedCount })}
+                  title={t('mapPanel.unplottedChipAria', { count: unplottedCount })}
+                >
+                  {t('mapPanel.unplottedChip', { count: unplottedCount })}
+                </span>
+              ) : null}
+            </div>
+            <WatchedNodesGlanceChrome
+              nodes={nodes}
+              observations={allTrafficObservations}
+              staleThresholdMs={nodeStaleThresholdMs}
+              offlineThresholdMs={nodeOfflineThresholdMs}
+              onNodeClick={onNodeClick}
+            />
+          </>
         }
         controlsAfter={
           <>
@@ -1560,6 +1786,15 @@ function OverviewMapPanel({
             onNodeClick={onNodeClick}
           />
         ) : null}
+        <MeasuredRfLinksLayer
+          nodes={measuredRfNodesById}
+          neighborInfo={neighborInfo}
+          meshcoreNeighbors={meshcoreNeighbors}
+          selfNodeId={myNodeNum}
+          hotSegments={hotSegments}
+          hearabilityObservations={hearabilityObservations}
+          onNodeClick={onNodeClick}
+        />
       </MeshMapShell>
       {/* Outside MeshMapShell so map z-[1000] controls cannot cover the modal. */}
       {waypointEditor && onSendWaypoint ? (

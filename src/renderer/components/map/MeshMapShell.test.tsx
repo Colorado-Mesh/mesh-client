@@ -69,9 +69,12 @@ vi.mock('./MapLeftToolRail', () => ({
   MapLeftToolRail: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="map-left-tool-rail">{children}</div>
   ),
+  MapLeftToolSlot: ({ chrome }: { chrome: React.ReactNode }) => <>{chrome}</>,
 }));
 vi.mock('./TerrainProfileControl', () => ({ TerrainProfileControl: () => null }));
 vi.mock('./SitePlannerControls', () => ({ SitePlannerControls: () => null }));
+vi.mock('./AlertSectorControls', () => ({ AlertSectorControls: () => null }));
+vi.mock('./CrisisModeChrome', () => ({ CrisisModeChrome: () => null }));
 vi.mock('./WardriveMapControls', () => ({ WardriveMapControls: () => null }));
 vi.mock('./TerrainProfileOverlay', () => ({ TerrainProfileOverlay: () => null }));
 vi.mock('./ImportedOverlaysLayer', () => ({ ImportedOverlaysLayer: () => null }));

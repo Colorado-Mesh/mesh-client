@@ -7778,6 +7778,16 @@ function AppContent() {
                                               ? handleMeshcomSendPositionOnAir
                                               : undefined
                                           }
+                                          neighborInfo={
+                                            mapProtocol === 'meshtastic'
+                                              ? asNeighborInfoMap(meshtasticRuntime.neighborInfo)
+                                              : undefined
+                                          }
+                                          meshcoreNeighbors={
+                                            mapProtocol === 'meshcore'
+                                              ? meshcoreRuntime.meshcoreNeighbors
+                                              : undefined
+                                          }
                                         />
                                       );
                                     },

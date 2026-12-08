@@ -193,6 +193,8 @@ describe('secureSecretStorage migrations', () => {
       );
     }
     await initializeSecureSecrets();
+    const { ensureKeyBackupIndexes } = await import('./ensureKeyBackupIndexes');
+    await ensureKeyBackupIndexes();
     const { listMeshcoreKeyBackups } = await import('./meshcoreKeyBackupStorage');
     const { listMeshtasticDmKeyBackups } = await import('./meshtasticDmKeyBackupStorage');
     expect(listMeshcoreKeyBackups()).toMatchObject([{ nodeId: 41, nodeLabel: 'Saved meshcore' }]);

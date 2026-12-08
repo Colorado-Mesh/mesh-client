@@ -20,6 +20,8 @@ Open **Layers** on the Map tab and choose under **Basemap**:
 
 Basemap choice is remembered and shared across **Overview**, **Live traffic** (including its pop-out window), and **Reticulum**. Built-in remotes always go through the privileged `mesh-tiles:` protocol; the renderer never supplies a host for them.
 
+**Auto day/night** (Layers → Basemap) keeps OSM tiles on the shared `osm` view-cache and toggles dark CSS styling by local clock (day ≈ 07:00–19:00). It does **not** flip the stored basemap id between `osm` and `dark` (those ids use separate cache paths). Choosing a non-OSM basemap turns auto off.
+
 ---
 
 ## Layers and overlays
@@ -36,6 +38,14 @@ Under **Overlays** you can toggle:
 - **Sensors** — temperature / humidity / pressure from telemetry
 - **TAK units** — contacts from the local TAK gateway and remote relay
 - Diagnostic **Route weights**, **Anomaly halos**, and **Congestion halos** when those engines have data
+- **Measured RF links** — NeighborInfo / MeshCore neighbours / MeshCom mheard SNR edges, plus 0-hop self→peer SNR when NeighborInfo is empty (optional age window; weak links dashed; both ends need map GPS)
+- **Busy paths** — recent local RX activity thickened on matching edges
+- **RX hearability** — measured RSSI/SNR circles from local packets (not DEM coverage)
+- **Who can hear me** — peers that list your radio in NeighborInfo / MeshCore neighbours / MeshCom mheard; display-only, no TX probe (local 0-hop RX is not treated as peer reception)
+- **Alert sectors** — client-side circle sectors with enter/exit log (distinct from Meshtastic waypoint geofence fields)
+- **Crisis mode** — high-contrast incident-focused chrome and a local crisis note log (no radio settings change)
+
+An **unplotted** chip shows how many heard nodes lack map coordinates. **My nodes** opens a watched-nodes glance (online/quiet + session packets since local midnight). Quiet/return desktop notifications stay separate.
 
 Overlays are vector layers drawn on top of the basemap. If nodes have latitude/longitude from RF, MQTT, SQLite, or your session, markers and trails can still render when the basemap is blank or only partly cached.
 
@@ -53,7 +63,9 @@ Under **Imported overlays** you can load a **local** GeoJSON, KML, or KMZ file o
 
 v1 does **not** fetch remote KML URLs, apply full KML styling, or draw KMZ ground-overlay imagery.
 
-Use **Measure** to click a multi-point distance line on the map (`km` / `mi` total). Use **LOS profile** to pick two endpoints (map clicks or node markers) and plot a terrain cross-section with first Fresnel-zone clearance for 915 / 868 / 433 MHz. Elevation samples come from a cached Open-Meteo lookup, or from offline SRTM tiles if you downloaded them under **Layers → Offline maps → Offline elevation (DEM)**. **Show my location** recenters on your resolved position when one is available.
+Use **Measure** to click a multi-point distance line on the map (`km` / `mi` total). Use **LOS profile** to pick two endpoints (map clicks or node markers) and plot a terrain cross-section with first Fresnel-zone clearance for 915 / 868 / 433 MHz. Elevation samples come from a cached Open-Meteo lookup, or from offline SRTM tiles if you downloaded them under **Layers → Offline maps → Offline elevation (DEM)**. Site planner can toggle **Terrain coverage** for DEM-shadowed footprints (approximate when ground elevation is unknown). **Alert sector** on the left rail places client-watched circles. **Show my location** recenters on your resolved position when one is available.
+
+**Live traffic** (not Overview) includes an always-visible **Replay** scrubber over a session 24h observation buffer; the live window remains the short real-time feed. Replay sits in the Live traffic header chrome and does not require opening Filters. Status chrome also shows packets/min and known-node count. Inspector hop locations can **Watch** / **Unwatch** local radio nodes. Filters include **Chatter** for Beacon/CoreScope events that already carry decoded `messageText` (no Chat store write; CoreScope has no channel-history catch-up).
 
 ---
 

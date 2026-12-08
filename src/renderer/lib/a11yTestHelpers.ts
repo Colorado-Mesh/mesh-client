@@ -18,12 +18,15 @@ const AXE_BG_CLASS_TO_CSS: Record<string, string> = {
   'bg-reticulum-700': '#a16207',
   'bg-orange-700': '#c2410c',
   'bg-orange-800': '#9a3412',
+  'bg-red-950/95': '#450a0af2',
 };
 
 const AXE_TEXT_CLASS_TO_CSS: Record<string, string> = {
   'text-ink-300': '#cdd4e2',
   'text-white': '#ffffff',
   'text-app-bg': '#11151c',
+  'text-red-50': '#fef2f2',
+  'text-red-100/90': '#fee2e2e6',
 };
 
 const DEFAULT_HEX_BY_CSS_VAR: Record<string, string> = Object.fromEntries(

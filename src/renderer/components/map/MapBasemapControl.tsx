@@ -6,7 +6,7 @@ import { isValidMapBasemapId } from '@/renderer/lib/mapBasemapUtils';
 import { useCustomMapSourcesStore } from '@/renderer/stores/customMapSourcesStore';
 import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
 
-import { SELECT_BOX_SM_CLASS } from '../ui/formClasses';
+import { CHECKBOX_CLASS, SELECT_BOX_SM_CLASS } from '../ui/formClasses';
 import { MAP_CONTROL_CLASS, MAP_OVERLAY_PANEL_CLASS } from './mapControlClasses';
 
 /**
@@ -53,6 +53,8 @@ export function MapBasemapSection({
   const { t } = useTranslation();
   const basemapId = useMapLayerStore((s) => s.basemapId);
   const setBasemapId = useMapLayerStore((s) => s.setBasemapId);
+  const basemapAutoDayNight = useMapLayerStore((s) => s.basemapAutoDayNight);
+  const setBasemapAutoDayNight = useMapLayerStore((s) => s.setBasemapAutoDayNight);
   const customSources = useCustomMapSourcesStore((s) => s.sources);
   const ensureCustomSources = useCustomMapSourcesStore((s) => s.ensureLoaded);
 
@@ -91,6 +93,21 @@ export function MapBasemapSection({
           </>
         ) : null}
       </select>
+      <label
+        className="text-muted flex items-center gap-2 text-xs"
+        title={t('mapPanel.basemapAutoDayNightHint')}
+      >
+        <input
+          type="checkbox"
+          className={CHECKBOX_CLASS}
+          aria-label={t('mapPanel.basemapAutoDayNight')}
+          checked={basemapAutoDayNight}
+          onChange={(e) => {
+            setBasemapAutoDayNight(e.target.checked);
+          }}
+        />
+        {t('mapPanel.basemapAutoDayNight')}
+      </label>
     </div>
   );
 }

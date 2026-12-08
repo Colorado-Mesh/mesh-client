@@ -14,6 +14,10 @@ import {
 } from '@/renderer/stores/temperatureUnitStore';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { AlertSectorControls } from './AlertSectorControls';
+import { AlertSectorsLayer, type PlottedNodePosition } from './AlertSectorsLayer';
+import { AlertSectorWatcherHost } from './AlertSectorWatcherHost';
+import { CrisisModeChrome } from './CrisisModeChrome';
 import { IncidentMarkersLayer, MeasureControl, MgrsGridLayer } from './emcommMapLayers';
 import { ImportedOverlaysLayer } from './ImportedOverlaysLayer';
 import {
@@ -125,6 +129,10 @@ export interface MeshMapShellProps {
   wardriveIdentityId?: string | null;
   /** Active map protocol — gates site-planner SF/BW controls. */
   protocol?: MeshProtocol;
+  /** Nodes with GPS on the map — default alert-sector watch list. */
+  monitoredNodeIds?: readonly number[];
+  selectedNodeId?: number | null;
+  plottedNodePositions?: readonly PlottedNodePosition[];
 }
 
 /**
@@ -151,14 +159,19 @@ export function MeshMapShell({
   panelAnchor,
   wardriveIdentityId = null,
   protocol = 'meshtastic',
+  monitoredNodeIds = [],
+  selectedNodeId = null,
+  plottedNodePositions = [],
 }: MeshMapShellProps) {
   const basemapId = useMapLayerStore((s) => s.basemapId);
+  const showAlertSectors = useMapLayerStore((s) => s.showAlertSectors);
   const showIncidents = useMapLayerStore((s) => s.showIncidents);
   const showMgrsGrid = useMapLayerStore((s) => s.showMgrsGrid);
   const showWeatherForecasts = useMapLayerStore((s) => s.showWeatherForecasts);
   const showRadar = useMapLayerStore((s) => s.showRadar);
   const showWeatherTemperature = useMapLayerStore((s) => s.showWeatherTemperature);
   const showWeatherWind = useMapLayerStore((s) => s.showWeatherWind);
+  const crisisMode = useMapLayerStore((s) => s.crisisMode);
   const internetWeatherEnabled = useInternetWeatherStore((s) => s.enabled);
   const radarFrames = useInternetWeatherStore((s) => s.radarFrames);
   const weatherGrid = useInternetWeatherStore((s) => s.grid);
@@ -203,13 +216,17 @@ export function MeshMapShell({
           <MeasureControl />
           <TerrainProfileControl />
           <SitePlannerControls protocol={protocol} />
+          <AlertSectorControls
+            monitoredNodeIds={monitoredNodeIds}
+            selectedNodeId={selectedNodeId}
+          />
           {wardriveIdentityId ? (
             <WardriveMapControls identityId={wardriveIdentityId} protocol={protocol} />
           ) : null}
         </MapLeftToolRail>
         {meshTilesAvailable() && (
           <TileLayer
-            key={basemapId}
+            key={`${basemap.id}:${basemap.tileClassName ?? ''}`}
             url={basemap.url}
             attribution={basemap.attribution}
             className={basemap.tileClassName}
@@ -218,32 +235,37 @@ export function MeshMapShell({
             updateWhenIdle
           />
         )}
-        {internetWeatherEnabled && showRadar && radarFrames ? (
+        {!crisisMode && internetWeatherEnabled && showRadar && radarFrames ? (
           <RadarLayer frames={radarFrames} />
         ) : null}
-        {internetWeatherEnabled && showWeatherTemperature && weatherGrid ? (
+        {!crisisMode && internetWeatherEnabled && showWeatherTemperature && weatherGrid ? (
           <TemperatureLayer grid={weatherGrid} unit={tempUnit} />
         ) : null}
-        {internetWeatherEnabled && showWeatherWind && weatherGrid ? (
+        {!crisisMode && internetWeatherEnabled && showWeatherWind && weatherGrid ? (
           <WindLayer grid={weatherGrid} unit={windUnit} />
         ) : null}
-        {internetWeatherEnabled ? <WeatherPopup /> : null}
-        {showMgrsGrid ? <MgrsGridLayer /> : null}
-        {showWeatherForecasts ? (
+        {!crisisMode && internetWeatherEnabled ? <WeatherPopup /> : null}
+        {showMgrsGrid || crisisMode ? <MgrsGridLayer /> : null}
+        {!crisisMode && showWeatherForecasts ? (
           <WeatherForecastLayer onSenderClick={onForecastSenderClick} />
         ) : null}
         <ImportedOverlaysLayer />
+        {plottedNodePositions.length > 0 ? (
+          <AlertSectorWatcherHost plottedNodes={plottedNodePositions} />
+        ) : null}
+        {showAlertSectors ? <AlertSectorsLayer /> : null}
         {children}
-        {showIncidents ? <IncidentMarkersLayer /> : null}
+        {showIncidents || crisisMode ? <IncidentMarkersLayer /> : null}
       </MapContainer>
 
-      {internetWeatherEnabled ? (
+      {!crisisMode && internetWeatherEnabled ? (
         <div className="absolute bottom-8 left-3 z-[500] flex max-w-sm flex-col items-stretch gap-2">
           <WeatherLegend />
           {showRadar ? <WeatherOverlayBar /> : null}
         </div>
       ) : null}
       <TerrainProfileOverlay />
+      {crisisMode ? <CrisisModeChrome /> : null}
       {overlay}
     </div>
   );

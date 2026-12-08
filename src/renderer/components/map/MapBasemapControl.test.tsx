@@ -85,4 +85,18 @@ describe('MapBasemapControl consistency with MapLayerControl', () => {
         .map((option) => option.getAttribute('value')),
     ).toEqual(['dark', 'osm']);
   });
+
+  it('toggles auto day/night without changing basemapId', async () => {
+    useMapLayerStore.setState({ basemapId: 'dark', basemapAutoDayNight: false });
+    render(<MapBasemapControl />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'mapPanel.layerControlsAria' }));
+      await Promise.resolve();
+    });
+    const auto = screen.getByRole('checkbox', { name: 'mapPanel.basemapAutoDayNight' });
+    expect(auto).not.toBeChecked();
+    fireEvent.click(auto);
+    expect(useMapLayerStore.getState().basemapAutoDayNight).toBe(true);
+    expect(useMapLayerStore.getState().basemapId).toBe('dark');
+  });
 });

@@ -3125,7 +3125,8 @@
         "io": "Impossibile leggere il file.",
         "not_found": "Sovrapposizione non trovata.",
         "quota": "Lo spazio di archiviazione del browser è pieno; rimuovi una sovrapposizione o libera spazio su disco."
-      }
+      },
+      "layerHint": "Mostra o nasconditi questa sovrapposizione vettoriale importata sulla mappa"
     },
     "waypointGeofenceRadiusLabel": "Raggio del geofence (metri, 0 = nessuno)",
     "waypointGeofenceRadiusHint": "Il firmware 2.8+ invia avvisi quando i nodi entrano o escono da questo cerchio.",
@@ -3152,7 +3153,77 @@
     "meshcomSendPositionSent": "Comando di posizione inviato al nodo MeshCom.",
     "meshcomSendPositionFailed": "Impossibile inviare la posizione: {{message}}",
     "markersDensityCapped": "{{shown}} di {{total}}",
-    "markersDensityCappedTitle": "Visualizzazione di {{shown}} di {{total}} nodi posizionati (limite di densità; sé stesso e preferiti mantenuti)"
+    "markersDensityCappedTitle": "Visualizzazione di {{shown}} di {{total}} nodi posizionati (limite di densità; sé stesso e preferiti mantenuti)",
+    "layerMeasuredRfLinks": "Collegamenti RF misurati",
+    "layerBusyPaths": "Percorsi occupati",
+    "layerHearability": "RX sentibilità",
+    "layerAlertSectors": "Settori di allarme",
+    "layerCrisisMode": "Modalità di crisi",
+    "measuredRfAgeAll": "Tutte le età",
+    "measuredRfAge1h": "Ultime 1 ora",
+    "measuredRfAge6h": "Ultime 6 ore",
+    "measuredRfAge24h": "Ultime 24 ore",
+    "measuredRfAgeAria": "Finestra di età di collegamento RF misurata",
+    "unplottedChip": "{{count}} non tramato",
+    "unplottedChipAria": "{{count}} nodi ascoltati senza coordinate di mappa",
+    "crisisBanner": "Modalità di crisi — incidenti evidenziati; impostazioni radio invariate",
+    "crisisBannerAria": "Modalità crisi attiva",
+    "crisisNotePlaceholder": "Aggiungi una nota di crisi...",
+    "crisisNoteAdd": "Aggiungere nota",
+    "crisisNoteAddAria": "Aggiungi la nota di registro di crisi",
+    "crisisExport": "Log di crisi delle esportazioni",
+    "crisisExportAria": "Registro delle crisi delle esportazioni come JSON",
+    "alertSectors": {
+      "button": "Settore alert",
+      "startAria": "Traccia un settore di allerta sulla mappa",
+      "stopAria": "Smettere di disegnare settori di allerta",
+      "hintCircle": "Clicca sulla mappa per posizionare un centro del settore circolare",
+      "panelAria": "Strumenti del settore alert",
+      "exportLog": "Esportazione di registro di avviso",
+      "exportLogAria": "Esportazione alert settore log come CSV",
+      "defaultName": "Settore {{n}}",
+      "sectorLimit": "Limite di allerta del settore raggiunto. Rimuovere un settore per aggiungerne un altro.",
+      "sectorListAria": "Settori di allarme sulla mappa",
+      "removeSectorAria": "Rimuovere settore alert {{name}}"
+    },
+    "hearabilityHint": "Qualità RX misurata da pacchetti locali (non copertura DEM)",
+    "layerNodesHint": "Mostra o nascondi i marcatori dei nodi mesh sulla mappa",
+    "layerPathsHint": "Traccia i recenti percorsi di movimento GPS dalla cronologia delle posizioni",
+    "layerWaypointsHint": "Visualizza Meshtastic waypoints e pin di mappa condivisi",
+    "layerIncidentsHint": "Mostra emcomm / indicatori di incidenti dalla lista degli incidenti",
+    "layerMgrsGridHint": "Sovraporre una griglia di sistema di riferimento a griglia militare per le coordinate di campo",
+    "layerWeatherForecastsHint": "Mostra le aree di previsione del tempo condividete con le maglie dalla rete",
+    "layerTakContactsHint": "Mostra le posizioni di contatto del Team Awareness Kit (TAK) sulla mappa",
+    "layerRouteWeightsHint": "MeshCore linee di peso del percorso da voi verso i contatti (più spessi = percorso migliore)",
+    "layerMeasuredRfLinksHint": "I bordi dei vicini SNR/RSSI da NeighborInfo, MeshCore vicini, MeshCom hanno sentito, o 0-hop diretto SNR; entrambe le estremità hanno bisogno di mappa GPS",
+    "layerBusyPathsHint": "Spessore misurato i bordi RF che trasportano il traffico RX locale recente",
+    "layerAlertSectorsHint": "Disegnare le zone di avviso del cerchio/poligono lato client con la registrazione enter/exit (non cambia le radiogefenze)",
+    "layerCrisisModeHint": "Cromo incidente ad alto contrasto e un registro locale delle note di crisi: non modifica le impostazioni radio o la trasmissione",
+    "measuredRfAgeHint": "Mostra solo i bordi RF misurati ascoltati entro questa finestra di tempo",
+    "basemapAutoDayNight": "Auto giorno/notte",
+    "basemapAutoDayNightHint": "Per le mappe OSM, tenere una cache di piastrelle e cambiare la luce / stile scuro dall'orologio locale (7:00-19:00 giorno). Scegliere una basemap non OSM disattiva questa mappa.",
+    "layerWhoCanHearMe": "Chi può sentirmi",
+    "layerWhoCanHearMeHint": "Mostra i peer che elencano la tua radio come vicino di casa (solo display da NeighborInfo / MeshCore vicini / 0-hop — nessuna sonda di trasmissione)",
+    "watchedGlance": {
+      "chipLabel": "I miei nodi",
+      "chipAria": "Guarda i nodi guardare, {{count}} guarda",
+      "chipHint": "Nodi guardati: stato online / tranquillo e pacchetti ascoltati oggi questa sessione",
+      "panelAria": "Lista dei nodi guardati",
+      "empty": "Ancora nessun nodo osservato. Apri un dettaglio del nodo e tocca Watch.",
+      "quietCount": "{{count}} tranquillo",
+      "packetsToday": "{{count}} oggi",
+      "rowAria": "{{name}}, {{status}}, {{packets}} pacchetti oggi",
+      "status": {
+        "online": "Online",
+        "quiet": "Tranquillo",
+        "offline": "Offline"
+      }
+    },
+    "layerAnomalyHalosHint": "Evidenziando i nodi con instradamento diagnostico o anomalie RF",
+    "layerCongestionHalosHint": "Nodi di evidenziamento con elevato utilizzo del canale o segnali di congestione",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Perché vedi traffico duplicato",
@@ -7926,7 +7997,9 @@
     "valuePm25": "{{value}} µg/m³",
     "valueCo2": "{{value}} ppm",
     "valueLux": "{{value}} lx",
-    "valueWind": "{{value}} m/s"
+    "valueWind": "{{value}} m/s",
+    "layerHint": "Mostra le letture dell'ambiente-sensore come badge di mappa sui nodi che li segnalano",
+    "metricSelectHint": "Quale lettura dell'ambiente mostrare sui badge dei sensori"
   },
   "takContacts": {
     "affiliationFriend": "Simpatico",
@@ -8246,7 +8319,8 @@
       "advert": "Annunci di nodo / posizione",
       "telemetry": "Telemetria",
       "routing": "Routing",
-      "other": "Altro"
+      "other": "Altro",
+      "chatter": "Chettatore"
     },
     "speed": "Riproduzione",
     "speedNormal": "1×",
@@ -8360,7 +8434,19 @@
     "retentionHint": "Il traffico locale in tempo reale mantiene le osservazioni per un minuto. Le acquisizioni più vecchie rimangono nel Monitor → Sniffer.",
     "emptyFeedQuiet": "Nessuna osservazione all'ultimo minuto. I pacchetti più vecchi rimangono nel Monitor → Sniffer.",
     "hopTones": "Tonalità dei salti",
-    "hopTonesHint": "Riproduci un suono delicato per ogni salto animato. Gli hop più brevi hanno un suono più acuto; gli hop più lunghi hanno un suono più grave. Ogni nota dura per tutta la durata del volo di quel salto sulla mappa. Funziona per il traffico locale, Beacon e CoreScope."
+    "hopTonesHint": "Riproduci un suono delicato per ogni salto animato. Gli hop più brevi hanno un suono più acuto; gli hop più lunghi hanno un suono più grave. Ogni nota dura per tutta la durata del volo di quel salto sulla mappa. Funziona per il traffico locale, Beacon e CoreScope.",
+    "scrub": "Replay",
+    "scrubAria": "Scrub storia del traffico in diretta (ultime 24 ore)",
+    "scrubLive": "Live",
+    "scrubTip": "A partire da {{time}}",
+    "rateChip": "{{ppm}}/min · {{nodes}} nodi",
+    "rateChipAria": "{{ppm}} pacchetti al minuto, {{nodes}} nodi conosciuti",
+    "rateChipHint": "Pacchetti nell'ultimo minuto dall'attuale fonte di traffico Live (radio locale o feed regionale), oltre a nodi mappati noti",
+    "watchNode": "Guarda",
+    "unwatchNode": "Unwatch",
+    "watchNodeAria": "Guarda {{name}}",
+    "unwatchNodeAria": "Smetti di guardare {{name}}",
+    "openNodeAria": "Apri {{name}}"
   },
   "meshcoreCompanionCli": {
     "summary": "Impostazioni del dispositivo Companion",
@@ -9285,7 +9371,10 @@
       "thunderstormHail": "Temporale con grandine",
       "thunderstormHeavyHail": "Temporale con forte grandine",
       "unknown": "condizioni sconosciute;"
-    }
+    },
+    "layerRadarHint": "Piastrelle radar di precipitazione per la visualizzazione della mappa corrente",
+    "layerTemperatureHint": "Griglia di temperatura di colore da Open-Meteo per la vista corrente",
+    "layerWindHint": "Sotreposizione del campo di vento da Open-Meteo per la vista corrente"
   },
   "diagnosticAlerts": {
     "title": "Errore di diagnostica",
@@ -9771,7 +9860,11 @@
     "meshcomFixedRf": "Firmware: {{freq}}, SF{{sf}}, {{bw}} kHz",
     "hintHorizon": "Fai clic sulla mappa per aggiungere un sito. I cerchi indicano la portata nello spazio libero, limitata dall'orizzonte radio.",
     "hintPlanPair": "Pianifica collegamento apre un profilo del terreno tra questi due siti.",
-    "hintSelectPair": "Seleziona due siti nell’elenco, poi Pianifica collegamento."
+    "hintSelectPair": "Seleziona due siti nell’elenco, poi Pianifica collegamento.",
+    "terrainCoverage": "Copertura terreno",
+    "terrainCoverageAria": "Toggle poligoni di copertura ombreggiati DEM per i siti",
+    "terrainCoverageApproximate": "Approssimativo (sparse DEM)",
+    "terrainCoverageComputing": "Copertura del terreno di calcolo..."
   },
   "deviceBackup": {
     "exportButton": "Esporta backup del dispositivo…",

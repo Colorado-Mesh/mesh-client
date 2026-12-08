@@ -17,6 +17,7 @@ import { parseStoredJson } from '../lib/parseStoredJson';
 
 interface MapLayerPersisted {
   mapBasemapId?: unknown;
+  mapBasemapAutoDayNight?: unknown;
   mapShowNodes?: unknown;
   mapShowWaypoints?: unknown;
   mapShowMgrsGrid?: unknown;
@@ -28,14 +29,28 @@ interface MapLayerPersisted {
   mapShowRadar?: unknown;
   mapShowWeatherTemperature?: unknown;
   mapShowWeatherWind?: unknown;
+  mapShowMeasuredRfLinks?: unknown;
+  mapShowBusyPaths?: unknown;
+  mapShowHearability?: unknown;
+  mapShowWhoCanHearMe?: unknown;
+  mapShowAlertSectors?: unknown;
+  mapCrisisMode?: unknown;
+  mapMeasuredRfMaxAgeHours?: unknown;
 }
 
 export function readPersistedBoolean(value: unknown, defaultValue: boolean): boolean {
   return typeof value === 'boolean' ? value : defaultValue;
 }
 
+function readPersistedHours(value: unknown, defaultValue: number | null): number | null {
+  if (value === null) return null;
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
+  return defaultValue;
+}
+
 function loadPersisted(): {
   basemapId: MapBasemapId;
+  basemapAutoDayNight: boolean;
   showNodes: boolean;
   showWaypoints: boolean;
   showMgrsGrid: boolean;
@@ -47,6 +62,13 @@ function loadPersisted(): {
   showRadar: boolean;
   showWeatherTemperature: boolean;
   showWeatherWind: boolean;
+  showMeasuredRfLinks: boolean;
+  showBusyPaths: boolean;
+  showHearability: boolean;
+  showWhoCanHearMe: boolean;
+  showAlertSectors: boolean;
+  crisisMode: boolean;
+  measuredRfMaxAgeHours: number | null;
 } {
   const settings = parseStoredJson<MapLayerPersisted>(
     getAppSettingsRaw(),
@@ -57,6 +79,7 @@ function loadPersisted(): {
       settings?.mapBasemapId != null && isValidMapBasemapId(settings.mapBasemapId)
         ? settings.mapBasemapId
         : DEFAULT_MAP_BASEMAP_ID,
+    basemapAutoDayNight: readPersistedBoolean(settings?.mapBasemapAutoDayNight, false),
     showNodes: readPersistedBoolean(settings?.mapShowNodes, true),
     showWaypoints: readPersistedBoolean(settings?.mapShowWaypoints, true),
     showMgrsGrid: readPersistedBoolean(settings?.mapShowMgrsGrid, false),
@@ -70,11 +93,20 @@ function loadPersisted(): {
     showRadar: readPersistedBoolean(settings?.mapShowRadar, false),
     showWeatherTemperature: readPersistedBoolean(settings?.mapShowWeatherTemperature, false),
     showWeatherWind: readPersistedBoolean(settings?.mapShowWeatherWind, false),
+    showMeasuredRfLinks: readPersistedBoolean(settings?.mapShowMeasuredRfLinks, false),
+    showBusyPaths: readPersistedBoolean(settings?.mapShowBusyPaths, false),
+    showHearability: readPersistedBoolean(settings?.mapShowHearability, false),
+    showWhoCanHearMe: readPersistedBoolean(settings?.mapShowWhoCanHearMe, false),
+    showAlertSectors: readPersistedBoolean(settings?.mapShowAlertSectors, true),
+    crisisMode: readPersistedBoolean(settings?.mapCrisisMode, false),
+    measuredRfMaxAgeHours: readPersistedHours(settings?.mapMeasuredRfMaxAgeHours, null),
   };
 }
 
 export interface MapLayerState {
   basemapId: MapBasemapId;
+  /** When true, OSM-family maps keep osm tile cache and toggle dark CSS by local clock. */
+  basemapAutoDayNight: boolean;
   showNodes: boolean;
   showWaypoints: boolean;
   showMgrsGrid: boolean;
@@ -86,8 +118,18 @@ export interface MapLayerState {
   showRadar: boolean;
   showWeatherTemperature: boolean;
   showWeatherWind: boolean;
+  showMeasuredRfLinks: boolean;
+  showBusyPaths: boolean;
+  showHearability: boolean;
+  showWhoCanHearMe: boolean;
+  showAlertSectors: boolean;
+  /** High-contrast crisis chrome; forces incidents on. No RF side effects. */
+  crisisMode: boolean;
+  /** Hours window for measured RF edges; null = no age filter. */
+  measuredRfMaxAgeHours: number | null;
   layersPanelOpen: boolean;
   setBasemapId: (id: MapBasemapId) => void;
+  setBasemapAutoDayNight: (enabled: boolean) => void;
   setShowNodes: (enabled: boolean) => void;
   setShowWaypoints: (enabled: boolean) => void;
   setShowMgrsGrid: (enabled: boolean) => void;
@@ -99,6 +141,13 @@ export interface MapLayerState {
   setShowRadar: (enabled: boolean) => void;
   setShowWeatherTemperature: (enabled: boolean) => void;
   setShowWeatherWind: (enabled: boolean) => void;
+  setShowMeasuredRfLinks: (enabled: boolean) => void;
+  setShowBusyPaths: (enabled: boolean) => void;
+  setShowHearability: (enabled: boolean) => void;
+  setShowWhoCanHearMe: (enabled: boolean) => void;
+  setShowAlertSectors: (enabled: boolean) => void;
+  setCrisisMode: (enabled: boolean) => void;
+  setMeasuredRfMaxAgeHours: (hours: number | null) => void;
   setLayersPanelOpen: (open: boolean) => void;
   hydrateFromDatabase: () => Promise<void>;
 }
@@ -115,6 +164,7 @@ function persistBasemapToDatabase(basemapId: MapBasemapId): void {
 
 export const useMapLayerStore = create<MapLayerState>((set, get) => ({
   basemapId: initial.basemapId,
+  basemapAutoDayNight: initial.basemapAutoDayNight,
   showNodes: initial.showNodes,
   showWaypoints: initial.showWaypoints,
   showMgrsGrid: initial.showMgrsGrid,
@@ -126,11 +176,33 @@ export const useMapLayerStore = create<MapLayerState>((set, get) => ({
   showRadar: initial.showRadar,
   showWeatherTemperature: initial.showWeatherTemperature,
   showWeatherWind: initial.showWeatherWind,
+  showMeasuredRfLinks: initial.showMeasuredRfLinks,
+  showBusyPaths: initial.showBusyPaths,
+  showHearability: initial.showHearability,
+  showWhoCanHearMe: initial.showWhoCanHearMe,
+  showAlertSectors: initial.showAlertSectors,
+  crisisMode: initial.crisisMode,
+  measuredRfMaxAgeHours: initial.measuredRfMaxAgeHours,
   layersPanelOpen: false,
   setBasemapId: (basemapId) => {
     mergeAppSetting('mapBasemapId', basemapId, 'mapLayerStore setBasemapId');
     persistBasemapToDatabase(basemapId);
+    // Non-OSM / custom picks win over auto day/night presentation.
+    const clearAuto = basemapId !== 'osm' && basemapId !== 'dark';
+    if (clearAuto && get().basemapAutoDayNight) {
+      mergeAppSetting('mapBasemapAutoDayNight', false, 'mapLayerStore setBasemapId clearAuto');
+      set({ basemapId, basemapAutoDayNight: false });
+      return;
+    }
     set({ basemapId });
+  },
+  setBasemapAutoDayNight: (basemapAutoDayNight) => {
+    mergeAppSetting(
+      'mapBasemapAutoDayNight',
+      basemapAutoDayNight,
+      'mapLayerStore setBasemapAutoDayNight',
+    );
+    set({ basemapAutoDayNight });
   },
   setShowNodes: (showNodes) => {
     mergeAppSetting('mapShowNodes', showNodes, 'mapLayerStore setShowNodes');
@@ -184,6 +256,47 @@ export const useMapLayerStore = create<MapLayerState>((set, get) => ({
     mergeAppSetting('mapShowWeatherWind', showWeatherWind, 'mapLayerStore setShowWeatherWind');
     set({ showWeatherWind });
   },
+  setShowMeasuredRfLinks: (showMeasuredRfLinks) => {
+    mergeAppSetting(
+      'mapShowMeasuredRfLinks',
+      showMeasuredRfLinks,
+      'mapLayerStore setShowMeasuredRfLinks',
+    );
+    set({ showMeasuredRfLinks });
+  },
+  setShowBusyPaths: (showBusyPaths) => {
+    mergeAppSetting('mapShowBusyPaths', showBusyPaths, 'mapLayerStore setShowBusyPaths');
+    set({ showBusyPaths });
+  },
+  setShowHearability: (showHearability) => {
+    mergeAppSetting('mapShowHearability', showHearability, 'mapLayerStore setShowHearability');
+    set({ showHearability });
+  },
+  setShowWhoCanHearMe: (showWhoCanHearMe) => {
+    mergeAppSetting('mapShowWhoCanHearMe', showWhoCanHearMe, 'mapLayerStore setShowWhoCanHearMe');
+    set({ showWhoCanHearMe });
+  },
+  setShowAlertSectors: (showAlertSectors) => {
+    mergeAppSetting('mapShowAlertSectors', showAlertSectors, 'mapLayerStore setShowAlertSectors');
+    set({ showAlertSectors });
+  },
+  setCrisisMode: (crisisMode) => {
+    mergeAppSetting('mapCrisisMode', crisisMode, 'mapLayerStore setCrisisMode');
+    if (crisisMode) {
+      mergeAppSetting('mapShowIncidents', true, 'mapLayerStore setCrisisMode incidents');
+      set({ crisisMode, showIncidents: true });
+      return;
+    }
+    set({ crisisMode });
+  },
+  setMeasuredRfMaxAgeHours: (measuredRfMaxAgeHours) => {
+    mergeAppSetting(
+      'mapMeasuredRfMaxAgeHours',
+      measuredRfMaxAgeHours,
+      'mapLayerStore setMeasuredRfMaxAgeHours',
+    );
+    set({ measuredRfMaxAgeHours });
+  },
   setLayersPanelOpen: (layersPanelOpen) => {
     set({ layersPanelOpen });
   },
@@ -213,13 +326,21 @@ if (typeof window !== 'undefined') {
       e.newValue ?? getAppSettingsRaw(),
       'mapLayerStore storage sync',
     );
+    const patch: Partial<MapLayerState> = {};
     const next = settings?.mapBasemapId;
     if (
       next != null &&
       isValidMapBasemapId(next) &&
       useMapLayerStore.getState().basemapId !== next
     ) {
-      useMapLayerStore.setState({ basemapId: next });
+      patch.basemapId = next;
     }
+    if (typeof settings?.mapBasemapAutoDayNight === 'boolean') {
+      const auto = settings.mapBasemapAutoDayNight;
+      if (useMapLayerStore.getState().basemapAutoDayNight !== auto) {
+        patch.basemapAutoDayNight = auto;
+      }
+    }
+    if (Object.keys(patch).length > 0) useMapLayerStore.setState(patch);
   });
 }
