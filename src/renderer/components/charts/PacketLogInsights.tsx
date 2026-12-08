@@ -8,6 +8,8 @@ import {
   SNR_HISTOGRAM_BUCKETS,
   useChartTheme,
 } from '@/renderer/lib/charts';
+import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
+import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 
 import { PersistedCollapsible } from '../ui/PersistedCollapsible';
 import { ChartFrame } from './ChartFrame';
@@ -27,6 +29,7 @@ export interface PacketLogInsightsProps {
 /** Compact charts for the Sniffer / packet-log insights rail. */
 export function PacketLogInsights({ packets }: PacketLogInsightsProps) {
   const { t } = useTranslation();
+  const use24Hour = useTimeFormatStore((s) => s.use24HourTime);
   const { theme, tooltip, tick } = useChartTheme();
 
   const rateData = useMemo(() => {
@@ -37,9 +40,9 @@ export function PacketLogInsights({ packets }: PacketLogInsightsProps) {
     return buckets.slice(-60).map((b) => ({
       t: b.t,
       count: b.count,
-      label: new Date(b.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      label: formatDisplayTime(b.t, { use24Hour }),
     }));
-  }, [packets]);
+  }, [packets, use24Hour]);
 
   const snrValues = useMemo(
     () =>
@@ -93,6 +96,7 @@ export function PacketLogInsights({ packets }: PacketLogInsightsProps) {
           buckets={HOP_HISTOGRAM_BUCKETS}
           ariaLabel={t('charts.packetHopsAria')}
           xlabel={t('charts.packetHopsTitle')}
+          valueName={t('charts.packetCount')}
           size="compact"
           color={theme.warning}
         />
@@ -103,7 +107,8 @@ export function PacketLogInsights({ packets }: PacketLogInsightsProps) {
           values={snrValues}
           buckets={SNR_HISTOGRAM_BUCKETS}
           ariaLabel={t('charts.packetSignalAria')}
-          xlabel="SNR"
+          xlabel={t('charts.snr')}
+          valueName={t('charts.packetCount')}
           size="compact"
           color={theme.success}
         />

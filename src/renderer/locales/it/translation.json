@@ -10153,6 +10153,7 @@
     "mqttProtocolRateTitle": "MQTT pubblica il tasso (tutti i broker)",
     "insightsHiddenHint": "I grafici sono nascosti. Utilizzare i grafici Mostra per aprire la guida di insight.",
     "pieLegendAria": "Leggenda del grafico",
-    "pieOther": "Altro"
+    "pieOther": "Altro",
+    "peerCount": "i pari"
   }
 }

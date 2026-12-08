@@ -10153,6 +10153,7 @@
     "mqttProtocolRateTitle": "MQTT 게시율(모든 브로커)",
     "insightsHiddenHint": "차트가 숨겨져 있습니다. Show 차트를 사용하여 통찰력 레일을 엽니다.",
     "pieLegendAria": "차트 전설",
-    "pieOther": "다른"
+    "pieOther": "다른",
+    "peerCount": "피어스"
   }
 }

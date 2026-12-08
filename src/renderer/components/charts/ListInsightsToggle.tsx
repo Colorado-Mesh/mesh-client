@@ -17,6 +17,7 @@ export function ListInsightsToggle() {
       size="sm"
       // Secondary when charts are hidden so the control is easier to find in dense list headers.
       variant={railVisible ? 'ghost' : 'secondary'}
+      data-list-insights-toggle=""
       aria-label={t('charts.insightsToggleAria')}
       aria-pressed={railVisible}
       title={

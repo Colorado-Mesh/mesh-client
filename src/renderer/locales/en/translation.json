@@ -637,6 +637,7 @@
   "charts": {
     "empty": "No data to chart yet",
     "nodeCount": "Nodes",
+    "peerCount": "Peers",
     "packetCount": "Packets",
     "insightsToggle": "Show charts",
     "insightsToggleHide": "Hide charts",

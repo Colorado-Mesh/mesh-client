@@ -761,7 +761,8 @@ describe('NodeListPanel import contacts', () => {
         mode="meshcore"
       />,
     );
-    expect(screen.getByText('Removing 12 of 349…')).toBeInTheDocument();
+    const progress = screen.getByText('Removing 12 of 349…');
+    expect(progress.closest('[role="status"]')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Offload' })).not.toBeInTheDocument();
   });

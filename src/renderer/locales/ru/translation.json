@@ -10305,6 +10305,7 @@
     "mqttProtocolRateTitle": "MQTT Опубликовать курс (все брокеры)",
     "insightsHiddenHint": "Графики скрыты. Используйте графики Show, чтобы открыть интейлинго-рельс.",
     "pieLegendAria": "Легенда чарта",
-    "pieOther": "Прочее"
+    "pieOther": "Прочее",
+    "peerCount": "Пэнерс"
   }
 }

@@ -573,17 +573,10 @@ html[data-reduce-motion='true'] [data-chat-message-flash] {
 }
 
 /*
- * List insights rail: dock only when the host can spare ~w-72 / 45%. Below ~640px (Nomad's
- * ConversationLayout list column is 288px; phone Nodes/Peers are ~375px) hide the docked rail
- * without clearing Show charts — it returns when the container is wide enough again.
+ * List insights: below ~640px the host cannot spare a docked rail (Nomad's 288px list column,
+ * phone Nodes/Peers). JS unmounts the rail; hide the Show/Hide charts control so it cannot flip
+ * a preference with nothing visible changing.
  */
-[data-list-insights-host] {
-  container-type: inline-size;
-  container-name: list-insights;
-}
-
-@container list-insights (max-width: 639px) {
-  [data-list-insights] {
-    display: none;
-  }
+[data-list-insights-host][data-list-insights-narrow] [data-list-insights-toggle] {
+  display: none;
 }

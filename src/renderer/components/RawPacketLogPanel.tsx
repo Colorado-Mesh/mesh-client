@@ -1109,9 +1109,10 @@ export default function RawPacketLogPanel(props: Props) {
     onClear();
   }, [onClear]);
 
+  // Charts follow the visible table: paused snapshot + active filters, not the live unfiltered feed.
   const insightPackets = useMemo(
     () =>
-      packets.map((p) => {
+      filtered.map((p) => {
         if (variant === 'meshcore') {
           const row = p as RxPacketEntry;
           return { t: row.ts, snr: row.snr, rssi: row.rssi, hops: row.hopCount };
@@ -1130,7 +1131,7 @@ export default function RawPacketLogPanel(props: Props) {
           hops: row.hopsAway ?? row.hops,
         };
       }),
-    [packets, variant],
+    [filtered, variant],
   );
 
   return (

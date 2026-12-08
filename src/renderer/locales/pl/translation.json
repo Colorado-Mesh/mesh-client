@@ -10303,6 +10303,7 @@
     "mqttProtocolRateTitle": "MQTT publikuj kurs (wszyscy brokerzy)",
     "insightsHiddenHint": "Wykresy są ukryte. Użyj wykresów Pokaż, aby otworzyć kolej insightów.",
     "pieLegendAria": "Legenda wykresu",
-    "pieOther": "Inne"
+    "pieOther": "Inne",
+    "peerCount": "Peers"
   }
 }

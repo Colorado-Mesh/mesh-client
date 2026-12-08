@@ -10159,6 +10159,7 @@
     "mqttProtocolRateTitle": "MQTT tingkat publikasi (semua broker)",
     "insightsHiddenHint": "Grafik disembunyikan. Gunakan grafik Show untuk membuka rel wawasan.",
     "pieLegendAria": "Legenda bagan",
-    "pieOther": "Lainnya"
+    "pieOther": "Lainnya",
+    "peerCount": "Peers"
   }
 }

@@ -10154,6 +10154,7 @@
     "mqttProtocolRateTitle": "MQTT yayın oranı (tüm brokerler)",
     "insightsHiddenHint": "Grafikler gizli. İçgörü raylarını açmak için Show çizelgelerini kullanın.",
     "pieLegendAria": "Grafik efsanesi",
-    "pieOther": "Bir diğer"
+    "pieOther": "Bir diğer",
+    "peerCount": "Akciler"
   }
 }

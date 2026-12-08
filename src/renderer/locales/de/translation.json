@@ -10152,6 +10152,7 @@
     "mqttProtocolRateTitle": "MQTT Veröffentlichungsrate (alle Broker)",
     "insightsHiddenHint": "Die Charts sind ausgeblendet. Verwenden Sie Show-Diagramme, um die Insights Rail zu öffnen.",
     "pieLegendAria": "Chart-Legende",
-    "pieOther": "Andere"
+    "pieOther": "Andere",
+    "peerCount": "Peers"
   }
 }

@@ -10153,6 +10153,7 @@
     "mqttProtocolRateTitle": "MQTT publicatiepercentage (alle makelaars)",
     "insightsHiddenHint": "Grafieken zijn verborgen. Gebruik Show-grafieken om de insights rail te openen.",
     "pieLegendAria": "Grafieklegende",
-    "pieOther": "Andere"
+    "pieOther": "Andere",
+    "peerCount": "Peers"
   }
 }

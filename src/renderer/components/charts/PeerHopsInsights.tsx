@@ -46,6 +46,7 @@ export function PeerHopsInsights({ hops, mediums = [] }: PeerHopsInsightsProps) 
           buckets={HOP_HISTOGRAM_BUCKETS}
           ariaLabel={t('charts.peerHopsAria')}
           xlabel={t('connectionPanel.reticulumPeers.hops')}
+          valueName={t('charts.peerCount')}
           size="compact"
           color={theme.warning}
         />

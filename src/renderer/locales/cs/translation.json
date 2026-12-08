@@ -10241,6 +10241,7 @@
     "mqttProtocolRateTitle": "MQTT zveřejňují sazbu (všichní makléři)",
     "insightsHiddenHint": "Grafy jsou skryté. Pomocí Ukázat grafy otevřete posouvací lišu.",
     "pieLegendAria": "Legenda grafu",
-    "pieOther": "Ostatní"
+    "pieOther": "Ostatní",
+    "peerCount": "Naléky"
   }
 }

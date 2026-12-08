@@ -38,18 +38,24 @@ function labelOrDash(value: string | null | undefined, fallback: string): string
   return trimmed || fallback;
 }
 
+/**
+ * Build pie slices with unique fills. Head count is capped so every visible slice (including
+ * "Other") gets its own colour from `fills` — no wrapping back to the first series colour.
+ */
 function topPieSlices(
   counts: Map<string, number>,
   fills: readonly string[],
   otherLabel: string,
   fallbackFill: string,
-  max = 8,
 ): { name: string; value: number; fill: string }[] {
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  const head = sorted.slice(0, max);
-  const rest = sorted.slice(max);
+  const colorCount = Math.max(fills.length, 1);
+  const needsOther = sorted.length > colorCount;
+  const headMax = needsOther ? colorCount - 1 : Math.min(sorted.length, colorCount);
+  const head = sorted.slice(0, headMax);
+  const rest = sorted.slice(headMax);
   const otherValue = rest.reduce((sum, [, value]) => sum + value, 0);
-  const fillAt = (i: number) => fills[i % Math.max(fills.length, 1)] ?? fallbackFill;
+  const fillAt = (i: number) => fills[i] ?? fallbackFill;
   const slices = head.map(([name, value], i) => ({
     name,
     value,
@@ -69,8 +75,19 @@ function topPieSlices(
 export function NodeListInsights({ nodes, statusCounts, nowMs }: NodeListInsightsProps) {
   const { t } = useTranslation();
   const { theme, tooltip } = useChartTheme();
+  // Nine distinct fills so role/hw pies never reuse the first colour for a later slice.
   const series = useMemo(
-    () => [theme.accent, theme.success, theme.warning, theme.indigo, theme.muted],
+    () => [
+      theme.accent,
+      theme.success,
+      theme.warning,
+      theme.indigo,
+      theme.danger,
+      theme.muted,
+      theme.ink,
+      '#22d3ee', // cyan-400 — chart series only
+      '#c084fc', // purple-400 — chart series only
+    ],
     [theme],
   );
 

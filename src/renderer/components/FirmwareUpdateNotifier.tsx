@@ -47,27 +47,12 @@ function isUpdateAvailable(
   return semverGt(release.version, firmwareVersion);
 }
 
-/** Only the fields that decide whether a check should run — not transient battery/etc. */
-function firmwareCheckIdentityKey(
-  deviceStateByProtocol: Record<MeshProtocol, DeviceState>,
-  capabilitiesByProtocol: Record<MeshProtocol, ProtocolCapabilities>,
-): string {
-  return REGISTERED_MESH_PROTOCOLS.map((proto) => {
-    const state = deviceStateByProtocol[proto];
-    const capabilities = capabilitiesByProtocol[proto];
-    return [
-      proto,
-      state.status,
-      state.firmwareVersion ?? '',
-      capabilities.hasFirmwareUpdateCheck ? '1' : '0',
-    ].join(':');
-  }).join('|');
-}
-
-function firmwareStatusKey(deviceStateByProtocol: Record<MeshProtocol, DeviceState>): string {
-  return REGISTERED_MESH_PROTOCOLS.map(
-    (proto) => `${proto}:${deviceStateByProtocol[proto].status}`,
-  ).join('|');
+function protocolCheckKey(state: DeviceState, capabilities: ProtocolCapabilities): string {
+  return [
+    state.status,
+    state.firmwareVersion ?? '',
+    capabilities.hasFirmwareUpdateCheck ? '1' : '0',
+  ].join(':');
 }
 
 export interface FirmwareUpdateNotifierProps {
@@ -90,19 +75,39 @@ export function FirmwareUpdateNotifier({
   // One latch per protocol. A shared boolean let MeshCore's toast suppress Meshtastic's.
   const toastShownRef = useRef<Partial<Record<MeshProtocol, boolean>>>({});
   const lastResultRef = useRef<Partial<Record<MeshProtocol, FirmwareCheckResult>>>({});
+  const lastCheckKeyRef = useRef<Partial<Record<MeshProtocol, string>>>({});
+  const checkGenRef = useRef<Partial<Record<MeshProtocol, number>>>({});
+  const activeProtocolRef = useRef(activeProtocol);
+  const mountedRef = useRef(true);
 
-  const checkKey = useMemo(
-    () => firmwareCheckIdentityKey(deviceStateByProtocol, capabilitiesByProtocol),
+  // Joined string so battery/etc. DeviceState churn does not re-fire when identity fields are unchanged.
+  const checkKeysJoined = useMemo(
+    () =>
+      REGISTERED_MESH_PROTOCOLS.map((proto) =>
+        protocolCheckKey(deviceStateByProtocol[proto], capabilitiesByProtocol[proto]),
+      ).join('|'),
     [deviceStateByProtocol, capabilitiesByProtocol],
   );
   const statusKey = useMemo(
-    () => firmwareStatusKey(deviceStateByProtocol),
+    () =>
+      REGISTERED_MESH_PROTOCOLS.map(
+        (proto) => `${proto}:${deviceStateByProtocol[proto].status}`,
+      ).join('|'),
     [deviceStateByProtocol],
   );
 
   useEffect(() => {
-    let cancelled = false;
-    // Closure matches this checkKey render — do not depend on the full DeviceState object.
+    activeProtocolRef.current = activeProtocol;
+  }, [activeProtocol]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const states = deviceStateByProtocol;
     const caps = capabilitiesByProtocol;
 
@@ -113,8 +118,9 @@ export function FirmwareUpdateNotifier({
 
     const maybeToast = (proto: MeshProtocol, result: FirmwareCheckResult) => {
       const latestVersion = result.latestVersion;
+      // Read active protocol at completion time so a mid-flight switch does not toast the old radio.
       if (
-        proto !== activeProtocol ||
+        proto !== activeProtocolRef.current ||
         result.phase !== 'update-available' ||
         !latestVersion ||
         toastShownRef.current[proto] ||
@@ -141,13 +147,14 @@ export function FirmwareUpdateNotifier({
         return;
       }
 
+      const gen = (checkGenRef.current[proto] = (checkGenRef.current[proto] ?? 0) + 1);
       // Keep an existing update-available badge while a re-check is in flight.
       if (lastResultRef.current[proto]?.phase !== 'update-available') {
         report(proto, { phase: 'checking' });
       }
       try {
         const release = await selectByProtocol(fetchLatestReleaseByProtocol, proto)();
-        if (cancelled) return;
+        if (!mountedRef.current || checkGenRef.current[proto] !== gen) return;
         const updateAvailable = isUpdateAvailable(capabilities, firmwareVersion, release);
         const result: FirmwareCheckResult = updateAvailable
           ? {
@@ -163,8 +170,8 @@ export function FirmwareUpdateNotifier({
         report(proto, result);
         maybeToast(proto, result);
       } catch (err: unknown) {
-        if (cancelled) {
-          // catch-no-log-ok unmounted before fetch settled
+        if (!mountedRef.current || checkGenRef.current[proto] !== gen) {
+          // catch-no-log-ok superseded or unmounted before fetch settled
           return;
         }
         const log = isFirmwareCheckTimeoutError(err) ? console.debug : console.warn;
@@ -179,16 +186,18 @@ export function FirmwareUpdateNotifier({
       }
     };
 
-    for (const proto of REGISTERED_MESH_PROTOCOLS) {
+    const checkKeys = checkKeysJoined.split('|');
+    for (let i = 0; i < REGISTERED_MESH_PROTOCOLS.length; i++) {
+      const proto = REGISTERED_MESH_PROTOCOLS[i];
+      const key = checkKeys[i];
+      if (proto == null || key == null) continue;
+      if (lastCheckKeyRef.current[proto] === key) continue;
+      lastCheckKeyRef.current[proto] = key;
       void checkProtocol(proto);
     }
-
-    return () => {
-      cancelled = true;
-    };
-    // Switching radios toasts from lastResultRef below — do not re-fetch on activeProtocol alone.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- checkKey is the stable identity
-  }, [checkKey, onResult, addToast, t]);
+    // Per-protocol keys: a status change on one radio does not re-fetch the others.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- checkKeysJoined is the stable identity
+  }, [checkKeysJoined, onResult, addToast, t]);
 
   // When the user switches radios, toast for the newly active protocol if we already know an update.
   useEffect(() => {

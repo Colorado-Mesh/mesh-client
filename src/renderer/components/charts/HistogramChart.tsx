@@ -11,6 +11,8 @@ export interface HistogramChartProps {
   buckets: HistogramBucketDef[];
   ariaLabel: string;
   xlabel: string;
+  /** Tooltip series name (defaults to `charts.nodeCount` for node/fleet histograms). */
+  valueName?: string;
   color?: string;
   size?: ChartFrameSize;
   emptyMessage?: string;
@@ -24,6 +26,7 @@ export function HistogramChart({
   buckets,
   ariaLabel,
   xlabel,
+  valueName,
   color,
   size = 'default',
   emptyMessage,
@@ -34,6 +37,7 @@ export function HistogramChart({
   const { theme, tooltip, tick } = useChartTheme();
   const data = useMemo(() => buildHistogram(values, buckets), [values, buckets]);
   const empty = values.length === 0 || data.every((d) => d.count === 0);
+  const seriesName = valueName ?? t('charts.nodeCount');
 
   return (
     <ChartFrame
@@ -58,7 +62,7 @@ export function HistogramChart({
           }}
         />
         <YAxis tick={tick} allowDecimals={false} width={32} />
-        <Tooltip {...tooltip} formatter={(value) => [value as number, t('charts.nodeCount')]} />
+        <Tooltip {...tooltip} formatter={(value) => [value as number, seriesName]} />
         <Bar dataKey="count" fill={color ?? theme.accent} radius={[3, 3, 0, 0]} />
       </BarChart>
     </ChartFrame>

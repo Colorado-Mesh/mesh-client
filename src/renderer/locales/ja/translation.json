@@ -10154,6 +10154,7 @@
     "mqttProtocolRateTitle": "MQTT 発行レート(すべてのブローカー)",
     "insightsHiddenHint": "チャートは非表示です。表示チャートを使用してインサイトレールを開きます。",
     "pieLegendAria": "図表伝説",
-    "pieOther": "その他"
+    "pieOther": "その他",
+    "peerCount": "ピア"
   }
 }

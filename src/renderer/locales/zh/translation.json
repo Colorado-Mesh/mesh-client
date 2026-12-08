@@ -10153,6 +10153,7 @@
     "mqttProtocolRateTitle": "MQTT 发布率(所有经纪商)",
     "insightsHiddenHint": "图表被隐藏了。使用显示图表来打开洞察栏。",
     "pieLegendAria": "图表传说",
-    "pieOther": "其他"
+    "pieOther": "其他",
+    "peerCount": "同行"
   }
 }

@@ -1,7 +1,10 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useListInsightsStore } from '@/renderer/stores/listInsightsStore';
+
+/** Hosts narrower than this cannot spare the docked rail (Nomad list column, phone widths). */
+export const LIST_INSIGHTS_DOCK_MIN_WIDTH_PX = 640;
 
 export interface ListWithInsightsProps {
   list: ReactNode;
@@ -27,10 +30,35 @@ export function ListWithInsights({
 }: ListWithInsightsProps) {
   const { t } = useTranslation();
   const railVisible = useListInsightsStore((s) => s.railVisible);
-  const docked = railVisible && !detailPaneOpen;
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const update = (width: number) => {
+      setNarrow(width > 0 && width < LIST_INSIGHTS_DOCK_MIN_WIDTH_PX);
+    };
+    update(el.getBoundingClientRect().width);
+    const ro = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? 0;
+      update(width);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+    };
+  }, []);
+
+  const docked = railVisible && !detailPaneOpen && !narrow;
 
   return (
-    <div data-list-insights-host="" className="relative flex h-full min-h-0 w-full min-w-0 gap-0">
+    <div
+      ref={hostRef}
+      data-list-insights-host=""
+      data-list-insights-narrow={narrow ? '' : undefined}
+      className="relative flex h-full min-h-0 w-full min-w-0 gap-0"
+    >
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">{list}</div>
       {docked ? (
         <aside

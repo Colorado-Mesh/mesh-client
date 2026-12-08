@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -214,8 +214,10 @@ describe('ReticulumPeerListPanel', () => {
       <ReticulumPeerListPanel isConnected={false} onPeerClick={vi.fn()} onSendMessage={vi.fn()} />,
     );
 
-    // Row badge + path-medium legend both name the medium.
-    expect(screen.getAllByText('TCP').length).toBeGreaterThanOrEqual(1);
+    // Hop cell badge (not the insights pie legend) names the active path medium.
+    const peerRow = screen.getByRole('button', { name: /Alpha Peer/ }).closest('tr');
+    expect(peerRow).not.toBeNull();
+    expect(within(peerRow as HTMLElement).getByText('TCP')).toBeTruthy();
   });
 
   it('opens a peer from its name button and marks the one shown in the pane', async () => {
