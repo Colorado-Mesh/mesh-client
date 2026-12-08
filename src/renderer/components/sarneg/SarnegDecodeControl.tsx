@@ -67,7 +67,7 @@ export function SarnegDecodeControl({
     <div className="mt-1 flex flex-col gap-0.5">
       <button
         type="button"
-        className="text-2xs text-left text-red-300 underline-offset-2 hover:text-red-200 hover:underline"
+        className="text-2xs text-left text-cyan-300/90 underline-offset-2 hover:underline"
         aria-label={
           open
             ? t('chatPanel.sarnegHideDecode')
@@ -104,7 +104,7 @@ export function SarnegDecodeControl({
       </button>
       {open && decoded != null ? (
         <>
-          <p className="text-2xs font-normal whitespace-pre-wrap text-red-200/90">{decoded}</p>
+          <p className="text-2xs text-ink-100 whitespace-pre-wrap">{decoded}</p>
           <SarnegDecodedMapButton decodedText={decoded} sardotOrigin={sardotOrigin} />
         </>
       ) : null}

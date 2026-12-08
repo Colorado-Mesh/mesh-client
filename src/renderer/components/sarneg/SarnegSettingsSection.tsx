@@ -110,7 +110,7 @@ export function SarnegSettingsSection({
   const disabled = isLicensed;
 
   return (
-    <SettingsCollapsible title={t('sarneg.section.title')} defaultOpen={false}>
+    <SettingsCollapsible title={t('sarneg.section.title')} defaultOpen={false} variant="danger">
       <p className="text-muted text-xs leading-relaxed">{t('sarneg.section.hint')}</p>
 
       <details className="border-ink-700/60 bg-ink-950/40 rounded-lg border">
