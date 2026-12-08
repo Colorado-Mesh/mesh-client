@@ -36,8 +36,10 @@ import {
 } from '@/shared/sitePlanner/terrainCoveragePolygon';
 import type { SitePlannerSite } from '@/shared/sitePlanner/types';
 
-const SITE_DEM_RAY_COUNT = 8;
+/** Match computeTerrainCoveragePolygon default ray count so samples cover query bearings. */
+const SITE_DEM_RAY_COUNT = 24;
 const SITE_DEM_SAMPLE_COUNT = 16;
+const SITE_COVERAGE_RAY_COUNT = 24;
 
 function elevSampleKey(lat: number, lon: number): string {
   return `${lat.toFixed(4)},${lon.toFixed(4)}`;
@@ -178,23 +180,31 @@ export function SitePlannerControls({
     };
   }, [terrainCoverage, sites]);
 
+  const terrainElevSamples = useMemo(() => {
+    const samples: { lat: number; lon: number; elev: number }[] = [];
+    for (const [key, elev] of terrainElevByKey) {
+      const [lat, lon] = key.split(',').map(Number);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      samples.push({ lat, lon, elev });
+    }
+    return samples;
+  }, [terrainElevByKey]);
+
   const terrainCoverageBySiteId = useMemo(() => {
     const map = new Map<string, TerrainCoveragePolygonResult>();
     // Until DEM samples load, omit polygons so SitePlannerLayer keeps range-circle fallback.
-    if (!terrainCoverage || terrainElevByKey.size === 0) return map;
+    if (!terrainCoverage || terrainElevSamples.length === 0) return map;
     const elevationAt = (lat: number, lon: number): number | null => {
       const exact = terrainElevByKey.get(elevSampleKey(lat, lon));
       if (exact != null) return exact;
-      // Nearest-neighbor within ~0.01° when sample grid does not hit the exact query point.
+      // Nearest-neighbor on a pre-parsed numeric index (no per-lookup string splits).
       let best: number | null = null;
       let bestDist = Number.POSITIVE_INFINITY;
-      for (const [key, elev] of terrainElevByKey) {
-        const [sLat, sLon] = key.split(',').map(Number);
-        if (!Number.isFinite(sLat) || !Number.isFinite(sLon)) continue;
-        const d = (sLat - lat) ** 2 + (sLon - lon) ** 2;
+      for (const sample of terrainElevSamples) {
+        const d = (sample.lat - lat) ** 2 + (sample.lon - lon) ** 2;
         if (d < bestDist) {
           bestDist = d;
-          best = elev;
+          best = sample.elev;
         }
       }
       return bestDist <= 0.0002 ? best : null;
@@ -210,12 +220,12 @@ export function SitePlannerControls({
           maxRangeM,
         },
         elevationAt,
-        { rayCount: 24 },
+        { rayCount: SITE_COVERAGE_RAY_COUNT },
       );
       map.set(site.id, result);
     }
     return map;
-  }, [terrainCoverage, terrainElevByKey, sites]);
+  }, [terrainCoverage, terrainElevByKey, terrainElevSamples, sites]);
   const defaults = useSitePlannerStore((s) => s.defaultsByProtocol[protocol]);
   const setDefaults = useSitePlannerStore((s) => s.setDefaults);
   const addSite = useSitePlannerStore((s) => s.addSite);

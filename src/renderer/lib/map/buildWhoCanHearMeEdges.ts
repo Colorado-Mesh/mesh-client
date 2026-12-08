@@ -132,24 +132,8 @@ export function buildWhoCanHearMeEdges(input: BuildWhoCanHearMeEdgesInput): Meas
     }
   }
 
-  // 0-hop stations the local radio heard: peer is adjacent; treat as hearability toward self.
-  for (const node of input.nodes.values()) {
-    if (node.node_id === selfId) continue;
-    if (node.hops_away !== 0) continue;
-    if (node.heard_via_mqtt_only) continue;
-    if (!Number.isFinite(node.snr)) continue;
-    if (!nodeHasDisplayablePosition(node)) continue;
-    pushPeerHeardSelf(
-      directed,
-      node.node_id,
-      selfId,
-      node.snr,
-      node.last_heard,
-      input.nodes,
-      nowMs,
-      maxAgeHours,
-    );
-  }
+  // Do not infer "peer can hear me" from local 0-hop RX — that only proves we heard them.
+  // Who-can-hear-me requires peer-reported NeighborInfo / MeshCore / MeshCom evidence above.
 
   const merged = mergeDirectedRfEdges(directed);
   if (merged.length <= maxEdges) return merged;

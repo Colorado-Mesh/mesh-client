@@ -51,8 +51,10 @@ export class AlertSectorWatcher {
     nodeId: number;
     position: LatLon | null;
     nowMs: number;
+    /** When set with a position, advances last-seen only if this observation is newer. */
+    observedAtMs?: number;
   }): AlertSectorAlert[] {
-    const { sector, nodeId, position, nowMs } = opts;
+    const { sector, nodeId, position, nowMs, observedAtMs } = opts;
     if (sector.muted) return [];
     if (!sector.nodeIds.includes(nodeId)) return [];
 
@@ -68,7 +70,7 @@ export class AlertSectorWatcher {
         pendingInside: null,
         pendingCount: 0,
         lastAlertAt: 0,
-        lastSeenAt: nowMs,
+        lastSeenAt: observedAtMs ?? nowMs,
       };
       this.state.set(k, st);
     }
@@ -85,7 +87,8 @@ export class AlertSectorWatcher {
       return alerts;
     }
 
-    st.lastSeenAt = nowMs;
+    const seenAt = observedAtMs != null && Number.isFinite(observedAtMs) ? observedAtMs : nowMs;
+    if (seenAt >= st.lastSeenAt) st.lastSeenAt = seenAt;
     const inside = pointInSector(position, sector.shape, margin);
 
     if (st.inside == null) {

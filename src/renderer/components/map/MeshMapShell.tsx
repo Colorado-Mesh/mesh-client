@@ -16,6 +16,7 @@ import type { MeshProtocol } from '@/shared/meshProtocol';
 
 import { AlertSectorControls } from './AlertSectorControls';
 import { AlertSectorsLayer, type PlottedNodePosition } from './AlertSectorsLayer';
+import { AlertSectorWatcherHost } from './AlertSectorWatcherHost';
 import { CrisisModeChrome } from './CrisisModeChrome';
 import { IncidentMarkersLayer, MeasureControl, MgrsGridLayer } from './emcommMapLayers';
 import { ImportedOverlaysLayer } from './ImportedOverlaysLayer';
@@ -249,7 +250,10 @@ export function MeshMapShell({
           <WeatherForecastLayer onSenderClick={onForecastSenderClick} />
         ) : null}
         <ImportedOverlaysLayer />
-        {showAlertSectors ? <AlertSectorsLayer plottedNodes={plottedNodePositions} /> : null}
+        {plottedNodePositions.length > 0 ? (
+          <AlertSectorWatcherHost plottedNodes={plottedNodePositions} />
+        ) : null}
+        {showAlertSectors ? <AlertSectorsLayer /> : null}
         {children}
         {showIncidents || crisisMode ? <IncidentMarkersLayer /> : null}
       </MapContainer>

@@ -72,25 +72,13 @@ describe('buildWhoCanHearMeEdges', () => {
     expect(edges[0]).toMatchObject({ fromId: peerId, toId: selfId });
   });
 
-  it('includes 0-hop peers with SNR as hear-me evidence', () => {
+  it('does not treat local 0-hop RX as peer hear-me evidence', () => {
     const selfId = 1;
     const peerId = 7;
     const nodes = new Map([
       [selfId, gpsNode(selfId)],
       [peerId, gpsNode(peerId, { hops_away: 0, snr: 6 })],
       [8, gpsNode(8, { hops_away: 2, snr: 6 })],
-    ]);
-    const edges = buildWhoCanHearMeEdges({ nodes, selfNodeId: selfId });
-    expect(edges).toHaveLength(1);
-    expect(edges[0]).toMatchObject({ fromId: peerId, toId: selfId, snr: 6 });
-  });
-
-  it('excludes heard_via_mqtt_only from 0-hop hear-me fallback', () => {
-    const selfId = 1;
-    const peerId = 7;
-    const nodes = new Map([
-      [selfId, gpsNode(selfId)],
-      [peerId, gpsNode(peerId, { hops_away: 0, snr: 6, heard_via_mqtt_only: true })],
     ]);
     expect(buildWhoCanHearMeEdges({ nodes, selfNodeId: selfId })).toHaveLength(0);
   });

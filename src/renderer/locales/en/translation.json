@@ -3613,7 +3613,7 @@
     "basemapAutoDayNight": "Auto day/night",
     "basemapAutoDayNightHint": "For OSM maps, keep one tile cache and switch light/dark styling by local clock (7:00–19:00 day). Choosing a non-OSM basemap turns this off.",
     "layerWhoCanHearMe": "Who can hear me",
-    "layerWhoCanHearMeHint": "Show peers that list your radio as a neighbour (display-only from NeighborInfo / MeshCore neighbours / 0-hop — no transmit probe)",
+    "layerWhoCanHearMeHint": "Show peers that list your radio as a neighbour (display-only from NeighborInfo / MeshCore neighbours / MeshCom mheard — no transmit probe)",
     "watchedGlance": {
       "chipLabel": "My nodes",
       "chipAria": "Watched nodes glance, {{count}} watched",

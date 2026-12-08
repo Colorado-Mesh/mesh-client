@@ -570,6 +570,11 @@ export default function LiveTrafficPanel({
   }, [active, paused, visible, liveEvents.length]);
 
   // Session 24h buffers for Replay — live display caps stay on LIVE_TRAFFIC_MAX_AGE_MS.
+  // Slider step across 24h is OBSERVATION_MAX/1000; selection window must cover that step.
+  const scrubSelectWindowMs = Math.max(
+    LIVE_TRAFFIC_MAX_AGE_MS,
+    Math.ceil(LIVE_TRAFFIC_OBSERVATION_MAX_AGE_MS / 1000),
+  );
   useEffect(() => {
     if (!active) return;
     const now = Date.now();
@@ -581,10 +586,9 @@ export default function LiveTrafficPanel({
         if (seen.has(event.id)) continue;
         seen.add(event.id);
         fresh.push(event);
-        const nodeId = event.points.find((point) => point.nodeId != null)?.nodeId;
-        if (nodeId != null) {
-          ring.push({ id: event.id, ts: event.ts, nodeId }, now);
-        }
+        // Regional Beacon/CoreScope points often have null nodeId — still keep them for Replay.
+        const nodeId = event.points.find((point) => point.nodeId != null)?.nodeId ?? 0;
+        ring.push({ id: event.id, ts: event.ts, nodeId }, now);
       }
       if (fresh.length === 0) {
         ring.prune(now);
@@ -599,8 +603,7 @@ export default function LiveTrafficPanel({
   const observationRows = useMemo((): LiveTrafficObservationRow[] => {
     const rows: LiveTrafficObservationRow[] = [];
     for (const event of eventHistory) {
-      const nodeId = event.points.find((point) => point.nodeId != null)?.nodeId;
-      if (nodeId == null) continue;
+      const nodeId = event.points.find((point) => point.nodeId != null)?.nodeId ?? 0;
       rows.push({ id: event.id, ts: event.ts, nodeId });
     }
     return rows;
@@ -610,10 +613,10 @@ export default function LiveTrafficPanel({
     if (scrubTime == null) return null;
     const tip = clampScrubTime(scrubTime, refreshTime);
     const tipIds = new Set(
-      observationsAsOf(observationRows, tip, LIVE_TRAFFIC_MAX_AGE_MS).map((row) => row.id),
+      observationsAsOf(observationRows, tip, scrubSelectWindowMs).map((row) => row.id),
     );
     return eventHistory.filter((event) => tipIds.has(event.id));
-  }, [scrubTime, eventHistory, observationRows, refreshTime]);
+  }, [scrubTime, eventHistory, observationRows, refreshTime, scrubSelectWindowMs]);
 
   const events =
     scrubTime != null && scrubbedEvents != null

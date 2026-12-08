@@ -52,7 +52,7 @@ import { buildTraceRouteOverlay } from '../lib/mapTraceRouteOverlay';
 import type { RxPacketEntry } from '../lib/meshcore/meshcoreHookTypes';
 import { meshcoreHwModelIsContactTypeLabel } from '../lib/meshcoreUtils';
 import { NODE_BADGE_PATHS } from '../lib/nodeIcons';
-import { getNodeStatus, haversineDistanceKm } from '../lib/nodeStatus';
+import { effectiveLastHeardMs, getNodeStatus, haversineDistanceKm } from '../lib/nodeStatus';
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import type { MeshcomRawPacketEntry, MeshtasticRawPacketEntry } from '../lib/rawPacketLogConstants';
 import { routeWeightToColor, routeWeightToStroke } from '../lib/routeWeightUtils';
@@ -1312,12 +1312,14 @@ function OverviewMapPanel({
       nodeId: n.node_id,
       lat: n.latitude!,
       lon: n.longitude!,
+      observedAtMs: effectiveLastHeardMs(n.last_heard) || undefined,
     }));
     if (selfFallbackNode) {
       out.push({
         nodeId: selfFallbackNode.node_id,
         lat: selfFallbackNode.latitude!,
         lon: selfFallbackNode.longitude!,
+        observedAtMs: effectiveLastHeardMs(selfFallbackNode.last_heard) || undefined,
       });
     }
     return out;

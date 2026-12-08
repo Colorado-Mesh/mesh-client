@@ -41,7 +41,7 @@ Under **Overlays** you can toggle:
 - **Measured RF links** — NeighborInfo / MeshCore neighbours / MeshCom mheard SNR edges, plus 0-hop self→peer SNR when NeighborInfo is empty (optional age window; weak links dashed; both ends need map GPS)
 - **Busy paths** — recent local RX activity thickened on matching edges
 - **RX hearability** — measured RSSI/SNR circles from local packets (not DEM coverage)
-- **Who can hear me** — peers that list your radio in NeighborInfo / MeshCore neighbours / MeshCom mheard (or 0-hop SNR); display-only, no TX probe
+- **Who can hear me** — peers that list your radio in NeighborInfo / MeshCore neighbours / MeshCom mheard; display-only, no TX probe (local 0-hop RX is not treated as peer reception)
 - **Alert sectors** — client-side circle sectors with enter/exit log (distinct from Meshtastic waypoint geofence fields)
 - **Crisis mode** — high-contrast incident-focused chrome and a local crisis note log (no radio settings change)
 
