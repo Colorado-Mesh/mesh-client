@@ -167,17 +167,16 @@ test('Direct only resends a lost status on the same route and never floods', asy
 
   const before = radio.events.length;
   await startRequest(page, 'Request status', 'none');
+  // Two receipt-floor waits (~15s each) plus settle/SENT overhead can exceed 60s on macOS/Windows CI.
+  await expect
+    .poll(() => trace(radio.events.slice(before)), {
+      timeout: 120_000,
+      message: `Direct only never finished two lost status attempts: ${trace(radio.events.slice(before)).join(', ')}`,
+    })
+    .toEqual(['status:direct', 'lost:direct', 'status:direct', 'lost:direct']);
   await page.getByRole('button', { name: `More actions for ${radio.repeaterName}` }).click();
-  await expect(page.getByRole('menuitem', { name: 'Request status' })).toContainText(/error/i, {
-    timeout: 60_000,
-  });
+  await expect(page.getByRole('menuitem', { name: 'Request status' })).toContainText(/error/i);
   await page.keyboard.press('Escape');
-  expect(trace(radio.events.slice(before))).toEqual([
-    'status:direct',
-    'lost:direct',
-    'status:direct',
-    'lost:direct',
-  ]);
   expect(radio.getContactPathLen()).toBe(0);
 });
 

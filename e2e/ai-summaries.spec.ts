@@ -102,6 +102,11 @@ test.describe('AI conversation summaries', () => {
       await section.getByRole('button', { name: 'Save configuration', exact: true }).click();
       await expect(section.getByRole('status')).toContainText('Configuration saved');
       await openChat(launched);
+      // Opening Chat near the bottom marks the seeded lines read, so "All unread" is empty.
+      // Use a fixed hour window so Catch up still collects the SQLite-seeded channel messages.
+      await launched.page
+        .getByRole('combobox', { name: 'Summary range', exact: true })
+        .selectOption('1');
       await launched.page.getByRole('button', { name: 'Catch up', exact: true }).click();
       const card = launched.page.getByRole('region', { name: 'Catch up', exact: true });
       await expect(card).toContainText('Alice brings batteries');
