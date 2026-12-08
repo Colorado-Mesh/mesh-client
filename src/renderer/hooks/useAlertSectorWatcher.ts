@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import type { LatLon } from '@/renderer/lib/map/alertSectorGeometry';
 import { AlertSectorWatcher } from '@/renderer/lib/map/alertSectorWatcher';
+import { ALERT_SECTOR_WATCH_NODE_CAP } from '@/renderer/lib/map/defaultAlertSectorNodeIds';
 import { useAlertSectorStore } from '@/renderer/stores/alertSectorStore';
 
 export interface PlottedNodePosition {
@@ -13,6 +14,12 @@ export interface PlottedNodePosition {
 }
 
 const LOSS_EVAL_INTERVAL_MS = 30_000;
+
+function cappedWatchNodeIds(nodeIds: readonly number[]): readonly number[] {
+  return nodeIds.length <= ALERT_SECTOR_WATCH_NODE_CAP
+    ? nodeIds
+    : nodeIds.slice(0, ALERT_SECTOR_WATCH_NODE_CAP);
+}
 
 function positionMap(
   nodes: readonly PlottedNodePosition[],
@@ -51,7 +58,7 @@ export function useAlertSectorWatcher(plottedNodes: readonly PlottedNodePosition
     const now = Date.now();
     const batch: ReturnType<AlertSectorWatcher['update']> = [];
     for (const sector of activeSectors) {
-      for (const nodeId of sector.nodeIds) {
+      for (const nodeId of cappedWatchNodeIds(sector.nodeIds)) {
         const row = byId.get(nodeId);
         if (!row) continue;
         batch.push(
@@ -79,7 +86,7 @@ export function useAlertSectorWatcher(plottedNodes: readonly PlottedNodePosition
       const now = Date.now();
       const batch: ReturnType<AlertSectorWatcher['update']> = [];
       for (const sector of activeSectors) {
-        for (const nodeId of sector.nodeIds) {
+        for (const nodeId of cappedWatchNodeIds(sector.nodeIds)) {
           if (!plottedIds.has(nodeId)) continue;
           batch.push(
             ...watcher.update({

@@ -2,9 +2,16 @@ import { create } from 'zustand';
 
 import type { AlertSectorShape } from '@/renderer/lib/map/alertSectorGeometry';
 import type { AlertSectorAlert } from '@/renderer/lib/map/alertSectorWatcher';
+import { ALERT_SECTOR_WATCH_NODE_CAP } from '@/renderer/lib/map/defaultAlertSectorNodeIds';
 
 const ALERT_SECTOR_MAX_COUNT = 32;
 const ALERT_SECTOR_LOG_MAX = 500;
+
+function cappedSectorNodeIds(nodeIds: readonly number[]): number[] {
+  return nodeIds.length <= ALERT_SECTOR_WATCH_NODE_CAP
+    ? [...nodeIds]
+    : nodeIds.slice(0, ALERT_SECTOR_WATCH_NODE_CAP);
+}
 
 export interface AlertSector {
   id: string;
@@ -56,7 +63,7 @@ export const useAlertSectorStore = create<AlertSectorState>((set, get) => ({
       id,
       name: partial.name,
       shape: partial.shape,
-      nodeIds: [...partial.nodeIds],
+      nodeIds: cappedSectorNodeIds(partial.nodeIds),
       muted: partial.muted ?? false,
       visible: partial.visible ?? true,
     };
@@ -78,7 +85,9 @@ export const useAlertSectorStore = create<AlertSectorState>((set, get) => ({
   },
   setNodeIds: (id, nodeIds) => {
     set((s) => ({
-      sectors: s.sectors.map((x) => (x.id === id ? { ...x, nodeIds: [...nodeIds] } : x)),
+      sectors: s.sectors.map((x) =>
+        x.id === id ? { ...x, nodeIds: cappedSectorNodeIds(nodeIds) } : x,
+      ),
     }));
   },
   appendLog: (alerts) => {

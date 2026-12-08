@@ -37,9 +37,20 @@ interface NodeWatchState {
 
 export class AlertSectorWatcher {
   private readonly state = new Map<string, NodeWatchState>();
+  /** Cache Set membership for a sector's nodeIds array (avoids O(n) includes per update). */
+  private readonly nodeIdSets = new WeakMap<readonly number[], ReadonlySet<number>>();
 
   private key(sectorId: string, nodeId: number): string {
     return `${sectorId}:${nodeId}`;
+  }
+
+  private watchesNode(nodeIds: readonly number[], nodeId: number): boolean {
+    let set = this.nodeIdSets.get(nodeIds);
+    if (!set) {
+      set = new Set(nodeIds);
+      this.nodeIdSets.set(nodeIds, set);
+    }
+    return set.has(nodeId);
   }
 
   /**
@@ -56,7 +67,7 @@ export class AlertSectorWatcher {
   }): AlertSectorAlert[] {
     const { sector, nodeId, position, nowMs, observedAtMs } = opts;
     if (sector.muted) return [];
-    if (!sector.nodeIds.includes(nodeId)) return [];
+    if (!this.watchesNode(sector.nodeIds, nodeId)) return [];
 
     const debounce = Math.max(1, sector.debounceSamples ?? 2);
     const minInterval = sector.minAlertIntervalMs ?? 30_000;

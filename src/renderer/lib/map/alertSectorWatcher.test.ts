@@ -110,4 +110,29 @@ describe('AlertSectorWatcher', () => {
     });
     expect(loss[0]?.kind).toBe('loss');
   });
+
+  it('rejects unmonitored nodes and stays linear over large watch lists', () => {
+    const nodeIds = Array.from({ length: 8_000 }, (_, i) => i + 1);
+    const largeSector = { ...sector, nodeIds, debounceSamples: 1, minAlertIntervalMs: 0 };
+    const w = new AlertSectorWatcher();
+    const now = 1_000_000;
+    for (const nodeId of nodeIds) {
+      expect(
+        w.update({
+          sector: largeSector,
+          nodeId,
+          position: { lat: 41, lon: -105 },
+          nowMs: now,
+        }),
+      ).toEqual([]);
+    }
+    expect(
+      w.update({
+        sector: largeSector,
+        nodeId: 99_999,
+        position: { lat: 40, lon: -105 },
+        nowMs: now,
+      }),
+    ).toEqual([]);
+  });
 });
