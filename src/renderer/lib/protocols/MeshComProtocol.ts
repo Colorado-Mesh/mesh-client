@@ -9,7 +9,7 @@ import {
   MESHCOM_BLE_MH_TYPE,
   parseMeshcomBleFrames,
 } from '../meshcom/meshcomBleFrame';
-import { registerMeshcomCallsign } from '../meshcom/meshcomCallRegistry';
+import { meshcomCallForNodeId, registerMeshcomCallsign } from '../meshcom/meshcomCallRegistry';
 import { normalizeMeshcomCallsign, parseMeshcomSrcPath } from '../meshcom/meshcomCallsign';
 import {
   meshcomDestinationIsForNode,
@@ -462,7 +462,10 @@ function resolveDestinationCallsign(handle: MeshComDeviceHandle, opts: SendMessa
   // DM peer wins over a stale positive GRC channelIndex (Chat keeps the last group pill
   // when opening a DM tab).
   if (opts.destination != null && opts.destination !== 0xffffffff) {
-    const known = handle.callsignByNodeId.get(opts.destination);
+    // The connection's map holds only stations heard since connect. After a restart the
+    // app-wide registry, filled from saved history, still knows a DM peer.
+    const known =
+      handle.callsignByNodeId.get(opts.destination) ?? meshcomCallForNodeId(opts.destination);
     if (known) return known;
     throw new Error(
       `meshcom sendMessage: unknown destination nodeId ${opts.destination} (no callsign mapping)`,
