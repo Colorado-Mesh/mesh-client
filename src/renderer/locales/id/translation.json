@@ -10269,6 +10269,7 @@
     "offline": "Offline",
     "traceSnrTitle": "Trace SNR oleh hop",
     "traceSnrAria": "SNR untuk setiap hop pada jejak terbaru",
+    "rooms": "Ruangan",
     "pathReliabilityTitle": "Keandalan jalur",
     "pathReliabilityAria": "Tingkat keberhasilan dengan jalur yang disimpan",
     "pathLatencyTitle": "Waktu perjalanan jalan",

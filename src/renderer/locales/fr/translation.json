@@ -10263,6 +10263,7 @@
     "offline": "Hors ligne",
     "traceSnrTitle": "Trace SNR par hop",
     "traceSnrAria": "SNR pour chaque saut sur la dernière trace",
+    "rooms": "Salles",
     "pathReliabilityTitle": "Fiabilité des chemins",
     "pathReliabilityAria": "Taux de réussite par chemin stocké",
     "pathLatencyTitle": "Temps de voyage de chemin",

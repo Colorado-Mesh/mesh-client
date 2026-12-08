@@ -7,10 +7,11 @@ vi.mock('electron', () => ({
 }));
 
 vi.mock('fs', () => ({
-  default: { writeFileSync: vi.fn(), renameSync: vi.fn(), rmSync: vi.fn() },
+  default: { writeFileSync: vi.fn(), renameSync: vi.fn(), rmSync: vi.fn(), chmodSync: vi.fn() },
   writeFileSync: vi.fn(),
   renameSync: vi.fn(),
   rmSync: vi.fn(),
+  chmodSync: vi.fn(),
 }));
 
 vi.mock('os', () => ({
@@ -96,11 +97,13 @@ describe('generateDataPackage', () => {
     expect(vi.mocked(fs.writeFileSync)).toHaveBeenCalledWith(
       '/tmp/test-tak/tak-package.zip.tmp',
       expect.any(Buffer),
+      { mode: 0o600 },
     );
     expect(vi.mocked(fs.renameSync)).toHaveBeenCalledWith(
       '/tmp/test-tak/tak-package.zip.tmp',
       '/tmp/test-tak/tak-package.zip',
     );
+    expect(vi.mocked(fs.chmodSync)).toHaveBeenCalledWith('/tmp/test-tak/tak-package.zip', 0o600);
   });
 
   it('calls shell.showItemInFolder with the output path', async () => {

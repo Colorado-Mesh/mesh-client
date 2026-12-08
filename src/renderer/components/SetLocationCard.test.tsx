@@ -106,6 +106,30 @@ describe('SetLocationCard', () => {
     expect(onLocationChanged).toHaveBeenCalledTimes(1);
   });
 
+  it('needsConfirm: Yes keeps flags that were already saved', () => {
+    saveNewLocation({
+      name: 'Home',
+      lat: 39.7392,
+      lon: -104.9903,
+      fixed: true,
+      preferOverDevice: true,
+    });
+    render(
+      <SetLocationCard
+        ourPosition={{ lat: 39.7392, lon: -104.9903, source: 'static' }}
+        trust="needsConfirm"
+        variant="startup"
+      />,
+    );
+    expect(screen.getByLabelText(/doesn't move \(don't ask each launch\)/i)).toBeChecked();
+    expect(screen.getByLabelText(/Always use this location over radio GPS/i)).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, still at Home' }));
+    expect(getActiveSavedLocation()).toMatchObject({
+      fixed: true,
+      preferOverDevice: true,
+    });
+  });
+
   it('needsConfirm: Yes with checkboxes persists fixed and preferOverDevice', () => {
     const home = saveNewLocation({ name: 'Home', lat: 39.7392, lon: -104.9903 });
     render(

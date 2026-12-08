@@ -33,6 +33,8 @@ interface NodeWatchState {
   pendingCount: number;
   lastAlertAt: number;
   lastSeenAt: number;
+  /** Loss already logged for this gap; a new position sample clears it. */
+  lossLatched: boolean;
 }
 
 export class AlertSectorWatcher {
@@ -82,6 +84,7 @@ export class AlertSectorWatcher {
         pendingCount: 0,
         lastAlertAt: 0,
         lastSeenAt: observedAtMs ?? nowMs,
+        lossLatched: false,
       };
       this.state.set(k, st);
     }
@@ -89,14 +92,14 @@ export class AlertSectorWatcher {
     const alerts: AlertSectorAlert[] = [];
 
     if (position == null) {
-      if (st.lastSeenAt > 0 && nowMs - st.lastSeenAt >= lossAfter) {
-        if (nowMs - st.lastAlertAt >= minInterval) {
-          st.lastAlertAt = nowMs;
-          alerts.push({ sectorId: sector.id, nodeId, kind: 'loss', at: nowMs });
-        }
+      if (!st.lossLatched && st.lastSeenAt > 0 && nowMs - st.lastSeenAt >= lossAfter) {
+        st.lossLatched = true;
+        st.lastAlertAt = nowMs;
+        alerts.push({ sectorId: sector.id, nodeId, kind: 'loss', at: nowMs });
       }
       return alerts;
     }
+    st.lossLatched = false;
 
     const seenAt = observedAtMs != null && Number.isFinite(observedAtMs) ? observedAtMs : nowMs;
     if (seenAt >= st.lastSeenAt) st.lastSeenAt = seenAt;

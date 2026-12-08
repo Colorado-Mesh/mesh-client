@@ -94,8 +94,9 @@ export async function generateDataPackage(
   const outputPath = path.join(app.getPath('userData'), 'tak-package.zip');
   const tmpPath = outputPath + '.tmp';
   try {
-    fs.writeFileSync(tmpPath, buf);
+    fs.writeFileSync(tmpPath, buf, { mode: 0o600 });
     fs.renameSync(tmpPath, outputPath);
+    fs.chmodSync(outputPath, 0o600);
   } catch (e) {
     try {
       fs.rmSync(tmpPath, { force: true });

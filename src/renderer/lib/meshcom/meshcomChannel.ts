@@ -2,7 +2,11 @@
  * MeshCom chat destination → channel index (ALL / GRC group / DM).
  */
 
-import { callsignToNodeId, normalizeMeshcomCallsign } from './meshcomCallsign';
+import {
+  callsignToNodeId,
+  MESHCOM_EXTUDP_DST_MAX_LEN,
+  normalizeMeshcomCallsign,
+} from './meshcomCallsign';
 
 export interface MeshcomDestResolved {
   /** Wire destination: `*`, decimal group id, or callsign. */
@@ -63,7 +67,9 @@ export function meshcomDestinationIsForNode(
   }
   const local = normalizeMeshcomCallsign(opts.operatorCallsign);
   if (!local) return false;
-  return resolved.wireDest === local;
+  // EXTUDP/KISS dst is at most 9 characters; a full callsign can be 11.
+  const wireLocal = local.slice(0, MESHCOM_EXTUDP_DST_MAX_LEN);
+  return resolved.wireDest === local || resolved.wireDest === wireLocal;
 }
 
 /**

@@ -2080,21 +2080,33 @@ function LoraConnectionPanelImpl({
         switch_to_sibling_port: (portText) => {
           const port = clampTcpPort(portText ?? '', 0);
           if (!port) return;
+          // The troubleshooter probed the saved connection, not whatever the form is editing.
+          const last = loadLastConnection(protocol);
+          const savedHost =
+            last &&
+            (last.type === 'http' || last.type === 'tcp' || last.type === 'udp') &&
+            last.httpAddress
+              ? parseTcpAddress(last.httpAddress).host
+              : '';
           if (protocol === 'meshtastic') {
-            const host = parseTcpAddress(connectionType === 'tcp' ? tcpAddress : httpAddress).host;
+            if (!savedHost) return;
             if (port === 80) {
-              setHttpAddress(host);
+              setHttpAddress(savedHost);
               setConnectionType('http');
             } else {
-              setTcpAddress(`${host}:${port}`);
+              setTcpAddress(`${savedHost}:${port}`);
               setConnectionType('tcp');
             }
             return;
           }
+          if (savedHost) setTcpHost(savedHost);
           setTcpPortStr(String(port));
+          if (protocol === 'meshcore' && (last?.type === 'http' || last?.type === 'tcp')) {
+            setConnectionType('http');
+          }
         },
       }),
-    [protocol, handleRePair, connectionType, tcpAddress, httpAddress],
+    [protocol, handleRePair],
   );
 
   const connectSelectedBleDevice = useCallback(

@@ -109,6 +109,27 @@ describe('AlertSectorWatcher', () => {
       nowMs: now + 6000,
     });
     expect(loss[0]?.kind).toBe('loss');
+    expect(
+      w.update({
+        sector,
+        nodeId: 1,
+        position: null,
+        nowMs: now + 40_000,
+      }),
+    ).toEqual([]);
+    w.update({
+      sector,
+      nodeId: 1,
+      position: { lat: 40, lon: -105 },
+      nowMs: now + 41_000,
+    });
+    const again = w.update({
+      sector,
+      nodeId: 1,
+      position: null,
+      nowMs: now + 50_000,
+    });
+    expect(again[0]?.kind).toBe('loss');
   });
 
   it('rejects unmonitored nodes and stays linear over large watch lists', () => {

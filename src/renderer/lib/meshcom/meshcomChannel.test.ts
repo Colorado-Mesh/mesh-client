@@ -56,5 +56,23 @@ describe('meshcomChannel', () => {
     expect(
       meshcomDestinationIsForNode('N0CALL-1', { operatorCallsign: '', listenGroupIds: [] }),
     ).toBe(false);
+    expect(
+      meshcomDestinationIsForNode('ABCDEFG-1', {
+        operatorCallsign: 'ABCDEFG-12',
+        listenGroupIds: [],
+      }),
+    ).toBe(true);
+    expect(
+      meshcomDestinationIsForNode('ABCDEFG-12', {
+        operatorCallsign: 'ABCDEFG-12',
+        listenGroupIds: [],
+      }),
+    ).toBe(true);
+    expect(
+      meshcomDestinationIsForNode('ABCDEFG-2', {
+        operatorCallsign: 'ABCDEFG-12',
+        listenGroupIds: [],
+      }),
+    ).toBe(false);
   });
 });

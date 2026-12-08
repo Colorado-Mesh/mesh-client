@@ -3421,10 +3421,9 @@ export function useMeshcoreRuntime() {
     // meshcore.js runs deviceQuery(SupportedCompanionProtocolVersion) from onConnected() on the next
     // macrotask; register before any await so we capture that DeviceInfo (manufacturer string, build date).
     conn.once(MESHCORE_RESPONSE_DEVICE_INFO, (response: unknown) => {
-      if (
-        connRef.current === conn &&
-        isMeshcorePathHashMode(parsePathHashModeFromDeviceQuery(response).pathHashMode)
-      ) {
+      // A DeviceInfo from a session that already ended must not repaint firmware.
+      if (connRef.current !== conn) return;
+      if (isMeshcorePathHashMode(parsePathHashModeFromDeviceQuery(response).pathHashMode)) {
         meshcoreDeviceReportedPathHashModeRef.current = true;
       }
       setState((prev) => {
@@ -4582,6 +4581,7 @@ export function useMeshcoreRuntime() {
           connectionType: 'http',
           connectionLoss: false,
           serialNeedsReselect: false,
+          firmwareVersion: undefined,
         }));
       } else {
         // Keep pathHashMode so the adopt effect can compare prior vs radio mode and clear
@@ -4593,6 +4593,7 @@ export function useMeshcoreRuntime() {
           connectionType: type === 'tcp' ? 'http' : type,
           connectionLoss: opts?.preserveReconnectState === true,
           serialNeedsReselect: false,
+          firmwareVersion: undefined,
           ...(isMeshcorePathHashMode(s.pathHashMode) ? { pathHashMode: s.pathHashMode } : {}),
         }));
       }
@@ -4747,6 +4748,8 @@ export function useMeshcoreRuntime() {
     async (opts?: { disconnectDriver?: boolean }) => {
       const disconnectDriver = opts?.disconnectDriver !== false;
       meshcoreExplicitDisconnectRef.current = true;
+      serialRediscoveryStopRef.current?.();
+      serialRediscoveryStopRef.current = null;
       meshcoreEverConfiguredRef.current = false;
       meshcoreDeviceConfiguredRef.current = false;
       initChannelsReadyRef.current = false;
@@ -4845,7 +4848,7 @@ export function useMeshcoreRuntime() {
       meshcoreClearAllRoomSessions();
       stopMeshcoreSerialWatchdog();
       setEnvironmentTelemetry([]);
-      setState(INITIAL_STATE);
+      setState({ ...INITIAL_STATE, firmwareVersion: undefined });
       if (meshcoreStatsPollRef.current) {
         clearInterval(meshcoreStatsPollRef.current);
         meshcoreStatsPollRef.current = null;
@@ -4967,9 +4970,19 @@ export function useMeshcoreRuntime() {
             signature: captured.signature,
             portId: captured.portId,
             onFound: (port) => {
+              serialRediscoveryStopRef.current = null;
+              if (
+                meshcoreExplicitDisconnectRef.current ||
+                meshcoreConnectionParamsRef.current?.rfType !== 'serial'
+              ) {
+                return;
+              }
               persistSerialPortIdentity(port);
-              if (meshcoreConnectionParamsRef.current?.rfType === 'serial') {
-                meshcoreConnectionParamsRef.current.serialPort = port;
+              const current = meshcoreConnectionParamsRef.current;
+              if (current?.rfType === 'serial') {
+                current.serialPort = port;
+                const foundId = (port as SerialPort & { portId?: string }).portId;
+                if (foundId) current.serialPortId = foundId;
               }
               setState((s) => ({
                 ...s,

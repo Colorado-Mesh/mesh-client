@@ -10405,6 +10405,7 @@
     "packetRateTitle": "Пакеты в минуту",
     "packetRateAria": "Захватываеты пакеты в минуту",
     "packetHopsTitle": "Пакетные хмели",
+    "packetHopsAria": "Число прыжков захваченных пакетов",
     "packetSignalTitle": "Пакет SNR",
     "packetSignalAria": "SNR захваченных пакетов",
     "peerHopsTitle": "Пер-хмы",

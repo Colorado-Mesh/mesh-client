@@ -10263,6 +10263,7 @@
     "offline": "Offline",
     "traceSnrTitle": "Traccia SNR per hop",
     "traceSnrAria": "SNR per ogni hop sull'ultima traccia",
+    "rooms": "Stanze",
     "pathReliabilityTitle": "Affibilità di percorso",
     "pathReliabilityAria": "Tasso di successo per percorso memorizzato",
     "pathLatencyTitle": "Tempo di viaggio di percorso",

@@ -607,7 +607,7 @@ export function pruneMessagesByCountOn(d: NodeSqliteDB, cap: number): number {
              SELECT id,
                     ROW_NUMBER() OVER (
                       PARTITION BY identity_id
-                      ORDER BY timestamp DESC, id DESC
+                      ORDER BY COALESCE(received_at, timestamp) DESC, id DESC
                     ) AS rn
              FROM messages
            ) WHERE rn > ?
@@ -635,7 +635,7 @@ export function pruneMeshcoreMessagesByCountOn(
           `DELETE FROM meshcore_messages WHERE ${poolSql} AND id IN (` +
             `SELECT id FROM (` +
             `SELECT id, ROW_NUMBER() OVER (` +
-            `PARTITION BY identity_id ORDER BY timestamp DESC, id DESC` +
+            `PARTITION BY identity_id ORDER BY COALESCE(received_at, timestamp) DESC, id DESC` +
             `) AS rn FROM meshcore_messages WHERE ${poolSql}` +
             `) WHERE rn > ?)`,
         )

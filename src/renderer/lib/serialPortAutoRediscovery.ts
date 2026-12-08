@@ -7,14 +7,37 @@ export const SERIAL_REDISCOVERY_POLL_MS = 5 * MS_PER_SECOND;
 /** Poll cadence while a reconnect attempt is backing off (faster than post-exhaust rediscovery). */
 export const SERIAL_BACKOFF_NUDGE_POLL_MS = 1.5 * MS_PER_SECOND;
 
+function portIdOf(port: SerialPort): string | null {
+  return (port as SerialPort & { portId?: string }).portId ?? null;
+}
+
 function grantedPortMatches(
   port: SerialPort,
   signature: SerialPortSignature | null,
   portId: string | null,
 ): boolean {
-  const id = (port as SerialPort & { portId?: string }).portId;
+  const id = portIdOf(port);
   if (portId && id && id === portId) return true;
   return signature != null && signaturesEqual(signature, getPortSignature(port));
+}
+
+/**
+ * Exact `portId` wins. Several signature matches and no exact id (dual-CDC, CP210x
+ * without a serial number) is ambiguous — callers must not open the first hit.
+ */
+function pickGrantedPort(
+  ports: SerialPort[],
+  signature: SerialPortSignature | null,
+  portId: string | null,
+): SerialPort | 'ambiguous' | null {
+  const matches = ports.filter((port) => grantedPortMatches(port, signature, portId));
+  if (matches.length === 0) return null;
+  if (portId) {
+    const exact = matches.find((port) => portIdOf(port) === portId);
+    if (exact) return exact;
+  }
+  if (matches.length > 1) return 'ambiguous';
+  return matches[0] ?? null;
 }
 
 export interface StartSerialRediscoveryOptions {
@@ -54,6 +77,8 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
   }
 
   let cleaned = false;
+  /** Ignore a port that is already granted until it leaves and comes back. */
+  let sawAbsent = false;
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -79,11 +104,19 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
       // reconnect to a stale port.
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
       if (cleaned) return;
-      const match = ports.find((port) => grantedPortMatches(port, signature, portId));
-      if (match) {
-        cleanup();
-        onFound(match);
+      const picked = pickGrantedPort(ports, signature, portId);
+      if (picked === null) {
+        sawAbsent = true;
+        return;
       }
+      if (picked === 'ambiguous') {
+        console.debug('[serialPortAutoRediscovery] rediscovery skipped — ambiguous port match');
+        return;
+      }
+      // Same rule as the backoff nudge: a port present on the first poll never left.
+      if (!sawAbsent) return;
+      cleanup();
+      onFound(picked);
     } catch (e) {
       console.debug(
         `[serialPortAutoRediscovery] getPorts failed ${e instanceof Error ? e.message : String(e)}`,

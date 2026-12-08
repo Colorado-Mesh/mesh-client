@@ -3213,6 +3213,7 @@
     "markersDensityCapped": "{{shown}} з {{total}}",
     "markersDensityCappedTitle": "Показано {{shown}} із {{total}} розташованих вузлів (обмеження щільності; збережено себе та вибране)",
     "layerMeasuredRfLinks": "Вимірювані радіочастота посилання",
+    "layerMeasuredRfLinksHint": "Ребра SNR/RSSI із NeighborInfo, сусідів MeshCore, MeshCom mheard або прямого SNR без стрибків; обидва кінці мають мати GPS на карті",
     "layerBusyPaths": "Жваві шляхи",
     "layerHearability": "RX чуності",
     "layerAlertSectors": "Сектори попередження",

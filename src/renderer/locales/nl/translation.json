@@ -10263,6 +10263,7 @@
     "offline": "Offline",
     "traceSnrTitle": "Trace SNR van hop",
     "traceSnrAria": "SNR voor elke hop op het laatste spoor",
+    "rooms": "Ruimtes",
     "pathReliabilityTitle": "Pad betrouwbaarheid",
     "pathReliabilityAria": "Slagsnelheid door opgeslagen pad",
     "pathLatencyTitle": "Path trip tijd",

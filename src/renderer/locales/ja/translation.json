@@ -3211,6 +3211,7 @@
       "panelAria": "ウォッチドノード一覧",
       "empty": "監視されたノードはまだありません。ノードの詳細を開き、ウォッチをタップします。",
       "packetsToday": "{{count}} 今日",
+      "quietCount": "{{count}} 静か",
       "rowAria": "{{name}}、{{status}}、{{packets}} パケット",
       "status": {
         "online": "オンライン",
@@ -8439,6 +8440,7 @@
     "scrubLive": "リバリー",
     "scrubTip": "{{time}} 時点で",
     "rateChip": "{{ppm}}/min · {{nodes}} ノード",
+    "rateChipAria": "1分あたり {{ppm}} パケット、既知のノード {{nodes}}",
     "rateChipHint": "最新のライブトラフィックソース(ローカルラジオまたは地域フィード)からの最後の1か月のパケット、および既知のマップノード",
     "watchNode": "ウォッチ",
     "unwatchNode": "見ぬ",

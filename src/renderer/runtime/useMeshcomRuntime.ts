@@ -465,6 +465,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const finalizeDriverDisconnect = useCallback(
     async (opts?: { disconnectDriver?: boolean }) => {
       explicitDisconnectRef.current = true;
+      rfOpenGenerationRef.current += 1;
       rfReconnectRef.current.cancel();
       reconnectAttemptRef.current = 0;
       stopSerialRediscovery();
@@ -1258,6 +1259,11 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         }
         openedTransportId = opened.transportId;
         if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
+          await connectionDriver.disconnectTransport(opened.transportId).catch((e: unknown) => {
+            console.debug(
+              '[useMeshcomRuntime] superseded reconnect open disconnect ' + errLikeToLogString(e),
+            );
+          });
           throw new Error('MeshCom reconnect superseded after open');
         }
         if (params.rfType === 'serial') {

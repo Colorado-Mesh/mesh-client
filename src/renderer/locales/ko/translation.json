@@ -10263,6 +10263,7 @@
     "offline": "오프라인",
     "traceSnrTitle": "홉에 의한 추적 SNR",
     "traceSnrAria": "최신 추적에 대한 각 홉에 대한 SNR",
+    "rooms": "룸",
     "pathReliabilityTitle": "경로 신뢰성",
     "pathReliabilityAria": "저장된 경로에 의한 성공률",
     "pathLatencyTitle": "경로 여행 시간",

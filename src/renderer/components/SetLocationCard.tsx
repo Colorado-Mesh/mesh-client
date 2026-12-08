@@ -211,13 +211,21 @@ export default function SetLocationCard({
   const saved = useSavedLocations();
   const confirmLocation = useLocationPromptStore((s) => s.confirmLocation);
   const coordinateFormat = useCoordFormatStore((s) => s.coordinateFormat);
+  const active = saved.locations.find((l) => l.id === saved.activeId) ?? null;
   const [showForm, setShowForm] = useState(false);
-  const [confirmFixed, setConfirmFixed] = useState(false);
-  const [confirmPreferOverDevice, setConfirmPreferOverDevice] = useState(false);
+  const [flagSourceId, setFlagSourceId] = useState(active?.id ?? null);
+  const [confirmFixed, setConfirmFixed] = useState(() => active?.fixed === true);
+  const [confirmPreferOverDevice, setConfirmPreferOverDevice] = useState(
+    () => active?.preferOverDevice === true,
+  );
+  // Resync the confirm checkboxes when the active saved place changes, without an effect.
+  if ((active?.id ?? null) !== flagSourceId) {
+    setFlagSourceId(active?.id ?? null);
+    setConfirmFixed(active?.fixed === true);
+    setConfirmPreferOverDevice(active?.preferOverDevice === true);
+  }
 
   if (trust === 'trusted') return null;
-
-  const active = saved.locations.find((l) => l.id === saved.activeId) ?? null;
   const others = saved.locations.filter((l) => l.id !== saved.activeId);
   const confirming = trust === 'needsConfirm' && active != null && !showForm;
 
