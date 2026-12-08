@@ -129,4 +129,59 @@ describe('DeviceBackupSection', () => {
       );
     });
   });
+
+  it('nudges Backup this radio when exporting without a key archive', async () => {
+    const user = userEvent.setup();
+    const onOpenBackupWizard = vi.fn();
+    const onExport = vi.fn().mockResolvedValue('{"ok":true}');
+    render(
+      <DeviceBackupSection
+        description="Saves things."
+        defaultFileName="backup.mesh-backup.json"
+        disabled={false}
+        onExport={onExport}
+        onImport={() => Promise.resolve(undefined)}
+        addToast={vi.fn()}
+        keyBackupProtocol="meshtastic"
+        localNodeKey={0x11}
+        hasLocalKeyArchive={false}
+        onOpenBackupWizard={onOpenBackupWizard}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Export full device backup to file' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(/Private keys are not in this file/i);
+    await user.click(screen.getByRole('button', { name: 'Open Backup this radio' }));
+    expect(onOpenBackupWizard).toHaveBeenCalled();
+    expect(onExport).not.toHaveBeenCalled();
+  });
+
+  it('offers restore keys after import when a local archive exists', async () => {
+    const user = userEvent.setup();
+    const onRestoreLocalKeys = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(window.electronAPI.deviceBackup.importDialog).mockResolvedValueOnce({
+      cancelled: false,
+      content: VALID_FILE,
+    });
+    render(
+      <DeviceBackupSection
+        description="Saves things."
+        defaultFileName="backup.mesh-backup.json"
+        disabled={false}
+        onExport={() => Promise.resolve(null)}
+        onImport={() => Promise.resolve(summary({ channelsApplied: 1 }))}
+        addToast={vi.fn()}
+        keyBackupProtocol="meshtastic"
+        localNodeKey={0x11}
+        hasLocalKeyArchive
+        onRestoreLocalKeys={onRestoreLocalKeys}
+        onOpenRestoreWizard={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Import full device backup from file' }));
+    await user.click(screen.getByRole('button', { name: 'Apply backup' }));
+    const nudge = await screen.findByRole('alertdialog');
+    expect(nudge).toHaveTextContent(/Restore identity keys next/i);
+    await user.click(screen.getByRole('button', { name: 'Restore keys' }));
+    expect(onRestoreLocalKeys).toHaveBeenCalled();
+  });
 });

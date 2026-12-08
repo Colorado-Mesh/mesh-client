@@ -3,8 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useMeshtasticExtraConfigFields } from '@/renderer/hooks/useMeshtasticExtraConfigFields';
+import { hasKeyArchiveForNode } from '@/renderer/lib/deviceBackup/deviceBackupKeys';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { syncMeshcoreActiveIdentityFromBackup } from '@/renderer/lib/letsMeshJwt';
+import { loadMeshcoreKeyBackup } from '@/renderer/lib/meshcoreKeyBackupStorage';
 import { formatMeshtasticModuleApplyError } from '@/renderer/lib/meshtastic/meshtasticApplyErrorMessage';
 import { clearMeshtasticClientNotification } from '@/renderer/lib/meshtastic/meshtasticClientNotification';
 import {
@@ -12,12 +14,14 @@ import {
   stripMeshtasticProtobufMeta,
 } from '@/renderer/lib/meshtastic/meshtasticConfigApply';
 import { SECURITY_EXTRA_FIELDS } from '@/renderer/lib/meshtastic/meshtasticExtraConfigFields';
+import { loadMeshtasticDmKeyBackup } from '@/renderer/lib/meshtasticDmKeyBackupStorage';
 import { useRadioProvider } from '@/renderer/lib/radio/providerFactory';
 import { base64ToBytes, bytesToBase64, isValidBase64Key } from '@/renderer/lib/securityKeyBytes';
 import type { ConfigTargetContext, MeshProtocol } from '@/renderer/lib/types';
 import type { DeviceBackupApplySummary } from '@/shared/deviceBackupTypes';
 
 import { ConfigApplyNotice } from './ConfigApplyNotice';
+import { DeviceBackupRestoreWizard } from './DeviceBackupRestoreWizard';
 import { DeviceBackupSection } from './DeviceBackupSection';
 import { KeyBackupRestoreSection } from './KeyBackupRestoreSection';
 import { MeshtasticExtraConfigField } from './MeshtasticExtraConfigField';
@@ -155,6 +159,7 @@ export function AdminPanelDeviceSecuritySections({
   );
 
   const [safeStorageAvailable, setSafeStorageAvailable] = useState<boolean | null>(null);
+  const [wizardMode, setWizardMode] = useState<'backup' | 'restore' | null>(null);
 
   useEffect(() => {
     if (!securityConfig || !showMeshtasticAdmin) return;
@@ -332,6 +337,43 @@ export function AdminPanelDeviceSecuritySections({
   const showKeyBackup = !isRemoteTarget;
   const showDeviceBackup = !isRemoteTarget && onExportDeviceBackup && onImportDeviceBackup;
   const keyBackupProtocol = showMeshtasticAdmin ? 'meshtastic' : 'meshcore';
+  const showWizards = Boolean(showKeyBackup && showDeviceBackup);
+  const hasLocalKeyArchive = hasKeyArchiveForNode(keyBackupProtocol, localNodeKey);
+  const deviceBackupFileName = showMeshtasticAdmin
+    ? 'mesh-client-meshtastic-device-backup.mesh-backup.json'
+    : 'mesh-client-meshcore-device-backup.mesh-backup.json';
+
+  const restoreLocalKeys = useCallback(async () => {
+    if (localNodeKey == null) return;
+    try {
+      const loaded =
+        keyBackupProtocol === 'meshtastic'
+          ? await loadMeshtasticDmKeyBackup(localNodeKey)
+          : await loadMeshcoreKeyBackup(localNodeKey);
+      if (!loaded) {
+        addToast(t('securityPanel.noBackupFound'), 'error');
+        return;
+      }
+      const ok =
+        keyBackupProtocol === 'meshtastic'
+          ? await onMeshtasticRestore(loaded.publicKey, loaded.privateKey)
+          : await onMeshcoreRestore(loaded.publicKey, loaded.privateKey);
+      addToast(
+        ok ? t('securityPanel.restoreVerifySuccess') : t('securityPanel.restoreVerifyFailed'),
+        ok ? 'success' : 'error',
+      );
+    } catch (err) {
+      console.warn(
+        'mcL1595 [AdminPanelDeviceSecuritySections] restoreLocalKeys ' + errLikeToLogString(err),
+      );
+      addToast(
+        t('securityPanel.restoreFailed', {
+          message: err instanceof Error ? err.message : t('securityPanel.unknownError'),
+        }),
+        'error',
+      );
+    }
+  }, [localNodeKey, keyBackupProtocol, onMeshtasticRestore, onMeshcoreRestore, addToast, t]);
 
   if (!showMeshtasticAdmin && !showKeyBackup && !showDeviceBackup) {
     return null;
@@ -348,6 +390,38 @@ export function AdminPanelDeviceSecuritySections({
       )}
 
       {showMeshtasticAdmin && <ConfigApplyNotice />}
+
+      {showWizards && (
+        <div className="space-y-2">
+          <p className="text-muted text-xs">{t('deviceBackup.wizardsIntro')}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={disabled}
+              data-setting-anchor="admin.deviceBackup.wizard"
+              aria-label={t('deviceBackup.backupThisRadioAria')}
+              className={buttonClassName('primary', 'sm')}
+              onClick={() => {
+                setWizardMode('backup');
+              }}
+            >
+              {t('deviceBackup.backupThisRadio')}
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              data-setting-anchor="admin.deviceRestore.wizard"
+              aria-label={t('deviceBackup.restoreThisRadioAria')}
+              className={buttonClassName('secondary', 'sm')}
+              onClick={() => {
+                setWizardMode('restore');
+              }}
+            >
+              {t('deviceBackup.restoreThisRadio')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {showMeshtasticAdmin && (
         <>
@@ -474,7 +548,7 @@ export function AdminPanelDeviceSecuritySections({
       )}
 
       {/* A→Z by English title: Admin Keys, Administration Settings, Full device backup, Key Backup. */}
-      {showDeviceBackup && (
+      {showDeviceBackup ? (
         <SettingsCollapsible
           defaultOpen={false}
           anchorId="admin.deviceBackup.full"
@@ -487,18 +561,32 @@ export function AdminPanelDeviceSecuritySections({
                 ? t('deviceBackup.meshtasticExportDescription')
                 : t('deviceBackup.meshcoreExportDescription')
             }
-            defaultFileName={
-              showMeshtasticAdmin
-                ? 'mesh-client-meshtastic-device-backup.mesh-backup.json'
-                : 'mesh-client-meshcore-device-backup.mesh-backup.json'
-            }
+            defaultFileName={deviceBackupFileName}
             disabled={disabled}
             onExport={onExportDeviceBackup}
             onImport={onImportDeviceBackup}
             addToast={addToast}
+            keyBackupProtocol={keyBackupProtocol}
+            localNodeKey={localNodeKey}
+            hasLocalKeyArchive={hasLocalKeyArchive}
+            onOpenBackupWizard={
+              showWizards
+                ? () => {
+                    setWizardMode('backup');
+                  }
+                : undefined
+            }
+            onOpenRestoreWizard={
+              showWizards
+                ? () => {
+                    setWizardMode('restore');
+                  }
+                : undefined
+            }
+            onRestoreLocalKeys={hasLocalKeyArchive ? restoreLocalKeys : undefined}
           />
         </SettingsCollapsible>
-      )}
+      ) : null}
 
       {showKeyBackup && (
         <SettingsCollapsible
@@ -522,6 +610,32 @@ export function AdminPanelDeviceSecuritySections({
           />
         </SettingsCollapsible>
       )}
+
+      {wizardMode != null &&
+      showWizards &&
+      onExportDeviceBackup != null &&
+      onImportDeviceBackup != null ? (
+        <DeviceBackupRestoreWizard
+          mode={wizardMode}
+          protocol={keyBackupProtocol}
+          disabled={disabled}
+          safeStorageAvailable={safeStorageAvailable}
+          localNodeKey={localNodeKey}
+          localNodeLabel={localNodeLabel}
+          canBackup={canBackup}
+          defaultFileName={deviceBackupFileName}
+          onMeshtasticBackup={onMeshtasticBackup}
+          onMeshcoreBackup={onMeshcoreBackup}
+          onMeshtasticRestore={onMeshtasticRestore}
+          onMeshcoreRestore={onMeshcoreRestore}
+          onExportDeviceBackup={onExportDeviceBackup}
+          onImportDeviceBackup={onImportDeviceBackup}
+          addToast={addToast}
+          onClose={() => {
+            setWizardMode(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
