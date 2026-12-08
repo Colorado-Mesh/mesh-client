@@ -4,7 +4,7 @@ import { preferNonEmptyTrimmedString } from '@/shared/nodeNameUtils';
 
 import { readStoredStaticGps, shouldPreserveStaticGpsForSelfNode } from '../lib/gpsSource';
 import { loadPersistedMeshcoreSelfNodeId } from '../lib/meshcoreLastSelfNodeId';
-import { capAndDedupeMeshNeighbors } from '../lib/meshNeighborLimits';
+import { capAndDedupeMeshNeighbors, capNeighborInfoReporters } from '../lib/meshNeighborLimits';
 import {
   getMeshtasticConfigurePhase,
   touchMeshtasticConfigureProgress,
@@ -594,15 +594,18 @@ export function upsertNeighborInfo(identityId: IdentityId, event: NeighborInfoEv
     ...event,
     neighbors: capAndDedupeMeshNeighbors(event.neighbors),
   };
-  useNodeStore.setState((s) => ({
-    neighborInfo: {
-      ...s.neighborInfo,
-      [identityId]: {
-        ...s.neighborInfo[identityId],
-        [event.nodeId]: capped,
+  useNodeStore.setState((s) => {
+    const nextForIdentity = {
+      ...s.neighborInfo[identityId],
+      [event.nodeId]: capped,
+    };
+    return {
+      neighborInfo: {
+        ...s.neighborInfo,
+        [identityId]: capNeighborInfoReporters(nextForIdentity),
       },
-    },
-  }));
+    };
+  });
 }
 
 export function updateMeshcoreOp(

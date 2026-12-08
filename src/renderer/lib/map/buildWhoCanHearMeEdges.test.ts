@@ -82,4 +82,35 @@ describe('buildWhoCanHearMeEdges', () => {
     ]);
     expect(buildWhoCanHearMeEdges({ nodes, selfNodeId: selfId })).toHaveLength(0);
   });
+
+  it('counts inspected neighbor rows against the work budget even when peers lack GPS', () => {
+    const selfId = 1;
+    const now = Date.now();
+    const nodes = new Map([[selfId, gpsNode(selfId)]]);
+    const neighborInfo = new Map<
+      number,
+      { neighbors: { nodeId: number; snr: number; lastRxTime: number }[]; timestamp: number }
+    >();
+    for (let reporter = 2; reporter <= 120; reporter++) {
+      // Peers without GPS: pushPeerHeardSelf rejects, but each scanned row must still burn budget.
+      nodes.set(reporter, gpsNode(reporter, { latitude: null, longitude: null }));
+      neighborInfo.set(reporter, {
+        neighbors: Array.from({ length: 40 }, (_, i) => ({
+          nodeId: i === 0 ? selfId : 10_000 + reporter * 50 + i,
+          snr: 1,
+          lastRxTime: now,
+        })),
+        timestamp: now,
+      });
+    }
+    const edges = buildWhoCanHearMeEdges({
+      nodes,
+      selfNodeId: selfId,
+      neighborInfo,
+      nowMs: now,
+      maxEdges: 50,
+      maxEdgeWork: 80,
+    });
+    expect(edges).toHaveLength(0);
+  });
 });

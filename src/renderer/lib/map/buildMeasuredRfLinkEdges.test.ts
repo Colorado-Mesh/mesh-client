@@ -261,6 +261,47 @@ describe('buildMeasuredRfLinkEdges', () => {
     expect(edges.length).toBeLessThanOrEqual(100);
     expect(edges.length).toBeGreaterThan(0);
   });
+
+  it('counts GPS-rejected neighbor rows against the work budget', () => {
+    const nodes = new Map<number, MeshNode>();
+    const neighborInfo = new Map<
+      number,
+      { neighbors: { nodeId: number; snr: number; lastRxTime: number }[]; timestamp: number }
+    >();
+    // Reporters and peers lack GPS, so pushDirected rejects every row — budget must still stop the scan.
+    for (let reporter = 1; reporter <= 80; reporter++) {
+      nodes.set(reporter, node(reporter, null, null));
+      const neighbors = [];
+      for (let i = 0; i < 200; i++) {
+        const peerId = 50_000 + reporter * 300 + i;
+        nodes.set(peerId, node(peerId, null, null));
+        neighbors.push({ nodeId: peerId, snr: 1, lastRxTime: now - i });
+      }
+      neighborInfo.set(reporter, { neighbors, timestamp: now });
+    }
+    // One plotted pair after the flood would be reachable only if the budget failed to count rejects.
+    nodes.set(1, node(1, 40, -105));
+    nodes.set(2, node(2, 41, -106));
+    neighborInfo.set(1, {
+      neighbors: [
+        ...Array.from({ length: 200 }, (_, i) => ({
+          nodeId: 60_000 + i,
+          snr: 1,
+          lastRxTime: now - i,
+        })),
+        { nodeId: 2, snr: 9, lastRxTime: now },
+      ],
+      timestamp: now + 1,
+    });
+    const edges = buildMeasuredRfLinkEdges({
+      nodes,
+      neighborInfo,
+      nowMs: now,
+      maxEdges: 50,
+      maxEdgeWork: 100,
+    });
+    expect(edges).toHaveLength(0);
+  });
 });
 
 describe('mergeDirectedRfEdges', () => {
