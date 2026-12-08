@@ -4,7 +4,11 @@ import type {
 } from '@/shared/deviceBackupTypes';
 import { assertMeshtasticLongNameValid } from '@/shared/meshtasticLongNameLimits';
 import { assertMeshtasticShortNameValid } from '@/shared/meshtasticShortNameLimits';
-import type { MeshtasticLoraConfig, ParsedChannelSet } from '@/shared/meshtasticUrlEncoder';
+import {
+  MESHTASTIC_CHANNEL_ROLE,
+  type MeshtasticLoraConfig,
+  type ParsedChannelSet,
+} from '@/shared/meshtasticUrlEncoder';
 
 import { keyBackupBase64ToBytes } from '../keyBackupBytes';
 import {
@@ -67,14 +71,17 @@ function decodePsk(value: unknown): Uint8Array {
  * Channel settings for every entry, or a thrown `deviceBackup.invalidContents` when the list or
  * any entry is not a channel. An empty list is refused too: Replace would clear all 8 slots.
  * Sparse `index` values from the file are kept so Replace can restore the original slots.
+ * DISABLED roles are omitted (same as export) so legacy/hand-edited unused slots are ignored.
  */
 function channelSettingsFromFile(value: unknown): ParsedChannelSet['settings'] {
   if (!Array.isArray(value) || value.length === 0 || value.length > MESHTASTIC_CHANNEL_SLOTS) {
     throw new Error(INVALID_CONTENTS);
   }
   const seenIndexes = new Set<number>();
-  return value.map((raw: unknown, arrayIndex: number) => {
+  const settings: ParsedChannelSet['settings'] = [];
+  value.forEach((raw: unknown, arrayIndex: number) => {
     if (!isRecord(raw) || typeof raw.name !== 'string') throw new Error(INVALID_CONTENTS);
+    if (raw.role === MESHTASTIC_CHANNEL_ROLE.DISABLED) return;
     const index =
       typeof raw.index === 'number' &&
       Number.isInteger(raw.index) &&
@@ -84,15 +91,17 @@ function channelSettingsFromFile(value: unknown): ParsedChannelSet['settings'] {
         : arrayIndex;
     if (seenIndexes.has(index)) throw new Error(INVALID_CONTENTS);
     seenIndexes.add(index);
-    return {
+    settings.push({
       index,
       name: raw.name,
       psk: decodePsk(raw.pskB64),
       uplinkEnabled: raw.uplinkEnabled === true,
       downlinkEnabled: raw.downlinkEnabled === true,
       positionPrecision: typeof raw.positionPrecision === 'number' ? raw.positionPrecision : 0,
-    };
+    });
   });
+  if (settings.length === 0) throw new Error(INVALID_CONTENTS);
+  return settings;
 }
 
 export function createMeshtasticDeviceBackupBridge(deps: MeshtasticDeviceBackupBridgeDeps) {

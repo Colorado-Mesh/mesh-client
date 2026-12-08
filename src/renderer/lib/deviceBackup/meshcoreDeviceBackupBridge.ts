@@ -35,6 +35,7 @@ function contactRawToSlot(raw: MeshCoreContactRaw): MeshcoreContactSlot | null {
     publicKey: raw.publicKey,
     type: typeof raw.type === 'number' ? raw.type : 0,
     flags: typeof raw.flags === 'number' ? raw.flags : 0,
+    // Length byte is authoritative (incl. 64 for a zero-hop route); do not infer from path bytes.
     outPathLen: typeof raw.outPathLen === 'number' ? raw.outPathLen : -1,
     outPath: raw.outPath instanceof Uint8Array ? raw.outPath : new Uint8Array(0),
     advName: typeof raw.advName === 'string' ? raw.advName : '',

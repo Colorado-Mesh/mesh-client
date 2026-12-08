@@ -41,6 +41,27 @@ describe('deviceBackup round-trip', () => {
     expect(parsed.companion?.name).toBe('TestNode');
     expect(parsed.companion?.private_key).toBeUndefined();
   });
+
+  it('omits unused all-zero PSK channel slots from MeshCore export', () => {
+    const companion = buildMeshcoreCompanionJson({
+      name: 'Heltec',
+      channels: [
+        { index: 0, name: 'Public', secret: channelSecret },
+        { index: 1, name: '#testing', secret: Uint8Array.from({ length: 16 }, () => 2) },
+        { index: 2, name: '#test', secret: Uint8Array.from({ length: 16 }, () => 3) },
+        ...Array.from({ length: 37 }, (_, i) => ({
+          index: i + 3,
+          name: '',
+          secret: new Uint8Array(16),
+        })),
+      ],
+      contacts: [],
+    });
+    expect(companion.channels?.map((c) => c.index)).toEqual([0, 1, 2]);
+    expect(
+      companion.channels?.every((c) => typeof c.name === 'string' && c.name.trim() !== ''),
+    ).toBe(true);
+  });
 });
 
 describe('deviceBackup byte fields', () => {
@@ -77,6 +98,31 @@ describe('meshcore conflict rules', () => {
     expect(plan.toDelete).toEqual([1]);
   });
 
+  it('replace ignores legacy unused zero-PSK slots without counting them as skipped', () => {
+    const plan = planMeshcoreChannelImport(
+      existingChannels,
+      [
+        { index: 0, name: 'Public', secret: Array.from(channelSecret) },
+        { index: 1, name: '', secret: Array.from({ length: 16 }, () => 0) },
+        { index: 2, name: '', secret: Array.from({ length: 16 }, () => 0) },
+      ],
+      'replace',
+    );
+    expect(plan.toApply.map((c) => c.index)).toEqual([0]);
+    expect(plan.toDelete).toEqual([1]);
+    expect(plan.skipped).toBe(0);
+  });
+
+  it('replace counts empty-name with a real PSK as invalid', () => {
+    const plan = planMeshcoreChannelImport(
+      existingChannels,
+      [{ index: 2, name: '', secret: Array.from(channelSecret) }],
+      'replace',
+    );
+    expect(plan.toApply).toEqual([]);
+    expect(plan.skipped).toBe(1);
+  });
+
   it('merge fills only empty slots', () => {
     const plan = planMeshcoreChannelImport(
       existingChannels,
@@ -87,6 +133,23 @@ describe('meshcore conflict rules', () => {
       'merge',
     );
     expect(plan.toApply.map((c) => c.index)).toEqual([2]);
+  });
+
+  it('merge keeps out_path_len 64 for a zero-filled path buffer as a zero-hop route', () => {
+    const plan = planMeshcoreContactImport(
+      [],
+      [
+        {
+          public_key: Array.from(pubA),
+          adv_name: 'Repeater',
+          out_path_len: 64,
+          out_path: Array.from({ length: 64 }, () => 0),
+        },
+      ],
+      'merge',
+    );
+    expect(plan.toApply[0]?.outPathLen).toBe(64);
+    expect(plan.skipped).toBe(0);
   });
 
   it('merge updates matching contacts', () => {

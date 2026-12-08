@@ -71,6 +71,25 @@ describe('meshtastic device backup export', () => {
     };
     expect(exported.payload.channels.map((c) => c.name)).toEqual(['Primary', 'Added later']);
   });
+
+  it('omits DISABLED unused slots from export', async () => {
+    const { deps } = makeDeps({
+      getChannelConfigs: () => [
+        channel(0, 'Primary'),
+        { ...channel(1, ''), role: MESHTASTIC_CHANNEL_ROLE.DISABLED },
+        channel(2, 'Team'),
+        { ...channel(3, 'Gone'), role: MESHTASTIC_CHANNEL_ROLE.DISABLED },
+      ],
+    });
+    const bridge = createMeshtasticDeviceBackupBridge(deps);
+    const exported = JSON.parse(await bridge.exportToJson()) as {
+      payload: { channels: { index: number; name: string; role: number }[] };
+    };
+    expect(exported.payload.channels.map((c) => c.index)).toEqual([0, 2]);
+    expect(
+      exported.payload.channels.every((c) => c.role !== MESHTASTIC_CHANNEL_ROLE.DISABLED),
+    ).toBe(true);
+  });
 });
 
 describe('meshtastic device backup round trip', () => {
@@ -130,6 +149,41 @@ describe('meshtastic device backup import', () => {
       isLicensed: false,
     });
     expect(summary).toMatchObject({ channelsApplied: 1, skipped: 0, ownerApplied: true });
+  });
+
+  it('ignores DISABLED unused slots in a legacy import file', async () => {
+    const { deps, applyChannelSet } = makeDeps();
+    const bridge = createMeshtasticDeviceBackupBridge(deps);
+    const summary = await bridge.applyImport(
+      backupFile({
+        channels: [
+          fileChannel,
+          {
+            index: 1,
+            role: MESHTASTIC_CHANNEL_ROLE.DISABLED,
+            name: '',
+            pskB64: keyBackupBytesToBase64(new Uint8Array(0)),
+            uplinkEnabled: false,
+            downlinkEnabled: false,
+            positionPrecision: 0,
+          },
+          {
+            index: 2,
+            role: MESHTASTIC_CHANNEL_ROLE.SECONDARY,
+            name: 'Team',
+            pskB64: keyBackupBytesToBase64(psk),
+            uplinkEnabled: false,
+            downlinkEnabled: false,
+            positionPrecision: 0,
+          },
+        ],
+      }),
+      'replace',
+    );
+    expect(summary.channelsApplied).toBe(2);
+    const [sent] = applyChannelSet.mock.calls[0];
+    expect(sent.settings.map((s) => s.index)).toEqual([0, 2]);
+    expect(sent.settings.map((s) => s.name)).toEqual(['Primary', 'Team']);
   });
 
   it('never sends a device config slice from the file to the radio', async () => {

@@ -2,10 +2,20 @@ import { describe, expect, it } from 'vitest';
 
 import { totalUnreadCount } from './chatUnreadCounts';
 import {
+  isMeshcoreChannelSecretConfigured,
   meshcoreConfiguredChannelIndexSet,
   meshcoreConfiguredChatChannels,
 } from './meshcoreConfiguredChatChannels';
 import type { ChatMessage } from './types';
+
+describe('isMeshcoreChannelSecretConfigured', () => {
+  it('accepts a non-zero 16-byte PSK and rejects unset or wrong-length secrets', () => {
+    expect(isMeshcoreChannelSecretConfigured(new Uint8Array(16).fill(0x11))).toBe(true);
+    expect(isMeshcoreChannelSecretConfigured(new Uint8Array(16))).toBe(false);
+    expect(isMeshcoreChannelSecretConfigured(new Uint8Array(8).fill(0x11))).toBe(false);
+    expect(isMeshcoreChannelSecretConfigured(undefined)).toBe(false);
+  });
+});
 
 describe('meshcoreConfiguredChatChannels', () => {
   it('dedupeChannelPillsByIndex keeps last entry per index', () => {
