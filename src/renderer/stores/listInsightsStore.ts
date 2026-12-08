@@ -7,13 +7,14 @@ export interface ListInsightsPersisted {
   railVisible: boolean;
   collapsedSections: Record<string, boolean>;
   /**
-   * 2+: rail defaults visible. v1 builds defaulted hidden and could persist `false` whenever any
-   * PersistedCollapsible section was toggled — migrate those installs back to visible once.
+   * 3+: recover installs stuck with charts hidden after the sheet-backdrop dismiss bug (v2 could
+   * persist `false` after a node click). Earlier: v2 flipped the default on; v1 could persist
+   * `false` when any PersistedCollapsible section was toggled.
    */
   defaultsVersion: number;
 }
 
-const CURRENT_DEFAULTS_VERSION = 2;
+const CURRENT_DEFAULTS_VERSION = 3;
 
 const DEFAULTS: ListInsightsPersisted = {
   // On by default so Nodes/Contacts charts are discoverable; users can hide via Show/Hide charts.

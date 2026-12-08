@@ -38,13 +38,17 @@ describe('listInsightsStore', () => {
     };
     expect(last.railVisible).toBe(true);
     expect(last.collapsedSections['fleet.status']).toBe(true);
-    expect(last.defaultsVersion).toBe(2);
+    expect(last.defaultsVersion).toBe(3);
   });
 
-  it('migrates v1 hidden-rail prefs back to visible once', async () => {
+  it('migrates pre-v3 hidden-rail prefs back to visible once', async () => {
     getAppSettingsRaw.mockReturnValue(
       JSON.stringify({
-        listInsights: { railVisible: false, collapsedSections: { 'fleet.status': true } },
+        listInsights: {
+          railVisible: false,
+          collapsedSections: { 'fleet.status': true },
+          defaultsVersion: 2,
+        },
       }),
     );
     const { useListInsightsStore } = await import('./listInsightsStore');
