@@ -10150,6 +10150,7 @@
     "memoryGaugesAria": "Renderer speichern Speicheranzeigen",
     "peerPathMediumTitle": "Pfadmittel",
     "peerPathMediumAria": "Aktives Pfadmedium über Gleichstrengen",
-    "mqttProtocolRateTitle": "MQTT Veröffentlichungsrate (alle Broker)"
+    "mqttProtocolRateTitle": "MQTT Veröffentlichungsrate (alle Broker)",
+    "insightsHiddenHint": "Die Charts sind ausgeblendet. Verwenden Sie Show-Diagramme, um die Insights Rail zu öffnen."
   }
 }

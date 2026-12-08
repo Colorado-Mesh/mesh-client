@@ -10151,6 +10151,7 @@
     "memoryGaugesAria": "Renderer store jauges de mémoire",
     "peerPathMediumTitle": "Chemin moyen",
     "peerPathMediumAria": "Chemin actif moyen à travers les pairs",
-    "mqttProtocolRateTitle": "MQTT taux de publication (tous les courtiers)"
+    "mqttProtocolRateTitle": "MQTT taux de publication (tous les courtiers)",
+    "insightsHiddenHint": "Les cartes sont cachées. Utilisez les graphiques Show pour ouvrir le rail d'information."
   }
 }

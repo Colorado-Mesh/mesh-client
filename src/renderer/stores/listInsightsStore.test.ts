@@ -17,10 +17,10 @@ describe('listInsightsStore', () => {
     getAppSettingsRaw.mockReturnValue(null);
   });
 
-  it('defaults to a hidden rail and empty collapsed map', async () => {
+  it('defaults to a visible rail and empty collapsed map', async () => {
     const { useListInsightsStore } = await import('./listInsightsStore');
     const state = useListInsightsStore.getState();
-    expect(state.railVisible).toBe(false);
+    expect(state.railVisible).toBe(true);
     expect(state.collapsedSections).toEqual({});
   });
 
@@ -34,9 +34,23 @@ describe('listInsightsStore', () => {
     const last = mergeAppSetting.mock.calls.at(-1)?.[1] as {
       railVisible: boolean;
       collapsedSections: Record<string, boolean>;
+      defaultsVersion: number;
     };
     expect(last.railVisible).toBe(true);
     expect(last.collapsedSections['fleet.status']).toBe(true);
+    expect(last.defaultsVersion).toBe(2);
+  });
+
+  it('migrates v1 hidden-rail prefs back to visible once', async () => {
+    getAppSettingsRaw.mockReturnValue(
+      JSON.stringify({
+        listInsights: { railVisible: false, collapsedSections: { 'fleet.status': true } },
+      }),
+    );
+    const { useListInsightsStore } = await import('./listInsightsStore');
+    expect(useListInsightsStore.getState().railVisible).toBe(true);
+    expect(useListInsightsStore.getState().isSectionCollapsed('fleet.status')).toBe(true);
+    expect(mergeAppSetting).toHaveBeenCalled();
   });
 
   it.each([...REGISTERED_MESH_PROTOCOLS])(
@@ -51,6 +65,6 @@ describe('listInsightsStore', () => {
   it('falls back when stored JSON is malformed', async () => {
     getAppSettingsRaw.mockReturnValue(JSON.stringify({ listInsights: 'nope' }));
     const { useListInsightsStore } = await import('./listInsightsStore');
-    expect(useListInsightsStore.getState().railVisible).toBe(false);
+    expect(useListInsightsStore.getState().railVisible).toBe(true);
   });
 });

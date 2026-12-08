@@ -2979,9 +2979,11 @@ function AppContent() {
     ],
   );
 
-  // Firmware Device triangle stays until the user dismisses (toast) or the radio is up to date —
-  // visiting Connection alone must not clear it.
-  const deviceFirmwareUpdate = firmwareNoticeCount > 0;
+  // Device triangle mirrors FirmwareStatusIndicator (update-available). Toast dismiss only
+  // silences the toast / Connection numeric notice — visiting Connection must not clear it.
+  const deviceFirmwareUpdate =
+    capabilities.hasFirmwareUpdateCheck &&
+    firmwareCheckByProtocol[protocol]?.phase === 'update-available';
 
   useEffect(() => {
     if (!activeNavSection) return;

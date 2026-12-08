@@ -47,7 +47,12 @@ export function useMqttProtocolRateStats(opts: {
         const step = nextMqttRateStep(prevCounters.current, current);
         prevCounters.current = current;
         if (step.kind === 'reset') setRateSamples([]);
-        else if (step.kind === 'sample') {
+        else if (step.kind === 'seed') {
+          // Show a zero baseline immediately so the chart appears without waiting for a second poll.
+          setRateSamples((cur) =>
+            pushCappedSample(cur, { rxPerMin: 0, txPerMin: 0 }, MQTT_RATE_MAX_SAMPLES, readAt),
+          );
+        } else if (step.kind === 'sample') {
           setRateSamples((cur) => pushCappedSample(cur, step.point, MQTT_RATE_MAX_SAMPLES, readAt));
         }
       } catch (err) {

@@ -1,7 +1,9 @@
 import { errLikeToLogString } from './errLikeToLogString';
 import type { MeshProtocol } from './types';
 
-const KEY_PREFIX = 'mesh-client:firmwareUpdateDismissed:';
+// v2: drop v1 keys that were written by the removed “opened Connection” auto-dismiss so the
+// Device triangle returns until the user explicitly dismisses via the toast action.
+const KEY_PREFIX = 'mesh-client:firmwareUpdateDismissed:v2:';
 
 /**
  * Session fallback holding only dismissals whose localStorage write failed (unavailable or full):

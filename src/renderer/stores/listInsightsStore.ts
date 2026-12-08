@@ -6,28 +6,50 @@ import { parseStoredJson } from '../lib/parseStoredJson';
 export interface ListInsightsPersisted {
   railVisible: boolean;
   collapsedSections: Record<string, boolean>;
+  /**
+   * 2+: rail defaults visible. v1 builds defaulted hidden and could persist `false` whenever any
+   * PersistedCollapsible section was toggled — migrate those installs back to visible once.
+   */
+  defaultsVersion: number;
 }
 
+const CURRENT_DEFAULTS_VERSION = 2;
+
 const DEFAULTS: ListInsightsPersisted = {
-  railVisible: false,
+  // On by default so Nodes/Contacts charts are discoverable; users can hide via Show/Hide charts.
+  railVisible: true,
   collapsedSections: {},
+  defaultsVersion: CURRENT_DEFAULTS_VERSION,
 };
 
-function loadPersisted(): ListInsightsPersisted {
+function loadPersisted(): { state: ListInsightsPersisted; migrated: boolean } {
   const o = parseStoredJson<{ listInsights?: unknown }>(
     getAppSettingsRaw(),
     'listInsightsStore load',
   );
   const raw = o?.listInsights;
-  if (!raw || typeof raw !== 'object') return { ...DEFAULTS, collapsedSections: {} };
+  if (!raw || typeof raw !== 'object') {
+    return { state: { ...DEFAULTS, collapsedSections: {} }, migrated: false };
+  }
   const rec = raw as Partial<ListInsightsPersisted>;
   const collapsed =
     rec.collapsedSections && typeof rec.collapsedSections === 'object'
       ? { ...rec.collapsedSections }
       : {};
+  const storedVersion = typeof rec.defaultsVersion === 'number' ? rec.defaultsVersion : 0;
+  const needsMigration = storedVersion < CURRENT_DEFAULTS_VERSION;
+  const railVisible = needsMigration
+    ? true
+    : typeof rec.railVisible === 'boolean'
+      ? rec.railVisible
+      : DEFAULTS.railVisible;
   return {
-    railVisible: typeof rec.railVisible === 'boolean' ? rec.railVisible : DEFAULTS.railVisible,
-    collapsedSections: collapsed,
+    state: {
+      railVisible,
+      collapsedSections: collapsed,
+      defaultsVersion: CURRENT_DEFAULTS_VERSION,
+    },
+    migrated: needsMigration,
   };
 }
 
@@ -43,12 +65,17 @@ export interface ListInsightsState extends ListInsightsPersisted {
 }
 
 export const useListInsightsStore = create<ListInsightsState>((set, get) => {
-  const initial = loadPersisted();
+  const { state: initial, migrated } = loadPersisted();
+  if (migrated) persist(initial);
   return {
     ...initial,
     setRailVisible(visible) {
       set({ railVisible: visible });
-      persist({ railVisible: visible, collapsedSections: get().collapsedSections });
+      persist({
+        railVisible: visible,
+        collapsedSections: get().collapsedSections,
+        defaultsVersion: CURRENT_DEFAULTS_VERSION,
+      });
     },
     toggleRail() {
       const next = !get().railVisible;
@@ -57,7 +84,11 @@ export const useListInsightsStore = create<ListInsightsState>((set, get) => {
     setSectionCollapsed(sectionId, collapsed) {
       const collapsedSections = { ...get().collapsedSections, [sectionId]: collapsed };
       set({ collapsedSections });
-      persist({ railVisible: get().railVisible, collapsedSections });
+      persist({
+        railVisible: get().railVisible,
+        collapsedSections,
+        defaultsVersion: CURRENT_DEFAULTS_VERSION,
+      });
     },
     isSectionCollapsed(sectionId) {
       return get().collapsedSections[sectionId] ?? false;

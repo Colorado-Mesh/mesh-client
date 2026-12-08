@@ -31,8 +31,8 @@ vi.mock('@/renderer/lib/firmwareCheck', async (importOriginal) => {
   };
 });
 
-const DISMISS_KEY = 'mesh-client:firmwareUpdateDismissed:meshcore';
-const MESHCOM_DISMISS_KEY = 'mesh-client:firmwareUpdateDismissed:meshcom';
+const DISMISS_KEY = 'mesh-client:firmwareUpdateDismissed:v2:meshcore';
+const MESHCOM_DISMISS_KEY = 'mesh-client:firmwareUpdateDismissed:v2:meshcom';
 
 function renderNotifier(onResult = vi.fn()) {
   const idle = { status: 'disconnected' } as unknown as DeviceState;

@@ -34,7 +34,7 @@ export function ListWithInsights({
   const canDock = useMediaQuery(INSIGHTS_DOCK_QUERY);
   const docked = railVisible && canDock && !detailPaneOpen;
   const asSheet = railVisible && (!canDock || detailPaneOpen);
-  const sheetRef = useRef<HTMLElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!asSheet) return;
@@ -79,7 +79,7 @@ export function ListWithInsights({
               setRailVisible(false);
             }}
           />
-          <aside
+          <div
             ref={sheetRef}
             role="dialog"
             aria-label={t('charts.insightsRailAria')}
@@ -87,7 +87,7 @@ export function ListWithInsights({
             className="bg-deep-black shadow-level-4 border-ink-800 absolute inset-y-0 right-0 z-20 flex min-h-0 w-[min(18rem,85%)] flex-col gap-2 overflow-y-auto border-l p-2 outline-none"
           >
             {insights}
-          </aside>
+          </div>
         </>
       ) : null}
     </div>

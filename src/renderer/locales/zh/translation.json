@@ -10151,6 +10151,7 @@
     "memoryGaugesAria": "渲染器存储存储计",
     "peerPathMediumTitle": "路径介质",
     "peerPathMediumAria": "跨对等体的主动路径",
-    "mqttProtocolRateTitle": "MQTT 发布率(所有经纪商)"
+    "mqttProtocolRateTitle": "MQTT 发布率(所有经纪商)",
+    "insightsHiddenHint": "图表被隐藏了。使用显示图表来打开洞察栏。"
   }
 }

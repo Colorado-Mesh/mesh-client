@@ -10304,6 +10304,7 @@
     "memoryGaugesAria": "Манометри пам'яті магазину рендерера",
     "peerPathMediumTitle": "Шлях середній",
     "peerPathMediumAria": "Активний шлях середнього між однолітками",
-    "mqttProtocolRateTitle": "MQTT опублікувати ставку (всі брокери)"
+    "mqttProtocolRateTitle": "MQTT опублікувати ставку (всі брокери)",
+    "insightsHiddenHint": "Графіки приховані. Використовуйте Показати діаграми, щоб відкрити рейки аналітики."
   }
 }

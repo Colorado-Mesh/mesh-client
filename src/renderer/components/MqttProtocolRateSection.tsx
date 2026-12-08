@@ -15,7 +15,7 @@ export function MqttProtocolRateSection({
 }) {
   const { t } = useTranslation();
   const rateSamples = useMqttProtocolRateStats({ protocol, active });
-  if (!active || rateSamples.length === 0) return null;
+  if (!active) return null;
   return (
     <div data-setting-anchor="connection.mqtt.protocolRate">
       <PersistedCollapsible

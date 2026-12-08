@@ -10149,6 +10149,7 @@
     "memoryGaugesAria": "Medidores de memória da loja de renderizador",
     "peerPathMediumTitle": "Caminho médio",
     "peerPathMediumAria": "Meio de caminho ativo entre pares",
-    "mqttProtocolRateTitle": "MQTT taxa de publicação (todos os corretores)"
+    "mqttProtocolRateTitle": "MQTT taxa de publicação (todos os corretores)",
+    "insightsHiddenHint": "Gráficos estão escondidos. Use gráficos de exibição para abrir o trilho de insights."
   }
 }

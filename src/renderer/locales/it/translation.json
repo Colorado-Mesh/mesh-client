@@ -10151,6 +10151,7 @@
     "memoryGaugesAria": "Rimedio memorizza i misuratori di memoria",
     "peerPathMediumTitle": "Mezzo di percorso",
     "peerPathMediumAria": "Mezzo di percorso attivo attraverso i pari",
-    "mqttProtocolRateTitle": "MQTT pubblica il tasso (tutti i broker)"
+    "mqttProtocolRateTitle": "MQTT pubblica il tasso (tutti i broker)",
+    "insightsHiddenHint": "I grafici sono nascosti. Utilizzare i grafici Mostra per aprire la guida di insight."
   }
 }

@@ -10151,6 +10151,7 @@
     "memoryGaugesAria": "Renderer winkel geheugenmeters",
     "peerPathMediumTitle": "Pad medium",
     "peerPathMediumAria": "Actief pad medium over peers",
-    "mqttProtocolRateTitle": "MQTT publicatiepercentage (alle makelaars)"
+    "mqttProtocolRateTitle": "MQTT publicatiepercentage (alle makelaars)",
+    "insightsHiddenHint": "Grafieken zijn verborgen. Gebruik Show-grafieken om de insights rail te openen."
   }
 }

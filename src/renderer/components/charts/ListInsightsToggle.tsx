@@ -19,7 +19,11 @@ export function ListInsightsToggle() {
       variant={railVisible ? 'ghost' : 'secondary'}
       aria-label={t('charts.insightsToggleAria')}
       aria-pressed={railVisible}
-      title={railVisible ? t('charts.insightsToggleHide') : t('charts.insightsToggle')}
+      title={
+        railVisible
+          ? t('charts.insightsToggleHide')
+          : `${t('charts.insightsToggle')} — ${t('charts.insightsHiddenHint')}`
+      }
       onClick={() => {
         toggleRail();
       }}

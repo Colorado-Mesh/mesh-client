@@ -10151,6 +10151,7 @@
     "memoryGaugesAria": "Renderer 저장 메모리 게이지",
     "peerPathMediumTitle": "경로 매체",
     "peerPathMediumAria": "동료를 가로질러 활성 경로 매체",
-    "mqttProtocolRateTitle": "MQTT 게시율(모든 브로커)"
+    "mqttProtocolRateTitle": "MQTT 게시율(모든 브로커)",
+    "insightsHiddenHint": "차트가 숨겨져 있습니다. Show 차트를 사용하여 통찰력 레일을 엽니다."
   }
 }

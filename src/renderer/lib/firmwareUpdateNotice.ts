@@ -1,9 +1,10 @@
 import type { FirmwareCheckResult } from './firmwareCheck';
 
 /**
- * Badge count for the Connection tab: 1 while a firmware release is available that the user has
- * neither dismissed nor opened Connection for. `supported` is `capabilities.hasFirmwareUpdateCheck`
- * (never a protocol id), so Reticulum, which has no firmware check, never shows it.
+ * Badge count for the Connection tab / Device firmware triangle: 1 while a firmware release is
+ * available that the user has not explicitly dismissed (toast action). Visiting Connection alone
+ * does not clear it. `supported` is `capabilities.hasFirmwareUpdateCheck` (never a protocol id),
+ * so Reticulum, which has no firmware check, never shows it.
  */
 export function firmwareUpdateNoticeCount(opts: {
   supported: boolean;

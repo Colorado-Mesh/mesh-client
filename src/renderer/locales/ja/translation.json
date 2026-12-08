@@ -10152,6 +10152,7 @@
     "memoryGaugesAria": "Rendererはメモリゲージを格納する",
     "peerPathMediumTitle": "パスタメディア",
     "peerPathMediumAria": "ピア間でアクティブなパス媒体",
-    "mqttProtocolRateTitle": "MQTT 発行レート(すべてのブローカー)"
+    "mqttProtocolRateTitle": "MQTT 発行レート(すべてのブローカー)",
+    "insightsHiddenHint": "チャートは非表示です。表示チャートを使用してインサイトレールを開きます。"
   }
 }

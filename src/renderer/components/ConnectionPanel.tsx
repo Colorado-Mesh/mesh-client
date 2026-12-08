@@ -3336,6 +3336,15 @@ function LoraConnectionPanelImpl({
       ? mqttStatus
       : (meshcoreFeedStatuses[connectionId] ?? 'disconnected');
 
+  /** Any live MQTT session for this protocol (MeshCore chat or analyzer feeds count). */
+  const mqttRateActive =
+    mqttStatus === 'connected' ||
+    mqttStatus === 'connecting' ||
+    (protocol === 'meshcore' &&
+      Object.values(meshcoreFeedStatuses).some(
+        (status) => status === 'connected' || status === 'connecting',
+      ));
+
   const meshcoreFeedStatusLabel = (status: MQTTStatus): string => {
     switch (status) {
       case 'connected':
@@ -4289,7 +4298,7 @@ function LoraConnectionPanelImpl({
           {protocol !== 'meshcore' ? (
             <MqttLinkActivity protocol={protocol} active expectsInbound />
           ) : null}
-          <MqttProtocolRateSection protocol={protocol} active />
+          <MqttProtocolRateSection protocol={protocol} active={mqttRateActive} />
           {meshcoreBrokerEditor}
           {meshtasticFeedsSection}
           {protocol === 'meshtastic' && mqttProfiles.length > 0 ? (
@@ -4499,6 +4508,7 @@ function LoraConnectionPanelImpl({
             </div>
           )}
           {meshcoreBrokersPanel}
+          <MqttProtocolRateSection protocol={protocol} active={mqttRateActive} />
           {meshcoreBrokerEditor}
           {protocol !== 'meshcore' && mqttConnectionFields}
           {meshtasticFeedsSection}

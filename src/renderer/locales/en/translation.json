@@ -642,6 +642,7 @@
     "insightsToggleHide": "Hide charts",
     "insightsToggleAria": "Toggle the list insights charts panel",
     "insightsRailAria": "List insights charts",
+    "insightsHiddenHint": "Charts are hidden. Use Show charts to open the insights rail.",
     "insightsClose": "Close charts",
     "fleetStatusTitle": "Online status",
     "fleetStatusAria": "Nodes online, stale, and offline",

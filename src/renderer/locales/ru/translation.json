@@ -10303,6 +10303,7 @@
     "memoryGaugesAria": "Магазин Рендера магнит",
     "peerPathMediumTitle": "Путед медиум",
     "peerPathMediumAria": "Активный путь медиум через сверстников",
-    "mqttProtocolRateTitle": "MQTT Опубликовать курс (все брокеры)"
+    "mqttProtocolRateTitle": "MQTT Опубликовать курс (все брокеры)",
+    "insightsHiddenHint": "Графики скрыты. Используйте графики Show, чтобы открыть интейлинго-рельс."
   }
 }
