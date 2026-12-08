@@ -31,15 +31,13 @@ export interface MeshcoreDeviceBackupBridgeDeps {
 
 function contactRawToSlot(raw: MeshCoreContactRaw): MeshcoreContactSlot | null {
   if (!(raw.publicKey instanceof Uint8Array) || raw.publicKey.length !== 32) return null;
-  const outPath = raw.outPath instanceof Uint8Array ? raw.outPath : new Uint8Array(0);
-  const pathHasRoute = outPath.some((b) => b !== 0);
   return {
     publicKey: raw.publicKey,
     type: typeof raw.type === 'number' ? raw.type : 0,
     flags: typeof raw.flags === 'number' ? raw.flags : 0,
-    // A 64-byte zero-padded path with outPathLen 64 is not a route — export as flood.
-    outPathLen: pathHasRoute && typeof raw.outPathLen === 'number' ? raw.outPathLen : -1,
-    outPath,
+    // Length byte is authoritative (incl. 64 for a zero-hop route); do not infer from path bytes.
+    outPathLen: typeof raw.outPathLen === 'number' ? raw.outPathLen : -1,
+    outPath: raw.outPath instanceof Uint8Array ? raw.outPath : new Uint8Array(0),
     advName: typeof raw.advName === 'string' ? raw.advName : '',
     lastAdvert: typeof raw.lastAdvert === 'number' ? raw.lastAdvert : 0,
     advLat: typeof raw.advLat === 'number' ? raw.advLat : 0,

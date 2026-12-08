@@ -135,7 +135,7 @@ describe('meshcore conflict rules', () => {
     expect(plan.toApply.map((c) => c.index)).toEqual([2]);
   });
 
-  it('merge sanitizes a padded out_path_len of 64 with no route bytes to flood', () => {
+  it('merge keeps out_path_len 64 for a zero-filled path buffer as a zero-hop route', () => {
     const plan = planMeshcoreContactImport(
       [],
       [
@@ -148,7 +148,7 @@ describe('meshcore conflict rules', () => {
       ],
       'merge',
     );
-    expect(plan.toApply[0]?.outPathLen).toBe(-1);
+    expect(plan.toApply[0]?.outPathLen).toBe(64);
     expect(plan.skipped).toBe(0);
   });
 

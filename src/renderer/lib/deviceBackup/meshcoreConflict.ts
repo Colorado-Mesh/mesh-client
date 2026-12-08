@@ -75,13 +75,14 @@ function normalizeContact(raw: unknown): NormalizedBackupContact | null {
   const publicKey = parseMeshcorePublicKey(raw.public_key);
   if (!publicKey) return null;
   const pathBytes = jsonToByteArray(raw.out_path) ?? new Uint8Array(0);
-  const pathHasRoute = pathBytes.some((b) => b !== 0);
-  // Firmware pads out_path to 64 bytes; a claimed length with no route bytes is flood, not a path.
-  const outPathLen = !pathHasRoute
-    ? MESHCORE_OUT_PATH_LEN_FLOOD
-    : typeof raw.out_path_len === 'number'
+  // Trust the length byte: zero path bytes can be a valid direct/zero-hop route or 0x00 hash
+  // segments. Only fall back to flood when the file omitted out_path_len and has no path buffer.
+  const outPathLen =
+    typeof raw.out_path_len === 'number'
       ? raw.out_path_len
-      : Math.min(pathBytes.length, MESHCORE_CONTACT_OUT_PATH_BYTES);
+      : pathBytes.length > 0
+        ? Math.min(pathBytes.length, MESHCORE_CONTACT_OUT_PATH_BYTES)
+        : MESHCORE_OUT_PATH_LEN_FLOOD;
   return {
     slot: {
       publicKey,
