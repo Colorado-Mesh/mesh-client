@@ -591,6 +591,12 @@ describe('LiveTrafficPanel', () => {
     expect(map.fitBounds).toHaveBeenCalledTimes(initialFits);
     await act(() => vi.advanceTimersByTime(MS_PER_MINUTE + 5 * MS_PER_SECOND));
     expect(latestCanvas().events).toHaveLength(0);
+    // The icons are motion SVG elements and can leave one animation frame requested, which
+    // jsdom runs from a 60 Hz interval. Let it run: a refresh interval the panel kept alive
+    // would still be counted afterwards.
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
     expect(vi.getTimerCount()).toBe(0);
   });
 
