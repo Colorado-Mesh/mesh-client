@@ -7867,7 +7867,13 @@
     "deleteAria": "Excluir {{name}}",
     "stopUsing": "Parar de usar o local salvo",
     "addLocation": "Adicionar Nova Localização",
-    "coordsHintFormats": "Cole as coordenadas ou um link de mapa: decimal (39.7392, -104.9903), graus/minutos/segundos com N/S/E/W, MGRS ou um link DE compartilhamento do Google, Apple ou OpenStreetMap."
+    "coordsHintFormats": "Cole as coordenadas ou um link de mapa: decimal (39.7392, -104.9903), graus/minutos/segundos com N/S/E/W, MGRS ou um link DE compartilhamento do Google, Apple ou OpenStreetMap.",
+    "bodyConfirmHint": "Para confiar apenas no rádio, use o rádio GPS abaixo (limpa o local salvo ativo).",
+    "preferStaticOverRadioLabel": "Sempre use esta localização por rádio GPS",
+    "useRadioGps": "Use o rádio GPS",
+    "useRadioGpsAria": "Pare de usar o local salvo e espere pelo rádio GPS",
+    "preferOverRadioBadge": "Preferir por rádio",
+    "togglePreferOverRadioAria": "Sempre use {{name}} por rádio GPS"
   },
   "mqttProfiles": {
     "optionLabel": "Guardado: {{name}}",

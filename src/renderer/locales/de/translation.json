@@ -7867,7 +7867,13 @@
     "deleteAria": "{{name}} löschen",
     "stopUsing": "Gespeicherten Standort nicht mehr verwenden",
     "addLocation": "Hinzufügen",
-    "coordsHintFormats": "Koordinaten oder einen Kartenlink einfügen: Dezimal (39.7392, -104.9903), Grad/Minuten/Sekunden mit N/S/E/W, MGRS oder einem Freigabe-Link von Google, Apple oder OpenStreetMap."
+    "coordsHintFormats": "Koordinaten oder einen Kartenlink einfügen: Dezimal (39.7392, -104.9903), Grad/Minuten/Sekunden mit N/S/E/W, MGRS oder einem Freigabe-Link von Google, Apple oder OpenStreetMap.",
+    "bodyConfirmHint": "Um sich nur auf das Radio zu verlassen, verwenden Sie das Funk-GPS unten (räumt den aktiv gespeicherten Standort auf).",
+    "preferStaticOverRadioLabel": "Verwenden Sie diesen Standort immer über Funk-GPS",
+    "useRadioGps": "Verwenden Sie Radio GPS",
+    "useRadioGpsAria": "Hören Sie auf, den gespeicherten Standort zu verwenden und warten Sie auf Radio-GPS",
+    "preferOverRadioBadge": "Bevorzugen Sie über Radio",
+    "togglePreferOverRadioAria": "Verwenden Sie immer {{name}} über Funk-GPS"
   },
   "mqttProfiles": {
     "optionLabel": "Gespeichert: {{name}}",

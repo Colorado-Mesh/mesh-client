@@ -80,6 +80,21 @@ export default function SavedLocationsSection({ onLocationChanged }: SavedLocati
                   />
                   {t('locationPrompt.fixedBadge')}
                 </label>
+                <label className="text-ink-300 text-label flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={location.preferOverDevice === true}
+                    onChange={(e) => {
+                      updateSavedLocation(location.id, { preferOverDevice: e.target.checked });
+                      if (isActive) onLocationChanged?.();
+                    }}
+                    aria-label={t('locationPrompt.togglePreferOverRadioAria', {
+                      name: displayName,
+                    })}
+                    className="accent-brand-green"
+                  />
+                  {t('locationPrompt.preferOverRadioBadge')}
+                </label>
                 {isActive ? (
                   <span className="text-bright-green text-label font-medium">
                     {t('locationPrompt.active')}

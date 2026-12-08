@@ -7867,7 +7867,13 @@
     "deleteAria": "{{name}} silin",
     "stopUsing": "Kaydedilen konumu kullanmayı bırakın",
     "addLocation": "Şube ekle",
-    "coordsHintFormats": "Koordinatları veya harita bağlantısını yapıştırın: N/S/E/W, MGRS veya Google, Apple veya OpenStreetMap paylaşım bağlantısı ile ondalık (39.7392 ,-104.9903), derece/dakika/saniye."
+    "coordsHintFormats": "Koordinatları veya harita bağlantısını yapıştırın: N/S/E/W, MGRS veya Google, Apple veya OpenStreetMap paylaşım bağlantısı ile ondalık (39.7392 ,-104.9903), derece/dakika/saniye.",
+    "bodyConfirmHint": "Sadece radyoya güvenmek için, aşağıdaki radyo GPS'i kullanın (aktif kaydedilecek konumu temizler).",
+    "preferStaticOverRadioLabel": "Bu konumu her zaman radyo GPS üzerinden kullanın",
+    "useRadioGps": "Radyo GPS kullanın",
+    "useRadioGpsAria": "Tasarrufu kaydedilen konumu kullanmayı bırakın ve radyo GPS'i bekleyin",
+    "preferOverRadioBadge": "Radyo üzerinden tercih",
+    "togglePreferOverRadioAria": "Her zaman radyo GPS üzerinden {{name}} kullanın"
   },
   "mqttProfiles": {
     "optionLabel": "Kaydedildi: {{name}}",

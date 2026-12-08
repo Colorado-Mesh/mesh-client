@@ -33,6 +33,11 @@ describe.each([
     expect(body).toContain('publishOurPositionReference(pos)');
     expect(body).not.toContain('setOurPositionSource');
   });
+
+  it('suppresses radioSelf only when preferOverDevice is set', () => {
+    expect(body).toContain('shouldPreferStaticOverDeviceGps()');
+    expect(body).not.toMatch(/storedStatic != null \? null : readRadioSelfPosition/);
+  });
 });
 
 describe('useMeshtasticRuntime radio self position', () => {
@@ -82,13 +87,15 @@ describe('useMeshcoreRuntime radio self position', () => {
     );
   });
 
-  it('records device GPS only from self telemetry LPP, not advert lat/lon', () => {
+  it('records device GPS from self-info advert when no LPP fix exists yet, and from LPP', () => {
     const source = loadRuntimeSource('useMeshcoreRuntime.ts');
     expect(source).toContain("recordRadioSelfPosition('meshcore'");
-    const advertIdx = source.indexOf('meshcoreScaledAdvLatLonToDeg');
-    expect(advertIdx).toBeGreaterThan(-1);
-    const recordNearAdvert = source.slice(Math.max(0, advertIdx - 400), advertIdx + 800);
-    expect(recordNearAdvert).not.toContain('recordRadioSelfPosition');
+    const applySelfIdx = source.indexOf('function applyMeshcoreSelfNodeToMap');
+    expect(applySelfIdx).toBeGreaterThan(-1);
+    const applySelfBlock = source.slice(applySelfIdx, applySelfIdx + 1200);
+    expect(applySelfBlock).toContain('meshcoreScaledAdvLatLonToDeg');
+    expect(applySelfBlock).toContain("recordRadioSelfPosition('meshcore'");
+    expect(applySelfBlock).toContain("readRadioSelfPosition('meshcore') == null");
     expect(source).toMatch(/applyMeshcoreTelemetryLpp[\s\S]*?recordRadioSelfPosition\('meshcore'/);
   });
 });

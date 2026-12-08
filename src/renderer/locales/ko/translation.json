@@ -7867,7 +7867,13 @@
     "deleteAria": "{{name}} 삭제",
     "stopUsing": "저장된 위치 사용 중지",
     "addLocation": "위치 추가",
-    "coordsHintFormats": "좌표 또는 지도 링크 붙여넣기: 10진수 (39.7392, -104.9903), N/S/E/W, MGRS 또는 Google, Apple 또는 OpenStreetMap 공유 링크가 있는 도/분/초."
+    "coordsHintFormats": "좌표 또는 지도 링크 붙여넣기: 10진수 (39.7392, -104.9903), N/S/E/W, MGRS 또는 Google, Apple 또는 OpenStreetMap 공유 링크가 있는 도/분/초.",
+    "bodyConfirmHint": "라디오에만 의존하려면 아래 라디오 GPS를 사용하십시오 (활동 저장된 위치 지우기).",
+    "preferStaticOverRadioLabel": "항상 라디오 GPS를 통해이 위치를 사용",
+    "useRadioGps": "라디오 GPS 사용",
+    "useRadioGpsAria": "저장된 위치 사용을 중지하고 라디오 GPS를 기다립니다.",
+    "preferOverRadioBadge": "라디오보다 선호",
+    "togglePreferOverRadioAria": "항상 라디오 GPS를 통해 {{name}}를 사용"
   },
   "mqttProfiles": {
     "optionLabel": "저장됨: {{name}}",

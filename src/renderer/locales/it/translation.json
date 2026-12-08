@@ -7867,7 +7867,13 @@
     "deleteAria": "Elimina {{name}}",
     "stopUsing": "Interrompi l'utilizzo della posizione salv",
     "addLocation": "Aggiungi luogo",
-    "coordsHintFormats": "Incolla le coordinate o un link della mappa: decimale (39,7392, -104,9903), gradi/minuti/secondi con N/S/E/W, MGRS o un link di condivisione di Google, Apple o OpenStreetMap."
+    "coordsHintFormats": "Incolla le coordinate o un link della mappa: decimale (39,7392, -104,9903), gradi/minuti/secondi con N/S/E/W, MGRS o un link di condivisione di Google, Apple o OpenStreetMap.",
+    "bodyConfirmHint": "Per fare affidamento solo sulla radio, utilizzare il GPS radio qui sotto (scagiona la posizione salvata attiva).",
+    "preferStaticOverRadioLabel": "Utilizzare sempre questa posizione su radio GPS",
+    "useRadioGps": "Utilizzare il GPS radio",
+    "useRadioGpsAria": "Smettere di utilizzare la posizione salvata e attendere il GPS radio",
+    "preferOverRadioBadge": "Preferisci la radio",
+    "togglePreferOverRadioAria": "Usare sempre {{name}} sopra il GPS radio"
   },
   "mqttProfiles": {
     "optionLabel": "Salvato: {{name}}",

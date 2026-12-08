@@ -7867,7 +7867,13 @@
     "deleteAria": "删除{{name}}",
     "stopUsing": "停止使用已保存的位置",
     "addLocation": "添加位置",
-    "coordsHintFormats": "粘贴坐标或地图链接：使用N/S/E/W、MGRS或Google、Apple或OpenStreetMap共享链接的十进制（ 39.7392 ， -104.9903 ）、度/分/秒。"
+    "coordsHintFormats": "粘贴坐标或地图链接：使用N/S/E/W、MGRS或Google、Apple或OpenStreetMap共享链接的十进制（ 39.7392 ， -104.9903 ）、度/分/秒。",
+    "bodyConfirmHint": "仅依靠无线电,请在下方使用无线电GPS(清除主动保存的位置)。",
+    "preferStaticOverRadioLabel": "始终通过无线电GPS使用此位置",
+    "useRadioGps": "使用无线电GPS",
+    "useRadioGpsAria": "停止使用保存的位置,等待无线电GPS",
+    "preferOverRadioBadge": "更喜欢广播",
+    "togglePreferOverRadioAria": "始终通过无线GPS使用{{name}}"
   },
   "mqttProfiles": {
     "optionLabel": "已保存： {{name}}",

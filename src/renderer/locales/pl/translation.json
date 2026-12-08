@@ -7989,7 +7989,13 @@
     "deleteAria": "Usuń {{name}}",
     "stopUsing": "Przestań używać zapisanej lokalizacji",
     "addLocation": "Dodaj lokalizację",
-    "coordsHintFormats": "Wklej współrzędne lub link do mapy: dziesiętny (39.7392, -104.9903), stopnie/minuty/sekundy za pomocą N/S/E/W, MGRS lub linku do udostępniania Google, Apple lub OpenStreetMap."
+    "coordsHintFormats": "Wklej współrzędne lub link do mapy: dziesiętny (39.7392, -104.9903), stopnie/minuty/sekundy za pomocą N/S/E/W, MGRS lub linku do udostępniania Google, Apple lub OpenStreetMap.",
+    "bodyConfirmHint": "Aby polegać tylko na radiu, użyj radia GPS poniżej (wyczyszcza aktywną zapisaną lokalizację).",
+    "preferStaticOverRadioLabel": "Zawsze używać tej lokalizacji przez radio GPS",
+    "useRadioGps": "Użyj radia GPS",
+    "useRadioGpsAria": "Przestań korzystać z zapisanej lokalizacji i czekaj na radio GPS",
+    "preferOverRadioBadge": "Woleć od radia",
+    "togglePreferOverRadioAria": "Zawsze używać {{name}} przez radio GPS"
   },
   "mqttProfiles": {
     "optionLabel": "Zapisano: {{name}}",

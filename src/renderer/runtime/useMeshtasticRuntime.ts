@@ -277,6 +277,7 @@ import { useRelayCoverageStore } from '../lib/relayCoverage/relayCoverageStore';
 import { enrichMeshtasticReplyPreviews, resolveMeshtasticWireReplyId } from '../lib/replyPreview';
 import { rfConnectionTransportOpts } from '../lib/rfConnectionTypes';
 import { createRfReconnectController } from '../lib/rfReconnectController';
+import { shouldPreferStaticOverDeviceGps } from '../lib/savedLocations';
 import { isSerialPostWakeUntrusted, noteSerialDeliveryFailure } from '../lib/serialDeliveryHealth';
 import {
   beginSerialPostWakeUntrustedWindow,
@@ -5001,9 +5002,11 @@ export function useMeshtasticRuntime() {
         const storedStatic = readStoredStaticGps();
         const staticLat = storedStatic?.lat;
         const staticLon = storedStatic?.lon;
-        // Only a fix the radio reported this session counts as device GPS; the self node row may
-        // hold app-resolved or SQLite-restored coords. A static position still wins over it.
-        const radioSelf = storedStatic != null ? null : readRadioSelfPosition('meshtastic');
+        // Device GPS wins over static unless the active saved location opts into preferOverDevice.
+        // Never read the self node row (app-resolved / SQLite-restored) as device GPS.
+        const radioSelf = shouldPreferStaticOverDeviceGps()
+          ? null
+          : readRadioSelfPosition('meshtastic');
         const pos = await resolveOurPosition(
           radioSelf?.lat,
           radioSelf?.lon,

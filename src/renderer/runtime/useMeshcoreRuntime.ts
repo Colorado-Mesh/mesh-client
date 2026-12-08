@@ -640,6 +640,7 @@ import {
 } from '../lib/repeaterCommandService';
 import { createRepeaterRemoteRpcQueue } from '../lib/repeaterRemoteRpcQueue';
 import { createRfReconnectController } from '../lib/rfReconnectController';
+import { shouldPreferStaticOverDeviceGps } from '../lib/savedLocations';
 import { isSerialPostWakeUntrusted, noteSerialDeliveryFailure } from '../lib/serialDeliveryHealth';
 import {
   beginSerialPostWakeUntrustedWindow,
@@ -977,6 +978,11 @@ function applyMeshcoreSelfNodeToMap(
   const displayLongName = resolveMeshcoreSelfDisplayName(self, selfNode, myNodeId);
   const battery = resolveMeshcoreSelfBattery(self.batteryMilliVolts);
   const adv = meshcoreScaledAdvLatLonToDeg(self.advLat ?? 0, self.advLon ?? 0);
+  // Hard-set / advert position counts as device GPS when no live LPP fix is recorded yet.
+  // LPP telemetry may overwrite later; do not clobber an existing radioSelf.
+  if (adv.lat != null && adv.lon != null && readRadioSelfPosition('meshcore') == null) {
+    recordRadioSelfPosition('meshcore', adv.lat, adv.lon);
+  }
   const storedStatic = hasStoredStaticGps() ? readStoredStaticGps() : null;
   nextNodes.set(
     myNodeId,
@@ -11440,9 +11446,9 @@ export function useMeshcoreRuntime() {
     const storedStatic = readStoredStaticGps();
     const staticLat = storedStatic?.lat;
     const staticLon = storedStatic?.lon;
-    // Only a fix the radio reported this session (self LPP GPS) counts as device GPS; advert
-    // lat/lon and the self node row may be user- or app-set. Static still wins over radio.
-    const radioSelf = storedStatic != null ? null : readRadioSelfPosition('meshcore');
+    // Device GPS (self LPP or hard-set advert) wins over static unless the active saved location
+    // opts into preferOverDevice. Never read the self node row as device GPS.
+    const radioSelf = shouldPreferStaticOverDeviceGps() ? null : readRadioSelfPosition('meshcore');
     const pos = await resolveOurPosition(
       radioSelf?.lat,
       radioSelf?.lon,

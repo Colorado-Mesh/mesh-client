@@ -7867,7 +7867,13 @@
     "deleteAria": "{{name}}を削除",
     "stopUsing": "保存された場所の使用を停止する",
     "addLocation": "ロケーションを追加",
-    "coordsHintFormats": "座標またはマップリンクを貼り付けます： 10進数（ 39.7392、-104.9903 ）、度/分/秒、N/S/E/W、MGRS、またはGoogle、Apple、またはOpenStreetMapの共有リンク。"
+    "coordsHintFormats": "座標またはマップリンクを貼り付けます： 10進数（ 39.7392、-104.9903 ）、度/分/秒、N/S/E/W、MGRS、またはGoogle、Apple、またはOpenStreetMapの共有リンク。",
+    "bodyConfirmHint": "ラジオのみに依存するには、以下の無線GPSを使用してください(有効な保存場所をクリアする)。",
+    "preferStaticOverRadioLabel": "無線GPSよりも常にこの場所を使用してください",
+    "useRadioGps": "無線GPSを使用してください",
+    "useRadioGpsAria": "保存場所の使用を中止し、無線GPSをお待ちして",
+    "preferOverRadioBadge": "ラジオよりも優先",
+    "togglePreferOverRadioAria": "無線GPSよりも常に{{name}}を使用してください"
   },
   "mqttProfiles": {
     "optionLabel": "保存済み： {{name}}",

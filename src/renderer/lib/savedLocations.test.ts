@@ -10,6 +10,7 @@ import {
   resetSavedLocationsCacheForTests,
   SAVED_LOCATIONS_STORAGE_KEY,
   saveNewLocation,
+  shouldPreferStaticOverDeviceGps,
   updateSavedLocation,
 } from './savedLocations';
 
@@ -99,5 +100,19 @@ describe('savedLocations', () => {
     expect(getActiveSavedLocation()).toMatchObject({ name: 'House', fixed: true });
     updateSavedLocation(home.id, { fixed: false });
     expect(getActiveSavedLocation()?.fixed).toBeUndefined();
+  });
+
+  it('persists preferOverDevice and exposes shouldPreferStaticOverDeviceGps', () => {
+    const home = saveNewLocation({
+      name: 'Home',
+      lat: 39.7392,
+      lon: -104.9903,
+      preferOverDevice: true,
+    });
+    expect(getActiveSavedLocation()).toMatchObject({ preferOverDevice: true });
+    expect(shouldPreferStaticOverDeviceGps()).toBe(true);
+    updateSavedLocation(home.id, { preferOverDevice: false });
+    expect(getActiveSavedLocation()?.preferOverDevice).toBeUndefined();
+    expect(shouldPreferStaticOverDeviceGps()).toBe(false);
   });
 });
