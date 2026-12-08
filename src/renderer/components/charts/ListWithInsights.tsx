@@ -34,6 +34,7 @@ export function ListWithInsights({
       {docked ? (
         <aside
           aria-label={t('charts.insightsRailAria')}
+          data-list-insights=""
           className="border-ink-800 bg-deep-black flex h-full min-h-0 w-72 max-w-[45%] shrink-0 flex-col gap-2 overflow-y-auto border-l p-2"
         >
           {insights}

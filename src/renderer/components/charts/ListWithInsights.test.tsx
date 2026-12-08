@@ -22,6 +22,7 @@ describe('ListWithInsights', () => {
     render(<ListWithInsights list={<div>List</div>} insights={<div>Charts</div>} />);
     expect(screen.getByLabelText('List insights charts')).toBeTruthy();
     expect(screen.getByText('Charts')).toBeTruthy();
+    expect(document.querySelector('[data-list-insights]')).not.toBeNull();
   });
 
   it('hides charts while a detail pane is open without clearing railVisible', () => {
