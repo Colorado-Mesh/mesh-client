@@ -19,6 +19,10 @@ vi.mock('./MapLeftToolRail', () => ({
   MapLeftToolSlot: ({ chrome }: { chrome: React.ReactNode }) => <div>{chrome}</div>,
 }));
 
+vi.mock('../Toast', () => ({
+  useToast: () => ({ addToast: vi.fn() }),
+}));
+
 describe('AlertSectorControls', () => {
   beforeEach(() => {
     useAlertSectorStore.setState({ sectors: [], log: [], drawActive: false });

@@ -84,4 +84,14 @@ describe('buildWhoCanHearMeEdges', () => {
     expect(edges).toHaveLength(1);
     expect(edges[0]).toMatchObject({ fromId: peerId, toId: selfId, snr: 6 });
   });
+
+  it('excludes heard_via_mqtt_only from 0-hop hear-me fallback', () => {
+    const selfId = 1;
+    const peerId = 7;
+    const nodes = new Map([
+      [selfId, gpsNode(selfId)],
+      [peerId, gpsNode(peerId, { hops_away: 0, snr: 6, heard_via_mqtt_only: true })],
+    ]);
+    expect(buildWhoCanHearMeEdges({ nodes, selfNodeId: selfId })).toHaveLength(0);
+  });
 });

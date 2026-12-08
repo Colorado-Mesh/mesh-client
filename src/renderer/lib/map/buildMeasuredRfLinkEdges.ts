@@ -227,6 +227,8 @@ export function buildMeasuredRfLinkEdges(
     for (const node of input.nodes.values()) {
       if (node.node_id === selfId) continue;
       if (node.hops_away !== 0) continue;
+      // MQTT-only peers are not local RF adjacency; keep explicit NeighborInfo reports above.
+      if (node.heard_via_mqtt_only) continue;
       if (!Number.isFinite(node.snr)) continue;
       if (!nodeHasDisplayablePosition(node)) continue;
       pushDirected(

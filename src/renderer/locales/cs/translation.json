@@ -3213,7 +3213,11 @@
       "hintCircle": "Kliknutím na mapu umísťte sektoroví centrum kruhu",
       "panelAria": "Upozorněte sektor nástroje",
       "exportLog": "Exportovat protokol upozornění",
-      "exportLogAria": "Protokol exportního sektoru upozornění jako CSV"
+      "exportLogAria": "Protokol exportního sektoru upozornění jako CSV",
+      "defaultName": "Odvětví {{n}}",
+      "sectorLimit": "Limit pro odvětví pohotovosti dosáhl. Odstraňte sektor pro přidání dalšího.",
+      "sectorListAria": "Upozorněte sektory na mapě",
+      "removeSectorAria": "Odstranit sektor upozornění {{name}}"
     },
     "hearabilityHint": "Měřená kvalita RX z lokálních paketů (ne pokrytí DEM)",
     "layerNodesHint": "Zobrazit nebo skrýt značky uzlů ze síťoviny na mapě",
@@ -3249,7 +3253,10 @@
       }
     },
     "layerAnomalyHalosHint": "Zvýraznit uzly pomocí diagnostického směrování nebo RF anomálií",
-    "layerCongestionHalosHint": "Zvýrazněte uzly pomocí signálů s vysokým využitím nebo přetížením kanálu"
+    "layerCongestionHalosHint": "Zvýrazněte uzly pomocí signálů s vysokým využitím nebo přetížením kanálu",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} písty · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Proč vidíte duplicitní provoz",

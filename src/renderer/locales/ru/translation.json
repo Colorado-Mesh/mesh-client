@@ -3238,7 +3238,11 @@
       "hintCircle": "Нажмите на карту, чтобы разместить центр сектора круга",
       "panelAria": "Инструменты сектора оповыша",
       "exportLog": "Журнал оповещения о экспорте",
-      "exportLogAria": "Экспортный журнал оповещения в CSV"
+      "exportLogAria": "Экспортный журнал оповещения в CSV",
+      "defaultName": "Сектор {{n}}",
+      "sectorLimit": "Долено ограничение сектора оповещения. Удалите сектор, чтобы добавить еще один.",
+      "sectorListAria": "Секторы оповещения на карте",
+      "removeSectorAria": "Удалить сектор {{name}}"
     },
     "hearabilityHint": "Измерено качество RX из местных пакетов (не покрытие DEM)",
     "layerNodesHint": "Показать или скрыть маркеры сетчатого узла на карте",
@@ -3274,7 +3278,10 @@
       }
     },
     "layerAnomalyHalosHint": "Выделите узлы с диагностической маршрутом или RF-аномалиями",
-    "layerCongestionHalosHint": "Выделение узлов с высокой загрузкой канала или сигналами заторов"
+    "layerCongestionHalosHint": "Выделение узлов с высокой загрузкой канала или сигналами заторов",
+    "measuredRfLinkTooltip": "{{fromId}}{{arrow}}{{toId}}{{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} ·{{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Почему вы видите дублирующийся трафик",

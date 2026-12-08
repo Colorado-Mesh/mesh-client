@@ -3180,7 +3180,11 @@
       "hintCircle": "Klik peta untuk menempatkan pusat sektor lingkaran",
       "panelAria": "Alat sektor peringatan",
       "exportLog": "Log peringatan ekspor",
-      "exportLogAria": "Sektor peringatan ekspor log sebagai CSV"
+      "exportLogAria": "Sektor peringatan ekspor log sebagai CSV",
+      "defaultName": "Sektor {{n}}",
+      "sectorLimit": "Batas sektor peringatan tercapai. Hapus sektor untuk menambahkan yang lain.",
+      "sectorListAria": "Sektor peringatan di peta",
+      "removeSectorAria": "Hapus sektor peringatan {{name}}"
     },
     "hearabilityHint": "Kualitas RX yang diukur dari paket lokal (bukan cakupan DEM)",
     "layerNodesHint": "Tampilkan atau sembunyikan penanda simpul mesh pada peta",
@@ -3216,7 +3220,10 @@
       }
     },
     "layerAnomalyHalosHint": "Sorot node dengan routing diagnostik atau anomali RF",
-    "layerCongestionHalosHint": "Sorot node dengan pemanfaatan saluran tinggi atau sinyal kemacetan"
+    "layerCongestionHalosHint": "Sorot node dengan pemanfaatan saluran tinggi atau sinyal kemacetan",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Mengapa Anda melihat lalu lintas duplikat",

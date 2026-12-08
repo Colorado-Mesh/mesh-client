@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -20,6 +20,11 @@ describe('CrisisModeChrome', () => {
 
   it('renders banner and does not expose send APIs', async () => {
     const { container } = render(<CrisisModeChrome />);
+    // Seed a crisis note so axe validates red-950/red-50/red-100 text pairs.
+    fireEvent.change(screen.getByLabelText('mapPanel.crisisNotePlaceholder'), {
+      target: { value: 'Field note' },
+    });
+    fireEvent.click(screen.getByLabelText('mapPanel.crisisNoteAddAria'));
     hydrateAxeThemeColors(container);
     expect(screen.getByLabelText('mapPanel.crisisBannerAria')).toBeTruthy();
     expect(screen.queryByText(/send/i)).toBeNull();

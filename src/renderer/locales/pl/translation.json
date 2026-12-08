@@ -3238,7 +3238,11 @@
       "hintCircle": "Kliknij mapę, aby umieścić centrum sektorowe koła",
       "panelAria": "Narzędzia sektora ostrzegania",
       "exportLog": "Eksportuj dziennik alertów",
-      "exportLogAria": "Rejestr sektora alertów eksportowych jako CSV"
+      "exportLogAria": "Rejestr sektora alertów eksportowych jako CSV",
+      "defaultName": "Sektor {{n}}",
+      "sectorLimit": "Limit sektora alarmowego osiągnięty. Usuń sektor, aby dodać kolejny.",
+      "sectorListAria": "Alert sektorów na mapie",
+      "removeSectorAria": "Usuń sektor alarmowy {{name}}"
     },
     "hearabilityHint": "Zmierzona jakość RX z lokalnych pakietów (nie zasięg DEM)",
     "layerNodesHint": "Pokaż lub ukryj znaczniki węzłów siatki na mapie",
@@ -3274,7 +3278,10 @@
       }
     },
     "layerAnomalyHalosHint": "Wyróżnij węzły z trasami diagnostycznymi lub anomaliami RF",
-    "layerCongestionHalosHint": "Podświetl węzły z sygnałami wysokiego wykorzystania kanałów lub przeciążenia"
+    "layerCongestionHalosHint": "Podświetl węzły z sygnałami wysokiego wykorzystania kanałów lub przeciążenia",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} opaski · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Dlaczego widzisz zduplikowany ruch",

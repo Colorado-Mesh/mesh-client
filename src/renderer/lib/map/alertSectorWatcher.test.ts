@@ -17,6 +17,40 @@ describe('AlertSectorWatcher', () => {
     marginM: 0,
   };
 
+  it('emits enter after debounce when crossing into the sector', () => {
+    const w = new AlertSectorWatcher();
+    const now = 1_000_000;
+    w.update({
+      sector,
+      nodeId: 1,
+      position: { lat: 41, lon: -105 },
+      nowMs: now,
+    });
+    expect(
+      w.update({
+        sector,
+        nodeId: 1,
+        position: { lat: 41, lon: -105 },
+        nowMs: now + 10,
+      }),
+    ).toEqual([]);
+    expect(
+      w.update({
+        sector,
+        nodeId: 1,
+        position: { lat: 40, lon: -105 },
+        nowMs: now + 20,
+      }),
+    ).toEqual([]);
+    const enter = w.update({
+      sector,
+      nodeId: 1,
+      position: { lat: 40, lon: -105 },
+      nowMs: now + 30,
+    });
+    expect(enter).toEqual([{ sectorId: 's1', nodeId: 1, kind: 'enter', at: now + 30 }]);
+  });
+
   it('emits enter/exit after debounce', () => {
     const w = new AlertSectorWatcher();
     const now = 1_000_000;

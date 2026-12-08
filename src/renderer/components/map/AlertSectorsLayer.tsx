@@ -1,10 +1,21 @@
 import { Circle, Polygon, Tooltip } from 'react-leaflet';
 
+import {
+  type PlottedNodePosition,
+  useAlertSectorWatcher,
+} from '@/renderer/hooks/useAlertSectorWatcher';
 import { type AlertSector, useAlertSectorStore } from '@/renderer/stores/alertSectorStore';
 
+export type { PlottedNodePosition };
+
 /** Renders visible alert sectors from {@link useAlertSectorStore}. */
-export function AlertSectorsLayer(): React.JSX.Element {
+export function AlertSectorsLayer({
+  plottedNodes = [],
+}: {
+  plottedNodes?: readonly PlottedNodePosition[];
+}): React.JSX.Element {
   const sectors: readonly AlertSector[] = useAlertSectorStore((s) => s.sectors);
+  useAlertSectorWatcher(plottedNodes);
 
   return (
     <>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useNowMs } from '@/renderer/hooks/useNowMs';
 import {
   buildWatchedNodesGlance,
   type WatchedPacketObservation,
@@ -25,6 +26,7 @@ export function WatchedNodesGlanceChrome({
 }): React.JSX.Element {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const nowMs = useNowMs(true, 60_000);
   const watchedNodeIds = useWatchedNodesStore((s) => s.watchedNodeIds);
   const rows = useMemo(
     () =>
@@ -32,10 +34,11 @@ export function WatchedNodesGlanceChrome({
         watchedNodeIds,
         nodes,
         observations,
+        nowMs: nowMs || undefined,
         staleThresholdMs,
         offlineThresholdMs,
       }),
-    [watchedNodeIds, nodes, observations, staleThresholdMs, offlineThresholdMs],
+    [watchedNodeIds, nodes, observations, nowMs, staleThresholdMs, offlineThresholdMs],
   );
   const quietCount = rows.filter((r) => r.status === 'quiet' || r.status === 'offline').length;
 

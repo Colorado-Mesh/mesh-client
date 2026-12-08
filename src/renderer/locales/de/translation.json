@@ -3180,7 +3180,11 @@
       "hintCircle": "Klicken Sie auf die Karte, um ein Kreissektorzentrum zu platzieren",
       "panelAria": "Alert Sektor-Tools",
       "exportLog": "Exportalarmprotokoll",
-      "exportLogAria": "Exportalarmsektorprotokoll als CSV"
+      "exportLogAria": "Exportalarmsektorprotokoll als CSV",
+      "defaultName": "Sektor {{n}}",
+      "sectorLimit": "Die Beschränkung des Alarmsektors erreicht. Entfernen Sie einen Sektor, um einen anderen hinzuzufügen.",
+      "sectorListAria": "Alarmsektoren auf der Karte",
+      "removeSectorAria": "Alarmsektor entfernen {{name}}"
     },
     "hearabilityHint": "Mess-RX-Qualität aus lokalen Paketen (nicht DEM-Bedeckung)",
     "layerNodesHint": "Ein- oder Abblenden von Mesh-Knotenmarkierungen auf der Karte",
@@ -3216,7 +3220,10 @@
       }
     },
     "layerAnomalyHalosHint": "Markierte Knoten mit Diagnose- und HF-Anomalien",
-    "layerCongestionHalosHint": "Markierungsknoten mit hoher Kanalauslastung oder Stausignalen"
+    "layerCongestionHalosHint": "Markierungsknoten mit hoher Kanalauslastung oder Stausignalen",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Warum Sie doppelten Traffic sehen",

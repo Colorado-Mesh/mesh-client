@@ -136,6 +136,7 @@ export function buildWhoCanHearMeEdges(input: BuildWhoCanHearMeEdgesInput): Meas
   for (const node of input.nodes.values()) {
     if (node.node_id === selfId) continue;
     if (node.hops_away !== 0) continue;
+    if (node.heard_via_mqtt_only) continue;
     if (!Number.isFinite(node.snr)) continue;
     if (!nodeHasDisplayablePosition(node)) continue;
     pushPeerHeardSelf(

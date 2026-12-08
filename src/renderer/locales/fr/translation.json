@@ -3180,7 +3180,11 @@
       "hintCircle": "Cliquez sur la carte pour placer un centre de secteur de cercle",
       "panelAria": "Outils du secteur d'alerte",
       "exportLog": "Journal d'alerte d'exportation",
-      "exportLogAria": "Journal du secteur des alertes à l'exportation en tant que CSV"
+      "exportLogAria": "Journal du secteur des alertes à l'exportation en tant que CSV",
+      "defaultName": "Secteur {{n}}",
+      "sectorLimit": "Limite du secteur d'alerte atteinte. Supprimer un secteur pour en ajouter un autre.",
+      "sectorListAria": "Secteurs d'alerte sur la carte",
+      "removeSectorAria": "Supprimer le secteur d'alerte {{name}}"
     },
     "hearabilityHint": "Qualité RX mesurée à partir de paquets locaux (pas de couverture DEM)",
     "layerNodesHint": "Afficher ou masquer les marqueurs de nœuds de maillage sur la carte",
@@ -3216,7 +3220,10 @@
       }
     },
     "layerAnomalyHalosHint": "Mettre en évidence les nœuds avec le routage de diagnostic ou les anomalies RF",
-    "layerCongestionHalosHint": "Mettre en évidence les nœuds avec une utilisation élevée des canaux ou des signaux de congestion"
+    "layerCongestionHalosHint": "Mettre en évidence les nœuds avec une utilisation élevée des canaux ou des signaux de congestion",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · RNS {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Pourquoi voyez-vous du trafic en double ?",

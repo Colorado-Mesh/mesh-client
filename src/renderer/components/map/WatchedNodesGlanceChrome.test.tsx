@@ -44,9 +44,10 @@ describe('WatchedNodesGlanceChrome', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /mapPanel\.watchedGlance\.chipAria/ }));
-    fireEvent.click(screen.getByRole('button', { name: /mapPanel\.watchedGlance\.rowAria/ }));
-    expect(onNodeClick).toHaveBeenCalledWith(1);
+    // Axe while the watched-node panel is expanded (before row click closes it).
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
+    fireEvent.click(screen.getByRole('button', { name: /mapPanel\.watchedGlance\.rowAria/ }));
+    expect(onNodeClick).toHaveBeenCalledWith(1);
   });
 });

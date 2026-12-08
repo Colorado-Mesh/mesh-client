@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { useAlertSectorStore } from './alertSectorStore';
 import { useMapToolStore } from './mapToolStore';
 
 describe('mapToolStore', () => {
@@ -11,6 +12,7 @@ describe('mapToolStore', () => {
       wardrivePanelOpen: false,
       profileEndpoints: [],
     });
+    useAlertSectorStore.setState({ sectors: [], log: [], drawActive: false });
   });
 
   it('defaults measureActive to false', () => {
@@ -22,6 +24,12 @@ describe('mapToolStore', () => {
     expect(useMapToolStore.getState().measureActive).toBe(true);
     useMapToolStore.getState().setMeasureActive(false);
     expect(useMapToolStore.getState().measureActive).toBe(false);
+  });
+
+  it('clears alert-sector draw when measure activates', () => {
+    useAlertSectorStore.getState().setDrawActive(true);
+    useMapToolStore.getState().setMeasureActive(true);
+    expect(useAlertSectorStore.getState().drawActive).toBe(false);
   });
 
   it('makes site planner and wardrive panels exclusive', () => {

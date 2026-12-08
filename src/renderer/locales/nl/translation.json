@@ -3180,7 +3180,11 @@
       "hintCircle": "Klik op de kaart om een cirkelsectorcentrum te plaatsen",
       "panelAria": "Hulpmiddelen voor de waarschuwingssector",
       "exportLog": "Waarschuwing logboek exporteren",
-      "exportLogAria": "Export alert sector log als CSV"
+      "exportLogAria": "Export alert sector log als CSV",
+      "defaultName": "Sector {{n}}",
+      "sectorLimit": "Waarschuwingssectorlimiet bereikt. Verwijder een sector om een andere toe te voegen.",
+      "sectorListAria": "Alarmsectoren op de kaart",
+      "removeSectorAria": "Verwijder waarschuwingssector {{name}}"
     },
     "hearabilityHint": "Gemeten RX-kwaliteit van lokale pakketten (niet DEM-dekking)",
     "layerNodesHint": "Toon of verberg mesh knooppuntmarkeringen op de kaart",
@@ -3216,7 +3220,10 @@
       }
     },
     "layerAnomalyHalosHint": "Markeer knooppunten met diagnostische routering of RF-anomalieën",
-    "layerCongestionHalosHint": "Markeer knooppunten met hoge kanaalbenutting of congestiesignalen"
+    "layerCongestionHalosHint": "Markeer knooppunten met hoge kanaalbenutting of congestiesignalen",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Waarom u dubbel verkeer ziet",

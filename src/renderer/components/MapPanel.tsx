@@ -42,7 +42,6 @@ import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { homeCoordsForDistanceFilter } from '../lib/locationTrust';
 import type { HearabilityObservation } from '../lib/map/buildHearabilityCircles';
 import type { MeshCoreNeighborResultLike } from '../lib/map/buildMeasuredRfLinkEdges';
-import { countUnplottedMapNodes } from '../lib/map/buildMeasuredRfLinkEdges';
 import { isMapChromeClick } from '../lib/map/isMapChromeClick';
 import {
   applyMapNodeMarkerDensityCap,
@@ -75,7 +74,6 @@ import { useMapViewportStore } from '../stores/mapViewportStore';
 import { getWeightedPaths, usePathHistoryStore } from '../stores/pathHistoryStore';
 import { usePositionHistoryStore } from '../stores/positionHistoryStore';
 import { useSitePlannerStore } from '../stores/sitePlannerStore';
-import { AlertSectorsLayer } from './map/AlertSectorsLayer';
 import { EnvironmentSensorLayer } from './map/environmentSensorLayer';
 import { ensureLoRaMapPanelStyles } from './map/leafletMapControls';
 import { LiveTrafficWindowSlot } from './map/LiveTrafficWindowSlot';
@@ -1291,20 +1289,77 @@ function OverviewMapPanel({
 
   const denseMapMarkers = nodesToRender.length > 200;
   const mapMarkersHidden = Math.max(0, nodesWithPosition.length - nodesToRender.length);
-  const unplottedCount = useMemo(() => countUnplottedMapNodes(nodes), [nodes]);
-  const showAlertSectors = useMapLayerStore((s) => s.showAlertSectors);
+  const unplottedCount = useMemo(() => {
+    let count = 0;
+    for (const n of nodes.values()) {
+      const tracked = latestPositionHistoryPoint(positionHistory.get(n.node_id));
+      const resolved =
+        n.node_id === myNodeNum && ourPosition?.source === 'static'
+          ? { lat: ourPosition.lat, lon: ourPosition.lon }
+          : resolveNodeMapPosition(n, tracked);
+      if (!resolved) count += 1;
+    }
+    return count;
+  }, [nodes, positionHistory, myNodeNum, ourPosition]);
+  const monitoredNodeIds = useMemo(() => {
+    const ids = nodesWithPosition.map((n) => n.node_id);
+    if (selfFallbackNode) ids.push(selfFallbackNode.node_id);
+    return ids;
+  }, [nodesWithPosition, selfFallbackNode]);
+
+  const plottedNodePositions = useMemo(() => {
+    const out = nodesWithPosition.map((n) => ({
+      nodeId: n.node_id,
+      lat: n.latitude!,
+      lon: n.longitude!,
+    }));
+    if (selfFallbackNode) {
+      out.push({
+        nodeId: selfFallbackNode.node_id,
+        lat: selfFallbackNode.latitude!,
+        lon: selfFallbackNode.longitude!,
+      });
+    }
+    return out;
+  }, [nodesWithPosition, selfFallbackNode]);
+
+  // All-traffic observations for glance daily counts (uncapped session log).
+  const allTrafficObservations = useMemo(() => {
+    const out: { nodeId: number; ts: number }[] = [];
+    for (const p of meshcorePackets ?? []) {
+      if (p.fromNodeId == null) continue;
+      out.push({ nodeId: p.fromNodeId, ts: p.ts });
+    }
+    for (const p of meshtasticPackets ?? []) {
+      if (p.fromNodeId == null) continue;
+      out.push({ nodeId: p.fromNodeId, ts: p.ts });
+    }
+    for (const p of meshcomPackets ?? []) {
+      if (p.fromNodeId == null) continue;
+      out.push({ nodeId: p.fromNodeId, ts: p.ts });
+    }
+    return out;
+  }, [meshcorePackets, meshtasticPackets, meshcomPackets]);
+
+  // Verified local-RX only: exclude MQTT / relayed captures from hearability RSSI/SNR.
   const hearabilityObservations = useMemo((): HearabilityObservation[] => {
     const out: HearabilityObservation[] = [];
     for (const p of meshcorePackets ?? []) {
       if (p.fromNodeId == null) continue;
+      if (p.source === 'mqtt') continue;
+      if (p.hopCount !== 0) continue;
       out.push({ nodeId: p.fromNodeId, ts: p.ts, rssi: p.rssi, snr: p.snr });
     }
     for (const p of meshtasticPackets ?? []) {
       if (p.fromNodeId == null) continue;
+      if (p.viaMqtt) continue;
+      if (p.hopsAway != null && p.hopsAway !== 0) continue;
       out.push({ nodeId: p.fromNodeId, ts: p.ts, rssi: p.rssi, snr: p.snr });
     }
     for (const p of meshcomPackets ?? []) {
       if (p.fromNodeId == null) continue;
+      // Digipeated / server-relayed MeshCom frames are not direct local RX for the origin.
+      if (p.viaServer || p.hopsAway !== 0 || (p.digis?.length ?? 0) > 0) continue;
       out.push({
         nodeId: p.fromNodeId,
         ts: p.ts,
@@ -1315,26 +1370,15 @@ function OverviewMapPanel({
     return out.slice(-500);
   }, [meshcorePackets, meshtasticPackets, meshcomPackets]);
   const hotSegments = useMemo(() => {
-    // Prefer pairs from recent hearability observations as busy-path hints.
-    // Use the newest observation timestamp as "now" so this memo stays pure.
-    let newest = 0;
+    // One busy-path tip per observation; each pair keeps its own observedAt.
+    const out: { key: string; observedAt: number }[] = [];
     for (const obs of hearabilityObservations) {
-      if (obs.ts > newest) newest = obs.ts;
+      if (!myNodeNum || obs.nodeId === myNodeNum) continue;
+      const key =
+        myNodeNum < obs.nodeId ? `${myNodeNum}-${obs.nodeId}` : `${obs.nodeId}-${myNodeNum}`;
+      out.push({ key, observedAt: obs.ts });
     }
-    const byPair = new Map<string, number>();
-    for (const obs of hearabilityObservations) {
-      if (newest - obs.ts > 10 * 60_000) continue;
-      // Self→node busy hint when myNodeNum is known
-      if (myNodeNum && obs.nodeId !== myNodeNum) {
-        const key =
-          myNodeNum < obs.nodeId ? `${myNodeNum}-${obs.nodeId}` : `${obs.nodeId}-${myNodeNum}`;
-        byPair.set(key, (byPair.get(key) ?? 0) + 1);
-      }
-    }
-    return [...byPair.entries()].map(([key]) => ({
-      key,
-      observedAt: newest,
-    }));
+    return out;
   }, [hearabilityObservations, myNodeNum]);
   useEffect(() => {
     // OverviewMapPanel only mounts / stays interactive while the map is active.
@@ -1383,6 +1427,8 @@ function OverviewMapPanel({
         }}
         hasAnyPositions={positions.length > 0 || !!ourPosition}
         wardriveIdentityId={mapIdentityId}
+        monitoredNodeIds={monitoredNodeIds}
+        plottedNodePositions={plottedNodePositions}
         onLocateMe={onLocateMe}
         onForecastSenderClick={onForecastSenderClick}
         controlsBefore={
@@ -1429,7 +1475,7 @@ function OverviewMapPanel({
             </div>
             <WatchedNodesGlanceChrome
               nodes={nodes}
-              observations={hearabilityObservations}
+              observations={allTrafficObservations}
               staleThresholdMs={nodeStaleThresholdMs}
               offlineThresholdMs={nodeOfflineThresholdMs}
               onNodeClick={onNodeClick}
@@ -1747,7 +1793,6 @@ function OverviewMapPanel({
           hearabilityObservations={hearabilityObservations}
           onNodeClick={onNodeClick}
         />
-        {showAlertSectors ? <AlertSectorsLayer /> : null}
       </MeshMapShell>
       {/* Outside MeshMapShell so map z-[1000] controls cannot cover the modal. */}
       {waypointEditor && onSendWaypoint ? (

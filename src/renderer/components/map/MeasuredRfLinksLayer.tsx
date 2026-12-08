@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Circle, Polyline, Tooltip } from 'react-leaflet';
 
+import { useNowMs } from '@/renderer/hooks/useNowMs';
 import { nodeHasDisplayablePosition } from '@/renderer/lib/coordUtils';
 import {
   buildHearabilityCircles,
@@ -42,26 +44,31 @@ export function MeasuredRfLinksLayer({
   hearabilityObservations?: readonly HearabilityObservation[];
   onNodeClick?: (nodeId: number) => void;
 }): React.JSX.Element | null {
+  const { t } = useTranslation();
   const showMeasuredRfLinks = useMapLayerStore((s) => s.showMeasuredRfLinks);
   const showBusyPaths = useMapLayerStore((s) => s.showBusyPaths);
   const showHearability = useMapLayerStore((s) => s.showHearability);
   const showWhoCanHearMe = useMapLayerStore((s) => s.showWhoCanHearMe);
   const crisisMode = useMapLayerStore((s) => s.crisisMode);
   const maxAgeHours = useMapLayerStore((s) => s.measuredRfMaxAgeHours);
+  const timeFilteredEnabled =
+    showBusyPaths || showMeasuredRfLinks || showHearability || showWhoCanHearMe;
+  const nowMs = useNowMs(timeFilteredEnabled && !crisisMode, 60_000);
 
   const busyCounts = useMemo(() => {
-    if (!showBusyPaths || !hotSegments?.length) return new Map<string, number>();
-    return buildHotCorridorEdgeCounts(hotSegments);
-  }, [showBusyPaths, hotSegments]);
+    if (!showBusyPaths || !hotSegments?.length || nowMs <= 0) return new Map<string, number>();
+    return buildHotCorridorEdgeCounts(hotSegments, nowMs);
+  }, [showBusyPaths, hotSegments, nowMs]);
 
   const edges = useMemo(() => {
-    if ((!showMeasuredRfLinks && !showBusyPaths) || crisisMode) return [];
+    if ((!showMeasuredRfLinks && !showBusyPaths) || crisisMode || nowMs <= 0) return [];
     return buildMeasuredRfLinkEdges({
       nodes,
       neighborInfo,
       meshcoreNeighbors,
       selfNodeId,
       maxAgeHours,
+      nowMs,
     });
   }, [
     showMeasuredRfLinks,
@@ -72,21 +79,29 @@ export function MeasuredRfLinksLayer({
     meshcoreNeighbors,
     selfNodeId,
     maxAgeHours,
+    nowMs,
   ]);
 
   const circles = useMemo(() => {
-    if (!showHearability || crisisMode || !hearabilityObservations?.length) return [];
-    return buildHearabilityCircles({ observations: hearabilityObservations, nodes });
-  }, [showHearability, crisisMode, hearabilityObservations, nodes]);
+    if (!showHearability || crisisMode || !hearabilityObservations?.length || nowMs <= 0) {
+      return [];
+    }
+    return buildHearabilityCircles({
+      observations: hearabilityObservations,
+      nodes,
+      nowMs,
+    });
+  }, [showHearability, crisisMode, hearabilityObservations, nodes, nowMs]);
 
   const whoCanHearEdges = useMemo(() => {
-    if (!showWhoCanHearMe || crisisMode) return [];
+    if (!showWhoCanHearMe || crisisMode || nowMs <= 0) return [];
     return buildWhoCanHearMeEdges({
       nodes,
       neighborInfo,
       meshcoreNeighbors,
       selfNodeId,
       maxAgeHours,
+      nowMs,
     });
   }, [
     showWhoCanHearMe,
@@ -96,6 +111,7 @@ export function MeasuredRfLinksLayer({
     meshcoreNeighbors,
     selfNodeId,
     maxAgeHours,
+    nowMs,
   ]);
 
   if (crisisMode) return null;
@@ -131,7 +147,12 @@ export function MeasuredRfLinksLayer({
               pathOptions={opts}
             >
               <Tooltip sticky>
-                {`${edge.fromId} ${edge.directed ? '→' : '↔'} ${edge.toId} · SNR ${edge.snr.toFixed(1)} dB`}
+                {t('mapPanel.measuredRfLinkTooltip', {
+                  fromId: edge.fromId,
+                  toId: edge.toId,
+                  arrow: edge.directed ? '→' : '↔',
+                  snr: edge.snr.toFixed(1),
+                })}
               </Tooltip>
             </Polyline>
           );
@@ -156,7 +177,12 @@ export function MeasuredRfLinksLayer({
               }}
             >
               <Tooltip>
-                {`#${c.nodeId} · ${c.packetCount} pkts · RSSI ${c.avgRssi?.toFixed(0) ?? '—'} · SNR ${c.avgSnr?.toFixed(1) ?? '—'}`}
+                {t('mapPanel.hearabilityCircleTooltip', {
+                  nodeId: c.nodeId,
+                  packetCount: c.packetCount,
+                  rssi: c.avgRssi?.toFixed(0) ?? '—',
+                  snr: c.avgSnr?.toFixed(1) ?? '—',
+                })}
               </Tooltip>
             </Circle>
           ))
@@ -183,7 +209,11 @@ export function MeasuredRfLinksLayer({
                 pathOptions={WHO_CAN_HEAR_PATH}
               >
                 <Tooltip sticky>
-                  {`${edge.fromId} → ${edge.toId} · SNR ${edge.snr.toFixed(1)} dB`}
+                  {t('mapPanel.whoCanHearMeTooltip', {
+                    fromId: edge.fromId,
+                    toId: edge.toId,
+                    snr: edge.snr.toFixed(1),
+                  })}
                 </Tooltip>
               </Polyline>
             );

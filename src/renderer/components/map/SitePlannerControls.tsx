@@ -36,6 +36,31 @@ import {
 } from '@/shared/sitePlanner/terrainCoveragePolygon';
 import type { SitePlannerSite } from '@/shared/sitePlanner/types';
 
+const SITE_DEM_RAY_COUNT = 8;
+const SITE_DEM_SAMPLE_COUNT = 16;
+
+function elevSampleKey(lat: number, lon: number): string {
+  return `${lat.toFixed(4)},${lon.toFixed(4)}`;
+}
+
+function destinationLatLon(
+  lat: number,
+  lon: number,
+  bearingDeg: number,
+  distanceM: number,
+): { lat: number; lon: number } {
+  const R = 6371000;
+  const δ = distanceM / R;
+  const θ = (bearingDeg * Math.PI) / 180;
+  const φ1 = (lat * Math.PI) / 180;
+  const λ1 = (lon * Math.PI) / 180;
+  const sinφ2 = Math.sin(φ1) * Math.cos(δ) + Math.cos(φ1) * Math.sin(δ) * Math.cos(θ);
+  const φ2 = Math.asin(sinφ2);
+  const λ2 =
+    λ1 + Math.atan2(Math.sin(θ) * Math.sin(δ) * Math.cos(φ1), Math.cos(δ) - Math.sin(φ1) * sinφ2);
+  return { lat: (φ2 * 180) / Math.PI, lon: (((λ2 * 180) / Math.PI + 540) % 360) - 180 };
+}
+
 import { SiteRangeChart } from '../charts/SiteRangeChart';
 import { MAP_CONTROL_CLASS, MAP_OVERLAY_PANEL_CLASS } from './mapControlClasses';
 import { MapLeftToolSlot } from './MapLeftToolRail';
@@ -90,6 +115,10 @@ export function SitePlannerControls({
 
   const [meshcomCountryCode, setMeshcomCountryCode] = useState(readStoredMeshcomCountryCode);
   const [terrainCoverage, setTerrainCoverage] = useState(false);
+  /** Lat/lon → elevation meters sampled before DEM coverage polygons are shown. */
+  const [terrainElevByKey, setTerrainElevByKey] = useState<ReadonlyMap<string, number>>(
+    () => new Map(),
+  );
 
   const active = useMapToolStore((s) => s.sitePlannerActive);
   const setSitePlannerActive = useMapToolStore((s) => s.setSitePlannerActive);
@@ -106,13 +135,72 @@ export function SitePlannerControls({
       })),
     [sites],
   );
+
+  useEffect(() => {
+    if (!terrainCoverage || sites.length === 0) return;
+    const api = window.electronAPI?.elevation;
+    if (!api?.sampleProfile) return;
+    let cancelled = false;
+    void (async () => {
+      const next = new Map<string, number>();
+      for (const site of sites) {
+        if (cancelled) return;
+        const maxRangeM = estimateMaxRangeM(siteToLinkBudgetParams(site));
+        if (!(maxRangeM > 1)) continue;
+        for (let i = 0; i < SITE_DEM_RAY_COUNT; i++) {
+          if (cancelled) return;
+          const bearing = (360 * i) / SITE_DEM_RAY_COUNT;
+          const end = destinationLatLon(site.lat, site.lon, bearing, maxRangeM);
+          try {
+            const res = await api.sampleProfile({
+              start: { lat: site.lat, lon: site.lon },
+              end,
+              frequencyMhz: site.frequencyMhz,
+              antennaHeightStartM: site.antennaHeightM,
+              antennaHeightEndM: site.antennaHeightM,
+              sampleCount: SITE_DEM_SAMPLE_COUNT,
+            });
+            if (!res.ok) continue;
+            for (const sample of res.data.samples) {
+              if (sample.elevationM == null || !Number.isFinite(sample.elevationM)) continue;
+              next.set(elevSampleKey(sample.lat, sample.lon), sample.elevationM);
+            }
+          } catch (err: unknown) {
+            console.debug('[SitePlannerControls] elevation sample failed:', err);
+          }
+        }
+      }
+      if (cancelled) return;
+      setTerrainElevByKey(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [terrainCoverage, sites]);
+
   const terrainCoverageBySiteId = useMemo(() => {
     const map = new Map<string, TerrainCoveragePolygonResult>();
-    if (!terrainCoverage) return map;
+    // Until DEM samples load, omit polygons so SitePlannerLayer keeps range-circle fallback.
+    if (!terrainCoverage || terrainElevByKey.size === 0) return map;
+    const elevationAt = (lat: number, lon: number): number | null => {
+      const exact = terrainElevByKey.get(elevSampleKey(lat, lon));
+      if (exact != null) return exact;
+      // Nearest-neighbor within ~0.01° when sample grid does not hit the exact query point.
+      let best: number | null = null;
+      let bestDist = Number.POSITIVE_INFINITY;
+      for (const [key, elev] of terrainElevByKey) {
+        const [sLat, sLon] = key.split(',').map(Number);
+        if (!Number.isFinite(sLat) || !Number.isFinite(sLon)) continue;
+        const d = (sLat - lat) ** 2 + (sLon - lon) ** 2;
+        if (d < bestDist) {
+          bestDist = d;
+          best = elev;
+        }
+      }
+      return bestDist <= 0.0002 ? best : null;
+    };
     for (const site of sites) {
       const maxRangeM = estimateMaxRangeM(siteToLinkBudgetParams(site));
-      const baseElev = site.groundElevationM;
-      const elevationAt = () => baseElev;
       const result = computeTerrainCoveragePolygon(
         {
           lat: site.lat,
@@ -124,11 +212,10 @@ export function SitePlannerControls({
         elevationAt,
         { rayCount: 24 },
       );
-      if (baseElev == null) result.approximate = true;
       map.set(site.id, result);
     }
     return map;
-  }, [terrainCoverage, sites]);
+  }, [terrainCoverage, terrainElevByKey, sites]);
   const defaults = useSitePlannerStore((s) => s.defaultsByProtocol[protocol]);
   const setDefaults = useSitePlannerStore((s) => s.setDefaults);
   const addSite = useSitePlannerStore((s) => s.addSite);
@@ -445,7 +532,9 @@ export function SitePlannerControls({
                     checked={terrainCoverage}
                     aria-label={t('sitePlanner.terrainCoverageAria')}
                     onChange={(e) => {
-                      setTerrainCoverage(e.target.checked);
+                      const enabled = e.target.checked;
+                      setTerrainCoverage(enabled);
+                      if (!enabled) setTerrainElevByKey(new Map());
                     }}
                   />
                   <span>{t('sitePlanner.terrainCoverage')}</span>

@@ -3238,7 +3238,11 @@
       "hintCircle": "Натисніть на карту, щоб розмістити центр сектора кола",
       "panelAria": "Інструменти сектору сповіщення",
       "exportLog": "Журл оповіщення про експорт",
-      "exportLogAria": "Журновень сектора експортного оповіщення як CSV"
+      "exportLogAria": "Журновень сектора експортного оповіщення як CSV",
+      "defaultName": "Сектор {{n}}",
+      "sectorLimit": "Обмеження сектора оповіщення досягнуто. Видаліть сектор, щоб додати ще один.",
+      "sectorListAria": "Сектори оповіщення на карті",
+      "removeSectorAria": "Видалити сектор оповіщення {{name}}"
     },
     "hearabilityHint": "Вимірювана якість RX з місцевих пакетів (не покриття DEM)",
     "layerNodesHint": "Показати або приховати маркери сітчастих вузлів на карті",
@@ -3273,7 +3277,10 @@
       }
     },
     "layerAnomalyHalosHint": "Виділіть вузли з діагностичною маршрутизатою або радіочастотом",
-    "layerCongestionHalosHint": "Виділі вузли з високим використанням каналів або сигналами перевантаження"
+    "layerCongestionHalosHint": "Виділі вузли з високим використанням каналів або сигналами перевантаження",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} Pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Чому ви бачите повторюваний трафік",

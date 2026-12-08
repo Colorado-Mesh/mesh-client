@@ -3180,7 +3180,11 @@
       "hintCircle": "地図をクリックしてサークルセクターセンターを場所として作成してください",
       "panelAria": "アラートセクターツール",
       "exportLog": "アラートログのエクスポート",
-      "exportLogAria": "アラートセクターログをCSVとしてエクスポート"
+      "exportLogAria": "アラートセクターログをCSVとしてエクスポート",
+      "defaultName": "セクター {{n}}",
+      "sectorLimit": "アラートセクターの上限に達しました。セクターを削除して、別のセクターを追加します。",
+      "sectorListAria": "地図上のアラートセクター",
+      "removeSectorAria": "アラートセクターを削除 {{name}}"
     },
     "hearabilityHint": "ローカルパケットから測定されたRX品質(DEMカバレッジではない)",
     "layerNodesHint": "マップ上でメッシュノードマーカーを表示または非表示に",
@@ -3215,7 +3219,10 @@
       }
     },
     "layerAnomalyHalosHint": "診断ルーティングまたはRF異常を持つノードを強調表示",
-    "layerCongestionHalosHint": "高チャネル利用または混雑信号を持つノードを強調表示"
+    "layerCongestionHalosHint": "高チャネル利用または混雑信号を持つノードを強調表示",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} ・ SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} ・ {{packetCount}} PKTS ・ RSSI {{rssi}} ・ SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "重複したトラフィックが表示される理由",

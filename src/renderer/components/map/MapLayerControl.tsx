@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
@@ -24,21 +24,31 @@ export function MapLayerRow({
   /** Hover / focus explanation for the layer toggle. */
   title?: string;
 }) {
+  const descriptionId = useId();
   const row = (
-    <label
-      className="text-muted flex w-full cursor-pointer items-center gap-2 text-xs"
-      title={title}
-    >
-      <input
-        type="checkbox"
-        className="accent-brand-green"
-        checked={checked}
-        onChange={(e) => {
-          onChange(e.target.checked);
-        }}
-      />
-      {label}
-    </label>
+    <div className="w-full">
+      <label
+        className="text-muted flex w-full cursor-pointer items-center gap-2 text-xs"
+        title={title}
+      >
+        <input
+          type="checkbox"
+          className="accent-brand-green"
+          checked={checked}
+          aria-describedby={title ? descriptionId : undefined}
+          onChange={(e) => {
+            onChange(e.target.checked);
+          }}
+        />
+        {label}
+      </label>
+      {/* Outside the label so it describes the checkbox without changing its accessible name. */}
+      {title ? (
+        <span id={descriptionId} className="sr-only">
+          {title}
+        </span>
+      ) : null}
+    </div>
   );
   if (!title) return row;
   return (

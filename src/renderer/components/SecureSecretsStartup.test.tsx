@@ -20,6 +20,9 @@ vi.mock('@/renderer/lib/secureSecretStorage', () => ({
   MESHCORE_IDENTITY_SECRET_KEY: 'meshcore:identity',
   MQTT_PROFILES_SECRET_KEY: 'mqtt:profiles',
 }));
+vi.mock('@/renderer/lib/ensureKeyBackupIndexes', () => ({
+  ensureKeyBackupIndexes: vi.fn(() => Promise.resolve()),
+}));
 vi.mock('@/renderer/lib/connectionPanelStorageMigrations', () => ({
   runConnectionPanelStorageMigrations: vi.fn(),
 }));

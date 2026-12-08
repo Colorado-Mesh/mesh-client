@@ -3592,6 +3592,9 @@
     "layerRouteWeightsHint": "MeshCore path-weight lines from you toward contacts (thicker = better path)",
     "layerMeasuredRfLinks": "Measured RF links",
     "layerMeasuredRfLinksHint": "SNR/RSSI neighbor edges from NeighborInfo, MeshCore neighbours, MeshCom mheard, or 0-hop direct SNR; both ends need map GPS",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB",
     "layerBusyPaths": "Busy paths",
     "layerBusyPathsHint": "Thicken measured RF edges that carried recent local RX traffic",
     "layerHearability": "RX hearability",
@@ -3640,7 +3643,11 @@
       "hintCircle": "Click the map to place a circle sector center",
       "panelAria": "Alert sector tools",
       "exportLog": "Export alert log",
-      "exportLogAria": "Export alert sector log as CSV"
+      "exportLogAria": "Export alert sector log as CSV",
+      "defaultName": "Sector {{n}}",
+      "sectorLimit": "Alert sector limit reached. Remove a sector to add another.",
+      "sectorListAria": "Alert sectors on the map",
+      "removeSectorAria": "Remove alert sector {{name}}"
     },
     "hearabilityHint": "Measured RX quality from local packets (not DEM coverage)",
     "layerAnomalyHalos": "Anomaly halos",

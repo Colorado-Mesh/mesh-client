@@ -15,6 +15,7 @@ import {
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
 import { AlertSectorControls } from './AlertSectorControls';
+import { AlertSectorsLayer, type PlottedNodePosition } from './AlertSectorsLayer';
 import { CrisisModeChrome } from './CrisisModeChrome';
 import { IncidentMarkersLayer, MeasureControl, MgrsGridLayer } from './emcommMapLayers';
 import { ImportedOverlaysLayer } from './ImportedOverlaysLayer';
@@ -127,6 +128,10 @@ export interface MeshMapShellProps {
   wardriveIdentityId?: string | null;
   /** Active map protocol — gates site-planner SF/BW controls. */
   protocol?: MeshProtocol;
+  /** Nodes with GPS on the map — default alert-sector watch list. */
+  monitoredNodeIds?: readonly number[];
+  selectedNodeId?: number | null;
+  plottedNodePositions?: readonly PlottedNodePosition[];
 }
 
 /**
@@ -153,8 +158,12 @@ export function MeshMapShell({
   panelAnchor,
   wardriveIdentityId = null,
   protocol = 'meshtastic',
+  monitoredNodeIds = [],
+  selectedNodeId = null,
+  plottedNodePositions = [],
 }: MeshMapShellProps) {
   const basemapId = useMapLayerStore((s) => s.basemapId);
+  const showAlertSectors = useMapLayerStore((s) => s.showAlertSectors);
   const showIncidents = useMapLayerStore((s) => s.showIncidents);
   const showMgrsGrid = useMapLayerStore((s) => s.showMgrsGrid);
   const showWeatherForecasts = useMapLayerStore((s) => s.showWeatherForecasts);
@@ -206,14 +215,17 @@ export function MeshMapShell({
           <MeasureControl />
           <TerrainProfileControl />
           <SitePlannerControls protocol={protocol} />
-          <AlertSectorControls />
+          <AlertSectorControls
+            monitoredNodeIds={monitoredNodeIds}
+            selectedNodeId={selectedNodeId}
+          />
           {wardriveIdentityId ? (
             <WardriveMapControls identityId={wardriveIdentityId} protocol={protocol} />
           ) : null}
         </MapLeftToolRail>
         {meshTilesAvailable() && (
           <TileLayer
-            key={basemap.id}
+            key={`${basemap.id}:${basemap.tileClassName ?? ''}`}
             url={basemap.url}
             attribution={basemap.attribution}
             className={basemap.tileClassName}
@@ -237,6 +249,7 @@ export function MeshMapShell({
           <WeatherForecastLayer onSenderClick={onForecastSenderClick} />
         ) : null}
         <ImportedOverlaysLayer />
+        {showAlertSectors ? <AlertSectorsLayer plottedNodes={plottedNodePositions} /> : null}
         {children}
         {showIncidents || crisisMode ? <IncidentMarkersLayer /> : null}
       </MapContainer>

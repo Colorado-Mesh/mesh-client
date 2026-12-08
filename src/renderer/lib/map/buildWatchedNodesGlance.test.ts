@@ -35,7 +35,8 @@ describe('countPacketsToday', () => {
 
 describe('buildWatchedNodesGlance', () => {
   it('filters to watched ids and maps stale to quiet', () => {
-    const now = Date.now();
+    // Fixed local midday so packetsToday is independent of wall-clock run time.
+    const now = new Date(2026, 5, 15, 12, 0, 0).getTime();
     const rows = buildWatchedNodesGlance({
       watchedNodeIds: new Set([1, 3]),
       nodes: new Map([

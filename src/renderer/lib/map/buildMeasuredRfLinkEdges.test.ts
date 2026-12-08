@@ -181,6 +181,26 @@ describe('buildMeasuredRfLinkEdges', () => {
     expect(edges[0]).toMatchObject({ fromId: 1, toId: 2, snr: 9.5, directed: true });
   });
 
+  it('excludes heard_via_mqtt_only peers from 0-hop fallback', () => {
+    const edges = buildMeasuredRfLinkEdges({
+      nodes: new Map([
+        [1, node(1, 40, -105)],
+        [
+          2,
+          node(2, 41, -106, {
+            hops_away: 0,
+            snr: 9.5,
+            last_heard: Math.floor(now / 1000),
+            heard_via_mqtt_only: true,
+          }),
+        ],
+      ]),
+      selfNodeId: 1,
+      nowMs: now,
+    });
+    expect(edges).toHaveLength(0);
+  });
+
   it('marks bidirectional pairs as directed=false', () => {
     const edges = buildMeasuredRfLinkEdges({
       nodes: new Map([

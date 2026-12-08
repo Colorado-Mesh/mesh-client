@@ -3180,7 +3180,11 @@
       "hintCircle": "Bir daire sektörü merkezi yerleştirmek için haritayı tıklayın",
       "panelAria": "Uyarı sektörü araçları",
       "exportLog": "İhracat uyarı günlüğü",
-      "exportLogAria": "CSV olarak ihracat uyarı sektörü günlüğü"
+      "exportLogAria": "CSV olarak ihracat uyarı sektörü günlüğü",
+      "defaultName": "Sektör {{n}}",
+      "sectorLimit": "Uyarı sektörü sınırına ulaşıldı. Bir sektörü bir tane daha eklemek için çıkarın.",
+      "sectorListAria": "Haritada alarm sektörleri",
+      "removeSectorAria": "Uyarı sektörüni kaldır {{name}}"
     },
     "hearabilityHint": "Yerel paketlerden ölçülen RX kalitesi (DEM kapsamı değil)",
     "layerNodesHint": "Haritada örgü düğüm işaretleyicileri gösterin veya gizle",
@@ -3216,7 +3220,10 @@
       }
     },
     "layerAnomalyHalosHint": "Tanısal yönlendirme veya RF anomalileri ile düğümleri vurgula",
-    "layerCongestionHalosHint": "Yüksek kanal kullanımı veya tıkınış sinyalleri ile düğümleri vurgula"
+    "layerCongestionHalosHint": "Yüksek kanal kullanımı veya tıkınış sinyalleri ile düğümleri vurgula",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}}",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Neden yinelenen trafik görüyorsunuz?",

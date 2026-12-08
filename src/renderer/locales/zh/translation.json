@@ -3180,7 +3180,11 @@
       "hintCircle": "点击地图以放置圆形扇区中心",
       "panelAria": "警报行业工具",
       "exportLog": "导出提醒日志",
-      "exportLogAria": "出口警示行业日志作为CSV"
+      "exportLogAria": "出口警示行业日志作为CSV",
+      "defaultName": "行业 {{n}}",
+      "sectorLimit": "警报行业限制已达。移除一个扇区以添加另一个。",
+      "sectorListAria": "地图上的警报板块",
+      "removeSectorAria": "删除警报扇区 {{name}}"
     },
     "hearabilityHint": "从本地数据包测量RX质量(非DEM覆盖范围)",
     "layerNodesHint": "在地图上显示或隐藏网格节点标记",
@@ -3214,7 +3218,10 @@
       }
     },
     "layerAnomalyHalosHint": "突出带有诊断路由或射频异常的节点",
-    "layerCongestionHalosHint": "突出信道利用率高或信号信号的节点"
+    "layerCongestionHalosHint": "突出信道利用率高或信号信号的节点",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "为什么您会看到重复的流量",

@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { runConnectionPanelStorageMigrations } from '@/renderer/lib/connectionPanelStorageMigrations';
+import { ensureKeyBackupIndexes } from '@/renderer/lib/ensureKeyBackupIndexes';
 import { markLaunchMilestone } from '@/renderer/lib/launchTimings';
 import { getPreparedRendererPreferences } from '@/renderer/lib/rendererPreferences';
 import {
@@ -90,6 +91,7 @@ export function SecureSecretsStartup({
         secretsAttempted = true;
         return initializeSecureSecretsFailClosed(getPreparedRendererPreferences());
       })
+      .then(() => ensureKeyBackupIndexes())
       .then(finish);
     void startup
       .then(() => {

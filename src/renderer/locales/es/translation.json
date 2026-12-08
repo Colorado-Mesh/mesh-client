@@ -3180,7 +3180,11 @@
       "hintCircle": "Haga clic en el mapa para colocar un centro del sector circular",
       "panelAria": "Herramientas del sector de alertas",
       "exportLog": "Registro de alerta de exportación",
-      "exportLogAria": "Registro del sector de alertas de exportación como CSV"
+      "exportLogAria": "Registro del sector de alertas de exportación como CSV",
+      "defaultName": "Sector {{n}}",
+      "sectorLimit": "Límite del sector de alerta alcanzado. Quitar un sector para añadir otro.",
+      "sectorListAria": "Sectores de alerta en el mapa",
+      "removeSectorAria": "Eliminar el sector de alertas {{name}}"
     },
     "hearabilityHint": "Calidad RX medida de paquetes locales (no cobertura DEM)",
     "layerNodesHint": "Mostrar u ocultar marcadores de nodo de malla en el mapa",
@@ -3216,7 +3220,10 @@
       }
     },
     "layerAnomalyHalosHint": "Resalte los nodos con enrutamiento de diagnóstico o anomalías de RF",
-    "layerCongestionHalosHint": "Resalte los nodos con alta utilización del canal o señales de congestión"
+    "layerCongestionHalosHint": "Resalte los nodos con alta utilización del canal o señales de congestión",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
+    "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
   },
   "meshCongestion": {
     "blockTitle": "Por qué ves tráfico duplicado",

@@ -3180,7 +3180,11 @@
       "hintCircle": "지도를 클릭하여 원 섹터 센터를 배치하십시오.",
       "panelAria": "경고 섹터 도구",
       "exportLog": "내보내기 경고 로그",
-      "exportLogAria": "경고 섹터 로그를 CSV로 내보내기"
+      "exportLogAria": "경고 섹터 로그를 CSV로 내보내기",
+      "defaultName": "분야 {{n}}",
+      "sectorLimit": "경보 부문 한도에 도달했습니다. 섹터를 제거하여 다른 섹터를 추가합니다.",
+      "sectorListAria": "지도의 경고 섹터",
+      "removeSectorAria": "경고 섹터 제거 {{name}}"
     },
     "hearabilityHint": "로컬 패킷에서 측정된 RX 품질(DEM 적용 범위 제외)",
     "layerNodesHint": "지도에 메쉬 노드 마커 표시 또는 숨기기",
@@ -3216,7 +3220,10 @@
       }
     },
     "layerAnomalyHalosHint": "진단 라우팅 또는 RF 이상으로 노드 강조",
-    "layerCongestionHalosHint": "채널 이용률이 높거나 혼잡 신호가 있는 노드 강조 표시"
+    "layerCongestionHalosHint": "채널 이용률이 높거나 혼잡 신호가 있는 노드 강조 표시",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}}dB",
+    "hearabilityCircleTooltip": "#{{nodeId}}· · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}}dB"
   },
   "meshCongestion": {
     "blockTitle": "중복된 트래픽이 표시되는 이유",
