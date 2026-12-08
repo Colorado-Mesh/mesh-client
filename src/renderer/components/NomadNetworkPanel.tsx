@@ -72,6 +72,9 @@ import {
   type NomadPageLoadOptions,
   useNomadPageViewerStore,
 } from '../stores/nomadPageViewerStore';
+import { ListInsightsToggle } from './charts/ListInsightsToggle';
+import { ListWithInsights } from './charts/ListWithInsights';
+import { PeerHopsInsights } from './charts/PeerHopsInsights';
 import { ConversationLayout, useConversationLayoutMode } from './chat/ConversationLayout';
 import { ConfirmModal } from './ConfirmModal';
 import NomadMicronPageView from './NomadMicronPageView';
@@ -454,6 +457,13 @@ function NomadNetworkPanel({
   }, [filteredRows, sortDir, sortKey]);
 
   const favouritesCount = useMemo(() => allRows.filter((node) => node.favorited).length, [allRows]);
+  const hopValues = useMemo(
+    () =>
+      allRows
+        .map((node) => node.hops)
+        .filter((hops): hops is number => typeof hops === 'number' && hops >= 0),
+    [allRows],
+  );
 
   const identifyingCount = useMemo(
     () => allRows.filter((node) => node.identify === true).length,
@@ -902,123 +912,130 @@ function NomadNetworkPanel({
   };
 
   const listColumn = (
-    <div ref={listRef} className="flex min-h-0 flex-1 flex-col">
-      <div className="border-ink-800 flex min-h-14 shrink-0 items-center gap-1.5 border-b pr-2 pl-3">
-        <h2 className="text-ink-100 min-w-0 flex-1 text-sm font-semibold">
-          {t('nomadNetwork.title')}
-        </h2>
-        <IconButton
-          size="sm"
-          aria-label={t('common.refresh')}
-          onClick={() => void refreshFromSidecar()}
-          icon={<RefreshCw aria-hidden size={14} />}
-        />
-        {layoutMode.compact ? (
-          <IconButton
-            size="sm"
-            aria-label={t('nomadNetwork.showBrowser')}
-            onClick={() => {
-              movePaneFocus.current = true;
-              setCompactPane('conversation');
-            }}
-            icon={<PanelLeftClose aria-hidden trigger="manual" size={16} />}
-          />
-        ) : (
-          <IconButton
-            ref={listToggleRef}
-            size="sm"
-            aria-label={t('nomadNetwork.collapseNodeList')}
-            aria-expanded
-            onClick={handleNodeListToggle}
-            icon={<PanelLeftClose aria-hidden trigger="manual" size={16} />}
-          />
-        )}
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
-        <SegmentedControl
-          aria-label={t('nomadNetwork.title')}
-          value={activeTab}
-          onChange={chooseListTab}
-          className="w-full flex-wrap"
-          options={[
-            { value: 'favourites', label: t('nomadNetwork.favourites') },
-            { value: 'announces', label: t('nomadNetwork.announces') },
-            { value: 'myPages', label: t('nomadNetwork.myPagesTab') },
-          ]}
-        />
-        {identifyingCount > 0 ? (
-          <button
-            type="button"
-            disabled={!sidecarRunning || identifyBusy}
-            className="text-bright-green hover:bg-ink-800 rounded-control inline-flex items-center gap-1 self-start px-1 py-0.5 text-xs disabled:opacity-40"
-            aria-label={t('nomadNetwork.identifyClearAllAria', { count: identifyingCount })}
-            title={t('nomadNetwork.identifyClearAllAria', { count: identifyingCount })}
-            onClick={() => {
-              setPendingClearAllIdentify(true);
-            }}
-          >
-            <FingerprintPattern aria-hidden className="h-3.5 w-3.5" />
-            <span>{t('nomadNetwork.identifyClearAll')}</span>
-          </button>
-        ) : null}
-        {activeTab !== 'myPages' && (
-          <>
-            <div className="relative">
-              <Search
-                aria-hidden
-                size={14}
-                className="text-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
+    <ListWithInsights
+      detailPaneOpen={selectedHash != null}
+      insights={<PeerHopsInsights hops={hopValues} />}
+      list={
+        <div ref={listRef} className="flex min-h-0 flex-1 flex-col">
+          <div className="border-ink-800 flex min-h-14 shrink-0 items-center gap-1.5 border-b pr-2 pl-3">
+            <h2 className="text-ink-100 min-w-0 flex-1 text-sm font-semibold">
+              {t('nomadNetwork.title')}
+            </h2>
+            <ListInsightsToggle />
+            <IconButton
+              size="sm"
+              aria-label={t('common.refresh')}
+              onClick={() => void refreshFromSidecar()}
+              icon={<RefreshCw aria-hidden size={14} />}
+            />
+            {layoutMode.compact ? (
+              <IconButton
+                size="sm"
+                aria-label={t('nomadNetwork.showBrowser')}
+                onClick={() => {
+                  movePaneFocus.current = true;
+                  setCompactPane('conversation');
                 }}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
-                className={`${INPUT_BOX_CLASS} w-full pl-8`}
+                icon={<PanelLeftClose aria-hidden trigger="manual" size={16} />}
               />
-            </div>
-            <div
-              role="toolbar"
-              aria-label={t('nomadNetwork.sortToolbar')}
-              className="flex flex-wrap items-center gap-1 text-xs"
-            >
-              {NOMAD_SORT_KEYS.map((key) => {
-                const active = sortKey === key;
-                const dirForAria = active ? sortDir : defaultNomadNodeSortDir(key);
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={active}
-                    aria-label={t(nomadSortAriaLabelKey(key, dirForAria))}
-                    className={`rounded-control inline-flex items-center gap-1 px-2 py-1 transition-colors ${active ? 'bg-sidebar-active-bg text-ink-100' : 'text-muted hover:text-ink-200'}`}
-                    onClick={() => {
-                      toggleSort(key);
+            ) : (
+              <IconButton
+                ref={listToggleRef}
+                size="sm"
+                aria-label={t('nomadNetwork.collapseNodeList')}
+                aria-expanded
+                onClick={handleNodeListToggle}
+                icon={<PanelLeftClose aria-hidden trigger="manual" size={16} />}
+              />
+            )}
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+            <SegmentedControl
+              aria-label={t('nomadNetwork.title')}
+              value={activeTab}
+              onChange={chooseListTab}
+              className="w-full flex-wrap"
+              options={[
+                { value: 'favourites', label: t('nomadNetwork.favourites') },
+                { value: 'announces', label: t('nomadNetwork.announces') },
+                { value: 'myPages', label: t('nomadNetwork.myPagesTab') },
+              ]}
+            />
+            {identifyingCount > 0 ? (
+              <button
+                type="button"
+                disabled={!sidecarRunning || identifyBusy}
+                className="text-bright-green hover:bg-ink-800 rounded-control inline-flex items-center gap-1 self-start px-1 py-0.5 text-xs disabled:opacity-40"
+                aria-label={t('nomadNetwork.identifyClearAllAria', { count: identifyingCount })}
+                title={t('nomadNetwork.identifyClearAllAria', { count: identifyingCount })}
+                onClick={() => {
+                  setPendingClearAllIdentify(true);
+                }}
+              >
+                <FingerprintPattern aria-hidden className="h-3.5 w-3.5" />
+                <span>{t('nomadNetwork.identifyClearAll')}</span>
+              </button>
+            ) : null}
+            {activeTab !== 'myPages' && (
+              <>
+                <div className="relative">
+                  <Search
+                    aria-hidden
+                    size={14}
+                    className="text-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
                     }}
-                  >
-                    {t(nomadSortLabelKey(key))}
-                    {active &&
-                      (sortDir === 'asc' ? (
-                        <ChevronUp aria-hidden size={14} />
-                      ) : (
-                        <ChevronDown aria-hidden size={14} />
-                      ))}
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
-        {activeTab === 'myPages' || filteredRows.length === 0 ? (
-          renderNodeListBody()
-        ) : (
-          <ul className="space-y-0.5">{renderNodeListBody()}</ul>
-        )}
-      </div>
-    </div>
+                    placeholder={searchPlaceholder}
+                    aria-label={searchPlaceholder}
+                    className={`${INPUT_BOX_CLASS} w-full pl-8`}
+                  />
+                </div>
+                <div
+                  role="toolbar"
+                  aria-label={t('nomadNetwork.sortToolbar')}
+                  className="flex flex-wrap items-center gap-1 text-xs"
+                >
+                  {NOMAD_SORT_KEYS.map((key) => {
+                    const active = sortKey === key;
+                    const dirForAria = active ? sortDir : defaultNomadNodeSortDir(key);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={active}
+                        aria-label={t(nomadSortAriaLabelKey(key, dirForAria))}
+                        className={`rounded-control inline-flex items-center gap-1 px-2 py-1 transition-colors ${active ? 'bg-sidebar-active-bg text-ink-100' : 'text-muted hover:text-ink-200'}`}
+                        onClick={() => {
+                          toggleSort(key);
+                        }}
+                      >
+                        {t(nomadSortLabelKey(key))}
+                        {active &&
+                          (sortDir === 'asc' ? (
+                            <ChevronUp aria-hidden size={14} />
+                          ) : (
+                            <ChevronDown aria-hidden size={14} />
+                          ))}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+            {activeTab === 'myPages' || filteredRows.length === 0 ? (
+              renderNodeListBody()
+            ) : (
+              <ul className="space-y-0.5">{renderNodeListBody()}</ul>
+            )}
+          </div>
+        </div>
+      }
+    />
   );
 
   const viewer = (

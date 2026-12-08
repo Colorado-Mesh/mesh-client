@@ -7909,7 +7909,8 @@
     "section": {
       "monitor": "Моніторинг",
       "device": "Пристрій",
-      "deviceNeedsAttention": "Підключення потребує уваги"
+      "deviceNeedsAttention": "Підключення потребує уваги",
+      "firmwareUpdateAvailable": "Доступно оновлення прошивки"
     },
     "sectionPanelsAria": "Панелі розділу {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10273,7 +10274,6 @@
     "neighborSnrAria": "Сусіди, рейтинг SNR",
     "packetStatsSentRecvTitle": "Сила проти отримано",
     "packetStatsFloodDirectTitle": "Flood проти прямого",
-    "mqttRateTitle": "MQTT швидкість публікації",
     "mqttRateAria": "MQTT RX і TX публікує за хвилину",
     "mqttRx": "Отримано",
     "mqttTx": "Сенти",
@@ -10301,6 +10301,9 @@
     "wardriveRfMqttTitle": "РФ проти MQTT",
     "wardriveRfMqttAria": "Пакети Wardrive за джерелом",
     "memoryGaugesTitle": "Магазини пам'",
-    "memoryGaugesAria": "Манометри пам'яті магазину рендерера"
+    "memoryGaugesAria": "Манометри пам'яті магазину рендерера",
+    "peerPathMediumTitle": "Шлях середній",
+    "peerPathMediumAria": "Активний шлях середнього між однолітками",
+    "mqttProtocolRateTitle": "MQTT опублікувати ставку (всі брокери)"
   }
 }

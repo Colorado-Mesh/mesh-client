@@ -7858,7 +7858,8 @@
     "section": {
       "monitor": "Monitor",
       "device": "Zařízení",
-      "deviceNeedsAttention": "Připojení vyžaduje pozornost"
+      "deviceNeedsAttention": "Připojení vyžaduje pozornost",
+      "firmwareUpdateAvailable": "K dispozici aktualizace firmwaru"
     },
     "sectionPanelsAria": "Panely sekce {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10208,7 +10209,6 @@
     "neighborSnrAria": "Sousedé hodnoceni podle SNR",
     "packetStatsSentRecvTitle": "Odesává vs přijata",
     "packetStatsFloodDirectTitle": "Flood vs přímé",
-    "mqttRateTitle": "MQTT Zveřejnit sazbu",
     "mqttRateAria": "MQTT RX a TX zveřejňuje za minutu",
     "mqttRx": "Přijato",
     "mqttTx": "Odeslé",
@@ -10236,6 +10236,9 @@
     "wardriveRfMqttTitle": "RF vs MQTT",
     "wardriveRfMqttAria": "Pakety Wardrive podle zdroje",
     "memoryGaugesTitle": "Ukládání paměti",
-    "memoryGaugesAria": "Renderer ukládá paměťové měřiče"
+    "memoryGaugesAria": "Renderer ukládá paměťové měřiče",
+    "peerPathMediumTitle": "Střední cesta",
+    "peerPathMediumAria": "Aktivní cesta média napříč vrstevníky",
+    "mqttProtocolRateTitle": "MQTT zveřejňují sazbu (všichní makléři)"
   }
 }

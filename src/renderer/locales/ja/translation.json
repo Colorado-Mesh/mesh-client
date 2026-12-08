@@ -7789,7 +7789,8 @@
     "section": {
       "monitor": "モニター",
       "device": "デバイス",
-      "deviceNeedsAttention": "接続には注意が必要です"
+      "deviceNeedsAttention": "接続には注意が必要です",
+      "firmwareUpdateAvailable": "ファームウェア更新可能"
     },
     "sectionPanelsAria": "{{section}}のパネル",
     "navBadgeDetail": "{{label}}、{{detail}}",
@@ -10121,7 +10122,6 @@
     "neighborSnrAria": "SNRによってランク付けされた近隣住民",
     "packetStatsSentRecvTitle": "受信対受信",
     "packetStatsFloodDirectTitle": "Flood 対 直接",
-    "mqttRateTitle": "MQTT 公開率",
     "mqttRateAria": "MQTT RXおよびTXは1分ごとに発行しています",
     "mqttRx": "受信",
     "mqttTx": "セント",
@@ -10149,6 +10149,9 @@
     "wardriveRfMqttTitle": "RF 対 MQTT",
     "wardriveRfMqttAria": "ソース別のWardriveパケット",
     "memoryGaugesTitle": "メモリを保存",
-    "memoryGaugesAria": "Rendererはメモリゲージを格納する"
+    "memoryGaugesAria": "Rendererはメモリゲージを格納する",
+    "peerPathMediumTitle": "パスタメディア",
+    "peerPathMediumAria": "ピア間でアクティブなパス媒体",
+    "mqttProtocolRateTitle": "MQTT 発行レート(すべてのブローカー)"
   }
 }

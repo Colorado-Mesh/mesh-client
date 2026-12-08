@@ -7789,7 +7789,8 @@
     "section": {
       "monitor": "监控",
       "device": "设备",
-      "deviceNeedsAttention": "连接需要注意"
+      "deviceNeedsAttention": "连接需要注意",
+      "firmwareUpdateAvailable": "可提供固件更新"
     },
     "sectionPanelsAria": "{{section}}面板",
     "navBadgeDetail": "{{label}}，{{detail}}",
@@ -10147,6 +10148,9 @@
     "wardriveRfMqttTitle": "射频 vs MQTT",
     "wardriveRfMqttAria": "由源代码驱动的数据包",
     "memoryGaugesTitle": "存储内存",
-    "memoryGaugesAria": "渲染器存储存储计"
+    "memoryGaugesAria": "渲染器存储存储计",
+    "peerPathMediumTitle": "路径介质",
+    "peerPathMediumAria": "跨对等体的主动路径",
+    "mqttProtocolRateTitle": "MQTT 发布率(所有经纪商)"
   }
 }

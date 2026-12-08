@@ -7909,7 +7909,8 @@
     "section": {
       "monitor": "Мониторинг",
       "device": "Устройство",
-      "deviceNeedsAttention": "Соединение требует внимания"
+      "deviceNeedsAttention": "Соединение требует внимания",
+      "firmwareUpdateAvailable": "Доступно обновление программного обеспечения"
     },
     "sectionPanelsAria": "Панели раздела {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10272,7 +10273,6 @@
     "neighborSnrAria": "Соседи, ранжированные SNR",
     "packetStatsSentRecvTitle": "Посытато vs получено",
     "packetStatsFloodDirectTitle": "Flood vs прямой",
-    "mqttRateTitle": "MQTTопубликовать курс",
     "mqttRateAria": "MQTT RX и TX публикуется в минуту",
     "mqttRx": "Реал",
     "mqttTx": "Паслив",
@@ -10300,6 +10300,9 @@
     "wardriveRfMqttTitle": "RF против MQTT",
     "wardriveRfMqttAria": "Пакеты Wardrive по источникам",
     "memoryGaugesTitle": "Магазин памяти",
-    "memoryGaugesAria": "Магазин Рендера магнит"
+    "memoryGaugesAria": "Магазин Рендера магнит",
+    "peerPathMediumTitle": "Путед медиум",
+    "peerPathMediumAria": "Активный путь медиум через сверстников",
+    "mqttProtocolRateTitle": "MQTT Опубликовать курс (все брокеры)"
   }
 }

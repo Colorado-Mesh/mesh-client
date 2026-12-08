@@ -7789,7 +7789,8 @@
     "section": {
       "monitor": "Monitoren",
       "device": "Apparaat",
-      "deviceNeedsAttention": "Verbinding heeft aandacht nodig"
+      "deviceNeedsAttention": "Verbinding heeft aandacht nodig",
+      "firmwareUpdateAvailable": "Firmware update beschikbaar"
     },
     "sectionPanelsAria": "Panelen van {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10121,7 +10122,6 @@
     "neighborSnrAria": "Buren gerangschikt door SNR",
     "packetStatsSentRecvTitle": "Verzonden vs ontvangen",
     "packetStatsFloodDirectTitle": "Flood vs direct",
-    "mqttRateTitle": "MQTT publicatiepercentage",
     "mqttRateAria": "MQTT RX en TX publiceert per minuut",
     "mqttRx": "Ontvangen",
     "mqttTx": "Verzonden",
@@ -10148,6 +10148,9 @@
     "wardriveRfMqttTitle": "RF vs MQTT",
     "wardriveRfMqttAria": "Wardrive pakketten per bron",
     "memoryGaugesTitle": "Bewaar geheugen",
-    "memoryGaugesAria": "Renderer winkel geheugenmeters"
+    "memoryGaugesAria": "Renderer winkel geheugenmeters",
+    "peerPathMediumTitle": "Pad medium",
+    "peerPathMediumAria": "Actief pad medium over peers",
+    "mqttProtocolRateTitle": "MQTT publicatiepercentage (alle makelaars)"
   }
 }

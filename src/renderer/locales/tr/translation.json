@@ -7789,7 +7789,8 @@
     "section": {
       "monitor": "İzleme",
       "device": "Cihaz",
-      "deviceNeedsAttention": "Bağlantıya dikkat edilmesi gerekiyor"
+      "deviceNeedsAttention": "Bağlantıya dikkat edilmesi gerekiyor",
+      "firmwareUpdateAvailable": "Firma yazılımı güncellemesi mevcut"
     },
     "sectionPanelsAria": "{{section}} panelleri",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10121,7 +10122,6 @@
     "neighborSnrAria": "Komşular SNR tarafından sıralarda",
     "packetStatsSentRecvTitle": "Gönder't vs alındı",
     "packetStatsFloodDirectTitle": "Flood vs direkt",
-    "mqttRateTitle": "MQTT yayın oranı",
     "mqttRateAria": "MQTT RX ve TX dakika başına yayınlar",
     "mqttRx": "Alar",
     "mqttTx": "Gönder",
@@ -10149,6 +10149,9 @@
     "wardriveRfMqttTitle": "RF vs MQTT",
     "wardriveRfMqttAria": "Kaynak tarafından Wardrive paketleri",
     "memoryGaugesTitle": "Hafıza saklayın",
-    "memoryGaugesAria": "Render mağaza hafıza göstergeleri"
+    "memoryGaugesAria": "Render mağaza hafıza göstergeleri",
+    "peerPathMediumTitle": "Yol orta",
+    "peerPathMediumAria": "Akranlar arasında aktif yol orta",
+    "mqttProtocolRateTitle": "MQTT yayın oranı (tüm brokerler)"
   }
 }

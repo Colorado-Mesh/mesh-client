@@ -11,6 +11,7 @@ import {
   MQTT_DEFAULT_RECONNECT_ATTEMPTS,
   MQTT_MAX_RECONNECT_ATTEMPTS,
 } from '../shared/meshtasticMqttReconnect';
+import { aggregateMqttLinkStats, type MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
 import { computeMqttReconnectDelayMs } from '../shared/mqttReconnectSchedule';
 import { mqttUsesTls } from '../shared/mqttTls';
 import { isTransientNetworkError } from '../shared/networkTransientErrors';
@@ -25,6 +26,7 @@ import {
   type MeshtasticWaypointInput,
 } from './meshtastic-mqtt-envelope';
 import { forceEndMqttClient } from './mqtt-client-teardown';
+import { attachMqttLinkStats, createMqttLinkStats, type MqttLinkStats } from './mqtt-link-stats';
 import {
   isMqttPacketTooLargeError,
   MQTT_MAX_PACKET_BYTES,
@@ -105,6 +107,7 @@ class FeedConnection {
   preferFastReconnect = false;
   suspended = false;
   lastPublishWarnAt = 0;
+  readonly linkStats: MqttLinkStats = createMqttLinkStats();
 
   constructor(
     readonly id: string,
@@ -159,6 +162,17 @@ export class MeshtasticFeedPool extends EventEmitter {
 
   getStatus(connectionId: string): MQTTStatus {
     return this.feeds.get(connectionId)?.status ?? 'disconnected';
+  }
+
+  getLinkStats(connectionId: string): MqttLinkStatsSnapshot | null {
+    return this.feeds.get(connectionId)?.linkStats.snapshot() ?? null;
+  }
+
+  /** Sum of publish counters across every publish-only Meshtastic feed. */
+  getAggregatedLinkStats(): MqttLinkStatsSnapshot | null {
+    return aggregateMqttLinkStats(
+      [...this.feeds.values()].map((feed) => feed.linkStats.snapshot()),
+    );
   }
 
   getClientId(connectionId: string): string | null {
@@ -331,6 +345,7 @@ export class MeshtasticFeedPool extends EventEmitter {
   private setError(feed: FeedConnection, message: string): void {
     this.clearTimers(feed);
     this.endClient(feed);
+    feed.linkStats.noteDisconnected();
     feed.status = 'error';
     this.emit('status', {
       status: 'error',
@@ -367,6 +382,7 @@ export class MeshtasticFeedPool extends EventEmitter {
 
   private removeFeed(feed: FeedConnection): void {
     this.teardown(feed);
+    feed.linkStats.noteDisconnected();
     this.feeds.delete(feed.id);
     feed.status = 'disconnected';
     this.emit('status', {
@@ -411,12 +427,14 @@ export class MeshtasticFeedPool extends EventEmitter {
     this.setStatus(feed, 'connecting');
     feed.clientId =
       feed.settings.clientId?.trim() || `meshtastic-feed-${randomBytes(4).toString('hex')}`;
+    feed.linkStats.beginSession(mqttUsesTls(feed.settings));
 
     const client = mqtt.connect(this.buildConnectOptions(feed));
     feed.client = client;
     // mqtt.js can emit close/error after end(true); a replaced client's handlers must not
     // touch its successor's state (same identity gate as MQTTManager).
     const isCurrent = () => feed.client === client;
+    attachMqttLinkStats(client, feed.linkStats, isCurrent);
 
     console.debug(
       '[Meshtastic MQTT feed] connect start',
@@ -507,6 +525,7 @@ export class MeshtasticFeedPool extends EventEmitter {
         `mcL1583 [Meshtastic MQTT feed] reconnecting in ${delay}ms (attempt ${feed.retryCount}/${maxRetries}):`,
         sanitizeLogMessage(feed.id),
       );
+      feed.linkStats.noteDisconnected();
       this.setStatus(feed, 'disconnected');
       feed.reconnectTimer = setTimeout(() => {
         feed.reconnectTimer = null;

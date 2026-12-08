@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useLatestTrackedPosition } from '@/renderer/hooks/useLatestTrackedPosition';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
+import { formatMeshtasticNodeId } from '@/shared/nodeNameUtils';
 
 import {
   formatCoordPair,
@@ -59,6 +60,7 @@ import { useCoordFormatStore } from '../stores/coordFormatStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
 import { usePathHistoryStore } from '../stores/pathHistoryStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
+import { NeighborSnrChart } from './charts/NeighborSnrChart';
 import { PathHistoryCharts } from './charts/PathHistoryCharts';
 import { TraceSnrChart } from './charts/TraceSnrChart';
 import { EnvironmentSparklines } from './map/EnvironmentSparklines';
@@ -1408,6 +1410,20 @@ export default function NodeInfoBody({
         traceRouteHops={traceRouteHops}
         onShowTraceRouteOnMap={onShowTraceRouteOnMap}
       />
+
+      {node.neighbors && node.neighbors.length > 0 ? (
+        <div className="mt-3">
+          <NeighborSnrChart
+            bars={node.neighbors.map((nb) => {
+              const nbNode = nodes?.get(nb.nodeId);
+              return {
+                label: nbNode?.short_name || formatMeshtasticNodeId(nb.nodeId),
+                snr: nb.snr,
+              };
+            })}
+          />
+        </div>
+      ) : null}
 
       <NodeEnvironmentSection node={node} useFahrenheit={useFahrenheit} protocol={protocol} />
 

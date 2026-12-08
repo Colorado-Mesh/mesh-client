@@ -7789,7 +7789,8 @@
     "section": {
       "monitor": "모니터링",
       "device": "장치",
-      "deviceNeedsAttention": "연결에 주의가 필요합니다"
+      "deviceNeedsAttention": "연결에 주의가 필요합니다",
+      "firmwareUpdateAvailable": "펌웨어 업데이트 사용 가능"
     },
     "sectionPanelsAria": "{{section}} 패널",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10121,7 +10122,6 @@
     "neighborSnrAria": "SNR에 의해 순위 이웃",
     "packetStatsSentRecvTitle": "보낸 vs 수신",
     "packetStatsFloodDirectTitle": "Flood vs 직접",
-    "mqttRateTitle": "MQTT 게시율",
     "mqttRateAria": "MQTT RX와 TX는 분 당 간행합니다",
     "mqttRx": "접수",
     "mqttTx": "보낸",
@@ -10148,6 +10148,9 @@
     "wardriveRfMqttTitle": "RF 대 MQTT",
     "wardriveRfMqttAria": "소스별 Wardrive 패킷",
     "memoryGaugesTitle": "저장 메모리",
-    "memoryGaugesAria": "Renderer 저장 메모리 게이지"
+    "memoryGaugesAria": "Renderer 저장 메모리 게이지",
+    "peerPathMediumTitle": "경로 매체",
+    "peerPathMediumAria": "동료를 가로질러 활성 경로 매체",
+    "mqttProtocolRateTitle": "MQTT 게시율(모든 브로커)"
   }
 }

@@ -7789,7 +7789,8 @@
     "section": {
       "monitor": "Pemantauan",
       "device": "Perangkat",
-      "deviceNeedsAttention": "Koneksi perlu mendapat perhatian"
+      "deviceNeedsAttention": "Koneksi perlu mendapat perhatian",
+      "firmwareUpdateAvailable": "Pembaruan firmware tersedia"
     },
     "sectionPanelsAria": "Panel {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10127,7 +10128,6 @@
     "neighborSnrAria": "Tetangga yang diberi peringkat oleh SNR",
     "packetStatsSentRecvTitle": "Dikirim vs diterima",
     "packetStatsFloodDirectTitle": "Flood vs langsung",
-    "mqttRateTitle": "MQTT tingkat publikasi",
     "mqttRateAria": "MQTT RX dan TX menerbitkan per menit",
     "mqttRx": "Diterima",
     "mqttTx": "Dikirim",
@@ -10154,6 +10154,9 @@
     "wardriveRfMqttTitle": "RF vs MQTT",
     "wardriveRfMqttAria": "Wardrive paket oleh sumber",
     "memoryGaugesTitle": "Memori toko",
-    "memoryGaugesAria": "Pengukur memori toko renderer"
+    "memoryGaugesAria": "Pengukur memori toko renderer",
+    "peerPathMediumTitle": "Jalur medium",
+    "peerPathMediumAria": "Media jalur aktif melintasi rekan sejawat",
+    "mqttProtocolRateTitle": "MQTT tingkat publikasi (semua broker)"
   }
 }

@@ -45,11 +45,13 @@ describe('App device attention ZapOff wiring (source contract)', () => {
     );
   });
 
-  it('counts a firmware update on Connection and clears it when Connection opens', () => {
+  it('counts a firmware update on Connection and badges Device until dismissed', () => {
     expect(APP_SOURCE).toContain("from './lib/firmwareUpdateNotice'");
     expect(APP_SOURCE).toMatch(/Connection:\s*firmwareNoticeCount/);
     expect(APP_SOURCE).toMatch(/supported:\s*capabilities\.hasFirmwareUpdateCheck/);
-    expect(APP_SOURCE).toMatch(
+    expect(APP_SOURCE).toMatch(/const deviceFirmwareUpdate = firmwareNoticeCount > 0/);
+    expect(APP_SOURCE).toMatch(/deviceFirmwareUpdate=\{deviceFirmwareUpdate\}/);
+    expect(APP_SOURCE).not.toMatch(
       /activeSlot !== 'Connection'[\s\S]*?dismissFirmwareVersion\(protocol, result\.latestVersion\)/,
     );
   });

@@ -989,6 +989,11 @@ describe('MQTT IPC handlers (source contract)', () => {
     expect(INDEX_SOURCE).toContain("ipcMain.handle('mqtt:disconnect'");
   });
 
+  it('registers mqtt:getLinkStats and mqtt:getAggregatedLinkStats', () => {
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('mqtt:getLinkStats'");
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('mqtt:getAggregatedLinkStats'");
+  });
+
   it('registers mqtt:publish with payload validation', () => {
     expect(INDEX_SOURCE).toContain("ipcMain.handle('mqtt:publish'");
     expect(INDEX_SOURCE).toMatch(/validateMqttPublish/);

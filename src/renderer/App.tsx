@@ -420,7 +420,6 @@ import {
   MESHTASTIC_FIRMWARE_RELEASES_URL,
 } from './lib/firmwareCheck';
 import {
-  dismissFirmwareVersion,
   getFirmwareDismissVersion,
   readDismissedFirmwareVersion,
   subscribeFirmwareDismiss,
@@ -2980,16 +2979,9 @@ function AppContent() {
     ],
   );
 
-  // Opening Connection is "looking at it": the firmware panel indicator is right there, so mark
-  // the release dismissed (same store the toast reads). A newer release brings the badge back.
-  const activeSlot = TAB_SLOT_IDS[activePanelIndex];
-  useEffect(() => {
-    if (activeSlot !== 'Connection' || !capabilities.hasFirmwareUpdateCheck) return;
-    const result = firmwareCheckByProtocol[protocol];
-    if (result?.phase !== 'update-available' || !result.latestVersion) return;
-    if (readDismissedFirmwareVersion(protocol) === result.latestVersion) return;
-    dismissFirmwareVersion(protocol, result.latestVersion);
-  }, [activeSlot, capabilities.hasFirmwareUpdateCheck, firmwareCheckByProtocol, protocol]);
+  // Firmware Device triangle stays until the user dismisses (toast) or the radio is up to date —
+  // visiting Connection alone must not clear it.
+  const deviceFirmwareUpdate = firmwareNoticeCount > 0;
 
   useEffect(() => {
     if (!activeNavSection) return;
@@ -6865,6 +6857,7 @@ function AppContent() {
               activeSectionId={activeNavSection?.id}
               badgeCounts={navBadgeCounts}
               deviceAttention={deviceAttention}
+              deviceFirmwareUpdate={deviceFirmwareUpdate}
               onSectionSelect={handleNavSectionSelect}
               pins={railPins}
               activeTabIndex={activeTab}
@@ -9064,6 +9057,7 @@ function AppContent() {
             activeSectionId={activeNavSection?.id}
             badgeCounts={navBadgeCounts}
             deviceAttention={deviceAttention}
+            deviceFirmwareUpdate={deviceFirmwareUpdate}
             onSectionSelect={handleNavSectionSelect}
             moreOpen={launcherOpen}
             onMore={toggleLauncher}

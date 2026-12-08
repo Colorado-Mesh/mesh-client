@@ -161,6 +161,21 @@ describe('AppRail', () => {
     expect(screen.getByRole('button', { name: /Connection needs attention/i })).toBeTruthy();
   });
 
+  it('shows an IconWarning on Device when deviceFirmwareUpdate is set', () => {
+    const { container } = render(
+      <AppRail
+        sections={meshcoreSections}
+        activeSectionId="chat"
+        badgeCounts={{}}
+        deviceFirmwareUpdate
+        onSectionSelect={vi.fn()}
+      />,
+    );
+    const device = container.querySelector('[data-nav-section="device"]');
+    expect(device?.querySelector('[data-device-firmware-update]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Firmware update available/i })).toBeTruthy();
+  });
+
   it('calls onSectionSelect with the section id', async () => {
     const user = userEvent.setup();
     const onSectionSelect = vi.fn();

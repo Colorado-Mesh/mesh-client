@@ -70,6 +70,7 @@ import {
 } from '../shared/meshtasticMqttConnections';
 import type { MeshtasticWaypointInput } from '../shared/meshtasticMqttWaypoint';
 import { effectiveMessageTimestampMs } from '../shared/messageTimestampSkew';
+import { aggregateMqttLinkStats } from '../shared/mqttLinkStats';
 import {
   DEFAULT_POWER_SAVE_MODE,
   normalizePowerSaveLinkType,
@@ -3739,6 +3740,19 @@ ipcMain.handle('mqtt:getLinkStats', (event, protocol?: MeshProtocol, connectionI
   }
   if (protocol === 'meshcom') return meshcomMqttAdapter.getLinkStats();
   if (protocol === 'meshtastic') return mqttManager.getLinkStats();
+  return null;
+});
+/** Sum of publish counters across every MQTT session for one protocol (rate chart). */
+ipcMain.handle('mqtt:getAggregatedLinkStats', (event, protocol?: MeshProtocol) => {
+  assertIpcSender(event, 'mqtt:getAggregatedLinkStats');
+  if (protocol === 'meshcore') return meshcoreMqttPool.getAggregatedLinkStats();
+  if (protocol === 'meshcom') return meshcomMqttAdapter.getLinkStats();
+  if (protocol === 'meshtastic') {
+    return aggregateMqttLinkStats([
+      mqttManager.getLinkStats(),
+      meshtasticFeedPool.getAggregatedLinkStats(),
+    ]);
+  }
   return null;
 });
 const MQTT_MESHCORE_TOKEN_MAX_LENGTH = 8192;

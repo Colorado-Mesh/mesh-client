@@ -1165,6 +1165,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       connectionId?: string,
     ): Promise<MqttLinkStatsSnapshot | null> =>
       ipcRenderer.invoke('mqtt:getLinkStats', protocol, connectionId),
+    getAggregatedLinkStats: (protocol?: MeshProtocol): Promise<MqttLinkStatsSnapshot | null> =>
+      ipcRenderer.invoke('mqtt:getAggregatedLinkStats', protocol),
     setBrokerRawInterest: (delta: 1 | -1) => ipcRenderer.invoke('mqtt:setBrokerRawInterest', delta),
     getCachedNodes: () => ipcRenderer.invoke('mqtt:getCachedNodes'),
     getChannelNameToIndex: () => ipcRenderer.invoke('mqtt:getChannelNameToIndex'),

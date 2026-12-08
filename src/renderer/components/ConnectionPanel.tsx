@@ -269,6 +269,7 @@ import { MeshtasticMqttFeedsSection } from './MeshtasticMqttFeedsSection';
 import { MqttLinkActivity } from './MqttLinkActivity';
 import { MqttNetworkPresetSelect } from './MqttNetworkPresetSelect';
 import { MqttProfileControls } from './MqttProfileControls';
+import { MqttProtocolRateSection } from './MqttProtocolRateSection';
 import { PickerSortControls } from './PickerSortControls';
 import type { ReticulumSetupDestination } from './reticulum/ReticulumSetupGuide';
 import { ReticulumStackPanel } from './ReticulumStackPanel';
@@ -4288,6 +4289,7 @@ function LoraConnectionPanelImpl({
           {protocol !== 'meshcore' ? (
             <MqttLinkActivity protocol={protocol} active expectsInbound />
           ) : null}
+          <MqttProtocolRateSection protocol={protocol} active />
           {meshcoreBrokerEditor}
           {meshtasticFeedsSection}
           {protocol === 'meshtastic' && mqttProfiles.length > 0 ? (

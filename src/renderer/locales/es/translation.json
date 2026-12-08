@@ -7789,7 +7789,8 @@
     "section": {
       "monitor": "Monitor",
       "device": "Dispositivo",
-      "deviceNeedsAttention": "La conexión necesita atención"
+      "deviceNeedsAttention": "La conexión necesita atención",
+      "firmwareUpdateAvailable": "Actualización de firmware disponible"
     },
     "sectionPanelsAria": "Paneles de {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10118,7 +10119,6 @@
     "neighborSnrAria": "Vecinos clasificados por SNR",
     "packetStatsSentRecvTitle": "Enviar vs recibido",
     "packetStatsFloodDirectTitle": "Flood vs directo",
-    "mqttRateTitle": "MQTT tasa de publicación",
     "mqttRateAria": "MQTT RX y TX publica por minuto",
     "mqttRx": "Recibido",
     "mqttTx": "Enviar",
@@ -10145,6 +10145,9 @@
     "wardriveRfMqttTitle": "RF vs MQTT",
     "wardriveRfMqttAria": "Paquetes Wardrive por fuente",
     "memoryGaugesTitle": "Almacene la memoria",
-    "memoryGaugesAria": "Indicadores de memoria de la reserva del render"
+    "memoryGaugesAria": "Indicadores de memoria de la reserva del render",
+    "peerPathMediumTitle": "Medio de trayectoria",
+    "peerPathMediumAria": "Medio de ruta activa a través de pares",
+    "mqttProtocolRateTitle": "MQTT tasa de publicación (todos los corredores)"
   }
 }

@@ -613,6 +613,15 @@ function ReticulumPeerListPanel({
     () => sortedRows.map((row) => row.hops).filter((hops) => hops >= 0),
     [sortedRows],
   );
+  const pathMediumLabels = useMemo(() => {
+    const labels: string[] = [];
+    for (const row of sortedRows) {
+      const iface = row.peer.interface?.trim();
+      if (!iface) continue;
+      labels.push(formatReticulumViaBadgeLabel(classifyReticulumVia(iface)));
+    }
+    return labels;
+  }, [sortedRows]);
 
   const rowsForRender = shouldVirtualize
     ? virtualRows
@@ -889,7 +898,7 @@ function ReticulumPeerListPanel({
   return (
     <ListWithInsights
       detailPaneOpen={selectedPeerHash != null}
-      insights={<PeerHopsInsights hops={hopValues} />}
+      insights={<PeerHopsInsights hops={hopValues} mediums={pathMediumLabels} />}
       list={
         <div data-panel-anchor="Nodes" className="flex h-full min-h-0 flex-col gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

@@ -7789,7 +7789,8 @@
     "section": {
       "monitor": "Suivi",
       "device": "Appareil",
-      "deviceNeedsAttention": "La connexion nécessite une attention particulière"
+      "deviceNeedsAttention": "La connexion nécessite une attention particulière",
+      "firmwareUpdateAvailable": "Mise à jour du microprogramme disponible"
     },
     "sectionPanelsAria": "Panneaux de la section {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10121,7 +10122,6 @@
     "neighborSnrAria": "Voisins classés par SNR",
     "packetStatsSentRecvTitle": "envoyé vs reçu",
     "packetStatsFloodDirectTitle": "Flood vs direct",
-    "mqttRateTitle": "MQTT taux de publication",
     "mqttRateAria": "MQTT RX et TX publie par minute",
     "mqttRx": "Reçue",
     "mqttTx": "envoyé",
@@ -10148,6 +10148,9 @@
     "wardriveRfMqttTitle": "RF vs MQTT",
     "wardriveRfMqttAria": "Les paquets Wardrive par source",
     "memoryGaugesTitle": "Stock de mémoire",
-    "memoryGaugesAria": "Renderer store jauges de mémoire"
+    "memoryGaugesAria": "Renderer store jauges de mémoire",
+    "peerPathMediumTitle": "Chemin moyen",
+    "peerPathMediumAria": "Chemin actif moyen à travers les pairs",
+    "mqttProtocolRateTitle": "MQTT taux de publication (tous les courtiers)"
   }
 }

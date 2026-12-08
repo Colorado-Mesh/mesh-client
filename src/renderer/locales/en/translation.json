@@ -663,6 +663,8 @@
     "packetSignalAria": "SNR of captured packets",
     "peerHopsTitle": "Peer hops",
     "peerHopsAria": "Hop count across peers",
+    "peerPathMediumTitle": "Path medium",
+    "peerPathMediumAria": "Active path medium across peers",
     "online": "Online",
     "stale": "Stale",
     "offline": "Offline",
@@ -676,7 +678,7 @@
     "neighborSnrAria": "Neighbors ranked by SNR",
     "packetStatsSentRecvTitle": "Sent vs received",
     "packetStatsFloodDirectTitle": "Flood vs direct",
-    "mqttRateTitle": "MQTT publish rate",
+    "mqttProtocolRateTitle": "MQTT publish rate (all brokers)",
     "mqttRateAria": "MQTT RX and TX publishes per minute",
     "mqttRx": "Received",
     "mqttTx": "Sent",
@@ -9285,7 +9287,8 @@
     "section": {
       "monitor": "Monitor",
       "device": "Device",
-      "deviceNeedsAttention": "Connection needs attention"
+      "deviceNeedsAttention": "Connection needs attention",
+      "firmwareUpdateAvailable": "Firmware update available"
     },
     "sectionPanelsAria": "{{section}} panels",
     "navBadgeDetail": "{{label}}, {{detail}}",

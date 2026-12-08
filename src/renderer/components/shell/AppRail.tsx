@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { CONNECTION_HEADER_PULSE_RED_TEXT } from '@/renderer/lib/connectionHeaderStatus';
+import { IconWarning } from '@/renderer/lib/icons/statusIcons';
 import { NavSectionIcon, TabIcon } from '@/renderer/lib/icons/tabIcons';
 import {
   formatBadgeCount,
@@ -37,6 +38,8 @@ export interface AppRailProps {
   badgeCounts: NavBadgeCounts;
   /** Any protocol Connection radio/MQTT/transport needs attention. */
   deviceAttention?: boolean;
+  /** Undismissed firmware update available for the active protocol. */
+  deviceFirmwareUpdate?: boolean;
   onSectionSelect: (id: NavSectionId) => void;
   pins?: readonly AppRailPin[];
   activeTabIndex?: number;
@@ -53,6 +56,7 @@ export function AppRail({
   activeSectionId,
   badgeCounts,
   deviceAttention = false,
+  deviceFirmwareUpdate = false,
   onSectionSelect,
   pins = [],
   activeTabIndex,
@@ -69,13 +73,21 @@ export function AppRail({
     const isActive = section.id === activeSectionId;
     const badge = sectionBadge(section, badgeCounts);
     const showDeviceAttention = section.id === 'device' && deviceAttention;
+    const showDeviceFirmware = section.id === 'device' && deviceFirmwareUpdate;
     const baseAria = navBadgeAriaLabel(t, label, badge);
-    const ariaLabel = showDeviceAttention
-      ? t('shell.navBadgeDetail', {
-          label: baseAria,
-          detail: t('shell.section.deviceNeedsAttention'),
-        })
-      : baseAria;
+    let ariaLabel = baseAria;
+    if (showDeviceAttention) {
+      ariaLabel = t('shell.navBadgeDetail', {
+        label: ariaLabel,
+        detail: t('shell.section.deviceNeedsAttention'),
+      });
+    }
+    if (showDeviceFirmware) {
+      ariaLabel = t('shell.navBadgeDetail', {
+        label: ariaLabel,
+        detail: t('shell.section.firmwareUpdateAvailable'),
+      });
+    }
     return (
       <button
         key={section.id}
@@ -107,13 +119,22 @@ export function AppRail({
             <ZapOff size={12} strokeWidth={2.5} />
           </span>
         ) : null}
-        {badge && (
+        {showDeviceFirmware ? (
+          <span
+            aria-hidden
+            data-device-firmware-update=""
+            className="absolute end-1.5 top-1 text-orange-500"
+          >
+            <IconWarning className="h-3 w-3 shrink-0" />
+          </span>
+        ) : null}
+        {badge && !showDeviceFirmware ? (
           <span
             className={`text-label absolute end-1.5 top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1.25 font-mono leading-none font-medium text-white ${NAV_BADGE_FILL_CLASS[badge.tone]}`}
           >
             {formatBadgeCount(badge.count)}
           </span>
-        )}
+        ) : null}
       </button>
     );
   };
