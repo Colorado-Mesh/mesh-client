@@ -50,7 +50,7 @@ describe('App device attention ZapOff wiring (source contract)', () => {
     expect(APP_SOURCE).toMatch(/Connection:\s*firmwareNoticeCount/);
     expect(APP_SOURCE).toMatch(/supported:\s*capabilities\.hasFirmwareUpdateCheck/);
     expect(APP_SOURCE).toMatch(
-      /const deviceFirmwareUpdate =\s*capabilities\.hasFirmwareUpdateCheck &&\s*firmwareCheckByProtocol\[protocol\]\?\.phase === 'update-available'/,
+      /const deviceFirmwareUpdate =\s*firmwareDismissVersion >= 0 &&\s*capabilities\.hasFirmwareUpdateCheck &&\s*firmwareCheckByProtocol\[protocol\]\?\.phase === 'update-available' &&\s*readDismissedFirmwareVersion\(protocol\) !== firmwareCheckByProtocol\[protocol\]\?\.latestVersion/,
     );
     expect(APP_SOURCE).toMatch(/deviceFirmwareUpdate=\{deviceFirmwareUpdate\}/);
     expect(APP_SOURCE).not.toMatch(

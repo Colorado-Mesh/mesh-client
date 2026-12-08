@@ -143,8 +143,9 @@ describe('FirmwareUpdateNotifier', () => {
       </ToastProvider>,
     );
     await waitFor(() => {
-      // Active switches re-run checks for every configured radio (meshcore + meshtastic).
-      expect(fetchMeshcoreRelease.mock.calls.length).toBeGreaterThanOrEqual(2);
+      // Identity-stable switches must not re-fetch; toast comes from the cached result.
+      expect(fetchMeshcoreRelease).toHaveBeenCalledTimes(1);
+      expect(fetchMeshtasticRelease).toHaveBeenCalledTimes(1);
     });
     expect(screen.getAllByText('Firmware update available: v1.17.1')).toHaveLength(1);
   });
@@ -244,22 +245,17 @@ describe('FirmwareUpdateNotifier', () => {
       );
     });
 
+    expect(onResult).toHaveBeenCalledWith(
+      'meshtastic',
+      expect.objectContaining({ phase: 'update-available', latestVersion: '2.6.0' }),
+    );
     onResult.mockClear();
     rerender(
       <ToastProvider>
         <FirmwareUpdateNotifier {...shared} activeProtocol="meshtastic" />
       </ToastProvider>,
     );
-    await waitFor(() => {
-      expect(onResult).toHaveBeenCalledWith(
-        'meshtastic',
-        expect.objectContaining({ phase: 'update-available', latestVersion: '2.6.0' }),
-      );
-    });
-    // All configured radios are checked each pass so inactive protocols can badge in the switcher.
-    expect(onResult).toHaveBeenCalledWith(
-      'meshcore',
-      expect.objectContaining({ phase: 'update-available', latestVersion: '1.17.1' }),
-    );
+    // Active-protocol-only switches do not re-emit results for already-checked radios.
+    expect(onResult).not.toHaveBeenCalled();
   });
 });

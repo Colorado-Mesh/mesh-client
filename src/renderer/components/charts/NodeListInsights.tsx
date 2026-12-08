@@ -4,12 +4,22 @@ import { Pie, PieChart, Tooltip } from 'recharts';
 
 import { BATTERY_HISTOGRAM_BUCKETS, useChartTheme } from '@/renderer/lib/charts';
 import { nodeHealthScore } from '@/renderer/lib/nodeHealthScore';
+import { getRoleInfo } from '@/renderer/lib/roleInfo';
 import type { MeshNode } from '@/renderer/lib/types';
 
 import { PersistedCollapsible } from '../ui/PersistedCollapsible';
 import { ChartFrame } from './ChartFrame';
 import { ChartPieLegend } from './ChartPieLegend';
 import { HistogramChart } from './HistogramChart';
+
+const MESHCORE_HW_LABEL_KEYS: Record<string, string> = {
+  Chat: 'nodeListPanel.meshcoreTypeChat',
+  Repeater: 'nodeListPanel.meshcoreTypeRepeater',
+  Room: 'nodeListPanel.meshcoreTypeRoom',
+  Sensor: 'nodeListPanel.meshcoreTypeSensor',
+  None: 'nodeListPanel.meshcoreTypeNone',
+  Unknown: 'nodeListPanel.meshcoreTypeUnknown',
+};
 
 export interface NodeListInsightsProps {
   nodes: MeshNode[];
@@ -23,10 +33,36 @@ const HEALTH_BUCKETS = [
   { label: '70–100', test: (v: number) => v >= 70 },
 ];
 
-function labelOrDash(value: string | number | null | undefined): string {
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+function labelOrDash(value: string | null | undefined, fallback: string): string {
   const trimmed = typeof value === 'string' ? value.trim() : '';
-  return trimmed || '—';
+  return trimmed || fallback;
+}
+
+function topPieSlices(
+  counts: Map<string, number>,
+  fills: readonly string[],
+  otherLabel: string,
+  fallbackFill: string,
+  max = 8,
+): { name: string; value: number; fill: string }[] {
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const head = sorted.slice(0, max);
+  const rest = sorted.slice(max);
+  const otherValue = rest.reduce((sum, [, value]) => sum + value, 0);
+  const fillAt = (i: number) => fills[i % Math.max(fills.length, 1)] ?? fallbackFill;
+  const slices = head.map(([name, value], i) => ({
+    name,
+    value,
+    fill: fillAt(i),
+  }));
+  if (otherValue > 0) {
+    slices.push({
+      name: otherLabel,
+      value: otherValue,
+      fill: fillAt(slices.length),
+    });
+  }
+  return slices;
 }
 
 /** Compact charts for the Nodes/Contacts insights rail. */
@@ -51,30 +87,23 @@ export function NodeListInsights({ nodes, statusCounts, nowMs }: NodeListInsight
   const roleData = useMemo(() => {
     const counts = new Map<string, number>();
     for (const n of nodes) {
-      const role = labelOrDash(n.role);
+      const info = getRoleInfo(typeof n.role === 'number' ? n.role : undefined);
+      const role = info.labelParams ? t(info.labelKey, info.labelParams) : t(info.labelKey);
       counts.set(role, (counts.get(role) ?? 0) + 1);
     }
-    return [...counts.entries()]
-      .map(([name, value], i) => ({ name, value, fill: series[i % series.length] }))
-      .sort((a, b) => b.value - a.value)
-      .slice(0, 8);
-  }, [nodes, series]);
+    return topPieSlices(counts, series, t('charts.pieOther'), theme.muted);
+  }, [nodes, series, t, theme.muted]);
 
   const hwData = useMemo(() => {
     const counts = new Map<string, number>();
     for (const n of nodes) {
-      const hw = labelOrDash(n.hw_model);
+      const raw = typeof n.hw_model === 'string' ? n.hw_model : '';
+      const key = MESHCORE_HW_LABEL_KEYS[raw];
+      const hw = key ? t(key) : labelOrDash(raw, t('common.emDash'));
       counts.set(hw, (counts.get(hw) ?? 0) + 1);
     }
-    return [...counts.entries()]
-      .map(([name, value], i) => ({
-        name,
-        value,
-        fill: [theme.indigo, theme.accent, theme.success, theme.warning, theme.muted][i % 5],
-      }))
-      .sort((a, b) => b.value - a.value)
-      .slice(0, 8);
-  }, [nodes, theme]);
+    return topPieSlices(counts, series, t('charts.pieOther'), theme.muted);
+  }, [nodes, series, t, theme.muted]);
 
   const healthValues = useMemo(
     () => nodes.map((n) => nodeHealthScore(n, nowMs).total),

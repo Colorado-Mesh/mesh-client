@@ -57,6 +57,41 @@ export function PacketStatsCharts({ stats }: PacketStatsChartsProps) {
         colorB={theme.indigo}
         layout="horizontal"
       />
+      {/* Exact counts stay visible/readable — bars alone are hover-only inside role=img. */}
+      <dl className="text-muted grid grid-cols-2 gap-x-3 gap-y-1 text-xs sm:grid-cols-3">
+        <div>
+          <dt className="inline">{t('telemetryPanel.statSent')}: </dt>
+          <dd className="text-ink-200 inline font-mono">{stats.sent}</dd>
+        </div>
+        <div>
+          <dt className="inline">{t('telemetryPanel.statReceived')}: </dt>
+          <dd className="text-ink-200 inline font-mono">{stats.recv}</dd>
+        </div>
+        <div>
+          <dt className="inline">
+            {t('telemetryPanel.statFlood')} / {t('telemetryPanel.statSent')}:{' '}
+          </dt>
+          <dd className="text-ink-200 inline font-mono">{stats.nSentFlood}</dd>
+        </div>
+        <div>
+          <dt className="inline">
+            {t('telemetryPanel.statDirect')} / {t('telemetryPanel.statSent')}:{' '}
+          </dt>
+          <dd className="text-ink-200 inline font-mono">{stats.nSentDirect}</dd>
+        </div>
+        <div>
+          <dt className="inline">
+            {t('telemetryPanel.statFlood')} / {t('telemetryPanel.statReceived')}:{' '}
+          </dt>
+          <dd className="text-ink-200 inline font-mono">{stats.nRecvFlood}</dd>
+        </div>
+        <div>
+          <dt className="inline">
+            {t('telemetryPanel.statDirect')} / {t('telemetryPanel.statReceived')}:{' '}
+          </dt>
+          <dd className="text-ink-200 inline font-mono">{stats.nRecvDirect}</dd>
+        </div>
+      </dl>
     </div>
   );
 }

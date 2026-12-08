@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { protocolRecord, selectByProtocol } from '@/renderer/lib/appProtocolSelect';
@@ -47,6 +47,29 @@ function isUpdateAvailable(
   return semverGt(release.version, firmwareVersion);
 }
 
+/** Only the fields that decide whether a check should run — not transient battery/etc. */
+function firmwareCheckIdentityKey(
+  deviceStateByProtocol: Record<MeshProtocol, DeviceState>,
+  capabilitiesByProtocol: Record<MeshProtocol, ProtocolCapabilities>,
+): string {
+  return REGISTERED_MESH_PROTOCOLS.map((proto) => {
+    const state = deviceStateByProtocol[proto];
+    const capabilities = capabilitiesByProtocol[proto];
+    return [
+      proto,
+      state.status,
+      state.firmwareVersion ?? '',
+      capabilities.hasFirmwareUpdateCheck ? '1' : '0',
+    ].join(':');
+  }).join('|');
+}
+
+function firmwareStatusKey(deviceStateByProtocol: Record<MeshProtocol, DeviceState>): string {
+  return REGISTERED_MESH_PROTOCOLS.map(
+    (proto) => `${proto}:${deviceStateByProtocol[proto].status}`,
+  ).join('|');
+}
+
 export interface FirmwareUpdateNotifierProps {
   deviceStateByProtocol: Record<MeshProtocol, DeviceState>;
   capabilitiesByProtocol: Record<MeshProtocol, ProtocolCapabilities>;
@@ -66,55 +89,79 @@ export function FirmwareUpdateNotifier({
   const { addToast } = useToast();
   // One latch per protocol. A shared boolean let MeshCore's toast suppress Meshtastic's.
   const toastShownRef = useRef<Partial<Record<MeshProtocol, boolean>>>({});
+  const lastResultRef = useRef<Partial<Record<MeshProtocol, FirmwareCheckResult>>>({});
+
+  const checkKey = useMemo(
+    () => firmwareCheckIdentityKey(deviceStateByProtocol, capabilitiesByProtocol),
+    [deviceStateByProtocol, capabilitiesByProtocol],
+  );
+  const statusKey = useMemo(
+    () => firmwareStatusKey(deviceStateByProtocol),
+    [deviceStateByProtocol],
+  );
 
   useEffect(() => {
     let cancelled = false;
+    // Closure matches this checkKey render — do not depend on the full DeviceState object.
+    const states = deviceStateByProtocol;
+    const caps = capabilitiesByProtocol;
+
+    const report = (proto: MeshProtocol, result: FirmwareCheckResult) => {
+      lastResultRef.current[proto] = result;
+      onResult(proto, result);
+    };
+
+    const maybeToast = (proto: MeshProtocol, result: FirmwareCheckResult) => {
+      const latestVersion = result.latestVersion;
+      if (
+        proto !== activeProtocol ||
+        result.phase !== 'update-available' ||
+        !latestVersion ||
+        toastShownRef.current[proto] ||
+        readDismissedFirmwareVersion(proto) === latestVersion
+      ) {
+        return;
+      }
+      toastShownRef.current[proto] = true;
+      addToast(t('toasts.firmwareAvailable', { version: latestVersion }), 'warning', 8000, {
+        action: {
+          label: t('toasts.firmwareDismiss'),
+          onClick: () => {
+            dismissFirmwareVersion(proto, latestVersion);
+          },
+        },
+      });
+    };
 
     const checkProtocol = async (proto: MeshProtocol) => {
-      const state = deviceStateByProtocol[proto];
-      const capabilities = capabilitiesByProtocol[proto];
+      const state = states[proto];
+      const capabilities = caps[proto];
       const { status, firmwareVersion } = state;
       if (status !== 'configured' || !firmwareVersion || !capabilities.hasFirmwareUpdateCheck) {
         return;
       }
 
-      onResult(proto, { phase: 'checking' });
+      // Keep an existing update-available badge while a re-check is in flight.
+      if (lastResultRef.current[proto]?.phase !== 'update-available') {
+        report(proto, { phase: 'checking' });
+      }
       try {
         const release = await selectByProtocol(fetchLatestReleaseByProtocol, proto)();
         if (cancelled) return;
         const updateAvailable = isUpdateAvailable(capabilities, firmwareVersion, release);
-        onResult(
-          proto,
-          updateAvailable
-            ? {
-                phase: 'update-available',
-                latestVersion: release.version,
-                releaseUrl: release.releaseUrl,
-              }
-            : {
-                phase: 'up-to-date',
-                latestVersion: release.version,
-                releaseUrl: release.releaseUrl,
-              },
-        );
-        // Toast only for the active protocol so switching radios still notifies without stacking
-        // toasts for every configured radio at once.
-        if (
-          proto === activeProtocol &&
-          updateAvailable &&
-          !toastShownRef.current[proto] &&
-          readDismissedFirmwareVersion(proto) !== release.version
-        ) {
-          toastShownRef.current[proto] = true;
-          addToast(t('toasts.firmwareAvailable', { version: release.version }), 'warning', 8000, {
-            action: {
-              label: t('toasts.firmwareDismiss'),
-              onClick: () => {
-                dismissFirmwareVersion(proto, release.version);
-              },
-            },
-          });
-        }
+        const result: FirmwareCheckResult = updateAvailable
+          ? {
+              phase: 'update-available',
+              latestVersion: release.version,
+              releaseUrl: release.releaseUrl,
+            }
+          : {
+              phase: 'up-to-date',
+              latestVersion: release.version,
+              releaseUrl: release.releaseUrl,
+            };
+        report(proto, result);
+        maybeToast(proto, result);
       } catch (err: unknown) {
         if (cancelled) {
           // catch-no-log-ok unmounted before fetch settled
@@ -125,7 +172,10 @@ export function FirmwareUpdateNotifier({
           '[FirmwareUpdateNotifier] check failed:',
           err instanceof Error ? err.message : String(err),
         );
-        onResult(proto, { phase: 'error' });
+        // Preserve a known update while offline / transient fetch failures.
+        if (lastResultRef.current[proto]?.phase !== 'update-available') {
+          report(proto, { phase: 'error' });
+        }
       }
     };
 
@@ -136,16 +186,44 @@ export function FirmwareUpdateNotifier({
     return () => {
       cancelled = true;
     };
-  }, [deviceStateByProtocol, capabilitiesByProtocol, activeProtocol, onResult, addToast, t]);
+    // Switching radios toasts from lastResultRef below — do not re-fetch on activeProtocol alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- checkKey is the stable identity
+  }, [checkKey, onResult, addToast, t]);
+
+  // When the user switches radios, toast for the newly active protocol if we already know an update.
+  useEffect(() => {
+    const result = lastResultRef.current[activeProtocol];
+    const latestVersion = result?.latestVersion;
+    if (
+      result?.phase !== 'update-available' ||
+      !latestVersion ||
+      toastShownRef.current[activeProtocol] ||
+      readDismissedFirmwareVersion(activeProtocol) === latestVersion
+    ) {
+      return;
+    }
+    toastShownRef.current[activeProtocol] = true;
+    addToast(t('toasts.firmwareAvailable', { version: latestVersion }), 'warning', 8000, {
+      action: {
+        label: t('toasts.firmwareDismiss'),
+        onClick: () => {
+          dismissFirmwareVersion(activeProtocol, latestVersion);
+        },
+      },
+    });
+  }, [activeProtocol, addToast, t]);
 
   useEffect(() => {
     for (const proto of REGISTERED_MESH_PROTOCOLS) {
-      if (deviceStateByProtocol[proto].status === 'disconnected') {
-        onResult(proto, { phase: 'idle' });
-        toastShownRef.current[proto] = false;
-      }
+      if (deviceStateByProtocol[proto].status !== 'disconnected') continue;
+      if (lastResultRef.current[proto]?.phase === 'idle') continue;
+      const idle = { phase: 'idle' as const };
+      lastResultRef.current[proto] = idle;
+      onResult(proto, idle);
+      toastShownRef.current[proto] = false;
     }
-  }, [deviceStateByProtocol, onResult]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- statusKey tracks disconnect transitions
+  }, [statusKey, onResult]);
 
   return null;
 }

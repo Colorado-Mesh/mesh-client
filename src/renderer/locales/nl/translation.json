@@ -10152,6 +10152,7 @@
     "peerPathMediumAria": "Actief pad medium over peers",
     "mqttProtocolRateTitle": "MQTT publicatiepercentage (alle makelaars)",
     "insightsHiddenHint": "Grafieken zijn verborgen. Gebruik Show-grafieken om de insights rail te openen.",
-    "pieLegendAria": "Grafieklegende"
+    "pieLegendAria": "Grafieklegende",
+    "pieOther": "Andere"
   }
 }

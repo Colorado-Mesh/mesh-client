@@ -15,8 +15,9 @@ export interface ListWithInsightsProps {
 }
 
 /**
- * List | insights rail. The rail docks beside the list whenever Show charts is on; a detail pane
- * temporarily hides it without clearing the preference. (A sheet/backdrop was removed — it stole
+ * List | insights rail. The rail docks beside the list whenever Show charts is on and the host is
+ * wide enough to spare it; a detail pane or a narrow container (Nomad's 288 px list column, phone
+ * widths) hides the dock without clearing the preference. (A sheet/backdrop was removed — it stole
  * the node-select click and persisted charts off.)
  */
 export function ListWithInsights({
@@ -29,7 +30,7 @@ export function ListWithInsights({
   const docked = railVisible && !detailPaneOpen;
 
   return (
-    <div className="relative flex h-full min-h-0 w-full min-w-0 gap-0">
+    <div data-list-insights-host="" className="relative flex h-full min-h-0 w-full min-w-0 gap-0">
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">{list}</div>
       {docked ? (
         <aside

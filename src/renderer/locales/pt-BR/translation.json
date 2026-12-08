@@ -10150,6 +10150,7 @@
     "peerPathMediumAria": "Meio de caminho ativo entre pares",
     "mqttProtocolRateTitle": "MQTT taxa de publicação (todos os corretores)",
     "insightsHiddenHint": "Gráficos estão escondidos. Use gráficos de exibição para abrir o trilho de insights.",
-    "pieLegendAria": "Legend da tabela"
+    "pieLegendAria": "Legend da tabela",
+    "pieOther": "Outro"
   }
 }

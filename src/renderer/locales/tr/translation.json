@@ -10153,6 +10153,7 @@
     "peerPathMediumAria": "Akranlar arasında aktif yol orta",
     "mqttProtocolRateTitle": "MQTT yayın oranı (tüm brokerler)",
     "insightsHiddenHint": "Grafikler gizli. İçgörü raylarını açmak için Show çizelgelerini kullanın.",
-    "pieLegendAria": "Grafik efsanesi"
+    "pieLegendAria": "Grafik efsanesi",
+    "pieOther": "Bir diğer"
   }
 }

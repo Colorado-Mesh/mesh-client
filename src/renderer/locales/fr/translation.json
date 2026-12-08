@@ -10152,6 +10152,7 @@
     "peerPathMediumAria": "Chemin actif moyen à travers les pairs",
     "mqttProtocolRateTitle": "MQTT taux de publication (tous les courtiers)",
     "insightsHiddenHint": "Les cartes sont cachées. Utilisez les graphiques Show pour ouvrir le rail d'information.",
-    "pieLegendAria": "Légende de la"
+    "pieLegendAria": "Légende de la",
+    "pieOther": "Autre"
   }
 }

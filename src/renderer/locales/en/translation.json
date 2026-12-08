@@ -644,6 +644,7 @@
     "insightsRailAria": "List insights charts",
     "insightsHiddenHint": "Charts are hidden. Use Show charts to open the insights rail.",
     "pieLegendAria": "Chart legend",
+    "pieOther": "Other",
     "fleetStatusTitle": "Online status",
     "fleetStatusAria": "Nodes online, stale, and offline",
     "fleetRoleTitle": "Roles",

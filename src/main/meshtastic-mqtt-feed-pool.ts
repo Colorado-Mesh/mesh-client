@@ -140,6 +140,8 @@ export class MeshtasticFeedPool extends EventEmitter {
     if (existing) this.teardown(existing);
     const feed = new FeedConnection(connectionId, settings, options.publishJsonMirror === true);
     this.feeds.set(connectionId, feed);
+    // Session counters start here (user-facing connect), not in doConnect — reconnect/resume keep counting.
+    feed.linkStats.beginSession(mqttUsesTls(feed.settings));
     this.doConnect(feed);
   }
 
@@ -427,7 +429,6 @@ export class MeshtasticFeedPool extends EventEmitter {
     this.setStatus(feed, 'connecting');
     feed.clientId =
       feed.settings.clientId?.trim() || `meshtastic-feed-${randomBytes(4).toString('hex')}`;
-    feed.linkStats.beginSession(mqttUsesTls(feed.settings));
 
     const client = mqtt.connect(this.buildConnectOptions(feed));
     feed.client = client;

@@ -980,7 +980,23 @@ function AppContent() {
     Partial<Record<MeshProtocol, FirmwareCheckResult>>
   >({});
   const handleFirmwareResult = useCallback((p: MeshProtocol, r: FirmwareCheckResult) => {
-    setFirmwareCheckByProtocol((prev) => ({ ...prev, [p]: r }));
+    setFirmwareCheckByProtocol((prev) => {
+      const cur = prev[p];
+      // Keep badges visible while a re-check is in flight.
+      if (r.phase === 'checking' && cur?.phase === 'update-available') return prev;
+      if (cur?.phase === r.phase) {
+        if (r.phase === 'idle' || r.phase === 'checking' || r.phase === 'error') return prev;
+        if (
+          (r.phase === 'up-to-date' || r.phase === 'update-available') &&
+          cur.phase === r.phase &&
+          cur.latestVersion === r.latestVersion &&
+          cur.releaseUrl === r.releaseUrl
+        ) {
+          return prev;
+        }
+      }
+      return { ...prev, [p]: r };
+    });
   }, []);
   const [telemetryNoticeDismissed, setTelemetryNoticeDismissed] = useState(false);
   const useFahrenheit = useTemperatureUnitStore((s) => s.useFahrenheit);
@@ -2980,18 +2996,24 @@ function AppContent() {
     ],
   );
 
-  // Device triangle mirrors FirmwareStatusIndicator (update-available). Toast dismiss only
-  // silences the toast / Connection numeric notice — visiting Connection must not clear it.
+  // Device triangle / protocol pills: undismissed update-available only. Toast dismiss clears
+  // these (and the Connection numeric notice); visiting Connection alone does not.
   const deviceFirmwareUpdate =
+    firmwareDismissVersion >= 0 &&
     capabilities.hasFirmwareUpdateCheck &&
-    firmwareCheckByProtocol[protocol]?.phase === 'update-available';
+    firmwareCheckByProtocol[protocol]?.phase === 'update-available' &&
+    readDismissedFirmwareVersion(protocol) !== firmwareCheckByProtocol[protocol]?.latestVersion;
   const firmwareUpdateByProtocol = useMemo(() => {
     const out = emptyAttentionRecord();
+    if (firmwareDismissVersion < 0) return out;
     for (const p of REGISTERED_MESH_PROTOCOLS) {
-      out[p] = firmwareCheckByProtocol[p]?.phase === 'update-available';
+      const result = firmwareCheckByProtocol[p];
+      out[p] =
+        result?.phase === 'update-available' &&
+        readDismissedFirmwareVersion(p) !== result.latestVersion;
     }
     return out;
-  }, [firmwareCheckByProtocol]);
+  }, [firmwareCheckByProtocol, firmwareDismissVersion]);
 
   useEffect(() => {
     if (!activeNavSection) return;

@@ -571,3 +571,19 @@ html[data-reduce-motion='true'] [data-chat-message-flash] {
 .leaflet-tooltip-top.live-traffic-label::before {
   border-top-color: var(--color-ink-700);
 }
+
+/*
+ * List insights rail: dock only when the host can spare ~w-72 / 45%. Below ~640px (Nomad's
+ * ConversationLayout list column is 288px; phone Nodes/Peers are ~375px) hide the docked rail
+ * without clearing Show charts — it returns when the container is wide enough again.
+ */
+[data-list-insights-host] {
+  container-type: inline-size;
+  container-name: list-insights;
+}
+
+@container list-insights (max-width: 639px) {
+  [data-list-insights] {
+    display: none;
+  }
+}

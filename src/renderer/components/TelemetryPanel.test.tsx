@@ -236,6 +236,8 @@ describe('TelemetryPanel', () => {
     );
     expect(screen.getByRole('img', { name: 'Sent vs received' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Flood vs direct' })).toBeInTheDocument();
+    expect(screen.getByText('95')).toBeInTheDocument();
+    expect(screen.getByText('5')).toBeInTheDocument();
     expect(screen.getByText('95%')).toBeInTheDocument();
     expect(screen.getByLabelText(/About flood send percentage/i)).toBeInTheDocument();
   });

@@ -10149,6 +10149,7 @@
     "peerPathMediumAria": "Medio de ruta activa a través de pares",
     "mqttProtocolRateTitle": "MQTT tasa de publicación (todos los corredores)",
     "insightsHiddenHint": "Los gráficos están ocultos. Utilice Mostrar gráficos para abrir el carril de información.",
-    "pieLegendAria": "Leyenda de gráficos"
+    "pieLegendAria": "Leyenda de gráficos",
+    "pieOther": "Otros"
   }
 }

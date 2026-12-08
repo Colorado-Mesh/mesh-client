@@ -1112,6 +1112,10 @@ export default function RawPacketLogPanel(props: Props) {
   const insightPackets = useMemo(
     () =>
       packets.map((p) => {
+        if (variant === 'meshcore') {
+          const row = p as RxPacketEntry;
+          return { t: row.ts, snr: row.snr, rssi: row.rssi, hops: row.hopCount };
+        }
         const row = p as {
           ts: number;
           snr?: number;
@@ -1126,7 +1130,7 @@ export default function RawPacketLogPanel(props: Props) {
           hops: row.hopsAway ?? row.hops,
         };
       }),
-    [packets],
+    [packets, variant],
   );
 
   return (
