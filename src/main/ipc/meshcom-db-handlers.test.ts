@@ -956,12 +956,32 @@ describe('MeshCom clear helpers', () => {
       insert.run(
         'mc-1',
         'wildcard-decoy',
-        'OE1DEC-1',
+        'OE1OLD-1',
         '42',
         '1000 alpineXrescue beacon',
         42,
         base + 2,
         base + 2,
+      );
+      insert.run(
+        'mc-1',
+        'unicode-hit',
+        'OE1OLD-1',
+        '42',
+        'ÜBUNG 100%_\\ beacon',
+        42,
+        base + 3,
+        base + 3,
+      );
+      insert.run(
+        'mc-1',
+        'unicode-decoy',
+        'OE1OLD-1',
+        '42',
+        'ÜBUNG 1000X\\ beacon',
+        42,
+        base + 4,
+        base + 4,
       );
       db.prepare('BEGIN').run();
       for (let i = 0; i < 2050; i++) {
@@ -976,6 +996,13 @@ describe('MeshCom clear helpers', () => {
         text: string;
       }[];
       expect(hits.map((r) => r.msg_id)).toEqual(['old-hit']);
+
+      // Unicode case folding (ÜBUNG <-> übung) + literal %, _, \ escaping before LIMIT
+      const unicodeHits = searchMsgs({}, 'mc-1', 'übung 100%_\\', 50) as {
+        msg_id: string;
+        text: string;
+      }[];
+      expect(unicodeHits.map((r) => r.msg_id)).toEqual(['unicode-hit']);
 
       // Empty/whitespace query returns [] without scanning
       expect(searchMsgs({}, 'mc-1', '   ', 50)).toEqual([]);

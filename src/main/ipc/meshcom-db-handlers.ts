@@ -836,7 +836,7 @@ export function registerMeshcomDbIpcHandlers({
           const key = `t${i}`;
           params[key] = `%${escapeSqlLikePattern(tokens[i])}%`;
           tokenClauses.push(
-            `(LOWER(COALESCE(text, '')) LIKE @${key} ESCAPE '\\' OR LOWER(COALESCE(from_call, '')) LIKE @${key} ESCAPE '\\' OR LOWER(COALESCE(to_call_or_group, '')) LIKE @${key} ESCAPE '\\')`,
+            `(mc_lower(text) LIKE @${key} ESCAPE '\\' OR mc_lower(from_call) LIKE @${key} ESCAPE '\\' OR mc_lower(to_call_or_group) LIKE @${key} ESCAPE '\\')`,
           );
         }
 

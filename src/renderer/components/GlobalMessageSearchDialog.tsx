@@ -10,7 +10,7 @@ import {
   runGlobalMessageSearch,
 } from '@/renderer/lib/globalMessageSearch';
 import { ICON_MD } from '@/renderer/lib/icons/iconClass';
-import { Z_NODE_DETAIL_MODAL } from '@/renderer/lib/modalZIndex';
+import { isTopmostAriaModal, Z_NODE_DETAIL_MODAL } from '@/renderer/lib/modalZIndex';
 import { PROTOCOL_THEME } from '@/renderer/lib/protocolTheme';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
@@ -100,10 +100,7 @@ export function GlobalMessageSearchDialog({
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
       if (activeEl?.closest('[data-popup-menu-open]')) return;
       const panel = dialogRef.current;
-      if (panel) {
-        const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')];
-        if (modals.length > 0 && modals[modals.length - 1] !== panel) return;
-      }
+      if (!isTopmostAriaModal(panel)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopImmediatePropagation();

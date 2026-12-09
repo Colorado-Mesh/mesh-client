@@ -1474,6 +1474,7 @@ describe('NodeDetailModal foreign LoRa heading & nested modal Escape', () => {
 
     const nestedModal = document.createElement('div');
     nestedModal.setAttribute('aria-modal', 'true');
+    nestedModal.style.zIndex = '10001';
     document.body.appendChild(nestedModal);
     try {
       await user.keyboard('{Escape}');
@@ -1484,7 +1485,9 @@ describe('NodeDetailModal foreign LoRa heading & nested modal Escape', () => {
 
     const openMenu = document.createElement('div');
     openMenu.setAttribute('data-popup-menu-open', '');
+    openMenu.tabIndex = -1;
     document.body.appendChild(openMenu);
+    openMenu.focus();
     try {
       await user.keyboard('{Escape}');
       expect(onClose).not.toHaveBeenCalled();

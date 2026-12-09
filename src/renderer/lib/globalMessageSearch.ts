@@ -205,10 +205,14 @@ function resolveMeshcomRowDest(
 ): { isDm: boolean; channel: number | null; toNode: number | null } {
   const raw = toCallOrGroup.trim().replace(/^#/, '');
   if (!raw) {
-    const isDm = channelIdx === -1 && explicitToNode != null && explicitToNode > 0;
-    return isDm
-      ? { isDm: true, channel: null, toNode: explicitToNode }
-      : { isDm: false, channel: channelIdx ?? 0, toNode: null };
+    if (channelIdx === -1) {
+      return {
+        isDm: true,
+        channel: null,
+        toNode: explicitToNode != null && explicitToNode > 0 ? explicitToNode : null,
+      };
+    }
+    return { isDm: false, channel: channelIdx ?? 0, toNode: null };
   }
   if (raw === '*' || isMeshcomLegacyBroadcastPlaceholder(raw)) {
     return { isDm: false, channel: channelIdx ?? 0, toNode: null };

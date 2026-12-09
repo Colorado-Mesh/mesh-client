@@ -90,7 +90,7 @@ import {
   type PaxCounterPoint,
 } from '../lib/meshtastic/meshtasticModuleEvents';
 import { meshtasticNodeAwaitingNodeInfo } from '../lib/meshtastic/meshtasticNodeAwaitingNodeInfo';
-import { Z_NODE_DETAIL_MODAL } from '../lib/modalZIndex';
+import { isTopmostAriaModal, Z_NODE_DETAIL_MODAL } from '../lib/modalZIndex';
 import { nodeBearingRange } from '../lib/nodeBearingRange';
 import { getNodeStatus } from '../lib/nodeStatus';
 import { useRadioProvider } from '../lib/radio/providerFactory';
@@ -481,12 +481,11 @@ export default function NodeDetailModal({
     const FOCUSABLE_SELECTOR =
       'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     const handleKey = (e: KeyboardEvent) => {
-      if (document.querySelector('[data-popup-menu-open]') !== null) return;
+      const activeEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (activeEl?.closest('[data-popup-menu-open]')) return;
       const panel = modalPanelRef.current;
-      if (panel) {
-        const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')];
-        if (modals.length > 0 && modals[modals.length - 1] !== panel) return;
-      }
+      if (!isTopmostAriaModal(panel)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopImmediatePropagation();

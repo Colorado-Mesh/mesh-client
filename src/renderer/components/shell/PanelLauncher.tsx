@@ -12,7 +12,7 @@ import {
   type LauncherMatches,
   type LauncherSettingItem,
 } from '@/renderer/lib/launcherDestinations';
-import { Z_NODE_DETAIL_MODAL } from '@/renderer/lib/modalZIndex';
+import { isTopmostAriaModal, Z_NODE_DETAIL_MODAL } from '@/renderer/lib/modalZIndex';
 import {
   formatBadgeCount,
   NAV_BADGE_FILL_CLASS,
@@ -184,10 +184,7 @@ export function PanelLauncher({
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
       if (activeEl?.closest('[data-popup-menu-open]')) return;
       const dialog = dialogRef.current;
-      if (dialog) {
-        const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')];
-        if (modals.length > 0 && modals[modals.length - 1] !== dialog) return;
-      }
+      if (!isTopmostAriaModal(dialog)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopImmediatePropagation();

@@ -125,4 +125,48 @@ describe('GlobalMessageSearchDialog', () => {
     );
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('defers Escape and Tab handling to an earlier-in-DOM dialog with a higher visual z-index', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onUpperEscape = vi.fn();
+    const onDocKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) onUpperEscape();
+    };
+    document.addEventListener('keydown', onDocKeyDown);
+    try {
+      render(
+        <>
+          <div style={{ zIndex: 10_001 }}>
+            <div role="dialog" aria-modal="true" aria-label="Key verification">
+              <button type="button">Verify key</button>
+              <button type="button">Close verify</button>
+            </div>
+          </div>
+          <GlobalMessageSearchDialog
+            open
+            onClose={onClose}
+            enabledProtocols={['meshtastic']}
+            meshtasticIdentityId={OFFLINE_MESHTASTIC_IDENTITY_ID}
+            onSelectHit={vi.fn()}
+          />
+        </>,
+      );
+
+      const upperBtn = screen.getByRole('button', { name: 'Verify key' });
+      const upperBtn2 = screen.getByRole('button', { name: 'Close verify' });
+      upperBtn.focus();
+      expect(upperBtn).toHaveFocus();
+
+      // Tab must not be hijacked into GlobalMessageSearchDialog behind the higher-z-index dialog.
+      await user.tab();
+      expect(upperBtn2).toHaveFocus();
+
+      await user.keyboard('{Escape}');
+      expect(onClose).not.toHaveBeenCalled();
+      expect(onUpperEscape).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('keydown', onDocKeyDown);
+    }
+  });
 });

@@ -573,6 +573,37 @@ describe('runGlobalMessageSearch', () => {
       expect(allHits.map((h) => h.protocol)).toContain(proto);
     },
   );
+
+  it('normalizes persisted inbound MeshCom DMs with channel_idx=-1 and null to_call_or_group as DM hits', async () => {
+    const hits = await runGlobalMessageSearch({
+      query: 'private',
+      filters: { protocol: 'meshcom' },
+      api: {
+        searchMessages: vi.fn().mockResolvedValue([]),
+        searchMeshcoreMessages: vi.fn().mockResolvedValue([]),
+        searchReticulumMessages: vi.fn().mockResolvedValue([]),
+        searchMeshcomMessages: vi.fn().mockResolvedValue([
+          {
+            id: 44,
+            from_call: 'OE1PEER-7',
+            to_call_or_group: null,
+            channel_idx: -1,
+            text: 'private mountain update',
+            timestamp: 8000,
+          },
+        ]),
+      },
+      meshcomIdentityId: 'cm-id',
+      enabledProtocols: ['meshcom'],
+    });
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.channel).toBeNull();
+    expect(hits[0]?.dmPeer).toBe(hits[0]?.senderId);
+    expect(hits[0]?.dmPeer).toBeGreaterThan(0);
+    const focusRow = chatMessageFromSearchHit(hits[0]);
+    expect(focusRow.channel).toBe(-1);
+    expect(focusRow.sender_id).toBe(hits[0]?.dmPeer);
+  });
 });
 
 describe('findMessageIndexForFocus', () => {

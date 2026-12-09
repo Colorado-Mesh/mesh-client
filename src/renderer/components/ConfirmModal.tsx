@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isTopmostAriaModal } from '@/renderer/lib/modalZIndex';
+
 export interface ConfirmModalProps {
   title: string;
   message: string;
@@ -69,9 +71,10 @@ export function ConfirmModal({
     focusables()[0]?.focus(focusOpts);
 
     const isTopmostModal = () => {
-      if (document.querySelector('[data-popup-menu-open]') !== null) return false;
-      const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')];
-      return modals.length === 0 || modals[modals.length - 1] === panel;
+      const activeEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (activeEl?.closest('[data-popup-menu-open]')) return false;
+      return isTopmostAriaModal(panel);
     };
 
     const onKeyDown = (e: KeyboardEvent) => {

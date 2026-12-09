@@ -144,6 +144,12 @@ export class NodeSqliteDB {
   constructor(location: string, opts?: { readonly?: boolean }) {
     this.db = new DatabaseSync(location, { readOnly: opts?.readonly ?? false });
     this._run = this.db.exec.bind(this.db);
+    // SQLite's built-in LOWER() folds ASCII only; register Unicode-aware folding for search queries.
+    if (typeof this.db.function === 'function') {
+      this.db.function('mc_lower', { deterministic: true }, (v) =>
+        typeof v === 'string' ? v.toLowerCase() : '',
+      );
+    }
   }
 
   // ─── Pass-throughs ────────────────────────────────────────────────

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 
 import { ICON_MD } from '@/renderer/lib/icons/iconClass';
-import { Z_POPOVER_MENU } from '@/renderer/lib/modalZIndex';
+import { getTopmostAriaModal, Z_POPOVER_MENU } from '@/renderer/lib/modalZIndex';
 
 import { Button, type ButtonVariant, IconButton } from './Button';
 
@@ -169,15 +169,26 @@ export function Menu({
     const focusAnchorIfSafe = () => {
       const anchor = anchorRef.current;
       if (!anchor) return;
-      const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')];
-      const topModal = modals[modals.length - 1];
+      const topModal = getTopmostAriaModal();
       if (topModal && !topModal.contains(anchor)) return;
       anchor.focus();
     };
     // Capture Escape before underlying modal keydown listeners so closing a menu inside a modal
-    // never dismisses the parent dialog underneath.
+    // never dismisses the parent dialog underneath. If an external modal opened above this menu
+    // owns focus, close the background menu quietly without swallowing Escape or stealing focus.
     const onKeyDownCapture = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      const menuEl = menuRef.current;
+      const activeEl = document.activeElement instanceof Node ? document.activeElement : null;
+      const focusInMenu = Boolean(menuEl && activeEl && menuEl.contains(activeEl));
+      const topModal = getTopmostAriaModal();
+      const modalOutsideMenu = Boolean(
+        topModal && (!anchorRef.current || !topModal.contains(anchorRef.current)),
+      );
+      if (modalOutsideMenu && !focusInMenu) {
+        onClose();
+        return;
+      }
       e.preventDefault();
       e.stopImmediatePropagation();
       onClose();
@@ -201,8 +212,7 @@ export function Menu({
     onClose();
     const anchor = anchorRef.current;
     if (!anchor) return;
-    const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')];
-    const topModal = modals[modals.length - 1];
+    const topModal = getTopmostAriaModal();
     if (topModal && !topModal.contains(anchor)) return;
     anchor.focus();
   };

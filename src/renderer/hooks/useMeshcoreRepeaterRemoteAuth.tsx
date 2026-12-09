@@ -10,7 +10,7 @@ import {
 } from '@/renderer/lib/meshcoreInfraAdminSecrets';
 import { getMeshcoreRepeaterCredential } from '@/renderer/lib/meshcoreRepeaterCredentialStorage';
 import { getMeshcoreRoomCredential } from '@/renderer/lib/meshcoreRoomCredentialStorage';
-import { Z_NESTED_AUTH_OVERLAY } from '@/renderer/lib/modalZIndex';
+import { isTopmostAriaModal, Z_NESTED_AUTH_OVERLAY } from '@/renderer/lib/modalZIndex';
 
 import { useToast } from '../components/Toast';
 import { INPUT_BOX_CLASS } from '../components/ui/formClasses';
@@ -231,10 +231,7 @@ export function useMeshcoreRepeaterRemoteAuth() {
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
       if (activeEl?.closest('[data-popup-menu-open]')) return;
       const dialog = authDialogRef.current;
-      if (dialog) {
-        const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')];
-        if (modals.length > 0 && modals[modals.length - 1] !== dialog) return;
-      }
+      if (!isTopmostAriaModal(dialog)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       void finishModal(false, 'cancel', '', true, pending.nodeId, pending.hwModel, pending.mode);
