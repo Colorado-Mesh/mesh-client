@@ -40,6 +40,8 @@ interface MemoRecordingSession {
 }
 
 let activeSession: MemoRecordingSession | null = null;
+/** Session whose capture stopped and whose queued PCM frames are draining to the sidecar. */
+let drainingSession: MemoRecordingSession | null = null;
 
 function abortRecording(session: MemoRecordingSession, error: string): void {
   if (session.sendFailed) return;
@@ -141,9 +143,16 @@ function teardownSession(
   }
   activeSession = null;
   // On cancel/abort (`flush === false`), mark abandoned immediately so queued
-  // sends skip IPC. On normal stop (`flush === true`), keep abandoned false
-  // until drainSendQueue() finishes delivering backlogged and final padded frames.
+  // sends skip IPC. On normal stop (`flush === true`), keep abandoned false and
+  // retain the session in `drainingSession` until drainSendQueue() finishes so
+  // an explicit cancel during drain can still abandon queued frames and cancel
+  // the sidecar session.
   session.abandoned = !flush;
+  if (flush) {
+    drainingSession = session;
+  } else if (drainingSession === session) {
+    drainingSession = null;
+  }
   return session;
 }
 
@@ -300,9 +309,16 @@ export async function stopReticulumVoiceMemoRecorder(): Promise<string | null> {
   const torn = teardownSession(session, true);
   if (!torn) return null;
   useReticulumVoiceMemoStore.getState().setStopping();
-  await drainSendQueue(torn);
+  try {
+    await drainSendQueue(torn);
+  } finally {
+    if (drainingSession === torn) {
+      drainingSession = null;
+    }
+  }
+  const cancelledDuringDrain = torn.abandoned;
   torn.abandoned = true;
-  if (torn.sendFailed) return null;
+  if (torn.sendFailed || cancelledDuringDrain) return null;
   return torn.sessionId;
 }
 
@@ -327,13 +343,22 @@ async function stopReticulumVoiceMemo(): Promise<void> {
   }
 }
 
-/** Cancel the active recording and reset store to idle. */
+/** Cancel the active (or draining) recording and reset store to idle. */
 export function cancelReticulumVoiceMemo(): Promise<void> {
   const session = activeSession;
   if (session) {
     teardownSession(session, false);
     void window.electronAPI.reticulum.voiceMemo
       .cancel({ session_id: session.sessionId })
+      .catch((e: unknown) => {
+        console.warn('mcL1063 [reticulumVoiceMemo] cancel failed:', errLikeToLogString(e));
+      });
+  } else if (drainingSession) {
+    const draining = drainingSession;
+    draining.abandoned = true;
+    drainingSession = null;
+    void window.electronAPI.reticulum.voiceMemo
+      .cancel({ session_id: draining.sessionId })
       .catch((e: unknown) => {
         console.warn('mcL1063 [reticulumVoiceMemo] cancel failed:', errLikeToLogString(e));
       });

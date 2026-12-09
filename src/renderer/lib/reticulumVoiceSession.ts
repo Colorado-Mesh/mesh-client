@@ -630,42 +630,88 @@ export async function reticulumVoiceAnswer(): Promise<void> {
   stopVoiceCallTones();
 }
 
+/**
+ * Decide whether local voice media/state should be cleared after a failed reject/hangup IPC.
+ *
+ * If the sidecar already has no active call (peer hung up, sidecar down, or `getStatus` confirms
+ * `active_call` is null / unreachable), return true so we never leave a hot microphone or stuck
+ * overlay. If `getStatus` confirms the sidecar STILL has an active call (e.g. a transient proxy
+ * or rate-limit rejection prevented `/hangup` from reaching the sidecar), return false so the
+ * overlay and Hang up control remain available rather than orphaning a live sidecar call.
+ */
+async function shouldClearVoiceCallAfterFailure(respError?: string): Promise<boolean> {
+  if (
+    respError &&
+    /no active call|no incoming call|not running|requires live|not available|control closed/i.test(
+      respError,
+    )
+  ) {
+    return true;
+  }
+  const getStatus = window.electronAPI.reticulum.voice.getStatus as
+    (() => Promise<{ active_call?: unknown } | undefined>) | undefined;
+  if (typeof getStatus !== 'function') return true;
+  try {
+    const status = await getStatus();
+    return status?.active_call == null;
+  } catch (e) {
+    console.debug('[renderer/lib/reticulumVoiceSession] voice.getStatus check failed:', e);
+    return true;
+  }
+}
+
 export async function reticulumVoiceReject(): Promise<void> {
+  const startGeneration = useReticulumVoiceStore.getState().callGeneration;
   clearSafetyHangupTimer();
   stopVoiceCallTones();
+  let shouldClear = false;
   try {
     const resp = await window.electronAPI.reticulum.voice.reject();
-    if (!resp.ok) {
+    if (resp.ok) {
+      shouldClear = true;
+    } else {
       pushAppToast(humanizeVoiceIpcError(resp.error), 'error');
+      shouldClear = await shouldClearVoiceCallAfterFailure(resp.error);
     }
   } catch (e) {
     console.warn('mcL1096 [reticulumVoice] reject IPC failed', e);
     pushAppToast(i18n.t('reticulumVoice.errors.callFailed'), 'error');
+    shouldClear = await shouldClearVoiceCallAfterFailure();
   } finally {
-    stopReticulumVoiceMedia();
-    useReticulumVoiceStore.getState().clearCall();
+    if (shouldClear && useReticulumVoiceStore.getState().callGeneration === startGeneration) {
+      stopReticulumVoiceMedia();
+      useReticulumVoiceStore.getState().clearCall();
+    }
   }
 }
 
 export async function reticulumVoiceHangup(opts?: {
   terminalReason?: string | null;
 }): Promise<void> {
+  const startGeneration = useReticulumVoiceStore.getState().callGeneration;
   clearSafetyHangupTimer();
   const reason = opts?.terminalReason ?? 'hangup';
   applyVoiceTerminalFeedback(reason);
 
   console.info(`[reticulumVoice] hangup reason=${reason}`);
+  let shouldClear = false;
   try {
     const resp = await window.electronAPI.reticulum.voice.hangup();
-    if (!resp.ok) {
+    if (resp.ok) {
+      shouldClear = true;
+    } else {
       pushAppToast(humanizeVoiceIpcError(resp.error), 'error');
+      shouldClear = await shouldClearVoiceCallAfterFailure(resp.error);
     }
   } catch (e) {
     console.warn('mcL1097 [reticulumVoice] hangup IPC failed', e);
     pushAppToast(i18n.t('reticulumVoice.errors.callFailed'), 'error');
+    shouldClear = await shouldClearVoiceCallAfterFailure();
   } finally {
-    stopReticulumVoiceMedia();
-    useReticulumVoiceStore.getState().clearCall();
+    if (shouldClear && useReticulumVoiceStore.getState().callGeneration === startGeneration) {
+      stopReticulumVoiceMedia();
+      useReticulumVoiceStore.getState().clearCall();
+    }
   }
 }
 

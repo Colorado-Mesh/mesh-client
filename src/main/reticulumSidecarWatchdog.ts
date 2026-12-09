@@ -110,11 +110,11 @@ export function startSidecarWatchdog(opts: SidecarWatchdogOptions): () => void {
         consecutiveFailures = 0;
         setHealthy(true);
       } catch (restartErr) {
-        if (stopped) return;
         console.error(
           'mcL0290 [reticulumSidecarWatchdog] hung restart failed: ' +
             (restartErr instanceof Error ? restartErr.message : String(restartErr)),
         );
+        if (stopped) return;
         setHealthy(false);
       } finally {
         restartInFlight = false;

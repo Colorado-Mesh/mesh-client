@@ -1,3 +1,4 @@
+use std::any::Any;
 #[cfg(test)]
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -8,6 +9,8 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+use crate::api::path_capability::ConsumedPathCapability;
 
 const STAGING_DIR_NAME: &str = ".rncp-pending";
 const DATA_DIR_NAME: &str = "data";
@@ -61,6 +64,12 @@ struct State {
     data_dir: PathBuf,
     manifest_path: PathBuf,
     manifest: Manifest,
+    closed: bool,
+    /// Retains the owning picker capability (and Linux `O_PATH` fd) for the full
+    /// lifetime of `State`, including any detached `spawn_blocking` tasks after
+    /// `stop_listener` aborts the event loop.
+    #[allow(dead_code)]
+    picker_capability: Option<Arc<dyn Any + Send + Sync>>,
     #[cfg(test)]
     fail_manifest_persist_after: Cell<Option<usize>>,
     #[cfg(test)]
@@ -107,15 +116,27 @@ impl RncpStaging {
 
     #[cfg(test)]
     pub(super) async fn open(save_dir: PathBuf) -> Result<Self, String> {
-        Self::open_with_picker_pin(save_dir, false).await
+        Self::open_with_picker_pin(save_dir, None).await
     }
 
     pub(super) async fn open_with_picker_pin(
         save_dir: PathBuf,
+        picker_capability: Option<Arc<ConsumedPathCapability>>,
+    ) -> Result<Self, String> {
+        let picker_pinned = picker_capability.is_some();
+        let keeper: Option<Arc<dyn Any + Send + Sync>> =
+            picker_capability.map(|cap| cap as Arc<dyn Any + Send + Sync>);
+        Self::open_with_picker_handle(save_dir, picker_pinned, keeper).await
+    }
+
+    async fn open_with_picker_handle(
+        save_dir: PathBuf,
         picker_pinned: bool,
+        picker_capability: Option<Arc<dyn Any + Send + Sync>>,
     ) -> Result<Self, String> {
         tokio::task::spawn_blocking(move || {
-            let state = initialize(save_dir, picker_pinned)?;
+            let mut state = initialize(save_dir, picker_pinned)?;
+            state.picker_capability = picker_capability;
             Ok(Self {
                 inner: Arc::new(Mutex::new(state)),
             })
@@ -203,6 +224,9 @@ impl State {
         pending: bool,
         overwrite: bool,
     ) -> Result<StoreOutcome, String> {
+        if self.closed {
+            return Err("rncp staging closed".into());
+        }
         let file_name = validate_remote_filename(file_name)?;
         let identity_hex = hex::encode(identity_hash);
         if pending {
@@ -297,6 +321,9 @@ impl State {
     }
 
     fn accept(&mut self, transfer_id: &str, overwrite: bool) -> Result<PromotedOffer, String> {
+        if self.closed {
+            return Err("rncp staging closed".into());
+        }
         self.promote(transfer_id, overwrite)
     }
 
@@ -365,6 +392,9 @@ impl State {
     }
 
     fn reject(&mut self, transfer_id: &str) -> Result<(), String> {
+        if self.closed {
+            return Err("rncp staging closed".into());
+        }
         let entry = self
             .manifest
             .entries
@@ -390,6 +420,7 @@ impl State {
         sync_dir(&self.data_dir)?;
         sync_dir(&self.save_dir)?;
         self.manifest = Manifest::empty();
+        self.closed = true;
         self.persist_manifest()
     }
 
@@ -559,6 +590,8 @@ fn initialize(save_dir: PathBuf, picker_pinned: bool) -> Result<State, String> {
         data_dir,
         manifest_path,
         manifest: Manifest::empty(),
+        closed: false,
+        picker_capability: None,
         #[cfg(test)]
         fail_manifest_persist_after: Cell::new(None),
         #[cfg(test)]
@@ -1330,11 +1363,56 @@ mod tests {
         let symlink_path = link_parent.path().join("save-link");
         std::os::unix::fs::symlink(target.path(), &symlink_path).expect("symlink");
 
-        let err = RncpStaging::open_with_picker_pin(symlink_path, true)
+        let err = RncpStaging::open_with_picker_handle(symlink_path, true, None)
             .await
             .err()
             .expect("arbitrary user symlink must stay rejected even with picker_pinned");
         assert!(err.contains("is not a safe directory"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn staging_retains_picker_capability_for_detached_work_and_blocks_store_after_cleanup() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let sentinel: Arc<dyn Any + Send + Sync> = Arc::new(42_u64);
+        let weak = Arc::downgrade(&sentinel);
+        let staging =
+            RncpStaging::open_with_picker_handle(dir.path().to_path_buf(), true, Some(sentinel))
+                .await
+                .expect("open staging with capability keeper");
+
+        // Even after caller drops its Arc, RncpStaging::inner retains the capability
+        // (including across detached blocking tasks holding Arc<Mutex<State>>).
+        assert!(
+            weak.upgrade().is_some(),
+            "staging State must retain owning capability handle"
+        );
+        let detached_inner = Arc::clone(&staging.inner);
+        staging.cleanup().await.expect("cleanup");
+
+        // After cleanup, late detached store attempts must fail without writing files.
+        let late = staging
+            .store(
+                [0x11; 32],
+                [0x22; 16],
+                "late.txt".into(),
+                Arc::from(&b"must-not-write"[..]),
+                false,
+                false,
+            )
+            .await;
+        assert!(late.is_err(), "store after cleanup must fail");
+        assert!(!dir.path().join("late.txt").exists());
+
+        drop(staging);
+        assert!(
+            weak.upgrade().is_some(),
+            "detached blocking clone of inner must still keep capability alive"
+        );
+        drop(detached_inner);
+        assert!(
+            weak.upgrade().is_none(),
+            "capability releases once staging and all detached tasks drop"
+        );
     }
 
     #[cfg(target_os = "linux")]
@@ -1343,18 +1421,21 @@ mod tests {
         use std::os::fd::AsRawFd;
 
         let dir = tempfile::tempdir().expect("tempdir");
-        let handle = File::open(dir.path()).expect("open dir fd");
+        let handle = Arc::new(File::open(dir.path()).expect("open dir fd"));
         let fd_path = PathBuf::from(format!("/proc/self/fd/{}", handle.as_raw_fd()));
 
         // Without picker_pinned, /proc/self/fd/<fd> is rejected as a symlink.
         assert!(
-            RncpStaging::open_with_picker_pin(fd_path.clone(), false)
+            RncpStaging::open_with_picker_handle(fd_path.clone(), false, None)
                 .await
                 .is_err()
         );
 
-        // With picker_pinned, staging, promotion, and cleanup work through /proc/self/fd/<fd>.
-        let staging = RncpStaging::open_with_picker_pin(fd_path, true)
+        // With picker_pinned, staging, promotion, and cleanup work through /proc/self/fd/<fd>,
+        // keeping the owning fd handle alive even after the caller drops its reference.
+        let keeper: Arc<dyn Any + Send + Sync> = Arc::clone(&handle) as Arc<dyn Any + Send + Sync>;
+        drop(handle);
+        let staging = RncpStaging::open_with_picker_handle(fd_path, true, Some(keeper))
             .await
             .expect("picker-pinned /proc/self/fd/<fd> should open");
         let StoreOutcome::Promoted { path, .. } = staging
@@ -1377,6 +1458,5 @@ mod tests {
         );
         assert!(path.ends_with("hello.txt"));
         staging.cleanup().await.expect("cleanup");
-        drop(handle);
     }
 }

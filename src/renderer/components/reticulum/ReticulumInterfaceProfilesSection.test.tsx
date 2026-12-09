@@ -76,4 +76,53 @@ describe('ReticulumInterfaceProfilesSection (RET-31)', () => {
     });
     expect(defaultBtn).toBeDisabled();
   });
+
+  it('preserves saved Default target and keeps Default retryable when restoration fails partway through', async () => {
+    const user = userEvent.setup();
+    const initialInterfaces = [
+      { id: 'iface-tcp', name: 'TCP Hub', type: 'tcp', enabled: false, status: 'down' },
+      { id: 'iface-udp', name: 'UDP LAN', type: 'udp', enabled: false, status: 'down' },
+      { id: 'iface-rf', name: 'RNode RF', type: 'rnode', enabled: true, status: 'up' },
+    ];
+    saveInterfaceProfiles({
+      version: 1,
+      defaultMembers: ['TCP Hub', 'UDP LAN'],
+      profiles: [{ id: 'p-rf', name: 'RF Only', members: ['RNode RF'] }],
+    });
+
+    // Simulate enabling TCP succeeding while enabling UDP fails partway through.
+    const onToggle = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+    const { rerender } = render(
+      <ReticulumInterfaceProfilesSection
+        interfaces={initialInterfaces}
+        actionsDisabled={false}
+        onToggle={onToggle}
+      />,
+    );
+
+    const defaultBtn = screen.getByRole('button', {
+      name: /connectionPanel\.reticulumInterfaces\.profilesDefault/,
+    });
+    await user.click(defaultBtn);
+
+    // Rerender with partially applied live state [RNode RF, TCP Hub].
+    rerender(
+      <ReticulumInterfaceProfilesSection
+        interfaces={[
+          { id: 'iface-tcp', name: 'TCP Hub', type: 'tcp', enabled: true, status: 'up' },
+          { id: 'iface-udp', name: 'UDP LAN', type: 'udp', enabled: false, status: 'down' },
+          { id: 'iface-rf', name: 'RNode RF', type: 'rnode', enabled: true, status: 'up' },
+        ]}
+        actionsDisabled={false}
+        onToggle={onToggle}
+      />,
+    );
+
+    // Default must remain enabled and preserve the original [TCP Hub, UDP LAN] target for retry.
+    const retryBtn = screen.getByRole('button', {
+      name: /connectionPanel\.reticulumInterfaces\.profilesDefault/,
+    });
+    expect(retryBtn).not.toBeDisabled();
+  });
 });

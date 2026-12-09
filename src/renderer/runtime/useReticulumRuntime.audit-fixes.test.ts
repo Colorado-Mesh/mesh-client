@@ -4,7 +4,7 @@
  * RET-03 (live selfLxmfHash/identityId refs in WS event & contact slice handling),
  * and RET-24 (clearGattBondRecoveryExclusive on disconnect, stop, and stale bond recovery).
  */
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Protocol } from '@/renderer/lib/protocols/Protocol';
@@ -267,6 +267,130 @@ describe('useReticulumRuntime audit regressions (RET-02, RET-03, RET-24)', () =>
       await Promise.resolve();
     });
     expect(window.electronAPI.clearGattBondRecoveryExclusive).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
+  it('RET-24: stale bond-recovery completion does not clear exclusivity owned by a newer recovery episode', async () => {
+    let resolveFirstRelease!: () => void;
+    vi.mocked(window.electronAPI.releaseGattBleCentral)
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveFirstRelease = resolve;
+          }),
+      )
+      .mockImplementationOnce(() => new Promise<void>(() => {}));
+
+    const { result, unmount } = renderHook(() => useReticulumRuntime());
+    await act(async () => {
+      await result.current.connect();
+    });
+
+    const bondRemovedStatus = {
+      running: true,
+      port: 19437,
+      pid: 1,
+      interfaceIssueAlert: {
+        tcpConnectFailed: [],
+        txQueueDrops: [],
+        linkDeliveryTimeouts: [],
+        bleBondRemoved: ['RNode BLE'],
+        blePairingTimedOut: [],
+        transportSaturatedCount: 0,
+        slowTransportQueryCount: 0,
+        suppressedCount: 0,
+        lastAtMs: Date.now(),
+      },
+    };
+
+    // Start recovery episode A.
+    act(() => {
+      statusHandler!(bondRemovedStatus);
+    });
+    // Clear alert so episode A is invalidated, then immediately start recovery episode B.
+    act(() => {
+      statusHandler!({ running: true, port: 19437, pid: 1 });
+    });
+    vi.mocked(window.electronAPI.clearGattBondRecoveryExclusive).mockClear();
+    act(() => {
+      statusHandler!(bondRemovedStatus);
+    });
+    expect(window.electronAPI.releaseGattBleCentral).toHaveBeenCalledTimes(2);
+
+    // Episode A's release resolves late while Episode B owns the hold — must NOT clear B's exclusivity.
+    await act(async () => {
+      resolveFirstRelease();
+      await Promise.resolve();
+    });
+    expect(window.electronAPI.clearGattBondRecoveryExclusive).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it('discards inbound catch-up rows if the active identity changes while catch-up fetch is in flight', async () => {
+    let resolveCatchUpFetch:
+      | ((res: {
+          messages: {
+            message_hash: string;
+            sender_hash: string;
+            destination_hash: string;
+            text: string;
+            timestamp: number;
+            direction: string;
+          }[];
+          ringLen: number;
+        }) => void)
+      | null = null;
+    vi.mocked(fetchRecentInboundLxmf.fetchRecentInboundLxmfDetailed).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveCatchUpFetch = resolve;
+        }),
+    );
+
+    const { result, unmount } = renderHook(() => useReticulumRuntime());
+    await act(async () => {
+      await result.current.connect();
+    });
+    expect(eventHandler).toBeTruthy();
+
+    // Trigger propagation_sync completion which starts catchUpRecentInboundLxmf under slot A.
+    act(() => {
+      eventHandler!({
+        type: 'propagation_sync',
+        payload: { active: false, progress: 100, message: null },
+      });
+    });
+
+    await waitFor(() => {
+      expect(resolveCatchUpFetch).toBeTypeOf('function');
+    });
+
+    // Switch active identity to slot B while catch-up fetch is still in flight.
+    act(() => {
+      useIdentityStore.setState({ activeIdentityId: 'reticulum-slot-b' });
+    });
+
+    await act(async () => {
+      resolveCatchUpFetch!({
+        messages: [
+          {
+            message_hash: 'bb'.repeat(16),
+            sender_hash: PEER_HASH,
+            destination_hash: SELF_HASH,
+            text: 'stale slot a row',
+            timestamp: Date.now(),
+            direction: 'inbound',
+          },
+        ],
+        ringLen: 1,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    // Row fetched for slot A must NEVER be stored under slot B.
+    expect(
+      useMessageStore.getState().messages['reticulum-slot-b']?.['bb'.repeat(16)],
+    ).toBeUndefined();
     unmount();
   });
 });

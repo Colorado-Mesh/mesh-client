@@ -1213,4 +1213,28 @@ describe('Micron parser DoS hardening (RET-35)', () => {
     const html = renderNomadMicronPage(markup);
     expect(html).toContain('data-micron-render-error="true"');
   });
+
+  it('bounds generated Mu-mnt/Mu-mws span allocation in tables before invoking DOMPurify', () => {
+    const sanitizeSpy = vi.spyOn(DOMPurify, 'sanitize');
+    try {
+      // 10 one-cell table rows with 16,000 non-ASCII graphemes each would generate
+      // >160,000 Mu-mnt spans if wrapWord did not reserve against MICRON_RENDER_LIMITS.elements.
+      const cell = 'é'.repeat(16_000);
+      const markup = ['`t', 'H', '---', ...Array.from({ length: 10 }, () => cell), '`t'].join('\n');
+      const html = renderNomadMicronPage(markup);
+      expect(html).toContain('data-micron-render-error="true"');
+
+      // Ensure rejection happened before DOMPurify parsed >1 row of 16,000 spans
+      // (total <span tags sanitized across all calls must remain bounded by the element cap).
+      let sanitizedSpanTags = 0;
+      for (const [arg] of sanitizeSpy.mock.calls) {
+        if (typeof arg === 'string') {
+          sanitizedSpanTags += (arg.match(/<span\b/g) ?? []).length;
+        }
+      }
+      expect(sanitizedSpanTags).toBeLessThanOrEqual(MICRON_RENDER_LIMITS.elements);
+    } finally {
+      sanitizeSpy.mockRestore();
+    }
+  });
 });

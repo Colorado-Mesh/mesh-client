@@ -149,10 +149,40 @@ describe('reticulumVoiceMemo (RET-04)', () => {
 
     await cancelReticulumVoiceMemo();
     resolveFirstSend({ ok: true });
-    await Promise.resolve();
-    await Promise.resolve();
+    // Yield an event-loop turn so the queued .then(async ...).catch(...) chain settles fully.
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     // Frame 2 must be abandoned and never sent after cancel.
+    expect(voiceMemoApi.sendAudio).toHaveBeenCalledTimes(1);
+    expect(voiceMemoApi.cancel).toHaveBeenCalledWith({ session_id: 'memo-1' });
+  });
+
+  it('abandons queued frames and cancels sidecar when cancel runs during normal-stop drain', async () => {
+    let resolveFirstSend!: (res: { ok: boolean }) => void;
+    voiceMemoApi.sendAudio
+      .mockImplementationOnce(
+        () =>
+          new Promise<{ ok: boolean }>((resolve) => {
+            resolveFirstSend = resolve;
+          }),
+      )
+      .mockResolvedValue({ ok: true });
+
+    await startReticulumVoiceMemo();
+    const twoFrames = new Float32Array(VOICE_MEMO_FRAME_SAMPLES * 2).fill(0.2);
+    capturedOnSamples!(twoFrames);
+    await Promise.resolve();
+    expect(voiceMemoApi.sendAudio).toHaveBeenCalledTimes(1);
+
+    // Start normal stop (capture stops, frame 2 waits behind frame 1 in drain).
+    const stopPromise = stopReticulumVoiceMemoRecorder();
+
+    // User cancels mid-drain (e.g. switches DMs).
+    await cancelReticulumVoiceMemo();
+    resolveFirstSend({ ok: true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(await stopPromise).toBeNull();
     expect(voiceMemoApi.sendAudio).toHaveBeenCalledTimes(1);
     expect(voiceMemoApi.cancel).toHaveBeenCalledWith({ session_id: 'memo-1' });
   });

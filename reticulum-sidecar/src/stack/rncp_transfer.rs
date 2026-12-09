@@ -650,8 +650,9 @@ impl RncpTransferManager {
             .await
             .map_err(|e| format!("create save dir {}: {e}", save_dir.display()))?;
 
+        let capability = capability.map(Arc::new);
         let staging = Arc::new(
-            RncpStaging::open_with_picker_pin(save_dir.clone(), capability.is_some()).await?,
+            RncpStaging::open_with_picker_pin(save_dir.clone(), capability.clone()).await?,
         );
 
         let (events_tx, events_rx) = mpsc::channel::<RncpEvent>(MAX_ACTIVE_INBOUND_RNCP.max(1));
@@ -687,7 +688,6 @@ impl RncpTransferManager {
         let dest_hash_bytes = handle.destination_hash();
         let destination_hash = hex::encode(dest_hash_bytes);
 
-        let capability = capability.map(Arc::new);
         let events_task = spawn_listener_event_loop(
             self.event_tx.clone(),
             policy,

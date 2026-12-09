@@ -878,6 +878,7 @@ impl StackHandle {
     pub async fn identity_status(&self) -> StackIdentity {
         #[cfg(feature = "rns-stack")]
         {
+            let _op = self.identity_op_lock.lock().await;
             let mut inner = self.inner.write().await;
             if let Err(e) = identity_apply::reconcile_persisted_identity_from_file(
                 &mut inner,
@@ -961,6 +962,7 @@ impl StackHandle {
         replace: bool,
     ) -> Result<StackIdentity, String> {
         identity_apply::identity_requires_rns_stack()?;
+        let _op = self.identity_op_lock.lock().await;
         self.ensure_identity_replace_allowed(replace).await?;
         #[cfg(feature = "rns-stack")]
         {
@@ -991,6 +993,7 @@ impl StackHandle {
         replace: bool,
     ) -> Result<StackIdentity, String> {
         identity_apply::identity_requires_rns_stack()?;
+        let _op = self.identity_op_lock.lock().await;
         self.ensure_identity_replace_allowed(replace).await?;
         #[cfg(feature = "rns-stack")]
         {
@@ -1021,6 +1024,7 @@ impl StackHandle {
         replace: bool,
     ) -> Result<StackIdentity, String> {
         identity_apply::identity_requires_rns_stack()?;
+        let _op = self.identity_op_lock.lock().await;
         self.ensure_identity_replace_allowed(replace).await?;
         #[cfg(feature = "rns-stack")]
         {
@@ -1112,6 +1116,7 @@ impl StackHandle {
             })
             .await
             .map_err(|e| format!("identity import task failed: {e}"))??;
+            let _op = self.identity_op_lock.lock().await;
             let mut inner = self.inner.write().await;
             if inner.identity.configured && !replace {
                 return Err("identity_already_configured".into());
@@ -1135,6 +1140,7 @@ impl StackHandle {
     }
 
     pub async fn set_display_name(&self, name: &str) -> Result<(), String> {
+        let _op = self.identity_op_lock.lock().await;
         let mut inner = self.inner.write().await;
         inner.identity.display_name = Some(name.to_string());
         inner.save(&self.config_dir, &self.storage_dir)?;
@@ -3500,6 +3506,7 @@ impl StackHandle {
 
     pub async fn factory_reset(&self) -> Result<(), String> {
         {
+            let _op = self.identity_op_lock.lock().await;
             let mut inner = self.inner.write().await;
             inner.factory_reset_state()?;
             inner.save(&self.config_dir, &self.storage_dir)?;
@@ -4025,15 +4032,18 @@ impl StackHandle {
                     Ok(())
                 }
                 Err(e) => {
-                    if let Some(bytes) = previous_working
-                        && let Err(rb) = fs::write(&working_path, bytes)
-                    {
-                        tracing::error!(
-                            "switch_identity rollback working identity failed: {rb} (original: {e})"
-                        );
-                    }
+                    // Hold both identity_op_lock (outer `_op`) and `self.inner.write()`
+                    // across working-key restoration and in-memory metadata restoration
+                    // so no concurrent identity mutation or reconcile can interleave.
                     {
                         let mut inner = self.inner.write().await;
+                        if let Some(bytes) = previous_working
+                            && let Err(rb) = fs::write(&working_path, bytes)
+                        {
+                            tracing::error!(
+                                "switch_identity rollback working identity failed: {rb} (original: {e})"
+                            );
+                        }
                         inner.identity = previous_identity;
                         inner.sync_local_propagation_hash();
                         if let Err(rb) = inner.save(&self.config_dir, &self.storage_dir) {
@@ -5565,6 +5575,8 @@ mod tests {
             ))
             .await,
         );
+        // Drain bootstrap events so only stats_update emitted by factory_reset counts.
+        while rx.try_recv().is_ok() {}
         tokio::time::timeout(std::time::Duration::from_secs(2), handle.factory_reset())
             .await
             .expect("factory_reset must not self-deadlock on self.inner")
@@ -5678,6 +5690,73 @@ mod tests {
         let after_b = handle.identity_status().await;
         assert_eq!(after_b.display_name.as_deref(), Some("Bravo"));
         assert!(after_b.mnemonic.is_none());
+
+        let _ = std::fs::remove_dir_all(config_dir);
+        let _ = std::fs::remove_dir_all(storage_dir);
+    }
+
+    #[cfg(feature = "rns-stack")]
+    #[tokio::test]
+    async fn failed_switch_rollback_serializes_with_concurrent_identity_import_private() {
+        let (config_dir, storage_dir) = temp_stack_dirs();
+        let (tx, _rx) = broadcast::channel(16);
+        let handle = Arc::new(
+            Box::pin(StackHandle::bootstrap(
+                config_dir.clone(),
+                storage_dir.clone(),
+                tx,
+            ))
+            .await,
+        );
+        let slot_a = handle
+            .identity_generate(Some("Alpha".into()), false)
+            .await
+            .expect("generate slot A");
+        let created = handle
+            .create_identity_slot(Some("CorruptTarget".into()))
+            .await
+            .expect("create slot B");
+        let slot_b_id = created["id"].as_str().expect("slot B id").to_string();
+        handle
+            .switch_identity(identity_slots::DEFAULT_SLOT_ID)
+            .await
+            .expect("return to slot A");
+
+        // Corrupt slot B's key file so switching to slot B fails after copying into working.
+        let slot_b_key = identity_slots::slot_identity_path(&config_dir, &slot_b_id);
+        std::fs::write(&slot_b_key, b"corrupt-key-bytes").expect("corrupt slot B key");
+
+        // Generate a valid third identity C to import concurrently via identity_import_private.
+        let (id_c, _) = identity_apply::generate_identity_with_mnemonic().expect("gen C");
+        let id_c_hex = hex::encode(*id_c.get_private_key().expect("private key"));
+        let id_c_hash = hex::encode(id_c.hash);
+
+        let h_switch = Arc::clone(&handle);
+        let h_import = Arc::clone(&handle);
+        let slot_b_clone = slot_b_id.clone();
+        let (switch_res, import_res) = tokio::join!(
+            h_switch.switch_identity(&slot_b_clone),
+            h_import.identity_import_private(&id_c_hex, Some("Charlie".into()), true),
+        );
+        assert!(switch_res.is_err(), "corrupt slot switch must fail");
+        let imported = import_res.expect("concurrent identity_import_private should succeed");
+        assert_eq!(imported.identity_hash, id_c_hash);
+
+        // Because identity_op_lock serializes rollback and import, the on-disk working key
+        // and persisted metadata must agree (never mismatched C key + Alpha metadata).
+        let final_status = handle.identity_status().await;
+        let on_disk = identity_apply::load_identity_from_file(&config_dir)
+            .expect("working key must be valid");
+        assert_eq!(final_status.identity_hash, hex::encode(on_disk.hash));
+        assert!(
+            (final_status.identity_hash == id_c_hash
+                && final_status.display_name.as_deref() == Some("Charlie"))
+                || (final_status.identity_hash == slot_a.identity_hash
+                    && final_status.display_name.as_deref() == Some("Alpha")),
+            "persisted metadata must match the winning identity, got hash={} name={:?}",
+            final_status.identity_hash,
+            final_status.display_name
+        );
 
         let _ = std::fs::remove_dir_all(config_dir);
         let _ = std::fs::remove_dir_all(storage_dir);

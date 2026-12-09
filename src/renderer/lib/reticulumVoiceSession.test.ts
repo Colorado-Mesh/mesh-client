@@ -835,4 +835,70 @@ describe('reticulumVoiceSession', () => {
     expect(useReticulumVoiceStore.getState().activeCall).toBeNull();
     expect(processor.disconnect).toHaveBeenCalled();
   });
+
+  it('preserves active call and media when hangup fails transiently while sidecar still reports an active call', async () => {
+    const { processor } = installCaptureTestHarness();
+    const liveCall = {
+      link_id: '1'.repeat(32),
+      remote_identity: '2'.repeat(32),
+      role: 'outgoing' as const,
+      status: 'established' as const,
+    };
+    useReticulumVoiceStore.getState().applyUpdate({
+      type: 'snapshot',
+      active_call: liveCall,
+    });
+    await startReticulumVoiceMediaForActiveCall();
+
+    voiceApi.hangup.mockResolvedValueOnce({ ok: false, error: 'rate_limited' });
+    voiceApi.getStatus.mockResolvedValueOnce({
+      available: true,
+      enabled: true,
+      active_call: liveCall,
+    });
+
+    await reticulumVoiceHangup();
+
+    expect(pushAppToast).toHaveBeenCalled();
+    expect(useReticulumVoiceStore.getState().activeCall).not.toBeNull();
+    expect(processor.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('does not clear or stop a newer incoming call B when call A hangup/reject settles late', async () => {
+    const { processor } = installCaptureTestHarness();
+    useReticulumVoiceStore.getState().applyIncoming({
+      link_id: '1'.repeat(32),
+      remote_identity: '2'.repeat(32),
+      role: 'incoming',
+      status: 'ringing',
+      answered: false,
+    });
+    await startReticulumVoiceMediaForActiveCall();
+
+    let resolveReject!: (res: { ok: boolean; error?: string }) => void;
+    voiceApi.reject.mockImplementationOnce(
+      () =>
+        new Promise<{ ok: boolean; error?: string }>((resolve) => {
+          resolveReject = resolve;
+        }),
+    );
+
+    const rejectPromise = reticulumVoiceReject();
+
+    // Newer incoming call B arrives before call A's reject IPC completes.
+    useReticulumVoiceStore.getState().applyIncoming({
+      link_id: '3'.repeat(32),
+      remote_identity: '4'.repeat(32),
+      role: 'incoming',
+      status: 'ringing',
+      answered: false,
+    });
+
+    resolveReject({ ok: false, error: 'no active call' });
+    await rejectPromise;
+
+    expect(useReticulumVoiceStore.getState().incomingCall?.link_id).toBe('3'.repeat(32));
+    expect(useReticulumVoiceStore.getState().activeCall?.link_id).toBe('3'.repeat(32));
+    expect(processor.disconnect).not.toHaveBeenCalled();
+  });
 });

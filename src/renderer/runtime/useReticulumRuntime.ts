@@ -1221,12 +1221,18 @@ export function useReticulumRuntime(): ProtocolRuntime {
       if (!activeIdentityId) return null;
       const outcome = await runInboundLxmfCatchUp({
         identityId: activeIdentityId,
-        ingest: ingestLxmfPayload,
+        ingest: (payload) => {
+          // Guard against active-identity changes while the catch-up fetch was
+          // in flight so rows deduplicated against the prior identity cannot be
+          // filed under the newly active identity.
+          if (identityIdRef.current !== activeIdentityId) return;
+          ingestLxmfPayload(payload);
+        },
         ...(opts?.sinceTs != null ? { sinceTs: opts.sinceTs } : {}),
         ...(opts?.sinceSeq != null ? { sinceSeq: opts.sinceSeq } : {}),
         ...(opts?.reason != null ? { reason: opts.reason } : {}),
       });
-      if (!outcome) return null;
+      if (!outcome || identityIdRef.current !== activeIdentityId) return null;
       noteReticulumInboundCatchUp(outcome.count);
       if (outcome.watermarkTs != null) {
         advanceReticulumInboundCatchUpWatermark(outcome.watermarkTs, outcome.watermarkSeq);
@@ -2193,12 +2199,16 @@ export function useReticulumRuntime(): ProtocolRuntime {
               );
             }
             if (bondRecoveryGenerationRef.current !== recoveryGeneration) {
-              void window.electronAPI.clearGattBondRecoveryExclusive().catch((e: unknown) => {
-                console.debug(
-                  '[useReticulumRuntime] clearGattBondRecoveryExclusive on stale bond recovery ' +
-                    errLikeToLogString(e),
-                );
-              });
+              // Only clear shared GATT bond-recovery exclusivity when no newer
+              // recovery episode currently owns the hold.
+              if (!bondRecoveryHoldAppliedRef.current) {
+                void window.electronAPI.clearGattBondRecoveryExclusive().catch((e: unknown) => {
+                  console.debug(
+                    '[useReticulumRuntime] clearGattBondRecoveryExclusive on stale bond recovery ' +
+                      errLikeToLogString(e),
+                  );
+                });
+              }
               return;
             }
             try {

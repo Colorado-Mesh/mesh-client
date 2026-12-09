@@ -1916,6 +1916,11 @@ class MicronParser {
     }
     if (!needsWrap) return word;
 
+    // Reserve the outer Mu-mws span and each per-grapheme Mu-mnt span before
+    // building HTML or invoking DOMPurify/setSanitizedHtml so adversarial tables
+    // or lines cannot allocate excessive DOM elements before rejection.
+    reservePendingElements(state, 1);
+
     if (!this._segmenter && typeof Intl !== 'undefined' && Intl.Segmenter) {
       this._segmenter = new Intl.Segmenter();
     }
@@ -1925,6 +1930,7 @@ class MicronParser {
 
     let inner = '';
     for (const ch of charArr) {
+      consumeBudget(state, 'operations');
       const isComplex =
         ch.length > 1 ||
         ch.charCodeAt(0) < 0x20 ||
@@ -1933,6 +1939,7 @@ class MicronParser {
         ch === '<' ||
         ch === '>';
       if (isComplex) {
+        reservePendingElements(state, 1);
         inner += "<span class='Mu-mnt'>" + ch + '</span>';
       } else {
         inner += ch;

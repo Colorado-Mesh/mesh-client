@@ -1640,4 +1640,91 @@ describe('clearPeers and incremental patch preservation (RET-25 & RET-26)', () =
     expect(peer?.via_hash).toBe(via);
     expect(peer?.path_hash).toBe(via);
   });
+
+  it('preserves route clearing across ordered buffered interface transitions without resurrecting stale via_hash', () => {
+    const hash = '56'.repeat(16);
+    const viaX = '78'.repeat(16);
+    const viaY = '9a'.repeat(16);
+    useReticulumPeerStore.getState().replacePeers([
+      {
+        destination_hash: hash,
+        display_name: 'RoutePeer',
+        hops: 2,
+        interface: 'IfaceA',
+        via_hash: viaX,
+        path_hash: viaX,
+        last_seen: 100,
+      },
+    ]);
+
+    // Buffer IfaceB/viaY followed by IfaceA/null in the same flush batch:
+    // applying in order must leave via_hash/path_hash cleared (not resurrect viaX).
+    applyReticulumPeersUpdatedPatches({
+      patches: [
+        {
+          destination_hash: hash,
+          hops: 3,
+          interface: 'IfaceB',
+          via_hash: viaY,
+          path_hash: viaY,
+          last_seen: 110,
+        },
+        {
+          destination_hash: hash,
+          hops: 1,
+          interface: 'IfaceA',
+          via_hash: null,
+          path_hash: null,
+          last_seen: 120,
+        },
+      ],
+    });
+    applyReticulumPeerPatchesNow([]);
+
+    const peer = useReticulumPeerStore.getState().peers.get(hash);
+    expect(peer?.interface).toBe('IfaceA');
+    expect(peer?.hops).toBe(1);
+    expect(peer?.via_hash).toBeNull();
+    expect(peer?.path_hash).toBeNull();
+  });
+
+  it('clearPeers invalidates an in-flight soft refresh so stale snapshot cannot repopulate the cleared store', async () => {
+    const hash = 'bc'.repeat(16);
+    let resolveDb!: (rows: unknown[]) => void;
+    vi.stubGlobal('window', {
+      electronAPI: {
+        reticulum: {
+          proxyGet: vi.fn((path: string) => {
+            if (path === '/api/v1/contacts') return Promise.resolve({ contacts: [] });
+            if (path.startsWith('/api/v1/peers')) {
+              return Promise.resolve({
+                peers: [{ destination_hash: hash, display_name: 'StalePeer', hops: 1 }],
+              });
+            }
+            return Promise.resolve({ nodes: [] });
+          }),
+        },
+        db: {
+          getReticulumDestinations: vi.fn(
+            () =>
+              new Promise<unknown[]>((resolve) => {
+                resolveDb = resolve;
+              }),
+          ),
+        },
+      },
+    });
+    try {
+      const refreshPromise = refreshReticulumPeersFromSidecar({ forceRefresh: false });
+      await Promise.resolve();
+      // Disconnect calls clearPeers while refresh is still awaiting DB.
+      useReticulumPeerStore.getState().clearPeers();
+      resolveDb([]);
+      await refreshPromise;
+
+      expect(useReticulumPeerStore.getState().peers.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -172,4 +172,44 @@ describe('startSidecarWatchdog', () => {
     expect(restartFn).not.toHaveBeenCalled();
     stop();
   });
+
+  it('still logs mcL0290 when restartFn stops the watchdog before throwing, without mutating replacement health', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onHealthChange = vi.fn();
+    let stop: (() => void) | null = null;
+    const restartFn = vi.fn().mockImplementation(() => {
+      // Mirrors sidecar manager stopProc() stopping the old watchdog before starting replacement.
+      stop?.();
+      return Promise.reject(new Error('binary missing'));
+    });
+    const fetchImpl = vi.fn().mockRejectedValue(new Error('timeout')) as unknown as typeof fetch;
+
+    try {
+      stop = startSidecarWatchdog({
+        getPort: () => 1234,
+        isProcessAlive: () => true,
+        restartFn,
+        getAuthorizationHeader: () => 'Bearer test-token',
+        onHealthChange,
+        fetchImpl,
+        pollIntervalMs: 1000,
+        failureThreshold: 1,
+      });
+
+      await vi.advanceTimersByTimeAsync(1000);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'mcL0290 [reticulumSidecarWatchdog] hung restart failed: binary missing',
+        ),
+      );
+      // Only the pre-restart setHealthy(false) ran; the post-stop catch did not touch health again.
+      expect(onHealthChange).toHaveBeenCalledTimes(1);
+    } finally {
+      errorSpy.mockRestore();
+      stop?.();
+    }
+  });
 });
