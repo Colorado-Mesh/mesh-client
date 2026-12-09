@@ -3343,7 +3343,8 @@
         "timedOutBlankGuest": "Upłynął limit czasu logowania do pokoju. W przypadku pustego hasła gościa użyj opcji Kontynuuj tylko do odczytu lub użyj hasła gościa „witaj”.",
         "timedOutDefaultGuest": "Upłynął limit czasu logowania do pokoju. Jeśli ten serwer nie ma hasła gościa, użyj opcji Kontynuuj tylko do odczytu zamiast opcji Zaloguj.",
         "timedOut": "Upłynął limit czasu logowania do pokoju. Pokój może być poza zasięgiem lub nie odpowiadać.",
-        "failed": "Logowanie do pokoju nie powiodło się"
+        "failed": "Logowanie do pokoju nie powiodło się",
+        "keyMismatch": "Zapisane logowanie do pokoju nie zostało wysłane: klucz szyfrowania tego pokoju nie pasuje już do zapisanego hasła. Zaloguj się ręcznie raz, aby ponownie go połączyć."
       },
       "roomLogout": {
         "timedOut": "Upłynął limit czasu wylogowania z pokoju. Pokój może być poza zasięgiem lub nie odpowiadać.",

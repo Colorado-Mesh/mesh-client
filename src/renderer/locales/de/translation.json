@@ -3285,7 +3285,8 @@
         "timedOutBlankGuest": "Zeitüberschreitung bei der Raumanmeldung. Verwenden Sie „Weiter lesen“ für ein leeres Gastpasswort oder versuchen Sie es mit dem Gastpasswort „Hallo“.",
         "timedOutDefaultGuest": "Zeitüberschreitung bei der Raumanmeldung. Wenn dieser Server kein Gastpasswort hat, verwenden Sie „Weiter lesen“ anstelle von „Anmelden“.",
         "timedOut": "Zeitüberschreitung bei der Raumanmeldung. Der Raum befindet sich möglicherweise außerhalb der Reichweite oder reagiert nicht.",
-        "failed": "Die Raumanmeldung ist fehlgeschlagen"
+        "failed": "Die Raumanmeldung ist fehlgeschlagen",
+        "keyMismatch": "Gespeicherte Raumanmeldung wurde nicht gesendet: Der Verschlüsselungsschlüssel dieses Raums stimmt nicht mehr mit dem gespeicherten Passwort überein. Melden Sie sich einmal manuell an, um es erneut zu verknüpfen."
       },
       "roomLogout": {
         "timedOut": "Zeitüberschreitung beim Abmelden des Raums. Der Raum befindet sich möglicherweise außerhalb der Reichweite oder reagiert nicht.",

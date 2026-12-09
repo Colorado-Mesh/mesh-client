@@ -9638,6 +9638,9 @@ export function useMeshcoreRuntime() {
         abortIfStale?: () => boolean;
         /** Skip trace/prime during background auto-sync (short route-resolve budget). */
         schedulerFastPath?: boolean;
+        /** Saved credential: refuse to send unless the current room key matches its binding. */
+        savedCredential?: boolean;
+        savedCredentialPublicKeyHex?: string;
       },
     ): Promise<void> => {
       let pubKey = pubKeyMapRef.current.get(nodeId);
@@ -9658,6 +9661,18 @@ export function useMeshcoreRuntime() {
         pubKeyMapRef.current,
         'useMeshcoreRuntime loginRoom',
       );
+      if (opts?.savedCredential) {
+        const currentPubKeyHex = bytesToHex(pubKey).toLowerCase();
+        if (
+          !opts.savedCredentialPublicKeyHex ||
+          currentPubKeyHex !== opts.savedCredentialPublicKeyHex
+        ) {
+          // Folded-id collision or an unbound legacy credential: fail before restore/SendLogin.
+          throw new Error(
+            serializeMeshcoreUserMessage({ key: 'meshcore.errors.roomLogin.keyMismatch' }),
+          );
+        }
+      }
       const conn = connRef.current;
       if (!conn) {
         throw new Error(MESHCORE_ERR_NOT_CONNECTED);
@@ -9811,6 +9826,7 @@ export function useMeshcoreRuntime() {
                   guestPassword,
                   adminPassword,
                   getMeshcoreRoomCredential(nodeId)?.adminPassword,
+                  bytesToHex(pubKey).toLowerCase(),
                 ),
               );
               const syncCfg = getMeshcoreRoomSyncConfig(nodeId);
@@ -9911,6 +9927,8 @@ export function useMeshcoreRuntime() {
         guestPassword: password,
         adminPassword: cred.adminPassword ?? '',
         abortIfStale: loginOpts?.abortIfStale,
+        savedCredential: true,
+        savedCredentialPublicKeyHex: cred.publicKeyHex,
       });
     },
     [loginRoom],
@@ -9939,6 +9957,8 @@ export function useMeshcoreRuntime() {
           await loginRoom(nodeId, guestPassword, {
             guestPassword,
             adminPassword: cred.adminPassword ?? '',
+            savedCredential: true,
+            savedCredentialPublicKeyHex: cred.publicKeyHex,
           });
           clearMeshcoreRoomAutoLoginFailure(nodeId);
         } catch (e: unknown) {
@@ -10040,6 +10060,8 @@ export function useMeshcoreRuntime() {
         guestPassword: password,
         adminPassword: cred.adminPassword ?? '',
         schedulerFastPath: true,
+        savedCredential: true,
+        savedCredentialPublicKeyHex: cred.publicKeyHex,
       });
       await markSynced();
     } catch (e: unknown) {
@@ -10157,6 +10179,8 @@ export function useMeshcoreRuntime() {
       await loginRoom(target.nodeId, password, {
         guestPassword: password,
         adminPassword: cred.adminPassword ?? '',
+        savedCredential: true,
+        savedCredentialPublicKeyHex: cred.publicKeyHex,
       });
       lastMeshcoreRoomSyncTxAtRef.current = Date.now();
       await touchMeshcoreRoomLastSyncAt(target.nodeId, Date.now());

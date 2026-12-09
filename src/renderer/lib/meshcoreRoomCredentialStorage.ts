@@ -1,4 +1,5 @@
 import { MESHCORE_ROOM_CREDENTIAL_SETTING_PREFIX } from '@/shared/appSettingsKeyPrefixes';
+import { bytesToHex } from '@/shared/hexBytes';
 
 import {
   createMeshcorePerNodeCredentialStorage,
@@ -12,6 +13,12 @@ export interface MeshcoreRoomStoredCredential {
   /** Optional — admin-only records are allowed for Repeaters & Rooms ops. */
   guestPassword?: string;
   adminPassword?: string;
+  /**
+   * Full 32-byte room public key (lowercase hex) this credential was saved for.
+   * Node ids are folded from the key, so id-keyed credentials alone can be matched to a
+   * colliding key; this binding lets SendLogin fail closed when the key differs.
+   */
+  publicKeyHex?: string;
 }
 
 function parseCredentialValue(raw: unknown): MeshcoreRoomStoredCredential | undefined {
@@ -27,6 +34,9 @@ function parseCredentialValue(raw: unknown): MeshcoreRoomStoredCredential | unde
       const guestPassword = hasExplicitGuestPassword ? storedGuestPassword : legacyGuestPassword;
       const adminRaw = typeof o.adminPassword === 'string' ? o.adminPassword.trim() : '';
       const adminPassword = adminRaw.length > 0 ? adminRaw : undefined;
+      const publicKeyRaw =
+        typeof o.publicKeyHex === 'string' ? o.publicKeyHex.trim().toLowerCase() : '';
+      const publicKeyHex = /^[0-9a-f]{64}$/.test(publicKeyRaw) ? publicKeyRaw : undefined;
       // Persist when guestPassword key was saved (including empty) or admin is non-empty.
       if (!hasExplicitGuestPassword && !guestPassword && !adminPassword) return undefined;
       const out: MeshcoreRoomStoredCredential = {};
@@ -36,6 +46,7 @@ function parseCredentialValue(raw: unknown): MeshcoreRoomStoredCredential | unde
       if (adminPassword != null) {
         out.adminPassword = adminPassword;
       }
+      if (publicKeyHex) out.publicKeyHex = publicKeyHex;
       return out;
     },
   });
@@ -54,6 +65,7 @@ const roomCredentialStorage: MeshcorePerNodeCredentialStorage<MeshcoreRoomStored
         ...(cred.adminPassword != null && cred.adminPassword.length > 0
           ? { adminPassword: cred.adminPassword }
           : {}),
+        ...(cred.publicKeyHex ? { publicKeyHex: cred.publicKeyHex } : {}),
       });
     },
   });
@@ -86,6 +98,18 @@ export function subscribeMeshcoreRoomCredentialChanges(
 export function meshcoreRoomHasSavedGuestCredential(nodeId: number): boolean {
   const cred = getMeshcoreRoomCredential(nodeId);
   return cred != null && Object.prototype.hasOwnProperty.call(cred, 'guestPassword');
+}
+
+/**
+ * True only when the saved credential is bound to exactly this 32-byte room key.
+ * Unbound (legacy) credentials return false so saved-password sends fail closed.
+ */
+export function meshcoreRoomCredentialMatchesPubKey(
+  cred: MeshcoreRoomStoredCredential | undefined,
+  pubKey: Uint8Array | undefined,
+): boolean {
+  if (!cred?.publicKeyHex || pubKey?.length !== 32) return false;
+  return bytesToHex(pubKey).toLowerCase() === cred.publicKeyHex;
 }
 
 export async function setMeshcoreRoomCredential(

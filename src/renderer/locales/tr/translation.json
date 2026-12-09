@@ -3285,7 +3285,8 @@
         "timedOutBlankGuest": "Odaya giriş zaman aşımına uğradı. Boş konuk parolası için Salt okunur devam et seçeneğini kullanın veya konuk parolası \"merhaba\"yı deneyin.",
         "timedOutDefaultGuest": "Odaya giriş zaman aşımına uğradı. Bu sunucunun konuk parolası yoksa Oturum Açma yerine Salt okunura devam et seçeneğini kullanın.",
         "timedOut": "Odaya giriş zaman aşımına uğradı. Oda kapsama alanı dışında olabilir veya yanıt vermiyor olabilir.",
-        "failed": "Oda girişi başarısız oldu"
+        "failed": "Oda girişi başarısız oldu",
+        "keyMismatch": "Saved oda girişi gönderilmemek için gönderildi: bu odanın şifreleme anahtarı artık kaydedilen şifreyi uyuşmuyor. Yeniden bağlamak için bir kez manuel olarak oturum açın."
       },
       "roomLogout": {
         "timedOut": "Odadan çıkış zaman aşımına uğradı. Oda kapsama alanı dışında olabilir veya yanıt vermiyor olabilir.",

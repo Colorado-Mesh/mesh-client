@@ -103,6 +103,7 @@ export async function setAdminPassword(
         ? { guestPassword: prev?.guestPassword ?? '' }
         : {}),
       adminPassword: trimmed,
+      ...(prev?.publicKeyHex ? { publicKeyHex: prev.publicKeyHex } : {}),
     });
     return;
   }
@@ -131,7 +132,10 @@ export async function forgetAdminPassword(
     // Keep an explicit guestPassword (including remembered blank); only drop the whole
     // record when there is no guest field left after clearing admin.
     if (Object.prototype.hasOwnProperty.call(prev, 'guestPassword')) {
-      await setMeshcoreRoomCredential(nodeId, { guestPassword: prev.guestPassword ?? '' });
+      await setMeshcoreRoomCredential(nodeId, {
+        guestPassword: prev.guestPassword ?? '',
+        ...(prev.publicKeyHex ? { publicKeyHex: prev.publicKeyHex } : {}),
+      });
       return;
     }
     await setMeshcoreRoomCredential(nodeId, null);
@@ -161,10 +165,15 @@ export function listSavedAdminPasswords(): MeshcoreInfraAdminPasswordEntry[] {
 /**
  * Resolve room admin password: live session → ephemeral ops → persisted credential.
  */
-export function resolveRoomAdminPassword(nodeId: number, sessionAdmin?: string): string {
+export function resolveRoomAdminPassword(
+  nodeId: number,
+  sessionAdmin?: string,
+  opts?: { includeSaved?: boolean },
+): string {
   const fromSession = sessionAdmin?.trim() ?? '';
   if (fromSession) return fromSession;
   const ephemeral = roomEphemeralAdminPasswords.get(nodeId >>> 0)?.trim() ?? '';
   if (ephemeral) return ephemeral;
+  if (opts?.includeSaved === false) return '';
   return getMeshcoreRoomCredential(nodeId)?.adminPassword?.trim() ?? '';
 }

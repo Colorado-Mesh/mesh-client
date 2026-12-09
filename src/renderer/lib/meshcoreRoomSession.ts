@@ -1,4 +1,5 @@
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { bytesToHex } from '@/shared/hexBytes';
 
 import {
   deserializeMeshcoreUserMessage,
@@ -15,7 +16,10 @@ import {
   meshcoreRepeaterTryLogin,
   meshcoreRepeaterTryReadOnlyLogin,
 } from './meshcoreRepeaterSession';
-import { getMeshcoreRoomCredential } from './meshcoreRoomCredentialStorage';
+import {
+  getMeshcoreRoomCredential,
+  meshcoreRoomCredentialMatchesPubKey,
+} from './meshcoreRoomCredentialStorage';
 import {
   clearMeshcoreRoomLoginQueue,
   dequeueMeshcoreRoomLogin,
@@ -48,6 +52,8 @@ export interface MeshcoreRoomSession {
   loggedInAt: number;
   /** Newest post timestamp synced from server (seconds, firmware clock). */
   syncSince?: number;
+  /** Lowercase hex of the 32-byte room key this session authenticated against. */
+  publicKeyHex?: string;
 }
 
 /** Minimal connection surface for room server login. */
@@ -296,6 +302,7 @@ export function meshcoreApplyRoomSession(
     adminPassword: string;
     role: MeshcoreRoomRole;
     syncSince?: number;
+    publicKeyHex?: string;
   },
 ): void {
   sessions.set(nodeId, {
@@ -304,6 +311,7 @@ export function meshcoreApplyRoomSession(
     role: params.role,
     loggedInAt: Date.now(),
     syncSince: params.syncSince,
+    ...(params.publicKeyHex ? { publicKeyHex: params.publicKeyHex } : {}),
   });
   notifyRoomSessionChanged();
 }
@@ -456,6 +464,7 @@ export async function meshcoreRoomLogin(
             role,
             syncSince:
               lastPostMs != null && lastPostMs > 0 ? Math.floor(lastPostMs / 1000) : undefined,
+            publicKeyHex: bytesToHex(pubKey).toLowerCase(),
           });
           return;
         } catch (e) {
@@ -548,11 +557,22 @@ export async function meshcoreRoomTryRelogin(
 ): Promise<boolean> {
   const session = sessions.get(nodeId);
   if (!session) return false;
+  const pubKeyHex = bytesToHex(pubKey).toLowerCase();
+  if (session.publicKeyHex && session.publicKeyHex !== pubKeyHex) {
+    // The room key changed under this session; never replay its password to a folded-id collision.
+    meshcoreClearRoomSession(nodeId);
+    return false;
+  }
   // Admin mode must use the ops/session admin password — never fall back to guest.
   // A guest-only "success" would skip meshcoreRoomTryAdminLogin and block CLI.
+  const cred = getMeshcoreRoomCredential(nodeId);
+  const savedAdminTrusted =
+    !cred?.adminPassword?.trim() || meshcoreRoomCredentialMatchesPubKey(cred, pubKey);
   const adminPassword =
     mode === 'admin'
-      ? resolveRoomAdminPassword(nodeId, session.adminPassword)
+      ? resolveRoomAdminPassword(nodeId, session.adminPassword, {
+          includeSaved: savedAdminTrusted,
+        })
       : session.adminPassword;
   const password = mode === 'admin' ? adminPassword : session.guestPassword;
   // Admin must have a non-empty password. Blank guest is a valid read-only / RW
@@ -593,18 +613,24 @@ export async function meshcoreRoomTryEnsureCanPost(
     companionTransport?: MeshcoreCompanionTransport;
   },
 ): Promise<boolean> {
+  const session = sessions.get(nodeId);
+  const pubKeyHex = bytesToHex(pubKey).toLowerCase();
+  if (session?.publicKeyHex && session.publicKeyHex !== pubKeyHex) {
+    // Folded-id collision or rekey: drop the stale session before it can post under a new key.
+    meshcoreClearRoomSession(nodeId);
+  }
   if (meshcoreRoomCanPost(nodeId)) return true;
 
-  const session = sessions.get(nodeId);
+  const trustedSession = sessions.get(nodeId);
   let sessionGuestTried: string | undefined;
   let sessionAuthRejected = false;
 
-  if (session) {
-    sessionGuestTried = meshcoreRoomEffectiveGuestPassword(session.guestPassword);
+  if (trustedSession) {
+    sessionGuestTried = meshcoreRoomEffectiveGuestPassword(trustedSession.guestPassword);
     try {
       await meshcoreRoomLogin(conn, nodeId, pubKey, sessionGuestTried, {
-        adminPassword: session.adminPassword,
-        guestPassword: session.guestPassword,
+        adminPassword: trustedSession.adminPassword,
+        guestPassword: trustedSession.guestPassword,
         hopsAway: opts?.hopsAway,
         companionTransport: opts?.companionTransport,
         forceRelogin: true,
@@ -621,6 +647,10 @@ export async function meshcoreRoomTryEnsureCanPost(
 
   const cred = getMeshcoreRoomCredential(nodeId);
   if (cred == null || !Object.prototype.hasOwnProperty.call(cred, 'guestPassword')) {
+    return false;
+  }
+  if (!meshcoreRoomCredentialMatchesPubKey(cred, pubKey)) {
+    // Unbound legacy credential or folded-id collision: fail closed instead of sending the password.
     return false;
   }
   const password = meshcoreRoomEffectiveGuestPassword(cred.guestPassword ?? '');
@@ -654,14 +684,28 @@ export async function meshcoreRoomTryAdminLogin(
   },
 ): Promise<void> {
   const session = sessions.get(nodeId);
-  const adminPassword = resolveRoomAdminPassword(nodeId, session?.adminPassword);
-  const guestPassword = session?.guestPassword.trim() ?? '';
+  const pubKeyHex = bytesToHex(pubKey).toLowerCase();
+  const sessionTrusted =
+    session != null && (!session.publicKeyHex || session.publicKeyHex === pubKeyHex);
+  if (session?.publicKeyHex && session.publicKeyHex !== pubKeyHex) {
+    // Folded-id collision or rekey: never reuse the stale session's admin password.
+    meshcoreClearRoomSession(nodeId);
+  }
+  const cred = getMeshcoreRoomCredential(nodeId);
+  const savedAdminTrusted =
+    !cred?.adminPassword?.trim() || meshcoreRoomCredentialMatchesPubKey(cred, pubKey);
+  const adminPassword = resolveRoomAdminPassword(
+    nodeId,
+    sessionTrusted ? session.adminPassword : undefined,
+    { includeSaved: savedAdminTrusted },
+  );
+  const guestPassword = sessionTrusted ? session.guestPassword.trim() : '';
   const password = adminPassword || guestPassword;
   if (!password) return;
   await meshcoreRoomLogin(conn, nodeId, pubKey, password, {
-    adminPassword: adminPassword || session?.adminPassword || '',
-    guestPassword: guestPassword || session?.guestPassword || '',
-    forceRelogin: session != null && session.role !== 'admin',
+    adminPassword: adminPassword || (sessionTrusted ? session.adminPassword : ''),
+    guestPassword: guestPassword || (sessionTrusted ? session.guestPassword : ''),
+    forceRelogin: sessionTrusted && session.role !== 'admin',
     hopsAway: opts?.hopsAway,
     companionTransport: opts?.companionTransport,
   });

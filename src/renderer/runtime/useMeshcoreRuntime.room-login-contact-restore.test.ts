@@ -23,4 +23,23 @@ describe('useMeshcoreRuntime room login contact restore', () => {
     expect(body).toContain("'catch-up-reset'");
     expect(body).toContain("=== 'failed'");
   });
+
+  it('fails closed before restore/SendLogin when the saved key binding does not match', () => {
+    const body = extractUseCallbackBody(SOURCE, 'loginRoom');
+    expect(body).toContain('savedCredentialPublicKeyHex');
+    expect(body).toContain('meshcore.errors.roomLogin.keyMismatch');
+  });
+
+  it('passes the saved credential binding on every saved-login path', () => {
+    for (const name of [
+      'loginRoomWithSaved',
+      'loginAllSavedRooms',
+      'runRoomSyncSchedulerTickBody',
+      'runRoomReconnectSync',
+    ]) {
+      const body = extractUseCallbackBody(SOURCE, name);
+      expect(body).toContain('savedCredential: true');
+      expect(body).toContain('savedCredentialPublicKeyHex: cred.publicKeyHex');
+    }
+  });
 });

@@ -1,4 +1,7 @@
+import { bytesToHex } from '@/shared/hexBytes';
+
 import { errLikeToLogString } from './errLikeToLogString';
+import { getMeshcorePubKey } from './meshcore/meshcorePubKeyRegistry';
 import {
   clearMeshcoreRoomAutoLoginFailure,
   setMeshcoreRoomAutoLoginFailure,
@@ -41,12 +44,14 @@ export function meshcoreRoomRememberedCredential(
   guestPassword: string,
   suppliedAdminPassword: string,
   existingAdminPassword: string | undefined,
-): { guestPassword: string; adminPassword?: string } {
+  publicKeyHex?: string,
+): { guestPassword: string; adminPassword?: string; publicKeyHex?: string } {
   const adminPassword =
     suppliedAdminPassword.length > 0 ? suppliedAdminPassword : (existingAdminPassword ?? '');
   return {
     guestPassword,
     ...(adminPassword.length > 0 ? { adminPassword } : {}),
+    ...(publicKeyHex ? { publicKeyHex } : {}),
   };
 }
 
@@ -73,9 +78,17 @@ export async function saveMeshcoreRoomSessionPasswordIfUnsaved(nodeId: number): 
   if (!session) return false;
   const existing = getMeshcoreRoomCredential(nodeId);
   const adminPassword = existing?.adminPassword || session.adminPassword;
+  // Prefer the key that actually authenticated this session; fall back to the live registry
+  // only when the session (or an older credential) has no binding yet.
+  const publicKey = getMeshcorePubKey(nodeId);
+  const publicKeyHex =
+    session.publicKeyHex ??
+    existing?.publicKeyHex ??
+    (publicKey ? bytesToHex(publicKey).toLowerCase() : undefined);
   await setMeshcoreRoomCredential(nodeId, {
     guestPassword: session.guestPassword,
     ...(adminPassword.length > 0 ? { adminPassword } : {}),
+    ...(publicKeyHex ? { publicKeyHex } : {}),
   });
   return true;
 }

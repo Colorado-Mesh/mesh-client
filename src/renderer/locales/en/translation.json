@@ -4026,6 +4026,7 @@
         "noRoute": "No route to this room server. Trace the node from the map or wait for path adverts, then try again.",
         "pathSyncFailed": "Could not program the route on your radio before login. Reconnect the device and try again.",
         "pathSyncFailedDetail": "Could not program the route on your radio before login. Reconnect the device and try again.{{detail}}",
+        "keyMismatch": "Saved room login was not sent: this room's encryption key no longer matches the saved password. Log in manually once to re-link it.",
         "rejectedBlankGuest": "Room login rejected. Blank is for read-only when allowed; try guest password \"hello\" for read/write, or check the room settings.",
         "rejectedDefaultGuest": "Room login rejected. Try blank for read-only (if allowed), or check the guest or admin password.",
         "rejectedCheckPassword": "Room login rejected. Check the guest or admin password for this room server.",

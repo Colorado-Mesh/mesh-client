@@ -3318,7 +3318,8 @@
         "timedOutBlankGuest": "Časový limit přihlášení do místnosti vypršel. Pro prázdné heslo hosta použijte možnost Pokračovat pouze pro čtení nebo zkuste heslo hosta „ahoj“.",
         "timedOutDefaultGuest": "Časový limit přihlášení do místnosti vypršel. Pokud tento server nemá heslo hosta, použijte místo přihlášení Pokračovat pouze pro čtení.",
         "timedOut": "Časový limit přihlášení do místnosti vypršel. Místnost může být mimo dosah nebo nereaguje.",
-        "failed": "Přihlášení do místnosti se nezdařilo"
+        "failed": "Přihlášení do místnosti se nezdařilo",
+        "keyMismatch": "Přihlášení do uložené místnosti nebylo odesláno: šifrovací klíč této místnosti již neodpovídá uloženému heslu. Přihlaste se ručně, jakmile jej znovu propojíte."
       },
       "roomLogout": {
         "timedOut": "Odhlášení z místnosti vypršelo. Místnost může být mimo dosah nebo nereaguje.",

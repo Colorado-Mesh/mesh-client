@@ -3285,7 +3285,8 @@
         "timedOutBlankGuest": "Timeout dell'accesso alla sala. Utilizza Continua in sola lettura per una password ospite vuota oppure prova la password ospite \"ciao\".",
         "timedOutDefaultGuest": "Timeout dell'accesso alla sala. Se questo server non ha una password ospite, utilizza Continua in sola lettura invece di Accedi.",
         "timedOut": "Timeout dell'accesso alla sala. La stanza potrebbe essere fuori portata o non rispondere.",
-        "failed": "Accesso alla sala non riuscito"
+        "failed": "Accesso alla sala non riuscito",
+        "keyMismatch": "Il login della stanza salvata non è stato inviato: la chiave di crittografia di questa stanza non corrisponde più alla password salvata. Accedi manualmente una volta per ri-collegare."
       },
       "roomLogout": {
         "timedOut": "Timeout della disconnessione dalla sala. La stanza potrebbe essere fuori portata o non rispondere.",

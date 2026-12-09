@@ -163,11 +163,13 @@ describe('meshcoreRoomSavedSecrets', () => {
       guestPassword: 'hello',
       adminPassword: '',
       role: 'readwrite',
+      publicKeyHex: 'ab'.repeat(32),
     });
     expect(await saveMeshcoreRoomSessionPasswordIfUnsaved(0x18)).toBe(true);
     expect(getMeshcoreRoomCredential(0x18)).toEqual({
       guestPassword: 'hello',
       adminPassword: 'ops',
+      publicKeyHex: 'ab'.repeat(32),
     });
     meshcoreClearRoomSession(0x18);
   });
@@ -182,6 +184,10 @@ describe('meshcoreRoomSavedSecrets', () => {
       adminPassword: 'new-admin',
     });
     expect(meshcoreRoomRememberedCredential('', '', undefined)).toEqual({ guestPassword: '' });
+    expect(meshcoreRoomRememberedCredential('hello', '', undefined, 'ab'.repeat(32))).toEqual({
+      guestPassword: 'hello',
+      publicKeyHex: 'ab'.repeat(32),
+    });
   });
 
   it('does not save when no session guest password is available', async () => {

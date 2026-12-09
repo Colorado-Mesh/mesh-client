@@ -3285,7 +3285,8 @@
         "timedOutBlankGuest": "O login da sala expirou. Use Continuar somente leitura para senha de convidado em branco ou tente a senha de convidado \"olá\".",
         "timedOutDefaultGuest": "O login da sala expirou. Se este servidor não tiver senha de convidado, use Continuar somente leitura em vez de Login.",
         "timedOut": "O login da sala expirou. A sala pode estar fora de alcance ou não responder.",
-        "failed": "Falha no login da sala"
+        "failed": "Falha no login da sala",
+        "keyMismatch": "O login salvo da sala não foi enviado: a chave de criptografia desta sala não corresponde mais à senha salva. Faça login manualmente uma vez para re-vincular."
       },
       "roomLogout": {
         "timedOut": "O logout da sala expirou. A sala pode estar fora de alcance ou não responder.",
