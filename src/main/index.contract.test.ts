@@ -170,6 +170,10 @@ describe('IPC payload size limits (source contract)', () => {
     );
     expect(INDEX_SOURCE).toContain("ipcMain.on('db:saveMeshcoreMessagesSync'");
     expect(PRELOAD_SOURCE).toContain("ipcRenderer.sendSync('db:saveMeshcoreMessagesSync'");
+    expect(INDEX_SOURCE).toContain('if (!db) return { ok: false, changes: 0 }');
+    expect(INDEX_SOURCE).toContain('event.returnValue = { ok: saved.ok, changes: saved.changes }');
+    expect(INDEX_SOURCE).toContain("ipcMain.handle(\n  'db:deleteUnresolvedMeshcoreRoomMessage'");
+    expect(PRELOAD_SOURCE).toContain("ipcRenderer.invoke('db:deleteUnresolvedMeshcoreRoomMessage'");
     expect(INDEX_SOURCE).toContain("ipcMain.handle('db:countNodeListRows'");
     expect(PRELOAD_SOURCE).toContain("ipcRenderer.invoke('db:countNodeListRows'");
   });
@@ -1253,6 +1257,26 @@ describe('Native crash observability (source contract)', () => {
     expect(INDEX_SOURCE).toContain('void flushLogBeforeQuit()');
     expect(INDEX_SOURCE).toContain('flushLogBeforeQuit()');
     expect(INDEX_SOURCE).toContain('will-quit userInitiated=');
+  });
+
+  it('closes SQLite in will-quit, after renderer beforeunload can drain', () => {
+    const shutdownStart = INDEX_SOURCE.indexOf('async function shutdownAppResources()');
+    const shutdownEnd = INDEX_SOURCE.indexOf('let powerSaveBlockerId', shutdownStart);
+    expect(shutdownStart).toBeGreaterThan(-1);
+    expect(shutdownEnd).toBeGreaterThan(shutdownStart);
+    expect(INDEX_SOURCE.slice(shutdownStart, shutdownEnd)).not.toContain('closeDatabase()');
+    const quitStart = INDEX_SOURCE.indexOf('async function quitMainProcess(');
+    const quitEnd = INDEX_SOURCE.indexOf('async function shutdownAppResources()', quitStart);
+    const quitBody = INDEX_SOURCE.slice(quitStart, quitEnd);
+    expect(quitBody).not.toContain('app.exit(0)');
+    expect(quitBody).toContain('app.quit()');
+    const willQuit = INDEX_SOURCE.indexOf("app.on('will-quit'");
+    const willEnd = INDEX_SOURCE.indexOf("app.on('window-all-closed'", willQuit);
+    const willBody = INDEX_SOURCE.slice(willQuit, willEnd);
+    const closeAt = willBody.indexOf('closeDatabase()');
+    const exitAt = willBody.indexOf('app.exit(0)');
+    expect(closeAt).toBeGreaterThan(-1);
+    expect(exitAt).toBeGreaterThan(closeAt);
   });
 });
 

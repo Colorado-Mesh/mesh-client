@@ -73,6 +73,7 @@ import {
   loadMeshtasticMqttManualChannelPsks,
   meshtasticMqttChannelKeyEntries,
   meshtasticMqttChannelKeyEntriesFromManual,
+  meshtasticOwnMqttPublishPlan,
   resolveMeshtasticMqttPublishFieldsForChannel,
   type ResolveMeshtasticMqttPublishOptions,
 } from '@/renderer/lib/meshtasticMqttPublish';
@@ -3828,9 +3829,14 @@ export function useMeshtasticRuntime() {
 
       // Determine initial MQTT display state (TransportManager will confirm/update asynchronously)
       const chCfg = channelConfigsRef.current.find((c) => c.index === channel);
-      const shouldUplink = !deviceRef.current
-        ? hasMqtt && from > 0 // MQTT-only: uplink when connected with a valid sender id
-        : !!(from > 0 && chCfg?.uplinkEnabled && hasMqtt);
+      const mqttPlan = meshtasticOwnMqttPublishPlan({
+        uplinkEnabled: Boolean(chCfg?.uplinkEnabled),
+        destination,
+      });
+      const shouldUplink = hasMqtt && from > 0 && mqttPlan.publish;
+      if (!deviceRef.current && !shouldUplink) {
+        throw new Error('Not connected');
+      }
 
       const msg: ChatMessage = enrichMeshtasticReplyPreviews(
         {
@@ -5193,6 +5199,17 @@ export function useMeshtasticRuntime() {
         return Promise.reject(new Error('Invalid reaction emoji'));
       }
 
+      const reactionMqttPlan = meshtasticOwnMqttPublishPlan({
+        uplinkEnabled: Boolean(
+          channelConfigsRef.current.find((c) => c.index === channel)?.uplinkEnabled,
+        ),
+        destination: BROADCAST_ADDR,
+      });
+      // MQTT-only reactions follow the same uplink rule as chat: no publish when uplink is off.
+      if (!deviceRef.current && hasMqtt && !reactionMqttPlan.publish) {
+        return Promise.reject(new Error('No MQTT channel configured for reaction'));
+      }
+
       const msg: ChatMessage = {
         sender_id: from,
         sender_name: getNodeName(from),
@@ -5277,6 +5294,7 @@ export function useMeshtasticRuntime() {
             emoji: MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG,
             replyId: wireReplyId,
             publishJsonMirror: reactionMqtt.publishJsonMirror,
+            primaryOnly: reactionMqttPlan.primaryOnly,
           })
           .then((packetId) => {
             isDuplicate(from, packetId);

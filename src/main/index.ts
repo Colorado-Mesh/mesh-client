@@ -115,7 +115,7 @@ import {
   formatChatExportLinesWithTotalCap,
 } from './chatExportFormat';
 import { outboxIdentityIdForInsert } from './chatOutboxIdentity';
-import { countNodeListRows } from './countNodeListRows';
+import { countNodeListRows, readMeshtasticListableNodesPage } from './countNodeListRows';
 import { showCrashReportDialog } from './crash-report-dialog';
 import {
   addContactToGroup,
@@ -136,6 +136,7 @@ import {
   deleteMeshcorePathHistoryForNode,
   deleteNodesBySource,
   deleteNodesWithoutLongname,
+  deleteUnresolvedMeshcoreRoomMessageOn,
   exportDatabase,
   forgetMeshcoreContactAdvertOn,
   getAllMeshcoreHopHistoryRows,
@@ -685,7 +686,9 @@ async function quitMainProcess(opts: { relaunch?: boolean } = {}): Promise<void>
     tray?.destroy();
     tray = null;
     if (opts.relaunch) relaunchMainApp();
-    app.exit(0);
+    // Close windows so renderer beforeunload can drain pending writes while SQLite is still open.
+    // will-quit closes the database. app.exit() would skip that drain.
+    app.quit();
   } catch (err) {
     console.error(
       'mcL0041 [main] quitMainProcess failed:',
@@ -696,7 +699,7 @@ async function quitMainProcess(opts: { relaunch?: boolean } = {}): Promise<void>
   }
 }
 
-/** Stop network services, flush logs, and close SQLite before process exit. */
+/** Stop network services and flush logs. SQLite stays open until will-quit. */
 async function shutdownAppResources(): Promise<void> {
   if (shutdownDone) return;
   isQuitting = true;
@@ -739,7 +742,6 @@ async function shutdownAppResources(): Promise<void> {
     ); // log-injection-ok internal library error during cleanup
   }
   await flushLogBeforeQuit();
-  closeDatabase();
   shutdownDone = true;
 }
 
@@ -5028,15 +5030,13 @@ ipcMain.handle('db:getNodes', (event, limit?: unknown) => {
     const db = getDbForIpc('db:getNodes');
     if (!db) return [];
     if (limit === undefined) {
-      return db.prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC').all();
+      return db.prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC, node_id DESC').all();
     }
     const safeLimit = clampQueryLimit(limit, {
       default: IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
       max: IDENTITY_HYDRATION_NODE_LIMIT_MAX,
     });
-    return db
-      .prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC LIMIT @limit')
-      .all({ limit: safeLimit });
+    return readMeshtasticListableNodesPage(db, safeLimit);
   } catch (err) {
     finishDbIpcHandler('db:getNodes', err);
   }
@@ -6610,7 +6610,7 @@ ipcMain.handle('db:saveMeshcoreMessage', (event, message) => {
 function saveMeshcoreMessagesBatchIpc(
   messages: unknown,
   channel: 'db:saveMeshcoreMessages' | 'db:saveMeshcoreMessagesSync',
-): { changes: number } {
+): { ok: boolean; changes: number } {
   if (!Array.isArray(messages)) {
     throw new Error(`${channel}: messages must be an array`);
   }
@@ -6618,13 +6618,15 @@ function saveMeshcoreMessagesBatchIpc(
     throw new Error(`${channel}: array exceeds ${MAX_SAVE_MESHCORE_MESSAGES_BATCH} rows`);
   }
   const db = getDbForIpc(channel);
-  if (!db) return { changes: 0 };
+  // A missing database is a failed save. A finished INSERT OR IGNORE is ok with changes 0.
+  if (!db) return { ok: false, changes: 0 };
   const rowParams: Parameters<typeof persistMeshcoreMessagesBatch>[1] = [];
   for (const message of messages) {
     validateSaveMeshcoreMessage(message);
     rowParams.push(buildMeshcoreMessageRowParams(message));
   }
-  return persistMeshcoreMessagesBatch(db, rowParams);
+  const saved = persistMeshcoreMessagesBatch(db, rowParams);
+  return { ok: true, changes: saved.changes };
 }
 
 ipcMain.handle('db:saveMeshcoreMessages', (event, messages) => {
@@ -6639,19 +6641,64 @@ ipcMain.handle('db:saveMeshcoreMessages', (event, messages) => {
 /** Sync drain for renderer pagehide/beforeunload — one slice per call (≤200 rows). */
 ipcMain.on('db:saveMeshcoreMessagesSync', (event, messages) => {
   if (!validateIpcSender(event)) {
-    event.returnValue = { changes: 0 };
+    event.returnValue = { ok: false, changes: 0 };
     return;
   }
   try {
-    event.returnValue = saveMeshcoreMessagesBatchIpc(messages, 'db:saveMeshcoreMessagesSync');
+    const saved = saveMeshcoreMessagesBatchIpc(messages, 'db:saveMeshcoreMessagesSync');
+    event.returnValue = { ok: saved.ok, changes: saved.changes };
   } catch (err) {
     console.warn(
       'mcL1569 [db:saveMeshcoreMessagesSync] ' +
         sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
     );
-    event.returnValue = { changes: 0 };
+    event.returnValue = { ok: false, changes: 0 };
   }
 });
+
+ipcMain.handle(
+  'db:deleteUnresolvedMeshcoreRoomMessage',
+  (event, identityId: unknown, key: unknown) => {
+    if (!validateIpcSender(event)) {
+      throw new Error('db:deleteUnresolvedMeshcoreRoomMessage: unauthorized sender');
+    }
+    try {
+      const db = getDbForIpc('db:deleteUnresolvedMeshcoreRoomMessage');
+      if (!db) return { changes: 0 };
+      if (key == null || typeof key !== 'object') {
+        throw new Error('db:deleteUnresolvedMeshcoreRoomMessage: invalid key');
+      }
+      const rec = key as Record<string, unknown>;
+      const roomServerId = rec.roomServerId;
+      const timestamp = rec.timestamp;
+      const payload = rec.payload;
+      if (
+        typeof roomServerId !== 'number' ||
+        !Number.isInteger(roomServerId) ||
+        roomServerId <= 0
+      ) {
+        throw new Error('db:deleteUnresolvedMeshcoreRoomMessage: invalid roomServerId');
+      }
+      if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) {
+        throw new Error('db:deleteUnresolvedMeshcoreRoomMessage: invalid timestamp');
+      }
+      if (typeof payload !== 'string' || payload.length > MAX_PAYLOAD_LENGTH) {
+        throw new Error('db:deleteUnresolvedMeshcoreRoomMessage: invalid payload');
+      }
+      const identity = resolvePersistedMtMcIdentityId(
+        identityId,
+        'db:deleteUnresolvedMeshcoreRoomMessage',
+      );
+      return deleteUnresolvedMeshcoreRoomMessageOn(db, identity, {
+        roomServerId,
+        timestamp,
+        payload,
+      });
+    } catch (err) {
+      finishDbIpcHandler('db:deleteUnresolvedMeshcoreRoomMessage', err);
+    }
+  },
+);
 
 ipcMain.handle('db:saveMeshcoreContact', (event, contact) => {
   if (!validateIpcSender(event)) throw new Error('db:saveMeshcoreContact: unauthorized sender');
@@ -8686,6 +8733,8 @@ app.on('will-quit', (event) => {
     console.debug(
       `[main] will-quit userInitiated=${isQuitting} shutdownDone=${shutdownDone} uptimeSec=${Math.floor(process.uptime())}`,
     );
+    // beforeunload has already run, so the renderer sync drain saw an open database.
+    closeDatabase();
     await Promise.race([
       flushLogBeforeQuit(),
       new Promise<void>((resolve) => {

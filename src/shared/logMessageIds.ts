@@ -1595,6 +1595,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1593: 'src/renderer/components/DeviceBackupRestoreWizard.tsx:importApply',
   mcL1594: 'src/renderer/components/DeviceBackupRestoreWizard.tsx:importPick',
   mcL1595: 'src/renderer/components/AdminPanelDeviceSecuritySections.tsx:restoreLocalKeys',
+  mcL1596: 'src/renderer/lib/ingest/coalescedMeshcoreMessageWrites.ts:retract',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

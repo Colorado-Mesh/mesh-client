@@ -10,20 +10,50 @@ import { mtMcIdentityMatchSql } from './mtMcIdentityDb';
 
 export type NodeListCountProtocol = 'meshtastic' | 'meshcore';
 
-/**
- * Meshtastic Node Database ignores MeshCore contact-type labels that were
- * incorrectly persisted via `db.saveNode` (same filter as
- * `buildMeshtasticNodeMapFromDbRows`).
- */
-export function countMeshtasticListableNodes(db: NodeSqliteDB): number {
+/** Rows the Meshtastic node list can show. Excludes MeshCore contact-type `hw_model` labels. */
+function meshtasticListableHwModelSql(): { sql: string; binds: readonly string[] } {
   const placeholders = MESHCORE_CONTACT_HW_LABELS.map(() => '?').join(', ');
-  const row = db
-    .prepareOnce(
-      `SELECT COUNT(*) AS count FROM nodes
-       WHERE hw_model IS NULL OR TRIM(hw_model) = '' OR hw_model NOT IN (${placeholders})`,
-    )
-    .get(...MESHCORE_CONTACT_HW_LABELS) as { count: number } | undefined;
+  return {
+    sql: `(hw_model IS NULL OR TRIM(hw_model) = '' OR hw_model NOT IN (${placeholders}))`,
+    binds: MESHCORE_CONTACT_HW_LABELS,
+  };
+}
+
+export function countMeshtasticListableNodes(db: NodeSqliteDB): number {
+  const { sql, binds } = meshtasticListableHwModelSql();
+  const row = db.prepareOnce(`SELECT COUNT(*) AS count FROM nodes WHERE ${sql}`).get(...binds) as
+    { count: number } | undefined;
   return typeof row?.count === 'number' ? row.count : 0;
+}
+
+/**
+ * Newest listable Meshtastic nodes, plus any older favorited listable row the page missed.
+ * MeshCore contact-type labels are excluded here so they cannot fill the LIMIT and hide real nodes.
+ */
+/**
+ * Listable rows stored with `source = 'meshcore'` (hop/position overlay), excluding
+ * Chat/Repeater/Room/Sensor labels. Used by the Meshtastic cold snapshot only.
+ */
+export function readListableMeshcoreSourceNodes(db: NodeSqliteDB): unknown[] {
+  const { sql, binds } = meshtasticListableHwModelSql();
+  return db.prepareOnce(`SELECT * FROM nodes WHERE source = 'meshcore' AND ${sql}`).all(...binds);
+}
+
+export function readMeshtasticListableNodesPage(db: NodeSqliteDB, limit: number): unknown[] {
+  const { sql, binds } = meshtasticListableHwModelSql();
+  const recent = db
+    .prepareOnce(`SELECT * FROM nodes WHERE ${sql} ORDER BY last_heard DESC, node_id DESC LIMIT ?`)
+    .all(...binds, limit) as { node_id: number }[];
+  const favorites = db
+    .prepareOnce(`SELECT * FROM nodes WHERE COALESCE(favorited, 0) = 1 AND ${sql}`)
+    .all(...binds) as { node_id: number }[];
+  if (favorites.length === 0) return recent;
+  const recentIds = new Set(recent.map((row) => row.node_id));
+  const out: { node_id: number }[] = [...recent];
+  for (const row of favorites) {
+    if (!recentIds.has(row.node_id)) out.push(row);
+  }
+  return out;
 }
 
 /** MeshCore Contacts list is driven by `meshcore_contacts`, not the shared nodes table. */

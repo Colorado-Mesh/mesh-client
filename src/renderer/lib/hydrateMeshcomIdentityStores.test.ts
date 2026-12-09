@@ -10,10 +10,21 @@ import {
   mergeMeshcomHydrateMessageRecords,
   rowsToMessageRecords,
 } from './hydrateMeshcomIdentityStores';
+import type { IdentityHydrationGate } from './identityHydrationCoordinator';
 import { clearMeshcomCallRegistry, meshcomCallForNodeId } from './meshcom/meshcomCallRegistry';
 import { callsignToNodeId } from './meshcom/meshcomCallsign';
 import { OFFLINE_MESHCOM_IDENTITY_ID } from './offlineProtocolIdentities';
 import { messageRecordToChatMessage } from './storeRecordAdapters';
+
+function alwaysCurrent(): IdentityHydrationGate {
+  const yes = function yes(): boolean {
+    return true;
+  };
+  const gate = yes as IdentityHydrationGate;
+  gate.nodes = yes;
+  gate.messages = yes;
+  return gate;
+}
 
 describe('hydrateMeshcomIdentity', () => {
   beforeEach(() => {
@@ -45,7 +56,7 @@ describe('hydrateMeshcomIdentity', () => {
       },
     ]);
 
-    await hydrateMeshcomIdentity(sessionId, {}, () => true);
+    await hydrateMeshcomIdentity(sessionId, {}, alwaysCurrent());
 
     expect(window.electronAPI.db.rebindMeshcomIdentity).toHaveBeenCalledWith(
       sessionId,
@@ -71,7 +82,7 @@ describe('hydrateMeshcomIdentity', () => {
 
   it('consolidates orphaned id-* rows into offline before hydrate', async () => {
     vi.mocked(window.electronAPI.db.getMeshcomMessages).mockResolvedValue([]);
-    await hydrateMeshcomIdentity(OFFLINE_MESHCOM_IDENTITY_ID, { nodes: false }, () => true);
+    await hydrateMeshcomIdentity(OFFLINE_MESHCOM_IDENTITY_ID, { nodes: false }, alwaysCurrent());
     expect(window.electronAPI.db.rebindMeshcomIdentity).toHaveBeenCalledWith(
       '*',
       OFFLINE_MESHCOM_IDENTITY_ID,
@@ -112,7 +123,11 @@ describe('hydrateMeshcomIdentity', () => {
       ]);
     vi.mocked(window.electronAPI.db.getMeshcomContacts).mockResolvedValue([]);
 
-    await hydrateMeshcomIdentity(sessionId, { nodes: false, messagesMode: 'replace' }, () => true);
+    await hydrateMeshcomIdentity(
+      sessionId,
+      { nodes: false, messagesMode: 'replace' },
+      alwaysCurrent(),
+    );
 
     expect(window.electronAPI.db.getMeshcomMessages).toHaveBeenCalledWith(
       OFFLINE_MESHCOM_IDENTITY_ID,
@@ -162,7 +177,7 @@ describe('hydrateMeshcomIdentity', () => {
       ]);
     vi.mocked(window.electronAPI.db.getMeshcomContacts).mockResolvedValue([]);
 
-    await hydrateMeshcomIdentity(sessionId, { nodes: false }, () => true);
+    await hydrateMeshcomIdentity(sessionId, { nodes: false }, alwaysCurrent());
 
     const bucket = useMessageStore.getState().messages[sessionId];
     expect(bucket).toBeDefined();
@@ -260,7 +275,7 @@ describe('hydrateMeshcomIdentity', () => {
       { callsign: call, node_id: nodeId, last_heard: 100 },
     ]);
 
-    await hydrateMeshcomIdentity(OFFLINE_MESHCOM_IDENTITY_ID, { messages: false }, () => true);
+    await hydrateMeshcomIdentity(OFFLINE_MESHCOM_IDENTITY_ID, { messages: false }, alwaysCurrent());
 
     expect(meshcomCallForNodeId(nodeId)).toBe(call);
     const nodes = useNodeStore.getState().nodes[OFFLINE_MESHCOM_IDENTITY_ID];
@@ -295,7 +310,7 @@ describe('hydrateMeshcomIdentity', () => {
       { callsign: call, node_id: nodeId, last_heard: 100 },
     ]);
 
-    await hydrateMeshcomIdentity(OFFLINE_MESHCOM_IDENTITY_ID, {}, () => true);
+    await hydrateMeshcomIdentity(OFFLINE_MESHCOM_IDENTITY_ID, {}, alwaysCurrent());
 
     expect(meshcomCallForNodeId(nodeId)).toBe(call);
     const nodes = useNodeStore.getState().nodes[OFFLINE_MESHCOM_IDENTITY_ID];

@@ -2,24 +2,51 @@ import type { IdentityId, MeshProtocol } from './types';
 
 type HydrationKey = `${MeshProtocol}:${IdentityId}`;
 
-const hydrationGeneration = new Map<HydrationKey, number>();
+const nodeHydrationGeneration = new Map<HydrationKey, number>();
+const messageHydrationGeneration = new Map<HydrationKey, number>();
 
 function hydrationKey(protocol: MeshProtocol, identityId: IdentityId): HydrationKey {
   return `${protocol}:${identityId}`;
 }
 
 /**
+ * Gate for one hydration pass. Callable form is true only while every slice this pass
+ * started is still the latest. `nodes` and `messages` are independent, so a nodes-only
+ * load (Load older) does not drop a startup pass that is still applying messages.
+ */
+export interface IdentityHydrationGate {
+  (): boolean;
+  nodes: () => boolean;
+  messages: () => boolean;
+}
+
+/**
  * Marks the start of a hydration pass for protocol+identity. Returns `isCurrent` to drop
  * stale results when a newer hydration supersedes this one (overlapping App/runtime calls).
+ * Omit a slice (`nodes: false` or `messages: false`) to leave that generation untouched.
  */
 export function beginIdentityHydration(
   protocol: MeshProtocol,
   identityId: IdentityId,
-): () => boolean {
+  parts: { nodes?: boolean; messages?: boolean } = {},
+): IdentityHydrationGate {
   const key = hydrationKey(protocol, identityId);
-  const next = (hydrationGeneration.get(key) ?? 0) + 1;
-  hydrationGeneration.set(key, next);
-  return () => hydrationGeneration.get(key) === next;
+  const touchNodes = parts.nodes !== false;
+  const touchMessages = parts.messages !== false;
+  if (touchNodes) {
+    nodeHydrationGeneration.set(key, (nodeHydrationGeneration.get(key) ?? 0) + 1);
+  }
+  if (touchMessages) {
+    messageHydrationGeneration.set(key, (messageHydrationGeneration.get(key) ?? 0) + 1);
+  }
+  const nodeToken = nodeHydrationGeneration.get(key) ?? 0;
+  const messageToken = messageHydrationGeneration.get(key) ?? 0;
+  const nodes = () => (nodeHydrationGeneration.get(key) ?? 0) === nodeToken;
+  const messages = () => (messageHydrationGeneration.get(key) ?? 0) === messageToken;
+  const gate = (() => nodes() && messages()) as IdentityHydrationGate;
+  gate.nodes = nodes;
+  gate.messages = messages;
+  return gate;
 }
 
 /** True when a deferred nodes DB refresh still belongs to the session that started it. */
@@ -32,5 +59,6 @@ export function sameIdentityRefreshSession(
 
 /** Test-only reset. */
 export function resetIdentityHydrationCoordinatorForTests(): void {
-  hydrationGeneration.clear();
+  nodeHydrationGeneration.clear();
+  messageHydrationGeneration.clear();
 }
