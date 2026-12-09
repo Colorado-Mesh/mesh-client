@@ -319,10 +319,10 @@ sudo dnf install flatpak flatpak-builder elfutils
 
 ```bash
 flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-flatpak install --user -y flathub org.freedesktop.Platform//24.08
-flatpak install --user -y flathub org.freedesktop.Sdk//24.08
-flatpak install --user -y flathub org.freedesktop.Sdk.Extension.node22//24.08
-flatpak install --user -y flathub org.electronjs.Electron2.BaseApp//24.08
+flatpak install --user -y flathub org.freedesktop.Platform//26.08
+flatpak install --user -y flathub org.freedesktop.Sdk//26.08
+flatpak install --user -y flathub org.freedesktop.Sdk.Extension.node22//26.08
+flatpak install --user -y flathub org.electronjs.Electron2.BaseApp//26.08
 ```
 
 **3. Generate offline pnpm sources** (re-run whenever `pnpm-lock.yaml` changes)

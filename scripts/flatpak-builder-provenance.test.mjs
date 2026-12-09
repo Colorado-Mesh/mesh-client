@@ -65,7 +65,7 @@ function verifiedResult(overrides = {}) {
 describe('Flatpak builder provenance', () => {
   it('pins the reviewed multi-architecture OCI index', () => {
     expect(FLATPAK_BUILDER_IMAGE).toBe(
-      'ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-24.08@sha256:66eb59fd5d923833e8e4142f60e542156aad4b8b1d5db38149d814c659e274bc',
+      'ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08@sha256:4af4be9319276c61228212d1c712c8492e8825def18db7bdd5a88af51bb78e60',
     );
   });
 
@@ -97,7 +97,7 @@ describe('Flatpak builder provenance', () => {
     expect(() =>
       createFlatpakBuilderPredicate({
         sourceSha: SOURCE_SHA,
-        builderImage: 'ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-24.08',
+        builderImage: 'ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08',
       }),
     ).toThrow(/unexpected Flatpak builder image/);
     expect(() =>

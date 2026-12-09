@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   appendCodeqlWorkflowTestIfNeeded,
   appendFlakeStackPinsTestIfNeeded,
+  appendFlatpakWorkflowTestsIfNeeded,
   appendServiceAnnouncementFeedTestIfNeeded,
   appendSettingsSearchEntriesLoaderTestIfNeeded,
   appendSettingsSearchGuardTestsIfNeeded,
@@ -14,6 +15,7 @@ import {
   CODEQL_WORKFLOW_TEST_PATH,
   expandWithSiblingTests,
   FLAKE_STACK_PINS_TEST_PATH,
+  FLATPAK_WORKFLOW_TEST_PATHS,
   isForceFullSuitePath,
   isManifestOnlyCommit,
   pickProjects,
@@ -240,6 +242,36 @@ describe('precommit-tests CodeQL workflow contract', () => {
         [CODEQL_WORKFLOW_TEST_PATH, 'scripts/a.test.mjs'],
       ),
     ).toEqual(['scripts/a.test.mjs', CODEQL_WORKFLOW_TEST_PATH]);
+  });
+});
+
+describe('precommit-tests Flatpak workflow contracts', () => {
+  it('runs the Flatpak contract tests when flatpak.yaml is staged', () => {
+    expect(appendFlatpakWorkflowTestsIfNeeded(['.github/workflows/flatpak.yaml'], [])).toEqual(
+      [...FLATPAK_WORKFLOW_TEST_PATHS].sort(),
+    );
+    expect(appendFlatpakWorkflowTestsIfNeeded(['.github\\workflows\\flatpak.yaml'], [])).toEqual(
+      [...FLATPAK_WORKFLOW_TEST_PATHS].sort(),
+    );
+  });
+
+  it('plans the Flatpak contract tests for a workflow-only commit', () => {
+    const plan = planPrecommitTests(['.github/workflows/flatpak.yaml']);
+    expect(plan.mode).toBe('related');
+    for (const testPath of FLATPAK_WORKFLOW_TEST_PATHS) {
+      expect(plan.relatedPaths).toContain(testPath);
+    }
+    expect(plan.projects).toEqual(['main']);
+  });
+
+  it('leaves unrelated paths and existing related tests alone', () => {
+    expect(appendFlatpakWorkflowTestsIfNeeded(['README.md'], [])).toEqual([]);
+    expect(
+      appendFlatpakWorkflowTestsIfNeeded(
+        ['.github/workflows/flatpak.yaml'],
+        ['scripts/a.test.mjs', FLATPAK_WORKFLOW_TEST_PATHS[0]],
+      ),
+    ).toEqual(['scripts/a.test.mjs', ...FLATPAK_WORKFLOW_TEST_PATHS].sort());
   });
 });
 
