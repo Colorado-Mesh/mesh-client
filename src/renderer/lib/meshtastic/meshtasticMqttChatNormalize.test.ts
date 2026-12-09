@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { normalizeMeshtasticMqttChatMessage } from './meshtasticMqttChatNormalize';
+import {
+  meshtasticMqttOwnNodeIds,
+  ownNodeNumsForPublicKey,
+} from '@/renderer/lib/meshtasticMqttIdentity';
+
+import {
+  isMeshtasticMqttThirdPartyDm,
+  normalizeMeshtasticMqttChatMessage,
+} from './meshtasticMqttChatNormalize';
 
 describe('normalizeMeshtasticMqttChatMessage', () => {
   it('normalizes broadcast to as undefined', () => {
@@ -47,5 +55,50 @@ describe('normalizeMeshtasticMqttChatMessage', () => {
     );
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe('isMeshtasticMqttThirdPartyDm', () => {
+  const ownIds = [0x11111111, 0x22222222];
+
+  it('returns false for public channel broadcasts (to === undefined)', () => {
+    expect(isMeshtasticMqttThirdPartyDm({ sender_id: 0x33333333, to: undefined }, ownIds)).toBe(
+      false,
+    );
+  });
+
+  it('returns false for DMs addressed to one of our own node IDs', () => {
+    expect(isMeshtasticMqttThirdPartyDm({ sender_id: 0x33333333, to: 0x11111111 }, ownIds)).toBe(
+      false,
+    );
+  });
+
+  it('returns false for our own outbound DM echoes', () => {
+    expect(isMeshtasticMqttThirdPartyDm({ sender_id: 0x22222222, to: 0x33333333 }, ownIds)).toBe(
+      false,
+    );
+  });
+
+  it('returns true for third-party DMs between strangers', () => {
+    expect(isMeshtasticMqttThirdPartyDm({ sender_id: 0x33333333, to: 0x44444444 }, ownIds)).toBe(
+      true,
+    );
+  });
+
+  it('retains DMs addressed to historical renumbered own-node IDs for the same public key', () => {
+    const selfPubKey = 'aa'.repeat(32);
+    const historicalOwnId = 0x55555555;
+    const expandedOwnIds = meshtasticMqttOwnNodeIds(
+      0x11111111,
+      0x22222222,
+      0x11111111,
+      ownNodeNumsForPublicKey({ [selfPubKey]: [0x11111111, historicalOwnId] }, selfPubKey),
+    );
+    expect(
+      isMeshtasticMqttThirdPartyDm({ sender_id: 0x33333333, to: historicalOwnId }, expandedOwnIds),
+    ).toBe(false);
+    expect(
+      isMeshtasticMqttThirdPartyDm({ sender_id: 0x33333333, to: 0x44444444 }, expandedOwnIds),
+    ).toBe(true);
   });
 });

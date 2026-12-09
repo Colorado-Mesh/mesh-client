@@ -78,6 +78,11 @@ const unsupported = (op: string) => {
 
 /** How long sendMessage waits for a KISS TX_RESULT before failing the promise. */
 const MESHCOM_KISS_TX_ACK_TIMEOUT_MS = 8 * MS_PER_SECOND;
+/**
+ * Short bounded debounce before flushing KISS DATA when no RX_META follows (e.g. `--kiss meta off`).
+ * Keeps normal DATA+RX_META pairing intact while ensuring solitary frames/ACKs never stall.
+ */
+export const MESHCOM_KISS_PENDING_DATA_FLUSH_MS = 100;
 
 /** Drop inbound text that matches a recent outbound inject (EXTUDP/serial/BLE/KISS TX echo). */
 const MESHCOM_TX_ECHO_TTL_MS = 5 * MS_PER_SECOND;
@@ -139,6 +144,12 @@ export interface MeshComDeviceHandle {
       timer: ReturnType<typeof setTimeout>;
     }
   >;
+  /** Serializes outbound KISS TX frames so only one TX_RESULT waiter is in flight at a time. */
+  kissTxChain?: Promise<void>;
+  /** Set on disconnect/destroy/ambiguous KISS TX timeout so queued sends fail fast. */
+  closed?: boolean;
+  /** Set when subscribe's teardown retires this handle (e.g. superseded open on a shared TCP socket). */
+  retired?: boolean;
   /** BLE `{HELLO}` / `--info` settings accumulator (mutated by subscribe). */
   deviceSettings: MeshcomDeviceSettingsAccum;
   /** Resolvers waiting for BLE `CONFFIN` (or serial collect finish). */
@@ -1092,8 +1103,9 @@ function emitKissEvents(
       const { status, msgId } = event.result;
       // Firmware: 0x01 = accepted (+ msg_id); other codes = reject / fail (msg_id often omitted).
       const isAck = status === 0x01;
-      const waiterKeys = [...handle.kissTxWaiters.keys()];
-      const settleKey = waiterKeys.length === 1 ? waiterKeys[0] : undefined;
+      // FIFO correlation: Map preserves insertion order, so always settle the oldest pending waiter
+      // (outbound KISS writes are also serialized via kissTxChain).
+      const settleKey = handle.kissTxWaiters.keys().next().value;
       if (settleKey != null) {
         // Local TX accept/reject only — not peer delivery. Do not emit routing_ack
         // (that would settle DMs without an authenticated peer receipt).
@@ -1274,6 +1286,7 @@ export const meshcomProtocol: Protocol = {
       firmwareMsgSeq: 1,
       firmwareGwIdPrefix: null,
       kissTxWaiters: new Map(),
+      closed: false,
       deviceSettings: emptyMeshcomDeviceSettingsAccum(),
       deviceSettingsWaiters: [],
       mheardInFlight: null,
@@ -1284,6 +1297,7 @@ export const meshcomProtocol: Protocol = {
   async destroyDevice(handle: unknown): Promise<void> {
     const device = handle as MeshComDeviceHandle | null;
     if (!device) return;
+    device.closed = true;
     clearKissTxWaiters(device);
     device.kissSession?.reset();
     await device.connection.close();
@@ -1291,7 +1305,17 @@ export const meshcomProtocol: Protocol = {
 
   subscribe(handle: unknown, emit: (event: DomainEvent) => void): () => void {
     const device = handle as MeshComDeviceHandle;
+    device.retired = false;
     const serialLines = new MeshcomSerialLineBuffer();
+    let kissPendingFlushTimer: ReturnType<typeof setTimeout> | null = null;
+    let kissPendingFlushDataId: number | null = null;
+    const clearKissPendingFlushTimer = (): void => {
+      if (kissPendingFlushTimer != null) {
+        clearTimeout(kissPendingFlushTimer);
+        kissPendingFlushTimer = null;
+      }
+      kissPendingFlushDataId = null;
+    };
     const ingestTextOrJson = (text: string): void => {
       const trimmed = text.trim();
       if (!trimmed) return;
@@ -1322,6 +1346,19 @@ export const meshcomProtocol: Protocol = {
         if (device.transport === 'tcp' && device.kissSession) {
           const events = device.kissSession.pushBytes(bytes);
           emitKissEvents(device, events, emit);
+          const pendingId = device.kissSession.pendingDataId;
+          if (pendingId === null) {
+            clearKissPendingFlushTimer();
+          } else if (pendingId !== kissPendingFlushDataId) {
+            clearKissPendingFlushTimer();
+            kissPendingFlushDataId = pendingId;
+            kissPendingFlushTimer = setTimeout(() => {
+              kissPendingFlushTimer = null;
+              kissPendingFlushDataId = null;
+              if (!device.kissSession) return;
+              emitKissEvents(device, device.kissSession.flush(), emit);
+            }, MESHCOM_KISS_PENDING_DATA_FLUSH_MS);
+          }
           return;
         }
         if (device.transport === 'serial' || device.transport === 'netconsole') {
@@ -1356,6 +1393,8 @@ export const meshcomProtocol: Protocol = {
       }
     };
     const onDisconnected = (): void => {
+      device.closed = true;
+      clearKissPendingFlushTimer();
       if (device.kissSession) {
         emitKissEvents(device, device.kissSession.flush(), emit);
       }
@@ -1366,6 +1405,9 @@ export const meshcomProtocol: Protocol = {
     device.connection.onData = onData;
     device.connection.onDisconnected = onDisconnected;
     return () => {
+      device.retired = true;
+      clearKissPendingFlushTimer();
+      clearKissTxWaiters(device);
       device.connection.onData = null;
       device.connection.onDisconnected = null;
       // Drop this open's IPC subscriptions and queued bytes. close() is what
@@ -1409,42 +1451,71 @@ export const meshcomProtocol: Protocol = {
       if (!operator) {
         throw new Error('meshcom KISS sendMessage: operatorCallsign not set');
       }
-      const msgNumber = device.nextMsgNumber++;
-      const frame = buildMeshcomKissTxMessage({
-        operatorCallsign: operator,
-        destination: dst,
-        text,
-        msgNumber,
-      });
-      const ackPromise = new Promise<number>((resolve, reject) => {
-        const timer = setTimeout(() => {
-          device.kissTxWaiters.delete(msgNumber);
-          reject(new Error('KISS TX timeout'));
-        }, MESHCOM_KISS_TX_ACK_TIMEOUT_MS);
-        device.kissTxWaiters.set(msgNumber, {
-          resolve: (firmwareMsgId?: number) => {
-            resolve(firmwareMsgId != null && firmwareMsgId > 0 ? firmwareMsgId >>> 0 : msgNumber);
-          },
-          reject,
-          timer,
+      const runSerialized = async (): Promise<SendResult> => {
+        if (device.closed || device.retired) {
+          throw new Error('MeshCom connection closed');
+        }
+        const msgNumber = device.nextMsgNumber++;
+        const frame = buildMeshcomKissTxMessage({
+          operatorCallsign: operator,
+          destination: dst,
+          text,
+          msgNumber,
         });
+        const ackPromise = new Promise<number>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            device.kissTxWaiters.delete(msgNumber);
+            // Ambiguous timeout: firmware may still emit a late TX_RESULT for this frame.
+            // Never advance the FIFO onto queued sends on a desynchronized KISS stream —
+            // close the handle and transport so reconnect establishes a clean session.
+            device.closed = true;
+            clearKissTxWaiters(device);
+            void device.connection.close().catch((closeErr: unknown) => {
+              console.debug(
+                '[MeshComProtocol] KISS TX timeout close:',
+                closeErr instanceof Error ? closeErr.message : String(closeErr),
+              );
+            });
+            reject(new Error('KISS TX timeout'));
+          }, MESHCOM_KISS_TX_ACK_TIMEOUT_MS);
+          device.kissTxWaiters.set(msgNumber, {
+            resolve: (firmwareMsgId?: number) => {
+              resolve(firmwareMsgId != null && firmwareMsgId > 0 ? firmwareMsgId >>> 0 : msgNumber);
+            },
+            reject,
+            timer,
+          });
+        });
+        try {
+          await device.connection.write(frame);
+          const packetId = await ackPromise;
+          if (packetId > 0) {
+            noteLocalMeshcomFirmwareMsgId(device, packetId);
+          }
+          noteRecentOutbound(device, dst, text);
+          return { packetId };
+        } catch (err) {
+          const pending = device.kissTxWaiters.get(msgNumber);
+          if (pending) {
+            device.kissTxWaiters.delete(msgNumber);
+            clearTimeout(pending.timer);
+          }
+          throw err;
+        }
+      };
+      const prev = device.kissTxChain;
+      const resultPromise = prev ? prev.then(runSerialized, runSerialized) : runSerialized();
+      const tail = resultPromise.then(
+        () => undefined,
+        () => undefined,
+      );
+      device.kissTxChain = tail;
+      void tail.finally(() => {
+        if (device.kissTxChain === tail) {
+          device.kissTxChain = undefined;
+        }
       });
-      try {
-        await device.connection.write(frame);
-        const packetId = await ackPromise;
-        if (packetId > 0) {
-          noteLocalMeshcomFirmwareMsgId(device, packetId);
-        }
-        noteRecentOutbound(device, dst, text);
-        return { packetId };
-      } catch (err) {
-        const pending = device.kissTxWaiters.get(msgNumber);
-        if (pending) {
-          device.kissTxWaiters.delete(msgNumber);
-          clearTimeout(pending.timer);
-        }
-        throw err;
-      }
+      return await resultPromise;
     }
 
     if (device.transport === 'serial' || device.transport === 'netconsole') {

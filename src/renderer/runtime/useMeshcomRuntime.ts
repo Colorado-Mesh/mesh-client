@@ -1118,8 +1118,13 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         });
       },
       setDisconnectedUi: () => {
-        setState((s) => ({ ...s, status: 'disconnected', connectionLoss: true }));
-        setConnection(resolveIdentityId(), { status: 'disconnected', connectionLoss: true });
+        setState((s) =>
+          s.status === 'reconnecting' ? { ...s, status: 'disconnected', connectionLoss: true } : s,
+        );
+        const id = resolveIdentityId();
+        if (getConnection(id)?.status === 'reconnecting') {
+          setConnection(id, { status: 'disconnected', connectionLoss: true });
+        }
       },
       // USB radio re-enumerated mid-backoff: run the attempt now instead of waiting it out.
       onBackoffStart: ({ params, wake }) =>
@@ -1209,7 +1214,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         // Preserve attempt budget — prepareRfConnect without this resets to 0 and cancels the
         // reconnect controller (reconnect storm on Windows Web Serial).
         await prepareRfConnect(params.rfType, { preserveReconnectState: true });
-        if (rfOpenGenerationRef.current !== generation) {
+        if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
           throw new Error('MeshCom reconnect superseded before open');
         }
         // Retire the lost slot before opening a replacement: BLE so HELLO/connectGatt is not racing
@@ -1224,12 +1229,12 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
               console.debug('[useMeshcomRuntime] lost RF slot retire ' + errLikeToLogString(e));
             });
           }
-          if (rfOpenGenerationRef.current !== generation) {
+          if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
             throw new Error('MeshCom reconnect superseded before open');
           }
         }
         const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
-        if (rfOpenGenerationRef.current !== generation) {
+        if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
           throw new Error('MeshCom reconnect superseded before open');
         }
         const openTransport = (blePeripheralId?: string) =>

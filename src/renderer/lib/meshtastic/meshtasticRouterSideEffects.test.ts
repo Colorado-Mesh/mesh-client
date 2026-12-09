@@ -292,4 +292,143 @@ describe('attachMeshtasticRouterSideEffects', () => {
     expect(NotificationMock).not.toHaveBeenCalled();
     detach();
   });
+
+  it.each(['text_message', 'waypoint'] as const)(
+    'does not re-uplink %s packets that arrived viaMqtt (prevents RF<->MQTT amplification loop)',
+    (type) => {
+      const publish = window.electronAPI.mqtt.publish as ReturnType<typeof vi.fn>;
+      const publishWaypoint = window.electronAPI.mqtt.publishWaypoint as ReturnType<typeof vi.fn>;
+      const deps: MeshtasticRouterSideEffectsDeps = {
+        getMyNodeNum: () => 1,
+        getMqttStatus: () => 'connected',
+        getChannelConfigs: () => [
+          {
+            index: 0,
+            name: 'LongFast',
+            role: 1,
+            psk: new Uint8Array(16),
+            uplinkEnabled: true,
+            downlinkEnabled: true,
+            positionPrecision: 0,
+          },
+        ],
+        hasRfDevice: () => true,
+        registerMqttEchoPacketId: vi.fn(),
+        requestNodeInfoForNode: vi.fn(),
+        applyForeignLoraFromLog: vi.fn(),
+        applyRoutingErrorFromLog: vi.fn(),
+        setFirmwareVersion: vi.fn(),
+      };
+      const detach = attachMeshtasticRouterSideEffects('mesh-id', deps);
+      if (type === 'text_message') {
+        packetRouter.dispatch(
+          {
+            type: 'text_message',
+            payload: {
+              id: '7:40',
+              from: 7,
+              to: 0xffffffff,
+              payload: 'echo from mqtt',
+              channelIndex: 0,
+              timestamp: Date.now(),
+              viaMqtt: true,
+            },
+          },
+          'mesh-id',
+        );
+      } else {
+        packetRouter.dispatch(
+          {
+            type: 'waypoint',
+            payload: {
+              id: 44,
+              from: 9,
+              to: 0xffffffff,
+              channelIndex: 0,
+              latitude: 4,
+              longitude: -10.5,
+              latitudeI: 40_000_000,
+              longitudeI: -105_000_000,
+              name: 'Camp',
+              timestamp: Date.now(),
+              viaMqtt: true,
+            },
+          },
+          'mesh-id',
+        );
+      }
+      expect(publish).not.toHaveBeenCalled();
+      expect(publishWaypoint).not.toHaveBeenCalled();
+      detach();
+    },
+  );
+
+  it.each(['text_message', 'waypoint'] as const)(
+    'skips host-side %s uplink when firmware MQTT Client Proxy is active',
+    (type) => {
+      const publish = window.electronAPI.mqtt.publish as ReturnType<typeof vi.fn>;
+      const publishWaypoint = window.electronAPI.mqtt.publishWaypoint as ReturnType<typeof vi.fn>;
+      const deps: MeshtasticRouterSideEffectsDeps = {
+        getMyNodeNum: () => 1,
+        getMqttStatus: () => 'connected',
+        getChannelConfigs: () => [
+          {
+            index: 0,
+            name: 'LongFast',
+            role: 1,
+            psk: new Uint8Array(16),
+            uplinkEnabled: true,
+            downlinkEnabled: true,
+            positionPrecision: 0,
+          },
+        ],
+        hasRfDevice: () => true,
+        isMqttProxyActive: () => true,
+        registerMqttEchoPacketId: vi.fn(),
+        requestNodeInfoForNode: vi.fn(),
+        applyForeignLoraFromLog: vi.fn(),
+        applyRoutingErrorFromLog: vi.fn(),
+        setFirmwareVersion: vi.fn(),
+      };
+      const detach = attachMeshtasticRouterSideEffects('mesh-id', deps);
+      if (type === 'text_message') {
+        packetRouter.dispatch(
+          {
+            type: 'text_message',
+            payload: {
+              id: '7:41',
+              from: 7,
+              to: 0xffffffff,
+              payload: 'proxy active',
+              channelIndex: 0,
+              timestamp: Date.now(),
+            },
+          },
+          'mesh-id',
+        );
+      } else {
+        packetRouter.dispatch(
+          {
+            type: 'waypoint',
+            payload: {
+              id: 45,
+              from: 9,
+              to: 0xffffffff,
+              channelIndex: 0,
+              latitude: 4,
+              longitude: -10.5,
+              latitudeI: 40_000_000,
+              longitudeI: -105_000_000,
+              name: 'Camp',
+              timestamp: Date.now(),
+            },
+          },
+          'mesh-id',
+        );
+      }
+      expect(publish).not.toHaveBeenCalled();
+      expect(publishWaypoint).not.toHaveBeenCalled();
+      detach();
+    },
+  );
 });

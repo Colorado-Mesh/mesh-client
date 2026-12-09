@@ -11,6 +11,7 @@ vi.mock('./timeConstants', async (importOriginal) => {
 });
 
 import {
+  clearMeshcoreRoomLoginQueue,
   dequeueMeshcoreRoomLogin,
   enqueueMeshcoreRoomLogin,
   getMeshcoreRoomLoginQueueSnapshot,
@@ -124,5 +125,84 @@ describe('meshcoreRoomLoginQueue', () => {
     await expect(replacement).resolves.toBeUndefined();
     expect(ranCancelled).not.toHaveBeenCalled();
     expect(ranReplacement).toHaveBeenCalledTimes(1);
+  });
+
+  it('LORA-10: resetMeshcoreRoomLoginQueue keeps generation monotonic so pre-reset jobs never revive on re-enqueue', async () => {
+    let releaseBlocker: (() => void) | undefined;
+    const blockerGate = new Promise<void>((resolve) => {
+      releaseBlocker = resolve;
+    });
+    const blocker = enqueueMeshcoreRoomLogin(1, async () => {
+      await blockerGate;
+    });
+    const ranOldA = vi.fn(() => Promise.resolve());
+    const oldA = enqueueMeshcoreRoomLogin(2, ranOldA);
+    await Promise.resolve();
+
+    // Disconnect resets queue; reconnect immediately enqueues Room A again.
+    resetMeshcoreRoomLoginQueue();
+    let releaseNewA: (() => void) | undefined;
+    const newAGate = new Promise<void>((resolve) => {
+      releaseNewA = resolve;
+    });
+    const ranNewA = vi.fn(async () => {
+      await newAGate;
+    });
+    const newA = enqueueMeshcoreRoomLogin(2, ranNewA);
+    await Promise.resolve();
+    expect(getMeshcoreRoomLoginQueueSnapshot().activeNodeId).toBe(2);
+
+    // Pre-reset blocker finishes: oldA must abort without executing or clearing newA's activeNodeId.
+    releaseBlocker?.();
+    await expect(blocker).resolves.toBeUndefined();
+    await expect(oldA).rejects.toMatchObject({
+      message: MESHCORE_ROOM_LOGIN_ABORT_MESSAGE,
+      name: 'AbortError',
+    });
+    expect(ranOldA).not.toHaveBeenCalled();
+    expect(getMeshcoreRoomLoginQueueSnapshot().activeNodeId).toBe(2);
+
+    releaseNewA?.();
+    await expect(newA).resolves.toBeUndefined();
+    expect(ranNewA).toHaveBeenCalledTimes(1);
+    expect(getMeshcoreRoomLoginQueueSnapshot().activeNodeId).toBeNull();
+  });
+
+  it('LORA-10: duplicate enqueue (B -> A1 -> C -> A2) keeps A2 in pendingNodeIds so Cancel All skips A2', async () => {
+    let releaseB: (() => void) | undefined;
+    const gateB = new Promise<void>((resolve) => {
+      releaseB = resolve;
+    });
+    let releaseC: (() => void) | undefined;
+    const gateC = new Promise<void>((resolve) => {
+      releaseC = resolve;
+    });
+    const jobB = enqueueMeshcoreRoomLogin(1, async () => {
+      await gateB;
+    });
+    const ranA1 = vi.fn(() => Promise.resolve());
+    const jobA1 = enqueueMeshcoreRoomLogin(2, ranA1);
+    const jobC = enqueueMeshcoreRoomLogin(3, async () => {
+      await gateC;
+    });
+    const ranA2 = vi.fn(() => Promise.resolve());
+    const jobA2 = enqueueMeshcoreRoomLogin(2, ranA2);
+
+    releaseB?.();
+    await expect(jobB).resolves.toBeUndefined();
+    // A1 is superseded and rejects; C starts running. A2 must remain tracked in pendingNodeIds!
+    await expect(jobA1).rejects.toMatchObject({ name: 'AbortError' });
+    expect(ranA1).not.toHaveBeenCalled();
+    expect(meshcoreIsRoomLoginQueued(2)).toBe(true);
+    expect(getMeshcoreRoomLoginQueueSnapshot().pendingNodeIds).toContain(2);
+
+    // Cancel All while C is active must cancel A2.
+    clearMeshcoreRoomLoginQueue();
+    expect(meshcoreIsRoomLoginQueued(2)).toBe(false);
+
+    releaseC?.();
+    await expect(jobC).resolves.toBeUndefined();
+    await expect(jobA2).rejects.toMatchObject({ name: 'AbortError' });
+    expect(ranA2).not.toHaveBeenCalled();
   });
 });

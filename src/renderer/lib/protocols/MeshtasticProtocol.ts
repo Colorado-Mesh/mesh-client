@@ -863,6 +863,7 @@ class MeshtasticProtocol implements Protocol {
           rxSnr: p.rxSnr,
           rxRssi: p.rxRssi,
           ...(hopCount != null ? { hopCount } : {}),
+          ...(p.viaMqtt === true ? { viaMqtt: true } : {}),
           replyTo: rawReplyId ? String(rawReplyId) : undefined,
           tapback: data.emoji != null ? data.emoji !== 0 : undefined,
         },
@@ -1059,6 +1060,7 @@ class MeshtasticProtocol implements Protocol {
       to?: number;
       channel?: number;
       rxTime?: Date | number;
+      viaMqtt?: boolean;
       data: {
         id?: number;
         name?: string;
@@ -1108,6 +1110,7 @@ class MeshtasticProtocol implements Protocol {
           to: normalizedNodeNum(p.to),
           channelIndex: isFiniteNumber(p.channel) ? Math.trunc(p.channel) : undefined,
           timestamp: meshtasticPacketRxTimeMs(p.rxTime) || Date.now(),
+          ...(p.viaMqtt === true ? { viaMqtt: true } : {}),
         },
       },
     ];

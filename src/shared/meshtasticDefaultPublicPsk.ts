@@ -41,13 +41,49 @@ export function normalizeMeshtasticPskTo16Bytes(psk: Uint8Array | Buffer): Uint8
   return out;
 }
 
+/**
+ * Normalize a Meshtastic channel PSK for URL/QR import while preserving valid Meshtastic key
+ * lengths and shorthands:
+ * - 1-byte `[0x00]` (unencrypted) is preserved as `[0x00]` (NOT expanded to 16 zero bytes).
+ * - 1-byte `[0x01..0x0a]` shorthands expand to their canonical 16-byte firmware keys.
+ * - Valid 16-byte (AES-128) and 32-byte (AES-256) keys are preserved intact (never truncated).
+ * - Other non-standard lengths are zero-padded to 16 bytes (≤16) or 32 bytes (>16).
+ */
+export function normalizeMeshtasticChannelPsk(psk: Uint8Array | Buffer): Uint8Array {
+  const src = psk instanceof Uint8Array ? psk : new Uint8Array(psk);
+  if (src.length === 1) {
+    const alias = src.at(0) ?? 0;
+    if (alias === 0) return new Uint8Array([0x00]);
+    const expanded = expandMeshtasticPskAlias(alias);
+    if (expanded) return expanded;
+  }
+  if (src.length === 16 || src.length === 32) {
+    return src.slice();
+  }
+  if (src.length > 16) {
+    const out = new Uint8Array(32);
+    out.set(src.subarray(0, 32));
+    return out;
+  }
+  const out = new Uint8Array(16);
+  out.set(src);
+  return out;
+}
+
 /** True when `psk` matches the well-known default Meshtastic public channel key (`AQ==`). */
 export function isMeshtasticDefaultPublicPsk(psk: Uint8Array | Buffer): boolean {
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
   if (!psk || psk.length === 0) return false;
-  const n = normalizeMeshtasticPskTo16Bytes(psk);
+  // Only 1-byte shorthand 0x01 or an exact 16-byte AES-128 key can match defaultpsk;
+  // 32-byte AES-256 keys must never be truncated to 16 bytes for comparison.
+  if (psk.length === 1) {
+    return psk.at(0) === 0x01;
+  }
+  if (psk.length !== 16) {
+    return false;
+  }
   for (let i = 0; i < 16; i++) {
-    if (n[i] !== MESHTASTIC_DEFAULT_PUBLIC_PSK_BYTES[i]) return false;
+    if (psk[i] !== MESHTASTIC_DEFAULT_PUBLIC_PSK_BYTES[i]) return false;
   }
   return true;
 }

@@ -7,8 +7,15 @@ import {
 /** One radio login at a time; many rooms can be queued. */
 let chain: Promise<void> = Promise.resolve();
 let activeNodeId: number | null = null;
-const pendingNodeIds = new Set<number>();
-/** Bumped on enqueue and dequeue so a cancelled pending job cannot be revived. */
+let activeJobSeq: number | null = null;
+/** Pending nodeId → latest enqueued job sequence (prevents stale duplicate dequeue from hiding a newer enqueue). */
+const pendingSeqByNode = new Map<number, number>();
+/**
+ * Monotonic, never-reset generation per node (and global epoch) so a cancelled or pre-reset
+ * queued job can never collide with a new enqueue after `resetMeshcoreRoomLoginQueue()`.
+ */
+let nextJobSeq = 0;
+let queueEpoch = 0;
 const jobGenerationByNode = new Map<number, number>();
 let lastMeshLoginTxAt = 0;
 
@@ -22,9 +29,13 @@ function notifyQueueChanged(): void {
 }
 
 function bumpJobGeneration(nodeId: number): number {
-  const next = (jobGenerationByNode.get(nodeId) ?? 0) + 1;
-  jobGenerationByNode.set(nodeId, next);
-  return next;
+  nextJobSeq += 1;
+  jobGenerationByNode.set(nodeId, nextJobSeq);
+  return nextJobSeq;
+}
+
+function isJobStale(nodeId: number, jobSeq: number, epoch: number): boolean {
+  return epoch !== queueEpoch || jobGenerationByNode.get(nodeId) !== jobSeq;
 }
 
 function sleepMs(ms: number): Promise<void> {
@@ -33,19 +44,24 @@ function sleepMs(ms: number): Promise<void> {
   });
 }
 
-/** Wait up to `ms`, returning early when this job's generation is stale (cancelled). */
-async function sleepMsUnlessStale(ms: number, nodeId: number, gen: number): Promise<void> {
+/** Wait up to `ms`, returning early when this job's generation/epoch is stale (cancelled). */
+async function sleepMsUnlessStale(
+  ms: number,
+  nodeId: number,
+  jobSeq: number,
+  epoch: number,
+): Promise<void> {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
-    if (jobGenerationByNode.get(nodeId) !== gen) return;
+    if (isJobStale(nodeId, jobSeq, epoch)) return;
     const slice = Math.min(MESHCORE_ROOM_LOGIN_QUEUE_SKIP_POLL_MS, deadline - Date.now());
     if (slice <= 0) return;
     await sleepMs(slice);
   }
 }
 
-function throwIfJobStale(nodeId: number, gen: number): void {
-  if (jobGenerationByNode.get(nodeId) !== gen) {
+function throwIfJobStale(nodeId: number, jobSeq: number, epoch: number): void {
+  if (isJobStale(nodeId, jobSeq, epoch)) {
     throw new DOMException(MESHCORE_ROOM_LOGIN_ABORT_MESSAGE, 'AbortError');
   }
 }
@@ -56,7 +72,7 @@ export function getMeshcoreRoomLoginQueueSnapshot(): {
 } {
   return {
     activeNodeId,
-    pendingNodeIds: [...pendingNodeIds],
+    pendingNodeIds: [...pendingSeqByNode.keys()],
   };
 }
 
@@ -68,11 +84,11 @@ export function subscribeMeshcoreRoomLoginQueueChanges(listener: QueueListener):
 }
 
 export function meshcoreIsRoomLoginQueued(nodeId: number): boolean {
-  return activeNodeId === nodeId || pendingNodeIds.has(nodeId);
+  return activeNodeId === nodeId || pendingSeqByNode.has(nodeId);
 }
 
 export function meshcoreRoomLoginQueueSize(): number {
-  return pendingNodeIds.size + (activeNodeId != null ? 1 : 0);
+  return pendingSeqByNode.size + (activeNodeId != null ? 1 : 0);
 }
 
 /**
@@ -80,31 +96,43 @@ export function meshcoreRoomLoginQueueSize(): number {
  * Failure point: prior jobs block the queue — callers should not assume immediate start.
  */
 export function enqueueMeshcoreRoomLogin(nodeId: number, run: () => Promise<void>): Promise<void> {
-  const gen = bumpJobGeneration(nodeId);
-  pendingNodeIds.add(nodeId);
+  const myEpoch = queueEpoch;
+  const jobSeq = bumpJobGeneration(nodeId);
+  pendingSeqByNode.set(nodeId, jobSeq);
   notifyQueueChanged();
 
   const job = chain.then(async () => {
-    pendingNodeIds.delete(nodeId);
-    throwIfJobStale(nodeId, gen);
-    activeNodeId = nodeId;
-    notifyQueueChanged();
-    const waitMs =
-      lastMeshLoginTxAt > 0
-        ? Math.max(0, MESHCORE_ROOM_SYNC_MIN_MESH_TX_SPACING_MS - (Date.now() - lastMeshLoginTxAt))
-        : 0;
-    if (waitMs > 0) {
-      await sleepMsUnlessStale(waitMs, nodeId, gen);
+    // Check staleness BEFORE mutating pendingSeqByNode or activeNodeId so a superseded job
+    // cannot delete a newer duplicate enqueue's pending entry or clobber a newer active job.
+    throwIfJobStale(nodeId, jobSeq, myEpoch);
+    if (pendingSeqByNode.get(nodeId) === jobSeq) {
+      pendingSeqByNode.delete(nodeId);
     }
-    throwIfJobStale(nodeId, gen);
+    activeNodeId = nodeId;
+    activeJobSeq = jobSeq;
+    notifyQueueChanged();
     try {
-      await run();
-      lastMeshLoginTxAt = Date.now();
-    } finally {
-      if (activeNodeId === nodeId) {
-        activeNodeId = null;
+      const waitMs =
+        lastMeshLoginTxAt > 0
+          ? Math.max(
+              0,
+              MESHCORE_ROOM_SYNC_MIN_MESH_TX_SPACING_MS - (Date.now() - lastMeshLoginTxAt),
+            )
+          : 0;
+      if (waitMs > 0) {
+        await sleepMsUnlessStale(waitMs, nodeId, jobSeq, myEpoch);
       }
-      notifyQueueChanged();
+      throwIfJobStale(nodeId, jobSeq, myEpoch);
+      await run();
+      if (queueEpoch === myEpoch) {
+        lastMeshLoginTxAt = Date.now();
+      }
+    } finally {
+      if (activeJobSeq === jobSeq && queueEpoch === myEpoch) {
+        activeNodeId = null;
+        activeJobSeq = null;
+        notifyQueueChanged();
+      }
     }
   });
 
@@ -118,25 +146,29 @@ export function enqueueMeshcoreRoomLogin(nodeId: number, run: () => Promise<void
 /** Remove a room from the pending queue (does not abort an already-started run()). */
 export function dequeueMeshcoreRoomLogin(nodeId: number): void {
   bumpJobGeneration(nodeId);
-  pendingNodeIds.delete(nodeId);
+  pendingSeqByNode.delete(nodeId);
   notifyQueueChanged();
 }
 
 /** Skip all pending logins; active login must be aborted separately. */
 export function clearMeshcoreRoomLoginQueue(): void {
-  for (const nodeId of pendingNodeIds) {
+  for (const nodeId of pendingSeqByNode.keys()) {
     bumpJobGeneration(nodeId);
   }
-  pendingNodeIds.clear();
+  pendingSeqByNode.clear();
   notifyQueueChanged();
 }
 
-/** Reset queue state (tests / disconnect). */
+/** Reset queue state (tests / disconnect). Keeps job sequences and epoch monotonic across resets. */
 export function resetMeshcoreRoomLoginQueue(): void {
+  queueEpoch += 1;
+  for (const nodeId of jobGenerationByNode.keys()) {
+    bumpJobGeneration(nodeId);
+  }
   chain = Promise.resolve();
   activeNodeId = null;
-  pendingNodeIds.clear();
-  jobGenerationByNode.clear();
+  activeJobSeq = null;
+  pendingSeqByNode.clear();
   lastMeshLoginTxAt = 0;
   notifyQueueChanged();
 }

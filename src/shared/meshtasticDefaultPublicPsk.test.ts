@@ -5,6 +5,7 @@ import {
   expandMeshtasticPskAlias,
   isMeshtasticDefaultPublicPsk,
   MESHTASTIC_DEFAULT_PUBLIC_PSK_BYTES,
+  normalizeMeshtasticChannelPsk,
   normalizeMeshtasticPskTo16Bytes,
 } from './meshtasticDefaultPublicPsk';
 
@@ -93,5 +94,40 @@ describe('isMeshtasticDefaultPublicPsk', () => {
   it('returns false for non-default PSK', () => {
     expect(isMeshtasticDefaultPublicPsk(new Uint8Array(16).fill(0xff))).toBe(false);
     expect(isMeshtasticDefaultPublicPsk(new Uint8Array([0x02]))).toBe(false);
+    expect(isMeshtasticDefaultPublicPsk(new Uint8Array([0x00]))).toBe(false);
+  });
+
+  it('returns false for 32-byte AES-256 key even if its first 16 bytes match defaultpsk', () => {
+    const aes256 = new Uint8Array(32);
+    aes256.set(MESHTASTIC_DEFAULT_PUBLIC_PSK_BYTES, 0);
+    aes256.fill(0x55, 16);
+    expect(isMeshtasticDefaultPublicPsk(aes256)).toBe(false);
+  });
+});
+
+describe('normalizeMeshtasticChannelPsk', () => {
+  it('preserves 32-byte AES-256 keys without truncating to 16 bytes', () => {
+    const aes256 = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+    const out = normalizeMeshtasticChannelPsk(aes256);
+    expect(out).toHaveLength(32);
+    expect(out).toEqual(aes256);
+  });
+
+  it('preserves 16-byte AES-128 keys intact', () => {
+    const aes128 = Uint8Array.from({ length: 16 }, (_, i) => 0xa0 + i);
+    expect(normalizeMeshtasticChannelPsk(aes128)).toEqual(aes128);
+  });
+
+  it('preserves 1-byte [0x00] unencrypted shorthand without expanding to 16 zero bytes', () => {
+    expect(normalizeMeshtasticChannelPsk(new Uint8Array([0x00]))).toEqual(new Uint8Array([0x00]));
+  });
+
+  it('expands 1-byte [0x01..0x0a] shorthand aliases to canonical 16-byte keys', () => {
+    expect(normalizeMeshtasticChannelPsk(new Uint8Array([0x01]))).toEqual(
+      MESHTASTIC_DEFAULT_PUBLIC_PSK_BYTES,
+    );
+    expect(normalizeMeshtasticChannelPsk(new Uint8Array([0x03]))).toEqual(
+      expandMeshtasticPskAlias(3),
+    );
   });
 });
