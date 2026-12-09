@@ -4452,7 +4452,9 @@ describe('ConnectionPanel MQTT layout order', () => {
 
     expect(within(brokers).getByText('Chat')).toBeInTheDocument();
     expect(within(brokers).getByText('Official')).toBeInTheDocument();
-    expect(within(brokers).getByText(/mqtt\.meshtastic\.org:1883/)).toBeInTheDocument();
+    expect(
+      within(brokers).getByText('mqtt.meshtastic.org:1883', { exact: false }),
+    ).toBeInTheDocument();
   });
 
   it('connects the Meshtastic primary broker from its broker row', async () => {
