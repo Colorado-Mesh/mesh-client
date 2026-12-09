@@ -34,6 +34,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { printSemgrepInstallHint, resolveSemgrepBin } from './lib/semgrep-bin.mjs';
+import { parseSemgrepTargets } from './lib/semgrep-targets.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -73,16 +74,17 @@ function main() {
   ];
 
   // Positional targets: everything after the option-separator `--`.
-  const idx = process.argv.indexOf('--');
-  let targets = null;
-  if (idx !== -1) {
-    targets = process.argv
-      .slice(idx + 1)
-      .filter((arg) => !arg.startsWith('-'))
-      .filter((arg) => !arg.replace(/\\/g, '/').startsWith('scripts/semgrep-tests/'));
+  const { explicit, targets } = parseSemgrepTargets(process.argv);
+
+  if (explicit && targets.length === 0) {
+    // An explicit scope was supplied but every path was excluded (for example a
+    // commit that only stages scripts/semgrep-tests fixtures). Nothing to scan —
+    // do not fall through to a full-repository scan.
+    console.error('check-semgrep: nothing to scan after exclusions');
+    process.exit(0);
   }
 
-  if (targets && targets.length > 0) {
+  if (targets.length > 0) {
     // Staged scan: pass the paths as explicit targets so semgrep only scans them.
     const result = spawnSync(bin, [...args, '--', ...targets], {
       cwd: ROOT,

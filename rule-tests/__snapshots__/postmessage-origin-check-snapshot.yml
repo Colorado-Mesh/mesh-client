@@ -24,16 +24,15 @@ snapshots:
         style: primary
         start: 0
         end: 70
-  "self.addEventListener('message', (event) => {\n  if (config.origin !== allowedOrigin) return;\n  handle(event.data);\n});\n":
+  "self.addEventListener('message', (event: MessageEvent) => {\n  handle(event.data);\n}, { once: true });\n":
     labels:
       - source: |-
-          self.addEventListener('message', (event) => {
-            if (config.origin !== allowedOrigin) return;
+          self.addEventListener('message', (event: MessageEvent) => {
             handle(event.data);
-          })
+          }, { once: true })
         style: primary
         start: 0
-        end: 117
+        end: 100
   "window.addEventListener('message', (event) => {\n  const origin = event.origin;\n  handle(event.data, origin);\n});\n":
     labels:
       - source: |-
@@ -53,6 +52,24 @@ snapshots:
         style: primary
         start: 0
         end: 72
+  "window.addEventListener('message', (event) => {\n  handle(event.data);\n}, false);\n":
+    labels:
+      - source: |-
+          window.addEventListener('message', (event) => {
+            handle(event.data);
+          }, false)
+        style: primary
+        start: 0
+        end: 79
+  "window.addEventListener('message', (event: MessageEvent) => {\n  handle(event.data);\n});\n":
+    labels:
+      - source: |-
+          window.addEventListener('message', (event: MessageEvent) => {
+            handle(event.data);
+          })
+        style: primary
+        start: 0
+        end: 86
   "window.addEventListener('message', function (event) {\n  handle(event.data);\n});\n":
     labels:
       - source: |-
