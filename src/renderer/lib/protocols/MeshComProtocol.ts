@@ -146,8 +146,10 @@ export interface MeshComDeviceHandle {
   >;
   /** Serializes outbound KISS TX frames so only one TX_RESULT waiter is in flight at a time. */
   kissTxChain?: Promise<void>;
-  /** Set on disconnect/destroy so queued KISS TX frames fail fast instead of writing to a closed link. */
+  /** Set on disconnect/destroy/ambiguous KISS TX timeout so queued sends fail fast. */
   closed?: boolean;
+  /** Set when subscribe's teardown retires this handle (e.g. superseded open on a shared TCP socket). */
+  retired?: boolean;
   /** BLE `{HELLO}` / `--info` settings accumulator (mutated by subscribe). */
   deviceSettings: MeshcomDeviceSettingsAccum;
   /** Resolvers waiting for BLE `CONFFIN` (or serial collect finish). */
@@ -1303,13 +1305,16 @@ export const meshcomProtocol: Protocol = {
 
   subscribe(handle: unknown, emit: (event: DomainEvent) => void): () => void {
     const device = handle as MeshComDeviceHandle;
+    device.retired = false;
     const serialLines = new MeshcomSerialLineBuffer();
     let kissPendingFlushTimer: ReturnType<typeof setTimeout> | null = null;
+    let kissPendingFlushDataId: number | null = null;
     const clearKissPendingFlushTimer = (): void => {
       if (kissPendingFlushTimer != null) {
         clearTimeout(kissPendingFlushTimer);
         kissPendingFlushTimer = null;
       }
+      kissPendingFlushDataId = null;
     };
     const ingestTextOrJson = (text: string): void => {
       const trimmed = text.trim();
@@ -1339,12 +1344,17 @@ export const meshcomProtocol: Protocol = {
           return;
         }
         if (device.transport === 'tcp' && device.kissSession) {
-          clearKissPendingFlushTimer();
           const events = device.kissSession.pushBytes(bytes);
           emitKissEvents(device, events, emit);
-          if (device.kissSession.hasPendingData) {
+          const pendingId = device.kissSession.pendingDataId;
+          if (pendingId === null) {
+            clearKissPendingFlushTimer();
+          } else if (pendingId !== kissPendingFlushDataId) {
+            clearKissPendingFlushTimer();
+            kissPendingFlushDataId = pendingId;
             kissPendingFlushTimer = setTimeout(() => {
               kissPendingFlushTimer = null;
+              kissPendingFlushDataId = null;
               if (!device.kissSession) return;
               emitKissEvents(device, device.kissSession.flush(), emit);
             }, MESHCOM_KISS_PENDING_DATA_FLUSH_MS);
@@ -1395,7 +1405,9 @@ export const meshcomProtocol: Protocol = {
     device.connection.onData = onData;
     device.connection.onDisconnected = onDisconnected;
     return () => {
+      device.retired = true;
       clearKissPendingFlushTimer();
+      clearKissTxWaiters(device);
       device.connection.onData = null;
       device.connection.onDisconnected = null;
       // Drop this open's IPC subscriptions and queued bytes. close() is what
@@ -1440,7 +1452,7 @@ export const meshcomProtocol: Protocol = {
         throw new Error('meshcom KISS sendMessage: operatorCallsign not set');
       }
       const runSerialized = async (): Promise<SendResult> => {
-        if (device.closed) {
+        if (device.closed || device.retired) {
           throw new Error('MeshCom connection closed');
         }
         const msgNumber = device.nextMsgNumber++;
@@ -1453,6 +1465,17 @@ export const meshcomProtocol: Protocol = {
         const ackPromise = new Promise<number>((resolve, reject) => {
           const timer = setTimeout(() => {
             device.kissTxWaiters.delete(msgNumber);
+            // Ambiguous timeout: firmware may still emit a late TX_RESULT for this frame.
+            // Never advance the FIFO onto queued sends on a desynchronized KISS stream —
+            // close the handle and transport so reconnect establishes a clean session.
+            device.closed = true;
+            clearKissTxWaiters(device);
+            void device.connection.close().catch((closeErr: unknown) => {
+              console.debug(
+                '[MeshComProtocol] KISS TX timeout close:',
+                closeErr instanceof Error ? closeErr.message : String(closeErr),
+              );
+            });
             reject(new Error('KISS TX timeout'));
           }, MESHCOM_KISS_TX_ACK_TIMEOUT_MS);
           device.kissTxWaiters.set(msgNumber, {

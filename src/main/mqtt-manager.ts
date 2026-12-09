@@ -396,8 +396,74 @@ function coordWarning(lat: number, lon: number): string | null {
 
 const BROADCAST_ID = MESHTASTIC_MQTT_BROADCAST_ID;
 
-/** Max legitimate terminal 0x00 bytes retained when retrying trailing-null ServiceEnvelopes. */
-const MAX_RETAINED_TRAILING_NULL_BYTES = 8;
+/**
+ * Walk top-level protobuf wire fields of a ServiceEnvelope until the first illegal
+ * field-number-0 tag (`0x00`), verifying every remaining byte is `0x00`.
+ * Returns the exact unpadded prefix length in O(N) time without truncating valid
+ * binary fields (such as a zero-filled 32-byte User.public_key) that end in `0x00`.
+ */
+function findProtobufTrailingNullBoundary(bytes: Uint8Array): number | null {
+  let pos = 0;
+  const len = bytes.length;
+  while (pos < len) {
+    if (bytes[pos] === 0) {
+      if (pos === 0) return null;
+      for (let i = pos + 1; i < len; i++) {
+        if (bytes[i] !== 0) return null;
+      }
+      return pos;
+    }
+    let tag = 0;
+    let shift = 0;
+    let tagByte: number;
+    let tagBytes = 0;
+    do {
+      if (pos >= len || tagBytes >= 5) return null;
+      tagByte = bytes[pos++];
+      if (tagBytes === 4 && (tagByte & 0xf0) !== 0) return null;
+      tag |= (tagByte & 0x7f) << shift;
+      shift += 7;
+      tagBytes += 1;
+    } while ((tagByte & 0x80) !== 0);
+    const fieldNumber = tag >>> 3;
+    const wireType = tag & 0x07;
+    if (fieldNumber === 0) return null;
+
+    if (wireType === 0) {
+      let varintBytes = 0;
+      let b: number;
+      do {
+        if (pos >= len || varintBytes >= 10) return null;
+        b = bytes[pos++];
+        varintBytes += 1;
+      } while ((b & 0x80) !== 0);
+    } else if (wireType === 1) {
+      if (pos + 8 > len) return null;
+      pos += 8;
+    } else if (wireType === 2) {
+      let fieldLen = 0;
+      let lenShift = 0;
+      let lenByte: number;
+      let lenBytes = 0;
+      do {
+        if (pos >= len || lenBytes >= 5) return null;
+        lenByte = bytes[pos++];
+        if (lenBytes === 4 && (lenByte & 0xf0) !== 0) return null;
+        fieldLen += (lenByte & 0x7f) * 2 ** lenShift;
+        lenShift += 7;
+        lenBytes += 1;
+      } while ((lenByte & 0x80) !== 0);
+      if (!Number.isSafeInteger(fieldLen) || fieldLen < 0 || pos + fieldLen > len) return null;
+      pos += fieldLen;
+    } else if (wireType === 5) {
+      if (pos + 4 > len) return null;
+      pos += 4;
+    } else {
+      return null;
+    }
+  }
+  return null;
+}
 
 function parseOptionalToNodeId(raw: unknown): number | undefined {
   if (raw == null) return undefined;
@@ -1636,33 +1702,24 @@ export class MQTTManager extends EventEmitter {
     bytes: Uint8Array,
     topic: string,
   ): { ok: boolean; error: unknown } {
-    // O(N) backward scan over the trailing 0x00 run, then O(1) bounded decode attempts keeping
-    // 0..MAX_RETAINED_TRAILING_NULL_BYTES terminal zero bytes (handles legitimate varint/fixed
-    // 0 fields at message end while preventing O(N^2) event-loop stalls on null-padded payloads).
-    let trimEnd = bytes.length;
-    while (trimEnd > 0 && bytes[trimEnd - 1] === 0) {
-      trimEnd -= 1;
+    // O(N) top-level protobuf wire walk locates the exact boundary before trailing 0x00 padding,
+    // preserving legitimate binary fields ending in zero bytes (e.g. a 32-byte all-zero
+    // User.public_key) while performing at most one retry decode even on large null-padded inputs.
+    const boundary = findProtobufTrailingNullBoundary(bytes);
+    if (boundary === null) {
+      return { ok: false, error: null };
     }
-    let decodeErr: unknown = null;
-    for (let retain = 0; retain <= MAX_RETAINED_TRAILING_NULL_BYTES; retain++) {
-      const candidateLen = trimEnd + retain;
-      if (candidateLen === 0 || candidateLen >= bytes.length) break;
-      try {
-        this.decodeAndHandleServiceEnvelope(bytes.subarray(0, candidateLen), topic);
-        return { ok: true, error: null };
-      } catch (retryErr) {
-        const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
-        console.debug(
-          '[main/mqtt-manager] trailing-null retry failed:',
-          sanitizeLogMessage(retryMsg),
-        );
-        decodeErr = retryErr;
-        // If even the fully-trimmed prefix fails with illegal tag 0, retaining more trailing
-        // 0x00 bytes cannot repair an invalid tag earlier in the payload.
-        if (retain === 0 && isIllegalTagFieldZero(retryMsg)) break;
-      }
+    try {
+      this.decodeAndHandleServiceEnvelope(bytes.subarray(0, boundary), topic);
+      return { ok: true, error: null };
+    } catch (retryErr) {
+      const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+      console.debug(
+        '[main/mqtt-manager] trailing-null retry failed:',
+        sanitizeLogMessage(retryMsg),
+      );
+      return { ok: false, error: retryErr };
     }
-    return { ok: false, error: decodeErr };
   }
 
   private reportBadServiceEnvelope(topic: string, bytes: Uint8Array, err: unknown): void {

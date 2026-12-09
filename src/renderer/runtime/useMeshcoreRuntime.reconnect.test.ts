@@ -646,8 +646,16 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
   });
 
   it('attemptMeshcoreReconnect exits cleanly when generation mismatches after delay without clobbering UI', () => {
-    const postDelayStart = ATTEMPT_RUNNER.indexOf('deps.generation.get() !== generation');
-    const postDelayBlock = ATTEMPT_RUNNER.slice(postDelayStart, postDelayStart + 350);
+    const afterSuspended = ATTEMPT_RUNNER.indexOf("if (delayResult === 'suspended'");
+    expect(afterSuspended).toBeGreaterThan(-1);
+    const postDelayStart = ATTEMPT_RUNNER.indexOf(
+      'deps.generation.get() !== generation',
+      afterSuspended,
+    );
+    expect(postDelayStart).toBeGreaterThan(afterSuspended);
+    const postDelayEnd = ATTEMPT_RUNNER.indexOf('if (deps.isBle(params))', postDelayStart);
+    expect(postDelayEnd).toBeGreaterThan(postDelayStart);
+    const postDelayBlock = ATTEMPT_RUNNER.slice(postDelayStart, postDelayEnd);
     expect(postDelayBlock).toContain('flushDeferredOrEnd');
     expect(postDelayBlock).not.toContain('setDisconnectedUi');
     const reconnectBody = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptMeshcoreReconnect');

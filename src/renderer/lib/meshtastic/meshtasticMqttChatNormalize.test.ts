@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  meshtasticMqttOwnNodeIds,
+  ownNodeNumsForPublicKey,
+} from '@/renderer/lib/meshtasticMqttIdentity';
+
+import {
   isMeshtasticMqttThirdPartyDm,
   normalizeMeshtasticMqttChatMessage,
 } from './meshtasticMqttChatNormalize';
@@ -78,5 +83,22 @@ describe('isMeshtasticMqttThirdPartyDm', () => {
     expect(isMeshtasticMqttThirdPartyDm({ sender_id: 0x33333333, to: 0x44444444 }, ownIds)).toBe(
       true,
     );
+  });
+
+  it('retains DMs addressed to historical renumbered own-node IDs for the same public key', () => {
+    const selfPubKey = 'aa'.repeat(32);
+    const historicalOwnId = 0x55555555;
+    const expandedOwnIds = meshtasticMqttOwnNodeIds(
+      0x11111111,
+      0x22222222,
+      0x11111111,
+      ownNodeNumsForPublicKey({ [selfPubKey]: [0x11111111, historicalOwnId] }, selfPubKey),
+    );
+    expect(
+      isMeshtasticMqttThirdPartyDm({ sender_id: 0x33333333, to: historicalOwnId }, expandedOwnIds),
+    ).toBe(false);
+    expect(
+      isMeshtasticMqttThirdPartyDm({ sender_id: 0x33333333, to: 0x44444444 }, expandedOwnIds),
+    ).toBe(true);
   });
 });

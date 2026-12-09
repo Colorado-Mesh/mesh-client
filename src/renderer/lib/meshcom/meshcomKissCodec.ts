@@ -173,6 +173,8 @@ export class MeshcomKissSession {
   private readonly deframer = new KissSlipDeframer();
   private pendingSrcInfo: string | null = null;
   private pendingData: MeshcomKissDataFrame | null = null;
+  private nextPendingDataSeq = 0;
+  private activePendingDataSeq: number | null = null;
 
   pushBytes(chunk: Uint8Array | number[]): MeshcomKissEvent[] {
     const events: MeshcomKissEvent[] = [];
@@ -188,6 +190,7 @@ export class MeshcomKissSession {
     if (!this.pendingData) return [];
     const frame = this.pendingData;
     this.pendingData = null;
+    this.activePendingDataSeq = null;
     return [{ type: 'data', frame }];
   }
 
@@ -195,11 +198,18 @@ export class MeshcomKissSession {
     return this.pendingData !== null;
   }
 
+  /** Monotonic identifier of the currently buffered DATA frame waiting for RxMeta, or null. */
+  // fallow-ignore-next-line unused-class-member
+  get pendingDataId(): number | null {
+    return this.activePendingDataSeq;
+  }
+
   // fallow-ignore-next-line unused-class-member
   reset(): void {
     this.deframer.reset();
     this.pendingSrcInfo = null;
     this.pendingData = null;
+    this.activePendingDataSeq = null;
   }
 
   private dispatchFrame(frame: Uint8Array): MeshcomKissEvent[] {
@@ -224,6 +234,7 @@ export class MeshcomKissSession {
       if (this.pendingData) {
         const data = this.pendingData;
         this.pendingData = null;
+        this.activePendingDataSeq = null;
         return [{ type: 'data', frame: { ...data, meta } }];
       }
       return [];
@@ -253,6 +264,8 @@ export class MeshcomKissSession {
         info: decodeLatin1(parsed.info),
       };
       this.pendingData = data;
+      this.nextPendingDataSeq += 1;
+      this.activePendingDataSeq = this.nextPendingDataSeq;
       return flushed;
     }
 
@@ -264,6 +277,7 @@ export class MeshcomKissSession {
     if (!this.pendingData) return [];
     const frame = this.pendingData;
     this.pendingData = null;
+    this.activePendingDataSeq = null;
     return [{ type: 'data', frame }];
   }
 }

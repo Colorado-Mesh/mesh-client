@@ -133,10 +133,17 @@ describe('meshcomKissCodec', () => {
       info: ':ALL      :hello',
     });
     expect(session.hasPendingData).toBe(false);
+    expect(session.pendingDataId).toBeNull();
     expect(session.pushBytes(wrapKiss(MESHCOM_KISS_TYPE_DATA, ax25))).toEqual([]);
     expect(session.hasPendingData).toBe(true);
+    const firstId = session.pendingDataId;
+    expect(firstId).toBeTypeOf('number');
+    // FEND-only chunk does not replace or clear the pending DATA id.
+    expect(session.pushBytes(new Uint8Array([0xc0]))).toEqual([]);
+    expect(session.pendingDataId).toBe(firstId);
     expect(session.flush()).toHaveLength(1);
     expect(session.hasPendingData).toBe(false);
+    expect(session.pendingDataId).toBeNull();
   });
 
   it('flushes pending data when a non-meta frame follows', () => {

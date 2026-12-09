@@ -62,10 +62,12 @@ import {
   writeToRadioWithoutQueue,
 } from '@/renderer/lib/meshtasticBacklogUtils';
 import {
+  getOwnNodeHistorySnapshot,
   hydrateLastRfSelfNodeIdFromAppSettings,
   loadPersistedLastRfSelfNodeId,
   meshtasticMqttOwnNodeIds,
   mqttOnlyIdentitySource,
+  ownNodeNumsForPublicKey,
   resolveMeshtasticOutboundFromNodeId,
   resolveMqttOnlyFromNodeId,
 } from '@/renderer/lib/meshtasticMqttIdentity';
@@ -485,6 +487,20 @@ function readAppliedMeshtasticRole(identityId: string | null, nodeNum: number): 
   return resolveAppliedMeshtasticDeviceRole(configRole, nodeRole);
 }
 
+function readLiveMeshtasticModuleConfigs(
+  identityId: string | null,
+  localModuleConfigs: Record<string, unknown>,
+): Record<string, unknown> {
+  const fromStore = identityId
+    ? (useDeviceStore.getState().devices[identityId]?.moduleConfigs ?? {})
+    : {};
+  return resolveMeshtasticModuleConfigs({
+    fromStore,
+    fromLocal: localModuleConfigs,
+    lastKnown: {},
+  }).live;
+}
+
 function meshtasticMqttPublishOpts(
   mqttOnly: boolean,
 ): ResolveMeshtasticMqttPublishOptions | undefined {
@@ -891,6 +907,18 @@ export function useMeshtasticRuntime() {
   const [waypoints, setWaypoints] = useState<Map<number, MeshWaypoint>>(new Map());
   const [moduleConfigs, setModuleConfigs] = useState<Record<string, unknown>>({});
   const moduleConfigsRef = useRef(moduleConfigs);
+  const storeModuleConfigs = useDeviceStore((s) =>
+    meshtasticIdentityId ? s.devices[meshtasticIdentityId]?.moduleConfigs : undefined,
+  );
+  const liveModuleConfigs = useMemo(
+    () =>
+      resolveMeshtasticModuleConfigs({
+        fromStore: storeModuleConfigs ?? {},
+        fromLocal: moduleConfigs,
+        lastKnown: {},
+      }).live,
+    [storeModuleConfigs, moduleConfigs],
+  );
   /** Survives transient deviceStore clears / partial configure so Modules UI keeps hydrated keys. */
   const lastKnownModuleConfigsRef = useRef<Record<string, unknown>>({});
   const lastKnownModuleConfigsIdentityRef = useRef<string | null>(null);
@@ -1156,10 +1184,10 @@ export function useMeshtasticRuntime() {
 
   useEffect(() => {
     if (state.status !== 'configured') return;
-    if (isMeshtasticMqttProxyActive(moduleConfigs)) return;
+    if (isMeshtasticMqttProxyActive(liveModuleConfigs)) return;
     if (mqttStatusRef.current !== 'connected') return;
 
-    const radioRoot = meshtasticRadioMqttRootFromModuleConfigs(moduleConfigs);
+    const radioRoot = meshtasticRadioMqttRootFromModuleConfigs(liveModuleConfigs);
     if (!radioRoot) return;
 
     const appSettings = readMeshtasticMqttSettingsFromStorage();
@@ -1176,7 +1204,7 @@ export function useMeshtasticRuntime() {
         'mcL1333 [useMeshtasticRuntime] mqtt.updateTopicPrefix failed ' + errLikeToLogString(e),
       );
     });
-  }, [moduleConfigs, state.status]);
+  }, [liveModuleConfigs, state.status]);
 
   // ─── Packet dedup helper (shared by RF and MQTT handlers) ──────
   const pruneMqttOnlySeenPacketIds = useCallback((now: number): void => {
@@ -1514,7 +1542,13 @@ export function useMeshtasticRuntime() {
 
   useEffect(() => {
     mqttClientProxyBridgeRef.current = new MeshtasticMqttClientProxyBridge({
-      isProxyActive: () => isMeshtasticMqttProxyActive(moduleConfigsRef.current),
+      isProxyActive: () =>
+        isMeshtasticMqttProxyActive(
+          readLiveMeshtasticModuleConfigs(
+            meshtasticIdentityIdRef.current,
+            moduleConfigsRef.current,
+          ),
+        ),
       isDeviceConfigured: () => deviceConfiguredRef.current,
       publishToBroker: async (args) => {
         await window.electronAPI.mqtt.publishProxy(args);
@@ -1532,7 +1566,7 @@ export function useMeshtasticRuntime() {
   }, []);
 
   useEffect(() => {
-    if (!isMeshtasticMqttProxyActive(moduleConfigs)) return undefined;
+    if (!isMeshtasticMqttProxyActive(liveModuleConfigs)) return undefined;
     void window.electronAPI.mqtt.setBrokerRawInterest(1).catch((e: unknown) => {
       console.warn(
         'mcL1566 [useMeshtasticRuntime] setBrokerRawInterest failed ' + errLikeToLogString(e),
@@ -1545,12 +1579,12 @@ export function useMeshtasticRuntime() {
         );
       });
     };
-  }, [moduleConfigs]);
+  }, [liveModuleConfigs]);
 
   useEffect(() => {
-    if (!isMeshtasticMqttProxyActive(moduleConfigs)) return;
+    if (!isMeshtasticMqttProxyActive(liveModuleConfigs)) return;
     if (!deviceRef.current || state.status !== 'configured') return;
-    const settings = mqttSettingsFromMeshtasticModuleConfig(moduleConfigs);
+    const settings = mqttSettingsFromMeshtasticModuleConfig(liveModuleConfigs);
     if (!settings) return;
     if (mqttStatusRef.current === 'connected' || mqttStatusRef.current === 'connecting') return;
     void window.electronAPI.mqtt.connect(settings).catch((e: unknown) => {
@@ -1558,7 +1592,7 @@ export function useMeshtasticRuntime() {
         'mcL1338 [useMeshtasticRuntime] MQTT proxy gateway connect failed ' + errLikeToLogString(e),
       );
     });
-  }, [moduleConfigs, state.status]);
+  }, [liveModuleConfigs, state.status]);
 
   useEffect(() => {
     configureTargetNodeNumRef.current = configureTargetNodeNum;
@@ -1965,6 +1999,11 @@ export function useMeshtasticRuntime() {
       const msg = normalizeMeshtasticMqttChatMessage(rawMsg);
       if (!msg) return;
       if (isLoraSenderBlocked('meshtastic', msg.sender_id)) return;
+      const selfNodeNum = myNodeNumRef.current || lastRfSelfNodeIdRef.current;
+      const selfPublicKeyHex =
+        selfNodeNum > 0
+          ? getIdentityNode(meshtasticIdentityIdRef.current, selfNodeNum)?.public_key_hex
+          : undefined;
       if (
         isMeshtasticMqttThirdPartyDm(
           msg,
@@ -1972,6 +2011,7 @@ export function useMeshtasticRuntime() {
             myNodeNumRef.current,
             virtualNodeIdRef.current,
             lastRfSelfNodeIdRef.current,
+            ownNodeNumsForPublicKey(getOwnNodeHistorySnapshot(), selfPublicKeyHex),
           ),
         )
       ) {
@@ -2163,7 +2203,16 @@ export function useMeshtasticRuntime() {
     });
 
     const unsubBrokerRaw = window.electronAPI.mqtt.onBrokerRaw((payload) => {
-      if (!isMeshtasticMqttProxyActive(moduleConfigsRef.current)) return;
+      if (
+        !isMeshtasticMqttProxyActive(
+          readLiveMeshtasticModuleConfigs(
+            meshtasticIdentityIdRef.current,
+            moduleConfigsRef.current,
+          ),
+        )
+      ) {
+        return;
+      }
       void mqttClientProxyBridgeRef.current?.handleBrokerRaw(
         payload.topic,
         payload.payload,
@@ -2316,7 +2365,10 @@ export function useMeshtasticRuntime() {
         return { ok: false, code: 'not_configured' };
       }
 
-      const sfCfg = moduleConfigsRef.current.storeForward as { isServer?: boolean } | undefined;
+      const sfCfg = readLiveMeshtasticModuleConfigs(
+        meshtasticIdentityIdRef.current,
+        moduleConfigsRef.current,
+      ).storeForward as { isServer?: boolean } | undefined;
       if (sfCfg?.isServer === true) {
         return { ok: false, code: 'local_is_server' };
       }
@@ -2520,7 +2572,13 @@ export function useMeshtasticRuntime() {
       // reconnecting while a superseded attempt may still hold in-flight; OR-ing would skip the
       // 60s configure watchdog on the new connect (which has no 90s reconnect budget).
       isBleReconnectAttemptActive: () => isReconnectingRef.current,
-      isMqttProxyActive: () => isMeshtasticMqttProxyActive(moduleConfigsRef.current),
+      isMqttProxyActive: () =>
+        isMeshtasticMqttProxyActive(
+          readLiveMeshtasticModuleConfigs(
+            meshtasticIdentityIdRef.current,
+            moduleConfigsRef.current,
+          ),
+        ),
       applyMeshtasticForeignLoraFromLog,
       emptyNode,
       setMeshtasticIdentityId,

@@ -1203,4 +1203,122 @@ describe('MeshComProtocol serial/BLE', () => {
       vi.useRealTimers();
     }
   });
+
+  it('KISS TX ambiguous timeout closes the session instead of advancing FIFO onto queued sends', async () => {
+    vi.useFakeTimers();
+    try {
+      const { conn, writes } = mockConnection('tcp');
+      const handle = makeHandle('tcp', conn);
+      handle.kissSession = new MeshcomKissSession();
+      const unsub = meshcomProtocol.subscribe(handle, () => {});
+
+      const p1 = meshcomProtocol.sendMessage(handle, { text: 'send A', channelIndex: 0 });
+      const p2 = meshcomProtocol.sendMessage(handle, { text: 'send B', channelIndex: 0 });
+      const p1Settled = p1.catch((err: unknown) => err);
+      const p2Settled = p2.catch((err: unknown) => err);
+
+      expect(writes).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(8_000);
+
+      const err1 = await p1Settled;
+      const err2 = await p2Settled;
+      expect(err1).toBeInstanceOf(Error);
+      expect((err1 as Error).message).toMatch(/KISS TX timeout/);
+      expect(err2).toBeInstanceOf(Error);
+      expect((err2 as Error).message).toMatch(/MeshCom connection closed/);
+      expect(writes).toHaveLength(1);
+      expect(conn.close).toHaveBeenCalledTimes(1);
+
+      // A late TX_RESULT from send A must not revive or settle anything.
+      conn.onData?.(
+        wrapKiss(MESHCOM_KISS_TYPE_TX_RESULT, new Uint8Array([0x01, 0x01, 0x00, 0x00, 0x00])),
+      );
+      expect(handle.kissTxWaiters.size).toBe(0);
+      unsub();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('KISS TX explicit rejection keeps the session open and advances FIFO to the next queued send', async () => {
+    const { conn, writes } = mockConnection('tcp');
+    const handle = makeHandle('tcp', conn);
+    handle.kissSession = new MeshcomKissSession();
+    const unsub = meshcomProtocol.subscribe(handle, () => {});
+
+    const p1 = meshcomProtocol.sendMessage(handle, { text: 'rejected A', channelIndex: 0 });
+    const p2 = meshcomProtocol.sendMessage(handle, { text: 'queued B', channelIndex: 0 });
+
+    await vi.waitFor(() => {
+      expect(writes).toHaveLength(1);
+    });
+    // Firmware explicitly rejects A with status=0x02 (not an ambiguous timeout).
+    conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_TX_RESULT, new Uint8Array([0x02])));
+    await expect(p1).rejects.toThrow(/KISS TX rejected status=0x2/);
+    expect(conn.close).not.toHaveBeenCalled();
+
+    // FIFO advances cleanly to B.
+    await vi.waitFor(() => {
+      expect(writes).toHaveLength(2);
+    });
+    conn.onData?.(
+      wrapKiss(MESHCOM_KISS_TYPE_TX_RESULT, new Uint8Array([0x01, 0x22, 0x00, 0x00, 0x00])),
+    );
+    await expect(p2).resolves.toEqual({ packetId: 0x22 });
+    unsub();
+  });
+
+  it('FEND-only keepalive chunks do not reset the pending KISS DATA flush deadline', () => {
+    vi.useFakeTimers();
+    try {
+      const { conn } = mockConnection('tcp');
+      const handle = makeHandle('tcp', conn);
+      handle.kissSession = new MeshcomKissSession();
+      const events: DomainEvent[] = [];
+      const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+      const ax25Solitary = buildAx25UiFrame({
+        dest: 'APRSMC',
+        src: 'OE1CCC-3',
+        info: `:${formatAprsAddressee('*')}:survives fend keepalives`,
+      });
+      conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_DATA, ax25Solitary));
+      expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+
+      // Periodic FEND-only (0xC0) chunks arrive every 50ms while DATA is pending.
+      vi.advanceTimersByTime(MESHCOM_KISS_PENDING_DATA_FLUSH_MS / 2);
+      conn.onData?.(new Uint8Array([0xc0]));
+      expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+
+      vi.advanceTimersByTime(MESHCOM_KISS_PENDING_DATA_FLUSH_MS / 2);
+      const texts = events.filter((e) => e.type === 'text_message');
+      expect(texts).toHaveLength(1);
+      expect(texts[0]?.payload.payload).toBe('survives fend keepalives');
+      unsub();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('retiring a TCP handle via unsubscribe fails queued KISS sends before writing to the shared socket', async () => {
+    const { conn, writes } = mockConnection('tcp');
+    const releaseLocal = vi.fn();
+    conn.releaseLocal = releaseLocal;
+    const handle = makeHandle('tcp', conn);
+    handle.kissSession = new MeshcomKissSession();
+    const unsub = meshcomProtocol.subscribe(handle, () => {});
+
+    const p1 = meshcomProtocol.sendMessage(handle, { text: 'in flight A', channelIndex: 0 });
+    const p2 = meshcomProtocol.sendMessage(handle, { text: 'queued B', channelIndex: 0 });
+    expect(writes).toHaveLength(1);
+
+    // Superseded open retires this handle without closing the shared TCP socket.
+    unsub();
+
+    await expect(p1).rejects.toThrow(/MeshCom connection closed/);
+    await expect(p2).rejects.toThrow(/MeshCom connection closed/);
+    expect(writes).toHaveLength(1);
+    expect(releaseLocal).toHaveBeenCalledOnce();
+    expect(conn.close).not.toHaveBeenCalled();
+  });
 });

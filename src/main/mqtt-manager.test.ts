@@ -4210,6 +4210,52 @@ describe('MQTTManager RF-02, RF-03, RF-04 & RF-22 regressions', () => {
     }
   });
 
+  it('RF-03: recovers valid NODEINFO ServiceEnvelope ending in a 32-byte zero-filled User.public_key plus trailing null padding', () => {
+    const manager = new MQTTManager();
+    const updates: Record<string, unknown>[] = [];
+    manager.on('nodeUpdate', (u) => updates.push(u as Record<string, unknown>));
+
+    const zeroPubKey = new Uint8Array(32); // 32 legitimate 0x00 bytes at end of User / Data / MeshPacket / ServiceEnvelope
+    const userBytes = toBinary(
+      UserSchema,
+      create(UserSchema, {
+        id: '!12345678',
+        longName: 'Zero Key Node',
+        shortName: 'ZKN',
+        publicKey: zeroPubKey,
+      }),
+    );
+    const packet = create(MeshPacketSchema, {
+      from: 0x12345678,
+      // Omit fields numbered > 4 (`id` is field 6) so `decoded` (`User.public_key`) sits at the
+      // very end of the serialized ServiceEnvelope, producing 32 trailing 0x00 content bytes.
+      payloadVariant: {
+        case: 'decoded',
+        value: create(DataSchema, {
+          portnum: PortNum.NODEINFO_APP,
+          payload: userBytes,
+        }),
+      },
+    });
+    const rawEnv = toBinary(ServiceEnvelopeSchema, create(ServiceEnvelopeSchema, { packet }));
+    // Sanity-check that the valid envelope itself ends with 32 consecutive zero bytes.
+    expect(rawEnv.slice(-32)).toEqual(zeroPubKey);
+
+    for (const padLen of [1, 512]) {
+      const padded = new Uint8Array(rawEnv.length + padLen);
+      padded.set(rawEnv, 0);
+      const iterUpdatesBefore = updates.length;
+      (manager as unknown as { onMessage: (topic: string, buf: Buffer) => void }).onMessage(
+        'msh/US/2/e/LongFast/!12345678',
+        Buffer.from(padded),
+      );
+      expect(updates.length).toBe(iterUpdatesBefore + 1);
+      expect(updates.at(-1)?.node_id).toBe(0x12345678);
+      expect(updates.at(-1)?.long_name).toBe('Zero Key Node');
+      expect(updates.at(-1)?.short_name).toBe('ZKN');
+    }
+  });
+
   it('RF-04: preserves explicit RF packetId in encrypted publish and pre-registers seenPacketIds', () => {
     const manager = new MQTTManager();
     const publishSpy = wireConnected(manager);
