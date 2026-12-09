@@ -289,6 +289,10 @@ export class ReticulumSidecarManager extends EventEmitter {
    * Bumped on stop so late completions cannot revive an aborted start.
    */
   private startAttemptGeneration = 0;
+  /** Monotonic per-spawn generation fencing delayed exit/close/stdio callbacks from prior children. */
+  private childGeneration = 0;
+  /** Sticky latch set by stop({ forQuit: true }) so watchdog restarts never resurrect a quitting process. */
+  private quitting = false;
   /** Latched by stop({ forQuit: true }) so an in-flight graceful stop escalates to quit speed. */
   private quitFastRequested = false;
   /** Aborts an in-flight prepare-stop fetch when quit escalates a graceful stop. */
@@ -586,6 +590,9 @@ export class ReticulumSidecarManager extends EventEmitter {
       }
       return status;
     }
+    if (this.quitting) {
+      throw new Error('RETICULUM_SIDECAR_START_ABORTED: stop requested for quit');
+    }
     this.startAbortRequested = false;
     this.quitFastRequested = false;
     this.startPromise = this.startOnce(opts, bleOnly).finally(() => {
@@ -715,6 +722,8 @@ export class ReticulumSidecarManager extends EventEmitter {
       `${JSON.stringify({ auth_token: authToken, capability_issuer_token: capabilityIssuerToken, capability_session_id: capabilitySessionId })}\n`,
     );
     this.proc = proc;
+    const childGen = ++this.childGeneration;
+    const isCurrentChild = (): boolean => childGen === this.childGeneration;
     this.bleOnly = bleOnly;
     this.tcpReadErrorDedupe.reset();
     this.recentSidecarOutput = [];
@@ -731,6 +740,7 @@ export class ReticulumSidecarManager extends EventEmitter {
     // tracing-subscriber fmt() writes stderr (no with_writer). validate-config JSON
     // owns stdout, so both pipes share this line filter and the TCP read-error dedupe.
     const processOutputLine = (line: string): void => {
+      if (!isCurrentChild()) return;
       const text = normalizeReticulumSidecarOutputLine(line);
       if (!text) return;
       this.pushSidecarOutputLine(text);
@@ -767,6 +777,7 @@ export class ReticulumSidecarManager extends EventEmitter {
     const finalizeChildExit = (): void => {
       if (exitFinalized || !pendingExit || !stdoutEnded || !stderrEnded) return;
       exitFinalized = true;
+      if (!isCurrentChild()) return;
       const { code, signal } = pendingExit;
       const lastError = this.formatExitLastError(code, signal);
       childExitError = lastError;
@@ -793,12 +804,14 @@ export class ReticulumSidecarManager extends EventEmitter {
       if (!stream) return;
       let buffer = '';
       stream.on('data', (chunk: Buffer) => {
+        if (!isCurrentChild()) return;
         buffer += chunk.toString('utf8');
         const lines = buffer.split(/\r?\n/);
         buffer = lines.pop() ?? '';
         for (const line of lines) processOutputLine(line);
       });
       stream.on('end', () => {
+        if (!isCurrentChild()) return;
         if (buffer) processOutputLine(buffer);
         buffer = '';
         if (which === 'stdout') stdoutEnded = true;
@@ -811,11 +824,14 @@ export class ReticulumSidecarManager extends EventEmitter {
     proc.on('exit', (code, signal) => {
       // Prompt detection: drop proc immediately so isAlive() fails; diagnostic waits for drain.
       pendingExit = { code, signal };
+      if (!isCurrentChild()) return;
       this.teardownWs();
       // The watchdog no-ops once proc is null, but leaving it armed leaks its interval
       // across the next spawn.
       this.stopWatchdog();
-      this.proc = null;
+      if (this.proc === proc) {
+        this.proc = null;
+      }
       this.authToken = null;
       this.capabilityIssuerToken = null;
       this.capabilitySessionId = null;
@@ -833,6 +849,7 @@ export class ReticulumSidecarManager extends EventEmitter {
     });
     // Node emits close after stdio ends — finalize if end handlers already flushed.
     proc.on('close', () => {
+      if (!isCurrentChild()) return;
       stdoutEnded = true;
       stderrEnded = true;
       finalizeChildExit();
@@ -939,9 +956,20 @@ export class ReticulumSidecarManager extends EventEmitter {
       },
       restartFn: async () => {
         // Hung-only: process still alive but HTTP dead. Renderer owns exit/crash reconnect.
-        // Use stop() so stopPromise stays set and concurrent start() awaits the guard.
+        // Fence against concurrent quit, external stop(), or a replacement spawn.
+        if (this.quitting || this.quitFastRequested) return;
         const bleOnly = this.bleOnly;
+        const restartChildGen = this.childGeneration;
+        const expectedStopGen = this.startAttemptGeneration + 1;
         await this.stop();
+        if (
+          this.quitting ||
+          this.quitFastRequested ||
+          this.startAttemptGeneration !== expectedStopGen ||
+          this.childGeneration !== restartChildGen
+        ) {
+          return;
+        }
         await this.startProcess({}, bleOnly);
       },
       getAuthorizationHeader: () => `Bearer ${this.requireAuthToken()}`,
@@ -960,6 +988,7 @@ export class ReticulumSidecarManager extends EventEmitter {
    */
   async stop(opts: { forQuit?: boolean } = {}): Promise<void> {
     if (opts.forQuit) {
+      this.quitting = true;
       this.quitFastRequested = true;
     }
     // Abort in-flight start at checkpoints (cargo) so Cancel does not wait on build.

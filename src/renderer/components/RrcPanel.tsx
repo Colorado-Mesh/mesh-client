@@ -1794,7 +1794,6 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
           messages={activeMessages}
           showTimestamps={showTimestamps}
           canSend={status === 'active'}
-          isMuted={isMuted}
           maxMsgBodyBytes={limits.max_msg_body_bytes}
           nickname={nickname}
           members={chatCompleteMembers}

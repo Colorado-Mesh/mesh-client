@@ -196,6 +196,7 @@ export function ReticulumNetworkPanel({
   const [pendingReplaceAction, setPendingReplaceAction] = useState<IdentityReplaceAction | null>(
     null,
   );
+  const [pendingReplacePrivateKey, setPendingReplacePrivateKey] = useState<string | null>(null);
   const reticulumBlocklistIdentityId = useReticulumBlocklistIdentityId();
   const [configPaste, setConfigPaste] = useState('');
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
@@ -586,6 +587,7 @@ export function ReticulumNetworkPanel({
       })) as { ok?: boolean; error?: string };
       if (!res.ok) {
         if (res.error === 'identity_already_configured' && !replace) {
+          setPendingReplacePrivateKey(privateKey);
           setPendingReplaceAction('importPrivate');
           setShowReplaceIdentityConfirm(true);
           return;
@@ -593,6 +595,7 @@ export function ReticulumNetworkPanel({
         setIdentityError(formatIdentityApiError(t, res.error));
         return;
       }
+      setPendingReplacePrivateKey(null);
       setImportPrivateKey('');
       setImportPhrase('');
       setImportBackupJson('');
@@ -625,11 +628,13 @@ export function ReticulumNetworkPanel({
   const runPendingReplaceAction = () => {
     setShowReplaceIdentityConfirm(false);
     const action = pendingReplaceAction;
+    const pendingKey = pendingReplacePrivateKey;
     setPendingReplaceAction(null);
+    setPendingReplacePrivateKey(null);
     if (action === 'generate') void handleGenerate(true);
     else if (action === 'importPhrase') void handleImportIdentity(true);
     else if (action === 'importBackup') void handleImportBackup(true);
-    else if (action === 'importPrivate') void handleImportPrivateKey(true);
+    else if (action === 'importPrivate') void handleImportPrivateKey(true, pendingKey ?? undefined);
   };
 
   const runConfigImport = async (mode: 'merge' | 'replace', content: string) => {
@@ -1450,6 +1455,7 @@ export function ReticulumNetworkPanel({
           onCancel={() => {
             setShowReplaceIdentityConfirm(false);
             setPendingReplaceAction(null);
+            setPendingReplacePrivateKey(null);
           }}
         />
       ) : null}

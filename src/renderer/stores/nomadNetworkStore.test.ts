@@ -621,4 +621,30 @@ describe('nomadNetworkStore', () => {
       }
     });
   });
+
+  it('RET-37: UTF-8 encodes non-Latin1 and accented Unicode requestData without crashing btoa', async () => {
+    getStatus.mockResolvedValue({ running: true, port: 1, pid: 1 });
+    fetchReticulumInterfaces.mockResolvedValue([{ type: 'tcp', enabled: true }]);
+    proxyGet.mockResolvedValue({ ok: true, content: 'ok', content_type: 'micron' });
+
+    const payload = {
+      field_name: 'café',
+      field_note: '日本語 🚀',
+    };
+    const res = await useNomadNetworkStore
+      .getState()
+      .fetchNomadPage('abc', '/page/form.mu', payload);
+
+    expect(res.ok).toBe(true);
+    const calledPath = proxyGet.mock.calls[0]?.[0] as string;
+    const url = new URL(`http://localhost${calledPath}`);
+    const dataB64 = url.searchParams.get('data');
+    expect(dataB64).toBeTruthy();
+    const decodedBytes = Uint8Array.from(atob(dataB64!), (c) => c.charCodeAt(0));
+    const decodedJson = JSON.parse(new TextDecoder().decode(decodedBytes)) as Record<
+      string,
+      string
+    >;
+    expect(decodedJson).toEqual(payload);
+  });
 });

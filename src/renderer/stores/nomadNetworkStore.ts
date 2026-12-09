@@ -258,6 +258,15 @@ function sidecarBodyFailed(body: unknown): string | null {
   return null;
 }
 
+function encodeUtf8ToBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
 async function fetchNomadResource<T extends { ok: boolean; error?: string }>(
   kind: 'page' | 'file' | 'media',
   opts: {
@@ -292,7 +301,7 @@ async function fetchNomadResource<T extends { ok: boolean; error?: string }>(
     });
     const qs = new URLSearchParams({ path: opts.path });
     if (opts.requestData && Object.keys(opts.requestData).length > 0) {
-      qs.set('data', btoa(JSON.stringify(opts.requestData)));
+      qs.set('data', encodeUtf8ToBase64(JSON.stringify(opts.requestData)));
     }
     if (opts.forcePathRefresh) {
       qs.set('force_path_refresh', 'true');

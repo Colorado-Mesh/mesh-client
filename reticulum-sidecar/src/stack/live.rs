@@ -309,6 +309,7 @@ impl LiveBridge {
         let cleanup = tokio::time::timeout(Duration::from_secs(5), async {
             tokio::join!(
                 self.rrc_session.disconnect(None),
+                self.rnsh_session.shutdown_all(),
                 self.voice_session.shutdown(),
                 self.rncp_transfer.stop_listener(),
                 self.nomad_server.stop(),
@@ -316,14 +317,14 @@ impl LiveBridge {
             )
         })
         .await;
-        if let Ok(((), (), (), Err(error), ())) = &cleanup {
+        if let Ok(((), (), (), (), Err(error), ())) = &cleanup {
             tracing::warn!(error = %error, "Nomad shutdown failed");
         }
         // Always start the runtime-owned drain, even when an application service stalls.
         tokio::time::timeout(Duration::from_secs(10), self.handle.shutdown_and_wait())
             .await
             .map_err(|_| "RNS shutdown timed out; restart was not applied".to_string())?;
-        let ((), (), (), nomad_stopped, ()) = cleanup
+        let ((), (), (), (), nomad_stopped, ()) = cleanup
             .map_err(|_| "live service shutdown timed out; restart was not applied".to_string())?;
         nomad_stopped?;
         Ok(())

@@ -50,6 +50,13 @@ function NumberField({
   );
 }
 
+function parseStaticPeersInput(raw: string): string[] {
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 /**
  * Yellow advanced danger zone for LXMF PN hosting / peering policy.
  * Collapsed by default; lives on Network after Propagation.
@@ -66,6 +73,9 @@ export default function ReticulumPnHostingDangerZone({
   const refreshFromSidecar = useReticulumPropagationStore((s) => s.refreshFromSidecar);
 
   const [draft, setDraft] = useState<PnHostingPolicy>(hostingPolicy);
+  const [staticPeersText, setStaticPeersText] = useState<string>(() =>
+    hostingPolicy.static_peers.join('\n'),
+  );
   const [policySnapshot, setPolicySnapshot] = useState(hostingPolicy);
   const [draftDirty, setDraftDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -74,6 +84,7 @@ export default function ReticulumPnHostingDangerZone({
   if (hostingPolicy !== policySnapshot && !draftDirty) {
     setPolicySnapshot(hostingPolicy);
     setDraft(hostingPolicy);
+    setStaticPeersText(hostingPolicy.static_peers.join('\n'));
   }
 
   useEffect(() => {
@@ -306,16 +317,15 @@ export default function ReticulumPnHostingDangerZone({
           <textarea
             id="pn-static-peers"
             rows={3}
-            value={draft.static_peers.join('\n')}
+            value={staticPeersText}
             disabled={disabled || saving}
             onChange={(e) => {
-              patch(
-                'static_peers',
-                e.target.value
-                  .split(/\r?\n/)
-                  .map((l) => l.trim().toLowerCase())
-                  .filter(Boolean),
-              );
+              const raw = e.target.value;
+              setStaticPeersText(raw);
+              patch('static_peers', parseStaticPeersInput(raw));
+            }}
+            onBlur={() => {
+              setStaticPeersText(draft.static_peers.join('\n'));
             }}
             className="bg-app-bg mt-1 block w-full max-w-xl rounded-lg border border-orange-700/60 px-2 py-1.5 font-mono text-xs text-orange-100 focus:border-orange-500 focus:outline-none"
             aria-label={t('networkPanel.reticulumPnHosting.staticPeers')}
@@ -351,6 +361,7 @@ export default function ReticulumPnHostingDangerZone({
                 if (ok) {
                   setDraftDirty(false);
                   setPolicySnapshot(draft);
+                  setStaticPeersText(draft.static_peers.join('\n'));
                   addToast(t('networkPanel.reticulumPnHosting.saveOk'), 'success');
                 } else {
                   const errKey =
