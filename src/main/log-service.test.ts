@@ -452,7 +452,7 @@ describe('appendLine disk write behavior', () => {
     } = await import('./log-service');
     initLogFile();
     appendLine('warn', 'test', 'before export');
-    await exportLogTo('/tmp/exported.log');
+    await exportLogTo('/mock-exports/exported.log');
     expect(order).toEqual(['append', 'copy']);
 
     expect(getRecentLines().length).toBeGreaterThan(0);
@@ -510,12 +510,19 @@ describe('appendLine disk write behavior', () => {
     const { initLogFile, clearLogFile, exportLogTo } = await import('./log-service');
     initLogFile();
     clearLogFile();
-    await exportLogTo('/tmp/exported-after-clear.log');
+    await exportLogTo('/mock-exports/exported-after-clear.log');
 
     expect(fs.rmSync).toHaveBeenCalledWith(expect.stringMatching(/mesh-client\.log$/), {
       force: true,
     });
-    expect(fs.promises.writeFile).toHaveBeenCalledWith('/tmp/exported-after-clear.log', '', 'utf8');
+    expect(fs.promises.writeFile).toHaveBeenCalledWith(
+      '/mock-exports/exported-after-clear.log',
+      '',
+      {
+        encoding: 'utf8',
+        mode: 0o600,
+      },
+    );
   });
 });
 

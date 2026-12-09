@@ -403,7 +403,7 @@ export async function exportLogTo(destPath: string): Promise<void> {
     await fs.promises.copyFile(src, destPath);
   } catch (e: unknown) {
     if ((e as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
-      await fs.promises.writeFile(destPath, '', 'utf8');
+      await fs.promises.writeFile(destPath, '', { encoding: 'utf8', mode: 0o600 });
       return;
     }
     throw e;
