@@ -639,4 +639,15 @@ describe('LiveTrafficCanvas', () => {
     expect(new Set(colors).size).toBeGreaterThan(30);
     expect(liveTrafficPacketColors('packet')).toEqual(liveTrafficPacketColors('packet'));
   });
+
+  it('draws scrubbed replay packets statically when showStaticAll is true without selectedId (MAP-02)', () => {
+    const end = { ...point, nodeId: 2, lon: 20 };
+    const scrubbed = group(path('replay-1', [point, end]));
+    const view = render(
+      <LiveTrafficCanvas events={scrubbed} inspectionEvents={scrubbed} paused showStaticAll />,
+    );
+    expect(context.lineTo).toHaveBeenCalled();
+    expect(frames.size).toBe(0);
+    view.unmount();
+  });
 });

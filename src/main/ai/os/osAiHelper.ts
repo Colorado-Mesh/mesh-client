@@ -21,6 +21,8 @@ export class OsAiHelper {
   private reader: ReturnType<typeof createInterface> | null = null;
   private listeners = new Set<(reply: Reply) => void>();
   private idle: ReturnType<typeof setTimeout> | undefined;
+  private currentRequestBytes = 0;
+  private activeGenerate = false;
   constructor(
     private readonly binary: () => string,
     private readonly platform: NodeJS.Platform = process.platform,
@@ -40,14 +42,16 @@ export class OsAiHelper {
     this.process = child;
     // Native stderr may contain user content. Drain without retaining or logging it.
     child.stderr.resume();
-    const lines = createInterface({ input: child.stdout });
-    this.reader = lines;
-    let bytes = 0;
+    // Charge stdout bytes BEFORE readline dispatches lines so an oversized chunk
+    // containing `done` kills the helper before finish() zeroes currentRequestBytes.
+    this.currentRequestBytes = 0;
     child.stdout.on('data', (data: Buffer) => {
       if (this.process !== child) return;
-      bytes += data.length;
-      if (bytes > AI_MAX_RESPONSE_BYTES) this.kill();
+      this.currentRequestBytes += data.length;
+      if (this.currentRequestBytes > AI_MAX_RESPONSE_BYTES) this.kill();
     });
+    const lines = createInterface({ input: child.stdout });
+    this.reader = lines;
     lines.on('line', (line) => {
       if (this.process !== child) return;
       try {
@@ -66,6 +70,7 @@ export class OsAiHelper {
     const exit = () => {
       if (this.process === child) {
         this.process = null;
+        this.activeGenerate = false;
         for (const listener of this.listeners) listener({ type: 'error' });
       }
       lines.close();
@@ -80,10 +85,12 @@ export class OsAiHelper {
     this.process?.stdin.write(JSON.stringify(value) + '\n');
   }
   async probe(refresh = false): Promise<AiOsAiStatus> {
-    if (refresh) this.cached = undefined;
-    if (this.cached) return this.cached;
     const platform = this.platformId();
     if (!platform) return { available: false, platform: null, reason: 'unsupported-platform' };
+    // Never reset an active generation's stdout byte budget on a concurrent Settings probe.
+    if (this.activeGenerate) return this.cached ?? { available: true, platform };
+    if (refresh) this.cached = undefined;
+    if (this.cached) return this.cached;
     try {
       this.start();
       const reply = await new Promise<Reply>((resolve, reject) => {
@@ -100,6 +107,7 @@ export class OsAiHelper {
           else resolve(reply);
         };
         this.listeners.add(listener);
+        this.currentRequestBytes = 0;
         this.send({ type: 'probe' });
       });
       this.cached = {
@@ -139,6 +147,8 @@ export class OsAiHelper {
         clearTimeout(timer);
         signal.removeEventListener('abort', cancel);
         this.listeners.delete(listener);
+        this.activeGenerate = false;
+        this.currentRequestBytes = 0;
         this.scheduleIdle();
         if (error) reject(error);
         else resolve();
@@ -177,6 +187,8 @@ export class OsAiHelper {
         cancel();
         return;
       }
+      this.activeGenerate = true;
+      this.currentRequestBytes = 0;
       this.send({ type: 'generate', ...input });
     });
   }
@@ -189,6 +201,8 @@ export class OsAiHelper {
   }
   kill(): void {
     clearTimeout(this.idle);
+    this.activeGenerate = false;
+    this.currentRequestBytes = 0;
     const child = this.process;
     this.process = null;
     this.reader?.close();

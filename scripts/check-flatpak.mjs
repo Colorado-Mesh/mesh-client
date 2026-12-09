@@ -869,8 +869,25 @@ export function flatpakWorkflowTestBuildContractViolations(doc, fileLabel) {
 }
 
 /**
+ * Drop shell comment-only lines from a workflow `run:` block before evidence matching.
+ * YAML block scalars preserve `# ...` lines, so a commented-out command must not satisfy
+ * a contract gate (review finding on the Flatpak sidecar smoke).
+ * @param {string} run
+ * @returns {string}
+ */
+export function stripRunCommentLines(run) {
+  return run
+    .split('\n')
+    .filter((line) => !/^\s*#/.test(line))
+    .join('\n');
+}
+
+/**
  * Flatpak MeshCore BLE / Reticulum require an executable sidecar (#1044).
  * Raw GitHub artifact uploads strip +x — workflow must tar-wrap and smoke with test -x.
+ * The payload binary is linked against the Flatpak runtime glibc (26.08 = 2.44), so the
+ * job must zigbuild to the shared 2.35 floor and assert it (docs/ci-cd.md#linux-sidecar-glibc).
+ * A `test -x` alone cannot catch a dynamic-linker abort; the sandbox smoke must execute it.
  *
  * @param {unknown} doc
  * @param {string} fileLabel
@@ -899,11 +916,27 @@ export function flatpakWorkflowSidecarExecutableContractViolations(doc, fileLabe
     const steps = Array.isArray(sidecarJob.steps) ? sidecarJob.steps : [];
     let sawTarCreate = false;
     let sawTarUpload = false;
+    let sawZigbuild = false;
+    let sawZigTarget = false;
+    let sawGlibcFloorAssert = false;
     for (const step of steps) {
       if (!step || typeof step !== 'object' || Array.isArray(step)) continue;
-      const run = typeof step.run === 'string' ? step.run : '';
+      const run = stripRunCommentLines(typeof step.run === 'string' ? step.run : '');
       if (/tar\s+-cf\b/.test(run) && /mesh-client-reticulum/.test(run)) {
         sawTarCreate = true;
+      }
+      if (/cargo\s+zigbuild\b/.test(run) && /mesh-client-reticulum/.test(run)) {
+        sawZigbuild = true;
+      }
+      if (/--zig-target\b/.test(run)) {
+        sawZigTarget = true;
+      }
+      if (
+        /check-reticulum-sidecar-glibc\.mjs/.test(run) &&
+        /mesh-client-reticulum/.test(run) &&
+        !/--zig-target\b/.test(run)
+      ) {
+        sawGlibcFloorAssert = true;
       }
       const withBlock =
         step.with && typeof step.with === 'object' && !Array.isArray(step.with) ? step.with : null;
@@ -931,6 +964,20 @@ export function flatpakWorkflowSidecarExecutableContractViolations(doc, fileLabe
         message: 'reticulum-sidecar job must upload a .tar artifact (not the raw binary)',
       });
     }
+    if (!sawZigbuild || !sawZigTarget) {
+      violations.push({
+        file: fileLabel,
+        message:
+          'reticulum-sidecar job must build with cargo zigbuild and resolve the target via --zig-target (glibc 2.35 floor; see docs/ci-cd.md#linux-sidecar-glibc)',
+      });
+    }
+    if (!sawGlibcFloorAssert) {
+      violations.push({
+        file: fileLabel,
+        message:
+          'reticulum-sidecar job must assert the staged ELF glibc floor with scripts/check-reticulum-sidecar-glibc.mjs',
+      });
+    }
   }
 
   const flatpakJob = jobs.flatpak;
@@ -941,9 +988,10 @@ export function flatpakWorkflowSidecarExecutableContractViolations(doc, fileLabe
   const steps = Array.isArray(flatpakJob.steps) ? flatpakJob.steps : [];
   let sawTarExtract = false;
   let sawSmokeExecutable = false;
+  let sawSmokeRun = false;
   for (const step of steps) {
     if (!step || typeof step !== 'object' || Array.isArray(step)) continue;
-    const run = typeof step.run === 'string' ? step.run : '';
+    const run = stripRunCommentLines(typeof step.run === 'string' ? step.run : '');
     if (/tar\s+-xf\b/.test(run) && /mesh-client-reticulum/.test(run)) {
       sawTarExtract = true;
     }
@@ -953,6 +1001,13 @@ export function flatpakWorkflowSidecarExecutableContractViolations(doc, fileLabe
       )
     ) {
       sawSmokeExecutable = true;
+    }
+    if (
+      /\/app\/lib\/mesh-client\/resources\/reticulum-sidecar\/mesh-client-reticulum\s+--help\b/.test(
+        run,
+      )
+    ) {
+      sawSmokeRun = true;
     }
   }
   if (!sawTarExtract) {
@@ -966,6 +1021,13 @@ export function flatpakWorkflowSidecarExecutableContractViolations(doc, fileLabe
       file: fileLabel,
       message:
         'flatpak smoke must test -x the bundled sidecar (not merely test -f) under /app/lib/mesh-client/resources/reticulum-sidecar/',
+    });
+  }
+  if (!sawSmokeRun) {
+    violations.push({
+      file: fileLabel,
+      message:
+        'flatpak smoke must execute the bundled sidecar (--help) inside the sandbox so dynamic-linker/glibc failures fail the build',
     });
   }
   return violations;

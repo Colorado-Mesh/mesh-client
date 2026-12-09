@@ -878,6 +878,7 @@ impl StackHandle {
     pub async fn identity_status(&self) -> StackIdentity {
         #[cfg(feature = "rns-stack")]
         {
+            let _op = self.identity_op_lock.lock().await;
             let mut inner = self.inner.write().await;
             if let Err(e) = identity_apply::reconcile_persisted_identity_from_file(
                 &mut inner,
@@ -961,6 +962,7 @@ impl StackHandle {
         replace: bool,
     ) -> Result<StackIdentity, String> {
         identity_apply::identity_requires_rns_stack()?;
+        let _op = self.identity_op_lock.lock().await;
         self.ensure_identity_replace_allowed(replace).await?;
         #[cfg(feature = "rns-stack")]
         {
@@ -991,6 +993,7 @@ impl StackHandle {
         replace: bool,
     ) -> Result<StackIdentity, String> {
         identity_apply::identity_requires_rns_stack()?;
+        let _op = self.identity_op_lock.lock().await;
         self.ensure_identity_replace_allowed(replace).await?;
         #[cfg(feature = "rns-stack")]
         {
@@ -1021,6 +1024,7 @@ impl StackHandle {
         replace: bool,
     ) -> Result<StackIdentity, String> {
         identity_apply::identity_requires_rns_stack()?;
+        let _op = self.identity_op_lock.lock().await;
         self.ensure_identity_replace_allowed(replace).await?;
         #[cfg(feature = "rns-stack")]
         {
@@ -1112,6 +1116,7 @@ impl StackHandle {
             })
             .await
             .map_err(|e| format!("identity import task failed: {e}"))??;
+            let _op = self.identity_op_lock.lock().await;
             let mut inner = self.inner.write().await;
             if inner.identity.configured && !replace {
                 return Err("identity_already_configured".into());
@@ -1135,6 +1140,7 @@ impl StackHandle {
     }
 
     pub async fn set_display_name(&self, name: &str) -> Result<(), String> {
+        let _op = self.identity_op_lock.lock().await;
         let mut inner = self.inner.write().await;
         inner.identity.display_name = Some(name.to_string());
         inner.save(&self.config_dir, &self.storage_dir)?;
@@ -3499,15 +3505,17 @@ impl StackHandle {
     }
 
     pub async fn factory_reset(&self) -> Result<(), String> {
-        let mut inner = self.inner.write().await;
-        inner.factory_reset_state()?;
-        inner.save(&self.config_dir, &self.storage_dir)?;
+        {
+            let _op = self.identity_op_lock.lock().await;
+            let mut inner = self.inner.write().await;
+            inner.factory_reset_state()?;
+            inner.save(&self.config_dir, &self.storage_dir)?;
+        }
         self.emit_stats().await;
         Ok(())
     }
 
     pub async fn diagnostics_snapshot(&self) -> serde_json::Value {
-        let inner = self.inner.read().await;
         let live_interfaces = self.list_interfaces().await;
         let interfaces: Vec<serde_json::Value> = live_interfaces
             .iter()
@@ -3526,14 +3534,24 @@ impl StackHandle {
                 })
             })
             .collect();
+        let (rns_ready, lxmf_ready, contact_count, peer_count, message_count) = {
+            let inner = self.inner.read().await;
+            (
+                inner.rns_ready,
+                inner.lxmf_ready,
+                inner.contacts.len(),
+                inner.peers.len(),
+                inner.messages.len(),
+            )
+        };
         let announce_ws = announce_ws_coalesce::announce_ws_pressure_snapshot();
         serde_json::json!({
-            "rns_ready": inner.rns_ready,
-            "lxmf_ready": inner.lxmf_ready,
+            "rns_ready": rns_ready,
+            "lxmf_ready": lxmf_ready,
             "interface_count": live_interfaces.len(),
-            "contact_count": inner.contacts.len(),
-            "peer_count": inner.peers.len(),
-            "message_count": inner.messages.len(),
+            "contact_count": contact_count,
+            "peer_count": peer_count,
+            "message_count": message_count,
             "interfaces": interfaces,
             "announce_ws": {
                 "last_window_ingress": announce_ws.last_window_ingress,
@@ -3981,43 +3999,56 @@ impl StackHandle {
             }
             let working_path = identity_slots::working_identity_path(&self.config_dir);
             let previous_working = fs::read(&working_path).ok();
-            {
+            let previous_identity = {
                 let inner = self.inner.read().await;
                 identity_slots::stash_working_into_active_slot(&self.config_dir, &inner.identity)?;
-            }
+                inner.identity.clone()
+            };
+            let target_meta = identity_slots::read_slot_meta(&self.config_dir, identity_id);
             // Install target key first; commit active pointer only after reconcile succeeds.
             identity_slots::install_slot_to_working(&self.config_dir, identity_id)?;
-            let reconciled = {
+            let reconciled: Result<(), String> = {
                 let mut inner = self.inner.write().await;
                 identity_apply::reconcile_persisted_identity_from_file(
                     &mut inner,
                     &self.config_dir,
                     &self.storage_dir,
                 )
+                .and_then(|_| {
+                    // Always load the target slot's own metadata and clear any in-memory
+                    // BIP-39 mnemonic from the previously active slot so secrets cannot
+                    // leak across slots (e.g. into .rsi backups).
+                    inner.identity.display_name =
+                        target_meta.as_ref().and_then(|m| m.display_name.clone());
+                    inner.identity.mnemonic = None;
+                    inner.save(&self.config_dir, &self.storage_dir)
+                })
             };
-            match reconciled {
-                Ok(_) => {
-                    identity_slots::write_active_id(&self.config_dir, identity_id)?;
+            let commit_result = reconciled
+                .and_then(|()| identity_slots::write_active_id(&self.config_dir, identity_id));
+            match commit_result {
+                Ok(()) => {
                     self.maybe_emit_identity_restart();
                     Ok(())
                 }
                 Err(e) => {
-                    if let Some(bytes) = previous_working
-                        && let Err(rb) = fs::write(&working_path, bytes)
-                    {
-                        tracing::error!(
-                            "switch_identity rollback working identity failed: {rb} (original: {e})"
-                        );
-                    }
+                    // Hold both identity_op_lock (outer `_op`) and `self.inner.write()`
+                    // across working-key restoration and in-memory metadata restoration
+                    // so no concurrent identity mutation or reconcile can interleave.
                     {
                         let mut inner = self.inner.write().await;
-                        if let Err(rb) = identity_apply::reconcile_persisted_identity_from_file(
-                            &mut inner,
-                            &self.config_dir,
-                            &self.storage_dir,
-                        ) {
+                        if let Some(bytes) = previous_working
+                            && let Err(rb) = fs::write(&working_path, bytes)
+                        {
                             tracing::error!(
-                                "switch_identity rollback reconcile failed: {rb} (original: {e})"
+                                "switch_identity rollback working identity failed: {rb} (original: {e})"
+                            );
+                        }
+                        inner.identity = previous_identity;
+                        inner.sync_local_propagation_hash();
+                        if let Err(rb) = inner.save(&self.config_dir, &self.storage_dir) {
+                            tracing::error!(
+                                "switch_identity rollback state save failed: {rb} (original: {e})"
                             );
                         }
                     }
@@ -5528,6 +5559,205 @@ mod tests {
                 "failed restart emitted success"
             );
         }
+        let _ = std::fs::remove_dir_all(config_dir);
+        let _ = std::fs::remove_dir_all(storage_dir);
+    }
+
+    #[tokio::test]
+    async fn factory_reset_completes_without_rwlock_self_deadlock() {
+        let (config_dir, storage_dir) = temp_stack_dirs();
+        let (tx, mut rx) = broadcast::channel(16);
+        let handle = Arc::new(
+            Box::pin(StackHandle::bootstrap(
+                config_dir.clone(),
+                storage_dir.clone(),
+                tx,
+            ))
+            .await,
+        );
+        // Drain bootstrap events so only stats_update emitted by factory_reset counts.
+        while rx.try_recv().is_ok() {}
+        tokio::time::timeout(std::time::Duration::from_secs(2), handle.factory_reset())
+            .await
+            .expect("factory_reset must not self-deadlock on self.inner")
+            .expect("factory_reset should succeed");
+
+        let mut saw_stats = false;
+        while let Ok(frame) = rx.try_recv() {
+            if frame.contains("\"stats_update\"") {
+                saw_stats = true;
+            }
+        }
+        assert!(saw_stats, "factory_reset should emit stats_update");
+
+        let _ = std::fs::remove_dir_all(config_dir);
+        let _ = std::fs::remove_dir_all(storage_dir);
+    }
+
+    #[tokio::test]
+    async fn diagnostics_snapshot_does_not_deadlock_with_concurrent_writer() {
+        let (config_dir, storage_dir) = temp_stack_dirs();
+        let (tx, _rx) = broadcast::channel(16);
+        let handle = Arc::new(
+            Box::pin(StackHandle::bootstrap(
+                config_dir.clone(),
+                storage_dir.clone(),
+                tx,
+            ))
+            .await,
+        );
+        let h1 = Arc::clone(&handle);
+        let h2 = Arc::clone(&handle);
+        let (snap, ()) = tokio::time::timeout(std::time::Duration::from_secs(2), async move {
+            let writer = tokio::spawn(async move {
+                for _ in 0..10 {
+                    let _guard = h2.inner.write().await;
+                    tokio::task::yield_now().await;
+                }
+            });
+            let snap = h1.diagnostics_snapshot().await;
+            writer.await.expect("writer task");
+            (snap, ())
+        })
+        .await
+        .expect("diagnostics_snapshot must not deadlock with concurrent writer");
+        assert!(snap.get("interfaces").is_some());
+
+        let _ = std::fs::remove_dir_all(config_dir);
+        let _ = std::fs::remove_dir_all(storage_dir);
+    }
+
+    #[cfg(feature = "rns-stack")]
+    #[tokio::test]
+    async fn switch_identity_loads_target_display_name_and_clears_previous_mnemonic() {
+        let (config_dir, storage_dir) = temp_stack_dirs();
+        let (tx, _rx) = broadcast::channel(16);
+        let handle = Arc::new(
+            Box::pin(StackHandle::bootstrap(
+                config_dir.clone(),
+                storage_dir.clone(),
+                tx,
+            ))
+            .await,
+        );
+        let first = handle
+            .identity_generate(Some("Alpha".into()), false)
+            .await
+            .expect("generate slot A");
+        assert_eq!(first.display_name.as_deref(), Some("Alpha"));
+        assert!(first.mnemonic.is_some(), "slot A should have mnemonic");
+
+        let created = handle
+            .create_identity_slot(Some("Bravo".into()))
+            .await
+            .expect("create slot B");
+        let slot_b_id = created["id"].as_str().expect("slot B id").to_string();
+        assert_eq!(
+            handle.identity_status().await.display_name.as_deref(),
+            Some("Bravo")
+        );
+
+        // Switch back to default (Alpha): must load Alpha's display_name and clear Bravo's mnemonic.
+        handle
+            .switch_identity(identity_slots::DEFAULT_SLOT_ID)
+            .await
+            .expect("switch to default slot");
+        let after_default = handle.identity_status().await;
+        assert_eq!(after_default.identity_hash, first.identity_hash);
+        assert_eq!(after_default.display_name.as_deref(), Some("Alpha"));
+        assert!(
+            after_default.mnemonic.is_none(),
+            "switching identity must clear previous slot's in-memory mnemonic"
+        );
+
+        // Exporting an .rsi backup for the switched slot must NOT contain the previous slot's mnemonic.
+        let backup = handle
+            .identity_export_backup("test-passphrase-1234")
+            .await
+            .expect("export backup");
+        let parsed = identity_backup::parse_identity_backup(backup, "test-passphrase-1234")
+            .expect("decrypt backup");
+        assert!(
+            parsed.mnemonic.is_none(),
+            "switched slot backup must not embed previous slot's mnemonic"
+        );
+
+        // Switch back to slot B: must load Bravo's display_name and keep mnemonic None.
+        handle
+            .switch_identity(&slot_b_id)
+            .await
+            .expect("switch to slot B");
+        let after_b = handle.identity_status().await;
+        assert_eq!(after_b.display_name.as_deref(), Some("Bravo"));
+        assert!(after_b.mnemonic.is_none());
+
+        let _ = std::fs::remove_dir_all(config_dir);
+        let _ = std::fs::remove_dir_all(storage_dir);
+    }
+
+    #[cfg(feature = "rns-stack")]
+    #[tokio::test]
+    async fn failed_switch_rollback_serializes_with_concurrent_identity_import_private() {
+        let (config_dir, storage_dir) = temp_stack_dirs();
+        let (tx, _rx) = broadcast::channel(16);
+        let handle = Arc::new(
+            Box::pin(StackHandle::bootstrap(
+                config_dir.clone(),
+                storage_dir.clone(),
+                tx,
+            ))
+            .await,
+        );
+        let slot_a = handle
+            .identity_generate(Some("Alpha".into()), false)
+            .await
+            .expect("generate slot A");
+        let created = handle
+            .create_identity_slot(Some("CorruptTarget".into()))
+            .await
+            .expect("create slot B");
+        let slot_b_id = created["id"].as_str().expect("slot B id").to_string();
+        handle
+            .switch_identity(identity_slots::DEFAULT_SLOT_ID)
+            .await
+            .expect("return to slot A");
+
+        // Corrupt slot B's key file so switching to slot B fails after copying into working.
+        let slot_b_key = identity_slots::slot_identity_path(&config_dir, &slot_b_id);
+        std::fs::write(&slot_b_key, b"corrupt-key-bytes").expect("corrupt slot B key");
+
+        // Generate a valid third identity C to import concurrently via identity_import_private.
+        let (id_c, _) = identity_apply::generate_identity_with_mnemonic().expect("gen C");
+        let id_c_hex = hex::encode(*id_c.get_private_key().expect("private key"));
+        let id_c_hash = hex::encode(id_c.hash);
+
+        let h_switch = Arc::clone(&handle);
+        let h_import = Arc::clone(&handle);
+        let slot_b_clone = slot_b_id.clone();
+        let (switch_res, import_res) = tokio::join!(
+            h_switch.switch_identity(&slot_b_clone),
+            h_import.identity_import_private(&id_c_hex, Some("Charlie".into()), true),
+        );
+        assert!(switch_res.is_err(), "corrupt slot switch must fail");
+        let imported = import_res.expect("concurrent identity_import_private should succeed");
+        assert_eq!(imported.identity_hash, id_c_hash);
+
+        // Because identity_op_lock serializes rollback and import, the on-disk working key
+        // and persisted metadata must agree (never mismatched C key + Alpha metadata).
+        let final_status = handle.identity_status().await;
+        let on_disk = identity_apply::load_identity_from_file(&config_dir)
+            .expect("working key must be valid");
+        assert_eq!(final_status.identity_hash, hex::encode(on_disk.hash));
+        assert!(
+            (final_status.identity_hash == id_c_hash
+                && final_status.display_name.as_deref() == Some("Charlie"))
+                || (final_status.identity_hash == slot_a.identity_hash
+                    && final_status.display_name.as_deref() == Some("Alpha")),
+            "persisted metadata must match the winning identity, got hash={} name={:?}",
+            final_status.identity_hash,
+            final_status.display_name
+        );
+
         let _ = std::fs::remove_dir_all(config_dir);
         let _ = std::fs::remove_dir_all(storage_dir);
     }

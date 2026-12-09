@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MESHTASTIC_BROADCAST_NODE_NUM } from '@/shared/nodeNameUtils';
 
+import { useBlockStore } from '../../stores/blockStore';
 import { setConnection, useConnectionStore } from '../../stores/connectionStore';
+import { useMecpBlockStore } from '../../stores/mecpBlockStore';
 import type { MessageRecord } from '../../stores/messageStore';
 import { useNodeStore } from '../../stores/nodeStore';
 import { useReticulumIdentityActivityStore } from '../../stores/reticulumIdentityActivityStore';
@@ -150,6 +152,24 @@ describe('canTakDirectMessage', () => {
     setTakRadio('meshcore', null);
     expect(canTakDirectMessage(node(), 'meshcore')).toBe(false);
   });
+
+  it('refuses blocked nodes across Meshtastic, MeshCore, and Reticulum (MAP-16)', () => {
+    registerReticulumDestinationHash(789, LXMF);
+    useBlockStore.setState({
+      byProtocol: {
+        meshtastic: { identityId: 'lora', hashes: new Set(['456']), entries: [], loaded: true },
+        meshcore: { identityId: 'lora', hashes: new Set(['123']), entries: [], loaded: true },
+        reticulum: { identityId: RN, hashes: new Set([LXMF]), entries: [], loaded: true },
+      },
+    });
+    try {
+      expect(canTakDirectMessage(node({ node_id: 456 }), 'meshtastic')).toBe(false);
+      expect(canTakDirectMessage(node({ node_id: 123 }), 'meshcore')).toBe(false);
+      expect(canTakDirectMessage(node({ node_id: 789 }), 'reticulum')).toBe(false);
+    } finally {
+      useBlockStore.setState({ byProtocol: {} });
+    }
+  });
 });
 
 describe('listTakConversationPeers', () => {
@@ -206,6 +226,27 @@ describe('listTakConversationPeers', () => {
     const peers = listTakConversationPeers(messages, undefined, 3);
     expect(peers).toHaveLength(64);
     expect(peers[0]?.nodeId).toBe(1070);
+  });
+
+  it('excludes blocked Reticulum peers from conversation peer list (MAP-16)', () => {
+    const blockedHash = 'cd'.repeat(16);
+    registerReticulumDestinationHash(789, LXMF);
+    registerReticulumDestinationHash(790, blockedHash);
+    useBlockStore.setState({
+      byProtocol: {
+        reticulum: { identityId: RN, hashes: new Set([blockedHash]), entries: [], loaded: true },
+      },
+    });
+    try {
+      const peers = listTakConversationPeers(
+        { a: msg('a', 789, 3, 100), b: msg('b', 790, 3, 200) },
+        undefined,
+        3,
+      );
+      expect(peers.map((p) => p.nodeId)).toEqual([789]);
+    } finally {
+      useBlockStore.setState({ byProtocol: {} });
+    }
   });
 });
 
@@ -298,5 +339,30 @@ describe('relayDirectMessageToTak', () => {
   it('hands nothing on for an empty message', () => {
     relayDirectMessageToTak(MC, 'meshcore', { ...heard, text: '   ' });
     expect(pushDirectMessage).not.toHaveBeenCalled();
+  });
+
+  it('suppresses direct messages from blocked or MECP-blocked senders (MAP-16 / CHAT-04)', () => {
+    useBlockStore.setState({
+      byProtocol: {
+        meshcore: { identityId: 'lora', hashes: new Set(['123']), entries: [], loaded: true },
+      },
+    });
+    try {
+      relayDirectMessageToTak(MC, 'meshcore', heard);
+      expect(pushDirectMessage).not.toHaveBeenCalled();
+    } finally {
+      useBlockStore.setState({ byProtocol: {} });
+    }
+
+    useMecpBlockStore.getState().block('meshcore', '123', 'Alice');
+    try {
+      relayDirectMessageToTak(MC, 'meshcore', { ...heard, text: 'MECP/0/M01 2pax' });
+      expect(pushDirectMessage).not.toHaveBeenCalled();
+      // Non-MECP text from an MECP-only blocked sender still relays normally.
+      relayDirectMessageToTak(MC, 'meshcore', { ...heard, timestampMs: NOW + 1000 });
+      expect(pushDirectMessage).toHaveBeenCalledTimes(1);
+    } finally {
+      useMecpBlockStore.setState({ blocked: {} });
+    }
   });
 });

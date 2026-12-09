@@ -1,10 +1,12 @@
 import { forward as mgrsForward } from 'mgrs';
 
+import { isValidLatLon } from '@/shared/geoCoords';
+
 export type CoordinateFormat = 'decimal' | 'mgrs';
 
-/** True when lat/lon are finite and not the null-island placeholder (0, 0). */
+/** True when lat/lon are finite, within WGS84 bounds, and not the null-island placeholder (0, 0). */
 export function isDisplayableCoord(lat: number, lon: number): boolean {
-  return Number.isFinite(lat) && Number.isFinite(lon) && !(lat === 0 && lon === 0);
+  return isValidLatLon(lat, lon) && !(lat === 0 && lon === 0);
 }
 
 /** True when lat/lon are present and not the null-island placeholder (0, 0). */
@@ -72,7 +74,7 @@ export function formatCoordColumns(
   lon: number | null | undefined,
   format: CoordinateFormat,
 ): { latCell: string; lonCell: string } {
-  if (lat == null || lon == null || (lat === 0 && lon === 0)) {
+  if (lat == null || lon == null || !isDisplayableCoord(lat, lon)) {
     return { latCell: '-', lonCell: '-' };
   }
   if (format === 'mgrs') {
@@ -91,6 +93,9 @@ export interface CoordValidation {
 }
 
 export function validateCoords(lat: number, lon: number): CoordValidation {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+    return { valid: false, warning: 'Invalid coordinates (non-finite)' };
+  }
   if (lat === 0 && lon === 0) return { valid: false, warning: 'No GPS fix (0°, 0°)' };
   if (lat < -90 || lat > 90)
     return { valid: false, warning: `Latitude out of range: ${lat.toFixed(4)}°` };

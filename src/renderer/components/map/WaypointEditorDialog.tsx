@@ -5,6 +5,7 @@ import { buttonClassName } from '@/renderer/components/ui/Button';
 import { CHECKBOX_CLASS, INPUT_BOX_SM_CLASS } from '@/renderer/components/ui/formClasses';
 import { useModalFocusTrap } from '@/renderer/hooks/useModalFocusTrap';
 import type { MeshWaypoint } from '@/renderer/lib/types';
+import { normalizeLon } from '@/shared/offlineMaps/tileMath';
 
 const NAME_MAX = 29;
 const LNG_MIN = -180;
@@ -125,22 +126,28 @@ function WaypointEditorDialogForm({
       ? initial.geofenceRadius
       : 0,
   );
+  const normalizedLon = Number.isFinite(initial.longitude)
+    ? normalizeLon(initial.longitude)
+    : initial.longitude;
+  const normalizedLat = Number.isFinite(initial.latitude)
+    ? clampLat(initial.latitude)
+    : initial.latitude;
   const [useBoundingBox, setUseBoundingBox] = useState(() => initial.boundingBox != null);
   const [boxWest, setBoxWest] = useState(() => {
-    if (initial.boundingBox) return clampLng(initial.boundingBox.west);
-    return defaultBoundingBoxAround(initial.longitude, initial.latitude).west;
+    if (initial.boundingBox) return String(clampLng(initial.boundingBox.west));
+    return String(defaultBoundingBoxAround(normalizedLon, normalizedLat).west);
   });
   const [boxSouth, setBoxSouth] = useState(() => {
-    if (initial.boundingBox) return clampLat(initial.boundingBox.south);
-    return defaultBoundingBoxAround(initial.longitude, initial.latitude).south;
+    if (initial.boundingBox) return String(clampLat(initial.boundingBox.south));
+    return String(defaultBoundingBoxAround(normalizedLon, normalizedLat).south);
   });
   const [boxEast, setBoxEast] = useState(() => {
-    if (initial.boundingBox) return clampLng(initial.boundingBox.east);
-    return defaultBoundingBoxAround(initial.longitude, initial.latitude).east;
+    if (initial.boundingBox) return String(clampLng(initial.boundingBox.east));
+    return String(defaultBoundingBoxAround(normalizedLon, normalizedLat).east);
   });
   const [boxNorth, setBoxNorth] = useState(() => {
-    if (initial.boundingBox) return clampLat(initial.boundingBox.north);
-    return defaultBoundingBoxAround(initial.longitude, initial.latitude).north;
+    if (initial.boundingBox) return String(clampLat(initial.boundingBox.north));
+    return String(defaultBoundingBoxAround(normalizedLon, normalizedLat).north);
   });
   const [notifyOnEnter, setNotifyOnEnter] = useState(() => initial.notifyOnEnter === true);
   const [notifyOnExit, setNotifyOnExit] = useState(() => initial.notifyOnExit === true);
@@ -172,15 +179,15 @@ function WaypointEditorDialogForm({
       setError(t('mapPanel.waypointNameRequired'));
       return;
     }
-    if (
-      useBoundingBox &&
-      !isValidWaypointBoundingBox({
-        west: boxWest,
-        south: boxSouth,
-        east: boxEast,
-        north: boxNorth,
-      })
-    ) {
+    const parsedBox = useBoundingBox
+      ? {
+          west: boxWest.trim() === '' ? Number.NaN : Number(boxWest),
+          south: boxSouth.trim() === '' ? Number.NaN : Number(boxSouth),
+          east: boxEast.trim() === '' ? Number.NaN : Number(boxEast),
+          north: boxNorth.trim() === '' ? Number.NaN : Number(boxNorth),
+        }
+      : undefined;
+    if (parsedBox && !isValidWaypointBoundingBox(parsedBox)) {
       setError(t('mapPanel.waypointBoundingBoxInvalid'));
       return;
     }
@@ -194,17 +201,15 @@ function WaypointEditorDialogForm({
           : 0;
       await onSubmit({
         id: initial.id ?? (Math.floor(Math.random() * 0xffffffff) >>> 0 || 1),
-        latitude: initial.latitude,
-        longitude: initial.longitude,
+        latitude: normalizedLat,
+        longitude: normalizedLon,
         name: trimmed,
         description: description.trim(),
         icon: Number.isFinite(icon) ? Math.trunc(icon) : 0,
         lockedTo: locked ? myNodeNum : 0,
         expire,
         geofenceRadius: geofenceRadius > 0 ? Math.trunc(geofenceRadius) : 0,
-        boundingBox: useBoundingBox
-          ? { west: boxWest, south: boxSouth, east: boxEast, north: boxNorth }
-          : undefined,
+        boundingBox: parsedBox,
         notifyOnEnter,
         notifyOnExit,
         notifyFavoritesOnly,
@@ -358,13 +363,13 @@ function WaypointEditorDialogForm({
                     </label>
                     <input
                       id={`${nameId}-box-${key}`}
-                      type="number"
-                      step="0.0001"
+                      type="text"
+                      inputMode="decimal"
                       className={`${INPUT_BOX_SM_CLASS} mt-0.5 w-full`}
                       value={value}
                       aria-label={label}
                       onChange={(e) => {
-                        setter(Number(e.target.value));
+                        setter(e.target.value);
                       }}
                     />
                   </div>

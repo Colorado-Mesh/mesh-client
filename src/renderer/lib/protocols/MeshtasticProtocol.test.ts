@@ -177,6 +177,17 @@ describe('MeshtasticProtocol.subscribe', () => {
     const mqttText = events.find((e) => e.type === 'text_message');
     expect(mqttText?.type === 'text_message' && mqttText.payload.hopCount).toBeUndefined();
     expect(mqttText?.type === 'text_message' && !('hopCount' in mqttText.payload)).toBe(true);
+    expect(mqttText?.type === 'text_message' && mqttText.payload.viaMqtt).toBe(true);
+    events.length = 0;
+    emit('onWaypointPacket', {
+      from: 1,
+      to: 0xffffffff,
+      channel: 0,
+      viaMqtt: true,
+      data: { id: 99, name: 'Relay Camp', latitudeI: 40_000_000, longitudeI: -105_000_000 },
+    });
+    const mqttWp = events.find((e) => e.type === 'waypoint');
+    expect(mqttWp?.type === 'waypoint' && mqttWp.payload.viaMqtt).toBe(true);
     events.length = 0;
     emit('onMeshPacket', {
       payloadVariant: {

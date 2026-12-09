@@ -1,6 +1,7 @@
 import { lookup } from 'dns/promises';
 import { createReadStream, createWriteStream } from 'fs';
 import fs from 'fs/promises';
+import { Transform } from 'stream';
 import { pipeline } from 'stream/promises';
 import { fetch as undiciFetch } from 'undici';
 import { createGunzip } from 'zlib';
@@ -19,6 +20,25 @@ const HGT_FETCH_TIMEOUT_MS = 3 * 60 * MS_PER_SECOND;
 const HGT_MAX_BYTES = HGT_TILE_BYTES + 64 * 1024; // gzip overhead headroom after inflate check
 
 export const ALLOWED_HGT_HOSTS = new Set(['s3.amazonaws.com']);
+
+let hgtPartialSeq = 0;
+const inFlightDownloads = new Map<string, Promise<boolean>>();
+
+/** Streaming byte-cap transform that aborts mid-stream before exceeding `maxBytes`. */
+function createByteLimitTransform(maxBytes: number, label: string): Transform {
+  let received = 0;
+  return new Transform({
+    transform(chunk: Buffer | Uint8Array | string, _encoding, callback) {
+      const len = typeof chunk === 'string' ? Buffer.byteLength(chunk) : chunk.byteLength;
+      received += len;
+      if (received > maxBytes) {
+        callback(new Error(`${label} exceeded max size (${maxBytes} bytes)`));
+        return;
+      }
+      callback(null, chunk);
+    },
+  });
+}
 
 /** SRTM tile name for a lat/lon (e.g. N39W105). */
 export function hgtTileName(lat: number, lon: number): string {
@@ -228,14 +248,36 @@ export async function downloadHgtTile(
   deps: HgtDownloadDeps,
 ): Promise<boolean> {
   if (!/^[NS]\d{2}[EW]\d{3}$/.test(tileName)) return false;
+  const dest = hgtPath(cacheDir, tileName);
+  const existing = inFlightDownloads.get(dest);
+  if (existing && !deps.signal?.aborted) {
+    return existing;
+  }
+
+  const run = downloadHgtTileOnce(cacheDir, tileName, dest, deps).finally(() => {
+    if (inFlightDownloads.get(dest) === run) {
+      inFlightDownloads.delete(dest);
+    }
+  });
+  inFlightDownloads.set(dest, run);
+  return run;
+}
+
+async function downloadHgtTileOnce(
+  cacheDir: string,
+  tileName: string,
+  dest: string,
+  deps: HgtDownloadDeps,
+): Promise<boolean> {
   const destDir = joinUnderRoot(cacheDir, 'hgt');
   await fs.mkdir(destDir, { recursive: true });
-  const dest = hgtPath(cacheDir, tileName);
   if (await hgtTileExists(cacheDir, tileName)) return true;
 
   const url = hgtRemoteUrl(tileName);
-  const tmpGz = joinUnderRoot(destDir, `${tileName}.hgt.gz.partial`);
-  const tmpHgt = joinUnderRoot(destDir, `${tileName}.hgt.partial`);
+  const suffix = `${process.pid}-${++hgtPartialSeq}`;
+  const tmpGz = joinUnderRoot(destDir, `${tileName}.hgt.gz.partial-${suffix}`);
+  const tmpHgt = joinUnderRoot(destDir, `${tileName}.hgt.partial-${suffix}`);
+  const signal = hgtFetchSignal(deps.signal);
 
   try {
     let response: Response;
@@ -246,7 +288,7 @@ export async function downloadHgtTile(
           Accept: 'application/gzip,application/octet-stream,*/*',
           'User-Agent': `mesh-client/${deps.getAppVersion()} (+https://github.com/Colorado-Mesh/mesh-client)`,
         },
-        signal: hgtFetchSignal(deps.signal),
+        signal,
       });
     } else {
       const parsed = new URL(url);
@@ -261,7 +303,7 @@ export async function downloadHgtTile(
             Accept: 'application/gzip,application/octet-stream,*/*',
             'User-Agent': `mesh-client/${deps.getAppVersion()} (+https://github.com/Colorado-Mesh/mesh-client)`,
           },
-          signal: hgtFetchSignal(deps.signal),
+          signal,
           dispatcher: agent,
           redirect: 'manual',
         })) as unknown as Response;
@@ -276,6 +318,12 @@ export async function downloadHgtTile(
     }
 
     if (!response.ok || !response.body) {
+      await response.body?.cancel?.().catch((e: unknown) => {
+        console.debug(
+          '[main/elevation/hgt] catch:',
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+        );
+      });
       console.warn(
         'mcL0027 [elevation] HGT download HTTP ' +
           String(response.status) +
@@ -285,10 +333,21 @@ export async function downloadHgtTile(
       return false;
     }
 
-    // Stream gzip body to partial file then gunzip.
+    // Stream gzip body and gunzip with live byte caps so oversized / gzip-bomb streams abort mid-stream.
     const body = response.body as unknown as NodeJS.ReadableStream;
-    await pipeline(body, createWriteStream(tmpGz));
-    await pipeline(createReadStream(tmpGz), createGunzip(), createWriteStream(tmpHgt));
+    await pipeline(
+      body,
+      createByteLimitTransform(HGT_MAX_BYTES, 'HGT download'),
+      createWriteStream(tmpGz),
+      { signal },
+    );
+    await pipeline(
+      createReadStream(tmpGz),
+      createGunzip(),
+      createByteLimitTransform(HGT_MAX_BYTES, 'HGT gunzip'),
+      createWriteStream(tmpHgt),
+      { signal },
+    );
     const st = await fs.stat(tmpHgt);
     if (st.size < HGT_TILE_BYTES || st.size > HGT_MAX_BYTES) {
       await fs.unlink(tmpHgt).catch((e: unknown) => {

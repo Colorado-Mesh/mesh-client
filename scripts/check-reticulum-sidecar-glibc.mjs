@@ -6,6 +6,10 @@
  *
  * Usage:
  *   node scripts/check-reticulum-sidecar-glibc.mjs <path-to-mesh-client-reticulum>
+ *   node scripts/check-reticulum-sidecar-glibc.mjs --zig-target <cargo-target-triple>
+ *
+ * `--zig-target` prints the cargo-zigbuild target (e.g. x86_64-unknown-linux-gnu.2.35)
+ * so workflows that build the sidecar directly (Flatpak) keep the shared floor suffix.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -161,7 +165,18 @@ export function assertSidecarGlibcFloor(binaryPath, opts = {}) {
 }
 
 function main() {
-  const binaryPath = process.argv[2];
+  const args = process.argv.slice(2);
+  if (args[0] === '--zig-target') {
+    const cargoTarget = args[1];
+    if (!cargoTarget) {
+      fail(
+        'usage: node scripts/check-reticulum-sidecar-glibc.mjs --zig-target <cargo-target-triple>',
+      );
+    }
+    process.stdout.write(`${linuxZigbuildTarget(cargoTarget)}\n`);
+    return;
+  }
+  const binaryPath = args[0];
   if (!binaryPath) {
     fail('usage: node scripts/check-reticulum-sidecar-glibc.mjs <sidecar-binary>');
   }

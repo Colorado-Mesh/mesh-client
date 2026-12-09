@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
 import { useAlertSectorStore } from '@/renderer/stores/alertSectorStore';
+import { useMapToolStore } from '@/renderer/stores/mapToolStore';
 
 import { AlertSectorControls } from './AlertSectorControls';
 
@@ -33,5 +34,16 @@ describe('AlertSectorControls', () => {
     hydrateAxeThemeColors(container);
     expect(screen.getByLabelText('mapPanel.alertSectors.startAria')).toBeTruthy();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('closes wardrive panel on toggle and gates out unsupported protocols (MAP-03)', () => {
+    useMapToolStore.setState({ wardrivePanelOpen: true });
+    render(<AlertSectorControls protocol="meshtastic" />);
+    fireEvent.click(screen.getByLabelText('mapPanel.alertSectors.startAria'));
+    expect(useMapToolStore.getState().wardrivePanelOpen).toBe(false);
+    expect(useAlertSectorStore.getState().drawActive).toBe(true);
+
+    const { container } = render(<AlertSectorControls protocol="reticulum" />);
+    expect(container.firstChild).toBeNull();
   });
 });

@@ -28,6 +28,8 @@ export class MlxAiHelper {
   private listeners = new Set<(reply: Reply) => void>();
   private idle: ReturnType<typeof setTimeout> | undefined;
   private probed = false;
+  private currentRequestBytes = 0;
+  private activeGenerate = false;
 
   constructor(
     private readonly binary: () => string,
@@ -51,17 +53,20 @@ export class MlxAiHelper {
     });
     this.process = child;
     child.stderr.on('data', (chunk: Buffer) => {
+      if (this.process !== child) return;
       const text = chunk.toString('utf8').trim();
-      if (text) console.warn('mcL0006 [mesh-ai-mlx]', text.slice(0, 500));
+      if (text) console.warn('mcL0006 [mesh-ai-mlx]', sanitizeLogMessage(text.slice(0, 500)));
+    });
+    this.currentRequestBytes = 0;
+    // Charge stdout bytes BEFORE readline dispatches lines so an oversized chunk
+    // containing `done` kills the helper before finish() zeroes currentRequestBytes.
+    child.stdout.on('data', (data: Buffer) => {
+      if (this.process !== child) return;
+      this.currentRequestBytes += data.length;
+      if (this.currentRequestBytes > AI_MAX_RESPONSE_BYTES) this.kill();
     });
     const lines = createInterface({ input: child.stdout });
     this.reader = lines;
-    let bytes = 0;
-    child.stdout.on('data', (data: Buffer) => {
-      if (this.process !== child) return;
-      bytes += data.length;
-      if (bytes > AI_MAX_RESPONSE_BYTES) this.kill();
-    });
     lines.on('line', (line) => {
       if (this.process !== child) return;
       try {
@@ -69,13 +74,18 @@ export class MlxAiHelper {
         if (reply && typeof reply === 'object' && 'type' in reply && typeof reply.type === 'string')
           for (const listener of this.listeners) listener(reply as Reply);
       } catch {
-        console.warn('mcL0007 [mesh-ai-mlx] non-JSON stdout', line.slice(0, 300));
+        console.warn(
+          'mcL0007 [mesh-ai-mlx] non-JSON stdout',
+          `bytes=${Buffer.byteLength(line, 'utf8')}`,
+        );
+        this.kill();
       }
     });
     const exit = () => {
       if (this.process === child) {
         this.process = null;
         this.probed = false;
+        this.activeGenerate = false;
         for (const listener of this.listeners) listener({ type: 'error' });
       }
       lines.close();
@@ -93,6 +103,8 @@ export class MlxAiHelper {
 
   async probe(refresh = false): Promise<boolean> {
     if (!this.availableOnHost()) return false;
+    // Never reset an active generation's stdout byte budget on a concurrent probe.
+    if (this.activeGenerate) return this.probed || this.process !== null;
     if (this.probed && !refresh) return true;
     try {
       this.start();
@@ -111,6 +123,7 @@ export class MlxAiHelper {
           else resolve(value);
         };
         this.listeners.add(listener);
+        this.currentRequestBytes = 0;
         this.send({ type: 'probe' });
       });
       this.probed = reply.available === true;
@@ -149,6 +162,8 @@ export class MlxAiHelper {
         clearTimeout(timer);
         signal.removeEventListener('abort', cancel);
         this.listeners.delete(listener);
+        this.activeGenerate = false;
+        this.currentRequestBytes = 0;
         this.scheduleIdle();
         if (error) reject(error);
         else resolve();
@@ -187,6 +202,8 @@ export class MlxAiHelper {
         cancel();
         return;
       }
+      this.activeGenerate = true;
+      this.currentRequestBytes = 0;
       this.send({ type: 'generate', ...input });
     });
   }
@@ -201,6 +218,8 @@ export class MlxAiHelper {
 
   kill(): void {
     clearTimeout(this.idle);
+    this.activeGenerate = false;
+    this.currentRequestBytes = 0;
     const child = this.process;
     this.process = null;
     this.probed = false;

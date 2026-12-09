@@ -18,7 +18,7 @@ import {
   validateConnectionPreflightRequest,
 } from '../../shared/connectionPreflight';
 import type { MeshProtocol } from '../../shared/meshProtocol';
-import { logCaughtDebug } from '../caughtErrorPolicy';
+import { logCaughtDebug } from '../caughtDebugLog';
 import { sanitizeLogMessage } from '../sanitize-log-message';
 
 /**

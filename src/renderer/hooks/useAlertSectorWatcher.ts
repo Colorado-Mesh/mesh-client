@@ -3,7 +3,11 @@ import { useEffect, useRef } from 'react';
 import type { LatLon } from '@/renderer/lib/map/alertSectorGeometry';
 import { AlertSectorWatcher } from '@/renderer/lib/map/alertSectorWatcher';
 import { ALERT_SECTOR_WATCH_NODE_CAP } from '@/renderer/lib/map/defaultAlertSectorNodeIds';
-import { useAlertSectorStore } from '@/renderer/stores/alertSectorStore';
+import {
+  alertSectorMatchesProtocol,
+  useAlertSectorStore,
+} from '@/renderer/stores/alertSectorStore';
+import type { MeshProtocol } from '@/shared/meshProtocol';
 
 export interface PlottedNodePosition {
   nodeId: number;
@@ -14,6 +18,24 @@ export interface PlottedNodePosition {
 }
 
 const LOSS_EVAL_INTERVAL_MS = 30_000;
+
+/** Persistent watcher instances per protocol so Overview ↔ Live Traffic unmounts preserve state. */
+const persistentWatchers = new Map<string, AlertSectorWatcher>();
+
+function getWatcherForProtocol(protocol?: MeshProtocol): AlertSectorWatcher {
+  const key = protocol ?? 'default';
+  let watcher = persistentWatchers.get(key);
+  if (!watcher) {
+    watcher = new AlertSectorWatcher();
+    persistentWatchers.set(key, watcher);
+  }
+  return watcher;
+}
+
+/** Test-only helper to clear module-level watcher state between tests if needed. */
+export function resetAlertSectorWatchersForTests(): void {
+  persistentWatchers.clear();
+}
 
 function cappedWatchNodeIds(nodeIds: readonly number[]): readonly number[] {
   return nodeIds.length <= ALERT_SECTOR_WATCH_NODE_CAP
@@ -38,20 +60,30 @@ function positionMap(
  * Watches alert sectors against plotted node positions; appends enter/exit/loss events to the store.
  * Only evaluates nodes present on this map shell (avoids cross-map false loss).
  */
-export function useAlertSectorWatcher(plottedNodes: readonly PlottedNodePosition[]): void {
+export function useAlertSectorWatcher(
+  plottedNodes: readonly PlottedNodePosition[],
+  protocol?: MeshProtocol,
+): void {
   const sectors = useAlertSectorStore((s) => s.sectors);
-  const watcherRef = useRef<AlertSectorWatcher | null>(null);
-  watcherRef.current ??= new AlertSectorWatcher();
+  const scopedSectors = sectors.filter((s) => alertSectorMatchesProtocol(s, protocol));
+  const hasSectors = scopedSectors.length > 0;
+  const plottedNodesRef = useRef(plottedNodes);
+
+  useEffect(() => {
+    plottedNodesRef.current = plottedNodes;
+  }, [plottedNodes]);
 
   const positionKey = plottedNodes
     .map((n) => `${n.nodeId}:${n.lat},${n.lon}:${n.observedAtMs ?? 0}`)
     .join('|');
-  const sectorKey = sectors.map((s) => `${s.id}:${s.muted}:${s.nodeIds.join(',')}`).join(';');
+  const sectorKey = scopedSectors.map((s) => `${s.id}:${s.muted}:${s.nodeIds.join(',')}`).join(';');
 
   useEffect(() => {
-    const watcher = watcherRef.current;
-    if (!watcher) return;
-    const activeSectors = useAlertSectorStore.getState().sectors;
+    const watcher = getWatcherForProtocol(protocol);
+    const activeSectors = useAlertSectorStore
+      .getState()
+      .sectors.filter((s) => alertSectorMatchesProtocol(s, protocol));
+    watcher.pruneSectors(new Set(activeSectors.map((s) => s.id)));
     if (activeSectors.length === 0 || plottedNodes.length === 0) return;
 
     const byId = positionMap(plottedNodes);
@@ -73,16 +105,22 @@ export function useAlertSectorWatcher(plottedNodes: readonly PlottedNodePosition
       }
     }
     useAlertSectorStore.getState().appendLog(batch);
-  }, [positionKey, sectorKey, plottedNodes]);
+  }, [positionKey, sectorKey, plottedNodes, protocol]);
 
+  // Stable loss-of-contact interval: reads latest plotted nodes via ref so incoming packets
+  // on any node never reset the 30s interval and starve loss-of-contact evaluation.
   useEffect(() => {
-    const watcher = watcherRef.current;
-    if (!watcher) return;
-    const plottedIds = new Set(plottedNodes.map((n) => n.nodeId));
+    if (!hasSectors) return;
+    const watcher = getWatcherForProtocol(protocol);
 
     const tick = () => {
-      const activeSectors = useAlertSectorStore.getState().sectors;
-      if (activeSectors.length === 0 || plottedIds.size === 0) return;
+      const activeSectors = useAlertSectorStore
+        .getState()
+        .sectors.filter((s) => alertSectorMatchesProtocol(s, protocol));
+      watcher.pruneSectors(new Set(activeSectors.map((s) => s.id)));
+      const currentNodes = plottedNodesRef.current;
+      if (activeSectors.length === 0 || currentNodes.length === 0) return;
+      const plottedIds = new Set(currentNodes.map((n) => n.nodeId));
       const now = Date.now();
       const batch: ReturnType<AlertSectorWatcher['update']> = [];
       for (const sector of activeSectors) {
@@ -105,5 +143,5 @@ export function useAlertSectorWatcher(plottedNodes: readonly PlottedNodePosition
     return () => {
       clearInterval(id);
     };
-  }, [sectorKey, positionKey, plottedNodes]);
+  }, [hasSectors, protocol]);
 }

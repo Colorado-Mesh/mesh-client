@@ -19,7 +19,7 @@ export function useSendMessage(
   destination?: number,
   replyTo?: string,
   retryOfStoreId?: string,
-) => string | undefined {
+) => string | null | undefined {
   const { addToast } = useToast();
   const { t } = useTranslation();
   return useCallback(

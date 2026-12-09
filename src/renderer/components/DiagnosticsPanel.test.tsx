@@ -1191,4 +1191,134 @@ describe('DiagnosticsPanel trace route copy', () => {
       );
     });
   });
+
+  it('MAP-22: accepts trace results timestamped with Date.now() even when performance.now() differs', async () => {
+    const perfSpy = vi.spyOn(performance, 'now').mockReturnValue(9_999_999_999_999);
+    try {
+      const nodeId = 0x2222;
+      diagnosticsStoreState.diagnosticRows = [
+        {
+          kind: 'routing',
+          id: `routing:${nodeId}`,
+          nodeId,
+          type: 'hop_goblin',
+          severity: 'warning',
+          description: 'Test anomaly',
+          detectedAt: Date.now(),
+        } satisfies RoutingDiagnosticRow,
+      ];
+      const props = {
+        nodes: new Map([[nodeId, minimalNode(nodeId)]]),
+        myNodeNum: 0,
+        onTraceRoute: vi.fn().mockResolvedValue(undefined),
+        isConnected: true,
+        getFullNodeLabel: (id: number) => `Node-${id}`,
+        protocol: 'meshtastic' as const,
+      };
+      const { rerender } = render(<DiagnosticsPanel {...props} traceRouteResults={new Map()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Trace Route' }));
+      rerender(
+        <DiagnosticsPanel
+          {...props}
+          traceRouteResults={
+            new Map([[nodeId, { route: [], from: nodeId, timestamp: Date.now() + 10 }]])
+          }
+        />,
+      );
+      expect(await screen.findByRole('button', { name: 'Copy route' })).toBeInTheDocument();
+    } finally {
+      perfSpy.mockRestore();
+    }
+  });
+});
+
+describe('DiagnosticsPanel RF errors and MeshCore remedies (MAP-19, MAP-24)', () => {
+  it('MAP-24: counts RF error-severity rows in health status and renders red styling', () => {
+    const myNodeId = 1;
+    diagnosticsStoreState.diagnosticRows = [
+      {
+        kind: 'rf',
+        id: 'rf:1:High Companion TX Queue',
+        nodeId: myNodeId,
+        condition: 'High Companion TX Queue',
+        cause: 'Companion outbound queue depth is 254/256',
+        severity: 'error',
+        detectedAt: Date.now(),
+      },
+      {
+        kind: 'rf',
+        id: 'rf:2:rf-err-2',
+        nodeId: myNodeId,
+        condition: 'RF Error 2',
+        cause: 'Second error',
+        severity: 'error',
+        detectedAt: Date.now(),
+      },
+      {
+        kind: 'rf',
+        id: 'rf:3:rf-err-3',
+        nodeId: myNodeId,
+        condition: 'RF Error 3',
+        cause: 'Third error',
+        severity: 'error',
+        detectedAt: Date.now(),
+      },
+    ];
+    diagnosticsStoreState.packetStats = new Map();
+
+    const { container } = render(
+      <DiagnosticsPanel
+        nodes={new Map([[myNodeId, minimalNode(myNodeId)]])}
+        myNodeNum={myNodeId}
+        onTraceRoute={vi.fn().mockResolvedValue(undefined)}
+        isConnected
+        traceRouteResults={new Map()}
+        getFullNodeLabel={() => 'Self'}
+        protocol="meshcore"
+        capabilities={MESHCORE_CAPABILITIES}
+      />,
+    );
+
+    expect(screen.getAllByText('Degraded').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('3 errors').length).toBeGreaterThanOrEqual(1);
+    const rfTitle = screen.getByText('High Companion TX Queue');
+    expect(rfTitle.className).toContain('text-red-400');
+    expect(container.querySelector('.text-red-400')).not.toBeNull();
+  });
+
+  it('MAP-19: passes protocol capabilities to RemediationEngine for MeshCore multi-hop remedies', () => {
+    const nodeId = 0x5555;
+    diagnosticsStoreState.diagnosticRows = [
+      {
+        kind: 'routing',
+        id: `routing:${nodeId}`,
+        nodeId,
+        type: 'weak_link',
+        severity: 'warning',
+        description: 'Weak hop',
+        detectedAt: Date.now(),
+      } satisfies RoutingDiagnosticRow,
+    ];
+    diagnosticsStoreState.packetStats = new Map();
+    const weakNode: MeshNode = {
+      ...minimalNode(nodeId),
+      hops_away: 2,
+      snr: -9.5,
+    };
+
+    render(
+      <DiagnosticsPanel
+        nodes={new Map([[nodeId, weakNode]])}
+        myNodeNum={1}
+        onTraceRoute={vi.fn().mockResolvedValue(undefined)}
+        isConnected
+        traceRouteResults={new Map()}
+        getFullNodeLabel={() => 'WeakRelay'}
+        protocol="meshcore"
+        capabilities={MESHCORE_CAPABILITIES}
+      />,
+    );
+
+    expect(screen.getByText('Add or reposition a relay on the weak hop')).toBeInTheDocument();
+  });
 });

@@ -411,6 +411,7 @@ function GamesPanel({ isActive }: GamesPanelProps) {
             >
               {selectedSession.app_id === 'chess' ? (
                 <ChessBoard
+                  key={selectedSession.session_id}
                   session={selectedSession}
                   disabled={boardDisabled}
                   onMove={(m) => {

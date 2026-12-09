@@ -91,6 +91,7 @@ export class TileCache {
   private readonly sourceEvictionInFlight = new Map<string, Promise<void>>();
   private manifestChain: Promise<void> = Promise.resolve();
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
+  private tmpSeq = 0;
 
   constructor(
     private readonly rootDir: string,
@@ -134,12 +135,46 @@ export class TileCache {
   private async readManifestFromDisk(): Promise<TileCacheManifest> {
     try {
       const raw = await fs.readFile(this.manifestPath(), 'utf8');
-      const parsed = JSON.parse(raw) as TileCacheManifest;
-      if (parsed?.version !== 1 || typeof parsed.sources !== 'object') {
+      const parsed = JSON.parse(raw) as unknown;
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
         return emptyManifest();
       }
-      if (!Array.isArray(parsed.regions)) parsed.regions = [];
-      return parsed;
+      const record = parsed as Record<string, unknown>;
+      if (
+        record.version !== 1 ||
+        record.sources === null ||
+        typeof record.sources !== 'object' ||
+        Array.isArray(record.sources)
+      ) {
+        return emptyManifest();
+      }
+      const sanitizedSources: TileCacheManifest['sources'] = {};
+      for (const [id, entry] of Object.entries(record.sources as Record<string, unknown>)) {
+        if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue;
+        const e = entry as Record<string, unknown>;
+        const tc =
+          typeof e.tileCount === 'number' && Number.isFinite(e.tileCount) && e.tileCount >= 0
+            ? Math.trunc(e.tileCount)
+            : 0;
+        const db =
+          typeof e.diskBytes === 'number' && Number.isFinite(e.diskBytes) && e.diskBytes >= 0
+            ? Math.trunc(e.diskBytes)
+            : 0;
+        if (tc > 0 || db > 0) {
+          sanitizedSources[id] = { tileCount: tc, diskBytes: db };
+        }
+      }
+      return {
+        version: 1,
+        lastUpdated:
+          typeof record.lastUpdated === 'number' && Number.isFinite(record.lastUpdated)
+            ? record.lastUpdated
+            : 0,
+        sources: sanitizedSources,
+        regions: Array.isArray(record.regions)
+          ? (record.regions as TileCacheManifest['regions'])
+          : [],
+      };
     } catch (e: unknown) {
       console.debug(
         '[main/offline-maps/tile-cache] catch:',
@@ -192,10 +227,24 @@ export class TileCache {
     let tileCount = 0;
     let diskBytes = 0;
     this.sourceStats.clear();
-    for (const [id, src] of Object.entries(manifest.sources)) {
-      this.sourceStats.set(id, { tileCount: src.tileCount, diskBytes: src.diskBytes });
-      tileCount += src.tileCount;
-      diskBytes += src.diskBytes;
+    if (
+      manifest.sources !== null &&
+      typeof manifest.sources === 'object' &&
+      !Array.isArray(manifest.sources)
+    ) {
+      for (const [id, src] of Object.entries(manifest.sources)) {
+        const tc =
+          typeof src?.tileCount === 'number' && Number.isFinite(src.tileCount) && src.tileCount >= 0
+            ? Math.trunc(src.tileCount)
+            : 0;
+        const db =
+          typeof src?.diskBytes === 'number' && Number.isFinite(src.diskBytes) && src.diskBytes >= 0
+            ? Math.trunc(src.diskBytes)
+            : 0;
+        this.sourceStats.set(id, { tileCount: tc, diskBytes: db });
+        tileCount += tc;
+        diskBytes += db;
+      }
     }
     if (tileCount === 0 && diskBytes === 0) {
       // Manifest empty — one-time scan in case files exist without stats.
@@ -281,9 +330,11 @@ export class TileCache {
     await this.ensureStats();
     const dest = this.tilePath(c);
     await fs.mkdir(path.dirname(dest), { recursive: true });
+    let existed = false;
     let replacedBytes = 0;
     try {
       const st = await fs.stat(dest);
+      existed = true;
       replacedBytes = st.size;
     } catch (e: unknown) {
       console.debug(
@@ -291,8 +342,20 @@ export class TileCache {
         sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
       );
     }
-    await fs.writeFile(dest, data);
-    if (replacedBytes > 0) {
+    const tmp = `${dest}.${process.pid}.${++this.tmpSeq}.tmp`;
+    try {
+      await fs.writeFile(tmp, data);
+      await fs.rename(tmp, dest);
+    } catch (e: unknown) {
+      await fs.unlink(tmp).catch((unlinkErr: unknown) => {
+        console.debug(
+          '[main/offline-maps/tile-cache] catch:',
+          sanitizeLogMessage(unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr)),
+        );
+      });
+      throw e;
+    }
+    if (existed) {
       this.applySourceDelta(c.basemapId, 0, data.byteLength - replacedBytes);
     } else {
       this.applySourceDelta(c.basemapId, 1, data.byteLength);
@@ -309,6 +372,11 @@ export class TileCache {
       clearTimeout(this.persistTimer);
       this.persistTimer = null;
     }
+    await Promise.allSettled([
+      this.manifestChain,
+      ...(this.evictionInFlight ? [this.evictionInFlight] : []),
+      ...this.sourceEvictionInFlight.values(),
+    ]);
     await fs.rm(this.rootDir, { recursive: true, force: true });
     await this.ensureRoot();
     this.sourceStats.clear();
@@ -501,7 +569,22 @@ export class TileCache {
         );
       }
     }
-    if (removed > 0) this.schedulePersistSourceStats();
+    if (removed > 0) {
+      this.schedulePersistSourceStats();
+    } else if ((this.sourceStats.get(id)?.diskBytes ?? 0) > this.customSourceMaxBytes) {
+      // Reconcile custom-source stats from the walked disk state so externally deleted tiles
+      // do not leave stale byte counts re-walking the source tree on every write.
+      let actualBytes = 0;
+      for (const e of entries) actualBytes += e.size;
+      const prevBytes = this.sourceStats.get(id)?.diskBytes ?? 0;
+      if (entries.length === 0 && actualBytes === 0) {
+        this.sourceStats.delete(id);
+      } else {
+        this.sourceStats.set(id, { tileCount: entries.length, diskBytes: actualBytes });
+      }
+      this.totalBytes = Math.max(0, this.totalBytes - prevBytes + actualBytes);
+      this.schedulePersistSourceStats();
+    }
   }
 
   /** Evict oldest tiles down to ~90% of maxBytes (hysteresis / low-water mark). */

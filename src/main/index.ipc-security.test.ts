@@ -12,6 +12,7 @@ const SUPPORT_BUNDLE_SOURCE = readFileSync(join(__dirname, 'support-bundle.ts'),
 const TAK_IPC_SOURCE = readFileSync(join(__dirname, 'ipc/tak-handlers.ts'), 'utf-8');
 const GPS_IPC_SOURCE = readFileSync(join(__dirname, 'ipc/gps-handlers.ts'), 'utf-8');
 const TCP_BRIDGE_SOURCE = readFileSync(join(__dirname, 'ipc/tcp-bridge.ts'), 'utf-8');
+const HTTP_BRIDGE_SOURCE = readFileSync(join(__dirname, 'http-bridge.ts'), 'utf-8');
 const GATT_PAIRING_IPC_SOURCE = readFileSync(
   join(__dirname, 'ipc/gatt-pairing-handlers.ts'),
   'utf-8',
@@ -84,15 +85,16 @@ describe('validateHttpHost (source contract)', () => {
     expect(isValidHttpHostname('fd00::1')).toBe(true);
   });
 
-  it('strips a trailing port via parseConnectHostPort before calling isValidHttpHostname', () => {
+  it('normalizes via normalizeValidatedHttpAuthority and strips a trailing port via parseConnectHostPort before calling isValidHttpHostname', () => {
     // http:preflight/http:connect are called with an authority string that always
     // has a port appended (connection.ts: formatHostForUrl(host, port)), even for
-    // a bare IP with no port typed. isValidHttpHostname alone rejects that string
-    // because it looks like an unbracketed (and invalid) IPv6 literal.
+    // a bare IP with no port typed. normalizeValidatedHttpAuthority rejects
+    // authority/userinfo/path injections before stripping the port.
     const bodyIdx = INDEX_SOURCE.indexOf('function validateHttpHost(');
     expect(bodyIdx).toBeGreaterThan(-1);
     const body = INDEX_SOURCE.slice(bodyIdx, bodyIdx + 500);
-    expect(body).toContain('parseConnectHostPort(host, 0).host');
+    expect(body).toContain('normalizeValidatedHttpAuthority(host)');
+    expect(body).toContain('parseConnectHostPort(normalized, 0).host');
   });
 
   it('regression: recovers a validatable host from formatHostForUrl output (connection.ts http case)', () => {
@@ -740,9 +742,9 @@ describe('privileged IPC sender validation (source contract)', () => {
   });
 
   it('http fromradio poll uses AbortSignal.timeout', () => {
-    expect(INDEX_SOURCE).toContain('HTTP_FETCH_TIMEOUT_MS');
-    expect(INDEX_SOURCE).toMatch(
-      /fromradio\?all=false[\s\S]{0,400}AbortSignal\.timeout\(HTTP_FETCH_TIMEOUT_MS\)/,
+    expect(HTTP_BRIDGE_SOURCE).toContain('HTTP_FETCH_TIMEOUT_MS');
+    expect(HTTP_BRIDGE_SOURCE).toMatch(
+      /fromradio\?all=false[\s\S]{0,400}AbortSignal\.timeout\(timeoutMs\)/,
     );
   });
 
@@ -1050,30 +1052,34 @@ describe('MQTT mutator IPC sender validation (source contract, H2)', () => {
 
 describe('HTTP fromradio response size cap (source contract, H5)', () => {
   it('defines a 1 MB response cap', () => {
-    expect(INDEX_SOURCE).toContain('const HTTP_FROMRADIO_MAX_RESPONSE_BYTES = 1 * 1024 * 1024;');
+    expect(HTTP_BRIDGE_SOURCE).toContain(
+      'export const HTTP_FROMRADIO_MAX_RESPONSE_BYTES = 1 * 1024 * 1024;',
+    );
   });
 
   it('readBoundedArrayBuffer throws ResponseSizeCapExceededError when the cap is exceeded', () => {
-    expect(INDEX_SOURCE).toContain('class ResponseSizeCapExceededError extends Error {}');
-    const fnIdx = INDEX_SOURCE.indexOf('async function readBoundedArrayBuffer(');
+    expect(HTTP_BRIDGE_SOURCE).toContain(
+      'export class ResponseSizeCapExceededError extends Error {}',
+    );
+    const fnIdx = HTTP_BRIDGE_SOURCE.indexOf('export async function readBoundedArrayBuffer(');
     expect(fnIdx).toBeGreaterThan(-1);
-    const body = INDEX_SOURCE.slice(fnIdx, fnIdx + 1200);
+    const body = HTTP_BRIDGE_SOURCE.slice(fnIdx, fnIdx + 1200);
     expect(body).toContain('throw new ResponseSizeCapExceededError(');
   });
 
   it('http:connect fromradio poll uses readBoundedArrayBuffer with the cap', () => {
-    expect(INDEX_SOURCE).toMatch(
-      /fromradio\?all=false[\s\S]{0,400}readBoundedArrayBuffer\(response, HTTP_FROMRADIO_MAX_RESPONSE_BYTES\)/,
+    expect(HTTP_BRIDGE_SOURCE).toMatch(
+      /fromradio\?all=false[\s\S]{0,600}readBoundedArrayBuffer\(response, HTTP_FROMRADIO_MAX_RESPONSE_BYTES\)/,
     );
   });
 
   it('disconnects httpDevice on oversized fromradio response but keeps retrying transient errors', () => {
-    const idx = INDEX_SOURCE.indexOf(
+    const idx = HTTP_BRIDGE_SOURCE.indexOf(
       'readBoundedArrayBuffer(response, HTTP_FROMRADIO_MAX_RESPONSE_BYTES)',
     );
     expect(idx).toBeGreaterThan(-1);
-    const body = INDEX_SOURCE.slice(idx, idx + 1000);
-    expect(body).toContain('if (err instanceof ResponseSizeCapExceededError)');
+    const body = HTTP_BRIDGE_SOURCE.slice(idx, idx + 1200);
+    expect(body).toContain('if (err instanceof ResponseSizeCapExceededError');
     expect(body).toContain('httpDevice = null');
   });
 });

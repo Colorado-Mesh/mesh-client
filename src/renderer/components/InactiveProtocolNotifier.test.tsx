@@ -4,11 +4,27 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMessage, MeshProtocol } from '@/renderer/lib/types';
 
 const addToast = vi.hoisted(() => vi.fn());
+const playMessageNotification = vi.hoisted(() => vi.fn());
+const notifyInactiveChat = vi.hoisted(() => vi.fn());
+const isAppWindowInactive = vi.hoisted(() => vi.fn(() => false));
 
 vi.mock('./Toast', () => ({
   useToast: () => ({ addToast }),
 }));
 
+vi.mock('../lib/chatNotifications', () => ({
+  playMessageNotification: (...args: unknown[]) => playMessageNotification(...args),
+}));
+
+vi.mock('../lib/chatDesktopNotifications', () => ({
+  notifyInactiveChat: (...args: unknown[]) => notifyInactiveChat(...args),
+}));
+
+vi.mock('../lib/appWindowActivity', () => ({
+  isAppWindowInactive: () => isAppWindowInactive(),
+}));
+
+import { resetActiveChatPanelProtocolsForTests } from '../lib/chatInactiveNotifications';
 import { InactiveProtocolNotifier } from './InactiveProtocolNotifier';
 
 function msg(id: number): ChatMessage {
@@ -33,6 +49,10 @@ function byProtocol(meshcoreCount: number): Record<MeshProtocol, ChatMessage[]> 
 describe('InactiveProtocolNotifier', () => {
   beforeEach(() => {
     addToast.mockReset();
+    playMessageNotification.mockReset();
+    notifyInactiveChat.mockReset();
+    isAppWindowInactive.mockReturnValue(false);
+    resetActiveChatPanelProtocolsForTests();
     localStorage.clear();
   });
 
@@ -107,5 +127,125 @@ describe('InactiveProtocolNotifier', () => {
       />,
     );
     expect(addToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays sound and raises OS desktop notifications for MeshCom while inactive or backgrounded', () => {
+    isAppWindowInactive.mockReturnValue(true);
+    const { rerender } = render(
+      <InactiveProtocolNotifier activeProtocol="meshtastic" messagesByProtocol={byProtocol(0)} />,
+    );
+    rerender(
+      <InactiveProtocolNotifier
+        activeProtocol="meshtastic"
+        messagesByProtocol={{
+          ...byProtocol(0),
+          meshcom: [
+            {
+              storeId: 'mc-1',
+              sender_id: 42,
+              sender_name: 'OE1ABC',
+              payload: 'CQ MeshCom',
+              channel: 0,
+              timestamp: 1000,
+            },
+          ],
+        }}
+      />,
+    );
+    expect(addToast).toHaveBeenCalledTimes(1);
+    expect(playMessageNotification).toHaveBeenCalledWith('channel');
+    expect(notifyInactiveChat).toHaveBeenCalledWith(
+      expect.objectContaining({ protocol: 'meshcom' }),
+    );
+  });
+
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const)(
+    'continues notifying %s when list stays at in-memory cap (500 → 500 eviction)',
+    (proto) => {
+      const activeProto: MeshProtocol = proto === 'meshtastic' ? 'meshcore' : 'meshtastic';
+      const initial = Array.from({ length: 500 }, (_, i) => ({
+        storeId: `${proto}-${i}`,
+        sender_id: 10 + (i % 5),
+        sender_name: `Node${i}`,
+        payload: `msg ${i}`,
+        channel: proto === 'reticulum' ? -1 : 0,
+        to: proto === 'reticulum' ? 1 : undefined,
+        timestamp: 1000 + i,
+      }));
+      const rotated = [
+        ...initial.slice(1),
+        {
+          storeId: `${proto}-500`,
+          sender_id: 99,
+          sender_name: 'FreshPeer',
+          payload: 'new at cap',
+          channel: proto === 'reticulum' ? -1 : 0,
+          to: proto === 'reticulum' ? 1 : undefined,
+          timestamp: 2000,
+        },
+      ];
+      expect(initial).toHaveLength(500);
+      expect(rotated).toHaveLength(500);
+      const own = { [proto]: new Set([1]) };
+      const { rerender } = render(
+        <InactiveProtocolNotifier
+          activeProtocol={activeProto}
+          ownNodeIdsByProtocol={own}
+          messagesByProtocol={{ ...byProtocol(0), [proto]: initial }}
+        />,
+      );
+      rerender(
+        <InactiveProtocolNotifier
+          activeProtocol={activeProto}
+          ownNodeIdsByProtocol={own}
+          messagesByProtocol={{ ...byProtocol(0), [proto]: rotated }}
+        />,
+      );
+      expect(addToast).toHaveBeenCalledTimes(1);
+      expect(playMessageNotification).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('treats initial async DB hydration after empty mount as baseline without notifying', () => {
+    isAppWindowInactive.mockReturnValue(true);
+    const { rerender } = render(
+      <InactiveProtocolNotifier activeProtocol="meshcore" messagesByProtocol={byProtocol(0)} />,
+    );
+    // Async SQLite hydration lands 3 restored rows on Meshtastic.
+    rerender(
+      <InactiveProtocolNotifier
+        activeProtocol="meshcore"
+        messagesByProtocol={{
+          ...byProtocol(0),
+          meshtastic: [msg(1), msg(2), msg(3)],
+        }}
+      />,
+    );
+    expect(addToast).not.toHaveBeenCalled();
+    expect(playMessageNotification).not.toHaveBeenCalled();
+    expect(notifyInactiveChat).not.toHaveBeenCalled();
+  });
+
+  it('defers 0 → 1 sound/OS notification to App after a cleared non-empty Meshtastic list', () => {
+    isAppWindowInactive.mockReturnValue(true);
+    const { rerender } = render(
+      <InactiveProtocolNotifier
+        activeProtocol="meshcore"
+        messagesByProtocol={{ ...byProtocol(0), meshtastic: [msg(1)] }}
+      />,
+    );
+    // User clears messages (1 → 0); App retains isInitialRef=false.
+    rerender(
+      <InactiveProtocolNotifier activeProtocol="meshcore" messagesByProtocol={byProtocol(0)} />,
+    );
+    // Next 0 → 1 live message is owned by App's length effect (no duplicate beep/desktop alert).
+    rerender(
+      <InactiveProtocolNotifier
+        activeProtocol="meshcore"
+        messagesByProtocol={{ ...byProtocol(0), meshtastic: [msg(2)] }}
+      />,
+    );
+    expect(playMessageNotification).not.toHaveBeenCalled();
+    expect(notifyInactiveChat).not.toHaveBeenCalled();
   });
 });

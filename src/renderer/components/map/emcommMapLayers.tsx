@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CircleMarker, Polyline, Rectangle, Tooltip, useMap } from 'react-leaflet';
 
+import { isDisplayableCoord } from '@/renderer/lib/coordUtils';
 import { type LatLon, polylineLengthKm } from '@/renderer/lib/map/measureMath';
 import {
   type MgrsGridSquare,
@@ -38,8 +39,7 @@ export function incidentMarkersFrom(
       inc.status !== 'resolved' &&
       typeof inc.lat === 'number' &&
       typeof inc.lon === 'number' &&
-      Number.isFinite(inc.lat) &&
-      Number.isFinite(inc.lon),
+      isDisplayableCoord(inc.lat, inc.lon),
   );
 }
 

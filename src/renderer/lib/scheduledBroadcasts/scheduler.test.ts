@@ -135,6 +135,26 @@ describe('scheduledBroadcast scheduler', () => {
       s.stop();
     });
 
+    it('skips hourly slots overdue by 60 days (>1,000 occurrences) without transmitting (CHAT-23)', async () => {
+      const sixtyDaysEarlier = new Date(2026, 0, 9, 10, 15, 0, 0).getTime();
+      const r = rig([
+        row(1, {
+          interval: 'hourly',
+          timeOfDayMin: 15,
+          nextDueAt: sixtyDaysEarlier,
+        }),
+      ]);
+      const s = createScheduledBroadcastScheduler(r.deps);
+      await s.start();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(r.deliver).not.toHaveBeenCalled();
+      expect(r.slots.get(1)).toMatchObject({
+        nextDueAt: at(10, 15),
+        lastResult: { outcome: 'missed' },
+      });
+      s.stop();
+    });
+
     it('leaves future slots alone and gives null nextDueAt its first occurrence', async () => {
       const r = rig([row(1), row(2, { nextDueAt: null })]);
       const s = createScheduledBroadcastScheduler(r.deps);

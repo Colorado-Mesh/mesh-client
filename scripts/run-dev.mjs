@@ -83,6 +83,8 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/ipc/udp-bridge.ts --bundle --platform=node --outfile=dist-electron/main/udp-bridge.js --external:electron --format=cjs --watch';
   const udpBridgeLoaderBuild =
     'esbuild src/main/ipc/loadMeshcomUdpBridge.ts --bundle --platform=node --outfile=dist-electron/main/loadMeshcomUdpBridge.js --external:electron --format=cjs --watch';
+  const udpBridgeFallbackBuild =
+    'esbuild src/main/ipc/udp-bridge-fallback.ts --bundle --platform=node --outfile=dist-electron/main/udp-bridge-fallback.js --external:electron --format=cjs --watch';
   const translationManifestBuild =
     'esbuild src/main/translation/translationManifest.ts --bundle --platform=node --outfile=dist-electron/main/translation-manifest.js --format=cjs --watch';
   // Externals match scripts/esbuild-main-build.mjs for each sibling entry.
@@ -104,7 +106,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,beacon,heapsnap,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,beacon,heapsnap,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -136,6 +138,7 @@ export function buildDevConcurrentlyArgs() {
     reticulumDbFallbackBuild,
     udpBridgeBuild,
     udpBridgeLoaderBuild,
+    udpBridgeFallbackBuild,
     translationManifestBuild,
     wardriveBuild,
     wardriveFallbackBuild,

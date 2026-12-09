@@ -90,6 +90,13 @@ export function ChessBoard({ session, onMove, disabled = false }: ChessBoardProp
 
   const [selected, setSelected] = useState<string | null>(null);
   const [promoBase, setPromoBase] = useState<string | null>(null);
+  const boardResetKey = `${session.session_id}:${fen}`;
+  const [observedBoardKey, setObservedBoardKey] = useState(boardResetKey);
+  if (boardResetKey !== observedBoardKey) {
+    setObservedBoardKey(boardResetKey);
+    if (selected !== null) setSelected(null);
+    if (promoBase !== null) setPromoBase(null);
+  }
 
   const board = useMemo(() => parseFenBoard(fen), [fen]);
   const material = useMemo(() => chessCapturedFromFen(fen), [fen]);
@@ -147,8 +154,8 @@ export function ChessBoard({ session, onMove, disabled = false }: ChessBoardProp
     const square = squareName(actualRankIdx, actualFileIdx);
     const piece = board[actualRankIdx]?.[actualFileIdx] ?? '';
 
+    const isOwn = myColor === 'w' ? isWhitePiece(piece) : piece !== '' && !isWhitePiece(piece);
     if (!selected) {
-      const isOwn = myColor === 'w' ? isWhitePiece(piece) : piece !== '' && !isWhitePiece(piece);
       if (piece && isOwn) setSelected(square);
       return;
     }
@@ -156,18 +163,30 @@ export function ChessBoard({ session, onMove, disabled = false }: ChessBoardProp
       setSelected(null);
       return;
     }
+    const base = `${selected}${square}`;
+    if (piece && isOwn && !(legalMoves.length > 0 && legalMoves.includes(base))) {
+      setSelected(square);
+      return;
+    }
     const movingPiece = pieceAt(board, selected);
     const isPromotion =
       movingPiece.toLowerCase() === 'p' && (square.endsWith('8') || square.endsWith('1'));
-    const base = `${selected}${square}`;
     if (isPromotion) {
-      const options = promotionOptionsFor(base, legalMoves);
+      const explicitPromos = PROMO_ORDER.filter((p) => legalMoves.includes(`${base}${p}`));
+      if (legalMoves.length > 0 && explicitPromos.length === 0 && !legalMoves.includes(base)) {
+        return;
+      }
+      const options =
+        explicitPromos.length > 0 ? [...explicitPromos] : promotionOptionsFor(base, legalMoves);
       if (options.length === 1) {
         commitMove(`${base}${options[0]}`);
         return;
       }
       setSelected(null);
       setPromoBase(base);
+      return;
+    }
+    if (legalMoves.length > 0 && !legalMoves.includes(base)) {
       return;
     }
     commitMove(base);

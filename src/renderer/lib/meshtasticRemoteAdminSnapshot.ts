@@ -520,36 +520,79 @@ export function mergeMeshtasticRemoteConfigSnapshots(
   base: MeshtasticRemoteConfigSnapshot,
   deferred: Partial<MeshtasticRemoteConfigSnapshot>,
 ): MeshtasticRemoteConfigSnapshot {
-  const mergedChannelConfigs =
-    deferred.channelConfigs == null
-      ? base.channelConfigs
-      : [...(base.channelConfigs ?? []), ...deferred.channelConfigs].filter(
-          (ch, index, all) => all.findIndex((candidate) => candidate.index === ch.index) === index,
-        );
+  let mergedChannelConfigs = base.channelConfigs;
+  if (deferred.channelConfigs != null) {
+    const byIndex = new Map<
+      number,
+      NonNullable<MeshtasticRemoteConfigSnapshot['channelConfigs']>[number]
+    >();
+    for (const ch of base.channelConfigs ?? []) {
+      byIndex.set(ch.index, ch);
+    }
+    // Fresher deferred channels replace stale base entries on index match.
+    for (const ch of deferred.channelConfigs) {
+      byIndex.set(ch.index, ch);
+    }
+    mergedChannelConfigs = Array.from(byIndex.values()).sort((a, b) => a.index - b.index);
+  }
+
+  const succeededChannelIndices = new Set((deferred.channelConfigs ?? []).map((ch) => ch.index));
+  const mergedFailedChannelSet = new Set<number>(base.failedChannelIndices ?? []);
+  for (const idx of succeededChannelIndices) {
+    mergedFailedChannelSet.delete(idx);
+  }
+  for (const idx of deferred.failedChannelIndices ?? []) {
+    mergedFailedChannelSet.add(idx);
+  }
+  const hasFailedChannelField =
+    base.failedChannelIndices != null || deferred.failedChannelIndices != null;
+  const mergedFailedChannelIndices = hasFailedChannelField
+    ? Array.from(mergedFailedChannelSet).sort((a, b) => a - b)
+    : undefined;
+
+  const loraConfigFetchFailed =
+    deferred.loraConfig !== undefined
+      ? false
+      : (deferred.loraConfigFetchFailed ?? base.loraConfigFetchFailed ?? false);
+
+  const loraConfigFetchError =
+    deferred.loraConfig !== undefined
+      ? undefined
+      : (deferred.loraConfigFetchError ?? base.loraConfigFetchError);
+
+  const primaryChannelConfigFetchFailed = succeededChannelIndices.has(0)
+    ? false
+    : (deferred.primaryChannelConfigFetchFailed ?? base.primaryChannelConfigFetchFailed ?? false);
+
+  const channelConfigFetchFailed =
+    mergedFailedChannelSet.size > 0
+      ? true
+      : (deferred.channelConfigFetchFailed ??
+        (deferred.channelConfigs != null && succeededChannelIndices.size > 0
+          ? false
+          : (base.channelConfigFetchFailed ?? false)));
+
+  const mergedConfigSlices =
+    base.configSlices != null || deferred.configSlices != null
+      ? {
+          ...base.configSlices,
+          ...deferred.configSlices,
+        }
+      : undefined;
 
   return {
     ...base,
     ...deferred,
-    loraConfigFetchFailed:
-      (base.loraConfigFetchFailed ?? false) || (deferred.loraConfigFetchFailed ?? false),
-    channelConfigFetchFailed:
-      (base.channelConfigFetchFailed ?? false) || (deferred.channelConfigFetchFailed ?? false),
-    primaryChannelConfigFetchFailed:
-      (base.primaryChannelConfigFetchFailed ?? false) ||
-      (deferred.primaryChannelConfigFetchFailed ?? false),
-    failedChannelIndices:
-      base.failedChannelIndices != null || deferred.failedChannelIndices != null
-        ? Array.from(
-            new Set([
-              ...(base.failedChannelIndices ?? []),
-              ...(deferred.failedChannelIndices ?? []),
-            ]),
-          )
-        : undefined,
+    loraConfigFetchFailed,
+    loraConfigFetchError,
+    channelConfigFetchFailed,
+    primaryChannelConfigFetchFailed,
+    failedChannelIndices: mergedFailedChannelIndices,
     moduleConfigs: {
       ...base.moduleConfigs,
       ...deferred.moduleConfigs,
     },
+    ...(mergedConfigSlices !== undefined ? { configSlices: mergedConfigSlices } : {}),
     channelConfigs: mergedChannelConfigs,
   };
 }

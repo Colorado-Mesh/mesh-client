@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MESHCORE_NOISY_PORTS } from '../lib/diagnostics/RoutingDiagnosticEngine';
-import { RETICULUM_CAPABILITIES } from '../lib/radio/BaseRadioProvider';
+import {
+  MESHCORE_CAPABILITIES,
+  MESHTASTIC_CAPABILITIES,
+  RETICULUM_CAPABILITIES,
+} from '../lib/radio/BaseRadioProvider';
 import {
   HOP_HISTORY_MIN_INTERVAL_MS,
   MAX_CU_SAMPLES_PER_NODE,
@@ -645,5 +649,240 @@ describe('noiseRateStats retention', () => {
     expect(stats.get(7)?.get(MESHCORE_NOISY_PORTS.FLOOD_REQUEST)?.length).toBe(
       NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY,
     );
+  });
+});
+
+describe('diagnosticsStore audit regressions (MAP-21, MAP-23, MAP-25, MAP-26)', () => {
+  function sampleNode(nodeId: number, overrides: Partial<MeshNode> = {}): MeshNode {
+    return {
+      node_id: nodeId,
+      long_name: `Node ${nodeId}`,
+      short_name: `N${nodeId}`,
+      hw_model: 'TBEAM',
+      snr: 5,
+      battery: 100,
+      last_heard: Date.now(),
+      latitude: null,
+      longitude: null,
+      hops_away: 2,
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-15T12:00:00.000Z'));
+    useDiagnosticsStore.getState().clearDiagnostics();
+  });
+
+  afterEach(() => {
+    resetDiagnosticsDebounceStateForTests();
+    useDiagnosticsStore.getState().clearDiagnostics();
+    vi.useRealTimers();
+  });
+
+  it('MAP-21: reads newest MeshCore trace [0] instead of oldest .at(-1) for weak_link', () => {
+    const store = useDiagnosticsStore.getState();
+    const target = sampleNode(50, { hops_away: 2, snr: 5 });
+
+    // Newest trace [0] is healthy, oldest [1] had a weak hop — should NOT emit weak_link.
+    useDiagnosticsStore.setState({
+      meshcoreTraceHistory: new Map([
+        [
+          50,
+          [
+            { id: 2, timestamp: Date.now(), pathLen: 2, pathSnrs: [7, 6], lastSnr: 6, tag: 2 },
+            {
+              id: 1,
+              timestamp: Date.now() - 60_000,
+              pathLen: 2,
+              pathSnrs: [-12, 4],
+              lastSnr: 4,
+              tag: 1,
+            },
+          ],
+        ],
+      ]),
+    });
+    store.runReanalysis(() => new Map([[50, target]]), 1, MESHCORE_CAPABILITIES);
+    vi.advanceTimersByTime(2_100);
+    expect(
+      useDiagnosticsStore
+        .getState()
+        .diagnosticRows.some((r) => r.kind === 'routing' && r.type === 'weak_link'),
+    ).toBe(false);
+
+    // Reverse: newest trace [0] has weak hop, oldest [1] was healthy — SHOULD emit weak_link.
+    useDiagnosticsStore.setState({
+      meshcoreTraceHistory: new Map([
+        [
+          50,
+          [
+            { id: 3, timestamp: Date.now(), pathLen: 2, pathSnrs: [-12, 4], lastSnr: 4, tag: 3 },
+            {
+              id: 2,
+              timestamp: Date.now() - 60_000,
+              pathLen: 2,
+              pathSnrs: [7, 6],
+              lastSnr: 6,
+              tag: 2,
+            },
+          ],
+        ],
+      ]),
+    });
+    store.processNodeUpdate(target, null, 1, MESHCORE_CAPABILITIES);
+    vi.advanceTimersByTime(2_100);
+    expect(
+      useDiagnosticsStore
+        .getState()
+        .diagnosticRows.some(
+          (r) => r.kind === 'routing' && r.nodeId === 50 && r.type === 'weak_link',
+        ),
+    ).toBe(true);
+  });
+
+  it('MAP-23: preserves undefined num_packets_rx_bad and resets baselines on counter rollover', () => {
+    const store = useDiagnosticsStore.getState();
+    // Pre-seed baseline at 0 so deltas reflect current values.
+    useDiagnosticsStore.setState({
+      localStatsBaselines: new Map([
+        [1, { rxTotal: 0, rxDupe: 0, rxBad: 0, capturedAt: Date.now() }],
+      ]),
+    });
+
+    // num_packets_rx_bad is undefined: must NOT turn into 0 and false-fire Non-LoRa Noise / RFI.
+    const selfNoBad = sampleNode(1, {
+      channel_utilization: 50,
+      num_packets_rx: 100,
+      num_packets_rx_bad: undefined,
+    });
+    store.processNodeUpdate(selfNoBad, selfNoBad, 1, MESHTASTIC_CAPABILITIES);
+    vi.advanceTimersByTime(2_100);
+    expect(
+      useDiagnosticsStore
+        .getState()
+        .diagnosticRows.some((r) => r.kind === 'rf' && r.condition === 'Non-LoRa Noise / RFI'),
+    ).toBe(false);
+
+    // Simulate radio reboot: counters drop below existing baseline (rxTotal 500 -> 20, rxBad 100 -> 10).
+    useDiagnosticsStore.setState({
+      localStatsBaselines: new Map([
+        [1, { rxTotal: 500, rxDupe: 50, rxBad: 100, capturedAt: Date.now() }],
+      ]),
+    });
+    const postReboot = sampleNode(1, {
+      channel_utilization: 45,
+      num_packets_rx: 20,
+      num_packets_rx_bad: 10,
+      num_rx_dupe: 0,
+    });
+    store.processNodeUpdate(postReboot, postReboot, 1, MESHTASTIC_CAPABILITIES);
+    vi.advanceTimersByTime(2_100);
+    expect(
+      useDiagnosticsStore
+        .getState()
+        .diagnosticRows.some(
+          (r) => r.kind === 'rf' && r.condition === '900MHz Industrial Interference',
+        ),
+    ).toBe(true);
+    expect(useDiagnosticsStore.getState().localStatsBaselines.get(1)?.rxTotal).toBe(0);
+  });
+
+  it('MAP-23: evaluates connected node with only meshcore_local_stats', () => {
+    const store = useDiagnosticsStore.getState();
+    const selfMeshcore = sampleNode(1, {
+      channel_utilization: undefined,
+      num_packets_rx: undefined,
+      num_packets_rx_bad: undefined,
+      meshcore_local_stats: {
+        batteryMilliVolts: 4000,
+        uptimeSecs: 100,
+        queueLen: 255,
+        noiseFloor: -110,
+        lastRssi: -80,
+        lastSnr: 5,
+        txAirSecs: 1,
+        rxAirSecs: 1,
+        recv: 10,
+        sent: 10,
+        nSentFlood: 0,
+        nSentDirect: 10,
+        nRecvFlood: 0,
+        nRecvDirect: 10,
+      },
+    });
+    store.processNodeUpdate(selfMeshcore, selfMeshcore, 1, MESHCORE_CAPABILITIES);
+    vi.advanceTimersByTime(2_100);
+    expect(
+      useDiagnosticsStore
+        .getState()
+        .diagnosticRows.some(
+          (r) =>
+            r.kind === 'rf' && r.condition === 'High Companion TX Queue' && r.severity === 'error',
+        ),
+    ).toBe(true);
+  });
+
+  it('MAP-25: preserves connected-node diagnosis across remote updates and keeps Reticulum rows across reanalysis/clear', () => {
+    const store = useDiagnosticsStore.getState();
+    const selfNode = sampleNode(1, {
+      channel_utilization: 55,
+      air_util_tx: 1,
+    });
+    const remoteNode = sampleNode(2, { hops_away: 1 });
+    // Queue connected-node update, then immediately queue remote update without myNodeNum.
+    store.processNodeUpdate(selfNode, selfNode, 1, MESHTASTIC_CAPABILITIES);
+    store.processNodeUpdate(remoteNode, selfNode, undefined, MESHTASTIC_CAPABILITIES);
+    vi.advanceTimersByTime(2_100);
+    expect(
+      useDiagnosticsStore
+        .getState()
+        .diagnosticRows.some((r) => r.kind === 'rf' && r.condition === 'Utilization vs. TX'),
+    ).toBe(true);
+
+    // Concurrent Reticulum row added while runReanalysis is pending must survive commit.
+    const reticulumRow = {
+      kind: 'rf' as const,
+      id: 'rf:1:reticulum/rns-not-ready',
+      nodeId: 1,
+      condition: 'reticulum/rns-not-ready',
+      cause: 'RNS stack is not ready',
+      severity: 'warning' as const,
+      detectedAt: Date.now(),
+    };
+    store.runReanalysis(
+      () =>
+        new Map([
+          [1, selfNode],
+          [2, remoteNode],
+        ]),
+      1,
+      MESHTASTIC_CAPABILITIES,
+    );
+    useDiagnosticsStore.setState((s) => ({
+      diagnosticRows: [...s.diagnosticRows, reticulumRow],
+    }));
+    vi.advanceTimersByTime(2_100);
+    expect(
+      useDiagnosticsStore.getState().diagnosticRows.some((r) => r.id === reticulumRow.id),
+    ).toBe(true);
+
+    // Protocol-switch clear with preserveForeignLora preserves Reticulum rows.
+    store.clearDiagnostics({ preserveForeignLora: true });
+    expect(useDiagnosticsStore.getState().diagnosticRows).toEqual([reticulumRow]);
+  });
+
+  it('MAP-26: ignores NaN channel_utilization samples so 24h CU stats are never poisoned', () => {
+    const store = useDiagnosticsStore.getState();
+    store.processNodeUpdate(sampleNode(7, { channel_utilization: Number.NaN }), null);
+    expect(useDiagnosticsStore.getState().cuHistory.get(7)).toBeUndefined();
+    const stats = computeCuStats24h([
+      { t: Date.now() - 60_000, cu: 10 },
+      { t: Date.now() - 30_000, cu: Number.NaN },
+      { t: Date.now() - 10_000, cu: 20 },
+    ]);
+    expect(stats?.sampleCount).toBe(2);
+    expect(stats?.average).toBeCloseTo(15);
   });
 });

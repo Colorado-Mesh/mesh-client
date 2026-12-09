@@ -28,13 +28,13 @@ export async function delayUnlessSuspended(
 ): Promise<'done' | 'aborted' | 'suspended'> {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
-    if (shouldAbort()) return 'aborted';
     if (systemSuspended) return 'suspended';
+    if (shouldAbort()) return 'aborted';
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
     await new Promise<void>((r) => setTimeout(r, Math.min(sliceMs, remaining)));
   }
-  if (shouldAbort()) return 'aborted';
   if (systemSuspended) return 'suspended';
+  if (shouldAbort()) return 'aborted';
   return 'done';
 }

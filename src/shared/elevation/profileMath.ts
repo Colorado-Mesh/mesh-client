@@ -52,7 +52,7 @@ export function fresnelRadiusM(frequencyMhz: TerrainFrequencyMhz, d1M: number, d
   const d2M = dM - d1M;
   if (d2M <= 0 || d1M <= 0) return 0;
   const lambda = wavelengthM(frequencyMhz);
-  return 0.5 * Math.sqrt((lambda * d1M * d2M) / dM);
+  return Math.sqrt((lambda * d1M * d2M) / dM);
 }
 
 /**

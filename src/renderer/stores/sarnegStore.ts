@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { getIdentityIdForProtocol } from '@/renderer/lib/identityByProtocol';
+import { getRadioCapabilities } from '@/renderer/lib/radio/providerFactory';
 import {
   prunePastDatedWords,
   resolveWordForTimestamp,
@@ -22,6 +24,11 @@ import {
   removeSecureSecret,
   setSecureSecret,
 } from '@/renderer/lib/secureSecretStorage';
+import { MESH_PROTOCOL_STORAGE_KEY } from '@/renderer/lib/storedMeshProtocol';
+import { LINK_UP_STATUSES, useConnectionStore } from '@/renderer/stores/connectionStore';
+import { useIdentityStore } from '@/renderer/stores/identityStore';
+import { useNodeStore } from '@/renderer/stores/nodeStore';
+import { isMeshProtocol, type MeshProtocol } from '@/shared/meshProtocol';
 
 export const SARNEG_BUNDLE_SECRET_KEY = 'sarneg:bundle';
 const WORD_REVEAL_MS = 30_000;
@@ -195,11 +202,30 @@ async function persistBundle(bundle: SarnegBundle): Promise<{ persistent: boolea
   return setSecureSecret(SARNEG_BUNDLE_SECRET_KEY, JSON.stringify(bundle));
 }
 
+function isBurnDateExpired(burnDate: string | null, nowMs: number = Date.now()): boolean {
+  if (burnDate == null) return false;
+  return utcDateString(nowMs) > burnDate;
+}
+
 function maybeBurn(get: () => SarnegState): boolean {
-  const s = get();
-  if (s.burnDate == null) return false;
-  const today = utcDateString(Date.now());
-  return today > s.burnDate;
+  return isBurnDateExpired(get().burnDate);
+}
+
+let burnFlushScheduled = false;
+
+function scheduleDeferredBurn(get: () => SarnegState): void {
+  if (burnFlushScheduled) return;
+  burnFlushScheduled = true;
+  queueMicrotask(() => {
+    burnFlushScheduled = false;
+    if (maybeBurn(get)) {
+      void get()
+        .forgetAll()
+        .catch((e: unknown) => {
+          console.debug('[sarnegStore] deferred burn catch:', errLikeToLogString(e));
+        });
+    }
+  });
 }
 
 /** Serialize mutations so failed I/O never leaves a newer unpublished edit behind. */
@@ -233,12 +259,62 @@ function datedWordsChanged(
 }
 
 let sarnegUtcDayTimer: ReturnType<typeof setTimeout> | null = null;
+let sarnegWakeCleanup: (() => void) | null = null;
 
 function clearSarnegUtcDayTimer(): void {
   if (sarnegUtcDayTimer != null) {
     clearTimeout(sarnegUtcDayTimer);
     sarnegUtcDayTimer = null;
   }
+}
+
+function clearSarnegWakeListeners(): void {
+  if (sarnegWakeCleanup != null) {
+    sarnegWakeCleanup();
+    sarnegWakeCleanup = null;
+  }
+}
+
+function triggerWakeBurnCheck(): void {
+  if (!useSarnegStore.getState().hydrated) return;
+  void useSarnegStore
+    .getState()
+    .refreshSarnegUtcDay()
+    .finally(() => {
+      if (useSarnegStore.getState().hydrated) scheduleSarnegUtcDayTimer();
+    });
+}
+
+function ensureSarnegWakeListeners(): void {
+  if (sarnegWakeCleanup != null) return;
+  const cleanups: (() => void)[] = [];
+  if (typeof document !== 'undefined') {
+    const onVisibility = () => {
+      if (!document.hidden) triggerWakeBurnCheck();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    cleanups.push(() => {
+      document.removeEventListener('visibilitychange', onVisibility);
+    });
+  }
+  if (typeof window !== 'undefined') {
+    const onFocus = () => {
+      triggerWakeBurnCheck();
+    };
+    window.addEventListener('focus', onFocus);
+    cleanups.push(() => {
+      window.removeEventListener('focus', onFocus);
+    });
+    const offPowerResume = window.electronAPI?.onPowerResume?.(() => {
+      triggerWakeBurnCheck();
+    });
+    if (typeof offPowerResume === 'function') {
+      cleanups.push(offPowerResume);
+    }
+  }
+  sarnegWakeCleanup = () => {
+    for (const fn of cleanups) fn();
+  };
 }
 
 function scheduleSarnegUtcDayTimer(): void {
@@ -274,14 +350,23 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
 
   hydrate: async () => {
     const bundle = parseBundle(getCachedSecureSecret(SARNEG_BUNDLE_SECRET_KEY));
+    if (isBurnDateExpired(bundle.burnDate)) {
+      // Never publish expired secrets to subscribers before burning.
+      set({
+        ...applyBundle({ ...EMPTY_BUNDLE }),
+        wordRevealedUntilMs: null,
+        hydrated: true,
+      });
+      scheduleSarnegUtcDayTimer();
+      ensureSarnegWakeListeners();
+      await get().forgetAll();
+      return;
+    }
     const dated = prunePastDatedWords(bundle.dated);
     const pruned = { ...bundle, dated };
     set({ ...applyBundle(pruned), hydrated: true });
     scheduleSarnegUtcDayTimer();
-    if (maybeBurn(get)) {
-      await get().forgetAll();
-      return;
-    }
+    ensureSarnegWakeListeners();
     if (datedWordsChanged(bundle.dated, dated)) {
       await persistBundle(bundleFromState(get()));
     }
@@ -332,7 +417,21 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
   },
 
   setOptions: async (partial) => {
+    if (partial.burnDate === undefined && maybeBurn(get)) {
+      await get().forgetAll();
+      return undefined;
+    }
     return enqueueBundleMutation(async (epoch) => {
+      if (partial.burnDate === undefined && maybeBurn(get)) {
+        // Advance bundleEpoch before clearing so pre-burn queued edits cannot resurrect the word.
+        bundleEpoch += 1;
+        set({
+          ...applyBundle({ ...EMPTY_BUNDLE }),
+          wordRevealedUntilMs: null,
+        });
+        await removeSecureSecret(SARNEG_BUNDLE_SECRET_KEY);
+        return undefined;
+      }
       const next: SarnegBundle = {
         ...bundleFromState(get()),
         keepGridZoneInClear: partial.keepGridZoneInClear ?? get().keepGridZoneInClear,
@@ -429,26 +528,56 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
   importShare: async (text, opts) => {
     const parsed = parseSarnegShare(text);
     if (!parsed) return { ok: false as const };
+    let epoch = bundleEpoch;
+    if (maybeBurn(get)) {
+      // Advance bundleEpoch and capture it BEFORE awaiting removal so a concurrent
+      // user Forget All during the burn wait cancels this import instead of being overwritten.
+      set({
+        ...applyBundle({ ...EMPTY_BUNDLE }),
+        wordRevealedUntilMs: null,
+      });
+      bundleEpoch += 1;
+      epoch = bundleEpoch;
+      await enqueueMutation(async () => {
+        set({
+          ...applyBundle({ ...EMPTY_BUNDLE }),
+          wordRevealedUntilMs: null,
+        });
+        await removeSecureSecret(SARNEG_BUNDLE_SECRET_KEY);
+      });
+      if (bundleEpoch !== epoch) return { ok: false as const };
+    }
     const current = get().primaryWord;
     if (current != null && current !== parsed.primary && opts?.replaceConfirmed !== true) {
       return { ok: false as const, needsConfirm: true as const };
     }
-    const epoch = bundleEpoch;
     return enqueueMutation(async () => {
       if (bundleEpoch !== epoch) return { ok: false as const };
       const dated = prunePastDatedWords(parsed.dated);
-      const next = { ...bundleFromState(get()), primary: parsed.primary, dated };
+      // Clear any previous burnDate so a prior incident's schedule cannot immediately wipe the
+      // newly imported team bundle.
+      const next: SarnegBundle = {
+        ...bundleFromState(get()),
+        primary: parsed.primary,
+        dated,
+        burnDate: null,
+      };
       const { persistent } = await persistBundle(next);
       if (bundleEpoch !== epoch) return { ok: false as const };
       set({
         primaryWord: parsed.primary,
         datedWords: dated,
+        burnDate: null,
       });
       return { ok: true as const, persistent };
     });
   },
 
   exportShare: () => {
+    if (maybeBurn(get)) {
+      scheduleDeferredBurn(get);
+      return null;
+    }
     const s = get();
     if (s.primaryWord == null) return null;
     try {
@@ -460,19 +589,93 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
   },
 
   wordForNow: () => {
+    if (maybeBurn(get)) {
+      scheduleDeferredBurn(get);
+      return null;
+    }
     const s = get();
     return resolveWordForTimestamp(s.primaryWord, s.datedWords, Date.now());
   },
 
   wordForTimestamp: (atMs) => {
+    if (maybeBurn(get)) {
+      scheduleDeferredBurn(get);
+      return null;
+    }
     const s = get();
     return resolveWordForTimestamp(s.primaryWord, s.datedWords, atMs);
   },
 }));
 
+/**
+ * Evaluate amateur-band licensed SARNEG block even before `AppPanel` / `SarnegSettingsSection`
+ * has mounted: checks explicit store flag plus the currently displayed protocol's identity
+ * (avoiding stale `activeIdentityId` after protocol switch) for Amateur-band MeshCom or
+ * licensed Meshtastic self nodes.
+ */
+export function isSarnegLicensedBlockedNow(displayedProtocol?: MeshProtocol | null): boolean {
+  if (useSarnegStore.getState().isLicensedBlocked) return true;
+  const { activeIdentityId, identities } = useIdentityStore.getState();
+  const connections = useConnectionStore.getState().connections;
+  const nodes = useNodeStore.getState().nodes;
+
+  const isIdentityLicensed = (id: string): boolean => {
+    const identity = identities[id];
+    if (!identity) return false;
+    const protocolType = identity.protocol.type;
+    // MeshCom operates exclusively on amateur radio bands (hasMeshcomDeviceCommands).
+    if (
+      isMeshProtocol(protocolType) &&
+      getRadioCapabilities(protocolType).hasMeshcomDeviceCommands
+    ) {
+      return true;
+    }
+    const selfNodeNum = connections[id]?.myNodeNum || identity.selfNodeNum || 0;
+    if (selfNodeNum > 0 && nodes[id]?.[selfNodeNum]?.isLicensed === true) {
+      return true;
+    }
+    return false;
+  };
+
+  let proto: MeshProtocol | null = displayedProtocol ?? null;
+  if (!proto && typeof localStorage !== 'undefined') {
+    try {
+      const stored = localStorage.getItem(MESH_PROTOCOL_STORAGE_KEY);
+      if (stored && isMeshProtocol(stored)) proto = stored;
+    } catch (e: unknown) {
+      console.debug('[sarnegStore] read stored protocol catch:', errLikeToLogString(e));
+    }
+  }
+
+  if (proto) {
+    if (getRadioCapabilities(proto).hasMeshcomDeviceCommands) return true;
+    const protoIdentityId = getIdentityIdForProtocol(proto);
+    if (protoIdentityId) return isIdentityLicensed(protoIdentityId);
+    for (const [id, identity] of Object.entries(identities)) {
+      if (identity.protocol.type === proto && isIdentityLicensed(id)) return true;
+    }
+    return false;
+  }
+
+  if (activeIdentityId) {
+    return isIdentityLicensed(activeIdentityId);
+  }
+  for (const [id, conn] of Object.entries(connections)) {
+    if (
+      (LINK_UP_STATUSES.has(conn.status) || conn.mqttStatus === 'connected') &&
+      isIdentityLicensed(id)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Apply a parsed bundle in tests without touching secure storage. */
 export function __resetSarnegStoreForTests(bundle: Partial<SarnegBundle> = {}): void {
   clearSarnegUtcDayTimer();
+  clearSarnegWakeListeners();
+  burnFlushScheduled = false;
   useSarnegStore.setState({
     ...applyBundle({ ...EMPTY_BUNDLE, ...bundle }),
     hydrated: true,

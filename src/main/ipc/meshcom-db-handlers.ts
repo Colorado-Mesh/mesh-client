@@ -4,6 +4,10 @@
  */
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 
+import {
+  maxQueryableChatReceiptMs,
+  SQL_CHAT_RECEIPT_ORDER_MS,
+} from '../../shared/chatReceiptDbOrder';
 import { chatReceivedAtForDb } from '../../shared/chatReceivedAt';
 import { clampQueryLimit } from '../../shared/clampQueryLimit';
 import {
@@ -14,7 +18,6 @@ import {
   MESHCOM_MAX_TEXT_LEN,
 } from '../../shared/meshcomConstants';
 import type { NodeSqliteDB } from '../db-compat';
-import { finishDbIpcHandler, getDbForIpc } from '../db-ipc-lifecycle';
 import type { MeshcomDbDegradedPayload } from './meshcom-db-status';
 import { MESHCOM_DB_DEGRADED_CHANNEL } from './meshcom-db-status';
 
@@ -58,46 +61,79 @@ export function pruneMeshcomMessagesByCountOn(db: NodeSqliteDB, cap: number): nu
              SELECT id,
                     ROW_NUMBER() OVER (
                       PARTITION BY identity_id
-                      ORDER BY timestamp DESC, id DESC
+                      ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC
                     ) AS rn
              FROM meshcom_messages
-           ) WHERE rn > ?
+           ) WHERE rn > @cap
          )`,
       )
-      .run(cap).changes,
+      .run({ max_receipt: maxQueryableChatReceiptMs(), cap }).changes,
+  );
+}
+
+function pruneMeshcomContactsForIdentityOn(
+  db: NodeSqliteDB,
+  identityId: string,
+  cap: number,
+): number {
+  const total = (
+    db
+      .prepareOnce('SELECT COUNT(*) AS cnt FROM meshcom_contacts WHERE identity_id = ?')
+      .get(identityId) as { cnt: number }
+  ).cnt;
+  if (total <= cap) return 0;
+  return Number(
+    db
+      .prepareOnce(
+        `DELETE FROM meshcom_contacts
+         WHERE rowid IN (
+           SELECT rowid FROM meshcom_contacts
+           WHERE identity_id = ? AND (favorited IS NULL OR favorited = 0)
+           ORDER BY COALESCE(last_heard, 0) ASC, callsign DESC
+           LIMIT ?
+         )`,
+      )
+      .run(identityId, total - cap).changes,
   );
 }
 
 /**
- * Cap MeshCom contacts: keep favorited rows, then newest `last_heard` until `cap`.
- * Prevents unique-callsign floods from filling SQLite / hydrate.
+ * Cap MeshCom contacts **per `identity_id`**: keep favorited rows, then newest `last_heard`
+ * until `cap`. Prevents one profile's unique-callsign flood from evicting another profile.
+ * Pass `identityId` on per-save upserts to fast-path skip ranking when that identity is at or below cap.
  */
-export function pruneMeshcomContactsByCountOn(db: NodeSqliteDB, cap: number): number {
-  const total = (
-    db.prepareOnce('SELECT COUNT(*) as cnt FROM meshcom_contacts').get() as { cnt: number }
-  ).cnt;
-  if (total <= cap) return 0;
-  const favorited = (
-    db
-      .prepareOnce(
-        'SELECT COUNT(*) as cnt FROM meshcom_contacts WHERE favorited IS NOT NULL AND favorited = 1',
-      )
-      .get() as { cnt: number }
-  ).cnt;
-  const keepNonFavorited = Math.max(0, cap - favorited);
-  return Number(
-    db
-      .prepareOnce(
-        `DELETE FROM meshcom_contacts WHERE (favorited IS NULL OR favorited = 0)
-         AND rowid NOT IN (
-           SELECT rowid FROM meshcom_contacts
-           WHERE (favorited IS NULL OR favorited = 0)
-           ORDER BY COALESCE(last_heard, 0) DESC, callsign ASC
-           LIMIT ?
-         )`,
-      )
-      .run(keepNonFavorited).changes,
+export function pruneMeshcomContactsByCountOn(
+  db: NodeSqliteDB,
+  cap: number,
+  identityId?: string,
+): number {
+  if (cap < 0) return 0;
+  if (identityId !== undefined) {
+    return pruneMeshcomContactsForIdentityOn(db, identityId, cap);
+  }
+  const overCap = db
+    .prepareOnce(
+      `SELECT identity_id, COUNT(*) AS cnt
+       FROM meshcom_contacts
+       GROUP BY identity_id
+       HAVING COUNT(*) > ?`,
+    )
+    .all(cap) as { identity_id: string; cnt: number }[];
+  if (overCap.length === 0) return 0;
+  const deleteExcess = db.prepareOnce(
+    `DELETE FROM meshcom_contacts
+     WHERE rowid IN (
+       SELECT rowid FROM meshcom_contacts
+       WHERE identity_id = ? AND (favorited IS NULL OR favorited = 0)
+       ORDER BY COALESCE(last_heard, 0) ASC, callsign DESC
+       LIMIT ?
+     )`,
   );
+  let deleted = 0;
+  for (const row of overCap) {
+    deleted += Number(deleteExcess.run(row.identity_id, row.cnt - cap).changes);
+  }
+  return deleted;
 }
 
 /** Distinct saved message channels for one MeshCom identity (ALL / DM / GRC). */
@@ -459,148 +495,168 @@ export function rebindMeshcomIdentityOn(
   const fromId = fromIdRaw.trim().slice(0, MAX_IDENTITY_LEN);
   if (fromId === toId) return { changes: 0 };
 
-  const sourceIds: string[] =
-    fromId === '*'
-      ? (
-          db
-            .prepareOnce(
-              `SELECT DISTINCT identity_id AS id FROM meshcom_messages WHERE identity_id != ?
-               UNION
-               SELECT DISTINCT identity_id AS id FROM meshcom_contacts WHERE identity_id != ?`,
-            )
-            .all(toId, toId) as { id: string | null }[]
+  const runRebind = db.transaction((): { changes: number } => {
+    const sourceIds: string[] =
+      fromId === '*'
+        ? (
+            db
+              .prepareOnce(
+                `SELECT DISTINCT identity_id AS id FROM meshcom_messages WHERE identity_id != ?
+                 UNION
+                 SELECT DISTINCT identity_id AS id FROM meshcom_contacts WHERE identity_id != ?`,
+              )
+              .all(toId, toId) as { id: string | null }[]
+          )
+            // Keep empty-string identity_id buckets (schema default); drop only non-strings / toId.
+            .map((r) => r.id)
+            .filter((id): id is string => typeof id === 'string' && id !== toId)
+        : [fromId];
+
+    let changes = 0;
+    for (const source of sourceIds) {
+      if (source === toId) continue;
+      // True duplicates only — matching msg_id + sender + recipient + body + channel + timestamp.
+      const dropMsg = db
+        .prepareOnce(
+          `DELETE FROM meshcom_messages
+           WHERE identity_id = @fromId
+             AND msg_id IS NOT NULL
+             AND EXISTS (
+               SELECT 1 FROM meshcom_messages AS dest
+               WHERE dest.identity_id = @toId
+                 AND dest.msg_id = meshcom_messages.msg_id
+                 AND IFNULL(dest.from_call, '') = IFNULL(meshcom_messages.from_call, '')
+                 AND IFNULL(dest.to_call_or_group, '') = IFNULL(meshcom_messages.to_call_or_group, '')
+                 AND dest.text = meshcom_messages.text
+                 AND dest.channel_idx = meshcom_messages.channel_idx
+                 AND dest.timestamp = meshcom_messages.timestamp
+             )`,
         )
-          // Keep empty-string identity_id buckets (schema default); drop only non-strings / toId.
-          .map((r) => r.id)
-          .filter((id): id is string => typeof id === 'string' && id !== toId)
-      : [fromId];
+        .run({ fromId: source, toId });
+      changes += Number(dropMsg.changes);
+      // msg_id-only collisions are distinct logical messages — remint to an ID unused in both buckets.
+      const collidingRows = db
+        .prepareOnce(
+          `SELECT id, msg_id FROM meshcom_messages
+           WHERE identity_id = @fromId
+             AND msg_id IS NOT NULL
+             AND msg_id IN (
+               SELECT msg_id FROM meshcom_messages
+               WHERE identity_id = @toId AND msg_id IS NOT NULL
+             )`,
+        )
+        .all({ fromId: source, toId }) as { id: number; msg_id: string }[];
+      if (collidingRows.length > 0) {
+        const existsStmt = db.prepareOnce(
+          `SELECT 1 FROM meshcom_messages
+           WHERE identity_id IN (@fromId, @toId) AND msg_id = @msgId
+           LIMIT 1`,
+        );
+        const updateMsgIdStmt = db.prepareOnce(
+          `UPDATE meshcom_messages SET msg_id = @msgId WHERE id = @id`,
+        );
+        for (const row of collidingRows) {
+          let candidate = boundedMeshcomDbId(row.msg_id, `-rb${row.id}`);
+          let suffix = 1;
+          while (existsStmt.get({ fromId: source, toId, msgId: candidate })) {
+            candidate = boundedMeshcomDbId(row.msg_id, `-rb${row.id}-${suffix++}`);
+          }
+          const updated = updateMsgIdStmt.run({ msgId: candidate, id: row.id });
+          changes += Number(updated.changes);
+        }
+      }
+      const moveMsg = db
+        .prepareOnce(`UPDATE meshcom_messages SET identity_id = @toId WHERE identity_id = @fromId`)
+        .run({ fromId: source, toId });
+      changes += Number(moveMsg.changes);
 
-  let changes = 0;
-  for (const source of sourceIds) {
-    if (source === toId) continue;
-    // True duplicates only — matching msg_id + sender + recipient + body + channel + timestamp.
-    const dropMsg = db
-      .prepareOnce(
-        `DELETE FROM meshcom_messages
-         WHERE identity_id = @fromId
-           AND msg_id IS NOT NULL
-           AND EXISTS (
-             SELECT 1 FROM meshcom_messages AS dest
-             WHERE dest.identity_id = @toId
-               AND dest.msg_id = meshcom_messages.msg_id
-               AND IFNULL(dest.from_call, '') = IFNULL(meshcom_messages.from_call, '')
-               AND IFNULL(dest.to_call_or_group, '') = IFNULL(meshcom_messages.to_call_or_group, '')
-               AND dest.text = meshcom_messages.text
-               AND dest.channel_idx = meshcom_messages.channel_idx
-               AND dest.timestamp = meshcom_messages.timestamp
-           )`,
-      )
-      .run({ fromId: source, toId });
-    changes += Number(dropMsg.changes);
-    // msg_id-only collisions are distinct logical messages — remint before move.
-    const remint = db
-      .prepareOnce(
-        `UPDATE meshcom_messages
-         SET msg_id = msg_id || '-rb' || CAST(id AS TEXT)
-         WHERE identity_id = @fromId
-           AND msg_id IS NOT NULL
-           AND msg_id IN (
-             SELECT msg_id FROM meshcom_messages
-             WHERE identity_id = @toId AND msg_id IS NOT NULL
-           )`,
-      )
-      .run({ fromId: source, toId });
-    changes += Number(remint.changes);
-    const moveMsg = db
-      .prepareOnce(`UPDATE meshcom_messages SET identity_id = @toId WHERE identity_id = @fromId`)
-      .run({ fromId: source, toId });
-    changes += Number(moveMsg.changes);
-
-    // Fold source prefs into dest before dropping the source row (favorite wins; fill gaps).
-    const mergeContact = db
-      .prepareOnce(
-        `UPDATE meshcom_contacts
-         SET
-           favorited = CASE
-             WHEN favorited = 1 THEN 1
-             WHEN (
-               SELECT s.favorited FROM meshcom_contacts AS s
-               WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign
-             ) = 1 THEN 1
-             ELSE favorited
-           END,
-           lat = COALESCE(
-             lat,
-             (SELECT s.lat FROM meshcom_contacts AS s
-              WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign)
-           ),
-           lon = COALESCE(
-             lon,
-             (SELECT s.lon FROM meshcom_contacts AS s
-              WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign)
-           ),
-           batt = COALESCE(
-             batt,
-             (SELECT s.batt FROM meshcom_contacts AS s
-              WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign)
-           ),
-           hw_id = COALESCE(
-             hw_id,
-             (SELECT s.hw_id FROM meshcom_contacts AS s
-              WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign)
-           ),
-           last_heard = CASE
-             WHEN (
-               SELECT s.last_heard FROM meshcom_contacts AS s
-               WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign
-             ) IS NOT NULL
-             AND (
-               last_heard IS NULL
-               OR (
+      // Fold source prefs into dest before dropping the source row (favorite wins; fill gaps).
+      const mergeContact = db
+        .prepareOnce(
+          `UPDATE meshcom_contacts
+           SET
+             favorited = CASE
+               WHEN favorited = 1 THEN 1
+               WHEN (
+                 SELECT s.favorited FROM meshcom_contacts AS s
+                 WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign
+               ) = 1 THEN 1
+               ELSE favorited
+             END,
+             lat = COALESCE(
+               lat,
+               (SELECT s.lat FROM meshcom_contacts AS s
+                WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign)
+             ),
+             lon = COALESCE(
+               lon,
+               (SELECT s.lon FROM meshcom_contacts AS s
+                WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign)
+             ),
+             batt = COALESCE(
+               batt,
+               (SELECT s.batt FROM meshcom_contacts AS s
+                WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign)
+             ),
+             hw_id = COALESCE(
+               hw_id,
+               (SELECT s.hw_id FROM meshcom_contacts AS s
+                WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign)
+             ),
+             last_heard = CASE
+               WHEN (
                  SELECT s.last_heard FROM meshcom_contacts AS s
                  WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign
-               ) > last_heard
-             )
-             THEN (
-               SELECT s.last_heard FROM meshcom_contacts AS s
-               WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign
-             )
-             ELSE last_heard
-           END,
-           node_id = CASE
-             WHEN node_id = 0 THEN COALESCE(
-               NULLIF((
-                 SELECT s.node_id FROM meshcom_contacts AS s
+               ) IS NOT NULL
+               AND (
+                 last_heard IS NULL
+                 OR (
+                   SELECT s.last_heard FROM meshcom_contacts AS s
+                   WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign
+                 ) > last_heard
+               )
+               THEN (
+                 SELECT s.last_heard FROM meshcom_contacts AS s
                  WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign
-               ), 0),
-               node_id
-             )
-             ELSE node_id
-           END
-         WHERE identity_id = @toId
-           AND callsign IN (
-             SELECT callsign FROM meshcom_contacts WHERE identity_id = @fromId
-           )`,
-      )
-      .run({ fromId: source, toId });
-    changes += Number(mergeContact.changes);
+               )
+               ELSE last_heard
+             END,
+             node_id = CASE
+               WHEN node_id = 0 THEN COALESCE(
+                 NULLIF((
+                   SELECT s.node_id FROM meshcom_contacts AS s
+                   WHERE s.identity_id = @fromId AND s.callsign = meshcom_contacts.callsign
+                 ), 0),
+                 node_id
+               )
+               ELSE node_id
+             END
+           WHERE identity_id = @toId
+             AND callsign IN (
+               SELECT callsign FROM meshcom_contacts WHERE identity_id = @fromId
+             )`,
+        )
+        .run({ fromId: source, toId });
+      changes += Number(mergeContact.changes);
 
-    const dropContact = db
-      .prepareOnce(
-        `DELETE FROM meshcom_contacts
-         WHERE identity_id = @fromId
-           AND callsign IN (
-             SELECT callsign FROM meshcom_contacts WHERE identity_id = @toId
-           )`,
-      )
-      .run({ fromId: source, toId });
-    changes += Number(dropContact.changes);
-    const moveContact = db
-      .prepareOnce(`UPDATE meshcom_contacts SET identity_id = @toId WHERE identity_id = @fromId`)
-      .run({ fromId: source, toId });
-    changes += Number(moveContact.changes);
-  }
-  return { changes };
+      const dropContact = db
+        .prepareOnce(
+          `DELETE FROM meshcom_contacts
+           WHERE identity_id = @fromId
+             AND callsign IN (
+               SELECT callsign FROM meshcom_contacts WHERE identity_id = @toId
+             )`,
+        )
+        .run({ fromId: source, toId });
+      changes += Number(dropContact.changes);
+      const moveContact = db
+        .prepareOnce(`UPDATE meshcom_contacts SET identity_id = @toId WHERE identity_id = @fromId`)
+        .run({ fromId: source, toId });
+      changes += Number(moveContact.changes);
+    }
+    return { changes };
+  });
+  return runRebind();
 }
 
 export interface MeshcomDbIpcDeps {
@@ -611,6 +667,9 @@ export interface MeshcomDbIpcDeps {
    * `session:clearData` fence (`suspendIpcSender` in index.ts) never reaches.
    */
   assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
+  /** Main's DB lifecycle — sibling must not bundle its own SQLite handle / dbClosed state. */
+  getDbForIpc: (channel: string) => NodeSqliteDB | null;
+  finishDbIpcHandler: (channel: string, err: unknown) => void;
 }
 
 /** Insert or update one MeshCom message. A colliding wire id with different content is reminted. */
@@ -679,7 +738,12 @@ export function persistMeshcomMessage(
   return { changes: Number(result.changes) };
 }
 
-export function registerMeshcomDbIpcHandlers({ ipcMain, assertIpcSender }: MeshcomDbIpcDeps): void {
+export function registerMeshcomDbIpcHandlers({
+  ipcMain,
+  assertIpcSender,
+  getDbForIpc,
+  finishDbIpcHandler,
+}: MeshcomDbIpcDeps): void {
   ipcMain.handle('meshcom:db-degraded', (event) => {
     assertIpcSender(event, MESHCOM_DB_DEGRADED_CHANNEL);
     const payload: MeshcomDbDegradedPayload = { degraded: false };
@@ -704,14 +768,18 @@ export function registerMeshcomDbIpcHandlers({ ipcMain, assertIpcSender }: Meshc
               ? Math.trunc(Number(channelIdx))
               : null;
 
+        const maxReceipt = maxQueryableChatReceiptMs();
         if (channel != null) {
           const rows = db
             .prepareOnce(
               `SELECT * FROM meshcom_messages
              WHERE identity_id = @identity AND channel_idx = @channel
-             ORDER BY timestamp DESC, id DESC LIMIT @limit`,
+             ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC LIMIT @limit`,
             )
-            .all({ identity, channel, limit: safeLimit }) as Record<string, unknown>[];
+            .all({ identity, channel, max_receipt: maxReceipt, limit: safeLimit }) as Record<
+            string,
+            unknown
+          >[];
           rows.reverse();
           return rows;
         }
@@ -719,9 +787,12 @@ export function registerMeshcomDbIpcHandlers({ ipcMain, assertIpcSender }: Meshc
           .prepareOnce(
             `SELECT * FROM meshcom_messages
              WHERE identity_id = @identity
-             ORDER BY timestamp DESC, id DESC LIMIT @limit`,
+             ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC LIMIT @limit`,
           )
-          .all({ identity, limit: safeLimit }) as Record<string, unknown>[];
+          .all({ identity, max_receipt: maxReceipt, limit: safeLimit }) as Record<
+          string,
+          unknown
+        >[];
         rows.reverse();
         return rows;
       } catch (err) {
@@ -907,6 +978,7 @@ export function registerMeshcomDbIpcHandlers({ ipcMain, assertIpcSender }: Meshc
       // Ingest upserts omit `favorited` — preserve an existing star. Explicit 0/1 updates it.
       const favoritedProvided = c.favorited !== undefined && c.favorited !== null;
       const favorited = c.favorited === true || c.favorited === 1 ? 1 : 0;
+      const normalizedIdentityId = clampStr(c.identity_id, MAX_IDENTITY_LEN) ?? '';
       const result = db
         .prepareOnce(
           `INSERT INTO meshcom_contacts (
@@ -928,7 +1000,7 @@ export function registerMeshcomDbIpcHandlers({ ipcMain, assertIpcSender }: Meshc
         )
         .run({
           callsign: c.callsign.trim().slice(0, MAX_CALLSIGN_LEN).toUpperCase(),
-          identity_id: clampStr(c.identity_id, MAX_IDENTITY_LEN) ?? '',
+          identity_id: normalizedIdentityId,
           node_id: c.node_id >>> 0,
           lat: optionalFinite(c.lat),
           lon: optionalFinite(c.lon),
@@ -939,7 +1011,7 @@ export function registerMeshcomDbIpcHandlers({ ipcMain, assertIpcSender }: Meshc
           favorited: favoritedProvided ? favorited : 0,
           favorited_provided: favoritedProvided ? 1 : 0,
         });
-      pruneMeshcomContactsByCountOn(db, meshcomContactCap);
+      pruneMeshcomContactsByCountOn(db, meshcomContactCap, normalizedIdentityId);
       return { changes: result.changes };
     } catch (err) {
       finishDbIpcHandler('db:saveMeshcomContact', err);

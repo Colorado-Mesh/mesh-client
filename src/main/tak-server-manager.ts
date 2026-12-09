@@ -28,6 +28,7 @@ import type {
   TakStyleSettings,
 } from '../shared/tak-types';
 import { isTakDmProtocol, TAK_CHAT_HELD_MAX, TAK_DM_PROTOCOLS } from '../shared/tak-types';
+import { MS_PER_SECOND } from '../shared/timeConstants';
 import { sanitizeLogMessage } from './log-service';
 import { advertisedNodeKind, advertisedTakStyle } from './tak/advertised-style';
 import {
@@ -110,6 +111,10 @@ interface CachedTakNode extends MeshNode, TakRelayExtras {
 const NODE_CACHE_MAX_SIZE = 2000;
 /** Local ATAK/iTAK connections; cap prevents unbounded TLS client growth. */
 const MAX_TAK_CLIENTS = 16;
+/** Max buffered bytes per local client socket before disconnecting a stalled peer. */
+export const MAX_CLIENT_WRITE_BUFFER = 1024 * 1024;
+/** TCP keepalive probe interval for local TAK client sockets. */
+const TAK_CLIENT_KEEPALIVE_MS = 60 * MS_PER_SECOND;
 /** Chat messages one client may send per window; a mesh channel carries far less than this. */
 const TAK_CLIENT_CHAT_MAX_PER_WINDOW = 10;
 const TAK_CLIENT_CHAT_WINDOW_MS = 60 * 1000;
@@ -402,27 +407,46 @@ export class TakServerManager extends EventEmitter {
       rejectUnauthorized: settings.requireClientCert,
     };
 
-    this.server = tls.createServer(serverOptions, (socket) => {
+    const server = tls.createServer(serverOptions, (socket) => {
       this._handleClient(socket);
     });
+    this.server = server;
 
-    this.server.on('error', (err) => {
+    server.on('error', (err) => {
       const msg = `Server error: ${String(err)}`;
       const safe = sanitizeLogMessage(msg);
       console.error('mcL0302 [TakServer]', safe);
       this._status = { running: false, port: settings.port, clientCount: 0, error: safe };
       this.emit('status', this.getStatus());
-      this.emit('error', safe);
+      // Guard EventEmitter 'error' emission so callers without an 'error' listener never crash main.
+      if (this.listenerCount('error') > 0) {
+        this.emit('error', safe);
+      }
     });
 
     await new Promise<void>((resolve, reject) => {
-      this.server!.listen(settings.port, () => {
+      const onListenError = (err: Error): void => {
+        if (this.server === server) {
+          this.server = null;
+        }
+        try {
+          server.close();
+        } catch (closeErr: unknown) {
+          console.debug(
+            '[main/tak-server-manager] catch:',
+            sanitizeLogMessage(closeErr instanceof Error ? closeErr.message : String(closeErr)),
+          );
+        }
+        reject(err);
+      };
+      server.once('error', onListenError);
+      server.listen(settings.port, () => {
+        server.off('error', onListenError);
         this._status = { running: true, port: settings.port, clientCount: 0 };
         this.emit('status', this.getStatus());
         console.debug(`[TakServer] Listening on port ${settings.port}`);
         resolve();
       });
-      this.server!.once('error', reject);
     });
   }
 
@@ -988,10 +1012,29 @@ export class TakServerManager extends EventEmitter {
     for (const [id, client] of this.clients) this.writeToClient(id, client, cot);
   }
 
-  /** Write one CoT event to one local client, logging rather than throwing if the write fails. */
+  /** Write one CoT event to one local client, enforcing writability and backpressure caps. */
   private writeToClient(id: string, client: ConnectedClient, cot: string): void {
+    const { socket } = client;
+    if (socket.destroyed || !socket.writable) return;
+    if (
+      typeof socket.writableLength === 'number' &&
+      socket.writableLength > MAX_CLIENT_WRITE_BUFFER
+    ) {
+      console.debug(
+        `[TakServer] Disconnecting stalled client ${sanitizeLogMessage(id)}: buffered ${socket.writableLength} B exceeds ${MAX_CLIENT_WRITE_BUFFER} B`,
+      );
+      try {
+        socket.destroy();
+      } catch (e: unknown) {
+        console.debug(
+          '[main/tak-server-manager] catch:',
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+        );
+      }
+      return;
+    }
     try {
-      client.socket.write(cot + '\n');
+      socket.write(cot + '\n');
     } catch (err) {
       console.warn(
         'mcL0303 [TakServer] Failed to write to client',
@@ -1161,6 +1204,21 @@ export class TakServerManager extends EventEmitter {
 
   /** Answer a client keepalive so the EUD does not time out a connection with no mesh traffic. */
   private sendPong(socket: tls.TLSSocket, nowMs: number): void {
+    if (socket.destroyed || !socket.writable) return;
+    if (
+      typeof socket.writableLength === 'number' &&
+      socket.writableLength > MAX_CLIENT_WRITE_BUFFER
+    ) {
+      try {
+        socket.destroy();
+      } catch (e: unknown) {
+        console.debug(
+          '[main/tak-server-manager] catch:',
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+        );
+      }
+      return;
+    }
     try {
       socket.write(cotPongEvent(nowMs) + '\n');
     } catch (e: unknown) {
@@ -1428,6 +1486,9 @@ export class TakServerManager extends EventEmitter {
       return;
     }
 
+    if (typeof socket.setKeepAlive === 'function') {
+      socket.setKeepAlive(true, TAK_CLIENT_KEEPALIVE_MS);
+    }
     const id = randomUUID();
     const info: TAKClientInfo = { id, address, connectedAt: Date.now() };
     const client: ConnectedClient = {
@@ -1445,14 +1506,7 @@ export class TakServerManager extends EventEmitter {
     console.debug(`[TakServer] Client connected: ${address} (${id})`);
 
     this.forEachFreshCot((cot) => {
-      try {
-        socket.write(cot + '\n');
-      } catch (e: unknown) {
-        console.debug(
-          '[main/tak-server-manager] catch:',
-          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-        );
-      }
+      this.writeToClient(id, client, cot);
     }, true);
     this.forEachChatRoomContact((cot) => {
       this.writeToClient(id, client, cot);

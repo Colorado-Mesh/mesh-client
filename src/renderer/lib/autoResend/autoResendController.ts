@@ -62,7 +62,7 @@ export type AutoResendSendFn = (
     replyTo?: string;
     retryOfStoreId?: string;
   },
-) => string | undefined;
+) => string | null | undefined;
 
 interface TrackedOutbound {
   identityId: IdentityId;
@@ -232,7 +232,7 @@ function fireResend(key: string): void {
     resendsUsed: entry.attempt,
     originId: info.originId,
   };
-  let newId: string | undefined;
+  let newId: string | null | undefined;
   pendingResendLineage = nextLineage;
   try {
     newId = sendFn(entry.protocol, resendArgsFor(record));

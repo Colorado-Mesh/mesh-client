@@ -112,14 +112,11 @@ function formatDigestLine(message: AiSummaryMessage): string {
   return JSON.stringify(message.body);
 }
 
-function messageKey(message: AiSummaryMessage): string {
-  return `${message.at}\u0000${message.sender}\u0000${message.body}`;
-}
-
 /**
  * Include transcript/digest lines under char and UTF-8 budgets.
  * Packs primary priority first (newest among them), then optional secondary
  * priority, then remaining newest-first, and returns lines in chronological order.
+ * Preserves input multiplicity (identical `(at, sender, body)` lines are never dropped).
  */
 export function selectContextLines(
   messages: AiSummaryMessage[],
@@ -136,46 +133,47 @@ export function selectContextLines(
   },
 ): { lines: string[]; truncated: boolean; promptBytes: number } {
   const timestamps = options.digests ? null : createTimestampFormatter(options.timeZone);
-  const ordered = [...messages].sort((a, b) => a.at - b.at);
+  const indexed = messages
+    .map((message, index) => ({ message, index }))
+    .sort((a, b) => a.message.at - b.message.at || a.index - b.index);
   const priorityFn = options.priority;
   const secondaryFn = options.secondaryPriority;
-  const primary = priorityFn ? ordered.filter((message) => priorityFn(message)) : [];
-  const secondary = secondaryFn
-    ? ordered.filter((message) => !priorityFn?.(message) && secondaryFn(message))
-    : [];
-  const rest = ordered.filter((message) => !priorityFn?.(message) && !secondaryFn?.(message));
+  const primary: { message: AiSummaryMessage; index: number; isPriority: boolean }[] = [];
+  const secondary: { message: AiSummaryMessage; index: number; isPriority: boolean }[] = [];
+  const rest: { message: AiSummaryMessage; index: number; isPriority: boolean }[] = [];
+  for (const entry of indexed) {
+    if (priorityFn?.(entry.message)) primary.push({ ...entry, isPriority: true });
+    else if (secondaryFn?.(entry.message)) secondary.push({ ...entry, isPriority: true });
+    else rest.push({ ...entry, isPriority: false });
+  }
   const packOrder = [...primary]
     .reverse()
     .concat([...secondary].reverse())
     .concat([...rest].reverse());
-  const selected: AiSummaryMessage[] = [];
-  const selectedKeys = new Set<string>();
+  const selected: { message: AiSummaryMessage; index: number }[] = [];
   let size = 0;
   let promptBytes = options.reservedBytes;
   const formatLine = (message: AiSummaryMessage): string =>
     options.digests || !timestamps
       ? formatDigestLine(message)
       : formatTranscriptLine(message, timestamps);
-  for (const message of packOrder) {
-    const key = messageKey(message);
-    if (selectedKeys.has(key)) continue;
-    const line = formatLine(message);
+  for (const entry of packOrder) {
+    const line = formatLine(entry.message);
     const bytes = utf8Bytes(line) + 1;
     if (size + line.length + 1 > options.maxChars || promptBytes + bytes > options.maxBytes) {
       if (line.length + 1 > options.maxChars || options.reservedBytes + bytes > options.maxBytes)
         continue;
       // Primary/secondary overflow skips this line and keeps packing so a long
       // topic line cannot block later shorter ones; newest-filler rest stops.
-      if (priorityFn?.(message) || secondaryFn?.(message)) continue;
+      if (entry.isPriority) continue;
       break;
     }
-    selected.push(message);
-    selectedKeys.add(key);
+    selected.push(entry);
     size += line.length + 1;
     promptBytes += bytes;
   }
-  selected.sort((a, b) => a.at - b.at);
-  const lines = selected.map((message) => formatLine(message));
+  selected.sort((a, b) => a.message.at - b.message.at || a.index - b.index);
+  const lines = selected.map(({ message }) => formatLine(message));
   return {
     lines,
     truncated: selected.length < messages.length,

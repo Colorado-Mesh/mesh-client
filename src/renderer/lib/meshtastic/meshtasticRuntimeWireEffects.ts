@@ -183,6 +183,8 @@ export interface MeshtasticRuntimeWireEffectsDeps {
   clearConfigureTimeout: () => void;
   /** True while reconnect owns the BLE open+configure attempt (90s budget is the stall ceiling). */
   isBleReconnectAttemptActive: () => boolean;
+  /** True when firmware PhoneAPI §14 MQTT Client Proxy owns broker uplinks/downlinks. */
+  isMqttProxyActive?: () => boolean;
   applyMeshtasticForeignLoraFromLog: (message: string) => void;
   emptyNode: (nodeId: number) => MeshNode;
   setMeshtasticIdentityId: Dispatch<SetStateAction<string | null>>;
@@ -702,6 +704,7 @@ export function attachMeshtasticRuntimeWireEffects(
         getMqttStatus: () => mqttStatusRef.current,
         getChannelConfigs: () => channelConfigsRef.current,
         hasRfDevice: () => !!deviceRef.current,
+        isMqttProxyActive: deps.isMqttProxyActive,
         registerMqttEchoPacketId: (senderId, packetId) => {
           isDuplicate(senderId, packetId);
         },

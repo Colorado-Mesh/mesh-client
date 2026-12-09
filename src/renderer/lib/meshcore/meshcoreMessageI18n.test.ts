@@ -12,6 +12,7 @@ import {
   meshcoreRepeaterRpcErrorMessage,
   meshcoreStoredUserMessage,
   meshcoreUserMessageKey,
+  translateMeshcoreUserMessage,
   translateRepeaterCliHistoryText,
 } from './meshcoreMessageI18n';
 
@@ -95,5 +96,40 @@ describe('meshcoreMessageI18n', () => {
     expect(translateRepeaterCliHistoryText(t, 'received', '01:46 - 17/8/2026 UTC')).toBe(
       '01:46 - 17/8/2026 UTC',
     );
+  });
+
+  it('LORA-68: malformed MC_I18N payloads (null, {}, [], primitives, nested params, deep nesting) never crash or return objects', () => {
+    const t = ((key: string, params?: Record<string, unknown>) =>
+      typeof params?.detail === 'string' || typeof params?.detail === 'number'
+        ? `[Error: ${params.detail}]`
+        : key) as unknown as TFunction;
+
+    const hostilePayloads = [
+      '\x1eMC_I18N:null',
+      '\x1eMC_I18N:{}',
+      '\x1eMC_I18N:[]',
+      '\x1eMC_I18N:123',
+      '\x1eMC_I18N:true',
+      '\x1eMC_I18N:{"type":"prefixed","hintKey":42,"message":"x"}',
+      '\x1eMC_I18N:{"type":"prefixed","hintKey":"meshcore.a","message":null}',
+      '\x1eMC_I18N:{"key":"meshcore.a","params":{"bad":{"nested":1}}}',
+      '\x1eMC_I18N:{"key":""}',
+      '\x1eMC_I18N:{"type":"prefixed","hintKey":"meshcore.a","message":{"type":"prefixed","hintKey":"meshcore.b","message":{"type":"prefixed","hintKey":"meshcore.c","message":{"type":"prefixed","hintKey":"meshcore.d","message":{"type":"prefixed","hintKey":"meshcore.e","message":{"type":"prefixed","hintKey":"meshcore.f","message":"deep"}}}}}}',
+    ];
+
+    for (const raw of hostilePayloads) {
+      const deserialized = deserializeMeshcoreUserMessage(raw);
+      expect(typeof deserialized).toBe('string');
+      const translated = translateMeshcoreUserMessage(t, raw);
+      expect(typeof translated).toBe('string');
+      const cliTranslated = translateRepeaterCliHistoryText(t, 'received', `[Error: ${raw}]`);
+      expect(typeof cliTranslated).toBe('string');
+    }
+
+    // Even direct non-string malformed runtime objects must safely yield a string.
+    expect(translateMeshcoreUserMessage(t, null as unknown as string)).toBe('');
+    expect(translateMeshcoreUserMessage(t, {} as unknown as string)).toBe('');
+    expect(isDiagnosticTextI18n(null)).toBe(false);
+    expect(isDiagnosticTextI18n({})).toBe(false);
   });
 });

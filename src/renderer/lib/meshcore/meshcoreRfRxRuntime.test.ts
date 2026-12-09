@@ -812,4 +812,32 @@ describe('handleMeshcoreRfRx DM-type packets (1-byte source hash)', () => {
     expect(saveMeshcoreMessage).not.toHaveBeenCalled();
     useMessageStore.setState({ messages: {} });
   });
+
+  it('LORA-70/RF-28: publishes MQTT packet log for distant MeshCore RF packets even when a Meshtastic radio is attached', () => {
+    const { deps } = setup();
+    const publishMeshcorePacketLog = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(window.electronAPI.mqtt, 'publishMeshcorePacketLog').mockImplementation(
+      publishMeshcorePacketLog,
+    );
+    const recordForeignLora = vi.spyOn(useDiagnosticsStore.getState(), 'recordForeignLora');
+
+    // Dual-radio mode: Meshtastic radio is attached.
+    setMeshtasticConnectedMyNodeNum(0x12345678);
+    try {
+      const distantDeps: MeshcoreRfRxDeps = {
+        ...deps,
+        isMqttPublishEligible: () => true,
+      };
+      // Distant multi-hop packet (weak RSSI/SNR -> proximity gate skips foreign-LoRa bridge).
+      handleMeshcoreRfRx(
+        { lastSnr: -8, lastRssi: -115, raw: txtMsgToUs('FLOOD', [0x3a, 0x4b]) },
+        distantDeps,
+      );
+
+      expect(recordForeignLora).not.toHaveBeenCalled();
+      expect(publishMeshcorePacketLog).toHaveBeenCalledTimes(1);
+    } finally {
+      setMeshtasticConnectedMyNodeNum(0);
+    }
+  });
 });

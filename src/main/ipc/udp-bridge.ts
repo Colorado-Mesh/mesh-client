@@ -20,8 +20,7 @@ import {
 import { MESHCOM_EXTUDP_PORT } from '../../shared/meshcomConstants';
 import { MS_PER_SECOND } from '../../shared/timeConstants';
 import { createLiveSessionMeter, type LiveSessionMeterSnapshot } from '../live-session-meter';
-import { sanitizeLogMessage } from '../log-service';
-import { assertIpcSender } from '../validate-ipc-sender';
+import { sanitizeLogMessage } from '../sanitize-log-message';
 
 /**
  * Max outbound write size (renderer → node). Kept generous for forward-compat;
@@ -42,6 +41,8 @@ export const UDP_BRIDGE_INBOUND_RATE_WINDOW_MS = MS_PER_SECOND;
 export interface UdpBridgeDeps {
   getMainWindow: () => BrowserWindow | null;
   validateHost: (host: unknown) => asserts host is string;
+  /** Main-owned sender guard (includes session:clearData fence) — do not import validate-ipc-sender here. */
+  assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
 }
 
 /** Normalize rinfo / resolved peer addresses (IPv4-mapped IPv6, zone id). */
@@ -80,9 +81,13 @@ const DISCONNECTED_CHANNEL = 'meshcom:udp-disconnected';
 const LINK_METER_CHANNEL = 'meshcom:udp-link-meter';
 
 export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
-  const { getMainWindow } = deps;
+  const { getMainWindow, assertIpcSender } = deps;
   const validateHost: (host: unknown) => asserts host is string = deps.validateHost;
   let activeSocket: dgram.Socket | null = null;
+  let pendingSocket: dgram.Socket | null = null;
+  let pendingAbort: ((err: Error) => void) | null = null;
+  let connectGen = 0;
+  let isBound = false;
   // Passive write→first-datagram latency (EWMA) for the Connection panel link meter. This bridge
   // ships as its own bundle, so it keeps a private meter instead of the main-process registry.
   // UDP has no handshake: with no replies the snapshot stays null ("unavailable"), never a guess.
@@ -102,6 +107,16 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
   let suppressedOversizedDrops = 0;
   let lastOversizedLogAt = 0;
 
+  const sendToRenderer = (channel: string, payload?: unknown): void => {
+    const win = getMainWindow();
+    if (!win || win.isDestroyed?.() || win.webContents.isDestroyed?.()) return;
+    if (payload === undefined) {
+      win.webContents.send(channel);
+    } else {
+      win.webContents.send(channel, payload);
+    }
+  };
+
   const resetInboundRateWindow = (): void => {
     inboundWindowStartedAt = 0;
     inboundWindowCount = 0;
@@ -109,26 +124,44 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
     suppressedOversizedDrops = 0;
   };
 
+  const closeSocketQuietly = (sock: dgram.Socket, logLabel: string): void => {
+    try {
+      sock.close();
+    } catch (err) {
+      console.debug(
+        '[IPC]',
+        logLabel,
+        'close:',
+        sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+      );
+    }
+  };
+
+  const abortPendingConnect = (): void => {
+    const abort = pendingAbort;
+    pendingAbort = null;
+    const sock = pendingSocket;
+    pendingSocket = null;
+    if (sock) {
+      closeSocketQuietly(sock, CONNECT_CHANNEL);
+    }
+    abort?.(new Error(`${CONNECT_CHANNEL}: cancelled`));
+  };
+
   const closeSocket = (emitDisconnected: boolean): void => {
+    connectGen += 1;
+    abortPendingConnect();
     if (!activeSocket) return;
     const prev = activeSocket;
     activeSocket = null;
     remoteHost = null;
     peerConnected = false;
+    isBound = false;
     linkMeter.clear();
     resetInboundRateWindow();
-    try {
-      prev.close();
-    } catch (err) {
-      console.debug(
-        '[IPC]',
-        DISCONNECT_CHANNEL,
-        'close:',
-        sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
-      );
-    }
+    closeSocketQuietly(prev, DISCONNECT_CHANNEL);
     if (emitDisconnected) {
-      getMainWindow()?.webContents.send(DISCONNECTED_CHANNEL);
+      sendToRenderer(DISCONNECTED_CHANNEL);
     }
   };
 
@@ -147,167 +180,230 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
         return;
       }
 
-      // Tear down any prior socket without reporting a live drop (connect-replace).
+      // Tear down any prior socket or in-flight connect without reporting a live drop.
       closeSocket(false);
       // Always reset the quota when installing a new socket — disconnect may have
       // already nulled activeSocket so closeSocket returned without clearing counts.
       resetInboundRateWindow();
 
-      const socket = dgram.createSocket('udp4');
-      activeSocket = socket;
+      const gen = ++connectGen;
+      let settled = false;
+      let socket: dgram.Socket | null = null;
 
-      const failConnect = (err: Error): void => {
-        if (activeSocket === socket) {
+      const finishResolve = (): void => {
+        if (settled) return;
+        settled = true;
+        if (pendingAbort === finishReject) pendingAbort = null;
+        resolve();
+      };
+
+      const finishReject = (err: Error): void => {
+        if (settled) return;
+        settled = true;
+        if (pendingAbort === finishReject) pendingAbort = null;
+        if (socket && pendingSocket === socket) {
+          pendingSocket = null;
+        }
+        if (socket && activeSocket === socket) {
           activeSocket = null;
           remoteHost = null;
+          peerConnected = false;
+          isBound = false;
         }
-        try {
-          socket.close();
-        } catch (closeErr) {
-          console.debug(
-            '[IPC]',
-            CONNECT_CHANNEL,
-            'close after error:',
-            sanitizeLogMessage(closeErr instanceof Error ? closeErr.message : String(closeErr)),
-          );
+        if (socket) {
+          closeSocketQuietly(socket, CONNECT_CHANNEL);
         }
         reject(err);
       };
 
-      socket.once('error', (err) => {
-        console.error('mcL0219 [IPC]', CONNECT_CHANNEL, 'error:', sanitizeLogMessage(err.message));
-        failConnect(err);
-      });
-
-      socket.on('message', (msg, rinfo) => {
-        if (activeSocket !== socket) return;
-        if (msg.length > UDP_BRIDGE_INBOUND_MAX_BYTES) {
-          const now = Date.now();
-          suppressedOversizedDrops += 1;
-          if (now - lastOversizedLogAt >= UDP_BRIDGE_INBOUND_RATE_WINDOW_MS) {
-            console.warn(
-              'mcL0220 [IPC] %s oversized datagram (>%d bytes; +%d dropped)',
-              DATA_CHANNEL,
-              UDP_BRIDGE_INBOUND_MAX_BYTES,
-              suppressedOversizedDrops,
-            );
-            lastOversizedLogAt = now;
-            suppressedOversizedDrops = 0;
-          }
-          return;
-        }
-        // Prefer UDP connect() so the kernel drops non-peer datagrams; still filter
-        // with normalized addresses and rate-limit mismatch logs (flood → disk/IPC DoS).
-        if (
-          remoteHost &&
-          normalizeMeshcomUdpPeerAddress(rinfo.address) !==
-            normalizeMeshcomUdpPeerAddress(remoteHost)
-        ) {
-          const now = Date.now();
-          if (now - lastRejectedPeerLogAt >= 60_000) {
-            const suppressed =
-              suppressedRejectedPeerLogs > 0 ? ` (+${suppressedRejectedPeerLogs} suppressed)` : '';
-            console.debug(
-              '[IPC]',
-              DATA_CHANNEL,
-              'ignore from',
-              sanitizeLogMessage(rinfo.address),
-              '(expected ' + sanitizeLogMessage(remoteHost) + ')' + suppressed,
-            );
-            lastRejectedPeerLogAt = now;
-            suppressedRejectedPeerLogs = 0;
-          } else {
-            suppressedRejectedPeerLogs += 1;
-          }
-          return;
-        }
-        const now = Date.now();
-        // Reset when the window elapses — or when wall clock jumps backward (NTP/sleep)
-        // so a skewed start cannot leave the quota blocked until time catches up.
-        if (
-          now < inboundWindowStartedAt ||
-          now - inboundWindowStartedAt >= UDP_BRIDGE_INBOUND_RATE_WINDOW_MS
-        ) {
-          inboundWindowStartedAt = now;
-          inboundWindowCount = 0;
-        }
-        if (inboundWindowCount >= UDP_BRIDGE_INBOUND_RATE_MAX) {
-          suppressedInboundRateDrops += 1;
-          if (now - lastInboundRateLogAt >= UDP_BRIDGE_INBOUND_RATE_WINDOW_MS) {
-            console.warn(
-              'mcL0221 [IPC] %s rate-limited peer flood (%d/s; +%d dropped)',
-              DATA_CHANNEL,
-              UDP_BRIDGE_INBOUND_RATE_MAX,
-              suppressedInboundRateDrops,
-            );
-            lastInboundRateLogAt = now;
-            suppressedInboundRateDrops = 0;
-          }
-          return;
-        }
-        inboundWindowCount += 1;
-        linkMeter.noteData();
-        // Compact typed array (not number[]) — same pattern as meshcore TCP bridge.
-        getMainWindow()?.webContents.send(DATA_CHANNEL, new Uint8Array(msg));
-      });
-
-      socket.on('close', () => {
-        if (activeSocket === socket) {
-          activeSocket = null;
-          remoteHost = null;
-          peerConnected = false;
-          linkMeter.clear();
-          getMainWindow()?.webContents.send(DISCONNECTED_CHANNEL);
-        }
-      });
+      pendingAbort = finishReject;
 
       void (async () => {
         try {
-          remoteHost = await resolveMeshcomUdpPeerHost(host);
+          const resolvedHost = await resolveMeshcomUdpPeerHost(host);
+          if (gen !== connectGen || settled) {
+            finishReject(new Error(`${CONNECT_CHANNEL}: cancelled`));
+            return;
+          }
+
+          const created = dgram.createSocket('udp4');
+          socket = created;
+          pendingSocket = created;
+
+          created.once('error', (err) => {
+            console.error(
+              'mcL0219 [IPC]',
+              CONNECT_CHANNEL,
+              'error:',
+              sanitizeLogMessage(err.message),
+            );
+            finishReject(err);
+          });
+
+          created.on('message', (msg, rinfo) => {
+            if (activeSocket !== created) return;
+            if (msg.length > UDP_BRIDGE_INBOUND_MAX_BYTES) {
+              const now = Date.now();
+              suppressedOversizedDrops += 1;
+              if (now - lastOversizedLogAt >= UDP_BRIDGE_INBOUND_RATE_WINDOW_MS) {
+                console.warn(
+                  'mcL0220 [IPC] %s oversized datagram (>%d bytes; +%d dropped)',
+                  DATA_CHANNEL,
+                  UDP_BRIDGE_INBOUND_MAX_BYTES,
+                  suppressedOversizedDrops,
+                );
+                lastOversizedLogAt = now;
+                suppressedOversizedDrops = 0;
+              }
+              return;
+            }
+            // Prefer UDP connect() so the kernel drops non-peer datagrams; still filter
+            // with normalized addresses and rate-limit mismatch logs (flood → disk/IPC DoS).
+            if (
+              remoteHost &&
+              normalizeMeshcomUdpPeerAddress(rinfo.address) !==
+                normalizeMeshcomUdpPeerAddress(remoteHost)
+            ) {
+              const now = Date.now();
+              if (now - lastRejectedPeerLogAt >= 60_000) {
+                const suppressed =
+                  suppressedRejectedPeerLogs > 0
+                    ? ` (+${suppressedRejectedPeerLogs} suppressed)`
+                    : '';
+                console.debug(
+                  '[IPC]',
+                  DATA_CHANNEL,
+                  'ignore from',
+                  sanitizeLogMessage(rinfo.address),
+                  '(expected ' + sanitizeLogMessage(remoteHost) + ')' + suppressed,
+                );
+                lastRejectedPeerLogAt = now;
+                suppressedRejectedPeerLogs = 0;
+              } else {
+                suppressedRejectedPeerLogs += 1;
+              }
+              return;
+            }
+            const now = Date.now();
+            // Reset when the window elapses — or when wall clock jumps backward (NTP/sleep)
+            // so a skewed start cannot leave the quota blocked until time catches up.
+            if (
+              now < inboundWindowStartedAt ||
+              now - inboundWindowStartedAt >= UDP_BRIDGE_INBOUND_RATE_WINDOW_MS
+            ) {
+              inboundWindowStartedAt = now;
+              inboundWindowCount = 0;
+            }
+            if (inboundWindowCount >= UDP_BRIDGE_INBOUND_RATE_MAX) {
+              suppressedInboundRateDrops += 1;
+              if (now - lastInboundRateLogAt >= UDP_BRIDGE_INBOUND_RATE_WINDOW_MS) {
+                console.warn(
+                  'mcL0221 [IPC] %s rate-limited peer flood (%d/s; +%d dropped)',
+                  DATA_CHANNEL,
+                  UDP_BRIDGE_INBOUND_RATE_MAX,
+                  suppressedInboundRateDrops,
+                );
+                lastInboundRateLogAt = now;
+                suppressedInboundRateDrops = 0;
+              }
+              return;
+            }
+            inboundWindowCount += 1;
+            linkMeter.noteData();
+            // Compact typed array (not number[]) — same pattern as meshcore TCP bridge.
+            sendToRenderer(DATA_CHANNEL, new Uint8Array(msg));
+          });
+
+          created.on('close', () => {
+            if (activeSocket === created) {
+              activeSocket = null;
+              remoteHost = null;
+              peerConnected = false;
+              isBound = false;
+              linkMeter.clear();
+              sendToRenderer(DISCONNECTED_CHANNEL);
+            }
+          });
+
+          created.bind(MESHCOM_EXTUDP_PORT, () => {
+            if (pendingSocket === created) {
+              pendingSocket = null;
+            }
+            if (gen !== connectGen || settled) {
+              finishReject(new Error(`${CONNECT_CHANNEL}: cancelled`));
+              return;
+            }
+
+            const finalizeConnected = (connected: boolean, connectErr?: unknown): void => {
+              created.removeAllListeners('error');
+              if (gen !== connectGen || settled) {
+                finishReject(new Error(`${CONNECT_CHANNEL}: cancelled`));
+                return;
+              }
+              if (!connected && connectErr) {
+                console.warn(
+                  'mcL0223 [IPC]',
+                  CONNECT_CHANNEL,
+                  'UDP connect failed; peer filter remains in handler:',
+                  sanitizeLogMessage(
+                    connectErr instanceof Error
+                      ? connectErr.message
+                      : typeof connectErr === 'string'
+                        ? connectErr
+                        : 'unknown error',
+                  ),
+                );
+              }
+              created.on('error', (err) => {
+                console.error('mcL0222 [IPC] meshcom:udp error:', sanitizeLogMessage(err.message));
+                if (activeSocket === created) {
+                  closeSocket(true);
+                }
+              });
+              activeSocket = created;
+              remoteHost = resolvedHost;
+              peerConnected = connected;
+              isBound = true;
+              console.debug(
+                '[IPC] %s bound :%d → %s',
+                CONNECT_CHANNEL,
+                MESHCOM_EXTUDP_PORT,
+                sanitizeLogMessage(resolvedHost),
+              );
+              linkMeter.reset();
+              finishResolve();
+            };
+
+            // Attach a fallback error handler before async socket.connect so kernel errors
+            // (e.g. ENETUNREACH) fall back to unconnected send() instead of killing the session.
+            let connectAttemptSettled = false;
+            created.removeAllListeners('error');
+            created.once('error', (connectErr) => {
+              if (connectAttemptSettled) return;
+              connectAttemptSettled = true;
+              finalizeConnected(false, connectErr);
+            });
+            try {
+              created.connect(MESHCOM_EXTUDP_PORT, resolvedHost, (connectErr?: Error | null) => {
+                if (connectAttemptSettled) return;
+                connectAttemptSettled = true;
+                finalizeConnected(!connectErr, connectErr ?? undefined);
+              });
+            } catch (connectErr) {
+              // catch-no-log-ok finalizeConnected logs mcL0223 with connectErr
+              if (!connectAttemptSettled) {
+                connectAttemptSettled = true;
+                finalizeConnected(false, connectErr);
+              }
+            }
+          });
         } catch (err) {
           console.debug(
             '[main/ipc/udp-bridge] catch:',
             sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
           );
-
-          failConnect(err instanceof Error ? err : new Error(String(err)));
-          return;
+          finishReject(err instanceof Error ? err : new Error(String(err)));
         }
-        socket.bind(MESHCOM_EXTUDP_PORT, () => {
-          socket.removeAllListeners('error');
-          socket.on('error', (err) => {
-            console.error('mcL0222 [IPC] meshcom:udp error:', sanitizeLogMessage(err.message));
-            if (activeSocket === socket) {
-              closeSocket(true);
-            }
-          });
-          // Associate the datagram socket with the resolved peer so foreign
-          // sources are dropped before the message handler (and its logging).
-          if (remoteHost) {
-            try {
-              socket.connect(MESHCOM_EXTUDP_PORT, remoteHost);
-              peerConnected = true;
-            } catch (connectErr) {
-              peerConnected = false;
-              console.warn(
-                'mcL0223 [IPC]',
-                CONNECT_CHANNEL,
-                'UDP connect failed; peer filter remains in handler:',
-                sanitizeLogMessage(
-                  connectErr instanceof Error ? connectErr.message : String(connectErr),
-                ),
-              );
-            }
-          }
-          console.debug(
-            '[IPC] %s bound :%d → %s',
-            CONNECT_CHANNEL,
-            MESHCOM_EXTUDP_PORT,
-            sanitizeLogMessage(remoteHost ?? host),
-          );
-          linkMeter.reset();
-          resolve();
-        });
       })();
     });
   };
@@ -324,7 +420,7 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
     if (!bytes.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)) {
       return Promise.reject(new Error(`${WRITE_CHANNEL}: byte values must be integers 0-255`));
     }
-    if (!activeSocket || !remoteHost) {
+    if (!activeSocket || !isBound || !remoteHost) {
       const msg = `${WRITE_CHANNEL}: no active socket`;
       console.warn('mcL0224 [IPC]', msg);
       return Promise.reject(new Error(msg));
@@ -354,6 +450,8 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
 
   const disconnect = (event: IpcMainInvokeEvent): void => {
     assertIpcSender(event, DISCONNECT_CHANNEL);
+    connectGen += 1;
+    abortPendingConnect();
     if (activeSocket) {
       console.debug('[IPC]', DISCONNECT_CHANNEL);
       // Null before close so the close handler does not double-emit disconnected.
@@ -361,27 +459,22 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
       activeSocket = null;
       remoteHost = null;
       peerConnected = false;
+      isBound = false;
       linkMeter.clear();
       resetInboundRateWindow();
-      try {
-        prev.close();
-      } catch (err) {
-        console.debug(
-          '[IPC]',
-          DISCONNECT_CHANNEL,
-          'close:',
-          sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
-        );
-      }
+      closeSocketQuietly(prev, DISCONNECT_CHANNEL);
     }
   };
 
   const destroyForQuit = (logLabel: string): void => {
+    connectGen += 1;
+    abortPendingConnect();
     if (!activeSocket) return;
     const prev = activeSocket;
     activeSocket = null;
     remoteHost = null;
     peerConnected = false;
+    isBound = false;
     try {
       prev.close();
     } catch (err) {

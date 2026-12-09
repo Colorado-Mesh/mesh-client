@@ -9,7 +9,7 @@ import { offerMeshcoreChannelQr, offerMeshtasticChannelQr } from '@/renderer/lib
 import { handleReticulumQrIngest } from '@/renderer/lib/reticulum/handleReticulumQrIngest';
 import { showReticulumQrIngestToast } from '@/renderer/lib/reticulum/showReticulumQrIngestToast';
 import { routeScannedQr } from '@/renderer/lib/scanQrRoute';
-import { useSarnegStore } from '@/renderer/stores/sarnegStore';
+import { isSarnegLicensedBlockedNow, useSarnegStore } from '@/renderer/stores/sarnegStore';
 
 export interface GlobalScanQrControlProps {
   /** MeshCore contact import (DB + store). Omit when protocol lacks contact QR. */
@@ -94,11 +94,11 @@ export default function GlobalScanQrControl({
             return;
           }
           if (action.kind === 'sarnegShare') {
-            const store = useSarnegStore.getState();
-            if (store.isLicensedBlocked) {
+            if (isSarnegLicensedBlockedNow()) {
               addToast(t('sarneg.licensedDisabled'), 'info');
               return;
             }
+            const store = useSarnegStore.getState();
             if (!store.hydrated) {
               await store.hydrate();
             }

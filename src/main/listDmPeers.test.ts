@@ -4,6 +4,10 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import {
+  OFFLINE_MESHCORE_IDENTITY_ID,
+  OFFLINE_MESHTASTIC_IDENTITY_ID,
+} from '../shared/offlineProtocolIdentityIds';
 import { NodeSqliteDB } from './db-compat';
 import { runSchemaUpgrade } from './db-schema-sync';
 import {
@@ -202,6 +206,51 @@ describe('listDmPeers', () => {
       { node_id: 9, last_message_at: 1_700_000_120_000 },
       { node_id: 11, last_message_at: 1_700_000_090_000 },
       { node_id: 10, last_message_at: 1_700_000_060_000 },
+    ]);
+  });
+
+  it('scopes Meshtastic DM peers by identityId (with legacy empty bucket for Home) and excludes to_node = 0 (MAIN-10)', () => {
+    const own = 1;
+    const ins = db!.prepareOnce(
+      `INSERT INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp, to_node)
+       VALUES (?, ?, 'p', 'hi', 0, ?, ?)`,
+    );
+    // Home profile + legacy '' row
+    ins.run(OFFLINE_MESHTASTIC_IDENTITY_ID, 2, 1000, own);
+    ins.run('', 3, 2000, own);
+    // Invalid to_node = 0 must be excluded
+    ins.run(OFFLINE_MESHTASTIC_IDENTITY_ID, own, 3000, 0);
+    // Different profile must NOT leak into Home
+    ins.run('mp:travel', 99, 4000, own);
+
+    expect(
+      listMeshtasticDmPeersFromDb(db!, own, 100, OFFLINE_MESHTASTIC_IDENTITY_ID).map(
+        (r) => r.node_id,
+      ),
+    ).toEqual([3, 2]);
+    expect(listMeshtasticDmPeersFromDb(db!, own, 100, 'mp:travel').map((r) => r.node_id)).toEqual([
+      99,
+    ]);
+  });
+
+  it('scopes MeshCore DM peers by identityId so to_node IS NULL rows in other profiles never leak (MAIN-10)', () => {
+    const own = 1;
+    const ins = db!.prepareOnce(
+      `INSERT INTO meshcore_messages (identity_id, sender_id, sender_name, payload, channel_idx, timestamp, to_node)
+       VALUES (?, ?, 'p', 'hi', -1, ?, ?)`,
+    );
+    // Home + legacy ''
+    ins.run(OFFLINE_MESHCORE_IDENTITY_ID, 10, 1000, null);
+    ins.run('', 11, 2000, own);
+    // Inbound to_node IS NULL in another profile — must NEVER leak into Home!
+    ins.run('mp:travel', 88, 5000, null);
+    ins.run('mp:travel', 89, 6000, own);
+
+    expect(
+      listMeshcoreDmPeersFromDb(db!, own, 100, OFFLINE_MESHCORE_IDENTITY_ID).map((r) => r.node_id),
+    ).toEqual([11, 10]);
+    expect(listMeshcoreDmPeersFromDb(db!, own, 100, 'mp:travel').map((r) => r.node_id)).toEqual([
+      89, 88,
     ]);
   });
 });

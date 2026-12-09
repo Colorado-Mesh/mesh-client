@@ -40,6 +40,8 @@ export interface LiveTrafficCanvasProps {
   skipInitialAnimation?: boolean;
   /** Frozen view data for inspection; events still consumes live ingress to prevent resume replay. */
   inspectionEvents?: readonly LiveTrafficEvent[];
+  /** When true (e.g. Replay scrubbing), draw all inspection events statically even without a selection. */
+  showStaticAll?: boolean;
   selectedId?: string | null;
   speed?: number;
   /** Soft hop tones from geographic distance; off by default via the Live traffic checkbox. */
@@ -96,6 +98,7 @@ export function LiveTrafficCanvas(props: LiveTrafficCanvasProps) {
     events,
     paused,
     inspectionEvents,
+    showStaticAll,
     selectedId,
     speed,
     hopTonesEnabled,
@@ -124,6 +127,7 @@ export function LiveTrafficCanvas(props: LiveTrafficCanvasProps) {
     let points: PointPulse[] = [];
     let selected: LiveTrafficEvent | undefined;
     let reducedSnapshot: LiveTrafficEvent | undefined;
+    let staticReplayEvents: LiveTrafficEvent[] = [];
     const colors = new Map<string, PacketColors>();
     const seenPoints = new Map<string, { keys: Set<string>; lastPresent: number }>();
     let seenPointCount = 0;
@@ -133,7 +137,10 @@ export function LiveTrafficCanvas(props: LiveTrafficCanvasProps) {
     const tonedHopKeys = new Set<string>();
     let cachedFlights = scheduler.flights;
     let cachedPoints = points;
-    let selectedGeometry: { segments: ProjectedSegment[]; points: PixelPoint[] } | null = null;
+    const staticGeometries = new Map<
+      string,
+      { segments: ProjectedSegment[]; points: PixelPoint[] }
+    >();
     let width = 0;
     let height = 0;
     let frame: number | null = null;
@@ -201,7 +208,7 @@ export function LiveTrafficCanvas(props: LiveTrafficCanvasProps) {
     function invalidateProjection() {
       projected.clear();
       projectedPoints.clear();
-      selectedGeometry = null;
+      staticGeometries.clear();
     }
 
     function circle(point: PixelPoint, radius: number, fill = false) {
@@ -219,18 +226,23 @@ export function LiveTrafficCanvas(props: LiveTrafficCanvasProps) {
     }
 
     function drawStatic(event: LiveTrafficEvent, emphasis: boolean) {
-      selectedGeometry ??= {
-        segments: event.segments.slice(-LIVE_TRAFFIC_MAX_SEGMENTS_PER_GROUP).map(projectSegment),
-        points: event.points.slice(-LIVE_TRAFFIC_MAX_SEGMENTS_PER_GROUP).map(projectPoint),
-      };
-      context!.strokeStyle = colors.get(event.id)!.line;
+      let geometry = staticGeometries.get(event.id);
+      if (!geometry) {
+        geometry = {
+          segments: event.segments.slice(-LIVE_TRAFFIC_MAX_SEGMENTS_PER_GROUP).map(projectSegment),
+          points: event.points.slice(-LIVE_TRAFFIC_MAX_SEGMENTS_PER_GROUP).map(projectPoint),
+        };
+        staticGeometries.set(event.id, geometry);
+      }
+      const palette = colors.get(event.id) ?? liveTrafficPacketColors(event.packetHash ?? event.id);
+      context!.strokeStyle = palette.line;
       context!.fillStyle = context!.strokeStyle;
       context!.globalAlpha = emphasis ? 0.5 : 0.3;
       context!.lineWidth = emphasis ? 1.5 : 1;
-      for (const segment of selectedGeometry.segments) {
+      for (const segment of geometry.segments) {
         if (segment.visible) line(segment.from, segment.to);
       }
-      for (const point of selectedGeometry.points) {
+      for (const point of geometry.points) {
         if (inView(point)) circle(point, emphasis ? 4 : 3);
       }
     }
@@ -295,9 +307,18 @@ export function LiveTrafficCanvas(props: LiveTrafficCanvasProps) {
       prune(now);
       playStartedHopTones(now);
       context!.clearRect(0, 0, width, height);
-      // Full geometry is available only through explicit inspection or reduced-motion mode.
-      if (selected) drawStatic(selected, true);
-      else if (reducedMotion && reducedSnapshot) drawStatic(reducedSnapshot, false);
+      // Full geometry is available through Replay scrubbing, explicit inspection, or reduced-motion mode.
+      if (current.showStaticAll && staticReplayEvents.length > 0) {
+        for (const ev of staticReplayEvents) {
+          if (ev.id === selected?.id) continue;
+          drawStatic(ev, false);
+        }
+        if (selected) drawStatic(selected, true);
+      } else if (selected) {
+        drawStatic(selected, true);
+      } else if (reducedMotion && reducedSnapshot) {
+        drawStatic(reducedSnapshot, false);
+      }
       let visible = false;
       if (canAnimate()) {
         for (const hop of scheduler.flights) {
@@ -413,9 +434,14 @@ export function LiveTrafficCanvas(props: LiveTrafficCanvasProps) {
         const inspection = next.paused && next.inspectionEvents ? next.inspectionEvents : incoming;
         selected = inspection.find((event) => event.id === next.selectedId);
         reducedSnapshot = inspection.at(-1);
-        selectedGeometry = null;
+        staticReplayEvents = next.showStaticAll
+          ? inspection.slice(-LIVE_TRAFFIC_MAX_ANIMATIONS)
+          : [];
+        staticGeometries.clear();
         colors.clear();
         for (const event of incoming)
+          colors.set(event.id, liveTrafficPacketColors(event.packetHash ?? event.id));
+        for (const event of staticReplayEvents)
           colors.set(event.id, liveTrafficPacketColors(event.packetHash ?? event.id));
         if (selected)
           colors.set(selected.id, liveTrafficPacketColors(selected.packetHash ?? selected.id));
@@ -497,11 +523,12 @@ export function LiveTrafficCanvas(props: LiveTrafficCanvasProps) {
       events,
       paused,
       inspectionEvents,
+      showStaticAll,
       selectedId,
       speed,
       hopTonesEnabled,
     });
-  }, [map, events, paused, inspectionEvents, selectedId, speed, hopTonesEnabled]);
+  }, [map, events, paused, inspectionEvents, showStaticAll, selectedId, speed, hopTonesEnabled]);
 
   return null;
 }

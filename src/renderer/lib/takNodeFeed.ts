@@ -3,11 +3,13 @@ import { type MeshProtocol, REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProto
 import type { ReticulumRmapDiscoveredWireRow } from '@/shared/reticulum-types';
 import type { TAKNodeUpdate } from '@/shared/tak-types';
 
+import { useBlockStore } from '../stores/blockStore';
 import { type TakTrackerEntry, takTrackerExpiresAtMs } from '../stores/takTrackerStore';
 import { mt1StableUid } from './meshcore/mt1Tracker';
 import { getNodeStatus } from './nodeStatus';
 import { getRadioCapabilities } from './radio/providerFactory';
 import { reticulumHashToNodeId } from './reticulum/destHash';
+import { isTakNodeBlocked } from './tak/takBlockedSender';
 import { MS_PER_MINUTE, MS_PER_SECOND } from './timeConstants';
 import type { MeshNode } from './types';
 
@@ -131,13 +133,16 @@ export function collectTakNodeUpdates(sources: TakFeedSources): TAKNodeUpdate[] 
   const out: TAKNodeUpdate[] = [];
   for (const protocol of REGISTERED_MESH_PROTOCOLS) {
     for (const node of sources.nodesByProtocol[protocol].values()) {
+      if (isTakNodeBlocked(protocol, node.node_id, node.public_key_hex)) continue;
       const update = meshNodeToTakUpdate(node, protocol);
       if (!update) continue;
       update.chatReachable = sources.canDirectMessage?.(node, protocol) ?? false;
       out.push(update);
     }
   }
+  const blockStore = useBlockStore.getState();
   for (const row of sources.rmapRows) {
+    if (blockStore.isBlocked(row.discovery_hash, 'reticulum')) continue;
     const update = rmapRowToTakUpdate(row);
     if (update) out.push(update);
   }

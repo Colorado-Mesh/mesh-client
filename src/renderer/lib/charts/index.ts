@@ -7,7 +7,7 @@ export {
   RSSI_HISTOGRAM_BUCKETS,
   SNR_HISTOGRAM_BUCKETS,
 } from './buildHistogram';
-export { chartTooltipStyles } from './chartTheme';
+export { chartTooltipStyles, truncateChartAxisLabel } from './chartTheme';
 export { downsample } from './downsample';
 export { appendHostLinkSample, type HostLinkPoint } from './hostLinkSamples';
 export { hourlyForecastSeries } from './hourlyForecastSeries';

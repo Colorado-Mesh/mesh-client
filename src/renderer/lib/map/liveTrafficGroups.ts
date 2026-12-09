@@ -126,11 +126,11 @@ function orderedCodes(codes: Set<number | null>): (number | null)[] {
 export function groupLiveTrafficEvents(
   events: readonly LiveTrafficEvent[],
   now: number,
+  maxAgeMs: number = LIVE_TRAFFIC_MAX_AGE_MS,
 ): LiveTrafficGroup[] {
   const reports = new Map<string, LiveTrafficEvent>();
   for (const event of events.slice(-LIVE_TRAFFIC_MAX_PACKETS)) {
-    if (!Number.isFinite(event.ts) || event.ts > now || now - event.ts > LIVE_TRAFFIC_MAX_AGE_MS)
-      continue;
+    if (!Number.isFinite(event.ts) || event.ts > now || now - event.ts > maxAgeMs) continue;
     const identity = JSON.stringify([event.source, event.sourceSessionId ?? null, event.id]);
     const previous = reports.get(identity);
     const samePacket = previous && groupId(previous) === groupId(event);

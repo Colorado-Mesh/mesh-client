@@ -13,7 +13,7 @@ import {
   type WardriveRecordPointInput,
   type WardriveStartOptions,
 } from '../../shared/wardriveTypes';
-import { logCaughtDebug } from '../caughtErrorPolicy';
+import { logCaughtDebug } from '../caughtDebugLog';
 import type { NodeSqliteDB } from '../db-compat';
 import { sanitizeLogMessage } from '../sanitize-log-message';
 import {

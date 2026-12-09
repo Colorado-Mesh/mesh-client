@@ -163,17 +163,21 @@ mod rns {
             return Ok(None);
         }
         let identity = load_identity_from_file(config_dir)?;
-        let from_file = stack_identity_from_rns(
-            &identity,
-            state.identity.display_name.clone(),
-            state.identity.mnemonic.clone(),
-        );
+        let candidate = stack_identity_from_rns(&identity, None, None);
         if state.identity.configured
-            && state.identity.identity_hash == from_file.identity_hash
-            && state.identity.lxmf_hash == from_file.lxmf_hash
+            && state.identity.identity_hash == candidate.identity_hash
+            && state.identity.lxmf_hash == candidate.lxmf_hash
         {
             return Ok(None);
         }
+        // Never carry a BIP-39 mnemonic (or a previously configured identity's display_name)
+        // across distinct identities when the on-disk key changes.
+        let display_name = if state.identity.configured {
+            None
+        } else {
+            state.identity.display_name.clone()
+        };
+        let from_file = stack_identity_from_rns(&identity, display_name, None);
         state.identity = from_file.clone();
         state.rns_ready = true;
         state.lxmf_ready = true;
@@ -346,6 +350,41 @@ mod tests {
 
         let loaded = load_identity_from_path(&path).expect("raw-64 loader must accept key");
         assert_eq!(loaded.hash, expected.hash);
+    }
+
+    #[test]
+    fn reconcile_clears_previous_mnemonic_and_name_when_identity_changes() {
+        let (_root, config_dir, storage_dir) = temp_dirs();
+        let (identity_a, mnemonic_a) = generate_identity_with_mnemonic().unwrap();
+        let (identity_b, _) = generate_identity_with_mnemonic().unwrap();
+        let mut state = PersistedState::default_empty();
+        apply_unified_identity(
+            &mut state,
+            &config_dir,
+            &storage_dir,
+            &identity_a,
+            Some("Alpha".into()),
+            Some(mnemonic_a),
+        )
+        .unwrap();
+        assert!(state.identity.mnemonic.is_some());
+
+        // Overwrite working key file with Identity B and reconcile.
+        identity_b
+            .to_file(&identity_file_path(&config_dir))
+            .unwrap();
+        let updated = reconcile_persisted_identity_from_file(&mut state, &config_dir, &storage_dir)
+            .unwrap()
+            .expect("should reconcile to identity B");
+        assert_eq!(updated.identity_hash, hex::encode(identity_b.hash));
+        assert!(
+            updated.mnemonic.is_none(),
+            "previous identity mnemonic must never carry across identity change"
+        );
+        assert!(
+            updated.display_name.is_none(),
+            "previous configured identity display_name must not carry across identity change"
+        );
     }
 
     #[test]

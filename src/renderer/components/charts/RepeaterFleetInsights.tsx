@@ -39,9 +39,9 @@ export function RepeaterFleetInsights({ samples }: { samples: readonly RepeaterF
       <HistogramChart
         values={snrValues}
         buckets={SNR_HISTOGRAM_BUCKETS}
-        ariaLabel={t('charts.neighborSnrAria')}
+        ariaLabel={t('rfHistograms.snrTitle')}
         xlabel={t('charts.snr')}
-        title={t('charts.neighborSnrTitle')}
+        title={t('rfHistograms.snrTitle')}
         valueName={t('charts.packetCount')}
         size="compact"
         color={theme.success}

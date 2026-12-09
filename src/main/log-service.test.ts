@@ -115,7 +115,7 @@ describe('log-service source contracts', () => {
     );
   });
 
-  it('wraps appendFile/writeFileSync data with sanitizeLogPayloadForDisk at call site', () => {
+  it('wraps appendFile/appendFileSync data with sanitizeLogPayloadForDisk at call site (never truncates via writeFileSync)', () => {
     expect(LOG_SERVICE_SOURCE).toContain(
       ".appendFile(p, sanitizeLogPayloadForDisk(lines.join('')), 'utf8')",
     );
@@ -123,8 +123,11 @@ describe('log-service source contracts', () => {
       "fs.promises.appendFile(getLogFilePath(), sanitizeLogPayloadForDisk(line), 'utf8')",
     );
     expect(LOG_SERVICE_SOURCE).toContain(
-      'fs.writeFileSync(getLogFilePath(), sanitizeLogPayloadForDisk(line)',
+      'fs.appendFileSync(getLogFilePath(), sanitizeLogPayloadForDisk(line)',
     );
+    const appendIdx = LOG_SERVICE_SOURCE.indexOf('export function appendLine(');
+    const rotateIdx = LOG_SERVICE_SOURCE.indexOf('async function rotateLogIfNeeded()', appendIdx);
+    expect(LOG_SERVICE_SOURCE.slice(appendIdx, rotateIdx)).not.toContain('writeFileSync');
   });
 });
 
@@ -146,6 +149,7 @@ vi.mock('fs', async (importOriginal) => {
     default: {
       ...actual,
       writeFileSync: vi.fn(),
+      appendFileSync: vi.fn(),
       existsSync: vi.fn().mockReturnValue(false),
       unlinkSync: vi.fn(),
       rmSync: vi.fn(),
@@ -156,6 +160,7 @@ vi.mock('fs', async (importOriginal) => {
         stat: vi.fn().mockResolvedValue({ size: 0 }),
         rename: vi.fn().mockResolvedValue(undefined),
         copyFile: vi.fn().mockResolvedValue(undefined),
+        writeFile: vi.fn().mockResolvedValue(undefined),
       },
     },
   };
@@ -164,6 +169,7 @@ vi.mock('fs', async (importOriginal) => {
 describe('getRecentLines', () => {
   beforeEach(async () => {
     vi.mocked(fs.writeFileSync).mockClear();
+    vi.mocked(fs.appendFileSync).mockClear();
     vi.mocked(fs.existsSync).mockClear();
     vi.mocked(fs.unlinkSync).mockClear();
     vi.mocked(fs.rmSync).mockClear();
@@ -321,6 +327,7 @@ describe('log line IPC interest', () => {
 describe('appendLine disk write behavior', () => {
   beforeEach(() => {
     vi.mocked(fs.writeFileSync).mockClear();
+    vi.mocked(fs.appendFileSync).mockClear();
     vi.mocked(fs.existsSync).mockClear();
     vi.mocked(fs.unlinkSync).mockClear();
     vi.mocked(fs.rmSync).mockClear();
@@ -339,6 +346,228 @@ describe('appendLine disk write behavior', () => {
     const before = getRecentLines().length;
     appendLine('warn', 'test', 'should buffer');
     expect(getRecentLines().length).toBeGreaterThan(before);
+  });
+
+  it('uses appendFileSync (never writeFileSync) when appendFile fails transiently (MAIN-13)', async () => {
+    vi.resetModules();
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+    vi.mocked(fs.writeFileSync).mockClear();
+    vi.mocked(fs.appendFileSync).mockClear();
+    vi.mocked(fs.promises.stat).mockResolvedValue({ size: 100 } as fs.Stats);
+    vi.mocked(fs.promises.appendFile).mockRejectedValueOnce(new Error('EBUSY'));
+
+    const { initLogFile, appendLine, flushLogBeforeQuit } = await import('./log-service');
+    initLogFile();
+    vi.mocked(fs.writeFileSync).mockClear();
+
+    appendLine('warn', 'test', 'preserve prior log');
+    await flushLogBeforeQuit();
+
+    expect(fs.appendFileSync).toHaveBeenCalledTimes(1);
+    expect(fs.appendFileSync).toHaveBeenCalledWith(
+      expect.stringMatching(/mesh-client\.log$/),
+      expect.stringContaining('preserve prior log'),
+      expect.objectContaining({ encoding: 'utf8' }),
+    );
+    expect(fs.writeFileSync).not.toHaveBeenCalled();
+  });
+
+  it('does not recurse infinitely in rotateLogIfNeeded when rename fails under verbose patched console (MAIN-13)', async () => {
+    const saved = {
+      log: console.log,
+      info: console.info,
+      warn: console.warn,
+      error: console.error,
+      debug: console.debug,
+      stdoutWrite: process.stdout.write,
+      stderrWrite: process.stderr.write,
+    };
+    const origDebug = vi.fn();
+    console.debug = origDebug;
+    console.warn = vi.fn();
+    console.error = vi.fn();
+    try {
+      vi.resetModules();
+      vi.mocked(fs.existsSync).mockReturnValue(false);
+      vi.mocked(fs.promises.stat).mockResolvedValue({ size: 100 * 1024 * 1024 + 1 } as fs.Stats);
+      vi.mocked(fs.promises.rename).mockRejectedValue(new Error('EPERM locked'));
+      vi.mocked(fs.promises.appendFile).mockResolvedValue(undefined);
+
+      const {
+        initLogFile,
+        patchMainConsole,
+        setVerboseLoggingEnabled,
+        appendLine,
+        flushLogBeforeQuit,
+      } = await import('./log-service');
+      initLogFile();
+      setVerboseLoggingEnabled(true);
+      patchMainConsole();
+      vi.mocked(fs.promises.appendFile).mockClear();
+      vi.mocked(fs.promises.rename).mockClear();
+
+      appendLine('warn', 'test', 'trigger rotation failure');
+      await flushLogBeforeQuit();
+      // Let any hypothetical recursive microtasks settle.
+      await new Promise((r) => setTimeout(r, 20));
+
+      expect(fs.promises.rename).toHaveBeenCalledTimes(1);
+      expect(fs.promises.appendFile).toHaveBeenCalledTimes(1);
+      expect(origDebug).toHaveBeenCalledWith(expect.stringContaining('rotateLogIfNeeded failed'));
+    } finally {
+      console.log = saved.log;
+      console.info = saved.info;
+      console.warn = saved.warn;
+      console.error = saved.error;
+      console.debug = saved.debug;
+      process.stdout.write = saved.stdoutWrite;
+      process.stderr.write = saved.stderrWrite;
+    }
+  });
+
+  it('clears recentEntries on clearLogFile and flushes pending writes before exportLogTo (MAIN-13)', async () => {
+    vi.resetModules();
+    vi.mocked(fs.existsSync).mockReturnValue(true);
+    vi.mocked(fs.statSync).mockReturnValue({ size: 0 } as fs.Stats);
+    vi.mocked(fs.rmSync).mockClear();
+    vi.mocked(fs.promises.stat).mockResolvedValue({ size: 10 } as fs.Stats);
+    vi.mocked(fs.promises.copyFile).mockClear();
+    const order: string[] = [];
+    vi.mocked(fs.promises.appendFile).mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 15));
+      order.push('append');
+    });
+    vi.mocked(fs.promises.copyFile).mockImplementation(() => {
+      order.push('copy');
+      return Promise.resolve();
+    });
+
+    const {
+      initLogFile,
+      appendLine,
+      exportLogTo,
+      clearLogFile,
+      getRecentLines,
+      flushLogBeforeQuit,
+    } = await import('./log-service');
+    initLogFile();
+    appendLine('warn', 'test', 'before export');
+    await exportLogTo('/mock-exports/exported.log');
+    expect(order).toEqual(['append', 'copy']);
+
+    expect(getRecentLines().length).toBeGreaterThan(0);
+    clearLogFile();
+    expect(getRecentLines()).toEqual([]);
+    await flushLogBeforeQuit();
+    expect(fs.rmSync).toHaveBeenCalledWith(expect.stringMatching(/mesh-client\.log$/), {
+      force: true,
+    });
+  });
+
+  it('does not drop concurrent warnings arriving while rotateLogIfNeeded awaits stat()', async () => {
+    vi.resetModules();
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+    vi.mocked(fs.promises.appendFile).mockResolvedValue(undefined);
+    let resolveStat!: (stats: fs.Stats) => void;
+    vi.mocked(fs.promises.stat).mockImplementationOnce(
+      () =>
+        new Promise<fs.Stats>((resolve) => {
+          resolveStat = resolve;
+        }),
+    );
+    vi.mocked(fs.promises.stat).mockResolvedValue({ size: 10 } as fs.Stats);
+
+    const { initLogFile, appendLine, getRecentLines, flushLogBeforeQuit } =
+      await import('./log-service');
+    initLogFile();
+    vi.mocked(fs.promises.appendFile).mockClear();
+
+    appendLine('warn', 'test', 'first-triggers-stat');
+    // Allow appendChain to enter rotateLogIfNeeded() and pause on await fs.promises.stat().
+    await Promise.resolve();
+    await Promise.resolve();
+    // Arrive while stat() is still pending — must NOT be dropped!
+    appendLine('error', 'test', 'concurrent-error-during-stat');
+    resolveStat({ size: 10 } as fs.Stats);
+    await flushLogBeforeQuit();
+
+    expect(getRecentLines().map((e) => e.message)).toEqual([
+      'first-triggers-stat',
+      'concurrent-error-during-stat',
+    ]);
+    expect(fs.promises.appendFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes an empty file in exportLogTo when queued clearLogFile removed the log file (ENOENT)', async () => {
+    vi.resetModules();
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+    vi.mocked(fs.rmSync).mockClear();
+    const enoent = Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    vi.mocked(fs.promises.copyFile).mockRejectedValueOnce(enoent);
+    vi.mocked(fs.promises.writeFile).mockResolvedValue(undefined);
+    vi.mocked(fs.promises.writeFile).mockClear();
+
+    const { initLogFile, clearLogFile, exportLogTo } = await import('./log-service');
+    initLogFile();
+    clearLogFile();
+    await exportLogTo('/mock-exports/exported-after-clear.log');
+
+    expect(fs.rmSync).toHaveBeenCalledWith(expect.stringMatching(/mesh-client\.log$/), {
+      force: true,
+    });
+    expect(fs.promises.writeFile).toHaveBeenCalledWith(
+      '/mock-exports/exported-after-clear.log',
+      '',
+      {
+        encoding: 'utf8',
+        mode: 0o600,
+      },
+    );
+  });
+
+  it('queues exportLogTo on appendChain so clearLogFile waits for copyFile and non-ENOENT errors do not poison appendChain', async () => {
+    vi.resetModules();
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+    vi.mocked(fs.rmSync).mockClear();
+    vi.mocked(fs.promises.appendFile).mockResolvedValue(undefined);
+    const events: string[] = [];
+    let finishCopy!: () => void;
+    vi.mocked(fs.promises.copyFile).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishCopy = () => {
+            events.push('copy-done');
+            resolve();
+          };
+        }),
+    );
+    vi.mocked(fs.rmSync).mockImplementationOnce(() => {
+      events.push('clear-rm');
+    });
+
+    const { initLogFile, exportLogTo, clearLogFile, appendLine, flushLogBeforeQuit } =
+      await import('./log-service');
+    initLogFile();
+
+    const exportPromise = exportLogTo('/mock-exports/ordered-export.log');
+    clearLogFile();
+    await Promise.resolve();
+    await Promise.resolve();
+    // clearLogFile must wait for exportLogTo's copyFile to finish first.
+    expect(events).toEqual([]);
+    finishCopy();
+    await exportPromise;
+    await flushLogBeforeQuit();
+    expect(events).toEqual(['copy-done', 'clear-rm']);
+
+    // A non-ENOENT export error rejects exportLogTo without poisoning subsequent appendLine writes.
+    const eacces = Object.assign(new Error('EACCES'), { code: 'EACCES' });
+    vi.mocked(fs.promises.copyFile).mockRejectedValueOnce(eacces);
+    await expect(exportLogTo('/mock-exports/unwritable.log')).rejects.toThrow('EACCES');
+    vi.mocked(fs.promises.appendFile).mockClear();
+    appendLine('warn', 'test', 'after-failed-export');
+    await flushLogBeforeQuit();
+    expect(fs.promises.appendFile).toHaveBeenCalledTimes(1);
   });
 });
 

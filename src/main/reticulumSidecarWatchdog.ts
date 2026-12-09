@@ -49,8 +49,10 @@ export function startSidecarWatchdog(opts: SidecarWatchdogOptions): () => void {
   let restartInFlight = false;
   let stopped = false;
   let timer: ReturnType<typeof setInterval> | null = null;
+  let pollAbort: AbortController | null = null;
 
   const setHealthy = (healthy: boolean) => {
+    if (stopped) return;
     onHealthChange?.(healthy);
   };
 
@@ -66,21 +68,26 @@ export function startSidecarWatchdog(opts: SidecarWatchdogOptions): () => void {
       return;
     }
 
+    const abort = new AbortController();
+    pollAbort = abort;
     try {
       const res = await fetchImpl(`http://127.0.0.1:${port}/api/v1/status`, {
         headers: { Authorization: getAuthorizationHeader() },
-        signal: AbortSignal.timeout(fetchTimeoutMs),
+        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(fetchTimeoutMs)]),
       });
+      if (stopped || !isProcessAlive()) return;
       if (!res.ok) {
         throw new Error(`status ${res.status}`);
       }
       const body = (await res.json()) as { status?: string };
+      if (stopped || !isProcessAlive()) return;
       if (body.status !== 'ok') {
         throw new Error(`unexpected status field: ${body.status ?? 'missing'}`);
       }
       consecutiveFailures = 0;
       setHealthy(true);
     } catch (err) {
+      if (stopped || !isProcessAlive()) return;
       consecutiveFailures += 1;
       console.warn(
         `mcL0288 [reticulumSidecarWatchdog] hung poll failure ${consecutiveFailures}/${failureThreshold}: ${
@@ -96,8 +103,10 @@ export function startSidecarWatchdog(opts: SidecarWatchdogOptions): () => void {
       restartInFlight = true;
       setHealthy(false);
       try {
+        if (stopped || !isProcessAlive()) return;
         console.warn('mcL0289 [reticulumSidecarWatchdog] restarting hung sidecar');
         await restartFn();
+        if (stopped) return;
         consecutiveFailures = 0;
         setHealthy(true);
       } catch (restartErr) {
@@ -105,9 +114,14 @@ export function startSidecarWatchdog(opts: SidecarWatchdogOptions): () => void {
           'mcL0290 [reticulumSidecarWatchdog] hung restart failed: ' +
             (restartErr instanceof Error ? restartErr.message : String(restartErr)),
         );
+        if (stopped) return;
         setHealthy(false);
       } finally {
         restartInFlight = false;
+      }
+    } finally {
+      if (pollAbort === abort) {
+        pollAbort = null;
       }
     }
   };
@@ -118,6 +132,8 @@ export function startSidecarWatchdog(opts: SidecarWatchdogOptions): () => void {
 
   return () => {
     stopped = true;
+    pollAbort?.abort();
+    pollAbort = null;
     if (timer != null) {
       clearInterval(timer);
       timer = null;

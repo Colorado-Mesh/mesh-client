@@ -1,7 +1,7 @@
 import { computeChannelIdentityKey } from '@/shared/channelIdentityKey';
 import type { TakChatChannel } from '@/shared/tak-types';
 
-import { type TakChannelInfo, useTakChannelStore } from '../../stores/takChannelStore';
+import { getTakRadio, type TakChannelInfo, useTakChannelStore } from '../../stores/takChannelStore';
 import { type TakRelayIdentityPrefs, useTakRelayPrefsStore } from '../../stores/takRelayPrefsStore';
 import { MESHCORE_UNCONFIGURED_CHANNEL_SECRET_HEX } from '../meshcoreConfiguredChatChannels';
 import { resolveMeshtasticMqttChannelName } from '../meshtasticMqttPublish';
@@ -121,16 +121,21 @@ export function servedChannelsFor(
   }));
 }
 
-/** Every served channel on every radio. Reads the stores unless given their state. */
+/** Every served channel on active radios. Reads the stores unless given their state. */
 export function listTakServedChannels(
   channelsByIdentity: Record<IdentityId, readonly TakChannelInfo[]> = useTakChannelStore.getState()
     .channelsByIdentity,
   prefsByIdentity: Record<IdentityId, TakRelayIdentityPrefs> = useTakRelayPrefsStore.getState()
     .byIdentity,
 ): TakServedChannel[] {
-  return Object.entries(channelsByIdentity).flatMap(([identityId, channels]) =>
-    servedChannelsFor(identityId, channels, prefsByIdentity[identityId]),
-  );
+  return Object.entries(channelsByIdentity)
+    .flatMap(([identityId, channels]) =>
+      servedChannelsFor(identityId, channels, prefsByIdentity[identityId]),
+    )
+    .filter((c) => {
+      const activeRadio = getTakRadio(c.protocol);
+      return activeRadio === undefined || c.identityId === activeRadio;
+    });
 }
 
 /** The served channel in `index` on one radio, if that channel is served. */

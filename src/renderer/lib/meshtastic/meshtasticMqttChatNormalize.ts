@@ -12,6 +12,18 @@ function normalizeMeshtasticMqttTo(to: unknown): number | undefined {
 }
 
 /**
+ * True when an inbound MQTT direct message is addressed neither to nor from any of our own
+ * Meshtastic node IDs (third-party DM overheard on a shared channel PSK or JSON mirror).
+ */
+export function isMeshtasticMqttThirdPartyDm(
+  msg: Pick<MeshtasticMqttChatWire, 'to' | 'sender_id'>,
+  ownNodeIds: readonly number[],
+): boolean {
+  if (msg.to === undefined) return false;
+  return !ownNodeIds.includes(msg.to) && !ownNodeIds.includes(msg.sender_id);
+}
+
+/**
  * Normalize and validate an MQTT chat payload before ingest.
  * Failure point: malformed broker JSON — returns null; caller skips insert.
  */

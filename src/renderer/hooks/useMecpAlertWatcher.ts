@@ -35,6 +35,7 @@ import {
   useMecpBlockStore,
 } from '@/renderer/stores/mecpBlockStore';
 import { type MessageRecord, wasMessageBulkLoaded } from '@/renderer/stores/messageStore';
+import { canonicalizeReticulumDestinationHash } from '@/shared/reticulumDestinationHash';
 
 export interface MecpWatcherProtocolSlice {
   protocol: MeshProtocol;
@@ -54,6 +55,14 @@ function messageDedupKey(protocol: string, id: string): string {
   return `${protocol}:${id}`;
 }
 
+function mecpSenderIdForMessage(protocol: MeshProtocol, msg: MessageRecord): string {
+  if (protocol === 'reticulum' && msg.reticulumSenderHash) {
+    const hash = canonicalizeReticulumDestinationHash(msg.reticulumSenderHash);
+    if (hash) return hash;
+  }
+  return String(msg.from);
+}
+
 /** Upsert into the Incident Command store (no alert/audit). Safe for hydrate + live paths. */
 function upsertIncidentFromMessage(
   slice: MecpWatcherProtocolSlice,
@@ -62,8 +71,8 @@ function upsertIncidentFromMessage(
 ): void {
   const parsed = tryParseMecp(msg.payload);
   if (parsed?.severity == null) return;
-  const senderId = String(msg.from);
-  const lastKnown = slice.resolveLastKnown?.(senderId) ?? null;
+  const senderId = mecpSenderIdForMessage(slice.protocol, msg);
+  const lastKnown = slice.resolveLastKnown?.(String(msg.from)) ?? null;
   const localOrigin = opts?.localOrigin === true;
   const beaconCancelToNode = localOrigin
     ? beaconCancelToNodeForMessage(slice.protocol, msg.to)
@@ -153,7 +162,10 @@ function seedIncidentFromHistory(slice: MecpWatcherProtocolSlice, msg: MessageRe
     }
     return;
   }
-  if (isMecpSenderBlocked(slice.protocol, String(msg.from)) || isFullyBlockedRecord(slice, msg)) {
+  if (
+    isMecpSenderBlocked(slice.protocol, String(msg.from), msg.reticulumSenderHash) ||
+    isFullyBlockedRecord(slice, msg)
+  ) {
     return;
   }
   upsertIncidentFromMessage(slice, msg, { fromSeed: true });
@@ -282,11 +294,13 @@ async function processNewMessages(
 
     const decoded = localizeMecpCodes(parsed, lang);
 
-    const senderId = String(msg.from);
+    const senderId = mecpSenderIdForMessage(slice.protocol, msg);
+    const legacyNumericSenderId = String(msg.from);
     const senderLabel = msg.senderName ?? senderId;
     // Blocked senders are audited only: no incident, alert, or rebroadcast.
     const blocked =
-      isMecpSenderBlocked(slice.protocol, senderId) || isFullyBlockedRecord(slice, msg);
+      isMecpSenderBlocked(slice.protocol, senderId, legacyNumericSenderId) ||
+      isFullyBlockedRecord(slice, msg);
 
     // Claim before any await so concurrent effect runs cannot double-process.
     inFlight.add(key);

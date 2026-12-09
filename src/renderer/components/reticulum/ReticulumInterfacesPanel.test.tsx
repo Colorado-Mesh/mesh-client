@@ -1310,6 +1310,55 @@ describe('ReticulumInterfacesPanel', () => {
     });
   });
 
+  it('RET-29: sends empty string (not null) when clearing IFAC network_name and passphrase on edit', async () => {
+    const user = userEvent.setup();
+    const proxyPut = vi.fn().mockResolvedValue({ ok: true });
+    vi.mocked(window.electronAPI.reticulum.proxyPut).mockImplementation(proxyPut);
+
+    render(
+      <ReticulumInterfacesPanel
+        {...defaultProps}
+        interfaces={[
+          {
+            id: 'hub-ifac',
+            name: 'Hub IFAC',
+            type: 'tcp',
+            enabled: true,
+            status: 'up',
+            host: 'example.org',
+            port: 4242,
+            mode: 'boundary',
+            network_name: 'secret_net',
+            passphrase: 'secret_pass',
+          },
+        ]}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'connectionPanel.reticulumInterfaces.edit' }),
+    );
+    const networkInput = document.getElementById('edit-ifac-hub-ifac-network-name');
+    const passphraseInput = document.getElementById('edit-ifac-hub-ifac-passphrase');
+    expect(networkInput).toBeTruthy();
+    expect(passphraseInput).toBeTruthy();
+    await user.clear(networkInput!);
+    await user.clear(passphraseInput!);
+    await user.click(
+      screen.getByRole('button', { name: 'connectionPanel.reticulumInterfaces.saveEdit' }),
+    );
+
+    await waitFor(() => {
+      expect(proxyPut).toHaveBeenCalledWith(
+        '/api/v1/interfaces/hub-ifac',
+        expect.objectContaining({
+          network_name: '',
+          passphrase: '',
+        }),
+      );
+    });
+  });
+
   it('shows row summary with mode when interface has a mode', () => {
     render(
       <ReticulumInterfacesPanel

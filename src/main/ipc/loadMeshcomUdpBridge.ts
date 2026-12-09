@@ -3,8 +3,7 @@ import { pathToFileURL } from 'node:url';
 
 import { ipcMain } from 'electron';
 
-import { sanitizeLogMessage } from '../log-service';
-import { assertIpcSender } from '../validate-ipc-sender';
+import { sanitizeLogMessage } from '../sanitize-log-message';
 import type { UdpBridgeDeps } from './udp-bridge';
 
 export interface LoadMeshcomUdpBridgeDeps extends UdpBridgeDeps {
@@ -23,10 +22,10 @@ export async function loadMeshcomUdpBridge(
     ) as {
       registerUdpBridgeIpcFallbackHandlers: (args: {
         ipcMain: typeof ipcMain;
-        assertIpcSender: typeof assertIpcSender;
+        assertIpcSender: UdpBridgeDeps['assertIpcSender'];
       }) => void;
     };
-    fb.registerUdpBridgeIpcFallbackHandlers({ ipcMain, assertIpcSender });
+    fb.registerUdpBridgeIpcFallbackHandlers({ ipcMain, assertIpcSender: deps.assertIpcSender });
     return null;
   };
 
@@ -42,6 +41,7 @@ export async function loadMeshcomUdpBridge(
     udpBridgeMod.registerUdpBridgeIpcHandlers({
       getMainWindow: deps.getMainWindow,
       validateHost: deps.validateHost,
+      assertIpcSender: deps.assertIpcSender,
     });
     return udpBridgeMod.destroyRegisteredUdpBridgeSockets;
   } catch (err: unknown) {

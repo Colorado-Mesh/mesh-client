@@ -371,7 +371,8 @@ export interface RrcChatViewProps {
   messages: RrcChatMessage[];
   showTimestamps: boolean;
   canSend: boolean;
-  isMuted: boolean;
+  /** Notification-only mute state (never disables composing, replying, or reacting). */
+  isMuted?: boolean;
   /** Hub WELCOME max_msg_body_bytes (drives ChatComposer payloadLimit). */
   maxMsgBodyBytes?: number | null;
   /** Local session nick — used to highlight @mentions of self. */
@@ -516,7 +517,6 @@ export function RrcChatView({
   messages,
   showTimestamps,
   canSend,
-  isMuted,
   maxMsgBodyBytes = null,
   nickname = '',
   members = EMPTY_RRC_MEMBERS,
@@ -675,7 +675,7 @@ export function RrcChatView({
   }, [composerViewKey]);
   const replyToNickname = (nick: string) => {
     const text = rrcReplyMention(composerTextareaRef.current?.value ?? '', nick);
-    if (text === null || !canSend || isMuted || !activeRoom) return;
+    if (text === null || !canSend || !activeRoom) return;
     setComposerSeed({ text, token: --replySequence.current });
     requestAnimationFrame(() => {
       if (
@@ -1098,7 +1098,7 @@ export function RrcChatView({
               className={`message-action text-muted shrink-0 rounded p-0.5 text-xs leading-none disabled:opacity-40 ${alwaysShowMessageActions ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
               aria-label={t('rrc.replyToUser', { nickname: lineNick })}
               title={t('rrc.replyToUser', { nickname: lineNick })}
-              disabled={!canSend || isMuted || !activeRoom}
+              disabled={!canSend || !activeRoom}
               onClick={() => {
                 replyToNickname(lineNick);
               }}
@@ -1113,7 +1113,7 @@ export function RrcChatView({
             className={`message-action text-muted shrink-0 rounded p-0.5 text-xs leading-none disabled:opacity-40 ${alwaysShowMessageActions ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
             aria-label={t('chatPanel.addReaction')}
             title={t('chatPanel.reactButton')}
-            disabled={!canSend || isMuted || !activeRoom}
+            disabled={!canSend || !activeRoom}
             onClick={() => {
               if (reactionPicker.inline && reactionPicker.inlineTarget?.id === msg.id) {
                 reactionPicker.close({ restoreFocus: true });
@@ -1307,7 +1307,7 @@ export function RrcChatView({
           viewKey={composerViewKey}
           isConnected={canSend}
           allowOutbox={false}
-          disabled={isMuted || !activeRoom}
+          disabled={!activeRoom}
           placeholder={composerPlaceholder}
           sendButtonLabel={t('rrc.send')}
           payloadLimit={payloadLimit}

@@ -39,8 +39,11 @@ export function lidLabelLanguage(label: string): string {
 }
 
 /**
- * Pick the best supported translation language from top-k LID guesses.
+ * Pick the best language from top-k LID guesses.
  * Coalesces unsupported Ibero-Romance sibling scores into `es` confidence only.
+ * When another unsupported language outscores the best supported label (or no supported
+ * label appears), returns that unsupported language cleanly so callers report `unsupported`
+ * instead of promoting a weaker runner-up or crashing the worker.
  * Reports pairwise decision confidence among the top two supported labels so Romance
  * probability splits (es vs pt/it) still clear the router gate when Spanish clearly wins.
  */
@@ -70,8 +73,16 @@ export function resolveLidDetection(
   let bestLanguage: string | undefined;
   let bestConfidence = 0;
   let secondConfidence = 0;
+  let topUnsupportedLanguage: string | undefined;
+  let topUnsupportedConfidence = 0;
   for (const [language, confidence] of scores) {
-    if (!isTranslationLanguage(language)) continue;
+    if (!isTranslationLanguage(language)) {
+      if (confidence > topUnsupportedConfidence) {
+        topUnsupportedLanguage = language;
+        topUnsupportedConfidence = confidence;
+      }
+      continue;
+    }
     if (confidence > bestConfidence) {
       secondConfidence = bestConfidence;
       bestLanguage = language;
@@ -80,18 +91,25 @@ export function resolveLidDetection(
       secondConfidence = confidence;
     }
   }
-  if (!bestLanguage) return null;
+  if (!bestLanguage || (topUnsupportedLanguage && topUnsupportedConfidence > bestConfidence)) {
+    return topUnsupportedLanguage
+      ? { language: topUnsupportedLanguage, confidence: Math.min(1, topUnsupportedConfidence) }
+      : null;
+  }
 
   if (bestConfidence < LID_MIN_RAW_SCORE) {
     return { language: bestLanguage, confidence: Math.min(1, bestConfidence) };
   }
-  if (secondConfidence <= LID_NEGLIGIBLE_SECOND) {
+  // Do not promote to LID_UNIQUE_SUPPORTED_CONFIDENCE when an unsupported language is a close
+  // competitor (>= half the supported winner's mass).
+  if (secondConfidence <= LID_NEGLIGIBLE_SECOND && topUnsupportedConfidence < bestConfidence / 2) {
     return {
       language: bestLanguage,
       confidence: Math.min(1, Math.max(bestConfidence, LID_UNIQUE_SUPPORTED_CONFIDENCE)),
     };
   }
-  const pairwise = bestConfidence / (bestConfidence + secondConfidence);
+  const competitor = Math.max(secondConfidence, topUnsupportedConfidence);
+  const pairwise = bestConfidence / (bestConfidence + competitor);
   return {
     language: bestLanguage,
     confidence: Math.min(1, Math.max(bestConfidence, pairwise)),

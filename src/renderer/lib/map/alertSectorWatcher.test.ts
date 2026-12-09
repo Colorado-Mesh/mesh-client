@@ -206,4 +206,41 @@ describe('AlertSectorWatcher', () => {
       }),
     ).toEqual([]);
   });
+
+  it('applies true hysteresis margin, treats observedAtMs=0 as fallback nowMs, and prunes removed sectors (MAP-03)', () => {
+    const w = new AlertSectorWatcher();
+    const s = {
+      ...sector,
+      debounceSamples: 1,
+      minAlertIntervalMs: 0,
+      marginM: 25,
+    };
+    const now = 1_000_000;
+    // 510m north of center (outside 500m radius, inside 525m hysteresis band): initial state is outside.
+    const bandPoint = { lat: 40 + 510 / 111_320, lon: -105 };
+    expect(
+      w.update({ sector: s, nodeId: 1, position: bandPoint, nowMs: now, observedAtMs: 0 }),
+    ).toEqual([]);
+    // Moving strictly inside triggers enter.
+    expect(
+      w.update({ sector: s, nodeId: 1, position: { lat: 40, lon: -105 }, nowMs: now + 10 })[0]
+        ?.kind,
+    ).toBe('enter');
+    // Moving back to 510m (within 500 + 25m hysteresis) does NOT trigger exit.
+    expect(w.update({ sector: s, nodeId: 1, position: bandPoint, nowMs: now + 20 })).toEqual([]);
+    // Moving to 540m (past 500 + 25m) triggers exit.
+    const farPoint = { lat: 40 + 540 / 111_320, lon: -105 };
+    expect(w.update({ sector: s, nodeId: 1, position: farPoint, nowMs: now + 30 })[0]?.kind).toBe(
+      'exit',
+    );
+    // Loss fires cleanly even though initial observedAtMs was 0.
+    expect(w.update({ sector: s, nodeId: 1, position: null, nowMs: now + 10_000 })[0]?.kind).toBe(
+      'loss',
+    );
+    // Pruning drops deleted sector state.
+    w.pruneSectors(new Set());
+    expect(
+      w.update({ sector: s, nodeId: 1, position: { lat: 40, lon: -105 }, nowMs: now + 20_000 }),
+    ).toEqual([]);
+  });
 });

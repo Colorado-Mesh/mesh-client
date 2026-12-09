@@ -20,8 +20,10 @@ import {
   sendMecpRebroadcastOnProtocol,
 } from '@/renderer/lib/mecp/sendMecpRebroadcast';
 import { isRrcRoomMuted, rrcMuteViewKey } from '@/renderer/lib/rrcMention';
+import { useBlockStore } from '@/renderer/stores/blockStore';
 import { useIncidentStore } from '@/renderer/stores/incidentStore';
 import {
+  collectCorrelatedReticulumHashes,
   isMecpSenderBlocked,
   mecpBlockKey,
   useMecpBlockStore,
@@ -146,7 +148,17 @@ export async function handleRrcMecpInbound(args: RrcMecpInboundArgs): Promise<vo
   });
 
   const senderLabel = args.nickname?.trim() || senderId.slice(0, 8) || 'unknown';
-  const blocked = isMecpSenderBlocked('reticulum', senderId);
+  const normalizedHash = args.senderHash?.trim().toLowerCase() ?? '';
+  const correlatedHashes = normalizedHash
+    ? collectCorrelatedReticulumHashes(normalizedHash)
+    : new Set<string>();
+  const blocked =
+    isMecpSenderBlocked('reticulum', senderId) ||
+    (normalizedHash !== '' &&
+      (useBlockStore.getState().isBlocked(normalizedHash, 'reticulum') ||
+        [...correlatedHashes].some((hash) =>
+          useBlockStore.getState().isBlocked(hash, 'reticulum'),
+        )));
   const lang = getCachedMecpLanguage(mecpLanguageForAppLocale(i18n.language || 'en'));
   const decoded = localizeMecpCodes(parsed, lang);
   const sourceChannelName = resolveMecpSourceChannelName('reticulum', 0, {

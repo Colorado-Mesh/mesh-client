@@ -87,6 +87,17 @@ const ENGLISH_LOCALE_PATH = 'src/renderer/locales/en/translation.json';
 export const CODEQL_WORKFLOW_TEST_PATH = 'scripts/codeql-workflow.test.mjs';
 const CODEQL_WORKFLOW_INPUTS = new Set(['.github/workflows/codeql.yaml']);
 
+/**
+ * Flatpak workflow contract tests parse `.github/workflows/flatpak.yaml` directly, so
+ * `vitest related` cannot reach them when only the YAML changes.
+ */
+export const FLATPAK_WORKFLOW_TEST_PATHS = [
+  'scripts/check-flatpak.test.mjs',
+  'scripts/privileged-workflow-boundary.test.mjs',
+  'scripts/run-act.test.mjs',
+];
+const FLATPAK_WORKFLOW_INPUTS = new Set(['.github/workflows/flatpak.yaml']);
+
 const FORCE_FULL_PATTERNS = [
   /^vitest\.config\./,
   /^vitest\.harness(\.|$)/,
@@ -321,6 +332,23 @@ export function appendCodeqlWorkflowTestIfNeeded(stagedPaths, relatedPaths) {
 }
 
 /**
+ * Append the Flatpak workflow contract tests when the Flatpak workflow YAML is staged.
+ * @param {string[]} stagedPaths
+ * @param {string[]} relatedPaths
+ * @returns {string[]}
+ */
+export function appendFlatpakWorkflowTestsIfNeeded(stagedPaths, relatedPaths) {
+  const needsWorkflowTests = stagedPaths.some((p) =>
+    FLATPAK_WORKFLOW_INPUTS.has(p.replace(/\\/g, '/')),
+  );
+  const out = new Set(relatedPaths.map((p) => p.replace(/\\/g, '/')));
+  if (needsWorkflowTests) {
+    for (const testPath of FLATPAK_WORKFLOW_TEST_PATHS) out.add(testPath);
+  }
+  return [...out].sort();
+}
+
+/**
  * @param {string} filePath
  * @returns {boolean}
  */
@@ -421,9 +449,12 @@ export function planPrecommitTests(stagedPaths, { allowManifestOnlySkip = true }
             stagedPaths,
             appendSidecarRouteDocsTestIfNeeded(
               stagedPaths,
-              appendCodeqlWorkflowTestIfNeeded(
+              appendFlatpakWorkflowTestsIfNeeded(
                 stagedPaths,
-                appendSourcePolicyTestIfNeeded(expandWithSiblingTests(stagedPaths)),
+                appendCodeqlWorkflowTestIfNeeded(
+                  stagedPaths,
+                  appendSourcePolicyTestIfNeeded(expandWithSiblingTests(stagedPaths)),
+                ),
               ),
             ),
           ),

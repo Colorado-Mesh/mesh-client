@@ -1180,3 +1180,61 @@ describe('nomad page requestData helpers', () => {
     expect(nomadPageRequestDataEquals(undefined, {})).toBe(true);
   });
 });
+
+describe('Micron parser DoS hardening (RET-35)', () => {
+  it('fails closed quickly on O(L^2) repeated unclosed link tokens', () => {
+    const bomb = `${'`['.repeat(8191)}]\n`.repeat(16);
+    const start = performance.now();
+    const html = renderNomadMicronPage(bomb);
+    const elapsedMs = performance.now() - start;
+    expect(html).toContain('data-micron-render-error="true"');
+    expect(elapsedMs).toBeLessThan(5000);
+  });
+
+  it('fails closed quickly on O(L^2) repeated unclosed field tokens', () => {
+    const bomb = `${'`<a`x'.repeat(3000)}\n`.repeat(16);
+    const start = performance.now();
+    const html = renderNomadMicronPage(bomb);
+    const elapsedMs = performance.now() - start;
+    expect(html).toContain('data-micron-render-error="true"');
+    expect(elapsedMs).toBeLessThan(2000);
+  });
+
+  it('enforces element budget inside renderTable before allocating unbounded cell DOM', () => {
+    // 100 rows x 40 cells = 4,000 cells (under tableCells=4096), each cell producing 4 spans + 1 td -> >20,000 elements.
+    const cols = 40;
+    const header = Array.from({ length: cols }, (_, i) => `H${i}`).join('|');
+    const align = Array.from({ length: cols }, () => '---').join('|');
+    const cell = '`!a`!`*b`*`_c`_`!d`!';
+    const row = Array.from({ length: cols }, () => cell).join('|');
+    const markup = ['`t', header, align, ...Array.from({ length: 100 }, () => row), '`t'].join(
+      '\n',
+    );
+    const html = renderNomadMicronPage(markup);
+    expect(html).toContain('data-micron-render-error="true"');
+  });
+
+  it('bounds generated Mu-mnt/Mu-mws span allocation in tables before invoking DOMPurify', () => {
+    const sanitizeSpy = vi.spyOn(DOMPurify, 'sanitize');
+    try {
+      // 10 one-cell table rows with 16,000 non-ASCII graphemes each would generate
+      // >160,000 Mu-mnt spans if wrapWord did not reserve against MICRON_RENDER_LIMITS.elements.
+      const cell = 'é'.repeat(16_000);
+      const markup = ['`t', 'H', '---', ...Array.from({ length: 10 }, () => cell), '`t'].join('\n');
+      const html = renderNomadMicronPage(markup);
+      expect(html).toContain('data-micron-render-error="true"');
+
+      // Ensure rejection happened before DOMPurify parsed >1 row of 16,000 spans
+      // (total <span tags sanitized across all calls must remain bounded by the element cap).
+      let sanitizedSpanTags = 0;
+      for (const [arg] of sanitizeSpy.mock.calls) {
+        if (typeof arg === 'string') {
+          sanitizedSpanTags += (arg.match(/<span\b/g) ?? []).length;
+        }
+      }
+      expect(sanitizedSpanTags).toBeLessThanOrEqual(MICRON_RENDER_LIMITS.elements);
+    } finally {
+      sanitizeSpy.mockRestore();
+    }
+  });
+});

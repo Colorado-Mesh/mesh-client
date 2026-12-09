@@ -4053,3 +4053,318 @@ describe('MQTTManager link stats (Connection panel counters)', () => {
     expect(manager.getLinkStats()).toMatchObject({ rxPublishes: 0, tls: false });
   });
 });
+
+describe('MQTTManager RF-02, RF-03, RF-04 & RF-22 regressions', () => {
+  const settings: MQTTSettings = {
+    server: 'localhost',
+    port: 1883,
+    username: '',
+    password: '',
+    topicPrefix: 'msh/US',
+    autoLaunch: false,
+    maxRetries: 3,
+  };
+
+  interface DistinctMockClient {
+    on: ReturnType<typeof vi.fn>;
+    end: ReturnType<typeof vi.fn>;
+    removeAllListeners: ReturnType<typeof vi.fn>;
+    connected: boolean;
+    publish: ReturnType<typeof vi.fn>;
+    subscribe: ReturnType<typeof vi.fn>;
+    unsubscribe: ReturnType<typeof vi.fn>;
+  }
+
+  function trackClients(): DistinctMockClient[] {
+    const made: DistinctMockClient[] = [];
+    vi.mocked(mqtt.connect).mockImplementation((() => {
+      const client: DistinctMockClient = {
+        on: vi.fn(),
+        end: vi.fn(),
+        removeAllListeners: vi.fn(),
+        connected: false,
+        publish: vi.fn(),
+        subscribe: vi.fn((_topic: string, cb?: (err?: Error | null) => void) => cb?.(null)),
+        unsubscribe: vi.fn((_topic: string, cb?: (err?: Error | null) => void) => cb?.(null)),
+      };
+      made.push(client);
+      return client;
+    }) as unknown as typeof mqtt.connect);
+    return made;
+  }
+
+  function emitClient(client: DistinctMockClient, event: string, ...args: unknown[]): void {
+    for (const call of client.on.mock.calls) {
+      if (call[0] === event) (call[1] as (...a: unknown[]) => void)(...args);
+    }
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(mqtt.connect).mockClear();
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('RF-02: re-subscribes wildcard topic after automatic reconnect', () => {
+    const made = trackClients();
+    const manager = new MQTTManager();
+    manager.on('error', () => {});
+
+    manager.connect(settings);
+    made[0].connected = true;
+    emitClient(made[0], 'connect');
+    expect(made[0].subscribe).toHaveBeenCalledWith('msh/US/#', expect.any(Function));
+
+    made[0].connected = false;
+    emitClient(made[0], 'close');
+    vi.advanceTimersByTime(300_000);
+    expect(made).toHaveLength(2);
+
+    made[1].connected = true;
+    emitClient(made[1], 'connect');
+    expect(made[1].subscribe).toHaveBeenCalledWith('msh/US/#', expect.any(Function));
+    manager.disconnect();
+  });
+
+  it('RF-02: re-subscribes wildcard topic after handlePowerResume', () => {
+    const made = trackClients();
+    const manager = new MQTTManager();
+    manager.on('error', () => {});
+
+    manager.connect(settings);
+    made[0].connected = true;
+    emitClient(made[0], 'connect');
+    expect(made[0].subscribe).toHaveBeenCalledTimes(1);
+
+    manager.handlePowerResume();
+    expect(made).toHaveLength(2);
+    made[1].connected = true;
+    emitClient(made[1], 'connect');
+    expect(made[1].subscribe).toHaveBeenCalledWith('msh/US/#', expect.any(Function));
+    manager.disconnect();
+  });
+
+  it('RF-02: subscribes using updated topicPrefix changed while connecting', () => {
+    const made = trackClients();
+    const manager = new MQTTManager();
+    manager.on('error', () => {});
+
+    manager.connect(settings);
+    manager.updateTopicPrefix('msh/US/CO');
+    made[0].connected = true;
+    emitClient(made[0], 'connect');
+    expect(made[0].subscribe).toHaveBeenCalledWith('msh/US/CO/#', expect.any(Function));
+    manager.disconnect();
+  });
+
+  it('RF-02: clears subscribedWildcardTopic on subscribe error so retry re-subscribes', () => {
+    const made = trackClients();
+    const manager = new MQTTManager();
+    manager.on('error', () => {});
+
+    manager.connect(settings);
+    made[0].subscribe.mockImplementationOnce((_topic: string, cb?: (err?: Error | null) => void) =>
+      cb?.(new Error('connection closed')),
+    );
+    made[0].connected = true;
+    emitClient(made[0], 'connect');
+    expect(made[0].subscribe).toHaveBeenCalledTimes(1);
+
+    // Offline + reconnect on same/new client should retry subscribe.
+    emitClient(made[0], 'offline');
+    emitClient(made[0], 'connect');
+    expect(made[0].subscribe).toHaveBeenCalledTimes(2);
+    manager.disconnect();
+  });
+
+  it('RF-03: handles 64 KiB null-padded bad envelope in bounded retries without event-loop stall', () => {
+    vi.useRealTimers();
+    const manager = new MQTTManager();
+    const payload = new Uint8Array(65_536);
+    payload[0] = 0x0a;
+    payload[1] = 0x02;
+    payload[2] = 0x08;
+    payload[3] = 0x01;
+    // Remaining 65,532 bytes are 0x00 trailing null padding.
+
+    const t0 = performance.now();
+    (manager as unknown as { onMessage: (topic: string, buf: Buffer) => void }).onMessage(
+      'msh/US/2/e/LongFast/!deadbeef',
+      Buffer.from(payload),
+    );
+    const elapsedMs = performance.now() - t0;
+
+    expect(elapsedMs).toBeLessThan(250);
+    // All debug logs must be sanitized strings (never raw Error object passed as second arg).
+    for (const call of vi.mocked(console.debug).mock.calls) {
+      for (const arg of call) {
+        expect(arg).not.toBeInstanceOf(Error);
+      }
+    }
+  });
+
+  it('RF-03: recovers valid NODEINFO ServiceEnvelope ending in a 32-byte zero-filled User.public_key plus trailing null padding', () => {
+    const manager = new MQTTManager();
+    const updates: Record<string, unknown>[] = [];
+    manager.on('nodeUpdate', (u) => updates.push(u as Record<string, unknown>));
+
+    const zeroPubKey = new Uint8Array(32); // 32 legitimate 0x00 bytes at end of User / Data / MeshPacket / ServiceEnvelope
+    const userBytes = toBinary(
+      UserSchema,
+      create(UserSchema, {
+        id: '!12345678',
+        longName: 'Zero Key Node',
+        shortName: 'ZKN',
+        publicKey: zeroPubKey,
+      }),
+    );
+    const packet = create(MeshPacketSchema, {
+      from: 0x12345678,
+      // Omit fields numbered > 4 (`id` is field 6) so `decoded` (`User.public_key`) sits at the
+      // very end of the serialized ServiceEnvelope, producing 32 trailing 0x00 content bytes.
+      payloadVariant: {
+        case: 'decoded',
+        value: create(DataSchema, {
+          portnum: PortNum.NODEINFO_APP,
+          payload: userBytes,
+        }),
+      },
+    });
+    const rawEnv = toBinary(ServiceEnvelopeSchema, create(ServiceEnvelopeSchema, { packet }));
+    // Sanity-check that the valid envelope itself ends with 32 consecutive zero bytes.
+    expect(rawEnv.slice(-32)).toEqual(zeroPubKey);
+
+    for (const padLen of [1, 512]) {
+      const padded = new Uint8Array(rawEnv.length + padLen);
+      padded.set(rawEnv, 0);
+      const iterUpdatesBefore = updates.length;
+      (manager as unknown as { onMessage: (topic: string, buf: Buffer) => void }).onMessage(
+        'msh/US/2/e/LongFast/!12345678',
+        Buffer.from(padded),
+      );
+      expect(updates.length).toBe(iterUpdatesBefore + 1);
+      expect(updates.at(-1)?.node_id).toBe(0x12345678);
+      expect(updates.at(-1)?.long_name).toBe('Zero Key Node');
+      expect(updates.at(-1)?.short_name).toBe('ZKN');
+    }
+  });
+
+  it('RF-04: preserves explicit RF packetId in encrypted publish and pre-registers seenPacketIds', () => {
+    const manager = new MQTTManager();
+    const publishSpy = wireConnected(manager);
+    const fixedPacketId = 0x9a8b7c6d;
+
+    const returnedId = manager.publish({
+      text: 'relayed',
+      from: 0x11223344,
+      channel: 0,
+      channelName: 'LongFast',
+      publishJsonMirror: false,
+      packetId: fixedPacketId,
+    });
+
+    expect(returnedId).toBe(fixedPacketId);
+    expect(publishSpy).toHaveBeenCalledTimes(1);
+    const publishedBuf = publishSpy.mock.calls[0]?.[1] as Uint8Array;
+    const decodedEnv = fromBinary(ServiceEnvelopeSchema, publishedBuf);
+    expect(decodedEnv.packet?.id).toBe(fixedPacketId);
+  });
+
+  it('RF-22: preserves packet.to on inbound protobuf DMs and omits to on broadcasts', () => {
+    const manager = new MQTTManager();
+    const messages: (Record<string, unknown> & { to?: number })[] = [];
+    manager.on('message', (m) => messages.push(m as Record<string, unknown> & { to?: number }));
+
+    const dmPacket = create(MeshPacketSchema, {
+      from: 0x11111111,
+      to: 0x22222222,
+      id: 901,
+      payloadVariant: {
+        case: 'decoded',
+        value: create(DataSchema, {
+          portnum: PortNum.TEXT_MESSAGE_APP,
+          payload: new TextEncoder().encode('hello dm'),
+        }),
+      },
+    });
+    const dmEnv = toBinary(
+      ServiceEnvelopeSchema,
+      create(ServiceEnvelopeSchema, { packet: dmPacket }),
+    );
+    (manager as unknown as { onMessage: (topic: string, buf: Buffer) => void }).onMessage(
+      'msh/US/2/e/LongFast/!11111111',
+      Buffer.from(dmEnv),
+    );
+
+    const bcastPacket = create(MeshPacketSchema, {
+      from: 0x11111111,
+      to: 0xffffffff,
+      id: 902,
+      payloadVariant: {
+        case: 'decoded',
+        value: create(DataSchema, {
+          portnum: PortNum.TEXT_MESSAGE_APP,
+          payload: new TextEncoder().encode('hello all'),
+        }),
+      },
+    });
+    const bcastEnv = toBinary(
+      ServiceEnvelopeSchema,
+      create(ServiceEnvelopeSchema, { packet: bcastPacket }),
+    );
+    (manager as unknown as { onMessage: (topic: string, buf: Buffer) => void }).onMessage(
+      'msh/US/2/e/LongFast/!11111111',
+      Buffer.from(bcastEnv),
+    );
+
+    expect(messages).toHaveLength(2);
+    expect(messages[0]?.to).toBe(0x22222222);
+    expect(messages[1]?.to).toBeUndefined();
+  });
+
+  it('RF-22: preserves json.to on inbound JSON DMs and omits to on JSON broadcasts', () => {
+    const manager = new MQTTManager();
+    const messages: (Record<string, unknown> & { to?: number })[] = [];
+    manager.on('message', (m) => messages.push(m as Record<string, unknown> & { to?: number }));
+
+    const onMessage = (
+      manager as unknown as { onMessage: (topic: string, buf: Buffer) => void }
+    ).onMessage.bind(manager);
+
+    onMessage(
+      'msh/US/2/json/LongFast/!11111111',
+      Buffer.from(
+        JSON.stringify({
+          type: 'text',
+          from: 0x11111111,
+          to: 0x33333333,
+          id: 903,
+          payload: { text: 'json dm' },
+        }),
+      ),
+    );
+    onMessage(
+      'msh/US/2/json/LongFast/!11111111',
+      Buffer.from(
+        JSON.stringify({
+          type: 'text',
+          from: 0x11111111,
+          to: 0xffffffff,
+          id: 904,
+          payload: { text: 'json broadcast' },
+        }),
+      ),
+    );
+
+    expect(messages).toHaveLength(2);
+    expect(messages[0]?.to).toBe(0x33333333);
+    expect(messages[1]?.to).toBeUndefined();
+  });
+});

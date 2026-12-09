@@ -9,7 +9,8 @@ describe('computeTerrainCoveragePolygon', () => {
       {
         lat: 40,
         lon: -105,
-        antennaHeightM: 10,
+        // 5 km @ 915 MHz has ~20.2 m 1st Fresnel radius at midpoint; a 30 m mast clears flat ground.
+        antennaHeightM: 30,
         frequencyMhz: 915,
         maxRangeM: 5000,
       },

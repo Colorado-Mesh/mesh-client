@@ -570,4 +570,38 @@ describe('MeshComTransport', () => {
     await conn.close();
     warn.mockRestore();
   });
+
+  it('LORA-18: rejects BLE connect when peripheral disconnects during HELLO handshake', async () => {
+    let onDiscCb: Parameters<typeof window.electronAPI.onGattDisconnected>[0] | undefined;
+    vi.mocked(window.electronAPI.onGattDisconnected).mockImplementation((cb) => {
+      onDiscCb = cb;
+      return () => {};
+    });
+    vi.mocked(window.electronAPI.onGattFromRadio).mockReturnValue(() => {});
+    const disconnectGatt = vi.mocked(window.electronAPI.disconnectGatt);
+    disconnectGatt.mockClear();
+
+    let resolveHello!: () => void;
+    vi.mocked(window.electronAPI.gattToRadio).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveHello = resolve;
+        }),
+    );
+
+    const connectPromise = createMeshComConnection({
+      transport: 'ble',
+      peripheralId: 'aa:bb:cc:dd:ee:ff',
+    });
+    await vi.waitFor(() => {
+      expect(window.electronAPI.gattToRadio).toHaveBeenCalledWith('meshcom', MESHCOM_BLE_HELLO);
+    });
+
+    // Peripheral drops before HELLO resolves.
+    onDiscCb?.('meshcom');
+    await expect(connectPromise).rejects.toThrow(/disconnected during connect/i);
+    expect(disconnectGatt).toHaveBeenCalledWith('meshcom');
+    // Late HELLO settlement must not throw or revive anything.
+    resolveHello();
+  });
 });
