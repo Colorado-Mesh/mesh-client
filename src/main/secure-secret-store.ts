@@ -9,7 +9,7 @@ import { withFullSqliteSync } from './sqliteDurability';
 
 const MAX_SECRET_BYTES = 64 * 1024;
 const SECRET_KEY_PATTERN =
-  /^(?:meshcore:identity|mqtt:(?:meshcore(?::feeds)?|meshtastic(?::feeds)?|meshcom|profiles(?::meshcom)?)|meshcore:(?:room|repeater):\d{1,10}|meshcom:node-passwd|meshcom:node-passwd:[a-f0-9]{64}|backup:(?:meshcore|meshtastic):\d{1,10}|backup-index:(?:meshcore|meshtastic)|localApi:basicAuth)$/;
+  /^(?:meshcore:identity|mqtt:(?:meshcore(?::feeds)?|meshtastic(?::feeds)?|meshcom|profiles(?::meshcom)?)|meshcore:(?:room|repeater):\d{1,10}|meshcom:node-passwd|meshcom:node-passwd:[a-f0-9]{64}|backup:(?:meshcore|meshtastic):\d{1,10}|backup-index:(?:meshcore|meshtastic)|localApi:basicAuth|sarneg:bundle)$/;
 
 /** Profile-scoped MQTT credentials for travel/mesh profile switches (separate to avoid nested regex). */
 const MESH_PROFILE_MQTT_SECRET_KEY_PATTERN =

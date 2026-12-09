@@ -9,6 +9,7 @@ import { offerMeshcoreChannelQr, offerMeshtasticChannelQr } from '@/renderer/lib
 import { handleReticulumQrIngest } from '@/renderer/lib/reticulum/handleReticulumQrIngest';
 import { showReticulumQrIngestToast } from '@/renderer/lib/reticulum/showReticulumQrIngestToast';
 import { routeScannedQr } from '@/renderer/lib/scanQrRoute';
+import { useSarnegStore } from '@/renderer/stores/sarnegStore';
 
 export interface GlobalScanQrControlProps {
   /** MeshCore contact import (DB + store). Omit when protocol lacks contact QR. */
@@ -90,6 +91,25 @@ export default function GlobalScanQrControl({
             if (showReticulumQrIngestToast(outcome, { t, addToast })) {
               if (outcome.handled && outcome.toast.variant === 'success') onHandled?.();
             }
+            return;
+          }
+          if (action.kind === 'sarnegShare') {
+            const store = useSarnegStore.getState();
+            if (!store.hydrated) {
+              await store.hydrate();
+            }
+            const result = await useSarnegStore.getState().importShare(action.text);
+            if (!result.ok) {
+              addToast(t('sarneg.share.importFailed'), 'error');
+              return;
+            }
+            requestOpenSetting({ slot: 'App', id: 'app.sarneg.word' });
+            if (!result.persistent) {
+              addToast(t('sarneg.share.importSessionOnly'), 'warning');
+            } else {
+              addToast(t('sarneg.share.importOk'), 'success');
+            }
+            onHandled?.();
             return;
           }
           addToast(t('qrIngest.unknownLink'), 'error');

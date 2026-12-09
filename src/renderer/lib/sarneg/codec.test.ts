@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  decodeSarneg,
+  encodeSarneg,
+  looksLikeUnmarkedSarneg,
+  resolveWordForTimestamp,
+  SARNEG_TAG,
+  stripSarnegTag,
+  utcDateString,
+} from './codec';
+
+const WORD = 'BLACKHORSE';
+
+describe('sarneg codec golden vectors', () => {
+  it('encodes grid 17S 4823 with tag', () => {
+    expect(encodeSarneg('17S 4823', { word: WORD })).toBe(`${SARNEG_TAG} LRs KSAC`);
+  });
+
+  it('decodes tagged grid back with lowercase band letter', () => {
+    expect(decodeSarneg(`${SARNEG_TAG} LRs KSAC`, WORD)).toBe('17s 4823');
+  });
+
+  it('encodes Meet 906.875 at 1830 (letters lowercased, digits mapped)', () => {
+    expect(encodeSarneg('Meet 906.875 at 1830', { word: WORD })).toBe(
+      `${SARNEG_TAG} meet EBO.SRH at LSCB`,
+    );
+  });
+
+  it('keeps MGRS grid zone in clear when enabled', () => {
+    expect(encodeSarneg('17S 4823', { word: WORD, keepGridZoneInClear: true })).toBe(
+      `${SARNEG_TAG} 17s KSAC`,
+    );
+  });
+
+  it('encodes ordinary distances fully when keepGridZoneInClear is on', () => {
+    expect(encodeSarneg('5km away', { word: WORD, keepGridZoneInClear: true })).toBe(
+      `${SARNEG_TAG} Hkm away`,
+    );
+  });
+
+  it('keeps full MGRS zone+square prefix in clear', () => {
+    expect(encodeSarneg('17TPE1234567890', { word: WORD, keepGridZoneInClear: true })).toBe(
+      `${SARNEG_TAG} 17tpeLACKHORSEB`,
+    );
+  });
+
+  it('strips a mid-message SARNEG block and stops at trailing cleartext', () => {
+    expect(stripSarnegTag(`hello\n${SARNEG_TAG} LRs KSAC\nbye`)).toEqual({
+      tagged: true,
+      body: 'LRs KSAC',
+    });
+    expect(decodeSarneg(`hello\n${SARNEG_TAG} LRs KSAC\nbye`, WORD)).toBe('17s 4823');
+  });
+
+  it('decodes a multiline tagged composer block after existing cleartext', () => {
+    const wire = encodeSarneg('17S 4823\nsardot 045 2.35km', { word: WORD });
+    const mixed = `hello\n${wire}`;
+    expect(stripSarnegTag(mixed).tagged).toBe(true);
+    expect(decodeSarneg(mixed, WORD)).toBe('17s 4823\nsardot 045 2.35km');
+  });
+
+  it('encodes without tag when includeTag is false', () => {
+    expect(encodeSarneg('17S 4823', { word: WORD, includeTag: false })).toBe('LRs KSAC');
+  });
+
+  it('encodes sardot digits with BLACKHORSE', () => {
+    expect(encodeSarneg('sardot 045 2.35km', { word: WORD, includeTag: false })).toBe(
+      'sardot BKH A.CHkm',
+    );
+  });
+
+  it('stripSarnegTag detects tag', () => {
+    expect(stripSarnegTag(`${SARNEG_TAG} LRs KSAC`)).toEqual({
+      tagged: true,
+      body: 'LRs KSAC',
+    });
+    expect(stripSarnegTag('LRs KSAC')).toEqual({ tagged: false, body: 'LRs KSAC' });
+  });
+
+  it('looksLikeUnmarkedSarneg requires two consecutive code capitals', () => {
+    expect(looksLikeUnmarkedSarneg('LRs KSAC', WORD)).toBe(true);
+    expect(looksLikeUnmarkedSarneg('hello world', WORD)).toBe(false);
+    expect(looksLikeUnmarkedSarneg('L x', WORD)).toBe(false);
+  });
+
+  it('resolveWordForTimestamp prefers dated UTC word', () => {
+    const dated = [{ date: '2026-12-01', word: 'QZWMXTRKVJ' }];
+    const at = Date.UTC(2026, 11, 1, 15, 0, 0);
+    expect(resolveWordForTimestamp(WORD, dated, at)).toBe('QZWMXTRKVJ');
+    expect(resolveWordForTimestamp(WORD, dated, Date.UTC(2026, 11, 2))).toBe(WORD);
+  });
+
+  it('utcDateString tolerates out-of-range and non-finite timestamps', () => {
+    const fallback = Date.UTC(2026, 11, 8, 12);
+    expect(utcDateString(Number.MAX_SAFE_INTEGER, fallback)).toBe('2026-12-08');
+    expect(utcDateString(Number.POSITIVE_INFINITY, fallback)).toBe('2026-12-08');
+    expect(utcDateString(Number.NaN, fallback)).toBe('2026-12-08');
+    expect(resolveWordForTimestamp(WORD, [], Number.MAX_SAFE_INTEGER)).toBe(WORD);
+  });
+});

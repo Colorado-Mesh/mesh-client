@@ -1070,7 +1070,16 @@
     "acknowledgedBy_other": "由 {{count}} 确认",
     "acknowledgedByDetail_one": "由 {{count}} 确认：{{names}}",
     "acknowledgedByDetail_other": "由 {{count}} 确认：{{names}}",
-    "acknowledgedByNodeFallback": "节点 {{nodeId}}"
+    "acknowledgedByNodeFallback": "节点 {{nodeId}}",
+    "sarnegCompose": "SANEG编码",
+    "sarnegComposeHint": "发送前使用您的SARNEG代码词输入数字",
+    "sarnegTapToDecode": "SANEG · 点击解码",
+    "sarnegMaybe": "也许萨内格·点击解码",
+    "sarnegHideDecode": "隐藏解码的数字",
+    "sarnegNoWord": "无代码代码设置 — 打开 SARNEG 设置",
+    "sarnegLicensedDisabled": "SANEG 已禁用,而持牌业余模式已开启",
+    "sarnegOpenMap": "地图上的开放式解码位置",
+    "sarnegCopyCoords": "复制坐标"
   },
   "chatPayload": {
     "mention": "提及{{label}}",
@@ -10306,5 +10315,102 @@
     "pieLegendAria": "图表传说",
     "pieOther": "其他",
     "peerCount": "同行"
+  },
+  "sarneg": {
+    "section": {
+      "title": "萨尔尼格 / 萨多特",
+      "hint": "网格、频率和时间的字段数字代码。不是加密——使用私有通道来实现真正的保密。与NOTORYX在团队间交互时的线格相同。"
+    },
+    "notEncryption": {
+      "title": "SANEG 不是加密",
+      "body": "SANEG 仅将数字兑换为共享单词的字母。一个猜到时间或网格区域的人可以恢复单词。任何重要的事情都更可以使用一个有独立密钥的私人频道,并经常更改这个词。SANNEG 仍然帮助共享频道、中继、日志和截图。"
+    },
+    "licensedDisabled": "SARNEG 被禁用,此收音机处于授权业余模式(FCC 第97部分/类似规则禁止隐藏含义的编码消息)。",
+    "word": {
+      "label": "代码词",
+      "placeholder": "10个独特的字母",
+      "set": "设定单词",
+      "random": "随机词汇",
+      "show": "显示这个词",
+      "hide": "隐藏这个词",
+      "weakWarning": "这个词出现在公共的SANEG指南中——任何人都可以尝试。更喜欢一个随机的词。",
+      "invalidLength": "需要10个字母",
+      "invalidDuplicate": "每个字母只能使用一次",
+      "invalidNonLetter": "仅限字母A–Z",
+      "noneSet": "无代码字",
+      "saved": "代码 Word 保存"
+    },
+    "dated": {
+      "title": "日期文字",
+      "add": "添加一天",
+      "date": "日期(UTC)",
+      "remove": "删除 {{date}} 的过时单词",
+      "empty": "没有过时的话",
+      "needDate": "选择有效的UTC日期"
+    },
+    "share": {
+      "title": "分享/导入",
+      "hint": "面对面分享。永远不要把代码字在网格上。",
+      "copy": "复制共享文本",
+      "copied": "复制了分享文字",
+      "paste": "粘贴或导入共享文本",
+      "import": "导入",
+      "importOk": "输入的SANEG词汇",
+      "importFailed": "无法导入该共享文本",
+      "qrAria": "SARNEG 共享文本的二维码",
+      "importSessionOnly": "仅为此会话导入的 SANEG 词——操作系统密钥存储不可用"
+    },
+    "options": {
+      "title": "选项",
+      "keepGridZoneInClear": "保持MGRS网格区域清晰",
+      "keepGridZoneInClearHint": "离开前向区域(例如17S),使听众无法获得你单词的免费字母。",
+      "sendWithoutTag": "无 [SANNEG] 标签发送",
+      "sendWithoutTagHint": "队友必须启用无标记的解码消息。NOTORYX Ops 仅解码被标记的消息。",
+      "decodeUnmarked": "解码无标记消息",
+      "decodeUnmarkedHint": "当一条消息有两个或多个字母是当今文字的字母时,请提供解码。",
+      "burnDate": "删除(UTC日期)之后的所有文字",
+      "burnDateHint": "今天之后,每个单词和SANEG选项都会自动被清除。",
+      "burnDateClear": "明确的烧伤日期"
+    },
+    "sardot": {
+      "title": "SARDOT 参考点",
+      "hint": "秘密来源仅保留在这台计算机上。轴承和距离被发送;点不向。",
+      "setFromPosition": "从我的位置设置",
+      "setTyped": "设置输入坐标",
+      "coords": "纬度,经度",
+      "clear": "明确参考点",
+      "none": "无参考点设置",
+      "setOk": "保存了SARDOT参考",
+      "needPosition": "位置不可",
+      "invalidCoords": "输入纬度(−90...90)和经度(−180...180)"
+    },
+    "dayChallenge": {
+      "title": "当天的数字和信件",
+      "number": "当天的数量",
+      "letter": "当天的信件",
+      "challenge": "挑战数字",
+      "reply": "回复",
+      "letterCheck": "提供信件",
+      "letterOk": "字母匹配",
+      "letterBad": "信件不匹配",
+      "save": "拯救日挑战"
+    },
+    "forget": "立即忘记所有SANEG数据",
+    "forgetConfirm": "在这台计算机上使用代码词、过时词汇、SARDOT 点、日间挑战和选项?",
+    "forgetDone": "SANEG 数据被清除",
+    "compose": {
+      "title": "使用 SANEG 进行编码",
+      "plain": "简单信息(带数字)",
+      "preview": "走出去",
+      "putInMessage": "输入消息",
+      "addPosition": "加上我的立场",
+      "addSardot": "从我的位置添加 SARDOT",
+      "needWord": "在 App 中设置一个代码词 → 先设置 SARNEG",
+      "needSardot": "先设置一个SARDOT参考点",
+      "needPosition": "位置不可",
+      "openSettings": "开放SANEG设置"
+    },
+    "forgetFailed": "无法清除存储的SANEG数据——重试",
+    "storageFailed": "无法保存SANEG数据——重试"
   }
 }

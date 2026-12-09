@@ -45,6 +45,11 @@ describe('routeScannedQr', () => {
     expect(routeScannedQr(text)).toEqual({ kind: 'lxmGameSession', sessionId });
   });
 
+  it('routes SARNEG share text', () => {
+    const text = 'SARNEG1:BLACKHORSE;2026-12-01=ABCDEFGHJK';
+    expect(routeScannedQr(text)).toEqual({ kind: 'sarnegShare', text });
+  });
+
   it('returns unknown for empty / garbage', () => {
     expect(routeScannedQr('')).toEqual({ kind: 'unknown' });
     expect(routeScannedQr('hello')).toEqual({ kind: 'unknown' });

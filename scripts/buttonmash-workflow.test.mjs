@@ -77,6 +77,10 @@ describe('Buttonmash CI', () => {
       '\\[WebBluetooth\\] navigator\\.bluetooth is UNDEFINED!',
     );
     expect(config.detectors.ignorePatterns).toContain('Web Bluetooth is not available');
+    // Headless runners often have no audio device; chat/connection tones open AudioContext.
+    expect(config.detectors.ignorePatterns).toContain(
+      'The AudioContext encountered an error from the audio device or the WebAudio renderer',
+    );
     expect(config.failOn).toBe('high');
   });
 
@@ -85,6 +89,14 @@ describe('Buttonmash CI', () => {
     '[useMeshcoreRuntime] connect error BLE peripheral ID required',
   ])('keeps missing-device wiring failures visible: %s', (message) => {
     expect(isIgnored(message)).toBe(false);
+  });
+
+  it('ignores headless AudioContext device errors', () => {
+    expect(
+      isIgnored(
+        'The AudioContext encountered an error from the audio device or the WebAudio renderer.',
+      ),
+    ).toBe(true);
   });
 
   it('lets the monkey reset a notification sound, and nothing else named Reset', () => {

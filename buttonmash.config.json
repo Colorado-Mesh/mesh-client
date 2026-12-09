@@ -39,7 +39,8 @@
       "controls\\.start\\(\\) should only be called after a component has mounted",
       "Cannot read properties of undefined \\(reading '_leaflet_pos'\\)",
       "\\[WebBluetooth\\] navigator\\.bluetooth is UNDEFINED!",
-      "Web Bluetooth is not available"
+      "Web Bluetooth is not available",
+      "The AudioContext encountered an error from the audio device or the WebAudio renderer"
     ]
   },
   "failOn": "high"
