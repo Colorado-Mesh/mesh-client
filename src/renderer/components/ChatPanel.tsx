@@ -193,6 +193,11 @@ import { useReachCheckCodePrefixes } from '../hooks/useReachCheckCodePrefixes';
 import { useReticulumDmPathProbe } from '../hooks/useReticulumDmPathProbe';
 import { useStarredMessages } from '../hooks/useStarredMessages';
 import { chatDmPeerMessageCounts } from '../lib/chatDmPeerIndex';
+import {
+  buildChatMessageKeyCounts,
+  diffNewChatMessages,
+  setActiveChatPanelProtocol,
+} from '../lib/chatInactiveNotifications';
 import { playMessageNotification } from '../lib/chatNotifications';
 import {
   dismissedDmTabsStorageKey,
@@ -248,6 +253,7 @@ import {
   type PendingMessageFocus,
   withFocusRowLoaded,
 } from '../lib/globalMessageSearch';
+import { isChatMessageSenderBlocked } from '../lib/loraBlocklist';
 import { triggerMecpAlert } from '../lib/mecp/mecpAlert';
 import { isMecpAlertThrottled } from '../lib/mecp/mecpAlertThrottle';
 import {
@@ -889,7 +895,7 @@ export interface ChatPanelProps {
     channel: number,
     destination?: number,
     replyRef?: number | string,
-  ) => string | undefined | Promise<string | undefined>;
+  ) => string | null | undefined | Promise<string | null | undefined>;
   /** Block composer submits while a protocol switch has not committed. The draft stays. */
   composerDisabled?: boolean;
   onReact: (glyph: string, replyId: number, channel: number) => Promise<void>;
@@ -1609,7 +1615,20 @@ function ChatPanel({
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [jumpDate, setJumpDate] = useState('');
 
-  const prevMessagesLengthRef = useRef(messages.length);
+  const prevMessagesKeysRef = useRef<Map<string, number> | null>(null);
+  const wasActiveForNotifRef = useRef(isActive);
+  const prevNotifScopeRef = useRef<{ protocol: MeshProtocol; identityId: IdentityId | null }>({
+    protocol,
+    identityId: identityId ?? null,
+  });
+
+  useEffect(() => {
+    if (!isActive) return;
+    setActiveChatPanelProtocol(protocol, true);
+    return () => {
+      setActiveChatPanelProtocol(protocol, false);
+    };
+  }, [isActive, protocol]);
 
   // Feature: per-conversation mute
   const [mutedViews, setMutedViews] = useConversationMutes(protocol);
@@ -1810,7 +1829,11 @@ function ChatPanel({
   }, [persistedLastRead, protocol]);
 
   const unreadSourceMessages = messagesForUnread ?? messages;
-  const prevUnreadSourceLengthRef = useRef(unreadSourceMessages.length);
+  const prevUnreadSourceKeysRef = useRef<Map<string, number> | null>(null);
+  const prevUnreadScopeRef = useRef<{ protocol: MeshProtocol; identityId: IdentityId | null }>({
+    protocol,
+    identityId: identityId ?? null,
+  });
   const messageAnnouncerRef = useRef<BatchedMessageAnnouncer | null>(null);
   const tRef = useRef(t);
   tRef.current = t;
@@ -2000,10 +2023,7 @@ function ChatPanel({
         }
       }
       for (const [nodeNum, unread] of dmUnreadCounts) {
-        if (
-          unread > 0 &&
-          (!dmOnlyChat || !isDismissedDmConversation(nodeNum, dismissedDmTabs, inferredDmTabs))
-        ) {
+        if (unread > 0 && !isDismissedDmConversation(nodeNum, dismissedDmTabs, inferredDmTabs)) {
           all.add(nodeNum);
         }
       }
@@ -2016,7 +2036,6 @@ function ChatPanel({
   }, [
     activeDmNode,
     dismissedDmTabs,
-    dmOnlyChat,
     dmUnreadCounts,
     inferredDmTabs,
     isOwnNode,
@@ -2443,7 +2462,7 @@ function ChatPanel({
       replyRef?: number | string,
       stillWanted?: () => Promise<boolean>,
     ) => {
-      let result: string | undefined;
+      let result: string | null | undefined;
       const send = async () => {
         // Asked after any flood-scope wait: the caller may no longer want this send.
         if (stillWanted && !(await stillWanted())) return;
@@ -2505,8 +2524,8 @@ function ChatPanel({
       setFilterSender(null);
       selectChannel(index, { focusComposer: false });
     },
-    sendOnChannel: (text, index, stillWanted) =>
-      outboxSendFn(text, index, undefined, undefined, stillWanted),
+    sendOnChannel: async (text, index, stillWanted) =>
+      (await outboxSendFn(text, index, undefined, undefined, stillWanted)) ?? undefined,
     api: window.electronAPI.reachCheck,
     getServerOrigin: getMeshcoreReachCheckServerUrl,
     saveServerOrigin: setMeshcoreReachCheckServerUrl,
@@ -2685,21 +2704,64 @@ function ChatPanel({
 
   // Sound notification: regular channel/DM tones for other views; MECP always (incl. open view).
   useEffect(() => {
-    const prevLen = prevMessagesLengthRef.current;
-    prevMessagesLengthRef.current = messages.length;
-    if (messages.length <= prevLen) return;
-    const newMsgs = messages.slice(prevLen);
+    const scopeId = identityId ?? null;
+    const scopeChanged =
+      prevNotifScopeRef.current.protocol !== protocol ||
+      prevNotifScopeRef.current.identityId !== scopeId;
+    if (prevMessagesKeysRef.current === null || scopeChanged) {
+      prevMessagesKeysRef.current = buildChatMessageKeyCounts(messages);
+      prevNotifScopeRef.current = { protocol, identityId: scopeId };
+      wasActiveForNotifRef.current = isActive;
+      return;
+    }
+    if (!isActive) {
+      wasActiveForNotifRef.current = false;
+      prevMessagesKeysRef.current = buildChatMessageKeyCounts(messages);
+      return;
+    }
+    if (!wasActiveForNotifRef.current) {
+      // Returning to Chat unfreezes messages that arrived while parked and were already notified
+      // by inactive watchers — sync the seen snapshot without replaying sounds.
+      wasActiveForNotifRef.current = true;
+      prevMessagesKeysRef.current = buildChatMessageKeyCounts(messages);
+      return;
+    }
+    const { newMessages: newMsgs, nextCounts } = diffNewChatMessages(
+      messages,
+      prevMessagesKeysRef.current,
+    );
+    prevMessagesKeysRef.current = nextCounts;
+    if (newMsgs.length === 0) return;
+
+    const globallyMuted = localStorage.getItem('mesh-client:notifMuted') === '1';
+    const isOwnOrLocalOutbound = (msg: ChatMessage): boolean =>
+      isOwnNode(msg.sender_id) ||
+      msg.status === 'sending' ||
+      msg.status === 'failed' ||
+      (protocol === 'meshcom' &&
+        msg.sender_id === 0 &&
+        typeof msg.sender_name === 'string' &&
+        msg.sender_name.trim().length > 0);
 
     // MECP: audible even when focused on the receiving conversation (0–1 mute-bypass inside).
-    if (isActive && !isAppWindowInactive()) {
+    let mecpAlerted = false;
+    if (!isAppWindowInactive()) {
       for (const msg of newMsgs) {
-        if (isOwnNode(msg.sender_id) || msg.isHistory) continue;
+        if (
+          isOwnOrLocalOutbound(msg) ||
+          msg.isHistory ||
+          msg.viaStoreForward ||
+          Boolean(msg.emoji)
+        ) {
+          continue;
+        }
         const mecp = tryParseMecp(msg.payload);
         if (mecp?.severity == null) continue;
         // The watcher owns throttle counting; this path only honors its block/throttle state.
         const mecpSenderId = String(msg.sender_id);
         if (
-          isMecpSenderBlocked(protocol, mecpSenderId) ||
+          isMecpSenderBlocked(protocol, mecpSenderId, msg.reticulum_sender_hash) ||
+          isChatMessageSenderBlocked(protocol, msg, myNodeNum) ||
           isMecpAlertThrottled(mecpBlockKey(protocol, mecpSenderId))
         ) {
           continue;
@@ -2719,16 +2781,22 @@ function ChatPanel({
           mutedViews,
           dedupeKey: `${protocol}:${dedupeId}`,
         });
+        if (
+          !mecp.isDrill &&
+          (mecp.severity <= 1 || (!globallyMuted && !mutedViews.has(msgViewKey)))
+        ) {
+          mecpAlerted = true;
+        }
       }
     }
 
-    if (localStorage.getItem('mesh-client:notifMuted') === '1') return;
+    if (mecpAlerted || globallyMuted) return;
     const gated = newMsgs.filter((msg) => {
-      if (isOwnNode(msg.sender_id) || msg.isHistory) return false;
+      if (isOwnOrLocalOutbound(msg) || msg.isHistory || msg.viaStoreForward) return false;
       const peer = resolveDmPeer(msg);
       const msgViewKey = peer != null ? `dm:${peer}` : `ch:${msg.channel}`;
       if (mutedViews.has(msgViewKey)) return false;
-      return isActive && msgViewKey !== viewKey && !isAppWindowInactive();
+      return msgViewKey !== viewKey && !isAppWindowInactive();
     });
     const type = pickAudibleNotificationType(
       gated,
@@ -2741,8 +2809,10 @@ function ChatPanel({
     if (type) playMessageNotification(type);
   }, [
     messages,
+    identityId,
     isActive,
     mutedViews,
+    myNodeNum,
     viewKey,
     isOwnNode,
     resolveDmPeer,
@@ -2778,12 +2848,22 @@ function ChatPanel({
 
   // Mark active view read when new inbound traffic arrives for the open conversation.
   useEffect(() => {
-    const prevLen = prevUnreadSourceLengthRef.current;
-    const newLen = unreadSourceMessages.length;
-    prevUnreadSourceLengthRef.current = newLen;
-    if (!isActive || isAppWindowInactive() || newLen <= prevLen) return;
+    const scopeId = identityId ?? null;
+    const scopeChanged =
+      prevUnreadScopeRef.current.protocol !== protocol ||
+      prevUnreadScopeRef.current.identityId !== scopeId;
+    if (prevUnreadSourceKeysRef.current === null || scopeChanged) {
+      prevUnreadSourceKeysRef.current = buildChatMessageKeyCounts(unreadSourceMessages);
+      prevUnreadScopeRef.current = { protocol, identityId: scopeId };
+      return;
+    }
+    const { newMessages: newMsgs, nextCounts } = diffNewChatMessages(
+      unreadSourceMessages,
+      prevUnreadSourceKeysRef.current,
+    );
+    prevUnreadSourceKeysRef.current = nextCounts;
+    if (!isActive || isAppWindowInactive() || newMsgs.length === 0) return;
 
-    const newMsgs = unreadSourceMessages.slice(prevLen);
     const inboundForView = newMsgs.filter((msg) => {
       if (isOwnNode(msg.sender_id)) return false;
       if (msg.isHistory) return false;
@@ -2835,6 +2915,7 @@ function ChatPanel({
     });
   }, [
     unreadSourceMessages,
+    identityId,
     isActive,
     viewKey,
     isOwnNode,
@@ -3087,6 +3168,7 @@ function ChatPanel({
 
   // Escape key handler
   useEffect(() => {
+    if (!isActive) return;
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         // Escape belongs to an open modal (a confirm, for one), not to the chat behind it:
@@ -3110,7 +3192,7 @@ function ChatPanel({
           closeWordFilter();
         } else if (showSearch) {
           closeSearch();
-        } else if (viewMode === 'dm') {
+        } else if (viewMode === 'dm' && !dmOnlyChat) {
           setViewMode('channels');
         }
       }
@@ -3120,6 +3202,8 @@ function ChatPanel({
       document.removeEventListener('keydown', handleEscape);
     };
   }, [
+    isActive,
+    dmOnlyChat,
     closeSearch,
     closeWordFilter,
     showSearch,
@@ -3138,7 +3222,7 @@ function ChatPanel({
 
   /** Live send for one chunk; resolves to the send id (Reticulum pending store id) when any. */
   const sendChunkForResult = useCallback(
-    async (text: string, opts?: ChatComposerSendOpts): Promise<string | undefined> => {
+    async (text: string, opts?: ChatComposerSendOpts): Promise<string | null | undefined> => {
       const sendChannel = channel;
       const destination = viewMode === 'dm' && activeDmNode != null ? activeDmNode : undefined;
       if (dmOnlyChat && destination == null) {
@@ -3154,7 +3238,7 @@ function ChatPanel({
         await onReact(text, opts.replyId, sendChannel);
         return undefined;
       }
-      let sendResult: string | undefined;
+      let sendResult: string | null | undefined;
       const doSend = async () => {
         sendResult = await Promise.resolve(
           onSend(text, sendChannel, destination, opts?.replyHash ?? opts?.replyId ?? undefined),
@@ -3274,7 +3358,7 @@ function ChatPanel({
   const closeDmTab = useCallback(
     (nodeNum: number) => {
       setOpenDmTabs((prev) => prev.filter((n) => n !== nodeNum));
-      if (inferredDmTabSet.has(nodeNum)) {
+      if (inferredDmTabSet.has(nodeNum) || (dmUnreadCounts.get(nodeNum) ?? 0) > 0) {
         const dmCount = inferredDmTabs.get(nodeNum) ?? 0;
         setDismissedDmTabs((prev) => ({ ...prev, [nodeNum]: dmCount }));
         const dmViewKey = `dm:${nodeNum}`;
@@ -3286,13 +3370,10 @@ function ChatPanel({
               ownNodeIdSet,
             );
           }
-          return (
-            (m.to === nodeNum && isOwnNode(m.sender_id)) ||
-            (m.sender_id === nodeNum && isOwnNode(m.to ?? 0))
-          );
+          return resolveDmPeer(m) === nodeNum;
         });
         const latest = latestChatReadMs(peerMessages);
-        if (dmOnlyChat && latest > 0) {
+        if (latest > 0) {
           setPersistedLastRead((prev) => mergeReadWatermarks(prev, [[dmViewKey, latest]]));
         }
       }
@@ -3309,12 +3390,13 @@ function ChatPanel({
     [
       activeDmNode,
       dmOnlyChat,
+      dmUnreadCounts,
       inferredDmTabSet,
       inferredDmTabs,
-      isOwnNode,
       ownNodeIdSet,
       protocol,
       regularMessages,
+      resolveDmPeer,
       visibleDmTabs,
     ],
   );
@@ -3490,27 +3572,107 @@ function ChatPanel({
   }, [activeDmNode, nodes, protocol]);
 
   const aiEnabled = useAiSummaryStore((s) => s.status?.enabled === true);
+  const wordFilterActiveForSummary =
+    !revealWordFiltered &&
+    wordFilterEnabled &&
+    wordFilterWords.length > 0 &&
+    !wordFilterDisabledConversations.has(wordFilterConversationKey);
   const summaryMessages = useMemo(
     () =>
       aiEnabled
-        ? viewMessages.map((m) => {
-            // MeshCom history merge keys on full from_call — prefer registry callsign over any
-            // short_name-style display (never collapse distinct calls to a 4-char prefix).
-            const meshcomSender =
-              protocol === 'meshcom'
-                ? meshcomCallForNodeId(m.sender_id) || m.sender_name || ''
-                : m.sender_name;
-            return {
-              at: m.timestamp,
-              // Catch up picks "since last read" lines by arrival, like the read mark, and skips the
-              // rows the unread counts skip.
-              order: chatSummaryOrderMs(m),
-              sender: meshcomSender.slice(0, 120),
-              body: m.payload,
-            };
-          })
+        ? viewMessages
+            .filter((m) => {
+              if (
+                wordFilterActiveForSummary &&
+                !isMecpMessage(m.payload) &&
+                messageMatchesWordFilter(m.payload, wordFilterWords)
+              ) {
+                return false;
+              }
+              if (isChatMessageSenderBlocked(protocol, m, myNodeNum)) return false;
+              if (
+                isMecpMessage(m.payload) &&
+                isMecpSenderBlocked(protocol, String(m.sender_id), m.reticulum_sender_hash)
+              ) {
+                return false;
+              }
+              return true;
+            })
+            .map((m) => {
+              // MeshCom history merge keys on full from_call — prefer registry callsign over any
+              // short_name-style display (never collapse distinct calls to a 4-char prefix).
+              const meshcomSender =
+                protocol === 'meshcom'
+                  ? meshcomCallForNodeId(m.sender_id) || m.sender_name || ''
+                  : m.sender_name;
+              return {
+                at: m.timestamp,
+                // Catch up picks "since last read" lines by arrival, like the read mark, and skips the
+                // rows the unread counts skip.
+                order: chatSummaryOrderMs(m),
+                sender: meshcomSender.slice(0, 120),
+                body: m.payload,
+              };
+            })
         : [],
-    [aiEnabled, protocol, viewMessages],
+    [aiEnabled, myNodeNum, protocol, viewMessages, wordFilterActiveForSummary, wordFilterWords],
+  );
+  const includeHistoryMessageForSummary = useCallback(
+    (message: { senderId?: number | null; sender: string; body: string }) => {
+      if (
+        viewMode === 'channels' &&
+        weatherHideInChannels &&
+        isWeatherPost({ sender_id: message.senderId ?? -1, payload: message.body }, weatherConfig)
+      ) {
+        return false;
+      }
+      if (
+        wordFilterActiveForSummary &&
+        !isMecpMessage(message.body) &&
+        messageMatchesWordFilter(message.body, wordFilterWords)
+      ) {
+        return false;
+      }
+      const historySenderId = message.senderId ?? 0;
+      const historyChannel = viewMode === 'dm' ? -1 : channel;
+      const historyReticulumHash =
+        protocol === 'reticulum' && viewMode === 'dm' && !isOwnNode(historySenderId)
+          ? (reticulumDmDestinationHash ?? undefined)
+          : undefined;
+      if (
+        isChatMessageSenderBlocked(
+          protocol,
+          {
+            sender_id: historySenderId,
+            sender_name: message.sender,
+            channel: historyChannel,
+            reticulum_sender_hash: historyReticulumHash,
+          },
+          myNodeNum,
+        )
+      ) {
+        return false;
+      }
+      if (
+        isMecpMessage(message.body) &&
+        isMecpSenderBlocked(protocol, String(historySenderId), historyReticulumHash)
+      ) {
+        return false;
+      }
+      return true;
+    },
+    [
+      channel,
+      isOwnNode,
+      myNodeNum,
+      protocol,
+      reticulumDmDestinationHash,
+      viewMode,
+      weatherConfig,
+      weatherHideInChannels,
+      wordFilterActiveForSummary,
+      wordFilterWords,
+    ],
   );
   const summary = useConversationSummary({
     key: `${identityId ?? protocol}:${protocol}:${viewKey}:${viewMode === 'channels' && (protocol === 'meshtastic' || protocol === 'meshcore') ? (getLiveChannelKey(protocol, channel) ?? '') : ''}`,
@@ -3518,14 +3680,7 @@ function ChatPanel({
     protocol,
     surface: viewMode === 'dm' ? 'dm' : 'channel',
     messages: summaryMessages,
-    includeHistoryMessage:
-      viewMode === 'channels' && weatherHideInChannels
-        ? (message) =>
-            !isWeatherPost(
-              { sender_id: message.senderId ?? -1, payload: message.body },
-              weatherConfig,
-            )
-        : undefined,
+    includeHistoryMessage: includeHistoryMessageForSummary,
     watermark: unreadDividerTimestamp || persistedLastRead[readKey] || 0,
     watermarkClock: 'arrival',
     available: viewMode === 'channels' || (viewMode === 'dm' && activeDmNode != null),

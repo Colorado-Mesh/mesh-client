@@ -1,5 +1,5 @@
 import type { AiEngine, AiFollowUpContextKind, AiSummaryMessage } from '@/shared/ai-types';
-import { AI_FOLLOW_UP_CONTEXT_MAX_CHARS } from '@/shared/ai-types';
+import { AI_FOLLOW_UP_CONTEXT_MAX_CHARS, AI_MAX_MESSAGES } from '@/shared/ai-types';
 import {
   countFollowUpQueryHits,
   FOLLOW_UP_FOCUS_HIT_MIN,
@@ -40,6 +40,9 @@ export function isFollowUpPasteMatch(question: string, body: string): boolean {
 /**
  * Keep newest messages until total body characters reach `maxChars`.
  * Always keeps at least the newest message when the input is non-empty.
+ * Count capping (`AI_MAX_MESSAGES`) is enforced in {@link selectFollowUpContext} and
+ * {@link selectRelevantMessages} so multi-pass summaries > 500 short messages are not
+ * marked truncated and on-device relevance search can still match older retained rows.
  */
 export function retainFollowUpMessages(
   messages: AiSummaryMessage[],
@@ -75,10 +78,10 @@ export interface FollowUpContextSelection {
  * Choose the source material sent with a follow-up.
  * - Raw retained transcript wins when present (needed for verbatim paste grounding).
  * - Digests are a fallback when only multi-pass digests were kept.
- * - Endpoint engines get the full retained transcript.
- * - On-device engines get a deterministic relevance subset, using the question
- *   plus either a quoted summary focus or the full summary (so "how?" can still
- *   find the bullet's subject).
+ * - Endpoint engines get the full retained transcript (capped at `AI_MAX_MESSAGES`).
+ * - On-device engines get a deterministic relevance subset (capped at `AI_MAX_MESSAGES`),
+ *   using the question plus either a quoted summary focus or the full summary (so "how?"
+ *   can still find the bullet's subject).
  */
 export function selectFollowUpContext(
   question: string,
@@ -88,27 +91,33 @@ export function selectFollowUpContext(
 ): FollowUpContextSelection {
   const all = context?.messages ?? [];
   if (all.length) {
-    if (engine !== 'os' && engine !== 'bundled')
+    if (engine !== 'os' && engine !== 'bundled') {
+      const capped = all.length > AI_MAX_MESSAGES ? all.slice(-AI_MAX_MESSAGES) : all;
       return {
-        messages: all,
+        messages: capped,
         contextKind: 'transcript',
-        limited: context?.limited ?? false,
+        limited: (context?.limited ?? false) || capped.length < all.length,
       };
+    }
     return {
       messages: selectRelevantMessages(question, summary, all),
       contextKind: 'transcript',
-      limited: context?.limited ?? false,
+      limited: (context?.limited ?? false) || all.length > AI_MAX_MESSAGES,
     };
   }
   if (context?.digests?.length) {
+    const cappedDigests =
+      context.digests.length > AI_MAX_MESSAGES
+        ? context.digests.slice(-AI_MAX_MESSAGES)
+        : context.digests;
     return {
-      messages: context.digests.map((body, index) => ({
+      messages: cappedDigests.map((body, index) => ({
         at: index + 1,
         sender: `Part ${index + 1}`,
         body,
       })),
       contextKind: 'digests',
-      limited: context.limited,
+      limited: context.limited || cappedDigests.length < context.digests.length,
     };
   }
   return { messages: [], contextKind: 'none', limited: true };
@@ -117,7 +126,7 @@ export function selectFollowUpContext(
 /**
  * Score messages by question (+ quoted focus or full summary) tokens, always
  * keep paste matches, focus/topic matches, and the newest 8, take the top `max`,
- * then return chronological unique rows.
+ * then return chronological unique rows (always capped at `AI_MAX_MESSAGES`).
  */
 export function selectRelevantMessages(
   question: string,
@@ -125,6 +134,7 @@ export function selectRelevantMessages(
   messages: AiSummaryMessage[],
   max = 24,
 ): AiSummaryMessage[] {
+  const effectiveMax = Math.min(Math.max(1, max), AI_MAX_MESSAGES);
   const { tokens: queryTokens, focusOnly } = followUpQueryTokens(question, summary);
   const questionTokens = new Set(followUpContentTokens(question));
   const summaryTokens = focusOnly ? new Set<string>() : new Set(followUpContentTokens(summary));
@@ -137,7 +147,9 @@ export function selectRelevantMessages(
   const topicMatches = messages.filter((message) =>
     isFollowUpQuestionTopicMatch(question, message),
   );
-  if (!queryTokens.size && !pasteMatches.length) return messages;
+  if (!queryTokens.size && !pasteMatches.length) {
+    return messages.length > effectiveMax ? messages.slice(-effectiveMax) : messages;
+  }
   const scored = messages.map((message, index) => {
     const sender = followUpMatchHaystack(message.sender);
     const body = followUpMatchHaystack(message.body);
@@ -170,26 +182,50 @@ export function selectRelevantMessages(
   );
   const top = scored
     .sort((a, b) => b.score - a.score || b.index - a.index)
-    .slice(0, max)
+    .slice(0, effectiveMax)
     .map((entry) => entry.message);
   const rankedTopic = [...topicMatches].sort((a, b) => {
     const scoreA = scoreByKey.get(messageKey(a)) ?? 0;
     const scoreB = scoreByKey.get(messageKey(b)) ?? 0;
     return scoreB - scoreA || b.at - a.at;
   });
+  const rankedFocus = [...focusMatches].sort((a, b) => {
+    const scoreA = scoreByKey.get(messageKey(a)) ?? 0;
+    const scoreB = scoreByKey.get(messageKey(b)) ?? 0;
+    return scoreB - scoreA || b.at - a.at;
+  });
+  const newestKeys = new Set(newest.map(messageKey));
+  const focusCap = Math.max(0, AI_MAX_MESSAGES - newestKeys.size);
   const byKey = new Map<string, AiSummaryMessage>();
-  // Paste/focus always; ranked topic then top fill remaining slots up to max.
-  for (const message of [...pasteMatches, ...focusMatches]) byKey.set(messageKey(message), message);
+  // Paste/focus always (bounded by AI_MAX_MESSAGES, reserving room for newest-8);
+  // ranked topic then top fill remaining slots up to effectiveMax.
+  for (const message of [...pasteMatches].reverse()) {
+    const key = messageKey(message);
+    if (byKey.has(key)) continue;
+    if (byKey.size >= AI_MAX_MESSAGES) break;
+    byKey.set(key, message);
+  }
+  for (const message of rankedFocus) {
+    const key = messageKey(message);
+    if (byKey.has(key)) continue;
+    const cap = newestKeys.has(key) ? AI_MAX_MESSAGES : focusCap;
+    if (byKey.size >= cap) continue;
+    byKey.set(key, message);
+  }
   for (const message of rankedTopic) {
     const key = messageKey(message);
-    if (byKey.has(key) || byKey.size >= max) continue;
+    if (byKey.has(key) || byKey.size >= effectiveMax) continue;
     byKey.set(key, message);
   }
   for (const message of top) {
     const key = messageKey(message);
-    if (byKey.has(key) || byKey.size >= max) continue;
+    if (byKey.has(key) || byKey.size >= effectiveMax) continue;
     byKey.set(key, message);
   }
-  for (const message of newest) byKey.set(messageKey(message), message);
+  for (const message of newest) {
+    const key = messageKey(message);
+    if (byKey.has(key) || byKey.size >= AI_MAX_MESSAGES) continue;
+    byKey.set(key, message);
+  }
   return [...byKey.values()].sort((a, b) => a.at - b.at);
 }

@@ -21,28 +21,62 @@ describe('lidLabelLanguage', () => {
 });
 
 describe('resolveLidDetection', () => {
-  it('returns null for empty or unsupported-only guesses', () => {
+  it('returns null for empty guesses and preserves unsupported-only detections (CHAT-35)', () => {
     expect(resolveLidDetection([])).toBeNull();
-    expect(resolveLidDetection([[0.9, '__label__eo']])).toBeNull();
+    expect(resolveLidDetection([[0.9, '__label__eo']])).toEqual({
+      language: 'eo',
+      confidence: 0.9,
+    });
+    expect(resolveLidDetection([[0.98, '__label__ar']])).toEqual({
+      language: 'ar',
+      confidence: 0.98,
+    });
   });
 
-  it('picks the highest-scoring supported language from top-k', () => {
+  it('does not promote a weaker supported runner-up when an unsupported language wins (CHAT-35)', () => {
+    expect(
+      resolveLidDetection([
+        [0.62, '__label__sv'],
+        [0.36, '__label__nl'],
+        [0.01, '__label__de'],
+      ]),
+    ).toEqual({ language: 'sv', confidence: 0.62 });
     expect(
       resolveLidDetection([
         [0.55, '__label__eo'],
         [0.4, '__label__es'],
         [0.05, '__label__pt'],
       ]),
-    ).toEqual({ language: 'es', confidence: LID_UNIQUE_SUPPORTED_CONFIDENCE });
+    ).toEqual({ language: 'eo', confidence: 0.55 });
   });
 
-  it('keeps raw confidence when absolute mass is too low', () => {
+  it('returns the dominant unsupported label instead of a tiny supported tail (CHAT-35)', () => {
     expect(
       resolveLidDetection([
         [0.98, '__label__eo'],
         [0.014, '__label__es'],
       ]),
-    ).toEqual({ language: 'es', confidence: 0.014 });
+    ).toEqual({ language: 'eo', confidence: 0.98 });
+  });
+
+  it('keeps raw confidence when supported winner mass is below LID_MIN_RAW_SCORE', () => {
+    expect(
+      resolveLidDetection([
+        [0.2, '__label__es'],
+        [0.15, '__label__eo'],
+      ]),
+    ).toEqual({ language: 'es', confidence: 0.2 });
+  });
+
+  it('refuses unique-winner promotion when an unsupported competitor is nearly tied (CHAT-35)', () => {
+    const detection = resolveLidDetection([
+      [0.4, '__label__nl'],
+      [0.38, '__label__sv'],
+      [0.01, '__label__de'],
+    ]);
+    expect(detection?.language).toBe('nl');
+    expect(detection?.confidence).toBeCloseTo(0.4 / (0.4 + 0.38));
+    expect(detection!.confidence).toBeLessThan(0.7);
   });
 
   it('coalesces unsupported Ibero-Romance aliases into Spanish confidence', () => {

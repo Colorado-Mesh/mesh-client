@@ -1,4 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  clearReticulumHashRegistry,
+  resolveReticulumDestinationHash,
+  reticulumHashToNodeId,
+} from '@/renderer/lib/reticulum/destHash';
+import { useReticulumIdentityActivityStore } from '@/renderer/stores/reticulumIdentityActivityStore';
+import { useReticulumPeerStore } from '@/renderer/stores/reticulumPeerStore';
 
 import {
   composeIncidentAck,
@@ -134,10 +142,78 @@ describe('resolveIncidentAckRoute', () => {
     expect(route.toNode).toBe(42);
   });
 
+  beforeEach(() => {
+    clearReticulumHashRegistry();
+    useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
+    useReticulumPeerStore.getState().clearPeers();
+  });
+
   it('defaults malformed channels to 0', () => {
     expect(resolveIncidentAckRoute(incident({ channel: 'x' }), 'meshtastic', never).channel).toBe(
       0,
     );
+  });
+
+  it('rejects non-uint32 and unroutable 32-hex RRC senders instead of producing garbage numeric toNode', () => {
+    const allDigit32Hex = '12345678901234567890123456789012';
+    const route = resolveIncidentAckRoute(
+      incident({
+        protocol: 'reticulum',
+        protocolsSeen: ['reticulum'],
+        senderId: allDigit32Hex,
+        channel: 'aabbccdd/#emcomm',
+      }),
+      'reticulum',
+      (p) => p === 'reticulum',
+    );
+    expect(route.toNode).toBeNull();
+
+    const hexNoLxmf = resolveIncidentAckRoute(
+      incident({
+        protocol: 'reticulum',
+        protocolsSeen: ['reticulum'],
+        senderId: 'a1b2c3d4e5f60718293a4b5c6d7e8f90',
+        channel: 'aabbccdd/#emcomm',
+      }),
+      'reticulum',
+      (p) => p === 'reticulum',
+    );
+    expect(hexNoLxmf.toNode).toBeNull();
+  });
+
+  it('resolves a 32-hex Reticulum identity hash to its known LXMF delivery uint32 node id', () => {
+    const identityHash = '11223344556677889900aabbccddeeff';
+    const lxmfHash = 'ffeeddccbbaa00998877665544332211';
+    useReticulumIdentityActivityStore.setState({
+      byDestination: new Map([
+        [
+          lxmfHash,
+          [
+            {
+              destination_hash: lxmfHash,
+              identity_hash: identityHash,
+              aspect: 'lxmf.delivery',
+              last_seen: 1000,
+              announce_count: 1,
+            },
+          ],
+        ],
+      ]),
+    });
+
+    const route = resolveIncidentAckRoute(
+      incident({
+        protocol: 'reticulum',
+        protocolsSeen: ['reticulum'],
+        senderId: identityHash,
+        channel: 'aabbccdd/#emcomm',
+      }),
+      'reticulum',
+      (p) => p === 'reticulum',
+    );
+    const expectedNodeId = reticulumHashToNodeId(lxmfHash);
+    expect(route.toNode).toBe(expectedNodeId);
+    expect(resolveReticulumDestinationHash(expectedNodeId)).toBe(lxmfHash);
   });
 });
 

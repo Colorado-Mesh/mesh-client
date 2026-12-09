@@ -726,6 +726,43 @@ describe('useMecpAlertWatcher', () => {
     onBlock();
     expect(useMecpBlockStore.getState().blocked['meshtastic:9']).toBeDefined();
   });
+
+  it('matches RRC 32-hex mecpBlockStore blocks against LXMF uint32 senders (S18 symmetry)', async () => {
+    const spamHash = 'abcdef0123456789abcdef0123456789';
+    const derivedNodeId = reticulumHashToNodeId(spamHash);
+    useMecpBlockStore.getState().block('reticulum', spamHash, 'Spammer');
+    const own = new Set<number>([1]);
+    const { rerender } = renderHook(
+      ({ messages }: { messages: MessageRecord[] }) => {
+        useMecpAlertWatcher(
+          { protocol: 'meshtastic', messages: [], ownNodeIds: own },
+          { protocol: 'meshcore', messages: [], ownNodeIds: own },
+          { protocol: 'reticulum', messages, ownNodeIds: own, ownSenderId: 1 },
+        );
+      },
+      { initialProps: { messages: [] as MessageRecord[] } },
+    );
+
+    rerender({
+      messages: [
+        msg({
+          id: 'rt-blocked-1',
+          from: derivedNodeId,
+          reticulumSenderHash: spamHash,
+          payload: 'MECP/0/M01 spoof',
+        }),
+      ],
+    });
+
+    await vi.waitFor(() => {
+      expect(appendReceived).toHaveBeenCalledWith(
+        expect.objectContaining({ messageId: 'rt-blocked-1', blocked: true }),
+      );
+    });
+    expect(triggerMecpAlert).not.toHaveBeenCalled();
+    expect(executeMecpRebroadcast).not.toHaveBeenCalled();
+    expect(Object.keys(useIncidentStore.getState().incidents)).toHaveLength(0);
+  });
 });
 
 describe('pruneMecpDedupSets', () => {

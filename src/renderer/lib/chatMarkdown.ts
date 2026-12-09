@@ -16,6 +16,23 @@ export type ChatMarkdownNode =
   | { type: 'link'; href: string; children: ChatMarkdownNode[] };
 
 const ESCAPE_HTML_RE = /[&<>"']/g;
+const WORD_CHAR_RE = /[\p{L}\p{N}_]/u;
+
+function findClosingUnderscore(input: string, from: number, marker: '_' | '__'): number {
+  let pos = from;
+  while (pos < input.length) {
+    const end = input.indexOf(marker, pos);
+    if (end === -1) return -1;
+    const afterIdx = end + marker.length;
+    const afterChar = afterIdx < input.length ? input[afterIdx] : '';
+    const precededByMarker = marker === '_' && input[end - 1] === '_';
+    if (!precededByMarker && afterChar !== '_' && (!afterChar || !WORD_CHAR_RE.test(afterChar))) {
+      return end;
+    }
+    pos = end + 1;
+  }
+  return -1;
+}
 const ESCAPE_MAP: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -78,18 +95,24 @@ function parseInline(input: string): ChatMarkdownNode[] {
 
     if ((input.startsWith('**', i) || input.startsWith('__', i)) && input.length > i + 2) {
       const marker = input.slice(i, i + 2);
-      const end = input.indexOf(marker, i + 2);
-      if (end !== -1) {
-        flushText();
-        nodes.push({ type: 'bold', children: parseInline(input.slice(i + 2, end)) });
-        i = end + 2;
-        continue;
+      const validStart = marker !== '__' || i === 0 || !WORD_CHAR_RE.test(input[i - 1]);
+      if (validStart) {
+        const end =
+          marker === '__'
+            ? findClosingUnderscore(input, i + 2, '__')
+            : input.indexOf(marker, i + 2);
+        if (end > i + 2) {
+          flushText();
+          nodes.push({ type: 'bold', children: parseInline(input.slice(i + 2, end)) });
+          i = end + 2;
+          continue;
+        }
       }
     }
 
     if (input.startsWith('~~', i) && input.length > i + 2) {
       const end = input.indexOf('~~', i + 2);
-      if (end !== -1) {
+      if (end > i + 2) {
         flushText();
         nodes.push({ type: 'strike', children: parseInline(input.slice(i + 2, end)) });
         i = end + 2;
@@ -103,12 +126,16 @@ function parseInline(input: string): ChatMarkdownNode[] {
       input.length > i + 1
     ) {
       const marker = input[i];
-      const end = input.indexOf(marker, i + 1);
-      if (end !== -1 && input[end + 1] !== marker) {
-        flushText();
-        nodes.push({ type: 'italic', children: parseInline(input.slice(i + 1, end)) });
-        i = end + 1;
-        continue;
+      const validStart = marker !== '_' || i === 0 || !WORD_CHAR_RE.test(input[i - 1]);
+      if (validStart) {
+        const end =
+          marker === '_' ? findClosingUnderscore(input, i + 1, '_') : input.indexOf(marker, i + 1);
+        if (end > i + 1 && input[end + 1] !== marker) {
+          flushText();
+          nodes.push({ type: 'italic', children: parseInline(input.slice(i + 1, end)) });
+          i = end + 1;
+          continue;
+        }
       }
     }
 

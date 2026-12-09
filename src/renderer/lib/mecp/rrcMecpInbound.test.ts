@@ -45,8 +45,10 @@ vi.mock('@/renderer/stores/incidentStore', () => ({
   },
 }));
 
+const blockedMecpKeys = new Set<string>();
 vi.mock('@/renderer/stores/mecpBlockStore', () => ({
-  isMecpSenderBlocked: () => false,
+  isMecpSenderBlocked: (p: string, id: string, alt?: string | null) =>
+    blockedMecpKeys.has(`${p}:${id}`) || (alt != null && blockedMecpKeys.has(`${p}:${alt}`)),
   mecpBlockKey: (p: string, id: string) => `${p}:${id}`,
   useMecpBlockStore: { getState: () => ({ block: vi.fn() }) },
 }));
@@ -55,6 +57,10 @@ vi.mock('@/renderer/lib/chatPanelProtocolStorage', () => ({
   loadMutedViews: () => new Set(),
 }));
 
+import { reticulumHashToNodeId } from '@/renderer/lib/reticulum/destHash';
+import { useBlockStore } from '@/renderer/stores/blockStore';
+
+import { triggerMecpAlert } from './mecpAlert';
 import { sendMecpRebroadcastOnProtocol } from './sendMecpRebroadcast';
 
 const HUB = '0123456789abcdef0123456789abcdef';
@@ -63,7 +69,10 @@ describe('handleRrcMecpInbound', () => {
   beforeEach(() => {
     clearRrcMecpInboundSeenForTests();
     clearMecpRebroadcastFingerprintsForTests();
+    blockedMecpKeys.clear();
+    useBlockStore.setState({ byProtocol: {} });
     vi.mocked(sendMecpRebroadcastOnProtocol).mockClear();
+    vi.mocked(triggerMecpAlert).mockClear();
     recordMecpAlertMock.mockClear();
     upsertFromMecpMock.mockClear();
     vi.stubGlobal('window', {
@@ -245,5 +254,61 @@ describe('handleRrcMecpInbound', () => {
       }),
     );
     expect(sendMecpRebroadcastOnProtocol).not.toHaveBeenCalled();
+  });
+
+  it('enforces full blockStore (S18) on RRC MECP: audits blocked:true without siren, incident, or rebroadcast', async () => {
+    const spamHash = 'deadbeef00112233deadbeef00112233';
+    useBlockStore.setState({
+      byProtocol: {
+        reticulum: {
+          identityId: 'rt-1',
+          hashes: new Set([spamHash]),
+          entries: [{ hash: spamHash, createdAt: 1 }],
+          loaded: true,
+        },
+      },
+    });
+    await handleRrcMecpInbound({
+      messageId: 'm-full-blocked',
+      body: 'MECP/0/M01',
+      room: '#emcomm',
+      hubDestHash: HUB,
+      senderHash: spamHash,
+      nickname: 'Spammer',
+      localIdentityHash: '11112222333344445555666677778888',
+    });
+    expect(triggerMecpAlert).not.toHaveBeenCalled();
+    expect(upsertFromMecpMock).not.toHaveBeenCalled();
+    expect(recordMecpAlertMock).not.toHaveBeenCalled();
+    expect(sendMecpRebroadcastOnProtocol).not.toHaveBeenCalled();
+    expect(window.electronAPI.mecp.appendReceived).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageId: 'm-full-blocked',
+        blocked: true,
+      }),
+    );
+  });
+
+  it('enforces LXMF uint32 mecpBlockStore keys against 32-hex RRC senders (S18)', async () => {
+    const spamHash = 'cafebabe00112233cafebabe00112233';
+    blockedMecpKeys.add(`reticulum:${reticulumHashToNodeId(spamHash)}`);
+    await handleRrcMecpInbound({
+      messageId: 'm-lxmf-blocked',
+      body: 'MECP/0/M01',
+      room: '#emcomm',
+      hubDestHash: HUB,
+      senderHash: spamHash,
+      nickname: 'Spammer',
+      localIdentityHash: '11112222333344445555666677778888',
+    });
+    expect(triggerMecpAlert).not.toHaveBeenCalled();
+    expect(upsertFromMecpMock).not.toHaveBeenCalled();
+    expect(sendMecpRebroadcastOnProtocol).not.toHaveBeenCalled();
+    expect(window.electronAPI.mecp.appendReceived).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageId: 'm-lxmf-blocked',
+        blocked: true,
+      }),
+    );
   });
 });

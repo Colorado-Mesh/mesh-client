@@ -204,4 +204,36 @@ describe('scheduledBroadcasts recurrence', () => {
     const due = firstDueAt({ interval: 'daily', timeOfDayMin: 9 * 60 }, from);
     expect(due).toBe(from);
   });
+
+  it('advancePastDue jumps past hourly slots overdue by 60 days and 1 year in O(1) (CHAT-23)', () => {
+    const rule = { interval: 'hourly' as const, timeOfDayMin: 15 };
+    const due = new Date(2024, 0, 1, 10, 15, 0, 0).getTime();
+    const after60Days = new Date(2024, 2, 1, 10, 20, 0, 0).getTime();
+    expect(advancePastDue(rule, due, after60Days)).toBe(
+      new Date(2024, 2, 1, 11, 15, 0, 0).getTime(),
+    );
+
+    const afterOneYear = new Date(2025, 0, 5, 14, 10, 0, 0).getTime();
+    expect(advancePastDue(rule, due, afterOneYear)).toBe(
+      new Date(2025, 0, 5, 14, 15, 0, 0).getTime(),
+    );
+  });
+
+  it('advancePastDue jumps past every4h slots overdue by 6 months (CHAT-23)', () => {
+    const rule = { interval: 'every4h' as const, timeOfDayMin: 6 * 60 };
+    const due = new Date(2024, 0, 1, 6, 0, 0, 0).getTime();
+    const afterSixMonths = new Date(2024, 6, 15, 11, 30, 0, 0).getTime();
+    expect(advancePastDue(rule, due, afterSixMonths)).toBe(
+      new Date(2024, 6, 15, 14, 0, 0, 0).getTime(),
+    );
+  });
+
+  it('advancePastDue preserves biweekly parity across long offline gaps even without anchorYmd (CHAT-23)', () => {
+    // Mon 2024-03-04 09:00 due -> 3 weeks later Mon 2024-03-25 10:00 (odd week from Mar 4)
+    // Next even-week Monday is Apr 1, 2024 09:00.
+    const rule = { interval: 'biweekly' as const, timeOfDayMin: 9 * 60, weekday: 1 };
+    const due = new Date(2024, 2, 4, 9, 0, 0, 0).getTime();
+    const now = new Date(2024, 2, 25, 10, 0, 0, 0).getTime();
+    expect(advancePastDue(rule, due, now)).toBe(new Date(2024, 3, 1, 9, 0, 0, 0).getTime());
+  });
 });

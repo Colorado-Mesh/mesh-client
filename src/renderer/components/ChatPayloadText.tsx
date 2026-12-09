@@ -27,6 +27,7 @@ import {
   meshcoreGiphyPageUrl,
   parseMeshcoreGifId,
 } from '@/renderer/lib/meshcoreGifWire';
+import { stripSarnegTag } from '@/renderer/lib/sarneg/codec';
 import { parseSignalReport } from '@/renderer/lib/signalReportParse';
 import { isLikelyDirectImageUrl } from '@/shared/chatDirectImageUrl';
 import { classifyRncpControlBody, stripRncpSentinels } from '@/shared/rncpRequestEnable';
@@ -353,7 +354,20 @@ export function ChatPayloadText({
     displayText = stripFirmwareBotRequestToken(displayText).body;
   }
   const segments = parseChatMentionSegments(displayText);
-  const urlSegments = segments.filter((seg) => seg.kind === 'url');
+  const sarnegTagged = stripSarnegTag(text).tagged;
+  const previewUrls = sarnegTagged
+    ? []
+    : Array.from(
+        new Set(
+          segments
+            .filter(
+              (seg): seg is Extract<typeof seg, { kind: 'url' | 'mdlink' }> =>
+                seg.kind === 'url' || seg.kind === 'mdlink',
+            )
+            .map((seg) => seg.url)
+            .filter((url) => isSafeChatUrl(url)),
+        ),
+      );
 
   return (
     <div>
@@ -371,6 +385,27 @@ export function ChatPayloadText({
                 @{highlightCaseInsensitive(seg.label, query)}
               </span>
             ) : null
+          ) : seg.kind === 'mdlink' ? (
+            isSafeChatUrl(seg.url) ? (
+              <a
+                key={`ml-${i}`}
+                href={seg.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-bright-green underline hover:brightness-110"
+                title={seg.url}
+              >
+                {renderChatMarkdownNodes(
+                  parseChatMarkdown(seg.label),
+                  `ml-${i}`,
+                  query.trim() ? (chunk) => highlightCaseInsensitive(chunk, query) : undefined,
+                )}
+              </a>
+            ) : (
+              <span key={`ml-${i}`} className="break-all whitespace-pre-wrap">
+                {highlightCaseInsensitive(`[${seg.label}](${seg.url})`, query)}
+              </span>
+            )
           ) : seg.kind === 'url' ? (
             isSafeChatUrl(seg.url) ? (
               <a
@@ -393,7 +428,7 @@ export function ChatPayloadText({
               {renderChatMarkdownNodes(
                 parseChatMarkdown(seg.text),
                 `t-${i}`,
-                query.trim() ? (text) => highlightCaseInsensitive(text, query) : undefined,
+                query.trim() ? (chunk) => highlightCaseInsensitive(chunk, query) : undefined,
               )}
             </span>
           ),
@@ -402,10 +437,10 @@ export function ChatPayloadText({
       {signalReport && <SignalReportChip report={signalReport} />}
       {firmwareBotReply && <FirmwareBotReplyCard reply={firmwareBotReply} />}
       {healthCheckCode && <HealthCheckCodeChip code={healthCheckCode} />}
-      {urlSegments.length > 0 && (
+      {previewUrls.length > 0 && (
         <div className="space-y-2">
-          {urlSegments.map((seg) => (
-            <HttpsLinkPreview key={seg.url} url={seg.url} onContentResize={onContentResize} />
+          {previewUrls.map((url) => (
+            <HttpsLinkPreview key={url} url={url} onContentResize={onContentResize} />
           ))}
         </div>
       )}

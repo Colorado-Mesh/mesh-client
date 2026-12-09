@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { AI_MAX_MESSAGES } from '@/shared/ai-types';
 import { followUpContentTokens, isFollowUpQuestionTopicMatch } from '@/shared/aiFollowUpFocus';
 
 import {
@@ -45,6 +46,17 @@ describe('retainFollowUpMessages', () => {
     ).toBeLessThanOrEqual(350 + 100);
     expect(retained.messages[0]?.at).toBeGreaterThan(1);
   });
+
+  it('retains short transcripts under 64k chars without falsely marking multi-pass summaries clipped (CHAT-31)', () => {
+    const shortMessages = Array.from({ length: AI_MAX_MESSAGES + 1 }, (_, index) => ({
+      at: index + 1,
+      sender: `N${index}`,
+      body: `msg ${index}`,
+    }));
+    const retained = retainFollowUpMessages(shortMessages);
+    expect(retained.clipped).toBe(false);
+    expect(retained.messages).toHaveLength(AI_MAX_MESSAGES + 1);
+  });
 });
 
 describe('selectFollowUpContext', () => {
@@ -89,6 +101,49 @@ describe('selectFollowUpContext', () => {
       limited: true,
     });
   });
+
+  it.each(['local', 'remote', 'os', 'bundled'] as const)(
+    'caps follow-up context to <= AI_MAX_MESSAGES on %s engine for stopword queries and oversized transcripts (CHAT-31)',
+    (engine) => {
+      const many = Array.from({ length: 700 }, (_, index) => ({
+        at: index + 1,
+        sender: `Node${index}`,
+        body: `short ping ${index}`,
+      }));
+      const selected = selectFollowUpContext(
+        'who?',
+        '',
+        { messages: many, limited: false },
+        engine,
+      );
+      expect(selected.contextKind).toBe('transcript');
+      expect(selected.messages.length).toBeLessThanOrEqual(AI_MAX_MESSAGES);
+      expect(selected.limited).toBe(true);
+      expect(selected.messages.at(-1)?.at).toBe(700);
+    },
+  );
+
+  it.each(['os', 'bundled'] as const)(
+    'caps >500 focus matches to <= AI_MAX_MESSAGES on %s engine (CHAT-31)',
+    (engine) => {
+      const bullet = 'Nodes keep flooding the mesh with location telemetry.';
+      const focusSummary = `One-offs:\n* ${bullet}`;
+      const manyFocus = Array.from({ length: 650 }, (_, index) => ({
+        at: index + 1,
+        sender: `Tracker${index}`,
+        body: `Nodes flooding mesh location telemetry update ${index}.`,
+      }));
+      const selected = selectFollowUpContext(
+        `expand on "* ${bullet}"`,
+        focusSummary,
+        { messages: manyFocus, limited: false },
+        engine,
+      );
+      expect(selected.messages.length).toBeLessThanOrEqual(AI_MAX_MESSAGES);
+      expect(selected.limited).toBe(true);
+      expect(selected.messages.at(-1)?.at).toBe(650);
+    },
+  );
 });
 
 const multiTopicSummary = `**Conversations**

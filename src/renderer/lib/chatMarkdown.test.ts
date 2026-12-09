@@ -36,6 +36,17 @@ describe('parseChatMarkdown', () => {
     const nodes = parseChatMarkdown('[x](javascript:alert(1))');
     expect(nodes.every((n) => n.type === 'text')).toBe(true);
   });
+
+  it('keeps mid-word underscores literal while italicizing boundary-delimited _text_', () => {
+    const literal = parseChatMarkdown('foo_bar_baz mesh_client_v2');
+    expect(literal).toEqual([{ type: 'text', value: 'foo_bar_baz mesh_client_v2' }]);
+
+    const italic = parseChatMarkdown('hello _italic_ and (_foo_bar_)');
+    expect(italic.filter((n) => n.type === 'italic')).toEqual([
+      { type: 'italic', children: [{ type: 'text', value: 'italic' }] },
+      { type: 'italic', children: [{ type: 'text', value: 'foo_bar' }] },
+    ]);
+  });
 });
 
 describe('renderChatMarkdownNodes XSS', () => {

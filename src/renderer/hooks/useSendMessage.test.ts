@@ -1404,6 +1404,40 @@ describe('useSendMessage', () => {
     );
     saveReticulum.mockRestore();
   });
+
+  it('preserves null return for orphan Reticulum DM with no known peer hash', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const saveReticulum = vi
+      .spyOn(window.electronAPI.db, 'saveReticulumMessage')
+      .mockResolvedValue(undefined);
+    try {
+      registerReticulumSession({
+        connect: vi.fn(),
+        connectAutomatic: vi.fn(),
+        disconnect: vi.fn(),
+        finalizeDriverDisconnect: vi.fn(),
+        selfNodeId: 0xabcd,
+        getFullNodeLabel: () => 'Self',
+        sendMessage: vi.fn().mockResolvedValue(undefined),
+      } satisfies ReticulumSessionApi);
+      registerReticulumDestinationHash(0xabcd, 'cc'.repeat(16));
+      addIdentity({
+        id: ID_RT,
+        protocol: reticulumProtocol,
+        signature: 'sig-rt',
+        transports: [],
+        createdAt: 1,
+        lastSeenAt: 1,
+      });
+
+      const { result } = renderHook(() => useSendMessage(ID_RT));
+      const sendResult = result.current('hello orphan', 0, 0x9999);
+      expect(sendResult).toBeNull();
+    } finally {
+      saveReticulum.mockRestore();
+      warn.mockRestore();
+    }
+  });
 });
 
 describe('own MeshCore sends save their receipt', () => {

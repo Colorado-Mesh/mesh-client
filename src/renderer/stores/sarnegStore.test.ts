@@ -201,4 +201,122 @@ describe('sarnegStore', () => {
     const at = Date.UTC(2026, 11, 1, 12);
     expect(useSarnegStore.getState().wordForTimestamp(at)).toBe('QZWMXTRKVJ');
   });
+
+  it('CHAT-15: hydrate never publishes expired secrets to subscribers before burning', async () => {
+    const observedWords: (string | null)[] = [];
+    const unsub = useSarnegStore.subscribe((s) => {
+      observedWords.push(s.primaryWord);
+    });
+    try {
+      getCachedSecureSecret.mockReturnValue(
+        JSON.stringify({
+          primary: 'BLACKHORSE',
+          dated: [],
+          burnDate: '2000-01-01',
+          keepGridZoneInClear: false,
+          sendWithoutTag: false,
+          decodeUnmarked: false,
+          sardot: null,
+          dayNumber: null,
+          dayLetter: null,
+        }),
+      );
+      await useSarnegStore.getState().hydrate();
+      expect(observedWords).not.toContain('BLACKHORSE');
+      expect(useSarnegStore.getState().primaryWord).toBeNull();
+      expect(removeSecureSecret).toHaveBeenCalledWith(SARNEG_BUNDLE_SECRET_KEY);
+    } finally {
+      unsub();
+    }
+  });
+
+  it('CHAT-15: enforces burnDate across sleep/wake in wordForNow, exportShare, setOptions, importShare, and powerResume/visibility', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-06-01T12:00:00.000Z'));
+      const resumeHolder: { cb: (() => void) | null } = { cb: null };
+      const prevElectron = window.electronAPI;
+      window.electronAPI = {
+        ...prevElectron,
+        onPowerResume: vi.fn((cb: () => void) => {
+          resumeHolder.cb = cb;
+          return () => {
+            resumeHolder.cb = null;
+          };
+        }),
+      };
+
+      try {
+        getCachedSecureSecret.mockReturnValue(
+          JSON.stringify({
+            primary: 'BLACKHORSE',
+            dated: [],
+            burnDate: '2026-06-01',
+            keepGridZoneInClear: false,
+            sendWithoutTag: false,
+            decodeUnmarked: false,
+            sardot: null,
+            dayNumber: null,
+            dayLetter: null,
+          }),
+        );
+        await useSarnegStore.getState().hydrate();
+        expect(useSarnegStore.getState().wordForNow()).toBe('BLACKHORSE');
+        expect(useSarnegStore.getState().exportShare()).toBe('SARNEG1:BLACKHORSE');
+
+        // Simulate laptop sleep across UTC midnight past burnDate WITHOUT firing setTimeout.
+        vi.setSystemTime(new Date('2026-06-03T08:00:00.000Z'));
+
+        // wordForNow & exportShare immediately return null and schedule forgetAll.
+        expect(useSarnegStore.getState().wordForNow()).toBeNull();
+        expect(useSarnegStore.getState().exportShare()).toBeNull();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(useSarnegStore.getState().primaryWord).toBeNull();
+        expect(removeSecureSecret).toHaveBeenCalled();
+
+        // Re-seed expired state and verify onPowerResume triggers burn.
+        removeSecureSecret.mockClear();
+        useSarnegStore.setState({
+          primaryWord: 'BLACKHORSE',
+          burnDate: '2026-06-01',
+          hydrated: true,
+        });
+        expect(resumeHolder.cb).not.toBeNull();
+        resumeHolder.cb?.();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(useSarnegStore.getState().primaryWord).toBeNull();
+        expect(removeSecureSecret).toHaveBeenCalled();
+
+        // Re-seed expired state and verify setOptions burns instead of throwing.
+        removeSecureSecret.mockClear();
+        useSarnegStore.setState({
+          primaryWord: 'BLACKHORSE',
+          burnDate: '2026-06-01',
+          hydrated: true,
+        });
+        await expect(
+          useSarnegStore.getState().setOptions({ sendWithoutTag: true }),
+        ).resolves.toBeUndefined();
+        expect(useSarnegStore.getState().primaryWord).toBeNull();
+
+        // Re-seed expired state and verify importShare replaces cleanly and clears expired burnDate.
+        useSarnegStore.setState({
+          primaryWord: 'BLACKHORSE',
+          burnDate: '2026-06-01',
+          hydrated: true,
+        });
+        const imported = await useSarnegStore.getState().importShare('SARNEG1:AFTERSHOCK');
+        expect(imported).toEqual({ ok: true, persistent: true });
+        expect(useSarnegStore.getState().primaryWord).toBe('AFTERSHOCK');
+        expect(useSarnegStore.getState().burnDate).toBeNull();
+        // Subsequent UTC refresh must NOT wipe the newly imported bundle.
+        await useSarnegStore.getState().refreshSarnegUtcDay();
+        expect(useSarnegStore.getState().primaryWord).toBe('AFTERSHOCK');
+      } finally {
+        window.electronAPI = prevElectron;
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -73,7 +73,7 @@ export interface RrcHubRoomState {
 }
 
 export interface DeliverDeps {
-  sendChat: (identityId: IdentityId, request: ChatSendRequest) => string | undefined;
+  sendChat: (identityId: IdentityId, request: ChatSendRequest) => string | null | undefined;
   waitForSettlement: (
     identityId: IdentityId,
     messageId: string,
@@ -203,7 +203,7 @@ async function sendChannel(
   if (countMessageWireBytes(text) > limit) return fail('text-too-long');
 
   const request: ChatSendRequest = { text, channelIndex: resolved.channelIndex };
-  const send = (): string | undefined => deps.sendChat(identityId, request);
+  const send = (): string | null | undefined => deps.sendChat(identityId, request);
   const messageId = isMeshtastic ? await withMeshtasticTextSendPacing(send) : send();
   if (messageId == null) return fail('send-failed');
 

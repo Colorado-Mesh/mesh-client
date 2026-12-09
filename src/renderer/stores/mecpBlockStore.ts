@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { createDurableRendererSetting } from '@/renderer/lib/durableRendererSetting';
+import { reticulumHashToNodeId } from '@/renderer/lib/reticulum/destHash';
 import { isMeshProtocol, type MeshProtocol } from '@/shared/meshProtocol';
 import { DURABLE_RENDERER_STORAGE_KEYS } from '@/shared/rendererOrigin';
 
@@ -119,7 +120,41 @@ export async function hydrateMecpBlockedSenders(settings: Record<string, string>
   });
 }
 
-/** Non-React lookup for the watcher / ChatPanel alert paths. */
-export function isMecpSenderBlocked(protocol: MeshProtocol, senderId: string): boolean {
-  return Object.hasOwn(useMecpBlockStore.getState().blocked, mecpBlockKey(protocol, senderId));
+const RETICULUM_HASH_32_HEX_RE = /^[0-9a-f]{32}$/i;
+
+/**
+ * Non-React lookup for the watcher / ChatPanel / RRC / ACK paths.
+ * On Reticulum, cross-matches 32-hex RRC/LXMF hashes and their derived uint32 node IDs so
+ * blocking a sender on either LXMF or RRC blocks both surfaces symmetrically.
+ */
+export function isMecpSenderBlocked(
+  protocol: MeshProtocol,
+  senderId: string,
+  altSenderId?: string | null,
+): boolean {
+  const blocked = useMecpBlockStore.getState().blocked;
+  if (Object.hasOwn(blocked, mecpBlockKey(protocol, senderId))) return true;
+  if (altSenderId) {
+    const trimmedAlt = altSenderId.trim().toLowerCase();
+    if (trimmedAlt && Object.hasOwn(blocked, mecpBlockKey(protocol, trimmedAlt))) return true;
+  }
+  if (protocol !== 'reticulum') return false;
+  const normalized = senderId.trim().toLowerCase();
+  if (normalized && Object.hasOwn(blocked, mecpBlockKey('reticulum', normalized))) return true;
+  if (RETICULUM_HASH_32_HEX_RE.test(normalized)) {
+    const derived = String(reticulumHashToNodeId(normalized));
+    if (Object.hasOwn(blocked, mecpBlockKey('reticulum', derived))) return true;
+  } else if (/^\d+$/.test(normalized)) {
+    const numeric = Number(normalized);
+    if (Number.isSafeInteger(numeric) && numeric >= 0 && numeric <= 0xffffffff) {
+      for (const entry of Object.values(blocked)) {
+        if (entry.protocol !== 'reticulum') continue;
+        const entryId = entry.senderId.trim().toLowerCase();
+        if (RETICULUM_HASH_32_HEX_RE.test(entryId) && reticulumHashToNodeId(entryId) === numeric) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
 }

@@ -6,28 +6,34 @@
 export type ChatMentionSegment =
   | { kind: 'text'; text: string }
   | { kind: 'mention'; label: string }
-  | { kind: 'url'; url: string };
+  | { kind: 'url'; url: string }
+  | { kind: 'mdlink'; label: string; url: string };
 
 const BRACKET_MENTION = /@\[([^\]]*)\]/gu;
-const URL_PATTERN = /https?:\/\/[^\s<>"{}|\\^`[\]]+/gu;
+const URL_OR_MDLINK =
+  /\[([^\]\n]+)\]\((https?:\/\/[^\s)<>"{}|\\^`[\]]+)\)|https?:\/\/[^\s<>"{}|\\^`[\]]+/gu;
 const TRAILING_PUNCT = /[.,!?;:'"()]+$/;
 
 function splitByUrls(text: string): ChatMentionSegment[] {
   const out: ChatMentionSegment[] = [];
   let last = 0;
-  URL_PATTERN.lastIndex = 0;
+  URL_OR_MDLINK.lastIndex = 0;
   let m: RegExpExecArray | null;
-  while ((m = URL_PATTERN.exec(text)) !== null) {
+  while ((m = URL_OR_MDLINK.exec(text)) !== null) {
     if (m.index > last) {
       out.push({ kind: 'text', text: text.slice(last, m.index) });
     }
-    const raw = m[0];
-    const url = raw.replace(TRAILING_PUNCT, '');
-    out.push({ kind: 'url', url });
-    if (raw.length > url.length) {
-      out.push({ kind: 'text', text: raw.slice(url.length) });
+    if (m[1] && m[2]) {
+      out.push({ kind: 'mdlink', label: m[1], url: m[2] });
+    } else {
+      const raw = m[0];
+      const url = raw.replace(TRAILING_PUNCT, '');
+      out.push({ kind: 'url', url });
+      if (raw.length > url.length) {
+        out.push({ kind: 'text', text: raw.slice(url.length) });
+      }
     }
-    last = m.index + raw.length;
+    last = m.index + m[0].length;
   }
   if (last < text.length) {
     out.push({ kind: 'text', text: text.slice(last) });

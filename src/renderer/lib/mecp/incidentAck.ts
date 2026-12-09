@@ -1,5 +1,11 @@
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { useReticulumPeerStore } from '../../stores/reticulumPeerStore';
+import { registerReticulumDestinationHash, reticulumHashToNodeId } from '../reticulum/destHash';
+import {
+  findLxmfDeliveryHashForIdentity,
+  resolveReticulumChatLxmfDestination,
+} from '../reticulum/resolveReticulumChatLxmfDest';
 import type { EmergencyIncident } from './incidentTypes';
 import { composeBeaconAck, composeGeneralAck } from './mecpAck';
 
@@ -35,12 +41,55 @@ function parseChannel(channel: string | null): number {
   return Number.isInteger(n) && n >= 0 ? n : 0;
 }
 
-/** Last relay sender id that parses as a finite node number (e.g. Reticulum dest). */
+const UINT32_DECIMAL_RE = /^\d+$/;
+const RETICULUM_HASH_32_HEX_RE = /^[0-9a-f]{32}$/i;
+
+/** True when `value` is a finite uint32 node ID eligible for DM routing and chat_outbox retries. */
+export function isFiniteUint32NodeId(value: unknown): value is number {
+  return (
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 0xffffffff
+  );
+}
+
+/** Parse a strict decimal uint32 node ID (rejects 32-hex hashes, floats, and out-of-range ids). */
+function parseFiniteUint32NodeId(raw: string | undefined): number | null {
+  if (raw == null) return null;
+  const trimmed = raw.trim();
+  if (!UINT32_DECIMAL_RE.test(trimmed)) return null;
+  const n = Number(trimmed);
+  return isFiniteUint32NodeId(n) ? n : null;
+}
+
+/**
+ * Resolve a DM-only Reticulum sender ID to a finite uint32 node ID.
+ * For 32-hex Reticulum hashes (e.g. RRC sender identities), only bind a finite uint32 when a
+ * known LXMF delivery destination exists so callers can route over Reticulum direct/propagation
+ * without enqueueing an immortal `toNode: null` row into `chat_outbox`.
+ */
+function resolveReticulumDmToNode(rawSenderId: string | undefined): number | null {
+  const numeric = parseFiniteUint32NodeId(rawSenderId);
+  if (numeric != null) return numeric;
+  if (rawSenderId == null) return null;
+  const trimmed = rawSenderId.trim().toLowerCase();
+  if (!RETICULUM_HASH_32_HEX_RE.test(trimmed)) return null;
+  const lxmfFromIdentity = findLxmfDeliveryHashForIdentity(trimmed);
+  let resolvedHash: string | null = lxmfFromIdentity;
+  if (resolvedHash == null && useReticulumPeerStore.getState().getPeer(trimmed) != null) {
+    const resolved = resolveReticulumChatLxmfDestination(trimmed);
+    resolvedHash = resolved.status === 'ok' ? resolved.hash : null;
+  }
+  if (!resolvedHash) return null;
+  const nodeId = reticulumHashToNodeId(resolvedHash);
+  registerReticulumDestinationHash(nodeId, resolvedHash);
+  return nodeId;
+}
+
+/** Last relay sender id that parses as a finite uint32 node number (or known Reticulum LXMF hash). */
 function pickRelayDmToNode(relaySenderIds: readonly string[] | undefined): number | null {
   if (relaySenderIds == null || relaySenderIds.length === 0) return null;
   for (let i = relaySenderIds.length - 1; i >= 0; i--) {
-    const n = Number(relaySenderIds[i]);
-    if (Number.isFinite(n)) return n;
+    const n = resolveReticulumDmToNode(relaySenderIds[i]);
+    if (n != null) return n;
   }
   return null;
 }
@@ -76,8 +125,7 @@ export function resolveIncidentAckRoute(
   const channel = protocol === originProtocol ? parseChannel(incident.channel) : 0;
   let toNode: number | null = null;
   if (isDmOnly(protocol)) {
-    const sender = Number(incident.senderId);
-    toNode = Number.isFinite(sender) ? sender : null;
+    toNode = resolveReticulumDmToNode(incident.senderId);
   }
   return { protocol, channel, toNode, viaActiveProtocol };
 }

@@ -49,4 +49,39 @@ describe('ChatPayloadText markdown', () => {
     expect(container.querySelector('strong')).toBeTruthy();
     expect(container.querySelector('mark')?.textContent).toBe('world');
   });
+
+  it('renders [label](https://...) markdown links alongside bare URLs without stray brackets', () => {
+    const { container } = render(
+      <ChatPayloadText
+        text="See [Mesh Docs](https://example.com/docs) and https://example.org/status"
+        query=""
+      />,
+    );
+    const anchors = Array.from(container.querySelectorAll('a'));
+    expect(anchors).toHaveLength(2);
+    expect(anchors[0]?.textContent).toBe('Mesh Docs');
+    expect(anchors[0]?.getAttribute('href')).toBe('https://example.com/docs');
+    expect(anchors[1]?.textContent).toBe('https://example.org/status');
+    expect(anchors[1]?.getAttribute('href')).toBe('https://example.org/status');
+    expect(container.textContent).not.toContain('[Mesh Docs](');
+    expect(container.textContent).not.toContain(')');
+  });
+
+  it('does not italicize mid-word underscores inside ChatPayloadText', () => {
+    const { container } = render(<ChatPayloadText text="check mesh_client_v2 status" query="" />);
+    expect(container.querySelector('em')).toBeNull();
+    expect(container.textContent).toContain('mesh_client_v2');
+  });
+
+  it('suppresses automatic HTTPS link preview fetches on [SARNEG] messages', () => {
+    const fetchMock = vi.mocked(window.electronAPI.chat.linkPreview.fetch);
+    fetchMock.mockClear();
+    render(
+      <ChatPayloadText
+        text="[SARNEG] KB.BLH, -LBH.CGBH https://www.openstreetmap.org/?mlat=KB.BLH&mlon=-LBH.CGBH"
+        query=""
+      />,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

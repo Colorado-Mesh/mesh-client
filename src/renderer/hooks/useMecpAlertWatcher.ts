@@ -153,7 +153,10 @@ function seedIncidentFromHistory(slice: MecpWatcherProtocolSlice, msg: MessageRe
     }
     return;
   }
-  if (isMecpSenderBlocked(slice.protocol, String(msg.from)) || isFullyBlockedRecord(slice, msg)) {
+  if (
+    isMecpSenderBlocked(slice.protocol, String(msg.from), msg.reticulumSenderHash) ||
+    isFullyBlockedRecord(slice, msg)
+  ) {
     return;
   }
   upsertIncidentFromMessage(slice, msg, { fromSeed: true });
@@ -286,7 +289,8 @@ async function processNewMessages(
     const senderLabel = msg.senderName ?? senderId;
     // Blocked senders are audited only: no incident, alert, or rebroadcast.
     const blocked =
-      isMecpSenderBlocked(slice.protocol, senderId) || isFullyBlockedRecord(slice, msg);
+      isMecpSenderBlocked(slice.protocol, senderId, msg.reticulumSenderHash) ||
+      isFullyBlockedRecord(slice, msg);
 
     // Claim before any await so concurrent effect runs cannot double-process.
     inFlight.add(key);

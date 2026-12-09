@@ -94,7 +94,23 @@ export function SarnegSettingsSection({
   const burnTouchedRef = useRef(false);
 
   useEffect(() => {
-    if (!hydrated) void hydrate();
+    if (!hydrated) {
+      void hydrate();
+    } else {
+      void useSarnegStore.getState().refreshSarnegUtcDay();
+    }
+    const syncNow = () => {
+      setNowMs(Date.now());
+    };
+    const onVisibility = () => {
+      if (!document.hidden) syncNow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', syncNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', syncNow);
+    };
   }, [hydrate, hydrated]);
 
   useEffect(() => {
