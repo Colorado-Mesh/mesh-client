@@ -257,4 +257,36 @@ describe('ensureMlxHelper', () => {
     expect(runCommand.mock.calls[1]?.[0]).toBe('swift');
     expect(runCommand.mock.calls[1]?.[1]).toEqual([...MLX_SWIFT_BUILD_ARGS]);
   });
+
+  it('sanitizes control characters from build stderr before warning', async () => {
+    root = mkdtempSync(path.join(os.tmpdir(), 'mesh-mlx-ensure-'));
+    const apps = path.join(root, 'Apps');
+    seedXcodeDeveloper(apps);
+    mkdirSync(path.join(root, 'pkg'), { recursive: true });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const runCommand = vi
+      .fn<EnsureMlxCommand>()
+      .mockResolvedValueOnce({ stdout: 'Apple metal version', stderr: '' })
+      .mockRejectedValueOnce(
+        Object.assign(new Error('swift build failed'), {
+          stderr: 'compile error\r\nFORGED LOG LINE',
+        }),
+      );
+    const result = await ensureMlxHelper({
+      userBinary: path.join(root, 'user', 'mesh-ai-mlx'),
+      bundledCandidates: [],
+      mlxPackageRoot: path.join(root, 'pkg'),
+      platform: 'darwin',
+      arch: 'arm64',
+      applicationsDir: apps,
+      runCommand,
+    });
+    expect(result.reason).toBe('buildFailed');
+    expect(warn).toHaveBeenCalledWith(
+      'mcL0004 [ensureMlxHelper] Metal helper unavailable',
+      'buildFailed',
+      expect.any(String),
+    );
+    expect(String(warn.mock.calls[0]?.[2] ?? '')).not.toMatch(/[\r\n]/);
+  });
 });

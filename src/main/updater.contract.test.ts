@@ -6,7 +6,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getCheckNowFromMenu, initUpdater } from './updater';
+import { getCheckNowFromMenu, initUpdater, resetUpdaterForTest } from './updater';
 
 const PACKAGE_JSON = JSON.parse(
   readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf-8'),
@@ -70,9 +70,12 @@ vi.mock('electron', () => ({
     },
   },
   ipcMain: {
-    handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => {
+    handle: vi.fn((channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => {
+      if (harness.ipcHandlers.has(channel)) {
+        throw new Error(`Attempted to register a second handler for '${channel}'`);
+      }
       harness.ipcHandlers.set(channel, fn);
-    },
+    }),
   },
   shell: {
     openExternal: (url: string) => harness.openExternal(url),
@@ -100,6 +103,7 @@ const REAL_PLATFORM = process.platform;
 const win = {
   isDestroyed: () => false,
   webContents: {
+    isDestroyed: () => false,
     // updater.ts always forwards a payload slot; drop it when it is just undefined.
     send: (channel: string, ...rest: unknown[]) =>
       rest.length === 1 && rest[0] === undefined
@@ -136,6 +140,9 @@ async function flushMicrotasks(): Promise<void> {
 }
 
 function setup(platform: 'darwin' | 'win32' | 'linux' = 'darwin'): void {
+  resetUpdaterForTest();
+  harness.ipcHandlers.clear();
+  harness.listeners.clear();
   setPlatform(platform);
   Reflect.deleteProperty(cjsRequire.cache, ELECTRON_UPDATER_PATH);
   if (harness.electronUpdaterMissing) {
@@ -170,6 +177,7 @@ function handler(channel: string): (event: unknown, ...args: unknown[]) => unkno
 }
 
 beforeEach(() => {
+  resetUpdaterForTest();
   harness.listeners.clear();
   harness.ipcHandlers.clear();
   harness.send.mockReset();
@@ -449,6 +457,47 @@ describe('updater behavior (electron-updater path)', () => {
     expect(harness.openExternal).toHaveBeenCalledWith(
       'https://github.com/Colorado-Mesh/mesh-client/releases',
     );
+  });
+
+  it('ignores duplicate initUpdater calls across window recreate and forwards events to the replacement window', () => {
+    const sendA = vi.fn();
+    const sendB = vi.fn();
+    let currentWin: BrowserWindow = {
+      isDestroyed: () => false,
+      webContents: { isDestroyed: () => false, send: sendA },
+    } as unknown as BrowserWindow;
+
+    resetUpdaterForTest();
+    harness.ipcHandlers.clear();
+    harness.listeners.clear();
+    setPlatform('darwin');
+    cjsRequire.cache[ELECTRON_UPDATER_PATH] = {
+      id: ELECTRON_UPDATER_PATH,
+      filename: ELECTRON_UPDATER_PATH,
+      loaded: true,
+      exports: { autoUpdater: harness.autoUpdater },
+    } as NodeJS.Module;
+
+    initUpdater(() => currentWin);
+    // Calling initUpdater again (e.g. macOS activate recreating a window) must not throw
+    // duplicate ipcMain.handle registration or duplicate autoUpdater listeners.
+    expect(() => {
+      initUpdater(() => currentWin);
+    }).not.toThrow();
+    expect(harness.listeners.get('update-not-available')).toHaveLength(1);
+
+    emitUpdaterEvent('update-not-available');
+    expect(sendA).toHaveBeenCalledTimes(1);
+    expect(sendB).not.toHaveBeenCalled();
+
+    // Swap to a replacement BrowserWindow; events must now route to the live window.
+    currentWin = {
+      isDestroyed: () => false,
+      webContents: { isDestroyed: () => false, send: sendB },
+    } as unknown as BrowserWindow;
+    emitUpdaterEvent('update-not-available');
+    expect(sendA).toHaveBeenCalledTimes(1);
+    expect(sendB).toHaveBeenCalledTimes(1);
   });
 
   it.each(['update:check', 'update:download', 'update:install', 'update:open-releases'] as const)(

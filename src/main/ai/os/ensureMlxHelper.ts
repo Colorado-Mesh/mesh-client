@@ -100,7 +100,7 @@ function logEnsureFailure(reason: AiMlxHelperReason, detail?: string): void {
   console.warn(
     'mcL0004 [ensureMlxHelper] Metal helper unavailable',
     reason,
-    detail?.trim() ? detail.trim().slice(0, 500) : '',
+    detail?.trim() ? sanitizeLogMessage(detail.trim().slice(0, 500)) : '',
   );
 }
 

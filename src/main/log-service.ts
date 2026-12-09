@@ -273,6 +273,9 @@ export function getRecentLines(): LogEntry[] {
   return recentEntries.slice();
 }
 
+/** Re-entrancy guard preventing recursive appendLine calls from internal rotation/error paths. */
+let internalLogInProgress = false;
+
 /**
  * Append one log line to the on-disk log and to the renderer. Every message is passed through
  * {@link sanitizeLogMessage} first so renderer IPC, stdout/stderr hooks, and main console
@@ -285,6 +288,7 @@ export function appendLine(
   message: string,
   protocol?: MeshProtocol,
 ): void {
+  if (internalLogInProgress) return;
   const ts = Date.now();
   // Decide on the raw text before sanitizing, so dropped debug/info lines cost nothing extra.
   let inConnectionCapture = false;
@@ -304,6 +308,9 @@ export function appendLine(
 
   if (!logFilePath) {
     pendingBuffer.push(line);
+    if (pendingBuffer.length > RECENT_MAX) {
+      pendingBuffer.splice(0, pendingBuffer.length - RECENT_MAX);
+    }
     broadcastLine(ts, level, source, message, resolved);
     return;
   }
@@ -314,14 +321,19 @@ export function appendLine(
       () => fs.promises.appendFile(getLogFilePath(), sanitizeLogPayloadForDisk(line), 'utf8'), // codeql[js/http-to-file-access] -- skip; sanitizeLogPayloadForDisk
     )
     .catch((e: unknown) => {
-      debugLogService('[log-service] appendFile failed, retry writeFileSync', e);
+      internalLogInProgress = true;
       try {
-        fs.writeFileSync(getLogFilePath(), sanitizeLogPayloadForDisk(line), {
-          // codeql[js/http-to-file-access] -- skip; sanitizeLogPayloadForDisk
-          encoding: 'utf8',
-        });
-      } catch (e2) {
-        debugLogService('[log-service] writeFileSync retry failed', e2);
+        debugLogService('[log-service] appendFile failed, retry appendFileSync', e);
+        try {
+          fs.appendFileSync(getLogFilePath(), sanitizeLogPayloadForDisk(line), {
+            // codeql[js/http-to-file-access] -- skip; sanitizeLogPayloadForDisk
+            encoding: 'utf8',
+          });
+        } catch (e2) {
+          debugLogService('[log-service] appendFileSync retry failed', e2);
+        }
+      } finally {
+        internalLogInProgress = false;
       }
     });
 
@@ -337,10 +349,9 @@ async function rotateLogIfNeeded(): Promise<void> {
       await fs.promises.rename(p, backup);
     }
   } catch (e: unknown) {
-    console.debug(
-      '[main/log-service] catch:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
+    if ((e as NodeJS.ErrnoException | null)?.code !== 'ENOENT') {
+      debugLogService('[log-service] rotateLogIfNeeded failed', e);
+    }
   }
 }
 
@@ -386,18 +397,40 @@ export function getLogPath(): string {
 }
 
 export async function exportLogTo(destPath: string): Promise<void> {
-  const src = getLogFilePath();
-  await fs.promises.copyFile(src, destPath);
+  const job = appendChain.then(async () => {
+    const src = getLogFilePath();
+    try {
+      await fs.promises.copyFile(src, destPath);
+    } catch (e: unknown) {
+      if ((e as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
+        await fs.promises.writeFile(destPath, '', { encoding: 'utf8', mode: 0o600 });
+        return;
+      }
+      throw e;
+    }
+  });
+  appendChain = job.catch((e: unknown) => {
+    debugLogService('[log-service] exportLogTo failed', e);
+  });
+  await job;
 }
 
 export function clearLogFile(): void {
+  recentEntries.length = 0;
+  pendingBuffer.length = 0;
   const p = getLogFilePath();
-  try {
-    // force:true ignores ENOENT, avoiding an existsSync-then-unlink race.
-    fs.rmSync(p, { force: true });
-  } catch (e) {
-    debugLogService('[log-service] clearLogFile unlink failed', e);
-  }
+  appendChain = appendChain
+    .then(() => {
+      try {
+        // force:true ignores ENOENT, avoiding an existsSync-then-unlink race.
+        fs.rmSync(p, { force: true });
+      } catch (e) {
+        debugLogService('[log-service] clearLogFile unlink failed', e);
+      }
+    })
+    .catch((e: unknown) => {
+      debugLogService('[log-service] clearLogFile chain failed', e);
+    });
 }
 
 // ─── Console patching (main process) ───────────────────────────────
@@ -413,7 +446,13 @@ const original = {
 function debugLogService(context: string, err: unknown): void {
   const detailRaw = err instanceof Error ? (err.stack ?? err.message) : String(err);
   const detail = sanitizeForLogSink(detailRaw);
-  original.debug(sanitizeForConsoleEcho(`${context} ${detail}`));
+  const prev = internalLogInProgress;
+  internalLogInProgress = true;
+  try {
+    original.debug(sanitizeForConsoleEcho(`${context} ${detail}`));
+  } finally {
+    internalLogInProgress = prev;
+  }
 }
 
 function stringifyArg(a: unknown): string {

@@ -9,49 +9,18 @@ import {
   LOG_ID_CAUGHT_WARN,
   type LogMessageId,
 } from '../shared/logMessageIds';
+import { formatCaughtErrorDetail, logCaughtDebug } from './caughtDebugLog';
 import { showCrashReportDialog } from './crash-report-dialog';
 import { flushLogBeforeQuit } from './log-service';
 import { sanitizeLogMessage } from './sanitize-log-message';
 
-function errDetail(err: unknown): string {
-  if (err instanceof Error) {
-    return sanitizeLogMessage(err.stack ?? err.message);
-  }
-  if (typeof err === 'string') return sanitizeLogMessage(err);
-  if (typeof err === 'number' || typeof err === 'boolean' || typeof err === 'bigint') {
-    return sanitizeLogMessage(String(err));
-  }
-  if (err == null) return 'null';
-  try {
-    return sanitizeLogMessage(JSON.stringify(err));
-  } catch (e: unknown) {
-    console.debug(
-      '[caughtErrorPolicy] errDetail stringify failed:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-    return sanitizeLogMessage('[unserializable]');
-  }
-}
-
-/** Soft / expected catch — debug only (no mcL####). Satisfies check:silent-catches. */
-export function logCaughtDebug(tag: string, err: unknown, detail?: string): void {
-  if (detail) {
-    console.debug(
-      '[caughtErrorPolicy] soft catch: %s %s %s',
-      sanitizeLogMessage(tag),
-      sanitizeLogMessage(detail),
-      errDetail(err),
-    );
-    return;
-  }
-  console.debug('[caughtErrorPolicy] soft catch: %s %s', sanitizeLogMessage(tag), errDetail(err));
-}
+export { logCaughtDebug };
 
 /** Unexpected but non-fatal — warn with required log ID. */
 export function logCaughtWarn(id: LogMessageId, tag: string, err: unknown, detail?: string): void {
   const message = detail
-    ? `[${sanitizeLogMessage(tag)}] caught warn ${sanitizeLogMessage(detail)}: ${errDetail(err)}`
-    : `[${sanitizeLogMessage(tag)}] caught warn: ${errDetail(err)}`;
+    ? `[${sanitizeLogMessage(tag)}] caught warn ${sanitizeLogMessage(detail)}: ${formatCaughtErrorDetail(err)}`
+    : `[${sanitizeLogMessage(tag)}] caught warn: ${formatCaughtErrorDetail(err)}`;
   console.warn(formatLogId(id, message));
 }
 
@@ -60,11 +29,11 @@ export function logCaughtWarn(id: LogMessageId, tag: string, err: unknown, detai
  * Does not rethrow or exit.
  */
 export function reportCaughtSeriousError(id: LogMessageId, source: string, err: unknown): void {
-  const error = err instanceof Error ? err : new Error(errDetail(err));
+  const error = err instanceof Error ? err : new Error(formatCaughtErrorDetail(err));
   console.error(
     formatLogId(
       id,
-      `[main] Caught serious error (${sanitizeLogMessage(source)}): ${errDetail(err)}`,
+      `[main] Caught serious error (${sanitizeLogMessage(source)}): ${formatCaughtErrorDetail(err)}`,
     ),
   );
   void flushLogBeforeQuit();

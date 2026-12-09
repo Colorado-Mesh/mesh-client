@@ -629,4 +629,36 @@ describe('buildSupportBundleZip', () => {
       ),
     ).toBe(2);
   });
+
+  it('writes developer bundle with 0o600 permissions on POSIX and tail-caps oversized mecp-received.log (MAIN-14)', async () => {
+    const logPath = path.join(workDir, 'mesh-client.log');
+    await fs.promises.writeFile(logPath, '2026-12-06 11:00:00 [warn] [main] ok\n');
+    const mecpLogPath = path.join(workDir, 'mecp-received.log');
+    const line = '2026-12-06T11:00:00.000Z MECP/0/R01 test payload line\n';
+    const oversized = line.repeat(Math.ceil((2 * 1024 * 1024 + 50_000) / line.length));
+    await fs.promises.writeFile(mecpLogPath, oversized, 'utf8');
+    getLogPath.mockReturnValue(logPath);
+    exportDatabase.mockImplementation((tempDbPath: string) => {
+      fs.writeFileSync(tempDbPath, 'sqlite-bytes');
+    });
+
+    const dest = path.join(workDir, 'dev-bundle.zip');
+    await buildSupportBundleZip(dest, 'developer', '{"ok":true}');
+
+    if (process.platform !== 'win32') {
+      const st = await fs.promises.stat(dest);
+      expect(st.mode & 0o777).toBe(0o600);
+    }
+    const zip = openZip(await fs.promises.readFile(dest));
+    const mecpBytes = zip.bytes('mecp-received.log');
+    expect(mecpBytes.length).toBeGreaterThan(0);
+    expect(mecpBytes.length).toBeLessThanOrEqual(2 * 1024 * 1024);
+  });
+
+  it('supports long destination filenames via short temp basename without ENAMETOOLONG', async () => {
+    const dest = path.join(workDir, `${'b'.repeat(220)}.zip`);
+    await buildSupportBundleZip(dest, 'github', '{"ok":true}');
+    const zip = openZip(await fs.promises.readFile(dest));
+    expect(zip.text('debug-snapshot.json')).toBe('{"ok":true}');
+  });
 });

@@ -113,6 +113,7 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
   let listenPort = LOCAL_API_DEFAULT_PORT;
   let authEnabled = false;
   let enabled = false;
+  let disposed = false;
   let credentials: LocalApiStoredCredentials | null = null;
   let credentialsConfigured = false;
   /** Focused tab identity reported by the renderer; reads return nothing until it arrives. */
@@ -188,11 +189,12 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
   };
 
   const startServer = async (): Promise<void> => {
+    if (disposed) return;
     if (authEnabled && (!credentialsConfigured || !credentials)) {
       throw new Error('localApi: credentials required before listen');
     }
     await stopServer();
-    if (!enabled) return;
+    if (disposed || !enabled) return;
     const factory = createLocalApiServer({
       port: listenPort,
       authEnabled,
@@ -219,8 +221,8 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       },
     });
     const handle = await factory.start();
-    // Disable may have won while factory.start() was pending — drop the new listener.
-    if (!enabled) {
+    // Disable or before-quit dispose may have won while factory.start() was pending — drop listener.
+    if (disposed || !enabled) {
       await handle.stop();
       return;
     }
@@ -232,6 +234,10 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
    * leaves the API off, saved as off, and throws so setEnabled does not resolve as success.
    */
   const applyEnabledState = async (): Promise<void> => {
+    if (disposed) {
+      await stopServer();
+      return;
+    }
     const db = deps.getDatabase();
     if (!enabled) {
       writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
@@ -241,12 +247,17 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
     try {
       await startServer();
     } catch (e: unknown) {
+      if (disposed) return;
       enabled = false;
       writeBoolSetting(db, HOBBYIST_SETTING_KEYS.localApiEnabled, false);
       if ((e as NodeJS.ErrnoException | null)?.code === 'EADDRINUSE') {
         throw new Error(`localApi: port ${String(listenPort)} is in use`);
       }
       throw e;
+    }
+    if (disposed) {
+      await stopServer();
+      return;
     }
     if (!enabled) {
       // A disable won during start — leave off and do not claim success for enable.
@@ -386,10 +397,15 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
   });
 
   void loadSettings({ syncEnabled: true }).then(() => {
+    if (disposed) return;
     if (enabled && (!authEnabled || credentialsConfigured)) {
       void runLifecycle(async () => {
-        if (!enabled) return;
+        if (disposed || !enabled) return;
         await startServer();
+        if (disposed) {
+          await stopServer();
+          return;
+        }
         if (!enabled || !serverHandle) {
           enabled = false;
           writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiEnabled, false);
@@ -399,14 +415,14 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
         writeBoolSetting(deps.getDatabase(), HOBBYIST_SETTING_KEYS.localApiEnabled, true);
       })
         .then(() => {
-          emitStatus();
+          if (!disposed) emitStatus();
         })
         .catch((e: unknown) => {
           console.error(
             'mcL1521 [localApi] autostart failed ' +
               sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
           );
-          emitStatus();
+          if (!disposed) emitStatus();
         });
     } else if (enabled && authEnabled && !credentialsConfigured) {
       // Auth required but no usable credentials — leave off until the operator saves some.
@@ -416,7 +432,9 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
   });
 
   return () => {
-    void stopServer();
+    disposed = true;
+    enabled = false;
+    void runLifecycle(stopServer);
     for (const [id, pending] of pendingSends) {
       clearTimeout(pending.timer);
       pending.resolve({ ok: false, error: 'send_failed' });

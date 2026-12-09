@@ -2,19 +2,8 @@
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../db-ipc-lifecycle', () => ({
-  getDbForIpc: vi.fn(() => null),
-  finishDbIpcHandler: vi.fn((_channel: string, err: unknown) => {
-    throw err;
-  }),
-  finishDbIpcReadHandler: vi.fn((_channel: string, err: unknown) => {
-    throw err;
-  }),
-}));
-
 import { MS_PER_DAY } from '../../shared/timeConstants';
 import { NodeSqliteDB } from '../db-compat';
-import { getDbForIpc } from '../db-ipc-lifecycle';
 import { runSchemaUpgrade } from '../db-schema-sync';
 import {
   ensureEnvironmentTelemetryNodeTimeIndexOn,
@@ -29,7 +18,13 @@ type IpcHandler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 const ID_MT = 'id-mt';
 const ID_MC = 'id-mc';
 
-const getDbForIpcMock = vi.mocked(getDbForIpc);
+const getDbForIpcMock = vi.fn<(_channel: string) => NodeSqliteDB | null>(() => null);
+const finishDbIpcHandlerMock = vi.fn((_channel: string, err: unknown): never => {
+  throw err;
+});
+const finishDbIpcReadHandlerMock = vi.fn((_channel: string, err: unknown): never => {
+  throw err;
+});
 const assertIpcSender = vi.fn();
 
 describe('environment-telemetry-handlers', { timeout: 30_000 }, () => {
@@ -51,6 +46,9 @@ describe('environment-telemetry-handlers', { timeout: 30_000 }, () => {
         },
       } as unknown as IpcMain,
       assertIpcSender,
+      getDbForIpc: getDbForIpcMock,
+      finishDbIpcHandler: finishDbIpcHandlerMock,
+      finishDbIpcReadHandler: finishDbIpcReadHandlerMock,
     });
   });
 

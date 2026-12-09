@@ -17,7 +17,7 @@ import {
   type LocalApiStoredCredentials,
 } from '../shared/hobbyistGapsContracts';
 import { MS_PER_MINUTE } from '../shared/timeConstants';
-import { logCaughtDebug } from './caughtErrorPolicy';
+import { logCaughtDebug } from './caughtDebugLog';
 import { sanitizeLogMessage } from './sanitize-log-message';
 
 export interface LocalApiServerConfig {
@@ -31,7 +31,12 @@ export interface LocalApiServerConfig {
   getNodes: () => unknown[];
   getMessages: (limit: number) => unknown[];
   requestSend: (body: LocalApiSendBody) => Promise<LocalApiSendResult>;
+  /** Cap concurrent WS event subscribers (defaults to {@link LOCAL_API_MAX_WS_CLIENTS}). */
+  maxWsClients?: number;
 }
+
+/** Max concurrent local WebSocket subscribers to prevent unbounded connection / fan-out DoS. */
+export const LOCAL_API_MAX_WS_CLIENTS = 32;
 
 export interface LocalApiServerHandle {
   stop: () => Promise<void>;
@@ -259,7 +264,14 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
       writeJson(res, 429, { ok: false, error: 'rate_limited' });
       return;
     }
-    const url = new URL(req.url ?? '/', `http://${LOCAL_API_BIND_HOST}`);
+    let url: URL;
+    try {
+      url = new URL(req.url ?? '/', `http://${LOCAL_API_BIND_HOST}`);
+    } catch (e: unknown) {
+      logCaughtDebug('[local-api-server] request URL parse', e);
+      writeJson(res, 400, { ok: false, error: 'invalid_url' }, { Connection: 'close' });
+      return;
+    }
     const path = url.pathname;
 
     if (path === LOCAL_API_ROUTES.health && req.method === 'GET') {
@@ -351,6 +363,12 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
         if (!res.headersSent) writeJson(res, 500, { ok: false, error: 'internal_error' });
       });
     });
+    const maxWsClients =
+      typeof config.maxWsClients === 'number' &&
+      Number.isInteger(config.maxWsClients) &&
+      config.maxWsClients > 0
+        ? config.maxWsClients
+        : LOCAL_API_MAX_WS_CLIENTS;
     wss = new WebSocketServer({ noServer: true });
     httpServer.on('upgrade', (req, socket, head) => {
       if (isBrowserBorneRequest(req)) {
@@ -363,18 +381,45 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
         socket.destroy();
         return;
       }
-      const url = new URL(req.url ?? '/', `http://${LOCAL_API_BIND_HOST}`);
+      let url: URL;
+      try {
+        url = new URL(req.url ?? '/', `http://${LOCAL_API_BIND_HOST}`);
+      } catch (e: unknown) {
+        logCaughtDebug('[local-api-server] upgrade URL parse', e);
+        socket.write('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
       if (url.pathname !== LOCAL_API_ROUTES.events) {
         socket.destroy();
         return;
       }
       if (!authorizeUpgrade(req, socket)) return;
+      if (wsClients.size >= maxWsClients) {
+        socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
       wss?.handleUpgrade(req, socket, head, (ws) => {
-        wsClients.add(ws);
+        ws.on('error', (err) => {
+          logCaughtDebug('[local-api-server] ws client error', err);
+          ws.terminate();
+          wsClients.delete(ws);
+        });
         ws.on('close', () => {
           wsClients.delete(ws);
         });
-        ws.send(JSON.stringify({ type: 'hello', ok: true }));
+        if (wsClients.size >= maxWsClients) {
+          ws.close(1013, 'Server busy');
+          return;
+        }
+        wsClients.add(ws);
+        ws.send(JSON.stringify({ type: 'hello', ok: true }), (err) => {
+          if (err) {
+            logCaughtDebug('[local-api-server] ws hello send', err);
+            wsClients.delete(ws);
+          }
+        });
       });
     });
 
@@ -413,7 +458,14 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
       broadcastEvent: (payload: unknown) => {
         const text = JSON.stringify(payload);
         for (const ws of wsClients) {
-          if (ws.readyState === ws.OPEN) ws.send(text);
+          if (ws.readyState === ws.OPEN) {
+            ws.send(text, (err) => {
+              if (err) {
+                logCaughtDebug('[local-api-server] ws broadcast send', err);
+                wsClients.delete(ws);
+              }
+            });
+          }
         }
       },
     };

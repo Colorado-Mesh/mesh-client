@@ -11,9 +11,9 @@ const { FakeSocket, sockets } = vi.hoisted(() => {
       cb?.();
     });
     connected: { port: number; host: string } | null = null;
-    readonly connect = vi.fn((port: number, host: string, cb?: () => void) => {
+    readonly connect = vi.fn((port: number, host: string, cb?: (err?: Error | null) => void) => {
       this.connected = { port, host };
-      cb?.();
+      cb?.(null);
     });
     readonly send = vi.fn((...args: unknown[]) => {
       // Connected: send(msg, cb) — unconnected: send(msg, port, host, cb)
@@ -72,19 +72,12 @@ vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() },
 }));
 
-vi.mock('../validate-ipc-sender', () => ({
-  assertIpcSender: vi.fn(),
-}));
-
-vi.mock('../log-service', () => ({
-  sanitizeLogMessage: (value: string) => value,
-}));
+import dns from 'node:dns';
 
 import type { IpcMainInvokeEvent } from 'electron';
 import { ipcMain } from 'electron';
 
 import { MESHCOM_EXTUDP_PORT } from '../../shared/meshcomConstants';
-import { assertIpcSender } from '../validate-ipc-sender';
 import {
   createUdpBridge,
   registerUdpBridgeIpcHandlers,
@@ -94,6 +87,7 @@ import {
   UDP_BRIDGE_WRITE_MAX_BYTES,
 } from './udp-bridge';
 
+const assertIpcSender = vi.fn();
 const event = {} as IpcMainInvokeEvent;
 const validateHost = (host: unknown): asserts host is string => {
   if (typeof host !== 'string' || !host) throw new Error('Invalid host');
@@ -117,13 +111,18 @@ describe('createUdpBridge', () => {
           webContents: { send },
         }) as never,
       validateHost,
+      assertIpcSender,
     });
 
     await bridge.connect(event, 'radio.local');
     expect(assertIpcSender).toHaveBeenCalledWith(event, 'meshcom:udp-connect');
     expect(sockets).toHaveLength(1);
     expect(sockets[0].bindPort).toBe(MESHCOM_EXTUDP_PORT);
-    expect(sockets[0].connect).toHaveBeenCalledWith(MESHCOM_EXTUDP_PORT, '192.168.1.20');
+    expect(sockets[0].connect).toHaveBeenCalledWith(
+      MESHCOM_EXTUDP_PORT,
+      '192.168.1.20',
+      expect.any(Function),
+    );
     expect(sockets[0].connected).toEqual({ port: MESHCOM_EXTUDP_PORT, host: '192.168.1.20' });
 
     await bridge.write(event, [0x7b, 0x7d]);
@@ -153,6 +152,7 @@ describe('createUdpBridge', () => {
             webContents: { send },
           }) as never,
         validateHost,
+        assertIpcSender,
       });
       await bridge.connect(event, '192.168.1.10');
       const sock = sockets[0];
@@ -198,6 +198,7 @@ describe('createUdpBridge', () => {
             webContents: { send },
           }) as never,
         validateHost,
+        assertIpcSender,
       });
       await bridge.connect(event, '192.168.1.10');
       const sock = sockets[0];
@@ -228,6 +229,7 @@ describe('createUdpBridge', () => {
             webContents: { send },
           }) as never,
         validateHost,
+        assertIpcSender,
       });
       await bridge.connect(event, '192.168.1.10');
       const sock = sockets[0];
@@ -266,6 +268,7 @@ describe('createUdpBridge', () => {
             webContents: { send },
           }) as never,
         validateHost,
+        assertIpcSender,
       });
       await bridge.connect(event, '192.168.1.10');
       const firstSock = sockets[0];
@@ -301,6 +304,7 @@ describe('createUdpBridge', () => {
           webContents: { send: vi.fn() },
         }) as never,
       validateHost,
+      assertIpcSender,
     });
     await bridge.connect(event, '192.168.1.10');
     const sock = sockets[0];
@@ -321,11 +325,148 @@ describe('createUdpBridge', () => {
     const bridge = createUdpBridge({
       getMainWindow: () => null,
       validateHost,
+      assertIpcSender,
     });
     await bridge.connect(event, '127.0.0.1');
     await expect(
       bridge.write(event, new Array(UDP_BRIDGE_WRITE_MAX_BYTES + 1).fill(1)),
     ).rejects.toThrow(/oversized/);
+  });
+
+  it('fences disconnect() during async DNS lookup without leaving a zombie socket or hanging IPC', async () => {
+    let resolveDns!: (res: { address: string; family: number }) => void;
+    vi.mocked(dns.promises.lookup).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDns = resolve;
+        }) as never,
+    );
+    const bridge = createUdpBridge({
+      getMainWindow: () => ({ webContents: { send: vi.fn() } }) as never,
+      validateHost,
+      assertIpcSender,
+    });
+    const pending = bridge.connect(event, 'slow.local');
+    bridge.disconnect(event);
+    resolveDns({ address: '192.168.1.50', family: 4 });
+    await expect(pending).rejects.toThrow(/cancelled/);
+    expect(sockets).toHaveLength(0);
+  });
+
+  it('prevents stale DNS resolution from clobbering a replacement connect session', async () => {
+    let resolveHostA!: (res: { address: string; family: number }) => void;
+    vi.mocked(dns.promises.lookup)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveHostA = resolve;
+          }) as never,
+      )
+      .mockResolvedValueOnce({ address: '192.168.1.99', family: 4 });
+
+    const send = vi.fn();
+    const bridge = createUdpBridge({
+      getMainWindow: () => ({ webContents: { send } }) as never,
+      validateHost,
+      assertIpcSender,
+    });
+    const connectA = bridge.connect(event, 'host-a.local');
+    const connectB = bridge.connect(event, 'host-b.local');
+    await expect(connectA).rejects.toThrow(/cancelled/);
+    await connectB;
+    resolveHostA({ address: '192.168.1.11', family: 4 });
+    await Promise.resolve();
+
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0].connected).toEqual({ port: MESHCOM_EXTUDP_PORT, host: '192.168.1.99' });
+    // Message from host B is accepted; message from stale host A is rejected.
+    sockets[0].emit('message', Buffer.from('from-a'), {
+      address: '192.168.1.11',
+      port: MESHCOM_EXTUDP_PORT,
+    });
+    expect(send).not.toHaveBeenCalled();
+    sockets[0].emit('message', Buffer.from('from-b'), {
+      address: '192.168.1.99',
+      port: MESHCOM_EXTUDP_PORT,
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects write() before bind completes without sending on an unbound socket', async () => {
+    let completeBind: (() => void) | null = null;
+    vi.mocked(dns.promises.lookup).mockResolvedValueOnce({
+      address: '192.168.1.20',
+      family: 4,
+    });
+    const dgramMod = await import('node:dgram');
+    vi.spyOn(dgramMod.default, 'createSocket').mockImplementationOnce(() => {
+      const sock = new FakeSocket();
+      sock.bind.mockImplementationOnce((port: number, cb?: () => void) => {
+        sock.bindPort = port;
+        completeBind = () => cb?.();
+      });
+      return sock as never;
+    });
+    const bridge = createUdpBridge({
+      getMainWindow: () => ({ webContents: { send: vi.fn() } }) as never,
+      validateHost,
+      assertIpcSender,
+    });
+    const pending = bridge.connect(event, '192.168.1.20');
+    // Wait for DNS lookup to resolve and bind() to start without completing yet.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(completeBind).not.toBeNull();
+    await expect(bridge.write(event, [1, 2])).rejects.toThrow(/no active socket/);
+    expect(sockets[0].send).not.toHaveBeenCalled();
+    completeBind!();
+    await pending;
+    // Once bind + connect complete, write succeeds.
+    await bridge.write(event, [1, 2]);
+    expect(sockets[0].send).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to unconnected send() when async socket.connect reports an error', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const send = vi.fn();
+    const bridge = createUdpBridge({
+      getMainWindow: () => ({ webContents: { send } }) as never,
+      validateHost,
+      assertIpcSender,
+    });
+    // Intercept the newly created socket's connect to simulate async ENETUNREACH via callback.
+    const dgramMod = await import('node:dgram');
+    vi.spyOn(dgramMod.default, 'createSocket').mockImplementationOnce(() => {
+      const sock = new FakeSocket();
+      sock.connect.mockImplementationOnce(
+        (_port: number, _host: string, cb?: (err?: Error | null) => void) => {
+          queueMicrotask(() => {
+            cb?.(new Error('ENETUNREACH'));
+          });
+        },
+      );
+      return sock as never;
+    });
+    try {
+      await bridge.connect(event, '192.168.1.77');
+      expect(warn).toHaveBeenCalledWith(
+        'mcL0223 [IPC]',
+        'meshcom:udp-connect',
+        'UDP connect failed; peer filter remains in handler:',
+        'ENETUNREACH',
+      );
+      // Session stays alive in unconnected mode and uses 4-arg send(payload, port, host, cb).
+      await bridge.write(event, [0x41]);
+      expect(sockets[0].send).toHaveBeenCalledWith(
+        Buffer.from([0x41]),
+        MESHCOM_EXTUDP_PORT,
+        '192.168.1.77',
+        expect.any(Function),
+      );
+      expect(send).not.toHaveBeenCalledWith('meshcom:udp-disconnected');
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 
@@ -339,6 +480,7 @@ describe('createUdpBridge link meter', () => {
     createUdpBridge({
       getMainWindow: () => ({ webContents: { send: vi.fn() } }) as never,
       validateHost,
+      assertIpcSender,
     });
   const peer = { address: '192.168.1.20', port: MESHCOM_EXTUDP_PORT };
 
@@ -394,6 +536,7 @@ describe('registerUdpBridgeIpcHandlers', () => {
     registerUdpBridgeIpcHandlers({
       getMainWindow: () => null,
       validateHost,
+      assertIpcSender,
     });
     const channels = vi.mocked(ipcMain.handle).mock.calls.map((call) => call[0]);
     expect(channels).toEqual([

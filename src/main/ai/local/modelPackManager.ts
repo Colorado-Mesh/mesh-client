@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import type { AiActionResult, AiModelInfo, AiModelProgress } from '../../../shared/ai-types';
+import { joinUnderRoot } from '../../../shared/pathUnderRoot';
 import { MS_PER_MINUTE } from '../../../shared/timeConstants';
 import { sanitizeLogMessage } from '../../sanitize-log-message';
 import { loadAiLocalModels } from '../loadAiLocalModels';
@@ -31,6 +32,20 @@ export interface PackManagerDependencies {
   openHashStream?: (file: string) => AsyncIterable<Uint8Array>;
   platform?: NodeJS.Platform;
   arch?: NodeJS.Architecture;
+}
+
+const PACK_DIR_ID_BODY_RE = /^[a-z0-9.-]+$/;
+const PACK_DIR_ID_ALNUM_RE = /^[a-z0-9]$/;
+
+/** Catalog packs and retired on-disk orphans share this strict single-segment id grammar. */
+export function isValidAiPackDirectoryId(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 128) return false;
+  return (
+    PACK_DIR_ID_BODY_RE.test(value) &&
+    PACK_DIR_ID_ALNUM_RE.test(value[0]) &&
+    PACK_DIR_ID_ALNUM_RE.test(value[value.length - 1]) &&
+    !value.includes('..')
+  );
 }
 
 /** No constructor I/O. Installs publish a complete verified directory in one rename. */
@@ -64,8 +79,16 @@ export class AiModelPackManager {
   pack(id: string): AiLocalModel {
     if (!this.manifest) throw new Error('AI catalog not loaded');
     const pack = this.manifest.find((entry) => entry.id === id);
-    if (!pack || !/^[a-z0-9.-]+$/.test(id)) throw new Error('Unknown ai pack');
+    if (!pack || !isValidAiPackDirectoryId(id)) throw new Error('Unknown ai pack');
     return pack;
+  }
+
+  private resolvePackDir(id: string): string {
+    if (!isValidAiPackDirectoryId(id)) throw new Error('Unknown ai pack');
+    const root = this.deps.directory();
+    const target = joinUnderRoot(root, id);
+    if (path.relative(root, target) !== id) throw new Error('Unknown ai pack');
+    return target;
   }
 
   assetPath(id: string, file: string): string {
@@ -73,7 +96,7 @@ export class AiModelPackManager {
     if (!pack.assets.some((asset) => asset.file === file) || path.basename(file) !== file) {
       throw new Error('Unknown ai asset');
     }
-    return path.join(this.deps.directory(), id, file);
+    return joinUnderRoot(this.resolvePackDir(id), file);
   }
 
   async verify(id: string, advisory = false): Promise<boolean> {
@@ -222,7 +245,7 @@ export class AiModelPackManager {
 
   async packDirectory(id: string): Promise<string> {
     await this.getPack(id);
-    return path.join(this.deps.directory(), id);
+    return this.resolvePackDir(id);
   }
 
   async list(): Promise<AiModelInfo[]> {
@@ -313,10 +336,10 @@ export class AiModelPackManager {
 
   async delete(id: string): Promise<void> {
     // Catalog packs and retired on-disk orphans share the same id grammar.
-    if (!/^[a-z0-9.-]+$/.test(id)) throw new Error('Unknown ai pack');
+    const target = this.resolvePackDir(id);
     this.jobs.get(id)?.abort.abort();
     const operation = this.tail.then(async () => {
-      await fs.rm(path.join(this.deps.directory(), id), { recursive: true, force: true });
+      await fs.rm(target, { recursive: true, force: true });
       this.verified.delete(id);
     });
     this.tail = operation.catch((e: unknown) => {
@@ -358,8 +381,8 @@ export class AiModelPackManager {
     }
     const orphans: AiModelInfo[] = [];
     for (const name of entries) {
-      if (name.startsWith('.') || catalogIds.has(name) || !/^[a-z0-9.-]+$/.test(name)) continue;
-      const packDir = path.join(this.deps.directory(), name);
+      if (name.startsWith('.') || catalogIds.has(name) || !isValidAiPackDirectoryId(name)) continue;
+      const packDir = this.resolvePackDir(name);
       try {
         const stat = await fs.lstat(packDir);
         if (!stat.isDirectory() || stat.isSymbolicLink()) continue;

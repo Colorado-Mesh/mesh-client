@@ -45,7 +45,7 @@ import {
   closeToTrayEnabledFromStored,
   resolveWindowCloseAction,
 } from '../shared/closeToTray';
-import { parseConnectHostPort } from '../shared/connectHost';
+import { normalizeValidatedHttpAuthority, parseConnectHostPort } from '../shared/connectHost';
 import { clampConnectionDebugCaptureMs } from '../shared/connectionDebugCapture';
 import { docsSitePageUrl } from '../shared/docsSite';
 import { HOBBYIST_SETTING_KEYS } from '../shared/hobbyistGapsContracts';
@@ -213,11 +213,13 @@ import {
   isHarmlessStdioBrokenPipeError,
 } from './harmlessSocketOptionError';
 import { probeHttpRttMs, probeTcpRttMs } from './host-link-rtt';
+import { createMeshtasticHttpBridge, httpPreflight } from './http-bridge';
 import { isValidHttpHostname } from './httpHostValidation';
 import { seedIncidentsOn } from './incident-database';
 import { registerAiHandlers } from './ipc/ai-handlers';
 import { registerDeviceBackupHandlers } from './ipc/device-backup-handlers';
 import { registerElevationIpcHandlers } from './ipc/elevation-handlers';
+import type { EnvironmentTelemetryIpcDeps } from './ipc/environment-telemetry-handlers';
 import { registerFlasherHandlers } from './ipc/flasher-handlers';
 import { registerGattPairingIpcHandlers } from './ipc/gatt-pairing-handlers';
 import { registerGeoIpcHandlers } from './ipc/geo-handlers';
@@ -225,6 +227,7 @@ import { registerGpsIpcHandlers } from './ipc/gps-handlers';
 import { registerIncidentIpcHandlers } from './ipc/incident-handlers';
 import { registerLiveMapWindows } from './ipc/live-map-handlers';
 import { registerMapOverlayIpcHandlers } from './ipc/map-overlay-handlers';
+import type { MeshcomDbIpcDeps } from './ipc/meshcom-db-handlers';
 import {
   registerMtMcIdentityDbIpcHandlers,
   resolvePersistedMtMcIdentityId,
@@ -324,6 +327,7 @@ import {
   getMqttBrokerRawInterest,
   resetMqttBrokerRawInterest,
 } from './mqttBrokerRawInterest';
+import { mtMcIdentityMatchSql, offlineIdentityIdForMtMcProtocol } from './mtMcIdentityDb';
 import { CustomMapSourceStore } from './offline-maps/custom-sources';
 import { CustomMapSourcesService } from './offline-maps/custom-sources-service';
 import { createMeshTilesProtocolHandler } from './offline-maps/protocol';
@@ -679,6 +683,7 @@ async function quitMainProcess(opts: { relaunch?: boolean } = {}): Promise<void>
 
     await shutdownAppResources();
 
+    httpBridge.disconnect();
     destroyRegisteredTcpBridgeSockets('quitMainProcess TCP socket destroy (ignored)');
     destroyRegisteredUdpBridgeSocketsRef?.('quitMainProcess UDP socket destroy (ignored)');
     stopPowerSaveBlocker();
@@ -686,63 +691,86 @@ async function quitMainProcess(opts: { relaunch?: boolean } = {}): Promise<void>
     tray?.destroy();
     tray = null;
     if (opts.relaunch) relaunchMainApp();
-    // Close windows so renderer beforeunload can drain pending writes while SQLite is still open.
+    // Close windows gracefully so renderer beforeunload can drain pending writes while SQLite is still open.
     // will-quit closes the database. app.exit() would skip that drain.
+    const win = mainWindow;
+    if (win && !win.isDestroyed()) {
+      win.close();
+      // Bounded fallback if a wedged renderer blocks window close indefinitely.
+      setTimeout(() => {
+        if (!win.isDestroyed()) win.destroy();
+        app.quit();
+      }, 5000).unref();
+    }
     app.quit();
   } catch (err) {
     console.error(
       'mcL0041 [main] quitMainProcess failed:',
       sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
     );
+    shutdownDone = true;
     if (opts.relaunch) relaunchMainApp();
     app.quit();
   }
 }
 
+let shutdownResourcesPromise: Promise<void> | null = null;
+let beforeQuitInFlight = false;
+
 /** Stop network services and flush logs. SQLite stays open until will-quit. */
 async function shutdownAppResources(): Promise<void> {
   if (shutdownDone) return;
+  if (shutdownResourcesPromise) {
+    await shutdownResourcesPromise;
+    return;
+  }
   isQuitting = true;
-  try {
-    takServerManager?.stop();
-    takServerManager?.stopRemote();
-  } catch (err) {
-    console.debug(
-      '[main] TAK server stop during shutdown (ignored):',
-      err instanceof Error ? err.message : err,
-    ); // log-injection-ok internal cleanup
-  }
-  try {
-    await reticulumSidecarManager?.stop({ forQuit: true });
-  } catch (err) {
-    console.debug(
-      '[main] Reticulum sidecar stop during shutdown (ignored):',
-      err instanceof Error ? err.message : err,
-    ); // log-injection-ok internal cleanup
-  }
-  try {
-    flushMqttNodeUpdateCoalesceViaSibling((update) => {
-      deliverMeshtasticMqttNodeUpdate(update);
-    });
-  } catch (err) {
-    console.debug(
-      '[main] MQTT node-update coalesce flush during shutdown (ignored):',
-      err instanceof Error ? err.message : err,
-    ); // log-injection-ok internal cleanup
-  }
-  try {
-    mqttManager.disconnect();
-    meshtasticFeedPool.disconnect();
-    meshcoreMqttPool.disconnect();
-    meshcomMqttAdapter.disconnect();
-  } catch (err) {
-    console.debug(
-      '[main] MQTT disconnect during shutdown (ignored):',
-      err instanceof Error ? err.message : err,
-    ); // log-injection-ok internal library error during cleanup
-  }
-  await flushLogBeforeQuit();
-  shutdownDone = true;
+  shutdownResourcesPromise = (async () => {
+    httpBridge.disconnect();
+    try {
+      takServerManager?.stop();
+      takServerManager?.stopRemote();
+    } catch (err) {
+      console.debug(
+        '[main] TAK server stop during shutdown (ignored):',
+        err instanceof Error ? err.message : err,
+      ); // log-injection-ok internal cleanup
+    }
+    try {
+      await reticulumSidecarManager?.stop({ forQuit: true });
+    } catch (err) {
+      console.debug(
+        '[main] Reticulum sidecar stop during shutdown (ignored):',
+        err instanceof Error ? err.message : err,
+      ); // log-injection-ok internal cleanup
+    }
+    try {
+      flushMqttNodeUpdateCoalesceViaSibling((update) => {
+        deliverMeshtasticMqttNodeUpdate(update);
+      });
+    } catch (err) {
+      console.debug(
+        '[main] MQTT node-update coalesce flush during shutdown (ignored):',
+        err instanceof Error ? err.message : err,
+      ); // log-injection-ok internal cleanup
+    }
+    try {
+      mqttManager.disconnect();
+      meshtasticFeedPool.disconnect();
+      meshcoreMqttPool.disconnect();
+      meshcomMqttAdapter.disconnect();
+    } catch (err) {
+      console.debug(
+        '[main] MQTT disconnect during shutdown (ignored):',
+        err instanceof Error ? err.message : err,
+      ); // log-injection-ok internal library error during cleanup
+    }
+    await flushLogBeforeQuit();
+    shutdownDone = true;
+  })().finally(() => {
+    if (!shutdownDone) shutdownResourcesPromise = null;
+  });
+  await shutdownResourcesPromise;
 }
 
 /** powerSaveBlocker ID while a device is connected; null when not active. */
@@ -1696,20 +1724,19 @@ function buildTrayIcon(hasUnread: boolean): Electron.NativeImage {
   }
 }
 
-function setupTray(window: BrowserWindow) {
+function setupTray() {
+  if (tray && !tray.isDestroyed()) return;
   try {
     tray = new Tray(buildTrayIcon(false));
     tray.setToolTip('Mesh-Client');
     tray.on('click', () => {
-      window.show();
-      window.focus();
+      showOrCreateMainWindow();
     });
     trayContextMenu = Menu.buildFromTemplate([
       {
         label: 'Show Mesh-Client',
         click: () => {
-          window.show();
-          window.focus();
+          showOrCreateMainWindow();
         },
       },
       { type: 'separator' },
@@ -1723,15 +1750,7 @@ function setupTray(window: BrowserWindow) {
       {
         label: 'Quit',
         click: () => {
-          isQuitting = true;
-          mqttManager.disconnect();
-          meshtasticFeedPool.disconnect();
-          meshcoreMqttPool.disconnect();
-          meshcomMqttAdapter.disconnect();
-          meshtasticDeviceConnected = false;
-          meshcoreDeviceConnected = false;
-          mainWindow?.destroy();
-          app.quit();
+          void quitMainProcess();
         },
       },
     ]);
@@ -2782,9 +2801,7 @@ function createWindow() {
     refreshUnreadAppBadge();
   });
 
-  setupTray(mainWindow);
-
-  initUpdater(mainWindow);
+  setupTray();
 
   if (!offlineTileCache) {
     offlineTileCache = createTileCache(app.getPath('userData'));
@@ -4776,29 +4793,35 @@ ipcMain.handle('db:saveMessage', (event, message) => {
 // `db:getMessages` lives in `identity-hydration.js` beside the Meshtastic cold-hydrate query
 // it shares columns and load order with (out of the measured main bundle).
 
-ipcMain.handle('db:listMeshtasticDmPeers', (event, ownNodeId: unknown, limit?: unknown) => {
-  try {
-    assertIpcSender(event, 'db:listMeshtasticDmPeers');
-    if (typeof ownNodeId !== 'number' || !Number.isFinite(ownNodeId)) return [];
-    const db = getDbForIpc('db:listMeshtasticDmPeers');
-    if (!db) return [];
-    return listMeshtasticDmPeersFromDb(db, ownNodeId, limit);
-  } catch (err) {
-    return finishDbIpcReadHandler('db:listMeshtasticDmPeers', err, []);
-  }
-});
+ipcMain.handle(
+  'db:listMeshtasticDmPeers',
+  (event, ownNodeId: unknown, limit?: unknown, identityId?: unknown) => {
+    try {
+      assertIpcSender(event, 'db:listMeshtasticDmPeers');
+      if (typeof ownNodeId !== 'number' || !Number.isFinite(ownNodeId)) return [];
+      const db = getDbForIpc('db:listMeshtasticDmPeers');
+      if (!db) return [];
+      return listMeshtasticDmPeersFromDb(db, ownNodeId, limit, identityId);
+    } catch (err) {
+      return finishDbIpcReadHandler('db:listMeshtasticDmPeers', err, []);
+    }
+  },
+);
 
-ipcMain.handle('db:listMeshcoreDmPeers', (event, ownNodeId: unknown, limit?: unknown) => {
-  try {
-    assertIpcSender(event, 'db:listMeshcoreDmPeers');
-    if (typeof ownNodeId !== 'number' || !Number.isFinite(ownNodeId)) return [];
-    const db = getDbForIpc('db:listMeshcoreDmPeers');
-    if (!db) return [];
-    return listMeshcoreDmPeersFromDb(db, ownNodeId, limit);
-  } catch (err) {
-    return finishDbIpcReadHandler('db:listMeshcoreDmPeers', err, []);
-  }
-});
+ipcMain.handle(
+  'db:listMeshcoreDmPeers',
+  (event, ownNodeId: unknown, limit?: unknown, identityId?: unknown) => {
+    try {
+      assertIpcSender(event, 'db:listMeshcoreDmPeers');
+      if (typeof ownNodeId !== 'number' || !Number.isFinite(ownNodeId)) return [];
+      const db = getDbForIpc('db:listMeshcoreDmPeers');
+      if (!db) return [];
+      return listMeshcoreDmPeersFromDb(db, ownNodeId, limit, identityId);
+    } catch (err) {
+      return finishDbIpcReadHandler('db:listMeshcoreDmPeers', err, []);
+    }
+  },
+);
 
 ipcMain.handle('db:saveNode', (event, node) => {
   if (!validateIpcSender(event)) throw new Error('db:saveNode: unauthorized sender');
@@ -5115,7 +5138,10 @@ ipcMain.handle('db:clearMessages', (event, identityId: unknown) => {
     const db = getDbForIpc('db:clearMessages');
     if (!db) return { changes: 0 };
     const identity = resolvePersistedMtMcIdentityId(identityId, 'db:clearMessages');
-    const result = db.prepareOnce('DELETE FROM messages WHERE identity_id = ?').run(identity);
+    const result = db.prepareOnce(`DELETE FROM messages WHERE ${mtMcIdentityMatchSql()}`).run({
+      identity_id: identity,
+      offline_identity_id: offlineIdentityIdForMtMcProtocol('meshtastic'),
+    });
     console.debug(`[IPC] db:clearMessages: deleted ${result.changes} messages`);
     return result;
   } catch (err) {
@@ -5832,12 +5858,7 @@ ipcMain.handle('log:export', async (event) => {
       filters: [{ name: 'Log file', extensions: ['log', 'txt'] }],
     });
     if (!result.canceled && result.filePath) {
-      const src = getLogPath();
-      if (!fs.existsSync(src)) {
-        await fs.promises.writeFile(result.filePath, '', 'utf8');
-      } else {
-        await exportLogTo(result.filePath);
-      }
+      await exportLogTo(result.filePath);
       return result.filePath;
     }
     return null;
@@ -6433,16 +6454,19 @@ ipcMain.handle(
       const db = getDbForIpc('db:getMeshcoreMessages');
       if (!db) return [];
       const identity = resolvePersistedMtMcIdentityId(identityId, 'db:getMeshcoreMessages');
+      const offlineIdentityId = offlineIdentityIdForMtMcProtocol('meshcore');
+      const identityMatch = mtMcIdentityMatchSql();
       const maxReceipt = maxQueryableChatReceiptMs();
       const order = `ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC LIMIT @limit`;
       if (channelIdx != null) {
         const ch = typeof channelIdx === 'number' ? Math.trunc(channelIdx) : 0;
         const rows = db
           .prepareOnce(
-            `SELECT * FROM meshcore_messages WHERE identity_id = @identity AND ${MESHCORE_MESSAGE_CHANNEL_SQL} = @channel ${order}`,
+            `SELECT * FROM meshcore_messages WHERE ${identityMatch} AND ${MESHCORE_MESSAGE_CHANNEL_SQL} = @channel ${order}`,
           )
           .all({
-            identity,
+            identity_id: identity,
+            offline_identity_id: offlineIdentityId,
             channel: ch,
             limit: safeLimit,
             max_receipt: maxReceipt,
@@ -6454,8 +6478,13 @@ ipcMain.handle(
         }));
       }
       const rows = db
-        .prepareOnce(`SELECT * FROM meshcore_messages WHERE identity_id = @identity ${order}`)
-        .all({ identity, limit: safeLimit, max_receipt: maxReceipt }) as Record<string, unknown>[];
+        .prepareOnce(`SELECT * FROM meshcore_messages WHERE ${identityMatch} ${order}`)
+        .all({
+          identity_id: identity,
+          offline_identity_id: offlineIdentityId,
+          limit: safeLimit,
+          max_receipt: maxReceipt,
+        }) as Record<string, unknown>[];
       rows.reverse();
       return rows.map((row) => ({
         ...row,
@@ -6527,33 +6556,35 @@ ipcMain.handle(
 );
 
 /** Production ships `identity-hydration.js` beside index.js (out of measured budget). */
-void (async () => {
-  const mod = (
-    process.env.VITEST
-      ? await import('./identityHydrationSnapshot')
-      : await import(pathToFileURL(path.join(__dirname, 'identity-hydration.js')).href)
-  ) as {
-    registerIdentityHydrationIpcHandlers: (deps: {
-      ipcMain: typeof ipcMain;
-      assertIpcSender: typeof assertIpcSender;
-      getDbForIpc: typeof getDbForIpc;
-      finishDbIpcHandler: typeof finishDbIpcHandler;
-      wasDatabaseCreatedThisLaunch: typeof wasDatabaseCreatedThisLaunch;
-    }) => void;
-  };
-  mod.registerIdentityHydrationIpcHandlers({
-    ipcMain,
-    assertIpcSender,
-    getDbForIpc,
-    finishDbIpcHandler,
-    wasDatabaseCreatedThisLaunch,
-  });
-})().catch((err: unknown) => {
-  console.error(
-    'mcL0131 [main] identity hydration IPC register failed:',
-    sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
-  );
-});
+async function registerIdentityHydrationIpc(): Promise<void> {
+  try {
+    const mod = (
+      process.env.VITEST
+        ? await import('./identityHydrationSnapshot')
+        : await import(pathToFileURL(path.join(__dirname, 'identity-hydration.js')).href)
+    ) as {
+      registerIdentityHydrationIpcHandlers: (deps: {
+        ipcMain: typeof ipcMain;
+        assertIpcSender: typeof assertIpcSender;
+        getDbForIpc: typeof getDbForIpc;
+        finishDbIpcHandler: typeof finishDbIpcHandler;
+        wasDatabaseCreatedThisLaunch: typeof wasDatabaseCreatedThisLaunch;
+      }) => void;
+    };
+    mod.registerIdentityHydrationIpcHandlers({
+      ipcMain,
+      assertIpcSender,
+      getDbForIpc,
+      finishDbIpcHandler,
+      wasDatabaseCreatedThisLaunch,
+    });
+  } catch (err: unknown) {
+    console.error(
+      'mcL0131 [main] identity hydration IPC register failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+  }
+}
 
 ipcMain.handle('db:searchMessages', (event, identityId: unknown, query: string, limit?: number) => {
   try {
@@ -6588,7 +6619,10 @@ ipcMain.handle('db:getMeshcoreContacts', (event, identityId: unknown) => {
     const db = getDbForIpc('db:getMeshcoreContacts');
     if (!db) return [];
     const identity = resolvePersistedMtMcIdentityId(identityId, 'db:getMeshcoreContacts');
-    return db.prepareOnce('SELECT * FROM meshcore_contacts WHERE identity_id = ?').all(identity);
+    return db.prepareOnce(`SELECT * FROM meshcore_contacts WHERE ${mtMcIdentityMatchSql()}`).all({
+      identity_id: identity,
+      offline_identity_id: offlineIdentityIdForMtMcProtocol('meshcore'),
+    });
   } catch (err) {
     finishDbIpcHandler('db:getMeshcoreContacts', err);
   }
@@ -7050,7 +7084,10 @@ ipcMain.handle('db:clearMeshcoreMessages', (event, identityId: unknown) => {
     const db = getDbForIpc('db:clearMeshcoreMessages');
     if (!db) return { changes: 0 };
     const identity = resolvePersistedMtMcIdentityId(identityId, 'db:clearMeshcoreMessages');
-    return db.prepareOnce('DELETE FROM meshcore_messages WHERE identity_id = ?').run(identity);
+    return db.prepareOnce(`DELETE FROM meshcore_messages WHERE ${mtMcIdentityMatchSql()}`).run({
+      identity_id: identity,
+      offline_identity_id: offlineIdentityIdForMtMcProtocol('meshcore'),
+    });
   } catch (err) {
     finishDbIpcHandler('db:clearMeshcoreMessages', err);
   }
@@ -7129,7 +7166,10 @@ ipcMain.handle('db:clearMeshcoreContacts', (event, identityId: unknown) => {
     const db = getDbForIpc('db:clearMeshcoreContacts');
     if (!db) return { changes: 0 };
     const identity = resolvePersistedMtMcIdentityId(identityId, 'db:clearMeshcoreContacts');
-    return db.prepareOnce('DELETE FROM meshcore_contacts WHERE identity_id = ?').run(identity);
+    return db.prepareOnce(`DELETE FROM meshcore_contacts WHERE ${mtMcIdentityMatchSql()}`).run({
+      identity_id: identity,
+      offline_identity_id: offlineIdentityIdForMtMcProtocol('meshcore'),
+    });
   } catch (err) {
     finishDbIpcHandler('db:clearMeshcoreContacts', err);
   }
@@ -7743,65 +7783,19 @@ registerTcpBridgeIpcHandlers({
 });
 
 // ─── Meshtastic HTTP bridge ─────────────────────────────────────────
-let httpDevice: {
-  host: string;
-  tls: boolean;
-  intervalId: NodeJS.Timeout;
-  fetchInFlight: boolean;
-} | null = null;
-
-const HTTP_FETCH_INTERVAL_MS = 3000;
-const HTTP_FETCH_TIMEOUT_MS = 10_000;
-/** Meshtastic protobuf frames over HTTP are small (<= a few KB); a well-behaved
- * radio never approaches this. Caps main-process memory against a misbehaving
- * or malicious HTTP peer streaming an unbounded fromradio response body. */
-const HTTP_FROMRADIO_MAX_RESPONSE_BYTES = 1 * 1024 * 1024;
-
-/** Reads a fetch Response body up to `maxBytes`; throws if the stream exceeds
- * the cap instead of silently truncating (a truncated protobuf frame would
- * corrupt downstream parsing). Falls back to `arrayBuffer()` when the
- * environment lacks a streamable body (defense-in-depth, not expected in Electron/Node). */
-class ResponseSizeCapExceededError extends Error {}
-
-async function readBoundedArrayBuffer(response: Response, maxBytes: number): Promise<ArrayBuffer> {
-  const reader = response.body?.getReader();
-  if (!reader) {
-    const buf = await response.arrayBuffer();
-    if (buf.byteLength > maxBytes) {
-      throw new ResponseSizeCapExceededError(`response body exceeded ${maxBytes} byte cap`);
+const httpBridge = createMeshtasticHttpBridge({
+  onData: (data) => {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send('http:data', data);
     }
-    return buf;
-  }
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done || !value) break;
-      total += value.length;
-      if (total > maxBytes) {
-        throw new ResponseSizeCapExceededError(`response body exceeded ${maxBytes} byte cap`);
-      }
-      chunks.push(value);
-    }
-  } finally {
-    try {
-      await reader.cancel();
-    } catch (e: unknown) {
-      console.debug(
-        '[main/index] catch:',
-        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-      );
-    }
-  }
-  const merged = new Uint8Array(total);
-  let pos = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, pos);
-    pos += chunk.length;
-  }
-  return merged.buffer;
-}
+  },
+  onOversizedResponse: () => {
+    console.error(
+      'mcL0137 [IPC] http:connect: fromradio response exceeded size cap, disconnecting',
+    );
+  },
+});
+
 const CHAT_EXPORT_MAX_MESSAGES = 10_000;
 /** Max Meshtastic HTTP toRadio payload (aligned with meshcore:tcp-write cap). */
 const HTTP_WRITE_TO_RADIO_MAX_BYTES = 256 * 1024;
@@ -7811,34 +7805,14 @@ function validateHttpHost(host: unknown): asserts host is string {
   if (typeof host !== 'string' || host.length === 0 || host.length > MAX_HOST_LENGTH) {
     throw new Error('Invalid host');
   }
-  // http:preflight/http:connect pass an authority string with a port already
-  // appended (formatHostForUrl); meshcore:tcp-connect passes a bare host.
-  // Strip a trailing port before validating so both call sites work.
-  const bareHost = parseConnectHostPort(host, 0).host;
+  const normalized = normalizeValidatedHttpAuthority(host);
+  if (!normalized) {
+    throw new Error('Invalid host format');
+  }
+  const bareHost = parseConnectHostPort(normalized, 0).host;
   if (!isValidHttpHostname(bareHost)) {
     throw new Error('Invalid host format');
   }
-}
-
-async function httpPreflight(host: string, tls: boolean): Promise<void> {
-  const protocol = tls ? 'https' : 'http';
-  const url = `${protocol}://${host}/json/report`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
-  }
-}
-
-async function httpWriteToRadio(host: string, tls: boolean, data: Uint8Array): Promise<void> {
-  const protocol = tls ? 'https' : 'http';
-  await fetch(`${protocol}://${host}/api/v1/toradio`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/x-protobuf',
-    },
-    body: Buffer.from(data),
-    signal: AbortSignal.timeout(10_000),
-  });
 }
 
 ipcMain.handle('http:preflight', async (event, host: unknown, tls: unknown) => {
@@ -7882,59 +7856,13 @@ ipcMain.handle('http:connect', async (event, host: unknown, tls: unknown) => {
   if (typeof tls !== 'boolean') {
     throw new Error('Invalid tls');
   }
-  if (httpDevice) {
-    clearInterval(httpDevice.intervalId);
-    httpDevice = null;
+  const authority = await httpBridge.connect(host, tls);
+  if (authority) {
+    logDeviceConnection(
+      `transport=http stack=meshtastic host=${sanitizeLogMessage(authority)} tls=${tls}`,
+      'meshtastic',
+    );
   }
-  await httpPreflight(host, tls);
-  const intervalId = setInterval(() => {
-    if (httpDevice?.fetchInFlight) return;
-    void (async () => {
-      if (httpDevice) httpDevice.fetchInFlight = true;
-      try {
-        const protocol = tls ? 'https' : 'http';
-        let readBuffer = new ArrayBuffer(1);
-        while (readBuffer.byteLength > 0) {
-          const response = await fetch(`${protocol}://${host}/api/v1/fromradio?all=false`, {
-            method: 'GET',
-            headers: {
-              Accept: 'application/x-protobuf',
-            },
-            signal: AbortSignal.timeout(HTTP_FETCH_TIMEOUT_MS),
-          });
-          readBuffer = await readBoundedArrayBuffer(response, HTTP_FROMRADIO_MAX_RESPONSE_BYTES);
-          if (readBuffer.byteLength > 0) {
-            const data = new Uint8Array(readBuffer);
-            mainWindow?.webContents.send('http:data', data);
-          }
-        }
-      } catch (err) {
-        console.debug(
-          '[IPC] http:connect read error:',
-          sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
-        );
-        // Fail closed only for an oversized/garbled fromradio body — the peer is
-        // misbehaving and a truncated protobuf frame would corrupt downstream
-        // parsing. Transient network/timeout errors keep retrying as before.
-        if (err instanceof ResponseSizeCapExceededError) {
-          console.error(
-            'mcL0137 [IPC] http:connect: fromradio response exceeded size cap, disconnecting',
-          );
-          if (httpDevice) {
-            clearInterval(httpDevice.intervalId);
-            httpDevice = null;
-          }
-        }
-      } finally {
-        if (httpDevice) httpDevice.fetchInFlight = false;
-      }
-    })();
-  }, HTTP_FETCH_INTERVAL_MS);
-  httpDevice = { host, tls, intervalId, fetchInFlight: false };
-  logDeviceConnection(
-    `transport=http stack=meshtastic host=${sanitizeLogMessage(host)} tls=${tls}`,
-    'meshtastic',
-  );
 });
 
 function normalizeHttpWritePayload(data: unknown): Uint8Array {
@@ -7968,19 +7896,14 @@ function normalizeHttpWritePayload(data: unknown): Uint8Array {
 
 ipcMain.handle('http:write', async (event, data: unknown) => {
   assertIpcSender(event, 'http:write');
-  if (!httpDevice) {
-    throw new Error('http:write: no active connection');
-  }
   const bytes = normalizeHttpWritePayload(data);
-  await httpWriteToRadio(httpDevice.host, httpDevice.tls, bytes);
+  await httpBridge.write(bytes);
 });
 
 ipcMain.handle('http:disconnect', (event) => {
   assertIpcSender(event, 'http:disconnect');
-  if (httpDevice) {
+  if (httpBridge.disconnect()) {
     console.debug('[IPC] http:disconnect');
-    clearInterval(httpDevice.intervalId);
-    httpDevice = null;
   }
 });
 
@@ -8063,13 +7986,15 @@ async function registerMeshcomDbIpcWithFallback(): Promise<void> {
         ? await import('./ipc/meshcom-db-handlers')
         : await import(pathToFileURL(path.join(__dirname, 'meshcom-db-handlers.js')).href)
     ) as {
-      registerMeshcomDbIpcHandlers: (deps: {
-        ipcMain: typeof ipcMain;
-        assertIpcSender: typeof assertIpcSender;
-      }) => void;
+      registerMeshcomDbIpcHandlers: (deps: MeshcomDbIpcDeps) => void;
     };
-    // Main's guard: the sibling bundle's own copy would miss the session:clearData fence.
-    meshcomDbMod.registerMeshcomDbIpcHandlers({ ipcMain, assertIpcSender });
+    // Main's guard + DB lifecycle: sibling must not ship its own session:clearData or dbClosed.
+    meshcomDbMod.registerMeshcomDbIpcHandlers({
+      ipcMain,
+      assertIpcSender,
+      getDbForIpc,
+      finishDbIpcHandler,
+    });
   } catch (err: unknown) {
     console.error(
       'mcL0143 [main] meshcom-db IPC registration failed:',
@@ -8411,12 +8336,16 @@ async function registerEnvironmentTelemetryIpcWithFallback(): Promise<void> {
             pathToFileURL(path.join(__dirname, 'environment-telemetry-handlers.js')).href
           )
     ) as {
-      registerEnvironmentTelemetryIpcHandlers: (deps: {
-        ipcMain: typeof ipcMain;
-        assertIpcSender: typeof assertIpcSender;
-      }) => void;
+      registerEnvironmentTelemetryIpcHandlers: (deps: EnvironmentTelemetryIpcDeps) => void;
     };
-    envTelMod.registerEnvironmentTelemetryIpcHandlers({ ipcMain, assertIpcSender });
+    // Main's guard + DB lifecycle: sibling must not bundle its own SQLite singleton.
+    envTelMod.registerEnvironmentTelemetryIpcHandlers({
+      ipcMain,
+      assertIpcSender,
+      getDbForIpc,
+      finishDbIpcHandler,
+      finishDbIpcReadHandler,
+    });
   } catch (err: unknown) {
     console.error(
       'mcL0142 [main] environment-telemetry IPC registration failed:',
@@ -8491,6 +8420,7 @@ void app
       initDatabase();
       loadVerboseLoggingSetting();
       await Promise.all([
+        registerIdentityHydrationIpc(),
         registerLocalApiIpcWithFallback(),
         registerMeshProfileIpcWithFallback(),
         registerTeamRosterIpcWithFallback(),
@@ -8512,6 +8442,7 @@ void app
               dirname: string;
               getMainWindow: () => BrowserWindow | null;
               validateHost: typeof validateHttpHost;
+              assertIpcSender: typeof assertIpcSender;
             }) => Promise<((reason: string) => void) | null>;
           }>
         ).then(async (loadUdpBridgeMod) => {
@@ -8519,6 +8450,7 @@ void app
             dirname: __dirname,
             getMainWindow: () => mainWindow,
             validateHost: validateHttpHost,
+            assertIpcSender,
           });
         }),
       ]);
@@ -8541,6 +8473,7 @@ void app
         );
         app.dock?.setIcon(iconPath);
       }
+      initUpdater(() => mainWindow);
       // Window first — TAK restore is not required for first paint.
       createWindow();
 
@@ -8665,18 +8598,7 @@ void app
     }
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        try {
-          createWindow();
-        } catch (error) {
-          console.error(
-            'mcL0149 [main] Window creation error:',
-            sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
-          );
-        }
-      } else {
-        mainWindow?.show(); // Restore hidden window on dock click
-      }
+      showOrCreateMainWindow();
     });
   })
   .catch((error: unknown) => {
@@ -8691,6 +8613,25 @@ void app
     app.quit();
   });
 
+function showOrCreateMainWindow(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+    return;
+  }
+  if (BrowserWindow.getAllWindows().length === 0) {
+    try {
+      createWindow();
+    } catch (error) {
+      console.error(
+        'mcL0149 [main] Window creation error:',
+        sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
+      );
+    }
+  }
+}
+
 app.on('before-quit', (event) => {
   rendererHeartbeatWatchdog.stopStallWatchdog();
   rendererHeartbeatWatchdog.clearResumeWatchdog();
@@ -8703,6 +8644,10 @@ app.on('before-quit', (event) => {
   isQuitting = true;
   gattSidecarProxy.setQuitting();
   event.preventDefault();
+  if (beforeQuitInFlight || quitMainInFlight) {
+    return;
+  }
+  beforeQuitInFlight = true;
   void (async () => {
     try {
       await gattSidecarProxy.disconnectAll();
@@ -8769,6 +8714,7 @@ app.on('will-quit', (event) => {
         err instanceof Error ? err.message : err,
       ); // log-injection-ok internal library error during cleanup
     }
+    httpBridge.disconnect();
     destroyRegisteredTcpBridgeSockets('TCP socket destroy during will-quit (ignored)');
     destroyRegisteredUdpBridgeSocketsRef?.('UDP socket destroy during will-quit (ignored)');
     stopPowerSaveBlocker();

@@ -11,6 +11,7 @@ const PRELOAD_SOURCE = readFileSync(
   'utf-8',
 );
 const TCP_BRIDGE_SOURCE = readFileSync(joinUnderRoot(__dirname, 'ipc', 'tcp-bridge.ts'), 'utf-8');
+const HTTP_BRIDGE_SOURCE = readFileSync(joinUnderRoot(__dirname, 'http-bridge.ts'), 'utf-8');
 const MESHTASTIC_MESSAGE_ROW_SOURCE = readFileSync(
   joinUnderRoot(__dirname, 'meshtasticMessageRow.ts'),
   'utf-8',
@@ -970,10 +971,10 @@ describe('IPC sender validation on high-value handlers (source contract)', () =>
 
   it('db:listMeshtasticDmPeers and db:listMeshcoreDmPeers assert IPC sender', () => {
     expect(INDEX_SOURCE).toMatch(
-      /ipcMain\.handle\('db:listMeshtasticDmPeers'[\s\S]*?assertIpcSender\(event, 'db:listMeshtasticDmPeers'\)/,
+      /ipcMain\.handle\(\s*'db:listMeshtasticDmPeers'[\s\S]*?assertIpcSender\(event, 'db:listMeshtasticDmPeers'\)/,
     );
     expect(INDEX_SOURCE).toMatch(
-      /ipcMain\.handle\('db:listMeshcoreDmPeers'[\s\S]*?assertIpcSender\(event, 'db:listMeshcoreDmPeers'\)/,
+      /ipcMain\.handle\(\s*'db:listMeshcoreDmPeers'[\s\S]*?assertIpcSender\(event, 'db:listMeshcoreDmPeers'\)/,
     );
   });
 
@@ -1188,8 +1189,8 @@ describe('HTTP bridge IPC handlers (source contract)', () => {
   });
 
   it('http:connect uses an in-flight guard to prevent concurrent fetches', () => {
-    expect(INDEX_SOURCE).toContain('fetchInFlight');
-    expect(INDEX_SOURCE).toMatch(/fetchInFlight.*return/);
+    expect(HTTP_BRIDGE_SOURCE).toContain('fetchInFlight');
+    expect(HTTP_BRIDGE_SOURCE).toMatch(/fetchInFlight.*return/);
   });
 });
 
@@ -1313,6 +1314,38 @@ describe('Long-session maintenance (source contract)', () => {
     expect(INDEX_SOURCE).toMatch(/if \(opts\.relaunch\) relaunchMainApp\(\);/);
     expect(INDEX_SOURCE).toMatch(/function relaunchMainApp\(\)[\s\S]*?app\.relaunch\(\)/);
     expect(INDEX_SOURCE).toContain('app.exit(0)');
+  });
+
+  it('prevents duplicate Tray / initUpdater registration on activate and uses graceful Tray Quit (MAIN-03 & MAIN-07)', () => {
+    const trayStart = INDEX_SOURCE.indexOf('function setupTray()');
+    const trayEnd = INDEX_SOURCE.indexOf('function applyAboutPanelOptions()', trayStart);
+    expect(trayStart).toBeGreaterThan(-1);
+    expect(trayEnd).toBeGreaterThan(trayStart);
+    const trayBody = INDEX_SOURCE.slice(trayStart, trayEnd);
+    expect(trayBody).toContain('if (tray && !tray.isDestroyed()) return;');
+    expect(trayBody).toContain('void quitMainProcess();');
+    expect(trayBody).not.toContain('mainWindow?.destroy()');
+
+    const createWinStart = INDEX_SOURCE.indexOf('function createWindow()');
+    const createWinEnd = INDEX_SOURCE.indexOf('\nfunction ', createWinStart + 1);
+    expect(createWinStart).toBeGreaterThan(-1);
+    const createWinBody = INDEX_SOURCE.slice(createWinStart, createWinEnd);
+    expect(createWinBody).not.toContain('initUpdater(');
+    expect(INDEX_SOURCE).toContain('initUpdater(() => mainWindow)');
+
+    const shutdownStart = INDEX_SOURCE.indexOf('async function shutdownAppResources()');
+    const shutdownEnd = INDEX_SOURCE.indexOf('let powerSaveBlockerId', shutdownStart);
+    expect(INDEX_SOURCE.slice(shutdownStart, shutdownEnd)).toContain('shutdownResourcesPromise');
+  });
+
+  it('awaits identity-hydration IPC registration inside whenReady before createWindow (MAIN-06)', () => {
+    expect(INDEX_SOURCE).toContain('async function registerIdentityHydrationIpc(): Promise<void>');
+    const parallelIpcAt = INDEX_SOURCE.indexOf('await Promise.all([');
+    const createWinCallIdx = INDEX_SOURCE.indexOf('createWindow();', parallelIpcAt);
+    const regCallIdx = INDEX_SOURCE.indexOf('registerIdentityHydrationIpc(),', parallelIpcAt);
+    expect(parallelIpcAt).toBeGreaterThan(-1);
+    expect(regCallIdx).toBeGreaterThan(parallelIpcAt);
+    expect(regCallIdx).toBeLessThan(createWinCallIdx);
   });
 });
 
