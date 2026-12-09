@@ -80,7 +80,8 @@ function readIfExists(filePath) {
  */
 function restoreFile(filePath, snapshot) {
   if (snapshot === null) {
-    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    // force:true ignores ENOENT, avoiding an existsSync-then-delete race.
+    fs.rmSync(filePath, { force: true });
     return;
   }
   fs.writeFileSync(filePath, snapshot, 'utf8');
@@ -124,11 +125,13 @@ function writeNoBumpNoticeFiles(txtPath, nshPath, resourcesDir) {
     }
     fs.renameSync(stagedNsh, nshPath);
     op = 'remove SCHEMA-UPGRADE.txt';
-    if (fs.existsSync(txtPath)) fs.unlinkSync(txtPath);
+    // force:true ignores ENOENT, avoiding an existsSync-then-delete race.
+    fs.rmSync(txtPath, { force: true });
   } catch (error) {
     logNoticeFsFailure(op, paths, error);
     try {
-      if (fs.existsSync(stagedNsh)) fs.unlinkSync(stagedNsh);
+      // force:true ignores ENOENT, avoiding an existsSync-then-delete race.
+      fs.rmSync(stagedNsh, { force: true });
     } catch {
       // catch-no-log-ok best-effort staged file cleanup
     }

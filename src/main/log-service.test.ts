@@ -148,6 +148,7 @@ vi.mock('fs', async (importOriginal) => {
       writeFileSync: vi.fn(),
       existsSync: vi.fn().mockReturnValue(false),
       unlinkSync: vi.fn(),
+      rmSync: vi.fn(),
       statSync: vi.fn().mockReturnValue({ size: 0 }),
       renameSync: vi.fn(),
       promises: {
@@ -165,6 +166,7 @@ describe('getRecentLines', () => {
     vi.mocked(fs.writeFileSync).mockClear();
     vi.mocked(fs.existsSync).mockClear();
     vi.mocked(fs.unlinkSync).mockClear();
+    vi.mocked(fs.rmSync).mockClear();
     vi.mocked(fs.promises.appendFile).mockClear();
     vi.mocked(fs.promises.stat).mockClear();
     vi.mocked(fs.promises.rename).mockClear();
@@ -321,6 +323,7 @@ describe('appendLine disk write behavior', () => {
     vi.mocked(fs.writeFileSync).mockClear();
     vi.mocked(fs.existsSync).mockClear();
     vi.mocked(fs.unlinkSync).mockClear();
+    vi.mocked(fs.rmSync).mockClear();
     vi.mocked(fs.statSync).mockClear();
     vi.mocked(fs.renameSync).mockClear();
     vi.mocked(fs.promises.appendFile).mockClear();
@@ -344,6 +347,7 @@ describe('initLogFile previous-session preserve', () => {
     vi.mocked(fs.writeFileSync).mockClear();
     vi.mocked(fs.existsSync).mockReset();
     vi.mocked(fs.unlinkSync).mockClear();
+    vi.mocked(fs.rmSync).mockClear();
     vi.mocked(fs.statSync).mockReset();
     vi.mocked(fs.renameSync).mockClear();
   });
@@ -360,7 +364,9 @@ describe('initLogFile previous-session preserve', () => {
     const { initLogFile } = await import('./log-service');
     initLogFile();
 
-    expect(fs.unlinkSync).toHaveBeenCalled();
+    expect(fs.rmSync).toHaveBeenCalledWith(expect.stringMatching(/mesh-client\.log\.1$/), {
+      force: true,
+    });
     // Staging rename: current → .1.staging-* → .1 (avoids losing backup if promote fails).
     expect(fs.renameSync).toHaveBeenCalledWith(
       expect.stringMatching(/mesh-client\.log$/),
