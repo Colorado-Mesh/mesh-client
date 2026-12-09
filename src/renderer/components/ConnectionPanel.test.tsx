@@ -14,6 +14,7 @@ import type { GattBleDevice, SerialPort } from '@/shared/electron-api.types';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
+import { useTroubleshooterActionsStore } from '../lib/connectionTroubleshooterActions';
 import type { FirmwareCheckResult } from '../lib/firmwareCheck';
 import { MESHCORE_IDENTITY_STORAGE_KEY } from '../lib/letsMeshJwt';
 import {
@@ -4356,5 +4357,49 @@ describe('ConnectionPanel serial DTR/RTS deassert toggle (#1651)', () => {
       debug.mockRestore();
     }
     expect(localStorage.getItem('mesh-client:serialDeassertControlLines')).toBeNull();
+  });
+});
+
+describe('ConnectionPanel sibling-port troubleshooter action', () => {
+  const panelProps = {
+    state: disconnectedState,
+    onConnect: vi.fn().mockResolvedValue(undefined),
+    onAutoConnect: vi.fn().mockResolvedValue(undefined),
+    onDisconnect: vi.fn().mockResolvedValue(undefined),
+    mqttStatus: 'disconnected' as const,
+  };
+
+  it('applies the saved MeshCore host, not the host typed in the form', async () => {
+    localStorage.setItem(
+      'mesh-client:lastConnection:meshcore',
+      JSON.stringify({ type: 'http', httpAddress: '10.1.2.3:5000' }),
+    );
+    render(<ConnectionPanel {...panelProps} protocol="meshcore" />);
+    const host = await screen.findByRole('textbox', { name: 'Host' });
+    expect(host).toHaveValue('10.1.2.3');
+    fireEvent.change(host, { target: { value: '9.9.9.9' } });
+    act(() => {
+      void useTroubleshooterActionsStore
+        .getState()
+        .byProtocol.meshcore?.switch_to_sibling_port?.('4403');
+    });
+    expect(host).toHaveValue('10.1.2.3');
+    expect(document.getElementById('connection-meshcore-tcp-port')).toHaveValue(4403);
+  });
+
+  it('applies the saved Meshtastic host when the form is editing a different address', async () => {
+    localStorage.setItem(
+      'mesh-client:lastConnection:meshtastic',
+      JSON.stringify({ type: 'tcp', httpAddress: '10.1.2.3:4403' }),
+    );
+    render(<ConnectionPanel {...panelProps} protocol="meshtastic" />);
+    const tcp = await screen.findByRole('textbox', { name: /device address/i });
+    fireEvent.change(tcp, { target: { value: '9.9.9.9:4403' } });
+    act(() => {
+      void useTroubleshooterActionsStore
+        .getState()
+        .byProtocol.meshtastic?.switch_to_sibling_port?.('80');
+    });
+    expect(screen.getByRole('textbox', { name: /device address/i })).toHaveValue('10.1.2.3');
   });
 });

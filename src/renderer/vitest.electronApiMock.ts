@@ -554,6 +554,7 @@ export function createElectronAPIMock(): ElectronAPI {
     },
     clipboard: {
       writeText: vi.fn().mockResolvedValue(undefined),
+      readText: vi.fn().mockResolvedValue(''),
     },
     secureSecrets: {
       status: vi.fn().mockResolvedValue({ available: true, persistent: true }),

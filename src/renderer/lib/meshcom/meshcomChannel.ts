@@ -2,7 +2,11 @@
  * MeshCom chat destination → channel index (ALL / GRC group / DM).
  */
 
-import { callsignToNodeId, normalizeMeshcomCallsign } from './meshcomCallsign';
+import {
+  callsignToNodeId,
+  MESHCOM_EXTUDP_DST_MAX_LEN,
+  normalizeMeshcomCallsign,
+} from './meshcomCallsign';
 
 export interface MeshcomDestResolved {
   /** Wire destination: `*`, decimal group id, or callsign. */
@@ -63,7 +67,10 @@ export function meshcomDestinationIsForNode(
   }
   const local = normalizeMeshcomCallsign(opts.operatorCallsign);
   if (!local) return false;
-  return resolved.wireDest === local;
+  // Truncate to the 9-character EXTUDP dst, then normalize again the way the
+  // decoder does, so a cut SSID (`OE1ABCDE-`) becomes `OE1ABCDE`.
+  const wireLocal = normalizeMeshcomCallsign(local.slice(0, MESHCOM_EXTUDP_DST_MAX_LEN));
+  return resolved.wireDest === local || (wireLocal !== '' && resolved.wireDest === wireLocal);
 }
 
 /**

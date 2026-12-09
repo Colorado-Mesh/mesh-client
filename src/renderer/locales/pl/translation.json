@@ -10414,13 +10414,16 @@
     "packetRateTitle": "Pakiety na minutę",
     "packetRateAria": "Wychwytywane pakiety na minutę",
     "packetHopsAria": "Hp count przechwyconych pakietów",
+    "packetHopsTitle": "Skoki pakietów",
     "packetSignalTitle": "Pakiet SNR",
     "packetSignalAria": "SNR przechwyconych pakietów",
     "peerHopsAria": "Licz hop na wszystkich rapierach",
+    "peerHopsTitle": "Skoki między węzłami",
     "online": "Online",
     "stale": "nieświeże",
     "offline": "Offline",
     "traceSnrTitle": "Ślep SNR przez hop",
+    "traceSnrAria": "SNR dla każdego skoku na ostatnim śladzie",
     "pathReliabilityTitle": "Wiarygodność ścieżki",
     "pathReliabilityAria": "Wskaźnik sukcesu przez przechowywano ścieżkę",
     "pathLatencyTitle": "Czas podróży Path",
@@ -10495,7 +10498,8 @@
       "date": "Data (UTC)",
       "remove": "Usuń przestarzałe słowo dla {{date}}",
       "empty": "Żadnych z datą słów",
-      "needDate": "Wybierz ważną datę UTC"
+      "needDate": "Wybierz ważną datę UTC",
+      "pastDate": "Ta data jest dziś przed UTC"
     },
     "share": {
       "title": "Udostępniene / import",
@@ -10507,7 +10511,8 @@
       "importOk": "SARNEG słowa importowane",
       "importFailed": "Nie można zaimportować tego tekstu udziału",
       "qrAria": "Kod QR dla tekstu akcji SARNEG",
-      "importSessionOnly": "Słowa SARNEG importowane tylko dla tej sesji — pamięć masowa klucza systemu operacyjnego jest niedostępna"
+      "importSessionOnly": "Słowa SARNEG importowane tylko dla tej sesji — pamięć masowa klucza systemu operacyjnego jest niedostępna",
+      "replaceConfirm": "Zastąp aktualne słowo kodowe SARNEG tym w tym akcjach?"
     },
     "options": {
       "title": "Opcje",
@@ -10519,7 +10524,10 @@
       "decodeUnmarkedHint": "Oferuj dekodowanie, gdy wiadomość ma dwie lub więcej stolic, które są literami dzisiejszego słowa.",
       "burnDate": "Usuń wszystkie słowa po (data UTC)",
       "burnDateHint": "Po tym dniu każde słowo i opcja SARNEG są automatycznie wyczyszczone.",
-      "burnDateClear": "Wyraźalna data oparz"
+      "burnDateClear": "Wyraźalna data oparz",
+      "burnDateSave": "Zapisz datę oparz",
+      "burnDatePast": "Ta data oparzenia jest dziś przed UTC. Użyj Zapomnij, aby wytrzeć słowa teraz.",
+      "utcToday": "UTC dzisiaj jest {{date}}"
     },
     "sardot": {
       "title": "Punkt odniesienia SARDOT",
@@ -10542,7 +10550,8 @@
       "letterCheck": "Oferowany list",
       "letterOk": "Mecze listów",
       "letterBad": "List nie pasuje",
-      "save": "Oszczędzaj wyzwanie dzienne"
+      "save": "Oszczędzaj wyzwanie dzienne",
+      "invalidLetter": "List dnia musi być pojedynczym listem A–Z"
     },
     "forget": "Zapomnij o wszystkich danych SARNEG już teraz",
     "forgetConfirm": "Wytrzyj słowo kodowe, datowane słowa, punkt SARDOT, wyzwanie dzienne i opcje na tym komputerze?",

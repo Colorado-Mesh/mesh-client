@@ -16,3 +16,14 @@ export async function writeClipboardText(text: string): Promise<void> {
   }
   throw new Error('Clipboard API unavailable');
 }
+
+/** Read plain text. Returns an empty string when the clipboard cannot be read. */
+export async function readClipboardText(): Promise<string> {
+  if (typeof window.electronAPI.clipboard.readText === 'function') {
+    return window.electronAPI.clipboard.readText();
+  }
+  if (typeof navigator.clipboard.readText === 'function') {
+    return navigator.clipboard.readText();
+  }
+  return '';
+}

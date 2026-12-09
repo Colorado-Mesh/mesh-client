@@ -43,7 +43,7 @@ describe('useMeshcoreRuntime path hash mode on connect', () => {
 
   it('records the mode from the automatic DeviceInfo, only for the current connection', () => {
     expect(SOURCE).toMatch(
-      /conn\.once\(MESHCORE_RESPONSE_DEVICE_INFO, \(response: unknown\) => \{\s*if \(\s*connRef\.current === conn &&\s*isMeshcorePathHashMode\(parsePathHashModeFromDeviceQuery\(response\)\.pathHashMode\)\s*\) \{\s*meshcoreDeviceReportedPathHashModeRef\.current = true;\s*\}/,
+      /conn\.once\(MESHCORE_RESPONSE_DEVICE_INFO, \(response: unknown\) => \{[\s\S]*?if \(connRef\.current !== conn\) return;\s*if \(isMeshcorePathHashMode\(parsePathHashModeFromDeviceQuery\(response\)\.pathHashMode\)\) \{\s*meshcoreDeviceReportedPathHashModeRef\.current = true;\s*\}/,
     );
   });
 });

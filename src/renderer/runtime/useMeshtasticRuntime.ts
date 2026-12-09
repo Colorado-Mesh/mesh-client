@@ -365,6 +365,7 @@ import { mirrorMqttStatusForProtocol } from '../stores/mqttConnectionMirror';
 import {
   patchNodeFavorited,
   removeNode,
+  upsertNeighborInfo,
   upsertNodeRecord,
   useNodeStore,
 } from '../stores/nodeStore';
@@ -1564,11 +1565,12 @@ export function useMeshtasticRuntime() {
     return () => setMeshtasticRemoteConfigTarget(meshtasticIdentityId, null);
   }, [configureTargetNodeNum, meshtasticIdentityId]);
 
-  // Heard Mesh Beacons / node status are keyed by node number only; clear on identity change so a
-  // prior radio's entries cannot surface for reused node numbers on the next session.
+  // Heard Mesh Beacons, node status, and MQTT neighbor rows are keyed by node number only.
+  // Clear them on identity change so a prior radio cannot surface on the next session.
   useEffect(() => {
     setMeshBeacons(new Map());
     setNodeStatuses(new Map());
+    setNeighborInfo(new Map());
   }, [meshtasticIdentityId]);
 
   useEffect(() => {
@@ -1870,27 +1872,22 @@ export function useMeshtasticRuntime() {
         return;
       }
 
-      // Handle neighbor info from MQTT
+      // Handle neighbor info from MQTT. Replace the list; keeping the first non-empty
+      // rows pinned a stale reporter in the cap and hid later neighbors.
       if (nodeUpdate.neighbors && nodeUpdate.neighbors.length > 0) {
+        const record: NeighborInfoRecord = {
+          nodeId: nodeUpdate.node_id,
+          neighbors: capAndDedupeMeshNeighbors(nodeUpdate.neighbors),
+          timestamp: Date.now(),
+        };
         setNeighborInfo((prev) => {
-          const existing = prev.get(nodeUpdate.node_id);
           const updated = new Map(prev);
-          // Keep RF NeighborInfo neighbor rows; still refresh timestamp so active reporters
-          // win eviction under rotating MQTT floods (capNeighborInfoReporterMap ranks by freshness).
-          if (existing && existing.neighbors.length > 0) {
-            updated.set(nodeUpdate.node_id, {
-              ...existing,
-              timestamp: Date.now(),
-            });
-            return capNeighborInfoReporterMap(updated);
-          }
-          updated.set(nodeUpdate.node_id, {
-            nodeId: nodeUpdate.node_id,
-            neighbors: capAndDedupeMeshNeighbors(nodeUpdate.neighbors ?? []),
-            timestamp: Date.now(),
-          });
+          updated.set(nodeUpdate.node_id, record);
           return capNeighborInfoReporterMap(updated);
         });
+        const neighborIdentityId =
+          meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
+        if (neighborIdentityId) upsertNeighborInfo(neighborIdentityId, record);
       }
 
       const mqttIdentityId =
@@ -2799,6 +2796,13 @@ export function useMeshtasticRuntime() {
             signature: captured.signature,
             portId: captured.portId,
             onFound: (port) => {
+              serialRediscoveryStopRef.current = null;
+              if (
+                meshtasticExplicitDisconnectRef.current ||
+                connectionParamsRef.current?.type !== 'serial'
+              ) {
+                return;
+              }
               persistSerialPortIdentity(port);
               if (connectionParamsRef.current?.type === 'serial') {
                 connectionParamsRef.current.serialPort = port;
@@ -3409,6 +3413,8 @@ export function useMeshtasticRuntime() {
       stopWatchdog();
       stopGpsInterval();
       meshtasticExplicitDisconnectRef.current = true;
+      serialRediscoveryStopRef.current?.();
+      serialRediscoveryStopRef.current = null;
       isReconnectingRef.current = false;
       reconnectConnectInFlightRef.current = false;
       reconnectAttemptRef.current = 0;
@@ -5380,9 +5386,7 @@ export function useMeshtasticRuntime() {
 
   const resolvedNeighborInfo = useMemo(() => {
     if (!meshtasticIdentityId) return neighborInfo;
-    const neighborInfoFromStore = meshtasticNeighborInfoFromStore ?? {};
-    if (Object.keys(neighborInfoFromStore).length === 0) return neighborInfo;
-    return neighborInfoEventsToRecordMap(neighborInfoFromStore);
+    return neighborInfoEventsToRecordMap(meshtasticNeighborInfoFromStore ?? {});
   }, [meshtasticIdentityId, neighborInfo, meshtasticNeighborInfoFromStore]);
 
   const resolvedQueueStatus = useMemo(() => {

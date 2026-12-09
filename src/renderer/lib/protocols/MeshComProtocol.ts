@@ -593,6 +593,14 @@ function textMessageToFromDest(
   const dest = resolveMeshcomDestination(destRaw);
   if (dest.channelIndex === 0) return { to: 0xffffffff, channelIndex: 0 };
   if (dest.channelIndex > 0) return { to: 0xffffffff, channelIndex: dest.channelIndex };
+  const local = localMeshcomOperatorCallsign(handle);
+  // A truncated wire form (`OE1ABCDE`) is still this station. Persist the full callsign's id.
+  if (
+    local &&
+    meshcomDestinationIsForNode(destRaw, { operatorCallsign: local, listenGroupIds: [-1] })
+  ) {
+    return { to: rememberCallsign(handle, local), channelIndex: -1 };
+  }
   const to = dest.toNodeId || rememberCallsign(handle, dest.wireDest);
   return { to, channelIndex: -1 };
 }
@@ -1360,6 +1368,9 @@ export const meshcomProtocol: Protocol = {
     return () => {
       device.connection.onData = null;
       device.connection.onDisconnected = null;
+      // Drop this open's IPC subscriptions and queued bytes. close() is what
+      // disconnects a socket, so a newer retry can keep the shared TCP session.
+      device.connection.releaseLocal?.();
     };
   },
 

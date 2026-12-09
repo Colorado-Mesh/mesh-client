@@ -7,10 +7,18 @@ vi.mock('electron', () => ({
 }));
 
 vi.mock('fs', () => ({
-  default: { writeFileSync: vi.fn(), renameSync: vi.fn(), rmSync: vi.fn() },
+  default: {
+    writeFileSync: vi.fn(),
+    renameSync: vi.fn(),
+    rmSync: vi.fn(),
+    chmodSync: vi.fn(),
+    statSync: vi.fn(() => ({ mode: 0o100600 })),
+  },
   writeFileSync: vi.fn(),
   renameSync: vi.fn(),
   rmSync: vi.fn(),
+  chmodSync: vi.fn(),
+  statSync: vi.fn(() => ({ mode: 0o100600 })),
 }));
 
 vi.mock('os', () => ({
@@ -93,14 +101,52 @@ describe('generateDataPackage', () => {
   it('writes the zip to {userData}/tak-package.zip and returns the path', async () => {
     const result = await generateDataPackage(STUB_CERTS, STUB_SETTINGS);
     expect(result).toBe('/tmp/test-tak/tak-package.zip');
+    expect(vi.mocked(fs.rmSync)).toHaveBeenCalledWith('/tmp/test-tak/tak-package.zip.tmp', {
+      force: true,
+    });
     expect(vi.mocked(fs.writeFileSync)).toHaveBeenCalledWith(
       '/tmp/test-tak/tak-package.zip.tmp',
       expect.any(Buffer),
+      { mode: 0o600, flag: 'wx' },
+    );
+    expect(vi.mocked(fs.chmodSync)).toHaveBeenCalledWith(
+      '/tmp/test-tak/tak-package.zip.tmp',
+      0o600,
     );
     expect(vi.mocked(fs.renameSync)).toHaveBeenCalledWith(
       '/tmp/test-tak/tak-package.zip.tmp',
       '/tmp/test-tak/tak-package.zip',
     );
+    const chmodOrder = vi.mocked(fs.chmodSync).mock.invocationCallOrder[0] ?? 0;
+    const renameOrder = vi.mocked(fs.renameSync).mock.invocationCallOrder[0] ?? 0;
+    expect(chmodOrder).toBeLessThan(renameOrder);
+  });
+
+  it('renames a Windows temp file reported as mode 0o100666', async () => {
+    const previous = process.platform;
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    vi.mocked(fs.statSync).mockReturnValueOnce({ mode: 0o100666 } as ReturnType<
+      typeof fs.statSync
+    >);
+    try {
+      await expect(generateDataPackage(STUB_CERTS, STUB_SETTINGS)).resolves.toBe(
+        '/tmp/test-tak/tak-package.zip',
+      );
+      expect(vi.mocked(fs.renameSync)).toHaveBeenCalledWith(
+        '/tmp/test-tak/tak-package.zip.tmp',
+        '/tmp/test-tak/tak-package.zip',
+      );
+    } finally {
+      Object.defineProperty(process, 'platform', { value: previous });
+    }
+  });
+
+  it('leaves the current package in place when chmod of the temp file fails', async () => {
+    vi.mocked(fs.chmodSync).mockImplementationOnce(() => {
+      throw new Error('chmod denied');
+    });
+    await expect(generateDataPackage(STUB_CERTS, STUB_SETTINGS)).rejects.toThrow(/chmod denied/);
+    expect(vi.mocked(fs.renameSync)).not.toHaveBeenCalled();
   });
 
   it('calls shell.showItemInFolder with the output path', async () => {

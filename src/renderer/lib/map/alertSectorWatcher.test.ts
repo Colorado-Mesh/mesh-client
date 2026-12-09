@@ -109,6 +109,77 @@ describe('AlertSectorWatcher', () => {
       nowMs: now + 6000,
     });
     expect(loss[0]?.kind).toBe('loss');
+    expect(
+      w.update({
+        sector,
+        nodeId: 1,
+        position: null,
+        nowMs: now + 40_000,
+      }),
+    ).toEqual([]);
+    w.update({
+      sector,
+      nodeId: 1,
+      position: { lat: 40.02, lon: -105 },
+      nowMs: now + 41_000,
+    });
+    const again = w.update({
+      sector,
+      nodeId: 1,
+      position: null,
+      nowMs: now + 50_000,
+    });
+    expect(again[0]?.kind).toBe('loss');
+  });
+
+  it('keeps a loss latch when an equal or older position is replayed', () => {
+    const w = new AlertSectorWatcher();
+    const now = 1_000_000;
+    w.update({
+      sector,
+      nodeId: 1,
+      position: { lat: 40, lon: -105 },
+      nowMs: now,
+      observedAtMs: now,
+    });
+    expect(
+      w.update({
+        sector,
+        nodeId: 1,
+        position: null,
+        nowMs: now + 6000,
+      })[0]?.kind,
+    ).toBe('loss');
+    w.update({
+      sector,
+      nodeId: 1,
+      position: { lat: 40, lon: -105 },
+      nowMs: now + 7000,
+      observedAtMs: now,
+    });
+    expect(
+      w.update({
+        sector,
+        nodeId: 1,
+        position: null,
+        nowMs: now + 20_000,
+      }),
+    ).toEqual([]);
+    w.update({
+      sector,
+      nodeId: 1,
+      position: { lat: 40, lon: -105 },
+      nowMs: now + 21_000,
+      observedAtMs: now + 21_000,
+    });
+    expect(
+      w.update({
+        sector,
+        nodeId: 1,
+        position: null,
+        nowMs: now + 30_000,
+      })[0]?.kind,
+    ).toBe('loss');
   });
 
   it('rejects unmonitored nodes and stays linear over large watch lists', () => {

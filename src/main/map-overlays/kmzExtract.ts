@@ -122,8 +122,10 @@ function preflightKmzCentralDirectory(kmzBytes: Uint8Array, dir: string): number
             throw new KmzExtractError('too_large', 'KMZ uncompressed size exceeds limit');
           }
         } catch (e: unknown) {
-          // catch-no-log-ok recorded in state.failure and rethrown after the central-directory scan
+          // Rethrow so unzipSync stops. Returning false lets it walk a forged zip64 entry
+          // count (up to 2^32-1) even after we already rejected the archive.
           state.failure = e instanceof KmzExtractError ? e : new KmzExtractError('unsafe_zip');
+          throw state.failure;
         }
         return false;
       },

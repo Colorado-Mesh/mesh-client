@@ -915,6 +915,43 @@ describe('MeshComProtocol serial/BLE', () => {
     unsub();
   });
 
+  it('maps a truncated local EXTUDP destination onto the operator callsign', () => {
+    clearMeshcomCallRegistry();
+    const { conn } = mockConnection('udp');
+    const handle = makeHandle('udp', conn, { operatorCallsign: 'OE1ABCDE-12' });
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    conn.onData?.(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: 'msg',
+          src: 'DL5RAZ-14',
+          dst: 'OE1ABCDE',
+          msg: 'truncated dm',
+        }),
+      ),
+    );
+
+    const texts = events.filter((e) => e.type === 'text_message');
+    expect(texts).toHaveLength(1);
+    const localId = callsignToNodeId('OE1ABCDE-12');
+    expect(texts[0]?.payload.to).toBe(localId);
+    expect(texts[0]?.payload.to).not.toBe(callsignToNodeId('OE1ABCDE'));
+    unsub();
+  });
+
+  it('unsubscribe releases local listeners without closing the connection', () => {
+    const { conn } = mockConnection('tcp');
+    const releaseLocal = vi.fn();
+    conn.releaseLocal = releaseLocal;
+    const handle = makeHandle('tcp', conn);
+    const unsub = meshcomProtocol.subscribe(handle, () => {});
+    unsub();
+    expect(releaseLocal).toHaveBeenCalledOnce();
+    expect(conn.close).not.toHaveBeenCalled();
+  });
+
   it('keeps EXTUDP DM addressed to the local operator', () => {
     const { conn } = mockConnection('udp');
     const handle = makeHandle('udp', conn);

@@ -8326,6 +8326,7 @@
       "message": "Mesajlar",
       "telemetry": "Telemetri",
       "other": "Diğer",
+      "chatter": "Sohbet",
       "routing": "Yönlendirme",
       "advert": "Düğüm duyuruları / konum"
     },
@@ -10345,7 +10346,8 @@
       "date": "Tarih (UTC)",
       "remove": "{{date}} için tarihlendirilmiş kelimeyi kaldırın",
       "empty": "Tarih yazan kelimeler yok",
-      "needDate": "Geçerli bir UTC tarihi seçin"
+      "needDate": "Geçerli bir UTC tarihi seçin",
+      "pastDate": "O tarih bugün UTC'den önce"
     },
     "share": {
       "title": "Hisse / ithalat",
@@ -10357,7 +10359,8 @@
       "importOk": "İthal edilen SARNEG sözleri",
       "importFailed": "Bu paylaşım metni içe aktaramadı",
       "qrAria": "SARNEG hisse metni için QR kodu",
-      "importSessionOnly": "Sadece bu oturum için ithal edilen SARNEG kelimeleri - OS anahtar depolaması kullanılamıyor"
+      "importSessionOnly": "Sadece bu oturum için ithal edilen SARNEG kelimeleri - OS anahtar depolaması kullanılamıyor",
+      "replaceConfirm": "Mevcut SARNEG kod kelimesini bu paydakiyle değiştirin?"
     },
     "options": {
       "title": "Seçenekler",
@@ -10369,7 +10372,10 @@
       "decodeUnmarkedHint": "Teklif, bir mesajın bugünün sözünün mektupları olan iki veya daha fazla sermayesi olduğunda çözün.",
       "burnDate": "Tüm kelimeleri sonra silin (UTC tarihi)",
       "burnDateHint": "Bu günden sonra her kelime ve SARNEG seçeneği otomatik olarak silin.",
-      "burnDateClear": "Berrak yanığı tarihi"
+      "burnDateClear": "Berrak yanığı tarihi",
+      "burnDateSave": "Yan yanır tarihini kaydedin",
+      "burnDatePast": "O yanık tarihi bugün UTC'den önce. Şimdi kelimeleri silmek için unutun.",
+      "utcToday": "UTC bugün {{date}}"
     },
     "sardot": {
       "title": "SARDOT referans noktası",
@@ -10392,7 +10398,8 @@
       "letterCheck": "Teklifli mektup",
       "letterOk": "Mektup maçlar",
       "letterBad": "Mektup uyuşmuyor",
-      "save": "Gün meydan okuma kaydedin"
+      "save": "Gün meydan okuma kaydedin",
+      "invalidLetter": "Günün mektubu tek bir A-Z harf olmalıdır."
     },
     "forget": "Tüm SARNEG verilerini şimdi unutun",
     "forgetConfirm": "Kod kelimesini, tarihli kelimeleri, SARDOT noktası, gün mücadeleni ve bu bilgisayardaki seçenekleri silin?",

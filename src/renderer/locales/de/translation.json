@@ -10260,6 +10260,7 @@
     "fleetAirUtilTitle": "Luft-util TX",
     "fleetAirUtilAria": "Luftnutzung TX Verteilung",
     "packetRateTitle": "Pakete pro Minute",
+    "packetHopsTitle": "Pakethops",
     "packetRateAria": "Erfasste Pakete pro Minute",
     "packetHopsAria": "Hop-Count von erfassten Paketen",
     "packetSignalTitle": "Paket SNR",
@@ -10271,6 +10272,7 @@
     "offline": "Offline",
     "traceSnrTitle": "Trace SNR von Hop",
     "traceSnrAria": "SNR für jeden Hop auf der neuesten Spur",
+    "rooms": "Räume",
     "pathReliabilityTitle": "Pfadzuverlässigkeit",
     "pathReliabilityAria": "Erfolgsquote nach gespeicherten Pfaden",
     "pathLatencyTitle": "Wegfahrtszeit",
@@ -10344,7 +10346,8 @@
       "date": "Datum (UTC)",
       "remove": "Entfernen datiertes Wort für {{date}}",
       "empty": "Keine datierten Wörter",
-      "needDate": "Wählen Sie ein gültiger UTC-Termin"
+      "needDate": "Wählen Sie ein gültiger UTC-Termin",
+      "pastDate": "Dieses Datum ist heute vor UTC"
     },
     "share": {
       "title": "Teilen / Importieren",
@@ -10356,7 +10359,8 @@
       "importOk": "SARNEG Wörter importiert",
       "importFailed": "Dieses Freigabetext konnte nicht importiert see",
       "qrAria": "QR-Code für SARNEG teilen Text",
-      "importSessionOnly": "SARNEG Wörter, die nur für diese Sitzung importiert werden – OS-Schlüsselspeicher ist nicht verfügbar"
+      "importSessionOnly": "SARNEG Wörter, die nur für diese Sitzung importiert werden – OS-Schlüsselspeicher ist nicht verfügbar",
+      "replaceConfirm": "Ersetzen Sie das aktuelle SARNEG-Codewort durch das in dieser Aktie?"
     },
     "options": {
       "title": "Optionen",
@@ -10368,7 +10372,10 @@
       "decodeUnmarkedHint": "Bieten Sie Decodieren, wenn eine Nachricht zwei oder mehr Großbuchstaben hat, die Buchstaben des heutigen Wortes sind.",
       "burnDate": "Löschen Sie alle Wörter nach (UTC Datum)",
       "burnDateHint": "Nach diesem Tag wird jede Wort- und SARNEG-Option automatisch gelöscht.",
-      "burnDateClear": "Klarer Brenntermin"
+      "burnDateClear": "Klarer Brenntermin",
+      "burnDateSave": "Burn Datum speichern",
+      "burnDatePast": "Dieses Brenndatum liegt heute vor UTC. Verwenden Sie Forget, um die Wörter jetzt zu löschen.",
+      "utcToday": "UTC heute ist {{date}}"
     },
     "sardot": {
       "title": "SARDOT Referenzpunkt",
@@ -10391,7 +10398,8 @@
       "letterCheck": "Angebotener Brief",
       "letterOk": "Brief-Spiele",
       "letterBad": "Buchstabe passt nicht zusammen",
-      "save": "Save Day Challenge auf den Tag"
+      "save": "Save Day Challenge auf den Tag",
+      "invalidLetter": "Der Buchstabe des Tages muss ein einziger Buchstabe A-Z sein"
     },
     "forget": "Vergessen Sie jetzt alle SARNEG-Daten",
     "forgetConfirm": "Löschen Sie das Codewort, die datierten Wörter, den SARDOT-Punkt, die Tagesheranforderung und die Optionen auf diesem Computer?",

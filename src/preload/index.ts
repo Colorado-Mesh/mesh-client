@@ -1603,6 +1603,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // ─── System clipboard (main process; preload direct access is unreliable on macOS) ─
   clipboard: {
     writeText: (text: string): Promise<void> => ipcRenderer.invoke('clipboard:writeText', text),
+    readText: (): Promise<string> => ipcRenderer.invoke('clipboard:readText'),
   },
 
   // ─── Native OS notifications ───────────────────────────────────

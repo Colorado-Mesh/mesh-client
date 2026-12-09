@@ -3220,6 +3220,7 @@
       "panelAria": "ウォッチドノード一覧",
       "empty": "監視されたノードはまだありません。ノードの詳細を開き、ウォッチをタップします。",
       "packetsToday": "{{count}} 今日",
+      "quietCount": "{{count}} 静か",
       "rowAria": "{{name}}、{{status}}、{{packets}} パケット",
       "status": {
         "online": "オンライン",
@@ -8448,6 +8449,7 @@
     "scrubLive": "リバリー",
     "scrubTip": "{{time}} 時点で",
     "rateChip": "{{ppm}}/min · {{nodes}} ノード",
+    "rateChipAria": "1分あたり {{ppm}} パケット、既知のノード {{nodes}}",
     "rateChipHint": "最新のライブトラフィックソース(ローカルラジオまたは地域フィード)からの最後の1か月のパケット、および既知のマップノード",
     "watchNode": "ウォッチ",
     "unwatchNode": "見ぬ",
@@ -10344,7 +10346,8 @@
       "date": "日付(UTC)",
       "remove": "{{date}} の日付付き単語を削除",
       "empty": "日付付き語句なし",
-      "needDate": "有効なUTC日付を選択してください"
+      "needDate": "有効なUTC日付を選択してください",
+      "pastDate": "その日付は本日、UTC以前に日付です"
     },
     "share": {
       "title": "共有/インポート",
@@ -10356,7 +10359,8 @@
       "importOk": "SARNEG語がインポート",
       "importFailed": "その共有テキストをインポートできなかった",
       "qrAria": "SARNEGのQRコード共有テキスト",
-      "importSessionOnly": "このセッション用にのみインポートされるSARNEGの単語 — OSキーのストレージは利用できません"
+      "importSessionOnly": "このセッション用にのみインポートされるSARNEGの単語 — OSキーのストレージは利用できません",
+      "replaceConfirm": "現在のSARNEGコードの単語を、この共有の1つに置き換える?"
     },
     "options": {
       "title": "オプション",
@@ -10368,7 +10372,10 @@
       "decodeUnmarkedHint": "メッセージに今日の単語の文字である2つ以上の文字がある場合、デコードを提供。",
       "burnDate": "すべての単語をUTC日付後に削除してください",
       "burnDateHint": "この日以降、すべての単語とSARNEGのオプションが自動的に消去されます。",
-      "burnDateClear": "明確な火傷日"
+      "burnDateClear": "明確な火傷日",
+      "burnDateSave": "サバーン日を保存",
+      "burnDatePast": "その焼傷の日付は、本日のUTC以前に予定されています。今すぐ言葉を消去するには、忘れてください。",
+      "utcToday": "今日のUTCは{{date}}です"
     },
     "sardot": {
       "title": "SARDOTのリファレンスポイント",
@@ -10391,7 +10398,8 @@
       "letterCheck": "申し出られた手紙",
       "letterOk": "レターマッチ",
       "letterBad": "文字は一致しません",
-      "save": "毎日の課題を節約"
+      "save": "毎日の課題を節約",
+      "invalidLetter": "当日の手紙は、A–Zの1文字でなければなりません"
     },
     "forget": "今すぐSARNEGのデータをすべて忘れてください",
     "forgetConfirm": "このコンピュータで、コードワード、日付付き単語、SARDOTポイント、デイチャレンジ、オプションをワイプしますか?",
@@ -10403,7 +10411,7 @@
       "putInMessage": "メッセージを入れて",
       "addPosition": "私の立場を追加してください",
       "addSardot": "私のポジションからSARDOTを追加してください",
-      "needWord": "アプリでコードワードを設定する → SANNEG を最初に設定する",
+      "needWord": "アプリでコードワードを設定する → SARNEG を最初に設定する",
       "needSardot": "設定でまずSARDOTの参照ポイントを設定する",
       "needPosition": "Po位が利用できません",
       "openSettings": "SARNEGの設定を開く"

@@ -10349,8 +10349,10 @@
     "fleetAirUtilTitle": "Vzduch util TX",
     "fleetAirUtilAria": "Využití vzduchu TX distribuce",
     "packetRateTitle": "Balíčky za minutu",
+    "packetHopsTitle": "Skoky paketů",
     "packetRateAria": "Zachycené balíčky za minutu",
     "packetHopsAria": "Hopový počet zachycených paketů",
+    "peerHopsTitle": "Skoky mezi peery",
     "packetSignalTitle": "Paket SNR",
     "packetSignalAria": "SNR zachycených paketů",
     "peerHopsAria": "Počítání chmejů napříč vrstevníky",
@@ -10433,7 +10435,8 @@
       "date": "Datum (UTC)",
       "remove": "Odstranit datované slovo pro {{date}}",
       "empty": "Žádná datovaná slova",
-      "needDate": "Vyberte platné datum UTC"
+      "needDate": "Vyberte platné datum UTC",
+      "pastDate": "Toto datum je dnes před UTC"
     },
     "share": {
       "title": "Sdílet / import",
@@ -10445,7 +10448,8 @@
       "importOk": "SARNEG slova importovány",
       "importFailed": "Nelze importovat tento text sdílení",
       "qrAria": "QR kód pro SARNEG share text",
-      "importSessionOnly": "SARNEG slova importované pouze pro tuto relaci — úložiště klíčových OS není k dispozici"
+      "importSessionOnly": "SARNEG slova importované pouze pro tuto relaci — úložiště klíčových OS není k dispozici",
+      "replaceConfirm": "Nahraďte aktuální kódOVé slovo SARNEG tím, co je v tomto sdíleném dílu?"
     },
     "options": {
       "title": "Možnosti",
@@ -10457,7 +10461,10 @@
       "decodeUnmarkedHint": "Nabídněte dekódování, když má zpráva dva nebo více velkých písmen, které jsou písmeny dnešního slova.",
       "burnDate": "Odstranit všechna slova po (datum UTC)",
       "burnDateHint": "Po tomto dni se každé slovo a možnost SARNEG automaticky vymaže.",
-      "burnDateClear": "Jasnější datum popálení"
+      "burnDateClear": "Jasnější datum popálení",
+      "burnDateSave": "Uložit datum vypalování",
+      "burnDatePast": "To datum popálení je dnes před UTC. Použijte Zapomeňte na vymazání slov.",
+      "utcToday": "UTC je dnes {{date}}"
     },
     "sardot": {
       "title": "SARDOT referenční bod",
@@ -10480,7 +10487,8 @@
       "letterCheck": "nabídkový dopis",
       "letterOk": "Dopis zápasy",
       "letterBad": "Dopis neodpovídá",
-      "save": "Uložit den výzva"
+      "save": "Uložit den výzva",
+      "invalidLetter": "Dopis dne musí být jediný dopis A–Z"
     },
     "forget": "Zapomeňte nyní na všechna data SARNEG",
     "forgetConfirm": "Vytíráte kódové slovo, datovaná slova, SARDOT bod, denní výzvu a možnosti na tomto počítači?",

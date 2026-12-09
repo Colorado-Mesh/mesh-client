@@ -112,6 +112,36 @@ describe('extractKmlTextFromKmz', () => {
     );
   });
 
+  it('rejects a forged zip64 entry count without walking the whole count', async () => {
+    const base = zipWith({ 'doc.kml': '<kml/>' });
+    let eocd = -1;
+    for (let i = base.length - 22; i >= 0; i -= 1) {
+      if (base.readUInt32LE(i) === 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+    expect(eocd).toBeGreaterThanOrEqual(0);
+    const cdOffset = base.readUInt32LE(eocd + 16);
+    const count = 0x01000000;
+    const zip64 = Buffer.alloc(56);
+    zip64.writeUInt32LE(0x06064b50, 0);
+    zip64.writeBigUInt64LE(44n, 4);
+    zip64.writeUInt16LE(45, 12);
+    zip64.writeUInt16LE(45, 14);
+    zip64.writeBigUInt64LE(BigInt(count), 24);
+    zip64.writeBigUInt64LE(BigInt(count), 32);
+    zip64.writeBigUInt64LE(BigInt(cdOffset), 48);
+    const locator = Buffer.alloc(20);
+    locator.writeUInt32LE(0x07064b50, 0);
+    locator.writeBigUInt64LE(BigInt(eocd), 8);
+    locator.writeUInt32LE(1, 16);
+    const forged = Buffer.concat([base.subarray(0, eocd), zip64, locator, base.subarray(eocd)]);
+    const started = Date.now();
+    await expect(extractKmlTextFromKmz(forged)).rejects.toMatchObject({ code: 'unsafe_zip' });
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
+
   it('rejects archives with too many entries', async () => {
     const entries: Record<string, string> = {};
     for (let i = 0; i <= MAP_OVERLAY_KMZ_MAX_ENTRIES; i += 1) entries[`f${i}.txt`] = 'x';

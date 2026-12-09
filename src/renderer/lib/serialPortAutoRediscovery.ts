@@ -7,12 +7,24 @@ export const SERIAL_REDISCOVERY_POLL_MS = 5 * MS_PER_SECOND;
 /** Poll cadence while a reconnect attempt is backing off (faster than post-exhaust rediscovery). */
 export const SERIAL_BACKOFF_NUDGE_POLL_MS = 1.5 * MS_PER_SECOND;
 
+function portIdOf(port: SerialPort): string | null {
+  return (port as SerialPort & { portId?: string }).portId ?? null;
+}
+
+/** One key per match. Ports without a portId share a signature key so a steady device stays present. */
+function presenceKey(port: SerialPort): string {
+  const id = portIdOf(port);
+  if (id) return `id:${id}`;
+  const sig = getPortSignature(port);
+  return `sig:${sig.usbVendorId ?? ''}:${sig.usbProductId ?? ''}:${sig.bluetoothServiceClassId ?? ''}:${sig.serialNumber ?? ''}`;
+}
+
 function grantedPortMatches(
   port: SerialPort,
   signature: SerialPortSignature | null,
   portId: string | null,
 ): boolean {
-  const id = (port as SerialPort & { portId?: string }).portId;
+  const id = portIdOf(port);
   if (portId && id && id === portId) return true;
   return signature != null && signaturesEqual(signature, getPortSignature(port));
 }
@@ -54,6 +66,10 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
   }
 
   let cleaned = false;
+  /** First poll is the baseline. A key in that poll stays ineligible until it is missing. */
+  let baselineCaptured = false;
+  const baselineKeys = new Set<string>();
+  const missingKeys = new Set<string>();
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -79,11 +95,28 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
       // reconnect to a stale port.
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
       if (cleaned) return;
-      const match = ports.find((port) => grantedPortMatches(port, signature, portId));
-      if (match) {
-        cleanup();
-        onFound(match);
+      const matches = ports.filter((port) => grantedPortMatches(port, signature, portId));
+      const presentKeys = new Set(matches.map((port) => presenceKey(port)));
+      if (!baselineCaptured) {
+        baselineCaptured = true;
+        for (const key of presentKeys) baselineKeys.add(key);
+        return;
       }
+      for (const key of baselineKeys) {
+        if (!presentKeys.has(key)) missingKeys.add(key);
+      }
+      const exact = portId != null ? matches.find((port) => portIdOf(port) === portId) : undefined;
+      if (matches.length > 1 && !exact) {
+        console.debug('[serialPortAutoRediscovery] rediscovery skipped — ambiguous port match');
+        return;
+      }
+      const chosen = exact ?? (matches.length === 1 ? matches[0] : undefined);
+      if (!chosen) return;
+      const chosenKey = presenceKey(chosen);
+      // A baseline port that never left, with or without a portId, is not a return.
+      if (baselineKeys.has(chosenKey) && !missingKeys.has(chosenKey)) return;
+      cleanup();
+      onFound(chosen);
     } catch (e) {
       console.debug(
         `[serialPortAutoRediscovery] getPorts failed ${e instanceof Error ? e.message : String(e)}`,

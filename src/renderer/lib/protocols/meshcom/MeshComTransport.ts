@@ -33,6 +33,11 @@ export interface MeshComConnection {
   onData: ((bytes: Uint8Array) => void) | null;
   /** Invoked when the underlying IPC bridge reports disconnect. */
   onDisconnected: (() => void) | null;
+  /**
+   * Remove this connection's IPC listeners and queued bytes without closing a
+   * socket another open still uses.
+   */
+  releaseLocal?(): void;
   close(): Promise<void>;
   /** Live Web Serial port for this session (serial transport only). */
   getSerialPort?(): SerialPort | null;
@@ -187,12 +192,20 @@ abstract class IpcMeshcomTcpConnectionBase implements MeshComConnection {
     await window.electronAPI.meshcom.tcp.write(Array.from(toUint8Array(bytes)));
   }
 
-  async close(): Promise<void> {
+  /** Unsubscribe this open only. The shared TCP socket stays up for the live sibling. */
+  releaseLocal(): void {
     if (this.authAbort && !this.authAbort.signal.aborted) {
       this.authAbort.abort();
     }
     this.pendingInbound = [];
+    this._onData = null;
+    this.onDisconnected = null;
+    this.authHandler = null;
     releaseCleanupFns(this.cleanupFns);
+  }
+
+  async close(): Promise<void> {
+    this.releaseLocal();
     await window.electronAPI.meshcom.tcp.disconnect();
   }
 }

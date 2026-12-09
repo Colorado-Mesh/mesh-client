@@ -45,12 +45,20 @@ describe('sarneg codec golden vectors', () => {
     );
   });
 
-  it('strips a mid-message SARNEG block and stops at trailing cleartext', () => {
+  it('keeps lowercase lines after a mixed-draft tag until a blank line', () => {
+    const wire = `On my way\n${SARNEG_TAG} meet at LSCB\nnear the gate\ngrid LRs KSAC`;
+    expect(decodeSarneg(wire, WORD)).toBe('meet at 1830\nnear the gate\ngrid 17s 4823');
     expect(stripSarnegTag(`hello\n${SARNEG_TAG} LRs KSAC\nbye`)).toEqual({
       tagged: true,
-      body: 'LRs KSAC',
+      body: 'LRs KSAC\nbye',
     });
-    expect(decodeSarneg(`hello\n${SARNEG_TAG} LRs KSAC\nbye`, WORD)).toBe('17s 4823');
+    expect(decodeSarneg(`hello\n${SARNEG_TAG} LRs KSAC\n\nbye`, WORD)).toBe('17s 4823');
+  });
+
+  it('does not treat a word after a zone-like prefix as an MGRS grid', () => {
+    expect(encodeSarneg('10A team meets at 1830', { word: WORD, keepGridZoneInClear: true })).toBe(
+      `${SARNEG_TAG} LBa team meets at LSCB`,
+    );
   });
 
   it('decodes a multiline tagged composer block after existing cleartext', () => {

@@ -75,7 +75,8 @@ export const CANONICAL_TABLES_DDL = `
         rx_hops INTEGER,
         via_store_forward INTEGER DEFAULT 0,
         radio_node_id INTEGER,
-        channel_key TEXT
+        channel_key TEXT,
+        received_at INTEGER
       );
 
       CREATE TABLE IF NOT EXISTS nodes (
@@ -151,7 +152,8 @@ export const CANONICAL_TABLES_DDL = `
         rx_path_hash_bytes INTEGER,
         room_server_id INTEGER,
         radio_node_id INTEGER,
-        channel_key TEXT
+        channel_key TEXT,
+        received_at INTEGER
       );
 
       CREATE TABLE IF NOT EXISTS meshcom_messages (
@@ -494,6 +496,8 @@ export const INDEX_DDLS: readonly string[] = [
   'CREATE INDEX IF NOT EXISTS idx_wardrive_sniffer_session ON wardrive_sniffer_events(session_id, recorded_at)',
   'CREATE INDEX IF NOT EXISTS idx_emergency_incidents_status_time ON emergency_incidents(status, last_seen_at)',
   'CREATE INDEX IF NOT EXISTS idx_messages_identity_ts ON messages(identity_id, timestamp DESC)',
+  // Retention keeps the newest rows by receive time so a skewed sender clock cannot evict them.
+  'CREATE INDEX IF NOT EXISTS idx_messages_identity_recv ON messages(identity_id, COALESCE(received_at, timestamp) DESC, id DESC)',
   'CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp)',
   'CREATE INDEX IF NOT EXISTS idx_messages_channel_ts ON messages(channel, timestamp DESC)',
   'CREATE INDEX IF NOT EXISTS idx_messages_packet_id ON messages(packet_id)',
@@ -513,6 +517,7 @@ export const INDEX_DDLS: readonly string[] = [
   'CREATE INDEX IF NOT EXISTS idx_reticulum_activity_identity ON reticulum_identity_activity(identity_hash)',
   'CREATE INDEX IF NOT EXISTS idx_reticulum_dest_last_heard ON reticulum_destinations(last_heard)',
   'CREATE INDEX IF NOT EXISTS idx_mc_msgs_identity_ts ON meshcore_messages(identity_id, timestamp DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_mc_msgs_identity_recv ON meshcore_messages(identity_id, COALESCE(received_at, timestamp) DESC, id DESC)',
   'CREATE INDEX IF NOT EXISTS idx_mc_msgs_room_ts ON meshcore_messages(room_server_id, timestamp)',
   'CREATE INDEX IF NOT EXISTS idx_mc_msgs_ts ON meshcore_messages(timestamp)',
   'CREATE INDEX IF NOT EXISTS idx_mc_msgs_channel_id ON meshcore_messages(channel_idx, id DESC)',

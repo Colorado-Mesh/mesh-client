@@ -10272,6 +10272,7 @@
     "offline": "오프라인",
     "traceSnrTitle": "홉에 의한 추적 SNR",
     "traceSnrAria": "최신 추적에 대한 각 홉에 대한 SNR",
+    "rooms": "룸",
     "pathReliabilityTitle": "경로 신뢰성",
     "pathReliabilityAria": "저장된 경로에 의한 성공률",
     "pathLatencyTitle": "경로 여행 시간",
@@ -10345,7 +10346,8 @@
       "date": "날짜 (UTC)",
       "remove": "{{date}}에 대한 날짜 단어 제거",
       "empty": "데이트 단어 없음",
-      "needDate": "유효한 UTC 날짜 선택"
+      "needDate": "유효한 UTC 날짜 선택",
+      "pastDate": "그 날짜는 오늘 UTC 이전"
     },
     "share": {
       "title": "공유 / 가져오기",
@@ -10357,7 +10359,8 @@
       "importOk": "SARNEG 단어 가져오기",
       "importFailed": "그 공유 텍스트를 가져올 수 없습니다",
       "qrAria": "SARNEG의 QR 코드 공유 텍스트",
-      "importSessionOnly": "이 세션에서만 가져온 SARNEG 단어 — OS 키 저장소를 사용할 수 없습니다."
+      "importSessionOnly": "이 세션에서만 가져온 SARNEG 단어 — OS 키 저장소를 사용할 수 없습니다.",
+      "replaceConfirm": "현재 SARNEG 코드 단어를 이 몫의 단어로 교체합니까?"
     },
     "options": {
       "title": "옵션",
@@ -10369,7 +10372,10 @@
       "decodeUnmarkedHint": "메시지에 오늘 단어의 문자 인 두 개 이상의 대문자가있을 때 디코드를 제공합니다.",
       "burnDate": "(UTC 날짜) 이후 모든 단어 삭제",
       "burnDateHint": "이 날이 지나면 모든 단어와 SARNEG 옵션이 자동으로 지워집니다.",
-      "burnDateClear": "명확한 화상 날짜"
+      "burnDateClear": "명확한 화상 날짜",
+      "burnDateSave": "화상 날짜 저장",
+      "burnDatePast": "그 화상 날짜는 오늘 UTC 이전입니다. 지금 단어를 닦는 것을 잊어 버리십시오.",
+      "utcToday": "오늘 UTC는 {{date}}"
     },
     "sardot": {
       "title": "SARDOT 기준점",
@@ -10392,7 +10398,8 @@
       "letterCheck": "제공된 편지",
       "letterOk": "편지 경기",
       "letterBad": "편지는 일치하지 않는다",
-      "save": "Save Day Challenge"
+      "save": "Save Day Challenge",
+      "invalidLetter": "오늘의 편지는 하나의 편지 A-Z가어야 한다."
     },
     "forget": "지금 모든 SARNEG 데이터를 잊어 버려",
     "forgetConfirm": "이 컴퓨터에서 코드 단어, 날짜 단어, SARDOT 포인트, 데이 챌린지 및 옵션을 닦습니까?",

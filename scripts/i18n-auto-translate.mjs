@@ -286,7 +286,7 @@ async function main() {
     await ensurePacks(
       manager,
       [ENGINE_PACK_ID, ...jobsNeedingEngine.map((p) => packIdForLocale(p.lang.dir))],
-      { onStatus: (line) => console.log(`  ${line}`) },
+      { onStatus: ({ id, state }) => console.log(`  ${id}: ${state}`) },
     );
   }
 

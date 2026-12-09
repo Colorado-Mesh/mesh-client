@@ -11,6 +11,10 @@ import { pubkeyToNodeId } from '../lib/meshcoreUtils';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
 import { getMeshcoreSession } from '../lib/sessions/meshcoreSession';
 
+const webSerialBox = vi.hoisted(() => ({
+  current: null as { emit: (event: string | number, payload?: unknown) => void } | null,
+}));
+
 const getSelfInfoMock = vi.fn();
 const getContactsMock = vi.fn();
 const getChannelsMock = vi.fn();
@@ -79,6 +83,7 @@ vi.mock('@liamcottle/meshcore.js', () => {
     constructor(port: unknown) {
       touch(port);
       assignCompanionRpcMocks(this);
+      webSerialBox.current = this;
     }
     on(event: string | number, cb: (...args: unknown[]) => void) {
       const listeners = this.listeners.get(event) ?? new Set();
@@ -567,6 +572,45 @@ describe('useMeshcoreRuntime initConn RPC ordering', () => {
     await waitFor(() => {
       expect(result.current.state.status).toBe('configured');
     });
+    unmount();
+  });
+
+  it('ignores DeviceInfo from a connection that is no longer current', async () => {
+    webSerialBox.current = null;
+    getSelfInfoMock.mockImplementation(() => new Promise(() => {}));
+    const port = makeMockSerialPort();
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: { requestPort: vi.fn().mockResolvedValue(port) },
+    });
+
+    const { result, unmount } = renderHook(() => useMeshcoreRuntime());
+    const connectPromise = result.current.connect('serial');
+    void connectPromise.catch(() => {});
+    await waitFor(() => {
+      expect(getSelfInfoMock).toHaveBeenCalled();
+    });
+
+    await act(async () => {
+      await result.current.disconnect();
+    });
+    expect(result.current.state.firmwareVersion).toBeUndefined();
+    expect(result.current.state.pathHashMode).toBeUndefined();
+
+    const staleConn = webSerialBox.current as {
+      emit: (event: string | number, payload?: unknown) => void;
+    } | null;
+    expect(staleConn).not.toBeNull();
+    staleConn?.emit(13, {
+      firmware_build_date: 'STALE-FW',
+      firmwareVer: 14,
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.state.firmwareVersion).toBeUndefined();
+    expect(result.current.state.manufacturerModel).toBeUndefined();
+    expect(result.current.state.pathHashMode).toBeUndefined();
     unmount();
   });
 });

@@ -8,10 +8,18 @@ vi.mock('electron', () => ({
 }));
 
 vi.mock('fs', () => ({
-  default: { writeFileSync: vi.fn(), renameSync: vi.fn(), rmSync: vi.fn() },
+  default: {
+    writeFileSync: vi.fn(),
+    renameSync: vi.fn(),
+    rmSync: vi.fn(),
+    chmodSync: vi.fn(),
+    statSync: vi.fn(() => ({ mode: 0o100600 })),
+  },
   writeFileSync: vi.fn(),
   renameSync: vi.fn(),
   rmSync: vi.fn(),
+  chmodSync: vi.fn(),
+  statSync: vi.fn(() => ({ mode: 0o100600 })),
 }));
 
 vi.mock('os', () => ({

@@ -83,14 +83,15 @@ describe('blockStore', () => {
     expect(useBlockStore.getState().byProtocol.reticulum!.entries).toHaveLength(1);
   });
 
-  it('clears both the set and the list when load fails', async () => {
+  it('keeps the previous hashes when a refresh fails', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const hash = 'ee'.repeat(16);
     useBlockStore.setState({
       byProtocol: {
         reticulum: {
           identityId: 'id-1',
-          hashes: new Set(['ee'.repeat(16)]),
-          entries: [{ hash: 'ee'.repeat(16), createdAt: 1 }],
+          hashes: new Set([hash]),
+          entries: [{ hash, createdAt: 1 }],
           loaded: true,
         },
       },
@@ -100,9 +101,21 @@ describe('blockStore', () => {
     await useBlockStore.getState().load('reticulum', 'id-1');
 
     const bucket = useBlockStore.getState().byProtocol.reticulum!;
-    expect(bucket.entries).toEqual([]);
-    expect(bucket.hashes.size).toBe(0);
+    expect(bucket.entries).toEqual([{ hash, createdAt: 1 }]);
+    expect(bucket.hashes.has(hash)).toBe(true);
     expect(bucket.loaded).toBe(true);
+    expect(useBlockStore.getState().isBlocked(hash, 'reticulum')).toBe(true);
+  });
+
+  it('leaves loaded false when the first load fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    getBlockedContacts.mockRejectedValue(new Error('db down'));
+
+    await useBlockStore.getState().load('reticulum', 'id-1');
+
+    const bucket = useBlockStore.getState().byProtocol.reticulum!;
+    expect(bucket.loaded).toBe(false);
+    expect(bucket.hashes.size).toBe(0);
   });
 
   it('re-reads when a block lands while load is in flight so the block is not lost', async () => {

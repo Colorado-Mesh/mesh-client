@@ -465,6 +465,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const finalizeDriverDisconnect = useCallback(
     async (opts?: { disconnectDriver?: boolean }) => {
       explicitDisconnectRef.current = true;
+      rfOpenGenerationRef.current += 1;
       rfReconnectRef.current.cancel();
       reconnectAttemptRef.current = 0;
       stopSerialRediscovery();
@@ -1258,6 +1259,16 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         }
         openedTransportId = opened.transportId;
         if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
+          // Shared TCP/BLE sessions must not be destroyed under a newer retry's slot.
+          await connectionDriver
+            .retireOpenTransport(opened.transportId, {
+              sharedSession: params.rfType !== 'serial',
+            })
+            .catch((e: unknown) => {
+              console.debug(
+                '[useMeshcomRuntime] superseded reconnect open retire ' + errLikeToLogString(e),
+              );
+            });
           throw new Error('MeshCom reconnect superseded after open');
         }
         if (params.rfType === 'serial') {

@@ -9410,6 +9410,7 @@
       "add": "Add a day",
       "date": "Date (UTC)",
       "needDate": "Choose a valid UTC date",
+      "pastDate": "That date is before UTC today",
       "remove": "Remove dated word for {{date}}",
       "empty": "No dated words"
     },
@@ -9423,6 +9424,7 @@
       "importOk": "SARNEG words imported",
       "importSessionOnly": "SARNEG words imported for this session only — OS key storage is unavailable",
       "importFailed": "Could not import that share text",
+      "replaceConfirm": "Replace the current SARNEG code word with the one in this share?",
       "qrAria": "QR code for SARNEG share text"
     },
     "options": {
@@ -9434,6 +9436,9 @@
       "decodeUnmarked": "Decode unmarked messages",
       "decodeUnmarkedHint": "Offer decode when a message has two or more capitals that are letters of today’s word.",
       "burnDate": "Delete all words after (UTC date)",
+      "burnDateSave": "Save burn date",
+      "burnDatePast": "That burn date is before UTC today. Use Forget to wipe the words now.",
+      "utcToday": "UTC today is {{date}}",
       "burnDateHint": "After this day, every word and SARNEG option is wiped automatically.",
       "burnDateClear": "Clear burn date"
     },
@@ -9458,6 +9463,7 @@
       "letterCheck": "Offered letter",
       "letterOk": "Letter matches",
       "letterBad": "Letter does not match",
+      "invalidLetter": "Letter of the day must be a single letter A–Z",
       "save": "Save day challenge"
     },
     "forget": "Forget all SARNEG data now",

@@ -58,7 +58,19 @@ export const useBlockStore = create<BlockStoreState>((set, get) => ({
         next = { identityId, hashes: new Set(entries.map((e) => e.hash)), entries, loaded: true };
       } catch (e) {
         console.warn('mcL1386 [blockStore] load ' + errLikeToLogString(e));
-        next = { identityId, hashes: new Set(), entries: [], loaded: true };
+        if ((mutationVersion.get(protocol) ?? 0) !== startVersion && attempt < MAX_LOAD_ATTEMPTS) {
+          continue;
+        }
+        const prev = get().byProtocol[protocol];
+        // A failed refresh must not replace a known blocklist with an empty loaded set.
+        if (prev?.identityId === identityId) return;
+        set((s) => ({
+          byProtocol: {
+            ...s.byProtocol,
+            [protocol]: { identityId, hashes: new Set(), entries: [], loaded: false },
+          },
+        }));
+        return;
       }
       // Mutations persist to the DB before updating state, so a re-read picks them up.
       if ((mutationVersion.get(protocol) ?? 0) !== startVersion && attempt < MAX_LOAD_ATTEMPTS) {

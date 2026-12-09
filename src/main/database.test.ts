@@ -522,7 +522,7 @@ describe('app_settings table + message retention defaults (schema sync)', () => 
     expect(INDEX_SOURCE).toContain("'db:pruneMessagesByCount'");
     expect(INDEX_SOURCE).toContain('pruneMessagesByCountOn(db, cap)');
     expect(DB_SOURCE).toMatch(
-      /export function pruneMessagesByCountOn[\s\S]*?PARTITION BY identity_id[\s\S]*?ORDER BY timestamp DESC, id DESC/,
+      /export function pruneMessagesByCountOn[\s\S]*?PARTITION BY identity_id[\s\S]*?SQL_CHAT_RECEIPT_ORDER_MS[\s\S]*?maxQueryableChatReceiptMs\(\)/,
     );
   });
 
@@ -532,7 +532,7 @@ describe('app_settings table + message retention defaults (schema sync)', () => 
     expect(INDEX_SOURCE).toContain("'db:pruneMeshcoreMessagesByCount'");
     expect(INDEX_SOURCE).toContain('pruneMeshcoreMessagesByCountOn(db, cap)');
     expect(DB_SOURCE).toMatch(
-      /export function pruneMeshcoreMessagesByCountOn[\s\S]*?PARTITION BY identity_id[\s\S]*?ORDER BY timestamp DESC, id DESC/,
+      /export function pruneMeshcoreMessagesByCountOn[\s\S]*?PARTITION BY identity_id[\s\S]*?SQL_CHAT_RECEIPT_ORDER_MS[\s\S]*?maxQueryableChatReceiptMs\(\)/,
     );
   });
 

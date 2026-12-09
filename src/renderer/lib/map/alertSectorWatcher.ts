@@ -33,6 +33,10 @@ interface NodeWatchState {
   pendingCount: number;
   lastAlertAt: number;
   lastSeenAt: number;
+  /** Last plotted coordinates, so a timestamp-less re-feed is not a new sample. */
+  lastPositionKey?: string;
+  /** Loss already logged for this gap; a new position sample clears it. */
+  lossLatched: boolean;
 }
 
 export class AlertSectorWatcher {
@@ -82,6 +86,7 @@ export class AlertSectorWatcher {
         pendingCount: 0,
         lastAlertAt: 0,
         lastSeenAt: observedAtMs ?? nowMs,
+        lossLatched: false,
       };
       this.state.set(k, st);
     }
@@ -89,17 +94,29 @@ export class AlertSectorWatcher {
     const alerts: AlertSectorAlert[] = [];
 
     if (position == null) {
-      if (st.lastSeenAt > 0 && nowMs - st.lastSeenAt >= lossAfter) {
-        if (nowMs - st.lastAlertAt >= minInterval) {
-          st.lastAlertAt = nowMs;
-          alerts.push({ sectorId: sector.id, nodeId, kind: 'loss', at: nowMs });
-        }
+      if (!st.lossLatched && st.lastSeenAt > 0 && nowMs - st.lastSeenAt >= lossAfter) {
+        st.lossLatched = true;
+        st.lastAlertAt = nowMs;
+        alerts.push({ sectorId: sector.id, nodeId, kind: 'loss', at: nowMs });
       }
       return alerts;
     }
 
-    const seenAt = observedAtMs != null && Number.isFinite(observedAtMs) ? observedAtMs : nowMs;
-    if (seenAt >= st.lastSeenAt) st.lastSeenAt = seenAt;
+    const posKey = `${position.lat},${position.lon}`;
+    const seenAt = observedAtMs != null && Number.isFinite(observedAtMs) ? observedAtMs : null;
+    if (seenAt != null) {
+      // A replay of the same or an older sample must not clear a loss for this gap.
+      if (seenAt > st.lastSeenAt) {
+        st.lossLatched = false;
+        st.lastSeenAt = seenAt;
+      }
+    } else if (st.lastPositionKey !== posKey) {
+      // No timestamp: only a coordinate change is a new observation. A display
+      // re-feed of the same point keeps the latch and the previous last-seen.
+      st.lossLatched = false;
+      st.lastSeenAt = nowMs;
+    }
+    st.lastPositionKey = posKey;
     const inside = pointInSector(position, sector.shape, margin);
 
     if (st.inside == null) {

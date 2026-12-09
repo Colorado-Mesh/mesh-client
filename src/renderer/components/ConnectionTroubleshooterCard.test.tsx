@@ -119,7 +119,10 @@ describe('ConnectionTroubleshooterCard', () => {
   it('opens the modal, runs read-only checks, and copies a summary', async () => {
     const runPreflight = installPreflight({ ok: true, report: CHECKED });
     const writeText = vi.fn().mockResolvedValue(undefined);
-    window.electronAPI.clipboard = { writeText };
+    window.electronAPI.clipboard = {
+      writeText,
+      readText: vi.fn().mockResolvedValue(''),
+    };
     recordGattIssue('meshcom', 'connect_timeout', 'no answer');
 
     render(

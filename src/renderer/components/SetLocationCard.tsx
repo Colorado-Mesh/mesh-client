@@ -211,13 +211,22 @@ export default function SetLocationCard({
   const saved = useSavedLocations();
   const confirmLocation = useLocationPromptStore((s) => s.confirmLocation);
   const coordinateFormat = useCoordFormatStore((s) => s.coordinateFormat);
+  const active = saved.locations.find((l) => l.id === saved.activeId) ?? null;
   const [showForm, setShowForm] = useState(false);
-  const [confirmFixed, setConfirmFixed] = useState(false);
-  const [confirmPreferOverDevice, setConfirmPreferOverDevice] = useState(false);
+  const activeFixed = active?.fixed === true;
+  const activePrefer = active?.preferOverDevice === true;
+  const flagKey = `${active?.id ?? ''}:${activeFixed ? 1 : 0}:${activePrefer ? 1 : 0}`;
+  const [flagKeySeen, setFlagKeySeen] = useState(flagKey);
+  const [confirmFixed, setConfirmFixed] = useState(activeFixed);
+  const [confirmPreferOverDevice, setConfirmPreferOverDevice] = useState(activePrefer);
+  // Resync when the place or its saved flags change. Local toggles stay while the saved key is stable.
+  if (flagKey !== flagKeySeen) {
+    setFlagKeySeen(flagKey);
+    setConfirmFixed(activeFixed);
+    setConfirmPreferOverDevice(activePrefer);
+  }
 
   if (trust === 'trusted') return null;
-
-  const active = saved.locations.find((l) => l.id === saved.activeId) ?? null;
   const others = saved.locations.filter((l) => l.id !== saved.activeId);
   const confirming = trust === 'needsConfirm' && active != null && !showForm;
 
