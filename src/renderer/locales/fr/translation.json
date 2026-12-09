@@ -1085,7 +1085,8 @@
     "sarnegPreviewEmpty": "Taper un message pour prévisualiser la version encodée",
     "sarnegNothingToEncode": "Rien à encoder encore — SARNEG n’échange que des chiffres contre des lettres",
     "sarnegEncodeFailed": "Impossible d'encoder avec SARNEG — vérifiez le mot de code et essayez à nouveau",
-    "sarnegDecodedBadge": "SARNEG"
+    "sarnegDecodedBadge": "SARNEG",
+    "sarnegEncodedSummary": "{{count}} chiffres encodés — les mots restent lisibles"
   },
   "chatPayload": {
     "mention": "Mention {{label}}",

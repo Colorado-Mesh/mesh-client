@@ -1085,7 +1085,8 @@
     "sarnegPreviewEmpty": "输入一条消息以预览编码版本",
     "sarnegNothingToEncode": "目前还没有任何编码内容——SANEG 仅用数字交换字母",
     "sarnegEncodeFailed": "无法使用 SARNEG 进行编码——检查代码词并重试",
-    "sarnegDecodedBadge": "萨内格"
+    "sarnegDecodedBadge": "萨内格",
+    "sarnegEncodedSummary": "{{count}} 编码——单词保持可读性"
   },
   "chatPayload": {
     "mention": "提及{{label}}",

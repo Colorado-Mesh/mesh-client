@@ -1085,7 +1085,8 @@
     "sarnegPreviewEmpty": "인코딩된 버전을 미리 보기 위한 메시지를 입력",
     "sarnegNothingToEncode": "아직 인코딩 할 것이 없습니다. SARNEG는 문자로만 숫자를 바꿉니다.",
     "sarnegEncodeFailed": "SARNEG로 인코딩할 수 없습니다. 코드 단어를 확인하고 다시 시도하십시오.",
-    "sarnegDecodedBadge": "SARNEG는"
+    "sarnegDecodedBadge": "SARNEG는",
+    "sarnegEncodedSummary": "{{count}}/_digts encoded — words stay readable (암호로 인코딩된 숫자 —"
   },
   "chatPayload": {
     "mention": "{{label}}을(를) 언급하세요",

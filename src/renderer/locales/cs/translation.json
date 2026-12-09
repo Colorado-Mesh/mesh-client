@@ -1108,7 +1108,8 @@
     "sarnegPreviewEmpty": "Zadejte zprávu pro náhled zakódované verze",
     "sarnegNothingToEncode": "Zatím není co kódovat — SARNEG pouze vyměňuje číslice za písmena",
     "sarnegEncodeFailed": "Nelze kódovat pomocí SARNEGu - zkontrolujte kód slovo a zkuste to znovu",
-    "sarnegDecodedBadge": "SARNEGOVÁ"
+    "sarnegDecodedBadge": "SARNEGOVÁ",
+    "sarnegEncodedSummary": "{{count}} číslice kódované — slova zůstávají čitelná"
   },
   "chatPayload": {
     "mention": "Zmínit {{label}}",

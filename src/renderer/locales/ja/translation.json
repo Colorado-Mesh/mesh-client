@@ -1085,7 +1085,8 @@
     "sarnegPreviewEmpty": "エンコードされたバージョンをプレビューするためにメッセージを入力してください",
     "sarnegNothingToEncode": "まだエンコードするものは何もありません — SARNEGは数字を文字と交換するだけです",
     "sarnegEncodeFailed": "SARNEGでエンコードできなかったので、コードワードを確認して再挑戦してみてください",
-    "sarnegDecodedBadge": "SARNEG"
+    "sarnegDecodedBadge": "SARNEG",
+    "sarnegEncodedSummary": "{{count}} 文字のエンコード — 単語は読みやすいまま"
   },
   "chatPayload": {
     "mention": "{{label}} について言及してください",

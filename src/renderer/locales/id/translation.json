@@ -1085,7 +1085,8 @@
     "sarnegPreviewEmpty": "Ketik pesan untuk melihat pratinjau versi yang dikodekan",
     "sarnegNothingToEncode": "Belum ada yang bisa dikodekan - SARNEG hanya menukar digit untuk huruf",
     "sarnegEncodeFailed": "Tidak bisa berkode dengan SARNEG – periksa kata kode dan coba lagi",
-    "sarnegDecodedBadge": "SARNEG"
+    "sarnegDecodedBadge": "SARNEG",
+    "sarnegEncodedSummary": "{{count}} digit dikodekan - kata tetap dapat dibaca"
   },
   "chatPayload": {
     "mention": "Sebutkan {{label}}",

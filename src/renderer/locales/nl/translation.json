@@ -1085,7 +1085,8 @@
     "sarnegPreviewEmpty": "Typ een bericht om een voorbeeld van de gecodeerde versie te bekijken",
     "sarnegNothingToEncode": "Nog niets te coderen — SARNEG verwisselt alleen cijfers voor letters",
     "sarnegEncodeFailed": "Kon niet coderen met SARNEG — controleer het codewoord en probeer het opnieuw",
-    "sarnegDecodedBadge": "SARNEG"
+    "sarnegDecodedBadge": "SARNEG",
+    "sarnegEncodedSummary": "{{count}} cijfers gecodeerd — woorden blijf leesbaar"
   },
   "chatPayload": {
     "mention": "Vermeld {{label}}",

@@ -1085,7 +1085,8 @@
     "sarnegPreviewEmpty": "Kodlı sürümü önizleme için bir mesaj yazın",
     "sarnegNothingToEncode": "Henüz kodayacak bir şey yok — SARNEG sadece harfler için rakamları değiştirir",
     "sarnegEncodeFailed": "SARNEG ile kod alayı değil - kod kelimesini kontrol edin ve tekrar deneyin",
-    "sarnegDecodedBadge": "SARNEG"
+    "sarnegDecodedBadge": "SARNEG",
+    "sarnegEncodedSummary": "{{count}}/a.d. ~ kod kodlandı — kelimeler okunabilir"
   },
   "chatPayload": {
     "mention": "{{label}}'dan bahsedin",

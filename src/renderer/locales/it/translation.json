@@ -1085,7 +1085,8 @@
     "sarnegPreviewEmpty": "Digita un messaggio per visualizzare in anteprima la versione codificata",
     "sarnegNothingToEncode": "Nulla ancora da codificare — SARNEG scambia solo le cifre per le lettere",
     "sarnegEncodeFailed": "Impossito codificare con SARNEG — controllare la parola di codice e riprovare",
-    "sarnegDecodedBadge": "SARNEG"
+    "sarnegDecodedBadge": "SARNEG",
+    "sarnegEncodedSummary": "{{count}} cifre codificate — parole rimangono leggibili"
   },
   "chatPayload": {
     "mention": "Menziona {{label}}",

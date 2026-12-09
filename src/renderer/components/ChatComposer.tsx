@@ -607,6 +607,11 @@ export function ChatComposer({
     }
   }, [sarnegKeepGridZoneInClear, sarnegMode, sarnegSendWithoutTag, sarnegTrimmedDraft, sarnegWord]);
   const sarnegWireDraft = sarnegPreview?.wire ?? input;
+  const sarnegEncodedChars =
+    sarnegPreview?.segments.reduce(
+      (total, segment) => total + (segment.encoded ? segment.text.length : 0),
+      0,
+    ) ?? 0;
 
   const limitStatus = useMemo(
     () =>
@@ -1101,6 +1106,7 @@ export function ChatComposer({
       protocol,
       queueOutboxProp,
       replyKey,
+      setScheduleDialogOpen,
       viewKey,
     ],
   );
@@ -1251,7 +1257,7 @@ export function ChatComposer({
 
   const closeScheduleDialog = useCallback(() => {
     setScheduleDialogOpen(false);
-  }, []);
+  }, [setScheduleDialogOpen]);
 
   const sendGifWire = useCallback(
     async (wireText: string) => {
@@ -1699,8 +1705,8 @@ export function ChatComposer({
   }`;
   const sarnegButtonClass = `flex h-[2.625rem] min-w-[2.625rem] shrink-0 items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
     sarnegMode
-      ? 'border-brand-green/35 bg-brand-green/12 text-bright-green'
-      : 'border-secondary-dark bg-sidebar-active-bg text-muted hover:text-ink-200'
+      ? 'border-brand-green bg-brand-green text-app-bg hover:bg-brand-green/90'
+      : 'border-brand-green/45 bg-brand-green/10 text-bright-green hover:bg-brand-green/20'
   }`;
 
   const showMeshcoreGifButton =
@@ -1885,7 +1891,11 @@ export function ChatComposer({
                 <p className="text-2xs mt-1 text-orange-200">
                   {t('chatPanel.sarnegNothingToEncode')}
                 </p>
-              ) : null}
+              ) : (
+                <p className="text-muted text-2xs mt-1">
+                  {t('chatPanel.sarnegEncodedSummary', { count: sarnegEncodedChars })}
+                </p>
+              )}
             </>
           )}
           <div className="mt-2 flex flex-wrap gap-1.5">

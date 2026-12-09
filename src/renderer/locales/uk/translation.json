@@ -1125,7 +1125,8 @@
     "sarnegPreviewEmpty": "Введіть повідомлення для попереднього перегляду закодованої версії",
     "sarnegNothingToEncode": "Поки що нічого не кодувати — SARNEG обміновує лише цифри на літери",
     "sarnegEncodeFailed": "Не вдалося кодувати за допомогою SARNEG — перевірте код слово і спробуйте ще раз",
-    "sarnegDecodedBadge": "САРНЕГ"
+    "sarnegDecodedBadge": "САРНЕГ",
+    "sarnegEncodedSummary": "{{count}} цифри закодовані — слова залишаються читабельними"
   },
   "chatPayload": {
     "mention": "Згадайте {{label}}",

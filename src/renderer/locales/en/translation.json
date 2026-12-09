@@ -1041,6 +1041,7 @@
     "sarnegModeBadge": "SARNEG",
     "sarnegPreviewEmpty": "Type a message to preview the encoded version",
     "sarnegNothingToEncode": "Nothing to encode yet — SARNEG only swaps digits for letters",
+    "sarnegEncodedSummary": "Encoded digits: {{count}} — words stay readable",
     "sarnegEncodeFailed": "Could not encode with SARNEG — check the code word and try again",
     "sarnegDecodedBadge": "SARNEG",
     "sarnegTapToDecode": "SARNEG · tap to decode",
