@@ -565,14 +565,9 @@ export async function meshcoreRoomTryRelogin(
   }
   // Admin mode must use the ops/session admin password — never fall back to guest.
   // A guest-only "success" would skip meshcoreRoomTryAdminLogin and block CLI.
-  const cred = getMeshcoreRoomCredential(nodeId);
-  const savedAdminTrusted =
-    !cred?.adminPassword?.trim() || meshcoreRoomCredentialMatchesPubKey(cred, pubKey);
   const adminPassword =
     mode === 'admin'
-      ? resolveRoomAdminPassword(nodeId, session.adminPassword, {
-          includeSaved: savedAdminTrusted,
-        })
+      ? resolveRoomAdminPassword(nodeId, session.adminPassword, { pubKey })
       : session.adminPassword;
   const password = mode === 'admin' ? adminPassword : session.guestPassword;
   // Admin must have a non-empty password. Blank guest is a valid read-only / RW
@@ -691,13 +686,10 @@ export async function meshcoreRoomTryAdminLogin(
     // Folded-id collision or rekey: never reuse the stale session's admin password.
     meshcoreClearRoomSession(nodeId);
   }
-  const cred = getMeshcoreRoomCredential(nodeId);
-  const savedAdminTrusted =
-    !cred?.adminPassword?.trim() || meshcoreRoomCredentialMatchesPubKey(cred, pubKey);
   const adminPassword = resolveRoomAdminPassword(
     nodeId,
     sessionTrusted ? session.adminPassword : undefined,
-    { includeSaved: savedAdminTrusted },
+    { pubKey },
   );
   const guestPassword = sessionTrusted ? session.guestPassword.trim() : '';
   const password = adminPassword || guestPassword;

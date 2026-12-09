@@ -464,6 +464,7 @@ import {
   getMeshcoreRoomCredential,
   listMeshcoreRoomCredentialNodeIds,
   MESHCORE_ROOM_CREDENTIAL_SETTING_PREFIX,
+  meshcoreRoomCredentialMatchesPubKey,
   meshcoreRoomHasSavedGuestCredential,
   setMeshcoreRoomCredential,
 } from '../lib/meshcoreRoomCredentialStorage';
@@ -6558,8 +6559,10 @@ export function useMeshcoreRuntime() {
     async (nodeId: number) => {
       // Tombstone first so concurrent MQTT/stub merges cannot resurrect during awaits.
       markMeshcoreLocallyDeletedContact(nodeId);
+      // Capture the live key before cache cleanup removes it from pubKeyMapRef.
+      const livePubKey = pubKeyMapRef.current.get(nodeId);
       forgetMeshcoreNodeSessionCaches(nodeId);
-      let pubKey = pubKeyMapRef.current.get(nodeId);
+      let pubKey = livePubKey;
       if (!pubKey) {
         const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
           meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
@@ -9072,6 +9075,7 @@ export function useMeshcoreRuntime() {
                   const adminPw = resolveRoomAdminPassword(
                     nodeId,
                     meshcoreGetRoomSession(nodeId)?.adminPassword,
+                    { pubKey },
                   );
                   if (!adminPw) {
                     throw new Error(
@@ -9835,12 +9839,16 @@ export function useMeshcoreRuntime() {
               loginAbortSignal,
             );
             if (opts?.rememberPassword) {
+              const existingRoomCred = getMeshcoreRoomCredential(nodeId);
+              const inheritedAdmin = meshcoreRoomCredentialMatchesPubKey(existingRoomCred, pubKey)
+                ? existingRoomCred?.adminPassword
+                : undefined;
               await setMeshcoreRoomCredential(
                 nodeId,
                 meshcoreRoomRememberedCredential(
                   guestPassword,
                   adminPassword,
-                  getMeshcoreRoomCredential(nodeId)?.adminPassword,
+                  inheritedAdmin,
                   bytesToHex(pubKey).toLowerCase(),
                 ),
               );

@@ -37,6 +37,20 @@ describe('useMeshcoreRuntime room login contact restore', () => {
     expect(body).toContain('meshcore.errors.roomLogin.keyMismatch');
   });
 
+  it('only inherits a saved admin password when its binding matches', () => {
+    const body = extractUseCallbackBody(SOURCE, 'loginRoom');
+    expect(body).toContain('meshcoreRoomCredentialMatchesPubKey');
+    expect(body).toContain('meshcoreRoomRememberedCredential');
+  });
+
+  it('captures the live contact key before cache cleanup for deleteNode', () => {
+    const body = extractUseCallbackBody(SOURCE, 'deleteNode');
+    const captureAt = body.indexOf('livePubKey');
+    const cleanupAt = body.indexOf('forgetMeshcoreNodeSessionCaches');
+    expect(captureAt).toBeGreaterThan(-1);
+    expect(cleanupAt).toBeGreaterThan(captureAt);
+  });
+
   it('passes the saved credential binding on every saved-login path', () => {
     for (const name of [
       'loginRoomWithSaved',
