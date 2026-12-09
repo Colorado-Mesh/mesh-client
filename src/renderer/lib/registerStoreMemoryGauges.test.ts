@@ -4,11 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
 import { useNodeStore } from '../stores/nodeStore';
 import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityActivityStore';
-import {
-  collectMemoryGauges,
-  MAX_MEMORY_GAUGES,
-  resetMemoryGaugeProvidersForTests,
-} from './memoryGaugeRegistry';
+import { collectMemoryGauges, resetMemoryGaugeProvidersForTests } from './memoryGaugeRegistry';
 import {
   registerStoreMemoryGauges,
   resetStoreMemoryGaugesRegisteredForTests,
@@ -67,11 +63,5 @@ describe('registerStoreMemoryGauges', () => {
     expect(gauges['diag.hopNodes']).toBe(1);
     expect(gauges['diag.hopPoints']).toBe(2);
     expect(gauges['raw.device']).toBe(0);
-    expect(gauges['mcCache.advertNames']).toBe(0);
-    expect(gauges['mcCache.rfTransport']).toBe(0);
-    expect(gauges['mcCache.rfHopThrottle']).toBe(0);
-    // Capped/sparse counts are intentionally not gauged.
-    expect(gauges['path.nodes']).toBeUndefined();
-    expect(Object.keys(gauges).length).toBeLessThan(MAX_MEMORY_GAUGES);
   });
 });

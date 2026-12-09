@@ -8,7 +8,6 @@ import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityAc
 import { useReticulumPacketStore } from '../stores/reticulumPacketStore';
 import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import { registerMemoryGaugeProvider, sumLengths } from './memoryGaugeRegistry';
-import { meshcoreSessionCacheSizes } from './meshcore/meshcoreSessionCaches';
 
 /** Total entries and largest per-identity bucket for an `identity → record` map. */
 function bucketTotals(byIdentity: Record<string, Record<PropertyKey, unknown>>): {
@@ -82,16 +81,6 @@ export function registerStoreMemoryGauges(): void {
   registerMemoryGaugeProvider('positionHistoryStore', () => {
     const history = usePositionHistoryStore.getState().history;
     return { 'pos.nodes': history.size, 'pos.points': sumLengths(history.values()) };
-  });
-
-  // Only the per-node growth caches are trended; capped/sparse counts would read flat.
-  registerMemoryGaugeProvider('meshcoreModuleCaches', () => {
-    const s = meshcoreSessionCacheSizes();
-    return {
-      'mcCache.advertNames': s.advertNames,
-      'mcCache.rfTransport': s.rfTransport,
-      'mcCache.rfHopThrottle': s.rfHopThrottle,
-    };
   });
 
   registerMemoryGaugeProvider('environmentTelemetryStore', () => {
