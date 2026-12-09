@@ -869,6 +869,20 @@ export function flatpakWorkflowTestBuildContractViolations(doc, fileLabel) {
 }
 
 /**
+ * Drop shell comment-only lines from a workflow `run:` block before evidence matching.
+ * YAML block scalars preserve `# ...` lines, so a commented-out command must not satisfy
+ * a contract gate (review finding on the Flatpak sidecar smoke).
+ * @param {string} run
+ * @returns {string}
+ */
+export function stripRunCommentLines(run) {
+  return run
+    .split('\n')
+    .filter((line) => !/^\s*#/.test(line))
+    .join('\n');
+}
+
+/**
  * Flatpak MeshCore BLE / Reticulum require an executable sidecar (#1044).
  * Raw GitHub artifact uploads strip +x — workflow must tar-wrap and smoke with test -x.
  * The payload binary is linked against the Flatpak runtime glibc (26.08 = 2.44), so the
@@ -907,7 +921,7 @@ export function flatpakWorkflowSidecarExecutableContractViolations(doc, fileLabe
     let sawGlibcFloorAssert = false;
     for (const step of steps) {
       if (!step || typeof step !== 'object' || Array.isArray(step)) continue;
-      const run = typeof step.run === 'string' ? step.run : '';
+      const run = stripRunCommentLines(typeof step.run === 'string' ? step.run : '');
       if (/tar\s+-cf\b/.test(run) && /mesh-client-reticulum/.test(run)) {
         sawTarCreate = true;
       }
@@ -977,7 +991,7 @@ export function flatpakWorkflowSidecarExecutableContractViolations(doc, fileLabe
   let sawSmokeRun = false;
   for (const step of steps) {
     if (!step || typeof step !== 'object' || Array.isArray(step)) continue;
-    const run = typeof step.run === 'string' ? step.run : '';
+    const run = stripRunCommentLines(typeof step.run === 'string' ? step.run : '');
     if (/tar\s+-xf\b/.test(run) && /mesh-client-reticulum/.test(run)) {
       sawTarExtract = true;
     }

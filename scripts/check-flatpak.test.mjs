@@ -12,6 +12,7 @@ import {
   flatpakWorkflowSidecarExecutableContractViolations,
   flatpakWorkflowTestBuildContractViolations,
   manifestCiBuildInfoExportViolations,
+  stripRunCommentLines,
 } from './check-flatpak.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -148,6 +149,16 @@ describe('flatpakWorkflowTestBuildContractViolations', () => {
   });
 });
 
+describe('stripRunCommentLines', () => {
+  it('drops comment-only lines while keeping commands and inline hashes', () => {
+    expect(
+      stripRunCommentLines(
+        '  # commented out\n  exec sidecar --help\n#no-space-comment\necho keep # inline',
+      ),
+    ).toBe('  exec sidecar --help\necho keep # inline');
+  });
+});
+
 describe('flatpakWorkflowSidecarExecutableContractViolations', () => {
   it('accepts the real flatpak workflow', () => {
     const doc = yaml.load(
@@ -188,7 +199,7 @@ describe('flatpakWorkflowSidecarExecutableContractViolations', () => {
     expect(messages.join('\n')).toMatch(/tar -xf/);
     expect(messages.join('\n')).toMatch(/test -x/);
     expect(messages.join('\n')).toMatch(/cargo zigbuild/);
-    expect(messages.join('\n')).toMatch(/glibc floor/);
+    expect(messages.join('\n')).toMatch(/assert the staged ELF glibc floor/);
     expect(messages.join('\n')).toMatch(/execute the bundled sidecar/);
   });
 
@@ -225,7 +236,47 @@ test -x /app/lib/mesh-client/resources/reticulum-sidecar/mesh-client-reticulum
       (v) => v.message,
     );
     expect(messages.join('\n')).toMatch(/cargo zigbuild/);
-    expect(messages.join('\n')).toMatch(/glibc floor/);
+    expect(messages.join('\n')).toMatch(/assert the staged ELF glibc floor/);
+  });
+
+  it('rejects a smoke whose only sidecar execution is commented out', () => {
+    const doc = {
+      jobs: {
+        'reticulum-sidecar': {
+          steps: [
+            {
+              run: `zig_target="$(node scripts/check-reticulum-sidecar-glibc.mjs --zig-target x86_64-unknown-linux-gnu)"
+cargo zigbuild --release --target "\${zig_target}" --features rns-stack
+install -Dm755 target/x86_64-unknown-linux-gnu/release/mesh-client-reticulum resources/reticulum-sidecar/mesh-client-reticulum
+tar -cf mesh-client-reticulum-x86_64.tar -C resources/reticulum-sidecar mesh-client-reticulum`,
+            },
+            {
+              run: 'node scripts/check-reticulum-sidecar-glibc.mjs resources/reticulum-sidecar/mesh-client-reticulum',
+            },
+            {
+              uses: 'actions/upload-artifact@v7',
+              with: { path: 'mesh-client-reticulum-x86_64.tar' },
+            },
+          ],
+        },
+        flatpak: {
+          steps: [
+            {
+              run: `tar -xf sidecar.tar -C resources/reticulum-sidecar
+flatpak run --command=sh org.coloradomesh.MeshClient -c '
+test -x /app/lib/mesh-client/resources/reticulum-sidecar/mesh-client-reticulum
+# /app/lib/mesh-client/resources/reticulum-sidecar/mesh-client-reticulum --help >/dev/null'`,
+            },
+          ],
+        },
+      },
+    };
+    const messages = flatpakWorkflowSidecarExecutableContractViolations(doc, 'fake.yaml').map(
+      (v) => v.message,
+    );
+    expect(messages).toEqual([
+      'flatpak smoke must execute the bundled sidecar (--help) inside the sandbox so dynamic-linker/glibc failures fail the build',
+    ]);
   });
 });
 

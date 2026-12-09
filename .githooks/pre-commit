@@ -205,7 +205,7 @@ else
   skip_manifest_only 'check:electron-security'
 fi
 
-if staged_match '^(flatpak/|org\.coloradomesh\.MeshClient\.yml|package\.json|scripts/check-flatpak\.mjs|scripts/sync-flatpak-electron)'; then
+if staged_match '^(flatpak/|org\.coloradomesh\.MeshClient\.yml|\.github/workflows/flatpak\.yaml|package\.json|scripts/check-flatpak\.mjs|scripts/sync-flatpak-electron)'; then
   # Bumping packageManager without the vendored pnpm pin fails the offline Flatpak
   # build, so re-pin from package.json and re-stage before verifying.
   if staged_match '^package\.json$'; then
