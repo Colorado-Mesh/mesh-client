@@ -66,7 +66,10 @@ function computePosition(
 export interface MenuProps {
   id?: string;
   open: boolean;
-  /** Called on Escape, Tab, outside click, scroll, resize, or after an item is chosen. */
+  /**
+   * Called on Escape, Tab, outside click, resize, when the trigger scrolls out of view, or after
+   * an item is chosen. Scrolls that keep the trigger on screen move the menu with it.
+   */
   onClose: () => void;
   anchorRef: RefObject<HTMLElement | null>;
   entries: readonly MenuEntry[];
@@ -79,6 +82,8 @@ export interface MenuProps {
 /**
  * Popup menu (`role="menu"`) portaled to `document.body` so card `overflow-hidden` never clips it.
  * Arrow keys, Home and End move between items; Escape closes and returns focus to the trigger.
+ * A scroll that moves the trigger drags the menu with it, so an unrelated list re-render (a
+ * spinner unmounting, a clamped scroll offset) cannot close a menu the user just opened.
  */
 export function Menu({
   id,
@@ -94,6 +99,8 @@ export function Menu({
   const menuDomId = id ?? fallbackId;
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<MenuPosition | null>(null);
+  /** Trigger viewport rect at open / at the last follow, to tell scrolls from layout shifts. */
+  const anchorRectRef = useRef<DOMRect | null>(null);
 
   const itemButtons = () =>
     Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>(MENU_ITEM_SELECTOR) ?? []);
@@ -103,11 +110,13 @@ export function Menu({
     const anchor = anchorRef.current;
     const menu = menuRef.current;
     if (!anchor || !menu) return;
+    anchorRectRef.current = anchor.getBoundingClientRect();
     setPosition(computePosition(anchor, menu, align));
     // With every item disabled, focus the menu itself so Escape and Tab still reach its handler.
     (itemButtons()[0] ?? menu).focus();
     // Forget the placement on close: the next open must measure the menu without an old cap.
     return () => {
+      anchorRectRef.current = null;
       setPosition(null);
     };
   }, [open, align, anchorRef]);
@@ -122,10 +131,40 @@ export function Menu({
     const onDismiss = () => {
       onClose();
     };
-    // A menu capped to the window scrolls its own items; only a scroll elsewhere moves the anchor.
+    /**
+     * Follow the trigger instead of closing: closing here lost the menu to scroll events that no
+     * user caused (a delayed dispatch of the scroll that revealed the trigger, or a container
+     * re-clamping its offset when a pending row spinner unmounts). Only a trigger that leaves the
+     * window detaches the menu.
+     */
+    const followAnchor = () => {
+      const anchor = anchorRef.current;
+      if (!anchor) {
+        onClose();
+        return;
+      }
+      const rect = anchor.getBoundingClientRect();
+      const onScreen =
+        rect.bottom > 0 &&
+        rect.right > 0 &&
+        rect.top < window.innerHeight &&
+        rect.left < window.innerWidth;
+      if (!onScreen) {
+        onClose();
+        return;
+      }
+      const prev = anchorRectRef.current;
+      anchorRectRef.current = rect;
+      if (!prev) return;
+      const dx = rect.left - prev.left;
+      const dy = rect.top - prev.top;
+      if (dx === 0 && dy === 0) return;
+      setPosition((cur) => (cur ? { ...cur, left: cur.left + dx, top: cur.top + dy } : cur));
+    };
+    // A menu capped to the window scrolls its own items; that scroll must not move the menu.
     const onScroll = (e: Event) => {
       if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
-      onClose();
+      followAnchor();
     };
     document.addEventListener('mousedown', onPointerDown);
     window.addEventListener('resize', onDismiss);
