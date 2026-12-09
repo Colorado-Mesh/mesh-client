@@ -386,6 +386,12 @@ describe('esbuild-main-build', () => {
       // Reticulum SQLite IPC lives in the sibling chunk, not measured index.js.
       expect(indexSource).not.toContain('db:markStaleReticulumOutbound');
       expect(reticulumDbBytes.toString('utf8')).toContain('db:markStaleReticulumOutbound');
+      // Crash bundle zip builder lives in the sibling chunk, not measured index.js.
+      const crashReportBundleBytes = fs.readFileSync(path.join(tempDir, 'crash-report-bundle.js'));
+      expect(crashReportBundleBytes.length).toBeGreaterThan(100);
+      expect(crashReportBundleBytes.toString('utf8')).toContain('createCrashReportBundleSync');
+      expect(indexSource).not.toContain('mesh-client-crash-report-');
+      expect(indexSource).not.toContain('Crash bundle contains non-public entry');
       // Mozilla translation CDN pins live in the sibling chunk, not measured index.js.
       const translationManifestBytes = fs.readFileSync(
         path.join(tempDir, 'translation-manifest.js'),

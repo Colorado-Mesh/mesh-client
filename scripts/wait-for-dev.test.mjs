@@ -313,6 +313,7 @@ it('waits for every sibling bundle main/index.ts loads beside itself', () => {
     fs.readFileSync(path.join(repoRoot, 'src/main/index.ts'), 'utf8'),
     fs.readFileSync(path.join(repoRoot, 'src/main/translation/loadTranslationManifest.ts'), 'utf8'),
     fs.readFileSync(path.join(repoRoot, 'src/main/loadMqttNodeUpdateCoalesce.ts'), 'utf8'),
+    fs.readFileSync(path.join(repoRoot, 'src/main/loadCrashReportBundle.ts'), 'utf8'),
   ];
   const loaded = [
     ...new Set(
@@ -345,6 +346,18 @@ it('requires the Meshtastic MQTT feed pool chunk before launching Electron', () 
   expect(
     areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
       if (file.endsWith('meshtastic-mqtt-feed-pool.js')) {
+        throw new Error('not built');
+      }
+      return { isFile: () => true, size: 1 };
+    }),
+  ).toBe(false);
+});
+
+it('requires the crash report bundle chunk before launching Electron', () => {
+  expect(DEV_ELECTRON_BUNDLE_PATHS.crashReportBundle).toContain('crash-report-bundle.js');
+  expect(
+    areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
+      if (file.endsWith('crash-report-bundle.js')) {
         throw new Error('not built');
       }
       return { isFile: () => true, size: 1 };

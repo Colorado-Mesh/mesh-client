@@ -73,6 +73,7 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
   meshProfile: path.join(projectRoot, 'dist-electron/main/mesh-profile-handlers.js'),
   localApi: path.join(projectRoot, 'dist-electron/main/local-api-handlers.js'),
   reticulumDevEnsure: path.join(projectRoot, 'dist-electron/main/reticulum-sidecar-dev-ensure.js'),
+  crashReportBundle: path.join(projectRoot, 'dist-electron/main/crash-report-bundle.js'),
 };
 
 /** @param {Record<string, string>} paths @param {typeof fs.statSync} [statSync] */

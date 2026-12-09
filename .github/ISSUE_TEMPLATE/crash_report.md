@@ -11,13 +11,14 @@ assignees: ''
   If you are filing manually, complete the sections below.
 -->
 
-**Crash source:** `(filled by app — e.g. uncaughtException)`
+**Crash source:** `(filled by app — e.g. uncaughtException, unhandledRejection, render-process-gone)`
 
 **Desktop:**
 
 - OS: [e.g. macOS 14, Windows 11, Ubuntu 24.04, Flatpak]
-- App version: [e.g. 5.0.1]
-- Packaged: [yes / no (dev)]
+- App: [e.g. 6.15.0 (release) or 6.15.0 (test, run #123)]
+- Runtime: [Electron / Node versions]
+- Process: [uptime, RSS / heap, main liveness]
 
 **Error message:**
 
@@ -31,11 +32,19 @@ assignees: ''
 (filled by app)
 ```
 
+**Recent logs:**
+
+```
+(filled by app — recent redacted log excerpt)
+```
+
 ---
 
-**Diagnostic bundle:**
+**Crash bundle:**
 
-Please also attach the zip from **App → Support / Bug reports → Export for GitHub** (includes debug snapshot + logs) if the app is still responsive. See [Troubleshooting — Reporting bugs](https://github.com/Colorado-Mesh/mesh-client/blob/main/docs/troubleshooting.md#reporting-bugs-export-for-github-app-tab).
+When reporting from the crash dialog, Mesh-Client saves a public-safe redacted crash bundle zip (`mesh-client-crash-report-*.zip`) under `<userData>/crash-reports/` and opens it in your file manager — drag and drop that zip here to attach full redacted logs (`mesh-client.log`, `mesh-client.log.1`) and structured diagnostics.
+
+If filing manually, please attach the zip from **App → Support / Bug reports → Export for GitHub** (includes debug snapshot + logs) if the app is still responsive. See [Troubleshooting — Reporting bugs](https://github.com/Colorado-Mesh/mesh-client/blob/main/docs/troubleshooting.md#reporting-bugs-export-for-github-app-tab).
 
 **Do not** attach **Export for Developer** or `mesh-client.db` to this public issue — the database may contain saved passwords. Share the developer bundle only via a private channel if a maintainer requests it.
 
