@@ -3,6 +3,11 @@
  */
 
 import { nodeHasDisplayablePosition } from '@/renderer/lib/coordUtils';
+import type { RxPacketEntry } from '@/renderer/lib/meshcore/meshcoreHookTypes';
+import type {
+  MeshcomRawPacketEntry,
+  MeshtasticRawPacketEntry,
+} from '@/renderer/lib/rawPacketLogConstants';
 import type { MeshNode } from '@/renderer/lib/types';
 import { MS_PER_HOUR } from '@/shared/timeConstants';
 
@@ -11,6 +16,49 @@ export interface HearabilityObservation {
   ts: number;
   rssi?: number;
   snr?: number;
+}
+
+/**
+ * Extract verified direct 0-hop local-RX observations across LoRa protocols.
+ * Excludes local TX echoes (`isLocal` / `myNodeNum`), MQTT / server relays, and
+ * Meshtastic packets with unknown (`undefined`) or multi-hop `hopsAway`.
+ */
+export function collectLocalRxHearabilityObservations(opts: {
+  meshcorePackets?: readonly RxPacketEntry[];
+  meshtasticPackets?: readonly MeshtasticRawPacketEntry[];
+  meshcomPackets?: readonly MeshcomRawPacketEntry[];
+  myNodeNum?: number | null;
+  limit?: number;
+}): HearabilityObservation[] {
+  const { meshcorePackets, meshtasticPackets, meshcomPackets, myNodeNum, limit = 500 } = opts;
+  const out: HearabilityObservation[] = [];
+  for (const p of meshcorePackets ?? []) {
+    if (p.fromNodeId == null) continue;
+    if (myNodeNum && p.fromNodeId === myNodeNum) continue;
+    if (p.source === 'mqtt') continue;
+    if (p.hopCount !== 0) continue;
+    out.push({ nodeId: p.fromNodeId, ts: p.ts, rssi: p.rssi, snr: p.snr });
+  }
+  for (const p of meshtasticPackets ?? []) {
+    if (p.fromNodeId == null) continue;
+    if (p.isLocal || p.viaMqtt) continue;
+    if (myNodeNum && p.fromNodeId === myNodeNum) continue;
+    if (p.hopsAway !== 0) continue;
+    out.push({ nodeId: p.fromNodeId, ts: p.ts, rssi: p.rssi, snr: p.snr });
+  }
+  for (const p of meshcomPackets ?? []) {
+    if (p.fromNodeId == null) continue;
+    if (myNodeNum && p.fromNodeId === myNodeNum) continue;
+    // Digipeated / server-relayed MeshCom frames are not direct local RX for the origin.
+    if (p.viaServer || p.hopsAway !== 0 || p.digis.length > 0) continue;
+    out.push({
+      nodeId: p.fromNodeId,
+      ts: p.ts,
+      rssi: p.rssi ?? undefined,
+      snr: p.snr ?? undefined,
+    });
+  }
+  return out.slice(-limit);
 }
 
 export interface HearabilityCircle {

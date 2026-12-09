@@ -3,15 +3,7 @@ import { Info, TriangleAlert, X } from 'lucide-react-motion';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { useChartTheme } from '@/renderer/lib/charts';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
@@ -64,6 +56,7 @@ import type { ProtocolCapabilities } from '../lib/radio/BaseRadioProvider';
 import { formatTraceRouteHops } from '../lib/traceRouteCopyText';
 import type { DiagnosticRow, MeshNode, MeshProtocol } from '../lib/types';
 import { routingRowToNodeAnomaly } from '../lib/types';
+import { ChartFrame } from './charts/ChartFrame';
 import DiagnosticsPingPanel from './DiagnosticsPingPanel';
 import { LoraBlockButton } from './LoraBlockButton';
 import MeshCongestionAttributionBlock from './MeshCongestionAttributionBlock';
@@ -187,6 +180,7 @@ interface DiagnosticsTableContext {
   setNodeMqttIgnored: (nodeId: number, ignored: boolean) => void;
   onNodeClick?: (node: MeshNode) => void;
   homeNode: MeshNode | null;
+  capabilities?: ProtocolCapabilities;
   protocol: MeshProtocol;
   t: ReturnType<typeof useTranslation>['t'];
 }
@@ -229,8 +223,9 @@ function resolveRfRowLabels({
 function RfDiagnosticTableRow({ rf, ctx }: { rf: DiagnosticRfRow; ctx: DiagnosticsTableContext }) {
   const { nodes, showNodeHexId, t, formatRowTime, onNodeClick } = ctx;
   const { node, hexId, displayName } = resolveRfRowLabels({ rf, nodes, showNodeHexId, t });
+  const isError = rf.severity === 'error';
   const isInfo = rf.severity === 'info';
-  const colorClass = isInfo ? 'text-indigo-400' : 'text-orange-400';
+  const colorClass = isError ? 'text-red-400' : isInfo ? 'text-indigo-400' : 'text-orange-400';
   const remedy = getRecommendedActionForRfCondition(rf.condition);
   return (
     <tr
@@ -289,12 +284,14 @@ function RoutingRemedyCell({
   node,
   homeNode,
   packetStats,
+  capabilities,
   nodeId,
   t,
 }: {
   node: MeshNode | undefined;
   homeNode: MeshNode | null;
   packetStats: DiagnosticsTableContext['packetStats'];
+  capabilities?: ProtocolCapabilities;
   nodeId: number;
   t: DiagnosticsTableContext['t'];
 }) {
@@ -302,7 +299,7 @@ function RoutingRemedyCell({
     <td className="px-4 py-2.5">
       {(() => {
         if (!node) return <span className="text-muted text-xs">—</span>;
-        const remedy = getRecommendedAction(node, homeNode, packetStats.get(nodeId));
+        const remedy = getRecommendedAction(node, homeNode, packetStats.get(nodeId), capabilities);
         if (!remedy) return <span className="text-muted text-xs">—</span>;
         return (
           <span
@@ -609,6 +606,7 @@ function RoutingDiagnosticTableRow({
         node={node}
         homeNode={homeNode}
         packetStats={packetStats}
+        capabilities={ctx.capabilities}
         nodeId={anomaly.nodeId}
         t={t}
       />
@@ -860,7 +858,7 @@ export default function DiagnosticsPanel({
   /** Mesh-wide status from absolute counts only (no node-percentage; scales to large meshes). */
   const meshHealth = useMemo(() => {
     const errors = visibleDiagnosticRows.filter(
-      (r) => r.kind === 'routing' && r.severity === 'error',
+      (r) => (r.kind === 'routing' || r.kind === 'rf') && r.severity === 'error',
     ).length;
     const warnings =
       visibleDiagnosticRows.filter((r) => r.kind === 'routing' && r.severity === 'warning').length +
@@ -894,7 +892,9 @@ export default function DiagnosticsPanel({
     const rows = visibleDiagnosticRows.filter(
       (r) => r.nodeId === myNodeNum && !isForeignLoraRfRow(r),
     );
-    const errors = rows.filter((r) => r.kind === 'routing' && r.severity === 'error').length;
+    const errors = rows.filter(
+      (r) => (r.kind === 'routing' || r.kind === 'rf') && r.severity === 'error',
+    ).length;
     const warnings =
       rows.filter((r) => r.kind === 'routing' && r.severity === 'warning').length +
       rows.filter((r) => r.kind === 'rf' && r.severity === 'warning').length;
@@ -989,7 +989,7 @@ export default function DiagnosticsPanel({
   );
 
   const errorCount = visibleDiagnosticRows.filter(
-    (r) => r.kind === 'routing' && r.severity === 'error',
+    (r) => (r.kind === 'routing' || r.kind === 'rf') && r.severity === 'error',
   ).length;
   const warningCount =
     visibleDiagnosticRows.filter((r) => r.kind === 'routing' && r.severity === 'warning').length +
@@ -1006,7 +1006,7 @@ export default function DiagnosticsPanel({
       return s;
     });
     setTracePendingNodes((prev) => new Set(prev).add(nodeId));
-    const now = performance.now();
+    const now = Date.now();
     traceStartTimes.current.set(nodeId, now);
 
     const timer = setTimeout(() => {
@@ -1057,6 +1057,7 @@ export default function DiagnosticsPanel({
       setNodeMqttIgnored,
       onNodeClick,
       homeNode,
+      capabilities,
       protocol,
       t,
     };
@@ -1244,7 +1245,7 @@ export default function DiagnosticsPanel({
                   sectionId="diagnostics.cu"
                   title={t('diagnosticsPanel.cuHistoryHeading')}
                 >
-                  <ResponsiveContainer height={140} width="100%">
+                  <ChartFrame ariaLabel={t('diagnosticsPanel.cuHistoryHeading')} height={140}>
                     <LineChart data={chartData} margin={{ top: 2, right: 8, left: -20, bottom: 0 }}>
                       <CartesianGrid stroke={theme.border} strokeDasharray="3 3" vertical={false} />
                       <XAxis
@@ -1267,7 +1268,7 @@ export default function DiagnosticsPanel({
                         type="monotone"
                       />
                     </LineChart>
-                  </ResponsiveContainer>
+                  </ChartFrame>
                   <p className="text-2xs text-muted">
                     {t('diagnosticsPanel.cuHistoryPersistedHint')}
                   </p>

@@ -188,4 +188,42 @@ describe('tile-cache', () => {
     expect(unlink.mock.calls.length).toBe(2);
     expect((await cache.listCachedStats()).diskBytes).toBe(40);
   });
+
+  it('recovers cleanly when manifest has sources: null or corrupt NaN stats (MAP-12)', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'mesh-tile-cache-'));
+    roots.push(root);
+    const cacheDir = path.join(root, 'tile-cache');
+    mkdirSync(cacheDir, { recursive: true });
+    writeFileSync(
+      path.join(cacheDir, 'manifest.json'),
+      JSON.stringify({ version: 1, lastUpdated: 1, sources: null, regions: [] }),
+    );
+    const cache = createTileCache(root, 1024);
+    await cache.putCachedTile({ basemapId: 'osm', z: 1, x: 0, y: 0 }, Buffer.alloc(16));
+    expect(await cache.listCachedStats()).toEqual({ tileCount: 1, diskBytes: 16 });
+
+    // Corrupt non-numeric stats must not poison totalBytes to NaN.
+    writeFileSync(
+      path.join(cacheDir, 'manifest.json'),
+      JSON.stringify({
+        version: 1,
+        lastUpdated: 1,
+        sources: { osm: { tileCount: 'bad', diskBytes: null } },
+        regions: [],
+      }),
+    );
+    const reloaded = createTileCache(root, 1024);
+    const stats = await reloaded.listCachedStats();
+    expect(Number.isFinite(stats.diskBytes)).toBe(true);
+    expect(stats.tileCount).toBe(1);
+    expect(stats.diskBytes).toBe(16);
+  });
+
+  it('does not double-count tileCount when overwriting a 0-byte tile (MAP-12)', async () => {
+    const cache = makeCache();
+    const coords = { basemapId: 'osm' as const, z: 2, x: 0, y: 0 };
+    await cache.putCachedTile(coords, Buffer.alloc(0));
+    await cache.putCachedTile(coords, Buffer.alloc(24));
+    expect(await cache.listCachedStats()).toEqual({ tileCount: 1, diskBytes: 24 });
+  });
 });

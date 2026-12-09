@@ -1,18 +1,27 @@
 import { Circle, Polygon, Tooltip } from 'react-leaflet';
 
 import type { PlottedNodePosition } from '@/renderer/hooks/useAlertSectorWatcher';
-import { type AlertSector, useAlertSectorStore } from '@/renderer/stores/alertSectorStore';
+import {
+  type AlertSector,
+  alertSectorMatchesProtocol,
+  useAlertSectorStore,
+} from '@/renderer/stores/alertSectorStore';
+import type { MeshProtocol } from '@/shared/meshProtocol';
 
 export type { PlottedNodePosition };
 
 /** Renders visible alert sectors from {@link useAlertSectorStore}. */
-export function AlertSectorsLayer(): React.JSX.Element {
+export function AlertSectorsLayer({
+  protocol,
+}: {
+  protocol?: MeshProtocol;
+} = {}): React.JSX.Element {
   const sectors: readonly AlertSector[] = useAlertSectorStore((s) => s.sectors);
 
   return (
     <>
       {sectors
-        .filter((s) => s.visible)
+        .filter((s) => s.visible && alertSectorMatchesProtocol(s, protocol))
         .map((sector) => {
           const color = sector.muted ? '#64748b' : '#f97316';
           if (sector.shape.kind === 'circle') {

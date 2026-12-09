@@ -359,7 +359,7 @@ function pushReticulumTcpConnectFailedRows(
       severity: 'warning',
       detectedAt: now,
       reticulumInterfaceId: iface?.id,
-      reticulumRepairKind: 'disable',
+      reticulumRepairKind: iface?.id ? 'disable' : 'open_interfaces',
     });
   }
 }
@@ -397,7 +397,9 @@ function pushReticulumTxDropRows(
         ? undefined
         : hintKind === 'ble' || hintKind === 'bleBondStale'
           ? 'edit'
-          : 'disable',
+          : iface?.id
+            ? 'disable'
+            : 'open_interfaces',
     });
   }
 }

@@ -71,7 +71,6 @@ import {
 } from '@/renderer/lib/map/liveTrafficModel';
 import {
   LIVE_TRAFFIC_OBSERVATION_MAX_AGE_MS,
-  LiveTrafficObservationRing,
   type LiveTrafficObservationRow,
 } from '@/renderer/lib/map/liveTrafficObservationRing';
 import {
@@ -410,8 +409,15 @@ export default function LiveTrafficPanel({
   );
   const [viewport, setViewport] = useState<LiveTrafficBounds | null>(null);
   const [focusRevision, setFocusRevision] = useState(0);
-  const observationRingRef = useRef(new LiveTrafficObservationRing());
   const [eventHistory, setEventHistory] = useState<readonly LiveTrafficEvent[]>([]);
+  const [frozenEvents, setFrozenEvents] = useState<readonly LiveTrafficEvent[]>([]);
+  const historyScopeKey = `${trafficSource}:${myNodeNum ?? ''}`;
+  const [seenHistoryScopeKey, setSeenHistoryScopeKey] = useState(historyScopeKey);
+  if (historyScopeKey !== seenHistoryScopeKey) {
+    setSeenHistoryScopeKey(historyScopeKey);
+    setEventHistory([]);
+    setFrozenEvents([]);
+  }
   const appliedInitialBasemapRef = useRef(false);
   useEffect(() => {
     if (appliedInitialBasemapRef.current) return;
@@ -455,7 +461,6 @@ export default function LiveTrafficPanel({
       if (pushedFeed && !sameFeed) setQueuedFeed(pushedFeed);
     }
   }
-  const [frozenEvents, setFrozenEvents] = useState<readonly LiveTrafficEvent[]>([]);
   const resumeLive = useCallback(() => {
     setPaused(false);
     setScrubSlider(1000);
@@ -576,23 +581,14 @@ export default function LiveTrafficPanel({
     LIVE_TRAFFIC_MAX_AGE_MS,
     Math.ceil(LIVE_TRAFFIC_OBSERVATION_MAX_AGE_MS / 1000),
   );
-  useEffect(() => {
-    if (!active) return;
-    const now = Date.now();
-    const ring = observationRingRef.current;
-    setEventHistory((prev) => {
-      const prevIds = new Set(prev.map((event) => event.id));
-      const next = mergeLiveTrafficEventHistory(prev, liveEvents, now);
-      // Keep the slim observation ring aligned (same age/count bounds as eventHistory).
-      for (const event of liveEvents) {
-        if (prevIds.has(event.id)) continue;
-        const nodeId = event.points.find((point) => point.nodeId != null)?.nodeId ?? 0;
-        ring.push({ id: event.id, ts: event.ts, nodeId }, now);
-      }
-      ring.prune(now);
-      return next;
-    });
-  }, [active, liveEvents]);
+  const [mergedLiveEvents, setMergedLiveEvents] = useState<readonly LiveTrafficEvent[] | null>(
+    null,
+  );
+  if (active && liveEvents !== mergedLiveEvents) {
+    setMergedLiveEvents(liveEvents);
+    const mergeNow = liveEvents.reduce((m, e) => (e.ts > m ? e.ts : m), refreshTime);
+    setEventHistory((prev) => mergeLiveTrafficEventHistory(prev, liveEvents, mergeNow));
+  }
 
   const observationRows = useMemo((): LiveTrafficObservationRow[] => {
     const rows: LiveTrafficObservationRow[] = [];
@@ -671,8 +667,18 @@ export default function LiveTrafficPanel({
               scope: localOnly || regional ? 'all' : parsedScope,
             }).filter(matchesKind),
             displayPausedAt,
+            scrubSelectWindowMs,
           ),
-    [scrubbedEvents, bounds, localOnly, regional, parsedScope, matchesKind, displayPausedAt],
+    [
+      scrubbedEvents,
+      bounds,
+      localOnly,
+      regional,
+      parsedScope,
+      matchesKind,
+      displayPausedAt,
+      scrubSelectWindowMs,
+    ],
   );
   const frozenGroups = useMemo(
     () =>
@@ -768,6 +774,7 @@ export default function LiveTrafficPanel({
       if (connected) {
         setConnectedFeed(region ? { baseUrl, region } : { baseUrl });
         setSavedViewport(null);
+        setEventHistory([]);
         closeSource();
         setRegionId('all');
         setSelectedId(null);
@@ -880,6 +887,7 @@ export default function LiveTrafficPanel({
                         ? 'beacon'
                         : 'local';
                   setTrafficSource(nextSource);
+                  setEventHistory([]);
                   resumeLive();
                   setSelectedId(null);
                   setScope('');
@@ -991,6 +999,7 @@ export default function LiveTrafficPanel({
               const v = Number(event.target.value);
               setScrubSlider(v);
               const now = Date.now();
+              setRefreshTime(now);
               if (
                 v >= 999 ||
                 isLiveScrubTip(now - ((1000 - v) / 1000) * LIVE_TRAFFIC_OBSERVATION_MAX_AGE_MS, now)
@@ -1007,7 +1016,7 @@ export default function LiveTrafficPanel({
             {scrubTime == null
               ? t('liveTraffic.scrubLive')
               : t('liveTraffic.scrubTip', {
-                  time: new Date(scrubTime).toLocaleTimeString(),
+                  time: formatDisplayTime(displayPausedAt, { withSeconds: true, use24Hour }),
                 })}
           </span>
         </label>
@@ -1127,6 +1136,7 @@ export default function LiveTrafficPanel({
                 inspectionEvents={
                   scrubTime != null ? scrubbedGroups : paused ? frozenGroups : undefined
                 }
+                showStaticAll={scrubTime != null}
                 paused={paused || scrubTime != null || !visible}
                 selectedId={selectedId ?? undefined}
                 speed={speed}
@@ -1165,7 +1175,7 @@ export default function LiveTrafficPanel({
                 </div>
               </div>
             )}
-            <div className="absolute bottom-7 left-3 z-[500] flex items-center gap-2">
+            <div className="absolute bottom-16 left-3 z-[500] flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 sm:bottom-7">
               <IconButton
                 size="sm"
                 variant="ghost"
@@ -1234,7 +1244,7 @@ export default function LiveTrafficPanel({
                   }
                 : undefined
             }
-            className={`border-ink-700 bg-deep-black/85 rounded-card shadow-level-2 absolute right-3 bottom-8 z-[600] flex max-h-[calc(100%-9rem)] max-w-[calc(100%-1.5rem)] flex-col overflow-hidden border ${feedOpen ? (feedExpanded ? 'h-[32rem] w-[26rem]' : 'h-[20rem] w-[20rem]') : 'w-[20rem]'}`}
+            className={`border-ink-700 bg-deep-black/85 rounded-card shadow-level-2 absolute right-3 bottom-3 z-[600] flex max-h-[calc(100%-9rem)] max-w-[calc(100%-1.5rem)] flex-col overflow-hidden border sm:bottom-8 ${feedOpen ? (feedExpanded ? 'h-[32rem] w-[26rem]' : 'h-[20rem] w-[20rem]') : 'w-[min(20rem,calc(100%-1.5rem))] sm:w-[20rem]'}`}
           >
             <div
               className={`flex shrink-0 items-center gap-2 px-3 py-2 ${feedOpen ? 'border-ink-700 border-b' : ''}`}

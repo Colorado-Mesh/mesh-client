@@ -136,7 +136,7 @@ export function replaceRoutingRowsFromMap(
 }
 
 /**
- * Remove telemetry-driven RF rows for nodeId, preserve Foreign LoRa rows for that node, then append new findings.
+ * Remove telemetry-driven RF rows for nodeId, preserve Foreign LoRa and Reticulum rows for that node, then append new findings.
  */
 export function replaceRfRowsForNode(
   current: DiagnosticRow[],
@@ -144,7 +144,11 @@ export function replaceRfRowsForNode(
   findings: RFDiagnosis[],
 ): DiagnosticRow[] {
   const withoutRf = current.filter(
-    (r) => r.kind !== 'rf' || r.nodeId !== nodeId || FOREIGN_LORA_RF_CONDITIONS.has(r.condition),
+    (r) =>
+      r.kind !== 'rf' ||
+      r.nodeId !== nodeId ||
+      FOREIGN_LORA_RF_CONDITIONS.has(r.condition) ||
+      isReticulumDiagnosticRow(r),
   );
   return [...withoutRf, ...rfDiagnosesToRows(nodeId, findings)];
 }

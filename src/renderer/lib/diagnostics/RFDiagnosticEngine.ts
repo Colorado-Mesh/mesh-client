@@ -1,6 +1,7 @@
 import { MS_PER_MINUTE } from '@/shared/timeConstants';
 
 import type { ProtocolCapabilities } from '../radio/BaseRadioProvider';
+import { isPlausibleNoiseFloorDbm } from '../rfNoiseFloor';
 import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from '../sessionMemoryCaps';
 import type { DiagnosticTextI18n, MeshNode, MeshProtocol } from '../types';
 import { snrMeaningfulForNodeDiagnostics } from './snrMeaningfulForNodeDiagnostics';
@@ -79,7 +80,16 @@ export function detectCuSpike(
   stats: CuStats24h | null | undefined,
   nodeId?: number,
 ): RFDiagnosis | null {
-  if (!stats || stats.sampleCount < MIN_CU_SAMPLES) return null;
+  if (
+    !Number.isFinite(currentCu) ||
+    !stats ||
+    !Number.isFinite(stats.sampleCount) ||
+    !Number.isFinite(stats.spanMs) ||
+    !Number.isFinite(stats.average)
+  ) {
+    return null;
+  }
+  if (stats.sampleCount < MIN_CU_SAMPLES) return null;
   if (stats.spanMs < MIN_CU_SPAN_MS) return null;
   if (stats.average < MIN_CU_AVERAGE) return null;
   if (currentCu <= 2 * stats.average) return null;
@@ -113,11 +123,14 @@ export function diagnoseConnectedNode(
   if (context?.capabilities?.hasRfStats === false) return [];
   const findings: RFDiagnosis[] = [];
 
-  const cu = node.channel_utilization ?? 0;
-  const tx = node.air_util_tx ?? 0;
-  const rxBad = node.num_packets_rx_bad ?? 0;
-  const rxDupe = node.num_rx_dupe ?? 0;
-  const rxTotal = node.num_packets_rx ?? 0;
+  const finiteOrZero = (v: number | undefined): number =>
+    typeof v === 'number' && Number.isFinite(v) ? v : 0;
+
+  const cu = finiteOrZero(node.channel_utilization);
+  const tx = finiteOrZero(node.air_util_tx);
+  const rxBad = finiteOrZero(node.num_packets_rx_bad);
+  const rxDupe = finiteOrZero(node.num_rx_dupe);
+  const rxTotal = finiteOrZero(node.num_packets_rx);
 
   const badRate = rxTotal > MIN_SAMPLE ? rxBad / rxTotal : 0;
   const dupeRate = rxTotal > MIN_SAMPLE ? rxDupe / rxTotal : 0;
@@ -198,7 +211,7 @@ export function diagnoseConnectedNode(
   // MeshCore-only: Elevated Noise Floor and High Companion TX Queue (from packet stats RPC)
   const meshcoreStats = node.meshcore_local_stats;
   if (meshcoreStats) {
-    if (meshcoreStats.noiseFloor > -95) {
+    if (isPlausibleNoiseFloorDbm(meshcoreStats.noiseFloor) && meshcoreStats.noiseFloor > -95) {
       findings.push({
         condition: 'Elevated Noise Floor',
         cause: `Radio noise floor is ${meshcoreStats.noiseFloor} dBm — elevated interference reducing effective range.`,
@@ -211,7 +224,7 @@ export function diagnoseConnectedNode(
     }
 
     const queueLen = meshcoreStats.queueLen;
-    if (typeof queueLen === 'number' && queueLen > 200) {
+    if (typeof queueLen === 'number' && Number.isFinite(queueLen) && queueLen > 200) {
       findings.push({
         condition: 'High Companion TX Queue',
         cause: `Companion outbound queue depth is ${queueLen}/256 — traffic may be delayed or dropped.`,
@@ -264,13 +277,22 @@ export function diagnoseOtherNode(
   if (context?.capabilities?.hasRfStats === false) return null;
 
   const findings: RFDiagnosis[] = [];
-  const hasCuData = node.channel_utilization != null || node.air_util_tx != null;
+  const cuValue =
+    typeof node.channel_utilization === 'number' && Number.isFinite(node.channel_utilization)
+      ? node.channel_utilization
+      : null;
+  const txValue =
+    typeof node.air_util_tx === 'number' && Number.isFinite(node.air_util_tx)
+      ? node.air_util_tx
+      : null;
+  const hasCuData = cuValue !== null || txValue !== null;
 
   if (hasCuData) {
-    const cu = node.channel_utilization ?? 0;
-    const tx = node.air_util_tx ?? 0;
+    const cu = cuValue ?? 0;
+    const tx = txValue ?? 0;
     const snrMeaningful = snrMeaningfulForNodeDiagnostics(node, context?.capabilities);
     const snr = node.snr;
+    const snrFinite = typeof snr === 'number' && Number.isFinite(snr);
 
     if (cu > HIGH_CU && tx < LOW_TX) {
       findings.push({
@@ -286,7 +308,7 @@ export function diagnoseOtherNode(
     if (cuSpike) findings.push(cuSpike);
 
     // SNR only when meaningful (0-hop RF) — still last-hop into client; label for clarity
-    if (snrMeaningful && cu > HIGH_CU && snr < LOW_SNR) {
+    if (snrMeaningful && snrFinite && cu > HIGH_CU && snr < LOW_SNR) {
       findings.push({
         condition: 'Wideband Noise Floor',
         cause:
@@ -297,7 +319,7 @@ export function diagnoseOtherNode(
       });
     }
 
-    if (snrMeaningful && cu <= 10 && snr < LOW_SNR) {
+    if (snrMeaningful && snrFinite && cu <= 10 && snr < LOW_SNR) {
       findings.push({
         condition: 'Fringe / Weak Coverage',
         cause: 'Node is too far away or poorly connected to the rest of the mesh.',

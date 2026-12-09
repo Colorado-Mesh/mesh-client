@@ -53,18 +53,37 @@ export function setTakChannels(identityId: IdentityId, channels: readonly TakCha
   });
 }
 
+/** Remove a radio identity's cached channel list (e.g. on radio switch or unmount). */
+export function clearTakChannels(identityId: IdentityId): void {
+  useTakChannelStore.setState((s) => {
+    if (!Object.hasOwn(s.channelsByIdentity, identityId)) return s;
+    const rest = Object.fromEntries(
+      Object.entries(s.channelsByIdentity).filter(([id]) => id !== identityId),
+    ) as Record<IdentityId, readonly TakChannelInfo[]>;
+    return { channelsByIdentity: rest };
+  });
+}
+
 export function getTakChannels(identityId: IdentityId): readonly TakChannelInfo[] {
   return useTakChannelStore.getState().channelsByIdentity[identityId] ?? NO_CHANNELS;
 }
 
-/** Record the radio TAK uses for `protocol`, or that there is none. */
+/** Record the radio TAK uses for `protocol`, pruning any switched-away identity's stale channels. */
 export function setTakRadio(protocol: TakDmProtocol, identityId: IdentityId | null): void {
   useTakChannelStore.setState((s) => {
-    if ((s.radioByProtocol[protocol] ?? null) === identityId) return s;
+    const prevIdentity = s.radioByProtocol[protocol] ?? null;
+    if (prevIdentity === identityId) return s;
     const others = Object.fromEntries(
       Object.entries(s.radioByProtocol).filter(([p]) => p !== protocol),
     ) as Partial<Record<TakDmProtocol, IdentityId>>;
-    return { radioByProtocol: identityId ? { ...others, [protocol]: identityId } : others };
+    const radioByProtocol = identityId ? { ...others, [protocol]: identityId } : others;
+    if (prevIdentity && Object.hasOwn(s.channelsByIdentity, prevIdentity)) {
+      const remainingChannels = Object.fromEntries(
+        Object.entries(s.channelsByIdentity).filter(([id]) => id !== prevIdentity),
+      ) as Record<IdentityId, readonly TakChannelInfo[]>;
+      return { radioByProtocol, channelsByIdentity: remainingChannels };
+    }
+    return { radioByProtocol };
   });
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { MESHCORE_CAPABILITIES, MESHTASTIC_CAPABILITIES } from '../radio/BaseRadioProvider';
 import type { MeshNode } from '../types';
 import { getRecommendedAction, getRecommendedActionForRfCondition } from './RemediationEngine';
 
@@ -104,5 +105,60 @@ describe('getRecommendedAction', () => {
   it('returns null when packetStats total is 0', () => {
     const node = baseNode({ hops_away: 2, latitude: 37.0005, longitude: -122.0005 });
     expect(getRecommendedAction(node, homeNode, { total: 0, duplicates: 0 })).toBeNull();
+  });
+
+  it('Scenario W: triggers weak-link multi-hop remedy when protocol has per-hop SNR (MeshCore)', () => {
+    const node = baseNode({ hops_away: 2, snr: -8.5 });
+    expect(getRecommendedAction(node, homeNode, undefined, MESHTASTIC_CAPABILITIES)).toBeNull();
+    const result = getRecommendedAction(node, homeNode, undefined, MESHCORE_CAPABILITIES);
+    expect(result?.titleKey).toBe('diagnosticsPanel.remedyScenario.weakLinkTitle');
+  });
+
+  it('Scenario A: triggers high-ground multi-hop remedy when protocol has per-hop SNR (MeshCore)', () => {
+    const node = baseNode({
+      hops_away: 3,
+      snr: 11.2,
+      latitude: 37.05,
+      longitude: -122.0,
+    });
+    expect(getRecommendedAction(node, homeNode, undefined, MESHTASTIC_CAPABILITIES)).toBeNull();
+    const result = getRecommendedAction(node, homeNode, undefined, MESHCORE_CAPABILITIES);
+    expect(result?.titleKey).toBe('diagnosticsPanel.remedyScenario.highGroundTitle');
+    expect(result?.descriptionParams).toEqual({ snr: '11.2', hops: 3 });
+  });
+
+  it('guards NaN and Infinity telemetry inputs without triggering false remedies', () => {
+    const nanNode = baseNode({
+      hops_away: Number.NaN,
+      snr: Number.NaN,
+      latitude: Number.NaN,
+      longitude: Number.NaN,
+    });
+    expect(
+      getRecommendedAction(
+        nanNode,
+        homeNode,
+        { total: Number.NaN, duplicates: Number.NaN },
+        MESHCORE_CAPABILITIES,
+      ),
+    ).toBeNull();
+
+    const infNode = baseNode({
+      hops_away: 0,
+      snr: Number.POSITIVE_INFINITY,
+      latitude: Number.POSITIVE_INFINITY,
+      longitude: -122.0,
+    });
+    expect(getRecommendedAction(infNode, homeNode, undefined, MESHCORE_CAPABILITIES)).toBeNull();
+  });
+
+  it('computes distance on Equator (lat 0) and Prime Meridian (lon 0) while rejecting Null Island (0, 0)', () => {
+    const equatorHome = baseNode({ node_id: 0xfffe, latitude: 0, longitude: -78.5 });
+    const farEquatorNode = baseNode({ hops_away: 0, latitude: 0, longitude: -77.5 });
+    const equatorResult = getRecommendedAction(farEquatorNode, equatorHome, undefined);
+    expect(equatorResult?.titleKey).toBe('diagnosticsPanel.remedyScenario.mqttGhostTitle');
+
+    const nullIsland = baseNode({ hops_away: 0, latitude: 0, longitude: 0 });
+    expect(getRecommendedAction(nullIsland, equatorHome, undefined)).toBeNull();
   });
 });

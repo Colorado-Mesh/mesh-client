@@ -5,6 +5,7 @@ import { getTakRelayPrefs } from '../../stores/takRelayPrefsStore';
 import { errLikeToLogString } from '../errLikeToLogString';
 import { getIdentityIdForProtocol } from '../identityByProtocol';
 import type { IdentityId } from '../types';
+import { isTakNodeBlocked } from './takBlockedSender';
 import { hasOwnLxmfDestination } from './takDirectMessages';
 import { reportTakDmOutcome } from './takDmStatus';
 import { consumeTakEcho, rememberTakSend } from './takEchoGuard';
@@ -86,6 +87,7 @@ export interface TakSendTarget {
  */
 export function findTakSendTargets(target: TakChatTarget): TakSendTarget[] {
   if (target.kind === 'direct') {
+    if (isTakNodeBlocked(target.protocol, target.nodeId)) return [];
     const identityId = getTakRadio(target.protocol);
     if (!identityId || !getTakRelayPrefs(identityId).directMessages) return [];
     // The radio is recorded after a render, so for a moment after a switch to another radio of
@@ -98,7 +100,17 @@ export function findTakSendTargets(target: TakChatTarget): TakSendTarget[] {
     return [{ identityId, protocol: target.protocol, channelIndex: 0, destination: target.nodeId }];
   }
   return listTakServedChannels()
-    .filter((c) => c.key === target.channelKey && c.send)
+    .filter((c) => {
+      if (c.key !== target.channelKey || !c.send) return false;
+      const activeRadio = getTakRadio(c.protocol);
+      if (activeRadio !== undefined) {
+        const currentId = getIdentityIdForProtocol(c.protocol);
+        if (c.identityId !== activeRadio || (currentId != null && c.identityId !== currentId)) {
+          return false;
+        }
+      }
+      return true;
+    })
     .map((c) => ({
       identityId: c.identityId,
       protocol: c.protocol,

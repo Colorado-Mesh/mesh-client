@@ -179,6 +179,15 @@ describe('extractRssiSnr', () => {
   it('is case insensitive', () => {
     expect(extractRssiSnr('RSSI=-80 SNR=4.5')).toEqual({ rssi: -80, snr: 4.5 });
   });
+
+  it('preserves negative sign across fractional SNR values including -0.x', () => {
+    expect(extractRssiSnr('rssi=-112 snr=-12.5')).toEqual({ rssi: -112, snr: -12.5 });
+    expect(extractRssiSnr('rssi=-108 snr=-0.5')).toEqual({ rssi: -108, snr: -0.5 });
+    expect(extractRssiSnr('snr=-0.25')).toEqual({ rssi: undefined, snr: -0.25 });
+    expect(extractRssiSnr('snr=-1.9dB')).toEqual({ rssi: undefined, snr: -1.9 });
+    expect(extractRssiSnr('snr=0.5')).toEqual({ rssi: undefined, snr: 0.5 });
+    expect(extractRssiSnr('snr=7.25')).toEqual({ rssi: undefined, snr: 7.25 });
+  });
 });
 
 describe('classifyPayload', () => {

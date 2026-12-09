@@ -129,4 +129,31 @@ describe('buildWhoCanHearMeEdges', () => {
     expect(withBudget).toHaveLength(1);
     expect(withBudget[0]).toMatchObject({ fromId: validPeerId, toId: selfId, snr: 8 });
   });
+
+  it('falls back to record.timestamp when NeighborInfo lastRxTime is 0 under an age filter (MAP-05)', () => {
+    const selfId = 1;
+    const peerId = 2;
+    const now = 1_700_000_000_000;
+    const nodes = new Map([
+      [selfId, gpsNode(selfId)],
+      [peerId, gpsNode(peerId)],
+    ]);
+    const edges = buildWhoCanHearMeEdges({
+      nodes,
+      selfNodeId: selfId,
+      neighborInfo: new Map([
+        [
+          peerId,
+          {
+            neighbors: [{ nodeId: selfId, snr: 7, lastRxTime: 0 }],
+            timestamp: now - 30_000,
+          },
+        ],
+      ]),
+      nowMs: now,
+      maxAgeHours: 1,
+    });
+    expect(edges).toHaveLength(1);
+    expect(edges[0]?.lastRxTime).toBe(now - 30_000);
+  });
 });

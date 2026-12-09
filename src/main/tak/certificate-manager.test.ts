@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { X509Certificate } from 'node:crypto';
+
 import fs from 'fs';
 import * as forge from 'node-forge';
 import os from 'os';
@@ -14,6 +16,7 @@ vi.mock('electron', () => ({
 }));
 
 import {
+  generatePositiveSerialHex,
   getCertsDir,
   loadOrGenerateCerts,
   regenerateCerts,
@@ -156,5 +159,53 @@ describe('certificate-manager', () => {
         ipAddresses: ['10.0.0.1'],
       }),
     ).toBe(false);
+  }, 30_000);
+
+  it('generates positive non-zero RFC 5280 ASN.1 serial numbers across all bundle certs (MAP-15)', async () => {
+    for (let i = 0; i < 64; i++) {
+      const hex = generatePositiveSerialHex();
+      expect(hex).toMatch(/^[0-7][0-9a-f]{15}$/);
+      expect(parseInt(hex.slice(0, 2), 16)).toBeGreaterThanOrEqual(1);
+      expect(parseInt(hex.slice(0, 2), 16)).toBeLessThanOrEqual(0x7f);
+    }
+
+    const bundle = await loadOrGenerateCerts({
+      serverName: 'serial-test.local',
+      ipAddresses: ['192.168.1.20'],
+    });
+    for (const pem of [bundle.caCert, bundle.serverCert, bundle.clientCert]) {
+      const x509 = new X509Certificate(pem);
+      expect(x509.serialNumber.startsWith('-')).toBe(false);
+      expect(/^0+$/.test(x509.serialNumber)).toBe(false);
+      expect(Date.parse(x509.validFrom)).toBeLessThan(Date.now());
+      expect(Date.parse(x509.validTo)).toBeGreaterThan(Date.now());
+    }
+  }, 30_000);
+
+  it('regenerates on-disk certs when a stored certificate is expired (MAP-15)', async () => {
+    const identity = { serverName: 'expired-test.local', ipAddresses: ['192.168.1.21'] };
+    const first = await loadOrGenerateCerts(identity);
+    const dir = getCertsDir();
+
+    // Replace server-cert.pem with an already-expired cert signed by the existing CA.
+    const caCert = forge.pki.certificateFromPem(first.caCert);
+    const caKey = forge.pki.privateKeyFromPem(first.caKey);
+    const oldServer = forge.pki.certificateFromPem(first.serverCert);
+    const expired = forge.pki.createCertificate();
+    expired.publicKey = oldServer.publicKey;
+    expired.serialNumber = '0102030405060708';
+    expired.validity.notBefore = new Date(Date.now() - 2 * 86_400_000);
+    expired.validity.notAfter = new Date(Date.now() - 86_400_000);
+    expired.setSubject(oldServer.subject.attributes);
+    expired.setIssuer(caCert.subject.attributes);
+    expired.setExtensions(oldServer.extensions);
+    expired.sign(caKey, forge.md.sha256.create());
+    fs.writeFileSync(path.join(dir, 'server-cert.pem'), forge.pki.certificateToPem(expired));
+
+    const refreshed = await loadOrGenerateCerts(identity);
+    expect(refreshed.serverCert).not.toBe(forge.pki.certificateToPem(expired));
+    expect(Date.parse(new X509Certificate(refreshed.serverCert).validTo)).toBeGreaterThan(
+      Date.now(),
+    );
   }, 30_000);
 });

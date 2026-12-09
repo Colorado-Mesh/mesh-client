@@ -1044,4 +1044,35 @@ describe('ReticulumDiagnosticEngine', () => {
     ).toHaveLength(1);
     expect(merged.some((r) => r.kind === 'routing')).toBe(true);
   });
+
+  it('falls back to open_interfaces instead of a dead disable action when interface id is unknown', () => {
+    const rows = buildReticulumDiagnosticRows(
+      { rns_ready: true, lxmf_ready: true, interface_count: 1, peer_count: 0 },
+      {
+        interfaces: [],
+        interfaceIssueAlert: {
+          tcpConnectFailed: ['Unmatched TCP Hub'],
+          txQueueDrops: [{ name: 'Unmatched Serial Link', dropCount: 12 }],
+          linkDeliveryTimeouts: [],
+          bleBondRemoved: [],
+          blePairingTimedOut: [],
+          transportSaturatedCount: 0,
+          slowTransportQueryCount: 0,
+          suppressedCount: 0,
+          lastAtMs: Date.now(),
+        },
+      },
+    );
+    const tcpRow = rows.find(
+      (r): r is RfDiagnosticRow =>
+        r.kind === 'rf' && r.condition === 'reticulum/tcp-connect-failed',
+    );
+    const dropRow = rows.find(
+      (r): r is RfDiagnosticRow => r.kind === 'rf' && r.condition === 'reticulum/tx-queue-drops',
+    );
+    expect(tcpRow?.reticulumInterfaceId).toBeUndefined();
+    expect(tcpRow?.reticulumRepairKind).toBe('open_interfaces');
+    expect(dropRow?.reticulumInterfaceId).toBeUndefined();
+    expect(dropRow?.reticulumRepairKind).toBe('open_interfaces');
+  });
 });

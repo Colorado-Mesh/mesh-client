@@ -87,12 +87,13 @@ export function buildWhoCanHearMeEdges(input: BuildWhoCanHearMeEdgesInput): Meas
         if (inspected >= workBudget) break;
         inspected += 1;
         if (n.nodeId !== selfId) continue;
+        const rxTimeRaw = n.lastRxTime > 0 ? n.lastRxTime : (record.timestamp ?? 0);
         pushPeerHeardSelf(
           directed,
           reporterId,
           selfId,
           n.snr,
-          n.lastRxTime,
+          rxTimeRaw,
           input.nodes,
           nowMs,
           maxAgeHours,
@@ -142,12 +143,13 @@ export function buildWhoCanHearMeEdges(input: BuildWhoCanHearMeEdgesInput): Meas
         if (inspected >= workBudget) break;
         inspected += 1;
         if (n.nodeId !== selfId) continue;
+        const rxTimeRaw = n.lastRxTime > 0 ? n.lastRxTime : node.last_heard;
         pushPeerHeardSelf(
           directed,
           node.node_id,
           selfId,
           n.snr,
-          n.lastRxTime,
+          rxTimeRaw,
           input.nodes,
           nowMs,
           maxAgeHours,

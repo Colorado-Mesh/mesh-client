@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from 'recharts';
 
-import { useChartTheme } from '@/renderer/lib/charts';
+import { truncateChartAxisLabel, useChartTheme } from '@/renderer/lib/charts';
 
 import { ChartFrame } from './ChartFrame';
 
@@ -90,7 +90,7 @@ export function ValueBarChart({
       title={title}
       className={className}
       rowCount={data.length}
-      pxPerRow={28}
+      pxPerRow={32}
       layout={layout}
     >
       {({ theme, tooltip, tick }) => {
@@ -117,7 +117,13 @@ export function ValueBarChart({
               margin={{ top: 4, right: 12, left: 0, bottom: 0 }}
             >
               <XAxis type="number" tick={tick} allowDecimals={false} />
-              <YAxis type="category" dataKey="label" width={108} tick={tick} reversed />
+              <YAxis
+                type="category"
+                dataKey="label"
+                width={116}
+                tick={tick}
+                tickFormatter={(value: unknown) => truncateChartAxisLabel(value, 15)}
+              />
               {tip}
               {bar}
             </BarChart>
@@ -190,7 +196,13 @@ export function GroupedBarChart({
               margin={{ top: 4, right: 12, left: 0, bottom: 0 }}
             >
               <XAxis type="number" tick={tick} allowDecimals={false} />
-              <YAxis type="category" dataKey="label" width={108} tick={tick} reversed />
+              <YAxis
+                type="category"
+                dataKey="label"
+                width={116}
+                tick={tick}
+                tickFormatter={(value: unknown) => truncateChartAxisLabel(value, 15)}
+              />
               {bars}
             </BarChart>
           );
