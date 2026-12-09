@@ -5,6 +5,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BergamotWorkerRuntime, type WorkerModelFiles } from './bergamotWorkerRuntime';
+import type { TranslationPackManager } from './packManager';
+import { TranslationRouter } from './translationRouter';
 import type { ModuleOptions } from './wasmTypes';
 
 const native = vi.hoisted(() => {
@@ -77,6 +79,11 @@ const native = vi.hoisted(() => {
   };
   const unlink = vi.fn();
   const predictCalls: unknown[][] = [];
+  let nextPredictions: [number, string][] = [
+    [0.65, '__label__fr'],
+    [0.25, '__label__eo'],
+    [0.05, '__label__es'],
+  ];
   class Detector extends Handle {
     constructor() {
       super('detector');
@@ -85,9 +92,7 @@ const native = vi.hoisted(() => {
     predict = vi.fn((text: string, count: number, threshold: number) => {
       predictCalls.push([text, count, threshold]);
       const guesses = new Vector<[number, string]>();
-      guesses.push_back([0.55, '__label__eo']);
-      guesses.push_back([0.4, '__label__fr']);
-      guesses.push_back([0.05, '__label__es']);
+      for (const item of nextPredictions) guesses.push_back(item);
       return guesses;
     });
   }
@@ -95,6 +100,9 @@ const native = vi.hoisted(() => {
     handles,
     modelArguments,
     predictCalls,
+    setNextPredictions: (items: [number, string][]) => {
+      nextPredictions = items;
+    },
     engine,
     fasttext: { FS: { writeFile: vi.fn(), unlink }, FastText: Detector },
   };
@@ -113,6 +121,11 @@ describe('native translation resource lifetime', () => {
     native.handles.length = 0;
     native.modelArguments.length = 0;
     native.predictCalls.length = 0;
+    native.setNextPredictions([
+      [0.65, '__label__fr'],
+      [0.25, '__label__eo'],
+      [0.05, '__label__es'],
+    ]);
     vi.clearAllMocks();
     directory = await fs.mkdtemp(path.join(os.tmpdir(), 'mesh-worker-runtime-'));
     await fs.writeFile(path.join(directory, 'data'), 'fixture');
@@ -187,6 +200,75 @@ describe('native translation resource lifetime', () => {
       memoryConstrained: true,
     });
     expect(native.modelArguments).toHaveLength(2);
+    runtime.dispose();
+  });
+
+  it('returns unsupported and empty detections cleanly without throwing or disposing the detector (CHAT-35)', async () => {
+    const file = path.join(directory, 'data');
+    const engine = { wasm: file, fasttext: file, lid: file };
+    const runtime = new BergamotWorkerRuntime();
+
+    native.setNextPredictions([[0.98, '__label__ar']]);
+    const unsupportedReply = await runtime.run({ id: 1, text: 'مرحبا بالعالم', engine });
+    expect(unsupportedReply).toEqual({
+      id: 1,
+      detection: { language: 'ar', confidence: 0.98 },
+    });
+
+    native.setNextPredictions([]);
+    const emptyReply = await runtime.run({ id: 2, text: '????', engine });
+    expect(emptyReply).toEqual({ id: 2, detection: undefined });
+
+    // Detector stays warm and is reused without crashing/reloading.
+    const detectorHandles = native.handles.filter((item) => item.kind === 'detector');
+    expect(detectorHandles).toHaveLength(1);
+    expect(detectorHandles[0]?.delete).not.toHaveBeenCalled();
+
+    // End-to-end with TranslationRouter: returns reason: 'unsupported' without worker failure.
+    native.setNextPredictions([[0.98, '__label__ar']]);
+    const packs = {
+      verify: vi.fn(() => Promise.resolve(true)),
+      assetPath: () => file,
+      pack: () => ({ source: 'fr', target: 'en', precision: 'int8', assets: [] }),
+    } as unknown as TranslationPackManager;
+    const workerDispose = vi.fn();
+    let jobId = 10;
+    const router = new TranslationRouter({
+      enabled: () => true,
+      packs,
+      worker: {
+        run: (job) => runtime.run({ ...job, id: ++jobId }),
+        dispose: workerDispose,
+      },
+      libre: {
+        translate: vi.fn(() => Promise.resolve('')),
+        status: () => ({ enabled: false, url: '', hasApiKey: false }),
+        dispose: vi.fn(),
+      },
+    });
+    expect(
+      await router.translate({
+        text: 'مرحبا بالعالم',
+        target: 'en',
+        mode: 'manual',
+      }),
+    ).toEqual({ ok: false, reason: 'unsupported' });
+    expect(workerDispose).not.toHaveBeenCalled();
+
+    // Swedish 0.62 + Dutch 0.36 must not be promoted to Dutch 0.85.
+    native.setNextPredictions([
+      [0.62, '__label__sv'],
+      [0.36, '__label__nl'],
+      [0.01, '__label__de'],
+    ]);
+    expect(
+      await router.translate({
+        text: 'Hej världen hur mår du idag',
+        target: 'en',
+        mode: 'manual',
+      }),
+    ).toEqual({ ok: false, reason: 'uncertain' });
+
     runtime.dispose();
   });
 });

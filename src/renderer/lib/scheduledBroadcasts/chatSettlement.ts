@@ -17,9 +17,9 @@ function recordOf(identityId: IdentityId, id: string): MessageRecord | undefined
 /**
  * Wait until an outbound chat row leaves `sending`.
  *
- * Resolves `true` on `acked`, `false` on `failed`, a vanished row, or `timeoutMs`. Follows
- * provisional → packet id re-keys (`renameMessageId`) so the wait survives the id swap that
- * happens when the radio accepts the frame.
+ * Resolves `true` on `acked` (device or MQTT), `false` on terminal `failed` / `blocked`,
+ * a vanished row, or `timeoutMs`. Follows provisional → packet id re-keys (`renameMessageId`)
+ * so the wait survives the id swap that happens when the radio accepts the frame.
  */
 export function waitForChatSettlement(
   identityId: IdentityId,
@@ -43,8 +43,23 @@ export function waitForChatSettlement(
       if (done) return;
       const record = recordOf(identityId, currentId);
       if (!record) return; // May be mid-rename or not yet inserted; the timeout bounds the wait.
-      if (record.status === 'acked') finish(true);
-      else if (record.status === 'failed') finish(false);
+      if (record.status === 'acked' || record.mqttStatus === 'acked') {
+        finish(true);
+        return;
+      }
+      const primaryTerminalFailure =
+        record.status == null || record.status === 'failed' || record.status === 'blocked';
+      const mqttTerminalFailure =
+        record.mqttStatus == null ||
+        record.mqttStatus === 'failed' ||
+        record.mqttStatus === 'blocked';
+      if (
+        primaryTerminalFailure &&
+        mqttTerminalFailure &&
+        (record.status != null || record.mqttStatus != null)
+      ) {
+        finish(false);
+      }
     };
 
     const timer = setTimeout(

@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AiAPI, AiProviderStatus, AiSummaryRequest } from '@/shared/ai-types';
+import {
+  type AiAPI,
+  type AiProviderStatus,
+  aiSummaryPromptBudget,
+  type AiSummaryRequest,
+} from '@/shared/ai-types';
+import { buildAiSummaryPrompt } from '@/shared/aiSummaryPrompt';
 
 import {
   type MultiPassCallbacks,
@@ -244,5 +250,46 @@ describe('multi-pass summary orchestration', () => {
     ).rejects.toThrow('invalidResponse');
     expect(callbacks.onFinalText).not.toHaveBeenCalled();
     expect(waiters.size).toBe(0);
+  });
+
+  it('does not throw tooLarge when identical (at, sender, body) rows are packed in multi-pass (CHAT-32)', async () => {
+    const budget = aiSummaryPromptBudget('os');
+    const withDuplicates = [
+      { at: 1000, sender: 'Alice', body: 'test' },
+      { at: 1000, sender: 'Alice', body: 'test' },
+      ...messages,
+    ];
+    vi.mocked(api.summarize).mockImplementation((request) => {
+      requests.push(request);
+      const built = buildAiSummaryPrompt(
+        {
+          conversationLabel: request.conversationLabel,
+          protocol: request.protocol,
+          surface: request.surface,
+          locale: request.locale,
+          messages: request.messages,
+          maxChars: budget.maxChars,
+          maxPromptBytes: budget.maxPromptBytes,
+          mode: request.mode,
+        },
+        'UTC',
+      );
+      waiters
+        .get(request.requestId)
+        ?.resolve({ text: 'Useful digest.', messageCount: built.included });
+      return Promise.resolve({
+        ok: true,
+        summaryInput: { messageCount: built.included, truncated: built.truncated },
+      });
+    });
+    const result = await runMultiPassSummary({
+      base,
+      messages: withDuplicates,
+      status,
+      signal: new AbortController().signal,
+      callbacks,
+    });
+    expect(result.truncated).toBe(false);
+    expect(result.messageCount).toBe(withDuplicates.length);
   });
 });

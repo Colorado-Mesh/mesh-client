@@ -103,6 +103,14 @@ export function computeNextDue(rule: ScheduledBroadcastRule, afterMs: number): n
   }
 }
 
+function formatLocalYmd(ms: number): string {
+  const d = new Date(ms);
+  const y = String(d.getFullYear()).padStart(4, '0');
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 /** Advance a stale due time to the next strictly-future occurrence (skip-missed). */
 export function advancePastDue(
   rule: ScheduledBroadcastRule,
@@ -111,15 +119,14 @@ export function advancePastDue(
 ): number | null {
   if (!isFiniteMs(dueAt) || !isFiniteMs(nowMs)) return null;
   if (dueAt > nowMs) return dueAt;
-  // Walk from dueAt so we skip every missed occurrence, not just one.
-  let cursor = dueAt;
-  for (let i = 0; i < MAX_CANDIDATES; i++) {
-    const next = computeNextDue(rule, cursor);
-    if (next == null) return null;
-    if (next > nowMs) return next;
-    cursor = next;
-  }
-  return null;
+  // Jump directly past `nowMs` in O(1) so long offline windows (e.g. hourly slots
+  // overdue >= 41.7 days) never hit a step cap and leave a stale past `nextDueAt`.
+  // For anchorless biweekly rules, anchor parity to `dueAt` so the two-week phase stays stable.
+  const effectiveRule =
+    rule.interval === 'biweekly' && !rule.anchorYmd
+      ? { ...rule, anchorYmd: formatLocalYmd(dueAt) }
+      : rule;
+  return computeNextDue(effectiveRule, nowMs);
 }
 
 /** First due time at or after `fromMs`. */

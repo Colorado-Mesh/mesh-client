@@ -41,6 +41,8 @@ import { setConnection } from '../stores/connectionStore';
 import { addIdentity, useIdentityStore } from '../stores/identityStore';
 import { addMessage, useMessageStore } from '../stores/messageStore';
 import { upsertNode, useNodeStore } from '../stores/nodeStore';
+import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityActivityStore';
+import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import { attachMeshcoreConnSideEffects } from './meshcore/meshcoreConnSideEffects';
 import type { MeshcoreConnSideEffectsCtx } from './meshcore/meshcoreConnSideEffectsCtx';
 import type { PendingDmAckEntry } from './meshcore/meshcoreHookPreamble';
@@ -1403,6 +1405,98 @@ describe('useSendMessage', () => {
       undefined,
     );
     saveReticulum.mockRestore();
+  });
+
+  it('returns undefined while Reticulum runtime/peers are unhydrated and null for permanent routing blocks', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const saveReticulum = vi
+      .spyOn(window.electronAPI.db, 'saveReticulumMessage')
+      .mockResolvedValue(undefined);
+    const prevPeers = useReticulumPeerStore.getState();
+    try {
+      useReticulumPeerStore.setState({
+        peers: new Map(),
+        contacts: new Map(),
+        history: new Map(),
+        lastRefreshAt: null,
+      });
+      useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
+      addIdentity({
+        id: ID_RT,
+        protocol: reticulumProtocol,
+        signature: 'sig-rt',
+        transports: [],
+        createdAt: 1,
+        lastSeenAt: 1,
+      });
+
+      const { result } = renderHook(() => useSendMessage(ID_RT));
+
+      // 1. Runtime not mounted yet -> transient retryable undefined.
+      expect(result.current('before mount', 0, 0x9999)).toBeUndefined();
+
+      // 2. selfNodeId not numeric yet -> transient retryable undefined.
+      registerReticulumSession({
+        connect: vi.fn(),
+        connectAutomatic: vi.fn(),
+        disconnect: vi.fn(),
+        finalizeDriverDisconnect: vi.fn(),
+        selfNodeId: null,
+        getFullNodeLabel: () => 'Self',
+        sendMessage: vi.fn().mockResolvedValue(undefined),
+      } satisfies ReticulumSessionApi);
+      expect(result.current('before self id', 0, 0x9999)).toBeUndefined();
+
+      // 3. Session mounted, but peer store not yet hydrated -> transient retryable undefined (no blocked bubble).
+      registerReticulumSession({
+        connect: vi.fn(),
+        connectAutomatic: vi.fn(),
+        disconnect: vi.fn(),
+        finalizeDriverDisconnect: vi.fn(),
+        selfNodeId: 0xabcd,
+        getFullNodeLabel: () => 'Self',
+        sendMessage: vi.fn().mockResolvedValue(undefined),
+      } satisfies ReticulumSessionApi);
+      registerReticulumDestinationHash(0xabcd, 'cc'.repeat(16));
+      expect(result.current('before peer hydrate', 0, 0x9999)).toBeUndefined();
+      expect(saveReticulum).not.toHaveBeenCalled();
+
+      // 4. Telephony-only peer (missing_lxmf) -> permanent null even before peer hydration.
+      const telephonyHash = 'ee'.repeat(16);
+      registerReticulumDestinationHash(0x7777, telephonyHash);
+      useReticulumIdentityActivityStore.setState({
+        byDestination: new Map([
+          [
+            telephonyHash,
+            [
+              {
+                destination_hash: telephonyHash,
+                identity_hash: 'ff'.repeat(16),
+                aspect: 'lxst.telephony',
+                hops: 1,
+                last_seen: 1000,
+                display_name: 'Phone',
+              },
+            ],
+          ],
+        ]),
+      });
+      expect(result.current('to telephony', 0, 0x7777)).toBeNull();
+
+      // 5. After peer hydration finishes, unknown orphan destination -> permanent null.
+      useReticulumPeerStore.setState({ lastRefreshAt: Date.now() });
+      expect(result.current('hello orphan', 0, 0x9999)).toBeNull();
+    } finally {
+      useReticulumPeerStore.setState({
+        peers: prevPeers.peers,
+        contacts: prevPeers.contacts,
+        history: prevPeers.history,
+        lastRefreshAt: prevPeers.lastRefreshAt,
+      });
+      useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
+      saveReticulum.mockRestore();
+      warn.mockRestore();
+    }
   });
 });
 

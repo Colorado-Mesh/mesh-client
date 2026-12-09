@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   addMessage,
+  type MessageStatus,
   renameMessageId,
+  updateMessageMqttStatus,
   updateMessageStatus,
   useMessageStore,
 } from '../../stores/messageStore';
@@ -10,7 +12,11 @@ import { waitForChatSettlement } from './chatSettlement';
 
 const ID = 'identity-1';
 
-function seed(id: string, status: 'sending' | 'acked' | 'failed' = 'sending'): void {
+function seed(
+  id: string,
+  status: MessageStatus | null = 'sending',
+  mqttStatus?: MessageStatus,
+): void {
   addMessage(ID, {
     id,
     from: 1,
@@ -18,7 +24,8 @@ function seed(id: string, status: 'sending' | 'acked' | 'failed' = 'sending'): v
     payload: 'hi',
     channelIndex: 0,
     timestamp: 1,
-    status,
+    ...(status != null ? { status } : {}),
+    ...(mqttStatus !== undefined ? { mqttStatus } : {}),
   });
 }
 
@@ -77,5 +84,36 @@ describe('waitForChatSettlement', () => {
     updateMessageStatus(ID, 'm1', 'acked');
     await p;
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('resolves true immediately for MQTT-only acked rows without device status (CHAT-22)', async () => {
+    seed('m-mqtt-1', null, 'sending');
+    const p = waitForChatSettlement(ID, 'm-mqtt-1', 20_000);
+    updateMessageMqttStatus(ID, 'm-mqtt-1', 'acked');
+    await expect(p).resolves.toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('resolves false immediately for blocked rows without hanging until timeout (CHAT-22)', async () => {
+    seed('m-blocked-1', 'blocked');
+    await expect(waitForChatSettlement(ID, 'm-blocked-1', 20_000)).resolves.toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('resolves false immediately when MQTT-only publish fails (CHAT-22)', async () => {
+    seed('m-mqtt-fail', null, 'sending');
+    const p = waitForChatSettlement(ID, 'm-mqtt-fail', 20_000);
+    updateMessageMqttStatus(ID, 'm-mqtt-fail', 'failed');
+    await expect(p).resolves.toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('waits for MQTT settlement when RF fails while hybrid MQTT is still sending (CHAT-22)', async () => {
+    seed('m-hybrid', 'sending', 'sending');
+    const p = waitForChatSettlement(ID, 'm-hybrid', 20_000);
+    updateMessageStatus(ID, 'm-hybrid', 'failed');
+    // Still pending while MQTT is sending; then MQTT acks.
+    updateMessageMqttStatus(ID, 'm-hybrid', 'acked');
+    await expect(p).resolves.toBe(true);
   });
 });

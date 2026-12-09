@@ -36,6 +36,26 @@ describe('parseChatMarkdown', () => {
     const nodes = parseChatMarkdown('[x](javascript:alert(1))');
     expect(nodes.every((n) => n.type === 'text')).toBe(true);
   });
+
+  it('keeps mid-word underscores literal while italicizing boundary-delimited _text_', () => {
+    const literal = parseChatMarkdown('foo_bar_baz mesh_client_v2');
+    expect(literal).toEqual([{ type: 'text', value: 'foo_bar_baz mesh_client_v2' }]);
+
+    const italic = parseChatMarkdown('hello _italic_ and (_foo_bar_)');
+    expect(italic.filter((n) => n.type === 'italic')).toEqual([
+      { type: 'italic', children: [{ type: 'text', value: 'italic' }] },
+      { type: 'italic', children: [{ type: 'text', value: 'foo_bar' }] },
+    ]);
+  });
+
+  it('parses repeated unmatched underscore prefixes in linear time without blocking rendering', () => {
+    const adversarial = '_a '.repeat(16_000);
+    const t0 = performance.now();
+    const nodes = parseChatMarkdown(adversarial);
+    const elapsedMs = performance.now() - t0;
+    expect(nodes).toEqual([{ type: 'text', value: adversarial }]);
+    expect(elapsedMs).toBeLessThan(500);
+  });
 });
 
 describe('renderChatMarkdownNodes XSS', () => {

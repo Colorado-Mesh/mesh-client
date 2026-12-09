@@ -16,11 +16,12 @@ import {
 } from '../lib/chatOutboxDrain';
 import {
   CHAT_OUTBOX_REMOVE_FAILED_KEY,
+  CHAT_SEND_ERROR_DEST_KEY_KEY,
   isEncryptionBlockedSendError,
   persistableChatSendError,
 } from '../lib/chatSendErrorI18n';
 import { isBeaconAck } from '../lib/mecp/engine';
-import { parseIncidentAckViewKey } from '../lib/mecp/incidentAck';
+import { isFiniteUint32NodeId, parseIncidentAckViewKey } from '../lib/mecp/incidentAck';
 import { tryParseMecp } from '../lib/mecp/mecpMessages';
 import { recordMeshcoreSend } from '../lib/meshcoreSendRateNotice';
 import { withMeshtasticTextSendPacing } from '../lib/meshtasticTextSendPacing';
@@ -380,6 +381,32 @@ async function enforceEmergencyOutboxSoftCap(
   }
 }
 
+/**
+ * Retire an outbox row whose destination is permanently unroutable (e.g. orphan Reticulum DM
+ * returning `null` or a DM-only row with a missing `toNode`). Marks `'blocked'` without retry
+ * and without calling `applyIncidentAckAfterOutboxSend`.
+ */
+async function retireLocallyBlockedOutboxRow(
+  row: OutboxEntry,
+  updateRow: (id: number, patch: Partial<OutboxEntry>) => void,
+): Promise<void> {
+  const error = CHAT_SEND_ERROR_DEST_KEY_KEY;
+  const attemptCount = row.attemptCount + 1;
+  try {
+    await window.electronAPI.chat.outbox.updateStatus(
+      row.id,
+      'blocked',
+      error,
+      undefined,
+      attemptCount,
+    );
+  } catch (persistErr: unknown) {
+    console.debug('[useChatOutbox] retire locally blocked row failed', row.id, persistErr);
+  }
+  updateRow(row.id, { status: 'blocked', error, nextRetryAt: null, attemptCount });
+  console.debug('[useChatOutbox] retired unroutable outbox row as blocked', row.id);
+}
+
 async function sendOneOutboxRow(
   row: OutboxEntry,
   protocol: MeshProtocol,
@@ -388,9 +415,18 @@ async function sendOneOutboxRow(
   updateRow: (id: number, patch: Partial<OutboxEntry>) => void,
   removeRow: (id: number) => void,
 ): Promise<void> {
+  if (
+    getRadioCapabilities(protocol).hasReticulumInterfaceConfig &&
+    isEmergencyOutboxPriority(row) &&
+    !isFiniteUint32NodeId(row.toNode)
+  ) {
+    await retireLocallyBlockedOutboxRow(row, updateRow);
+    return;
+  }
   await window.electronAPI.chat.outbox.updateStatus(row.id, 'sending');
   updateRow(row.id, { status: 'sending' });
   const signal = beginOutboxRowSend(row.id);
+  let locallyBlocked = false;
   try {
     await withOutboxDrainRowTimeout(async () => {
       const reticulumIdentityId = protocol === 'reticulum' ? resolveReticulumIdentityId() : null;
@@ -408,8 +444,9 @@ async function sendOneOutboxRow(
         recordMeshcoreSend();
       }
       if (sendResult === null) {
-        // Explicit null = local block / soft skip (orphan Reticulum DM) — no ACK wait.
-        // undefined / other falsy values still go through the failure path below.
+        // Explicit null = permanent local block (e.g. orphan Reticulum DM with no peer key) —
+        // stop retrying so we never spawn duplicate `'blocked'` SQLite rows.
+        locallyBlocked = true;
       } else if (isEmergencyOutboxPriority(row)) {
         // Radio accept is not delivery: keep the row until the network acknowledges it.
         setOutboxRowAwaitingAck(row.id, true);
@@ -427,6 +464,10 @@ async function sendOneOutboxRow(
     });
     if (signal.aborted) {
       removeRow(row.id);
+      return;
+    }
+    if (locallyBlocked) {
+      await retireLocallyBlockedOutboxRow(row, updateRow);
       return;
     }
     await finalizeSuccessfulOutboxSend(row, removeRow, updateRow);
@@ -449,7 +490,7 @@ export type ChatOutboxSendFn = (
   channel: number,
   destination?: number,
   replyId?: number,
-) => Promise<string | undefined> | string | undefined;
+) => Promise<string | null | undefined> | string | null | undefined;
 
 export type OutboxRowPatchFn = (id: number, patch: Partial<OutboxEntry>) => void;
 

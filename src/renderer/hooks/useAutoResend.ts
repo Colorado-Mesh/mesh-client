@@ -12,7 +12,7 @@ export type AutoResendProtocolSend = (
   destination?: number,
   replyTo?: string,
   retryOfStoreId?: string,
-) => string | undefined;
+) => string | null | undefined;
 
 /**
  * Automatically resend failed regular messages (see `autoResendPolicy.ts`). Mount once from

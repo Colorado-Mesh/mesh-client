@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { buttonClassName } from '@/renderer/components/ui/Button';
 import { TEXTAREA_BOX_CLASS } from '@/renderer/components/ui/formClasses';
 import { useModalFocusTrap } from '@/renderer/hooks/useModalFocusTrap';
-import { formatLocationMessage } from '@/renderer/lib/chatLocationUtils';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { encodeSarneg } from '@/renderer/lib/sarneg/codec';
 import { formatSardotPlain } from '@/renderer/lib/sarneg/sardot';
@@ -120,11 +119,9 @@ export function SarnegComposeModal({
               if (!resolveShareLocation) return;
               void resolveShareLocation().then((pos) => {
                 if (!pos) return;
-                const line = formatLocationMessage(
-                  pos.lat,
-                  pos.lon,
-                  t('chatPanel.shareLocationLabel'),
-                );
+                // Emit compact coordinates without an OSM URL so recipients never trigger
+                // automatic HTTPS link-preview fetches that leak encoded coordinates.
+                const line = `${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)}`;
                 setPlain((prev) => (prev.trim() ? `${prev.trim()}\n${line}` : line));
               });
             }}
