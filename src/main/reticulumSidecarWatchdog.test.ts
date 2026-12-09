@@ -92,4 +92,84 @@ describe('startSidecarWatchdog', () => {
     expect(onHealthChange).toHaveBeenCalledWith(false);
     stop();
   });
+
+  it('aborts in-flight poll and never triggers restartFn when stopped mid-fetch', async () => {
+    const restartFn = vi.fn().mockResolvedValue(undefined);
+    const onHealthChange = vi.fn();
+    let rejectPendingFetch!: (err: Error) => void;
+    let capturedSignal: AbortSignal | undefined;
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('timeout-1'))
+      .mockImplementationOnce((_url: string, init?: { signal?: AbortSignal }) => {
+        capturedSignal = init?.signal;
+        return new Promise((_resolve, reject) => {
+          rejectPendingFetch = reject;
+        });
+      }) as unknown as typeof fetch;
+
+    const stop = startSidecarWatchdog({
+      getPort: () => 1234,
+      isProcessAlive: () => true,
+      restartFn,
+      getAuthorizationHeader: () => 'Bearer test-token',
+      onHealthChange,
+      fetchImpl,
+      pollIntervalMs: 1000,
+      failureThreshold: 2,
+    });
+
+    // First poll fails -> consecutiveFailures = 1 (threshold - 1).
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(restartFn).not.toHaveBeenCalled();
+
+    // Second poll starts and blocks in fetchImpl.
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(capturedSignal?.aborted).toBe(false);
+
+    // Stop watchdog (e.g. during app quit/disconnect) while second fetch is pending.
+    stop();
+    expect(capturedSignal?.aborted).toBe(true);
+    onHealthChange.mockClear();
+
+    // Pending fetch rejects after stop: catch path must bail without calling restartFn or onHealthChange.
+    rejectPendingFetch(new Error('aborted'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(restartFn).not.toHaveBeenCalled();
+    expect(onHealthChange).not.toHaveBeenCalled();
+  });
+
+  it('does not call restartFn if process exits while poll fetch is in flight', async () => {
+    let alive = true;
+    const restartFn = vi.fn().mockResolvedValue(undefined);
+    let rejectPendingFetch!: (err: Error) => void;
+    const fetchImpl = vi.fn().mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectPendingFetch = reject;
+        }),
+    ) as unknown as typeof fetch;
+
+    const stop = startSidecarWatchdog({
+      getPort: () => 1234,
+      isProcessAlive: () => alive,
+      restartFn,
+      getAuthorizationHeader: () => 'Bearer test-token',
+      fetchImpl,
+      pollIntervalMs: 1000,
+      failureThreshold: 1,
+    });
+
+    await vi.advanceTimersByTimeAsync(1000);
+    alive = false;
+    rejectPendingFetch(new Error('ECONNRESET'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(restartFn).not.toHaveBeenCalled();
+    stop();
+  });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { sanitizeLogMessage } from '@/main/sanitize-log-message';
 import { pushAppToast } from '@/renderer/components/Toast';
@@ -676,15 +676,20 @@ export function useReticulumRuntime(): ProtocolRuntime {
   /** Bumped on identity change / tearDown / disconnect to abort stale bridge IIFEs. */
   const linkTimeoutBridgeGenerationRef = useRef(0);
   const identityIdRef = useRef(identityId);
+  const selfLxmfHashRef = useRef<string | null>(selfLxmfHash);
   const nodeStoreSlice = useNodeStore((s) => (identityId ? s.nodes[identityId] : undefined));
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     identityIdRef.current = identityId;
   }, [identityId]);
+
+  useLayoutEffect(() => {
+    selfLxmfHashRef.current = selfLxmfHash;
+  }, [selfLxmfHash]);
 
   useEffect(() => {
     processedLinkTimeoutDestsRef.current.clear();
@@ -712,26 +717,30 @@ export function useReticulumRuntime(): ProtocolRuntime {
   );
 
   const applyContactNodesFromStore = useCallback(() => {
-    if (!identityId) return;
+    const activeIdentityId = identityIdRef.current;
+    if (!activeIdentityId) return;
+    const liveSelfHash =
+      selfLxmfHashRef.current ?? useReticulumIdentityStore.getState().identity?.lxmf_hash ?? null;
+    const liveSelfNodeId = liveSelfHash ? reticulumHashToNodeId(liveSelfHash) : selfNodeId;
     measureRendererTiming('reticulumApplyContacts', () => {
       const dismissed = useReticulumPeerStore.getState().dismissedContactHashes;
       const { contacts, history } = useReticulumPeerStore.getState();
-      const priorNodes = useNodeStore.getState().nodes[identityId] ?? {};
+      const priorNodes = useNodeStore.getState().nodes[activeIdentityId] ?? {};
       const nextSlice = buildReticulumContactNodeSlice({
         contacts: contacts.values(),
         history: history.values(),
         dismissed,
         prior: priorNodes,
-        selfNodeId,
+        selfNodeId: liveSelfNodeId,
       });
       // One setState: drop stale path-table peers and merge Contacts/History (avoids a double AppContent render).
       useNodeStore.setState((s) => {
-        const prior = s.nodes[identityId] ?? {};
+        const prior = s.nodes[activeIdentityId] ?? {};
         if (contactNodeSliceUnchanged(prior, nextSlice)) return s;
-        return { nodes: { ...s.nodes, [identityId]: nextSlice } };
+        return { nodes: { ...s.nodes, [activeIdentityId]: nextSlice } };
       });
     });
-  }, [identityId, selfNodeId]);
+  }, [selfNodeId]);
 
   const refreshContactsFromSidecar = useCallback(
     async (opts?: { forceRefresh?: boolean; skipNomad?: boolean }) => {
@@ -789,6 +798,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
         display_name: status.displayName,
       };
       useReticulumIdentityStore.getState().setIdentity(nextIdentity);
+      selfLxmfHashRef.current = status.lxmfHash;
       setSelfLxmfHash(status.lxmfHash);
       persistReticulumSelfLxmfHash(status.lxmfHash);
       syncSelfNodeFromIdentityStatus(status.lxmfHash, status.displayName);
@@ -902,7 +912,11 @@ export function useReticulumRuntime(): ProtocolRuntime {
               );
             }
           }
-          const selfNodeId = selfLxmfHash ? reticulumHashToNodeId(selfLxmfHash) : 0;
+          const liveSelfHash =
+            selfLxmfHashRef.current ??
+            useReticulumIdentityStore.getState().identity?.lxmf_hash ??
+            null;
+          const selfNodeId = liveSelfHash ? reticulumHashToNodeId(liveSelfHash) : 0;
           const shareInstanceEnabled =
             stackRaw != null ? parseReticulumStackSettingsPayload(stackRaw).share_instance : false;
           const propState = useReticulumPropagationStore.getState();
@@ -939,7 +953,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
         }
       });
     },
-    [refreshLocalInterfacesFromSidecar, selfLxmfHash],
+    [refreshLocalInterfacesFromSidecar],
   );
 
   const scheduleLocalInterfaceStatusBurst = useCallback(() => {
@@ -1052,8 +1066,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
   }, []);
 
   const ingestLxmfPayload = useCallback(
+    // Uses live refs so WS ingest always sees fresh selfLxmfHash and identityId.
     (p: ReticulumLxmfPayload) => {
-      if (!identityId) return;
+      const activeIdentityId = identityIdRef.current;
+      if (!activeIdentityId) return;
       void (async () => {
         let attachmentPath: string | null = null;
         let attachments: Awaited<ReturnType<typeof cacheReticulumInboundAttachments>> | null = null;
@@ -1074,7 +1090,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
           // Cache inbound always. For outbound echoes, fill a path when the optimistic
           // row lost the race with an early Completes (rename used to drop pending path).
           const known = p.message_hash
-            ? useMessageStore.getState().messages[identityId]?.[p.message_hash]
+            ? useMessageStore.getState().messages[activeIdentityId]?.[p.message_hash]
             : undefined;
           if (!known?.reticulumAttachmentPath) {
             attachmentPath = await cacheReticulumInboundAudio(p.audio);
@@ -1089,13 +1105,17 @@ export function useReticulumRuntime(): ProtocolRuntime {
         // Already-known rows (DB hydrate / prior session) must not re-fire RNCP
         // control side effects after a cold start clears the in-memory dedup map.
         const controlHashForKnown = resolveRncpLxmfControlMessageHash(p);
-        const knownBucket = useMessageStore.getState().messages[identityId] as
+        const knownBucket = useMessageStore.getState().messages[activeIdentityId] as
           Record<string, unknown> | undefined;
         const alreadyKnownControl = Boolean(
           controlHashForKnown && knownBucket && Object.hasOwn(knownBucket, controlHashForKnown),
         );
-        ingestReticulumLxmfPayloadWithSideEffects(identityId, p, {
-          selfLxmfHash: selfLxmfHash ?? undefined,
+        const liveSelfHash =
+          selfLxmfHashRef.current ??
+          useReticulumIdentityStore.getState().identity?.lxmf_hash ??
+          undefined;
+        ingestReticulumLxmfPayloadWithSideEffects(activeIdentityId, p, {
+          selfLxmfHash: liveSelfHash,
           attachmentPath,
           ...(attachments?.length ? { attachments } : {}),
           ...(attachmentKind ? { attachmentKind } : {}),
@@ -1192,14 +1212,15 @@ export function useReticulumRuntime(): ProtocolRuntime {
         );
       });
     },
-    [identityId, selfLxmfHash],
+    [],
   );
 
   const catchUpRecentInboundLxmf = useCallback(
     async (opts?: { sinceTs?: number; sinceSeq?: number; reason?: string }) => {
-      if (!identityId) return null;
+      const activeIdentityId = identityIdRef.current;
+      if (!activeIdentityId) return null;
       const outcome = await runInboundLxmfCatchUp({
-        identityId,
+        identityId: activeIdentityId,
         ingest: ingestLxmfPayload,
         ...(opts?.sinceTs != null ? { sinceTs: opts.sinceTs } : {}),
         ...(opts?.sinceSeq != null ? { sinceSeq: opts.sinceSeq } : {}),
@@ -1212,7 +1233,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
       }
       return outcome;
     },
-    [identityId, ingestLxmfPayload],
+    [ingestLxmfPayload],
   );
 
   const loadMessagesFromDb = useCallback(
@@ -1281,6 +1302,50 @@ export function useReticulumRuntime(): ProtocolRuntime {
             useRnshSessionStore
               .getState()
               .applyOutput(p.session_id, evt.type === 'rnsh.stdout' ? 'stdout' : 'stderr', p.data);
+          }
+        }
+      };
+      const handlePropagationSyncEvent = (evt: ReticulumSidecarEvent): void => {
+        if (
+          (evt.type === 'propagation_sync' || evt.type === 'propagation.sync_progress') &&
+          evt.payload &&
+          typeof evt.payload === 'object'
+        ) {
+          const p = evt.payload as {
+            progress?: number;
+            active?: boolean;
+            message?: string | null;
+          };
+          const wasSyncActive = useReticulumPropagationStore.getState().sync.active;
+          applyPropagationSyncEvent(p);
+          scheduleDebouncedDiagnosticsRefresh();
+          // Sync Completes can leave inbound LXMF only in the sidecar ring until the next
+          // periodic catch-up — pull immediately so Chat updates without waiting ~60s.
+          const normalizedProgress = normalizePropagationSyncProgress(
+            typeof p.progress === 'number' ? p.progress : 0,
+          );
+          if (
+            wasSyncActive &&
+            p.active === false &&
+            normalizedProgress >= 100 &&
+            (p.message == null || p.message === '')
+          ) {
+            void catchUpRecentInboundLxmf({ reason: 'propagation_sync' })
+              .then((outcome) => {
+                // null = empty ring / no watermark advance (HaveAll with no new mail).
+                const count = outcome?.count ?? 0;
+                console.debug(
+                  `[useReticulumRuntime] propagation-retrieve catch-up after sync Completes count=${count}${
+                    outcome == null ? ' (empty ring)' : ''
+                  }`,
+                );
+              })
+              .catch((e: unknown) => {
+                console.warn(
+                  'mcL1372 [useReticulumRuntime] propagation_sync catch-up failed ' +
+                    errLikeToLogString(e),
+                );
+              });
           }
         }
       };
@@ -1354,8 +1419,9 @@ export function useReticulumRuntime(): ProtocolRuntime {
               delivery_attempts?: number;
               error?: string;
             };
-            if (identityId && p.message_hash && p.status) {
-              applyReticulumOutboundDeliveryStatus(identityId, p.message_hash, p.status, {
+            const activeIdentityId = identityIdRef.current;
+            if (activeIdentityId && p.message_hash && p.status) {
+              applyReticulumOutboundDeliveryStatus(activeIdentityId, p.message_hash, p.status, {
                 sentVia: p.sent_via,
                 deliveryMethod: p.delivery_method,
                 deliveryAttempts: p.delivery_attempts,
@@ -1363,49 +1429,9 @@ export function useReticulumRuntime(): ProtocolRuntime {
               });
             }
           }
-          if (
-            (evt.type === 'propagation_sync' || evt.type === 'propagation.sync_progress') &&
-            evt.payload &&
-            typeof evt.payload === 'object'
-          ) {
-            const p = evt.payload as {
-              progress?: number;
-              active?: boolean;
-              message?: string | null;
-            };
-            const wasSyncActive = useReticulumPropagationStore.getState().sync.active;
-            applyPropagationSyncEvent(p);
-            scheduleDebouncedDiagnosticsRefresh();
-            // Sync Completes can leave inbound LXMF only in the sidecar ring until the next
-            // periodic catch-up — pull immediately so Chat updates without waiting ~60s.
-            const normalizedProgress = normalizePropagationSyncProgress(
-              typeof p.progress === 'number' ? p.progress : 0,
-            );
-            if (
-              wasSyncActive &&
-              p.active === false &&
-              normalizedProgress >= 100 &&
-              (p.message == null || p.message === '')
-            ) {
-              void catchUpRecentInboundLxmf({ reason: 'propagation_sync' })
-                .then((outcome) => {
-                  // null = empty ring / no watermark advance (HaveAll with no new mail).
-                  const count = outcome?.count ?? 0;
-                  console.debug(
-                    `[useReticulumRuntime] propagation-retrieve catch-up after sync Completes count=${count}${
-                      outcome == null ? ' (empty ring)' : ''
-                    }`,
-                  );
-                })
-                .catch((e: unknown) => {
-                  console.warn(
-                    'mcL1372 [useReticulumRuntime] propagation_sync catch-up failed ' +
-                      errLikeToLogString(e),
-                  );
-                });
-            }
-          }
         },
+        propagation_sync: handlePropagationSyncEvent,
+        'propagation.sync_progress': handlePropagationSyncEvent,
         'propagation.discovered': (evt) => {
           if (
             evt.type === 'propagation.discovered' &&
@@ -2031,9 +2057,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
             // Opt-in: a fresh announce means failed sends to that peer are worth one retry.
             const autoResendEnabled = isReticulumAutoResendOnAnnounceEnabled();
             if (autoResendEnabled) {
+              const activeIdentityId = identityIdRef.current;
               for (const destinationHash of announceDestinationHashes(evt.payload)) {
                 resendFailedReticulumForDestination({
-                  identityId,
+                  identityId: activeIdentityId,
                   destinationHash,
                   enabled: autoResendEnabled,
                   send: (text, destination, retryOfStoreId) => {
@@ -2065,7 +2092,6 @@ export function useReticulumRuntime(): ProtocolRuntime {
     },
     [
       appendRawPacket,
-      identityId,
       ingestLxmfPayload,
       catchUpRecentInboundLxmf,
       recordAnnounceActivity,
@@ -2075,10 +2101,17 @@ export function useReticulumRuntime(): ProtocolRuntime {
     ],
   );
 
+  const handleSidecarEventRef = useRef(handleSidecarEvent);
+  useLayoutEffect(() => {
+    handleSidecarEventRef.current = handleSidecarEvent;
+  }, [handleSidecarEvent]);
+
   const subscribeSidecarEventBridges = useCallback(() => {
     unsubEventRef.current?.();
     unsubVoiceAudioRef.current?.();
-    unsubEventRef.current = window.electronAPI.reticulum.onEvent(handleSidecarEvent);
+    unsubEventRef.current = window.electronAPI.reticulum.onEvent((evt) => {
+      handleSidecarEventRef.current(evt);
+    });
     unsubVoiceAudioRef.current = window.electronAPI.reticulum.onVoiceAudio((evt) => {
       if (evt.type !== 'voice.audio' || !evt.payload || typeof evt.payload !== 'object') return;
       const p = evt.payload as { link_id?: string; channels?: number; samples_b64?: string };
@@ -2101,7 +2134,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
       const samples = decodeF32LeBase64(parsed.samples_b64);
       useReticulumVoiceStore.getState().emitAudio(parsed.channels, samples);
     });
-  }, [handleSidecarEvent]);
+  }, []);
 
   const tearDownFromSidecarStop = useCallback(() => {
     unsubEventRef.current?.();
@@ -2114,6 +2147,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     setLocalInterfaceNeedsAttention(false);
     sidecarLifecycleGenerationRef.current += 1;
     setSidecarIssueNeedsAttention(false);
+    selfLxmfHashRef.current = null;
     setSelfLxmfHash(null);
     rawPacketAppenderRef.current?.clearPending();
     setRawPackets([]);
@@ -2124,6 +2158,11 @@ export function useReticulumRuntime(): ProtocolRuntime {
     setReticulumBleBondDesyncActive(false);
     bondRecoveryHoldAppliedRef.current = false;
     bondRecoveryGenerationRef.current += 1;
+    void window.electronAPI.clearGattBondRecoveryExclusive().catch((e: unknown) => {
+      console.debug(
+        '[useReticulumRuntime] clearGattBondRecoveryExclusive on stop ' + errLikeToLogString(e),
+      );
+    });
     setReticulumAnnounceBusPressureActive(false);
     reticulumSidecarDiagnosticsFeed.reset();
     setState(INITIAL_STATE);
@@ -2154,6 +2193,12 @@ export function useReticulumRuntime(): ProtocolRuntime {
               );
             }
             if (bondRecoveryGenerationRef.current !== recoveryGeneration) {
+              void window.electronAPI.clearGattBondRecoveryExclusive().catch((e: unknown) => {
+                console.debug(
+                  '[useReticulumRuntime] clearGattBondRecoveryExclusive on stale bond recovery ' +
+                    errLikeToLogString(e),
+                );
+              });
               return;
             }
             try {
@@ -2491,6 +2536,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     setLocalInterfaceNeedsAttention(false);
     sidecarLifecycleGenerationRef.current += 1;
     setSidecarIssueNeedsAttention(false);
+    selfLxmfHashRef.current = null;
     setSelfLxmfHash(null);
     rawPacketAppenderRef.current?.clearPending();
     setRawPackets([]);
@@ -2501,6 +2547,12 @@ export function useReticulumRuntime(): ProtocolRuntime {
     setReticulumBleBondDesyncActive(false);
     bondRecoveryHoldAppliedRef.current = false;
     bondRecoveryGenerationRef.current += 1;
+    void window.electronAPI.clearGattBondRecoveryExclusive().catch((e: unknown) => {
+      console.debug(
+        '[useReticulumRuntime] clearGattBondRecoveryExclusive on disconnect ' +
+          errLikeToLogString(e),
+      );
+    });
     setReticulumAnnounceBusPressureActive(false);
     reticulumSidecarDiagnosticsFeed.reset();
     setState(INITIAL_STATE);
@@ -2721,6 +2773,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
         return;
       }
       if (!next?.lxmf_hash) return;
+      selfLxmfHashRef.current = next.lxmf_hash;
       setSelfLxmfHash(next.lxmf_hash);
       persistReticulumSelfLxmfHash(next.lxmf_hash);
       syncSelfNodeFromIdentityStatus(next.lxmf_hash, next.display_name?.trim() || null);

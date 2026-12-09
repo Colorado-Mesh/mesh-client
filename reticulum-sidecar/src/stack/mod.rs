@@ -3499,15 +3499,16 @@ impl StackHandle {
     }
 
     pub async fn factory_reset(&self) -> Result<(), String> {
-        let mut inner = self.inner.write().await;
-        inner.factory_reset_state()?;
-        inner.save(&self.config_dir, &self.storage_dir)?;
+        {
+            let mut inner = self.inner.write().await;
+            inner.factory_reset_state()?;
+            inner.save(&self.config_dir, &self.storage_dir)?;
+        }
         self.emit_stats().await;
         Ok(())
     }
 
     pub async fn diagnostics_snapshot(&self) -> serde_json::Value {
-        let inner = self.inner.read().await;
         let live_interfaces = self.list_interfaces().await;
         let interfaces: Vec<serde_json::Value> = live_interfaces
             .iter()
@@ -3526,14 +3527,24 @@ impl StackHandle {
                 })
             })
             .collect();
+        let (rns_ready, lxmf_ready, contact_count, peer_count, message_count) = {
+            let inner = self.inner.read().await;
+            (
+                inner.rns_ready,
+                inner.lxmf_ready,
+                inner.contacts.len(),
+                inner.peers.len(),
+                inner.messages.len(),
+            )
+        };
         let announce_ws = announce_ws_coalesce::announce_ws_pressure_snapshot();
         serde_json::json!({
-            "rns_ready": inner.rns_ready,
-            "lxmf_ready": inner.lxmf_ready,
+            "rns_ready": rns_ready,
+            "lxmf_ready": lxmf_ready,
             "interface_count": live_interfaces.len(),
-            "contact_count": inner.contacts.len(),
-            "peer_count": inner.peers.len(),
-            "message_count": inner.messages.len(),
+            "contact_count": contact_count,
+            "peer_count": peer_count,
+            "message_count": message_count,
             "interfaces": interfaces,
             "announce_ws": {
                 "last_window_ingress": announce_ws.last_window_ingress,
@@ -3981,23 +3992,35 @@ impl StackHandle {
             }
             let working_path = identity_slots::working_identity_path(&self.config_dir);
             let previous_working = fs::read(&working_path).ok();
-            {
+            let previous_identity = {
                 let inner = self.inner.read().await;
                 identity_slots::stash_working_into_active_slot(&self.config_dir, &inner.identity)?;
-            }
+                inner.identity.clone()
+            };
+            let target_meta = identity_slots::read_slot_meta(&self.config_dir, identity_id);
             // Install target key first; commit active pointer only after reconcile succeeds.
             identity_slots::install_slot_to_working(&self.config_dir, identity_id)?;
-            let reconciled = {
+            let reconciled: Result<(), String> = {
                 let mut inner = self.inner.write().await;
                 identity_apply::reconcile_persisted_identity_from_file(
                     &mut inner,
                     &self.config_dir,
                     &self.storage_dir,
                 )
+                .and_then(|_| {
+                    // Always load the target slot's own metadata and clear any in-memory
+                    // BIP-39 mnemonic from the previously active slot so secrets cannot
+                    // leak across slots (e.g. into .rsi backups).
+                    inner.identity.display_name =
+                        target_meta.as_ref().and_then(|m| m.display_name.clone());
+                    inner.identity.mnemonic = None;
+                    inner.save(&self.config_dir, &self.storage_dir)
+                })
             };
-            match reconciled {
-                Ok(_) => {
-                    identity_slots::write_active_id(&self.config_dir, identity_id)?;
+            let commit_result = reconciled
+                .and_then(|()| identity_slots::write_active_id(&self.config_dir, identity_id));
+            match commit_result {
+                Ok(()) => {
                     self.maybe_emit_identity_restart();
                     Ok(())
                 }
@@ -4011,13 +4034,11 @@ impl StackHandle {
                     }
                     {
                         let mut inner = self.inner.write().await;
-                        if let Err(rb) = identity_apply::reconcile_persisted_identity_from_file(
-                            &mut inner,
-                            &self.config_dir,
-                            &self.storage_dir,
-                        ) {
+                        inner.identity = previous_identity;
+                        inner.sync_local_propagation_hash();
+                        if let Err(rb) = inner.save(&self.config_dir, &self.storage_dir) {
                             tracing::error!(
-                                "switch_identity rollback reconcile failed: {rb} (original: {e})"
+                                "switch_identity rollback state save failed: {rb} (original: {e})"
                             );
                         }
                     }
@@ -5528,6 +5549,136 @@ mod tests {
                 "failed restart emitted success"
             );
         }
+        let _ = std::fs::remove_dir_all(config_dir);
+        let _ = std::fs::remove_dir_all(storage_dir);
+    }
+
+    #[tokio::test]
+    async fn factory_reset_completes_without_rwlock_self_deadlock() {
+        let (config_dir, storage_dir) = temp_stack_dirs();
+        let (tx, mut rx) = broadcast::channel(16);
+        let handle = Arc::new(
+            Box::pin(StackHandle::bootstrap(
+                config_dir.clone(),
+                storage_dir.clone(),
+                tx,
+            ))
+            .await,
+        );
+        tokio::time::timeout(std::time::Duration::from_secs(2), handle.factory_reset())
+            .await
+            .expect("factory_reset must not self-deadlock on self.inner")
+            .expect("factory_reset should succeed");
+
+        let mut saw_stats = false;
+        while let Ok(frame) = rx.try_recv() {
+            if frame.contains("\"stats_update\"") {
+                saw_stats = true;
+            }
+        }
+        assert!(saw_stats, "factory_reset should emit stats_update");
+
+        let _ = std::fs::remove_dir_all(config_dir);
+        let _ = std::fs::remove_dir_all(storage_dir);
+    }
+
+    #[tokio::test]
+    async fn diagnostics_snapshot_does_not_deadlock_with_concurrent_writer() {
+        let (config_dir, storage_dir) = temp_stack_dirs();
+        let (tx, _rx) = broadcast::channel(16);
+        let handle = Arc::new(
+            Box::pin(StackHandle::bootstrap(
+                config_dir.clone(),
+                storage_dir.clone(),
+                tx,
+            ))
+            .await,
+        );
+        let h1 = Arc::clone(&handle);
+        let h2 = Arc::clone(&handle);
+        let (snap, ()) = tokio::time::timeout(std::time::Duration::from_secs(2), async move {
+            let writer = tokio::spawn(async move {
+                for _ in 0..10 {
+                    let _guard = h2.inner.write().await;
+                    tokio::task::yield_now().await;
+                }
+            });
+            let snap = h1.diagnostics_snapshot().await;
+            writer.await.expect("writer task");
+            (snap, ())
+        })
+        .await
+        .expect("diagnostics_snapshot must not deadlock with concurrent writer");
+        assert!(snap.get("interfaces").is_some());
+
+        let _ = std::fs::remove_dir_all(config_dir);
+        let _ = std::fs::remove_dir_all(storage_dir);
+    }
+
+    #[cfg(feature = "rns-stack")]
+    #[tokio::test]
+    async fn switch_identity_loads_target_display_name_and_clears_previous_mnemonic() {
+        let (config_dir, storage_dir) = temp_stack_dirs();
+        let (tx, _rx) = broadcast::channel(16);
+        let handle = Arc::new(
+            Box::pin(StackHandle::bootstrap(
+                config_dir.clone(),
+                storage_dir.clone(),
+                tx,
+            ))
+            .await,
+        );
+        let first = handle
+            .identity_generate(Some("Alpha".into()), false)
+            .await
+            .expect("generate slot A");
+        assert_eq!(first.display_name.as_deref(), Some("Alpha"));
+        assert!(first.mnemonic.is_some(), "slot A should have mnemonic");
+
+        let created = handle
+            .create_identity_slot(Some("Bravo".into()))
+            .await
+            .expect("create slot B");
+        let slot_b_id = created["id"].as_str().expect("slot B id").to_string();
+        assert_eq!(
+            handle.identity_status().await.display_name.as_deref(),
+            Some("Bravo")
+        );
+
+        // Switch back to default (Alpha): must load Alpha's display_name and clear Bravo's mnemonic.
+        handle
+            .switch_identity(identity_slots::DEFAULT_SLOT_ID)
+            .await
+            .expect("switch to default slot");
+        let after_default = handle.identity_status().await;
+        assert_eq!(after_default.identity_hash, first.identity_hash);
+        assert_eq!(after_default.display_name.as_deref(), Some("Alpha"));
+        assert!(
+            after_default.mnemonic.is_none(),
+            "switching identity must clear previous slot's in-memory mnemonic"
+        );
+
+        // Exporting an .rsi backup for the switched slot must NOT contain the previous slot's mnemonic.
+        let backup = handle
+            .identity_export_backup("test-passphrase-1234")
+            .await
+            .expect("export backup");
+        let parsed = identity_backup::parse_identity_backup(backup, "test-passphrase-1234")
+            .expect("decrypt backup");
+        assert!(
+            parsed.mnemonic.is_none(),
+            "switched slot backup must not embed previous slot's mnemonic"
+        );
+
+        // Switch back to slot B: must load Bravo's display_name and keep mnemonic None.
+        handle
+            .switch_identity(&slot_b_id)
+            .await
+            .expect("switch to slot B");
+        let after_b = handle.identity_status().await;
+        assert_eq!(after_b.display_name.as_deref(), Some("Bravo"));
+        assert!(after_b.mnemonic.is_none());
+
         let _ = std::fs::remove_dir_all(config_dir);
         let _ = std::fs::remove_dir_all(storage_dir);
     }

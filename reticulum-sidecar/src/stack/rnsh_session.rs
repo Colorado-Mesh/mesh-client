@@ -30,6 +30,7 @@ const MAX_RNSH_SESSIONS: usize = 8;
 /// Interactive sessions have no natural end; bound the underlying Link so a
 /// forgotten/never-disconnected session cannot run forever.
 const RNSH_SESSION_TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60);
+const RNSH_CONTROL_SEND_TIMEOUT: Duration = Duration::from_secs(2);
 const RNSH_TERM: &str = "xterm-256color";
 const DEFAULT_ROWS: u32 = 24;
 const DEFAULT_COLS: u32 = 80;
@@ -253,16 +254,19 @@ impl RnshSessionManager {
     }
 
     pub async fn input(&self, session_id: &str, data: Vec<u8>) -> Result<(), String> {
-        let mut sessions = self.shared.sessions.lock().await;
-        let handle = sessions
-            .get_mut(session_id)
-            .ok_or_else(|| "no active rnsh session".to_string())?;
-        let Some(stdin_tx) = handle.stdin_tx.as_ref() else {
-            return Err("rnsh session stdin already closed".into());
+        let stdin_tx = {
+            let sessions = self.shared.sessions.lock().await;
+            let handle = sessions
+                .get(session_id)
+                .ok_or_else(|| "no active rnsh session".to_string())?;
+            handle
+                .stdin_tx
+                .clone()
+                .ok_or_else(|| "rnsh session stdin already closed".to_string())?
         };
-        stdin_tx
-            .send(data)
+        tokio::time::timeout(RNSH_CONTROL_SEND_TIMEOUT, stdin_tx.send(data))
             .await
+            .map_err(|_| "rnsh session stdin backpressured".to_string())?
             .map_err(|_| "rnsh session stdin closed".to_string())
     }
 
@@ -272,20 +276,25 @@ impl RnshSessionManager {
         rows: Option<u32>,
         cols: Option<u32>,
     ) -> Result<(), String> {
-        let sessions = self.shared.sessions.lock().await;
-        let handle = sessions
-            .get(session_id)
-            .ok_or_else(|| "no active rnsh session".to_string())?;
-        handle
-            .window_tx
-            .send(RnshWindowSize {
+        let window_tx = {
+            let sessions = self.shared.sessions.lock().await;
+            let handle = sessions
+                .get(session_id)
+                .ok_or_else(|| "no active rnsh session".to_string())?;
+            handle.window_tx.clone()
+        };
+        tokio::time::timeout(
+            RNSH_CONTROL_SEND_TIMEOUT,
+            window_tx.send(RnshWindowSize {
                 rows,
                 cols,
                 hpix: None,
                 vpix: None,
-            })
-            .await
-            .map_err(|_| "rnsh session window closed".to_string())
+            }),
+        )
+        .await
+        .map_err(|_| "rnsh session window backpressured".to_string())?
+        .map_err(|_| "rnsh session window closed".to_string())
     }
 
     /// Best-effort cancel: signals the driving thread's `rnsh_client_execute`
@@ -294,9 +303,12 @@ impl RnshSessionManager {
     /// cancelled, so upstream Link/destination cleanup (deregistration, link
     /// teardown) is not guaranteed to run to completion.
     pub async fn disconnect(&self, session_id: &str) -> Result<(), String> {
-        let mut sessions = self.shared.sessions.lock().await;
-        let Some(mut handle) = sessions.remove(session_id) else {
-            return Err("no active rnsh session".to_string());
+        let mut handle = {
+            let mut sessions = self.shared.sessions.lock().await;
+            let Some(handle) = sessions.remove(session_id) else {
+                return Err("no active rnsh session".to_string());
+            };
+            handle
         };
         if let Some(cancel_tx) = handle.cancel_tx.take() {
             let _ = cancel_tx.send(());
@@ -315,6 +327,32 @@ impl RnshSessionManager {
             }),
         );
         Ok(())
+    }
+
+    /// Best-effort cancel of every tracked rnsh session during live stack shutdown.
+    pub async fn shutdown_all(&self) {
+        let handles: Vec<(String, RnshSessionHandle)> = {
+            let mut sessions = self.shared.sessions.lock().await;
+            sessions.drain().collect()
+        };
+        for (session_id, mut handle) in handles {
+            if let Some(cancel_tx) = handle.cancel_tx.take() {
+                let _ = cancel_tx.send(());
+            }
+            handle.stdin_tx.take();
+            {
+                let mut g = handle.inner.lock().await;
+                g.status = RnshSessionStatus::Closed;
+            }
+            emit(
+                &self.shared.event_tx,
+                "rnsh.closed",
+                json!({
+                    "session_id": session_id,
+                    "reason_key": "stopped",
+                }),
+            );
+        }
     }
 
     pub async fn status_snapshot(&self) -> serde_json::Value {
@@ -584,5 +622,78 @@ mod tests {
             payload["data"],
             base64::engine::general_purpose::STANDARD.encode("hi")
         );
+    }
+
+    #[tokio::test]
+    async fn backpressured_input_and_resize_do_not_block_disconnect_or_snapshot() {
+        let (manager, _rx) = test_manager();
+        let manager = Arc::new(manager);
+        let (stdin_tx, _stdin_rx) = mpsc::channel::<Vec<u8>>(1);
+        let (window_tx, _window_rx) = mpsc::channel::<RnshWindowSize>(1);
+        stdin_tx.try_send(vec![1]).expect("fill stdin buffer");
+        window_tx
+            .try_send(RnshWindowSize {
+                rows: Some(24),
+                cols: Some(80),
+                hpix: None,
+                vpix: None,
+            })
+            .expect("fill window buffer");
+        let (cancel_tx, _cancel_rx) = oneshot::channel::<()>();
+        let thread = std::thread::spawn(|| {});
+        {
+            let mut sessions = manager.shared.sessions.lock().await;
+            sessions.insert(
+                "stalled".to_string(),
+                RnshSessionHandle {
+                    inner: Arc::new(Mutex::new(RnshSessionInner {
+                        status: RnshSessionStatus::Active,
+                        destination_hash: TEST_DEST.to_string(),
+                        last_error: None,
+                        return_code: None,
+                    })),
+                    stdin_tx: Some(stdin_tx),
+                    window_tx,
+                    cancel_tx: Some(cancel_tx),
+                    thread,
+                },
+            );
+        }
+
+        let m_in = Arc::clone(&manager);
+        let input_task = tokio::spawn(async move { m_in.input("stalled", vec![2]).await });
+        let m_rs = Arc::clone(&manager);
+        let resize_task =
+            tokio::spawn(async move { m_rs.resize("stalled", Some(40), Some(100)).await });
+        // Yield so input() and resize() both park on their full bounded channels.
+        tokio::time::sleep(Duration::from_millis(20)).await;
+
+        let snapshot = tokio::time::timeout(Duration::from_millis(200), manager.status_snapshot())
+            .await
+            .expect("status_snapshot must not block behind stalled input/resize");
+        assert_eq!(snapshot["sessions"].as_array().expect("rows").len(), 1);
+
+        tokio::time::timeout(Duration::from_millis(200), manager.disconnect("stalled"))
+            .await
+            .expect("disconnect must not block behind stalled input/resize")
+            .expect("disconnect stalled session");
+
+        input_task.abort();
+        resize_task.abort();
+    }
+
+    #[tokio::test]
+    async fn shutdown_all_cancels_every_session() {
+        let (manager, mut rx) = test_manager();
+        let r1 = manager.connect(TEST_DEST).await.expect("sess 1");
+        let r2 = manager.connect(TEST_DEST).await.expect("sess 2");
+        assert_ne!(r1["session_id"], r2["session_id"]);
+
+        manager.shutdown_all().await;
+        let snapshot = manager.status_snapshot().await;
+        assert_eq!(snapshot["sessions"].as_array().expect("rows").len(), 0);
+
+        let closed = recv_event_of_type(&mut rx, "rnsh.closed").await;
+        assert_eq!(closed["reason_key"], "stopped");
     }
 }

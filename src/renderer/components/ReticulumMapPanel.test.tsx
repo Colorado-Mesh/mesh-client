@@ -367,4 +367,25 @@ describe('ReticulumMapPanel', () => {
     const results = await axe(container);
     expect(results).toHaveNoViolations();
   });
+
+  it('LIVE-07: wraps RMAP publish settings and App GPS settings links in a flex gap container above map controls', () => {
+    render(
+      <ReticulumMapPanel
+        stackConfigured={false}
+        onOpenRmapSettings={vi.fn()}
+        onOpenAppGpsSettings={vi.fn()}
+      />,
+    );
+    const publishBtn = screen.getByRole('button', { name: 'reticulumMap.openPublishSettings' });
+    const gpsBtn = screen.getByRole('button', { name: 'reticulumRmapDiscovery.openAppGps' });
+    expect(publishBtn.parentElement).toBe(gpsBtn.parentElement);
+    expect(publishBtn.parentElement?.className).toContain('flex');
+    expect(publishBtn.parentElement?.className).toContain('gap-x-4');
+
+    // Empty-state overlay container uses z-[1005] and narrow-viewport bottom alignment so top-right/left controls do not obscure it.
+    const overlay = publishBtn.closest('.absolute.inset-0');
+    expect(overlay?.className).toContain('z-[1005]');
+    expect(overlay?.className).toContain('items-end');
+    expect(overlay?.className).toContain('sm:items-center');
+  });
 });

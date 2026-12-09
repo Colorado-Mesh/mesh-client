@@ -650,7 +650,9 @@ impl RncpTransferManager {
             .await
             .map_err(|e| format!("create save dir {}: {e}", save_dir.display()))?;
 
-        let staging = Arc::new(RncpStaging::open(save_dir.clone()).await?);
+        let staging = Arc::new(
+            RncpStaging::open_with_picker_pin(save_dir.clone(), capability.is_some()).await?,
+        );
 
         let (events_tx, events_rx) = mpsc::channel::<RncpEvent>(MAX_ACTIVE_INBOUND_RNCP.max(1));
         let listener_cfg = RncpListenerConfig {

@@ -519,6 +519,33 @@ export function reticulumSelfIdentityToNodeRecord(
   };
 }
 
+let pendingPeerPatches = new Map<string, ReticulumPeer>();
+let peerPatchFlushTimer: ReturnType<typeof setTimeout> | null = null;
+let lastFullSnapshotFingerprint: string | null = null;
+
+function mergeIncrementalPeerPatch(
+  existing: ReticulumPeer | undefined,
+  patch: ReticulumPeer,
+  hash: string,
+): ReticulumPeer {
+  if (!existing) {
+    return { ...patch, destination_hash: hash };
+  }
+  const routeMerged = mergeReticulumPeerRouteFields(existing, patch);
+  const publicKey = patch.public_key ?? existing.public_key;
+  return {
+    ...existing,
+    ...routeMerged,
+    destination_hash: hash,
+    display_name: patch.display_name ?? existing.display_name ?? null,
+    ...(publicKey ? { public_key: publicKey } : {}),
+    ...(patch.favorited != null ? { favorited: patch.favorited } : {}),
+    ...(patch.custom_display_name !== undefined
+      ? { custom_display_name: patch.custom_display_name }
+      : {}),
+  };
+}
+
 export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) => ({
   peers: new Map(),
   contacts: new Map(),
@@ -912,6 +939,12 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
   isContact: (hash) => get().contacts.has(normalizeHash(hash)),
 
   clearPeers: () => {
+    pendingPeerPatches = new Map();
+    if (peerPatchFlushTimer != null) {
+      clearTimeout(peerPatchFlushTimer);
+      peerPatchFlushTimer = null;
+    }
+    lastFullSnapshotFingerprint = null;
     set({
       peers: new Map(),
       contacts: new Map(),
@@ -962,10 +995,6 @@ export function applyReticulumPeerActivePathSlot(
   return true;
 }
 
-let pendingPeerPatches = new Map<string, ReticulumPeer>();
-let peerPatchFlushTimer: ReturnType<typeof setTimeout> | null = null;
-let lastFullSnapshotFingerprint: string | null = null;
-
 /** Test helper — flush/reset announce patch buffer. */
 export function resetReticulumPeerPatchBufferForTests(): void {
   pendingPeerPatches = new Map();
@@ -988,7 +1017,7 @@ function flushPendingPeerPatches(): void {
     const history = new Map(s.history);
     for (const [hash, peer] of batch) {
       const existing = next.get(hash);
-      const merged = { ...existing, ...peer, destination_hash: hash };
+      const merged = mergeIncrementalPeerPatch(existing, peer, hash);
       next.set(hash, merged);
       const contact = contacts.get(hash);
       if (contact) {
@@ -1017,7 +1046,7 @@ export function bufferReticulumPeerPatches(peers: ReticulumPeer[]): void {
     const hash = normalizeHash(peer.destination_hash);
     if (!hash) continue;
     const prior = pendingPeerPatches.get(hash);
-    pendingPeerPatches.set(hash, { ...prior, ...peer, destination_hash: hash });
+    pendingPeerPatches.set(hash, mergeIncrementalPeerPatch(prior, peer, hash));
   }
   peerPatchFlushTimer ??= setTimeout(flushPendingPeerPatches, RETICULUM_PEER_PATCH_FLUSH_MS);
 }
@@ -1028,7 +1057,7 @@ export function applyReticulumPeerPatchesNow(peers: ReticulumPeer[]): void {
     const hash = normalizeHash(peer.destination_hash);
     if (!hash) continue;
     const prior = pendingPeerPatches.get(hash);
-    pendingPeerPatches.set(hash, { ...prior, ...peer, destination_hash: hash });
+    pendingPeerPatches.set(hash, mergeIncrementalPeerPatch(prior, peer, hash));
   }
   if (peerPatchFlushTimer != null) {
     clearTimeout(peerPatchFlushTimer);

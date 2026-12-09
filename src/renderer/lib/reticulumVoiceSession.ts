@@ -637,15 +637,14 @@ export async function reticulumVoiceReject(): Promise<void> {
     const resp = await window.electronAPI.reticulum.voice.reject();
     if (!resp.ok) {
       pushAppToast(humanizeVoiceIpcError(resp.error), 'error');
-      return;
     }
   } catch (e) {
     console.warn('mcL1096 [reticulumVoice] reject IPC failed', e);
     pushAppToast(i18n.t('reticulumVoice.errors.callFailed'), 'error');
-    return;
+  } finally {
+    stopReticulumVoiceMedia();
+    useReticulumVoiceStore.getState().clearCall();
   }
-  stopReticulumVoiceMedia();
-  useReticulumVoiceStore.getState().clearCall();
 }
 
 export async function reticulumVoiceHangup(opts?: {
@@ -660,15 +659,14 @@ export async function reticulumVoiceHangup(opts?: {
     const resp = await window.electronAPI.reticulum.voice.hangup();
     if (!resp.ok) {
       pushAppToast(humanizeVoiceIpcError(resp.error), 'error');
-      return;
     }
   } catch (e) {
     console.warn('mcL1097 [reticulumVoice] hangup IPC failed', e);
     pushAppToast(i18n.t('reticulumVoice.errors.callFailed'), 'error');
-    return;
+  } finally {
+    stopReticulumVoiceMedia();
+    useReticulumVoiceStore.getState().clearCall();
   }
-  stopReticulumVoiceMedia();
-  useReticulumVoiceStore.getState().clearCall();
 }
 
 export async function reticulumVoiceSetMuted(muted: boolean): Promise<void> {

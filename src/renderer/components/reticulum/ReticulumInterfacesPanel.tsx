@@ -1376,8 +1376,9 @@ function buildInterfaceEditPatch(draft: {
   if (draft.type === 'pipe') {
     body.command = draft.pipeCommand.trim() || null;
   }
-  body.network_name = draft.networkName.trim() || null;
-  body.passphrase = draft.passphrase.trim() || null;
+  // Send empty string (not null) when cleared so sidecar config.rs Option<String> clears IFAC.
+  body.network_name = draft.networkName.trim();
+  body.passphrase = draft.passphrase.trim();
   // Catalog-declared keys win over the raw extra_config editor for the same key,
   // otherwise editing e.g. `ssid` in the form would be silently reverted.
   body.extra_config = {

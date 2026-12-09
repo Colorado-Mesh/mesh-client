@@ -140,7 +140,10 @@ function teardownSession(
     track.stop();
   }
   activeSession = null;
-  session.abandoned = true;
+  // On cancel/abort (`flush === false`), mark abandoned immediately so queued
+  // sends skip IPC. On normal stop (`flush === true`), keep abandoned false
+  // until drainSendQueue() finishes delivering backlogged and final padded frames.
+  session.abandoned = !flush;
   return session;
 }
 
@@ -298,6 +301,7 @@ export async function stopReticulumVoiceMemoRecorder(): Promise<string | null> {
   if (!torn) return null;
   useReticulumVoiceMemoStore.getState().setStopping();
   await drainSendQueue(torn);
+  torn.abandoned = true;
   if (torn.sendFailed) return null;
   return torn.sessionId;
 }

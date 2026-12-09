@@ -97,7 +97,7 @@ export function ReticulumInterfaceProfilesSection({
           <li className="flex flex-wrap items-center gap-2 text-xs">
             <button
               type="button"
-              disabled={disabled || activeId != null}
+              disabled={disabled || activeId == null}
               className={`rounded px-2 py-1 ${
                 activeId == null
                   ? 'bg-orange-900/40 text-orange-200'

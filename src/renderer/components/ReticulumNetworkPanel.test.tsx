@@ -414,7 +414,8 @@ describe('ReticulumNetworkPanel', () => {
     const textarea = await screen.findByLabelText(
       'connectionPanel.reticulumIdentity.importPrivateKeyLabel',
     );
-    await user.type(textarea, 'aa'.repeat(64));
+    await user.click(textarea);
+    await user.paste('aa'.repeat(64));
     await user.click(screen.getByText('connectionPanel.reticulumIdentity.importPrivateKey'));
 
     expect(
@@ -738,5 +739,51 @@ describe('ReticulumNetworkPanel', () => {
     } finally {
       scrollIntoView.mockRestore();
     }
+  });
+
+  it('RET-30: retains imported private key file contentBase64 across replace confirmation modal', async () => {
+    const user = userEvent.setup();
+    const fakeKeyBase64 = Buffer.from(new Uint8Array(64).fill(0x41)).toString('base64');
+    window.electronAPI.reticulum.showIdentityImportDialog = vi.fn().mockResolvedValue({
+      contentBase64: fakeKeyBase64,
+    });
+    const proxyPost = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, error: 'identity_already_configured' })
+      .mockResolvedValueOnce({ ok: true });
+    vi.mocked(window.electronAPI.reticulum.proxyPost).mockImplementation(proxyPost);
+
+    render(<ReticulumNetworkPanel connecting={false} onStartStack={async () => {}} />);
+
+    // Open Identity section / Import controls if collapsible, then click Import Private Key File.
+    const importBtn = await screen.findByRole('button', {
+      name: 'connectionPanel.reticulumIdentity.importPrivateKeyFromFile',
+    });
+    await user.click(importBtn);
+
+    await waitFor(() => {
+      expect(proxyPost).toHaveBeenCalledWith(
+        '/api/v1/identity/import-private',
+        expect.objectContaining({
+          private_key: fakeKeyBase64,
+          replace: false,
+        }),
+      );
+    });
+
+    const confirmBtn = await screen.findByRole('button', {
+      name: 'connectionPanel.reticulumIdentity.replaceIdentityConfirmAction',
+    });
+    await user.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(proxyPost).toHaveBeenCalledWith(
+        '/api/v1/identity/import-private',
+        expect.objectContaining({
+          private_key: fakeKeyBase64,
+          replace: true,
+        }),
+      );
+    });
   });
 });

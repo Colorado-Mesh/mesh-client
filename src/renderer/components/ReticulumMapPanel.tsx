@@ -414,8 +414,8 @@ function ReticulumMapPanel({
           beforeTiles={<MapFlyToController target={flyTarget} />}
           overlay={
             emptyReason ? (
-              <div className="bg-ink-950/40 pointer-events-none absolute inset-0 z-[500] flex items-center justify-center p-6">
-                <div className="border-ink-700 bg-ink-900/90 pointer-events-auto max-w-md rounded-lg border border-dashed p-6 text-center">
+              <div className="bg-ink-950/40 pointer-events-none absolute inset-0 z-[1005] flex items-end justify-center px-4 pt-28 pb-6 sm:items-center sm:p-6">
+                <div className="border-ink-700 bg-ink-900/95 pointer-events-auto max-w-md rounded-lg border border-dashed p-5 text-center sm:p-6">
                   <MapPin className="text-muted mx-auto h-8 w-8" aria-hidden />
                   <p className="text-ink-300 mt-2 text-sm">
                     {t(`reticulumMap.empty.${emptyReason}`)}
@@ -423,23 +423,28 @@ function ReticulumMapPanel({
                   {emptyReason === 'noDiscoveries' ? (
                     <p className="text-muted mt-2 text-xs">{t('reticulumMap.empty.hint')}</p>
                   ) : null}
-                  {emptyReason === 'stackOff' && onOpenRmapSettings ? (
-                    <button
-                      type="button"
-                      className="mt-3 text-xs text-cyan-400 underline"
-                      onClick={onOpenRmapSettings}
-                    >
-                      {t('reticulumMap.openPublishSettings')}
-                    </button>
-                  ) : null}
-                  {!selfCoords && onOpenAppGpsSettings ? (
-                    <button
-                      type="button"
-                      className="mt-3 text-xs text-cyan-400 underline"
-                      onClick={onOpenAppGpsSettings}
-                    >
-                      {t('reticulumRmapDiscovery.openAppGps')}
-                    </button>
+                  {(emptyReason === 'stackOff' && onOpenRmapSettings) ||
+                  (!selfCoords && onOpenAppGpsSettings) ? (
+                    <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+                      {emptyReason === 'stackOff' && onOpenRmapSettings ? (
+                        <button
+                          type="button"
+                          className="text-xs text-cyan-400 underline"
+                          onClick={onOpenRmapSettings}
+                        >
+                          {t('reticulumMap.openPublishSettings')}
+                        </button>
+                      ) : null}
+                      {!selfCoords && onOpenAppGpsSettings ? (
+                        <button
+                          type="button"
+                          className="text-xs text-cyan-400 underline"
+                          onClick={onOpenAppGpsSettings}
+                        >
+                          {t('reticulumRmapDiscovery.openAppGps')}
+                        </button>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
               </div>
