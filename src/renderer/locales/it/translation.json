@@ -6415,7 +6415,9 @@
     "removeFromRoomsHint": "Cancella lo stato di accesso e sposta questa stanza in Rete → Server delle stanze",
     "removeFromRoomsConfirmTitle": "Rimuovere dalle chat room?",
     "removeFromRoomsConfirmMessage": "Effettua la disconnessione se necessario, dimentica la password salvata, cancella i preferiti e lo stato di lettura per questa room e la riporta in Rete → Server delle room. La cronologia dei post locali viene conservata.",
-    "removeFromRoomsFailed": "Impossibile rimuovere la stanza da Chat Room."
+    "removeFromRoomsFailed": "Impossibile rimuovere la stanza da Chat Room.",
+    "loginWithSavedPassword": "Accedi con la password salvata",
+    "loginWithSavedPasswordHint": "Utilizza la password dell'ospite salvata per questa stanza"
   },
   "securityPanel": {
     "keyRegenRequested": "Rigenerazione chiave richiesta. Il dispositivo genererà nuove chiavi.",

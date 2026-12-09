@@ -6503,7 +6503,9 @@
     "removeFromRoomsHint": "Wyczyść stan logowania i przenieś ten pokój z powrotem do sekcji Sieć → Serwery pokojów.",
     "removeFromRoomsConfirmTitle": "Usunąć z czatów?",
     "removeFromRoomsConfirmMessage": "W razie potrzeby wylogowuje się, zapomina zapisane hasło, usuwa ulubione i status przeczytania dla tego pokoju oraz przywraca go do pozycji Sieć → Serwery pokoi. Lokalna historia postów jest zachowywana.",
-    "removeFromRoomsFailed": "Nie udało się usunąć pokoju z listy pokoi czatu."
+    "removeFromRoomsFailed": "Nie udało się usunąć pokoju z listy pokoi czatu.",
+    "loginWithSavedPassword": "Zaloguj się za pomocą zapisanego hasła",
+    "loginWithSavedPasswordHint": "Używa hasła gościa zapisanego dla tego pokoju"
   },
   "securityPanel": {
     "keyRegenRequested": "Wymagana regeneracja kluczy. Urządzenie wygeneruje nowe klucze.",

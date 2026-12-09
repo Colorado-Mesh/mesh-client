@@ -6415,7 +6415,9 @@
     "removeFromRoomsHint": "Effacer l'état de connexion et déplacer ce salon vers Réseau → Serveurs de salon",
     "removeFromRoomsConfirmTitle": "Supprimer des salons de discussion ?",
     "removeFromRoomsConfirmMessage": "Se déconnecte si nécessaire, oublie le mot de passe enregistré, efface les favoris et l’état de lecture de ce salon, et le renvoie vers Réseau → Serveurs de salon. L’historique des publications locales est conservé.",
-    "removeFromRoomsFailed": "Impossible de supprimer le salon des salons de discussion."
+    "removeFromRoomsFailed": "Impossible de supprimer le salon des salons de discussion.",
+    "loginWithSavedPassword": "Connectez-vous avec le mot de passe enregistré",
+    "loginWithSavedPasswordHint": "Utilise le mot de passe invité enregistré pour cette pièce"
   },
   "securityPanel": {
     "keyRegenRequested": "Régénération de clé demandée. L'appareil générera de nouvelles clés.",

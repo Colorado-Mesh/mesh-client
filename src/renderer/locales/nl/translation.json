@@ -6415,7 +6415,8 @@
     "removeFromRoomsHint": "Wis de inlogstatus en verplaats deze ruimte terug naar Netwerk → Ruimteservers",
     "removeFromRoomsConfirmTitle": "Verwijderen uit chatrooms?",
     "removeFromRoomsConfirmMessage": "Logt indien nodig uit, vergeet het opgeslagen wachtwoord, wist favorieten en de gelezen status voor deze ruimte en keert terug naar Netwerk → Ruimteservers. De lokale berichtgeschiedenis wordt bewaard.",
-    "removeFromRoomsFailed": "Kon de ruimte niet uit de chatrooms verwijderen."
+    "removeFromRoomsFailed": "Kon de ruimte niet uit de chatrooms verwijderen.",
+    "loginWithSavedPassword": "Log in met het opgeslagen wachtwoord"
   },
   "securityPanel": {
     "keyRegenRequested": "Sleutelregeneratie aangevraagd. Apparaat genereert nieuwe sleutels.",

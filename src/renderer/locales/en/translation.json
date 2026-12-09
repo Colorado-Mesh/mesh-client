@@ -8010,6 +8010,8 @@
     "guestPasswordLabel": "Guest password",
     "guestPasswordPlaceholder": "hello",
     "loginButton": "Login",
+    "loginWithSavedPassword": "Log in with saved password",
+    "loginWithSavedPasswordHint": "Uses the guest password saved for this room",
     "loggingIn": "Logging in…",
     "loggingInMarkerAria": "Logging in to room server",
     "favorite": "Favorite room",

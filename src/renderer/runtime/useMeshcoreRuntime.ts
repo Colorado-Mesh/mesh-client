@@ -9680,6 +9680,28 @@ export function useMeshcoreRuntime() {
             if (!activeConn) {
               throw new Error(MESHCORE_ERR_NOT_CONNECTED);
             }
+            const restoreRoomContactForLogin = async (
+              restoreConn: MeshCoreConnection,
+              reason: 'catch-up-reset' | 'send-login',
+            ): Promise<void> => {
+              const node = getIdentityNode(meshcoreIdentityIdRef.current, nodeId);
+              if (!node) return;
+              console.warn(
+                `mcL1596 [useMeshcoreRuntime] loginRoom restoring radio contact node=0x${nodeId.toString(16)} reason=${reason}`,
+              );
+              try {
+                await addMeshcoreNodeContactToRadio(restoreConn, pubKey, node);
+                noteRadioContactReadded(
+                  radioContactPathLenByNodeRef.current,
+                  droppedOutPathByNodeRef.current,
+                  outPathMapRef.current,
+                  nodeId,
+                );
+              } catch (e: unknown) {
+                maybeRequestMeshcoreAutoOffloadForError(e instanceof Error ? e.cause : e);
+                throw e;
+              }
+            };
             // Route prime can take 10s+ — do not hold repeaterRemoteRpc (SendLogin) mutex during flood/path wait.
             const storedPath = await meshcoreAbortablePromise(
               resolveRoomLoginStoredPath(nodeId, hopsAway, pubKey, {
@@ -9729,7 +9751,7 @@ export function useMeshcoreRuntime() {
             );
             // No local posts yet → zero companion sync_since so login requests ring-buffer catch-up.
             if (getMeshcoreRoomLastPostAt(nodeId) == null) {
-              await meshcoreAbortablePromise(
+              const syncSinceReset = await meshcoreAbortablePromise(
                 resetMeshcoreRoomCompanionSyncSinceForCatchUp(
                   activeConn,
                   nodeId,
@@ -9738,6 +9760,16 @@ export function useMeshcoreRuntime() {
                 ),
                 loginAbortSignal,
               );
+              if (syncSinceReset === 'failed') {
+                // removeContact succeeded but the re-add failed: the contact may be gone now.
+                // Restore it before SendLogin instead of knowingly sending to a missing contact.
+                await meshcoreAbortablePromise(
+                  repeaterRemoteRpcRef.current(() =>
+                    restoreRoomContactForLogin(connRef.current ?? activeConn, 'catch-up-reset'),
+                  ),
+                  loginAbortSignal,
+                );
+              }
             }
             if (opts?.abortIfStale?.()) {
               throw new DOMException(MESHCORE_ROOM_LOGIN_ABORT_MESSAGE, 'AbortError');
@@ -9759,6 +9791,9 @@ export function useMeshcoreRuntime() {
                   companionTransport: meshcoreConnectTypeRef.current,
                   forceRelogin: opts?.forceRelogin,
                   signal: loginAbortSignal,
+                  restoreRadioContact: async () => {
+                    await restoreRoomContactForLogin(rpcConn, 'send-login');
+                  },
                 });
               }),
               loginAbortSignal,

@@ -6415,7 +6415,9 @@
     "removeFromRoomsHint": "로그인 상태를 지우고 이 채팅방을 네트워크 → 채팅방 서버로 다시 이동합니다.",
     "removeFromRoomsConfirmTitle": "채팅방에서 삭제하시겠어요?",
     "removeFromRoomsConfirmMessage": "필요한 경우 로그아웃하고, 저장된 비밀번호를 잊어버리고, 이 채팅방의 즐겨찾기와 읽음 상태를 지우고, '네트워크 → 채팅방 서버'로 되돌립니다. 로컬 게시물 내역은 보관됩니다.",
-    "removeFromRoomsFailed": "채팅룸에서 룸을 삭제할 수 없습니다."
+    "removeFromRoomsFailed": "채팅룸에서 룸을 삭제할 수 없습니다.",
+    "loginWithSavedPassword": "저장된 암호로 로그인",
+    "loginWithSavedPasswordHint": "이 방에 저장된 게스트 암호 사용"
   },
   "securityPanel": {
     "keyRegenRequested": "키 재생성을 요청했습니다. 장치가 새 키를 생성합니다.",

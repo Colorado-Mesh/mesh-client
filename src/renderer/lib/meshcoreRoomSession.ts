@@ -2,6 +2,7 @@ import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 
 import {
   deserializeMeshcoreUserMessage,
+  isDiagnosticTextI18n,
   serializeMeshcoreUserMessage,
 } from './meshcore/meshcoreMessageI18n';
 import { resolveRoomAdminPassword } from './meshcoreInfraAdminSecrets';
@@ -364,7 +365,8 @@ export function meshcoreRoomLoginFailureMessage(
   err: unknown,
   password: string,
 ): DiagnosticTextI18n {
-  const msg = errLikeToLogString(err).toLowerCase();
+  const raw = errLikeToLogString(err);
+  const msg = raw.toLowerCase();
   if (meshcoreRoomLoginErrorIsAuthFailure(err)) {
     if (password.length === 0) {
       return { key: 'meshcore.errors.roomLogin.rejectedBlankGuest' };
@@ -374,10 +376,15 @@ export function meshcoreRoomLoginFailureMessage(
     }
     return { key: 'meshcore.errors.roomLogin.rejectedCheckPassword' };
   }
+  const stored = deserializeMeshcoreUserMessage(raw);
+  if (isDiagnosticTextI18n(stored)) {
+    return stored;
+  }
   if (isMeshcoreNotFoundError(err)) {
     return { key: 'meshcore.errors.radioContactMissing' };
   }
-  if (isMeshcoreTableFullError(err)) {
+  const cause = err instanceof Error ? err.cause : undefined;
+  if (isMeshcoreTableFullError(err) || isMeshcoreTableFullError(cause)) {
     return { key: 'meshcore.errors.radioContactTableFull' };
   }
   if (msg.includes('timeout') || msg.includes('loginRoom') || msg.includes('program the route')) {
@@ -409,6 +416,8 @@ export async function meshcoreRoomLogin(
     companionTransport?: MeshcoreCompanionTransport;
     /** When true, run SendLogin even if a session already exists (tryRelogin before post). */
     forceRelogin?: boolean;
+    /** Re-add an evicted room contact on SendLogin ERR_CODE_NOT_FOUND, then retry once. */
+    restoreRadioContact?: () => Promise<void>;
   },
 ): Promise<void> {
   return enqueueMeshcoreRoomLogin(nodeId, async () => {
@@ -419,8 +428,10 @@ export async function meshcoreRoomLogin(
     const adminPassword = opts?.adminPassword ?? '';
     const guestPassword = opts?.guestPassword ?? password;
     let lastErr: unknown;
+    let restoredContact = false;
+    let maxAttempts = MESHCORE_ROOM_LOGIN_MAX_ATTEMPTS;
     try {
-      for (let attempt = 1; attempt <= MESHCORE_ROOM_LOGIN_MAX_ATTEMPTS; attempt++) {
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         throwIfRoomLoginAborted(signal);
         try {
           const response = await meshcoreAbortablePromise(
@@ -451,9 +462,30 @@ export async function meshcoreRoomLogin(
           if (meshcoreIsRoomLoginAbortError(e)) throw e;
           lastErr = e;
           const errMsg = errLikeToLogString(e);
-          if (attempt < MESHCORE_ROOM_LOGIN_MAX_ATTEMPTS) {
+          if (!restoredContact && isMeshcoreNotFoundError(e) && opts?.restoreRadioContact) {
+            restoredContact = true;
+            console.debug(
+              `[meshcoreRoomSession] room login contact missing on radio; restoring node=0x${nodeId.toString(16)}`,
+            );
+            throwIfRoomLoginAborted(signal);
+            try {
+              await opts.restoreRadioContact();
+            } catch (restoreErr) {
+              lastErr = restoreErr;
+              console.debug(
+                '[meshcoreRoomSession] room login contact restore failed ' +
+                  errLikeToLogString(restoreErr),
+              );
+              break;
+            }
+            throwIfRoomLoginAborted(signal);
+            // Ensure one more SendLogin even when NOT_FOUND arrived on the last attempt.
+            maxAttempts = Math.max(maxAttempts, attempt + 1);
+            continue;
+          }
+          if (attempt < maxAttempts) {
             console.warn(
-              `mcL0934 [meshcoreRoomSession] room login attempt ${attempt}/${MESHCORE_ROOM_LOGIN_MAX_ATTEMPTS} failed ${errMsg}`,
+              `mcL0934 [meshcoreRoomSession] room login attempt ${attempt}/${maxAttempts} failed ${errMsg}`,
             );
             throwIfRoomLoginAborted(signal);
             await meshcoreAbortablePromise(sleepMs(MESHCORE_ROOM_LOGIN_RETRY_DELAY_MS), signal);

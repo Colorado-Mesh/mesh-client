@@ -6415,7 +6415,9 @@
     "removeFromRoomsHint": "Hapus status login dan pindahkan ruangan ini kembali ke Jaringan → Server ruangan",
     "removeFromRoomsConfirmTitle": "Hapus dari Ruang Obrolan?",
     "removeFromRoomsConfirmMessage": "Keluar jika diperlukan, melupakan kata sandi yang disimpan, menghapus favorit dan status baca untuk ruang ini, dan mengembalikannya ke Jaringan → Server ruang. Riwayat postingan lokal disimpan.",
-    "removeFromRoomsFailed": "Tidak dapat menghapus ruang dari Ruang Obrolan."
+    "removeFromRoomsFailed": "Tidak dapat menghapus ruang dari Ruang Obrolan.",
+    "loginWithSavedPassword": "Masuk dengan kata sandi yang disimpan",
+    "loginWithSavedPasswordHint": "Menggunakan password tamu yang disimpan untuk ruangan ini"
   },
   "securityPanel": {
     "keyRegenRequested": "Regenerasi kunci diminta. Perangkat akan menghasilkan kunci baru.",

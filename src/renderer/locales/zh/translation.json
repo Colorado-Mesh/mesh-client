@@ -6415,7 +6415,9 @@
     "removeFromRoomsHint": "清除登录状态，并将此房间移回“网络” → “房间服务器”",
     "removeFromRoomsConfirmTitle": "从聊天室中移除？",
     "removeFromRoomsConfirmMessage": "如果需要，将注销，忘记已保存的密码，清除此房间的收藏夹和已读状态，并将其返回到“网络” → “房间服务器”。本地帖子历史记录将保留。",
-    "removeFromRoomsFailed": "无法从聊天室中移除房间。"
+    "removeFromRoomsFailed": "无法从聊天室中移除房间。",
+    "loginWithSavedPassword": "使用保存的密码登录",
+    "loginWithSavedPasswordHint": "使用此房间保存的访客密码"
   },
   "securityPanel": {
     "keyRegenRequested": "已请求密钥重新生成。设备将生成新密钥。",

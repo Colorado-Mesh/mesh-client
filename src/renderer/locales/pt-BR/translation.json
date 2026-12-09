@@ -6415,7 +6415,8 @@
     "removeFromRoomsHint": "Limpar o estado de login e mover esta sala de volta para Rede → Servidores da sala",
     "removeFromRoomsConfirmTitle": "Remover das salas de chat?",
     "removeFromRoomsConfirmMessage": "Encerra a sessão, se necessário, esquece a senha salva, limpa os favoritos e o estado de leitura desta sala e a retorna para Rede → Servidores da sala. O histórico de posts locais é mantido.",
-    "removeFromRoomsFailed": "Não foi possível remover a sala das Salas de Chat."
+    "removeFromRoomsFailed": "Não foi possível remover a sala das Salas de Chat.",
+    "loginWithSavedPassword": "Faça login com senha salva"
   },
   "securityPanel": {
     "keyRegenRequested": "Regeneração de chave solicitada. O dispositivo gerará novas chaves.",

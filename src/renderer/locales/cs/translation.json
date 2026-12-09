@@ -6463,7 +6463,9 @@
     "removeFromRoomsHint": "Vymazat stav přihlášení a přesunout tuto místnost zpět do části Síť → Servery místností",
     "removeFromRoomsConfirmTitle": "Odebrat z chatovacích místností?",
     "removeFromRoomsConfirmMessage": "V případě potřeby se odhlásí, zapomene uložené heslo, vymaže oblíbené položky a stav přečtení pro tuto místnost a vrátí ji do části Síť → Servery místností. Historie místních příspěvků se uchovává.",
-    "removeFromRoomsFailed": "Místnost nelze odebrat z chatovacích místností."
+    "removeFromRoomsFailed": "Místnost nelze odebrat z chatovacích místností.",
+    "loginWithSavedPassword": "Přihlaste se pomocí uložené heslo",
+    "loginWithSavedPasswordHint": "Používá heslo pro hosty uložené pro tuto místnost"
   },
   "securityPanel": {
     "keyRegenRequested": "Požadována regenerace klíče. Zařízení vygeneruje nové klíče.",

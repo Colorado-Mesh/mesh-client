@@ -6415,7 +6415,8 @@
     "removeFromRoomsHint": "Borrar el estado de inicio de sesión y volver a mover esta sala a Red → Servidores de sala",
     "removeFromRoomsConfirmTitle": "¿Eliminar de las salas de chat?",
     "removeFromRoomsConfirmMessage": "Cierra la sesión si es necesario, olvida la contraseña guardada, borra los favoritos y el estado de lectura de esta sala y la devuelve a Red → Servidores de sala. Se conserva el historial de publicaciones local.",
-    "removeFromRoomsFailed": "No se ha podido eliminar la sala de las Salas de chat."
+    "removeFromRoomsFailed": "No se ha podido eliminar la sala de las Salas de chat.",
+    "loginWithSavedPassword": "Inicia sesión con contraseña guardada"
   },
   "securityPanel": {
     "keyRegenRequested": "Regeneración de claves solicitada. El dispositivo generará nuevas claves.",

@@ -6415,7 +6415,9 @@
     "removeFromRoomsHint": "Oturum açma durumunu temizleyin ve bu odayı Ağ → Oda sunucuları bölümüne geri taşıyın",
     "removeFromRoomsConfirmTitle": "Sohbet Odalarından kaldırılsın mı?",
     "removeFromRoomsConfirmMessage": "Gerekirse oturumu kapatır, kaydedilen parolayı unutur, bu oda için favorileri ve okuma durumunu temizler ve Odayı Ağ → Oda sunucuları bölümüne geri döndürür. Yerel gönderi geçmişi saklanır.",
-    "removeFromRoomsFailed": "Sohbet Odaları'ndan oda kaldırılamadı."
+    "removeFromRoomsFailed": "Sohbet Odaları'ndan oda kaldırılamadı.",
+    "loginWithSavedPassword": "Kaydedin parola ile giriş yapın",
+    "loginWithSavedPasswordHint": "Bu oda için kaydedilen misafir şifreyi kullanır"
   },
   "securityPanel": {
     "keyRegenRequested": "Anahtarın yenilenmesi talep edildi. Cihaz yeni anahtarlar oluşturacaktır.",

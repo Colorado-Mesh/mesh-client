@@ -226,6 +226,8 @@ export interface Props {
   ) => Promise<void>;
   onSyncRadioChats?: () => Promise<void>;
   onLoginAllSaved?: (roomNodeIds: number[]) => Promise<void>;
+  /** Log in to one room using its saved guest password. */
+  onLoginRoomWithSaved?: (nodeId: number) => Promise<void>;
   onCancelRoomLogin: (nodeId: number) => void;
   onLeaveRoom: (nodeId: number) => Promise<void>;
   onSendRoomPost: (nodeId: number, text: string) => Promise<void>;
@@ -309,6 +311,7 @@ function RoomsPanel({
   onInitialRoomConsumed,
   onLoginRoom,
   onLoginAllSaved,
+  onLoginRoomWithSaved,
   onSyncRadioChats,
   onCancelRoomLogin,
   onLeaveRoom,
@@ -1155,6 +1158,12 @@ function RoomsPanel({
       });
   }, [onLoginAllSaved, roomServers, savedGuestRoomIds]);
 
+  const handleLoginWithSaved = useCallback(() => {
+    if (selectedRoomId == null || !onLoginRoomWithSaved) return;
+    const nodeId = selectedRoomId;
+    startRoomLogin(nodeId, () => onLoginRoomWithSaved(nodeId));
+  }, [onLoginRoomWithSaved, selectedRoomId, startRoomLogin]);
+
   const handleLogin = useCallback(() => {
     if (selectedRoomId == null) return;
     const nodeId = selectedRoomId;
@@ -1599,6 +1608,8 @@ function RoomsPanel({
   const sessionRole = selectedRoomId != null ? meshcoreGetRoomSession(selectedRoomId)?.role : null;
   const selectedRoomSecretsSummary =
     selectedRoomId != null ? getMeshcoreRoomSavedSecretsSummary(selectedRoomId) : null;
+  const showSavedLoginAction =
+    Boolean(onLoginRoomWithSaved) && Boolean(selectedRoomSecretsSummary?.hasCredential);
   const showLoginSavedSecretsControls =
     selectedRoomId != null &&
     !loggedIn &&
@@ -2130,6 +2141,18 @@ function RoomsPanel({
       <div className="bg-app-bg border-ink-800 h-fit w-full max-w-sm space-y-3 rounded-xl border p-4">
         <h3 className="text-ink-100 text-base font-semibold">{t('roomsPanel.loginTitle')}</h3>
         <p className="text-muted text-xs">{t('roomsPanel.loginHelp')}</p>
+        {showSavedLoginAction ? (
+          <Button
+            variant="primary"
+            className="w-full"
+            onClick={handleLoginWithSaved}
+            disabled={!overlayLoginEnabled}
+            aria-label={t('roomsPanel.loginWithSavedPassword')}
+            title={t('roomsPanel.loginWithSavedPasswordHint')}
+          >
+            {t('roomsPanel.loginWithSavedPassword')}
+          </Button>
+        ) : null}
         <input
           type="password"
           value={loginPassword}
@@ -2212,7 +2235,7 @@ function RoomsPanel({
         )}
         <div className="flex flex-col gap-2 pt-1">
           <Button
-            variant="primary"
+            variant={showSavedLoginAction ? 'secondary' : 'primary'}
             className="w-full"
             onClick={handleLogin}
             disabled={!overlayLoginEnabled}

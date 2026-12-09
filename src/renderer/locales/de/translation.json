@@ -6415,7 +6415,8 @@
     "removeFromRoomsHint": "Meldezustand löschen und diesen Raum zurück zu „Netzwerk“ → „Raumserver“ verschieben",
     "removeFromRoomsConfirmTitle": "Aus den Chaträumen entfernen?",
     "removeFromRoomsConfirmMessage": "Meldet sich bei Bedarf ab, vergisst das gespeicherte Passwort, löscht die Favoriten und den Lesestatus für diesen Raum und kehrt zu Netzwerk → Raumserver zurück. Der lokale Beitragshistorie wird beibehalten.",
-    "removeFromRoomsFailed": "Der Raum konnte nicht aus den Chaträumen entfernt werden."
+    "removeFromRoomsFailed": "Der Raum konnte nicht aus den Chaträumen entfernt werden.",
+    "loginWithSavedPassword": "Anmelden mit gespeichertes Passwort"
   },
   "securityPanel": {
     "keyRegenRequested": "Schlüsselregeneration angefordert. Das Gerät generiert neue Schlüssel.",

@@ -38,6 +38,11 @@ vi.mock('./meshcoreRoomLogoutRpc', () => ({
   runMeshcoreRoomLogout: vi.fn(),
 }));
 
+import {
+  MESHCORE_RADIO_ERR_NOT_FOUND,
+  MESHCORE_RADIO_ERR_TABLE_FULL,
+  MeshcoreRadioRejectedError,
+} from './meshcoreRadioErr';
 import { MESHCORE_ROOM_LOGIN_REJECTED_MESSAGE, runMeshcoreRoomLogin } from './meshcoreRoomLoginRpc';
 import { runMeshcoreRoomLogout } from './meshcoreRoomLogoutRpc';
 
@@ -338,6 +343,92 @@ describe('meshcoreRoomSession', () => {
     await loginPromise;
     expect(mockRunMeshcoreRoomLogin).toHaveBeenCalledTimes(2);
     expect(meshcoreIsRoomLoggedIn(42)).toBe(true);
+  });
+
+  it('restores a missing radio contact once, then retries login', async () => {
+    meshcoreClearAllRoomSessions();
+    mockRunMeshcoreRoomLogin
+      .mockRejectedValueOnce(
+        new MeshcoreRadioRejectedError('radio rejected room login', MESHCORE_RADIO_ERR_NOT_FOUND),
+      )
+      .mockResolvedValueOnce({ permissions: 2 });
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      once: vi.fn(),
+      sendToRadioFrame: vi.fn(),
+    };
+    const pubKey = new Uint8Array(32);
+    const restoreRadioContact = vi.fn().mockResolvedValue(undefined);
+
+    await meshcoreRoomLogin(conn, 42, pubKey, 'hello', {
+      guestPassword: 'hello',
+      adminPassword: '',
+      restoreRadioContact,
+    });
+
+    expect(restoreRadioContact).toHaveBeenCalledTimes(1);
+    expect(mockRunMeshcoreRoomLogin).toHaveBeenCalledTimes(2);
+    expect(meshcoreIsRoomLoggedIn(42)).toBe(true);
+  });
+
+  it('does not restore a contact on a wrong-password rejection', async () => {
+    vi.useFakeTimers();
+    meshcoreClearAllRoomSessions();
+    mockRunMeshcoreRoomLogin.mockRejectedValue(new Error(MESHCORE_ROOM_LOGIN_REJECTED_MESSAGE));
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      once: vi.fn(),
+      sendToRadioFrame: vi.fn(),
+    };
+    const pubKey = new Uint8Array(32);
+    const restoreRadioContact = vi.fn();
+    const settled = meshcoreRoomLogin(conn, 42, pubKey, 'hello', {
+      guestPassword: 'hello',
+      adminPassword: '',
+      restoreRadioContact,
+    }).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    const err = await settled;
+
+    expect(err).toBeInstanceOf(Error);
+    expect(restoreRadioContact).not.toHaveBeenCalled();
+    expect(mockRunMeshcoreRoomLogin).toHaveBeenCalledTimes(2);
+  });
+
+  it('surfaces a table-full restore failure without retrying SendLogin', async () => {
+    meshcoreClearAllRoomSessions();
+    mockRunMeshcoreRoomLogin.mockRejectedValue(
+      new MeshcoreRadioRejectedError('radio rejected room login', MESHCORE_RADIO_ERR_NOT_FOUND),
+    );
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      once: vi.fn(),
+      sendToRadioFrame: vi.fn(),
+    };
+    const pubKey = new Uint8Array(32);
+    const restoreRadioContact = vi.fn().mockRejectedValue(
+      new Error('add failed', {
+        cause: new MeshcoreRadioRejectedError('table full', MESHCORE_RADIO_ERR_TABLE_FULL),
+      }),
+    );
+
+    await expect(
+      meshcoreRoomLogin(conn, 42, pubKey, 'hello', {
+        guestPassword: 'hello',
+        adminPassword: '',
+        restoreRadioContact,
+      }),
+    ).rejects.toThrow(/radioContactTableFull/);
+
+    expect(restoreRadioContact).toHaveBeenCalledTimes(1);
+    expect(mockRunMeshcoreRoomLogin).toHaveBeenCalledTimes(1);
   });
 
   it('aborts during retry backoff without waiting for the delay', async () => {
