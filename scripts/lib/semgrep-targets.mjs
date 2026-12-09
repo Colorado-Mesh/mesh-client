@@ -6,7 +6,7 @@
  * scan). Without the distinction, staging only `scripts/semgrep-tests/` would
  * silently escalate to a full-tree scan.
  */
-const SEMGREP_FIXTURE_PREFIX = 'scripts/semgrep-tests/';
+const SEMGREP_FIXTURE_PREFIX = 'scripts/semgrep-tests';
 
 /**
  * @param {string[]} argv Process arguments (usually `process.argv`).

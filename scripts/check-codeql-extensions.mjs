@@ -113,6 +113,22 @@ function main() {
   // otherwise they raise js/file-system-race (and similar) on every PR.
   const fixtureDir = joinUnderRoot(ROOT, 'scripts', 'semgrep-tests');
   if (fs.existsSync(fixtureDir)) {
+    // Default CodeQL setup has no path filters, so fixtures must not be analyzable source.
+    const analyzable = fs.readdirSync(fixtureDir).filter((name) => /\.(?:c|m)?[jt]sx?$/.test(name));
+    if (analyzable.length > 0) {
+      console.error(
+        `check-codeql-extensions: scripts/semgrep-tests fixtures must be .txt (materialized at run time); found ${analyzable.join(', ')}`,
+      );
+      process.exit(1);
+    }
+    const gitignore = readText(joinUnderRoot(ROOT, '.gitignore'));
+    if (!gitignore.includes('scripts/semgrep-tests-run/')) {
+      console.error(
+        'check-codeql-extensions: .gitignore must ignore scripts/semgrep-tests-run/ (materialized fixtures)',
+      );
+      process.exit(1);
+    }
+
     const workflowPath = joinUnderRoot(ROOT, '.github', 'workflows', 'codeql.yaml');
     const workflow = fs.existsSync(workflowPath) ? readText(workflowPath) : '';
     if (!workflow.includes('scripts/semgrep-tests/**')) {

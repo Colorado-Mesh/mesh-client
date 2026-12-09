@@ -37,6 +37,7 @@ export default tseslint.config(
       'test-results/**',
       // Semgrep rule regression fixtures intentionally contain bad patterns.
       'scripts/semgrep-tests/**',
+      'scripts/semgrep-tests-run/**',
     ],
   },
 
