@@ -226,3 +226,61 @@ rules:
       exclude:
         - /src/main/**/*.test.ts
         - /src/main/**/*.test.tsx
+
+  # CodeQL js/file-system-race parity. `existsSync()` guarding a write, copy,
+  # rename, or delete of the same path is a time-of-check/time-of-use race: the
+  # file can change between the check and the operation. Plain reads are not
+  # flagged (a missing file already throws and the read is not destructive).
+  # Call the operation directly and handle ENOENT, or open the path once.
+  - id: mesh-client-fs-check-then-use
+    message: >
+      `existsSync()` guarding a write/rename/delete of the same path is a
+      time-of-check/time-of-use race (CodeQL js/file-system-race). Call the
+      operation directly and handle ENOENT instead of checking first.
+    languages: [typescript, javascript]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: 'CWE-367'
+      likelihood: LOW
+      impact: MEDIUM
+    patterns:
+      - pattern-either:
+          - pattern: |
+              if ($FS.existsSync($P)) {
+                ...
+                $FS.writeFileSync($P, ...)
+                ...
+              }
+          - pattern: |
+              if ($FS.existsSync($P)) {
+                ...
+                $FS.copyFileSync($P, ...)
+                ...
+              }
+          - pattern: |
+              if ($FS.existsSync($P)) {
+                ...
+                $FS.renameSync($P, ...)
+                ...
+              }
+          - pattern: |
+              if ($FS.existsSync($P)) {
+                ...
+                $FS.unlinkSync($P, ...)
+                ...
+              }
+          # Single-statement bodies (no braces) are the same race.
+          - pattern: |
+              if ($FS.existsSync($P)) $FS.writeFileSync($P, ...)
+          - pattern: |
+              if ($FS.existsSync($P)) $FS.copyFileSync($P, ...)
+          - pattern: |
+              if ($FS.existsSync($P)) $FS.renameSync($P, ...)
+          - pattern: |
+              if ($FS.existsSync($P)) $FS.unlinkSync($P, ...)
+    paths:
+      include:
+        - /src
+        - /scripts
+        - /mobile

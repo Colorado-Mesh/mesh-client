@@ -31,12 +31,26 @@ reviews:
         Do not request cognitive-complexity or Sonar-style refactors.
         Prefer minimal diffs; do not suggest drive-by cleanups outside the PR scope.
         This repo follows AGENTS.md (multi-protocol parity, UI i18n via t()/i18n.t(), logging/security).
+
+        These classes are already enforced by local gates; report them only when
+        the gate cannot see the case (cross-function, cross-file, or semantic):
+        - formatting, manifest ordering, markdownlint, i18n key presence
+        - empty catches, bare console.log, log-injection sanitization
+        - electron BrowserWindow security prefs, child_process shell usage
+        - existsSync-then-write/delete races, window/self message listeners
+          without an origin check
     - path: 'src/renderer/locales/**'
       instructions: Skip — generated/translated locale JSON.
     - path: '**/*.test.ts'
       instructions: Prefer behavioral assertions; skip style-only test nits.
     - path: '**/*.test.tsx'
       instructions: Prefer behavioral/axe assertions; skip style-only test nits.
+  # Run the repo's own structural rules so review and local gates agree.
+  tools:
+    ast-grep:
+      enabled: true
+      rule_dirs:
+        - rules
   auto_review:
     enabled: true
     drafts: false

@@ -142,6 +142,9 @@ jobs:
             threat-models: [remote]
             paths-ignore:
               - .rsstack
+              # Intentionally vulnerable fixtures for the local Semgrep rules;
+              # asserted by scripts/check-codeql-extensions.mjs.
+              - scripts/semgrep-tests/**
 
       - name: Autobuild compiled languages
         if: >-

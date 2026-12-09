@@ -72,6 +72,12 @@ jobs:
       - name: Format check
         run: pnpm run format:check
 
+      - name: ast-grep structural rules
+        run: pnpm run ast:scan
+
+      - name: ast-grep rule tests
+        run: pnpm run ast:test
+
       - name: Markdown lint
         run: pnpm run lint:md
 

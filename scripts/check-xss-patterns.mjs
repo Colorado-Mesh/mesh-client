@@ -17,15 +17,14 @@
  * There is intentionally NO suppression mechanism for these patterns.
  * If any appear, the code must be changed.
  */
-import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import { joinUnderRoot } from './lib/path-under-root.mjs';
+import { collectLineViolations } from './lib/line-scan.mjs';
+import { collectPolicyFiles } from './lib/scan-roots.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const SCAN_ROOT = joinUnderRoot(ROOT, 'src');
 
 // Patterns are defined without literal dangerous strings to avoid tripping
 // the project's own code-scanning hooks on this script file itself.
@@ -53,43 +52,24 @@ const PATTERNS = [
   },
 ];
 
-function collectSourceFiles(dir) {
-  const results = [];
-  if (!fs.existsSync(dir)) return results;
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (ent.isDirectory()) {
-      results.push(...collectSourceFiles(joinUnderRoot(dir, ent.name)));
-    } else if (ent.isFile() && /\.(ts|tsx)$/.test(ent.name)) {
-      if (ent.name.endsWith('.test.ts') || ent.name.endsWith('.test.tsx')) continue;
-      results.push(joinUnderRoot(dir, ent.name));
-    }
-  }
-  return results;
+function collectSourceFiles() {
+  return collectPolicyFiles(ROOT, {
+    extensions: ['.ts', '.tsx', '.mts', '.cts'],
+    includeTests: false,
+    includeRootConfigs: true,
+  });
 }
 
-function checkFile(filePath) {
-  const relPath = path.relative(process.cwd(), filePath);
-  const lines = fs.readFileSync(filePath, 'utf8').split('\n');
+function checkLine(line) {
   const violations = [];
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    for (const { re, name, hint } of PATTERNS) {
-      if (re.test(line)) {
-        violations.push({ relPath, lineNum: i + 1, line: line.trim(), name, hint });
-      }
-    }
+  for (const { re, name, hint } of PATTERNS) {
+    if (re.test(line)) violations.push({ name, hint });
   }
-
   return violations;
 }
 
 function main() {
-  let allViolations = [];
-
-  for (const filePath of collectSourceFiles(SCAN_ROOT)) {
-    allViolations = allViolations.concat(checkFile(filePath));
-  }
+  const allViolations = collectLineViolations(collectSourceFiles(), checkLine);
 
   if (allViolations.length === 0) {
     process.exit(0);

@@ -166,17 +166,17 @@ export function initLogFile(): void {
   /** When true, prior session bytes remain on `p` after a failed promote+restore — do not wipe. */
   let skipFreshTruncate = false;
   try {
-    if (fs.existsSync(p)) {
-      const { size } = fs.statSync(p);
+    const stat = fs.statSync(p, { throwIfNoEntry: false });
+    if (stat) {
+      const { size } = stat;
       if (size > 0) {
         // Rename current → temp first so a failed replace cannot leave us with neither
         // current nor prior backup.
         const staging = `${backup}.staging-${process.pid}-${Date.now()}`;
         fs.renameSync(p, staging);
         try {
-          if (fs.existsSync(backup)) {
-            fs.unlinkSync(backup);
-          }
+          // force:true ignores ENOENT, avoiding an existsSync-then-unlink race.
+          fs.rmSync(backup, { force: true });
           fs.renameSync(staging, backup);
         } catch (e) {
           debugLogService('[log-service] initLogFile promote staging backup failed', e);
@@ -393,9 +393,8 @@ export async function exportLogTo(destPath: string): Promise<void> {
 export function clearLogFile(): void {
   const p = getLogFilePath();
   try {
-    if (fs.existsSync(p)) {
-      fs.unlinkSync(p);
-    }
+    // force:true ignores ENOENT, avoiding an existsSync-then-unlink race.
+    fs.rmSync(p, { force: true });
   } catch (e) {
     debugLogService('[log-service] clearLogFile unlink failed', e);
   }

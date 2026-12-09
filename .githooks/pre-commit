@@ -103,6 +103,12 @@ if [ -s "$STAGED_LIST" ]; then
     xargs -0 pnpm exec markdownlint-cli2 < "$MARKDOWN_LIST" || fail 'markdownlint-cli2'
   fi
 
+  # `format:check` in CI runs sort-package-json --check; run it here too so a
+  # manifest ordering failure is not discovered only after push.
+  if staged_match '^package\.json$'; then
+    pnpm exec sort-package-json --check package.json || fail 'sort-package-json --check'
+  fi
+
   if [ "$deps_changed" -eq 1 ]; then
     pnpm dedupe || fail 'pnpm dedupe'
     git add pnpm-lock.yaml || fail 'git add pnpm-lock.yaml'
@@ -287,6 +293,8 @@ if [ "$manifest_only" -eq 0 ]; then
   pnpm run check:console-log || fail 'pnpm run check:console-log'
   pnpm run check:silent-catches || fail 'pnpm run check:silent-catches'
   pnpm run check:log-ids || fail 'pnpm run check:log-ids'
+  # Validate .semgrep.yml against its annotated fixtures (local-only, like check:semgrep).
+  pnpm run check:semgrep-rules || fail 'pnpm run check:semgrep-rules'
   # Semgrep: scan only staged JS/TS/JSX/MJS/CJS/TSX/CTS/MTS files.
   # Falls back to no-op when no code is staged, so manifest-only commits keep their green.
   SEMGREP_LIST=$(mktemp)
@@ -318,6 +326,21 @@ if [ "$manifest_only" -eq 0 ]; then
     printf 'pre-commit: skip semgrep (no staged JS/TS)\n' >&2
   fi
 
+  # ast-grep: structural rules under rules/ (pinned devDependency, Rust-fast).
+  # These rules existed but no hook ran them, so regressions went to review bots.
+  if [ -s "$SEMGREP_LIST" ]; then
+    (
+      set --
+      while IFS= read -r f || [ -n "$f" ]; do
+        [ -e "$f" ] || continue
+        set -- "$@" "$f"
+      done < "$SEMGREP_LIST"
+      [ "$#" -eq 0 ] || pnpm exec ast-grep scan "$@"
+    ) || fail 'ast-grep scan (staged)'
+  else
+    printf 'pre-commit: skip ast-grep (no staged JS/TS)\n' >&2
+  fi
+
   pnpm run check:url-hostname-sanitization || fail 'pnpm run check:url-hostname-sanitization'
   pnpm run check:xss-patterns || fail 'pnpm run check:xss-patterns'
   pnpm run check:protocol-string-gates || fail 'pnpm run check:protocol-string-gates'
@@ -332,7 +355,7 @@ if [ "$manifest_only" -eq 0 ]; then
   fi
   pnpm exec fallow audit --type-aware --staged --quiet || fail 'fallow audit'
 else
-  skip_manifest_only 'check:console-log, check:silent-catches, check:log-ids, check:semgrep, check:url-hostname-sanitization, check:xss-patterns, check:protocol-string-gates, check:connection-parity, check:log-panel-filter, check:i18n:branch, fallow'
+  skip_manifest_only 'check:console-log, check:silent-catches, check:log-ids, check:semgrep, ast-grep, check:url-hostname-sanitization, check:xss-patterns, check:protocol-string-gates, check:connection-parity, check:log-panel-filter, check:i18n:branch, fallow'
 fi
 pnpm run check:licenses || fail 'pnpm run check:licenses'
 

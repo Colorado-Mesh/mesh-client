@@ -8,15 +8,14 @@
  *
  * To suppress a false positive, add // url-hostname-check-ok with a short reason.
  */
-import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import { joinUnderRoot, resolveUnderRoot } from './lib/path-under-root.mjs';
+import { collectLineViolations } from './lib/line-scan.mjs';
+import { collectPolicyFiles } from './lib/scan-roots.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const SCAN_DIRS = ['src/main', 'src/preload', 'src/renderer'].map((d) => resolveUnderRoot(ROOT, d));
 
 const SUBSTRING_ON_LITERAL = /\.(?:includes|indexOf)\s*\(\s*['"]([^'"]+)['"]\s*[,)]/g;
 
@@ -58,46 +57,15 @@ export function checkLine(line) {
   return violations;
 }
 
-function collectSourceFiles(dir) {
-  const results = [];
-  if (!fs.existsSync(dir)) return results;
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (ent.isDirectory()) {
-      results.push(...collectSourceFiles(joinUnderRoot(dir, ent.name)));
-    } else if (ent.isFile() && /\.(ts|tsx)$/.test(ent.name)) {
-      results.push(joinUnderRoot(dir, ent.name));
-    }
-  }
-  return results;
-}
-
-function checkFile(filePath) {
-  const relPath = path.relative(process.cwd(), filePath);
-  const lines = fs.readFileSync(filePath, 'utf8').split('\n');
-  const violations = [];
-
-  for (let i = 0; i < lines.length; i++) {
-    for (const v of checkLine(lines[i])) {
-      violations.push({
-        relPath,
-        lineNum: i + 1,
-        line: lines[i].trim(),
-        ...v,
-      });
-    }
-  }
-
-  return violations;
+function collectSourceFiles() {
+  return collectPolicyFiles(ROOT, {
+    extensions: ['.ts', '.tsx', '.mts', '.cts'],
+    includeRootConfigs: true,
+  });
 }
 
 function main() {
-  let allViolations = [];
-
-  for (const scanDir of SCAN_DIRS) {
-    for (const filePath of collectSourceFiles(scanDir)) {
-      allViolations = allViolations.concat(checkFile(filePath));
-    }
-  }
+  const allViolations = collectLineViolations(collectSourceFiles(), checkLine);
 
   if (allViolations.length === 0) {
     process.exit(0);
