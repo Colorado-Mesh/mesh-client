@@ -1,9 +1,11 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
-import * as yaml from 'js-yaml';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as yaml from 'js-yaml';
+import { describe, expect, it } from 'vitest';
 
 import {
   flatpakCiPathFilterViolations,
@@ -336,5 +338,93 @@ describe('Electron archive sources', () => {
       // resources/ into dest, and Electron then exits 1 with no output.
       expect(block).toMatch(/strip-components:\s*0\b/);
     }
+  });
+});
+
+describe('Flatpak wrapper exit code propagation & smoke test fail-closed', () => {
+  it('propagates non-sandbox crash exit codes and cleans up mktemp logs', () => {
+    if (process.platform === 'win32') return;
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-flatpak-wrapper-'));
+    try {
+      const appRoot = path.join(tmp, 'app-root');
+      fs.mkdirSync(path.join(appRoot, 'electron'), { recursive: true });
+      fs.mkdirSync(path.join(appRoot, 'dist-electron', 'main'), { recursive: true });
+      fs.writeFileSync(path.join(appRoot, 'electron', 'electron'), '#!/bin/sh\nexit 0\n');
+      fs.writeFileSync(path.join(appRoot, 'dist-electron', 'main', 'index.js'), '');
+      fs.writeFileSync(path.join(appRoot, 'package.json'), '{}');
+
+      const binDir = path.join(tmp, 'bin');
+      fs.mkdirSync(binDir, { recursive: true });
+      const stubPath = path.join(binDir, 'zypak-wrapper');
+      fs.writeFileSync(
+        stubPath,
+        [
+          '#!/bin/sh',
+          'case "$*" in',
+          '  *--no-sandbox*)',
+          '    echo "retried-no-sandbox" >&2',
+          '    exit "${STUB_RETRY_EXIT:-0}"',
+          '    ;;',
+          'esac',
+          'if [ -n "${STUB_STDERR:-}" ]; then echo "$STUB_STDERR" >&2; fi',
+          'exit "${STUB_EXIT:-0}"',
+        ].join('\n'),
+        { mode: 0o755 },
+      );
+
+      const wrapperSrc = fs
+        .readFileSync(path.join(ROOT, 'flatpak', 'mesh-client-wrapper.sh'), 'utf8')
+        .replace('APP_ROOT=/app/lib/mesh-client', `APP_ROOT=${JSON.stringify(appRoot)}`);
+      const testWrapper = path.join(tmp, 'wrapper.sh');
+      fs.writeFileSync(testWrapper, wrapperSrc, { mode: 0o755 });
+
+      const xdgRuntime = path.join(tmp, 'xdg');
+      const baseEnv = {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH ?? '/usr/bin:/bin'}`,
+        XDG_RUNTIME_DIR: xdgRuntime,
+        FLATPAK_ID: 'org.coloradomesh.MeshClient',
+        MESH_CLIENT_DISABLE_GPU: '0',
+      };
+
+      // Non-sandbox fatal crash (exit 42) must propagate 42 (not 0).
+      const crash = spawnSync('/bin/sh', [testWrapper], {
+        env: { ...baseEnv, STUB_EXIT: '42', STUB_STDERR: 'fatal electron crash' },
+        encoding: 'utf8',
+      });
+      expect(crash.status).toBe(42);
+      expect(crash.stderr).toContain('fatal electron crash');
+
+      // Sandbox failure must retry once with --no-sandbox and propagate retry exit code.
+      const retry = spawnSync('/bin/sh', [testWrapper], {
+        env: {
+          ...baseEnv,
+          STUB_EXIT: '1',
+          STUB_STDERR: 'No usable sandbox!',
+          STUB_RETRY_EXIT: '7',
+        },
+        encoding: 'utf8',
+      });
+      expect(retry.status).toBe(7);
+      expect(retry.stderr).toContain('retried-no-sandbox');
+
+      // No leftover sandbox log temp files under $TMPDIR.
+      const appTmpDir = path.join(xdgRuntime, 'app', 'org.coloradomesh.MeshClient');
+      const leftovers = fs.existsSync(appTmpDir) ? fs.readdirSync(appTmpDir) : [];
+      expect(leftovers).toEqual([]);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('fails closed in flatpak.yaml smoke test on any non-124 exit code', () => {
+    const doc = yaml.load(
+      fs.readFileSync(path.join(ROOT, '.github/workflows/flatpak.yaml'), 'utf8'),
+    );
+    const smokeStep = doc.jobs.flatpak.steps.find(
+      (step) => step.name === 'Smoke test Flatpak install',
+    );
+    expect(smokeStep?.run).toContain('if [ "$code" -ne 124 ]; then');
+    expect(smokeStep?.run).not.toContain('-lt 200');
   });
 });

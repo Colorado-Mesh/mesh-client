@@ -25,10 +25,10 @@ export function StatusBarButton({
       title={ariaLabel}
       onClick={onClick}
       {...{ [PARENT_HOVER_ATTR]: '' }}
-      className="hover:bg-sidebar-active-bg/60 flex h-6.5 max-w-[18rem] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-2.5 whitespace-nowrap transition-colors"
+      className="hover:bg-sidebar-active-bg/60 flex h-6.5 max-w-[18rem] min-w-0 shrink items-center gap-1.5 rounded-md px-1.5 whitespace-nowrap transition-colors sm:px-2.5"
     >
       {icon}
-      <span className={`truncate ${textClass}`}>{children}</span>
+      <span className={`min-w-0 truncate ${textClass}`}>{children}</span>
     </button>
   );
 }
@@ -50,14 +50,13 @@ export interface StatusBarProps {
  */
 export function StatusBar({ children, stats, update, liveStatus }: StatusBarProps) {
   return (
-    <footer className="bg-deep-black text-muted text-meta border-ink-800 flex h-7 shrink-0 items-center gap-0.5 overflow-hidden border-t px-2 font-mono tabular-nums">
+    <footer className="bg-deep-black text-muted text-meta border-ink-800 flex min-h-7 shrink-0 items-center gap-1 overflow-hidden border-t px-2 font-mono tabular-nums">
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {liveStatus}
       </span>
-      <div className="flex min-w-0 items-center gap-0.5 overflow-hidden">{children}</div>
-      <div aria-hidden="true" className="min-w-2 flex-1" />
+      <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">{children}</div>
       <span className="hidden shrink-0 px-2.5 whitespace-nowrap lg:inline">{stats}</span>
-      <span className="flex shrink-0 items-center px-2.5 font-sans">{update}</span>
+      <span className="flex shrink-0 items-center px-1.5 font-sans sm:px-2.5">{update}</span>
     </footer>
   );
 }

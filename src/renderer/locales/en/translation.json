@@ -97,7 +97,8 @@
       "reconnecting": "Reconnecting"
     },
     "footerSlogan": "For everyone, everywhere. Join us:",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | {{messageCount}} messages",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | {{count}} message",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | {{count}} messages",
     "title": "Mesh Client",
     "brandName": "Colorado Mesh",
     "queueBadge": "Q: {{used}}/{{max}}",
@@ -5780,6 +5781,8 @@
     "overallDistribution": "Overall Distribution",
     "distributionByType": "Distribution by Type",
     "allSources": "All Sources",
+    "sourceFilterAria": "Filter packets by source",
+    "packetTypeFilterAria": "Filter packets by type",
     "rfOnly": "RF Only",
     "mqttOnly": "MQTT Only",
     "lastHour": "Last Hour",

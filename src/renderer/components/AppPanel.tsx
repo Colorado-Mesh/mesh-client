@@ -613,8 +613,13 @@ function AppPanel({
     hasReticulumInterfaceConfig,
     hasRrcPanel,
     hasCompanionContactManagementConfig,
+    hasNodeDbReset,
+    hasMeshcomDeviceCommands,
+    hasReticulumPeersList,
   } = useRadioProvider(protocol);
   const isReticulumDmOnly = hasReticulumInterfaceConfig;
+  const hasLoraNodeDangerActions =
+    hasNodeDbReset || hasCompanionContactManagementConfig || hasMeshcomDeviceCommands;
 
   // ─── Node retention settings ────────────────────────────────
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
@@ -1737,7 +1742,11 @@ function AppPanel({
           </p>
         </div>
       </SettingsCollapsible>
-      <SettingsCollapsible title={t('appPanel.mapFilterSection')} docsHref={MAPS_DOCS_URL}>
+      <SettingsCollapsible
+        anchorId="app.mapFilter.section"
+        title={t('appPanel.mapFilterSection')}
+        docsHref={MAPS_DOCS_URL}
+      >
         <div className="space-y-4">
           <p className="text-muted text-xs leading-relaxed">{t('appPanel.mapFilterDesc')}</p>
           <div data-setting-anchor="app.mapFilter.distantNodes" className="flex items-center gap-2">
@@ -3144,32 +3153,34 @@ function AppPanel({
           </button>
         </div>
 
-        <div className="space-y-2 border-t border-red-900/50 pt-4">
-          <div className="text-xs font-medium text-red-400/90">
-            {t('appPanel.dangerZoneGpsHeading')}
+        {hasNodeDbReset && (
+          <div className="space-y-2 border-t border-red-900/50 pt-4">
+            <div className="text-xs font-medium text-red-400/90">
+              {t('appPanel.dangerZoneGpsHeading')}
+            </div>
+            <p className="text-muted text-xs leading-relaxed">{t('appPanel.dangerZoneGpsDesc')}</p>
+            <button
+              data-setting-anchor="app.danger.clearGpsData"
+              type="button"
+              aria-label={t('appPanel.clearGpsData')}
+              onClick={() => {
+                executeWithConfirmation({
+                  actionId: 'clearGpsData',
+                  title: t('appPanel.clearGpsData'),
+                  message: t('appPanel.clearGpsDataConfirm'),
+                  confirmLabel: t('appPanel.clearGpsData'),
+                  danger: true,
+                  action: async () => {
+                    await window.electronAPI.db.clearNodePositions();
+                  },
+                });
+              }}
+              className={buttonClassName('danger', 'md')}
+            >
+              {t('appPanel.clearGpsData')}
+            </button>
           </div>
-          <p className="text-muted text-xs leading-relaxed">{t('appPanel.dangerZoneGpsDesc')}</p>
-          <button
-            data-setting-anchor="app.danger.clearGpsData"
-            type="button"
-            aria-label={t('appPanel.clearGpsData')}
-            onClick={() => {
-              executeWithConfirmation({
-                actionId: 'clearGpsData',
-                title: t('appPanel.clearGpsData'),
-                message: t('appPanel.clearGpsDataConfirm'),
-                confirmLabel: t('appPanel.clearGpsData'),
-                danger: true,
-                action: async () => {
-                  await window.electronAPI.db.clearNodePositions();
-                },
-              });
-            }}
-            className={buttonClassName('danger', 'md')}
-          >
-            {t('appPanel.clearGpsData')}
-          </button>
-        </div>
+        )}
 
         <div className="space-y-2 border-t border-red-900/50 pt-4">
           <div className="text-xs font-medium text-red-400/90">
@@ -3230,288 +3241,313 @@ function AppPanel({
           </button>
         </div>
 
-        {/* Nodes */}
-        <div className="space-y-3 border-t border-red-900/50 pt-4">
-          <div className="text-xs font-medium text-red-400/90">
-            {t('appPanel.dangerZoneNodesHeading')}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="apppanel-delete-age-days" className="text-ink-300 text-sm">
-              {t('appPanel.deleteNodesOlderThanLabel')}
-            </label>
-            <input
-              id="apppanel-delete-age-days"
-              type="number"
-              min={1}
-              value={settings.deleteNodesDays}
-              onChange={(e) => {
-                updateSetting('deleteNodesDays', Math.max(1, parseInt(e.target.value) || 1));
-              }}
-              aria-label={t('appPanel.deleteNodesOlderThanAria', {
-                days: settings.deleteNodesDays,
-              })}
-              className="bg-app-bg text-body text-ink-200 h-8 w-20 rounded-lg border border-red-800/60 px-2.5 text-right focus:border-red-500 focus:outline-none pointer-coarse:h-10"
-            />
-            <span className="text-ink-300 text-sm">{t('common.days')}</span>
-            <button
-              data-setting-anchor="app.danger.deleteOldNodes"
-              type="button"
-              aria-label={t('appPanel.deleteOldNodes')}
-              onClick={() => {
-                executeWithConfirmation({
-                  actionId: 'deleteOldNodes',
-                  title: t('appPanel.deleteOldNodes'),
-                  message: t('appPanel.deleteOldNodesConfirm', {
-                    days: settings.deleteNodesDays,
-                    count: settings.deleteNodesDays,
-                  }),
-                  confirmLabel: t('appPanel.deleteOldNodes'),
-                  danger: true,
-                  action: async () => {
-                    await window.electronAPI.db.deleteNodesByAge(settings.deleteNodesDays);
-                  },
-                });
-              }}
-              className={buttonClassName('danger', 'md')}
-            >
-              {t('appPanel.deleteOldNodes')}
-            </button>
-          </div>
-          <button
-            data-setting-anchor="app.danger.pruneMqttOnlyNodes"
-            type="button"
-            aria-label={t('appPanel.pruneMqttOnlyNodes')}
-            onClick={() => {
-              executeWithConfirmation({
-                actionId: 'pruneMqttOnlyNodes',
-                title: t('appPanel.pruneMqttOnlyNodes'),
-                message: t('appPanel.pruneMqttOnlyNodesConfirm'),
-                confirmLabel: t('appPanel.pruneMqttNodesConfirmLabel'),
-                danger: true,
-                action: async () => {
-                  await window.electronAPI.db.deleteNodesBySource('mqtt');
-                },
-              });
-            }}
-            className={DANGER_ROW_CLASS}
-          >
-            {t('appPanel.pruneMqttOnlyNodes')}
-          </button>
-          <button
-            data-setting-anchor="app.danger.pruneUnnamedNodes"
-            type="button"
-            aria-label={t('appPanel.pruneUnnamedNodes')}
-            onClick={() => {
-              executeWithConfirmation({
-                actionId: 'pruneUnnamedNodes',
-                title: t('appPanel.pruneUnnamedNodes'),
-                message: t('appPanel.pruneUnnamedNodesConfirm'),
-                confirmLabel: t('appPanel.pruneUnnamedNodes'),
-                danger: true,
-                action: async () => {
-                  await window.electronAPI.db.deleteNodesWithoutLongname();
-                },
-              });
-            }}
-            className={DANGER_ROW_CLASS}
-          >
-            {t('appPanel.pruneUnnamedNodes')}
-          </button>
-          <button
-            data-setting-anchor="app.danger.pruneNoFixNodes"
-            type="button"
-            aria-label={t('appPanel.pruneNoFixNodes')}
-            onClick={() => {
-              const zeroIslandNodes = Array.from(resolveNodes().values()).filter(
-                (n) => Math.abs(n.latitude ?? 0) < 0.5 && Math.abs(n.longitude ?? 0) < 0.5,
-              );
-              if (zeroIslandNodes.length === 0) {
-                addToast(t('appPanel.noNoFixNodes'), 'success');
-                return;
-              }
-              executeWithConfirmation({
-                actionId: 'pruneNoFixNodes',
-                title: t('appPanel.pruneNoFixNodesTitle'),
-                message: t('appPanel.pruneNoFixNodesConfirm', {
-                  count: zeroIslandNodes.length,
-                }),
-                confirmLabel: t('appPanel.pruneNoFixDeleteConfirm', {
-                  count: zeroIslandNodes.length,
-                }),
-                danger: true,
-                action: async () => {
-                  await window.electronAPI.db.deleteNodesBatch(
-                    zeroIslandNodes.map((n) => n.node_id),
-                  );
-                },
-              });
-            }}
-            className={DANGER_ROW_CLASS}
-          >
-            <div className="font-medium">{t('appPanel.pruneNoFixNodesTitle')}</div>
-            <div className="text-muted text-xs font-normal">{t('appPanel.pruneNoFixSubtitle')}</div>
-          </button>
-          <button
-            data-setting-anchor="app.danger.pruneDistantNodes"
-            type="button"
-            aria-label={t('appPanel.pruneDistantNodes')}
-            onClick={() => {
-              const nodes = resolveNodes();
-              const homeNode = myNodeNum != null ? nodes.get(myNodeNum) : undefined;
-              const homeLat = homeNode?.latitude ?? ourPosition?.lat;
-              const homeLon = homeNode?.longitude ?? ourPosition?.lon;
-              const hasHome =
-                homeLat != null && homeLon != null && (homeLat !== 0 || homeLon !== 0);
-              if (!hasHome) {
-                addToast(t('appPanel.noGpsPosition'), 'error');
-                return;
-              }
-              const maxKm =
-                settings.distanceUnit === 'miles'
-                  ? settings.distanceFilterMax * 1.60934
-                  : settings.distanceFilterMax;
-              const distantNodes = Array.from(nodes.values()).filter((n) => {
-                if (n.node_id === myNodeNum) return false;
-                if (n.latitude == null || n.longitude == null) return false;
-                const d = haversineDistanceKm(homeLat, homeLon, n.latitude, n.longitude);
-                return d > maxKm;
-              });
-              if (distantNodes.length === 0) {
-                addToast(t('appPanel.noNodesAboveDistance'), 'success');
-                return;
-              }
-              executeWithConfirmation({
-                actionId: 'pruneDistantNodes',
-                title: t('appPanel.pruneDistantNodesTitle'),
-                message: t('appPanel.pruneDistantNodesConfirm', {
-                  count: distantNodes.length,
-                  distance: settings.distanceFilterMax,
-                  unit: settings.distanceUnit,
-                }),
-                confirmLabel: t('appPanel.pruneDistantDeleteConfirm', {
-                  count: distantNodes.length,
-                }),
-                danger: true,
-                action: async () => {
-                  await window.electronAPI.db.deleteNodesBatch(distantNodes.map((n) => n.node_id));
-                },
-              });
-            }}
-            className={DANGER_ROW_CLASS}
-          >
-            <div className="font-medium">{t('appPanel.pruneDistantNodesTitle')}</div>
-            <div className="text-muted text-xs font-normal">
-              {t('appPanel.pruneDistantSubtitle')}
+        {/* Nodes (Meshtastic SQLite `nodes` pruners are capability-gated; MeshCore/MeshCom clear their own contact tables) */}
+        {hasLoraNodeDangerActions && (
+          <div className="space-y-3 border-t border-red-900/50 pt-4">
+            <div className="text-xs font-medium text-red-400/90">
+              {t('appPanel.dangerZoneNodesHeading')}
             </div>
-          </button>
-          <button
-            data-setting-anchor="app.danger.pruneOfflineNodes"
-            type="button"
-            aria-label={t('appPanel.pruneOfflineNodes')}
-            onClick={() => {
-              const offlineNodes = Array.from(resolveNodes().values()).filter(
-                (n) =>
-                  n.node_id !== myNodeNum &&
-                  !n.favorited &&
-                  getNodeStatus(n.last_heard, nodeStaleThresholdMs, nodeOfflineThresholdMs) ===
-                    'offline',
-              );
-              if (offlineNodes.length === 0) {
-                addToast(t('appPanel.noOfflineNodes'), 'success');
-                return;
-              }
-              const offlineDays = Math.round(nodeOfflineThresholdMs / (24 * 60 * 60 * 1000));
-              executeWithConfirmation({
-                actionId: 'pruneOfflineNodes',
-                title: t('appPanel.pruneOfflineNodesTitle'),
-                message: t('appPanel.pruneOfflineNodesConfirm', {
-                  count: offlineNodes.length,
-                  days: offlineDays,
-                  daysLabel: offlineDays === 1 ? t('appPanel.daySingular') : t('common.days'),
-                }),
-                confirmLabel: t('appPanel.pruneOfflineDeleteConfirm', {
-                  count: offlineNodes.length,
-                }),
-                danger: true,
-                action: async () => {
-                  await window.electronAPI.db.deleteNodesBatch(offlineNodes.map((n) => n.node_id));
-                },
-              });
-            }}
-            className={DANGER_ROW_CLASS}
-          >
-            <div className="font-medium">{t('appPanel.pruneOfflineNodesTitle')}</div>
-            <div className="text-muted text-xs font-normal">
-              {t('appPanel.pruneOfflineSubtitle', {
-                days: Math.round(nodeOfflineThresholdMs / (24 * 60 * 60 * 1000)),
-              })}
-            </div>
-          </button>
-          <button
-            data-setting-anchor="app.danger.clearAllNodes"
-            type="button"
-            aria-label={t('appPanel.clearAllNodesButton', { count: nodeCount })}
-            onClick={() => {
-              executeWithConfirmation({
-                actionId: 'clearNodes',
-                title: t('appPanel.clearAllNodesButton', { count: nodeCount }),
-                message: t('appPanel.clearNodesConfirm', { count: nodeCount }),
-                confirmLabel: t('appPanel.clearNodesConfirmLabel', { count: nodeCount }),
-                danger: true,
-                action: async () => {
-                  if (protocol === 'meshcom') {
-                    // MeshCom nodes are its saved contacts; `db.clearNodes` is Meshtastic-only.
-                    await window.electronAPI.db.clearMeshcomContacts(meshcomPersistIdentityId());
-                    return;
-                  }
-                  await window.electronAPI.db.clearNodes();
-                },
-              });
-            }}
-            className={DANGER_ROW_CLASS}
-          >
-            {t('appPanel.clearAllNodesButton', { count: nodeCount })}
-          </button>
-
-          {/* MeshCore contacts cleanup */}
-          {protocol === 'meshcore' && (
-            <button
-              data-setting-anchor="app.danger.deleteContactsWithoutPubkeys"
-              type="button"
-              aria-label={t('appPanel.deleteNodesWithoutPubkeys')}
-              onClick={() => {
-                executeWithConfirmation({
-                  actionId: 'deleteContactsNoPubkeys',
-                  title: t('appPanel.deleteContactsNoPubkeysTitle'),
-                  message: t('appPanel.deleteContactsNoPubkeysConfirm'),
-                  confirmLabel: t('appPanel.deleteContactsNoPubkeysConfirmButton'),
-                  danger: true,
-                  action: async () => {
-                    const result = await window.electronAPI.db.deleteMeshcoreContactsWithoutPubkey(
-                      getIdentityIdForProtocolClear('meshcore'),
+            {hasNodeDbReset && (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="apppanel-delete-age-days" className="text-ink-300 text-sm">
+                    {t('appPanel.deleteNodesOlderThanLabel')}
+                  </label>
+                  <input
+                    id="apppanel-delete-age-days"
+                    type="number"
+                    min={1}
+                    value={settings.deleteNodesDays}
+                    onChange={(e) => {
+                      updateSetting('deleteNodesDays', Math.max(1, parseInt(e.target.value) || 1));
+                    }}
+                    aria-label={t('appPanel.deleteNodesOlderThanAria', {
+                      days: settings.deleteNodesDays,
+                    })}
+                    className="bg-app-bg text-body text-ink-200 h-8 w-20 rounded-lg border border-red-800/60 px-2.5 text-right focus:border-red-500 focus:outline-none pointer-coarse:h-10"
+                  />
+                  <span className="text-ink-300 text-sm">{t('common.days')}</span>
+                  <button
+                    data-setting-anchor="app.danger.deleteOldNodes"
+                    type="button"
+                    aria-label={t('appPanel.deleteOldNodes')}
+                    onClick={() => {
+                      executeWithConfirmation({
+                        actionId: 'deleteOldNodes',
+                        title: t('appPanel.deleteOldNodes'),
+                        message: t('appPanel.deleteOldNodesConfirm', {
+                          days: settings.deleteNodesDays,
+                          count: settings.deleteNodesDays,
+                        }),
+                        confirmLabel: t('appPanel.deleteOldNodes'),
+                        danger: true,
+                        action: async () => {
+                          await window.electronAPI.db.deleteNodesByAge(settings.deleteNodesDays);
+                        },
+                      });
+                    }}
+                    className={buttonClassName('danger', 'md')}
+                  >
+                    {t('appPanel.deleteOldNodes')}
+                  </button>
+                </div>
+                <button
+                  data-setting-anchor="app.danger.pruneMqttOnlyNodes"
+                  type="button"
+                  aria-label={t('appPanel.pruneMqttOnlyNodes')}
+                  onClick={() => {
+                    executeWithConfirmation({
+                      actionId: 'pruneMqttOnlyNodes',
+                      title: t('appPanel.pruneMqttOnlyNodes'),
+                      message: t('appPanel.pruneMqttOnlyNodesConfirm'),
+                      confirmLabel: t('appPanel.pruneMqttNodesConfirmLabel'),
+                      danger: true,
+                      action: async () => {
+                        await window.electronAPI.db.deleteNodesBySource('mqtt');
+                      },
+                    });
+                  }}
+                  className={DANGER_ROW_CLASS}
+                >
+                  {t('appPanel.pruneMqttOnlyNodes')}
+                </button>
+                <button
+                  data-setting-anchor="app.danger.pruneUnnamedNodes"
+                  type="button"
+                  aria-label={t('appPanel.pruneUnnamedNodes')}
+                  onClick={() => {
+                    executeWithConfirmation({
+                      actionId: 'pruneUnnamedNodes',
+                      title: t('appPanel.pruneUnnamedNodes'),
+                      message: t('appPanel.pruneUnnamedNodesConfirm'),
+                      confirmLabel: t('appPanel.pruneUnnamedNodes'),
+                      danger: true,
+                      action: async () => {
+                        await window.electronAPI.db.deleteNodesWithoutLongname();
+                      },
+                    });
+                  }}
+                  className={DANGER_ROW_CLASS}
+                >
+                  {t('appPanel.pruneUnnamedNodes')}
+                </button>
+                <button
+                  data-setting-anchor="app.danger.pruneNoFixNodes"
+                  type="button"
+                  aria-label={t('appPanel.pruneNoFixNodes')}
+                  onClick={() => {
+                    const zeroIslandNodes = Array.from(resolveNodes().values()).filter(
+                      (n) => Math.abs(n.latitude ?? 0) < 0.5 && Math.abs(n.longitude ?? 0) < 0.5,
                     );
-                    addToast(
-                      t('appPanel.deletedContactsNoPubkey', {
-                        deleted: result.deleted,
-                        excludedStubCount: result.excludedStubCount,
+                    if (zeroIslandNodes.length === 0) {
+                      addToast(t('appPanel.noNoFixNodes'), 'success');
+                      return;
+                    }
+                    executeWithConfirmation({
+                      actionId: 'pruneNoFixNodes',
+                      title: t('appPanel.pruneNoFixNodesTitle'),
+                      message: t('appPanel.pruneNoFixNodesConfirm', {
+                        count: zeroIslandNodes.length,
                       }),
-                      'success',
+                      confirmLabel: t('appPanel.pruneNoFixDeleteConfirm', {
+                        count: zeroIslandNodes.length,
+                      }),
+                      danger: true,
+                      action: async () => {
+                        await window.electronAPI.db.deleteNodesBatch(
+                          zeroIslandNodes.map((n) => n.node_id),
+                        );
+                      },
+                    });
+                  }}
+                  className={DANGER_ROW_CLASS}
+                >
+                  <div className="font-medium">{t('appPanel.pruneNoFixNodesTitle')}</div>
+                  <div className="text-muted text-xs font-normal">
+                    {t('appPanel.pruneNoFixSubtitle')}
+                  </div>
+                </button>
+                <button
+                  data-setting-anchor="app.danger.pruneDistantNodes"
+                  type="button"
+                  aria-label={t('appPanel.pruneDistantNodes')}
+                  onClick={() => {
+                    const nodes = resolveNodes();
+                    const homeNode = myNodeNum != null ? nodes.get(myNodeNum) : undefined;
+                    const homeLat = homeNode?.latitude ?? ourPosition?.lat;
+                    const homeLon = homeNode?.longitude ?? ourPosition?.lon;
+                    const hasHome =
+                      homeLat != null && homeLon != null && (homeLat !== 0 || homeLon !== 0);
+                    if (!hasHome) {
+                      addToast(t('appPanel.noGpsPosition'), 'error');
+                      return;
+                    }
+                    const maxKm =
+                      settings.distanceUnit === 'miles'
+                        ? settings.distanceFilterMax * 1.60934
+                        : settings.distanceFilterMax;
+                    const distantNodes = Array.from(nodes.values()).filter((n) => {
+                      if (n.node_id === myNodeNum) return false;
+                      if (n.latitude == null || n.longitude == null) return false;
+                      const d = haversineDistanceKm(homeLat, homeLon, n.latitude, n.longitude);
+                      return d > maxKm;
+                    });
+                    if (distantNodes.length === 0) {
+                      addToast(t('appPanel.noNodesAboveDistance'), 'success');
+                      return;
+                    }
+                    executeWithConfirmation({
+                      actionId: 'pruneDistantNodes',
+                      title: t('appPanel.pruneDistantNodesTitle'),
+                      message: t('appPanel.pruneDistantNodesConfirm', {
+                        count: distantNodes.length,
+                        distance: settings.distanceFilterMax,
+                        unit: settings.distanceUnit,
+                      }),
+                      confirmLabel: t('appPanel.pruneDistantDeleteConfirm', {
+                        count: distantNodes.length,
+                      }),
+                      danger: true,
+                      action: async () => {
+                        await window.electronAPI.db.deleteNodesBatch(
+                          distantNodes.map((n) => n.node_id),
+                        );
+                      },
+                    });
+                  }}
+                  className={DANGER_ROW_CLASS}
+                >
+                  <div className="font-medium">{t('appPanel.pruneDistantNodesTitle')}</div>
+                  <div className="text-muted text-xs font-normal">
+                    {t('appPanel.pruneDistantSubtitle')}
+                  </div>
+                </button>
+                <button
+                  data-setting-anchor="app.danger.pruneOfflineNodes"
+                  type="button"
+                  aria-label={t('appPanel.pruneOfflineNodes')}
+                  onClick={() => {
+                    const offlineNodes = Array.from(resolveNodes().values()).filter(
+                      (n) =>
+                        n.node_id !== myNodeNum &&
+                        !n.favorited &&
+                        getNodeStatus(
+                          n.last_heard,
+                          nodeStaleThresholdMs,
+                          nodeOfflineThresholdMs,
+                        ) === 'offline',
                     );
+                    if (offlineNodes.length === 0) {
+                      addToast(t('appPanel.noOfflineNodes'), 'success');
+                      return;
+                    }
+                    const offlineDays = Math.round(nodeOfflineThresholdMs / (24 * 60 * 60 * 1000));
+                    executeWithConfirmation({
+                      actionId: 'pruneOfflineNodes',
+                      title: t('appPanel.pruneOfflineNodesTitle'),
+                      message: t('appPanel.pruneOfflineNodesConfirm', {
+                        count: offlineNodes.length,
+                        days: offlineDays,
+                        daysLabel: offlineDays === 1 ? t('appPanel.daySingular') : t('common.days'),
+                      }),
+                      confirmLabel: t('appPanel.pruneOfflineDeleteConfirm', {
+                        count: offlineNodes.length,
+                      }),
+                      danger: true,
+                      action: async () => {
+                        await window.electronAPI.db.deleteNodesBatch(
+                          offlineNodes.map((n) => n.node_id),
+                        );
+                      },
+                    });
+                  }}
+                  className={DANGER_ROW_CLASS}
+                >
+                  <div className="font-medium">{t('appPanel.pruneOfflineNodesTitle')}</div>
+                  <div className="text-muted text-xs font-normal">
+                    {t('appPanel.pruneOfflineSubtitle', {
+                      days: Math.round(nodeOfflineThresholdMs / (24 * 60 * 60 * 1000)),
+                    })}
+                  </div>
+                </button>
+              </>
+            )}
+            <button
+              data-setting-anchor="app.danger.clearAllNodes"
+              type="button"
+              aria-label={t('appPanel.clearAllNodesButton', { count: nodeCount })}
+              onClick={() => {
+                executeWithConfirmation({
+                  actionId: 'clearNodes',
+                  title: t('appPanel.clearAllNodesButton', { count: nodeCount }),
+                  message: t('appPanel.clearNodesConfirm', { count: nodeCount }),
+                  confirmLabel: t('appPanel.clearNodesConfirmLabel', { count: nodeCount }),
+                  danger: true,
+                  action: async () => {
+                    if (hasMeshcomDeviceCommands) {
+                      // MeshCom nodes are its saved contacts; `db.clearNodes` is Meshtastic-only.
+                      await window.electronAPI.db.clearMeshcomContacts(meshcomPersistIdentityId());
+                      return;
+                    }
+                    if (hasCompanionContactManagementConfig) {
+                      // MeshCore contacts live in `meshcore_contacts`; never wipe Meshtastic's `nodes`.
+                      await window.electronAPI.db.clearMeshcoreContacts(
+                        getIdentityIdForProtocolClear('meshcore'),
+                      );
+                      return;
+                    }
+                    if (hasNodeDbReset) {
+                      await window.electronAPI.db.clearNodes();
+                    }
                   },
                 });
               }}
               className={DANGER_ROW_CLASS}
             >
-              <div className="font-medium">{t('appPanel.deleteContactsNoPubkeysTitle')}</div>
-              <div className="text-muted text-xs font-normal">
-                {t('appPanel.deleteContactsWithoutPubkeysSubtitle')}
-              </div>
+              {t('appPanel.clearAllNodesButton', { count: nodeCount })}
             </button>
-          )}
-        </div>
+
+            {/* MeshCore contacts cleanup */}
+            {hasCompanionContactManagementConfig && (
+              <button
+                data-setting-anchor="app.danger.deleteContactsWithoutPubkeys"
+                type="button"
+                aria-label={t('appPanel.deleteNodesWithoutPubkeys')}
+                onClick={() => {
+                  executeWithConfirmation({
+                    actionId: 'deleteContactsNoPubkeys',
+                    title: t('appPanel.deleteContactsNoPubkeysTitle'),
+                    message: t('appPanel.deleteContactsNoPubkeysConfirm'),
+                    confirmLabel: t('appPanel.deleteContactsNoPubkeysConfirmButton'),
+                    danger: true,
+                    action: async () => {
+                      const result =
+                        await window.electronAPI.db.deleteMeshcoreContactsWithoutPubkey(
+                          getIdentityIdForProtocolClear('meshcore'),
+                        );
+                      addToast(
+                        t('appPanel.deletedContactsNoPubkey', {
+                          deleted: result.deleted,
+                          excludedStubCount: result.excludedStubCount,
+                        }),
+                        'success',
+                      );
+                    },
+                  });
+                }}
+                className={DANGER_ROW_CLASS}
+              >
+                <div className="font-medium">{t('appPanel.deleteContactsNoPubkeysTitle')}</div>
+                <div className="text-muted text-xs font-normal">
+                  {t('appPanel.deleteContactsWithoutPubkeysSubtitle')}
+                </div>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Reticulum contacts */}
-        {protocol === 'reticulum' && (
+        {hasReticulumPeersList && (
           <div className="space-y-2 border-t border-red-900/50 pt-4">
             <div className="text-xs font-medium text-red-400/90">
               {t('appPanel.dangerZoneReticulumHeading')}

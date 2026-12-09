@@ -1,5 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
+
+import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
 
 vi.mock('react-i18next', () => {
   const t = (key: string, opts?: Record<string, number | string>) => {
@@ -219,5 +222,21 @@ describe('PeerGraphPanel', () => {
 
     rerender(<PeerGraphPanel nodes={nodes} myNodeId={1} hopLimitMax={7} protocol="meshtastic" />);
     expect(screen.getByLabelText<HTMLSelectElement>('peerGraph.maxHopsFilter').value).toBe('all');
+  });
+
+  it('uses role="group" on interactive SVG graph without nested-interactive axe violations', async () => {
+    const onNodeClick = vi.fn();
+    const { container } = render(
+      <PeerGraphPanel nodes={nodeMap(3, 1)} myNodeId={1} onNodeClick={onNodeClick} />,
+    );
+    const svg = container.querySelector('svg[aria-label="peerGraph.ariaLabel"]');
+    expect(svg).toHaveAttribute('role', 'group');
+
+    const peerBtn = screen.getByRole('button', { name: 'N2' });
+    fireEvent.keyDown(peerBtn, { key: 'Enter' });
+    expect(onNodeClick).toHaveBeenCalledWith(2);
+
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

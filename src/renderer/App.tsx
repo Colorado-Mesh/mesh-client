@@ -966,6 +966,33 @@ function AppContent() {
   const scrollToTopChatRef = useRef<(() => void) | null>(null);
   const scrollToTopRoomsRef = useRef<(() => void) | null>(null);
   const [showMainScrollTop, setShowMainScrollTop] = useState(false);
+  const [modalCoversScrollTop, setModalCoversScrollTop] = useState(false);
+
+  useEffect(() => {
+    if (!showMainScrollTop) return;
+    let active = true;
+    const sync = () => {
+      if (!active) return;
+      setModalCoversScrollTop(document.querySelector('[aria-modal="true"]') !== null);
+    };
+    queueMicrotask(sync);
+    if (typeof MutationObserver === 'undefined') {
+      return () => {
+        active = false;
+      };
+    }
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['aria-modal'],
+    });
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [showMainScrollTop]);
   const [updateState, setUpdateState] = useState<UpdateState>(() => ({
     phase: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'idle',
   }));
@@ -3167,6 +3194,7 @@ function AppContent() {
 
   const toggleLauncher = useCallback(() => {
     if (!launcherOpen) {
+      if (document.querySelector('[data-keyboard-owner]') !== null) return;
       setLauncherSnapshot({
         protocol,
         contacts: buildLauncherContacts(),
@@ -3255,15 +3283,28 @@ function AppContent() {
   useChatMacroShortcuts();
 
   useEffect(() => {
+    const BLOCKING_MODAL_SELECTOR =
+      '[aria-modal="true"]:not([data-panel-launcher]):not([data-global-message-search]):not([data-unified-inbox])';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat) return;
-      if (isUnifiedInboxShortcut(e, platform)) {
-        e.preventDefault();
+      const isInbox = isUnifiedInboxShortcut(e, platform);
+      const isSearch = !isInbox && isGlobalMessageSearchShortcut(e, platform);
+      if (!isInbox && !isSearch) return;
+      if (
+        document.querySelector('[data-keyboard-owner]') !== null ||
+        document.querySelector(BLOCKING_MODAL_SELECTOR) !== null
+      ) {
+        return;
+      }
+      e.preventDefault();
+      if (isInbox) {
+        setLauncherOpen(false);
+        setGlobalMessageSearchOpen(false);
         setUnifiedInboxOpen((open) => !open);
         return;
       }
-      if (!isGlobalMessageSearchShortcut(e, platform)) return;
-      e.preventDefault();
+      setLauncherOpen(false);
+      setUnifiedInboxOpen(false);
       setGlobalMessageSearchOpen((open) => !open);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -8948,12 +8989,15 @@ function AppContent() {
               </div>
 
               {showMainScrollTop &&
+                !modalCoversScrollTop &&
                 activePanelIndex !== 1 &&
                 activePanelIndex !== ROOMS_PANEL_INDEX && (
                   <button
                     type="button"
                     onClick={scrollMainToTop}
-                    className="bg-brand-green text-deep-black hover:bg-bright-green shadow-level-3 fixed right-28 bottom-12 z-50 rounded-full px-3 py-2 text-xs font-semibold transition-colors"
+                    className={`bg-brand-green text-app-bg shadow-level-3 fixed bottom-[calc(var(--shell-bottom-chrome,0px)+1rem)] z-20 rounded-full px-3 py-2 text-xs font-semibold transition-colors hover:brightness-110 md:bottom-12 ${
+                      logPanelVisible ? 'right-6 lg:right-[29.5rem]' : 'right-6 md:right-28'
+                    }`}
                     title={t('aria.backToTop')}
                     aria-label={t('aria.backToTop')}
                   >
@@ -8969,7 +9013,7 @@ function AppContent() {
           stats={t('app.footerStats', {
             nodeCount: footerNodeCount,
             nodeLabel: nodeCountLabel,
-            messageCount: activeMessageCount,
+            count: activeMessageCount,
           })}
           update={
             <UpdateStatusIndicator
@@ -9270,6 +9314,7 @@ function AppContent() {
               meshtasticIdentityId={meshtasticIdentityId}
               meshcoreIdentityId={meshcoreIdentityId}
               reticulumIdentityId={reticulumIdentityId}
+              meshcomIdentityId={meshcomPersistId}
               ownNodeIdsByProtocol={ownNodeIdsByProtocol}
               ownReticulumHashes={ownReticulumHashes}
               onSelectHit={handleGlobalMessageSearchHit}

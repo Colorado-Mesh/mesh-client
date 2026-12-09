@@ -21,6 +21,7 @@ export interface GlobalMessageSearchDialogProps {
   meshtasticIdentityId?: string | null;
   meshcoreIdentityId?: string | null;
   reticulumIdentityId?: string | null;
+  meshcomIdentityId?: string | null;
   ownNodeIdsByProtocol?: Partial<Record<MeshProtocol, ReadonlySet<number>>>;
   ownReticulumHashes?: ReadonlySet<string>;
   onSelectHit: (hit: GlobalMessageSearchHit, query: string) => void;
@@ -61,6 +62,7 @@ export function GlobalMessageSearchDialog({
   meshtasticIdentityId,
   meshcoreIdentityId,
   reticulumIdentityId,
+  meshcomIdentityId,
   ownNodeIdsByProtocol,
   ownReticulumHashes,
   onSelectHit,
@@ -68,6 +70,7 @@ export function GlobalMessageSearchDialog({
 }: GlobalMessageSearchDialogProps) {
   const { t } = useTranslation();
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [protocol, setProtocol] = useState<GlobalMessageSearchProtocolFilter>('all');
@@ -90,15 +93,44 @@ export function GlobalMessageSearchDialog({
 
   useEffect(() => {
     if (!open) return;
+    const FOCUSABLE_SELECTOR =
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('[data-popup-menu-open]') !== null) return;
+      const panel = dialogRef.current;
+      if (panel) {
+        const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')];
+        if (modals.length > 0 && modals[modals.length - 1] !== panel) return;
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !panel) return;
+      const nodes = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
+        (el) => !el.closest('[hidden]'),
+      );
+      if (nodes.length === 0) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey) {
+        if (active === first || !panel.contains(active)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          last.focus({ preventScroll: true });
+        }
+      } else if (active === last || !panel.contains(active)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        first.focus({ preventScroll: true });
       }
     };
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
     };
   }, [open, onClose]);
 
@@ -130,6 +162,7 @@ export function GlobalMessageSearchDialog({
             ownNodeIdsByProtocol: {
               meshtastic: ownNodeIdsByProtocol?.meshtastic,
               meshcore: ownNodeIdsByProtocol?.meshcore,
+              meshcom: ownNodeIdsByProtocol?.meshcom,
             },
             ownReticulumHashes,
           },
@@ -137,10 +170,14 @@ export function GlobalMessageSearchDialog({
             searchMessages: api.searchMessages.bind(api),
             searchMeshcoreMessages: api.searchMeshcoreMessages.bind(api),
             searchReticulumMessages: api.searchReticulumMessages.bind(api),
+            ...(typeof api.getMeshcomMessages === 'function'
+              ? { getMeshcomMessages: api.getMeshcomMessages.bind(api) }
+              : {}),
           },
           meshtasticIdentityId,
           meshcoreIdentityId,
           reticulumIdentityId,
+          meshcomIdentityId,
           enabledProtocols,
           limitPerProtocol: GLOBAL_MESSAGE_SEARCH_LIMIT,
         });
@@ -163,6 +200,7 @@ export function GlobalMessageSearchDialog({
       ownReticulumHashes,
       protocol,
       reticulumIdentityId,
+      meshcomIdentityId,
       meshtasticIdentityId,
       meshcoreIdentityId,
       senderQuery,
@@ -197,6 +235,7 @@ export function GlobalMessageSearchDialog({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

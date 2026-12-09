@@ -17,7 +17,7 @@ import {
   PANEL_CONTENT_ANCHORS,
 } from './panelAnchors';
 
-type Protocol = 'meshtastic' | 'meshcore' | 'reticulum';
+type Protocol = 'meshtastic' | 'meshcore' | 'reticulum' | 'meshcom';
 
 interface MatrixTab {
   label: string;
@@ -171,6 +171,49 @@ const EXPECTED_MATRIX: Record<Protocol, { radio: string; sections: MatrixSection
       { id: 'app', tabs: [] },
     ],
   },
+  meshcom: {
+    radio: 'Switch to MeshCom',
+    sections: [
+      {
+        id: 'chat',
+        tabs: [
+          { label: 'Chat', slot: 'Chat' },
+          { label: 'Friends', slot: 'Friends' },
+        ],
+      },
+      {
+        id: 'network',
+        tabs: [
+          { label: 'Contacts', slot: 'Nodes' },
+          { label: 'Contact Cards', slot: 'TeamContacts' },
+          { label: 'Team Roster', slot: 'TeamRoster' },
+          { label: 'TAK', slot: 'TAK' },
+          { label: 'Broadcasts', slot: 'ScheduledBroadcasts' },
+        ],
+      },
+      { id: 'map', tabs: [] },
+      {
+        id: 'monitor',
+        tabs: [
+          { label: 'Diagnostics', slot: 'Diagnostics' },
+          { label: 'Stats', slot: 'Stats' },
+          { label: 'Sniffer', slot: 'Sniffer' },
+          { label: 'RF', slot: 'RF' },
+          { label: 'Graph', slot: 'Graph' },
+        ],
+      },
+      {
+        id: 'device',
+        tabs: [
+          { label: 'Connection', slot: 'Connection' },
+          { label: 'Radio', slot: 'Radio' },
+          { label: 'Telemetry', slot: 'Telemetry' },
+        ],
+      },
+      { id: 'incident', tabs: [] },
+      { id: 'app', tabs: [] },
+    ],
+  },
 };
 
 /** Single-panel sections label their panel from the section heading. */
@@ -224,8 +267,25 @@ async function assertPanel(
   expect(launched.crashed).toBe(false);
 }
 
+async function enableMeshcomIfHidden(page: Page): Promise<void> {
+  const switcher = page.getByRole('radiogroup', { name: 'Protocol switcher' });
+  const meshcomRadio = switcher.getByRole('radio', { name: 'Switch to MeshCom' });
+  if (await meshcomRadio.isVisible()) return;
+  await openSectionById(page, 'app');
+  await page.locator('summary', { hasText: 'Protocols' }).click();
+  await page.locator('#protocol-enabled-meshcom').click();
+  const confirm = page.getByRole('alertdialog').getByRole('button', { name: 'I understand' });
+  if (await confirm.isVisible()) {
+    await confirm.click();
+  }
+  await expect(meshcomRadio).toBeVisible({ timeout: 10_000 });
+}
+
 async function walkProtocol(launched: LaunchedApp, protocol: Protocol): Promise<string[]> {
   const { page } = launched;
+  if (protocol === 'meshcom') {
+    await enableMeshcomIfHidden(page);
+  }
   const matrix = EXPECTED_MATRIX[protocol];
   const switcher = page.getByRole('radiogroup', { name: 'Protocol switcher' });
   await switcher.getByRole('radio', { name: matrix.radio }).click();
@@ -306,7 +366,7 @@ test.describe('panel matrix', () => {
     );
   });
 
-  for (const protocol of ['meshtastic', 'meshcore', 'reticulum'] as const) {
+  for (const protocol of ['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const) {
     test(`every ${protocol} panel mounts`, async () => {
       test.setTimeout(180_000);
       launched = await launchApp();

@@ -278,4 +278,20 @@ describe('ProtocolSwitcher', () => {
       'true',
     );
   });
+
+  it('wraps cleanly in horizontal orientation (phone More sheet at 150% scale) with zero axe violations', async () => {
+    const { container } = render(
+      <ProtocolSwitcher
+        orientation="horizontal"
+        protocol="meshcom"
+        unreadByProtocol={{ meshtastic: 1, meshcore: 2, reticulum: 0, meshcom: 0 }}
+        onProtocolChange={() => {}}
+      />,
+    );
+    const group = screen.getByRole('radiogroup', { name: 'Protocol switcher' });
+    expect(group.className).toContain('flex-wrap');
+    expect(group.className).toContain('max-w-full');
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });

@@ -23,7 +23,6 @@
     "mqttError": "MQTT-fout",
     "mqttDisconnected": "MQTT-verbinding verbroken",
     "footerSlogan": "Voor iedereen, overal. Sluit je bij ons aan:",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | {{messageCount}} berichten",
     "deviceStatus": {
       "disconnected": "Verbinding verbroken",
       "connecting": "Verbinden",
@@ -63,7 +62,9 @@
     "credentialIdentity": "MeshCore-identiteit",
     "credentialProfiles": "Opgeslagen MQTT-profielwachtwoorden",
     "credentialRoom": "MeshCore-ruimte {{node}}",
-    "credentialRepeater": "MeshCore-repeater {{node}}"
+    "credentialRepeater": "MeshCore-repeater {{node}}",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | {{count}} bericht",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | {{count}} berichten"
   },
   "appPanel": {
     "failedSaveRetention": "Kan de instelling voor het bewaren van berichten niet opslaan.",
@@ -4712,7 +4713,9 @@
     "packets_one": "{{count}} pakket",
     "packets_other": "{{count}} pakketten",
     "other": "Ander",
-    "noSenderId": "Geen afzender-ID in onbewerkt frame"
+    "noSenderId": "Geen afzender-ID in onbewerkt frame",
+    "sourceFilterAria": "Filter pakketten op bron",
+    "packetTypeFilterAria": "Filter pakketten op type"
   },
   "peerDetailModal": {
     "networkSection": "Netwerk",

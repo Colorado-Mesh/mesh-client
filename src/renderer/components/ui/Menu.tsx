@@ -166,10 +166,21 @@ export function Menu({
       if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
       followAnchor();
     };
+    // Capture Escape before underlying modal keydown listeners so closing a menu inside a modal
+    // never dismisses the parent dialog underneath.
+    const onKeyDownCapture = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      onClose();
+      anchorRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDownCapture, true);
     document.addEventListener('mousedown', onPointerDown);
     window.addEventListener('resize', onDismiss);
     window.addEventListener('scroll', onScroll, true);
     return () => {
+      document.removeEventListener('keydown', onKeyDownCapture, true);
       document.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('resize', onDismiss);
       window.removeEventListener('scroll', onScroll, true);
@@ -192,8 +203,10 @@ export function Menu({
     else if (e.key === 'Home') next = 0;
     else if (e.key === 'End') next = buttons.length - 1;
     else if (e.key === 'Escape') {
+      if (e.defaultPrevented) return;
       e.preventDefault();
       e.stopPropagation();
+      e.nativeEvent.stopImmediatePropagation();
       closeAndRefocus();
       return;
     } else if (e.key === 'Tab') {
@@ -250,6 +263,7 @@ export function Menu({
       ref={menuRef}
       id={id}
       role="menu"
+      data-popup-menu-open=""
       aria-label={ariaLabel}
       tabIndex={-1}
       onKeyDown={handleKeyDown}

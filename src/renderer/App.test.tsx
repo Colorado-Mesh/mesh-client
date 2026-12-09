@@ -2041,9 +2041,65 @@ describe('App accessibility', () => {
 
     const backToTop = screen.getByRole('button', { name: 'Back to top' });
     expect(backToTop).toBeInTheDocument();
+    expect(backToTop).toHaveClass('bg-brand-green', 'text-app-bg', 'z-20');
 
     fireEvent.click(backToTop);
     expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+  });
+
+  it('hides back-to-top while an aria-modal dialog is open and blocks Ctrl+Shift+F/U over keyboard-owner or blocking modals', async () => {
+    renderApp();
+
+    const mainContent = document.querySelector('.flex-1.flex-col.overflow-hidden')!;
+    const scrollContainer = mainContent.querySelector('.overflow-auto')!;
+    Object.defineProperty(scrollContainer, 'scrollTop', { value: 260, writable: true });
+    fireEvent.scroll(scrollContainer);
+    expect(screen.getByRole('button', { name: 'Back to top' })).toBeInTheDocument();
+
+    const modal = document.createElement('div');
+    modal.setAttribute('aria-modal', 'true');
+    document.body.appendChild(modal);
+    try {
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Back to top' })).toBeNull();
+      });
+
+      const blockedSearch = new KeyboardEvent('keydown', {
+        key: 'F',
+        ctrlKey: true,
+        shiftKey: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(blockedSearch);
+      expect(blockedSearch.defaultPrevented).toBe(false);
+
+      const blockedInbox = new KeyboardEvent('keydown', {
+        key: 'U',
+        ctrlKey: true,
+        shiftKey: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(blockedInbox);
+      expect(blockedInbox.defaultPrevented).toBe(false);
+    } finally {
+      modal.remove();
+    }
+
+    const owner = document.createElement('div');
+    owner.setAttribute('data-keyboard-owner', '');
+    document.body.appendChild(owner);
+    try {
+      const blockedByOwner = new KeyboardEvent('keydown', {
+        key: 'F',
+        ctrlKey: true,
+        shiftKey: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(blockedByOwner);
+      expect(blockedByOwner.defaultPrevented).toBe(false);
+    } finally {
+      owner.remove();
+    }
   });
 
   it('keeps rail Chat unread badge when visible again while Chat is already active', async () => {

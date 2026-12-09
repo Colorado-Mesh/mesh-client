@@ -7,8 +7,12 @@ import type {
 // AppPanel renders some blocks per protocol; these mirror those blocks with capability flags.
 const hasNodeDbRetention = (ctx: SettingsSearchContext) => ctx.capabilities.hasNodeDbReset;
 const hasContactRetention = (ctx: SettingsSearchContext) =>
-  ctx.capabilities.nodeListTabUsesContactsLabel;
+  ctx.capabilities.hasCompanionContactManagementConfig;
 const hasMeshcomMessageRetention = (ctx: SettingsSearchContext) =>
+  ctx.capabilities.hasMeshcomDeviceCommands;
+const hasLoraNodeDangerActions = (ctx: SettingsSearchContext) =>
+  ctx.capabilities.hasNodeDbReset ||
+  ctx.capabilities.hasCompanionContactManagementConfig ||
   ctx.capabilities.hasMeshcomDeviceCommands;
 const hasDestinationRetention = (ctx: SettingsSearchContext) =>
   ctx.capabilities.hasReticulumPeersList;
@@ -30,7 +34,7 @@ const appEntries: readonly SettingSearchEntry[] = [
     id: 'app.protocols.enabled',
     slot: 'App',
     labelKey: 'appPanel.protocolsSection',
-    keywords: ['meshtastic', 'meshcore', 'reticulum', 'enable', 'hide', 'protocol'],
+    keywords: ['meshtastic', 'meshcore', 'reticulum', 'meshcom', 'enable', 'hide', 'protocol'],
   },
   {
     id: 'app.logPanel.showLogPanel',
@@ -112,7 +116,7 @@ const appEntries: readonly SettingSearchEntry[] = [
     slot: 'App',
     labelKey: 'appPanel.coordinateFormat',
     sectionKey: 'appPanel.gpsSection',
-    keywords: ['mgrs', 'decimal', 'latitude', 'longitude', 'coordinates'],
+    keywords: ['mgrs', 'decimal', 'latitude', 'longitude', 'coordinates', 'elevation'],
   },
   {
     id: 'app.gps.refreshNow',
@@ -120,6 +124,27 @@ const appEntries: readonly SettingSearchEntry[] = [
     labelKey: 'appPanel.gpsRefreshNow',
     sectionKey: 'appPanel.gpsSection',
     keywords: ['gps', 'location'],
+  },
+  {
+    id: 'app.mapFilter.section',
+    slot: 'App',
+    labelKey: 'appPanel.mapFilterSection',
+    keywords: [
+      'map',
+      'overlay',
+      'overlays',
+      'layers',
+      'kml',
+      'kmz',
+      'geojson',
+      'offline maps',
+      'wardrive',
+      'elevation',
+      'terrain',
+      'site planner',
+      'filter',
+      'distance',
+    ],
   },
   {
     id: 'app.mapFilter.distantNodes',
@@ -147,7 +172,7 @@ const appEntries: readonly SettingSearchEntry[] = [
     slot: 'App',
     labelKey: 'appPanel.showMovementPaths',
     sectionKey: 'appPanel.mapFilterSection',
-    keywords: ['trail', 'track', 'map', 'history'],
+    keywords: ['trail', 'track', 'map', 'history', 'overlay', 'wardrive'],
   },
   {
     id: 'app.mapFilter.historyWindow',
@@ -766,6 +791,7 @@ const appEntries: readonly SettingSearchEntry[] = [
     labelKey: 'appPanel.clearGpsData',
     sectionKey: DANGER,
     keywords: ['gps', 'location', 'delete'],
+    visible: hasNodeDbRetention,
   },
   {
     id: 'app.danger.clearPositionHistory',
@@ -787,6 +813,7 @@ const appEntries: readonly SettingSearchEntry[] = [
     labelKey: 'appPanel.deleteOldNodes',
     sectionKey: DANGER,
     keywords: ['prune', 'delete', 'cleanup'],
+    visible: hasNodeDbRetention,
   },
   {
     id: 'app.danger.pruneMqttOnlyNodes',
@@ -794,6 +821,7 @@ const appEntries: readonly SettingSearchEntry[] = [
     labelKey: 'appPanel.pruneMqttOnlyNodes',
     sectionKey: DANGER,
     keywords: ['mqtt', 'delete', 'cleanup'],
+    visible: hasNodeDbRetention,
   },
   {
     id: 'app.danger.pruneUnnamedNodes',
@@ -801,6 +829,7 @@ const appEntries: readonly SettingSearchEntry[] = [
     labelKey: 'appPanel.pruneUnnamedNodes',
     sectionKey: DANGER,
     keywords: ['unnamed', 'delete', 'cleanup'],
+    visible: hasNodeDbRetention,
   },
   {
     id: 'app.danger.pruneNoFixNodes',
@@ -808,6 +837,7 @@ const appEntries: readonly SettingSearchEntry[] = [
     labelKey: 'appPanel.pruneNoFixNodesTitle',
     sectionKey: DANGER,
     keywords: ['gps', 'delete', 'cleanup'],
+    visible: hasNodeDbRetention,
   },
   {
     id: 'app.danger.pruneDistantNodes',
@@ -815,6 +845,7 @@ const appEntries: readonly SettingSearchEntry[] = [
     labelKey: 'appPanel.pruneDistantNodesTitle',
     sectionKey: DANGER,
     keywords: ['distance', 'delete', 'cleanup'],
+    visible: hasNodeDbRetention,
   },
   {
     id: 'app.danger.pruneOfflineNodes',
@@ -822,6 +853,7 @@ const appEntries: readonly SettingSearchEntry[] = [
     labelKey: 'appPanel.pruneOfflineNodesTitle',
     sectionKey: DANGER,
     keywords: ['offline', 'delete', 'cleanup'],
+    visible: hasNodeDbRetention,
   },
   {
     id: 'app.danger.clearAllNodes',
@@ -829,6 +861,7 @@ const appEntries: readonly SettingSearchEntry[] = [
     labelKey: 'appPanel.clearAllNodesButton',
     sectionKey: DANGER,
     keywords: ['delete', 'wipe', 'nodes'],
+    visible: hasLoraNodeDangerActions,
   },
   {
     id: 'app.danger.deleteContactsWithoutPubkeys',

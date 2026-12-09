@@ -10,13 +10,13 @@ const hasLoraConnection = (ctx: SettingsSearchContext) =>
 const hasMqtt = (ctx: SettingsSearchContext) => ctx.capabilities.hasMqttConnectionPanel;
 const hasMeshtasticMqtt = (ctx: SettingsSearchContext) => ctx.capabilities.hasMqttHybrid;
 const hasMeshcoreMqtt = (ctx: SettingsSearchContext) =>
-  ctx.capabilities.protocol === 'meshcore' && ctx.capabilities.hasMqttConnectionPanel;
+  ctx.capabilities.hasCompanionContactManagementConfig && ctx.capabilities.hasMqttConnectionPanel;
 const hasMeshcomMqtt = (ctx: SettingsSearchContext) =>
-  ctx.capabilities.protocol === 'meshcom' && ctx.capabilities.hasMqttConnectionPanel;
+  ctx.capabilities.hasMeshcomDeviceCommands && ctx.capabilities.hasMqttConnectionPanel;
 // HTTP/TCP host fields: Meshtastic nodes on Wi-Fi vs MeshCore companion TCP.
 const hasNetworkNodeAddress = (ctx: SettingsSearchContext) => ctx.capabilities.hasWifiConfig;
 const hasCompanionTcpHost = (ctx: SettingsSearchContext) =>
-  hasLoraConnection(ctx) && !ctx.capabilities.hasWifiConfig;
+  hasLoraConnection(ctx) && ctx.capabilities.hasCompanionContactManagementConfig;
 const hasMeshcomHost = (ctx: SettingsSearchContext) =>
   hasLoraConnection(ctx) && ctx.capabilities.hasMeshcomDeviceCommands;
 

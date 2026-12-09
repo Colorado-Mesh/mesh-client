@@ -271,13 +271,11 @@ jobs:
           grep -q 'mesh-client: missing' <<<"$out" && exit 1
           grep -qi 'No usable sandbox' <<<"$out" && exit 1
           grep -qi 'zypak-wrapper: line' <<<"$out" && exit 1
-          # 124 = timeout (app stayed alive long enough); other exits may occur on teardown
-          if [ "$code" -eq 124 ]; then
-            exit 0
-          fi
-          # Immediate wrapper/zypak failure usually exits in under 2s with code 1
-          if [ "$code" -eq 1 ] && [ "$(printf '%s' "$out" | wc -c)" -lt 200 ]; then
-            echo "Flatpak launch failed immediately (exit $code)" >&2
+          # 124 = timeout (app stayed alive for the full 20s smoke window).
+          # Any other exit code (including 0 from an early exit, 1, or signal deaths like 139)
+          # indicates the app failed to stay running and must fail closed.
+          if [ "$code" -ne 124 ]; then
+            echo "Flatpak smoke test failed: process exited early (exit $code)" >&2
             exit 1
           fi
 

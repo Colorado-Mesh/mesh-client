@@ -4,6 +4,7 @@ import {
   filterGlobalMessageSearchHits,
   findMessageIndexForFocus,
   type GlobalMessageSearchHit,
+  normalizeMeshcomSearchRow,
   normalizeMeshcoreSearchRow,
   normalizeMeshtasticSearchRow,
   normalizeReticulumSearchRow,
@@ -14,7 +15,9 @@ import {
   chatMessageFromSearchHit,
   isGlobalMessageSearchShortcut,
 } from './globalMessageSearchChatRow';
+import { callsignToNodeId } from './meshcom/meshcomCallsign';
 import { reticulumHashToNodeId } from './reticulum/destHash';
+import { REGISTERED_MESH_PROTOCOLS } from './types';
 
 describe('normalize*SearchRow', () => {
   it('maps Meshtastic channel vs DM', () => {
@@ -128,6 +131,64 @@ describe('normalize*SearchRow', () => {
         ownReticulumHashes: own,
       }),
     ).toEqual([outbound]);
+  });
+
+  it('maps MeshCom ALL, group, and DM rows with own callsign direction resolution', () => {
+    const ownId = callsignToNodeId('KD0ABC-1');
+    const peerId = callsignToNodeId('OE1XYZ-2');
+    const own = new Set([ownId]);
+
+    const allRow = normalizeMeshcomSearchRow(
+      { id: 10, from_call: 'OE1XYZ-2', to_call_or_group: '*', text: 'hello all', timestamp: 100 },
+      own,
+    );
+    expect(allRow.protocol).toBe('meshcom');
+    expect(allRow.channel).toBe(0);
+    expect(allRow.dmPeer).toBeNull();
+
+    const grpRow = normalizeMeshcomSearchRow(
+      {
+        id: 11,
+        from_call: 'OE1XYZ-2',
+        to_call_or_group: '42',
+        channel_idx: 42,
+        text: 'group ping',
+        timestamp: 200,
+      },
+      own,
+    );
+    expect(grpRow.channel).toBe(42);
+    expect(grpRow.dmPeer).toBeNull();
+
+    const outboundDm = normalizeMeshcomSearchRow(
+      {
+        id: 12,
+        from_call: 'KD0ABC-1',
+        to_call_or_group: 'OE1XYZ-2',
+        channel_idx: -1,
+        text: 'direct out',
+        timestamp: 300,
+      },
+      own,
+    );
+    expect(outboundDm.channel).toBeNull();
+    expect(outboundDm.dmPeer).toBe(peerId);
+    expect(outboundDm.toNode).toBe(peerId);
+
+    const inboundDm = normalizeMeshcomSearchRow(
+      {
+        id: 13,
+        from_call: 'OE1XYZ-2',
+        to_call_or_group: 'KD0ABC-1',
+        channel_idx: -1,
+        text: 'direct in',
+        timestamp: 400,
+      },
+      own,
+    );
+    expect(inboundDm.channel).toBeNull();
+    expect(inboundDm.dmPeer).toBe(peerId);
+    expect(inboundDm.toNode).toBe(ownId);
   });
 });
 
@@ -444,6 +505,74 @@ describe('runGlobalMessageSearch', () => {
     });
     expect(api.searchReticulumMessages).not.toHaveBeenCalled();
   });
+
+  it.each([...REGISTERED_MESH_PROTOCOLS])(
+    'returns normalized hits for %s when filtering by that protocol or all',
+    async (proto) => {
+      const api = {
+        searchMessages: vi
+          .fn()
+          .mockResolvedValue([
+            { id: 1, sender_name: 'MT', payload: 'alpine beacon', channel: 0, timestamp: 10 },
+          ]),
+        searchMeshcoreMessages: vi
+          .fn()
+          .mockResolvedValue([
+            { id: 2, sender_name: 'MC', payload: 'alpine beacon', channel_idx: 0, timestamp: 20 },
+          ]),
+        searchReticulumMessages: vi.fn().mockResolvedValue([
+          {
+            id: 3,
+            sender_id: 'aa'.repeat(16),
+            sender_name: 'RN',
+            payload: 'alpine beacon',
+            timestamp: 30,
+          },
+        ]),
+        getMeshcomMessages: vi.fn().mockResolvedValue([
+          {
+            id: 4,
+            from_call: 'KD0ABC-1',
+            to_call_or_group: '*',
+            text: 'alpine beacon',
+            timestamp: 40,
+          },
+          {
+            id: 5,
+            from_call: 'KD0ABC-1',
+            to_call_or_group: '*',
+            text: 'unrelated noise',
+            timestamp: 41,
+          },
+        ]),
+      };
+
+      const singleHits = await runGlobalMessageSearch({
+        query: 'alpine',
+        filters: { protocol: proto },
+        api,
+        meshtasticIdentityId: 'mt-id',
+        meshcoreIdentityId: 'mc-id',
+        reticulumIdentityId: 'rn-id',
+        meshcomIdentityId: 'cm-id',
+        enabledProtocols: [...REGISTERED_MESH_PROTOCOLS],
+      });
+      expect(singleHits).toHaveLength(1);
+      expect(singleHits[0]?.protocol).toBe(proto);
+
+      const allHits = await runGlobalMessageSearch({
+        query: 'alpine',
+        filters: { protocol: 'all' },
+        api,
+        meshtasticIdentityId: 'mt-id',
+        meshcoreIdentityId: 'mc-id',
+        reticulumIdentityId: 'rn-id',
+        meshcomIdentityId: 'cm-id',
+        enabledProtocols: [...REGISTERED_MESH_PROTOCOLS],
+      });
+      expect(allHits.map((h) => h.protocol)).toContain(proto);
+    },
+  );
 });
 
 describe('findMessageIndexForFocus', () => {
@@ -458,6 +587,33 @@ describe('findMessageIndexForFocus', () => {
     );
     expect(findMessageIndexForFocus(messages, { timestamp: 10, packetId: 5 })).toBe(0);
     expect(findMessageIndexForFocus(messages, { timestamp: 30 })).toBe(2);
+  });
+
+  it('deduplicates focused MeshCore rows whose in-memory ChatMessage omits SQLite id', () => {
+    const hydratedMeshcoreRow = {
+      id: undefined,
+      storeId: 'mc-row-7',
+      sender_id: 42,
+      payload: 'repeater check-in',
+      timestamp: 5000,
+    };
+    const hit = normalizeMeshcoreSearchRow({
+      id: 77,
+      sender_id: 42,
+      sender_name: 'Repeater',
+      payload: 'repeater check-in',
+      channel_idx: 0,
+      timestamp: 5000,
+    });
+    const focus = {
+      timestamp: hit.timestamp,
+      dbId: hit.dbId,
+      packetId: hit.packetId,
+      focusRow: chatMessageFromSearchHit(hit),
+      protocol: 'meshcore' as const,
+    };
+    expect(findMessageIndexForFocus([hydratedMeshcoreRow], focus)).toBe(0);
+    expect(withFocusRowLoaded([hydratedMeshcoreRow], focus)).toHaveLength(1);
   });
 });
 

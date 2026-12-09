@@ -505,5 +505,15 @@ describe('PanelLauncher', () => {
       hydrateAxeThemeColors(container);
       expect(await axe(container)).toHaveNoViolations();
     });
+
+    it.each(['overlay', 'wardrive', 'elevation'])(
+      'surfaces Map panel when searching for "%s"',
+      async (query) => {
+        const user = userEvent.setup();
+        renderWithSettings();
+        await user.type(searchInput(), query);
+        expect(screen.getByRole('button', { name: 'Map' })).toBeInTheDocument();
+      },
+    );
   });
 });

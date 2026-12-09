@@ -166,4 +166,43 @@ describe('DeviceBackupRestoreWizard', () => {
     });
     expect(screen.getByText(/Identity keys restored/i)).toBeInTheDocument();
   });
+
+  it('keeps wizard open and traps Tab inside nested ConfirmModal on Escape/Tab', async () => {
+    const user = userEvent.setup();
+    render(
+      <DeviceBackupRestoreWizard
+        mode="backup"
+        protocol="meshtastic"
+        disabled={false}
+        safeStorageAvailable
+        localNodeKey={0x42}
+        localNodeLabel="Test Node"
+        canBackup
+        defaultFileName="backup.mesh-backup.json"
+        onMeshtasticBackup={vi.fn()}
+        onMeshcoreBackup={vi.fn()}
+        onMeshtasticRestore={vi.fn()}
+        onMeshcoreRestore={vi.fn()}
+        onExportDeviceBackup={vi.fn()}
+        onImportDeviceBackup={vi.fn()}
+        addToast={addToast}
+        onClose={onClose}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Skip keys' }));
+    const confirmDialog = screen.getByRole('alertdialog');
+    expect(confirmDialog).toBeInTheDocument();
+
+    // Tab stays inside nested ConfirmModal instead of jumping back into wizard controls underneath.
+    await user.tab();
+    expect(confirmDialog.contains(document.activeElement)).toBe(true);
+
+    // Escape closes ONLY the nested ConfirmModal, never the parent wizard.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Backup this radio' })).toBeInTheDocument();
+  });
 });

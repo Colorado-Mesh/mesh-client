@@ -23,7 +23,6 @@
     "mqttError": "Erreur MQTT",
     "mqttDisconnected": "MQTT déconnecté",
     "footerSlogan": "Pour tout le monde, partout. Rejoignez-nous :",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | Messages {{messageCount}}",
     "deviceStatus": {
       "disconnected": "Déconnecté",
       "connecting": "Connecter",
@@ -63,7 +62,9 @@
     "credentialIdentity": "Identité MeshCore",
     "credentialProfiles": "Mots de passe des profils MQTT enregistrés",
     "credentialRoom": "Salon MeshCore {{node}}",
-    "credentialRepeater": "Répéteur MeshCore {{node}}"
+    "credentialRepeater": "Répéteur MeshCore {{node}}",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | {{count}} message",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | {{count}} messages"
   },
   "appPanel": {
     "failedSaveRetention": "Impossible d'enregistrer le paramètre de rétention des messages.",
@@ -4712,7 +4713,9 @@
     "packets_one": "Paquet {{count}}",
     "packets_other": "Paquets {{count}}",
     "other": "Autre",
-    "noSenderId": "Aucun identifiant d'expéditeur dans le cadre brut"
+    "noSenderId": "Aucun identifiant d'expéditeur dans le cadre brut",
+    "sourceFilterAria": "Filtrer les paquets par source",
+    "packetTypeFilterAria": "Filtrer les paquets par type"
   },
   "peerDetailModal": {
     "networkSection": "Réseau",

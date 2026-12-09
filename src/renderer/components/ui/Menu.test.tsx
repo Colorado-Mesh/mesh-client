@@ -421,4 +421,31 @@ describe('LabeledMenuButton', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+
+  it('consumes Escape in capture phase so a parent modal listener underneath does not fire', async () => {
+    const user = userEvent.setup();
+    const parentEscape = vi.fn();
+    const onParentKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') parentEscape();
+    };
+    document.addEventListener('keydown', onParentKey);
+    try {
+      render(
+        <MenuButton
+          aria-label="More actions"
+          icon={<span aria-hidden="true">...</span>}
+          menuLabel="Actions"
+          entries={[{ id: 'a', label: 'Action A', onSelect: vi.fn() }]}
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(parentEscape).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', onParentKey);
+    }
+  });
 });

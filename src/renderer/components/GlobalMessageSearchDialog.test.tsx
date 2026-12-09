@@ -1,9 +1,11 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
 
 import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
 import {
+  OFFLINE_MESHCOM_IDENTITY_ID,
   OFFLINE_MESHCORE_IDENTITY_ID,
   OFFLINE_MESHTASTIC_IDENTITY_ID,
 } from '@/renderer/lib/offlineProtocolIdentities';
@@ -67,6 +69,53 @@ describe('GlobalMessageSearchDialog', () => {
         channel: 0,
       }),
       'hello',
+    );
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('searches MeshCom messages when MeshCom is selected and passes axe', async () => {
+    const user = userEvent.setup();
+    const onSelectHit = vi.fn();
+    const onClose = vi.fn();
+    vi.mocked(window.electronAPI.db.getMeshcomMessages).mockResolvedValue([
+      {
+        id: 19,
+        from_call: 'OE1XYZ-1',
+        to_call_or_group: '42',
+        channel_idx: 42,
+        text: 'meshcom alpine test',
+        timestamp: 1_700_000_000_500,
+      },
+    ]);
+
+    const { container } = render(
+      <GlobalMessageSearchDialog
+        open
+        onClose={onClose}
+        enabledProtocols={['meshtastic', 'meshcore', 'reticulum', 'meshcom']}
+        meshtasticIdentityId={OFFLINE_MESHTASTIC_IDENTITY_ID}
+        meshcoreIdentityId={OFFLINE_MESHCORE_IDENTITY_ID}
+        reticulumIdentityId="id-1"
+        meshcomIdentityId={OFFLINE_MESHCOM_IDENTITY_ID}
+        onSelectHit={onSelectHit}
+      />,
+    );
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Protocol' }), 'meshcom');
+    await user.type(screen.getByLabelText('Search messages across protocols…'), 'alpine');
+
+    expect(await screen.findByText('meshcom alpine test')).toBeInTheDocument();
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByText('meshcom alpine test'));
+    expect(onSelectHit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        protocol: 'meshcom',
+        payload: 'meshcom alpine test',
+        channel: 42,
+      }),
+      'alpine',
     );
     expect(onClose).toHaveBeenCalled();
   });

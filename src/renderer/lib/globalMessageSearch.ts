@@ -2,6 +2,13 @@ import type { MeshProtocol } from '@/shared/meshProtocol';
 
 import { chatReceivedAtMs, compareChatReceiveOrder } from './chatReceiveOrder';
 import type { GlobalMessageSearchHit, PendingMessageFocus } from './globalMessageSearchTypes';
+import { registerMeshcomCallsign } from './meshcom/meshcomCallRegistry';
+import {
+  callsignToNodeId,
+  isMeshcomLegacyBroadcastPlaceholder,
+  normalizeMeshcomCallsign,
+} from './meshcom/meshcomCallsign';
+import { isMeshcomGroupDest, resolveMeshcomDestination } from './meshcom/meshcomChannel';
 
 export type { GlobalMessageSearchHit, PendingMessageFocus } from './globalMessageSearchTypes';
 
@@ -67,6 +74,21 @@ export interface ReticulumSearchRow {
   received_at?: number | null;
   to_hash?: string | null;
   message_hash?: string | null;
+}
+
+export interface MeshcomSearchRow {
+  id?: number;
+  msg_id?: string | null;
+  from_call?: string | null;
+  sender_name?: string | null;
+  sender_id?: number | null;
+  to_call_or_group?: string | null;
+  to_node?: number | null;
+  text?: string | null;
+  payload?: string | null;
+  channel_idx?: number | null;
+  timestamp?: number | null;
+  received_at?: number | null;
 }
 
 /** The saved arrival time, when the row has one. */
@@ -176,6 +198,75 @@ export function normalizeReticulumSearchRow(
   };
 }
 
+function resolveMeshcomRowDest(
+  toCallOrGroup: string,
+  channelIdx: number | null,
+  explicitToNode: number | null,
+): { isDm: boolean; channel: number | null; toNode: number | null } {
+  const raw = toCallOrGroup.trim().replace(/^#/, '');
+  if (!raw) {
+    const isDm = channelIdx === -1 && explicitToNode != null && explicitToNode > 0;
+    return isDm
+      ? { isDm: true, channel: null, toNode: explicitToNode }
+      : { isDm: false, channel: channelIdx ?? 0, toNode: null };
+  }
+  if (raw === '*' || isMeshcomLegacyBroadcastPlaceholder(raw)) {
+    return { isDm: false, channel: channelIdx ?? 0, toNode: null };
+  }
+  if (isMeshcomGroupDest(raw)) {
+    const groupId = Number.parseInt(raw, 10);
+    return {
+      isDm: false,
+      channel: channelIdx != null && channelIdx > 0 ? channelIdx : groupId,
+      toNode: null,
+    };
+  }
+  const dest = resolveMeshcomDestination(raw);
+  if (dest.channelIndex !== -1 || dest.toNodeId <= 0) {
+    return { isDm: false, channel: channelIdx ?? dest.channelIndex, toNode: null };
+  }
+  if (channelIdx != null && channelIdx >= 0) {
+    return { isDm: false, channel: channelIdx, toNode: null };
+  }
+  const peerCall = normalizeMeshcomCallsign(raw);
+  if (peerCall && !isMeshcomLegacyBroadcastPlaceholder(peerCall) && !isMeshcomGroupDest(peerCall)) {
+    registerMeshcomCallsign(peerCall);
+  }
+  return { isDm: true, channel: null, toNode: dest.toNodeId };
+}
+
+export function normalizeMeshcomSearchRow(
+  row: MeshcomSearchRow,
+  ownNodeIds?: ReadonlySet<number>,
+): GlobalMessageSearchHit {
+  const fromCall = asString(row.from_call ?? row.sender_name).trim();
+  if (fromCall && !isMeshcomLegacyBroadcastPlaceholder(fromCall)) {
+    registerMeshcomCallsign(fromCall);
+  }
+  const senderId = asNumber(row.sender_id) ?? (fromCall ? callsignToNodeId(fromCall) : null);
+  const channelIdx = asNumber(row.channel_idx);
+  const { isDm, channel, toNode } = resolveMeshcomRowDest(
+    asString(row.to_call_or_group),
+    channelIdx,
+    asNumber(row.to_node),
+  );
+  return {
+    protocol: 'meshcom',
+    dbId: asNumber(row.id),
+    timestamp: asNumber(row.timestamp) ?? 0,
+    ...arrivalOf(row),
+    senderId,
+    senderName: fromCall,
+    payload: asString(row.text ?? row.payload),
+    channel,
+    dmPeer: isDm ? resolveLoRaDmPeer(senderId, toNode, ownNodeIds) : null,
+    toNode: isDm ? toNode : null,
+    reticulumPeerHash: null,
+    reticulumMessageHash: null,
+    packetId: null,
+  };
+}
+
 function matchesSender(hit: GlobalMessageSearchHit, senderQuery: string | undefined): boolean {
   const q = senderQuery?.trim().toLowerCase();
   if (!q) return true;
@@ -254,7 +345,16 @@ export interface GlobalMessageSearchApi {
     query: string,
     limit?: number,
   ) => Promise<unknown[]>;
+  searchMeshcomMessages?: (identityId: string, query: string, limit?: number) => Promise<unknown[]>;
+  getMeshcomMessages?: (
+    identityId?: string,
+    channelIdx?: number,
+    limit?: number,
+  ) => Promise<unknown[]>;
 }
+
+/** Max MeshCom SQLite rows scanned when falling back to `db:getMeshcomMessages`. */
+const MESHCOM_SEARCH_SCAN_LIMIT = 2000;
 
 /**
  * Run FTS across enabled protocols and return filtered hits, newest arrival first.
@@ -266,6 +366,7 @@ export async function runGlobalMessageSearch(opts: {
   meshtasticIdentityId?: string | null;
   meshcoreIdentityId?: string | null;
   reticulumIdentityId?: string | null;
+  meshcomIdentityId?: string | null;
   enabledProtocols: readonly MeshProtocol[];
   limitPerProtocol?: number;
 }): Promise<GlobalMessageSearchHit[]> {
@@ -307,18 +408,50 @@ export async function runGlobalMessageSearch(opts: {
         ),
     );
   }
+  if (want('meshcom') && opts.meshcomIdentityId) {
+    const own = opts.filters.ownNodeIdsByProtocol?.meshcom;
+    if (opts.api.searchMeshcomMessages) {
+      tasks.push(
+        opts.api
+          .searchMeshcomMessages(opts.meshcomIdentityId, q, limit)
+          .then((rows) =>
+            (rows as MeshcomSearchRow[]).map((row) => normalizeMeshcomSearchRow(row, own)),
+          ),
+      );
+    } else if (opts.api.getMeshcomMessages) {
+      const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+      tasks.push(
+        opts.api
+          .getMeshcomMessages(opts.meshcomIdentityId, undefined, MESHCOM_SEARCH_SCAN_LIMIT)
+          .then((rows) => {
+            const matched = (rows as MeshcomSearchRow[])
+              .filter((row) => {
+                const haystack =
+                  `${asString(row.text ?? row.payload)} ${asString(row.from_call ?? row.sender_name)}`.toLowerCase();
+                return tokens.every((tok) => haystack.includes(tok));
+              })
+              .map((row) => normalizeMeshcomSearchRow(row, own));
+            matched.sort((a, b) => compareChatReceiveOrder(b, a));
+            return matched.slice(0, limit);
+          }),
+      );
+    }
+  }
 
   const nested = await Promise.all(tasks);
   const merged = nested.flat();
   const filtered = filterGlobalMessageSearchHits(merged, opts.filters);
   filtered.sort((a, b) => compareChatReceiveOrder(b, a));
-  return filtered.slice(0, limit * 3);
+  return filtered.slice(0, limit * 4);
 }
 
 /** Prepend nothing: append the focus row only when the thread does not already contain it. */
 export function withFocusRowLoaded<
   T extends {
     id?: number;
+    storeId?: string;
+    sender_id?: number;
+    payload?: string;
     timestamp: number;
     packetId?: number;
     reticulum_message_hash?: string;
@@ -332,6 +465,9 @@ export function withFocusRowLoaded<
 export function findMessageIndexForFocus(
   messages: readonly {
     id?: number;
+    storeId?: string;
+    sender_id?: number;
+    payload?: string;
     timestamp: number;
     packetId?: number;
     reticulum_message_hash?: string;
@@ -352,6 +488,32 @@ export function findMessageIndexForFocus(
   if (focus.dbId != null) {
     for (let i = 0; i < messages.length; i++) {
       if (messages[i].id === focus.dbId) return i;
+    }
+  }
+  const focusRow = focus.focusRow;
+  if (focusRow) {
+    // MeshCore hydrated rows omit SQLite `id` (`storeRecordAdapters`), so `focus.dbId` never
+    // equals `messages[i].id === undefined`. Match by storeId or (timestamp, sender_id, payload)
+    // only against rows without a conflicting stable id so jumping focuses in place without duplicating.
+    for (let i = 0; i < messages.length; i++) {
+      const m = messages[i];
+      if (focus.dbId != null && m.id != null && m.id !== focus.dbId) continue;
+      if (focus.packetId != null && m.packetId != null && m.packetId !== focus.packetId) continue;
+      if (
+        focus.reticulumMessageHash &&
+        m.reticulum_message_hash &&
+        m.reticulum_message_hash.toLowerCase() !== focus.reticulumMessageHash.toLowerCase()
+      ) {
+        continue;
+      }
+      if (focusRow.storeId && m.storeId && m.storeId === focusRow.storeId) return i;
+      if (
+        m.timestamp === focus.timestamp &&
+        m.sender_id === focusRow.sender_id &&
+        m.payload === focusRow.payload
+      ) {
+        return i;
+      }
     }
   }
   const hasStableId =
