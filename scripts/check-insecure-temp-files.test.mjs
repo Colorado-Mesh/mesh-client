@@ -20,10 +20,9 @@ function runCheckOnSnippet(source) {
     const scriptsLibDir = path.join(scriptsDir, 'lib');
     fs.mkdirSync(scriptsLibDir, { recursive: true });
     fs.copyFileSync(CHECK, path.join(scriptsDir, 'check-insecure-temp-files.mjs'));
-    fs.copyFileSync(
-      path.join(__dirname, 'lib/path-under-root.mjs'),
-      path.join(scriptsLibDir, 'path-under-root.mjs'),
-    );
+    for (const libFile of ['path-under-root.mjs', 'scan-roots.mjs']) {
+      fs.copyFileSync(path.join(__dirname, 'lib', libFile), path.join(scriptsLibDir, libFile));
+    }
 
     return spawnSync(process.execPath, [path.join(scriptsDir, 'check-insecure-temp-files.mjs')], {
       cwd: fakeRoot,

@@ -1,0 +1,50 @@
+id: postmessage-origin-check
+snapshots:
+  "globalThis.addEventListener('message', (event) => {\n  handle(event.data);\n});\n":
+    labels:
+      - source: |-
+          globalThis.addEventListener('message', (event) => {
+            handle(event.data);
+          })
+        style: primary
+        start: 0
+        end: 76
+      - source: |-
+          (event) => {
+            handle(event.data);
+          }
+        style: secondary
+        start: 39
+        end: 75
+  "self.addEventListener('message', (event) => {\n  handle(event.data);\n});\n":
+    labels:
+      - source: |-
+          self.addEventListener('message', (event) => {
+            handle(event.data);
+          })
+        style: primary
+        start: 0
+        end: 70
+      - source: |-
+          (event) => {
+            handle(event.data);
+          }
+        style: secondary
+        start: 33
+        end: 69
+  "window.addEventListener('message', (event) => {\n  handle(event.data);\n});\n":
+    labels:
+      - source: |-
+          window.addEventListener('message', (event) => {
+            handle(event.data);
+          })
+        style: primary
+        start: 0
+        end: 72
+      - source: |-
+          (event) => {
+            handle(event.data);
+          }
+        style: secondary
+        start: 35
+        end: 71

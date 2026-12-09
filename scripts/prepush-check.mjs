@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Branch-level validation for push gates: files changed since origin/main (plus
- * staged/unstaged), then Prettier, CI ESLint, typecheck, and vitest related.
+ * staged/unstaged), then Prettier, CI ESLint, oxlint, ast-grep, typecheck, and
+ * vitest related.
  *
  * Usage: pnpm run check:changed
  */
@@ -302,6 +303,29 @@ export function runOxlintOnChangedFiles(files, opts = {}) {
 }
 
 /**
+ * Fast ast-grep structural pass on changed JS/TS (mirrors pre-commit).
+ * @param {string[]} files
+ * @param {{ cwd?: string, spawnSyncFn?: typeof spawnSync }} [opts]
+ * @returns {number}
+ */
+export function runAstGrepOnChangedFiles(files, opts = {}) {
+  const cwd = opts.cwd ?? ROOT;
+  const spawnSyncFn = opts.spawnSyncFn ?? spawnSync;
+  const targets = files.filter((file) => JS_TS_RE.test(file));
+  if (targets.length === 0) {
+    console.error('check:changed: skip ast-grep (no changed JS/TS files)');
+    return 0;
+  }
+
+  const result = spawnSyncFn('pnpm', ['exec', 'ast-grep', 'scan', ...targets], {
+    cwd,
+    stdio: 'inherit',
+    shell: false,
+  });
+  return spawnExitCode(result.status, result.signal);
+}
+
+/**
  * @param {string[]} files
  * @param {{ cwd?: string, spawnSyncFn?: typeof spawnSync }} [opts]
  * @returns {number}
@@ -370,6 +394,9 @@ export function runCheckChanged(opts = {}) {
   if (code !== 0) return code;
 
   code = runOxlintOnChangedFiles(files, { cwd, spawnSyncFn });
+  if (code !== 0) return code;
+
+  code = runAstGrepOnChangedFiles(files, { cwd, spawnSyncFn });
   if (code !== 0) return code;
 
   const typecheck = spawnSyncFn('pnpm', ['run', 'typecheck'], {

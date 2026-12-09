@@ -1,0 +1,33 @@
+id: postmessage-origin-check
+valid:
+  - |
+    window.addEventListener('message', (event) => {
+      if (event.origin !== allowedOrigin) return;
+      handle(event.data);
+    });
+  - |
+    self.addEventListener('message', (event) => {
+      if (event.origin !== allowedOrigin) return;
+      handle(event.data);
+    });
+  # WebSocket message events carry no origin and must not be flagged.
+  - |
+    socket.addEventListener('message', (event) => {
+      handle(event.data);
+    });
+  # Named handlers are out of scope: the body is not visible at the call site.
+  - |
+    window.addEventListener('message', onMessage);
+invalid:
+  - |
+    window.addEventListener('message', (event) => {
+      handle(event.data);
+    });
+  - |
+    self.addEventListener('message', (event) => {
+      handle(event.data);
+    });
+  - |
+    globalThis.addEventListener('message', (event) => {
+      handle(event.data);
+    });

@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: postmessage-origin-check
+language: TypeScript
+severity: error
+message: >-
+  A window/self `message` listener must verify `event.origin` before acting on
+  `event.data` (CodeQL js/post-message-missing-origin-check).
+note: >-
+  Only window/self/globalThis targets are matched, so WebSocket `message`
+  events (which have no origin) do not trip this rule. Destructuring
+  `{ origin }` from the event still trips it; add an ast-grep-ignore comment
+  with a reason when the handler validates origin another way.
+rule:
+  any:
+    - all:
+        - pattern: window.addEventListener('message', $$$ARGS)
+        - has:
+            kind: arrow_function
+            stopBy: end
+        - not:
+            has:
+              pattern: $X.origin
+              stopBy: end
+    - all:
+        - pattern: self.addEventListener('message', $$$ARGS)
+        - has:
+            kind: arrow_function
+            stopBy: end
+        - not:
+            has:
+              pattern: $X.origin
+              stopBy: end
+    - all:
+        - pattern: globalThis.addEventListener('message', $$$ARGS)
+        - has:
+            kind: arrow_function
+            stopBy: end
+        - not:
+            has:
+              pattern: $X.origin
+              stopBy: end
+files:
+  - 'src/**/*.{ts,tsx}'
+  - 'mobile/**/*.{ts,tsx}'
+ignores:
+  - '**/*.{test,spec}.{ts,tsx}'

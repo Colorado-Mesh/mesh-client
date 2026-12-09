@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Comprehensive local gate: full lint, typecheck, strict-shared, full Vitest,
- * and full-feature sidecar check when the branch touches sidecar paths.
+ * Comprehensive local gate: format, ast-grep, Semgrep, full lint, typecheck,
+ * strict-shared, full Vitest, and full-feature sidecar check when the branch
+ * touches sidecar paths.
  *
  * Usage: pnpm run check:pr
  *
@@ -95,6 +96,9 @@ export function branchTouchesSidecar(paths) {
  */
 export function main() {
   const steps = [
+    ['pnpm', ['run', 'format:check']],
+    ['pnpm', ['run', 'ast:scan']],
+    ['pnpm', ['run', 'check:semgrep']],
     ['pnpm', ['run', 'lint']],
     ['pnpm', ['run', 'typecheck']],
     ['pnpm', ['run', 'typecheck:strict-shared']],

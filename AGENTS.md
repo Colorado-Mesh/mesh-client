@@ -107,7 +107,9 @@ Before finishing UI work: grep changed files for new quoted English in JSX/props
 
 ## 6. Commands & CI Checks
 
-**Key commands:** `pnpm run dev`, `pnpm run lint`, `pnpm run typecheck`, `pnpm run test:run`, `pnpm run check:pr`, `pnpm run update`. Electron E2E: `pnpm run test:e2e:build` (or `test:e2e` after `build`); [`.github/workflows/e2e.yaml`](.github/workflows/e2e.yaml). Reticulum sidecar: `pnpm run check:reticulum-sidecar`, `pnpm run reticulum:sidecar:clippy:full`, `pnpm run reticulum:sidecar:test`.
+**Key commands:** `pnpm run dev`, `pnpm run lint`, `pnpm run typecheck`, `pnpm run test:run`, `pnpm run check:pr`, `pnpm run ast:scan`, `pnpm run ast:test`, `pnpm run check:semgrep`, `pnpm run update`. Electron E2E: `pnpm run test:e2e:build` (or `test:e2e` after `build`); [`.github/workflows/e2e.yaml`](.github/workflows/e2e.yaml). Reticulum sidecar: `pnpm run check:reticulum-sidecar`, `pnpm run reticulum:sidecar:clippy:full`, `pnpm run reticulum:sidecar:test`.
+
+- **Local gates run in pre-commit and CI:** Semgrep (staged files) and ast-grep (`rules/`) both run in `.githooks/pre-commit`; `check:changed` and `check:pr` add ast-grep, and `check:pr` also runs `format:check` and `check:semgrep`. CI runs `ast:scan` + `ast:test`; Semgrep is local-only by policy (`scripts/requirements-semgrep.txt`).
 
 - **Linux sidecar packaging (glibc):** Release Linux sidecars use `cargo zigbuild` targeting **glibc 2.35** — do **not** ship from plain `cargo build` on latest host glibc. See [docs/ci-cd.md#linux-sidecar-glibc](docs/ci-cd.md#linux-sidecar-glibc).
 - **ESLint type-aware scopes:** production `src/**` enables `no-unsafe-*`; tests keep those off. `no-unnecessary-condition` is error only for `src/shared/**` and `src/renderer/lib/**`.
@@ -181,3 +183,24 @@ Paste excerpts of ignored paths directly into chat when needed. `@` file attachm
 - **Index lifecycle:** Do **not** full-reindex every turn or every pull. After pulls, run `pnpm graph:sync` when a local `.codegraph/` index exists (explicit; no post-merge/post-checkout auto-exec). Run `pnpm graph:index` when the CLI warns the index was built by an older engine, when the index is missing and graphs are needed, or when the user asks. Same for optional `pnpm graphify:build`. Never auto-run full `codegraph index` from prepare or git hooks.
 - **Tooling layers:** `prepare` → soft `scripts/setup-dev-tools.mjs` (hooksPath in Node; optional Bash warn helper; no PyPI installs). `pnpm run setup:dev` installs required contributor tools and calls that helper, then `check:environment`. `pnpm run check:environment` is read-only (optional warn-only code-intel checks; never required for exit 0).
 - **Rule edits:** Change `rules/<id>.yml` + `rule-tests/<id>-test.yml`, then `pnpm ast:test` → `pnpm ast:scan`.
+
+## 11. Pre-push self-review
+
+Review bots (CodeRabbit, Codex, CodeQL) re-report the same classes when a finding is only discovered after push. Run this pass on the diff **before** the first push; it is free and needs no extra install.
+
+**Deterministic (already gated — just run them):** `pnpm run check:changed` (Prettier, ESLint, oxlint, ast-grep, typecheck, Vitest related), plus `pnpm run ast:scan` and `pnpm run check:semgrep`.
+
+**Semantic classes no gate fully sees — read your diff for each:**
+
+1. **Persist / ack as success.** Never delete a queue slice or report `ok: true` before the write is acknowledged. `{ changes: 0 }` can mean "skipped because the DB is closed"; propagate failure explicitly.
+2. **Captured identity.** An async continuation must use the `identityId` / profile / radio captured when it started, not the focused one at resume. Pending sends, logins, and reconnects must not follow a later switch.
+3. **Supersede guard.** A late cleanup or failure handler must check that it still owns the session before tearing anything down. Compare the token/handle you captured, not module state.
+4. **Input bounds.** Every accumulator fed by RF, MQTT, a file, or an archive needs a cap and a work budget. Zip / DFU / KMZ readers must enforce entry counts while streaming, not after.
+5. **Redaction across lines.** Credentials can span lines (`Authorization: Basic …`, quoted JSON keys, wrapped stack frames). Redact before splitting.
+6. **Filesystem TOCTOU.** `existsSync()` then read/write is a race; handle `ENOENT` from the operation instead.
+7. **Secret storage.** A failed delete or rotate must be reported, never treated as success.
+8. **Cross-protocol parity.** Meshtastic / MeshCore / Reticulum / MeshCom: capability-gate instead of comparing a protocol id.
+
+**Process:** open the PR as a draft so bot review lands while you are still working, and split diffs above ~2,000 lines — large PRs are where the push → findings → fix loop starts.
+
+Details: [`docs/development/review-loop.md`](docs/development/review-loop.md).
