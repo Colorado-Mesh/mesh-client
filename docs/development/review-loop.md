@@ -83,8 +83,9 @@ Bot findings per PR can be pulled with `gh` to confirm a class is trending to
 zero:
 
 ```sh
-gh pr view reviews,comments \
-  --jq '[.reviews[].author.login, .comments[].author.login] | unique' < pr-number > --json
-gh api "repos/Colorado-Mesh/mesh-client/pulls/<pr-number>/comments?per_page=100" \
+PR=1694
+gh pr view "$PR" --json reviews,comments \
+  --jq '[.reviews[].author.login, .comments[].author.login] | unique'
+gh api "repos/Colorado-Mesh/mesh-client/pulls/$PR/comments?per_page=100" \
   --jq '.[] | select(.user.login|test("coderabbitai|chatgpt-codex-connector|github-advanced-security")) | [.path, .body[0:160]]'
 ```
