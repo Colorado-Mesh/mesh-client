@@ -8,7 +8,7 @@ import {
   sanitizeEnvironmentReading,
 } from '../../shared/environmentTelemetry';
 import { isMeshProtocol } from '../../shared/meshProtocol';
-import { finishDbIpcHandler, finishDbIpcReadHandler, getDbForIpc } from '../db-ipc-lifecycle';
+import type { NodeSqliteDB } from '../db-compat';
 import {
   claimLegacyEnvironmentTelemetryIdentityOn,
   ensureEnvironmentTelemetryNodeTimeIndexOn,
@@ -21,6 +21,10 @@ export interface EnvironmentTelemetryIpcDeps {
   ipcMain: IpcMain;
   /** Main-owned sender check (includes suspension fence) — do not import validate-ipc-sender here. */
   assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
+  /** Main-owned DB lifecycle — sibling must not bundle its own SQLite handle / dbClosed state. */
+  getDbForIpc: (channel: string) => NodeSqliteDB | null;
+  finishDbIpcHandler: (channel: string, err: unknown) => void;
+  finishDbIpcReadHandler: <T>(channel: string, err: unknown, fallback: T) => T;
 }
 
 function safeNodeId(value: unknown): number | null {
@@ -37,6 +41,9 @@ function safeIdentityId(value: unknown): string | null {
 export function registerEnvironmentTelemetryIpcHandlers({
   ipcMain,
   assertIpcSender,
+  getDbForIpc,
+  finishDbIpcHandler,
+  finishDbIpcReadHandler,
 }: EnvironmentTelemetryIpcDeps): void {
   const dbForIndex = getDbForIpc('db:ensureEnvironmentTelemetryNodeTimeIndex');
   if (dbForIndex) ensureEnvironmentTelemetryNodeTimeIndexOn(dbForIndex);

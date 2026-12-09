@@ -370,8 +370,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('db:getMeshtasticIdentityHydration', identityId, messageLimit, nodeLimit),
     claimLegacyMtMcIdentity: (protocol: 'meshtastic' | 'meshcore', identityId: string) =>
       ipcRenderer.invoke('db:claimLegacyMtMcIdentity', protocol, identityId),
-    listMeshtasticDmPeers: (ownNodeId: number, limit?: number) =>
-      ipcRenderer.invoke('db:listMeshtasticDmPeers', ownNodeId, limit),
+    listMeshtasticDmPeers: (ownNodeId: number, limit?: number, identityId?: string) =>
+      ipcRenderer.invoke('db:listMeshtasticDmPeers', ownNodeId, limit, identityId),
 
     saveNode: (node: MeshNode) => ipcRenderer.invoke('db:saveNode', node),
     saveNodes: (nodes: MeshNode[]) => ipcRenderer.invoke('db:saveNodes', nodes),
@@ -539,8 +539,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
         roomLimit?: number;
       },
     ) => ipcRenderer.invoke('db:getMeshcoreIdentityHydration', identityId, limits),
-    listMeshcoreDmPeers: (ownNodeId: number, limit?: number) =>
-      ipcRenderer.invoke('db:listMeshcoreDmPeers', ownNodeId, limit),
+    listMeshcoreDmPeers: (ownNodeId: number, limit?: number, identityId?: string) =>
+      ipcRenderer.invoke('db:listMeshcoreDmPeers', ownNodeId, limit, identityId),
     searchMessages: (identityId: string, query: string, limit?: number) =>
       ipcRenderer.invoke('db:searchMessages', identityId, query, limit),
     searchMeshcoreMessages: (identityId: string, query: string, limit?: number) =>

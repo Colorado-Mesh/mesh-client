@@ -1155,6 +1155,7 @@ function repairMeshtasticOrphanSendingMessages(db: NodeSqliteDB): void {
            AND ${MT_DEDUP_IDENTITY_KEY.replaceAll('identity_id', 's.identity_id')} = ${MT_DEDUP_IDENTITY_KEY.replaceAll('identity_id', 'a.identity_id')}
            AND s.sender_id = a.sender_id
            AND s.channel = a.channel
+           AND s.to_node IS a.to_node
            AND s.payload = a.payload
            AND a.status != 'sending'
            AND ABS(a.timestamp - s.timestamp) <= ?
@@ -1352,7 +1353,8 @@ function repairReticulumDestinationHashCasing(db: NodeSqliteDB): void {
 
   const rows = db
     .prepare(
-      `SELECT destination_hash, display_name, last_heard, favorited, is_contact, icon_name, icon_color
+      `SELECT destination_hash, display_name, last_heard, favorited, is_contact, icon_name, icon_color,
+              verified, verified_identity_hash, verified_at
        FROM reticulum_destinations`,
     )
     .all() as {
@@ -1363,6 +1365,9 @@ function repairReticulumDestinationHashCasing(db: NodeSqliteDB): void {
     is_contact: number | null;
     icon_name: string | null;
     icon_color: string | null;
+    verified: number | null;
+    verified_identity_hash: string | null;
+    verified_at: number | null;
   }[];
 
   type DestRow = (typeof rows)[number];
@@ -1379,8 +1384,9 @@ function repairReticulumDestinationHashCasing(db: NodeSqliteDB): void {
   const del = db.prepare('DELETE FROM reticulum_destinations WHERE destination_hash = ?');
   const upsert = db.prepare(
     `INSERT INTO reticulum_destinations
-       (destination_hash, display_name, last_heard, favorited, is_contact, icon_name, icon_color)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+       (destination_hash, display_name, last_heard, favorited, is_contact, icon_name, icon_color,
+        verified, verified_identity_hash, verified_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(destination_hash) DO UPDATE SET
        display_name = COALESCE(excluded.display_name, reticulum_destinations.display_name),
        last_heard = CASE
@@ -1399,7 +1405,28 @@ function repairReticulumDestinationHashCasing(db: NodeSqliteDB): void {
          ELSE 0
        END,
        icon_name = COALESCE(excluded.icon_name, reticulum_destinations.icon_name),
-       icon_color = COALESCE(excluded.icon_color, reticulum_destinations.icon_color)`,
+       icon_color = COALESCE(excluded.icon_color, reticulum_destinations.icon_color),
+       verified = CASE
+         WHEN excluded.verified = 1 OR reticulum_destinations.verified = 1 THEN 1
+         ELSE 0
+       END,
+       verified_identity_hash = CASE
+         WHEN excluded.verified = 1 AND excluded.verified_identity_hash IS NOT NULL
+           AND (reticulum_destinations.verified != 1
+             OR reticulum_destinations.verified_identity_hash IS NULL
+             OR (excluded.verified_at IS NOT NULL
+               AND (reticulum_destinations.verified_at IS NULL
+                 OR excluded.verified_at >= reticulum_destinations.verified_at)))
+         THEN excluded.verified_identity_hash
+         ELSE COALESCE(reticulum_destinations.verified_identity_hash, excluded.verified_identity_hash)
+       END,
+       verified_at = CASE
+         WHEN excluded.verified_at IS NOT NULL
+           AND (reticulum_destinations.verified_at IS NULL
+             OR excluded.verified_at > reticulum_destinations.verified_at)
+         THEN excluded.verified_at
+         ELSE reticulum_destinations.verified_at
+       END`,
   );
 
   for (const [canonical, group] of groups) {
@@ -1412,6 +1439,9 @@ function repairReticulumDestinationHashCasing(db: NodeSqliteDB): void {
     let isContact = 0;
     let iconName: string | null = null;
     let iconColor: string | null = null;
+    let verified = 0;
+    let verifiedIdentityHash: string | null = null;
+    let verifiedAt: number | null = null;
     for (const r of group) {
       const name = r.display_name;
       if (displayName == null && name?.trim()) {
@@ -1425,12 +1455,45 @@ function repairReticulumDestinationHashCasing(db: NodeSqliteDB): void {
       if (r.is_contact === 1) isContact = 1;
       if (iconName == null && r.icon_name != null) iconName = r.icon_name;
       if (iconColor == null && r.icon_color != null) iconColor = r.icon_color;
+      const vAt =
+        r.verified_at != null && Number.isFinite(r.verified_at) ? Math.trunc(r.verified_at) : null;
+      if (r.verified === 1) {
+        const newerVerified =
+          verified !== 1 ||
+          (vAt != null && (verifiedAt == null || vAt >= verifiedAt)) ||
+          (verifiedIdentityHash == null && r.verified_identity_hash != null);
+        verified = 1;
+        if (newerVerified && r.verified_identity_hash != null) {
+          verifiedIdentityHash = r.verified_identity_hash;
+        }
+        if (vAt != null && (verifiedAt == null || vAt > verifiedAt)) {
+          verifiedAt = vAt;
+        }
+      } else if (verified === 0) {
+        if (verifiedIdentityHash == null && r.verified_identity_hash != null) {
+          verifiedIdentityHash = r.verified_identity_hash;
+        }
+        if (vAt != null && (verifiedAt == null || vAt > verifiedAt)) {
+          verifiedAt = vAt;
+        }
+      }
     }
 
     for (const r of group) {
       if (r.destination_hash !== canonical) del.run(r.destination_hash);
     }
-    upsert.run(canonical, displayName, lastHeard, favorited, isContact, iconName, iconColor);
+    upsert.run(
+      canonical,
+      displayName,
+      lastHeard,
+      favorited,
+      isContact,
+      iconName,
+      iconColor,
+      verified,
+      verifiedIdentityHash,
+      verifiedAt,
+    );
   }
 }
 

@@ -1,12 +1,62 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { collectSourcePolicyViolations, matchSimpleGlob } from './sourcePolicy';
 import type { SourcePolicyRule } from './sourcePolicyRules';
 import { SOURCE_POLICY_RULES } from './sourcePolicyRules';
+
+function collectRuntimeModuleSpecifiers(source: string, fileName = 'fixture.ts'): string[] {
+  const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
+  const specs: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      const clause = node.importClause;
+      if (!clause) {
+        specs.push(node.moduleSpecifier.text);
+      } else if (clause.phaseModifier !== ts.SyntaxKind.TypeKeyword) {
+        const hasRuntimeDefault = Boolean(clause.name);
+        const bindings = clause.namedBindings;
+        const hasRuntimeNamed =
+          bindings != null &&
+          (ts.isNamespaceImport(bindings) || bindings.elements.some((el) => !el.isTypeOnly));
+        if (hasRuntimeDefault || hasRuntimeNamed) {
+          specs.push(node.moduleSpecifier.text);
+        }
+      }
+      return;
+    }
+    if (
+      ts.isExportDeclaration(node) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      if (!node.isTypeOnly) {
+        const clause = node.exportClause;
+        const hasRuntimeExport =
+          !clause || ts.isNamespaceExport(clause) || clause.elements.some((el) => !el.isTypeOnly);
+        if (hasRuntimeExport) {
+          specs.push(node.moduleSpecifier.text);
+        }
+      }
+      return;
+    }
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments.length >= 1 &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      specs.push(node.arguments[0].text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return specs;
+}
 
 describe('matchSimpleGlob', () => {
   it('matches ** and brace extensions', () => {
@@ -292,5 +342,78 @@ try {
   it('reports no violations against the current tree', () => {
     const violations = collectSourcePolicyViolations();
     expect(violations).toEqual([]);
+  }, 20_000);
+
+  /** MAIN-02: sibling esbuild entries must never bundle stateful main singletons. */
+  it('prevents sibling esbuild main entries from transitively importing database/db-ipc-lifecycle/validate-ipc-sender', () => {
+    const repoRoot = resolve(__dirname, '../..');
+    const buildScript = readFileSync(join(repoRoot, 'scripts/esbuild-main-build.mjs'), 'utf-8');
+    const entries = [...buildScript.matchAll(/entryPoints:\s*\['([^']+)'\]/g)]
+      .map((m) => m[1])
+      .filter((entry) => entry !== 'src/main/index.ts');
+    expect(entries.length).toBeGreaterThan(10);
+
+    const forbidden = new Set([
+      'src/main/database.ts',
+      'src/main/db-ipc-lifecycle.ts',
+      'src/main/validate-ipc-sender.ts',
+    ]);
+
+    const resolveLocalImport = (fromFile: string, specifier: string): string | null => {
+      if (!specifier.startsWith('.') && !specifier.startsWith('@/')) return null;
+      const base = specifier.startsWith('@/')
+        ? join(repoRoot, 'src', specifier.slice(2))
+        : resolve(dirname(fromFile), specifier);
+      for (const candidate of [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts')]) {
+        if (existsSync(candidate)) return candidate;
+      }
+      return null;
+    };
+
+    const violations: string[] = [];
+    for (const entry of entries) {
+      const entryAbs = join(repoRoot, entry);
+      const visited = new Set<string>();
+      const queue: { file: string; trail: string[] }[] = [{ file: entryAbs, trail: [entry] }];
+      while (queue.length > 0) {
+        const next = queue.shift()!;
+        if (visited.has(next.file)) continue;
+        visited.add(next.file);
+        const rel = relative(repoRoot, next.file).replaceAll('\\', '/');
+        if (forbidden.has(rel)) {
+          violations.push(`${entry} -> ${next.trail.join(' -> ')}`);
+          continue;
+        }
+        const src = readFileSync(next.file, 'utf-8');
+        for (const spec of collectRuntimeModuleSpecifiers(src, next.file)) {
+          const target = resolveLocalImport(next.file, spec);
+          if (target && !visited.has(target)) {
+            const targetRel = relative(repoRoot, target).replaceAll('\\', '/');
+            queue.push({ file: target, trail: [...next.trail, targetRel] });
+          }
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  }, 15_000);
+
+  it('distinguishes runtime dynamic imports from TypeScript import() type expressions', () => {
+    const typeOnly = `
+      import type { NodeSqliteDB } from './database';
+      import { type Foo } from './db-ipc-lifecycle';
+      export type { Bar } from './validate-ipc-sender';
+      type A = import('./database').NodeUpsertParams;
+      type B = typeof import('./validate-ipc-sender');
+    `;
+    expect(collectRuntimeModuleSpecifiers(typeOnly)).toEqual([]);
+
+    const runtime = `
+      import { x } from './a';
+      import { type T, y } from './b';
+      export { z } from './c';
+      const mod = await import('./d');
+      void import('./e').then(() => {});
+    `;
+    expect(collectRuntimeModuleSpecifiers(runtime)).toEqual(['./a', './b', './c', './d', './e']);
   });
 });

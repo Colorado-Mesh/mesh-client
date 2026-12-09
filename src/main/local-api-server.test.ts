@@ -1,5 +1,6 @@
 // @vitest-environment node
 import http from 'node:http';
+import net from 'node:net';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type RawData, WebSocket } from 'ws';
@@ -7,7 +8,6 @@ import { type RawData, WebSocket } from 'ws';
 import {
   LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN,
   LOCAL_API_BIND_HOST,
-  LOCAL_API_DEFAULT_PORT,
   LOCAL_API_HTTP_RATE_LIMIT_PER_MIN,
   LOCAL_API_MAX_BODY_BYTES,
   LOCAL_API_ROUTES,
@@ -33,10 +33,25 @@ describe('local-api-server', () => {
     }
   });
 
+  async function getFreePort(): Promise<number> {
+    return new Promise((resolve, reject) => {
+      const probe = net.createServer();
+      probe.once('error', reject);
+      probe.listen(0, LOCAL_API_BIND_HOST, () => {
+        const addr = probe.address();
+        const port = typeof addr === 'object' && addr ? addr.port : 0;
+        probe.close((err) => {
+          if (err) reject(err);
+          else resolve(port);
+        });
+      });
+    });
+  }
+
   async function startServer(
     overrides: Partial<Parameters<typeof createLocalApiServer>[0]> = {},
   ): Promise<number> {
-    const port = LOCAL_API_DEFAULT_PORT + Math.floor(Math.random() * 1000);
+    const port = await getFreePort();
     const factory = createLocalApiServer({
       port,
       authEnabled: true,
@@ -66,6 +81,7 @@ describe('local-api-server', () => {
           port,
           path,
           method: 'GET',
+          agent: false,
           headers: auth ? { Authorization: auth } : {},
         },
         (res) => {
@@ -85,7 +101,7 @@ describe('local-api-server', () => {
   }
 
   it('refuses to listen without credentials when auth is required', async () => {
-    const port = LOCAL_API_DEFAULT_PORT + Math.floor(Math.random() * 1000);
+    const port = await getFreePort();
     const factory = createLocalApiServer({
       port,
       authEnabled: true,
@@ -101,7 +117,7 @@ describe('local-api-server', () => {
   });
 
   it('listens without credentials when auth is off', async () => {
-    const port = LOCAL_API_DEFAULT_PORT + Math.floor(Math.random() * 1000);
+    const port = await getFreePort();
     const factory = createLocalApiServer({
       port,
       authEnabled: false,
@@ -428,7 +444,7 @@ describe('local-api-server', () => {
       calledResolve();
       return new Promise<never>(() => {});
     });
-    const port = LOCAL_API_DEFAULT_PORT + Math.floor(Math.random() * 1000);
+    const port = await getFreePort();
     const handle = await createLocalApiServer({
       port,
       authEnabled: true,
@@ -579,7 +595,7 @@ describe('local-api-server', () => {
   });
 
   it('sends a WebSocket greeting and pushes broadcast events', async () => {
-    const port = LOCAL_API_DEFAULT_PORT + Math.floor(Math.random() * 1000);
+    const port = await getFreePort();
     const handle = await createLocalApiServer({
       port,
       authEnabled: true,
@@ -664,5 +680,98 @@ describe('local-api-server', () => {
       req.end();
     });
     expect(upgradeStatus).toBe(429);
+  });
+
+  it('responds 400 Bad Request on malformed WS upgrade URL without uncaughtException (MAIN-12)', async () => {
+    const port = await startServer({ authEnabled: false, credentials: null });
+    const uncaught: unknown[] = [];
+    const onUncaught = (err: unknown) => {
+      uncaught.push(err);
+    };
+    process.on('uncaughtException', onUncaught);
+    try {
+      const response = await new Promise<string>((resolve, reject) => {
+        const sock = net.connect(port, LOCAL_API_BIND_HOST, () => {
+          sock.write(
+            'GET http://[::1 HTTP/1.1\r\n' +
+              `Host: ${LOCAL_API_BIND_HOST}:${port}\r\n` +
+              'Connection: Upgrade\r\n' +
+              'Upgrade: websocket\r\n' +
+              'Sec-WebSocket-Version: 13\r\n' +
+              `Sec-WebSocket-Key: ${Buffer.from('test-key-123456').toString('base64')}\r\n\r\n`,
+          );
+        });
+        const chunks: Buffer[] = [];
+        sock.on('data', (c) => chunks.push(typeof c === 'string' ? Buffer.from(c) : c));
+        sock.on('end', () => {
+          resolve(Buffer.concat(chunks).toString('utf8'));
+        });
+        sock.on('close', () => {
+          resolve(Buffer.concat(chunks).toString('utf8'));
+        });
+        sock.on('error', reject);
+      });
+      expect(response).toContain('HTTP/1.1 400 Bad Request');
+      expect(uncaught).toEqual([]);
+    } finally {
+      process.off('uncaughtException', onUncaught);
+    }
+  });
+
+  it('enforces maxWsClients cap and frees slots on client close/error (MAIN-12)', async () => {
+    const port = await startServer({
+      authEnabled: false,
+      credentials: null,
+      maxWsClients: 2,
+    });
+    const openWs = () =>
+      new Promise<WebSocket>((resolve, reject) => {
+        const ws = new WebSocket(`ws://${LOCAL_API_BIND_HOST}:${port}${LOCAL_API_ROUTES.events}`);
+        ws.once('open', () => {
+          resolve(ws);
+        });
+        ws.once('error', reject);
+      });
+
+    const ws1 = await openWs();
+    const ws2 = await openWs();
+    try {
+      const thirdStatus = await new Promise<number>((resolve, reject) => {
+        const req = http.request(
+          {
+            host: LOCAL_API_BIND_HOST,
+            port,
+            path: LOCAL_API_ROUTES.events,
+            method: 'GET',
+            headers: {
+              Connection: 'Upgrade',
+              Upgrade: 'websocket',
+              'Sec-WebSocket-Version': '13',
+              'Sec-WebSocket-Key': Buffer.from('test-key-cap123').toString('base64'),
+            },
+          },
+          (res) => {
+            resolve(res.statusCode ?? 0);
+            res.resume();
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
+      expect(thirdStatus).toBe(503);
+
+      // Closing one client frees a slot.
+      await new Promise<void>((resolve) => {
+        ws1.once('close', () => {
+          resolve();
+        });
+        ws1.close();
+      });
+      const ws3 = await openWs();
+      ws3.close();
+    } finally {
+      ws1.close();
+      ws2.close();
+    }
   });
 });

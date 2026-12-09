@@ -542,7 +542,11 @@ export interface ElectronAPI {
       messages: SavedMessage[];
     }>;
     /** Distinct Meshtastic DM peers for History (survives message hydrate cap). */
-    listMeshtasticDmPeers: (ownNodeId: number, limit?: number) => Promise<DmPeerRow[]>;
+    listMeshtasticDmPeers: (
+      ownNodeId: number,
+      limit?: number,
+      identityId?: string,
+    ) => Promise<DmPeerRow[]>;
 
     saveNode: (node: MeshNode) => Promise<void>;
     /** Batched NodeDB / reconnect upserts (one SQLite transaction per chunk). */
@@ -785,7 +789,11 @@ export interface ElectronAPI {
       messages: unknown[];
     }>;
     /** Distinct MeshCore DM peers (`channel_idx = -1`) for History. */
-    listMeshcoreDmPeers: (ownNodeId: number, limit?: number) => Promise<DmPeerRow[]>;
+    listMeshcoreDmPeers: (
+      ownNodeId: number,
+      limit?: number,
+      identityId?: string,
+    ) => Promise<DmPeerRow[]>;
     searchMessages: (identityId: string, query: string, limit?: number) => Promise<SavedMessage[]>;
     searchMeshcoreMessages: (
       identityId: string,

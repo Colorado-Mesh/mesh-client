@@ -63,4 +63,29 @@ describe('probeHttpRttMs', () => {
     expect(rtt!).toBeGreaterThanOrEqual(0);
     vi.unstubAllGlobals();
   });
+
+  it('brackets bare IPv6 literals and rejects authority/path injection before calling fetch', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve({ ok: true, status: 200 } as Response));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const rtt = await probeHttpRttMs('fc00::1', false);
+      expect(rtt).not.toBeNull();
+      expect(fetchMock).toHaveBeenCalledWith(
+        'http://[fc00::1]/json/report',
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+      fetchMock.mockClear();
+      for (const bad of [
+        '[a]@127.0.0.1:8080/secret#',
+        '127.0.0.1:80/secret#',
+        'http://127.0.0.1',
+        '127.0.0.1/',
+      ]) {
+        await expect(probeHttpRttMs(bad, false)).resolves.toBeNull();
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

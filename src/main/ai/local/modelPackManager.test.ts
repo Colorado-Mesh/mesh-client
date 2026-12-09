@@ -133,6 +133,20 @@ describe('AI verified model downloads', () => {
     expect(macList[1]?.recommendation).toBeUndefined();
   });
 
+  it.each(['linux', 'darwin', 'win32'])(
+    'rejects traversal and dot-segment pack ids on %s without touching parent files',
+    async () => {
+      const sentinel = path.join(temp, 'keep.txt');
+      await fs.writeFile(sentinel, 'do-not-delete');
+      await fs.mkdir(path.join(temp, 'models', 'model-1'), { recursive: true });
+      const packs = create(async () => new Response(data));
+      for (const badId of ['.', '..', '...', '.hidden', 'a..b', 'a.', '../outside', 'a/b']) {
+        await expect(packs.delete(badId)).rejects.toThrow('Unknown ai pack');
+      }
+      expect(await fs.readFile(sentinel, 'utf8')).toBe('do-not-delete');
+      expect(await fs.readdir(path.join(temp, 'models'))).toEqual(['model-1']);
+    },
+  );
   it('lists and deletes retired packs that are no longer in the catalog', async () => {
     const modelsRoot = path.join(temp, 'models');
     const orphanId = 'llama3.2-1b-instruct-q4';

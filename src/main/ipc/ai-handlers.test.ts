@@ -462,6 +462,86 @@ describe('AI IPC lifecycle and opt-in', () => {
     }
   });
 
+  it.each(['linux', 'darwin', 'win32'])(
+    'rejects traversal ids in ai:removeLocalModel and keeps disabled removal inert on %s',
+    async () => {
+      const sentinel = path.join(fixture.directory, 'sentinel.db');
+      await fs.writeFile(sentinel, 'keep');
+      await fs.mkdir(path.join(fixture.directory, 'ai-models', 'llama3.2-1b-instruct-q4'), {
+        recursive: true,
+      });
+      // Disabled AI still rejects invalid ids and does not touch disk for valid ids.
+      for (const badId of ['.', '..', '...', '.hidden', 'a..b', 'model.']) {
+        await expect(handler('ai:removeLocalModel')({}, badId)).rejects.toThrow('Invalid AI model');
+      }
+      expect(await handler('ai:removeLocalModel')({}, 'llama3.2-1b-instruct-q4')).toEqual([]);
+      expect(await fs.readdir(path.join(fixture.directory, 'ai-models'))).toEqual([
+        'llama3.2-1b-instruct-q4',
+      ]);
+      // Even when enabled, traversal ids are rejected and userData stays intact.
+      settings.set('aiEnabled', '1');
+      for (const badId of ['.', '..', '...', '.hidden', 'a..b']) {
+        await expect(handler('ai:removeLocalModel')({}, badId)).rejects.toThrow('Invalid AI model');
+      }
+      expect(await fs.readFile(sentinel, 'utf8')).toBe('keep');
+    },
+  );
+
+  it('releases the active summary slot when prompt preparation throws', async () => {
+    settings.set('aiEnabled', '1');
+    settings.set(
+      'aiProviderConfig',
+      JSON.stringify({
+        engine: 'bundled',
+        model: '',
+        baseUrl: '',
+        localModelId: 'llama3.2-3b-instruct-q4',
+      }),
+    );
+    const verify = vi.spyOn(AiModelPackManager.prototype, 'verify').mockResolvedValue(true);
+    const promptLoader = await import('../ai/loadFollowUpPrompt');
+    const prepareSpy = vi
+      .spyOn(promptLoader, 'loadSummarizePromptPrepare')
+      .mockRejectedValueOnce(new Error('prompt boom'));
+    try {
+      await expect(
+        handler('ai:summarize')({}, { ...request, requestId: 'throw-1' }),
+      ).rejects.toThrow('prompt boom');
+      const next = await handler('ai:summarize')({}, { ...request, requestId: 'recover-2' });
+      expect(next).toMatchObject({ ok: true });
+    } finally {
+      prepareSpy.mockRestore();
+      verify.mockRestore();
+    }
+  });
+
+  it('sanitizes ensureMlxHelper rejection details in console.warn', async () => {
+    const manifest = await import('../ai/local/modelManifest');
+    const appleSilicon = vi.spyOn(manifest, 'isAppleSiliconMac').mockReturnValue(true);
+    const host = vi.spyOn(mlxHelperInstall, 'isMlxHelperInstallComplete').mockReturnValue(false);
+    const ensureSpy = vi
+      .spyOn(ensureMlxHelperModule, 'ensureMlxHelper')
+      .mockRejectedValueOnce(new Error('bad\r\nFAKE LINE'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await handler('ai:setEnabled')({}, true);
+      await vi.waitFor(() => {
+        expect(warn).toHaveBeenCalledWith(
+          'mcL0154 [ai] ensureMlxHelper on enable failed',
+          expect.any(String),
+        );
+      });
+      const loggedArg = String(warn.mock.calls[0]?.[1] ?? '');
+      expect(loggedArg).not.toMatch(/[\r\n]/);
+      expect(loggedArg).toContain('bad');
+    } finally {
+      warn.mockRestore();
+      ensureSpy.mockRestore();
+      host.mockRestore();
+      appleSilicon.mockRestore();
+    }
+  });
+
   it('removes retired on-disk packs that are no longer in the catalog', async () => {
     settings.set('aiEnabled', '1');
     const remove = vi.spyOn(AiModelPackManager.prototype, 'delete').mockResolvedValue();

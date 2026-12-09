@@ -177,9 +177,48 @@ export function formatHostForSocket(host: string): string {
 }
 
 function parseTrailingPort(value: string): number | null {
+  if (!/^\d+$/.test(value)) return null;
   const port = Number.parseInt(value, 10);
   if (!Number.isInteger(port) || port < TCP_PORT_MIN || port > TCP_PORT_MAX) return null;
   return port;
+}
+
+/**
+ * Strictly validate and canonicalize an HTTP host[:port] or [ipv6][:port] authority.
+ * Rejects schemes, userinfo (`@`), paths (`/`), queries (`?`), fragments (`#`),
+ * backslashes, whitespace, non-digit ports, and trailing junk after `]`.
+ */
+export function normalizeValidatedHttpAuthority(raw: string): string | null {
+  if (typeof raw !== 'string' || raw.length === 0) return null;
+  if (/[\s/@?#\\]/.test(raw)) return null;
+
+  if (raw.startsWith('[')) {
+    const closing = raw.indexOf(']');
+    if (closing <= 1) return null;
+    const bare = raw.slice(1, closing);
+    if (bare.includes('[') || bare.includes(']') || !isValidIpv6Literal(bare)) return null;
+    const tail = raw.slice(closing + 1);
+    if (!tail) return formatHostForUrl(bare);
+    if (!tail.startsWith(':')) return null;
+    const port = parseTrailingPort(tail.slice(1));
+    return port === null ? null : formatHostForUrl(bare, port);
+  }
+
+  if (raw.includes('[') || raw.includes(']')) return null;
+
+  const firstColon = raw.indexOf(':');
+  if (firstColon < 0) {
+    return isValidConnectHost(raw) ? formatHostForUrl(raw) : null;
+  }
+  const lastColon = raw.lastIndexOf(':');
+  if (firstColon !== lastColon) {
+    return isValidIpv6Literal(raw) ? formatHostForUrl(raw) : null;
+  }
+
+  const hostPart = raw.slice(0, firstColon);
+  const port = parseTrailingPort(raw.slice(firstColon + 1));
+  if (port === null || !isValidConnectHost(hostPart)) return null;
+  return formatHostForUrl(hostPart, port);
 }
 
 /**
@@ -212,7 +251,7 @@ export function parseConnectHostPort(
           return { host, port };
         }
       }
-      return { host, port: defaultPort };
+      return { host: addr, port: defaultPort };
     }
   }
 

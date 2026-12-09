@@ -16,8 +16,8 @@ const FILE = path.resolve(__dirname, '..', 'src', 'main', 'log-service.ts');
 const REQUIRED_SNIPPETS = [
   ".appendFile(p, sanitizeLogPayloadForDisk(lines.join('')), 'utf8')",
   "fs.promises.appendFile(getLogFilePath(), sanitizeLogPayloadForDisk(line), 'utf8')",
-  // writeFileSync options may be formatted across lines; require sanitizer at data argument.
-  'fs.writeFileSync(getLogFilePath(), sanitizeLogPayloadForDisk(line)',
+  // appendFileSync options may be formatted across lines; require sanitizer at data argument.
+  'fs.appendFileSync(getLogFilePath(), sanitizeLogPayloadForDisk(line)',
 ];
 
 function main() {
