@@ -38,6 +38,8 @@ export interface MeshtasticRouterSideEffectsDeps {
   getChannelConfigs: () => MeshtasticRouterChannelConfig[];
   /** False for MQTT-only sessions, which prefer manually entered channel PSKs. */
   hasRfDevice: () => boolean;
+  /** True when firmware PhoneAPI §14 MQTT Client Proxy owns broker uplinks/downlinks. */
+  isMqttProxyActive?: () => boolean;
   /** Register the uplinked packet id so the MQTT echo is not shown twice. */
   registerMqttEchoPacketId: (senderId: number, packetId: number) => void;
   /** Ask an unknown sender for its NodeInfo (throttled by the caller). */
@@ -58,6 +60,9 @@ function resolveMqttUplink(
   // Relaying other nodes' RF packets stays on the primary broker: publish-only feeds are public-map
   // endpoints and only ever receive this node's own packets (see `primaryOnly` below).
   if (deps.getMqttStatus() !== 'connected') return undefined;
+  // When firmware PhoneAPI §14 MQTT Client Proxy is active, the radio itself uplinks via
+  // MqttClientProxyMessage — skip host-side relay to avoid double-publish and broker loopback.
+  if (deps.isMqttProxyActive?.()) return undefined;
   const channelConfigs = deps.getChannelConfigs();
   if (!channelConfigs.find((config) => config.index === channelIndex)?.uplinkEnabled) {
     return undefined;
@@ -76,6 +81,8 @@ function uplinkTextToMqtt(
   message: TextMessagePayload,
   deps: MeshtasticRouterSideEffectsDeps,
 ): void {
+  // Never re-uplink a packet that was already downlinked from MQTT onto RF (prevents amplification loops).
+  if (message.viaMqtt === true) return;
   const channelIndex = message.channelIndex;
   const uplink = resolveMqttUplink(channelIndex, deps);
   if (!uplink) return;
@@ -125,6 +132,7 @@ function uplinkWaypointToMqtt(
   waypoint: WaypointPayload,
   deps: MeshtasticRouterSideEffectsDeps,
 ): void {
+  if (waypoint.viaMqtt === true) return;
   if (!waypoint.id) return;
   const from = waypoint.from;
   if (!from || from === deps.getMyNodeNum()) return;

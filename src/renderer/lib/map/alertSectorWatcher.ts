@@ -57,6 +57,17 @@ export class AlertSectorWatcher {
     return set.has(nodeId);
   }
 
+  /** Drop cached node-watch entries for sectors that no longer exist. */
+  pruneSectors(activeSectorIds: ReadonlySet<string>): void {
+    for (const k of this.state.keys()) {
+      const sep = k.lastIndexOf(':');
+      const sectorId = sep >= 0 ? k.slice(0, sep) : k;
+      if (!activeSectorIds.has(sectorId)) {
+        this.state.delete(k);
+      }
+    }
+  }
+
   /**
    * Feed one position update. Returns zero or more alerts.
    * Pass `position: null` to only evaluate loss-of-contact.
@@ -78,6 +89,10 @@ export class AlertSectorWatcher {
     const lossAfter = sector.lossAfterMs ?? 10 * 60_000;
     const margin = sector.marginM ?? 25;
     const k = this.key(sector.id, nodeId);
+    const validObservedAt =
+      observedAtMs != null && Number.isFinite(observedAtMs) && observedAtMs > 0
+        ? observedAtMs
+        : null;
     let st = this.state.get(k);
     if (!st) {
       st = {
@@ -85,7 +100,7 @@ export class AlertSectorWatcher {
         pendingInside: null,
         pendingCount: 0,
         lastAlertAt: 0,
-        lastSeenAt: observedAtMs ?? nowMs,
+        lastSeenAt: validObservedAt ?? nowMs,
         lossLatched: false,
       };
       this.state.set(k, st);
@@ -103,12 +118,11 @@ export class AlertSectorWatcher {
     }
 
     const posKey = `${position.lat},${position.lon}`;
-    const seenAt = observedAtMs != null && Number.isFinite(observedAtMs) ? observedAtMs : null;
-    if (seenAt != null) {
+    if (validObservedAt != null) {
       // A replay of the same or an older sample must not clear a loss for this gap.
-      if (seenAt > st.lastSeenAt) {
+      if (validObservedAt > st.lastSeenAt) {
         st.lossLatched = false;
-        st.lastSeenAt = seenAt;
+        st.lastSeenAt = validObservedAt;
       }
     } else if (st.lastPositionKey !== posKey) {
       // No timestamp: only a coordinate change is a new observation. A display
@@ -117,7 +131,10 @@ export class AlertSectorWatcher {
       st.lastSeenAt = nowMs;
     }
     st.lastPositionKey = posKey;
-    const inside = pointInSector(position, sector.shape, margin);
+    // True hysteresis: expand boundary by +margin while inside (harder to exit),
+    // use exact boundary (0) on initial placement and entry to avoid inflating the sector.
+    const effectiveMargin = st.inside === true ? margin : 0;
+    const inside = pointInSector(position, sector.shape, effectiveMargin);
 
     if (st.inside == null) {
       st.inside = inside;

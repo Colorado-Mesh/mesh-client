@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { AlertSectorShape } from '@/renderer/lib/map/alertSectorGeometry';
 import type { AlertSectorAlert } from '@/renderer/lib/map/alertSectorWatcher';
 import { ALERT_SECTOR_WATCH_NODE_CAP } from '@/renderer/lib/map/defaultAlertSectorNodeIds';
+import type { MeshProtocol } from '@/shared/meshProtocol';
 
 const ALERT_SECTOR_MAX_COUNT = 32;
 const ALERT_SECTOR_LOG_MAX = 500;
@@ -20,6 +21,16 @@ export interface AlertSector {
   nodeIds: number[];
   muted: boolean;
   visible: boolean;
+  /** Protocol that owns this sector so cross-protocol map shells do not share sectors. */
+  protocol?: MeshProtocol;
+}
+
+/** True when a sector belongs to `protocol` (unscoped legacy/test sectors match any protocol). */
+export function alertSectorMatchesProtocol(
+  sector: Pick<AlertSector, 'protocol'>,
+  protocol?: MeshProtocol,
+): boolean {
+  return protocol === undefined || sector.protocol === undefined || sector.protocol === protocol;
 }
 
 export interface AlertSectorState {
@@ -66,6 +77,7 @@ export const useAlertSectorStore = create<AlertSectorState>((set, get) => ({
       nodeIds: cappedSectorNodeIds(partial.nodeIds),
       muted: partial.muted ?? false,
       visible: partial.visible ?? true,
+      ...(partial.protocol !== undefined ? { protocol: partial.protocol } : {}),
     };
     set({ sectors: [...state.sectors, sector] });
     return { ok: true as const, id };

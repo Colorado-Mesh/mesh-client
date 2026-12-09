@@ -341,12 +341,15 @@ describe('useMeshtasticRuntime reconnect hardening (regression)', () => {
     );
   });
 
-  it('attemptReconnect clears stuck reconnecting UI when delay aborts', () => {
-    expect(ATTEMPT_RUNNER).toMatch(
-      /delayResult === 'aborted'[\s\S]*?!deps\.isReconnecting\.get\(\)[\s\S]*?setDisconnectedUi/,
+  it('attemptReconnect exits cleanly on delay abort without clobbering active connect or clean disconnect UI', () => {
+    const abortedBlock = ATTEMPT_RUNNER.slice(
+      ATTEMPT_RUNNER.indexOf("if (delayResult === 'aborted'"),
+      ATTEMPT_RUNNER.indexOf("if (delayResult === 'suspended'"),
     );
+    expect(abortedBlock).toContain('flushDeferredOrEnd');
+    expect(abortedBlock).not.toContain('setDisconnectedUi');
     const reconnectBody = extractUseCallbackBody(SOURCE, 'attemptReconnect');
-    expect(reconnectBody).toMatch(/status: 'disconnected'[\s\S]*?connectionLoss: true/);
+    expect(reconnectBody).toMatch(/s\.status === 'reconnecting'[\s\S]*?status: 'disconnected'/);
   });
 
   it('attemptReconnect delay abort flushes deferred restart', () => {
@@ -654,6 +657,27 @@ describe('useMeshtasticRuntime Linux BLE reconnect peripheral id backfill', () =
     const cleanupBody = SOURCE.slice(cleanupIdx, cleanupIdx + 1200);
     expect(cleanupBody).toMatch(
       /meshtasticExplicitDisconnectRef\.current[\s\S]*?lastKnownChannelsRef\.current = \[\]/,
+    );
+  });
+
+  it('includes historical own-node IDs from ownNodeNumsForPublicKey in the MQTT third-party DM filter', () => {
+    const dmFilterIdx = SOURCE.indexOf('isMeshtasticMqttThirdPartyDm(');
+    expect(dmFilterIdx).toBeGreaterThan(-1);
+    const dmFilterWindow = SOURCE.slice(Math.max(0, dmFilterIdx - 300), dmFilterIdx + 400);
+    expect(dmFilterWindow).toContain('getIdentityNode(');
+    expect(dmFilterWindow).toContain('ownNodeNumsForPublicKey(getOwnNodeHistorySnapshot()');
+  });
+
+  it('reads live deviceStore moduleConfigs for both MQTT proxy suppression and proxy bridge', () => {
+    expect(SOURCE).toContain('function readLiveMeshtasticModuleConfigs(');
+    const helperIdx = SOURCE.indexOf('function readLiveMeshtasticModuleConfigs(');
+    const helperBody = SOURCE.slice(helperIdx, helperIdx + 400);
+    expect(helperBody).toContain('useDeviceStore.getState().devices[identityId]?.moduleConfigs');
+    expect(SOURCE).toMatch(
+      /isProxyActive:\s*\(\)\s*=>\s*isMeshtasticMqttProxyActive\(\s*readLiveMeshtasticModuleConfigs\(/,
+    );
+    expect(SOURCE).toMatch(
+      /isMqttProxyActive:\s*\(\)\s*=>\s*isMeshtasticMqttProxyActive\(\s*readLiveMeshtasticModuleConfigs\(/,
     );
   });
 });

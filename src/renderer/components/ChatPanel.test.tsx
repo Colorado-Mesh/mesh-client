@@ -893,7 +893,7 @@ describe('ChatPanel accessibility', () => {
     expect(screen.getByRole('button', { name: 'Alice 1' })).toBeInTheDocument();
     await user.click(screen.getByTitle('Close DM'));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Alice 1' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Alice/ })).not.toBeInTheDocument();
     });
 
     rerender(
@@ -946,7 +946,7 @@ describe('ChatPanel accessibility', () => {
       </ToastProvider>,
     );
 
-    expect(screen.getByRole('button', { name: 'Alice 2' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Alice' })).toBeInTheDocument();
   });
 
   it('shows close button for inferred DM tabs in MeshCore', () => {
@@ -2795,7 +2795,7 @@ describe('ChatPanel unread watermarks', () => {
     });
   });
 
-  it('keeps dismissed DM tab visible while unread remains', async () => {
+  it('closes unread DM tab and clears its unread badge on explicit close (CHAT-10)', async () => {
     const user = userEvent.setup();
     const ts = Date.now();
     render(
@@ -2841,8 +2841,12 @@ describe('ChatPanel unread watermarks', () => {
     expect(screen.getByRole('button', { name: 'Alice 1' })).toBeInTheDocument();
     await user.click(screen.getByTitle('Close DM'));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Alice 1' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Alice/ })).not.toBeInTheDocument();
     });
+    const savedLastRead = JSON.parse(
+      localStorage.getItem('mesh-client:lastRead:meshcore') ?? '{}',
+    ) as Record<string, number>;
+    expect(savedLastRead['dm:2']).toBeGreaterThanOrEqual(ts);
   });
 
   it('does not count MeshCore unread on unconfigured zero-PSK channel slots', () => {

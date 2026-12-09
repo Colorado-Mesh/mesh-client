@@ -731,9 +731,9 @@ function finalizeMeshcoreRfBridgeIdentity(
 
 /**
  * MeshCore radio RF RX → Meshtastic Foreign LoRa bridge (local overhear only, not contact-list
- * sync). Returns `skip: true` when the caller's original `handleRfRx` would have returned early
- * (proximity gate failed, or no identified sender/fingerprint) — the remaining RF RX steps
- * (generic foreign-LoRa fingerprinting, MQTT packet log) must then be skipped too.
+ * sync). Returns `skip: true` when the proximity gate failed or no identified sender/fingerprint
+ * was found — only the generic foreign-LoRa fingerprint step is skipped (MQTT packet-log
+ * publishing must still run for all distant packets).
  */
 function bridgeMeshcoreRfToForeignLora(
   ctx: MeshcoreRfParseContext,
@@ -981,6 +981,7 @@ function handleMeshcoreRfRxInner(payload: MeshcoreRfRxPayload, deps: MeshcoreRfR
   appendMeshcoreRfSignalTelemetry(deps, now, snr, rssi);
 
   let mqttFields: MeshcoreRfMqttPacketLogFields | null = null;
+  let skipForeignLoraFingerprint = false;
 
   if (rawU8) {
     const isDatagram =
@@ -1049,9 +1050,11 @@ function handleMeshcoreRfRxInner(payload: MeshcoreRfRxPayload, deps: MeshcoreRfR
       rssi,
       cachedDeps,
     );
-    if (bridgeResult.skip) return;
+    skipForeignLoraFingerprint = bridgeResult.skip;
   }
 
-  recordMeshcoreForeignLoraFingerprint(rawU8, loraPacketClass, snr, rssi, cachedDeps);
+  if (!skipForeignLoraFingerprint) {
+    recordMeshcoreForeignLoraFingerprint(rawU8, loraPacketClass, snr, rssi, cachedDeps);
+  }
   publishMeshcoreRfMqttPacketLog(mqttFields, snr, rssi, deps);
 }

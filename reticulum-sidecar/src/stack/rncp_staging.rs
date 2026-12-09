@@ -1,3 +1,4 @@
+use std::any::Any;
 #[cfg(test)]
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -8,6 +9,8 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+use crate::api::path_capability::ConsumedPathCapability;
 
 const STAGING_DIR_NAME: &str = ".rncp-pending";
 const DATA_DIR_NAME: &str = "data";
@@ -61,6 +64,12 @@ struct State {
     data_dir: PathBuf,
     manifest_path: PathBuf,
     manifest: Manifest,
+    closed: bool,
+    /// Retains the owning picker capability (and Linux `O_PATH` fd) for the full
+    /// lifetime of `State`, including any detached `spawn_blocking` tasks after
+    /// `stop_listener` aborts the event loop.
+    #[allow(dead_code)]
+    picker_capability: Option<Arc<dyn Any + Send + Sync>>,
     #[cfg(test)]
     fail_manifest_persist_after: Cell<Option<usize>>,
     #[cfg(test)]
@@ -100,14 +109,34 @@ impl RncpStaging {
     /// Reconcile crash remnants without starting an inbound listener.
     /// Only manifest-owned or exact opaque stage names are removed.
     pub(super) async fn reconcile(save_dir: PathBuf) -> Result<(), String> {
-        tokio::task::spawn_blocking(move || initialize(save_dir).map(drop))
+        tokio::task::spawn_blocking(move || initialize(save_dir, false).map(drop))
             .await
             .map_err(|e| format!("rncp staging reconcile task failed: {e}"))?
     }
 
+    #[cfg(test)]
     pub(super) async fn open(save_dir: PathBuf) -> Result<Self, String> {
+        Self::open_with_picker_pin(save_dir, None).await
+    }
+
+    pub(super) async fn open_with_picker_pin(
+        save_dir: PathBuf,
+        picker_capability: Option<Arc<ConsumedPathCapability>>,
+    ) -> Result<Self, String> {
+        let picker_pinned = picker_capability.is_some();
+        let keeper: Option<Arc<dyn Any + Send + Sync>> =
+            picker_capability.map(|cap| cap as Arc<dyn Any + Send + Sync>);
+        Self::open_with_picker_handle(save_dir, picker_pinned, keeper).await
+    }
+
+    async fn open_with_picker_handle(
+        save_dir: PathBuf,
+        picker_pinned: bool,
+        picker_capability: Option<Arc<dyn Any + Send + Sync>>,
+    ) -> Result<Self, String> {
         tokio::task::spawn_blocking(move || {
-            let state = initialize(save_dir)?;
+            let mut state = initialize(save_dir, picker_pinned)?;
+            state.picker_capability = picker_capability;
             Ok(Self {
                 inner: Arc::new(Mutex::new(state)),
             })
@@ -195,6 +224,9 @@ impl State {
         pending: bool,
         overwrite: bool,
     ) -> Result<StoreOutcome, String> {
+        if self.closed {
+            return Err("rncp staging closed".into());
+        }
         let file_name = validate_remote_filename(file_name)?;
         let identity_hex = hex::encode(identity_hash);
         if pending {
@@ -289,6 +321,9 @@ impl State {
     }
 
     fn accept(&mut self, transfer_id: &str, overwrite: bool) -> Result<PromotedOffer, String> {
+        if self.closed {
+            return Err("rncp staging closed".into());
+        }
         self.promote(transfer_id, overwrite)
     }
 
@@ -357,6 +392,9 @@ impl State {
     }
 
     fn reject(&mut self, transfer_id: &str) -> Result<(), String> {
+        if self.closed {
+            return Err("rncp staging closed".into());
+        }
         let entry = self
             .manifest
             .entries
@@ -382,6 +420,7 @@ impl State {
         sync_dir(&self.data_dir)?;
         sync_dir(&self.save_dir)?;
         self.manifest = Manifest::empty();
+        self.closed = true;
         self.persist_manifest()
     }
 
@@ -499,8 +538,8 @@ impl State {
     }
 }
 
-fn initialize(save_dir: PathBuf) -> Result<State, String> {
-    ensure_safe_dir(&save_dir)?;
+fn initialize(save_dir: PathBuf, picker_pinned: bool) -> Result<State, String> {
+    ensure_safe_save_dir(&save_dir, picker_pinned)?;
     let staging_dir = save_dir.join(STAGING_DIR_NAME);
     ensure_private_dir(&staging_dir)?;
     let data_dir = staging_dir.join(DATA_DIR_NAME);
@@ -551,6 +590,8 @@ fn initialize(save_dir: PathBuf) -> Result<State, String> {
         data_dir,
         manifest_path,
         manifest: Manifest::empty(),
+        closed: false,
+        picker_capability: None,
         #[cfg(test)]
         fail_manifest_persist_after: Cell::new(None),
         #[cfg(test)]
@@ -675,6 +716,55 @@ fn final_path(save_dir: &Path, file_name: &str, overwrite: bool) -> Result<PathB
         }
     }
     Err("could not allocate RNCP destination filename".into())
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn is_linux_proc_self_fd_root(path: &Path) -> bool {
+    let mut comps = path.components();
+    matches!(
+        (
+            comps.next(),
+            comps.next(),
+            comps.next(),
+            comps.next(),
+            comps.next(),
+            comps.next(),
+        ),
+        (
+            Some(Component::RootDir),
+            Some(Component::Normal(proc_dir)),
+            Some(Component::Normal(self_dir)),
+            Some(Component::Normal(fd_dir)),
+            Some(Component::Normal(fd_num)),
+            None,
+        ) if proc_dir == "proc"
+            && self_dir == "self"
+            && fd_dir == "fd"
+            && !fd_num.is_empty()
+            && fd_num
+                .to_str()
+                .is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit()))
+    )
+}
+
+fn ensure_safe_save_dir(path: &Path, picker_pinned: bool) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        // OS-specific: Linux picker capabilities resolve via /proc/self/fd/<fd> magic symlinks.
+        if picker_pinned && is_linux_proc_self_fd_root(path) {
+            let metadata = fs::metadata(path)
+                .map_err(|error| format!("stat picker directory {}: {error}", path.display()))?;
+            if !metadata.is_dir() {
+                return Err(format!("{} is not a safe directory", path.display()));
+            }
+            return Ok(());
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = picker_pinned;
+    }
+    ensure_safe_dir(path)
 }
 
 fn ensure_private_dir(path: &Path) -> Result<(), String> {
@@ -899,7 +989,7 @@ mod tests {
     fn manifest_persist_failures_leave_no_unreachable_stage_or_quota_entry() {
         for fail_after in [0, 1] {
             let dir = tempfile::tempdir().expect("tempdir");
-            let mut state = initialize(dir.path().to_path_buf()).expect("state");
+            let mut state = initialize(dir.path().to_path_buf(), false).expect("state");
             state.fail_manifest_persist_after.set(Some(fail_after));
 
             let error = state
@@ -966,7 +1056,7 @@ mod tests {
     #[test]
     fn startup_removes_interrupted_promotion_without_exposing_partial_destination() {
         let dir = tempfile::tempdir().expect("tempdir");
-        let mut state = initialize(dir.path().to_path_buf()).expect("staging");
+        let mut state = initialize(dir.path().to_path_buf(), false).expect("staging");
         let mut entry = test_entry(&hex::encode([1; 16]), 7);
         entry.phase = Phase::Promoting;
         fs::write(state.data_dir.join(&entry.staged_name), b"payload").expect("stage");
@@ -976,7 +1066,7 @@ mod tests {
         state.manifest.entries.push(entry);
         state.persist_manifest().expect("manifest");
         drop(state);
-        let recovered = initialize(dir.path().to_path_buf()).expect("recover");
+        let recovered = initialize(dir.path().to_path_buf(), false).expect("recover");
         assert!(!destination.exists());
         assert!(!promotion.exists());
         assert!(recovered.manifest.entries.is_empty());
@@ -1168,7 +1258,7 @@ mod tests {
     #[test]
     fn pending_quota_is_global_and_per_identity() {
         let dir = tempfile::tempdir().expect("tempdir");
-        let mut state = initialize(dir.path().to_path_buf()).expect("state");
+        let mut state = initialize(dir.path().to_path_buf(), false).expect("state");
         let identity = hex::encode([7; 16]);
         state.manifest.entries = vec![test_entry(&identity, MAX_PENDING_BYTES_PER_IDENTITY)];
         assert_eq!(
@@ -1252,5 +1342,121 @@ mod tests {
             b"user notes"
         );
         assert_eq!(fs::read(neighbor).expect("neighbor retained"), b"neighbor");
+    }
+
+    #[test]
+    fn linux_proc_self_fd_root_matches_only_direct_numeric_fd_paths() {
+        assert!(is_linux_proc_self_fd_root(Path::new("/proc/self/fd/17")));
+        assert!(!is_linux_proc_self_fd_root(Path::new(
+            "/proc/self/fd/17/sub"
+        )));
+        assert!(!is_linux_proc_self_fd_root(Path::new("/proc/self/fd/abc")));
+        assert!(!is_linux_proc_self_fd_root(Path::new("/proc/self/fd")));
+        assert!(!is_linux_proc_self_fd_root(Path::new("/tmp/rncp")));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn non_picker_symlink_save_dir_remains_rejected() {
+        let target = tempfile::tempdir().expect("target");
+        let link_parent = tempfile::tempdir().expect("link parent");
+        let symlink_path = link_parent.path().join("save-link");
+        std::os::unix::fs::symlink(target.path(), &symlink_path).expect("symlink");
+
+        let err = RncpStaging::open_with_picker_handle(symlink_path, true, None)
+            .await
+            .err()
+            .expect("arbitrary user symlink must stay rejected even with picker_pinned");
+        assert!(err.contains("is not a safe directory"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn staging_retains_picker_capability_for_detached_work_and_blocks_store_after_cleanup() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let sentinel: Arc<dyn Any + Send + Sync> = Arc::new(42_u64);
+        let weak = Arc::downgrade(&sentinel);
+        let staging =
+            RncpStaging::open_with_picker_handle(dir.path().to_path_buf(), true, Some(sentinel))
+                .await
+                .expect("open staging with capability keeper");
+
+        // Even after caller drops its Arc, RncpStaging::inner retains the capability
+        // (including across detached blocking tasks holding Arc<Mutex<State>>).
+        assert!(
+            weak.upgrade().is_some(),
+            "staging State must retain owning capability handle"
+        );
+        let detached_inner = Arc::clone(&staging.inner);
+        staging.cleanup().await.expect("cleanup");
+
+        // After cleanup, late detached store attempts must fail without writing files.
+        let late = staging
+            .store(
+                [0x11; 32],
+                [0x22; 16],
+                "late.txt".into(),
+                Arc::from(&b"must-not-write"[..]),
+                false,
+                false,
+            )
+            .await;
+        assert!(late.is_err(), "store after cleanup must fail");
+        assert!(!dir.path().join("late.txt").exists());
+
+        drop(staging);
+        assert!(
+            weak.upgrade().is_some(),
+            "detached blocking clone of inner must still keep capability alive"
+        );
+        drop(detached_inner);
+        assert!(
+            weak.upgrade().is_none(),
+            "capability releases once staging and all detached tasks drop"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn linux_picker_pinned_proc_self_fd_save_dir_succeeds() {
+        use std::os::fd::AsRawFd;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let handle = Arc::new(File::open(dir.path()).expect("open dir fd"));
+        let fd_path = PathBuf::from(format!("/proc/self/fd/{}", handle.as_raw_fd()));
+
+        // Without picker_pinned, /proc/self/fd/<fd> is rejected as a symlink.
+        assert!(
+            RncpStaging::open_with_picker_handle(fd_path.clone(), false, None)
+                .await
+                .is_err()
+        );
+
+        // With picker_pinned, staging, promotion, and cleanup work through /proc/self/fd/<fd>,
+        // keeping the owning fd handle alive even after the caller drops its reference.
+        let keeper: Arc<dyn Any + Send + Sync> = Arc::clone(&handle) as Arc<dyn Any + Send + Sync>;
+        drop(handle);
+        let staging = RncpStaging::open_with_picker_handle(fd_path, true, Some(keeper))
+            .await
+            .expect("picker-pinned /proc/self/fd/<fd> should open");
+        let StoreOutcome::Promoted { path, .. } = staging
+            .store(
+                [0xAB; 32],
+                [0xCD; 16],
+                "hello.txt".into(),
+                Arc::from(&b"linux-fd-ok"[..]),
+                false,
+                false,
+            )
+            .await
+            .expect("promote through fd path")
+        else {
+            panic!("expected promotion");
+        };
+        assert_eq!(
+            fs::read(dir.path().join("hello.txt")).unwrap(),
+            b"linux-fd-ok"
+        );
+        assert!(path.ends_with("hello.txt"));
+        staging.cleanup().await.expect("cleanup");
     }
 }

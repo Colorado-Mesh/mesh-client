@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 import type { TAKInboundChat } from '@/shared/tak-types';
 
+import { useBlockStore } from '../../stores/blockStore';
 import {
+  clearTakChannels,
   getTakChannels,
   setTakChannels,
   setTakRadio,
@@ -148,6 +150,38 @@ describe('findTakSendTargets', () => {
     expect(findTakSendTargets(channel(OPS))).toEqual([]);
     expect(findTakSendTargets(channel(OTHER))).toEqual([]);
     expect(findTakSendTargets(channel('0000000000000000'))).toEqual([]);
+  });
+
+  it('never targets a switched-away radio identity when takRadio switches (MAP-17)', () => {
+    serve('mc', 'meshcore', 2, OPS, true);
+    setTakRadio('meshcore', 'mc');
+    expect(findTakSendTargets(channel(OPS))).toHaveLength(1);
+
+    // Switching to mc-b clears mc's stale channels and blocks sends to mc.
+    currentIdentity.meshcore = 'mc-b';
+    setTakRadio('meshcore', 'mc-b');
+    serve('mc-b', 'meshcore', 2, OPS, false);
+    expect(getTakChannels('mc')).toEqual([]);
+    expect(findTakSendTargets(channel(OPS))).toEqual([]);
+
+    clearTakChannels('mc-b');
+    expect(getTakChannels('mc-b')).toEqual([]);
+    currentIdentity.meshcore = 'mc';
+  });
+
+  it('refuses direct message targets for blocked senders (MAP-16)', () => {
+    setTakRadio('meshtastic', 'mt');
+    useTakRelayPrefsStore.getState().setDirectMessages('mt', true);
+    useBlockStore.setState({
+      byProtocol: {
+        meshtastic: { identityId: 'lora', hashes: new Set(['456']), entries: [], loaded: true },
+      },
+    });
+    try {
+      expect(findTakSendTargets(direct('meshtastic', 456))).toEqual([]);
+    } finally {
+      useBlockStore.setState({ byProtocol: {} });
+    }
   });
 });
 

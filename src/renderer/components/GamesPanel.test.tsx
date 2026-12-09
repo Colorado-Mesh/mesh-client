@@ -627,4 +627,57 @@ describe('GamesPanel', () => {
       expect(window.electronAPI.reticulum.games.deleteSession).toHaveBeenCalledWith('s1');
     });
   });
+
+  it('RET-52: switching between two chess sessions unmounts prior promotion dialog so moves cannot leak across games', async () => {
+    const gameA = makeSession({
+      session_id: 'chess-a',
+      app_id: 'chess',
+      contact_hash: 'a'.repeat(32),
+      metadata: {
+        fen: '4k3/4P3/8/8/8/8/8/4K3 w - - 0 1',
+        moves: [],
+        my_color: 'w',
+        first_turn: 'me',
+        turn: 'me',
+        move_count: 20,
+        winner: '',
+        terminal: '',
+        draw_offered: false,
+        in_check: false,
+        legal_moves: ['e7e8q', 'e7e8r', 'e7e8b', 'e7e8n'],
+      },
+    });
+    const gameB = makeSession({
+      session_id: 'chess-b',
+      app_id: 'chess',
+      contact_hash: 'b'.repeat(32),
+      metadata: {
+        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        moves: [],
+        my_color: 'w',
+        first_turn: 'me',
+        turn: 'me',
+        move_count: 0,
+        winner: '',
+        terminal: '',
+        draw_offered: false,
+        in_check: false,
+        legal_moves: ['e2e4'],
+      },
+    });
+    vi.mocked(window.electronAPI.reticulum.games.listSessions).mockResolvedValue({
+      sessions: [gameA, gameB],
+    });
+    useReticulumGamesStore.setState({ sessions: [gameA, gameB] });
+
+    render(<GamesPanel isActive />);
+    await userEvent.click(screen.getByText('aaaaaaaaaaaa'));
+    await userEvent.click(screen.getByRole('button', { name: /^e7,/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^e8,/ }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    // Switch to Game B: promotion dialog from Game A must close cleanly.
+    await userEvent.click(screen.getByText('bbbbbbbbbbbb'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

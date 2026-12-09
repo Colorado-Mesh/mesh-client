@@ -1,8 +1,4 @@
-import {
-  meshcorePackPathLenByte,
-  type MeshcorePathHashMode,
-  meshcoreUnpackPathLenByte,
-} from '@/shared/meshcorePathHash';
+import { meshcorePackPathLenByte, type MeshcorePathHashMode } from '@/shared/meshcorePathHash';
 import { truncateUtf8Bytes } from '@/shared/utf8Text';
 import { withTimeout } from '@/shared/withTimeout';
 
@@ -92,7 +88,9 @@ export async function resetMeshcoreRoomCompanionSyncSinceForCatchUp(
         existing.type,
         existing.flags,
         existing.outPathLen ?? 0,
-        existing.outPath instanceof Uint8Array ? existing.outPath : new Uint8Array(64),
+        existing.outPath instanceof Uint8Array
+          ? packContactOutPath(existing.outPath)
+          : new Uint8Array(64),
         existing.advName,
         existing.lastAdvert,
         existing.advLat,
@@ -130,24 +128,38 @@ function packContactOutPath(path: Uint8Array): Uint8Array {
   return buf;
 }
 
+/**
+ * Encode `out_path_len` for companion `addOrUpdateContact` from outbound path bytes and path-hash
+ * width (1/2/3 bytes):
+ * - 1-byte mode stores `hops = max(0, bytes - 1)` (legacy format includes destination hash byte).
+ * - 2-byte and 3-byte modes pack `(hashSizeCode << 6) | hopCount` where `hopCount = floor(bytes / hashSize)`.
+ */
+export function encodePathLenByte(pathBytes: Uint8Array, hashSizeBytes: 1 | 2 | 3): number {
+  const clampedLen = Math.min(64, pathBytes.length);
+  if (clampedLen === 0) return meshcorePackPathLenByte(0, hashSizeBytes);
+  if (hashSizeBytes === 1) {
+    return meshcorePackPathLenByte(Math.max(0, clampedLen - 1), 1);
+  }
+  const hopCount = Math.max(1, Math.floor(clampedLen / hashSizeBytes));
+  return meshcorePackPathLenByte(hopCount, hashSizeBytes);
+}
+
 async function pushRouteToRadioContact(
   conn: MeshcoreRoomLoginPathSyncConn,
   contact: MeshCoreContactRaw,
   pubKey: Uint8Array,
   path: Uint8Array,
   packedPathLen?: number,
+  companionPathHashMode?: MeshcorePathHashMode | null,
 ): Promise<void> {
   // Runtime evidence: setContactPath can hang 25s+ on BLE; addOrUpdateContact is reliable.
   if (conn.addOrUpdateContact) {
     let outPathLen = packedPathLen;
     if (outPathLen == null && path.length > 0) {
-      if (contact.outPathLen != null && contact.outPathLen > 0 && contact.outPathLen <= 0xbf) {
-        const unpacked = meshcoreUnpackPathLenByte(contact.outPathLen);
-        if (unpacked.hashSizeBytes > 1) {
-          outPathLen = contact.outPathLen;
-        }
-      }
-      outPathLen ??= Math.max(0, path.length - 1);
+      // Decode contact.outPathLen via meshcoreRadioContactRoute (accepts both unsigned 0..0xbf and
+      // negative int8 3-byte descriptors -127..-107) and fall back to companion pathHashMode.
+      const hashSize = meshcoreHashSizeForTraceSeed(contact.outPathLen, companionPathHashMode);
+      outPathLen = encodePathLenByte(path, hashSize);
     }
     await conn.addOrUpdateContact(
       pubKey,
@@ -197,6 +209,7 @@ function pathBytesFromRadioContact(contact: MeshCoreContactRaw): Uint8Array {
 function buildContactFromNode(
   pubKey: Uint8Array,
   node: Pick<MeshNode, 'long_name' | 'hw_model' | 'last_heard' | 'latitude' | 'longitude'>,
+  opts?: { flags?: number; outPathLen?: number | null },
 ): MeshCoreContactRaw {
   const type = meshcoreContactTypeFromHwModel(node.hw_model) ?? 3;
   const lat =
@@ -210,7 +223,8 @@ function buildContactFromNode(
   return {
     publicKey: pubKey,
     type,
-    flags: 0,
+    flags: opts?.flags ?? 0,
+    ...(opts?.outPathLen != null ? { outPathLen: opts.outPathLen } : {}),
     // v1.19 firmware forces name[31] = 0, so keep 31 UTF-8 bytes and never split a code point.
     advName: truncateUtf8Bytes(node.long_name, MESHCORE_CONTACT_NAME_MAX_BYTES),
     lastAdvert: node.last_heard,
@@ -332,6 +346,15 @@ export async function setMeshcoreRadioContactZeroHop(
   return packedPathLen;
 }
 
+export interface SyncMeshcoreRoomContactPathOptions {
+  /** Companion path.hash.mode (0=1B, 1=2B, 2=3B) for encoding multi-byte out_path_len. */
+  companionPathHashMode?: MeshcorePathHashMode | null;
+  /** Last known companion contact outPathLen byte (handles signed int8 3-byte descriptors). */
+  radioContactPathLen?: number | null;
+  /** Last known companion contact flags to preserve on the fast path. */
+  contactFlags?: number;
+}
+
 /**
  * Push a known multi-hop route to the companion contact table before SendLogin.
  * Failure point: radio contact has outPathLen 0 while UI shows hops — login never reaches the room.
@@ -350,6 +373,7 @@ export async function syncMeshcoreRoomContactPathBeforeLogin(
   outPathFromMap: Uint8Array | undefined,
   loginHopsAway: number,
   runSerialized?: <T>(fn: () => Promise<T>) => Promise<T>,
+  options?: SyncMeshcoreRoomContactPathOptions,
 ): Promise<MeshcoreRoomLoginPathSyncResult> {
   const pushWithTimeout = async (
     contact: MeshCoreContactRaw,
@@ -357,7 +381,15 @@ export async function syncMeshcoreRoomContactPathBeforeLogin(
     label: string,
     packedPathLen?: number,
   ): Promise<void> => {
-    const op = () => pushRouteToRadioContact(conn, contact, pubKey, path, packedPathLen);
+    const op = () =>
+      pushRouteToRadioContact(
+        conn,
+        contact,
+        pubKey,
+        path,
+        packedPathLen,
+        options?.companionPathHashMode,
+      );
     if (runSerialized) {
       await withTimeout(runSerialized(op), MESHCORE_ROOM_LOGIN_PATH_SYNC_TIMEOUT_MS, label);
     } else {
@@ -372,7 +404,10 @@ export async function syncMeshcoreRoomContactPathBeforeLogin(
   let tableFull = false;
 
   if (path.length > 1 && node) {
-    const contact = buildContactFromNode(pubKey, node);
+    const contact = buildContactFromNode(pubKey, node, {
+      flags: options?.contactFlags,
+      outPathLen: options?.radioContactPathLen,
+    });
     try {
       await pushWithTimeout(contact, path, 'meshcoreRoomLoginPathSyncFast');
       return { synced: true, pathByteLen: path.length, reason: 'synced' };
@@ -422,11 +457,19 @@ export async function syncMeshcoreRoomContactPathBeforeLogin(
         MESHCORE_ROOM_LOGIN_PATH_SYNC_TIMEOUT_MS,
         'meshcoreRoomLoginPathSyncGetContacts2',
       );
-      contact = findRadioContact(contacts, nodeId) ?? buildContactFromNode(pubKey, node);
+      contact =
+        findRadioContact(contacts, nodeId) ??
+        buildContactFromNode(pubKey, node, {
+          flags: options?.contactFlags,
+          outPathLen: options?.radioContactPathLen,
+        });
     } catch (e: unknown) {
       console.debug('[renderer/lib/meshcoreRoomLoginPathSync] catch:', e);
 
-      contact = buildContactFromNode(pubKey, node);
+      contact = buildContactFromNode(pubKey, node, {
+        flags: options?.contactFlags,
+        outPathLen: options?.radioContactPathLen,
+      });
     }
   }
 

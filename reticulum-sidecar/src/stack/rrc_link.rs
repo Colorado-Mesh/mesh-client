@@ -30,7 +30,7 @@ use super::path_failover::{
 const PATH_LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(30);
 /// Match rrc-web / rrcd default max_resource_bytes (256 KiB).
-const MAX_RRC_RESOURCE_BYTES: usize = 262_144;
+pub(crate) const MAX_RRC_RESOURCE_BYTES: usize = 262_144;
 /// Match rrcd default max_pending and session `pending_resources` queue cap.
 pub(crate) const MAX_CONCURRENT_RRC_RESOURCES: usize = 8;
 
@@ -155,6 +155,25 @@ pub fn rrc_link_proof_timeout_log_fields(
     format!("hub={dest_hex} iface={iface} hops={hops:?} via={via} path_refresh={path_refresh:?}")
 }
 
+fn build_rrc_link_session_config(
+    dest_hash: [u8; 16],
+    pubkey: [u8; 64],
+    hops: u8,
+) -> LinkSessionConfig {
+    LinkSessionConfig {
+        destination_hash: dest_hash,
+        remote_public_key: pubkey,
+        hops,
+        establishment_timeout: HANDSHAKE_TIMEOUT,
+        client_label: "rrc.link".into(),
+        identify: true,
+        track_phy_stats: false,
+        proof_strategy: rns_identity::destination::ProofStrategy::ProveNone,
+        resource_dir: None,
+        inbound_reassembly_limit: Some(MAX_RRC_RESOURCE_BYTES),
+    }
+}
+
 pub async fn open_rrc_link_with_path_refresh(
     transport_tx: mpsc::Sender<TransportMessage>,
     identity: Identity,
@@ -170,19 +189,7 @@ pub async fn open_rrc_link_with_path_refresh(
     let pubkey = entry.public_key.ok_or(RrcLinkError::PubkeyNotDiscovered)?;
     let link_hops = rrc_reconnect_hops(hops, Some(&route));
 
-    let config = LinkSessionConfig {
-        destination_hash: dest_hash,
-        remote_public_key: pubkey,
-        hops: link_hops,
-        establishment_timeout: HANDSHAKE_TIMEOUT,
-        client_label: "rrc.link".into(),
-        identify: true,
-        track_phy_stats: false,
-        proof_strategy: rns_identity::destination::ProofStrategy::ProveNone,
-        resource_dir: None,
-        // None = no inbound reassembly cap (rns-protocol is not a direct crate dep).
-        inbound_reassembly_limit: None,
-    };
+    let config = build_rrc_link_session_config(dest_hash, pubkey, link_hops);
 
     let session = LinkSession::connect(transport_tx, identity, config)
         .await
@@ -293,6 +300,16 @@ pub async fn open_rrc_link_with_path_refresh(
                                 let _permit = permit;
                                 match inbound.concluded().await {
                                     Ok(received) => {
+                                        if received.data.is_empty()
+                                            || received.data.len() > MAX_RRC_RESOURCE_BYTES
+                                        {
+                                            warn!(
+                                                bytes = received.data.len(),
+                                                limit = MAX_RRC_RESOURCE_BYTES,
+                                                "rrc inbound resource exceeded size limit; dropping"
+                                            );
+                                            return;
+                                        }
                                         let _ = tx
                                             .send(RrcLinkEvent::ResourcePayload {
                                                 data: received.data,
@@ -1463,5 +1480,11 @@ mod tests {
             path_failover::MAX_VIA_FAILOVERS
         ));
         assert!(!should_apply_rrc_path_failover(&empty, 0));
+    }
+
+    #[test]
+    fn rrc_link_session_config_enforces_inbound_reassembly_limit() {
+        let cfg = build_rrc_link_session_config([0x11; 16], [0x22; 64], 2);
+        assert_eq!(cfg.inbound_reassembly_limit, Some(MAX_RRC_RESOURCE_BYTES));
     }
 }

@@ -403,14 +403,56 @@ const audioBuffers = new Map<
 >();
 let previewVersion = 0;
 let previewPlayback: Playback | null = null;
+/** Higher priority alerts must never be cancelled or cut short by lower-priority tones. */
+function notificationPlaybackPriority(type: ChatNotificationType): number {
+  switch (type) {
+    case 'mecpSiren':
+      return 4;
+    case 'mecpEas':
+      return 3;
+    case 'mecpSafety':
+      return 2;
+    case 'mecp':
+      return 1;
+    default:
+      return 0;
+  }
+}
+
 /** Stops when a newer message notification replaces the previous tone (Web Audio path). */
 let activeAlertPlayback: Playback | null = null;
+let activeAlertPriority: number | null = null;
+let activeAlertEndsAtMs = 0;
 let alertPlaybackGeneration = 0;
+
+function clearActiveAlertTracking(expectedGen?: number): void {
+  if (expectedGen != null && expectedGen !== alertPlaybackGeneration) return;
+  activeAlertPlayback = null;
+  activeAlertPriority = null;
+  activeAlertEndsAtMs = 0;
+}
+
+function hasHigherPriorityActiveAlert(incomingPriority: number): boolean {
+  if (activeAlertPriority == null) return false;
+  if (
+    activeAlertEndsAtMs !== Number.POSITIVE_INFINITY &&
+    performance.now() >= activeAlertEndsAtMs
+  ) {
+    // Expire only the priority gate; keep activeAlertPlayback until playback.finished or
+    // stopActiveAlertPlayback() so any lingering audio is cleanly stopped rather than overlapped.
+    activeAlertPriority = null;
+    activeAlertEndsAtMs = 0;
+    return false;
+  }
+  return activeAlertPriority > incomingPriority;
+}
 
 function stopActiveAlertPlayback(): void {
   alertPlaybackGeneration++;
   activeAlertPlayback?.stop();
   activeAlertPlayback = null;
+  activeAlertPriority = null;
+  activeAlertEndsAtMs = 0;
   if (usesNativeNotificationPlayback()) {
     void window.electronAPI.notificationSounds.stopWav();
   }
@@ -568,11 +610,15 @@ export function playMessageNotification(type: ChatNotificationType = 'channel'):
   const setting = getNotificationSoundSettings()[type];
   if (setting.volume === 0) return;
 
-  stopActiveAlertPlayback();
-  const requestGen = alertPlaybackGeneration;
+  const priority = notificationPlaybackPriority(type);
+  if (hasHigherPriorityActiveAlert(priority)) return;
 
   // OS-specific: Windows SoundPlayer bypass when Chromium never opens a WASAPI session (#1487).
   if (usesNativeNotificationPlayback()) {
+    stopActiveAlertPlayback();
+    const requestGen = alertPlaybackGeneration;
+    activeAlertPriority = priority;
+    activeAlertEndsAtMs = Number.POSITIVE_INFINITY;
     void (async () => {
       const ctx = getSharedAudioContext();
       let buffer: AudioBuffer | undefined;
@@ -581,25 +627,38 @@ export function playMessageNotification(type: ChatNotificationType = 'channel'):
       }
       if (requestGen !== alertPlaybackGeneration) return;
       await playNativeNotificationSound(type, setting, buffer, requestGen);
-    })().catch((error: unknown) => {
-      console.warn('mcL0791 [notificationSounds] playback failed', error);
-    });
+    })()
+      .catch((error: unknown) => {
+        console.warn('mcL0791 [notificationSounds] playback failed', error);
+      })
+      .finally(() => {
+        clearActiveAlertTracking(requestGen);
+      });
     return;
   }
 
   const ctx = getSharedAudioContext();
   if (!ctx) return;
+  stopActiveAlertPlayback();
+  const requestGen = alertPlaybackGeneration;
+  activeAlertPriority = priority;
+  activeAlertEndsAtMs = Number.POSITIVE_INFINITY;
   const run = async () => {
     await ensureAudioContextReady(ctx);
     const buffer = await loadOptionalCustomSound(ctx, type, setting);
     if (requestGen !== alertPlaybackGeneration) return;
     const playback = scheduleSelected(ctx, type, setting, buffer);
     activeAlertPlayback = playback;
+    const durationMs = Math.max(50, selectedDurationSec(type, setting, buffer) * MS_PER_SECOND);
+    activeAlertEndsAtMs = performance.now() + durationMs;
     void playback.finished.finally(() => {
-      if (activeAlertPlayback === playback) activeAlertPlayback = null;
+      if (requestGen === alertPlaybackGeneration && activeAlertPlayback === playback) {
+        clearActiveAlertTracking(requestGen);
+      }
     });
   };
   void run().catch((error: unknown) => {
+    clearActiveAlertTracking(requestGen);
     console.warn(
       'mcL0792',
       error instanceof Error && error.message === 'Audio is unavailable'

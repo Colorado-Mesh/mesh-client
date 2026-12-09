@@ -183,6 +183,37 @@ describe('createRfReconnectController', () => {
     expect(runs).toEqual([]);
     expect(c.dirty).toBe(true);
   });
+
+  it('stale attemptToken endAttempt does not clear a newer attempt', () => {
+    const c = create();
+    c.onLinkLost();
+    const first = c.beginAttempt(1);
+    c.cancel();
+    c.onLinkLost();
+    const second = c.beginAttempt(1);
+    expect(second.attemptToken).not.toBe(first.attemptToken);
+
+    const stale = c.endAttempt({ keepReconnecting: false, attemptToken: first.attemptToken });
+    expect(stale.shouldSchedule).toBe(false);
+    expect(c.attemptActive).toBe(true);
+    expect(c.isReconnecting).toBe(true);
+
+    c.endAttempt({ keepReconnecting: false, attemptToken: second.attemptToken });
+    expect(c.attemptActive).toBe(false);
+    expect(c.isReconnecting).toBe(false);
+  });
+
+  it('cancel followed by same-tick onLinkLost and scheduleOwner invokes owner only once', () => {
+    const c = create();
+    c.onLinkLost();
+    const runs: number[] = [];
+    c.scheduleOwner(() => runs.push(1));
+    c.cancel();
+    c.onLinkLost();
+    c.scheduleOwner(() => runs.push(2));
+    flushMicrotasks();
+    expect(runs).toEqual([2]);
+  });
 });
 
 describe('createRfReconnectController diagnostics progress', () => {

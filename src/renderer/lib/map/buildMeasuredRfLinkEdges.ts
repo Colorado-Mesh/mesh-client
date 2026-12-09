@@ -79,6 +79,8 @@ export function normalizeRfRxTimeMs(raw: number, nowMs: number = Date.now()): nu
     if (asMs > nowMs + MS_PER_HOUR) return 0;
     return asMs;
   }
+  // Reject absurd future millisecond stamps so skewed/spoofed values cannot bypass age filters.
+  if (raw > nowMs + MS_PER_HOUR) return 0;
   return raw;
 }
 
@@ -185,7 +187,8 @@ export function buildMeasuredRfLinkEdges(
     for (const [reporterId, record] of capNeighborInfoReporterMap(input.neighborInfo)) {
       const neighbors = capAndDedupeMeshNeighbors(record.neighbors);
       for (const n of neighbors) {
-        if (!pushBounded(reporterId, n.nodeId, n.snr, n.lastRxTime, undefined)) break;
+        const rxTimeRaw = n.lastRxTime > 0 ? n.lastRxTime : (record.timestamp ?? 0);
+        if (!pushBounded(reporterId, n.nodeId, n.snr, rxTimeRaw, undefined)) break;
       }
       if (inspected >= workBudget) break;
     }
@@ -233,7 +236,8 @@ export function buildMeasuredRfLinkEdges(
       const neighbors = node.neighbors;
       if (!neighbors?.length) continue;
       for (const n of capAndDedupeMeshNeighbors(neighbors)) {
-        if (!pushBounded(node.node_id, n.nodeId, n.snr, n.lastRxTime, undefined)) break;
+        const rxTimeRaw = n.lastRxTime > 0 ? n.lastRxTime : node.last_heard;
+        if (!pushBounded(node.node_id, n.nodeId, n.snr, rxTimeRaw, undefined)) break;
       }
       if (inspected >= workBudget) break;
     }

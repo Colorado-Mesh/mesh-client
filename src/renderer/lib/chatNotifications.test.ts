@@ -325,6 +325,143 @@ describe('playMessageNotification', () => {
     await expectOscillators(6);
     expect(profileDurationSec(repeated)).toBeCloseTo(Math.max(...oscillatorStops), 5);
   });
+
+  it('does not let a same-tick or mid-playback routine beep cancel an active mecpSiren', async () => {
+    mockState = 'suspended';
+    let releaseResume!: () => void;
+    resumeMock = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseResume = () => {
+            mockState = 'running';
+            resolve();
+          };
+        }),
+    );
+    playMessageNotification('mecpSiren');
+    // Same-tick routine beep while siren awaits AudioContext resume must not abort siren.
+    playMessageNotification('channel');
+    playMessageNotification('dm');
+    releaseResume();
+    await expectOscillators(6);
+    // Mid-playback routine beep while siren is still playing must not stop or replace it.
+    playMessageNotification('channel');
+    await Promise.resolve();
+    expect(oscillatorCount).toBe(6);
+  });
+
+  it('does not let a routine beep cancel an active mecpEas, while mecpSiren preempts mecpSafety', async () => {
+    playMessageNotification('mecpEas');
+    await expectOscillators(2, [853, 960]);
+    playMessageNotification('channel');
+    await Promise.resolve();
+    expect(oscillatorCount).toBe(2);
+
+    // Higher-priority MAYDAY siren preempts URGENT EAS.
+    playMessageNotification('mecpSiren');
+    await expectOscillators(8);
+
+    // Reset and verify MAYDAY siren preempts SAFETY too.
+    resetChatNotificationAudioContextForTests();
+    oscillatorCount = 0;
+    oscillatorFrequencies.length = 0;
+    playMessageNotification('mecpSafety');
+    await expectOscillators(12);
+    playMessageNotification('mecpSiren');
+    await expectOscillators(18);
+  });
+
+  it('allows routine notifications again once an emergency tone finishes', async () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(1_000_000);
+    try {
+      playMessageNotification('mecpEas');
+      await expectOscillators(2, [853, 960]);
+      playMessageNotification('channel');
+      await Promise.resolve();
+      expect(oscillatorCount).toBe(2);
+
+      // Advance monotonic clock past the 5s EAS duration.
+      nowSpy.mockReturnValue(1_006_000);
+      playMessageNotification('channel');
+      await expectOscillators(3, [853, 960, 880]);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it.each(['linux', 'darwin', 'win32'] as const)(
+    'protects active mecpSiren from routine preemption on %s',
+    async (platform) => {
+      const playWav = vi.fn();
+      const stopWav = vi.fn(() => Promise.resolve());
+      let releaseWav!: () => void;
+      playWav.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            releaseWav = resolve;
+          }),
+      );
+      class MockOfflineAudioContext {
+        destination = {};
+        currentTime = 0;
+        createOscillator() {
+          return {
+            type: 'sine',
+            connect: vi.fn(),
+            disconnect: vi.fn(),
+            frequency: { value: 0, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
+            start: vi.fn(),
+            stop: vi.fn(),
+          };
+        }
+        createGain() {
+          return {
+            connect: vi.fn(),
+            disconnect: vi.fn(),
+            gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+          };
+        }
+        startRendering() {
+          return Promise.resolve({
+            sampleRate: 44_100,
+            length: 4,
+            numberOfChannels: 1,
+            getChannelData: () => new Float32Array([0, 0.25, -0.25, 0]),
+          });
+        }
+      }
+      const prevElectron = (window as unknown as { electronAPI?: unknown }).electronAPI;
+      (window as unknown as { electronAPI?: unknown }).electronAPI = {
+        getPlatform: () => platform,
+        notificationSounds: { playWav, stopWav },
+      };
+      vi.stubGlobal('OfflineAudioContext', MockOfflineAudioContext);
+      try {
+        resetChatNotificationAudioContextForTests();
+        stopWav.mockClear();
+        playWav.mockClear();
+        oscillatorCount = 0;
+
+        playMessageNotification('mecpSiren');
+        playMessageNotification('channel');
+        if (platform === 'win32') {
+          await vi.waitFor(() => {
+            expect(playWav).toHaveBeenCalledTimes(1);
+          });
+          // Routine beep while native siren WAV is playing must not stop or start another WAV.
+          playMessageNotification('dm');
+          await Promise.resolve();
+          expect(stopWav).toHaveBeenCalledTimes(1); // Only initial stop before starting siren.
+          expect(playWav).toHaveBeenCalledTimes(1);
+          releaseWav();
+        } else {
+          await expectOscillators(6);
+        }
+      } finally {
+        (window as unknown as { electronAPI?: unknown }).electronAPI = prevElectron;
+      }
+    },
+  );
 });
 
 describe('profileDurationSec', () => {

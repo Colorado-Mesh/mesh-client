@@ -57,4 +57,16 @@ describe('splitChannelPskLine', () => {
       b64: '',
     });
   });
+
+  it('LORA-02/RF-23: treats bare 1-byte aliases (AQ==, Ag==) and alphanumeric AES-128 keys ending in == as bare', () => {
+    expect(splitChannelPskLine('AQ==')).toEqual({ kind: 'bare', b64: 'AQ==' });
+    expect(splitChannelPskLine('Ag==')).toEqual({ kind: 'bare', b64: 'Ag==' });
+    const bareAes128 = 'AAAAAAAAAAAAAAAAAAAAAA==';
+    expect(splitChannelPskLine(bareAes128)).toEqual({ kind: 'bare', b64: bareAes128 });
+    expect(splitChannelPskLine('LongFast=AQ==')).toEqual({
+      kind: 'named',
+      name: 'LongFast',
+      b64: 'AQ==',
+    });
+  });
 });

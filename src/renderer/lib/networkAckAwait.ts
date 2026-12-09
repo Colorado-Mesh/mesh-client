@@ -1,12 +1,15 @@
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { isMecpSenderBlocked } from '../stores/mecpBlockStore';
 import {
   isGroupChannelRecord,
   type MessageRecord,
   subscribeMessageStoreEvents,
   useMessageStore,
+  wasMessageBulkLoaded,
 } from '../stores/messageStore';
 import { getIdentityIdForProtocol } from './identityByProtocol';
+import { isChatMessageSenderBlocked } from './loraBlocklist';
 import { isBeacon, isBeaconAck } from './mecp/engine';
 import { echoedAckCodes, isGeneralAck } from './mecp/mecpAck';
 import { incidentPayloadMatchKey, type MecpParsed, tryParseMecp } from './mecp/mecpMessages';
@@ -25,6 +28,12 @@ export const NETWORK_ACK_MAX_TIMEOUT_MS = Math.max(
   MESHCORE_NETWORK_ACK_TIMEOUT_MS,
   RETICULUM_RECEIPT_TIMEOUT_MS,
 );
+
+/**
+ * Max sender-clock lag tolerated when a peer ACK carries no local `receivedAt` timestamp.
+ * Live rows with `receivedAt` use the local receipt clock directly (immune to peer RTC skew).
+ */
+const PEER_ACK_CLOCK_SKEW_MS = 60_000;
 
 export const NETWORK_ACK_TIMEOUT_KEY = 'chatPanel.sendErrors.networkAckTimeout';
 export const NETWORK_ACK_FAILED_KEY = 'chatPanel.sendErrors.networkAckFailed';
@@ -53,12 +62,16 @@ export function networkAckTimeoutMs(protocol: MeshProtocol): number {
  */
 export function isPeerMecpNetworkAck(ours: MecpParsed, incoming: MecpParsed): boolean {
   if (ours.severity == null || incoming.severity == null) return false;
+  if (incoming.isDrill !== ours.isDrill) return false;
   if (isGeneralAck(incoming.codes)) {
+    if (incoming.severity !== ours.severity) return false;
     const echoed = echoedAckCodes(incoming.codes);
-    if (echoed.length === 0) return incoming.severity === ours.severity;
+    if (echoed.length === 0) return true;
     return echoed.some((c) => ours.codes.includes(c));
   }
-  if (isBeaconAck(incoming.codes)) return isBeacon(ours.codes);
+  if (isBeaconAck(incoming.codes)) {
+    return isBeacon(ours.codes) && incoming.severity === ours.severity;
+  }
   return (
     incidentPayloadMatchKey({
       severity: incoming.severity,
@@ -221,15 +234,64 @@ export function awaitNetworkAck(opts: AwaitNetworkAckOptions): Promise<void> {
       else if (verdict === 'failed') finish(new Error(record.error ?? NETWORK_ACK_FAILED_KEY));
     };
 
-    let ownSenderId: number | undefined = readTrackedRecord()?.from;
+    const trackedAtStart = readTrackedRecord();
+    let ownSenderId: number | undefined = trackedAtStart?.from;
+    const waitStartedAtMs = Date.now();
+    const trackedReceivedAt = trackedAtStart?.receivedAt;
+    const localAlertStartedAtMs =
+      typeof trackedReceivedAt === 'number' && trackedReceivedAt > 0
+        ? Math.min(waitStartedAtMs, trackedReceivedAt)
+        : waitStartedAtMs;
+    const trackedTs = trackedAtStart?.timestamp;
+    const senderClockRefMs =
+      typeof trackedTs === 'number' && trackedTs > 0
+        ? Math.min(waitStartedAtMs, trackedTs)
+        : waitStartedAtMs;
 
     const onPeerRecord = (record: MessageRecord): void => {
       if (settled || ours == null) return;
       if (record.id === trackedId) return;
       if (record.status === 'sending' || record.mqttStatus === 'sending') return;
       if (record.status === 'failed') return;
+      if (
+        wasMessageBulkLoaded(record) ||
+        record.isHistory ||
+        record.viaStoreForward ||
+        record.tapback
+      ) {
+        return;
+      }
+      if (
+        typeof record.receivedAt === 'number' &&
+        record.receivedAt > 0 &&
+        record.receivedAt < localAlertStartedAtMs
+      ) {
+        return;
+      }
+      if (
+        typeof record.timestamp === 'number' &&
+        record.timestamp > 0 &&
+        record.timestamp < senderClockRefMs - PEER_ACK_CLOCK_SKEW_MS
+      ) {
+        return;
+      }
       ownSenderId ??= readTrackedRecord()?.from;
       if (ownSenderId != null && record.from === ownSenderId) return;
+      if (
+        isMecpSenderBlocked(protocol, String(record.from), record.reticulumSenderHash) ||
+        isChatMessageSenderBlocked(
+          protocol,
+          {
+            sender_id: record.from,
+            sender_name: record.senderName,
+            channel: record.channelIndex,
+            reticulum_sender_hash: record.reticulumSenderHash,
+          },
+          ownSenderId,
+        )
+      ) {
+        return;
+      }
       const incoming = tryParseMecp(record.payload);
       if (incoming != null && isPeerMecpNetworkAck(ours, incoming)) finish();
     };

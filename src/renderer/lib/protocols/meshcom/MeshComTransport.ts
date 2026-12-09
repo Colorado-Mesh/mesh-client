@@ -489,6 +489,7 @@ class IpcBleMeshComConnection implements MeshComConnection {
 
   async connect(): Promise<void> {
     const { sessionId } = this;
+    const connectAbortState: { disconnected: boolean } = { disconnected: false };
     let rejectOnDisconnect: ((err: Error) => void) | undefined;
     const disconnectAborts = new Promise<never>((_, reject) => {
       rejectOnDisconnect = reject;
@@ -504,6 +505,7 @@ class IpcBleMeshComConnection implements MeshComConnection {
     });
     const offDisc = window.electronAPI.onGattDisconnected((sid) => {
       if (sid !== sessionId) return;
+      connectAbortState.disconnected = true;
       releaseCleanupFns(this.cleanupFns);
       this.connected = false;
       this.pendingFromRadio = [];
@@ -514,12 +516,27 @@ class IpcBleMeshComConnection implements MeshComConnection {
     });
     this.cleanupFns = [offData, offDisc];
 
+    const throwIfDisconnected = (): void => {
+      if (connectAbortState.disconnected) {
+        throw new Error('MeshCom BLE peripheral disconnected during connect');
+      }
+    };
+
     try {
-      await connectGattWithScanBusyRetry(sessionId, this.peripheralId);
-      await window.electronAPI.gattToRadio(sessionId, MESHCOM_BLE_HELLO);
+      await Promise.race([
+        connectGattWithScanBusyRetry(sessionId, this.peripheralId),
+        disconnectAborts,
+      ]);
+      throwIfDisconnected();
+      await Promise.race([
+        window.electronAPI.gattToRadio(sessionId, MESHCOM_BLE_HELLO),
+        disconnectAborts,
+      ]);
+      throwIfDisconnected();
       rejectOnDisconnect = undefined;
       this.connected = true;
     } catch (err) {
+      rejectOnDisconnect = undefined;
       try {
         await window.electronAPI.disconnectGatt(sessionId);
       } catch (e: unknown) {

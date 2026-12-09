@@ -52,6 +52,16 @@ function consumeBudget(state, key, amount = 1) {
   }
 }
 
+/** Track elements allocated inside a single line/table before _appendLineOutput commits them. */
+function reservePendingElements(state, amount = 1) {
+  const budget = state?.budget;
+  if (!budget) return;
+  budget.pendingElements = (budget.pendingElements || 0) + amount;
+  if (budget.elements + budget.pendingElements > MICRON_RENDER_LIMITS.elements) {
+    throw new MicronRenderLimitError('elements');
+  }
+}
+
 /** Validate raw source dimensions and create the counters shared by one render operation. */
 function createRenderBudget(markup) {
   if (markup.length > MICRON_RENDER_LIMITS.sourceChars) {
@@ -79,6 +89,7 @@ function createRenderBudget(markup) {
     operations: markup.length,
     // Both public entry points return a root element around rendered page content.
     elements: 1,
+    pendingElements: 0,
     outputHtmlChars: 0,
     tableCells: 0,
   };
@@ -425,6 +436,9 @@ class MicronParser {
   }
 
   _appendLineOutput(container, lineOutput, state) {
+    if (state?.budget) {
+      state.budget.pendingElements = 0;
+    }
     const parent =
       state.collapsible_stack && state.collapsible_stack.length > 0
         ? state.collapsible_stack[state.collapsible_stack.length - 1].body
@@ -732,6 +746,7 @@ class MicronParser {
     for (let p of parts) {
       consumeBudget(state, 'operations');
       if (typeof p === 'string') {
+        reservePendingElements(state, 1);
         let span = document.createElement('span');
         setSanitizedHtml(span, p);
         container.appendChild(span);
@@ -741,6 +756,7 @@ class MicronParser {
         // if different style, flush currentSpan
         if (!this.stylesEqual(styleSpec, currentStyle)) {
           flushSpan();
+          reservePendingElements(state, 1);
           currentSpan = document.createElement('span');
           this.applyStyleToElement(currentSpan, styleSpec, state.default_bg);
           currentStyle = styleSpec;
@@ -751,12 +767,14 @@ class MicronParser {
         flushSpan();
         if (p.type === 'anchor') {
           // styling renders nothing visible because we're in an inline anchor. mu-Anchor
+          reservePendingElements(state, 1);
           const a = document.createElement('a');
           a.id = p.name;
           a.className = p.header ? 'micron-anchor micron-header-anchor' : 'micron-anchor';
           a.setAttribute('aria-hidden', 'true');
           container.appendChild(a);
         } else if (p.type === 'field') {
+          reservePendingElements(state, 1);
           let input = document.createElement('input');
           input.type = p.masked ? 'password' : 'text';
           input.name = p.name;
@@ -767,6 +785,7 @@ class MicronParser {
           this.applyStyleToElement(input, this.styleFromState(p.style), state.default_bg);
           container.appendChild(input);
         } else if (p.type === 'checkbox') {
+          reservePendingElements(state, 2);
           let label = document.createElement('label');
           let cb = document.createElement('input');
           cb.type = 'checkbox';
@@ -778,6 +797,7 @@ class MicronParser {
           this.applyStyleToElement(label, this.styleFromState(p.style), state.default_bg);
           container.appendChild(label);
         } else if (p.type === 'radio') {
+          reservePendingElements(state, 2);
           let label = document.createElement('label');
           let rb = document.createElement('input');
           rb.type = 'radio';
@@ -789,6 +809,7 @@ class MicronParser {
           this.applyStyleToElement(label, this.styleFromState(p.style), state.default_bg);
           container.appendChild(label);
         } else if (p.type === 'link') {
+          reservePendingElements(state, 1);
           let directURL = p.url
             .replace('nomadnetwork://', '')
             .replace('lxmf://', '')
@@ -1152,7 +1173,18 @@ class MicronParser {
   parseField(line, startIndex, state) {
     let field_start = startIndex + 1;
     let backtick_pos = line.indexOf('`', field_start);
-    if (backtick_pos === -1) return null;
+    if (backtick_pos === -1) {
+      consumeBudget(state, 'operations', line.length - startIndex);
+      return null;
+    }
+    consumeBudget(state, 'operations', backtick_pos - startIndex + 1);
+
+    let field_end = line.indexOf('>', backtick_pos);
+    if (field_end === -1) {
+      consumeBudget(state, 'operations', line.length - backtick_pos);
+      return null;
+    }
+    consumeBudget(state, 'operations', field_end - backtick_pos + 1);
 
     let field_content = line.substring(field_start, backtick_pos);
     let field_masked = false;
@@ -1196,9 +1228,6 @@ class MicronParser {
       }
     }
 
-    let field_end = line.indexOf('>', backtick_pos);
-    if (field_end === -1) return null;
-
     let field_data = line.substring(backtick_pos + 1, field_end);
     let style = this.stateToStyle(state);
 
@@ -1229,24 +1258,43 @@ class MicronParser {
 
   parseLink(line, startIndex, state) {
     let endpos = line.indexOf(']', startIndex);
-    if (endpos === -1) return null;
+    if (endpos === -1) {
+      consumeBudget(state, 'operations', line.length - startIndex);
+      return null;
+    }
+    consumeBudget(state, 'operations', endpos - startIndex + 1);
 
-    let link_data = line.substring(startIndex + 1, endpos);
-    let link_components = link_data.split('`');
+    // Inspect component boundaries via indexOf before allocating substrings so repeated
+    // unclosed `[ tokens on a long line cannot trigger O(L^2) split allocations.
+    const bodyStart = startIndex + 1;
+    let firstTick = line.indexOf('`', bodyStart);
+    if (firstTick >= endpos) firstTick = -1;
+    let secondTick = -1;
+    if (firstTick !== -1) {
+      secondTick = line.indexOf('`', firstTick + 1);
+      if (secondTick >= endpos) secondTick = -1;
+      if (secondTick !== -1) {
+        const thirdTick = line.indexOf('`', secondTick + 1);
+        if (thirdTick !== -1 && thirdTick < endpos) {
+          return null;
+        }
+      }
+    }
+
     let link_label = '';
     let link_url = '';
     let link_fields = '';
 
-    if (link_components.length === 1) {
+    if (firstTick === -1) {
       link_label = '';
-      link_url = link_data;
-    } else if (link_components.length === 2) {
-      link_label = link_components[0];
-      link_url = link_components[1];
-    } else if (link_components.length === 3) {
-      link_label = link_components[0];
-      link_url = link_components[1];
-      link_fields = link_components[2];
+      link_url = line.substring(bodyStart, endpos);
+    } else if (secondTick === -1) {
+      link_label = line.substring(bodyStart, firstTick);
+      link_url = line.substring(firstTick + 1, endpos);
+    } else {
+      link_label = line.substring(bodyStart, firstTick);
+      link_url = line.substring(firstTick + 1, secondTick);
+      link_fields = line.substring(secondTick + 1, endpos);
     }
 
     if (link_url.length === 0) {
@@ -1748,10 +1796,13 @@ class MicronParser {
     if (state.table_maxwidth) {
       table.style.maxWidth = state.table_maxwidth * 0.6 + 'em';
     }
+    // wrapper + table + thead + headerRow + tbody = 5 structural elements.
+    reservePendingElements(state, 5);
 
     const thead = document.createElement('thead');
     const headerRow = document.createElement('tr');
     for (let i = 0; i < headerCells.length; i++) {
+      reservePendingElements(state, 1);
       const th = document.createElement('th');
       th.style.border = cellBorder;
       th.style.padding = cellPadding;
@@ -1764,8 +1815,10 @@ class MicronParser {
 
     const tbody = document.createElement('tbody');
     for (const row of dataRows) {
+      reservePendingElements(state, 1);
       const tr = document.createElement('tr');
       for (let i = 0; i < row.length; i++) {
+        reservePendingElements(state, 1);
         const td = document.createElement('td');
         td.style.border = cellBorder;
         td.style.padding = cellPadding;
@@ -1863,6 +1916,11 @@ class MicronParser {
     }
     if (!needsWrap) return word;
 
+    // Reserve the outer Mu-mws span and each per-grapheme Mu-mnt span before
+    // building HTML or invoking DOMPurify/setSanitizedHtml so adversarial tables
+    // or lines cannot allocate excessive DOM elements before rejection.
+    reservePendingElements(state, 1);
+
     if (!this._segmenter && typeof Intl !== 'undefined' && Intl.Segmenter) {
       this._segmenter = new Intl.Segmenter();
     }
@@ -1872,6 +1930,7 @@ class MicronParser {
 
     let inner = '';
     for (const ch of charArr) {
+      consumeBudget(state, 'operations');
       const isComplex =
         ch.length > 1 ||
         ch.charCodeAt(0) < 0x20 ||
@@ -1880,6 +1939,7 @@ class MicronParser {
         ch === '<' ||
         ch === '>';
       if (isComplex) {
+        reservePendingElements(state, 1);
         inner += "<span class='Mu-mnt'>" + ch + '</span>';
       } else {
         inner += ch;

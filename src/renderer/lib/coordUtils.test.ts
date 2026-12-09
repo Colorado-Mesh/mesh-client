@@ -6,6 +6,7 @@ import {
   latestTrackedPositionEqual,
   nodeHasDisplayablePosition,
   resolveNodeMapPosition,
+  validateCoords,
 } from './coordUtils';
 
 describe('nodeHasDisplayablePosition', () => {
@@ -41,10 +42,32 @@ describe('resolveNodeMapPosition', () => {
 });
 
 describe('isDisplayableCoord', () => {
-  it('rejects null island and non-finite values', () => {
+  it('rejects null island, non-finite, and out-of-range values while allowing Equator/Prime Meridian (MAP-04)', () => {
     expect(isDisplayableCoord(0, 0)).toBe(false);
     expect(isDisplayableCoord(Number.NaN, 1)).toBe(false);
+    expect(isDisplayableCoord(Number.POSITIVE_INFINITY, 1)).toBe(false);
+    expect(isDisplayableCoord(214.7, 300)).toBe(false);
+    expect(isDisplayableCoord(-91, 0)).toBe(false);
+    expect(isDisplayableCoord(0, 181)).toBe(false);
+    expect(isDisplayableCoord(0, -78.5)).toBe(true);
+    expect(isDisplayableCoord(51.5, 0)).toBe(true);
     expect(isDisplayableCoord(39.7, -104.9)).toBe(true);
+  });
+});
+
+describe('validateCoords (MAP-04)', () => {
+  it('rejects NaN, Infinity, Null Island, and out-of-range coordinates', () => {
+    expect(validateCoords(Number.NaN, Number.NaN).valid).toBe(false);
+    expect(validateCoords(Number.POSITIVE_INFINITY, -105).valid).toBe(false);
+    expect(validateCoords(40, Number.NEGATIVE_INFINITY).valid).toBe(false);
+    expect(validateCoords(0, 0).valid).toBe(false);
+    expect(validateCoords(95, 0).valid).toBe(false);
+    expect(validateCoords(0, -181).valid).toBe(false);
+  });
+
+  it('accepts valid Equator (0, lon) and Prime Meridian (lat, 0) coordinates', () => {
+    expect(validateCoords(0, -78.5)).toEqual({ valid: true });
+    expect(validateCoords(51.5, 0)).toEqual({ valid: true });
   });
 });
 

@@ -99,4 +99,31 @@ describe('ReticulumPnHostingDangerZone', () => {
       expect(addToast).toHaveBeenCalledWith('networkPanel.reticulumPnHosting.saveFailed', 'error');
     });
   });
+
+  it('RET-32: preserves Enter newlines while typing multiple static peers and saves both hashes', async () => {
+    const user = userEvent.setup();
+    const setHostingPolicyOnSidecar = vi.mocked(
+      useReticulumPropagationStore.getState().setHostingPolicyOnSidecar,
+    );
+    const hashA = 'a'.repeat(32);
+    const hashB = 'b'.repeat(32);
+
+    render(<ReticulumPnHostingDangerZone />);
+    const textarea = screen.getByLabelText('networkPanel.reticulumPnHosting.staticPeers');
+    await user.type(textarea, `${hashA}{Enter}${hashB}`);
+
+    expect(textarea).toHaveValue(`${hashA}\n${hashB}`);
+
+    await user.click(
+      screen.getByRole('button', { name: 'networkPanel.reticulumPnHosting.saveAria' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'networkPanel.reticulumPnHosting.saveConfirm' }),
+    );
+
+    await waitFor(() => {
+      expect(setHostingPolicyOnSidecar).toHaveBeenCalled();
+    });
+    expect(setHostingPolicyOnSidecar.mock.calls[0]?.[0]?.static_peers).toEqual([hashA, hashB]);
+  });
 });

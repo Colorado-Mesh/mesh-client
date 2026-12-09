@@ -1619,4 +1619,27 @@ describe('RrcChatView reactions', () => {
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('RET-39: notification mute (isMuted=true) keeps composer, Reply, and React enabled', async () => {
+    render(
+      <RrcChatView
+        {...baseProps}
+        isMuted={true}
+        onReact={vi.fn().mockResolvedValue(undefined)}
+        messages={[target]}
+      />,
+    );
+
+    const composer = screen.getByRole('textbox');
+    expect(composer).not.toBeDisabled();
+
+    const replyBtn = screen.getByRole('button', { name: 'rrc.replyToUser' });
+    expect(replyBtn).not.toBeDisabled();
+
+    const reactBtn = screen.getByRole('button', { name: 'chatPanel.addReaction' });
+    expect(reactBtn).not.toBeDisabled();
+
+    await userEvent.click(replyBtn);
+    expect((composer as HTMLTextAreaElement).value).toContain('@alice ');
+  });
 });

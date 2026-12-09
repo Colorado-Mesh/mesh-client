@@ -2,7 +2,7 @@ import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 
 import {
   MESHTASTIC_DEFAULT_PUBLIC_PSK_BYTES,
-  normalizeMeshtasticPskTo16Bytes,
+  normalizeMeshtasticChannelPsk,
 } from './meshtasticDefaultPublicPsk';
 import {
   meshtasticChannelSetSchema,
@@ -137,7 +137,7 @@ function channelSettingsFromProtobuf(settings: {
         : typeof pskRaw === 'string'
           ? base64ToBytes(pskRaw)
           : MESHTASTIC_DEFAULT_PUBLIC_PSK_BYTES;
-  const psk = normalizeMeshtasticPskTo16Bytes(pskBytes);
+  const psk = normalizeMeshtasticChannelPsk(pskBytes);
   return {
     name: settings.name ?? '',
     psk,

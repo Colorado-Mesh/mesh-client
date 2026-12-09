@@ -477,6 +477,15 @@ describe('groupLiveTrafficEvents', () => {
     expect(group.segments).toEqual([]);
     expect(group.points).toHaveLength(3);
   });
+
+  it('honors custom maxAgeMs so contiguous 24h Replay slider steps have zero blind gaps (MAP-02)', () => {
+    const stepWindowMs = 86_400;
+    const inGap = report('gap-event', [AB], { ts: NOW - 75_000 });
+    expect(groupLiveTrafficEvents([inGap], NOW)).toEqual([]);
+    const grouped = groupLiveTrafficEvents([inGap], NOW, stepWindowMs);
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0]?.reportCount).toBe(1);
+  });
 });
 
 describe('traffic geometry identity', () => {

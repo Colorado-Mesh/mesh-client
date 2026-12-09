@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ResponsiveContainer } from 'recharts';
 
@@ -8,6 +8,11 @@ const HEIGHT_PX: Record<ChartFrameSize, number> = {
   default: 180,
   compact: 120,
 };
+
+interface MeasuredChartSize {
+  width: number;
+  height: number;
+}
 
 export interface ChartFrameProps {
   /** Accessible name for the chart image role. */
@@ -25,7 +30,9 @@ export interface ChartFrameProps {
 }
 
 /**
- * Shared wrapper for recharts: fixed height ResponsiveContainer, img role, empty state.
+ * Shared wrapper for recharts: fixed height container, img role, empty state.
+ * Defers mounting ResponsiveContainer until the container has non-zero layout dimensions so
+ * hidden/collapsed panels never flood logs with Recharts width(0)/height(0) warnings.
  */
 export function ChartFrame({
   ariaLabel,
@@ -40,6 +47,39 @@ export function ChartFrame({
   const { t } = useTranslation();
   const px = height ?? HEIGHT_PX[size];
   const emptyText = emptyMessage ?? t('charts.empty');
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState<MeasuredChartSize | null>(null);
+
+  useEffect(() => {
+    if (empty) return;
+    const el = containerRef.current;
+    if (!el) return;
+    const update = (width: number, heightPx: number) => {
+      const nextWidth = Math.floor(width);
+      const nextHeight = Math.floor(heightPx);
+      setMeasured((prev) => {
+        if (nextWidth <= 0 || nextHeight <= 0) {
+          return prev === null ? prev : null;
+        }
+        if (prev?.width === nextWidth && prev.height === nextHeight) {
+          return prev;
+        }
+        return { width: nextWidth, height: nextHeight };
+      });
+    };
+    const rect = el.getBoundingClientRect();
+    update(rect.width, rect.height);
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      update(entry.contentRect.width, entry.contentRect.height);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+    };
+  }, [empty, px]);
 
   return (
     <div className={className}>
@@ -49,10 +89,17 @@ export function ChartFrame({
           {emptyText}
         </p>
       ) : (
-        <div role="img" aria-label={ariaLabel} style={{ width: '100%', height: px }}>
-          <ResponsiveContainer width="100%" height="100%">
-            {children as React.ReactElement}
-          </ResponsiveContainer>
+        <div
+          ref={containerRef}
+          role="img"
+          aria-label={ariaLabel}
+          style={{ width: '100%', height: px }}
+        >
+          {measured ? (
+            <ResponsiveContainer width={measured.width} height={measured.height}>
+              {children as React.ReactElement}
+            </ResponsiveContainer>
+          ) : null}
         </div>
       )}
     </div>

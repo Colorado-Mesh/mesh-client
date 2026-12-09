@@ -99,7 +99,7 @@ import { channelContactUid, retiredRoomContactUid } from './tak/geochat-cot';
 import { INCIDENT_MARKER_STALE_MS } from './tak/incident-cot';
 import { loadTakRemoteCredentials } from './tak/remote-credentials';
 import { saveTakRemoteSettings } from './tak/remote-settings';
-import { TakServerManager } from './tak-server-manager';
+import { MAX_CLIENT_WRITE_BUFFER, TakServerManager } from './tak-server-manager';
 
 interface CertBundleLike {
   caCert: string;
@@ -140,6 +140,10 @@ function mockTlsSocket(): tls.TLSSocket {
     remoteAddress: '127.0.0.1',
     destroy: vi.fn(),
     write: vi.fn(),
+    destroyed: false,
+    writable: true,
+    writableLength: 0,
+    setKeepAlive: vi.fn(),
   }) as unknown as tls.TLSSocket;
 }
 
@@ -225,6 +229,85 @@ describe('TakServerManager server error sanitization', () => {
     expect(logged).not.toMatch(/[\r\n]/);
     expect(manager.getStatus().error).toBe(logged);
     expect(errorSpy).toHaveBeenCalledWith(logged);
+  });
+
+  it('does not throw unhandled EventEmitter error on EADDRINUSE when no error listener is attached (MAP-13)', async () => {
+    const fakeServer = new EventEmitter() as EventEmitter & {
+      listen: (port: number, cb: () => void) => void;
+      close: () => void;
+    };
+    const eaddr = Object.assign(new Error('listen EADDRINUSE: address already in use :::8089'), {
+      code: 'EADDRINUSE',
+    });
+    fakeServer.listen = () => {
+      queueMicrotask(() => {
+        fakeServer.emit('error', eaddr);
+      });
+    };
+    fakeServer.close = vi.fn();
+
+    vi.spyOn(tls, 'createServer').mockReturnValue(fakeServer as unknown as tls.Server);
+    vi.spyOn(fs, 'writeFileSync').mockImplementation(() => undefined);
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const manager = new TakServerManager();
+    await expect(
+      manager.start({
+        enabled: true,
+        autoStart: false,
+        serverName: 'mesh-client-test',
+        port: 8089,
+        requireClientCert: false,
+      }),
+    ).rejects.toThrow(/EADDRINUSE/);
+
+    expect(manager.getStatus().running).toBe(false);
+    expect(manager.getStatus().error).toContain('EADDRINUSE');
+    expect(fakeServer.close).toHaveBeenCalled();
+    expect(consoleSpy).toHaveBeenCalled();
+  });
+
+  it('enables TCP keepalive and enforces destroyed/writable/backpressure guards on client writes (MAP-14)', () => {
+    const manager = new TakServerManager();
+    const internal = manager as unknown as {
+      _handleClient: (socket: tls.TLSSocket) => void;
+      writeToClients: (cot: string) => void;
+    };
+
+    const setKeepAlive = vi.fn();
+    const healthySocket = Object.assign(new EventEmitter(), {
+      remoteAddress: '127.0.0.1',
+      destroy: vi.fn(),
+      write: vi.fn(),
+      destroyed: false,
+      writable: true,
+      writableLength: 0,
+      setKeepAlive,
+    }) as unknown as tls.TLSSocket;
+
+    internal._handleClient(healthySocket);
+    expect(setKeepAlive).toHaveBeenCalledWith(true, 60_000);
+
+    // Destroyed or non-writable sockets skip writes cleanly.
+    Object.assign(healthySocket, { writable: false });
+    internal.writeToClients('<event/>');
+    expect(healthySocket.write).not.toHaveBeenCalled();
+
+    // Stalled client exceeding MAX_CLIENT_WRITE_BUFFER is disconnected without writing.
+    const stalledSocket = Object.assign(new EventEmitter(), {
+      remoteAddress: '127.0.0.2',
+      destroy: vi.fn(),
+      write: vi.fn(),
+      destroyed: false,
+      writable: true,
+      writableLength: MAX_CLIENT_WRITE_BUFFER + 1,
+      setKeepAlive: vi.fn(),
+    }) as unknown as tls.TLSSocket;
+
+    internal._handleClient(stalledSocket);
+    internal.writeToClients('<event/>');
+    expect(stalledSocket.write).not.toHaveBeenCalled();
+    expect(stalledSocket.destroy).toHaveBeenCalled();
   });
 });
 

@@ -411,4 +411,74 @@ describe('ChessBoard', () => {
     expect(screen.queryByText('Your opponent offered a draw.')).not.toBeInTheDocument();
     expect(screen.queryByText('Draw offer sent. Waiting for opponent…')).not.toBeInTheDocument();
   });
+
+  it('RET-52: clicking a second own piece re-selects it without firing an illegal move', async () => {
+    const onMove = vi.fn();
+    render(<ChessBoard session={makeSession()} onMove={onMove} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /^e2,/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^d2,/ }));
+    expect(onMove).not.toHaveBeenCalled();
+
+    // Now moving the newly selected d2 pawn to d4 submits d2d4.
+    await userEvent.click(screen.getByRole('button', { name: /^d4,/ }));
+    expect(onMove).toHaveBeenCalledWith('d2d4');
+  });
+
+  it('RET-52: ignores illegal target squares when legal_moves is populated', async () => {
+    const onMove = vi.fn();
+    render(
+      <ChessBoard
+        session={makeSession({
+          metadata: {
+            fen: STARTING_FEN,
+            moves: [],
+            my_color: 'w',
+            first_turn: 'me',
+            turn: 'me',
+            move_count: 0,
+            winner: '',
+            terminal: '',
+            draw_offered: false,
+            in_check: false,
+            legal_moves: ['e2e4'],
+          },
+        })}
+        onMove={onMove}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /^e2,/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^e5,/ }));
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it('RET-52: clears selection and promotion chooser when session_id changes', async () => {
+    const onMove = vi.fn();
+    const promoSessionA = makeSession({
+      session_id: 'chess-a',
+      metadata: {
+        fen: '4k3/4P3/8/8/8/8/8/4K3 w - - 0 1',
+        moves: [],
+        my_color: 'w',
+        first_turn: 'me',
+        turn: 'me',
+        move_count: 20,
+        winner: '',
+        terminal: '',
+        draw_offered: false,
+        in_check: false,
+        legal_moves: ['e7e8q', 'e7e8r', 'e7e8b', 'e7e8n'],
+      },
+    });
+    const sessionB = makeSession({ session_id: 'chess-b' });
+
+    const { rerender } = render(<ChessBoard session={promoSessionA} onMove={onMove} />);
+    await userEvent.click(screen.getByRole('button', { name: /^e7,/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^e8,/ }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    rerender(<ChessBoard session={sessionB} onMove={onMove} />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

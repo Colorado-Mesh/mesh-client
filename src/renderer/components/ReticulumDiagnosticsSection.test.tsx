@@ -9,6 +9,9 @@ import type { RfDiagnosticRow } from '@/renderer/lib/types';
 import { ReticulumDiagnosticsSection } from './ReticulumDiagnosticsSection';
 
 const repairReticulumConfig = vi.hoisted(() => vi.fn());
+const addToastMock = vi.hoisted(() => vi.fn());
+const restartStackMock = vi.hoisted(() => vi.fn());
+const sessionState = vi.hoisted(() => ({ available: true }));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -18,11 +21,12 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('@/renderer/components/Toast', () => ({
-  useToast: () => ({ addToast: vi.fn() }),
+  useToast: () => ({ addToast: addToastMock }),
 }));
 
 vi.mock('@/renderer/lib/sessions/reticulumSession', () => ({
-  tryGetReticulumSession: () => ({ restartStack: vi.fn() }),
+  tryGetReticulumSession: () =>
+    sessionState.available ? { restartStack: restartStackMock } : null,
 }));
 
 vi.mock('@/renderer/lib/reticulum/reticulumConfigAudit', async (importOriginal) => {
@@ -184,5 +188,104 @@ describe('ReticulumDiagnosticsSection', () => {
     hydrateAxeThemeColors(container);
     const results = await axe(container);
     expect(results).toHaveNoViolations();
+  });
+
+  it('MAP-29: renders interface name from causeI18n.params.name even without quotes in cause', () => {
+    render(<ReticulumDiagnosticsSection rows={[reticulumRow]} />);
+    expect(screen.getByText('Dublin')).toBeInTheDocument();
+  });
+
+  it('MAP-29: encodes interfaceId with encodeURIComponent when disabling an interface', async () => {
+    const user = userEvent.setup();
+    const proxyPost = vi.fn().mockResolvedValue({});
+    const prevApi = window.electronAPI;
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      value: { ...prevApi, reticulum: { ...(prevApi?.reticulum ?? {}), proxyPost } },
+    });
+    try {
+      const disableRow: RfDiagnosticRow = {
+        kind: 'rf',
+        id: 'rf:1:reticulum/tcp-connect-failed/slash',
+        nodeId: 1,
+        condition: 'reticulum/tcp-connect-failed',
+        cause: 'TCP interface "Hub A/B" failed',
+        severity: 'warning',
+        detectedAt: Date.now(),
+        reticulumInterfaceId: '../evil/id?x=1',
+        reticulumRepairKind: 'disable',
+      };
+      render(<ReticulumDiagnosticsSection rows={[disableRow]} />);
+      await user.click(
+        screen.getByRole('button', { name: 'diagnosticsPanel.reticulum.action.disable' }),
+      );
+      await waitFor(() => {
+        expect(proxyPost).toHaveBeenCalledWith(
+          `/api/v1/interfaces/${encodeURIComponent('../evil/id?x=1')}/disable`,
+          {},
+        );
+      });
+    } finally {
+      Object.defineProperty(window, 'electronAPI', { configurable: true, value: prevApi });
+    }
+  });
+
+  it('MAP-29: hides Disable button when reticulumInterfaceId is missing', () => {
+    const noIdRow: RfDiagnosticRow = {
+      kind: 'rf',
+      id: 'rf:1:reticulum/tcp-connect-failed/missing',
+      nodeId: 1,
+      condition: 'reticulum/tcp-connect-failed',
+      cause: 'TCP interface "Orphan" failed',
+      severity: 'warning',
+      detectedAt: Date.now(),
+      reticulumRepairKind: 'disable',
+    };
+    render(<ReticulumDiagnosticsSection rows={[noIdRow]} />);
+    expect(
+      screen.queryByRole('button', { name: 'diagnosticsPanel.reticulum.action.disable' }),
+    ).toBeNull();
+  });
+
+  it('MAP-29: surfaces restartReticulumStack failure and unavailable results via toast', async () => {
+    const user = userEvent.setup();
+    addToastMock.mockReset();
+    restartStackMock.mockReset();
+    sessionState.available = true;
+    restartStackMock.mockRejectedValueOnce(new Error('sidecar crashed'));
+
+    const restartRow: RfDiagnosticRow = {
+      kind: 'rf',
+      id: 'rf:1:reticulum/rns-not-ready',
+      nodeId: 1,
+      condition: 'reticulum/rns-not-ready',
+      cause: 'RNS stack is not ready',
+      severity: 'warning',
+      detectedAt: Date.now(),
+      reticulumRepairKind: 'restart_stack',
+    };
+    render(<ReticulumDiagnosticsSection rows={[restartRow]} />);
+    await user.click(
+      screen.getByRole('button', { name: 'diagnosticsPanel.reticulum.action.restart_stack' }),
+    );
+    await waitFor(() => {
+      expect(addToastMock).toHaveBeenCalledWith(
+        expect.stringContaining('connectionPanel.reticulumInterfaces.restartStackFailed'),
+        'error',
+      );
+    });
+
+    addToastMock.mockReset();
+    sessionState.available = false;
+    await user.click(
+      screen.getByRole('button', { name: 'diagnosticsPanel.reticulum.action.restart_stack' }),
+    );
+    await waitFor(() => {
+      expect(addToastMock).toHaveBeenCalledWith(
+        'connectionPanel.reticulumInterfaces.restartStackUnavailable',
+        'warning',
+      );
+    });
+    sessionState.available = true;
   });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MeshCoreContactRaw } from './meshcore/meshcoreHookTypes';
 import {
   addMeshcoreNodeContactToRadio,
+  encodePathLenByte,
   setMeshcoreRadioContactZeroHop,
   syncMeshcoreRoomContactPathBeforeLogin,
 } from './meshcoreRoomLoginPathSync';
@@ -224,6 +225,92 @@ describe('syncMeshcoreRoomContactPathBeforeLogin', () => {
     );
     expect(result.reason).toBe('synced');
     expect(addOrUpdateContact).toHaveBeenCalled();
+  });
+
+  it('LORA-08: encodePathLenByte packs 1-byte, 2-byte, and 3-byte descriptors accurately', () => {
+    expect(encodePathLenByte(new Uint8Array([0x11, 0x22, 0x33, 0x44]), 1)).toBe(3);
+    expect(encodePathLenByte(new Uint8Array([0x11, 0x22]), 2)).toBe(0x41);
+    expect(encodePathLenByte(new Uint8Array([0x11, 0x22, 0x33, 0x44]), 2)).toBe(0x42);
+    expect(encodePathLenByte(new Uint8Array([0x11, 0x22, 0x33]), 3)).toBe(0x81);
+    expect(encodePathLenByte(new Uint8Array([0x11, 0x22, 0x33, 0x44, 0x55, 0x66]), 3)).toBe(0x82);
+  });
+
+  it('LORA-08: fast path encodes 2-byte/3-byte outPathLen and preserves companion contact flags', async () => {
+    const pubKey = makePubKey(0xce);
+    const nodeId = pubkeyToNodeId(pubKey);
+    const addOrUpdateContact = vi.fn().mockResolvedValue(undefined);
+    const node = {
+      long_name: 'MultiHash Room',
+      hw_model: 'Room',
+      hops_away: 1,
+      latitude: null,
+      longitude: null,
+      last_heard: 1,
+    };
+
+    // 2-byte 1-hop route (0x41) preserving flags=0x05
+    await syncMeshcoreRoomContactPathBeforeLogin(
+      { getContacts: vi.fn(), setContactPath: vi.fn(), addOrUpdateContact },
+      nodeId,
+      pubKey,
+      node,
+      new Uint8Array([0xaa, 0xbb]),
+      1,
+      undefined,
+      { companionPathHashMode: 1, contactFlags: 0x05 },
+    );
+    expect(addOrUpdateContact.mock.calls[0]?.[2]).toBe(0x05);
+    expect(addOrUpdateContact.mock.calls[0]?.[3]).toBe(0x41);
+
+    // 3-byte 2-hop route (0x82) preserving flags=0x03
+    await syncMeshcoreRoomContactPathBeforeLogin(
+      { getContacts: vi.fn(), setContactPath: vi.fn(), addOrUpdateContact },
+      nodeId,
+      pubKey,
+      node,
+      new Uint8Array([0x11, 0x22, 0x33, 0x44, 0x55, 0x66]),
+      2,
+      undefined,
+      { companionPathHashMode: 2, contactFlags: 0x03 },
+    );
+    expect(addOrUpdateContact.mock.calls[1]?.[2]).toBe(0x03);
+    expect(addOrUpdateContact.mock.calls[1]?.[3]).toBe(0x82);
+  });
+
+  it('LORA-08: fallback decodes negative int8 3-byte outPathLen (-127) and updates hop count when route changes', async () => {
+    const pubKey = makePubKey(0xcf);
+    const nodeId = pubkeyToNodeId(pubKey);
+    const outPath = new Uint8Array(64);
+    outPath.set([0x11, 0x22, 0x33]);
+    const contact: MeshCoreContactRaw = {
+      publicKey: pubKey,
+      type: 3,
+      flags: 0x07,
+      advName: '3B Room',
+      lastAdvert: 1,
+      advLat: 0,
+      advLon: 0,
+      // Signed int8 representation of 0x81 (3-byte hash, 1 hop) returned by meshcore.js readInt8().
+      outPathLen: -127,
+      outPath,
+    };
+    const addOrUpdateContact = vi.fn().mockResolvedValue(undefined);
+    const newTwoHopPath = new Uint8Array([0x11, 0x22, 0x33, 0x44, 0x55, 0x66]);
+    const result = await syncMeshcoreRoomContactPathBeforeLogin(
+      {
+        getContacts: vi.fn().mockResolvedValue([contact]),
+        setContactPath: vi.fn(),
+        addOrUpdateContact,
+      },
+      nodeId,
+      pubKey,
+      undefined, // forces fallback path using getContacts()
+      newTwoHopPath,
+      2,
+    );
+    expect(result.reason).toBe('synced');
+    expect(addOrUpdateContact.mock.calls[0]?.[2]).toBe(0x07);
+    expect(addOrUpdateContact.mock.calls[0]?.[3]).toBe(0x82);
   });
 });
 

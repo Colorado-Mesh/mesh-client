@@ -169,7 +169,7 @@ export class BergamotWorkerRuntime {
     }
   }
 
-  private async detect(job: TranslationWorkerJob): Promise<TranslationDetection> {
+  private async detect(job: TranslationWorkerJob): Promise<TranslationDetection | undefined> {
     if (!this.detector) {
       const module = await loadFastText({
         wasmBinary: await fs.readFile(job.engine.fasttext),
@@ -195,9 +195,7 @@ export class BergamotWorkerRuntime {
     try {
       const ranked: [number, string][] = [];
       for (let index = 0; index < guesses.size(); index += 1) ranked.push(guesses.get(index));
-      const detection = resolveLidDetection(ranked);
-      if (!detection) throw new Error('Language detector returned no supported label');
-      return detection;
+      return resolveLidDetection(ranked) ?? undefined;
     } finally {
       guesses.delete();
     }

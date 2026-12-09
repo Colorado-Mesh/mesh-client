@@ -30,9 +30,10 @@ use super::rrc_codec::{
     parse_welcome_limits, text_body,
 };
 use super::rrc_link::{
-    MAX_CONCURRENT_RRC_RESOURCES, RrcLinkError, RrcLinkEvent, RrcLinkHandle, RrcPathFailoverState,
-    RrcPathRefresh, is_rrc_link_proof_timeout, open_rrc_link_with_path_refresh,
-    rrc_disconnect_should_drop_path, rrc_link_proof_timeout_log_fields, rrc_reconnect_hops,
+    MAX_CONCURRENT_RRC_RESOURCES, MAX_RRC_RESOURCE_BYTES, RrcLinkError, RrcLinkEvent,
+    RrcLinkHandle, RrcPathFailoverState, RrcPathRefresh, is_rrc_link_proof_timeout,
+    open_rrc_link_with_path_refresh, rrc_disconnect_should_drop_path,
+    rrc_link_proof_timeout_log_fields, rrc_reconnect_hops,
 };
 
 const CLIENT_NAME: &str = "mesh-client";
@@ -1688,6 +1689,15 @@ async fn dispatch_resource_payload(
     hub_dest_hash: &str,
     data: Vec<u8>,
 ) {
+    if data.is_empty() || data.len() > MAX_RRC_RESOURCE_BYTES {
+        warn!(
+            "rrc resource payload size out of bounds hub={} bytes={} limit={}",
+            hub_dest_hash,
+            data.len(),
+            MAX_RRC_RESOURCE_BYTES
+        );
+        return;
+    }
     let digest: [u8; 32] = Sha256::digest(&data).into();
     let expectation = {
         let mut g = inner.lock().await;
@@ -1701,6 +1711,16 @@ async fn dispatch_resource_payload(
         );
         return;
     };
+    if meta.size > 0 && data.len() as u64 != meta.size {
+        warn!(
+            "rrc resource size mismatch hub={} kind={} expected={} actual={}",
+            hub_dest_hash,
+            meta.kind,
+            meta.size,
+            data.len()
+        );
+        return;
+    }
     if let Some(expected) = meta.sha256
         && expected != digest
     {
@@ -2105,5 +2125,81 @@ mod tests {
         assert_eq!(pending.len(), 1);
         assert!(take_pending_resource_for_digest(&mut pending, [0xCCu8; 32]).is_none());
         assert_eq!(pending.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn dispatch_resource_payload_drops_oversized_and_size_mismatched_payloads() {
+        let inner = Arc::new(Mutex::new(RrcSessionInner::new([0x11; 16])));
+        let (event_tx, mut event_rx) = broadcast::channel::<String>(8);
+
+        // 1. Oversized payload (> MAX_RRC_RESOURCE_BYTES) must be dropped even with a matching envelope.
+        let oversized = vec![b'a'; MAX_RRC_RESOURCE_BYTES + 1];
+        let oversized_digest: [u8; 32] = Sha256::digest(&oversized).into();
+        {
+            let mut g = inner.lock().await;
+            g.pending_resources.push_back((
+                RrcResourceEnvelopeMeta {
+                    id: None,
+                    kind: "notice".into(),
+                    size: oversized.len() as u64,
+                    sha256: Some(oversized_digest),
+                    encoding: "utf-8".into(),
+                },
+                Some("#lobby".into()),
+                Instant::now(),
+            ));
+        }
+        dispatch_resource_payload(&inner, &event_tx, "hub1", oversized).await;
+        assert!(
+            event_rx.try_recv().is_err(),
+            "oversized RRC resource must not emit rrc.message"
+        );
+
+        // 2. Payload whose length disagrees with non-zero meta.size must be dropped.
+        let mismatch = b"hello world".to_vec();
+        let mismatch_digest: [u8; 32] = Sha256::digest(&mismatch).into();
+        {
+            let mut g = inner.lock().await;
+            g.pending_resources.clear();
+            g.pending_resources.push_back((
+                RrcResourceEnvelopeMeta {
+                    id: None,
+                    kind: "notice".into(),
+                    size: 999,
+                    sha256: Some(mismatch_digest),
+                    encoding: "utf-8".into(),
+                },
+                Some("#lobby".into()),
+                Instant::now(),
+            ));
+        }
+        dispatch_resource_payload(&inner, &event_tx, "hub1", mismatch).await;
+        assert!(
+            event_rx.try_recv().is_err(),
+            "size-mismatched RRC resource must not emit rrc.message"
+        );
+
+        // 3. Valid payload within MAX_RRC_RESOURCE_BYTES matching meta.size emits rrc.message.
+        let valid = b"welcome notice".to_vec();
+        let valid_digest: [u8; 32] = Sha256::digest(&valid).into();
+        {
+            let mut g = inner.lock().await;
+            g.pending_resources.push_back((
+                RrcResourceEnvelopeMeta {
+                    id: None,
+                    kind: "notice".into(),
+                    size: valid.len() as u64,
+                    sha256: Some(valid_digest),
+                    encoding: "utf-8".into(),
+                },
+                Some("#lobby".into()),
+                Instant::now(),
+            ));
+        }
+        dispatch_resource_payload(&inner, &event_tx, "hub1", valid).await;
+        let frame = event_rx
+            .try_recv()
+            .expect("valid RRC resource should emit rrc.message");
+        assert!(frame.contains("welcome notice"));
     }
 }

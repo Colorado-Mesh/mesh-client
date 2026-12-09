@@ -1,5 +1,4 @@
-/* eslint-disable react-hooks/set-state-in-effect -- sync default members when live enable-set drifts */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -7,6 +6,7 @@ import {
   applyInterfaceEnableSet,
   createInterfaceProfile,
   deleteInterfaceProfile,
+  enabledInterfaceNames,
   type InterfaceProfilesState,
   loadInterfaceProfiles,
   renameInterfaceProfile,
@@ -40,12 +40,15 @@ export function ReticulumInterfaceProfilesSection({
   const [state, setState] = useState<InterfaceProfilesState>(() => loadInterfaceProfiles());
   const [draftName, setDraftName] = useState('');
   const [busy, setBusy] = useState(false);
+  const suppressDefaultSyncAfterFailureRef = useRef(false);
   const [renameId, setRenameId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
 
   useEffect(() => {
-    // Skip while applying a named profile so mid-toggle snapshots do not invent Default.
-    if (busy) return;
+    // Skip while applying a named profile so mid-toggle snapshots do not invent Default,
+    // and keep Default preserved after a partially failed restoration until a subsequent
+    // profile apply succeeds or the user explicitly saves/edits profiles.
+    if (busy || suppressDefaultSyncAfterFailureRef.current) return;
     setState((prev) => {
       const next = updateDefaultInterfaceMembersIfCustom(prev, interfaces);
       if (next !== prev) saveInterfaceProfiles(next);
@@ -54,8 +57,16 @@ export function ReticulumInterfaceProfilesSection({
   }, [interfaces, busy]);
 
   const activeId = useMemo(() => activeInterfaceProfileId(state, interfaces), [state, interfaces]);
+  const defaultMatchesLive = useMemo(() => {
+    if (activeId != null || state.defaultMembers == null) return false;
+    const enabled = enabledInterfaceNames(interfaces);
+    const names = new Set(interfaces.map((i) => i.name));
+    const target = new Set(state.defaultMembers.filter((m) => names.has(m)));
+    return target.size === enabled.size && [...target].every((m) => enabled.has(m));
+  }, [activeId, state.defaultMembers, interfaces]);
 
   const persist = (next: InterfaceProfilesState) => {
+    suppressDefaultSyncAfterFailureRef.current = false;
     setState(next);
     saveInterfaceProfiles(next);
   };
@@ -68,7 +79,11 @@ export function ReticulumInterfaceProfilesSection({
         new Set(members),
         (id, enabled, typeName) => onToggle(id, enabled, typeName ?? ''),
       );
-      if (!res.ok) return;
+      if (!res.ok) {
+        suppressDefaultSyncAfterFailureRef.current = true;
+        return;
+      }
+      suppressDefaultSyncAfterFailureRef.current = false;
       onApplied?.(res.needsRestartHint);
     } finally {
       setBusy(false);
@@ -97,9 +112,9 @@ export function ReticulumInterfaceProfilesSection({
           <li className="flex flex-wrap items-center gap-2 text-xs">
             <button
               type="button"
-              disabled={disabled || activeId != null}
+              disabled={disabled || defaultMatchesLive}
               className={`rounded px-2 py-1 ${
-                activeId == null
+                defaultMatchesLive
                   ? 'bg-orange-900/40 text-orange-200'
                   : 'bg-ink-800 text-ink-300 hover:bg-ink-700'
               }`}

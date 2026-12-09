@@ -143,15 +143,19 @@ export async function enrollTakClientCertificate(
     body?: string,
   ): Promise<HttpResponse> => {
     // Same name-check rule as the relay: skipped only on request, and only when trust is pinned
-    // to an imported CA. rejectUnauthorized stays on so the chain is still verified.
-    const skipNameCheck = verifyServer && Boolean(allowNameMismatch) && Boolean(trustedCa);
+    // exclusively to an imported CA (never with public system roots). rejectUnauthorized stays on
+    // so the chain is still verified against that pinned CA.
+    const hasPinnedCa = Boolean(trustedCa?.trim());
+    const skipNameCheck = verifyServer && Boolean(allowNameMismatch) && hasPinnedCa;
     const options: https.RequestOptions = {
       host: tlsConnectHost(host),
       port,
       method,
       path: requestPath,
       rejectUnauthorized: verifyServer,
-      ...(trustedCa ? { ca: [...tls.rootCertificates, trustedCa] } : {}),
+      ...(hasPinnedCa && trustedCa
+        ? { ca: skipNameCheck ? trustedCa : [...tls.rootCertificates, trustedCa] }
+        : {}),
       ...(skipNameCheck ? { checkServerIdentity: () => undefined } : {}),
       headers: { Authorization: authorization, ...extraHeaders },
     };

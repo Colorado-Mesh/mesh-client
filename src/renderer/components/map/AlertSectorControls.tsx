@@ -5,8 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { useMap } from 'react-leaflet';
 
 import { defaultAlertSectorNodeIds } from '@/renderer/lib/map/defaultAlertSectorNodeIds';
-import { useAlertSectorStore } from '@/renderer/stores/alertSectorStore';
+import { getRadioCapabilities } from '@/renderer/lib/radio/providerFactory';
+import {
+  alertSectorMatchesProtocol,
+  useAlertSectorStore,
+} from '@/renderer/stores/alertSectorStore';
 import { useMapToolStore } from '@/renderer/stores/mapToolStore';
+import type { MeshProtocol } from '@/shared/meshProtocol';
 
 import { useToast } from '../Toast';
 import { MAP_CONTROL_CLASS, MAP_OVERLAY_PANEL_CLASS } from './mapControlClasses';
@@ -15,6 +20,8 @@ import { MapLeftToolSlot } from './MapLeftToolRail';
 const DEFAULT_RADIUS_M = 500;
 
 export interface AlertSectorControlsProps {
+  /** Active protocol — gates Alert Sectors by protocol capabilities and scopes created sectors. */
+  protocol?: MeshProtocol;
   /** Plotted nodes with displayable GPS — default watch list when placing sectors. */
   monitoredNodeIds?: readonly number[];
   /** When set and plotted, new sectors watch only this node. */
@@ -23,16 +30,20 @@ export interface AlertSectorControlsProps {
 
 /** Left-rail tool: place circle alert sectors by clicking the map. */
 export function AlertSectorControls({
+  protocol,
   monitoredNodeIds = [],
   selectedNodeId = null,
-}: AlertSectorControlsProps): React.JSX.Element {
+}: AlertSectorControlsProps): React.JSX.Element | null {
   const map = useMap();
   const { t } = useTranslation();
   const { addToast } = useToast();
   const controlRef = useRef<HTMLDivElement>(null);
 
+  const supported =
+    protocol === undefined || !getRadioCapabilities(protocol).hasReticulumDiscoveryMap;
   const drawActive = useAlertSectorStore((s) => s.drawActive);
-  const sectors = useAlertSectorStore((s) => s.sectors);
+  const allSectors = useAlertSectorStore((s) => s.sectors);
+  const sectors = allSectors.filter((s) => alertSectorMatchesProtocol(s, protocol));
   const setDrawActive = useAlertSectorStore((s) => s.setDrawActive);
   const addSector = useAlertSectorStore((s) => s.addSector);
   const removeSector = useAlertSectorStore((s) => s.removeSector);
@@ -40,6 +51,7 @@ export function AlertSectorControls({
   const setMeasureActive = useMapToolStore((s) => s.setMeasureActive);
   const setProfileActive = useMapToolStore((s) => s.setProfileActive);
   const setSitePlannerActive = useMapToolStore((s) => s.setSitePlannerActive);
+  const setWardrivePanelOpen = useMapToolStore((s) => s.setWardrivePanelOpen);
 
   useEffect(() => {
     const el = controlRef.current;
@@ -52,9 +64,11 @@ export function AlertSectorControls({
   }, []);
 
   useEffect(() => {
-    if (!drawActive) return;
+    if (!supported || !drawActive) return;
     const onClick = (e: LeafletMouseEvent) => {
-      const count = useAlertSectorStore.getState().sectors.length;
+      const count = useAlertSectorStore
+        .getState()
+        .sectors.filter((s) => alertSectorMatchesProtocol(s, protocol)).length;
       const nodeIds = defaultAlertSectorNodeIds({
         monitoredNodeIds,
         selectedNodeId,
@@ -67,6 +81,7 @@ export function AlertSectorControls({
           radiusM: DEFAULT_RADIUS_M,
         },
         nodeIds,
+        ...(protocol !== undefined ? { protocol } : {}),
       });
       if (!result.ok && result.code === 'cap') {
         addToast(t('mapPanel.alertSectors.sectorLimit'), 'warning');
@@ -76,7 +91,19 @@ export function AlertSectorControls({
     return () => {
       map.off('click', onClick);
     };
-  }, [drawActive, map, addSector, addToast, t, monitoredNodeIds, selectedNodeId]);
+  }, [
+    supported,
+    drawActive,
+    map,
+    addSector,
+    addToast,
+    t,
+    monitoredNodeIds,
+    selectedNodeId,
+    protocol,
+  ]);
+
+  if (!supported) return null;
 
   const toggle = () => {
     if (drawActive) {
@@ -86,6 +113,7 @@ export function AlertSectorControls({
     setMeasureActive(false);
     setProfileActive(false);
     setSitePlannerActive(false);
+    setWardrivePanelOpen(false);
     setDrawActive(true);
   };
 

@@ -15,7 +15,10 @@ import {
 } from '@/renderer/lib/diagnostics/ReticulumDiagnosticEngine';
 import { translateReticulumDiagnosticCause } from '@/renderer/lib/diagnostics/reticulumDiagnosticLabels';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
-import { restartReticulumStack } from '@/renderer/lib/reticulum/restartReticulumStack';
+import {
+  restartReticulumStack,
+  type RestartReticulumStackResult,
+} from '@/renderer/lib/reticulum/restartReticulumStack';
 import {
   repairReticulumConfig,
   type ReticulumConfigRepairKind,
@@ -94,6 +97,20 @@ export function ReticulumDiagnosticsSection({
   const warningCount = reticulumRows.filter((r) => r.severity === 'warning').length;
   const meshHealth = reticulumMeshHealthBand(errorCount, warningCount);
 
+  const reportRestartResult = useCallback(
+    (res: RestartReticulumStackResult) => {
+      if (!res.ok) {
+        addToast(
+          t('connectionPanel.reticulumInterfaces.restartStackFailed', { message: res.message }),
+          'error',
+        );
+      } else if (!res.restarted && res.unavailable) {
+        addToast(t('connectionPanel.reticulumInterfaces.restartStackUnavailable'), 'warning');
+      }
+    },
+    [addToast, t],
+  );
+
   const runRepair = useCallback(
     async (kinds: ReticulumConfigRepairKind[], rowKey: string) => {
       setBusyKey(rowKey);
@@ -110,10 +127,11 @@ export function ReticulumDiagnosticsSection({
         }
         addToast(t('diagnosticsPanel.reticulum.repairSuccess'), 'success');
         if (res.restart_required) {
-          await restartReticulumStack({
+          const restartRes = await restartReticulumStack({
             onRefresh: () => Promise.resolve(onRefreshDiagnostics?.()),
             logTag: 'ReticulumDiagnosticsSection',
           });
+          reportRestartResult(restartRes);
           return;
         }
         onRefreshDiagnostics?.();
@@ -124,7 +142,7 @@ export function ReticulumDiagnosticsSection({
         setBusyKey(null);
       }
     },
-    [onRefreshDiagnostics, t, addToast],
+    [onRefreshDiagnostics, reportRestartResult, t, addToast],
   );
 
   const runDisable = useCallback(
@@ -132,7 +150,7 @@ export function ReticulumDiagnosticsSection({
       setBusyKey(rowKey);
       try {
         await window.electronAPI.reticulum.proxyPost(
-          `/api/v1/interfaces/${interfaceId}/disable`,
+          `/api/v1/interfaces/${encodeURIComponent(interfaceId)}/disable`,
           {},
         );
         addToast(t('diagnosticsPanel.reticulum.disableSuccess'), 'success');
@@ -165,10 +183,11 @@ export function ReticulumDiagnosticsSection({
       if (kind === 'restart_stack') {
         setBusyKey(row.id);
         try {
-          await restartReticulumStack({
+          const restartRes = await restartReticulumStack({
             onRefresh: () => Promise.resolve(onRefreshDiagnostics?.()),
             logTag: 'ReticulumDiagnosticsSection',
           });
+          reportRestartResult(restartRes);
         } finally {
           setBusyKey(null);
         }
@@ -194,7 +213,14 @@ export function ReticulumDiagnosticsSection({
         await runRepair(['apply_preset'], row.id);
       }
     },
-    [onNavigateToConnection, onRefreshDiagnostics, requestInterfaceEdit, runDisable, runRepair],
+    [
+      onNavigateToConnection,
+      onRefreshDiagnostics,
+      reportRestartResult,
+      requestInterfaceEdit,
+      runDisable,
+      runRepair,
+    ],
   );
 
   if (reticulumRows.length === 0) {
@@ -249,14 +275,24 @@ export function ReticulumDiagnosticsSection({
                   </tr>
                   {groupRows.map((row) => {
                     const category = remedyCategoryForRow(row);
-                    const repairKind = row.reticulumRepairKind;
+                    const rawRepairKind = row.reticulumRepairKind;
+                    const repairKind =
+                      rawRepairKind === 'disable' && !row.reticulumInterfaceId
+                        ? undefined
+                        : rawRepairKind;
+                    const paramName =
+                      typeof row.causeI18n?.params?.name === 'string' &&
+                      row.causeI18n.params.name.trim()
+                        ? row.causeI18n.params.name
+                        : undefined;
+                    const interfaceLabel =
+                      paramName ??
+                      (row.reticulumInterfaceId
+                        ? (/"([^"]+)"/.exec(row.cause)?.[1] ?? t('common.emDash'))
+                        : t('diagnosticsPanel.reticulum.stackScope'));
                     return (
                       <tr key={row.id} className="hover:bg-secondary-dark/50">
-                        <td className="text-ink-200 px-4 py-2.5">
-                          {row.reticulumInterfaceId
-                            ? (/"([^"]+)"/.exec(row.cause)?.[1] ?? t('common.emDash'))
-                            : t('diagnosticsPanel.reticulum.stackScope')}
-                        </td>
+                        <td className="text-ink-200 px-4 py-2.5">{interfaceLabel}</td>
                         <td
                           className={`px-4 py-2.5 text-xs ${DIAGNOSTICS_SEVERITY_TEXT[severity]}`}
                         >

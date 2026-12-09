@@ -12,6 +12,7 @@ import {
   useMessageStore,
 } from '../stores/messageStore';
 import { type NodeRecord, upsertNodeRecord, useNodeStore } from '../stores/nodeStore';
+import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import { isMeshcoreOpenWireCompatEnabled } from './appSettingsStorage';
 import { withMeshtasticChannelIdentity } from './channelIdentity';
 import { nextChatReceivedAt } from './chatReceiveOrder';
@@ -51,9 +52,13 @@ import {
 import { listChatMessagesFromStore } from './meshcoreStoreDedup';
 import type { SendResult } from './protocols/Protocol';
 import { useRelayCoverageStore } from './relayCoverage/relayCoverageStore';
-import { sendReticulumChatMessage } from './reticulum/sendReticulumChatMessage';
+import {
+  resolveReticulumChatDestHashDetailed,
+  sendReticulumChatMessage,
+} from './reticulum/sendReticulumChatMessage';
 import { tryGetMeshcoreSession } from './sessions/meshcoreSession';
 import { tryGetMeshtasticSession } from './sessions/meshtasticSession';
+import { tryGetReticulumSession } from './sessions/reticulumSession';
 import { messageRecordToChatMessage, nodeRecordToMeshNode } from './storeRecordAdapters';
 import type { IdentityId } from './types';
 
@@ -279,7 +284,7 @@ export function sendChatOnIdentity(
   identityId: IdentityId,
   request: ChatSendRequest,
   notices: ChatSendNotices = {},
-): string | undefined {
+): string | null | undefined {
   const { text, channelIndex, destination, replyTo, retryOfStoreId } = request;
   // A lookup by id can miss (identity removed mid-send), whatever the record type says.
   const identity = useIdentityStore.getState().identities[identityId] as IdentityRecord | undefined;
@@ -287,24 +292,52 @@ export function sendChatOnIdentity(
     console.warn('mcL1123 [useSendMessage] no identity for', identityId);
     return;
   }
-  // Reticulum: sidecar LXMF send (no ConnectionDriver handle).
+  // Reticulum: sidecar LXMF send (no ConnectionDriver handle). Distinguish transient startup
+  // unavailability (return `undefined` so the outbox retries after hydration) from permanent
+  // routing blocks (`null` so the outbox retires unroutable rows without spawning duplicate
+  // `'blocked'` bubbles).
   if (identity.protocol.type === 'reticulum') {
-    return (
-      sendReticulumChatMessage({
-        identityId,
-        text,
-        channelIndex,
-        destination,
-        replyTo,
-        retryOfStoreId,
-        onNoPropagationNode: () => {
-          notices.onNoPropagationNode?.();
-        },
-        onMissingLxmfDelivery: () => {
-          notices.onMissingLxmfDelivery?.();
-        },
-      }) ?? undefined
-    );
+    const session = tryGetReticulumSession();
+    if (
+      !session ||
+      typeof session.sendMessage !== 'function' ||
+      typeof session.selfNodeId !== 'number'
+    ) {
+      return undefined;
+    }
+    if (destination == null || destination === 0) {
+      return null;
+    }
+    const destResolved = resolveReticulumChatDestHashDetailed(destination);
+    if (destResolved.status === 'missing_lxmf') {
+      notices.onMissingLxmfDelivery?.();
+      return null;
+    }
+    if (destResolved.status !== 'ok') {
+      const peerState = useReticulumPeerStore.getState();
+      if (
+        peerState.lastRefreshAt == null &&
+        peerState.contacts.size === 0 &&
+        peerState.history.size === 0 &&
+        peerState.peers.size === 0
+      ) {
+        return undefined;
+      }
+    }
+    return sendReticulumChatMessage({
+      identityId,
+      text,
+      channelIndex,
+      destination,
+      replyTo,
+      retryOfStoreId,
+      onNoPropagationNode: () => {
+        notices.onNoPropagationNode?.();
+      },
+      onMissingLxmfDelivery: () => {
+        notices.onMissingLxmfDelivery?.();
+      },
+    });
   }
 
   const handle = connectionDriver.getHandle(identityId);

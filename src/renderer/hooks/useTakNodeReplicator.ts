@@ -11,6 +11,7 @@ import {
   takNodeUpdateKey,
   takNodeUpdateSignature,
 } from '@/renderer/lib/takNodeFeed';
+import { useBlockStore } from '@/renderer/stores/blockStore';
 import { useReticulumDiscoveryMapStore } from '@/renderer/stores/reticulumDiscoveryMapStore';
 import { setTakSinkActive } from '@/renderer/stores/takSinkStore';
 import { type TakTrackerEntry, useTakTrackerStore } from '@/renderer/stores/takTrackerStore';
@@ -83,6 +84,7 @@ export function useTakNodeReplicator({
 }: UseTakNodeReplicatorArgs): void {
   const rmapRows = useReticulumDiscoveryMapStore((s) => s.discovered);
   const trackerFixes = useTakTrackerStore((s) => s.fixes);
+  const blockedByProtocol = useBlockStore((s) => s.byProtocol);
   const inputsRef = useRef<ReplicatorInputs>({
     nodesByProtocol,
     reticulumSelf,
@@ -140,7 +142,7 @@ export function useTakNodeReplicator({
       }
       if (changed.length > 0) sendUpdates(changed);
     }, TAK_NODE_SCAN_INTERVAL_MS);
-  }, [active, nodesByProtocol, reticulumSelf, rmapRows, trackerFixes]);
+  }, [active, nodesByProtocol, reticulumSelf, rmapRows, trackerFixes, blockedByProtocol]);
 
   useEffect(
     () => () => {

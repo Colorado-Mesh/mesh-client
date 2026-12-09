@@ -148,6 +148,7 @@ describe('sendTextWithOutboxFallback (Reticulum receipt)', () => {
     try {
       const failing = makeDeps({
         protocol: 'reticulum',
+        toNode: 123,
         sendFn: vi.fn(() => {
           useMessageStore.setState({ messages: pendingMessage('rt-3', 'failed') });
           return 'rt-3';
@@ -158,6 +159,7 @@ describe('sendTextWithOutboxFallback (Reticulum receipt)', () => {
       );
       const noId = makeDeps({
         protocol: 'reticulum',
+        toNode: 123,
         sendFn: vi.fn().mockResolvedValue(undefined),
       });
       await expect(sendTextWithOutboxFallback('MECP/0/M01', noId, 'emergency')).resolves.toBe(
@@ -166,6 +168,32 @@ describe('sendTextWithOutboxFallback (Reticulum receipt)', () => {
     } finally {
       restore();
     }
+  });
+
+  it('rejects without enqueueing a toNode:null row on DM-only Reticulum', async () => {
+    const deps = makeDeps({
+      protocol: 'reticulum',
+      toNode: null,
+      viewKey: 'ackIncident:inc-1:ch:0',
+    });
+    await expect(sendTextWithOutboxFallback('MECP/0/R01 M01', deps, 'normal')).rejects.toThrow(
+      'chatPanel.selectDmFirst',
+    );
+    expect(deps.sendFn).not.toHaveBeenCalled();
+    expect(deps.queueOutbox).not.toHaveBeenCalled();
+
+    await expect(sendEmergencyText('MECP/0/M01', deps)).rejects.toThrow('chatPanel.selectDmFirst');
+    expect(deps.queueOutbox).not.toHaveBeenCalled();
+  });
+
+  it('does not enqueue retries when Reticulum send returns null (permanent no-peer)', async () => {
+    const deps = makeDeps({
+      protocol: 'reticulum',
+      toNode: 123,
+      sendFn: vi.fn().mockResolvedValue(null),
+    });
+    await expect(sendTextWithOutboxFallback('MECP/0/R01 M01', deps, 'normal')).rejects.toThrow();
+    expect(deps.queueOutbox).not.toHaveBeenCalled();
   });
 });
 

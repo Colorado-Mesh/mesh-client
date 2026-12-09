@@ -29,11 +29,7 @@ export function notificationMqttChannelKeys(
   // The publish parser intentionally omits default shorthand entries. Their
   // firmware alias and explicit slot still define a notification identity.
   for (const line of lines) {
-    const trimmed = line.trim();
-    // A padded one-byte alias can otherwise look like a short named entry.
-    const entry = /^[A-Za-z0-9+/]{2}==$/.test(trimmed)
-      ? { kind: 'bare' as const, b64: trimmed }
-      : splitChannelPskLine(line);
+    const entry = splitChannelPskLine(line);
     if (!entry) continue;
     const index =
       entry.kind === 'bare' ? 0 : (entry.index ?? (entry.name === 'LongFast' ? 0 : undefined));

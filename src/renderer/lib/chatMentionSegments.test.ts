@@ -107,6 +107,27 @@ describe('parseChatMentionSegments', () => {
         { kind: 'text', text: 'http://[::ffff:7f00:1]/' },
       ]);
     });
+
+    it('parses standard markdown links and preserves balanced parentheses in URLs', () => {
+      expect(parseChatMentionSegments('See [docs](https://example.com/a_(b)/c) now')).toEqual([
+        { kind: 'text', text: 'See ' },
+        { kind: 'mdlink', label: 'docs', url: 'https://example.com/a_(b)/c' },
+        { kind: 'text', text: ' now' },
+      ]);
+      expect(parseChatMentionSegments('[[[docs](https://example.com)')).toEqual([
+        { kind: 'text', text: '[[' },
+        { kind: 'mdlink', label: 'docs', url: 'https://example.com' },
+      ]);
+    });
+
+    it('scans 65,536 unmatched opening brackets in linear time without quadratic backtracking', () => {
+      const adversarial = '['.repeat(65_536);
+      const t0 = performance.now();
+      const segs = parseChatMentionSegments(adversarial);
+      const elapsedMs = performance.now() - t0;
+      expect(segs).toEqual([{ kind: 'text', text: adversarial }]);
+      expect(elapsedMs).toBeLessThan(500);
+    });
   });
 });
 
