@@ -6,6 +6,7 @@ import { toMeshtasticChannelNumber } from '@/renderer/lib/meshtastic/meshtasticC
 import { humanizeMeshtasticSdkQueueRejectionError } from '@/renderer/lib/meshtastic/meshtasticSdkRoutingErrorLog';
 import {
   loadMeshtasticMqttManualChannelPsks,
+  meshtasticOwnMqttPublishPlan,
   resolveMeshtasticMqttPublishFieldsForChannel,
 } from '@/renderer/lib/meshtasticMqttPublish';
 import { isMeshtasticMqttUplinkAvailable } from '@/renderer/stores/meshtasticMqttFeedStatusStore';
@@ -67,7 +68,19 @@ export class TransportManager {
         destination,
       ) &&
       Boolean(mqttFields.channelName);
-    const shouldMqtt = mqttReady && (Boolean(chCfg?.uplinkEnabled) || !deviceRef.current);
+    const mqttPlan = meshtasticOwnMqttPublishPlan({
+      uplinkEnabled: Boolean(chCfg?.uplinkEnabled),
+      destination,
+    });
+    const shouldMqtt = mqttReady && mqttPlan.publish;
+    if (!shouldMqtt && !deviceRef.current) {
+      onStatusUpdateRef.current({
+        tempId,
+        transport: 'mqtt',
+        status: 'failed',
+        error: 'Not connected',
+      });
+    }
     // ── MQTT transport (path 1) ──────────────────────────────────────────────
     if (shouldMqtt) {
       window.electronAPI.mqtt
@@ -79,6 +92,7 @@ export class TransportManager {
           channelName: mqttFields.channelName,
           pskBase64: mqttFields.pskBase64,
           publishJsonMirror: mqttFields.publishJsonMirror,
+          primaryOnly: mqttPlan.primaryOnly,
           ...(tapback ? { emoji: MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG } : {}),
           ...(replyId != null ? { replyId } : {}),
         })

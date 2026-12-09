@@ -9,6 +9,7 @@ import {
   countMeshcoreListableContacts,
   countMeshtasticListableNodes,
   countNodeListRows,
+  readMeshtasticListableNodesPage,
 } from './countNodeListRows';
 import { NodeSqliteDB } from './db-compat';
 
@@ -23,7 +24,8 @@ describe('countNodeListRows', () => {
       CREATE TABLE nodes (
         node_id INTEGER PRIMARY KEY,
         hw_model TEXT,
-        last_heard INTEGER
+        last_heard INTEGER,
+        favorited INTEGER
       );
       CREATE TABLE meshcore_contacts (
         identity_id TEXT NOT NULL,
@@ -81,5 +83,28 @@ describe('countNodeListRows', () => {
     ).run('other-profile', 3, 'cc');
     expect(countMeshcoreListableContacts(db, OFFLINE_MESHCORE_IDENTITY_ID)).toBe(2);
     expect(countNodeListRows(db, 'meshcore', OFFLINE_MESHCORE_IDENTITY_ID)).toBe(2);
+  });
+
+  it('pages listable nodes by last_heard and keeps an older favorite', () => {
+    const insert = db.prepareOnce(
+      'INSERT INTO nodes (node_id, hw_model, last_heard, favorited) VALUES (?, ?, ?, ?)',
+    );
+    insert.run(1, 'T-Beam', 1, 1);
+    insert.run(2, 'Chat', 100, 0);
+    insert.run(3, 'Repeater', 90, 0);
+    insert.run(4, 'T-Echo', 50, 0);
+    insert.run(5, 'Room', 80, 1);
+    const rows = readMeshtasticListableNodesPage(db, 1) as { node_id: number }[];
+    expect(rows.map((row) => row.node_id)).toEqual([4, 1]);
+  });
+
+  it('breaks last_heard ties by node_id descending', () => {
+    const insert = db.prepareOnce(
+      'INSERT INTO nodes (node_id, hw_model, last_heard, favorited) VALUES (?, ?, ?, ?)',
+    );
+    insert.run(3, 'T-Beam', 10, 0);
+    insert.run(9, 'T-Beam', 10, 0);
+    const rows = readMeshtasticListableNodesPage(db, 2) as { node_id: number }[];
+    expect(rows.map((row) => row.node_id)).toEqual([9, 3]);
   });
 });

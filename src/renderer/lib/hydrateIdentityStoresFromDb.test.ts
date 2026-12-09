@@ -401,6 +401,55 @@ describe('hydrateIdentityStoresFromDb', () => {
     expect(useNodeStore.getState().nodes[ID_MT][1]).toBeUndefined();
   });
 
+  it('still applies startup messages when a nodes-only load starts during the snapshot', async () => {
+    type HydrationSnap = Awaited<
+      ReturnType<typeof window.electronAPI.db.getMeshtasticIdentityHydration>
+    >;
+    let resolveStartup!: (snap: HydrationSnap) => void;
+    const startupSnap = new Promise<HydrationSnap>((resolve) => {
+      resolveStartup = resolve;
+    });
+    vi.spyOn(window.electronAPI.db, 'getMeshtasticIdentityHydration').mockImplementation(
+      () => startupSnap,
+    );
+    vi.spyOn(window.electronAPI.db, 'getNodes').mockResolvedValue([]);
+
+    const startup = hydrateIdentityStoresFromDb('meshtastic', ID_MT, {
+      nodes: true,
+      messages: true,
+    });
+    await hydrateIdentityStoresFromDb('meshtastic', ID_MT, {
+      nodes: true,
+      messages: false,
+    });
+    resolveStartup({
+      nodes: [],
+      meshcoreContacts: [],
+      messages: [
+        {
+          id: 7,
+          sender_id: 1,
+          sender_name: 'A',
+          payload: 'kept',
+          channel: 0,
+          timestamp: 1000,
+          packetId: null,
+          status: 'acked',
+          error: null,
+          emoji: null,
+          replyId: null,
+          to: undefined,
+          mqttStatus: null,
+          receivedVia: null,
+        },
+      ],
+    });
+    await startup;
+    expect(
+      Object.values(useMessageStore.getState().messages[ID_MT] ?? {}).map((row) => row.payload),
+    ).toContain('kept');
+  });
+
   it('drops a stale MeshCore full hydration when a newer one finishes first', async () => {
     upsertMessageRecordsForIdentity(ID_MC, [
       {

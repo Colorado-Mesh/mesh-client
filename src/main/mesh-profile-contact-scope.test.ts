@@ -166,4 +166,102 @@ describe('MeshCore contact writes stay inside one mesh profile', () => {
     expect(postsOf(HOME)).toEqual(['home post']);
     expect(postsOf(TRAVEL)).toEqual([]);
   });
+
+  function contactAdvert(nodeId: number): {
+    public_key: string;
+    adv_name: string | null;
+    last_advert: number | null;
+    adv_lat: number | null;
+    adv_lon: number | null;
+    last_snr: number | null;
+    last_rssi: number | null;
+  } {
+    return db
+      .prepareOnce(
+        `SELECT public_key, adv_name, last_advert, adv_lat, adv_lon, last_snr, last_rssi
+         FROM meshcore_contacts WHERE identity_id = ? AND node_id = ?`,
+      )
+      .get(HOME, nodeId) as {
+      public_key: string;
+      adv_name: string | null;
+      last_advert: number | null;
+      adv_lat: number | null;
+      adv_lon: number | null;
+      last_snr: number | null;
+      last_rssi: number | null;
+    };
+  }
+
+  it('does not let an MCHT placeholder overwrite a real advert', () => {
+    const real = 'ab'.repeat(32);
+    const placeholder = `4d434854${'00'.repeat(28)}`;
+    saveMeshcoreContactsBatchOn(
+      db,
+      [
+        {
+          ...contactRow(7),
+          public_key: real,
+          adv_name: 'Real Name',
+          last_advert: 1_700_000_000,
+          adv_lat: 40.1,
+          adv_lon: -105.2,
+          last_snr: 6.5,
+          last_rssi: -42,
+        },
+      ],
+      undefined,
+      HOME,
+    );
+    saveMeshcoreContactsBatchOn(
+      db,
+      [
+        {
+          ...contactRow(7),
+          public_key: placeholder,
+          adv_name: 'mqtt placeholder',
+          last_advert: 1_800_000_000,
+          adv_lat: 1,
+          adv_lon: 2,
+          last_snr: 0.1,
+          last_rssi: -120,
+        },
+      ],
+      undefined,
+      HOME,
+    );
+    expect(contactAdvert(7)).toEqual({
+      public_key: real,
+      adv_name: 'Real Name',
+      last_advert: 1_700_000_000,
+      adv_lat: 40.1,
+      adv_lon: -105.2,
+      last_snr: 6.5,
+      last_rssi: -42,
+    });
+  });
+
+  it('still applies a later real-key advert', () => {
+    saveMeshcoreContactsBatchOn(
+      db,
+      [{ ...contactRow(8), adv_name: 'First', last_advert: 10 }],
+      undefined,
+      HOME,
+    );
+    saveMeshcoreContactsBatchOn(
+      db,
+      [
+        {
+          ...contactRow(8),
+          public_key: 'cd'.repeat(32),
+          adv_name: 'Second',
+          last_advert: 20,
+        },
+      ],
+      undefined,
+      HOME,
+    );
+    expect(contactAdvert(8).adv_name).toBe('Second');
+    expect(contactAdvert(8).public_key).toBe('cd'.repeat(32));
+    expect(contactAdvert(8).last_advert).toBe(20);
+  });
 });

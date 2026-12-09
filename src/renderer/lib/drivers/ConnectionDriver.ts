@@ -283,6 +283,13 @@ class ConnectionDriver {
         const slot = this.slots.get(transportId);
         if (slot) slot.lastDataAt = Date.now();
       };
+      // protocol-specific: MeshCom KISS/NET Console replays bytes queued before onData.
+      // Destination matching needs the stored operator callsign already on the handle.
+      if (protocol.type === 'meshcom') {
+        const { applyStoredMeshcomOperatorCallsign } =
+          await import('../meshcom/meshcomOperatorCallsign');
+        applyStoredMeshcomOperatorCallsign(handle, resolvedIdentityId);
+      }
       const teardown = protocol.subscribe(
         handle,
         (event: DomainEvent) => {

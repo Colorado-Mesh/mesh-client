@@ -341,6 +341,13 @@ describe('isChatMessageSenderBlocked (display layer)', () => {
         channel: -1,
       }),
     ).toBe(false);
+    expect(
+      isChatMessageSenderBlocked('meshcore', {
+        sender_id: 999,
+        sender_name: 'Spammer',
+        channel: -2,
+      }),
+    ).toBe(true);
     expect(isChatMessageSenderBlocked('meshcore', { sender_id: nodeId, channel: -1 })).toBe(true);
   });
 

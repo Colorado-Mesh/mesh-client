@@ -25,7 +25,7 @@ function storePubKey(nodeId: number, publicKey: Uint8Array): void {
     // collision. Keep the first key so a live advert cannot swap the key used for room login.
     // A full contact sync uses replaceMeshcorePubKeyRegistry() when the radio's list changes.
     console.warn(
-      `mcL1597 [meshcorePubKeyRegistry] folded node id collision node=0x${nodeId.toString(16)} — keeping first key`,
+      `mcL1598 [meshcorePubKeyRegistry] folded node id collision node=0x${nodeId.toString(16)} — keeping first key`,
     );
     return;
   }

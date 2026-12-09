@@ -621,8 +621,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
       messages: Parameters<ElectronAPI['db']['saveMeshcoreMessagesSync']>[0],
     ) =>
       ipcRenderer.sendSync('db:saveMeshcoreMessagesSync', messages) as {
+        ok: boolean;
         changes: number;
       },
+    deleteUnresolvedMeshcoreRoomMessage: (
+      identityId: string,
+      key: { roomServerId: number; timestamp: number; payload: string },
+    ) => ipcRenderer.invoke('db:deleteUnresolvedMeshcoreRoomMessage', identityId, key),
     getReticulumMessages: (identityId: string, limit?: number) =>
       ipcRenderer.invoke('db:getReticulumMessages', identityId, limit),
     searchReticulumMessages: (identityId: string, query: string, limit?: number) =>

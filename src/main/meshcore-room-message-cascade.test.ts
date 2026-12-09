@@ -17,6 +17,7 @@ import {
   deleteMeshcoreContactsNeverAdvertisedOn,
   deleteMeshcoreMessagesForRoomServerIds,
   deleteOrphanMeshcoreRoomMessagesOn,
+  deleteUnresolvedMeshcoreRoomMessageOn,
   pruneMeshcoreContactsByCountOn,
 } from './database';
 import { NodeSqliteDB } from './db-compat';
@@ -87,6 +88,63 @@ describe('meshcore room message cascade SQL', () => {
       (db.prepareOnce('SELECT COUNT(*) as c FROM meshcore_messages').get() as { c: number }).c,
     ).toBe(1);
 
+    db.close();
+  });
+
+  it('deletes only the unresolved Unknown room copy', () => {
+    dir = mkdtempSync(joinUnderRoot(tmpdir(), 'mesh-mc-room-unknown-'));
+    const db = new NodeSqliteDB(joinUnderRoot(dir, 'test.db'));
+    db.pragma('journal_mode = WAL');
+    runSchemaUpgrade(db);
+    const insert = db.prepareOnce(
+      `INSERT INTO meshcore_messages
+        (identity_id, sender_id, sender_name, payload, channel_idx, timestamp, status, room_server_id)
+       VALUES (?, ?, ?, ?, ?, ?, 'acked', ?)`,
+    );
+    insert.run(
+      OFFLINE_MESHCORE_IDENTITY_ID,
+      null,
+      'Unknown',
+      'same text',
+      MESHCORE_ROOM_MESSAGE_CHANNEL,
+      1_700_000_500_000,
+      0x1001,
+    );
+    insert.run(
+      OFFLINE_MESHCORE_IDENTITY_ID,
+      0x41,
+      'Bob',
+      'same text',
+      MESHCORE_ROOM_MESSAGE_CHANNEL,
+      1_700_000_500_000,
+      0x1001,
+    );
+    insert.run(
+      OFFLINE_MESHCORE_IDENTITY_ID,
+      null,
+      'Unknown',
+      'other',
+      MESHCORE_ROOM_MESSAGE_CHANNEL,
+      1_700_000_500_000,
+      0x1001,
+    );
+    expect(
+      deleteUnresolvedMeshcoreRoomMessageOn(db, OFFLINE_MESHCORE_IDENTITY_ID, {
+        roomServerId: 0x1001,
+        timestamp: 1_700_000_500_000,
+        payload: 'same text',
+      }).changes,
+    ).toBe(1);
+    expect(
+      db
+        .prepareOnce(
+          'SELECT sender_name, payload FROM meshcore_messages ORDER BY payload, sender_name',
+        )
+        .all(),
+    ).toEqual([
+      { sender_name: 'Unknown', payload: 'other' },
+      { sender_name: 'Bob', payload: 'same text' },
+    ]);
     db.close();
   });
 

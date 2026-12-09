@@ -6,6 +6,7 @@ import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import { packetRouter } from '../lib/drivers/PacketRouter';
 import { registerMeshcomCallsign } from '../lib/meshcom/meshcomCallRegistry';
 import { callsignToNodeId } from '../lib/meshcom/meshcomCallsign';
+import { saveMeshcomOperatorCallsign } from '../lib/meshcom/meshcomOperatorCallsign';
 import {
   ensureOfflineProtocolIdentities,
   OFFLINE_MESHCOM_IDENTITY_ID,
@@ -142,6 +143,32 @@ describe('useMeshcomRuntime setNodeFavorited', () => {
 
     expect(result.current.selfNodeId).toBe(NODE_ID);
     expect(getConnection(OFFLINE_MESHCOM_IDENTITY_ID)?.myNodeNum).toBe(NODE_ID);
+  });
+
+  it('attachRfSession sets self identity when the handle already has the operator callsign', async () => {
+    saveMeshcomOperatorCallsign(OFFLINE_MESHCOM_IDENTITY_ID, CALLSIGN);
+    const handle = {
+      connection: { transport: 'tcp' },
+      transport: 'tcp',
+      operatorCallsign: CALLSIGN,
+    };
+    vi.mocked(connectionDriver.getHandle).mockReturnValue(handle);
+    const { result } = renderHook(() => useMeshcomRuntime());
+    const attachRfSession = result.current.attachRfSession as (
+      id: string,
+      type: 'tcp',
+    ) => Promise<void>;
+
+    await act(async () => {
+      await attachRfSession(OFFLINE_MESHCOM_IDENTITY_ID, 'tcp');
+    });
+
+    expect(handle.operatorCallsign).toBe(CALLSIGN);
+    expect(result.current.selfNodeId).toBe(NODE_ID);
+    expect(getConnection(OFFLINE_MESHCOM_IDENTITY_ID)?.myNodeNum).toBe(NODE_ID);
+    expect(useNodeStore.getState().nodes[OFFLINE_MESHCOM_IDENTITY_ID]?.[NODE_ID]?.longName).toBe(
+      CALLSIGN,
+    );
   });
 
   it('patches the UI identity bucket and saves favorited to SQLite', async () => {

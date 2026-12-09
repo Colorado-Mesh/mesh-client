@@ -17,6 +17,17 @@ function meshcomOperatorCallsignStorageKey(identityId: string): string {
   return `${MESHCOM_OPERATOR_CALLSIGN_KEY_PREFIX}${identityId}`;
 }
 
+/**
+ * Put the stored operator callsign on a fresh handle before `subscribe`.
+ * KISS/NET Console replay queued DMs inside `onData`; an empty callsign drops them.
+ */
+export function applyStoredMeshcomOperatorCallsign(handle: unknown, identityId: string): void {
+  const stored = loadMeshcomOperatorCallsign(identityId);
+  if (!stored || !handle || typeof handle !== 'object') return;
+  const device = handle as { operatorCallsign?: string };
+  if (!device.operatorCallsign) device.operatorCallsign = stored;
+}
+
 export function loadMeshcomOperatorCallsign(identityId: string): string {
   if (!identityId.trim()) return '';
   try {

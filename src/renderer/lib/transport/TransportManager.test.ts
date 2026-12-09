@@ -51,6 +51,7 @@ describe('TransportManager', () => {
       expect.objectContaining({
         text: 'reply text',
         replyId: 4242,
+        primaryOnly: false,
       }),
     );
     expect(sendText).toHaveBeenCalledWith('reply text', 'broadcast', true, 0, 4242, undefined);
@@ -137,12 +138,13 @@ describe('TransportManager', () => {
     expect(publish).not.toHaveBeenCalled();
   });
 
-  it('MQTT-only publish when connected without radio uplink enabled', async () => {
+  it('does not MQTT-publish when uplink is disabled, even with no radio', async () => {
     const publish = vi.fn().mockResolvedValue(1234);
     window.electronAPI = {
       mqtt: { publish },
     } as unknown as typeof window.electronAPI;
 
+    const status = vi.fn();
     const manager = new TransportManager({
       deviceRef: { current: null },
       myNodeNumRef: { current: 0x11111111 },
@@ -159,17 +161,54 @@ describe('TransportManager', () => {
         ],
       },
       isDuplicate: vi.fn(),
-      onStatusUpdateRef: { current: vi.fn() },
+      onStatusUpdateRef: { current: status },
     });
 
     manager.sendMessage('mqtt only', 0, undefined, undefined, 7, 0x11111111);
     await Promise.resolve();
 
-    expect(publish).toHaveBeenCalledWith(
-      expect.objectContaining({
-        text: 'mqtt only',
-        from: 0x11111111,
-      }),
+    expect(publish).not.toHaveBeenCalled();
+    expect(status).toHaveBeenCalledWith(
+      expect.objectContaining({ tempId: 7, transport: 'mqtt', status: 'failed' }),
+    );
+  });
+
+  it('MQTT-only broadcast publishes when uplink is enabled, and a DM stays primary-only', async () => {
+    const publish = vi.fn().mockResolvedValue(1234);
+    window.electronAPI = {
+      mqtt: { publish },
+    } as unknown as typeof window.electronAPI;
+
+    const manager = new TransportManager({
+      deviceRef: { current: null },
+      myNodeNumRef: { current: 0x11111111 },
+      mqttStatusRef: { current: 'connected' },
+      channelConfigsRef: {
+        current: [
+          {
+            index: 0,
+            name: 'LongFast',
+            role: MESHTASTIC_CHANNEL_ROLE.PRIMARY,
+            uplinkEnabled: true,
+            psk: new Uint8Array([1]),
+          },
+        ],
+      },
+      isDuplicate: vi.fn(),
+      onStatusUpdateRef: { current: vi.fn() },
+    });
+
+    manager.sendMessage('mqtt only', 0, undefined, undefined, 7, 0x11111111);
+    manager.sendMessage('dm', 0, 0x22222222, undefined, 8, 0x11111111);
+    await Promise.resolve();
+
+    expect(publish).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ text: 'mqtt only', primaryOnly: false }),
+    );
+    expect(publish).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ text: 'dm', destination: 0x22222222, primaryOnly: true }),
     );
   });
 
@@ -334,7 +373,9 @@ describe('TransportManager', () => {
       useMeshtasticMqttFeedStatusStore.getState().setStatus('feed-a', 'connected');
       expect(
         build({ primary: 'connected', withDevice: true, destination: 0x22222222 }),
-      ).toHaveBeenCalledWith(expect.objectContaining({ destination: 0x22222222 }));
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({ destination: 0x22222222, primaryOnly: true }),
+      );
     });
 
     it('does not treat a feed as an MQTT-only session without a radio', () => {

@@ -27,6 +27,32 @@ describe('useReticulumRuntime inbound LXMF catch-up wiring (source contract)', (
     expect(restartBody).toContain("await catchUpRecentInboundLxmf({ reason: 'restartStack' })");
   });
 
+  it('does not apply contact or message hydrate after the resume generation changes', () => {
+    const contacts = extractUseCallbackBody(SOURCE, 'refreshContactsFromSidecar');
+    const contactGen = contacts.indexOf('const generation = resumeGenerationRef.current');
+    const contactFetch = contacts.indexOf('await measureRendererTimingAsync');
+    const contactGuard = contacts.indexOf(
+      'if (resumeGenerationRef.current !== generation) return;',
+    );
+    const contactApply = contacts.indexOf('applyContactNodesFromStore()');
+    expect(contactGen).toBeGreaterThan(-1);
+    expect(contactGen).toBeLessThan(contactFetch);
+    expect(contactFetch).toBeLessThan(contactGuard);
+    expect(contactGuard).toBeLessThan(contactApply);
+
+    const messages = extractUseCallbackBody(SOURCE, 'loadMessagesFromDb');
+    const messageGen = messages.indexOf('const generation = resumeGenerationRef.current');
+    const messageRead = messages.indexOf('await window.electronAPI.db.getReticulumMessages');
+    const messageGuard = messages.indexOf(
+      'if (resumeGenerationRef.current !== generation) return;',
+    );
+    const messageMerge = messages.indexOf('mergeMessageRecordsFromDbForIdentity');
+    expect(messageGen).toBeGreaterThan(-1);
+    expect(messageGen).toBeLessThan(messageRead);
+    expect(messageRead).toBeLessThan(messageGuard);
+    expect(messageGuard).toBeLessThan(messageMerge);
+  });
+
   it('hydrateRawPackets drops the list update when the resume generation changed mid-fetch', () => {
     const body = extractUseCallbackBody(SOURCE, 'hydrateRawPackets');
     const captureAt = body.indexOf('const generation = resumeGenerationRef.current');

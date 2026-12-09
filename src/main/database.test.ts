@@ -283,7 +283,7 @@ describe('saveMeshcoreContact UPSERT COALESCE preservation', () => {
 
   it('uses COALESCE for adv_name to preserve existing values', () => {
     expect(DATABASE_SOURCE).toMatch(
-      /adv_name = COALESCE\(NULLIF\(excluded\.adv_name, ''\), meshcore_contacts\.adv_name\)/,
+      /ELSE COALESCE\(NULLIF\(excluded\.adv_name, ''\), meshcore_contacts\.adv_name\)/,
     );
   });
 
@@ -295,7 +295,7 @@ describe('saveMeshcoreContact UPSERT COALESCE preservation', () => {
 
   it('only moves last_advert forward', () => {
     expect(DATABASE_SOURCE).toMatch(
-      /excluded\.last_advert > COALESCE\(meshcore_contacts\.last_advert, 0\) THEN excluded\.last_advert/,
+      /excluded\.last_advert > COALESCE\(meshcore_contacts\.last_advert, 0\) AND NOT \(/,
     );
   });
 
@@ -313,13 +313,13 @@ describe('saveMeshcoreContact UPSERT COALESCE preservation', () => {
 
   it('uses COALESCE for last_snr to preserve existing values', () => {
     expect(DATABASE_SOURCE).toMatch(
-      /last_snr = COALESCE\(excluded\.last_snr, meshcore_contacts\.last_snr\)/,
+      /ELSE COALESCE\(excluded\.last_snr, meshcore_contacts\.last_snr\)/,
     );
   });
 
   it('uses COALESCE for last_rssi to preserve existing values', () => {
     expect(DATABASE_SOURCE).toMatch(
-      /last_rssi = COALESCE\(excluded\.last_rssi, meshcore_contacts\.last_rssi\)/,
+      /ELSE COALESCE\(excluded\.last_rssi, meshcore_contacts\.last_rssi\)/,
     );
   });
 
@@ -552,9 +552,12 @@ describe('meshcore_path_history bounded reads', () => {
     expect(DB_SOURCE).toContain('MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT');
   });
 
-  it('getAllMeshcorePathHistory uses ORDER BY node_id, updated_at DESC with a LIMIT placeholder', () => {
+  it('getAllMeshcorePathHistory reads newest rows by updated_at then id', () => {
     expect(DB_SOURCE).toMatch(
-      /export function getAllMeshcorePathHistory[\s\S]*?ORDER BY node_id, updated_at DESC LIMIT \?/,
+      /export function readAllMeshcorePathHistory[\s\S]*?ORDER BY updated_at DESC, id DESC LIMIT \?/,
+    );
+    expect(DB_SOURCE).toMatch(
+      /export function getAllMeshcorePathHistory[\s\S]*?readAllMeshcorePathHistory\(getDatabase\(\)\)/,
     );
     expect(DB_SOURCE).toContain('MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT');
   });

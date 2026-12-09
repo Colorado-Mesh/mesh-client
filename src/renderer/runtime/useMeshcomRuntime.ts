@@ -759,17 +759,19 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       // Network transports (EXTUDP/KISS) never read firmware settings; seed the applied callsign
       // so self is known before the first send (own bubbles right, own echoes filtered).
       const storedOperatorCall = loadMeshcomOperatorCallsign(driverIdentityId);
-      if (storedOperatorCall) {
-        const sessionHandle = connectionDriver.getHandle(driverIdentityId);
-        if (sessionHandle && !meshcomCallsignFromDeviceHandle(sessionHandle).callsign) {
-          (sessionHandle as MeshComDeviceHandle).operatorCallsign = storedOperatorCall;
-          applyMeshcomSelfCallsign(driverIdentityId, storedOperatorCall, {
-            setDeviceOwner,
-            setMyNodeNum: (id) => {
-              setState((prev) => (prev.myNodeNum === id ? prev : { ...prev, myNodeNum: id }));
-            },
-          });
+      const sessionHandle = connectionDriver.getHandle(driverIdentityId);
+      const handleCall = meshcomCallsignFromDeviceHandle(sessionHandle).callsign;
+      const effectiveCall = handleCall || storedOperatorCall;
+      if (effectiveCall) {
+        if (sessionHandle && !handleCall) {
+          (sessionHandle as MeshComDeviceHandle).operatorCallsign = effectiveCall;
         }
+        applyMeshcomSelfCallsign(driverIdentityId, effectiveCall, {
+          setDeviceOwner,
+          setMyNodeNum: (id) => {
+            setState((prev) => (prev.myNodeNum === id ? prev : { ...prev, myNodeNum: id }));
+          },
+        });
       }
       attachIngestForIdentity(driverIdentityId);
       setState({

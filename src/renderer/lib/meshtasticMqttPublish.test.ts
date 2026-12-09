@@ -9,6 +9,7 @@ import {
   meshtasticMqttChannelKeyEntries,
   meshtasticMqttChannelKeyEntriesFromManual,
   meshtasticMqttPublishFields,
+  meshtasticOwnMqttPublishPlan,
   resolveMeshtasticMqttChannelName,
   resolveMeshtasticMqttPublishFieldsForChannel,
 } from './meshtasticMqttPublish';
@@ -20,6 +21,30 @@ import {
 
 const KEY_AES256 = 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=';
 const KEY_AES128_ZEROS = 'AAAAAAAAAAAAAAAAAAAAAA==';
+
+describe('meshtasticOwnMqttPublishPlan', () => {
+  it('refuses uplink when the channel has not opted in', () => {
+    expect(meshtasticOwnMqttPublishPlan({ uplinkEnabled: false })).toEqual({
+      publish: false,
+      primaryOnly: true,
+    });
+  });
+
+  it('fans a broadcast out and keeps a direct message on the primary broker', () => {
+    expect(meshtasticOwnMqttPublishPlan({ uplinkEnabled: true })).toEqual({
+      publish: true,
+      primaryOnly: false,
+    });
+    expect(meshtasticOwnMqttPublishPlan({ uplinkEnabled: true, destination: 0xffffffff })).toEqual({
+      publish: true,
+      primaryOnly: false,
+    });
+    expect(meshtasticOwnMqttPublishPlan({ uplinkEnabled: true, destination: 0x22222222 })).toEqual({
+      publish: true,
+      primaryOnly: true,
+    });
+  });
+});
 
 describe('resolveMeshtasticMqttChannelName', () => {
   it('uses configured channel name when set', () => {

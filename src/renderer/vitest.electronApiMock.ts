@@ -38,7 +38,7 @@ export function createElectronAPIMock(): ElectronAPI {
     for (const row of rows) {
       void saveMeshcoreMessage(row);
     }
-    return { changes: rows.length };
+    return { ok: true, changes: rows.length };
   });
   return {
     beacon: {
@@ -377,6 +377,7 @@ export function createElectronAPIMock(): ElectronAPI {
       saveMeshcoreMessage,
       saveMeshcoreMessages,
       saveMeshcoreMessagesSync,
+      deleteUnresolvedMeshcoreRoomMessage: vi.fn().mockResolvedValue({ changes: 0 }),
       updateMeshcoreMessageSender: vi.fn().mockResolvedValue(undefined),
       saveMeshcoreContact: vi.fn().mockResolvedValue(undefined),
       saveMeshcoreContactsBatch: vi.fn().mockResolvedValue(0),

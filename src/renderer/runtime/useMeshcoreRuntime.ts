@@ -9723,7 +9723,7 @@ export function useMeshcoreRuntime() {
               const node = getIdentityNode(meshcoreIdentityIdRef.current, nodeId);
               if (!node) return;
               console.warn(
-                `mcL1596 [useMeshcoreRuntime] loginRoom restoring radio contact node=0x${nodeId.toString(16)} reason=${reason}`,
+                `mcL1597 [useMeshcoreRuntime] loginRoom restoring radio contact node=0x${nodeId.toString(16)} reason=${reason}`,
               );
               try {
                 await addMeshcoreNodeContactToRadio(restoreConn, pubKey, node);

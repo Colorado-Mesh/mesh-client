@@ -11,6 +11,7 @@ import {
 import { replaceNodeRecordsForIdentity, upsertNodeRecordsForIdentity } from '../stores/nodeStore';
 import { MAX_IN_MEMORY_CHAT_MESSAGES, trimChatMessagesToMax } from './chatInMemoryBuffer';
 import { errLikeToLogString } from './errLikeToLogString';
+import type { IdentityHydrationGate } from './identityHydrationCoordinator';
 import { registerMeshcomCallsign } from './meshcom/meshcomCallRegistry';
 import {
   callsignToNodeId,
@@ -346,27 +347,25 @@ function applyHydratedMeshcomMessages(
 export async function hydrateMeshcomIdentity(
   identityId: IdentityId,
   opts: HydrateMeshcomIdentityOptions,
-  isCurrent: () => boolean,
+  isCurrent: IdentityHydrationGate,
 ): Promise<void> {
   const loadNodes = opts.nodes !== false;
   const loadMessages = opts.messages !== false;
   const persistId = meshcomPersistIdentityId();
   const rebindFailed = await rebindMeshcomIdentity(identityId, persistId);
-  if (!isCurrent()) return;
+  if (!isCurrent.nodes() && !isCurrent.messages()) return;
   const { applyNodesMode, applyMessagesMode } = resolveHydrateModes(
     rebindFailed,
     opts.nodesMode ?? 'upsert',
     opts.messagesMode ?? 'upsert',
   );
 
-  if (loadNodes) {
+  if (loadNodes && isCurrent.nodes()) {
     const nodes = await loadMeshcomNodes(persistId, identityId, rebindFailed);
-    if (!isCurrent()) return;
-    applyHydratedMeshcomNodes(identityId, nodes, applyNodesMode);
+    if (isCurrent.nodes()) applyHydratedMeshcomNodes(identityId, nodes, applyNodesMode);
   }
-  if (loadMessages) {
+  if (loadMessages && isCurrent.messages()) {
     const combined = await loadMeshcomMessageRecords(persistId, identityId, rebindFailed);
-    if (!isCurrent()) return;
-    applyHydratedMeshcomMessages(identityId, combined, applyMessagesMode);
+    if (isCurrent.messages()) applyHydratedMeshcomMessages(identityId, combined, applyMessagesMode);
   }
 }

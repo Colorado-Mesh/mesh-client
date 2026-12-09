@@ -207,6 +207,30 @@ describe('NodeListPanel accessibility', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows load-older when the listable database count exceeds a short in-memory page', async () => {
+    const { IDENTITY_HYDRATION_INITIAL_NODE_LIMIT } =
+      await import('@/shared/identityNodeHydrationLimits');
+    const nodes = new Map<number, MeshNode>([
+      [1, makeNode({ node_id: 1, long_name: 'Only', last_heard: 1 })],
+    ]);
+    vi.mocked(window.electronAPI.db.countNodeListRows).mockResolvedValue(
+      IDENTITY_HYDRATION_INITIAL_NODE_LIMIT + 50,
+    );
+    render(
+      <NodeListPanel
+        nodes={nodes}
+        myNodeNum={1}
+        onNodeClick={vi.fn()}
+        locationFilter={defaultFilter}
+        onToggleFavorite={vi.fn()}
+        mode="meshtastic"
+      />,
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Load older nodes from the database' }),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     ['meshcore', 'Contacts'],
     ['meshtastic', 'Node Database'],
