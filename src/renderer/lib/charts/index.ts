@@ -11,7 +11,7 @@ export { chartTooltipStyles } from './chartTheme';
 export { downsample } from './downsample';
 export { appendHostLinkSample, type HostLinkPoint } from './hostLinkSamples';
 export { hourlyForecastSeries } from './hourlyForecastSeries';
-export { memoryGaugeBars, type MemoryGaugeInput } from './memoryGaugeBars';
+export { buildMemoryGaugeSeries, type MemoryGaugeSeriesSample } from './memoryGaugeSeries';
 export {
   type DeliveryStatusKey,
   messagesByChannel,
