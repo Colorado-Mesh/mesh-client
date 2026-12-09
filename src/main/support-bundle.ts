@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { app } from 'electron';
 import { strToU8 } from 'fflate';
 import fs from 'fs';
@@ -9,6 +11,7 @@ import {
   redactMeshcoreCliSecretsInJsonText,
   redactMeshcoreCliSecretsInText,
 } from '../shared/meshcoreCliSecrets';
+import { joinUnderRoot } from '../shared/pathUnderRoot';
 import type { SupportBundleMode } from '../shared/support-bundle.types';
 import { exportDatabase } from './database';
 import {
@@ -281,19 +284,6 @@ export function extractLxmfOutboundLogSlice(...logChunks: Buffer[]): Buffer {
   return Buffer.from(capped.join('\n') + (capped.length ? '\n' : ''), 'utf8');
 }
 
-async function readFileOrEmpty(filePath: string): Promise<Buffer> {
-  try {
-    return await fs.promises.readFile(filePath);
-  } catch (e: unknown) {
-    console.debug(
-      '[main/support-bundle] catch:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-
-    return Buffer.alloc(0);
-  }
-}
-
 /**
  * Read the last `maxBytes` of a file (or the whole file if smaller).
  * When truncated, drop the partial first line so redaction sees complete command lines;
@@ -337,11 +327,19 @@ async function readFileTailOrEmpty(filePath: string, maxBytes: number): Promise<
 }
 
 async function atomicWriteFile(destPath: string, data: Buffer): Promise<void> {
-  const tmpPath = `${destPath}.tmp`;
-  await fs.promises.writeFile(tmpPath, data);
+  const tmpPath = joinUnderRoot(
+    path.dirname(destPath),
+    `.${path.basename(destPath)}.${randomUUID()}.tmp`,
+  );
+  await fs.promises.writeFile(tmpPath, data, { mode: 0o600, flag: 'wx' });
   try {
-    if (process.platform === 'win32' && fs.existsSync(destPath)) {
-      await fs.promises.rm(destPath, { force: true });
+    try {
+      await fs.promises.chmod(tmpPath, 0o600);
+    } catch (e: unknown) {
+      console.debug(
+        '[main/support-bundle] chmod temp (non-fatal on Windows):',
+        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
     }
     await fs.promises.rename(tmpPath, destPath);
   } catch (err) {
@@ -425,7 +423,7 @@ export async function buildSupportBundleZip(
 
   if (mode === 'developer') {
     const mecpLogPath = path.join(logDir, 'mecp-received.log');
-    const mecpLog = await readFileOrEmpty(mecpLogPath);
+    const mecpLog = await readFileTailOrEmpty(mecpLogPath, MAX_SUPPORT_BUNDLE_LOG_BYTES);
     if (mecpLog.length > 0) {
       addEntry('mecp-received.log', mecpLog);
     }

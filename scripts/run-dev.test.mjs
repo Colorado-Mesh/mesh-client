@@ -166,6 +166,7 @@ describe('run-dev', () => {
       ['electron'],
       'udpbridgeloader',
     ],
+    ['src/main/ipc/udp-bridge-fallback.ts', 'udp-bridge-fallback.js', ['electron'], 'udpbridgefb'],
     [
       'src/main/translation/translationManifest.ts',
       'translation-manifest.js',

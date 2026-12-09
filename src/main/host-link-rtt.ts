@@ -1,6 +1,6 @@
 import net from 'net';
 
-import { formatHostForSocket } from '../shared/connectHost';
+import { formatHostForSocket, normalizeValidatedHttpAuthority } from '../shared/connectHost';
 import { MS_PER_SECOND } from '../shared/timeConstants';
 import { sanitizeLogMessage } from './log-service';
 
@@ -12,8 +12,13 @@ export const HOST_LINK_RTT_PROBE_TIMEOUT_MS = 3 * MS_PER_SECOND;
  * Does not throw — callers treat null as "no bars".
  */
 export async function probeHttpRttMs(host: string, tls: boolean): Promise<number | null> {
+  const authority = normalizeValidatedHttpAuthority(host);
+  if (!authority) {
+    console.debug(`[hostLink] HTTP probe rejected invalid host: ${sanitizeLogMessage(host)}`);
+    return null;
+  }
   const protocol = tls ? 'https' : 'http';
-  const url = `${protocol}://${host}/json/report`;
+  const url = `${protocol}://${authority}/json/report`;
   const started = Date.now();
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(HOST_LINK_RTT_PROBE_TIMEOUT_MS) });

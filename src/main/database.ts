@@ -124,24 +124,15 @@ export function initDatabase(): void {
     );
   }
 
+  let candidate: NodeSqliteDB | null = null;
   try {
-    db = new NodeSqliteDB(dbPath);
+    candidate = new NodeSqliteDB(dbPath);
 
     // Confirm irreversible upgrades before any writable DB configuration (chmod / WAL / sync).
-    const userVersion = db.pragma('user_version', { simple: true }) as number;
-    databaseCreatedThisLaunch = userVersion === 0;
+    const userVersion = candidate.pragma('user_version', { simple: true }) as number;
+    const createdThisLaunch = userVersion === 0;
     if (userVersion > 0 && userVersion < CURRENT_SCHEMA_VERSION) {
       if (!confirmDatabaseSchemaUpgrade(userVersion, CURRENT_SCHEMA_VERSION)) {
-        try {
-          db.close();
-        } catch (closeErr) {
-          console.debug(
-            '[db] close after declined schema upgrade failed (non-fatal):',
-            sanitizeLogMessage(closeErr instanceof Error ? closeErr.message : String(closeErr)),
-          );
-        } finally {
-          db = null;
-        }
         throw new DatabaseSchemaUpgradeDeclinedError(userVersion, CURRENT_SCHEMA_VERSION);
       }
     }
@@ -155,28 +146,45 @@ export function initDatabase(): void {
         e instanceof Error ? e.message : e,
       ); // log-injection-ok OS-level error from fs.chmodSync, not user input
     }
-    db.pragma('journal_mode = WAL');
-    db.pragma('synchronous = NORMAL');
-    db.pragma('busy_timeout = 5000');
-    db.pragma('foreign_keys = ON');
+    candidate.pragma('journal_mode = WAL');
+    candidate.pragma('synchronous = NORMAL');
+    candidate.pragma('busy_timeout = 5000');
+    candidate.pragma('foreign_keys = ON');
     // Larger mmap helps cold hydrate reads; keep modest for constrained hosts.
-    db.pragma('mmap_size = 268435456');
+    candidate.pragma('mmap_size = 268435456');
 
-    const setup = db.transaction(() => {
-      const cur = db!.pragma('user_version', { simple: true }) as number;
+    const active = candidate;
+    const setup = active.transaction(() => {
+      const cur = active.pragma('user_version', { simple: true }) as number;
       if (cur === 0) {
-        createBaseTables();
-        db!.pragma(`user_version = ${CURRENT_SCHEMA_VERSION}`);
+        createBaseTablesOn(active);
+        active.pragma(`user_version = ${CURRENT_SCHEMA_VERSION}`);
       }
-      runSchemaUpgrade(db!);
+      runSchemaUpgrade(active);
     });
     setup();
+
+    db = candidate;
+    databaseCreatedThisLaunch = createdThisLaunch;
+    candidate = null;
 
     const version = db.pragma('user_version', { simple: true });
     console.debug(
       `[db] Database initialized at ${sanitizeLogMessage(dbPath)} (user_version = ${version})`,
     );
   } catch (error) {
+    if (candidate) {
+      try {
+        candidate.close();
+      } catch (closeErr) {
+        console.debug(
+          '[db] close after init failure failed (non-fatal):',
+          sanitizeLogMessage(closeErr instanceof Error ? closeErr.message : String(closeErr)),
+        );
+      }
+    }
+    db = null;
+    databaseCreatedThisLaunch = false;
     if (isDatabaseSchemaUpgradeDeclinedError(error)) {
       console.debug(
         '[db] Schema upgrade declined; database left unchanged:',
@@ -379,9 +387,10 @@ export function deleteMeshcoreContactOn(
   nodeId: number,
 ): { changes: number } {
   return d.transaction(() => {
+    const scope = meshcoreContactScope(identityId);
     const row = d
-      .prepareOnce('SELECT contact_type FROM meshcore_contacts WHERE identity_id = ? AND node_id=?')
-      .get(identityId, nodeId) as { contact_type: number } | undefined;
+      .prepareOnce(`SELECT contact_type FROM meshcore_contacts WHERE ${scope.sql} AND node_id = ?`)
+      .get(...scope.binds, nodeId) as { contact_type: number } | undefined;
     deleteMeshcoreMessagesForRoomServerIds(
       d,
       [nodeId],
@@ -389,8 +398,8 @@ export function deleteMeshcoreContactOn(
       identityId,
     );
     const result = d
-      .prepareOnce('DELETE FROM meshcore_contacts WHERE identity_id = ? AND node_id = ?')
-      .run(identityId, nodeId);
+      .prepareOnce(`DELETE FROM meshcore_contacts WHERE ${scope.sql} AND node_id = ?`)
+      .run(...scope.binds, nodeId);
     deleteOrphanMeshcoreRoomMessagesOn(d, identityId);
     return { changes: Number(result.changes) };
   })();
@@ -1194,9 +1203,9 @@ export function saveNodesBatch(nodes: NodeUpsertParams[]): { saved: number; drop
   return saveNodesBatchViaSibling(getDatabase(), nodes);
 }
 
-function createBaseTables(): void {
+function createBaseTablesOn(target: NodeSqliteDB): void {
   try {
-    db!.execScript(CANONICAL_CREATE_ALL_DDL);
+    target.execScript(CANONICAL_CREATE_ALL_DDL);
   } catch (error) {
     console.error(
       'mcL0013 [db] createBaseTables failed',
@@ -1213,6 +1222,7 @@ export function exportDatabase(destPath: string): void {
   getDatabase(); // Ensure singleton initialized before snapshot connection opens same path.
   const snapshot = new NodeSqliteDB(getDatabasePath(), { readonly: true });
   try {
+    snapshot.pragma('busy_timeout = 5000');
     snapshot.backup(destPath);
   } finally {
     snapshot.close();

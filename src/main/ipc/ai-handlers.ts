@@ -33,7 +33,7 @@ import { loadAiLocalModels } from '../ai/loadAiLocalModels';
 import { loadSummarizePromptPrepare } from '../ai/loadFollowUpPrompt';
 import { loadNativeAiRuntime } from '../ai/loadNativeAiRuntime';
 import { isAppleSiliconMac, isCatalogPackAvailable } from '../ai/local/modelManifest';
-import { AiModelPackManager } from '../ai/local/modelPackManager';
+import { AiModelPackManager, isValidAiPackDirectoryId } from '../ai/local/modelPackManager';
 import { createAiModelProtocol } from '../ai/local/protocol';
 import type { MlxAiHelper } from '../ai/os/mlxAiHelper';
 import { isMlxHelperInstallComplete, resolveMlxBinaryPath } from '../ai/os/mlxHelperInstall';
@@ -280,7 +280,7 @@ export function registerAiHandlers(deps: Dependencies): () => void {
       void runEnsureMlxHelper().catch((error: unknown) => {
         console.warn(
           'mcL0153 [ai] ensureMlxHelper failed',
-          error instanceof Error ? error.message : error,
+          sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
         );
       });
     }
@@ -324,8 +324,7 @@ export function registerAiHandlers(deps: Dependencies): () => void {
   };
   /** Catalog packs and retired on-disk orphans share this id grammar. */
   const packDirectoryId = (value: unknown) => {
-    if (typeof value !== 'string' || !/^[a-z0-9.-]+$/.test(value))
-      throw new Error('Invalid AI model');
+    if (!isValidAiPackDirectoryId(value)) throw new Error('Invalid AI model');
     return value;
   };
   ipcMain.handle('ai:getHistory', (event, value: unknown) => {
@@ -350,7 +349,7 @@ export function registerAiHandlers(deps: Dependencies): () => void {
       void runEnsureMlxHelper().catch((error: unknown) => {
         console.warn(
           'mcL0154 [ai] ensureMlxHelper on enable failed',
-          error instanceof Error ? error.message : error,
+          sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
         );
       });
     }
@@ -405,6 +404,7 @@ export function registerAiHandlers(deps: Dependencies): () => void {
   ipcMain.handle('ai:removeLocalModel', async (event, value: unknown) => {
     guard(event, 'ai:removeLocalModel', true);
     const modelId = packDirectoryId(value);
+    if (!enabled()) return [];
     stop();
     await packs.delete(modelId);
     const stored = config.read();
@@ -510,214 +510,208 @@ export function registerAiHandlers(deps: Dependencies): () => void {
     if (active.size >= 1) return { ok: false, reason: 'busy' };
     const controller = new AbortController();
     active.set(request.requestId, controller);
-    const before = revision;
-    let ready: AiActionResult;
-    let cancelReadiness!: () => void;
-    const cancelled = new Promise<never>((_resolve, reject) => {
-      cancelReadiness = () => {
-        reject(new AiFailure('cancelled'));
-      };
-      controller.signal.addEventListener('abort', cancelReadiness, { once: true });
-    });
-    try {
-      ready = await Promise.race([check(), cancelled]);
-    } catch (e: unknown) {
-      console.debug(
-        '[main/ipc/ai-handlers] catch:',
-        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-      );
-
-      if (active.get(request.requestId) === controller) active.delete(request.requestId);
-      return { ok: false, reason: controller.signal.aborted ? 'cancelled' : 'engineNotReady' };
-    } finally {
-      controller.signal.removeEventListener('abort', cancelReadiness);
-    }
-    if (
-      !ready.ok ||
-      before !== revision ||
-      !enabled() ||
-      controller.signal.aborted ||
-      (!request.messages.length && !followUp)
-    ) {
-      if (active.get(request.requestId) === controller) active.delete(request.requestId);
-      if (!ready.ok) return ready;
-      return {
-        ok: false,
-        reason:
-          controller.signal.aborted || before !== revision || !enabled()
-            ? 'cancelled'
-            : 'noMessages',
-      };
-    }
-    const c = config.read();
-    if (!c.engine) {
-      if (active.get(request.requestId) === controller) active.delete(request.requestId);
-      return { ok: false, reason: 'notConfigured' };
-    }
-    const budget = aiSummaryPromptBudget(c.engine);
-    const { prepareSummarizePrompt } = await loadSummarizePromptPrepare();
-    const prepared = await prepareSummarizePrompt(request, budget, () => net.isOnline());
-    if (controller.signal.aborted) {
-      if (active.get(request.requestId) === controller) active.delete(request.requestId);
-      if (request.jobId && request.mode === 'final') multiPassJobs.delete(request.jobId);
-      return { ok: false, reason: 'cancelled' };
-    }
-    if (!prepared.ok) {
-      if (active.get(request.requestId) === controller) active.delete(request.requestId);
-      if (request.jobId && request.mode === 'final') multiPassJobs.delete(request.jobId);
-      return { ok: false, reason: prepared.reason };
-    }
-    let prompt = prepared.prompt;
-    const finalStyle = prepared.finalStyle;
-    // Qwen3 defaults to thinking mode; disable it so Catch up stays within completion budgets.
-    if (
-      c.engine === 'bundled' &&
-      typeof c.localModelId === 'string' &&
-      c.localModelId.startsWith('qwen3-') &&
-      !prompt.user.includes('/no_think')
-    )
-      prompt = { ...prompt, user: `${prompt.user}\n/no_think` };
-    const outputTokens = followUp
-      ? AI_FOLLOW_UP_OUTPUT_TOKENS
-      : aiSummaryOutputTokens(mode, finalStyle);
-    const catalog = await loadAiLocalModels();
-    const bundledModel = catalog.find((m) => m.id === c.localModelId);
-    if (c.engine === 'bundled' && bundledModel?.runtime !== 'mlx') {
+    let handedOff = false;
+    const releaseActive = () => {
       if (active.get(request.requestId) === controller) active.delete(request.requestId);
       if (request.jobId && mode === 'final') multiPassJobs.delete(request.jobId);
-      const model = bundledModel!;
+    };
+    const before = revision;
+    try {
+      let ready: AiActionResult;
+      let cancelReadiness!: () => void;
+      const cancelled = new Promise<never>((_resolve, reject) => {
+        cancelReadiness = () => {
+          reject(new AiFailure('cancelled'));
+        };
+        controller.signal.addEventListener('abort', cancelReadiness, { once: true });
+      });
+      try {
+        ready = await Promise.race([check(), cancelled]);
+      } catch (e: unknown) {
+        console.debug(
+          '[main/ipc/ai-handlers] catch:',
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+        );
+
+        return { ok: false, reason: controller.signal.aborted ? 'cancelled' : 'engineNotReady' };
+      } finally {
+        controller.signal.removeEventListener('abort', cancelReadiness);
+      }
+      if (
+        !ready.ok ||
+        before !== revision ||
+        !enabled() ||
+        controller.signal.aborted ||
+        (!request.messages.length && !followUp)
+      ) {
+        if (!ready.ok) return ready;
+        return {
+          ok: false,
+          reason:
+            controller.signal.aborted || before !== revision || !enabled()
+              ? 'cancelled'
+              : 'noMessages',
+        };
+      }
+      const c = config.read();
+      if (!c.engine) return { ok: false, reason: 'notConfigured' };
+      const budget = aiSummaryPromptBudget(c.engine);
+      const { prepareSummarizePrompt } = await loadSummarizePromptPrepare();
+      const prepared = await prepareSummarizePrompt(request, budget, () => net.isOnline());
+      if (controller.signal.aborted) return { ok: false, reason: 'cancelled' };
+      if (!prepared.ok) return { ok: false, reason: prepared.reason };
+      let prompt = prepared.prompt;
+      const finalStyle = prepared.finalStyle;
+      // Qwen3 defaults to thinking mode; disable it so Catch up stays within completion budgets.
+      if (
+        c.engine === 'bundled' &&
+        typeof c.localModelId === 'string' &&
+        c.localModelId.startsWith('qwen3-') &&
+        !prompt.user.includes('/no_think')
+      )
+        prompt = { ...prompt, user: `${prompt.user}\n/no_think` };
+      const outputTokens = followUp
+        ? AI_FOLLOW_UP_OUTPUT_TOKENS
+        : aiSummaryOutputTokens(mode, finalStyle);
+      const catalog = await loadAiLocalModels();
+      const bundledModel = catalog.find((m) => m.id === c.localModelId);
+      if (c.engine === 'bundled' && bundledModel?.runtime !== 'mlx') {
+        if (!bundledModel?.assets.length) return { ok: false, reason: 'engineNotReady' };
+        return {
+          ok: true,
+          summaryInput: { messageCount: prompt.included, truncated: prompt.truncated },
+          localJob: {
+            modelUrl: `mesh-ai://${bundledModel.id}/${bundledModel.assets[0].file}`,
+            system: prompt.system,
+            user: prompt.user,
+            messageCount: prompt.included,
+            truncated: prompt.truncated,
+            model: bundledModel.name,
+            maxTokens: outputTokens,
+          },
+        };
+      }
+      const signal = AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(aiSummaryTimeoutMs(c.engine, c.timeoutSeconds)),
+      ]);
+      handedOff = true;
+      void (async () => {
+        let text = '';
+        let pending = '';
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const flush = () => {
+          clearTimeout(timer);
+          timer = undefined;
+          if (pending && before === revision && enabled()) {
+            send('ai:summaryChunk', { requestId: request.requestId, delta: pending });
+            pending = '';
+          }
+        };
+        const delta = (value: string) => {
+          signal.throwIfAborted();
+          text += value;
+          if (Buffer.byteLength(text) > AI_MAX_RESPONSE_BYTES) throw new AiFailure('tooLarge');
+          pending += value;
+          if (pending.length >= 24) flush();
+          else timer ??= setTimeout(flush, 50);
+        };
+        try {
+          if (c.engine === 'os')
+            await (
+              await getOsHelper()
+            ).generate(
+              {
+                requestId: request.requestId,
+                system: prompt.system,
+                user: prompt.user,
+                maxTokens: outputTokens,
+              },
+              signal,
+              delta,
+              aiSummaryTimeoutMs(c.engine, c.timeoutSeconds),
+            );
+          else if (c.engine === 'bundled' && bundledModel?.runtime === 'mlx') {
+            const { promises: fsp } = await import('node:fs');
+            const root = await fsp.realpath(directory());
+            const modelPath = await fsp.realpath(await packs.packDirectory(bundledModel.id));
+            if (!modelPath.startsWith(root + path.sep)) throw new AiFailure('engineNotReady');
+            await (
+              await getMlxHelper()
+            ).generate(
+              {
+                requestId: request.requestId,
+                system: prompt.system,
+                user: prompt.user,
+                maxTokens: outputTokens,
+                modelPath,
+              },
+              signal,
+              delta,
+              aiSummaryTimeoutMs(c.engine, c.timeoutSeconds),
+            );
+          } else {
+            if (!c.wireFormat) throw new AiFailure('notConfigured');
+            for await (const part of client.stream(
+              c.wireFormat,
+              {
+                baseUrl: c.baseUrl,
+                model: c.model,
+                apiKey: config.key(),
+                system: prompt.system,
+                user: prompt.user,
+                maxTokens: outputTokens,
+              },
+              c.allowRemote,
+              signal,
+            ))
+              delta(part);
+          }
+          signal.throwIfAborted();
+          if (!text.trim()) throw new AiFailure('invalidResponse');
+          flush();
+          if (before === revision && enabled())
+            send('ai:summaryDone', {
+              requestId: request.requestId,
+              text,
+              provider:
+                c.engine === 'os'
+                  ? 'OS AI'
+                  : c.engine === 'bundled'
+                    ? 'MLX'
+                    : new URL(c.baseUrl).host,
+              model:
+                c.engine === 'os'
+                  ? (osStatus.modelLabel ?? 'OS AI')
+                  : c.engine === 'bundled'
+                    ? (bundledModel?.name ?? 'MLX')
+                    : c.model,
+              messageCount: prompt.included,
+              truncated: prompt.truncated,
+            });
+        } catch (error) {
+          console.debug(
+            '[main/ipc/ai-handlers] catch:',
+            sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
+          );
+
+          if (before === revision && enabled())
+            send('ai:summaryError', {
+              requestId: request.requestId,
+              reason: aiErrorReason(error, signal),
+            });
+        } finally {
+          clearTimeout(timer);
+          releaseActive();
+        }
+      })();
       return {
         ok: true,
         summaryInput: { messageCount: prompt.included, truncated: prompt.truncated },
-        localJob: {
-          modelUrl: `mesh-ai://${model.id}/${model.assets[0].file}`,
-          system: prompt.system,
-          user: prompt.user,
-          messageCount: prompt.included,
-          truncated: prompt.truncated,
-          model: model.name,
-          maxTokens: outputTokens,
-        },
       };
+    } finally {
+      if (!handedOff) releaseActive();
     }
-    const signal = AbortSignal.any([
-      controller.signal,
-      AbortSignal.timeout(aiSummaryTimeoutMs(c.engine, c.timeoutSeconds)),
-    ]);
-    void (async () => {
-      let text = '';
-      let pending = '';
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const flush = () => {
-        clearTimeout(timer);
-        timer = undefined;
-        if (pending && before === revision && enabled()) {
-          send('ai:summaryChunk', { requestId: request.requestId, delta: pending });
-          pending = '';
-        }
-      };
-      const delta = (value: string) => {
-        signal.throwIfAborted();
-        text += value;
-        if (Buffer.byteLength(text) > AI_MAX_RESPONSE_BYTES) throw new AiFailure('tooLarge');
-        pending += value;
-        if (pending.length >= 24) flush();
-        else timer ??= setTimeout(flush, 50);
-      };
-      try {
-        if (c.engine === 'os')
-          await (
-            await getOsHelper()
-          ).generate(
-            {
-              requestId: request.requestId,
-              system: prompt.system,
-              user: prompt.user,
-              maxTokens: outputTokens,
-            },
-            signal,
-            delta,
-            aiSummaryTimeoutMs(c.engine, c.timeoutSeconds),
-          );
-        else if (c.engine === 'bundled' && bundledModel?.runtime === 'mlx') {
-          const { promises: fsp } = await import('node:fs');
-          const root = await fsp.realpath(directory());
-          const modelPath = await fsp.realpath(await packs.packDirectory(bundledModel.id));
-          if (!modelPath.startsWith(root + path.sep)) throw new AiFailure('engineNotReady');
-          await (
-            await getMlxHelper()
-          ).generate(
-            {
-              requestId: request.requestId,
-              system: prompt.system,
-              user: prompt.user,
-              maxTokens: outputTokens,
-              modelPath,
-            },
-            signal,
-            delta,
-            aiSummaryTimeoutMs(c.engine, c.timeoutSeconds),
-          );
-        } else {
-          if (!c.wireFormat) throw new AiFailure('notConfigured');
-          for await (const part of client.stream(
-            c.wireFormat,
-            {
-              baseUrl: c.baseUrl,
-              model: c.model,
-              apiKey: config.key(),
-              system: prompt.system,
-              user: prompt.user,
-              maxTokens: outputTokens,
-            },
-            c.allowRemote,
-            signal,
-          ))
-            delta(part);
-        }
-        signal.throwIfAborted();
-        if (!text.trim()) throw new AiFailure('invalidResponse');
-        flush();
-        if (before === revision && enabled())
-          send('ai:summaryDone', {
-            requestId: request.requestId,
-            text,
-            provider:
-              c.engine === 'os'
-                ? 'OS AI'
-                : c.engine === 'bundled'
-                  ? 'MLX'
-                  : new URL(c.baseUrl).host,
-            model:
-              c.engine === 'os'
-                ? (osStatus.modelLabel ?? 'OS AI')
-                : c.engine === 'bundled'
-                  ? (bundledModel?.name ?? 'MLX')
-                  : c.model,
-            messageCount: prompt.included,
-            truncated: prompt.truncated,
-          });
-      } catch (error) {
-        console.debug(
-          '[main/ipc/ai-handlers] catch:',
-          sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
-        );
-
-        if (before === revision && enabled())
-          send('ai:summaryError', {
-            requestId: request.requestId,
-            reason: aiErrorReason(error, signal),
-          });
-      } finally {
-        clearTimeout(timer);
-        if (active.get(request.requestId) === controller) active.delete(request.requestId);
-        if (request.jobId && mode === 'final') multiPassJobs.delete(request.jobId);
-      }
-    })();
-    return {
-      ok: true,
-      summaryInput: { messageCount: prompt.included, truncated: prompt.truncated },
-    };
   });
   app
     .whenReady()

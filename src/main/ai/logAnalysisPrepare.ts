@@ -5,7 +5,7 @@ import {
 } from '../../shared/aiLogAnalysisPrompt';
 import { redactMeshcomSecretsInText } from '../../shared/meshcomCommandSecrets';
 import { redactMeshcoreCliSecretsInText } from '../../shared/meshcoreCliSecrets';
-import { logCaughtDebug } from '../caughtErrorPolicy';
+import { logCaughtDebug } from '../caughtDebugLog';
 import { fetchLogDocsForAnalysis, LogDocsUnavailableError } from './fetchLogDocs';
 
 function redactLogAnalysisText(value: string): string {

@@ -12,6 +12,7 @@ import {
   isPrivateNetworkHost,
   isUniqueLocalIpv6,
   isValidConnectHost,
+  normalizeValidatedHttpAuthority,
   parseConnectHostPort,
   stripConnectHostBrackets,
 } from './connectHost';
@@ -171,6 +172,69 @@ describe('parseConnectHostPort', () => {
       host: 'fd00::1',
       port: 443,
     });
+  });
+
+  it('rejects non-digit port tails and trailing junk after bracketed hosts', () => {
+    expect(parseConnectHostPort('127.0.0.1:80/admin#', 0)).toEqual({
+      host: '127.0.0.1:80/admin#',
+      port: 0,
+    });
+    expect(parseConnectHostPort('127.0.0.1:80@evil.example/pwn#', 0)).toEqual({
+      host: '127.0.0.1:80@evil.example/pwn#',
+      port: 0,
+    });
+    expect(parseConnectHostPort('[a]@127.0.0.1:8080/secret#', 0)).toEqual({
+      host: '[a]@127.0.0.1:8080/secret#',
+      port: 0,
+    });
+    expect(parseConnectHostPort('[::1]/admin#', 0)).toEqual({
+      host: '[::1]/admin#',
+      port: 0,
+    });
+  });
+});
+
+describe('normalizeValidatedHttpAuthority', () => {
+  it('canonicalizes valid IPv4, hostname, and IPv6 authorities', () => {
+    expect(normalizeValidatedHttpAuthority('192.168.1.1')).toBe('192.168.1.1');
+    expect(normalizeValidatedHttpAuthority('192.168.1.1:8080')).toBe('192.168.1.1:8080');
+    expect(normalizeValidatedHttpAuthority('meshtastic.local')).toBe('meshtastic.local');
+    expect(normalizeValidatedHttpAuthority('meshtastic.local:443')).toBe('meshtastic.local:443');
+    expect(normalizeValidatedHttpAuthority('[fc00::1]')).toBe('[fc00::1]');
+    expect(normalizeValidatedHttpAuthority('[fc00::1]:8080')).toBe('[fc00::1]:8080');
+    expect(normalizeValidatedHttpAuthority('fc00::1')).toBe('[fc00::1]');
+    expect(normalizeValidatedHttpAuthority('::1')).toBe('[::1]');
+  });
+
+  it('rejects URL authority, userinfo, path, scheme, and trailing junk injections', () => {
+    for (const bad of [
+      '',
+      ' ',
+      ' 127.0.0.1',
+      '127.0.0.1 ',
+      '[a]@127.0.0.1:8080/secret#',
+      '[example.com]@169.254.169.254/latest/meta-data/#',
+      '[a]',
+      '[::1]@127.0.0.1',
+      '[::1]/admin#',
+      '[::1]:80/admin',
+      '[::1]:0',
+      '[::1]:65536',
+      '[::1]:abc',
+      '[::1]:',
+      '127.0.0.1:80/secret#',
+      '127.0.0.1:80@evil.example/pwn#',
+      '127.0.0.1:80abc',
+      'http://127.0.0.1',
+      'https://127.0.0.1:443',
+      '127.0.0.1/',
+      '127.0.0.1?q=1',
+      '127.0.0.1#frag',
+      'user@127.0.0.1',
+      '127.0.0.1\\evil',
+    ]) {
+      expect(normalizeValidatedHttpAuthority(bad), bad).toBeNull();
+    }
   });
 });
 

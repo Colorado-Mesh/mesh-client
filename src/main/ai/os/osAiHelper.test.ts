@@ -7,6 +7,7 @@ import { PassThrough } from 'node:stream';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AI_MAX_RESPONSE_BYTES } from '../../../shared/ai-types';
 import { AiFailure } from '../errors';
 import { OsAiHelper } from './osAiHelper';
 
@@ -134,6 +135,38 @@ describe('OS AI helper boundary', () => {
     expect(next.kill).not.toHaveBeenCalled();
     next.stdout.write('{"type":"done","requestId":"new"}\n');
     await running;
+  });
+
+  it('resets per-request stdout byte accounting across reused multi-pass calls while killing oversized single calls', async () => {
+    const chunkText = 'a'.repeat(40_000);
+    for (let index = 0; index < 10; index++) {
+      const requestId = `pass-${index}`;
+      const deltas: string[] = [];
+      const running = helper.generate(
+        { requestId, system: 'sys', user: 'user', maxTokens: 64 },
+        new AbortController().signal,
+        (delta) => {
+          deltas.push(delta);
+        },
+      );
+      child.stdout.write(
+        `${JSON.stringify({ type: 'delta', requestId, text: chunkText })}\n${JSON.stringify({ type: 'done', requestId })}\n`,
+      );
+      await running;
+      expect(deltas).toEqual([chunkText]);
+    }
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(child.kill).not.toHaveBeenCalled();
+
+    const oversized = helper.generate(
+      { requestId: 'huge', system: 'sys', user: 'user', maxTokens: 64 },
+      new AbortController().signal,
+      vi.fn(),
+    );
+    const rejected = expect(oversized).rejects.toThrow();
+    child.stdout.write('x'.repeat(AI_MAX_RESPONSE_BYTES + 1));
+    await rejected;
+    expect(child.kill).toHaveBeenCalledTimes(1);
   });
 });
 

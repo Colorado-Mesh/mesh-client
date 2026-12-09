@@ -21,6 +21,7 @@ export class OsAiHelper {
   private reader: ReturnType<typeof createInterface> | null = null;
   private listeners = new Set<(reply: Reply) => void>();
   private idle: ReturnType<typeof setTimeout> | undefined;
+  private currentRequestBytes = 0;
   constructor(
     private readonly binary: () => string,
     private readonly platform: NodeJS.Platform = process.platform,
@@ -42,11 +43,11 @@ export class OsAiHelper {
     child.stderr.resume();
     const lines = createInterface({ input: child.stdout });
     this.reader = lines;
-    let bytes = 0;
+    this.currentRequestBytes = 0;
     child.stdout.on('data', (data: Buffer) => {
       if (this.process !== child) return;
-      bytes += data.length;
-      if (bytes > AI_MAX_RESPONSE_BYTES) this.kill();
+      this.currentRequestBytes += data.length;
+      if (this.currentRequestBytes > AI_MAX_RESPONSE_BYTES) this.kill();
     });
     lines.on('line', (line) => {
       if (this.process !== child) return;
@@ -100,6 +101,7 @@ export class OsAiHelper {
           else resolve(reply);
         };
         this.listeners.add(listener);
+        this.currentRequestBytes = 0;
         this.send({ type: 'probe' });
       });
       this.cached = {
@@ -139,6 +141,7 @@ export class OsAiHelper {
         clearTimeout(timer);
         signal.removeEventListener('abort', cancel);
         this.listeners.delete(listener);
+        this.currentRequestBytes = 0;
         this.scheduleIdle();
         if (error) reject(error);
         else resolve();
@@ -177,6 +180,7 @@ export class OsAiHelper {
         cancel();
         return;
       }
+      this.currentRequestBytes = 0;
       this.send({ type: 'generate', ...input });
     });
   }
@@ -189,6 +193,7 @@ export class OsAiHelper {
   }
   kill(): void {
     clearTimeout(this.idle);
+    this.currentRequestBytes = 0;
     const child = this.process;
     this.process = null;
     this.reader?.close();

@@ -19,15 +19,9 @@ vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() },
 }));
 
-vi.mock('../validate-ipc-sender', () => ({
-  assertIpcSender: vi.fn(),
-}));
-
-vi.mock('../log-service', () => ({
-  sanitizeLogMessage: (value: string) => value,
-}));
-
 import { createUdpBridge, type UdpBridgeHandlers } from './udp-bridge';
+
+const assertIpcSender = vi.fn();
 
 const event = {} as IpcMainInvokeEvent;
 
@@ -77,6 +71,7 @@ describe('udp bridge loopback (meshcom)', () => {
     bridge = createUdpBridge({
       getMainWindow: () => ({ webContents: { send } }) as unknown as BrowserWindow,
       validateHost,
+      assertIpcSender,
     });
   });
 

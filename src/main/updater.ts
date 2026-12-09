@@ -26,6 +26,23 @@ let checkFromMenu: (() => void) | null = null;
 
 /** Last app release page URL (GitHub); set on update:available for download / macOS open-in-browser. */
 let lastAppReleaseUrl: string | null = null;
+/** Prevents duplicate IPC handler / autoUpdater listener / interval registration across macOS activate. */
+let updaterInitialized = false;
+let currentGetMainWindow: (() => BrowserWindow | null) | null = null;
+let checkIntervalHandle: ReturnType<typeof setInterval> | null = null;
+
+/** Test-only reset for unit suites that exercise multiple updater modes in one process. */
+export function resetUpdaterForTest(): void {
+  updaterInitialized = false;
+  currentGetMainWindow = null;
+  checkNow = null;
+  checkFromMenu = null;
+  lastAppReleaseUrl = null;
+  if (checkIntervalHandle) {
+    clearInterval(checkIntervalHandle);
+    checkIntervalHandle = null;
+  }
+}
 
 /** Menu “Check for Updates…” — shows footer progress + optional OS notify when settled. */
 export function getCheckNowFromMenu(): (() => void) | null {
@@ -323,9 +340,14 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
   return true;
 }
 
-export function initUpdater(win: BrowserWindow): void {
+export function initUpdater(winOrGetter: BrowserWindow | (() => BrowserWindow | null)): void {
+  currentGetMainWindow = typeof winOrGetter === 'function' ? winOrGetter : () => winOrGetter;
+  if (updaterInitialized) return;
+  updaterInitialized = true;
+
   const send = (channel: string, payload?: unknown) => {
-    if (win.isDestroyed()) return;
+    const win = currentGetMainWindow?.();
+    if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return;
     win.webContents.send(channel, payload);
   };
 
@@ -340,10 +362,11 @@ export function initUpdater(win: BrowserWindow): void {
   }
 
   const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
-  setInterval(() => {
+  checkIntervalHandle = setInterval(() => {
     if (!net.isOnline()) return;
     checkNow?.();
-  }, CHECK_INTERVAL_MS).unref();
+  }, CHECK_INTERVAL_MS);
+  checkIntervalHandle.unref();
 
   ipcMain.handle('update:open-releases', async (event: IpcMainInvokeEvent, url?: string) => {
     assertIpcSender(event, 'update:open-releases');

@@ -402,4 +402,90 @@ describe('localApi reads against a real schema', () => {
     const messages = await get(LOCAL_API_ROUTES.messages);
     expect(messages.messages).toEqual([]);
   });
+
+  it('dispose() during pending boot autostart stops the server without wiping persisted enabled setting (MAIN-12)', async () => {
+    dispose?.();
+    dispose = null;
+    const bootPort = await (async () => {
+      const s = net.createServer();
+      await new Promise<void>((r) => {
+        s.listen(0, '127.0.0.1', r);
+      });
+      const p = (s.address() as net.AddressInfo).port;
+      await new Promise<void>((r) => {
+        s.close(() => {
+          r();
+        });
+      });
+      return p;
+    })();
+
+    const bootSettings = new Map<string, string>([
+      [HOBBYIST_SETTING_KEYS.localApiEnabled, '1'],
+      [HOBBYIST_SETTING_KEYS.localApiAuthEnabled, '0'],
+      [HOBBYIST_SETTING_KEYS.localApiPort, String(bootPort)],
+    ]);
+    let resolveSecret!: (val: string | null) => void;
+    const slowSecrets = {
+      get: vi.fn(
+        () =>
+          new Promise<string | null>((resolve) => {
+            resolveSecret = resolve;
+          }),
+      ),
+      set: vi.fn(),
+      remove: vi.fn(),
+    } as unknown as SecureSecretStore;
+    const bootDb = {
+      prepareOnce: (sql: string) => {
+        if (sql.includes('SELECT value FROM app_settings')) {
+          return {
+            get: (key: string) => {
+              const value = bootSettings.get(key);
+              return value === undefined ? undefined : { value };
+            },
+          };
+        }
+        if (sql.includes('INSERT OR REPLACE INTO app_settings')) {
+          return {
+            run: (key: string, value: string) => {
+              bootSettings.set(key, value);
+              return { changes: 1 };
+            },
+          };
+        }
+        return { all: () => [] };
+      },
+    } as unknown as NodeSqliteDB;
+
+    const bootDispose = registerLocalApiIpcHandlers({
+      ipcMain: { handle: vi.fn(), on: vi.fn() },
+      assertIpcSender: vi.fn(),
+      validateIpcSender: vi.fn(() => true),
+      getDatabase: () => bootDb,
+      secureSecrets: slowSecrets,
+      getMainWindow: () => null,
+      getAppVersion: () => '0.0.0-test',
+      isRadioConnected: () => false,
+    });
+    // Quit/dispose fires while boot autostart loadSettings() is still pending.
+    bootDispose();
+    resolveSecret(null);
+    await new Promise((r) => setTimeout(r, 30));
+
+    // Port must remain free (not bound after dispose) and persisted setting stays '1'.
+    const probe = net.createServer();
+    await new Promise<void>((resolve, reject) => {
+      probe.once('error', reject);
+      probe.listen(bootPort, '127.0.0.1', () => {
+        resolve();
+      });
+    });
+    await new Promise<void>((resolve) => {
+      probe.close(() => {
+        resolve();
+      });
+    });
+    expect(bootSettings.get(HOBBYIST_SETTING_KEYS.localApiEnabled)).toBe('1');
+  });
 });

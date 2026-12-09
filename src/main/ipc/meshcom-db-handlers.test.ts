@@ -40,11 +40,71 @@ describe('registerMeshcomDbIpcHandlers sender guard', () => {
     registerMeshcomDbIpcHandlers({
       ipcMain: ipcMain as unknown as Parameters<typeof registerMeshcomDbIpcHandlers>[0]['ipcMain'],
       assertIpcSender,
+      getDbForIpc: () => null,
+      finishDbIpcHandler: (_channel, err) => {
+        throw err;
+      },
     });
     expect(handlers.size).toBeGreaterThan(0);
     for (const [channel, fn] of handlers) {
       await expect(Promise.resolve().then(() => fn({}))).rejects.toThrow(`${channel}: fenced`);
       expect(assertIpcSender).toHaveBeenCalledWith({}, channel);
+    }
+  });
+
+  it('uses injected getDbForIpc and returns shutdown fallbacks when db is closed', async () => {
+    const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
+    const getDbForIpc = vi.fn(() => null);
+    registerMeshcomDbIpcHandlers({
+      ipcMain: {
+        handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => {
+          handlers.set(channel, fn);
+        },
+      } as unknown as Parameters<typeof registerMeshcomDbIpcHandlers>[0]['ipcMain'],
+      assertIpcSender: vi.fn(),
+      getDbForIpc,
+      finishDbIpcHandler: (_channel, err) => {
+        throw err;
+      },
+    });
+    expect(await handlers.get('db:getMeshcomMessages')?.({}, 'offline-meshcom')).toEqual([]);
+    expect(
+      await handlers.get('db:saveMeshcomMessage')?.({}, { text: 'hi', timestamp: 1000 }),
+    ).toEqual({ changes: 0 });
+    expect(await handlers.get('db:getMeshcomContacts')?.({}, 'offline-meshcom')).toEqual([]);
+    expect(getDbForIpc).toHaveBeenCalledWith('db:getMeshcomMessages');
+    expect(getDbForIpc).toHaveBeenCalledWith('db:saveMeshcomMessage');
+    expect(getDbForIpc).toHaveBeenCalledWith('db:getMeshcomContacts');
+  });
+
+  it('orders db:getMeshcomMessages by COALESCE(received_at, timestamp) DESC', () => {
+    const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
+    const db = new NodeSqliteDB(':memory:');
+    try {
+      runSchemaUpgrade(db);
+      registerMeshcomDbIpcHandlers({
+        ipcMain: {
+          handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => {
+            handlers.set(channel, fn);
+          },
+        } as unknown as Parameters<typeof registerMeshcomDbIpcHandlers>[0]['ipcMain'],
+        assertIpcSender: vi.fn(),
+        getDbForIpc: () => db,
+        finishDbIpcHandler: (_channel, err) => {
+          throw err;
+        },
+      });
+      const ins = db.prepare(
+        `INSERT INTO meshcom_messages (identity_id, msg_id, text, channel_idx, timestamp, received_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      );
+      // Skewed future peer clock (timestamp 999999) received earlier than normal msg (received_at 2000).
+      ins.run('mc-1', 'm-old-skewed', 'skewed-old', 0, 999_999, 1_000);
+      ins.run('mc-1', 'm-newer', 'newer-receipt', 0, 2_000, 2_000);
+      const rows = handlers.get('db:getMeshcomMessages')?.({}, 'mc-1', 0, 1) as { text: string }[];
+      expect(rows.map((r) => r.text)).toEqual(['newer-receipt']);
+    } finally {
+      db.close();
     }
   });
 });
@@ -192,33 +252,78 @@ describe('deleteMeshcomContact SQL', () => {
 });
 
 describe('pruneMeshcomMessagesByCountOn', () => {
-  it('keeps the newest N rows per identity_id', () => {
+  it('keeps the newest N rows per identity_id ordered by COALESCE(received_at, timestamp)', () => {
     const run = vi.fn().mockReturnValue({ changes: 7 });
     const prepareOnce = vi.fn().mockReturnValue({ run });
     const db = { prepareOnce } as never;
     expect(pruneMeshcomMessagesByCountOn(db, 4000)).toBe(7);
     expect(prepareOnce).toHaveBeenCalledWith(
-      expect.stringMatching(/PARTITION BY identity_id[\s\S]*ORDER BY timestamp DESC, id DESC/),
+      expect.stringMatching(
+        /PARTITION BY identity_id[\s\S]*ORDER BY COALESCE\(received_at, timestamp\) DESC, id DESC/,
+      ),
     );
     expect(run).toHaveBeenCalledWith(4000);
+  });
+
+  it('retains newer received_at rows over older rows with skewed future timestamps', () => {
+    const db = new NodeSqliteDB(':memory:');
+    try {
+      runSchemaUpgrade(db);
+      const ins = db.prepare(
+        `INSERT INTO meshcom_messages (identity_id, msg_id, text, channel_idx, timestamp, received_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      );
+      ins.run('mc-1', 'skewed', 'old-skewed', 0, 9_999_999, 1_000);
+      ins.run('mc-1', 'recent', 'recent-rx', 0, 2_000, 2_000);
+      expect(pruneMeshcomMessagesByCountOn(db, 1)).toBe(1);
+      const kept = db
+        .prepare('SELECT msg_id FROM meshcom_messages WHERE identity_id = ?')
+        .all('mc-1') as { msg_id: string }[];
+      expect(kept.map((r) => r.msg_id)).toEqual(['recent']);
+    } finally {
+      db.close();
+    }
   });
 });
 
 describe('pruneMeshcomContactsByCountOn', () => {
-  it('no-ops when under the cap', () => {
-    const get = vi.fn().mockReturnValue({ cnt: 10 });
-    const prepareOnce = vi.fn().mockReturnValue({ get, run: vi.fn() });
-    const db = { prepareOnce } as never;
-    expect(pruneMeshcomContactsByCountOn(db, 100)).toBe(0);
-  });
+  it('partitions contact pruning per identity_id and preserves favorited rows', () => {
+    const db = new NodeSqliteDB(':memory:');
+    try {
+      runSchemaUpgrade(db);
+      const ins = db.prepare(
+        `INSERT INTO meshcom_contacts (callsign, identity_id, node_id, last_heard, favorited)
+         VALUES (?, ?, ?, ?, ?)`,
+      );
+      // Identity A has 4 rows (1 favorited + 3 non-favorited), over cap=2.
+      ins.run('FAV-1', 'id-a', 1, 10, 1);
+      ins.run('OLD-1', 'id-a', 2, 100, 0);
+      ins.run('MID-1', 'id-a', 3, 200, 0);
+      ins.run('NEW-1', 'id-a', 4, 300, 0);
+      // Identity B has 2 rows (under/at cap=2) with very old last_heard — must NOT be touched.
+      ins.run('B-OLD-1', 'id-b', 10, 1, 0);
+      ins.run('B-OLD-2', 'id-b', 11, 2, 0);
 
-  it('deletes excess non-favorited contacts when over the cap', () => {
-    const get = vi.fn().mockReturnValueOnce({ cnt: 150 }).mockReturnValueOnce({ cnt: 5 });
-    const run = vi.fn().mockReturnValue({ changes: 45 });
-    const prepareOnce = vi.fn().mockReturnValue({ get, run });
-    const db = { prepareOnce } as never;
-    expect(pruneMeshcomContactsByCountOn(db, 100)).toBe(45);
-    expect(run).toHaveBeenCalledWith(95);
+      expect(pruneMeshcomContactsByCountOn(db, 2)).toBe(2);
+
+      const remainingA = (
+        db
+          .prepare('SELECT callsign FROM meshcom_contacts WHERE identity_id = ? ORDER BY callsign')
+          .all('id-a') as { callsign: string }[]
+      ).map((r) => r.callsign);
+      const remainingB = (
+        db
+          .prepare('SELECT callsign FROM meshcom_contacts WHERE identity_id = ? ORDER BY callsign')
+          .all('id-b') as { callsign: string }[]
+      ).map((r) => r.callsign);
+
+      expect(remainingA).toEqual(['FAV-1', 'NEW-1']);
+      expect(remainingB).toEqual(['B-OLD-1', 'B-OLD-2']);
+      // Re-running under cap is a no-op.
+      expect(pruneMeshcomContactsByCountOn(db, 2)).toBe(0);
+    } finally {
+      db.close();
+    }
   });
 });
 
@@ -306,7 +411,10 @@ describe('rebindMeshcomIdentityOn', () => {
   it('moves messages and contacts from an ephemeral id into offline', () => {
     const run = vi.fn().mockReturnValue({ changes: 2 });
     const prepareOnce = vi.fn().mockReturnValue({ run, all: vi.fn().mockReturnValue([]) });
-    const db = { prepareOnce } as never;
+    const db = {
+      prepareOnce,
+      transaction: <T>(fn: () => T) => fn,
+    } as never;
     // drop-logical + remint + move messages + merge + drop + move contacts
     expect(rebindMeshcomIdentityOn(db, 'id-old-session', 'offline-meshcom')).toEqual({
       changes: 12,
@@ -336,7 +444,10 @@ describe('rebindMeshcomIdentityOn', () => {
     const all = vi.fn().mockReturnValue([{ id: 'id-a' }, { id: '' }, { id: 'id-b' }]);
     const run = vi.fn().mockReturnValue({ changes: 1 });
     const prepareOnce = vi.fn().mockReturnValue({ run, all });
-    const db = { prepareOnce } as never;
+    const db = {
+      prepareOnce,
+      transaction: <T>(fn: () => T) => fn,
+    } as never;
     expect(rebindMeshcomIdentityOn(db, '*', 'offline-meshcom').changes).toBeGreaterThan(0);
     expect(all).toHaveBeenCalledWith('offline-meshcom', 'offline-meshcom');
     expect(run).toHaveBeenCalledWith({ fromId: 'id-a', toId: 'offline-meshcom' });
@@ -510,6 +621,44 @@ describe('rebindMeshcomIdentityOn with NodeSqliteDB', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 20_000);
+
+  it('rolls back messages and contacts atomically if a mid-rebind statement throws', () => {
+    const db = new NodeSqliteDB(':memory:');
+    try {
+      runSchemaUpgrade(db);
+      db.prepare(
+        `INSERT INTO meshcom_messages (identity_id, msg_id, from_call, text, channel_idx, timestamp)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      ).run('id-src', 'm1', 'N0CALL', 'hello', 0, 1000);
+      db.prepare(
+        `INSERT INTO meshcom_contacts (callsign, identity_id, node_id) VALUES (?, ?, ?)`,
+      ).run('N0CALL', 'id-src', 1);
+
+      // Force failure when moving contacts after messages have already been updated.
+      db.execScript(`
+        CREATE TRIGGER fail_contact_move BEFORE UPDATE ON meshcom_contacts
+        BEGIN
+          SELECT RAISE(ABORT, 'simulated mid-rebind error');
+        END;
+      `);
+
+      expect(() => rebindMeshcomIdentityOn(db, 'id-src', 'offline-meshcom')).toThrow(
+        /simulated mid-rebind error/,
+      );
+
+      // Message move must have been rolled back alongside the contact failure.
+      const msgs = db
+        .prepare('SELECT identity_id FROM meshcom_messages WHERE msg_id = ?')
+        .all('m1') as { identity_id: string }[];
+      const contacts = db
+        .prepare('SELECT identity_id FROM meshcom_contacts WHERE callsign = ?')
+        .all('N0CALL') as { identity_id: string }[];
+      expect(msgs).toEqual([{ identity_id: 'id-src' }]);
+      expect(contacts).toEqual([{ identity_id: 'id-src' }]);
+    } finally {
+      db.close();
+    }
+  });
 });
 
 describe('MeshCom clear helpers', () => {

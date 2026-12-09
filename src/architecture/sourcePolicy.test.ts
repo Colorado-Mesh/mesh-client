@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -292,5 +292,72 @@ try {
   it('reports no violations against the current tree', () => {
     const violations = collectSourcePolicyViolations();
     expect(violations).toEqual([]);
-  });
+  }, 20_000);
+
+  /** MAIN-02: sibling esbuild entries must never bundle stateful main singletons. */
+  it('prevents sibling esbuild main entries from transitively importing database/db-ipc-lifecycle/validate-ipc-sender', () => {
+    const repoRoot = resolve(__dirname, '../..');
+    const buildScript = readFileSync(join(repoRoot, 'scripts/esbuild-main-build.mjs'), 'utf-8');
+    const entries = [...buildScript.matchAll(/entryPoints:\s*\['([^']+)'\]/g)]
+      .map((m) => m[1])
+      .filter((entry) => entry !== 'src/main/index.ts');
+    expect(entries.length).toBeGreaterThan(10);
+
+    const forbidden = new Set([
+      'src/main/database.ts',
+      'src/main/db-ipc-lifecycle.ts',
+      'src/main/validate-ipc-sender.ts',
+    ]);
+
+    const resolveLocalImport = (fromFile: string, specifier: string): string | null => {
+      if (!specifier.startsWith('.') && !specifier.startsWith('@/')) return null;
+      const base = specifier.startsWith('@/')
+        ? join(repoRoot, 'src', specifier.slice(2))
+        : resolve(dirname(fromFile), specifier);
+      for (const candidate of [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts')]) {
+        if (existsSync(candidate)) return candidate;
+      }
+      return null;
+    };
+
+    const collectRuntimeSpecifiers = (source: string): string[] => {
+      const specs: string[] = [];
+      // Match static value imports/exports (skipping `import type` / `export type`).
+      for (const line of source.split('\n')) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('import type ') || trimmed.startsWith('export type ')) continue;
+        const m = /\bfrom\s+['"]([^'"]+)['"]/.exec(trimmed);
+        if (m?.[1]) specs.push(m[1]);
+        const bare = /^import\s+['"]([^'"]+)['"]/.exec(trimmed);
+        if (bare?.[1]) specs.push(bare[1]);
+      }
+      return specs;
+    };
+
+    const violations: string[] = [];
+    for (const entry of entries) {
+      const entryAbs = join(repoRoot, entry);
+      const visited = new Set<string>();
+      const queue: { file: string; trail: string[] }[] = [{ file: entryAbs, trail: [entry] }];
+      while (queue.length > 0) {
+        const next = queue.shift()!;
+        if (visited.has(next.file)) continue;
+        visited.add(next.file);
+        const rel = relative(repoRoot, next.file).replaceAll('\\', '/');
+        if (forbidden.has(rel)) {
+          violations.push(`${entry} -> ${next.trail.join(' -> ')}`);
+          continue;
+        }
+        const src = readFileSync(next.file, 'utf-8');
+        for (const spec of collectRuntimeSpecifiers(src)) {
+          const target = resolveLocalImport(next.file, spec);
+          if (target && !visited.has(target)) {
+            const targetRel = relative(repoRoot, target).replaceAll('\\', '/');
+            queue.push({ file: target, trail: [...next.trail, targetRel] });
+          }
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  }, 15_000);
 });

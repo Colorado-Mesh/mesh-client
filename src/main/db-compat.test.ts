@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, rmSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -77,6 +77,41 @@ describe('NodeSqliteDB.backup (export snapshot pattern)', () => {
       expect(rows.c).toBe(1);
     } finally {
       verify.close();
+    }
+  });
+
+  it('preserves an existing backup file when VACUUM INTO fails and writes 0o600 on POSIX (MAIN-14)', () => {
+    dir = mkdtempSync(join(tmpdir(), 'mesh-db-compat-atomic-'));
+    const dbPath = join(dir, 'live.db');
+    const destPath = join(dir, 'export.db');
+    writeFileSync(destPath, 'existing-good-backup', 'utf8');
+
+    const live = new NodeSqliteDB(dbPath);
+    try {
+      live.execScript('CREATE TABLE t (x INTEGER NOT NULL);');
+      live.prepare('INSERT INTO t (x) VALUES (?)').run(7);
+      live.execScript('BEGIN');
+      expect(() => {
+        live.backup(destPath);
+      }).toThrow(/cannot VACUUM from within a transaction/i);
+      // Existing backup must NOT have been deleted before VACUUM INTO failed.
+      expect(existsSync(destPath)).toBe(true);
+      expect(readFileSync(destPath, 'utf8')).toBe('existing-good-backup');
+      live.execScript('ROLLBACK');
+
+      // Successful backup replaces existing file atomically with mode 0o600 on POSIX.
+      live.backup(destPath);
+      if (process.platform !== 'win32') {
+        expect(statSync(destPath).mode & 0o777).toBe(0o600);
+      }
+      const verify = new NodeSqliteDB(destPath, { readonly: true });
+      try {
+        expect(verify.prepare('SELECT x FROM t').get()).toEqual({ x: 7 });
+      } finally {
+        verify.close();
+      }
+    } finally {
+      live.close();
     }
   });
 });

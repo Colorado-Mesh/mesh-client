@@ -13,13 +13,16 @@
  * better-sqlite3 silently ignored them.  WrappedStatement handles this by
  * filtering the object to only known parameter names before binding.
  */
+import { randomUUID } from 'node:crypto';
 import type {
   DatabaseSync as DatabaseSyncType,
   StatementSync as StatementSyncType,
 } from 'node:sqlite';
 
 import fs from 'fs';
+import path from 'path';
 
+import { joinUnderRoot } from '../shared/pathUnderRoot';
 import { sanitizeLogMessage } from './sanitize-log-message';
 
 // node:sqlite is experimental in Node.js 22; suppress its ExperimentalWarning so
@@ -240,16 +243,34 @@ export class NodeSqliteDB {
 
   /**
    * Creates a clean snapshot of the database at destPath via VACUUM INTO.
-   * Removes an existing file at destPath first (VACUUM INTO requires a
-   * non-existent destination).
+   * Stages into a private sibling temp path (mode 0o600) and atomically renames
+   * into place so a failed VACUUM never destroys an existing backup file.
    */
   backup(destPath: string): void {
+    const dir = path.dirname(destPath);
+    const tmpPath = joinUnderRoot(dir, `.${path.basename(destPath)}.${randomUUID()}.tmp`);
+    const escaped = tmpPath.replace(/'/g, "''");
     try {
-      fs.unlinkSync(destPath);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+      this._run(`VACUUM INTO '${escaped}'`);
+      try {
+        fs.chmodSync(tmpPath, 0o600);
+      } catch (e: unknown) {
+        console.debug(
+          '[main/db-compat] chmod backup temp (non-fatal on Windows):',
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+        );
+      }
+      fs.renameSync(tmpPath, destPath);
+    } catch (err) {
+      try {
+        fs.rmSync(tmpPath, { force: true });
+      } catch (cleanupErr: unknown) {
+        console.debug(
+          '[main/db-compat] cleanup backup temp failed:',
+          sanitizeLogMessage(cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr)),
+        );
+      }
+      throw err;
     }
-    const escaped = destPath.replace(/'/g, "''");
-    this._run(`VACUUM INTO '${escaped}'`);
   }
 }
