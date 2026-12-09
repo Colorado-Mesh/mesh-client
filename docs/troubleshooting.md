@@ -124,6 +124,16 @@ Developer bundle only: `reticulum/config` (rnsd INI) and `reticulum/mesh_client_
 
 Attach the GitHub report zip (or paste `debug-snapshot.json` from it; redact `myNodeNum` if you prefer). Do **not** attach the developer bundle or `mesh-client.db` to this public issue.
 
+### Crash reports and automatic crash log bundles
+
+When an unhandled exception, unhandled promise rejection, renderer crash (`render-process-gone`), or serious caught main-process failure occurs, Mesh-Client shows a native crash dialog with three options (nothing is transmitted automatically):
+
+- **Report on GitHub** — after explicit consent, saves a public-safe redacted crash bundle zip (`mesh-client-crash-report-<timestamp>.zip`) under `<userData>/crash-reports/`, opens it in your file manager for one-step drag-and-drop, and opens a pre-filled GitHub issue containing build/runtime/memory details, the redacted error and stack trace, and a recent redacted log excerpt.
+- **Save Crash Logs…** — saves and reveals the same public-safe redacted crash bundle zip locally without opening GitHub (useful when sharing logs privately or on Discord).
+- **Dismiss** — closes the notice without writing a bundle or opening a browser.
+
+Each crash bundle zip is strictly public-safe (`crash-report.md`, `crash-report.json`, redacted `mesh-client.log`, redacted `mesh-client.log.1` when present, `manifest.json`, and `README.txt`). Home-directory paths, embedded URL credentials, Bearer tokens, key/value secrets, MeshCore/MeshCom CLI secrets, and long (32+ char) hex hashes are redacted. `mesh-client.db`, saved passwords/mnemonics, Reticulum config/stack files, MECP audit logs, and raw `.dmp` minidumps are never included (only `.dmp` filenames, sizes, and timestamps are listed in `crash-report.json`). Up to 10 recent crash zips are retained under `<userData>/crash-reports/`.
+
 ## System requirements
 
 Packaged Mesh-Client (Electron **44**) needs:

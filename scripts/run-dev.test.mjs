@@ -184,6 +184,7 @@ describe('run-dev', () => {
       ['electron'],
       'retdevensure',
     ],
+    ['src/main/crash-report-bundle.ts', 'crash-report-bundle.js', [], 'crashbundle'],
   ])(
     'builds %s beside index.js with the same externals as the packaged build',
     (entry, outfile, externals, name) => {

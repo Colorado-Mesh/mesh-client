@@ -83,9 +83,28 @@ export const VERBOSE_LOGGING_SETTING_KEY = 'verboseLogging';
 let logFilePath: string | null = null;
 let mainWindowRef: BrowserWindow | null = null;
 const pendingBuffer: string[] = [];
+interface InFlightDiskWrite {
+  id: number;
+  lines: string[];
+}
+let nextInFlightDiskWriteId = 1;
+const inFlightDiskWrites: InFlightDiskWrite[] = [];
 let appendChain: Promise<void> = Promise.resolve();
 /** When false, debug/info/log are not persisted or broadcast (warn/error always are). */
 let verboseLoggingEnabled = process.env.MESH_CLIENT_VERBOSE_LOG === '1';
+
+function trackInFlightDiskWrite(lines: string[]): number {
+  const id = nextInFlightDiskWriteId++;
+  inFlightDiskWrites.push({ id, lines });
+  return id;
+}
+
+function releaseInFlightDiskWrite(id: number): void {
+  const idx = inFlightDiskWrites.findIndex((entry) => entry.id === id);
+  if (idx >= 0) {
+    inFlightDiskWrites.splice(idx, 1);
+  }
+}
 
 export function isVerboseLoggingEnabled(): boolean {
   return verboseLoggingEnabled;
@@ -212,19 +231,38 @@ function flushPendingBuffer(): void {
   if (pendingBuffer.length === 0) return;
   const lines = pendingBuffer.splice(0, pendingBuffer.length);
   const p = getLogFilePath();
-  appendChain = appendChain.then(() =>
-    fs.promises
-      .appendFile(p, sanitizeLogPayloadForDisk(lines.join('')), 'utf8') // codeql[js/http-to-file-access] -- skip; sanitizeLogPayloadForDisk
-      .catch((e: unknown) => {
-        debugLogService('[log-service] flushPendingBuffer appendFile failed', e);
-      }),
-  );
+  const writeId = trackInFlightDiskWrite(lines);
+  appendChain = appendChain
+    .then(() =>
+      fs.promises
+        .appendFile(p, sanitizeLogPayloadForDisk(lines.join('')), 'utf8') // codeql[js/http-to-file-access] -- skip; sanitizeLogPayloadForDisk
+        .catch((e: unknown) => {
+          debugLogService('[log-service] flushPendingBuffer appendFile failed', e);
+        }),
+    )
+    .finally(() => {
+      releaseInFlightDiskWrite(writeId);
+    });
 }
 
 /** Await pending log writes before process exit. Failure point: disk I/O; fallback: best-effort drain. */
 export async function flushLogBeforeQuit(): Promise<void> {
   flushPendingBuffer();
   await appendChain;
+}
+
+/**
+ * Snapshot of formatted log lines queued for disk write that have not yet settled
+ * (in-flight async writes followed by pre-init `pendingBuffer`). Used by synchronous
+ * crash reporting so the crash moment is never missing from bundled logs.
+ */
+export function getUnflushedLogLines(): string[] {
+  const out: string[] = [];
+  for (const entry of inFlightDiskWrites) {
+    out.push(...entry.lines);
+  }
+  out.push(...pendingBuffer);
+  return out;
 }
 
 function formatLine(
@@ -237,6 +275,16 @@ function formatLine(
   const safe = message.length > MAX_LINE_LENGTH ? message.slice(0, MAX_LINE_LENGTH) + '…' : message;
   const protoSeg = protocol ? ` [proto=${protocol}]` : '';
   return `${formatLogFileTimestamp(ts)} [${level}] [${source}]${protoSeg} ${safe}\n`;
+}
+
+const VALID_LOG_LEVELS = new Set<LogLevel>(['log', 'info', 'warn', 'error', 'debug']);
+
+/** Format a buffered {@link LogEntry} using the same layout as `mesh-client.log`. */
+export function formatLogEntryLine(entry: LogEntry): string {
+  const level: LogLevel = VALID_LOG_LEVELS.has(entry.level as LogLevel)
+    ? (entry.level as LogLevel)
+    : 'log';
+  return formatLine(entry.ts, level, entry.source, entry.message, entry.protocol);
 }
 
 /**
@@ -308,6 +356,7 @@ export function appendLine(
     return;
   }
 
+  const writeId = trackInFlightDiskWrite([line]);
   appendChain = appendChain
     .then(() => rotateLogIfNeeded())
     .then(
@@ -323,6 +372,9 @@ export function appendLine(
       } catch (e2) {
         debugLogService('[log-service] writeFileSync retry failed', e2);
       }
+    })
+    .finally(() => {
+      releaseInFlightDiskWrite(writeId);
     });
 
   broadcastLine(ts, level, source, message, resolved);

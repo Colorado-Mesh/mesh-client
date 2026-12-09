@@ -458,6 +458,22 @@ describe('always-on bundle workflow', () => {
             path.join(fixture, 'src/main/reticulum-sidecar-dev-ensure.ts'),
             ['export async function ensureDevSidecarBinaryImpl() {}', ''].join('\n'),
           );
+          const crashBundlePad = 'x'.repeat(200);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/crash-report-bundle.ts'),
+            [
+              'export function createCrashReportBundleSync() {',
+              `  return 'createCrashReportBundleSync ${crashBundlePad}';`,
+              '}',
+              'export function buildCrashReportUrlFromPrepared() {',
+              "  return 'https://github.com/Colorado-Mesh/mesh-client/issues/new';",
+              '}',
+              'export function extractRecentLogLinesFromMemory() {',
+              '  return [];',
+              '}',
+              '',
+            ].join('\n'),
+          );
           const meshcoreAdapterPad = 'x'.repeat(400);
           fs.writeFileSync(
             path.join(fixture, 'src/main/meshcore-mqtt-adapter.ts'),

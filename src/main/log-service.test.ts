@@ -885,3 +885,50 @@ describe('connection debug capture window', () => {
     expect(getRecentLines().length).toBe(before);
   });
 });
+
+describe('getUnflushedLogLines and formatLogEntryLine', () => {
+  it('captures pre-init pendingBuffer lines and in-flight disk writes until flushed', async () => {
+    vi.resetModules();
+    let releaseAppend: (() => void) | null = null;
+    vi.mocked(fs.promises.appendFile).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseAppend = resolve;
+        }),
+    );
+
+    const {
+      appendLine,
+      flushLogBeforeQuit,
+      formatLogEntryLine,
+      getUnflushedLogLines,
+      initLogFile,
+    } = await import('./log-service');
+
+    // Before initLogFile, lines sit in pendingBuffer and are visible via getUnflushedLogLines.
+    appendLine('error', 'main', 'pre-init crash line');
+    expect(getUnflushedLogLines().some((l) => l.includes('pre-init crash line'))).toBe(true);
+
+    // initLogFile drains pendingBuffer into an in-flight async appendFile; still visible until resolved.
+    initLogFile();
+    expect(getUnflushedLogLines().some((l) => l.includes('pre-init crash line'))).toBe(true);
+
+    // Release pending write and wait for flush; queue should now be empty.
+    const flushPromise = flushLogBeforeQuit();
+    for (let i = 0; i < 5 && !releaseAppend; i += 1) {
+      await Promise.resolve();
+    }
+    if (releaseAppend) (releaseAppend as () => void)();
+    await flushPromise;
+    expect(getUnflushedLogLines()).toEqual([]);
+
+    const formatted = formatLogEntryLine({
+      ts: Date.parse('2026-12-08T22:00:00.000Z'),
+      level: 'error',
+      source: 'main',
+      message: 'boom',
+      protocol: 'meshtastic',
+    });
+    expect(formatted).toContain('[error] [main] [proto=meshtastic] boom\n');
+  });
+});

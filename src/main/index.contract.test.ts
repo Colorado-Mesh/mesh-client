@@ -210,10 +210,12 @@ describe('GATT BLE disconnect handling (source contract)', () => {
     );
     const handler = INDEX_SOURCE.slice(
       INDEX_SOURCE.indexOf("'render-process-gone'"),
-      INDEX_SOURCE.indexOf("'render-process-gone'") + 600,
+      INDEX_SOURCE.indexOf("'render-process-gone'") + 800,
     );
     expect(handler).not.toContain('showErrorBox');
     expect(handler).toContain('showCrashReportDialog');
+    expect(handler).toContain('omitSyntheticStack: true');
+    expect(INDEX_SOURCE).toContain('setCrashReportDiagnosticsProvider(');
   });
 
   it('resolves meshtastic:tcp-write with no-socket instead of rejecting when the socket is gone', () => {

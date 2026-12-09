@@ -96,6 +96,8 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/ipc/local-api-handlers.ts --bundle --platform=node --outfile=dist-electron/main/local-api-handlers.js --external:electron --external:ws --format=cjs --watch';
   const reticulumDevEnsureBuild =
     'esbuild src/main/reticulum-sidecar-dev-ensure.ts --bundle --platform=node --outfile=dist-electron/main/reticulum-sidecar-dev-ensure.js --external:electron --format=cjs --watch';
+  const crashReportBundleBuild =
+    'esbuild src/main/crash-report-bundle.ts --bundle --platform=node --outfile=dist-electron/main/crash-report-bundle.js --format=cjs --watch';
   const electronLaunch =
     'node scripts/wait-for-dev.mjs && VITE_DEV_SERVER_URL=http://localhost:5173 ELECTRON_ENABLE_SECURITY_WARNINGS=1 electron .';
 
@@ -104,7 +106,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,beacon,heapsnap,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,beacon,heapsnap,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,crashbundle,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -142,6 +144,7 @@ export function buildDevConcurrentlyArgs() {
     meshProfileBuild,
     localApiBuild,
     reticulumDevEnsureBuild,
+    crashReportBundleBuild,
     'vite',
     electronLaunch,
   ];
