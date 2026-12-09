@@ -178,7 +178,11 @@ export function PanelLauncher({
   // Escape closes; Tab stays inside the dialog while it is open.
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (document.querySelector('[data-popup-menu-open]') !== null) return;
+      // Only defer to an open popup menu when that popup actually owns focus (e.g. a menu opened
+      // inside the launcher); a stale background menu must not disable the launcher's Tab trap.
+      const activeEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (activeEl?.closest('[data-popup-menu-open]')) return;
       const dialog = dialogRef.current;
       if (dialog) {
         const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')];

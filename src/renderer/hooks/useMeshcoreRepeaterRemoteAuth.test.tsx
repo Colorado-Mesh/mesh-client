@@ -169,4 +169,48 @@ describe('useMeshcoreRepeaterRemoteAuth', () => {
     expect(getCachedSecureSecret(meshcoreRoomSecretKey(0x222))).toContain('room-secret');
     expect(getCachedSecureSecret(meshcoreRepeaterSecretKey(0x222))).toBeNull();
   });
+
+  it('dismisses RemoteAuthModal on Escape via cancellation without closing a parent modal underneath', async () => {
+    const user = userEvent.setup();
+    const onParentEscape = vi.fn();
+    const onDocKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onParentEscape();
+    };
+    document.addEventListener('keydown', onDocKeyDown);
+    function StackedModalProbe() {
+      const { ensureRepeaterAuth, RemoteAuthModal } = useMeshcoreRepeaterRemoteAuth();
+      const [result, setResult] = useState<{ ok: boolean; saved?: boolean } | null>(null);
+      return (
+        <>
+          <div role="dialog" aria-modal="true" aria-label="Node Details">
+            <button
+              type="button"
+              onClick={() => {
+                void ensureRepeaterAuth(0x333, 'Ridge Repeater').then(setResult);
+              }}
+            >
+              open-auth
+            </button>
+          </div>
+          {result != null && <output data-testid="auth-result">{JSON.stringify(result)}</output>}
+          {RemoteAuthModal}
+        </>
+      );
+    }
+
+    try {
+      render(<StackedModalProbe />);
+      await user.click(screen.getByText('open-auth'));
+      expect(await screen.findByText('repeatersPanel.remoteAuthTitle')).toBeInTheDocument();
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByText('repeatersPanel.remoteAuthTitle')).not.toBeInTheDocument();
+        expect(screen.getByTestId('auth-result')).toHaveTextContent(JSON.stringify({ ok: false }));
+      });
+      expect(onParentEscape).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', onDocKeyDown);
+    }
+  });
 });

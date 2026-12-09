@@ -166,6 +166,14 @@ export function Menu({
       if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
       followAnchor();
     };
+    const focusAnchorIfSafe = () => {
+      const anchor = anchorRef.current;
+      if (!anchor) return;
+      const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')];
+      const topModal = modals[modals.length - 1];
+      if (topModal && !topModal.contains(anchor)) return;
+      anchor.focus();
+    };
     // Capture Escape before underlying modal keydown listeners so closing a menu inside a modal
     // never dismisses the parent dialog underneath.
     const onKeyDownCapture = (e: globalThis.KeyboardEvent) => {
@@ -173,7 +181,7 @@ export function Menu({
       e.preventDefault();
       e.stopImmediatePropagation();
       onClose();
-      anchorRef.current?.focus();
+      focusAnchorIfSafe();
     };
     document.addEventListener('keydown', onKeyDownCapture, true);
     document.addEventListener('mousedown', onPointerDown);
@@ -191,7 +199,12 @@ export function Menu({
 
   const closeAndRefocus = () => {
     onClose();
-    anchorRef.current?.focus();
+    const anchor = anchorRef.current;
+    if (!anchor) return;
+    const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')];
+    const topModal = modals[modals.length - 1];
+    if (topModal && !topModal.contains(anchor)) return;
+    anchor.focus();
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {

@@ -915,4 +915,72 @@ describe('MeshCom clear helpers', () => {
       db.close();
     }
   });
+
+  it('db:searchMeshcomMessages queries full history before LIMIT, escapes LIKE wildcards, and scopes by identity', () => {
+    const db = new NodeSqliteDB(':memory:');
+    try {
+      runSchemaUpgrade(db);
+      const handlers = new Map<string, (...args: unknown[]) => unknown>();
+      registerMeshcomDbIpcHandlers({
+        ipcMain: {
+          handle: (channel: string, fn: (...args: unknown[]) => unknown) => {
+            handlers.set(channel, fn);
+          },
+        } as never,
+        assertIpcSender: () => {},
+        getDbForIpc: () => db,
+        finishDbIpcHandler: (_c, err) => {
+          throw err;
+        },
+      });
+      const searchMsgs = handlers.get('db:searchMeshcomMessages')!;
+
+      const insert = db.prepare(
+        `INSERT INTO meshcom_messages
+           (identity_id, msg_id, from_call, to_call_or_group, text, channel_idx, timestamp, received_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      const base = Date.now() - 10_000_000;
+      // Older matching row buried behind >2,000 newer non-matching rows
+      insert.run('mc-1', 'old-hit', 'OE1OLD-1', '42', '100% alpine_rescue beacon', 42, base, base);
+      insert.run(
+        'mc-other',
+        'other-id-hit',
+        'OE1OLD-1',
+        '42',
+        '100% alpine_rescue beacon',
+        42,
+        base + 1,
+        base + 1,
+      );
+      insert.run(
+        'mc-1',
+        'wildcard-decoy',
+        'OE1DEC-1',
+        '42',
+        '1000 alpineXrescue beacon',
+        42,
+        base + 2,
+        base + 2,
+      );
+      db.prepare('BEGIN').run();
+      for (let i = 0; i < 2050; i++) {
+        const ts = base + 100 + i;
+        insert.run('mc-1', `noise-${i}`, 'OE9NOI-1', '*', `routine traffic ${i}`, 0, ts, ts);
+      }
+      db.prepare('COMMIT').run();
+
+      // Multi-token + SQL LIKE wildcard escaping (% and _): matches only old-hit, never wildcard-decoy or mc-other
+      const hits = searchMsgs({}, 'mc-1', '100% alpine_rescue OE1OLD', 50) as {
+        msg_id: string;
+        text: string;
+      }[];
+      expect(hits.map((r) => r.msg_id)).toEqual(['old-hit']);
+
+      // Empty/whitespace query returns [] without scanning
+      expect(searchMsgs({}, 'mc-1', '   ', 50)).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
 });

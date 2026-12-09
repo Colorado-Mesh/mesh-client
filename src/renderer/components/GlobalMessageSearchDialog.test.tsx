@@ -34,6 +34,7 @@ describe('GlobalMessageSearchDialog', () => {
     ]);
     vi.mocked(window.electronAPI.db.searchMeshcoreMessages).mockResolvedValue([]);
     vi.mocked(window.electronAPI.db.searchReticulumMessages).mockResolvedValue([]);
+    vi.mocked(window.electronAPI.db.searchMeshcomMessages).mockResolvedValue([]);
   });
 
   it('searches and selects a hit', async () => {
@@ -73,11 +74,11 @@ describe('GlobalMessageSearchDialog', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('searches MeshCom messages when MeshCom is selected and passes axe', async () => {
+  it('searches MeshCom messages via db.searchMeshcomMessages when MeshCom is selected and passes axe', async () => {
     const user = userEvent.setup();
     const onSelectHit = vi.fn();
     const onClose = vi.fn();
-    vi.mocked(window.electronAPI.db.getMeshcomMessages).mockResolvedValue([
+    vi.mocked(window.electronAPI.db.searchMeshcomMessages).mockResolvedValue([
       {
         id: 19,
         from_call: 'OE1XYZ-1',
@@ -105,6 +106,11 @@ describe('GlobalMessageSearchDialog', () => {
     await user.type(screen.getByLabelText('Search messages across protocols…'), 'alpine');
 
     expect(await screen.findByText('meshcom alpine test')).toBeInTheDocument();
+    expect(window.electronAPI.db.searchMeshcomMessages).toHaveBeenCalledWith(
+      OFFLINE_MESHCOM_IDENTITY_ID,
+      'alpine',
+      expect.any(Number),
+    );
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
 

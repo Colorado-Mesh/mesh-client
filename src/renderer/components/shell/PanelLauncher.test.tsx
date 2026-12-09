@@ -515,5 +515,36 @@ describe('PanelLauncher', () => {
         expect(screen.getByRole('button', { name: 'Map' })).toBeInTheDocument();
       },
     );
+
+    it('keeps Shift+Tab focus trapping active inside the launcher even when a background popup menu exists', async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <div role="menu" data-popup-menu-open="">
+            <button type="button" role="menuitem">
+              Background item
+            </button>
+          </div>
+          <PanelLauncher
+            sections={sections}
+            badgeCounts={{}}
+            pins={['Chat', 'Nodes', 'Map', 'Connection']}
+            platform="linux"
+            onOpenTab={vi.fn()}
+            onTogglePin={vi.fn()}
+            onClose={vi.fn()}
+            variant="dialog"
+          />
+        </>,
+      );
+
+      const dialog = screen.getByRole('dialog');
+      const input = searchInput();
+      expect(input).toHaveFocus();
+
+      await user.tab({ shift: true });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).not.toBe(input);
+    });
   });
 });

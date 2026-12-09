@@ -615,6 +615,107 @@ describe('findMessageIndexForFocus', () => {
     expect(findMessageIndexForFocus([hydratedMeshcoreRow], focus)).toBe(0);
     expect(withFocusRowLoaded([hydratedMeshcoreRow], focus)).toHaveLength(1);
   });
+
+  it('does not treat identical timestamp/sender/payload on different channels or DM destinations as duplicates', () => {
+    const loadedCh0 = {
+      id: undefined,
+      storeId: 'ch:0:42:5',
+      sender_id: 42,
+      payload: 'status ok',
+      channel: 0,
+      timestamp: 5000,
+    };
+    const ch1Hit = normalizeMeshcoreSearchRow({
+      id: 88,
+      sender_id: 42,
+      sender_name: 'Repeater',
+      payload: 'status ok',
+      channel_idx: 1,
+      timestamp: 5000,
+    });
+    const ch1Focus = {
+      timestamp: ch1Hit.timestamp,
+      dbId: ch1Hit.dbId,
+      packetId: ch1Hit.packetId,
+      focusRow: chatMessageFromSearchHit(ch1Hit),
+      protocol: 'meshcore' as const,
+    };
+    expect(findMessageIndexForFocus([loadedCh0], ch1Focus)).toBe(-1);
+    expect(withFocusRowLoaded([loadedCh0], ch1Focus)).toHaveLength(2);
+
+    const loadedDmPeerA = {
+      id: undefined,
+      sender_id: 999,
+      payload: 'ping',
+      channel: -1,
+      to: 100,
+      timestamp: 6000,
+    };
+    const dmPeerBHit = normalizeMeshcoreSearchRow(
+      {
+        id: 89,
+        sender_id: 999,
+        sender_name: 'Me',
+        payload: 'ping',
+        channel_idx: -1,
+        to_node: 200,
+        timestamp: 6000,
+      },
+      new Set([999]),
+    );
+    const dmPeerBFocus = {
+      timestamp: dmPeerBHit.timestamp,
+      dbId: dmPeerBHit.dbId,
+      focusRow: chatMessageFromSearchHit(dmPeerBHit),
+      protocol: 'meshcore' as const,
+    };
+    expect(findMessageIndexForFocus([loadedDmPeerA], dmPeerBFocus)).toBe(-1);
+    expect(withFocusRowLoaded([loadedDmPeerA], dmPeerBFocus)).toHaveLength(2);
+  });
+
+  it('assigns channel -1 to unloaded MeshCom DM focus rows while preserving Meshtastic/Reticulum DM channel 0', () => {
+    const meshcomDmRow = chatMessageFromSearchHit({
+      protocol: 'meshcom',
+      dbId: 10,
+      senderId: 12345,
+      senderName: 'OE1AAA-1',
+      payload: 'direct check-in',
+      channel: null,
+      dmPeer: 12345,
+      toNode: 99999,
+      reticulumPeerHash: null,
+      reticulumMessageHash: null,
+      packetId: null,
+      timestamp: 7000,
+    });
+    expect(meshcomDmRow.channel).toBe(-1);
+    expect(meshcomDmRow.sender_id).toBe(12345);
+
+    const inserted = withFocusRowLoaded([] as { channel: number; timestamp: number }[], {
+      timestamp: 7000,
+      dbId: 10,
+      focusRow: meshcomDmRow,
+      protocol: 'meshcom',
+    });
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]?.channel).toBe(-1);
+
+    const meshtasticDmRow = chatMessageFromSearchHit({
+      protocol: 'meshtastic',
+      dbId: 11,
+      senderId: 222,
+      senderName: 'MT',
+      payload: 'mt dm',
+      channel: null,
+      dmPeer: 222,
+      toNode: 111,
+      reticulumPeerHash: null,
+      reticulumMessageHash: null,
+      packetId: null,
+      timestamp: 7001,
+    });
+    expect(meshtasticDmRow.channel).toBe(0);
+  });
 });
 
 describe('isGlobalMessageSearchShortcut', () => {

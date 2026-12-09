@@ -448,4 +448,36 @@ describe('LabeledMenuButton', () => {
       document.removeEventListener('keydown', onParentKey);
     }
   });
+
+  it('does not move focus back to a background trigger outside an active modal when Escape closes the menu', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <MenuButton
+          aria-label="Channel options"
+          icon={<span aria-hidden="true">...</span>}
+          menuLabel="Channel actions"
+          entries={[{ id: 'a', label: 'Mute channel', onSelect: vi.fn() }]}
+        />
+        <div role="dialog" aria-modal="true" aria-label="Search messages">
+          <input aria-label="Search input" />
+        </div>
+      </>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Channel options' });
+    const modalInput = screen.getByLabelText('Search input');
+
+    await user.click(trigger);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+
+    // Simulate opening a modal over an already-open background menu.
+    modalInput.focus();
+    expect(modalInput).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).not.toHaveFocus();
+    expect(modalInput).toHaveFocus();
+  });
 });

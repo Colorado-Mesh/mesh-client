@@ -427,7 +427,7 @@ export async function runGlobalMessageSearch(opts: {
             const matched = (rows as MeshcomSearchRow[])
               .filter((row) => {
                 const haystack =
-                  `${asString(row.text ?? row.payload)} ${asString(row.from_call ?? row.sender_name)}`.toLowerCase();
+                  `${asString(row.text ?? row.payload)} ${asString(row.from_call ?? row.sender_name)} ${asString(row.to_call_or_group)}`.toLowerCase();
                 return tokens.every((tok) => haystack.includes(tok));
               })
               .map((row) => normalizeMeshcomSearchRow(row, own));
@@ -445,6 +445,23 @@ export async function runGlobalMessageSearch(opts: {
   return filtered.slice(0, limit * 4);
 }
 
+function normalizeFocusDmDestination(value?: number): number | undefined {
+  return value != null && value !== 0 ? value : undefined;
+}
+
+function sameConversationForFocusFallback(
+  candidate: { channel?: number; to?: number },
+  focusRow: { channel?: number; to?: number },
+): boolean {
+  if ((candidate.channel ?? 0) !== (focusRow.channel ?? 0)) return false;
+  const candidateTo = normalizeFocusDmDestination(candidate.to);
+  const focusTo = normalizeFocusDmDestination(focusRow.to);
+  if (candidateTo === focusTo) return true;
+  // Inbound MeshCore/MeshCom DMs (channel -1) may omit `to` (or store 0) on either the search
+  // hit or hydrated row while already uniquely scoped by `channel === -1` and `sender_id`.
+  return focusRow.channel === -1 && (candidateTo == null || focusTo == null);
+}
+
 /** Prepend nothing: append the focus row only when the thread does not already contain it. */
 export function withFocusRowLoaded<
   T extends {
@@ -452,6 +469,8 @@ export function withFocusRowLoaded<
     storeId?: string;
     sender_id?: number;
     payload?: string;
+    channel?: number;
+    to?: number;
     timestamp: number;
     packetId?: number;
     reticulum_message_hash?: string;
@@ -468,6 +487,8 @@ export function findMessageIndexForFocus(
     storeId?: string;
     sender_id?: number;
     payload?: string;
+    channel?: number;
+    to?: number;
     timestamp: number;
     packetId?: number;
     reticulum_message_hash?: string;
@@ -493,8 +514,9 @@ export function findMessageIndexForFocus(
   const focusRow = focus.focusRow;
   if (focusRow) {
     // MeshCore hydrated rows omit SQLite `id` (`storeRecordAdapters`), so `focus.dbId` never
-    // equals `messages[i].id === undefined`. Match by storeId or (timestamp, sender_id, payload)
-    // only against rows without a conflicting stable id so jumping focuses in place without duplicating.
+    // equals `messages[i].id === undefined`. Match by storeId or conversation + (timestamp,
+    // sender_id, payload) only against rows without a conflicting stable id so jumping focuses
+    // in place without duplicating or cross-matching another channel/DM.
     for (let i = 0; i < messages.length; i++) {
       const m = messages[i];
       if (focus.dbId != null && m.id != null && m.id !== focus.dbId) continue;
@@ -510,7 +532,8 @@ export function findMessageIndexForFocus(
       if (
         m.timestamp === focus.timestamp &&
         m.sender_id === focusRow.sender_id &&
-        m.payload === focusRow.payload
+        m.payload === focusRow.payload &&
+        sameConversationForFocusFallback(m, focusRow)
       ) {
         return i;
       }

@@ -362,6 +362,7 @@ export function createElectronAPIMock(): ElectronAPI {
       searchMeshcoreMessages: vi.fn().mockResolvedValue([]),
       getMeshcoreContacts: vi.fn().mockResolvedValue([]),
       getMeshcomMessages: vi.fn().mockResolvedValue([]),
+      searchMeshcomMessages: vi.fn().mockResolvedValue([]),
       getMeshcomMessageChannels: vi.fn().mockResolvedValue([]),
       clearMeshcomMessages: vi.fn().mockResolvedValue({ changes: 0 }),
       clearMeshcomMessagesByChannel: vi.fn().mockResolvedValue({ changes: 0 }),

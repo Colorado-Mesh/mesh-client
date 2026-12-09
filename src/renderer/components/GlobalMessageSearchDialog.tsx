@@ -96,7 +96,9 @@ export function GlobalMessageSearchDialog({
     const FOCUSABLE_SELECTOR =
       'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('[data-popup-menu-open]') !== null) return;
+      const activeEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (activeEl?.closest('[data-popup-menu-open]')) return;
       const panel = dialogRef.current;
       if (panel) {
         const modals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')];
@@ -170,6 +172,9 @@ export function GlobalMessageSearchDialog({
             searchMessages: api.searchMessages.bind(api),
             searchMeshcoreMessages: api.searchMeshcoreMessages.bind(api),
             searchReticulumMessages: api.searchReticulumMessages.bind(api),
+            ...(typeof api.searchMeshcomMessages === 'function'
+              ? { searchMeshcomMessages: api.searchMeshcomMessages.bind(api) }
+              : {}),
             ...(typeof api.getMeshcomMessages === 'function'
               ? { getMeshcomMessages: api.getMeshcomMessages.bind(api) }
               : {}),

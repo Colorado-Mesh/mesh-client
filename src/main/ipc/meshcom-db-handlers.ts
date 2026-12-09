@@ -27,6 +27,12 @@ const MAX_PATH_LEN = 512;
 const MAX_MSG_ID_LEN = MESHCOM_MAX_MSG_ID_LEN;
 const MAX_IDENTITY_LEN = 128;
 const MAX_STATUS_LEN = 32;
+const MAX_SEARCH_QUERY_LEN = 256;
+const MAX_SEARCH_TOKENS = 16;
+
+function escapeSqlLikePattern(raw: string): string {
+  return raw.replace(/[\\%_]/g, '\\$&');
+}
 
 /** Keep in sync with renderer `messageRetention` defaults (main must not import renderer). */
 const MESHCOM_MESSAGE_RETENTION_MIN = 100;
@@ -797,6 +803,52 @@ export function registerMeshcomDbIpcHandlers({
         return rows;
       } catch (err) {
         finishDbIpcHandler('db:getMeshcomMessages', err);
+      }
+    },
+  );
+
+  ipcMain.handle(
+    'db:searchMeshcomMessages',
+    (event, identityId?: unknown, query?: unknown, limit = 100) => {
+      try {
+        assertIpcSender(event, 'db:searchMeshcomMessages');
+        const safeLimit = clampQueryLimit(limit, { default: 100, max: 500 });
+        const db = getDbForIpc('db:searchMeshcomMessages');
+        if (!db) return [];
+        if (typeof identityId !== 'string' || !identityId.trim()) {
+          throw new Error('db:searchMeshcomMessages: identityId required');
+        }
+        if (typeof query !== 'string') return [];
+        const q = query.trim().slice(0, MAX_SEARCH_QUERY_LEN);
+        if (!q) return [];
+        const tokens = q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_TOKENS);
+        if (tokens.length === 0) return [];
+
+        const identity = identityId.trim().slice(0, MAX_IDENTITY_LEN);
+        const maxReceipt = maxQueryableChatReceiptMs();
+        const params: Record<string, string | number> = {
+          identity,
+          max_receipt: maxReceipt,
+          limit: safeLimit,
+        };
+        const tokenClauses: string[] = [];
+        for (let i = 0; i < tokens.length; i++) {
+          const key = `t${i}`;
+          params[key] = `%${escapeSqlLikePattern(tokens[i])}%`;
+          tokenClauses.push(
+            `(LOWER(COALESCE(text, '')) LIKE @${key} ESCAPE '\\' OR LOWER(COALESCE(from_call, '')) LIKE @${key} ESCAPE '\\' OR LOWER(COALESCE(to_call_or_group, '')) LIKE @${key} ESCAPE '\\')`,
+          );
+        }
+
+        return db
+          .prepareOnce(
+            `SELECT * FROM meshcom_messages
+             WHERE identity_id = @identity AND ${tokenClauses.join(' AND ')}
+             ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC LIMIT @limit`,
+          )
+          .all(params) as Record<string, unknown>[];
+      } catch (err) {
+        finishDbIpcHandler('db:searchMeshcomMessages', err);
       }
     },
   );
