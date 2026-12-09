@@ -72,6 +72,26 @@ describe('sarnegStore', () => {
     expect(useSarnegStore.getState().primaryWord).toBeNull();
   });
 
+  it('forgetAll invalidates a pending save but allows a save requested after', async () => {
+    let releasePersist!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releasePersist = resolve;
+    });
+    setSecureSecret.mockImplementationOnce(async () => {
+      await gate;
+      return { persistent: true };
+    });
+    const pending = useSarnegStore.getState().setPrimaryWord('BLACKHORSE');
+    await useSarnegStore.getState().forgetAll();
+    releasePersist();
+    await pending;
+    expect(useSarnegStore.getState().primaryWord).toBeNull();
+
+    setSecureSecret.mockResolvedValue({ persistent: true });
+    await useSarnegStore.getState().setPrimaryWord('ABCDEFGHJK');
+    expect(useSarnegStore.getState().primaryWord).toBe('ABCDEFGHJK');
+  });
+
   it('hydrates from cached secret and burns when past burnDate', async () => {
     getCachedSecureSecret.mockReturnValue(
       JSON.stringify({

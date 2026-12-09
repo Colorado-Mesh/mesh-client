@@ -13,21 +13,36 @@ function formatDistanceKm(km: number): string {
   return fixed.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '.0');
 }
 
+/** Case-insensitive ASCII search for `sardot` without allocating lowercased slices. */
+function indexOfSardotMarker(text: string, from: number): number {
+  const n = 6; // 'sardot'.length
+  for (let i = from; i <= text.length - n; i += 1) {
+    let ok = true;
+    for (let j = 0; j < n; j += 1) {
+      const c = text.charCodeAt(i + j);
+      const folded = c >= 65 && c <= 90 ? c + 32 : c;
+      if (folded !== 'sardot'.charCodeAt(j)) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return i;
+  }
+  return -1;
+}
+
 /**
  * Parse `sardot BBB D.DDkm` without nested-quantifier regex (Semgrep / detect-unsafe-regex).
- * Searches case-insensitively; continues past invalid marker hits.
+ * Searches case-insensitively; continues past invalid marker hits in linear time.
  */
 function parseSardotCore(
   text: string,
 ): { bearingDeg: number; distanceKm: number; index: number } | null {
-  const marker = 'sardot';
   let searchFrom = 0;
   while (searchFrom < text.length) {
-    const lowerFromHere = text.slice(searchFrom).toLowerCase();
-    const rel = lowerFromHere.indexOf(marker);
-    if (rel < 0) return null;
-    const index = searchFrom + rel;
-    let i = index + marker.length;
+    const index = indexOfSardotMarker(text, searchFrom);
+    if (index < 0) return null;
+    let i = index + 6;
     while (i < text.length && /\s/.test(text[i])) i += 1;
     const bearingStart = i;
     while (i < text.length && text[i] >= '0' && text[i] <= '9') i += 1;

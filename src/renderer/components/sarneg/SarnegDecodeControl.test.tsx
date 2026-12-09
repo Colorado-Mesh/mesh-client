@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { __resetSarnegStoreForTests, useSarnegStore } from '@/renderer/stores/sarnegStore';
+import { __resetSarnegStoreForTests } from '@/renderer/stores/sarnegStore';
 
 import { SarnegDecodeControl, shouldShowSarnegDecode } from './SarnegDecodeControl';
 
@@ -43,9 +43,12 @@ describe('SarnegDecodeControl', () => {
   });
 
   it('hides when licensed blocked', () => {
-    useSarnegStore.getState().setLicensedBlocked(true);
     const { container } = render(
-      <SarnegDecodeControl payload="[SARNEG] LRs KSAC" messageTimestampMs={Date.now()} />,
+      <SarnegDecodeControl
+        payload="[SARNEG] LRs KSAC"
+        messageTimestampMs={Date.now()}
+        licensedBlocked
+      />,
     );
     expect(container).toBeEmptyDOMElement();
   });

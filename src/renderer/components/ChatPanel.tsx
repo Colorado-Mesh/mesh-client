@@ -5592,17 +5592,16 @@ function ChatPanel({
                                   </div>
                                 );
                               })()}
-                              {!sarnegLicensedBlocked ? (
-                                <SarnegDecodeControl
-                                  payload={msg.payload}
-                                  messageTimestampMs={
-                                    typeof msg.timestamp === 'number' ? msg.timestamp : Date.now()
-                                  }
-                                  onOpenSettings={() => {
-                                    requestOpenSetting({ slot: 'App', id: 'app.sarneg.word' });
-                                  }}
-                                />
-                              ) : null}
+                              <SarnegDecodeControl
+                                payload={msg.payload}
+                                messageTimestampMs={
+                                  typeof msg.timestamp === 'number' ? msg.timestamp : Date.now()
+                                }
+                                licensedBlocked={sarnegLicensedBlocked}
+                                onOpenSettings={() => {
+                                  requestOpenSetting({ slot: 'App', id: 'app.sarneg.word' });
+                                }}
+                              />
                             </div>
 
                             <TranslatedMessageBlock

@@ -18,6 +18,8 @@ export interface SarnegDecodeControlProps {
   payload: string;
   messageTimestampMs: number;
   onOpenSettings?: () => void;
+  /** Per-chat license guard — do not read the shared store (multi-protocol race). */
+  licensedBlocked?: boolean;
 }
 
 export function shouldShowSarnegDecode(
@@ -37,11 +39,11 @@ export function SarnegDecodeControl({
   payload,
   messageTimestampMs,
   onOpenSettings,
+  licensedBlocked = false,
 }: SarnegDecodeControlProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [decoded, setDecoded] = useState<string | null>(null);
-  const isLicensedBlocked = useSarnegStore((s) => s.isLicensedBlocked);
   const decodeUnmarked = useSarnegStore((s) => s.decodeUnmarked);
   const sardotOrigin = useSarnegStore((s) => s.sardotOrigin);
   const primaryWord = useSarnegStore((s) => s.primaryWord);
@@ -65,7 +67,7 @@ export function SarnegDecodeControl({
     };
   }, [open, decoded]);
 
-  if (isLicensedBlocked || !visibility.show) return null;
+  if (licensedBlocked || !visibility.show) return null;
 
   return (
     <div className="mt-1 flex flex-col gap-0.5">

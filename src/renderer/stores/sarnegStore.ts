@@ -196,6 +196,8 @@ function maybeBurn(get: () => SarnegState): boolean {
 
 /** Serialize mutations so failed I/O never leaves a newer unpublished edit behind. */
 let mutationChain: Promise<unknown> = Promise.resolve();
+/** Bumped by forgetAll to invalidate in-flight saves requested before Forget. */
+let bundleEpoch = 0;
 
 function enqueueMutation<T>(task: () => Promise<T>): Promise<T> {
   const run = mutationChain.then(task, task);
@@ -204,6 +206,14 @@ function enqueueMutation<T>(task: () => Promise<T>): Promise<T> {
     () => undefined,
   );
   return run;
+}
+
+function enqueueBundleMutation(task: (epoch: number) => Promise<void>): Promise<void> {
+  const epoch = bundleEpoch;
+  return enqueueMutation(async () => {
+    if (bundleEpoch !== epoch) return;
+    await task(epoch);
+  });
 }
 
 export const useSarnegStore = create<SarnegState>((set, get) => ({
@@ -235,9 +245,10 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
   setPrimaryWord: async (word) => {
     const v = validateSarnegWord(word);
     if (!v.ok) throw new Error(`sarneg setPrimaryWord: ${v.reason}`);
-    await enqueueMutation(async () => {
+    await enqueueBundleMutation(async (epoch) => {
       const next = { ...bundleFromState(get()), primary: v.word };
       await persistBundle(next);
+      if (bundleEpoch !== epoch) return;
       set({ primaryWord: v.word });
     });
   },
@@ -246,28 +257,30 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
     if (!isValidUtcCalendarDate(date)) throw new Error('sarneg addDatedWord: bad date');
     const v = validateSarnegWord(word);
     if (!v.ok) throw new Error(`sarneg addDatedWord: ${v.reason}`);
-    await enqueueMutation(async () => {
+    await enqueueBundleMutation(async (epoch) => {
       const dated = prunePastDatedWords([
         ...get().datedWords.filter((d) => d.date !== date),
         { date, word: v.word },
       ]);
       const next = { ...bundleFromState(get()), dated };
       await persistBundle(next);
+      if (bundleEpoch !== epoch) return;
       set({ datedWords: dated });
     });
   },
 
   removeDatedWord: async (date) => {
-    await enqueueMutation(async () => {
+    await enqueueBundleMutation(async (epoch) => {
       const dated = get().datedWords.filter((d) => d.date !== date);
       const next = { ...bundleFromState(get()), dated };
       await persistBundle(next);
+      if (bundleEpoch !== epoch) return;
       set({ datedWords: dated });
     });
   },
 
   setOptions: async (partial) => {
-    await enqueueMutation(async () => {
+    await enqueueBundleMutation(async (epoch) => {
       const next: SarnegBundle = {
         ...bundleFromState(get()),
         keepGridZoneInClear: partial.keepGridZoneInClear ?? get().keepGridZoneInClear,
@@ -279,6 +292,7 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
         throw new Error('sarneg setOptions: bad burnDate');
       }
       await persistBundle(next);
+      if (bundleEpoch !== epoch) return;
       set({
         keepGridZoneInClear: next.keepGridZoneInClear,
         sendWithoutTag: next.sendWithoutTag,
@@ -287,6 +301,7 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
       });
       if (maybeBurn(get)) {
         // Already inside the mutation queue — clear memory and secret without re-enqueue.
+        bundleEpoch += 1;
         set({
           ...applyBundle({ ...EMPTY_BUNDLE }),
           wordRevealedUntilMs: null,
@@ -300,9 +315,10 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
     if (origin != null && !isValidSarnegLatLon(origin.lat, origin.lon)) {
       throw new Error('sarneg setSardotOrigin: invalid coordinates');
     }
-    await enqueueMutation(async () => {
+    await enqueueBundleMutation(async (epoch) => {
       const next = { ...bundleFromState(get()), sardot: origin };
       await persistBundle(next);
+      if (bundleEpoch !== epoch) return;
       set({ sardotOrigin: origin });
     });
   },
@@ -315,9 +331,10 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
           ? letter.trim().toUpperCase()
           : null;
     const dayNumber = n != null && Number.isFinite(n) ? n : null;
-    await enqueueMutation(async () => {
+    await enqueueBundleMutation(async (epoch) => {
       const next = { ...bundleFromState(get()), dayNumber, dayLetter };
       await persistBundle(next);
+      if (bundleEpoch !== epoch) return;
       set({ dayNumber, dayLetter });
     });
   },
@@ -332,7 +349,13 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
       ...applyBundle({ ...EMPTY_BUNDLE }),
       wordRevealedUntilMs: null,
     });
+    // Invalidate in-flight saves that captured the prior epoch; post-forget saves keep theirs.
+    bundleEpoch += 1;
     await enqueueMutation(async () => {
+      set({
+        ...applyBundle({ ...EMPTY_BUNDLE }),
+        wordRevealedUntilMs: null,
+      });
       await removeSecureSecret(SARNEG_BUNDLE_SECRET_KEY);
     });
   },
@@ -340,10 +363,13 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
   importShare: async (text) => {
     const parsed = parseSarnegShare(text);
     if (!parsed) return { ok: false as const };
+    const epoch = bundleEpoch;
     return enqueueMutation(async () => {
+      if (bundleEpoch !== epoch) return { ok: false as const };
       const dated = prunePastDatedWords(parsed.dated);
       const next = { ...bundleFromState(get()), primary: parsed.primary, dated };
       const { persistent } = await persistBundle(next);
+      if (bundleEpoch !== epoch) return { ok: false as const };
       set({
         primaryWord: parsed.primary,
         datedWords: dated,

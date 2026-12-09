@@ -383,13 +383,9 @@ export function ChatComposer({
   const [sarnegComposeOpen, setSarnegComposeOpen] = useState(false);
   const sarnegHydrated = useSarnegStore((s) => s.hydrated);
   const sarnegHydrate = useSarnegStore((s) => s.hydrate);
-  const setSarnegLicensedBlocked = useSarnegStore((s) => s.setLicensedBlocked);
   useEffect(() => {
     if (!sarnegHydrated) void sarnegHydrate();
   }, [sarnegHydrate, sarnegHydrated]);
-  useEffect(() => {
-    setSarnegLicensedBlocked(sarnegLicensedBlocked);
-  }, [sarnegLicensedBlocked, setSarnegLicensedBlocked]);
   const scopeKey = floodScopeStorageKey === undefined ? viewKey : floodScopeStorageKey;
   const floodScopeOverride = useFloodScopeOverride(
     protocol,
@@ -2301,6 +2297,7 @@ export function ChatComposer({
         <SarnegComposeModal
           key="sarneg-compose"
           open
+          licensedBlocked={sarnegLicensedBlocked}
           onClose={() => {
             setSarnegComposeOpen(false);
           }}

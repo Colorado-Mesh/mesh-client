@@ -39,12 +39,25 @@ describe('sarneg codec golden vectors', () => {
     );
   });
 
-  it('strips a mid-message SARNEG tag line for mixed drafts', () => {
+  it('keeps full MGRS zone+square prefix in clear', () => {
+    expect(encodeSarneg('17TPE1234567890', { word: WORD, keepGridZoneInClear: true })).toBe(
+      `${SARNEG_TAG} 17tpeLACKHORSEB`,
+    );
+  });
+
+  it('strips a mid-message SARNEG block and stops at trailing cleartext', () => {
     expect(stripSarnegTag(`hello\n${SARNEG_TAG} LRs KSAC\nbye`)).toEqual({
       tagged: true,
       body: 'LRs KSAC',
     });
     expect(decodeSarneg(`hello\n${SARNEG_TAG} LRs KSAC\nbye`, WORD)).toBe('17s 4823');
+  });
+
+  it('decodes a multiline tagged composer block after existing cleartext', () => {
+    const wire = encodeSarneg('17S 4823\nsardot 045 2.35km', { word: WORD });
+    const mixed = `hello\n${wire}`;
+    expect(stripSarnegTag(mixed).tagged).toBe(true);
+    expect(decodeSarneg(mixed, WORD)).toBe('17s 4823\nsardot 045 2.35km');
   });
 
   it('encodes without tag when includeTag is false', () => {

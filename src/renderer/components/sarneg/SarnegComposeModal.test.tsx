@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { __resetSarnegStoreForTests, useSarnegStore } from '@/renderer/stores/sarnegStore';
+import { __resetSarnegStoreForTests } from '@/renderer/stores/sarnegStore';
 
 import { SarnegComposeModal } from './SarnegComposeModal';
 
@@ -28,8 +28,14 @@ describe('SarnegComposeModal', () => {
   });
 
   it('shows licensed banner when blocked', () => {
-    useSarnegStore.getState().setLicensedBlocked(true);
-    render(<SarnegComposeModal open onClose={() => undefined} onPutInMessage={() => undefined} />);
+    render(
+      <SarnegComposeModal
+        open
+        licensedBlocked
+        onClose={() => undefined}
+        onPutInMessage={() => undefined}
+      />,
+    );
     expect(screen.getByText('sarneg.licensedDisabled')).toBeInTheDocument();
   });
 });

@@ -17,6 +17,8 @@ export interface SarnegComposeModalProps {
   onPutInMessage: (wire: string) => void;
   resolveShareLocation?: () => Promise<{ lat: number; lon: number } | null>;
   onOpenSettings?: () => void;
+  /** Per-chat license guard — do not read the shared store (multi-protocol race). */
+  licensedBlocked?: boolean;
 }
 
 export function SarnegComposeModal({
@@ -25,6 +27,7 @@ export function SarnegComposeModal({
   onPutInMessage,
   resolveShareLocation,
   onOpenSettings,
+  licensedBlocked = false,
 }: SarnegComposeModalProps) {
   const { t } = useTranslation();
   const [plain, setPlain] = useState('');
@@ -33,7 +36,7 @@ export function SarnegComposeModal({
   const keepGridZoneInClear = useSarnegStore((s) => s.keepGridZoneInClear);
   const sendWithoutTag = useSarnegStore((s) => s.sendWithoutTag);
   const sardotOrigin = useSarnegStore((s) => s.sardotOrigin);
-  const isLicensedBlocked = useSarnegStore((s) => s.isLicensedBlocked);
+  const isLicensedBlocked = licensedBlocked;
   const { suppressRestoreFocus } = useModalFocusTrap(panelRef, onClose, { enabled: open });
 
   const preview = useMemo(() => {

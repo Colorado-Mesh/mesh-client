@@ -23,8 +23,9 @@ function splitMgrsZonePrefix(plain: string): { prefix: string; rest: string } | 
   const band = plain[i];
   if (!/[A-Za-z]/.test(band)) return null;
   const rest = plain.slice(i + 1);
-  // Require a grid-shaped continuation (optional space + digit) so "5km away" encodes fully.
-  if (!/^\s*\d/.test(rest)) return null;
+  // Grid continuation: numeric shorthand (`17S 4823`) or 100km square letters (`17TPE…`).
+  // Reject ordinary text like `5km away` (single letter after the zone band).
+  if (!/^\s*(?:\d|[A-Za-z]{2})/.test(rest)) return null;
   return {
     prefix: `${plain.slice(0, i)}${band.toLowerCase()}`,
     rest,
@@ -73,19 +74,40 @@ function encodeBody(plain: string, word: string, keepGridZoneInClear: boolean): 
   return out;
 }
 
+/**
+ * Mixed-draft tagged block: from `[SARNEG]` through following lines that still look
+ * encoded (contain A–Z digit slots). Stops before blank/cleartext-only trailing lines.
+ */
+function extractMixedTaggedBody(text: string, tagIdx: number): string {
+  const afterStart = tagIdx + SARNEG_TAG.length;
+  const firstNl = text.indexOf('\n', afterStart);
+  let body = (firstNl < 0 ? text.slice(afterStart) : text.slice(afterStart, firstNl)).replace(
+    /^\s+/,
+    '',
+  );
+  if (firstNl < 0) return body;
+  let pos = firstNl + 1;
+  while (pos < text.length) {
+    const nextNl = text.indexOf('\n', pos);
+    const line = nextNl < 0 ? text.slice(pos) : text.slice(pos, nextNl);
+    if (line === '' || !/[A-Z]/.test(line)) break;
+    body += `\n${line}`;
+    if (nextNl < 0) break;
+    pos = nextNl + 1;
+  }
+  return body;
+}
+
 export function stripSarnegTag(text: string): { tagged: boolean; body: string } {
   const trimmed = text.trimStart();
   if (trimmed.startsWith(SARNEG_TAG)) {
     const after = trimmed.slice(SARNEG_TAG.length);
     return { tagged: true, body: after.replace(/^\s+/, '') };
   }
-  // Mixed drafts may keep cleartext before an inserted tagged line.
+  // Mixed drafts may keep cleartext before an inserted tagged block.
   const idx = text.indexOf(SARNEG_TAG);
   if (idx < 0) return { tagged: false, body: text };
-  const afterStart = idx + SARNEG_TAG.length;
-  const lineEnd = text.indexOf('\n', afterStart);
-  const end = lineEnd < 0 ? text.length : lineEnd;
-  return { tagged: true, body: text.slice(afterStart, end).replace(/^\s+/, '') };
+  return { tagged: true, body: extractMixedTaggedBody(text, idx) };
 }
 
 export function encodeSarneg(plain: string, opts: EncodeOptions): string {

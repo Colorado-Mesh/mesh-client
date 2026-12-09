@@ -228,9 +228,11 @@ export function SarnegSettingsSection({
                 aria-label={t('sarneg.share.copy')}
                 onClick={() => {
                   const copied = shareText;
-                  const epoch = ++sarnegShareClipboardEpoch;
                   void writeClipboardText(copied)
                     .then(() => {
+                      // Bump only after a successful write so a failed retry cannot kill
+                      // the previous successful copy's cleanup timer.
+                      const epoch = ++sarnegShareClipboardEpoch;
                       addToast(t('sarneg.share.copied'), 'success');
                       window.setTimeout(() => {
                         if (epoch !== sarnegShareClipboardEpoch) return;
