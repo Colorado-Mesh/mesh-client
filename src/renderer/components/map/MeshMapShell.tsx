@@ -5,6 +5,7 @@ import { MapContainer, TileLayer, useMap } from 'react-leaflet';
 
 import { useMapBasemap } from '@/renderer/hooks/useMapBasemap';
 import { MAP_MAX_ZOOM, meshTilesAvailable } from '@/renderer/lib/mapBasemapUtils';
+import { getRadioCapabilities } from '@/renderer/lib/radio/providerFactory';
 import { useInternetWeatherStore } from '@/renderer/stores/internetWeatherStore';
 import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
 import { useMapViewportStore } from '@/renderer/stores/mapViewportStore';
@@ -179,6 +180,7 @@ export function MeshMapShell({
   const tempUnit = weatherTempUnitFromStore(useFahrenheit);
   const windUnit = useInternetWeatherStore((s) => s.windUnit);
   const basemap = useMapBasemap(basemapId);
+  const alertSectorsSupported = !getRadioCapabilities(protocol).hasReticulumDiscoveryMap;
 
   useEffect(() => {
     ensureMapStyles();
@@ -216,10 +218,13 @@ export function MeshMapShell({
           <MeasureControl />
           <TerrainProfileControl />
           <SitePlannerControls protocol={protocol} />
-          <AlertSectorControls
-            monitoredNodeIds={monitoredNodeIds}
-            selectedNodeId={selectedNodeId}
-          />
+          {alertSectorsSupported ? (
+            <AlertSectorControls
+              protocol={protocol}
+              monitoredNodeIds={monitoredNodeIds}
+              selectedNodeId={selectedNodeId}
+            />
+          ) : null}
           {wardriveIdentityId ? (
             <WardriveMapControls identityId={wardriveIdentityId} protocol={protocol} />
           ) : null}
@@ -250,10 +255,12 @@ export function MeshMapShell({
           <WeatherForecastLayer onSenderClick={onForecastSenderClick} />
         ) : null}
         <ImportedOverlaysLayer />
-        {plottedNodePositions.length > 0 ? (
-          <AlertSectorWatcherHost plottedNodes={plottedNodePositions} />
+        {alertSectorsSupported && plottedNodePositions.length > 0 ? (
+          <AlertSectorWatcherHost plottedNodes={plottedNodePositions} protocol={protocol} />
         ) : null}
-        {showAlertSectors ? <AlertSectorsLayer /> : null}
+        {alertSectorsSupported && showAlertSectors ? (
+          <AlertSectorsLayer protocol={protocol} />
+        ) : null}
         {children}
         {showIncidents || crisisMode ? <IncidentMarkersLayer /> : null}
       </MapContainer>

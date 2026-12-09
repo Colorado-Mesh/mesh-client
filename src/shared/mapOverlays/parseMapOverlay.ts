@@ -78,8 +78,10 @@ function asPositionRing(raw: unknown): MapOverlayPosition[] | null {
   return out;
 }
 
-function sanitizeGeometry(raw: unknown): MapOverlayGeometry | null {
-  if (typeof raw !== 'object' || raw === null) return null;
+const MAX_GEOMETRY_DEPTH = 16;
+
+function sanitizeGeometry(raw: unknown, depth = 0): MapOverlayGeometry | null {
+  if (depth > MAX_GEOMETRY_DEPTH || typeof raw !== 'object' || raw === null) return null;
   const g = raw as Record<string, unknown>;
   const type = g.type;
   if (typeof type !== 'string') return null;
@@ -123,7 +125,7 @@ function sanitizeGeometry(raw: unknown): MapOverlayGeometry | null {
       if (!Array.isArray(g.geometries)) return null;
       const geometries: MapOverlayGeometry[] = [];
       for (const child of g.geometries) {
-        const parsed = sanitizeGeometry(child);
+        const parsed = sanitizeGeometry(child, depth + 1);
         if (!parsed) return null;
         geometries.push(parsed);
       }
@@ -201,10 +203,142 @@ function decodeXmlText(raw: string): string {
     .trim();
 }
 
+function unwrapCdata(raw: string): string {
+  return raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
+}
+
+function isTagNameChar(code: number): boolean {
+  return (
+    (code >= 65 && code <= 90) || // A-Z
+    (code >= 97 && code <= 122) || // a-z
+    (code >= 48 && code <= 57) || // 0-9
+    code === 95 || // _
+    code === 45 || // -
+    code === 58 // :
+  );
+}
+
+/**
+ * Linear-time O(N) balanced XML tag block extractor.
+ * Matches tags case-insensitively by local/full name without regex backtracking,
+ * properly handling nested same-named tags (e.g. nested `<MultiGeometry>`).
+ */
+function extractTagBlocks(
+  xml: string,
+  targetTagsLower: ReadonlySet<string>,
+  options: { firstOnly?: boolean; maxDepth?: number } = {},
+): { tag: string; body: string }[] {
+  const { firstOnly = false, maxDepth = MAX_GEOMETRY_DEPTH } = options;
+  const results: { tag: string; body: string }[] = [];
+  const len = xml.length;
+  let pos = 0;
+  let activeTag: string | null = null;
+  let depth = 0;
+  let bodyStart = 0;
+
+  while (pos < len) {
+    const lt = xml.indexOf('<', pos);
+    if (lt < 0) break;
+
+    if (xml.startsWith('<!--', lt)) {
+      const commentEnd = xml.indexOf('-->', lt + 4);
+      if (commentEnd < 0) break;
+      pos = commentEnd + 3;
+      continue;
+    }
+    if (xml.startsWith('<![CDATA[', lt)) {
+      const cdataEnd = xml.indexOf(']]>', lt + 9);
+      if (cdataEnd < 0) break;
+      pos = cdataEnd + 3;
+      continue;
+    }
+
+    const gt = xml.indexOf('>', lt + 1);
+    if (gt < 0) break;
+
+    let nameStart = lt + 1;
+    let isClose = false;
+    if (nameStart < gt && xml.charCodeAt(nameStart) === 47) {
+      // '/'
+      isClose = true;
+      nameStart += 1;
+    }
+
+    let nameEnd = nameStart;
+    while (nameEnd < gt && isTagNameChar(xml.charCodeAt(nameEnd))) {
+      nameEnd += 1;
+    }
+
+    if (nameEnd > nameStart) {
+      const nextChar = nameEnd < gt ? xml.charCodeAt(nameEnd) : 62;
+      // Ensure tag boundary (whitespace, '/', or '>').
+      const validBoundary =
+        nameEnd === gt ||
+        nextChar === 32 ||
+        nextChar === 9 ||
+        nextChar === 10 ||
+        nextChar === 13 ||
+        nextChar === 47;
+      if (validBoundary) {
+        const rawName = xml.slice(nameStart, nameEnd).toLowerCase();
+        const colon = rawName.lastIndexOf(':');
+        const localName = colon >= 0 ? rawName.slice(colon + 1) : rawName;
+        const isSelfClosing = !isClose && gt > nameEnd && xml.charCodeAt(gt - 1) === 47;
+
+        if (activeTag === null) {
+          if (!isClose && !isSelfClosing && targetTagsLower.has(localName)) {
+            activeTag = localName;
+            depth = 1;
+            bodyStart = gt + 1;
+          }
+        } else if (localName === activeTag) {
+          if (isClose) {
+            depth -= 1;
+            if (depth === 0) {
+              results.push({ tag: activeTag, body: xml.slice(bodyStart, lt) });
+              activeTag = null;
+              if (firstOnly) return results;
+            }
+          } else if (!isSelfClosing) {
+            if (depth >= maxDepth) {
+              // Bail out of pathologically deep nesting without stack overflow.
+              activeTag = null;
+              depth = 0;
+            } else {
+              depth += 1;
+            }
+          }
+        }
+      }
+    }
+
+    pos = gt + 1;
+  }
+
+  return results;
+}
+
+const NAME_TAG_SET = new Set(['name']);
+const COORDINATES_TAG_SET = new Set(['coordinates']);
+const MULTI_GEOMETRY_TAG_SET = new Set(['multigeometry']);
+const CHILD_GEOMETRY_TAG_SET = new Set(['point', 'linestring', 'polygon', 'multigeometry']);
+const POINT_TAG_SET = new Set(['point']);
+const LINESTRING_TAG_SET = new Set(['linestring']);
+const POLYGON_TAG_SET = new Set(['polygon']);
+const OUTER_BOUNDARY_TAG_SET = new Set(['outerboundaryis']);
+const INNER_BOUNDARY_TAG_SET = new Set(['innerboundaryis']);
+const LINEAR_RING_TAG_SET = new Set(['linearring']);
+const HREF_TAG_SET = new Set(['href']);
+const PLACEMARK_TAG_SET = new Set(['placemark']);
+
+function firstTagBody(xml: string, tagSet: ReadonlySet<string>): string | null {
+  return extractTagBlocks(xml, tagSet, { firstOnly: true })[0]?.body ?? null;
+}
+
 function firstNameTagText(body: string): string | null {
-  const m = /<name\b[^>]*>([\s\S]*?)<\/name>/i.exec(body);
-  if (!m?.[1]) return null;
-  return decodeXmlText(m[1].replace(/<[^>]+>/g, ' '));
+  const raw = firstTagBody(body, NAME_TAG_SET);
+  if (!raw) return null;
+  return decodeXmlText(unwrapCdata(raw).replace(/<[^>]+>/g, ' '));
 }
 
 function parseCoordinateTuples(text: string): MapOverlayPosition[] {
@@ -243,9 +377,9 @@ function parseCoordinateTuples(text: string): MapOverlayPosition[] {
 }
 
 function coordinatesFromBlock(block: string): MapOverlayPosition[] {
-  const m = /<coordinates\b[^>]*>([\s\S]*?)<\/coordinates>/i.exec(block);
-  if (!m?.[1]) throw new MapOverlayParseError('malformed', 'Missing KML coordinates');
-  return parseCoordinateTuples(decodeXmlText(m[1]));
+  const raw = firstTagBody(block, COORDINATES_TAG_SET);
+  if (!raw) throw new MapOverlayParseError('malformed', 'Missing KML coordinates');
+  return parseCoordinateTuples(decodeXmlText(unwrapCdata(raw)));
 }
 
 function requireIndexed<T>(items: readonly T[], index: number, message: string): T {
@@ -254,15 +388,15 @@ function requireIndexed<T>(items: readonly T[], index: number, message: string):
   return value;
 }
 
-function parseKmlGeometry(block: string): MapOverlayGeometry | null {
+function parseKmlGeometry(block: string, depth = 0): MapOverlayGeometry | null {
+  if (depth > MAX_GEOMETRY_DEPTH) return null;
+
   // MultiGeometry must win before Point/LineString so nested children are not truncated.
-  const multi = /<MultiGeometry\b[^>]*>([\s\S]*?)<\/MultiGeometry>/i.exec(block);
-  if (multi?.[1]) {
+  const multiBody = firstTagBody(block, MULTI_GEOMETRY_TAG_SET);
+  if (multiBody !== null) {
     const geometries: MapOverlayGeometry[] = [];
-    const childRe = /<(Point|LineString|Polygon|MultiGeometry)\b[^>]*>([\s\S]*?)<\/\1>/gi;
-    let child: RegExpExecArray | null;
-    while ((child = childRe.exec(multi[1])) !== null) {
-      const parsed = parseKmlGeometry(child[0]);
+    for (const child of extractTagBlocks(multiBody, CHILD_GEOMETRY_TAG_SET)) {
+      const parsed = parseKmlGeometryByTag(child.tag, child.body, depth + 1);
       if (parsed) geometries.push(parsed);
     }
     if (geometries.length === 0) return null;
@@ -272,37 +406,62 @@ function parseKmlGeometry(block: string): MapOverlayGeometry | null {
     return { type: 'GeometryCollection', geometries };
   }
 
-  const point = /<Point\b[^>]*>([\s\S]*?)<\/Point>/i.exec(block);
-  if (point?.[1]) {
+  const pointBody = firstTagBody(block, POINT_TAG_SET);
+  if (pointBody !== null) {
+    return parseKmlGeometryByTag('point', pointBody, depth);
+  }
+
+  const lineBody = firstTagBody(block, LINESTRING_TAG_SET);
+  if (lineBody !== null) {
+    return parseKmlGeometryByTag('linestring', lineBody, depth);
+  }
+
+  const polygonBody = firstTagBody(block, POLYGON_TAG_SET);
+  if (polygonBody !== null) {
+    return parseKmlGeometryByTag('polygon', polygonBody, depth);
+  }
+
+  return null;
+}
+
+function parseKmlGeometryByTag(
+  tagLower: string,
+  body: string,
+  depth: number,
+): MapOverlayGeometry | null {
+  if (depth > MAX_GEOMETRY_DEPTH) return null;
+  if (tagLower === 'multigeometry') {
+    const geometries: MapOverlayGeometry[] = [];
+    for (const child of extractTagBlocks(body, CHILD_GEOMETRY_TAG_SET)) {
+      const parsed = parseKmlGeometryByTag(child.tag, child.body, depth + 1);
+      if (parsed) geometries.push(parsed);
+    }
+    if (geometries.length === 0) return null;
+    if (geometries.length === 1) {
+      return requireIndexed(geometries, 0, 'Empty MultiGeometry');
+    }
+    return { type: 'GeometryCollection', geometries };
+  }
+  if (tagLower === 'point') {
     return {
       type: 'Point',
-      coordinates: requireIndexed(coordinatesFromBlock(point[1]), 0, 'Empty Point coordinates'),
+      coordinates: requireIndexed(coordinatesFromBlock(body), 0, 'Empty Point coordinates'),
     };
   }
-
-  const line = /<LineString\b[^>]*>([\s\S]*?)<\/LineString>/i.exec(block);
-  if (line?.[1]) {
-    return { type: 'LineString', coordinates: coordinatesFromBlock(line[1]) };
+  if (tagLower === 'linestring') {
+    return { type: 'LineString', coordinates: coordinatesFromBlock(body) };
   }
-
-  const polygon = /<Polygon\b[^>]*>([\s\S]*?)<\/Polygon>/i.exec(block);
-  if (polygon?.[1]) {
-    const outer =
-      /<outerBoundaryIs\b[^>]*>[\s\S]*?<LinearRing\b[^>]*>([\s\S]*?)<\/LinearRing>[\s\S]*?<\/outerBoundaryIs>/i.exec(
-        polygon[1],
-      ) ?? /<LinearRing\b[^>]*>([\s\S]*?)<\/LinearRing>/i.exec(polygon[1]);
-    if (!outer?.[1]) return null;
-    const rings: MapOverlayPosition[][] = [coordinatesFromBlock(outer[1])];
-    const innerRe =
-      /<innerBoundaryIs\b[^>]*>[\s\S]*?<LinearRing\b[^>]*>([\s\S]*?)<\/LinearRing>[\s\S]*?<\/innerBoundaryIs>/gi;
-    let inner: RegExpExecArray | null;
-    while ((inner = innerRe.exec(polygon[1])) !== null) {
-      const ringBody = inner[1];
-      if (typeof ringBody === 'string') rings.push(coordinatesFromBlock(ringBody));
+  if (tagLower === 'polygon') {
+    const outerBoundary = firstTagBody(body, OUTER_BOUNDARY_TAG_SET);
+    const outerRing = firstTagBody(outerBoundary ?? body, LINEAR_RING_TAG_SET);
+    if (outerRing === null) return null;
+    const rings: MapOverlayPosition[][] = [coordinatesFromBlock(outerRing)];
+    for (const inner of extractTagBlocks(body, INNER_BOUNDARY_TAG_SET)) {
+      const ringBody = firstTagBody(inner.body, LINEAR_RING_TAG_SET);
+      if (ringBody !== null) rings.push(coordinatesFromBlock(ringBody));
     }
     return { type: 'Polygon', coordinates: rings };
   }
-
   return null;
 }
 
@@ -310,9 +469,12 @@ function assertNoNetworkKml(text: string): void {
   if (/<NetworkLink\b/i.test(text)) {
     throw new MapOverlayParseError('unsupported', 'NetworkLink is not supported');
   }
-  // Reject remote hrefs (icons, NetworkLink leftovers, etc.) — v1 never fetches http(s).
-  if (/<href\b[^>]*>[\s\S]*?https?:\/\//i.test(text)) {
-    throw new MapOverlayParseError('unsupported', 'network href is not supported');
+  // Reject remote hrefs strictly within individual <href>...</href> tags — never span across
+  // sibling tags (like <description> URLs) and never backtrack quadratically on unclosed tags.
+  for (const href of extractTagBlocks(text, HREF_TAG_SET)) {
+    if (/https?:\/\//i.test(unwrapCdata(href.body))) {
+      throw new MapOverlayParseError('unsupported', 'network href is not supported');
+    }
   }
 }
 
@@ -325,17 +487,10 @@ export function parseKmlToGeoJson(text: string): MapOverlayFeatureCollection {
   assertSafeKmlXml(text);
   assertNoNetworkKml(text);
   const features: MapOverlayFeature[] = [];
-  const placemarkRe = /<Placemark\b[^>]*>[\s\S]*?<\/Placemark>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = placemarkRe.exec(text)) !== null) {
-    const full = match[0];
-    const openEnd = full.indexOf('>');
-    const closeStart = full.lastIndexOf('</');
-    if (openEnd < 0 || closeStart <= openEnd) continue;
-    const body = full.slice(openEnd + 1, closeStart);
-    const geometry = parseKmlGeometry(body);
+  for (const placemark of extractTagBlocks(text, PLACEMARK_TAG_SET)) {
+    const geometry = parseKmlGeometry(placemark.body);
     if (!geometry) continue;
-    const name = firstNameTagText(body);
+    const name = firstNameTagText(placemark.body);
     features.push(
       featureFromGeometry(geometry, name ? { name: sanitizeOverlayName(name, name) } : null),
     );

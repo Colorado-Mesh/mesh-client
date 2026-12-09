@@ -253,7 +253,9 @@ export function computeCuStats24h(samples: CuSample[]): {
 } | null {
   if (samples.length === 0) return null;
   const now = Date.now();
-  const pruned = samples.filter((s) => s.t > now - TWENTY_FOUR_HOURS);
+  const pruned = samples.filter(
+    (s) => Number.isFinite(s.t) && Number.isFinite(s.cu) && s.t > now - TWENTY_FOUR_HOURS,
+  );
   if (pruned.length === 0) return null;
   const sum = pruned.reduce((a, s) => a + s.cu, 0);
   const oldest = pruned.reduce((m, s) => Math.min(m, s.t), pruned[0].t);
@@ -263,6 +265,83 @@ export function computeCuStats24h(samples: CuSample[]): {
     sampleCount: pruned.length,
     spanMs: newest - oldest,
   };
+}
+
+function finiteCounter(v: number | undefined): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+}
+
+function hasConnectedRfStats(node: MeshNode): boolean {
+  return (
+    hasLocalStatsData(node) ||
+    (typeof node.channel_utilization === 'number' && Number.isFinite(node.channel_utilization)) ||
+    node.meshcore_local_stats != null
+  );
+}
+
+/**
+ * Compute baseline-adjusted LocalStats counters for the connected node without coercing
+ * absent (`undefined`) counters to `0`, and reset baselines when counters roll over / reboot.
+ */
+function adjustConnectedNodeLocalStats(
+  node: MeshNode,
+  baselines: Map<number, LocalStatsBaseline>,
+  now: number,
+): {
+  adjustedNode: MeshNode;
+  nextBaseline?: LocalStatsBaseline;
+} {
+  if (!hasLocalStatsData(node)) {
+    return { adjustedNode: node };
+  }
+
+  const rxTotal = finiteCounter(node.num_packets_rx);
+  const rxDupe = finiteCounter(node.num_rx_dupe);
+  const rxBad = finiteCounter(node.num_packets_rx_bad);
+
+  let baselineValue = baselines.get(node.node_id);
+  let nextBaseline: LocalStatsBaseline | undefined;
+
+  if (!baselineValue) {
+    baselineValue = {
+      rxTotal: rxTotal ?? 0,
+      rxDupe: rxDupe ?? 0,
+      rxBad: rxBad ?? 0,
+      capturedAt: now,
+    };
+    nextBaseline = baselineValue;
+  } else {
+    const rolledOver =
+      (rxTotal !== undefined && rxTotal < baselineValue.rxTotal) ||
+      (rxDupe !== undefined && rxDupe < baselineValue.rxDupe) ||
+      (rxBad !== undefined && rxBad < baselineValue.rxBad);
+    if (rolledOver) {
+      baselineValue = {
+        rxTotal: 0,
+        rxDupe: 0,
+        rxBad: 0,
+        capturedAt: now,
+      };
+      nextBaseline = baselineValue;
+    } else if (now - baselineValue.capturedAt > LOCAL_STATS_BASELINE_RESET_MS) {
+      baselineValue = {
+        rxTotal: rxTotal ?? 0,
+        rxDupe: rxDupe ?? 0,
+        rxBad: rxBad ?? 0,
+        capturedAt: now,
+      };
+      nextBaseline = baselineValue;
+    }
+  }
+
+  const adjustedNode: MeshNode = {
+    ...node,
+    num_packets_rx:
+      rxTotal !== undefined ? Math.max(0, rxTotal - baselineValue.rxTotal) : undefined,
+    num_rx_dupe: rxDupe !== undefined ? Math.max(0, rxDupe - baselineValue.rxDupe) : undefined,
+    num_packets_rx_bad: rxBad !== undefined ? Math.max(0, rxBad - baselineValue.rxBad) : undefined,
+  };
+  return { adjustedNode, nextBaseline };
 }
 
 const DIAGNOSTIC_ROWS_STORAGE_KEY = 'mesh-client:diagnosticRowsSnapshot';
@@ -689,7 +768,7 @@ export interface DiagnosticsState {
    */
   distanceOffsetKm: number;
   setDistanceOffsetKm(km: number): void;
-  clearDiagnostics(options?: { preserveForeignLora?: boolean }): void;
+  clearDiagnostics(options?: { preserveForeignLora?: boolean; preserveReticulum?: boolean }): void;
   /** Clear persisted snapshot only (rows unchanged until next analysis). */
   clearDiagnosticRowsSnapshot(): void;
   /** Load MeshCore hop/trace history from database for a node */
@@ -721,7 +800,15 @@ export interface DiagnosticsState {
 const diagnosticsDebounce = {
   incrementalAnalysisTimer: null as ReturnType<typeof setTimeout> | null,
   fullReanalysisTimer: null as ReturnType<typeof setTimeout> | null,
-  pendingAnalyses: new Map<number, { node: MeshNode; homeNode: MeshNode | null }>(),
+  pendingAnalyses: new Map<
+    number,
+    {
+      node: MeshNode;
+      homeNode: MeshNode | null;
+      myNodeNum?: number;
+      capabilities?: ProtocolCapabilities;
+    }
+  >(),
 };
 let diagnosticsReanalysisGeneration = 0;
 
@@ -1093,10 +1180,14 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
 
       // CU history for spike detection (24h rolling)
       const newCuHistory = new Map(state.cuHistory);
-      if (node.channel_utilization != null) {
+      const finiteCu =
+        typeof node.channel_utilization === 'number' && Number.isFinite(node.channel_utilization)
+          ? node.channel_utilization
+          : null;
+      if (finiteCu !== null) {
         const cuExisting = state.cuHistory.get(node.node_id) ?? [];
         const cuPruned = cuExisting.filter((s) => s.t > now - TWENTY_FOUR_HOURS);
-        cuPruned.push({ t: now, cu: node.channel_utilization });
+        cuPruned.push({ t: now, cu: finiteCu });
         if (cuPruned.length > MAX_CU_SAMPLES_PER_NODE) {
           cuPruned.splice(0, cuPruned.length - MAX_CU_SAMPLES_PER_NODE);
         }
@@ -1119,12 +1210,18 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
         [node.node_id],
       );
     });
-    if (node.channel_utilization != null) {
+    if (typeof node.channel_utilization === 'number' && Number.isFinite(node.channel_utilization)) {
       schedulePersistCuHistory(() => get().cuHistory);
     }
 
-    // Buffer this node for debounced analysis
-    diagnosticsDebounce.pendingAnalyses.set(node.node_id, { node, homeNode });
+    // Buffer this node for debounced analysis (keep per-entry myNodeNum/capabilities so later
+    // remote updates cannot clobber a queued connected-node update).
+    diagnosticsDebounce.pendingAnalyses.set(node.node_id, {
+      node,
+      homeNode,
+      myNodeNum,
+      capabilities,
+    });
 
     if (diagnosticsDebounce.incrementalAnalysisTimer)
       clearTimeout(diagnosticsDebounce.incrementalAnalysisTimer);
@@ -1139,7 +1236,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
         const { distanceMultiplier, hopsThreshold } = getEnvParams(s.envMode);
         for (const [
           nodeId,
-          { node: n, homeNode: pendingHome },
+          { node: n, homeNode: pendingHome, capabilities: entryCapabilities },
         ] of diagnosticsDebounce.pendingAnalyses) {
           const hn = homeNodeForDistanceChecks(pendingHome, s.ourPositionReference);
           const history = s.hopHistory.get(nodeId) ?? [];
@@ -1147,7 +1244,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
           const ignoreMqtt = s.ignoreMqttEnabled || s.mqttIgnoredNodes.has(nodeId);
           const noiseData = getNoiseStatsForNode(s.noiseRateStats, nodeId);
           const traceHistory = s.meshcoreTraceHistory.get(nodeId);
-          const tracePathSnrs = traceHistory?.at(-1)?.pathSnrs;
+          const tracePathSnrs = traceHistory?.[0]?.pathSnrs;
           const pathUpdatedTs = s.pathUpdatedTimestamps.get(nodeId);
           const anomaly = analyzeNode(
             n,
@@ -1158,7 +1255,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
             distanceMultiplier,
             s.distanceOffsetKm,
             hopsThreshold,
-            capabilities,
+            entryCapabilities,
             noiseData,
             tracePathSnrs,
             pathUpdatedTs,
@@ -1168,67 +1265,36 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
         }
         let diagnosticRows = replaceRoutingRowsFromMap(s.diagnosticRows, newAnomalies);
         let localStatsBaselines = s.localStatsBaselines;
-        if (myNodeNum != null) {
-          const homeFromPending = diagnosticsDebounce.pendingAnalyses.get(myNodeNum)?.node;
-          if (
-            homeFromPending &&
-            (hasLocalStatsData(homeFromPending) || homeFromPending.channel_utilization != null)
-          ) {
-            const baseline =
-              s.localStatsBaselines.get(myNodeNum) ??
-              (() => {
-                const next = new Map(s.localStatsBaselines);
-                next.set(myNodeNum, {
-                  rxTotal: homeFromPending.num_packets_rx ?? 0,
-                  rxDupe: homeFromPending.num_rx_dupe ?? 0,
-                  rxBad: homeFromPending.num_packets_rx_bad ?? 0,
-                  capturedAt: now,
-                });
-                return {
-                  baseline: next.get(myNodeNum)!,
-                  baselines: next,
-                };
-              })();
-            let baselineValue = 'baseline' in baseline ? baseline.baseline : baseline;
-            let baselinesNext = 'baselines' in baseline ? baseline.baselines : localStatsBaselines;
-            if (now - baselineValue.capturedAt > LOCAL_STATS_BASELINE_RESET_MS) {
-              baselinesNext = new Map(baselinesNext);
-              baselineValue = {
-                rxTotal: homeFromPending.num_packets_rx ?? 0,
-                rxDupe: homeFromPending.num_rx_dupe ?? 0,
-                rxBad: homeFromPending.num_packets_rx_bad ?? 0,
-                capturedAt: now,
-              };
-              baselinesNext.set(myNodeNum, baselineValue);
-            }
-            localStatsBaselines = baselinesNext;
-            const adjustedHomeNode: MeshNode = {
-              ...homeFromPending,
-              num_packets_rx: Math.max(
-                0,
-                (homeFromPending.num_packets_rx ?? 0) - baselineValue.rxTotal,
-              ),
-              num_rx_dupe: Math.max(0, (homeFromPending.num_rx_dupe ?? 0) - baselineValue.rxDupe),
-              num_packets_rx_bad: Math.max(
-                0,
-                (homeFromPending.num_packets_rx_bad ?? 0) - baselineValue.rxBad,
-              ),
-            };
-            const cuStats24h = computeCuStats24h(s.cuHistory.get(myNodeNum) ?? []);
-            const findings = diagnoseConnectedNode(adjustedHomeNode, {
-              cuStats24h: cuStats24h ?? undefined,
-              capabilities,
-            });
-            if (findings.length > 0) {
-              diagnosticRows = replaceRfRowsForNode(diagnosticRows, myNodeNum, findings);
-            } else {
-              diagnosticRows = diagnosticRows.filter(
-                (r) =>
-                  r.kind !== 'rf' ||
-                  r.nodeId !== myNodeNum ||
-                  FOREIGN_LORA_RF_CONDITIONS.has(r.condition),
-              );
-            }
+        for (const [
+          nodeId,
+          { node: pendingNode, myNodeNum: entryMyNodeNum, capabilities: entryCapabilities },
+        ] of diagnosticsDebounce.pendingAnalyses) {
+          if (entryMyNodeNum == null || nodeId !== entryMyNodeNum) continue;
+          if (!hasConnectedRfStats(pendingNode)) continue;
+          const { adjustedNode, nextBaseline } = adjustConnectedNodeLocalStats(
+            pendingNode,
+            localStatsBaselines,
+            now,
+          );
+          if (nextBaseline) {
+            localStatsBaselines = new Map(localStatsBaselines);
+            localStatsBaselines.set(entryMyNodeNum, nextBaseline);
+          }
+          const cuStats24h = computeCuStats24h(s.cuHistory.get(entryMyNodeNum) ?? []);
+          const findings = diagnoseConnectedNode(adjustedNode, {
+            cuStats24h: cuStats24h ?? undefined,
+            capabilities: entryCapabilities,
+          });
+          if (findings.length > 0) {
+            diagnosticRows = replaceRfRowsForNode(diagnosticRows, entryMyNodeNum, findings);
+          } else {
+            diagnosticRows = diagnosticRows.filter(
+              (r) =>
+                r.kind !== 'rf' ||
+                r.nodeId !== entryMyNodeNum ||
+                FOREIGN_LORA_RF_CONDITIONS.has(r.condition) ||
+                isReticulumDiagnosticRow(r),
+            );
           }
         }
         diagnosticRows = pruneDiagnosticRowsByAge(
@@ -1556,61 +1622,9 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
 
       const finishAfterRouting = () => {
         if (generation !== diagnosticsReanalysisGeneration) return;
-        let diagnosticRows = replaceRoutingRowsFromMap(state.diagnosticRows, newAnomalies);
         const preserveRestoredRf = restoredAt != null;
         const selfNode = nodes.get(myNodeNum);
-        if (selfNode && (hasLocalStatsData(selfNode) || selfNode.channel_utilization != null)) {
-          const baseline =
-            state.localStatsBaselines.get(myNodeNum) ??
-            (() => {
-              const next = new Map(state.localStatsBaselines);
-              next.set(myNodeNum, {
-                rxTotal: selfNode.num_packets_rx ?? 0,
-                rxDupe: selfNode.num_rx_dupe ?? 0,
-                rxBad: selfNode.num_packets_rx_bad ?? 0,
-                capturedAt: Date.now(),
-              });
-              set({ localStatsBaselines: next });
-              return next.get(myNodeNum)!;
-            })();
-          let baselineValue = baseline;
-          if (Date.now() - baselineValue.capturedAt > LOCAL_STATS_BASELINE_RESET_MS) {
-            const refreshed = {
-              rxTotal: selfNode.num_packets_rx ?? 0,
-              rxDupe: selfNode.num_rx_dupe ?? 0,
-              rxBad: selfNode.num_packets_rx_bad ?? 0,
-              capturedAt: Date.now(),
-            };
-            baselineValue = refreshed;
-            const nextBaselines = new Map(state.localStatsBaselines);
-            nextBaselines.set(myNodeNum, refreshed);
-            set({ localStatsBaselines: nextBaselines });
-          }
-          const adjustedSelfNode: MeshNode = {
-            ...selfNode,
-            num_packets_rx: Math.max(0, (selfNode.num_packets_rx ?? 0) - baselineValue.rxTotal),
-            num_rx_dupe: Math.max(0, (selfNode.num_rx_dupe ?? 0) - baselineValue.rxDupe),
-            num_packets_rx_bad: Math.max(
-              0,
-              (selfNode.num_packets_rx_bad ?? 0) - baselineValue.rxBad,
-            ),
-          };
-          const cuStats24h = get().getCuStats24h(myNodeNum);
-          const findings = diagnoseConnectedNode(adjustedSelfNode, {
-            cuStats24h: cuStats24h ?? undefined,
-            capabilities,
-          });
-          if (findings.length > 0) {
-            diagnosticRows = replaceRfRowsForNode(diagnosticRows, myNodeNum, findings);
-          } else if (!preserveRestoredRf) {
-            diagnosticRows = diagnosticRows.filter(
-              (r) =>
-                r.kind !== 'rf' ||
-                r.nodeId !== myNodeNum ||
-                FOREIGN_LORA_RF_CONDITIONS.has(r.condition),
-            );
-          }
-        }
+        const remoteRfFindings = new Map<number, ReturnType<typeof diagnoseOtherNode>>();
         runDiagnosticsInChunks(
           remoteEntries,
           DIAGNOSTICS_REANALYSIS_CHUNK_SIZE,
@@ -1620,27 +1634,66 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
               cuStats24h: cuStats24h ?? undefined,
               capabilities,
             });
-            if (findings && findings.length > 0) {
-              diagnosticRows = replaceRfRowsForNode(diagnosticRows, nodeId, findings);
-            } else if (!preserveRestoredRf) {
-              diagnosticRows = diagnosticRows.filter(
-                (r) =>
-                  r.kind !== 'rf' ||
-                  r.nodeId !== nodeId ||
-                  FOREIGN_LORA_RF_CONDITIONS.has(r.condition),
-              );
-            }
+            remoteRfFindings.set(nodeId, findings);
           },
           () => {
             if (generation !== diagnosticsReanalysisGeneration) return;
             const now = Date.now();
-            diagnosticRows = pruneDiagnosticRowsByAge(
-              diagnosticRows,
-              now,
-              loadRoutingDiagnosticMaxAgeMs(),
-              DEFAULT_RF_DIAGNOSTIC_MAX_AGE_MS,
-            );
-            set({ diagnosticRows, diagnosticRowsRestoredAt: null });
+            set((latest) => {
+              let diagnosticRows = replaceRoutingRowsFromMap(latest.diagnosticRows, newAnomalies);
+              let localStatsBaselines = latest.localStatsBaselines;
+              if (selfNode && hasConnectedRfStats(selfNode)) {
+                const { adjustedNode, nextBaseline } = adjustConnectedNodeLocalStats(
+                  selfNode,
+                  localStatsBaselines,
+                  now,
+                );
+                if (nextBaseline) {
+                  localStatsBaselines = new Map(localStatsBaselines);
+                  localStatsBaselines.set(myNodeNum, nextBaseline);
+                }
+                const cuStats24h = computeCuStats24h(latest.cuHistory.get(myNodeNum) ?? []);
+                const findings = diagnoseConnectedNode(adjustedNode, {
+                  cuStats24h: cuStats24h ?? undefined,
+                  capabilities,
+                });
+                if (findings.length > 0) {
+                  diagnosticRows = replaceRfRowsForNode(diagnosticRows, myNodeNum, findings);
+                } else if (!preserveRestoredRf) {
+                  diagnosticRows = diagnosticRows.filter(
+                    (r) =>
+                      r.kind !== 'rf' ||
+                      r.nodeId !== myNodeNum ||
+                      FOREIGN_LORA_RF_CONDITIONS.has(r.condition) ||
+                      isReticulumDiagnosticRow(r),
+                  );
+                }
+              }
+              for (const [nodeId, findings] of remoteRfFindings) {
+                if (findings && findings.length > 0) {
+                  diagnosticRows = replaceRfRowsForNode(diagnosticRows, nodeId, findings);
+                } else if (!preserveRestoredRf) {
+                  diagnosticRows = diagnosticRows.filter(
+                    (r) =>
+                      r.kind !== 'rf' ||
+                      r.nodeId !== nodeId ||
+                      FOREIGN_LORA_RF_CONDITIONS.has(r.condition) ||
+                      isReticulumDiagnosticRow(r),
+                  );
+                }
+              }
+              diagnosticRows = pruneDiagnosticRowsByAge(
+                diagnosticRows,
+                now,
+                loadRoutingDiagnosticMaxAgeMs(),
+                DEFAULT_RF_DIAGNOSTIC_MAX_AGE_MS,
+              );
+              return {
+                diagnosticRows,
+                diagnosticRowsRestoredAt: null,
+                localStatsBaselines,
+              };
+            });
             schedulePersistDiagnosticRows(() => get().diagnosticRows);
           },
         );
@@ -1654,7 +1707,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
           hopHistory: state.hopHistory.get(nodeId) ?? [],
           ignoreMqtt: state.ignoreMqttEnabled || state.mqttIgnoredNodes.has(nodeId),
           noiseStats: getNoiseStatsForNode(state.noiseRateStats, nodeId),
-          tracePathSnrs: state.meshcoreTraceHistory.get(nodeId)?.at(-1)?.pathSnrs,
+          tracePathSnrs: state.meshcoreTraceHistory.get(nodeId)?.[0]?.pathSnrs,
           pathUpdatedTimestamps: state.pathUpdatedTimestamps.get(nodeId),
         }));
 
@@ -1674,7 +1727,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
               hopsThreshold,
               capabilities,
               getNoiseStatsForNode(state.noiseRateStats, nodeId),
-              state.meshcoreTraceHistory.get(nodeId)?.at(-1)?.pathSnrs,
+              state.meshcoreTraceHistory.get(nodeId)?.[0]?.pathSnrs,
               state.pathUpdatedTimestamps.get(nodeId),
             );
             if (anomaly) newAnomalies.set(nodeId, anomaly);
@@ -1826,6 +1879,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
 
   clearDiagnostics(options) {
     const preserveForeignLora = options?.preserveForeignLora === true;
+    const preserveReticulum = options?.preserveReticulum ?? preserveForeignLora;
     // Invalidate in-flight reanalysis so worker/chunked results cannot restore cleared rows.
     diagnosticsReanalysisGeneration += 1;
     if (diagnosticsDebounce.incrementalAnalysisTimer)
@@ -1844,24 +1898,33 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
     }
     rfRowCooldowns.clear();
     noiseRateStatsWritesSinceGlobalPrune = 0;
-    const foreignLoraDetections = preserveForeignLora
-      ? get().foreignLoraDetections
-      : new Map<number, Map<string, ForeignLoraDetection>>();
-    set({
-      diagnosticRows: [],
-      diagnosticRowsRestoredAt: null,
-      hopHistory: new Map(),
-      cuHistory: new Map(),
-      localStatsBaselines: new Map(),
-      packetStats: new Map(),
-      packetCache: new Map(),
-      nodeRedundancy: new Map(),
-      foreignLoraDetections,
-      meshcoreHopHistory: new Map(),
-      meshcoreTraceHistory: new Map(),
-      pathUpdatedTimestamps: new Map(),
-      noiseRateStats: new Map(),
+    let remainingRows: DiagnosticRow[] = [];
+    set((state) => {
+      remainingRows = preserveReticulum
+        ? state.diagnosticRows.filter(isReticulumDiagnosticRow)
+        : [];
+      const foreignLoraDetections = preserveForeignLora
+        ? state.foreignLoraDetections
+        : new Map<number, Map<string, ForeignLoraDetection>>();
+      return {
+        diagnosticRows: remainingRows,
+        diagnosticRowsRestoredAt: null,
+        hopHistory: new Map(),
+        cuHistory: new Map(),
+        localStatsBaselines: new Map(),
+        packetStats: new Map(),
+        packetCache: new Map(),
+        nodeRedundancy: new Map(),
+        foreignLoraDetections,
+        meshcoreHopHistory: new Map(),
+        meshcoreTraceHistory: new Map(),
+        pathUpdatedTimestamps: new Map(),
+        noiseRateStats: new Map(),
+      };
     });
+    if (remainingRows.length > 0) {
+      schedulePersistDiagnosticRows(() => get().diagnosticRows);
+    }
   },
 
   migrateForeignLoraFromZero(toNodeId: number) {

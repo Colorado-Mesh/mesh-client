@@ -366,7 +366,31 @@ describe('normalizeRfRxTimeMs', () => {
     expect(normalizeRfRxTimeMs(1_700_000_000, tip)).toBe(1_700_000_000_000);
   });
 
-  it('leaves millisecond stamps unchanged', () => {
+  it('leaves millisecond stamps unchanged and rejects absurd future ms stamps (MAP-05)', () => {
     expect(normalizeRfRxTimeMs(tip - 5000, tip)).toBe(tip - 5000);
+    expect(normalizeRfRxTimeMs(tip + 365 * 24 * MS_PER_HOUR, tip)).toBe(0);
+  });
+
+  it('falls back to record.timestamp when Meshtastic NeighborInfo lastRxTime is 0 (MAP-05)', () => {
+    const edges = buildMeasuredRfLinkEdges({
+      nodes: new Map([
+        [1, node(1, 40, -105)],
+        [2, node(2, 41, -106)],
+      ]),
+      neighborInfo: new Map([
+        [
+          1,
+          {
+            neighbors: [{ nodeId: 2, snr: 6, lastRxTime: 0 }],
+            timestamp: tip - 60_000,
+          },
+        ],
+      ]),
+      nowMs: tip,
+      maxAgeHours: 1,
+    });
+    expect(edges).toHaveLength(1);
+    expect(edges[0]?.snr).toBe(6);
+    expect(edges[0]?.lastRxTime).toBe(tip - 60_000);
   });
 });

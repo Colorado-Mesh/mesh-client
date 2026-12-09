@@ -18,10 +18,12 @@ import { getTakRadio } from '../../stores/takChannelStore';
 import { getTakRelayPrefs, type TakRelayIdentityPrefs } from '../../stores/takRelayPrefsStore';
 import { isTakSinkActive } from '../../stores/takSinkStore';
 import { errLikeToLogString } from '../errLikeToLogString';
+import { tryParseMecp } from '../mecp/mecpMessages';
 import { normalizeMeshcomCallsign } from '../meshcom/meshcomCallsign';
 import { isMeshcoreDmExcludedHwModel } from '../meshcoreUtils';
 import { resolveReticulumChatLxmfDestination } from '../reticulum/resolveReticulumChatLxmfDest';
 import type { IdentityId, MeshNode } from '../types';
+import { isTakMecpNodeBlocked, isTakNodeBlocked } from './takBlockedSender';
 import { takMecpText } from './takMecpText';
 import { capTakText } from './takReplyText';
 import { isFirstSeen } from './takSeenOnce';
@@ -48,6 +50,7 @@ export function hasOwnLxmfDestination(nodeId: number): boolean {
  */
 export function canTakDirectMessage(node: MeshNode, protocol: MeshProtocol): boolean {
   if (!isTakDmProtocol(protocol) || node.node_id <= 0) return false;
+  if (isTakNodeBlocked(protocol, node.node_id, node.public_key_hex)) return false;
   const identityId = getTakRadio(protocol);
   if (!identityId || node.node_id === getConnection(identityId)?.myNodeNum) return false;
   if (protocol === 'meshtastic') return !isMeshtasticBroadcastNodeNum(node.node_id);
@@ -137,6 +140,8 @@ export function relayDirectMessageToTak(
   }
   const text = msg.text.trim().slice(0, TAK_GEOCHAT_TEXT_MAX_LEN);
   if (!text || msg.nodeId <= 0) return;
+  if (isTakNodeBlocked(protocol, msg.nodeId)) return;
+  if (tryParseMecp(text) && isTakMecpNodeBlocked(protocol, msg.nodeId)) return;
   if (!isFirstCopy(`${protocol}:${msg.nodeId}:${msg.timestampMs}:${text}`, Date.now())) return;
   const senderCallsign =
     msg.senderName.trim().slice(0, TAK_GEOCHAT_CALLSIGN_MAX_LEN) || String(msg.nodeId);
@@ -175,6 +180,7 @@ export function listTakConversationPeers(
   const peers: TakDirectPeer[] = [];
   for (const [nodeId] of [...lastMs].sort((a, b) => b[1] - a[1])) {
     if (peers.length >= TAK_DIRECT_PEERS_MAX) break;
+    if (isTakNodeBlocked('reticulum', nodeId)) continue;
     if (!hasOwnLxmfDestination(nodeId)) continue;
     const node = nodes?.[nodeId];
     const name = node?.longName?.trim() || node?.shortName?.trim() || '';

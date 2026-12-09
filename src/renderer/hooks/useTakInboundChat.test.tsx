@@ -9,6 +9,7 @@ import {
   clearReticulumHashRegistry,
   registerReticulumDestinationHash,
 } from '../lib/reticulum/destHash';
+import { useBlockStore } from '../stores/blockStore';
 import { setConnection, useConnectionStore } from '../stores/connectionStore';
 import { useIncidentStore } from '../stores/incidentStore';
 import { useMecpBlockStore } from '../stores/mecpBlockStore';
@@ -540,5 +541,67 @@ describe('useTakInboundChat', () => {
       useMecpBlockStore.setState({ blocked: {} });
       useTakRelayPrefsStore.setState({ mecpAlarm: false });
     }
+  });
+
+  it('cancels ATAK MAYDAY alarm when sender is fully blocked in blockStore (CHAT-04 / S18)', async () => {
+    const incident: EmergencyIncident = {
+      id: 'mecp-fullblock',
+      protocol: 'meshcore',
+      protocolsSeen: ['meshcore'],
+      severity: 0,
+      codes: ['M01'],
+      freetext: '',
+      senderId: '1',
+      senderName: 'Alice',
+      channel: '0',
+      receivedAt: 1_800_000_000_000,
+      lastSeenAt: 1_800_000_000_000,
+      lat: 39.7,
+      lon: -105.1,
+      coordsSource: 'message',
+      messageIds: [],
+      ackCount: 0,
+      ackPeerIds: [],
+      beaconActive: false,
+      beaconAcked: false,
+      isDrill: false,
+      status: 'open',
+    };
+    const alarmNames = () => setIncidentMarkers().mock.lastCall?.[0].map((m) => m.alarm);
+    useIncidentStore.setState({ incidents: { [incident.id]: incident } });
+    useTakRelayPrefsStore.setState({ mecpAlarm: true });
+    try {
+      mount();
+      await act(async () => {
+        useTakSinkStore.setState({ active: true });
+        await Promise.resolve();
+      });
+      expect(alarmNames()).toEqual(['Alice']);
+      act(() => {
+        useBlockStore.setState({
+          byProtocol: {
+            meshcore: { identityId: 'lora', hashes: new Set(['1']), entries: [], loaded: true },
+          },
+        });
+      });
+      expect(alarmNames()).toEqual([undefined]);
+    } finally {
+      useBlockStore.setState({ byProtocol: {} });
+      useIncidentStore.setState({ incidents: {} });
+      useTakRelayPrefsStore.setState({ mecpAlarm: false });
+    }
+  });
+
+  it('clears stale identity channels from takChannelStore on radio identity switch (MAP-17)', () => {
+    mount();
+    expect(getTakChannels('mc')).toHaveLength(2);
+    act(() => {
+      rerender?.({
+        meshcore: { identityId: 'mc-2', channels: [MESHCORE_CHANNELS[0]] },
+        meshtastic: { identityId: null, channelConfigs: [] },
+      });
+    });
+    expect(getTakChannels('mc')).toEqual([]);
+    expect(getTakChannels('mc-2')).toHaveLength(1);
   });
 });

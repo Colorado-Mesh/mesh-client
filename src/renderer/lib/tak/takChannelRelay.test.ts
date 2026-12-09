@@ -3,14 +3,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MESHTASTIC_BROADCAST_NODE_NUM } from '@/shared/nodeNameUtils';
 import { TAK_GEOCHAT_TEXT_MAX_LEN } from '@/shared/tak-types';
 
+import { useBlockStore } from '../../stores/blockStore';
 import { setConnection, useConnectionStore } from '../../stores/connectionStore';
+import { useMecpBlockStore } from '../../stores/mecpBlockStore';
 import { upsertMessage, useMessageStore } from '../../stores/messageStore';
 import { useNodeStore } from '../../stores/nodeStore';
 import { setTakChannels, setTakRadio, useTakChannelStore } from '../../stores/takChannelStore';
 import { useTakRelayPrefsStore } from '../../stores/takRelayPrefsStore';
 import { setTakSinkActive } from '../../stores/takSinkStore';
 import type { ChatMessage } from '../types';
-import { relayMeshtasticChatToTak, resetTakRelayedChannelLines } from './takChannelRelay';
+import {
+  relayMeshcoreChannelToTak,
+  relayMeshtasticChatToTak,
+  resetTakRelayedChannelLines,
+} from './takChannelRelay';
 import { resetTakRelayedDirectMessages } from './takDirectMessages';
 import { rememberTakSend, resetTakEchoForTests } from './takEchoGuard';
 
@@ -297,6 +303,114 @@ describe('relayMeshtasticChatToTak', () => {
   it('does nothing without an active TAK sink', () => {
     setTakSinkActive(false);
     relayMeshtasticChatToTak(ID, chat());
+    expect(pushChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('suppresses Meshtastic channel messages from fully blocked or MECP-blocked senders (MAP-16 / CHAT-04)', () => {
+    useBlockStore.setState({
+      byProtocol: {
+        meshtastic: {
+          identityId: 'lora',
+          hashes: new Set([String(SENDER)]),
+          entries: [],
+          loaded: true,
+        },
+      },
+    });
+    try {
+      relayMeshtasticChatToTak(ID, chat());
+      expect(pushChatMessage).not.toHaveBeenCalled();
+    } finally {
+      useBlockStore.setState({ byProtocol: {} });
+    }
+
+    useMecpBlockStore.getState().block('meshtastic', String(SENDER), 'Bob');
+    try {
+      relayMeshtasticChatToTak(ID, chat({ payload: 'MECP/0/M01 2pax 39.7392,-104.9903' }));
+      expect(pushChatMessage).not.toHaveBeenCalled();
+    } finally {
+      useMecpBlockStore.setState({ blocked: {} });
+    }
+  });
+});
+
+describe('relayMeshcoreChannelToTak echo & block guards (MAP-16 / MAP-18 / CHAT-04)', () => {
+  const MC_ID = 'tak-channel-relay-meshcore';
+  const MC_KEY = '1122334455667788';
+  const pushChatMessage = vi.fn().mockResolvedValue(undefined);
+
+  beforeEach(() => {
+    vi.spyOn(window.electronAPI.tak, 'pushChatMessage').mockImplementation(pushChatMessage);
+    pushChatMessage.mockClear();
+    resetTakRelayedChannelLines();
+    resetTakEchoForTests();
+    useBlockStore.setState({ byProtocol: {} });
+    useMecpBlockStore.setState({ blocked: {} });
+    useConnectionStore.setState({ connections: {} });
+    useNodeStore.setState({ nodes: {} });
+    useTakRelayPrefsStore.setState({ byIdentity: {} });
+    useTakChannelStore.setState({ channelsByIdentity: {}, radioByProtocol: {} });
+    setTakChannels(MC_ID, [
+      { protocol: 'meshcore', index: 0, key: MC_KEY, name: 'Public', atakName: '#MC Public' },
+    ]);
+    useTakRelayPrefsStore.getState().setChannelMode(MC_ID, 'selected');
+    useTakRelayPrefsStore.getState().setChatChannel(MC_ID, MC_KEY, true);
+    setTakSinkActive(true);
+  });
+
+  afterEach(() => {
+    setTakSinkActive(false);
+    useBlockStore.setState({ byProtocol: {} });
+    useMecpBlockStore.setState({ blocked: {} });
+    useConnectionStore.setState({ connections: {} });
+    useNodeStore.setState({ nodes: {} });
+    useTakRelayPrefsStore.setState({ byIdentity: {} });
+    useTakChannelStore.setState({ channelsByIdentity: {}, radioByProtocol: {} });
+    vi.restoreAllMocks();
+  });
+
+  it('drops MeshCore @[Name] reply echoes sent from ATAK even when fromOther is true (MAP-18)', () => {
+    rememberTakSend(MC_ID, 0, '@[Alice] [TAK1] hello');
+    relayMeshcoreChannelToTak(MC_ID, {
+      channelIndex: 0,
+      senderName: 'MyRadio',
+      text: '[TAK1] hello',
+      wireText: 'MyRadio: @[Alice] [TAK1] hello',
+      reply: { reaction: false, to: 'Alice' },
+      timestampMs: NOW,
+      fromOther: true,
+    });
+    expect(pushChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('drops MeshCore MQTT stub-ID echoes of plain and callsign-off ATAK sends (MAP-18)', () => {
+    setConnection(MC_ID, { myNodeNum: 0x11223344 });
+    useNodeStore.setState({
+      nodes: { [MC_ID]: { [0x11223344]: { nodeId: 0x11223344, longName: 'MyRadio' } } },
+    });
+    rememberTakSend(MC_ID, 0, '!ping');
+    relayMeshcoreChannelToTak(MC_ID, {
+      channelIndex: 0,
+      senderId: 0xa1234567,
+      senderName: 'MyRadio',
+      text: '!ping',
+      wireText: 'MyRadio: !ping',
+      timestampMs: NOW,
+      fromOther: true,
+    });
+    expect(pushChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('suppresses MeshCore MECP reports from MECP-blocked senders (CHAT-04)', () => {
+    useMecpBlockStore.getState().block('meshcore', '42', 'Spammer');
+    relayMeshcoreChannelToTak(MC_ID, {
+      channelIndex: 0,
+      senderId: 42,
+      senderName: 'Spammer',
+      text: 'MECP/0/M01 2pax',
+      timestampMs: NOW,
+      fromOther: true,
+    });
     expect(pushChatMessage).not.toHaveBeenCalled();
   });
 });

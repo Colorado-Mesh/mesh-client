@@ -159,7 +159,7 @@ export default function MessageStatsCharts({ messages }: MessageStatsChartsProps
             margin={{ top: 4, right: 12, left: 0, bottom: 0 }}
           >
             <XAxis type="number" tick={tick} allowDecimals={false} />
-            <YAxis type="category" dataKey="name" width={120} tick={tick} reversed />
+            <YAxis type="category" dataKey="name" width={120} tick={tick} />
             <Tooltip
               {...tooltip}
               formatter={(value) => [value as number, t('charts.messageCount')]}

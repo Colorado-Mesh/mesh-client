@@ -1,10 +1,11 @@
-import { generateKeyPair, randomBytes } from 'node:crypto';
+import { generateKeyPair, randomBytes, X509Certificate } from 'node:crypto';
 
 import { app } from 'electron';
 import fs from 'fs';
 import * as forge from 'node-forge';
 
 import { joinUnderRoot } from '../../shared/pathUnderRoot';
+import { MS_PER_HOUR } from '../../shared/timeConstants';
 import { sanitizeLogMessage } from '../sanitize-log-message';
 
 export interface CertBundle {
@@ -101,6 +102,34 @@ function generateKeyPairAsync(): Promise<forge.pki.rsa.KeyPair> {
   });
 }
 
+/**
+ * Generate a positive non-zero 8-byte ASN.1 DER serial number hex string (RFC 5280 §4.1.2.2).
+ * Clears the MSB of byte 0 so node-forge never encodes a negative two's-complement INTEGER.
+ */
+export function generatePositiveSerialHex(): string {
+  const bytes = randomBytes(8);
+  bytes[0] = bytes[0] & 0x7f || 0x01;
+  return bytes.toString('hex');
+}
+
+function certBundleIsValid(bundle: CertBundle, nowMs = Date.now()): boolean {
+  try {
+    for (const pem of [bundle.caCert, bundle.serverCert, bundle.clientCert]) {
+      const x509 = new X509Certificate(pem);
+      const notAfterMs = Date.parse(x509.validTo);
+      if (!Number.isFinite(notAfterMs) || notAfterMs <= nowMs) return false;
+      if (x509.serialNumber.startsWith('-') || /^0+$/.test(x509.serialNumber)) return false;
+    }
+    return true;
+  } catch (e: unknown) {
+    console.debug(
+      '[main/tak/certificate-manager] catch:',
+      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+    );
+    return false;
+  }
+}
+
 function buildCert(
   subject: forge.pki.CertificateField[],
   issuer: forge.pki.CertificateField[],
@@ -112,9 +141,11 @@ function buildCert(
 ): forge.pki.Certificate {
   const cert = forge.pki.createCertificate();
   cert.publicKey = publicKey;
-  cert.serialNumber = randomBytes(8).toString('hex');
-  cert.validity.notBefore = new Date();
-  cert.validity.notAfter = new Date();
+  cert.serialNumber = generatePositiveSerialHex();
+  const nowMs = Date.now();
+  // Backdate notBefore by 1h to tolerate minor EUD clock skew.
+  cert.validity.notBefore = new Date(nowMs - MS_PER_HOUR);
+  cert.validity.notAfter = new Date(nowMs);
   cert.validity.notAfter.setFullYear(cert.validity.notAfter.getFullYear() + validityYears);
   cert.setSubject(subject);
   cert.setIssuer(issuer);
@@ -349,14 +380,14 @@ export async function loadOrGenerateCerts(identity: TakServerIdentity): Promise<
   const allExist = Object.values(paths).every((p) => fs.existsSync(p));
   if (allExist) {
     const bundle = readBundle(paths);
-    if (serverCertMatchesIdentity(bundle.serverCert, resolved)) {
+    if (serverCertMatchesIdentity(bundle.serverCert, resolved) && certBundleIsValid(bundle)) {
       // Upgrade path: keys written before owner-only modes stay on disk until identity changes.
       ensureCertsDir(certsDir);
       tightenPrivateKeys(paths);
       return bundle;
     }
     console.debug(
-      '[TAK] On-disk server certificate identity mismatch; regenerating for current LAN IP / server name',
+      '[TAK] On-disk certificate bundle mismatched, expired, or invalid; regenerating for current LAN IP / server name',
     );
     return regenerateCerts(resolved);
   }

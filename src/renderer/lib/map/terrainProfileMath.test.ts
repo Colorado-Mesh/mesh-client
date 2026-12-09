@@ -73,9 +73,9 @@ describe('computeTerrainClearance', () => {
       distancesM: [0, 5000, 10000],
       elevationsM: [100, 100, 100],
       frequencyMhz: 915,
-      // Mid-path first Fresnel radius ≈ 14 m on a 10 km 915 MHz link.
-      antennaHeightStartM: 20,
-      antennaHeightEndM: 20,
+      // Mid-path first Fresnel radius ≈ 28.6 m + ~1.5 m earth bulge on a 10 km 915 MHz link.
+      antennaHeightStartM: 35,
+      antennaHeightEndM: 35,
     });
     expect(result.clearance).toBe('clear');
     expect(result.minClearanceM).toBeGreaterThan(0);

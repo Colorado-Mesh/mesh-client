@@ -32,6 +32,15 @@ describe('fresnelRadiusM', () => {
     const quarter = fresnelRadiusM(915, 250, 1000);
     expect(mid).toBeGreaterThan(quarter);
   });
+
+  it('computes exact 1st Fresnel zone radius sqrt(lambda * d1 * d2 / D) across bands (MAP-07)', () => {
+    // 10 km path midpoint: r1 = sqrt(lambda * 2500)
+    expect(fresnelRadiusM(915, 5000, 10_000)).toBeCloseTo(28.62, 1);
+    expect(fresnelRadiusM(868, 5000, 10_000)).toBeCloseTo(29.38, 1);
+    expect(fresnelRadiusM(433, 5000, 10_000)).toBeCloseTo(41.6, 1);
+    // Asymmetric offset (2 km / 8 km on 10 km path @ 915 MHz): sqrt(0.327642 * 1600) ≈ 22.90 m
+    expect(fresnelRadiusM(915, 2000, 10_000)).toBeCloseTo(22.9, 1);
+  });
 });
 
 describe('earthBulgeM', () => {

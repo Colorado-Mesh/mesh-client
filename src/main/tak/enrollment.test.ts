@@ -150,7 +150,7 @@ describe('TAK certificate enrollment over loopback HTTPS', () => {
         password: 'secret',
         verifyServer: true,
       }),
-    ).rejects.toThrow(/not trusted/);
+    ).rejects.toThrow(/not trusted|certificate signature failure|unable to verify/i);
   });
 
   it('enrolls when the server certificate CN does not match the dialed host and a mismatch is allowed', async () => {
@@ -170,6 +170,22 @@ describe('TAK certificate enrollment over loopback HTTPS', () => {
     const creds = await enrollTakClientCertificate({ ...request, allowNameMismatch: true });
     expect(seen.clientUid).toBe('mesh-client-kd0abc');
     expect(new X509Certificate(creds.cert ?? '').subject).toContain('CN=kd0abc');
+  });
+
+  it('rejects a server signed by a different CA even when allowNameMismatch is true (MAP-01)', async () => {
+    const { port } = await startEnrollmentServer();
+    const roguePki = createTakTestPki();
+    await expect(
+      enrollTakClientCertificate({
+        host: '127.0.0.1',
+        port,
+        username: 'kd0abc',
+        password: 'secret',
+        verifyServer: true,
+        allowNameMismatch: true,
+        trustedCa: roguePki.ca.certPem,
+      }),
+    ).rejects.toThrow(/not trusted|certificate signature failure|unable to verify/i);
   });
 });
 
@@ -224,8 +240,33 @@ describe('enrollment request options', () => {
       const options = http.mock.calls[0]?.[0];
       expect(options?.rejectUnauthorized).toBe(verifyServer);
       expect(options?.checkServerIdentity !== undefined).toBe(skipped);
+      if (skipped) {
+        // MAP-01: When checkServerIdentity is disabled, trust MUST be pinned exclusively to trustedCa.
+        expect(options?.ca).toBe(pki.ca.certPem);
+      }
     },
   );
+
+  it('refuses to disable checkServerIdentity when trustedCa is whitespace-only (MAP-01)', async () => {
+    const http = vi.fn<TakEnrollmentHttp>(() => Promise.resolve({ status: 403, body: '' }));
+    await expect(
+      enrollTakClientCertificate(
+        {
+          host: 'tak.example.org',
+          port: 8446,
+          username: 'u',
+          password: 'p',
+          verifyServer: true,
+          allowNameMismatch: true,
+          trustedCa: '   ',
+        },
+        http,
+      ),
+    ).rejects.toThrow(/rejected the username/);
+    const options = http.mock.calls[0]?.[0];
+    expect(options?.checkServerIdentity).toBeUndefined();
+    expect(options?.ca).toBeUndefined();
+  });
 
   it.each([
     [404, 'does not offer certificate enrollment'],

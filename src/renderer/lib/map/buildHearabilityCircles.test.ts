@@ -5,6 +5,7 @@ import { MS_PER_HOUR } from '@/shared/timeConstants';
 
 import {
   buildHearabilityCircles,
+  collectLocalRxHearabilityObservations,
   HEARABILITY_MAX_RADIUS_M,
   HEARABILITY_MIN_RADIUS_M,
   hearabilityRadiusM,
@@ -54,5 +55,59 @@ describe('buildHearabilityCircles', () => {
     expect(hearabilityRadiusM(0)).toBe(HEARABILITY_MIN_RADIUS_M);
     expect(hearabilityRadiusM(10_000)).toBeLessThanOrEqual(HEARABILITY_MAX_RADIUS_M);
     expect(hearabilityRssiToColor(null)).toBe('rgb(107,114,128)');
+  });
+
+  it('excludes Meshtastic isLocal echoes, self packets, and unknown hopsAway from local-RX hearability (MAP-06)', () => {
+    const obs = collectLocalRxHearabilityObservations({
+      myNodeNum: 100,
+      meshtasticPackets: [
+        // Local TX echo — must be excluded
+        {
+          ts: now,
+          raw: new Uint8Array(),
+          portLabel: 'TEXT_MESSAGE_APP',
+          viaMqtt: false,
+          fromNodeId: 200,
+          isLocal: true,
+          hopsAway: 0,
+          rssi: 0,
+          snr: 0,
+        },
+        // Unknown hopsAway (legacy/relayed without hopStart) — must be excluded
+        {
+          ts: now,
+          raw: new Uint8Array(),
+          portLabel: 'POSITION_APP',
+          viaMqtt: false,
+          fromNodeId: 201,
+          hopsAway: undefined,
+          rssi: -95,
+          snr: 4,
+        },
+        // Self node packet — must be excluded
+        {
+          ts: now,
+          raw: new Uint8Array(),
+          portLabel: 'NODEINFO_APP',
+          viaMqtt: false,
+          fromNodeId: 100,
+          hopsAway: 0,
+          rssi: -60,
+          snr: 10,
+        },
+        // Verified direct 0-hop RF packet — must be included
+        {
+          ts: now,
+          raw: new Uint8Array(),
+          portLabel: 'TELEMETRY_APP',
+          viaMqtt: false,
+          fromNodeId: 202,
+          hopsAway: 0,
+          rssi: -88,
+          snr: 6.5,
+        },
+      ],
+    });
+    expect(obs).toEqual([{ nodeId: 202, ts: now, rssi: -88, snr: 6.5 }]);
   });
 });

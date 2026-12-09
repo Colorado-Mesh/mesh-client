@@ -218,15 +218,13 @@ export function isForeignLoraLogCandidate(message: string): boolean {
 }
 
 function parseOptionalFloatPrefix(text: string): number | undefined {
-  const intMatch = /^(-?\d+)/.exec(text);
-  if (!intMatch) return undefined;
-  let value = Number(intMatch[1]);
-  const rest = text.slice(intMatch[0].length);
-  const fracMatch = /^\.(\d+)/.exec(rest);
-  if (fracMatch) {
-    value += Number(`0.${fracMatch[1]}`);
-  }
-  return value;
+  if (!text) return undefined;
+  const firstDigitIdx = text.charCodeAt(0) === 45 ? 1 : 0;
+  if (firstDigitIdx >= text.length) return undefined;
+  const digitCode = text.charCodeAt(firstDigitIdx);
+  if (digitCode < 48 || digitCode > 57) return undefined;
+  const value = Number.parseFloat(text);
+  return Number.isFinite(value) ? value : undefined;
 }
 
 /** Extract RSSI and SNR from a Meshtastic device log message. */

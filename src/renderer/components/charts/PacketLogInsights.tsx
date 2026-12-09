@@ -33,11 +33,11 @@ export function PacketLogInsights({ packets }: PacketLogInsightsProps) {
   const { theme, tooltip, tick } = useChartTheme();
 
   const rateData = useMemo(() => {
-    const buckets = bucketByTime(
-      packets.map((p) => ({ t: p.t })),
-      'minute',
-    );
-    return buckets.slice(-60).map((b) => ({
+    const validPoints = packets
+      .filter((p) => Number.isFinite(p.t) && p.t > 0)
+      .map((p) => ({ t: p.t }));
+    const buckets = bucketByTime(validPoints, 'minute', 60);
+    return buckets.map((b) => ({
       t: b.t,
       count: b.count,
       label: formatDisplayTime(b.t, { use24Hour }),

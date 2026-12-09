@@ -56,6 +56,15 @@ describe('detectCuSpike', () => {
     expect(f).not.toBeNull();
     expect(f!.condition).toBe('Channel Utilization Spike');
   });
+
+  it('returns null for NaN or Infinity CU inputs', () => {
+    const valid = { average: 10, sampleCount: 20, spanMs: 60 * 60 * 1000 };
+    expect(detectCuSpike(Number.NaN, valid, 1)).toBeNull();
+    expect(detectCuSpike(Number.POSITIVE_INFINITY, valid, 1)).toBeNull();
+    expect(detectCuSpike(50, { ...valid, average: Number.NaN }, 1)).toBeNull();
+    expect(detectCuSpike(50, { ...valid, sampleCount: Number.NaN }, 1)).toBeNull();
+    expect(detectCuSpike(50, { ...valid, spanMs: Number.NaN }, 1)).toBeNull();
+  });
 });
 
 describe('diagnoseConnectedNode Hidden Terminal', () => {
@@ -322,5 +331,41 @@ describe('diagnoseConnectedNode — MeshCore stats', () => {
     });
     const findings = diagnoseConnectedNode(node);
     expect(findings.some((f) => f.condition === 'High Companion TX Queue')).toBe(false);
+  });
+
+  it('does not false-fire Elevated Noise Floor on firmware default 0 sentinel or non-finite values', () => {
+    for (const noiseFloor of [0, 5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const node = baseNode({
+        meshcore_local_stats: {
+          batteryMilliVolts: 0,
+          uptimeSecs: 0,
+          queueLen: 0,
+          noiseFloor,
+          lastRssi: 0,
+          lastSnr: 0,
+          txAirSecs: 0,
+          rxAirSecs: 0,
+          recv: 0,
+          sent: 0,
+          nSentFlood: 0,
+          nSentDirect: 0,
+          nRecvFlood: 0,
+          nRecvDirect: 0,
+        },
+      });
+      const findings = diagnoseConnectedNode(node);
+      expect(findings.some((f) => f.condition === 'Elevated Noise Floor')).toBe(false);
+    }
+  });
+
+  it('ignores non-finite telemetry fields in diagnoseConnectedNode and diagnoseOtherNode', () => {
+    const node = baseNode({
+      channel_utilization: Number.NaN,
+      air_util_tx: Number.NaN,
+      snr: Number.NaN,
+      hops_away: 0,
+    });
+    expect(diagnoseConnectedNode(node)).toEqual([]);
+    expect(diagnoseOtherNode(node)).toBeNull();
   });
 });

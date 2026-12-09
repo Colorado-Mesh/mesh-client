@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 import type { ReticulumRmapDiscoveredWireRow } from '@/shared/reticulum-types';
 
+import { useBlockStore } from '../stores/blockStore';
+import { clearReticulumHashRegistry, registerReticulumDestinationHash } from './reticulum/destHash';
 import {
   collectTakNodeUpdates,
   meshNodeToTakUpdate,
@@ -214,6 +217,43 @@ describe('collectTakNodeUpdates', () => {
     );
     expect(updates).toEqual([]);
   });
+
+  it.each([...REGISTERED_MESH_PROTOCOLS])(
+    'excludes blocked %s nodes from TAK node updates (MAP-16)',
+    (protocol) => {
+      clearReticulumHashRegistry();
+      const lxmf = 'ab'.repeat(16);
+      if (protocol === 'reticulum') {
+        registerReticulumDestinationHash(100, lxmf);
+      }
+      useBlockStore.setState({
+        byProtocol: {
+          [protocol]: {
+            identityId: 'id',
+            hashes: new Set([protocol === 'reticulum' ? lxmf : '100']),
+            entries: [],
+            loaded: true,
+          },
+        },
+      });
+      try {
+        const updates = collectTakNodeUpdates(
+          sources({
+            nodesByProtocol: {
+              meshtastic: new Map(protocol === 'meshtastic' ? [[100, node({ node_id: 100 })]] : []),
+              meshcore: new Map(protocol === 'meshcore' ? [[100, node({ node_id: 100 })]] : []),
+              reticulum: new Map(protocol === 'reticulum' ? [[100, node({ node_id: 100 })]] : []),
+              meshcom: new Map(protocol === 'meshcom' ? [[100, node({ node_id: 100 })]] : []),
+            },
+          }),
+        );
+        expect(updates).toEqual([]);
+      } finally {
+        useBlockStore.setState({ byProtocol: {} });
+        clearReticulumHashRegistry();
+      }
+    },
+  );
 });
 
 describe('trackerFixToTakUpdate', () => {

@@ -21,12 +21,15 @@ import MarkerClusterGroup from 'react-leaflet-cluster';
 
 import { MAPS_DOCS_URL } from '@/shared/docsSite';
 import { MESHCOM_MESHMAP_URL } from '@/shared/meshcomConstants';
+import { normalizeLon } from '@/shared/offlineMaps/tileMath';
 
 import type { LocationFilter } from '../App';
 import { useMapBasemap } from '../hooks/useMapBasemap';
 import {
   formatCoordPair,
+  isDisplayableCoord,
   latestPositionHistoryPoint,
+  nodeHasDisplayablePosition,
   resolveNodeMapPosition,
 } from '../lib/coordUtils';
 import { setDebugSnapshotUiContext } from '../lib/debugSnapshotUiContext';
@@ -40,7 +43,10 @@ import { escapeSvgAttr } from '../lib/escapeSvg';
 import type { OurPosition } from '../lib/gpsSource';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { homeCoordsForDistanceFilter } from '../lib/locationTrust';
-import type { HearabilityObservation } from '../lib/map/buildHearabilityCircles';
+import {
+  collectLocalRxHearabilityObservations,
+  type HearabilityObservation,
+} from '../lib/map/buildHearabilityCircles';
 import type { MeshCoreNeighborResultLike } from '../lib/map/buildMeasuredRfLinkEdges';
 import { isMapChromeClick } from '../lib/map/isMapChromeClick';
 import {
@@ -83,7 +89,7 @@ import { MeasuredRfLinksLayer } from './map/MeasuredRfLinksLayer';
 import { MeshMapShell } from './map/MeshMapShell';
 import { TakContactsLayer } from './map/takContactsLayer';
 import { WatchedNodesGlanceChrome } from './map/WatchedNodesGlanceChrome';
-import { WaypointEditorDialog } from './map/WaypointEditorDialog';
+import { isValidWaypointBoundingBox, WaypointEditorDialog } from './map/WaypointEditorDialog';
 import { useToast } from './Toast';
 import { buttonClassName } from './ui/Button';
 import { DocsSiteLink } from './ui/DocsSiteLink';
@@ -102,7 +108,7 @@ function MapWaypointCreateHandler({
       if (!enabled) return;
       if (isMapChromeClick(e.originalEvent)) return;
       e.originalEvent.preventDefault();
-      onCreate(e.latlng.lat, e.latlng.lng);
+      onCreate(e.latlng.lat, normalizeLon(e.latlng.lng));
     },
   });
   return null;
@@ -587,7 +593,7 @@ function LoRaMapLayerRows({
         onChange={setShowMeasuredRfLinks}
         title={t('mapPanel.layerMeasuredRfLinksHint')}
       />
-      {showMeasuredRfLinks ? (
+      {showMeasuredRfLinks || showBusyPaths || showWhoCanHearMe ? (
         <select
           aria-label={t('mapPanel.measuredRfAgeAria')}
           title={t('mapPanel.measuredRfAgeHint')}
@@ -971,14 +977,10 @@ function OverviewMapPanel({
     const paths = getWeightedPaths(pathRecords);
 
     const homeNodeForRoute = myNodeNum ? nodes.get(myNodeNum) : undefined;
-    const hasHomeGps =
-      homeNodeForRoute?.latitude != null &&
-      homeNodeForRoute?.longitude != null &&
-      (Math.abs(homeNodeForRoute.latitude) > 0.0001 ||
-        Math.abs(homeNodeForRoute.longitude) > 0.0001);
+    const hasHomeGps = homeNodeForRoute != null && nodeHasDisplayablePosition(homeNodeForRoute);
     const fromPos: [number, number] | null = hasHomeGps
       ? [homeNodeForRoute.latitude!, homeNodeForRoute.longitude!]
-      : ourPosition
+      : ourPosition && isDisplayableCoord(ourPosition.lat, ourPosition.lon)
         ? [ourPosition.lat, ourPosition.lon]
         : null;
 
@@ -988,8 +990,8 @@ function OverviewMapPanel({
 
     const validPaths = paths.flatMap((p) => {
       const toNode = nodes.get(p.nodeId);
-      if (!toNode?.latitude || !toNode?.longitude) return [];
-      return [{ ...p, fromPos, toPos: [toNode.latitude, toNode.longitude] as [number, number] }];
+      if (!toNode || !nodeHasDisplayablePosition(toNode)) return [];
+      return [{ ...p, fromPos, toPos: [toNode.latitude!, toNode.longitude!] as [number, number] }];
     });
 
     if (validPaths.length > 0) {
@@ -1343,34 +1345,17 @@ function OverviewMapPanel({
     return out;
   }, [meshcorePackets, meshtasticPackets, meshcomPackets]);
 
-  // Verified local-RX only: exclude MQTT / relayed captures from hearability RSSI/SNR.
-  const hearabilityObservations = useMemo((): HearabilityObservation[] => {
-    const out: HearabilityObservation[] = [];
-    for (const p of meshcorePackets ?? []) {
-      if (p.fromNodeId == null) continue;
-      if (p.source === 'mqtt') continue;
-      if (p.hopCount !== 0) continue;
-      out.push({ nodeId: p.fromNodeId, ts: p.ts, rssi: p.rssi, snr: p.snr });
-    }
-    for (const p of meshtasticPackets ?? []) {
-      if (p.fromNodeId == null) continue;
-      if (p.viaMqtt) continue;
-      if (p.hopsAway != null && p.hopsAway !== 0) continue;
-      out.push({ nodeId: p.fromNodeId, ts: p.ts, rssi: p.rssi, snr: p.snr });
-    }
-    for (const p of meshcomPackets ?? []) {
-      if (p.fromNodeId == null) continue;
-      // Digipeated / server-relayed MeshCom frames are not direct local RX for the origin.
-      if (p.viaServer || p.hopsAway !== 0 || (p.digis?.length ?? 0) > 0) continue;
-      out.push({
-        nodeId: p.fromNodeId,
-        ts: p.ts,
-        rssi: p.rssi ?? undefined,
-        snr: p.snr ?? undefined,
-      });
-    }
-    return out.slice(-500);
-  }, [meshcorePackets, meshtasticPackets, meshcomPackets]);
+  // Verified local-RX only: exclude local TX echoes, MQTT / relayed captures, and unknown hops.
+  const hearabilityObservations = useMemo(
+    (): HearabilityObservation[] =>
+      collectLocalRxHearabilityObservations({
+        meshcorePackets,
+        meshtasticPackets,
+        meshcomPackets,
+        myNodeNum,
+      }),
+    [meshcorePackets, meshtasticPackets, meshcomPackets, myNodeNum],
+  );
   const hotSegments = useMemo(() => {
     // One busy-path tip per observation; each pair keeps its own observedAt.
     const out: { key: string; observedAt: number }[] = [];
@@ -1626,86 +1611,94 @@ function OverviewMapPanel({
         )}
         {showWaypoints &&
           waypoints &&
-          [...waypoints.values()].map((wp) => (
-            <Fragment key={wp.id}>
-              {typeof wp.geofenceRadius === 'number' && wp.geofenceRadius > 0 ? (
-                <Circle
-                  center={[wp.latitude, wp.longitude]}
-                  radius={wp.geofenceRadius}
-                  interactive={false}
-                  pathOptions={{
-                    color: '#38bdf8',
-                    weight: 1,
-                    fillColor: '#38bdf8',
-                    fillOpacity: 0.12,
-                  }}
-                />
-              ) : null}
-              {wp.boundingBox ? (
-                <Rectangle
-                  bounds={[
-                    [wp.boundingBox.south, wp.boundingBox.west],
-                    [wp.boundingBox.north, wp.boundingBox.east],
-                  ]}
-                  interactive={false}
-                  pathOptions={{
-                    color: '#38bdf8',
-                    weight: 1,
-                    dashArray: '4 4',
-                    fillColor: '#38bdf8',
-                    fillOpacity: 0.08,
-                  }}
-                />
-              ) : null}
-              <Marker position={[wp.latitude, wp.longitude]} icon={WAYPOINT_MARKER_ICON}>
-                <Popup>
-                  <div className="space-y-1 p-2">
-                    <div className="text-ink-100 text-sm font-medium">
-                      {wp.name || t('mapPanel.waypointDefaultName')}
-                    </div>
-                    {wp.description && <div className="text-ink-400 text-xs">{wp.description}</div>}
-                    <div className="text-muted font-mono text-xs">
-                      {formatCoordPair(wp.latitude, wp.longitude, coordinateFormat)}
-                    </div>
-                    {typeof wp.geofenceRadius === 'number' && wp.geofenceRadius > 0 ? (
-                      <div className="text-muted text-xs">
-                        {t('mapPanel.waypointGeofenceRadiusSummary', { meters: wp.geofenceRadius })}
+          [...waypoints.values()]
+            .filter((wp) => isDisplayableCoord(wp.latitude, wp.longitude))
+            .map((wp) => (
+              <Fragment key={wp.id}>
+                {typeof wp.geofenceRadius === 'number' &&
+                Number.isFinite(wp.geofenceRadius) &&
+                wp.geofenceRadius > 0 ? (
+                  <Circle
+                    center={[wp.latitude, wp.longitude]}
+                    radius={wp.geofenceRadius}
+                    interactive={false}
+                    pathOptions={{
+                      color: '#38bdf8',
+                      weight: 1,
+                      fillColor: '#38bdf8',
+                      fillOpacity: 0.12,
+                    }}
+                  />
+                ) : null}
+                {wp.boundingBox && isValidWaypointBoundingBox(wp.boundingBox) ? (
+                  <Rectangle
+                    bounds={[
+                      [wp.boundingBox.south, wp.boundingBox.west],
+                      [wp.boundingBox.north, wp.boundingBox.east],
+                    ]}
+                    interactive={false}
+                    pathOptions={{
+                      color: '#38bdf8',
+                      weight: 1,
+                      dashArray: '4 4',
+                      fillColor: '#38bdf8',
+                      fillOpacity: 0.08,
+                    }}
+                  />
+                ) : null}
+                <Marker position={[wp.latitude, wp.longitude]} icon={WAYPOINT_MARKER_ICON}>
+                  <Popup>
+                    <div className="space-y-1 p-2">
+                      <div className="text-ink-100 text-sm font-medium">
+                        {wp.name || t('mapPanel.waypointDefaultName')}
                       </div>
-                    ) : null}
-                    <div className="flex flex-wrap gap-1">
-                      {onSendWaypoint && (
-                        <button
-                          type="button"
-                          aria-label={t('mapPanel.waypointEdit')}
-                          onClick={() => {
-                            setWaypointEditor({
-                              mode: 'edit',
-                              initial: wp,
-                            });
-                          }}
-                          className={buttonClassName('secondary', 'sm', 'mt-1')}
-                        >
-                          {t('mapPanel.waypointEdit')}
-                        </button>
+                      {wp.description && (
+                        <div className="text-ink-400 text-xs">{wp.description}</div>
                       )}
-                      {onDeleteWaypoint && (
-                        <button
-                          type="button"
-                          aria-label={t('mapPanel.waypointDelete')}
-                          onClick={() => {
-                            void onDeleteWaypoint(wp.id);
-                          }}
-                          className={buttonClassName('danger', 'sm', 'mt-1')}
-                        >
-                          {t('mapPanel.waypointDelete')}
-                        </button>
-                      )}
+                      <div className="text-muted font-mono text-xs">
+                        {formatCoordPair(wp.latitude, wp.longitude, coordinateFormat)}
+                      </div>
+                      {typeof wp.geofenceRadius === 'number' && wp.geofenceRadius > 0 ? (
+                        <div className="text-muted text-xs">
+                          {t('mapPanel.waypointGeofenceRadiusSummary', {
+                            meters: wp.geofenceRadius,
+                          })}
+                        </div>
+                      ) : null}
+                      <div className="flex flex-wrap gap-1">
+                        {onSendWaypoint && (
+                          <button
+                            type="button"
+                            aria-label={t('mapPanel.waypointEdit')}
+                            onClick={() => {
+                              setWaypointEditor({
+                                mode: 'edit',
+                                initial: wp,
+                              });
+                            }}
+                            className={buttonClassName('secondary', 'sm', 'mt-1')}
+                          >
+                            {t('mapPanel.waypointEdit')}
+                          </button>
+                        )}
+                        {onDeleteWaypoint && (
+                          <button
+                            type="button"
+                            aria-label={t('mapPanel.waypointDelete')}
+                            onClick={() => {
+                              void onDeleteWaypoint(wp.id);
+                            }}
+                            className={buttonClassName('danger', 'sm', 'mt-1')}
+                          >
+                            {t('mapPanel.waypointDelete')}
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </Popup>
-              </Marker>
-            </Fragment>
-          ))}
+                  </Popup>
+                </Marker>
+              </Fragment>
+            ))}
         {(() => {
           const routeIds = scopedMapTraceRoute?.nodeIds ?? traceRouteNodeIds;
           const routeLabels = scopedMapTraceRoute?.labels ?? traceRouteHopLabels;

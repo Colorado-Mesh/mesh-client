@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAlertSectorStore } from '@/renderer/stores/alertSectorStore';
 
-import { useAlertSectorWatcher } from './useAlertSectorWatcher';
+import { resetAlertSectorWatchersForTests, useAlertSectorWatcher } from './useAlertSectorWatcher';
 
 describe('useAlertSectorWatcher', () => {
   beforeEach(() => {
+    resetAlertSectorWatchersForTests();
     useAlertSectorStore.setState({ sectors: [], log: [], drawActive: false });
   });
 
@@ -97,6 +98,48 @@ describe('useAlertSectorWatcher', () => {
       await vi.advanceTimersByTimeAsync(10 * 60_000);
     });
     expect(losses()).toHaveLength(2);
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it('does not starve loss-of-contact checks when other mesh nodes report packets every 5s (MAP-03)', async () => {
+    vi.useFakeTimers();
+    const start = Date.parse('2026-01-01T00:00:00Z');
+    vi.setSystemTime(start);
+    useAlertSectorStore.getState().addSector({
+      name: 'Watch',
+      shape: { kind: 'circle', center: { lat: 40, lon: -105 }, radiusM: 500 },
+      nodeIds: [1],
+      protocol: 'meshtastic',
+    });
+
+    const watched = { nodeId: 1, lat: 40, lon: -105, observedAtMs: start };
+    const { rerender, unmount } = renderHook(
+      ({
+        nodes,
+      }: {
+        nodes: { nodeId: number; lat: number; lon: number; observedAtMs: number }[];
+      }) => {
+        useAlertSectorWatcher(nodes, 'meshtastic');
+      },
+      {
+        initialProps: {
+          nodes: [watched, { nodeId: 2, lat: 40.5, lon: -105.5, observedAtMs: start }],
+        },
+      },
+    );
+
+    // Simulate an unrelated node sending a packet every 5s for 11 minutes.
+    for (let elapsed = 5_000; elapsed <= 11 * 60_000; elapsed += 5_000) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+        rerender({
+          nodes: [watched, { nodeId: 2, lat: 40.5, lon: -105.5, observedAtMs: start + elapsed }],
+        });
+      });
+    }
+
+    expect(useAlertSectorStore.getState().log.filter((e) => e.kind === 'loss')).toHaveLength(1);
     unmount();
     vi.useRealTimers();
   });

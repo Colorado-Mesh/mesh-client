@@ -75,3 +75,15 @@ export function chartTooltipStyles(theme: ChartTheme = resolveChartTheme()) {
 export function chartTickStyle(theme: ChartTheme = resolveChartTheme()) {
   return { fill: theme.muted, fontSize: 11 };
 }
+
+/**
+ * Keep vertical BarChart Y-axis category labels on a single line so Recharts `<Text>`
+ * does not wrap long node/repeater names onto colliding multi-line rows.
+ */
+export function truncateChartAxisLabel(value: unknown, maxChars = 15): string {
+  const raw = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  const text = raw.trim();
+  if (text.length <= maxChars) return text;
+  if (maxChars <= 1) return '…';
+  return `${text.slice(0, maxChars - 1).trimEnd()}…`;
+}
