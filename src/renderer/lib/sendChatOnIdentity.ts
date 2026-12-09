@@ -12,6 +12,7 @@ import {
   useMessageStore,
 } from '../stores/messageStore';
 import { type NodeRecord, upsertNodeRecord, useNodeStore } from '../stores/nodeStore';
+import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import { isMeshcoreOpenWireCompatEnabled } from './appSettingsStorage';
 import { withMeshtasticChannelIdentity } from './channelIdentity';
 import { nextChatReceivedAt } from './chatReceiveOrder';
@@ -51,9 +52,13 @@ import {
 import { listChatMessagesFromStore } from './meshcoreStoreDedup';
 import type { SendResult } from './protocols/Protocol';
 import { useRelayCoverageStore } from './relayCoverage/relayCoverageStore';
-import { sendReticulumChatMessage } from './reticulum/sendReticulumChatMessage';
+import {
+  resolveReticulumChatDestHashDetailed,
+  sendReticulumChatMessage,
+} from './reticulum/sendReticulumChatMessage';
 import { tryGetMeshcoreSession } from './sessions/meshcoreSession';
 import { tryGetMeshtasticSession } from './sessions/meshtasticSession';
+import { tryGetReticulumSession } from './sessions/reticulumSession';
 import { messageRecordToChatMessage, nodeRecordToMeshNode } from './storeRecordAdapters';
 import type { IdentityId } from './types';
 
@@ -287,9 +292,38 @@ export function sendChatOnIdentity(
     console.warn('mcL1123 [useSendMessage] no identity for', identityId);
     return;
   }
-  // Reticulum: sidecar LXMF send (no ConnectionDriver handle). Preserve explicit `null`
-  // (permanent no-peer / missing LXMF delivery) so outbox callers retire orphan rows cleanly.
+  // Reticulum: sidecar LXMF send (no ConnectionDriver handle). Distinguish transient startup
+  // unavailability (return `undefined` so the outbox retries after hydration) from permanent
+  // routing blocks (`null` so the outbox retires unroutable rows without spawning duplicate
+  // `'blocked'` bubbles).
   if (identity.protocol.type === 'reticulum') {
+    const session = tryGetReticulumSession();
+    if (
+      !session ||
+      typeof session.sendMessage !== 'function' ||
+      typeof session.selfNodeId !== 'number'
+    ) {
+      return undefined;
+    }
+    if (destination == null || destination === 0) {
+      return null;
+    }
+    const destResolved = resolveReticulumChatDestHashDetailed(destination);
+    if (destResolved.status === 'missing_lxmf') {
+      notices.onMissingLxmfDelivery?.();
+      return null;
+    }
+    if (destResolved.status !== 'ok') {
+      const peerState = useReticulumPeerStore.getState();
+      if (
+        peerState.lastRefreshAt == null &&
+        peerState.contacts.size === 0 &&
+        peerState.history.size === 0 &&
+        peerState.peers.size === 0
+      ) {
+        return undefined;
+      }
+    }
     return sendReticulumChatMessage({
       identityId,
       text,

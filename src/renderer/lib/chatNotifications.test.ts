@@ -372,7 +372,7 @@ describe('playMessageNotification', () => {
   });
 
   it('allows routine notifications again once an emergency tone finishes', async () => {
-    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(1_000_000);
     try {
       playMessageNotification('mecpEas');
       await expectOscillators(2, [853, 960]);
@@ -380,7 +380,7 @@ describe('playMessageNotification', () => {
       await Promise.resolve();
       expect(oscillatorCount).toBe(2);
 
-      // Advance past the 5s EAS duration.
+      // Advance monotonic clock past the 5s EAS duration.
       nowSpy.mockReturnValue(1_006_000);
       playMessageNotification('channel');
       await expectOscillators(3, [853, 960, 880]);

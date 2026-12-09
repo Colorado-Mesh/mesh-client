@@ -99,10 +99,11 @@ export function selectFollowUpContext(
         limited: (context?.limited ?? false) || capped.length < all.length,
       };
     }
+    const selected = selectRelevantMessages(question, summary, all);
     return {
-      messages: selectRelevantMessages(question, summary, all),
+      messages: selected,
       contextKind: 'transcript',
-      limited: (context?.limited ?? false) || all.length > AI_MAX_MESSAGES,
+      limited: (context?.limited ?? false) || selected.length < all.length,
     };
   }
   if (context?.digests?.length) {
@@ -202,7 +203,8 @@ export function selectRelevantMessages(
   for (const message of [...pasteMatches].reverse()) {
     const key = messageKey(message);
     if (byKey.has(key)) continue;
-    if (byKey.size >= AI_MAX_MESSAGES) break;
+    const cap = newestKeys.has(key) ? AI_MAX_MESSAGES : focusCap;
+    if (byKey.size >= cap) continue;
     byKey.set(key, message);
   }
   for (const message of rankedFocus) {

@@ -1,7 +1,11 @@
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
 import { useReticulumPeerStore } from '../../stores/reticulumPeerStore';
-import { registerReticulumDestinationHash, reticulumHashToNodeId } from '../reticulum/destHash';
+import {
+  registerReticulumDestinationHash,
+  resolveReticulumDestinationHash,
+  reticulumHashToNodeId,
+} from '../reticulum/destHash';
 import {
   findLxmfDeliveryHashForIdentity,
   resolveReticulumChatLxmfDestination,
@@ -18,12 +22,17 @@ export function incidentNeedsBeaconAck(
 
 /** B02 for an unacknowledged active beacon, otherwise a general R01 ACK echoing the codes. */
 export function composeIncidentAck(
-  incident: Pick<EmergencyIncident, 'severity' | 'codes' | 'beaconActive' | 'beaconAcked'>,
+  incident: Pick<EmergencyIncident, 'severity' | 'codes' | 'beaconActive' | 'beaconAcked'> & {
+    isDrill?: boolean;
+  },
   opts?: { callsign?: string },
 ): string {
-  return incidentNeedsBeaconAck(incident)
-    ? composeBeaconAck(incident.severity)
-    : composeGeneralAck(incident.severity, incident.codes, { callsign: opts?.callsign });
+  if (incidentNeedsBeaconAck(incident)) {
+    const drillCodes = incident.codes.filter((c) => c === 'D01' || c === 'D02');
+    if (drillCodes.length === 0 && incident.isDrill) drillCodes.push('D01');
+    return composeBeaconAck(incident.severity, drillCodes.length > 0 ? { drillCodes } : undefined);
+  }
+  return composeGeneralAck(incident.severity, incident.codes, { callsign: opts?.callsign });
 }
 
 export interface IncidentAckRoute {
@@ -77,6 +86,10 @@ function resolveReticulumDmToNode(rawSenderId: string | undefined): number | nul
   if (resolvedHash == null && useReticulumPeerStore.getState().getPeer(trimmed) != null) {
     const resolved = resolveReticulumChatLxmfDestination(trimmed);
     resolvedHash = resolved.status === 'ok' ? resolved.hash : null;
+  }
+  if (resolvedHash == null) {
+    const existing = resolveReticulumDestinationHash(reticulumHashToNodeId(trimmed));
+    if (existing?.toLowerCase() === trimmed) resolvedHash = trimmed;
   }
   if (!resolvedHash) return null;
   const nodeId = reticulumHashToNodeId(resolvedHash);

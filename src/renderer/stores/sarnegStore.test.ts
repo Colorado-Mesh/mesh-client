@@ -319,4 +319,75 @@ describe('sarnegStore', () => {
       vi.useRealTimers();
     }
   });
+
+  it('invalidates pre-burn queued edits when setOptions burns across expiration', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-06-01T23:59:59.000Z'));
+      useSarnegStore.setState({
+        primaryWord: 'BLACKHORSE',
+        burnDate: '2026-06-01',
+        hydrated: true,
+      });
+
+      let releaseFirstWrite!: () => void;
+      const firstWriteGate = new Promise<void>((resolve) => {
+        releaseFirstWrite = resolve;
+      });
+      setSecureSecret.mockImplementationOnce(async () => {
+        await firstWriteGate;
+        return { persistent: true };
+      });
+      const inFlight = useSarnegStore.getState().setDayChallenge(3, 'A');
+      const queuedOptions = useSarnegStore.getState().setOptions({ sendWithoutTag: true });
+      const queuedWord = useSarnegStore.getState().setPrimaryWord('AFTERSHOCK');
+
+      // Advance past UTC midnight while first mutation is in flight.
+      vi.setSystemTime(new Date('2026-06-02T00:00:01.000Z'));
+      releaseFirstWrite();
+      await Promise.all([inFlight, queuedOptions, queuedWord]);
+
+      // The burn inside queuedOptions advanced bundleEpoch, invalidating queuedWord.
+      expect(useSarnegStore.getState().primaryWord).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels importShare when forgetAll runs during the expired-bundle burn wait', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-06-02T08:00:00.000Z'));
+      useSarnegStore.setState({
+        primaryWord: 'BLACKHORSE',
+        burnDate: '2026-06-01',
+        hydrated: true,
+      });
+
+      let releaseRemove!: () => void;
+      const removeGate = new Promise<void>((resolve) => {
+        releaseRemove = resolve;
+      });
+      let notifyRemoveStarted!: () => void;
+      const removeStarted = new Promise<void>((resolve) => {
+        notifyRemoveStarted = resolve;
+      });
+      removeSecureSecret.mockImplementationOnce(async () => {
+        notifyRemoveStarted();
+        await removeGate;
+      });
+
+      const importPromise = useSarnegStore.getState().importShare('SARNEG1:AFTERSHOCK');
+      // Wait until importShare is actively awaiting removeSecureSecret.
+      await removeStarted;
+      const forgetPromise = useSarnegStore.getState().forgetAll();
+      releaseRemove();
+      const [importResult] = await Promise.all([importPromise, forgetPromise]);
+
+      expect(importResult).toEqual({ ok: false });
+      expect(useSarnegStore.getState().primaryWord).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

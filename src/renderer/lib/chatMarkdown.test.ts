@@ -47,6 +47,15 @@ describe('parseChatMarkdown', () => {
       { type: 'italic', children: [{ type: 'text', value: 'foo_bar' }] },
     ]);
   });
+
+  it('parses repeated unmatched underscore prefixes in linear time without blocking rendering', () => {
+    const adversarial = '_a '.repeat(16_000);
+    const t0 = performance.now();
+    const nodes = parseChatMarkdown(adversarial);
+    const elapsedMs = performance.now() - t0;
+    expect(nodes).toEqual([{ type: 'text', value: adversarial }]);
+    expect(elapsedMs).toBeLessThan(500);
+  });
 });
 
 describe('renderChatMarkdownNodes XSS', () => {

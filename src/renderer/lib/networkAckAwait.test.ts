@@ -375,14 +375,25 @@ describe('awaitNetworkAck', () => {
         status: undefined,
       }),
     );
-    // 6. Timestamp older than alert start
+    // 6. Pre-alert local receipt timestamp and stale sender timestamp beyond clock-skew tolerance
+    addMessage(
+      IDENTITY,
+      record({
+        id: 'old-rx-1',
+        from: 99,
+        payload: 'MECP/0/R01 M01',
+        timestamp: startMs,
+        receivedAt: startMs - 5_000,
+        status: undefined,
+      }),
+    );
     addMessage(
       IDENTITY,
       record({
         id: 'old-1',
         from: 99,
         payload: 'MECP/0/R01 M01',
-        timestamp: startMs - 5_000,
+        timestamp: startMs - 120_000,
         status: undefined,
       }),
     );
@@ -396,5 +407,66 @@ describe('awaitNetworkAck', () => {
 
     vi.advanceTimersByTime(1_000);
     await expect(wait).rejects.toThrow(NETWORK_ACK_TIMEOUT_KEY);
+  });
+
+  it('accepts a live matching R01 when peer sender clock lags behind local time', async () => {
+    vi.useFakeTimers();
+    const startMs = 1_700_000_050_000;
+    vi.setSystemTime(startMs);
+    addMessage(
+      IDENTITY,
+      record({ id: '960', payload: 'MECP/0/M01', timestamp: startMs, receivedAt: startMs }),
+    );
+    const wait = awaitNetworkAck({
+      protocol: 'meshcore',
+      sendResult: '960',
+      payload: 'MECP/0/M01',
+      timeoutMs: 1_000,
+    });
+    // Peer RTC is 5 seconds behind, but local receipt clock is fresh (after alert start).
+    addMessage(
+      IDENTITY,
+      record({
+        id: 'skewed-peer-ack',
+        from: PEER_NODE,
+        payload: 'MECP/0/R01 M01',
+        timestamp: startMs - 5_000,
+        receivedAt: startMs + 200,
+        status: undefined,
+      }),
+    );
+    await expect(wait).resolves.toBeUndefined();
+  });
+
+  it('accepts a live matching R01 without receivedAt when peer clock lags within skew window', async () => {
+    vi.useFakeTimers();
+    const startMs = 1_700_000_060_000;
+    vi.setSystemTime(startMs);
+    addMessage(IDENTITY, record({ id: '961', payload: 'MECP/0/M01', timestamp: startMs }));
+    const wait = awaitNetworkAck({
+      protocol: 'meshcore',
+      sendResult: '961',
+      payload: 'MECP/0/M01',
+      timeoutMs: 1_000,
+    });
+    addMessage(
+      IDENTITY,
+      record({
+        id: 'skewed-no-rx',
+        from: PEER_NODE,
+        payload: 'MECP/0/R01 M01',
+        timestamp: startMs - 5_000,
+        status: undefined,
+      }),
+    );
+    await expect(wait).resolves.toBeUndefined();
+  });
+
+  it('accepts a drill B02 D01 ACK for a drill beacon while rejecting it for a real beacon', () => {
+    const drillBeacon = tryParseMecp('MECP/0/B01 D01')!;
+    const realBeacon = tryParseMecp('MECP/0/B01')!;
+    const drillBeaconAck = tryParseMecp('MECP/0/B02 D01')!;
+    expect(isPeerMecpNetworkAck(drillBeacon, drillBeaconAck)).toBe(true);
+    expect(isPeerMecpNetworkAck(realBeacon, drillBeaconAck)).toBe(false);
   });
 });

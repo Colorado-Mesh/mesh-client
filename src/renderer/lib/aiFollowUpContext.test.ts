@@ -144,6 +144,41 @@ describe('selectFollowUpContext', () => {
       expect(selected.messages.at(-1)?.at).toBe(650);
     },
   );
+
+  it('reports limited=true when on-device relevance selection omits rows under AI_MAX_MESSAGES', () => {
+    const sixty = Array.from({ length: 60 }, (_, index) => ({
+      at: index + 1,
+      sender: `Node${index}`,
+      body: `msg ${index}`,
+    }));
+    const selected = selectFollowUpContext(
+      'who?',
+      'OK.',
+      { messages: sixty, limited: false },
+      'os',
+    );
+    expect(selected.messages).toHaveLength(24);
+    expect(selected.limited).toBe(true);
+  });
+
+  it('reserves capacity for the newest 8 rows even when 500 older rows match a pasted substring', () => {
+    const repeatedPaste = 'Emergency shelter opened at community hall';
+    const olderMatches = Array.from({ length: 500 }, (_, index) => ({
+      at: index + 1,
+      sender: `Older${index}`,
+      body: repeatedPaste,
+    }));
+    const recent = Array.from({ length: 8 }, (_, index) => ({
+      at: 600 + index,
+      sender: `Recent${index}`,
+      body: `latest check-in ${index}`,
+    }));
+    const selected = selectRelevantMessages(repeatedPaste, 'summary', [...olderMatches, ...recent]);
+    expect(selected).toHaveLength(AI_MAX_MESSAGES);
+    for (const row of recent) {
+      expect(selected).toContainEqual(row);
+    }
+  });
 });
 
 const multiTopicSummary = `**Conversations**

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { getIdentityIdForProtocol } from '@/renderer/lib/identityByProtocol';
 import { getRadioCapabilities } from '@/renderer/lib/radio/providerFactory';
 import {
   prunePastDatedWords,
@@ -23,10 +24,11 @@ import {
   removeSecureSecret,
   setSecureSecret,
 } from '@/renderer/lib/secureSecretStorage';
+import { MESH_PROTOCOL_STORAGE_KEY } from '@/renderer/lib/storedMeshProtocol';
 import { LINK_UP_STATUSES, useConnectionStore } from '@/renderer/stores/connectionStore';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
 import { useNodeStore } from '@/renderer/stores/nodeStore';
-import { isMeshProtocol } from '@/shared/meshProtocol';
+import { isMeshProtocol, type MeshProtocol } from '@/shared/meshProtocol';
 
 export const SARNEG_BUNDLE_SECRET_KEY = 'sarneg:bundle';
 const WORD_REVEAL_MS = 30_000;
@@ -421,6 +423,8 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
     }
     return enqueueBundleMutation(async (epoch) => {
       if (partial.burnDate === undefined && maybeBurn(get)) {
+        // Advance bundleEpoch before clearing so pre-burn queued edits cannot resurrect the word.
+        bundleEpoch += 1;
         set({
           ...applyBundle({ ...EMPTY_BUNDLE }),
           wordRevealedUntilMs: null,
@@ -524,14 +528,29 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
   importShare: async (text, opts) => {
     const parsed = parseSarnegShare(text);
     if (!parsed) return { ok: false as const };
+    let epoch = bundleEpoch;
     if (maybeBurn(get)) {
-      await get().forgetAll();
+      // Advance bundleEpoch and capture it BEFORE awaiting removal so a concurrent
+      // user Forget All during the burn wait cancels this import instead of being overwritten.
+      set({
+        ...applyBundle({ ...EMPTY_BUNDLE }),
+        wordRevealedUntilMs: null,
+      });
+      bundleEpoch += 1;
+      epoch = bundleEpoch;
+      await enqueueMutation(async () => {
+        set({
+          ...applyBundle({ ...EMPTY_BUNDLE }),
+          wordRevealedUntilMs: null,
+        });
+        await removeSecureSecret(SARNEG_BUNDLE_SECRET_KEY);
+      });
+      if (bundleEpoch !== epoch) return { ok: false as const };
     }
     const current = get().primaryWord;
     if (current != null && current !== parsed.primary && opts?.replaceConfirmed !== true) {
       return { ok: false as const, needsConfirm: true as const };
     }
-    const epoch = bundleEpoch;
     return enqueueMutation(async () => {
       if (bundleEpoch !== epoch) return { ok: false as const };
       const dated = prunePastDatedWords(parsed.dated);
@@ -590,10 +609,11 @@ export const useSarnegStore = create<SarnegState>((set, get) => ({
 
 /**
  * Evaluate amateur-band licensed SARNEG block even before `AppPanel` / `SarnegSettingsSection`
- * has mounted: checks explicit store flag plus active/connected licensed Meshtastic nodes and
- * Amateur-band MeshCom identities.
+ * has mounted: checks explicit store flag plus the currently displayed protocol's identity
+ * (avoiding stale `activeIdentityId` after protocol switch) for Amateur-band MeshCom or
+ * licensed Meshtastic self nodes.
  */
-export function isSarnegLicensedBlockedNow(): boolean {
+export function isSarnegLicensedBlockedNow(displayedProtocol?: MeshProtocol | null): boolean {
   if (useSarnegStore.getState().isLicensedBlocked) return true;
   const { activeIdentityId, identities } = useIdentityStore.getState();
   const connections = useConnectionStore.getState().connections;
@@ -616,6 +636,26 @@ export function isSarnegLicensedBlockedNow(): boolean {
     }
     return false;
   };
+
+  let proto: MeshProtocol | null = displayedProtocol ?? null;
+  if (!proto && typeof localStorage !== 'undefined') {
+    try {
+      const stored = localStorage.getItem(MESH_PROTOCOL_STORAGE_KEY);
+      if (stored && isMeshProtocol(stored)) proto = stored;
+    } catch (e: unknown) {
+      console.debug('[sarnegStore] read stored protocol catch:', errLikeToLogString(e));
+    }
+  }
+
+  if (proto) {
+    if (getRadioCapabilities(proto).hasMeshcomDeviceCommands) return true;
+    const protoIdentityId = getIdentityIdForProtocol(proto);
+    if (protoIdentityId) return isIdentityLicensed(protoIdentityId);
+    for (const [id, identity] of Object.entries(identities)) {
+      if (identity.protocol.type === proto && isIdentityLicensed(id)) return true;
+    }
+    return false;
+  }
 
   if (activeIdentityId) {
     return isIdentityLicensed(activeIdentityId);

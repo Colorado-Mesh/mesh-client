@@ -205,4 +205,47 @@ describe('InactiveProtocolNotifier', () => {
       expect(playMessageNotification).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('treats initial async DB hydration after empty mount as baseline without notifying', () => {
+    isAppWindowInactive.mockReturnValue(true);
+    const { rerender } = render(
+      <InactiveProtocolNotifier activeProtocol="meshcore" messagesByProtocol={byProtocol(0)} />,
+    );
+    // Async SQLite hydration lands 3 restored rows on Meshtastic.
+    rerender(
+      <InactiveProtocolNotifier
+        activeProtocol="meshcore"
+        messagesByProtocol={{
+          ...byProtocol(0),
+          meshtastic: [msg(1), msg(2), msg(3)],
+        }}
+      />,
+    );
+    expect(addToast).not.toHaveBeenCalled();
+    expect(playMessageNotification).not.toHaveBeenCalled();
+    expect(notifyInactiveChat).not.toHaveBeenCalled();
+  });
+
+  it('defers 0 → 1 sound/OS notification to App after a cleared non-empty Meshtastic list', () => {
+    isAppWindowInactive.mockReturnValue(true);
+    const { rerender } = render(
+      <InactiveProtocolNotifier
+        activeProtocol="meshcore"
+        messagesByProtocol={{ ...byProtocol(0), meshtastic: [msg(1)] }}
+      />,
+    );
+    // User clears messages (1 → 0); App retains isInitialRef=false.
+    rerender(
+      <InactiveProtocolNotifier activeProtocol="meshcore" messagesByProtocol={byProtocol(0)} />,
+    );
+    // Next 0 → 1 live message is owned by App's length effect (no duplicate beep/desktop alert).
+    rerender(
+      <InactiveProtocolNotifier
+        activeProtocol="meshcore"
+        messagesByProtocol={{ ...byProtocol(0), meshtastic: [msg(2)] }}
+      />,
+    );
+    expect(playMessageNotification).not.toHaveBeenCalled();
+    expect(notifyInactiveChat).not.toHaveBeenCalled();
+  });
 });

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import GlobalScanQrControl from '@/renderer/components/GlobalScanQrControl';
 import type { Protocol } from '@/renderer/lib/protocols/Protocol';
+import { MESH_PROTOCOL_STORAGE_KEY } from '@/renderer/lib/storedMeshProtocol';
 import { setConnection, useConnectionStore } from '@/renderer/stores/connectionStore';
 import { addIdentity, setActiveIdentity, useIdentityStore } from '@/renderer/stores/identityStore';
 import { useNodeStore } from '@/renderer/stores/nodeStore';
@@ -70,6 +71,7 @@ describe('GlobalScanQrControl', () => {
     useIdentityStore.setState({ identities: {}, activeIdentityId: null });
     useConnectionStore.setState({ connections: {} });
     useNodeStore.setState({ nodes: {} });
+    localStorage.removeItem(MESH_PROTOCOL_STORAGE_KEY);
     __resetSarnegStoreForTests();
   });
 
@@ -151,5 +153,47 @@ describe('GlobalScanQrControl', () => {
       expect(addToast).toHaveBeenCalledWith('sarneg.licensedDisabled', 'info');
     });
     expect(useSarnegStore.getState().primaryWord).toBeNull();
+  });
+
+  it('allows SARNEG QR import on MeshCore even when a licensed Meshtastic identity remains activeIdentityId', async () => {
+    const user = userEvent.setup();
+    mockDecodedQrText = 'SARNEG1:BLACKHORSE';
+    addIdentity({
+      id: 'mc-unlicensed',
+      protocol: { type: 'meshcore' } as Protocol,
+      signature: 'mc-1',
+      transports: [],
+      selfNodeNum: 55,
+      createdAt: 1,
+      lastSeenAt: 1,
+    });
+    addIdentity({
+      id: 'mt-licensed',
+      protocol: { type: 'meshtastic' } as Protocol,
+      signature: '100',
+      transports: [],
+      selfNodeNum: 100,
+      createdAt: 2,
+      lastSeenAt: 2,
+    });
+    // Simulate connecting licensed Meshtastic (setting activeIdentityId), then switching UI back to MeshCore.
+    setActiveIdentity('mt-licensed');
+    setConnection('mc-unlicensed', { status: 'configured', myNodeNum: 55 });
+    setConnection('mt-licensed', { status: 'configured', myNodeNum: 100 });
+    useNodeStore.setState({
+      nodes: {
+        'mt-licensed': { 100: { nodeId: 100, isLicensed: true } },
+      },
+    });
+    localStorage.setItem(MESH_PROTOCOL_STORAGE_KEY, 'meshcore');
+
+    render(<GlobalScanQrControl />);
+    await user.click(screen.getByRole('button', { name: 'qrIngest.scanQrAria' }));
+    await user.click(screen.getByLabelText('mock-qr-ingest'));
+
+    await waitFor(() => {
+      expect(useSarnegStore.getState().primaryWord).toBe('BLACKHORSE');
+    });
+    expect(addToast).not.toHaveBeenCalledWith('sarneg.licensedDisabled', 'info');
   });
 });

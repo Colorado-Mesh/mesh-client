@@ -434,8 +434,14 @@ function clearActiveAlertTracking(expectedGen?: number): void {
 
 function hasHigherPriorityActiveAlert(incomingPriority: number): boolean {
   if (activeAlertPriority == null) return false;
-  if (activeAlertEndsAtMs !== Number.POSITIVE_INFINITY && Date.now() >= activeAlertEndsAtMs) {
-    clearActiveAlertTracking();
+  if (
+    activeAlertEndsAtMs !== Number.POSITIVE_INFINITY &&
+    performance.now() >= activeAlertEndsAtMs
+  ) {
+    // Expire only the priority gate; keep activeAlertPlayback until playback.finished or
+    // stopActiveAlertPlayback() so any lingering audio is cleanly stopped rather than overlapped.
+    activeAlertPriority = null;
+    activeAlertEndsAtMs = 0;
     return false;
   }
   return activeAlertPriority > incomingPriority;
@@ -644,7 +650,7 @@ export function playMessageNotification(type: ChatNotificationType = 'channel'):
     const playback = scheduleSelected(ctx, type, setting, buffer);
     activeAlertPlayback = playback;
     const durationMs = Math.max(50, selectedDurationSec(type, setting, buffer) * MS_PER_SECOND);
-    activeAlertEndsAtMs = Date.now() + durationMs;
+    activeAlertEndsAtMs = performance.now() + durationMs;
     void playback.finished.finally(() => {
       if (requestGen === alertPlaybackGeneration && activeAlertPlayback === playback) {
         clearActiveAlertTracking(requestGen);

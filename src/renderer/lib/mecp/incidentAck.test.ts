@@ -54,6 +54,13 @@ describe('composeIncidentAck', () => {
     expect(text).not.toContain('R01');
   });
 
+  it('retains the drill marker when composing a B02 ACK for a drill beacon', () => {
+    const text = composeIncidentAck(
+      incident({ codes: ['B01', 'D01'], beaconActive: true, isDrill: true }),
+    );
+    expect(text).toBe('MECP/0/B02 D01');
+  });
+
   it('falls back to the general ACK once the beacon was already acknowledged', () => {
     const text = composeIncidentAck(
       incident({ codes: ['B01', 'M01'], beaconActive: true, beaconAcked: true }),

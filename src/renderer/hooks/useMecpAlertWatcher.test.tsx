@@ -26,6 +26,7 @@ import {
   upsertMessageRecordsForIdentity,
   useMessageStore,
 } from '@/renderer/stores/messageStore';
+import { useReticulumIdentityActivityStore } from '@/renderer/stores/reticulumIdentityActivityStore';
 import type { SavedMessage } from '@/shared/electron-api.types';
 
 import { pruneMecpDedupSets, useMecpAlertWatcher } from './useMecpAlertWatcher';
@@ -375,7 +376,7 @@ describe('useMecpAlertWatcher', () => {
     });
     expect(open.find((i) => i.messageIds.includes(rnForeign.id))).toMatchObject({
       protocol: 'reticulum',
-      senderId: String(foreignRnId),
+      senderId: foreignRnHash,
       senderName: 'Cara',
       severity: 2,
     });
@@ -727,10 +728,34 @@ describe('useMecpAlertWatcher', () => {
     expect(useMecpBlockStore.getState().blocked['meshtastic:9']).toBeDefined();
   });
 
-  it('matches RRC 32-hex mecpBlockStore blocks against LXMF uint32 senders (S18 symmetry)', async () => {
-    const spamHash = 'abcdef0123456789abcdef0123456789';
-    const derivedNodeId = reticulumHashToNodeId(spamHash);
-    useMecpBlockStore.getState().block('reticulum', spamHash, 'Spammer');
+  it('correlates distinct RRC identity_hash blocks to LXMF messages and ignores colliding uint32 attackers (S18)', async () => {
+    const rrcIdentityHash = '11111111222222223333333344444444';
+    const lxmfDestHash = 'abcdef01234567890000000000000001';
+    const collidingAttackerRrcHash = 'abcdef0123456789ffffffffffffffff';
+    const victimLxmfDestHash = 'abcdef01234567891111111111111111';
+    const derivedNodeId = reticulumHashToNodeId(lxmfDestHash);
+    expect(reticulumHashToNodeId(collidingAttackerRrcHash)).toBe(derivedNodeId);
+    expect(reticulumHashToNodeId(victimLxmfDestHash)).toBe(derivedNodeId);
+
+    useReticulumIdentityActivityStore.setState({
+      byDestination: new Map([
+        [
+          lxmfDestHash,
+          [
+            {
+              destination_hash: lxmfDestHash,
+              identity_hash: rrcIdentityHash,
+              aspect: 'lxmf.delivery',
+              hops: 1,
+              last_seen: 1000,
+              display_name: 'Spammer',
+            },
+          ],
+        ],
+      ]),
+    });
+    useMecpBlockStore.getState().block('reticulum', rrcIdentityHash, 'Spammer');
+    useMecpBlockStore.getState().block('reticulum', collidingAttackerRrcHash, 'Attacker');
     const own = new Set<number>([1]);
     const { rerender } = renderHook(
       ({ messages }: { messages: MessageRecord[] }) => {
@@ -748,7 +773,7 @@ describe('useMecpAlertWatcher', () => {
         msg({
           id: 'rt-blocked-1',
           from: derivedNodeId,
-          reticulumSenderHash: spamHash,
+          reticulumSenderHash: lxmfDestHash,
           payload: 'MECP/0/M01 spoof',
         }),
       ],
@@ -762,6 +787,32 @@ describe('useMecpAlertWatcher', () => {
     expect(triggerMecpAlert).not.toHaveBeenCalled();
     expect(executeMecpRebroadcast).not.toHaveBeenCalled();
     expect(Object.keys(useIncidentStore.getState().incidents)).toHaveLength(0);
+
+    // Unrelated victim sharing the same 32-bit folded nodeId as collidingAttackerRrcHash MUST still alert!
+    rerender({
+      messages: [
+        msg({
+          id: 'rt-blocked-1',
+          from: derivedNodeId,
+          reticulumSenderHash: lxmfDestHash,
+          payload: 'MECP/0/M01 spoof',
+        }),
+        msg({
+          id: 'rt-victim-1',
+          from: derivedNodeId,
+          reticulumSenderHash: victimLxmfDestHash,
+          payload: 'MECP/0/M01 real distress',
+        }),
+      ],
+    });
+
+    await vi.waitFor(() => {
+      expect(triggerMecpAlert).toHaveBeenCalledTimes(1);
+    });
+    expect(Object.values(useIncidentStore.getState().incidents)[0]?.senderId).toBe(
+      victimLxmfDestHash,
+    );
+    useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
   });
 });
 

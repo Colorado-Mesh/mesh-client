@@ -301,7 +301,7 @@ import type { ChatMessage, ConnectionType, IdentityId, MeshNode, MeshProtocol } 
 import { isWeatherPost } from '../lib/weatherPosts';
 import type { RequestStoreForwardHistoryResult } from '../runtime/useMeshtasticRuntime';
 import { useBotSendersStore } from '../stores/botSendersStore';
-import { isMecpSenderBlocked, mecpBlockKey } from '../stores/mecpBlockStore';
+import { isMecpSenderBlocked, mecpBlockKey, useMecpBlockStore } from '../stores/mecpBlockStore';
 import { deleteMessage } from '../stores/messageStore';
 import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityActivityStore';
 import { useReticulumIdentityStore } from '../stores/reticulumIdentityStore';
@@ -3572,53 +3572,62 @@ function ChatPanel({
   }, [activeDmNode, nodes, protocol]);
 
   const aiEnabled = useAiSummaryStore((s) => s.status?.enabled === true);
+  const mecpBlockedSenders = useMecpBlockStore((s) => s.blocked);
   const wordFilterActiveForSummary =
     !revealWordFiltered &&
     wordFilterEnabled &&
     wordFilterWords.length > 0 &&
     !wordFilterDisabledConversations.has(wordFilterConversationKey);
-  const summaryMessages = useMemo(
-    () =>
-      aiEnabled
-        ? viewMessages
-            .filter((m) => {
-              if (
-                wordFilterActiveForSummary &&
-                !isMecpMessage(m.payload) &&
-                messageMatchesWordFilter(m.payload, wordFilterWords)
-              ) {
-                return false;
-              }
-              if (isChatMessageSenderBlocked(protocol, m, myNodeNum)) return false;
-              if (
-                isMecpMessage(m.payload) &&
-                isMecpSenderBlocked(protocol, String(m.sender_id), m.reticulum_sender_hash)
-              ) {
-                return false;
-              }
-              return true;
-            })
-            .map((m) => {
-              // MeshCom history merge keys on full from_call — prefer registry callsign over any
-              // short_name-style display (never collapse distinct calls to a 4-char prefix).
-              const meshcomSender =
-                protocol === 'meshcom'
-                  ? meshcomCallForNodeId(m.sender_id) || m.sender_name || ''
-                  : m.sender_name;
-              return {
-                at: m.timestamp,
-                // Catch up picks "since last read" lines by arrival, like the read mark, and skips the
-                // rows the unread counts skip.
-                order: chatSummaryOrderMs(m),
-                sender: meshcomSender.slice(0, 120),
-                body: m.payload,
-              };
-            })
-        : [],
-    [aiEnabled, myNodeNum, protocol, viewMessages, wordFilterActiveForSummary, wordFilterWords],
-  );
+  const summaryMessages = useMemo(() => {
+    touch(mecpBlockedSenders);
+    return aiEnabled
+      ? viewMessages
+          .filter((m) => {
+            if (
+              wordFilterActiveForSummary &&
+              !isMecpMessage(m.payload) &&
+              messageMatchesWordFilter(m.payload, wordFilterWords)
+            ) {
+              return false;
+            }
+            if (isChatMessageSenderBlocked(protocol, m, myNodeNum)) return false;
+            if (
+              isMecpMessage(m.payload) &&
+              isMecpSenderBlocked(protocol, String(m.sender_id), m.reticulum_sender_hash)
+            ) {
+              return false;
+            }
+            return true;
+          })
+          .map((m) => {
+            // MeshCom history merge keys on full from_call — prefer registry callsign over any
+            // short_name-style display (never collapse distinct calls to a 4-char prefix).
+            const meshcomSender =
+              protocol === 'meshcom'
+                ? meshcomCallForNodeId(m.sender_id) || m.sender_name || ''
+                : m.sender_name;
+            return {
+              at: m.timestamp,
+              // Catch up picks "since last read" lines by arrival, like the read mark, and skips the
+              // rows the unread counts skip.
+              order: chatSummaryOrderMs(m),
+              sender: meshcomSender.slice(0, 120),
+              body: m.payload,
+            };
+          })
+      : [];
+  }, [
+    aiEnabled,
+    mecpBlockedSenders,
+    myNodeNum,
+    protocol,
+    viewMessages,
+    wordFilterActiveForSummary,
+    wordFilterWords,
+  ]);
   const includeHistoryMessageForSummary = useCallback(
     (message: { senderId?: number | null; sender: string; body: string }) => {
+      touch(mecpBlockedSenders);
       if (
         viewMode === 'channels' &&
         weatherHideInChannels &&
@@ -3664,6 +3673,7 @@ function ChatPanel({
     [
       channel,
       isOwnNode,
+      mecpBlockedSenders,
       myNodeNum,
       protocol,
       reticulumDmDestinationHash,

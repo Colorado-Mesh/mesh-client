@@ -58,6 +58,11 @@ function parseInline(input: string): ChatMarkdownNode[] {
   const nodes: ChatMarkdownNode[] = [];
   let i = 0;
   let textBuf = '';
+  // High-water marks: once a closing delimiter search reaches EOF without a valid match,
+  // no later opening position in this pass can find one either (keeps parsing O(n)).
+  let noSingleUnderscoreCloseFrom = input.length;
+  let noDoubleUnderscoreCloseFrom = input.length;
+  let noCloseBracketFrom = input.length;
 
   const flushText = () => {
     if (!textBuf) return;
@@ -76,9 +81,11 @@ function parseInline(input: string): ChatMarkdownNode[] {
       }
     }
 
-    if (input[i] === '[') {
+    if (input[i] === '[' && i + 1 < noCloseBracketFrom) {
       const labelEnd = input.indexOf(']', i + 1);
-      if (labelEnd !== -1 && input[labelEnd + 1] === '(') {
+      if (labelEnd === -1) {
+        noCloseBracketFrom = i + 1;
+      } else if (input[labelEnd + 1] === '(') {
         const urlEnd = input.indexOf(')', labelEnd + 2);
         if (urlEnd !== -1) {
           const label = input.slice(i + 1, labelEnd);
@@ -97,10 +104,15 @@ function parseInline(input: string): ChatMarkdownNode[] {
       const marker = input.slice(i, i + 2);
       const validStart = marker !== '__' || i === 0 || !WORD_CHAR_RE.test(input[i - 1]);
       if (validStart) {
-        const end =
-          marker === '__'
-            ? findClosingUnderscore(input, i + 2, '__')
-            : input.indexOf(marker, i + 2);
+        let end = -1;
+        if (marker === '__') {
+          if (i + 2 < noDoubleUnderscoreCloseFrom) {
+            end = findClosingUnderscore(input, i + 2, '__');
+            if (end === -1) noDoubleUnderscoreCloseFrom = i + 2;
+          }
+        } else {
+          end = input.indexOf(marker, i + 2);
+        }
         if (end > i + 2) {
           flushText();
           nodes.push({ type: 'bold', children: parseInline(input.slice(i + 2, end)) });
@@ -128,8 +140,15 @@ function parseInline(input: string): ChatMarkdownNode[] {
       const marker = input[i];
       const validStart = marker !== '_' || i === 0 || !WORD_CHAR_RE.test(input[i - 1]);
       if (validStart) {
-        const end =
-          marker === '_' ? findClosingUnderscore(input, i + 1, '_') : input.indexOf(marker, i + 1);
+        let end = -1;
+        if (marker === '_') {
+          if (i + 1 < noSingleUnderscoreCloseFrom) {
+            end = findClosingUnderscore(input, i + 1, '_');
+            if (end === -1) noSingleUnderscoreCloseFrom = i + 1;
+          }
+        } else {
+          end = input.indexOf(marker, i + 1);
+        }
         if (end > i + 1 && input[end + 1] !== marker) {
           flushText();
           nodes.push({ type: 'italic', children: parseInline(input.slice(i + 1, end)) });

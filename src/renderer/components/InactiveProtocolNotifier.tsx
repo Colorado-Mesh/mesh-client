@@ -64,16 +64,26 @@ export function InactiveProtocolNotifier({
   const resolvedMessages = messagesByProtocol;
   const seenKeysRef = useRef<Record<MeshProtocol, Map<string, number>> | null>(null);
   const prevLenRef = useRef<Record<MeshProtocol, number> | null>(null);
+  const hadNonEmptyRef = useRef<Record<MeshProtocol, boolean> | null>(null);
+  const mountedAtRef = useRef<number | null>(null);
   const prevActiveProtocolRef = useRef<MeshProtocol>(activeProtocol);
 
   useEffect(() => {
-    if (seenKeysRef.current === null || prevLenRef.current === null) {
+    if (
+      seenKeysRef.current === null ||
+      prevLenRef.current === null ||
+      hadNonEmptyRef.current === null
+    ) {
+      mountedAtRef.current = Date.now();
       seenKeysRef.current = Object.fromEntries(
         REGISTERED_MESH_PROTOCOLS.map((p) => [p, buildChatMessageKeyCounts(resolvedMessages[p])]),
       ) as Record<MeshProtocol, Map<string, number>>;
       prevLenRef.current = Object.fromEntries(
         REGISTERED_MESH_PROTOCOLS.map((p) => [p, resolvedMessages[p].length]),
       ) as Record<MeshProtocol, number>;
+      hadNonEmptyRef.current = Object.fromEntries(
+        REGISTERED_MESH_PROTOCOLS.map((p) => [p, resolvedMessages[p].length > 0]),
+      ) as Record<MeshProtocol, boolean>;
       prevActiveProtocolRef.current = activeProtocol;
       return;
     }
@@ -84,14 +94,28 @@ export function InactiveProtocolNotifier({
     for (const protocol of REGISTERED_MESH_PROTOCOLS) {
       const allForProtocol = resolvedMessages[protocol];
       const prevLen = prevLenRef.current[protocol];
+      const wasEverNonEmpty = hadNonEmptyRef.current[protocol];
       const { newMessages: newMsgs, nextCounts } = diffNewChatMessages(
         allForProtocol,
         seenKeysRef.current[protocol],
       );
       seenKeysRef.current[protocol] = nextCounts;
       prevLenRef.current[protocol] = allForProtocol.length;
+      if (allForProtocol.length > 0) {
+        hadNonEmptyRef.current[protocol] = true;
+      }
 
       if (newMessagesEmpty(newMsgs) || !enabledProtocols.includes(protocol)) continue;
+      // Asynchronous DB hydration after connect lands as a multi-row 0 → N batch (or a
+      // pre-mount row) when the protocol has never been populated yet; adopt it as the
+      // baseline without notifying, while preserving notifications for a genuine 0 → 1 live hit.
+      const mountedAt = mountedAtRef.current ?? 0;
+      const isInitialAsyncHydration =
+        !wasEverNonEmpty &&
+        prevLen === 0 &&
+        (newMsgs.length > 1 ||
+          newMsgs.every((m) => typeof m.receivedAt === 'number' && m.receivedAt < mountedAt));
+      if (isInitialAsyncHydration) continue;
       // When switching away from a protocol, do not immediately toast messages that arrived before switch.
       const isInactiveProtocol = protocol !== activeProtocol;
       const own = ownNodeIdsByProtocol?.[protocol] ?? EMPTY_OWN_IDS;
@@ -152,9 +176,11 @@ export function InactiveProtocolNotifier({
       // Sound + OS desktop notifications:
       // - Always for MeshCom (App's legacy inactive effects omit MeshCom).
       // - For other protocols when App's length-based effects cannot fire (at in-memory cap where
-      //   length did not grow, or the very first live message 0 → 1 skipped by isInitialRef).
+      //   length did not grow, or the very first live message 0 → 1 skipped by App's isInitialRef).
+      //   Once a protocol has ever been non-empty, App's isInitialRef is already false, so a later
+      //   clear-to-0 followed by 0 → 1 IS handled by App (avoiding duplicate issuance).
       const appLengthEffectWillHandle =
-        protocol !== 'meshcom' && prevLen > 0 && allForProtocol.length > prevLen;
+        protocol !== 'meshcom' && wasEverNonEmpty && allForProtocol.length > prevLen;
       const isActiveAndChatFocused =
         protocol === activeProtocol &&
         isChatPanelActiveForProtocol(protocol) &&

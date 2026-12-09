@@ -29,6 +29,12 @@ export const NETWORK_ACK_MAX_TIMEOUT_MS = Math.max(
   RETICULUM_RECEIPT_TIMEOUT_MS,
 );
 
+/**
+ * Max sender-clock lag tolerated when a peer ACK carries no local `receivedAt` timestamp.
+ * Live rows with `receivedAt` use the local receipt clock directly (immune to peer RTC skew).
+ */
+const PEER_ACK_CLOCK_SKEW_MS = 60_000;
+
 export const NETWORK_ACK_TIMEOUT_KEY = 'chatPanel.sendErrors.networkAckTimeout';
 export const NETWORK_ACK_FAILED_KEY = 'chatPanel.sendErrors.networkAckFailed';
 export const NETWORK_ACK_CANCELLED_KEY = 'chatPanel.outboxCancelled';
@@ -228,10 +234,19 @@ export function awaitNetworkAck(opts: AwaitNetworkAckOptions): Promise<void> {
       else if (verdict === 'failed') finish(new Error(record.error ?? NETWORK_ACK_FAILED_KEY));
     };
 
-    let ownSenderId: number | undefined = readTrackedRecord()?.from;
-    const trackedTs = readTrackedRecord()?.timestamp;
-    const alertStartedAtMs =
-      typeof trackedTs === 'number' && trackedTs > 0 ? Math.min(Date.now(), trackedTs) : Date.now();
+    const trackedAtStart = readTrackedRecord();
+    let ownSenderId: number | undefined = trackedAtStart?.from;
+    const waitStartedAtMs = Date.now();
+    const trackedReceivedAt = trackedAtStart?.receivedAt;
+    const localAlertStartedAtMs =
+      typeof trackedReceivedAt === 'number' && trackedReceivedAt > 0
+        ? Math.min(waitStartedAtMs, trackedReceivedAt)
+        : waitStartedAtMs;
+    const trackedTs = trackedAtStart?.timestamp;
+    const senderClockRefMs =
+      typeof trackedTs === 'number' && trackedTs > 0
+        ? Math.min(waitStartedAtMs, trackedTs)
+        : waitStartedAtMs;
 
     const onPeerRecord = (record: MessageRecord): void => {
       if (settled || ours == null) return;
@@ -246,10 +261,19 @@ export function awaitNetworkAck(opts: AwaitNetworkAckOptions): Promise<void> {
       ) {
         return;
       }
-      if (typeof record.timestamp === 'number' && record.timestamp > 0) {
-        const isQuantizedSameSecond =
-          record.timestamp % 1000 === 0 && alertStartedAtMs - record.timestamp < 1000;
-        if (record.timestamp < alertStartedAtMs && !isQuantizedSameSecond) return;
+      if (
+        typeof record.receivedAt === 'number' &&
+        record.receivedAt > 0 &&
+        record.receivedAt < localAlertStartedAtMs
+      ) {
+        return;
+      }
+      if (
+        typeof record.timestamp === 'number' &&
+        record.timestamp > 0 &&
+        record.timestamp < senderClockRefMs - PEER_ACK_CLOCK_SKEW_MS
+      ) {
+        return;
       }
       ownSenderId ??= readTrackedRecord()?.from;
       if (ownSenderId != null && record.from === ownSenderId) return;
