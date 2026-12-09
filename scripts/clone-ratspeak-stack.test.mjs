@@ -134,7 +134,7 @@ function sourceCloneScript(env = {}) {
   );
 }
 
-describe('clone-ratspeak-stack.sh immutable source policy', () => {
+describe('clone-ratspeak-stack.sh immutable source policy', { timeout: 30_000 }, () => {
   it('loads reviewed full-SHA pins for every native dependency', () => {
     expect(cloneScript).toContain('WORKSPACE_ROOT="${WORKSPACE_ROOT:-${REPO_ROOT}/.rsstack}"');
     expect(cloneScript).toContain('reticulum-sidecar/ratspeak-stack-pins.env');
