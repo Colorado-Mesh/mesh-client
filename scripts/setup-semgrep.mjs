@@ -4,7 +4,7 @@
  * Semgrep App login / SEMGREP_APP_TOKEN are not required.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, symlinkSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -201,7 +201,8 @@ function linkSemgrepIntoLocalBin(semgrepBin) {
   const linkName = process.platform === 'win32' ? 'semgrep.exe' : 'semgrep';
   const dest = join(localBin, linkName);
   try {
-    if (existsSync(dest)) unlinkSync(dest);
+    // force:true ignores ENOENT, avoiding an existsSync-then-delete race.
+    rmSync(dest, { force: true });
   } catch {
     // catch-no-log-ok replace existing link/file best-effort
   }

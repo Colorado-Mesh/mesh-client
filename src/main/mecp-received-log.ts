@@ -59,9 +59,8 @@ function rotateIfNeeded(filePath: string): void {
     const { size } = fs.statSync(filePath);
     if (size < MECP_RECEIVED_LOG_MAX_BYTES) return;
     const backup = joinUnderRoot(path.dirname(filePath), MECP_RECEIVED_LOG_BACKUP_FILENAME);
-    if (fs.existsSync(backup)) {
-      fs.unlinkSync(backup);
-    }
+    // force:true ignores ENOENT, avoiding an existsSync-then-unlink race.
+    fs.rmSync(backup, { force: true });
     fs.renameSync(filePath, backup);
   } catch (e) {
     console.warn(

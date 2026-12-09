@@ -79,3 +79,6 @@ Package.resolved
 graphify-out/
 
 # Tracked: sgconfig.yml, rules/, rule-tests/, utils/, opencode.json (code-intel tooling)
+
+# Materialized Semgrep rule fixtures (gitignored; created and removed by check:semgrep-rules)
+scripts/semgrep-tests-run/

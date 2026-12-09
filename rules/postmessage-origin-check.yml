@@ -1,0 +1,260 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: postmessage-origin-check
+language: TypeScript
+severity: error
+message: >-
+  A window/self `message` listener must verify the event's `origin` before
+  acting on `event.data` (CodeQL js/post-message-missing-origin-check).
+note: >-
+  Only window/self/globalThis targets are matched, so WebSocket `message`
+  events (which have no origin) do not trip this rule. A listener passes when
+  its arguments contain an `origin` comparison (`!==`, `===`, `includes`,
+  `startsWith`, `endsWith`); merely reading `event.origin` does not satisfy it.
+  Typed parameters and a third `addEventListener` options argument are covered.
+  Known limitation: ast-grep 0.51.3 cannot bind the compared receiver to the
+  handler parameter, so an unrelated comparison such as `config.origin !== x`
+  also counts as a guard. Destructured `{ origin }` still trips the rule; add
+  an ast-grep-ignore comment with a reason when validated otherwise.
+rule:
+  any:
+    - all:
+        - pattern: "window.addEventListener('message', ($E) => { $$$BODY })"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "window.addEventListener('message', ($E) => { $$$BODY }, $OPTIONS)"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "window.addEventListener('message', ($E) => $EXPR)"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "window.addEventListener('message', ($E) => $EXPR, $OPTIONS)"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "window.addEventListener('message', function ($E) { $$$BODY })"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "window.addEventListener('message', function ($E) { $$$BODY }, $OPTIONS)"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "self.addEventListener('message', ($E) => { $$$BODY })"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "self.addEventListener('message', ($E) => { $$$BODY }, $OPTIONS)"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "self.addEventListener('message', ($E) => $EXPR)"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "self.addEventListener('message', ($E) => $EXPR, $OPTIONS)"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "self.addEventListener('message', function ($E) { $$$BODY })"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "self.addEventListener('message', function ($E) { $$$BODY }, $OPTIONS)"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "globalThis.addEventListener('message', ($E) => { $$$BODY })"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "globalThis.addEventListener('message', ($E) => { $$$BODY }, $OPTIONS)"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "globalThis.addEventListener('message', ($E) => $EXPR)"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "globalThis.addEventListener('message', ($E) => $EXPR, $OPTIONS)"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "globalThis.addEventListener('message', function ($E) { $$$BODY })"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+    - all:
+        - pattern: "globalThis.addEventListener('message', function ($E) { $$$BODY }, $OPTIONS)"
+        - not:
+            has:
+              stopBy: end
+              any:
+                - pattern: $X.origin !== $Y
+                - pattern: $X.origin === $Y
+                - pattern: $X.origin != $Y
+                - pattern: $X.origin == $Y
+                - pattern: $X.origin.includes($Y)
+                - pattern: $X.origin.startsWith($Y)
+                - pattern: $X.origin.endsWith($Y)
+
+files:
+  - 'src/**/*.{ts,tsx}'
+  - 'mobile/**/*.{ts,tsx}'
+ignores:
+  - '**/*.{test,spec}.{ts,tsx}'

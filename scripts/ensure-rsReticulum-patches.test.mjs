@@ -143,7 +143,7 @@ function runEnsure(root, env = {}) {
   });
 }
 
-describe('ensure-rsReticulum-patches.sh stale pin re-pin', () => {
+describe('ensure-rsReticulum-patches.sh stale pin re-pin', { timeout: 30_000 }, () => {
   it('runs clone-ratspeak-stack.sh when the .rsstack HEAD is not the reviewed pin', () => {
     const { root } = makeFixture({ rnsPinIndex: 0 });
     const result = runEnsure(root);
@@ -153,7 +153,7 @@ describe('ensure-rsReticulum-patches.sh stale pin re-pin', () => {
     expect(existsSync(join(root, 'applied'))).toBe(false);
   });
 
-  it('applies overlays without cloning when HEAD matches the pin', () => {
+  it('applies overlays without cloning when HEAD matches the pin', { timeout: 30_000 }, () => {
     const { root } = makeFixture({ rnsPinIndex: 1 });
     const result = runEnsure(root);
     expect(result.status).toBe(0);

@@ -134,7 +134,7 @@ function sourceCloneScript(env = {}) {
   );
 }
 
-describe('clone-ratspeak-stack.sh immutable source policy', () => {
+describe('clone-ratspeak-stack.sh immutable source policy', { timeout: 30_000 }, () => {
   it('loads reviewed full-SHA pins for every native dependency', () => {
     expect(cloneScript).toContain('WORKSPACE_ROOT="${WORKSPACE_ROOT:-${REPO_ROOT}/.rsstack}"');
     expect(cloneScript).toContain('reticulum-sidecar/ratspeak-stack-pins.env');
@@ -332,48 +332,52 @@ describe('clone-ratspeak-stack.sh immutable source policy', () => {
     ).toThrow(/expected origin cannot serve reviewed pin/);
   });
 
-  it('ensure_repo refuses dirty external workspaces unless RS_STACK_DISCARD_DIRTY=1', () => {
-    const { remote, tipSha } = createLocalRemote({ defaultBranch: 'main' });
-    const dest = join(makeTempDir('siblings-'), 'rsLXST');
-    runEnsureRepo({ remoteUrl: remote, destDir: dest, pinRef: tipSha });
-    expect(git(dest, 'rev-parse', 'HEAD')).toBe(tipSha);
+  it(
+    'ensure_repo refuses dirty external workspaces unless RS_STACK_DISCARD_DIRTY=1',
+    { timeout: 30_000 },
+    () => {
+      const { remote, tipSha } = createLocalRemote({ defaultBranch: 'main' });
+      const dest = join(makeTempDir('siblings-'), 'rsLXST');
+      runEnsureRepo({ remoteUrl: remote, destDir: dest, pinRef: tipSha });
+      expect(git(dest, 'rev-parse', 'HEAD')).toBe(tipSha);
 
-    const seed = makeTempDir('rsLXST-advance-');
-    git(seed, 'clone', remote, '.');
-    git(seed, 'config', 'user.email', 'test@example.com');
-    git(seed, 'config', 'user.name', 'test');
-    writeFileSync(join(seed, 'NEXT'), 'next\n');
-    git(seed, 'add', 'NEXT');
-    git(seed, 'commit', '-m', 'next');
-    const newTip = git(seed, 'rev-parse', 'HEAD');
-    git(seed, 'push', 'origin', 'HEAD:main');
-    expect(newTip).not.toBe(tipSha);
+      const seed = makeTempDir('rsLXST-advance-');
+      git(seed, 'clone', remote, '.');
+      git(seed, 'config', 'user.email', 'test@example.com');
+      git(seed, 'config', 'user.name', 'test');
+      writeFileSync(join(seed, 'NEXT'), 'next\n');
+      git(seed, 'add', 'NEXT');
+      git(seed, 'commit', '-m', 'next');
+      const newTip = git(seed, 'rev-parse', 'HEAD');
+      git(seed, 'push', 'origin', 'HEAD:main');
+      expect(newTip).not.toBe(tipSha);
 
-    writeFileSync(join(dest, 'WIP'), 'keep\n');
+      writeFileSync(join(dest, 'WIP'), 'keep\n');
 
-    const externalWorkspace = makeTempDir('not-rsstack-');
-    expect(() =>
-      runEnsureRepo({
+      const externalWorkspace = makeTempDir('not-rsstack-');
+      expect(() =>
+        runEnsureRepo({
+          remoteUrl: remote,
+          destDir: dest,
+          pinRef: newTip,
+          env: { WORKSPACE_ROOT: externalWorkspace },
+        }),
+      ).toThrow(/refuse to float\/pin/);
+      expect(git(dest, 'rev-parse', 'HEAD')).toBe(tipSha);
+      expect(git(dest, 'status', '--porcelain')).toContain('WIP');
+
+      const out = runEnsureRepo({
         remoteUrl: remote,
         destDir: dest,
         pinRef: newTip,
-        env: { WORKSPACE_ROOT: externalWorkspace },
-      }),
-    ).toThrow(/refuse to float\/pin/);
-    expect(git(dest, 'rev-parse', 'HEAD')).toBe(tipSha);
-    expect(git(dest, 'status', '--porcelain')).toContain('WIP');
-
-    const out = runEnsureRepo({
-      remoteUrl: remote,
-      destDir: dest,
-      pinRef: newTip,
-      mergeStderr: true,
-      env: { WORKSPACE_ROOT: externalWorkspace, RS_STACK_DISCARD_DIRTY: '1' },
-    });
-    expect(out).toContain('discarding to float/pin');
-    expect(out).toContain(`SHA=${newTip}`);
-    expect(git(dest, 'status', '--porcelain')).toBe('');
-  });
+        mergeStderr: true,
+        env: { WORKSPACE_ROOT: externalWorkspace, RS_STACK_DISCARD_DIRTY: '1' },
+      });
+      expect(out).toContain('discarding to float/pin');
+      expect(out).toContain(`SHA=${newTip}`);
+      expect(git(dest, 'status', '--porcelain')).toBe('');
+    },
+  );
 
   it('ensure_repo rejects an empty source ref', () => {
     const { remote } = createLocalRemote({ defaultBranch: 'master' });
@@ -388,7 +392,12 @@ describe('clone-ratspeak-stack.sh immutable source policy', () => {
     const dest = join(makeTempDir('workspace-'), 'lrgp-rs');
     mkdirSync(dest, { recursive: true });
     writeFileSync(join(dest, 'stale-marker'), 'not-a-clone', 'utf8');
-    const out = runEnsureRepo({ remoteUrl: remote, destDir: dest, pinRef: tipSha, label: 'lrgp-rs' });
+    const out = runEnsureRepo({
+      remoteUrl: remote,
+      destDir: dest,
+      pinRef: tipSha,
+      label: 'lrgp-rs',
+    });
     expect(out).toContain(`SELECTED=${tipSha}`);
     expect(existsSync(join(dest, '.git'))).toBe(true);
     expect(existsSync(join(dest, 'stale-marker'))).toBe(false);

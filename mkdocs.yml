@@ -175,6 +175,7 @@ nav:
           - Site / coverage planner: development/site-planner.md
           - Wardrive sessions: development/wardrive.md
           - Adding a MeshProtocol: development/adding-a-protocol.md
+          - Review loop and local gates: development/review-loop.md
           - EMCOMM: development/emcomm.md
           - MECP: development/mecp.md
           - TAK gateway: development/tak.md
