@@ -2,11 +2,61 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { collectSourcePolicyViolations, matchSimpleGlob } from './sourcePolicy';
 import type { SourcePolicyRule } from './sourcePolicyRules';
 import { SOURCE_POLICY_RULES } from './sourcePolicyRules';
+
+function collectRuntimeModuleSpecifiers(source: string, fileName = 'fixture.ts'): string[] {
+  const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
+  const specs: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      const clause = node.importClause;
+      if (!clause) {
+        specs.push(node.moduleSpecifier.text);
+      } else if (clause.phaseModifier !== ts.SyntaxKind.TypeKeyword) {
+        const hasRuntimeDefault = Boolean(clause.name);
+        const bindings = clause.namedBindings;
+        const hasRuntimeNamed =
+          bindings != null &&
+          (ts.isNamespaceImport(bindings) || bindings.elements.some((el) => !el.isTypeOnly));
+        if (hasRuntimeDefault || hasRuntimeNamed) {
+          specs.push(node.moduleSpecifier.text);
+        }
+      }
+      return;
+    }
+    if (
+      ts.isExportDeclaration(node) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      if (!node.isTypeOnly) {
+        const clause = node.exportClause;
+        const hasRuntimeExport =
+          !clause || ts.isNamespaceExport(clause) || clause.elements.some((el) => !el.isTypeOnly);
+        if (hasRuntimeExport) {
+          specs.push(node.moduleSpecifier.text);
+        }
+      }
+      return;
+    }
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments.length >= 1 &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      specs.push(node.arguments[0].text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return specs;
+}
 
 describe('matchSimpleGlob', () => {
   it('matches ** and brace extensions', () => {
@@ -320,23 +370,6 @@ try {
       return null;
     };
 
-    const collectRuntimeSpecifiers = (source: string): string[] => {
-      const specs: string[] = [];
-      // Match static value imports/exports (skipping `import type` / `export type`).
-      for (const line of source.split('\n')) {
-        const trimmed = line.trim();
-        if (trimmed.startsWith('import type ') || trimmed.startsWith('export type ')) continue;
-        const m = /\bfrom\s+['"]([^'"]+)['"]/.exec(trimmed);
-        if (m?.[1]) specs.push(m[1]);
-        const bare = /^import\s+['"]([^'"]+)['"]/.exec(trimmed);
-        if (bare?.[1]) specs.push(bare[1]);
-      }
-      for (const m of source.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) {
-        if (m[1]) specs.push(m[1]);
-      }
-      return specs;
-    };
-
     const violations: string[] = [];
     for (const entry of entries) {
       const entryAbs = join(repoRoot, entry);
@@ -352,7 +385,7 @@ try {
           continue;
         }
         const src = readFileSync(next.file, 'utf-8');
-        for (const spec of collectRuntimeSpecifiers(src)) {
+        for (const spec of collectRuntimeModuleSpecifiers(src, next.file)) {
           const target = resolveLocalImport(next.file, spec);
           if (target && !visited.has(target)) {
             const targetRel = relative(repoRoot, target).replaceAll('\\', '/');
@@ -363,4 +396,24 @@ try {
     }
     expect(violations).toEqual([]);
   }, 15_000);
+
+  it('distinguishes runtime dynamic imports from TypeScript import() type expressions', () => {
+    const typeOnly = `
+      import type { NodeSqliteDB } from './database';
+      import { type Foo } from './db-ipc-lifecycle';
+      export type { Bar } from './validate-ipc-sender';
+      type A = import('./database').NodeUpsertParams;
+      type B = typeof import('./validate-ipc-sender');
+    `;
+    expect(collectRuntimeModuleSpecifiers(typeOnly)).toEqual([]);
+
+    const runtime = `
+      import { x } from './a';
+      import { type T, y } from './b';
+      export { z } from './c';
+      const mod = await import('./d');
+      void import('./e').then(() => {});
+    `;
+    expect(collectRuntimeModuleSpecifiers(runtime)).toEqual(['./a', './b', './c', './d', './e']);
+  });
 });

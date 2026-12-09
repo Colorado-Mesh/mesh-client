@@ -884,4 +884,35 @@ describe('MeshCom clear helpers', () => {
       db.close();
     }
   });
+
+  it('bounds reminted msg_id candidates to MAX_MSG_ID_LEN (128) before occupancy check so clamped updates never collide', () => {
+    const db = new NodeSqliteDB(':memory:');
+    try {
+      runSchemaUpgrade(db);
+      const base124 = 'b'.repeat(124);
+      const occupiedRb2 = `${base124}-rb2`;
+      expect(occupiedRb2.length).toBe(128);
+      const insert = db.prepare(
+        `INSERT INTO meshcom_messages
+           (id, identity_id, msg_id, from_call, to_call_or_group, text, channel_idx, timestamp)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      insert.run(1, 'dest', base124, 'N0CALL', 'W1AW', 'dest-base', 0, 1000);
+      insert.run(2, 'src', base124, 'N0CALL', 'K1ABC', 'src-distinct', 0, 1000);
+      insert.run(3, 'dest', occupiedRb2, 'N0CALL', 'W2XYZ', 'dest-rb2', 0, 1000);
+
+      rebindMeshcomIdentityOn(db, 'src', 'dest');
+      const rows = db
+        .prepare('SELECT id, msg_id, text FROM meshcom_messages WHERE identity_id = ? ORDER BY id')
+        .all('dest') as { id: number; msg_id: string; text: string }[];
+      const reminted = rows.find((r) => r.text === 'src-distinct');
+      expect(reminted).toBeDefined();
+      expect(reminted!.msg_id.length).toBeLessThanOrEqual(128);
+      expect(reminted!.msg_id).not.toBe(occupiedRb2);
+      expect(reminted!.msg_id.slice(0, 128)).not.toBe(occupiedRb2);
+      expect(new Set(rows.map((r) => r.msg_id.slice(0, 128))).size).toBe(3);
+    } finally {
+      db.close();
+    }
+  });
 });

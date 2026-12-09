@@ -397,17 +397,22 @@ export function getLogPath(): string {
 }
 
 export async function exportLogTo(destPath: string): Promise<void> {
-  await appendChain;
-  const src = getLogFilePath();
-  try {
-    await fs.promises.copyFile(src, destPath);
-  } catch (e: unknown) {
-    if ((e as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
-      await fs.promises.writeFile(destPath, '', { encoding: 'utf8', mode: 0o600 });
-      return;
+  const job = appendChain.then(async () => {
+    const src = getLogFilePath();
+    try {
+      await fs.promises.copyFile(src, destPath);
+    } catch (e: unknown) {
+      if ((e as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
+        await fs.promises.writeFile(destPath, '', { encoding: 'utf8', mode: 0o600 });
+        return;
+      }
+      throw e;
     }
-    throw e;
-  }
+  });
+  appendChain = job.catch((e: unknown) => {
+    debugLogService('[log-service] exportLogTo failed', e);
+  });
+  await job;
 }
 
 export function clearLogFile(): void {

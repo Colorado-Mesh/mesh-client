@@ -524,6 +524,51 @@ describe('appendLine disk write behavior', () => {
       },
     );
   });
+
+  it('queues exportLogTo on appendChain so clearLogFile waits for copyFile and non-ENOENT errors do not poison appendChain', async () => {
+    vi.resetModules();
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+    vi.mocked(fs.rmSync).mockClear();
+    vi.mocked(fs.promises.appendFile).mockResolvedValue(undefined);
+    const events: string[] = [];
+    let finishCopy!: () => void;
+    vi.mocked(fs.promises.copyFile).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishCopy = () => {
+            events.push('copy-done');
+            resolve();
+          };
+        }),
+    );
+    vi.mocked(fs.rmSync).mockImplementationOnce(() => {
+      events.push('clear-rm');
+    });
+
+    const { initLogFile, exportLogTo, clearLogFile, appendLine, flushLogBeforeQuit } =
+      await import('./log-service');
+    initLogFile();
+
+    const exportPromise = exportLogTo('/mock-exports/ordered-export.log');
+    clearLogFile();
+    await Promise.resolve();
+    await Promise.resolve();
+    // clearLogFile must wait for exportLogTo's copyFile to finish first.
+    expect(events).toEqual([]);
+    finishCopy();
+    await exportPromise;
+    await flushLogBeforeQuit();
+    expect(events).toEqual(['copy-done', 'clear-rm']);
+
+    // A non-ENOENT export error rejects exportLogTo without poisoning subsequent appendLine writes.
+    const eacces = Object.assign(new Error('EACCES'), { code: 'EACCES' });
+    vi.mocked(fs.promises.copyFile).mockRejectedValueOnce(eacces);
+    await expect(exportLogTo('/mock-exports/unwritable.log')).rejects.toThrow('EACCES');
+    vi.mocked(fs.promises.appendFile).mockClear();
+    appendLine('warn', 'test', 'after-failed-export');
+    await flushLogBeforeQuit();
+    expect(fs.promises.appendFile).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('initLogFile previous-session preserve', () => {

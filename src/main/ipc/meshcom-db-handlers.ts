@@ -556,10 +556,10 @@ export function rebindMeshcomIdentityOn(
           `UPDATE meshcom_messages SET msg_id = @msgId WHERE id = @id`,
         );
         for (const row of collidingRows) {
-          let candidate = `${row.msg_id}-rb${row.id}`;
+          let candidate = boundedMeshcomDbId(row.msg_id, `-rb${row.id}`);
           let suffix = 1;
           while (existsStmt.get({ fromId: source, toId, msgId: candidate })) {
-            candidate = `${row.msg_id}-rb${row.id}-${suffix++}`;
+            candidate = boundedMeshcomDbId(row.msg_id, `-rb${row.id}-${suffix++}`);
           }
           const updated = updateMsgIdStmt.run({ msgId: candidate, id: row.id });
           changes += Number(updated.changes);
