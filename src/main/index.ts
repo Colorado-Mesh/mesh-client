@@ -120,7 +120,7 @@ import {
 } from './chatExportFormat';
 import { outboxIdentityIdForInsert } from './chatOutboxIdentity';
 import { countNodeListRows, readMeshtasticListableNodesPage } from './countNodeListRows';
-import { showCrashReportDialog } from './crash-report-dialog';
+import { setCrashReportDiagnosticsProvider, showCrashReportDialog } from './crash-report-dialog';
 import {
   addContactToGroup,
   clearAllProfilesChatHistoryOn,
@@ -641,6 +641,27 @@ let reloadMainRenderer: ((beforeLoad?: () => void) => Promise<void>) | null = nu
 let rendererLoadPromise: Promise<void> | null = null;
 let rendererMemoryAutoSampler: ReturnType<typeof createRendererMemoryAutoSampler> | null = null;
 const rendererHeartbeatWatchdog = createRendererHeartbeatWatchdog();
+setCrashReportDiagnosticsProvider({
+  getMainLiveness: () => {
+    const hb = rendererHeartbeatWatchdog.getLivenessSnapshot();
+    return {
+      mainUptimeSec: Math.floor(process.uptime()),
+      lastRendererHeartbeatAgeMs: hb.lastRendererHeartbeatAgeMs,
+      rendererUnresponsiveSeen: hb.rendererUnresponsiveSeen,
+    };
+  },
+  getRendererMemoryDurable: () => {
+    try {
+      return exportRendererMemorySamples(getDatabase());
+    } catch (e: unknown) {
+      console.debug(
+        '[main] crash diagnostics rendererMemoryDurable unavailable:',
+        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
+      return null;
+    }
+  },
+});
 let offlineTileCache: TileCache | null = null;
 let customMapSources: CustomMapSourcesService | null = null;
 /** Win32 About: native About panel can hard-crash; use a small HTML BrowserWindow instead (#406). */
@@ -2636,6 +2657,11 @@ function createWindow() {
     showCrashReportDialog({
       source: 'render-process-gone',
       error: new Error(`Renderer process gone: ${detail}`),
+      details: {
+        reason: details.reason,
+        exitCode: details.exitCode ?? null,
+      },
+      omitSyntheticStack: true,
     });
   });
 

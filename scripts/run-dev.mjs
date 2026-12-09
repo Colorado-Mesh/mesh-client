@@ -125,6 +125,8 @@ export function buildDevConcurrentlyArgs() {
   const geoBoundaryServiceBuild = `esbuild src/main/geo/boundary-service.ts --bundle --platform=node --outfile=dist-electron/main/geo-boundary-service.js ${mainEsbuildExternalArgs().join(' ')} --format=cjs --watch`;
   const geoBoundaryHandlersBuild = `esbuild src/main/ipc/geo-boundary-handlers.ts --bundle --platform=node --outfile=dist-electron/main/geo-boundary-handlers.js ${mainEsbuildExternalArgs().join(' ')} --format=cjs --watch`;
   const geoHandlersBuild = `esbuild src/main/ipc/geo-handlers.ts --bundle --platform=node --outfile=dist-electron/main/geo-handlers.js ${mainEsbuildExternalArgs().join(' ')} --format=cjs --watch`;
+  const crashReportBundleBuild =
+    'esbuild src/main/crash-report-bundle.ts --bundle --platform=node --outfile=dist-electron/main/crash-report-bundle.js --format=cjs --watch';
   const electronLaunch =
     'node scripts/wait-for-dev.mjs && VITE_DEV_SERVER_URL=http://localhost:5173 ELECTRON_ENABLE_SECURITY_WARNINGS=1 electron .';
 
@@ -133,7 +135,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,gattpair,reachcheck,connpreflight,tcpbridge,tcpbridgeloader,tcpbridgefb,beacon,heapsnap,appdatacleanup,satpanel,traydot,schedbc,chathexport,mtrenumber,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,updatemanifest,updater,linkpreview,geosvc,geoboundary,geohandlers,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,gattpair,reachcheck,connpreflight,tcpbridge,tcpbridgeloader,tcpbridgefb,beacon,heapsnap,appdatacleanup,satpanel,traydot,schedbc,chathexport,mtrenumber,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,updatemanifest,updater,linkpreview,geosvc,geoboundary,geohandlers,crashbundle,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -187,6 +189,7 @@ export function buildDevConcurrentlyArgs() {
     geoBoundaryServiceBuild,
     geoBoundaryHandlersBuild,
     geoHandlersBuild,
+    crashReportBundleBuild,
     'vite',
     electronLaunch,
   ];
