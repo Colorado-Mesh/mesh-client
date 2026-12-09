@@ -26,6 +26,7 @@ import {
 } from '../meshcoreUtils';
 import { mergeMeshcoreLastHeardFromAdvert } from '../nodeStatus';
 import type { NodeInfoEvent } from '../protocols/Protocol';
+import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from '../sessionMemoryCaps';
 import type { IdentityId } from '../types';
 import { registerMeshcorePubKey } from './meshcorePubKeyRegistry';
 
@@ -49,15 +50,30 @@ export function rememberMeshcoreLiveAdvertName(
   name: string | null | undefined,
 ): void {
   const persistable = persistableMeshcoreAdvertName(name ?? undefined, nodeId);
-  if (persistable) liveAdvertNamesByNodeId.set(nodeId, persistable);
+  if (persistable) {
+    setWithMaxSize(liveAdvertNamesByNodeId, nodeId, persistable, MAX_MESH_ENTITY_CAP);
+  }
 }
 
 export function rememberedMeshcoreLiveAdvertName(nodeId: number): string | undefined {
   return liveAdvertNamesByNodeId.get(nodeId);
 }
 
-export function resetMeshcoreLiveAdvertNamesForTests(): void {
+/** Drop one node's remembered advert name (contact delete). */
+export function forgetMeshcoreLiveAdvertName(nodeId: number): void {
+  liveAdvertNamesByNodeId.delete(nodeId);
+}
+
+export function resetMeshcoreLiveAdvertNames(): void {
   liveAdvertNamesByNodeId.clear();
+}
+
+export function meshcoreLiveAdvertNameCacheSize(): number {
+  return liveAdvertNamesByNodeId.size;
+}
+
+export function resetMeshcoreLiveAdvertNamesForTests(): void {
+  resetMeshcoreLiveAdvertNames();
 }
 
 export interface PersistMeshcoreNodeInfoOpts {

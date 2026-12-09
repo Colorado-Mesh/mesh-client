@@ -1,6 +1,7 @@
 import { MS_PER_MINUTE } from '@/shared/timeConstants';
 
 import type { ProtocolCapabilities } from '../radio/BaseRadioProvider';
+import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from '../sessionMemoryCaps';
 import type { DiagnosticTextI18n, MeshNode, MeshProtocol } from '../types';
 import { snrMeaningfulForNodeDiagnostics } from './snrMeaningfulForNodeDiagnostics';
 
@@ -59,6 +60,15 @@ export function resetCuSpikeCooldown(): void {
   cuSpikeLastFired.clear();
 }
 
+/** Drop one node's spike cooldown (contact delete) without touching other nodes. */
+export function forgetCuSpikeCooldown(nodeId: number): void {
+  cuSpikeLastFired.delete(nodeId);
+}
+
+export function cuSpikeCooldownSize(): number {
+  return cuSpikeLastFired.size;
+}
+
 /**
  * If current CU is more than double the 24h average, return a finding.
  * Returns null when gates fail (insufficient history).
@@ -78,7 +88,7 @@ export function detectCuSpike(
     if (last != null && Date.now() - last < CU_SPIKE_COOLDOWN_MS) {
       return null;
     }
-    cuSpikeLastFired.set(nodeId, Date.now());
+    setWithMaxSize(cuSpikeLastFired, nodeId, Date.now(), MAX_MESH_ENTITY_CAP);
   }
   return {
     condition: 'Channel Utilization Spike',

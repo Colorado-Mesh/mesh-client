@@ -144,6 +144,28 @@ export function clearMeshcoreRepeaterRouteEscalationForScope(scope: string): voi
   }
 }
 
+export function forgetMeshcoreRepeaterRouteEscalationForNode(nodeId: number): void {
+  const normalizedId = nodeId >>> 0;
+  const bareKey = String(normalizedId);
+  const suffixedKey = `:${bareKey}`;
+  for (const key of [...lastEscalationByNode.keys()]) {
+    if (key === bareKey || key.endsWith(suffixedKey)) lastEscalationByNode.delete(key);
+  }
+}
+
+export function meshcoreRepeaterRouteEscalationSize(): number {
+  return lastEscalationByNode.size;
+}
+
+/** @internal Test helper: seed one cooldown entry. */
+export function seedMeshcoreRepeaterRouteEscalationForTests(
+  nodeId: number,
+  scope?: string | null,
+  at = Date.now(),
+): void {
+  lastEscalationByNode.set(escalationCooldownKey(nodeId, scope), at);
+}
+
 export function clearMeshcoreRepeaterRouteEscalationStateForTests(): void {
   lastEscalationByNode.clear();
 }

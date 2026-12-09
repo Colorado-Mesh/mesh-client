@@ -22,6 +22,7 @@ import {
 import type { DeviceLogEntry, MeshCoreConnection } from '../../lib/meshcore/meshcoreHookTypes';
 import { createMeshcoreMqttPacketLogBucket } from '../../lib/meshcore/meshcoreMqttPacketLogThrottle';
 import { handleMeshcoreRfRx, type MeshcoreRfRxDeps } from '../../lib/meshcore/meshcoreRfRxRuntime';
+import { resetMeshcoreSessionCaches } from '../../lib/meshcore/meshcoreSessionCaches';
 import { processMeshcoreWaitingMessageItem } from '../../lib/meshcoreProcessWaitingMessageItem';
 import { resetMeshcoreRepeaterRpcInFlightOnDisconnect } from '../../lib/meshcoreRepeaterRpcInFlight';
 import {
@@ -1005,6 +1006,7 @@ export function attachMeshcoreConnSideEffects(
       );
       resetMeshcoreWaitingMessagesDrainSchedule();
       resetMeshcoreRepeaterRpcInFlightOnDisconnect();
+      resetMeshcoreSessionCaches();
       if (staleConn) {
         resetMeshcoreTracePathMultiplexOnDisconnect(staleConn);
       }

@@ -8,8 +8,12 @@ import {
 } from '../meshcoreLocallyDeletedContacts';
 import type { NodeInfoEvent } from '../protocols/Protocol';
 import {
+  forgetMeshcoreLiveAdvertName,
+  meshcoreLiveAdvertNameCacheSize,
   persistMeshcoreNodeInfoAfterAdvert,
   persistMeshcorePathUpdatedNewContact,
+  rememberMeshcoreLiveAdvertName,
+  resetMeshcoreLiveAdvertNames,
   resetMeshcoreLiveAdvertNamesForTests,
 } from './meshcoreLiveContactPersist';
 
@@ -179,5 +183,17 @@ describe('meshcoreLiveContactPersist', () => {
         adv_name: 'Alice',
       }),
     );
+  });
+
+  it('forgets one advert name and resets the cache', () => {
+    rememberMeshcoreLiveAdvertName(NODE_ID, 'Alice');
+    rememberMeshcoreLiveAdvertName(0x11111111, 'Bob');
+    expect(meshcoreLiveAdvertNameCacheSize()).toBe(2);
+
+    forgetMeshcoreLiveAdvertName(NODE_ID);
+    expect(meshcoreLiveAdvertNameCacheSize()).toBe(1);
+
+    resetMeshcoreLiveAdvertNames();
+    expect(meshcoreLiveAdvertNameCacheSize()).toBe(0);
   });
 });

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   clearMeshcorePubKeyRegistry,
+  forgetMeshcorePubKey,
   getMeshcorePubKey,
   meshcorePubKeyRegistrySize,
   registerMeshcorePubKey,
@@ -57,6 +58,23 @@ describe('meshcorePubKeyRegistry', () => {
     expect(getMeshcorePubKey(0x2222)).toEqual(pk2);
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+
+  it('forgets one node key and its prefix without touching others', () => {
+    const pk1 = new Uint8Array(32).fill(1);
+    const pk2 = new Uint8Array(32).fill(2);
+    registerMeshcorePubKey(0x1111, pk1);
+    registerMeshcorePubKey(0x2222, pk2);
+
+    forgetMeshcorePubKey(0x1111);
+
+    expect(meshcorePubKeyRegistrySize()).toBe(1);
+    expect(getMeshcorePubKey(0x1111)).toBeUndefined();
+    expect(getMeshcorePubKey(0x2222)).toEqual(pk2);
+    const prefix = Array.from(pk2.slice(0, 6))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    expect(resolveMeshcoreNodeIdFromPubKeyPrefix(prefix)).toBe(0x2222);
   });
 
   it('seeds per-subscription prefix maps from the global registry', () => {

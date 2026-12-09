@@ -262,6 +262,10 @@ import {
   getSerialPortFromMeshcoreConnection,
 } from '../lib/meshcore/meshcoreSerialTransportLoss';
 import {
+  forgetMeshcoreNodeSessionCaches,
+  resetMeshcoreSessionCaches,
+} from '../lib/meshcore/meshcoreSessionCaches';
+import {
   isMeshcoreStatsTimeoutError,
   withMeshcoreStatsTimeout,
 } from '../lib/meshcore/meshcoreStatsRpc';
@@ -3079,6 +3083,7 @@ export function useMeshcoreRuntime() {
         clearMeshcoreRepeaterRouteEscalationForScope(coverageIdentity);
       }
       clearMeshcorePubKeyRegistry();
+      resetMeshcoreSessionCaches(coverageIdentity);
       meshcoreConnEventListenersTeardownRef.current?.();
       meshcoreConnEventListenersTeardownRef.current = null;
       return driverDisconnectPromise;
@@ -6553,6 +6558,7 @@ export function useMeshcoreRuntime() {
     async (nodeId: number) => {
       // Tombstone first so concurrent MQTT/stub merges cannot resurrect during awaits.
       markMeshcoreLocallyDeletedContact(nodeId);
+      forgetMeshcoreNodeSessionCaches(nodeId);
       let pubKey = pubKeyMapRef.current.get(nodeId);
       if (!pubKey) {
         const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(

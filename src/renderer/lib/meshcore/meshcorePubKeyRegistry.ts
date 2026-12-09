@@ -1,4 +1,5 @@
 import { pubKeyPrefixHex } from '../meshcoreUtils';
+import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from '../sessionMemoryCaps';
 
 const pubKeyByNodeId = new Map<number, Uint8Array>();
 const pubKeyPrefixByHex = new Map<string, number>();
@@ -13,7 +14,7 @@ export function setMeshcorePubKeyRegistryRefSync(fn: MeshcorePubKeyRegistryRefSy
 }
 
 function storePubKey(nodeId: number, publicKey: Uint8Array): void {
-  pubKeyByNodeId.set(nodeId, publicKey);
+  setWithMaxSize(pubKeyByNodeId, nodeId, publicKey, MAX_MESH_ENTITY_CAP);
   const prefixHex = pubKeyPrefixHex(publicKey);
   const existingNodeId = pubKeyPrefixByHex.get(prefixHex);
   if (existingNodeId != null && existingNodeId !== nodeId) {
@@ -23,7 +24,7 @@ function storePubKey(nodeId: number, publicKey: Uint8Array): void {
     );
     return;
   }
-  pubKeyPrefixByHex.set(prefixHex, nodeId);
+  setWithMaxSize(pubKeyPrefixByHex, prefixHex, nodeId, MAX_MESH_ENTITY_CAP);
 }
 
 function notifyRefSync(): void {
@@ -39,6 +40,16 @@ export function registerMeshcorePubKey(nodeId: number, publicKey: Uint8Array): v
 
 export function getMeshcorePubKey(nodeId: number): Uint8Array | undefined {
   return pubKeyByNodeId.get(nodeId);
+}
+
+/** Drop one node's key (contact delete); keeps the prefix map in sync. */
+export function forgetMeshcorePubKey(nodeId: number): void {
+  const publicKey = pubKeyByNodeId.get(nodeId);
+  if (!publicKey) return;
+  pubKeyByNodeId.delete(nodeId);
+  const prefixHex = pubKeyPrefixHex(publicKey);
+  if (pubKeyPrefixByHex.get(prefixHex) === nodeId) pubKeyPrefixByHex.delete(prefixHex);
+  notifyRefSync();
 }
 
 export function resolveMeshcoreNodeIdFromPubKeyPrefix(prefixHex: string): number | undefined {
