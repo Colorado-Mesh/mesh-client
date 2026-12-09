@@ -678,14 +678,35 @@ const MESHCORE_CONTACT_UPSERT_SQL =
   "AND LENGTH(IFNULL(meshcore_contacts.public_key, '')) = 64 " +
   "AND lower(substr(meshcore_contacts.public_key, 1, 8)) != '4d434854') " +
   'THEN excluded.public_key ELSE meshcore_contacts.public_key END, ' +
-  "adv_name = COALESCE(NULLIF(excluded.adv_name, ''), meshcore_contacts.adv_name), " +
+  "adv_name = CASE WHEN lower(substr(IFNULL(excluded.public_key, ''), 1, 8)) = '4d434854' " +
+  "AND LENGTH(IFNULL(meshcore_contacts.public_key, '')) = 64 " +
+  "AND lower(substr(meshcore_contacts.public_key, 1, 8)) != '4d434854' " +
+  "THEN meshcore_contacts.adv_name ELSE COALESCE(NULLIF(excluded.adv_name, ''), meshcore_contacts.adv_name) END, " +
   "contact_type = CASE WHEN lower(substr(IFNULL(excluded.public_key, ''), 1, 8)) = '4d434854' " +
   'THEN meshcore_contacts.contact_type ELSE COALESCE(excluded.contact_type, meshcore_contacts.contact_type) END, ' +
-  'last_advert = CASE WHEN excluded.last_advert IS NOT NULL AND excluded.last_advert > 0 AND excluded.last_advert > COALESCE(meshcore_contacts.last_advert, 0) THEN excluded.last_advert ELSE meshcore_contacts.last_advert END, ' +
-  'adv_lat = CASE WHEN excluded.adv_lat IS NOT NULL AND excluded.adv_lat != 0 THEN excluded.adv_lat ELSE meshcore_contacts.adv_lat END, ' +
-  'adv_lon = CASE WHEN excluded.adv_lon IS NOT NULL AND excluded.adv_lon != 0 THEN excluded.adv_lon ELSE meshcore_contacts.adv_lon END, ' +
-  'last_snr = COALESCE(excluded.last_snr, meshcore_contacts.last_snr), ' +
-  'last_rssi = COALESCE(excluded.last_rssi, meshcore_contacts.last_rssi), ' +
+  'last_advert = CASE WHEN excluded.last_advert IS NOT NULL AND excluded.last_advert > 0 AND excluded.last_advert > COALESCE(meshcore_contacts.last_advert, 0) AND NOT (' +
+  "lower(substr(IFNULL(excluded.public_key, ''), 1, 8)) = '4d434854' " +
+  "AND LENGTH(IFNULL(meshcore_contacts.public_key, '')) = 64 " +
+  "AND lower(substr(meshcore_contacts.public_key, 1, 8)) != '4d434854') " +
+  'THEN excluded.last_advert ELSE meshcore_contacts.last_advert END, ' +
+  'adv_lat = CASE WHEN excluded.adv_lat IS NOT NULL AND excluded.adv_lat != 0 AND NOT (' +
+  "lower(substr(IFNULL(excluded.public_key, ''), 1, 8)) = '4d434854' " +
+  "AND LENGTH(IFNULL(meshcore_contacts.public_key, '')) = 64 " +
+  "AND lower(substr(meshcore_contacts.public_key, 1, 8)) != '4d434854') " +
+  'THEN excluded.adv_lat ELSE meshcore_contacts.adv_lat END, ' +
+  'adv_lon = CASE WHEN excluded.adv_lon IS NOT NULL AND excluded.adv_lon != 0 AND NOT (' +
+  "lower(substr(IFNULL(excluded.public_key, ''), 1, 8)) = '4d434854' " +
+  "AND LENGTH(IFNULL(meshcore_contacts.public_key, '')) = 64 " +
+  "AND lower(substr(meshcore_contacts.public_key, 1, 8)) != '4d434854') " +
+  'THEN excluded.adv_lon ELSE meshcore_contacts.adv_lon END, ' +
+  "last_snr = CASE WHEN lower(substr(IFNULL(excluded.public_key, ''), 1, 8)) = '4d434854' " +
+  "AND LENGTH(IFNULL(meshcore_contacts.public_key, '')) = 64 " +
+  "AND lower(substr(meshcore_contacts.public_key, 1, 8)) != '4d434854' " +
+  'THEN meshcore_contacts.last_snr ELSE COALESCE(excluded.last_snr, meshcore_contacts.last_snr) END, ' +
+  "last_rssi = CASE WHEN lower(substr(IFNULL(excluded.public_key, ''), 1, 8)) = '4d434854' " +
+  "AND LENGTH(IFNULL(meshcore_contacts.public_key, '')) = 64 " +
+  "AND lower(substr(meshcore_contacts.public_key, 1, 8)) != '4d434854' " +
+  'THEN meshcore_contacts.last_rssi ELSE COALESCE(excluded.last_rssi, meshcore_contacts.last_rssi) END, ' +
   'favorited = meshcore_contacts.favorited, ' +
   'nickname = COALESCE(excluded.nickname, meshcore_contacts.nickname), ' +
   "contact_flags = CASE WHEN lower(substr(IFNULL(excluded.public_key, ''), 1, 8)) = '4d434854' " +
@@ -1699,11 +1720,15 @@ export function getMeshcorePathHistory(nodeId: number): MeshcorePathHistoryRow[]
   return rows;
 }
 
-/** All stored path variants for all nodes (for hydrating path history at app start). */
-export function getAllMeshcorePathHistory(): MeshcorePathHistoryRow[] {
-  const rows = getDatabase()
-    .prepare(`SELECT * FROM meshcore_path_history ORDER BY node_id, updated_at DESC LIMIT ?`)
+/** Newest path rows first — same order as global retention, so the read LIMIT cannot drop them. */
+export function readAllMeshcorePathHistory(d: NodeSqliteDB): MeshcorePathHistoryRow[] {
+  return d
+    .prepare(`SELECT * FROM meshcore_path_history ORDER BY updated_at DESC, id DESC LIMIT ?`)
     .all(MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT) as MeshcorePathHistoryRow[];
+}
+
+export function getAllMeshcorePathHistory(): MeshcorePathHistoryRow[] {
+  const rows = readAllMeshcorePathHistory(getDatabase());
   if (rows.length >= MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT) {
     console.warn(
       'mcL0022 [database] getAllMeshcorePathHistory: row limit reached; path history is truncated',

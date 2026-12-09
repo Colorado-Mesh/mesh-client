@@ -735,9 +735,12 @@ export function useReticulumRuntime(): ProtocolRuntime {
 
   const refreshContactsFromSidecar = useCallback(
     async (opts?: { forceRefresh?: boolean; skipNomad?: boolean }) => {
+      const generation = resumeGenerationRef.current;
       await measureRendererTimingAsync('reticulumRefresh:peers', () =>
         refreshReticulumPeersFromSidecar(opts),
       );
+      // Disconnect clears the peer store while this fetch is in flight.
+      if (resumeGenerationRef.current !== generation) return;
       applyContactNodesFromStore();
     },
     [applyContactNodesFromStore],
@@ -1056,7 +1059,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
         let attachments: Awaited<ReturnType<typeof cacheReticulumInboundAttachments>> | null = null;
         let attachmentKind: 'image' | 'audio' | undefined;
         let audioMode: number | null = null;
+        // A blocked sender must not land attachment bytes on disk before the drop.
+        const senderBlocked = isReticulumLxmfSenderBlocked(p.sender_hash);
         if (
+          !senderBlocked &&
           p.direction !== 'outbound' &&
           (p.attachment?.data_base64 ||
             (Array.isArray(p.attachment?.attachments) && p.attachment.attachments.length > 0))
@@ -1064,7 +1070,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
           attachments = await cacheReticulumInboundAttachments(p.attachment);
           attachmentPath = attachments[0]?.path ?? null;
           if (attachmentPath) attachmentKind = 'image';
-        } else if (p.audio?.data_base64) {
+        } else if (!senderBlocked && p.audio?.data_base64) {
           // Cache inbound always. For outbound echoes, fill a path when the optimistic
           // row lost the race with an early Completes (rename used to drop pending path).
           const known = p.message_hash
@@ -1105,7 +1111,6 @@ export function useReticulumRuntime(): ProtocolRuntime {
           );
         }
         // A blocked LXMF peer gets no RNCP enable prompt or receive-dest share (its row is not stored).
-        const senderBlocked = isReticulumLxmfSenderBlocked(p.sender_hash);
         if (
           p.direction !== 'outbound' &&
           p.sender_hash &&
@@ -1211,6 +1216,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
   const loadMessagesFromDb = useCallback(
     async (mode: 'replace' | 'merge') => {
       if (!identityId) return;
+      const generation = resumeGenerationRef.current;
       try {
         const rows = (await window.electronAPI.db.getReticulumMessages(identityId, 500)) as {
           sender_id: string;
@@ -1224,6 +1230,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
           delivery_status?: string | null;
           attachment_path?: string | null;
         }[];
+        if (resumeGenerationRef.current !== generation) return;
         const records = rows.map((row) => reticulumDbRowToMessageRecord(row));
         if (mode === 'merge') {
           mergeMessageRecordsFromDbForIdentity(identityId, records);

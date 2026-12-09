@@ -16,6 +16,7 @@ import {
   OFFLINE_MESHTASTIC_IDENTITY_ID,
 } from '../shared/offlineProtocolIdentityIds';
 import { sanitizeUnicodeReactionScalar } from '../shared/reactionEmoji';
+import { readMeshtasticListableNodesPage } from './countNodeListRows';
 import type { NodeSqliteDB } from './db-compat';
 import {
   type MeshcoreHydrationLoadLimits,
@@ -87,13 +88,20 @@ export function readMeshtasticMessages(
  * MeshCore-sourced). Later pages / `ensureNodeRecordFromDb` should upsert (not replace) so live
  * RF rows and protected nodes stay available after staged cold start.
  */
-export function readNodesTableForHydration(db: NodeSqliteDB, nodeLimit?: unknown): unknown[] {
+export function readNodesTableForHydration(
+  db: NodeSqliteDB,
+  nodeLimit?: unknown,
+  opts?: { listableOnly?: boolean },
+): unknown[] {
   const limit = clampQueryLimit(nodeLimit, {
     default: IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
     max: IDENTITY_HYDRATION_NODE_LIMIT_MAX,
   });
+  // Meshtastic cold start must not spend the page on Chat/Repeater/Room/Sensor rows the
+  // renderer drops. MeshCore hydration still reads those rows (hop overlay).
+  if (opts?.listableOnly) return readMeshtasticListableNodesPage(db, limit);
   const recent = db
-    .prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC LIMIT @limit')
+    .prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC, node_id DESC LIMIT @limit')
     .all({ limit }) as { node_id: number }[];
   const protectedRows = db
     .prepareOnce(`SELECT * FROM nodes WHERE COALESCE(favorited, 0) = 1 OR source = 'meshcore'`)
@@ -119,7 +127,7 @@ export function readMeshtasticIdentityHydration(
   meshcoreContacts: unknown[];
   messages: unknown[];
 } {
-  const nodes = readNodesTableForHydration(db, nodeLimit);
+  const nodes = readNodesTableForHydration(db, nodeLimit, { listableOnly: true });
   // Hop-overlay contacts are stored under the MeshCore identity bucket (paired offline slots).
   const meshcoreContacts = db
     .prepareOnce(`SELECT * FROM meshcore_contacts WHERE ${mtMcIdentityMatchSql()}`)

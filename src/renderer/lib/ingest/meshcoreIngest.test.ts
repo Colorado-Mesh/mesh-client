@@ -28,7 +28,7 @@ import {
   hydrateMeshcoreMessagesFromDb,
   meshcoreHydratedMessageRecords,
 } from '../hydrateIdentityStoresFromDb';
-import { LORA_BLOCKLIST_SCOPE_ID } from '../loraBlocklist';
+import { LORA_BLOCKLIST_SCOPE_ID, meshcoreChannelNameBlockKey } from '../loraBlocklist';
 import {
   clearMeshcorePubKeyRegistry,
   registerMeshcorePubKey,
@@ -665,6 +665,29 @@ describe('attachMeshcoreIngest', () => {
           meshcore: {
             identityId: LORA_BLOCKLIST_SCOPE_ID,
             hashes: new Set([String(knownAuthorId)]),
+            entries: [],
+            loaded: true,
+          },
+        },
+      });
+      const detach = attachMeshcoreIngest(ID);
+      deliverRoomPost('ABCDhello from bob');
+      deliverRoomPost('zyxwhello from a stranger');
+      detach();
+      expect(roomRows()).toEqual([
+        { sender_id: 0, sender_name: 'Unknown', payload: 'hello from a stranger' },
+      ]);
+    });
+
+    it('drops a room post matched only by the author display name', () => {
+      seedRoomAndKnownAuthor();
+      const nameKey = meshcoreChannelNameBlockKey('Bob Ascii');
+      expect(nameKey).not.toBeNull();
+      useBlockStore.setState({
+        byProtocol: {
+          meshcore: {
+            identityId: LORA_BLOCKLIST_SCOPE_ID,
+            hashes: new Set([nameKey ?? '']),
             entries: [],
             loaded: true,
           },

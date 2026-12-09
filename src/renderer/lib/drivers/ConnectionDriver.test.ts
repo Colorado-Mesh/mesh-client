@@ -6,11 +6,17 @@ import {
   MESH_PROFILE_DEFAULT_ID,
   meshProfileMtMcIdentityIds,
 } from '@/shared/meshProfileIdentityIds';
+import { OFFLINE_MESHCOM_IDENTITY_ID } from '@/shared/offlineProtocolIdentityIds';
 
 import { useConnectionStore } from '../../stores/connectionStore';
 import { addIdentity, getIdentity, useIdentityStore } from '../../stores/identityStore';
+import {
+  resetMeshcomOperatorCallsignForTests,
+  saveMeshcomOperatorCallsign,
+} from '../meshcom/meshcomOperatorCallsign';
 import { ensureMeshProfileIdentitiesForProfile } from '../meshProfiles/ensureMeshProfileIdentities';
 import { setMeshProfileState } from '../meshProfiles/meshProfileStore';
+import { ensureOfflineProtocolIdentities } from '../offlineProtocolIdentities';
 import { meshcoreProtocol } from '../protocols/MeshCoreProtocol';
 import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
 import { getSerialOpenHold, publishSerialOpenHold } from '../serialPortClaim';
@@ -75,6 +81,45 @@ describe('ConnectionDriver', () => {
     expect(getIdentity(identityId)?.signature).toBe('meshtastic:node:9001');
     expect(connectionDriver.lookupIdentityId(provisionalKey)).toBe(identityId);
     expect(connectionDriver.lookupIdentityId('meshtastic:node:9001')).toBe(identityId);
+  });
+
+  it('sets the stored MeshCom operator callsign before subscribe replays queued DMs', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+      key: (index: number) => [...store.keys()][index] ?? null,
+      get length() {
+        return store.size;
+      },
+    });
+    const { meshcomProtocol } = await import('../protocols/MeshComProtocol');
+    ensureOfflineProtocolIdentities();
+    saveMeshcomOperatorCallsign(OFFLINE_MESHCOM_IDENTITY_ID, 'N0CALL-1');
+    const handle = { operatorCallsign: '' };
+    vi.spyOn(meshcomProtocol, 'createDevice').mockResolvedValue(handle);
+    vi.spyOn(meshcomProtocol, 'destroyDevice').mockResolvedValue(undefined);
+    let callsignAtSubscribe = '';
+    vi.spyOn(meshcomProtocol, 'subscribe').mockImplementation((device) => {
+      callsignAtSubscribe = (device as { operatorCallsign: string }).operatorCallsign;
+      return () => {};
+    });
+
+    const { identityId } = await connectionDriver.connect('meshcom', {
+      type: 'tcp',
+      host: '127.0.0.1',
+    });
+
+    expect(identityId).toBe(OFFLINE_MESHCOM_IDENTITY_ID);
+    expect(callsignAtSubscribe).toBe('N0CALL-1');
+    await connectionDriver.disconnect(identityId);
+    resetMeshcomOperatorCallsignForTests();
+    vi.unstubAllGlobals();
   });
 
   it('connect discovers self, registers transport keys, and disconnect cleans up', async () => {

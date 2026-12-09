@@ -9,6 +9,7 @@ import {
   MESHTASTIC_DEFAULT_PUBLIC_PSK_BYTES,
 } from '@/shared/meshtasticDefaultPublicPsk';
 import { MESHTASTIC_CHANNEL_ROLE } from '@/shared/meshtasticUrlEncoder';
+import { isMeshtasticBroadcastNodeNum } from '@/shared/nodeNameUtils';
 
 export interface MeshtasticChannelConfigForMqtt {
   index: number;
@@ -198,6 +199,19 @@ function manualEntryToPublishFields(entry: {
     pskBase64: pskToBase64(entry.psk),
     publishJsonMirror: isMeshtasticDefaultPublicPsk(entry.psk),
   };
+}
+
+/**
+ * Own-text MQTT uplink. Public feeds receive a broadcast only when the channel opted into
+ * uplink; a directed send stays on the primary broker (`primaryOnly`).
+ */
+export function meshtasticOwnMqttPublishPlan(opts: {
+  uplinkEnabled: boolean;
+  destination?: number;
+}): { publish: boolean; primaryOnly: boolean } {
+  if (!opts.uplinkEnabled) return { publish: false, primaryOnly: true };
+  const broadcast = opts.destination == null || isMeshtasticBroadcastNodeNum(opts.destination);
+  return { publish: true, primaryOnly: !broadcast };
 }
 
 /** Resolve publish fields from radio config, falling back to Connection panel manual PSK lines. */

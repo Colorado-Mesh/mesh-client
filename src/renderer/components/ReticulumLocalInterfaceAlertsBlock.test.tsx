@@ -157,6 +157,8 @@ describe('Reticulum BLE offline hint copy', () => {
     const interrupted =
       en.connectionPanel.reticulumLocalInterfaces.offlineHintBlePairingInterrupted;
     expect(interrupted).toMatch(/Restart the stack/i);
+    expect(interrupted).toMatch(/operating system/i);
+    expect(interrupted).not.toMatch(/macOS/);
     expect(interrupted).toMatch(/Leave this interface in place/i);
     expect(interrupted).not.toMatch(/remove this interface/i);
     const stale = en.connectionPanel.reticulumLocalInterfaces.offlineHintBleBondStale;

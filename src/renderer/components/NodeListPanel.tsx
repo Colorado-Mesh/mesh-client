@@ -944,7 +944,7 @@ function NodeListPanel({
     listTab === 'all' &&
     dbNodeCount != null &&
     dbNodeCount > nodes.size &&
-    nodes.size >= IDENTITY_HYDRATION_INITIAL_NODE_LIMIT;
+    dbNodeCount > IDENTITY_HYDRATION_INITIAL_NODE_LIMIT;
 
   const handleLoadOlderNodes = useCallback(async () => {
     if (!identityId || loadOlderLoading) return;

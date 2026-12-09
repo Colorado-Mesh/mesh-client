@@ -150,4 +150,22 @@ describe('coalescedMeshcoreMessageWrites', () => {
     ).toEqual(['a', 'b']);
     expect(saveMeshcoreMessages).not.toHaveBeenCalled();
   });
+
+  it('keeps pending rows when the sync flush throws', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    saveMeshcoreMessagesSync.mockImplementationOnce(() => {
+      throw new Error('disk full');
+    });
+    enqueueMeshcoreMessageWrite({ payload: 'a', timestamp: 1, identity_id: 'id' });
+    enqueueMeshcoreMessageWrite({ payload: 'b', timestamp: 2, identity_id: 'id' });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(saveMeshcoreMessagesSync).toHaveBeenCalledTimes(1);
+    saveMeshcoreMessagesSync.mockReturnValue({ changes: 0 });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(saveMeshcoreMessagesSync).toHaveBeenCalledTimes(2);
+    expect(
+      (saveMeshcoreMessagesSync.mock.calls[1]?.[0] as { payload?: string }[]).map((r) => r.payload),
+    ).toEqual(['a', 'b']);
+    warn.mockRestore();
+  });
 });

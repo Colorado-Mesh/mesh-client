@@ -115,7 +115,7 @@ import {
   formatChatExportLinesWithTotalCap,
 } from './chatExportFormat';
 import { outboxIdentityIdForInsert } from './chatOutboxIdentity';
-import { countNodeListRows } from './countNodeListRows';
+import { countNodeListRows, readMeshtasticListableNodesPage } from './countNodeListRows';
 import { showCrashReportDialog } from './crash-report-dialog';
 import {
   addContactToGroup,
@@ -5028,15 +5028,13 @@ ipcMain.handle('db:getNodes', (event, limit?: unknown) => {
     const db = getDbForIpc('db:getNodes');
     if (!db) return [];
     if (limit === undefined) {
-      return db.prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC').all();
+      return db.prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC, node_id DESC').all();
     }
     const safeLimit = clampQueryLimit(limit, {
       default: IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
       max: IDENTITY_HYDRATION_NODE_LIMIT_MAX,
     });
-    return db
-      .prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC LIMIT @limit')
-      .all({ limit: safeLimit });
+    return readMeshtasticListableNodesPage(db, safeLimit);
   } catch (err) {
     finishDbIpcHandler('db:getNodes', err);
   }

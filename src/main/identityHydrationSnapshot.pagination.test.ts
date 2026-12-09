@@ -87,4 +87,22 @@ describe('identity hydration node pagination', () => {
     expect(ids.has(900002)).toBe(true);
     expect(rows.length).toBeGreaterThanOrEqual(IDENTITY_HYDRATION_INITIAL_NODE_LIMIT);
   });
+
+  it('does not let MeshCore contact-type labels fill the Meshtastic page', () => {
+    const d = openDb();
+    const insert = d.prepareOnce(
+      `INSERT INTO nodes (node_id, long_name, short_name, hw_model, battery, snr, last_heard, favorited, source)
+       VALUES (@node_id, 'N', 'n', @hw_model, 50, 0, @last_heard, 0, 'rf')`,
+    );
+    insert.run({ node_id: 1, hw_model: 'T-Beam', last_heard: 1 });
+    insert.run({ node_id: 2, hw_model: 'T-Echo', last_heard: 2 });
+    insert.run({ node_id: 10, hw_model: 'Chat', last_heard: 100 });
+    insert.run({ node_id: 11, hw_model: 'Repeater', last_heard: 101 });
+    insert.run({ node_id: 12, hw_model: 'Room', last_heard: 102 });
+    insert.run({ node_id: 13, hw_model: 'Sensor', last_heard: 103 });
+    const mt = readMeshtasticIdentityHydration(d, 'offline-meshtastic', 1, 2);
+    expect((mt.nodes as { node_id: number }[]).map((row) => row.node_id)).toEqual([2, 1]);
+    const mc = readMeshcoreIdentityHydration(d, 'offline-meshcore', { nodeLimit: 2 });
+    expect((mc.nodes as { node_id: number }[]).map((row) => row.node_id)).toEqual([13, 12]);
+  });
 });

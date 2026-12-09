@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { loadRuntimeSource } from '../lib/sourceContractTestHelpers';
+import { extractUseCallbackBody, loadRuntimeSource } from '../lib/sourceContractTestHelpers';
 
 const MESHCORE_SOURCE = loadRuntimeSource('useMeshcoreRuntime.ts');
 const RETICULUM_SOURCE = loadRuntimeSource('useReticulumRuntime.ts');
@@ -64,6 +64,14 @@ describe('useReticulumRuntime sender blocking', () => {
     expect(RETICULUM_SOURCE).toContain(
       'const senderBlocked = isReticulumLxmfSenderBlocked(p.sender_hash);',
     );
+    const ingest = extractUseCallbackBody(RETICULUM_SOURCE, 'ingestLxmfPayload');
+    const blockedAt = ingest.indexOf(
+      'const senderBlocked = isReticulumLxmfSenderBlocked(p.sender_hash);',
+    );
+    const cacheAt = ingest.indexOf('await cacheReticulumInboundAttachments');
+    expect(blockedAt).toBeGreaterThan(-1);
+    expect(blockedAt).toBeLessThan(cacheAt);
+    expect(ingest).toContain('!senderBlocked &&');
     expect(RETICULUM_SOURCE).toContain(
       '!senderBlocked &&\n          lxmfBodyContainsRncpRequestEnable',
     );

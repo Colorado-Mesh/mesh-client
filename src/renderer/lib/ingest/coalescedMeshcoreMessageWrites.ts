@@ -41,13 +41,16 @@ function flushPendingSyncBestEffort(): void {
     return;
   }
   while (pending.length > 0) {
-    const slice = pending.splice(0, MESHCORE_MESSAGE_WRITE_FLUSH_MAX_PENDING);
+    const slice = pending.slice(0, MESHCORE_MESSAGE_WRITE_FLUSH_MAX_PENDING);
     try {
       syncBatch(slice);
+      pending.splice(0, slice.length);
     } catch (e: unknown) {
+      // Leave the slice queued. Splicing first dropped the rows when sync IPC threw.
       console.warn(
         'mcL1565 [coalescedMeshcoreMessageWrites] sync flush failed ' + errLikeToLogString(e),
       );
+      break;
     }
   }
 }

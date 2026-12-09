@@ -1,5 +1,6 @@
 import { useBlockStore } from '@/renderer/stores/blockStore';
 import { bytesToHex } from '@/shared/hexBytes';
+import { MESHCORE_ROOM_MESSAGE_CHANNEL } from '@/shared/meshcoreContactHwLabels';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
 import { getMeshcorePubKey } from './meshcore/meshcorePubKeyRegistry';
@@ -232,7 +233,8 @@ export function isChatMessageSenderBlocked(
   if (protocol === 'meshcore') {
     const pubKey = getMeshcorePubKey(msg.sender_id);
     if (pubKey && store.isBlocked(bytesToHex(pubKey), protocol)) return true;
-    if (msg.channel >= 0) {
+    // Channel text and room posts (channel -2) carry a display name. DMs (channel -1) do not.
+    if (msg.channel >= 0 || msg.channel === MESHCORE_ROOM_MESSAGE_CHANNEL) {
       return isLoraNameKeyBlocked(meshcoreChannelNameBlockKey(msg.sender_name));
     }
   }

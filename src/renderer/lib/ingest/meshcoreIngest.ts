@@ -19,7 +19,7 @@ import {
   useNodeStore,
 } from '../../stores/nodeStore';
 import { packetRouter, type PacketRouterListener } from '../drivers/PacketRouter';
-import { isLoraSenderBlocked } from '../loraBlocklist';
+import { isMeshcoreChannelSenderBlocked } from '../loraBlocklist';
 import { ensureMeshcoreChatSenderInNodeStore } from '../meshcore/meshcoreChatSenderNode';
 import {
   persistMeshcoreNodeInfoAfterAdvert,
@@ -472,15 +472,6 @@ function handleMeshcoreRoomIngest(ctx: MeshcoreRoomIngestContext): void {
   )
     ? roomServerId
     : prefixAuthorId;
-  // The router checked the room server's id, not this author. A blocked author's post is dropped,
-  // and so is the raw copy the router stored under this event id.
-  if (isLoraSenderBlocked('meshcore', authorId)) {
-    const routerCopy = readMeshcoreIngestRecord(identityId, event.payload.id);
-    if (routerCopy != null && routerCopy.status == null) {
-      deleteMessage(identityId, event.payload.id);
-    }
-    return;
-  }
   const authorNode =
     authorId !== 0
       ? // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Identity bucket may be absent at runtime.
@@ -489,6 +480,15 @@ function handleMeshcoreRoomIngest(ctx: MeshcoreRoomIngestContext): void {
   const authorName =
     authorNode?.longName?.trim() ||
     (authorId !== 0 ? `Node-${authorId.toString(16).toUpperCase()}` : 'Unknown');
+  // The router checked the room server's id, not this author. A blocked author (id, pubkey, or
+  // name-only filter) is dropped, and so is the raw copy the router stored under this event id.
+  if (isMeshcoreChannelSenderBlocked({ senderId: authorId, displayName: authorName })) {
+    const routerCopy = readMeshcoreIngestRecord(identityId, event.payload.id);
+    if (routerCopy != null && routerCopy.status == null) {
+      deleteMessage(identityId, event.payload.id);
+    }
+    return;
+  }
   // Keep unresolved authors as sender_id 0 — never attribute them to self (myNodeNum).
   const merged = buildMeshcoreRoomIncomingMessage({
     rawText: payload,

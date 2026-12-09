@@ -73,6 +73,7 @@ import {
   loadMeshtasticMqttManualChannelPsks,
   meshtasticMqttChannelKeyEntries,
   meshtasticMqttChannelKeyEntriesFromManual,
+  meshtasticOwnMqttPublishPlan,
   resolveMeshtasticMqttPublishFieldsForChannel,
   type ResolveMeshtasticMqttPublishOptions,
 } from '@/renderer/lib/meshtasticMqttPublish';
@@ -5193,6 +5194,17 @@ export function useMeshtasticRuntime() {
         return Promise.reject(new Error('Invalid reaction emoji'));
       }
 
+      const reactionMqttPlan = meshtasticOwnMqttPublishPlan({
+        uplinkEnabled: Boolean(
+          channelConfigsRef.current.find((c) => c.index === channel)?.uplinkEnabled,
+        ),
+        destination: BROADCAST_ADDR,
+      });
+      // MQTT-only reactions follow the same uplink rule as chat: no publish when uplink is off.
+      if (!deviceRef.current && hasMqtt && !reactionMqttPlan.publish) {
+        return Promise.reject(new Error('No MQTT channel configured for reaction'));
+      }
+
       const msg: ChatMessage = {
         sender_id: from,
         sender_name: getNodeName(from),
@@ -5277,6 +5289,7 @@ export function useMeshtasticRuntime() {
             emoji: MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG,
             replyId: wireReplyId,
             publishJsonMirror: reactionMqtt.publishJsonMirror,
+            primaryOnly: reactionMqttPlan.primaryOnly,
           })
           .then((packetId) => {
             isDuplicate(from, packetId);
