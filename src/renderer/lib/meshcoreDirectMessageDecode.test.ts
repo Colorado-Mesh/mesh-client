@@ -418,7 +418,8 @@ describe('dispatchMeshcoreWaitingContactMessage', () => {
   });
 
   it('merges a repeat delivery of the same DM into one row', () => {
-    const sender = dmSender(70);
+    // 100 avoids the folded-id collision between the i+30 room key and i+70 in this file.
+    const sender = dmSender(100);
     const dm = { text: 'said once', senderTimestamp: 1_700_000_500, pathLen: 2 };
     deliverDms(sender, [dm, dm]);
 

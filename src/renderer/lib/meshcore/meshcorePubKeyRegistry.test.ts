@@ -77,6 +77,28 @@ describe('meshcorePubKeyRegistry', () => {
     expect(resolveMeshcoreNodeIdFromPubKeyPrefix(prefix)).toBe(0x2222);
   });
 
+  it('keeps the first key when two different keys fold to the same node id', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // Fold is XOR of eight little-endian 4-byte words: words 0/1 cancel the second key's change.
+    const first = new Uint8Array(32);
+    first[0] = 0x78;
+    first[1] = 0x56;
+    first[2] = 0x34;
+    first[3] = 0x12;
+    const second = first.slice();
+    second[0] ^= 1;
+    second[4] = 1;
+    const nodeId = 0x12345678;
+
+    registerMeshcorePubKey(nodeId, first);
+    registerMeshcorePubKey(nodeId, second);
+
+    expect(getMeshcorePubKey(nodeId)).toEqual(first);
+    expect(meshcorePubKeyRegistrySize()).toBe(1);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('seeds per-subscription prefix maps from the global registry', () => {
     const pk = new Uint8Array(32).fill(9);
     registerMeshcorePubKey(0xbeef, pk);

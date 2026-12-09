@@ -30,6 +30,13 @@ describe('useMeshcoreRuntime room login contact restore', () => {
     expect(body).toContain('meshcore.errors.roomLogin.keyMismatch');
   });
 
+  it('compares the live key with the stored contact key for manual logins', () => {
+    const body = extractUseCallbackBody(SOURCE, 'loginRoom');
+    expect(body).toContain('public_key_hex');
+    expect(body).toContain('meshcoreIsSyntheticPlaceholderPubKeyHex');
+    expect(body).toContain('meshcore.errors.roomLogin.keyMismatch');
+  });
+
   it('passes the saved credential binding on every saved-login path', () => {
     for (const name of [
       'loginRoomWithSaved',

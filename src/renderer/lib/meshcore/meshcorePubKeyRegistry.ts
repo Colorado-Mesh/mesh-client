@@ -1,3 +1,5 @@
+import { bytesToHex } from '@/shared/hexBytes';
+
 import { pubKeyPrefixHex } from '../meshcoreUtils';
 import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from '../sessionMemoryCaps';
 
@@ -14,6 +16,19 @@ export function setMeshcorePubKeyRegistryRefSync(fn: MeshcorePubKeyRegistryRefSy
 }
 
 function storePubKey(nodeId: number, publicKey: Uint8Array): void {
+  const existingKey = pubKeyByNodeId.get(nodeId);
+  if (
+    existingKey &&
+    bytesToHex(existingKey).toLowerCase() !== bytesToHex(publicKey).toLowerCase()
+  ) {
+    // Node ids are folded (XOR) from the 32-byte key: a different key with the same id is a
+    // collision. Keep the first key so a live advert cannot swap the key used for room login.
+    // A full contact sync uses replaceMeshcorePubKeyRegistry() when the radio's list changes.
+    console.warn(
+      `mcL1597 [meshcorePubKeyRegistry] folded node id collision node=0x${nodeId.toString(16)} — keeping first key`,
+    );
+    return;
+  }
   setWithMaxSize(pubKeyByNodeId, nodeId, publicKey, MAX_MESH_ENTITY_CAP);
   const prefixHex = pubKeyPrefixHex(publicKey);
   const existingNodeId = pubKeyPrefixByHex.get(prefixHex);

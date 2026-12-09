@@ -9661,8 +9661,8 @@ export function useMeshcoreRuntime() {
         pubKeyMapRef.current,
         'useMeshcoreRuntime loginRoom',
       );
+      const currentPubKeyHex = bytesToHex(pubKey).toLowerCase();
       if (opts?.savedCredential) {
-        const currentPubKeyHex = bytesToHex(pubKey).toLowerCase();
         if (
           !opts.savedCredentialPublicKeyHex ||
           currentPubKeyHex !== opts.savedCredentialPublicKeyHex
@@ -9672,6 +9672,21 @@ export function useMeshcoreRuntime() {
             serializeMeshcoreUserMessage({ key: 'meshcore.errors.roomLogin.keyMismatch' }),
           );
         }
+      }
+      // Manual logins have no credential binding; compare the live key with the contact key
+      // already stored for this folded id so a colliding advert cannot be re-added/retried.
+      const storedContactKeyHex = getIdentityNode(meshcoreIdentityIdRef.current, nodeId)
+        ?.public_key_hex?.trim()
+        .toLowerCase();
+      if (
+        storedContactKeyHex &&
+        /^[0-9a-f]{64}$/.test(storedContactKeyHex) &&
+        !meshcoreIsSyntheticPlaceholderPubKeyHex(storedContactKeyHex) &&
+        storedContactKeyHex !== currentPubKeyHex
+      ) {
+        throw new Error(
+          serializeMeshcoreUserMessage({ key: 'meshcore.errors.roomLogin.keyMismatch' }),
+        );
       }
       const conn = connRef.current;
       if (!conn) {
