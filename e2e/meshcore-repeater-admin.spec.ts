@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { launchApp, type LaunchedApp, openPanel, teardownApp } from './electronApp';
+import { launchApp, type LaunchedApp, openPanel, seedStaticGps, teardownApp } from './electronApp';
 import {
   FAR_REPEATER_NAME,
   REPEATER_ADMIN_PASSWORD,
@@ -36,6 +36,9 @@ async function start(
   configure(radio);
   const launched = await launchApp();
   appToClose = launched;
+  // Deterministic location strip: static trust renders it at launch so `connect` can dismiss it,
+  // instead of it popping in mid-test once the deferred `unknown` grace elapses.
+  await seedStaticGps(launched.page);
   await connect(launched.page, radio.port);
   return launched.page;
 }

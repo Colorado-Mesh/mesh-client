@@ -7,6 +7,7 @@ import {
   type LaunchedApp,
   navName,
   openPanel,
+  seedStaticGps,
   teardownApp,
 } from './electronApp';
 import { startMeshcoreRadio } from './fixtures/meshcore-radio';
@@ -182,6 +183,10 @@ test('same-session DM tab order across protocols with keyboard and touch reorder
   test.setTimeout(120_000);
   launched = await launchApp();
   const { page } = launched;
+  // The phone layout below must survive the startup location strip, so pin it on screen: static
+  // GPS with no saved location is `needsConfirm` and renders immediately (the `unknown` strip
+  // now waits out a post-connect grace).
+  await seedStaticGps(page);
   for (const name of ['Meshtastic', 'MeshCore', 'Reticulum']) {
     await resizeChatWindow(launched, 1280, 900);
     await page.getByRole('radio', { name: `Switch to ${name}` }).click();
@@ -357,6 +362,9 @@ test('header sync leaves every channel reachable at desktop, narrow and phone wi
   radio.setChats(channels, ['Test Room']);
   launched = await launchApp();
   const { page } = launched;
+  // Pin the startup location strip on screen (static GPS = `needsConfirm` renders immediately);
+  // the 390x645 assertion below needs it present to prove the channel list stays reachable.
+  await seedStaticGps(page);
   await page.getByRole('radio', { name: 'Switch to MeshCore' }).click();
   const sync = page.locator('header').getByRole('button', { name: 'Sync chats from radio' });
   await expect(sync).toBeDisabled();

@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-import { closeApp, launchApp, type LaunchedApp, openPanel, teardownApp } from './electronApp';
+import {
+  closeApp,
+  launchApp,
+  type LaunchedApp,
+  openPanel,
+  seedStaticGps,
+  teardownApp,
+} from './electronApp';
 import { startMeshcoreRadio } from './fixtures/meshcore-radio';
 
 let launched: LaunchedApp;
@@ -15,6 +22,9 @@ test('repeat add channels: opt-in, private/public, duplicates, retries, busy gua
   radio = await startMeshcoreRadio();
   launched = await launchApp({ retainUserData: true });
   let page = launched.page;
+  // Static GPS renders the location strip at launch so the dismiss click below is deterministic
+  // (the `unknown` strip now waits out a post-connect grace instead).
+  await seedStaticGps(page);
   await page.getByRole('radio', { name: 'Switch to MeshCore' }).click();
   await openPanel(page, 'Device', 'Connection');
   await page.getByRole('radio', { name: 'TCP/IP', exact: true }).click();
