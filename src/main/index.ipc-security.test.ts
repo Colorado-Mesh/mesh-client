@@ -917,6 +917,7 @@ describe('db mutator IPC sender validation (source contract, H3)', () => {
     'db:updateMeshcoreMessageStatus',
     'db:updateMeshcoreMessageStatusByKey',
     'db:deleteFailedOutboundMessage',
+    'db:deleteUnresolvedMeshcoreRoomMessage',
     'db:migrateRfStubNodes',
     'db:deleteMeshcoreContact',
   ] as const;

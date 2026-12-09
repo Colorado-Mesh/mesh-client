@@ -377,6 +377,7 @@ export function createElectronAPIMock(): ElectronAPI {
       saveMeshcoreMessage,
       saveMeshcoreMessages,
       saveMeshcoreMessagesSync,
+      deleteUnresolvedMeshcoreRoomMessage: vi.fn().mockResolvedValue({ changes: 0 }),
       updateMeshcoreMessageSender: vi.fn().mockResolvedValue(undefined),
       saveMeshcoreContact: vi.fn().mockResolvedValue(undefined),
       saveMeshcoreContactsBatch: vi.fn().mockResolvedValue(0),

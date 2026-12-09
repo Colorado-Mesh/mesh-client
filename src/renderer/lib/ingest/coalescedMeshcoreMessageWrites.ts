@@ -9,9 +9,13 @@ export const MESHCORE_MESSAGE_WRITE_COALESCE_MS = 250;
 const MESHCORE_MESSAGE_WRITE_FLUSH_MAX_PENDING = 200;
 const MAX_PENDING_MESHCORE_MESSAGE_WRITES = 2000;
 
-type MeshcoreMessageWriteRow = Parameters<typeof window.electronAPI.db.saveMeshcoreMessage>[0];
+export type MeshcoreMessageWriteRow = Parameters<
+  typeof window.electronAPI.db.saveMeshcoreMessage
+>[0];
 
 const pending: MeshcoreMessageWriteRow[] = [];
+/** Rows a blocked-author replay retracted. In-flight flushes must not write them back. */
+const suppressedMeshcoreWriteKeys = new Set<string>();
 let coalesceTimer: ReturnType<typeof setTimeout> | undefined;
 let flushing = false;
 let flushPromise: Promise<void> | null = null;
@@ -30,6 +34,21 @@ function clearTimer(): void {
   if (coalesceTimer == null) return;
   clearTimeout(coalesceTimer);
   coalesceTimer = undefined;
+}
+
+function meshcoreWriteSuppressKey(row: MeshcoreMessageWriteRow): string {
+  return [
+    row.identity_id ?? '',
+    row.room_server_id ?? '',
+    row.timestamp,
+    row.payload,
+    row.sender_name ?? '',
+  ].join('\0');
+}
+
+function withoutSuppressed(rows: MeshcoreMessageWriteRow[]): MeshcoreMessageWriteRow[] {
+  if (suppressedMeshcoreWriteKeys.size === 0) return rows;
+  return rows.filter((row) => !suppressedMeshcoreWriteKeys.has(meshcoreWriteSuppressKey(row)));
 }
 
 /** Drain every pending row via sync IPC so quit/reload cannot drop a trailing slice. */
@@ -101,7 +120,7 @@ export function enqueueMeshcoreMessageWrite(
 }
 
 async function persistRowsOneByOne(rows: MeshcoreMessageWriteRow[]): Promise<void> {
-  for (const row of rows) {
+  for (const row of withoutSuppressed(rows)) {
     try {
       await window.electronAPI.db.saveMeshcoreMessage(row);
     } catch (e: unknown) {
@@ -113,22 +132,23 @@ async function persistRowsOneByOne(rows: MeshcoreMessageWriteRow[]): Promise<voi
 }
 
 async function persistBatch(rows: MeshcoreMessageWriteRow[]): Promise<void> {
-  if (rows.length === 0) return;
+  const live = withoutSuppressed(rows);
+  if (live.length === 0) return;
   const batch = window.electronAPI.db.saveMeshcoreMessages;
   if (typeof batch === 'function') {
     try {
-      await batch(rows);
+      await batch(live);
       return;
     } catch (e: unknown) {
       console.warn(
         'mcL1565 [coalescedMeshcoreMessageWrites] batch flush failed; falling back to per-row ' +
           errLikeToLogString(e),
       );
-      await persistRowsOneByOne(rows);
+      await persistRowsOneByOne(live);
       return;
     }
   }
-  await persistRowsOneByOne(rows);
+  await persistRowsOneByOne(live);
 }
 
 async function runFlushLoop(): Promise<void> {
@@ -170,10 +190,40 @@ export async function flushMeshcoreMessageWrites(): Promise<void> {
   await flushPromise;
 }
 
+/**
+ * Drop a queued or in-flight write, then delete the unresolved room row it may already have saved.
+ * The in-memory queue does not survive process exit, so the SQLite row has to go too.
+ */
+export async function retractMeshcoreMessageWrite(row: MeshcoreMessageWriteRow): Promise<void> {
+  const key = meshcoreWriteSuppressKey(row);
+  suppressedMeshcoreWriteKeys.add(key);
+  for (let i = pending.length - 1; i >= 0; i--) {
+    if (meshcoreWriteSuppressKey(pending[i]) === key) pending.splice(i, 1);
+  }
+  if (pending.length === 0) clearTimer();
+  try {
+    if (flushPromise) await flushPromise;
+    const roomServerId = row.room_server_id;
+    const identityId = row.identity_id;
+    const drop = window.electronAPI.db.deleteUnresolvedMeshcoreRoomMessage;
+    if (typeof drop !== 'function' || identityId == null || roomServerId == null) return;
+    await drop(identityId, {
+      roomServerId,
+      timestamp: row.timestamp,
+      payload: row.payload,
+    });
+  } catch (e: unknown) {
+    console.warn(
+      'mcL1596 [coalescedMeshcoreMessageWrites] retract failed ' + errLikeToLogString(e),
+    );
+  }
+}
+
 /** @internal */
 export function resetCoalescedMeshcoreMessageWritesForTests(): void {
   clearTimer();
   pending.length = 0;
+  suppressedMeshcoreWriteKeys.clear();
   flushing = false;
   flushPromise = null;
   capWarned = false;

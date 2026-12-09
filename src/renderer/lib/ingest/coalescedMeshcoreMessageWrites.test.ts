@@ -6,12 +6,14 @@ import {
   flushMeshcoreMessageWrites,
   MESHCORE_MESSAGE_WRITE_COALESCE_MS,
   resetCoalescedMeshcoreMessageWritesForTests,
+  retractMeshcoreMessageWrite,
 } from './coalescedMeshcoreMessageWrites';
 
 describe('coalescedMeshcoreMessageWrites', () => {
   const saveMeshcoreMessage = vi.fn().mockResolvedValue(undefined);
   const saveMeshcoreMessages = vi.fn().mockResolvedValue({ changes: 0 });
   const saveMeshcoreMessagesSync = vi.fn().mockReturnValue({ ok: true, changes: 0 });
+  const deleteUnresolvedMeshcoreRoomMessage = vi.fn().mockResolvedValue({ changes: 0 });
 
   beforeEach(() => {
     vi.stubEnv('VITEST', '');
@@ -25,6 +27,7 @@ describe('coalescedMeshcoreMessageWrites', () => {
         saveMeshcoreMessage,
         saveMeshcoreMessages,
         saveMeshcoreMessagesSync,
+        deleteUnresolvedMeshcoreRoomMessage,
       },
     } as unknown as typeof window.electronAPI;
   });
@@ -167,5 +170,63 @@ describe('coalescedMeshcoreMessageWrites', () => {
     window.dispatchEvent(new Event('pagehide'));
     expect(saveMeshcoreMessagesSync).toHaveBeenCalledTimes(2);
     warn.mockRestore();
+  });
+
+  it('drops a pending row so a later flush cannot restore it', async () => {
+    const unknown = {
+      payload: 'same text',
+      timestamp: 1_700_000_500_000,
+      identity_id: 'id',
+      room_server_id: 7,
+      sender_name: 'Unknown',
+    };
+    enqueueMeshcoreMessageWrite(unknown);
+    enqueueMeshcoreMessageWrite({
+      payload: 'other',
+      timestamp: 2,
+      identity_id: 'id',
+    });
+    await retractMeshcoreMessageWrite(unknown);
+    await vi.advanceTimersByTimeAsync(MESHCORE_MESSAGE_WRITE_COALESCE_MS);
+    expect(saveMeshcoreMessages).toHaveBeenCalledTimes(1);
+    expect(
+      (saveMeshcoreMessages.mock.calls[0][0] as { payload?: string }[]).map((row) => row.payload),
+    ).toEqual(['other']);
+    expect(deleteUnresolvedMeshcoreRoomMessage).toHaveBeenCalledWith('id', {
+      roomServerId: 7,
+      timestamp: 1_700_000_500_000,
+      payload: 'same text',
+    });
+  });
+
+  it('deletes an in-flight row after that write settles', async () => {
+    let release: (() => void) | undefined;
+    saveMeshcoreMessages.mockImplementationOnce(
+      () =>
+        new Promise<{ changes: number }>((resolve) => {
+          release = () => {
+            resolve({ changes: 1 });
+          };
+        }),
+    );
+    const unknown = {
+      payload: 'same text',
+      timestamp: 1_700_000_500_000,
+      identity_id: 'id',
+      room_server_id: 7,
+      sender_name: 'Unknown',
+    };
+    enqueueMeshcoreMessageWrite(unknown);
+    const flushing = flushMeshcoreMessageWrites();
+    const retracting = retractMeshcoreMessageWrite(unknown);
+    expect(saveMeshcoreMessages).toHaveBeenCalledTimes(1);
+    release?.();
+    await flushing;
+    await retracting;
+    expect(deleteUnresolvedMeshcoreRoomMessage).toHaveBeenCalledWith('id', {
+      roomServerId: 7,
+      timestamp: 1_700_000_500_000,
+      payload: 'same text',
+    });
   });
 });

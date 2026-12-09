@@ -260,6 +260,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       saveMeshcoreMessage: noopAsync,
       saveMeshcoreMessages: async () => ({ changes: 0 }),
       saveMeshcoreMessagesSync: () => ({ ok: true, changes: 0 }),
+      deleteUnresolvedMeshcoreRoomMessage: async () => ({ changes: 0 }),
       updateMeshcoreMessageSender: noopAsync,
       saveMeshcoreContact: noopAsync,
       saveMeshcoreContactsBatch: async () => 0,

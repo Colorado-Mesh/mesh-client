@@ -1110,6 +1110,37 @@ export function updateMeshcoreMessageStatusOn(
   return { changes: Number(run.changes) };
 }
 
+/**
+ * Delete one unresolved room post (sender unknown) so a blocked-author replay cannot
+ * return from SQLite. A resolved author row with the same body and timestamp stays.
+ */
+export function deleteUnresolvedMeshcoreRoomMessageOn(
+  d: NodeSqliteDB,
+  identityId: string,
+  key: { roomServerId: number; timestamp: number; payload: string },
+): { changes: number } {
+  const scope = meshcoreContactScope(identityId);
+  const run = d
+    .prepareOnce(
+      `DELETE FROM meshcore_messages
+       WHERE ${scope.sql}
+         AND room_server_id = ?
+         AND timestamp = ?
+         AND payload = ?
+         AND channel_idx = ?
+         AND (sender_id IS NULL OR sender_id = 0)
+         AND (sender_name IS NULL OR sender_name = '' OR sender_name = 'Unknown')`,
+    )
+    .run(
+      ...scope.binds,
+      key.roomServerId,
+      key.timestamp,
+      key.payload,
+      MESHCORE_ROOM_MESSAGE_CHANNEL,
+    );
+  return { changes: Number(run.changes) };
+}
+
 /** Delete a failed outbound MeshCore row by packet id within one profile. */
 export function deleteFailedMeshcoreOutboundOn(
   d: NodeSqliteDB,
