@@ -109,7 +109,7 @@ Before finishing UI work: grep changed files for new quoted English in JSX/props
 
 **Key commands:** `pnpm run dev`, `pnpm run lint`, `pnpm run typecheck`, `pnpm run test:run`, `pnpm run check:pr`, `pnpm run ast:scan`, `pnpm run ast:test`, `pnpm run check:semgrep`, `pnpm run update`. Electron E2E: `pnpm run test:e2e:build` (or `test:e2e` after `build`); [`.github/workflows/e2e.yaml`](.github/workflows/e2e.yaml). Reticulum sidecar: `pnpm run check:reticulum-sidecar`, `pnpm run reticulum:sidecar:clippy:full`, `pnpm run reticulum:sidecar:test`.
 
-- **Local gates run in pre-commit and CI:** Semgrep (staged files) and ast-grep (`rules/`) both run in `.githooks/pre-commit`; `check:changed` and `check:pr` add ast-grep, and `check:pr` also runs `format:check` and `check:semgrep`. CI runs `ast:scan` + `ast:test`; Semgrep is local-only by policy (`scripts/requirements-semgrep.txt`).
+- **Local gates run in pre-commit and CI:** Semgrep (staged files) and ast-grep (`rules/`) both run in `.githooks/pre-commit`; `check:changed` and `check:pr` add ast-grep, and `check:pr` also runs `format:check`, `check:semgrep`, and `check:semgrep-rules` (fixtures in `scripts/semgrep-tests/`). CI runs `ast:scan` + `ast:test`; Semgrep is local-only by policy (`scripts/requirements-semgrep.txt`).
 
 - **Linux sidecar packaging (glibc):** Release Linux sidecars use `cargo zigbuild` targeting **glibc 2.35** — do **not** ship from plain `cargo build` on latest host glibc. See [docs/ci-cd.md#linux-sidecar-glibc](docs/ci-cd.md#linux-sidecar-glibc).
 - **ESLint type-aware scopes:** production `src/**` enables `no-unsafe-*`; tests keep those off. `no-unnecessary-condition` is error only for `src/shared/**` and `src/renderer/lib/**`.
@@ -201,6 +201,6 @@ Review bots (CodeRabbit, Codex, CodeQL) re-report the same classes when a findin
 7. **Secret storage.** A failed delete or rotate must be reported, never treated as success.
 8. **Cross-protocol parity.** Meshtastic / MeshCore / Reticulum / MeshCom: capability-gate instead of comparing a protocol id.
 
-**Process:** open the PR as a draft so bot review lands while you are still working, and split diffs above ~2,000 lines — large PRs are where the push → findings → fix loop starts.
+**Process:** `.coderabbit.yaml` sets `auto_review.drafts: false`, so draft PRs are not reviewed automatically — open ready, or trigger `@coderabbitai review` on a draft. Split diffs above ~2,000 lines — large PRs are where the push → findings → fix loop starts.
 
 Details: [`docs/development/review-loop.md`](docs/development/review-loop.md).

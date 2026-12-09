@@ -161,7 +161,12 @@ export function collectPolicyFiles(
 ) {
   const files = collectSourceFiles(resolveSourceRoots(root), { extensions, includeTests });
   if (!includeRootConfigs) return files;
-  const accept = byExtensions(extensions);
+  const byExtension = byExtensions(extensions);
+  const accept = (name) => {
+    if (!byExtension(name)) return false;
+    if (!includeTests && isTestFileName(name)) return false;
+    return true;
+  };
   for (const file of resolveRootConfigFiles(root)) {
     if (accept(path.basename(file))) files.push(file);
   }

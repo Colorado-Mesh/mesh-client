@@ -33,29 +33,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { printSemgrepInstallHint, resolveSemgrepBin } from './lib/semgrep-bin.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const SEMGREP_YML = path.join(ROOT, '.semgrep.yml');
-
-function resolveSemgrepBin() {
-  const which = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['semgrep'], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const line = (which.stdout || '').toString().trim().split(/\r?\n/)[0];
-  return line || null;
-}
-
-function printInstallHint() {
-  console.error('check-semgrep: `semgrep` not found on PATH.');
-  console.error('  Install: pnpm run setup:semgrep');
-  console.error('  Or manually:');
-  console.error('    macOS:  brew install semgrep');
-  console.error('    pip:    pipx install semgrep   # or: pip install semgrep');
-  console.error('  Semgrep App login / SEMGREP_APP_TOKEN are not required.');
-  console.error('  Then re-run: pnpm run check:semgrep');
-  console.error('  (pnpm run check:environment also reports Semgrep readiness.)');
-}
 
 function main() {
   if (!fs.existsSync(SEMGREP_YML)) {
@@ -65,7 +47,8 @@ function main() {
 
   const bin = resolveSemgrepBin();
   if (!bin) {
-    printInstallHint();
+    console.error('check-semgrep:');
+    printSemgrepInstallHint('check:semgrep');
     process.exit(1);
   }
 
@@ -84,13 +67,19 @@ function main() {
     '--error',
     '--disable-version-check',
     '--metrics=off',
+    // Rule regression fixtures intentionally contain bad patterns; the
+    // check:semgrep-rules self-test asserts against them separately.
+    '--exclude=scripts/semgrep-tests',
   ];
 
   // Positional targets: everything after the option-separator `--`.
   const idx = process.argv.indexOf('--');
   let targets = null;
   if (idx !== -1) {
-    targets = process.argv.slice(idx + 1).filter((arg) => !arg.startsWith('-'));
+    targets = process.argv
+      .slice(idx + 1)
+      .filter((arg) => !arg.startsWith('-'))
+      .filter((arg) => !arg.replace(/\\/g, '/').startsWith('scripts/semgrep-tests/'));
   }
 
   if (targets && targets.length > 0) {

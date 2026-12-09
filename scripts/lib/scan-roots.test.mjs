@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  collectPolicyFiles,
   collectSourceFiles,
   isRootConfigFileName,
   isTestFileName,
@@ -87,6 +88,28 @@ describe('scan-roots', () => {
       includeTests: false,
     });
     expect(noTests.map((file) => path.basename(file)).sort()).toEqual(['one.ts', 'two.tsx']);
+  });
+
+  it('excludes root test files when includeTests is false', () => {
+    const root = makeRoot();
+    fs.writeFileSync(path.join(root, 'vite.config.mts'), 'export default {};\n');
+    fs.writeFileSync(path.join(root, 'vitest.harness.test.ts'), 'export {};\n');
+
+    const withTests = collectPolicyFiles(root, {
+      extensions: ['.ts', '.mts'],
+      includeRootConfigs: true,
+    });
+    expect(withTests.map((file) => path.basename(file)).sort()).toEqual([
+      'vite.config.mts',
+      'vitest.harness.test.ts',
+    ]);
+
+    const noTests = collectPolicyFiles(root, {
+      extensions: ['.ts', '.mts'],
+      includeTests: false,
+      includeRootConfigs: true,
+    });
+    expect(noTests.map((file) => path.basename(file))).toEqual(['vite.config.mts']);
   });
 
   it('skips build and dependency directories', () => {

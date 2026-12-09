@@ -7,6 +7,11 @@ valid:
     });
   - |
     self.addEventListener('message', (event) => {
+      if (event.origin === allowedOrigin) handle(event.data);
+    });
+  # Inline function expressions must be recognised too.
+  - |
+    window.addEventListener('message', function (event) {
       if (event.origin !== allowedOrigin) return;
       handle(event.data);
     });
@@ -31,3 +36,23 @@ invalid:
     globalThis.addEventListener('message', (event) => {
       handle(event.data);
     });
+  # Reading origin without comparing it is not a guard.
+  - |
+    window.addEventListener('message', (event) => {
+      const origin = event.origin;
+      handle(event.data, origin);
+    });
+  # Comparing an unrelated object's origin is not a guard on the message event.
+  - |
+    self.addEventListener('message', (event) => {
+      if (config.origin !== allowedOrigin) return;
+      handle(event.data);
+    });
+  # Inline function expression without a guard.
+  - |
+    window.addEventListener('message', function (event) {
+      handle(event.data);
+    });
+  # Expression-bodied arrow without a guard.
+  - |
+    globalThis.addEventListener('message', (event) => handle(event.data));

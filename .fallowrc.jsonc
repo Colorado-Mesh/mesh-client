@@ -12,6 +12,8 @@
   "supportEntry": [
     // Loaded by path from the E2E Electron harness.
     "e2e/fixtures/**",
+    // Read by path from scripts/check-semgrep-rules.mjs, never imported.
+    "scripts/semgrep-tests/**",
     // Invoked by path (spawn/manual) rather than imported.
     "scripts/i18n-auto-translate-write-subprocess.mjs",
     // worker_threads entry loaded by path from i18n-auto-translate.mjs.

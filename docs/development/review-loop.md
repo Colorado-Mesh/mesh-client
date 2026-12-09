@@ -13,6 +13,7 @@ no gate can fully see.
 | Prettier / markdownlint / `sort-package-json --check` | pre-commit                                  | seconds         | formatting, manifest ordering                                           |
 | ESLint / oxlint / fallow                              | pre-commit, `check:changed`                 | seconds–minutes | type-aware lint, unused code                                            |
 | Semgrep (`.semgrep.yml` + packs)                      | pre-commit (staged), `check:pr`             | ~1 min          | security rules, `existsSync` TOCTOU, electron/child_process/AES rules   |
+| Semgrep rule self-test                                | pre-commit, `check:pr`                      | ~2 s            | `.semgrep.yml` fixtures (`scripts/semgrep-tests/`)                      |
 | ast-grep (`rules/`)                                   | pre-commit, `check:changed`, `check:pr`, CI | <1 s            | structural rules, `postMessage` origin, protocol string gates           |
 | Source-policy + `check:*` scripts                     | pre-commit, CI                              | seconds         | repo invariants (i18n, log IDs, XSS, temp files, IPC, bundle budget)    |
 | `check:changed`                                       | pre-push                                    | minutes         | Prettier, ESLint, oxlint, ast-grep, typecheck, Vitest related           |
@@ -24,10 +25,15 @@ ast-grep and `check:*` gates, and CI backstops both on the PR.
 
 ## Scan roots
 
-`scripts/lib/scan-roots.mjs` is the single source of truth for the directories
-the `check-*.mjs` policy scanners walk: `src/`, `scripts/`, `mobile/`, plus
-root-level `vite` / `vitest` / `playwright` / `esbuild` configs. Add new source
-areas there instead of editing each checker.
+`scripts/lib/scan-roots.mjs` is the single source of truth for the policy
+scanners that opt into it (`collectPolicyFiles` / `collectSourceFiles`):
+`src/`, `scripts/`, `mobile/`, plus root-level `vite` / `vitest` /
+`playwright` / `esbuild` configs. Add new source areas there.
+
+Two scanners keep their own directory lists because they need a narrower set:
+`check-log-injection.mjs` (`src/main`, `mobile`) and `check-silent-catches.mjs`
+(`src/main`, `src/renderer`, `mobile`). Update those lists too when adding a
+source area.
 
 This exists because CodeQL scans `mobile/` and root configs while the local
 checks did not, so alerts landed after push with no local counterpart.
@@ -66,7 +72,9 @@ No linter sees these reliably. Check each against the diff before pushing
 2. `pnpm run check:changed` (this runs automatically on `git push`).
 3. Self-review the diff against the eight classes above.
 4. `pnpm run check:pr` before opening or updating the PR.
-5. Open the PR as a **draft** so bot review lands while you are still working.
+5. Open the PR when the local gates are green. `.coderabbit.yaml` sets
+   `auto_review.drafts: false`, so draft PRs are **not** reviewed automatically —
+   if you work in a draft, trigger `@coderabbitai review` yourself.
 6. Split diffs above ~2,000 lines; large PRs are where the loop starts.
 
 ## Measuring
@@ -76,7 +84,7 @@ zero:
 
 ```sh
 gh pr view reviews,comments \
-  --jq '[.reviews[].author.login, .comments[].author.login] | unique' < n > --json
-gh api "repos/Colorado-Mesh/mesh-client/pulls/<n>/comments?per_page=100" \
+  --jq '[.reviews[].author.login, .comments[].author.login] | unique' < pr-number > --json
+gh api "repos/Colorado-Mesh/mesh-client/pulls/<pr-number>/comments?per_page=100" \
   --jq '.[] | select(.user.login|test("coderabbitai|chatgpt-codex-connector|github-advanced-security")) | [.path, .body[0:160]]'
 ```

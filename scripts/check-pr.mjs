@@ -98,6 +98,7 @@ export function main() {
   const steps = [
     ['pnpm', ['run', 'format:check']],
     ['pnpm', ['run', 'ast:scan']],
+    ['pnpm', ['run', 'check:semgrep-rules']],
     ['pnpm', ['run', 'check:semgrep']],
     ['pnpm', ['run', 'lint']],
     ['pnpm', ['run', 'typecheck']],

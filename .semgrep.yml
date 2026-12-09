@@ -270,6 +270,15 @@ rules:
                 $FS.unlinkSync($P, ...)
                 ...
               }
+          # Single-statement bodies (no braces) are the same race.
+          - pattern: |
+              if ($FS.existsSync($P)) $FS.writeFileSync($P, ...)
+          - pattern: |
+              if ($FS.existsSync($P)) $FS.copyFileSync($P, ...)
+          - pattern: |
+              if ($FS.existsSync($P)) $FS.renameSync($P, ...)
+          - pattern: |
+              if ($FS.existsSync($P)) $FS.unlinkSync($P, ...)
     paths:
       include:
         - /src

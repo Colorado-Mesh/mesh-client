@@ -4,42 +4,55 @@ id: postmessage-origin-check
 language: TypeScript
 severity: error
 message: >-
-  A window/self `message` listener must verify `event.origin` before acting on
-  `event.data` (CodeQL js/post-message-missing-origin-check).
+  A window/self `message` listener must verify the event's `origin` before
+  acting on `event.data` (CodeQL js/post-message-missing-origin-check).
 note: >-
   Only window/self/globalThis targets are matched, so WebSocket `message`
-  events (which have no origin) do not trip this rule. Destructuring
-  `{ origin }` from the event still trips it; add an ast-grep-ignore comment
-  with a reason when the handler validates origin another way.
+  events (which have no origin) do not trip this rule. The guard must compare
+  the handler parameter's `origin` (`!==`, `===`, `includes`, `startsWith`,
+  `endsWith`); merely reading `event.origin` or comparing an unrelated
+  `*.origin` does not satisfy it. Destructured `{ origin }` still trips the
+  rule; add an ast-grep-ignore comment with a reason when validated elsewhere.
 rule:
   any:
+    # Arrow function bodies (block and expression) and inline function expressions.
     - all:
-        - pattern: window.addEventListener('message', $$$ARGS)
-        - has:
-            kind: arrow_function
-            stopBy: end
-        - not:
+        - pattern: window.addEventListener('message', ($E) => { $$$BODY })
+        - not: &originGuard
             has:
-              pattern: $X.origin
               stopBy: end
+              any:
+                - pattern: $E.origin !== $X
+                - pattern: $E.origin === $X
+                - pattern: $E.origin != $X
+                - pattern: $E.origin == $X
+                - pattern: $E.origin.includes($X)
+                - pattern: $E.origin.startsWith($X)
+                - pattern: $E.origin.endsWith($X)
     - all:
-        - pattern: self.addEventListener('message', $$$ARGS)
-        - has:
-            kind: arrow_function
-            stopBy: end
-        - not:
-            has:
-              pattern: $X.origin
-              stopBy: end
+        - pattern: window.addEventListener('message', ($E) => $EXPR)
+        - not: *originGuard
     - all:
-        - pattern: globalThis.addEventListener('message', $$$ARGS)
-        - has:
-            kind: arrow_function
-            stopBy: end
-        - not:
-            has:
-              pattern: $X.origin
-              stopBy: end
+        - pattern: window.addEventListener('message', function ($E) { $$$BODY })
+        - not: *originGuard
+    - all:
+        - pattern: self.addEventListener('message', ($E) => { $$$BODY })
+        - not: *originGuard
+    - all:
+        - pattern: self.addEventListener('message', ($E) => $EXPR)
+        - not: *originGuard
+    - all:
+        - pattern: self.addEventListener('message', function ($E) { $$$BODY })
+        - not: *originGuard
+    - all:
+        - pattern: globalThis.addEventListener('message', ($E) => { $$$BODY })
+        - not: *originGuard
+    - all:
+        - pattern: globalThis.addEventListener('message', ($E) => $EXPR)
+        - not: *originGuard
+    - all:
+        - pattern: globalThis.addEventListener('message', function ($E) { $$$BODY })
+        - not: *originGuard
 files:
   - 'src/**/*.{ts,tsx}'
   - 'mobile/**/*.{ts,tsx}'

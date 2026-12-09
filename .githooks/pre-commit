@@ -293,6 +293,8 @@ if [ "$manifest_only" -eq 0 ]; then
   pnpm run check:console-log || fail 'pnpm run check:console-log'
   pnpm run check:silent-catches || fail 'pnpm run check:silent-catches'
   pnpm run check:log-ids || fail 'pnpm run check:log-ids'
+  # Validate .semgrep.yml against its annotated fixtures (local-only, like check:semgrep).
+  pnpm run check:semgrep-rules || fail 'pnpm run check:semgrep-rules'
   # Semgrep: scan only staged JS/TS/JSX/MJS/CJS/TSX/CTS/MTS files.
   # Falls back to no-op when no code is staged, so manifest-only commits keep their green.
   SEMGREP_LIST=$(mktemp)
