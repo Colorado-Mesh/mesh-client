@@ -2145,7 +2145,8 @@
       "saveFailed": "Aracı ayarları kaydedilemedi. Depolama alanını kontrol edip tekrar deneyin.",
       "brokerError": "{{name}}: {{reason}}",
       "connectFailed": "{{name}} bağlanılamadı: {{reason}}",
-      "editSettingsFor": "Düzenle {{name}} ayarları"
+      "editSettingsFor": "Düzenle {{name}} ayarları",
+      "roleChat": "Sohbet"
     },
     "mqttBrokerSettings": "Broker ayarları"
   },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -49,13 +49,19 @@ function feedTopicSummary(settings: MQTTSettings): string {
 export interface MeshtasticMqttFeedsSectionProps {
   /** Primary broker; feeds pointing at it would double-publish, so the row warns. */
   primarySettings: Pick<MQTTSettings, 'server' | 'port'>;
+  /** Primary (chat) broker row rendered first, above the publish-only feeds. */
+  primaryBrokerRow?: ReactNode;
 }
 
 /**
- * Publish-only extra Meshtastic brokers (e.g. Liam's map). Meshtastic-specific by design: the
- * primary broker stays in the main MQTT settings and MeshCore keeps its own analyzer-feed list.
+ * Meshtastic broker list: the primary (chat) broker row followed by publish-only extra
+ * brokers (e.g. Liam's map). Meshtastic-specific by design: the primary broker stays in the
+ * main MQTT settings and MeshCore keeps its own analyzer-feed list.
  */
-export function MeshtasticMqttFeedsSection({ primarySettings }: MeshtasticMqttFeedsSectionProps) {
+export function MeshtasticMqttFeedsSection({
+  primarySettings,
+  primaryBrokerRow,
+}: MeshtasticMqttFeedsSectionProps) {
   const { t } = useTranslation();
   const [feeds, setFeeds] = useState<MeshtasticMqttFeed[]>(() => loadMeshtasticMqttFeeds());
   const feedsRef = useRef(feeds);
@@ -492,8 +498,9 @@ export function MeshtasticMqttFeedsSection({ primarySettings }: MeshtasticMqttFe
           {error}
         </p>
       ) : null}
-      {feeds.length > 0 ? (
+      {primaryBrokerRow != null || feeds.length > 0 ? (
         <ul className="space-y-1.5" aria-labelledby="conn-meshtastic-feeds">
+          {primaryBrokerRow}
           {feeds.map((feed) => renderRow(feed))}
         </ul>
       ) : null}

@@ -2171,7 +2171,8 @@
       "saveFailed": "Nastavení brokera se nepodařilo uložit. Zkontrolujte úložný prostor a zkuste to znovu.",
       "brokerError": "{{name}}: {{reason}}",
       "connectFailed": "Nelze se připojit {{name}}: {{reason}}",
-      "editSettingsFor": "Upravit nastavení {{name}}"
+      "editSettingsFor": "Upravit nastavení {{name}}",
+      "roleChat": "Chat"
     },
     "mqttBrokerSettings": "Nastavení makléře"
   },

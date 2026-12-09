@@ -42,6 +42,17 @@ describe('MeshtasticMqttFeedsSection', () => {
     cleanup();
   });
 
+  it('renders the primary broker row even when no publish-only feeds exist', () => {
+    render(
+      <MeshtasticMqttFeedsSection
+        primarySettings={PRIMARY}
+        primaryBrokerRow={<li data-testid="primary-broker-row">Primary broker</li>}
+      />,
+    );
+
+    expect(screen.getByTestId('primary-broker-row')).toBeInTheDocument();
+  });
+
   it('adds a Liam-preset feed and persists it', async () => {
     const user = userEvent.setup();
     render(<MeshtasticMqttFeedsSection primarySettings={PRIMARY} />);

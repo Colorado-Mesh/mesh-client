@@ -2145,7 +2145,8 @@
       "saveFailed": "Die Brokereinstellungen konnten nicht gespeichert werden. Überprüfen Sie den Speicherplatz und versuchen Sie es erneut.",
       "brokerError": "{{name}}: {{reason}}",
       "connectFailed": "Konnte keine Verbindung herstellen {{name}}: {{reason}}",
-      "editSettingsFor": "{{name}} Einstellungen bearbeiten"
+      "editSettingsFor": "{{name}} Einstellungen bearbeiten",
+      "roleChat": "Chat"
     },
     "mqttBrokerSettings": "Broker-Einstellungen"
   },

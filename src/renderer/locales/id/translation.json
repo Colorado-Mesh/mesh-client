@@ -2145,7 +2145,8 @@
       "saveFailed": "Tidak dapat menyimpan pengaturan broker. Periksa ruang penyimpanan dan coba lagi.",
       "brokerError": "{{name}}: {{reason}}",
       "connectFailed": "Tidak dapat terhubung {{name}}: {{reason}}",
-      "editSettingsFor": "Edit {{name}} pengaturan"
+      "editSettingsFor": "Edit {{name}} pengaturan",
+      "roleChat": "Obrolan"
     },
     "mqttBrokerSettings": "Pengaturan broker"
   },

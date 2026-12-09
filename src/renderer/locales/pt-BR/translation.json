@@ -2145,7 +2145,8 @@
       "saveFailed": "Não foi possível salvar as configurações do corretor. Verifique o espaço de armazenamento e tente novamente.",
       "brokerError": "{{name}}: {{reason}}",
       "connectFailed": "Não foi possível conectar {{name}}: {{reason}}",
-      "editSettingsFor": "Editar {{name}} configurações"
+      "editSettingsFor": "Editar {{name}} configurações",
+      "roleChat": "Bate-papo"
     },
     "mqttBrokerSettings": "Configurações do corretor"
   },

@@ -2189,7 +2189,8 @@
       "saveFailed": "Nie można zapisać ustawień brokera. Sprawdź miejsce na dysku i spróbuj ponownie.",
       "brokerError": "{{name}}: {{reason}}",
       "connectFailed": "Nie można połączyć {{name}}: {{reason}}",
-      "editSettingsFor": "Etykuj ustawienia {{name}}"
+      "editSettingsFor": "Etykuj ustawienia {{name}}",
+      "roleChat": "Czat"
     },
     "mqttBrokerSettings": "Ustawienia brokerska"
   },

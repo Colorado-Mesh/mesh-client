@@ -2145,7 +2145,8 @@
       "saveFailed": "Impossible d'enregistrer les paramètres du courtier. Vérifiez l'espace de stockage et réessayez.",
       "brokerError": "{{name}} : {{reason}}",
       "connectFailed": "Impossible de connecter {{name}} : {{reason}}",
-      "editSettingsFor": "Modifier {{name}} paramètres"
+      "editSettingsFor": "Modifier {{name}} paramètres",
+      "roleChat": "Chat"
     },
     "mqttBrokerSettings": "Paramètres de courtier"
   },

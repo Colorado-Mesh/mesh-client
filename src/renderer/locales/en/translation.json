@@ -2335,11 +2335,12 @@
     "reticulumSidecarUnresponsive": "Reticulum stack is not responding.",
     "reticulumSidecarUnresponsiveSince": "Reticulum stack has not responded since {{when}}.",
     "mqttFeeds": {
-      "title": "Additional brokers (publish only)",
+      "title": "Brokers",
       "editSettingsFor": "Edit {{name}} settings",
       "add": "Add broker",
       "addAria": "Add publish-only MQTT broker",
       "help": "Publish-only brokers receive your uplink (for example a public map) and never send anything back. Direct messages and packets relayed from other nodes stay on the main broker. Up to {{maxSaved}} saved, {{maxEnabled}} connected at once. Uplink needs the primary channel's uplink on; location is shared only when position precision is set.",
+      "roleChat": "Chat",
       "roleFeed": "Uplink only",
       "statusConnected": "Connected",
       "statusConnecting": "Connecting",

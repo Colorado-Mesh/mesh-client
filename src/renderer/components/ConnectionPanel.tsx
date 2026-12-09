@@ -3343,6 +3343,35 @@ function LoraConnectionPanelImpl({
       />
     ) : null;
 
+  const mqttPrimaryStatusLabel = (status: MQTTStatus): string => {
+    switch (status) {
+      case 'connected':
+        return t('connectionPanel.mqttFeeds.statusConnected');
+      case 'connecting':
+        return t('connectionPanel.mqttFeeds.statusConnecting');
+      case 'error':
+        return t('connectionPanel.mqttFeeds.statusError');
+      default:
+        return t('connectionPanel.mqttFeeds.statusDisconnected');
+    }
+  };
+
+  const connectMqttPrimary = () => {
+    setMqttError(null);
+    const committedPsks = commitChannelPskDraft();
+    const settings: Parameters<typeof window.electronAPI.mqtt.connect>[0] = {
+      ...activeMqttSettings,
+      channelPsks:
+        protocol === 'meshtastic' && committedPsks.length > 0 ? committedPsks : undefined,
+      mqttTransportProtocol: protocol === 'meshcom' ? 'meshcom' : 'meshtastic',
+    };
+    window.electronAPI.mqtt.connect(settings).catch((err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      setMqttError(msg);
+      console.warn('mcL0411 [ConnectionPanel] mqtt.connect failed: ' + errLikeToLogString(err));
+    });
+  };
+
   // ─── MeshCore analyzer feeds (publish-only extra brokers) ──────────
   const meshcoreFeedLabel = (feed: MeshcoreMqttFeed): string =>
     feed.name.trim() || t('connectionPanel.meshcoreFeeds.unnamedFeed');
@@ -3676,9 +3705,85 @@ function LoraConnectionPanelImpl({
       </div>
     ) : null;
 
+  const meshtasticPrimaryBrokerName = activeMqttProfile
+    ? activeMqttProfile.name
+    : meshtasticPreset === 'official-plain'
+      ? t('connectionPanel.meshtasticPreset.officialPlain')
+      : meshtasticPreset === 'liam'
+        ? t('connectionPanel.meshtasticPreset.liam')
+        : t('connectionPanel.meshtasticPreset.custom');
+  const meshtasticPrimaryBrokerTopic = `${
+    activeMqttSettings.topicPrefix.endsWith('/')
+      ? activeMqttSettings.topicPrefix
+      : `${activeMqttSettings.topicPrefix}/`
+  }#`;
+  const meshtasticPrimaryBrokerRow =
+    protocol === 'meshtastic' ? (
+      <MqttBrokerRow
+        name={meshtasticPrimaryBrokerName}
+        roleLabel={t('connectionPanel.mqttFeeds.roleChat')}
+        status={mqttStatus}
+        statusLabel={mqttPrimaryStatusLabel(mqttStatus)}
+        endpoint={`${activeMqttSettings.server}:${activeMqttSettings.port}`}
+        topic={meshtasticPrimaryBrokerTopic}
+        enabled={activeMqttSettings.autoLaunch}
+        labels={{
+          connectAria: t('connectionPanel.mqttFeeds.connectAria', {
+            name: meshtasticPrimaryBrokerName,
+          }),
+          cancelAria: t('connectionPanel.mqttFeeds.cancelAria', {
+            name: meshtasticPrimaryBrokerName,
+          }),
+          disconnectAria: t('connectionPanel.mqttFeeds.disconnectAria', {
+            name: meshtasticPrimaryBrokerName,
+          }),
+          reconnectAria: t('connectionPanel.mqttFeeds.reconnectAria', {
+            name: meshtasticPrimaryBrokerName,
+          }),
+          editAria: t('connectionPanel.mqttFeeds.editAria', { name: meshtasticPrimaryBrokerName }),
+          enabledAria: t('connectionPanel.mqttFeeds.enabledAria', {
+            name: meshtasticPrimaryBrokerName,
+          }),
+          deleteAria: t('connectionPanel.mqttFeeds.deleteAria', {
+            name: meshtasticPrimaryBrokerName,
+          }),
+          connect: t('connectionPanel.mqttFeeds.connect'),
+          cancel: t('connectionPanel.cancelMqttConnect'),
+          disconnect: t('connectionPanel.mqttFeeds.disconnect'),
+          reconnect: t('connectionPanel.mqttFeeds.reconnect'),
+          edit: t('connectionPanel.mqttFeeds.edit'),
+          autoConnect: t('connectionPanel.mqttFeeds.autoConnect'),
+          deleteLabel: t('common.delete'),
+        }}
+        onConnect={connectMqttPrimary}
+        onCancel={() => {
+          disconnectMqtt('cancel');
+        }}
+        onDisconnect={() => {
+          disconnectMqtt('primary');
+        }}
+        onReconnect={connectMqttPrimary}
+        onEdit={() => {
+          const field = document.getElementById('mqtt-server');
+          if (field) {
+            field.scrollIntoView({ block: 'center' });
+            field.focus();
+            return;
+          }
+          document.getElementById('mqtt-broker-summary')?.scrollIntoView({ block: 'center' });
+        }}
+        onToggleEnabled={(next) => {
+          updateMqtt('autoLaunch', next, false);
+        }}
+      />
+    ) : null;
+
   const meshtasticFeedsSection =
     protocol === 'meshtastic' ? (
-      <MeshtasticMqttFeedsSection primarySettings={mqttSettings} />
+      <MeshtasticMqttFeedsSection
+        primarySettings={mqttSettings}
+        primaryBrokerRow={meshtasticPrimaryBrokerRow}
+      />
     ) : null;
 
   const meshcoreConnectionNameField =
@@ -4519,23 +4624,7 @@ function LoraConnectionPanelImpl({
         <Button
           data-setting-anchor="connection.mqtt.connect"
           variant="primary"
-          onClick={() => {
-            setMqttError(null);
-            const committedPsks = commitChannelPskDraft();
-            const settings: Parameters<typeof window.electronAPI.mqtt.connect>[0] = {
-              ...activeMqttSettings,
-              channelPsks:
-                protocol === 'meshtastic' && committedPsks.length > 0 ? committedPsks : undefined,
-              mqttTransportProtocol: protocol === 'meshcom' ? 'meshcom' : 'meshtastic',
-            };
-            window.electronAPI.mqtt.connect(settings).catch((err: unknown) => {
-              const msg = err instanceof Error ? err.message : String(err);
-              setMqttError(msg);
-              console.warn(
-                'mcL0411 [ConnectionPanel] mqtt.connect failed: ' + errLikeToLogString(err),
-              );
-            });
-          }}
+          onClick={connectMqttPrimary}
           disabled={mqttStatus === 'connecting'}
         >
           {t('connectionPanel.connectMqtt')}

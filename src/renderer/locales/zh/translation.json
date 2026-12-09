@@ -2145,7 +2145,8 @@
       "saveFailed": "无法保存代理设置。检查存储空间并重试。",
       "brokerError": "{{name}}：{{reason}}",
       "connectFailed": "无法连接 {{name}}：{{reason}}",
-      "editSettingsFor": "编辑 {{name}} 设置"
+      "editSettingsFor": "编辑 {{name}} 设置",
+      "roleChat": "聊天"
     },
     "mqttBrokerSettings": "代理设置"
   },

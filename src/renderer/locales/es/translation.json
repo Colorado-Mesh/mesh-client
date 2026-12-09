@@ -2145,7 +2145,8 @@
       "saveFailed": "No se pudo guardar la configuración del corredor. Verifique el espacio de almacenamiento e inténtelo nuevamente.",
       "brokerError": "{{name}}: {{reason}}",
       "connectFailed": "No se pudo conectar {{name}}: {{reason}}",
-      "editSettingsFor": "Editar {{name}} ajustes"
+      "editSettingsFor": "Editar {{name}} ajustes",
+      "roleChat": "Chat"
     },
     "mqttBrokerSettings": "Configuración de broker"
   },

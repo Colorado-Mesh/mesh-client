@@ -4445,6 +4445,36 @@ describe('ConnectionPanel MQTT layout order', () => {
     expect(mqttAnchor('connection.mqtt.protocolRate')).toBeNull();
   });
 
+  it('lists the Meshtastic primary broker as a Chat row in the broker list', () => {
+    localStorage.clear();
+    renderMqttPanel('meshtastic');
+    const brokers = screen.getByRole('list', { name: 'Brokers' });
+
+    expect(within(brokers).getByText('Chat')).toBeInTheDocument();
+    expect(within(brokers).getByText('Official')).toBeInTheDocument();
+    expect(within(brokers).getByText(/mqtt\.meshtastic\.org:1883/)).toBeInTheDocument();
+  });
+
+  it('connects the Meshtastic primary broker from its broker row', async () => {
+    localStorage.clear();
+    vi.mocked(window.electronAPI.mqtt.connect).mockClear();
+    const user = userEvent.setup();
+    renderMqttPanel('meshtastic');
+    const brokers = screen.getByRole('list', { name: 'Brokers' });
+
+    await user.click(within(brokers).getByRole('button', { name: 'Connect Official' }));
+
+    await waitFor(() => {
+      expect(window.electronAPI.mqtt.connect).toHaveBeenCalledWith(
+        expect.objectContaining({
+          server: 'mqtt.meshtastic.org',
+          port: 1883,
+          mqttTransportProtocol: 'meshtastic',
+        }),
+      );
+    });
+  });
+
   it('orders MeshCore as brokers → summary → editor when idle', () => {
     renderMqttPanel('meshcore');
     const summary = screen.getByTestId('mqtt-broker-summary');

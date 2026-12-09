@@ -2145,7 +2145,8 @@
       "saveFailed": "ブローカー設定を保存できませんでした。ストレージ容量を確認して、再試行してください。",
       "brokerError": "{{name}}: {{reason}}",
       "connectFailed": "{{name}}: {{reason}} に接続できませんでした",
-      "editSettingsFor": "{{name}} 設定を編集"
+      "editSettingsFor": "{{name}} 設定を編集",
+      "roleChat": "チャット"
     },
     "mqttBrokerSettings": "ブローカーの設定"
   },

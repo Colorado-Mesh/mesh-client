@@ -2145,7 +2145,8 @@
       "saveFailed": "Kan brokerinstellingen niet opslaan. Controleer de opslagruimte en probeer het opnieuw.",
       "brokerError": "{{name}}: {{reason}}",
       "connectFailed": "Kon geen verbinding maken met {{name}}: {{reason}}",
-      "editSettingsFor": "Instellingen bewerken {{name}}"
+      "editSettingsFor": "Instellingen bewerken {{name}}",
+      "roleChat": "Chat"
     },
     "mqttBrokerSettings": "Broker instellingen"
   },

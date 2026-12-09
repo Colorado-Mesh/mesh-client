@@ -2189,7 +2189,8 @@
       "saveFailed": "Не удалось сохранить настройки брокера. Проверьте место для хранения и повторите попытку.",
       "brokerError": "{{name}}: {{reason}}",
       "connectFailed": "Не удалось подключить {{name}}: {{reason}}.",
-      "editSettingsFor": "Редактирование {{name}} настройки"
+      "editSettingsFor": "Редактирование {{name}} настройки",
+      "roleChat": "Чат"
     },
     "mqttBrokerSettings": "Брокеры настройки"
   },
