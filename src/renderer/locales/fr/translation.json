@@ -1070,7 +1070,16 @@
     "acknowledgedBy_other": "Accusé de réception par {{count}}",
     "acknowledgedByDetail_one": "Accusé de réception par {{count}} : {{names}}",
     "acknowledgedByDetail_other": "Accusé de réception par {{count}} : {{names}}",
-    "acknowledgedByNodeFallback": "Nœud {{nodeId}}"
+    "acknowledgedByNodeFallback": "Nœud {{nodeId}}",
+    "sarnegCompose": "SARNEG encode",
+    "sarnegComposeHint": "Encoder les numéros avec votre mot de code SARNEG avant d'envoyer",
+    "sarnegTapToDecode": "SARNEG · appuyez sur pour décoder",
+    "sarnegMaybe": "Peut-être SARNEG · appuyez sur pour décoder",
+    "sarnegHideDecode": "Masquer les nombres décodés",
+    "sarnegNoWord": "Pas de jeu de mots de code — ouvrez les paramètres SARNEG",
+    "sarnegLicensedDisabled": "SARNEG est désactivé alors que le mode amateur autorisé est allumé",
+    "sarnegOpenMap": "Ouvrir la position décodée sur la carte",
+    "sarnegCopyCoords": "Copie des coordonnées"
   },
   "chatPayload": {
     "mention": "Mention {{label}}",
@@ -10305,5 +10314,102 @@
     "pieLegendAria": "Légende de la",
     "pieOther": "Autre",
     "peerCount": "pairs"
+  },
+  "sarneg": {
+    "section": {
+      "title": "SARNEG / SARDOT",
+      "hint": "Code de chiffre de champ pour les grilles, les fréquences et les temps. Pas de cryptage – utilisez un canal privé pour le secret réel. Même format de fil que NOTORYX pour l'interop d'équipe."
+    },
+    "notEncryption": {
+      "title": "SARNEG n'est pas crypté",
+      "body": "SARNEG n'échange que les chiffres contre les lettres d'un mot partagé. Quelqu'un qui devine une zone de temps ou de grille peut récupérer le mot. Préférez un canal privé avec sa propre clé pour tout ce qui compte, et changez souvent le mot. SARNEG aide toujours sur les canaux partagés, les relais, les journaux et les captures d'écran."
+    },
+    "licensedDisabled": "SARNEG est désactivé alors que cette radio est en mode amateur sous licence (FCC Part 97 / règles similaires interdisence les messages codés qui cachent le sens).",
+    "word": {
+      "label": "Code mot",
+      "placeholder": "10 lettres uniques",
+      "set": "Défini le mot",
+      "random": "Mot aléatoire",
+      "show": "Montre le mot",
+      "hide": "Cachez le mot",
+      "weakWarning": "Ce mot apparaît dans les guides SARNEG publics – n’importe qui peut l’essayer. Préférez un mot aléatoire.",
+      "invalidLength": "Besoin de 10 lettres exactement",
+      "invalidDuplicate": "Chaque lettre ne peut être utilisée qu'une seule fois",
+      "invalidNonLetter": "Lettres A-Z seulement",
+      "noneSet": "Pas de mot de code défini",
+      "saved": "Code mot sauvegardé"
+    },
+    "dated": {
+      "title": "Mots dated",
+      "add": "Ajouter une journée",
+      "date": "Date (UTC)",
+      "remove": "Supprimer le mot daté pour {{date}}",
+      "empty": "Aucun mot daté",
+      "needDate": "Choisissez une date UTC valide"
+    },
+    "share": {
+      "title": "Partager / importer",
+      "hint": "Partagez face à face seulement. N'envoye jamais le mot de code sur le maillage.",
+      "copy": "Copie de texte de partage",
+      "copied": "Partager le texte copié",
+      "paste": "Coller ou importer du texte de partage",
+      "import": "Import",
+      "importOk": "Les mots SARNEG importés",
+      "importFailed": "Impossible d'importer ce texte de partage",
+      "qrAria": "Code QR pour le texte de partage SARNEG",
+      "importSessionOnly": "SARNEG mots importés pour cette session uniquement — le stockage de clé OS n'est pas disponible"
+    },
+    "options": {
+      "title": "Options",
+      "keepGridZoneInClear": "Gardez la zone de grille MGRS en clair",
+      "keepGridZoneInClearHint": "Quittez la zone principale (par exemple 17S) non codée pour que les auditeurs ne reçoivent pas de lettres de parole gratuites.",
+      "sendWithoutTag": "Envoyer sans la balise [SARNEG]",
+      "sendWithoutTagHint": "Les coéquipiers doivent activer Décoder les messages non marqués. NOTORYX Ops décode uniquement les messages marqués.",
+      "decodeUnmarked": "Décoder les messages non marqués",
+      "decodeUnmarkedHint": "Offrez un décodage lorsqu’un message a deux majuscules ou plus qui sont des lettres de la parole d’aujourd’hui.",
+      "burnDate": "Supprimer tous les mots après (date UTC)",
+      "burnDateHint": "Après ce jour, chaque mot et option SARNEG est effacé automatiquement.",
+      "burnDateClear": "Date de combustion claire"
+    },
+    "sardot": {
+      "title": "Point de référence SARDOT",
+      "hint": "Origine secrète gardée sur cet ordinateur seulement. Le roulement et la distance sont envoyés; le point n'est pas.",
+      "setFromPosition": "Régé à partir de ma position",
+      "setTyped": "Définir des coordonnées typées",
+      "coords": "Latitude, longitude",
+      "clear": "Point clair à référence",
+      "none": "Aucun point référencé défini",
+      "setOk": "Référence SARDOT sauvegardé",
+      "needPosition": "Position indisponible",
+      "invalidCoords": "Entrez la latitude (−90...90) et longitude (−180...180)"
+    },
+    "dayChallenge": {
+      "title": "Le numéro et la lettre du jour",
+      "number": "Le numéro de la journée",
+      "letter": "Lettre du jour",
+      "challenge": "Numéro de défi",
+      "reply": "Répondre",
+      "letterCheck": "Lettre offerte",
+      "letterOk": "Matchs de lettres",
+      "letterBad": "Lettre ne correspond pas",
+      "save": "Saugn"
+    },
+    "forget": "Oubliez toutes les données SARNEG maintenant",
+    "forgetConfirm": "Essuyez le mot de code, les mots datés, le point SARDOT, le défi de jour et les options sur cet ordinateur?",
+    "forgetDone": "Les données de SARNEG effacées",
+    "compose": {
+      "title": "Encoder avec SARNEG",
+      "plain": "Message ordinaire (avec chiffres)",
+      "preview": "Sort comme",
+      "putInMessage": "Mise en message",
+      "addPosition": "Ajouter ma position",
+      "addSardot": "Ajouter SARDOT de ma position",
+      "needWord": "Définissez d'abord un mot de code dans App → SARNEG",
+      "needSardot": "Définissez d'abord un point de référence SARDOT dans les paramètres",
+      "needPosition": "Position indisponible",
+      "openSettings": "Ouvrir les paramètres SARNEG"
+    },
+    "forgetFailed": "Impossible à effacer les données SARNEG stockées — essayez à nouveau",
+    "storageFailed": "Impossible de sauvegarder les données SARNEG — essayez à nouveau"
   }
 }

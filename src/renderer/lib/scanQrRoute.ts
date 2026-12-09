@@ -4,6 +4,7 @@
  */
 
 import { classifyMeshcoreQr } from '@/renderer/lib/meshcore/meshcoreQrIngest';
+import { parseSarnegShare } from '@/renderer/lib/sarneg/shareFormat';
 import { classifyMeshClientDeepLink } from '@/shared/meshClientDeepLink';
 
 export type ScanQrRouteAction =
@@ -15,12 +16,17 @@ export type ScanQrRouteAction =
   | { kind: 'meshtasticChannel'; url: string }
   | { kind: 'lxmGameSession'; sessionId: string }
   | { kind: 'reticulum'; text: string }
+  | { kind: 'sarnegShare'; text: string }
   | { kind: 'unknown' };
 
 /** Classify any supported mesh-client QR and pick the destination surface. */
 export function routeScannedQr(text: string): ScanQrRouteAction {
   const trimmed = text.trim();
   if (!trimmed) return { kind: 'unknown' };
+
+  if (parseSarnegShare(trimmed)) {
+    return { kind: 'sarnegShare', text: trimmed };
+  }
 
   const meshcore = classifyMeshcoreQr(trimmed);
   if (meshcore.kind === 'meshcoreContactAdd') {

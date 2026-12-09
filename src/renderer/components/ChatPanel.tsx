@@ -126,7 +126,10 @@ import {
   MeshtasticRfPathIcon,
 } from '@/renderer/lib/meshtasticSourceIcons';
 import { withMeshtasticTextSendPacing } from '@/renderer/lib/meshtasticTextSendPacing';
-import { subscribeOpenSettingRequests } from '@/renderer/lib/openSettingRequest';
+import {
+  requestOpenSetting,
+  subscribeOpenSettingRequests,
+} from '@/renderer/lib/openSettingRequest';
 import {
   formatReticulumViaBadgeLabel,
   parseReticulumViaAtoms,
@@ -349,6 +352,7 @@ import {
 import { ReticulumProfileIconSlot } from './ReticulumProfileIcon';
 import { ReticulumPropagationNotice } from './ReticulumPropagationNotice';
 import { ReticulumVoiceMemoLine } from './ReticulumVoiceMemoLine';
+import { SarnegDecodeControl } from './sarneg/SarnegDecodeControl';
 import { useToast } from './Toast';
 import { Button } from './ui/Button';
 import { DocsSiteLink } from './ui/DocsSiteLink';
@@ -972,6 +976,8 @@ export interface ChatPanelProps {
   applyMeshcoreFloodScopeHashtag?: (hashtag: string) => Promise<void>;
   /** Resolve GPS/static position for one-click location share. */
   resolveShareLocation?: () => Promise<{ lat: number; lon: number } | null>;
+  /** Licensed amateur mode — hard-disables SARNEG compose/decode. */
+  sarnegLicensedBlocked?: boolean;
   /**
    * Meshtastic: dual-send Waypoint after location text (gated by app setting).
    * Channel index is passed so the pin matches the chat view.
@@ -1048,6 +1054,7 @@ function ChatPanel({
   hasLxmfPaper = false,
   resolveShareLocation,
   onSendLocationWaypoint,
+  sarnegLicensedBlocked = false,
 }: ChatPanelProps) {
   const { t, i18n } = useTranslation();
   const capabilities = useRadioProvider(protocol);
@@ -5585,6 +5592,16 @@ function ChatPanel({
                                   </div>
                                 );
                               })()}
+                              <SarnegDecodeControl
+                                payload={msg.payload}
+                                messageTimestampMs={
+                                  typeof msg.timestamp === 'number' ? msg.timestamp : Date.now()
+                                }
+                                licensedBlocked={sarnegLicensedBlocked}
+                                onOpenSettings={() => {
+                                  requestOpenSetting({ slot: 'App', id: 'app.sarneg.word' });
+                                }}
+                              />
                             </div>
 
                             <TranslatedMessageBlock
@@ -6186,6 +6203,7 @@ function ChatPanel({
           floodScopePresets={meshcoreFloodScopePresets}
           onRememberFloodScopePreset={onRememberMeshcoreFloodScopePreset}
           resolveShareLocation={resolveShareLocation}
+          sarnegLicensedBlocked={sarnegLicensedBlocked}
           onSendLocationWaypoint={
             onSendLocationWaypoint
               ? async (lat, lon) => {

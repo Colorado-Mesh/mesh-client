@@ -506,6 +506,10 @@ describe('SecureSecretStore', () => {
       await expect(
         store.set('mqtt:meshtastic:feeds:meshProfile:travel-1', '{"feeds":{}}'),
       ).resolves.toMatchObject({ verified: true });
+      await expect(store.set('sarneg:bundle', '{"primary":"BLACKHORSE"}')).resolves.toMatchObject({
+        verified: true,
+      });
+      expect(await store.get('sarneg:bundle')).toBe('{"primary":"BLACKHORSE"}');
     } finally {
       db.close();
     }

@@ -1093,7 +1093,16 @@
     "acknowledgedByDetail_one": "Potvrzeno {{count}}: {{names}}",
     "acknowledgedByDetail_other": "Potvrzeno {{count}}: {{names}}",
     "acknowledgedByDetail_few": "Potvrzeno {{count}}: {{names}}",
-    "acknowledgedByNodeFallback": "Uzel {{nodeId}}"
+    "acknowledgedByNodeFallback": "Uzel {{nodeId}}",
+    "sarnegCompose": "SARNEG kódovat",
+    "sarnegComposeHint": "Před odesláním kódujte čísla svým kódovým slovem SARNEG",
+    "sarnegTapToDecode": "SARNEG · klepněte na dekódovat",
+    "sarnegMaybe": "Možná SARNEG · klepněte na dekódování",
+    "sarnegHideDecode": "Skrýt dekódovaná čísla",
+    "sarnegNoWord": "Žádná sada kódových slov – otevřete nastavení SARNEG",
+    "sarnegLicensedDisabled": "SARNEG je zakázán, zatímco licencenovaný amatérský režim je zapnutý",
+    "sarnegOpenMap": "Otevřete dekódovanou pozici na mapě",
+    "sarnegCopyCoords": "Kopie souřadnic"
   },
   "chatPayload": {
     "mention": "Zmínit {{label}}",
@@ -10393,5 +10402,102 @@
     "pieLegendAria": "Legenda grafu",
     "pieOther": "Ostatní",
     "peerCount": "Naléky"
+  },
+  "sarneg": {
+    "section": {
+      "title": "SARNEG / SARDOT",
+      "hint": "Kód s terénní číslicí pro mřížky, frekvence a časy. Ne šifrování – použijte soukromý kanál pro skutečné utajení. Stejný formát drátu jako NOTORYX pro týmový interop."
+    },
+    "notEncryption": {
+      "title": "SARNEG není šifrování",
+      "body": "SARNEG vyměňuje pouze číslice za písmena sdíleného slova. Někdo, kdo hádá čas nebo mřížku zóny, může obnovit slovo. Preferují soukromý kanál s vlastním klíčem pro vše, na čem záleží, a často mění slovo. SARNEG stále pomáhá na sdílených kanálech, relé, protokolech a screenshotech."
+    },
+    "licensedDisabled": "SARNEG je zakázán, zatímco toto rádio je v licencovaném amatérském režimu (FCC část 97 / podobná pravidla zakazují kódované zprávy, které skrývají význam).",
+    "word": {
+      "label": "Kódové slovo",
+      "placeholder": "10 unikátních písmen",
+      "set": "Nastavit slovo",
+      "random": "Náhodné slovo",
+      "show": "Ukažte slovo",
+      "hide": "Skrýt slovo",
+      "weakWarning": "Toto slovo se objevuje ve veřejných průvodci SARNEG - může to zkusit každý. Preferujte náhodné slovo.",
+      "invalidLength": "Potřebujete přesně 10 písmen",
+      "invalidDuplicate": "Každé písmeno může být použito pouze jednou",
+      "invalidNonLetter": "Pouze písmena A–Z",
+      "noneSet": "Žádná kódová slovní sada",
+      "saved": "Kódové slovo uložen"
+    },
+    "dated": {
+      "title": "Seznamovaná slova",
+      "add": "Přidat den",
+      "date": "Datum (UTC)",
+      "remove": "Odstranit datované slovo pro {{date}}",
+      "empty": "Žádná datovaná slova",
+      "needDate": "Vyberte platné datum UTC"
+    },
+    "share": {
+      "title": "Sdílet / import",
+      "hint": "Sdílejte pouze tváří v tvář. Nikdy neposílejte kód přes síť.",
+      "copy": "Kopírovat text sdílení",
+      "copied": "Sdílení textu zkopírováno",
+      "paste": "Vložit nebo importovat text sdílení",
+      "import": "Importovat",
+      "importOk": "SARNEG slova importovány",
+      "importFailed": "Nelze importovat tento text sdílení",
+      "qrAria": "QR kód pro SARNEG share text",
+      "importSessionOnly": "SARNEG slova importované pouze pro tuto relaci — úložiště klíčových OS není k dispozici"
+    },
+    "options": {
+      "title": "Možnosti",
+      "keepGridZoneInClear": "Udržujte zónu mřížky MGRS v čisote",
+      "keepGridZoneInClearHint": "Nechte vedoucí zónu (například 17S) bez kódování, aby posluchači nedostali bezplatná písmena vašeho slova.",
+      "sendWithoutTag": "Odeslat bez značky [SARNEG]",
+      "sendWithoutTagHint": "Spoluhráči musí povolit Dekódovat neoznačené zprávy. NOTORYX Ops pouze dekóduje označené zprávy.",
+      "decodeUnmarked": "Dekódovat neoznačené zprávy",
+      "decodeUnmarkedHint": "Nabídněte dekódování, když má zpráva dva nebo více velkých písmen, které jsou písmeny dnešního slova.",
+      "burnDate": "Odstranit všechna slova po (datum UTC)",
+      "burnDateHint": "Po tomto dni se každé slovo a možnost SARNEG automaticky vymaže.",
+      "burnDateClear": "Jasnější datum popálení"
+    },
+    "sardot": {
+      "title": "SARDOT referenční bod",
+      "hint": "Tajný původ zůstal pouze na tomto počítači. Ložisko a vzdálenost jsou odeslány; pointa není.",
+      "setFromPosition": "Set z mé pozice",
+      "setTyped": "Nastavit typové souřadnice",
+      "coords": "Zeměpisnost, zeměpisnost",
+      "clear": "Jasu referenční bod",
+      "none": "Žádná referenční bodová sada",
+      "setOk": "Uložené odkaz na SARDOT",
+      "needPosition": "Pozice nedostupná",
+      "invalidCoords": "Vstupte do zeměpisné šířky (−90...90) a zeměpisná délka (−180...180)"
+    },
+    "dayChallenge": {
+      "title": "Číslo a dopis dne",
+      "number": "Číslo dne",
+      "letter": "Dopis dne",
+      "challenge": "Číslo výzvy",
+      "reply": "Odpovědět",
+      "letterCheck": "nabídkový dopis",
+      "letterOk": "Dopis zápasy",
+      "letterBad": "Dopis neodpovídá",
+      "save": "Uložit den výzva"
+    },
+    "forget": "Zapomeňte nyní na všechna data SARNEG",
+    "forgetConfirm": "Vytíráte kódové slovo, datovaná slova, SARDOT bod, denní výzvu a možnosti na tomto počítači?",
+    "forgetDone": "SARNEG data vymazána",
+    "compose": {
+      "title": "Kódování pomocí SARNEG",
+      "plain": "Prostou zprávou (s čísly)",
+      "preview": "Jde ven jako",
+      "putInMessage": "Dejte do zprávy",
+      "addPosition": "Přidejte moji pozici",
+      "addSardot": "Přidat SARDOT z mé pozice",
+      "needWord": "Nastavte kódové slovo v aplikaci → SARNEG jako první",
+      "needSardot": "Nejprve nastavte referenční bod SARDOT v nastavení",
+      "needPosition": "Pozice nedostupná",
+      "openSettings": "Otevřete nastavení SARNEG"
+    },
+    "forgetFailed": "Nelze vymazat uložená data SARNEG – zkuste to znovu",
+    "storageFailed": "Nelze uložit data SARNEG – zkuste to znovu"
   }
 }
