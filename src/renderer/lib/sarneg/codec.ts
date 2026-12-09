@@ -23,9 +23,9 @@ function splitMgrsZonePrefix(plain: string): { prefix: string; rest: string } | 
   const band = plain[i];
   if (!/[A-Za-z]/.test(band)) return null;
   const rest = plain.slice(i + 1);
-  // Grid continuation: numeric shorthand (`17S 4823`) or 100km square letters (`17TPE…`).
-  // Reject ordinary text like `5km away` (single letter after the zone band).
-  if (!/^\s*(?:\d|[A-Za-z]{2})/.test(rest)) return null;
+  // Grid continuation only: optional space plus digits (`17S 4823`) or a 100km
+  // square plus a digit (`17TPE1234`). Two letters of a word (`10A team`) stay coded.
+  if (!/^(?:\s*\d|[A-Za-z]{2}\d)/.test(rest)) return null;
   return {
     prefix: `${plain.slice(0, i)}${band.toLowerCase()}`,
     rest,
@@ -75,8 +75,8 @@ function encodeBody(plain: string, word: string, keepGridZoneInClear: boolean): 
 }
 
 /**
- * Mixed-draft tagged block: from `[SARNEG]` through following lines that still look
- * encoded (contain A–Z digit slots). Stops before blank/cleartext-only trailing lines.
+ * Mixed-draft tagged block: from `[SARNEG]` through later lines until a blank line.
+ * A lowercase line such as `near the gate` is still part of the coded message.
  */
 function extractMixedTaggedBody(text: string, tagIdx: number): string {
   const afterStart = tagIdx + SARNEG_TAG.length;
@@ -90,7 +90,7 @@ function extractMixedTaggedBody(text: string, tagIdx: number): string {
   while (pos < text.length) {
     const nextNl = text.indexOf('\n', pos);
     const line = nextNl < 0 ? text.slice(pos) : text.slice(pos, nextNl);
-    if (line === '' || !/[A-Z]/.test(line)) break;
+    if (line.trim() === '') break;
     body += `\n${line}`;
     if (nextNl < 0) break;
     pos = nextNl + 1;

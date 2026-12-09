@@ -1071,8 +1071,8 @@
     "acknowledgedByDetail_one": "Reconocido por {{count}}: {{names}}",
     "acknowledgedByDetail_other": "Reconocido por {{count}}: {{names}}",
     "acknowledgedByNodeFallback": "Nodo {{nodeId}}",
-    "sarnegCompose": "Código SARNAG",
-    "sarnegComposeHint": "Codifique los números con su palabra de código SARNAG antes de enviar",
+    "sarnegCompose": "Código SARNEG",
+    "sarnegComposeHint": "Codifique los números con su palabra de código SARNEG antes de enviar",
     "sarnegTapToDecode": "SARNEG · toca para decodificar",
     "sarnegMaybe": "Tal vez SARNEG · toca para decodificar",
     "sarnegHideDecode": "Ocultar números decodificados",
@@ -10346,7 +10346,8 @@
       "date": "Fecha (UTC)",
       "remove": "Eliminar la palabra fechada para {{date}}",
       "empty": "No hay palabras fechadas",
-      "needDate": "Elige una fecha UTC válida"
+      "needDate": "Elige una fecha UTC válida",
+      "pastDate": "Esa fecha es hoy antes de UTC"
     },
     "share": {
       "title": "Compartir / importar",
@@ -10358,19 +10359,23 @@
       "importOk": "Palabras de SARNEG importadas",
       "importFailed": "No se pudo importar ese texto compartido",
       "qrAria": "El código QR de SARNEG comparte texto",
-      "importSessionOnly": "Palabras de SARNEG importadas solo para esta sesión: el almacenamiento de clave del sistema operativo no está disponible"
+      "importSessionOnly": "Palabras de SARNEG importadas solo para esta sesión: el almacenamiento de clave del sistema operativo no está disponible",
+      "replaceConfirm": "¿Reemplazar la palabra de código actual de SARNEG con la de esta parte?"
     },
     "options": {
       "title": "Opciones",
       "keepGridZoneInClear": "Mantenga la zona de la cuadrícula MGRS desene",
       "keepGridZoneInClearHint": "Deje la zona principal (por ejemplo, 17S) sin codificar para que los oyentes no reciban letras gratis de su palabra.",
-      "sendWithoutTag": "Enviar sin la etiqueta [SARNAG]",
+      "sendWithoutTag": "Enviar sin la etiqueta [SARNEG]",
       "sendWithoutTagHint": "Los compañeros de equipo deben habilitar los mensajes de Decodificar sin marcar. NOTORYX Ops solo decodifica los mensajes etiquetados.",
       "decodeUnmarked": "Decodificar mensajes no marcados",
       "decodeUnmarkedHint": "Decodificación de la oferta cuando un mensaje tiene dos o más mayúsculas que son letras de la palabra de hoy.",
       "burnDate": "Borrar todas las palabras después (fecha UTC)",
       "burnDateHint": "Después de este día, cada palabra y la opción SARNEG se borran automáticamente.",
-      "burnDateClear": "Fecha clara dejar quemaduras"
+      "burnDateClear": "Fecha clara dejar quemaduras",
+      "burnDateSave": "Guardar fecha para quemar",
+      "burnDatePast": "Esa fecha de quemadura es antes de UTC hoy. Use Olvídese para borrar las palabras ahora.",
+      "utcToday": "UTC hoy es {{date}}"
     },
     "sardot": {
       "title": "Punto de referencia de SARDOT",
@@ -10393,7 +10398,8 @@
       "letterCheck": "Carta ofrecida",
       "letterOk": "Coincide con la letra",
       "letterBad": "Carta no coincide",
-      "save": "Save día desafío"
+      "save": "Save día desafío",
+      "invalidLetter": "La carta del día debe ser una sola letra A-Z"
     },
     "forget": "Olvídate de todos los datos de SARNEG ahora",
     "forgetConfirm": "¿Sacar la palabra clave, palabras fechadas, punto SARDOT, desafío de día y opciones en esta computadora?",

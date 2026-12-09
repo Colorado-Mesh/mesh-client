@@ -10346,7 +10346,8 @@
       "date": "Date (UTC)",
       "remove": "Supprimer le mot daté pour {{date}}",
       "empty": "Aucun mot daté",
-      "needDate": "Choisissez une date UTC valide"
+      "needDate": "Choisissez une date UTC valide",
+      "pastDate": "Cette date est avant UTC aujourd'hui"
     },
     "share": {
       "title": "Partager / importer",
@@ -10358,7 +10359,8 @@
       "importOk": "Les mots SARNEG importés",
       "importFailed": "Impossible d'importer ce texte de partage",
       "qrAria": "Code QR pour le texte de partage SARNEG",
-      "importSessionOnly": "SARNEG mots importés pour cette session uniquement — le stockage de clé OS n'est pas disponible"
+      "importSessionOnly": "SARNEG mots importés pour cette session uniquement — le stockage de clé OS n'est pas disponible",
+      "replaceConfirm": "Remplacez le mot de code SARNEG actuel par celui de cette part?"
     },
     "options": {
       "title": "Options",
@@ -10370,7 +10372,10 @@
       "decodeUnmarkedHint": "Offrez un décodage lorsqu’un message a deux majuscules ou plus qui sont des lettres de la parole d’aujourd’hui.",
       "burnDate": "Supprimer tous les mots après (date UTC)",
       "burnDateHint": "Après ce jour, chaque mot et option SARNEG est effacé automatiquement.",
-      "burnDateClear": "Date de combustion claire"
+      "burnDateClear": "Date de combustion claire",
+      "burnDateSave": "Enregistrer burn date",
+      "burnDatePast": "Cette date de brûlure est devant UTC aujourd'hui. Utilisez Forget pour effacer les mots maintenant.",
+      "utcToday": "UTC aujourd'hui est {{date}}"
     },
     "sardot": {
       "title": "Point de référence SARDOT",
@@ -10393,7 +10398,8 @@
       "letterCheck": "Lettre offerte",
       "letterOk": "Matchs de lettres",
       "letterBad": "Lettre ne correspond pas",
-      "save": "Saugn"
+      "save": "Saugn",
+      "invalidLetter": "La lettre du jour doit être une seule lettre A-Z"
     },
     "forget": "Oubliez toutes les données SARNEG maintenant",
     "forgetConfirm": "Essuyez le mot de code, les mots datés, le point SARDOT, le défi de jour et les options sur cet ordinateur?",

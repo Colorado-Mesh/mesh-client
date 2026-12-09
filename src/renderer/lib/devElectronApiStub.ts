@@ -419,6 +419,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
     showEmojiPanel: noopAsync,
     clipboard: {
       writeText: noopAsync,
+      readText: async () => '',
     },
     notify: {
       show: noopAsync,

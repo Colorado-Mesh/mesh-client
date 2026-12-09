@@ -91,13 +91,28 @@ export function SarnegDecodeControl({
             onOpenSettings?.();
             return;
           }
-          try {
-            setDecoded(decodeSarneg(payload, word));
-            setOpen(true);
-          } catch (e: unknown) {
-            console.debug('[SarnegDecodeControl] decode catch: ' + errLikeToLogString(e));
-            onOpenSettings?.();
-          }
+          void useSarnegStore
+            .getState()
+            .refreshSarnegUtcDay()
+            .then(() => {
+              const state = useSarnegStore.getState();
+              const fresh = resolveWordForTimestamp(
+                state.primaryWord,
+                state.datedWords,
+                clampSarnegTimestampMs(messageTimestampMs),
+              );
+              if (!fresh) {
+                onOpenSettings?.();
+                return;
+              }
+              try {
+                setDecoded(decodeSarneg(payload, fresh));
+                setOpen(true);
+              } catch (e: unknown) {
+                console.debug('[SarnegDecodeControl] decode catch: ' + errLikeToLogString(e));
+                onOpenSettings?.();
+              }
+            });
         }}
       >
         {!word

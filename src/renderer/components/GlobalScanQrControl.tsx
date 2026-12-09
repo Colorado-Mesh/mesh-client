@@ -95,10 +95,20 @@ export default function GlobalScanQrControl({
           }
           if (action.kind === 'sarnegShare') {
             const store = useSarnegStore.getState();
+            if (store.isLicensedBlocked) {
+              addToast(t('sarneg.licensedDisabled'), 'info');
+              return;
+            }
             if (!store.hydrated) {
               await store.hydrate();
             }
-            const result = await useSarnegStore.getState().importShare(action.text);
+            let result = await useSarnegStore.getState().importShare(action.text);
+            if (!result.ok && result.needsConfirm) {
+              if (!window.confirm(t('sarneg.share.replaceConfirm'))) return;
+              result = await useSarnegStore.getState().importShare(action.text, {
+                replaceConfirmed: true,
+              });
+            }
             if (!result.ok) {
               addToast(t('sarneg.share.importFailed'), 'error');
               return;

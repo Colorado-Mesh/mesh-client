@@ -4653,6 +4653,21 @@ ipcMain.handle('app:showEmojiPanel', (event) => {
 
 const CLIPBOARD_WRITE_TEXT_MAX_CHARS = 256 * 1024;
 
+ipcMain.handle('clipboard:readText', async (event) => {
+  if (!validateIpcSender(event)) {
+    throw new Error('IPC sender validation failed');
+  }
+  try {
+    return await clipboard.readText();
+  } catch (e: unknown) {
+    console.debug(
+      '[main] clipboard readText failed ' +
+        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+    );
+    return '';
+  }
+});
+
 ipcMain.handle('clipboard:writeText', async (event, text: unknown) => {
   if (!validateIpcSender(event)) {
     throw new Error('IPC sender validation failed');

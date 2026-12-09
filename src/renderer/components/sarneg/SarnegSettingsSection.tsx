@@ -7,15 +7,40 @@ import { buttonClassName } from '@/renderer/components/ui/Button';
 import { INPUT_CLASS } from '@/renderer/components/ui/formClasses';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
+import { utcDateString } from '@/renderer/lib/sarneg/codec';
 import { letterChallengeOk, replyForChallenge } from '@/renderer/lib/sarneg/dayChallenge';
 import { isValidUtcCalendarDate } from '@/renderer/lib/sarneg/shareFormat';
 import { isValidSarnegLatLon } from '@/renderer/lib/sarneg/types';
 import { isWeakSarnegWord, randomSarnegWord, validateSarnegWord } from '@/renderer/lib/sarneg/word';
-import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
+import { readClipboardText, writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useSarnegStore } from '@/renderer/stores/sarnegStore';
 
 /** Clipboard clear ownership — only the latest copy may clear its own value. */
 let sarnegShareClipboardEpoch = 0;
+let sarnegShareClipboardTimer: number | null = null;
+let sarnegShareClipboardText: string | null = null;
+
+function cancelSarnegShareClipboardTimer(): void {
+  if (sarnegShareClipboardTimer != null) {
+    window.clearTimeout(sarnegShareClipboardTimer);
+    sarnegShareClipboardTimer = null;
+  }
+  sarnegShareClipboardEpoch += 1;
+}
+
+async function clearSarnegShareClipboardIfMatch(): Promise<void> {
+  const expected = sarnegShareClipboardText;
+  if (!expected) return;
+  const current = await readClipboardText().catch((err: unknown) => {
+    console.debug('[SarnegSettingsSection] clipboard read catch: ' + errLikeToLogString(err));
+    return null;
+  });
+  if (current !== expected) return;
+  sarnegShareClipboardText = null;
+  await writeClipboardText('').catch((err: unknown) => {
+    console.debug('[SarnegSettingsSection] clipboard clear catch: ' + errLikeToLogString(err));
+  });
+}
 
 export interface SarnegSettingsSectionProps {
   isLicensed: boolean;
@@ -115,12 +140,14 @@ export function SarnegSettingsSection({
       return;
     }
     try {
-      await setPrimaryWord(v.word);
+      const saved = await setPrimaryWord(v.word);
+      if (!saved) return;
       setWordDraft('');
-      addToast(t('sarneg.word.saved'), 'success');
+      if (saved.persistent) addToast(t('sarneg.word.saved'), 'success');
+      else addToast(t('sarneg.share.importSessionOnly'), 'warning');
     } catch (e: unknown) {
       console.debug('[SarnegSettingsSection] setPrimaryWord catch:', errLikeToLogString(e));
-      addToast(t(wordErrorKey('length')), 'error');
+      addToast(t('sarneg.storageFailed'), 'error');
     }
   };
 
@@ -219,7 +246,7 @@ export function SarnegSettingsSection({
         <div data-setting-anchor="app.sarneg.share" className="space-y-2">
           <h4 className="text-ink-300 text-sm font-medium">{t('sarneg.share.title')}</h4>
           <p className="text-muted text-xs">{t('sarneg.share.hint')}</p>
-          {shareText ? (
+          {shareText && !isLicensed && revealed ? (
             <div className="flex flex-wrap items-start gap-3">
               <QrCodeImage value={shareText} size={140} ariaLabel={t('sarneg.share.qrAria')} />
               <button
@@ -230,18 +257,13 @@ export function SarnegSettingsSection({
                   const copied = shareText;
                   void writeClipboardText(copied)
                     .then(() => {
-                      // Bump only after a successful write so a failed retry cannot kill
-                      // the previous successful copy's cleanup timer.
+                      cancelSarnegShareClipboardTimer();
                       const epoch = ++sarnegShareClipboardEpoch;
+                      sarnegShareClipboardText = copied;
                       addToast(t('sarneg.share.copied'), 'success');
-                      window.setTimeout(() => {
+                      sarnegShareClipboardTimer = window.setTimeout(() => {
                         if (epoch !== sarnegShareClipboardEpoch) return;
-                        void writeClipboardText('').catch((err: unknown) => {
-                          console.debug(
-                            '[SarnegSettingsSection] clipboard clear catch: ' +
-                              errLikeToLogString(err),
-                          );
-                        });
+                        void clearSarnegShareClipboardIfMatch();
                       }, 60_000);
                     })
                     .catch((err: unknown) => {
@@ -274,25 +296,32 @@ export function SarnegSettingsSection({
             disabled={disabled || sharePaste.trim() === ''}
             aria-label={t('sarneg.share.import')}
             onClick={() => {
-              void importShare(sharePaste)
-                .then((res) => {
-                  if (!res.ok) {
+              const run = (replaceConfirmed: boolean) =>
+                importShare(sharePaste, { replaceConfirmed })
+                  .then((res) => {
+                    if (!res.ok) {
+                      if (res.needsConfirm && !replaceConfirmed) {
+                        if (!window.confirm(t('sarneg.share.replaceConfirm'))) return;
+                        void run(true);
+                        return;
+                      }
+                      addToast(t('sarneg.share.importFailed'), 'error');
+                      return;
+                    }
+                    setSharePaste('');
+                    if (!res.persistent) {
+                      addToast(t('sarneg.share.importSessionOnly'), 'warning');
+                    } else {
+                      addToast(t('sarneg.share.importOk'), 'success');
+                    }
+                  })
+                  .catch((err: unknown) => {
+                    console.debug(
+                      '[SarnegSettingsSection] importShare catch: ' + errLikeToLogString(err),
+                    );
                     addToast(t('sarneg.share.importFailed'), 'error');
-                    return;
-                  }
-                  setSharePaste('');
-                  if (!res.persistent) {
-                    addToast(t('sarneg.share.importSessionOnly'), 'warning');
-                  } else {
-                    addToast(t('sarneg.share.importOk'), 'success');
-                  }
-                })
-                .catch((err: unknown) => {
-                  console.debug(
-                    '[SarnegSettingsSection] importShare catch: ' + errLikeToLogString(err),
-                  );
-                  addToast(t('sarneg.share.importFailed'), 'error');
-                });
+                  });
+              void run(false);
             }}
           >
             {t('sarneg.share.import')}
@@ -362,16 +391,32 @@ export function SarnegSettingsSection({
                   addToast(t(wordErrorKey(v.reason)), 'error');
                   return;
                 }
+                if (datedDate < utcDateString(Date.now())) {
+                  addToast(t('sarneg.dated.pastDate'), 'error');
+                  return;
+                }
                 void addDatedWord(datedDate, v.word)
-                  .then(() => {
+                  .then((saved) => {
+                    if (!saved) return;
                     setDatedWord('');
                     setDatedDate('');
+                    if (!saved.persistent) {
+                      addToast(t('sarneg.share.importSessionOnly'), 'warning');
+                    }
                   })
                   .catch((err: unknown) => {
                     console.debug(
                       '[SarnegSettingsSection] addDatedWord catch: ' + errLikeToLogString(err),
                     );
-                    addToast(t('sarneg.storageFailed'), 'error');
+                    const message = err instanceof Error ? err.message : '';
+                    addToast(
+                      t(
+                        message.includes('before today')
+                          ? 'sarneg.dated.pastDate'
+                          : 'sarneg.storageFailed',
+                      ),
+                      'error',
+                    );
                   });
               }}
             >
@@ -468,12 +513,30 @@ export function SarnegSettingsSection({
               type="button"
               className={buttonClassName('secondary', 'sm')}
               disabled={disabled}
-              aria-label={t('sarneg.options.burnDate')}
+              aria-label={t('sarneg.options.burnDateSave')}
               onClick={() => {
-                void setOptions({ burnDate: burnDraft.trim() === '' ? null : burnDraft });
+                const next = burnDraft.trim() === '' ? null : burnDraft;
+                if (next != null && next < utcDateString(Date.now())) {
+                  addToast(t('sarneg.options.burnDatePast'), 'error');
+                  return;
+                }
+                void setOptions({ burnDate: next }).catch((err: unknown) => {
+                  console.debug(
+                    '[SarnegSettingsSection] setOptions burn catch: ' + errLikeToLogString(err),
+                  );
+                  const message = err instanceof Error ? err.message : '';
+                  addToast(
+                    t(
+                      message.includes('before today')
+                        ? 'sarneg.options.burnDatePast'
+                        : 'sarneg.storageFailed',
+                    ),
+                    'error',
+                  );
+                });
               }}
             >
-              {t('sarneg.dayChallenge.save')}
+              {t('sarneg.options.burnDateSave')}
             </button>
             <button
               type="button"
@@ -489,6 +552,9 @@ export function SarnegSettingsSection({
               {t('sarneg.options.burnDateClear')}
             </button>
           </div>
+          <p className="text-muted text-xs">
+            {t('sarneg.options.utcToday', { date: utcDateString(nowMs) })}
+          </p>
           <p className="text-muted text-xs">{t('sarneg.options.burnDateHint')}</p>
         </div>
 
@@ -513,7 +579,11 @@ export function SarnegSettingsSection({
                     addToast(t('sarneg.sardot.needPosition'), 'warning');
                     return;
                   }
-                  void setSardotOrigin(pos).then(() => {
+                  void setSardotOrigin(pos).then((saved) => {
+                    if (saved && !saved.persistent) {
+                      addToast(t('sarneg.share.importSessionOnly'), 'warning');
+                      return;
+                    }
                     addToast(t('sarneg.sardot.setOk'), 'success');
                   });
                 });
@@ -566,7 +636,11 @@ export function SarnegSettingsSection({
                   return;
                 }
                 void setSardotOrigin({ lat, lon })
-                  .then(() => {
+                  .then((saved) => {
+                    if (saved && !saved.persistent) {
+                      addToast(t('sarneg.share.importSessionOnly'), 'warning');
+                      return;
+                    }
                     addToast(t('sarneg.sardot.setOk'), 'success');
                   })
                   .catch((err: unknown) => {
@@ -616,8 +690,26 @@ export function SarnegSettingsSection({
               disabled={disabled}
               aria-label={t('sarneg.dayChallenge.save')}
               onClick={() => {
+                const letter = dayLetterDraft.trim();
+                if (letter !== '' && !/^[A-Za-z]$/.test(letter)) {
+                  addToast(t('sarneg.dayChallenge.invalidLetter'), 'error');
+                  return;
+                }
                 const n = dayNumberDraft.trim() === '' ? null : Number(dayNumberDraft);
-                void setDayChallenge(n, dayLetterDraft.trim() === '' ? null : dayLetterDraft);
+                void setDayChallenge(n, letter === '' ? null : letter).catch((err: unknown) => {
+                  console.debug(
+                    '[SarnegSettingsSection] setDayChallenge catch: ' + errLikeToLogString(err),
+                  );
+                  const message = err instanceof Error ? err.message : '';
+                  addToast(
+                    t(
+                      message.includes('bad letter')
+                        ? 'sarneg.dayChallenge.invalidLetter'
+                        : 'sarneg.storageFailed',
+                    ),
+                    'error',
+                  );
+                });
               }}
             >
               {t('sarneg.dayChallenge.save')}
@@ -679,6 +771,8 @@ export function SarnegSettingsSection({
             aria-label={t('sarneg.forget')}
             onClick={() => {
               if (!window.confirm(t('sarneg.forgetConfirm'))) return;
+              cancelSarnegShareClipboardTimer();
+              void clearSarnegShareClipboardIfMatch();
               void forgetAll()
                 .then(() => {
                   setBurnDraft('');

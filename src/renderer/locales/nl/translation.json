@@ -10346,7 +10346,8 @@
       "date": "Datum (UTC)",
       "remove": "Verwijder gedateerd woord voor {{date}}",
       "empty": "Geen gedateerde woorden",
-      "needDate": "Kies een geldige UTC-datum"
+      "needDate": "Kies een geldige UTC-datum",
+      "pastDate": "Die datum is vandaag voor UTC"
     },
     "share": {
       "title": "Aandeel / importeren",
@@ -10358,7 +10359,8 @@
       "importFailed": "Kon die deeltekst niet importeren",
       "qrAria": "QR-code voor SARNEG-deeltekst",
       "hint": "Deel alleen face to face. Stuur het codewoord nooit over de mesh.",
-      "importSessionOnly": "SARNEG-woorden die alleen voor deze sessie worden geïmporteerd — OS-sleutelopslag is niet beschikbaar"
+      "importSessionOnly": "SARNEG-woorden die alleen voor deze sessie worden geïmporteerd — OS-sleutelopslag is niet beschikbaar",
+      "replaceConfirm": "Het huidige SARNEG-codewoord vervangen door het woord in dit aandeel?"
     },
     "options": {
       "title": "Opties",
@@ -10370,7 +10372,10 @@
       "decodeUnmarkedHint": "Aanbieding decode wanneer een bericht twee of meer hoofdsteden heeft die letters zijn van het woord van vandaag.",
       "burnDate": "Verwijder alle woorden na (UTC-datum)",
       "burnDateHint": "Na deze dag wordt elke woord- en SARNEG-optie automatisch gewist.",
-      "burnDateClear": "Duidelijk branddatum"
+      "burnDateClear": "Duidelijk branddatum",
+      "burnDateSave": "Branddatum opslaan",
+      "burnDatePast": "Die branddatum ligt vandaag voor UTC. Gebruik vergeet om de woorden nu af te vegen.",
+      "utcToday": "UTC vandaag is {{date}}"
     },
     "sardot": {
       "title": "SARDOT referentiepunt",
@@ -10393,7 +10398,8 @@
       "letterCheck": "Aangeboden brief",
       "letterOk": "Brief wedstrijden",
       "letterBad": "Brief komt niet overeen",
-      "save": "Daguitdaging besparen"
+      "save": "Daguitdaging besparen",
+      "invalidLetter": "Brief van de dag moet één letter A–Z zijn"
     },
     "forget": "Vergeet nu alle SARNEG-gegevens",
     "forgetConfirm": "Veeg het codewoord, de gedateerde woorden, SARDOT-punt, daguitdaging en opties op deze computer?",

@@ -1071,7 +1071,7 @@
     "acknowledgedByDetail_one": "Diakui oleh {{count}}: {{names}}",
     "acknowledgedByDetail_other": "Diakui oleh {{count}}: {{names}}",
     "acknowledgedByNodeFallback": "Simpul {{nodeId}}",
-    "sarnegCompose": "SARNEGE mengkodekan",
+    "sarnegCompose": "SARNEG mengkodekan",
     "sarnegComposeHint": "Nomor kode dengan kata kode SARNEG Anda sebelum mengirim",
     "sarnegTapToDecode": "SARNEG · ketuk untuk memecahkan kode",
     "sarnegMaybe": "Mungkin SARNEG · ketuk untuk memecahkan kode",
@@ -10352,7 +10352,8 @@
       "date": "Tanggal (UTC)",
       "remove": "Hapus kata tanggal untuk {{date}}",
       "empty": "Tidak ada kata-kata tanggal",
-      "needDate": "Pilih tanggal UTC yang valid"
+      "needDate": "Pilih tanggal UTC yang valid",
+      "pastDate": "Tanggal tersebut adalah sebelum UTC hari ini"
     },
     "share": {
       "title": "Bagikan / impor",
@@ -10364,7 +10365,8 @@
       "importOk": "Kata-kata SARNEG yang diimpor",
       "importFailed": "Tidak bisa mengimpor teks saham itu",
       "qrAria": "Kode QR untuk teks berbagi SARNEG",
-      "importSessionOnly": "Kata-kata SARNEG yang diimpor untuk sesi ini saja - penyimpanan kunci OS tidak tersedia"
+      "importSessionOnly": "Kata-kata SARNEG yang diimpor untuk sesi ini saja - penyimpanan kunci OS tidak tersedia",
+      "replaceConfirm": "Ganti kata kode SARNEG saat ini dengan yang ada di bagian ini?"
     },
     "options": {
       "title": "Pilihan",
@@ -10376,7 +10378,10 @@
       "decodeUnmarkedHint": "Tawarkan decode ketika sebuah pesan memiliki dua atau lebih modal yang merupakan huruf dari kata hari ini.",
       "burnDate": "Hapus semua kata setelah (tanggal UTC)",
       "burnDateHint": "Setelah hari ini, setiap kata dan opsi SARNEG dihapus secara otomatis.",
-      "burnDateClear": "Tanggal pembakaran yang jelas"
+      "burnDateClear": "Tanggal pembakaran yang jelas",
+      "burnDateSave": "Simpan tanggal pembakaran",
+      "burnDatePast": "Tanggal pembakaran itu sebelum UTC hari ini. Gunakan lupa untuk menghapus kata-kata sekarang.",
+      "utcToday": "UTC hari ini adalah {{date}}"
     },
     "sardot": {
       "title": "Titik referensi SARDOT",
@@ -10399,7 +10404,8 @@
       "letterCheck": "Surat yang Ditawarkan",
       "letterOk": "Surat pertandingan",
       "letterBad": "Surat tidak cocok",
-      "save": "Simpan tantangan hari"
+      "save": "Simpan tantangan hari",
+      "invalidLetter": "Letter of the day harus berupa huruf A-Z tunggal"
     },
     "forget": "Lupakan semua data SARNEG sekarang",
     "forgetConfirm": "Bersihkan kata kode, kata-kata tanggal, titik SARDOT, tantangan hari, dan pilihan pada komputer ini?",

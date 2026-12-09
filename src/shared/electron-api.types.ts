@@ -1758,6 +1758,7 @@ export interface ElectronAPI {
   // ─── System clipboard (main process; renderer Async Clipboard API is unreliable in Electron) ─
   clipboard: {
     writeText: (text: string) => Promise<void>;
+    readText: () => Promise<string>;
   };
 
   // ─── Power events ────────────────────────────────────────────────────────────

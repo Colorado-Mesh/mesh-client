@@ -177,8 +177,20 @@ export function SarnegComposeModal({
             aria-label={t('sarneg.compose.putInMessage')}
             onClick={() => {
               if (!preview) return;
-              onPutInMessage(preview);
-              onClose();
+              void useSarnegStore
+                .getState()
+                .refreshSarnegUtcDay()
+                .then(() => {
+                  const fresh = useSarnegStore.getState().wordForNow();
+                  if (!fresh) return;
+                  const wire = encodeSarneg(plain, {
+                    word: fresh,
+                    includeTag: !sendWithoutTag,
+                    keepGridZoneInClear,
+                  });
+                  onPutInMessage(wire);
+                  onClose();
+                });
             }}
           >
             {t('sarneg.compose.putInMessage')}

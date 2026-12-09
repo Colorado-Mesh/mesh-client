@@ -111,6 +111,88 @@ describe('sarnegStore', () => {
     expect(removeSecureSecret).toHaveBeenCalled();
   });
 
+  it('rejects a burn date before UTC today without wiping the word', async () => {
+    await useSarnegStore.getState().setPrimaryWord('BLACKHORSE');
+    await expect(useSarnegStore.getState().setOptions({ burnDate: '2000-01-01' })).rejects.toThrow(
+      /before today/,
+    );
+    expect(useSarnegStore.getState().primaryWord).toBe('BLACKHORSE');
+    expect(useSarnegStore.getState().burnDate).toBeNull();
+  });
+
+  it('rejects a dated word before UTC today', async () => {
+    await expect(
+      useSarnegStore.getState().addDatedWord('2000-01-01', 'ABCDEFGHJK'),
+    ).rejects.toThrow(/before today/);
+    expect(useSarnegStore.getState().datedWords).toEqual([]);
+  });
+
+  it('asks before replacing a different primary word', async () => {
+    await useSarnegStore.getState().setPrimaryWord('BLACKHORSE');
+    expect(await useSarnegStore.getState().importShare('SARNEG1:AFTERSHOCK')).toEqual({
+      ok: false,
+      needsConfirm: true,
+    });
+    expect(useSarnegStore.getState().primaryWord).toBe('BLACKHORSE');
+    expect(
+      await useSarnegStore.getState().importShare('SARNEG1:AFTERSHOCK', { replaceConfirmed: true }),
+    ).toEqual({ ok: true, persistent: true });
+    expect(useSarnegStore.getState().primaryWord).toBe('AFTERSHOCK');
+  });
+
+  it('keeps the saved letter when a new letter is invalid', async () => {
+    await useSarnegStore.getState().setDayChallenge(7, 'Q');
+    await expect(useSarnegStore.getState().setDayChallenge(7, '12')).rejects.toThrow(/bad letter/);
+    expect(useSarnegStore.getState().dayLetter).toBe('Q');
+  });
+
+  it('writes back dated words pruned during hydrate', async () => {
+    getCachedSecureSecret.mockReturnValue(
+      JSON.stringify({
+        primary: 'BLACKHORSE',
+        dated: [{ date: '2000-01-01', word: 'ABCDEFGHJK' }],
+        burnDate: null,
+        keepGridZoneInClear: false,
+        sendWithoutTag: false,
+        decodeUnmarked: false,
+        sardot: null,
+        dayNumber: null,
+        dayLetter: null,
+      }),
+    );
+    await useSarnegStore.getState().hydrate();
+    expect(useSarnegStore.getState().primaryWord).toBe('BLACKHORSE');
+    expect(useSarnegStore.getState().datedWords).toEqual([]);
+    expect(setSecureSecret).toHaveBeenCalledWith(
+      SARNEG_BUNDLE_SECRET_KEY,
+      expect.not.stringContaining('2000-01-01'),
+    );
+  });
+
+  it('burns at the next UTC midnight without a restart', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-01T23:59:30.000Z'));
+    getCachedSecureSecret.mockReturnValue(
+      JSON.stringify({
+        primary: 'BLACKHORSE',
+        dated: [],
+        burnDate: '2026-06-01',
+        keepGridZoneInClear: false,
+        sendWithoutTag: false,
+        decodeUnmarked: false,
+        sardot: null,
+        dayNumber: null,
+        dayLetter: null,
+      }),
+    );
+    await useSarnegStore.getState().hydrate();
+    expect(useSarnegStore.getState().primaryWord).toBe('BLACKHORSE');
+    vi.setSystemTime(new Date('2026-06-02T00:00:05.000Z'));
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(useSarnegStore.getState().primaryWord).toBeNull();
+    vi.useRealTimers();
+  });
+
   it('wordForTimestamp uses dated word', () => {
     __resetSarnegStoreForTests({
       primary: 'BLACKHORSE',

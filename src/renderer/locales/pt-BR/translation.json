@@ -10346,7 +10346,8 @@
       "date": "Data (UTC)",
       "remove": "Remov a palavra datada para {{date}}",
       "empty": "Sem palavras datadas",
-      "needDate": "Escolha uma data UTC válida"
+      "needDate": "Escolha uma data UTC válida",
+      "pastDate": "Essa data é antes da UTC hoje"
     },
     "share": {
       "title": "Partilha / importação",
@@ -10358,7 +10359,8 @@
       "importOk": "Sarneg palavras importadas",
       "importFailed": "Não foi possível importar esse texto de partilha",
       "qrAria": "Código QR para o texto de partilha do SARNEG",
-      "importSessionOnly": "Palavras SARNEG importadas apenas para esta sessão — o armazenamento da chave do sistema operacional não está disponível"
+      "importSessionOnly": "Palavras SARNEG importadas apenas para esta sessão — o armazenamento da chave do sistema operacional não está disponível",
+      "replaceConfirm": "Substitua a palavra de código SARNEG atual pela desse compartilhamento?"
     },
     "options": {
       "title": "Opções",
@@ -10370,7 +10372,10 @@
       "decodeUnmarkedHint": "Ofereça decodificação quando uma mensagem tiver dois ou mais maiúsculas que são letras da palavra de hoje.",
       "burnDate": "Apague todas as palavras depois (data UTC)",
       "burnDateHint": "Após este dia, cada palavra e opção SARNEG é limpa automaticamente.",
-      "burnDateClear": "Data clara de gravação"
+      "burnDateClear": "Data clara de gravação",
+      "burnDateSave": "Salvada data de queimadura",
+      "burnDatePast": "Essa data de gravação é antes da UTC hoje. Use Esqueça para limpar as palavras agora.",
+      "utcToday": "UTC hoje é {{date}}"
     },
     "sardot": {
       "title": "Ponto de referência SARDOT",
@@ -10393,7 +10398,8 @@
       "letterCheck": "Carta oferecida",
       "letterOk": "Partidas de letras",
       "letterBad": "A carta não corresponde",
-      "save": "Salvava o desafio de dia"
+      "save": "Salvava o desafio de dia",
+      "invalidLetter": "A carta do dia deve ser uma única letra A-Z"
     },
     "forget": "Esqueça todos os dados SARNEG agora",
     "forgetConfirm": "Limpe a palavra de código, palavras datadas, ponto SARDOT, desafio de dia e opções neste computador?",
