@@ -219,6 +219,7 @@ import { seedIncidentsOn } from './incident-database';
 import { registerAiHandlers } from './ipc/ai-handlers';
 import { registerDeviceBackupHandlers } from './ipc/device-backup-handlers';
 import { registerElevationIpcHandlers } from './ipc/elevation-handlers';
+import type { EnvironmentTelemetryIpcDeps } from './ipc/environment-telemetry-handlers';
 import { registerFlasherHandlers } from './ipc/flasher-handlers';
 import { registerGattPairingIpcHandlers } from './ipc/gatt-pairing-handlers';
 import { registerGeoIpcHandlers } from './ipc/geo-handlers';
@@ -226,6 +227,7 @@ import { registerGpsIpcHandlers } from './ipc/gps-handlers';
 import { registerIncidentIpcHandlers } from './ipc/incident-handlers';
 import { registerLiveMapWindows } from './ipc/live-map-handlers';
 import { registerMapOverlayIpcHandlers } from './ipc/map-overlay-handlers';
+import type { MeshcomDbIpcDeps } from './ipc/meshcom-db-handlers';
 import {
   registerMtMcIdentityDbIpcHandlers,
   resolvePersistedMtMcIdentityId,
@@ -5856,12 +5858,7 @@ ipcMain.handle('log:export', async (event) => {
       filters: [{ name: 'Log file', extensions: ['log', 'txt'] }],
     });
     if (!result.canceled && result.filePath) {
-      const src = getLogPath();
-      if (!fs.existsSync(src)) {
-        await fs.promises.writeFile(result.filePath, '', 'utf8');
-      } else {
-        await exportLogTo(result.filePath);
-      }
+      await exportLogTo(result.filePath);
       return result.filePath;
     }
     return null;
@@ -7989,12 +7986,7 @@ async function registerMeshcomDbIpcWithFallback(): Promise<void> {
         ? await import('./ipc/meshcom-db-handlers')
         : await import(pathToFileURL(path.join(__dirname, 'meshcom-db-handlers.js')).href)
     ) as {
-      registerMeshcomDbIpcHandlers: (deps: {
-        ipcMain: typeof ipcMain;
-        assertIpcSender: typeof assertIpcSender;
-        getDbForIpc: typeof getDbForIpc;
-        finishDbIpcHandler: typeof finishDbIpcHandler;
-      }) => void;
+      registerMeshcomDbIpcHandlers: (deps: MeshcomDbIpcDeps) => void;
     };
     // Main's guard + DB lifecycle: sibling must not ship its own session:clearData or dbClosed.
     meshcomDbMod.registerMeshcomDbIpcHandlers({
@@ -8344,13 +8336,7 @@ async function registerEnvironmentTelemetryIpcWithFallback(): Promise<void> {
             pathToFileURL(path.join(__dirname, 'environment-telemetry-handlers.js')).href
           )
     ) as {
-      registerEnvironmentTelemetryIpcHandlers: (deps: {
-        ipcMain: typeof ipcMain;
-        assertIpcSender: typeof assertIpcSender;
-        getDbForIpc: typeof getDbForIpc;
-        finishDbIpcHandler: typeof finishDbIpcHandler;
-        finishDbIpcReadHandler: typeof finishDbIpcReadHandler;
-      }) => void;
+      registerEnvironmentTelemetryIpcHandlers: (deps: EnvironmentTelemetryIpcDeps) => void;
     };
     // Main's guard + DB lifecycle: sibling must not bundle its own SQLite singleton.
     envTelMod.registerEnvironmentTelemetryIpcHandlers({

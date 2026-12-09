@@ -108,7 +108,9 @@ export async function httpWriteToRadio(
   });
   await drainOrCancelBody(res);
   if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+    // Include "NetworkError" so @meshtastic/core's Queue.processQueue recognizes
+    // transport write loss, fails queued packets with TIMEOUT, and clears the queue.
+    throw new Error(`NetworkError: HTTP ${res.status}`);
   }
 }
 
@@ -233,7 +235,22 @@ export function createMeshtasticHttpBridge(deps: MeshtasticHttpBridgeDeps): Mesh
     if (!active) {
       throw new Error('http:write: no active connection');
     }
-    await httpWriteToRadio(active.host, active.tls, data, fetchImpl);
+    const myGen = active.gen;
+    try {
+      await httpWriteToRadio(active.host, active.tls, data, fetchImpl);
+    } catch (err) {
+      // Rejecting http:write permanently errors the renderer's WritableStream (toDevice).
+      // Disconnect the matching HTTP session so /fromradio polling stops and the watchdog
+      // reconnects with a fresh TransportHttpIpc instead of staying unable to send forever.
+      if (httpDevice?.gen === myGen) {
+        console.debug(
+          '[IPC] http:write failed; disconnecting HTTP session for clean reconnect:',
+          sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+        );
+        disconnect();
+      }
+      throw err;
+    }
   };
 
   return {

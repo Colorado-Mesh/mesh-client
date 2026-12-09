@@ -403,6 +403,7 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
       wss?.handleUpgrade(req, socket, head, (ws) => {
         ws.on('error', (err) => {
           logCaughtDebug('[local-api-server] ws client error', err);
+          ws.terminate();
           wsClients.delete(ws);
         });
         ws.on('close', () => {

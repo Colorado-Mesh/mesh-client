@@ -162,4 +162,43 @@ describe('MlxAiHelper', () => {
       warn.mockRestore();
     }
   });
+
+  it('rejects and kills when a split response final chunk containing done crosses the byte cap', async () => {
+    helper = new MlxAiHelper(() => binary, 'darwin', 'arm64');
+    const running = helper.generate(
+      { requestId: 'split', system: 'sys', user: 'user', maxTokens: 64, modelPath: '/tmp/model' },
+      new AbortController().signal,
+      vi.fn(),
+    );
+    const rejected = expect(running).rejects.toThrow();
+    const half = 'a'.repeat(Math.floor(AI_MAX_RESPONSE_BYTES / 2));
+    child.stdout.write(`${JSON.stringify({ type: 'delta', requestId: 'split', text: half })}\n`);
+    expect(child.kill).not.toHaveBeenCalled();
+    // Final chunk pushes cumulative bytes past AI_MAX_RESPONSE_BYTES AND includes `done`.
+    const overflow = 'b'.repeat(Math.floor(AI_MAX_RESPONSE_BYTES / 2) + 512);
+    child.stdout.write(
+      `${JSON.stringify({ type: 'delta', requestId: 'split', text: overflow })}\n${JSON.stringify({ type: 'done', requestId: 'split' })}\n`,
+    );
+    await rejected;
+    expect(child.kill).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reset currentRequestBytes when probe(true) runs during an active generation', async () => {
+    helper = new MlxAiHelper(() => binary, 'darwin', 'arm64');
+    const running = helper.generate(
+      { requestId: 'gen', system: 'sys', user: 'user', maxTokens: 64, modelPath: '/tmp/model' },
+      new AbortController().signal,
+      vi.fn(),
+    );
+    const rejected = expect(running).rejects.toThrow();
+    const part = 'a'.repeat(Math.floor(AI_MAX_RESPONSE_BYTES * 0.6));
+    child.stdout.write(`${JSON.stringify({ type: 'delta', requestId: 'gen', text: part })}\n`);
+    await expect(helper.probe(true)).resolves.toBe(true);
+    // Second chunk crosses cumulative limit only if probe(true) preserved currentRequestBytes.
+    child.stdout.write(
+      `${JSON.stringify({ type: 'delta', requestId: 'gen', text: part })}\n${JSON.stringify({ type: 'done', requestId: 'gen' })}\n`,
+    );
+    await rejected;
+    expect(child.kill).toHaveBeenCalledTimes(1);
+  });
 });

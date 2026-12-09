@@ -114,4 +114,23 @@ describe('NodeSqliteDB.backup (export snapshot pattern)', () => {
       live.close();
     }
   });
+
+  it('supports long destination filenames via short private staging directory without leaking temp dirs', () => {
+    dir = mkdtempSync(join(tmpdir(), 'mesh-db-compat-long-'));
+    const dbPath = join(dir, 'live.db');
+    const longDestPath = join(dir, `${'a'.repeat(220)}.db`);
+
+    const live = new NodeSqliteDB(dbPath);
+    try {
+      live.execScript('CREATE TABLE t (x INTEGER NOT NULL);');
+      live.prepare('INSERT INTO t (x) VALUES (?)').run(123);
+      live.backup(longDestPath);
+      expect(existsSync(longDestPath)).toBe(true);
+      if (process.platform !== 'win32') {
+        expect(statSync(longDestPath).mode & 0o777).toBe(0o600);
+      }
+    } finally {
+      live.close();
+    }
+  });
 });

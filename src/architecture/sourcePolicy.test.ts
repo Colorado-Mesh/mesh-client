@@ -331,6 +331,9 @@ try {
         const bare = /^import\s+['"]([^'"]+)['"]/.exec(trimmed);
         if (bare?.[1]) specs.push(bare[1]);
       }
+      for (const m of source.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+        if (m[1]) specs.push(m[1]);
+      }
       return specs;
     };
 

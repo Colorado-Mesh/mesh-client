@@ -23,7 +23,7 @@ export interface EnvironmentTelemetryIpcDeps {
   assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
   /** Main-owned DB lifecycle — sibling must not bundle its own SQLite handle / dbClosed state. */
   getDbForIpc: (channel: string) => NodeSqliteDB | null;
-  finishDbIpcHandler: (channel: string, err: unknown) => never;
+  finishDbIpcHandler: (channel: string, err: unknown) => void;
   finishDbIpcReadHandler: <T>(channel: string, err: unknown, fallback: T) => T;
 }
 

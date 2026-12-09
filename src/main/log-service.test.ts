@@ -160,6 +160,7 @@ vi.mock('fs', async (importOriginal) => {
         stat: vi.fn().mockResolvedValue({ size: 0 }),
         rename: vi.fn().mockResolvedValue(undefined),
         copyFile: vi.fn().mockResolvedValue(undefined),
+        writeFile: vi.fn().mockResolvedValue(undefined),
       },
     },
   };
@@ -461,6 +462,60 @@ describe('appendLine disk write behavior', () => {
     expect(fs.rmSync).toHaveBeenCalledWith(expect.stringMatching(/mesh-client\.log$/), {
       force: true,
     });
+  });
+
+  it('does not drop concurrent warnings arriving while rotateLogIfNeeded awaits stat()', async () => {
+    vi.resetModules();
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+    vi.mocked(fs.promises.appendFile).mockResolvedValue(undefined);
+    let resolveStat!: (stats: fs.Stats) => void;
+    vi.mocked(fs.promises.stat).mockImplementationOnce(
+      () =>
+        new Promise<fs.Stats>((resolve) => {
+          resolveStat = resolve;
+        }),
+    );
+    vi.mocked(fs.promises.stat).mockResolvedValue({ size: 10 } as fs.Stats);
+
+    const { initLogFile, appendLine, getRecentLines, flushLogBeforeQuit } =
+      await import('./log-service');
+    initLogFile();
+    vi.mocked(fs.promises.appendFile).mockClear();
+
+    appendLine('warn', 'test', 'first-triggers-stat');
+    // Allow appendChain to enter rotateLogIfNeeded() and pause on await fs.promises.stat().
+    await Promise.resolve();
+    await Promise.resolve();
+    // Arrive while stat() is still pending — must NOT be dropped!
+    appendLine('error', 'test', 'concurrent-error-during-stat');
+    resolveStat({ size: 10 } as fs.Stats);
+    await flushLogBeforeQuit();
+
+    expect(getRecentLines().map((e) => e.message)).toEqual([
+      'first-triggers-stat',
+      'concurrent-error-during-stat',
+    ]);
+    expect(fs.promises.appendFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes an empty file in exportLogTo when queued clearLogFile removed the log file (ENOENT)', async () => {
+    vi.resetModules();
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+    vi.mocked(fs.rmSync).mockClear();
+    const enoent = Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    vi.mocked(fs.promises.copyFile).mockRejectedValueOnce(enoent);
+    vi.mocked(fs.promises.writeFile).mockResolvedValue(undefined);
+    vi.mocked(fs.promises.writeFile).mockClear();
+
+    const { initLogFile, clearLogFile, exportLogTo } = await import('./log-service');
+    initLogFile();
+    clearLogFile();
+    await exportLogTo('/tmp/exported-after-clear.log');
+
+    expect(fs.rmSync).toHaveBeenCalledWith(expect.stringMatching(/mesh-client\.log$/), {
+      force: true,
+    });
+    expect(fs.promises.writeFile).toHaveBeenCalledWith('/tmp/exported-after-clear.log', '', 'utf8');
   });
 });
 

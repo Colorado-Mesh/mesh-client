@@ -341,8 +341,6 @@ export function appendLine(
 }
 
 async function rotateLogIfNeeded(): Promise<void> {
-  if (internalLogInProgress) return;
-  internalLogInProgress = true;
   const p = getLogFilePath();
   try {
     const stat = await fs.promises.stat(p);
@@ -354,8 +352,6 @@ async function rotateLogIfNeeded(): Promise<void> {
     if ((e as NodeJS.ErrnoException | null)?.code !== 'ENOENT') {
       debugLogService('[log-service] rotateLogIfNeeded failed', e);
     }
-  } finally {
-    internalLogInProgress = false;
   }
 }
 
@@ -403,7 +399,15 @@ export function getLogPath(): string {
 export async function exportLogTo(destPath: string): Promise<void> {
   await appendChain;
   const src = getLogFilePath();
-  await fs.promises.copyFile(src, destPath);
+  try {
+    await fs.promises.copyFile(src, destPath);
+  } catch (e: unknown) {
+    if ((e as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
+      await fs.promises.writeFile(destPath, '', 'utf8');
+      return;
+    }
+    throw e;
+  }
 }
 
 export function clearLogFile(): void {
@@ -437,7 +441,13 @@ const original = {
 function debugLogService(context: string, err: unknown): void {
   const detailRaw = err instanceof Error ? (err.stack ?? err.message) : String(err);
   const detail = sanitizeForLogSink(detailRaw);
-  original.debug(sanitizeForConsoleEcho(`${context} ${detail}`));
+  const prev = internalLogInProgress;
+  internalLogInProgress = true;
+  try {
+    original.debug(sanitizeForConsoleEcho(`${context} ${detail}`));
+  } finally {
+    internalLogInProgress = prev;
+  }
 }
 
 function stringifyArg(a: unknown): string {

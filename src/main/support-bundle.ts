@@ -296,7 +296,15 @@ async function readFileTailOrEmpty(filePath: string, maxBytes: number): Promise<
     try {
       const st = await fh.stat();
       if (st.size <= maxBytes) {
-        return await fh.readFile();
+        const cap = Math.min(st.size, maxBytes);
+        const buf = Buffer.alloc(cap);
+        let offset = 0;
+        while (offset < cap) {
+          const { bytesRead } = await fh.read(buf, offset, cap - offset, offset);
+          if (bytesRead <= 0) break;
+          offset += bytesRead;
+        }
+        return buf.subarray(0, offset);
       }
       const windowStart = st.size - maxBytes;
       const buf = Buffer.alloc(maxBytes);
@@ -327,12 +335,14 @@ async function readFileTailOrEmpty(filePath: string, maxBytes: number): Promise<
 }
 
 async function atomicWriteFile(destPath: string, data: Buffer): Promise<void> {
-  const tmpPath = joinUnderRoot(
-    path.dirname(destPath),
-    `.${path.basename(destPath)}.${randomUUID()}.tmp`,
-  );
-  await fs.promises.writeFile(tmpPath, data, { mode: 0o600, flag: 'wx' });
+  const tmpPath = joinUnderRoot(path.dirname(destPath), `.mesh-sb-${randomUUID()}.tmp`);
+  const fh = await fs.promises.open(tmpPath, 'wx', 0o600);
   try {
+    try {
+      await fh.writeFile(data);
+    } finally {
+      await fh.close();
+    }
     try {
       await fs.promises.chmod(tmpPath, 0o600);
     } catch (e: unknown) {

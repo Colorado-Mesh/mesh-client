@@ -169,20 +169,29 @@ describe('Meshtastic HTTP bridge (MAIN-01 & MAIN-04)', () => {
     bridge.disconnect();
   });
 
-  it('rejects http:write when PUT /api/v1/toradio returns non-2xx', async () => {
+  it('rejects http:write with NetworkError on non-2xx PUT /api/v1/toradio and disconnects polling for clean reconnect', async () => {
+    vi.useFakeTimers();
     const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
       const url = inputToUrlString(input);
       if (url.endsWith('/json/report')) return Promise.resolve(new Response('{}', { status: 200 }));
-      return Promise.resolve(new Response('unavailable', { status: 503 }));
+      if (url.endsWith('/api/v1/toradio')) {
+        return Promise.resolve(new Response('unavailable', { status: 503 }));
+      }
+      return Promise.resolve(new Response(new Uint8Array([1]), { status: 200 }));
     });
+    const onData = vi.fn();
     const bridge = createMeshtasticHttpBridge({
       fetchImpl: fetchMock,
-      onData: vi.fn(),
+      onData,
       onOversizedResponse: vi.fn(),
+      intervalMs: 500,
     });
     await bridge.connect('192.168.1.50', false);
-    await expect(bridge.write(new Uint8Array([1, 2]))).rejects.toThrow('HTTP 503');
-    bridge.disconnect();
+    await expect(bridge.write(new Uint8Array([1, 2]))).rejects.toThrow(/NetworkError: HTTP 503/);
+    // Disconnecting stops /fromradio polling so the watchdog replaces the errored WritableStream.
+    expect(bridge.isConnected()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(onData).not.toHaveBeenCalled();
   });
 
   it('disconnects and invokes onOversizedResponse when fromradio exceeds the response byte cap', async () => {

@@ -29,6 +29,7 @@ export class MlxAiHelper {
   private idle: ReturnType<typeof setTimeout> | undefined;
   private probed = false;
   private currentRequestBytes = 0;
+  private activeGenerate = false;
 
   constructor(
     private readonly binary: () => string,
@@ -56,14 +57,16 @@ export class MlxAiHelper {
       const text = chunk.toString('utf8').trim();
       if (text) console.warn('mcL0006 [mesh-ai-mlx]', sanitizeLogMessage(text.slice(0, 500)));
     });
-    const lines = createInterface({ input: child.stdout });
-    this.reader = lines;
     this.currentRequestBytes = 0;
+    // Charge stdout bytes BEFORE readline dispatches lines so an oversized chunk
+    // containing `done` kills the helper before finish() zeroes currentRequestBytes.
     child.stdout.on('data', (data: Buffer) => {
       if (this.process !== child) return;
       this.currentRequestBytes += data.length;
       if (this.currentRequestBytes > AI_MAX_RESPONSE_BYTES) this.kill();
     });
+    const lines = createInterface({ input: child.stdout });
+    this.reader = lines;
     lines.on('line', (line) => {
       if (this.process !== child) return;
       try {
@@ -82,6 +85,7 @@ export class MlxAiHelper {
       if (this.process === child) {
         this.process = null;
         this.probed = false;
+        this.activeGenerate = false;
         for (const listener of this.listeners) listener({ type: 'error' });
       }
       lines.close();
@@ -99,6 +103,8 @@ export class MlxAiHelper {
 
   async probe(refresh = false): Promise<boolean> {
     if (!this.availableOnHost()) return false;
+    // Never reset an active generation's stdout byte budget on a concurrent probe.
+    if (this.activeGenerate) return this.probed || this.process !== null;
     if (this.probed && !refresh) return true;
     try {
       this.start();
@@ -156,6 +162,7 @@ export class MlxAiHelper {
         clearTimeout(timer);
         signal.removeEventListener('abort', cancel);
         this.listeners.delete(listener);
+        this.activeGenerate = false;
         this.currentRequestBytes = 0;
         this.scheduleIdle();
         if (error) reject(error);
@@ -195,6 +202,7 @@ export class MlxAiHelper {
         cancel();
         return;
       }
+      this.activeGenerate = true;
       this.currentRequestBytes = 0;
       this.send({ type: 'generate', ...input });
     });
@@ -210,6 +218,7 @@ export class MlxAiHelper {
 
   kill(): void {
     clearTimeout(this.idle);
+    this.activeGenerate = false;
     this.currentRequestBytes = 0;
     const child = this.process;
     this.process = null;

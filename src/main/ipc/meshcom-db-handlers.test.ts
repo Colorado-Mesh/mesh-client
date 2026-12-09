@@ -252,17 +252,17 @@ describe('deleteMeshcomContact SQL', () => {
 });
 
 describe('pruneMeshcomMessagesByCountOn', () => {
-  it('keeps the newest N rows per identity_id ordered by COALESCE(received_at, timestamp)', () => {
+  it('keeps the newest N rows per identity_id ordered by SQL_CHAT_RECEIPT_ORDER_MS', () => {
     const run = vi.fn().mockReturnValue({ changes: 7 });
     const prepareOnce = vi.fn().mockReturnValue({ run });
     const db = { prepareOnce } as never;
     expect(pruneMeshcomMessagesByCountOn(db, 4000)).toBe(7);
     expect(prepareOnce).toHaveBeenCalledWith(
       expect.stringMatching(
-        /PARTITION BY identity_id[\s\S]*ORDER BY COALESCE\(received_at, timestamp\) DESC, id DESC/,
+        /PARTITION BY identity_id[\s\S]*ORDER BY COALESCE\(CASE WHEN received_at IS NOT NULL AND received_at <= @max_receipt THEN received_at END, timestamp\) DESC, id DESC/,
       ),
     );
-    expect(run).toHaveBeenCalledWith(4000);
+    expect(run).toHaveBeenCalledWith({ max_receipt: expect.any(Number), cap: 4000 });
   });
 
   it('retains newer received_at rows over older rows with skewed future timestamps', () => {
@@ -410,7 +410,18 @@ describe('persistMeshcomMessage', () => {
 describe('rebindMeshcomIdentityOn', () => {
   it('moves messages and contacts from an ephemeral id into offline', () => {
     const run = vi.fn().mockReturnValue({ changes: 2 });
-    const prepareOnce = vi.fn().mockReturnValue({ run, all: vi.fn().mockReturnValue([]) });
+    const get = vi.fn().mockReturnValue(undefined);
+    const prepareOnce = vi.fn((sql: string) => ({
+      run,
+      get,
+      all: vi
+        .fn()
+        .mockReturnValue(
+          sql.includes('SELECT id, msg_id FROM meshcom_messages')
+            ? [{ id: 7, msg_id: 'dup-1' }]
+            : [],
+        ),
+    }));
     const db = {
       prepareOnce,
       transaction: <T>(fn: () => T) => fn,
@@ -426,9 +437,10 @@ describe('rebindMeshcomIdentityOn', () => {
       expect.stringContaining('UPDATE meshcom_contacts SET identity_id'),
     );
     expect(prepareOnce).toHaveBeenCalledWith(
-      expect.stringContaining("msg_id || '-rb' || CAST(id AS TEXT)"),
+      expect.stringContaining('UPDATE meshcom_messages SET msg_id = @msgId WHERE id = @id'),
     );
     expect(run).toHaveBeenCalledWith({ fromId: 'id-old-session', toId: 'offline-meshcom' });
+    expect(run).toHaveBeenCalledWith({ msgId: 'dup-1-rb7', id: 7 });
   });
 
   it('no-ops when fromId equals toId', () => {
@@ -441,15 +453,20 @@ describe('rebindMeshcomIdentityOn', () => {
   });
 
   it('consolidates every non-toId bucket when fromId is *', () => {
-    const all = vi.fn().mockReturnValue([{ id: 'id-a' }, { id: '' }, { id: 'id-b' }]);
+    const bucketAll = vi.fn().mockReturnValue([{ id: 'id-a' }, { id: '' }, { id: 'id-b' }]);
     const run = vi.fn().mockReturnValue({ changes: 1 });
-    const prepareOnce = vi.fn().mockReturnValue({ run, all });
+    const get = vi.fn().mockReturnValue(undefined);
+    const prepareOnce = vi.fn((sql: string) => ({
+      run,
+      get,
+      all: sql.includes('UNION') ? bucketAll : vi.fn().mockReturnValue([]),
+    }));
     const db = {
       prepareOnce,
       transaction: <T>(fn: () => T) => fn,
     } as never;
     expect(rebindMeshcomIdentityOn(db, '*', 'offline-meshcom').changes).toBeGreaterThan(0);
-    expect(all).toHaveBeenCalledWith('offline-meshcom', 'offline-meshcom');
+    expect(bucketAll).toHaveBeenCalledWith('offline-meshcom', 'offline-meshcom');
     expect(run).toHaveBeenCalledWith({ fromId: 'id-a', toId: 'offline-meshcom' });
     expect(run).toHaveBeenCalledWith({ fromId: '', toId: 'offline-meshcom' });
     expect(run).toHaveBeenCalledWith({ fromId: 'id-b', toId: 'offline-meshcom' });
@@ -762,5 +779,109 @@ describe('MeshCom clear helpers', () => {
     const clearDm = handlers.get('db:clearMeshcomDmMessages');
     expect(clearDm).toBeTypeOf('function');
     expect(() => clearDm?.({})).toThrow('MeshCom database unavailable');
+  });
+
+  it('ignores far-future received_at beyond maxQueryableChatReceiptMs in both db:getMeshcomMessages and pruneMeshcomMessagesByCountOn', () => {
+    const db = new NodeSqliteDB(':memory:');
+    try {
+      runSchemaUpgrade(db);
+      const now = Date.now();
+      const farFutureReceipt = now + 7 * 24 * 60 * 60 * 1000;
+      const insert = db.prepare(
+        `INSERT INTO meshcom_messages (identity_id, text, channel_idx, timestamp, received_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      );
+      // Old message with corrupted +7d future receipt vs fresh message with current timestamp.
+      insert.run('mc-id', 'stale-future-receipt', 0, now - 60_000, farFutureReceipt);
+      insert.run('mc-id', 'fresh-corrected', 0, now - 1_000, now - 1_000);
+
+      const handlers = new Map<string, (...args: unknown[]) => unknown>();
+      registerMeshcomDbIpcHandlers({
+        ipcMain: {
+          handle: (channel: string, fn: (...args: unknown[]) => unknown) => {
+            handlers.set(channel, fn);
+          },
+        } as never,
+        assertIpcSender: () => {},
+        getDbForIpc: () => db,
+        finishDbIpcHandler: (_c, err) => {
+          throw err;
+        },
+      });
+      const getMsgs = handlers.get('db:getMeshcomMessages')!;
+      const top1All = getMsgs({}, 'mc-id', null, 1) as { text: string }[];
+      const top1Chan = getMsgs({}, 'mc-id', 0, 1) as { text: string }[];
+      expect(top1All.map((r) => r.text)).toEqual(['fresh-corrected']);
+      expect(top1Chan.map((r) => r.text)).toEqual(['fresh-corrected']);
+
+      // Pruning to cap 1 must evict the stale-future-receipt row and retain fresh-corrected.
+      expect(pruneMeshcomMessagesByCountOn(db, 1)).toBe(1);
+      const remaining = db
+        .prepare('SELECT text FROM meshcom_messages WHERE identity_id = ?')
+        .all('mc-id') as { text: string }[];
+      expect(remaining.map((r) => r.text)).toEqual(['fresh-corrected']);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('fast-paths per-identity contact prune and preserves favorites without touching other profiles', () => {
+    const db = new NodeSqliteDB(':memory:');
+    try {
+      runSchemaUpgrade(db);
+      const ins = db.prepare(
+        `INSERT INTO meshcom_contacts (callsign, identity_id, node_id, last_heard, favorited)
+         VALUES (?, ?, ?, ?, ?)`,
+      );
+      ins.run('FAV1', 'id-a', 1, 10, 1);
+      ins.run('OLD1', 'id-a', 2, 20, 0);
+      ins.run('NEW1', 'id-a', 3, 30, 0);
+      ins.run('B1', 'id-b', 4, 1, 0);
+      ins.run('B2', 'id-b', 5, 2, 0);
+      ins.run('B3', 'id-b', 6, 3, 0);
+
+      // Single-identity fast path when at/below cap returns 0 without deleting id-b's excess.
+      expect(pruneMeshcomContactsByCountOn(db, 3, 'id-a')).toBe(0);
+      // Pruning id-a to cap 2 removes OLD1 (oldest non-fav) while keeping FAV1, NEW1, and all of id-b.
+      expect(pruneMeshcomContactsByCountOn(db, 2, 'id-a')).toBe(1);
+      const rowsA = db
+        .prepare('SELECT callsign FROM meshcom_contacts WHERE identity_id = ? ORDER BY callsign')
+        .all('id-a') as { callsign: string }[];
+      const rowsB = db
+        .prepare('SELECT callsign FROM meshcom_contacts WHERE identity_id = ? ORDER BY callsign')
+        .all('id-b') as { callsign: string }[];
+      expect(rowsA.map((r) => r.callsign)).toEqual(['FAV1', 'NEW1']);
+      expect(rowsB.map((r) => r.callsign)).toEqual(['B1', 'B2', 'B3']);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('picks an unused replacement msg_id during rebind when -rb<id> is already occupied in destination', () => {
+    const db = new NodeSqliteDB(':memory:');
+    try {
+      runSchemaUpgrade(db);
+      const insert = db.prepare(
+        `INSERT INTO meshcom_messages
+           (id, identity_id, msg_id, from_call, to_call_or_group, text, channel_idx, timestamp)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      insert.run(1, 'dest', 'm', 'N0CALL', 'W1AW', 'dest-original', 0, 1000);
+      insert.run(2, 'src', 'm', 'N0CALL', 'K1ABC', 'src-distinct', 0, 1000);
+      // Destination already occupies the default reminted id `m-rb2`!
+      insert.run(3, 'dest', 'm-rb2', 'N0CALL', 'W2XYZ', 'dest-already-rb2', 0, 1000);
+
+      rebindMeshcomIdentityOn(db, 'src', 'dest');
+      const rows = db
+        .prepare('SELECT msg_id, text FROM meshcom_messages WHERE identity_id = ? ORDER BY id')
+        .all('dest') as { msg_id: string; text: string }[];
+      expect(rows).toEqual([
+        { msg_id: 'm', text: 'dest-original' },
+        { msg_id: 'm-rb2-1', text: 'src-distinct' },
+        { msg_id: 'm-rb2', text: 'dest-already-rb2' },
+      ]);
+    } finally {
+      db.close();
+    }
   });
 });

@@ -13,7 +13,6 @@
  * better-sqlite3 silently ignored them.  WrappedStatement handles this by
  * filtering the object to only known parameter names before binding.
  */
-import { randomUUID } from 'node:crypto';
 import type {
   DatabaseSync as DatabaseSyncType,
   StatementSync as StatementSyncType,
@@ -243,14 +242,24 @@ export class NodeSqliteDB {
 
   /**
    * Creates a clean snapshot of the database at destPath via VACUUM INTO.
-   * Stages into a private sibling temp path (mode 0o600) and atomically renames
-   * into place so a failed VACUUM never destroys an existing backup file.
+   * Stages inside a private sibling directory (mode 0o700) with a short fixed
+   * filename, locks the file to 0o600 before atomic rename, and leaves any
+   * existing destination untouched if VACUUM INTO fails.
    */
   backup(destPath: string): void {
     const dir = path.dirname(destPath);
-    const tmpPath = joinUnderRoot(dir, `.${path.basename(destPath)}.${randomUUID()}.tmp`);
+    const stagingDir = fs.mkdtempSync(joinUnderRoot(dir, '.mesh-bak-'));
+    const tmpPath = joinUnderRoot(stagingDir, 'snap.db');
     const escaped = tmpPath.replace(/'/g, "''");
     try {
+      try {
+        fs.chmodSync(stagingDir, 0o700);
+      } catch (e: unknown) {
+        console.debug(
+          '[main/db-compat] chmod backup staging dir (non-fatal on Windows):',
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+        );
+      }
       this._run(`VACUUM INTO '${escaped}'`);
       try {
         fs.chmodSync(tmpPath, 0o600);
@@ -261,16 +270,15 @@ export class NodeSqliteDB {
         );
       }
       fs.renameSync(tmpPath, destPath);
-    } catch (err) {
+    } finally {
       try {
-        fs.rmSync(tmpPath, { force: true });
+        fs.rmSync(stagingDir, { recursive: true, force: true });
       } catch (cleanupErr: unknown) {
         console.debug(
-          '[main/db-compat] cleanup backup temp failed:',
+          '[main/db-compat] cleanup backup staging dir failed:',
           sanitizeLogMessage(cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr)),
         );
       }
-      throw err;
     }
   }
 }

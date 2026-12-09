@@ -168,6 +168,42 @@ describe('OS AI helper boundary', () => {
     await rejected;
     expect(child.kill).toHaveBeenCalledTimes(1);
   });
+
+  it('rejects and kills when a split response final chunk containing done crosses the byte cap', async () => {
+    const running = helper.generate(
+      { requestId: 'split', system: 'sys', user: 'user', maxTokens: 64 },
+      new AbortController().signal,
+      vi.fn(),
+    );
+    const rejected = expect(running).rejects.toThrow();
+    const half = 'a'.repeat(Math.floor(AI_MAX_RESPONSE_BYTES / 2));
+    child.stdout.write(`${JSON.stringify({ type: 'delta', requestId: 'split', text: half })}\n`);
+    expect(child.kill).not.toHaveBeenCalled();
+    const overflow = 'b'.repeat(Math.floor(AI_MAX_RESPONSE_BYTES / 2) + 512);
+    child.stdout.write(
+      `${JSON.stringify({ type: 'delta', requestId: 'split', text: overflow })}\n${JSON.stringify({ type: 'done', requestId: 'split' })}\n`,
+    );
+    await rejected;
+    expect(child.kill).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reset currentRequestBytes when probe(true) runs during an active generation', async () => {
+    const running = helper.generate(
+      { requestId: 'gen', system: 'sys', user: 'user', maxTokens: 64 },
+      new AbortController().signal,
+      vi.fn(),
+    );
+    const rejected = expect(running).rejects.toThrow();
+    const part = 'a'.repeat(Math.floor(AI_MAX_RESPONSE_BYTES * 0.6));
+    child.stdout.write(`${JSON.stringify({ type: 'delta', requestId: 'gen', text: part })}\n`);
+    const status = await helper.probe(true);
+    expect(status.available).toBe(true);
+    child.stdout.write(
+      `${JSON.stringify({ type: 'delta', requestId: 'gen', text: part })}\n${JSON.stringify({ type: 'done', requestId: 'gen' })}\n`,
+    );
+    await rejected;
+    expect(child.kill).toHaveBeenCalledTimes(1);
+  });
 });
 
 it.each(['darwin', 'win32'])(
