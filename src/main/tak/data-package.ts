@@ -68,6 +68,17 @@ function buildPrefXml(ip: string, port: number): string {
 </preferences>`;
 }
 
+/**
+ * POSIX must be exactly 0600. Windows Node reports a regular file as 0o100666
+ * and chmod does not narrow those bits, so that mode is the restricted result.
+ */
+export function takPackageTempModeOk(statMode: number, platform: NodeJS.Platform): boolean {
+  if (platform === 'win32') {
+    return statMode === 0o100666 || (statMode & 0o777) === 0o666;
+  }
+  return (statMode & 0o777) === 0o600;
+}
+
 export async function generateDataPackage(
   certs: CertBundle,
   settings: TAKSettings,
@@ -97,8 +108,7 @@ export async function generateDataPackage(
     fs.rmSync(tmpPath, { force: true });
     fs.writeFileSync(tmpPath, buf, { mode: 0o600, flag: 'wx' });
     fs.chmodSync(tmpPath, 0o600);
-    const mode = fs.statSync(tmpPath).mode & 0o777;
-    if (mode !== 0o600) {
+    if (!takPackageTempModeOk(fs.statSync(tmpPath).mode, process.platform)) {
       throw new Error('TAK data package temp file is not mode 0600');
     }
     fs.renameSync(tmpPath, outputPath);

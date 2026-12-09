@@ -190,6 +190,53 @@ describe('serialPortAutoRediscovery', () => {
     stop();
   });
 
+  it('accepts a new port id after an empty poll when it is the only signature match', async () => {
+    const reenumerated = mockPort({ portId: 'p2', usbVendorId: 1, usbProductId: 2 });
+    const seen: SerialPort[][] = [[], [reenumerated]];
+    const getPorts = vi.fn(() => Promise.resolve(seen.shift() ?? [reenumerated]));
+    Object.defineProperty(navigator, 'serial', {
+      value: { getPorts },
+      configurable: true,
+      writable: true,
+    });
+    const onFound = vi.fn();
+    const stop = startSerialRediscovery({
+      signature: { usbVendorId: 1, usbProductId: 2 },
+      portId: 'p1',
+      onFound,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onFound).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(SERIAL_REDISCOVERY_POLL_MS);
+    expect(onFound).toHaveBeenCalledWith(reenumerated);
+    stop();
+  });
+
+  it('keeps a port without a portId ineligible until it leaves and returns', async () => {
+    const steady = mockPort({ usbVendorId: 1, usbProductId: 2 });
+    const seen: SerialPort[][] = [[steady], [steady], [], [steady]];
+    const getPorts = vi.fn(() => Promise.resolve(seen.shift() ?? [steady]));
+    Object.defineProperty(navigator, 'serial', {
+      value: { getPorts },
+      configurable: true,
+      writable: true,
+    });
+    const onFound = vi.fn();
+    const stop = startSerialRediscovery({
+      signature: { usbVendorId: 1, usbProductId: 2 },
+      onFound,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(SERIAL_REDISCOVERY_POLL_MS);
+    expect(onFound).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(SERIAL_REDISCOVERY_POLL_MS);
+    expect(onFound).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(SERIAL_REDISCOVERY_POLL_MS);
+    expect(onFound).toHaveBeenCalledTimes(1);
+    expect(onFound).toHaveBeenCalledWith(steady);
+    stop();
+  });
+
   it('prefers the exact portId when a signature sibling is also granted', async () => {
     const exact = mockPort({ portId: 'p1', usbVendorId: 1, usbProductId: 2 });
     const sibling = mockPort({ portId: 'p2', usbVendorId: 1, usbProductId: 2 });

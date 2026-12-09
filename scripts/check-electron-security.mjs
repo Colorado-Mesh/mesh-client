@@ -55,17 +55,19 @@ export function stripJsComments(source) {
         i += 2;
         continue;
       }
+      // Block comments win over regex detection. `{` and `;` also precede regex
+      // literals, so checking isRegexStart first hides `/* ... */` after them.
+      if (c === '/' && n === '*') {
+        state = 'block';
+        out += '  ';
+        i += 2;
+        continue;
+      }
       if (c === '/' && isRegexStart(out, out.length)) {
         state = 'regex';
         regexClass = false;
         out += c;
         i += 1;
-        continue;
-      }
-      if (c === '/' && n === '*') {
-        state = 'block';
-        out += '  ';
-        i += 2;
         continue;
       }
       if (c === "'" || c === '"' || c === '`') {
@@ -194,14 +196,14 @@ function endOfExpression(source, start) {
     const n = source[i + 1];
     if (state === 'code') {
       if (c === '/' && n === '/') break;
-      if (c === '/' && isRegexStart(source, i)) {
-        state = 'regex';
-        i += 1;
-        continue;
-      }
       if (c === '/' && n === '*') {
         state = 'block';
         i += 2;
+        continue;
+      }
+      if (c === '/' && isRegexStart(source, i)) {
+        state = 'regex';
+        i += 1;
         continue;
       }
       if (c === "'" || c === '"' || c === '`') {
@@ -328,13 +330,13 @@ function expressionArrowRanges(source) {
 }
 
 /**
- * Innermost function body that contains `offset`.
- * Block functions, methods, and expression-bodied arrows count. An unresolved offset
- * returns an empty string so a validator elsewhere in the file cannot pass the check.
+ * Innermost function range that contains `offset`, or null when none is recognized.
+ * Block functions, methods, and expression-bodied arrows count.
  * @param {string} source
  * @param {number} offset
+ * @returns {{ start: number, end: number } | null}
  */
-export function enclosingFunctionBody(source, offset) {
+function enclosingFunctionRange(source, offset) {
   /** @type {{ start: number, end: number }[]} */
   const ranges = [];
   /** @type {{ start: number, depth: number }[]} */
@@ -402,7 +404,40 @@ export function enclosingFunctionBody(source, offset) {
     if (offset < range.start || offset >= range.end) continue;
     if (!best || range.end - range.start < best.end - best.start) best = range;
   }
-  return best ? source.slice(best.start, best.end) : '';
+  return best;
+}
+
+/** @param {string} source @param {number} offset */
+export function enclosingFunctionBody(source, offset) {
+  const range = enclosingFunctionRange(source, offset);
+  return range ? source.slice(range.start, range.end) : '';
+}
+
+/**
+ * Validator must appear before this launch or inside its argument list.
+ * A call later in the same function does not cover an earlier launch.
+ * @param {string} body
+ * @param {number} openRel
+ */
+function openExternalIsGuarded(body, openRel) {
+  let end = body.length;
+  const paren = body.indexOf('(', openRel);
+  if (paren >= 0) {
+    let depth = 0;
+    for (let i = paren; i < body.length; i += 1) {
+      const c = body[i];
+      if (c === '(') depth += 1;
+      else if (c === ')') {
+        depth -= 1;
+        if (depth === 0) {
+          end = i + 1;
+          break;
+        }
+      }
+    }
+  }
+  const guarded = body.slice(0, end);
+  return /parseHttpOrHttpsUrl\s*\(/.test(guarded) || /validateUrl\s*\(/.test(guarded);
 }
 
 /**
@@ -457,9 +492,11 @@ export function analyzeElectronSecurity(content) {
     const openAt = line.search(/\bshell\.openExternal\b/);
     if (openAt >= 0) {
       const offset = lines.slice(0, i).join('\n').length + (i > 0 ? 1 : 0) + openAt;
-      const body = enclosingFunctionBody(stripped, offset);
-      const validated = /parseHttpOrHttpsUrl\s*\(/.test(body) || /validateUrl\s*\(/.test(body);
-      if (!validated) warn('shell.openExternal without URL validation', lineNum);
+      const range = enclosingFunctionRange(stripped, offset);
+      const guarded =
+        range != null &&
+        openExternalIsGuarded(stripped.slice(range.start, range.end), offset - range.start);
+      if (!guarded) warn('shell.openExternal without URL validation', lineNum);
     }
 
     if (/on\(\s*['"]will-navigate['"]/.test(line)) {

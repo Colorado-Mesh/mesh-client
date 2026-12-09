@@ -122,6 +122,25 @@ describe('generateDataPackage', () => {
     expect(chmodOrder).toBeLessThan(renameOrder);
   });
 
+  it('renames a Windows temp file reported as mode 0o100666', async () => {
+    const previous = process.platform;
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    vi.mocked(fs.statSync).mockReturnValueOnce({ mode: 0o100666 } as ReturnType<
+      typeof fs.statSync
+    >);
+    try {
+      await expect(generateDataPackage(STUB_CERTS, STUB_SETTINGS)).resolves.toBe(
+        '/tmp/test-tak/tak-package.zip',
+      );
+      expect(vi.mocked(fs.renameSync)).toHaveBeenCalledWith(
+        '/tmp/test-tak/tak-package.zip.tmp',
+        '/tmp/test-tak/tak-package.zip',
+      );
+    } finally {
+      Object.defineProperty(process, 'platform', { value: previous });
+    }
+  });
+
   it('leaves the current package in place when chmod of the temp file fails', async () => {
     vi.mocked(fs.chmodSync).mockImplementationOnce(() => {
       throw new Error('chmod denied');

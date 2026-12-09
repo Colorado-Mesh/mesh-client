@@ -459,6 +459,38 @@ describe('MeshComTransport', () => {
     onDataCb?.(new TextEncoder().encode('OK\n'));
   });
 
+  it('drops TCP listeners and queued bytes without disconnecting the shared socket', async () => {
+    let onDataCb: ((bytes: Uint8Array) => void) | undefined;
+    const offData = vi.fn();
+    const offDisc = vi.fn();
+    vi.mocked(window.electronAPI.meshcom.tcp.onData).mockImplementation((cb) => {
+      onDataCb = cb;
+      return offData;
+    });
+    vi.mocked(window.electronAPI.meshcom.tcp.onDisconnected).mockImplementation(() => offDisc);
+    const disconnect = vi.mocked(window.electronAPI.meshcom.tcp.disconnect);
+    disconnect.mockClear();
+
+    const connectPromise = createMeshComConnection({
+      transport: 'tcp',
+      host: '10.0.0.5:8001',
+    });
+    await vi.waitFor(() => {
+      expect(onDataCb).toBeTypeOf('function');
+    });
+    onDataCb?.(new TextEncoder().encode('OK\nLEFT\n'));
+    const conn = await connectPromise;
+    conn.releaseLocal?.();
+    expect(offData).toHaveBeenCalled();
+    expect(offDisc).toHaveBeenCalled();
+    expect(disconnect).not.toHaveBeenCalled();
+    const onData = vi.fn();
+    conn.onData = onData;
+    expect(onData).not.toHaveBeenCalled();
+    await conn.close();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
   it('queues post-auth leftover until onData is installed', async () => {
     let onDataCb: ((bytes: Uint8Array) => void) | undefined;
     vi.mocked(window.electronAPI.meshcom.tcp.onData).mockImplementation((cb) => {

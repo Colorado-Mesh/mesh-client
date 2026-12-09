@@ -127,6 +127,44 @@ describe('check-electron-security', () => {
     expect(analyzeElectronSecurity(source).some((f) => f.includes('openExternal'))).toBe(true);
   });
 
+  it('strips a block comment immediately after a brace or semicolon', () => {
+    const prefs = `
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+      }
+    `;
+    const afterBrace = `${prefs}
+      function leak(url) {
+        /* not a regex */
+        shell.openExternal(url);
+      }
+    `;
+    const afterSemi = `${prefs}
+      function leak(url) {
+        const n = 1; /* not a regex */ shell.openExternal(url);
+      }
+    `;
+    expect(analyzeElectronSecurity(afterBrace).some((f) => f.includes('openExternal'))).toBe(true);
+    expect(analyzeElectronSecurity(afterSemi).some((f) => f.includes('openExternal'))).toBe(true);
+  });
+
+  it('rejects a validator that appears only after the launch', () => {
+    const source = `
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+      }
+      function leak(url) {
+        shell.openExternal(url);
+        parseHttpOrHttpsUrl(url);
+      }
+    `;
+    expect(analyzeElectronSecurity(source).some((f) => f.includes('openExternal'))).toBe(true);
+  });
+
   it('still reports openExternal when a regex contains a block-comment sequence', () => {
     const source = `
       webPreferences: {

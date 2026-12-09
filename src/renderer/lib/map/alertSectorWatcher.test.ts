@@ -120,7 +120,7 @@ describe('AlertSectorWatcher', () => {
     w.update({
       sector,
       nodeId: 1,
-      position: { lat: 40, lon: -105 },
+      position: { lat: 40.02, lon: -105 },
       nowMs: now + 41_000,
     });
     const again = w.update({

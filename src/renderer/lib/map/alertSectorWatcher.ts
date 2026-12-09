@@ -33,6 +33,8 @@ interface NodeWatchState {
   pendingCount: number;
   lastAlertAt: number;
   lastSeenAt: number;
+  /** Last plotted coordinates, so a timestamp-less re-feed is not a new sample. */
+  lastPositionKey?: string;
   /** Loss already logged for this gap; a new position sample clears it. */
   lossLatched: boolean;
 }
@@ -100,13 +102,21 @@ export class AlertSectorWatcher {
       return alerts;
     }
 
-    const seenAt = observedAtMs != null && Number.isFinite(observedAtMs) ? observedAtMs : nowMs;
-    // A replay of the same or an older sample (the watcher re-feeds plotted nodes) must
-    // not clear a loss that already fired for this gap.
-    if (seenAt > st.lastSeenAt) {
+    const posKey = `${position.lat},${position.lon}`;
+    const seenAt = observedAtMs != null && Number.isFinite(observedAtMs) ? observedAtMs : null;
+    if (seenAt != null) {
+      // A replay of the same or an older sample must not clear a loss for this gap.
+      if (seenAt > st.lastSeenAt) {
+        st.lossLatched = false;
+        st.lastSeenAt = seenAt;
+      }
+    } else if (st.lastPositionKey !== posKey) {
+      // No timestamp: only a coordinate change is a new observation. A display
+      // re-feed of the same point keeps the latch and the previous last-seen.
       st.lossLatched = false;
-      st.lastSeenAt = seenAt;
+      st.lastSeenAt = nowMs;
     }
+    st.lastPositionKey = posKey;
     const inside = pointInSector(position, sector.shape, margin);
 
     if (st.inside == null) {
