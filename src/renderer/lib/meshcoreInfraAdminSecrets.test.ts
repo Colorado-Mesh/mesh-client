@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { bytesToHex } from '@/shared/hexBytes';
+
+import {
+  clearMeshcorePubKeyRegistry,
+  registerMeshcorePubKey,
+} from './meshcore/meshcorePubKeyRegistry';
 import {
   clearAllRoomEphemeralAdminPasswords,
   forgetAdminPassword,
@@ -24,6 +30,7 @@ import { listCachedSecureSecretKeys } from './secureSecretStorage';
 describe('meshcoreInfraAdminSecrets', () => {
   beforeEach(() => {
     localStorage.clear();
+    clearMeshcorePubKeyRegistry();
     clearAllMeshcoreRepeaterEphemeralPasswords();
     clearAllRoomEphemeralAdminPasswords();
     vi.mocked(window.electronAPI.appSettings.set).mockClear();
@@ -128,11 +135,36 @@ describe('meshcoreInfraAdminSecrets', () => {
     ]);
   });
 
-  it('resolveRoomAdminPassword prefers session then ephemeral then persisted', async () => {
-    await setMeshcoreRoomCredential(0x50, { adminPassword: 'persisted' });
-    expect(resolveRoomAdminPassword(0x50)).toBe('persisted');
+  it('setAdminPassword binds a newly saved room admin to the room key', async () => {
+    const pubKey = new Uint8Array(32).fill(0xab);
+    registerMeshcorePubKey(0x41, pubKey);
+    await setAdminPassword(0x41, 'Room', 'bound-admin', { persist: true });
+    expect(getMeshcoreRoomCredential(0x41)).toMatchObject({
+      adminPassword: 'bound-admin',
+      publicKeyHex: bytesToHex(pubKey).toLowerCase(),
+    });
+    expect(resolveRoomAdminPassword(0x41, undefined, { pubKey })).toBe('bound-admin');
+  });
+
+  it('resolveRoomAdminPassword prefers session then ephemeral then bound persisted', async () => {
+    const pubKey = new Uint8Array(32).fill(0xab);
+    await setMeshcoreRoomCredential(0x50, {
+      adminPassword: 'persisted',
+      publicKeyHex: bytesToHex(pubKey).toLowerCase(),
+    });
+    expect(resolveRoomAdminPassword(0x50, undefined, { pubKey })).toBe('persisted');
     expect(resolveRoomAdminPassword(0x50, 'session')).toBe('session');
     await setAdminPassword(0x50, 'Room', 'ephemeral', { persist: false });
-    expect(resolveRoomAdminPassword(0x50)).toBe('ephemeral');
+    expect(resolveRoomAdminPassword(0x50, undefined, { pubKey })).toBe('ephemeral');
+  });
+
+  it('resolveRoomAdminPassword rejects unbound and mismatched saved admin', async () => {
+    await setMeshcoreRoomCredential(0x51, { adminPassword: 'legacy' });
+    expect(resolveRoomAdminPassword(0x51)).toBe('');
+    await setMeshcoreRoomCredential(0x52, {
+      adminPassword: 'other-key',
+      publicKeyHex: '11'.repeat(32),
+    });
+    expect(resolveRoomAdminPassword(0x52, undefined, { pubKey: new Uint8Array(32) })).toBe('');
   });
 });

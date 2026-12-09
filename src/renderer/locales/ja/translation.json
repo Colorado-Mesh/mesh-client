@@ -2144,8 +2144,11 @@
       "duplicatesPrimaryWarning": "これはプライマリ MQTT ブローカーでもあるため、パケットは 2 回パブリッシュされます。",
       "saveFailed": "ブローカー設定を保存できませんでした。ストレージ容量を確認して、再試行してください。",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "{{name}}: {{reason}} に接続できませんでした"
-    }
+      "connectFailed": "{{name}}: {{reason}} に接続できませんでした",
+      "editSettingsFor": "{{name}} 設定を編集",
+      "roleChat": "チャット"
+    },
+    "mqttBrokerSettings": "ブローカーの設定"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "メンバーのロードに失敗しました: {{message}}",
@@ -6413,7 +6416,8 @@
     "removeFromRoomsHint": "ログイン状態をクリアし、このルームを「ネットワーク」→「ルームサーバー」に戻します",
     "removeFromRoomsConfirmTitle": "チャットルームから削除しますか？",
     "removeFromRoomsConfirmMessage": "必要に応じてログアウトし、保存されたパスワードを忘れ、このルームのお気に入りとお読みになった状態をクリアし、ネットワーク → ルームサーバーに戻します。ローカルの投稿履歴は保持されます。",
-    "removeFromRoomsFailed": "チャットルームからルームを削除できませんでした。"
+    "removeFromRoomsFailed": "チャットルームからルームを削除できませんでした。",
+    "loginWithSavedPassword": "パスワードを保存してログインしてください"
   },
   "securityPanel": {
     "keyRegenRequested": "キーの再生成が要求されました。デバイスは新しいキーを生成します。",

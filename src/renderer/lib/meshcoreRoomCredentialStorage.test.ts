@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   getMeshcoreRoomCredential,
+  meshcoreRoomCredentialMatchesPubKey,
   meshcoreRoomHasSavedGuestCredential,
   setMeshcoreRoomCredential,
   subscribeMeshcoreRoomCredentialChanges,
@@ -29,6 +30,26 @@ describe('meshcoreRoomCredentialStorage', () => {
     expect(cred?.adminPassword).toBe('secret');
     expect(getCachedSecureSecret(meshcoreRoomSecretKey(0x1001))).toContain('secret');
     expect(localStorage.length).toBe(0);
+  });
+
+  it('persists the full room public key binding', async () => {
+    const publicKeyHex = 'ab'.repeat(32);
+    await setMeshcoreRoomCredential(0x3001, { guestPassword: 'hello', publicKeyHex });
+    const cred = getMeshcoreRoomCredential(0x3001);
+    expect(cred).toEqual({ guestPassword: 'hello', publicKeyHex });
+    expect(meshcoreRoomCredentialMatchesPubKey(cred, new Uint8Array(32).fill(0xab))).toBe(true);
+    expect(meshcoreRoomCredentialMatchesPubKey(cred, new Uint8Array(32))).toBe(false);
+  });
+
+  it('drops a malformed public key binding instead of trusting it', async () => {
+    await setSecureSecret(
+      meshcoreRoomSecretKey(0x3002),
+      JSON.stringify({ guestPassword: 'hello', publicKeyHex: 'not-a-key' }),
+    );
+    expect(getMeshcoreRoomCredential(0x3002)).toEqual({ guestPassword: 'hello' });
+    expect(
+      meshcoreRoomCredentialMatchesPubKey(getMeshcoreRoomCredential(0x3002), new Uint8Array(32)),
+    ).toBe(false);
   });
 
   it('persists admin-only credentials without guest password', async () => {

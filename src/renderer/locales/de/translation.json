@@ -2144,8 +2144,11 @@
       "duplicatesPrimaryWarning": "Dies ist auch Ihr primärer MQTT-Broker, daher würden Pakete zweimal veröffentlicht.",
       "saveFailed": "Die Brokereinstellungen konnten nicht gespeichert werden. Überprüfen Sie den Speicherplatz und versuchen Sie es erneut.",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "Konnte keine Verbindung herstellen {{name}}: {{reason}}"
-    }
+      "connectFailed": "Konnte keine Verbindung herstellen {{name}}: {{reason}}",
+      "editSettingsFor": "{{name}} Einstellungen bearbeiten",
+      "roleChat": "Chat"
+    },
+    "mqttBrokerSettings": "Broker-Einstellungen"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Mitglieder konnten nicht geladen werden: {{message}}",
@@ -3282,7 +3285,8 @@
         "timedOutBlankGuest": "Zeitüberschreitung bei der Raumanmeldung. Verwenden Sie „Weiter lesen“ für ein leeres Gastpasswort oder versuchen Sie es mit dem Gastpasswort „Hallo“.",
         "timedOutDefaultGuest": "Zeitüberschreitung bei der Raumanmeldung. Wenn dieser Server kein Gastpasswort hat, verwenden Sie „Weiter lesen“ anstelle von „Anmelden“.",
         "timedOut": "Zeitüberschreitung bei der Raumanmeldung. Der Raum befindet sich möglicherweise außerhalb der Reichweite oder reagiert nicht.",
-        "failed": "Die Raumanmeldung ist fehlgeschlagen"
+        "failed": "Die Raumanmeldung ist fehlgeschlagen",
+        "keyMismatch": "Gespeicherte Raumanmeldung wurde nicht gesendet: Der Verschlüsselungsschlüssel dieses Raums stimmt nicht mehr mit dem gespeicherten Passwort überein. Melden Sie sich einmal manuell an, um es erneut zu verknüpfen."
       },
       "roomLogout": {
         "timedOut": "Zeitüberschreitung beim Abmelden des Raums. Der Raum befindet sich möglicherweise außerhalb der Reichweite oder reagiert nicht.",
@@ -6413,7 +6417,8 @@
     "removeFromRoomsHint": "Meldezustand löschen und diesen Raum zurück zu „Netzwerk“ → „Raumserver“ verschieben",
     "removeFromRoomsConfirmTitle": "Aus den Chaträumen entfernen?",
     "removeFromRoomsConfirmMessage": "Meldet sich bei Bedarf ab, vergisst das gespeicherte Passwort, löscht die Favoriten und den Lesestatus für diesen Raum und kehrt zu Netzwerk → Raumserver zurück. Der lokale Beitragshistorie wird beibehalten.",
-    "removeFromRoomsFailed": "Der Raum konnte nicht aus den Chaträumen entfernt werden."
+    "removeFromRoomsFailed": "Der Raum konnte nicht aus den Chaträumen entfernt werden.",
+    "loginWithSavedPassword": "Anmelden mit gespeichertes Passwort"
   },
   "securityPanel": {
     "keyRegenRequested": "Schlüsselregeneration angefordert. Das Gerät generiert neue Schlüssel.",

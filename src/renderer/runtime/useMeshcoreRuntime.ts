@@ -262,6 +262,10 @@ import {
   getSerialPortFromMeshcoreConnection,
 } from '../lib/meshcore/meshcoreSerialTransportLoss';
 import {
+  forgetMeshcoreNodeSessionCaches,
+  resetMeshcoreSessionCaches,
+} from '../lib/meshcore/meshcoreSessionCaches';
+import {
   isMeshcoreStatsTimeoutError,
   withMeshcoreStatsTimeout,
 } from '../lib/meshcore/meshcoreStatsRpc';
@@ -460,6 +464,7 @@ import {
   getMeshcoreRoomCredential,
   listMeshcoreRoomCredentialNodeIds,
   MESHCORE_ROOM_CREDENTIAL_SETTING_PREFIX,
+  meshcoreRoomCredentialMatchesPubKey,
   meshcoreRoomHasSavedGuestCredential,
   setMeshcoreRoomCredential,
 } from '../lib/meshcoreRoomCredentialStorage';
@@ -3079,6 +3084,7 @@ export function useMeshcoreRuntime() {
         clearMeshcoreRepeaterRouteEscalationForScope(coverageIdentity);
       }
       clearMeshcorePubKeyRegistry();
+      resetMeshcoreSessionCaches(coverageIdentity);
       meshcoreConnEventListenersTeardownRef.current?.();
       meshcoreConnEventListenersTeardownRef.current = null;
       return driverDisconnectPromise;
@@ -6553,7 +6559,10 @@ export function useMeshcoreRuntime() {
     async (nodeId: number) => {
       // Tombstone first so concurrent MQTT/stub merges cannot resurrect during awaits.
       markMeshcoreLocallyDeletedContact(nodeId);
-      let pubKey = pubKeyMapRef.current.get(nodeId);
+      // Capture the live key before cache cleanup removes it from pubKeyMapRef.
+      const livePubKey = pubKeyMapRef.current.get(nodeId);
+      forgetMeshcoreNodeSessionCaches(nodeId);
+      let pubKey = livePubKey;
       if (!pubKey) {
         const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
           meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
@@ -9066,6 +9075,7 @@ export function useMeshcoreRuntime() {
                   const adminPw = resolveRoomAdminPassword(
                     nodeId,
                     meshcoreGetRoomSession(nodeId)?.adminPassword,
+                    { pubKey },
                   );
                   if (!adminPw) {
                     throw new Error(
@@ -9632,6 +9642,9 @@ export function useMeshcoreRuntime() {
         abortIfStale?: () => boolean;
         /** Skip trace/prime during background auto-sync (short route-resolve budget). */
         schedulerFastPath?: boolean;
+        /** Saved credential: refuse to send unless the current room key matches its binding. */
+        savedCredential?: boolean;
+        savedCredentialPublicKeyHex?: string;
       },
     ): Promise<void> => {
       let pubKey = pubKeyMapRef.current.get(nodeId);
@@ -9652,6 +9665,33 @@ export function useMeshcoreRuntime() {
         pubKeyMapRef.current,
         'useMeshcoreRuntime loginRoom',
       );
+      const currentPubKeyHex = bytesToHex(pubKey).toLowerCase();
+      if (opts?.savedCredential) {
+        if (
+          !opts.savedCredentialPublicKeyHex ||
+          currentPubKeyHex !== opts.savedCredentialPublicKeyHex
+        ) {
+          // Folded-id collision or an unbound legacy credential: fail before restore/SendLogin.
+          throw new Error(
+            serializeMeshcoreUserMessage({ key: 'meshcore.errors.roomLogin.keyMismatch' }),
+          );
+        }
+      }
+      // Manual logins have no credential binding; compare the live key with the contact key
+      // already stored for this folded id so a colliding advert cannot be re-added/retried.
+      const storedContactKeyHex = getIdentityNode(meshcoreIdentityIdRef.current, nodeId)
+        ?.public_key_hex?.trim()
+        .toLowerCase();
+      if (
+        storedContactKeyHex &&
+        /^[0-9a-f]{64}$/.test(storedContactKeyHex) &&
+        !meshcoreIsSyntheticPlaceholderPubKeyHex(storedContactKeyHex) &&
+        storedContactKeyHex !== currentPubKeyHex
+      ) {
+        throw new Error(
+          serializeMeshcoreUserMessage({ key: 'meshcore.errors.roomLogin.keyMismatch' }),
+        );
+      }
       const conn = connRef.current;
       if (!conn) {
         throw new Error(MESHCORE_ERR_NOT_CONNECTED);
@@ -9680,6 +9720,28 @@ export function useMeshcoreRuntime() {
             if (!activeConn) {
               throw new Error(MESHCORE_ERR_NOT_CONNECTED);
             }
+            const restoreRoomContactForLogin = async (
+              restoreConn: MeshCoreConnection,
+              reason: 'catch-up-reset' | 'send-login',
+            ): Promise<void> => {
+              const node = getIdentityNode(meshcoreIdentityIdRef.current, nodeId);
+              if (!node) return;
+              console.warn(
+                `mcL1597 [useMeshcoreRuntime] loginRoom restoring radio contact node=0x${nodeId.toString(16)} reason=${reason}`,
+              );
+              try {
+                await addMeshcoreNodeContactToRadio(restoreConn, pubKey, node);
+                noteRadioContactReadded(
+                  radioContactPathLenByNodeRef.current,
+                  droppedOutPathByNodeRef.current,
+                  outPathMapRef.current,
+                  nodeId,
+                );
+              } catch (e: unknown) {
+                maybeRequestMeshcoreAutoOffloadForError(e instanceof Error ? e.cause : e);
+                throw e;
+              }
+            };
             // Route prime can take 10s+ — do not hold repeaterRemoteRpc (SendLogin) mutex during flood/path wait.
             const storedPath = await meshcoreAbortablePromise(
               resolveRoomLoginStoredPath(nodeId, hopsAway, pubKey, {
@@ -9729,7 +9791,7 @@ export function useMeshcoreRuntime() {
             );
             // No local posts yet → zero companion sync_since so login requests ring-buffer catch-up.
             if (getMeshcoreRoomLastPostAt(nodeId) == null) {
-              await meshcoreAbortablePromise(
+              const syncSinceReset = await meshcoreAbortablePromise(
                 resetMeshcoreRoomCompanionSyncSinceForCatchUp(
                   activeConn,
                   nodeId,
@@ -9738,6 +9800,16 @@ export function useMeshcoreRuntime() {
                 ),
                 loginAbortSignal,
               );
+              if (syncSinceReset === 'failed') {
+                // removeContact succeeded but the re-add failed: the contact may be gone now.
+                // Restore it before SendLogin instead of knowingly sending to a missing contact.
+                await meshcoreAbortablePromise(
+                  repeaterRemoteRpcRef.current(() =>
+                    restoreRoomContactForLogin(connRef.current ?? activeConn, 'catch-up-reset'),
+                  ),
+                  loginAbortSignal,
+                );
+              }
             }
             if (opts?.abortIfStale?.()) {
               throw new DOMException(MESHCORE_ROOM_LOGIN_ABORT_MESSAGE, 'AbortError');
@@ -9759,17 +9831,25 @@ export function useMeshcoreRuntime() {
                   companionTransport: meshcoreConnectTypeRef.current,
                   forceRelogin: opts?.forceRelogin,
                   signal: loginAbortSignal,
+                  restoreRadioContact: async () => {
+                    await restoreRoomContactForLogin(rpcConn, 'send-login');
+                  },
                 });
               }),
               loginAbortSignal,
             );
             if (opts?.rememberPassword) {
+              const existingRoomCred = getMeshcoreRoomCredential(nodeId);
+              const inheritedAdmin = meshcoreRoomCredentialMatchesPubKey(existingRoomCred, pubKey)
+                ? existingRoomCred?.adminPassword
+                : undefined;
               await setMeshcoreRoomCredential(
                 nodeId,
                 meshcoreRoomRememberedCredential(
                   guestPassword,
                   adminPassword,
-                  getMeshcoreRoomCredential(nodeId)?.adminPassword,
+                  inheritedAdmin,
+                  bytesToHex(pubKey).toLowerCase(),
                 ),
               );
               const syncCfg = getMeshcoreRoomSyncConfig(nodeId);
@@ -9870,6 +9950,8 @@ export function useMeshcoreRuntime() {
         guestPassword: password,
         adminPassword: cred.adminPassword ?? '',
         abortIfStale: loginOpts?.abortIfStale,
+        savedCredential: true,
+        savedCredentialPublicKeyHex: cred.publicKeyHex,
       });
     },
     [loginRoom],
@@ -9898,6 +9980,8 @@ export function useMeshcoreRuntime() {
           await loginRoom(nodeId, guestPassword, {
             guestPassword,
             adminPassword: cred.adminPassword ?? '',
+            savedCredential: true,
+            savedCredentialPublicKeyHex: cred.publicKeyHex,
           });
           clearMeshcoreRoomAutoLoginFailure(nodeId);
         } catch (e: unknown) {
@@ -9999,6 +10083,8 @@ export function useMeshcoreRuntime() {
         guestPassword: password,
         adminPassword: cred.adminPassword ?? '',
         schedulerFastPath: true,
+        savedCredential: true,
+        savedCredentialPublicKeyHex: cred.publicKeyHex,
       });
       await markSynced();
     } catch (e: unknown) {
@@ -10116,6 +10202,8 @@ export function useMeshcoreRuntime() {
       await loginRoom(target.nodeId, password, {
         guestPassword: password,
         adminPassword: cred.adminPassword ?? '',
+        savedCredential: true,
+        savedCredentialPublicKeyHex: cred.publicKeyHex,
       });
       lastMeshcoreRoomSyncTxAtRef.current = Date.now();
       await touchMeshcoreRoomLastSyncAt(target.nodeId, Date.now());

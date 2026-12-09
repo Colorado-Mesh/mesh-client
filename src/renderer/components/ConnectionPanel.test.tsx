@@ -4403,3 +4403,156 @@ describe('ConnectionPanel sibling-port troubleshooter action', () => {
     expect(screen.getByRole('textbox', { name: /device address/i })).toHaveValue('10.1.2.3');
   });
 });
+
+describe('ConnectionPanel MQTT layout order', () => {
+  function renderMqttPanel(
+    protocol: MeshProtocol,
+    mqttStatus: 'connected' | 'connecting' | 'disconnected' = 'disconnected',
+  ) {
+    return render(
+      <ConnectionPanel
+        state={disconnectedState}
+        onConnect={vi.fn().mockResolvedValue(undefined)}
+        onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+        onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        mqttStatus={mqttStatus}
+        protocol={protocol}
+      />,
+    );
+  }
+
+  function mqttAnchor(name: string): Element | null {
+    return document.querySelector(`[data-setting-anchor="${name}"]`);
+  }
+
+  function expectBefore(first: Element | null, second: Element | null): void {
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(first!.compareDocumentPosition(second!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+
+  it('orders Meshtastic as brokers → summary → fields → options when idle', () => {
+    renderMqttPanel('meshtastic');
+    const summary = screen.getByTestId('mqtt-broker-summary');
+    expectBefore(
+      mqttAnchor('connection.mqtt.meshtasticPreset'),
+      mqttAnchor('connection.mqtt.meshtasticFeeds'),
+    );
+    expectBefore(mqttAnchor('connection.mqtt.meshtasticFeeds'), summary);
+    expectBefore(summary, mqttAnchor('connection.mqtt.server'));
+    expectBefore(mqttAnchor('connection.mqtt.server'), mqttAnchor('connection.mqtt.maxRetries'));
+    // The chart stays hidden until a session exists.
+    expect(mqttAnchor('connection.mqtt.protocolRate')).toBeNull();
+  });
+
+  it('lists the Meshtastic primary broker as a Chat row in the broker list', () => {
+    localStorage.clear();
+    renderMqttPanel('meshtastic');
+    const brokers = screen.getByRole('list', { name: 'Brokers' });
+
+    expect(within(brokers).getByText('Chat')).toBeInTheDocument();
+    expect(within(brokers).getByText('Official')).toBeInTheDocument();
+    expect(
+      within(brokers).getByText('mqtt.meshtastic.org:1883', { exact: false }),
+    ).toBeInTheDocument();
+  });
+
+  it('connects the Meshtastic primary broker from its broker row', async () => {
+    localStorage.clear();
+    vi.mocked(window.electronAPI.mqtt.connect).mockClear();
+    const user = userEvent.setup();
+    renderMqttPanel('meshtastic');
+    const brokers = screen.getByRole('list', { name: 'Brokers' });
+
+    await user.click(within(brokers).getByRole('button', { name: 'Connect Official' }));
+
+    await waitFor(() => {
+      expect(window.electronAPI.mqtt.connect).toHaveBeenCalledWith(
+        expect.objectContaining({
+          server: 'mqtt.meshtastic.org',
+          port: 1883,
+          mqttTransportProtocol: 'meshtastic',
+        }),
+      );
+    });
+  });
+
+  it('orders MeshCore as brokers → summary → editor when idle', () => {
+    renderMqttPanel('meshcore');
+    const summary = screen.getByTestId('mqtt-broker-summary');
+    expectBefore(mqttAnchor('connection.mqtt.meshcoreFeeds'), summary);
+    expectBefore(summary, mqttAnchor('connection.mqtt.meshcoreFeedName'));
+  });
+
+  it('orders MeshCom as brokers → summary → fields when idle', () => {
+    renderMqttPanel('meshcom');
+    const summary = screen.getByTestId('mqtt-broker-summary');
+    expectBefore(mqttAnchor('connection.mqtt.meshcomProfiles'), summary);
+    expectBefore(summary, mqttAnchor('connection.mqtt.server'));
+  });
+
+  it('puts the chart first and omits primary fields on a live Meshtastic session', () => {
+    renderMqttPanel('meshtastic', 'connected');
+    const chart = mqttAnchor('connection.mqtt.protocolRate');
+    const summary = screen.getByTestId('mqtt-broker-summary');
+    expectBefore(chart, mqttAnchor('connection.mqtt.meshtasticFeeds'));
+    expectBefore(mqttAnchor('connection.mqtt.meshtasticFeeds'), summary);
+    expect(mqttAnchor('connection.mqtt.server')).toBeNull();
+  });
+
+  it('puts the chart before the MeshCore broker list on a live session', () => {
+    renderMqttPanel('meshcore', 'connected');
+    const summary = screen.getByTestId('mqtt-broker-summary');
+    expectBefore(
+      mqttAnchor('connection.mqtt.protocolRate'),
+      mqttAnchor('connection.mqtt.meshcoreFeeds'),
+    );
+    expectBefore(mqttAnchor('connection.mqtt.meshcoreFeeds'), summary);
+  });
+
+  it('does not render an empty connection-hints notice for MeshCom', () => {
+    renderMqttPanel('meshcom');
+    expect(screen.queryByTestId('connection-hints')).toBeNull();
+  });
+
+  it('keeps connection hints for Meshtastic', () => {
+    renderMqttPanel('meshtastic');
+    expect(screen.getByTestId('connection-hints')).toBeInTheDocument();
+  });
+
+  it('shows the MeshCom country/license hint while connecting', async () => {
+    const user = userEvent.setup();
+    let resolveConnect!: () => void;
+    const onConnect = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveConnect = resolve;
+        }),
+    );
+    render(
+      <ConnectionPanel
+        state={disconnectedState}
+        onConnect={onConnect}
+        onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+        onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        mqttStatus="disconnected"
+        protocol="meshcom"
+      />,
+    );
+
+    const radioCard = screen.getByText('Radio Connection').closest('.bg-deep-black');
+    expect(radioCard).toBeTruthy();
+    await user.click(within(radioCard as HTMLElement).getByRole('radio', { name: /udp/i }));
+    await user.type(
+      within(radioCard as HTMLElement).getByLabelText(/device address/i),
+      '192.168.1.50',
+    );
+    await user.click(within(radioCard as HTMLElement).getByRole('button', { name: 'Connect' }));
+
+    expect(screen.getByText(/MeshCom uses ham-band LoRa/)).toBeInTheDocument();
+    resolveConnect();
+    await waitFor(() => {
+      expect(onConnect).toHaveBeenCalled();
+    });
+  });
+});

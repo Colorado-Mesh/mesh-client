@@ -2144,8 +2144,11 @@
       "duplicatesPrimaryWarning": "Bu aynı zamanda birincil MQTT aracınızdır, dolayısıyla paketler iki kez yayınlanır.",
       "saveFailed": "Aracı ayarları kaydedilemedi. Depolama alanını kontrol edip tekrar deneyin.",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "{{name}} bağlanılamadı: {{reason}}"
-    }
+      "connectFailed": "{{name}} bağlanılamadı: {{reason}}",
+      "editSettingsFor": "Düzenle {{name}} ayarları",
+      "roleChat": "Sohbet"
+    },
+    "mqttBrokerSettings": "Broker ayarları"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Üyeler yüklenemedi: {{message}}",
@@ -3282,7 +3285,8 @@
         "timedOutBlankGuest": "Odaya giriş zaman aşımına uğradı. Boş konuk parolası için Salt okunur devam et seçeneğini kullanın veya konuk parolası \"merhaba\"yı deneyin.",
         "timedOutDefaultGuest": "Odaya giriş zaman aşımına uğradı. Bu sunucunun konuk parolası yoksa Oturum Açma yerine Salt okunura devam et seçeneğini kullanın.",
         "timedOut": "Odaya giriş zaman aşımına uğradı. Oda kapsama alanı dışında olabilir veya yanıt vermiyor olabilir.",
-        "failed": "Oda girişi başarısız oldu"
+        "failed": "Oda girişi başarısız oldu",
+        "keyMismatch": "Saved oda girişi gönderilmemek için gönderildi: bu odanın şifreleme anahtarı artık kaydedilen şifreyi uyuşmuyor. Yeniden bağlamak için bir kez manuel olarak oturum açın."
       },
       "roomLogout": {
         "timedOut": "Odadan çıkış zaman aşımına uğradı. Oda kapsama alanı dışında olabilir veya yanıt vermiyor olabilir.",
@@ -6413,7 +6417,9 @@
     "removeFromRoomsHint": "Oturum açma durumunu temizleyin ve bu odayı Ağ → Oda sunucuları bölümüne geri taşıyın",
     "removeFromRoomsConfirmTitle": "Sohbet Odalarından kaldırılsın mı?",
     "removeFromRoomsConfirmMessage": "Gerekirse oturumu kapatır, kaydedilen parolayı unutur, bu oda için favorileri ve okuma durumunu temizler ve Odayı Ağ → Oda sunucuları bölümüne geri döndürür. Yerel gönderi geçmişi saklanır.",
-    "removeFromRoomsFailed": "Sohbet Odaları'ndan oda kaldırılamadı."
+    "removeFromRoomsFailed": "Sohbet Odaları'ndan oda kaldırılamadı.",
+    "loginWithSavedPassword": "Kaydedin parola ile giriş yapın",
+    "loginWithSavedPasswordHint": "Bu oda için kaydedilen misafir şifreyi kullanır"
   },
   "securityPanel": {
     "keyRegenRequested": "Anahtarın yenilenmesi talep edildi. Cihaz yeni anahtarlar oluşturacaktır.",

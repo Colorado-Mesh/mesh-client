@@ -419,6 +419,8 @@ export const connectionSurface: SettingsSearchSurface = {
       'feed list status/action labels and accessible names of the indexed feed editor',
     'connectionPanel.mqttFeeds.*':
       'publish-only feed list status/action labels and editor fields under the indexed feeds section',
+    'connectionPanel.mqttBrokerSettings':
+      'title of the selected-broker settings editor, not a control',
     'connectionPanel.wsRequired': 'suffix note on the indexed WebSocket toggle',
     'connectionPanel.windowsMdnsNote': 'Windows note under the indexed device address',
     'mqttProfiles.noneSelected': 'option label of the indexed saved-profile select',

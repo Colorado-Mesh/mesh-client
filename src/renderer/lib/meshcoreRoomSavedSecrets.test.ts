@@ -158,18 +158,42 @@ describe('meshcoreRoomSavedSecrets', () => {
   });
 
   it('saves a session guest password into an admin-only record', async () => {
-    await setMeshcoreRoomCredential(0x18, { adminPassword: 'ops' });
+    await setMeshcoreRoomCredential(0x18, {
+      adminPassword: 'ops',
+      publicKeyHex: 'ab'.repeat(32),
+    });
     meshcoreApplyRoomSession(0x18, {
       guestPassword: 'hello',
       adminPassword: '',
       role: 'readwrite',
+      publicKeyHex: 'ab'.repeat(32),
     });
     expect(await saveMeshcoreRoomSessionPasswordIfUnsaved(0x18)).toBe(true);
     expect(getMeshcoreRoomCredential(0x18)).toEqual({
       guestPassword: 'hello',
       adminPassword: 'ops',
+      publicKeyHex: 'ab'.repeat(32),
     });
     meshcoreClearRoomSession(0x18);
+  });
+
+  it('drops an inherited admin password bound to a different room key', async () => {
+    await setMeshcoreRoomCredential(0x19, {
+      adminPassword: 'ops',
+      publicKeyHex: '11'.repeat(32),
+    });
+    meshcoreApplyRoomSession(0x19, {
+      guestPassword: 'hello',
+      adminPassword: '',
+      role: 'readwrite',
+      publicKeyHex: 'ab'.repeat(32),
+    });
+    expect(await saveMeshcoreRoomSessionPasswordIfUnsaved(0x19)).toBe(true);
+    expect(getMeshcoreRoomCredential(0x19)).toEqual({
+      guestPassword: 'hello',
+      publicKeyHex: 'ab'.repeat(32),
+    });
+    meshcoreClearRoomSession(0x19);
   });
 
   it('remembered login keeps a saved admin password when no new admin password is supplied', () => {
@@ -182,6 +206,10 @@ describe('meshcoreRoomSavedSecrets', () => {
       adminPassword: 'new-admin',
     });
     expect(meshcoreRoomRememberedCredential('', '', undefined)).toEqual({ guestPassword: '' });
+    expect(meshcoreRoomRememberedCredential('hello', '', undefined, 'ab'.repeat(32))).toEqual({
+      guestPassword: 'hello',
+      publicKeyHex: 'ab'.repeat(32),
+    });
   });
 
   it('does not save when no session guest password is available', async () => {

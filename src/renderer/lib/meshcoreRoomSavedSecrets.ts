@@ -1,4 +1,7 @@
+import { bytesToHex } from '@/shared/hexBytes';
+
 import { errLikeToLogString } from './errLikeToLogString';
+import { getMeshcorePubKey } from './meshcore/meshcorePubKeyRegistry';
 import {
   clearMeshcoreRoomAutoLoginFailure,
   setMeshcoreRoomAutoLoginFailure,
@@ -41,12 +44,14 @@ export function meshcoreRoomRememberedCredential(
   guestPassword: string,
   suppliedAdminPassword: string,
   existingAdminPassword: string | undefined,
-): { guestPassword: string; adminPassword?: string } {
+  publicKeyHex?: string,
+): { guestPassword: string; adminPassword?: string; publicKeyHex?: string } {
   const adminPassword =
     suppliedAdminPassword.length > 0 ? suppliedAdminPassword : (existingAdminPassword ?? '');
   return {
     guestPassword,
     ...(adminPassword.length > 0 ? { adminPassword } : {}),
+    ...(publicKeyHex ? { publicKeyHex } : {}),
   };
 }
 
@@ -72,10 +77,20 @@ export async function saveMeshcoreRoomSessionPasswordIfUnsaved(nodeId: number): 
   const session = meshcoreGetRoomSession(nodeId);
   if (!session) return false;
   const existing = getMeshcoreRoomCredential(nodeId);
-  const adminPassword = existing?.adminPassword || session.adminPassword;
+  // Prefer the key that actually authenticated this session; fall back to the live registry.
+  const publicKey = getMeshcorePubKey(nodeId);
+  const publicKeyHex =
+    session.publicKeyHex ?? (publicKey ? bytesToHex(publicKey).toLowerCase() : undefined);
+  // Carry an inherited admin password only when it is bound to this same room key.
+  const inheritedAdmin =
+    existing?.adminPassword && publicKeyHex != null && existing.publicKeyHex === publicKeyHex
+      ? existing.adminPassword
+      : undefined;
+  const adminPassword = session.adminPassword || inheritedAdmin || '';
   await setMeshcoreRoomCredential(nodeId, {
     guestPassword: session.guestPassword,
     ...(adminPassword.length > 0 ? { adminPassword } : {}),
+    ...(publicKeyHex ? { publicKeyHex } : {}),
   });
   return true;
 }

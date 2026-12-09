@@ -2144,8 +2144,11 @@
       "duplicatesPrimaryWarning": "这也是您的主要 MQTT 代理，因此数据包将被发布两次。",
       "saveFailed": "无法保存代理设置。检查存储空间并重试。",
       "brokerError": "{{name}}：{{reason}}",
-      "connectFailed": "无法连接 {{name}}：{{reason}}"
-    }
+      "connectFailed": "无法连接 {{name}}：{{reason}}",
+      "editSettingsFor": "编辑 {{name}} 设置",
+      "roleChat": "聊天"
+    },
+    "mqttBrokerSettings": "代理设置"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "无法加载会员： {{message}}",
@@ -3282,7 +3285,8 @@
         "timedOutBlankGuest": "房间登录超时。对空白访客密码使用“继续只读”，或尝试访客密码“hello”。",
         "timedOutDefaultGuest": "房间登录超时。如果该服务器没有访客密码，请使用“继续只读”而不是“登录”。",
         "timedOut": "房间登录超时。房间可能超出范围或没有响应。",
-        "failed": "房间登录失败"
+        "failed": "房间登录失败",
+        "keyMismatch": "未发送已保存的房间登录:此房间的加密密钥不再与已保存的密码匹配。手动登录一次以重新连接它。"
       },
       "roomLogout": {
         "timedOut": "房间注销超时。房间可能超出范围或没有响应。",
@@ -6413,7 +6417,9 @@
     "removeFromRoomsHint": "清除登录状态，并将此房间移回“网络” → “房间服务器”",
     "removeFromRoomsConfirmTitle": "从聊天室中移除？",
     "removeFromRoomsConfirmMessage": "如果需要，将注销，忘记已保存的密码，清除此房间的收藏夹和已读状态，并将其返回到“网络” → “房间服务器”。本地帖子历史记录将保留。",
-    "removeFromRoomsFailed": "无法从聊天室中移除房间。"
+    "removeFromRoomsFailed": "无法从聊天室中移除房间。",
+    "loginWithSavedPassword": "使用保存的密码登录",
+    "loginWithSavedPasswordHint": "使用此房间保存的访客密码"
   },
   "securityPanel": {
     "keyRegenRequested": "已请求密钥重新生成。设备将生成新密钥。",

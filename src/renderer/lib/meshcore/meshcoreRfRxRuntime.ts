@@ -62,6 +62,7 @@ import { getMeshtasticConnectedMyNodeNum } from '../meshtasticConnectedNodeRef';
 import { perfSpanSync } from '../perfTrace';
 import type { DomainEvent } from '../protocols/Protocol';
 import { MAX_RAW_PACKET_LOG_ENTRIES } from '../rawPacketLogConstants';
+import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from '../sessionMemoryCaps';
 import { getStoredMeshProtocol } from '../storedMeshProtocol';
 import { meshNodeToNodeRecord } from '../storeRecordAdapters';
 import { MESHCORE_RAW_SELF_FLOOD_ADVERT_COALESCE_MS } from '../timeConstants';
@@ -148,7 +149,7 @@ function persistMeshcoreContactRfTransport(
 ): void {
   const key = `${identityId}|${transportCodes[0]}:${transportCodes[1]}`;
   if (lastPersistedRfTransportByNodeId.get(nodeId) === key) return;
-  lastPersistedRfTransportByNodeId.set(nodeId, key);
+  setWithMaxSize(lastPersistedRfTransportByNodeId, nodeId, key, MAX_MESH_ENTITY_CAP);
   void window.electronAPI.db
     .updateMeshcoreContactRfTransport(identityId, nodeId, transportCodes[0], transportCodes[1])
     .catch((e: unknown) => {
@@ -194,7 +195,7 @@ function persistMeshcoreRfHopHistory(
 ): void {
   const last = lastHopHistoryWriteByNode.get(nodeId) ?? 0;
   if (now - last < MESHCORE_HOP_HISTORY_MIN_INTERVAL_MS) return;
-  lastHopHistoryWriteByNode.set(nodeId, now);
+  setWithMaxSize(lastHopHistoryWriteByNode, nodeId, now, MAX_MESH_ENTITY_CAP);
   void useDiagnosticsStore
     .getState()
     .saveMeshcoreHopHistory(nodeId, now, hopsAway, snr, rssi)
@@ -205,7 +206,30 @@ function persistMeshcoreRfHopHistory(
     });
 }
 
-/** Test-only: clear hop-history throttle map. */
+/** Drop per-node RF throttle entries when a contact is deleted. */
+export function forgetMeshcoreRfThrottleCaches(nodeId: number): void {
+  lastPersistedRfTransportByNodeId.delete(nodeId);
+  lastHopHistoryWriteByNode.delete(nodeId);
+}
+
+export function resetMeshcoreRfThrottleCaches(): void {
+  lastPersistedRfTransportByNodeId.clear();
+  lastHopHistoryWriteByNode.clear();
+}
+
+export function meshcoreRfThrottleCacheSizes(): { transport: number; hopThrottle: number } {
+  return {
+    transport: lastPersistedRfTransportByNodeId.size,
+    hopThrottle: lastHopHistoryWriteByNode.size,
+  };
+}
+
+/** @internal Test helper: seed both throttle maps for one node. */
+export function seedMeshcoreRfThrottleCachesForTests(nodeId: number, at = 1): void {
+  lastPersistedRfTransportByNodeId.set(nodeId, 'test|1:2');
+  lastHopHistoryWriteByNode.set(nodeId, at);
+}
+
 function updateKnownMeshtasticSenderNode(
   senderId: number,
   now: number,

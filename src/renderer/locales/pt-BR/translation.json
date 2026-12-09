@@ -2144,8 +2144,11 @@
       "duplicatesPrimaryWarning": "Este também é seu corretor MQTT principal, portanto os pacotes seriam publicados duas vezes.",
       "saveFailed": "Não foi possível salvar as configurações do corretor. Verifique o espaço de armazenamento e tente novamente.",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "Não foi possível conectar {{name}}: {{reason}}"
-    }
+      "connectFailed": "Não foi possível conectar {{name}}: {{reason}}",
+      "editSettingsFor": "Editar {{name}} configurações",
+      "roleChat": "Bate-papo"
+    },
+    "mqttBrokerSettings": "Configurações do corretor"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Falha ao carregar membros: {{message}}",
@@ -3282,7 +3285,8 @@
         "timedOutBlankGuest": "O login da sala expirou. Use Continuar somente leitura para senha de convidado em branco ou tente a senha de convidado \"olá\".",
         "timedOutDefaultGuest": "O login da sala expirou. Se este servidor não tiver senha de convidado, use Continuar somente leitura em vez de Login.",
         "timedOut": "O login da sala expirou. A sala pode estar fora de alcance ou não responder.",
-        "failed": "Falha no login da sala"
+        "failed": "Falha no login da sala",
+        "keyMismatch": "O login salvo da sala não foi enviado: a chave de criptografia desta sala não corresponde mais à senha salva. Faça login manualmente uma vez para re-vincular."
       },
       "roomLogout": {
         "timedOut": "O logout da sala expirou. A sala pode estar fora de alcance ou não responder.",
@@ -6413,7 +6417,8 @@
     "removeFromRoomsHint": "Limpar o estado de login e mover esta sala de volta para Rede → Servidores da sala",
     "removeFromRoomsConfirmTitle": "Remover das salas de chat?",
     "removeFromRoomsConfirmMessage": "Encerra a sessão, se necessário, esquece a senha salva, limpa os favoritos e o estado de leitura desta sala e a retorna para Rede → Servidores da sala. O histórico de posts locais é mantido.",
-    "removeFromRoomsFailed": "Não foi possível remover a sala das Salas de Chat."
+    "removeFromRoomsFailed": "Não foi possível remover a sala das Salas de Chat.",
+    "loginWithSavedPassword": "Faça login com senha salva"
   },
   "securityPanel": {
     "keyRegenRequested": "Regeneração de chave solicitada. O dispositivo gerará novas chaves.",

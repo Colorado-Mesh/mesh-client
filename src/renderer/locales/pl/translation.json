@@ -2188,8 +2188,11 @@
       "duplicatesPrimaryWarning": "Jest to także Twój główny broker MQTT, więc pakiety będą publikowane dwukrotnie.",
       "saveFailed": "Nie można zapisać ustawień brokera. Sprawdź miejsce na dysku i spróbuj ponownie.",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "Nie można połączyć {{name}}: {{reason}}"
-    }
+      "connectFailed": "Nie można połączyć {{name}}: {{reason}}",
+      "editSettingsFor": "Etykuj ustawienia {{name}}",
+      "roleChat": "Czat"
+    },
+    "mqttBrokerSettings": "Ustawienia brokerska"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nie udało się załadować członków: {{message}}",
@@ -3340,7 +3343,8 @@
         "timedOutBlankGuest": "Upłynął limit czasu logowania do pokoju. W przypadku pustego hasła gościa użyj opcji Kontynuuj tylko do odczytu lub użyj hasła gościa „witaj”.",
         "timedOutDefaultGuest": "Upłynął limit czasu logowania do pokoju. Jeśli ten serwer nie ma hasła gościa, użyj opcji Kontynuuj tylko do odczytu zamiast opcji Zaloguj.",
         "timedOut": "Upłynął limit czasu logowania do pokoju. Pokój może być poza zasięgiem lub nie odpowiadać.",
-        "failed": "Logowanie do pokoju nie powiodło się"
+        "failed": "Logowanie do pokoju nie powiodło się",
+        "keyMismatch": "Zapisane logowanie do pokoju nie zostało wysłane: klucz szyfrowania tego pokoju nie pasuje już do zapisanego hasła. Zaloguj się ręcznie raz, aby ponownie go połączyć."
       },
       "roomLogout": {
         "timedOut": "Upłynął limit czasu wylogowania z pokoju. Pokój może być poza zasięgiem lub nie odpowiadać.",
@@ -6501,7 +6505,9 @@
     "removeFromRoomsHint": "Wyczyść stan logowania i przenieś ten pokój z powrotem do sekcji Sieć → Serwery pokojów.",
     "removeFromRoomsConfirmTitle": "Usunąć z czatów?",
     "removeFromRoomsConfirmMessage": "W razie potrzeby wylogowuje się, zapomina zapisane hasło, usuwa ulubione i status przeczytania dla tego pokoju oraz przywraca go do pozycji Sieć → Serwery pokoi. Lokalna historia postów jest zachowywana.",
-    "removeFromRoomsFailed": "Nie udało się usunąć pokoju z listy pokoi czatu."
+    "removeFromRoomsFailed": "Nie udało się usunąć pokoju z listy pokoi czatu.",
+    "loginWithSavedPassword": "Zaloguj się za pomocą zapisanego hasła",
+    "loginWithSavedPasswordHint": "Używa hasła gościa zapisanego dla tego pokoju"
   },
   "securityPanel": {
     "keyRegenRequested": "Wymagana regeneracja kluczy. Urządzenie wygeneruje nowe klucze.",

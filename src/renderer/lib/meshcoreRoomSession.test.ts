@@ -38,11 +38,18 @@ vi.mock('./meshcoreRoomLogoutRpc', () => ({
   runMeshcoreRoomLogout: vi.fn(),
 }));
 
+import {
+  MESHCORE_RADIO_ERR_NOT_FOUND,
+  MESHCORE_RADIO_ERR_TABLE_FULL,
+  MeshcoreRadioRejectedError,
+} from './meshcoreRadioErr';
 import { MESHCORE_ROOM_LOGIN_REJECTED_MESSAGE, runMeshcoreRoomLogin } from './meshcoreRoomLoginRpc';
 import { runMeshcoreRoomLogout } from './meshcoreRoomLogoutRpc';
 
 const mockRunMeshcoreRoomLogin = vi.mocked(runMeshcoreRoomLogin);
 const mockRunMeshcoreRoomLogout = vi.mocked(runMeshcoreRoomLogout);
+/** `new Uint8Array(32)` used by these tests. */
+const ZERO_PUBKEY_HEX = '00'.repeat(32);
 
 describe('meshcoreRoomSession', () => {
   afterEach(() => {
@@ -340,6 +347,92 @@ describe('meshcoreRoomSession', () => {
     expect(meshcoreIsRoomLoggedIn(42)).toBe(true);
   });
 
+  it('restores a missing radio contact once, then retries login', async () => {
+    meshcoreClearAllRoomSessions();
+    mockRunMeshcoreRoomLogin
+      .mockRejectedValueOnce(
+        new MeshcoreRadioRejectedError('radio rejected room login', MESHCORE_RADIO_ERR_NOT_FOUND),
+      )
+      .mockResolvedValueOnce({ permissions: 2 });
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      once: vi.fn(),
+      sendToRadioFrame: vi.fn(),
+    };
+    const pubKey = new Uint8Array(32);
+    const restoreRadioContact = vi.fn().mockResolvedValue(undefined);
+
+    await meshcoreRoomLogin(conn, 42, pubKey, 'hello', {
+      guestPassword: 'hello',
+      adminPassword: '',
+      restoreRadioContact,
+    });
+
+    expect(restoreRadioContact).toHaveBeenCalledTimes(1);
+    expect(mockRunMeshcoreRoomLogin).toHaveBeenCalledTimes(2);
+    expect(meshcoreIsRoomLoggedIn(42)).toBe(true);
+  });
+
+  it('does not restore a contact on a wrong-password rejection', async () => {
+    vi.useFakeTimers();
+    meshcoreClearAllRoomSessions();
+    mockRunMeshcoreRoomLogin.mockRejectedValue(new Error(MESHCORE_ROOM_LOGIN_REJECTED_MESSAGE));
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      once: vi.fn(),
+      sendToRadioFrame: vi.fn(),
+    };
+    const pubKey = new Uint8Array(32);
+    const restoreRadioContact = vi.fn();
+    const settled = meshcoreRoomLogin(conn, 42, pubKey, 'hello', {
+      guestPassword: 'hello',
+      adminPassword: '',
+      restoreRadioContact,
+    }).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    const err = await settled;
+
+    expect(err).toBeInstanceOf(Error);
+    expect(restoreRadioContact).not.toHaveBeenCalled();
+    expect(mockRunMeshcoreRoomLogin).toHaveBeenCalledTimes(2);
+  });
+
+  it('surfaces a table-full restore failure without retrying SendLogin', async () => {
+    meshcoreClearAllRoomSessions();
+    mockRunMeshcoreRoomLogin.mockRejectedValue(
+      new MeshcoreRadioRejectedError('radio rejected room login', MESHCORE_RADIO_ERR_NOT_FOUND),
+    );
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      once: vi.fn(),
+      sendToRadioFrame: vi.fn(),
+    };
+    const pubKey = new Uint8Array(32);
+    const restoreRadioContact = vi.fn().mockRejectedValue(
+      new Error('add failed', {
+        cause: new MeshcoreRadioRejectedError('table full', MESHCORE_RADIO_ERR_TABLE_FULL),
+      }),
+    );
+
+    await expect(
+      meshcoreRoomLogin(conn, 42, pubKey, 'hello', {
+        guestPassword: 'hello',
+        adminPassword: '',
+        restoreRadioContact,
+      }),
+    ).rejects.toThrow(/radioContactTableFull/);
+
+    expect(restoreRadioContact).toHaveBeenCalledTimes(1);
+    expect(mockRunMeshcoreRoomLogin).toHaveBeenCalledTimes(1);
+  });
+
   it('aborts during retry backoff without waiting for the delay', async () => {
     vi.useFakeTimers();
     meshcoreClearAllRoomSessions();
@@ -443,7 +536,11 @@ describe('meshcoreRoomSession', () => {
     const { clearAllRoomEphemeralAdminPasswords } = await import('./meshcoreInfraAdminSecrets');
     clearAllRoomEphemeralAdminPasswords();
     localStorage.clear();
-    await setMeshcoreRoomCredential(42, { guestPassword: 'hello', adminPassword: 'ops-admin' });
+    await setMeshcoreRoomCredential(42, {
+      guestPassword: 'hello',
+      adminPassword: 'ops-admin',
+      publicKeyHex: ZERO_PUBKEY_HEX,
+    });
     mockRunMeshcoreRoomLogin.mockResolvedValue({ permissions: 3 });
     const conn = {
       on: vi.fn(),
@@ -464,6 +561,33 @@ describe('meshcoreRoomSession', () => {
       signal: expect.any(AbortSignal),
     });
     expect(meshcoreGetRoomSession(42)?.role).toBe('admin');
+  });
+
+  it('tryRelogin admin ignores a saved admin bound to another room key', async () => {
+    meshcoreClearAllRoomSessions();
+    const { setMeshcoreRoomCredential } = await import('./meshcoreRoomCredentialStorage');
+    const { clearAllRoomEphemeralAdminPasswords } = await import('./meshcoreInfraAdminSecrets');
+    clearAllRoomEphemeralAdminPasswords();
+    localStorage.clear();
+    await setMeshcoreRoomCredential(42, {
+      guestPassword: 'hello',
+      adminPassword: 'ops-admin',
+      publicKeyHex: '11'.repeat(32),
+    });
+    meshcoreApplyRoomSession(42, {
+      guestPassword: 'hello',
+      adminPassword: '',
+      role: 'readwrite',
+    });
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      once: vi.fn(),
+      sendToRadioFrame: vi.fn(),
+    };
+    const ok = await meshcoreRoomTryRelogin(conn, 42, new Uint8Array(32), 'admin');
+    expect(ok).toBe(false);
+    expect(mockRunMeshcoreRoomLogin).not.toHaveBeenCalled();
   });
 
   it('tryRelogin admin returns false for guest-only session without admin password', async () => {
@@ -494,7 +618,10 @@ describe('meshcoreRoomSession', () => {
     const { resetSecureSecretCacheForTests } = await import('./secureSecretStorage');
     localStorage.clear();
     resetSecureSecretCacheForTests();
-    await setMeshcoreRoomCredential(42, { guestPassword: 'saved-guest' });
+    await setMeshcoreRoomCredential(42, {
+      guestPassword: 'saved-guest',
+      publicKeyHex: ZERO_PUBKEY_HEX,
+    });
     mockRunMeshcoreRoomLogin.mockResolvedValue({ permissions: 2 });
     const conn = {
       on: vi.fn(),
@@ -510,6 +637,66 @@ describe('meshcoreRoomSession', () => {
       signal: expect.any(AbortSignal),
     });
     expect(meshcoreRoomCanPost(42)).toBe(true);
+  });
+
+  it('tryEnsureCanPost fails closed when the saved credential is bound to another room key', async () => {
+    meshcoreClearAllRoomSessions();
+    const { setMeshcoreRoomCredential } = await import('./meshcoreRoomCredentialStorage');
+    const { resetSecureSecretCacheForTests } = await import('./secureSecretStorage');
+    localStorage.clear();
+    resetSecureSecretCacheForTests();
+    await setMeshcoreRoomCredential(42, {
+      guestPassword: 'saved-guest',
+      publicKeyHex: '11'.repeat(32),
+    });
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      once: vi.fn(),
+      sendToRadioFrame: vi.fn(),
+    };
+    const ok = await meshcoreRoomTryEnsureCanPost(conn, 42, new Uint8Array(32));
+    expect(ok).toBe(false);
+    expect(mockRunMeshcoreRoomLogin).not.toHaveBeenCalled();
+  });
+
+  it('tryEnsureCanPost fails closed for an unbound legacy saved credential', async () => {
+    meshcoreClearAllRoomSessions();
+    const { setMeshcoreRoomCredential } = await import('./meshcoreRoomCredentialStorage');
+    const { resetSecureSecretCacheForTests } = await import('./secureSecretStorage');
+    localStorage.clear();
+    resetSecureSecretCacheForTests();
+    await setMeshcoreRoomCredential(42, { guestPassword: 'saved-guest' });
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      once: vi.fn(),
+      sendToRadioFrame: vi.fn(),
+    };
+    const ok = await meshcoreRoomTryEnsureCanPost(conn, 42, new Uint8Array(32));
+    expect(ok).toBe(false);
+    expect(mockRunMeshcoreRoomLogin).not.toHaveBeenCalled();
+  });
+
+  it('tryEnsureCanPost drops a session whose room key no longer matches', async () => {
+    meshcoreClearAllRoomSessions();
+    localStorage.clear();
+    meshcoreApplyRoomSession(42, {
+      guestPassword: 'same-secret',
+      adminPassword: '',
+      role: 'readwrite',
+      publicKeyHex: '11'.repeat(32),
+    });
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      once: vi.fn(),
+      sendToRadioFrame: vi.fn(),
+    };
+    const ok = await meshcoreRoomTryEnsureCanPost(conn, 42, new Uint8Array(32));
+    expect(ok).toBe(false);
+    expect(meshcoreGetRoomSession(42)).toBeUndefined();
+    expect(mockRunMeshcoreRoomLogin).not.toHaveBeenCalled();
   });
 
   it('tryEnsureCanPost returns false with neither session nor credential', async () => {
@@ -562,7 +749,10 @@ describe('meshcoreRoomSession', () => {
     const { resetSecureSecretCacheForTests } = await import('./secureSecretStorage');
     localStorage.clear();
     resetSecureSecretCacheForTests();
-    await setMeshcoreRoomCredential(42, { guestPassword: 'saved-other' });
+    await setMeshcoreRoomCredential(42, {
+      guestPassword: 'saved-other',
+      publicKeyHex: ZERO_PUBKEY_HEX,
+    });
     meshcoreApplyRoomSession(42, {
       guestPassword: 'stale-session',
       adminPassword: '',
@@ -590,7 +780,10 @@ describe('meshcoreRoomSession', () => {
     const { resetSecureSecretCacheForTests } = await import('./secureSecretStorage');
     localStorage.clear();
     resetSecureSecretCacheForTests();
-    await setMeshcoreRoomCredential(42, { guestPassword: 'same-secret' });
+    await setMeshcoreRoomCredential(42, {
+      guestPassword: 'same-secret',
+      publicKeyHex: ZERO_PUBKEY_HEX,
+    });
     meshcoreApplyRoomSession(42, {
       guestPassword: 'same-secret',
       adminPassword: '',
@@ -755,7 +948,11 @@ describe('meshcoreRoomSession', () => {
     const { clearAllRoomEphemeralAdminPasswords } = await import('./meshcoreInfraAdminSecrets');
     clearAllRoomEphemeralAdminPasswords();
     localStorage.clear();
-    await setMeshcoreRoomCredential(55, { guestPassword: '', adminPassword: 'saved-admin' });
+    await setMeshcoreRoomCredential(55, {
+      guestPassword: '',
+      adminPassword: 'saved-admin',
+      publicKeyHex: ZERO_PUBKEY_HEX,
+    });
     mockRunMeshcoreRoomLogin.mockResolvedValue({ permissions: 3 });
     const conn = {
       on: vi.fn(),
@@ -769,13 +966,37 @@ describe('meshcoreRoomSession', () => {
     expect(meshcoreGetRoomSession(55)?.role).toBe('admin');
   });
 
+  it('meshcoreRoomTryAdminLogin ignores a saved admin bound to another room key', async () => {
+    meshcoreClearAllRoomSessions();
+    const { setMeshcoreRoomCredential } = await import('./meshcoreRoomCredentialStorage');
+    const { clearAllRoomEphemeralAdminPasswords } = await import('./meshcoreInfraAdminSecrets');
+    clearAllRoomEphemeralAdminPasswords();
+    localStorage.clear();
+    await setMeshcoreRoomCredential(57, {
+      adminPassword: 'saved-admin',
+      publicKeyHex: '11'.repeat(32),
+    });
+    mockRunMeshcoreRoomLogin.mockResolvedValue({ permissions: 3 });
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      once: vi.fn(),
+      sendToRadioFrame: vi.fn(),
+    };
+    await meshcoreRoomTryAdminLogin(conn, 57, new Uint8Array(32));
+    expect(mockRunMeshcoreRoomLogin).not.toHaveBeenCalled();
+  });
+
   it('meshcoreRoomTryAdminLogin passes hopsAway into room login RPC opts', async () => {
     meshcoreClearAllRoomSessions();
     const { setMeshcoreRoomCredential } = await import('./meshcoreRoomCredentialStorage');
     const { clearAllRoomEphemeralAdminPasswords } = await import('./meshcoreInfraAdminSecrets');
     clearAllRoomEphemeralAdminPasswords();
     localStorage.clear();
-    await setMeshcoreRoomCredential(56, { adminPassword: 'saved-admin' });
+    await setMeshcoreRoomCredential(56, {
+      adminPassword: 'saved-admin',
+      publicKeyHex: ZERO_PUBKEY_HEX,
+    });
     mockRunMeshcoreRoomLogin.mockResolvedValue({ permissions: 3 });
     const conn = {
       on: vi.fn(),
@@ -796,7 +1017,10 @@ describe('meshcoreRoomSession', () => {
     meshcoreClearAllRoomSessions();
     mockRunMeshcoreRoomLogin.mockResolvedValue({ permissions: 3 });
     const { setMeshcoreRoomCredential } = await import('./meshcoreRoomCredentialStorage');
-    await setMeshcoreRoomCredential(66, { adminPassword: 'admin' });
+    await setMeshcoreRoomCredential(66, {
+      adminPassword: 'admin',
+      publicKeyHex: ZERO_PUBKEY_HEX,
+    });
     const conn = {
       on: vi.fn(),
       off: vi.fn(),
@@ -812,7 +1036,10 @@ describe('meshcoreRoomSession', () => {
     meshcoreClearAllRoomSessions();
     mockRunMeshcoreRoomLogin.mockResolvedValue({ permissions: 3 });
     const { setMeshcoreRoomCredential } = await import('./meshcoreRoomCredentialStorage');
-    await setMeshcoreRoomCredential(68, { adminPassword: 'admin' });
+    await setMeshcoreRoomCredential(68, {
+      adminPassword: 'admin',
+      publicKeyHex: ZERO_PUBKEY_HEX,
+    });
     const conn = {
       on: vi.fn(),
       off: vi.fn(),

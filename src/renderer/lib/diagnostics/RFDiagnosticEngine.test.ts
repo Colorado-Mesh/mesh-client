@@ -5,6 +5,7 @@ import {
   detectCuSpike,
   diagnoseConnectedNode,
   diagnoseOtherNode,
+  forgetCuSpikeCooldown,
   resetCuSpikeCooldown,
   supportsNodeRfDiagnosticFindings,
 } from './RFDiagnosticEngine';
@@ -165,6 +166,18 @@ describe('detectCuSpike cooldown', () => {
     expect(first).not.toBeNull();
     const second = detectCuSpike(50, stats, undefined);
     expect(second).not.toBeNull();
+  });
+
+  it('forgetCuSpikeCooldown re-allows a spike for that node only', () => {
+    const stats = { average: 10, sampleCount: 20, spanMs: 60 * 60 * 1000 };
+    detectCuSpike(50, stats, 42);
+    expect(detectCuSpike(50, stats, 42)).toBeNull();
+
+    forgetCuSpikeCooldown(42);
+    expect(detectCuSpike(50, stats, 42)).not.toBeNull();
+    // A different node still gets its own fresh cooldown entry.
+    detectCuSpike(50, stats, 99);
+    expect(detectCuSpike(50, stats, 99)).toBeNull();
   });
 });
 

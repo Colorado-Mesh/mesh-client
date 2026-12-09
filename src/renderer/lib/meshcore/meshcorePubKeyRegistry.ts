@@ -1,4 +1,7 @@
+import { bytesToHex } from '@/shared/hexBytes';
+
 import { pubKeyPrefixHex } from '../meshcoreUtils';
+import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from '../sessionMemoryCaps';
 
 const pubKeyByNodeId = new Map<number, Uint8Array>();
 const pubKeyPrefixByHex = new Map<string, number>();
@@ -13,7 +16,20 @@ export function setMeshcorePubKeyRegistryRefSync(fn: MeshcorePubKeyRegistryRefSy
 }
 
 function storePubKey(nodeId: number, publicKey: Uint8Array): void {
-  pubKeyByNodeId.set(nodeId, publicKey);
+  const existingKey = pubKeyByNodeId.get(nodeId);
+  if (
+    existingKey &&
+    bytesToHex(existingKey).toLowerCase() !== bytesToHex(publicKey).toLowerCase()
+  ) {
+    // Node ids are folded (XOR) from the 32-byte key: a different key with the same id is a
+    // collision. Keep the first key so a live advert cannot swap the key used for room login.
+    // A full contact sync uses replaceMeshcorePubKeyRegistry() when the radio's list changes.
+    console.warn(
+      `mcL1598 [meshcorePubKeyRegistry] folded node id collision node=0x${nodeId.toString(16)} — keeping first key`,
+    );
+    return;
+  }
+  setWithMaxSize(pubKeyByNodeId, nodeId, publicKey, MAX_MESH_ENTITY_CAP);
   const prefixHex = pubKeyPrefixHex(publicKey);
   const existingNodeId = pubKeyPrefixByHex.get(prefixHex);
   if (existingNodeId != null && existingNodeId !== nodeId) {
@@ -23,7 +39,7 @@ function storePubKey(nodeId: number, publicKey: Uint8Array): void {
     );
     return;
   }
-  pubKeyPrefixByHex.set(prefixHex, nodeId);
+  setWithMaxSize(pubKeyPrefixByHex, prefixHex, nodeId, MAX_MESH_ENTITY_CAP);
 }
 
 function notifyRefSync(): void {
@@ -39,6 +55,16 @@ export function registerMeshcorePubKey(nodeId: number, publicKey: Uint8Array): v
 
 export function getMeshcorePubKey(nodeId: number): Uint8Array | undefined {
   return pubKeyByNodeId.get(nodeId);
+}
+
+/** Drop one node's key (contact delete); keeps the prefix map in sync. */
+export function forgetMeshcorePubKey(nodeId: number): void {
+  const publicKey = pubKeyByNodeId.get(nodeId);
+  if (!publicKey) return;
+  pubKeyByNodeId.delete(nodeId);
+  const prefixHex = pubKeyPrefixHex(publicKey);
+  if (pubKeyPrefixByHex.get(prefixHex) === nodeId) pubKeyPrefixByHex.delete(prefixHex);
+  notifyRefSync();
 }
 
 export function resolveMeshcoreNodeIdFromPubKeyPrefix(prefixHex: string): number | undefined {

@@ -1404,6 +1404,39 @@ describe('RoomsPanel', () => {
     });
   });
 
+  it('offers saved-password login for a room with a stored credential', async () => {
+    const room = makeRoom(0x1051, 'Saved Login Room');
+    const nodes = new Map<number, MeshNode>([[room.node_id, room]]);
+    await setMeshcoreRoomCredential(room.node_id, { guestPassword: 'hello' });
+    const onLoginRoomWithSaved = vi.fn().mockResolvedValue(undefined);
+
+    renderRoomsPanel(nodes, {
+      initialRoomTarget: room.node_id,
+      onLoginRoomWithSaved,
+    });
+
+    const button = await screen.findByRole('button', {
+      name: 'roomsPanel.loginWithSavedPassword',
+    });
+    await userEvent.click(button);
+
+    await waitFor(() => {
+      expect(onLoginRoomWithSaved).toHaveBeenCalledWith(room.node_id);
+    });
+  });
+
+  it('hides saved-password login when no credential is stored', () => {
+    const room = makeRoom(0x1052, 'Unsaved Login Room');
+    renderRoomsPanel(new Map<number, MeshNode>([[room.node_id, room]]), {
+      initialRoomTarget: room.node_id,
+      onLoginRoomWithSaved: vi.fn(),
+    });
+
+    expect(
+      screen.queryByRole('button', { name: 'roomsPanel.loginWithSavedPassword' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows red ring on room marker when auto-login failed', () => {
     const room = makeRoom(0x100f, 'Failed Auto Room');
     const nodes = new Map<number, MeshNode>([[room.node_id, room]]);
@@ -1654,7 +1687,11 @@ describe('RoomsPanel', () => {
   it('saves the session guest password when auto-login is enabled on an admin-only record', async () => {
     const room = makeRoom(0x102c2, 'Admin Plus Session Room');
     const nodes = new Map<number, MeshNode>([[room.node_id, room]]);
-    await setMeshcoreRoomCredential(room.node_id, { adminPassword: 'ops' });
+    const roomKeyHex = 'ab'.repeat(32);
+    await setMeshcoreRoomCredential(room.node_id, {
+      adminPassword: 'ops',
+      publicKeyHex: roomKeyHex,
+    });
     mergeAppSetting(
       meshcoreRoomSyncSettingForNode(room.node_id),
       JSON.stringify({ enabled: false, intervalMinutes: 60, autoLoginOnConnect: false }),
@@ -1664,6 +1701,7 @@ describe('RoomsPanel', () => {
       guestPassword: 'hello',
       adminPassword: '',
       role: 'readwrite',
+      publicKeyHex: roomKeyHex,
     });
 
     renderRoomsPanel(nodes, { initialRoomTarget: room.node_id });
@@ -1679,6 +1717,7 @@ describe('RoomsPanel', () => {
     expect(getMeshcoreRoomCredential(room.node_id)).toEqual({
       guestPassword: 'hello',
       adminPassword: 'ops',
+      publicKeyHex: roomKeyHex,
     });
   });
 

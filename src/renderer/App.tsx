@@ -8413,6 +8413,7 @@ function AppContent() {
                                   onSyncRadioChats={meshcorePanelActions.syncRadioChats}
                                   onLoginRoom={meshcorePanelActions.loginRoom}
                                   onLoginAllSaved={meshcorePanelActions.loginAllSavedRooms}
+                                  onLoginRoomWithSaved={meshcorePanelActions.loginRoomWithSaved}
                                   onCancelRoomLogin={meshcorePanelActions.cancelRoomLogin}
                                   onLeaveRoom={meshcorePanelActions.leaveRoom}
                                   onSendRoomPost={meshcorePanelActions.sendRoomPost}

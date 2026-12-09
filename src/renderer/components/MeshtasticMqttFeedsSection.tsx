@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -32,22 +32,11 @@ import {
 import { meshtasticMqttErrorUserHint } from '../lib/meshtasticMqttTlsMigration';
 import type { MQTTSettings, MQTTStatus } from '../lib/types';
 import { useMeshtasticMqttFeedStatusStore } from '../stores/meshtasticMqttFeedStatusStore';
+import { MqttBrokerEditor } from './MqttBrokerEditor';
+import { MqttBrokerRow } from './MqttBrokerRow';
 import { MqttNetworkPresetSelect } from './MqttNetworkPresetSelect';
 import { Button } from './ui/Button';
 import { CHECKBOX_CLASS, INPUT_CLASS } from './ui/formClasses';
-
-function statusDotClass(status: MQTTStatus): string {
-  switch (status) {
-    case 'connected':
-      return 'bg-green-500';
-    case 'connecting':
-      return 'bg-orange-400';
-    case 'error':
-      return 'bg-red-500';
-    default:
-      return 'bg-ink-600';
-  }
-}
 
 /** Topic a feed publishes under (encrypted envelope), for the row summary line. */
 function feedTopicSummary(settings: MQTTSettings): string {
@@ -60,13 +49,19 @@ function feedTopicSummary(settings: MQTTSettings): string {
 export interface MeshtasticMqttFeedsSectionProps {
   /** Primary broker; feeds pointing at it would double-publish, so the row warns. */
   primarySettings: Pick<MQTTSettings, 'server' | 'port'>;
+  /** Primary (chat) broker row rendered first, above the publish-only feeds. */
+  primaryBrokerRow?: ReactNode;
 }
 
 /**
- * Publish-only extra Meshtastic brokers (e.g. Liam's map). Meshtastic-specific by design: the
- * primary broker stays in the main MQTT settings and MeshCore keeps its own analyzer-feed list.
+ * Meshtastic broker list: the primary (chat) broker row followed by publish-only extra
+ * brokers (e.g. Liam's map). Meshtastic-specific by design: the primary broker stays in the
+ * main MQTT settings and MeshCore keeps its own analyzer-feed list.
  */
-export function MeshtasticMqttFeedsSection({ primarySettings }: MeshtasticMqttFeedsSectionProps) {
+export function MeshtasticMqttFeedsSection({
+  primarySettings,
+  primaryBrokerRow,
+}: MeshtasticMqttFeedsSectionProps) {
   const { t } = useTranslation();
   const [feeds, setFeeds] = useState<MeshtasticMqttFeed[]>(() => loadMeshtasticMqttFeeds());
   const feedsRef = useRef(feeds);
@@ -261,168 +256,171 @@ export function MeshtasticMqttFeedsSection({ primarySettings }: MeshtasticMqttFe
   const renderEditor = (feed: MeshtasticMqttFeed) => {
     const idBase = `mt-feed-${feed.id}`;
     return (
-      <div
-        className="border-ink-700 bg-ink-950/40 space-y-3 rounded border p-3"
-        data-testid={`meshtastic-feed-editor-${feed.id}`}
+      <MqttBrokerEditor
+        title={t('connectionPanel.mqttFeeds.editSettingsFor', { name: feedLabel(feed) })}
+        defaultOpen
       >
-        <div className="space-y-1">
-          <label htmlFor={`${idBase}-name`} className="text-muted text-xs">
-            {t('connectionPanel.mqttFeeds.nameLabel')}
-          </label>
-          <input
-            id={`${idBase}-name`}
-            type="text"
-            value={feed.name}
-            maxLength={MESHTASTIC_MQTT_FEED_NAME_MAX_LENGTH}
-            onChange={(e) => {
-              patchFeed(feed.id, { name: e.target.value }, { affectsConnection: false });
-            }}
-            onBlur={(e) => {
-              patchFeed(
-                feed.id,
-                { name: e.currentTarget.value.trim() },
-                { affectsConnection: false },
-              );
-            }}
-            className={INPUT_CLASS}
-          />
-        </div>
-        <div className="space-y-1">
-          <p id={`${idBase}-preset-label`} className="text-muted text-xs">
-            {t('connectionPanel.networkPreset')}
-          </p>
-          <MqttNetworkPresetSelect
-            id={`${idBase}-preset`}
-            labelledById={`${idBase}-preset-label`}
-            value={feed.preset}
-            options={presetOptions}
-            onSelect={(value) => {
-              applyPreset(feed, value as MeshtasticMqttFeedPreset);
-            }}
-          />
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_6rem]">
+        <div data-testid={`meshtastic-feed-editor-${feed.id}`} className="space-y-3">
           <div className="space-y-1">
-            <label htmlFor={`${idBase}-server`} className="text-muted text-xs">
-              {t('connectionPanel.server')}
+            <label htmlFor={`${idBase}-name`} className="text-muted text-xs">
+              {t('connectionPanel.mqttFeeds.nameLabel')}
             </label>
             <input
-              id={`${idBase}-server`}
+              id={`${idBase}-name`}
               type="text"
-              value={feed.settings.server}
-              autoComplete="off"
-              spellCheck={false}
+              value={feed.name}
+              maxLength={MESHTASTIC_MQTT_FEED_NAME_MAX_LENGTH}
               onChange={(e) => {
-                patchSettings(feed, { server: e.target.value });
+                patchFeed(feed.id, { name: e.target.value }, { affectsConnection: false });
+              }}
+              onBlur={(e) => {
+                patchFeed(
+                  feed.id,
+                  { name: e.currentTarget.value.trim() },
+                  { affectsConnection: false },
+                );
               }}
               className={INPUT_CLASS}
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor={`${idBase}-port`} className="text-muted text-xs">
-              {t('connectionPanel.mqttFeeds.portLabel')}
-            </label>
-            <input
-              id={`${idBase}-port`}
-              type="number"
-              min={1}
-              max={65535}
-              value={feed.settings.port}
-              onChange={(e) => {
-                const port = Number.parseInt(e.target.value, 10);
-                if (Number.isInteger(port)) patchSettings(feed, { port });
+            <p id={`${idBase}-preset-label`} className="text-muted text-xs">
+              {t('connectionPanel.networkPreset')}
+            </p>
+            <MqttNetworkPresetSelect
+              id={`${idBase}-preset`}
+              labelledById={`${idBase}-preset-label`}
+              value={feed.preset}
+              options={presetOptions}
+              onSelect={(value) => {
+                applyPreset(feed, value as MeshtasticMqttFeedPreset);
               }}
-              className={INPUT_CLASS}
             />
           </div>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label htmlFor={`${idBase}-username`} className="text-muted text-xs">
-              {t('connectionPanel.username')}
-            </label>
-            <input
-              id={`${idBase}-username`}
-              type="text"
-              value={feed.settings.username ?? ''}
-              autoComplete="off"
-              onChange={(e) => {
-                patchSettings(feed, { username: e.target.value });
-              }}
-              className={INPUT_CLASS}
-            />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_6rem]">
+            <div className="space-y-1">
+              <label htmlFor={`${idBase}-server`} className="text-muted text-xs">
+                {t('connectionPanel.server')}
+              </label>
+              <input
+                id={`${idBase}-server`}
+                type="text"
+                value={feed.settings.server}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => {
+                  patchSettings(feed, { server: e.target.value });
+                }}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor={`${idBase}-port`} className="text-muted text-xs">
+                {t('connectionPanel.mqttFeeds.portLabel')}
+              </label>
+              <input
+                id={`${idBase}-port`}
+                type="number"
+                min={1}
+                max={65535}
+                value={feed.settings.port}
+                onChange={(e) => {
+                  const port = Number.parseInt(e.target.value, 10);
+                  if (Number.isInteger(port)) patchSettings(feed, { port });
+                }}
+                className={INPUT_CLASS}
+              />
+            </div>
           </div>
-          <div className="space-y-1">
-            <label htmlFor={`${idBase}-password`} className="text-muted text-xs">
-              {t('connectionPanel.password')}
-            </label>
-            <input
-              id={`${idBase}-password`}
-              type="password"
-              value={feed.settings.password}
-              autoComplete="off"
-              onChange={(e) => {
-                patchSettings(feed, { password: e.target.value });
-              }}
-              className={INPUT_CLASS}
-            />
-          </div>
-        </div>
-        <div className="space-y-1">
-          <label htmlFor={`${idBase}-topic`} className="text-muted text-xs">
-            {t('connectionPanel.topicPrefix')}
-          </label>
-          <input
-            id={`${idBase}-topic`}
-            type="text"
-            value={feed.settings.topicPrefix}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(e) => {
-              patchSettings(feed, { topicPrefix: e.target.value });
-            }}
-            className={INPUT_CLASS}
-          />
-        </div>
-        <label className="text-ink-300 flex cursor-pointer items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={feed.settings.tlsEnabled === true}
-            onChange={(e) => {
-              patchSettings(feed, { tlsEnabled: e.target.checked });
-            }}
-            className={CHECKBOX_CLASS}
-          />
-          {t('connectionPanel.mqttFeeds.tlsLabel')}
-        </label>
-        <div className="space-y-1">
           <label className="text-ink-300 flex cursor-pointer items-center gap-2 text-xs">
             <input
+              id={`${idBase}-tls`}
               type="checkbox"
-              checked={feed.publishJsonMirror}
+              checked={feed.settings.tlsEnabled === true}
               onChange={(e) => {
-                patchFeed(feed.id, { publishJsonMirror: e.target.checked });
+                patchSettings(feed, { tlsEnabled: e.target.checked });
               }}
               className={CHECKBOX_CLASS}
             />
-            {t('connectionPanel.mqttFeeds.jsonMirrorLabel')}
+            {t('connectionPanel.mqttFeeds.tlsLabel')}
           </label>
-          <p className="text-muted text-2xs">{t('connectionPanel.mqttFeeds.jsonMirrorHint')}</p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label htmlFor={`${idBase}-username`} className="text-muted text-xs">
+                {t('connectionPanel.username')}
+              </label>
+              <input
+                id={`${idBase}-username`}
+                type="text"
+                value={feed.settings.username ?? ''}
+                autoComplete="off"
+                onChange={(e) => {
+                  patchSettings(feed, { username: e.target.value });
+                }}
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor={`${idBase}-password`} className="text-muted text-xs">
+                {t('connectionPanel.password')}
+              </label>
+              <input
+                id={`${idBase}-password`}
+                type="password"
+                value={feed.settings.password}
+                autoComplete="off"
+                onChange={(e) => {
+                  patchSettings(feed, { password: e.target.value });
+                }}
+                className={INPUT_CLASS}
+              />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor={`${idBase}-topic`} className="text-muted text-xs">
+              {t('connectionPanel.topicPrefix')}
+            </label>
+            <input
+              id={`${idBase}-topic`}
+              type="text"
+              value={feed.settings.topicPrefix}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => {
+                patchSettings(feed, { topicPrefix: e.target.value });
+              }}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-ink-300 flex cursor-pointer items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={feed.publishJsonMirror}
+                onChange={(e) => {
+                  patchFeed(feed.id, { publishJsonMirror: e.target.checked });
+                }}
+                className={CHECKBOX_CLASS}
+              />
+              {t('connectionPanel.mqttFeeds.jsonMirrorLabel')}
+            </label>
+            <p className="text-muted text-2xs">{t('connectionPanel.mqttFeeds.jsonMirrorHint')}</p>
+          </div>
+          {isLiamBrokerSettings(feed.settings) ? (
+            <p className="text-muted text-xs">{t('connectionPanel.mqttFeeds.liamHint')}</p>
+          ) : null}
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditingId(null);
+              }}
+            >
+              {t('connectionPanel.mqttFeeds.done')}
+            </Button>
+          </div>
         </div>
-        {isLiamBrokerSettings(feed.settings) ? (
-          <p className="text-muted text-xs">{t('connectionPanel.mqttFeeds.liamHint')}</p>
-        ) : null}
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingId(null);
-            }}
-          >
-            {t('connectionPanel.mqttFeeds.done')}
-          </Button>
-        </div>
-      </div>
+      </MqttBrokerEditor>
     );
   };
 
@@ -431,116 +429,57 @@ export function MeshtasticMqttFeedsSection({ primarySettings }: MeshtasticMqttFe
     const status = statuses[feed.id] ?? 'disconnected';
     const isDirty = dirty[feed.id];
     return (
-      <li key={feed.id} className="space-y-1.5">
-        <div className="border-ink-700 bg-ink-950/40 flex flex-wrap items-center justify-between gap-2 rounded border px-2 py-1.5">
-          <span className="flex min-w-0 flex-1 items-start gap-2">
-            <span
-              aria-hidden
-              className={`mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full ${statusDotClass(status)}`}
-            />
-            <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className={`truncate ${status === 'disconnected' ? 'text-muted' : 'text-ink-200'}`}
-                >
-                  {name}
-                </span>
-                <span className="border-ink-600 text-muted rounded-badge text-2xs border px-1.5">
-                  {t('connectionPanel.mqttFeeds.roleFeed')}
-                </span>
-                <span className="text-muted text-2xs">{statusLabel(status)}</span>
-              </span>
-              <span className="text-muted text-2xs mt-0.5 block truncate">
-                {feed.settings.server}:{feed.settings.port} · {feedTopicSummary(feed.settings)}
-              </span>
-            </span>
-          </span>
-          <span className="flex flex-wrap items-center gap-3">
-            {status === 'connecting' ? (
-              <button
-                type="button"
-                className="text-xs text-orange-400 hover:underline"
-                aria-label={t('connectionPanel.mqttFeeds.cancelAria', { name })}
-                onClick={() => {
-                  disconnectFeed(feed.id);
-                }}
-              >
-                {t('common.cancel')}
-              </button>
-            ) : status === 'connected' ? (
-              <>
-                {isDirty ? (
-                  <button
-                    type="button"
-                    className="text-xs text-sky-400 hover:underline"
-                    aria-label={t('connectionPanel.mqttFeeds.reconnectAria', { name })}
-                    onClick={() => {
-                      connectFeedNow(feed);
-                    }}
-                  >
-                    {t('connectionPanel.mqttFeeds.reconnect')}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="text-xs text-orange-400 hover:underline"
-                  aria-label={t('connectionPanel.mqttFeeds.disconnectAria', { name })}
-                  onClick={() => {
-                    disconnectFeed(feed.id);
-                  }}
-                >
-                  {t('connectionPanel.mqttFeeds.disconnect')}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="text-xs text-green-400 hover:underline"
-                aria-label={t('connectionPanel.mqttFeeds.connectAria', { name })}
-                onClick={() => {
-                  connectFeedNow(feed);
-                }}
-              >
-                {t('connectionPanel.mqttFeeds.connect')}
-              </button>
-            )}
-            <button
-              type="button"
-              className="text-xs text-sky-400 hover:underline"
-              aria-label={t('connectionPanel.mqttFeeds.editAria', { name })}
-              aria-expanded={editingId === feed.id}
-              onClick={() => {
-                setEditingId((current) => (current === feed.id ? null : feed.id));
-              }}
-            >
-              {t('connectionPanel.mqttFeeds.edit')}
-            </button>
-            <label className="text-ink-300 flex cursor-pointer items-center gap-1 text-xs">
-              <input
-                type="checkbox"
-                checked={feed.enabled}
-                aria-label={t('connectionPanel.mqttFeeds.enabledAria', { name })}
-                onChange={(e) => {
-                  setFeedEnabled(feed, e.target.checked);
-                }}
-                className={CHECKBOX_CLASS}
-              />
-              {t('connectionPanel.mqttFeeds.autoConnect')}
-            </label>
-            <button
-              type="button"
-              className="text-xs text-red-400 hover:underline"
-              aria-label={t('connectionPanel.mqttFeeds.deleteAria', { name })}
-              onClick={() => {
-                deleteFeed(feed);
-              }}
-            >
-              {t('common.delete')}
-            </button>
-          </span>
-        </div>
+      <MqttBrokerRow
+        key={feed.id}
+        name={name}
+        roleLabel={t('connectionPanel.mqttFeeds.roleFeed')}
+        status={status}
+        statusLabel={statusLabel(status)}
+        endpoint={`${feed.settings.server}:${feed.settings.port}`}
+        topic={feedTopicSummary(feed.settings)}
+        enabled={feed.enabled}
+        dirty={isDirty}
+        editExpanded={editingId === feed.id}
+        labels={{
+          connectAria: t('connectionPanel.mqttFeeds.connectAria', { name }),
+          cancelAria: t('connectionPanel.mqttFeeds.cancelAria', { name }),
+          disconnectAria: t('connectionPanel.mqttFeeds.disconnectAria', { name }),
+          reconnectAria: t('connectionPanel.mqttFeeds.reconnectAria', { name }),
+          editAria: t('connectionPanel.mqttFeeds.editAria', { name }),
+          enabledAria: t('connectionPanel.mqttFeeds.enabledAria', { name }),
+          deleteAria: t('connectionPanel.mqttFeeds.deleteAria', { name }),
+          connect: t('connectionPanel.mqttFeeds.connect'),
+          cancel: t('common.cancel'),
+          disconnect: t('connectionPanel.mqttFeeds.disconnect'),
+          reconnect: t('connectionPanel.mqttFeeds.reconnect'),
+          edit: t('connectionPanel.mqttFeeds.edit'),
+          autoConnect: t('connectionPanel.mqttFeeds.autoConnect'),
+          deleteLabel: t('common.delete'),
+        }}
+        onConnect={() => {
+          connectFeedNow(feed);
+        }}
+        onCancel={() => {
+          disconnectFeed(feed.id);
+        }}
+        onDisconnect={() => {
+          disconnectFeed(feed.id);
+        }}
+        onReconnect={() => {
+          connectFeedNow(feed);
+        }}
+        onEdit={() => {
+          setEditingId((current) => (current === feed.id ? null : feed.id));
+        }}
+        onToggleEnabled={(next) => {
+          setFeedEnabled(feed, next);
+        }}
+        onDelete={() => {
+          deleteFeed(feed);
+        }}
+      >
         {editingId === feed.id ? renderEditor(feed) : null}
-      </li>
+      </MqttBrokerRow>
     );
   };
 
@@ -559,8 +498,9 @@ export function MeshtasticMqttFeedsSection({ primarySettings }: MeshtasticMqttFe
           {error}
         </p>
       ) : null}
-      {feeds.length > 0 ? (
+      {primaryBrokerRow != null || feeds.length > 0 ? (
         <ul className="space-y-1.5" aria-labelledby="conn-meshtastic-feeds">
+          {primaryBrokerRow}
           {feeds.map((feed) => renderRow(feed))}
         </ul>
       ) : null}

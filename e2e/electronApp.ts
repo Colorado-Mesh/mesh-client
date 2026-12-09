@@ -470,3 +470,25 @@ export async function revealSettingInPage(page: Page, anchorId: string): Promise
 export async function expectPanelOpen(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('tabpanel', { name: navName(name) })).toBeVisible();
 }
+
+/**
+ * Seed app static GPS, then reload so the first position resolve reads it.
+ *
+ * The startup "Set your location" strip defers its `unknown` state until the radio has been
+ * connected for `LOCATION_PROMPT_DEVICE_GRACE_MS`, so a spec that relies on the strip (to dismiss
+ * it, or to prove a phone layout survives it) would race that 30 s timer. A static position with
+ * no saved location resolves to `needsConfirm`, which renders immediately and deterministically.
+ *
+ * Safe for radio fixtures: `canTransmitLocation` requires share-my-location, which is off in every
+ * E2E profile, so no position RPC reaches the fake radio.
+ */
+export async function seedStaticGps(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'mesh-client:gpsSettings',
+      JSON.stringify({ staticLat: 39.7392, staticLon: -104.9903, refreshInterval: 0 }),
+    );
+  });
+  await page.reload();
+  await expect(page.getByRole('radiogroup', { name: 'Protocol switcher' })).toBeVisible();
+}
