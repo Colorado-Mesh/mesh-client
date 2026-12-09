@@ -6,6 +6,7 @@ import {
   computePrepushCacheKey,
   isPrepushCacheValid,
   PREPUSH_CACHE_VERSION,
+  runAstGrepOnChangedFiles,
   runCheckChanged,
   runEslintOnChangedFiles,
   spawnExitCode,
@@ -63,6 +64,30 @@ describe('prepush-check', () => {
     });
     expect(code).toBe(2);
     expect(spawnSyncFn).toHaveBeenCalled();
+  });
+
+  it('runAstGrepOnChangedFiles scans only JS/TS and propagates failure', () => {
+    const spawnSyncFn = vi.fn(() => ({ status: 1, stdout: '', stderr: '', signal: null }));
+    const code = runAstGrepOnChangedFiles(['AGENTS.md', 'src/a.ts'], {
+      cwd: process.cwd(),
+      spawnSyncFn,
+    });
+    expect(code).toBe(1);
+    expect(spawnSyncFn).toHaveBeenCalledWith(
+      'pnpm',
+      ['exec', 'ast-grep', 'scan', 'src/a.ts'],
+      expect.anything(),
+    );
+  });
+
+  it('runAstGrepOnChangedFiles skips when no JS/TS changed', () => {
+    const spawnSyncFn = vi.fn();
+    const code = runAstGrepOnChangedFiles(['AGENTS.md', 'docs/x.md'], {
+      cwd: process.cwd(),
+      spawnSyncFn,
+    });
+    expect(code).toBe(0);
+    expect(spawnSyncFn).not.toHaveBeenCalled();
   });
 
   it('runCheckChanged stops after eslint failure without running typecheck', () => {

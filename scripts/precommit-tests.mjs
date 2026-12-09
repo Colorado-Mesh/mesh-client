@@ -80,6 +80,13 @@ const SETTINGS_SEARCH_ENTRIES_LOADER_INPUTS = new Set([
 const SETTINGS_SEARCH_COMPONENT_RE = /^src\/renderer\/components\/.+\.tsx$/;
 const ENGLISH_LOCALE_PATH = 'src/renderer/locales/en/translation.json';
 
+/**
+ * The CodeQL workflow contract test parses `codeql.yaml` directly, so `vitest related` cannot
+ * reach it from the YAML change alone.
+ */
+export const CODEQL_WORKFLOW_TEST_PATH = 'scripts/codeql-workflow.test.mjs';
+const CODEQL_WORKFLOW_INPUTS = new Set(['.github/workflows/codeql.yaml']);
+
 const FORCE_FULL_PATTERNS = [
   /^vitest\.config\./,
   /^vitest\.harness(\.|$)/,
@@ -299,6 +306,21 @@ export function appendSettingsSearchEntriesLoaderTestIfNeeded(stagedPaths, relat
 }
 
 /**
+ * Append the CodeQL workflow contract test when the workflow YAML is staged.
+ * @param {string[]} stagedPaths
+ * @param {string[]} relatedPaths
+ * @returns {string[]}
+ */
+export function appendCodeqlWorkflowTestIfNeeded(stagedPaths, relatedPaths) {
+  const needsWorkflowTest = stagedPaths.some((p) =>
+    CODEQL_WORKFLOW_INPUTS.has(p.replace(/\\/g, '/')),
+  );
+  const out = new Set(relatedPaths.map((p) => p.replace(/\\/g, '/')));
+  if (needsWorkflowTest) out.add(CODEQL_WORKFLOW_TEST_PATH);
+  return [...out].sort();
+}
+
+/**
  * @param {string} filePath
  * @returns {boolean}
  */
@@ -399,7 +421,10 @@ export function planPrecommitTests(stagedPaths, { allowManifestOnlySkip = true }
             stagedPaths,
             appendSidecarRouteDocsTestIfNeeded(
               stagedPaths,
-              appendSourcePolicyTestIfNeeded(expandWithSiblingTests(stagedPaths)),
+              appendCodeqlWorkflowTestIfNeeded(
+                stagedPaths,
+                appendSourcePolicyTestIfNeeded(expandWithSiblingTests(stagedPaths)),
+              ),
             ),
           ),
         ),

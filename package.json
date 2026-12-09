@@ -94,6 +94,7 @@
     "check:reticulum-sidecar": "bash scripts/check-reticulum-sidecar.sh",
     "check:rust-licenses": "node scripts/check-rust-licenses.mjs",
     "check:semgrep": "node scripts/check-semgrep.mjs",
+    "check:semgrep-rules": "node scripts/check-semgrep-rules.mjs",
     "check:service-announcements": "node scripts/check-service-announcements.mjs",
     "check:silent-catches": "node scripts/check-silent-catches.mjs",
     "check:translation-upstream": "node scripts/check-translation-upstream.mjs",

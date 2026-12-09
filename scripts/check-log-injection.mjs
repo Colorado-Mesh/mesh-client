@@ -16,10 +16,12 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import { joinUnderRoot } from './lib/path-under-root.mjs';
+import { collectSourceFiles as collectSourceFilesFrom, existingDirs } from './lib/scan-roots.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const MAIN_DIR = path.resolve(__dirname, '..', 'src', 'main');
+const ROOT = path.resolve(__dirname, '..');
+// Mobile host/scripts are main-process-like and log user-controlled values too.
+const SCAN_DIRS = existingDirs(ROOT, ['src/main', 'mobile']);
 
 // Match console.(log|warn|error|info|debug)( ... ) that pass a *direct* error-like
 // argument (err|e|error|reason) — not identifiers nested inside helpers like
@@ -55,24 +57,17 @@ function checkFile(filePath) {
   return violations;
 }
 
-function collectMainTsFiles(dir) {
-  const results = [];
-  if (!fs.existsSync(dir)) return results;
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (ent.isDirectory()) {
-      results.push(...collectMainTsFiles(joinUnderRoot(dir, ent.name)));
-    } else if (ent.isFile() && ent.name.endsWith('.ts')) {
-      if (ent.name.endsWith('.test.ts')) continue;
-      results.push(joinUnderRoot(dir, ent.name));
-    }
-  }
-  return results;
+function collectFiles() {
+  return collectSourceFilesFrom(SCAN_DIRS, {
+    extensions: ['.ts', '.mts', '.mjs', '.cts', '.cjs'],
+    includeTests: false,
+  });
 }
 
 function main() {
   let allViolations = [];
 
-  for (const filePath of collectMainTsFiles(MAIN_DIR)) {
+  for (const filePath of collectFiles()) {
     allViolations = allViolations.concat(checkFile(filePath));
   }
 

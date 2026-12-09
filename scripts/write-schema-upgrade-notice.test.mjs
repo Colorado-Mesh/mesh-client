@@ -100,12 +100,12 @@ describe('write-schema-upgrade-notice', () => {
     fs.writeFileSync(txtPath, 'PRIOR_TXT', 'utf8');
 
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const origUnlink = fs.unlinkSync.bind(fs);
-    vi.spyOn(fs, 'unlinkSync').mockImplementation((p) => {
+    const origRm = fs.rmSync.bind(fs);
+    vi.spyOn(fs, 'rmSync').mockImplementation((p, opts) => {
       if (path.resolve(String(p)) === path.resolve(txtPath)) {
         throw new Error('simulated unlink failure');
       }
-      return origUnlink(p);
+      return origRm(p, opts);
     });
 
     expect(() => writeSchemaUpgradeNoticeFiles({ MESH_CLIENT_SCHEMA_BUMPED: '0' }, dir)).toThrow(

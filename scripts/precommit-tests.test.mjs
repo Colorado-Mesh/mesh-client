@@ -5,11 +5,13 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  appendCodeqlWorkflowTestIfNeeded,
   appendFlakeStackPinsTestIfNeeded,
   appendServiceAnnouncementFeedTestIfNeeded,
   appendSettingsSearchEntriesLoaderTestIfNeeded,
   appendSettingsSearchGuardTestsIfNeeded,
   appendSidecarRouteDocsTestIfNeeded,
+  CODEQL_WORKFLOW_TEST_PATH,
   expandWithSiblingTests,
   FLAKE_STACK_PINS_TEST_PATH,
   isForceFullSuitePath,
@@ -217,6 +219,27 @@ describe('precommit-tests flake stack pins guard', () => {
     expect(appendFlakeStackPinsTestIfNeeded(['flake.nix'], [FLAKE_STACK_PINS_TEST_PATH])).toEqual([
       FLAKE_STACK_PINS_TEST_PATH,
     ]);
+  });
+});
+
+describe('precommit-tests CodeQL workflow contract', () => {
+  it('runs the workflow contract test when codeql.yaml is staged', () => {
+    expect(appendCodeqlWorkflowTestIfNeeded(['.github/workflows/codeql.yaml'], [])).toEqual([
+      CODEQL_WORKFLOW_TEST_PATH,
+    ]);
+    expect(appendCodeqlWorkflowTestIfNeeded(['.github\\workflows\\codeql.yaml'], [])).toEqual([
+      CODEQL_WORKFLOW_TEST_PATH,
+    ]);
+  });
+
+  it('leaves unrelated paths and existing related tests alone', () => {
+    expect(appendCodeqlWorkflowTestIfNeeded(['README.md'], [])).toEqual([]);
+    expect(
+      appendCodeqlWorkflowTestIfNeeded(
+        ['.github/workflows/codeql.yaml'],
+        [CODEQL_WORKFLOW_TEST_PATH, 'scripts/a.test.mjs'],
+      ),
+    ).toEqual(['scripts/a.test.mjs', CODEQL_WORKFLOW_TEST_PATH]);
   });
 });
 

@@ -14,11 +14,11 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import { joinUnderRoot } from './lib/path-under-root.mjs';
+import { collectFilesInDir, existingDirs } from './lib/scan-roots.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const SCAN_ROOTS = [joinUnderRoot(ROOT, 'src'), joinUnderRoot(ROOT, 'scripts')];
+const SCAN_ROOTS = existingDirs(ROOT, ['src', 'scripts', 'mobile']);
 
 const WRITE_FNS = [
   'writeFileSync',
@@ -36,20 +36,20 @@ const WRITE_FNS = [
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-electron', 'coverage', '.git']);
 
+const SOURCE_EXT_RE = /\.(ts|tsx|mjs|js|cjs)$/;
+
+/**
+ * @param {string} name
+ * @returns {boolean}
+ */
+function isScannedFile(name) {
+  if (!SOURCE_EXT_RE.test(name)) return false;
+  if (name === 'check-insecure-temp-files.mjs') return false;
+  return !(name.endsWith('.test.mjs') && name.startsWith('check-insecure-temp'));
+}
+
 function collectSourceFiles(dir) {
-  const results = [];
-  if (!fs.existsSync(dir)) return results;
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (ent.isDirectory()) {
-      if (SKIP_DIRS.has(ent.name)) continue;
-      results.push(...collectSourceFiles(joinUnderRoot(dir, ent.name)));
-    } else if (ent.isFile() && /\.(ts|tsx|mjs|js|cjs)$/.test(ent.name)) {
-      if (ent.name === 'check-insecure-temp-files.mjs') continue;
-      if (ent.name.endsWith('.test.mjs') && ent.name.startsWith('check-insecure-temp')) continue;
-      results.push(joinUnderRoot(dir, ent.name));
-    }
-  }
-  return results;
+  return collectFilesInDir(dir, isScannedFile, SKIP_DIRS);
 }
 
 function isWordChar(c) {
