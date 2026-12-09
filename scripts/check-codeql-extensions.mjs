@@ -109,6 +109,20 @@ function main() {
     process.exit(1);
   }
 
+  // Intentionally vulnerable Semgrep fixtures must stay out of CodeQL analysis,
+  // otherwise they raise js/file-system-race (and similar) on every PR.
+  const fixtureDir = joinUnderRoot(ROOT, 'scripts', 'semgrep-tests');
+  if (fs.existsSync(fixtureDir)) {
+    const workflowPath = joinUnderRoot(ROOT, '.github', 'workflows', 'codeql.yaml');
+    const workflow = fs.existsSync(workflowPath) ? readText(workflowPath) : '';
+    if (!workflow.includes('scripts/semgrep-tests/**')) {
+      console.error(
+        'check-codeql-extensions: scripts/semgrep-tests holds intentionally vulnerable fixtures; add scripts/semgrep-tests/** to paths-ignore in .github/workflows/codeql.yaml',
+      );
+      process.exit(1);
+    }
+  }
+
   process.exit(0);
 }
 
