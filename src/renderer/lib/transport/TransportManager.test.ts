@@ -144,6 +144,7 @@ describe('TransportManager', () => {
       mqtt: { publish },
     } as unknown as typeof window.electronAPI;
 
+    const status = vi.fn();
     const manager = new TransportManager({
       deviceRef: { current: null },
       myNodeNumRef: { current: 0x11111111 },
@@ -160,13 +161,16 @@ describe('TransportManager', () => {
         ],
       },
       isDuplicate: vi.fn(),
-      onStatusUpdateRef: { current: vi.fn() },
+      onStatusUpdateRef: { current: status },
     });
 
     manager.sendMessage('mqtt only', 0, undefined, undefined, 7, 0x11111111);
     await Promise.resolve();
 
     expect(publish).not.toHaveBeenCalled();
+    expect(status).toHaveBeenCalledWith(
+      expect.objectContaining({ tempId: 7, transport: 'mqtt', status: 'failed' }),
+    );
   });
 
   it('MQTT-only broadcast publishes when uplink is enabled, and a DM stays primary-only', async () => {

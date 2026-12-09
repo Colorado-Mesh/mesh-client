@@ -621,6 +621,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       messages: Parameters<ElectronAPI['db']['saveMeshcoreMessagesSync']>[0],
     ) =>
       ipcRenderer.sendSync('db:saveMeshcoreMessagesSync', messages) as {
+        ok: boolean;
         changes: number;
       },
     getReticulumMessages: (identityId: string, limit?: number) =>

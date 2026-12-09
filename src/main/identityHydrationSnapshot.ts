@@ -16,7 +16,10 @@ import {
   OFFLINE_MESHTASTIC_IDENTITY_ID,
 } from '../shared/offlineProtocolIdentityIds';
 import { sanitizeUnicodeReactionScalar } from '../shared/reactionEmoji';
-import { readMeshtasticListableNodesPage } from './countNodeListRows';
+import {
+  readListableMeshcoreSourceNodes,
+  readMeshtasticListableNodesPage,
+} from './countNodeListRows';
 import type { NodeSqliteDB } from './db-compat';
 import {
   type MeshcoreHydrationLoadLimits,
@@ -99,7 +102,17 @@ export function readNodesTableForHydration(
   });
   // Meshtastic cold start must not spend the page on Chat/Repeater/Room/Sensor rows the
   // renderer drops. MeshCore hydration still reads those rows (hop overlay).
-  if (opts?.listableOnly) return readMeshtasticListableNodesPage(db, limit);
+  if (opts?.listableOnly) {
+    const page = readMeshtasticListableNodesPage(db, limit) as { node_id: number }[];
+    const sourced = readListableMeshcoreSourceNodes(db) as { node_id: number }[];
+    if (sourced.length === 0) return page;
+    const pageIds = new Set(page.map((row) => row.node_id));
+    const out: { node_id: number }[] = [...page];
+    for (const row of sourced) {
+      if (!pageIds.has(row.node_id)) out.push(row);
+    }
+    return out;
+  }
   const recent = db
     .prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC, node_id DESC LIMIT @limit')
     .all({ limit }) as { node_id: number }[];

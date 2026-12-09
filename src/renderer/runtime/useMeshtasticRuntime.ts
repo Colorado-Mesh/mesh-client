@@ -3829,9 +3829,14 @@ export function useMeshtasticRuntime() {
 
       // Determine initial MQTT display state (TransportManager will confirm/update asynchronously)
       const chCfg = channelConfigsRef.current.find((c) => c.index === channel);
-      const shouldUplink = !deviceRef.current
-        ? hasMqtt && from > 0 // MQTT-only: uplink when connected with a valid sender id
-        : !!(from > 0 && chCfg?.uplinkEnabled && hasMqtt);
+      const mqttPlan = meshtasticOwnMqttPublishPlan({
+        uplinkEnabled: Boolean(chCfg?.uplinkEnabled),
+        destination,
+      });
+      const shouldUplink = hasMqtt && from > 0 && mqttPlan.publish;
+      if (!deviceRef.current && !shouldUplink) {
+        throw new Error('Not connected');
+      }
 
       const msg: ChatMessage = enrichMeshtasticReplyPreviews(
         {

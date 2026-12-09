@@ -44,6 +44,7 @@ import {
 import {
   isMeshcoreRoomOwnLine,
   isMeshcoreRoomServerHwModel,
+  meshcoreRoomMessageId,
   meshcoreRoomPostBodyFromWire,
   meshcoreRoomWireLooksLikeRoom,
 } from '../meshcoreRoomMessageRouting';
@@ -486,6 +487,20 @@ function handleMeshcoreRoomIngest(ctx: MeshcoreRoomIngestContext): void {
     const routerCopy = readMeshcoreIngestRecord(identityId, event.payload.id);
     if (routerCopy != null && routerCopy.status == null) {
       deleteMessage(identityId, event.payload.id);
+    }
+    // A replay after the author resolves uses a different id than the earlier sender-0 row.
+    const unresolvedId = meshcoreRoomMessageId(
+      roomServerId,
+      Math.trunc(wireTimestampMs / 1000),
+      undefined,
+      payload,
+    );
+    if (unresolvedId !== event.payload.id) {
+      const prior = readMeshcoreIngestRecord(identityId, unresolvedId);
+      const priorName = prior?.senderName?.trim() ?? '';
+      if (prior?.from === 0 && (priorName === '' || priorName === 'Unknown')) {
+        deleteMessage(identityId, unresolvedId);
+      }
     }
     return;
   }

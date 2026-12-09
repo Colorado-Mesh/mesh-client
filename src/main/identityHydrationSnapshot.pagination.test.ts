@@ -105,4 +105,19 @@ describe('identity hydration node pagination', () => {
     const mc = readMeshcoreIdentityHydration(d, 'offline-meshcore', { nodeLimit: 2 });
     expect((mc.nodes as { node_id: number }[]).map((row) => row.node_id)).toEqual([13, 12]);
   });
+
+  it('listableOnly keeps older meshcore-sourced hardware rows and still drops contact labels', () => {
+    const d = openDb();
+    const insert = d.prepareOnce(
+      `INSERT INTO nodes (node_id, long_name, short_name, hw_model, battery, snr, last_heard, favorited, source)
+       VALUES (@node_id, 'N', 'n', @hw_model, 50, 0, @last_heard, 0, @source)`,
+    );
+    insert.run({ node_id: 1, hw_model: 'T-Beam', last_heard: 100, source: 'rf' });
+    insert.run({ node_id: 2, hw_model: 'T-Echo', last_heard: 1, source: 'meshcore' });
+    insert.run({ node_id: 3, hw_model: 'Chat', last_heard: 90, source: 'meshcore' });
+    const rows = readNodesTableForHydration(d, 1, { listableOnly: true }) as {
+      node_id: number;
+    }[];
+    expect(rows.map((row) => row.node_id)).toEqual([1, 2]);
+  });
 });

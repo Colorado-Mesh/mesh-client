@@ -6637,17 +6637,18 @@ ipcMain.handle('db:saveMeshcoreMessages', (event, messages) => {
 /** Sync drain for renderer pagehide/beforeunload — one slice per call (≤200 rows). */
 ipcMain.on('db:saveMeshcoreMessagesSync', (event, messages) => {
   if (!validateIpcSender(event)) {
-    event.returnValue = { changes: 0 };
+    event.returnValue = { ok: false, changes: 0 };
     return;
   }
   try {
-    event.returnValue = saveMeshcoreMessagesBatchIpc(messages, 'db:saveMeshcoreMessagesSync');
+    const saved = saveMeshcoreMessagesBatchIpc(messages, 'db:saveMeshcoreMessagesSync');
+    event.returnValue = { ok: true, changes: saved.changes };
   } catch (err) {
     console.warn(
       'mcL1569 [db:saveMeshcoreMessagesSync] ' +
         sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
     );
-    event.returnValue = { changes: 0 };
+    event.returnValue = { ok: false, changes: 0 };
   }
 });
 

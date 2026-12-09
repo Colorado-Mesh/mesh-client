@@ -30,6 +30,15 @@ export function countMeshtasticListableNodes(db: NodeSqliteDB): number {
  * Newest listable Meshtastic nodes, plus any older favorited listable row the page missed.
  * MeshCore contact-type labels are excluded here so they cannot fill the LIMIT and hide real nodes.
  */
+/**
+ * Listable rows stored with `source = 'meshcore'` (hop/position overlay), excluding
+ * Chat/Repeater/Room/Sensor labels. Used by the Meshtastic cold snapshot only.
+ */
+export function readListableMeshcoreSourceNodes(db: NodeSqliteDB): unknown[] {
+  const { sql, binds } = meshtasticListableHwModelSql();
+  return db.prepareOnce(`SELECT * FROM nodes WHERE source = 'meshcore' AND ${sql}`).all(...binds);
+}
+
 export function readMeshtasticListableNodesPage(db: NodeSqliteDB, limit: number): unknown[] {
   const { sql, binds } = meshtasticListableHwModelSql();
   const recent = db

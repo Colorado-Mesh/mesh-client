@@ -43,10 +43,16 @@ function flushPendingSyncBestEffort(): void {
   while (pending.length > 0) {
     const slice = pending.slice(0, MESHCORE_MESSAGE_WRITE_FLUSH_MAX_PENDING);
     try {
-      syncBatch(slice);
+      const saved = syncBatch(slice);
+      // Acknowledge only an explicit success. `changes === 0` is also a successful INSERT OR IGNORE.
+      if (!saved.ok) {
+        console.warn(
+          'mcL1565 [coalescedMeshcoreMessageWrites] sync flush failed ' + errLikeToLogString(saved),
+        );
+        break;
+      }
       pending.splice(0, slice.length);
     } catch (e: unknown) {
-      // Leave the slice queued. Splicing first dropped the rows when sync IPC threw.
       console.warn(
         'mcL1565 [coalescedMeshcoreMessageWrites] sync flush failed ' + errLikeToLogString(e),
       );

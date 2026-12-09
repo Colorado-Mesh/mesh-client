@@ -1042,10 +1042,14 @@ export interface ElectronAPI {
         received_at?: number | null;
       }[],
     ) => Promise<{ changes: number }>;
-    /** Sync pagehide/beforeunload drain (≤200 rows per call). */
+    /**
+     * Sync pagehide/beforeunload drain (≤200 rows per call).
+     * `ok: false` is a failed write. `changes: 0` with `ok: true` is a successful no-op
+     * (INSERT OR IGNORE), not a failure.
+     */
     saveMeshcoreMessagesSync: (
       messages: Parameters<ElectronAPI['db']['saveMeshcoreMessages']>[0],
-    ) => { changes: number };
+    ) => { ok: boolean; changes: number };
     saveMeshcoreContact: (contact: {
       /** Mesh-profile bucket (required: main refuses a contact without one). */
       identity_id: string;

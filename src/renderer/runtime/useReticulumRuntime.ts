@@ -1084,6 +1084,8 @@ export function useReticulumRuntime(): ProtocolRuntime {
             }
           }
         }
+        // A block that lands while attachment bytes are caching must still skip RNCP.
+        const senderBlockedNow = isReticulumLxmfSenderBlocked(p.sender_hash);
         // Already-known rows (DB hydrate / prior session) must not re-fire RNCP
         // control side effects after a cold start clears the in-memory dedup map.
         const controlHashForKnown = resolveRncpLxmfControlMessageHash(p);
@@ -1114,7 +1116,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
         if (
           p.direction !== 'outbound' &&
           p.sender_hash &&
-          !senderBlocked &&
+          !senderBlockedNow &&
           lxmfBodyContainsRncpRequestEnable(p.text)
         ) {
           // Catch-up / WS duplicates must not re-open the enable modal or auto-share.
@@ -1133,7 +1135,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
         if (
           p.direction !== 'outbound' &&
           p.sender_hash &&
-          !senderBlocked &&
+          !senderBlockedNow &&
           parseRncpReceiveDestShare(p.text)
         ) {
           // Hydrated rows already in messageStore must not re-apply after cold start (empty

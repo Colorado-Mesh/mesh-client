@@ -38,7 +38,7 @@ export function createElectronAPIMock(): ElectronAPI {
     for (const row of rows) {
       void saveMeshcoreMessage(row);
     }
-    return { changes: rows.length };
+    return { ok: true, changes: rows.length };
   });
   return {
     beacon: {

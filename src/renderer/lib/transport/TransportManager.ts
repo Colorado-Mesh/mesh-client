@@ -73,6 +73,14 @@ export class TransportManager {
       destination,
     });
     const shouldMqtt = mqttReady && mqttPlan.publish;
+    if (!shouldMqtt && !deviceRef.current) {
+      onStatusUpdateRef.current({
+        tempId,
+        transport: 'mqtt',
+        status: 'failed',
+        error: 'Not connected',
+      });
+    }
     // ── MQTT transport (path 1) ──────────────────────────────────────────────
     if (shouldMqtt) {
       window.electronAPI.mqtt
