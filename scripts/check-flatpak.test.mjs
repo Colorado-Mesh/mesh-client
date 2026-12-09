@@ -187,6 +187,45 @@ describe('flatpakWorkflowSidecarExecutableContractViolations', () => {
     expect(messages.join('\n')).toMatch(/\.tar artifact/);
     expect(messages.join('\n')).toMatch(/tar -xf/);
     expect(messages.join('\n')).toMatch(/test -x/);
+    expect(messages.join('\n')).toMatch(/cargo zigbuild/);
+    expect(messages.join('\n')).toMatch(/glibc floor/);
+    expect(messages.join('\n')).toMatch(/execute the bundled sidecar/);
+  });
+
+  it('rejects a plain cargo build that would link the runner glibc (GLIBC_2.43 regression)', () => {
+    const doc = {
+      jobs: {
+        'reticulum-sidecar': {
+          steps: [
+            {
+              run: 'cargo build --release --target x86_64-unknown-linux-gnu --features rns-stack',
+            },
+            {
+              run: 'tar -cf mesh-client-reticulum-x86_64.tar -C resources/reticulum-sidecar mesh-client-reticulum',
+            },
+            {
+              uses: 'actions/upload-artifact@v7',
+              with: { path: 'mesh-client-reticulum-x86_64.tar' },
+            },
+          ],
+        },
+        flatpak: {
+          steps: [
+            {
+              run: `tar -xf sidecar.tar -C resources/reticulum-sidecar
+flatpak run --command=sh org.coloradomesh.MeshClient -c '
+test -x /app/lib/mesh-client/resources/reticulum-sidecar/mesh-client-reticulum
+/app/lib/mesh-client/resources/reticulum-sidecar/mesh-client-reticulum --help >/dev/null'`,
+            },
+          ],
+        },
+      },
+    };
+    const messages = flatpakWorkflowSidecarExecutableContractViolations(doc, 'fake.yaml').map(
+      (v) => v.message,
+    );
+    expect(messages.join('\n')).toMatch(/cargo zigbuild/);
+    expect(messages.join('\n')).toMatch(/glibc floor/);
   });
 });
 
@@ -200,15 +239,15 @@ describe('flatpakWorkflowBuilderProvenanceViolations', () => {
   });
 
   it.each([
-    ['tag-only image', 'ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-24.08'],
+    ['tag-only image', 'ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08'],
     [
       'attacker-selected digest',
-      `ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-24.08@sha256:${'b'.repeat(64)}`,
+      `ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08@sha256:${'b'.repeat(64)}`,
     ],
     ['dynamic expression', '${{ env.ATTACKER_IMAGE }}'],
     [
       'single-architecture manifest',
-      `ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-24.08@sha256:${'9'.repeat(64)}`,
+      `ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08@sha256:${'9'.repeat(64)}`,
     ],
   ])('rejects %s for the privileged builder', (_label, image) => {
     const doc = realWorkflow();

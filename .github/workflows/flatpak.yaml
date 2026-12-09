@@ -48,6 +48,10 @@ jobs:
 
   # Sidecar is built on bare Ubuntu runners (apt). The flathub-infra Flatpak container is a
   # minimal freedesktopsdk/sdk rootfs with no apt/dnf — host cargo builds cannot install deps there.
+  # Build with cargo-zigbuild pinned to the glibc 2.35 ABI floor: the Flatpak runtime
+  # org.freedesktop.Platform 26.08 ships glibc 2.44, and a plain `cargo build` on the floating
+  # runner links the runner's newer glibc (6.9.0 AppImage regression, GLIBC_2.43). See
+  # docs/ci-cd.md#linux-sidecar-glibc.
   reticulum-sidecar:
     name: Reticulum sidecar (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
@@ -75,13 +79,29 @@ jobs:
         with:
           targets: ${{ matrix.cargo_target }}
 
+      # Zig + cargo-zigbuild: glibc ABI floor (docs/ci-cd.md#linux-sidecar-glibc).
+      # Pin exact reviewed versions (do not float `latest`) so Flatpak payloads cannot
+      # silently pull an unreviewed toolchain. Bump both deliberately after review.
+      - name: Setup Zig
+        # mlugg/setup-zig v2.2.1
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29
+        with:
+          version: 0.15.1
+      - name: Install cargo-zigbuild
+        run: cargo install cargo-zigbuild --version 0.24.1 --locked
+
       - name: Install Reticulum sidecar Linux build deps
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
 
       - name: Build Reticulum sidecar for Flatpak payload
         working-directory: reticulum-sidecar
         run: |
-          cargo build --release --target "${{ matrix.cargo_target }}" \
+          set -euo pipefail
+          zig_target="$(
+            node "${GITHUB_WORKSPACE}/scripts/check-reticulum-sidecar-glibc.mjs" \
+              --zig-target "${{ matrix.cargo_target }}"
+          )"
+          cargo zigbuild --release --target "${zig_target}" \
             --features rns-stack,rns-ble,rns-rnode-tcp
           install -Dm755 \
             "target/${{ matrix.cargo_target }}/release/mesh-client-reticulum" \
@@ -89,6 +109,12 @@ jobs:
           # tar preserves Unix execute bits that raw artifact uploads discard.
           tar -cf "${GITHUB_WORKSPACE}/mesh-client-reticulum-${{ matrix.arch }}.tar" \
             -C "${GITHUB_WORKSPACE}/resources/reticulum-sidecar" mesh-client-reticulum
+
+      # Fail closed if zigbuild/plain cargo raised the glibc ABI above the shared floor.
+      - name: Assert Linux sidecar glibc floor
+        run: >
+          node scripts/check-reticulum-sidecar-glibc.mjs
+          resources/reticulum-sidecar/mesh-client-reticulum
 
       # actions/upload-artifact v7.0.2
 
@@ -111,8 +137,8 @@ jobs:
       contents: read
     env:
       FLATPAK_BUILDER_IMAGE:
-        "ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-24.08@sha256:\
-        66eb59fd5d923833e8e4142f60e542156aad4b8b1d5db38149d814c659e274bc"
+        "ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08@sha256:\
+        4af4be9319276c61228212d1c712c8492e8825def18db7bdd5a88af51bb78e60"
     strategy:
       fail-fast: false
       matrix:
@@ -122,8 +148,8 @@ jobs:
           - arch: aarch64
             runner: ubuntu-24.04-arm
     container:
-      image: "ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-24.08@sha256:\
-        66eb59fd5d923833e8e4142f60e542156aad4b8b1d5db38149d814c659e274bc"
+      image: "ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08@sha256:\
+        4af4be9319276c61228212d1c712c8492e8825def18db7bdd5a88af51bb78e60"
       options: --privileged
 
     steps:
@@ -261,7 +287,8 @@ jobs:
 
           flatpak run --branch=stable --command=sh org.coloradomesh.MeshClient -c \
             'test -x /app/lib/mesh-client/electron/electron;
-            test -x /app/lib/mesh-client/resources/reticulum-sidecar/mesh-client-reticulum'
+            test -x /app/lib/mesh-client/resources/reticulum-sidecar/mesh-client-reticulum;
+            /app/lib/mesh-client/resources/reticulum-sidecar/mesh-client-reticulum --help >/dev/null'
 
           set +e
           out=$(dbus-run-session xvfb-run -a timeout 20s flatpak run --branch=stable org.coloradomesh.MeshClient 2>&1)
@@ -367,8 +394,8 @@ jobs:
       id-token: write
     env:
       FLATPAK_BUILDER_IMAGE:
-        "ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-24.08@sha256:\
-        66eb59fd5d923833e8e4142f60e542156aad4b8b1d5db38149d814c659e274bc"
+        "ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08@sha256:\
+        4af4be9319276c61228212d1c712c8492e8825def18db7bdd5a88af51bb78e60"
 
     steps:
       - name: Require exact semver release tag

@@ -719,7 +719,7 @@ Sidecar dev build: `pnpm run reticulum:sidecar:build` ([Rust](https://rustup.rs/
 | Maps         | Leaflet + OpenStreetMap / Dark OpenStreetMap / USGS Topo via privileged `mesh-tiles:` + userData tile cache (Meshtastic/MeshCore/MeshCom node positions; Reticulum **Map** = local RMAP v4 discovery + link to rmap.world; **Topology** = RNS path graph) |
 | Charts       | Recharts                                                                                                                                                                                                                                                  |
 | Database     | SQLite (node:sqlite built-in, via db-compat.ts shim)                                                                                                                                                                                                      |
-| Build        | esbuild + Vite + electron-builder + Flatpak (freedesktop 24.08, Electron2 BaseApp) + Nix flake + optional `cargo` sidecar                                                                                                                                 |
+| Build        | esbuild + Vite + electron-builder + Flatpak (freedesktop 26.08, Electron2 BaseApp) + Nix flake + optional `cargo` sidecar                                                                                                                                 |
 
 ### Architecture
 
