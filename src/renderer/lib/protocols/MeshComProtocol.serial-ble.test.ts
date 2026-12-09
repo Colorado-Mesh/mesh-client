@@ -34,7 +34,11 @@ import {
   setMeshcomListenGroupIds,
 } from '../meshcom/meshcomListenGroups';
 import type { MeshComConnection } from './meshcom/MeshComTransport';
-import { type MeshComDeviceHandle, meshcomProtocol } from './MeshComProtocol';
+import {
+  MESHCOM_KISS_PENDING_DATA_FLUSH_MS,
+  type MeshComDeviceHandle,
+  meshcomProtocol,
+} from './MeshComProtocol';
 import type { DomainEvent } from './Protocol';
 
 function wrapKiss(type: number, body: Uint8Array): Uint8Array {
@@ -1120,5 +1124,83 @@ describe('MeshComProtocol serial/BLE', () => {
 
     expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
     unsub();
+  });
+
+  it('LORA-05 & LORA-06: serializes concurrent KISS sendMessage calls and adopts unsigned uint32 firmware msgIds', async () => {
+    const { conn, writes } = mockConnection('tcp');
+    const handle = makeHandle('tcp', conn);
+    handle.kissSession = new MeshcomKissSession();
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    const p1 = meshcomProtocol.sendMessage(handle, { text: 'chunk 1', channelIndex: 0 });
+    const p2 = meshcomProtocol.sendMessage(handle, { text: 'chunk 2', channelIndex: 0 });
+
+    // Only chunk 1 is on the wire until its TX_RESULT settles.
+    await vi.waitFor(() => {
+      expect(writes).toHaveLength(1);
+    });
+    expect(handle.kissTxWaiters.size).toBe(1);
+
+    // Bit-31-set firmware msg_id 0x92345678 (little-endian).
+    conn.onData?.(
+      wrapKiss(MESHCOM_KISS_TYPE_TX_RESULT, new Uint8Array([0x01, 0x78, 0x56, 0x34, 0x92])),
+    );
+    await expect(p1).resolves.toEqual({ packetId: 0x92345678 });
+
+    // Chunk 2 writes next and settles cleanly with its own TX_RESULT.
+    await vi.waitFor(() => {
+      expect(writes).toHaveLength(2);
+    });
+    conn.onData?.(
+      wrapKiss(MESHCOM_KISS_TYPE_TX_RESULT, new Uint8Array([0x01, 0x79, 0x56, 0x34, 0x92])),
+    );
+    await expect(p2).resolves.toEqual({ packetId: 0x92345679 });
+    expect(handle.firmwareGwIdPrefix).toBe(0x92345679 >>> 10);
+    unsub();
+  });
+
+  it('LORA-19: flushes solitary KISS DATA after debounce when no RX_META follows, without duplicating DATA+RX_META', () => {
+    vi.useFakeTimers();
+    try {
+      const { conn } = mockConnection('tcp');
+      const handle = makeHandle('tcp', conn);
+      handle.kissSession = new MeshcomKissSession();
+      const events: DomainEvent[] = [];
+      const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+      const ax25Solitary = buildAx25UiFrame({
+        dest: 'APRSMC',
+        src: 'OE1AAA-1',
+        info: `:${formatAprsAddressee('*')}:meta off msg`,
+      });
+      conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_DATA, ax25Solitary));
+      expect(events.filter((e) => e.type === 'text_message')).toHaveLength(0);
+
+      vi.advanceTimersByTime(MESHCOM_KISS_PENDING_DATA_FLUSH_MS);
+      const afterFlush = events.filter((e) => e.type === 'text_message');
+      expect(afterFlush).toHaveLength(1);
+      expect(afterFlush[0]?.payload.payload).toBe('meta off msg');
+
+      // DATA followed quickly by RX_META emits once with snr/rssi and no duplicate on timer.
+      const ax25WithMeta = buildAx25UiFrame({
+        dest: 'APRSMC',
+        src: 'OE1BBB-2',
+        info: `:${formatAprsAddressee('*')}:meta on msg`,
+      });
+      conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_DATA, ax25WithMeta));
+      vi.advanceTimersByTime(10);
+      conn.onData?.(wrapKiss(MESHCOM_KISS_TYPE_RX_META, new Uint8Array([8, 0xa6, 0xff])));
+      vi.advanceTimersByTime(MESHCOM_KISS_PENDING_DATA_FLUSH_MS * 2);
+
+      const texts = events.filter((e) => e.type === 'text_message');
+      expect(texts).toHaveLength(2);
+      expect(texts[1]?.payload.payload).toBe('meta on msg');
+      expect(texts[1]?.payload.rxSnr).toBe(8);
+      expect(texts[1]?.payload.rxRssi).toBe(-90);
+      unsub();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

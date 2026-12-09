@@ -494,6 +494,7 @@ import {
   meshcoreBeginRoomLoginOperation,
   meshcoreCancelRoomLogin,
   meshcoreClearAllRoomSessions,
+  meshcoreClearRoomSession,
   meshcoreEndRoomLoginOperation,
   meshcoreGetRoomSession,
   meshcoreIsRoomLoggedIn,
@@ -1686,6 +1687,7 @@ export function useMeshcoreRuntime() {
   const outPathMapRef = useRef<Map<number, Uint8Array>>(new Map());
   /** Last-seen companion outPathLen per node (packed hash size survives intermittent getContacts misses). */
   const radioContactPathLenByNodeRef = useRef<Map<number, number>>(new Map());
+  const radioContactFlagsByNodeRef = useRef<Map<number, number>>(new Map());
   /** Learned path kept for a node when its contact was re-added; the radio no longer uses it. */
   const droppedOutPathByNodeRef = useRef<Map<number, Uint8Array>>(new Map());
   /** Filled after route-escalation deps useMemo; Room Ping reads this before that declaration. */
@@ -2776,11 +2778,14 @@ export function useMeshcoreRuntime() {
       const buildPathLens = staged
         ? new Map<number, number>()
         : radioContactPathLenByNodeRef.current;
+      const baselineFlags = new Map(radioContactFlagsByNodeRef.current);
+      const buildFlags = staged ? new Map<number, number>() : radioContactFlagsByNodeRef.current;
       const advertNames = new Map<number, string>();
       buildPubKeys.clear();
       buildPrefixes.clear();
       buildPaths.clear();
       buildPathLens.clear();
+      buildFlags.clear();
       const pendingDbRows: ReturnType<typeof contactToDbRow>[] = [];
       for (const contact of contacts) {
         const { node, mergedAdvName, slicedPath } = buildMeshcoreContactNode(
@@ -2802,6 +2807,13 @@ export function useMeshcoreRuntime() {
           Number.isFinite(contact.outPathLen)
         ) {
           buildPathLens.set(node.node_id, contact.outPathLen);
+        }
+        if (
+          opts?.contactsFromRadio &&
+          typeof contact.flags === 'number' &&
+          Number.isFinite(contact.flags)
+        ) {
+          buildFlags.set(node.node_id, contact.flags);
         }
         if (!opts?.deferPathHistory) recordMeshcoreContactPathHistory(node, slicedPath);
         buildPrefixes.set(meshcorePubKeyPrefixHex(contact.publicKey), node.node_id);
@@ -2826,6 +2838,8 @@ export function useMeshcoreRuntime() {
         outPathMapRef.current = buildPaths;
         mergeLiveMapChanges(baselinePathLens, radioContactPathLenByNodeRef.current, buildPathLens);
         radioContactPathLenByNodeRef.current = buildPathLens;
+        mergeLiveMapChanges(baselineFlags, radioContactFlagsByNodeRef.current, buildFlags);
+        radioContactFlagsByNodeRef.current = buildFlags;
         for (const [id, name] of advertNames) {
           const liveName = rememberedMeshcoreLiveAdvertName(id);
           if (liveName === baselineNames.get(id)) rememberMeshcoreLiveAdvertName(id, name);
@@ -4487,6 +4501,9 @@ export function useMeshcoreRuntime() {
       setMeshcoreRepeaterRpcPending(new Map());
       repeaterCommandServiceRef.current?.cancelPending();
       resetMeshcoreRoomAutoLoginSingleFlight();
+      if (!(meshcoreOpenHopUserTxReopenInFlightRef.current && type === 'tcp')) {
+        meshcoreClearAllRoomSessions();
+      }
       // Owner-info cache is connection-scoped; a new prepare replaces the session.
       setMeshcoreOwnerInfo(new Map());
       meshcoreOwnerInfoRef.current.clear();
@@ -4616,6 +4633,7 @@ export function useMeshcoreRuntime() {
         meshcoreReconnectAttemptRef.current = 0;
         meshcoreIsReconnectingRef.current = false;
         meshcoreRfReconnectRef.current.cancel();
+        meshcoreReconnectGenerationRef.current = meshcoreRfReconnectRef.current.generation;
         meshcoreBleReconnectExhaustedRef.current.clear();
       }
     },
@@ -4810,6 +4828,7 @@ export function useMeshcoreRuntime() {
       pubKeyPrefixMapRef.current.clear();
       outPathMapRef.current.clear();
       radioContactPathLenByNodeRef.current.clear();
+      radioContactFlagsByNodeRef.current.clear();
       nicknameMapRef.current.clear();
       mqttPlaceholderSavedRef.current.clear();
       setMessages([]);
@@ -4932,12 +4951,16 @@ export function useMeshcoreRuntime() {
       },
       setDisconnectedUi: () => {
         meshcorePlannedRebootRef.current = false;
-        setState((s) => ({
-          ...s,
-          status: 'disconnected',
-          connectionLoss: true,
-          plannedReboot: false,
-        }));
+        setState((s) =>
+          s.status === 'reconnecting'
+            ? {
+                ...s,
+                status: 'disconnected',
+                connectionLoss: true,
+                plannedReboot: false,
+              }
+            : s,
+        );
       },
       maxDelayMs: MESHCORE_MAX_RECONNECT_DELAY_MS,
       firstAttemptMinDelayMs: () =>
@@ -5207,6 +5230,7 @@ export function useMeshcoreRuntime() {
     setMeshcoreRepeaterRpcPending(new Map());
     repeaterCommandServiceRef.current?.cancelPending();
     resetMeshcoreRoomAutoLoginSingleFlight();
+    meshcoreClearAllRoomSessions();
     // Connection-lost reconnect replaces the session — drop owner-info cache (not only finalize).
     setMeshcoreOwnerInfo(new Map());
     meshcoreOwnerInfoRef.current.clear();
@@ -5319,6 +5343,7 @@ export function useMeshcoreRuntime() {
       serialRediscoveryStopRef.current?.();
       serialRediscoveryStopRef.current = null;
       resetMeshcoreRoomAutoLoginSingleFlight();
+      meshcoreClearAllRoomSessions();
       // Serial watchdog interval and unplug watch must not outlive the runtime.
       stopMeshcoreSerialWatchdog();
       void teardownMeshcoreConnEventListeners({ driverDisconnect: true });
@@ -6562,6 +6587,9 @@ export function useMeshcoreRuntime() {
       // Capture the live key before cache cleanup removes it from pubKeyMapRef.
       const livePubKey = pubKeyMapRef.current.get(nodeId);
       forgetMeshcoreNodeSessionCaches(nodeId);
+      meshcoreCancelRoomLogin(nodeId);
+      meshcoreClearRoomSession(nodeId);
+      radioContactFlagsByNodeRef.current.delete(nodeId);
       let pubKey = livePubKey;
       if (!pubKey) {
         const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
@@ -6644,6 +6672,9 @@ export function useMeshcoreRuntime() {
         pubKeyMapRef.current.delete(id);
         outPathMapRef.current.delete(id);
         radioContactPathLenByNodeRef.current.delete(id);
+        radioContactFlagsByNodeRef.current.delete(id);
+        meshcoreCancelRoomLogin(id);
+        meshcoreClearRoomSession(id);
       }
       for (const [prefix, id] of pubKeyPrefixMapRef.current) {
         if (removedIds.has(id)) pubKeyPrefixMapRef.current.delete(prefix);
@@ -6767,6 +6798,7 @@ export function useMeshcoreRuntime() {
     pubKeyPrefixMapRef.current.clear();
     outPathMapRef.current.clear();
     radioContactPathLenByNodeRef.current.clear();
+    radioContactFlagsByNodeRef.current.clear();
     if (pk && myId !== 0) {
       pubKeyMapRef.current.set(myId, pk);
       const prefix = Array.from(pk.slice(0, 6))
@@ -9765,6 +9797,13 @@ export function useMeshcoreRuntime() {
                 storedPath,
                 hopsAway,
                 (fn) => repeaterRemoteRpcRef.current(fn),
+                {
+                  companionPathHashMode: isMeshcorePathHashMode(pathHashModeRef.current)
+                    ? pathHashModeRef.current
+                    : undefined,
+                  radioContactPathLen: radioContactPathLenByNodeRef.current.get(nodeId) ?? null,
+                  contactFlags: radioContactFlagsByNodeRef.current.get(nodeId),
+                },
               ),
               loginAbortSignal,
             );
@@ -11350,6 +11389,14 @@ export function useMeshcoreRuntime() {
         getIdentityNode(meshcoreIdentityIdRef.current, nodeId),
         Uint8Array.from(path),
         hops,
+        undefined,
+        {
+          companionPathHashMode: isMeshcorePathHashMode(pathHashModeRef.current)
+            ? pathHashModeRef.current
+            : undefined,
+          radioContactPathLen: radioContactPathLenByNodeRef.current.get(nodeId) ?? null,
+          contactFlags: radioContactFlagsByNodeRef.current.get(nodeId),
+        },
       );
       if (result.tableFull) {
         requestMeshcoreAutoOffload('table_full_error');

@@ -1,4 +1,11 @@
-import { MC_RESP_NO_MORE_MESSAGES } from './meshcoreWireCodes';
+import { MC_RESP_ERR, MC_RESP_NO_MORE_MESSAGES } from './meshcoreWireCodes';
+
+/** meshcore.js ResponseCodes that are valid replies to CMD_SYNC_NEXT_MESSAGE (0x0A). */
+const MC_RESP_CONTACT_MSG_RECV = 0x07;
+const MC_RESP_CHANNEL_MSG_RECV = 0x08;
+const MC_RESP_CONTACT_MSG_RECV_V3 = 0x10;
+const MC_RESP_CHANNEL_MSG_RECV_V3 = 0x11;
+const MC_RESP_CHANNEL_DATA_RECV = 0x1b;
 
 /** Drop inbound frames that exactly match a recent outbound companion command (TX echo). */
 const TX_ECHO_TTL_MS = 500;
@@ -21,6 +28,20 @@ function framesEqual(a: Uint8Array, b: Uint8Array): boolean {
 
 function isLoneNoMoreMessages(frame: Uint8Array): boolean {
   return frame.length === 1 && frame[0] === MC_RESP_NO_MORE_MESSAGES;
+}
+
+/** True when `frame` is a companion reply to `CMD_SYNC_NEXT_MESSAGE` (not an async RF push). */
+function isSyncNextMessageReply(frame: Uint8Array): boolean {
+  if (frame.length === 0) return false;
+  const code = frame[0];
+  return (
+    code === MC_RESP_ERR ||
+    code === MC_RESP_CONTACT_MSG_RECV ||
+    code === MC_RESP_CHANNEL_MSG_RECV ||
+    code === MC_RESP_CONTACT_MSG_RECV_V3 ||
+    code === MC_RESP_CHANNEL_MSG_RECV_V3 ||
+    code === MC_RESP_CHANNEL_DATA_RECV
+  );
 }
 
 /**
@@ -69,15 +90,22 @@ export class MeshcoreCompanionTxEchoFilter {
   ingest(inbound: Uint8Array): 'drop' | 'hold' | 'deliver' {
     if (this.heldSyncEcho) {
       if (this.isEcho(inbound)) return 'drop';
-      this.clearHold();
-      if (inbound.length > 1) {
-        // The held 0x0A matched the in-flight SyncNextMessage; this is the real frame.
-        return 'deliver';
-      }
       if (isLoneNoMoreMessages(inbound)) {
+        // The held 0x0A was the TX echo; this second 0x0A is the real NoMoreMessages.
+        this.clearHold();
         this.pendingSyncNext = false;
         return 'deliver';
       }
+      if (isSyncNextMessageReply(inbound)) {
+        // The held 0x0A matched the in-flight SyncNextMessage; this is the real queued frame.
+        this.clearHold();
+        return 'deliver';
+      }
+      // Unrelated frame (e.g. PUSH_LOG_RX_DATA 0x88, PUSH_ADVERT 0x80, RESP_OK 0x00, RESP_STATS)
+      // arrived during the 150ms hold window: deliver it without dropping the held 0x0A so a real
+      // RESP_NO_MORE_MESSAGES still flushes on timer expiry (or is suppressed if a real message
+      // reply arrives right after).
+      return 'deliver';
     }
 
     if (this.pendingSyncNext && isLoneNoMoreMessages(inbound)) {
@@ -94,6 +122,13 @@ export class MeshcoreCompanionTxEchoFilter {
 
     if (this.isEcho(inbound)) return 'drop';
     return 'deliver';
+  }
+
+  /** Clear pending timers and echo history on transport close. */
+  reset(): void {
+    this.clearHold();
+    this.pendingSyncNext = false;
+    this.recent = [];
   }
 
   private clearHold(): void {
@@ -118,6 +153,7 @@ export interface MeshcoreEchoFilterableConnection {
 export function patchMeshcoreCompanionTxEchoFilter(conn: {
   sendToRadioFrame?: (data: Uint8Array) => Promise<void>;
   onFrameReceived?: (frame: Uint8Array) => void;
+  close?: (...args: unknown[]) => unknown;
 }): MeshcoreCompanionTxEchoFilter {
   const filter = new MeshcoreCompanionTxEchoFilter();
   const { sendToRadioFrame, onFrameReceived } = conn;
@@ -138,6 +174,14 @@ export function patchMeshcoreCompanionTxEchoFilter(conn: {
     if (filter.ingest(frame) !== 'deliver') return;
     origOnFrame(frame);
   };
+
+  if (typeof conn.close === 'function') {
+    const origClose = conn.close.bind(conn);
+    conn.close = (...args: unknown[]) => {
+      filter.reset();
+      return origClose(...args);
+    };
+  }
 
   return filter;
 }

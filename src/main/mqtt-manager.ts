@@ -363,6 +363,8 @@ export interface MqttPublishOptions {
   pskBase64?: string;
   emoji?: number;
   replyId?: number;
+  /** Optional RF wire packet id to preserve when relaying an existing packet. */
+  packetId?: number;
   /** When true, also publish firmware-style JSON on `/2/json/...` (cleartext); only for default public PSK channel. */
   publishJsonMirror: boolean;
 }
@@ -393,6 +395,35 @@ function coordWarning(lat: number, lon: number): string | null {
 }
 
 const BROADCAST_ID = MESHTASTIC_MQTT_BROADCAST_ID;
+
+/** Max legitimate terminal 0x00 bytes retained when retrying trailing-null ServiceEnvelopes. */
+const MAX_RETAINED_TRAILING_NULL_BYTES = 8;
+
+function parseOptionalToNodeId(raw: unknown): number | undefined {
+  if (raw == null) return undefined;
+  let parsed: number;
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw)) return undefined;
+    parsed = raw >>> 0;
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+    if (trimmed.startsWith('!')) {
+      const hex = trimmed.slice(1);
+      if (!/^[0-9a-f]{1,8}$/i.test(hex)) return undefined;
+      parsed = parseInt(hex, 16) >>> 0;
+    } else if (/^\d+$/.test(trimmed)) {
+      const n = Number(trimmed);
+      if (!Number.isSafeInteger(n)) return undefined;
+      parsed = n >>> 0;
+    } else {
+      return undefined;
+    }
+  } else {
+    return undefined;
+  }
+  return parsed !== 0 && parsed !== BROADCAST_ID ? parsed : undefined;
+}
 
 /** TCP/TLS/WSS + MQTT CONNACK window — shorter than MeshCore so bad brokers fail fast in UI. */
 const MESHTASTIC_MQTT_CONNECT_ACK_MS = 12_000;
@@ -734,14 +765,19 @@ export class MQTTManager extends EventEmitter {
   }
 
   private subscribeWildcardTopic(topic: string): void {
-    if (!this.client?.connected) return;
+    const targetClient = this.client;
+    if (!targetClient?.connected) return;
     if (this.subscribedWildcardTopic === topic) return;
     const previous = this.subscribedWildcardTopic;
     this.subscribedWildcardTopic = topic;
     const doSubscribe = () => {
-      if (!this.client?.connected) return;
-      this.client.subscribe(topic, (err) => {
+      if (this.client !== targetClient || !targetClient.connected) return;
+      if (this.subscribedWildcardTopic !== topic) return;
+      targetClient.subscribe(topic, (err) => {
         if (err) {
+          if (this.client === targetClient && this.subscribedWildcardTopic === topic) {
+            this.subscribedWildcardTopic = null;
+          }
           const isCascade =
             err.message.toLowerCase().includes('connection closed') ||
             err.message.toLowerCase().includes('connection reset');
@@ -764,7 +800,7 @@ export class MQTTManager extends EventEmitter {
       });
     };
     if (previous && previous !== topic) {
-      this.client.unsubscribe(previous, (err) => {
+      targetClient.unsubscribe(previous, (err) => {
         if (err) {
           console.warn(
             'mcL0245 [Meshtastic MQTT] Unsubscribe failed before resubscribe:',
@@ -808,6 +844,9 @@ export class MQTTManager extends EventEmitter {
 
   private _doConnect(settings: MQTTSettings): void {
     this.clearConnectAckTimer();
+    // Every _doConnect opens a fresh `clean: true` MQTT session; clear prior subscription cache
+    // so CONNACK always re-issues client.subscribe() after reconnect or sleep/wake.
+    this.subscribedWildcardTopic = null;
     this.setStatus('connecting');
     if (this.client) {
       forceEndMqttClient(this.client);
@@ -946,7 +985,8 @@ export class MQTTManager extends EventEmitter {
       // Guard: only subscribe if still connected
       if (!this.client?.connected) return;
 
-      const topic = this.wildcardSubscribeTopicForPrefix(settings.topicPrefix);
+      const activePrefix = this.currentSettings?.topicPrefix ?? settings.topicPrefix;
+      const topic = this.wildcardSubscribeTopicForPrefix(activePrefix);
       this.subscribeWildcardTopic(topic);
 
       if (settings.useWebSocket) {
@@ -979,6 +1019,7 @@ export class MQTTManager extends EventEmitter {
 
     client.on('close', () => {
       if (!isCurrentClient()) return;
+      this.subscribedWildcardTopic = null;
       this.clearConnectAckTimer();
       this.clearWssPing();
       this.clearKeepaliveReschedule();
@@ -1028,6 +1069,7 @@ export class MQTTManager extends EventEmitter {
 
     client.on('offline', () => {
       if (!isCurrentClient()) return;
+      this.subscribedWildcardTopic = null;
       if (this.status === 'disconnected' || this.status === 'error') return;
       if (this.client) {
         this.setStatus('connecting');
@@ -1103,13 +1145,16 @@ export class MQTTManager extends EventEmitter {
     dataBytes: Uint8Array,
     publishJsonMirror: boolean,
     explicitPsk?: Buffer,
+    explicitPacketId?: number,
   ): number {
     if (!this.client?.connected || !this.currentSettings) {
       throw new Error('MQTT not connected');
     }
     if (explicitPsk) this.ensureDecryptKey(explicitPsk);
 
-    const packetId = randomInt(0, 0x100000000);
+    const explicitNormalized =
+      explicitPacketId != null && Number.isFinite(explicitPacketId) ? explicitPacketId >>> 0 : 0;
+    const packetId = explicitNormalized !== 0 ? explicitNormalized : randomInt(0, 0x100000000);
     this.seenPacketIds.set(packetId, Date.now() + DEDUP_TTL_MS);
 
     const channelId = channel >>> 0;
@@ -1196,6 +1241,7 @@ export class MQTTManager extends EventEmitter {
       pskBase64,
       emoji,
       replyId,
+      packetId,
       publishJsonMirror,
     } = options;
     const explicitPsk = pskBase64 ? parsePsk(pskBase64) : undefined;
@@ -1218,6 +1264,7 @@ export class MQTTManager extends EventEmitter {
       dataBytes,
       publishJsonMirror,
       explicitPsk ?? undefined,
+      packetId,
     );
   }
 
@@ -1377,6 +1424,7 @@ export class MQTTManager extends EventEmitter {
     this.clearWssPing();
     this.clearKeepaliveReschedule();
     this.clearBrokerLivenessWatchdog();
+    this.subscribedWildcardTopic = null;
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -1588,18 +1636,30 @@ export class MQTTManager extends EventEmitter {
     bytes: Uint8Array,
     topic: string,
   ): { ok: boolean; error: unknown } {
-    let currentBytes = bytes;
+    // O(N) backward scan over the trailing 0x00 run, then O(1) bounded decode attempts keeping
+    // 0..MAX_RETAINED_TRAILING_NULL_BYTES terminal zero bytes (handles legitimate varint/fixed
+    // 0 fields at message end while preventing O(N^2) event-loop stalls on null-padded payloads).
+    let trimEnd = bytes.length;
+    while (trimEnd > 0 && bytes[trimEnd - 1] === 0) {
+      trimEnd -= 1;
+    }
     let decodeErr: unknown = null;
-    while (currentBytes.length > 0 && currentBytes[currentBytes.length - 1] === 0) {
-      currentBytes = currentBytes.subarray(0, currentBytes.length - 1);
+    for (let retain = 0; retain <= MAX_RETAINED_TRAILING_NULL_BYTES; retain++) {
+      const candidateLen = trimEnd + retain;
+      if (candidateLen === 0 || candidateLen >= bytes.length) break;
       try {
-        this.decodeAndHandleServiceEnvelope(currentBytes, topic);
+        this.decodeAndHandleServiceEnvelope(bytes.subarray(0, candidateLen), topic);
         return { ok: true, error: null };
       } catch (retryErr) {
-        console.debug('[main/mqtt-manager] catch:', retryErr);
-        decodeErr = retryErr;
         const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
-        if (!isIllegalTagFieldZero(retryMsg)) break;
+        console.debug(
+          '[main/mqtt-manager] trailing-null retry failed:',
+          sanitizeLogMessage(retryMsg),
+        );
+        decodeErr = retryErr;
+        // If even the fully-trimmed prefix fails with illegal tag 0, retaining more trailing
+        // 0x00 bytes cannot repair an invalid tag earlier in the payload.
+        if (retain === 0 && isIllegalTagFieldZero(retryMsg)) break;
       }
     }
     return { ok: false, error: decodeErr };
@@ -1625,6 +1685,7 @@ export class MQTTManager extends EventEmitter {
     }
 
     const nodeId = packet.from;
+    const toNode = parseOptionalToNodeId(packet.to);
     const packetId = packet.id;
 
     if (packetId && this.isDuplicate(packetId)) return;
@@ -1641,12 +1702,12 @@ export class MQTTManager extends EventEmitter {
         portnum?: (typeof PortNum)[keyof typeof PortNum];
         payload?: Uint8Array;
       };
-      this.handleDecoded(nodeId, packetId, decoded, hopsAway, rfChannel, topic);
+      this.handleDecoded(nodeId, packetId, decoded, hopsAway, rfChannel, topic, toNode);
     } else if (payloadCase === 'encrypted') {
       const encrypted = packet.payloadVariant.value;
       const decodedData = this.tryDecryptAllKeys(encrypted, packetId, nodeId);
       if (decodedData) {
-        this.handleDecoded(nodeId, packetId, decodedData, hopsAway, rfChannel, topic);
+        this.handleDecoded(nodeId, packetId, decodedData, hopsAway, rfChannel, topic, toNode);
       }
     }
   }
@@ -1801,6 +1862,7 @@ export class MQTTManager extends EventEmitter {
     fields: ParsedJsonTextFields & { packetId: number },
   ): Omit<ChatMessage, 'id'> & { from_mqtt: boolean } {
     const { text, emoji, replyId, packetId } = fields;
+    const toNode = parseOptionalToNodeId(json.to);
     return {
       sender_id: nodeId,
       sender_name: formatMeshtasticNodeId(nodeId),
@@ -1809,11 +1871,15 @@ export class MQTTManager extends EventEmitter {
         typeof json.channel === 'number' ? json.channel : 0,
         topic,
       ),
-      timestamp: typeof json.timestamp === 'number' ? json.timestamp * 1000 : Date.now(),
+      timestamp:
+        typeof json.timestamp === 'number' && Number.isFinite(json.timestamp)
+          ? json.timestamp * 1000
+          : Date.now(),
       packetId,
       from_mqtt: true,
       emoji,
       replyId,
+      ...(toNode !== undefined ? { to: toNode } : {}),
     };
   }
 
@@ -1948,6 +2014,7 @@ export class MQTTManager extends EventEmitter {
     hopsAway: number | undefined,
     rfChannel: number,
     topic?: string,
+    toNode?: number,
   ): void {
     const portnum = data.portnum ?? PortNum.UNKNOWN_APP;
     const payload = data.payload;
@@ -1968,7 +2035,7 @@ export class MQTTManager extends EventEmitter {
       case PortNum.TEXT_MESSAGE_APP:
       case PortNum.ALERT_APP:
         if (payload?.length || data.emoji) {
-          this.handleMqttText(nodeId, packetId, data, hopsAway, rfChannel, topic, portnum);
+          this.handleMqttText(nodeId, packetId, data, hopsAway, rfChannel, topic, portnum, toNode);
           return;
         }
         break;
@@ -2121,6 +2188,7 @@ export class MQTTManager extends EventEmitter {
     rfChannel: number,
     topic: string | undefined,
     portnum: (typeof PortNum)[keyof typeof PortNum],
+    toNode?: number,
   ): void {
     try {
       const payloadBytes = data.payload ?? new Uint8Array();
@@ -2144,6 +2212,7 @@ export class MQTTManager extends EventEmitter {
         from_mqtt: true,
         emoji,
         replyId,
+        ...(toNode !== undefined ? { to: toNode } : {}),
         ...(resolved.viaStoreForward ? { viaStoreForward: true } : {}),
       };
       this.emit('message', msg);

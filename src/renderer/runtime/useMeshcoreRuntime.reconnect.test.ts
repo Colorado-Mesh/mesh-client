@@ -634,18 +634,22 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     expect(abortBlock).not.toMatch(/meshcoreIsReconnectingRef\.current = false/);
   });
 
-  it('attemptMeshcoreReconnect clears stuck reconnecting UI when delay aborts', () => {
-    expect(ATTEMPT_RUNNER).toMatch(
-      /delayResult === 'aborted'[\s\S]*?!deps\.isReconnecting\.get\(\)[\s\S]*?setDisconnectedUi/,
+  it('attemptMeshcoreReconnect exits cleanly on delay abort without clobbering manual connect or disconnect UI', () => {
+    const abortedBlock = ATTEMPT_RUNNER.slice(
+      ATTEMPT_RUNNER.indexOf("if (delayResult === 'aborted'"),
+      ATTEMPT_RUNNER.indexOf("if (delayResult === 'suspended'"),
     );
+    expect(abortedBlock).toContain('flushDeferredOrEnd');
+    expect(abortedBlock).not.toContain('setDisconnectedUi');
     const reconnectBody = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptMeshcoreReconnect');
-    expect(reconnectBody).toMatch(/status: 'disconnected'[\s\S]*?connectionLoss: true/);
+    expect(reconnectBody).toMatch(/s\.status === 'reconnecting'[\s\S]*?status: 'disconnected'/);
   });
 
-  it('attemptMeshcoreReconnect clears stuck UI when generation mismatches after delay', () => {
-    expect(ATTEMPT_RUNNER).toMatch(
-      /generation\.get\(\) !== generation[\s\S]*?!deps\.isReconnecting\.get\(\)[\s\S]*?setDisconnectedUi/,
-    );
+  it('attemptMeshcoreReconnect exits cleanly when generation mismatches after delay without clobbering UI', () => {
+    const postDelayStart = ATTEMPT_RUNNER.indexOf('deps.generation.get() !== generation');
+    const postDelayBlock = ATTEMPT_RUNNER.slice(postDelayStart, postDelayStart + 350);
+    expect(postDelayBlock).toContain('flushDeferredOrEnd');
+    expect(postDelayBlock).not.toContain('setDisconnectedUi');
     const reconnectBody = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptMeshcoreReconnect');
     expect(reconnectBody).toContain('generation:');
     expect(reconnectBody).toContain('setDisconnectedUi');
@@ -956,5 +960,27 @@ describe('useMeshcoreRuntime prepareRfConnect driver teardown (regression)', () 
     expect(connectBody).toMatch(
       /meshcoreSetupGenerationRef\.current !== connectSetupGen[\s\S]*?MESHCORE_SETUP_ABORT_MESSAGE/,
     );
+  });
+
+  it('LORA-09: clears room sessions and pending room logins on connection lost, prepareRfConnect, unmount, and contact removal', () => {
+    const lostBody = extractUseCallbackBody(RUNTIME_SOURCE, 'handleMeshcoreConnectionLost');
+    expect(lostBody).toContain('meshcoreClearAllRoomSessions()');
+
+    const prepareBody = extractUseCallbackBody(RUNTIME_SOURCE, 'prepareRfConnect');
+    expect(prepareBody).toMatch(
+      /if \(!\(meshcoreOpenHopUserTxReopenInFlightRef\.current && type === 'tcp'\)\) \{\s*meshcoreClearAllRoomSessions\(\);\s*\}/,
+    );
+
+    expect(RUNTIME_SOURCE).toMatch(
+      /resetMeshcoreRoomAutoLoginSingleFlight\(\);\s*meshcoreClearAllRoomSessions\(\);[\s\S]{0,200}teardownMeshcoreConnEventListeners\(\{ driverDisconnect: true \}\)/,
+    );
+
+    const deleteBody = extractUseCallbackBody(RUNTIME_SOURCE, 'deleteNode');
+    expect(deleteBody).toContain('meshcoreCancelRoomLogin(nodeId)');
+    expect(deleteBody).toContain('meshcoreClearRoomSession(nodeId)');
+
+    const removalBody = extractUseCallbackBody(RUNTIME_SOURCE, 'applyMeshcoreContactRemoval');
+    expect(removalBody).toContain('meshcoreCancelRoomLogin(id)');
+    expect(removalBody).toContain('meshcoreClearRoomSession(id)');
   });
 });

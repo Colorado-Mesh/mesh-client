@@ -22,6 +22,7 @@ import {
   mergeMeshtasticRemoteConfigSnapshots,
   remoteConfigChannelRetryRoute,
 } from './meshtasticRemoteAdminSnapshot';
+import { loadRuntimeSource } from './sourceContractTestHelpers';
 import type { MeshtasticRemoteConfigSnapshot } from './types';
 
 type MeshtasticAdminConfigType =
@@ -634,6 +635,121 @@ describe('mergeMeshtasticRemoteConfigSnapshots', () => {
     });
     expect(merged.channelConfigs).toEqual(essential.channelConfigs);
     expect(merged.deviceOwner?.shortName).toBe('RM');
+  });
+
+  it('LORA-04: replaces stale base channelConfigs with fresher deferred entries on index match', () => {
+    const base: MeshtasticRemoteConfigSnapshot = {
+      channelConfigs: [
+        {
+          index: 0,
+          name: 'StalePrimary',
+          role: 1,
+          psk: new Uint8Array([1]),
+          uplinkEnabled: false,
+          downlinkEnabled: false,
+          positionPrecision: 0,
+        },
+        {
+          index: 2,
+          name: 'SecondaryTwo',
+          role: 2,
+          psk: new Uint8Array([2]),
+          uplinkEnabled: false,
+          downlinkEnabled: false,
+          positionPrecision: 0,
+        },
+      ],
+      configSlices: { lora: { region: 1 }, device: { role: 0 } },
+    };
+    const merged = mergeMeshtasticRemoteConfigSnapshots(base, {
+      channelConfigs: [
+        {
+          index: 0,
+          name: 'FreshPrimary',
+          role: 1,
+          psk: new Uint8Array(16).fill(9),
+          uplinkEnabled: true,
+          downlinkEnabled: true,
+          positionPrecision: 14,
+        },
+        {
+          index: 1,
+          name: 'SecondaryOne',
+          role: 2,
+          psk: new Uint8Array([3]),
+          uplinkEnabled: false,
+          downlinkEnabled: false,
+          positionPrecision: 0,
+        },
+      ],
+      configSlices: { security: { isManaged: true } },
+    });
+
+    expect(merged.channelConfigs?.map((c) => [c.index, c.name])).toEqual([
+      [0, 'FreshPrimary'],
+      [1, 'SecondaryOne'],
+      [2, 'SecondaryTwo'],
+    ]);
+    expect(merged.channelConfigs?.[0]?.psk).toEqual(new Uint8Array(16).fill(9));
+    expect(merged.configSlices).toEqual({
+      lora: { region: 1 },
+      device: { role: 0 },
+      security: { isManaged: true },
+    });
+  });
+
+  it('LORA-04: clears failure flags and failedChannelIndices when a retry succeeds', () => {
+    const base: MeshtasticRemoteConfigSnapshot = {
+      loraConfigFetchFailed: true,
+      loraConfigFetchError: 'remoteAdmin.errors.timeout',
+      channelConfigFetchFailed: true,
+      primaryChannelConfigFetchFailed: true,
+      failedChannelIndices: [0, 2],
+      channelConfigs: [],
+    };
+    const afterPrimaryRetry = mergeMeshtasticRemoteConfigSnapshots(base, {
+      loraConfig: { region: 1 },
+      channelConfigs: [
+        {
+          index: 0,
+          name: 'LongFast',
+          role: 1,
+          psk: new Uint8Array([1]),
+          uplinkEnabled: true,
+          downlinkEnabled: true,
+          positionPrecision: 0,
+        },
+      ],
+    });
+    expect(afterPrimaryRetry.loraConfigFetchFailed).toBe(false);
+    expect(afterPrimaryRetry.loraConfigFetchError).toBeUndefined();
+    expect(afterPrimaryRetry.primaryChannelConfigFetchFailed).toBe(false);
+    expect(afterPrimaryRetry.failedChannelIndices).toEqual([2]);
+    expect(afterPrimaryRetry.channelConfigFetchFailed).toBe(true);
+
+    const afterTailRetry = mergeMeshtasticRemoteConfigSnapshots(afterPrimaryRetry, {
+      channelConfigs: [
+        {
+          index: 2,
+          name: 'Recovered',
+          role: 2,
+          psk: new Uint8Array([2]),
+          uplinkEnabled: false,
+          downlinkEnabled: false,
+          positionPrecision: 0,
+        },
+      ],
+      failedChannelIndices: [],
+    });
+    expect(afterTailRetry.failedChannelIndices).toEqual([]);
+    expect(afterTailRetry.channelConfigFetchFailed).toBe(false);
+  });
+
+  it('LORA-04 contract: useMeshtasticRuntime clears remoteConfigSnapshot on direct Node A -> Node B target switch', () => {
+    const source = loadRuntimeSource('useMeshtasticRuntime.ts');
+    expect(source).toMatch(
+      /if \(prevTarget !== normalized\) \{[\s\S]*?setRemoteConfigSnapshot\(null\);[\s\S]*?setRemoteAdminStatus\('loading'\);/,
+    );
   });
 });
 

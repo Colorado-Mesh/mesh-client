@@ -22,14 +22,61 @@ export interface MeshcorePrefixedHint {
 export type MeshcoreUserMessage = string | DiagnosticTextI18n | MeshcorePrefixedHint;
 
 const I18N_JSON_PREFIX = '\x1eMC_I18N:';
+const MAX_I18N_NESTING_DEPTH = 4;
 
-function isMeshcorePrefixedHint(msg: MeshcoreUserMessage): msg is MeshcorePrefixedHint {
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
-  return typeof msg === 'object' && 'type' in msg && msg.type === 'prefixed';
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function isDiagnosticTextI18n(msg: MeshcoreUserMessage): msg is DiagnosticTextI18n {
-  return typeof msg === 'object' && 'key' in msg && !('type' in msg);
+function isPrimitiveParamValue(value: unknown): value is string | number {
+  return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
+}
+
+function validateDeserializedMeshcoreUserMessage(
+  value: unknown,
+  depth = 0,
+): MeshcoreUserMessage | null {
+  if (depth > MAX_I18N_NESTING_DEPTH) return null;
+  if (typeof value === 'string') return value;
+  if (!isPlainRecord(value)) return null;
+  if ('type' in value) {
+    if (value.type !== 'prefixed') return null;
+    if (typeof value.hintKey !== 'string' || value.hintKey.length === 0) return null;
+    const inner = validateDeserializedMeshcoreUserMessage(value.message, depth + 1);
+    if (inner === null) return null;
+    return {
+      type: 'prefixed',
+      message: inner,
+      hintKey: value.hintKey,
+    };
+  }
+  if (typeof value.key === 'string' && value.key.length > 0) {
+    const rawParams = value.params;
+    if (rawParams === undefined) {
+      return { key: value.key };
+    }
+    if (!isPlainRecord(rawParams)) return null;
+    const safeParams: Record<string, string | number> = {};
+    for (const [k, v] of Object.entries(rawParams)) {
+      if (!isPrimitiveParamValue(v)) return null;
+      safeParams[k] = v;
+    }
+    return { key: value.key, params: safeParams };
+  }
+  return null;
+}
+
+function isMeshcorePrefixedHint(msg: unknown): msg is MeshcorePrefixedHint {
+  return (
+    isPlainRecord(msg) &&
+    msg.type === 'prefixed' &&
+    typeof msg.hintKey === 'string' &&
+    'message' in msg
+  );
+}
+
+export function isDiagnosticTextI18n(msg: unknown): msg is DiagnosticTextI18n {
+  return isPlainRecord(msg) && typeof msg.key === 'string' && !('type' in msg);
 }
 
 export function isMeshcoreI18nKey(msg: string): boolean {
@@ -63,7 +110,8 @@ export function serializeMeshcoreUserMessage(ref: MeshcoreUserMessage): string {
 export function deserializeMeshcoreUserMessage(stored: string): MeshcoreUserMessage {
   if (stored.startsWith(I18N_JSON_PREFIX)) {
     try {
-      return JSON.parse(stored.slice(I18N_JSON_PREFIX.length)) as MeshcoreUserMessage;
+      const parsed: unknown = JSON.parse(stored.slice(I18N_JSON_PREFIX.length));
+      return validateDeserializedMeshcoreUserMessage(parsed) ?? stored;
     } catch (e: unknown) {
       console.debug('[renderer/lib/meshcore/meshcoreMessageI18n] catch:', e);
 
@@ -76,23 +124,32 @@ export function deserializeMeshcoreUserMessage(stored: string): MeshcoreUserMess
 export function translateMeshcoreUserMessage(
   t: TFunction,
   ref: MeshcoreUserMessage | string,
+  depth = 0,
 ): string {
+  if (depth > MAX_I18N_NESTING_DEPTH) return '';
   const msg = typeof ref === 'string' ? deserializeMeshcoreUserMessage(ref) : ref;
   if (typeof msg === 'string') {
     if (isMeshcoreI18nKey(msg)) return t(msg);
     return msg;
   }
   if (isMeshcorePrefixedHint(msg)) {
-    const base = translateMeshcoreUserMessage(t, msg.message);
+    const base = translateMeshcoreUserMessage(t, msg.message, depth + 1);
     return t('connectionPanel.humanize.prefixedHint', {
       message: base,
       hint: t(msg.hintKey),
     });
   }
   if (isDiagnosticTextI18n(msg)) {
-    return t(msg.key, msg.params ?? {});
+    const rawParams = msg.params;
+    const safeParams: Record<string, string | number> = {};
+    if (isPlainRecord(rawParams)) {
+      for (const [k, v] of Object.entries(rawParams)) {
+        if (isPrimitiveParamValue(v)) safeParams[k] = v;
+      }
+    }
+    return t(msg.key, safeParams);
   }
-  return msg;
+  return '';
 }
 
 function messageTextForAuthCheck(message: MeshcoreUserMessage): string {

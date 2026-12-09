@@ -30,6 +30,12 @@ export function splitChannelPskLine(line: string): SplitChannelPskLine | null {
       const indexPart = match.at(2);
       const index = indexPart !== undefined ? parseInt(indexPart.slice(1), 10) : undefined;
       const b64 = trimmed.slice(eq + 1);
+      // Without `@index`, trailing `=` padding (`==`, i.e. `b64` is one or more `=` chars with
+      // nothing else, as in `AQ==` or 22-char + `==` AES-128 keys) is bare base64, never a
+      // valid named channel PSK value.
+      if (indexPart === undefined && /^=+$/.test(b64)) {
+        return { kind: 'bare', b64: trimmed };
+      }
       if (indexPart !== undefined || b64.length > 0 || left.length <= NAMED_CHANNEL_LABEL_MAX_LEN) {
         return {
           kind: 'named',

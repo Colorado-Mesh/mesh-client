@@ -64,6 +64,7 @@ import {
 import {
   hydrateLastRfSelfNodeIdFromAppSettings,
   loadPersistedLastRfSelfNodeId,
+  meshtasticMqttOwnNodeIds,
   mqttOnlyIdentitySource,
   resolveMeshtasticOutboundFromNodeId,
   resolveMqttOnlyFromNodeId,
@@ -198,7 +199,10 @@ import type {
   PaxCounterPoint,
 } from '../lib/meshtastic/meshtasticModuleEvents';
 import { createDebouncedMqttChannelKeysPush } from '../lib/meshtastic/meshtasticMqttChannelKeysDebounce';
-import { normalizeMeshtasticMqttChatMessage } from '../lib/meshtastic/meshtasticMqttChatNormalize';
+import {
+  isMeshtasticMqttThirdPartyDm,
+  normalizeMeshtasticMqttChatMessage,
+} from '../lib/meshtastic/meshtasticMqttChatNormalize';
 import { MeshtasticMqttClientProxyBridge } from '../lib/meshtastic/meshtasticMqttClientProxy';
 import {
   isMeshtasticMqttProxyActive,
@@ -1961,6 +1965,18 @@ export function useMeshtasticRuntime() {
       const msg = normalizeMeshtasticMqttChatMessage(rawMsg);
       if (!msg) return;
       if (isLoraSenderBlocked('meshtastic', msg.sender_id)) return;
+      if (
+        isMeshtasticMqttThirdPartyDm(
+          msg,
+          meshtasticMqttOwnNodeIds(
+            myNodeNumRef.current,
+            virtualNodeIdRef.current,
+            lastRfSelfNodeIdRef.current,
+          ),
+        )
+      ) {
+        return;
+      }
 
       if (msg.sender_id) {
         ensureNodeExists(msg.sender_id, 'mqtt');
@@ -2504,6 +2520,7 @@ export function useMeshtasticRuntime() {
       // reconnecting while a superseded attempt may still hold in-flight; OR-ing would skip the
       // 60s configure watchdog on the new connect (which has no 90s reconnect budget).
       isBleReconnectAttemptActive: () => isReconnectingRef.current,
+      isMqttProxyActive: () => isMeshtasticMqttProxyActive(moduleConfigsRef.current),
       applyMeshtasticForeignLoraFromLog,
       emptyNode,
       setMeshtasticIdentityId,
@@ -2750,11 +2767,15 @@ export function useMeshtasticRuntime() {
         }));
       },
       setDisconnectedUi: () => {
-        setState((s) => ({
-          ...s,
-          status: 'disconnected',
-          connectionLoss: true,
-        }));
+        setState((s) =>
+          s.status === 'reconnecting'
+            ? {
+                ...s,
+                status: 'disconnected',
+                connectionLoss: true,
+              }
+            : s,
+        );
       },
       // USB radio re-enumerated mid-backoff: run the attempt now instead of waiting it out.
       onBackoffStart: ({ params, wake }) =>
@@ -4235,6 +4256,7 @@ export function useMeshtasticRuntime() {
       remoteConfigInflightRoutesRef.current.clear();
       remoteAdminClientRef.current?.resetEditState();
       remoteAdminClientRef.current?.sessionStore.clear();
+      setRemoteConfigSnapshot(null);
       setRemoteConfigChannelsTailStatus('idle');
       setRemoteAdminStatus('loading');
       setRemoteAdminError(undefined);

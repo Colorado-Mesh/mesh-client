@@ -191,4 +191,37 @@ describe('meshtasticUrlEncoder', () => {
     const parsed = parseConfigUrl(httpsUrl);
     expect(parsed.settings[0]?.psk).toEqual(MESHTASTIC_DEFAULT_PUBLIC_PSK_BYTES);
   });
+
+  it('LORA-01: preserves 32-byte AES-256 PSKs and 1-byte [0x00] unencrypted shorthand on round-trip', () => {
+    const aes256 = Uint8Array.from({ length: 32 }, (_, i) => (i * 7 + 3) & 0xff);
+    const { httpsUrl } = generateConfigUrl(
+      [
+        {
+          index: 0,
+          role: MESHTASTIC_CHANNEL_ROLE.PRIMARY,
+          name: 'Aes256Chan',
+          psk: aes256,
+          uplinkEnabled: true,
+          downlinkEnabled: false,
+          positionPrecision: 12,
+        },
+        {
+          index: 1,
+          role: MESHTASTIC_CHANNEL_ROLE.SECONDARY,
+          name: 'OpenUnenc',
+          psk: new Uint8Array([0x00]),
+          uplinkEnabled: false,
+          downlinkEnabled: false,
+          positionPrecision: 0,
+        },
+      ],
+      sampleLora,
+      { includeAll: true },
+    );
+    const parsed = parseConfigUrl(httpsUrl);
+    expect(parsed.settings).toHaveLength(2);
+    expect(parsed.settings[0]?.psk).toHaveLength(32);
+    expect(parsed.settings[0]?.psk).toEqual(aes256);
+    expect(parsed.settings[1]?.psk).toEqual(new Uint8Array([0x00]));
+  });
 });

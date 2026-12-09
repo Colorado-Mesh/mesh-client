@@ -341,12 +341,15 @@ describe('useMeshtasticRuntime reconnect hardening (regression)', () => {
     );
   });
 
-  it('attemptReconnect clears stuck reconnecting UI when delay aborts', () => {
-    expect(ATTEMPT_RUNNER).toMatch(
-      /delayResult === 'aborted'[\s\S]*?!deps\.isReconnecting\.get\(\)[\s\S]*?setDisconnectedUi/,
+  it('attemptReconnect exits cleanly on delay abort without clobbering active connect or clean disconnect UI', () => {
+    const abortedBlock = ATTEMPT_RUNNER.slice(
+      ATTEMPT_RUNNER.indexOf("if (delayResult === 'aborted'"),
+      ATTEMPT_RUNNER.indexOf("if (delayResult === 'suspended'"),
     );
+    expect(abortedBlock).toContain('flushDeferredOrEnd');
+    expect(abortedBlock).not.toContain('setDisconnectedUi');
     const reconnectBody = extractUseCallbackBody(SOURCE, 'attemptReconnect');
-    expect(reconnectBody).toMatch(/status: 'disconnected'[\s\S]*?connectionLoss: true/);
+    expect(reconnectBody).toMatch(/s\.status === 'reconnecting'[\s\S]*?status: 'disconnected'/);
   });
 
   it('attemptReconnect delay abort flushes deferred restart', () => {

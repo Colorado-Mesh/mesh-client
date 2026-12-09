@@ -32,6 +32,8 @@ export interface TextMessageEvent {
    * PacketRouter fills Meshtastic/MeshCore RF/MQTT itself.
    */
   receivedVia?: 'rf' | 'network';
+  /** True when the Meshtastic RF packet arrived downlinked from MQTT (`MeshPacket.viaMqtt`). */
+  viaMqtt?: boolean;
 }
 
 export interface NodeInfoEvent {
@@ -328,6 +330,8 @@ export interface WaypointEvent {
   to?: number;
   channelIndex?: number;
   timestamp: number;
+  /** True when the Meshtastic RF packet arrived downlinked from MQTT (`MeshPacket.viaMqtt`). */
+  viaMqtt?: boolean;
 }
 
 export interface ChannelEvent {

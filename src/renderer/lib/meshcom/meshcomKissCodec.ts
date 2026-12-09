@@ -182,13 +182,17 @@ export class MeshcomKissSession {
     return events;
   }
 
-  /** Flush any data waiting for RxMeta (e.g. on disconnect). */
+  /** Flush any data waiting for RxMeta (e.g. on disconnect or debounce expiry). */
   // fallow-ignore-next-line unused-class-member
   flush(): MeshcomKissEvent[] {
     if (!this.pendingData) return [];
     const frame = this.pendingData;
     this.pendingData = null;
     return [{ type: 'data', frame }];
+  }
+
+  get hasPendingData(): boolean {
+    return this.pendingData !== null;
   }
 
   // fallow-ignore-next-line unused-class-member
@@ -231,7 +235,7 @@ export class MeshcomKissSession {
       const status = body[0];
       const result: MeshcomKissTxResult = { status };
       if (status === 0x01 && body.length >= 5) {
-        result.msgId = body[1] | (body[2] << 8) | (body[3] << 16) | (body[4] << 24);
+        result.msgId = (body[1] | (body[2] << 8) | (body[3] << 16) | (body[4] << 24)) >>> 0;
       }
       return [...flushed, { type: 'tx_result', result }];
     }
