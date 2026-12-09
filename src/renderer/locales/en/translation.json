@@ -1037,6 +1037,12 @@
     "shareLocationWaypointFailed": "Map pin (Waypoint) was not acknowledged — the location text may still have been sent.",
     "sarnegCompose": "SARNEG encode",
     "sarnegComposeHint": "Encode numbers with your SARNEG code word before sending",
+    "sarnegModeOn": "Turn off SARNEG encoding",
+    "sarnegModeBadge": "SARNEG",
+    "sarnegPreviewEmpty": "Type a message to preview the encoded version",
+    "sarnegNothingToEncode": "Nothing to encode yet — SARNEG only swaps digits for letters",
+    "sarnegEncodeFailed": "Could not encode with SARNEG — check the code word and try again",
+    "sarnegDecodedBadge": "SARNEG",
     "sarnegTapToDecode": "SARNEG · tap to decode",
     "sarnegMaybe": "Maybe SARNEG · tap to decode",
     "sarnegHideDecode": "Hide decoded numbers",
@@ -9397,6 +9403,14 @@
       "body": "SARNEG only swaps digits for letters of a shared word. Someone who guesses a time or grid zone can recover the word. Prefer a private channel with its own key for anything that matters, and change the word often. SARNEG still helps on shared channels, relays, logs, and screenshots."
     },
     "licensedDisabled": "SARNEG is disabled while this radio is in licensed amateur mode (FCC Part 97 / similar rules forbid coded messages that hide meaning).",
+    "composeEnabled": {
+      "label": "Show SARNEG encode in chat",
+      "hint": "Adds a # toggle to the chat composer. While it is on, digits are encoded with your code word as you send. Decoding incoming messages stays available even when this is off."
+    },
+    "incidentAutoDecode": {
+      "label": "Incident Command: auto-decode received SARNEG",
+      "hint": "Expands decoded text automatically for tagged and likely SARNEG messages instead of waiting for a tap. Useful at an incident command post; decoded positions stay visible until you hide them."
+    },
     "word": {
       "label": "Code word",
       "placeholder": "10 unique letters",
@@ -9438,9 +9452,7 @@
       "keepGridZoneInClear": "Keep MGRS grid zone in clear",
       "keepGridZoneInClearHint": "Leave the leading zone (for example 17S) uncoded so listeners do not get free letters of your word.",
       "sendWithoutTag": "Send without the [SARNEG] tag",
-      "sendWithoutTagHint": "Teammates must enable Decode unmarked messages. NOTORYX Ops only decodes tagged messages.",
-      "decodeUnmarked": "Decode unmarked messages",
-      "decodeUnmarkedHint": "Offer decode when a message has two or more capitals that are letters of today’s word.",
+      "sendWithoutTagHint": "Receivers detect untagged messages from the capitals that carry digits. Tagged messages are always recognized.",
       "burnDate": "Delete all words after (UTC date)",
       "burnDateSave": "Save burn date",
       "burnDatePast": "That burn date is before UTC today. Use Forget to wipe the words now.",
@@ -9478,10 +9490,7 @@
     "forgetFailed": "Could not wipe stored SARNEG data — try again",
     "storageFailed": "Could not save SARNEG data — try again",
     "compose": {
-      "title": "Encode with SARNEG",
-      "plain": "Plain message (with numbers)",
       "preview": "Goes out as",
-      "putInMessage": "Put in message",
       "addPosition": "Add my position",
       "addSardot": "Add SARDOT from my position",
       "needWord": "Set a code word in App → SARNEG first",

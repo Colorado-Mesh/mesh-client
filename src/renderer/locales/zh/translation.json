@@ -1079,7 +1079,13 @@
     "sarnegNoWord": "无代码代码设置 — 打开 SARNEG 设置",
     "sarnegLicensedDisabled": "SARNEG 已禁用,而持牌业余模式已开启",
     "sarnegOpenMap": "地图上的开放式解码位置",
-    "sarnegCopyCoords": "复制坐标"
+    "sarnegCopyCoords": "复制坐标",
+    "sarnegModeOn": "关闭SANEG编码",
+    "sarnegModeBadge": "萨内格",
+    "sarnegPreviewEmpty": "输入一条消息以预览编码版本",
+    "sarnegNothingToEncode": "目前还没有任何编码内容——SANEG 仅用数字交换字母",
+    "sarnegEncodeFailed": "无法使用 SARNEG 进行编码——检查代码词并重试",
+    "sarnegDecodedBadge": "萨内格"
   },
   "chatPayload": {
     "mention": "提及{{label}}",
@@ -10374,8 +10380,6 @@
       "keepGridZoneInClearHint": "离开前向区域(例如17S),使听众无法获得你单词的免费字母。",
       "sendWithoutTag": "无 [SARNEG] 标签发送",
       "sendWithoutTagHint": "队友必须启用无标记的解码消息。NOTORYX Ops 仅解码被标记的消息。",
-      "decodeUnmarked": "解码无标记消息",
-      "decodeUnmarkedHint": "当一条消息有两个或多个字母是当今文字的字母时,请提供解码。",
       "burnDate": "删除(UTC日期)之后的所有文字",
       "burnDateHint": "在这一天之后,每个单词和 SARNEG 选项都会自动被清除。",
       "burnDateClear": "明确的烧伤日期",
@@ -10411,10 +10415,7 @@
     "forgetConfirm": "在这台计算机上使用代码词、过时词汇、SARDOT 点、日间挑战和选项?",
     "forgetDone": "SARNEG 数据被清除",
     "compose": {
-      "title": "使用 SARNEG 进行编码",
-      "plain": "简单信息(带数字)",
       "preview": "走出去",
-      "putInMessage": "输入消息",
       "addPosition": "加上我的立场",
       "addSardot": "从我的位置添加 SARDOT",
       "needWord": "在 App 中设置一个代码词 → 先设置 SARNEG",
@@ -10423,6 +10424,14 @@
       "openSettings": "开放SARNEG设置"
     },
     "forgetFailed": "无法清除存储的SARNEG数据——重试",
-    "storageFailed": "无法保存SARNEG数据——重试"
+    "storageFailed": "无法保存SARNEG数据——重试",
+    "composeEnabled": {
+      "label": "显示 SANEG 在聊天中编码",
+      "hint": "为聊天作曲家添加一个#切换。在发送时,数字会随着你的代码词被编码。解码传入消息即使在关闭时仍然可用。"
+    },
+    "incidentAutoDecode": {
+      "label": "事件命令:自动解码接收 SANEG",
+      "hint": "将解码文本自动扩展,以获取标记和可能的SANEG消息,而不是等待点击。在事件指挥站非常有用;解码的姿势会一直保持可见,直到隐藏它们为止。"
+    }
   }
 }

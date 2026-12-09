@@ -1079,7 +1079,13 @@
     "sarnegNoWord": "Tidak ada kode word set - pengaturan SARNEG terbuka",
     "sarnegLicensedDisabled": "SARNEG dinonaktifkan sementara mode amatir berlisensi sedang aktif",
     "sarnegOpenMap": "Posisi terbuka didecoded pada peta",
-    "sarnegCopyCoords": "Salin koordinat"
+    "sarnegCopyCoords": "Salin koordinat",
+    "sarnegModeOn": "Matikan SARNEG encoding",
+    "sarnegModeBadge": "SARNEG",
+    "sarnegPreviewEmpty": "Ketik pesan untuk melihat pratinjau versi yang dikodekan",
+    "sarnegNothingToEncode": "Belum ada yang bisa dikodekan - SARNEG hanya menukar digit untuk huruf",
+    "sarnegEncodeFailed": "Tidak bisa berkode dengan SARNEG – periksa kata kode dan coba lagi",
+    "sarnegDecodedBadge": "SARNEG"
   },
   "chatPayload": {
     "mention": "Sebutkan {{label}}",
@@ -10379,8 +10385,6 @@
       "keepGridZoneInClearHint": "Tinggalkan zona terdepan (misalnya 17S) uncoded sehingga pendengar tidak mendapatkan huruf gratis dari kata Anda.",
       "sendWithoutTag": "Kirim tanpa tag [SARNEG]",
       "sendWithoutTagHint": "Rekan satu tim harus mengaktifkan pesan tanpa tanda Decode. NOTORYX Ops hanya memecahkan kode pesan yang ditandai.",
-      "decodeUnmarked": "Decode pesan tanpa tanda",
-      "decodeUnmarkedHint": "Tawarkan decode ketika sebuah pesan memiliki dua atau lebih modal yang merupakan huruf dari kata hari ini.",
       "burnDate": "Hapus semua kata setelah (tanggal UTC)",
       "burnDateHint": "Setelah hari ini, setiap kata dan opsi SARNEG dihapus secara otomatis.",
       "burnDateClear": "Tanggal pembakaran yang jelas",
@@ -10416,10 +10420,7 @@
     "forgetConfirm": "Bersihkan kata kode, kata-kata tanggal, titik SARDOT, tantangan hari, dan pilihan pada komputer ini?",
     "forgetDone": "SARNEG data dihapus",
     "compose": {
-      "title": "Kode dengan SARNEG",
-      "plain": "Pesan biasa (dengan angka)",
       "preview": "Keluar sebagai",
-      "putInMessage": "Dimasukkan ke dalam pesan",
       "addPosition": "Tambahkan posisi saya",
       "addSardot": "Tambahkan SARDOT dari posisi saya",
       "needWord": "Atur kata kode di App → SARNEG pertama",
@@ -10428,6 +10429,14 @@
       "openSettings": "Pengaturan SARNEG Terbuka"
     },
     "forgetFailed": "Tidak bisa menghapus data SARNEG yang tersimpan - coba lagi",
-    "storageFailed": "Tidak bisa menyimpan data SARNEG - coba lagi"
+    "storageFailed": "Tidak bisa menyimpan data SARNEG - coba lagi",
+    "composeEnabled": {
+      "label": "Tampilkan SARNEG mengkodekan dalam obrolan",
+      "hint": "Menambahkan # toggle ke komposer obrolan. Sementara itu menyala, digit dikodekan dengan kata kode Anda saat Anda mengirim. Decoding pesan masuk tetap tersedia bahkan ketika ini tidak aktif."
+    },
+    "incidentAutoDecode": {
+      "label": "Perintah Insiden: auto-decode menerima SARNEG",
+      "hint": "Memperluas teks yang diterjemahkan secara otomatis untuk pesan tagged dan kemungkinan SARNEG alih-alih menunggu keran. Berguna di pos komando insiden; posisi yang diterjemahkan tetap terlihat sampai Anda menyembunyikannya."
+    }
   }
 }

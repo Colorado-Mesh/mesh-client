@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { SarnegDecodedMapButton } from '@/renderer/components/sarneg/SarnegDecodedMapButton';
@@ -20,16 +20,17 @@ export interface SarnegDecodeControlProps {
   onOpenSettings?: () => void;
   /** Per-chat license guard — do not read the shared store (multi-protocol race). */
   licensedBlocked?: boolean;
+  /** Incident Command: expand decoded text automatically instead of tap-to-decode. */
+  autoDecode?: boolean;
 }
 
 export function shouldShowSarnegDecode(
   payload: string,
   word: string | null,
-  decodeUnmarked: boolean,
 ): { show: boolean; maybe: boolean } {
   const { tagged } = stripSarnegTag(payload);
   if (tagged) return { show: true, maybe: false };
-  if (decodeUnmarked && word && looksLikeUnmarkedSarneg(payload, word)) {
+  if (word && looksLikeUnmarkedSarneg(payload, word)) {
     return { show: true, maybe: true };
   }
   return { show: false, maybe: false };
@@ -40,24 +41,38 @@ export function SarnegDecodeControl({
   messageTimestampMs,
   onOpenSettings,
   licensedBlocked = false,
+  autoDecode = false,
 }: SarnegDecodeControlProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [decoded, setDecoded] = useState<string | null>(null);
-  const decodeUnmarked = useSarnegStore((s) => s.decodeUnmarked);
+  const [autoDecodeDismissed, setAutoDecodeDismissed] = useState(false);
   const sardotOrigin = useSarnegStore((s) => s.sardotOrigin);
   const primaryWord = useSarnegStore((s) => s.primaryWord);
   const datedWords = useSarnegStore((s) => s.datedWords);
-  const { tagged } = stripSarnegTag(payload);
-  // Tagged messages do not need a word for visibility; avoid date resolution until needed.
-  const needsWord = tagged || decodeUnmarked;
-  const word = needsWord
-    ? resolveWordForTimestamp(primaryWord, datedWords, clampSarnegTimestampMs(messageTimestampMs))
-    : null;
-  const visibility = shouldShowSarnegDecode(payload, word, decodeUnmarked);
+  const word = useMemo(
+    () =>
+      resolveWordForTimestamp(primaryWord, datedWords, clampSarnegTimestampMs(messageTimestampMs)),
+    [primaryWord, datedWords, messageTimestampMs],
+  );
+  const visibility = useMemo(() => shouldShowSarnegDecode(payload, word), [payload, word]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!autoDecode || autoDecodeDismissed || !visibility.show || word == null || decoded != null)
+      return;
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- auto-decode into local display state
+      setDecoded(decodeSarneg(payload, word));
+
+      setOpen(true);
+    } catch (e: unknown) {
+      console.debug('[SarnegDecodeControl] auto-decode catch: ' + errLikeToLogString(e));
+    }
+  }, [autoDecode, autoDecodeDismissed, decoded, payload, visibility.show, word]);
+
+  useEffect(() => {
+    // Incident Command auto-decode stays visible until the operator hides it.
+    if (!open || autoDecode) return;
     const id = window.setTimeout(() => {
       setOpen(false);
       setDecoded(null);
@@ -65,7 +80,7 @@ export function SarnegDecodeControl({
     return () => {
       window.clearTimeout(id);
     };
-  }, [open, decoded]);
+  }, [open, decoded, autoDecode]);
 
   if (licensedBlocked || !visibility.show) return null;
 
@@ -85,6 +100,7 @@ export function SarnegDecodeControl({
           if (open) {
             setOpen(false);
             setDecoded(null);
+            if (autoDecode) setAutoDecodeDismissed(true);
             return;
           }
           if (!word) {
@@ -125,7 +141,12 @@ export function SarnegDecodeControl({
       </button>
       {open && decoded != null ? (
         <>
-          <p className="text-2xs text-ink-100 whitespace-pre-wrap">{decoded}</p>
+          <p className="text-2xs text-ink-100 whitespace-pre-wrap">
+            <span className="text-bright-green mr-1 font-semibold">
+              {t('chatPanel.sarnegDecodedBadge')}
+            </span>
+            <span>{decoded}</span>
+          </p>
           <SarnegDecodedMapButton decodedText={decoded} sardotOrigin={sardotOrigin} />
         </>
       ) : null}

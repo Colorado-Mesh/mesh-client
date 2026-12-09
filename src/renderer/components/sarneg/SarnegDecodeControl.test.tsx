@@ -15,18 +15,22 @@ vi.mock('react-i18next', () => ({
 
 describe('shouldShowSarnegDecode', () => {
   it('shows tagged messages', () => {
-    expect(shouldShowSarnegDecode('[SARNEG] LRs KSAC', 'BLACKHORSE', false)).toEqual({
+    expect(shouldShowSarnegDecode('[SARNEG] LRs KSAC', 'BLACKHORSE')).toEqual({
       show: true,
       maybe: false,
     });
   });
 
-  it('shows unmarked only when enabled', () => {
-    expect(shouldShowSarnegDecode('LRs KSAC', 'BLACKHORSE', false).show).toBe(false);
-    expect(shouldShowSarnegDecode('LRs KSAC', 'BLACKHORSE', true)).toEqual({
+  it('shows unmarked messages when the heuristic matches', () => {
+    expect(shouldShowSarnegDecode('LRs KSAC', 'BLACKHORSE')).toEqual({
       show: true,
       maybe: true,
     });
+  });
+
+  it('hides unmarked messages without a word or heuristic match', () => {
+    expect(shouldShowSarnegDecode('LRs KSAC', null).show).toBe(false);
+    expect(shouldShowSarnegDecode('lrs ksac', 'BLACKHORSE').show).toBe(false);
   });
 });
 
@@ -62,6 +66,22 @@ describe('SarnegDecodeControl', () => {
       />,
     );
     await user.click(screen.getByRole('button', { name: 'chatPanel.sarnegTapToDecode' }));
+    expect(screen.getByText('17s 4823')).toBeInTheDocument();
+  });
+
+  it('Incident Command auto-decode expands decoded text without a tap', () => {
+    render(
+      <SarnegDecodeControl
+        payload="[SARNEG] LRs KSAC"
+        messageTimestampMs={Date.now()}
+        autoDecode
+      />,
+    );
+    expect(screen.getByText('17s 4823')).toBeInTheDocument();
+  });
+
+  it('auto-decodes unmarked messages when the heuristic matches', () => {
+    render(<SarnegDecodeControl payload="LRs KSAC" messageTimestampMs={Date.now()} autoDecode />);
     expect(screen.getByText('17s 4823')).toBeInTheDocument();
   });
 });

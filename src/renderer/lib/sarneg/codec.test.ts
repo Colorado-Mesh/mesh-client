@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   decodeSarneg,
   encodeSarneg,
+  encodeSarnegPreview,
   looksLikeUnmarkedSarneg,
   resolveWordForTimestamp,
   SARNEG_TAG,
@@ -11,6 +12,37 @@ import {
 } from './codec';
 
 const WORD = 'BLACKHORSE';
+
+describe('encodeSarnegPreview', () => {
+  it('returns wire text plus segments marking only substituted digits', () => {
+    const preview = encodeSarnegPreview('17S 4823', { word: WORD });
+    expect(preview.wire).toBe(`${SARNEG_TAG} LRs KSAC`);
+    expect(preview.includeTag).toBe(true);
+    expect(preview.segments).toEqual([
+      { text: 'LR', encoded: true },
+      { text: 's ', encoded: false },
+      { text: 'KSAC', encoded: true },
+    ]);
+  });
+
+  it('treats a kept MGRS prefix as cleartext segments', () => {
+    const preview = encodeSarnegPreview('17S 4823', {
+      word: WORD,
+      keepGridZoneInClear: true,
+    });
+    expect(preview.wire).toBe(`${SARNEG_TAG} 17s KSAC`);
+    expect(preview.segments).toEqual([
+      { text: '17s ', encoded: false },
+      { text: 'KSAC', encoded: true },
+    ]);
+  });
+
+  it('returns no encoded segments when the draft has no digits', () => {
+    const preview = encodeSarnegPreview('hello there', { word: WORD, includeTag: false });
+    expect(preview.wire).toBe('hello there');
+    expect(preview.segments.every((segment) => !segment.encoded)).toBe(true);
+  });
+});
 
 describe('sarneg codec golden vectors', () => {
   it('encodes grid 17S 4823 with tag', () => {

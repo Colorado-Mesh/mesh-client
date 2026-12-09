@@ -7,6 +7,8 @@ import {
   getOperationalAlertSettings,
   isReticulumAutoResendOnAnnounceEnabled,
   isRrcUnreadAllRoomMessagesEnabled,
+  isSarnegComposeEnabled,
+  isSarnegIncidentAutoDecode,
   isShareMyLocationEnabled,
   MECP_REPEAT_ALERT_MAX_MINUTES,
   mergeAppSetting,
@@ -72,6 +74,28 @@ describe('appSettingsStorage', () => {
   ])('mecpStandingAlertEnabled for %j is %s (off by default)', (stored, expected) => {
     localStorage.setItem(APP_SETTINGS_STORAGE_KEY, JSON.stringify(stored));
     expect(getOperationalAlertSettings().mecpStandingAlertEnabled).toBe(expected);
+  });
+
+  it.each([
+    [undefined, false],
+    [{}, false],
+    [{ sarnegComposeEnabled: true }, true],
+    [{ sarnegComposeEnabled: false }, false],
+    [{ sarnegComposeEnabled: 'yes' }, false],
+  ])('sarnegComposeEnabled for %j is %s (off by default)', (stored, expected) => {
+    localStorage.setItem(APP_SETTINGS_STORAGE_KEY, JSON.stringify(stored ?? {}));
+    expect(isSarnegComposeEnabled()).toBe(expected);
+  });
+
+  it.each([
+    [undefined, false],
+    [{}, false],
+    [{ sarnegIncidentAutoDecode: true }, true],
+    [{ sarnegIncidentAutoDecode: false }, false],
+    [{ sarnegIncidentAutoDecode: 'yes' }, false],
+  ])('sarnegIncidentAutoDecode for %j is %s (off by default)', (stored, expected) => {
+    localStorage.setItem(APP_SETTINGS_STORAGE_KEY, JSON.stringify(stored ?? {}));
+    expect(isSarnegIncidentAutoDecode()).toBe(expected);
   });
 
   it('mergeAppSetting migrates legacy then merges', () => {

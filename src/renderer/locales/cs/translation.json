@@ -1102,7 +1102,13 @@
     "sarnegNoWord": "Žádná sada kódových slov – otevřete nastavení SARNEG",
     "sarnegLicensedDisabled": "SARNEG je zakázán, zatímco licencenovaný amatérský režim je zapnutý",
     "sarnegOpenMap": "Otevřete dekódovanou pozici na mapě",
-    "sarnegCopyCoords": "Kopie souřadnic"
+    "sarnegCopyCoords": "Kopie souřadnic",
+    "sarnegModeOn": "Vypněte kódování SARNEG",
+    "sarnegModeBadge": "SARNEGOVÁ",
+    "sarnegPreviewEmpty": "Zadejte zprávu pro náhled zakódované verze",
+    "sarnegNothingToEncode": "Zatím není co kódovat — SARNEG pouze vyměňuje číslice za písmena",
+    "sarnegEncodeFailed": "Nelze kódovat pomocí SARNEGu - zkontrolujte kód slovo a zkuste to znovu",
+    "sarnegDecodedBadge": "SARNEGOVÁ"
   },
   "chatPayload": {
     "mention": "Zmínit {{label}}",
@@ -10463,8 +10469,6 @@
       "keepGridZoneInClearHint": "Nechte vedoucí zónu (například 17S) bez kódování, aby posluchači nedostali bezplatná písmena vašeho slova.",
       "sendWithoutTag": "Odeslat bez značky [SARNEG]",
       "sendWithoutTagHint": "Spoluhráči musí povolit Dekódovat neoznačené zprávy. NOTORYX Ops pouze dekóduje označené zprávy.",
-      "decodeUnmarked": "Dekódovat neoznačené zprávy",
-      "decodeUnmarkedHint": "Nabídněte dekódování, když má zpráva dva nebo více velkých písmen, které jsou písmeny dnešního slova.",
       "burnDate": "Odstranit všechna slova po (datum UTC)",
       "burnDateHint": "Po tomto dni se každé slovo a možnost SARNEG automaticky vymaže.",
       "burnDateClear": "Jasnější datum popálení",
@@ -10500,10 +10504,7 @@
     "forgetConfirm": "Vytíráte kódové slovo, datovaná slova, SARDOT bod, denní výzvu a možnosti na tomto počítači?",
     "forgetDone": "SARNEG data vymazána",
     "compose": {
-      "title": "Kódování pomocí SARNEG",
-      "plain": "Prostou zprávou (s čísly)",
       "preview": "Jde ven jako",
-      "putInMessage": "Dejte do zprávy",
       "addPosition": "Přidejte moji pozici",
       "addSardot": "Přidat SARDOT z mé pozice",
       "needWord": "Nastavte kódové slovo v aplikaci → SARNEG jako první",
@@ -10512,6 +10513,14 @@
       "openSettings": "Otevřete nastavení SARNEG"
     },
     "forgetFailed": "Nelze vymazat uložená data SARNEG – zkuste to znovu",
-    "storageFailed": "Nelze uložit data SARNEG – zkuste to znovu"
+    "storageFailed": "Nelze uložit data SARNEG – zkuste to znovu",
+    "composeEnabled": {
+      "label": "Zobrazit SARNEG encode v chatu",
+      "hint": "Přidá # přepínač pro chat skladatele. Zatímco je zapnuto, číslice jsou zakódovány kódovým slovem, jak posíláte. Dekódování příchozích zpráv zůstává k dispozici, i když je to vypnuté."
+    },
+    "incidentAutoDecode": {
+      "label": "Příkaz incidentu: auto-decode obdržel SARNEG",
+      "hint": "Rozšiřuje dekódovaný text automaticky pro označené a pravděpodobné zprávy SARNEG namísto čekání na klepnutí. Užitečné na příkazovém stanovišti incidentu; dekódované pozice zůstávají viditelné, dokud je neskryjete."
+    }
   }
 }

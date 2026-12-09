@@ -54,6 +54,7 @@ import { moveChatOrderId, useChatOrder } from '@/renderer/hooks/useChatOrder';
 import { useChipDragReorder } from '@/renderer/hooks/useChipDragReorder';
 import { useConversationSummary } from '@/renderer/hooks/useConversationSummary';
 import { useDropStaleDividerRowSize } from '@/renderer/hooks/useDropStaleDividerRowSize';
+import { useSarnegIncidentAutoDecode } from '@/renderer/hooks/useSarnegAppSettings';
 import {
   announcePoliteQueued,
   type BatchedMessageAnnouncer,
@@ -1505,6 +1506,7 @@ function ChatPanel({
   const [mecpComposeMode, setMecpComposeMode] = useState<'request' | 'response'>('request');
   const [mecpComposeSession, setMecpComposeSession] = useState(0);
   const [mecpComposeEnabled, setMecpComposeEnabled] = useState(() => isMecpComposeEnabled());
+  const sarnegIncidentAutoDecode = useSarnegIncidentAutoDecode();
   const [mecpLang, setMecpLang] = useState(() =>
     getCachedMecpLanguage(mecpLanguageForAppLocale(i18n.language || 'en')),
   );
@@ -5763,6 +5765,7 @@ function ChatPanel({
                                   typeof msg.timestamp === 'number' ? msg.timestamp : Date.now()
                                 }
                                 licensedBlocked={sarnegLicensedBlocked}
+                                autoDecode={sarnegIncidentAutoDecode}
                                 onOpenSettings={() => {
                                   requestOpenSetting({ slot: 'App', id: 'app.sarneg.word' });
                                 }}
