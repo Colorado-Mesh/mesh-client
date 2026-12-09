@@ -2144,8 +2144,10 @@
       "duplicatesPrimaryWarning": "Ini juga merupakan broker MQTT utama Anda, jadi paket akan dipublikasikan dua kali.",
       "saveFailed": "Tidak dapat menyimpan pengaturan broker. Periksa ruang penyimpanan dan coba lagi.",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "Tidak dapat terhubung {{name}}: {{reason}}"
-    }
+      "connectFailed": "Tidak dapat terhubung {{name}}: {{reason}}",
+      "editSettingsFor": "Edit {{name}} pengaturan"
+    },
+    "mqttBrokerSettings": "Pengaturan broker"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Gagal memuat anggota: {{message}}",

@@ -2144,8 +2144,10 @@
       "duplicatesPrimaryWarning": "Dies ist auch Ihr primärer MQTT-Broker, daher würden Pakete zweimal veröffentlicht.",
       "saveFailed": "Die Brokereinstellungen konnten nicht gespeichert werden. Überprüfen Sie den Speicherplatz und versuchen Sie es erneut.",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "Konnte keine Verbindung herstellen {{name}}: {{reason}}"
-    }
+      "connectFailed": "Konnte keine Verbindung herstellen {{name}}: {{reason}}",
+      "editSettingsFor": "{{name}} Einstellungen bearbeiten"
+    },
+    "mqttBrokerSettings": "Broker-Einstellungen"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Mitglieder konnten nicht geladen werden: {{message}}",

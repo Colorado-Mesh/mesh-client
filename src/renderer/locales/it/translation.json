@@ -2144,8 +2144,10 @@
       "duplicatesPrimaryWarning": "Questo è anche il tuo broker MQTT primario, quindi i pacchetti verrebbero pubblicati due volte.",
       "saveFailed": "Impossibile salvare le impostazioni del broker. Controlla lo spazio di archiviazione e riprova.",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "Impossibile connettersi {{name}}: {{reason}}"
-    }
+      "connectFailed": "Impossibile connettersi {{name}}: {{reason}}",
+      "editSettingsFor": "Modifica {{name}} impostazioni"
+    },
+    "mqttBrokerSettings": "Impostazioni broker"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Impossibile caricare i membri: {{message}}",

@@ -2170,8 +2170,10 @@
       "duplicatesPrimaryWarning": "Toto je také váš primární MQTT zprostředkovatel, takže pakety budou publikovány dvakrát.",
       "saveFailed": "Nastavení brokera se nepodařilo uložit. Zkontrolujte úložný prostor a zkuste to znovu.",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "Nelze se připojit {{name}}: {{reason}}"
-    }
+      "connectFailed": "Nelze se připojit {{name}}: {{reason}}",
+      "editSettingsFor": "Upravit nastavení {{name}}"
+    },
+    "mqttBrokerSettings": "Nastavení makléře"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nepodařilo se načíst členy: {{message}}",

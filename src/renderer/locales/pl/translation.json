@@ -2188,8 +2188,10 @@
       "duplicatesPrimaryWarning": "Jest to także Twój główny broker MQTT, więc pakiety będą publikowane dwukrotnie.",
       "saveFailed": "Nie można zapisać ustawień brokera. Sprawdź miejsce na dysku i spróbuj ponownie.",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "Nie można połączyć {{name}}: {{reason}}"
-    }
+      "connectFailed": "Nie można połączyć {{name}}: {{reason}}",
+      "editSettingsFor": "Etykuj ustawienia {{name}}"
+    },
+    "mqttBrokerSettings": "Ustawienia brokerska"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nie udało się załadować członków: {{message}}",

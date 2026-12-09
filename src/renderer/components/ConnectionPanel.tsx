@@ -267,6 +267,8 @@ import { HelpTooltip } from './HelpTooltip';
 import { MeshComConnectionHints } from './MeshComConnectionHints';
 import { MeshcoreMqttIataSelect } from './MeshcoreMqttIataSelect';
 import { MeshtasticMqttFeedsSection } from './MeshtasticMqttFeedsSection';
+import { MqttBrokerEditor } from './MqttBrokerEditor';
+import { MqttBrokerRow } from './MqttBrokerRow';
 import { MqttLinkActivity } from './MqttLinkActivity';
 import { MqttNetworkPresetSelect } from './MqttNetworkPresetSelect';
 import { MqttProfileControls } from './MqttProfileControls';
@@ -3528,19 +3530,6 @@ function LoraConnectionPanelImpl({
     if (meshcoreEditorTarget === feed.id) setMeshcoreEditorTarget(null);
   };
 
-  const meshcoreStatusDotClass = (status: MQTTStatus): string => {
-    switch (status) {
-      case 'connected':
-        return 'bg-green-500';
-      case 'connecting':
-        return 'bg-orange-400';
-      case 'error':
-        return 'bg-red-500';
-      default:
-        return 'bg-ink-600';
-    }
-  };
-
   const connectMeshcoreBroker = (connectionId: string): void => {
     closeMeshcoreBrokerEditor();
     if (connectionId === MESHCORE_MQTT_CHAT_CONNECTION_ID) {
@@ -3566,134 +3555,76 @@ function LoraConnectionPanelImpl({
       : `${settings.topicPrefix}/`;
     const topic = isChat ? `${base}#` : meshcorePacketTopic(settings);
     return (
-      <li
+      <MqttBrokerRow
         key={id}
-        className="border-ink-700 bg-ink-950/40 flex flex-wrap items-center justify-between gap-2 rounded border px-2 py-1.5"
-      >
-        <span className="flex min-w-0 flex-1 items-start gap-2">
-          <span
-            aria-hidden
-            className={`mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full ${meshcoreStatusDotClass(status)}`}
+        name={name}
+        roleLabel={
+          isChat
+            ? t('connectionPanel.meshcoreFeeds.roleChat')
+            : t('connectionPanel.meshcoreFeeds.roleFeed')
+        }
+        status={status}
+        statusLabel={meshcoreFeedStatusLabel(status)}
+        endpoint={`${settings.server}:${settings.port}`}
+        topic={topic}
+        enabled={isChat ? meshcoreMqttSettings.autoLaunch : (feed?.enabled ?? false)}
+        dirty={dirty}
+        activity={
+          <MqttLinkActivity
+            compact
+            protocol="meshcore"
+            connectionId={id}
+            active={status === 'connected'}
+            expectsInbound={isChat}
           />
-          <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-center gap-1.5">
-              <span
-                className={`truncate ${status === 'disconnected' ? 'text-muted' : 'text-ink-200'}`}
-              >
-                {name}
-              </span>
-              <span className="border-ink-600 text-muted rounded-badge text-2xs border px-1.5">
-                {isChat
-                  ? t('connectionPanel.meshcoreFeeds.roleChat')
-                  : t('connectionPanel.meshcoreFeeds.roleFeed')}
-              </span>
-              <span className="text-muted text-2xs">{meshcoreFeedStatusLabel(status)}</span>
-            </span>
-            <span className="text-muted text-2xs mt-0.5 block truncate">
-              {settings.server}:{settings.port} · {topic}
-            </span>
-            <MqttLinkActivity
-              compact
-              protocol="meshcore"
-              connectionId={id}
-              active={status === 'connected'}
-              expectsInbound={isChat}
-            />
-          </span>
-        </span>
-        <span className="flex flex-wrap items-center gap-3">
-          {status === 'connecting' ? (
-            <button
-              type="button"
-              className="text-xs text-orange-400 hover:underline"
-              aria-label={t('connectionPanel.meshcoreFeeds.cancelAria', { name })}
-              onClick={() => {
-                disconnectMeshcoreFeed(id);
-              }}
-            >
-              {t('connectionPanel.cancelMqttConnect')}
-            </button>
-          ) : status === 'connected' ? (
-            <>
-              {dirty ? (
-                <button
-                  type="button"
-                  className="text-xs text-sky-400 hover:underline"
-                  aria-label={t('connectionPanel.meshcoreFeeds.reconnectAria', { name })}
-                  onClick={() => {
-                    connectMeshcoreBroker(id);
-                  }}
-                >
-                  {t('connectionPanel.meshcoreFeeds.reconnect')}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="text-xs text-orange-400 hover:underline"
-                aria-label={t('connectionPanel.meshcoreFeeds.disconnectAria', { name })}
-                onClick={() => {
-                  disconnectMeshcoreFeed(id);
-                }}
-              >
-                {t('connectionPanel.meshcoreFeeds.disconnect')}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="text-xs text-green-400 hover:underline"
-              aria-label={t('connectionPanel.meshcoreFeeds.connectAria', { name })}
-              onClick={() => {
-                connectMeshcoreBroker(id);
-              }}
-            >
-              {t('connectionPanel.meshcoreFeeds.connect')}
-            </button>
-          )}
-          <button
-            type="button"
-            className="text-xs text-sky-400 hover:underline"
-            aria-label={t('connectionPanel.meshcoreFeeds.editAria', { name })}
-            onClick={() => {
-              setMeshcoreEditorTarget(id);
-              setMeshcoreEditorNonce((n) => n + 1);
-            }}
-          >
-            {t('connectionPanel.meshcoreFeeds.edit')}
-          </button>
-          <label className="text-ink-300 flex cursor-pointer items-center gap-1 text-xs">
-            <input
-              type="checkbox"
-              checked={isChat ? meshcoreMqttSettings.autoLaunch : (feed?.enabled ?? false)}
-              aria-label={t('connectionPanel.meshcoreFeeds.enabledAria', { name })}
-              onChange={(e) => {
-                if (isChat) {
-                  setMeshcoreMqttSettings((prev) => ({
-                    ...prev,
-                    autoLaunch: e.target.checked,
-                  }));
-                } else if (feed) {
-                  setMeshcoreFeedEnabled(feed, e.target.checked);
-                }
-              }}
-              className={CHECKBOX_CLASS}
-            />
-            {t('connectionPanel.meshcoreFeeds.autoConnect')}
-          </label>
-          {!isChat && feed ? (
-            <button
-              type="button"
-              className="text-xs text-red-400 hover:underline"
-              aria-label={t('connectionPanel.meshcoreFeeds.deleteAria', { name })}
-              onClick={() => {
+        }
+        labels={{
+          connectAria: t('connectionPanel.meshcoreFeeds.connectAria', { name }),
+          cancelAria: t('connectionPanel.meshcoreFeeds.cancelAria', { name }),
+          disconnectAria: t('connectionPanel.meshcoreFeeds.disconnectAria', { name }),
+          reconnectAria: t('connectionPanel.meshcoreFeeds.reconnectAria', { name }),
+          editAria: t('connectionPanel.meshcoreFeeds.editAria', { name }),
+          enabledAria: t('connectionPanel.meshcoreFeeds.enabledAria', { name }),
+          deleteAria: t('connectionPanel.meshcoreFeeds.deleteAria', { name }),
+          connect: t('connectionPanel.meshcoreFeeds.connect'),
+          cancel: t('connectionPanel.cancelMqttConnect'),
+          disconnect: t('connectionPanel.meshcoreFeeds.disconnect'),
+          reconnect: t('connectionPanel.meshcoreFeeds.reconnect'),
+          edit: t('connectionPanel.meshcoreFeeds.edit'),
+          autoConnect: t('connectionPanel.meshcoreFeeds.autoConnect'),
+          deleteLabel: t('common.delete'),
+        }}
+        onConnect={() => {
+          connectMeshcoreBroker(id);
+        }}
+        onCancel={() => {
+          disconnectMeshcoreFeed(id);
+        }}
+        onDisconnect={() => {
+          disconnectMeshcoreFeed(id);
+        }}
+        onReconnect={() => {
+          connectMeshcoreBroker(id);
+        }}
+        onEdit={() => {
+          setMeshcoreEditorTarget(id);
+          setMeshcoreEditorNonce((n) => n + 1);
+        }}
+        onToggleEnabled={(next) => {
+          if (isChat) {
+            setMeshcoreMqttSettings((prev) => ({ ...prev, autoLaunch: next }));
+          } else if (feed) {
+            setMeshcoreFeedEnabled(feed, next);
+          }
+        }}
+        onDelete={
+          !isChat && feed
+            ? () => {
                 deleteMeshcoreFeedNow(feed);
-              }}
-            >
-              {t('common.delete')}
-            </button>
-          ) : null}
-        </span>
-      </li>
+              }
+            : undefined
+        }
+      />
     );
   };
 
@@ -4227,15 +4158,12 @@ function LoraConnectionPanelImpl({
 
   const meshcoreBrokerEditor =
     protocol === 'meshcore' ? (
-      <SettingsCollapsible
+      <MqttBrokerEditor
         key={`meshcore-broker-editor-${meshcoreEditorTarget ?? 'none'}-${meshcoreEditorNonce}`}
         title={t('connectionPanel.meshcoreFeeds.editSettingsFor', {
           name: editingMeshcoreFeed ? meshcoreFeedLabel(editingMeshcoreFeed) : meshcoreChatLabel,
         })}
-        titleAs="span"
         defaultOpen={meshcoreEditorTarget !== null}
-        className="border-ink-800 border-t pt-4"
-        bodyClassName="space-y-4 pt-3"
       >
         <div className="flex justify-end">
           <Button size="sm" onClick={closeMeshcoreBrokerEditor}>
@@ -4250,7 +4178,7 @@ function LoraConnectionPanelImpl({
             {t('connectionPanel.meshcoreFeeds.done')}
           </Button>
         </div>
-      </SettingsCollapsible>
+      </MqttBrokerEditor>
     ) : null;
 
   /** Connected card summarises the broker selected in the dropdown. */
@@ -4259,400 +4187,413 @@ function LoraConnectionPanelImpl({
     protocol === 'meshcore' && editingMeshcoreFeed
       ? meshcorePacketTopic(editingMeshcoreFeed.settings)
       : `${mqttSummarySettings.topicPrefix.endsWith('/') ? mqttSummarySettings.topicPrefix : `${mqttSummarySettings.topicPrefix}/`}#`;
-  const mqttSection =
-    mqttStatus === 'connected' ? (
-      <Panel
-        title={t('connectionPanel.mqttConnection')}
-        actions={
-          <>
-            {mqttAuthDocsLink}
-            <Button
-              data-setting-anchor="connection.mqtt.disconnect"
-              variant="danger"
-              size="sm"
-              icon={<Unplug aria-hidden className={ICON_MD} size={16} />}
-              onClick={() => {
-                if (protocol === 'meshcore') {
-                  disconnectMqtt('panel');
-                  return;
-                }
-                disconnectMqtt('panel');
-              }}
-            >
-              {protocol === 'meshcore'
-                ? t('connectionPanel.meshcoreFeeds.disconnectAll')
-                : t('connectionPanel.disconnectMqtt')}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-5">
-          {mqttError && (
-            <div role="alert" className={NOTICE_CLASS.error}>
-              {mqttError}
-            </div>
-          )}
-          {mqttWarning && <div className={NOTICE_CLASS.warn}>{mqttWarning}</div>}
-          {meshcoreBrokersPanel}
-          <LabelValueGrid>
-            <LabelValue label={t('connectionPanel.server')} mono>
-              {mqttSummarySettings.server}:{mqttSummarySettings.port}
-            </LabelValue>
-            {protocol === 'meshcore' &&
-              /^v1_[0-9a-f]{64}$/i.test(mqttSummarySettings.username ?? '') && (
-                <LabelValue label={t('connectionPanel.from')} mono>
-                  {mqttSummarySettings.username?.slice(3)}
-                </LabelValue>
-              )}
-            {protocol === 'meshtastic' && state.myNodeNum > 0 && (
-              <LabelValue label={t('connectionPanel.from')} mono>
-                {formatMeshtasticNodeId(state.myNodeNum)}
-              </LabelValue>
-            )}
-            <LabelValue label={t('connectionPanel.topic')} mono>
-              {mqttSummaryTopic}
-            </LabelValue>
-          </LabelValueGrid>
-          {protocol !== 'meshcore' ? (
-            <MqttLinkActivity protocol={protocol} active expectsInbound />
-          ) : null}
-          <MqttProtocolRateSection protocol={protocol} active={mqttRateActive} />
-          {meshcoreBrokerEditor}
-          {meshtasticFeedsSection}
-          {protocol === 'meshtastic' && mqttProfiles.length > 0 ? (
-            <div data-setting-anchor="connection.mqtt.switchProfile" className="space-y-1">
-              <p id="conn-meshtastic-live-profile" className="text-muted text-xs">
-                {t('mqttProfiles.switchLabel')}
-              </p>
-              <MqttNetworkPresetSelect
-                id="conn-meshtastic-live-profile-select"
-                labelledById="conn-meshtastic-live-profile"
-                value={activeMqttProfile ? mqttProfileSelectValue(activeMqttProfile.id) : ''}
-                options={[
-                  ...(activeMqttProfile
-                    ? []
-                    : [{ value: '', label: t('mqttProfiles.noneSelected') }]),
-                  ...mqttProfiles.map((p) => ({
-                    value: mqttProfileSelectValue(p.id),
-                    label: p.name,
-                  })),
-                ]}
-                onSelect={(value) => {
-                  const profileId = mqttProfileIdFromSelectValue(value);
-                  const profile = mqttProfiles.find((p) => p.id === profileId);
-                  if (profile) applyMeshtasticMqttProfile(profile);
-                }}
-              />
-              {pendingMqttProfile ? (
-                <p className="text-xs text-orange-400" role="status">
-                  {t('mqttProfiles.reconnectNeeded')}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-          {protocol === 'meshcom' && meshcomMqttProfiles.length > 0 ? (
-            <div data-setting-anchor="connection.mqtt.meshcomSwitchProfile" className="space-y-1">
-              <p id="conn-meshcom-live-profile" className="text-muted text-xs">
-                {t('mqttProfiles.switchLabel')}
-              </p>
-              <MqttNetworkPresetSelect
-                id="conn-meshcom-live-profile-select"
-                labelledById="conn-meshcom-live-profile"
-                value={activeMqttProfile ? mqttProfileSelectValue(activeMqttProfile.id) : ''}
-                options={[
-                  ...(activeMqttProfile
-                    ? []
-                    : [{ value: '', label: t('mqttProfiles.noneSelected') }]),
-                  ...meshcomMqttProfiles.map((p) => ({
-                    value: mqttProfileSelectValue(p.id),
-                    label: p.name,
-                  })),
-                ]}
-                onSelect={(value) => {
-                  const profileId = mqttProfileIdFromSelectValue(value);
-                  const profile = meshcomMqttProfiles.find((p) => p.id === profileId);
-                  if (profile) applyMeshcomMqttProfile(profile);
-                }}
-              />
-              {pendingMqttProfile ? (
-                <p className="text-xs text-orange-400" role="status">
-                  {t('mqttProfiles.reconnectNeeded')}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-          <Stepper
-            id="mqtt-max-retries-when-connected"
-            label={t('connectionPanel.maxReconnectAttempts')}
-            min={1}
-            max={MQTT_MAX_RECONNECT_ATTEMPTS}
-            value={activeMqttSettings.maxRetries ?? MQTT_DEFAULT_RECONNECT_ATTEMPTS}
-            onChange={(value) => {
-              updateMqtt('maxRetries', clampMqttMaxRetries(value), false);
-            }}
-            hint={
-              protocol === 'meshcore'
-                ? t('connectionPanel.maxRetriesHelpConnected.meshcore', {
-                    max: MQTT_MAX_RECONNECT_ATTEMPTS,
-                  })
-                : protocol === 'meshcom'
-                  ? t('connectionPanel.maxRetriesHelpConnected.meshcom', {
-                      max: MQTT_MAX_RECONNECT_ATTEMPTS,
-                    })
-                  : t('connectionPanel.maxRetriesHelpConnected.meshtastic', {
-                      max: MQTT_MAX_RECONNECT_ATTEMPTS,
-                    })
-            }
-          />
+  const mqttConnected = mqttStatus === 'connected';
+  const mqttLive = mqttConnected || mqttStatus === 'connecting';
+
+  const mqttAlerts = (
+    <>
+      {mqttError && (
+        <div role="alert" className={NOTICE_CLASS.error}>
+          {mqttError}
         </div>
-      </Panel>
-    ) : (
-      <Panel title={t('connectionPanel.mqttConnection')} actions={mqttAuthDocsLink}>
-        <div className="max-w-3xl space-y-4">
-          {mqttError && (
-            <div role="alert" className={NOTICE_CLASS.error}>
-              {mqttError}
-            </div>
+      )}
+      {mqttWarning && <div className={NOTICE_CLASS.warn}>{mqttWarning}</div>}
+    </>
+  );
+
+  const mqttBrokerSummary = (
+    <div data-testid="mqtt-broker-summary" className="space-y-2">
+      <LabelValueGrid>
+        <LabelValue label={t('connectionPanel.server')} mono>
+          {mqttSummarySettings.server}:{mqttSummarySettings.port}
+        </LabelValue>
+        {protocol === 'meshcore' &&
+          /^v1_[0-9a-f]{64}$/i.test(mqttSummarySettings.username ?? '') && (
+            <LabelValue label={t('connectionPanel.from')} mono>
+              {mqttSummarySettings.username?.slice(3)}
+            </LabelValue>
           )}
-          {protocol === 'meshtastic' && (
-            <div data-setting-anchor="connection.mqtt.meshtasticPreset" className="space-y-1">
-              <p id="conn-meshtastic-network-preset" className="text-muted text-xs">
-                {t('connectionPanel.networkPreset')}
-              </p>
-              <MqttNetworkPresetSelect
-                id="conn-meshtastic-network-preset-select"
-                labelledById="conn-meshtastic-network-preset"
-                disabled={mqttStatus === 'connecting'}
-                value={
-                  activeMqttProfile
-                    ? mqttProfileSelectValue(activeMqttProfile.id)
-                    : meshtasticPreset
-                }
-                options={[
-                  {
-                    value: 'official-plain',
-                    label: t('connectionPanel.meshtasticPreset.officialPlain'),
-                  },
-                  { value: 'liam', label: t('connectionPanel.meshtasticPreset.liam') },
-                  { value: 'custom', label: t('connectionPanel.meshtasticPreset.custom') },
-                  ...mqttProfiles.map((p) => ({
-                    value: mqttProfileSelectValue(p.id),
-                    label: t('mqttProfiles.optionLabel', { name: p.name }),
-                  })),
-                ]}
-                onSelect={(value) => {
-                  const profileId = mqttProfileIdFromSelectValue(value);
-                  if (profileId != null) {
-                    const profile = mqttProfiles.find((p) => p.id === profileId);
-                    if (profile) applyMeshtasticMqttProfile(profile);
-                    return;
-                  }
-                  const id = value as 'official-plain' | 'liam' | 'custom';
-                  setMeshtasticPreset(id);
-                  if (id === 'official-plain') {
-                    setMqttSettings({
-                      ...MESHTASTIC_OFFICIAL_1883,
-                      topicPrefix: mqttSettings.topicPrefix,
-                      autoLaunch: mqttSettings.autoLaunch,
-                    });
-                  } else if (id === 'liam') {
-                    setMqttSettings({
-                      ...MESHTASTIC_LIAM_1883,
-                      topicPrefix: mqttSettings.topicPrefix,
-                      autoLaunch: mqttSettings.autoLaunch,
-                    });
-                  }
-                }}
-              />
-              {meshtasticPreset === 'liam' && !activeMqttProfile && (
-                <p className="text-xs text-orange-400">{t('connectionPanel.liamServerNote')}</p>
-              )}
-              <MqttProfileControls
-                activeProfile={activeMqttProfile}
-                onSave={(name) => {
-                  updateMqttProfiles(createMqttProfile(mqttProfiles, name, mqttSettings));
-                }}
-                onRename={(id, name) => {
-                  updateMqttProfiles(renameMqttProfile(mqttProfiles, id, name));
-                }}
-                onDelete={(id) => {
-                  updateMqttProfiles(deleteMqttProfile(mqttProfiles, id));
-                }}
-              />
-            </div>
-          )}
-          {protocol === 'meshcom' && (
-            <div data-setting-anchor="connection.mqtt.meshcomProfiles" className="space-y-1">
-              <p id="conn-meshcom-saved-profiles" className="text-muted text-xs">
-                {t('mqttProfiles.listLabel')}
-              </p>
-              {meshcomMqttProfiles.length > 0 ? (
-                <MqttNetworkPresetSelect
-                  id="conn-meshcom-saved-profiles-select"
-                  labelledById="conn-meshcom-saved-profiles"
-                  disabled={mqttStatus === 'connecting'}
-                  value={activeMqttProfile ? mqttProfileSelectValue(activeMqttProfile.id) : ''}
-                  options={[
-                    ...(activeMqttProfile
-                      ? []
-                      : [{ value: '', label: t('mqttProfiles.noneSelected') }]),
-                    ...meshcomMqttProfiles.map((p) => ({
-                      value: mqttProfileSelectValue(p.id),
-                      label: t('mqttProfiles.optionLabel', { name: p.name }),
-                    })),
-                  ]}
-                  onSelect={(value) => {
-                    const profileId = mqttProfileIdFromSelectValue(value);
-                    if (profileId == null) return;
-                    const profile = meshcomMqttProfiles.find((p) => p.id === profileId);
-                    if (profile) applyMeshcomMqttProfile(profile);
-                  }}
-                />
-              ) : null}
-              <MqttProfileControls
-                activeProfile={activeMqttProfile}
-                onSave={(name) => {
-                  updateMeshcomMqttProfiles(
-                    createMqttProfile(meshcomMqttProfiles, name, meshcomMqttSettings),
-                  );
-                }}
-                onRename={(id, name) => {
-                  updateMeshcomMqttProfiles(renameMqttProfile(meshcomMqttProfiles, id, name));
-                }}
-                onDelete={(id) => {
-                  updateMeshcomMqttProfiles(deleteMqttProfile(meshcomMqttProfiles, id));
-                }}
-              />
-            </div>
-          )}
-          {meshcoreBrokersPanel}
-          <MqttProtocolRateSection protocol={protocol} active={mqttRateActive} />
-          {meshcoreBrokerEditor}
-          {protocol !== 'meshcore' && mqttConnectionFields}
-          {meshtasticFeedsSection}
-          <div data-setting-anchor="connection.mqtt.maxRetries">
-            <Stepper
-              id="mqtt-max-retries"
-              label={t('connectionPanel.maxRetries')}
-              min={1}
-              max={MQTT_MAX_RECONNECT_ATTEMPTS}
-              value={activeMqttSettings.maxRetries ?? MQTT_DEFAULT_RECONNECT_ATTEMPTS}
-              onChange={(value) => {
-                updateMqtt('maxRetries', clampMqttMaxRetries(value), false);
-              }}
-              hint={
-                protocol === 'meshcore'
-                  ? t('connectionPanel.maxRetriesHelp.meshcore')
-                  : protocol === 'meshcom'
-                    ? t('connectionPanel.maxRetriesHelp.meshcom', {
-                        max: MQTT_MAX_RECONNECT_ATTEMPTS,
-                      })
-                    : t('connectionPanel.maxRetriesHelp.meshtastic', {
-                        max: MQTT_MAX_RECONNECT_ATTEMPTS,
-                      })
-              }
-            />
+        {protocol === 'meshtastic' && state.myNodeNum > 0 && (
+          <LabelValue label={t('connectionPanel.from')} mono>
+            {formatMeshtasticNodeId(state.myNodeNum)}
+          </LabelValue>
+        )}
+        <LabelValue label={t('connectionPanel.topic')} mono>
+          {mqttSummaryTopic}
+        </LabelValue>
+      </LabelValueGrid>
+      {protocol !== 'meshcore' ? (
+        <MqttLinkActivity protocol={protocol} active={mqttLive} expectsInbound />
+      ) : null}
+    </div>
+  );
+
+  const meshtasticPresetPicker = (
+    <div data-setting-anchor="connection.mqtt.meshtasticPreset" className="space-y-1">
+      <p id="conn-meshtastic-network-preset" className="text-muted text-xs">
+        {t('connectionPanel.networkPreset')}
+      </p>
+      <MqttNetworkPresetSelect
+        id="conn-meshtastic-network-preset-select"
+        labelledById="conn-meshtastic-network-preset"
+        disabled={mqttStatus === 'connecting'}
+        value={activeMqttProfile ? mqttProfileSelectValue(activeMqttProfile.id) : meshtasticPreset}
+        options={[
+          {
+            value: 'official-plain',
+            label: t('connectionPanel.meshtasticPreset.officialPlain'),
+          },
+          { value: 'liam', label: t('connectionPanel.meshtasticPreset.liam') },
+          { value: 'custom', label: t('connectionPanel.meshtasticPreset.custom') },
+          ...mqttProfiles.map((p) => ({
+            value: mqttProfileSelectValue(p.id),
+            label: t('mqttProfiles.optionLabel', { name: p.name }),
+          })),
+        ]}
+        onSelect={(value) => {
+          const profileId = mqttProfileIdFromSelectValue(value);
+          if (profileId != null) {
+            const profile = mqttProfiles.find((p) => p.id === profileId);
+            if (profile) applyMeshtasticMqttProfile(profile);
+            return;
+          }
+          const id = value as 'official-plain' | 'liam' | 'custom';
+          setMeshtasticPreset(id);
+          if (id === 'official-plain') {
+            setMqttSettings({
+              ...MESHTASTIC_OFFICIAL_1883,
+              topicPrefix: mqttSettings.topicPrefix,
+              autoLaunch: mqttSettings.autoLaunch,
+            });
+          } else if (id === 'liam') {
+            setMqttSettings({
+              ...MESHTASTIC_LIAM_1883,
+              topicPrefix: mqttSettings.topicPrefix,
+              autoLaunch: mqttSettings.autoLaunch,
+            });
+          }
+        }}
+      />
+      {meshtasticPreset === 'liam' && !activeMqttProfile && (
+        <p className="text-xs text-orange-400">{t('connectionPanel.liamServerNote')}</p>
+      )}
+      <MqttProfileControls
+        activeProfile={activeMqttProfile}
+        onSave={(name) => {
+          updateMqttProfiles(createMqttProfile(mqttProfiles, name, mqttSettings));
+        }}
+        onRename={(id, name) => {
+          updateMqttProfiles(renameMqttProfile(mqttProfiles, id, name));
+        }}
+        onDelete={(id) => {
+          updateMqttProfiles(deleteMqttProfile(mqttProfiles, id));
+        }}
+      />
+    </div>
+  );
+
+  const meshtasticLiveProfileSwitcher =
+    mqttProfiles.length > 0 ? (
+      <div data-setting-anchor="connection.mqtt.switchProfile" className="space-y-1">
+        <p id="conn-meshtastic-live-profile" className="text-muted text-xs">
+          {t('mqttProfiles.switchLabel')}
+        </p>
+        <MqttNetworkPresetSelect
+          id="conn-meshtastic-live-profile-select"
+          labelledById="conn-meshtastic-live-profile"
+          value={activeMqttProfile ? mqttProfileSelectValue(activeMqttProfile.id) : ''}
+          options={[
+            ...(activeMqttProfile ? [] : [{ value: '', label: t('mqttProfiles.noneSelected') }]),
+            ...mqttProfiles.map((p) => ({
+              value: mqttProfileSelectValue(p.id),
+              label: p.name,
+            })),
+          ]}
+          onSelect={(value) => {
+            const profileId = mqttProfileIdFromSelectValue(value);
+            const profile = mqttProfiles.find((p) => p.id === profileId);
+            if (profile) applyMeshtasticMqttProfile(profile);
+          }}
+        />
+        {pendingMqttProfile ? (
+          <p className="text-xs text-orange-400" role="status">
+            {t('mqttProfiles.reconnectNeeded')}
+          </p>
+        ) : null}
+      </div>
+    ) : null;
+
+  const meshcomProfilePicker = (
+    <div data-setting-anchor="connection.mqtt.meshcomProfiles" className="space-y-1">
+      <p id="conn-meshcom-saved-profiles" className="text-muted text-xs">
+        {t('mqttProfiles.listLabel')}
+      </p>
+      {meshcomMqttProfiles.length > 0 ? (
+        <MqttNetworkPresetSelect
+          id="conn-meshcom-saved-profiles-select"
+          labelledById="conn-meshcom-saved-profiles"
+          disabled={mqttStatus === 'connecting'}
+          value={activeMqttProfile ? mqttProfileSelectValue(activeMqttProfile.id) : ''}
+          options={[
+            ...(activeMqttProfile ? [] : [{ value: '', label: t('mqttProfiles.noneSelected') }]),
+            ...meshcomMqttProfiles.map((p) => ({
+              value: mqttProfileSelectValue(p.id),
+              label: t('mqttProfiles.optionLabel', { name: p.name }),
+            })),
+          ]}
+          onSelect={(value) => {
+            const profileId = mqttProfileIdFromSelectValue(value);
+            if (profileId == null) return;
+            const profile = meshcomMqttProfiles.find((p) => p.id === profileId);
+            if (profile) applyMeshcomMqttProfile(profile);
+          }}
+        />
+      ) : null}
+      <MqttProfileControls
+        activeProfile={activeMqttProfile}
+        onSave={(name) => {
+          updateMeshcomMqttProfiles(
+            createMqttProfile(meshcomMqttProfiles, name, meshcomMqttSettings),
+          );
+        }}
+        onRename={(id, name) => {
+          updateMeshcomMqttProfiles(renameMqttProfile(meshcomMqttProfiles, id, name));
+        }}
+        onDelete={(id) => {
+          updateMeshcomMqttProfiles(deleteMqttProfile(meshcomMqttProfiles, id));
+        }}
+      />
+    </div>
+  );
+
+  const meshcomLiveProfileSwitcher =
+    meshcomMqttProfiles.length > 0 ? (
+      <div data-setting-anchor="connection.mqtt.meshcomSwitchProfile" className="space-y-1">
+        <p id="conn-meshcom-live-profile" className="text-muted text-xs">
+          {t('mqttProfiles.switchLabel')}
+        </p>
+        <MqttNetworkPresetSelect
+          id="conn-meshcom-live-profile-select"
+          labelledById="conn-meshcom-live-profile"
+          value={activeMqttProfile ? mqttProfileSelectValue(activeMqttProfile.id) : ''}
+          options={[
+            ...(activeMqttProfile ? [] : [{ value: '', label: t('mqttProfiles.noneSelected') }]),
+            ...meshcomMqttProfiles.map((p) => ({
+              value: mqttProfileSelectValue(p.id),
+              label: p.name,
+            })),
+          ]}
+          onSelect={(value) => {
+            const profileId = mqttProfileIdFromSelectValue(value);
+            const profile = meshcomMqttProfiles.find((p) => p.id === profileId);
+            if (profile) applyMeshcomMqttProfile(profile);
+          }}
+        />
+        {pendingMqttProfile ? (
+          <p className="text-xs text-orange-400" role="status">
+            {t('mqttProfiles.reconnectNeeded')}
+          </p>
+        ) : null}
+      </div>
+    ) : null;
+
+  const mqttBrokersBlock = (
+    <>
+      {meshcoreBrokersPanel}
+      {protocol === 'meshtastic' && !mqttConnected ? meshtasticPresetPicker : null}
+      {protocol === 'meshtastic' && mqttConnected ? meshtasticLiveProfileSwitcher : null}
+      {protocol === 'meshcom' && !mqttConnected ? meshcomProfilePicker : null}
+      {protocol === 'meshcom' && mqttConnected ? meshcomLiveProfileSwitcher : null}
+      {meshtasticFeedsSection}
+    </>
+  );
+
+  const mqttBrokerDetails =
+    protocol === 'meshcore' ? (
+      meshcoreBrokerEditor
+    ) : !mqttConnected ? (
+      <MqttBrokerEditor title={t('connectionPanel.mqttBrokerSettings')}>
+        {mqttConnectionFields}
+      </MqttBrokerEditor>
+    ) : null;
+
+  const mqttRetriesHint = mqttConnected
+    ? protocol === 'meshcore'
+      ? t('connectionPanel.maxRetriesHelpConnected.meshcore', {
+          max: MQTT_MAX_RECONNECT_ATTEMPTS,
+        })
+      : protocol === 'meshcom'
+        ? t('connectionPanel.maxRetriesHelpConnected.meshcom', {
+            max: MQTT_MAX_RECONNECT_ATTEMPTS,
+          })
+        : t('connectionPanel.maxRetriesHelpConnected.meshtastic', {
+            max: MQTT_MAX_RECONNECT_ATTEMPTS,
+          })
+    : protocol === 'meshcore'
+      ? t('connectionPanel.maxRetriesHelp.meshcore')
+      : protocol === 'meshcom'
+        ? t('connectionPanel.maxRetriesHelp.meshcom', {
+            max: MQTT_MAX_RECONNECT_ATTEMPTS,
+          })
+        : t('connectionPanel.maxRetriesHelp.meshtastic', {
+            max: MQTT_MAX_RECONNECT_ATTEMPTS,
+          });
+
+  const mqttSharedOptions = (
+    <>
+      <div data-setting-anchor="connection.mqtt.maxRetries">
+        <Stepper
+          id={mqttConnected ? 'mqtt-max-retries-when-connected' : 'mqtt-max-retries'}
+          label={
+            mqttConnected
+              ? t('connectionPanel.maxReconnectAttempts')
+              : t('connectionPanel.maxRetries')
+          }
+          min={1}
+          max={MQTT_MAX_RECONNECT_ATTEMPTS}
+          value={activeMqttSettings.maxRetries ?? MQTT_DEFAULT_RECONNECT_ATTEMPTS}
+          onChange={(value) => {
+            updateMqtt('maxRetries', clampMqttMaxRetries(value), false);
+          }}
+          hint={mqttRetriesHint}
+        />
+      </div>
+      {!mqttConnected && protocol === 'meshtastic' && (
+        <div data-setting-anchor="connection.mqtt.channelPsks" className="space-y-1">
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="mqtt-channel-psks" className="text-muted text-xs">
+              {t('connectionPanel.channelPsks')}
+            </label>
+            <HelpTooltip text={t('connectionPanel.channelPsksHelp')} />
           </div>
-          {protocol === 'meshtastic' && (
-            <div data-setting-anchor="connection.mqtt.channelPsks" className="space-y-1">
-              <div className="flex items-center gap-1.5">
-                <label htmlFor="mqtt-channel-psks" className="text-muted text-xs">
-                  {t('connectionPanel.channelPsks')}
-                </label>
-                <HelpTooltip text={t('connectionPanel.channelPsksHelp')} />
-              </div>
-              <textarea
-                id="mqtt-channel-psks"
-                rows={5}
-                value={channelPskDraft}
-                onChange={(e) => {
-                  setChannelPskDraft(e.target.value);
-                  setChannelPskWarn(null);
-                }}
-                onBlur={() => {
-                  commitChannelPskDraft();
-                }}
-                className={`${TEXTAREA_CLASS} resize-none font-mono`}
-                placeholder={t('connectionPanel.channelPsksPlaceholder')}
-                spellCheck={false}
-              />
-              {channelPskWarn && (
-                <p className="text-xs text-orange-300/90" role="status">
-                  {channelPskWarn}
-                </p>
-              )}
-              {showMqttOnlyChannelPskIndexHint && (
-                <p className="text-xs text-orange-300/90" role="status">
-                  {t('connectionPanel.channelPsksMqttOnlyIndexHint')}
-                </p>
-              )}
-              <p className="text-muted text-xs">
-                {t('connectionPanel.channelPsksPrivateUplinkNote')}
-              </p>
-            </div>
+          <textarea
+            id="mqtt-channel-psks"
+            rows={5}
+            value={channelPskDraft}
+            onChange={(e) => {
+              setChannelPskDraft(e.target.value);
+              setChannelPskWarn(null);
+            }}
+            onBlur={() => {
+              commitChannelPskDraft();
+            }}
+            className={`${TEXTAREA_CLASS} resize-none font-mono`}
+            placeholder={t('connectionPanel.channelPsksPlaceholder')}
+            spellCheck={false}
+          />
+          {channelPskWarn && (
+            <p className="text-xs text-orange-300/90" role="status">
+              {channelPskWarn}
+            </p>
           )}
-          {protocol !== 'meshcore' && (
-            <div
-              data-setting-anchor="connection.mqtt.autoConnect"
-              className="flex items-center gap-2"
-            >
-              <input
-                type="checkbox"
-                id="mqttAutoLaunch"
-                checked={activeMqttSettings.autoLaunch}
-                onChange={(e) => {
-                  updateMqtt('autoLaunch', e.target.checked, false);
-                }}
-                className={CHECKBOX_CLASS}
-              />
-              <label htmlFor="mqttAutoLaunch" className="text-body text-ink-200 cursor-pointer">
-                {t('connectionPanel.autoConnect')}
-              </label>
-            </div>
+          {showMqttOnlyChannelPskIndexHint && (
+            <p className="text-xs text-orange-300/90" role="status">
+              {t('connectionPanel.channelPsksMqttOnlyIndexHint')}
+            </p>
           )}
-          {protocol !== 'meshcore' && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Button
-                data-setting-anchor="connection.mqtt.connect"
-                variant="primary"
-                onClick={() => {
-                  setMqttError(null);
-                  const committedPsks = commitChannelPskDraft();
-                  const settings: Parameters<typeof window.electronAPI.mqtt.connect>[0] = {
-                    ...activeMqttSettings,
-                    channelPsks:
-                      protocol === 'meshtastic' && committedPsks.length > 0
-                        ? committedPsks
-                        : undefined,
-                    mqttTransportProtocol: protocol === 'meshcom' ? 'meshcom' : 'meshtastic',
-                  };
-                  window.electronAPI.mqtt.connect(settings).catch((err: unknown) => {
-                    const msg = err instanceof Error ? err.message : String(err);
-                    setMqttError(msg);
-                    console.warn(
-                      'mcL0411 [ConnectionPanel] mqtt.connect failed: ' + errLikeToLogString(err),
-                    );
-                  });
-                }}
-                disabled={mqttStatus === 'connecting'}
-              >
-                {t('connectionPanel.connectMqtt')}
-              </Button>
-              {mqttStatus === 'connecting' && (
-                <Button
-                  aria-label={t('connectionPanel.cancelMqttConnect')}
-                  onClick={() => {
-                    disconnectMqtt('cancel');
-                  }}
-                >
-                  {t('connectionPanel.cancelMqttConnect')}
-                </Button>
-              )}
-            </div>
-          )}
+          <p className="text-muted text-xs">{t('connectionPanel.channelPsksPrivateUplinkNote')}</p>
         </div>
-      </Panel>
-    );
+      )}
+      {!mqttConnected && protocol !== 'meshcore' && (
+        <div data-setting-anchor="connection.mqtt.autoConnect" className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            id="mqttAutoLaunch"
+            checked={activeMqttSettings.autoLaunch}
+            onChange={(e) => {
+              updateMqtt('autoLaunch', e.target.checked, false);
+            }}
+            className={CHECKBOX_CLASS}
+          />
+          <label htmlFor="mqttAutoLaunch" className="text-body text-ink-200 cursor-pointer">
+            {t('connectionPanel.autoConnect')}
+          </label>
+        </div>
+      )}
+    </>
+  );
+
+  const mqttConnectActions =
+    !mqttConnected && protocol !== 'meshcore' ? (
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <Button
+          data-setting-anchor="connection.mqtt.connect"
+          variant="primary"
+          onClick={() => {
+            setMqttError(null);
+            const committedPsks = commitChannelPskDraft();
+            const settings: Parameters<typeof window.electronAPI.mqtt.connect>[0] = {
+              ...activeMqttSettings,
+              channelPsks:
+                protocol === 'meshtastic' && committedPsks.length > 0 ? committedPsks : undefined,
+              mqttTransportProtocol: protocol === 'meshcom' ? 'meshcom' : 'meshtastic',
+            };
+            window.electronAPI.mqtt.connect(settings).catch((err: unknown) => {
+              const msg = err instanceof Error ? err.message : String(err);
+              setMqttError(msg);
+              console.warn(
+                'mcL0411 [ConnectionPanel] mqtt.connect failed: ' + errLikeToLogString(err),
+              );
+            });
+          }}
+          disabled={mqttStatus === 'connecting'}
+        >
+          {t('connectionPanel.connectMqtt')}
+        </Button>
+        {mqttStatus === 'connecting' && (
+          <Button
+            aria-label={t('connectionPanel.cancelMqttConnect')}
+            onClick={() => {
+              disconnectMqtt('cancel');
+            }}
+          >
+            {t('connectionPanel.cancelMqttConnect')}
+          </Button>
+        )}
+      </div>
+    ) : null;
+
+  const mqttSectionBody = (
+    <div className="max-w-3xl space-y-4">
+      {mqttAlerts}
+      <MqttProtocolRateSection protocol={protocol} active={mqttRateActive} />
+      {mqttBrokersBlock}
+      {mqttBrokerSummary}
+      {mqttBrokerDetails}
+      {mqttSharedOptions}
+      {mqttConnectActions}
+    </div>
+  );
+
+  const mqttSection = mqttConnected ? (
+    <Panel
+      title={t('connectionPanel.mqttConnection')}
+      actions={
+        <>
+          {mqttAuthDocsLink}
+          <Button
+            data-setting-anchor="connection.mqtt.disconnect"
+            variant="danger"
+            size="sm"
+            icon={<Unplug aria-hidden className={ICON_MD} size={16} />}
+            onClick={() => {
+              disconnectMqtt('panel');
+            }}
+          >
+            {protocol === 'meshcore'
+              ? t('connectionPanel.meshcoreFeeds.disconnectAll')
+              : t('connectionPanel.disconnectMqtt')}
+          </Button>
+        </>
+      }
+    >
+      {mqttSectionBody}
+    </Panel>
+  ) : (
+    <Panel title={t('connectionPanel.mqttConnection')} actions={mqttAuthDocsLink}>
+      {mqttSectionBody}
+    </Panel>
+  );
 
   // MeshCom national brokers are typically node-gateway only — collapse the MQTT panel
   // unless the user already has broker data or an active MQTT session.
@@ -4844,6 +4785,7 @@ function LoraConnectionPanelImpl({
     return (
       <div data-panel-anchor={hidden ? undefined : 'Connection'} className="w-full space-y-4">
         {statusTiles}
+        {protocol === 'meshcom' ? <MeshComConnectionHints /> : null}
         {connectingProgressView}
         {mqttSectionWrapped}
         {coloradoRegionGateModal}
@@ -5390,47 +5332,49 @@ function LoraConnectionPanelImpl({
             )}
 
             {/* Connection hints */}
-            <div className={`space-y-1 ${NOTICE_CLASS.info}`}>
-              {connectionType === 'ble' && protocol === 'meshtastic' && (
-                <>
-                  <p>{t('connectionPanel.hintMeshtasticBle1')}</p>
-                  <p>{t('connectionPanel.hintMeshtasticBle2')}</p>
-                </>
-              )}
-              {connectionType === 'ble' && protocol === 'meshcore' && (
-                <>
-                  <p>{t('connectionPanel.hintMeshcoreBle1')}</p>
-                  <p>{t('connectionPanel.hintMeshcoreBle2')}</p>
-                </>
-              )}
-              {connectionType === 'serial' && protocol === 'meshtastic' && (
-                <>
-                  <p>{t('connectionPanel.hintMeshtasticSerial1')}</p>
-                  <p>{t('connectionPanel.hintMeshtasticSerial2')}</p>
-                </>
-              )}
-              {connectionType === 'serial' && protocol === 'meshcore' && (
-                <>
-                  <p>{t('connectionPanel.hintMeshcoreSerial1')}</p>
-                  <p>{t('connectionPanel.hintMeshcoreSerial2')}</p>
-                </>
-              )}
-              {connectionType === 'http' && protocol === 'meshtastic' && (
-                <>
-                  <p>{t('connectionPanel.hintMeshtasticHttp1')}</p>
-                  <p>{t('connectionPanel.hintMeshtasticHttp2')}</p>
-                </>
-              )}
-              {connectionType === 'tcp' && protocol === 'meshtastic' && (
-                <>
-                  <p>{t('connectionPanel.hintMeshtasticTcp1')}</p>
-                  <p>{t('connectionPanel.hintMeshtasticTcp2')}</p>
-                </>
-              )}
-              {connectionType === 'http' && protocol === 'meshcore' && (
-                <p>{t('connectionPanel.hintMeshcoreHttp')}</p>
-              )}
-            </div>
+            {protocol !== 'meshcom' && (
+              <div data-testid="connection-hints" className={`space-y-1 ${NOTICE_CLASS.info}`}>
+                {connectionType === 'ble' && protocol === 'meshtastic' && (
+                  <>
+                    <p>{t('connectionPanel.hintMeshtasticBle1')}</p>
+                    <p>{t('connectionPanel.hintMeshtasticBle2')}</p>
+                  </>
+                )}
+                {connectionType === 'ble' && protocol === 'meshcore' && (
+                  <>
+                    <p>{t('connectionPanel.hintMeshcoreBle1')}</p>
+                    <p>{t('connectionPanel.hintMeshcoreBle2')}</p>
+                  </>
+                )}
+                {connectionType === 'serial' && protocol === 'meshtastic' && (
+                  <>
+                    <p>{t('connectionPanel.hintMeshtasticSerial1')}</p>
+                    <p>{t('connectionPanel.hintMeshtasticSerial2')}</p>
+                  </>
+                )}
+                {connectionType === 'serial' && protocol === 'meshcore' && (
+                  <>
+                    <p>{t('connectionPanel.hintMeshcoreSerial1')}</p>
+                    <p>{t('connectionPanel.hintMeshcoreSerial2')}</p>
+                  </>
+                )}
+                {connectionType === 'http' && protocol === 'meshtastic' && (
+                  <>
+                    <p>{t('connectionPanel.hintMeshtasticHttp1')}</p>
+                    <p>{t('connectionPanel.hintMeshtasticHttp2')}</p>
+                  </>
+                )}
+                {connectionType === 'tcp' && protocol === 'meshtastic' && (
+                  <>
+                    <p>{t('connectionPanel.hintMeshtasticTcp1')}</p>
+                    <p>{t('connectionPanel.hintMeshtasticTcp2')}</p>
+                  </>
+                )}
+                {connectionType === 'http' && protocol === 'meshcore' && (
+                  <p>{t('connectionPanel.hintMeshcoreHttp')}</p>
+                )}
+              </div>
+            )}
 
             {/* Connect button: primary unless the last-connection card already offers Reconnect */}
             <div className="pt-1">

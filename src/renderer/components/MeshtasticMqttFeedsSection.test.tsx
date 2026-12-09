@@ -143,6 +143,25 @@ describe('MeshtasticMqttFeedsSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/Liam f1/);
   });
 
+  it('opens the shared broker editor with TLS before credentials and topic', async () => {
+    await persistMeshtasticMqttFeeds([liamFeed('f1')]);
+    const user = userEvent.setup();
+    render(<MeshtasticMqttFeedsSection primarySettings={PRIMARY} />);
+    await user.click(screen.getByRole('button', { name: 'Edit Liam f1' }));
+
+    expect(screen.getByText('Edit Liam f1 settings')).toBeInTheDocument();
+    const tls = document.getElementById('mt-feed-f1-tls');
+    const username = document.getElementById('mt-feed-f1-username');
+    const topic = document.getElementById('mt-feed-f1-topic');
+    expect(tls).toBeTruthy();
+    expect(username).toBeTruthy();
+    expect(topic).toBeTruthy();
+    expect(tls!.compareDocumentPosition(username!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      username!.compareDocumentPosition(topic!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('has no axe violations (list + editor)', async () => {
     await persistMeshtasticMqttFeeds([liamFeed('f1', true)]);
     useMeshtasticMqttFeedStatusStore.getState().setStatus('f1', 'connected');

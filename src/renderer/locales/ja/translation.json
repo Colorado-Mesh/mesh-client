@@ -2144,8 +2144,10 @@
       "duplicatesPrimaryWarning": "これはプライマリ MQTT ブローカーでもあるため、パケットは 2 回パブリッシュされます。",
       "saveFailed": "ブローカー設定を保存できませんでした。ストレージ容量を確認して、再試行してください。",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "{{name}}: {{reason}} に接続できませんでした"
-    }
+      "connectFailed": "{{name}}: {{reason}} に接続できませんでした",
+      "editSettingsFor": "{{name}} 設定を編集"
+    },
+    "mqttBrokerSettings": "ブローカーの設定"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "メンバーのロードに失敗しました: {{message}}",

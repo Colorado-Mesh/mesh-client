@@ -2144,8 +2144,10 @@
       "duplicatesPrimaryWarning": "Il s'agit également de votre courtier MQTT principal, les paquets seront donc publiés deux fois.",
       "saveFailed": "Impossible d'enregistrer les paramètres du courtier. Vérifiez l'espace de stockage et réessayez.",
       "brokerError": "{{name}} : {{reason}}",
-      "connectFailed": "Impossible de connecter {{name}} : {{reason}}"
-    }
+      "connectFailed": "Impossible de connecter {{name}} : {{reason}}",
+      "editSettingsFor": "Modifier {{name}} paramètres"
+    },
+    "mqttBrokerSettings": "Paramètres de courtier"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Échec du chargement des membres : {{message}}",

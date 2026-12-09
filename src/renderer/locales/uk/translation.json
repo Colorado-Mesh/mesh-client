@@ -2188,8 +2188,10 @@
       "duplicatesPrimaryWarning": "Це також ваш основний посередник MQTT, тому пакети будуть опубліковані двічі.",
       "saveFailed": "Не вдалося зберегти налаштування брокера. Перевірте пам'ять і повторіть спробу.",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "Не вдалося підключитися {{name}}: {{reason}}"
-    }
+      "connectFailed": "Не вдалося підключитися {{name}}: {{reason}}",
+      "editSettingsFor": "Редагувати налаштування {{name}}"
+    },
+    "mqttBrokerSettings": "Налаштування брокера"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Не вдалося завантажити учасників: {{message}}",

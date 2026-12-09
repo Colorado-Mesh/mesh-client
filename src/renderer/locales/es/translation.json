@@ -2144,8 +2144,10 @@
       "duplicatesPrimaryWarning": "Este también es su intermediario MQTT principal, por lo que los paquetes se publicarán dos veces.",
       "saveFailed": "No se pudo guardar la configuración del corredor. Verifique el espacio de almacenamiento e inténtelo nuevamente.",
       "brokerError": "{{name}}: {{reason}}",
-      "connectFailed": "No se pudo conectar {{name}}: {{reason}}"
-    }
+      "connectFailed": "No se pudo conectar {{name}}: {{reason}}",
+      "editSettingsFor": "Editar {{name}} ajustes"
+    },
+    "mqttBrokerSettings": "Configuración de broker"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "No se han podido cargar los miembros: {{message}}",

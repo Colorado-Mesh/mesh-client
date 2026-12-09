@@ -2144,8 +2144,10 @@
       "duplicatesPrimaryWarning": "这也是您的主要 MQTT 代理，因此数据包将被发布两次。",
       "saveFailed": "无法保存代理设置。检查存储空间并重试。",
       "brokerError": "{{name}}：{{reason}}",
-      "connectFailed": "无法连接 {{name}}：{{reason}}"
-    }
+      "connectFailed": "无法连接 {{name}}：{{reason}}",
+      "editSettingsFor": "编辑 {{name}} 设置"
+    },
+    "mqttBrokerSettings": "代理设置"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "无法加载会员： {{message}}",
