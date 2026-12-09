@@ -24,10 +24,9 @@ function runCheckOnSnippet(opts) {
     const scriptsLibDir = path.join(scriptsDir, 'lib');
     fs.mkdirSync(scriptsLibDir, { recursive: true });
     fs.copyFileSync(CHECK, path.join(scriptsDir, 'check-log-injection.mjs'));
-    fs.copyFileSync(
-      path.join(__dirname, 'lib/path-under-root.mjs'),
-      path.join(scriptsLibDir, 'path-under-root.mjs'),
-    );
+    for (const libFile of ['path-under-root.mjs', 'scan-roots.mjs']) {
+      fs.copyFileSync(path.join(__dirname, 'lib', libFile), path.join(scriptsLibDir, libFile));
+    }
 
     return spawnSync(process.execPath, [path.join(scriptsDir, 'check-log-injection.mjs')], {
       cwd: fakeRoot,
@@ -104,10 +103,9 @@ console.debug('[linux-bluez] late bus error:', formatted.message);
       const scriptsLibDir = path.join(scriptsDir, 'lib');
       fs.mkdirSync(scriptsLibDir, { recursive: true });
       fs.copyFileSync(CHECK, path.join(scriptsDir, 'check-log-injection.mjs'));
-      fs.copyFileSync(
-        path.join(__dirname, 'lib/path-under-root.mjs'),
-        path.join(scriptsLibDir, 'path-under-root.mjs'),
-      );
+      for (const libFile of ['path-under-root.mjs', 'scan-roots.mjs']) {
+        fs.copyFileSync(path.join(__dirname, 'lib', libFile), path.join(scriptsLibDir, libFile));
+      }
 
       const result = spawnSync(
         process.execPath,

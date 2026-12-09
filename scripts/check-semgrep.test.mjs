@@ -28,7 +28,8 @@ describe('check:semgrep gate', () => {
     expect(ignore.status).toBe(1);
 
     const gitignore = fs.readFileSync(GITIGNORE, 'utf8');
-    expect(gitignore).not.toMatch(/semgrep/i);
+    // Ignore the policy file itself, but a nested fixtures-run directory is fine.
+    expect(gitignore).not.toMatch(/^\.?semgrep/m);
   });
 
   it('documents false-positive remediation in the wrapper and policy file', () => {

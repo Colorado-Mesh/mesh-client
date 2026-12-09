@@ -3,7 +3,7 @@
  * Install yamllint for local check:environment / pre-commit YAML lint.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, symlinkSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -178,7 +178,8 @@ function linkYamllintIntoLocalBin(yamllintBin) {
   const linkName = process.platform === 'win32' ? 'yamllint.exe' : 'yamllint';
   const dest = join(localBin, linkName);
   try {
-    if (existsSync(dest)) unlinkSync(dest);
+    // force:true ignores ENOENT, avoiding an existsSync-then-delete race.
+    rmSync(dest, { force: true });
   } catch {
     // catch-no-log-ok replace existing link/file best-effort
   }

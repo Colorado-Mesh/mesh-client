@@ -272,13 +272,19 @@ describe('Menu placement in a short window', () => {
   });
 
   /** Lay out a trigger at `triggerTop` and a menu `menuHeight` tall in a window `height` tall. */
-  function stubLayout(opts: { height: number; triggerTop: number; menuHeight: number }) {
+  function stubLayout(opts: {
+    height: number;
+    triggerTop: number | (() => number);
+    menuHeight: number;
+  }) {
+    const triggerTop = () =>
+      typeof opts.triggerTop === 'function' ? opts.triggerTop() : opts.triggerTop;
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: opts.height });
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
       if (this.getAttribute('aria-haspopup') === 'menu') {
-        return DOMRect.fromRect({ x: 900, y: opts.triggerTop, width: 30, height: 30 });
+        return DOMRect.fromRect({ x: 900, y: triggerTop(), width: 30, height: 30 });
       }
       return DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 });
     });
@@ -334,12 +340,35 @@ describe('Menu placement in a short window', () => {
     expect(menu.style.overflowY).toBe('auto');
   });
 
-  it('stays open when the capped menu scrolls its own items', async () => {
+  it('stays open and in place when scrolls do not move the trigger', async () => {
     stubLayout({ height: 800, triggerTop: 250, menuHeight: 520 });
     const menu = await openActions();
+    // The capped menu scrolling its own items...
     fireEvent.scroll(menu);
     expect(screen.getByRole('menu')).toBeInTheDocument();
-    // A scroll anywhere else still closes it.
+    // ...and a layout-induced scroll elsewhere (a row spinner unmounting clamps the offset).
+    fireEvent.scroll(window);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(menu.style.top).toBe('284px');
+  });
+
+  it('follows the trigger when a scroll moves it', async () => {
+    let triggerTop = 250;
+    stubLayout({ height: 800, triggerTop: () => triggerTop, menuHeight: 400 });
+    const menu = await openActions();
+    expect(menu.style.top).toBe('284px');
+    triggerTop = 300;
+    fireEvent.scroll(window);
+    // Same offset below the trigger; the menu does not close when its row moves.
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(menu.style.top).toBe('334px');
+  });
+
+  it('closes when the trigger scrolls out of view', async () => {
+    let triggerTop = 250;
+    stubLayout({ height: 800, triggerTop: () => triggerTop, menuHeight: 400 });
+    await openActions();
+    triggerTop = -60;
     fireEvent.scroll(window);
     expect(screen.queryByRole('menu')).toBeNull();
   });

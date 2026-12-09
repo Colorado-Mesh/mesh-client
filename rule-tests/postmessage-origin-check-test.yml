@@ -1,0 +1,78 @@
+id: postmessage-origin-check
+valid:
+  - |
+    window.addEventListener('message', (event) => {
+      if (event.origin !== allowedOrigin) return;
+      handle(event.data);
+    });
+  - |
+    self.addEventListener('message', (event) => {
+      if (event.origin === allowedOrigin) handle(event.data);
+    });
+  # Typed parameters and a third options argument stay in scope.
+  - |
+    window.addEventListener('message', (event: MessageEvent) => {
+      if (event.origin !== allowedOrigin) return;
+      handle(event.data);
+    }, { once: true });
+  # Inline function expressions must be recognised too.
+  - |
+    window.addEventListener('message', function (event) {
+      if (event.origin !== allowedOrigin) return;
+      handle(event.data);
+    });
+  # WebSocket message events carry no origin and must not be flagged.
+  - |
+    socket.addEventListener('message', (event) => {
+      handle(event.data);
+    });
+  # Named handlers are out of scope: the body is not visible at the call site.
+  - |
+    window.addEventListener('message', onMessage);
+  # Known limitation: an unrelated origin comparison also counts (see rule note).
+  - |
+    self.addEventListener('message', (event) => {
+      if (config.origin !== allowedOrigin) return;
+      handle(event.data);
+    });
+invalid:
+  - |
+    window.addEventListener('message', (event) => {
+      handle(event.data);
+    });
+  - |
+    self.addEventListener('message', (event) => {
+      handle(event.data);
+    });
+  - |
+    globalThis.addEventListener('message', (event) => {
+      handle(event.data);
+    });
+  # Reading origin without comparing it is not a guard.
+  - |
+    window.addEventListener('message', (event) => {
+      const origin = event.origin;
+      handle(event.data, origin);
+    });
+  # Inline function expression without a guard.
+  - |
+    window.addEventListener('message', function (event) {
+      handle(event.data);
+    });
+  # Expression-bodied arrow without a guard.
+  - |
+    globalThis.addEventListener('message', (event) => handle(event.data));
+  # Typed handler without a guard must stay reportable.
+  - |
+    window.addEventListener('message', (event: MessageEvent) => {
+      handle(event.data);
+    });
+  # Third options argument must not take the listener out of scope.
+  - |
+    window.addEventListener('message', (event) => {
+      handle(event.data);
+    }, false);
+  - |
+    self.addEventListener('message', (event: MessageEvent) => {
+      handle(event.data);
+    }, { once: true });

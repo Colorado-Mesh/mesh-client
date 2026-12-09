@@ -24,10 +24,11 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import { joinUnderRoot } from './lib/path-under-root.mjs';
+import { existingDirs } from './lib/scan-roots.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const SCAN_DIRS = [joinUnderRoot(ROOT, 'src', 'main'), joinUnderRoot(ROOT, 'src', 'renderer')];
+const SCAN_DIRS = existingDirs(ROOT, ['src/main', 'src/renderer', 'mobile']);
 
 const SUPPRESSION = /\/\/\s*catch-no-log-ok\b/;
 // Also recognise `original.(debug|...)` — the pre-patch console alias used in log-service.ts
