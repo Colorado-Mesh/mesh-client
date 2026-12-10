@@ -447,6 +447,11 @@ describe('Flatpak wrapper exit code propagation & smoke test fail-closed', () =>
 
       const binDir = path.join(tmp, 'bin');
       fs.mkdirSync(binDir, { recursive: true });
+      // Pin the uid the wrapper probes so the suite behaves the same for root and non-root
+      // developers/CI runners; STUB_UID=0 exercises the root-refusal branch.
+      fs.writeFileSync(path.join(binDir, 'id'), '#!/bin/sh\necho "${STUB_UID:-1000}"\n', {
+        mode: 0o755,
+      });
       const stubPath = path.join(binDir, 'zypak-wrapper');
       fs.writeFileSync(
         stubPath,
@@ -477,6 +482,7 @@ describe('Flatpak wrapper exit code propagation & smoke test fail-closed', () =>
         XDG_RUNTIME_DIR: xdgRuntime,
         FLATPAK_ID: 'org.coloradomesh.MeshClient',
         MESH_CLIENT_DISABLE_GPU: '0',
+        MESH_CLIENT_NO_SANDBOX: '0',
       };
 
       // Non-sandbox fatal crash (exit 42) must propagate 42 (not 0).
@@ -514,6 +520,23 @@ describe('Flatpak wrapper exit code propagation & smoke test fail-closed', () =>
       });
       expect(rootCrash.status).toBe(133);
       expect(rootCrash.stderr).not.toContain('retried-no-sandbox');
+
+      // uid 0 without the explicit opt-in must be refused, not launched unsandboxed.
+      const rootRefused = spawnSync('/bin/sh', [testWrapper], {
+        env: { ...baseEnv, STUB_UID: '0' },
+        encoding: 'utf8',
+      });
+      expect(rootRefused.status).toBe(1);
+      expect(rootRefused.stderr).toContain('running as root');
+      expect(rootRefused.stderr).toContain('MESH_CLIENT_NO_SANDBOX=1');
+
+      // The documented opt-in still launches for containers (outer sandbox only).
+      const rootOptIn = spawnSync('/bin/sh', [testWrapper], {
+        env: { ...baseEnv, STUB_UID: '0', MESH_CLIENT_NO_SANDBOX: '1', STUB_RETRY_EXIT: '0' },
+        encoding: 'utf8',
+      });
+      expect(rootOptIn.status).toBe(0);
+      expect(rootOptIn.stderr).toContain('retried-no-sandbox');
 
       // No leftover sandbox log temp files under $TMPDIR.
       const appTmpDir = path.join(xdgRuntime, 'app', 'org.coloradomesh.MeshClient');

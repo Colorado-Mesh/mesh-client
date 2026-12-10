@@ -1704,10 +1704,12 @@ export function ChatComposer({
       : 'border-secondary-dark bg-sidebar-active-bg text-muted hover:text-ink-200'
   }`;
   // SARNEG compose toggle: ember-orange mode signal (amber/ember is the theme's warm
-  // state family; brand green stays reserved for the primary send action).
+  // state family; brand green stays reserved for the primary send action). The active
+  // icon uses the fixed ink-950 foreground, not text-app-bg, because appBg is
+  // user-customizable and a light custom theme would wash out the orange fill.
   const sarnegButtonClass = `flex h-[2.625rem] min-w-[2.625rem] shrink-0 items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
     sarnegMode
-      ? 'border-orange-500 bg-orange-500 text-app-bg hover:bg-orange-400'
+      ? 'border-orange-500 bg-orange-500 text-ink-950 hover:bg-orange-400'
       : 'border-orange-500/45 bg-orange-500/10 text-orange-300 hover:bg-orange-500/20'
   }`;
 

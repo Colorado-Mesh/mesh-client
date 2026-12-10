@@ -330,6 +330,53 @@ describe('ChatComposer', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('has no axe violations with SARNEG mode active', async () => {
+    localStorage.setItem('mesh-client:appSettings', JSON.stringify({ sarnegComposeEnabled: true }));
+    __resetSarnegStoreForTests({ primary: 'BLACKHORSE' });
+    const user = userEvent.setup();
+    const { container } = render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="channel:0"
+        isConnected
+        onSendChunk={vi.fn().mockResolvedValue(undefined)}
+        payloadLimit={MESHTASTIC_PAYLOAD_LIMIT}
+        showMacros={false}
+      />,
+    );
+    await user.type(screen.getByRole('textbox'), '17S 4823');
+    await user.click(screen.getByRole('button', { name: 'SARNEG encode' }));
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('keeps the SARNEG toggle foreground theme-independent under a light custom theme', async () => {
+    localStorage.setItem('mesh-client:appSettings', JSON.stringify({ sarnegComposeEnabled: true }));
+    // appBg is user-customizable; a light override must not wash out the amber fill.
+    localStorage.setItem('mesh-client:themeColors', JSON.stringify({ appBg: '#475569' }));
+    __resetSarnegStoreForTests({ primary: 'BLACKHORSE' });
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="channel:0"
+        isConnected
+        onSendChunk={vi.fn().mockResolvedValue(undefined)}
+        payloadLimit={MESHTASTIC_PAYLOAD_LIMIT}
+        showMacros={false}
+      />,
+    );
+
+    const toggle = screen.getByRole('button', { name: 'SARNEG encode' });
+    expect(toggle.className).toContain('text-orange-300');
+    expect(toggle.className).not.toContain('text-app-bg');
+
+    await user.click(toggle);
+    expect(toggle.className).toContain('bg-orange-500');
+    expect(toggle.className).toContain('text-ink-950');
+    expect(toggle.className).not.toContain('text-app-bg');
+  });
+
   it('has no axe violations with the meshcore over-limit callout visible', async () => {
     const { container } = render(
       <ChatComposer

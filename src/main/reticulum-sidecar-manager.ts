@@ -17,7 +17,10 @@ import {
   RETICULUM_PROXY_MAX_RESPONSE_BYTES,
   RETICULUM_WS_MAX_MESSAGE_BYTES,
 } from '../shared/reticulumProxyLimits';
-import { reticulumStartAbortError } from '../shared/reticulumStartAbort';
+import {
+  isReticulumStartAbortError,
+  reticulumStartAbortError,
+} from '../shared/reticulumStartAbort';
 import { MS_PER_SECOND } from '../shared/timeConstants';
 import { fetchErrorDetail } from './gatt-sidecar-proxy';
 import { sanitizeLogMessage } from './log-service';
@@ -211,6 +214,10 @@ async function pollSidecarHealth(
   opts?: {
     isAlive?: () => boolean;
     getExitError?: () => string | undefined;
+    /** Child exit and stdio drain finished — no further diagnostic is coming. */
+    isExitFinalized?: () => boolean;
+    /** Tagged abort to surface when the exit was requested (Stop/quit), not a crash. */
+    exitAbort?: () => Error;
   },
 ): Promise<ReticulumStatusResponse> {
   const url = `http://127.0.0.1:${port}/api/v1/status`;
@@ -223,12 +230,14 @@ async function pollSidecarHealth(
       throw new Error(exitError);
     }
     if (opts?.isAlive && !opts.isAlive()) {
-      // Exit seen but drain may still be finalizing the child-local diagnostic — wait.
-      if (!exitError) {
-        await new Promise((r) => setTimeout(r, HEALTH_POLL_INTERVAL_MS));
-        continue;
+      // Requested stop: the child is gone and its output is drained, so there is no crash
+      // diagnostic to wait for. End the poll now instead of burning the health deadline.
+      if (opts.isExitFinalized?.()) {
+        throw opts.exitAbort?.() ?? new Error('sidecar exited during start');
       }
-      throw new Error(exitError);
+      // Exit seen but drain may still be finalizing the child-local diagnostic — wait.
+      await new Promise((r) => setTimeout(r, HEALTH_POLL_INTERVAL_MS));
+      continue;
     }
     try {
       const res = await fetch(url, {
@@ -611,6 +620,10 @@ export class ReticulumSidecarManager extends EventEmitter {
   /** Abort in-flight start at await checkpoints (cargo / pre-spawn). */
   private throwIfStartAborted(generation = this.startAttemptGeneration): void {
     if (!this.startAbortRequested && generation === this.startAttemptGeneration) return;
+    // A quit aborts an in-flight start too; tag it so shutdown stays quiet at the IPC layer.
+    if (this.quitting || this.quitFastRequested) {
+      throw reticulumStartAbortError('quit', 'stop requested for quit');
+    }
     throw reticulumStartAbortError('stop', 'stop requested during start');
   }
 
@@ -874,11 +887,21 @@ export class ReticulumSidecarManager extends EventEmitter {
       await pollSidecarHealth(port, authToken, {
         isAlive: () => this.proc === proc,
         getExitError: () => childExitError,
+        isExitFinalized: () => exitFinalized,
+        exitAbort: () =>
+          reticulumStartAbortError(
+            this.quitting || this.quitFastRequested ? 'quit' : 'stop',
+            'stop requested during start',
+          ),
       });
     } catch (err) {
       const msg = preferSidecarExitErrorOverFetch(childExitError, err);
       await this.stopProc();
-      this._status = { running: false, port: 0, pid: null, lastError: msg };
+      // Keep tagged stops (quit/Cancel) on their own path: no crash text in status and no
+      // fake failure at the IPC layer.
+      const aborted = isReticulumStartAbortError(err);
+      this._status = { running: false, port: 0, pid: null, lastError: aborted ? undefined : msg };
+      if (aborted) throw err;
       throw new Error(msg);
     }
 
@@ -949,6 +972,17 @@ export class ReticulumSidecarManager extends EventEmitter {
         this.connectWs(port);
       }
       this.emit('status', this.getStatus());
+    } catch (err) {
+      // A Stop/quit aborts the pending stack-start POST; the fetch rejects with an
+      // AbortError before the next checkpoint, so surface the tagged abort instead of a
+      // fetch failure that would look like a real startup error at the IPC layer.
+      if (this.quitting || this.quitFastRequested || this.startAbortRequested) {
+        throw reticulumStartAbortError(
+          this.quitting || this.quitFastRequested ? 'quit' : 'stop',
+          'stop requested during start',
+        );
+      }
+      throw err;
     } finally {
       if (this.startLiveAbort === abort) this.startLiveAbort = null;
     }
