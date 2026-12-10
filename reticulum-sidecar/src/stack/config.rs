@@ -249,6 +249,11 @@ pub struct StackSettings {
     /// Discover largest usable Link MTU on fast paths (default on in rsReticulum 1.5).
     #[serde(default = "default_link_mtu_discovery")]
     pub link_mtu_discovery: bool,
+    /// Duplicate-packet hashlist cap (`Transport.py` `hashlist_maxsize`).
+    /// rsReticulum has no config key, so the sidecar applies it through
+    /// `InitOptions` at stack start. 0 keeps the upstream default (1,000,000).
+    #[serde(default)]
+    pub hashlist_maxsize: u32,
 }
 
 fn default_slow_rf_announce_filter() -> bool {
@@ -280,12 +285,22 @@ impl Default for StackSettings {
             enable_stamping: true,
             enforce_stamps: false,
             link_mtu_discovery: true,
+            hashlist_maxsize: 0,
         }
     }
 }
 
 fn default_required_discovery_value() -> f64 {
     16.0
+}
+
+/// Duplicate-packet hashlist cap bounds. 0 keeps the upstream default
+/// (`rns_transport::constants::HASHLIST_MAXSIZE`, 1,000,000).
+fn clamp_hashlist_maxsize(value: u32) -> u32 {
+    if value == 0 {
+        return 0;
+    }
+    value.clamp(1_000, 50_000_000)
 }
 
 /// Match RNS: positive finite values are clamped to 0..=100; non-finite / non-positive
@@ -314,6 +329,7 @@ pub struct StackSettingsPatch {
     pub enable_stamping: Option<bool>,
     pub enforce_stamps: Option<bool>,
     pub link_mtu_discovery: Option<bool>,
+    pub hashlist_maxsize: Option<u32>,
 }
 
 #[derive(Debug, Clone)]
@@ -413,6 +429,9 @@ pub fn apply_stack_settings_patch(
     if let Some(v) = patch.link_mtu_discovery {
         settings.link_mtu_discovery = v;
     }
+    if let Some(v) = patch.hashlist_maxsize {
+        settings.hashlist_maxsize = clamp_hashlist_maxsize(v);
+    }
     settings.required_discovery_value =
         normalize_required_discovery_value(settings.required_discovery_value);
     // Only rewrite stamp_destinations/stamp_prs when the UI explicitly toggled
@@ -473,6 +492,17 @@ fn set_stack_settings_ex(
         "link_mtu_discovery",
         &bool_to_ini(settings.link_mtu_discovery),
     );
+    if settings.hashlist_maxsize == 0 {
+        if parsed.reticulum.values.contains_key("hashlist_maxsize") {
+            parsed.reticulum.values.remove("hashlist_maxsize");
+            parsed.reticulum.order.retain(|k| k != "hashlist_maxsize");
+        }
+    } else {
+        parsed.reticulum.set(
+            "hashlist_maxsize",
+            &clamp_hashlist_maxsize(settings.hashlist_maxsize).to_string(),
+        );
+    }
     if sync_stamp_emit {
         // One UI toggle → both emit flags (Ratspeak / RNS stamp_destinations + stamp_prs).
         parsed
@@ -809,6 +839,12 @@ fn stack_settings_from_parsed(parsed: &ParsedConfig) -> StackSettings {
             .reticulum
             .get_bool("link_mtu_discovery")
             .unwrap_or(true),
+        hashlist_maxsize: parsed
+            .reticulum
+            .get("hashlist_maxsize")
+            .and_then(|v| v.parse().ok())
+            .map(clamp_hashlist_maxsize)
+            .unwrap_or(0),
     }
 }
 
@@ -3379,6 +3415,7 @@ loglevel = 4
                 extra_config: {
                     let mut m = std::collections::HashMap::new();
                     m.insert("listen_on".into(), "0.0.0.0".into());
+                    m.insert("client_limit".into(), "250".into());
                     m
                 },
                 ..Default::default()
@@ -3403,6 +3440,7 @@ loglevel = 4
         let content = read_config(&dir).unwrap();
         assert!(content.contains("type = BackboneInterface"), "{content}");
         assert!(content.contains("listen_on = 0.0.0.0"), "{content}");
+        assert!(content.contains("client_limit = 250"), "{content}");
         assert!(content.contains("port = 4242"), "{content}");
         assert!(content.contains("mode = gateway"), "{content}");
         assert!(
@@ -3994,6 +4032,7 @@ loglevel = 4
                 enable_stamping: true,
                 enforce_stamps: false,
                 link_mtu_discovery: true,
+                hashlist_maxsize: 250_000,
             },
         )
         .unwrap();
@@ -4019,6 +4058,7 @@ loglevel = 4
         assert!(content.contains("stamp_prs = Yes"), "{content}");
         assert!(content.contains("always_stamp_lrs = Yes"), "{content}");
         assert!(content.contains("link_mtu_discovery = Yes"), "{content}");
+        assert!(content.contains("hashlist_maxsize = 250000"), "{content}");
         let loaded = get_stack_settings(&dir).unwrap();
         assert_eq!(loaded.autoconnect_discovered_interfaces, 2);
         assert_eq!(
@@ -4028,6 +4068,7 @@ loglevel = 4
         assert!(loaded.enable_stamping);
         assert!(!loaded.enforce_stamps);
         assert!(loaded.link_mtu_discovery);
+        assert_eq!(loaded.hashlist_maxsize, 250_000);
         assert_eq!(
             loaded.interface_discovery_sources,
             "521c87a83afb8f29e4455e77930b973b"

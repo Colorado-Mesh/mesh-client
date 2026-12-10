@@ -1251,6 +1251,138 @@ describe('ReticulumInterfacesPanel', () => {
     expect(document.getElementById('edit-advanced-ttp-tcp')).toHaveValue('forward_interval = 300');
   });
 
+  it('clears a catalog-only extra_config key instead of restoring the stored value', async () => {
+    const user = userEvent.setup();
+    const proxyPut = vi.fn().mockResolvedValue({ ok: true });
+    window.electronAPI.reticulum.proxyPut = proxyPut;
+
+    render(
+      <ReticulumInterfacesPanel
+        {...defaultProps}
+        interfaces={[
+          {
+            id: 'backbone-1',
+            name: 'Listener',
+            type: 'backbone',
+            enabled: true,
+            status: 'up',
+            port: 4242,
+            mode: 'gateway',
+            extra_config: { listen_on: '0.0.0.0', client_limit: '250' },
+          },
+        ]}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'connectionPanel.reticulumInterfaces.edit' }),
+    );
+    // The Advanced editor no longer duplicates catalog-owned keys.
+    expect(document.getElementById('edit-advanced-backbone-1')).toHaveValue('');
+    const clientLimit = document.getElementById(
+      'edit-iface-backbone-1-client_limit',
+    ) as HTMLInputElement | null;
+    expect(clientLimit).toBeTruthy();
+    await user.clear(clientLimit!);
+    await user.click(
+      screen.getByRole('button', { name: 'connectionPanel.reticulumInterfaces.saveEdit' }),
+    );
+
+    await waitFor(() => {
+      expect(proxyPut).toHaveBeenCalledWith(
+        '/api/v1/interfaces/backbone-1',
+        expect.objectContaining({
+          port: 4242,
+          extra_config: { listen_on: '0.0.0.0' },
+        }),
+      );
+    });
+  });
+
+  it('rejects Advanced entries for catalog-managed keys', async () => {
+    const user = userEvent.setup();
+    const proxyPut = vi.fn().mockResolvedValue({ ok: true });
+    window.electronAPI.reticulum.proxyPut = proxyPut;
+    addToastMock.mockClear();
+
+    render(
+      <ReticulumInterfacesPanel
+        {...defaultProps}
+        interfaces={[
+          {
+            id: 'backbone-1',
+            name: 'Listener',
+            type: 'backbone',
+            enabled: true,
+            status: 'up',
+            port: 4242,
+            mode: 'gateway',
+            extra_config: { listen_on: '0.0.0.0' },
+          },
+        ]}
+      />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'connectionPanel.reticulumInterfaces.edit' }),
+    );
+    const advanced = document.getElementById('edit-advanced-backbone-1');
+    expect(advanced).toBeTruthy();
+    await user.clear(advanced!);
+    await user.type(advanced!, 'client_limit = 5');
+    await user.click(
+      screen.getByRole('button', { name: 'connectionPanel.reticulumInterfaces.saveEdit' }),
+    );
+
+    expect(proxyPut).not.toHaveBeenCalled();
+    expect(
+      addToastMock.mock.calls.some(([message]) =>
+        String(message).startsWith(
+          'connectionPanel.reticulumInterfaces.advancedCatalogKeyReserved',
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it('sends an explicit empty host when a Backbone target_host is cleared', async () => {
+    const user = userEvent.setup();
+    const proxyPut = vi.fn().mockResolvedValue({ ok: true });
+    window.electronAPI.reticulum.proxyPut = proxyPut;
+
+    render(
+      <ReticulumInterfacesPanel
+        {...defaultProps}
+        interfaces={[
+          {
+            id: 'backbone-2',
+            name: 'Remote',
+            type: 'backbone',
+            enabled: true,
+            status: 'up',
+            host: 'backbone.example.com',
+            port: 4242,
+            mode: 'boundary',
+          },
+        ]}
+      />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'connectionPanel.reticulumInterfaces.edit' }),
+    );
+    const targetHost = document.getElementById('edit-iface-backbone-2-target_host');
+    expect(targetHost).toBeTruthy();
+    await user.clear(targetHost!);
+    await user.click(
+      screen.getByRole('button', { name: 'connectionPanel.reticulumInterfaces.saveEdit' }),
+    );
+
+    await waitFor(() => {
+      expect(proxyPut).toHaveBeenCalledWith(
+        '/api/v1/interfaces/backbone-2',
+        expect.objectContaining({ host: '' }),
+      );
+    });
+  });
+
   it('includes IFAC and extra_config in edit save patch', async () => {
     const user = userEvent.setup();
     const proxyPut = vi.fn().mockResolvedValue({ ok: true });

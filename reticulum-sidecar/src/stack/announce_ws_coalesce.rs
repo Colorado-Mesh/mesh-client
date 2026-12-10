@@ -23,6 +23,10 @@ pub struct AnnounceWsRow {
     pub aspect: Option<String>,
     /// Identity hash recovered from the announce payload (hex), when present.
     pub identity_hash: Option<String>,
+    /// Unix seconds the announcer stamped into the announce (Python
+    /// `Transport.announce_emitted`), so cached path-response announces keep
+    /// their real emission time instead of the receipt time.
+    pub emitted: u64,
 }
 
 /// Snapshot published for `GET /api/v1/diagnostics` (`announce_ws`).
@@ -203,6 +207,10 @@ fn announce_row_payload(r: &AnnounceWsRow) -> serde_json::Value {
             serde_json::Value::String(identity_hash.clone()),
         );
     }
+    map.insert(
+        "emitted".to_string(),
+        serde_json::Value::Number(serde_json::Number::from(r.emitted)),
+    );
     serde_json::Value::Object(map)
 }
 
@@ -246,6 +254,7 @@ mod tests {
             hops: 1,
             aspect: None,
             identity_hash: None,
+            emitted: 0,
         }
     }
 
@@ -261,6 +270,7 @@ mod tests {
             hops: 2,
             aspect: aspect.map(str::to_string),
             identity_hash: identity_hash.map(str::to_string),
+            emitted: 0,
         }
     }
 
@@ -384,6 +394,15 @@ mod tests {
         assert_eq!(v["payload"]["aspect"], "lxmf.delivery");
         assert_eq!(v["payload"]["identity_hash"], id);
         assert_eq!(v["payload"]["hops"], 2);
+    }
+
+    #[test]
+    fn build_frame_includes_announcer_emitted_time() {
+        let mut r = row("aa", Some("Alice"));
+        r.emitted = 1_700_000_123;
+        let frame = build_announce_received_frame(&[r]).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&frame).unwrap();
+        assert_eq!(v["payload"]["emitted"], 1_700_000_123u64);
     }
 
     #[test]

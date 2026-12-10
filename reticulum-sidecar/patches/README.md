@@ -312,7 +312,7 @@ Carry [ratspeak/rsLXMF#7](https://github.com/ratspeak/rsLXMF/pull/7) on the revi
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `b21732352bcf72b7ca955bbe4cab9ea95d64c6fc` (`ratspeak/rsLXMF` v1.5.0; PR #7 diff with README hunk rebased onto upstream's `LxMessageDraft` paragraph) |
+| **Base commit** | `c85e55ca2f1a4d923d884e4c129181abbc9f8e88` (`ratspeak/rsLXMF` v1.5.2; PR #7 diff rebased onto upstream's `set_media_field` attachment writer, with the canonical-encoding test moved to `FileAttachmentsListRef`) |
 | **Upstream PR** | https://github.com/ratspeak/rsLXMF/pull/7 |
 
 **Adds (2 files):**
@@ -490,7 +490,7 @@ Ranked multi-path slots (up to 3 per destination) plus global / per-peer RF-vs-n
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `5e35c9f9d9f4` (`ratspeak/rsReticulum` v1.5.1) + prior mesh-client overlays through discovery-announce-egress |
+| **Base commit** | `96bd7b27d713` (`ratspeak/rsReticulum` v1.5.2) + prior mesh-client overlays through discovery-announce-egress |
 | **Upstream PR** | none yet (mesh-client-local) |
 
 **Touches:** `constants.rs`, `path_table.rs`, `messages.rs`, `actor/{inbound,mod,rpc,outbound,persistence}.rs`
@@ -776,7 +776,7 @@ Moves RNCP receive policy ahead of Resource acceptance. The listener requires an
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `5e35c9f9d9f40d44846aaa5e11009e03490511d3` (`ratspeak/rsReticulum` v1.5.1) after the other rsReticulum overlays |
+| **Base commit** | `96bd7b27d713373e5d2c7758e9bae2615db97c8c` (`ratspeak/rsReticulum` v1.5.2) after the other rsReticulum overlays |
 | **Upstream PR** | none yet (mesh-client-local; watch ratspeak/rsReticulum) |
 
 **Touches:** `crates/rns-runtime/src/rncp.rs`, `crates/rns-runtime/src/link_manager.rs`, `crates/rns-tools/src/commands/rncp.rs`, `api/snapshots/rns-runtime.txt`, and `api/stability.json`

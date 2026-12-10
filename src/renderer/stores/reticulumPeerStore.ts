@@ -332,6 +332,7 @@ export function mergeReticulumPeerMaps(
   contacts: ReticulumContact[],
   dbRows: ReticulumDestinationDbRow[],
   dismissedContactHashes: ReadonlySet<string> = new Set(),
+  priorPeers: ReadonlyMap<string, ReticulumPeer> = new Map(),
 ): {
   peers: Map<string, ReticulumPeer>;
   contacts: Map<string, ReticulumContact>;
@@ -345,7 +346,14 @@ export function mergeReticulumPeerMaps(
   const peerMap = new Map<string, ReticulumPeer>();
   for (const peer of peers) {
     const hash = normalizeHash(peer.destination_hash);
-    peerMap.set(hash, overlayDbMeta({ ...peer, destination_hash: hash }, dbByHash));
+    const mergedPeer: ReticulumPeer = { ...peer, destination_hash: hash };
+    // A forced refresh from /peers may omit last_seen. Keep the announce
+    // emission time learned optimistically instead of replacing it with null.
+    if (mergedPeer.last_seen == null) {
+      const priorSeen = priorPeers.get(hash)?.last_seen;
+      if (priorSeen != null) mergedPeer.last_seen = priorSeen;
+    }
+    peerMap.set(hash, overlayDbMeta(mergedPeer, dbByHash));
   }
 
   const contactMap = new Map<string, ReticulumContact>();
@@ -379,6 +387,7 @@ export function mergeReticulumPeerMaps(
 
   for (const [hash, row] of dbByHash) {
     if (!peerMap.has(hash)) {
+      const priorSeen = priorPeers.get(hash)?.last_seen;
       peerMap.set(hash, {
         destination_hash: hash,
         display_name: row.display_name ?? null,
@@ -386,6 +395,7 @@ export function mergeReticulumPeerMaps(
         interface: null,
         favorited: Boolean(row.favorited),
         custom_display_name: row.display_name?.trim() ? row.display_name : undefined,
+        ...(priorSeen != null ? { last_seen: priorSeen } : {}),
       });
     }
 
@@ -412,6 +422,13 @@ export function mergeReticulumPeerMaps(
   return { peers: peerMap, contacts: contactMap, history: historyMap };
 }
 
+/** Normalize peer/probe timestamps to Unix seconds (wire and probe paths emit seconds). */
+function peerTimestampSeconds(value: number | null | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 0;
+  // Tolerate accidental millisecond timestamps from older in-memory rows.
+  return value > 1e12 ? Math.floor(value / 1000) : Math.floor(value);
+}
+
 /** Keep newest peers by last_seen when the path table exceeds the product cap. */
 export function capReticulumPeerMaps(
   peers: Map<string, ReticulumPeer>,
@@ -427,8 +444,12 @@ export function capReticulumPeerMaps(
     return { peers, contacts, history };
   }
   const sorted = [...peers.entries()].sort(([, a], [, b]) => {
-    const aSeen = a.last_seen ?? (hasReticulumHistory(a) ? a.last_heard : 0) ?? 0;
-    const bSeen = b.last_seen ?? (hasReticulumHistory(b) ? b.last_heard : 0) ?? 0;
+    const aSeen = peerTimestampSeconds(
+      a.last_seen ?? (hasReticulumHistory(a) ? a.last_heard : null),
+    );
+    const bSeen = peerTimestampSeconds(
+      b.last_seen ?? (hasReticulumHistory(b) ? b.last_heard : null),
+    );
     return bSeen - aSeen;
   });
   const cappedPeers = new Map(sorted.slice(0, max));
@@ -1227,16 +1248,24 @@ export function applyReticulumAnnounceReceivedOptimistic(payload: unknown): void
   if (!payload || typeof payload !== 'object') return;
   const p = payload as Record<string, unknown>;
   const rows: unknown[] = Array.isArray(p.announces) ? p.announces : [p];
-  const now = Date.now();
+  const nowSec = Math.floor(Date.now() / 1000);
   const peers: ReticulumPeer[] = [];
   for (const row of rows) {
     if (!row || typeof row !== 'object') continue;
+    const wire = row as Record<string, unknown>;
+    // Prefer the announcer's emission time (seconds) over receipt time so a
+    // cached announce in a path response does not look freshly heard.
+    const emitted =
+      typeof wire.emitted === 'number' && Number.isFinite(wire.emitted) && wire.emitted > 0
+        ? Math.floor(wire.emitted)
+        : null;
+    const lastSeen =
+      typeof wire.last_seen === 'number' && Number.isFinite(wire.last_seen)
+        ? wire.last_seen
+        : nowSec;
     const peer = peerFromWirePatch({
-      ...(row as Record<string, unknown>),
-      last_seen:
-        typeof (row as { last_seen?: unknown }).last_seen === 'number'
-          ? (row as { last_seen: number }).last_seen
-          : now,
+      ...wire,
+      last_seen: emitted ?? lastSeen,
     });
     if (!peer) continue;
     peers.push(peer);
@@ -1381,7 +1410,13 @@ async function refreshReticulumPeersFromSidecarOnce(
   });
 
   const dismissed = useReticulumPeerStore.getState().dismissedContactHashes;
-  const merged = mergeReticulumPeerMaps(wirePeers, wireContacts, dbRows ?? [], dismissed);
+  const merged = mergeReticulumPeerMaps(
+    wirePeers,
+    wireContacts,
+    dbRows ?? [],
+    dismissed,
+    useReticulumPeerStore.getState().peers,
+  );
   const cap = readReticulumDestinationCap();
   const { peers, contacts, history } = capReticulumPeerMaps(
     merged.peers,

@@ -1762,7 +1762,8 @@
         "persistence": "Perzistence:",
         "slottime": "Čas otvoru (ms)",
         "listen_on": "Adresa pro poslech",
-        "target_host": "Vzdálený hostitel (klientský režim)"
+        "target_host": "Vzdálený hostitel (klientský režim)",
+        "client_limit": "Limit klienta (poslanect)"
       },
       "fieldOption": {
         "parity": {
@@ -1792,7 +1793,8 @@
       "bootstrapOnlyHint": "Odpojte toto rozhraní, jakmile bude dostatek objevených páteřních/TCP serverů pro automatické připojení (vyžaduje limit → automatického připojení k síti > 0).",
       "rfBitrate": "Přenosová rychlost ≈ {{rate}}",
       "rfTxQueue": "Fronta TX {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "Fronta TX {{used}}/{{max}} (téměř plná)"
+      "rfTxQueueNearlyFull": "Fronta TX {{used}}/{{max}} (téměř plná)",
+      "advancedCatalogKeyReserved": "Klíč \"{{key}}\" je řízen polím {{field}} - odstranit jej z Advanced."
     },
     "reticulumPeers": {
       "hops": "Skoky",
@@ -3990,7 +3992,11 @@
       "linkMtuDiscovery": "Zjišťování MTU propojení",
       "linkMtuDiscoveryAria": "Vyjednejte největší velikost paketu, kterou každý odkaz podporuje",
       "linkMtuDiscoveryHint": "Ve výchozím nastavení zapnuto. Ponechte zapnuto pro rychlejší přenosy na kvalitních linkách. Vypněte, pokud se velké pakety na trase chovají nesprávně.",
-      "stampMtuRestartRequired": "Uloženo. Restartujte zásobník Reticulum pro použití razítka sítě a projevení změn MTU odkazu."
+      "stampMtuRestartRequired": "Uloženo. Restartujte zásobník Reticulum pro použití razítka sítě a projevení změn MTU odkazu.",
+      "hashlistMaxsize": "Duplicate-packet hashlist cap",
+      "hashlistMaxsizeAria": "Maximální položky uchovávány pro vysazení duplicitních paketů",
+      "hashlistMaxsizeHint": "0 používá výchozí Reticulum (1,000,000). Nižší hodnoty snižují paměť na malých rozbočovačích za cenu duplicitnějšího zpracování. Nastoutí účinek po restartu zásobníku.",
+      "transportTables": "Přepravní tabulky — cesty {{paths}}, oznamuje {{announces}} (drží se {{held}}), odkazy {{links}}, reverzní {{reverse}}, hashlist {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "Import konfigurace Reticulum",

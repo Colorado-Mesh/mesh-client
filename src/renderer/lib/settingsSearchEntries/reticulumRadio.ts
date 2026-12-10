@@ -62,6 +62,14 @@ const reticulumRadioEntries: readonly SettingSearchEntry[] = [
     visible: hasNetworkPanel,
   },
   {
+    id: 'radio.reticulumStack.hashlistMaxsize',
+    slot: 'Radio',
+    labelKey: 'networkPanel.reticulumStackSettings.hashlistMaxsize',
+    sectionKey: STACK,
+    keywords: ['duplicate', 'hashlist', 'memory', 'packet hash', 'seen packets', 'cap'],
+    visible: hasNetworkPanel,
+  },
+  {
     id: 'radio.reticulumStack.logLevel',
     slot: 'Radio',
     labelKey: 'networkPanel.reticulumStackSettings.logLevel',
@@ -393,6 +401,8 @@ export const reticulumRadioSurface: SettingsSearchSurface = {
       'sub-heading above indexed discovery settings',
     'networkPanel.reticulumStackSettings.discoverySourcesInvalid': 'validation error',
     'networkPanel.reticulumStackSettings.save': 'save button for the indexed stack settings',
+    'networkPanel.reticulumStackSettings.transportTables':
+      'live transport table counters readout, not a control',
     'networkPanel.reticulumStackSettings.saveFailed': 'result toast, not a control',
     'networkPanel.reticulumStackSettings.autoconnectUnverifiedRestartRequired':
       'result toast after saving the indexed unverified autoconnect toggle',

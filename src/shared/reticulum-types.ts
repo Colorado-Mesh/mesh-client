@@ -178,6 +178,8 @@ export interface ReticulumPeerWireRow {
   display_name?: string | null;
   hops?: number | null;
   last_seen?: number | null;
+  /** Announcer emission time in Unix seconds (announce.received rows). */
+  emitted?: number | null;
   interface?: string | null;
   path_hash?: string | null;
   via_hash?: string | null;

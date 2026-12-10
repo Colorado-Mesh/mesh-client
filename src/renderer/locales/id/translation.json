@@ -1736,7 +1736,8 @@
         "persistence": "Pantang menyerah",
         "slottime": "Waktu slot (ms)",
         "listen_on": "Dengarkan alamat",
-        "target_host": "Host jarak jauh (mode klien)"
+        "target_host": "Host jarak jauh (mode klien)",
+        "client_limit": "Batas klien (pendengar)"
       },
       "fieldOption": {
         "parity": {
@@ -1766,7 +1767,8 @@
       "bootstrapOnlyHint": "Lepaskan antarmuka ini setelah cukup menemukan koneksi otomatis server Backbone/TCP (memerlukan batas → Koneksi Otomatis Jaringan > 0).",
       "rfBitrate": "Kecepatan bit ≈ {{rate}}",
       "rfTxQueue": "Antrean TX {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "Antrian TX {{used}}/{{max}} (hampir penuh)"
+      "rfTxQueueNearlyFull": "Antrian TX {{used}}/{{max}} (hampir penuh)",
+      "advancedCatalogKeyReserved": "Kunci \"{{key}}\" dikendalikan oleh bidang {{field}} - menghapusnya dari Advanced."
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -3953,7 +3955,11 @@
       "linkMtuDiscovery": "Penemuan MTU tautan",
       "linkMtuDiscoveryAria": "Menegosiasikan ukuran paket terbesar yang didukung oleh setiap tautan",
       "linkMtuDiscoveryHint": "Aktif secara default. Biarkan aktif untuk transfer yang lebih cepat pada koneksi yang baik. Nonaktifkan jika paket besar bermasalah pada jalur.",
-      "stampMtuRestartRequired": "Tersimpan. Mulai ulang stack Reticulum agar perubahan stempel jaringan dan tautan MTU berlaku."
+      "stampMtuRestartRequired": "Tersimpan. Mulai ulang stack Reticulum agar perubahan stempel jaringan dan tautan MTU berlaku.",
+      "hashlistMaxsize": "Duplikat-paket hashlist topi",
+      "hashlistMaxsizeAria": "Entri maksimum yang disimpan untuk menjatuhkan paket duplikat",
+      "hashlistMaxsizeHint": "0 menggunakan default Reticulum (1.000.000). Nilai yang lebih rendah mengurangi memori pada hub kecil dengan biaya pemrosesan lebih duplikat. Berlaku setelah stack restart.",
+      "transportTables": "Tabel transportasi - jalur {{paths}}, mengumumkan {{announces}} (ditahan {{held}}), tautan {{links}}, terbalik {{reverse}}, hashlist {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "Impor config Reticulum",

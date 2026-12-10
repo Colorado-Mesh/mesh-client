@@ -1780,7 +1780,8 @@
         "persistence": "Persistence (Trwałość)",
         "slottime": "Czas szczeliny (ms)",
         "listen_on": "Adres nasłuchiwania",
-        "target_host": "Host zdalny (tryb klienta)"
+        "target_host": "Host zdalny (tryb klienta)",
+        "client_limit": "Limit klienta (słuchacz)"
       },
       "fieldOption": {
         "parity": {
@@ -1810,7 +1811,8 @@
       "bootstrapOnlyHint": "Odłącz ten interfejs, gdy wystarczająco dużo odkrytych serwerów szkieletowych/TCP automatycznie się połączy (wymaga limitu → sieciowego automatycznego połączenia > 0).",
       "rfBitrate": "Szybkość transmisji ≈ {{rate}}",
       "rfTxQueue": "Kolejka TX {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "Kolejka TX {{used}}/{{max}} (prawie pełna)"
+      "rfTxQueueNearlyFull": "Kolejka TX {{used}}/{{max}} (prawie pełna)",
+      "advancedCatalogKeyReserved": "Klucz \"{{key}}\" jest kontrolowany przez pole {{field}} - usuń go z Advanced."
     },
     "reticulumPeers": {
       "hops": "Skoki",
@@ -4018,7 +4020,11 @@
       "linkMtuDiscovery": "Wykrywanie MTU łącza",
       "linkMtuDiscoveryAria": "Negocjuj największy rozmiar pakietu obsługiwany przez każde łącze",
       "linkMtuDiscoveryHint": "Domyślnie włączone. Pozostaw włączone, aby przyspieszyć przesyłanie danych przez dobre łącza. Wyłącz, jeśli duże pakiety zachowują się nieprawidłowo na ścieżce.",
-      "stampMtuRestartRequired": "Zapisano. Uruchom ponownie stos Reticulum, aby zmiany dotyczące znacznika sieciowego i jednostki MTU łącza zaczęły obowiązywać."
+      "stampMtuRestartRequired": "Zapisano. Uruchom ponownie stos Reticulum, aby zmiany dotyczące znacznika sieciowego i jednostki MTU łącza zaczęły obowiązywać.",
+      "hashlistMaxsize": "Duplikat-paket hashlist cap",
+      "hashlistMaxsizeAria": "Maksymalne wpisy przechowywane w celu upuszczenie zduplikowanych pakietów",
+      "hashlistMaxsizeHint": "0 używa domyślnie Reticulum (1,000,000). Niższe wartości zmniejszają pamięć na małych koncentratorach kosztem bardziej zduplikowanego przetwarzania. Zaczyna obowiązywać po ponownym uruchomieniu stosu.",
+      "transportTables": "Stoły transportowe — ścieżki {{paths}}, ogłasza {{announces}} (trzymane {{held}}), linki {{links}}, odwrotne {{reverse}}, hashlist {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "Importuj config Reticulum",

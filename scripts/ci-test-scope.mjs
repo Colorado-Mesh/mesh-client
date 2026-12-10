@@ -9,21 +9,18 @@
  * Merge queue, main push, manual, and test-infrastructure runs fail closed to
  * the full suite so the final landing gate still enforces global coverage.
  */
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { findPathReaderTests, readVitestTestSources } from './lib/test-path-readers.mjs';
 import { pickProjects, planPrecommitTests } from './precommit-tests.mjs';
+
+export { findPathReaderTests, readVitestTestSources };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAX_PATH_OUTPUT_LENGTH = 48_000;
-
-/** Test files the three Vitest projects in vitest.config.mts collect. */
-const VITEST_TEST_PATH_RE =
-  /^(?:src\/.+\.test\.tsx?|scripts\/.+\.test\.mjs|vitest\.harness\.test\.ts)$/;
-/** Splits test source into runs of characters a repo path can contain. */
-const PATH_TOKEN_SPLIT_RE = /[^\w./@+-]+/;
 
 export const ALL_VITEST_PROJECTS = ['renderer-ui', 'renderer-logic', 'main'];
 
@@ -33,6 +30,7 @@ const CI_FORCE_FULL_PATTERNS = [
   /^\.github\/workflows\/bundle-size\.yaml$/,
   /^scripts\/ci-(?:run-vitest|test-scope)(?:\.test)?\.mjs$/,
   /^scripts\/precommit-tests(?:\.test)?\.mjs$/,
+  /^scripts\/lib\/test-path-readers\.mjs$/,
   /^\.npmrc$/,
   /^pnpm-workspace\.yaml$/,
   /^patches\//,
@@ -54,87 +52,6 @@ export function isCiForceFullPath(filePath) {
     (normalized === 'tsconfig.json' ||
       (normalized.startsWith('tsconfig.') && normalized.endsWith('.json')));
   return isRootTsconfig || CI_FORCE_FULL_PATTERNS.some((pattern) => pattern.test(normalized));
-}
-
-/**
- * Strip the `./`, `../` or `/` a test puts before a repo path (`'./flake.nix'`,
- * `` `${ROOT}/docs/ci-cd.md` ``) and a sentence-ending dot after it.
- * @param {string} token
- * @returns {string}
- */
-function normalizePathToken(token) {
-  let start = 0;
-  for (;;) {
-    if (token.startsWith('../', start)) start += 3;
-    else if (token.startsWith('./', start)) start += 2;
-    else if (token.startsWith('/', start)) start += 1;
-    else break;
-  }
-  let end = token.length;
-  while (end > start && token[end - 1] === '.') end -= 1;
-  return token.slice(start, end);
-}
-
-/**
- * Vitest tests that name a changed file by its whole repo path. A bare name with no `/` or `.`
- * (`LICENSE`, `copyright`) is not searched, since it also reads as an ordinary word. Paths a
- * test builds from segments (`path.join('scripts', name)`) are not found; the full suite on
- * protected events still covers those.
- * @param {string[]} changedPaths repo-relative, forward slashes
- * @param {Iterable<[string, string]>} testSources [test path, source text]
- * @returns {string[]} sorted test paths
- */
-export function findPathReaderTests(changedPaths, testSources) {
-  const changed = new Set(changedPaths.map((file) => file.replace(/\\/g, '/')));
-  const searched = new Set([...changed].filter((file) => /[./]/.test(file)));
-  if (searched.size === 0) return [];
-
-  const readers = new Set();
-  for (const [testPath, text] of testSources) {
-    // A changed test is already selected; it is not a reader of itself.
-    if (changed.has(testPath)) continue;
-    for (const token of text.split(PATH_TOKEN_SPLIT_RE)) {
-      if (searched.has(normalizePathToken(token))) {
-        readers.add(testPath);
-        break;
-      }
-    }
-  }
-  return [...readers].sort();
-}
-
-/**
- * Read every tracked Vitest test file. Returns null when git or a read fails, so the caller
- * can fail closed instead of silently selecting fewer tests.
- * @param {{ root?: string, spawnSyncFn?: typeof spawnSync, readFileFn?: typeof readFileSync }} [opts]
- * @returns {[string, string][] | null}
- */
-export function readVitestTestSources({
-  root = ROOT,
-  spawnSyncFn = spawnSync,
-  readFileFn = readFileSync,
-} = {}) {
-  const listing = spawnSyncFn('git', ['ls-files', '-z'], {
-    cwd: root,
-    encoding: 'buffer',
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  if (listing.status !== 0) return null;
-
-  const output = Buffer.isBuffer(listing.stdout)
-    ? listing.stdout.toString('utf8')
-    : String(listing.stdout ?? '');
-  const sources = [];
-  for (const file of output.split('\0')) {
-    if (!VITEST_TEST_PATH_RE.test(file)) continue;
-    try {
-      sources.push([file, readFileFn(path.join(root, file), 'utf8')]);
-    } catch (error) {
-      console.warn(`ci-test-scope: cannot read ${file}: ${error?.message ?? error}`);
-      return null;
-    }
-  }
-  return sources;
 }
 
 /**

@@ -1,8 +1,8 @@
 diff --git a/crates/rns-transport/src/actor/inbound.rs b/crates/rns-transport/src/actor/inbound.rs
-index 1a5b8ba..2b019fc 100644
+index 88e47cb..1ea9d5d 100644
 --- a/crates/rns-transport/src/actor/inbound.rs
 +++ b/crates/rns-transport/src/actor/inbound.rs
-@@ -971,40 +971,74 @@ impl TransportActor {
+@@ -972,40 +972,74 @@ impl TransportActor {
              .unwrap_or_default();
          let suppressed =
              self.is_path_interface_suppressed(header.destination_hash, interface_id, now_f64());
@@ -105,7 +105,7 @@ index 1a5b8ba..2b019fc 100644
  
          if should_add {
              // Only path-updating announces on interfaces with a rate target
-@@ -1078,31 +1112,11 @@ impl TransportActor {
+@@ -1079,31 +1113,11 @@ impl TransportActor {
                      .insert(header.destination_hash, announce_entry);
              }
  
@@ -137,7 +137,7 @@ index 1a5b8ba..2b019fc 100644
              if rate_blocked {
                  // Rate-blocked announces update routing fields only, never
                  // liveness, and create no entry (Transport.py).
-@@ -1111,11 +1125,17 @@ impl TransportActor {
+@@ -1112,11 +1126,17 @@ impl TransportActor {
                      existing.hops = entry.hops;
                      existing.random_blobs = entry.random_blobs;
                      existing.interface_id = entry.interface_id;
@@ -155,7 +155,7 @@ index 1a5b8ba..2b019fc 100644
                  }
              } else {
                  let tunnel_path = crate::tunnel::TunnelPath {
-@@ -1127,7 +1147,12 @@ impl TransportActor {
+@@ -1128,7 +1148,12 @@ impl TransportActor {
                      packet_hash: entry.packet_hash,
                      used: entry.used,
                  };
@@ -169,7 +169,7 @@ index 1a5b8ba..2b019fc 100644
                  if let Some(tunnel) = self.tunnel_table.get_mut_by_interface(interface_id) {
                      tunnel
                          .tunnel_paths
-@@ -1172,6 +1197,19 @@ impl TransportActor {
+@@ -1173,6 +1198,19 @@ impl TransportActor {
                  "path learned from announce"
              );
          } else {
@@ -189,7 +189,7 @@ index 1a5b8ba..2b019fc 100644
              // Transport.py: a copy of the queued announce from an interface
              // off a shared medium needs no rebroadcast back onto it.
              if self
-@@ -1186,11 +1224,9 @@ impl TransportActor {
+@@ -1187,11 +1225,9 @@ impl TransportActor {
              }
              debug!(
                  dest = hex::encode(header.destination_hash),
@@ -204,7 +204,7 @@ index 1a5b8ba..2b019fc 100644
              return;
          }
 diff --git a/crates/rns-transport/src/actor/mod.rs b/crates/rns-transport/src/actor/mod.rs
-index 05ca52c..be5ddd5 100644
+index 5a56176..550bed0 100644
 --- a/crates/rns-transport/src/actor/mod.rs
 +++ b/crates/rns-transport/src/actor/mod.rs
 @@ -20,6 +20,7 @@ use crate::messages::{
@@ -227,7 +227,7 @@ index 05ca52c..be5ddd5 100644
      last_discovery_pr_tx: f64,
      /// External interface waiting for a path response from a local shared client.
      pending_local_path_requests: HashMap<[u8; 16], InterfaceId>,
-@@ -570,6 +576,8 @@ impl TransportActor {
+@@ -576,6 +582,8 @@ impl TransportActor {
              pending_discovery_prs: VecDeque::new(),
              pending_path_request_admissions: VecDeque::new(),
              path_interface_suppressions: HashMap::new(),
@@ -236,7 +236,7 @@ index 05ca52c..be5ddd5 100644
              last_discovery_pr_tx: 0.0,
              pending_local_path_requests: HashMap::new(),
              path_states: HashMap::new(),
-@@ -1895,15 +1903,92 @@ impl TransportActor {
+@@ -1902,15 +1910,92 @@ impl TransportActor {
          let until = now_f64() + duration;
          self.path_interface_suppressions
              .insert((dest, interface_id), until);
@@ -329,7 +329,7 @@ index 05ca52c..be5ddd5 100644
      fn is_path_interface_suppressed(
          &mut self,
          dest: [u8; 16],
-@@ -2607,12 +2692,6 @@ fn interface_marked_offline(entry: &InterfaceEntry) -> bool {
+@@ -2614,12 +2699,6 @@ fn interface_marked_offline(entry: &InterfaceEntry) -> bool {
          .unwrap_or(false)
  }
  
@@ -342,7 +342,7 @@ index 05ca52c..be5ddd5 100644
  fn announce_emitted_from_raw(raw: &[u8]) -> Option<u64> {
      let (header, data_offset) = rns_wire::header::PacketHeader::unpack(raw).ok()?;
      if header.flags.packet_type != rns_wire::flags::PacketType::Announce || data_offset >= raw.len()
-@@ -2627,10 +2706,6 @@ fn announce_emitted_from_raw(raw: &[u8]) -> Option<u64> {
+@@ -2634,10 +2713,6 @@ fn announce_emitted_from_raw(raw: &[u8]) -> Option<u64> {
      Some(announce_timebase(&announce.random_hash))
  }
  
@@ -353,7 +353,7 @@ index 05ca52c..be5ddd5 100644
  /// Random jitter in `[0, PATHFINDER_RW)` for announce rebroadcast timing.
  /// The jitter avoids synchronized retransmits when many nodes learn the
  /// same announce in the same tick.
-@@ -2983,6 +3058,14 @@ mod tests {
+@@ -2990,6 +3065,14 @@ mod tests {
          (entry, rx)
      }
  
@@ -368,7 +368,7 @@ index 05ca52c..be5ddd5 100644
      fn make_test_interface_with_capacity(
          name: &str,
          capacity: usize,
-@@ -6460,6 +6543,9 @@ mod tests {
+@@ -6578,6 +6661,9 @@ mod tests {
          assert!(actor.state_dirty);
      }
  
@@ -378,7 +378,7 @@ index 05ca52c..be5ddd5 100644
      #[test]
      fn test_replayed_announce_random_blob_does_not_replace_path() {
          let (mut actor, _tx) = TransportActor::new();
-@@ -6472,9 +6558,9 @@ mod tests {
+@@ -6590,9 +6676,9 @@ mod tests {
          let identity = rns_identity::identity::Identity::new();
          let blob = random_blob(0xA1, 100);
          let (raw_first, dest_hash) =
@@ -390,7 +390,7 @@ index 05ca52c..be5ddd5 100644
          let (htx, mut hrx) = mpsc::channel(8);
          actor.announce_handlers.push(AnnounceHandlerRegistration {
              id: crate::messages::AnnounceHandlerId(0),
-@@ -6494,7 +6580,7 @@ mod tests {
+@@ -6612,7 +6698,7 @@ mod tests {
              q: None,
          });
          let first_event = hrx.try_recv().expect("fresh announce should dispatch");
@@ -399,7 +399,7 @@ index 05ca52c..be5ddd5 100644
  
          actor.on_inbound(InboundPacket {
              raw: raw_replay,
-@@ -6505,13 +6591,19 @@ mod tests {
+@@ -6623,13 +6709,19 @@ mod tests {
          });
  
          let path = actor.path_table.get(&dest_hash).unwrap();
@@ -421,7 +421,7 @@ index 05ca52c..be5ddd5 100644
              "replayed announces must not refresh recent announce state"
          );
          assert!(
-@@ -6529,6 +6621,334 @@ mod tests {
+@@ -6647,6 +6739,334 @@ mod tests {
          );
      }
  
@@ -756,7 +756,7 @@ index 05ca52c..be5ddd5 100644
      #[test]
      fn test_newer_equal_or_higher_hop_announce_replaces_path() {
          let (mut actor, _tx) = TransportActor::new();
-@@ -9497,6 +9917,7 @@ mod tests {
+@@ -9617,6 +10037,7 @@ mod tests {
                  expires: now - 1.0,
                  random_blobs: Default::default(),
                  interface_id: 7,
@@ -765,10 +765,10 @@ index 05ca52c..be5ddd5 100644
              },
          );
 diff --git a/crates/rns-transport/src/actor/outbound.rs b/crates/rns-transport/src/actor/outbound.rs
-index 1917505..2b68a0f 100644
+index 1d1fc7f..93e93ae 100644
 --- a/crates/rns-transport/src/actor/outbound.rs
 +++ b/crates/rns-transport/src/actor/outbound.rs
-@@ -1350,6 +1350,12 @@ impl TransportActor {
+@@ -1351,6 +1351,12 @@ impl TransportActor {
                      expires: tunnel_path.expires,
                      random_blobs: tunnel_path.random_blobs.iter().copied().collect(),
                      interface_id,
@@ -782,10 +782,10 @@ index 1917505..2b68a0f 100644
                      used: tunnel_path.used,
                  };
 diff --git a/crates/rns-transport/src/actor/persistence.rs b/crates/rns-transport/src/actor/persistence.rs
-index 29b11ce..a8a530a 100644
+index 39cdcb7..94f64cd 100644
 --- a/crates/rns-transport/src/actor/persistence.rs
 +++ b/crates/rns-transport/src/actor/persistence.rs
-@@ -1058,6 +1058,14 @@ impl TransportActor {
+@@ -1070,6 +1070,14 @@ impl TransportActor {
          name: &str,
          upstream_name: &str,
      ) {
@@ -800,7 +800,7 @@ index 29b11ce..a8a530a 100644
          if !self.pending_path_entries.is_empty() {
              let mut promoted = 0usize;
              let mut filtered = 0usize;
-@@ -1126,6 +1134,7 @@ impl TransportActor {
+@@ -1138,6 +1146,7 @@ impl TransportActor {
                          })
                          .collect(),
                      interface_id: id,
@@ -808,7 +808,7 @@ index 29b11ce..a8a530a 100644
                      packet_hash: pe.packet_hash.as_ref().and_then(|h| {
                          if h.len() == 32 {
                              let mut arr = [0u8; 32];
-@@ -1231,6 +1240,7 @@ mod announce_clean_tests {
+@@ -1243,6 +1252,7 @@ mod announce_clean_tests {
                      expires: now + 600.0,
                      random_blobs: std::collections::VecDeque::new(),
                      interface_id: 7,
@@ -816,7 +816,7 @@ index 29b11ce..a8a530a 100644
                      packet_hash: Some(hash),
                  },
              );
-@@ -1444,6 +1454,7 @@ mod async_save_tests {
+@@ -1457,6 +1467,7 @@ mod async_save_tests {
                  expires: crate::now_f64() + 600.0,
                  random_blobs: std::collections::VecDeque::new(),
                  interface_id: 7,
@@ -824,7 +824,7 @@ index 29b11ce..a8a530a 100644
                  packet_hash: Some([0x33; 32]),
              },
          );
-@@ -1670,6 +1681,7 @@ mod async_save_tests {
+@@ -1724,6 +1735,7 @@ mod async_save_tests {
                      expires: crate::now_f64() + 600.0,
                      random_blobs: std::collections::VecDeque::new(),
                      interface_id: 7,
@@ -833,10 +833,10 @@ index 29b11ce..a8a530a 100644
                  },
              );
 diff --git a/crates/rns-transport/src/actor/rpc.rs b/crates/rns-transport/src/actor/rpc.rs
-index d1ddeb2..c3e1b92 100644
+index 6901e39..10416c4 100644
 --- a/crates/rns-transport/src/actor/rpc.rs
 +++ b/crates/rns-transport/src/actor/rpc.rs
-@@ -373,6 +373,41 @@ impl TransportActor {
+@@ -385,6 +385,41 @@ impl TransportActor {
                      self.suppress_path_interface(dest, interface_id, duration)
                  }))
              }
@@ -981,7 +981,7 @@ index a596c2e..aa1621b 100644
  /// These modes are not a reachability signal transmitted to upstream peers.
  #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 diff --git a/crates/rns-transport/src/messages.rs b/crates/rns-transport/src/messages.rs
-index 9663ccf..7a5e637 100644
+index 91b080b..70d67d6 100644
 --- a/crates/rns-transport/src/messages.rs
 +++ b/crates/rns-transport/src/messages.rs
 @@ -1163,6 +1163,23 @@ pub enum DetachReason {
@@ -1008,15 +1008,15 @@ index 9663ccf..7a5e637 100644
      /// Read metadata, counters and optional synchronous driver inspection.
      /// Missing counters report zero; absent online state reports true. Rate fields
      /// are currently zero placeholders, not measured throughput.
-@@ -1408,6 +1425,7 @@ pub enum TransportQuery {
+@@ -1411,6 +1428,7 @@ pub enum TransportQuery {
  #[non_exhaustive]
  pub enum TransportQueryResponse {
      PathTable(Vec<PathTableRpcEntry>),
 +    PathSlots(PathSlotsRpcEntry),
      InterfaceStats(Vec<InterfaceStatRpcEntry>),
      TrafficTotals(TrafficTotalsRpcEntry),
-     LinkDistribution(Vec<LinkDistributionRpcEntry>),
-@@ -1479,6 +1497,32 @@ pub struct PathTableRpcEntry {
+     TableSizes(TableSizesRpcEntry),
+@@ -1483,6 +1501,32 @@ pub struct PathTableRpcEntry {
      pub interface_role: InterfaceRole,
  }
  

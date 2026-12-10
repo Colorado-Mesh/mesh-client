@@ -1736,7 +1736,8 @@
         "persistence": "一致性",
         "slottime": "时隙时间（毫秒）",
         "listen_on": "侦听地址",
-        "target_host": "远程主机（客户端模式）"
+        "target_host": "远程主机（客户端模式）",
+        "client_limit": "客户端限制(列表)"
       },
       "fieldOption": {
         "parity": {
@@ -1766,7 +1767,8 @@
       "bootstrapOnlyHint": "断开此接口，一旦发现足够多的骨干/TCP服务器自动连接（需要网络→自动连接限制> 0 ）。",
       "rfBitrate": "比特率 ≈ {{rate}}",
       "rfTxQueue": "发送队列 {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "TX 队列 {{used}}/{{max}}（即将满）"
+      "rfTxQueueNearlyFull": "TX 队列 {{used}}/{{max}}（即将满）",
+      "advancedCatalogKeyReserved": "密钥“{{key}}”由{{field}}字段控制——从高级中移除它。"
     },
     "reticulumPeers": {
       "hops": "跳数",
@@ -3954,7 +3956,11 @@
       "linkMtuDiscovery": "链路 MTU 发现",
       "linkMtuDiscoveryAria": "协商每条链路支持的最大数据包大小",
       "linkMtuDiscoveryHint": "默认开启。在链路状况良好的情况下保持开启，以实现更快的传输。如果大包在路径上出现异常，请关闭。",
-      "stampMtuRestartRequired": "已保存。请重启Reticulum堆栈，以便网络戳和链路MTU更改生效。"
+      "stampMtuRestartRequired": "已保存。请重启Reticulum堆栈，以便网络戳和链路MTU更改生效。",
+      "hashlistMaxsize": "重复的哈希列表上限",
+      "hashlistMaxsizeAria": "保留最大条目以删除重复数据包",
+      "hashlistMaxsizeHint": "0 使用 Reticulum 默认值(1,000,000)。较低的数值会降低小集线器上的内存,而需要更多重复处理。重新恢复堆栈后生效。",
+      "transportTables": "传输表 — 路径 {{paths}}，公告 {{announces}}（保留 {{held}}），链路 {{links}}，反向 {{reverse}}，哈希表 {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "导入 Reticulum config",

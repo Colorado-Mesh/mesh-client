@@ -20,18 +20,29 @@ fail() {
 # Capture paths already staged so we only re-stage those after format. Using
 # git add -u would stage every tracked modification and sweep in unstaged WIP.
 STAGED_LIST=$(mktemp)
-trap 'rm -f "$STAGED_LIST"' EXIT
+# Deletion-aware list for gates whose inputs can be removed (e.g. Semgrep rules).
+STAGED_ALL_LIST=$(mktemp)
+trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST"' EXIT
 git diff --cached --name-only --diff-filter=ACM > "$STAGED_LIST" || fail 'git diff --cached (staged file list)'
+git diff --cached --no-renames --name-only --diff-filter=ACMRD > "$STAGED_ALL_LIST" || fail 'git diff --cached (staged+deleted file list)'
 
 # Amend with an empty index still rewrites HEAD — lint/format the commit's files.
-if [ ! -s "$STAGED_LIST" ]; then
+# Only fall back when both lists are empty; a deletion-only index has an empty
+# formatting list but a non-empty deletion-aware list that must survive.
+if [ ! -s "$STAGED_LIST" ] && [ ! -s "$STAGED_ALL_LIST" ]; then
   if git rev-parse --verify HEAD > /dev/null 2>&1; then
     git diff-tree --no-commit-id --name-only -r HEAD > "$STAGED_LIST" 2> /dev/null || true
+    cp "$STAGED_LIST" "$STAGED_ALL_LIST"
   fi
 fi
 
 staged_match() {
   grep -qE "$1" "$STAGED_LIST" 2> /dev/null
+}
+
+# Matches added, modified, renamed, or deleted staged paths.
+staged_all_match() {
+  grep -qE "$1" "$STAGED_ALL_LIST" 2> /dev/null
 }
 
 # If dependency manifests changed, ensure local node_modules matches lockfile
@@ -75,7 +86,7 @@ skip_manifest_only() {
 if [ -s "$STAGED_LIST" ]; then
   # Format staged files in one Prettier process (avoids per-file node SIGKILL under memory pressure).
   PRETTIER_LIST=$(mktemp)
-  trap 'rm -f "$STAGED_LIST" "$PRETTIER_LIST"' EXIT
+  trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST" "$PRETTIER_LIST"' EXIT
   while IFS= read -r f || [ -n "$f" ]; do
     [ -n "$f" ] || continue
     [ -e "$f" ] || continue
@@ -89,7 +100,7 @@ if [ -s "$STAGED_LIST" ]; then
 
   # Lint only staged .md files
   MARKDOWN_LIST=$(mktemp)
-  trap 'rm -f "$STAGED_LIST" "$PRETTIER_LIST" "$MARKDOWN_LIST"' EXIT
+  trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST" "$PRETTIER_LIST" "$MARKDOWN_LIST"' EXIT
   while IFS= read -r f || [ -n "$f" ]; do
     case "$f" in
       *.md)
@@ -129,7 +140,7 @@ fi
 
 # ESLint: staged JS/TS only with cache (CI still runs full `pnpm run lint`).
 ESLINT_LIST=$(mktemp)
-trap 'rm -f "$STAGED_LIST" "$MARKDOWN_LIST" "$ESLINT_LIST"' EXIT
+trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST" "$MARKDOWN_LIST" "$ESLINT_LIST"' EXIT
 : > "$ESLINT_LIST"
 if [ -s "$STAGED_LIST" ]; then
   while IFS= read -r f || [ -n "$f" ]; do
@@ -162,7 +173,7 @@ fi
 # suspicious as errors) and vendor ignores live in .oxlintrc.json.
 if [ "$manifest_only" -eq 0 ] && [ -s "$STAGED_LIST" ]; then
   OXLINT_LIST=$(mktemp)
-  trap 'rm -f "$STAGED_LIST" "$MARKDOWN_LIST" "$ESLINT_LIST" "$OXLINT_LIST"' EXIT
+  trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST" "$MARKDOWN_LIST" "$ESLINT_LIST" "$OXLINT_LIST"' EXIT
   : > "$OXLINT_LIST"
   while IFS= read -r f || [ -n "$f" ]; do
     case "$f" in
@@ -300,12 +311,18 @@ if [ "$manifest_only" -eq 0 ]; then
   pnpm run check:console-log || fail 'pnpm run check:console-log'
   pnpm run check:silent-catches || fail 'pnpm run check:silent-catches'
   pnpm run check:log-ids || fail 'pnpm run check:log-ids'
-  # Validate .semgrep.yml against its annotated fixtures (local-only, like check:semgrep).
-  pnpm run check:semgrep-rules || fail 'pnpm run check:semgrep-rules'
+  # Semgrep is a local-only tool by policy (CI and release never install it, see
+  # scripts/requirements-semgrep.txt). Rule-fixture validation and the staged scan
+  # only matter when code or Semgrep inputs are staged, so docs-only automation
+  # commits (e.g. `docs: update third-party licenses` from a workflow) never need it.
+  SEMGREP_RULES_CHANGED=0
+  if staged_all_match '^(\.semgrep\.yml$|scripts/semgrep-tests/|scripts/check-semgrep|scripts/lib/semgrep)'; then
+    SEMGREP_RULES_CHANGED=1
+  fi
   # Semgrep: scan only staged JS/TS/JSX/MJS/CJS/TSX/CTS/MTS files.
-  # Falls back to no-op when no code is staged, so manifest-only commits keep their green.
+  # Falls back to no-op when no code is staged, so docs-only commits keep their green.
   SEMGREP_LIST=$(mktemp)
-  trap 'rm -f "$STAGED_LIST" "$MARKDOWN_LIST" "$ESLINT_LIST" "$SEMGREP_LIST"' EXIT
+  trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST" "$MARKDOWN_LIST" "$ESLINT_LIST" "$SEMGREP_LIST"' EXIT
   : > "$SEMGREP_LIST"
   if [ -s "$STAGED_LIST" ]; then
     while IFS= read -r f || [ -n "$f" ]; do
@@ -316,6 +333,12 @@ if [ "$manifest_only" -eq 0 ]; then
           ;;
       esac
     done < "$STAGED_LIST"
+  fi
+  # Validate .semgrep.yml against its annotated fixtures (local-only, like check:semgrep).
+  if [ -s "$SEMGREP_LIST" ] || [ "$SEMGREP_RULES_CHANGED" -eq 1 ]; then
+    pnpm run check:semgrep-rules || fail 'pnpm run check:semgrep-rules'
+  else
+    printf 'pre-commit: skip check:semgrep-rules (no staged code or Semgrep rule changes)\n' >&2
   fi
   if [ -s "$SEMGREP_LIST" ]; then
     (

@@ -1736,7 +1736,8 @@
         "persistence": "永続 化",
         "slottime": "スロットタイム（ミリ秒）",
         "listen_on": "リッスン アドレス",
-        "target_host": "リモートホスト（クライアントモード）"
+        "target_host": "リモートホスト（クライアントモード）",
+        "client_limit": "クライアント制限(リスナー)"
       },
       "fieldOption": {
         "parity": {
@@ -1766,7 +1767,8 @@
       "bootstrapOnlyHint": "十分に検出されたバックボーン/TCPサーバーを自動接続すると、このインターフェイスを切り離します（ネットワーク→自動接続制限> 0が必要です）。",
       "rfBitrate": "ビットレート ≈ {{rate}}",
       "rfTxQueue": "TX キュー {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "TX キュー {{used}}/{{max}} (ほぼ満杯)"
+      "rfTxQueueNearlyFull": "TX キュー {{used}}/{{max}} (ほぼ満杯)",
+      "advancedCatalogKeyReserved": "キー「{{key}}」は {{field}} フィールドによって制御され、Advanced から削除します。"
     },
     "reticulumPeers": {
       "hops": "ホップ",
@@ -3953,7 +3955,11 @@
       "linkMtuDiscovery": "リンクMTU検出",
       "linkMtuDiscoveryAria": "各リンクがサポートする最大パケットサイズをネゴシエートする",
       "linkMtuDiscoveryHint": "デフォルトでオンになっています。良好なリンクでの転送速度を上げるには、オンのままにしてください。パス上で大きなパケットに問題がある場合はオフにしてください。",
-      "stampMtuRestartRequired": "保存されました。ネットワークスタンプとリンクMTUの変更を有効にするには、Reticulumスタックを再起動してください。"
+      "stampMtuRestartRequired": "保存されました。ネットワークスタンプとリンクMTUの変更を有効にするには、Reticulumスタックを再起動してください。",
+      "hashlistMaxsize": "Duplicate-packetのハッシュリストキャップ",
+      "hashlistMaxsizeAria": "最大エントリは重複パケットをドロップするために保存",
+      "hashlistMaxsizeHint": "0 は Reticulum のデフォルト(1,000,000)を使用します。値が低いほど、重複処理コストが抑え、小型ハブのメモリが削減される。スタックの再起動後に効果を発揮する。",
+      "transportTables": "トランスポートテーブル — パス {{paths}}、アナウンス {{announces}}(保持 {{held}})、リンク {{links}}、逆リンク {{reverse}}、ハッシュリスト {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "Reticulum 構成をインポートする",

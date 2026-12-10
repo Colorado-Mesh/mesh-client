@@ -1318,6 +1318,84 @@ describe('reticulumPeerStore', () => {
     expect(peer?.last_seen).toEqual(expect.any(Number));
   });
 
+  it('normalizes timestamp units before capping the peer table', () => {
+    const nowSec = 1_700_000_000;
+    const peers = new Map([
+      ['recent', { destination_hash: 'recent', last_seen: nowSec }],
+      // Older than `recent`, but in milliseconds: must not win the cap.
+      ['old-ms', { destination_hash: 'old-ms', last_seen: (nowSec - 1_000) * 1_000 }],
+      ['older', { destination_hash: 'older', last_seen: nowSec - 2_000 }],
+    ]);
+    const { peers: capped } = capReticulumPeerMaps(peers, new Map(), new Map(), 1);
+    expect([...capped.keys()]).toEqual(['recent']);
+  });
+
+  it('preserves a stored announce emission time when a refresh omits last_seen', () => {
+    const prior = new Map([
+      [
+        'aabbccddeeff00112233445566778899',
+        {
+          destination_hash: 'aabbccddeeff00112233445566778899',
+          last_seen: 1_700_000_123,
+          interface: 'old',
+        },
+      ],
+    ]);
+    const merged = mergeReticulumPeerMaps(
+      [
+        {
+          destination_hash: 'AaBbCcDdEeFf00112233445566778899',
+          interface: 'new',
+        },
+      ],
+      [],
+      [],
+      new Set(),
+      prior,
+    );
+    const peer = merged.peers.get('aabbccddeeff00112233445566778899');
+    expect(peer?.last_seen).toBe(1_700_000_123);
+    expect(peer?.interface).toBe('new');
+  });
+
+  it('keeps a newer announce emission time after an older probe', async () => {
+    const { applyReticulumPeerActivePathSlot } = await import('./reticulumPeerStore');
+    const hash = 'ccddeeff00112233445566778899aabb';
+    applyReticulumPeerActivePathSlot(hash, {
+      ok: true,
+      paths: [
+        {
+          active: true,
+          hops: 2,
+          via_hash: 'aabbccddeeff00112233445566778899',
+          interface: 'tcp',
+          interface_id: 1,
+          medium: 'network',
+          timestamp: 1_700_000_000,
+          expires: 1_700_010_000,
+          expired: false,
+        },
+      ],
+    });
+    applyReticulumAnnounceReceivedOptimistic({
+      destination_hash: hash,
+      emitted: 1_700_000_500,
+    });
+    applyReticulumPeerPatchesNow([]);
+    expect(useReticulumPeerStore.getState().peers.get(hash)?.last_seen).toBe(1_700_000_500);
+  });
+
+  it('applyReticulumAnnounceReceivedOptimistic uses the announced emission time', () => {
+    applyReticulumAnnounceReceivedOptimistic({
+      destination_hash: 'A1B2C3D4E5F60718293A4B5C6D7E8F90',
+      emitted: 1_700_000_123,
+    });
+    applyReticulumPeerPatchesNow([]);
+    const peer = useReticulumPeerStore.getState().peers.get('a1b2c3d4e5f60718293a4b5c6d7e8f90');
+    // Cached path-response announces must not look freshly heard.
+    expect(peer?.last_seen).toBe(1_700_000_123);
+  });
+
   it('applyReticulumAnnounceReceivedOptimistic accepts nameless announces', () => {
     applyReticulumAnnounceReceivedOptimistic({
       destination_hash: '11223344556677889900aabbccddeeff',

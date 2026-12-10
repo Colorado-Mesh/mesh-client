@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   appendCodeqlWorkflowTestIfNeeded,
+  appendDiscoveredPathReaderTests,
   appendFlakeStackPinsTestIfNeeded,
   appendFlatpakWorkflowTestsIfNeeded,
   appendServiceAnnouncementFeedTestIfNeeded,
@@ -39,6 +40,7 @@ describe('precommit-tests force-full', () => {
     expect(isForceFullSuitePath('package.json')).toBe(true);
     expect(isForceFullSuitePath('pnpm-lock.yaml')).toBe(true);
     expect(isForceFullSuitePath('src/renderer/vitest.setup.ts')).toBe(true);
+    expect(isForceFullSuitePath('scripts/lib/test-path-readers.mjs')).toBe(true);
     expect(isForceFullSuitePath('src/shared/appTagline.ts')).toBe(false);
     expect(isForceFullSuitePath('src/preload/index.ts')).toBe(false);
   });
@@ -46,6 +48,10 @@ describe('precommit-tests force-full', () => {
   it('plans full suite when lockfile staged', () => {
     const plan = planPrecommitTests(['pnpm-lock.yaml', 'README.md']);
     expect(plan.mode).toBe('full');
+  });
+
+  it('plans full suite when the test-path reader helper changes', () => {
+    expect(planPrecommitTests(['scripts/lib/test-path-readers.mjs']).mode).toBe('full');
   });
 });
 
@@ -77,6 +83,35 @@ describe('precommit-tests source-reading contract guards', () => {
     expect(
       appendSourceReaderContractTestsIfNeeded(['src/main/other.ts'], ['src/main/other.ts']),
     ).toEqual(['src/main/other.ts']);
+  });
+});
+
+describe('precommit-tests relative path reader discovery', () => {
+  it('finds contract tests that read a staged source by relative path', () => {
+    expect(
+      appendDiscoveredPathReaderTests(['src/main/tak-server-manager.ts'], [], () => {}),
+    ).toContain('src/renderer/runtime/auditHardening.contract.test.ts');
+  });
+
+  it('keeps the planned tests when discovery finds no additional readers', () => {
+    expect(
+      appendDiscoveredPathReaderTests(
+        ['src/main/database.ts'],
+        ['src/main/database.test.ts'],
+        () => {},
+      ),
+    ).toContain('src/main/database.test.ts');
+  });
+
+  it('returns null when the test source listing fails', () => {
+    expect(
+      appendDiscoveredPathReaderTests(
+        ['src/main/database.ts'],
+        ['src/main/database.test.ts'],
+        () => {},
+        () => null,
+      ),
+    ).toBeNull();
   });
 });
 
@@ -447,6 +482,20 @@ process.exit(result.status ?? 1);
     expect(args[0]).toMatch(/vitest\.mjs$/);
     expect(args.slice(1)).toEqual(['run', '--bail', '1']);
     expect(opts.shell).toBe(false);
+  });
+
+  it('runs the full suite when reader discovery cannot list test sources', () => {
+    const spawnSyncFn = vi.fn(() => ({ status: 0 }));
+    const logs = [];
+    const code = runPrecommitTests(['src/shared/appTagline.ts'], {
+      spawnSyncFn,
+      log: (m) => logs.push(m),
+      readTestSources: () => null,
+    });
+    expect(code).toBe(0);
+    const [, args] = spawnSyncFn.mock.calls[0];
+    expect(args.slice(1)).toEqual(['run', '--bail', '1']);
+    expect(logs.some((line) => line.includes('full suite'))).toBe(true);
   });
 
   it('spawns vitest related with main project for shared file', () => {

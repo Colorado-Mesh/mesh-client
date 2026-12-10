@@ -528,43 +528,36 @@ impl StackHandle {
                     }
                 }
                 if self.live_opt().is_some() {
-                    // Restore local PN serving only after messagestore load so peers do not
-                    // sync against an empty store while the background scan runs.
+                    // Peers.db restoration and local PN serving both wait for the messagestore
+                    // scan, so peers never sync against an empty store and restored handled
+                    // state is in place before serving starts.
                     {
                         let live = Arc::clone(&bridge);
                         let inner = self.inner.clone();
-                        let local_prop_enabled = {
-                            let state = inner.read().await;
-                            state
-                                .propagation
-                                .iter()
-                                .find(|p| p.id == "local-prop")
-                                .map(|p| p.enabled)
-                                .unwrap_or(false)
-                        };
-                        if local_prop_enabled {
-                            bridge.spawn_background(async move {
-                                if let Err(e) = live.wait_propagation_messagestore_loaded().await {
-                                    tracing::warn!(
-                                        error = %e,
-                                        "skipping local-prop serve restore: messagestore load failed"
-                                    );
-                                    return;
-                                }
-                                let still_enabled = {
-                                    let state = inner.read().await;
-                                    state
-                                        .propagation
-                                        .iter()
-                                        .find(|p| p.id == "local-prop")
-                                        .map(|p| p.enabled)
-                                        .unwrap_or(false)
-                                };
-                                if still_enabled {
-                                    live.set_local_propagation_serving(true).await;
-                                }
-                            });
-                        }
+                        bridge.spawn_background(async move {
+                            if let Err(e) = live.wait_propagation_messagestore_loaded().await {
+                                tracing::warn!(
+                                    error = %e,
+                                    "skipping local-prop restore: messagestore load failed"
+                                );
+                                return;
+                            }
+                            // Restore after the messagestore is usable and before serving/sync
+                            // can write over peers.db.
+                            live.restore_propagation_peer_state().await;
+                            let still_enabled = {
+                                let state = inner.read().await;
+                                state
+                                    .propagation
+                                    .iter()
+                                    .find(|p| p.id == "local-prop")
+                                    .map(|p| p.enabled)
+                                    .unwrap_or(false)
+                            };
+                            if still_enabled {
+                                live.set_local_propagation_serving(true).await;
+                            }
+                        });
                     }
                     // BLE Peer bring-up is slow (adapter/scan); keep it off the HTTP-ready path.
                     #[cfg(feature = "rns-ble")]
@@ -3516,7 +3509,18 @@ impl StackHandle {
     }
 
     pub async fn diagnostics_snapshot(&self) -> serde_json::Value {
-        let live_interfaces = self.list_interfaces().await;
+        // One budget for both optional transport queries: the proxy gives this
+        // endpoint 10s, so leave headroom for serialization and the handler.
+        const DIAGNOSTICS_BUDGET: std::time::Duration = std::time::Duration::from_secs(8);
+        let started = tokio::time::Instant::now();
+        let live_interfaces = if let Ok(rows) =
+            tokio::time::timeout(DIAGNOSTICS_BUDGET, self.list_interfaces()).await
+        {
+            rows
+        } else {
+            tracing::warn!("diagnostics interface query timed out; using fallback rows");
+            self.inner.read().await.interfaces.clone()
+        };
         let interfaces: Vec<serde_json::Value> = live_interfaces
             .iter()
             .map(|i| {
@@ -3545,6 +3549,16 @@ impl StackHandle {
             )
         };
         let announce_ws = announce_ws_coalesce::announce_ws_pressure_snapshot();
+        #[cfg(feature = "rns-stack")]
+        let tables = match self.live_opt() {
+            Some(live) => {
+                let remaining = DIAGNOSTICS_BUDGET.saturating_sub(started.elapsed());
+                live.transport_table_sizes(remaining).await
+            }
+            None => None,
+        };
+        #[cfg(not(feature = "rns-stack"))]
+        let tables: Option<serde_json::Value> = None;
         serde_json::json!({
             "rns_ready": rns_ready,
             "lxmf_ready": lxmf_ready,
@@ -3553,6 +3567,7 @@ impl StackHandle {
             "peer_count": peer_count,
             "message_count": message_count,
             "interfaces": interfaces,
+            "tables": tables,
             "announce_ws": {
                 "last_window_ingress": announce_ws.last_window_ingress,
                 "last_window_unique": announce_ws.last_window_unique,
@@ -5622,6 +5637,7 @@ mod tests {
         .await
         .expect("diagnostics_snapshot must not deadlock with concurrent writer");
         assert!(snap.get("interfaces").is_some());
+        assert!(snap.get("tables").is_some());
 
         let _ = std::fs::remove_dir_all(config_dir);
         let _ = std::fs::remove_dir_all(storage_dir);

@@ -206,7 +206,12 @@ export function applyReticulumCatalogFieldsToBody(
 
   for (const field of fields) {
     const raw = fieldValue(field, values).trim();
-    if (!raw) continue;
+    if (!raw) {
+      // Clearing the Backbone remote host must clear the typed host slot;
+      // omitting it would keep the stored target_host.
+      if (field.key === 'target_host' && field.bind === 'host') body.host = '';
+      continue;
+    }
 
     const bind: ReticulumCatalogFieldBind | undefined = field.bind;
     if (bind === 'flow_control') {

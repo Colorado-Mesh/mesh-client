@@ -1736,7 +1736,8 @@
         "persistence": "Persistência",
         "slottime": "Tempo de slot (ms)",
         "listen_on": "Endereço para escutar:",
-        "target_host": "Host remoto (modo cliente)"
+        "target_host": "Host remoto (modo cliente)",
+        "client_limit": "Limite do cliente (ouvindor)"
       },
       "fieldOption": {
         "parity": {
@@ -1766,7 +1767,8 @@
       "bootstrapOnlyHint": "Desconecte esta interface assim que descobrir a conexão automática dos servidores Backbone/TCP (requer limite de → Conexão Automática de Rede > 0).",
       "rfBitrate": "Taxa de bits ≈ {{rate}}",
       "rfTxQueue": "Fila TX {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "Fila TX {{used}}/{{max}} (quase cheia)"
+      "rfTxQueueNearlyFull": "Fila TX {{used}}/{{max}} (quase cheia)",
+      "advancedCatalogKeyReserved": "A chave \"{{key}}\" é controlada pelo campo {{field}} — remova-o do Avançado."
     },
     "reticulumPeers": {
       "hops": "Saltos",
@@ -3954,7 +3956,11 @@
       "linkMtuDiscovery": "Detecção de MTU de link",
       "linkMtuDiscoveryAria": "Negociar o maior tamanho de pacote que cada link suporta",
       "linkMtuDiscoveryHint": "Ativado por padrão. Deixe ativado para transferências mais rápidas em links bons. Desative se pacotes grandes apresentarem problemas em um caminho.",
-      "stampMtuRestartRequired": "Salvo. Reinicie a pilha Reticulum para que as alterações no carimbo de rede e no MTU do link entrem em vigor."
+      "stampMtuRestartRequired": "Salvo. Reinicie a pilha Reticulum para que as alterações no carimbo de rede e no MTU do link entrem em vigor.",
+      "hashlistMaxsize": "Duplicate-packet hashlist cap",
+      "hashlistMaxsizeAria": "Entradas máximas mantidas para soltar pacotes duplicados",
+      "hashlistMaxsizeHint": "0 usa o padrão Reticulum (1.000.000). Valores mais baixos reduzem a memória em pequenos hubs ao custo de um processamento mais duplicado. Faça efeito após uma reinicialização da pilha.",
+      "transportTables": "Tabelas de transporte — caminhos {{paths}}, anuncia {{announces}} (retido {{held}}), links {{links}}, reverso {{reverse}}, hashlist {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "Importar config Reticulum",

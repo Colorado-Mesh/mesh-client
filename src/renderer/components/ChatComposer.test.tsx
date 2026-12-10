@@ -205,6 +205,72 @@ describe('ChatComposer', () => {
     expect(onSendChunk).toHaveBeenCalledTimes(1);
   });
 
+  it('appends tapped coordinates to the SARNEG draft instead of starting a new line', async () => {
+    localStorage.setItem('mesh-client:appSettings', JSON.stringify({ sarnegComposeEnabled: true }));
+    __resetSarnegStoreForTests({ primary: 'BLACKHORSE' });
+    const user = userEvent.setup();
+    let n = 0;
+    const resolveShareLocation = vi.fn(() =>
+      Promise.resolve({ lat: 40 + n++ * 0.01, lon: -105.27 }),
+    );
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="channel:0"
+        isConnected
+        onSendChunk={vi.fn().mockResolvedValue(undefined)}
+        payloadLimit={MESHTASTIC_PAYLOAD_LIMIT}
+        showMacros={false}
+        resolveShareLocation={resolveShareLocation}
+      />,
+    );
+
+    const textarea = screen.getByRole<HTMLTextAreaElement>('textbox');
+    await user.type(textarea, 'Team');
+    await user.click(screen.getByRole('button', { name: 'SARNEG encode' }));
+    await user.click(screen.getByRole('button', { name: 'Add my position' }));
+    await waitFor(() => {
+      expect(textarea.value).toBe('Team 40.00000, -105.27000');
+    });
+    await user.click(screen.getByRole('button', { name: 'Add my position' }));
+    await waitFor(() => {
+      expect(textarea.value).toBe('Team 40.00000, -105.27000 40.01000, -105.27000');
+    });
+  });
+
+  it('appends a SARDOT fragment after tapped coordinates on the same line', async () => {
+    localStorage.setItem('mesh-client:appSettings', JSON.stringify({ sarnegComposeEnabled: true }));
+    __resetSarnegStoreForTests({
+      primary: 'BLACKHORSE',
+      sardot: { lat: 40, lon: -105.27 },
+    });
+    const user = userEvent.setup();
+    const resolveShareLocation = vi.fn(() => Promise.resolve({ lat: 40.01, lon: -105.27 }));
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="channel:0"
+        isConnected
+        onSendChunk={vi.fn().mockResolvedValue(undefined)}
+        payloadLimit={MESHTASTIC_PAYLOAD_LIMIT}
+        showMacros={false}
+        resolveShareLocation={resolveShareLocation}
+      />,
+    );
+
+    const textarea = screen.getByRole<HTMLTextAreaElement>('textbox');
+    await user.type(textarea, 'Team');
+    await user.click(screen.getByRole('button', { name: 'SARNEG encode' }));
+    await user.click(screen.getByRole('button', { name: 'Add my position' }));
+    await waitFor(() => {
+      expect(textarea.value).toContain('40.01000, -105.27000');
+    });
+    await user.click(screen.getByRole('button', { name: 'Add SARDOT from my position' }));
+    await waitFor(() => {
+      expect(textarea.value).toMatch(/^Team 40\.01000, -105\.27000 sardot \d{3} /);
+    });
+  });
+
   it('sends the plain draft when SARNEG mode is off', async () => {
     localStorage.setItem('mesh-client:appSettings', JSON.stringify({ sarnegComposeEnabled: true }));
     __resetSarnegStoreForTests({ primary: 'BLACKHORSE' });

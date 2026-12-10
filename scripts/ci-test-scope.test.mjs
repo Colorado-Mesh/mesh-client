@@ -13,6 +13,7 @@ import {
   resolveCiTestPlanFromEnvironment,
   resolvePullRequestChangedPaths,
 } from './ci-test-scope.mjs';
+import { resolveRelativeToken } from './lib/test-path-readers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -39,6 +40,13 @@ describe('ci-test-scope planning', () => {
     const plan = planCiTests('pull_request', ['reticulum-sidecar/src/api/mod.rs']);
     expect(plan.mode).toBe('related');
     expect(plan.relatedPaths).toContain('src/architecture/sidecarRouteDocs.test.ts');
+  });
+
+  it('fails closed to the full suite when the test-path reader helper changes', () => {
+    expect(planCiTests('pull_request', ['scripts/lib/test-path-readers.mjs'])).toMatchObject({
+      mode: 'full',
+      projects: ALL_VITEST_PROJECTS,
+    });
   });
 
   it.each(['push', 'merge_group', 'workflow_dispatch'])(
@@ -270,6 +278,49 @@ describe('ci-test-scope path-reader tests', () => {
     expect(sources).not.toBeNull();
     expect(findPathReaderTests(['scripts/esbuild-main-build.mjs'], sources)).toContain(
       'scripts/bundle-size-workflow.test.mjs',
+    );
+  });
+
+  it('resolves relative read paths against the test file directory', () => {
+    const sources = [
+      [
+        'src/renderer/runtime/auditHardening.contract.test.ts',
+        "readFileSync(join(import.meta.dirname ?? __dirname, '../../main/tak-server-manager.ts'), 'utf-8');",
+      ],
+      [
+        'src/renderer/runtime/nomad.contract.test.ts',
+        "readFileSync(join(import.meta.dirname ?? __dirname, '../stores/nomadPageViewerStore.ts'), 'utf-8');",
+      ],
+    ];
+    expect(
+      findPathReaderTests(
+        ['src/main/tak-server-manager.ts', 'src/renderer/stores/nomadPageViewerStore.ts'],
+        sources,
+      ),
+    ).toEqual([
+      'src/renderer/runtime/auditHardening.contract.test.ts',
+      'src/renderer/runtime/nomad.contract.test.ts',
+    ]);
+  });
+
+  it('does not resolve tokens that escape the repository root', () => {
+    expect(
+      resolveRelativeToken('src/renderer/runtime/escape.test.ts', '../../../../../../main/foo.ts'),
+    ).toBeNull();
+    expect(resolveRelativeToken('src/renderer/runtime/escape.test.ts', 'ordinaryWord')).toBeNull();
+  });
+
+  // The #1700/#1701 regression: the TAK + window-lifecycle contract tests read
+  // production sources with relative `join()` paths, so a refactor that changed
+  // either source landed red on `main` while PR CI stayed green.
+  it('selects source-reading contract tests for real relative joins in this repository', () => {
+    const sources = readVitestTestSources({ root: ROOT });
+    expect(sources).not.toBeNull();
+    expect(findPathReaderTests(['src/main/tak-server-manager.ts'], sources)).toContain(
+      'src/renderer/runtime/auditHardening.contract.test.ts',
+    );
+    expect(findPathReaderTests(['src/main/log-service.ts'], sources)).toContain(
+      'src/main/log-service.contract.test.ts',
     );
   });
 });

@@ -1734,7 +1734,8 @@
         "persistence": "Beharrlichkeit sagt",
         "slottime": "Zeit (ms):",
         "listen_on": "Adresse zuhören",
-        "target_host": "Remote-Host (Client-Modus)"
+        "target_host": "Remote-Host (Client-Modus)",
+        "client_limit": "Client-Limit (Listener)"
       },
       "fieldOption": {
         "parity": {
@@ -1764,7 +1765,8 @@
       "bootstrapOnlyHint": "Trennen Sie diese Schnittstelle, sobald genügend erkannte Backbone-/TCP-Server automatisch verbunden sind (→Netzwerkautoverbindungslimit > 0 erforderlich).",
       "rfBitrate": "Bitrate ≈ {{rate}}",
       "rfTxQueue": "TX-Warteschlange {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "TX-Warteschlange {{used}}/{{max}} (fast voll)"
+      "rfTxQueueNearlyFull": "TX-Warteschlange {{used}}/{{max}} (fast voll)",
+      "advancedCatalogKeyReserved": "Der Schlüssel \"{{key}}\" wird vom Feld {{field}} gesteuert - entfernen Sie ihn aus Advanced."
     },
     "reticulumPeers": {
       "hops": "Hops",
@@ -3954,7 +3956,11 @@
       "linkMtuDiscovery": "MTU-Erkennung für Verbindungen",
       "linkMtuDiscoveryAria": "Aushandeln der größten Paketgröße, die jede Verbindung unterstützt",
       "linkMtuDiscoveryHint": "Standardmäßig aktiviert. Lassen Sie die Option aktiviert, um schnellere Übertragungen bei guten Verbindungen zu ermöglichen. Deaktivieren Sie diese Option, wenn große Pakete auf einem Pfad Fehlverhalten zeigen.",
-      "stampMtuRestartRequired": "Gespeichert. Starten Sie den Reticulum-Stack neu, damit die Änderungen an Netzwerkstempel und Link-MTU wirksam werden."
+      "stampMtuRestartRequired": "Gespeichert. Starten Sie den Reticulum-Stack neu, damit die Änderungen an Netzwerkstempel und Link-MTU wirksam werden.",
+      "hashlistMaxsize": "Duplicate-Packet-Heschlistenkappe",
+      "hashlistMaxsizeAria": "Maximale Einträge, die gespeichert werden, um doppelte Pakete abzuwerfen",
+      "hashlistMaxsizeHint": "0 verwendet den Standardwert Reticulum (1.000.000). Niedrigere Werte reduzieren den Speicher auf kleinen Hubs auf Kosten von mehr doppelter Verarbeitung. Wirkt nach einem Stack-Neustart.",
+      "transportTables": "Transporttabellen — Pfade {{paths}}, kündigt {{announces}} an (gehalten {{held}}), Links {{links}}, Rückseite {{reverse}}, Hashlist {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "Reticulum-Konfiguration importieren",

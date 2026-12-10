@@ -1735,7 +1735,8 @@
         "persistence": "Persistentie",
         "slottime": "Slottijd (ms)",
         "listen_on": "Luisteradres",
-        "target_host": "Host op afstand (clientmodus)"
+        "target_host": "Host op afstand (clientmodus)",
+        "client_limit": "Cliëntlimiet (luisteraar)"
       },
       "fieldOption": {
         "parity": {
@@ -1765,7 +1766,8 @@
       "bootstrapOnlyHint": "Koppel deze interface los zodra er voldoende ontdekt is dat Backbone/TCP-servers automatisch verbinding maken (vereist Netwerk → Autoconnect limiet > 0).",
       "rfBitrate": "Bitsnelheid ≈ {{rate}}",
       "rfTxQueue": "TX-wachtrij {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "TX-wachtrij {{used}}/{{max}} (bijna vol)"
+      "rfTxQueueNearlyFull": "TX-wachtrij {{used}}/{{max}} (bijna vol)",
+      "advancedCatalogKeyReserved": "De sleutel \"{{key}}\" wordt geregeld door het veld {{field}} - verwijder het van Geavanceerd."
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -3953,7 +3955,11 @@
       "linkMtuDiscovery": "MTU-detectie koppelen",
       "linkMtuDiscoveryAria": "Onderhandel over de grootste pakketgrootte die elke link ondersteunt",
       "linkMtuDiscoveryHint": "Standaard ingeschakeld. Laat ingeschakeld voor snellere overdrachten op goede verbindingen. Schakel uit als grote pakketten zich niet goed gedragen op een pad.",
-      "stampMtuRestartRequired": "Opgeslagen. Start de Reticulum-stack opnieuw op, zodat de wijzigingen in de netwerkstempel en de MTU van de link van kracht worden."
+      "stampMtuRestartRequired": "Opgeslagen. Start de Reticulum-stack opnieuw op, zodat de wijzigingen in de netwerkstempel en de MTU van de link van kracht worden.",
+      "hashlistMaxsize": "Duplicaat-pakket hasjlpet",
+      "hashlistMaxsizeAria": "Maximale vermeldingen die worden bijgehouden om dubbele pakketten te laten vallen",
+      "hashlistMaxsizeHint": "0 gebruikt de Reticulum standaard (1.000.000). Lagere waarden verminderen het geheugen op kleine hubs ten koste van meer dubbele verwerking. Neemt effect na een stack herstart.",
+      "transportTables": "Transporttabellen — paden {{paths}}, aankondigingen {{announces}} (vastgehouden {{held}}), links {{links}}, reverse {{reverse}}, hashlist {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "Importeer Reticulum-configuratie",

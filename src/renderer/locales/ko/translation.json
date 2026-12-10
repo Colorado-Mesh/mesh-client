@@ -1736,7 +1736,8 @@
         "persistence": "굳게 지킴",
         "slottime": "슬롯 시간 (ms)",
         "listen_on": "듣기 주소",
-        "target_host": "원격 호스트 (클라이언트 모드)"
+        "target_host": "원격 호스트 (클라이언트 모드)",
+        "client_limit": "고객 한도(listener)"
       },
       "fieldOption": {
         "parity": {
@@ -1766,7 +1767,8 @@
       "bootstrapOnlyHint": "백본/TCP 서버 자동 연결이 충분히 발견되면 이 인터페이스를 분리합니다 (네트워크 자동 → 연결 제한 > 0 필요).",
       "rfBitrate": "비트레이트 ≒ {{rate}}",
       "rfTxQueue": "송신 대기열 {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "TX 대기열 {{used}}/{{max}}(거의 꽉 찼음)"
+      "rfTxQueueNearlyFull": "TX 대기열 {{used}}/{{max}}(거의 꽉 찼음)",
+      "advancedCatalogKeyReserved": "키 \"{{key}}\"는 {{field}} 필드에 의해 제어됩니다. 고급에서 제거합니다."
     },
     "reticulumPeers": {
       "hops": "홉",
@@ -3954,7 +3956,11 @@
       "linkMtuDiscovery": "링크 MTU 검색",
       "linkMtuDiscoveryAria": "각 링크가 지원하는 최대 패킷 크기 협상",
       "linkMtuDiscoveryHint": "기본적으로 켜져 있습니다. 양호한 연결에서 더 빠른 전송을 위해 켜 둡니다. 경로에서 대용량 패킷에 문제가 있는 경우 비활성화하세요.",
-      "stampMtuRestartRequired": "저장되었습니다. 네트워크 스탬프 및 링크 MTU 변경 사항이 적용되도록 Reticulum 스택을 다시 시작하세요."
+      "stampMtuRestartRequired": "저장되었습니다. 네트워크 스탬프 및 링크 MTU 변경 사항이 적용되도록 Reticulum 스택을 다시 시작하세요.",
+      "hashlistMaxsize": "중복 패킷 해시리스트 캡",
+      "hashlistMaxsizeAria": "중복 패킷을 드롭하기 위해 유지 최대 항목",
+      "hashlistMaxsizeHint": "0은 Reticulum 기본(1,000,000)을 사용합니다. 낮은 값은 더 중복 처리의 비용으로 작은 허브에 메모리를 감소. 스택을 다시 시작한 후 효과를 발휘합니다.",
+      "transportTables": "전송 테이블 — 경로 {{paths}}, {{announces}}(헬드 {{held}}), 링크 {{links}}, 역방향 {{reverse}}, 해시리스트 {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "Reticulum config 가져오기",

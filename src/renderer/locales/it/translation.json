@@ -1734,7 +1734,8 @@
         "persistence": "Persistenza",
         "slottime": "Tempo slot (ms)",
         "listen_on": "Indirizzo di ascolto",
-        "target_host": "Host remoto (modalità client)"
+        "target_host": "Host remoto (modalità client)",
+        "client_limit": "Limiti del cliente (lister)"
       },
       "fieldOption": {
         "parity": {
@@ -1764,7 +1765,8 @@
       "bootstrapOnlyHint": "Scollega questa interfaccia una volta rilevato un numero sufficiente di server Backbone/TCP con connessione automatica (richiede il limite di → connessione automatica di rete > 0).",
       "rfBitrate": "Velocità in bit ≈ {{rate}}",
       "rfTxQueue": "Coda TX {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "Coda TX {{used}}/{{max}} (quasi piena)"
+      "rfTxQueueNearlyFull": "Coda TX {{used}}/{{max}} (quasi piena)",
+      "advancedCatalogKeyReserved": "La chiave \"{{key}}\" è controllata dal campo {{field}} — rimuoverlo da Advanced."
     },
     "reticulumPeers": {
       "hops": "Salti",
@@ -3954,7 +3956,11 @@
       "linkMtuDiscovery": "Rilevamento MTU del collegamento",
       "linkMtuDiscoveryAria": "Negoziare la dimensione massima del pacchetto supportata da ciascun collegamento",
       "linkMtuDiscoveryHint": "Attivato per impostazione predefinita. Lascia attivato per trasferimenti più rapidi su connessioni di buona qualità. Disattiva se i pacchetti di grandi dimensioni si comportano in modo anomalo su un percorso.",
-      "stampMtuRestartRequired": "Salvato. Riavvia lo stack Reticulum affinché le modifiche al timbro di rete e all'MTU del collegamento abbiano effetto."
+      "stampMtuRestartRequired": "Salvato. Riavvia lo stack Reticulum affinché le modifiche al timbro di rete e all'MTU del collegamento abbiano effetto.",
+      "hashlistMaxsize": "D duplicate-packet hashlist cap",
+      "hashlistMaxsizeAria": "Voci massime conservate per rilasciare pacchetti duplicati",
+      "hashlistMaxsizeHint": "0 utilizza il Reticulum predefinito (1.000.000). Valori più bassi riducono la memoria su piccoli hub a costo di un'elaborazione più duplicata. Prende effetto dopo un riavvio dello stack.",
+      "transportTables": "Tabelle di trasporto — percorsi {{paths}}, annuncia {{announces}} (tenuto {{held}}), link {{links}}, reverse {{reverse}}, hashlist {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "Importa configurazione Reticulum",

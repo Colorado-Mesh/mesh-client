@@ -1735,7 +1735,8 @@
         "persistence": "Persistance",
         "slottime": "Temps de créneau (ms)",
         "listen_on": "Adresse IP d’écoute",
-        "target_host": "Hôte distant (mode client)"
+        "target_host": "Hôte distant (mode client)",
+        "client_limit": "Limite du client (écouteur)"
       },
       "fieldOption": {
         "parity": {
@@ -1765,7 +1766,8 @@
       "bootstrapOnlyHint": "Détachez cette interface une fois que suffisamment de serveurs Backbone/TCP découverts se connectent automatiquement (nécessite une limite d'→autoconnexion réseau > 0).",
       "rfBitrate": "Débit binaire ≈ {{rate}}",
       "rfTxQueue": "File d'attente d'émission {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "File d'attente TX {{used}}/{{max}} (presque pleine)"
+      "rfTxQueueNearlyFull": "File d'attente TX {{used}}/{{max}} (presque pleine)",
+      "advancedCatalogKeyReserved": "La clé \"{{key}}\" est contrôlée par le champ {{field}} — supprimez-la de Advanced."
     },
     "reticulumPeers": {
       "hops": "Sauts",
@@ -3953,7 +3955,11 @@
       "linkMtuDiscovery": "Découverte de la MTU de la liaison",
       "linkMtuDiscoveryAria": "Négocier la plus grande taille de paquet prise en charge par chaque liaison",
       "linkMtuDiscoveryHint": "Activé par défaut. Laissez activé pour des transferts plus rapides sur les bonnes liaisons. Désactivez-la si de gros paquets se comportent mal sur un chemin.",
-      "stampMtuRestartRequired": "Enregistré. Redémarrez la pile Reticulum pour que les modifications apportées à l'horodatage réseau et à la MTU de liaison prennent effet."
+      "stampMtuRestartRequired": "Enregistré. Redémarrez la pile Reticulum pour que les modifications apportées à l'horodatage réseau et à la MTU de liaison prennent effet.",
+      "hashlistMaxsize": "Duplicate-packet casque de liste de hasch",
+      "hashlistMaxsizeAria": "Entrées maximales conservées pour déposer des paquets en double",
+      "hashlistMaxsizeHint": "0 utilise le Reticulum par défaut (1,000,000). Des valeurs inférieures réduisent la mémoire sur les petits hubs au prix d'un traitement plus dupliqué. Prend effet après un redémarrage de la pile.",
+      "transportTables": "Tableaux de transport — chemins {{paths}}, annonce {{announces}} (tenu {{held}}), liens {{links}}, inverse {{reverse}}, hashlist {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "Importer la configuration du Reticulum",
