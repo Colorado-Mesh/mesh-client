@@ -98,6 +98,7 @@ import {
   VOICE_MEMO_START_API_PATH,
   VOICE_MEMO_STOP_API_PATH,
 } from '../../shared/reticulum-voice-memo-types';
+import { reticulumStartAbortError } from '../../shared/reticulumStartAbort';
 import {
   isAllowedNomadContentSourcePath,
   readFirstExistingConfig,
@@ -313,6 +314,33 @@ describe('registerReticulumIpcHandlers', () => {
     it('start rethrows failures after logging', async () => {
       manager.start.mockRejectedValueOnce(new Error('boom'));
       await expect(handlers.get('reticulum:start')?.(event, {})).rejects.toThrow('boom');
+    });
+
+    it('start resolves the idle status when a quit aborts it (no handler error on exit)', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      manager.start.mockRejectedValueOnce(
+        reticulumStartAbortError('quit', 'stop requested for quit'),
+      );
+
+      await expect(handlers.get('reticulum:start')?.(event, {})).resolves.toBe(IDLE_STATUS);
+      expect(errorSpy).not.toHaveBeenCalled();
+
+      errorSpy.mockRestore();
+    });
+
+    it('start still rethrows a user Stop abort (Cancel) after logging', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      manager.start.mockRejectedValueOnce(
+        reticulumStartAbortError('stop', 'stop requested during start'),
+      );
+
+      await expect(handlers.get('reticulum:start')?.(event, {})).rejects.toThrow(/START_ABORTED/);
+      expect(errorSpy).toHaveBeenCalledWith(
+        'mcL0175 [ReticulumIPC] start failed:',
+        expect.stringContaining('stop requested during start'),
+      );
+
+      errorSpy.mockRestore();
     });
 
     it('stop no-ops when there is no manager yet', async () => {

@@ -290,21 +290,24 @@ jobs:
             test -x /app/lib/mesh-client/resources/reticulum-sidecar/mesh-client-reticulum;
             /app/lib/mesh-client/resources/reticulum-sidecar/mesh-client-reticulum --help >/dev/null'
 
+          smoke_log="$(mktemp "${RUNNER_TEMP:-/tmp}/flatpak-smoke.XXXXXX")"
+          trap 'rm -f "$smoke_log"' EXIT
           set +e
-          out=$(dbus-run-session xvfb-run -a timeout 20s flatpak run --branch=stable org.coloradomesh.MeshClient 2>&1)
+          # The flathub-infra builder container runs as uid 0, and the wrapper refuses a
+          # root launch instead of silently dropping Chromium's sandbox. This smoke is the
+          # one place that opts in explicitly (same switch users have in troubleshooting).
+          dbus-run-session xvfb-run -a timeout 20s \
+            flatpak run --env=MESH_CLIENT_NO_SANDBOX=1 --branch=stable \
+            org.coloradomesh.MeshClient >"$smoke_log" 2>&1
           code=$?
           set -e
-          printf '%s\n' "$out"
-          grep -q 'mesh-client: missing' <<<"$out" && exit 1
-          grep -qi 'No usable sandbox' <<<"$out" && exit 1
-          grep -qi 'zypak-wrapper: line' <<<"$out" && exit 1
-          # 124 = timeout (app stayed alive for the full 20s smoke window).
-          # Any other exit code (including 0 from an early exit, 1, or signal deaths like 139)
-          # indicates the app failed to stay running and must fail closed.
-          if [ "$code" -ne 124 ]; then
-            echo "Flatpak smoke test failed: process exited early (exit $code)" >&2
-            exit 1
-          fi
+          cat "$smoke_log"
+          # Pass/fail rule lives in scripts/flatpak-smoke-verdict.mjs so pre-commit can
+          # unit-test it. 124 = the app stayed alive for the full 20s window; any other
+          # exit code (0 from an early exit, 1, or signal deaths like 133/139) or a known
+          # fatal in the output (root-without-no-sandbox, unusable sandbox, missing files)
+          # fails closed.
+          node scripts/flatpak-smoke-verdict.mjs --exit-code "$code" --log "$smoke_log"
 
       # Test (dispatch) only: stamp downloadable basename with -run{N}. Tag releases stay clean.
       - name: Rename test Flatpak bundle with run number

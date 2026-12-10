@@ -2430,7 +2430,15 @@ export function useReticulumRuntime(): ProtocolRuntime {
       const flight = (async () => {
         setState((s) => ({ ...s, status: 'connecting', connectionType: null }));
         syncConnectionStore({ status: 'connecting', connectionType: null });
-        await window.electronAPI.reticulum.start({ reuseIfRunning });
+        const started = await window.electronAPI.reticulum.start({ reuseIfRunning });
+        if (!started.running) {
+          // Stop/quit aborted the start before a child existed — main resolves the idle
+          // status instead of rejecting, so exit is not reported as a connect failure.
+          console.debug('[useReticulumRuntime] connect aborted before the sidecar started');
+          setState(INITIAL_STATE);
+          syncConnectionStore(INITIAL_STATE);
+          return;
+        }
         subscribeSidecarEventBridges();
         const lxmfHash = await refreshIdentityFromSidecar();
         const connectedNodeId = lxmfHash ? reticulumHashToNodeId(lxmfHash) : 0;

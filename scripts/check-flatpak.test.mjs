@@ -12,9 +12,11 @@ import {
   flatpakStepRunCopiesImageRuntimes,
   flatpakWorkflowBuilderProvenanceViolations,
   flatpakWorkflowSidecarExecutableContractViolations,
+  flatpakWorkflowSmokeContractViolations,
   flatpakWorkflowTestBuildContractViolations,
   manifestCiBuildInfoExportViolations,
   stripRunCommentLines,
+  wrapperLaunchContractViolations,
 } from './check-flatpak.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -445,6 +447,11 @@ describe('Flatpak wrapper exit code propagation & smoke test fail-closed', () =>
 
       const binDir = path.join(tmp, 'bin');
       fs.mkdirSync(binDir, { recursive: true });
+      // Pin the uid the wrapper probes so the suite behaves the same for root and non-root
+      // developers/CI runners; STUB_UID=0 exercises the root-refusal branch.
+      fs.writeFileSync(path.join(binDir, 'id'), '#!/bin/sh\necho "${STUB_UID:-1000}"\n', {
+        mode: 0o755,
+      });
       const stubPath = path.join(binDir, 'zypak-wrapper');
       fs.writeFileSync(
         stubPath,
@@ -475,6 +482,7 @@ describe('Flatpak wrapper exit code propagation & smoke test fail-closed', () =>
         XDG_RUNTIME_DIR: xdgRuntime,
         FLATPAK_ID: 'org.coloradomesh.MeshClient',
         MESH_CLIENT_DISABLE_GPU: '0',
+        MESH_CLIENT_NO_SANDBOX: '0',
       };
 
       // Non-sandbox fatal crash (exit 42) must propagate 42 (not 0).
@@ -498,6 +506,38 @@ describe('Flatpak wrapper exit code propagation & smoke test fail-closed', () =>
       expect(retry.status).toBe(7);
       expect(retry.stderr).toContain('retried-no-sandbox');
 
+      // Root-run fatal (SIGTRAP 133) must NOT be retried with --no-sandbox: a root launch
+      // has to opt in explicitly (security review), so the crash is propagated as-is.
+      const rootCrash = spawnSync('/bin/sh', [testWrapper], {
+        env: {
+          ...baseEnv,
+          STUB_EXIT: '133',
+          STUB_STDERR:
+            '[1210/055520.506096:FATAL:electron_main_delegate.cc:224] Running as root without --no-sandbox is not supported.',
+          STUB_RETRY_EXIT: '0',
+        },
+        encoding: 'utf8',
+      });
+      expect(rootCrash.status).toBe(133);
+      expect(rootCrash.stderr).not.toContain('retried-no-sandbox');
+
+      // uid 0 without the explicit opt-in must be refused, not launched unsandboxed.
+      const rootRefused = spawnSync('/bin/sh', [testWrapper], {
+        env: { ...baseEnv, STUB_UID: '0' },
+        encoding: 'utf8',
+      });
+      expect(rootRefused.status).toBe(1);
+      expect(rootRefused.stderr).toContain('running as root');
+      expect(rootRefused.stderr).toContain('MESH_CLIENT_NO_SANDBOX=1');
+
+      // The documented opt-in still launches for containers (outer sandbox only).
+      const rootOptIn = spawnSync('/bin/sh', [testWrapper], {
+        env: { ...baseEnv, STUB_UID: '0', MESH_CLIENT_NO_SANDBOX: '1', STUB_RETRY_EXIT: '0' },
+        encoding: 'utf8',
+      });
+      expect(rootOptIn.status).toBe(0);
+      expect(rootOptIn.stderr).toContain('retried-no-sandbox');
+
       // No leftover sandbox log temp files under $TMPDIR.
       const appTmpDir = path.join(xdgRuntime, 'app', 'org.coloradomesh.MeshClient');
       const leftovers = fs.existsSync(appTmpDir) ? fs.readdirSync(appTmpDir) : [];
@@ -507,14 +547,86 @@ describe('Flatpak wrapper exit code propagation & smoke test fail-closed', () =>
     }
   });
 
-  it('fails closed in flatpak.yaml smoke test on any non-124 exit code', () => {
+  it('refuses to let the wrapper silently drop the root sandbox', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'flatpak', 'mesh-client-wrapper.sh'), 'utf8');
+    expect(wrapperLaunchContractViolations(src, 'wrapper.sh')).toEqual([]);
+
+    const autoSandbox = src.replace(
+      'electron_args=--disable-setuid-sandbox',
+      'electron_args=--disable-setuid-sandbox\nif [ "$(id -u)" = "0" ]; then\n  electron_args="${electron_args} --no-sandbox"\nfi',
+    );
+    expect(
+      wrapperLaunchContractViolations(autoSandbox, 'wrapper.sh')
+        .map((v) => v.message)
+        .join('\n'),
+    ).toMatch(/must not auto-add --no-sandbox/);
+
+    const autoRetry = src.replace(
+      "grep -q 'No usable sandbox!'",
+      "grep -Eq 'No usable sandbox!|Running as root without --no-sandbox'",
+    );
+    expect(
+      wrapperLaunchContractViolations(autoRetry, 'wrapper.sh')
+        .map((v) => v.message)
+        .join('\n'),
+    ).toMatch(/must not auto-retry a root launch/);
+  });
+
+  it('delegates the smoke verdict to the tested module and never exits 0 inline', () => {
+    const doc = yaml.load(
+      fs.readFileSync(path.join(ROOT, '.github/workflows/flatpak.yaml'), 'utf8'),
+    );
+    expect(flatpakWorkflowSmokeContractViolations(doc, 'flatpak.yaml')).toEqual([]);
+
+    const smokeStep = doc.jobs.flatpak.steps.find(
+      (step) => step.name === 'Smoke test Flatpak install',
+    );
+    expect(smokeStep?.run).toContain('node scripts/flatpak-smoke-verdict.mjs');
+    expect(smokeStep?.run).toContain('--exit-code');
+    expect(smokeStep?.run).toContain('--env=MESH_CLIENT_NO_SANDBOX=1');
+    expect(smokeStep?.run).not.toContain('-lt 200');
+  });
+
+  it('rejects a smoke that launches the root container without the explicit sandbox opt-in', () => {
     const doc = yaml.load(
       fs.readFileSync(path.join(ROOT, '.github/workflows/flatpak.yaml'), 'utf8'),
     );
     const smokeStep = doc.jobs.flatpak.steps.find(
       (step) => step.name === 'Smoke test Flatpak install',
     );
-    expect(smokeStep?.run).toContain('if [ "$code" -ne 124 ]; then');
-    expect(smokeStep?.run).not.toContain('-lt 200');
+    smokeStep.run = smokeStep.run.replace('--env=MESH_CLIENT_NO_SANDBOX=1', '');
+    const messages = flatpakWorkflowSmokeContractViolations(doc, 'flatpak.yaml').map(
+      (v) => v.message,
+    );
+    expect(messages.join('\n')).toMatch(/--env=MESH_CLIENT_NO_SANDBOX=1/);
+  });
+
+  it('rejects an inline fail-open smoke rule', () => {
+    const doc = {
+      jobs: {
+        flatpak: {
+          steps: [
+            {
+              name: 'Smoke test Flatpak install',
+              run: `set +e
+out=$(dbus-run-session xvfb-run -a timeout 20s flatpak run --branch=stable org.coloradomesh.MeshClient 2>&1)
+code=$?
+set -e
+if [ "$code" -eq 124 ]; then
+  exit 0
+fi
+if [ "$code" -eq 1 ] && [ "$(printf '%s' "$out" | wc -c)" -lt 200 ]; then
+  exit 1
+fi`,
+            },
+          ],
+        },
+      },
+    };
+    const messages = flatpakWorkflowSmokeContractViolations(doc, 'fake.yaml').map((v) => v.message);
+    expect(messages.join('\n')).toMatch(/flatpak-smoke-verdict\.mjs/);
+    expect(messages.join('\n')).toMatch(/--exit-code/);
+    expect(messages.join('\n')).toMatch(/-lt 200/);
+    expect(messages.join('\n')).toMatch(/must not exit 0 inline/);
   });
 });

@@ -370,8 +370,22 @@ function checkWrapperLaunchPaths() {
     return violations;
   }
 
-  const sh = fs.readFileSync(WRAPPER, 'utf8');
-  const rel = path.relative(ROOT, WRAPPER);
+  return wrapperLaunchContractViolations(
+    fs.readFileSync(WRAPPER, 'utf8'),
+    path.relative(ROOT, WRAPPER),
+  );
+}
+
+/**
+ * Launch-path contract for `flatpak/mesh-client-wrapper.sh`. Exported so a test can mutate
+ * the real script and prove each rule fails.
+ *
+ * @param {string} sh
+ * @param {string} rel
+ * @returns {{ file: string, message: string }[]}
+ */
+export function wrapperLaunchContractViolations(sh, rel) {
+  const violations = [];
 
   if (!sh.includes(EXPECTED_MAIN)) {
     violations.push({
@@ -420,6 +434,49 @@ function checkWrapperLaunchPaths() {
       file: rel,
       message:
         'wrapper must detect Chromium "No usable sandbox!" fatal and retry with --no-sandbox on hardened hosts',
+    });
+  }
+
+  // Root-run containers (CI's flatpak-builder image, homelab hosts): Chromium cannot create
+  // a sandbox there. Do not silently drop it — the renderer fetches peer-controlled content
+  // (Nomad media) and the outer Flatpak sandbox still grants home/device/network/BlueZ.
+  if (!/(?:^|\n)\s*if \[ "\$\(id -u\)" = "0" \]/.test(sh)) {
+    violations.push({
+      file: rel,
+      message:
+        'wrapper must detect a root launch (id -u = 0) and refuse it instead of running unsandboxed',
+    });
+  }
+
+  if (/electron_args="\$\{electron_args\} --no-sandbox"/.test(sh)) {
+    violations.push({
+      file: rel,
+      message:
+        'wrapper must not auto-add --no-sandbox to electron_args; a root launch must opt in via MESH_CLIENT_NO_SANDBOX=1',
+    });
+  }
+
+  if (!/MESH_CLIENT_NO_SANDBOX/.test(sh)) {
+    violations.push({
+      file: rel,
+      message: 'wrapper must keep the explicit MESH_CLIENT_NO_SANDBOX=1 escape hatch',
+    });
+  }
+
+  if (/grep\s+-[A-Za-z]*[^\n]*Running as root without --no-sandbox/.test(sh)) {
+    violations.push({
+      file: rel,
+      message:
+        'wrapper must not auto-retry a root launch with --no-sandbox; require the explicit opt-in',
+    });
+  }
+
+  // POSIX sh: `$?` after `fi` is always 0, so the failure code must be captured in the
+  // else branch or the wrapper reports success after a crash.
+  if (!/else\s*\n\s*retry_code=\$\?/.test(sh)) {
+    violations.push({
+      file: rel,
+      message: 'wrapper must capture the first-attempt exit code inside the else branch',
     });
   }
 
@@ -869,6 +926,90 @@ export function flatpakWorkflowTestBuildContractViolations(doc, fileLabel) {
 }
 
 /**
+ * The in-sandbox launch smoke must fail closed on a crash, keep its pass/fail rule in one
+ * unit-tested place, and opt in explicitly to the root-container launch. An inline rule
+ * previously fell through to `exit 0` for any exit code other than 1-with-tiny-output,
+ * which recorded an Electron "Running as root without --no-sandbox" fatal (exit 133,
+ * SIGTRAP) as a pass for weeks.
+ *
+ * @param {unknown} doc
+ * @param {string} fileLabel
+ * @returns {{ file: string, message: string }[]}
+ */
+export function flatpakWorkflowSmokeContractViolations(doc, fileLabel) {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
+    return [{ file: fileLabel, message: 'flatpak.yaml must parse to a mapping' }];
+  }
+  const jobs = doc.jobs;
+  if (!jobs || typeof jobs !== 'object' || Array.isArray(jobs)) {
+    return [{ file: fileLabel, message: 'flatpak.yaml must define jobs' }];
+  }
+  const flatpakJob = jobs.flatpak;
+  const steps =
+    flatpakJob && typeof flatpakJob === 'object' && Array.isArray(flatpakJob.steps)
+      ? flatpakJob.steps
+      : [];
+  const smokeStep = steps.find(
+    (step) =>
+      step &&
+      typeof step === 'object' &&
+      !Array.isArray(step) &&
+      step.name === 'Smoke test Flatpak install',
+  );
+  if (!smokeStep) {
+    return [
+      { file: fileLabel, message: 'flatpak job must define a "Smoke test Flatpak install" step' },
+    ];
+  }
+
+  const run = stripRunCommentLines(typeof smokeStep.run === 'string' ? smokeStep.run : '');
+  const violations = [];
+  if (!/node\s+scripts\/flatpak-smoke-verdict\.mjs/.test(run)) {
+    violations.push({
+      file: fileLabel,
+      message:
+        'Flatpak smoke must delegate its pass/fail rule to scripts/flatpak-smoke-verdict.mjs (unit-tested) instead of inline greps',
+    });
+  }
+  if (!/--exit-code\b/.test(run)) {
+    violations.push({
+      file: fileLabel,
+      message: 'Flatpak smoke must pass the captured exit code via --exit-code',
+    });
+  }
+  if (!/\bcode=\$\?/.test(run)) {
+    violations.push({
+      file: fileLabel,
+      message: 'Flatpak smoke must capture the timeout exit code before deciding',
+    });
+  }
+  if (/-lt\s+200/.test(run)) {
+    violations.push({
+      file: fileLabel,
+      message:
+        'Flatpak smoke must not size-sniff output (-lt 200); exit code plus output verdict decides',
+    });
+  }
+  if (/(?:^|\n)\s*exit\s+0\b/.test(run)) {
+    violations.push({
+      file: fileLabel,
+      message:
+        'Flatpak smoke must not exit 0 inline; every early exit must fail closed through the verdict module',
+    });
+  }
+  // The builder container is uid 0. Root launches are refused by the wrapper (no silent
+  // sandbox drop), so this smoke is the one explicit opt-in — and it must stay explicit.
+  if (!/--env=MESH_CLIENT_NO_SANDBOX=1/.test(run)) {
+    violations.push({
+      file: fileLabel,
+      message:
+        'Flatpak smoke must launch with --env=MESH_CLIENT_NO_SANDBOX=1 (explicit root-container opt-in)',
+    });
+  }
+  return violations;
+}
+
+/**
  * Drop shell comment-only lines from a workflow `run:` block before evidence matching.
  * YAML block scalars preserve `# ...` lines, so a commented-out command must not satisfy
  * a contract gate (review finding on the Flatpak sidecar smoke).
@@ -1295,6 +1436,7 @@ function checkFlatpakWorkflowTestBuildContracts() {
   }
   return [
     ...flatpakWorkflowTestBuildContractViolations(doc, rel),
+    ...flatpakWorkflowSmokeContractViolations(doc, rel),
     ...flatpakWorkflowSidecarExecutableContractViolations(doc, rel),
     ...flatpakWorkflowBuilderProvenanceViolations(doc, rel),
   ];
