@@ -10500,8 +10500,6 @@
     "listItem": "{{distance}} km à {{bearing}} degrés, {{kind}}",
     "selfUnknown": "Le propre nœud n'est pas encore dans la liste des nœuds.",
     "hops": "{{count}} hops",
-    "zoomIn": "Zoom radar dans",
-    "zoomOut": "Zoom radar sorti",
     "lastHeardMinutes": "{{count}} il y a min",
     "lastHeardHours": "{{count}} il y a",
     "lastHeardUnknown": "Dernière entendu inconnu",

@@ -1442,8 +1442,6 @@
   "meshRadar": {
     "title": "Mesh radar",
     "range": "Range",
-    "zoomIn": "Zoom radar in",
-    "zoomOut": "Zoom radar out",
     "auto": "Auto",
     "km": "{{count}} km",
     "noPosition": "Set your own position to plot the mesh around you.",
@@ -9986,8 +9984,6 @@
     "closeSource": "Close feed settings",
     "aboutMap": "About this traffic map",
     "packetColorHint": "A packet keeps one color across its reported paths. Repeated reports are grouped.",
-    "zoomIn": "Zoom in",
-    "zoomOut": "Zoom out",
     "reports_one": "{{count}} report",
     "reports_other": "{{count}} reports",
     "observedLinks": "Observed links",
@@ -9997,6 +9993,8 @@
     "reportsLabel": "Reports in view",
     "mixedCodes": "Multiple transport codes",
     "zoomControls": "Map zoom controls",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
     "connectionState": {
       "live": "Live",
       "connecting": "Connecting",

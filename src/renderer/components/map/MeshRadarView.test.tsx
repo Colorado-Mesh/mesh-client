@@ -69,8 +69,8 @@ describe('MeshRadarView', () => {
         ourPosition={{ lat: 38.7, lon: -121.3, source: 'device' }}
       />,
     );
-    expect(screen.getByRole('button', { name: /zoom radar in/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /zoom radar out/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /zoom in/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /zoom out/i })).toBeInTheDocument();
   });
 
   it('has no axe violations', async () => {

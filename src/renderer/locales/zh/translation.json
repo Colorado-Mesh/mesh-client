@@ -8464,8 +8464,6 @@
     "localRadio": "本地无线电设备",
     "aboutMap": "关于此流量地图",
     "packetColorHint": "同一数据包的所有已报告路径使用同一种颜色。重复报告会合并显示。",
-    "zoomIn": "放大",
-    "zoomOut": "缩小",
     "reports_one": "{{count}} 份报告",
     "reports_other": "{{count}} 份报告",
     "observedLinks": "观测到的链路",
@@ -10497,8 +10495,6 @@
     "aria": "网状雷达:通过轴承和距离听到节点",
     "listItem": "{{distance}}公里,在 {{bearing}} 学位,{{kind}}",
     "selfUnknown": "自身节点尚未在节点列表中。",
-    "zoomIn": "放大雷达",
-    "zoomOut": "变焦雷达",
     "lastHeardMinutes": "{{count}} 分钟前",
     "lastHeardUnknown": "最后一次听到未知"
   },

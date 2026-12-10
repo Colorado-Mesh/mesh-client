@@ -15,6 +15,9 @@ import {
 import { readReduceMotion } from '@/renderer/lib/reduceMotionPreference';
 import type { MeshNode } from '@/renderer/lib/types';
 
+import { IconButton } from '../ui/Button';
+import { SELECT_BOX_SM_CLASS } from '../ui/formClasses';
+
 const NODE_COLOR: Record<RadarNode['kind'], string> = {
   companion: '#38bdf8',
   repeater: '#a78bfa',
@@ -298,17 +301,48 @@ export function MeshRadarView({
         zoomBy(event.deltaY < 0 ? 1 : -1);
       }}
     >
-      <div className="absolute top-2 left-2 z-10 flex items-center gap-1">
-        <label className="text-ink-300 text-2xs flex items-center gap-1" htmlFor="meshRadarRange">
-          {t('meshRadar.range')}
+      <div className="absolute top-3 left-3 z-[500] flex items-start gap-1">
+        <div
+          className="border-ink-700 bg-deep-black/90 shadow-level-1 rounded-control flex flex-col overflow-hidden border"
+          role="group"
+          aria-label={t('liveTraffic.zoomControls')}
+        >
+          <IconButton
+            size="sm"
+            variant="ghost"
+            className="rounded-none"
+            aria-label={t('liveTraffic.zoomIn')}
+            title={t('liveTraffic.zoomIn')}
+            disabled={rangeKm !== 'auto' && effectiveRange <= minRange}
+            onClick={() => {
+              zoomBy(1);
+            }}
+            icon={<Plus aria-hidden className="h-4 w-4" />}
+          />
+          <IconButton
+            size="sm"
+            variant="ghost"
+            className="border-ink-700 rounded-none border-t"
+            aria-label={t('liveTraffic.zoomOut')}
+            title={t('liveTraffic.zoomOut')}
+            disabled={rangeKm !== 'auto' && effectiveRange >= maxRange}
+            onClick={() => {
+              zoomBy(-1);
+            }}
+            icon={<Minus aria-hidden className="h-4 w-4" />}
+          />
+        </div>
+        <label className="bg-deep-black/90 text-ink-200 shadow-level-2 rounded-control border-ink-700 flex h-8 items-center gap-1.5 border px-2 text-xs font-medium backdrop-blur-sm">
+          <span className="text-muted">{t('meshRadar.range')}</span>
           <select
             id="meshRadarRange"
-            className="border-ink-600 bg-deep-black text-ink-200 rounded border px-1 py-0.5"
+            className={SELECT_BOX_SM_CLASS}
             value={String(rangeKm)}
             onChange={(event) => {
               const value = event.target.value;
               setRangeKm(value === 'auto' ? 'auto' : Number(value));
             }}
+            aria-label={t('meshRadar.range')}
           >
             <option value="auto">{t('meshRadar.auto')}</option>
             {RADAR_RANGE_STEPS_KM.map((value) => (
@@ -318,33 +352,6 @@ export function MeshRadarView({
             ))}
           </select>
         </label>
-        <button
-          type="button"
-          className="border-ink-600 bg-deep-black text-ink-200 hover:bg-ink-800 flex h-6 w-6 items-center justify-center rounded border disabled:opacity-40"
-          aria-label={t('meshRadar.zoomOut')}
-          title={t('meshRadar.zoomOut')}
-          disabled={rangeKm !== 'auto' && effectiveRange >= maxRange}
-          onClick={() => {
-            zoomBy(-1);
-          }}
-        >
-          <Minus aria-hidden className="h-3 w-3" />
-        </button>
-        <button
-          type="button"
-          className="border-ink-600 bg-deep-black text-ink-200 hover:bg-ink-800 flex h-6 w-6 items-center justify-center rounded border disabled:opacity-40"
-          aria-label={t('meshRadar.zoomIn')}
-          title={t('meshRadar.zoomIn')}
-          disabled={rangeKm !== 'auto' && effectiveRange <= minRange}
-          onClick={() => {
-            zoomBy(1);
-          }}
-        >
-          <Plus aria-hidden className="h-3 w-3" />
-        </button>
-        <span className="text-ink-400 text-2xs tabular-nums">
-          {t('meshRadar.km', { count: effectiveRange })}
-        </span>
       </div>
       <canvas
         ref={canvasRef}

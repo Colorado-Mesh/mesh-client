@@ -10498,8 +10498,6 @@
     "aria": "Radar de malla: nodos escuchados por rodamiento y distancia",
     "listItem": "{{distance}} km a {{bearing}} grados, {{kind}}",
     "selfUnknown": "El nodo propio no está en la lista de nodos todavía.",
-    "zoomIn": "Radrado de zoom en",
-    "zoomOut": "Zoom radar de salida",
     "lastHeardMinutes": "{{count}} hace min",
     "lastHeardHours": "{{count}} h hace",
     "lastHeardUnknown": "Última vez que se escuchó",
