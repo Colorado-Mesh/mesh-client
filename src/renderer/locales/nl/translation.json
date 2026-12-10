@@ -1080,7 +1080,14 @@
     "sarnegNoWord": "Geen codewoordset — open SARNEG-instellingen",
     "sarnegLicensedDisabled": "SARNEG is uitgeschakeld terwijl de gelicentieerde amateurmodus is ingeschakeld",
     "sarnegOpenMap": "Open gedecodeerde positie op de kaart",
-    "sarnegCopyCoords": "Kopieer coördinaten"
+    "sarnegCopyCoords": "Kopieer coördinaten",
+    "sarnegModeOn": "SARNEG-codering uitschakelen",
+    "sarnegModeBadge": "SARNEG",
+    "sarnegPreviewEmpty": "Typ een bericht om een voorbeeld van de gecodeerde versie te bekijken",
+    "sarnegNothingToEncode": "Nog niets te coderen — SARNEG verwisselt alleen cijfers voor letters",
+    "sarnegEncodeFailed": "Kon niet coderen met SARNEG — controleer het codewoord en probeer het opnieuw",
+    "sarnegDecodedBadge": "SARNEG",
+    "sarnegEncodedSummary": "{{count}} cijfers gecodeerd — woorden blijf leesbaar"
   },
   "chatPayload": {
     "mention": "Vermeld {{label}}",
@@ -10375,8 +10382,6 @@
       "keepGridZoneInClearHint": "Laat de leidende zone (bijvoorbeeld 17S) ongecodeerd achter zodat luisteraars geen gratis letters van je woord krijgen.",
       "sendWithoutTag": "Verzenden zonder de [SARNEG] tag",
       "sendWithoutTagHint": "Teamgenoten moeten decodeer ongemarkeerde berichten inschakelen. NOTORYX Ops decodeert alleen getagde berichten.",
-      "decodeUnmarked": "Decodeer ongemarkeerde berichten",
-      "decodeUnmarkedHint": "Aanbieding decode wanneer een bericht twee of meer hoofdsteden heeft die letters zijn van het woord van vandaag.",
       "burnDate": "Verwijder alle woorden na (UTC-datum)",
       "burnDateHint": "Na deze dag wordt elke woord- en SARNEG-optie automatisch gewist.",
       "burnDateClear": "Duidelijk branddatum",
@@ -10412,10 +10417,7 @@
     "forgetConfirm": "Veeg het codewoord, de gedateerde woorden, SARDOT-punt, daguitdaging en opties op deze computer?",
     "forgetDone": "SARNEG-gegevens gewist",
     "compose": {
-      "title": "Coderen met SARNEG",
-      "plain": "Gewone boodschap (met cijfers)",
       "preview": "Gaat uit als",
-      "putInMessage": "Boodschap inzetten",
       "addPosition": "Voeg mijn positie toe",
       "addSardot": "Voeg SARDOT toe vanuit mijn positie",
       "needWord": "Stel eerst een codewoord in App → SARNEG",
@@ -10424,6 +10426,14 @@
       "openSettings": "Open SARNEG-instellingen"
     },
     "forgetFailed": "Kon opgeslagen SARNEG-gegevens niet wissen — probeer het opnieuw",
-    "storageFailed": "Kon SARNEG-gegevens niet opslaan — probeer het opnieuw"
+    "storageFailed": "Kon SARNEG-gegevens niet opslaan — probeer het opnieuw",
+    "composeEnabled": {
+      "label": "Toon SARNEG encode in chat",
+      "hint": "Voegt een # toggle toe aan de chatcomponist. Terwijl het aan staat, worden cijfers gecodeerd met uw codewoord zoals u verzendt. Decoderen van inkomende berichten blijft beschikbaar, zelfs als dit is uitgeschakeld."
+    },
+    "incidentAutoDecode": {
+      "label": "Incident Command: auto-decode ontvangen SARNEG",
+      "hint": "Vouwt gedecodeerde tekst automatisch uit voor getagde en waarschijnlijke SARNEG-berichten in plaats van te wachten op een tik. Handig bij een commandopost voor incidenten; gedecodeerde posities blijven zichtbaar totdat u ze verbergt."
+    }
   }
 }

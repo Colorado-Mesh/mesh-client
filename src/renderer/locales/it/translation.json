@@ -1080,7 +1080,14 @@
     "sarnegNoWord": "Nessun set di parole in codice — aprire le impostazioni di SARNEG",
     "sarnegLicensedDisabled": "SARNEG è disabilitato mentre la modalità amatoriale con licenza è attiva",
     "sarnegOpenMap": "Posizione decodificata aperta sulla mappa",
-    "sarnegCopyCoords": "Coordinate di copia"
+    "sarnegCopyCoords": "Coordinate di copia",
+    "sarnegModeOn": "Spegnere la codifica SARNEG",
+    "sarnegModeBadge": "SARNEG",
+    "sarnegPreviewEmpty": "Digita un messaggio per visualizzare in anteprima la versione codificata",
+    "sarnegNothingToEncode": "Nulla ancora da codificare — SARNEG scambia solo le cifre per le lettere",
+    "sarnegEncodeFailed": "Impossito codificare con SARNEG — controllare la parola di codice e riprovare",
+    "sarnegDecodedBadge": "SARNEG",
+    "sarnegEncodedSummary": "{{count}} cifre codificate — parole rimangono leggibili"
   },
   "chatPayload": {
     "mention": "Menziona {{label}}",
@@ -10377,8 +10384,6 @@
       "keepGridZoneInClearHint": "Lasciare non codificata la zona principale (ad esempio 17S) in modo che gli ascoltatori non ottenano lettere gratuite della tua parola.",
       "sendWithoutTag": "Invia senza il tag [SARNEG]",
       "sendWithoutTagHint": "I compagni di squadra devono abilitare i messaggi non contrassegnati Decod. NOTORYX Ops decodifiche solo i messaggi taggati.",
-      "decodeUnmarked": "Decodificare i messaggi non contrassegnati",
-      "decodeUnmarkedHint": "Decodifico dell'offerta quando un messaggio ha due o più maiuscole che sono lettere della parola di oggi.",
       "burnDate": "Elimina tutte le parole dopo (data UTC)",
       "burnDateHint": "Dopo questo giorno, ogni parola e opzione SARNEG viene cancellata automaticamente.",
       "burnDateClear": "Data chiara del consumo",
@@ -10414,10 +10419,7 @@
     "forgetConfirm": "Pulire la parola in codice, le parole datate, il punto SARDOT, la sfida del giorno e le opzioni su questo computer?",
     "forgetDone": "SARNEG dati cancellati",
     "compose": {
-      "title": "Codice con SARNEG",
-      "plain": "Messaggio semplice (con numeri)",
       "preview": "Esce come",
-      "putInMessage": "Metti nel messaggio",
       "addPosition": "Aggiungi la mia posizione",
       "addSardot": "Aggiungere SARDOT dalla mia posizione",
       "needWord": "Impostare una parola in codice in App → SARNEG prima",
@@ -10426,6 +10428,14 @@
       "openSettings": "Apri le impostazioni di SARNEG"
     },
     "forgetFailed": "Impossito cancellare i dati SARNEG memorizzati — riprovare",
-    "storageFailed": "Impossito salvare i dati di SARNEG — riprovare"
+    "storageFailed": "Impossito salvare i dati di SARNEG — riprovare",
+    "composeEnabled": {
+      "label": "Mostra il codice SARNEG in chat",
+      "hint": "Aggiunge un # toggle al compositore di chat. Mentre è attivo, le cifre sono codificate con la tua parola in codice mentre invii. La decodifica dei messaggi in arrivo rimane disponibile anche quando questo è spento."
+    },
+    "incidentAutoDecode": {
+      "label": "Comando incidente: il decodifico automatico ha ricevuto SARNEG",
+      "hint": "Espande il testo decodificato automaticamente per i messaggi taggati e probabili SARNEG invece di attendere un tocco. Utile in un post di comando incidente; le posizioni decodicate rimangono visibili fino a nasconderle."
+    }
   }
 }

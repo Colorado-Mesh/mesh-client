@@ -1080,7 +1080,14 @@
     "sarnegNoWord": "Kod kelimesi seti yok — açık SARNEG ayarları",
     "sarnegLicensedDisabled": "Lisanslı amatör moddayken SARNEG devre dışı",
     "sarnegOpenMap": "Haritada kod çözdildi pozisyon açın",
-    "sarnegCopyCoords": "Kopya koordinatları"
+    "sarnegCopyCoords": "Kopya koordinatları",
+    "sarnegModeOn": "SARNEG kodlaması kapatın",
+    "sarnegModeBadge": "SARNEG",
+    "sarnegPreviewEmpty": "Kodlı sürümü önizleme için bir mesaj yazın",
+    "sarnegNothingToEncode": "Henüz kodayacak bir şey yok — SARNEG sadece harfler için rakamları değiştirir",
+    "sarnegEncodeFailed": "SARNEG ile kod alayı değil - kod kelimesini kontrol edin ve tekrar deneyin",
+    "sarnegDecodedBadge": "SARNEG",
+    "sarnegEncodedSummary": "{{count}}/a.d. ~ kod kodlandı — kelimeler okunabilir"
   },
   "chatPayload": {
     "mention": "{{label}}'dan bahsedin",
@@ -10377,8 +10384,6 @@
       "keepGridZoneInClearHint": "Önde gelen bölgeyi (örneğin 17S) kodlanmamış bırakın, böylece dinleyiciler kelimenizin ücretsiz harflerini alamazlar.",
       "sendWithoutTag": "[SARNEG] etiketi olmadan gönderin",
       "sendWithoutTagHint": "Ekip arkadaşları, işaretsiz mesajların Decode'a olanak sağlaması gerekir. NOTORYX Ops sadece etiketli mesajları çöze.",
-      "decodeUnmarked": "İşaretsiz mesajların şifre çözülmesi",
-      "decodeUnmarkedHint": "Teklif, bir mesajın bugünün sözünün mektupları olan iki veya daha fazla sermayesi olduğunda çözün.",
       "burnDate": "Tüm kelimeleri sonra silin (UTC tarihi)",
       "burnDateHint": "Bu günden sonra her kelime ve SARNEG seçeneği otomatik olarak silin.",
       "burnDateClear": "Berrak yanığı tarihi",
@@ -10414,10 +10419,7 @@
     "forgetConfirm": "Kod kelimesini, tarihli kelimeleri, SARDOT noktası, gün mücadeleni ve bu bilgisayardaki seçenekleri silin?",
     "forgetDone": "SARNEG verileri silin",
     "compose": {
-      "title": "SARNEG ile kod",
-      "plain": "Düz mesaj (sayılarla)",
       "preview": "Dışarı çıkıyor gibi",
-      "putInMessage": "Mesaj koyun",
       "addPosition": "Benim pozisyonumu ekleyin",
       "addSardot": "Benim pozisyonumdan SARDOT ekleyin",
       "needWord": "Uygulamada kod kelimesi ayarlayın → Önce SARNEG",
@@ -10426,6 +10428,14 @@
       "openSettings": "SARNEG ayarlarını açın"
     },
     "forgetFailed": "Depolanan SARNEG verilerini silemedi - tekrar deneyin",
-    "storageFailed": "SARNEG verilerini kaydedemedi — tekrar deneyin"
+    "storageFailed": "SARNEG verilerini kaydedemedi — tekrar deneyin",
+    "composeEnabled": {
+      "label": "Sohbette SARNEG kod gösterir",
+      "hint": "Sohbet bestecisine bir # geçişi ekler. Üzerindeyken, rakamları gönderdiğiniz gibi kod kelimesinize kod kod koda sokun. Gelen mesajların çözülmesi, bu kapalı olsa bile kullanılabilir kalır."
+    },
+    "incidentAutoDecode": {
+      "label": "Olay Komutanlığı: otomatik kodlu SARNEG alındı",
+      "hint": "Tagged ve muhtemelen bir musluk beklemek yerine etiketlenmiş sARNEG mesajları için kod kodlu metni otomatik olarak genişletin. Bir olay komuta yazıda yararlı; çözültilmiş pozisyonlar, onları gizleyene kadar görünür kalır."
+    }
   }
 }

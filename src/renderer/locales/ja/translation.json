@@ -1080,7 +1080,14 @@
     "sarnegNoWord": "コードワードセットなし — SARNEG設定を開く",
     "sarnegLicensedDisabled": "SARNEGはライセンス済みのアマチュアモードがオンの間、無効になっています",
     "sarnegOpenMap": "地図上で解解解された位置",
-    "sarnegCopyCoords": "座標をコピー"
+    "sarnegCopyCoords": "座標をコピー",
+    "sarnegModeOn": "SARNEGエンコーディングをオフにしてください",
+    "sarnegModeBadge": "SARNEG",
+    "sarnegPreviewEmpty": "エンコードされたバージョンをプレビューするためにメッセージを入力してください",
+    "sarnegNothingToEncode": "まだエンコードするものは何もありません — SARNEGは数字を文字と交換するだけです",
+    "sarnegEncodeFailed": "SARNEGでエンコードできなかったので、コードワードを確認して再挑戦してみてください",
+    "sarnegDecodedBadge": "SARNEG",
+    "sarnegEncodedSummary": "{{count}} 文字のエンコード — 単語は読みやすいまま"
   },
   "chatPayload": {
     "mention": "{{label}} について言及してください",
@@ -10375,8 +10382,6 @@
       "keepGridZoneInClearHint": "リーディングゾーン(たとえば17S)をコード解除して、リスナーがあなたの単語の自由な文字を取得できないようにしてください。",
       "sendWithoutTag": "[SARNEG]タグなしで送信",
       "sendWithoutTagHint": "チームメートは、マークなしのメッセージをデコードで有効にする必要があります。NOトローX Opsはタグ付けされたメッセージのみをデコードしてした。",
-      "decodeUnmarked": "マークされていないメッセージをデコード",
-      "decodeUnmarkedHint": "メッセージに今日の単語の文字である2つ以上の文字がある場合、デコードを提供。",
       "burnDate": "すべての単語をUTC日付後に削除してください",
       "burnDateHint": "この日以降、すべての単語とSARNEGのオプションが自動的に消去されます。",
       "burnDateClear": "明確な火傷日",
@@ -10412,10 +10417,7 @@
     "forgetConfirm": "このコンピュータで、コードワード、日付付き単語、SARDOTポイント、デイチャレンジ、オプションをワイプしますか?",
     "forgetDone": "SARNEGのデータが消去された",
     "compose": {
-      "title": "SARNEGでエンコード",
-      "plain": "プレーンメッセージ(数字付き)",
       "preview": "のように外に出る",
-      "putInMessage": "メッセージを入れて",
       "addPosition": "私の立場を追加してください",
       "addSardot": "私のポジションからSARDOTを追加してください",
       "needWord": "アプリでコードワードを設定する → SARNEG を最初に設定する",
@@ -10424,6 +10426,14 @@
       "openSettings": "SARNEGの設定を開く"
     },
     "forgetFailed": "SARNEGの保存されたデータを消去できなかった――もう一度試してみてください",
-    "storageFailed": "SARNEGのデータを保存できなかった――もう一度試してみてください"
+    "storageFailed": "SARNEGのデータを保存できなかった――もう一度試してみてください",
+    "composeEnabled": {
+      "label": "SARNEGのエンコードをチャットで表示",
+      "hint": "チャットコンポーザーに#ト句を追加します。送信している間、桁は送信時にコードワードでエンコードされます。受信メッセージをデコードすることは、オフのときでも利用可能です。"
+    },
+    "incidentAutoDecode": {
+      "label": "インシデントコマンド:自動コードがSARNEGを受信",
+      "hint": "タグ付きの、およびおそらくSARNEGのメッセージをタップするのを待つのではなく、自動的にデコードされたテキストを展開します。インシデントのコマンドポストで便利な。デコードされた位置は、非表示になるまでそのまま表示されます。"
+    }
   }
 }

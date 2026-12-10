@@ -32,15 +32,21 @@ function splitMgrsZonePrefix(plain: string): { prefix: string; rest: string } | 
   };
 }
 
-function encodeChar(ch: string, word: string): string {
-  if (PASS_THROUGH.has(ch)) return ch;
+interface EncodedChar {
+  ch: string;
+  /** True when this character replaced a digit with a code-word letter. */
+  encoded: boolean;
+}
+
+function encodeCharWithFlag(ch: string, word: string): EncodedChar {
+  if (PASS_THROUGH.has(ch)) return { ch, encoded: false };
   if (/^\d$/.test(ch)) {
-    return digitToLetter(word, Number(ch));
+    return { ch: digitToLetter(word, Number(ch)), encoded: true };
   }
   if (/^[A-Za-z]$/.test(ch)) {
-    return ch.toLowerCase();
+    return { ch: ch.toLowerCase(), encoded: false };
   }
-  return ch;
+  return { ch, encoded: false };
 }
 
 function decodeChar(ch: string, word: string): string {
@@ -57,7 +63,48 @@ function decodeChar(ch: string, word: string): string {
   return ch;
 }
 
-function encodeBody(plain: string, word: string, keepGridZoneInClear: boolean): string {
+export interface SarnegEncodedSegment {
+  text: string;
+  /** True when this segment replaced digits with code-word letters. */
+  encoded: boolean;
+}
+
+function pushSegment(out: SarnegEncodedSegment[], text: string, encoded: boolean): void {
+  if (text === '') return;
+  const last = out.at(-1);
+  if (last?.encoded === encoded) last.text += text;
+  else out.push({ text, encoded });
+}
+
+/**
+ * `@[Display Name]` tokens are structural chat mentions (replies/tapbacks). SARNEG must pass them
+ * through unchanged so the name keeps its original case and the recipient can still resolve it.
+ * Unclosed `@[` is left as ordinary text.
+ */
+interface MentionRun {
+  text: string;
+  mention: boolean;
+}
+
+function splitMentionRuns(text: string): MentionRun[] {
+  const out: MentionRun[] = [];
+  const re = /@\[[^\]]*\]/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    if (match.index > last) out.push({ text: text.slice(last, match.index), mention: false });
+    out.push({ text: match[0], mention: true });
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last), mention: false });
+  return out;
+}
+
+function encodeBodySegments(
+  plain: string,
+  word: string,
+  keepGridZoneInClear: boolean,
+): SarnegEncodedSegment[] {
   let rest = plain;
   let prefix = '';
   if (keepGridZoneInClear) {
@@ -67,11 +114,19 @@ function encodeBody(plain: string, word: string, keepGridZoneInClear: boolean): 
       rest = split.rest;
     }
   }
-  let out = prefix;
-  for (const ch of rest) {
-    out += encodeChar(ch, word);
+  const segments: SarnegEncodedSegment[] = [];
+  pushSegment(segments, prefix, false);
+  for (const run of splitMentionRuns(rest)) {
+    if (run.mention) {
+      pushSegment(segments, run.text, false);
+      continue;
+    }
+    for (const ch of run.text) {
+      const encoded = encodeCharWithFlag(ch, word);
+      pushSegment(segments, encoded.ch, encoded.encoded);
+    }
   }
-  return out;
+  return segments;
 }
 
 /**
@@ -110,14 +165,31 @@ export function stripSarnegTag(text: string): { tagged: boolean; body: string } 
   return { tagged: true, body: extractMixedTaggedBody(text, idx) };
 }
 
-export function encodeSarneg(plain: string, opts: EncodeOptions): string {
+export interface SarnegPreview {
+  /** Full wire text, including the `[SARNEG] ` tag unless `includeTag` is false. */
+  wire: string;
+  /** Body segments for display; `encoded` marks digits replaced with code-word letters. */
+  segments: SarnegEncodedSegment[];
+  includeTag: boolean;
+}
+
+/**
+ * Encode for display: same wire text as `encodeSarneg`, plus segments so the composer can
+ * highlight only the digits that were substituted.
+ */
+export function encodeSarnegPreview(plain: string, opts: EncodeOptions): SarnegPreview {
   const validated = validateSarnegWord(opts.word);
   if (!validated.ok) {
-    throw new Error(`encodeSarneg: invalid word (${validated.reason})`);
+    throw new Error(`encodeSarnegPreview: invalid word (${validated.reason})`);
   }
   const includeTag = opts.includeTag !== false;
-  const body = encodeBody(plain, validated.word, opts.keepGridZoneInClear === true);
-  return includeTag ? `${SARNEG_TAG} ${body}` : body;
+  const segments = encodeBodySegments(plain, validated.word, opts.keepGridZoneInClear === true);
+  const body = segments.map((segment) => segment.text).join('');
+  return { wire: includeTag ? `${SARNEG_TAG} ${body}` : body, segments, includeTag };
+}
+
+export function encodeSarneg(plain: string, opts: EncodeOptions): string {
+  return encodeSarnegPreview(plain, opts).wire;
 }
 
 export function decodeSarneg(wire: string, word: string): string {
@@ -127,26 +199,38 @@ export function decodeSarneg(wire: string, word: string): string {
   }
   const { body } = stripSarnegTag(wire);
   let out = '';
-  for (const ch of body) {
-    out += decodeChar(ch, validated.word);
+  for (const run of splitMentionRuns(body)) {
+    if (run.mention) {
+      out += run.text;
+      continue;
+    }
+    for (const ch of run.text) {
+      out += decodeChar(ch, validated.word);
+    }
   }
   return out;
 }
 
 /**
  * Unmarked heuristic: two or more consecutive A–Z that are all letters of that day's word.
+ * Mention labels are skipped: their capitals are names, not coded digits.
  */
 export function looksLikeUnmarkedSarneg(body: string, word: string): boolean {
   const validated = validateSarnegWord(word);
   if (!validated.ok) return false;
+  // Encoded digits are the only uppercase letters in a SARNEG body; bail out cheaply.
+  if (!/[A-Z]/.test(body)) return false;
   const letters = new Set(validated.word.split(''));
-  let run = 0;
-  for (const ch of body) {
-    if (/^[A-Z]$/.test(ch) && letters.has(ch)) {
-      run += 1;
-      if (run >= 2) return true;
-    } else {
-      run = 0;
+  for (const run of splitMentionRuns(body)) {
+    if (run.mention) continue;
+    let streak = 0;
+    for (const ch of run.text) {
+      if (/^[A-Z]$/.test(ch) && letters.has(ch)) {
+        streak += 1;
+        if (streak >= 2) return true;
+      } else {
+        streak = 0;
+      }
     }
   }
   return false;

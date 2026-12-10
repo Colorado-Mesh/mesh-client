@@ -1080,7 +1080,14 @@
     "sarnegNoWord": "코드 단어 집합 없음 — SARNEG 설정 열기",
     "sarnegLicensedDisabled": "SARNEG는 라이센스 아마추어 모드가 켜져있는 동안 비활성화됩니다.",
     "sarnegOpenMap": "지도에서 디코딩된 위치 열기",
-    "sarnegCopyCoords": "좌표 복사"
+    "sarnegCopyCoords": "좌표 복사",
+    "sarnegModeOn": "SARNEG 인코딩 끄기",
+    "sarnegModeBadge": "SARNEG는",
+    "sarnegPreviewEmpty": "인코딩된 버전을 미리 보기 위한 메시지를 입력",
+    "sarnegNothingToEncode": "아직 인코딩 할 것이 없습니다. SARNEG는 문자로만 숫자를 바꿉니다.",
+    "sarnegEncodeFailed": "SARNEG로 인코딩할 수 없습니다. 코드 단어를 확인하고 다시 시도하십시오.",
+    "sarnegDecodedBadge": "SARNEG는",
+    "sarnegEncodedSummary": "{{count}}/_digts encoded — words stay readable (암호로 인코딩된 숫자 —"
   },
   "chatPayload": {
     "mention": "{{label}}을(를) 언급하세요",
@@ -10377,8 +10384,6 @@
       "keepGridZoneInClearHint": "주요 영역(예: 17S)을 코딩 해제하여 청취자가 단어의 무료 문자를 얻지 않도록 합니다.",
       "sendWithoutTag": "[SARNEG] 태그 없이 보내기",
       "sendWithoutTagHint": "팀 동료는 표시되지 않은 메시지를 디코딩해야 합니다. NOTORYX Ops는 태그된 메시지만 디코딩합니다.",
-      "decodeUnmarked": "표시되지 않은 메시지 디코딩",
-      "decodeUnmarkedHint": "메시지에 오늘 단어의 문자 인 두 개 이상의 대문자가있을 때 디코드를 제공합니다.",
       "burnDate": "(UTC 날짜) 이후 모든 단어 삭제",
       "burnDateHint": "이 날이 지나면 모든 단어와 SARNEG 옵션이 자동으로 지워집니다.",
       "burnDateClear": "명확한 화상 날짜",
@@ -10414,10 +10419,7 @@
     "forgetConfirm": "이 컴퓨터에서 코드 단어, 날짜 단어, SARDOT 포인트, 데이 챌린지 및 옵션을 닦습니까?",
     "forgetDone": "SARNEG 데이터 전멸",
     "compose": {
-      "title": "SARNEG로 인코딩",
-      "plain": "일반 메시지(숫자 포함)",
       "preview": "Goes 아웃 as",
-      "putInMessage": "메시지에 넣기",
       "addPosition": "내 위치 추가",
       "addSardot": "내 위치에서 SARDOT 추가",
       "needWord": "앱에서 코드 단어 설정 → SARNEG 먼저",
@@ -10426,6 +10428,14 @@
       "openSettings": "SARNEG 설정 열기"
     },
     "forgetFailed": "저장된 SARNEG 데이터를 닦을 수 없습니다. 다시 시도하십시오.",
-    "storageFailed": "SARNEG 데이터를 저장할 수 없습니다. 다시 시도하십시오."
+    "storageFailed": "SARNEG 데이터를 저장할 수 없습니다. 다시 시도하십시오.",
+    "composeEnabled": {
+      "label": "채팅에서 SARNEG 인코딩 표시",
+      "hint": "채팅 작곡가에 # 토글을 추가합니다. 켜져 있는 동안 숫자는 보낼 때 코드 단어로 인코딩됩니다. 수신 메시지를 디코딩하는 것은 꺼져 있어도 사용할 수 있습니다."
+    },
+    "incidentAutoDecode": {
+      "label": "사건 명령: 자동 디코딩 수신 SARNEG",
+      "hint": "탭을 기다리는 대신 태그가 지정되고 SARNEG 메시지에 대해 디코딩된 텍스트를 자동으로 확장합니다. 사고 명령 게시물에서 유용합니다. 디코딩된 위치는 숨길 때까지 계속 표시됩니다."
+    }
   }
 }

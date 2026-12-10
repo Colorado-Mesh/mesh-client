@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   decodeSarneg,
   encodeSarneg,
+  encodeSarnegPreview,
   looksLikeUnmarkedSarneg,
   resolveWordForTimestamp,
   SARNEG_TAG,
@@ -11,6 +12,60 @@ import {
 } from './codec';
 
 const WORD = 'BLACKHORSE';
+
+describe('encodeSarnegPreview', () => {
+  it('returns wire text plus segments marking only substituted digits', () => {
+    const preview = encodeSarnegPreview('17S 4823', { word: WORD });
+    expect(preview.wire).toBe(`${SARNEG_TAG} LRs KSAC`);
+    expect(preview.includeTag).toBe(true);
+    expect(preview.segments).toEqual([
+      { text: 'LR', encoded: true },
+      { text: 's ', encoded: false },
+      { text: 'KSAC', encoded: true },
+    ]);
+  });
+
+  it('treats a kept MGRS prefix as cleartext segments', () => {
+    const preview = encodeSarnegPreview('17S 4823', {
+      word: WORD,
+      keepGridZoneInClear: true,
+    });
+    expect(preview.wire).toBe(`${SARNEG_TAG} 17s KSAC`);
+    expect(preview.segments).toEqual([
+      { text: '17s ', encoded: false },
+      { text: 'KSAC', encoded: true },
+    ]);
+  });
+
+  it('returns no encoded segments when the draft has no digits', () => {
+    const preview = encodeSarnegPreview('hello there', { word: WORD, includeTag: false });
+    expect(preview.wire).toBe('hello there');
+    expect(preview.segments.every((segment) => !segment.encoded)).toBe(true);
+  });
+});
+
+describe('sarneg mention pass-through', () => {
+  it('leaves @[Display Name] tokens untouched, including digits and case', () => {
+    expect(encodeSarneg('@[W0RM T-M9] grid 17S', { word: WORD })).toBe(
+      `${SARNEG_TAG} @[W0RM T-M9] grid LRs`,
+    );
+  });
+
+  it('decodes the body but not capitals inside a mention label', () => {
+    expect(decodeSarneg(`${SARNEG_TAG} @[W0RM T-M9] grid LRs`, WORD)).toBe('@[W0RM T-M9] grid 17s');
+  });
+
+  it('ignores mention capitals for the unmarked heuristic', () => {
+    expect(looksLikeUnmarkedSarneg('@[WORM] hello', WORD)).toBe(false);
+    expect(looksLikeUnmarkedSarneg('@[WORM] LRs', WORD)).toBe(true);
+  });
+
+  it('does not mark mention characters as encoded in the preview', () => {
+    const preview = encodeSarnegPreview('@[W0RM T-M9] 17S', { word: WORD });
+    expect(preview.segments[0]).toEqual({ text: '@[W0RM T-M9] ', encoded: false });
+    expect(preview.segments.some((segment) => segment.encoded)).toBe(true);
+  });
+});
 
 describe('sarneg codec golden vectors', () => {
   it('encodes grid 17S 4823 with tag', () => {

@@ -45,11 +45,19 @@ async function clearSarnegShareClipboardIfMatch(): Promise<void> {
 export interface SarnegSettingsSectionProps {
   isLicensed: boolean;
   resolveShareLocation?: () => Promise<{ lat: number; lon: number } | null>;
+  composeEnabled: boolean;
+  onComposeEnabledChange: (enabled: boolean) => void;
+  incidentAutoDecode: boolean;
+  onIncidentAutoDecodeChange: (enabled: boolean) => void;
 }
 
 export function SarnegSettingsSection({
   isLicensed,
   resolveShareLocation,
+  composeEnabled,
+  onComposeEnabledChange,
+  incidentAutoDecode,
+  onIncidentAutoDecodeChange,
 }: SarnegSettingsSectionProps) {
   const { t } = useTranslation();
   const { addToast } = useToast();
@@ -60,7 +68,6 @@ export function SarnegSettingsSection({
   const burnDate = useSarnegStore((s) => s.burnDate);
   const keepGridZoneInClear = useSarnegStore((s) => s.keepGridZoneInClear);
   const sendWithoutTag = useSarnegStore((s) => s.sendWithoutTag);
-  const decodeUnmarked = useSarnegStore((s) => s.decodeUnmarked);
   const sardotOrigin = useSarnegStore((s) => s.sardotOrigin);
   const dayNumber = useSarnegStore((s) => s.dayNumber);
   const dayLetter = useSarnegStore((s) => s.dayLetter);
@@ -192,6 +199,50 @@ export function SarnegSettingsSection({
             {t('sarneg.licensedDisabled')}
           </p>
         ) : null}
+
+        <div data-setting-anchor="app.sarneg.compose" className="space-y-1">
+          <div className="flex items-center gap-3">
+            <input
+              type="checkbox"
+              id={`${idBase}-composeEnabled`}
+              checked={composeEnabled}
+              aria-label={t('sarneg.composeEnabled.label')}
+              className="accent-brand-green h-4 w-4 rounded"
+              onChange={(e) => {
+                onComposeEnabledChange(e.target.checked);
+              }}
+            />
+            <label
+              htmlFor={`${idBase}-composeEnabled`}
+              className="text-ink-300 cursor-pointer text-sm"
+            >
+              {t('sarneg.composeEnabled.label')}
+            </label>
+          </div>
+          <p className="text-muted pl-7 text-xs">{t('sarneg.composeEnabled.hint')}</p>
+        </div>
+
+        <div data-setting-anchor="app.sarneg.incidentAutoDecode" className="space-y-1">
+          <div className="flex items-center gap-3">
+            <input
+              type="checkbox"
+              id={`${idBase}-incidentAutoDecode`}
+              checked={incidentAutoDecode}
+              aria-label={t('sarneg.incidentAutoDecode.label')}
+              className="accent-brand-green h-4 w-4 rounded"
+              onChange={(e) => {
+                onIncidentAutoDecodeChange(e.target.checked);
+              }}
+            />
+            <label
+              htmlFor={`${idBase}-incidentAutoDecode`}
+              className="text-ink-300 cursor-pointer text-sm"
+            >
+              {t('sarneg.incidentAutoDecode.label')}
+            </label>
+          </div>
+          <p className="text-muted pl-7 text-xs">{t('sarneg.incidentAutoDecode.hint')}</p>
+        </div>
 
         <div data-setting-anchor="app.sarneg.word" className="space-y-2">
           <label htmlFor={`${idBase}-word`} className="text-ink-300 text-sm">
@@ -486,28 +537,6 @@ export function SarnegSettingsSection({
               </label>
             </div>
             <p className="text-muted pl-7 text-xs">{t('sarneg.options.sendWithoutTagHint')}</p>
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                id={`${idBase}-decodeUnmarked`}
-                checked={decodeUnmarked}
-                disabled={disabled}
-                aria-label={t('sarneg.options.decodeUnmarked')}
-                className="accent-brand-green h-4 w-4 rounded"
-                onChange={(e) => {
-                  void setOptions({ decodeUnmarked: e.target.checked });
-                }}
-              />
-              <label
-                htmlFor={`${idBase}-decodeUnmarked`}
-                className="text-ink-300 cursor-pointer text-sm"
-              >
-                {t('sarneg.options.decodeUnmarked')}
-              </label>
-            </div>
-            <p className="text-muted pl-7 text-xs">{t('sarneg.options.decodeUnmarkedHint')}</p>
           </div>
           <label htmlFor={`${idBase}-burn`} className="text-ink-300 text-sm">
             {t('sarneg.options.burnDate')}

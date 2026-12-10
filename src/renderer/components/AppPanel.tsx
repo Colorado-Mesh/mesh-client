@@ -260,6 +260,8 @@ interface AppSettings {
   meshcorePathHashMode: 0 | 1 | 2;
   rrcUnreadAllRoomMessages: boolean;
   mecpComposeEnabled: boolean;
+  sarnegComposeEnabled: boolean;
+  sarnegIncidentAutoDecode: boolean;
   nodeSilenceAlertMinutes: number | null;
   nodeBatteryLowThreshold: number;
   notifyOnLinkDown: boolean;
@@ -2025,7 +2027,18 @@ function AppPanel({
           </div>
         </div>
       </details>
-      <SarnegSettingsSection isLicensed={isLicensed} resolveShareLocation={resolveShareLocation} />
+      <SarnegSettingsSection
+        isLicensed={isLicensed}
+        resolveShareLocation={resolveShareLocation}
+        composeEnabled={settings.sarnegComposeEnabled}
+        onComposeEnabledChange={(enabled) => {
+          updateSetting('sarnegComposeEnabled', enabled);
+        }}
+        incidentAutoDecode={settings.sarnegIncidentAutoDecode}
+        onIncidentAutoDecodeChange={(enabled) => {
+          updateSetting('sarnegIncidentAutoDecode', enabled);
+        }}
+      />
       <SettingsCollapsible title={t('meshProfiles.sectionTitle')}>
         <MeshProfilesSection />
       </SettingsCollapsible>

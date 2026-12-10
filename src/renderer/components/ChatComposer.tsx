@@ -27,8 +27,9 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import { SarnegComposeModal } from '@/renderer/components/sarneg/SarnegComposeModal';
+import { buttonClassName } from '@/renderer/components/ui/Button';
 import { useFloodScopeOverride } from '@/renderer/hooks/useFloodScopeOverride';
+import { useSarnegComposeEnabled } from '@/renderer/hooks/useSarnegAppSettings';
 import { BUNDLED_EMOJI_DATA_SOURCE } from '@/renderer/lib/bundledEmojiData';
 import {
   isElementOnScreen,
@@ -50,6 +51,8 @@ import {
   subscribeRoomMacroTextApply,
   takePendingRoomMacroTextApplyIfMatch,
 } from '@/renderer/lib/roomMacros';
+import { encodeSarneg, encodeSarnegPreview } from '@/renderer/lib/sarneg/codec';
+import { formatSardotPlain } from '@/renderer/lib/sarneg/sardot';
 import type { ChatMessage, ConnectionType, MeshNode, MeshProtocol } from '@/renderer/lib/types';
 import {
   isChatMacroSlotEmpty,
@@ -380,12 +383,28 @@ export function ChatComposer({
   );
 
   const [input, setInput] = useState('');
-  const [sarnegComposeOpen, setSarnegComposeOpen] = useState(false);
+  const sarnegComposeEnabled = useSarnegComposeEnabled();
+  const [sarnegMode, setSarnegMode] = useState(false);
   const sarnegHydrated = useSarnegStore((s) => s.hydrated);
   const sarnegHydrate = useSarnegStore((s) => s.hydrate);
+  const sarnegWord = useSarnegStore((s) => s.wordForNow());
+  const sarnegKeepGridZoneInClear = useSarnegStore((s) => s.keepGridZoneInClear);
+  const sarnegSendWithoutTag = useSarnegStore((s) => s.sendWithoutTag);
+  const sarnegSardotOrigin = useSarnegStore((s) => s.sardotOrigin);
   useEffect(() => {
     if (!sarnegHydrated) void sarnegHydrate();
   }, [sarnegHydrate, sarnegHydrated]);
+  // Leaving the chat (or losing the word / setting) must never keep encoding silently.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset encode mode on chat change
+    setSarnegMode(false);
+  }, [viewKey, protocol]);
+  useEffect(() => {
+    if (!sarnegComposeEnabled || sarnegLicensedBlocked || !sarnegWord) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset mode when it becomes unusable
+      setSarnegMode(false);
+    }
+  }, [sarnegComposeEnabled, sarnegLicensedBlocked, sarnegWord]);
   const scopeKey = floodScopeStorageKey === undefined ? viewKey : floodScopeStorageKey;
   const floodScopeOverride = useFloodScopeOverride(
     protocol,
@@ -573,9 +592,30 @@ export function ChatComposer({
 
   const suppressLimits = shouldSuppressLimits?.(input) ?? false;
 
+  const sarnegTrimmedDraft = input.trim();
+  const sarnegPreview = useMemo(() => {
+    if (!sarnegMode || !sarnegWord || sarnegTrimmedDraft === '') return null;
+    try {
+      return encodeSarnegPreview(sarnegTrimmedDraft, {
+        word: sarnegWord,
+        includeTag: !sarnegSendWithoutTag,
+        keepGridZoneInClear: sarnegKeepGridZoneInClear,
+      });
+    } catch (e: unknown) {
+      console.debug('[ChatComposer] SARNEG preview failed: ' + errLikeToLogString(e));
+      return null;
+    }
+  }, [sarnegKeepGridZoneInClear, sarnegMode, sarnegSendWithoutTag, sarnegTrimmedDraft, sarnegWord]);
+  const sarnegWireDraft = sarnegPreview?.wire ?? input;
+  const sarnegEncodedChars =
+    sarnegPreview?.segments.reduce(
+      (total, segment) => total + (segment.encoded ? segment.text.length : 0),
+      0,
+    ) ?? 0;
+
   const limitStatus = useMemo(
     () =>
-      computeComposerLimitStatus(input, protocol, {
+      computeComposerLimitStatus(sarnegWireDraft, protocol, {
         payloadLimitOverride: payloadLimit,
         composerContext,
         senderDisplayName,
@@ -586,7 +626,7 @@ export function ChatComposer({
         suppressLimits,
       }),
     [
-      input,
+      sarnegWireDraft,
       protocol,
       payloadLimit,
       composerContext,
@@ -617,12 +657,12 @@ export function ChatComposer({
   const inputChunks = useMemo(
     () =>
       splitChatMessage(
-        input.trim(),
+        sarnegWireDraft.trim(),
         protocol,
         limitStatus.singleMessageLimit,
         wireOverheadFirstChunk,
       ),
-    [input, protocol, limitStatus.singleMessageLimit, wireOverheadFirstChunk],
+    [sarnegWireDraft, protocol, limitStatus.singleMessageLimit, wireOverheadFirstChunk],
   );
 
   const emptyMentionNodes = useMemo(() => new Map<number, MeshNode>(), []);
@@ -929,7 +969,29 @@ export function ChatComposer({
     const interceptOutcome = await runInterceptedSend(trimmedSend);
     if (interceptOutcome !== 'declined') return;
 
-    const textsToSend = splitDraft(trimmedSend);
+    let wireSend = trimmedSend;
+    if (sarnegMode && !trimmedSend.startsWith('/')) {
+      await useSarnegStore.getState().refreshSarnegUtcDay();
+      const sarneg = useSarnegStore.getState();
+      const word = sarneg.wordForNow();
+      if (!word) {
+        reportSendError(t('chatPanel.sarnegNoWord'));
+        return;
+      }
+      try {
+        wireSend = encodeSarneg(trimmedSend, {
+          word,
+          includeTag: !sarneg.sendWithoutTag,
+          keepGridZoneInClear: sarneg.keepGridZoneInClear,
+        });
+      } catch (err: unknown) {
+        console.warn('mcL1599 [ChatComposer] SARNEG encode failed ' + errLikeToLogString(err));
+        reportSendError(t('chatPanel.sarnegEncodeFailed'));
+        return;
+      }
+    }
+
+    const textsToSend = splitDraft(wireSend);
     if (!textsToSend) return;
 
     if (replyTo && protocol === 'meshtastic' && (replyKey == null || replyKey === 0)) {
@@ -981,6 +1043,7 @@ export function ChatComposer({
     t,
     variant,
     viewKey,
+    sarnegMode,
     wireOverheadFirstChunk,
     meshcoreOpenWireCompat,
     tracksSendCadence,
@@ -1043,6 +1106,7 @@ export function ChatComposer({
       protocol,
       queueOutboxProp,
       replyKey,
+      setScheduleDialogOpen,
       viewKey,
     ],
   );
@@ -1193,7 +1257,7 @@ export function ChatComposer({
 
   const closeScheduleDialog = useCallback(() => {
     setScheduleDialogOpen(false);
-  }, []);
+  }, [setScheduleDialogOpen]);
 
   const sendGifWire = useCallback(
     async (wireText: string) => {
@@ -1370,6 +1434,45 @@ export function ChatComposer({
     tracksSendCadence,
     viewKey,
   ]);
+
+  const appendSarnegLine = useCallback((line: string) => {
+    setInput((prev) => {
+      const trimmed = prev.trim();
+      return trimmed ? `${trimmed}\n${line}` : line;
+    });
+  }, []);
+
+  const insertSarnegPosition = useCallback(() => {
+    if (!resolveShareLocation) return;
+    void resolveShareLocation()
+      .then((pos) => {
+        if (!pos) {
+          addToast(t('sarneg.compose.needPosition'), 'warning');
+          return;
+        }
+        appendSarnegLine(`${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)}`);
+      })
+      .catch((err: unknown) => {
+        console.debug('[ChatComposer] SARNEG position catch ' + errLikeToLogString(err));
+        addToast(t('sarneg.compose.needPosition'), 'warning');
+      });
+  }, [addToast, appendSarnegLine, resolveShareLocation, t]);
+
+  const insertSarnegSardot = useCallback(() => {
+    if (!resolveShareLocation || !sarnegSardotOrigin) return;
+    void resolveShareLocation()
+      .then((pos) => {
+        if (!pos) {
+          addToast(t('sarneg.compose.needPosition'), 'warning');
+          return;
+        }
+        appendSarnegLine(formatSardotPlain(sarnegSardotOrigin, pos));
+      })
+      .catch((err: unknown) => {
+        console.debug('[ChatComposer] SARNEG SARDOT catch ' + errLikeToLogString(err));
+        addToast(t('sarneg.compose.needPosition'), 'warning');
+      });
+  }, [addToast, appendSarnegLine, resolveShareLocation, sarnegSardotOrigin, t]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -1600,6 +1703,11 @@ export function ChatComposer({
       ? 'border-brand-green/35 bg-brand-green/12 text-bright-green'
       : 'border-secondary-dark bg-sidebar-active-bg text-muted hover:text-ink-200'
   }`;
+  const sarnegButtonClass = `flex h-[2.625rem] min-w-[2.625rem] shrink-0 items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+    sarnegMode
+      ? 'border-brand-green bg-brand-green text-app-bg hover:bg-brand-green/90'
+      : 'border-brand-green/45 bg-brand-green/10 text-bright-green hover:bg-brand-green/20'
+  }`;
 
   const showMeshcoreGifButton =
     protocol === 'meshcore' && meshcoreOpenWireCompat && variant === 'chat';
@@ -1741,6 +1849,86 @@ export function ChatComposer({
         </span>
       )}
 
+      {sarnegMode ? (
+        <div className="border-brand-green/30 bg-brand-green/5 mb-2 rounded-lg border px-3 py-2">
+          <div className="mb-1 flex flex-wrap items-center gap-2">
+            <span className="text-bright-green text-2xs font-semibold">
+              {t('chatPanel.sarnegModeBadge')}
+            </span>
+            <span className="text-muted text-2xs">{t('sarneg.compose.preview')}</span>
+          </div>
+          {!sarnegWord ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-2xs text-orange-200">{t('sarneg.compose.needWord')}</p>
+              <button
+                type="button"
+                className="text-bright-green text-2xs underline underline-offset-2"
+                aria-label={t('sarneg.compose.openSettings')}
+                onClick={() => {
+                  requestOpenSetting({ slot: 'App', id: 'app.sarneg.word' });
+                }}
+              >
+                {t('sarneg.compose.openSettings')}
+              </button>
+            </div>
+          ) : sarnegPreview == null ? (
+            <p className="text-muted text-2xs">{t('chatPanel.sarnegPreviewEmpty')}</p>
+          ) : (
+            <>
+              <pre className="text-ink-100 text-2xs font-mono break-all whitespace-pre-wrap">
+                {sarnegPreview.includeTag ? <span className="text-muted">[SARNEG] </span> : null}
+                {sarnegPreview.segments.map((segment, index) =>
+                  segment.encoded ? (
+                    <span key={index} className="text-bright-green font-semibold">
+                      {segment.text}
+                    </span>
+                  ) : (
+                    <span key={index}>{segment.text}</span>
+                  ),
+                )}
+              </pre>
+              {sarnegPreview.segments.every((segment) => !segment.encoded) ? (
+                <p className="text-2xs mt-1 text-orange-200">
+                  {t('chatPanel.sarnegNothingToEncode')}
+                </p>
+              ) : (
+                <p className="text-muted text-2xs mt-1">
+                  {t('chatPanel.sarnegEncodedSummary', { count: sarnegEncodedChars })}
+                </p>
+              )}
+            </>
+          )}
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              className={buttonClassName('secondary', 'sm')}
+              disabled={!resolveShareLocation}
+              title={!resolveShareLocation ? t('sarneg.compose.needPosition') : undefined}
+              aria-label={t('sarneg.compose.addPosition')}
+              onClick={insertSarnegPosition}
+            >
+              {t('sarneg.compose.addPosition')}
+            </button>
+            <button
+              type="button"
+              className={buttonClassName('secondary', 'sm')}
+              disabled={!resolveShareLocation || !sarnegSardotOrigin}
+              title={
+                !sarnegSardotOrigin
+                  ? t('sarneg.compose.needSardot')
+                  : !resolveShareLocation
+                    ? t('sarneg.compose.needPosition')
+                    : undefined
+              }
+              aria-label={t('sarneg.compose.addSardot')}
+              onClick={insertSarnegSardot}
+            >
+              {t('sarneg.compose.addSardot')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="flex min-w-0 items-end gap-2">
         <div className="relative min-w-0 flex-1">
           {mentionQuery != null && mentionCandidates.length > 0 && (
@@ -1863,20 +2051,37 @@ export function ChatComposer({
             </button>
           </HelpTooltip>
         )}
-        {variant === 'chat' ? (
-          <HelpTooltip text={t('chatPanel.sarnegComposeHint')}>
+        {variant === 'chat' && sarnegComposeEnabled ? (
+          <HelpTooltip
+            text={
+              sarnegLicensedBlocked
+                ? t('chatPanel.sarnegLicensedDisabled')
+                : t('chatPanel.sarnegComposeHint')
+            }
+          >
             <button
               type="button"
               onClick={() => {
-                setSarnegComposeOpen(true);
+                if (sarnegMode) {
+                  setSarnegMode(false);
+                  return;
+                }
+                if (!sarnegWord) {
+                  requestOpenSetting({ slot: 'App', id: 'app.sarneg.word' });
+                  return;
+                }
+                setSarnegMode(true);
               }}
               disabled={disabled || sending || sarnegLicensedBlocked}
+              aria-pressed={sarnegMode}
               aria-label={
                 sarnegLicensedBlocked
                   ? t('chatPanel.sarnegLicensedDisabled')
-                  : t('chatPanel.sarnegCompose')
+                  : sarnegMode
+                    ? t('chatPanel.sarnegModeOn')
+                    : t('chatPanel.sarnegCompose')
               }
-              className={emojiButtonClass}
+              className={sarnegButtonClass}
             >
               <Hash aria-hidden className="h-4 w-4" trigger={iconTrigger} size={16} />
             </button>
@@ -2292,28 +2497,6 @@ export function ChatComposer({
           </span>
         </ComposerAmberCallout>
       )}
-
-      {sarnegComposeOpen ? (
-        <SarnegComposeModal
-          key="sarneg-compose"
-          open
-          licensedBlocked={sarnegLicensedBlocked}
-          onClose={() => {
-            setSarnegComposeOpen(false);
-          }}
-          resolveShareLocation={resolveShareLocation}
-          onOpenSettings={() => {
-            setSarnegComposeOpen(false);
-            requestOpenSetting({ slot: 'App', id: 'app.sarneg.word' });
-          }}
-          onPutInMessage={(wire) => {
-            setInput((prev) => {
-              const trimmed = prev.trim();
-              return trimmed ? `${trimmed}\n${wire}` : wire;
-            });
-          }}
-        />
-      ) : null}
     </div>
   );
 }

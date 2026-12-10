@@ -1080,7 +1080,14 @@
     "sarnegNoWord": "Sin conjunto de palabras de código — abrir la configuración de SARNEG",
     "sarnegLicensedDisabled": "SARNEG está deshabilitado mientras el modo amateur con licencia está encendido",
     "sarnegOpenMap": "Abrir la posición decodificada en el mapa",
-    "sarnegCopyCoords": "Copiar coordenadas"
+    "sarnegCopyCoords": "Copiar coordenadas",
+    "sarnegModeOn": "Desactivar la codificación SARNEG",
+    "sarnegModeBadge": "SARNAG",
+    "sarnegPreviewEmpty": "Escriba un mensaje para obtener una vista previa de la versión codificada",
+    "sarnegNothingToEncode": "Nada que codificar todavía: SARNEG solo cambia los dígitos por letras",
+    "sarnegEncodeFailed": "No se pudo codificar con SARNEG — comprobar la palabra código y volver a intentarlo",
+    "sarnegDecodedBadge": "SARNAG",
+    "sarnegEncodedSummary": "{{count}}dígitos codificados — palabras mantenerse legible"
   },
   "chatPayload": {
     "mention": "Mencionar {{label}}",
@@ -10375,8 +10382,6 @@
       "keepGridZoneInClearHint": "Deje la zona principal (por ejemplo, 17S) sin codificar para que los oyentes no reciban letras gratis de su palabra.",
       "sendWithoutTag": "Enviar sin la etiqueta [SARNEG]",
       "sendWithoutTagHint": "Los compañeros de equipo deben habilitar los mensajes de Decodificar sin marcar. NOTORYX Ops solo decodifica los mensajes etiquetados.",
-      "decodeUnmarked": "Decodificar mensajes no marcados",
-      "decodeUnmarkedHint": "Decodificación de la oferta cuando un mensaje tiene dos o más mayúsculas que son letras de la palabra de hoy.",
       "burnDate": "Borrar todas las palabras después (fecha UTC)",
       "burnDateHint": "Después de este día, cada palabra y la opción SARNEG se borran automáticamente.",
       "burnDateClear": "Fecha clara dejar quemaduras",
@@ -10412,10 +10417,7 @@
     "forgetConfirm": "¿Sacar la palabra clave, palabras fechadas, punto SARDOT, desafío de día y opciones en esta computadora?",
     "forgetDone": "Datos de SARNEG borrados",
     "compose": {
-      "title": "Codificar con SARNEG",
-      "plain": "Mensaje sencillo (con números)",
       "preview": "Sale como",
-      "putInMessage": "Ponga en el mensaje",
       "addPosition": "Añadir mi posición",
       "addSardot": "Añadir SARDOT desde mi posición",
       "needWord": "Escatura una palabra de código en la aplicación → SARNEG primero",
@@ -10424,6 +10426,14 @@
       "openSettings": "Abra la configuración de SARNEG"
     },
     "forgetFailed": "No se pudieron borrar los datos almacenados de SARNEG, ¡pruegpes de nuevo",
-    "storageFailed": "No se pudieron guardar los datos de SARNEG — inténtentlo de nuevo"
+    "storageFailed": "No se pudieron guardar los datos de SARNEG — inténtentlo de nuevo",
+    "composeEnabled": {
+      "label": "Mostrar código de SARNEG en el chat",
+      "hint": "Añade un # alternar al compositor de chat. Mientras está encendido, los dígitos se codifican con su palabra de código a medida que envía. La decodificación de los mensajes entrantes permanece disponible incluso cuando está desactivado."
+    },
+    "incidentAutoDecode": {
+      "label": "Comando de Incidente: decodificar automáticamente SARNEG recibido",
+      "hint": "Expande el texto decodificado automáticamente para los mensajes etiquetados y probables de SARNEG en lugar de esperar un toque. Útil en un puesto de comando de incidente; las posiciones decodificadas permanecen visibles hasta que las oculta."
+    }
   }
 }

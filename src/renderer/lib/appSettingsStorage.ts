@@ -143,6 +143,24 @@ export function isMecpComposeEnabled(): boolean {
   return parsed?.mecpComposeEnabled ?? DEFAULT_APP_SETTINGS_SHARED.mecpComposeEnabled;
 }
 
+/** Whether Chat shows the SARNEG encode mode toggle (App → SARNEG; default off). */
+export function isSarnegComposeEnabled(): boolean {
+  const parsed = parseStoredJson<{ sarnegComposeEnabled?: boolean }>(
+    getAppSettingsRaw(),
+    'isSarnegComposeEnabled',
+  );
+  return parsed?.sarnegComposeEnabled === true;
+}
+
+/** Incident Command auto-decode of received SARNEG (App → SARNEG; default off). */
+export function isSarnegIncidentAutoDecode(): boolean {
+  const parsed = parseStoredJson<{ sarnegIncidentAutoDecode?: boolean }>(
+    getAppSettingsRaw(),
+    'isSarnegIncidentAutoDecode',
+  );
+  return parsed?.sarnegIncidentAutoDecode === true;
+}
+
 export interface WeatherFilterSettings {
   hideInChannels: boolean;
   pattern: string;

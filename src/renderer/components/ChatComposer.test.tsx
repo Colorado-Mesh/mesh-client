@@ -20,6 +20,7 @@ import { resetMeshcoreSendRateForTests } from '@/renderer/lib/meshcoreSendRateNo
 import { resetMeshtasticTextSendPacingForTests } from '@/renderer/lib/meshtasticTextSendPacing';
 import { MESHTASTIC_TEXT_CHUNK_SEND_INTERVAL_MS } from '@/renderer/lib/timeConstants';
 import { useReticulumVoiceMemoStore } from '@/renderer/stores/reticulumVoiceMemoStore';
+import { __resetSarnegStoreForTests } from '@/renderer/stores/sarnegStore';
 
 import { ChatComposer } from './ChatComposer';
 
@@ -59,6 +60,23 @@ vi.mock('react-i18next', () => ({
         'chatPanel.meshcoreGifSend': 'Send GIF',
         'chatPanel.shareLocation': 'Share location',
         'chatPanel.shareLocationLabel': 'Location',
+        'chatPanel.sarnegCompose': 'SARNEG encode',
+        'chatPanel.sarnegComposeHint': 'Encode numbers with your SARNEG code word before sending',
+        'chatPanel.sarnegModeOn': 'Turn off SARNEG encoding',
+        'chatPanel.sarnegModeBadge': 'SARNEG',
+        'chatPanel.sarnegPreviewEmpty': 'Type a message to preview the encoded version',
+        'chatPanel.sarnegNothingToEncode':
+          'Nothing to encode yet — SARNEG only swaps digits for letters',
+        'chatPanel.sarnegNoWord': 'No code word set — open SARNEG settings',
+        'chatPanel.sarnegEncodeFailed':
+          'Could not encode with SARNEG — check the code word and try again',
+        'sarneg.compose.preview': 'Goes out as',
+        'sarneg.compose.addPosition': 'Add my position',
+        'sarneg.compose.addSardot': 'Add SARDOT from my position',
+        'sarneg.compose.needWord': 'Set a code word in App → SARNEG first',
+        'sarneg.compose.needSardot': 'Set a SARDOT reference point in settings first',
+        'sarneg.compose.needPosition': 'Position unavailable',
+        'sarneg.compose.openSettings': 'Open SARNEG settings',
         'chatPanel.floodScopeOverrideDefault': 'Default scope',
         'chatPanel.floodScopeOverrideUnscoped': 'Unscoped',
         'chatPanel.floodScopeOverrideAria': 'Per-channel flood scope override',
@@ -139,6 +157,97 @@ describe('ChatComposer', () => {
     textarea.setSelectionRange(0, 5);
     await user.click(screen.getByRole('button', { name: 'Bold' }));
     expect(textarea).toHaveValue('**hello**');
+  });
+
+  it('hides the SARNEG encode toggle unless the App setting is on', () => {
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="channel:0"
+        isConnected
+        onSendChunk={vi.fn().mockResolvedValue(undefined)}
+        payloadLimit={MESHTASTIC_PAYLOAD_LIMIT}
+        showMacros={false}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'SARNEG encode' })).not.toBeInTheDocument();
+  });
+
+  it('encodes the plain draft once on send while SARNEG mode is on', async () => {
+    localStorage.setItem('mesh-client:appSettings', JSON.stringify({ sarnegComposeEnabled: true }));
+    __resetSarnegStoreForTests({ primary: 'BLACKHORSE' });
+    const user = userEvent.setup();
+    const onSendChunk = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="channel:0"
+        isConnected
+        onSendChunk={onSendChunk}
+        payloadLimit={MESHTASTIC_PAYLOAD_LIMIT}
+        showMacros={false}
+      />,
+    );
+
+    const textarea = screen.getByRole<HTMLTextAreaElement>('textbox');
+    await user.type(textarea, '17S 4823');
+    await user.click(screen.getByRole('button', { name: 'SARNEG encode' }));
+
+    // Draft itself stays plain; the preview shows what will actually go out.
+    expect(textarea).toHaveValue('17S 4823');
+    expect(screen.getByText('LR')).toBeInTheDocument();
+    expect(screen.getByText('KSAC')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => {
+      expect(onSendChunk).toHaveBeenCalledWith('[SARNEG] LRs KSAC', expect.anything());
+    });
+    expect(onSendChunk).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the plain draft when SARNEG mode is off', async () => {
+    localStorage.setItem('mesh-client:appSettings', JSON.stringify({ sarnegComposeEnabled: true }));
+    __resetSarnegStoreForTests({ primary: 'BLACKHORSE' });
+    const user = userEvent.setup();
+    const onSendChunk = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="channel:0"
+        isConnected
+        onSendChunk={onSendChunk}
+        payloadLimit={MESHTASTIC_PAYLOAD_LIMIT}
+        showMacros={false}
+      />,
+    );
+
+    await user.type(screen.getByRole('textbox'), '17S 4823');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => {
+      expect(onSendChunk).toHaveBeenCalledWith('17S 4823', expect.anything());
+    });
+  });
+
+  it('warns when SARNEG mode has no encodable digits', async () => {
+    localStorage.setItem('mesh-client:appSettings', JSON.stringify({ sarnegComposeEnabled: true }));
+    __resetSarnegStoreForTests({ primary: 'BLACKHORSE' });
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="channel:0"
+        isConnected
+        onSendChunk={vi.fn().mockResolvedValue(undefined)}
+        payloadLimit={MESHTASTIC_PAYLOAD_LIMIT}
+        showMacros={false}
+      />,
+    );
+
+    await user.type(screen.getByRole('textbox'), 'hello there');
+    await user.click(screen.getByRole('button', { name: 'SARNEG encode' }));
+    expect(
+      screen.getByText('Nothing to encode yet — SARNEG only swaps digits for letters'),
+    ).toBeInTheDocument();
   });
 
   it('has no axe violations when connected', async () => {

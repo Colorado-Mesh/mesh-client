@@ -188,6 +188,8 @@ describe('AppPanel migrated settings preservation', () => {
       'mecpComposeEnabled',
       'mecpRebroadcastRules',
       'meshcoreContactCapCount',
+      'sarnegComposeEnabled',
+      'sarnegIncidentAutoDecode',
       'use24HourTime',
       'translationTargetLanguage',
       'translationReadLanguages',
