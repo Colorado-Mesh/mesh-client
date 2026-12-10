@@ -24,7 +24,10 @@ use std::time::Duration;
 use bluer::agent::{
     Agent, ReqError, ReqResult, RequestPasskey, RequestPasskeyFn, RequestPinCode, RequestPinCodeFn,
 };
-use bluer::{Adapter, AdapterEvent, Address, Device, ErrorKind, InternalErrorKind, Session};
+use bluer::{
+    Adapter, AdapterEvent, Address, Device, DiscoveryFilter, DiscoveryTransport, ErrorKind,
+    InternalErrorKind, Session,
+};
 use futures_util::StreamExt;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
@@ -160,12 +163,18 @@ fn map_error(op: &'static str, e: &bluer::Error) -> GattError {
         );
     }
     match e.kind {
-        ErrorKind::AuthenticationFailed
-        | ErrorKind::AuthenticationRejected
-        | ErrorKind::AuthenticationCanceled
-        | ErrorKind::AuthenticationTimeout => GattError::new(
+        ErrorKind::AuthenticationFailed | ErrorKind::AuthenticationRejected => GattError::new(
             GattErrorCode::AuthenticationFailed,
             format!("BlueZ rejected the pairing PIN ({op}: {})", e.kind),
+        ),
+        // A cancelled or timed-out ceremony is not a rejected PIN: report a retryable timeout so
+        // the UI does not say the PIN was wrong when the link or ceremony went away.
+        ErrorKind::AuthenticationCanceled | ErrorKind::AuthenticationTimeout => GattError::new(
+            GattErrorCode::ConnectTimeout,
+            format!(
+                "BlueZ pairing was cancelled or timed out ({op}: {})",
+                e.kind
+            ),
         ),
         ErrorKind::NotFound | ErrorKind::DoesNotExist => GattError::new(
             GattErrorCode::AdapterMissing,
@@ -290,8 +299,26 @@ fn passkey_handler(target: Address, pin: String) -> RequestPasskeyFn {
     })
 }
 
+/// Ask BlueZ for an LE-only scan. On combo adapters the default `auto` transport runs a BR/EDR
+/// inquiry alongside the LE scan, which delays the first advertising report and contributes to
+/// the cold-pair Page Timeout.
+async fn use_le_only_discovery(adapter: &Adapter) {
+    let filter = DiscoveryFilter {
+        transport: DiscoveryTransport::Le,
+        ..Default::default()
+    };
+    if let Err(e) = adapter.set_discovery_filter(filter).await {
+        tracing::debug!(
+            target: "gatt",
+            error = %e,
+            "gatt: linux LE-only discovery filter unavailable"
+        );
+    }
+}
+
 /// Resolves once BlueZ reports `addr`; the caller bounds it with `DISCOVERY_TIMEOUT`.
 async fn wait_for_device(adapter: &Adapter, addr: Address) -> Result<(), GattError> {
+    use_le_only_discovery(adapter).await;
     match adapter.discover_devices().await {
         Ok(stream) => {
             futures_util::pin_mut!(stream);
@@ -394,33 +421,39 @@ async fn ensure_device_known_once(
 
 pub async fn pair_state(address: &str) -> Result<PairState, GattError> {
     let addr = require_address(address)?;
+    // One budget for the permit wait plus the BlueZ calls; the proxy allows 12 s.
+    let deadline = tokio::time::Instant::now() + STATE_TIMEOUT;
     let _permit = acquire(addr, "pair-state", STATE_TIMEOUT).await?;
     let target = bluer_address(addr);
-    within("pair-state", STATE_TIMEOUT, async move {
-        let session = open_session().await?;
-        let scan = adapters_holding(&session, target).await?;
-        if !scan.complete {
-            return Err(incomplete_scan());
-        }
-        // Not cached on any adapter means never paired on this host.
-        if scan.adapters.is_empty() {
-            return Ok(PairState { paired: false });
-        }
-        let mut paired = false;
-        for adapter in scan.adapters {
-            let device = adapter
-                .device(target)
-                .map_err(|e| map_error("device", &e))?;
-            match device.is_paired().await {
-                Ok(true) => paired = true,
-                Ok(false) => {}
-                Err(e) if is_missing(&e) => {}
-                Err(e) => return Err(map_error("is-paired", &e)),
+    within(
+        "pair-state",
+        remaining(deadline, STATE_TIMEOUT),
+        async move {
+            let session = open_session().await?;
+            let scan = adapters_holding(&session, target).await?;
+            if !scan.complete {
+                return Err(incomplete_scan());
             }
-        }
-        tracing::info!(target: "gatt", paired, "gatt: linux pair state");
-        Ok(PairState { paired })
-    })
+            // Not cached on any adapter means never paired on this host.
+            if scan.adapters.is_empty() {
+                return Ok(PairState { paired: false });
+            }
+            let mut paired = false;
+            for adapter in scan.adapters {
+                let device = adapter
+                    .device(target)
+                    .map_err(|e| map_error("device", &e))?;
+                match device.is_paired().await {
+                    Ok(true) => paired = true,
+                    Ok(false) => {}
+                    Err(e) if is_missing(&e) => {}
+                    Err(e) => return Err(map_error("is-paired", &e)),
+                }
+            }
+            tracing::info!(target: "gatt", paired, "gatt: linux pair state");
+            Ok(PairState { paired })
+        },
+    )
     .await
 }
 
@@ -559,9 +592,11 @@ pub async fn pair_with_pin<H: Send + 'static>(
 pub async fn unpair<H: Send + 'static>(address: &str, hold: H) -> Result<(), GattError> {
     let addr = require_address(address)?;
     let _hold = hold;
+    // One budget for the permit wait plus the BlueZ calls; the proxy allows 12 s.
+    let deadline = tokio::time::Instant::now() + STATE_TIMEOUT;
     let _permit = acquire(addr, "unpair", STATE_TIMEOUT).await?;
     let target = bluer_address(addr);
-    within("unpair", STATE_TIMEOUT, async move {
+    within("unpair", remaining(deadline, STATE_TIMEOUT), async move {
         let session = open_session().await?;
         let scan = adapters_holding(&session, target).await?;
         // A discovery-cache adapter can list the MAC without holding the bond.
@@ -633,10 +668,25 @@ mod tests {
     }
 
     #[test]
-    fn maps_auth_kinds_to_authentication_failed() {
+    fn maps_rejected_auth_kinds_to_authentication_failed() {
         for kind in [
             ErrorKind::AuthenticationFailed,
             ErrorKind::AuthenticationRejected,
+        ] {
+            let err = map_error(
+                "pair",
+                &bluer::Error {
+                    kind,
+                    message: String::new(),
+                },
+            );
+            assert_eq!(err.code, GattErrorCode::AuthenticationFailed);
+        }
+    }
+
+    #[test]
+    fn maps_cancelled_or_timed_out_auth_to_connect_timeout() {
+        for kind in [
             ErrorKind::AuthenticationCanceled,
             ErrorKind::AuthenticationTimeout,
         ] {
@@ -647,7 +697,8 @@ mod tests {
                     message: String::new(),
                 },
             );
-            assert_eq!(err.code, GattErrorCode::AuthenticationFailed);
+            assert_eq!(err.code, GattErrorCode::ConnectTimeout, "{kind:?}");
+            assert!(err.message.contains("cancelled or timed out"));
         }
     }
 

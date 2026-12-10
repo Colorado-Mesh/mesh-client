@@ -66,4 +66,32 @@ describe('Linux pairing flow deadlines', () => {
     expect(once).toMatch(/device_addresses\(\)/);
     expect(once).toMatch(/wait_for_device\(adapter, addr\)\.await/);
   });
+
+  it('uses an LE-only discovery filter before starting discovery', () => {
+    const start = SOURCE.indexOf('async fn wait_for_device');
+    expect(start).toBeGreaterThanOrEqual(0);
+    const wait = SOURCE.slice(start, SOURCE.indexOf('\nasync fn ensure_device_known', start));
+    expect(wait).toMatch(/use_le_only_discovery\(adapter\)\.await/);
+    expect(wait.indexOf('use_le_only_discovery')).toBeLessThan(
+      wait.indexOf('adapter.discover_devices()'),
+    );
+    expect(SOURCE).toMatch(/transport: DiscoveryTransport::Le/);
+  });
+
+  it('uses one deadline for pair-state and unpair (permit wait plus BlueZ calls)', () => {
+    const stateStart = SOURCE.indexOf('pub async fn pair_state');
+    const state = SOURCE.slice(
+      stateStart,
+      SOURCE.indexOf('/// A single `Device1.Pair` attempt', stateStart),
+    );
+    expect(state).toMatch(/let deadline = tokio::time::Instant::now\(\) \+ STATE_TIMEOUT;/);
+    expect(state).toMatch(/acquire\(addr, "pair-state", STATE_TIMEOUT\)/);
+    expect(state).toMatch(/within\(\s*"pair-state",\s*remaining\(deadline, STATE_TIMEOUT\),/);
+
+    const unpairStart = SOURCE.indexOf('pub async fn unpair');
+    const unpair = SOURCE.slice(unpairStart, SOURCE.indexOf('/// Drop the bond for', unpairStart));
+    expect(unpair).toMatch(/let deadline = tokio::time::Instant::now\(\) \+ STATE_TIMEOUT;/);
+    expect(unpair).toMatch(/acquire\(addr, "unpair", STATE_TIMEOUT\)/);
+    expect(unpair).toMatch(/within\(\s*"unpair",\s*remaining\(deadline, STATE_TIMEOUT\),/);
+  });
 });
