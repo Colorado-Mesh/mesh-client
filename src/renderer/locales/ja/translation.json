@@ -3096,7 +3096,8 @@
       "pmtilesSummary": "{{format}} タイル、ズーム {{minZoom}} – {{maxZoom}}、{{size}}。アーカイブはそのまま残ります。移動または削除すると、ソースが利用できなくなります。",
       "pmtilesInPlaceNote": "アーカイブはその場所に参照されており、コピーまたは変更されることはありません。",
       "confirmPmtiles": "この地図データの使用が許可されており、上記の帰属は正しいと確認しています。",
-      "confirmPmtilesAria": "このPMTilesアーカイブの使用許可を確認してください"
+      "confirmPmtilesAria": "このPMTilesアーカイブの使用許可を確認してください",
+      "unavailable": "その保存された場所にはアーカイブが見つからない"
     },
     "terrainProfile": {
       "button": "LOSプロフィール",

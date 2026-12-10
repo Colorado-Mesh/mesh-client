@@ -3131,7 +3131,8 @@
       "pmtilesSummary": "{{format}} obklady, zoom {{minZoom}}–{{maxZoom}}, {{size}}. Archiv zůstane tam, kde je; jeho přesun nebo odstranění činí zdroj nedostupným.",
       "pmtilesInPlaceNote": "Archiv je odkazován na místě a není nikdy kopírován ani upraven.",
       "confirmPmtiles": "Potvruji, že mám povoleno používat tyto mapové údaje a výše uvedená atribuce je správná.",
-      "confirmPmtilesAria": "Potvrďte oprávnění k použití tohoto archivu PMTiles"
+      "confirmPmtilesAria": "Potvrďte oprávnění k použití tohoto archivu PMTiles",
+      "unavailable": "Archiv nebyl nalezen na jeho uloženém místě"
     },
     "terrainProfile": {
       "button": "LOS PROFIL",

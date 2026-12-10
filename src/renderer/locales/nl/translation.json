@@ -3096,7 +3096,8 @@
       "pmtilesSummary": "{{format}} tegels, zoom {{minZoom}}–{{maxZoom}}, {{size}}. Het archief blijft waar het is; het verplaatsen of verwijderen ervan maakt de bron niet beschikbaar.",
       "pmtilesInPlaceNote": "Het archief wordt op zijn plaats verwezen en wordt nooit gekopieerd of gewijzigd.",
       "confirmPmtiles": "Ik bevestig dat ik deze kaartgegevens mag gebruiken en de attributie hierboven klopt.",
-      "confirmPmtilesAria": "Bevestig de toestemming om dit PMTiles-archief te gebruiken"
+      "confirmPmtilesAria": "Bevestig de toestemming om dit PMTiles-archief te gebruiken",
+      "unavailable": "Archief niet gevonden op de opgeslagen locatie"
     },
     "terrainProfile": {
       "button": "LOS PROFIEL",

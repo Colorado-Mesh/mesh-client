@@ -669,6 +669,8 @@ export interface MapPanelProps {
   myNodeNum: number;
   locationFilter: LocationFilter;
   ourPosition?: OurPosition | null;
+  /** Whether the active protocol can plot positioned RF senders in the radar. */
+  hasMeshRadar?: boolean;
   onLocateMe?: () => Promise<{ lat: number; lon: number } | null>;
   waypoints?: Map<number, MeshWaypoint>;
   onSendWaypoint?: (
@@ -748,6 +750,7 @@ function MapPanel(props: MapPanelProps) {
   const [trafficVisited, setTrafficVisited] = useState(false);
   const traffic = view === 'traffic';
   const radar = view === 'radar';
+  const radarAvailable = props.hasMeshRadar !== false;
   useEffect(
     () =>
       useMapViewportStore.subscribe((next, previous) => {
@@ -777,13 +780,11 @@ function MapPanel(props: MapPanelProps) {
     >
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex gap-1" role="group" aria-label={t('liveTraffic.mapModes')}>
-          {(
-            [
-              ['overview', 'liveTraffic.mapOverview'],
-              ['traffic', 'liveTraffic.title'],
-              ['radar', 'meshRadar.title'],
-            ] as const
-          ).map(([mode, labelKey]) => (
+          {[
+            { mode: 'overview' as const, labelKey: 'liveTraffic.mapOverview' },
+            { mode: 'traffic' as const, labelKey: 'liveTraffic.title' },
+            ...(radarAvailable ? [{ mode: 'radar' as const, labelKey: 'meshRadar.title' }] : []),
+          ].map(({ mode, labelKey }) => (
             <button
               key={mode}
               type="button"
@@ -817,7 +818,7 @@ function MapPanel(props: MapPanelProps) {
             onWindowNodeClick={props.onLiveWindowNodeClick}
           />
         )}
-        {radar ? (
+        {radar && radarAvailable ? (
           <MeshRadarView
             nodes={props.nodes}
             myNodeNum={props.myNodeNum}

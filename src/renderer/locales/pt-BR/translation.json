@@ -3096,7 +3096,8 @@
       "pmtilesSummary": "{{format}} blocos, zoom {{minZoom}}–{{maxZoom}}, {{size}}. O arquivo permanece onde está; movê-lo ou excluí-lo torna a fonte indisponível.",
       "pmtilesInPlaceNote": "O arquivo é referenciado no lugar e nunca é copiado ou modificado.",
       "confirmPmtiles": "Confirmo que estou autorizado a usar esses dados de mapa e a atribuição acima está correta.",
-      "confirmPmtilesAria": "Confirme a permissão para usar este arquivo PMTiles"
+      "confirmPmtilesAria": "Confirme a permissão para usar este arquivo PMTiles",
+      "unavailable": "Arquivo não encontrado em sua localização salva"
     },
     "terrainProfile": {
       "button": "Perfil LOS",

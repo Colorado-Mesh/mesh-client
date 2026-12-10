@@ -3096,7 +3096,8 @@
       "importPmtilesAria": "参考 PMTiles 存档以供离线使用",
       "pmtilesInPlaceNote": "存档被引用到位,且从未被复制或修改。",
       "confirmPmtiles": "我确认允许使用此地图数据,上述属性正确。",
-      "confirmPmtilesAria": "确认使用此PMTiles存档的权限"
+      "confirmPmtilesAria": "确认使用此PMTiles存档的权限",
+      "unavailable": "未在其保存位置找到的存档"
     },
     "terrainProfile": {
       "button": "洛杉矶个人资料",

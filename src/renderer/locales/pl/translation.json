@@ -3157,7 +3157,8 @@
       "pmtilesSummary": "{{format}} płytki, powiększenie {{minZoom}}–{{maxZoom}}, {{size}}. Archiwum pozostaje tam, gdzie jest; przenoszenie lub usuwanie go sprawia, że źródło jest niedostępne.",
       "pmtilesInPlaceNote": "Archiwum jest wymienione w miejscu i nigdy nie jest kopiowane ani modyfikowane.",
       "confirmPmtiles": "Potwierdzam, że mogę korzystać z tych danych mapy, a powyższa abrytucja jest poprawnia.",
-      "confirmPmtilesAria": "Potwierdź zgodę na korzystanie z tego archiwum PMTiles"
+      "confirmPmtilesAria": "Potwierdź zgodę na korzystanie z tego archiwum PMTiles",
+      "unavailable": "Archiwum nie znalezione w jego zapisane miejsce"
     },
     "terrainProfile": {
       "button": "Profil LOS",

@@ -80,7 +80,7 @@ function MapFitter({
 }
 
 /** Flies to `mapViewportStore.pendingFocus` ("show on map" requests from other panels). */
-function BasemapZoomLimits({
+export function BasemapZoomLimits({
   basemapKey,
   minZoom,
   bounds,

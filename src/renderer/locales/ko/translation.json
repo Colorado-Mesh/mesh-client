@@ -3096,7 +3096,8 @@
       "importPmtilesAria": "오프라인 사용을 위한 PMTiles 아카이브 참조",
       "pmtilesInPlaceNote": "아카이브는 그 자리에 참조되며 복사되거나 수정되지 않습니다.",
       "confirmPmtiles": "이 지도 데이터를 사용할 수 있으며 위의 속성이 정확합니다.",
-      "confirmPmtilesAria": "이 PMTiles 아카이브를 사용할 수 있는 권한 확인"
+      "confirmPmtilesAria": "이 PMTiles 아카이브를 사용할 수 있는 권한 확인",
+      "unavailable": "저장 위치에서 찾을 되지 않은 아카이브"
     },
     "terrainProfile": {
       "button": "LOS 프로필",

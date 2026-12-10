@@ -7766,6 +7766,7 @@ function AppContent() {
                                           active={active}
                                           isCurrentProtocol={protocol === mapProtocol}
                                           nodes={selectByProtocol(uiNodesByProtocol, mapProtocol)}
+                                          hasMeshRadar={mapCapabilities.hasMeshRadar}
                                           myNodeNum={asNumericNodeId(
                                             mapRuntime.selfNodeId,
                                             mapRuntime.state.myNodeNum,

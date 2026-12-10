@@ -3096,7 +3096,8 @@
       "pmtilesSummary": "{{format}} tuiles, zoom {{minZoom}}–{{maxZoom}}, {{size}}. L'archive reste là où elle se trouve; le déplacement ou la suppression rend la source indisponible.",
       "pmtilesInPlaceNote": "L'archive est référencée en place et n'est jamais copiée ou modifiée.",
       "confirmPmtiles": "Je confirme que je suis autorisé à utiliser ces données cartographiques et que l'attribution ci-dessus est correcte.",
-      "confirmPmtilesAria": "Confirmer l'autorisation d'utiliser cette archive PMTiles"
+      "confirmPmtilesAria": "Confirmer l'autorisation d'utiliser cette archive PMTiles",
+      "unavailable": "Archive introuvant à son emplacement sauvegardé"
     },
     "terrainProfile": {
       "button": "Profil LOS",

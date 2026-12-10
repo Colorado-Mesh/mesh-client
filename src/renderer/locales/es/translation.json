@@ -3096,7 +3096,8 @@
       "pmtilesSummary": "{{format}} azulejos, zoom {{minZoom}}–{{maxZoom}}, {{size}}. El archivo permanece donde está; moverlo o eliminarlo hace que la fuente no esté disponible.",
       "pmtilesInPlaceNote": "El archivo se hace referencia en su lugar y nunca se copia o modifica.",
       "confirmPmtiles": "Confirmo que se me permite utilizar estos datos de mapa y la atribución anterior es correcta.",
-      "confirmPmtilesAria": "Confirmar el permiso para usar este archivo PMTiles"
+      "confirmPmtilesAria": "Confirmar el permiso para usar este archivo PMTiles",
+      "unavailable": "Archivo no encontrado en su ubicación guardado"
     },
     "terrainProfile": {
       "button": "Perfil los",

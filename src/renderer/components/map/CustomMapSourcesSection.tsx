@@ -396,6 +396,9 @@ export function CustomMapSourcesSection() {
                 </button>
               </span>
             </div>
+            {source.unavailable ? (
+              <div className="text-orange-300">{t('mapPanel.customSources.unavailable')}</div>
+            ) : null}
             <div className="text-ink-400">
               {source.kind === 'xyz'
                 ? t('mapPanel.customSources.xyzMeta', {

@@ -3096,7 +3096,8 @@
       "importPmtilesAria": "çevrimdışı kullanım için bir PMTiles arşivi referans",
       "pmtilesInPlaceNote": "Arşiv yerinde referans ve asla kopya veya değiştirilmemiş.",
       "confirmPmtiles": "Bu harita verilerini kullanma iznim olduğunu ve yukarıdaki atıfe doğru olduğunu onaylıyorum.",
-      "confirmPmtilesAria": "Bu PMTiles arşivi kullanma izninin onayn"
+      "confirmPmtilesAria": "Bu PMTiles arşivi kullanma izninin onayn",
+      "unavailable": "Arşiv, kayıtlı bulunduğu yerde bulunamıyor"
     },
     "terrainProfile": {
       "button": "LOS PROFİLİ",

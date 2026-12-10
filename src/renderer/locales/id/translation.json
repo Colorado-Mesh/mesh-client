@@ -3096,7 +3096,8 @@
       "importPmtilesAria": "Referensi arsip PMTiles untuk penggunaan offline",
       "pmtilesInPlaceNote": "Arsip direferensikan di tempat dan tidak pernah disalin atau dimodifikasi.",
       "confirmPmtiles": "Saya mengkonfirmasi bahwa saya diizinkan untuk menggunakan data peta ini dan atribusi di atas benar.",
-      "confirmPmtilesAria": "Konfirmasi izin untuk menggunakan arsip PMTiles ini"
+      "confirmPmtilesAria": "Konfirmasi izin untuk menggunakan arsip PMTiles ini",
+      "unavailable": "Arsip tidak ditemukan di lokasi yang disimpan"
     },
     "terrainProfile": {
       "button": "Profil LOS",

@@ -3096,7 +3096,8 @@
       "pmtilesSummary": "{{format}} Fliesen, Zoom {{minZoom}}–{{maxZoom}}, {{size}}. Das Archiv bleibt dort, wo es ist; das Verschieben oder Löschen macht die Quelle nicht verfügbar.",
       "pmtilesInPlaceNote": "Das Archiv wird an Ort und Stelle referenziert und niemals kopiert oder geändert.",
       "confirmPmtiles": "Ich bestätige, dass ich diese Kartendaten verwenden darf und die oben genannte Zuordnung korrekt ist.",
-      "confirmPmtilesAria": "Bestätigen Sie die Berechtigung zur Verwendung dieses PMTiles-Archivs"
+      "confirmPmtilesAria": "Bestätigen Sie die Berechtigung zur Verwendung dieses PMTiles-Archivs",
+      "unavailable": "Archiv nicht am gespeicherten Standort gefunden"
     },
     "terrainProfile": {
       "button": "LOS-Profil",

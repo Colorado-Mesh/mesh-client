@@ -3097,7 +3097,8 @@
       "pmtilesSummary": "{{format}} piastrelle, zoom {{minZoom}}–{{maxZoom}}, {{size}}. L'archivio rimane dove si trova; spostarlo o cancellarlo rende la fonte non disponibile.",
       "pmtilesInPlaceNote": "L'archivio è indicato in posizione e non viene mai copiato o modificato.",
       "confirmPmtiles": "Corremo che mi è consentito utilizzare questi dati della mappa e l'attribuzione sopra è corretta.",
-      "confirmPmtilesAria": "Conferma il permesso di utilizzare questo archivio PMTiles"
+      "confirmPmtilesAria": "Conferma il permesso di utilizzare questo archivio PMTiles",
+      "unavailable": "Archivio non trovato nella sua posizione salvata"
     },
     "terrainProfile": {
       "button": "Profilo LOS",

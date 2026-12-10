@@ -3781,6 +3781,7 @@
       "removeAria": "Remove custom map source {{name}}",
       "xyzMeta": "XYZ · {{host}} · cache capped at {{cap}}",
       "mbtilesMeta": "MBTiles · zoom {{minZoom}}–{{maxZoom}}",
+      "unavailable": "Archive not found at its saved location",
       "addXyz": "Add custom XYZ source…",
       "addXyzAria": "Add a custom XYZ tile server",
       "importMbtiles": "Import MBTiles package…",
