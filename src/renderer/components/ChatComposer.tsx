@@ -1703,10 +1703,12 @@ export function ChatComposer({
       ? 'border-brand-green/35 bg-brand-green/12 text-bright-green'
       : 'border-secondary-dark bg-sidebar-active-bg text-muted hover:text-ink-200'
   }`;
+  // SARNEG compose toggle: ember-orange mode signal (amber/ember is the theme's warm
+  // state family; brand green stays reserved for the primary send action).
   const sarnegButtonClass = `flex h-[2.625rem] min-w-[2.625rem] shrink-0 items-center justify-center rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
     sarnegMode
-      ? 'border-brand-green bg-brand-green text-app-bg hover:bg-brand-green/90'
-      : 'border-brand-green/45 bg-brand-green/10 text-bright-green hover:bg-brand-green/20'
+      ? 'border-orange-500 bg-orange-500 text-app-bg hover:bg-orange-400'
+      : 'border-orange-500/45 bg-orange-500/10 text-orange-300 hover:bg-orange-500/20'
   }`;
 
   const showMeshcoreGifButton =
