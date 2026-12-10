@@ -76,6 +76,30 @@ function pushSegment(out: SarnegEncodedSegment[], text: string, encoded: boolean
   else out.push({ text, encoded });
 }
 
+/**
+ * `@[Display Name]` tokens are structural chat mentions (replies/tapbacks). SARNEG must pass them
+ * through unchanged so the name keeps its original case and the recipient can still resolve it.
+ * Unclosed `@[` is left as ordinary text.
+ */
+interface MentionRun {
+  text: string;
+  mention: boolean;
+}
+
+function splitMentionRuns(text: string): MentionRun[] {
+  const out: MentionRun[] = [];
+  const re = /@\[[^\]]*\]/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    if (match.index > last) out.push({ text: text.slice(last, match.index), mention: false });
+    out.push({ text: match[0], mention: true });
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last), mention: false });
+  return out;
+}
+
 function encodeBodySegments(
   plain: string,
   word: string,
@@ -92,9 +116,15 @@ function encodeBodySegments(
   }
   const segments: SarnegEncodedSegment[] = [];
   pushSegment(segments, prefix, false);
-  for (const ch of rest) {
-    const encoded = encodeCharWithFlag(ch, word);
-    pushSegment(segments, encoded.ch, encoded.encoded);
+  for (const run of splitMentionRuns(rest)) {
+    if (run.mention) {
+      pushSegment(segments, run.text, false);
+      continue;
+    }
+    for (const ch of run.text) {
+      const encoded = encodeCharWithFlag(ch, word);
+      pushSegment(segments, encoded.ch, encoded.encoded);
+    }
   }
   return segments;
 }
@@ -169,14 +199,21 @@ export function decodeSarneg(wire: string, word: string): string {
   }
   const { body } = stripSarnegTag(wire);
   let out = '';
-  for (const ch of body) {
-    out += decodeChar(ch, validated.word);
+  for (const run of splitMentionRuns(body)) {
+    if (run.mention) {
+      out += run.text;
+      continue;
+    }
+    for (const ch of run.text) {
+      out += decodeChar(ch, validated.word);
+    }
   }
   return out;
 }
 
 /**
  * Unmarked heuristic: two or more consecutive A–Z that are all letters of that day's word.
+ * Mention labels are skipped: their capitals are names, not coded digits.
  */
 export function looksLikeUnmarkedSarneg(body: string, word: string): boolean {
   const validated = validateSarnegWord(word);
@@ -184,13 +221,16 @@ export function looksLikeUnmarkedSarneg(body: string, word: string): boolean {
   // Encoded digits are the only uppercase letters in a SARNEG body; bail out cheaply.
   if (!/[A-Z]/.test(body)) return false;
   const letters = new Set(validated.word.split(''));
-  let run = 0;
-  for (const ch of body) {
-    if (/^[A-Z]$/.test(ch) && letters.has(ch)) {
-      run += 1;
-      if (run >= 2) return true;
-    } else {
-      run = 0;
+  for (const run of splitMentionRuns(body)) {
+    if (run.mention) continue;
+    let streak = 0;
+    for (const ch of run.text) {
+      if (/^[A-Z]$/.test(ch) && letters.has(ch)) {
+        streak += 1;
+        if (streak >= 2) return true;
+      } else {
+        streak = 0;
+      }
     }
   }
   return false;

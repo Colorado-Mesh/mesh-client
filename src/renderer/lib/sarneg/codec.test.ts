@@ -44,6 +44,29 @@ describe('encodeSarnegPreview', () => {
   });
 });
 
+describe('sarneg mention pass-through', () => {
+  it('leaves @[Display Name] tokens untouched, including digits and case', () => {
+    expect(encodeSarneg('@[W0RM T-M9] grid 17S', { word: WORD })).toBe(
+      `${SARNEG_TAG} @[W0RM T-M9] grid LRs`,
+    );
+  });
+
+  it('decodes the body but not capitals inside a mention label', () => {
+    expect(decodeSarneg(`${SARNEG_TAG} @[W0RM T-M9] grid LRs`, WORD)).toBe('@[W0RM T-M9] grid 17s');
+  });
+
+  it('ignores mention capitals for the unmarked heuristic', () => {
+    expect(looksLikeUnmarkedSarneg('@[WORM] hello', WORD)).toBe(false);
+    expect(looksLikeUnmarkedSarneg('@[WORM] LRs', WORD)).toBe(true);
+  });
+
+  it('does not mark mention characters as encoded in the preview', () => {
+    const preview = encodeSarnegPreview('@[W0RM T-M9] 17S', { word: WORD });
+    expect(preview.segments[0]).toEqual({ text: '@[W0RM T-M9] ', encoded: false });
+    expect(preview.segments.some((segment) => segment.encoded)).toBe(true);
+  });
+});
+
 describe('sarneg codec golden vectors', () => {
   it('encodes grid 17S 4823 with tag', () => {
     expect(encodeSarneg('17S 4823', { word: WORD })).toBe(`${SARNEG_TAG} LRs KSAC`);
