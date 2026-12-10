@@ -15,6 +15,7 @@ import {
 } from 'recharts';
 
 import {
+  channelNameForIndex,
   type DeliveryStatusKey,
   messagesByChannel,
   messagesByDeliveryStatus,
@@ -30,14 +31,25 @@ import { PersistedCollapsible } from '../ui/PersistedCollapsible';
 import { ChartFrame } from './ChartFrame';
 import { ChartPieLegend } from './ChartPieLegend';
 
-export interface MessageStatsChartsProps {
-  messages: readonly MessageStatsSample[];
+export interface MessageStatsChannel {
+  index: number;
+  name: string;
 }
 
-function channelLabel(channel: number, t: TFunction): string {
+export interface MessageStatsChartsProps {
+  messages: readonly MessageStatsSample[];
+  /** Current protocol's channel slots, used for the Messages-by-channel labels. */
+  channels?: readonly MessageStatsChannel[];
+}
+
+function channelLabel(
+  channel: number,
+  t: TFunction,
+  channelNames: ReadonlyMap<number, string>,
+): string {
   if (channel === -1) return t('charts.directMessages');
   if (channel === -2) return t('charts.rooms');
-  return t('charts.channelN', { n: channel });
+  return channelNameForIndex(channel, channelNames) ?? t('charts.channelN', { n: channel });
 }
 
 function deliveryLabel(status: DeliveryStatusKey, t: TFunction): string {
@@ -69,7 +81,7 @@ function formatHourTick(tMs: number, use24Hour: boolean, multiDay: boolean): str
 }
 
 /** Messages per hour, per channel, and by delivery status for the Stats tab. */
-export default function MessageStatsCharts({ messages }: MessageStatsChartsProps) {
+export default function MessageStatsCharts({ messages, channels }: MessageStatsChartsProps) {
   const { t } = useTranslation();
   const use24Hour = useTimeFormatStore((s) => s.use24HourTime);
   const { theme, tooltip, tick } = useChartTheme();
@@ -77,6 +89,14 @@ export default function MessageStatsCharts({ messages }: MessageStatsChartsProps
   const perHour = useMemo(() => messagesPerHour(messages), [messages]);
   const byChannel = useMemo(() => messagesByChannel(messages), [messages]);
   const byDelivery = useMemo(() => messagesByDeliveryStatus(messages), [messages]);
+  const channelNames = useMemo(() => {
+    const names = new Map<number, string>();
+    for (const channel of channels ?? []) {
+      const name = channel.name.trim();
+      if (name !== '') names.set(channel.index, name);
+    }
+    return names;
+  }, [channels]);
 
   const multiDay =
     perHour.length >= 2 && perHour[perHour.length - 1].t - perHour[0].t > 24 * MS_PER_HOUR;
@@ -91,10 +111,19 @@ export default function MessageStatsCharts({ messages }: MessageStatsChartsProps
   const volumeTotal = perHour.reduce((sum, bucket) => sum + bucket.count, 0);
 
   const channelRows = useMemo(
-    () => byChannel.map((row) => ({ name: channelLabel(row.channel, t), count: row.count })),
-    [byChannel, t],
+    () =>
+      byChannel.map((row) => ({
+        name: channelLabel(row.channel, t, channelNames),
+        count: row.count,
+      })),
+    [byChannel, t, channelNames],
   );
   const channelHeight = Math.max(120, channelRows.length * 28);
+  const channelAxisWidth = useMemo(() => {
+    let longest = 0;
+    for (const row of channelRows) longest = Math.max(longest, row.name.length);
+    return Math.min(200, Math.max(120, longest * 7 + 12));
+  }, [channelRows]);
 
   const deliveryRows = useMemo(() => {
     const color: Record<DeliveryStatusKey, string> = {
@@ -159,7 +188,7 @@ export default function MessageStatsCharts({ messages }: MessageStatsChartsProps
             margin={{ top: 4, right: 12, left: 0, bottom: 0 }}
           >
             <XAxis type="number" tick={tick} allowDecimals={false} />
-            <YAxis type="category" dataKey="name" width={120} tick={tick} />
+            <YAxis type="category" dataKey="name" width={channelAxisWidth} tick={tick} />
             <Tooltip
               {...tooltip}
               formatter={(value) => [value as number, t('charts.messageCount')]}

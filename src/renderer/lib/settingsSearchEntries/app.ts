@@ -751,6 +751,13 @@ const appEntries: readonly SettingSearchEntry[] = [
     keywords: ['sarneg', 'decode', 'incident command', 'auto', 'ic'],
   },
   {
+    id: 'app.sarneg.decodeUnmarked',
+    slot: 'App',
+    labelKey: 'sarneg.options.decodeUnmarked',
+    sectionKey: 'sarneg.section.title',
+    keywords: ['sarneg', 'decode', 'unmarked', 'untagged', 'heuristic', 'detect'],
+  },
+  {
     id: 'app.sarneg.word',
     slot: 'App',
     labelKey: 'sarneg.word.label',

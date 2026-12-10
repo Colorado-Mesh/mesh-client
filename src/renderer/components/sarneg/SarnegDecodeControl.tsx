@@ -6,9 +6,10 @@ import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import {
   clampSarnegTimestampMs,
   decodeSarneg,
+  hasSarnegMarker,
   looksLikeUnmarkedSarneg,
   resolveWordForTimestamp,
-  stripSarnegTag,
+  stripMultipartPrefix,
 } from '@/renderer/lib/sarneg/codec';
 import { useSarnegStore } from '@/renderer/stores/sarnegStore';
 
@@ -24,16 +25,29 @@ export interface SarnegDecodeControlProps {
   autoDecode?: boolean;
 }
 
+export interface SarnegDecodeVisibility {
+  show: boolean;
+  /** Untagged heuristic match rather than the explicit `[SARNEG]` marker. */
+  maybe: boolean;
+  /** Marker present but no code word is available for the message's UTC date. */
+  missingWord: boolean;
+}
+
 export function shouldShowSarnegDecode(
   payload: string,
   word: string | null,
-): { show: boolean; maybe: boolean } {
-  const { tagged } = stripSarnegTag(payload);
-  if (tagged) return { show: true, maybe: false };
-  if (word && looksLikeUnmarkedSarneg(payload, word)) {
-    return { show: true, maybe: true };
+  decodeUnmarked: boolean,
+): SarnegDecodeVisibility {
+  // Multi-part chunks carry a leading `[n/m] `; strip it so the marker/heuristic still
+  // see the coded body, while mid-sentence `[SARNEG]` mentions stay unflagged.
+  const body = stripMultipartPrefix(payload);
+  if (hasSarnegMarker(body)) {
+    return { show: true, maybe: false, missingWord: word == null };
   }
-  return { show: false, maybe: false };
+  if (decodeUnmarked && word && looksLikeUnmarkedSarneg(body, word)) {
+    return { show: true, maybe: true, missingWord: false };
+  }
+  return { show: false, maybe: false, missingWord: false };
 }
 
 export function SarnegDecodeControl({
@@ -50,12 +64,16 @@ export function SarnegDecodeControl({
   const sardotOrigin = useSarnegStore((s) => s.sardotOrigin);
   const primaryWord = useSarnegStore((s) => s.primaryWord);
   const datedWords = useSarnegStore((s) => s.datedWords);
+  const decodeUnmarked = useSarnegStore((s) => s.decodeUnmarked);
   const word = useMemo(
     () =>
       resolveWordForTimestamp(primaryWord, datedWords, clampSarnegTimestampMs(messageTimestampMs)),
     [primaryWord, datedWords, messageTimestampMs],
   );
-  const visibility = useMemo(() => shouldShowSarnegDecode(payload, word), [payload, word]);
+  const visibility = useMemo(
+    () => shouldShowSarnegDecode(payload, word, decodeUnmarked),
+    [payload, word, decodeUnmarked],
+  );
 
   useEffect(() => {
     if (!autoDecode || autoDecodeDismissed || !visibility.show || word == null || decoded != null)
@@ -83,6 +101,26 @@ export function SarnegDecodeControl({
   }, [open, decoded, autoDecode]);
 
   if (licensedBlocked || !visibility.show) return null;
+
+  if (visibility.missingWord) {
+    return (
+      <div className="mt-1 flex flex-col gap-0.5">
+        <button
+          type="button"
+          className="text-2xs text-left text-cyan-300/90 underline-offset-2 hover:underline"
+          aria-label={t('chatPanel.sarnegMissingWord')}
+          onClick={() => {
+            onOpenSettings?.();
+          }}
+        >
+          <span className="text-bright-green mr-1 font-semibold">
+            {t('chatPanel.sarnegDecodedBadge')}
+          </span>
+          {t('chatPanel.sarnegMissingWord')}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-1 flex flex-col gap-0.5">
@@ -131,13 +169,11 @@ export function SarnegDecodeControl({
             });
         }}
       >
-        {!word
-          ? t('chatPanel.sarnegNoWord')
-          : open
-            ? t('chatPanel.sarnegHideDecode')
-            : visibility.maybe
-              ? t('chatPanel.sarnegMaybe')
-              : t('chatPanel.sarnegTapToDecode')}
+        {open
+          ? t('chatPanel.sarnegHideDecode')
+          : visibility.maybe
+            ? t('chatPanel.sarnegMaybe')
+            : t('chatPanel.sarnegTapToDecode')}
       </button>
       {open && decoded != null ? (
         <>

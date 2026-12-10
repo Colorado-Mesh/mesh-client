@@ -13,6 +13,7 @@ export { appendHostLinkSample, type HostLinkPoint } from './hostLinkSamples';
 export { hourlyForecastSeries } from './hourlyForecastSeries';
 export { buildMemoryGaugeSeries, type MemoryGaugeSeriesSample } from './memoryGaugeSeries';
 export {
+  channelNameForIndex,
   type DeliveryStatusKey,
   messagesByChannel,
   messagesByDeliveryStatus,

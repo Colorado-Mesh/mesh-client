@@ -1087,7 +1087,8 @@
     "sarnegNothingToEncode": "Nulla ancora da codificare — SARNEG scambia solo le cifre per le lettere",
     "sarnegEncodeFailed": "Impossito codificare con SARNEG — controllare la parola di codice e riprovare",
     "sarnegDecodedBadge": "SARNEG",
-    "sarnegEncodedSummary": "{{count}} cifre codificate — parole rimangono leggibili"
+    "sarnegEncodedSummary": "{{count}} cifre codificate — parole rimangono leggibili",
+    "sarnegMissingWord": "Parola in codice mancanti — non può decodificare"
   },
   "chatPayload": {
     "mention": "Menziona {{label}}",
@@ -10395,7 +10396,9 @@
       "burnDateClear": "Data chiara del consumo",
       "burnDateSave": "Salva la data di masteriti",
       "burnDatePast": "Quella data di masterifica è prima di UTC oggi. Usa dimenticare di cancellare le parole ora.",
-      "utcToday": "UTC oggi è {{date}}"
+      "utcToday": "UTC oggi è {{date}}",
+      "decodeUnmarked": "Decodificare i messaggi SARNEG non contrassegnati (euristici)",
+      "decodeUnmarkedHint": "Offri anche la decodifica per i messaggi senza il tag [SARNEG], indovinato da lettere maiuscole che corrispondono alla tua parola in codice. Off per impostazione predefinita perché le sigle ordinarie possono essere lette erroneamente come cifre."
     },
     "sardot": {
       "title": "Punto di riferimento SARDOT",

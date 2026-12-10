@@ -1129,7 +1129,8 @@
     "sarnegNothingToEncode": "Jeszcze nic do kodowania — SARNEG wymienia tylko cyfry na litery",
     "sarnegEncodeFailed": "Nie można kodować za pomocą SARNEG — sprawdź słowo kodowe i spróbuj ponownie",
     "sarnegDecodedBadge": "SARNEG",
-    "sarnegEncodedSummary": "{{count}} cyfry kodowane — słowa pozostają czytelne"
+    "sarnegEncodedSummary": "{{count}} cyfry kodowane — słowa pozostają czytelne",
+    "sarnegMissingWord": "Brak słowa kodu — nie można odkodować"
   },
   "chatPayload": {
     "mention": "Wspomnij o {{label}}",
@@ -10549,7 +10550,9 @@
       "burnDateClear": "Wyraźalna data oparz",
       "burnDateSave": "Zapisz datę oparz",
       "burnDatePast": "Ta data oparzenia jest dziś przed UTC. Użyj Zapomnij, aby wytrzeć słowa teraz.",
-      "utcToday": "UTC dzisiaj jest {{date}}"
+      "utcToday": "UTC dzisiaj jest {{date}}",
+      "decodeUnmarked": "Odkoduj nieoznaczone wiadomości SARNEG (heurystyczne)",
+      "decodeUnmarkedHint": "Zaoferuj również dekodowanie wiadomości bez znacznika [SARNEG], odgadniętego od wielkich liter, które pasują do Twojego słowa kodowego. Domyślnie, ponieważ zwykłe akronimy mogą być błędnie odczytane jako cyfry."
     },
     "sardot": {
       "title": "Punkt odniesienia SARDOT",

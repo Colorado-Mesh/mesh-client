@@ -1087,7 +1087,8 @@
     "sarnegNothingToEncode": "아직 인코딩 할 것이 없습니다. SARNEG는 문자로만 숫자를 바꿉니다.",
     "sarnegEncodeFailed": "SARNEG로 인코딩할 수 없습니다. 코드 단어를 확인하고 다시 시도하십시오.",
     "sarnegDecodedBadge": "SARNEG는",
-    "sarnegEncodedSummary": "{{count}}/_digts encoded — words stay readable (암호로 인코딩된 숫자 —"
+    "sarnegEncodedSummary": "{{count}}/_digts encoded — words stay readable (암호로 인코딩된 숫자 —",
+    "sarnegMissingWord": "코드 단어 누락 - 디코딩 할 수 없습니다"
   },
   "chatPayload": {
     "mention": "{{label}}을(를) 언급하세요",
@@ -10395,7 +10396,9 @@
       "burnDateClear": "명확한 화상 날짜",
       "burnDateSave": "화상 날짜 저장",
       "burnDatePast": "그 화상 날짜는 오늘 UTC 이전입니다. 지금 단어를 닦는 것을 잊어 버리십시오.",
-      "utcToday": "오늘 UTC는 {{date}}"
+      "utcToday": "오늘 UTC는 {{date}}",
+      "decodeUnmarked": "표시되지 않은 SARNEG 메시지 디코딩(휴리스틱)",
+      "decodeUnmarkedHint": "또한 코드 단어와 일치하는 대문자로 추측되는 [SARNEG] 태그가 없는 메시지에 대한 디코딩을 제공합니다. 일반 약어는 숫자로 잘못 읽을 수 있기 때문에 기본적으로 꺼짐합니다."
     },
     "sardot": {
       "title": "SARDOT 기준점",

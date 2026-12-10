@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MS_PER_HOUR } from '@/shared/timeConstants';
 
 import {
+  channelNameForIndex,
   messageDeliveryKey,
   messageEventTimeMs,
   messagesByChannel,
@@ -61,6 +62,19 @@ describe('message stats aggregation', () => {
       { channel: 3, count: 3 },
       { channel: -1, count: 2 },
     ]);
+  });
+
+  it('resolves configured channel names and leaves unnamed slots for fallback labels', () => {
+    const names = new Map<number, string>([
+      [0, ' LongFast '],
+      [2, ''],
+      [3, 'Primary'],
+    ]);
+    expect(channelNameForIndex(0, names)).toBe('LongFast');
+    expect(channelNameForIndex(2, names)).toBeNull();
+    expect(channelNameForIndex(3, names)).toBe('Primary');
+    expect(channelNameForIndex(7, names)).toBeNull();
+    expect(channelNameForIndex(0, undefined)).toBeNull();
   });
 
   it('counts delivery status with inbound rows as received', () => {

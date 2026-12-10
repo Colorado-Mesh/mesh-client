@@ -68,6 +68,7 @@ export function SarnegSettingsSection({
   const burnDate = useSarnegStore((s) => s.burnDate);
   const keepGridZoneInClear = useSarnegStore((s) => s.keepGridZoneInClear);
   const sendWithoutTag = useSarnegStore((s) => s.sendWithoutTag);
+  const decodeUnmarked = useSarnegStore((s) => s.decodeUnmarked);
   const sardotOrigin = useSarnegStore((s) => s.sardotOrigin);
   const dayNumber = useSarnegStore((s) => s.dayNumber);
   const dayLetter = useSarnegStore((s) => s.dayLetter);
@@ -242,6 +243,40 @@ export function SarnegSettingsSection({
             </label>
           </div>
           <p className="text-muted pl-7 text-xs">{t('sarneg.incidentAutoDecode.hint')}</p>
+        </div>
+
+        <div data-setting-anchor="app.sarneg.decodeUnmarked" className="space-y-1">
+          <div className="flex items-center gap-3">
+            <input
+              type="checkbox"
+              id={`${idBase}-decodeUnmarked`}
+              checked={decodeUnmarked}
+              aria-label={t('sarneg.options.decodeUnmarked')}
+              className="accent-brand-green h-4 w-4 rounded"
+              onChange={(e) => {
+                const enabled = e.target.checked;
+                void setOptions({ decodeUnmarked: enabled })
+                  .then((saved) => {
+                    if (saved && !saved.persistent) {
+                      addToast(t('sarneg.share.importSessionOnly'), 'warning');
+                    }
+                  })
+                  .catch((err: unknown) => {
+                    console.debug(
+                      '[SarnegSettingsSection] setOptions catch: ' + errLikeToLogString(err),
+                    );
+                    addToast(t('sarneg.storageFailed'), 'error');
+                  });
+              }}
+            />
+            <label
+              htmlFor={`${idBase}-decodeUnmarked`}
+              className="text-ink-300 cursor-pointer text-sm"
+            >
+              {t('sarneg.options.decodeUnmarked')}
+            </label>
+          </div>
+          <p className="text-muted pl-7 text-xs">{t('sarneg.options.decodeUnmarkedHint')}</p>
         </div>
 
         <div data-setting-anchor="app.sarneg.word" className="space-y-2">

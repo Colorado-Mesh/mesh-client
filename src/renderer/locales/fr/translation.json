@@ -1087,7 +1087,8 @@
     "sarnegNothingToEncode": "Rien à encoder encore — SARNEG n’échange que des chiffres contre des lettres",
     "sarnegEncodeFailed": "Impossible d'encoder avec SARNEG — vérifiez le mot de code et essayez à nouveau",
     "sarnegDecodedBadge": "SARNEG",
-    "sarnegEncodedSummary": "{{count}} chiffres encodés — les mots restent lisibles"
+    "sarnegEncodedSummary": "{{count}} chiffres encodés — les mots restent lisibles",
+    "sarnegMissingWord": "Mot de code manquant — ne peut pas décode"
   },
   "chatPayload": {
     "mention": "Mention {{label}}",
@@ -10394,7 +10395,9 @@
       "burnDateClear": "Date de combustion claire",
       "burnDateSave": "Enregistrer burn date",
       "burnDatePast": "Cette date de brûlure est devant UTC aujourd'hui. Utilisez Forget pour effacer les mots maintenant.",
-      "utcToday": "UTC aujourd'hui est {{date}}"
+      "utcToday": "UTC aujourd'hui est {{date}}",
+      "decodeUnmarked": "Décoder les messages SARNEG non marqués (heuristique)",
+      "decodeUnmarkedHint": "Proposez également un décodage pour les messages sans la balise [SARNEG], devinée à partir de lettres majuscules qui correspondent à votre mot de code. Par défaut, car les acronymes ordinaires peuvent être mal lus comme des chiffres."
     },
     "sardot": {
       "title": "Point de référence SARDOT",

@@ -1049,6 +1049,7 @@
     "sarnegMaybe": "Maybe SARNEG · tap to decode",
     "sarnegHideDecode": "Hide decoded numbers",
     "sarnegNoWord": "No code word set — open SARNEG settings",
+    "sarnegMissingWord": "Code word missing — cannot decode",
     "sarnegLicensedDisabled": "SARNEG is disabled while licensed amateur mode is on",
     "sarnegOpenMap": "Open decoded position on map",
     "sarnegCopyCoords": "Copy coordinates",
@@ -9419,7 +9420,7 @@
     },
     "incidentAutoDecode": {
       "label": "Incident Command: auto-decode received SARNEG",
-      "hint": "Expands decoded text automatically for tagged and likely SARNEG messages instead of waiting for a tap. Useful at an incident command post; decoded positions stay visible until you hide them."
+      "hint": "Expands decoded text automatically for tagged SARNEG messages (and unmarked messages when heuristic decoding is on) instead of waiting for a tap. Useful at an incident command post; decoded positions stay visible until you hide them."
     },
     "word": {
       "label": "Code word",
@@ -9462,7 +9463,9 @@
       "keepGridZoneInClear": "Keep MGRS grid zone in clear",
       "keepGridZoneInClearHint": "Leave the leading zone (for example 17S) uncoded so listeners do not get free letters of your word.",
       "sendWithoutTag": "Send without the [SARNEG] tag",
-      "sendWithoutTagHint": "Receivers detect untagged messages from the capitals that carry digits. Tagged messages are always recognized.",
+      "sendWithoutTagHint": "Receivers need “Decode unmarked SARNEG messages” turned on to detect these; tagged messages are always recognized.",
+      "decodeUnmarked": "Decode unmarked SARNEG messages (heuristic)",
+      "decodeUnmarkedHint": "Also offer decoding for messages without the [SARNEG] tag, guessed from capital letters that match your code word. Off by default because ordinary acronyms can be misread as digits.",
       "burnDate": "Delete all words after (UTC date)",
       "burnDateSave": "Save burn date",
       "burnDatePast": "That burn date is before UTC today. Use Forget to wipe the words now.",

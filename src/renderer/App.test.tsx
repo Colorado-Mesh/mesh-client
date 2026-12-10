@@ -17,6 +17,7 @@ import {
 import { errLikeToLogString } from './lib/errLikeToLogString';
 import {
   ensureOfflineProtocolIdentities,
+  getOfflineIdentityIdForProtocol,
   OFFLINE_MESHCORE_IDENTITY_ID,
   OFFLINE_MESHTASTIC_IDENTITY_ID,
   OFFLINE_RETICULUM_IDENTITY_ID,
@@ -48,7 +49,7 @@ import {
 } from './lib/startupDbPrune';
 import { chatMessageToMessageRecord } from './lib/storeRecordAdapters';
 import { TAB_SLOT_IDS } from './lib/tabSlotIds';
-import type { ChatMessage } from './lib/types';
+import { type ChatMessage, type MeshProtocol, REGISTERED_MESH_PROTOCOLS } from './lib/types';
 import { resetVisibleMeshProtocolForTests } from './lib/visibleMeshProtocolStore';
 import { mockConsoleWarn } from './lib/vitestConsoleMock';
 import { setConnection, useConnectionStore } from './stores/connectionStore';
@@ -102,6 +103,22 @@ function syncMeshcoreMessagesToStore(messages: ChatMessage[]): void {
   }));
 }
 
+/** Sync rows to the identity each protocol tab resolves while offline. */
+function syncMessagesForProtocol(protocol: MeshProtocol, messages: ChatMessage[]): void {
+  const identityId =
+    protocol === 'meshtastic'
+      ? MESHTASTIC_TEST_IDENTITY
+      : getOfflineIdentityIdForProtocol(protocol);
+  const byId: Record<string, ReturnType<typeof chatMessageToMessageRecord>> = {};
+  for (const msg of messages) {
+    const rec = chatMessageToMessageRecord(msg);
+    byId[rec.id] = rec;
+  }
+  useMessageStore.setState((s) => ({
+    messages: { ...s.messages, [identityId]: byId },
+  }));
+}
+
 function ensureMeshcoreRoomNode(roomServerId: number): void {
   ensureOfflineProtocolIdentities();
   upsertNode(OFFLINE_MESHCORE_IDENTITY_ID, {
@@ -123,6 +140,7 @@ const {
   lastConnectionPanelProps,
   lastMapPanelProps,
   mapPanelPropsByProtocol,
+  lastMessageStatsChartsProps,
   lastNodeDetailModalProps,
   lastNodeListPanelProps,
   lastRoomsPanelProps,
@@ -334,6 +352,12 @@ const {
   lastConnectionPanelProps: { current: null as null | Record<string, unknown> },
   lastMapPanelProps: { current: null as null | Record<string, unknown> },
   mapPanelPropsByProtocol: new Map<string, Record<string, unknown>>(),
+  lastMessageStatsChartsProps: {
+    current: null as null | {
+      messages: readonly { channel: number; timestamp: number }[];
+      channels?: readonly { index: number; name: string }[];
+    },
+  },
   lastNodeDetailModalProps: { current: null as null | Record<string, unknown> },
   lastNodeListPanelProps: { current: null as null | Record<string, unknown> },
   lastRoomsPanelProps: { current: null as null | Record<string, unknown> },
@@ -358,6 +382,7 @@ beforeEach(() => {
   lastConnectionPanelProps.current = null;
   lastMapPanelProps.current = null;
   mapPanelPropsByProtocol.clear();
+  lastMessageStatsChartsProps.current = null;
   lastNodeDetailModalProps.current = null;
   lastNodeListPanelProps.current = null;
   lastRoomsPanelProps.current = null;
@@ -577,7 +602,14 @@ vi.mock('./lazyTabPanels', () => ({
   },
   DiagnosticsPanel: () => null,
   GamesPanel: () => <div data-testid="games-panel-mock">games</div>,
-  MessageStatsCharts: () => null,
+  MessageStatsCharts: (props: {
+    messages: readonly { channel: number; timestamp: number }[];
+    channels?: readonly { index: number; name: string }[];
+  }) => {
+    lastMessageStatsChartsProps.current = props;
+    return null;
+  },
+  ChannelUtilizationChart: () => null,
   MapPanel: (props: Record<string, unknown>) => {
     lastMapPanelProps.current = props;
     mapPanelPropsByProtocol.set(String(props.protocol), props);
@@ -1639,6 +1671,85 @@ describe('App accessibility', () => {
     });
     expect(screen.queryByRole('heading', { name: 'Channel Utilization' })).not.toBeInTheDocument();
   });
+
+  it.each(REGISTERED_MESH_PROTOCOLS)(
+    'passes %s messages and current channel metadata to the Stats chart',
+    async (protocol) => {
+      getStoredMeshProtocolMock.mockReturnValue(protocol);
+      vi.mocked(providerFactory.useRadioProvider).mockImplementation((p) => {
+        if (p === 'reticulum') return RETICULUM_CAPABILITIES;
+        if (p === 'meshcore') return MESHCORE_CAPABILITIES;
+        return MESHTASTIC_CAPABILITIES;
+      });
+
+      const ts = Date.now();
+      const message: ChatMessage = {
+        sender_id: 2,
+        sender_name: 'Alice',
+        payload: `${protocol} stats ping`,
+        channel: 0,
+        timestamp: ts,
+        status: 'acked',
+      };
+      const meshcoreChannels = [
+        { index: 0, name: 'General', secret: new Uint8Array(16).fill(0x11) },
+        { index: 1, name: 'Ops', secret: new Uint8Array(16).fill(0x22) },
+      ];
+      const expectedChannels: Record<MeshProtocol, { index: number; name: string }[]> = {
+        meshtastic: [{ index: 0, name: 'Primary' }],
+        meshcore: [
+          { index: 0, name: 'General' },
+          { index: 1, name: 'Ops' },
+        ],
+        reticulum: [],
+        meshcom: [{ index: 0, name: 'ALL (*)' }],
+      };
+
+      if (protocol === 'meshcom') {
+        // MeshCom is opt-in (hidden by default); unhide it for this protocol pass.
+        vi.mocked(getAppSettingsRaw).mockReturnValue(JSON.stringify({ hiddenProtocols: [] }));
+        onTestFinished(() => {
+          vi.mocked(getAppSettingsRaw).mockReturnValue(null);
+        });
+      }
+
+      if (protocol === 'meshtastic') {
+        useDeviceMock.mockReturnValue({
+          ...createDeviceMock(),
+          state: { status: 'configured', myNodeNum: 1, connectionType: 'serial' },
+          selfNodeId: 1,
+          channels: expectedChannels.meshtastic,
+          messages: [message],
+        });
+      } else if (protocol === 'meshcore') {
+        useMeshCoreMock.mockReturnValue({
+          ...createMeshCoreMock(),
+          state: { status: 'configured', myNodeNum: 1, connectionType: 'serial' },
+          selfNodeId: 1,
+          channels: meshcoreChannels,
+          messages: [message],
+        });
+        setConnection(OFFLINE_MESHCORE_IDENTITY_ID, {
+          status: 'configured',
+          myNodeNum: 1,
+          connectionType: 'serial',
+          mqttStatus: 'disconnected',
+        });
+      }
+      syncMessagesForProtocol(protocol, [message]);
+
+      renderApp();
+      openPanel('Monitor', 'Stats');
+
+      await waitFor(() => {
+        expect(lastMessageStatsChartsProps.current).not.toBeNull();
+      });
+      const props = lastMessageStatsChartsProps.current;
+      expect(props?.channels).toEqual(expectedChannels[protocol]);
+      expect(props?.messages).toHaveLength(1);
+      expect(props?.messages[0]).toMatchObject({ channel: 0, timestamp: ts });
+    },
+  );
 
   it.each(['meshtastic', 'meshcore', 'reticulum'] as const)(
     'places radio sync beside the flood advert only when supported on %s',
