@@ -1435,10 +1435,10 @@ export function ChatComposer({
     viewKey,
   ]);
 
-  const appendSarnegLine = useCallback((line: string) => {
+  const appendSarnegCoordinate = useCallback((coordinate: string) => {
     setInput((prev) => {
-      const trimmed = prev.trim();
-      return trimmed ? `${trimmed}\n${line}` : line;
+      const trimmed = prev.trimEnd();
+      return trimmed ? `${trimmed} ${coordinate}` : coordinate;
     });
   }, []);
 
@@ -1450,13 +1450,13 @@ export function ChatComposer({
           addToast(t('sarneg.compose.needPosition'), 'warning');
           return;
         }
-        appendSarnegLine(`${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)}`);
+        appendSarnegCoordinate(`${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)}`);
       })
       .catch((err: unknown) => {
         console.debug('[ChatComposer] SARNEG position catch ' + errLikeToLogString(err));
         addToast(t('sarneg.compose.needPosition'), 'warning');
       });
-  }, [addToast, appendSarnegLine, resolveShareLocation, t]);
+  }, [addToast, appendSarnegCoordinate, resolveShareLocation, t]);
 
   const insertSarnegSardot = useCallback(() => {
     if (!resolveShareLocation || !sarnegSardotOrigin) return;
@@ -1466,13 +1466,13 @@ export function ChatComposer({
           addToast(t('sarneg.compose.needPosition'), 'warning');
           return;
         }
-        appendSarnegLine(formatSardotPlain(sarnegSardotOrigin, pos));
+        appendSarnegCoordinate(formatSardotPlain(sarnegSardotOrigin, pos));
       })
       .catch((err: unknown) => {
         console.debug('[ChatComposer] SARNEG SARDOT catch ' + errLikeToLogString(err));
         addToast(t('sarneg.compose.needPosition'), 'warning');
       });
-  }, [addToast, appendSarnegLine, resolveShareLocation, sarnegSardotOrigin, t]);
+  }, [addToast, appendSarnegCoordinate, resolveShareLocation, sarnegSardotOrigin, t]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
