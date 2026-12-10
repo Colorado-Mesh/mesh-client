@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  clampHashlistMaxsize,
   clampRequiredDiscoveryValue,
   coerceAnnounceIntervalSec,
   DEFAULT_ANNOUNCE_INTERVAL_SEC,
@@ -72,6 +73,7 @@ describe('parseReticulumStackSettingsPayload', () => {
     expect(parsed.enable_stamping).toBe(true);
     expect(parsed.enforce_stamps).toBe(false);
     expect(parsed.link_mtu_discovery).toBe(true);
+    expect(parsed.hashlist_maxsize).toBe(0);
   });
 
   it('preserves explicit stamping and link MTU discovery values', () => {
@@ -131,6 +133,20 @@ describe('clampRequiredDiscoveryValue', () => {
   });
 });
 
+describe('clampHashlistMaxsize', () => {
+  it('keeps 0 as the upstream default', () => {
+    expect(clampHashlistMaxsize(0)).toBe(0);
+  });
+
+  it('clamps to 1k..50M and ignores non-finite input', () => {
+    expect(clampHashlistMaxsize(-5)).toBe(0);
+    expect(clampHashlistMaxsize(10)).toBe(1_000);
+    expect(clampHashlistMaxsize(250_000)).toBe(250_000);
+    expect(clampHashlistMaxsize(99_000_000)).toBe(50_000_000);
+    expect(clampHashlistMaxsize(Number.NaN)).toBe(0);
+  });
+});
+
 describe('patchReticulumStackSettings', () => {
   it('sends only the provided stamping and MTU keys', async () => {
     const proxyPut = vi.fn().mockResolvedValue({ ok: true });
@@ -145,6 +161,19 @@ describe('patchReticulumStackSettings', () => {
         enable_stamping: true,
         enforce_stamps: false,
         link_mtu_discovery: false,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('sends a clamped duplicate-hashlist cap', async () => {
+    const proxyPut = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('window', { electronAPI: { reticulum: { proxyPut } } });
+    try {
+      await patchReticulumStackSettings({ hashlist_maxsize: 10 });
+      expect(proxyPut).toHaveBeenCalledWith('/api/v1/stack/settings', {
+        hashlist_maxsize: 1_000,
       });
     } finally {
       vi.unstubAllGlobals();

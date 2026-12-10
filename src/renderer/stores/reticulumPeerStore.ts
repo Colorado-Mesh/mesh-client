@@ -1227,16 +1227,24 @@ export function applyReticulumAnnounceReceivedOptimistic(payload: unknown): void
   if (!payload || typeof payload !== 'object') return;
   const p = payload as Record<string, unknown>;
   const rows: unknown[] = Array.isArray(p.announces) ? p.announces : [p];
-  const now = Date.now();
+  const nowSec = Math.floor(Date.now() / 1000);
   const peers: ReticulumPeer[] = [];
   for (const row of rows) {
     if (!row || typeof row !== 'object') continue;
+    const wire = row as Record<string, unknown>;
+    // Prefer the announcer's emission time (seconds) over receipt time so a
+    // cached announce in a path response does not look freshly heard.
+    const emitted =
+      typeof wire.emitted === 'number' && Number.isFinite(wire.emitted) && wire.emitted > 0
+        ? Math.floor(wire.emitted)
+        : null;
+    const lastSeen =
+      typeof wire.last_seen === 'number' && Number.isFinite(wire.last_seen)
+        ? wire.last_seen
+        : nowSec;
     const peer = peerFromWirePatch({
-      ...(row as Record<string, unknown>),
-      last_seen:
-        typeof (row as { last_seen?: unknown }).last_seen === 'number'
-          ? (row as { last_seen: number }).last_seen
-          : now,
+      ...wire,
+      last_seen: emitted ?? lastSeen,
     });
     if (!peer) continue;
     peers.push(peer);

@@ -765,6 +765,10 @@ impl LiveBridge {
             shared_instance_conflict,
         };
 
+        // Restore hosted-PN peer state (handled lists, sync backoff) from peers.db
+        // before any serve/sync path can rewrite it.
+        bridge.restore_propagation_peer_state().await;
+
         // Mode Off keeps Preferred on disk but must not arm an outbound PN at stack start.
         let propagation_mode_off = inner.read().await.propagation_mode.is_off();
         let preferred_prop_hash = {
@@ -3957,6 +3961,7 @@ impl LiveBridge {
                             hops: evt.hops,
                             aspect: resolve_announce_aspect(&evt.name_hash).map(str::to_string),
                             identity_hash: identity_hash_hex,
+                            emitted: evt.emitted,
                         });
                     }
                     () = async {
@@ -4040,6 +4045,26 @@ impl LiveBridge {
             driver.update_path_table(&path_entries);
         }
         true
+    }
+
+    /// Live transport table sizes (paths / announces / links / reverse / hashlist)
+    /// for Diagnostics. `None` while the transport query is unavailable.
+    pub async fn transport_table_sizes(&self) -> Option<serde_json::Value> {
+        let Some(TransportQueryResponse::TableSizes(sizes)) = self
+            .query_control_timed(TransportQuery::GetTableSizes)
+            .await
+        else {
+            return None;
+        };
+        Some(serde_json::json!({
+            "path_table": sizes.path_table,
+            "announce_table": sizes.announce_table,
+            "held_announces": sizes.held_announces,
+            "link_table": sizes.link_table,
+            "reverse_table": sizes.reverse_table,
+            "packet_hashlist": sizes.packet_hashlist,
+            "packet_hashlist_max": sizes.packet_hashlist_max,
+        }))
     }
 
     /// Empty-slot RRC rediscovery under a shared wall-clock budget (ensure +
@@ -4897,6 +4922,57 @@ impl LiveBridge {
                 driver.set_local_prop_node(None);
             }
         }
+    }
+
+    /// Restore hosted propagation-node peer state written by `save_peer`.
+    ///
+    /// rsLXMF 1.5.2 stores peer sync/handled state in `peers.db` and migrates
+    /// pre-1.5.2 per-peer files through `PropagationNode::load_peer_state()`;
+    /// `with_storage_unloaded` only locks the store, so without this the hosted
+    /// PN forgets handled-message lists on every restart and the one-time
+    /// migration never runs.
+    async fn restore_propagation_peer_state(&self) {
+        let node = self.propagation.local_node();
+        let loaded = tokio::task::spawn_blocking(move || {
+            node.lock()
+                .map_err(|_| "propagation node lock poisoned".to_string())
+                .and_then(|node| node.load_peer_state().map_err(|e| e.to_string()))
+        })
+        .await;
+        let peers = match loaded {
+            Ok(Ok(peers)) => peers,
+            Ok(Err(e)) => {
+                tracing::warn!(
+                    target: "propagation-sync",
+                    error = %e,
+                    "failed to load persisted host peer state"
+                );
+                return;
+            }
+            Err(e) => {
+                tracing::warn!(
+                    target: "propagation-sync",
+                    error = %e,
+                    "host peer state load task failed"
+                );
+                return;
+            }
+        };
+        if peers.is_empty() {
+            return;
+        }
+        let mut router = self.router.lock().await;
+        let count = peers.len();
+        for mut peer in peers {
+            // Config/UI static peers win; loaded state keeps their handled lists.
+            peer.is_static = router.static_peers.contains(&peer.destination_hash);
+            router.peers.insert(peer.destination_hash, peer);
+        }
+        tracing::info!(
+            target: "propagation-sync",
+            count,
+            "restored persisted host peer state"
+        );
     }
 
     pub async fn apply_pn_hosting_policy(&self, policy: &PnHostingPolicy) -> Result<(), String> {

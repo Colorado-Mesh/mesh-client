@@ -289,6 +289,13 @@
           "kind": "text",
           "bind": "host",
           "advanced": true
+        },
+        {
+          "key": "client_limit",
+          "kind": "number",
+          "advanced": true,
+          "min": 1,
+          "max": 100000
         }
       ]
     }

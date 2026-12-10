@@ -1736,7 +1736,8 @@
         "persistence": "Persistencia",
         "slottime": "Tiempo de ranura (ms)",
         "listen_on": "Dirección de escucha",
-        "target_host": "Host remoto (modo cliente)"
+        "target_host": "Host remoto (modo cliente)",
+        "client_limit": "Límite de cliente (oyente)"
       },
       "fieldOption": {
         "parity": {
@@ -3953,7 +3954,11 @@
       "linkMtuDiscovery": "Detección de la MTU del enlace",
       "linkMtuDiscoveryAria": "Negociar el tamaño de paquete más grande que admite cada enlace",
       "linkMtuDiscoveryHint": "Activado de forma predeterminada. Déjelo activado para conseguir transferencias más rápidas en conexiones de buena calidad. Desactívelo si los paquetes grandes funcionan mal en una ruta.",
-      "stampMtuRestartRequired": "Guardado. Reinicie la pila Reticulum para que se apliquen los cambios en el sello de red y en el MTU del enlace."
+      "stampMtuRestartRequired": "Guardado. Reinicie la pila Reticulum para que se apliquen los cambios en el sello de red y en el MTU del enlace.",
+      "hashlistMaxsize": "Tapa de hashlist de paquetes de duplicado",
+      "hashlistMaxsizeAria": "Las entradas máximas se mantienen para soltar paquetes duplicados",
+      "hashlistMaxsizeHint": "0 utiliza el valor predeterminado Reticulum (1.000.000). Los valores más bajos reducen la memoria en los centros pequeños a costa de un procesamiento más duplicado. Tenga efecto después de un reinicio de la pila.",
+      "transportTables": "Tablas de transporte — rutas {{paths}}, anuncia {{announces}} (en poder de {{held}}), enlaces {{links}}, inversa {{reverse}}, hashlist {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "Importar config Reticulum",

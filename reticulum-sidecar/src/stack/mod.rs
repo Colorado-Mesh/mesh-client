@@ -3545,6 +3545,13 @@ impl StackHandle {
             )
         };
         let announce_ws = announce_ws_coalesce::announce_ws_pressure_snapshot();
+        #[cfg(feature = "rns-stack")]
+        let tables = match self.live_opt() {
+            Some(live) => live.transport_table_sizes().await,
+            None => None,
+        };
+        #[cfg(not(feature = "rns-stack"))]
+        let tables: Option<serde_json::Value> = None;
         serde_json::json!({
             "rns_ready": rns_ready,
             "lxmf_ready": lxmf_ready,
@@ -3553,6 +3560,7 @@ impl StackHandle {
             "peer_count": peer_count,
             "message_count": message_count,
             "interfaces": interfaces,
+            "tables": tables,
             "announce_ws": {
                 "last_window_ingress": announce_ws.last_window_ingress,
                 "last_window_unique": announce_ws.last_window_unique,
@@ -5622,6 +5630,7 @@ mod tests {
         .await
         .expect("diagnostics_snapshot must not deadlock with concurrent writer");
         assert!(snap.get("interfaces").is_some());
+        assert!(snap.get("tables").is_some());
 
         let _ = std::fs::remove_dir_all(config_dir);
         let _ = std::fs::remove_dir_all(storage_dir);

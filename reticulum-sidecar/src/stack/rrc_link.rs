@@ -13,7 +13,7 @@ use rns_runtime::destination_resolver::DestinationResolveOptions;
 use rns_runtime::link_session::LinkSessionResourceOffer;
 use rns_runtime::link_session::{
     LinkSession, LinkSessionCloseReason, LinkSessionConfig, LinkSessionError, LinkSessionEvent,
-    discover_destination,
+    PacketAdmission, discover_destination,
 };
 use rns_transport::messages::{
     PathTableRpcEntry, TransportMessage, TransportQuery, TransportQueryResponse,
@@ -214,7 +214,15 @@ pub async fn open_rrc_link_with_path_refresh(
                 cmd = cmd_rx.recv() => {
                     match cmd {
                         Some(RrcLinkCommand::Send(plaintext, reply)) => {
-                            let result = match handle.send_packet(plaintext).await {
+                            // RRC payloads are application-framed and their delivery is not
+                            // tracked by a Reticulum receipt; skip the pending-proof table
+                            // (rsReticulum 1.5.2 `send_packet_without_receipt`) and report a
+                            // full-queue drop instead of silently keeping the Link.
+                            let result = match handle.send_packet_without_receipt(plaintext).await
+                            {
+                                Ok(PacketAdmission::Dropped) => {
+                                    Err(RrcLinkError::SendNotAccepted("queue full"))
+                                }
                                 Ok(_) => Ok(()),
                                 Err(e) => Err(map_link_session_error(e)),
                             };

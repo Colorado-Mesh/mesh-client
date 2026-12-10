@@ -83,6 +83,12 @@ fn init_options_from_stack_settings(config_dir: &str) -> InitOptions {
             // forces destinations+prs+lrs on and would erase asymmetric INI emit flags.
             // `[stamps]` stamp_destinations / stamp_prs stay authoritative at startup.
             options.enforce_stamps = settings.enforce_stamps;
+            // rsReticulum has no config key for the duplicate-packet hashlist cap;
+            // apply the sidecar's saved value through InitOptions.
+            if settings.hashlist_maxsize > 0 {
+                options.hashlist_maxsize =
+                    Some(usize::try_from(settings.hashlist_maxsize).unwrap_or(usize::MAX));
+            }
         }
         Err(e) => {
             tracing::warn!("stack settings for InitOptions unavailable ({e}); using defaults");

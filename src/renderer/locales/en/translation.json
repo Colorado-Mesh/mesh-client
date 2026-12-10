@@ -2020,7 +2020,8 @@
         "persistence": "Persistence",
         "slottime": "Slot time (ms)",
         "listen_on": "Listen address",
-        "target_host": "Remote host (client mode)"
+        "target_host": "Remote host (client mode)",
+        "client_limit": "Client limit (listener)"
       },
       "fieldOption": {
         "parity": {
@@ -4951,6 +4952,10 @@
       "linkMtuDiscovery": "Link MTU discovery",
       "linkMtuDiscoveryAria": "Negotiate the largest packet size each link supports",
       "linkMtuDiscoveryHint": "On by default. Leave on for faster transfers on good links. Turn off if large packets misbehave on a path.",
+      "hashlistMaxsize": "Duplicate-packet hashlist cap",
+      "hashlistMaxsizeAria": "Maximum entries kept to drop duplicate packets",
+      "hashlistMaxsizeHint": "0 uses the Reticulum default (1,000,000). Lower values reduce memory on small hubs at the cost of more duplicate processing. Takes effect after a stack restart.",
+      "transportTables": "Transport tables — paths {{paths}}, announces {{announces}} (held {{held}}), links {{links}}, reverse {{reverse}}, hashlist {{hashlist}}/{{hashlistMax}}",
       "stampMtuRestartRequired": "Saved. Restart the Reticulum stack for network stamp and link MTU changes to take effect.",
       "logLevel": "Log level",
       "pathMediumPreference": "Preferred path medium",

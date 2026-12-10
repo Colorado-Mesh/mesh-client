@@ -1736,7 +1736,8 @@
         "persistence": "Kararlılık",
         "slottime": "Slot süresi (ms)",
         "listen_on": "Dinleme adresi",
-        "target_host": "Uzak ana bilgisayar (istemci modu)"
+        "target_host": "Uzak ana bilgisayar (istemci modu)",
+        "client_limit": "Müşteri limiti (dinleyici)"
       },
       "fieldOption": {
         "parity": {
@@ -3954,7 +3955,11 @@
       "linkMtuDiscovery": "Bağlantı MTU keşfi",
       "linkMtuDiscoveryAria": "Her bağlantının desteklediği en büyük paket boyutunu belirleyin",
       "linkMtuDiscoveryHint": "Varsayılan olarak açıktır. İyi bağlantılarda daha hızlı aktarım için açık bırakın. Büyük paketler bir yolda sorun çıkarıyorsa kapatın.",
-      "stampMtuRestartRequired": "Kaydedildi. Ağ damgası ve bağlantı MTU değişikliklerinin geçerli olması için Reticulum yığınını yeniden başlatın."
+      "stampMtuRestartRequired": "Kaydedildi. Ağ damgası ve bağlantı MTU değişikliklerinin geçerli olması için Reticulum yığınını yeniden başlatın.",
+      "hashlistMaxsize": "Duplicate-packet hashlist kapağı",
+      "hashlistMaxsizeAria": "Drop çoğaltmak için maksimum giriş tutulacak",
+      "hashlistMaxsizeHint": "0, Reticulum varsayılanı (1.000.000) kullanır. Düşük değerler, daha kopya işleme maliyetinde küçük hub'larda hafızayı azaltır. Bir yığının yeniden başlatmasından sonra etki alır.",
+      "transportTables": "Taşıma tabloları — yollar {{paths}}, duyurular {{announces}} (bekletilen {{held}}), bağlantılar {{links}}, ters {{reverse}}, karma listesi {{hashlist}}/{{hashlistMax}}"
     },
     "reticulumConfigImport": {
       "title": "Reticulum yapılandırmasını içe aktar",

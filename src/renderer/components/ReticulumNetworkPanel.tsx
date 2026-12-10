@@ -215,7 +215,18 @@ export function ReticulumNetworkPanel({
     enable_stamping: true,
     enforce_stamps: false,
     link_mtu_discovery: true,
+    hashlist_maxsize: 0,
   });
+  /** Live transport table sizes from `/api/v1/diagnostics` (read-only). */
+  const [transportTables, setTransportTables] = useState<{
+    path_table: number;
+    announce_table: number;
+    held_announces: number;
+    link_table: number;
+    reverse_table: number;
+    packet_hashlist: number;
+    packet_hashlist_max: number;
+  } | null>(null);
   /** Last GET snapshot — save only sends keys that differ so concurrent patches are preserved. */
   const stackSettingsBaselineRef = useRef<typeof stackSettings | null>(null);
   const [stackSettingsBaselineReady, setStackSettingsBaselineReady] = useState(false);
@@ -246,6 +257,7 @@ export function ReticulumNetworkPanel({
         enable_stamping: body.enable_stamping,
         enforce_stamps: body.enforce_stamps,
         link_mtu_discovery: body.link_mtu_discovery,
+        hashlist_maxsize: body.hashlist_maxsize,
       };
       setStackSettings(next);
       stackSettingsBaselineRef.current = next;
@@ -253,6 +265,20 @@ export function ReticulumNetworkPanel({
       setDiscoverySourcesError(null);
       const pref = await fetchPathMediumPreference();
       if (pref.ok) setPathMediumPreferenceState(pref.preference);
+      try {
+        const diagnostics = (await window.electronAPI.reticulum.proxyGet(
+          '/api/v1/diagnostics',
+        )) as Record<string, unknown>;
+        const tables = diagnostics?.tables;
+        setTransportTables(
+          tables && typeof tables === 'object'
+            ? (tables as NonNullable<typeof transportTables>)
+            : null,
+        );
+      } catch (e) {
+        console.debug('[ReticulumNetworkPanel] transport tables ' + errLikeToLogString(e));
+        setTransportTables(null);
+      }
     } catch (e) {
       console.debug('[ReticulumNetworkPanel] stack settings ' + errLikeToLogString(e));
     }
@@ -769,6 +795,10 @@ export function ReticulumNetworkPanel({
         patch.link_mtu_discovery = stackSettings.link_mtu_discovery;
         stampMtuChanged = true;
       }
+      if (baseline.hashlist_maxsize !== stackSettings.hashlist_maxsize) {
+        patch.hashlist_maxsize = stackSettings.hashlist_maxsize;
+        stampMtuChanged = true;
+      }
       if (Object.keys(patch).length === 0) {
         return;
       }
@@ -939,6 +969,49 @@ export function ReticulumNetworkPanel({
               </span>
             </span>
           </label>
+          <label
+            data-setting-anchor="radio.reticulumStack.hashlistMaxsize"
+            className="text-ink-400 block text-xs"
+          >
+            {t('networkPanel.reticulumStackSettings.hashlistMaxsize')}
+            <input
+              type="number"
+              min={0}
+              max={50_000_000}
+              step={1000}
+              value={stackSettings.hashlist_maxsize}
+              disabled={!sidecarApiReady}
+              onChange={(e) => {
+                setStackSettings((s) => ({
+                  ...s,
+                  // Keep the typed value while editing; `patchReticulumStackSettings`
+                  // clamps the 1k floor at save time so digit-by-digit entry works.
+                  hashlist_maxsize: Math.min(
+                    50_000_000,
+                    Math.max(0, Math.round(Number(e.target.value) || 0)),
+                  ),
+                }));
+              }}
+              className={`${INPUT_BOX_CLASS} mt-1 block w-40`}
+              aria-label={t('networkPanel.reticulumStackSettings.hashlistMaxsizeAria')}
+            />
+            <span className="text-label text-muted mt-1 block">
+              {t('networkPanel.reticulumStackSettings.hashlistMaxsizeHint')}
+            </span>
+          </label>
+          {transportTables ? (
+            <p className="text-label text-muted" data-testid="reticulum-transport-tables">
+              {t('networkPanel.reticulumStackSettings.transportTables', {
+                paths: transportTables.path_table,
+                announces: transportTables.announce_table,
+                held: transportTables.held_announces,
+                links: transportTables.link_table,
+                reverse: transportTables.reverse_table,
+                hashlist: transportTables.packet_hashlist,
+                hashlistMax: transportTables.packet_hashlist_max,
+              })}
+            </p>
+          ) : null}
           <ReticulumShareForOtherApps sidecarApiReady={sidecarApiReady} />
           <label
             data-setting-anchor="radio.reticulumStack.logLevel"

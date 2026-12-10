@@ -1318,6 +1318,17 @@ describe('reticulumPeerStore', () => {
     expect(peer?.last_seen).toEqual(expect.any(Number));
   });
 
+  it('applyReticulumAnnounceReceivedOptimistic uses the announced emission time', () => {
+    applyReticulumAnnounceReceivedOptimistic({
+      destination_hash: 'A1B2C3D4E5F60718293A4B5C6D7E8F90',
+      emitted: 1_700_000_123,
+    });
+    applyReticulumPeerPatchesNow([]);
+    const peer = useReticulumPeerStore.getState().peers.get('a1b2c3d4e5f60718293a4b5c6d7e8f90');
+    // Cached path-response announces must not look freshly heard.
+    expect(peer?.last_seen).toBe(1_700_000_123);
+  });
+
   it('applyReticulumAnnounceReceivedOptimistic accepts nameless announces', () => {
     applyReticulumAnnounceReceivedOptimistic({
       destination_hash: '11223344556677889900aabbccddeeff',

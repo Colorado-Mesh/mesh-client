@@ -258,6 +258,51 @@ describe('ReticulumNetworkPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('saves the duplicate-hashlist cap and shows live transport tables', async () => {
+    window.electronAPI.reticulum.proxyGet = vi.fn().mockImplementation((path: string) => {
+      if (path === '/api/v1/stack/settings') {
+        return Promise.resolve({ hashlist_maxsize: 0 });
+      }
+      if (path === '/api/v1/diagnostics') {
+        return Promise.resolve({
+          tables: {
+            path_table: 12,
+            announce_table: 3,
+            held_announces: 1,
+            link_table: 2,
+            reverse_table: 4,
+            packet_hashlist: 55,
+            packet_hashlist_max: 1_000,
+          },
+        });
+      }
+      return Promise.resolve({});
+    });
+    const user = userEvent.setup();
+    render(<ReticulumNetworkPanel connecting={false} onStartStack={async () => {}} />);
+
+    expect(await screen.findByTestId('reticulum-transport-tables')).toHaveTextContent(
+      'networkPanel.reticulumStackSettings.transportTables',
+    );
+    const input = screen.getByRole('spinbutton', {
+      name: 'networkPanel.reticulumStackSettings.hashlistMaxsizeAria',
+    });
+    await user.clear(input);
+    await user.type(input, '250000');
+    const saveBtn = await screen.findByRole('button', {
+      name: 'networkPanel.reticulumStackSettings.save',
+    });
+    await waitFor(() => {
+      expect(saveBtn).not.toBeDisabled();
+    });
+    await user.click(saveBtn);
+    await waitFor(() => {
+      expect(window.electronAPI.reticulum.proxyPut).toHaveBeenCalledWith('/api/v1/stack/settings', {
+        hashlist_maxsize: 250_000,
+      });
+    });
+  });
+
   it('skips stack settings PUT when the form is unchanged', async () => {
     const user = userEvent.setup();
     render(<ReticulumNetworkPanel connecting={false} onStartStack={async () => {}} />);
