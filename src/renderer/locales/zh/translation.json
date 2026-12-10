@@ -1199,7 +1199,8 @@
       "typeCompanion": "伴侣",
       "typeRepeater": "重复",
       "typeRoom": "房间",
-      "typeSensor": "传感器"
+      "typeSensor": "传感器",
+      "failed": "失败了"
     }
   },
   "common": {
@@ -10494,7 +10495,11 @@
     "noPosition": "设置你自己的位置来绘制周围的网格。",
     "aria": "网状雷达:通过轴承和距离听到节点",
     "listItem": "{{distance}}公里,在 {{bearing}} 学位,{{kind}}",
-    "selfUnknown": "自身节点尚未在节点列表中。"
+    "selfUnknown": "自身节点尚未在节点列表中。",
+    "zoomIn": "放大雷达",
+    "zoomOut": "变焦雷达",
+    "lastHeardMinutes": "{{count}} 分钟前",
+    "lastHeardUnknown": "最后一次听到未知"
   },
   "topTalkers": {
     "title": "顶尖谈话者",
@@ -10508,6 +10513,8 @@
     "packets": "包",
     "share": "分享",
     "repeats": "重复",
-    "hint": "仅启发式:共享和重复有效载荷可以是合法的重复、acks,也可以是一个繁忙的节点。"
+    "hint": "仅启发式:共享和重复有效载荷可以是合法的重复、acks,也可以是一个繁忙的节点。",
+    "lastHeard": "最后听到",
+    "minutesAgo": "{{count}}m"
   }
 }

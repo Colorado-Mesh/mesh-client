@@ -1200,7 +1200,8 @@
       "typeCompanion": "컴패니언",
       "typeRepeater": "중계기",
       "typeRoom": "방",
-      "typeSensor": "센서"
+      "typeSensor": "센서",
+      "failed": "실패"
     }
   },
   "common": {
@@ -10498,7 +10499,13 @@
     "aria": "메시 레이더: 베어링 및 거리별 노드 듣기",
     "listItem": "{{distance}} km {{bearing}}도, {{kind}}",
     "selfUnknown": "자체 노드는 아직 노드 목록에 없습니다.",
-    "hops": "{{count}} 홉"
+    "hops": "{{count}} 홉",
+    "zoomIn": "Zoom 레이더",
+    "zoomOut": "Zoom 레이더 아웃",
+    "lastHeardMinutes": "{{count}}0 분 전",
+    "lastHeardHours": "{{count}} h ago",
+    "lastHeardUnknown": "마지막으로 들렸다 unknown",
+    "footer": "{{plotted}} 위치 없는 {{plotted}} plotted · {{noPosition}}"
   },
   "topTalkers": {
     "title": "Top Talkers",
@@ -10512,6 +10519,8 @@
     "packets": "패킷",
     "share": "공유",
     "repeats": "반복",
-    "hint": "휴리스틱 전용: 공유 및 반복 페이로드는 합법적인 재시도, acks 또는 바쁜 노드가 될 수 있습니다."
+    "hint": "휴리스틱 전용: 공유 및 반복 페이로드는 합법적인 재시도, acks 또는 바쁜 노드가 될 수 있습니다.",
+    "lastHeard": "마지막으로 듣기",
+    "minutesAgo": "{{count}}m"
   }
 }

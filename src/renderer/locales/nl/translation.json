@@ -1199,7 +1199,8 @@
       "addAria": "Contact toevoegen {{name}}",
       "typeCompanion": "Metgezel",
       "typeRepeater": "Repeater",
-      "typeSensor": "Sensor"
+      "typeSensor": "Sensor",
+      "failed": "Mislukt"
     }
   },
   "common": {
@@ -10495,7 +10496,13 @@
     "aria": "Mesh radar: gehoorde knooppunten door lager en afstand",
     "listItem": "{{distance}} km bij {{bearing}} graden, {{kind}}",
     "selfUnknown": "Eigen knooppunt staat nog niet in de knooppuntenlijst.",
-    "hops": "{{count}} hop"
+    "hops": "{{count}} hop",
+    "zoomIn": "Zoom radar in",
+    "zoomOut": "Zoom radar uit",
+    "lastHeardMinutes": "{{count}} min geleden",
+    "lastHeardHours": "{{count}} h geleden",
+    "lastHeardUnknown": "Laatst gehoord onbekend",
+    "footer": "{{plotted}} uitgezet · {{noPosition}} zonder positie"
   },
   "topTalkers": {
     "title": "Toppraters",
@@ -10509,6 +10516,8 @@
     "packets": "Pakketten",
     "share": "Delen",
     "repeats": "Herhaalt",
-    "hint": "Alleen heuristisch: deel en herhaalde payloads kunnen legitieme herhalingen, acks of een druk knooppunt zijn."
+    "hint": "Alleen heuristisch: deel en herhaalde payloads kunnen legitieme herhalingen, acks of een druk knooppunt zijn.",
+    "lastHeard": "Laatst gehoord",
+    "minutesAgo": "{{count}}m"
   }
 }

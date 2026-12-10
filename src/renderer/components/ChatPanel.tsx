@@ -5743,9 +5743,12 @@ function ChatPanel({
                                   contactTuplesEnabled={capabilities.hasContactTupleCards}
                                   onAddContactCard={
                                     capabilities.hasContactTupleCards && onImportContactFromQr
-                                      ? async (tuple) => {
-                                          await onImportContactFromQr(contactTupleImportUri(tuple));
-                                        }
+                                      ? async (tuple) =>
+                                          (
+                                            await onImportContactFromQr(
+                                              contactTupleImportUri(tuple),
+                                            )
+                                          ).ok
                                       : undefined
                                   }
                                   onContentResize={() => {

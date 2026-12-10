@@ -107,6 +107,7 @@ export function OfflinePlaceBoundariesSection() {
                 .filter(Boolean)
                 .join(' · ')}
             </div>
+            {pack.license ? <div className="text-muted truncate">{pack.license}</div> : null}
             {pack.attribution ? (
               <div className="text-muted truncate" title={pack.attribution}>
                 {pack.attribution}

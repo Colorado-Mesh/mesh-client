@@ -1200,7 +1200,8 @@
       "typeCompanion": "Bir karşılaştırma",
       "typeRepeater": "Tekrar eden",
       "typeRoom": "Oda",
-      "typeSensor": "Sensör"
+      "typeSensor": "Sensör",
+      "failed": "Başarısız"
     }
   },
   "common": {
@@ -10497,7 +10498,13 @@
     "noPosition": "Etrafınızdaki örgüyi çizmek için kendi pozisyonunuzu belirleyin.",
     "aria": "Mesh radar: Rulman ve mesafe ile duyularak düğümler",
     "selfUnknown": "Kendi düğüm henüz düğüm listesinde değil.",
-    "hops": "{{count}} şerbetçiotları"
+    "hops": "{{count}} şerbetçiotları",
+    "zoomIn": "Zoom radar in",
+    "zoomOut": "Zoom radar dışarı",
+    "lastHeardMinutes": "{{count}} min önce",
+    "lastHeardHours": "{{count}} h önce",
+    "lastHeardUnknown": "Son duyulan bilinmeyen",
+    "footer": "{{plotted}} çiz · {{noPosition}} konumsuz"
   },
   "topTalkers": {
     "title": "En iyi konuşmacılar",
@@ -10512,6 +10519,8 @@
     "share": "Paylaş",
     "repeats": "Tekrarlar",
     "flooding": "Su basıyor mu?",
-    "hint": "Sadece heruristik: hisse ve tekrarlanan yükler meşru yeniden numaralar, acks veya yoğun bir düğüm olabilir."
+    "hint": "Sadece heruristik: hisse ve tekrarlanan yükler meşru yeniden numaralar, acks veya yoğun bir düğüm olabilir.",
+    "lastHeard": "Son duyduğum",
+    "minutesAgo": "{{count}}m"
   }
 }

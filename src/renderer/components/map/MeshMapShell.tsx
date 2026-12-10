@@ -80,6 +80,39 @@ function MapFitter({
 }
 
 /** Flies to `mapViewportStore.pendingFocus` ("show on map" requests from other panels). */
+function BasemapZoomLimits({
+  basemapKey,
+  minZoom,
+  bounds,
+}: {
+  basemapKey: string;
+  minZoom?: number;
+  bounds?: { north: number; south: number; east: number; west: number };
+}) {
+  const map = useMap();
+  const fittedKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (typeof map.setMinZoom === 'function') map.setMinZoom(minZoom ?? 0);
+    if (typeof map.setMaxZoom === 'function') map.setMaxZoom(MAP_MAX_ZOOM);
+  }, [map, minZoom]);
+
+  useEffect(() => {
+    if (!bounds || fittedKey.current === basemapKey) return;
+    fittedKey.current = basemapKey;
+    if (typeof map.fitBounds !== 'function') return;
+    map.fitBounds(
+      [
+        [bounds.south, bounds.west],
+        [bounds.north, bounds.east],
+      ],
+      { padding: [24, 24] },
+    );
+  }, [basemapKey, bounds, map]);
+
+  return null;
+}
+
 function MapFocusController() {
   const map = useMap();
   const pendingFocus = useMapViewportStore((s) => s.pendingFocus);
@@ -208,6 +241,11 @@ export function MeshMapShell({
         preferCanvas
       >
         <MapResizeInvalidator active />
+        <BasemapZoomLimits
+          basemapKey={`${basemap.id}:${basemap.minZoom ?? 0}:${basemap.bounds ? 'b' : ''}`}
+          minZoom={basemap.minZoom}
+          bounds={basemap.bounds}
+        />
         {beforeTiles}
         <WeatherPanes />
         <MapViewportSaver hasAnyPositions={hasAnyPositions} />

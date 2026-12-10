@@ -40,3 +40,7 @@ Place geocoding for mesh weather-bot posts remains a sibling feature (`geocoding
 - Fixed host allowlist; redirects re-validated; `assertIpcSender` on every handler.
 - No upstream bodies in IPC errors; logs sanitized.
 - Coordinate rounding to 2 decimals on outbound point/grid requests.
+
+## Nearby place names
+
+The weather place resolver (`PlaceResolver`) uses the bundled GeoNames table only. The map and node detail use the separate offline place lookup (`geo:locatePoint`): user-imported boundary packs first, then the same GeoNames table as a nearest-place fallback. See [offline maps](offline-maps.md#place-boundary-packs-world-wide).

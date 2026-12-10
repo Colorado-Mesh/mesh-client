@@ -1246,7 +1246,8 @@
       "typeCompanion": "Towaro",
       "typeRepeater": "Repeater",
       "typeRoom": "Pokój",
-      "typeSensor": "Czujnik"
+      "typeSensor": "Czujnik",
+      "failed": "Nieudane"
     }
   },
   "common": {
@@ -10652,7 +10653,13 @@
     "noPosition": "Ustawcie własną pozycję, aby wykreślać wokół siebie sieć.",
     "aria": "Radar z siatki: węzły słyszalne przez łożysko i odległość",
     "listItem": "{{distance}} km w temperaturze {{bearing}}, {{kind}}",
-    "selfUnknown": "Własny węzeł nie znajduje się jeszcze na liście węzła."
+    "selfUnknown": "Własny węzeł nie znajduje się jeszcze na liście węzła.",
+    "zoomIn": "Radar zoom w",
+    "zoomOut": "Radar Zoom out",
+    "lastHeardMinutes": "{{count}} min temu",
+    "lastHeardHours": "{{count}} h temu",
+    "lastHeardUnknown": "Ostatnio słyszana nieznana",
+    "footer": "{{plotted}} wykreślone · {{noPosition}} bez pozycji"
   },
   "topTalkers": {
     "title": "Najlepsi mówcy",
@@ -10667,6 +10674,8 @@
     "share": "Udostępni",
     "repeats": "Powtarza",
     "flooding": "powódź?",
-    "hint": "Tylko heurystyczne: współdzielenie i powtarzające się ładunki mogą być uzasadnionymi ponownymi wypłatami, ack lub zajętym węzłem."
+    "hint": "Tylko heurystyczne: współdzielenie i powtarzające się ładunki mogą być uzasadnionymi ponownymi wypłatami, ack lub zajętym węzłem.",
+    "lastHeard": "Ostatnio słyszały",
+    "minutesAgo": "{{count}}m"
   }
 }

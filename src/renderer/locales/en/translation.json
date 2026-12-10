@@ -1329,6 +1329,7 @@
     "contactCard": {
       "add": "Add",
       "added": "Added",
+      "failed": "Failed",
       "addAria": "Add contact {{name}}",
       "typeCompanion": "Companion",
       "typeRepeater": "Repeater",
@@ -1441,13 +1442,19 @@
   "meshRadar": {
     "title": "Mesh radar",
     "range": "Range",
+    "zoomIn": "Zoom radar in",
+    "zoomOut": "Zoom radar out",
     "auto": "Auto",
     "km": "{{count}} km",
     "noPosition": "Set your own position to plot the mesh around you.",
     "aria": "Mesh radar: heard nodes by bearing and distance",
     "listItem": "{{distance}} km at {{bearing}} degrees, {{kind}}",
     "selfUnknown": "Own node is not in the node list yet.",
-    "hops": "{{count}} hops"
+    "hops": "{{count}} hops",
+    "lastHeardMinutes": "{{count}} min ago",
+    "lastHeardHours": "{{count}} h ago",
+    "lastHeardUnknown": "Last heard unknown",
+    "footer": "{{plotted}} plotted · {{noPosition}} without position"
   },
   "topTalkers": {
     "title": "Top talkers",
@@ -1461,6 +1468,8 @@
     "packets": "Packets",
     "share": "Share",
     "repeats": "Repeats",
+    "lastHeard": "Last heard",
+    "minutesAgo": "{{count}}m",
     "flooding": "flooding?",
     "hint": "Heuristic only: share and repeated payloads can be legitimate retries, acks, or a busy node."
   },

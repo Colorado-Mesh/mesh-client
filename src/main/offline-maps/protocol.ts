@@ -98,6 +98,16 @@ async function defaultResolveHost(host: string): Promise<string[]> {
   return records.map((r) => r.address);
 }
 
+const lastPmtilesWarnAt = new Map<string, number>();
+
+function warnPmtilesReadRateLimited(id: string, message: string): void {
+  const now = Date.now();
+  const last = lastPmtilesWarnAt.get(id) ?? 0;
+  if (now - last < 60_000) return;
+  lastPmtilesWarnAt.set(id, now);
+  console.warn('mcL1603 [mesh-tiles] pmtiles read failed:', sanitizeLogMessage(message));
+}
+
 function pngResponse(body: Buffer | Uint8Array, status = 200, contentType = 'image/png'): Response {
   const ab = new Uint8Array(body.byteLength);
   ab.set(body);
@@ -220,10 +230,8 @@ export function createMeshTilesProtocolHandler(
         const mime = tile ? sniffRasterTileMime(tile) : null;
         return tile && mime ? pngResponse(tile, 200, mime) : emptyResponse(404);
       } catch (e: unknown) {
-        console.warn(
-          'mcL1603 [mesh-tiles] pmtiles read failed:',
-          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-        );
+        // catch-no-log-ok rate-limited warn is emitted by warnPmtilesReadRateLimited
+        warnPmtilesReadRateLimited(id, e instanceof Error ? e.message : String(e));
         return emptyResponse(404);
       }
     }

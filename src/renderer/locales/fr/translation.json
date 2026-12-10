@@ -1199,7 +1199,8 @@
       "addAria": "Ajouter contact {{name}}",
       "typeCompanion": "Compagnon",
       "typeRepeater": "Répéteur",
-      "typeSensor": "Capteur"
+      "typeSensor": "Capteur",
+      "failed": "Échoué"
     }
   },
   "common": {
@@ -10497,7 +10498,13 @@
     "aria": "Radar en mesh: nœuds entendus par roulement et distance",
     "listItem": "{{distance}} km à {{bearing}} degrés, {{kind}}",
     "selfUnknown": "Le propre nœud n'est pas encore dans la liste des nœuds.",
-    "hops": "{{count}} hops"
+    "hops": "{{count}} hops",
+    "zoomIn": "Zoom radar dans",
+    "zoomOut": "Zoom radar sorti",
+    "lastHeardMinutes": "{{count}} il y a min",
+    "lastHeardHours": "{{count}} il y a",
+    "lastHeardUnknown": "Dernière entendu inconnu",
+    "footer": "{{plotted}} tracé · {{noPosition}} sans position"
   },
   "topTalkers": {
     "title": "Top parleurs",
@@ -10511,6 +10518,8 @@
     "packets": "Paquets",
     "share": "Partager",
     "repeats": "Répètes",
-    "hint": "Heuristic only: partager et répéter des charges utiles peut être des tentatives légitimes, des accks ou un nœud occupé."
+    "hint": "Heuristic only: partager et répéter des charges utiles peut être des tentatives légitimes, des accks ou un nœud occupé.",
+    "lastHeard": "Dernière entendu",
+    "minutesAgo": "{{count}}m"
   }
 }

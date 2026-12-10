@@ -1199,7 +1199,8 @@
       "addAria": "Añadir contacto {{name}}",
       "typeCompanion": "Compañero",
       "typeRepeater": "Repetición",
-      "typeSensor": "Sensor"
+      "typeSensor": "Sensor",
+      "failed": "Falló"
     }
   },
   "common": {
@@ -10495,7 +10496,13 @@
     "noPosition": "Establezca su propia posición para trazar la malla a su alrededor.",
     "aria": "Radar de malla: nodos escuchados por rodamiento y distancia",
     "listItem": "{{distance}} km a {{bearing}} grados, {{kind}}",
-    "selfUnknown": "El nodo propio no está en la lista de nodos todavía."
+    "selfUnknown": "El nodo propio no está en la lista de nodos todavía.",
+    "zoomIn": "Radrado de zoom en",
+    "zoomOut": "Zoom radar de salida",
+    "lastHeardMinutes": "{{count}} hace min",
+    "lastHeardHours": "{{count}} h hace",
+    "lastHeardUnknown": "Última vez que se escuchó",
+    "footer": "{{plotted}} trazado · {{noPosition}} sin posición"
   },
   "topTalkers": {
     "title": "Los mejores habladores",
@@ -10510,6 +10517,8 @@
     "share": "Compartir",
     "repeats": "Repetición",
     "flooding": "¿�¿ðPorro",
-    "hint": "Solo heurística: compartir y repetir cargas útiles puede ser reintentos legítimos, acks o un nodo ocupado."
+    "hint": "Solo heurística: compartir y repetir cargas útiles puede ser reintentos legítimos, acks o un nodo ocupado.",
+    "lastHeard": "Última vez que",
+    "minutesAgo": "{{count}}m"
   }
 }

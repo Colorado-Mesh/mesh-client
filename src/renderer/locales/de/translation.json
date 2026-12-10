@@ -1199,7 +1199,8 @@
       "addAria": "Kontakt hinzufügen {{name}}",
       "typeCompanion": "Gefährten",
       "typeRepeater": "Repeater",
-      "typeSensor": "Sensor"
+      "typeSensor": "Sensor",
+      "failed": "gescheitert"
     }
   },
   "common": {
@@ -10497,7 +10498,13 @@
     "aria": "Mesh-Radar: Gehörte Knoten durch Lager und Distanz",
     "listItem": "{{distance}} km bei {{bearing}} Grad, {{kind}}",
     "selfUnknown": "Der eigene Knoten ist noch nicht in der Knotenliste.",
-    "hops": "{{count}} Hops"
+    "hops": "{{count}} Hops",
+    "zoomIn": "Zoom Radar in",
+    "zoomOut": "Zoom Radar out",
+    "lastHeardMinutes": "{{count}} vor min",
+    "lastHeardHours": "{{count}} h ago",
+    "lastHeardUnknown": "Zuletzt gehört unbekannt",
+    "footer": "{{plotted}} plottiert · {{noPosition}} ohne Position"
   },
   "topTalkers": {
     "title": "Top-Talker",
@@ -10511,6 +10518,8 @@
     "packets": "Pakete",
     "share": "Teilen",
     "repeats": "Wiederholungen",
-    "hint": "Nur heuristisch: Teilen und wiederholte Nutzlasten können legitime Wiederholungen, Rücken oder ein beschäftigter Knoten sein."
+    "hint": "Nur heuristisch: Teilen und wiederholte Nutzlasten können legitime Wiederholungen, Rücken oder ein beschäftigter Knoten sein.",
+    "lastHeard": "Zuletzt gehört",
+    "minutesAgo": "{{count}}m"
   }
 }

@@ -17,23 +17,22 @@ function shortKey(key: string): string {
 
 export interface ContactTupleCardProps {
   tuple: MeshcoreContactTuple;
-  onAdd: (tuple: MeshcoreContactTuple) => Promise<void> | void;
+  onAdd: (tuple: MeshcoreContactTuple) => Promise<boolean> | boolean;
 }
 
 /** Non-interactive display of a shared MeshCore contact with an Add action. */
 export function ContactTupleCard({ tuple, onAdd }: ContactTupleCardProps) {
   const { t } = useTranslation();
-  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
 
   const add = async () => {
     if (state !== 'idle') return;
     setState('busy');
     try {
-      await onAdd(tuple);
-      setState('done');
+      setState((await onAdd(tuple)) ? 'done' : 'failed');
     } catch (e: unknown) {
       console.debug('[renderer/components/chat/ContactTupleCard] add failed:', e);
-      setState('idle');
+      setState('failed');
     }
   };
 
@@ -64,7 +63,11 @@ export function ContactTupleCard({ tuple, onAdd }: ContactTupleCardProps) {
         }}
       >
         <UserPlus aria-hidden className="h-3 w-3" />
-        {state === 'done' ? t('chatPayload.contactCard.added') : t('chatPayload.contactCard.add')}
+        {state === 'done'
+          ? t('chatPayload.contactCard.added')
+          : state === 'failed'
+            ? t('chatPayload.contactCard.failed')
+            : t('chatPayload.contactCard.add')}
       </button>
     </div>
   );

@@ -1200,7 +1200,8 @@
       "typeCompanion": "Pendamun",
       "typeRepeater": "Pengulang Berulang",
       "typeRoom": "Ruang",
-      "typeSensor": "Sensor"
+      "typeSensor": "Sensor",
+      "failed": "Gagal"
     }
   },
   "common": {
@@ -10503,7 +10504,13 @@
     "aria": "Radar mesh: node yang didengar dengan bantalan dan jarak",
     "listItem": "{{distance}} km pada {{bearing}} derajat, {{kind}}",
     "selfUnknown": "Own node belum ada dalam daftar node.",
-    "hops": "{{count}} melompat"
+    "hops": "{{count}} melompat",
+    "zoomIn": "Radar zoom di",
+    "zoomOut": "Radar zoom keluar",
+    "lastHeardMinutes": "{{count}} min lalu",
+    "lastHeardHours": "{{count}} yang lalu",
+    "lastHeardUnknown": "Terakhir terdengar tidak diketahui",
+    "footer": "{{plotted}} diplo: · {{noPosition}} tanpa posisi"
   },
   "topTalkers": {
     "title": "Pembicara utama",
@@ -10517,6 +10524,8 @@
     "packets": "Paket",
     "share": "Bagikan",
     "repeats": "Ulangi",
-    "hint": "Heuristik saja: muatan saham dan berulang dapat menjadi retries yang sah, acks, atau node sibuk."
+    "hint": "Heuristik saja: muatan saham dan berulang dapat menjadi retries yang sah, acks, atau node sibuk.",
+    "lastHeard": "Terakhir terdengar",
+    "minutesAgo": "{{count}}m"
   }
 }

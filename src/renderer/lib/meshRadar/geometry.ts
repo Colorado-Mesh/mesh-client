@@ -41,6 +41,7 @@ export interface RadarNode {
   level: 0 | 1 | 2 | 3;
   hops?: number;
   snr?: number;
+  lastHeard?: number;
 }
 
 export interface RadarNodeOptions {
@@ -91,6 +92,7 @@ export function buildRadarNodes(
       level: levelFor(node.last_heard, nowSec),
       ...(typeof node.hops_away === 'number' ? { hops: node.hops_away } : {}),
       ...(typeof node.snr === 'number' ? { snr: node.snr } : {}),
+      ...(typeof node.last_heard === 'number' ? { lastHeard: node.last_heard } : {}),
     });
   }
   out.sort((a, b) => a.distanceKm - b.distanceKm);
@@ -114,7 +116,23 @@ export function radarPoint(
   };
 }
 
-export const RADAR_RANGES_KM = [5, 20, 50] as const;
+/** Zoom ladder for the radar (smaller = zoomed in). */
+export const RADAR_RANGE_STEPS_KM = [1, 2, 5, 10, 20, 50, 100, 200, 500] as const;
+
+/** Next range when zooming: `direction` 1 = in (closer), -1 = out (wider). */
+export function nextRadarRange(currentKm: number, direction: 1 | -1): number {
+  const steps = RADAR_RANGE_STEPS_KM;
+  if (direction === 1) {
+    for (const step of [...steps].reverse()) {
+      if (step < currentKm) return step;
+    }
+    return steps[0];
+  }
+  for (const step of steps) {
+    if (step > currentKm) return step;
+  }
+  return steps[steps.length - 1];
+}
 
 /** Pick a round range that contains most nodes, or a fixed user range. */
 export function autoRangeKm(nodes: Iterable<{ distanceKm: number }>, fallback = 20): number {

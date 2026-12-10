@@ -1227,7 +1227,8 @@
       "typeCompanion": "Společník",
       "typeRepeater": "Opakovač",
       "typeRoom": "Pokoj",
-      "typeSensor": "Senzor"
+      "typeSensor": "Senzor",
+      "failed": "Neúspěšné"
     }
   },
   "common": {
@@ -10588,7 +10589,13 @@
     "noPosition": "Nastavte si vlastní pozici, abyste osnovali síť kolem sebe.",
     "aria": "Síťový radar: slyšel uzly podle ložiska a vzdálenosti",
     "listItem": "{{distance}} km při {{bearing}} stupních, {{kind}}",
-    "selfUnknown": "Vlastní uzel ještě není v seznamu uzlů."
+    "selfUnknown": "Vlastní uzel ještě není v seznamu uzlů.",
+    "zoomIn": "Přiblížit radar v",
+    "zoomOut": "Přiblížit radar ven",
+    "lastHeardMinutes": "{{count}} min před",
+    "lastHeardHours": "{{count}} h před",
+    "lastHeardUnknown": "Naposledy slyšel neznámý",
+    "footer": "{{plotted}} plotováno · {{noPosition}} bez pozice"
   },
   "topTalkers": {
     "title": "Špicí řečníci",
@@ -10602,6 +10609,8 @@
     "packets": "Balíčky",
     "share": "Sdílet",
     "repeats": "Opakovaní",
-    "hint": "Pouze heuristické: sdílení a opakované užitečné zatížení může být legitimní opakování, akče nebo rušný uzel."
+    "hint": "Pouze heuristické: sdílení a opakované užitečné zatížení může být legitimní opakování, akče nebo rušný uzel.",
+    "lastHeard": "Poslední slyšení",
+    "minutesAgo": "{{count}}m"
   }
 }

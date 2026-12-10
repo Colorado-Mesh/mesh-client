@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { MeshNode } from '@/renderer/lib/types';
 
-import { autoRangeKm, buildRadarNodes, distanceKm, initialBearingDeg } from './geometry';
+import {
+  autoRangeKm,
+  buildRadarNodes,
+  distanceKm,
+  initialBearingDeg,
+  nextRadarRange,
+} from './geometry';
 
 function node(overrides: Partial<MeshNode>): MeshNode {
   return {
@@ -64,6 +70,15 @@ describe('mesh radar geometry', () => {
     expect(nodes).toHaveLength(3);
     expect(nodes[0]?.level).toBe(3);
     expect(nodes[2]?.level).toBe(1);
+  });
+
+  it('steps the zoom ladder in and out', () => {
+    expect(nextRadarRange(20, 1)).toBe(10);
+    expect(nextRadarRange(20, -1)).toBe(50);
+    expect(nextRadarRange(1, 1)).toBe(1);
+    expect(nextRadarRange(500, -1)).toBe(500);
+    expect(nextRadarRange(7, 1)).toBe(5);
+    expect(nextRadarRange(7, -1)).toBe(10);
   });
 
   it('chooses a round auto range', () => {

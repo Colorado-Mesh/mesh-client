@@ -85,6 +85,7 @@ import { ensureLoRaMapPanelStyles } from './map/leafletMapControls';
 import { LiveTrafficWindowSlot } from './map/LiveTrafficWindowSlot';
 import { MAP_CHIP_CLASS, MAP_CONTROL_CLASS } from './map/mapControlClasses';
 import { MapLayerRow } from './map/MapLayerControl';
+import { MapPlaceChip } from './map/MapPlaceChip';
 import { MeasuredRfLinksLayer } from './map/MeasuredRfLinksLayer';
 import { MeshMapShell } from './map/MeshMapShell';
 import { MeshRadarView } from './map/MeshRadarView';
@@ -800,7 +801,7 @@ function MapPanel(props: MapPanelProps) {
         </div>
         <DocsSiteLink href={MAPS_DOCS_URL} />
       </div>
-      <div className="min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1">
         {(traffic || trafficVisited) && (
           <LiveTrafficWindowSlot
             active={active && traffic}
@@ -825,7 +826,10 @@ function MapPanel(props: MapPanelProps) {
             onNodeClick={props.onNodeClick}
           />
         ) : !traffic ? (
-          <OverviewMapPanel {...props} active={active} showMapsDocs={false} />
+          <>
+            <OverviewMapPanel {...props} active={active} showMapsDocs={false} />
+            <MapPlaceChip position={props.ourPosition ?? null} />
+          </>
         ) : null}
       </div>
     </div>

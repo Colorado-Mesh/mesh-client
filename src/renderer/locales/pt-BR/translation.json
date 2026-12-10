@@ -1199,7 +1199,8 @@
       "addAria": "Adicionar contato {{name}}",
       "typeCompanion": "companheiro",
       "typeRepeater": "repetidor",
-      "typeSensor": "Sensor"
+      "typeSensor": "Sensor",
+      "failed": "Falha"
     }
   },
   "common": {
@@ -10497,7 +10498,13 @@
     "aria": "Radar de malha: nós ouvidos por rolamento e distância",
     "listItem": "{{distance}} km em {{bearing}} graus, {{kind}}",
     "selfUnknown": "O próprio nó ainda não está na lista de nós.",
-    "hops": "{{count}}s hops"
+    "hops": "{{count}}s hops",
+    "zoomIn": "Zoom radar em",
+    "zoomOut": "Zoom radar para fora",
+    "lastHeardMinutes": "{{count}} min atrás",
+    "lastHeardHours": "{{count}} h atrás",
+    "lastHeardUnknown": "Última vez ouvido desconhecido",
+    "footer": "{{plotted}} plotado · {{noPosition}} sem posição"
   },
   "topTalkers": {
     "title": "Principais falantes",
@@ -10511,6 +10518,8 @@
     "packets": "Pacotes",
     "share": "Partilha",
     "repeats": "Repetidas",
-    "hint": "Apenas heurística: cargas úteis compartilhadas e repetidas podem ser novatos legítimos, acks ou um nó ocupado."
+    "hint": "Apenas heurística: cargas úteis compartilhadas e repetidas podem ser novatos legítimos, acks ou um nó ocupado.",
+    "lastHeard": "Última vez ouvido",
+    "minutesAgo": "{{count}}m"
   }
 }

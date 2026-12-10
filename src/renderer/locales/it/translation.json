@@ -1200,7 +1200,8 @@
       "typeCompanion": "Companiono",
       "typeRepeater": "Ripetere",
       "typeRoom": "Stanza",
-      "typeSensor": "Sensore"
+      "typeSensor": "Sensore",
+      "failed": "Fallito"
     }
   },
   "common": {
@@ -10498,7 +10499,13 @@
     "noPosition": "Imposta la tua posizione per tracciare la maglia intorno a te.",
     "aria": "Miseno radar: nodi uditi da cuscinetto e distanza",
     "listItem": "{{distance}} km a {{bearing}} gradi, {{kind}}",
-    "selfUnknown": "Il proprio nodo non è ancora nell'elenco dei nodi."
+    "selfUnknown": "Il proprio nodo non è ancora nell'elenco dei nodi.",
+    "zoomIn": "Zoom radar in",
+    "zoomOut": "Zoom radar fuori",
+    "lastHeardMinutes": "{{count}} min ago",
+    "lastHeardHours": "{{count}} h fa",
+    "lastHeardUnknown": "Ultimo sentito sconosciuto",
+    "footer": "{{plotted}} tracciato · {{noPosition}} senza posizione"
   },
   "topTalkers": {
     "title": "Top talkers",
@@ -10512,6 +10519,8 @@
     "packets": "Pacchetti",
     "share": "Condividere",
     "repeats": "Ripete",
-    "hint": "Solo euristico: condividere e ripetere i carichi utili possono essere legittimi retries, ack o un nodo occupato."
+    "hint": "Solo euristico: condividere e ripetere i carichi utili possono essere legittimi retries, ack o un nodo occupato.",
+    "lastHeard": "Unt'altra volta",
+    "minutesAgo": "{{count}}m"
   }
 }

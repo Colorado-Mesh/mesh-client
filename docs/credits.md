@@ -19,6 +19,18 @@
 - [W0RMT](https://github.com/RobertMTalbot)
 - [cappuccinocosmico](https://github.com/cappuccinocosmico/) - NixOS and Nix Flake Packaging
 
+## Boundary pack data
+
+Boundary packs are user-imported and are not bundled. The builder supports these sources; packs carry their own licence and attribution:
+
+- U.S. Census Bureau TIGER/Line (public domain)
+- Statistics Canada census subdivisions (Statistics Canada Open Licence)
+- Québec MRNF administrative boundaries (CC-BY 4.0) and Ontario municipal boundaries (Open Government Licence – Ontario)
+- Office for National Statistics / OS Boundary-Line (Open Government Licence v3)
+- Eurostat GISCO LAU (free reuse with attribution; verify redistribution terms)
+- Land Information New Zealand (CC BY 4.0)
+- OpenStreetMap administrative boundaries (ODbL 1.0, © OpenStreetMap contributors) — ODbL packs stay separate from the GPL application and from other sources
+
 ## Colorado Mesh
 
 Thanks to the [Colorado Mesh](https://coloradomesh.org) community for fostering open-source Meshtastic, MeshCore, and Reticulum development in Colorado.

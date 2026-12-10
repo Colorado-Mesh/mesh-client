@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -14,12 +14,30 @@ export interface TopTalkersCardProps {
   getNodeLabel: (key: string) => string;
 }
 
+const OPEN_KEY = 'mesh-client:topTalkers:open';
+
 /** Collapsible windowed per-node traffic ranking used above the raw packet log. */
 export function TopTalkersCard({ variant, packets, getNodeLabel }: TopTalkersCardProps) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(OPEN_KEY) === '1';
+    } catch (e: unknown) {
+      console.debug('[TopTalkersCard] open preference read failed:', e);
+      return false;
+    }
+  });
+  const [now] = useState(() => Date.now());
   const [windowMin, setWindowMin] = useState<TopTalkerWindowMin>(15);
   const [rfOnly, setRfOnly] = useState(true);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(OPEN_KEY, open ? '1' : '0');
+    } catch (e: unknown) {
+      console.debug('[TopTalkersCard] open preference write failed:', e);
+    }
+  }, [open]);
 
   const rows = useMemo(
     () => buildTopTalkers(variant, packets, { windowMin, rfOnly, labelFor: getNodeLabel }),
@@ -82,6 +100,7 @@ export function TopTalkersCard({ variant, packets, getNodeLabel }: TopTalkersCar
                   <th className="py-0.5 text-right font-medium">{t('topTalkers.packets')}</th>
                   <th className="py-0.5 text-right font-medium">{t('topTalkers.share')}</th>
                   <th className="py-0.5 text-right font-medium">{t('topTalkers.repeats')}</th>
+                  <th className="py-0.5 text-right font-medium">{t('topTalkers.lastHeard')}</th>
                 </tr>
               </thead>
               <tbody className="text-ink-200">
@@ -97,9 +116,20 @@ export function TopTalkersCard({ variant, packets, getNodeLabel }: TopTalkersCar
                     </td>
                     <td className="py-0.5 text-right tabular-nums">{row.packets}</td>
                     <td className="py-0.5 text-right tabular-nums">
-                      {Math.round(row.share * 100)}%
+                      <div>{Math.round(row.share * 100)}%</div>
+                      <div className="bg-ink-800 mt-0.5 h-0.5 w-full">
+                        <div
+                          className="bg-brand-green h-0.5"
+                          style={{ width: `${Math.min(100, Math.round(row.share * 100))}%` }}
+                        />
+                      </div>
                     </td>
                     <td className="py-0.5 text-right tabular-nums">{row.repeats}</td>
+                    <td className="py-0.5 text-right tabular-nums">
+                      {t('topTalkers.minutesAgo', {
+                        count: Math.max(0, Math.round((now - row.lastTs) / 60_000)),
+                      })}
+                    </td>
                   </tr>
                 ))}
               </tbody>

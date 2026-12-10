@@ -305,7 +305,7 @@ export interface ChatPayloadTextProps {
   /** MeshCore only: render `<key:type:name>` contact tuples as cards. */
   contactTuplesEnabled?: boolean;
   /** Called when the user presses Add on a contact card. */
-  onAddContactCard?: (tuple: MeshcoreContactTuple) => Promise<void> | void;
+  onAddContactCard?: (tuple: MeshcoreContactTuple) => Promise<boolean> | boolean;
 }
 
 /**

@@ -26,6 +26,10 @@ export interface MapBasemapConfig {
   tileClassName?: string;
   /** Highest zoom the tile source serves; Leaflet overzooms above it. */
   maxNativeZoom?: number;
+  /** Lowest zoom the package actually holds; clamps map zoom-out for package sources. */
+  minZoom?: number;
+  /** Package bounds used to fit the map when the source is selected. */
+  bounds?: { north: number; south: number; east: number; west: number };
 }
 
 export const MAP_BASEMAPS: Record<OfflineMapBasemapId, MapBasemapConfig> = {
@@ -104,6 +108,8 @@ function buildCustomBasemapConfig(info: CustomMapSourceInfo): MapBasemapConfig {
     attribution: customAttributionToHtml(info.attribution),
     isDark: false,
     ...(info.maxNativeZoom != null ? { maxNativeZoom: info.maxNativeZoom } : {}),
+    ...(info.minZoom != null ? { minZoom: info.minZoom } : {}),
+    ...(info.bounds ? { bounds: info.bounds } : {}),
   };
 }
 

@@ -1,3 +1,4 @@
+import { Minus, Plus } from 'lucide-react-motion';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +7,8 @@ import type { OurPosition } from '@/renderer/lib/gpsSource';
 import {
   autoRangeKm,
   buildRadarNodes,
-  RADAR_RANGES_KM,
+  nextRadarRange,
+  RADAR_RANGE_STEPS_KM,
   type RadarNode,
   radarPoint,
 } from '@/renderer/lib/meshRadar/geometry';
@@ -21,7 +23,7 @@ const NODE_COLOR: Record<RadarNode['kind'], string> = {
 };
 const MAX_NODES = 200;
 
-type RangeMode = 'auto' | (typeof RADAR_RANGES_KM)[number];
+const RANGE_KEY = 'mesh-client:meshRadar:range';
 
 export interface MeshRadarViewProps {
   nodes: ReadonlyMap<number, MeshNode>;
@@ -42,10 +44,23 @@ export function MeshRadarView({
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const [rangeMode, setRangeMode] = useState<RangeMode>('auto');
+  const [rangeKm, setRangeKm] = useState<number | 'auto'>(() => {
+    try {
+      const raw = localStorage.getItem(RANGE_KEY);
+      if (raw === 'auto' || raw === null) return 'auto';
+      const value = Number(raw);
+      return RADAR_RANGE_STEPS_KM.includes(value as (typeof RADAR_RANGE_STEPS_KM)[number])
+        ? value
+        : 'auto';
+    } catch (e: unknown) {
+      console.debug('[MeshRadarView] range preference read failed:', e);
+      return 'auto';
+    }
+  });
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hovered, setHovered] = useState<RadarNode | null>(null);
   const [pulse, setPulse] = useState<{ id: number; startedAt: number } | null>(null);
+  const [nowSec] = useState(() => Math.floor(Date.now() / 1000));
   const reduceMotion = useMemo(() => readReduceMotion(), []);
   const lastPacketTs = useRef(0);
 
@@ -58,20 +73,53 @@ export function MeshRadarView({
     [nodes, ourPosition],
   );
 
-  const rangeKm = rangeMode === 'auto' ? autoRangeKm(allNodes, 20) : Math.max(0.1, rangeMode);
+  const effectiveRange = rangeKm === 'auto' ? autoRangeKm(allNodes, 20) : Math.max(0.1, rangeKm);
+  const minRange = RADAR_RANGE_STEPS_KM[0] ?? 1;
+  const maxRange = RADAR_RANGE_STEPS_KM[RADAR_RANGE_STEPS_KM.length - 1] ?? 500;
+
+  const zoomBy = (direction: 1 | -1) => {
+    setRangeKm(nextRadarRange(effectiveRange, direction));
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(RANGE_KEY, String(rangeKm));
+    } catch (e: unknown) {
+      console.debug('[MeshRadarView] range preference write failed:', e);
+    }
+  }, [rangeKm]);
 
   const plotted = useMemo(
     () =>
       ourPosition
         ? buildRadarNodes(nodes.values(), ourPosition, {
-            rangeKm,
+            rangeKm: effectiveRange,
             maxNodes: MAX_NODES,
           })
         : [],
-    [nodes, ourPosition, rangeKm],
+    [nodes, ourPosition, effectiveRange],
   );
 
   const selfNode = nodes.get(myNodeNum);
+  const withoutPosition = useMemo(
+    () =>
+      [...nodes.values()].filter(
+        (node) =>
+          node.node_id !== myNodeNum &&
+          (node.latitude == null ||
+            node.longitude == null ||
+            (node.latitude === 0 && node.longitude === 0)),
+      ).length,
+    [nodes, myNodeNum],
+  );
+
+  const lastHeardLabel = (node: RadarNode): string => {
+    if (node.lastHeard == null) return t('meshRadar.lastHeardUnknown');
+    const minutes = Math.max(0, Math.round(nowSec - node.lastHeard) / 60);
+    return minutes < 60
+      ? t('meshRadar.lastHeardMinutes', { count: Math.max(1, Math.round(minutes)) })
+      : t('meshRadar.lastHeardHours', { count: Math.round(minutes / 60) });
+  };
 
   useEffect(() => {
     const target = wrapRef.current;
@@ -134,7 +182,7 @@ export function MeshRadarView({
         context.fillStyle = 'rgba(148, 163, 184, 0.65)';
         context.font = '10px sans-serif';
         context.fillText(
-          `${Math.round((rangeKm * ring) / 4)} km`,
+          `${Math.round((effectiveRange * ring) / 4)} km`,
           cx + 4,
           cy - (radius * ring) / 4 + 12,
         );
@@ -172,7 +220,23 @@ export function MeshRadarView({
         context.globalAlpha = node.level === 0 ? 0.35 : node.level === 1 ? 0.55 : 1;
         context.fillStyle = NODE_COLOR[node.kind];
         context.beginPath();
-        context.arc(point.x, point.y, node.clamped ? 2.5 : 3.5, 0, Math.PI * 2);
+        const size = node.clamped ? 2.5 : 3.5;
+        if (node.kind === 'repeater') {
+          context.rect(point.x - size, point.y - size, size * 2, size * 2);
+        } else if (node.kind === 'room') {
+          context.moveTo(point.x, point.y - size - 1);
+          context.lineTo(point.x + size + 1, point.y);
+          context.lineTo(point.x, point.y + size + 1);
+          context.lineTo(point.x - size - 1, point.y);
+          context.closePath();
+        } else if (node.kind === 'sensor') {
+          context.moveTo(point.x, point.y - size - 1);
+          context.lineTo(point.x + size + 1, point.y + size);
+          context.lineTo(point.x - size - 1, point.y + size);
+          context.closePath();
+        } else {
+          context.arc(point.x, point.y, size, 0, Math.PI * 2);
+        }
         context.fill();
         if (node.hops != null && node.hops > 1) {
           context.strokeStyle = NODE_COLOR[node.kind];
@@ -192,7 +256,7 @@ export function MeshRadarView({
     return () => {
       if (animation) cancelAnimationFrame(animation);
     };
-  }, [size, plotted, rangeKm, pulse, reduceMotion]);
+  }, [size, plotted, effectiveRange, pulse, reduceMotion]);
 
   const handlePointer = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -226,35 +290,79 @@ export function MeshRadarView({
   }
 
   return (
-    <div ref={wrapRef} className="relative h-full min-h-0 w-full">
+    <div
+      ref={wrapRef}
+      className="relative h-full min-h-0 w-full"
+      onWheel={(event) => {
+        if (event.deltaY === 0) return;
+        zoomBy(event.deltaY < 0 ? 1 : -1);
+      }}
+    >
       <div className="absolute top-2 left-2 z-10 flex items-center gap-1">
         <label className="text-ink-300 text-2xs flex items-center gap-1" htmlFor="meshRadarRange">
           {t('meshRadar.range')}
           <select
             id="meshRadarRange"
             className="border-ink-600 bg-deep-black text-ink-200 rounded border px-1 py-0.5"
-            value={String(rangeMode)}
+            value={String(rangeKm)}
             onChange={(event) => {
               const value = event.target.value;
-              setRangeMode(value === 'auto' ? 'auto' : (Number(value) as RangeMode));
+              setRangeKm(value === 'auto' ? 'auto' : Number(value));
             }}
           >
             <option value="auto">{t('meshRadar.auto')}</option>
-            {RADAR_RANGES_KM.map((value) => (
+            {RADAR_RANGE_STEPS_KM.map((value) => (
               <option key={value} value={value}>
                 {t('meshRadar.km', { count: value })}
               </option>
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          className="border-ink-600 bg-deep-black text-ink-200 hover:bg-ink-800 flex h-6 w-6 items-center justify-center rounded border disabled:opacity-40"
+          aria-label={t('meshRadar.zoomOut')}
+          title={t('meshRadar.zoomOut')}
+          disabled={rangeKm !== 'auto' && effectiveRange >= maxRange}
+          onClick={() => {
+            zoomBy(-1);
+          }}
+        >
+          <Minus aria-hidden className="h-3 w-3" />
+        </button>
+        <button
+          type="button"
+          className="border-ink-600 bg-deep-black text-ink-200 hover:bg-ink-800 flex h-6 w-6 items-center justify-center rounded border disabled:opacity-40"
+          aria-label={t('meshRadar.zoomIn')}
+          title={t('meshRadar.zoomIn')}
+          disabled={rangeKm !== 'auto' && effectiveRange <= minRange}
+          onClick={() => {
+            zoomBy(1);
+          }}
+        >
+          <Plus aria-hidden className="h-3 w-3" />
+        </button>
+        <span className="text-ink-400 text-2xs tabular-nums">
+          {t('meshRadar.km', { count: effectiveRange })}
+        </span>
       </div>
       <canvas
         ref={canvasRef}
         role="img"
         aria-label={t('meshRadar.aria')}
-        className="h-full w-full cursor-crosshair"
+        className="focus-visible:outline-brand-green h-full w-full cursor-crosshair focus-visible:outline-2"
+        tabIndex={0}
         onPointerMove={handlePointer}
         onClick={handlePointer}
+        onKeyDown={(event) => {
+          if (event.key === '+' || event.key === '=') {
+            event.preventDefault();
+            zoomBy(1);
+          } else if (event.key === '-' || event.key === '_') {
+            event.preventDefault();
+            zoomBy(-1);
+          }
+        }}
       />
       {hovered ? (
         <div className="bg-deep-black/90 text-ink-100 border-ink-700 text-2xs pointer-events-none absolute right-2 bottom-2 rounded border px-2 py-1">
@@ -262,7 +370,9 @@ export function MeshRadarView({
           <div className="text-ink-300">
             {hovered.distanceKm.toFixed(1)} km · {Math.round(hovered.bearing)}°
             {hovered.hops != null ? ` · ${t('meshRadar.hops', { count: hovered.hops })}` : ''}
+            {hovered.snr != null ? ` · SNR ${hovered.snr.toFixed(1)} dB` : ''}
           </div>
+          <div className="text-ink-400">{lastHeardLabel(hovered)}</div>
         </div>
       ) : null}
       <ul className="sr-only">
@@ -278,6 +388,12 @@ export function MeshRadarView({
         ))}
       </ul>
       {selfNode ? null : <span className="sr-only">{t('meshRadar.selfUnknown')}</span>}
+      <div className="text-ink-400 text-2xs pointer-events-none absolute bottom-2 left-2">
+        {t('meshRadar.footer', {
+          plotted: plotted.length,
+          noPosition: withoutPosition,
+        })}
+      </div>
     </div>
   );
 }

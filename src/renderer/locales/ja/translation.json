@@ -1199,7 +1199,8 @@
       "addAria": "連絡先を{{name}}に追加",
       "typeCompanion": "コンパニオン",
       "typeRepeater": "Repeater",
-      "typeSensor": "センサー"
+      "typeSensor": "センサー",
+      "failed": "失敗"
     }
   },
   "common": {
@@ -10493,7 +10494,13 @@
     "noPosition": "自分の位置を設定して、周囲にメッシュをプロットしてください。",
     "aria": "Meshレーダー:ベアリングと距離による音節",
     "listItem": "{{bearing}} 度で {{distance}} km、{{kind}}",
-    "selfUnknown": "独自のノードはまだノードリストにありません。"
+    "selfUnknown": "独自のノードはまだノードリストにありません。",
+    "zoomIn": "ズームレーダーが中に",
+    "zoomOut": "ズームレーダーが外出",
+    "lastHeardMinutes": "{{count}} 分前",
+    "lastHeardHours": "{{count}} 昔",
+    "lastHeardUnknown": "最後に不明で聞いた",
+    "footer": "{{plotted}} プロット · {{noPosition}} 位置なし"
   },
   "topTalkers": {
     "title": "トップトーク",
@@ -10507,6 +10514,8 @@
     "packets": "パケット",
     "share": "Share",
     "repeats": "Repeats",
-    "hint": "ハリスティックのみ:共有および繰り返しペイロードは、正当な再トリー、アク、または繁忙ノードである可能性があります。"
+    "hint": "ハリスティックのみ:共有および繰り返しペイロードは、正当な再トリー、アク、または繁忙ノードである可能性があります。",
+    "lastHeard": "最後に聞いた",
+    "minutesAgo": "{{count}}m"
   }
 }
