@@ -199,6 +199,7 @@ import { useToast } from './Toast';
 import { buttonClassName } from './ui/Button';
 import { INPUT_BOX_CLASS, INPUT_BOX_SM_CLASS, SELECT_BOX_CLASS } from './ui/formClasses';
 import { SettingsCollapsible } from './ui/SettingsSection';
+import { Switch } from './ui/Switch';
 
 export interface ChannelConfig {
   index: number;
@@ -603,27 +604,14 @@ function ConfigToggle({
   anchorId?: string;
 }) {
   return (
-    <div data-setting-anchor={anchorId} className="space-y-1">
-      <div className="flex items-center justify-between">
-        <label className="text-muted text-sm">{label}</label>
-        <button
-          type="button"
-          onClick={() => {
-            onChange(!checked);
-          }}
-          disabled={disabled}
-          className={`relative h-5 w-10 rounded-full transition-colors disabled:opacity-50 ${
-            checked ? 'bg-brand-green' : 'bg-ink-600'
-          }`}
-        >
-          <span
-            className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white transition-transform ${
-              checked ? 'translate-x-5' : 'translate-x-0'
-            }`}
-          />
-        </button>
-      </div>
-      {description && <p className="text-muted text-xs">{description}</p>}
+    <div data-setting-anchor={anchorId}>
+      <Switch
+        checked={checked}
+        onChange={onChange}
+        label={label}
+        description={description}
+        disabled={disabled}
+      />
     </div>
   );
 }
@@ -2098,55 +2086,53 @@ export default function RadioPanel({
           disabled || !onSetOwner || !!shortNameValidationIssue || !!longNameValidationIssue
         }
       >
-        <div data-setting-anchor="radio.user.longName" className="space-y-1">
-          <label
-            htmlFor="radio-long-name"
-            data-setting-anchor="radio.user.meshcomCallsign"
-            className="text-muted text-sm"
-          >
-            {capabilities?.hasCompanionContactManagementConfig
-              ? t('radioPanel.meshcoreNameFieldLabel')
-              : capabilities?.hasMeshcomDeviceCommands
-                ? t('meshcom.callsignFieldLabel')
-                : t('radioPanel.longNameFieldLabel')}
-          </label>
-          <input
-            id="radio-long-name"
-            data-setting-anchor="radio.user.meshcoreName"
-            type="text"
-            value={longName}
-            onChange={(e) => {
-              setLongName(
-                capabilities?.hasCompanionContactManagementConfig
-                  ? e.target.value
-                  : capabilities?.hasChannelConfig
-                    ? truncateMeshtasticLongName(e.target.value)
-                    : e.target.value.slice(0, 39),
-              );
-            }}
-            maxLength={
-              capabilities?.hasCompanionContactManagementConfig || capabilities?.hasChannelConfig
-                ? undefined
-                : 39
-            }
-            disabled={disabled}
-            placeholder={t('radioPanel.yourNamePlaceholder')}
-            aria-invalid={longNameValidationIssue != null}
-            aria-describedby={longNameValidationIssue ? 'radio-long-name-error' : undefined}
-            className={`${INPUT_BOX_CLASS} w-full`}
-          />
-          <p className="text-muted text-xs">
-            {capabilities?.hasCompanionContactManagementConfig
-              ? t('radioPanel.longNameHintMeshcore')
-              : capabilities?.hasMeshcomDeviceCommands
-                ? t('meshcom.callsignHint')
-                : t('radioPanel.longNameHintMeshtasticBytes')}
-          </p>
-          {longNameValidationError ? (
-            <p id="radio-long-name-error" className="text-xs text-red-400" role="alert">
-              {t(longNameValidationError)}
+        <div data-setting-anchor="radio.user.meshcomCallsign">
+          <div data-setting-anchor="radio.user.longName" className="space-y-1">
+            <label htmlFor="radio-long-name" className="text-muted text-sm">
+              {capabilities?.hasCompanionContactManagementConfig
+                ? t('radioPanel.meshcoreNameFieldLabel')
+                : capabilities?.hasMeshcomDeviceCommands
+                  ? t('meshcom.callsignFieldLabel')
+                  : t('radioPanel.longNameFieldLabel')}
+            </label>
+            <input
+              id="radio-long-name"
+              data-setting-anchor="radio.user.meshcoreName"
+              type="text"
+              value={longName}
+              onChange={(e) => {
+                setLongName(
+                  capabilities?.hasCompanionContactManagementConfig
+                    ? e.target.value
+                    : capabilities?.hasChannelConfig
+                      ? truncateMeshtasticLongName(e.target.value)
+                      : e.target.value.slice(0, 39),
+                );
+              }}
+              maxLength={
+                capabilities?.hasCompanionContactManagementConfig || capabilities?.hasChannelConfig
+                  ? undefined
+                  : 39
+              }
+              disabled={disabled}
+              placeholder={t('radioPanel.yourNamePlaceholder')}
+              aria-invalid={longNameValidationIssue != null}
+              aria-describedby={longNameValidationIssue ? 'radio-long-name-error' : undefined}
+              className={`${INPUT_BOX_CLASS} w-full`}
+            />
+            <p className="text-muted text-xs">
+              {capabilities?.hasCompanionContactManagementConfig
+                ? t('radioPanel.longNameHintMeshcore')
+                : capabilities?.hasMeshcomDeviceCommands
+                  ? t('meshcom.callsignHint')
+                  : t('radioPanel.longNameHintMeshtasticBytes')}
             </p>
-          ) : null}
+            {longNameValidationError ? (
+              <p id="radio-long-name-error" className="text-xs text-red-400" role="alert">
+                {t(longNameValidationError)}
+              </p>
+            ) : null}
+          </div>
         </div>
         {capabilities?.hasMeshcomDeviceCommands && (
           <div data-setting-anchor="radio.user.meshcomOperator" className="space-y-1">

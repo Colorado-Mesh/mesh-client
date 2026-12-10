@@ -9,7 +9,8 @@ const showsRadioPanel = (ctx: SettingsSearchContext) => !ctx.capabilities.hasRet
 // RadioPanel picks its MeshCore vs Meshtastic blocks by the companion contact-management props.
 const isCompanion = (ctx: SettingsSearchContext) =>
   ctx.capabilities.hasCompanionContactManagementConfig;
-const hasMeshtasticLora = (ctx: SettingsSearchContext) => showsRadioPanel(ctx) && !isCompanion(ctx);
+const hasMeshtasticLora = (ctx: SettingsSearchContext) =>
+  showsRadioPanel(ctx) && !isCompanion(ctx) && ctx.capabilities.hasChannelConfig;
 const hasChannelConfig = (ctx: SettingsSearchContext) => ctx.capabilities.hasChannelConfig;
 const hasDeviceRole = (ctx: SettingsSearchContext) => ctx.capabilities.hasDeviceRoleConfig;
 const hasFullPosition = (ctx: SettingsSearchContext) => ctx.capabilities.hasFullPositionConfig;

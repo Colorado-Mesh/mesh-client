@@ -23,7 +23,6 @@
     "mqttError": "MQTTエラー",
     "mqttDisconnected": "MQTT が切断されました",
     "footerSlogan": "どこにでも、誰にでも。参加しませんか：",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | {{messageCount}} メッセージ",
     "deviceStatus": {
       "disconnected": "切断されました",
       "connecting": "接続中",
@@ -63,7 +62,9 @@
     "credentialIdentity": "MeshCore ID",
     "credentialProfiles": "保存済みMQTTプロファイルのパスワード",
     "credentialRoom": "MeshCoreルーム {{node}}",
-    "credentialRepeater": "MeshCoreリピーター {{node}}"
+    "credentialRepeater": "MeshCoreリピーター {{node}}",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | {{count}} メッセージ",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | {{count}} メッセージ"
   },
   "appPanel": {
     "failedSaveRetention": "メッセージ保持設定の保存に失敗しました。",
@@ -4719,7 +4720,9 @@
     "packets_one": "{{count}} パケット",
     "packets_other": "{{count}} パケット",
     "other": "他の",
-    "noSenderId": "生のフレームに送信者 ID がありません"
+    "noSenderId": "生のフレームに送信者 ID がありません",
+    "sourceFilterAria": "ソースでパケットをフィルタリングする",
+    "packetTypeFilterAria": "タイプ別にパケットをフィルタリングする"
   },
   "peerDetailModal": {
     "networkSection": "ネットワーク",

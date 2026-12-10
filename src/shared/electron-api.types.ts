@@ -806,6 +806,11 @@ export interface ElectronAPI {
       channelIdx?: number,
       limit?: number,
     ) => Promise<unknown[]>;
+    searchMeshcomMessages: (
+      identityId: string,
+      query: string,
+      limit?: number,
+    ) => Promise<unknown[]>;
     /** Distinct saved MeshCom message channels for one identity (ALL / DM / GRC). */
     getMeshcomMessageChannels: (identityId: string) => Promise<{ channel: number }[]>;
     /** Clear one MeshCom identity's saved messages (all channels). */

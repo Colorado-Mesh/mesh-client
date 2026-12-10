@@ -23,7 +23,6 @@
     "mqttError": "MQTT hatası",
     "mqttDisconnected": "MQTT'nin bağlantısı kesildi",
     "footerSlogan": "Herkes için, her yerde. Bize katılın:",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | {{messageCount}} mesajları",
     "deviceStatus": {
       "disconnected": "Bağlantı kesildi",
       "connecting": "Bağlanıyor",
@@ -63,7 +62,9 @@
     "credentialIdentity": "MeshCore kimliği",
     "credentialProfiles": "Kayıtlı MQTT profil parolaları",
     "credentialRoom": "MeshCore odası {{node}}",
-    "credentialRepeater": "MeshCore tekrarlayıcı {{node}}"
+    "credentialRepeater": "MeshCore tekrarlayıcı {{node}}",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | {{count}} mesaj",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | {{count}} iletileri"
   },
   "appPanel": {
     "failedSaveRetention": "Mesaj saklama ayarı kaydedilemedi.",
@@ -4720,7 +4721,9 @@
     "packets_one": "{{count}} paket",
     "packets_other": "{{count}} paketleri",
     "other": "Diğer",
-    "noSenderId": "Ham çerçevede gönderen kimliği yok"
+    "noSenderId": "Ham çerçevede gönderen kimliği yok",
+    "sourceFilterAria": "Kaynak tarafından filtre paketleri",
+    "packetTypeFilterAria": "Türe göre filtre paketleri"
   },
   "peerDetailModal": {
     "networkSection": "Ağ",

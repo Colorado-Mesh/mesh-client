@@ -23,7 +23,6 @@
     "mqttError": "Chyba MQTT",
     "mqttDisconnected": "MQTT odpojeno",
     "footerSlogan": "Pro všechny, všude. Přidejte se k nám:",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | {{messageCount}} zpráv",
     "deviceStatus": {
       "disconnected": "Odpojeno",
       "connecting": "Spojovací",
@@ -63,7 +62,10 @@
     "credentialIdentity": "Identita MeshCore",
     "credentialProfiles": "Hesla uložených profilů MQTT",
     "credentialRoom": "Místnost MeshCore {{node}}",
-    "credentialRepeater": "Opakovač MeshCore {{node}}"
+    "credentialRepeater": "Opakovač MeshCore {{node}}",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | {{count}} zpráva",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | {{count}} zpráv",
+    "footerStats_few": "{{nodeCount}} {{nodeLabel}} | {{count}} zprávy"
   },
   "appPanel": {
     "failedSaveRetention": "Nastavení uchovávání zpráv se nepodařilo uložit.",
@@ -4768,7 +4770,9 @@
     "packets_other": "{{count}} pakety",
     "other": "Ostatní",
     "noSenderId": "Žádné ID odesílatele v nezpracovaném rámci",
-    "packets_few": "{{count}} pakety"
+    "packets_few": "{{count}} pakety",
+    "sourceFilterAria": "Filtrovat pakety podle zdroje",
+    "packetTypeFilterAria": "Filtrovat pakety podle typu"
   },
   "peerDetailModal": {
     "networkSection": "Síť",

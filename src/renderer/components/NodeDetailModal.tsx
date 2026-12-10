@@ -90,7 +90,7 @@ import {
   type PaxCounterPoint,
 } from '../lib/meshtastic/meshtasticModuleEvents';
 import { meshtasticNodeAwaitingNodeInfo } from '../lib/meshtastic/meshtasticNodeAwaitingNodeInfo';
-import { Z_NODE_DETAIL_MODAL } from '../lib/modalZIndex';
+import { isTopmostAriaModal, Z_NODE_DETAIL_MODAL } from '../lib/modalZIndex';
 import { nodeBearingRange } from '../lib/nodeBearingRange';
 import { getNodeStatus } from '../lib/nodeStatus';
 import { useRadioProvider } from '../lib/radio/providerFactory';
@@ -420,6 +420,7 @@ export default function NodeDetailModal({
   const getForeignLoraDetectionsList = useDiagnosticsStore((s) => s.getForeignLoraDetectionsList);
   const ourPositionReference = useDiagnosticsStore((s) => s.ourPositionReference);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const modalPanelRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const nodeRef = useRef(node);
   nodeRef.current = node;
@@ -474,15 +475,46 @@ export default function NodeDetailModal({
     };
   }, [node?.node_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Close on Escape (modal only). Skip while suggest overlay owns Escape.
+  // Close on Escape and trap Tab (modal only). Yield when a popup menu or nested modal is above us.
   useEffect(() => {
     if (variant === 'pane' || suggestTeam != null) return;
+    const FOCUSABLE_SELECTOR =
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      const activeEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (activeEl?.closest('[data-popup-menu-open]')) return;
+      const panel = modalPanelRef.current;
+      if (!isTopmostAriaModal(panel)) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !panel) return;
+      const nodes = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
+        (el) => !el.closest('[hidden]'),
+      );
+      if (nodes.length === 0) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey) {
+        if (active === first || !panel.contains(active)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          last.focus({ preventScroll: true });
+        }
+      } else if (active === last || !panel.contains(active)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        first.focus({ preventScroll: true });
+      }
     };
-    document.addEventListener('keydown', handleKey);
+    document.addEventListener('keydown', handleKey, true);
     return () => {
-      document.removeEventListener('keydown', handleKey);
+      document.removeEventListener('keydown', handleKey, true);
     };
   }, [onClose, variant, suggestTeam]);
 
@@ -2142,7 +2174,7 @@ export default function NodeDetailModal({
                 <div className="mt-3 space-y-2">
                   <h4 className="flex items-center gap-1.5 text-xs font-medium text-orange-400">
                     <TriangleAlert aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                    {t('diagnosticsPanel.foreignLoraHeading')}
+                    {t('diagnosticsPanel.foreignLoraHeading', { count: list.length })}
                   </h4>
                   {list.map((detection, i) => {
                     const minutesAgo = Math.floor((Date.now() - detection.detectedAt) / 60_000);
@@ -3100,6 +3132,7 @@ export default function NodeDetailModal({
           onClick={onClose}
         />
         <div
+          ref={modalPanelRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="node-modal-title"

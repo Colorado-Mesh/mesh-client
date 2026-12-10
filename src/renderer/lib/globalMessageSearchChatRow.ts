@@ -27,7 +27,11 @@ export function chatMessageFromSearchHit(hit: GlobalMessageSearchHit): ChatMessa
     sender_id: senderId,
     sender_name: hit.senderName,
     payload: hit.payload,
-    channel: dm ? (hit.protocol === 'meshcore' ? -1 : 0) : (hit.channel ?? 0),
+    channel: dm
+      ? hit.protocol === 'meshcore' || hit.protocol === 'meshcom'
+        ? -1
+        : 0
+      : (hit.channel ?? 0),
     to,
     timestamp: hit.timestamp,
     ...(hit.receivedAt != null ? { receivedAt: hit.receivedAt } : {}),

@@ -245,6 +245,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       searchMeshcoreMessages: async () => [],
       getMeshcoreContacts: async () => [],
       getMeshcomMessages: async () => [],
+      searchMeshcomMessages: async () => [],
       getMeshcomMessageChannels: async () => [],
       clearMeshcomMessages: async () => ({ changes: 0 }),
       clearMeshcomMessagesByChannel: async () => ({ changes: 0 }),

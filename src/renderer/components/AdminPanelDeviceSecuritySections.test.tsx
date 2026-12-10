@@ -1,7 +1,9 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
 
+import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import { hasMeshtasticDmKeyBackup } from '../lib/meshtasticDmKeyBackupStorage';
 import { resetSecureSecretCacheForTests } from '../lib/secureSecretStorage';
 import { renderWithToast } from '../lib/testRenderHelpers';
@@ -133,5 +135,28 @@ describe('AdminPanelDeviceSecuritySections', () => {
     );
     expect(screen.queryByRole('button', { name: 'Backup Keys' })).not.toBeInTheDocument();
     expect(screen.getByText('Admin Keys')).toBeInTheDocument();
+  });
+
+  it('gives security toggles accessible switch labels, high-contrast thumbs, and zero axe violations', async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithToast(
+      <AdminPanelDeviceSecuritySections
+        onSetConfig={vi.fn().mockResolvedValue(undefined)}
+        onCommit={vi.fn().mockResolvedValue(undefined)}
+        isConnected
+        securityConfig={{ ...makeSecurityConfig(), isManaged: true }}
+      />,
+    );
+    await user.click(screen.getByText('Administration Settings'));
+    const switches = screen.getAllByRole('switch');
+    expect(switches.length).toBeGreaterThanOrEqual(4);
+    for (const sw of switches) {
+      expect(sw).toHaveAccessibleName();
+    }
+    const checkedSwitch = switches.find((sw) => sw.getAttribute('aria-checked') === 'true');
+    expect(checkedSwitch).toBeDefined();
+    expect(checkedSwitch?.querySelector('span[aria-hidden="true"]')).toHaveClass('bg-app-bg');
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

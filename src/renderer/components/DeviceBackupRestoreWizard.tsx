@@ -25,6 +25,7 @@ import {
   loadMeshtasticDmKeyBackup,
   saveMeshtasticDmKeyBackup,
 } from '@/renderer/lib/meshtasticDmKeyBackupStorage';
+import { isTopmostAriaModal } from '@/renderer/lib/modalZIndex';
 import type {
   DeviceBackupApplySummary,
   DeviceBackupConflictMode,
@@ -158,14 +159,23 @@ export function DeviceBackupRestoreWizard({
     const focusOpts = { preventScroll: true } as const;
     const focusables = () =>
       [...panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
-        (el) => el.offsetParent !== null || el === document.activeElement,
+        (el) => !el.closest('[hidden]'),
       );
 
     focusables()[0]?.focus(focusOpts);
 
+    const isTopmostModal = () => {
+      const activeEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (activeEl?.closest('[data-popup-menu-open]')) return false;
+      return isTopmostAriaModal(panel);
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!isTopmostModal()) return;
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         onCloseRef.current();
         return;
       }
@@ -178,17 +188,19 @@ export function DeviceBackupRestoreWizard({
       if (e.shiftKey) {
         if (active === first || !panel.contains(active)) {
           e.preventDefault();
+          e.stopImmediatePropagation();
           last.focus(focusOpts);
         }
       } else if (active === last || !panel.contains(active)) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         first.focus(focusOpts);
       }
     };
 
-    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onKeyDown, true);
       const prev = previouslyFocusedRef.current;
       if (prev && document.contains(prev)) {
         prev.focus(focusOpts);

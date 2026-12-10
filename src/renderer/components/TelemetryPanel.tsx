@@ -432,7 +432,7 @@ export default function TelemetryPanel({
             </div>
           )}
 
-          <div className="text-ink-600 text-center text-xs">
+          <div className="text-muted text-center text-xs">
             {t('telemetryPanel.footerBattery', { count: telemetry.length })} &nbsp;·&nbsp;{' '}
             {t('telemetryPanel.footerSignal', { count: signalTelemetry.length })}
             {hasEnvHistory ? (

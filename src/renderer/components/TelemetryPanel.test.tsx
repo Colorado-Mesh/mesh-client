@@ -36,6 +36,7 @@ describe('TelemetryPanel', () => {
     );
     expect(screen.getByTestId('env-telemetry-empty-hint')).toBeInTheDocument();
     expect(screen.getByText(/No environment sensor data heard yet/i)).toBeInTheDocument();
+    expect(container.querySelector('.text-ink-600')).toBeNull();
     hydrateAxeThemeColors(container);
     const results = await axe(container);
     expect(results).toHaveNoViolations();

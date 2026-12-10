@@ -23,7 +23,6 @@
     "mqttError": "Errore MQTT",
     "mqttDisconnected": "MQTT disconnesso",
     "footerSlogan": "Per tutti, ovunque. Unisciti a noi:",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | {{messageCount}} messaggi",
     "deviceStatus": {
       "disconnected": "Disconnessione effettuata",
       "connecting": "Connessione",
@@ -63,7 +62,9 @@
     "credentialIdentity": "Identità MeshCore",
     "credentialProfiles": "Password dei profili MQTT salvati",
     "credentialRoom": "Stanza MeshCore {{node}}",
-    "credentialRepeater": "Ripetitore MeshCore {{node}}"
+    "credentialRepeater": "Ripetitore MeshCore {{node}}",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | {{count}} messaggio",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | {{count}} messaggi"
   },
   "appPanel": {
     "failedSaveRetention": "Impossibile salvare l'impostazione di conservazione dei messaggi.",
@@ -4720,7 +4721,9 @@
     "packets_one": "pacchetto {{count}}",
     "packets_other": "{{count}} pacchetti",
     "other": "Altro",
-    "noSenderId": "Nessun ID mittente nel frame grezzo"
+    "noSenderId": "Nessun ID mittente nel frame grezzo",
+    "sourceFilterAria": "Filtrare i pacchetti per fonte",
+    "packetTypeFilterAria": "Filtrare i pacchetti per tipo"
   },
   "peerDetailModal": {
     "networkSection": "Network",
@@ -10258,7 +10261,7 @@
     "packetCount": "Pacchetti",
     "insightsToggle": "Mostra i grafici",
     "insightsToggleHide": "Nascondi le carte",
-    "insightsToggleAria": "Toggle the list insights charts panel",
+    "insightsToggleAria": "Attiva/disattiva il pannello dei grafici di riepilogo",
     "insightsRailAria": "Elenco approfondimenti grafici",
     "fleetStatusTitle": "Stato online",
     "fleetStatusAria": "Nodi online, stantii e offline",

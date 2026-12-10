@@ -23,7 +23,6 @@
     "mqttError": "kesalahan MQTT",
     "mqttDisconnected": "MQTT terputus",
     "footerSlogan": "Untuk semua orang, di mana pun. Bergabunglah dengan kami:",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | {{messageCount}} pesan",
     "deviceStatus": {
       "disconnected": "Terputus",
       "connecting": "Menghubungkan",
@@ -63,7 +62,9 @@
     "credentialIdentity": "Identitas MeshCore",
     "credentialProfiles": "Kata sandi profil MQTT tersimpan",
     "credentialRoom": "Ruang MeshCore {{node}}",
-    "credentialRepeater": "Repeater MeshCore {{node}}"
+    "credentialRepeater": "Repeater MeshCore {{node}}",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | pesan {{count}}",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | pesan {{count}}"
   },
   "appPanel": {
     "failedSaveRetention": "Gagal menyimpan setelan retensi pesan.",
@@ -4719,7 +4720,9 @@
     "packets_one": "paket {{count}}",
     "packets_other": "{{count}} paket",
     "other": "Lainnya",
-    "noSenderId": "Tidak ada id pengirim dalam bingkai mentah"
+    "noSenderId": "Tidak ada id pengirim dalam bingkai mentah",
+    "sourceFilterAria": "Filter paket dengan sumber",
+    "packetTypeFilterAria": "Menyaring paket berdasarkan jenis"
   },
   "peerDetailModal": {
     "networkSection": "Jaringan",

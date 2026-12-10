@@ -5,6 +5,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import {
+  buildCommunityRuleArgs,
+  buildCustomRuleArgs,
+  EXCLUDED_COMMUNITY_RULES,
+} from './check-semgrep.mjs';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK_SEMGREP = path.join(ROOT, 'scripts/check-semgrep.mjs');
 const SEMGREP_YML = path.join(ROOT, '.semgrep.yml');
@@ -82,5 +88,24 @@ describe('check:semgrep gate', () => {
     expect(policy).toMatch(/mesh-client-electron-node-integration-true/);
     expect(policy).toMatch(/mesh-client-no-weak-hash/);
     expect(policy).toMatch(/mesh-client-main-no-math-random/);
+  });
+
+  it('runs .semgrep.yml independently with --timeout-threshold 0 and excludes server-framework rules', () => {
+    const customArgs = buildCustomRuleArgs();
+    expect(customArgs).toContain('.semgrep.yml');
+    expect(customArgs).toContain('--timeout-threshold');
+    expect(customArgs[customArgs.indexOf('--timeout-threshold') + 1]).toBe('0');
+    expect(customArgs).toContain('--exclude=scripts/semgrep-tests');
+
+    const communityArgs = buildCommunityRuleArgs(true);
+    expect(communityArgs).toContain('--timeout-threshold');
+    expect(communityArgs[communityArgs.indexOf('--timeout-threshold') + 1]).toBe('0');
+    expect(communityArgs).toContain('--exclude=scripts/semgrep-tests');
+    expect(EXCLUDED_COMMUNITY_RULES).toContain(
+      'javascript.express.express-fs-filename.express-fs-filename',
+    );
+    expect(EXCLUDED_COMMUNITY_RULES).toContain('javascript.koa.net.got-url-koa.got-url-koa');
+    expect(communityArgs).toContain('--exclude-rule');
+    expect(communityArgs).toContain('reticulum-sidecar');
   });
 });

@@ -23,7 +23,6 @@
     "mqttError": "Błąd MQTT",
     "mqttDisconnected": "MQTT rozłączony",
     "footerSlogan": "Dla każdego, wszędzie. Dołącz do nas:",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | {{messageCount}} wiadomości",
     "deviceStatus": {
       "disconnected": "Rozłączono",
       "connecting": "Łączenie",
@@ -63,7 +62,11 @@
     "credentialIdentity": "Tożsamość MeshCore",
     "credentialProfiles": "Hasła zapisanych profili MQTT",
     "credentialRoom": "Pokój MeshCore {{node}}",
-    "credentialRepeater": "Przekaźnik MeshCore {{node}}"
+    "credentialRepeater": "Przekaźnik MeshCore {{node}}",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | {{count}} wiadomość",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | {{count}} wiadomości",
+    "footerStats_few": "{{nodeCount}} {{nodeLabel}} | {{count}} wiadomości",
+    "footerStats_many": "{{nodeCount}} {{nodeLabel}} | {{count}} wiadomości"
   },
   "appPanel": {
     "failedSaveRetention": "Nie udało się zapisać ustawienia przechowywania wiadomości.",
@@ -4808,7 +4811,9 @@
     "other": "Inny",
     "noSenderId": "Brak identyfikatora nadawcy w surowej ramce",
     "packets_few": "{{count}} pakiety",
-    "packets_many": "{{count}} pakietów"
+    "packets_many": "{{count}} pakietów",
+    "sourceFilterAria": "Filtruj pakiety według źródła",
+    "packetTypeFilterAria": "Pakiety filtrów według typu"
   },
   "peerDetailModal": {
     "networkSection": "Sieć",

@@ -549,6 +549,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('db:getMeshcoreContacts', identityId),
     getMeshcomMessages: (identityId?: string, channelIdx?: number, limit?: number) =>
       ipcRenderer.invoke('db:getMeshcomMessages', identityId, channelIdx, limit),
+    searchMeshcomMessages: (identityId: string, query: string, limit?: number) =>
+      ipcRenderer.invoke('db:searchMeshcomMessages', identityId, query, limit),
     getMeshcomMessageChannels: (identityId: string) =>
       ipcRenderer.invoke('db:getMeshcomMessageChannels', identityId),
     clearMeshcomMessages: (identityId: string) =>

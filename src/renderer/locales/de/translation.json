@@ -23,7 +23,6 @@
     "mqttError": "MQTT-Fehler",
     "mqttDisconnected": "MQTT-Verbindung getrennt",
     "footerSlogan": "Für alle, überall. Begleiten Sie uns:",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | {{messageCount}} Nachrichten",
     "deviceStatus": {
       "disconnected": "Nicht verbunden",
       "connecting": "Anschließen",
@@ -63,7 +62,9 @@
     "credentialIdentity": "MeshCore-Identität",
     "credentialProfiles": "Gespeicherte MQTT-Profilpasswörter",
     "credentialRoom": "MeshCore-Raum {{node}}",
-    "credentialRepeater": "MeshCore-Repeater {{node}}"
+    "credentialRepeater": "MeshCore-Repeater {{node}}",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | {{count}} Nachricht",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | {{count}} Nachrichten"
   },
   "appPanel": {
     "failedSaveRetention": "Die Einstellung für die Nachrichtenaufbewahrung konnte nicht gespeichert werden.",
@@ -4720,7 +4721,9 @@
     "packets_one": "{{count}} Paket",
     "packets_other": "{{count}} Pakete",
     "other": "Andere",
-    "noSenderId": "Keine Absender-ID im Rohbild"
+    "noSenderId": "Keine Absender-ID im Rohbild",
+    "sourceFilterAria": "Pakete nach Quelle filtern",
+    "packetTypeFilterAria": "Pakete nach Typ filtern"
   },
   "peerDetailModal": {
     "networkSection": "Netzwerk-",

@@ -10,7 +10,7 @@ import {
 } from '@/renderer/lib/meshcoreInfraAdminSecrets';
 import { getMeshcoreRepeaterCredential } from '@/renderer/lib/meshcoreRepeaterCredentialStorage';
 import { getMeshcoreRoomCredential } from '@/renderer/lib/meshcoreRoomCredentialStorage';
-import { Z_NESTED_AUTH_OVERLAY } from '@/renderer/lib/modalZIndex';
+import { isTopmostAriaModal, Z_NESTED_AUTH_OVERLAY } from '@/renderer/lib/modalZIndex';
 
 import { useToast } from '../components/Toast';
 import { INPUT_BOX_CLASS } from '../components/ui/formClasses';
@@ -94,6 +94,7 @@ export function useMeshcoreRepeaterRemoteAuth() {
   const [modalOpen, setModalOpen] = useState(false);
   const [pending, setPending] = useState<PendingInfraAuth | null>(null);
   const resolverRef = useRef<((result: RepeaterAuthResult) => void) | null>(null);
+  const authDialogRef = useRef<HTMLDivElement>(null);
   const passwordId = useId();
 
   useEffect(() => {
@@ -220,6 +221,27 @@ export function useMeshcoreRepeaterRemoteAuth() {
     [openAuthModal],
   );
 
+  // Dismiss only this auth dialog on Escape (preserving any parent modal underneath, such as
+  // NodeDetailModal, whose topmost-modal guard defers while RemoteAuthModal is mounted).
+  useEffect(() => {
+    if (!modalOpen || !pending) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const activeEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (activeEl?.closest('[data-popup-menu-open]')) return;
+      const dialog = authDialogRef.current;
+      if (!isTopmostAriaModal(dialog)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      void finishModal(false, 'cancel', '', true, pending.nodeId, pending.hwModel, pending.mode);
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [finishModal, modalOpen, pending]);
+
   const RemoteAuthModal =
     modalOpen && pending != null ? (
       <div
@@ -243,6 +265,7 @@ export function useMeshcoreRepeaterRemoteAuth() {
           }}
         />
         <div
+          ref={authDialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="repeater-remote-auth-title"

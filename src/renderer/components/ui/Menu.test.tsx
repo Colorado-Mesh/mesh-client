@@ -421,4 +421,74 @@ describe('LabeledMenuButton', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+
+  it('consumes Escape in capture phase so a parent modal listener underneath does not fire', async () => {
+    const user = userEvent.setup();
+    const parentEscape = vi.fn();
+    const onParentKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') parentEscape();
+    };
+    document.addEventListener('keydown', onParentKey);
+    try {
+      render(
+        <MenuButton
+          aria-label="More actions"
+          icon={<span aria-hidden="true">...</span>}
+          menuLabel="Actions"
+          entries={[{ id: 'a', label: 'Action A', onSelect: vi.fn() }]}
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(parentEscape).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', onParentKey);
+    }
+  });
+
+  it('does not move focus back to a background trigger or swallow Escape owned by an active modal', async () => {
+    const user = userEvent.setup();
+    const onModalEscape = vi.fn();
+    const onModalDocKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) onModalEscape();
+    };
+    document.addEventListener('keydown', onModalDocKeyDown);
+    try {
+      render(
+        <>
+          <MenuButton
+            aria-label="Channel options"
+            icon={<span aria-hidden="true">...</span>}
+            menuLabel="Channel actions"
+            entries={[{ id: 'a', label: 'Mute channel', onSelect: vi.fn() }]}
+          />
+          <div role="dialog" aria-modal="true" aria-label="Search messages">
+            <input aria-label="Search input" />
+          </div>
+        </>,
+      );
+
+      const trigger = screen.getByRole('button', { name: 'Channel options' });
+      const modalInput = screen.getByLabelText('Search input');
+
+      await user.click(trigger);
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+
+      // Simulate opening a modal over an already-open background menu.
+      modalInput.focus();
+      expect(modalInput).toHaveFocus();
+
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(trigger).not.toHaveFocus();
+      expect(modalInput).toHaveFocus();
+      // First Escape must still reach the focused active modal rather than being swallowed.
+      expect(onModalEscape).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('keydown', onModalDocKeyDown);
+    }
+  });
 });

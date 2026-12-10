@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isTopmostAriaModal } from '@/renderer/lib/modalZIndex';
+
 export interface ConfirmModalProps {
   title: string;
   message: string;
@@ -63,14 +65,23 @@ export function ConfirmModal({
     const focusOpts = { preventScroll: true } as const;
     const focusables = () =>
       [...panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
-        (el) => el.offsetParent !== null || el === document.activeElement,
+        (el) => !el.closest('[hidden]'),
       );
 
     focusables()[0]?.focus(focusOpts);
 
+    const isTopmostModal = () => {
+      const activeEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (activeEl?.closest('[data-popup-menu-open]')) return false;
+      return isTopmostAriaModal(panel);
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!isTopmostModal()) return;
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         onCancelRef.current();
         return;
       }
@@ -86,17 +97,19 @@ export function ConfirmModal({
       if (e.shiftKey) {
         if (active === first || !panel.contains(active)) {
           e.preventDefault();
+          e.stopImmediatePropagation();
           last.focus(focusOpts);
         }
       } else if (active === last || !panel.contains(active)) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         first.focus(focusOpts);
       }
     };
 
-    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onKeyDown, true);
       const prev = previouslyFocusedRef.current;
       if (prev && document.contains(prev)) {
         prev.focus(focusOpts);
@@ -161,8 +174,10 @@ export function ConfirmModal({
             type="button"
             onClick={onConfirm}
             disabled={confirmDisabled}
-            className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-medium text-white transition-colors disabled:opacity-50 ${
-              danger ? 'bg-red-600 hover:bg-red-500' : 'bg-orange-600 hover:bg-orange-500'
+            className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors disabled:opacity-50 ${
+              danger
+                ? 'bg-red-600 text-white hover:bg-red-500'
+                : 'bg-brand-green text-app-bg hover:brightness-110'
             }`}
           >
             {confirmLabel}

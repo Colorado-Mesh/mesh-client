@@ -109,6 +109,14 @@ function renderMeshcoreModal(
 
 const mockDiagnostics = vi.hoisted(() => ({
   ourPositionReference: null as OurPositionReference | null,
+  foreignLoraDetections: [] as {
+    packetClass: string;
+    lastSenderId?: number;
+    rssi?: number;
+    snr?: number;
+    proximity: string;
+    detectedAt: number;
+  }[],
 }));
 
 vi.mock('../stores/diagnosticsStore', () => ({
@@ -125,7 +133,7 @@ vi.mock('../stores/diagnosticsStore', () => ({
       mqttIgnoredNodes: new Set<number>(),
       setNodeMqttIgnored: vi.fn(),
       getCuStats24h: () => null,
-      getForeignLoraDetectionsList: () => [],
+      getForeignLoraDetectionsList: () => mockDiagnostics.foreignLoraDetections,
       loadMeshcorePathHistory: vi.fn(),
     };
     return selector(store);
@@ -1400,5 +1408,94 @@ describe('NodeDetailModal key verification', () => {
     const { container } = renderVerify({ firmware: '2.7.0' });
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('NodeDetailModal foreign LoRa heading & nested modal Escape', () => {
+  afterEach(() => {
+    mockDiagnostics.foreignLoraDetections = [];
+  });
+
+  it('interpolates foreign LoRa count instead of rendering literal {{count}}', () => {
+    mockDiagnostics.foreignLoraDetections = [
+      {
+        packetClass: 'meshcore',
+        lastSenderId: 0x22222222,
+        rssi: -70,
+        snr: 6,
+        proximity: 'nearby',
+        detectedAt: Date.now() - 60_000,
+      },
+      {
+        packetClass: 'unknown-lora',
+        lastSenderId: 0x33333333,
+        rssi: -82,
+        snr: 2,
+        proximity: 'nearby',
+        detectedAt: Date.now() - 30_000,
+      },
+    ];
+
+    render(
+      <NodeDetailModal
+        node={mockNode}
+        homeNode={mockNode}
+        isConnected
+        onClose={vi.fn()}
+        onToggleFavorite={vi.fn()}
+        onMessageNode={vi.fn()}
+        onRequestPosition={vi.fn().mockResolvedValue(undefined)}
+        onTraceRoute={vi.fn().mockResolvedValue(undefined)}
+        onDeleteNode={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const heading = screen.getByRole('heading', { name: /Other foreign LoRa overheard/i });
+    expect(heading.textContent).toContain('(2)');
+    expect(heading.textContent).not.toContain('{{count}}');
+  });
+
+  it('yields Escape when a nested modal or popup menu is open above NodeDetailModal', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <NodeDetailModal
+        node={mockNode}
+        homeNode={null}
+        isConnected
+        onClose={onClose}
+        onToggleFavorite={vi.fn()}
+        onMessageNode={vi.fn()}
+        onRequestPosition={vi.fn().mockResolvedValue(undefined)}
+        onTraceRoute={vi.fn().mockResolvedValue(undefined)}
+        onDeleteNode={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const nestedModal = document.createElement('div');
+    nestedModal.setAttribute('aria-modal', 'true');
+    nestedModal.style.zIndex = '10001';
+    document.body.appendChild(nestedModal);
+    try {
+      await user.keyboard('{Escape}');
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      nestedModal.remove();
+    }
+
+    const openMenu = document.createElement('div');
+    openMenu.setAttribute('data-popup-menu-open', '');
+    openMenu.tabIndex = -1;
+    document.body.appendChild(openMenu);
+    openMenu.focus();
+    try {
+      await user.keyboard('{Escape}');
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      openMenu.remove();
+    }
+
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

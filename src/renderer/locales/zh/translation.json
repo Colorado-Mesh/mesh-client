@@ -23,7 +23,6 @@
     "mqttError": "MQTT 错误",
     "mqttDisconnected": "MQTT 已断开连接",
     "footerSlogan": "对于每个人、任何地方。加入我们：",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | {{messageCount}} 消息",
     "deviceStatus": {
       "disconnected": "已中斷連線",
       "connecting": "连接",
@@ -63,7 +62,9 @@
     "credentialIdentity": "MeshCore 身份",
     "credentialProfiles": "已保存的 MQTT 配置密码",
     "credentialRoom": "MeshCore 房间 {{node}}",
-    "credentialRepeater": "MeshCore 中继器 {{node}}"
+    "credentialRepeater": "MeshCore 中继器 {{node}}",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | {{count}} 条消息",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | {{count}} 条消息"
   },
   "appPanel": {
     "failedSaveRetention": "无法保存邮件保留设置。",
@@ -4720,7 +4721,9 @@
     "packets_one": "{{count}} 数据包",
     "packets_other": "{{count}} 数据包",
     "other": "其他",
-    "noSenderId": "原始帧中没有发件人 ID"
+    "noSenderId": "原始帧中没有发件人 ID",
+    "sourceFilterAria": "按源筛选数据包",
+    "packetTypeFilterAria": "按类型筛选数据包"
   },
   "peerDetailModal": {
     "networkSection": "网络",
