@@ -8856,6 +8856,7 @@ function AppContent() {
                                   )}
                                 <MessageStatsCharts
                                   messages={selectByProtocol(uiMessagesByProtocol, protocol)}
+                                  channels={chatChannels}
                                 />
                               </div>
                             </Suspense>

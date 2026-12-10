@@ -84,6 +84,16 @@ export function messagesByChannel(
     .slice(0, Math.max(0, limit));
 }
 
+/** Resolve a configured channel name for the Stats bar labels; null when unnamed. */
+export function channelNameForIndex(
+  channel: number,
+  names: ReadonlyMap<number, string> | undefined,
+): string | null {
+  if (names == null) return null;
+  const name = names.get(channel)?.trim();
+  return name ? name : null;
+}
+
 /** Device status when set, otherwise MQTT status, otherwise an inbound/no-status receive. */
 export function messageDeliveryKey(sample: MessageStatsSample): DeliveryStatusKey {
   const raw = sample.status || sample.mqttStatus || '';
