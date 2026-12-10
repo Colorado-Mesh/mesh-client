@@ -251,7 +251,7 @@ Both tag-triggered workflows must complete before the release is fully populated
 1. Go to GitHub → **Releases**
 2. Open the new **draft** for the version tag
 3. Confirm the release **tag** is `vX.Y.Z` (not `untagged-*` — a wrong tag breaks the in-app updater footer and AUR/`mesh-client-bin` download URLs). Finalize CI fails if any matching release is still `untagged-*`. **Publish can still rebind `tag_name` to `untagged-*`** even after a green draft verify — the **Repair published release tag** workflow auto-runs on `release: published` (no approval) and reattaches `vX.Y.Z`. If that job fails or was skipped, dispatch the same workflow manually from `main` (requires `release-repair` environment approval).
-4. Confirm artifacts:
+4. Confirm artifacts — runner, architecture, and cross-build detail is in [CI/CD — Build targets](ci-cd.md#build-targets):
 
 | Platform      | Artifacts                                                                                                                                        |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |

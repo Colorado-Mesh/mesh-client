@@ -171,6 +171,23 @@ PR review comments come from [CodeRabbit](https://docs.coderabbit.ai/) via [`.co
 
 ## Release (`release.yaml`)
 
+### Build targets
+
+What release CI actually produces, and how much of it is exercised:
+
+| Target        | Artifacts                   | Architectures                                       | Runner                               | Cross-built                       | Verified by                                                                                  |
+| ------------- | --------------------------- | --------------------------------------------------- | ------------------------------------ | --------------------------------- | -------------------------------------------------------------------------------------------- |
+| macOS 13+     | `.dmg`, `.zip`              | x64 + arm64, separate bundles (no universal binary) | `macos-latest` (arm64 host)          | x64                               | `verify-mac-packaging.mjs`; signed-bundle launch smoke                                       |
+| Windows       | NSIS `Setup.exe` per arch   | x64 + arm64 (WoA)                                   | `windows-latest` (x64 host)          | arm64 (`nsis.useZip: true`)       | `verify-win-packaging.mjs`; install + launch on `windows-latest` and `windows-11-vs2026-arm` |
+| Linux         | `.AppImage`, `.deb`, `.rpm` | x86_64 + aarch64                                    | `ubuntu-latest` (x64 host)           | aarch64 (`gcc-aarch64-linux-gnu`) | `verify-linux-packaging.mjs`; headless AppImage launch smoke is x64 only                     |
+| Linux Flatpak | `.flatpak`                  | x86_64 + aarch64                                    | `ubuntu-latest` + `ubuntu-24.04-arm` | neither — native on each runner   | in-sandbox install plus 20 s launch smoke, both arches                                       |
+| Nix           | none published              | `x86_64-linux`, `aarch64-linux`, `aarch64-darwin`   | —                                    | local source build only           | `flake-stack-pins.test.mjs` checks toolchain majors only; no CI job builds the flake         |
+
+- **Nothing else ships.** No 32-bit x86, no universal macOS binary, no Snap, and no macOS `x86_64-darwin` Nix build. The Arch AUR `mesh-client` package is third-party and not built here.
+- **Windows 10 version 1809+ is Electron's floor, not an `electron-builder.yml` setting** — the `win:` block declares no minimum version. CI never installs on Windows 10: the packaging runners are `windows-latest` (Windows Server) and `windows-11-vs2026-arm`. Treat Win10 as a documented claim, not a gated target.
+- **macOS x64 and Linux aarch64 are cross-built** on the opposite-architecture runner. Flatpak aarch64 is the only target built _and_ launched natively on the same host.
+- Keep this table in sync with [`electron-builder.yml`](../electron-builder.yml) `mac`/`win`/`linux` targets, [`scripts/resolve-release-matrix.mjs`](../scripts/resolve-release-matrix.mjs), and the three `verify-*-packaging.mjs` scripts.
+
 Triggered by pushing a version tag (e.g., `v1.2.3`):
 
 1. **`schema-release-compare`** — first job; compares this SHA’s `CURRENT_SCHEMA_VERSION` to the last **published** GitHub Release (paginated Releases API; highest semver among non-draft/non-prerelease rows; recovers `vX.Y.Z` from release **name** only when `tag_name` is missing or `untagged-*`), writes the Actions step summary, and uploads a schema readme artifact. Job outputs feed installer notices and the draft release body.
@@ -205,7 +222,7 @@ A matrix builds **x86_64** and **aarch64** in parallel. Both use the same privil
 5. Smoke-installs the unstamped local bundle; on **dispatch only**, renames the **intermediate** smoke-install basename to `org.coloradomesh.MeshClient-run{N}.flatpak` (repo-root intermediate — not the Actions artifact name).
 6. Uploads each arch as an **`archive: false`** artifact whose **final** basename is `org.coloradomesh.MeshClient.flatpak-{arch}.flatpak` (test dispatch: `org.coloradomesh.MeshClient.flatpak-{arch}-run{N}.flatpak`) plus per-arch `flatpak-schema-warning-*`
 
-On **version tag pushes**, a bare `publish` job signs a custom Sigstore attestation that binds both final bundle SHA-256 digests to the source commit and reviewed builder image. It independently verifies the signer workflow, source SHA/ref, predicate, and both digests before waiting for the Electron `prepare-github-release` draft (`ci-wait-github-draft-release.mjs`) and attaching the **clean-named** bundles plus attestation with `ci-upload-release-assets.mjs` (never creates a release). aarch64 is the primary ARM Linux install path (release `build.yaml` only produces x86_64 AppImage/deb/rpm).
+On **version tag pushes**, a bare `publish` job signs a custom Sigstore attestation that binds both final bundle SHA-256 digests to the source commit and reviewed builder image. It independently verifies the signer workflow, source SHA/ref, predicate, and both digests before waiting for the Electron `prepare-github-release` draft (`ci-wait-github-draft-release.mjs`) and attaching the **clean-named** bundles plus attestation with `ci-upload-release-assets.mjs` (never creates a release). Both ARM Linux routes ship: `dist:linux` produces native aarch64 AppImage/`.deb`/`.rpm`, and aarch64 Flatpak is the additional sandboxed path for Flatpak/Flathub users.
 
 `flatpak/generated-sources.json` is generated automatically in CI by `flatpak-node-generator` before each build — it does not need to be committed to the repo. For local builds, generate it manually; see [development-environment.md](development-environment.md) for steps. If submitting to Flathub's dedicated submission repo, the file must be committed there.
 
