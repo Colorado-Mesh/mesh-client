@@ -75,3 +75,5 @@ Quiet offline update checks live in `src/main/updater.ts` + App subscriptions. N
 - `shapes(place_id, minx, miny, maxx, maxy, wkb)` with a bbox index
 
 Lookup prefers `place`/`cdp` over admin2 and resolves overlapping packs by priority. `geo:locatePoint` returns a boundary hit or falls back to the bundled GeoNames nearest-place lookup. The generic builder is `scripts/build/make_place_boundaries.py`; OSM packs (Geofabrik extract → `osmium tags-filter boundary=administrative` → GeoJSON → builder) are ODbL derivative databases: attribute “© OpenStreetMap contributors”, keep them out of the GPL source tree/installer, and do not merge them with public-domain sources. National recipes (TIGER, StatCan, ONS, GISCO LAU, LINZ, state portals) stay separate so their licences remain clear.
+
+**Dateline limit:** the builder does not split polygons that cross the antimeridian. Split source extracts at 180° before building (or use a source that already does); a shape whose longitude span exceeds 180° is not a reliable boundary and should be avoided.
