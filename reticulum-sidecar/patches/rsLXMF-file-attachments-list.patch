@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index 2ca98bb..d2f58f4 100644
+index 72bf214..55acdc5 100644
 --- a/README.md
 +++ b/README.md
 @@ -331,6 +331,14 @@ values. Standard fields have defined schemas. The library preserves signed
@@ -18,10 +18,10 @@ index 2ca98bb..d2f58f4 100644
  `LxmRouter::prepare_outbound`; any reply ticket it adds is already in the
  router's state store when the call returns. Signing consumes the draft, and
 diff --git a/crates/lxmf-core/src/message.rs b/crates/lxmf-core/src/message.rs
-index 57539d0..40a07ca 100644
+index c1e3214..272f7f1 100644
 --- a/crates/lxmf-core/src/message.rs
 +++ b/crates/lxmf-core/src/message.rs
-@@ -541,21 +541,32 @@ impl LxMessage {
+@@ -544,21 +544,32 @@ impl LxMessage {
      /// from this message. The filename is copied into a string; it has no
      /// separate length limit beyond the enclosing message's decode limits.
      pub fn first_file_attachment(&self) -> Result<Option<(String, &[u8])>, MessageError> {
@@ -65,7 +65,7 @@ index 57539d0..40a07ca 100644
      }
  
      /// Decode the native LXMF image field while borrowing its image bytes
-@@ -1519,12 +1530,11 @@ impl serde::Serialize for AudioFieldRef<'_> {
+@@ -1522,12 +1533,11 @@ impl serde::Serialize for AudioFieldRef<'_> {
      }
  }
  
@@ -81,7 +81,7 @@ index 57539d0..40a07ca 100644
      fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
          use serde::ser::{SerializeSeq, SerializeTuple};
  
-@@ -1542,11 +1552,10 @@ impl serde::Serialize for FileAttachmentsFieldRef<'_> {
+@@ -1545,11 +1555,10 @@ impl serde::Serialize for FileAttachmentsFieldRef<'_> {
              }
          }
  
@@ -98,12 +98,12 @@ index 57539d0..40a07ca 100644
      }
  }
 diff --git a/crates/lxmf-core/src/message/draft.rs b/crates/lxmf-core/src/message/draft.rs
-index 7427014..e256355 100644
+index e1925b3..6e23388 100644
 --- a/crates/lxmf-core/src/message/draft.rs
 +++ b/crates/lxmf-core/src/message/draft.rs
-@@ -216,14 +216,28 @@ impl LxMessageDraft {
-         let encoded = rmp_serde::to_vec(&AudioFieldRef { mode, bytes }).map_err(packed)?;
-         self.set_msgpack_field(FIELD_AUDIO, encoded)
+@@ -229,18 +229,29 @@ impl LxMessageDraft {
+         let value = AudioFieldRef { mode, bytes };
+         self.set_media_field(FIELD_AUDIO.into(), &value, bytes.len(), 0)
      }
 +    /// Single-file helper; equivalent to a one-entry
 +    /// [`set_file_attachments_field`](Self::set_file_attachments_field).
@@ -112,9 +112,13 @@ index 7427014..e256355 100644
          file_name: &str,
          bytes: &[u8],
      ) -> Result<(), MessageError> {
--        self.limits.check_wire(bytes.len())?;
--        let encoded =
--            rmp_serde::to_vec(&FileAttachmentsFieldRef { file_name, bytes }).map_err(packed)?;
+-        let value = FileAttachmentsFieldRef { file_name, bytes };
+-        self.set_media_field(
+-            FIELD_FILE_ATTACHMENTS.into(),
+-            &value,
+-            bytes.len(),
+-            file_name.len(),
+-        )
 +        self.set_file_attachments_field(&[(file_name, bytes)])
 +    }
 +    /// Encode and install native LXMF file attachments (`[[name, bytes], ...]`).
@@ -130,14 +134,15 @@ index 7427014..e256355 100644
 +            .fold(0usize, |sum, (_, bytes)| sum.saturating_add(bytes.len()));
 +        self.limits.check_wire(total)?;
 +        let encoded = rmp_serde::to_vec(&FileAttachmentsListRef { attachments }).map_err(packed)?;
-         self.set_msgpack_field(FIELD_FILE_ATTACHMENTS, encoded)
++        self.set_msgpack_field(FIELD_FILE_ATTACHMENTS, encoded)
      }
      /// Exact unsigned payload, for diagnostics; it is not a transmittable message.
+     pub fn pack_payload(&self) -> Result<Vec<u8>, MessageError> {
 diff --git a/crates/lxmf-core/src/message/tests.rs b/crates/lxmf-core/src/message/tests.rs
-index 717fd52..bcbff42 100644
+index ffaf342..86a0be3 100644
 --- a/crates/lxmf-core/src/message/tests.rs
 +++ b/crates/lxmf-core/src/message/tests.rs
-@@ -438,6 +438,38 @@ fn native_attachments_borrow_exact_image_and_clone() {
+@@ -453,6 +453,38 @@ fn native_attachments_borrow_exact_image_and_clone() {
      );
  }
  #[test]
@@ -176,3 +181,15 @@ index 717fd52..bcbff42 100644
  fn native_audio_shape_and_optional_failure() {
      for malformed in [
          vec![0xc0],
+@@ -980,9 +1012,8 @@ fn media_fields_encode_canonically_in_one_pass() {
+         let reference = [
+             (
+                 FIELD_FILE_ATTACHMENTS,
+-                rmp_serde::to_vec(&FileAttachmentsFieldRef {
+-                    file_name: name,
+-                    bytes: &bytes,
++                rmp_serde::to_vec(&FileAttachmentsListRef {
++                    attachments: &[(name, bytes.as_slice())],
+                 }),
+             ),
+             (

@@ -96,15 +96,15 @@ modules:
         path: .
       - flatpak/generated-sources.json
       - type: archive
-        url: https://github.com/pnpm/pnpm/releases/download/v12.27.0/pnpm-linux-x64.tar.gz
-        sha256: 6b0aafd6ce9018203dc8121818f011f74a822dbc55c172f96061f67f9e0d2e0a
+        url: https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-x64.tar.gz
+        sha256: a53b536f534d100d1b1d7e7409495910bd52b2014a73156ae1dd463db8b61eaf
         dest: pnpm-vendor
         # pnpm tarball has root-level `pnpm` + `dist/`; default strip-components:1 drops the binary.
         strip-components: 0
         only-arches: [x86_64]
       - type: archive
-        url: https://github.com/pnpm/pnpm/releases/download/v12.27.0/pnpm-linux-arm64.tar.gz
-        sha256: 793a9f711e7fad7d13e2feacf2c561a18c86804d86e2cebc35a0d6f036733f8a
+        url: https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-arm64.tar.gz
+        sha256: 62da1af9a1f23233c9871b5501cfc5ba380d985f9e584018871314d7359780e2
         dest: pnpm-vendor
         strip-components: 0
         only-arches: [aarch64]
