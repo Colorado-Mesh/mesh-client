@@ -25,11 +25,14 @@ function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
 }
 
 describe('meshcoreOneReaction', () => {
-  it('produces a stable 8-character Crockford hash', () => {
-    const hash = meshcoreOneHash(1_700_000_000, 'hello world');
-    expect(hash).toMatch(/^[0-9a-hjkmnp-tv-z]{8}$/);
-    expect(meshcoreOneHash(1_700_000_000, 'hello world')).toBe(hash);
-    expect(meshcoreOneHash(1_700_000_001, 'hello world')).not.toBe(hash);
+  it('matches known MeshCore One hash vectors', () => {
+    expect(meshcoreOneHash(1_704_067_200, 'Hello')).toBe('b45pc4ek');
+    expect(meshcoreOneHash(1_704_067_201, 'Hello')).toBe('3wh8x8z5');
+    expect(meshcoreOneHash(1_760_000_000, 'café 👍 ok')).toBe('8b5qzwf6');
+    expect(meshcoreOneHash(4_294_967_295, '')).toBe('npah66y0');
+    expect(meshcoreOneHash(0, '')).toBe('vwzp3604');
+    expect(meshcoreOneHash(1_704_067_200, 'line1\r\nline2')).toBe('ynzeazsh');
+    expect(meshcoreOneHash(1_704_067_200, '👍')).toBe('z5kxjbn0');
   });
 
   it('recognises a single emoji and rejects prose', () => {

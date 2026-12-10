@@ -745,7 +745,9 @@ export function buildMeshcoreChannelIncomingMessage(
     ...rxFields,
   };
 
-  const reaction = parseMeshcoreReactionPayload(normalized.payload.trim(), { channel: true });
+  const reaction =
+    parseMeshcoreReactionPayload(fallbackPayload.trim(), { channel: true }) ??
+    parseMeshcoreReactionPayload(normalized.payload.trim(), { channel: true });
   if (reaction) {
     return buildParsedReactionIncomingMessage(messages, base, reaction, {
       channel: opts.channel,
