@@ -12,6 +12,7 @@ import {
   appendSettingsSearchEntriesLoaderTestIfNeeded,
   appendSettingsSearchGuardTestsIfNeeded,
   appendSidecarRouteDocsTestIfNeeded,
+  appendSourceReaderContractTestsIfNeeded,
   CODEQL_WORKFLOW_TEST_PATH,
   expandWithSiblingTests,
   FLAKE_STACK_PINS_TEST_PATH,
@@ -53,6 +54,24 @@ describe('precommit-tests skip', () => {
     const plan = planPrecommitTests(['docs/ci-cd.md', 'README.md']);
     expect(plan.mode).toBe('skip');
     expect(plan.relatedPaths).toEqual([]);
+  });
+});
+
+describe('precommit-tests source-reading contract guards', () => {
+  it('appends the log-service contract test when log-service.ts is staged', () => {
+    const plan = planPrecommitTests(['src/main/log-service.ts']);
+    expect(plan.relatedPaths).toContain('src/main/log-service.contract.test.ts');
+  });
+
+  it('appends the window lifecycle contract test when index.ts is staged', () => {
+    const plan = planPrecommitTests(['src/main/index.ts']);
+    expect(plan.relatedPaths).toContain('src/main/index.window-lifecycle.test.ts');
+  });
+
+  it('leaves unrelated staged paths alone', () => {
+    expect(
+      appendSourceReaderContractTestsIfNeeded(['src/main/other.ts'], ['src/main/other.ts']),
+    ).toEqual(['src/main/other.ts']);
   });
 });
 

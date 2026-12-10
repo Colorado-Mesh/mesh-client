@@ -220,6 +220,30 @@ export function appendSourcePolicyTestIfNeeded(relatedPaths) {
 }
 
 /**
+ * Source-reading contract tests read production files as text, so `vitest related` cannot
+ * discover them from imports. Map each source input to the guard that must run with it.
+ */
+export const SOURCE_READER_CONTRACT_TESTS = new Map([
+  ['src/main/log-service.ts', ['src/main/log-service.contract.test.ts']],
+  ['src/main/index.ts', ['src/main/index.window-lifecycle.test.ts']],
+]);
+
+/**
+ * Append source-reading contract guards when their source input is staged.
+ * @param {string[]} stagedPaths
+ * @param {string[]} relatedPaths
+ * @returns {string[]}
+ */
+export function appendSourceReaderContractTestsIfNeeded(stagedPaths, relatedPaths) {
+  const normalized = new Set(relatedPaths.map((p) => p.replace(/\\/g, '/')));
+  for (const [input, testPaths] of SOURCE_READER_CONTRACT_TESTS) {
+    if (!stagedPaths.some((p) => p.replace(/\\/g, '/') === input)) continue;
+    for (const testPath of testPaths) normalized.add(testPath);
+  }
+  return [...normalized].sort();
+}
+
+/**
  * Append the sidecar route/doc guard when its Rust or Markdown inputs are staged. Runs even
  * when nothing else is Vitest-relevant (docs-only or sidecar-only commits).
  * @param {string[]} stagedPaths
@@ -453,7 +477,12 @@ export function planPrecommitTests(stagedPaths, { allowManifestOnlySkip = true }
                 stagedPaths,
                 appendCodeqlWorkflowTestIfNeeded(
                   stagedPaths,
-                  appendSourcePolicyTestIfNeeded(expandWithSiblingTests(stagedPaths)),
+                  appendSourcePolicyTestIfNeeded(
+                    appendSourceReaderContractTestsIfNeeded(
+                      stagedPaths,
+                      expandWithSiblingTests(stagedPaths),
+                    ),
+                  ),
                 ),
               ),
             ),

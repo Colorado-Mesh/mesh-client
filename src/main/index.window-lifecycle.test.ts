@@ -221,7 +221,11 @@ describe('app lifecycle handlers', () => {
     const handlerIdx = INDEX_SOURCE.indexOf("app.on('activate'");
     expect(handlerIdx).toBeGreaterThan(-1);
     const body = INDEX_SOURCE.slice(handlerIdx, handlerIdx + 300);
-    expect(body).toContain('BrowserWindow.getAllWindows()');
+    expect(body).toContain('showOrCreateMainWindow()');
+    const fnIdx = INDEX_SOURCE.indexOf('function showOrCreateMainWindow');
+    expect(fnIdx).toBeGreaterThan(-1);
+    const fnBody = INDEX_SOURCE.slice(fnIdx, fnIdx + 700);
+    expect(fnBody).toContain('BrowserWindow.getAllWindows()');
   });
 
   it("handles 'before-quit' for graceful shutdown", () => {
