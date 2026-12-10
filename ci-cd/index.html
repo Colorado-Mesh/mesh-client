@@ -2017,6 +2017,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Release (release.yaml)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#build-targets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build targets
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3913,6 +3930,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Release (release.yaml)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#build-targets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build targets
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4322,7 +4356,7 @@
 <tr>
 <td><code>release.yaml</code></td>
 <td>Version tags (<code>v*</code>)</td>
-<td>Build &amp; publish releases (AppImage/deb/rpm)</td>
+<td>Build &amp; publish macOS, Windows, and Linux release artifacts</td>
 </tr>
 <tr>
 <td><code>flatpak.yaml</code></td>
@@ -4468,6 +4502,68 @@ The workflow does not change repository security settings. Existing global cover
 </ul>
 <hr />
 <h2 id="release-releaseyaml">Release (<code>release.yaml</code>)<a class="headerlink" href="#release-releaseyaml" title="Permanent link">&para;</a></h2>
+<h3 id="build-targets">Build targets<a class="headerlink" href="#build-targets" title="Permanent link">&para;</a></h3>
+<p>What release CI actually produces, and how much of it is exercised:</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Artifacts</th>
+<th>Architectures</th>
+<th>Runner</th>
+<th>Cross-built</th>
+<th>Verified by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>macOS 13+</td>
+<td><code>.dmg</code>, <code>.zip</code></td>
+<td>x64 + arm64, separate bundles (no universal binary)</td>
+<td><code>macos-latest</code> (arm64 host)</td>
+<td>x64</td>
+<td><code>verify-mac-packaging.mjs</code>; signed-bundle launch smoke</td>
+</tr>
+<tr>
+<td>Windows</td>
+<td>NSIS <code>Setup.exe</code> per arch</td>
+<td>x64 + arm64 (WoA)</td>
+<td><code>windows-latest</code> (x64 host)</td>
+<td>arm64 (<code>nsis.useZip: true</code>)</td>
+<td><code>verify-win-packaging.mjs</code>; install + launch on <code>windows-latest</code> and <code>windows-11-vs2026-arm</code></td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>.AppImage</code>, <code>.deb</code>, <code>.rpm</code></td>
+<td>x86_64 + aarch64</td>
+<td><code>ubuntu-latest</code> (x64 host)</td>
+<td>aarch64 (<code>gcc-aarch64-linux-gnu</code>)</td>
+<td><code>verify-linux-packaging.mjs</code>; headless AppImage launch smoke is x64 only</td>
+</tr>
+<tr>
+<td>Linux Flatpak</td>
+<td><code>.flatpak</code></td>
+<td>x86_64 + aarch64</td>
+<td><code>ubuntu-latest</code> + <code>ubuntu-24.04-arm</code></td>
+<td>neither — native on each runner</td>
+<td>in-sandbox install plus 20 s launch smoke, both arches</td>
+</tr>
+<tr>
+<td>Nix</td>
+<td>none published</td>
+<td><code>x86_64-linux</code>, <code>aarch64-linux</code>, <code>aarch64-darwin</code></td>
+<td>—</td>
+<td>local source build only</td>
+<td><code>flake-stack-pins.test.mjs</code> checks toolchain majors only; no CI job builds the flake</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Nothing else ships.</strong> No 32-bit x86, no universal macOS binary, no Snap, and no macOS <code>x86_64-darwin</code> Nix build. The Arch AUR <code>mesh-client</code> package is third-party and not built here.</li>
+<li><strong>Windows 10 version 1809+ is Electron's floor, not an <code>electron-builder.yml</code> setting</strong> — the <code>win:</code> block declares no minimum version. CI never installs on Windows 10: the packaging runners are <code>windows-latest</code> (Windows Server) and <code>windows-11-vs2026-arm</code>. Treat Win10 as a documented claim, not a gated target.</li>
+<li><strong>macOS x64 and Linux aarch64 are cross-built</strong> on the opposite-architecture runner. Flatpak aarch64 is the only target built <em>and</em> launched natively on the same host.</li>
+<li>Keep this table in sync with <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/electron-builder.yml"><code>electron-builder.yml</code></a> <code>mac</code>/<code>win</code>/<code>linux</code> targets, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/scripts/resolve-release-matrix.mjs"><code>scripts/resolve-release-matrix.mjs</code></a>, and the three <code>verify-*-packaging.mjs</code> scripts.</li>
+</ul>
 <p>Triggered by pushing a version tag (e.g., <code>v1.2.3</code>):</p>
 <ol>
 <li><strong><code>schema-release-compare</code></strong> — first job; compares this SHA’s <code>CURRENT_SCHEMA_VERSION</code> to the last <strong>published</strong> GitHub Release (paginated Releases API; highest semver among non-draft/non-prerelease rows; recovers <code>vX.Y.Z</code> from release <strong>name</strong> only when <code>tag_name</code> is missing or <code>untagged-*</code>), writes the Actions step summary, and uploads a schema readme artifact. Job outputs feed installer notices and the draft release body.</li>
@@ -4496,7 +4592,7 @@ The workflow does not change repository security settings. Existing global cover
 <li>Smoke-installs the unstamped local bundle; on <strong>dispatch only</strong>, renames the <strong>intermediate</strong> smoke-install basename to <code>org.coloradomesh.MeshClient-run{N}.flatpak</code> (repo-root intermediate — not the Actions artifact name).</li>
 <li>Uploads each arch as an <strong><code>archive: false</code></strong> artifact whose <strong>final</strong> basename is <code>org.coloradomesh.MeshClient.flatpak-{arch}.flatpak</code> (test dispatch: <code>org.coloradomesh.MeshClient.flatpak-{arch}-run{N}.flatpak</code>) plus per-arch <code>flatpak-schema-warning-*</code></li>
 </ol>
-<p>On <strong>version tag pushes</strong>, a bare <code>publish</code> job signs a custom Sigstore attestation that binds both final bundle SHA-256 digests to the source commit and reviewed builder image. It independently verifies the signer workflow, source SHA/ref, predicate, and both digests before waiting for the Electron <code>prepare-github-release</code> draft (<code>ci-wait-github-draft-release.mjs</code>) and attaching the <strong>clean-named</strong> bundles plus attestation with <code>ci-upload-release-assets.mjs</code> (never creates a release). aarch64 is the primary ARM Linux install path (release <code>build.yaml</code> only produces x86_64 AppImage/deb/rpm).</p>
+<p>On <strong>version tag pushes</strong>, a bare <code>publish</code> job signs a custom Sigstore attestation that binds both final bundle SHA-256 digests to the source commit and reviewed builder image. It independently verifies the signer workflow, source SHA/ref, predicate, and both digests before waiting for the Electron <code>prepare-github-release</code> draft (<code>ci-wait-github-draft-release.mjs</code>) and attaching the <strong>clean-named</strong> bundles plus attestation with <code>ci-upload-release-assets.mjs</code> (never creates a release). Both ARM Linux routes ship: <code>dist:linux</code> produces native aarch64 AppImage/<code>.deb</code>/<code>.rpm</code>, and aarch64 Flatpak is the additional sandboxed path for Flatpak/Flathub users.</p>
 <p><code>flatpak/generated-sources.json</code> is generated automatically in CI by <code>flatpak-node-generator</code> before each build — it does not need to be committed to the repo. For local builds, generate it manually; see <a href="../development-environment/">development-environment.md</a> for steps. If submitting to Flathub's dedicated submission repo, the file must be committed there.</p>
 <hr />
 <h2 id="third-party-licenses-third-party-licensesyaml">Third-party licenses (<code>third-party-licenses.yaml</code>)<a class="headerlink" href="#third-party-licenses-third-party-licensesyaml" title="Permanent link">&para;</a></h2>
@@ -5067,7 +5163,7 @@ inaccurate only after confirming the resolved version against the lockfile and
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 9, 2026 22:30:19 UTC">December 9, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 10, 2026 02:34:05 UTC">December 10, 2026</span>
   </span>
 
     
