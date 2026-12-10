@@ -808,3 +808,7 @@ For each `PacketRecord`, `paths.length` is the number of times that specific pac
 #### Cache management
 
 15-minute TTL per `PacketRecord` (keyed by `packetId`). When the cache exceeds 2000 entries, all entries older than 15 minutes are pruned. The packetCache is session-only and is not persisted to disk.
+
+## Top talkers
+
+The Stats/Sniffer panel has a collapsible **Top talkers** card ranking nodes by packet count and share over 5/15/60 minutes, with an RF-only toggle (default on). It flags likely flooding when one node takes a large share of traffic or repeats the same payload identity. Treat the flag as a heuristic: retries, acks and busy legitimate nodes look similar.

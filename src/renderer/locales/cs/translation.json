@@ -571,7 +571,12 @@
       "insufficient-disk": "Není dostatek volného místa na disku pro snímek haldy.",
       "capture-failed": "Snímek haldy se nezdařil. Podrobnosti najdete v protokolu.",
       "unavailable": "Snímky haldy jsou momentálně nedostupné."
-    }
+    },
+    "meshcoreReactionWireLabel": "Reakční formát, který posíláme",
+    "meshcoreReactionWireOfficial": "Oficiální společník (@[Name] emoji)",
+    "meshcoreReactionWireOpen": "MeshCore Otevřené (r:hash:index)",
+    "meshcoreReactionWireOne": "MeshCore Jeden (emoji + hash)",
+    "meshcoreReactionWireHint": "Příchozí reakce jsou vždy dekódovány v každém formátu. Klienti, kteří nechápou vybraný odchozí formát, ukazují surové užitečné zatížení."
   },
   "aria": {
     "closeDialog": "Zavřít dialog",
@@ -1214,6 +1219,15 @@
     "healthCheck": {
       "label": "MeshCore Kód zdravotní kontroly",
       "tooltip": "Kód testu pro zdravotní prohlídku MeshCore. Pozorovatelé na síti odesílatele hlásí, který z nich ji obdržel."
+    },
+    "contactCard": {
+      "add": "Přidat",
+      "added": "Přidáno",
+      "addAria": "Přidat kontakt {{name}}",
+      "typeCompanion": "Společník",
+      "typeRepeater": "Opakovač",
+      "typeRoom": "Pokoj",
+      "typeSensor": "Senzor"
     }
   },
   "common": {
@@ -3088,7 +3102,11 @@
         "scheme": "Povoleny jsou pouze URL https://.",
         "too_long": "URL je příliš dlouhá.",
         "unknown_inspect": "Vybraný soubor vypršel. Vyberte ho znovu.",
-        "zoom": "Zoom musí být celé číslo od 0 do 22."
+        "zoom": "Zoom musí být celé číslo od 0 do 22.",
+        "pmtiles_invalid": "Tento soubor není platný archiv PMTiles v3.",
+        "pmtiles_vector": "Vektorové nebo AVIF PMTiles nejsou podporovány; použijte PNG, JPEG nebo WebP dlaždice.",
+        "pmtiles_unsupported_compression": "Tento archiv PMTiles používá nepodporovanou metodu komprese.",
+        "pmtiles_too_large": "Tento archiv PMTiles je příliš velký (64 GB limit)."
       },
       "heading": "Úložiště a vlastní zdroje",
       "importConfirm": "Importovat",
@@ -3106,7 +3124,13 @@
       "storageAria": "Úložiště mapy podle zdroje",
       "urlLabel": "URL dlaždice (https, s {z} {x} {y})",
       "urlPlaceholder": "https://tiles.example.org/{z}/{x}/{y}.png",
-      "xyzMeta": "XYZ · {{host}} · cache max. {{cap}}"
+      "xyzMeta": "XYZ · {{host}} · cache max. {{cap}}",
+      "importPmtiles": "Referenční PMTiles archiv...",
+      "importPmtilesAria": "Odkaz na archiv PMTiles pro offline použití",
+      "pmtilesSummary": "{{format}} obklady, zoom {{minZoom}}–{{maxZoom}}, {{size}}. Archiv zůstane tam, kde je; jeho přesun nebo odstranění činí zdroj nedostupným.",
+      "pmtilesInPlaceNote": "Archiv je odkazován na místě a není nikdy kopírován ani upraven.",
+      "confirmPmtiles": "Potvruji, že mám povoleno používat tyto mapové údaje a výše uvedená atribuce je správná.",
+      "confirmPmtilesAria": "Potvrďte oprávnění k použití tohoto archivu PMTiles"
     },
     "terrainProfile": {
       "button": "LOS PROFIL",
@@ -3280,7 +3304,20 @@
     "layerCongestionHalosHint": "Zvýrazněte uzly pomocí signálů s vysokým využitím nebo přetížením kanálu",
     "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
     "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} písty · RSSI {{rssi}} · SNR {{snr}}",
-    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB",
+    "placeBoundaries": {
+      "heading": "Offline hranice místa",
+      "listAria": "Importované místo hraniční balení",
+      "import": "Importovat hraniční balíček...",
+      "importConfirm": "Importovat",
+      "cancel": "Zruš",
+      "remove": "Odstranit",
+      "removeAria": "Odstranit hraniční balení {{name}}",
+      "imported": "Importováno {{name}}.",
+      "invalid": "Tento soubor není platným hraničním balíčkum.",
+      "features": "{{count}} funkce",
+      "note": "Celosvětové městské hranice jsou zásobovány uživateli. Balíčky nesou vlastní licenci a atribuci; žádná hraniční data nejsou součástí aplikace."
+    }
   },
   "meshCongestion": {
     "blockTitle": "Proč vidíte duplicitní provoz",
@@ -10536,5 +10573,35 @@
       "label": "Příkaz incidentu: auto-decode obdržel SARNEG",
       "hint": "Rozšiřuje dekódovaný text automaticky pro označené a pravděpodobné zprávy SARNEG namísto čekání na klepnutí. Užitečné na příkazovém stanovišti incidentu; dekódované pozice zůstávají viditelné, dokud je neskryjete."
     }
+  },
+  "placeLine": {
+    "in": "V {{place}}",
+    "outside": "Mimo komunální limity · {{place}}",
+    "near": "V blízkosti {{place}} · {{distance}} km",
+    "municipality": "obec"
+  },
+  "meshRadar": {
+    "title": "Síťový radar",
+    "range": "Rozsah",
+    "auto": "Auto",
+    "km": "{{count}} km",
+    "noPosition": "Nastavte si vlastní pozici, abyste osnovali síť kolem sebe.",
+    "aria": "Síťový radar: slyšel uzly podle ložiska a vzdálenosti",
+    "listItem": "{{distance}} km při {{bearing}} stupních, {{kind}}",
+    "selfUnknown": "Vlastní uzel ještě není v seznamu uzlů."
+  },
+  "topTalkers": {
+    "title": "Špicí řečníci",
+    "show": "Zobrazit",
+    "hide": "Skrýt",
+    "window": "Okno",
+    "minutes": "{{count}} min",
+    "rfOnly": "pouze RF",
+    "empty": "Zatím není dost dopravy.",
+    "node": "Uzem",
+    "packets": "Balíčky",
+    "share": "Sdílet",
+    "repeats": "Opakovaní",
+    "hint": "Pouze heuristické: sdílení a opakované užitečné zatížení může být legitimní opakování, akče nebo rušný uzel."
   }
 }

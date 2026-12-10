@@ -1,5 +1,8 @@
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+/** Outbound MeshCore reaction wire choice; decoding is always on. */
+export type MeshcoreReactionWire = 'official' | 'meshcore-open' | 'meshcore-one';
+
 /**
  * Canonical defaults for keys stored in localStorage `mesh-client:appSettings`.
  * Used by AppPanel and App startup pruning so behavior matches when keys are absent.
@@ -78,6 +81,12 @@ export const DEFAULT_APP_SETTINGS_SHARED = {
   shareMyLocation: false,
   /** MeshCore Open wire: keyed replies, r: reactions, g: GIF send (experimental). */
   meshcoreOpenWireCompatEnabled: false,
+  /**
+   * Outbound MeshCore reaction format. Decoding always recognises every known format; this only
+   * selects what we send. `official` = keyless @[Name] emoji, `meshcore-open` = r:hash:index,
+   * `meshcore-one` = emoji + hash line (MeshCore One).
+   */
+  meshcoreReactionWire: 'official' as MeshcoreReactionWire,
   /**
    * MeshCore reach check: origin of the community's Mesh Health Check server (`https://host`).
    * Blank until the user enters one; nothing is preset.

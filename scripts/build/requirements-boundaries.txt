@@ -1,0 +1,4 @@
+# Optional build-time dependencies for scripts/build/make_place_boundaries.py.
+# The app has no runtime dependency on these; packs are user-imported.
+pyshp>=2.3
+shapely>=2.0

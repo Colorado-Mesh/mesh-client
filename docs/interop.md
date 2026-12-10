@@ -94,3 +94,10 @@ Deep feature parity for LoRa lives in [meshcore-meshtastic-parity.md](meshcore-m
 ## Reticulum network stamps (1.6.0 → 1.6.2)
 
 Upstream Reticulum phases network stamps: **1.6.0** implements primitives (emit/enforce off by default); **1.6.1** enables emission by default; **1.6.2** enables enforcement by default. mesh-client exposes **Stamp announces and path requests**, **Require stamps**, and **Link MTU discovery** under Network → Stack settings (defaults match 1.6.0 / Ratspeak 1.1.0).
+
+## wadamesh-inspired interop
+
+- **MeshCore One reactions**: channel `@[sender]emoji\n<hash8>` (current) or `emoji@[sender]\n<hash8>` (legacy); DM `emoji\n<hash8>`. `hash8` is Crockford Base32 of the first five SHA-256 bytes of `UTF-8(text) || uint32le(seconds)`. Channel matching also requires the target sender name. Decoding is always on; sending is opt-in.
+- **MeshCore contact tuple**: `<64-hex-public-key>:<type 1-4>:<name>`, type 1 companion, 2 repeater, 3 room, 4 sensor. Add reuses the `meshcore://contact/add` deep link.
+- **PMTiles**: v3 raster archives, referenced in place; see `docs/development/offline-maps.md`.
+- **Boundary packs**: country-neutral SQLite packs; see `docs/development/offline-maps.md`. OSM-derived packs are ODbL (`© OpenStreetMap contributors`) and stay separate from the GPL app.

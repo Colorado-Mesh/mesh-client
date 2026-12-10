@@ -562,7 +562,12 @@
       "insufficient-disk": "힙 스냅샷을 위한 여유 디스크 공간이 부족합니다.",
       "capture-failed": "힙 스냅샷이 실패했습니다. 자세한 내용은 로그를 확인하세요.",
       "unavailable": "지금은 힙 스냅샷을 사용할 수 없습니다."
-    }
+    },
+    "meshcoreReactionWireLabel": "우리가 보내는 반응 형식",
+    "meshcoreReactionWireOfficial": "공식 동반자 (@[이름] 이모티콘)",
+    "meshcoreReactionWireOpen": "MeshCore 오픈 (r:hash:index)",
+    "meshcoreReactionWireOne": "MeshCore 1개 (emoji + 해시)",
+    "meshcoreReactionWireHint": "들어오는 반응은 항상 모든 형식으로 디코딩됩니다. 선택한 아웃바운드 형식을 이해하지 못하는 클라이언트는 원시 페이로드를 보여줍니다."
   },
   "aria": {
     "closeDialog": "대화상자 닫기",
@@ -1187,6 +1192,15 @@
     "healthCheck": {
       "label": "MeshCore 건강 검진 코드",
       "tooltip": "MeshCore 상태 점검을 위한 테스트 코드. 발신자의 메시에 대한 관찰자가 어느 쪽이 수신했는지 보고합니다."
+    },
+    "contactCard": {
+      "add": "추가",
+      "added": "추가",
+      "addAria": "연락처 추가 {{name}}",
+      "typeCompanion": "컴패니언",
+      "typeRepeater": "중계기",
+      "typeRoom": "방",
+      "typeSensor": "센서"
     }
   },
   "common": {
@@ -3054,7 +3068,11 @@
         "scheme": "https:// URL만 허용됩니다.",
         "too_long": "URL이 너무 깁니다.",
         "unknown_inspect": "선택한 파일이 만료되었습니다. 다시 선택하세요.",
-        "zoom": "줌은 0~22 정수여야 합니다."
+        "zoom": "줌은 0~22 정수여야 합니다.",
+        "pmtiles_invalid": "해당 파일은 유효한 PMTiles v3 아카이브가 아닙니다.",
+        "pmtiles_vector": "벡터 또는 AVIF PMTiles는 지원되지 않습니다. PNG, JPEG 또는 WebP 타일을 사용합니다.",
+        "pmtiles_unsupported_compression": "해당 PMTiles 아카이브는 지원되지 않는 압축 방법을 사용합니다.",
+        "pmtiles_too_large": "그 PMTiles 아카이브가 너무 큽니다 (64GB 제한)."
       },
       "heading": "저장소 및 사용자 소스",
       "importConfirm": "가져오기",
@@ -3072,7 +3090,12 @@
       "storageAria": "소스별 지도 저장소",
       "urlLabel": "타일 URL(https, {z} {x} {y})",
       "urlPlaceholder": "https://tiles.example.org/{z}/{x}/{y}.png",
-      "xyzMeta": "XYZ · {{host}} · 캐시 상한 {{cap}}"
+      "xyzMeta": "XYZ · {{host}} · 캐시 상한 {{cap}}",
+      "importPmtiles": "참조 PMTiles 아카이브...",
+      "importPmtilesAria": "오프라인 사용을 위한 PMTiles 아카이브 참조",
+      "pmtilesInPlaceNote": "아카이브는 그 자리에 참조되며 복사되거나 수정되지 않습니다.",
+      "confirmPmtiles": "이 지도 데이터를 사용할 수 있으며 위의 속성이 정확합니다.",
+      "confirmPmtilesAria": "이 PMTiles 아카이브를 사용할 수 있는 권한 확인"
     },
     "terrainProfile": {
       "button": "LOS 프로필",
@@ -3246,7 +3269,20 @@
     "layerCongestionHalosHint": "채널 이용률이 높거나 혼잡 신호가 있는 노드 강조 표시",
     "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}}dB",
     "hearabilityCircleTooltip": "#{{nodeId}}· · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
-    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}}dB"
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}}dB",
+    "placeBoundaries": {
+      "heading": "오프라인 장소 경계",
+      "listAria": "수입 장소 경계 팩",
+      "import": "가져오기 경계 팩...",
+      "importConfirm": "가져오기",
+      "cancel": "취소",
+      "remove": "제거",
+      "removeAria": "경계 팩 제거 {{name}}",
+      "imported": "수입 {{name}}.",
+      "invalid": "해당 파일은 유효한 경계 팩이 아닙니다.",
+      "features": "{{count}} 특징",
+      "note": "전 세계 지방 자치 단체 경계는 사용자 공급입니다. 팩은 자체 라이센스와 귀속을 가지고 있습니다. 경계 데이터가 앱과 함께 번들로 제공되지 않습니다."
+    }
   },
   "meshCongestion": {
     "blockTitle": "중복된 트래픽이 표시되는 이유",
@@ -10446,5 +10482,36 @@
       "label": "사건 명령: 자동 디코딩 수신 SARNEG",
       "hint": "탭을 기다리는 대신 태그가 지정되고 SARNEG 메시지에 대해 디코딩된 텍스트를 자동으로 확장합니다. 사고 명령 게시물에서 유용합니다. 디코딩된 위치는 숨길 때까지 계속 표시됩니다."
     }
+  },
+  "placeLine": {
+    "in": "에서 {{place}}",
+    "outside": "외부 지방 자치 단체 제한 · {{place}}",
+    "near": "가까운 {{place}} · {{distance}} km",
+    "municipality": "지방자치단체"
+  },
+  "meshRadar": {
+    "title": "메시 레이더",
+    "range": "범위",
+    "auto": "자동차",
+    "km": "{{count}}km",
+    "noPosition": "주변의 메쉬를 플롯하기 위해 자신의 위치를 설정하십시오.",
+    "aria": "메시 레이더: 베어링 및 거리별 노드 듣기",
+    "listItem": "{{distance}} km {{bearing}}도, {{kind}}",
+    "selfUnknown": "자체 노드는 아직 노드 목록에 없습니다.",
+    "hops": "{{count}} 홉"
+  },
+  "topTalkers": {
+    "title": "Top Talkers",
+    "show": "쇼",
+    "hide": "숨기기",
+    "window": "창",
+    "minutes": "{{count}} 분",
+    "rfOnly": "RF 전용",
+    "empty": "아직 교통량이 충분하지 않습니다.",
+    "node": "노드",
+    "packets": "패킷",
+    "share": "공유",
+    "repeats": "반복",
+    "hint": "휴리스틱 전용: 공유 및 반복 페이로드는 합법적인 재시도, acks 또는 바쁜 노드가 될 수 있습니다."
   }
 }

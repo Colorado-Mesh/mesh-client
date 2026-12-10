@@ -32,6 +32,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | motion                     | MIT                           | ^15.0.2         | 15.0.2            | git+https://github.com/motiondivision/motion.git              |
 | mqtt                       | MIT                           | ^5.17.0         | 5.17.0            | git://github.com/mqttjs/MQTT.js.git                           |
 | node-forge                 | (BSD-3-Clause OR GPL-2.0)     | ^1.4.3          | 1.4.4             | git+https://github.com/digitalbazaar/forge.git                |
+| pmtiles                    | BSD-3-Clause                  | ^4.5.0          | 4.5.0             | https://github.com/protomaps/pmtiles                          |
 | qr                         | (MIT OR Apache-2.0)           | ^0.7.2          | 0.7.2             | git+https://github.com/paulmillr/qr.git                       |
 | react-i18next              | MIT                           | ^18.0.3         | 18.0.3            | git+https://github.com/i18next/react-i18next.git              |
 | react-leaflet-cluster      | SEE LICENSE IN LICENSE        | ^4.1.3          | 4.1.3             | git+https://github.com/akursat/react-leaflet-cluster.git      |

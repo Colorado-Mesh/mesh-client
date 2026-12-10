@@ -562,7 +562,11 @@
       "insufficient-disk": "没有足够的可用磁盘空间用于堆快照。",
       "capture-failed": "堆快照失败。检查日志以了解详细信息。",
       "unavailable": "堆快照目前不可用。"
-    }
+    },
+    "meshcoreReactionWireLabel": "我们发送的反应格式",
+    "meshcoreReactionWireOfficial": "官方伴侣(@[姓名]表情符号)",
+    "meshcoreReactionWireOpen": "MeshCore 打开 (r:hash:index)",
+    "meshcoreReactionWireHint": "传入的反应始终以每种格式进行解码。不了解所选出站格式的客户端会显示原始有效载荷。"
   },
   "aria": {
     "closeDialog": "关闭对话框",
@@ -1187,6 +1191,15 @@
     "healthCheck": {
       "label": "MeshCore健康检查代码",
       "tooltip": "MeshCore健康检查的测试代码。发件人网格上的观察者报告他们中的哪一个收到了它。"
+    },
+    "contactCard": {
+      "add": "添加",
+      "added": "添加",
+      "addAria": "添加联系人 {{name}}",
+      "typeCompanion": "伴侣",
+      "typeRepeater": "重复",
+      "typeRoom": "房间",
+      "typeSensor": "传感器"
     }
   },
   "common": {
@@ -3055,7 +3068,11 @@
         "scheme": "仅允许 https:// URL。",
         "too_long": "URL 过长。",
         "unknown_inspect": "所选文件已过期。请重新选择。",
-        "zoom": "缩放级别必须是 0 到 22 的整数。"
+        "zoom": "缩放级别必须是 0 到 22 的整数。",
+        "pmtiles_invalid": "该文件不是有效的 PMTiles v3 存档文件。",
+        "pmtiles_vector": "不支持矢量图或AVIF PMTiles;使用PNG、JPEG或WebP文件。",
+        "pmtiles_unsupported_compression": "该PMTiles压缩库采用一种不受支持的压缩方法。",
+        "pmtiles_too_large": "该PMTiles压缩包过大(限64GB)。"
       },
       "heading": "存储与自定义源",
       "importConfirm": "导入",
@@ -3073,7 +3090,12 @@
       "storageAria": "按源的地图存储",
       "urlLabel": "瓦片 URL（https，含 {z} {x} {y}）",
       "urlPlaceholder": "https://tiles.example.org/{z}/{x}/{y}.png",
-      "xyzMeta": "XYZ · {{host}} · 缓存上限 {{cap}}"
+      "xyzMeta": "XYZ · {{host}} · 缓存上限 {{cap}}",
+      "importPmtiles": "参考文件存档...",
+      "importPmtilesAria": "参考 PMTiles 存档以供离线使用",
+      "pmtilesInPlaceNote": "存档被引用到位,且从未被复制或修改。",
+      "confirmPmtiles": "我确认允许使用此地图数据,上述属性正确。",
+      "confirmPmtilesAria": "确认使用此PMTiles存档的权限"
     },
     "terrainProfile": {
       "button": "洛杉矶个人资料",
@@ -3246,7 +3268,20 @@
     "layerCongestionHalosHint": "突出信道利用率高或信号信号的节点",
     "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
     "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
-    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB",
+    "placeBoundaries": {
+      "heading": "线下边界",
+      "listAria": "进口位置边界包",
+      "import": "导入边界包......",
+      "importConfirm": "导入",
+      "cancel": "取消",
+      "remove": "删除",
+      "removeAria": "移除边界包 {{name}}",
+      "imported": "导入 {{name}}。",
+      "invalid": "该文件不是有效的边界包。",
+      "features": "{{count}} 功能",
+      "note": "全球市政边界是用户提供的。包自带许可证和归因;没有边界数据与应用程序捆绑在一起。"
+    }
   },
   "meshCongestion": {
     "blockTitle": "为什么您会看到重复的流量",
@@ -10446,5 +10481,33 @@
       "label": "事件命令:自动解码接收 SANEG",
       "hint": "将解码文本自动扩展,以获取标记和可能的SANEG消息,而不是等待点击。在事件指挥站非常有用;解码的姿势会一直保持可见,直到隐藏它们为止。"
     }
+  },
+  "placeLine": {
+    "in": "在 {{place}} 中",
+    "outside": "市外限制 · {{place}}",
+    "municipality": "市镇"
+  },
+  "meshRadar": {
+    "title": "网状雷达",
+    "range": "范围",
+    "auto": "自动",
+    "noPosition": "设置你自己的位置来绘制周围的网格。",
+    "aria": "网状雷达:通过轴承和距离听到节点",
+    "listItem": "{{distance}}公里,在 {{bearing}} 学位,{{kind}}",
+    "selfUnknown": "自身节点尚未在节点列表中。"
+  },
+  "topTalkers": {
+    "title": "顶尖谈话者",
+    "show": "节目",
+    "hide": "隐藏",
+    "window": "窗口",
+    "minutes": "{{count}} 分钟",
+    "rfOnly": "仅限射频",
+    "empty": "交通量还不足。",
+    "node": "节点",
+    "packets": "包",
+    "share": "分享",
+    "repeats": "重复",
+    "hint": "仅启发式:共享和重复有效载荷可以是合法的重复、acks,也可以是一个繁忙的节点。"
   }
 }

@@ -222,7 +222,7 @@ import { registerElevationIpcHandlers } from './ipc/elevation-handlers';
 import type { EnvironmentTelemetryIpcDeps } from './ipc/environment-telemetry-handlers';
 import { registerFlasherHandlers } from './ipc/flasher-handlers';
 import { registerGattPairingIpcHandlers } from './ipc/gatt-pairing-handlers';
-import { registerGeoIpcHandlers } from './ipc/geo-handlers';
+import { registerGeoIpcHandlers } from './ipc/geo-ipc-loader';
 import { registerGpsIpcHandlers } from './ipc/gps-handlers';
 import { registerIncidentIpcHandlers } from './ipc/incident-handlers';
 import { registerLiveMapWindows } from './ipc/live-map-handlers';
@@ -2809,10 +2809,10 @@ function createWindow() {
     customMapSources = new CustomMapSourcesService(
       new CustomMapSourceStore(path.join(app.getPath('userData'), 'offline-maps')),
       () => offlineTileCache,
-      async () => {
+      async (kind: 'mbtiles' | 'pmtiles') => {
         const opts: Electron.OpenDialogOptions = {
           properties: ['openFile'],
-          filters: [{ name: 'MBTiles', extensions: ['mbtiles'] }],
+          filters: [{ name: kind === 'pmtiles' ? 'PMTiles' : 'MBTiles', extensions: [kind] }],
         };
         const result = mainWindow
           ? await dialog.showOpenDialog(mainWindow, opts)

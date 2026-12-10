@@ -87,6 +87,7 @@ import { MAP_CHIP_CLASS, MAP_CONTROL_CLASS } from './map/mapControlClasses';
 import { MapLayerRow } from './map/MapLayerControl';
 import { MeasuredRfLinksLayer } from './map/MeasuredRfLinksLayer';
 import { MeshMapShell } from './map/MeshMapShell';
+import { MeshRadarView } from './map/MeshRadarView';
 import { TakContactsLayer } from './map/takContactsLayer';
 import { WatchedNodesGlanceChrome } from './map/WatchedNodesGlanceChrome';
 import { isValidWaypointBoundingBox, WaypointEditorDialog } from './map/WaypointEditorDialog';
@@ -742,14 +743,16 @@ function MapPanel(props: MapPanelProps) {
   const { t } = useTranslation();
   const active = props.active ?? true;
   const isCurrentProtocol = props.isCurrentProtocol ?? true;
-  const [traffic, setTraffic] = useState(false);
+  const [view, setView] = useState<'overview' | 'traffic' | 'radar'>('overview');
   const [trafficVisited, setTrafficVisited] = useState(false);
+  const traffic = view === 'traffic';
+  const radar = view === 'radar';
   useEffect(
     () =>
       useMapViewportStore.subscribe((next, previous) => {
         if (isCurrentProtocol && next.pendingFocus && next.pendingFocus !== previous.pendingFocus) {
           // Existing map actions belong to the overview, whose controller consumes the focus.
-          setTraffic(false);
+          setView('overview');
         }
       }),
     [isCurrentProtocol],
@@ -773,19 +776,25 @@ function MapPanel(props: MapPanelProps) {
     >
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex gap-1" role="group" aria-label={t('liveTraffic.mapModes')}>
-          {[false, true].map((isTraffic) => (
+          {(
+            [
+              ['overview', 'liveTraffic.mapOverview'],
+              ['traffic', 'liveTraffic.title'],
+              ['radar', 'meshRadar.title'],
+            ] as const
+          ).map(([mode, labelKey]) => (
             <button
-              key={String(isTraffic)}
+              key={mode}
               type="button"
-              aria-label={t(isTraffic ? 'liveTraffic.title' : 'liveTraffic.mapOverview')}
-              aria-pressed={traffic === isTraffic}
+              aria-label={t(labelKey)}
+              aria-pressed={view === mode}
               onClick={() => {
-                setTraffic(isTraffic);
-                if (isTraffic) setTrafficVisited(true);
+                setView(mode);
+                if (mode === 'traffic') setTrafficVisited(true);
               }}
-              className={`rounded-control text-label px-3 py-1.5 font-medium ${traffic === isTraffic ? 'bg-brand-green text-app-bg' : 'bg-deep-black text-ink-300 hover:bg-ink-800'}`}
+              className={`rounded-control text-label px-3 py-1.5 font-medium ${view === mode ? 'bg-brand-green text-app-bg' : 'bg-deep-black text-ink-300 hover:bg-ink-800'}`}
             >
-              {t(isTraffic ? 'liveTraffic.title' : 'liveTraffic.mapOverview')}
+              {t(labelKey)}
             </button>
           ))}
         </div>
@@ -798,7 +807,7 @@ function MapPanel(props: MapPanelProps) {
             protocol={liveMapProtocol}
             nodes={props.nodes}
             myNodeNum={props.myNodeNum}
-            ourPosition={props.ourPosition}
+            ourPosition={props.ourPosition ?? null}
             meshcorePackets={props.meshcorePackets}
             meshtasticPackets={props.meshtasticPackets}
             meshcomPackets={props.meshcomPackets}
@@ -807,7 +816,17 @@ function MapPanel(props: MapPanelProps) {
             onWindowNodeClick={props.onLiveWindowNodeClick}
           />
         )}
-        {!traffic && <OverviewMapPanel {...props} active={active} showMapsDocs={false} />}
+        {radar ? (
+          <MeshRadarView
+            nodes={props.nodes}
+            myNodeNum={props.myNodeNum}
+            ourPosition={props.ourPosition ?? null}
+            packets={props.meshcorePackets ?? props.meshtasticPackets ?? props.meshcomPackets}
+            onNodeClick={props.onNodeClick}
+          />
+        ) : !traffic ? (
+          <OverviewMapPanel {...props} active={active} showMapsDocs={false} />
+        ) : null}
       </div>
     </div>
   );

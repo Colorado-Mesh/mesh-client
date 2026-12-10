@@ -259,6 +259,58 @@ export async function buildMainProcess(opts = {}) {
     logLevel: 'info',
   });
 
+  // PMTiles offline-map reader — keep the library and range reader out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/offline-maps/pmtiles-service.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'pmtiles-service.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+
+  // Offline place-boundary packs — SQLite + WKB + point-in-polygon, out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/geo/boundary-service.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'geo-boundary-service.js'),
+    external: [...MAIN_ESBUILD_EXTERNALS],
+    minify,
+    logLevel: 'info',
+  });
+
+  // Boundary-pack IPC (dialog/pending/import) — also outside the measured main bundle.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/geo-boundary-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'geo-boundary-handlers.js'),
+    external: [...MAIN_ESBUILD_EXTERNALS],
+    minify,
+    logLevel: 'info',
+  });
+
+  // Place lookup + boundary IPC entry — lazy-loaded by geo-ipc-loader.ts.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/geo-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'geo-handlers.js'),
+    external: [...MAIN_ESBUILD_EXTERNALS],
+    minify,
+    logLevel: 'info',
+  });
+
   // Renderer heap snapshot (CDP HeapProfiler) IPC — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,

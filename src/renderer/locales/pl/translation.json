@@ -580,7 +580,12 @@
       "insufficient-disk": "Za mało wolnego miejsca na dysku dla migawki sterty.",
       "capture-failed": "Tworzenie migawki sterty nie powiodło się. Sprawdź dziennik, aby uzyskać szczegółowe informacje.",
       "unavailable": "Zrzuty sterty są obecnie niedostępne."
-    }
+    },
+    "meshcoreReactionWireLabel": "Format reakcji, który wysyłamy",
+    "meshcoreReactionWireOfficial": "Oficjalny towarzysz (@[Name] emoji)",
+    "meshcoreReactionWireOpen": "MeshCore Otwórz (r:hash:index)",
+    "meshcoreReactionWireOne": "MeshCore Jeden (emoji + hash)",
+    "meshcoreReactionWireHint": "Reakcje przychodzące są zawsze odkodowane w każdym formacie. Klienci, którzy nie rozumieją wybranego formatu wychodzącego, pokazują ładunek surowy."
   },
   "aria": {
     "closeDialog": "Zamknij okno dialogowe",
@@ -1233,6 +1238,15 @@
     "healthCheck": {
       "label": "MeshCore Kod kontroli stanu zdrowia",
       "tooltip": "Kod testowy do kontroli zdrowia MeshCore. Obserwatorzy na siatce nadawcy zgłaszają, który z nich ją otrzymał."
+    },
+    "contactCard": {
+      "add": "Dodaj",
+      "added": "Dodano",
+      "addAria": "Dodaj kontakt {{name}}",
+      "typeCompanion": "Towaro",
+      "typeRepeater": "Repeater",
+      "typeRoom": "Pokój",
+      "typeSensor": "Czujnik"
     }
   },
   "common": {
@@ -3114,7 +3128,11 @@
         "scheme": "Dozwolone tylko URL https://.",
         "too_long": "URL za długi.",
         "unknown_inspect": "Wybrany plik wygasł. Wybierz ponownie.",
-        "zoom": "Zoom musi być liczbą całkowitą 0–22."
+        "zoom": "Zoom musi być liczbą całkowitą 0–22.",
+        "pmtiles_invalid": "Ten plik nie jest poprawnym archiwum PMTiles v3.",
+        "pmtiles_vector": "Wektor lub pliki PMTILEV AVIF nie są obsługiwane; użyj płytek PNG, JPEG lub WebP.",
+        "pmtiles_unsupported_compression": "To archiwum PMTiles wykorzystuje nieobsługiwaną metodę kompresji.",
+        "pmtiles_too_large": "To archiwum PMTiles jest zbyt duże (limit 64 GB)."
       },
       "heading": "Pamięć i źródła niestandardowe",
       "importConfirm": "Importuj",
@@ -3132,7 +3150,13 @@
       "storageAria": "Pamięć mapy według źródła",
       "urlLabel": "URL kafelków (https, z {z} {x} {y})",
       "urlPlaceholder": "https://tiles.example.org/{z}/{x}/{y}.png",
-      "xyzMeta": "XYZ · {{host}} · cache do {{cap}}"
+      "xyzMeta": "XYZ · {{host}} · cache do {{cap}}",
+      "importPmtiles": "Archiwum PMTiles...",
+      "importPmtilesAria": "Odwołaj się do archiwum PMTiles do użytku offline",
+      "pmtilesSummary": "{{format}} płytki, powiększenie {{minZoom}}–{{maxZoom}}, {{size}}. Archiwum pozostaje tam, gdzie jest; przenoszenie lub usuwanie go sprawia, że źródło jest niedostępne.",
+      "pmtilesInPlaceNote": "Archiwum jest wymienione w miejscu i nigdy nie jest kopiowane ani modyfikowane.",
+      "confirmPmtiles": "Potwierdzam, że mogę korzystać z tych danych mapy, a powyższa abrytucja jest poprawnia.",
+      "confirmPmtilesAria": "Potwierdź zgodę na korzystanie z tego archiwum PMTiles"
     },
     "terrainProfile": {
       "button": "Profil LOS",
@@ -3306,7 +3330,20 @@
     "layerCongestionHalosHint": "Podświetl węzły z sygnałami wysokiego wykorzystania kanałów lub przeciążenia",
     "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
     "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} opaski · RSSI {{rssi}} · SNR {{snr}}",
-    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB",
+    "placeBoundaries": {
+      "heading": "Granice miejsca offline",
+      "listAria": "Importowane pakiety graniczne miejsc",
+      "import": "Import pakiet granic...",
+      "importConfirm": "Import",
+      "cancel": "Anulowanie",
+      "remove": "Usuń",
+      "removeAria": "Usunąć pakiet graniczny {{name}}",
+      "imported": "Importowane {{name}}.",
+      "invalid": "Ten plik nie jest ważnym pakietem granic.",
+      "features": "{{count}} funkcje",
+      "note": "Na całym świecie granice gmin są dostarczane przez użytkowników. Pakiety noszą własną licencję i atrybucję; żadne dane graniczne nie są dołączone do aplikacji."
+    }
   },
   "meshCongestion": {
     "blockTitle": "Dlaczego widzisz zduplikowany ruch",
@@ -10600,5 +10637,36 @@
       "label": "Polecenie incydentu: auto-dekodowane otrzymane SARNEG",
       "hint": "Rozszerza dekodowany tekst automatycznie dla oznaczonych i prawdopodobnie wiadomości SARNEG zamiast czekać na dotknięcie. Przydatne w poście polecenia incydentu; odkodowane pozycje pozostają widoczne, dopóki ich nie ukryjesz."
     }
+  },
+  "placeLine": {
+    "in": "W {{place}}",
+    "outside": "Zewnętrzne limity miejskie · {{place}}",
+    "near": "Blisko {{place}} · {{distance}} km",
+    "municipality": "gmina"
+  },
+  "meshRadar": {
+    "title": "radar siatki",
+    "range": "Zakres",
+    "auto": "Auto",
+    "km": "{{count}} km",
+    "noPosition": "Ustawcie własną pozycję, aby wykreślać wokół siebie sieć.",
+    "aria": "Radar z siatki: węzły słyszalne przez łożysko i odległość",
+    "listItem": "{{distance}} km w temperaturze {{bearing}}, {{kind}}",
+    "selfUnknown": "Własny węzeł nie znajduje się jeszcze na liście węzła."
+  },
+  "topTalkers": {
+    "title": "Najlepsi mówcy",
+    "show": "Pokaż",
+    "hide": "Ukry",
+    "window": "Okno",
+    "minutes": "{{count}} min",
+    "rfOnly": "Tylko RF",
+    "empty": "Jeszcze za mało ruchu.",
+    "node": "łu",
+    "packets": "Pakiety",
+    "share": "Udostępni",
+    "repeats": "Powtarza",
+    "flooding": "powódź?",
+    "hint": "Tylko heurystyczne: współdzielenie i powtarzające się ładunki mogą być uzasadnionymi ponownymi wypłatami, ack lub zajętym węzłem."
   }
 }

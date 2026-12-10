@@ -45,6 +45,7 @@ We were inspired by features from these projects:
 - [Meshpoint](https://github.com/KMX415/meshpoint): LoRa concentrator gateway dashboard; inspired Topology Links / weak-link styling, measured RSSI hearability circles, and unplotted-node map chrome
 - [MESHTop](https://github.com/HamRadioDude/MESHTop): MeshCore desk map/messenger; inspired watched-node glance, day/night basemap, live rate chrome, who-can-hear-me overlay, Live traffic watch-from-hop, and regional Chatter feed
 - [NOTORYX / MeshMayhem SARNEG](https://meshmayhem.org/sarneg/): Field digit code (SARNEG) and SARDOT bearing/distance overlay for mesh chat; inspired NOTORYX-compatible `[SARNEG]` / `SARNEG1:` wire format and chat encode/decode UX
+- [wadamesh](https://github.com/ALLFATHER-BV/wadamesh): Touch-UI MeshCore firmware for ESP32 handhelds; inspired PMTiles offline-map archives, cross-client MeshCore reaction interop, offline place naming, the mesh radar (constellation) view, per-node traffic reporting, and contact-card chat messages
 
 ### Bundled binaries
 

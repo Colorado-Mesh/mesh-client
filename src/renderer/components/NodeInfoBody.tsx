@@ -65,6 +65,7 @@ import { PathHistoryCharts } from './charts/PathHistoryCharts';
 import { TraceSnrChart } from './charts/TraceSnrChart';
 import { EnvironmentSparklines } from './map/EnvironmentSparklines';
 import MeshCongestionAttributionBlock from './MeshCongestionAttributionBlock';
+import { PlaceLine } from './PlaceLine';
 import SnrIndicator from './SnrIndicator';
 import { CopyButton } from './ui/CopyButton';
 
@@ -653,22 +654,25 @@ function NodeLocationSection({
         return (
           <div className="border-ink-700/50 flex items-center justify-between gap-2 border-b py-2 last:border-b-0">
             <span className="text-muted shrink-0 text-sm">{label}</span>
-            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-              <span className="text-ink-300 font-mono text-xs">
-                {formatCoordPair(mapPosition.lat, mapPosition.lon, coordinateFormat)}
-              </span>
-              {onShowOnMap && (
-                <button
-                  type="button"
-                  aria-label={t('nodeDetailModal.showOnMap')}
-                  className="bg-secondary-dark border-ink-600 text-ink-200 hover:bg-ink-600 shrink-0 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors"
-                  onClick={() => {
-                    onShowOnMap(node.node_id, mapPosition.lat, mapPosition.lon);
-                  }}
-                >
-                  {t('nodeDetailModal.showOnMap')}
-                </button>
-              )}
+            <div className="flex min-w-0 flex-col items-end gap-1">
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+                <span className="text-ink-300 font-mono text-xs">
+                  {formatCoordPair(mapPosition.lat, mapPosition.lon, coordinateFormat)}
+                </span>
+                {onShowOnMap && (
+                  <button
+                    type="button"
+                    aria-label={t('nodeDetailModal.showOnMap')}
+                    className="bg-secondary-dark border-ink-600 text-ink-200 hover:bg-ink-600 shrink-0 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors"
+                    onClick={() => {
+                      onShowOnMap(node.node_id, mapPosition.lat, mapPosition.lon);
+                    }}
+                  >
+                    {t('nodeDetailModal.showOnMap')}
+                  </button>
+                )}
+              </div>
+              <PlaceLine lat={mapPosition.lat} lon={mapPosition.lon} />
             </div>
           </div>
         );

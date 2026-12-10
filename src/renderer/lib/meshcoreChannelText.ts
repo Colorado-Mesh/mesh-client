@@ -4,9 +4,11 @@ import { compareChatReceiveOrder } from './chatReceiveOrder';
 import { normalizeMeshcoreGifOutboundWire } from './meshcoreGifWire';
 import { orderMeshcoreDmsWithinSecond } from './meshcoreMessageOrder';
 import {
-  buildMeshcoreOpenReactionIncomingMessage,
-  parseMeshcoreOpenReactionWire,
-} from './meshcoreOpenReaction';
+  findMeshcoreOneReactionParent,
+  type ParsedMeshcoreReaction,
+  parseMeshcoreReactionPayload,
+} from './meshcoreOneReaction';
+import { buildMeshcoreOpenReactionIncomingMessage } from './meshcoreOpenReaction';
 import { meshcoreMessageMatchesReplyKey } from './meshcoreReplyKey';
 import {
   meshcoreChatStubNodeIdFromDisplayName,
@@ -686,6 +688,41 @@ function buildMeshcoreBracketReplyMessage(
   );
 }
 
+function buildParsedReactionIncomingMessage(
+  messages: readonly ChatMessage[],
+  base: Pick<
+    ChatMessage,
+    'sender_id' | 'sender_name' | 'channel' | 'timestamp' | 'status' | 'receivedVia' | 'to'
+  > & { meshcoreDedupeKey: string },
+  reaction: ParsedMeshcoreReaction,
+  opts: { channel: number; beforeTimestamp: number; isDm: boolean },
+): ChatMessage {
+  if (reaction.format === 'mco-v3' && reaction.hash) {
+    return buildMeshcoreOpenReactionIncomingMessage(
+      messages,
+      base,
+      { targetHash: reaction.hash, emoji: reaction.emoji },
+      opts,
+    );
+  }
+  const emojiScalar = normalizeReactionEmoji(undefined, reaction.emoji);
+  const parent =
+    reaction.format === 'mc1' ? findMeshcoreOneReactionParent(messages, reaction, opts) : undefined;
+  const replyId = parent ? (parent.packetId ?? parent.timestamp) : undefined;
+  return {
+    ...base,
+    payload: reaction.emoji,
+    ...(emojiScalar != null ? { emoji: emojiScalar } : {}),
+    ...(replyId != null ? { replyId } : {}),
+    ...(parent
+      ? {
+          replyPreviewText: truncateReplyPreviewText(parent.payload),
+          replyPreviewSender: parent.sender_name,
+        }
+      : {}),
+  };
+}
+
 export function buildMeshcoreChannelIncomingMessage(
   messages: readonly ChatMessage[],
   opts: BuildMeshcoreChannelIncomingOpts,
@@ -708,9 +745,9 @@ export function buildMeshcoreChannelIncomingMessage(
     ...rxFields,
   };
 
-  const openWire = parseMeshcoreOpenReactionWire(normalized.payload.trim());
-  if (openWire) {
-    return buildMeshcoreOpenReactionIncomingMessage(messages, base, openWire, {
+  const reaction = parseMeshcoreReactionPayload(normalized.payload.trim(), { channel: true });
+  if (reaction) {
+    return buildParsedReactionIncomingMessage(messages, base, reaction, {
       channel: opts.channel,
       beforeTimestamp: opts.timestamp,
       isDm: false,
@@ -1409,11 +1446,11 @@ export function buildMeshcoreDmIncomingMessage(
     ...rxFields,
   };
 
-  const openWire =
-    parseMeshcoreOpenReactionWire(parsed.payload.trim()) ??
-    parseMeshcoreOpenReactionWire(rawText.trim());
-  if (openWire) {
-    return buildMeshcoreOpenReactionIncomingMessage(messages, base, openWire, {
+  const reaction =
+    parseMeshcoreReactionPayload(parsed.payload.trim(), { channel: false }) ??
+    parseMeshcoreReactionPayload(rawText.trim(), { channel: false });
+  if (reaction) {
+    return buildParsedReactionIncomingMessage(messages, base, reaction, {
       channel: -1,
       beforeTimestamp: opts.timestamp,
       isDm: true,

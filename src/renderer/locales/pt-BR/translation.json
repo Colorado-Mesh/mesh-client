@@ -562,7 +562,12 @@
       "insufficient-disk": "Espaço livre em disco insuficiente para um instantâneo de heap.",
       "capture-failed": "A captura instantânea de heap falhou. Verifique o registro para obter detalhes.",
       "unavailable": "Os instantâneos de heap não estão disponíveis no momento."
-    }
+    },
+    "meshcoreReactionWireLabel": "Formato de reação que enviamos",
+    "meshcoreReactionWireOfficial": "Acompanhante oficial (@[Nome] emoji)",
+    "meshcoreReactionWireOpen": "MeshCore Aberto (r:hash:index)",
+    "meshcoreReactionWireOne": "MeshCore Um (emoji + hash)",
+    "meshcoreReactionWireHint": "As reações recebidas são sempre decodificadas em todos os formatos. Clientes que não entendem o formato de saída selecionado mostram a carga útil bruta."
   },
   "aria": {
     "closeDialog": "Fechar janela",
@@ -1187,6 +1192,14 @@
     "healthCheck": {
       "label": "MeshCore Código de verificação de integridade",
       "tooltip": "Código de teste para MeshCore Verificação de saúde. Observadores na malha do remetente relatam qual deles o recebeu."
+    },
+    "contactCard": {
+      "add": "Adicionar",
+      "added": "Adicionado",
+      "addAria": "Adicionar contato {{name}}",
+      "typeCompanion": "companheiro",
+      "typeRepeater": "repetidor",
+      "typeSensor": "Sensor"
     }
   },
   "common": {
@@ -3054,7 +3067,11 @@
         "scheme": "Somente URLs https://.",
         "too_long": "URL longa demais.",
         "unknown_inspect": "Arquivo selecionado expirou. Escolha novamente.",
-        "zoom": "Zoom deve ser inteiro de 0 a 22."
+        "zoom": "Zoom deve ser inteiro de 0 a 22.",
+        "pmtiles_invalid": "Esse arquivo não é um arquivo PMTiles v3 válido.",
+        "pmtiles_vector": "Vector ou AVIF PMTiles não são suportados; use peças PNG, JPEG ou WebP.",
+        "pmtiles_unsupported_compression": "Esse arquivo PMTiles usa um método de compressão não suportado.",
+        "pmtiles_too_large": "Esse arquivo do PMTiles é muito grande (limite de 64 GB)."
       },
       "heading": "Armazenamento e fontes personalizadas",
       "importConfirm": "Importar",
@@ -3072,7 +3089,13 @@
       "storageAria": "Armazenamento de mapa por fonte",
       "urlLabel": "URL de tiles (https, com {z} {x} {y})",
       "urlPlaceholder": "https://tiles.example.org/{z}/{x}/{y}.png",
-      "xyzMeta": "XYZ · {{host}} · cache limitado a {{cap}}"
+      "xyzMeta": "XYZ · {{host}} · cache limitado a {{cap}}",
+      "importPmtiles": "Referência PMTiles arquivo...",
+      "importPmtilesAria": "Consulte um arquivo PMTiles para uso offline",
+      "pmtilesSummary": "{{format}} blocos, zoom {{minZoom}}–{{maxZoom}}, {{size}}. O arquivo permanece onde está; movê-lo ou excluí-lo torna a fonte indisponível.",
+      "pmtilesInPlaceNote": "O arquivo é referenciado no lugar e nunca é copiado ou modificado.",
+      "confirmPmtiles": "Confirmo que estou autorizado a usar esses dados de mapa e a atribuição acima está correta.",
+      "confirmPmtilesAria": "Confirme a permissão para usar este arquivo PMTiles"
     },
     "terrainProfile": {
       "button": "Perfil LOS",
@@ -3246,7 +3269,20 @@
     "layerCongestionHalosHint": "Destaque nós com alta utilização de canais ou sinais de congestionamento",
     "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
     "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
-    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB",
+    "placeBoundaries": {
+      "heading": "Limitados de lugar offline",
+      "listAria": "Pacotes de limites de lugar importado",
+      "import": "Pacote de limites de importação...",
+      "importConfirm": "Importação",
+      "cancel": "Cancelar",
+      "remove": "Remover",
+      "removeAria": "Remover pacote de limites {{name}}",
+      "imported": "Importado {{name}}.",
+      "invalid": "Esse arquivo não é um pacote de limites válido.",
+      "features": "{{count}} características",
+      "note": "Os limites municipais mundiais são fornecidos pelo usuário. Os pacotes carregam sua própria licença e atribuição; nenhum dado de limite é empacotado com o aplicativo."
+    }
   },
   "meshCongestion": {
     "blockTitle": "Por que você está vendo tráfego duplicado",
@@ -10445,5 +10481,36 @@
       "label": "Comando de Incidentes: auto-decode recebido SARNEG",
       "hint": "Expande o texto decodificado automaticamente para mensagens SARNEG marcadas e prováveis em vez de esperar por um toque. Útil em um posto de comando de incidente; posições decodificadas permanecem visíveis até que você as esconda."
     }
+  },
+  "placeLine": {
+    "in": "Em {{place}}",
+    "outside": "Limites municipais externos · {{place}}",
+    "near": "Perto de {{place}} · {{distance}} km",
+    "municipality": "município"
+  },
+  "meshRadar": {
+    "title": "radar de malha",
+    "range": "Alcance",
+    "auto": "Auto",
+    "km": "{{count}} km",
+    "noPosition": "Prepare sua própria posição para traçar a malha ao seu redor.",
+    "aria": "Radar de malha: nós ouvidos por rolamento e distância",
+    "listItem": "{{distance}} km em {{bearing}} graus, {{kind}}",
+    "selfUnknown": "O próprio nó ainda não está na lista de nós.",
+    "hops": "{{count}}s hops"
+  },
+  "topTalkers": {
+    "title": "Principais falantes",
+    "show": "Show",
+    "hide": "Esconder",
+    "window": "Janela",
+    "minutes": "{{count}} min",
+    "rfOnly": "RF apenas",
+    "empty": "Ainda não há tráfego suficiente.",
+    "node": "Node",
+    "packets": "Pacotes",
+    "share": "Partilha",
+    "repeats": "Repetidas",
+    "hint": "Apenas heurística: cargas úteis compartilhadas e repetidas podem ser novatos legítimos, acks ou um nó ocupado."
   }
 }

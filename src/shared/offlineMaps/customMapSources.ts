@@ -8,18 +8,19 @@
 
 import { isGlobalIpLiteral } from '../ipLiteral';
 
-export type CustomMapSourceKind = 'xyz' | 'mbtiles';
+export type CustomMapSourceKind = 'xyz' | 'mbtiles' | 'pmtiles';
 
-/** `xyz-<12 hex>` / `mbtiles-<12 hex>`; valid as a URL hostname and safe as a directory name. */
-export type CustomMapSourceId = `xyz-${string}` | `mbtiles-${string}`;
+/** `xyz-<12 hex>` / `mbtiles-<12 hex>` / `pmtiles-<12 hex>`; valid as a URL hostname and safe as a directory name. */
+export type CustomMapSourceId = `xyz-${string}` | `mbtiles-${string}` | `pmtiles-${string}`;
 
-const CUSTOM_SOURCE_ID_RE = /^(xyz|mbtiles)-[a-f0-9]{12}$/;
+const CUSTOM_SOURCE_ID_RE = /^(xyz|mbtiles|pmtiles)-[a-f0-9]{12}$/;
 
 export function isCustomMapSourceId(value: unknown): value is CustomMapSourceId {
   return typeof value === 'string' && CUSTOM_SOURCE_ID_RE.test(value);
 }
 
 export function customMapSourceKind(id: CustomMapSourceId): CustomMapSourceKind {
+  if (id.startsWith('pmtiles-')) return 'pmtiles';
   return id.startsWith('mbtiles-') ? 'mbtiles' : 'xyz';
 }
 
@@ -39,6 +40,25 @@ export interface CustomMapSourceInfo {
   minZoom?: number;
   /** MBTiles only: size of the imported package on disk. */
   fileBytes?: number;
+  /** PMTiles only: archive bounds (WGS84) used to fit the map when selected. */
+  bounds?: CustomMapSourceBounds;
+  /** PMTiles only: archive centre and default zoom. */
+  center?: CustomMapSourceCenter;
+  /** Package sources only: the registered file could not be opened on the last check. */
+  unavailable?: boolean;
+}
+
+export interface CustomMapSourceBounds {
+  north: number;
+  south: number;
+  east: number;
+  west: number;
+}
+
+export interface CustomMapSourceCenter {
+  lat: number;
+  lon: number;
+  zoom: number;
 }
 
 export type CustomMapSourceErrorCode =
@@ -52,6 +72,10 @@ export type CustomMapSourceErrorCode =
   | 'mbtiles_invalid'
   | 'mbtiles_vector'
   | 'mbtiles_too_large'
+  | 'pmtiles_invalid'
+  | 'pmtiles_vector'
+  | 'pmtiles_unsupported_compression'
+  | 'pmtiles_too_large'
   | 'io';
 
 export type CustomMapSourceResult =
@@ -67,6 +91,22 @@ export type MbtilesPickResult =
       minZoom: number;
       maxZoom: number;
       fileBytes: number;
+    }
+  | { ok: false; code: 'cancelled' | CustomMapSourceErrorCode };
+
+/** PMTiles preview returned by `pickPmtiles`; the archive stays where the user selected it. */
+export type PmtilesPickResult =
+  | {
+      ok: true;
+      inspectId: string;
+      name: string;
+      attribution: string;
+      format: 'png' | 'jpg' | 'webp';
+      minZoom: number;
+      maxZoom: number;
+      fileBytes: number;
+      bounds?: CustomMapSourceBounds;
+      center?: CustomMapSourceCenter;
     }
   | { ok: false; code: 'cancelled' | CustomMapSourceErrorCode };
 
@@ -86,6 +126,13 @@ export interface ImportMbtilesRequest {
   confirmed: boolean;
 }
 
+export interface ImportPmtilesRequest {
+  inspectId: string;
+  name: string;
+  attribution: string;
+  confirmed: boolean;
+}
+
 export const CUSTOM_MAP_SOURCES_MAX = 16;
 export const CUSTOM_SOURCE_NAME_MAX = 60;
 export const CUSTOM_SOURCE_ATTRIBUTION_MAX = 200;
@@ -97,6 +144,12 @@ export const CUSTOM_SOURCE_CACHE_MAX_BYTES = 256 * 1024 * 1024;
 export const CUSTOM_TILE_MAX_BYTES = 2 * 1024 * 1024;
 /** Largest MBTiles package that can be imported (copied into userData). */
 export const MBTILES_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+/** Largest PMTiles archive accepted (referenced in place, never copied). */
+export const PMTILES_MAX_BYTES = 64 * 1024 * 1024 * 1024;
+/** Largest single range read from a PMTiles archive (header, directory, or leaf). */
+export const PMTILES_READ_MAX_BYTES = 16 * 1024 * 1024;
+/** Largest decompressed PMTiles directory or tile body. */
+export const PMTILES_DECOMPRESS_MAX_BYTES = 64 * 1024 * 1024;
 
 // ── Text sanitizing ──────────────────────────────────────────────────────────
 

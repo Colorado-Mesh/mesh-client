@@ -1,0 +1,113 @@
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import {
+  buildTopTalkers,
+  TOP_TALKER_WINDOWS_MIN,
+  type TopTalkerVariant,
+  type TopTalkerWindowMin,
+} from '@/renderer/lib/traffic/topTalkers';
+
+export interface TopTalkersCardProps {
+  variant: TopTalkerVariant;
+  packets: Parameters<typeof buildTopTalkers>[1];
+  getNodeLabel: (key: string) => string;
+}
+
+/** Collapsible windowed per-node traffic ranking used above the raw packet log. */
+export function TopTalkersCard({ variant, packets, getNodeLabel }: TopTalkersCardProps) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [windowMin, setWindowMin] = useState<TopTalkerWindowMin>(15);
+  const [rfOnly, setRfOnly] = useState(true);
+
+  const rows = useMemo(
+    () => buildTopTalkers(variant, packets, { windowMin, rfOnly, labelFor: getNodeLabel }),
+    [variant, packets, windowMin, rfOnly, getNodeLabel],
+  );
+
+  return (
+    <div className="border-ink-700 bg-ink-900/40 mb-2 shrink-0 rounded border">
+      <button
+        type="button"
+        className="text-ink-200 hover:bg-ink-800/60 flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-medium"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen((value) => !value);
+        }}
+      >
+        <span>{t('topTalkers.title')}</span>
+        <span className="text-ink-400 text-2xs">
+          {open ? t('topTalkers.hide') : t('topTalkers.show')}
+        </span>
+      </button>
+      {open ? (
+        <div className="border-ink-700/80 space-y-2 border-t px-3 py-2">
+          <div className="text-2xs flex flex-wrap items-center gap-2">
+            <label className="text-ink-400 flex items-center gap-1">
+              {t('topTalkers.window')}
+              <select
+                className="border-ink-600 bg-deep-black text-ink-200 rounded border px-1 py-0.5"
+                value={windowMin}
+                onChange={(e) => {
+                  setWindowMin(Number(e.target.value) as TopTalkerWindowMin);
+                }}
+              >
+                {TOP_TALKER_WINDOWS_MIN.map((value) => (
+                  <option key={value} value={value}>
+                    {t('topTalkers.minutes', { count: value })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-ink-400 flex items-center gap-1">
+              <input
+                type="checkbox"
+                className="accent-brand-green"
+                checked={rfOnly}
+                onChange={(e) => {
+                  setRfOnly(e.target.checked);
+                }}
+              />
+              {t('topTalkers.rfOnly')}
+            </label>
+          </div>
+          {rows.length === 0 ? (
+            <p className="text-ink-400 text-2xs">{t('topTalkers.empty')}</p>
+          ) : (
+            <table className="text-2xs w-full table-fixed text-left">
+              <thead className="text-ink-400">
+                <tr>
+                  <th className="w-1/2 py-0.5 font-medium">{t('topTalkers.node')}</th>
+                  <th className="py-0.5 text-right font-medium">{t('topTalkers.packets')}</th>
+                  <th className="py-0.5 text-right font-medium">{t('topTalkers.share')}</th>
+                  <th className="py-0.5 text-right font-medium">{t('topTalkers.repeats')}</th>
+                </tr>
+              </thead>
+              <tbody className="text-ink-200">
+                {rows.slice(0, 8).map((row) => (
+                  <tr key={row.key} className={row.floodLikely ? 'text-orange-200' : undefined}>
+                    <td className="truncate py-0.5" title={row.label}>
+                      {row.label}
+                      {row.floodLikely ? (
+                        <span className="ml-1 rounded bg-orange-900/60 px-1 text-orange-100">
+                          {t('topTalkers.flooding')}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="py-0.5 text-right tabular-nums">{row.packets}</td>
+                    <td className="py-0.5 text-right tabular-nums">
+                      {Math.round(row.share * 100)}%
+                    </td>
+                    <td className="py-0.5 text-right tabular-nums">{row.repeats}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="text-muted text-2xs">{t('topTalkers.hint')}</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}

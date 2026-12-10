@@ -100,6 +100,7 @@ import { useMeshcoreTelemetryPush } from '../hooks/meshcore/useMeshcoreTelemetry
 import { openMeshCoreTransport } from '../hooks/openMeshCoreTransport';
 import {
   getAppSettingsRaw,
+  getMeshcoreReactionWire,
   isMeshcoreOpenWireCompatEnabled,
   mergeAppSetting,
   mergeAppSettingsPartial,
@@ -352,6 +353,7 @@ import {
 import { trimMeshcoreChatMessages } from '../lib/meshcoreMessageMemoryWindow';
 import { exportAndPersistMeshcoreMqttIdentity } from '../lib/meshcoreMqttIdentityExport';
 import { mergeMeshcoreNeighborPage } from '../lib/meshcoreNeighborPageMerge';
+import { buildMeshcoreOneReactionWire } from '../lib/meshcoreOneReaction';
 import { buildMeshcoreOpenReactionWire } from '../lib/meshcoreOpenReaction';
 import {
   type MeshcoreOwnerInfoEntry,
@@ -11146,13 +11148,20 @@ export function useMeshcoreRuntime() {
       }
       const targetName = reactedTo.sender_name || 'Unknown';
       const replyKey = reactedTo.packetId ?? reactedTo.timestamp;
-      const openWireCompat = isMeshcoreOpenWireCompatEnabled();
+      const reactionWire = getMeshcoreReactionWire();
       const isDm = reactedTo.to != null;
-      const openReactionWire = openWireCompat
-        ? buildMeshcoreOpenReactionWire(reactedTo, parsed.glyph, { isDm })
-        : null;
+      const openReactionWire =
+        reactionWire === 'meshcore-open'
+          ? buildMeshcoreOpenReactionWire(reactedTo, parsed.glyph, { isDm })
+          : null;
+      const oneReactionWire =
+        reactionWire === 'meshcore-one'
+          ? buildMeshcoreOneReactionWire(reactedTo, parsed.glyph, { isDm })
+          : null;
       const tapbackText =
-        openReactionWire ?? buildMeshcoreOutboundTapbackWire(targetName, parsed.glyph);
+        oneReactionWire ??
+        openReactionWire ??
+        buildMeshcoreOutboundTapbackWire(targetName, parsed.glyph);
       const me = myNodeNumRef.current;
 
       const publishTapback = (tapbackMsg: ChatMessage) => {

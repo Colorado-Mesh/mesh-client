@@ -195,6 +195,7 @@
     "motion": "^15.0.2",
     "mqtt": "^5.17.0",
     "node-forge": "^1.4.3",
+    "pmtiles": "^4.5.0",
     "qr": "^0.7.2",
     "react-i18next": "^18.0.3",
     "react-leaflet-cluster": "^4.1.3",

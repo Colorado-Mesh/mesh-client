@@ -1,0 +1,126 @@
+import type { MeshNode } from '@/renderer/lib/types';
+
+const EARTH_RADIUS_KM = 6371.0088;
+
+export function distanceKm(fromLat: number, fromLon: number, toLat: number, toLon: number): number {
+  const dLat = ((toLat - fromLat) * Math.PI) / 180;
+  const dLon = ((toLon - fromLon) * Math.PI) / 180;
+  const lat1 = (fromLat * Math.PI) / 180;
+  const lat2 = (toLat * Math.PI) / 180;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+/** Initial great-circle bearing in degrees, 0 = true north, clockwise. */
+export function initialBearingDeg(
+  fromLat: number,
+  fromLon: number,
+  toLat: number,
+  toLon: number,
+): number {
+  const lat1 = (fromLat * Math.PI) / 180;
+  const lat2 = (toLat * Math.PI) / 180;
+  const dLon = ((toLon - fromLon) * Math.PI) / 180;
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+export type RadarNodeKind = 'companion' | 'repeater' | 'room' | 'sensor';
+
+export interface RadarNode {
+  id: number;
+  name: string;
+  kind: RadarNodeKind;
+  bearing: number;
+  distanceKm: number;
+  /** 0 (centre) … 1 (outer ring), clamped. */
+  radius: number;
+  /** True when the node is farther than the selected range. */
+  clamped: boolean;
+  level: 0 | 1 | 2 | 3;
+  hops?: number;
+  snr?: number;
+}
+
+export interface RadarNodeOptions {
+  rangeKm: number;
+  maxNodes: number;
+  nowMs?: number;
+}
+
+function kindFor(node: MeshNode): RadarNodeKind {
+  const model = node.hw_model.toLowerCase();
+  if (model.includes('repeater')) return 'repeater';
+  if (model.includes('room')) return 'room';
+  if (model.includes('sensor')) return 'sensor';
+  return 'companion';
+}
+
+/** Recency band: 3 = <10 min, 2 = <1 h, 1 = <6 h, 0 = older/unknown. */
+function levelFor(lastHeard: number, nowSec: number): 0 | 1 | 2 | 3 {
+  if (!Number.isFinite(lastHeard) || lastHeard <= 0) return 0;
+  const age = Math.max(0, nowSec - lastHeard);
+  if (age < 600) return 3;
+  if (age < 3600) return 2;
+  if (age < 6 * 3600) return 1;
+  return 0;
+}
+
+export function buildRadarNodes(
+  nodes: Iterable<MeshNode>,
+  center: { lat: number; lon: number },
+  options: RadarNodeOptions,
+): RadarNode[] {
+  const nowSec = Math.floor((options.nowMs ?? Date.now()) / 1000);
+  const range = Math.max(0.1, options.rangeKm);
+  const out: RadarNode[] = [];
+  for (const node of nodes) {
+    if (node.latitude == null || node.longitude == null) continue;
+    if (node.latitude === 0 && node.longitude === 0) continue;
+    const km = distanceKm(center.lat, center.lon, node.latitude, node.longitude);
+    const clamped = km > range;
+    out.push({
+      id: node.node_id,
+      name: node.long_name || node.short_name || `!${node.node_id.toString(16)}`,
+      kind: kindFor(node),
+      bearing: initialBearingDeg(center.lat, center.lon, node.latitude, node.longitude),
+      distanceKm: km,
+      radius: Math.min(0.98, km / range),
+      clamped,
+      level: levelFor(node.last_heard, nowSec),
+      ...(typeof node.hops_away === 'number' ? { hops: node.hops_away } : {}),
+      ...(typeof node.snr === 'number' ? { snr: node.snr } : {}),
+    });
+  }
+  out.sort((a, b) => a.distanceKm - b.distanceKm);
+  return out.slice(0, Math.max(1, options.maxNodes));
+}
+
+/** Convert a radar node to canvas coordinates; bearing 0 is up. */
+export function radarPoint(
+  node: RadarNode,
+  cx: number,
+  cy: number,
+  radiusPx: number,
+): {
+  x: number;
+  y: number;
+} {
+  const angle = ((node.bearing - 90) * Math.PI) / 180;
+  return {
+    x: cx + Math.cos(angle) * node.radius * radiusPx,
+    y: cy + Math.sin(angle) * node.radius * radiusPx,
+  };
+}
+
+export const RADAR_RANGES_KM = [5, 20, 50] as const;
+
+/** Pick a round range that contains most nodes, or a fixed user range. */
+export function autoRangeKm(nodes: Iterable<{ distanceKm: number }>, fallback = 20): number {
+  let max = 0;
+  for (const node of nodes) max = Math.max(max, node.distanceKm);
+  if (!Number.isFinite(max) || max <= 0) return fallback;
+  const targets = [5, 10, 20, 50, 100, 200, 500];
+  return targets.find((value) => value >= max) ?? 500;
+}

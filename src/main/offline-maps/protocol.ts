@@ -76,6 +76,7 @@ async function readBoundedResponseBody(
 export interface CustomTileSources {
   get: (id: string) => Promise<CustomMapSourceRecord | null>;
   readMbtilesTile: (id: string, z: number, x: number, y: number) => Promise<Buffer | null>;
+  readPmtilesTile: (id: string, z: number, x: number, y: number) => Promise<Buffer | null>;
 }
 
 export interface MeshTilesProtocolDeps {
@@ -207,6 +208,20 @@ export function createMeshTilesProtocolHandler(
       } catch (e: unknown) {
         console.warn(
           'mcL0270 [mesh-tiles] mbtiles read failed:',
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+        );
+        return emptyResponse(404);
+      }
+    }
+
+    if (customMapSourceKind(record.id) === 'pmtiles') {
+      try {
+        const tile = await sources.readPmtilesTile(id, coords.z, coords.x, coords.y);
+        const mime = tile ? sniffRasterTileMime(tile) : null;
+        return tile && mime ? pngResponse(tile, 200, mime) : emptyResponse(404);
+      } catch (e: unknown) {
+        console.warn(
+          'mcL1603 [mesh-tiles] pmtiles read failed:',
           sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
         );
         return emptyResponse(404);

@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+
+import type { MeshNode } from '@/renderer/lib/types';
+
+import { autoRangeKm, buildRadarNodes, distanceKm, initialBearingDeg } from './geometry';
+
+function node(overrides: Partial<MeshNode>): MeshNode {
+  return {
+    node_id: 1,
+    long_name: 'Node',
+    short_name: 'ND',
+    hw_model: 'Unknown',
+    battery: 50,
+    snr: 1,
+    rssi: -100,
+    last_heard: Math.floor(Date.now() / 1000),
+    latitude: 0,
+    longitude: 0,
+    favorited: false,
+    ...overrides,
+  };
+}
+
+describe('mesh radar geometry', () => {
+  it('computes cardinal bearings', () => {
+    expect(initialBearingDeg(0, 0, 1, 0)).toBeCloseTo(0, 3);
+    expect(initialBearingDeg(0, 0, 0, 1)).toBeCloseTo(90, 3);
+    expect(initialBearingDeg(0, 0, -1, 0)).toBeCloseTo(180, 3);
+    expect(initialBearingDeg(0, 0, 0, -1)).toBeCloseTo(270, 3);
+  });
+
+  it('measures distance and clamps to the selected range', () => {
+    expect(distanceKm(0, 0, 0, 1)).toBeCloseTo(111.2, 0);
+    const nodes = buildRadarNodes(
+      [
+        node({ node_id: 1, latitude: 0.05, longitude: 0, hw_model: 'Repeater' }),
+        node({ node_id: 2, latitude: 2, longitude: 0 }),
+        node({ node_id: 3, latitude: 0, longitude: 0 }),
+        node({ node_id: 4, latitude: null, longitude: null }),
+      ],
+      { lat: 0, lon: 0 },
+      { rangeKm: 20, maxNodes: 10 },
+    );
+    expect(nodes).toHaveLength(2);
+    expect(nodes[0]?.id).toBe(1);
+    expect(nodes[0]?.kind).toBe('repeater');
+    expect(nodes[1]?.clamped).toBe(true);
+    expect(nodes[1]?.radius).toBeLessThanOrEqual(0.98);
+  });
+
+  it('bands recency and caps the node list', () => {
+    const now = Date.now();
+    const nodes = buildRadarNodes(
+      Array.from({ length: 5 }, (_, index) =>
+        node({
+          node_id: index + 1,
+          latitude: 0.01 * (index + 1),
+          last_heard: Math.floor(now / 1000) - index * 7200,
+        }),
+      ),
+      { lat: 0, lon: 0 },
+      { rangeKm: 50, maxNodes: 3, nowMs: now },
+    );
+    expect(nodes).toHaveLength(3);
+    expect(nodes[0]?.level).toBe(3);
+    expect(nodes[2]?.level).toBe(1);
+  });
+
+  it('chooses a round auto range', () => {
+    expect(autoRangeKm([{ distanceKm: 3 }, { distanceKm: 18 }])).toBe(20);
+    expect(autoRangeKm([{ distanceKm: 130 }])).toBe(200);
+    expect(autoRangeKm([])).toBe(20);
+  });
+});

@@ -1125,6 +1125,9 @@ describe('Reticulum sidecar IPC handlers (source contract)', () => {
     // window opens, with the shared sender check passed in (its data-reset fence lives in index.js).
     expect(INDEX_SOURCE).toContain('beacon-handlers.js');
     expect(INDEX_SOURCE).not.toContain("from './ipc/beacon-handlers'");
+    // PMTiles and world-wide boundary packs are lazy sibling entries, never static index imports.
+    expect(INDEX_SOURCE).not.toContain("from './offline-maps/pmtiles-service'");
+    expect(INDEX_SOURCE).not.toContain("from './geo/boundary-service'");
     expect(INDEX_SOURCE).toContain("'mcL1549 [main] beacon IPC registration failed:'");
     expect(INDEX_SOURCE).toMatch(
       /registerBeaconIpcHandlers\(\{\s*ipcMain,\s*assertIpcSender\s*\}\)/,

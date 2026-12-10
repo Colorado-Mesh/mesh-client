@@ -16,6 +16,7 @@ import {
   CUSTOM_SOURCE_NAME_MAX,
   type CustomMapSourceErrorCode,
   type MbtilesPickResult,
+  type PmtilesPickResult,
   validateXyzTemplate,
 } from '@/shared/offlineMaps/customMapSources';
 
@@ -81,6 +82,14 @@ function customSourceErrorText(
       return t('mapPanel.customSources.errors.mbtiles_vector');
     case 'mbtiles_too_large':
       return t('mapPanel.customSources.errors.mbtiles_too_large');
+    case 'pmtiles_invalid':
+      return t('mapPanel.customSources.errors.pmtiles_invalid');
+    case 'pmtiles_vector':
+      return t('mapPanel.customSources.errors.pmtiles_vector');
+    case 'pmtiles_unsupported_compression':
+      return t('mapPanel.customSources.errors.pmtiles_unsupported_compression');
+    case 'pmtiles_too_large':
+      return t('mapPanel.customSources.errors.pmtiles_too_large');
     case 'io':
       return t('mapPanel.customSources.errors.io');
     case 'cancelled':
@@ -89,6 +98,7 @@ function customSourceErrorText(
 }
 
 type MbtilesPreview = Extract<MbtilesPickResult, { ok: true }>;
+type PmtilesPreview = Extract<PmtilesPickResult, { ok: true }>;
 
 const BUTTON_CLASS =
   'bg-secondary-dark border-ink-600 text-ink-200 hover:border-ink-500 w-full rounded border px-2 py-1 text-xs transition-colors disabled:opacity-50';
@@ -115,6 +125,7 @@ export function CustomMapSourcesSection() {
   const [maxZoom, setMaxZoom] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [mbtiles, setMbtiles] = useState<MbtilesPreview | null>(null);
+  const [pmtiles, setPmtiles] = useState<PmtilesPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -247,6 +258,57 @@ export function CustomMapSourcesSection() {
     }
   };
 
+  const pickPmtiles = async () => {
+    setBusy(true);
+    setMessage(null);
+    setConfirmed(false);
+    try {
+      const res = await window.electronAPI.offlineMaps.custom.pickPmtiles();
+      if (res.ok) {
+        setPmtiles(res);
+        setName(res.name);
+        setAttribution(res.attribution);
+      } else if (res.code !== 'cancelled') {
+        setMessage(errorText(res.code));
+      }
+    } catch (e: unknown) {
+      console.debug('[CustomMapSources] pmtiles pick failed ' + errLikeToLogString(e));
+      setMessage(errorText('io'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const importPmtiles = async () => {
+    if (!pmtiles || !confirmed || name.trim() === '' || attribution.trim() === '') return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await window.electronAPI.offlineMaps.custom.importPmtiles({
+        inspectId: pmtiles.inspectId,
+        name,
+        attribution,
+        confirmed,
+      });
+      if (res.ok) {
+        await refreshCustom();
+        setBasemapId(res.source.id);
+        setMessage(t('mapPanel.customSources.imported', { name: res.source.name }));
+        setPmtiles(null);
+        setName('');
+        setAttribution('');
+        setConfirmed(false);
+      } else {
+        setMessage(errorText(res.code));
+      }
+    } catch (e: unknown) {
+      console.debug('[CustomMapSources] pmtiles import failed ' + errLikeToLogString(e));
+      setMessage(errorText('io'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const clearSource = async (id: MapSourceId) => {
     try {
       await window.electronAPI.offlineMaps.clear(id);
@@ -349,7 +411,81 @@ export function CustomMapSourcesSection() {
         ))}
       </ul>
 
-      {mbtiles ? (
+      {pmtiles ? (
+        <div className="text-2xs text-ink-300 space-y-1">
+          <p>
+            {t('mapPanel.customSources.pmtilesSummary', {
+              format: pmtiles.format.toUpperCase(),
+              minZoom: pmtiles.minZoom,
+              maxZoom: pmtiles.maxZoom,
+              size: formatBytes(pmtiles.fileBytes),
+            })}
+          </p>
+          <p>{t('mapPanel.customSources.pmtilesInPlaceNote')}</p>
+          <label className="block" htmlFor={`${idBase}-pmtiles-name`}>
+            {t('mapPanel.customSources.nameLabel')}
+          </label>
+          <input
+            id={`${idBase}-pmtiles-name`}
+            type="text"
+            maxLength={CUSTOM_SOURCE_NAME_MAX}
+            className={`${INPUT_BOX_SM_CLASS} w-full`}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+            }}
+          />
+          <label className="block" htmlFor={`${idBase}-pmtiles-attribution`}>
+            {t('mapPanel.customSources.attributionLabel')}
+          </label>
+          <input
+            id={`${idBase}-pmtiles-attribution`}
+            type="text"
+            maxLength={CUSTOM_SOURCE_ATTRIBUTION_MAX}
+            className={`${INPUT_BOX_SM_CLASS} w-full`}
+            value={attribution}
+            onChange={(e) => {
+              setAttribution(e.target.value);
+            }}
+          />
+          <label className="flex items-start gap-1.5">
+            <input
+              type="checkbox"
+              className={CHECKBOX_CLASS}
+              checked={confirmed}
+              aria-label={t('mapPanel.customSources.confirmPmtilesAria')}
+              onChange={(e) => {
+                setConfirmed(e.target.checked);
+              }}
+            />
+            <span>{t('mapPanel.customSources.confirmPmtiles')}</span>
+          </label>
+          <div className="flex gap-1">
+            <button
+              type="button"
+              className="flex-1 rounded border border-green-700 bg-green-950/50 px-1 py-0.5 text-green-200 disabled:opacity-50"
+              aria-label={t('mapPanel.customSources.importConfirmAria')}
+              disabled={busy || !confirmed || name.trim() === '' || attribution.trim() === ''}
+              onClick={() => {
+                void importPmtiles();
+              }}
+            >
+              {t('mapPanel.customSources.importConfirm')}
+            </button>
+            <button
+              type="button"
+              className="border-ink-600 flex-1 rounded border px-1 py-0.5"
+              aria-label={t('mapPanel.customSources.cancelAria')}
+              onClick={() => {
+                setPmtiles(null);
+                setConfirmed(false);
+              }}
+            >
+              {t('mapPanel.customSources.cancel')}
+            </button>
+          </div>
+        </div>
+      ) : mbtiles ? (
         <div className="text-2xs text-ink-300 space-y-1">
           <p>
             {t('mapPanel.customSources.mbtilesSummary', {
@@ -549,6 +685,17 @@ export function CustomMapSourcesSection() {
             }}
           >
             {t('mapPanel.customSources.importMbtiles')}
+          </button>
+          <button
+            type="button"
+            className={BUTTON_CLASS}
+            aria-label={t('mapPanel.customSources.importPmtilesAria')}
+            disabled={busy}
+            onClick={() => {
+              void pickPmtiles();
+            }}
+          >
+            {t('mapPanel.customSources.importPmtiles')}
           </button>
           <p className="text-2xs text-ink-400">{t('mapPanel.customSources.policyNote')}</p>
         </div>

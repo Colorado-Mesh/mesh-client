@@ -154,6 +154,10 @@ export interface ProtocolCapabilities {
   hasCryptoOperations: boolean;
   /** Whether the raw RF packet log viewer is available (MeshCore LOG_RX_DATA) */
   hasRawPacketLog: boolean;
+  /** Whether chat messages may contain `<key:type:name>` contact cards (official MeshCore app). */
+  hasContactTupleCards: boolean;
+  /** Whether the mesh radar view can plot positioned RF senders (Reticulum has no positioned senders). */
+  hasMeshRadar: boolean;
   /** Node list tab label uses "Contacts" instead of "Nodes" */
   nodeListTabUsesContactsLabel: boolean;
   /** Node list tab label uses "Peers" instead of "Nodes" (Reticulum) */
@@ -256,6 +260,8 @@ export type SenderBlocklistKind = 'lora-node' | 'reticulum-lxmf' | 'none';
 
 export const MESHTASTIC_CAPABILITIES: ProtocolCapabilities = {
   protocol: 'meshtastic',
+  hasContactTupleCards: false,
+  hasMeshRadar: true,
   senderBlocklist: 'lora-node',
   hasTapbackReactions: true,
   composerMaxChunks: 9,
@@ -351,6 +357,8 @@ export const MESHTASTIC_CAPABILITIES: ProtocolCapabilities = {
 
 export const MESHCORE_CAPABILITIES: ProtocolCapabilities = {
   protocol: 'meshcore',
+  hasContactTupleCards: true,
+  hasMeshRadar: true,
   senderBlocklist: 'lora-node',
   hasTapbackReactions: true,
   composerMaxChunks: 1,
@@ -453,6 +461,8 @@ export const MESHCORE_CAPABILITIES: ProtocolCapabilities = {
  */
 export const MESHCOM_CAPABILITIES: ProtocolCapabilities = {
   protocol: 'meshcom',
+  hasContactTupleCards: false,
+  hasMeshRadar: true,
   senderBlocklist: 'lora-node',
   hasTapbackReactions: false,
   // App-level `[i/N]` splits (same as Meshtastic/Reticulum). MeshCore stays at 1 —
@@ -556,6 +566,8 @@ export const MESHCOM_CAPABILITIES: ProtocolCapabilities = {
 
 export const RETICULUM_CAPABILITIES: ProtocolCapabilities = {
   protocol: 'reticulum',
+  hasContactTupleCards: false,
+  hasMeshRadar: false,
   senderBlocklist: 'reticulum-lxmf',
   hasTapbackReactions: true,
   composerMaxChunks: 9,

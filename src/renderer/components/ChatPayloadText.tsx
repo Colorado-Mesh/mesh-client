@@ -11,6 +11,7 @@ import {
   RncpControlChip,
   SignalReportChip,
 } from '@/renderer/components/chat/ChatStructuredPayloads';
+import { ContactTupleCard } from '@/renderer/components/chat/ContactTupleCard';
 import { buildStaticTileUrl, parseLocationMessage } from '@/renderer/lib/chatLocationUtils';
 import { parseChatMarkdown, renderChatMarkdownNodes } from '@/renderer/lib/chatMarkdown';
 import { isSafeChatUrl, parseChatMentionSegments } from '@/renderer/lib/chatMentionSegments';
@@ -30,6 +31,11 @@ import {
 import { stripSarnegTag } from '@/renderer/lib/sarneg/codec';
 import { parseSignalReport } from '@/renderer/lib/signalReportParse';
 import { isLikelyDirectImageUrl } from '@/shared/chatDirectImageUrl';
+import {
+  findContactTuples,
+  type MeshcoreContactTuple,
+  stripContactTuples,
+} from '@/shared/meshcoreContactTuple';
 import { classifyRncpControlBody, stripRncpSentinels } from '@/shared/rncpRequestEnable';
 
 function highlightCaseInsensitive(text: string, query: string): ReactNode {
@@ -296,6 +302,10 @@ export interface ChatPayloadTextProps {
   senderIsBot?: boolean;
   /** Reach-check code prefixes (App → Reach check); defaults to the saved setting. */
   healthCheckPrefixes?: readonly string[];
+  /** MeshCore only: render `<key:type:name>` contact tuples as cards. */
+  contactTuplesEnabled?: boolean;
+  /** Called when the user presses Add on a contact card. */
+  onAddContactCard?: (tuple: MeshcoreContactTuple) => Promise<void> | void;
 }
 
 /**
@@ -310,9 +320,25 @@ export function ChatPayloadText({
   rncpControlEnabled = false,
   senderIsBot = false,
   healthCheckPrefixes,
+  contactTuplesEnabled = false,
+  onAddContactCard,
 }: ChatPayloadTextProps) {
   const { t } = useTranslation();
-  const gifId = parseMeshcoreGifId(text);
+  const contactTuples = contactTuplesEnabled ? findContactTuples(text) : [];
+  const contentText = contactTuples.length > 0 ? stripContactTuples(text) : text;
+  const contactCards =
+    contactTuples.length > 0 && onAddContactCard ? (
+      <div className="mt-1 space-y-1">
+        {contactTuples.map((tuple) => (
+          <ContactTupleCard
+            key={`${tuple.publicKeyHex}-${tuple.type}`}
+            tuple={tuple}
+            onAdd={onAddContactCard}
+          />
+        ))}
+      </div>
+    ) : null;
+  const gifId = parseMeshcoreGifId(contentText);
   if (gifId) {
     return (
       <div>
@@ -320,9 +346,9 @@ export function ChatPayloadText({
       </div>
     );
   }
-  const rncpKind = rncpControlEnabled ? classifyRncpControlBody(text) : null;
+  const rncpKind = rncpControlEnabled ? classifyRncpControlBody(contentText) : null;
   if (!rncpKind) {
-    const droneReport = parseDroneReport(text);
+    const droneReport = parseDroneReport(contentText);
     if (droneReport) {
       return (
         <div>
@@ -330,7 +356,7 @@ export function ChatPayloadText({
         </div>
       );
     }
-    const location = parseLocationMessage(text);
+    const location = parseLocationMessage(contentText);
     if (location) {
       return (
         <div>
@@ -345,16 +371,18 @@ export function ChatPayloadText({
       );
     }
   }
-  const signalReport = rncpKind ? null : (parseSignalReport(text) ?? parseHopReport(text));
+  const signalReport = rncpKind
+    ? null
+    : (parseSignalReport(contentText) ?? parseHopReport(contentText));
   const botSignalReport = signalReport && !isHumanSignalSource(signalReport.source);
-  const firmwareBotReply = rncpKind ? null : parseFirmwareBotReply(text);
-  const healthCheckCode = rncpKind ? null : parseHealthCheckCode(text, healthCheckPrefixes);
-  let displayText = rncpKind ? stripRncpSentinels(text) : text;
+  const firmwareBotReply = rncpKind ? null : parseFirmwareBotReply(contentText);
+  const healthCheckCode = rncpKind ? null : parseHealthCheckCode(contentText, healthCheckPrefixes);
+  let displayText = rncpKind ? stripRncpSentinels(contentText) : contentText;
   if (!rncpKind && (senderIsBot || botSignalReport || firmwareBotReply)) {
     displayText = stripFirmwareBotRequestToken(displayText).body;
   }
   const segments = parseChatMentionSegments(displayText);
-  const sarnegTagged = stripSarnegTag(text).tagged;
+  const sarnegTagged = stripSarnegTag(contentText).tagged;
   const previewUrls = sarnegTagged
     ? []
     : Array.from(
@@ -434,6 +462,7 @@ export function ChatPayloadText({
           ),
         )}
       </div>
+      {contactCards}
       {signalReport && <SignalReportChip report={signalReport} />}
       {firmwareBotReply && <FirmwareBotReplyCard reply={firmwareBotReply} />}
       {healthCheckCode && <HealthCheckCodeChip code={healthCheckCode} />}

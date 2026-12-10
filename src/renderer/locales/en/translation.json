@@ -349,6 +349,11 @@
     "reticulumDestinationsUnit_other": "destinations",
     "meshcoreOpenWireExperimentalTitle": "MeshCore Open wire (experimental)",
     "meshcoreOpenWireCompatLabel": "Enable MeshCore Open compatibility",
+    "meshcoreReactionWireLabel": "Reaction format we send",
+    "meshcoreReactionWireOfficial": "Official companion (@[Name] emoji)",
+    "meshcoreReactionWireOpen": "MeshCore Open (r:hash:index)",
+    "meshcoreReactionWireOne": "MeshCore One (emoji + hash)",
+    "meshcoreReactionWireHint": "Incoming reactions are always decoded in every format. Clients that do not understand the selected outbound format show the raw payload.",
     "meshcoreOpenWireCompatHint": "When enabled, mesh-client sends keyed text replies (@[Name#key]), compact r: reactions, and g: Giphy GIFs. This may not match the official companion wire format; receivers need MeshCore Open-aware clients.",
     "meshcorePathHashExperimentalTitle": "MeshCore path hash size (experimental)",
     "meshcorePathHashModeLabel": "Default path hash size",
@@ -1321,6 +1326,15 @@
   },
   "chatPayload": {
     "mention": "Mention {{label}}",
+    "contactCard": {
+      "add": "Add",
+      "added": "Added",
+      "addAria": "Add contact {{name}}",
+      "typeCompanion": "Companion",
+      "typeRepeater": "Repeater",
+      "typeRoom": "Room",
+      "typeSensor": "Sensor"
+    },
     "meshcoreGif": "GIF",
     "meshcoreGifOpen": "Open on Giphy",
     "directImage": "Image: {{name}}",
@@ -1417,6 +1431,38 @@
         "diagTitle": "Diagnostic commands"
       }
     }
+  },
+  "placeLine": {
+    "in": "In {{place}}",
+    "outside": "Outside municipal limits · {{place}}",
+    "near": "Near {{place}} · {{distance}} km",
+    "municipality": "municipality"
+  },
+  "meshRadar": {
+    "title": "Mesh radar",
+    "range": "Range",
+    "auto": "Auto",
+    "km": "{{count}} km",
+    "noPosition": "Set your own position to plot the mesh around you.",
+    "aria": "Mesh radar: heard nodes by bearing and distance",
+    "listItem": "{{distance}} km at {{bearing}} degrees, {{kind}}",
+    "selfUnknown": "Own node is not in the node list yet.",
+    "hops": "{{count}} hops"
+  },
+  "topTalkers": {
+    "title": "Top talkers",
+    "show": "Show",
+    "hide": "Hide",
+    "window": "Window",
+    "minutes": "{{count}} min",
+    "rfOnly": "RF only",
+    "empty": "Not enough traffic yet.",
+    "node": "Node",
+    "packets": "Packets",
+    "share": "Share",
+    "repeats": "Repeats",
+    "flooding": "flooding?",
+    "hint": "Heuristic only: share and repeated payloads can be legitimate retries, acks, or a busy node."
   },
   "common": {
     "retry": "Retry",
@@ -3704,6 +3750,19 @@
       "viewCacheOnly": "No OpenStreetMap account is needed. Tiles you view are cached automatically. For a bulk offline region, switch the basemap to USGS Topo (US only) and use Download current view; for packaged offline maps, import an MBTiles file below. openstreetmap.org Export is unrelated.",
       "viewCacheOnlyCustom": "Custom sources are cached only for tiles you view; bulk region download is not available. Import an MBTiles package for offline use."
     },
+    "placeBoundaries": {
+      "heading": "Offline place boundaries",
+      "listAria": "Imported place boundary packs",
+      "import": "Import boundary pack…",
+      "importConfirm": "Import",
+      "cancel": "Cancel",
+      "remove": "Remove",
+      "removeAria": "Remove boundary pack {{name}}",
+      "imported": "Imported {{name}}.",
+      "invalid": "That file is not a valid boundary pack.",
+      "features": "{{count}} features",
+      "note": "World-wide municipal boundaries are user-supplied. Packs carry their own licence and attribution; no boundary data is bundled with the app."
+    },
     "customSources": {
       "heading": "Storage & custom sources",
       "storageAria": "Map storage by source",
@@ -3717,6 +3776,8 @@
       "addXyzAria": "Add a custom XYZ tile server",
       "importMbtiles": "Import MBTiles package…",
       "importMbtilesAria": "Import an MBTiles package for offline use",
+      "importPmtiles": "Reference PMTiles archive…",
+      "importPmtilesAria": "Reference a PMTiles archive for offline use",
       "policyNote": "Custom servers are only contacted for tiles you view. Tiles are never bulk downloaded from them.",
       "nameLabel": "Name",
       "urlLabel": "Tile URL (https, with {z} {x} {y})",
@@ -3731,6 +3792,10 @@
       "mbtilesSummary": "{{format}} tiles, zoom {{minZoom}}–{{maxZoom}}, {{size}}. The file is copied into app storage.",
       "confirmMbtiles": "I confirm I am allowed to use this map data and the attribution above is correct.",
       "confirmMbtilesAria": "Confirm permission to use this MBTiles package",
+      "pmtilesSummary": "{{format}} tiles, zoom {{minZoom}}–{{maxZoom}}, {{size}}. The archive stays where it is; moving or deleting it makes the source unavailable.",
+      "pmtilesInPlaceNote": "The archive is referenced in place and is never copied or modified.",
+      "confirmPmtiles": "I confirm I am allowed to use this map data and the attribution above is correct.",
+      "confirmPmtilesAria": "Confirm permission to use this PMTiles archive",
       "importConfirm": "Import",
       "importConfirmAria": "Import MBTiles package",
       "cancel": "Cancel",
@@ -3756,6 +3821,10 @@
         "mbtiles_invalid": "That file is not a valid MBTiles package.",
         "mbtiles_vector": "Vector MBTiles are not supported; use PNG, JPEG or WebP tiles.",
         "mbtiles_too_large": "That MBTiles file is too large to import (2 GB limit).",
+        "pmtiles_invalid": "That file is not a valid PMTiles v3 archive.",
+        "pmtiles_vector": "Vector or AVIF PMTiles are not supported; use PNG, JPEG or WebP tiles.",
+        "pmtiles_unsupported_compression": "That PMTiles archive uses an unsupported compression method.",
+        "pmtiles_too_large": "That PMTiles archive is too large (64 GB limit).",
         "io": "Could not complete that action. Try again.",
         "cancelled": "Cancelled."
       }

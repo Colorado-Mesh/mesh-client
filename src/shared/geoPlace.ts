@@ -26,8 +26,97 @@ export interface GeoResolvedPlace {
   source: GeoResolvedPlaceSource;
 }
 
+// ── Offline place naming (boundary packs + nearest fallback) ─────────────────
+
+export type GeoPlaceKind = 'place' | 'admin2' | 'admin1' | 'nearby';
+
+export interface GeoLocatedPlace {
+  /** Display label, e.g. `Roseville, California, US` or `Aurora, Colorado, US`. */
+  label: string;
+  name: string;
+  kind: GeoPlaceKind;
+  source: 'boundaries' | 'gazetteer';
+  country?: string;
+  admin1?: string;
+  admin2?: string;
+  /** Pack-provided label for admin2 ("County", "Regional district", …). */
+  admin2Label?: string;
+  /** Boundary hits: representative point of the matched feature when known. */
+  lat?: number;
+  lon?: number;
+  /** Nearest fallback distance in kilometres. */
+  distanceKm?: number;
+  packId?: string;
+}
+
+export interface BoundaryPackInfo {
+  id: string;
+  name: string;
+  country?: string;
+  region?: string;
+  datasetYear?: number;
+  adminLevel?: number;
+  featureCount: number;
+  fileBytes: number;
+  license?: string;
+  attribution?: string;
+  priority: number;
+}
+
+export interface BoundaryPackInspection {
+  name: string;
+  country?: string;
+  region?: string;
+  datasetYear?: number;
+  adminLevel?: number;
+  featureCount: number;
+  fileBytes: number;
+  license?: string;
+  attribution?: string;
+}
+
+export type BoundaryPackPickResult =
+  | {
+      ok: true;
+      inspectId: string;
+      name: string;
+      country?: string;
+      region?: string;
+      datasetYear?: number;
+      adminLevel?: number;
+      featureCount: number;
+      fileBytes: number;
+      license?: string;
+      attribution?: string;
+    }
+  | { ok: false; code: 'cancelled' | 'invalid' | 'io' };
+
+export interface ImportBoundaryPackRequest {
+  inspectId: string;
+  confirmed: boolean;
+}
+
+export interface GeoLocatePointRequest {
+  lat: number;
+  lon: number;
+}
+
 function isFiniteInRange(v: unknown, min: number, max: number): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+}
+
+export function parseGeoLocatePointRequest(raw: unknown): GeoLocatePointRequest | null {
+  if (raw == null || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!isFiniteInRange(r.lat, -90, 90) || !isFiniteInRange(r.lon, -180, 180)) return null;
+  return { lat: r.lat, lon: r.lon };
+}
+
+export function parseImportBoundaryPackRequest(raw: unknown): ImportBoundaryPackRequest | null {
+  if (raw == null || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.inspectId !== 'string' || !r.inspectId) return null;
+  return { inspectId: r.inspectId, confirmed: r.confirmed === true };
 }
 
 /** Validate an untrusted `geo:resolvePlace` payload. Returns null when malformed. */

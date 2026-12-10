@@ -203,3 +203,13 @@ Developer reference: [Internet weather](development/internet-weather.md).
 
 - **Waypoints (Meshtastic):** Map → Create waypoint opens an editor (name ≤ 29, description, icon, lock, expiry). Edit unlocked owned pins; delete-for-everyone still uses `expire: 1` via `onDeleteWaypoint` / `deleteWaypoint`.
 - **Traceroute on map:** Node Detail → Show traceroute on map stores hop ids in `mapTraceRouteStore` and switches to Map. `MapPanel` draws hop markers + polyline via `buildTraceRouteOverlay`; empty state when hop positions are missing.
+
+## PMTiles offline archives
+
+Offline maps → **Reference PMTiles archive…** registers a `.pmtiles` file **in place** (no copy). The archive stays where you selected it; moving or deleting it makes the source unavailable until you re-add it. Only PNG, JPEG and WebP raster archives are accepted (not vector or AVIF). Remove unregisters the source and never deletes your file. This is the practical format for very large packs (tens of GB); MBTiles remains available and is still copied into app storage.
+
+## World-wide offline place boundaries
+
+Offline maps → **Offline place boundaries** imports a user-built SQLite boundary pack. With a pack, a positioned node reads **"In Roseville"** or **"Outside municipal limits · Douglas County"** (the admin2 label comes from the pack, e.g. County, Regional district, Borough). Without coverage, the existing worldwide nearest-place fallback shows **"Near Aurora · 8 km"**.
+
+No boundary data is bundled. Build packs with `scripts/build/make_place_boundaries.py` from any Shapefile/GeoJSON (TIGER, Statistics Canada CSD, ONS, GISCO LAU, LINZ, state open data, or OSM extracts). Build-time dependencies are in `scripts/build/requirements-boundaries.txt`. Packs carry their own licence and attribution; OSM-derived packs are ODbL databases and must be kept separate from the GPL application and other sources. See `docs/development/offline-maps.md` for the schema and OSM recipe.
