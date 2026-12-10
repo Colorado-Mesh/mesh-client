@@ -4062,11 +4062,11 @@ impl LiveBridge {
     }
 
     /// Live transport table sizes (paths / announces / links / reverse / hashlist)
-    /// for Diagnostics. Uses a shorter best-effort budget than the general query
-    /// timeout so `/api/v1/diagnostics` stays inside the 10-second proxy deadline.
-    pub async fn transport_table_sizes(&self) -> Option<serde_json::Value> {
+    /// for Diagnostics. The caller passes the remaining diagnostics budget so the
+    /// endpoint stays inside its overall deadline; zero returns `None`.
+    pub async fn transport_table_sizes(&self, budget: Duration) -> Option<serde_json::Value> {
         let Some(TransportQueryResponse::TableSizes(sizes)) = self
-            .query_control_timed_for(TransportQuery::GetTableSizes, Duration::from_secs(2))
+            .query_control_timed_for(TransportQuery::GetTableSizes, budget)
             .await
         else {
             return None;

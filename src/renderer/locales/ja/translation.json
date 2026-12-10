@@ -1767,7 +1767,8 @@
       "bootstrapOnlyHint": "十分に検出されたバックボーン/TCPサーバーを自動接続すると、このインターフェイスを切り離します（ネットワーク→自動接続制限> 0が必要です）。",
       "rfBitrate": "ビットレート ≈ {{rate}}",
       "rfTxQueue": "TX キュー {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "TX キュー {{used}}/{{max}} (ほぼ満杯)"
+      "rfTxQueueNearlyFull": "TX キュー {{used}}/{{max}} (ほぼ満杯)",
+      "advancedCatalogKeyReserved": "キー「{{key}}」は {{field}} フィールドによって制御され、Advanced から削除します。"
     },
     "reticulumPeers": {
       "hops": "ホップ",

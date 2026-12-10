@@ -1767,7 +1767,8 @@
       "bootstrapOnlyHint": "Lepaskan antarmuka ini setelah cukup menemukan koneksi otomatis server Backbone/TCP (memerlukan batas → Koneksi Otomatis Jaringan > 0).",
       "rfBitrate": "Kecepatan bit ≈ {{rate}}",
       "rfTxQueue": "Antrean TX {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "Antrian TX {{used}}/{{max}} (hampir penuh)"
+      "rfTxQueueNearlyFull": "Antrian TX {{used}}/{{max}} (hampir penuh)",
+      "advancedCatalogKeyReserved": "Kunci \"{{key}}\" dikendalikan oleh bidang {{field}} - menghapusnya dari Advanced."
     },
     "reticulumPeers": {
       "hops": "Hop",

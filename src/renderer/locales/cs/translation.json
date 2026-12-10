@@ -1793,7 +1793,8 @@
       "bootstrapOnlyHint": "Odpojte toto rozhraní, jakmile bude dostatek objevených páteřních/TCP serverů pro automatické připojení (vyžaduje limit → automatického připojení k síti > 0).",
       "rfBitrate": "Přenosová rychlost ≈ {{rate}}",
       "rfTxQueue": "Fronta TX {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "Fronta TX {{used}}/{{max}} (téměř plná)"
+      "rfTxQueueNearlyFull": "Fronta TX {{used}}/{{max}} (téměř plná)",
+      "advancedCatalogKeyReserved": "Klíč \"{{key}}\" je řízen polím {{field}} - odstranit jej z Advanced."
     },
     "reticulumPeers": {
       "hops": "Skoky",

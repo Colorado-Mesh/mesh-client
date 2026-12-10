@@ -8,13 +8,52 @@ const LOG_SERVICE_SOURCE = readFileSync(join(__dirname, 'log-service.ts'), 'utf-
 const DISK_WRITE_SINK_RE =
   /fs\.(?:promises\.)?(?:appendFile|appendFileSync|writeFileSync)\s*\(|\.appendFile(?:Sync)?\s*\(/g;
 
-/** Slice one call from its sink start through the matching close paren. */
+/** Slice one call from its sink start through the matching close paren.
+ *  Parens inside string literals and comments are ignored so a literal `(` in
+ *  an unsanitized payload cannot swallow a later sanitized call. */
 function extractCall(source: string, matchIndex: number): string {
   const open = source.indexOf('(', matchIndex);
   if (open < 0) return source.slice(matchIndex);
   let depth = 0;
+  let quote: string | null = null;
+  let inLineComment = false;
+  let inBlockComment = false;
   for (let i = open; i < source.length; i += 1) {
     const ch = source[i];
+    const next = source[i + 1];
+    if (inLineComment) {
+      if (ch === '\n') inLineComment = false;
+      continue;
+    }
+    if (inBlockComment) {
+      if (ch === '*' && next === '/') {
+        inBlockComment = false;
+        i += 1;
+      }
+      continue;
+    }
+    if (quote != null) {
+      if (ch === '\\') {
+        i += 1;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      inLineComment = true;
+      i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      inBlockComment = true;
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      continue;
+    }
     if (ch === '(') depth += 1;
     else if (ch === ')') {
       depth -= 1;
@@ -70,10 +109,14 @@ describe('log-service disk writes (sanitization contract)', () => {
       "await fs.promises.appendFile(path, sanitizeLogPayloadForDisk(line), 'utf8');",
       "await fs.promises.appendFile(path, nextLine, 'utf8');",
       "fs.writeFileSync(path, '', { encoding: 'utf8' });",
+      // A literal '(' in an unsanitized payload must not swallow the next call.
+      "fs.appendFileSync(path, 'oops ( unsanitized');",
+      'fs.appendFileSync(path, sanitizeLogPayloadForDisk(line));',
     ].join('\n');
     const flagged = unsanitizedDiskWriteCalls(source);
-    expect(flagged).toHaveLength(1);
+    expect(flagged).toHaveLength(2);
     expect(flagged[0]).toContain('nextLine');
+    expect(flagged[1]).toContain('oops ( unsanitized');
   });
 });
 

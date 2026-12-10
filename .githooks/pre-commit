@@ -24,10 +24,12 @@ STAGED_LIST=$(mktemp)
 STAGED_ALL_LIST=$(mktemp)
 trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST"' EXIT
 git diff --cached --name-only --diff-filter=ACM > "$STAGED_LIST" || fail 'git diff --cached (staged file list)'
-git diff --cached --name-only --diff-filter=ACMRD > "$STAGED_ALL_LIST" || fail 'git diff --cached (staged+deleted file list)'
+git diff --cached --no-renames --name-only --diff-filter=ACMRD > "$STAGED_ALL_LIST" || fail 'git diff --cached (staged+deleted file list)'
 
 # Amend with an empty index still rewrites HEAD — lint/format the commit's files.
-if [ ! -s "$STAGED_LIST" ]; then
+# Only fall back when both lists are empty; a deletion-only index has an empty
+# formatting list but a non-empty deletion-aware list that must survive.
+if [ ! -s "$STAGED_LIST" ] && [ ! -s "$STAGED_ALL_LIST" ]; then
   if git rev-parse --verify HEAD > /dev/null 2>&1; then
     git diff-tree --no-commit-id --name-only -r HEAD > "$STAGED_LIST" 2> /dev/null || true
     cp "$STAGED_LIST" "$STAGED_ALL_LIST"

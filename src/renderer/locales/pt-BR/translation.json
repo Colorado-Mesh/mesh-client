@@ -1767,7 +1767,8 @@
       "bootstrapOnlyHint": "Desconecte esta interface assim que descobrir a conexão automática dos servidores Backbone/TCP (requer limite de → Conexão Automática de Rede > 0).",
       "rfBitrate": "Taxa de bits ≈ {{rate}}",
       "rfTxQueue": "Fila TX {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "Fila TX {{used}}/{{max}} (quase cheia)"
+      "rfTxQueueNearlyFull": "Fila TX {{used}}/{{max}} (quase cheia)",
+      "advancedCatalogKeyReserved": "A chave \"{{key}}\" é controlada pelo campo {{field}} — remova-o do Avançado."
     },
     "reticulumPeers": {
       "hops": "Saltos",

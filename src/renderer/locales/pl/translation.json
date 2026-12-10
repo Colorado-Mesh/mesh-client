@@ -1811,7 +1811,8 @@
       "bootstrapOnlyHint": "Odłącz ten interfejs, gdy wystarczająco dużo odkrytych serwerów szkieletowych/TCP automatycznie się połączy (wymaga limitu → sieciowego automatycznego połączenia > 0).",
       "rfBitrate": "Szybkość transmisji ≈ {{rate}}",
       "rfTxQueue": "Kolejka TX {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "Kolejka TX {{used}}/{{max}} (prawie pełna)"
+      "rfTxQueueNearlyFull": "Kolejka TX {{used}}/{{max}} (prawie pełna)",
+      "advancedCatalogKeyReserved": "Klucz \"{{key}}\" jest kontrolowany przez pole {{field}} - usuń go z Advanced."
     },
     "reticulumPeers": {
       "hops": "Skoki",

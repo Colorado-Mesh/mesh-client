@@ -1765,7 +1765,8 @@
       "bootstrapOnlyHint": "Trennen Sie diese Schnittstelle, sobald genügend erkannte Backbone-/TCP-Server automatisch verbunden sind (→Netzwerkautoverbindungslimit > 0 erforderlich).",
       "rfBitrate": "Bitrate ≈ {{rate}}",
       "rfTxQueue": "TX-Warteschlange {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "TX-Warteschlange {{used}}/{{max}} (fast voll)"
+      "rfTxQueueNearlyFull": "TX-Warteschlange {{used}}/{{max}} (fast voll)",
+      "advancedCatalogKeyReserved": "Der Schlüssel \"{{key}}\" wird vom Feld {{field}} gesteuert - entfernen Sie ihn aus Advanced."
     },
     "reticulumPeers": {
       "hops": "Hops",

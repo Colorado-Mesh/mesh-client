@@ -1939,6 +1939,7 @@
       "advancedHint": "Additional key=value pairs for this interface, one per line. Known fields (host, mode, network name, …) stay in the form above.",
       "advancedAria": "Advanced interface key-value options",
       "advancedKeyReserved": "Key \"{{key}}\" is a known field and was ignored — use the form above.",
+      "advancedCatalogKeyReserved": "Key \"{{key}}\" is controlled by the {{field}} field — remove it from Advanced.",
       "callsign": "Callsign",
       "callsignPlaceholder": "NV0N",
       "callsignRequired": "Enter your amateur-radio callsign for this RNode.",

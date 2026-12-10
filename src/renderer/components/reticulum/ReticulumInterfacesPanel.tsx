@@ -54,6 +54,7 @@ import type {
 } from '@/renderer/lib/reticulum/reticulumInterfaceCatalog';
 import {
   RETICULUM_IFACE_UI_TYPES,
+  reticulumCatalogFieldLabelKey,
   reticulumCatalogFields,
 } from '@/renderer/lib/reticulum/reticulumInterfaceCatalog';
 import {
@@ -2049,6 +2050,28 @@ function InterfaceEditPanel({
                 t('connectionPanel.reticulumInterfaces.advancedKeyReserved', { key }),
                 'error',
               );
+            }
+            // Catalog inputs own their keys; reject raw Advanced entries so a
+            // cleared field cannot be overridden (or silently reverted).
+            const catalogFieldByKey = new Map(editCatalogFields.map((field) => [field.key, field]));
+            const catalogOwnedKeys = Object.keys(parsedExtra.extraConfig).filter((key) =>
+              catalogFieldByKey.has(key),
+            );
+            if (catalogOwnedKeys.length > 0) {
+              for (const key of catalogOwnedKeys) {
+                const field = catalogFieldByKey.get(key);
+                const label = field
+                  ? t(reticulumCatalogFieldLabelKey(field), { defaultValue: key })
+                  : key;
+                addToast(
+                  t('connectionPanel.reticulumInterfaces.advancedCatalogKeyReserved', {
+                    key,
+                    field: label,
+                  }),
+                  'error',
+                );
+              }
+              return;
             }
             const patch = buildInterfaceEditPatch({
               name,

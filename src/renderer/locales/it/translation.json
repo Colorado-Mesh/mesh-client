@@ -1765,7 +1765,8 @@
       "bootstrapOnlyHint": "Scollega questa interfaccia una volta rilevato un numero sufficiente di server Backbone/TCP con connessione automatica (richiede il limite di → connessione automatica di rete > 0).",
       "rfBitrate": "Velocità in bit ≈ {{rate}}",
       "rfTxQueue": "Coda TX {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "Coda TX {{used}}/{{max}} (quasi piena)"
+      "rfTxQueueNearlyFull": "Coda TX {{used}}/{{max}} (quasi piena)",
+      "advancedCatalogKeyReserved": "La chiave \"{{key}}\" è controllata dal campo {{field}} — rimuoverlo da Advanced."
     },
     "reticulumPeers": {
       "hops": "Salti",

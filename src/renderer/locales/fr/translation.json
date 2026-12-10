@@ -1766,7 +1766,8 @@
       "bootstrapOnlyHint": "Détachez cette interface une fois que suffisamment de serveurs Backbone/TCP découverts se connectent automatiquement (nécessite une limite d'→autoconnexion réseau > 0).",
       "rfBitrate": "Débit binaire ≈ {{rate}}",
       "rfTxQueue": "File d'attente d'émission {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "File d'attente TX {{used}}/{{max}} (presque pleine)"
+      "rfTxQueueNearlyFull": "File d'attente TX {{used}}/{{max}} (presque pleine)",
+      "advancedCatalogKeyReserved": "La clé \"{{key}}\" est contrôlée par le champ {{field}} — supprimez-la de Advanced."
     },
     "reticulumPeers": {
       "hops": "Sauts",

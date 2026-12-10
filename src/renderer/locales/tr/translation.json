@@ -1767,7 +1767,8 @@
       "bootstrapOnlyHint": "Omurga/TCP sunucularının otomatik olarak bağlanması (Ağ → Otomatik Bağlantı sınırının > 0 olması gerekir) yeterli sayıda keşfedildiğinde bu arayüzü çıkarın.",
       "rfBitrate": "Bit hızı ≈ {{rate}}",
       "rfTxQueue": "İletim kuyruğu {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "TX kuyruğu {{used}}/{{max}} (neredeyse dolu)"
+      "rfTxQueueNearlyFull": "TX kuyruğu {{used}}/{{max}} (neredeyse dolu)",
+      "advancedCatalogKeyReserved": "Anahtar \"{{key}}\" {{field}} alan tarafından kontrol edilir - Advanced'den çıkarın."
     },
     "reticulumPeers": {
       "hops": "Hop",

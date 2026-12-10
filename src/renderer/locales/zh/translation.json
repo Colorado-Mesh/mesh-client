@@ -1767,7 +1767,8 @@
       "bootstrapOnlyHint": "断开此接口，一旦发现足够多的骨干/TCP服务器自动连接（需要网络→自动连接限制> 0 ）。",
       "rfBitrate": "比特率 ≈ {{rate}}",
       "rfTxQueue": "发送队列 {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "TX 队列 {{used}}/{{max}}（即将满）"
+      "rfTxQueueNearlyFull": "TX 队列 {{used}}/{{max}}（即将满）",
+      "advancedCatalogKeyReserved": "密钥“{{key}}”由{{field}}字段控制——从高级中移除它。"
     },
     "reticulumPeers": {
       "hops": "跳数",

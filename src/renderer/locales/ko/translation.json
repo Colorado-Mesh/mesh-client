@@ -1767,7 +1767,8 @@
       "bootstrapOnlyHint": "백본/TCP 서버 자동 연결이 충분히 발견되면 이 인터페이스를 분리합니다 (네트워크 자동 → 연결 제한 > 0 필요).",
       "rfBitrate": "비트레이트 ≒ {{rate}}",
       "rfTxQueue": "송신 대기열 {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "TX 대기열 {{used}}/{{max}}(거의 꽉 찼음)"
+      "rfTxQueueNearlyFull": "TX 대기열 {{used}}/{{max}}(거의 꽉 찼음)",
+      "advancedCatalogKeyReserved": "키 \"{{key}}\"는 {{field}} 필드에 의해 제어됩니다. 고급에서 제거합니다."
     },
     "reticulumPeers": {
       "hops": "홉",

@@ -3509,7 +3509,18 @@ impl StackHandle {
     }
 
     pub async fn diagnostics_snapshot(&self) -> serde_json::Value {
-        let live_interfaces = self.list_interfaces().await;
+        // One budget for both optional transport queries: the proxy gives this
+        // endpoint 10s, so leave headroom for serialization and the handler.
+        const DIAGNOSTICS_BUDGET: std::time::Duration = std::time::Duration::from_secs(8);
+        let started = tokio::time::Instant::now();
+        let live_interfaces = if let Ok(rows) =
+            tokio::time::timeout(DIAGNOSTICS_BUDGET, self.list_interfaces()).await
+        {
+            rows
+        } else {
+            tracing::warn!("diagnostics interface query timed out; using fallback rows");
+            self.inner.read().await.interfaces.clone()
+        };
         let interfaces: Vec<serde_json::Value> = live_interfaces
             .iter()
             .map(|i| {
@@ -3540,7 +3551,10 @@ impl StackHandle {
         let announce_ws = announce_ws_coalesce::announce_ws_pressure_snapshot();
         #[cfg(feature = "rns-stack")]
         let tables = match self.live_opt() {
-            Some(live) => live.transport_table_sizes().await,
+            Some(live) => {
+                let remaining = DIAGNOSTICS_BUDGET.saturating_sub(started.elapsed());
+                live.transport_table_sizes(remaining).await
+            }
             None => None,
         };
         #[cfg(not(feature = "rns-stack"))]

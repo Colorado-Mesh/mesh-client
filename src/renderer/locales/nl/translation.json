@@ -1766,7 +1766,8 @@
       "bootstrapOnlyHint": "Koppel deze interface los zodra er voldoende ontdekt is dat Backbone/TCP-servers automatisch verbinding maken (vereist Netwerk → Autoconnect limiet > 0).",
       "rfBitrate": "Bitsnelheid ≈ {{rate}}",
       "rfTxQueue": "TX-wachtrij {{used}}/{{max}}",
-      "rfTxQueueNearlyFull": "TX-wachtrij {{used}}/{{max}} (bijna vol)"
+      "rfTxQueueNearlyFull": "TX-wachtrij {{used}}/{{max}} (bijna vol)",
+      "advancedCatalogKeyReserved": "De sleutel \"{{key}}\" wordt geregeld door het veld {{field}} - verwijder het van Geavanceerd."
     },
     "reticulumPeers": {
       "hops": "Hop",

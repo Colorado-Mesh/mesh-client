@@ -228,6 +228,7 @@ export function ReticulumNetworkPanel({
     packet_hashlist_max: number;
   } | null>(null);
   const transportTablesInFlightRef = useRef(false);
+  const transportTablesGenerationRef = useRef(0);
   /** Last GET snapshot — save only sends keys that differ so concurrent patches are preserved. */
   const stackSettingsBaselineRef = useRef<typeof stackSettings | null>(null);
   const [stackSettingsBaselineReady, setStackSettingsBaselineReady] = useState(false);
@@ -281,11 +282,13 @@ export function ReticulumNetworkPanel({
       return;
     }
     if (transportTablesInFlightRef.current) return;
+    const generation = transportTablesGenerationRef.current;
     transportTablesInFlightRef.current = true;
     try {
       const diagnostics = (await window.electronAPI.reticulum.proxyGet(
         '/api/v1/diagnostics',
       )) as Record<string, unknown>;
+      if (generation !== transportTablesGenerationRef.current) return;
       const tables = diagnostics?.tables;
       setTransportTables(
         tables && typeof tables === 'object'
@@ -293,14 +296,17 @@ export function ReticulumNetworkPanel({
           : null,
       );
     } catch (e) {
-      console.debug('[ReticulumNetworkPanel] transport tables ' + errLikeToLogString(e));
-      setTransportTables(null);
+      if (generation === transportTablesGenerationRef.current) {
+        console.debug('[ReticulumNetworkPanel] transport tables ' + errLikeToLogString(e));
+        setTransportTables(null);
+      }
     } finally {
       transportTablesInFlightRef.current = false;
     }
   }, [sidecarApiReady]);
 
   useEffect(() => {
+    transportTablesGenerationRef.current += 1;
     if (sidecarApiReady) return;
     stackSettingsBaselineRef.current = null;
     setStackSettingsBaselineReady(false);
@@ -308,7 +314,10 @@ export function ReticulumNetworkPanel({
   }, [sidecarApiReady]);
 
   useEffect(() => {
-    if (!sidecarUiRunning) setTransportTables(null);
+    if (!sidecarUiRunning) {
+      transportTablesGenerationRef.current += 1;
+      setTransportTables(null);
+    }
   }, [sidecarUiRunning]);
 
   const savePathMediumPreference = async (preference: PathMediumPreference) => {

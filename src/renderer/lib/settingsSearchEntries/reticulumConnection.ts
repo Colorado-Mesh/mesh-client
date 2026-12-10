@@ -151,6 +151,7 @@ export const reticulumConnectionSurface: SettingsSearchSurface = {
     'connectionPanel.reticulumInterfaces.hidePassphrase': 'reveal toggle of the IFAC passphrase',
     'connectionPanel.reticulumInterfaces.advanced': 'advanced key/value block of the row editor',
     'connectionPanel.reticulumInterfaces.advancedKeyReserved': 'row editor validation error',
+    'connectionPanel.reticulumInterfaces.advancedCatalogKeyReserved': 'row editor validation error',
     'connectionPanel.reticulumInterfaces.defaultHubsLabel':
       'caption above the indexed Add default backbones button',
     'connectionPanel.reticulumInterfaces.bleAvailable': 'status text under the add-interface form',

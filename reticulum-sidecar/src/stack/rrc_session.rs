@@ -715,10 +715,14 @@ async fn session_loop(
 
     loop {
         // Recompute the next deferred re-JOIN deadline each iteration; `None`
-        // parks the branch until a retry is scheduled.
-        let next_rejoin_retry = {
+        // parks the branch until a retry is scheduled. While disconnected,
+        // drop deferred jobs and rely on reconnect replaying `desired_rooms`.
+        let next_rejoin_retry = if link.is_some() {
             let g = inner.lock().await;
             g.rejoin_retries.values().map(|retry| retry.due).min()
+        } else {
+            inner.lock().await.rejoin_retries.clear();
+            None
         };
         tokio::select! {
             cmd = cmd_rx.recv() => {
@@ -815,10 +819,10 @@ async fn session_loop(
                         )
                         .await;
                         if result.is_ok() {
-                            inner
-                                .lock()
-                                .await
-                                .remember_desired_room(&room, join_key);
+                            let mut g = inner.lock().await;
+                            g.remember_desired_room(&room, join_key);
+                            // A fresh join supersedes any deferred retry (and its key).
+                            g.rejoin_retries.remove(&normalize_room(&room));
                         }
                         let _ = reply.send(result);
                     }
@@ -1420,6 +1424,26 @@ async fn handle_rejoin_failure(
     );
 }
 
+/// Take due deferred re-JOINs out of the queue (attempt counts stay on the job).
+fn take_due_rejoin_retries(g: &mut RrcSessionInner) -> Vec<RejoinRetry> {
+    let now = Instant::now();
+    let due: Vec<RejoinRetry> = g
+        .rejoin_retries
+        .values()
+        .filter(|retry| retry.due <= now)
+        .cloned()
+        .collect();
+    g.rejoin_retries.retain(|_, retry| retry.due > now);
+    due
+}
+
+/// Re-insert a failed retry so `schedule_rejoin_retry` can increment its
+/// attempt count instead of restarting at one.
+fn requeue_failed_retry(g: &mut RrcSessionInner, retry: &RejoinRetry) {
+    g.rejoin_retries
+        .insert(normalize_room(&retry.room), retry.clone());
+}
+
 /// Re-send any due deferred re-JOINs; failures re-enter `handle_rejoin_failure`
 /// (which either schedules the next attempt or parts the room).
 async fn retry_due_rejoins(
@@ -1428,17 +1452,14 @@ async fn retry_due_rejoins(
     event_tx: &broadcast::Sender<String>,
     hub_hex: &str,
 ) {
-    let due: Vec<RejoinRetry> = {
+    if link.is_none() {
+        // Never send with no Link; reconnect replays desired rooms instead.
+        inner.lock().await.rejoin_retries.clear();
+        return;
+    }
+    let due = {
         let mut g = inner.lock().await;
-        let now = Instant::now();
-        let due = g
-            .rejoin_retries
-            .values()
-            .filter(|retry| retry.due <= now)
-            .cloned()
-            .collect();
-        g.rejoin_retries.retain(|_, retry| retry.due > now);
-        due
+        take_due_rejoin_retries(&mut g)
     };
     for retry in due {
         // The room may have been parted/deselected while the retry waited.
@@ -1455,7 +1476,7 @@ async fn retry_due_rejoins(
             inner,
             Some(retry.room.clone()),
             msg_type::JOIN,
-            retry.key,
+            retry.key.clone(),
         )
         .await;
         match result {
@@ -1466,7 +1487,14 @@ async fn retry_due_rejoins(
                     .rejoin_retries
                     .remove(&normalize_room(&retry.room));
             }
-            Err(e) => handle_rejoin_failure(inner, event_tx, hub_hex, &retry.room, &e).await,
+            Err(e) => {
+                // Preserve the attempt count: schedule_rejoin_retry increments it.
+                {
+                    let mut g = inner.lock().await;
+                    requeue_failed_retry(&mut g, &retry);
+                }
+                handle_rejoin_failure(inner, event_tx, hub_hex, &retry.room, &e).await;
+            }
         }
     }
 }
@@ -1579,6 +1607,8 @@ async fn handle_inbound(
                 let mut g = inner.lock().await;
                 let members = apply_joined_to_room(&mut g, &key, &room, &incoming);
                 g.remember_desired_room(&room, None);
+                // JOINED confirms the room; drop any deferred retry for it.
+                g.rejoin_retries.remove(&key);
                 members
             };
             emit(
@@ -2076,6 +2106,70 @@ mod tests {
             frames.iter().any(|f| f.contains("rrc.room.parted")),
             "{frames:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn retry_due_rejoins_never_sends_without_a_link() {
+        let inner = Arc::new(Mutex::new(RrcSessionInner::new([0u8; 16])));
+        inner.lock().await.remember_desired_room("lobby", None);
+        inner.lock().await.rejoin_retries.insert(
+            "lobby".into(),
+            RejoinRetry {
+                room: "lobby".into(),
+                key: None,
+                attempts: 1,
+                due: Instant::now(),
+            },
+        );
+        let (event_tx, _rx) = broadcast::channel(8);
+        let mut link = None;
+        retry_due_rejoins(&mut link, &inner, &event_tx, "hubhash").await;
+        let g = inner.lock().await;
+        assert!(g.rejoin_retries.is_empty());
+        assert!(g.desired_rooms.contains_key("lobby"));
+    }
+
+    #[tokio::test]
+    async fn retry_attempts_accumulate_through_due_retry_processing() {
+        let inner = Arc::new(Mutex::new(RrcSessionInner::new([0u8; 16])));
+        inner.lock().await.remember_desired_room("lobby", None);
+        let (event_tx, _rx) = broadcast::channel(32);
+        let backpressure = "link send not accepted (queue full)";
+        handle_rejoin_failure(&inner, &event_tx, "hubhash", "lobby", backpressure).await;
+
+        let mut seen: Vec<u8> = Vec::new();
+        for _ in 0..3 {
+            let due = {
+                let mut g = inner.lock().await;
+                if let Some(retry) = g.rejoin_retries.get_mut("lobby") {
+                    retry.due = Instant::now()
+                        .checked_sub(Duration::from_millis(1))
+                        .expect("monotonic instant");
+                }
+                seen.push(
+                    g.rejoin_retries
+                        .get("lobby")
+                        .expect("retry queued")
+                        .attempts,
+                );
+                take_due_rejoin_retries(&mut g)
+            };
+            assert_eq!(due.len(), 1);
+            for retry in due {
+                {
+                    let mut g = inner.lock().await;
+                    requeue_failed_retry(&mut g, &retry);
+                }
+                handle_rejoin_failure(&inner, &event_tx, "hubhash", "lobby", backpressure).await;
+            }
+        }
+        assert_eq!(seen, vec![1, 2, 3]);
+
+        // The failure after the third attempt exhausts the retries and parts
+        // the room (the loop's last handler already applied it).
+        let g = inner.lock().await;
+        assert!(!g.desired_rooms.contains_key("lobby"));
+        assert!(g.rejoin_retries.is_empty());
     }
 
     /// Feed one envelope through `handle_inbound` and return the emitted `rrc.message` payload.

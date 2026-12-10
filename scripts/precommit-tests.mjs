@@ -596,8 +596,13 @@ export function runPrecommitTests(stagedPaths, opts = {}) {
   // Docs/config-only commits keep the existing skip (no source to contract-check).
   const relatedPaths =
     plan.mode === 'related'
-      ? appendDiscoveredPathReaderTests(stagedPaths, plan.relatedPaths, log)
-      : [];
+      ? appendDiscoveredPathReaderTests(stagedPaths, plan.relatedPaths, log, opts.readTestSources)
+      : plan.relatedPaths;
+  if (relatedPaths === null) {
+    // Fail closed: a partial test listing could silently omit reader tests.
+    log('precommit-tests: full suite (test source listing failed for path-reader discovery)');
+    return runVitestArgv(['run', '--bail', '1'], opts);
+  }
   if (relatedPaths.length === 0) {
     log(
       isManifestOnlyCommit(stagedPaths)
@@ -620,18 +625,25 @@ export function runPrecommitTests(stagedPaths, opts = {}) {
 }
 
 /**
- * Add tests that read a staged file by relative path. Best effort: a failed test
- * listing keeps the existing plan (PR CI still fails closed to the full suite).
+ * Add tests that read a staged file by relative path. Returns `null` when the
+ * test sources cannot be read, so the caller can fail closed to the full suite
+ * instead of silently omitting reader tests.
  * @param {string[]} stagedPaths
  * @param {string[]} relatedPaths
  * @param {(msg: string) => void} log
- * @returns {string[]}
+ * @param {() => [string, string][] | null} [readSources]
+ * @returns {string[] | null}
  */
-export function appendDiscoveredPathReaderTests(stagedPaths, relatedPaths, log) {
-  const sources = readVitestTestSources({ root: ROOT });
+export function appendDiscoveredPathReaderTests(
+  stagedPaths,
+  relatedPaths,
+  log,
+  readSources = () => readVitestTestSources({ root: ROOT }),
+) {
+  const sources = readSources();
   if (!sources) {
-    log('precommit-tests: warning: could not read test sources for path-reader discovery');
-    return relatedPaths;
+    log('precommit-tests: cannot list test sources for path-reader discovery');
+    return null;
   }
   const readers = findPathReaderTests(stagedPaths, sources);
   if (readers.length === 0) return relatedPaths;

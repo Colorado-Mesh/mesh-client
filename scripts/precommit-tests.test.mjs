@@ -102,6 +102,17 @@ describe('precommit-tests relative path reader discovery', () => {
       ),
     ).toContain('src/main/database.test.ts');
   });
+
+  it('returns null when the test source listing fails', () => {
+    expect(
+      appendDiscoveredPathReaderTests(
+        ['src/main/database.ts'],
+        ['src/main/database.test.ts'],
+        () => {},
+        () => null,
+      ),
+    ).toBeNull();
+  });
 });
 
 describe('precommit-tests manifest-only fast path', () => {
@@ -471,6 +482,20 @@ process.exit(result.status ?? 1);
     expect(args[0]).toMatch(/vitest\.mjs$/);
     expect(args.slice(1)).toEqual(['run', '--bail', '1']);
     expect(opts.shell).toBe(false);
+  });
+
+  it('runs the full suite when reader discovery cannot list test sources', () => {
+    const spawnSyncFn = vi.fn(() => ({ status: 0 }));
+    const logs = [];
+    const code = runPrecommitTests(['src/shared/appTagline.ts'], {
+      spawnSyncFn,
+      log: (m) => logs.push(m),
+      readTestSources: () => null,
+    });
+    expect(code).toBe(0);
+    const [, args] = spawnSyncFn.mock.calls[0];
+    expect(args.slice(1)).toEqual(['run', '--bail', '1']);
+    expect(logs.some((line) => line.includes('full suite'))).toBe(true);
   });
 
   it('spawns vitest related with main project for shared file', () => {
